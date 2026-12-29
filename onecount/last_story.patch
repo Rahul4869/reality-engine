@@ -1,0 +1,286 @@
+diff --git a/tests/test_last_story.py b/tests/test_last_story.py
+new file mode 100644
+index 0000000..56fc149
+--- /dev/null
++++ b/tests/test_last_story.py
+@@ -0,0 +1,124 @@
++"""Regression tests for THE ONE COUNT (ideas and story, commit 69602b3a)."""
++import datetime as dt
++import json
++
++from whatifs import comicidea as CI
++from whatifs import comicwrite as CW
++from whatifs import core
++from whatifs import filmlaws as FL
++from whatifs import storyclear as SCL
++from whatifs import topickinds as TK
++from whatifs import worlds as W
++
++
++def test_resting_from_rests_weakest_third_not_first_third():
++    films = [
++        ("power", 900000, dt.datetime(2027, 1, 1, tzinfo=dt.timezone.utc)),
++        ("power", 850000, dt.datetime(2027, 1, 5, tzinfo=dt.timezone.utc)),
++        ("power", 800000, dt.datetime(2027, 1, 10, tzinfo=dt.timezone.utc)),
++        ("school", 500000, dt.datetime(2027, 1, 12, tzinfo=dt.timezone.utc)),
++        ("school", 450000, dt.datetime(2027, 1, 14, tzinfo=dt.timezone.utc)),
++        ("school", 400000, dt.datetime(2027, 1, 16, tzinfo=dt.timezone.utc)),
++        ("crime", 100, dt.datetime(2027, 1, 18, tzinfo=dt.timezone.utc)),
++        ("crime", 200, dt.datetime(2027, 1, 20, tzinfo=dt.timezone.utc)),
++        ("crime", 300, dt.datetime(2027, 1, 22, tzinfo=dt.timezone.utc)),
++    ]
++    rested = W._resting_from(films, dt.datetime(2027, 1, 25, tzinfo=dt.timezone.utc))
++    assert list(rested.keys()) == ["crime"], rested
++
++
++def test_take_fallback_uses_most_recent_occurrence_of_each_world():
++    # taken is newest-first: power at 0 (most recent) and 3 (oldest); crime at 1; school at 2
++    taken = [{"world": "power"}, {"world": "crime"}, {"world": "school"}, {"world": "power"}]
++    waiting = [{"world": "power", "title": "P"}, {"world": "school", "title": "S"}, {"world": "crime", "title": "C"}]
++    picked = W.take(waiting, taken)
++    assert picked["world"] == "school", picked
++
++
++def test_advance_worlds_requires_two_consecutive_months_with_same_verdict():
++    st = {"month": "2027-01", "world_said": {"power": "take"}, "world_standings": {"power": "take"}}
++    TK._advance_worlds(st, {"power": "avoid"}, {}, "2027-02", dt.datetime(2027, 2, 15, tzinfo=dt.timezone.utc))
++    assert st["world_standings"]["power"] == "take", st["world_standings"]
++    # Second consecutive month saying avoid DOES flip it (caller _advance updates state['month'])
++    st["month"] = "2027-02"
++    TK._advance_worlds(st, {"power": "avoid"}, {}, "2027-03", dt.datetime(2027, 3, 15, tzinfo=dt.timezone.utc))
++    assert st["world_standings"]["power"] == "avoid", st["world_standings"]
++
++
++def test_field_lines_ignores_stop_words_like_what_if_you():
++    got = CI._field_lines(
++        [{"title": "What If You Could Breathe Underwater", "wish": "to swim deep"}],
++        market=[
++            {"title": "What If You Never Slept Again", "views": 500000},
++            {"title": "What If You Became A Dog", "views": 800000},
++            {"title": "What If You Owned The Moon", "views": 1000000},
++        ],
++    )
++    assert got == [], got
++
++
++def test_comicidea_retitle_fallback_keeps_pitch(setting):
++    setting("WORLDS_ON", "TRUE")
++    setting("CLICK_RULES_ON", "TRUE")
++    idea = {
++        "title": "What If You Stopped Every Earthquake With A Single Bell Today",
++        "wish": "to protect the whole city from earthquakes",
++        "engine": "hunt", "palette": "warm", "opening": "chase", "ending": "twist",
++        "world": "power", "form": "power", "power": True,
++        "rule": "one ring stops a quake", "catch": "your hands freeze for an hour",
++        "stakes": "your town collapses at dawn", "from": 1,
++    }
++    def fake_ask(role, prompt, system="", max_tokens=6000, episode=None, step=""):
++        if step == "ideas":
++            return json.dumps({"ideas": [idea]})
++        if step == "titles":
++            return json.dumps({"titles": []})
++        return "{}"
++    stand, _out = CI.make([{"wish": "to protect the whole city"}], fake_ask)
++    assert len(stand) == 1
++    assert stand[0].get("pitch"), stand[0]
++    assert "one ring stops a quake" in stand[0]["pitch"]
++
++
++def test_filmlaws_marks_keeps_touch_and_calm_through_read_line():
++    assert "touch" in FL.MARKS and "calm" in FL.MARKS
++    assert '"touch"' in CW.LINE_FORM and '"calm"' in CW.LINE_FORM
++    line = CW.read_line({"say": "This morning the bus left.", "place": "street", "touch": 1, "calm": True})
++    assert line.get("touch") == 1 and line.get("calm") is True, line
++
++
++def test_explains_before_deed_is_case_insensitive():
++    assert FL._explains_before_deed({"say": "The rule is simple: touch freezes."}) is True
++    assert FL._explains_before_deed({"say": "What happened before was a storm."}) is True
++    assert FL._explains_before_deed({"say": "He is Tom, the baker."}) is False
++
++
++def test_storyclear_ask_matches_sheet_grid():
++    assert SCL.ACROSS == 3 and SCL.DOWN == 2
++    assert "three beside each other and two below" in SCL.ASK
++    assert "three below" not in SCL.ASK
++
++
++def test_mend_step_passes_title_to_read_spine_for_desc_hook(tmp_path, setting):
++    setting("COMIC_DRAWER", "cutout")
++    setting("NEXT_FILM_ON", "TRUE")
++    from tests.test_comicwrite import spine as base_spine
++    sp = base_spine()
++    title = "The Singing Kettle"
++    bad_sp = dict(sp, title=title, desc_hook=[
++        "In this town " + title + " changes every single morning when someone lies out loud.",
++        "If he loses his shop tonight then his sister has nowhere left to sleep in winter.",
++    ])
++    good_sp = dict(sp, title=title, desc_hook=[
++        "Every lie in the morning bakery makes a metal pot scream louder across the whole street.",
++        "If he loses his shop tonight then his sister has nowhere left to sleep in winter.",
++    ])
++    calls = []
++    def fake_ask(role, prompt, system="", max_tokens=6000, episode=None, step=""):
++        calls.append(1)
++        return json.dumps(bad_sp if len(calls) == 1 else good_sp)
++    book = CW.Book("T_MEND_TITLE", work=str(tmp_path))
++    purse = CW.Purse("T_MEND_TITLE", spent=lambda ep: 0.0, keep=0.0, stop=9999.0)
++    out = CW.mend_step(dict(sp, title=title), ["fix rule"], purse, fake_ask, book)
++    assert len(calls) == 2, "mend_step must reject desc_hook repeating title"
++    assert title.lower() not in out["desc_hook"][0].lower()
+diff --git a/whatifs/comicidea.py b/whatifs/comicidea.py
+index 6dd5b59..e726ba8 100644
+--- a/whatifs/comicidea.py
++++ b/whatifs/comicidea.py
+@@ -373,19 +373,19 @@ def screen(got, theirs=(), recs=None, later=None):
+                 if echoes(t, typed_line, 7) or near:
+                     bad = "it is somebody else's title"; break
+         if not bad:
+-            form = _title_rules(t)
+-            if form:
+-                bad = "; ".join(form)
+-                if later is not None: later.append((i, form))
+-        if bad: why.append((t, bad))
+-        else:
++            title_form = _title_rules(t)
+             if on:
+                 for k in ("force", "price", "rule", "catch", "new_world"):
+                     if not i.get(k): i.pop(k, None)
+                 shown_world = i.get("new_world") or i.get("world") or "free"
+                 pitch = f"World {shown_world}, form {i['form']}. " + " ".join(f"Its {k}: {i[k].rstrip('.')}." for k in req)
+             else: pitch = " ".join(f"Its {k}: {i[k].rstrip('.')}." for k in CORE)
+-            out.append(dict(i, pitch=pitch))
++            item = dict(i, pitch=pitch)
++            if title_form:
++                bad = "; ".join(title_form)
++                if later is not None: later.append((item, title_form))
++        if bad: why.append((t, bad))
++        else: out.append(item)
+     return TK.forward(out, got if isinstance(got, list) else []), why      # JOB K14: a kind of topic shifts the order and is no gate
+ 
+ 
+@@ -477,7 +477,9 @@ def _field_lines(got, views=None, market=None):
+             try: vals = [float(v or 0) for v in (views(i["title"]) or [])]
+             except Exception: vals = None
+         elif market:
+-            mine = set(_words(i["title"] + " " + (i.get("wish") or ""))); vals = [float(f.get("views") or 0) for f in market if isinstance(f, dict) and len(mine & set(_words(f.get("title") or ""))) >= 3] or None
++            from whatifs import clickrules as CK
++            mine = set(_words(i["title"] + " " + (i.get("wish") or ""))) - CK.SMALL_WORDS
++            vals = [float(f.get("views") or 0) for f in market if isinstance(f, dict) and len(mine & (set(_words(f.get("title") or "")) - CK.SMALL_WORDS)) >= 3] or None
+         if not vals: continue
+         hits = sum(1 for v in vals if v > 10_000)
+         s = f"idea {n}: {len(vals)} film(s) found for the same promise in other words, {hits} hit{'s' if hits != 1 else ''} over 10,000 views"
+diff --git a/whatifs/comicwrite.py b/whatifs/comicwrite.py
+index 6dc798f..8ee3464 100644
+--- a/whatifs/comicwrite.py
++++ b/whatifs/comicwrite.py
+@@ -1431,7 +1431,7 @@ LINE_FORM = """THE FORM OF A LINE: {"say": "at most 14 words", "who": "hero for
+   "danger": true if somebody can be lost, "plant": "an id planted here", "pay": "an id paid here", "ask": true for the ONE question inside the story, "answer": true where the title's answer is given,
+   "face": "calm|happy|laugh|surprised|sad|angry|scared|sly", "tone": "one word for the voice, or sings", "name": ["names said"],
+   "strike": true where the idea STRIKES (the rule hits its maker, the count changes, the wish turns), "stake": true where what the hero wants or whom he may lose is seen, named or meant (never 30 s without)}
+-Give "seen" on every line; leave out any other field that is empty, false or 0. Give the marks of THE FILM'S TEN LAWS on their lines, as the law words them: "in_picture", "to_hero", "opening", "answer", "story_end", "sad", "climax", "moment", "find", "dare" ({"claim": one sentence, "ask": one question}), "power", "loss", "decides", "paid_from", "click", "more"."""      # K2 F: the one text of a line's form and its limits (read_line, counts), in every order that asks for lines
++Give "seen" on every line; leave out any other field that is empty, false or 0. Give the marks of THE FILM'S TEN LAWS on their lines, as the law words them: "in_picture", "to_hero", "opening", "answer", "story_end", "sad", "climax", "moment", "find", "dare" ({"claim": one sentence, "ask": one question}), "power", "loss", "decides", "paid_from", "click", "more", "touch", "calm"."""      # K2 F: the one text of a line's form and its limits (read_line, counts), in every order that asks for lines
+ WORDS_ASK = """STEP: THE WORDS, act {act} of 3 (scenes {scenes} of the spine). About {n} words: the whole voice runs {s0} to {s1} seconds. Write the lines, each marked. Answer ONLY with this JSON:
+ {{"lines": [lines in THE FORM OF A LINE], "chapters": [{{"name": "a joke that never tells the end", "line": index of its first line in THIS act}}]}}
+ Half the jokes are only seen; a joke holds 0.5 s, a hurt 1 s.
+@@ -1632,8 +1632,8 @@ def strangers_step(spine, purse, ask, book, key):
+     return book.get(key, purse, lambda: [ask_read(purse, ask, "strangers", system, "THE SCENES\n" + tell(spine), read_stranger, role=r) for r in ROLE["strangers"]])
+ 
+ 
+-def mend_step(spine, notes, purse, ask, book, last="", key="mend"):
+-    out = book.get(key, purse, lambda: ask_read(purse, ask, "mend", _system(MEND, power=_power_film(spine)), _prompt("THE SPINE\n" + json.dumps(spine), "WHAT THE STRANGERS NAMED\n" + "\n".join(notes), DESC_ASK), lambda d: read_spine(d, strict=True, last=last, power=is_power(spine))))
++def mend_step(spine, notes, purse, ask, book, last="", key="mend", title=""):
++    out = book.get(key, purse, lambda: ask_read(purse, ask, "mend", _system(MEND, power=_power_film(spine)), _prompt("THE SPINE\n" + json.dumps(spine), "WHAT THE STRANGERS NAMED\n" + "\n".join(notes), DESC_ASK), lambda d: read_spine(d, strict=True, last=last, title=title or spine.get("title") or "", power=is_power(spine))))
+     if isinstance(out, dict) and "hero_kind" not in out and spine.get("hero_kind"): out["hero_kind"] = spine["hero_kind"]
+     return out
+ 
+@@ -1644,7 +1644,7 @@ def second_plot(idea, purse, ask, book, lost=()):
+     spine = spine_step(idea, purse, ask, book, lost, 2, ()); two = strangers_step(spine, purse, ask, book, "strangers_second")
+     notes = named(spine, two)
+     if notes:
+-        spine = mend_step(spine, notes, purse, ask, book, (list(lost) + [""])[0], key="mend_second"); two = strangers_step(spine, purse, ask, book, "strangers_second2")
++        spine = mend_step(spine, notes, purse, ask, book, (list(lost) + [""])[0], key="mend_second", title=idea.get("title") or ""); two = strangers_step(spine, purse, ask, book, "strangers_second2")
+     if agree(spine, two) or not power_gate(two, len(spine["scenes"]))[0]: return None
+     return spine, two
+ 
+@@ -2054,7 +2054,7 @@ def write(idea, ep, ask=None, spent=None, keep=None, stop=None, work=None, next_
+         stands, why = power_gate(two, len(spine["scenes"]))
+         if not stands and not any("pulse" in x or '"want"' in x or "nonsense" in x or "aura" in x for x in notes): notes.append(why)      # the gate's reason goes to the one mend even where no mend order named it
+     if notes:
+-        spine = mend_step(spine, notes, purse, ask, book, (lost + [""])[0]); two = strangers_step(spine, purse, ask, book, "strangers2"); still = agree(spine, two)
++        spine = mend_step(spine, notes, purse, ask, book, (lost + [""])[0], title=idea.get("title") or ""); two = strangers_step(spine, purse, ask, book, "strangers2"); still = agree(spine, two)
+         if still: raise Held("the strangers still do not tell the same story after one mend: " + "; ".join(still))
+         if _power_film(spine):
+             stands, why = power_gate(two, len(spine["scenes"]))
+diff --git a/whatifs/filmlaws.py b/whatifs/filmlaws.py
+index cba5814..55fca46 100644
+--- a/whatifs/filmlaws.py
++++ b/whatifs/filmlaws.py
+@@ -37,7 +37,7 @@ DARE_NO = frozenset("is are am was were do does did can could will would shall s
+ BEG = re.compile(r"\b(?:comments?|likes?|shares?|subscrib\w*)\b", re.I)      # point 33: words the question to the viewer never says
+ MOMENT_KEYS = ("word", "at", "build", "out_from", "out_to", "hit_sound", "face_from", "face_to")      # a row of the paper's "moments", beside "line"
+ BUILD_KEYS = ("from", "to", "sound", "cut")
+-MARKS = ("in_picture", "to_hero", "opening", "sad", "climax", "moment", "find", "dare", "power", "story_end", "loss", "decides", "paid_from", "click", "more")      # a line's fields beside those it had ("answer" was there)
++MARKS = ("in_picture", "to_hero", "opening", "sad", "climax", "moment", "find", "dare", "power", "story_end", "loss", "decides", "paid_from", "click", "more", "touch", "calm")      # a line's fields beside those it had ("answer" was there)
+ ASK = re.compile(r"\bsubscrib\w*|(?:^|[.!?]\s*|\bplease\s+)(?:like|share|follow|comment)(?=\s+(?:this|that video|the (?:video|film|channel)|for|if|and|below|with your)\b|\s*[.!]?$)"
+                  r"|\b(?:in the comments|comments? (?:below|down)|leave a comment|hit (?:the )?(?:like|bell)|let (?:me|us) know|tell (?:me|us) below)\b", re.I)
+ 
+@@ -211,7 +211,7 @@ def _three_steps(f):
+ def _explains_before_deed(l):
+     """A line before the first deed may not explain: what the rule is, what happened before; it may say who he is."""
+     t = _say(l)
+-    return bool(re.search(r"\b(?:the rule is|what happened before)\b", t))
++    return bool(re.search(r"\b(?:the rule is|what happened before)\b", t, re.I))
+ 
+ 
+ def _first_deed(f):
+diff --git a/whatifs/storyclear.py b/whatifs/storyclear.py
+index 8bf7735..95b63a5 100644
+--- a/whatifs/storyclear.py
++++ b/whatifs/storyclear.py
+@@ -15,7 +15,7 @@ AT_ONCE, SHORT_S, SAME = 24, 1.2, 3.0    # so many pictures in one look; a short
+ ACROSS, DOWN, SMALL, BAND = 3, 2, (360, 640), 28      # small pictures on one sheet, each under a white band with its number: a sheet costs what one picture costs, and three pictures of every shot sent alone would have taken a new picture out of each story
+ SHEET_TOK, SHOT_TOK, SAY_TOK = 1120, 200, (1000, 85)      # tokens of a sheet at the most, of the words that tell of one shot, and of the answer: its thinking, and each shot of it. An ESTIMATE
+ MARK = "Where does the thing of each shot lie?"
+-ASK = MARK + """ You see {n} small pictures out of a finished animated film, each under its number, three beside each other and three below, on one sheet or more:
++ASK = MARK + """ You see {n} small pictures out of a finished animated film, each under its number, three beside each other and two below, on one sheet or more:
+ {shows}
+ THE THING of a shot is what its deed is done with or done to, the one thing a viewer has to see to understand the shot or to laugh at it. Where it is named, it is that one. Name it in the scene's own words, at most five.
+ Answer ONLY with this JSON, every shot once: {{"shots": [{{"shot": 4, "thing": "the orange sock", "boxes": [[top, left, bottom, right]]}}]}}: one box for each picture of that shot, in their order, whole numbers from 0 to 1000 of the height or width of the WHOLE SHEET it lies on, tight around all of the thing that is seen; [] for a picture in which it is not seen."""
+diff --git a/whatifs/topickinds.py b/whatifs/topickinds.py
+index 28c1cf7..3ff5854 100644
+--- a/whatifs/topickinds.py
++++ b/whatifs/topickinds.py
+@@ -294,9 +294,10 @@ def _advance_worlds(state, said, candidates, month, now):
+     """The worlds' standings beside the kinds', with the same two-months rule; a new world named at the top two months in a row is promoted (its card is filled in monthly). Returns the promoted names."""
+     in_a_row = state.get("month") == f"{now.replace(day=1) - dt.timedelta(days=1):%Y-%m}"
+     standings = _world_standings(state)
++    before = state.get("world_said") or {}
+     if in_a_row:
+         for k, v in said.items():
+-            if k in W.names() or k in candidates or k in (state.get("world_cards") or {}):
++            if before.get(k) == v and (k in W.names() or k in candidates or k in (state.get("world_cards") or {})):
+                 standings[k] = v
+     promoted = sorted(k for k in candidates if in_a_row and k in (state.get("world_new") or {}))
+     state.update(world_standings=standings, world_said=said,
+diff --git a/whatifs/worlds.py b/whatifs/worlds.py
+index 38cd683..ee0fc1a 100644
+--- a/whatifs/worlds.py
++++ b/whatifs/worlds.py
+@@ -166,7 +166,7 @@ def _resting_from(films, now):
+     got = [(str(w), float(v or 0), t) for w, v, t in films or [] if w and t]
+     if len(got) < 9:
+         return {}
+-    weakest = {i for i, _x in enumerate(sorted(range(len(got)), key=lambda i: got[i][1])[:len(got) // 3])}
++    weakest = set(sorted(range(len(got)), key=lambda i: got[i][1])[:len(got) // 3])
+     by = {}
+     for i, (w, _v, t) in enumerate(got):
+         by.setdefault(w, []).append((t, i))
+@@ -250,6 +250,6 @@ def take(waiting, taken):
+             return it
+     back = {}
+     for i, w in enumerate(taken_worlds):
+-        back[w] = i
++        back.setdefault(w, i)
+     best = max(range(len(items)), key=lambda i: (back.get(mine[i], -1), -i))
+     return items[best]

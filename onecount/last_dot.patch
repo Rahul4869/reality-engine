@@ -1,0 +1,914 @@
+diff --git a/tests/test_first14_30dec.py b/tests/test_first14_30dec.py
+new file mode 100644
+index 0000000..525fe27
+--- /dev/null
++++ b/tests/test_first14_30dec.py
+@@ -0,0 +1,223 @@
++"""Red/green verification tests for the 9 faults found by living the first 14 days
++(30 Dec 2026 14:30 UTC to 13 Jan 2027) on commit f9510c53475d1d4881d1e4de9391ac73dd252c9b.
++Offline, WI_FAKE=1.
++"""
++import datetime as dt
++import json
++import os
++import types
++
++import pytest
++
++from whatifs import (
++    builds as BLD,
++    clickrules as CK,
++    comicfilm as CF,
++    comicwrite as CW,
++    core,
++    notify as NT,
++    paintbuy as PB,
++    publicdoor as DOOR,
++    publish as PUB,
++    scenecut as SC,
++    sellers as SL,
++    setfilm as SF,
++    shorts2 as SH,
++    steward as STW,
++    voice as V,
++)
++
++UTC = dt.timezone.utc
++RESUME = dt.datetime(2026, 12, 30, 14, 30, tzinfo=UTC)
++
++
++def _switch_resume(setting):
++    vals = {
++        "COMIC_ON": "TRUE",
++        "PAINTED_ON": "TRUE",
++        "PICTURE_HALF_PRICE_ON": "TRUE",
++        "SHORT_ANSWERS_ON": "TRUE",
++        "FLEX_LOOKS_ON": "TRUE",
++        "REPAIR_TAKE_BACK": "TRUE",
++        "COMIC_WEEK_FIRST": "3",
++        "COMIC_WEEK_THEN": "5",
++        "COMIC_FILMS_MONTH": "20",
++        "SCENE_SHORTS": "2",
++        "FIRST_COMMENT_ON": "FALSE",
++        "JOINED_ON": "FALSE",
++        "LONG_ALONE": "",
++        "POST_BY_HAND_ON": "TRUE",
++        "PAUSED": "FALSE",
++    }
++    for k, v in vals.items():
++        setting(k, v)
++
++
++def _seed_idea(title="What If Gravity Paused?", wish="gravity stops for ten seconds"):
++    core.store().append("Stories", [{
++        "ts": core.iso(RESUME - dt.timedelta(days=14)),
++        "id": "IDEA_F1",
++        "kind": CF.IDEA,
++        "short_id": "",
++        "json": json.dumps({
++            "state": "waiting", "title": title, "wish": wish,
++            "engine": "cascade", "palette": "warm", "opening": "in_action", "ending": "echo",
++        }),
++    }])
++
++
++# ------------------------------------------------------------------ F1: painted film Rs 468 > Rs 450 stop -> silent ahead=True -> _write resets ahead=False
++def test_f1_painted_film_ahead_is_not_dropped_by_write(setting, monkeypatch, tmp_path):
++    _switch_resume(setting)
++    _seed_idea()
++    p = {"id": "SC20261230143000", "title": "What If Gravity Paused?", "step": "script", "jobs": 0, "rounds": 0, "ahead": True, "flags": {},
++         "plan": {"title": "What If Gravity Paused?", "wish": "gravity stops"}}
++    CF._keep(p, RESUME)
++    seen_how = []
++
++    def fake_half(paper, urgent=False, may_spend=True, wait_min=None):
++        import contextlib
++        seen_how.append(urgent)
++        return contextlib.nullcontext()
++
++    monkeypatch.setattr(CW, "half_price", fake_half)
++    monkeypatch.setattr(CW, "half_on", lambda: True)
++    monkeypatch.setattr(CW, "run", lambda *a, **k: (_ for _ in ()).throw(CW.Held("stop test")))
++    monkeypatch.setattr(SF, "_store", lambda *a, **k: None)
++    monkeypatch.setattr(SF, "_clock", lambda *a, **k: None)
++    monkeypatch.setattr(CF, "_two_plots", lambda _p: (1, 1))
++    with pytest.raises(CF.Held):
++        CF._write(p, str(tmp_path), {}, now=RESUME)
++    assert p["ahead"] is True and seen_how == [False], (p.get("ahead"), seen_how)
++
++
++def test_f1b_too_dear_when_due_at_once_goes_on_at_half_price_without_losing_a_day_and_says_so_when_even_that_is_too_dear(setting, monkeypatch, tmp_path):
++    _switch_resume(setting)
++    p = {"id": "SC_F1B", "title": "Too Dear At Once", "step": "script", "jobs": 0, "rounds": 0, "flags": {}, "plan": {"title": "Too Dear At Once"}}
++    said = []
++    monkeypatch.setattr(CF, "current", lambda *a, **k: p)
++    monkeypatch.setattr(CF, "_keep", lambda *a, **k: None)
++    monkeypatch.setattr(CF, "_had", lambda *a, **k: 0.0)
++    monkeypatch.setattr(CF, "_away", lambda *a, **k: said.append(a[1]))
++    monkeypatch.setattr(CF, "make", lambda *a, **k: (_ for _ in ()).throw(CF.Held("money: Rs 0 are spent, writing costs too much")))
++    assert not CF._film(RESUME, False)["ok"]
++    assert p["ahead"] is True and not p.get("after") and p["jobs"] == 0 and not said
++    assert not CF._film(RESUME, False)["ok"]
++    assert p["ahead"] is True and core.parse_iso(p["after"]) > RESUME + dt.timedelta(hours=20) and p["jobs"] == 0 and said == ["money_stop"]
++
++
++# ------------------------------------------------------------------ F2: empty voice balance sends NO recharge card and NO _away
++def test_f2_comicfilm_voice_balance_empty_sends_recharge_card(setting, monkeypatch, tmp_path):
++    _switch_resume(setting)
++    setting("ACCOUNT_FAULT_ON", "TRUE")
++    from whatifs import storyvoice as SV
++    p = {"id": "SC_F2", "title": "Voice Empty Film", "step": "voice", "jobs": 1, "rounds": 0, "flags": {}, "plan": {}}
++    CF._keep(p, RESUME)
++    lines = [{"say": "One short line spoken here.", "who": "hero", "place": "kitchen"}]
++    monkeypatch.setattr(SF, "_clock", lambda *a, **k: None)
++    monkeypatch.setattr(CF, "_pays", lambda *a, **k: None)
++    monkeypatch.setattr(SV, "speak", lambda *a, **k: (_ for _ in ()).throw(V.NewVoiceOnce("402 insufficient balance on fal")))
++    with pytest.raises(CF.Waits):
++        CF.speak(p, lines, str(tmp_path), (), now=RESUME)
++    cards = [r for r in core.store().rows("Owner_Actions") if str(r.get("dedupe_key") or "").startswith("recharge|")]
++    assert cards, "no recharge card was sent when voice seller returned 402 insufficient balance"
++
++
++# ------------------------------------------------------------------ F3: sellers.buy() sends NO recharge card on Google/fal empty balance
++def test_f3_sellers_buy_empty_balance_sends_recharge_card(setting, monkeypatch, tmp_path):
++    _switch_resume(setting)
++    setting("ACCOUNT_FAULT_ON", "TRUE")
++    monkeypatch.setattr(SL, "FAKE", False)
++    monkeypatch.setattr(SL, "door", lambda kind: (True, ""))
++    monkeypatch.setattr(SL.SK, "call", lambda *a, **k: {"state": "failed", "why": "HTTP 402 insufficient credit balance", "model": "gemini-test"})
++    with pytest.raises(RuntimeError):
++        SL.buy("pic_google_wide2k", "a kitchen", "SC_F3", str(tmp_path / "sheet.png"))
++    cards = [r for r in core.store().rows("Owner_Actions") if r.get("dedupe_key") == "recharge|google"]
++    assert cards, "sellers.buy did not send recharge|google when seller returned 402 insufficient credit balance"
++
++
++# ------------------------------------------------------------------ F5: POST_BY_HAND_ON=TRUE sends scene Short card on Day 0, bypassing post_wait (+1d/+3d)
++def test_f5_hand_cards_respects_scenecut_post_wait(setting, monkeypatch):
++    _switch_resume(setting)
++    setting("SCENE_ON", "TRUE")
++    lid = "SC_LONG_F5"
++    sid = "SH_SCENE_F5"
++    pub = RESUME
++    core.store().append("Specials", [
++        {"ts": core.iso(pub), "id": lid, "kind": CF.KIND, "format": CF.FORMAT, "title": "Long Film Five", "status": "POSTED", "yt_id": "ytlong55555"},
++        {"ts": core.iso(pub), "id": sid, "kind": "short", "format": "story", "title": "Scene One Five", "status": SH.HAND_WAITS, "made": core.iso(pub),
++         "file": "drive:f5", "sec": 40, "yt_id": "", "turns": f"story_scene_of={lid};story_scene=1"},
++    ])
++    monkeypatch.setattr(DOOR, "verdict", lambda _id: ("pass", {}))
++    monkeypatch.setattr(PUB, "drive_rename", lambda *a, **k: True)
++    from whatifs import shown as SHOWN
++    monkeypatch.setattr(SHOWN, "public_hour", lambda row, now=None: pub)
++    # 2 hours after long film went public: post_wait requires +1 day (24 h)
++    assert SC.post_wait(core.store().rows("Specials")[1], pub + dt.timedelta(hours=2))
++    assert SH.hand_cards(pub + dt.timedelta(hours=2)) == 0
++    assert not [r for r in core.store().rows("Owner_Actions") if r.get("dedupe_key") == f"special|{sid}"]
++    # After 25 hours: card is sent
++    assert SH.hand_cards(pub + dt.timedelta(hours=25)) == 1
++
++
++# ------------------------------------------------------------------ F6: comicfilm._went ignores False/None from yt_thumbnail and yt_captions
++def test_f6_comicfilm_went_reports_failed_thumbnail_and_captions(setting, monkeypatch, tmp_path):
++    _switch_resume(setting)
++    fid = "SC_F6"
++    row = {"id": fid, "kind": CF.KIND, "format": CF.FORMAT, "title": "Thumb Cap Film", "status": "NO_VERDICT", "cover": "drive:cov6", "ts": core.iso(RESUME)}
++    core.store().append("Specials", [row])
++    rec = {"lines": [{"say": "Hello world.", "who": "hero"}], "clock": {"words": [{"w": "Hello", "t0": 0.0, "t1": 0.5}, {"w": "world.", "t0": 0.5, "t1": 1.0}], "lines": [{"first": 0, "last": 1, "who": "hero"}]}}
++    (tmp_path / "comic.json").write_text(json.dumps(rec), encoding="utf-8")
++    cov = tmp_path / "cover.jpg"; cov.write_bytes(b"jpg")
++    monkeypatch.setattr(PUB, "yt_thumbnail", lambda vid, path: False)
++    monkeypatch.setattr(PUB, "yt_captions", lambda vid, srt: False)
++    monkeypatch.setattr(PUB, "drive_download", lambda *a, **k: str(cov))
++    monkeypatch.setattr(SF, "_back", lambda *a, **k: {"rec": {}})
++    monkeypatch.setattr(SF, "clean", lambda *a, **k: None)
++    monkeypatch.setattr(CK, "on", lambda: False)
++    CF._went(row, {"yt_id": "ytf6", "status": "POSTED"}, str(tmp_path), True, str(cov))
++    sp = next(r for r in core.store().rows("Specials") if r.get("id") == fid)
++    checks = str(sp.get("checks") or "").lower()
++    assert "cover" in checks or "thumbnail" in checks, sp
++    assert "caption" in checks, sp
++    cards = [r for r in core.store().rows("Owner_Actions") if r.get("episode_id") == fid]
++    assert cards, "no card sent when both thumbnail and captions failed to upload"
++
++
++# ------------------------------------------------------------------ F7: Claude credit empty on Jan 11 -> CW.Away -> Waits("writing waits:") has no after -> 2h dispatch loop
++def test_f7_comicfilm_claude_balance_empty_rests_24h_not_2h(setting, monkeypatch):
++    _switch_resume(setting)
++    setting("ACCOUNT_FAULT_ON", "TRUE")
++    jan11 = dt.datetime(2027, 1, 11, 10, 0, tzinfo=UTC)
++    p = {"id": "SC_F7", "title": "Credit Ended Film", "step": "script", "jobs": 0, "rounds": 0, "flags": {}, "plan": {}}
++    CF._keep(p, jan11)
++    monkeypatch.setattr(CF, "current", lambda: p)
++    monkeypatch.setattr(CF, "rest_inr", lambda _p, _a: 100.0)
++    monkeypatch.setattr(CF, "make", lambda *a, **k: (_ for _ in ()).throw(CF.Waits("writing waits: Anthropic HTTP 400 credit balance is too low")))
++    from whatifs import governor as G
++    monkeypatch.setattr(G, "film_holds", lambda *a, **k: True)
++    monkeypatch.setattr(G, "film_over", lambda: None)
++    CF._film(jan11, private=False)
++    after = core.parse_iso(p.get("after"))
++    assert after is not None and (after - jan11).total_seconds() >= 23 * 3600, p.get("after")
++
++
++# ------------------------------------------------------------------ F8: comicfilm.due() returns "" silently on youtube_refuses() with no card
++def test_f8_setfilm_start_tells_owner_when_youtube_refuses_comic_film(setting, monkeypatch):
++    _switch_resume(setting)
++    setting("SCENE_ON", "TRUE")
++    _seed_idea()
++    monkeypatch.setattr(DOOR, "youtube_refuses", lambda: "uploadLimitExceeded")
++    monkeypatch.setattr(BLD, "dispatch", lambda *a, **k: False)
++    assert CF.due(RESUME) == ""
++    assert SF.start(RESUME) is False
++    cards = [r for r in core.store().rows("Owner_Actions") if r.get("dedupe_key") == DOOR.YOUTUBE_KEY]
++    assert len(cards) == 1, f"expected youtube_refuses card when comic film is blocked, got {cards}"
++
++
++# ------------------------------------------------------------------ F9: clickrules.chapters_fix leaves short chapters after index 1
++def test_f9_chapters_fix_removes_short_chapters_anywhere():
++    ch = [[0.0, "Open"], [30.0, "First turn"], [65.0, "Too short"], [70.0, "Next act"], [120.0, "End"]]
++    fixed = CK.chapters_fix(ch)
++    gaps = [b[0] - a[0] for a, b in zip(fixed, fixed[1:])]
++    assert all(g >= 10.0 for g in gaps), (fixed, gaps)
+diff --git a/tests/test_last_dot_29dec.py b/tests/test_last_dot_29dec.py
+new file mode 100644
+index 0000000..f48d178
+--- /dev/null
++++ b/tests/test_last_dot_29dec.py
+@@ -0,0 +1,208 @@
++"""Red/green tests for the five last-dot findings (29 Dec 2026) on try/last86-29dec (69602b3a + Update 82)."""
++from __future__ import annotations
++
++import datetime as dt
++import json
++import re
++import tempfile
++
++import pytest
++
++from whatifs import core
++
++
++NOW = dt.datetime(2027, 1, 2, 14, 30, tzinfo=dt.timezone.utc)
++
++
++def _resume(setting):
++    for k, v in {
++        "COMIC_ON": "TRUE",
++        "PAINTED_ON": "TRUE",
++        "COMIC_DRAWER": "stage",
++        "LOUD_COVER_ON": "TRUE",
++        "RETELL_ON": "TRUE",
++        "ENDING_GUESS_ON": "TRUE",
++        "PROMISE_ON": "TRUE",
++        "NO_DEAD_SECOND_ON": "TRUE",
++        "PICTURE_HALF_PRICE_ON": "TRUE",
++        "SHORT_ANSWERS_ON": "TRUE",
++        "FLEX_LOOKS_ON": "TRUE",
++        "REPAIR_TAKE_BACK": "TRUE",
++        "COMIC_WEEK_FIRST": "3",
++        "COMIC_WEEK_THEN": "5",
++        "COMIC_FILMS_MONTH": "20",
++        "SCENE_SHORTS": "2",
++        "FIRST_COMMENT_ON": "FALSE",
++        "JOINED_ON": "FALSE",
++        "LONG_ALONE": "",
++        "POST_BY_HAND_ON": "TRUE",
++    }.items():
++        setting(k, v)
++
++
++# ------------------------------------------------------------------ 1. Money checked BEFORE writing + honest badrule + no repeat burn on same budget
++def test_1a_rest_inr_after_script_reserves_both_loud_thumbnails(setting, monkeypatch):
++    _resume(setting)
++    from whatifs import comicfilm as CF, costguard as CG
++    monkeypatch.setattr(CF, "half_picture_on", lambda p=None: True)
++    p = {"id": "LD1A", "flags": {}, "step": "script", "ahead": True}
++    sec = float(CF.ORDER_S[1])
++    sheets = next(float(x["inr"]) for x in CG.paid_steps("long", pictures=CF.pictures_most(p), half=True) if x["key"] == "painted_sheets")
++    loud_two = CF._loud_left_inr(p, least=True) * 0.5
++    assert loud_two > 0
++    expected = CF.voice_inr(sec, most=True) + sheets + CF.look_inr(sec) + CF.door_inr(sec) + loud_two
++    assert CF.rest_inr(p, "script") == pytest.approx(expected, abs=0.05)
++
++
++def test_1b_make_refuses_before_writing_when_realistic_cost_cannot_fit(setting, monkeypatch):
++    _resume(setting)
++    from whatifs import comicfilm as CF, comicwrite as CW, setfilm as SF
++    monkeypatch.setattr(CF, "half_picture_on", lambda p=None: True)
++    monkeypatch.setattr(SF, "_back", lambda p, wd: set())
++    monkeypatch.setattr(SF, "_clock", lambda *a, **k: None)
++    setting("COMIC_FILM_MAX_INR", "375")
++    p = {"id": "LD1B", "title": "What If You Held Rain", "flags": {}, "step": "script", "ahead": True}
++    # Simulate the gap where rest('') (Rs 370) passes the Rs 375 stop even though
++    # realistic writing (Rs 85.88 half) + necessary rest('script') (Rs 294.27) = Rs 380.15 > Rs 375
++    monkeypatch.setattr(CF, "rest_inr", lambda p, a: 294.27 if a == "script" else 370.0)
++    wrote = []
++    monkeypatch.setattr(CF, "_write", lambda *a, **k: wrote.append(1))
++    monkeypatch.setattr(CW, "run", lambda *a, **k: wrote.append(1))
++    with tempfile.TemporaryDirectory() as td:
++        with pytest.raises(CF.Held, match="money"):
++            CF.make(p, td, NOW)
++    assert wrote == [], "money was spent on writing even though realistic writing + necessary rest exceeded COMIC_FILM_MAX_INR"
++
++
++def test_1c_badrule_does_not_call_inner_budget_stop_external(setting):
++    _resume(setting)
++    from whatifs import badrule as BR, notify as NT
++    msg = "money: Rs 180 spent + Rs 40 at most for words + Rs 294 kept is over Rs 450"
++    for i in range(4):
++        BR.counted("paper", f"C{i}", {"money": msg})
++    cards = [r for r in NT.open_rows() if str(r.get("dedupe_key") or "").startswith(BR.KEY + "paper|money")]
++    assert cards, "expected a card after 4 money refusals"
++    txt = cards[0]["text"].lower()
++    assert "outside the code" not in txt, cards[0]["text"]
++    assert "repairing" not in txt, cards[0]["text"]
++
++
++def test_1d_inner_budget_refusal_does_not_buy_next_paper_on_same_budget(setting, monkeypatch):
++    _resume(setting)
++    from whatifs import comicfilm as CF, comicidea as CI, governor as G, setplan as SPL
++    monkeypatch.setattr(CF, "room", lambda now: True)
++    monkeypatch.setattr(G, "film_holds", lambda *a, **k: True)
++    monkeypatch.setattr(G, "film_over", lambda: None)
++    monkeypatch.setattr(CF, "half_picture_on", lambda p=None: False)
++    monkeypatch.setattr(CF, "_had", lambda fid: 10.0)      # some writing spent -> closes as none: money:
++    monkeypatch.setattr(CF, "make", lambda *a, **k: (_ for _ in ()).throw(CF.Held("money: Rs 10 are spent or out, the script costs Rs 86 at most and Rs 403 are still to come; Rs 450 is the most")))
++    for i in range(2):
++        SPL._row(CI.IDEA, f"IDEA{i}", NOW, json=json.dumps({"id": f"IDEA{i}", "title": f"What If You Counted Door {i}", "wish": f"wish {i}", "state": "waiting", "ts": core.iso(NOW)}))
++    res1 = CF._film(NOW, False)
++    assert res1["ok"] is False and "why" in res1
++    assert CF._due(NOW + dt.timedelta(hours=30)) == "", "a second paper must not be started on the exact same refused budget"
++
++
++# ------------------------------------------------------------------ 2. Confirmed YouTube 401 alerts within a day even with no film waiting
++def test_2_youtube_401_alerts_without_waiting_film_and_closes_when_good(setting, monkeypatch):
++    from whatifs import notify as NT, publish as PUB, release as REL
++    monkeypatch.setenv("G_REFRESH_YT", "fake-rt")
++    setting("YT_CHANNEL_MARK", "mark123")
++    monkeypatch.setattr(REL, "shut_out", lambda: False)
++    PUB._REFUSED[0] = True
++    monkeypatch.setattr(PUB, "channel_print", lambda old=False: None)
++    PUB.channel_check()
++    rows = [r for r in NT.open_rows() if r.get("dedupe_key") == "pipeline_stop|yt_signin"]
++    assert len(rows) == 1, f"expected 1 yt_signin card even with no waiting film, got {rows}"
++    PUB._REFUSED[0] = False
++    PUB._key_is_good()
++    assert not [r for r in NT.open_rows() if r.get("dedupe_key") == "pipeline_stop|yt_signin"]
++
++
++# ------------------------------------------------------------------ 3. Honest Claude fallback & keep idea on transient seller refusal
++def test_3a_steward_effect_does_not_claim_google_writes_when_standin_cannot_run(setting):
++    _resume(setting)
++    setting("STORY_ON", "FALSE")
++    setting("STORY_STANDIN", "gem_pro")
++    from whatifs import steward as STW
++    msg = STW.effect("claude")
++    assert "Google's model writes the stories" not in msg, msg
++
++
++def test_3b_comicwrite_keeps_idea_when_seller_refuses_for_a_while():
++    from whatifs import comicwrite as CW, steward as STW
++    msg = "all models failed for story_writer: claude refused earlier in this job: its balance or quota ran out"
++    assert STW.account_fault(msg) == "money"
++    purse = CW.Purse("C3B")
++    def fail(*a, **k):
++        raise RuntimeError(msg)
++    with pytest.raises(CW.Away):
++        CW.ask_read(purse, fail, "spine", "sys", "prompt", lambda x: x)
++
++
++# ------------------------------------------------------------------ 4. Confusing / untrue messages in plain words, once a week
++def test_4a_unwatched_spend_lowered_truthful_and_weekly(setting, monkeypatch):
++    from whatifs import unwatched as UNW
++    class FakeKV:
++        def __init__(self, d): self.d = d
++        def get(self, k): return self.d.get(k)
++        def put(self, k, v): self.d[k] = v; return 200
++    kv = FakeKV({"spend:mark": json.dumps({"month": "2027-01", "rows": {"c1": ["2027-01-01T10:00:00Z", "E1", "x", "fal", 100.0, 1.0]}})})
++    monkeypatch.setattr("whatifs.dash._kv", lambda: kv)
++    core.store().append("Cost_Log", [{"ts": "2027-01-01T10:00:00Z", "episode_id": "E1", "item": "x", "provider": "fal", "inr": 50.0, "usd": 0.5, "cid": "c1"}])
++    UNW.check_spend("produce", now=NOW)
++    sl_rows = [r for r in core.store().rows("Owner_Actions") if str(r.get("dedupe_key") or "").startswith("spend_lowered|")]
++    assert len(sl_rows) == 1
++    assert "Your figures stay as you typed them" not in sl_rows[0]["text"], sl_rows[0]["text"]
++    assert re.search(r"2026-W53|2027-W\d\d", sl_rows[0]["dedupe_key"]), sl_rows[0]["dedupe_key"]
++
++
++def test_4b_facts_reports_dropped_starts_and_no_code_name(setting, monkeypatch):
++    _resume(setting)
++    setting("STORY_ON", "TRUE")
++    from whatifs import comicfilm as CF, facts as FCT, setplan as SPL
++    SPL._row(CF.PAPER, "C_DROP1", NOW, short_id="none: test", json=json.dumps({"id": "C_DROP1", "begun": core.iso(NOW), "closed": core.iso(NOW), "step": "script"}))
++    monkeypatch.setattr(CF, "begun", lambda now: 0)
++    monkeypatch.setattr(FCT, "held", lambda now: False)
++    FCT._films(NOW + dt.timedelta(days=6))
++    film_cards = [r for r in core.store().rows("Owner_Actions") if str(r.get("dedupe_key") or "").startswith("facts|films|")]
++    assert film_cards and "dropped" in film_cards[0]["text"].lower(), film_cards
++    monkeypatch.setattr("whatifs.setfilm.start", lambda now: False)
++    assert "setfilm.start" not in FCT._ask_door(NOW, "a film")
++
++
++def test_4c_silence_and_publish_and_caretaker_and_strategy_plain_words(setting):
++    from whatifs import caretaker as CT, notify as NT, publish as PUB, silence as SIL
++    from whatifs.org import strategy as STRAT
++    assert "no single cause was found" not in SIL.reason(NOW, NOW - dt.timedelta(days=5))[0]
++    assert "no single cause was found" not in SIL.long_reason(NOW)
++    assert "tap Build it" not in SIL.MEND
++    assert "write this id into the cell" not in PUB.ITS_ID
++    CT._undated_card(core.store(), ["FAL_KEY"], NT, NOW)
++    und = [r for r in core.store().rows("Owner_Actions") if str(r.get("dedupe_key") or "").startswith(CT.UNDATED_KEY)]
++    assert und and re.search(r"W\d\d$", und[0]["dedupe_key"]), und[0]["dedupe_key"]
++    assert "These keys have no end date on record" not in und[0]["text"]
++    said = STRAT.plain("DOCTOR_SHARE_PCT", "100", "0")
++    assert "DOCTOR_SHARE_PCT" not in said, said
++
++
++# ------------------------------------------------------------------ 5. Practice world: power pulse & distinct wishes
++def test_5a_livesim_long_strangers_gives_power_pulse():
++    from tools import livesim_long as LL
++    ans = LL._answers()({"title": "What If You Held Rain", "power": True})
++    prompt = "SCENES:\n" + "\n".join(f"{i}. scene {i}" for i in range(1, 13))
++    r = ans("gem_pro", prompt, step="strangers")
++    assert isinstance(r.get("pulse"), list) and len(r["pulse"]) >= 12 and min(r["pulse"]) >= 8, r
++
++
++def test_5b_fake_comic_ideas_produce_distinct_wishes_across_batches():
++    from whatifs import comicidea as CI, fakes as FK, storyshort as SS
++    seen_wishes = []
++    for batch in range(6):
++        prompt = f"BATCH {batch}\nTHE WISHES:\n- to be seen\n- to win back what was taken\nTHE WORDS ALLOWED NOW:\nengine: deal\npalette: warm\nopening: voice\nending: turn"
++        got = json.loads(FK._fake_comic_ideas(prompt))["ideas"]
++        assert got
++        for d in got:
++            w = d["wish"]
++            assert not any(SS._share(w, old) >= CI.ALIKE for old in seen_wishes), f"repeated wish on batch {batch}: {w!r}"
++            seen_wishes.append(w)
+diff --git a/tools/livesim_long.py b/tools/livesim_long.py
+index 9b03388..0ad37e3 100644
+--- a/tools/livesim_long.py
++++ b/tools/livesim_long.py
+@@ -51,7 +51,9 @@ def _answers():
+                 d["gives_up"]["kind"] = kind
+                 return d
+             if step == "strangers":
+-                return {"retell": "a man, a kettle and a lie", "rule": T.RULE, "loss": T.LOSS, "leave": 0, "next": ""}
++                n_scenes = max(12, len(re.findall(r"^\s*\d+[.:]", str(prompt), re.M)))
++                return {"retell": "a man, a kettle and a lie", "rule": T.RULE, "loss": T.LOSS, "leave": 0, "next": "",
++                        "pulse": [8] * n_scenes, "want": list(range(1, n_scenes + 1)), "nonsense": [], "aura": []}
+             if step == "choose":
+                 return {"order": re.findall(r"^VERSION ([A-H])$", str(prompt), re.M), "why": {}}
+             if step == "words":
+diff --git a/whatifs/badrule.py b/whatifs/badrule.py
+index 2f1d024..5ab5b5d 100644
+--- a/whatifs/badrule.py
++++ b/whatifs/badrule.py
+@@ -42,7 +42,8 @@ def _alarm(line, check, run, told, fn):
+     k = f"{line}|{check}"; paper = line == "paper"; was = told.get(k); job = os.environ.get("WI_CRASH_FILE", "").strip()
+     if was == "filed" or (job and os.path.exists(crash_file())): return      # a crash of this very job has its own record and its own repair: this one is told at the next stop
+     found = run[-1][1][check]; films = line == "film"
+-    if any(OUTSIDE.search(r[1][check]) for r in run) or (paper and check == "money"): why, do, waits = "what stopped them came from outside the code", "Nothing for you to do yet: it is tried again by itself", False
++    if any(OUTSIDE.search(r[1][check]) for r in run): why, do, waits = "what stopped them came from outside the code", "Nothing for you to do yet: it is tried again by itself", False
++    elif paper and check == "money": why, do, waits = "each film's cost went over the per-film budget limit", "No new film is bought until the limit or prices change", False
+     elif not (job and fn): why, do, waits = "this job has no road to the repair", "Give this card to a coding assistant", False
+     elif BLD.had_repair(case := _said(line, check, run, fn)): why, do, waits = "it was repaired three times in 90 days and came back; a repair by itself does not start again", "You are needed: give this card to a coding assistant, who has to find why the repairs did not hold", False
+     else: why, do, waits = BLD.repair_shut(films)
+diff --git a/whatifs/caretaker.py b/whatifs/caretaker.py
+index 5bbec60..f85972a 100644
+--- a/whatifs/caretaker.py
++++ b/whatifs/caretaker.py
+@@ -101,9 +101,8 @@ def _undated_card(st, items, NT, now):
+     """TOOLS PART B W3 (item 638: nothing piles up): the keys a pass found with no end date, on ONE card that lists them (asked once, as each row's
+     tag nodate says); the card leaves by itself once no key it could list waits for a date (`expiry_check`)."""
+     if items:
+-        NT.send("token_undated", "These keys have no end date on record, so no reminder can come before one stops: " + "; ".join(items) + ". Where each was made, "
+-                "it shows its end date: type it in your Sheet's Expiry_Calendar tab, beside the key, under 'expires' (as 2027-01-31).", tier="week",
+-                default="it is asked once, never again", expires_h=168, dedupe_key=UNDATED_KEY + now.strftime("%Y-%m-%d"))
++        NT.send("token_undated", "We do not know when these passwords/keys expire, so we cannot warn you before they stop: " + "; ".join(items) + ". Look up each expiry date where you created it and paste it in your Google Sheet (Expiry Date tab, Expiry column, like 2027-01-31).", tier="week",
++                default="it is asked once a week until dated", expires_h=168, dedupe_key=f"{UNDATED_KEY}{now:%G-W%V}")
+         return
+     waits = [r for r in st.rows("Expiry_Calendar") if not retired(r.get("item")) and not str(r.get("expires") or "").strip()
+              and "nodate" in str(r.get("reminded") or "").split(",") and "noend" not in str(r.get("reminded") or "").split(",")]
+diff --git a/whatifs/clickrules.py b/whatifs/clickrules.py
+index bd8d891..f69ac70 100644
+--- a/whatifs/clickrules.py
++++ b/whatifs/clickrules.py
+@@ -596,9 +596,12 @@ def first_faults(lines, clock, chapters=(), rows=(), order=None, bill="", channe
+ 
+ 
+ def chapters_fix(ch):
+-    """YouTube takes chapters only when each lasts 10 s: a second chapter that starts too soon goes into the first, as long as three are left."""
++    """YouTube takes chapters only when each lasts 10 s: drop any chapter under 10 s after the one before it, as long as three are left."""
+     out = list(ch)
+-    while len(out) > 3 and out[1][0] - out[0][0] < 10.0: del out[1]
++    i = 0
++    while len(out) > 3 and i < len(out) - 1:
++        if out[i + 1][0] - out[i][0] < 10.0: del out[i + 1]
++        else: i += 1
+     return out
+ 
+ 
+diff --git a/whatifs/comicfilm.py b/whatifs/comicfilm.py
+index 9806f1c..adb5d2f 100644
+--- a/whatifs/comicfilm.py
++++ b/whatifs/comicfilm.py
+@@ -283,11 +283,52 @@ def rest_inr(p, after):
+         pics = next((float(x["inr"]) for x in CG.paid_steps("long", pictures=n, half=half) if x["key"] == "painted_sheets"), 0.0)
+     g = 0.5 if half else 1.0
+     skins_part = (_skins_left(p) * _skin_unit_inr() if plan else 0.0) * g
+-    loud_part = (_loud_left_inr(p, least=(i == 2 or (i == 3 and not p.get("verdict")))) if (plan or i in (2, 3)) else 0.0) * g      # the third loud cover is ordered only after the check has passed: before that two are kept
++    loud_part = (_loud_left_inr(p, least=(i in (0, 1, 2) or (i == 3 and not p.get("verdict")))) if (plan or i in (0, 1, 2, 3)) else 0.0) * g      # the third loud cover is ordered only after the check has passed: before that two are kept
+     return ((writing_inr(f.get("no8"), ahead=_ahead(p)) + _plot_inr(p) if w else 0.0)
+             + (voice_inr(sec - float(p.get("silent") or 0), f.get("cheap"), most=not plan) if v else 0.0)
+             + pics + skins_part + loud_part + check_part)
+ 
++# Realistic token counts per painted comic paper step (measured from comicwrite prompts + typical outputs + realistic thinking tokens)
++_REAL_WRITE_TOKENS = (
++    ("promise", 1, "story_writer", 1200, 900, 1500), ("promise_pick", 1, "gem_pro", 1600, 300, 0),
++    ("spine", 1, "story_writer", 5400, 1500, 3000), ("guess", 3, "gem_pro", 1400, 250, 0),
++    ("strangers", 2, "gem_pro", 800, 250, 0), ("mend", 1, "story_writer", 6000, 1500, 2000),
++    ("words", 3, "story_writer", 8800, 3900, 2500), ("weak", 1, "story_writer", 5900, 1100, 1500),
++    ("readers", 2, "gem_pro", 3200, 900, 0), ("bored", 1, "story_writer", 5900, 1100, 1500),
++    ("thumb_check", 1, "story_reader", 1800, 300, 500), ("laws", 1, "story_writer", 14000, 4900, 2000),
++    ("retell_a", 1, "story_retell", 600, 300, 0), ("retell_b", 1, "story_retell", 600, 300, 0),
++    ("retell_c", 1, "story_retell", 600, 300, 0), ("retell_judge", 1, "story_reader", 1600, 300, 500),
++    ("retell_judge2", 1, "story_reader", 1600, 300, 500), ("retell_mend", 1, "story_writer", 4000, 900, 1000),
++    ("retell_mend2", 1, "story_writer", 4000, 900, 1000), ("paint_sheets", 1, "story_reader", 5000, 3000, 1000),
++    ("paint_shots", 1, "story_reader", 6000, 5000, 1500),
++)
++
++def realistic_writing_inr(ahead=False):
++    """Realistic cost of writing one painted comic paper at live model prices (Claude steps at batch discount when ahead and half_on())."""
++    from whatifs import comicwrite as CW
++    fx = S("USD_INR", float); disc = CW.batch_disc() if (ahead and CW.half_on()) else 1.0; total = 0.0
++    for step, n, role, it, ot, thk in _REAL_WRITE_TOKENS:
++        if step in ("promise", "promise_pick") and not S("PROMISE_ON", bool): continue
++        if step == "guess" and not S("ENDING_GUESS_ON", bool): continue
++        if step == "thumb_check" and not S("NO_DEAD_SECOND_ON", bool): continue
++        if step.startswith("retell_") and not S("RETELL_ON", bool): continue
++        if step.startswith("paint_") and not S("PAINTED_ON", bool): continue
++        roles = ["gem_pro", "story_reader", "gem_pro"] if step == "guess" else (["gem_pro", "story_reader"] if step in ("strangers", "readers") else [role] * n)
++        for r in roles:
++            prov, _ = CW.answers(r); pin, pout = CW._usd_m(r)
++            total += ((it * pin + (ot + (thk if prov == "c" else 0)) * pout) / 1e6 * fx) * (disc if prov == "c" else 1.0)
++    return round(total, 2)
++
++def _budget_sig():
++    return f"{S('COMIC_FILM_MAX_INR', float):.2f}|{S('USD_INR', float):.2f}|{S('PAINTED_ON', bool)}|{S('PICTURE_HALF_PRICE_ON', bool)}|{S('STORY_HALF_PRICE_ON', bool)}|{S('TTS_ENGINE')}"
++
++def _budget_blocked():
++    sig = _budget_sig()
++    done = sorted(((parse_iso(d.get("closed")) or parse_iso(r.get("ts")) or now_utc(), str(r.get("short_id") or ""), d) for r, d in papers() if str(r.get("short_id") or "").strip()), key=lambda x: x[0])
++    if not done: return False
++    _t, why, d = done[-1]
++    return why.startswith("none: money") and d.get("budget_sig") == sig
++
+ def _plot_inr(p):
+     from whatifs import comicwrite as CW
+     return CW.more_inr(CW.OWN_TRIES, ahead=_ahead(p)) if p.get("two") else 0.0
+@@ -855,7 +896,10 @@ def speak(p, lines, wd, people=(), now=None, paper=None):
+                     raise V.NewVoiceOnce("the voice piece lacks a spoken line or its word times")
+             except V.NewVoiceOnce as e:
+                 _back_in(p); fault = STW.account_fault(e)
+-                if fault != "money": _away(p, "voice", f"The comic film '{p['title']}' waits at voice piece {k + 1}: the voice seller did not answer ({scrub(e)[:120]}). Paid pieces are kept and it goes on by itself.", now, at_once=fault == "key")
++                if fault == "money":
++                    if not STW.tell_account("fal", e): _away(p, "voice", f"The comic film '{p['title']}' waits at voice piece {k + 1}: the voice seller balance ran out ({scrub(e)[:120]}). Paid pieces are kept and it goes on once topped up.", now, at_once=True)
++                else:
++                    _away(p, "voice", f"The comic film '{p['title']}' waits at voice piece {k + 1}: the voice seller did not answer ({scrub(e)[:120]}). Paid pieces are kept and it goes on by itself.", now, at_once=fault == "key")
+                 raise Waits(f"the voice seller did not answer ({scrub(e)[:120]}): next job resumes from piece {k + 1}")
+             x, r = sf.read(v["wav"], dtype="float32"); x = x if x.ndim == 1 else x.mean(1); size = int(round(v["seconds"] * r)); sf.write(wav, np.pad(x[:size], (0, max(0, size - len(x)))), r)
+             with open(js, "w", encoding="utf-8", newline="\n") as f: json.dump({"seconds": v["seconds"], "units": v["timeline"]["units"]}, f)
+@@ -1512,7 +1556,7 @@ def _write(p, wd, have, ep=None, ask=None, points=(), now=None, how=None, closed
+     how = comicwrite.half_price's words (the paper is written ahead: Claude's steps may be ordered at half price, models.BatchLater = one is out); None = somebody waits: the full price, after an order
+     that is out was read or cancelled."""
+     from whatifs import comicwrite as CW, models as M
+-    p["ahead"] = bool(how and not how.get("urgent", False) and not _credit_ep({"ep": ep}))      # written ahead on the month's money: its Claude steps at half price; due at once or on the credit at full
++    p["ahead"] = bool(((how and not how.get("urgent", False)) or (how is None and p.get("ahead") and CW.half_on())) and not _credit_ep({"ep": ep}))      # written ahead on the month's money: its Claude steps at half price; due at once or on the credit at full
+     tries = (1, 1) if points else CW.CREDIT_TRIES if ep else _two_plots(p); own = not ep; ep = ep or p["id"]; at = lambda n: os.path.join(wd, n); p.setdefault("law", CW.law_marks())
+     f = p.get("flags") or {}; log(f"comic film {p['id']}: its plan before the script, at usual prices: " + ", ".join(f"{k} Rs {v:.0f}" for k, v in plan_inr(None, f.get("no8"), pictures_most(p)).items()), "INFO", p["id"]); wk = at("write"); os.makedirs(wk, exist_ok=True); kept = {n for n in os.listdir(wk) if n.endswith(".json")} if "write" in have else set()
+     def keep_book(again=False):
+@@ -1523,7 +1567,7 @@ def _write(p, wd, have, ep=None, ask=None, points=(), now=None, how=None, closed
+         keep_book(); _sent(p, f"write:{_book_n(wk)}"); return _had(ep)
+     was_save = CW.Book._on_save; CW.Book._on_save = keep_book
+     try:
+-        with _no8((p.get("flags") or {}).get("no8")), CW.half_price(p["id"], **(how or {"urgent": True})): w = CW.finish(closed, ep, ask=ask, spent=spent, keep=rest_inr(p, "voice"), stop=stop(p, ""), work=wk) if closed else CW.run(dict(p["plan"], next=p.get("next") or "", **({"trial_lessons": p["trial_lessons"]} if "trial_lessons" in p else {})), ep, ask=ask, spent=spent, keep=rest_inr(p, "script"), stop=stop(p, "") + (0.0 if own else CW.more_inr(tries)), work=wk, tries=tries, points=points)
++        with _no8((p.get("flags") or {}).get("no8")), CW.half_price(p["id"], **(how or {"urgent": not bool(p.get("ahead"))})): w = CW.finish(closed, ep, ask=ask, spent=spent, keep=rest_inr(p, "voice"), stop=stop(p, ""), work=wk) if closed else CW.run(dict(p["plan"], next=p.get("next") or "", **({"trial_lessons": p["trial_lessons"]} if "trial_lessons" in p else {})), ep, ask=ask, spent=spent, keep=rest_inr(p, "script"), stop=stop(p, "") + (0.0 if own else CW.more_inr(tries)), work=wk, tries=tries, points=points)
+     except M.BatchLater: keep_book(True); _back_in(p); raise      # an order is out: nothing of this job went unkept
+     except CW.Away as x:
+         keep_book(); _back_in(p); why = scrub(x)[:160]
+@@ -2065,6 +2109,10 @@ def make(p, wd, now, have=None):
+     elif out: raise Held(f"a paid call ({out}) went out with a job that was killed and was not kept: it is not paid twice")
+     if "script" not in have:                                              # 1. the script
+         p["step"] = "script"; SF._clock(MINUTES["script"]); _pays(p, "the script", 0.0, "script" if p.get("stock") else "")      # from the stock half written: what it has is on the books, the Purse guards the rest
++        if not p.get("stock") and not _had(p["id"]):
++            need_w, need_r, top = realistic_writing_inr(ahead=_ahead(p)), rest_inr(p, "script"), stop(p, "")
++            if need_w + need_r > top + 1e-9:
++                raise Held(f"money: realistic writing Rs {need_w:.0f} + necessary rest Rs {need_r:.0f} is over Rs {top:.0f} before the first paid step")
+         _write(p, wd, have, now=now)
+     elif p.get("unwritten"):                                              # the desk's paper lacks parts: they are made as for any film; its voices are paid, so what cannot be written closes nothing
+         p["step"] = "script"; SF._clock(MINUTES["script"]); _pays(p, "the missing parts", 0.0, "voice")
+@@ -2409,25 +2457,36 @@ def publish_slot(now, but=""):
+ 
+ def _went(row, got, wd, public, cover_path=""):
+     """The film is on YouTube: its row says so, and its cover is set."""
+-    from whatifs import publish as PUB
+-    got.pop("premise", None); store().update("Specials", "id", row["id"], got)
++    from whatifs import notify as NT, publish as PUB
++    got.pop("premise", None); store().update("Specials", "id", row["id"], got); miss = []
+     if str(row.get("cover") or "").startswith("drive:"):
+-        try: PUB.yt_thumbnail(got["yt_id"], cover_path or PUB.drive_download(row["cover"][6:], os.path.join(wd, "thumb_up.jpg")))
+-        except Exception as x: log(f"comic film {row['id']} is up; its cover is not: {scrub(x)[:160]}", "WARN", row["id"])
++        try:
++            ok_t = PUB.yt_thumbnail(got["yt_id"], cover_path or PUB.drive_download(row["cover"][6:], os.path.join(wd, "thumb_up.jpg")))
++            if ok_t is not True: miss.append("thumbnail"); log(f"comic film {row['id']} is up; its cover was not taken ({ok_t!r})", "WARN", row["id"])
++        except Exception as x: miss.append("thumbnail"); log(f"comic film {row['id']} is up; its cover is not: {scrub(x)[:160]}", "WARN", row["id"])
+     from whatifs import clickrules as CK
+     if CK.on() and not _handfile(row["id"]):
+         try: CK.posted(row["id"], got["yt_id"], parse_iso(_tried(row["id"]).get("at")), public=public)      # from its public hour, not its upload
+         except Exception as x: log(f"comic film {row['id']}: its cover will not be judged by itself: {scrub(x)[:120]}", "WARN", row["id"])
+     try:      # its own captions, from the clock of its voice (as a set's long film gets them); a handed-in film's are the ones handed in
++        ok_c = True
+         if hf := _handfile(row["id"]):
+             if hf.get("srt"):
+-                srt_path = os.path.join(wd, "handed.srt"); PUB.drive_download(str(hf["srt"]).removeprefix("drive:"), srt_path); PUB.yt_captions(got["yt_id"], srt_path)
++                srt_path = os.path.join(wd, "handed.srt"); PUB.drive_download(str(hf["srt"]).removeprefix("drive:"), srt_path); ok_c = PUB.yt_captions(got["yt_id"], srt_path)
+         else:
+             from whatifs import render as RN
+             SF._back({"id": row["id"]}, wd, "rec")
+             with open(os.path.join(wd, "comic.json"), encoding="utf-8") as f: rec = json.load(f)
+-            PUB.yt_captions(got["yt_id"], RN.srt({"units": line_units(rec["lines"], rec["clock"])}, os.path.join(wd, "words.srt")))
+-    except Exception as x: log(f"comic film {row['id']} is up; its captions are not: {scrub(x)[:160]}", "WARN", row["id"])
++            ok_c = PUB.yt_captions(got["yt_id"], RN.srt({"units": line_units(rec["lines"], rec["clock"])}, os.path.join(wd, "words.srt")))
++        if ok_c is not True: miss.append("captions"); log(f"comic film {row['id']} is up; its captions were not taken ({ok_c!r})", "WARN", row["id"])
++    except Exception as x: miss.append("captions"); log(f"comic film {row['id']} is up; its captions are not: {scrub(x)[:160]}", "WARN", row["id"])
++    if miss:
++        what = " and ".join(miss)
++        note = f"its {what} did not upload to YouTube"
++        cur = next((r for r in store().rows("Specials") if str(r.get("id")) == str(row["id"])), row)
++        store().update("Specials", "id", row["id"], {"checks": f"{cur.get('checks') or ''} | {note}".strip(" |")})
++        try: NT.send("slot_skipped", f"The comic film '{row.get('title') or row['id']}' is on YouTube, but {note}. Upload {what} in YouTube Studio if needed: https://studio.youtube.com/video/{got['yt_id']}/edit", episode=row["id"], dedupe_key=f"comic_meta|{row['id']}")
++        except Exception as x: log(f"comic film {row['id']}: the line about its missing {what} was not sent: {scrub(x)[:120]}", "WARN", row["id"])
+     try: SF.clean(row["id"])
+     except Exception as x: log(f"comic film {row['id']}: its steps stay on the Drive: {scrub(x)[:120]}", "WARN", row["id"])
+     return got
+@@ -3126,6 +3185,7 @@ def _due(now):
+     if unsent(now): return "send"
+     p = current(); after = parse_iso((p or {}).get("after"))
+     if p: return "" if after and now < after else "film"
++    if _budget_blocked(): return ""
+     return "film" if (_ready() or _ordered() or (ideas() and not _refused_row(now))) and room(now) else ""
+ 
+ def _alive(r):
+@@ -3189,7 +3249,8 @@ def _film(now, private):
+             from whatifs import paintfilm as PF
+             PF._waited(p, scrub(x), now)
+         if not str(x).endswith("goes on from here"): p["jobs"] -= 1
+-        if str(x).startswith("money"): p["after"] = iso(now + dt.timedelta(hours=REST_H))
++        from whatifs import steward as STW
++        if str(x).startswith("money") or (str(x).startswith("writing waits:") and STW.account_fault(x) == "money"): p["after"] = iso(now + dt.timedelta(hours=REST_H))
+         elif isinstance(x, M.BatchLater):      # its order is out: the machines cut Shorts meanwhile
+             p["after"] = iso(now + dt.timedelta(hours=ORDER_REST_H))
+             from whatifs import sellers as SL
+@@ -3198,8 +3259,17 @@ def _film(now, private):
+     except DoorNo as x: _close(p, f"none: {x}", now); return {"ok": False, "why": str(x), "id": p["id"]}
+     except Held as x:
+         if str(x).startswith("money") and S("PAINTED_ON", bool) and not p.get("painted_fallback") and not _had(p["id"]):      # refused before anything was paid: no idea is burnt by a price
+-            p.update(ahead=True, after=iso(now + dt.timedelta(hours=REST_H))); p["jobs"] -= 1; _keep(p, now)
++            was_ahead = bool(p.get("ahead"))
++            p["ahead"] = True; p["jobs"] -= 1      # dear only because it is due at once: the next job goes on at half price, no day is lost
++            if was_ahead: p["after"] = iso(now + dt.timedelta(hours=REST_H))
++            _keep(p, now)
++            if was_ahead: _away(p, "money_stop", f"The comic film '{p['title']}' cannot fit under COMIC_FILM_MAX_INR even at half price ({scrub(x)[:140]}). It waits and retries daily.", now, at_once=True)
+             return {"ok": False, "waits": scrub(x)[:160], "id": p["id"]}
++        if str(x).startswith("money"):
++            p["budget_sig"] = _budget_sig()
++            from whatifs import notify as NT
++            try: NT.send("slot_skipped", f"Long films are paused because one film does not fit inside your Rs {S('COMIC_FILM_MAX_INR', float):.0f} per-film limit ({scrub(x)[:140]}). No new idea will be spent until the limit or prices change.", episode=p["id"], dedupe_key=f"comic_budget|{p['budget_sig']}")
++            except Exception as e: log(f"comic budget card not sent: {scrub(e)[:120]}", "WARN", p["id"])
+         return _none(p, scrub(x)[:200], now)
+     except Exception as x:
+         from whatifs import drift as DR
+diff --git a/whatifs/comicwrite.py b/whatifs/comicwrite.py
+index 6dc798f..5ede32e 100644
+--- a/whatifs/comicwrite.py
++++ b/whatifs/comicwrite.py
+@@ -888,7 +888,8 @@ def ask_read(purse, ask, step, system, prompt, read, role=None):
+         except M.Truncated as e: raise Held(f"{step}: the reply was cut off at the token limit ({str(e)[:160]})") from e
+         except RuntimeError as e:
+             if "reply was cut" in str(e).lower(): raise Held(f"{step}: the reply was cut off at the token limit ({str(e)[:160]})") from e
+-            if DR.away(e) or isinstance(e, M.LaneClosed) or re.search(r"\b404\b|not[_ ]found|monthly budget cap|no opus today", str(e), re.I): raise Away(str(e)) from e
++            from whatifs import steward as STW
++            if DR.away(e) or isinstance(e, M.LaneClosed) or STW.account_fault(e) in ("money", "key") or re.search(r"\b404\b|not[_ ]found|monthly budget cap|no opus today|balance or quota|refused earlier|\b(429|500|502|503|504|529)\b|overloaded|rate limit|timed out", str(e), re.I): raise Away(str(e)) from e
+             raise _Failed(str(e)) from e
+     why = ""; at = getattr(purse, "at", None); said = None
+     if at and len(ROLE.get(step, ())) > 1:      # two readers: what one said is kept while the other's order is out, so it is paid once
+diff --git a/whatifs/facts.py b/whatifs/facts.py
+index af6ba99..720e08a 100644
+--- a/whatifs/facts.py
++++ b/whatifs/facts.py
+@@ -93,7 +93,7 @@ def _pace(now):
+ 
+ def _ask_door(now, what):
+     from whatifs import setfilm as SF
+-    return f"asked setfilm.start for {what}" if SF.start(now) else "setfilm.start started none (its gap, or nothing due)"
++    return f"asked to start {what}" if SF.start(now) else "no new film job was started (waiting for its normal gap, or nothing is due)"
+ 
+ def _why_not(now):
+     """The one reason why no film is asked for, "" = none."""
+@@ -107,9 +107,11 @@ def _why_not(now):
+ def _films(now):
+     if not G.long_first(): return OFF
+     top, pace = G.comic_month(), CF.week_most(now); due, have = min(top, pace * now.day // 7), CF.begun(now); done = "nothing"
++    dropped = sum(1 for r, d in CF.papers() if str(r.get("short_id") or "").startswith("none") and (t := parse_iso(d.get("begun") or r.get("ts"))) and (t.year, t.month) == (now.year, now.month))
+     if due - have > 1:
+         done = _why_not(now) or _ask_door(now, "the next film")
+-        _say(f"films|{now:%Y-%m}", f"The long films are {due - have} behind: {have} of {due} begun this month. {done}.")
++        extra = f"; {dropped} started and dropped this month" if dropped else ""
++        _say(f"films|{now:%G-W%V}", f"Long films are {due - have} behind: {have} made or in progress of {due} planned this month{extra}. {done}.")
+     return f"{due} begun by today ({pace} a week, top {top})", f"{have} made or in the making", done
+ 
+ def _shorts(now):
+diff --git a/whatifs/fakes.py b/whatifs/fakes.py
+index 5f86e6d..b301946 100644
+--- a/whatifs/fakes.py
++++ b/whatifs/fakes.py
+@@ -724,9 +724,15 @@ def _fake_comic_ideas(prompt):
+     wlist = re.findall(r"^WORLD (\w+):", prompt, re.M) if on else []
+     forms = ("power", "survive", "plan", "rule", "limit", "known", "only_you", "rise", "free")
+     out = []
++    _w_goal = ("survive", "protect", "rebuild", "escape", "outsmart", "rescue", "restore", "uncover", "master", "defend", "steady", "shelter", "anchor", "outlast", "redeem", "repair", "claim", "revive", "guide", "honor")
++    _w_place = ("harbour", "bakery", "station", "orchard", "quarry", "village", "foundry", "library", "market", "bridge", "meadow", "citadel", "canal", "terrace", "workshop", "chapel", "gallery", "depot", "beacon", "courtyard")
++    _w_tone = ("quietly", "bravely", "fairly", "calmly", "boldly", "swiftly", "warmly", "plainly", "keenly", "firmly", "proudly", "freely", "softly", "deeply", "sharply", "gently", "clearly", "surely", "truly", "wildly")
++    seed_n = sum(ord(c) for c in prompt)
+     for i, (v, o) in enumerate(pairs[:CI.MAKE]):
+         action = v.split()[0].lower()
+-        one = {"title": f"What If You {v} Every {o} For Years", "wish": ws[i % len(ws)], "from": i % len(ws) + 1,
++        h = (seed_n + i * 7 + len(action) * 13 + sum(ord(c) for c in o))
++        wish = f"{_w_goal[h % 20]} {_w_place[(h // 3 + i) % 20]} {_w_tone[(h // 7 + i * 3) % 20]} {o.lower()} {action}"
++        one = {"title": f"What If You {v} Every {o} For Years", "wish": wish, "from": i % len(ws) + 1,
+                     "engine": free["engine"][i % len(free["engine"])], "palette": free["palette"][i % len(free["palette"])],
+                     "opening": free["opening"][i % len(free["opening"])], "ending": free["ending"][i % len(free["ending"])],
+                     "rule": f"every {o.lower()} you {action} answers you once", "catch": f"one {o.lower()} a day is lost for ever",
+diff --git a/whatifs/org/strategy.py b/whatifs/org/strategy.py
+index b518a99..e5a785e 100644
+--- a/whatifs/org/strategy.py
++++ b/whatifs/org/strategy.py
+@@ -408,6 +408,9 @@ WORDS = {"STANDARD_MAX_LONG_PER_MONTH": "{new} long videos a month instead of {o
+          "SHORT_SHARE_A": "Short format A: {new}% of the Shorts instead of {old}%", "SHORT_SHARE_B": "Short format B: {new}% of the Shorts instead of {old}%",
+          "SHORT_SHARE_C": "Short format C (the whole story): {new}% of the Shorts instead of {old}%",
+          "SHORT_SHARE_D": "Short format D (the counted what-if): {new}% of the Shorts instead of {old}%",
++         "DOCTOR_SHARE_PCT": "the extra script doctor check on {new}% of videos instead of {old}%",
++         "GOLD_PAIRS_PER_CARD": "{new} example comparisons per quality card instead of {old}",
++         "EXPLORE_ROUNDS_WEEK": "{new} new-topic test rounds a week instead of {old}",
+          **{f"FORMAT_SHARE_F{i}": "format F%d: %s%% of the long videos instead of %s%%" % (i, "{new}", "{old}") for i in (1, 2, 3)}}
+ 
+ def rule_of(key): return next((r for r in RULES if key in r["keys"]), None)
+diff --git a/whatifs/publish.py b/whatifs/publish.py
+index af238dc..b35e6b7 100644
+--- a/whatifs/publish.py
++++ b/whatifs/publish.py
+@@ -474,7 +474,7 @@ def _key_is_good():
+     from whatifs import notify as NT
+     for k in ("channel_", "wrong_channel", "yt_signin"): NT.close_key("pipeline_stop|" + k, "the YouTube key opens our channel", prefix=True)
+ 
+-ITS_ID = "write this id into the cell YT_CHANNEL_OURS of your Sheet, tab Settings, and run Setup"
++ITS_ID = "open your Google Sheet (Settings tab), paste this channel id under YT_CHANNEL_OURS, and run Setup"
+ UNMARKED = {"unnamed": "The new YouTube key opens {who}. No film is sent before it is written down that this is our channel. If it is: " + ITS_ID + ". If not: make the YouTube key again and pick our channel at its sign-in.",
+             "stranger": "The new YouTube key opens {who}. That is not our channel, so no film is sent. Make the YouTube key again and pick our channel at its sign-in. If this one is meant to be ours from now on: " + ITS_ID + ".",
+             "same": "The new YouTube key opens the same channel as the old one, so no film is sent. Make the YouTube key again and pick the new channel at its sign-in.",
+@@ -496,7 +496,7 @@ def channel_check():
+     try: _right_channel()
+     except WrongChannel: pass                            # he was told
+     except DR.QuotaHeld as e:
+-        if REL.shut_out() and _REFUSED[0]: e = C.GoogleSignInDead("YouTube answers 401"); e.kind = "yt"; PF.signin_dead(e)      # only he can end that: told at once
++        if _REFUSED[0]: e = C.GoogleSignInDead("YouTube answers 401"); e.kind = "yt"; PF.signin_dead(e)      # confirmed 401: told within a day whether or not a film waits
+         elif REL.shut_out(): NT.send("pipeline_stop", f"A finished film waits because {scrub(e)[:140]}. It is tried again by itself.", dedupe_key="pipeline_stop|channel_mute")
+     except Exception as e: log(f"the channel of our YouTube key was not checked today: {scrub(e)[:120]}", "WARN")
+ 
+@@ -520,7 +520,7 @@ def _right_channel():
+     if got is None:
+         if not env("G_REFRESH_YT"): return
+         raise DR.QuotaHeld("YouTube did not say which channel our key opens - the upload waits, nothing is sent")
+-    NT.send("pipeline_stop", f"The YouTube sign-in opens {channel_who()}, not ours, so no film is sent. If that was not meant: make the YouTube key again - that run mails you its links whole by e-mail - and pick our channel at its sign-in. If the channel was changed on purpose: empty the cell YT_CHANNEL_MARK in the Sheet, write this id into the cell YT_CHANNEL_OURS and run Setup.", dedupe_key="pipeline_stop|wrong_channel")
++    NT.send("pipeline_stop", f"The YouTube sign-in opens {channel_who()}, not ours, so no film is sent. If that was not meant: make the YouTube key again - that run mails you its links whole by e-mail - and pick our channel at its sign-in. If the channel was changed on purpose: clear the saved channel mark in Settings, " + ITS_ID + ".", dedupe_key="pipeline_stop|wrong_channel")
+     raise WrongChannel("our YouTube key opens another channel than the one Setup marked - nothing is sent")
+ 
+ def story_waits():
+diff --git a/whatifs/sellers.py b/whatifs/sellers.py
+index 291230a..c6f5b3c 100644
+--- a/whatifs/sellers.py
++++ b/whatifs/sellers.py
+@@ -156,6 +156,9 @@ def buy(kind, text, ep, path, start=None, refs=(), voice=None, seed=None, _half=
+             time.sleep(s); r = ask()
+         if heard[0].ended or (k["provider"] == "fal" and r["state"] == "unsettled" and "holds no file" in str(r.get("why"))): r = again(r, usd(kind), "unsettled")      # A4: a fal queue job finished as failed (COMPLETED with an error inside) or a result with no file: never "done" - tried once more as a new job
+         if kind == "voice_google" and r["state"] == "paid" and _marked(kind, heard[0].said) == "unfinished": r = again(r, float(r["usd"]) * _today(kind), "")      # A2: a Google voice answer not finished is not a whole take: one more try
++        if r["state"] == "failed":
++            from whatifs import steward as STW
++            STW.tell_account("google" if k["provider"] == "google" else "fal", r.get("why"))
+         if r["state"] == "failed" and SK.declined(r.get("why")): raise Declined(f"{kind}: {scrub(r['why'])[:200]} - nothing billed")
+         if r["state"] == "failed": raise RuntimeError(f"{kind}: {scrub(r.get('why') or 'the seller refused')[:200]} - nothing billed")
+         if heard[0].ended: r = dict(r, state="unsettled", why=f"fal: the job said COMPLETED with an error inside ({heard[0].ended}): a failed job, its result not fetched")
+diff --git a/whatifs/setfilm.py b/whatifs/setfilm.py
+index f3e7444..51ef8d6 100644
+--- a/whatifs/setfilm.py
++++ b/whatifs/setfilm.py
+@@ -725,8 +725,10 @@ def run(now=None, by_hand=False):
+ 
+ def start(now=None):
+     """The tick: one job of special.yml when something is due, never while he is paused, GAP_H apart (the workflow holds these jobs in a queue of their own). True when started."""
+-    from whatifs import baitclip as BC, builds as BLD, manage as MG
++    from whatifs import baitclip as BC, builds as BLD, manage as MG, notify as NT, publicdoor as DOOR
+     now = now or now_utc(); last = parse_iso(S("SET_LAST_DISPATCH"))
++    if S("COMIC_ON", bool) and not MG.paused() and (said := DOOR.youtube_refuses()) and said != DOOR.YOUTUBE_MUTE:
++        NT.send("uploads_private", DOOR.YOUTUBE_LINE.format(said=said), tier="now", urgent=True, default="no new film is started; the pipeline asks YouTube again at every check", dedupe_key=DOOR.YOUTUBE_KEY)
+     if MG.paused() or (last and (now - last).total_seconds() < GAP_H * 3600): return False
+     work = (S("SET_ON", bool) or S("COMIC_ON", bool) or S("SCENE_ON", bool) or str(S("LONG_ALONE") or "").strip()) and due(now)
+     if not (work or BC.due(now)) or not BLD.dispatch("special.yml", {"kind": "set"}): return False
+diff --git a/whatifs/shorts2.py b/whatifs/shorts2.py
+index fbc48bc..641b824 100644
+--- a/whatifs/shorts2.py
++++ b/whatifs/shorts2.py
+@@ -302,11 +302,12 @@ def _hand_again(now, rows=None, hours=HAND_AGAIN_H, own=None, reopen=False):
+ 
+ def hand_cards(now=None):
+     """One card a film, once the film judge has said yes; its file in Drive gets the film's name. posted_by_hand closes it. Then the reminders (_hand_again). Returns how many cards were new. Asked by the tick, paused or not."""
+-    from whatifs import notify as NT, publicdoor as DOOR, publish as PUB
+-    n = 0; _hand_again(now or now_utc())
++    from whatifs import notify as NT, publicdoor as DOOR, publish as PUB, scenecut as SC
++    now = now or now_utc()
++    n = 0; _hand_again(now)
+     for r in _rows():
+         key = f"special|{r.get('id')}"
+-        if r.get("status") != HAND_WAITS or DOOR.verdict(r["id"])[0] != "pass" or _hand_card(r): continue
++        if r.get("status") != HAND_WAITS or DOOR.verdict(r["id"])[0] != "pass" or _hand_card(r) or SC.post_wait(r, now): continue
+         PUB.drive_rename(str(r.get("file")).replace("drive:", ""), file_name(_hand_title(r)))
+         NT.send("post_film", hand_text(r), [("Done", "OK")], tier="now", episode=r["id"], default=hand_words(r, now), dedupe_key=key); n += 1
+     return n
+diff --git a/whatifs/silence.py b/whatifs/silence.py
+index 9f8d4bf..40fe6fb 100644
+--- a/whatifs/silence.py
++++ b/whatifs/silence.py
+@@ -3,7 +3,7 @@ import datetime as dt, json, os
+ from whatifs.core import DISK_FULL, FAULTS, S, crash_file, disk_full, hushed, iso, log, now_utc, parse_iso, safe_rows, scrub, set_setting, store
+ 
+ KEY = "pipeline_stop|silence"                       # an alarm of the kind "Production stopped": his mail, his WhatsApp and the dashboard at once
+-MEND = "On your dashboard, in the box Type anything, write what this card says and ask for the cause to be found and mended; then tap Build it on the answer."      # the dashboard (C3, 24 Dec 2026): WhatsApp may be the road that is dead; he has no Claude of his own after 10 January 2027; this road is the pipeline's own key
++MEND = "On your dashboard, copy what this card says into the message box and ask for the problem to be checked and fixed."      # plain words for a non-programmer
+ ITSELF = "Nothing for you to do yet: it is tried again by itself."
+ STOPS = {      # what stopped the job that makes the Shorts (shorts2.run's own word) -> (why, what he can do)
+     "upload_check_unread": ("the upload check of YouTube could not run, so no Short is started", "Look at your dashboard: if it asks for a new Google sign-in, do that. Else " + MEND[:1].lower() + MEND[1:]),
+@@ -182,7 +182,7 @@ def reason(now=None, start=None):
+         due, why = SH2.cadence(now)
+         if not due and why: return f"the plan itself waits: {why}"[:300].replace("_", " "), ITSELF
+     except Exception as x: log(f"the cadence could not be read for the silence card: {scrub(x)[:120]}", "WARN")
+-    return "no single cause was found: every door is open and no try is on record", MEND
++    return "no film has started yet and no blocker is recorded — it is waiting for its next run", MEND
+ 
+ 
+ def _next(now, start):
+@@ -239,7 +239,7 @@ def long_reason(now):
+         if films and not str(films[-1].get("status") or "").upper().startswith("POSTED"): return f"the last one made is not public (its state: {str(films[-1].get('status') or 'unknown').replace('_', ' ')[:120]})"
+         if not any('"state":"waiting"' in str(r.get("json") or "").replace(" ", "") for r in STY.rows("comicidea")): return "no idea for a long film waits"
+     except Exception as x: log(f"why no long film went out could not be read: {scrub(x)[:120]}", "WARN")
+-    return "no single cause was found"
++    return "nothing is blocking it on record — it is waiting for its next run"
+ 
+ 
+ def long_tick(now, quiet=False):
+diff --git a/whatifs/steward.py b/whatifs/steward.py
+index 200d050..a4008f5 100644
+--- a/whatifs/steward.py
++++ b/whatifs/steward.py
+@@ -38,7 +38,7 @@ def usable(mid, today=None):
+ # JOB 19 (1): A PROVIDER'S MONEY RUNS OUT. A refusal of the ACCOUNT - no money left, or a key it will not take - is never the model's fault: it is never
+ # counted against the model, never a step down the ladder, and an empty balance is ONE "recharge" card per provider (switch ACCOUNT_FAULT_ON).
+ _MONEY_WORDS = ("credit balance", "exhausted balance", "insufficient balance", "insufficient credit", "insufficient funds", "top up your balance",
+-                "payment required", "out of credit", "balance is too low", "balance too low")
++                "payment required", "out of credit", "balance is too low", "balance too low", "balance or quota")
+ _KEY_WORDS = ("invalid api key", "invalid x-api-key", "api key not valid", "authentication_error", "unauthorized", "permission_denied")
+ _EFFECT = {"fal": "New pictures and clips cannot be bought until it is topped up.",
+            "claude": "No new story is written until it is topped up; the stories that lie ready are filmed, and what Claude checks goes to Google's models.",
+@@ -46,7 +46,10 @@ _EFFECT = {"fal": "New pictures and clips cannot be bought until it is topped up
+ 
+ def effect(provider):
+     """What an empty balance of this seller means for his films."""
+-    if provider == "claude" and S("STORY_STANDIN"): return "Google's model writes the stories until it is topped up; the stories that lie ready are filmed first, and what Claude checks goes to Google's models."
++    if provider == "claude" and str(S("STORY_STANDIN") or "").strip() in ("gem_pro", "gem_flash"):
++        from whatifs import governor as G, storyshort as STY
++        if STY.on() and G.production_room_inr() > 150 and STY.ready_n() < STY.STOCK_LEAST:
++            return "Google's model writes Shorts scripts until it is topped up (long films wait); the stories that lie ready are filmed first, and what Claude checks goes to Google's models."
+     return _EFFECT.get(provider, "")
+ 
+ def account_fault(err):
+diff --git a/whatifs/unwatched.py b/whatifs/unwatched.py
+index 9c17e19..1d35fb6 100644
+--- a/whatifs/unwatched.py
++++ b/whatifs/unwatched.py
+@@ -110,8 +110,8 @@ def check_spend(cmd, now=None):
+             log(f"the Sheet had lost {len(gone)} cost row(s) of this month (a restored backup): Rs {sum(v[4] for v in gone.values()):,.0f} is counted again", "WARN", public="the Sheet had lost cost rows of this month: they are counted again")
+         less = sum(v[4] - have[k][4] for k, v in rows.items() if k in have and v[4] - have[k][4] > SAME_INR); cell = f"{mk}|{less:.2f}" if less else ""
+         if str(S("SPEND_LOWERED") or "") != cell: set_setting("SPEND_LOWERED", cell)
+-        if less: _say_once(f"In your Sheet, tab Cost_Log, this month's costs were made smaller by Rs {less:,.0f}. Your figures stay as you typed them; the monthly stop still goes by the larger sum, because that is what was paid.",
+-                           f"spend_lowered|{cell}", "the stop goes by the larger sum")
++        if less: _say_once(f"In your Google Sheet (Cost_Log), readable costs for this month were made smaller by Rs {less:,.0f}. Any deleted or unreadable rows are restored automatically; lowered readable numbers are left as you typed them, and the monthly limit still uses the larger amount that was actually paid.",
++                           f"spend_lowered|{now:%G-W%V}", "the monthly limit uses the larger amount")
+     except Exception as e: log(f"the month's cost rows were not compared with the ones kept outside the Sheet: {scrub(e)[:160]}", "WARN")
+ 
+ 

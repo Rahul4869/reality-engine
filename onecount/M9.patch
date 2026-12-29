@@ -1,0 +1,343 @@
+diff --git a/README.md b/README.md
+index e0164010..2bc46556 100644
+--- a/README.md
++++ b/README.md
+@@ -1,6 +1,8 @@
+ # reality-engine
+ 
+-## For a buyer: running it (V4b lines; the full manual is batch B10's)
++**Something wrong?** [START HERE WHEN SOMETHING IS WRONG](docs/CURRENT/START_HERE.md). The owner, without code: [OWNER HELP](docs/CURRENT/OWNER_HELP.md).
++
++## For a buyer: running it (the full manual: `docs/CURRENT/MANUAL.md`)
+ - `python -m whatifs.cli salvo` arms the launch salvo ONCE: it writes ARMED into the Settings cell `SALVO_FLAGSHIP`; the first long video planned after that is the flagship, and its Part 2 is made a week ahead. Run it again only to arm a new flagship.
+ - The Claude credit lines: a prepaid Claude credit is entered as dated lines in the Settings cell `CLAUDE_CREDIT_LINES` (see `docs/CURRENT/SYSTEM.md`, module `whatifs.org.finance`); while a line is open the credit-only lanes spend it and never the monthly budget; when every line has lapsed those lanes close by themselves.
+ - The zero cell: `CREDIT_TRUE_ZERO_OK` stays FALSE. Set it TRUE only after you have confirmed that the purchased Claude balance is 0 AND auto-reload is OFF: then the burn-down's sweep (the bench refill, then pre-production, in a credit line's last `CREDIT_SWEEP_H` hours) ignores the floor `CREDIT_FLOOR_INR` and spends the line down. The burn-down as a whole is the switch `CREDIT_BURN_ON`; a deadline and a default on every ask to you is `ASK_RULE_ON` (both TRUE as shipped; FALSE = the earlier behaviour).
+diff --git a/docs/CURRENT/DAILY_ROUTINE.md b/docs/CURRENT/DAILY_ROUTINE.md
+index 8224861c..ac3fb599 100644
+--- a/docs/CURRENT/DAILY_ROUTINE.md
++++ b/docs/CURRENT/DAILY_ROUTINE.md
+@@ -4,7 +4,7 @@ The system works alone. It asks you only what it cannot decide, in one message i
+ 
+ Each line is one act: `n. WHO | DO: one act | CHECK: the exact thing to see | IF RED: one act`.
+ 
+-1. YOUR HAND | DO: read the morning message (it goes to WhatsApp if you set that up, else to the address in `OPERATOR_EMAIL`) | CHECK: it holds one line that starts "Needs you:" with a number | IF RED: no message by the afternoon means the clock stopped; on GitHub open Actions, choose the workflow of .github/workflows/floorkit.yml (use the name on its line 1), Run workflow with task `firstrun`, and read its first red line
++1. YOUR HAND | DO: read the morning message (it goes to WhatsApp if you set that up, else to the address in `OPERATOR_EMAIL`) | CHECK: it holds one line that starts "Needs you:" with a number | IF RED: no message by the afternoon means the clock stopped; on GitHub open Actions, choose the workflow of .github/workflows/floorkit.yml (use the name on its line 1), Run workflow with task `firstrun`, and read its first red line; that workflow does not see a stopped clock, so then follow `docs/CURRENT/START_HERE.md`
+ 2. YOUR HAND | DO: when the number is above zero, open the list "Needs you" on the dashboard or in the message and answer each card with the tap named on the card | CHECK: the number in tomorrow's "Needs you:" line is lower | IF RED: a card that stays open is answered by its own rule when its time ends; the table below says which rule
+ 3. YOUR HAND | DO: when a line of the message starts with "ALARM open:", read it and do what it says first | CHECK: the line is gone from the next morning's message | IF RED: ask the session to open the card's row and name its cause
+ 
+diff --git a/docs/CURRENT/FIRST_RUN.md b/docs/CURRENT/FIRST_RUN.md
+index 8e857f18..3092f9a3 100644
+--- a/docs/CURRENT/FIRST_RUN.md
++++ b/docs/CURRENT/FIRST_RUN.md
+@@ -2,7 +2,7 @@
+ 
+ Do this after `docs/CURRENT/SETUP_GUIDE.md` is finished and `PAUSED` is still TRUE. Every command is run as `python -m whatifs.cli <command>`. A step is done when its CHECK shows what it says. Run each act once; a red is read, fixed at its cause, and only then run again.
+ 
+-1. the session | DO: run `cli rehearsal` | CHECK: the last line -> REHEARSAL: GREEN | IF RED: read the first red line it prints, fix that one cause, run the act again
++1. the session | DO: run `cli rehearsal` with `WI_FAKE=1` set | CHECK: the last line -> REHEARSAL: GREEN | IF RED: read the first red line it prints, fix that one cause, run the act again
+ 2. the session | DO: run `cli firstrun` | CHECK: the last line -> FIRST RUN: GREEN | IF RED: the last line names the first red row; do the act that row names, then run `cli firstrun` again
+ 3. the session | DO: run one real tick with `cli tick` | CHECK: the last line starts with ACTION, and tab `Run_Log` holds a new row of this tick whose cell `level` is not ERROR | IF RED: read the message cell of that row; it names the cause
+ 4. YOUR HAND | DO: only when steps 1 to 3 are green, open tab `Settings` and set `PAUSED` to FALSE | CHECK: tab `Settings`, cell `PAUSED` shows FALSE | IF RED: type FALSE in capitals
+diff --git a/docs/CURRENT/MANUAL.md b/docs/CURRENT/MANUAL.md
+index 00e1743c..ea846dc5 100644
+--- a/docs/CURRENT/MANUAL.md
++++ b/docs/CURRENT/MANUAL.md
+@@ -19,7 +19,7 @@ A pipeline that plans, writes, voices, films, checks and posts videos for one ch
+ Run each as `python -m whatifs.cli <command>` in the package folder. Each ends on one line you can trust.
+ 
+ - `cli demo` - makes one long video and one Short with no key, offline, into a folder named demo; last line -> DEMO: GREEN
+-- `cli rehearsal` - runs the whole path in test mode; last line -> REHEARSAL: GREEN
++- `cli rehearsal` - runs the whole path in test mode; set `WI_FAKE=1` first or it stops; last line -> REHEARSAL: GREEN
+ - `cli firstrun` - reads your Sheet and says what is still missing; last line -> FIRST RUN: GREEN
+ - `cli setup --ask` - asks the settings you must give, one by one (or reads a file with --answers), then prepares the Sheet; last line -> SETUP ASK: GREEN
+ - `cli tick` - one turn of the clock; the schedule runs it for you
+@@ -30,7 +30,7 @@ Two more checks live in `tools/`: `tools/guide_check.py` reads a guide and names
+ 
+ ## Settings
+ 
+-The tab `Settings` is the one place you change behaviour: one cell a switch, each with a note. Code writes some cells itself; the note says so. The three you give at the start are `CHANNEL_NAME`, `OPERATOR_EMAIL` and `BUDGET_CEILING_INR`. `PAUSED` set to TRUE stops everything. Change one cell at a time and read its note first.
++The tab `Settings` is the one place you change behaviour: one cell a switch, each with a note. Code writes some cells itself; the note says so. The three you give at the start are `CHANNEL_NAME`, `OPERATOR_EMAIL` and `BUDGET_CEILING_INR`. `PAUSED` set to TRUE stops making and posting; a few jobs you start by hand still run. Change one cell at a time and read its note first.
+ 
+ ## Money
+ 
+@@ -38,6 +38,7 @@ The tab `Settings` is the one place you change behaviour: one cell a switch, eac
+ 
+ ## When something is red
+ 
++- Nothing comes, or you cannot tell what is wrong: `docs/CURRENT/START_HERE.md`. The owner, without code: `docs/CURRENT/OWNER_HELP.md`.
+ - Read the first red line, never the last.
+ - Run `cli firstrun`; it names the first red row.
+ - The Actions page of your repository keeps every run's log.
+diff --git a/docs/CURRENT/OWNER_HELP.md b/docs/CURRENT/OWNER_HELP.md
+new file mode 100644
+index 00000000..68ad82b0
+--- /dev/null
++++ b/docs/CURRENT/OWNER_HELP.md
+@@ -0,0 +1,49 @@
++# OWNER HELP
++Heavy print is what you touch on your dashboard, in a mail or on GitHub. CAPITALS are cells on tab `Settings` of your Sheet, or keys.
++"The controls" = dashboard tab **Settled**, part **Health and controls**. "Actions" = the Actions page of your project on GitHub.
++## 1. My phone is lost
++Takes 10 minutes. Meanwhile films are made and posted as before.
++1. Set `WA_ANSWERS_ON` to FALSE. Or tap **My phone is lost: stop WhatsApp** (dashboard **Controls**, or the digest mail, then **Submit new issue**).
++2. Sign the lost phone out of your Google and GitHub accounts, on their own security pages.
++3. It can stay signed in to the dashboard for up to 30 days. No button ends that: a helper must delete `pin_hash` in Cloudflare.
++4. Changed your Google password now? Do part 2. Lost the dashboard's address? The program keeps no copy: a helper sets a new `APP_PATH`.
++## 2. My Google password was changed
++Takes 30 minutes. Meanwhile nothing new is made or posted; films YouTube already holds with a date still go public.
++1. In Actions: workflow **Google Sign-in (one time)**, **Run workflow**, box empty. Open the run: link 1 is printed in two parts. Join them.
++2. Open it, sign in, allow all. The last page fails: copy its address, run again with it in the box. Put the mailed key in GitHub's secrets as `G_REFRESH`.
++3. Run it again with the word channel in the box. Open the second link in the mail the same way. Save that key as `G_REFRESH_MAIL`.
++## 3. My bank card was changed or refused
++Takes 10 minutes. Meanwhile films go on while money is left; then that work waits and is tried again by itself.
++1. Dashboard tab **Money**, part **Balances**: take each service you pay with that card, the empty one first.
++2. Tap **Recharge** (GitHub: **Raise budget**). Put the new card on that page and pay. Change it also at Meta and Cloudflare if they bill you.
++3. Tap **I have recharged** and type the balance that page shows (GitHub: **I raised it**, the dollars added). Tap **Save**, **Yes, record it**.
++## 4. I forgot the dashboard PIN
++Takes 10 minutes with a helper. Meanwhile everything goes on, and the links in your mails still work.
++1. If it says you are locked out, wait 15 minutes and try again.
++2. There is no button for a new PIN. A helper must delete `pin_hash` in your Cloudflare account.
++3. Open the dashboard, type a new PIN twice, tap **Save PIN**.
++## 5. A mail says a permission has ended
++Takes 20 minutes. Meanwhile an ended Google sign-in stops making and posting; most other keys stop only their own part.
++1. Google sign-in: do part 2. YouTube channel or mail key alone: do its step 3, and save the key under the name the new mail gives.
++2. `GH_DISPATCH_TOKEN`: make a new token on GitHub and paste it in Cloudflare (a helper may be needed).
++3. Any other key: do what the mail says; it names where to make it and the name to paste it under on GitHub.
++4. Tap **Done** on the card, if it has that button.
++## 6. The platform asks me to prove who I am
++Takes as long as the platform takes. Meanwhile the program goes on; what that platform refuses does not go up there.
++1. The program cannot do this for you. Open the platform's own app or site yourself and do the proof there.
++2. Then read your dashboard for **Uploads locked**, **Uploads kept private** or **Replace a Meta key**, and do what the card says.
++## 7. I want to stop everything
++Takes 1 minute (films already dated: within the hour). Meanwhile it still reads and mails you, and public films stay up.
++1. In the controls tap **Pause**, then **Pause** again. Or set `PAUSED` to TRUE.
++2. A film due within the hour may still go public: set it to private in YouTube Studio.
++3. To stop paying: switch off automatic recharge and paid plans on each service's own page.
++## 8. I want to start again
++Takes 1 minute; making restarts within 30 minutes. Meanwhile held films get new dates by themselves.
++1. In the controls tap **Resume**, then **Resume** again. Or set `PAUSED` to FALSE and empty `PAUSED_UNTIL`.
++2. Tab **Money**: recharge what is empty (part 3).
++3. Still paused and `CHANNEL_SHUT_AT` is filled? Open YouTube Studio and do what YouTube asks.
++## 9. Nothing has come for three days
++Takes 10 minutes to look. Meanwhile the program tries again by itself.
++1. Dashboard: read **Needs you**. The card **A part stands still** says why and what to do. Paused: part 8. Sign-in mail: part 2.
++2. The dashboard says your pipeline stands still? In Actions: workflow **Pipeline**, **Run workflow**. Look at GitHub's billing page too.
++3. No cure? Under **Write to the pipeline** copy in the card's words, tap **Send**, then **Build it** on the answer. Or give a helper `docs/CURRENT/START_HERE.md`.
+diff --git a/docs/CURRENT/START_HERE.md b/docs/CURRENT/START_HERE.md
+new file mode 100644
+index 00000000..bb3fb3b1
+--- /dev/null
++++ b/docs/CURRENT/START_HERE.md
+@@ -0,0 +1,38 @@
++# START HERE WHEN SOMETHING IS WRONG
++
++For a programmer. The map is `docs/CURRENT/SYSTEM.md`; the owner's page is `docs/CURRENT/OWNER_HELP.md`. The program runs on GitHub
++Actions from the branch main; its memory is one Google Sheet. Go in order.
++
++1. See whether it is meant to be still. Sheet tab `Settings`: `PAUSED`, `PAUSED_UNTIL`, `CHANNEL_SHUT_AT` (YouTube shut the channel),
++   `UPLOAD_LOCK` (YouTube keeps uploads private). A month whose money or film count is used up makes nothing, and posting can rest.
++2. Read what it says itself. Tab `Owner_Actions`, open rows: the silent-stop card begins "Nothing has gone public since" and comes no
++   sooner than the days in `SILENCE_DAYS`. Cell `SILENCE_STOP` holds time|code|why. Tab `Run_Log`: the newest rows with level ERROR or WARN.
++3. See that the clock runs. GitHub, Actions, workflow **Pipeline**: a run about every 30 minutes. None? Look for a schedule GitHub
++   switched off (it does after 60 days with no commit; workflow **Keep Alive** prevents it), GitHub billing, and a GitHub issue saying the
++   Google sign-in has ended.
++4. Read a red run. Read its first red line. Its error file is the artifact named error- and the run's number (kept 3 days). Workflow
++   **Repair Bot** may already have opened a pull request: read that first.
++5. Ask the program. Workflow **Floor kit**, **Run workflow**, **task** = **firstrun**: it ends FIRST RUN: GREEN or names the first red
++   row of the Sheet. It does not see a stopped clock; step 3 does.
++6. Check keys and money. Tab `Expiry_Calendar`; dashboard tab **Money**. A dead Google sign-in: workflow **Google Sign-in (one time)**.
++   Keys are GitHub Actions secrets. The dashboard's are in Cloudflare: see `mission_control/MISSION_CONTROL_BUILD_AND_DEPLOY.md` (where it
++   says relay/ or dashboard/, read mission_control/). Nobody can read a saved key back; make a new one.
++7. Set up to repair. Clone with --depth 1 (the full history is about 30 GB). A new branch. Python 3.11, node 22, ffmpeg; the pip line of `.github/workflows/checks.yml` (`requirements.txt` alone
++   cannot run the tests); its two fonts into fonts/ (same file, step "Tools"); npm ci in whatifs/stage. A lost Sheet page needs no code:
++   `python -m whatifs.cli restore` on your own machine with the Google secrets set (see `docs/CURRENT/MANUAL.md`; workflow **Restore code**
++   is something else).
++8. Test, with no key. Run the tests of what you changed first. All of them in one process take hours: run the six parts
++   (RE_SHARD=1/6 to 6/6) or let workflow **Checks** run them on the pull request.
++   ```
++   export WI_FAKE=1
++   python tools/gen_docs.py
++   python tools/plan_guard.py
++   node --test mission_control/test_worker.mjs
++   python -m pytest tests/test_docs_current.py -q
++   WI_SMALL=1 WI_WORK=../rehearsal python -m whatifs.cli rehearsal
++   ```
++   Do not commit what this leaves behind: out/, fonts/ and a changed mission_control/_interop_payload.json.
++9. Bring it live. Pull request into main; wait until workflow **Checks** is green; merge (the mail's link opens an issue MERGE #number that
++   workflow **Merge change** acts on, or use GitHub's merge button). The next run uses the new code. A changed `mission_control/worker.js`
++   is deployed by nothing: paste it into the Cloudflare Worker by hand.
++10. See that it worked. Workflow **Pipeline** is green, `Run_Log` has new rows, and the card closes by itself when a film goes out.
+diff --git a/mission_control/mission_control.html b/mission_control/mission_control.html
+index 863626a9..f13358e3 100644
+--- a/mission_control/mission_control.html
++++ b/mission_control/mission_control.html
+@@ -1457,7 +1457,7 @@ let setupMode = false;
+ function showLock(setup) {
+   setupMode = !!setup;
+   $("#lockTitle").textContent = setupMode ? "Create your PIN" : "Locked";
+-  $("#lockText").textContent = setupMode ? "Choose 6 digits you will remember. You type it once on each phone." : "Enter your 6-digit PIN to open your dashboard.";
++  $("#lockText").textContent = setupMode ? "Choose 6 digits you will remember. The page asks for them again about once a month." : "Enter your 6-digit PIN to open your dashboard.";
+   $("#pin2").hidden = !setupMode; $("#pinGo").textContent = setupMode ? "Save PIN" : "Open";
+   $("#lock").classList.add("on"); setTimeout(() => $("#pin").focus(), 50);
+ }
+diff --git a/tests/test_help_pages.py b/tests/test_help_pages.py
+new file mode 100644
+index 00000000..8f22d6e0
+--- /dev/null
++++ b/tests/test_help_pages.py
+@@ -0,0 +1,142 @@
++"""The two help pages (START_HERE, OWNER_HELP): every button, cell and workflow they name exists in the code; and the texts that were
++untrue about testing, the PIN and the voice stay corrected. See docs/CURRENT/SYSTEM.md.
++
++How a page marks a name: **bold** = a button, a tab of the dashboard, a card, or a box or pick of a workflow; "workflow **X**" = a workflow;
++`backticks` = a Settings cell, a Sheet tab, a secret, a key of the dashboard's store or a file."""
++import ast, functools, glob, os, re
++import pytest
++from whatifs import core, notify, silence
++from tools import guide_check, package
++
++ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
++START, OWNER = "docs/CURRENT/START_HERE.md", "docs/CURRENT/OWNER_HELP.md"
++GITHUB_WORDS = ("Run workflow", "Submit new issue")      # GitHub's own buttons: each must stand in a text the program shows
++
++
++def _read(rel):
++    with open(os.path.join(ROOT, *rel.split("/")), encoding="utf-8", newline="") as f: return f.read()
++
++
++def _yml():
++    return [_read(os.path.relpath(p, ROOT).replace(os.sep, "/")) for p in sorted(glob.glob(os.path.join(ROOT, ".github", "workflows", "*.yml")))]
++
++
++def _workflows():
++    return {m.group(1).strip() for t in _yml() if (m := re.search(r"(?m)^name:\s*(.+)$", t))}
++
++
++@functools.lru_cache(maxsize=1)
++def _program():
++    """(every string the program holds, every button label and card name of it)."""
++    strings, labels = [], set(notify.NAMES.values())
++    for p in sorted(glob.glob(os.path.join(ROOT, "whatifs", "**", "*.py"), recursive=True)):
++        with open(p, encoding="utf-8") as f: tree = ast.parse(f.read())
++        for n in ast.walk(tree):
++            if isinstance(n, ast.Constant) and isinstance(n.value, str): strings.append(n.value)
++            if isinstance(n, ast.Tuple) and len(n.elts) == 2 and all(isinstance(x, ast.Constant) and isinstance(x.value, str) for x in n.elts):
++                if re.match(r"[A-Z]{3,}", n.elts[1].value): labels.add(n.elts[0].value)          # ("Done", "RENEWED"): a card's button and its verb
++    return strings, labels
++
++
++@functools.lru_cache(maxsize=1)
++def _buttons():
++    """What can be tapped or read as a heading: the dashboard page, the cards' buttons, and the boxes and picks of the workflows."""
++    page = re.sub(r"(?s)/\*.*?\*/|<!--.*?-->", "", _read("mission_control/mission_control.html"))
++    page = re.sub(r"(?m)(^|\s)//\s.*$", "", page)
++    out = {t.strip() for t in re.findall(r">([^<>{}`$]+)<", page)}
++    out |= set(re.findall(r'(?:[?:(,=\[]|[?:(,=\[] )"([^"\n]{2,60})"', page))          # a string in a value's place, never the text between two strings
++    out |= _program()[1]
++    for t in _yml():
++        out |= set(re.findall(r"(?m)^      (\w+):\s*(?:\{.*)?$", t.split("\njobs:")[0]))          # the boxes of "Run workflow"
++        out |= set(re.findall(r"(?m)^          - (\w+)\s*$", t.split("\njobs:")[0]))              # the picks of a list
++    return out
++
++
++def _cells():
++    worker = _read("mission_control/worker.js")
++    return set(core.DEFAULTS) | set(core.TABS) | set(package.SECRET_NAMES) | set(re.findall(r"env\.([A-Z_]{4,})", worker)) | set(re.findall(r'"(pin_hash)"', worker))
++
++
++def _faults(text):
++    """Every marked name of a page that the code does not hold, and every name a page forgot to mark (an unmarked name is never looked up)."""
++    bad = []
++    prose = re.sub(r"(?s)```.*?```", "", text)
++    flows, buttons, strings = _workflows(), _buttons(), _program()[0]
++    for before, name in re.findall(r"([Ww]orkflow\s+)?\*\*([^*\n]+)\*\*", prose):
++        if before:
++            if name not in flows: bad.append(f"no workflow is named {name!r}")
++        elif name in GITHUB_WORDS:
++            if not any(name in s for s in strings): bad.append(f"the program never says GitHub's {name!r}")
++        elif name not in buttons: bad.append(f"no button, tab, card or box is named {name!r}")
++    cells, cli = _cells(), guide_check._cli_commands(ROOT)
++    for name in re.findall(r"`([^`\n]+)`", prose):
++        if name in cells or os.path.isfile(os.path.join(ROOT, *name.split("/"))): continue
++        if (m := re.fullmatch(r"python -m whatifs\.cli (\w+)", name)) and m.group(1) in cli: continue
++        bad.append(f"`{name}` is no cell, tab, secret or file")
++    bad += [f"unmarked name after {m.group(1)!r}: {m.group(0) + prose[m.end():m.end() + 25]!r}"
++            for m in re.finditer(r"\b([Tt]ap|[Pp]ress|[Cc]hoose|[Ww]orkflow|[Cc]ell|[Tt]ab)\s+(?!\s|\*\*|`)", prose)]
++    for block in re.findall(r"(?s)```.*?```", text):
++        bad += [f"no command `cli {c}`" for c in re.findall(r"whatifs\.cli (\w+)", block) if c not in cli]
++        bad += [f"no file {p}" for p in re.findall(r"(?:tools|tests|mission_control|whatifs)/[\w./-]+\.\w+", block)
++                if not os.path.isfile(os.path.join(ROOT, *p.split("/")))]
++    return bad
++
++
++@pytest.mark.parametrize("page", [START, OWNER])
++def test_every_button_cell_and_workflow_named_on_the_page_exists(page):
++    text = _read(page)
++    assert _faults(text) == [], _faults(text)
++    assert re.findall(r"[Ww]orkflow\s+\*\*", text) and re.findall(r"`[A-Z_]{4,}`", text) and len(re.findall(r"\*\*[^*\n]+\*\*", text)) >= 5, "nothing was looked up"
++
++
++def test_the_lookup_refuses_what_the_code_does_not_hold():
++    bad = _faults("Tap **Reset my PIN**, run workflow **Nightly Fix**, look at cell `PIN_RESET`, then press Pause.\n```\npython -m whatifs.cli unlock\n```\n")
++    assert len(bad) == 5, bad
++    assert _faults("Tap **Pause**, run workflow **Pipeline**, look at cell `PAUSED`.") == []
++
++
++def test_the_start_page_is_one_page_of_ten_steps_at_most_and_readme_links_it():
++    t = _read(START)
++    assert t.splitlines()[0] == "# START HERE WHEN SOMETHING IS WRONG"
++    steps = [int(n) for n in re.findall(r"(?m)^(\d+)\. ", t)]
++    assert steps == list(range(1, len(steps) + 1)) and 5 <= len(steps) <= 10, steps
++    assert t.isascii() and "\r" not in t and len(t.splitlines()) <= 70
++    readme = _read("README.md")
++    assert f"]({START})" in readme and f"]({OWNER})" in readme
++
++
++def test_the_owners_page_holds_nine_bad_days_of_four_steps_at_most():
++    t = _read(OWNER)
++    assert t.isascii() and "\r" not in t and len(t.splitlines()) <= 60, len(t.splitlines())
++    parts = re.split(r"(?m)^## ", t)[1:]
++    assert [p.split(".")[0] for p in parts] == [str(n) for n in range(1, 10)]
++    for p in parts:
++        steps = [int(n) for n in re.findall(r"(?m)^(\d+)\. ", p.split("\n", 1)[1])]      # below the heading
++        assert steps == list(range(1, len(steps) + 1)) and 1 <= len(steps) <= 4, p
++        assert re.search(r"(?m)^Takes .+ Meanwhile", p), p
++
++
++def test_the_papers_give_the_rehearsal_its_flag():
++    """tools/rehearsal.py stops without WI_FAKE=1: a paper that says only `cli rehearsal` sends its reader into an error."""
++    assert 'assert os.environ.get("WI_FAKE") == "1"' in _read("tools/rehearsal.py")
++    for paper, start in (("docs/CURRENT/MANUAL.md", "- `cli rehearsal`"), ("docs/CURRENT/FIRST_RUN.md", "1. the session |")):
++        line = next(ln for ln in _read(paper).splitlines() if ln.startswith(start))
++        assert "`WI_FAKE=1`" in line, line
++
++
++def test_the_daily_routine_says_where_to_look_when_the_clock_stands():
++    line = next(ln for ln in _read("docs/CURRENT/DAILY_ROUTINE.md").splitlines() if ln.startswith("1. YOUR HAND |"))
++    assert START in line
++
++
++def test_the_pin_screen_does_not_promise_one_typing_a_phone():
++    """The login lasts 30 days (mission_control/worker.js), so the PIN is asked for again: the screen may not say it is typed once."""
++    assert "signSession(env.SESSION_KEY, 30," in _read("mission_control/worker.js")
++    page = _read("mission_control/mission_control.html")
++    assert "once on each phone" not in page and "about once a month" in page
++
++
++def test_the_voice_stop_sends_him_to_no_account_he_does_not_have():
++    """whatifs/eleven.py: ElevenLabs is bought through fal, with no account of its own."""
++    why, do = silence.STOPS["voice"]
++    assert "ElevenLabs" not in do and "Money" in do and "fal" in do, do
+diff --git a/whatifs/silence.py b/whatifs/silence.py
+index 9f8d4bf0..9685745e 100644
+--- a/whatifs/silence.py
++++ b/whatifs/silence.py
+@@ -10,7 +10,7 @@ STOPS = {      # what stopped the job that makes the Shorts (shorts2.run's own w
+     "record": ("the Google Sheet could not be written, so no Short is started", "Check that your Google Sheet opens and is not full. Else " + MEND[:1].lower() + MEND[1:]),
+     "time": ("the job that makes a Short runs out of time before it is finished", MEND),
+     "no topic": ("there is no what-if topic left that may be used for a Short", "Send one what-if question of your own from your dashboard; new ones are looked for by themselves too."),
+-    "voice": ("the last Short waits for its voice: the voice could not speak", "Check that your ElevenLabs plan is paid and has credits left.")}
++    "voice": ("the last Short waits for its voice: the voice could not speak", "Check on your dashboard's Money tab that fal and Google have money left: the voice is bought there.")}
+ QUIET_STOPS = ("not due", "paused")                 # no stop at all: nothing is written
+ NO_FILM = "NO FILM: "                               # row 4 (24 Dec 2026): how the record of a job begins that made no film though one was due: no fault of the code, tools/repair.py buys nothing for it and tells him nothing
+ BUSY = "another job holds"                          # storyrun: the last of the month's money is held by a job that runs

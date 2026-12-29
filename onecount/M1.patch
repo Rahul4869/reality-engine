@@ -1,0 +1,989 @@
+diff --git a/tests/test_loudheld_29dec.py b/tests/test_loudheld_29dec.py
+new file mode 100644
+index 00000000..fac9e946
+--- /dev/null
++++ b/tests/test_loudheld_29dec.py
+@@ -0,0 +1,336 @@
++"""Two loud thumbnails are never optional (29 Dec 2026): their usual price is held in every sum until both are ordered,
++the third, a second mend round, the masters and the cause law's extra sheet yield first, the retell is asked only where
++there is room, and a job killed after a paid order pays nothing twice and forgets no held money. Offline."""
++import copy, json, os
++import pytest
++from whatifs import core, comicfilm as CF, comicwrite as CW, loudcover as LC, paintfilm as PF, paintplan as PP, retell as RT, storyrun as STR
++from tests import test_loudcover_27dec as LT
++from tests import test_paintfilm_28dec as PT
++from tests import test_retell_29dec as RR
++from tests.test_paintfilm_28dec import road, clean_paint      # noqa: F401 (fixtures)
++from tests.test_loudcover_27dec import rig      # noqa: F401 (fixture)
++
++
++REAL_PAYS, REAL_KEEP = CF._pays, CF._keep      # the loud covers' rig fakes both: the money tests put the real ones back
++
++
++class Killed(BaseException):
++    pass
++
++
++@pytest.fixture(autouse=True)
++def _cells(setting):
++    setting("LOUD_COVER_ON", "TRUE"); setting("COMIC_DRAWER", "stage"); setting("PICTURE_HALF_PRICE_ON", "FALSE")
++    setting("COMIC_FILM_MAX_INR", "450"); setting("USD_INR", core.DEFAULTS["USD_INR"][0])
++
++
++def _p(**more): return dict({"id": "SCHELD1", "flags": {}, "seconds": 500.0}, **more)
++
++
++def _two(half=1.0): return LC.IDEAS_INR + 2 * CF.picture_inr() * half + STR.look_inr()
++
++
++def _held(p, after, setting):
++    on = CF.rest_inr(p, after)
++    setting("LOUD_COVER_ON", "FALSE"); off = CF.rest_inr(p, after); setting("LOUD_COVER_ON", "TRUE")
++    return on - off
++
++
++# ------------------------------------------------------------------ 1. held in every sum
++@pytest.mark.parametrize("after", ["script", "voice", "pictures", "check", "door"])
++def test_both_are_held_after_every_step(setting, after):
++    assert _held(_p(), after, setting) == pytest.approx(_two())
++
++
++def test_after_the_covers_step_nothing_is_held_for_them(setting):
++    assert _held(_p(covers_done=True), "door", setting) == pytest.approx(0.0)
++
++
++def test_half_price_halves_the_pictures_only(setting, monkeypatch):
++    monkeypatch.setattr(CF, "half_picture_on", lambda p=None: True)
++    assert _held(_p(), "check", setting) == pytest.approx(_two(0.5))
++
++
++def test_what_is_ordered_is_no_longer_held_and_what_is_not_stays(setting):
++    look, pic = STR.look_inr(), CF.picture_inr()
++    ideas = [{"n": 1}, {"n": 2}, {"n": 3}]
++    assert _held(_p(loud_ideas=ideas), "check", setting) == pytest.approx(2 * pic + look)
++    assert _held(_p(loud_ideas=ideas, loud_paid=["loudcover1"]), "check", setting) == pytest.approx(pic + look)
++    assert _held(_p(loud_ideas=ideas, loud_paid=["loudcover1", "loudcover1b"]), "check", setting) == pytest.approx(pic + look)      # a second try is not the second picture
++    assert _held(_p(loud_ideas=ideas, loud_lost=["loudcover1"]), "check", setting) == pytest.approx(pic + look)      # paid by a killed job: spent, not held again
++    assert _held(_p(loud_ideas=ideas, loud_paid=["loudcover1", "loudcover2"], loud_looked=True), "check", setting) == pytest.approx(0.0)
++    assert _held(_p(loud_ideas_lost=True), "check", setting) == pytest.approx(0.0)      # no ideas: no picture can be ordered
++
++
++def test_a_half_price_order_that_is_out_counts_as_ordered(setting, monkeypatch):
++    from whatifs import sellers as SL
++    setting("PICTURE_HALF_PRICE_ON", "TRUE")
++    monkeypatch.setattr(CF, "half_picture_on", lambda p=None: True)
++    monkeypatch.setattr(SL, "pic_known", lambda slot: slot == "SCHELD1|loud|loudcover1")
++    p = _p(loud_ideas=[{"n": 1}, {"n": 2}, {"n": 3}])
++    assert _held(p, "check", setting) == pytest.approx(CF.picture_inr() * 0.5 + STR.look_inr())
++
++
++def test_the_painters_purses_hold_both(setting, monkeypatch):
++    setting("PAINTED_ON", "TRUE")
++    p = _p()
++    def sums():
++        sheet, shots = PF._sheet_purse(p), PF._ask_purse(p)
++        return PF._never_falls(p, 500.0), sheet.keep, sheet.all_usual, shots.keep, shots.all_usual
++    on = sums()
++    setting("LOUD_COVER_ON", "FALSE"); off = sums()
++    never, sheet_keep, sheet_usual, shots_keep, shots_usual = (x - y for x, y in zip(on, off))
++    assert never == pytest.approx(_two()) and sheet_keep == pytest.approx(_two()) and shots_keep == pytest.approx(_two())
++    assert sheet_usual == pytest.approx(_two()) and shots_usual == pytest.approx(_two())      # once, not twice
++
++
++def test_a_second_plot_is_weighed_with_the_two_at_their_usual_price(setting, monkeypatch):
++    monkeypatch.setattr(CF, "half_picture_on", lambda p=None: True)
++    on = CF._two_rest(_p())
++    setting("LOUD_COVER_ON", "FALSE")
++    assert on - CF._two_rest(_p()) == pytest.approx(_two(0.5))
++
++
++# ------------------------------------------------------------------ the order of what yields
++def _money(monkeypatch, had):
++    from whatifs import governor as G
++    box = [had]
++    monkeypatch.setattr(CF, "_had", lambda fid: box[0])
++    monkeypatch.setattr(G, "extras_allowed", lambda *a, **k: (True, ""))
++    return box
++
++
++def _cover_road(monkeypatch, setting, rig, had_left, half=False):
++    """LC.make with room for exactly `had_left` rupees beside the door's look; every buy is booked."""
++    import types
++    from whatifs import sellers as SL
++    p = dict(LT.paper(), verdict=["pass", {}], seconds=500.0)
++    LT.rig_models(monkeypatch, rig)
++    monkeypatch.setattr(CF, "_pays", REAL_PAYS)
++    box = _money(monkeypatch, 450.0 - CF.door_inr(500.0) - had_left)
++    bought, orders = [], []
++    real_buy = SL.buy
++    def buy(kind, text, ep, path, **k):
++        bought.append(os.path.basename(path)); box[0] += CF.picture_inr(); return real_buy(kind, text, ep, path, **k)
++    monkeypatch.setattr(SL, "buy", buy)
++    if half:
++        setting("PICTURE_HALF_PRICE_ON", "TRUE")
++        out = set()
++        def later(kind, text, ep, path, name="", slot="", **k):
++            if slot in out: bought.append(os.path.basename(path)); LT.loud_image(path); return path
++            out.add(slot); orders.append(name); box[0] += CF.picture_inr() * 0.5
++            raise SL.PictureLater("out")
++        monkeypatch.setattr(SL, "picture_later", later)
++        monkeypatch.setattr(SL, "pic_known", lambda slot: slot in out)
++        monkeypatch.setattr(SL, "picture_later_on", lambda *a, **k: True)
++        monkeypatch.setattr(SL, "pic_later_active", lambda *a, **k: True)
++    return p, box, bought, orders
++
++
++@pytest.mark.parametrize("half", [False, True])
++def test_the_third_yields_and_the_two_are_ordered(tmp_path, monkeypatch, setting, rig, half):
++    from whatifs import sellers as SL
++    g = 0.5 if half else 1.0
++    p, box, bought, orders = _cover_road(monkeypatch, setting, rig, LC.IDEAS_INR + 2 * CF.picture_inr() * g + STR.look_inr() + 0.5, half)
++    if half:
++        with pytest.raises(SL.PictureLater): LC.make(p, LT.script(), str(tmp_path), None)
++        assert orders == ["loudcover1", "loudcover2"], orders
++    else:
++        LC.make(p, LT.script(), str(tmp_path), None)
++        assert bought == ["loud1.jpg", "loud2.jpg"], bought
++    assert "third loud cover" in p.get("left_out", [])
++
++
++def test_money_never_cuts_the_two_to_one(tmp_path, monkeypatch, setting, rig):
++    p, box, bought, _o = _cover_road(monkeypatch, setting, rig, LC.IDEAS_INR + CF.picture_inr() + STR.look_inr() + 0.5)
++    LC.make(p, LT.script(), str(tmp_path), None)
++    assert not (p.get("flags") or {}).get("oneloud") and CF._loud_n(dict(p, flags={"oneloud": True})) >= 2
++
++
++def test_a_second_mend_round_yields_before_the_two(setting, monkeypatch):
++    from whatifs import comiccheck as CC
++    monkeypatch.setattr(CF, "half_picture_on", lambda p=None: True)
++    p = _p(rounds=1)
++    _money(monkeypatch, 450.0 - CF.door_inr(500.0) - CC.stills_inr(first=True) - _two(0.5) + 1.0)
++    assert CF.mend_rounds(p, 500.0) == 1 and p["flags"]["onemend"]
++
++
++def test_a_master_yields_before_the_two(setting, monkeypatch):
++    setting("PAINTED_ON", "TRUE"); setting("MASTERS_ON", "TRUE")
++    monkeypatch.setattr(CF, "half_picture_on", lambda p=None: True)
++    monkeypatch.setattr(CF, "drawn_later_inr", lambda p, sec: CF.rest_inr(p, "check"))
++    from whatifs import costguard as CG
++    sheets = next(x["inr"] for x in CG.paid_steps("long", seconds=500.0, pictures=0, half=True) if x["key"] == "painted_sheets")
++    rest = PF.ask_usual(PP.SHEETS_STEP) + sheets + PF.shot_parts() * PF.ask_usual(PP.SHOTS_STEP) + CF.door_inr(500.0) + CW.inr(CW.usual("master_acting"))
++    _money(monkeypatch, 450.0 - rest - _two(0.5) + 1.0)
++    p = _p()
++    assert not CF._master_room(p, "master_acting", 500.0) and "acting master" in p["left_out"]
++
++
++@pytest.mark.parametrize("law, half", [(True, False), (False, False), (True, True)])
++def test_the_cause_laws_extra_sheet_yields_last_for_this_film(road, setting, monkeypatch, law, half):
++    from whatifs import sellers as SL
++    later_orders = []
++    if half:
++        setting("PICTURE_HALF_PRICE_ON", "TRUE")
++        def later(kind, text, ep, path, **k):
++            later_orders.append(text); raise SL.PictureLater("out")
++        monkeypatch.setattr(SL, "picture_later", later)
++        monkeypatch.setattr(SL, "picture_later_on", lambda *a, **k: True)
++        monkeypatch.setattr(SL, "pic_later_active", lambda *a, **k: True)
++    from whatifs import paintbuy as PB, governor as G
++    setting("PAINTED_ON", "TRUE"); setting("CAUSE_SEEN_ON", "TRUE" if law else "FALSE"); setting("LOUD_COVER_ON", "FALSE")
++    things = PT._sheet("things_yard", "things", "stone", "A round grey stone and its pieces", ["gate_stone", "gate_chip", "gate_dust", "gate_key"])
++    paint = road.ask
++    def ask(role, prompt, system="", max_tokens=0, episode=None, step=""):
++        got = paint(role, prompt, system=system, max_tokens=max_tokens, episode=episode, step=step)
++        if step == "paint_sheets": got["sheets"].insert(0, copy.deepcopy(things))      # first in the list, still the last to be bought
++        return got
++    monkeypatch.setattr(CW, "_door", ask)
++    pays = []
++    def room(p, what, need, after):      # room for every sheet but one: the whole order (or the last sheet) does not fit
++        if "sheet" in what:
++            pays.append((what, need))
++            if (what[0].isdigit() and len(pays) == 1) or what.endswith("things_yard"): raise CF.Held("money: no room")
++    monkeypatch.setattr(CF, "_pays", room)
++    script = PT.script_of(PT.lines9())
++    p = PT.seed("SCEXTRA1", road.wd, script); p["seconds"] = 27.0
++    v = PT.fake_speak({"beats": [{"lines": [{"say": l["say"]}]} for l in script["lines"]]}, None, road.wd)
++    try: PF.prepare(p, script, v, road.wd)
++    except (CF.Waits, SL.PictureLater): pass
++    orders = later_orders if half else list(road.seller.calls)
++    if half:      # the first sheet of each being goes in the first order; the sheets that copy it follow it
++        assert p.get("cause_sheet_left") == "things_yard" and orders and not any("grey stone" in t for t in orders), (p.get("cause_sheet_left"), len(orders))
++    elif law:
++        assert p.get("cause_sheet_left") == "things_yard" and len(orders) == 4 and not any("grey stone" in t for t in orders), (p.get("cause_sheet_left"), len(orders))
++    else:
++        assert not p.get("cause_sheet_left")
++
++
++@pytest.mark.parametrize("law", [True, False])
++def test_the_sheet_ask_keeps_one_sheet_less_only_when_there_is_no_room(setting, monkeypatch, law):
++    setting("PAINTED_ON", "TRUE"); setting("CAUSE_SEEN_ON", "TRUE" if law else "FALSE")
++    from whatifs import paintbuy as PB
++    _money(monkeypatch, 0.0); roomy = PF._sheet_purse(_p()).keep
++    _money(monkeypatch, 450.0 - roomy)
++    assert roomy - PF._sheet_purse(_p()).keep == pytest.approx(PB.sheet_inr() + STR.look_inr() if law else 0.0)
++
++
++# ------------------------------------------------------------------ 3. the retell only where there is room
++def _retell(tmp_path, monkeypatch, room, lost, name):
++    core.set_setting("COMIC_DRAWER", "cutout")      # the retell tests' spine has its own people
++    sp = RR.base_spine(); asked = RT.asked_of(RR.truth(sp)); base = [CW.read_line(dict(l)) for l in RR.good()]
++    say = {"retell_a": RR.riddle(sp) if lost else RR.answer(sp), "retell_b": RR.riddle(sp) if lost else RR.answer(sp),
++           "retell_judge": lambda: RR.marks(set(asked) - ({"rule", "wait"} if lost else set()), 2, asked),
++           "retell_mend": lambda: {"lines": [{"i": 0, "to": [dict(base[0])]}]}, "retell_c": RR.answer(sp),
++           "retell_judge2": lambda: RR.marks2(asked, asked)}
++    a = RR.ask(say)
++    monkeypatch.setattr(RT, "ROOM", lambda inr: inr <= room, raising=False)
++    got = RT.make(RR.good(), sp, RR.purse(), a, CW.Book(name, str(tmp_path)), title="The singing kettle")
++    return got, [s for s, _p, _r in a.log]
++
++
++def test_a_film_with_no_room_is_not_retold(tmp_path, monkeypatch):
++    got, steps = _retell(tmp_path, monkeypatch, 1.0, False, "R0")
++    assert steps == [] and "room" in got["retell"]["note"]
++
++
++def test_a_clear_retell_needs_only_its_own_room(tmp_path, monkeypatch):
++    got, steps = _retell(tmp_path, monkeypatch, 4.0, False, "R1")
++    assert steps == ["retell_a", "retell_b", "retell_judge"] and got["retell"] == {}
++
++
++def test_a_lost_retell_in_a_tight_film_is_a_note_not_a_second_ask(tmp_path, monkeypatch):
++    got, steps = _retell(tmp_path, monkeypatch, 4.0, True, "R2")
++    assert steps == ["retell_a", "retell_b", "retell_judge"], steps
++    assert got["retell"]["lost"] == ["rule", "wait"] and "room" in got["retell"]["note"] and got["retell"]["lesson"]
++
++
++def test_a_retell_already_paid_is_read_though_the_room_is_gone(tmp_path, monkeypatch):
++    _retell(tmp_path, monkeypatch, 100.0, True, "R3")
++    got, steps = _retell(tmp_path, monkeypatch, 0.0, True, "R3")
++    assert steps == [] and got["retell"]["lost"] == []
++
++
++def test_the_writing_tells_the_retell_the_films_own_room(tmp_path, monkeypatch, setting):
++    setting("RETELL_ON", "TRUE")
++    seen = {}
++    def run(*a, **k):
++        seen["fits"] = (RT.ROOM(1.0), RT.ROOM(10000.0))
++        raise CW.Held("stop here")
++    monkeypatch.setattr(CW, "run", run)
++    _money(monkeypatch, 50.0)
++    p = {"id": "SCWRITE1", "title": "The Kettle", "plan": {"title": "The Kettle"}, "flags": {}, "two": False}
++    CF._keep(p)
++    with pytest.raises(CF.Held): CF._write(p, str(tmp_path), {})
++    assert seen["fits"] == (True, False) and RT.ROOM is None
++    assert CF.after_writing_inr(p) > _two()
++
++
++# ------------------------------------------------------------------ 4. a job killed after each paid order
++@pytest.mark.parametrize("half", [False, True])
++@pytest.mark.parametrize("kill_after", ["ideas", "loud1.jpg", "loud2.jpg", "loud3.jpg"])
++def test_a_job_killed_after_a_paid_order_pays_it_once_and_still_holds_the_rest(tmp_path, monkeypatch, setting, rig, kill_after, half):
++    from whatifs import models as M, sellers as SL
++    p, box, bought, orders = _cover_road(monkeypatch, setting, rig, 100.0, half)
++    monkeypatch.setattr(CF, "_keep", REAL_KEEP)
++    CF._keep(p)
++    asked, dead = [], [False]
++    real_ask = M.ask
++    def ask(*a, **k):
++        asked.append(1); return real_ask(*a, **k)
++    monkeypatch.setattr(M, "ask", ask)
++    def die(name):
++        if name == kill_after and not dead[0]: dead[0] = True; raise Killed()
++    if kill_after == "ideas":
++        def ask_die(*a, **k):
++            ask(*a, **k); die("ideas")
++        monkeypatch.setattr(M, "ask", ask_die)
++    elif half:
++        real = SL.picture_later
++        def later(kind, text, ep, path, **k):
++            try: return real(kind, text, ep, path, **k)
++            except SL.PictureLater: die(os.path.basename(path)); raise
++        monkeypatch.setattr(SL, "picture_later", later)
++    else:
++        real = SL.buy
++        def buy(kind, text, ep, path, **k):
++            real(kind, text, ep, path, **k); die(os.path.basename(path)); return path
++        monkeypatch.setattr(SL, "buy", buy)
++    def job():
++        q = next(json.loads(r["json"]) for r in CF.ST.rows(CF.PAPER) if r["id"] == p["id"])      # what the next job reads
++        try: LC.make(q, LT.script(), str(tmp_path), None)
++        except SL.PictureLater: CF._keep(q); return q, False
++        CF._keep(q); return q, True
++    for _visit in range(6):
++        try:
++            q, done = job()
++        except Killed:
++            q = next(json.loads(r["json"]) for r in CF.ST.rows(CF.PAPER) if r["id"] == p["id"])
++            firsts = len({x for x in (orders if half else bought) if not x.endswith(("b", "b.jpg"))})      # what has really left: none of these is owed any more, the rest of the two is
++            assert _held(dict(q), "voice", setting) >= max(0, 2 - firsts) * CF.picture_inr() * (0.5 if half else 1.0) - 1e-9, (firsts, q)
++            continue
++        if done: break
++    assert len(asked) <= 1, asked
++    assert len(bought) == len(set(bought)) and len(orders) == len(set(orders)), (bought, orders)
++
++
++def test_a_restart_after_each_paid_retell_call_pays_none_twice(tmp_path, monkeypatch):
++    core.set_setting("COMIC_DRAWER", "cutout")
++    sp = RR.base_spine(); asked = RT.asked_of(RR.truth(sp)); base = [CW.read_line(dict(l)) for l in RR.good()]
++    monkeypatch.setattr(RT, "ROOM", None)
++    say = {"retell_a": RR.riddle(sp), "retell_b": RR.riddle(sp), "retell_judge": lambda: RR.marks(set(asked) - {"rule", "wait"}, 2, asked),
++           "retell_mend": lambda: {"lines": [{"i": 0, "to": [dict(base[0])]}]}, "retell_c": RR.answer(sp), "retell_judge2": lambda: RR.marks2(asked, asked)}
++    paid = []
++    for kill in list(say) + [""]:
++        fake = RR.ask(say)
++        def ask(role, prompt, **k):
++            out = fake(role, prompt, **k); paid.append(k["step"]); return out
++        class Book(CW.Book):
++            def get(self, key, purse, make):
++                new = not self.has(key); v = super().get(key, purse, make)
++                if new and key == kill: raise Killed()      # the job dies right after this order is paid and kept
++                return v
++        try: got = RT.make(RR.good(), sp, RR.purse(), ask, Book("RK", str(tmp_path)), title="The singing kettle")
++        except Killed: continue
++    assert paid == list(say) and got["retell"]["lost"] == [], (paid, got["retell"])
+diff --git a/tests/test_realwalk_28dec.py b/tests/test_realwalk_28dec.py
+index d2fc884e..a368960e 100644
+--- a/tests/test_realwalk_28dec.py
++++ b/tests/test_realwalk_28dec.py
+@@ -15,6 +15,10 @@ from tests.test_paintfilm_28dec import road, clean_paint      # noqa: F401 (fixt
+ LINE_S = 3.0
+ 
+ 
++class Killed(BaseException):      # the job dies: nothing after the paid order runs
++    pass
++
++
+ def _speak(st, ep, wd):
+     beats = st["beats"]
+     parts, units = [], []
+@@ -39,14 +43,41 @@ def _long_script(sec):
+     return PT.script_of(lines)
+ 
+ 
+-def _film_walk(road, setting, monkeypatch, sec, first=False, at_most=False, dear=0, mended=False, held=False):
++def _retell_walk(p, kind, spent, setting, monkeypatch, wd):
++    """The retell as the writing asks it, on the film's own room (comicfilm.retell_room), each call booked at its usual price."""
++    from whatifs import comicfilm as CF, comicwrite as CW, retell as RT
++    from tests import test_retell_29dec as RR
++    setting("COMIC_DRAWER", "cutout")      # the retell tests' own people
++    sp = RR.base_spine(); asked = RT.asked_of(RR.truth(sp)); base = [CW.read_line(dict(l)) for l in RR.good()]
++    lost = kind == "lost"; first = RR.riddle(sp) if lost else RR.answer(sp)
++    say = RR.ask({"retell_a": first, "retell_b": first, "retell_judge": lambda: RR.marks(set(asked) - ({"rule", "wait"} if lost else set()), 2, asked),
++                  "retell_mend": lambda: {"lines": [{"i": 0, "to": [dict(base[0])]}]}, "retell_c": RR.riddle(sp),
++                  "retell_judge2": lambda: RR.marks2(set(asked) - {"rule", "wait"}, asked), "retell_mend2": lambda: {"lines": [{"i": 0, "to": [dict(base[0])]}]}})
++
++    def ask(role, prompt, **k):
++        spent[0] += CW.inr(CW.usual(k["step"])); return say(role, prompt, **k)
++    monkeypatch.setattr(RT, "ROOM", CF.retell_room(p))
++    RT.make(RR.good(), sp, CW.Purse(p["id"], spent=lambda ep: spent[0], keep=0.0, stop=CF.stop(p)), ask, CW.Book(p["id"] + "R", str(Path(wd).parent / "retell")), title="The singing kettle")
++    monkeypatch.setattr(RT, "ROOM", None)
++    setting("COMIC_DRAWER", "stage")
++    return [x for x, _p, _r in say.log]
++
++
++def _film_walk(road, setting, monkeypatch, sec, first=False, at_most=False, dear=0, mended=False, held=False, retell="", kill=""):
+     from whatifs import besidehit as BH, comicfilm as CF, comicwrite as CW, models as M, paintfilm as PF, storyvoice as SV, viewer as VW
++    orders, dead = [], []      # the loud thumbnails' paid orders as they leave; kill = the job dies once, right after that one
++
++    def paid_order(name):
++        orders.append(name)
++        if name == kill and not dead: dead.append(1); raise Killed()
+     for k, v in [("STORY_HALF_PRICE_ON", "TRUE"), ("BATCH_ON", "TRUE"), ("PRICE_BATCH_DISCOUNT", "0.5"), ("PICTURE_HALF_PRICE_ON", "TRUE"),
+                  ("MASTERS_ON", "TRUE"), ("FITS_ON", "TRUE"), ("BESIDE_HIT_ON", "TRUE"), ("VIEWER_ON", "TRUE"), ("VIEWER_MENDS_MOST", "2"),
+                  ("LOUD_COVER_ON", "TRUE"), ("COVER_PAINTED_ON", "TRUE"), ("NO_DEAD_SECOND_ON", "TRUE"), ("PLACE_SKINS_ON", "FALSE"),
+-                 ("COMIC_FILM_MAX_INR", "450"), ("PAINT_SHEETS_MAX", "14"), ("COMIC_PICTURES_MOST", "14")]:
++                 ("COMIC_FILM_MAX_INR", "450"), ("PAINT_SHEETS_MAX", "14"), ("COMIC_PICTURES_MOST", "14"), ("CAUSE_SEEN_ON", "TRUE")]:
+         setting(k, v)
+     setting("USD_INR", core.DEFAULTS["USD_INR"][0])
++    from whatifs import googleprices as GP
++    dearer = core.now_utc().date() >= GP.STEP      # Google's prices step up on 1 January 2027: from then on a usual film is a tight one
+     monkeypatch.setattr(CF, "SECONDS", (480.0, 660.0))
+     Path("out").mkdir(exist_ok=True)
+     faulthandler.dump_traceback_later(90, exit=True, file=open(f"out/hang{int(sec)}.txt", "w"))      # a walk that hangs says where
+@@ -69,7 +100,7 @@ def _film_walk(road, setting, monkeypatch, sec, first=False, at_most=False, dear
+         n = float(need(p) if callable(need) else need)
+         likely = n      # what the call is likely to cost; the at-most walk books its most
+         if not at_most:
+-            if what == "a look of its check" and n > 10.0: likely = CF.look_inr(sec)
++            if what == "a look of its check" and n > 10.0: likely = min(n, CF.look_inr(sec))      # never over the call's most: from 2027 a mended film's stills look alone costs over 10
+             elif what == "the door's look": likely = CF.door_inr(sec)
+             elif what == "the viewer's looks": likely = CF.VIEWER_USUAL_INR
+         spent[0] += 0.0 if what.startswith("the voices") else likely      # a voice piece is booked at its call
+@@ -181,6 +212,7 @@ def _film_walk(road, setting, monkeypatch, sec, first=False, at_most=False, dear
+     def plain_ask(role, prompt, *a, **k):
+         called(f"ask {k.get('fake_key') or k.get('step') or role}")
+         if k.get("fake_key") != "loud_cover": return {}
++        paid_order("ideas")
+         return {"ideas": [{"moment": f"the gate flies open {i}", "hero_does": "Ana throws the gate open", "hero_face": "Ana shouting", "thing_giant": "the gate",
+                            "other": "", "sky_and_colours": "orange and blue", "word": "", "in_the_air": ["leaf", "nail", "hat", "key"], "from_line": i * 3} for i in range(5)]}
+     monkeypatch.setattr(M, "ask", plain_ask)
+@@ -193,7 +225,9 @@ def _film_walk(road, setting, monkeypatch, sec, first=False, at_most=False, dear
+ 
+     def buy(kind, text, ep, path, **k):
+         called("picture " + os.path.basename(path).split(".")[0].rstrip("0123456789_"))
+-        return seller(kind, text, ep, path, **k)
++        got = seller(kind, text, ep, path, **k)
++        if os.path.basename(path).startswith("loud"): paid_order(os.path.basename(path))
++        return got
+     monkeypatch.setattr(SL, "buy", buy)
+     monkeypatch.setattr(PF, "film", lambda p, script, v, wd, *a, **k: called("render"))
+ 
+@@ -244,19 +278,24 @@ def _film_walk(road, setting, monkeypatch, sec, first=False, at_most=False, dear
+     writing = sum(x["inr"] for x in lines if x["key"].startswith("writing_") and x["key"] != "writing_moments" and x["key"][8:] not in CW.MASTER_STEPS)
+     spent[0] = 0.0 if first else writing      # a paper of the stock is written under its own credit id: none of it is in the film's rupees
+ 
+-    fid = f"SCREAL{int(sec)}" + ("F" if first else "") + ("M" if at_most else "") + {0: "", 1: "A", -1: "Z"}[dear] + ("R" if mended else "")      # a film of its own: no answer of another case is picked up
++    fid = f"SCREAL{int(sec)}" + ("F" if first else "") + ("M" if at_most else "") + {0: "", 1: "A", -1: "Z"}[dear] + ("R" if mended else "") + ("Y" if dearer else "") + retell[:1].upper() + ("K" + kill.split(".")[0] if kill else "")      # a film of its own: no answer of another case is picked up
+     p = PT.seed(fid, road.wd, _long_script(sec))
+     p.update(seconds=sec, ahead=True, slot_at=core.iso(core.now_utc() + dt.timedelta(days=3)))
+     if first:      # an empty channel just after Resume: no slot yet, the paper written on the credit (so not "ahead")
+         p.pop("slot_at"); p.update(ahead=False, step="ready")
+         assert CF.half_picture_on(p)
+     CF._keep(p, PT.NOW)
++    if retell:
++        asked_steps = _retell_walk(p, retell, spent, setting, monkeypatch, road.wd)
++        assert asked_steps[:3] == ["retell_a", "retell_b", "retell_judge"] and (("retell_mend" in asked_steps) == (retell == "lost")), asked_steps
+     ended = None
+     for _ in range(14):
+         visit[0] += 1
+         try:
+             row = CF.make(p, road.wd, PT.NOW, have={"script": {}})
+             ended = "film " + ("done" if row else "none"); break
++        except Killed:      # the next job reads the paper as it was last kept
++            p = next(d for _r, d in CF.papers() if d["id"] == fid)
+         except M.BatchLater as x:
+             events.append((visit[0], "wait", "order out"))
+         except CF.Waits as x:
+@@ -275,28 +314,39 @@ def _film_walk(road, setting, monkeypatch, sec, first=False, at_most=False, dear
+         for w in warns:
+             if w.startswith("WARN"): f.write(f"  {w[:200]}\n")
+     faulthandler.cancel_dump_traceback_later()
+-    if held:      # TODAY'S TRUTH of a film the month paid to write whose one part cost its most: held at the check's gate, before the look is bought
+-        assert ended.startswith("Held: money") and "look of its check" in ended and checks == [], (ended, checks)
++    if held:      # TODAY'S TRUTH of a film the month paid to write whose one part cost its most: with the two loud thumbnails held, its later shots have no money, and it is held before the drawing
++        assert ended.startswith("Held: its pictures are not finished") and checks == [], (ended, checks)
++        assert any("its missing shots could not be asked (money:" in w for w in warns), warns
+         assert spent[0] <= 450.0, spent[0]
+-        assert any(e[2].startswith("render") for e in events if e[1] == "call")      # the film was drawn whole before the hold
++        assert not any(e[2].startswith("render") for e in events if e[1] == "call")      # nothing is drawn for a film that is held
+         sent = []
+         from whatifs import notify as NT
+         monkeypatch.setattr(NT, "send", lambda kind, text, **k: sent.append(text))
+         CF._none(p, ended[6:200], core.now_utc())
+-        assert len(sent) == 1 and "was given up: money" in sent[0] and "Nothing more is spent on it" in sent[0], sent
++        assert len(sent) == 1 and "was given up: its pictures are not finished" in sent[0] and "Nothing more is spent on it" in sent[0], sent
+         return
+     if at_most and not (ended or "").startswith("film done"):      # every ask at its most at once: it may be held, under the stop
+         assert spent[0] <= 450.0, spent[0]
+         return
+     assert ended and ended.startswith("film done"), (ended, spent[0], [e[2] for e in events if e[1] == "wait"][-2:])
+     calls = {e[2] for e in events if e[1] == "call"}
+-    assert set(p.get("left_out") or []) <= ({"third loud cover", "light master", "acting master"} if at_most else {"third loud cover"} if dear or mended else set()), p.get("left_out")      # 29 Dec 2026: a mended film that also bought the cause re-ask may lose the third loud cover (paintfilm._never_falls names it as what a dear painter ask may eat), never the two below
++    left = set(p.get("left_out") or [])
++    may = ({"third loud cover", "light master", "acting master"} if at_most else {"third loud cover"} if dear or mended else set())      # 29 Dec 2026: a mended film that also bought the cause re-ask may lose the third loud cover (paintfilm._never_falls names it as what a dear painter ask may eat), never the two below
++    if dearer or retell: may = may | {"third loud cover", "acting master", "light master", "cause law's extra sheet"}      # 29 Dec 2026, what yields first in a tight film
++    assert left <= may, left
+     assert spent[0] <= 450.0, spent[0]
++    assert len(orders) == len(set(orders)), orders      # no order of a loud thumbnail leaves twice
++    if kill:
++        assert dead and p.get("covers_done"), (orders, p.get("loud_paid"))
++        if kill == "ideas": assert orders == ["ideas"], orders      # paid and not kept: not asked again, the painted way goes
++        else: assert {"loud1.jpg", "loud2.jpg"} <= set(orders), orders
++        return
+     if mended: assert checks == [False, True], checks
+-    assert len(p.get("loud_paid") or []) >= (1 if at_most else 2) and door, (p.get("loud_paid"), door)
++    assert len([x for x in p.get("loud_paid") or [] if not x.endswith("b")]) >= (1 if at_most else 2) and door, (p.get("loud_paid"), door)
+     for name in ("door", "loud cover look", "voice", "master_acting", "master_light", "paint_sheets", "picture paint", "paint_shots", "master_sound", "viewer tired", "viewer strips", "beside-hit"):
++        if name.replace("master_", "") + " master" in left: continue
+         assert any(c == name or c.startswith(name) for c in calls), (name, sorted(calls))
+-    assert not [w for w in warns if "not paid for" in w or "is left out" in w], warns
++    assert not [w for w in warns if "not paid for" in w or ("is left out" in w and not any(f"the {x} is left out" in w for x in left))], warns
+ 
+ 
+ @pytest.mark.parametrize("sec", [500.0, 525.0])
+@@ -319,10 +369,39 @@ def test_one_shots_part_at_its_most_still_finishes_the_film(road, setting, monke
+     _film_walk(road, setting, monkeypatch, 525.0, first=True, dear=dear)
+ 
+ 
+-def test_a_month_paid_film_with_a_dear_part_is_held_cleanly_at_the_check(road, setting, monkeypatch):
++def test_a_month_paid_film_with_a_dear_part_is_held_cleanly_before_the_drawing(road, setting, monkeypatch):
+     _film_walk(road, setting, monkeypatch, 525.0, dear=1, held=True)
+ 
+ 
+ @pytest.mark.parametrize("sec", [500.0, 525.0])
+ def test_a_film_that_fails_its_check_once_is_mended_and_finished(road, setting, monkeypatch, sec):
+     _film_walk(road, setting, monkeypatch, sec, mended=True)
++
++
++# ------------------------------------------------------------------ 29 Dec 2026: two loud thumbnails are never optional
++# Google's prices step up on 1 January 2027 (googleprices.STEP): every film from then on is walked at those prices.
++@pytest.fixture
++def in_2027():
++    import time_machine
++    with time_machine.travel(dt.datetime(2027, 1, 4, 6, 0, tzinfo=dt.timezone.utc), tick=True):
++        yield
++
++
++@pytest.mark.parametrize("sec", [500.0, 525.0])
++def test_in_2027_a_usual_film_keeps_two_loud_thumbnails(in_2027, road, setting, monkeypatch, sec):
++    _film_walk(road, setting, monkeypatch, sec)
++
++
++@pytest.mark.parametrize("sec", [500.0, 525.0])
++def test_in_2027_a_mended_film_keeps_two_loud_thumbnails(in_2027, road, setting, monkeypatch, sec):
++    _film_walk(road, setting, monkeypatch, sec, mended=True)
++
++
++@pytest.mark.parametrize("kind", ["clear", "lost"])
++def test_with_the_retell_two_loud_thumbnails_are_bought(road, setting, monkeypatch, kind):
++    _film_walk(road, setting, monkeypatch, 525.0, retell=kind)
++
++
++@pytest.mark.parametrize("kill", ["ideas", "loud1.jpg", "loud2.jpg", "loud3.jpg"])
++def test_a_job_killed_after_a_loud_order_pays_it_once_and_finishes_the_film(road, setting, monkeypatch, kill):
++    _film_walk(road, setting, monkeypatch, 500.0, kill=kill)
+diff --git a/whatifs/comicfilm.py b/whatifs/comicfilm.py
+index 9806f1cb..c244af84 100644
+--- a/whatifs/comicfilm.py
++++ b/whatifs/comicfilm.py
+@@ -244,20 +244,27 @@ def _loud_n(p):
+     """The loud thumbnail pictures planned: three together, or two where the money cut the third (flags["loud"]); never under two, and none on a film that is not of the stage or with the loud cover off."""
+     if not S("LOUD_COVER_ON", bool) or pictures_most(p): return 0
+     f = (p.get("flags") or {}).get("loud")
+-    if (p.get("flags") or {}).get("oneloud"): return 1      # only where the door's look would have no room otherwise
+     return max(LOUD_LEAST, min(3, int(f))) if isinstance(f, int) and not isinstance(f, bool) else 3
+ 
++def _loud_ordered(p):
++    """The loud pictures that are ordered (their second tries not counted): bought, paid by a killed job, or out as a half-price order."""
++    got = {str(x) for x in list(p.get("loud_paid") or []) + list(p.get("loud_lost") or []) if str(x).startswith("loudcover") and not str(x).endswith("b")}
++    if S("PICTURE_HALF_PRICE_ON", bool):
++        from whatifs import sellers as SL
++        got |= {f"loudcover{n}" for n in range(1, 6) if SL.pic_known(f"{p.get('id') or ''}|loud|loudcover{n}")}
++    return got
++
+ def _loud_left_inr(p, least=False):
+-    """The loud covers still to come at their usual price: the ideas call (unless it is paid), the pictures not yet bought (the one being bought now is in its own gate, not here), and their one look together (unless it is done). least = only the two pictures that must stand (the third is what falls after the skins, so a gate before the loud covers reserves the two, not the third)."""
++    """The loud covers still to come at their usual price: the ideas call (unless it is paid), the pictures not yet ordered (the ones being bought now are in their own gate, not here), and their one look together (unless it is done). Only a picture may come at half price; the ideas and the look never do. least = only the two pictures that must stand (the third is what falls first, so a gate before the loud covers reserves the two, not the third)."""
++    if not _loud_n(p) or p.get("covers_done"): return 0.0      # after the covers step no thumbnail is ordered any more
+     n = LOUD_LEAST if least else _loud_n(p)
+-    if not _loud_n(p): return 0.0
+     from whatifs import loudcover as LC, storyrun as STR
+-    paid = [str(x) for x in (p.get("loud_paid") or [])]
+-    first_bought = sum(1 for x in paid if x.startswith("loudcover") and not x.endswith("b"))
+-    ideas = 0.0 if (p.get("loud_ideas") or p.get("loud_ideas_lost") or p.get("loud_asking") or paid) else LC.IDEAS_INR      # (loud_asking: in its own gate now)
+-    pics_left = max(0, n - first_bought - (1 if p.get("loud_buying") else 0))
++    done = _loud_ordered(p)
++    if p.get("loud_ideas_lost") and not done: return 0.0      # no ideas, so no picture is ever ordered
++    ideas = 0.0 if (p.get("loud_ideas") or p.get("loud_ideas_lost") or p.get("loud_asking") or done) else LC.IDEAS_INR      # (loud_asking: in its own gate now)
++    pics_left = max(0, n - len(done) - int(p.get("loud_buying") or 0))
+     look = 0.0 if p.get("loud_looked") else STR.look_inr()
+-    return ideas + pics_left * picture_inr() + look
++    return ideas + pics_left * picture_inr() * (0.5 if half_picture_on(p) else 1.0) + look
+ 
+ def _left(p, after):
+     """What is still to come after the step `after` ("" = all of it): (script, voice, pictures, looks). The looks: our own check (the second look: without it nothing is mended) and the door's
+@@ -283,7 +290,7 @@ def rest_inr(p, after):
+         pics = next((float(x["inr"]) for x in CG.paid_steps("long", pictures=n, half=half) if x["key"] == "painted_sheets"), 0.0)
+     g = 0.5 if half else 1.0
+     skins_part = (_skins_left(p) * _skin_unit_inr() if plan else 0.0) * g
+-    loud_part = (_loud_left_inr(p, least=(i == 2 or (i == 3 and not p.get("verdict")))) if (plan or i in (2, 3)) else 0.0) * g      # the third loud cover is ordered only after the check has passed: before that two are kept
++    loud_part = _loud_left_inr(p, least=not (plan or (i == 3 and p.get("verdict"))))      # two are held after every step until both are ordered; the third is planned only before the script and after the check has passed
+     return ((writing_inr(f.get("no8"), ahead=_ahead(p)) + _plot_inr(p) if w else 0.0)
+             + (voice_inr(sec - float(p.get("silent") or 0), f.get("cheap"), most=not plan) if v else 0.0)
+             + pics + skins_part + loud_part + check_part)
+@@ -301,13 +308,13 @@ def _two_rest(p):
+     w = writing_inr(f.get("no8"), ahead=_ahead(p)) + CW.more_inr(CW.OWN_TRIES, ahead=_ahead(p))
+     skins = SKINS_LEAST * _skin_unit_inr() if skins_most(p) else 0.0
+     pics = SKINS_LEAST * picture_inr() if pictures_most(p) else 0.0
+-    loud = LC.IDEAS_INR + LOUD_LEAST * picture_inr() + STR.look_inr() if _loud_n(p) else 0.0
++    loud = LC.IDEAS_INR + LOUD_LEAST * picture_inr() * g + STR.look_inr() if _loud_n(p) else 0.0
+     sheets = 0.0
+     if S("PAINTED_ON", bool) and _painted_counting(p):
+         from whatifs import costguard as CG
+         sheets = next((float(x["inr"]) for x in CG.paid_steps("long", pictures=SKINS_LEAST, half=half) if x["key"] == "painted_sheets"), 0.0)
+     return (w + voice_inr(sec - float(p.get("silent") or 0), f.get("cheap")) + look_inr(sec) + door_inr(sec)
+-            + skins * g + pics * g + loud * g + sheets)
++            + skins * g + pics * g + loud + sheets)
+ 
+ def _two_month(p):
+     """What the month is asked for a film with both plots: _two_rest with the places and pictures above their leasts as planned (the whole planned film, not only its minimums)."""
+@@ -426,17 +433,40 @@ def drawn_later_inr(p, sec):
+     return later + look_inr(sec) + rest_inr(p, "check") + ideas
+ 
+ def _master_room(p, step, sec):
+-    """One craft master (under Rs 10, made before the drawing): what is paid, its own most and every later step at its usual price stand under the stop; no mend's reserve. Light yields before acting (acting does not count it); the sound ask is never left out."""
++    """One craft master (under Rs 10, made before the drawing): what is paid, its own most and every later step (_painter_rest: the sheet ask as its own gate will ask it, both loud thumbnails held) stand under the stop; no mend's reserve. Light yields before acting (acting does not count it); the sound ask is never left out."""
+     if step == "master_sound": return True
+-    from whatifs import besidehit as BH, comicwrite as CW, costguard as CG, loudcover as LC, paintfilm as PF, paintplan as PP, viewer as VW
++    from whatifs import comicwrite as CW
+     wait = 0.5 if _masters_wait(p) else 1.0
+     usual = lambda k: CW.inr(CW.usual(k)) * wait
+-    sheets = next((float(x["inr"]) for x in CG.paid_steps("long", seconds=sec, pictures=pictures_most(p), half=half_picture_on(p)) if x["key"] == "painted_sheets"), 0.0)
+-    later = PF.ask_usual(PP.SHEETS_STEP) * wait + sheets + PF.shot_parts() * PF.ask_usual(PP.SHOTS_STEP) + drawn_later_inr(p, sec)
++    later = _painter_rest(p, sec)
+     if step == "master_light": later += usual("master_acting")
+     if _had(p["id"]) + CW.inr(CW.usual(step)) + later <= stop(p) + 1e-9: return True
+     _left_out(p, step.replace("master_", "") + " master"); return False
+ 
++def door_least_inr(sec):
++    """The least the door's look can be asked for (its smallest room), never under its usual price: two loud thumbnails must not leave the door less."""
++    from whatifs import comiccheck as CC
++    return max(door_inr(sec), CC._watch_room_cost(CC.ROOM_MIN_TOK, sec))
++
++def _painter_rest(p, sec):
++    """From the sheet ask on, both loud thumbnails held: the larger of the two sums that ask must pass (everything at usual, and the ask at its most beside what may never fall)."""
++    from whatifs import costguard as CG, paintfilm as PF, paintplan as PP
++    wait = 0.5 if _masters_wait(p) else 1.0
++    sheets = next((float(x["inr"]) for x in CG.paid_steps("long", seconds=sec, pictures=pictures_most(p), half=half_picture_on(p)) if x["key"] == "painted_sheets"), 0.0)
++    body = sheets + PF.shot_parts() * PF.ask_usual(PP.SHOTS_STEP)
++    most = PF._ask_most(PP.SHEETS_STEP) * wait + PF._never_falls(p, sec) + door_least_inr(sec) - door_inr(sec)
++    return body + max(PF.ask_usual(PP.SHEETS_STEP) * wait + drawn_later_inr(p, sec), most)
++
++def after_writing_inr(p):
++    """What the film still needs once its words stand, at usual prices, both loud thumbnails held: the voices, the painter's asks and sheets, the sound, the looks and the covers."""
++    if not _painted_counting(p): return rest_inr(p, "script")
++    sec = float(p.get("seconds") or ORDER_S[1]); f = p.get("flags") or {}
++    return voice_inr(sec - float(p.get("silent") or 0), f.get("cheap")) + _painter_rest(p, sec)
++
++def retell_room(p):
++    """retell.ROOM of this film: do so many rupees more still leave the rest of the film its room under the stop? (A paper on the free credit asks with 0 of the film's own money.)"""
++    return lambda inr: _had(p["id"]) + inr + after_writing_inr(p) <= stop(p) + 1e-9
++
+ def _cut_words(flag, v):
+     """(the short word for a Held line, the long word for the log line) of one cut."""
+     if flag == "no8": return "step 8 left out", "step 8 of the writer"
+@@ -1521,7 +1551,9 @@ def _write(p, wd, have, ep=None, ask=None, points=(), now=None, how=None, closed
+     def spent(ep):      # before each of its paid calls: what it wrote so far is kept, then the call goes out
+         if how and not how.get("may_spend", True): raise M.BatchLater("no money for its next step today: what was answered is kept")
+         keep_book(); _sent(p, f"write:{_book_n(wk)}"); return _had(ep)
+-    was_save = CW.Book._on_save; CW.Book._on_save = keep_book
++    from whatifs import retell as RT
++    room = retell_room(p)
++    was_save = CW.Book._on_save; CW.Book._on_save = keep_book; RT.ROOM = room if own else (lambda inr: room(0.0))
+     try:
+         with _no8((p.get("flags") or {}).get("no8")), CW.half_price(p["id"], **(how or {"urgent": True})): w = CW.finish(closed, ep, ask=ask, spent=spent, keep=rest_inr(p, "voice"), stop=stop(p, ""), work=wk) if closed else CW.run(dict(p["plan"], next=p.get("next") or "", **({"trial_lessons": p["trial_lessons"]} if "trial_lessons" in p else {})), ep, ask=ask, spent=spent, keep=rest_inr(p, "script"), stop=stop(p, "") + (0.0 if own else CW.more_inr(tries)), work=wk, tries=tries, points=points)
+     except M.BatchLater: keep_book(True); _back_in(p); raise      # an order is out: nothing of this job went unkept
+@@ -1542,7 +1574,7 @@ def _write(p, wd, have, ep=None, ask=None, points=(), now=None, how=None, closed
+         keep_book(); _back_in(p)
+         if not points and not closed: _told(p, x)
+         raise Held(f"its script: {x}")
+-    finally: CW.Book._on_save = was_save
++    finally: CW.Book._on_save = was_save; RT.ROOM = None
+     keep_book()
+     try:
+         hk = (w.get("paper") or {}).get("hero_kind") if isinstance(w, dict) and isinstance(w.get("paper"), dict) else None
+@@ -2053,6 +2085,7 @@ def make(p, wd, now, have=None):
+         return d
+     def dump(n, v):
+         with open(at(n), "w", encoding="utf-8", newline="\n") as f: json.dump(v, f)
++    p.pop("loud_buying", None); p.pop("loud_asking", None)                # marks of a gate that was being asked: a killed job's never hide held money
+     out = p.get("out")                                                    # A KILLED JOB PAYS NOTHING TWICE: what went out with it and was not kept
+     if out and ((out in have and not out.startswith("paint-")) or (out == "door" and DOOR.verdict(p["id"])[0] != "void") or (out.startswith("write:") and ("script" in have or _book_n(at("write")) > int(out[6:])))): out = None; _back_in(p)      # it was kept before the job died
+     if out and out.startswith("paintedcover"): p.setdefault("painted_lost", []).append(out[len("paintedcover"):]); _back_in(p); log(f"comic film {p['id']}: the painted cover {out[len('paintedcover'):]} was paid by a job that was killed: it is not bought again, its drawn cover goes", "WARN", p["id"])
+@@ -2196,6 +2229,7 @@ def make(p, wd, now, have=None):
+         except Exception: pass
+     if "covers" in have: cv = [at(f"cover{k + 1}.jpg") for k in range(COVERS)]
+     else: SF._clock(MINUTES["cover"]); cv = covers(p, script, wd); SF._store(p, "covers", wd, [os.path.basename(c) for c in cv])
++    p["covers_done"] = True; _keep(p)      # no thumbnail is ordered after this: nothing is held for one any more
+     try: _note_click_s(p, script, wd)
+     except Exception as x: log(f"comic film {p['id']}: click_s was not noted ({scrub(x)[:120]})", "WARN", p.get("id"))
+     if isinstance(rec, dict):
+diff --git a/whatifs/loudcover.py b/whatifs/loudcover.py
+index 5cbbf992..765429ce 100644
+--- a/whatifs/loudcover.py
++++ b/whatifs/loudcover.py
+@@ -488,6 +488,7 @@ def make(p, script, wd, ref=None):
+     from whatifs import comicfilm as CF, setfilm as SF
+     os.makedirs(wd, exist_ok=True)
+     script = dict(script or {}, title=(p or {}).get("title") or (script or {}).get("title") or "")
++    p.pop("loud_buying", None); p.pop("loud_asking", None)      # marks of a gate a killed job was in
+     rows = _kept_rows(p); out = str(p.get("out") or ""); lost = list(p.get("loud_lost") or [])
+     if out == "loudideas" and "loudideas" not in rows and not os.path.isfile(os.path.join(wd, "loudideas.json")) and not p.get("loud_ideas"):
+         p["loud_ideas_lost"] = True
+@@ -506,11 +507,11 @@ def make(p, script, wd, ref=None):
+             with open(os.path.join(wd, "loudideas.json"), encoding="utf-8") as f: kept = json.load(f)
+             ideas_list = kept.get("ideas") if isinstance(kept, dict) else kept
+         except Exception: ideas_list = []
++    sec = float(p.get("seconds") or CF.ORDER_S[1])
++    if CF._loud_n(p) > CF.LOUD_LEAST and not p.get("door") and not p.get("loud_paid") and not CF._loud_ordered(p) and CF._had(p["id"]) + CF._loud_left_inr(p) + CF.door_least_inr(sec) > CF.stop(p, "check") + 1e-9:
++        p.setdefault("flags", {})["loud"] = CF.LOUD_LEAST      # the third yields before the door's look is left too little; the two never do
++        CF._left_out(p, "third loud cover")
+     if not ideas_list and not p.get("loud_ideas_lost"):
+-        asks = CF._loud_left_inr(p, least=True) + CF.door_inr(float(p.get("seconds") or CF.ORDER_S[1]))
+-        if not p.get("door") and not p.get("loud_paid") and CF._had(p["id"]) + asks > CF.stop(p, "check") + 1e-9:
+-            p.setdefault("flags", {})["oneloud"] = True      # the door's look before the second loud picture: one always stands
+-            log(f"loud covers for {p.get('id')}: one picture only, so the door's look has its room", "WARN", p.get("id"))
+         try:
+             p["loud_asking"] = True
+             try: CF._pays(p, "the loud cover ideas", IDEAS_INR, "check")
+@@ -545,10 +546,11 @@ def make(p, script, wd, ref=None):
+         return stop
+     def look(some, name):
+         _vision([c for c in some if os.path.isfile(c["path"]) and not any(code == "seller" for code, _ in c["faults"])], wd, p, name); p["loud_looked"] = True
+-    try: planned = int((p.get("flags") or {}).get("loud"))
+-    except Exception: planned = FIRST
+-    planned = FIRST if not isinstance(planned, int) or isinstance(planned, bool) else max(2, min(FIRST, planned))      # the film's money gate may cut the third picture; never under two
+-    if (p.get("flags") or {}).get("oneloud"): planned = 1
++    def plan():      # the film's money gate may cut the third picture; never under two. Asked anew: a gate may cut it at any buy
++        try: n = int((p.get("flags") or {}).get("loud"))
++        except Exception: return FIRST
++        return max(2, min(FIRST, n))
++    planned = plan()
+     batch_SL = None
+     if S("PICTURE_HALF_PRICE_ON", bool):
+         from whatifs import sellers as _SL
+@@ -572,10 +574,19 @@ def make(p, script, wd, ref=None):
+             else:
+                 to_order.append((n, idea, part, fname, ""))
+         if to_order:
++            price = CF.picture_inr() * (0.5 if CF.half_picture_on(p) else 1.0)
+             try:
+-                CF._pays(p, f"{len(to_order)} loud covers", len(to_order) * CF.picture_inr() * (0.5 if CF.half_picture_on(p) else 1.0), "check")
++                p["loud_buying"] = len(to_order)      # in this gate's need, so not also in what is still to come
++                if plan() > CF.LOUD_LEAST and not CF._fits(p, len(to_order) * price, "check"):      # the third falls first, and is then not ordered
++                    p.setdefault("flags", {})["loud"] = CF.LOUD_LEAST
++                    CF._left_out(p, "third loud cover")
++                to_order = [x for x in to_order if x[0] <= plan()]
++                p["loud_buying"] = len(to_order)
++                if to_order: CF._pays(p, f"{len(to_order)} loud covers", len(to_order) * price, "check")
+             except Exception as e:
+                 log(f"loud covers for {p.get('id')}: no pictures are bought ({scrub(e)[:140]})", "WARN", p.get("id")); money_stop = True; to_order = []
++            finally:
++                p.pop("loud_buying", None)
+             for n, idea, part, fname, fault in to_order:
+                 try: one(n, idea, skip_pays=True)
+                 except SL.PictureLater as x: waiting.append(x)
+@@ -585,9 +596,11 @@ def make(p, script, wd, ref=None):
+             raise SL.PictureLater(f"{len(waiting)} loud cover orders out")
+     else:
+         for n, idea in enumerate(ideas_list[:planned], 1):
++            if n > plan(): break      # the third fell at an earlier gate
+             money_stop = one(n, idea)
+             if money_stop: break
+         look(candidates, "loud_sheet.jpg")
++    planned = plan()
+     for n, idea in enumerate(ideas_list[FIRST:], FIRST + 1):
+         if money_stop or planned < FIRST or _two(candidates, noted=True): break      # cut to two: no fourth or fifth picture is bought in its place
+         before = len(candidates)
+diff --git a/whatifs/paintfilm.py b/whatifs/paintfilm.py
+index bf8618a3..cb987ac7 100644
+--- a/whatifs/paintfilm.py
++++ b/whatifs/paintfilm.py
+@@ -316,14 +316,14 @@ def _purse(p, after="voice"):
+ 
+ 
+ def _never_falls(p, sec):
+-    """What comes after the shots and may never fall, at its usual price: the check, the door's look, the viewer, the beside-hit look and the sound.
+-    The third loud cover and then the masters are what a dear painter ask may eat."""
++    """What comes after the shots and may never fall, at its usual price: the check, the door's look, the viewer, the beside-hit look, the sound and
++    the two loud thumbnails until they are ordered. The third loud cover and then the masters are what a dear painter ask may eat."""
+     from whatifs import besidehit as BH, comicfilm as CF, comicwrite as CW, masters as MA, viewer as VW
+     got = CF.look_inr(sec) + CF.door_inr(sec)
+     if MA.on(): got += CW.inr(CW.usual("master_sound")) * (0.5 if CF._masters_wait(p) else 1.0)
+     if VW.on() and not p.get("viewer_done"): got += CF.viewer_usual()
+     if BH.on(): got += BH.inr()
+-    return got
++    return got + CF._loud_left_inr(p, least=True)
+ 
+ 
+ def _ask_purse(p):
+@@ -352,6 +352,13 @@ def _sheet_purse(p):
+     purse = _purse(p, "voice")
+     purse.keep = after + _never_falls(p, sec)
+     if not CF._out(p["id"]): purse.all_usual = after + CF.drawn_later_inr(p, sec) + ask_usual(PP.SHEETS_STEP)
++    if PP.cause_on():      # no room with every sheet kept: the cause law's extra sheet is the last to yield (the order itself leaves it out if it must)
++        from whatifs import paintbuy as PB, storyrun as STR
++        over = CF._had(p["id"]) + _ask_most(PP.SHEETS_STEP) * (0.5 if CF._masters_wait(p) else 1.0) + purse.keep - purse.stop
++        if over > 0:
++            one = PB.sheet_inr() * (0.5 if CF.half_picture_on(p) else 1.0) + STR.look_inr()
++            purse.keep -= one
++            if getattr(purse, "all_usual", None): purse.all_usual -= one
+     return purse
+ 
+ 
+@@ -710,6 +717,23 @@ def _sheet_pays(p, need):
+         return False
+ 
+ 
++def _cause_sheet(sheets, power_look=None):
++    """The id of the sheet the cause law adds to a film, "" = none: the things sheet the film's flying things are painted on (the one its power_look names, else the last). It is the last to be bought."""
++    from whatifs import paintplan as PP
++    if not PP.cause_on(): return ""
++    things = [str(s.get("id") or "") for s in sheets or () if isinstance(s, dict) and s.get("kind") == "things" and s.get("id")]
++    named = str((power_look or {}).get("sheet") or "")
++    return named if named in things else (things[-1] if things else "")
++
++
++def _leave_sheet(p, sh):
++    """For its money this one film goes without the cause law's extra sheet: said once on the paper, and never asked for again."""
++    from whatifs import comicfilm as CF
++    p["cause_sheet_left"] = str(sh.get("id") or "")
++    sh["ready"], sh["fault"] = False, "money stop: the extra sheet of the cause law is left out"
++    CF._left_out(p, "cause law's extra sheet")
++
++
+ def _safe_clock_shots(paper, sheets, clock):
+     """The safe shots over the clock when the shots ask fails: paintplan's own safe clock shot a group (one line, part of a long line, or two short lines), numbered in order."""
+     from whatifs import paintplan as PP
+@@ -842,7 +866,8 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
+     for sh in sheets:      # a being with no living first sheet: the first of its others leads, ordered with the style picture alone
+         if isinstance(sh, dict) and sh.get("kind") in PB.FIGURE_KINDS and PB._of(sh).casefold() in beings and not gone(sh):
+             front.setdefault(PB._of(sh).casefold(), sh)
+-    ordered = sorted(sheets, key=lambda sh: 2 if PP._is_moment(sh) else (0 if front.get(PB._of(sh).casefold()) is sh else 1))
++    cause = _cause_sheet(sheets, painted.get("power_look"))
++    ordered = sorted(sheets, key=lambda sh: 3 if cause and str(sh.get("id") or "") == cause else 2 if PP._is_moment(sh) else (0 if front.get(PB._of(sh).casefold()) is sh else 1))
+     fields_fetched = False
+ 
+     def with_reference(sh, trial):
+@@ -924,7 +949,7 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
+             if not isinstance(sh, dict):
+                 continue
+             sid = str(sh.get("id") or "")
+-            if not sid or sid in lost or sh.get("ready"):
++            if not sid or sid in lost or sh.get("ready") or sid == p.get("cause_sheet_left"):
+                 continue
+             names = [str(f.get("name") or "") for f in sh.get("fields") or () if isinstance(f, dict)]
+             if names and all(n in fields for n in names):
+@@ -959,16 +984,26 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
+             else:
+                 to_order.append((sh, trial, 0, ""))
+         if to_order:
+-            need = len(to_order) * PB.sheet_inr() * (0.5 if CF.half_picture_on(p) else 1.0)
+-            figures = sum(1 for x in to_order if x[0].get("kind") in PB.FIGURE_KINDS or PP._is_moment(x[0]))      # the sheets that are looked at
+-            if figures:
+-                try:
+-                    from whatifs import storyrun as STR
+-                    need += figures * float(STR.look_inr())
+-                except Exception:
+-                    pass
++            def pay(items):
++                need = len(items) * PB.sheet_inr() * (0.5 if CF.half_picture_on(p) else 1.0)
++                figures = sum(1 for x in items if x[0].get("kind") in PB.FIGURE_KINDS or PP._is_moment(x[0]))      # the sheets that are looked at
++                if figures:
++                    try:
++                        from whatifs import storyrun as STR
++                        need += figures * float(STR.look_inr())
++                    except Exception:
++                        pass
++                CF._pays(p, f"{len(items)} painted sheets", need, "pictures")
+             try:
+-                CF._pays(p, f"{len(to_order)} painted sheets", need, "pictures")
++                try:
++                    pay(to_order)
++                except CF.Held:      # the cause law's extra sheet yields before none is ordered at all
++                    rest = [x for x in to_order if str(x[0].get("id") or "") != cause]
++                    if not rest or len(rest) == len(to_order): raise
++                    pay(rest)
++                    for x in to_order:
++                        if x not in rest: _leave_sheet(p, x[0])
++                    to_order = rest
+             except CF.Held as e:
+                 short = "money: "
+                 log(f"comic film {p['id']}: no room for {len(to_order)} painted sheets ({scrub(e)[:120]}): none is ordered", "WARN", p["id"])
+@@ -1012,7 +1047,7 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
+             if not isinstance(sh, dict):
+                 continue
+             sid = str(sh.get("id") or "")
+-            if not sid or sid in lost or sh.get("ready"):
++            if not sid or sid in lost or sh.get("ready") or sid == p.get("cause_sheet_left"):
+                 continue
+             names = [str(f.get("name") or "") for f in sh.get("fields") or () if isinstance(f, dict)]
+             if names and all(n in fields for n in names):
+@@ -1032,6 +1067,7 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
+                 CF._pays(p, f"the painted sheet {sid}", need, "pictures")
+             except CF.Held as e:
+                 short = "money: "
++                if sid == cause: _leave_sheet(p, sh); continue
+                 log(f"comic film {p['id']}: no room for painted sheet {sid} ({scrub(e)[:120]}): stopping sheet buys", "WARN", p["id"])
+                 break
+             CF._sent(p, f"paint-{sid}")
+@@ -1062,7 +1098,7 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
+     main = _main_being(paper)
+     if main and not any(str(s.get("kind") or "") == "figure" and str(s.get("of") or "").lower() == main.lower() for s in ready):
+         return _fallback(p, script, wd, short + f"its main being {main} has no figure sheet")
+-    counted = [s for s in sheets if not (PP._is_moment(s) and not s.get("ready"))]      # a moment that is not there costs the film nothing but itself
++    counted = [s for s in sheets if not ((PP._is_moment(s) or str(s.get("id") or "") == p.get("cause_sheet_left")) and not s.get("ready"))]      # a moment, or the sheet the money left out, costs the film nothing but itself
+     have = sum(1 for s in counted if isinstance(s, dict) and s.get("ready"))
+     if have * 4 < len(counted) * 3:
+         return _fallback(p, script, wd, short + f"only {have} of {len(counted)} painter sheets are usable")
+diff --git a/whatifs/retell.py b/whatifs/retell.py
+index 681a6f2b..4f93a90a 100644
+--- a/whatifs/retell.py
++++ b/whatifs/retell.py
+@@ -33,6 +33,22 @@ def _order(fields=FIELDS):
+ RETELL_ORDER = _order(FIELDS)
+ 
+ 
++ROOM = None      # set by the film's writing (comicfilm.retell_room): do so many rupees more still leave the rest of the film its room? None = no film's money to hold
++
++
++def _paid(book, step):
++    """Is this step's money gone already: its result kept, or its order out?"""
++    import glob
++    return book.has(step) or bool(glob.glob(glob.escape(book.file(step, ".")) + "*.order.json"))
++
++
++def _room(book, steps):
++    """May these steps be asked? Only what is not paid yet is weighed: a kept result, or an order that is out, is always read."""
++    from whatifs import comicwrite as CW
++    due = [s for s in steps if not _paid(book, s)]
++    return not due or ROOM is None or ROOM(sum(CW.inr(CW.usual(s)) for s in due))
++
++
+ def on():
+     """Is the retell step on (the cell RETELL_ON)?"""
+     from whatifs.core import S
+@@ -279,6 +295,8 @@ def make(lines, spine, purse, ask, book, title="", chapters=None):
+     truth = truth_of(spine, title)
+     asked = asked_of(truth)
+     order = _order(asked)
++    if not _room(book, ("retell_a", "retell_b", "retell_judge")):
++        return {"lines": lines, "retell": {"note": "the opening was not retold: the rest of the film has no room for it"}}
+     two = []
+     for k, (role, step) in enumerate((("story_retell", "retell_a"), ("story_retell", "retell_b"))):
+         system = PERSONAS[k] + "\n" + order
+@@ -290,6 +308,8 @@ def make(lines, spine, purse, ask, book, title="", chapters=None):
+     unclear = sorted(set(two[0].get("unclear") or []) & set(two[1].get("unclear") or []))
+     if not lost and not unclear:
+         return {"lines": lines, "retell": {}}
++    if not _paid(book, "retell_mend") and not _room(book, ("retell_mend", "retell_c", "retell_judge2", "retell_mend2")):      # a tight film: a note, not a second ask
++        return {"lines": lines, "retell": _noted({"lost": lost, "unclear": unclear}, ep, "the rest of the film has no room for a mend")}
+     system_m = MEND_ORDER + "\n\n" + CW.LINE_FORM
+     prompt_m = _mend_prompt(lines, lost, two, truth)
+     got_m = book.get("retell_mend", purse, lambda: CW.ask_read(purse, ask, "retell_mend", system_m, prompt_m, CW.read_mends(len(lines)), role="story_writer"))
+@@ -300,11 +320,11 @@ def make(lines, spine, purse, ask, book, title="", chapters=None):
+     rd_c = lambda d: read_stranger(d, asked)
+     again = book.get("retell_c", purse, lambda: CW.ask_read(purse, ask, "retell_c", system_c, prompt_c, rd_c, role="story_retell"))
+     marks2 = _judge([again], truth, asked, title, purse, ask, book, "retell_judge2", 1)
+-    still = [f for f in asked if (marks2.get(0) or {}).get(f) != "right"]
++    still = [f for f in asked if (marks2.get(0) or marks2.get("0") or {}).get(f) != "right"]      # "0": the kept verdict read back after a restart
+     unclear = sorted(set(unclear) & set(again.get("unclear") or []))
+     lines3 = lines2
+     dropped2 = []
+-    if still:
++    if still and _room(book, ("retell_mend2",)):
+         prompt2 = _mend_prompt(lines2, still, [again], truth) + "\n" + SECOND_MEND_ORDER
+         try:
+             got2 = book.get("retell_mend2", purse, lambda: CW.ask_read(purse, ask, "retell_mend2", system_m, prompt2, CW.read_mends(len(lines2)), role="story_writer"))
+@@ -320,14 +340,20 @@ def make(lines, spine, purse, ask, book, title="", chapters=None):
+     record = {"lost": still, "unclear": unclear}
+     dropped = dropped1 + dropped2
+     if dropped: record["dropped"] = dropped
+-    notes = []
++    return {"lines": lines3, "retell": _noted(record, ep)}
++
++
++def _noted(record, ep, why=""):
++    """What stayed lost or unclear, in words on the record; a lost field also as the lesson."""
++    still, unclear, notes = record["lost"], record["unclear"], []
+     if still: notes.append("the retelling of the opening stayed lost on: " + ", ".join(still))
+     if unclear: notes.append("the retelling of the opening stayed unclear at line(s): " + ", ".join(str(i) for i in unclear))
++    if why: notes.append(why)
+     if notes: record["note"] = "; ".join(notes)
+     if still:
+         record["lesson"] = lesson_line(record)
+         keep_lesson(record, ep)
+-    return {"lines": lines3, "retell": record}
++    return record
+ 
+ 
+ def lesson_line(record):

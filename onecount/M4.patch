@@ -1,0 +1,785 @@
+diff --git a/tests/test_paidtwice_29dec.py b/tests/test_paidtwice_29dec.py
+new file mode 100644
+index 00000000..a021646c
+--- /dev/null
++++ b/tests/test_paidtwice_29dec.py
+@@ -0,0 +1,204 @@
++"""Nothing is paid twice and every new part is reached (29 Dec 2026). The count of one clean painted film on the real road, the same
++film killed and started again, and each fault of the last update's joined work. Offline: stand-in sellers, no key, no net."""
++import collections, copy, json, re
++import numpy as np
++import pytest
++
++from whatifs import comicfilm as CF, comicwrite as CW, core, models as M, paintbuy as PB, paintfilm as PF, paintlive as PL, paintplan as PP, sellers as SL
++from tests import test_realwalk_28dec as RW
++from tests.test_halfprice_26dec import seller, through, books      # noqa: F401 (fixture)
++from tests.test_paintfilm_28dec import FakePaintAsk, GOOD_SHEETS, NOW, clean_paint, road, lines9, script_of, seed      # noqa: F401 (fixtures)
++from tests.test_painted_audit_3 import painted      # noqa: F401 (fixture)
++
++# one clean film of 500 s: every paid call and order. Eight voice pieces; the shot plan is five parts of 40 lines, each asked once
++# (the cause law's one more try is left as a note where the film's money is kept for its check); four sheets, three of them looked at.
++CLEAN = {"voice": 8, "order master_acting": 1, "order master_light": 1, "order paint_sheets": 1, "order master_sound": 1,
++         "picture fig_ana": 1, "picture fig_ben": 1, "picture faces_ana": 1, "picture place_yard": 1, "sheet points look": 3,
++         "paint_shots": 5, "viewer strips": 1, "viewer tired": 2, "beside-hit": 1, "check": 1,
++         "ask loud_cover": 1, "picture loud": 3, "loud cover look": 1, "door": 1}
++
++
++def _bought(road, setting, monkeypatch, die_at=0, mended=False):
++    paid = []
++    monkeypatch.setattr(core, "WORK", road.wd + "_books")      # no answer another walk of this process kept is picked up
++    ended = RW._film_walk(road, setting, monkeypatch, 500.0, paid=paid, die_at=die_at, mended=mended)
++    return ended, [re.sub(r"paint_screal500r?_", "", x) for x in paid]
++
++
++def test_a_clean_film_buys_each_thing_once(road, setting, monkeypatch):
++    ended, paid = _bought(road, setting, monkeypatch)
++    assert ended == "film done" and dict(collections.Counter(paid)) == CLEAN
++    assert paid.index("picture faces_ana") < paid.index("paint_shots")      # a sheet bought after the shot plan is a picture no shot can use
++
++
++def test_a_film_mended_once_buys_the_second_check_and_nothing_else_twice(road, setting, monkeypatch):
++    ended, paid = _bought(road, setting, monkeypatch, mended=True)
++    assert ended == "film done" and dict(collections.Counter(paid)) == dict(CLEAN, check=2), (ended, collections.Counter(paid))
++
++
++@pytest.mark.parametrize("name,nth", [("paint_shots", 4), ("viewer tired", 1), ("beside-hit", 1)])
++def test_a_film_killed_at_a_paid_call_buys_nothing_again(road, setting, monkeypatch, name, nth):
++    ended, paid = _bought(road, setting, monkeypatch, die_at=(name, nth))
++    again = {k: n - CLEAN.get(k, 0) for k, n in collections.Counter(paid).items() if n > CLEAN.get(k, 0)}
++    assert ended == "film done" and again == {}, (ended, again)
++
++
++# ------------------------------------------------------------------ the shot plan, part by part
++def _long(n=100):
++    sheets = copy.deepcopy(GOOD_SHEETS["sheets"])
++    for s in sheets: s["ready"] = True
++    fields = {f["name"]: {"pic": f["name"] + ".png", "points": {}} for s in sheets for f in s["fields"]}
++    lines = [{"who": "Ana", "place": "yard", "say": f"Line {i} of the yard."} for i in range(n)]
++    script = {"drawer": "stage", "rows": [], "lines": lines, "painted": {"sheets": sheets, "fields": fields, "shots": [], "plans": []}}
++    return script, {"clock": [(i * 3.0, i * 3.0 + 3.0) for i in range(n)], "seconds": n * 3.0}
++
++
++class Parts(FakePaintAsk):
++    """The faked painter, keeping the first line of every part it is asked for."""
++    def __init__(self, die_on=0):
++        super().__init__(); self.first, self.die_on = [], die_on
++
++    def __call__(self, role, prompt, **kw):
++        head = "THE SCRIPT LINES WITH THEIR TIMES (t0/t1 in film seconds)\n"
++        self.first.append(json.JSONDecoder().raw_decode(prompt, prompt.index(head) + len(head))[0][0]["line"])
++        if len(self.first) == self.die_on: raise RW.PT.Killed()
++        return super().__call__(role, prompt, **kw)
++
++
++@pytest.fixture
++def shots_of(painted, setting, monkeypatch, tmp_path):
++    setting("PAINTED_ON", "TRUE")
++    monkeypatch.setattr(CF, "_pays", lambda *a: None)
++    monkeypatch.setattr(CF, "_had", lambda fid: 0.0)
++    return painted
++
++
++def test_a_mend_asks_only_the_part_that_holds_the_named_line(shots_of, tmp_path):
++    script, v = _long()
++    ask = Parts(); assert PF.prepare(shots_of, script, v, str(tmp_path), ask=ask) and set(ask.first) == {1, 41, 81}
++    ask = Parts(); PF.replan(shots_of, script, [50], words=["brighter"], v=v, wd=str(tmp_path), ask=ask)
++    assert set(ask.first) == {41}, ask.first
++
++
++def test_the_missing_shots_are_asked_only_of_their_own_part(shots_of, tmp_path):
++    script, v = _long()
++    PF.prepare(shots_of, script, v, str(tmp_path), ask=Parts())
++    script["painted"]["safe"] = [25, 26]      # two stand-ins side by side, both in the second part
++    ask = Parts(); PF.prepare(shots_of, script, v, str(tmp_path), ask=ask)
++    assert set(ask.first) == {41}, ask.first
++
++
++def test_a_killed_job_never_buys_an_answered_part_again(shots_of, tmp_path):
++    script, v = _long()
++    whole = Parts(); PF.prepare(shots_of, copy.deepcopy(script), v, str(tmp_path / "clean"), ask=whole)
++    die = whole.first.index(81) + 1
++    with pytest.raises(RW.PT.Killed):
++        PF.prepare(shots_of, script, v, str(tmp_path), ask=Parts(die_on=die))
++    kept = json.loads((tmp_path / "script.json").read_text(encoding="utf-8"))
++    ask = Parts()
++    assert PF.prepare(shots_of, kept, v, str(tmp_path), ask=ask)
++    assert set(ask.first) == {81}, ask.first      # the answered parts are kept; the one in the air is asked once more
++    assert not kept["painted"]["safe"]
++
++
++def test_a_part_that_died_with_two_jobs_is_not_asked_a_third_time(shots_of, tmp_path):
++    script, v = _long(30)
++    for _ in range(2):
++        with pytest.raises(RW.PT.Killed):
++            PF.prepare(shots_of, script, v, str(tmp_path), ask=Parts(die_on=1))
++        script = json.loads((tmp_path / "script.json").read_text(encoding="utf-8"))
++    ask = Parts()
++    with pytest.raises(CF.Waits):      # its safe shots open the film: made once more on the next visit, as before
++        PF.prepare(shots_of, script, v, str(tmp_path), ask=ask)
++    assert ask.first == []
++
++
++def test_a_later_part_is_not_judged_as_if_it_held_the_films_first_deed():
++    rows = [{"n": n, "say": "STOP", "strike": True} for n in (1, 2)]
++    ball = lambda a, b, t: {"carries": "ball", "path": [[0, a, 0.5], [2, b, 0.5]], "hits": [{"t": t, "at": [b, 0.5]}]}
++    first = {"n": 1, "lines": [1], "t0": 0.0, "t1": 3.0, "secs": 3.0, "layers": [{"alive": "hero_a", "at": "left"}, ball(0.25, 0.75, 2), {"poses": ["cart_go", "cart_stop"], "at": "right", "when": [0, 2.4]}]}
++    later = {"n": 2, "lines": [2], "t0": 3.0, "t1": 6.0, "secs": 3.0, "layers": [ball(0.9, 0.5, 5), {"poses": ["wall_up", "wall_down"], "at": "centre", "when": [0, 2.4]}]}
++    cause = lambda **kw: [f for f in PP.clock_shot_faults([later], rows, [(0, 3), (3, 6)], [], interval=(3.0, 6.0), line_idxs=[1], n_start=2, **kw) if PP.CAUSE_NOTE in f]
++    assert cause(prev_shot=first, before=[first]) == []
++    assert PP._cause_faults([first], {1: [rows[0]]}) == []
++
++
++# ------------------------------------------------------------------ built and never reached
++def test_the_second_spine_for_another_hero_is_really_asked_at_half_price(seller, monkeypatch, tmp_path):
++    monkeypatch.setattr(CW, "_hero_history", lambda ep="": [{"age": "adult", "sex": "her", "day": "bakes", "home": "a town"}])
++    through(tmp_path, seller)
++    assert seller.ordered().count("spine") == 2 and not seller.twice(), seller.ordered()
++
++
++def test_an_order_at_half_price_is_booked_under_its_step(seller, tmp_path):
++    through(tmp_path, seller)
++    roles = [str(r.get("role")) for r in books() if str(r.get("basis")) == "measured_batch"]
++    assert any(x.startswith("spine:") for x in roles) and any(x.startswith("words:") for x in roles), roles
++
++
++def test_the_force_cells_of_width_and_breath_reach_the_picture(setting):
++    pic = np.full((20, 60, 4), 200, np.float32)
++    def width(size, t):
++        F = PL.Force({"force": "f", "path": [[0.2, 0.5, size], [0.8, 0.5, size]], "go": [0, 1], "pics": {"front": pic}}, ".")
++        return 2 * F._screen_path(1920, 1080, 1.0, [0.5, 0.5], np.array([0.0, 0.0]), t)[0][2]
++    setting("PAINT_FORCE_BREATH", "0"); setting("PAINT_FORCE_WIDTH_MIN", "0.2"); setting("PAINT_FORCE_WIDTH_MAX", "0.4")
++    assert width(0.01, 0.0) == pytest.approx(0.2) and width(2.0, 0.0) == pytest.approx(0.4)
++    setting("PAINT_FORCE_BREATH", "0.05"); setting("PAINT_FORCE_BREATH_HZ", "0.5")
++    assert width(0.5, 0.5) == pytest.approx(width(0.5, 0.0) * 1.05)
++
++
++def test_a_power_film_is_offered_the_force_sheet_and_a_missing_one_is_a_note():
++    shape = PP.sheets_system(power=True).split("Answer ONLY with this JSON:")[1]
++    assert "|force" in shape
++    paper = [{"n": 1, "who": "ana", "say": "STOP the sea, she shouts.", "seen": "ana at the yard gate"}]
++    sheets = {"sheets": [{"id": "y", "kind": "place", "of": "yard", "look": "a yard", "fields": [{"name": f"yard_{i}", "text": "the yard gate"} for i in range(4)]}]}
++    core.set_setting("PAINT_FORCE_MAX", "0")
++    assert PP._read_sheets(sheets, paper)      # a film that may have no force sheet is never asked for one
++    core.set_setting("PAINT_FORCE_MAX", "1")
++    with pytest.raises(ValueError, match="force sheet"):
++        PP._read_sheets(sheets, paper)
++    assert [s["id"] for s in PP._read_sheets(sheets, paper, last=True)] == ["y"]
++
++
++def test_the_first_try_lesson_reaches_the_writer_beside_a_full_book(monkeypatch):
++    from whatifs import firsttry as FT, lessons as LS
++    monkeypatch.setattr(LS, "writer_lines", lambda **kw: [f"book line {i}" for i in range(12)])
++    monkeypatch.setattr(FT, "lessons", lambda: "What earlier long films made again most often: 3 voices.")
++    assert "made again most often" in CW.learned()
++
++
++@pytest.mark.parametrize("of,buys", [("mara", 1), ("storm being", 2)])
++def test_a_being_known_only_by_its_own_name_is_not_painted_twice(monkeypatch, tmp_path, of, buys):
++    bought = []
++    def buy(fid, sheet, folder, **kw):
++        bought.append(1); p = tmp_path / "sheet.png"; p.write_bytes(b"x"); return str(p)
++    monkeypatch.setattr(PB, "buy_sheet", buy)
++    monkeypatch.setattr(PB, "cut", lambda path, sheet, out, **kw: {"faults": [], "fields": [{"file": str(tmp_path / "a.png"), "name": "a", "ok": True}]})
++    monkeypatch.setattr(PB, "_points_sheet", lambda *a: ([{}], True, "a great dragon"))
++    monkeypatch.setattr(PB, "_remember", lambda *a: None)
++    sheet = {"id": "f", "kind": "figure", "of": of, "look": "a dragon of smoke", "expects": ["a", "b", "c", "d"], "layout": "grid", "ground": "green", "fields": [{"name": x, "text": "t"} for x in "abcd"], "text": "paint it"}
++    assert PB.sheet_ready("F1", sheet, str(tmp_path), buy=lambda *a: None)["ready"] is True and len(bought) == buys
++
++
++def test_a_job_killed_inside_a_mend_asks_only_what_was_not_answered(shots_of, tmp_path):
++    script, v = _long()
++    PF.prepare(shots_of, script, v, str(tmp_path), ask=Parts())
++    before = copy.deepcopy(script)
++    whole = Parts(); PF.replan(shots_of, script, [10, 50], words=["brighter"], v=v, wd=str(tmp_path / "clean"), ask=whole)
++    assert set(whole.first) == {1, 41}
++    with pytest.raises(RW.PT.Killed):
++        PF.replan(shots_of, before, [10, 50], words=["brighter"], v=v, wd=str(tmp_path), ask=Parts(die_on=whole.first.index(41) + 1))
++    kept = json.loads((tmp_path / "script.json").read_text(encoding="utf-8"))
++    ask = Parts(); PF.replan(shots_of, kept, [10, 50], words=["brighter"], v=v, wd=str(tmp_path), ask=ask)
++    assert set(ask.first) == {41}, ask.first
++
++
++def test_the_drawing_machines_can_letter_a_power_word(tmp_path):
++    """The package the job lays beside cloud_paint.py, as stagejob builds it: the lettering module and the library it draws with are both there."""
++    import os, shutil, subprocess, sys
++    from whatifs import cloud_paint as CP
++    here = os.path.dirname(os.path.abspath(CP.__file__)); pkg = tmp_path / "whatifs"; pkg.mkdir()
++    for m in (*CP.PAINT_MODULES, "__init__"): shutil.copy(os.path.join(here, m + ".py"), pkg)
++    got = subprocess.run([sys.executable, "-c", "from whatifs import paintlive; from whatifs.paintmove import letter, any_font"], cwd=tmp_path, capture_output=True, text=True)
++    assert got.returncode == 0, got.stderr[-300:]
++    assert '"pillow' in open(CP.__file__, encoding="utf-8").read().split("_draws = ")[1].split("@app.function")[0]
+diff --git a/tests/test_realwalk_28dec.py b/tests/test_realwalk_28dec.py
+index d2fc884e..28df4b46 100644
+--- a/tests/test_realwalk_28dec.py
++++ b/tests/test_realwalk_28dec.py
+@@ -39,7 +39,7 @@ def _long_script(sec):
+     return PT.script_of(lines)
+ 
+ 
+-def _film_walk(road, setting, monkeypatch, sec, first=False, at_most=False, dear=0, mended=False, held=False):
++def _film_walk(road, setting, monkeypatch, sec, first=False, at_most=False, dear=0, mended=False, held=False, paid=None, die_at=0):
+     from whatifs import besidehit as BH, comicfilm as CF, comicwrite as CW, models as M, paintfilm as PF, storyvoice as SV, viewer as VW
+     for k, v in [("STORY_HALF_PRICE_ON", "TRUE"), ("BATCH_ON", "TRUE"), ("PRICE_BATCH_DISCOUNT", "0.5"), ("PICTURE_HALF_PRICE_ON", "TRUE"),
+                  ("MASTERS_ON", "TRUE"), ("FITS_ON", "TRUE"), ("BESIDE_HIT_ON", "TRUE"), ("VIEWER_ON", "TRUE"), ("VIEWER_MENDS_MOST", "2"),
+@@ -54,7 +54,14 @@ def _film_walk(road, setting, monkeypatch, sec, first=False, at_most=False, dear
+     events, warns, spent = [], [], [0.0]
+     visit = [0]
+ 
+-    def called(name): events.append((visit[0], "call", name))
++    def called(name, bought=True):
++        events.append((visit[0], "call", name))
++        if paid is None or not bought or name.startswith("render"): return
++        here = (name, paid.count(name) + 1)
++        if die_at and die_at in (here, len(paid) + 1) and not dead:      # the job is killed: every order before this one is paid, this one never leaves
++            dead.append(name); raise PT.Killed()
++        paid.append(name)
++    dead = []
+     monkeypatch.setattr(CF, "log", lambda msg, level="INFO", *a, **k: warns.append(f"{level} {msg}"))
+     from whatifs import paintplan as PPL
+     monkeypatch.setattr(PPL, "log", lambda msg, level="INFO", *a, **k: warns.append(f"{level} {msg}"), raising=False)
+@@ -150,7 +157,7 @@ def _film_walk(road, setting, monkeypatch, sec, first=False, at_most=False, dear
+             if group is not None:
+                 group.append({"slot": slot})
+             raise M.BatchLater("the order is out")
+-        called(step)
++        called(step, bought=False)      # an order that is read: it was paid when it left
+         if step.startswith("master_"): spent[0] += CW.inr(CW.STEP_INR[step]) * 0.5; events.append((visit[0], "cost", f"{step} {CW.inr(CW.STEP_INR[step]) * 0.5:.2f}"))
+         if step.startswith("paint_"):
+             spent[0] += CW.inr(18) * 0.5; events.append((visit[0], "cost", f"{step} {CW.inr(18) * 0.5:.2f}"))
+@@ -251,12 +258,18 @@ def _film_walk(road, setting, monkeypatch, sec, first=False, at_most=False, dear
+         p.pop("slot_at"); p.update(ahead=False, step="ready")
+         assert CF.half_picture_on(p)
+     CF._keep(p, PT.NOW)
++    from whatifs import setfilm as SF
++    wd = road.wd
++    if paid is not None: SF._store(p, "script", wd, ["script.json"])      # as the writing keeps it: a job that restarts finds it
+     ended = None
+     for _ in range(14):
+         visit[0] += 1
+         try:
+-            row = CF.make(p, road.wd, PT.NOW, have={"script": {}})
++            row = CF.make(p, wd, PT.NOW, have=None if dead else {"script": {}})
+             ended = "film " + ("done" if row else "none"); break
++        except PT.Killed:      # the next job: the paper as the Sheet holds it, an empty machine
++            p = next(d for r, d in CF.papers() if d.get("id") == fid)
++            wd = f"{road.wd}_after_kill"; os.makedirs(wd, exist_ok=True)
+         except M.BatchLater as x:
+             events.append((visit[0], "wait", "order out"))
+         except CF.Waits as x:
+@@ -275,6 +288,7 @@ def _film_walk(road, setting, monkeypatch, sec, first=False, at_most=False, dear
+         for w in warns:
+             if w.startswith("WARN"): f.write(f"  {w[:200]}\n")
+     faulthandler.cancel_dump_traceback_later()
++    if paid is not None: return ended
+     if held:      # TODAY'S TRUTH of a film the month paid to write whose one part cost its most: held at the check's gate, before the look is bought
+         assert ended.startswith("Held: money") and "look of its check" in ended and checks == [], (ended, checks)
+         assert spent[0] <= 450.0, spent[0]
+diff --git a/whatifs/besidehit.py b/whatifs/besidehit.py
+index d02934ea..884b8778 100644
+--- a/whatifs/besidehit.py
++++ b/whatifs/besidehit.py
+@@ -424,7 +424,7 @@ def _lesson(p, script, h, words, now=None):
+         pass
+ 
+ 
+-def run(p, script, v, wd, film=None, ask=None, pay=None):
++def run(p, script, v, wd, film=None, ask=None, pay=None, keep=False):
+     """One beside-hit look at a finished long film: its hit, its one call, its mends and its record/lesson. None with one log line when no hit, no room or no answer; never raises."""
+     if not on(): return None
+     pid = (p or {}).get("id") or ""
+@@ -445,18 +445,23 @@ def run(p, script, v, wd, film=None, ask=None, pay=None):
+                 log("beside hit: the small copy is too large to send inline - no look; the film goes on", "WARN", pid); return None
+     except Exception as x:
+         log(f"beside hit: its small file was not made ({scrub(x)[:100]}) - the film goes on", "WARN", pid); return None
+-    need = inr()
+-    try:
+-        if pay is not None: pay(need)
+-        else:
+-            from whatifs import comicfilm as CF
+-            CF._pays(p, "the beside-hit look", need, "check")
+-    except Exception as x:
+-        log(f"beside hit: no room for its look ({scrub(x)[:100]}); the film goes on", "WARN", pid); return None
+-    try:
+-        ans, looked = _ask_one(script, v, h, clip, wd, episode=pid, ask=ask)
+-    except Exception as x:
+-        log(f"beside hit: its one look gave no answer ({scrub(x)[:100]}) - the film goes on", "WARN", pid); return None
++    from whatifs import comicfilm as CF
++    key = f"{pid}|beside|{h['video_id']}"
++    had = CF.look_kept(key) if keep and pid else None      # keep (the film's own run): a job that was killed after its look finds the answer
++    if had:
++        ans, looked = had
++    else:
++        need = inr()
++        try:
++            if pay is not None: pay(need)
++            else: CF._pays(p, "the beside-hit look", need, "check")
++        except Exception as x:
++            log(f"beside hit: no room for its look ({scrub(x)[:100]}); the film goes on", "WARN", pid); return None
++        try:
++            ans, looked = _ask_one(script, v, h, clip, wd, episode=pid, ask=ask)
++        except Exception as x:
++            log(f"beside hit: its one look gave no answer ({scrub(x)[:100]}) - the film goes on", "WARN", pid); return None
++        if keep and pid and ans is not None: CF.keep_look(key, [ans, looked])
+     try: ms = mends_of(ans, script, v, h)
+     except Exception: ms = []
+     one = first_frame(ans, script)
+diff --git a/whatifs/cloud_paint.py b/whatifs/cloud_paint.py
+index 1c5c7283..8d07f6be 100644
+--- a/whatifs/cloud_paint.py
++++ b/whatifs/cloud_paint.py
+@@ -12,7 +12,7 @@ SHIPPED = 0.15                      # seconds one painted picture takes, as ship
+ START_S = 40                        # a machine's start
+ LIMIT_S, USD_MOST = 2700, 2.0       # the longest an order may take, and the most one may cost (cloud_stage's own)
+ HERE = os.path.dirname(os.path.abspath(__file__))
+-PAINT_MODULES = ("paintlive", "paintseat", "paintband", "poses", "paintshot", "skyfx", "skyfx2", "skyfx3", "skyfx4", "skyfx5")     # the drawing laid beside this file for the machine (stagejob._cloud_paint)
++PAINT_MODULES = ("paintlive", "paintseat", "paintband", "paintmove", "poses", "paintshot", "skyfx", "skyfx2", "skyfx3", "skyfx4", "skyfx5")     # the drawing laid beside this file for the machine (stagejob._cloud_paint)
+ 
+ 
+ def frame_s():
+@@ -88,7 +88,7 @@ def paint_segment(p):
+ if modal:
+     app = modal.App("free-paint")
+     _draws = (modal.Image.debian_slim(python_version="3.12").apt_install("ffmpeg")
+-              .pip_install("opencv-python-headless==4.13.0.92", "numpy>=1.26,<2.1")
++              .pip_install("opencv-python-headless==4.13.0.92", "numpy>=1.26,<2.1", "pillow>=10,<13")
+               .env({"PYTHONPATH": "/pkg"})
+               .add_local_dir(os.path.join(HERE, "whatifs"), "/pkg/whatifs", copy=True)
+               .add_local_python_source("cloud_motion"))
+diff --git a/whatifs/comicfilm.py b/whatifs/comicfilm.py
+index 9806f1cb..ab281232 100644
+--- a/whatifs/comicfilm.py
++++ b/whatifs/comicfilm.py
+@@ -4,7 +4,7 @@
+ # -> its records -> the send. Every step is kept in his Drive (setfilm._store) before the next one is paid, so the next job on an empty disk goes on from there. Waits = the next job goes on; Held = one card, never again.
+ from __future__ import annotations
+ import shutil
+-import datetime as dt, json, math, os, re, subprocess
++import datetime as dt, hashlib, json, math, os, re, subprocess
+ 
+ from whatifs.core import GoogleSignInDead, S, WORK, channel_name, disk_full, iso, log, now_utc, parse_iso, quiet, scrub, store
+ from whatifs import setfilm as SF, setplan as SPL, storyshort as ST
+@@ -60,6 +60,27 @@ def current():
+ AHEAD_STEPS = ("writing", "ordered", "ready", "speaking", "spoken")      # a paper written ahead: being written, waiting for a half-price order (several may stand side by side), waiting for its film; the desk's own: its voices alone are bought, or lie ready
+ 
+ def _keep(p, now=None): quiet(p.get("title"), p.get("next"), p.get("plan")); SPL._row(PAPER, p["id"], now, json=SPL._js(p))
++LOOK = "comiclook"      # a look's answer, kept the moment it comes: a job that starts again asks nothing it already has
++
++def look_kept(key):
++    """The kept answer of one look, else None."""
++    r = next((r for r in ST.rows(LOOK) if r.get("id") == key), None)
++    return _js(r).get("answer") if r else None
++
++def keep_look(key, answer):
++    try:
++        text = json.dumps({"answer": answer})
++        if answer is not None and len(text) < 45000: SPL._row(LOOK, key, None, json=text)      # a Sheet's cell holds 50,000 letters
++    except Exception as x: log(f"a look's answer was not kept ({scrub(x)[:120]})", "WARN")
++
++def _kept_viewer(p, ask):
++    def look(system, prompt, images, episode):
++        key = f"{p['id']}|viewer|" + hashlib.sha256(json.dumps([system, prompt, images], default=str).encode()).hexdigest()[:24]
++        got = look_kept(key)
++        if got is None: got = ask(system, prompt, images, episode); keep_look(key, got)
++        return got
++    return look
++
+ def _close(p, how, now=None):
+     p["closed"] = iso(now or now_utc()); SPL._row(PAPER, p["id"], now, short_id=str(how)[:200], json=SPL._js(p))
+     try:
+@@ -1968,7 +1989,8 @@ def _viewer(p, script, v, wd, measure=None, ask=None):
+                 log(f"comic film {p['id']}: the viewer was not paid for ({scrub(x)[:120]}): the film goes on", "WARN", p["id"])
+                 if bh_done: break
+                 seen = False      # the beside-hit look has its own gate: it runs without the viewer
+-            got = (measure or VW.measure)(os.path.join(wd, "film.mp4"), script, v["clock"], p["id"], only=only, more=more) if seen else {}
++            kept = {} if measure else {"ask": _kept_viewer(p, VW._asker(more))}
++            got = (measure or VW.measure)(os.path.join(wd, "film.mp4"), script, v["clock"], p["id"], only=only, more=more, **kept) if seen else {}
+             if seen: left = (left if only is not None else []) + list(got.get("lame") or [])
+             back = got.get("back") or []
+             if got.get("strongest") is not None and only is None: script["viewer_strongest"] = got["strongest"]
+@@ -1977,7 +1999,7 @@ def _viewer(p, script, v, wd, measure=None, ask=None):
+             if not bh_done and rnd < VW.rounds() and BH.on() and _beside_room(p, v["seconds"]):
+                 bh_done = True
+                 try:
+-                    bh = BH.run(p, script, v, wd, film=os.path.join(wd, "film.mp4"),
++                    bh = BH.run(p, script, v, wd, film=os.path.join(wd, "film.mp4"), keep=True,
+                                 pay=lambda n: _pays(p, "the beside-hit look", n, "check"))
+                 except Exception as x:
+                     bh = None
+diff --git a/whatifs/comicwrite.py b/whatifs/comicwrite.py
+index 6dc798f3..e6d45c77 100644
+--- a/whatifs/comicwrite.py
++++ b/whatifs/comicwrite.py
+@@ -497,9 +497,10 @@ class Purse:
+             return self._asked(ask, role, prompt, system, mt, step, float(self.spent(self.ep) or 0) + need)
+ 
+         try:
+-            out = M.ask_batch(role, system, prompt, want_json=True, max_tokens=mt, episode=L["paper"] if self._credit() else self.ep, temperature=1.0 if role == "story_writer" else 0.2, later=True, may_order=not self._credit(),      # an order is the month's, also when the credit reads it
+-                              fake_key=f"comic_{step}", slot=self._slot(role), bid=(kept or {}).get("batch_id", ""), gate=gate, full=full, urgent=L["urgent"] or not half_on(),
+-                              max_wait_min=L["wait"], group=L["group"], may_cancel=L["may"])
++            with M.cost_as(step):      # the order is booked under its step, as a direct call is: realprice reads it there
++                out = M.ask_batch(role, system, prompt, want_json=True, max_tokens=mt, episode=L["paper"] if self._credit() else self.ep, temperature=1.0 if role == "story_writer" else 0.2, later=True, may_order=not self._credit(),      # an order is the month's, also when the credit reads it
++                                  fake_key=f"comic_{step}", slot=self._slot(role), bid=(kept or {}).get("batch_id", ""), gate=gate, full=full, urgent=L["urgent"] or not half_on(),
++                                  max_wait_min=L["wait"], group=L["group"], may_cancel=L["may"])
+         except M.BatchLater as x:
+             if x.gone: raise Held(f"{step}: its order's answer is not kept by the seller any more; it is not bought again") from None
+             if len(L["group"] or ()) > together: L["held"] += half_need; L["files"].append(f)      # not sent yet: its room at the batch price is held for it
+@@ -1564,7 +1565,11 @@ def spine_step(idea, purse, ask, book, lost=(), k=1, others=()):
+         if faults:
+             from whatifs.core import log
+             try:
+-                again = ask_read(purse, ask, "spine", system, base_prompt + "\nMEND THIS ONE THING: " + "; ".join(faults), read)
++                at = getattr(purse, "at", None)
++                if at: purse.at = (at[0], at[1] + "_hero")      # its own order: never the first answer read again
++                try: again = ask_read(purse, ask, "spine", system, base_prompt + "\nMEND THIS ONE THING: " + "; ".join(faults), read)
++                finally:
++                    if at: purse.at = at
+                 if again is not None:
+                     out = again
+                     left = _hero_kind_faults(out.get("hero_kind"), heroes)
+@@ -2183,7 +2188,7 @@ def learned(trial_ids=None):
+     except Exception as e:
+         from whatifs.core import log, scrub
+         log(f"comic writing: the retell lessons could not be read ({scrub(e)[:100]})", "WARN"); retell = []
+-    items = (list(retell) + list(yard) + book + (list(got) if isinstance(got, (list, tuple)) else ([str(got)] if got else [])) + extra)[:12]
++    items = (list(retell) + extra + list(yard) + book + (list(got) if isinstance(got, (list, tuple)) else ([str(got)] if got else [])))[:12]      # one line each for the retell and the first try: a full book never crowds them out
+     text = "\n".join(str(x) for x in items)
+     return "WHAT OUR FILMS HAVE TAUGHT\n" + text if text.strip() else ""
+ 
+diff --git a/whatifs/models.py b/whatifs/models.py
+index 93ff4af5..2a841990 100644
+--- a/whatifs/models.py
++++ b/whatifs/models.py
+@@ -1437,7 +1437,7 @@ def later_send(reqs):
+     """Orders that wait (each {key, role, episode, fam, mid, headers, body, usd}) go to the seller as ONE. Each stands on tab Text_Batches and on the books, at the most it can cost, BEFORE it leaves,
+     so a job killed at any point never sends it twice. -> its number; "" = the seller refused it (nothing billed). BatchLater = nobody heard whether it arrived."""
+     from whatifs import governor as G
+-    rows = [{"ts": iso(), "key": q["key"], "batch_id": "?" + _later_id(q["key"]), "episode_id": q["episode"] or "", "role": _cost_role(q["role"]), "family": q["fam"], "model": q["mid"], "state": "sending", "usd": round(q["usd"], 5)} for q in reqs]
++    rows = [{"ts": iso(), "key": q["key"], "batch_id": "?" + _later_id(q["key"]), "episode_id": q["episode"] or "", "role": q.get("as") or _cost_role(q["role"]), "family": q["fam"], "model": q["mid"], "state": "sending", "usd": round(q["usd"], 5)} for q in reqs]
+     top = sum(q["usd"] for q in reqs) * S("USD_INR", float)
+     # The durable batch charges cover the request once the reservation is released.
+     with G.holding(top, "claude batch", "anthropic", reqs[0]["episode"], says=True, require_record=True):
+@@ -1522,7 +1522,7 @@ def _later(role, system, prompt, want_json, max_tokens, episode, temperature, sl
+         if not fits(usd * S("USD_INR", float)): return full()
+         if gate: gate()
+         body["system"] = str(system)                                          # no cache mark on an order: writing a cache costs more than plain words, and nobody reads it soon
+-        req = {"key": key, "role": role, "episode": episode, "fam": fam, "mid": mid, "headers": headers, "body": body, "usd": usd}
++        req = {"key": key, "role": role, "episode": episode, "fam": fam, "mid": mid, "headers": headers, "body": body, "usd": usd, "as": _cost_role(role)}      # the step's name now: the group is sent later
+         if group is not None:
+             group.append(req); raise BatchLater(f"{role}: its order goes with the others")
+         bid = later_send([req])
+diff --git a/whatifs/paintbuy.py b/whatifs/paintbuy.py
+index 1d376c9d..8beffd54 100644
+--- a/whatifs/paintbuy.py
++++ b/whatifs/paintbuy.py
+@@ -902,6 +902,12 @@ def _called_is_name(name, called):
+     return False
+ 
+ 
++def _says_its_kind(name):
++    """Does the name say what the being is (a storm, a dragon)? A being known only by its own name can never be called by it from its picture alone."""
++    from whatifs import paintplan as PP
++    return bool(PP._NONORDINARY.search(str(name or "")))
++
++
+ def _points_sheet(field_files, sheet, look, episode):
+     """ONE ask with the sheet's field pictures: the points of each field, "same" (the same
+     being in every field) and "called" (the look's answer without the name, what it would call
+@@ -1081,7 +1087,7 @@ def sheet_ready(fid, sheet, wd=None, buy=None, pays=None, look=None, vision=None
+             if same is not True:
+                 fault = (f"the {expected} fields do not show the same being." if same is False else
+                          f"the look gave no answer on whether the {expected} fields show the same being.")
+-            elif called is not None and kind == "figure" and sheet.get("expects") and not _called_is_name(str(sheet.get("of") or ""), called):
++            elif called is not None and kind == "figure" and sheet.get("expects") and _says_its_kind(sheet.get("of")) and not _called_is_name(str(sheet.get("of") or ""), called):
+                 if attempt == 0 and _first(folder, ep, sid, path):      # asked once more; the second painting is kept whatever it is called (a note, never a lost sheet)
+                     fault = f"the look called this being '{called}', which is not its name '{sheet.get('of')}'"
+                     named = (path, points_list)
+diff --git a/whatifs/paintfilm.py b/whatifs/paintfilm.py
+index bf8618a3..8485028f 100644
+--- a/whatifs/paintfilm.py
++++ b/whatifs/paintfilm.py
+@@ -662,14 +662,26 @@ def _safe_gate(p, script, v, wd):
+     _safe_stop(p, "safe_plans", bad)
+ 
+ 
++def _answers(p, script, wd, tag=""):
++    """The shot answers kept on the film's script, each stored the moment it comes (paintplan.Kept). tag: an asking of its own (a mend, a try for stand-ins)."""
++    from whatifs import paintplan as PP
++
++    def save():
++        if not wd: return
++        try: _dump(p, script, wd)
++        except Exception as e: log(f"comic film {p['id']}: a shot answer was not stored ({scrub(e)[:100]})", "WARN", p["id"])
++    return PP.Kept(script["painted"].setdefault("asked", {}), save, tag)
++
++
+ def _shots_again(p, script, wd, paper, ready, clock, ask, notes):
+     from whatifs import comicfilm as CF, paintplan as PP
+     painted = script["painted"]
+     old = painted["shots"]
+     if not _safe_unfinished(script, {"clock": clock} if clock is not None else None, painted["safe"]):
+         return
++    lines = {k for i in painted["safe"] if i < len(old) for k in _shot_line_idxs(old[i], i, len(paper))}      # only their own parts are asked
+     try:
+-        new = PP.shots(paper, ready, _ask_purse(p), ask, clock=clock, notes=notes)
++        new = PP.shots(paper, ready, _ask_purse(p), ask, clock=clock, notes=notes, answers=_answers(p, script, wd, f"again{p.get('safe_plans') or 0}|"), only=lines, stands=old)
+     except CF.Waits:
+         raise
+     except Exception as e:
+@@ -920,6 +932,7 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
+     if batch_SL is not None:
+         SL = batch_SL
+         waiting, to_order, by_sid = [], [], {}
++        held, had = [], sum(1 for x in sheets if isinstance(x, dict) and x.get("ready"))
+         for sh in ordered:
+             if not isinstance(sh, dict):
+                 continue
+@@ -935,6 +948,7 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
+             s0, s1 = f"{p['id']}|sheet|{sid}|0", f"{p['id']}|sheet|{sid}|1"
+             referred = with_reference(sh, trial)
+             if referred is None and not (SL.pic_known(s0) or SL.pic_known(s1)):
++                held.append(sh)
+                 continue
+             trial = referred or trial
+             bf = lambda s=sid: CF._sent(p, f"paint-{s}")
+@@ -1007,6 +1021,8 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
+                         CF._back_in(p)
+         if waiting:
+             raise SL.PictureLater(f"{len(waiting)} painted sheet orders out: {waiting[0]}")
++        if held and sum(1 for x in sheets if isinstance(x, dict) and x.get("ready")) > had:      # a first sheet came in this visit: those that waited for it go now, before the shots are asked
++            return prepare(p, script, v, wd, ask, buy, look)
+     else:
+         for sh in ordered:
+             if not isinstance(sh, dict):
+@@ -1073,18 +1089,15 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
+     files = _files(fields, sheets, wd)
+     if not painted.get("shots"):
+         shots = None
+-        if "ask-shots" in lost:
+-            log(f"comic film {p['id']}: its painted shots were asked by a job that was killed: the safe shots are drawn", "WARN", p["id"])
+-        else:
+-            CF._sent(p, "paint-ask-shots")
+-            try:
+-                with _booked_as(PP.SHOTS_STEP):
+-                    shots = PP.shots(paper, ready, _ask_purse(p), ask, clock=clock, notes=master_notes)
+-            except CF.Waits:
+-                CF._back_in(p)
+-                raise
+-            except Exception as e:
+-                log(f"comic film {p['id']}: its painted shots could not be asked ({scrub(e)[:100]}): the safe shots are drawn", "WARN", p["id"])
++        CF._sent(p, "paint-ask-shots")      # a job that dies here loses nothing it was answered: each part's answer is kept as it comes
++        try:
++            with _booked_as(PP.SHOTS_STEP):
++                shots = PP.shots(paper, ready, _ask_purse(p), ask, clock=clock, notes=master_notes, answers=_answers(p, script, wd))
++        except CF.Waits:
++            CF._back_in(p)
++            raise
++        except Exception as e:
++            log(f"comic film {p['id']}: its painted shots could not be asked ({scrub(e)[:100]}): the safe shots are drawn", "WARN", p["id"])
+         if not shots:
+             try:
+                 shots = _safe_clock_shots(paper, ready, clock)
+@@ -1094,6 +1107,7 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
+                 CF._back_in(p)
+                 return _fallback(p, script, wd, "its painted shots could not be asked or safely built")
+         painted["shots"] = [dict(s) if isinstance(s, dict) else s for s in shots or ()]
++        painted.pop("asked", None)      # they stand in the shots now
+         _dump(p, script, wd)      # the paid shots are kept before any plan is made: a killed job asks them once
+         CF._back_in(p)
+     elif painted.get("safe"):      # the next visit: only the missing shots are taken from a new answer
+@@ -1170,8 +1184,10 @@ def replan(p, script, idxs, words=(), v=None, wd=None, ask=None):
+             if extra and i in todo:
+                 r["seen"] = f"{r.get('seen') or ''} [viewer: {extra}]".strip()
+             sub.append(r)
++        named = {k for si in todo_shots for k in _shot_line_idxs(old_shots[si], si, len(paper_all))} | set(todo)      # only the parts that hold them are asked
++        asking = f"mend{p.get('rounds') or 0}.{p.get('again') or 0}.{p.get('viewer_rounds') or 0}.{int(bool(p.get('misfit_redrawn')))}|"
+         try:
+-            new = PP.shots(sub, sheets, _purse(p, "check"), ask, clock=clock)
++            new = PP.shots(sub, sheets, _purse(p, "check"), ask, clock=clock, answers=_answers(p, script, wd, asking), only=named, stands=old_shots)
+         except Exception as e:
+             log(f"comic film {p['id']}: the painted shots could not be asked again ({scrub(e)[:120]})", "WARN", p["id"])
+             return []
+diff --git a/whatifs/paintlive.py b/whatifs/paintlive.py
+index 2677d0eb..9e1659f0 100644
+--- a/whatifs/paintlive.py
++++ b/whatifs/paintlive.py
+@@ -323,14 +323,14 @@ class Force:
+             if len(ys): out.append(np.ascontiguousarray(piece[ys.min():ys.max() + 1, xs.min():xs.max() + 1]))
+         return out
+ 
+-    def _screen_path(self, w, h, k, at, sl):
++    def _screen_path(self, w, h, k, at, sl, t=0.0):
+         near = self.L.get("near", 0); shift = np.array(self.L.get("shift", [0, 0]), float)
+         ox, oy = sl * (near - .3) * w + shift * w
+         path = []
+         for p in self.path:
+             sx = (p[0] * w - at[0] * w) * k + at[0] * w + ox
+             sy = (p[1] * h - at[1] * h) * k + at[1] * h + oy
+-            zpx = max(2.0, p[2] * h * k / 2.0)
++            zpx = max(2.0, min(self.wmax * w / 2, max(self.wmin * w / 2, p[2] * h * k / 2.0)) * (1 + self.amp * math.sin(2 * math.pi * self.hz * t)))      # inside its two widths, and it breathes
+             path.append([sx / w, sy / h, zpx / w])
+         return path
+ 
+@@ -345,13 +345,13 @@ class Force:
+ 
+     def paint(self, out, t, w, h, k, at, sl):
+         if t < self.start: return out
+-        path = self._screen_path(w, h, k, at, sl)
++        path = self._screen_path(w, h, k, at, sl, t)
+         if self.end == "at us": path = self._at_us_path(path, w, h)
+         go = [[self.start, 0.0], [self.hit, 1.0]]
+         end = self.end
+         q = {"path": path, "tex": self.raw["body"], "head": self.raw["front"], "lit": self.lit,
+              "go": go, "tail": [[self.start, 0.0]], "scraps": self._scraps, "n": 1,
+-             "seed": self.seed, "flow": 2.0 * self.speed, "breath": (self.amp, self.hz), "dark": .42, "bolts": 1}
++             "seed": self.seed, "flow": 2.0 * self.speed, "dark": .42, "bolts": 1}
+         if end == "at us":
+             q.update({"ball": 1, "tex": self.raw["front"], "head": None, "lit": None,
+                       "close": self.close if (self.close is not None and t >= self.start + (self.hit - self.start) * 2 / 3) else None})
+diff --git a/whatifs/paintplan.py b/whatifs/paintplan.py
+index ee7c0967..ad71ce71 100644
+--- a/whatifs/paintplan.py
++++ b/whatifs/paintplan.py
+@@ -1,7 +1,7 @@
+ """FROM A FINISHED SCRIPT TO PAINTINGS AND SHOTS: painter sheets, painted shots and one plan a shot, all written by code and the shot writer's model, buying and drawing nothing. See docs/CURRENT/SYSTEM.md."""
+ from __future__ import annotations
+ 
+-import functools, json, math, re
++import copy, functools, hashlib, json, math, re
+ from collections import Counter
+ 
+ from whatifs import comicwrite as CW
+@@ -603,7 +603,7 @@ def sheet_faults(raw, paper, most=None):
+     forces = sum(1 for sh in raw if isinstance(sh, dict) and str(sh.get("kind") or "") == "force")
+     if forces > _force_max(): F.append(f"{forces} force sheets, at most {_force_max()} force sheet in a film (PAINT_FORCE_MAX)")
+     _, shout = _shouted_word(shots), any(_shout_order(r) for r in shots)
+-    if shout and forces == 0: F.append("a shouted order needs a force sheet")
++    if shout and forces == 0 and _force_max(): F.append("a shouted order needs a force sheet")
+     blob = " ".join(_texts(s) for s in shots).lower(); tokens = set(re.findall(r"[a-z0-9]+", blob))
+     ids, names, ofs = set(), set(), {}
+     for sh in raw:
+@@ -782,7 +782,7 @@ def _read_sheets(d, paper, last=False):
+         if top_look and _power_look_shape(d.get("foe_power_look")):
+             if _colour_key(_power_look_shape(top_look)["colour"]) == _colour_key(_power_look_shape(d.get("foe_power_look"))["colour"]):
+                 F.append("foe_power_look: the foe's colour must contrast with the film's power_look colour")
+-    if last and F and all(SOFT_FAULT.search(f) or CAUSE_FAULT.search(f) for f in F):      # a pose or a camera word that is still missing is a note, never a stopped film
++    if last and F and all(SOFT_FAULT.search(f) or CAUSE_FAULT.search(f) or "needs a force sheet" in f or "force fields are not" in f for f in F):      # a pose or a camera word that is still missing is a note, never a stopped film
+         log("painter sheets: taken with a note: " + "; ".join(F)[:300], "WARN"); F = []
+     if F: raise ValueError("; ".join(F))
+     sheets_out = _norm_sheets(raw, paper, top_look)
+@@ -854,7 +854,7 @@ def sheets_system(notes=None, power_look=None, power=False):
+     shape = ('{"sheets": [{"id": "a short id", "kind": "figure|faces|place|things|move|force", "layout": "row|grid|six", "stride": "true only on a stride move sheet", "facing": "left or right on a stride sheet", "pace": "run or walk on a stride sheet", ' + moment_shape + '"of": "the being or place name", '
+              '"ground": "green|magenta|none", "look": "one sentence", "light": "optional light by side and colour", "fields": [{"name": "a field name", "text": "what this field shows"}]}]}')
+     if cause_on() and (power or power_look is not None):
+-        shape = ('{"power_look": {"what": "the power in words", "colour": "its colour", "sheet": "the sheet where its look is painted"}, "sheets": [{"id": "a short id", "kind": "figure|faces|place|things|move", "layout": "row|grid|six", "stride": "true only on a stride move sheet", "facing": "left or right on a stride sheet", "pace": "run or walk on a stride sheet", ' + moment_shape + '"of": "the being or place name", '
++        shape = ('{"power_look": {"what": "the power in words", "colour": "its colour", "sheet": "the sheet where its look is painted"}, "sheets": [{"id": "a short id", "kind": "figure|faces|place|things|move|force", "layout": "row|grid|six", "stride": "true only on a stride move sheet", "facing": "left or right on a stride sheet", "pace": "run or walk on a stride sheet", ' + moment_shape + '"of": "the being or place name", '
+                  '"ground": "green|magenta|none", "look": "one sentence", "light": "optional light by side and colour", "expects": ["4 to 6 fixed features on a non-ordinary being"], "fields": [{"name": "a field name", "text": "what this field shows"}]}]}')
+     nt = _master_notes(notes)
+     return CW._prompt(f"STEP: THE PAINTER'S LIST. One picture is a sheet, in the layout of its kind. At most {_max()} sheets.\n{kinds}", nt, f"Answer ONLY with this JSON:\n{shape}", CW.ONLY_JSON)
+@@ -2011,7 +2011,7 @@ def _read_clock_shots(d, rows, times, line_idxs, n_start):
+     return sorted(out, key=lambda s: (s["t0"], s["n"]))
+ 
+ 
+-def clock_shot_faults(shots_list, paper, times=None, sheets_list=None, clock=None, interval=None, line_idxs=None, n_start=1, prev_shot=None, with_look=True):
++def clock_shot_faults(shots_list, paper, times=None, sheets_list=None, clock=None, interval=None, line_idxs=None, n_start=1, prev_shot=None, with_look=True, before=None):
+     """What clock shots as written break, each line "shot n: ...": coverage of the film's time without a gap or overlap in order, secs against t0/t1, a shot covering more than a line, part of a long line or two short lines, a long line taken whole, hits missing, outside the shot or outside our sound names, cuts too long for their minute, the layer laws, a strike/climax/moment line with no move or poses, an order with no held breath half a second at its end, a shot showing a third thing its lines do not say or leave unsaid, and (for the whole film) the whole look under its floors."""
+     rows = _paper_shots(paper)
+     if times is None: times = _line_times(rows, clock)
+@@ -2127,7 +2127,11 @@ def clock_shot_faults(shots_list, paper, times=None, sheets_list=None, clock=Non
+         idxs = [ln - 1 if isinstance(ln, int) and not isinstance(ln, bool) else -1 for ln in s.get("lines") or []]
+         by_n[s.get("n")] = [rows[i] for i in idxs if 0 <= i < len(rows)]
+     F += _fits_faults(shots, by_n, sheets_list)
+-    F += _cause_faults(shots, by_n, sheets_list)
++    earlier = [x for x in before or () if isinstance(x, dict)]      # the parts already told: the film has one first deed
++    for x in earlier:
++        by_n.setdefault(x.get("n"), [rows[ln - 1] for ln in x.get("lines") or [] if isinstance(ln, int) and 0 < ln <= len(rows)])
++    here = {str(x.get("n")) for x in shots}
++    F += [f for f in _cause_faults(earlier + shots, by_n, sheets_list) if f.split(":")[0].replace("shot ", "") in here]
+     F += _force_film_faults(shots)
+     if whole_film: F += _camera_film_faults(_camera_views(shots, by_time=True), origin=lo, end=hi)
+     if with_look and whole_film: F += look_faults(shots_list, sheets_list)
+@@ -2215,7 +2219,25 @@ def tidy_clock(shots, rows, times, interval, n_start):
+     return out
+ 
+ 
+-def _shots_clock(paper, sheets_list, clock, purse=None, ask=None, book=None, notes=None):
++class Kept:
++    """The shot answers of one film, one for each part and ask: what was received is never asked again; an ask that was out when two jobs died is not sent a third time."""
++    def __init__(self, store, save, tag=""): self.store, self.save, self.tag = store, save, tag
++
++    def ask(self, key, rows, sight):
++        k = f"{self.tag}{key}|{hashlib.md5(json.dumps(rows, sort_keys=True).encode()).hexdigest()[:10]}"
++        was = self.store.get(k) or {}
++        if "shots" in was: return copy.deepcopy(was["shots"])
++        sent = int(was.get("sent") or 0)
++        if sent >= 2: raise CW.Held("two jobs died while this was asked: it is not asked a third time")
++        self.store[k] = {"sent": sent + 1}; self.save()      # written down before it leaves
++        try: got = sight()
++        except Exception:
++            self.store[k] = was; self.save(); raise      # no job died: the mark is taken back
++        self.store[k] = {"shots": copy.deepcopy(got)}; self.save()
++        return got
++
++
++def _shots_clock(paper, sheets_list, clock, purse=None, ask=None, book=None, notes=None, answers=None, only=None, stands=None):
+     rows = _paper_shots(paper); times = _line_times(rows, clock); groups = _clock_groups(rows, times)
+     parts = []; cur = []; cur_lines = 0
+     for g in groups:
+@@ -2232,13 +2254,17 @@ def _shots_clock(paper, sheets_list, clock, purse=None, ask=None, book=None, not
+             fixed, cm = _mend_cameras(fixed, by_time=True, include_unknown=unknown, say_by_n=say_by(fixed)); mends.extend(cm); return fixed
+         for pi, part in enumerate(parts):
+             idxs = [i for g in part for i in g["lines"]]
++            if only is not None and not set(only) & set(idxs):      # a part nobody named: its shots stand, nothing is asked
++                out += [copy.deepcopy(s) for s in stands or () if isinstance(s, dict) and (s.get("lines") or [0])[0] - 1 in idxs]
++                continue
+             part_rows = [dict(rows[i], line=i + 1, t0=times[i][0], t1=times[i][1]) for i in idxs]
+             interval = (float(part[0]["t0"]), float(part[-1]["t1"])); n_start = (out[-1]["n"] + 1) if out else 1
+             prompt = "THE SCRIPT LINES WITH THEIR TIMES (t0/t1 in film seconds)\n" + json.dumps(part_rows)
+             if out: prompt += "\nTHE LAST TWO SHOTS BEFORE\n" + json.dumps(out[-2:])
+             prompt += "\nTHE SHEETS\n" + json.dumps(sheets_list or []) + _misfit_note()
+             if hasattr(purse, "keep_for"): purse.keep_for(len(parts) - pi - 1)      # the parts after this one, at usual
+-            sight = lambda pr: CW.ask_read(_PaintPurse(purse), ask, SHOTS_STEP, system, pr, lambda d: _read_clock_shots(d, rows, times, idxs, n_start))
++            send = lambda pr: CW.ask_read(_PaintPurse(purse), ask, SHOTS_STEP, system, pr, lambda d: _read_clock_shots(d, rows, times, idxs, n_start))
++            sight = lambda pr, what="first": send(pr) if answers is None else answers.ask(f"{idxs[0]}-{idxs[-1]}|{what}", part_rows, lambda: send(pr))
+             first = None
+             try: first = sight(prompt)
+             except CW.Held as e:
+@@ -2247,17 +2273,17 @@ def _shots_clock(paper, sheets_list, clock, purse=None, ask=None, book=None, not
+             if first is not None:
+                 first = mend_known(tidy_clock(first, rows, times, interval, n_start))
+                 faults = clock_shot_faults(first, rows, times, sheets_list, interval=interval, line_idxs=idxs, n_start=n_start,
+-                                           prev_shot=(out[-1] if out else None), with_look=(len(parts) == 1))
++                                           prev_shot=(out[-1] if out else None), with_look=(len(parts) == 1), before=out)
+                 spare = getattr(purse, "note_room", None)
+                 if faults and spare is not None and all(CAUSE_NOTE in f for f in faults) and not spare():      # 29 Dec 2026: the cause law alone is asked again only from spare money; else it is a note at once (it cost a mended film its loud covers)
+                     log(f"painted shots part {pi + 1}: the cause is not asked again, the film's money is kept for its check and covers", "INFO")
+                 elif faults:
+-                    try: first = sight(prompt + "\nYOUR SHOTS\n" + json.dumps(first) + "\nMEND THESE SHOTS (change only what is named; give back ALL the shots of this part in order, numbered on from " + str(n_start) + "):\n" + "\n".join(faults))
+-                    except CW.Held as e:
+-                        if str(e).startswith("money:") and not all(taste(f) for f in faults): raise      # asked only for notes: the paid part is kept
++                    try: first = sight(prompt + "\nYOUR SHOTS\n" + json.dumps(first) + "\nMEND THESE SHOTS (change only what is named; give back ALL the shots of this part in order, numbered on from " + str(n_start) + "):\n" + "\n".join(faults), "mend")
++                    except CW.Held as e:      # no second answer: the paid first one is kept, only what cannot be drawn becomes safe
++                        log(f"painted shots part {pi + 1} is not asked again: {scrub(e)[:160]}", "WARN")
+                     first = mend_known(tidy_clock(first, rows, times, interval, n_start))
+                 faults = clock_shot_faults(first, rows, times, sheets_list, interval=interval, line_idxs=idxs, n_start=n_start,
+-                                           prev_shot=(out[-1] if out else None), with_look=(len(parts) == 1))
++                                           prev_shot=(out[-1] if out else None), with_look=(len(parts) == 1), before=out)
+                 bad = {int(m.group(1)) for f in faults if not taste(f) for m in [re.match(r"shot (\d+):", f)] if m}      # a matter of taste was asked about once; it never puts a dull safe shot in the place of a painted one
+                 if faults: log(f"painted shots, notes after the mend: {len([f for f in faults if taste(f)])} of taste, {len(bad)} shot(s) that cannot be drawn: " + "; ".join(faults[:3])[:300], "INFO")
+                 rep = look_report(first, sheets_list); mfields = _moment_fields(sheets_list)
+@@ -2334,14 +2360,14 @@ def _from_acting(shots_list, notes):
+     return shots_list
+ 
+ 
+-def shots(paper, sheets_list, purse=None, ask=None, book=None, clock=None, notes=None):
++def shots(paper, sheets_list, purse=None, ask=None, book=None, clock=None, notes=None, answers=None, only=None, stands=None):
+     """One painted shot for each shot of a finished script, asked once of the shot writer's model under the film's purse and stop; broken shots go back in one mend round naming each shot, and a shot still wrong becomes the safe one (its place, its being alive, slow push, light) - the film never stops for a shot. With the clock after the voices (clock_of's clock, as the third argument or clock=): shots over the film's time, one line, part of a long line or two short ones a shot, asked in parts of 40 lines. Off: nothing is asked and the list is empty."""
+     if not on(): return []
+     if clock is None and _is_clock(purse):
+         clock, purse = purse, None
+         if book is not None and callable(book) and ask is not None and not callable(ask): purse, ask, book = ask, book, None   # the clock stood in the purse's place: the rest stood one place on
+         elif ask is not None and not callable(ask): purse, ask = ask, None
+-    if clock is not None: return _from_acting(_shots_clock(paper, sheets_list, clock, purse, ask, book, notes), notes)
++    if clock is not None: return _from_acting(_shots_clock(paper, sheets_list, clock, purse, ask, book, notes, answers, only, stands), notes)
+     rows = _paper_shots(paper); purse = _purse(purse); ask = ask or CW._door
+     system = shots_system(sheets_list, notes); prompt = "THE SCRIPT SHOTS\n" + json.dumps(rows) + "\nTHE SHEETS\n" + json.dumps(sheets_list or []) + _misfit_note()
+     def ask_once(pr):

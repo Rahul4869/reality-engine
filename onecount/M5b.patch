@@ -1,0 +1,1123 @@
+diff --git a/.github/workflows/checks.yml b/.github/workflows/checks.yml
+index 13d60cd8..91c278cf 100644
+--- a/.github/workflows/checks.yml
++++ b/.github/workflows/checks.yml
+@@ -61,7 +61,7 @@ jobs:
+         uses: ./.github/actions/ffmpeg
+         with:
+           extra: mesa-vulkan-drivers          # the 3D stage draws on it; without it its tests fail with "Error creating WebGL context" (29 Dec 2026)
+-      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"          # time-machine: a test of the mends freezes the clock with it (tests/test_s1e_checks.py keeps this line equal to what the tests import)
++      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"          # time-machine: a test of the mends freezes the clock with it (tests/test_s1e_checks.py keeps this line equal to what the tests import)
+       - name: The L1 trial's candidate renderer (a measurement - the pipeline does not need it)
+         continue-on-error: true
+         timeout-minutes: 5
+@@ -145,7 +145,7 @@ jobs:
+       - uses: actions/setup-python@v6
+         with:
+           python-version: "3.11"
+-      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pyyaml "cryptography>=42,<46"
++      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pyyaml "cryptography>=42,<46"
+       - name: Change-ready email with a one-click merge link (pull requests only, after every check above passed)
+         if: github.event_name == 'pull_request' && success()
+         env:
+diff --git a/.github/workflows/claude-build.yml b/.github/workflows/claude-build.yml
+index 34af8388..b29a2dd8 100644
+--- a/.github/workflows/claude-build.yml
++++ b/.github/workflows/claude-build.yml
+@@ -84,7 +84,7 @@ jobs:
+         with:
+           python-version: "3.11"
+       - name: What tools/gen_docs.py, Plan Guard and the builder's own tests import (desk I1 - the machine's own Python has none of it)
+-        run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml "cryptography>=42,<46"
++        run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml "cryptography>=42,<46"
+       - name: Branch
+         run: |
+           git config user.name "reality-engine-build"
+@@ -189,12 +189,12 @@ jobs:
+           CF_KV_NAMESPACE_ID: ${{ secrets.CF_KV_NAMESPACE_ID }}
+           CF_KV_TOKEN: ${{ secrets.CF_KV_TOKEN }}
+         run: |
+-          if [ -n "$MOVED" ]; then pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" && python tools/repair.py --main-moved "$MOVED" "$MOVED_AT"; echo "::error::code reached main during this build without his Merge ($MOVED $MOVED_AT)"; exit 1; fi
++          if [ -n "$MOVED" ]; then pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "pillow>=10,<13" && python tools/repair.py --main-moved "$MOVED" "$MOVED_AT"; echo "::error::code reached main during this build without his Merge ($MOVED $MOVED_AT)"; exit 1; fi
+           if [ -n "$GH_MERGE_TOKEN" ]; then export GH_TOKEN="$GH_MERGE_TOKEN"; fi
+           MIN=$(( ($(date +%s) - ${BUILD_T0:-$(date +%s)}) / 60 )); STOPPED=0
+           if [ "$BUILDER_OUTCOME" = "failure" ] || [ "$BUILDER_OUTCOME" = "cancelled" ] || [ "$MIN" -ge $(( ${BUILD_MAX_MINUTES:-90} - 1 )) ]; then STOPPED=1; fi
+           PR=$(gh pr list --repo "$GH_REPO" --head "$BUILD_BRANCH" --json number --jq '.[0].number')
+-          if [ -z "$PR" ]; then echo "no pull request was opened"; if [ "$BUILD_KIND" = "repair" ]; then pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" && RUN_ID="$GITHUB_RUN_ID" python tools/repair.py --failed "the builder ended without a change to offer; it is not tried again by itself" || true; fi; if [ -n "$BUILD_REQUEST" ]; then pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" && python -m whatifs.cli build_used "$BUILD_REQUEST" "$MIN" "$STOPPED" || true; fi; exit 1; fi
++          if [ -z "$PR" ]; then echo "no pull request was opened"; if [ "$BUILD_KIND" = "repair" ]; then pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "pillow>=10,<13" && RUN_ID="$GITHUB_RUN_ID" python tools/repair.py --failed "the builder ended without a change to offer; it is not tried again by itself" || true; fi; if [ -n "$BUILD_REQUEST" ]; then pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "pillow>=10,<13" && python -m whatifs.cli build_used "$BUILD_REQUEST" "$MIN" "$STOPPED" || true; fi; exit 1; fi
+           gh workflow run checks.yml --repo "$GH_REPO" --ref "$BUILD_BRANCH" || true
+-          pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13"
++          pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "pillow>=10,<13"
+           python -m whatifs.cli build_ready "$PR" "$BUILD_KIND" "$BUILD_BRANCH" "$BUILD_REQUEST" "$MIN" "$STOPPED"
+diff --git a/.github/workflows/dash.yml b/.github/workflows/dash.yml
+index f79f5309..c6399f83 100644
+--- a/.github/workflows/dash.yml
++++ b/.github/workflows/dash.yml
+@@ -46,5 +46,5 @@ jobs:
+       - uses: actions/setup-python@v6
+         with:
+           python-version: "3.11"
+-      - run: pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "cryptography>=42,<46" "pillow>=10,<13"        # cv2: the dashboard snapshot each tap publishes (tests/test_job_imports.py)
++      - run: pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "cryptography>=42,<46" "pillow>=10,<13"        # cv2: the dashboard snapshot each tap publishes (tests/test_job_imports.py)
+       - run: python -m whatifs.cli dash_action
+diff --git a/.github/workflows/free_motion.yml b/.github/workflows/free_motion.yml
+index 8ea11122..643a1d94 100644
+--- a/.github/workflows/free_motion.yml
++++ b/.github/workflows/free_motion.yml
+@@ -24,7 +24,7 @@ jobs:
+         with:
+           python-version: "3.11"
+       - name: What the proof needs of ours
+-        run: pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "pillow>=10,<13" "opencv-python-headless>=4.9,<5"
++        run: pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "pillow>=10,<13" "opencv-python-headless>=4.13.0.92,<=4.13.0.92"
+       - name: The free machine's client, in a folder of its own
+         run: python -m venv "$HOME/modal-client" && "$HOME/modal-client/bin/pip" install -q "modal==1.7.1"
+       - name: The proof (stops itself at USD 1.50, the felt one at USD 0.95)
+diff --git a/.github/workflows/learn.yml b/.github/workflows/learn.yml
+index 7dab53ca..2f83f4c4 100644
+--- a/.github/workflows/learn.yml
++++ b/.github/workflows/learn.yml
+@@ -49,7 +49,7 @@ jobs:
+           mkdir -p fonts
+           [ -s fonts/Anton-Regular.ttf ] || { { curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o fonts/Anton-Regular.part https://github.com/google/fonts/raw/main/ofl/anton/Anton-Regular.ttf || curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o fonts/Anton-Regular.part https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/anton/Anton-Regular.ttf; } && mv fonts/Anton-Regular.part fonts/Anton-Regular.ttf; } || true
+           [ -s fonts/Inter-Bold.ttf ] || { { curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o fonts/Inter-Bold.part "https://github.com/google/fonts/raw/main/ofl/inter/Inter%5Bopsz,wght%5D.ttf" || curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o fonts/Inter-Bold.part "https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/inter/Inter%5Bopsz,wght%5D.ttf"; } && mv fonts/Inter-Bold.part fonts/Inter-Bold.ttf; } || true
+-      - run: pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "cryptography>=42,<46" "pillow>=10,<13" "soundfile>=0.12,<0.14"        # BATTLE A1: what this run imports (tests/test_job_imports.py) - no torch, no speech or depth model: 40 s of a paid machine every day for nothing
++      - run: pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "cryptography>=42,<46" "pillow>=10,<13" "soundfile>=0.12,<0.14"        # BATTLE A1: what this run imports (tests/test_job_imports.py) - no torch, no speech or depth model: 40 s of a paid machine every day for nothing
+       - run: python -m whatifs.cli learn
+         env:                              # finish-7dec 11: a card this step writes is on his dashboard in the same run (notify.show)
+           CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+diff --git a/.github/workflows/lookahead.yml b/.github/workflows/lookahead.yml
+index 726a433f..d55e89e9 100644
+--- a/.github/workflows/lookahead.yml
++++ b/.github/workflows/lookahead.yml
+@@ -51,7 +51,7 @@ jobs:
+       - name: Install ffmpeg (bounded; when GitHub's regional Ubuntu mirror does not answer, the main archive is used)
+         timeout-minutes: 30
+         uses: ./.github/actions/ffmpeg
+-      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"          # as Checks'
++      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"          # as Checks'
+       - name: "Tools (the render job's retrying font step, for the rehearsal)"
+         run: |
+           mkdir -p fonts
+diff --git a/.github/workflows/pipeline.yml b/.github/workflows/pipeline.yml
+index 96cfd357..ac22fb13 100644
+--- a/.github/workflows/pipeline.yml
++++ b/.github/workflows/pipeline.yml
+@@ -64,7 +64,7 @@ jobs:
+       - uses: actions/setup-python@v6
+         with:
+           python-version: "3.11"
+-      - run: pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "cryptography>=42,<46"        # v10.3: chart images for the WhatsApp briefs; cv2: the un-paused tick reaches costguard.lines -> scenes -> drawn (tests/test_job_imports.py); REVIEW1 B14: on every tick - on a hit the packages are found installed (a few seconds), and a newer Python 3.11 patch the runner may carry, with no packages, gets them
++      - run: pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "pillow>=10,<13" "cryptography>=42,<46"        # v10.3: chart images for the WhatsApp briefs; cv2: the un-paused tick reaches costguard.lines -> scenes -> drawn (tests/test_job_imports.py); REVIEW1 B14: on every tick - on a hit the packages are found installed (a few seconds), and a newer Python 3.11 patch the runner may carry, with no packages, gets them
+       - id: t
+         run: python -m whatifs.cli tick
+       - name: A check that crashed twice in a row before a Short's start, or days without a public film (row 24), makes this job red (group 2b, c - the tick itself goes on to its end; the Repair Bot hears only a red job)
+@@ -118,7 +118,7 @@ jobs:
+       - uses: actions/setup-python@v6
+         with:
+           python-version: "3.11"
+-      - run: pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "cryptography>=42,<46" "pillow>=10,<13"        # cv2: the dashboard snapshot each handled input publishes (tests/test_job_imports.py)
++      - run: pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "cryptography>=42,<46" "pillow>=10,<13"        # cv2: the dashboard snapshot each handled input publishes (tests/test_job_imports.py)
+       - run: python -m whatifs.cli dash_drain
+   produce:
+     needs: tick
+@@ -232,7 +232,7 @@ jobs:
+         with:
+           python-version: "3.11"
+           cache: pip
+-      - run: pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "cryptography>=42,<46" "pillow>=10,<13"        # LONG L7 (G4): only what the release step runs - no ffmpeg, fonts, models or torch (tests/test_job_imports.py runs it under this line)
++      - run: pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "cryptography>=42,<46" "pillow>=10,<13"        # LONG L7 (G4): only what the release step runs - no ffmpeg, fonts, models or torch (tests/test_job_imports.py runs it under this line)
+       - name: Release the reel
+         env:
+           RELEASE_ACTION: ${{ needs.tick.outputs.action }}
+diff --git a/.github/workflows/preprod.yml b/.github/workflows/preprod.yml
+index c95b81cf..5f1463d0 100644
+--- a/.github/workflows/preprod.yml
++++ b/.github/workflows/preprod.yml
+@@ -40,7 +40,7 @@ jobs:
+       - name: Is anything due? (no AI call; the 1-core machine)
+         id: check
+         run: |
+-          pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13"        # cv2, PIL: the look with the launch flagship armed prices Part 2 (salvo.part2_fits -> governor -> costguard.lines -> scenes -> drawn; tests/test_job_imports.py)
++          pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "pillow>=10,<13"        # cv2, PIL: the look with the launch flagship armed prices Part 2 (salvo.part2_fits -> governor -> costguard.lines -> scenes -> drawn; tests/test_job_imports.py)
+           set -o pipefail                                   # R7 (S2): a look that crashes fails the step (a $( ) inside echo hid its exit code)
+           d=$(python -m whatifs.cli preprod --check | tail -n 1)
+           echo "due=$d" >> "$GITHUB_OUTPUT"
+@@ -81,7 +81,7 @@ jobs:
+       - name: Is anything due? (no AI call)
+         id: check
+         run: |
+-          pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13"        # cv2, PIL: the look with the launch flagship armed prices Part 2 (salvo.part2_fits -> governor -> costguard.lines -> scenes -> drawn; tests/test_job_imports.py)
++          pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "pillow>=10,<13"        # cv2, PIL: the look with the launch flagship armed prices Part 2 (salvo.part2_fits -> governor -> costguard.lines -> scenes -> drawn; tests/test_job_imports.py)
+           set -o pipefail                                   # R7 (S2): a look that crashes fails the step (a $( ) inside echo hid its exit code)
+           d=$(python -m whatifs.cli preprod --check | tail -n 1)
+           echo "due=$d" >> "$GITHUB_OUTPUT"
+diff --git a/.github/workflows/preview.yml b/.github/workflows/preview.yml
+index 1eb0d299..2696cef9 100644
+--- a/.github/workflows/preview.yml
++++ b/.github/workflows/preview.yml
+@@ -87,7 +87,7 @@ jobs:
+       - uses: actions/setup-python@v6
+         with:
+           python-version: "3.11"
+-      - run: pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "pillow>=10,<13" "opencv-python-headless>=4.9,<5"
++      - run: pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "pillow>=10,<13" "opencv-python-headless>=4.13.0.92,<=4.13.0.92"
+       - name: Record the decision
+         id: rec
+         env:                              # finish-7dec 11: a card this step writes is on his dashboard in the same run (notify.show)
+diff --git a/.github/workflows/repair.yml b/.github/workflows/repair.yml
+index b7c01a35..5d1b5037 100644
+--- a/.github/workflows/repair.yml
++++ b/.github/workflows/repair.yml
+@@ -46,7 +46,7 @@ jobs:
+       - name: Install ffmpeg (bounded; when GitHub's regional Ubuntu mirror does not answer, the main archive is used)
+         timeout-minutes: 30
+         uses: ./.github/actions/ffmpeg
+-      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml "cryptography>=42,<46"
++      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml "cryptography>=42,<46"
+       - name: Get the error
+         env:
+           REPO: ${{ github.repository }}
+@@ -66,5 +66,5 @@ jobs:
+       - name: He is told once when the repair job itself stopped (desk I1 - it is never repaired by itself)
+         if: failure()
+         run: |
+-          pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13"
++          pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "pillow>=10,<13"
+           python tools/repair.py --failed "the repair job itself stopped before it could finish"
+diff --git a/.github/workflows/research.yml b/.github/workflows/research.yml
+index 8845da24..271b986c 100644
+--- a/.github/workflows/research.yml
++++ b/.github/workflows/research.yml
+@@ -35,7 +35,7 @@ jobs:
+       - uses: actions/setup-python@v6
+         with:
+           python-version: "3.11"
+-      - run: pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13"          # numpy: the department runner reads whatifs/enforce.py; PIL: a 'not found' lists the models again and a new picture model's test reads its frame (drift._draw); cv2 and PIL: the dashboard snapshot a card publishes (finish-7dec 11) (tests/test_job_imports.py)
++      - run: pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "pillow>=10,<13"          # numpy: the department runner reads whatifs/enforce.py; PIL: a 'not found' lists the models again and a new picture model's test reads its frame (drift._draw); cv2 and PIL: the dashboard snapshot a card publishes (finish-7dec 11) (tests/test_job_imports.py)
+       - run: python -m whatifs.cli research
+         env:                              # finish-7dec 11: a card this step writes is on his dashboard in the same run (notify.show)
+           CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+diff --git a/.github/workflows/sheets.yml b/.github/workflows/sheets.yml
+index b49ff7b1..3ffae04a 100644
+--- a/.github/workflows/sheets.yml
++++ b/.github/workflows/sheets.yml
+@@ -35,7 +35,7 @@ jobs:
+       - uses: actions/setup-python@v6
+         with:
+           python-version: "3.11"
+-      - run: pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "pillow>=10,<13" "opencv-python-headless>=4.9,<5"
++      - run: pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "pillow>=10,<13" "opencv-python-headless>=4.13.0.92,<=4.13.0.92"
+       - name: Make the missing sheet images (inside the lifetime cap)
+         env:                              # finish-7dec 11: a card this step writes is on his dashboard in the same run (notify.show)
+           CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+diff --git a/.github/workflows/stage.yml b/.github/workflows/stage.yml
+index 8c1fa794..d8044b06 100644
+--- a/.github/workflows/stage.yml
++++ b/.github/workflows/stage.yml
+@@ -45,7 +45,7 @@ jobs:
+           key: fonts-v1
+       - name: What the waiting needs, and the free machines' client in a folder of its own
+         run: |
+-          pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "pillow>=10,<13" "opencv-python-headless>=4.9,<5"
++          pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "pillow>=10,<13" "opencv-python-headless>=4.13.0.92,<=4.13.0.92"
+           mkdir -p fonts; [ -s fonts/Anton-Regular.ttf ] || { { curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o fonts/Anton-Regular.part https://github.com/google/fonts/raw/main/ofl/anton/Anton-Regular.ttf || curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o fonts/Anton-Regular.part https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/anton/Anton-Regular.ttf; } && mv fonts/Anton-Regular.part fonts/Anton-Regular.ttf; }
+           python -m venv "$HOME/modal-client" && "$HOME/modal-client/bin/pip" install -q "modal==1.7.1"
+       - name: The scenes that are missing, on Modal's processors
+@@ -79,7 +79,7 @@ jobs:
+           key: fonts-v1
+       - name: What the drawing needs (three.js from its lock file; no script of a package runs)
+         run: |
+-          pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "pillow>=10,<13" "opencv-python-headless>=4.9,<5"
++          pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "pillow>=10,<13" "opencv-python-headless>=4.13.0.92,<=4.13.0.92"
+           mkdir -p fonts; [ -s fonts/Anton-Regular.ttf ] || { { curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o fonts/Anton-Regular.part https://github.com/google/fonts/raw/main/ofl/anton/Anton-Regular.ttf || curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o fonts/Anton-Regular.part https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/anton/Anton-Regular.ttf; } && mv fonts/Anton-Regular.part fonts/Anton-Regular.ttf; }
+           cd whatifs/stage && npm ci --ignore-scripts --no-audit --no-fund
+       - name: This machine's scenes
+@@ -100,6 +100,6 @@ jobs:
+       - uses: actions/setup-python@v6
+         with:
+           python-version: "3.11"
+-      - run: pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "pillow>=10,<13" "opencv-python-headless>=4.9,<5"
++      - run: pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "pillow>=10,<13" "opencv-python-headless>=4.13.0.92,<=4.13.0.92"
+       - name: All scenes there - the film goes on at once
+         run: python -m whatifs.cli stage "$FILM" done
+diff --git a/.github/workflows/upload_check.yml b/.github/workflows/upload_check.yml
+index 433837d0..3cadbdb5 100644
+--- a/.github/workflows/upload_check.yml
++++ b/.github/workflows/upload_check.yml
+@@ -34,7 +34,7 @@ jobs:
+         timeout-minutes: 30
+         uses: ./.github/actions/ffmpeg
+       - run: |
+-          pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13"          # cv2 and PIL: the dashboard snapshot a card publishes (finish-7dec 11; tests/test_job_imports.py)
++          pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "pillow>=10,<13"          # cv2 and PIL: the dashboard snapshot a card publishes (finish-7dec 11; tests/test_job_imports.py)
+       - run: python -m whatifs.cli upload_check --force
+         env:                              # finish-7dec 11: a card this step writes is on his dashboard in the same run (notify.show)
+           CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+diff --git a/.github/workflows/whatsapp.yml b/.github/workflows/whatsapp.yml
+index e39cefbd..2eacbbed 100644
+--- a/.github/workflows/whatsapp.yml
++++ b/.github/workflows/whatsapp.yml
+@@ -45,5 +45,5 @@ jobs:
+       - uses: actions/setup-python@v6
+         with:
+           python-version: "3.11"
+-      - run: pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "cryptography>=42,<46" "pillow>=10,<13"        # cv2: the snapshot his status word and his typed words read (tests/test_job_imports.py)
++      - run: pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "cryptography>=42,<46" "pillow>=10,<13"        # cv2: the snapshot his status word and his typed words read (tests/test_job_imports.py)
+       - run: python -m whatifs.cli wa_inbound
+diff --git a/requirements.txt b/requirements.txt
+index 7629edd5..4345cbb4 100644
+--- a/requirements.txt
++++ b/requirements.txt
+@@ -1,7 +1,7 @@
+ kokoro>=0.9.4,<=0.9.4
+ soundfile>=0.12,<0.14
+ numpy>=1.26,<2.1
+-opencv-python-headless>=4.9,<5
++opencv-python-headless>=4.13.0.92,<=4.13.0.92
+ pillow>=10,<13
+ requests>=2.31,<3
+ transformers>=4.44,<=4.57.6
+diff --git a/tests/test_coldread_m5b.py b/tests/test_coldread_m5b.py
+new file mode 100644
+index 00000000..2c4d6db8
+--- /dev/null
++++ b/tests/test_coldread_m5b.py
+@@ -0,0 +1,261 @@
++"""JOB M5, second step: what was first seen and left on the picture side (29 Dec 2026). Offline: made-up fields only."""
++import os, re, shutil
++import cv2, numpy as np
++import pytest
++
++from whatifs import core, paintband as PB, paintfilm as PF, paintlive as PL, paintplan as PP, paintseat as SE, paintshot as PS
++
++ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
++W, H = 480, 270
++
++
++def _save(path, im):
++    cv2.imwrite(str(path), im)
++    return str(path)
++
++
++def _flat(tmp_path, name, bgr, w=W, h=H):
++    return _save(tmp_path / name, np.full((h, w, 3), bgr, np.uint8))
++
++
++def _man(tmp_path, name="man.png"):
++    """A figure with two legs on clear ground."""
++    im = np.zeros((600, 300, 4), np.uint8)
++    for a, b in (((130, 380), (110, 570)), ((170, 380), (190, 570))):
++        cv2.line(im, a, b, (70, 90, 200, 255), 40)
++    cv2.rectangle(im, (80, 200), (220, 390), (70, 90, 200, 255), -1)
++    cv2.circle(im, (150, 125), 75, (150, 185, 235, 255), -1)
++    return _save(tmp_path / name, im)
++
++
++def _lum(frame, box):
++    y0, y1, x0, x1 = box
++    return float(frame[y0:y1, x0:x1].astype(float).mean())
++
++
++def _body_box(L, P, j=-1):
++    """A small patch in the middle of the figure's body, on a still camera."""
++    x0, y0, x1, y1 = SE._box_in_frame(L[j], P, 0.0, P["w"], P["h"])
++    cx, cy, bw, bh = (x0 + x1) / 2, y0 + .48 * (y1 - y0), x1 - x0, y1 - y0
++    return int(cy - .06 * bh), int(cy + .06 * bh), int(cx - .15 * bw), int(cx + .15 * bw)
++
++
++def _rise_then_fall(xs, slack=.5):
++    top = int(np.argmax(xs))
++    return all(b >= a - slack for a, b in zip(xs[:top], xs[1:top + 1])) and all(b <= a + slack for a, b in zip(xs[top:], xs[top + 1:]))
++
++
++# 1
++def test_the_figures_light_follows_a_place_that_turns_to_night(tmp_path):
++    man, day, night = _man(tmp_path), _flat(tmp_path, "day.png", (220, 225, 230)), _flat(tmp_path, "night.png", (30, 22, 18))
++    fig = {"pic": man, "near": .5, "size": .2, "seat": "ground"}
++
++    def film(back):
++        P = PS.film([back, dict(fig)], secs=2.0, camera={"push": [1, 1]}, w=W, h=H, fps=30)
++        L = PL.stage(P, "")
++        return P, L
++    turns = {"near": 0, "change": {"from": {"pic": day, "near": 0}, "to": {"pic": night, "near": 0}, "way": "left", "at": .5, "secs": .6}}
++    P, L = film(turns)
++    box = _body_box(L, P)
++    lum = [_lum(PL.draw(P, L, n), box) for n in range(60)]
++    at_day, at_night = (_lum(PL.draw(Q, M, 0), box) for Q, M in (film({"pic": day, "near": 0}), film({"pic": night, "near": 0})))
++    assert at_day - at_night > 15 and abs(lum[0] - at_day) < 2 and abs(lum[-1] - at_night) < 2, (at_day, at_night, lum[0], lum[-1])
++    drops = [a - b for a, b in zip(lum, lum[1:])]
++    assert min(drops) > -.5 and max(drops) < .25 * (at_day - at_night), (min(drops), max(drops))      # smooth, never back
++    assert _lum(PL.draw(P, L, 0), box) == lum[0]      # a frame drawn again, out of order, is the same
++
++
++def test_the_figure_in_front_of_a_force_is_lit_by_its_flash(tmp_path):
++    man, night = _man(tmp_path), _flat(tmp_path, "night.png", (30, 22, 18))
++    def rgba(c):
++        im = np.zeros((60, 60, 4), np.uint8); im[:] = (*c, 255); return im
++    pics = {"front": rgba((200, 120, 60)), "body": rgba((200, 120, 60))}
++    force = PS.force(pics["front"], [[.1, .5, .15], [.45, .55, .15]], go=[.3, .9], end="hit", say=False, force="x", pics=pics, near=.5)
++    fig = {"pic": man, "near": .6, "size": .2, "seat": "ground"}
++    P = PS.film([{"pic": night, "near": 0}, force, fig], secs=2.0, camera={"push": [1, 1]}, w=W, h=H, fps=30)
++    L = PL.stage(P, "")
++    box = _body_box(L, P)
++    lum = [_lum(PL.draw(P, L, n), box) for n in range(60)]
++    assert max(lum) > lum[0] + 8 and abs(lum[-1] - lum[0]) < 1, (lum[0], max(lum), lum[-1])
++    assert 25 <= int(np.argmax(lum)) <= 33 and _rise_then_fall(lum), lum      # at the hit (0.9 s), one rise and one fall
++    assert max(abs(b - a) for a, b in zip(lum, lum[1:])) < .5 * (max(lum) - lum[0]), lum
++
++
++# 2
++def _shade(P, L, n, fps):
++    """How strong the ground shadow of the last layer is on one frame (0 = none), and where its middle lies."""
++    out = SE.before(np.full((P["h"], P["w"], 3), 200, np.float32), L[-1], P, n / fps, P["w"], P["h"], 1.0, [.5, .5], np.zeros(2))
++    dark = 200 - out[..., 0]
++    if dark.max() <= 0:
++        return 0.0, None
++    return float(dark.max() / 200), float((dark * np.arange(P["h"])[:, None]).sum() / dark.sum())
++
++
++def test_a_hop_loses_the_shadow_only_while_the_feet_are_in_the_air(tmp_path):
++    man, place = _man(tmp_path), _flat(tmp_path, "yard.png", (120, 130, 140))
++    pose = {"pic": man, "size": .5, "foot": [.5, .95]}
++    lay = {"near": .5, "seat": "ground", "poses": [dict(pose, t=0, to=[.35, .85]), dict(pose, t=1.0, to=[.65, .85], hop=.15, take=.5)]}
++    P = PS.film([{"pic": place, "near": 0}, lay], secs=1.6, camera={"push": [1, 1]}, w=W, h=H, fps=60)
++    L = PL.stage(P, "")
++    assert L[1]._seat and L[1]._seat["kind"] == "ground"
++    got = [_shade(P, L, n, 60) for n in range(96)]
++    k = [g[0] for g in got]
++    assert k[10] > .7 and k[90] > .7 and k[45] == 0, (k[10], k[45], k[90])
++    steps = [b - a for a, b in zip(k, k[1:])]
++    assert max(abs(s) for s in steps) < .3, max(steps)      # faded over a few frames
++    assert sum(1 for a, b in zip(k, k[1:]) if (a == 0) != (b == 0)) == 2      # gone once, back once
++    assert max(abs(g[1] - got[10][1]) for g in got[:40] if g[1] is not None) < 2      # and it stays on the ground while it fades
++
++
++def test_a_late_push_does_not_take_the_water_line_from_the_whole_shot(tmp_path):
++    man, sea = _man(tmp_path), _flat(tmp_path, "sea.png", (130, 90, 40))
++    P = PS.film([{"pic": sea, "near": 0}, {"pic": man, "near": .5, "size": .22, "shift": [0, .02], "seat": "water"}],
++                secs=2.0, camera={"push": [1.0, 1.3], "ease": "io"}, w=W, h=H, fps=30)
++    L = PL.stage(P, "")
++    assert SE._box_in_frame(L[1], P, 0.0, W, H)[3] < .985 * H < SE._box_in_frame(L[1], P, 2.0, W, H)[3]      # the push takes the feet out late
++    assert L[1]._seat and L[1]._seat["kind"] == "water"
++    first = PL.draw(P, L, 0).astype(int)
++    assert int(((first.min(axis=2) > 170) & (np.arange(H)[:, None] > H // 2)).sum()) > 30      # its foam
++
++
++def test_feet_that_stay_out_of_the_picture_have_no_shadow_and_a_leap_is_dry_in_the_air(tmp_path):
++    man, sea = _man(tmp_path), _flat(tmp_path, "sea.png", (130, 90, 40))
++    pose = {"pic": man, "size": .5, "foot": [.5, .95]}
++    lay = {"near": .5, "seat": "water", "poses": [dict(pose, t=0, to=[.35, .85]), dict(pose, t=1.0, to=[.65, .85], hop=.15, take=.5)]}
++    P = PS.film([{"pic": sea, "near": 0}, lay], secs=1.6, camera={"push": [1, 1]}, w=W, h=H, fps=60)
++    L = PL.stage(P, "")
++    assert L[1]._seat and L[1]._seat["kind"] == "water"
++    sub = L[1].P[0]["layer"]
++    foot = lambda: float(sub.a[int(sub.abox[0].stop) - 8:].max())
++    PL.draw(P, L, 6); wet = foot()
++    PL.draw(P, L, 45); dry = foot()      # mid-air (the second pose is shown from 0.75 s)
++    air = L[1].P[L[1].now(45 / 60, 60).pose]["layer"]
++    assert wet < .5 and float(air.a[int(air.abox[0].stop) - 8:].max()) > .9, (wet, dry)
++    PL.draw(P, L, 6)
++    assert foot() == wet
++
++
++def test_a_figure_in_the_water_in_front_of_a_hit_is_drawn(tmp_path):
++    """The hit's glow handed the frame on in another number type, and the water line drawn next raised: the whole shot fell to the safe one."""
++    man, sea = _man(tmp_path), _flat(tmp_path, "sea.png", (130, 90, 40))
++    im = np.zeros((60, 60, 4), np.uint8); im[:] = (200, 120, 60, 255)
++    force = PS.force(im, [[.1, .5, .15], [.45, .55, .15]], go=[.3, .9], end="hit", say=False, force="x", pics={"front": im}, near=.5)
++    P = PS.film([{"pic": sea, "near": 0}, force, {"pic": man, "near": .6, "size": .2, "seat": "water"}], secs=2.0, camera={"push": [1, 1]}, w=W, h=H, fps=30)
++    L = PL.stage(P, "")
++    assert L[2]._seat and L[2]._seat["kind"] == "water"
++    for n in (0, 28, 33, 59):
++        assert PL.draw(P, L, n).shape == (H, W, 3)
++
++
++# 3
++def test_a_changed_drawer_never_reuses_a_kept_segment(tmp_path, monkeypatch):
++    src = os.path.join(ROOT, "whatifs")
++    for n in os.listdir(src):
++        if n.endswith(".py"):
++            shutil.copy(os.path.join(src, n), tmp_path / n)
++    monkeypatch.setattr(PF, "__file__", str(tmp_path / "paintfilm.py"))
++    was = PF._drawer_fp()
++    for name in ("paintlive", "paintseat", "paintband", "paintmove", "paintshot", "paintfilm", "poses", "skyfx", "skyfx2", "skyfx3", "skyfx4", "skyfx5"):
++        with open(tmp_path / f"{name}.py", "ab") as f:
++            f.write(b"# changed\n")
++        now = PF._drawer_fp()
++        assert now != was, name
++        was = now
++
++
++# 4
++def test_the_bare_sky_fills_the_whole_picture(tmp_path):
++    for w, h in ((W, H), (H, W)):
++        alone = PS.film([PS.piece("sky")], secs=1.0, w=w, h=h, fps=10)
++        behind = PS.film([PS.piece("sky"), {"pic": _man(tmp_path), "near": .5, "size": .15, "shift": [0, 0]}], secs=1.0, w=w, h=h, fps=10)
++        for P in (alone, behind):
++            f = PL.draw(P, PL.stage(P, ""), 5)
++            assert float((f.max(axis=2) < 8).mean()) < .001 and f[-4:].mean() > 40, (w, h, float((f.max(axis=2) < 8).mean()))
++            assert "horizon" not in P["layers"][0]      # the plan is not written into
++
++
++# 5
++def _radii(monkeypatch, size, t):
++    seen = {}
++    monkeypatch.setattr(PB, "band", lambda out, q, t: seen.update(path=q["path"]) or out)
++    im = np.full((40, 40, 4), 255, np.uint8)
++    force = PL.Force(PS.force(im, [[.2, .5, size], [.8, .5, size]], go=[0, 1], end="stay", say=False, force="x", pics={"front": im}), "", W, H)
++    force.paint(np.zeros((H, W, 3), np.float32), t, W, H, 1.0, [.5, .5], np.zeros(2))
++    return [p[2] for p in seen["path"]]
++
++
++def test_the_force_cells_for_breath_and_width_change_the_drawing(monkeypatch, setting):
++    setting("PAINT_FORCE_BREATH", "0")
++    plain = _radii(monkeypatch, .3, .4)[0]
++    assert plain == pytest.approx(.3 * H / 2 / W)
++    assert _radii(monkeypatch, .01, .4)[0] == pytest.approx(.12 / 2) and _radii(monkeypatch, 3.0, .4)[0] == pytest.approx(.6 / 2)
++    setting("PAINT_FORCE_WIDTH_MIN", "0.3"); setting("PAINT_FORCE_WIDTH_MAX", "0.4")
++    assert _radii(monkeypatch, .01, .4)[0] == pytest.approx(.15) and _radii(monkeypatch, 3.0, .4)[0] == pytest.approx(.2)
++    setting("PAINT_FORCE_WIDTH_MIN", "0.12"); setting("PAINT_FORCE_WIDTH_MAX", "0.6"); setting("PAINT_FORCE_BREATH", "0.08"); setting("PAINT_FORCE_BREATH_HZ", "0.5")
++    swell = [_radii(monkeypatch, .3, n / 20)[0] / plain for n in range(41)]      # two seconds: one breath
++    assert max(swell) == pytest.approx(1.08, abs=.002) and min(swell) == pytest.approx(.92, abs=.002) and swell[10] == pytest.approx(1.08, abs=.002)
++
++
++# 6
++def test_the_hired_image_and_the_workflows_run_one_opencv():
++    read = lambda *p: open(os.path.join(ROOT, *p), encoding="utf-8").read()
++    pin = re.search(r"^opencv-python-headless>=([\d.]+),<=\1$", read("requirements.txt"), re.M)      # an exact pin in the form the other tests read as bounded
++    assert pin, "requirements.txt names no one version"
++    for name in ("cloud_paint.py", "cloud_motion.py"):
++        assert set(re.findall(r'opencv-python-headless==([\d.]+)', read("whatifs", name))) == {pin.group(1)}, name
++    for wf in os.listdir(os.path.join(ROOT, ".github", "workflows")):
++        for spec in re.findall(r'opencv-python-headless([<>=!~][^"\s]*)', read(".github", "workflows", wf)):
++            assert spec == f">={pin.group(1)},<={pin.group(1)}", (wf, spec)
++
++
++# 7
++def _crowd(tmp_path):
++    im = np.zeros((H, W, 3), np.uint8); im[:] = (150, 150, 160)
++    g = np.random.RandomState(3)      # never evenly spaced: an even row looks the same moved by one step
++    for y in (60, 120, 200, 235):
++        x = 8
++        while x < W - 30:
++            a = int(g.randint(6, 16))
++            cv2.rectangle(im, (x, y), (x + a, y + 28), (40, 30, int(g.randint(60, 140))), -1)
++            x += a + int(g.randint(6, 30))
++    return _save(tmp_path / "crowd.png", im)
++
++
++def _plan(tmp_path, look, secs=3.0, extra=(), kind="place"):
++    files = {"f1": {"pic": _crowd(tmp_path), "ground": "green"}, "walker": {"pic": _man(tmp_path), "ground": "green"}}
++    sheets = [{"id": "s1", "kind": kind, "of": "square", "look": look, "ground": "green", "fields": [{"name": "f1", "text": "x"}]},
++              {"id": "s2", "kind": "figure", "of": "ana", "look": "a tall woman", "ground": "green", "fields": [{"name": "walker", "text": "x"}]}]
++    first = {"place": "f1"} if kind == "place" else {"thing": "f1", "size": "large", "at": "centre"}
++    P = PP.plan({"n": 1, "secs": secs, "layers": [first, *extra], "camera": "still", "hits": [], "words": ""}, files, sheets)
++    P["w"], P["h"], P["fps"] = W, H, 30
++    return P
++
++
++def _sideways(P, L, n, rows):
++    """How far the painted figures of a band of rows stand sideways of where they stood at the first frame, in pixels (by the centre of their darkness)."""
++    def centre(k):
++        dark = np.clip(130 - cv2.cvtColor(PL.draw(P, L, k), cv2.COLOR_BGR2GRAY)[rows].astype(float), 0, None).sum(axis=0)
++        return float((dark * np.arange(dark.size)).sum() / dark.sum())
++    return centre(n) - centre(0)
++
++
++def test_a_painted_crowd_alone_has_one_quiet_movement_of_its_front_row(tmp_path):
++    P = _plan(tmp_path, "a great crowd of townsfolk filling the square")
++    L = PL.stage(P, "")
++    front = [_sideways(P, L, n, slice(228, 262)) for n in range(0, 90, 3)]
++    back = [_sideways(P, L, n, slice(55, 95)) for n in range(0, 90, 3)]
++    assert max(front) - min(front) > .8 and max(abs(x) for x in back) < .25, (min(front), max(front), max(abs(x) for x in back))      # two depths
++    assert max(abs(x) for x in front) < .012 * W      # quiet
++    moves = [x for x in np.diff(front) if abs(x) > .03]
++    assert sum(1 for a, b in zip(moves, moves[1:]) if a * b < 0) <= 3, front      # never trembling
++    Q = _plan(tmp_path, "a great crowd", kind="things")
++    assert any(f.get("kind") == "pull" for f in Q["layers"][-1]["fields"])
++
++
++def test_only_a_lone_long_crowd_gets_that_movement(tmp_path):
++    moved = lambda P: [f for x in P["layers"] for f in x.get("fields") or [] if f.get("in")]
++    assert moved(_plan(tmp_path, "a giant standing over the hills"))
++    assert not moved(_plan(tmp_path, "a great crowd", secs=2.0))      # not longer than two seconds
++    assert not moved(_plan(tmp_path, "a quiet empty square"))         # no crowd
++    assert not moved(_plan(tmp_path, "an empty square, no crowd"))
++    assert not moved(_plan(tmp_path, "a great crowd", extra=({"alive": "walker", "size": "whole", "at": "centre"},)))      # somebody acts in front
+diff --git a/tests/test_paintseat_29dec.py b/tests/test_paintseat_29dec.py
+index 160db4e4..43d3e3e5 100644
+--- a/tests/test_paintseat_29dec.py
++++ b/tests/test_paintseat_29dec.py
+@@ -186,8 +186,10 @@ def test_no_seat_for_flying_leaping_cutoff_or_sky(tmp_path, setting):
+             ]},
+         ],
+     }
+-    L_leap = PL.stage(P_leap, str(tmp_path))
+-    assert getattr(L_leap[1], "_seat", None) is None
++    L_leap = PL.stage(P_leap, str(tmp_path))      # M5 second step: a hop takes the shadow only for the frames in the air, no longer for the whole shot
++    from whatifs import paintseat as SE
++    dark = lambda t: float(200 - SE.before(np.full((180, 320, 3), 200, np.float32), L_leap[1], P_leap, t, 320, 180, 1.0, [0.5, 0.5], np.zeros(2)).min())
++    assert L_leap[1]._seat and dark(0.0) > 100 and dark(0.43) == 0 and dark(0.9) > 100
+ 
+     # 3. Cut-off being (runs to/below 0.985 of frame height)
+     P_cut = _simple_plan(place, cut_fig, seat="ground", size=0.95, shift=(0.0, 0.15))
+diff --git a/tests/test_pr10_machine_time.py b/tests/test_pr10_machine_time.py
+index 98ae26d2..2dc50671 100644
+--- a/tests/test_pr10_machine_time.py
++++ b/tests/test_pr10_machine_time.py
+@@ -633,7 +633,7 @@ def test_m3_the_tick_restores_its_python_and_packages_and_installs_only_on_a_mis
+     assert c["with"]["key"] == "tick-python-${{ runner.os }}-${{ hashFiles('.github/workflows/pipeline.yml') }}" and "restore-keys" not in c["with"]      # an exact hit only: the pip line is in the key
+     assert steps[i_py]["with"] == {"python-version": "3.11"}
+     assert "if" not in steps[i_pip]      # REVIEW1 B14: was `if: steps.pycache.outputs.cache-hit != 'true'` - on a hit a newer Python patch had no packages and every tick failed on import; pip now runs on every tick (a hit finds them installed)
+-    assert steps[i_pip]["run"].startswith('pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13"')
++    assert steps[i_pip]["run"].startswith('pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "pillow>=10,<13"')
+     assert steps[i_pip + 1] == {"id": "t", "run": "python -m whatifs.cli tick"}          # the tick right after the install (M9 item 9 adds only its failure upload after it)
+     pl = _wf("pipeline.yml")["jobs"]
+     for j in ("owner_inbox", "produce", "release"): assert not any(str(s.get("with", {}).get("path", "")).endswith("/Python") for s in pl[j]["steps"]), j      # nothing else changed
+diff --git a/tests/test_v12_b0b.py b/tests/test_v12_b0b.py
+index 165e86ef..923c29d5 100644
+--- a/tests/test_v12_b0b.py
++++ b/tests/test_v12_b0b.py
+@@ -213,7 +213,7 @@ def test_every_workflow_installs_a_pinned_package_with_the_production_bounds():
+     assert _unpinned(lines, pins) == []
+     # the other way round: the line GitHub's Checks used until this batch is caught, and so is a wrong bound
+     old = [("checks.yml", '      - run: pip install -q "numpy>=1.26,<2.1" opencv-python-headless pillow soundfile requests pytest')]
+-    bad = _unpinned(old, pins); assert len(bad) == 4 and any("opencv-python-headless (production pins opencv-python-headless>=4.9,<5)" in b for b in bad)
++    bad = _unpinned(old, pins); assert len(bad) == 4 and any("opencv-python-headless (production pins opencv-python-headless>=4.13.0.92,<=4.13.0.92)" in b for b in bad)
+     assert _unpinned([("x.yml", 'pip install -q "opencv-python-headless>=4.9,<6"')], pins) and not _unpinned([("x.yml", "pip install -q pytest pyyaml")], pins)
+ 
+ def test_this_machine_runs_the_library_versions_production_pins():
+diff --git a/tools/judge_requirements.txt b/tools/judge_requirements.txt
+index 09df602a..093b5cfd 100644
+--- a/tools/judge_requirements.txt
++++ b/tools/judge_requirements.txt
+@@ -1,6 +1,6 @@
+ requests>=2.31,<3
+ numpy>=1.26,<2.1
+ pillow>=10,<13
+-opencv-python-headless>=4.9,<5
++opencv-python-headless>=4.13.0.92,<=4.13.0.92
+ soundfile>=0.12,<0.14
+ cryptography>=42,<46
+diff --git a/whatifs/paintband.py b/whatifs/paintband.py
+index 967673eb..599bb3f1 100644
+--- a/whatifs/paintband.py
++++ b/whatifs/paintband.py
+@@ -165,7 +165,7 @@ def answer(im, q, t):
+     no = the letters, nobig = their height in half widths of the storm, nolag = how far behind the head (part of the way), noon = [first second, last second] they are seen."""
+     h, w = im.shape[:2]; C, Z, D, U = way(q["path"], w, h); N = len(C) - 1; b = float(np.interp(t, *zip(*q["go"]))) if q.get("go") else 1; on = q.get("noon") or [-9, 99]; t0 = q["go"][0][0] if q.get("go") else 0
+     if b <= 0 or t < max(t0, on[0]) or t > on[1]: return im
+-    i = max(0, b - q.get("nolag", .10)) * N if not q.get("ball") else b * N; x, y, z = [float(np.interp(i, np.arange(N + 1), v)) for v in (C[:, 0], C[:, 1], Z)]; age = t - max(t0, on[0]); hh = min(z * q.get("nobig", 1.25), q.get("nomax", .84) * h) * (1 + .03 * math.sin(2 * math.pi * .6 * t)) * float(np.interp(age, [0, .08, .14, .2], [.5, 1.12, .97, 1]))
++    i = max(0, b - q.get("nolag", .10)) * N if not q.get("ball") else b * N; x, y, z = [float(np.interp(i, np.arange(N + 1), v)) for v in (C[:, 0], C[:, 1], Z)]; age = t - max(t0, on[0]); hh = min(z * q.get("nobig", 1.25), q.get("nomax", .84) * h) * (1 + .03 * math.sin(2 * math.pi * q.get("breath", (0, .6))[1] * t)) * float(np.interp(age, [0, .08, .14, .2], [.5, 1.12, .97, 1]))
+     out = np.clip((on[1] - t) / .10, 0, 1); O = pic(q["no"]); hh = min(hh, .96 * w * O.shape[0] / O.shape[1]); sc = hh / O.shape[0]
+     if hh < 5: return im
+     ow = O.shape[1] * sc; x = float(np.clip(x, .5 * ow, w - .5 * ow)) if q.get("ball") and ow < w else x; y = float(np.clip(y, .5 * hh, h - .5 * hh)) if hh < h else h / 2; M = cv2.getRotationMatrix2D((O.shape[1] / 2, O.shape[0] / 2), q.get("nolean", 0) + 1.6 * math.sin(29 * age) * max(0, 1 - age / .4), sc); M[:, 2] += [x - O.shape[1] / 2, y - O.shape[0] / 2]
+diff --git a/whatifs/paintfilm.py b/whatifs/paintfilm.py
+index b4b4bf9f..fe3f9781 100644
+--- a/whatifs/paintfilm.py
++++ b/whatifs/paintfilm.py
+@@ -1380,7 +1380,7 @@ def _pics_of(plan):
+ 
+ def _drawer_fp():
+     h = hashlib.md5()
+-    for name in ("paintlive", "paintband", "poses", "paintshot", "paintfilm"):
++    for name in ("paintlive", "paintseat", "paintband", "paintmove", "poses", "paintshot", "paintfilm", "skyfx", "skyfx2", "skyfx3", "skyfx4", "skyfx5"):      # every module that draws
+         try:
+             with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), name + ".py"), "rb") as f:
+                 h.update(name.encode() + b"\0" + f.read() + b"\0")
+diff --git a/whatifs/paintlive.py b/whatifs/paintlive.py
+index a9de67f5..2c6a92da 100644
+--- a/whatifs/paintlive.py
++++ b/whatifs/paintlive.py
+@@ -334,6 +334,12 @@ class Force:
+             path.append([sx / w, sy / h, zpx / w])
+         return path
+ 
++    def _sized(self, path, t):
++        """The force as wide as the cells allow, breathing: PAINT_FORCE_WIDTH_MIN and MAX (of the picture width) and PAINT_FORCE_BREATH."""
++        lo, hi = self.wmin / 2 / (1 - self.amp), self.wmax / 2 / (1 + self.amp)
++        b = 1 + self.amp * math.sin(2 * math.pi * self.hz * (t - self.start))
++        return [[x, y, min(hi, max(lo, r)) * b] for x, y, r in path]
++
+     def _at_us_path(self, path, w, h):
+         if self.end != "at us": return path
+         pts = [list(p) for p in path]; lx, ly = pts[-1][0] * w, pts[-1][1] * h
+@@ -346,7 +352,9 @@ class Force:
+     def paint(self, out, t, w, h, k, at, sl):
+         if t < self.start: return out
+         path = self._screen_path(w, h, k, at, sl)
+-        if self.end == "at us": path = self._at_us_path(path, w, h)
++        if self.end == "hit": path = [[x, y, r * HIT_WIDER] for x, y, r in path]      # drawn with real paintings the hit was a little thin (29 Dec 2026)
++        path = self._sized(path, t)
++        if self.end == "at us": path = self._at_us_path(path, w, h)      # it comes until it covers the picture: wider than any limit
+         go = [[self.start, 0.0], [self.hit, 1.0]]
+         end = self.end
+         q = {"path": path, "tex": self.raw["body"], "head": self.raw["front"], "lit": self.lit,
+@@ -361,12 +369,11 @@ class Force:
+                 q["no"] = self.word; q["noon"] = [self.start, self.hit + .18]; q["ball"] = 1; q["nobig"] = 1.25
+             return PB.band(out, q, t)
+         if end == "hit":
+-            q["path"] = [[x, y, r * HIT_WIDER] for x, y, r in path]      # drawn with real paintings the hit was a little thin (29 Dec 2026)
+             say = self.word if (self.say and self.word is not None) else np.zeros((4, 4, 4), np.uint8)
+             q.update({"say": say, "glow": [[path[-1][0], path[-1][1], .32, .26]], "burn": .32,
+                       "stay": .16, "melt": .12, "big": 1.0 if self.word is not None and self.say else .0001,
+                       "grow": .22, "scraps": self._scraps})
+-            return PB.said(out, q, t)
++            return np.asarray(PB.said(out, q, t), np.float32)      # its glow hands back float64, and a water line drawn after it raised
+         if self.say and self.word is not None:
+             q["no"] = self.word; q["noon"] = [self.start, self.hit + .18]
+         return PB.band(out, q, t)
+@@ -428,6 +435,9 @@ def stage(P, folder, _fine=None):
+     else: w, h = P["w"], P["h"]
+     if _fine is None: PB.CACHE.clear(); PB.PICS.clear()      # the pictures of the shot drawn before are let go: a force held about 70 MB a segment
+     layers = [layer(x, folder, w, h) for x in P["layers"]]
++    first = P["layers"][0] if P["layers"] else {}
++    if first.get("piece") == "sky" and "horizon" not in first and not any("piece" in x for x in P["layers"][1:]):
++        layers[0] = dict(first, horizon=1.15)      # nothing lies under it: left at its horizon, the lower fifth was black
+     from whatifs import paintseat as _PS
+     _PS.prepare(P, layers, w, h)
+     return layers
+@@ -507,6 +517,9 @@ def _paint_one(out, L, j, P, t, w, h, z, at, sl, shut):
+     near = L.L.get("near", 0); k = (1 + (z - 1) * (.45 + near)) * L.L.get("size", 1)
+     if isinstance(L, Force): return L.paint(out, t, w, h, k, at, sl)
+     _seat = getattr(L, "_seat", None); _off = sl * (near - .3) * w
++    if getattr(L, "_live", None):
++        from whatifs import paintseat as _PS
++        _PS.follow(L, t)
+     if _seat:
+         from whatifs import paintseat as _PS
+         out = _PS.before(out, L, P, t, w, h, k, at, _off)
+diff --git a/whatifs/paintplan.py b/whatifs/paintplan.py
+index ee7c0967..e72a4696 100644
+--- a/whatifs/paintplan.py
++++ b/whatifs/paintplan.py
+@@ -3059,6 +3059,32 @@ def _power_letters(shot, sheets_list=None):
+              "ink": _power_ink(look.get("colour")), "colour": look.get("colour"), "what": look.get("what"), "sheet": look.get("sheet"), "by": "code"}]
+ 
+ 
++_CROWDS = r"(?:crowds?|army|armies|mob|throng|multitudes?|hordes?|procession|audience|ranks|giants?|giantess|titans?)"
++CROWD_RE, NO_CROWD_RE = re.compile(r"\b" + _CROWDS + r"\b", re.I), re.compile(r"\b(?:no|without|empty of|not a)\s+(?:\w+\s+)?" + _CROWDS + r"\b", re.I)
++
++
++def _stir_crowd(layers, asked, files, sheets_list, secs):
++    """A crowd or a giant painted as one sheet, alone for more than two seconds: nothing of it lived. Its front row now sways slowly against the back; a lone giant's head and shoulders, so its feet stay."""
++    if secs <= 2.0:
++        return
++    crowd = {}
++    for s in sheets_list or []:
++        text = " ".join(str(s.get(k) or "") for k in ("id", "of", "look")).replace("_", " ")
++        if CROWD_RE.search(NO_CROWD_RE.sub(" ", text)):
++            for f in s.get("fields") or []:
++                crowd[(files.get(f.get("name")) or {}).get("pic")] = True
++    theirs = lambda name: (files.get(name) or {}).get("pic") in crowd
++    if any(isinstance(l, dict) and (any(k in l for k in ("poses", "face", "stride", "carries", "force")) or ("alive" in l and not theirs(l["alive"]))) for l in asked):
++        return      # somebody acts in front
++    for L in layers:
++        if not isinstance(L, dict) or L.get("pic") not in crowd or L.get("fields") or "path" in L:
++            continue
++        lone = bool(L.get("lids")) or any(isinstance(l, dict) and "alive" in l for l in asked)
++        band = [[-.1, -.1], [1.1, -.1], [1.1, .45], [-.1, .45]] if lone else [[-.1, .62], [1.1, .62], [1.1, 1.1], [-.1, 1.1]]
++        L["fields"] = [{"kind": "pull", "at": [.5, .3 if lone else .8], "r": [3, 3], "core": .9, "d": [.004, 0], "when": {"f": .17}, "in": band, "soft": .04}]
++        return
++
++
+ def plan(shot, files, sheets_list=None):
+     """One painted shot as paintshot's own plan (film): field names become the picture files given in files ({pic, eyes, mouth, chest, hair, ground}), a point that is missing leaves blink, breath or hair out, and the plan is refused unless paintshot.check accepts it without drawing. A shot with cuts returns one plan a cut, in order, sharing the shot's seconds order and sound (its hits ride on every cut's plan)."""
+     if isinstance((shot or {}).get("cuts"), list) and shot.get("cuts"):
+@@ -3294,6 +3320,7 @@ def plan(shot, files, sheets_list=None):
+     if layers and not any(isinstance(l, dict) and (k in l) for l in shot.get("layers") or [] for k in ("place", "change")) and not any(isinstance(L, dict) and L.get("piece") in ("sky", "stars") for L in layers): layers.insert(0, PS.piece("sky"))      # the flat place it named is no longer offered: nothing stands before black
+     if not layers and shot.get("layers"): layers = [PS.piece("sky")]      # nothing is left of a shot that named only pieces no longer offered
+     if shot.get("camera") not in CAMERAS: raise ValueError(f"camera '{shot.get('camera')}' is not in the menu")
++    _stir_crowd(layers, asked, files, sheets_list, float(shot.get("secs") or 0))
+     light = shot.get("light")
+     light_list = light if isinstance(light, list) else ([{"x0": .2, "x1": .8, "t0": 0, "t1": float(shot.get("secs") or 0), "w": .25, "top": [.5, 0.0], "k": .12}] if light else [])
+     held = _tremble(shot)
+diff --git a/whatifs/paintseat.py b/whatifs/paintseat.py
+index 93f6e123..faa48fbb 100644
+--- a/whatifs/paintseat.py
++++ b/whatifs/paintseat.py
+@@ -101,8 +101,8 @@ def _box_in_frame(L, P, t, w, h, level=False):
+     return min(xs), min(ys) - lift, max(xs), max(ys) - lift
+ 
+ 
+-def _sample_place(layers, P, w, h):
+-    """Small (quarter-size) rendering of the place layer at t0 for fast light & water colour sampling."""
++def _sample_place(layers, P, w, h, t=None):
++    """Small (quarter-size) rendering of the place layer at second t (t0 if none) for fast light & water colour sampling; the camera stays where it stood at t0."""
+     if not layers:
+         return None, 1.0
+     L0 = layers[0]
+@@ -113,8 +113,13 @@ def _sample_place(layers, P, w, h):
+         if isinstance(L0, dict) and "piece" in L0:
+             from whatifs.skyfx import PIECES
+             from whatifs.paintlive import valued
+-            im = PIECES[L0["piece"]](np.zeros((sh, sw, 3), np.float32), valued(L0, t0), t0).astype(np.float32)
++            im = PIECES[L0["piece"]](np.zeros((sh, sw, 3), np.float32), valued(L0, t0 if t is None else t), t0 if t is None else t).astype(np.float32)
+             return im, sw / float(w)
++        if hasattr(L0, "from_l") and t is not None:      # a place that turns into another: both, by how far it has turned
++            p = float(_smooth((t - L0.at) / L0.secs))
++            one, scale = _sample_place([L0.from_l], P, w, h)
++            two, _s = _sample_place([L0.to_l], P, w, h)
++            return (one, scale) if one is None or two is None else (one * (1.0 - p) + two * p, scale)
+         src = L0.from_l if hasattr(L0, "from_l") else L0
+         if not hasattr(src, "rgb"):
+             return None, 1.0
+@@ -308,17 +313,18 @@ def _seat_kind(L, layers, P, w, h):
+             return None
+         kind = "water" if WATER_RE.search(pic0_w) else "ground"
+ 
+-    # Check leaping / flying / vertical travel > 4% of height / cut-off at bottom >= 0.985*h
++    # A thing that flies or tumbles on its own path, and a painting that is cut off at the bottom in every frame, have no feet on anything
+     T = P.get("span", [0.0, float(P.get("secs", 1.0))])
+     t0, t1 = float(T[0]), float(T[1])
+-    if hasattr(L, "P"):
+-        for q in L.P:
+-            if float(q.get("hop", 0) or 0) > 0.005:
+-                return None
+     if "path" in L.L:
+-        for pt in L.L.get("path") or []:
++        from whatifs import paintlive as PL
++        keys = L.L.get("path") or []
++        for pt in keys:
+             if len(pt) >= 5 and abs(float(pt[4])) > 35.0:
+                 return None
++        ys = [float(PL.keyed(keys, x)[1]) for x in np.linspace(t0, t1, 25)] if keys else []
++        if ys and max(ys) - min(ys) > 0.04:
++            return None
+ 
+     ts = np.linspace(t0, t1, 7) if t1 > t0 else [t0]
+     bots = []
+@@ -329,13 +335,141 @@ def _seat_kind(L, layers, P, w, h):
+         bots.append(b[3])
+     if not bots:
+         return None
+-    if max(bots) >= 0.985 * h:
+-        return None
+-    if (max(bots) - min(bots)) > 0.04 * h:
++    if min(bots) >= 0.985 * h:
+         return None
+     return kind
+ 
+ 
++def _screen_y(P, t, x, y, w, h):
++    """Where a place of the drawing stands in the finished picture, as a share of its height (a keyed camera takes its window out of the drawing)."""
++    C = P.get("cam") or {}
++    if not (isinstance(C.get("keys"), list) and C["keys"]):
++        return y / h
++    from whatifs import paintlive as PL
++    cx, cy, cz, roll = PL.cam_at(C, t - float(P.get("span", [0.0])[0]))
++    cx, cy, cz = PL.cam_clamp(cx, cy, cz, roll, w, h)
++    r = math.radians(roll)
++    return (cz * (math.sin(r) * (x - cx * w) + math.cos(r) * (y - cy * h)) + h / 2) / h
++
++
++def _footing(L, P, t, w, h, kind):
++    """1 where the feet (in water: the water line) are in the picture and on the ground at second t, 0 where they are out of it or in the air."""
++    b = _box_in_frame(L, P, t, w, h, level=True)
++    if b is None:
++        return 0.0
++    line = b[3] - (0.12 * (b[3] - b[1]) if kind == "water" else 0.0)
++    got = min(1.0, max(0.0, (1.0 - _screen_y(P, t, 0.5 * (b[0] + b[2]), line, w, h)) / 0.015))
++    if hasattr(L, "P"):
++        s = L.now(t, P.get("fps", 60))
++        got *= float(1.0 - _smooth((s.lift / L.h - 0.005) / 0.015))      # a hop
++        if getattr(L, "stride", None) is None:      # a pose set far above the lowest one is in the air; a runner going into the depth is not
++            high = max(float(q["to"][1]) for q in L.P) - (float(s.pos[1]) + s.lift) / L.h
++            got *= float(1.0 - _smooth((high - 0.10) / 0.04))
++    return got
++
++
++def _footing_track(L, P, w, h, kind):
++    """(seconds, how much contact) over the shot, faded over a few frames; None where the contact is whole all the time."""
++    T = P.get("span", [0.0, float(P.get("secs", 1.0))])
++    ts = np.arange(float(T[0]) - 0.1, float(T[1]) + 0.1, 1.0 / 60)
++    raw = np.array([_footing(L, P, float(x), w, h, kind) for x in ts])
++    got = np.convolve(np.pad(raw, 3, mode="edge"), np.ones(7) / 7.0, "valid")
++    return None if got.min() >= 0.999 else (ts, got)
++
++
++def _looks(layers, P, w, h, box, sub):
++    """The place's light on the being at t0 and, where the place turns (a change, a piece), the light it turns to with how far it has turned by each second: [(light, water sample)], (seconds, share) or None."""
++    place_im, scale = _sample_place(layers, P, w, h)
++    info = _measure_light(place_im, scale, box, sub, w, h)
++    if info is None:
++        return [], None
++    looks = [(info, place_im, scale)]
++    L0 = layers[0]
++    if not (hasattr(L0, "from_l") or (isinstance(L0, dict) and "piece" in L0)):
++        return looks, None
++    T = P.get("span", [0.0, float(P.get("secs", 1.0))])
++    ts = np.arange(float(T[0]), float(T[1]) + 0.1, 0.1)
++    seen = []
++    for x in ts:
++        im, sc = _sample_place(layers, P, w, h, float(x))
++        seen.append((_measure_light(im, sc, box, sub, w, h), im, sc))
++    if any(i[0] is None for i in seen):
++        return looks, None
++    vec = lambda i: np.r_[i["gain"] / 0.03, i["place_bgr"] / 10.0]
++    far = [float(np.abs(vec(i[0]) - vec(info)).max()) for i in seen]
++    if max(far) < 1.0:      # the light stays as it is
++        return looks, None
++    other = seen[int(np.argmax(far))]
++    d = vec(other[0]) - vec(info)
++    share = np.array([np.clip(np.dot(vec(i[0]) - vec(info), d) / np.dot(d, d), 0.0, 1.0) for i in seen])
++    share = np.convolve(np.pad(share, 2, mode="edge"), np.ones(5) / 5.0, "valid")      # never a flicker
++    return looks + [other], (ts, share)
++
++
++def _flashes(layers, j, P, t0, box, w, h):
++    """The blows of the forces drawn before this being that light it: [(second of the hit, how near)]."""
++    out = []
++    cx, cy = 0.5 * (box[0] + box[2]) / w, 0.5 * (box[1] + box[3]) / h
++    for F in layers[:j]:
++        if getattr(F, "end", None) != "hit" or not hasattr(F, "path"):
++            continue
++        x, y = F.path[-1][0], F.path[-1][1]
++        near = min(1.0, max(0.0, 1.6 - math.hypot((cx - x) / 0.32, (cy - y) / 0.26)))
++        if near > 0:
++            out.append((F.hit, near))
++    return out
++
++
++def follow(L, t):
++    """The figure as it is at second t: the place's light of that second, a force's flash, and its legs wet only as far as it stands in the water."""
++    live = getattr(L, "_live", None)
++    if not live:
++        return
++    subl = L.now(t, live["fps"]).layer if hasattr(L, "now") else L
++    var = live["subs"].get(id(subl))
++    if var is None:
++        return
++    seat = getattr(L, "_seat", None)
++    turn = round(float(np.interp(t, *live["light"])) * 64) / 64 if live["light"] else 0.0
++    feet = round(float(np.interp(t, *seat["footing"])) * 32) / 32 if seat and seat.get("footing") else 1.0
++    flash = 0.0
++    for hit, near in live["flash"]:
++        flash = max(flash, near * float(_smooth((t - hit + 0.15) / 0.15) * (1.0 - _smooth((t - hit - 0.05) / 0.35))))
++    flash = round(flash * 64) / 64
++    if seat is not None and "foam_two" in live and seat.get("step_light", 0.0) != turn:
++        seat["step_light"] = turn
++        seat["collars"].clear()      # the foam is painted anew in the light of this second
++        seat["foam_cols"] = tuple(a + (b - a) * np.float32(turn) for a, b in zip(*live["foam_two"]))
++    key = (turn, feet, flash)
++    if var["key"] == key:
++        return
++    var["key"] = key
++    mix = lambda v: v[0] if not turn or len(v) < 2 else v[0] + (v[1] - v[0]) * np.float32(turn)
++    rgb, a = mix([x[0] for x in var["dry"]]), var["dry"][0][1]
++    if var["wet"]:
++        k = np.float32(feet)
++        rgb = rgb + (mix([x[0] for x in var["wet"]]) - rgb) * k
++        a = a + (var["wet"][0][1] - a) * k
++    if flash:
++        from whatifs.paintband import RAMP
++        ink = _smooth((_luma(rgb) - 0.12) / 0.08)[..., None]      # the ink lines stay black
++        rgb = rgb + np.maximum(RAMP[1][3] - rgb, 0.0) * ink * np.float32(0.35 * flash)
++    subl.rgb, subl.a, subl._cache = np.ascontiguousarray(rgb, np.float32), np.ascontiguousarray(a, np.float32), None
++    for i, lid in enumerate(subl.lids):
++        lid["col"] = mix([c[i] for c in var["lids"]])
++    ws = seat["water"].get(id(subl)) if seat else None
++    if ws is not None and len(var["refs"]) > 1:
++        ws["ref_rgba"] = np.ascontiguousarray(mix(var["refs"]), np.float32)
++
++
++def _foam_colours(water_bgr, pb):
++    return (
++        np.clip(np.array([78.0, 40.0, 18.0], np.float32) * 0.65 + water_bgr * 0.25, 0.0, 110.0),
++        np.clip(np.array([218.0, 224.0, 228.0], np.float32) * 0.74 + pb * 0.26, 0.0, 255.0),
++        np.clip(np.array([246.0, 248.0, 250.0], np.float32) * 0.86 + pb * 0.14, 0.0, 255.0),
++    )
++
++
+ def _prep_water_sub(sub, water_bgr, fm):
+     """Once per pose: the feet under water (their lowest 12% of the being), each leg's entry, and the mirror sprite."""
+     fx0, fx1, fcx, fy, bh, soles = fm
+@@ -394,10 +528,9 @@ def _noise_tile(seed=73):
+ 
+ 
+ def prepare(P, layers, w, h):
+-    """Once per view: measure place light, apply A to every being (same numbers across all poses), and prepare B."""
++    """Once per view: measure place light, apply A to every being (same numbers across all poses), and prepare B; what changes within the shot is kept for follow."""
+     if P.get("contact") is False or not on() or not layers:
+         return
+-    place_im, scale = _sample_place(layers, P, w, h)
+     t0 = float(P.get("span", [0, 0])[0])
+ 
+     for j, L in enumerate(layers):
+@@ -408,59 +541,85 @@ def prepare(P, layers, w, h):
+             if not subs or subs[0].abox is None:
+                 continue
+             box = _box_in_frame(L, P, t0, w, h)
+-            info = _measure_light(place_im, scale, box, subs[0], w, h)
+-            if info is None:
++            looks, turning = _looks(layers, P, w, h, box, subs[0])
++            if not looks:
+                 continue
++            flash = _flashes(layers, j, P, t0, box, w, h)
++            var = {}
+             for i, sub in enumerate(subs):
+                 flip = hasattr(L, "P") and L.P[i].get("flip")      # its painting is mirrored on screen: the rim goes on the painting's other side
+-                _apply_light(sub, dict(info, bright_side={"left": "right", "right": "left"}.get(info["bright_side"])) if flip else info)
++                raw = sub.rgb
++                lit, lids = [], []
++                for info, _im, _sc in looks:
++                    sub.rgb = raw
++                    _apply_light(sub, dict(info, bright_side={"left": "right", "right": "left"}.get(info["bright_side"])) if flip else info)
++                    lit.append((sub.rgb, sub.a)); lids.append([q["col"] for q in sub.lids])
++                sub.rgb = lit[0][0]
++                for q, c in zip(sub.lids, lids[0]):
++                    q["col"] = c
++                var[id(sub)] = {"dry": lit, "wet": [], "lids": lids, "refs": [], "key": (0.0, 1.0, 0.0)}
++            info = looks[0][0]
+             L._seat_light = info
++            L._seat = None
+ 
+             kind = _seat_kind(L, layers, P, w, h)
+-            if kind is None:
+-                L._seat = None
+-                continue
+-
+             feet_map = {}
+             water_map = {}
+-            water_bgr = info["place_bgr"]
+-            if kind == "water" and place_im is not None and box is not None:
+-                sh, sw = place_im.shape[:2]
+-                wx0 = max(0, int(box[0] * scale))
+-                wx1 = min(sw, max(wx0 + 1, int(box[2] * scale)))
+-                wy0 = max(0, int((box[3] - 0.15 * (box[3] - box[1])) * scale))
+-                wy1 = min(sh, max(wy0 + 1, int(min(h, box[3] + 0.12 * (box[3] - box[1])) * scale)))
+-                wp = place_im[wy0:wy1, wx0:wx1]
+-                if wp.size > 0:
+-                    water_bgr = wp.reshape(-1, 3).mean(axis=0).astype(np.float32)
+-
+-            for sub in subs:
++            water = []
++            if kind == "water" and box is not None:
++                for inf, place_im, scale in looks:
++                    bgr = inf["place_bgr"]
++                    if place_im is not None:
++                        sh, sw = place_im.shape[:2]
++                        wx0 = max(0, int(box[0] * scale))
++                        wx1 = min(sw, max(wx0 + 1, int(box[2] * scale)))
++                        wy0 = max(0, int((box[3] - 0.15 * (box[3] - box[1])) * scale))
++                        wy1 = min(sh, max(wy0 + 1, int(min(h, box[3] + 0.12 * (box[3] - box[1])) * scale)))
++                        wp = place_im[wy0:wy1, wx0:wx1]
++                        if wp.size > 0:
++                            bgr = wp.reshape(-1, 3).mean(axis=0).astype(np.float32)
++                    water.append(bgr)
++
++            for sub in subs if kind is not None else []:
+                 fm = _foot_metrics(sub)
+-                if fm is not None:
+-                    feet_map[id(sub)] = fm
+-                    if kind == "water":
+-                        ws = _prep_water_sub(sub, water_bgr, fm)
+-                        if ws is not None:
+-                            water_map[id(sub)] = ws
+-            if not feet_map:
+-                L._seat = None
+-                continue
+-            pb = info["place_bgr"]
+-            L._seat = {
+-                "kind": kind,
+-                "bright_side": info["bright_side"],
+-                "place_bgr": pb,
+-                "water_bgr": water_bgr,
+-                "feet": feet_map,
+-                "water": water_map,
+-                "noise": _noise_tile(73 + j * 17) if kind == "water" else None,
+-                "collars": {},
+-                "foam_cols": (
+-                    np.clip(np.array([78.0, 40.0, 18.0], np.float32) * 0.65 + water_bgr * 0.25, 0.0, 110.0),
+-                    np.clip(np.array([218.0, 224.0, 228.0], np.float32) * 0.74 + pb * 0.26, 0.0, 255.0),
+-                    np.clip(np.array([246.0, 248.0, 250.0], np.float32) * 0.86 + pb * 0.14, 0.0, 255.0),
+-                ) if kind == "water" else None,
+-            }
++                if fm is None:
++                    continue
++                feet_map[id(sub)] = fm
++                if kind == "water":
++                    v, ws = var[id(sub)], None
++                    for n, (rgb, a) in enumerate(v["dry"]):
++                        sub.rgb, sub.a = rgb.copy(), a.copy()
++                        got = _prep_water_sub(sub, water[n], fm)
++                        if got is None:
++                            break
++                        v["wet"].append((sub.rgb, sub.a)); v["refs"].append(got["ref_rgba"])
++                        ws = ws or got
++                    if ws is not None:
++                        water_map[id(sub)] = ws
++                        sub.rgb, sub.a = v["wet"][0]
++                    else:
++                        sub.rgb, sub.a = v["dry"][0]
++
++            footing = None
++            if feet_map:
++                footing = _footing_track(L, P, w, h, kind)
++                pb = info["place_bgr"]
++                L._seat = {
++                    "kind": kind,
++                    "bright_side": info["bright_side"],
++                    "place_bgr": pb,
++                    "water_bgr": water[0] if water else pb,
++                    "feet": feet_map,
++                    "water": water_map,
++                    "noise": _noise_tile(73 + j * 17) if kind == "water" else None,
++                    "collars": {},
++                    "footing": footing,
++                    "foam_cols": _foam_colours(water[0], pb) if kind == "water" else None,
++                }
++            if turning or flash or (footing is not None and water_map):
++                L._live = {"subs": var, "light": turning, "flash": flash, "fps": P.get("fps", 60)}
++                if turning and kind == "water" and len(water) > 1:
++                    L._live["foam_two"] = tuple(_foam_colours(water[n], looks[n][0]["place_bgr"]) for n in (0, 1))
+         except Exception:
+             continue
+ 
+@@ -530,6 +689,8 @@ def _foam(out, seat, ws, fn, t, w, h, half):
+         y0, y1 = max(0, lo), min(h, hi)
+         if x1 <= x0 or y1 <= y0:
+             continue
++        if seat.get("footing"):
++            big = big * np.float32(np.interp(t, *seat["footing"]))
+         _over(out[y0:y1, x0:x1], big[y0 - fy0:y1 - fy0, x0 - fx0:x1 - fx0])
+     return out
+ 
+@@ -546,6 +707,9 @@ def before(out, L, P, t, w, h, k, at, o):
+         fm = seat["feet"].get(id(sub))
+         if fm is None:
+             return out
++        here = float(np.interp(t, *seat["footing"])) if seat.get("footing") else 1.0
++        if here <= 0.0:
++            return out
+         fx0, fx1, fcx, fy, _bh, soles = fm
+         p0 = fn(fx0, fy); p1 = fn(fx1, fy)
+         span = max(4.0, math.hypot(p1[0] - p0[0], p1[1] - p0[1]))
+@@ -555,7 +719,7 @@ def before(out, L, P, t, w, h, k, at, o):
+         lean = 0.25 * ew if seat["bright_side"] == "left" else (-0.25 * ew if seat["bright_side"] == "right" else 0.0)
+         feet = [(fn(a, y), fn(b, y), fn(0.5 * (a + b), y)) for a, b, y in soles]
+         pc = fn(fcx, sum(y for _a, _b, y in soles) / len(soles))      # between the feet, so the shade reaches the higher one too
+-        bob = _bob(L, s, k)
++        bob = _bob(L, s, k) - (s.lift * k if s is not None else 0.0)      # nor does a hop
+         feet = [(q0, q1, (qc[0], qc[1] - bob)) for q0, q1, qc in feet]
+         cx, cy = pc[0] + lean, pc[1] - bob + ry * 0.12
+         marks = [(cx, cy, rx, ry, 0.25, 0.62)]      # (x, y, half width, half height, hard part, strength): the soft ellipse, then a line under each sole
+@@ -574,7 +738,7 @@ def before(out, L, P, t, w, h, k, at, o):
+         dark = 0.0
+         for mx, my, a, b, hard, k in marks:
+             dark = np.maximum(dark, k * (1.0 - _smooth((np.hypot((xs - mx) / a, (ys - my) / b) - hard) / (1.0 - hard))))
+-        out[y0:y1, x0:x1] *= (1.0 - dark[..., None]).astype(np.float32)
++        out[y0:y1, x0:x1] *= (1.0 - here * dark[..., None]).astype(np.float32)
+         return out
+ 
+     # WATER: 1. Moving mirror in ONE 4-channel cv2.remap
+@@ -612,7 +776,7 @@ def before(out, L, P, t, w, h, k, at, o):
+         map_y = np.broadcast_to((rows_h * scale_y)[:, None], (hh, hw)).astype(np.float32)
+         rip_h = cv2.remap(ref, map_x, map_y, cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT, borderValue=(0, 0, 0, 0))
+         rip_break = (0.84 + 0.16 * np.sin(2.0 * math.pi * (rows_h / (lam * 0.8) - 1.6 * t)))[:, None]
+-        rip_h[..., 3] = np.clip(rip_h[..., 3] * rip_break, 0.0, 0.60)
++        rip_h[..., 3] = np.clip(rip_h[..., 3] * rip_break, 0.0, 0.60) * (float(np.interp(t, *seat["footing"])) if seat.get("footing") else 1.0)
+         rip_h[..., :3] *= rip_h[..., 3:4]
+         _over(out[ry0:ry1, rx0:rx1], cv2.resize(rip_h, (cw, ch), interpolation=cv2.INTER_LINEAR))
+ 

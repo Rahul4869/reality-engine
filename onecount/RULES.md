@@ -1,0 +1,24 @@
+# THE ONE COUNT: how the patches in this folder become one tree
+
+Base: branch desk/update3b-28dec (63a675c9). First take the work branch try/last86-29dec (69602b3a) into it (both grew from 1f006da4): keep BOTH sides; where they say the same thing twice, the newer one (last86) stays, once.
+Then lay, in this order: M5, M5b, M2, M1, M3, M6, M9, M4, last_story, last_dot, last86, first14_F9_only. All were cut against 69602b3a. Where two touch one place, join by meaning, never drop one silently.
+
+## Taken only in part
+- last_dot.patch: WITHOUT any second recharge message for the voice in comicfilm (media.fal_run tells an empty balance already), and without what desk/update3b-28dec already brought.
+- first14_F9_only.patch: ONLY its point F9 (chapters shorter than ten seconds, clickrules.py) with the two old tests it changes (test_comicfilm step_by_step, test_longbyhand found_as_public). The rest is in the base already, in its newer form.
+
+## Rules that decide a doubt
+1. TWO loud thumbnails are never optional: their price is held in every sum that keeps money back, mend rounds too. The third yields first. If the third picture is dearer than the two master pictures, the masters stay and the third goes alone.
+2. The first deed is judged once per FILM, never once per part.
+3. enddates.py stands on the PROTECTED list of tools/repair.py. A fault from outside (empty balance, dead sign-in, a seller's day of refusals) never buys a repair build: it has its own card.
+4. Judges blind to hits never hold a film: they mend once, the better version is kept, then a note.
+5. The FORM of an answer never stops a film: code puts right what it can; only the wrong sheet or shot is asked again.
+6. Nothing is paid twice, nothing waits for ever.
+7. A finished film leaves at -14 LUFS (plus or minus 1), measured on the FILE that is uploaded, not on a part.
+8. The close force field of a painted sheet is measured on the 3rd pixel line from its border, not on the outermost one, and every field of a sheet is cut 4 pixels inside its borders (a good sheet was refused for one soft pixel column).
+9. The seat of a figure: what lies UNDER his feet decides, not the place's name: when another layer (a thing, a hand, a face) holds the feet point and is wider than half the picture, the kind is "ground"; a figure in the air gets no foam ring and no contact line.
+10. Five laws for the writer's and the shot planner's guide (asked once, then a note, never a hold): the narrator never repeats the question of the title; in a freeze one thing or being goes on moving; the loudest event of a scene hits alone for 0.5 to 0.8 s before the next word; nobody stands suddenly in a new place: half a second shows how he got there; a zoom into a thing is no deed.
+11. A film MAY have one count that is SEEN running to its end, standing in the world, falling back at least once; no check, no refusal: one line in the writer's guide.
+
+## Reading for sham, before each patch is laid
+Does the mend sit on the LIVE path (who calls it, with which setting)? Is a test only true because of its stand-in? Is a refusal turned into silence? Is a test loosened? Is a setting switched on that costs money? What you find you mend, and say it.

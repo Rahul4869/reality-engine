@@ -1,0 +1,953 @@
+diff --git a/tests/test_last86_29dec.py b/tests/test_last86_29dec.py
+new file mode 100644
+index 00000000..9772b818
+--- /dev/null
++++ b/tests/test_last86_29dec.py
+@@ -0,0 +1,379 @@
++"""What a phone shows and the road to Instagram and Facebook: the mends of the last count. Offline, WI_FAKE=1, no key, no net."""
++import copy, datetime as dt, json, os, subprocess, tempfile, types
++
++import numpy as np
++import pytest, requests
++from whatifs import baitclip as BC, core, meta_keys as MK, paintcut as PC, paintplan as PP, paintshot as PS, publish as PUB, release as REL, scenecut as SC, shorts2 as SH
++from tests import test_baitclip_28dec as TB, test_hookwords_27dec as TH, test_paintcut_28dec as TP, test_sceneshort_27dec as TS
++
++
++@pytest.fixture(scope="module")
++def art():
++    folder = tempfile.mkdtemp(prefix="last86")
++    fields, files = TP.paint_set(folder)
++    return folder, fields, files
++
++
++def _road(tmp_path, setting, monkeypatch):
++    setting("SCENE_ON", "TRUE"); setting("SCENE_SHORTS", "2")
++    monkeypatch.setattr(SC, "WORK", str(tmp_path / "work"))
++    monkeypatch.setattr(PUB, "yt_status", lambda *_: "public")
++    monkeypatch.setattr(TS.DOOR, "may_start", lambda *a, **k: (True, ""))
++    monkeypatch.setattr(SH, "_budget_ok", lambda est, now=None: (True, ""))
++    monkeypatch.setattr(SC, "hook_words", lambda *a, **k: {"hook": "BRICKS FALL", "title": "Bricks fall"})
++    monkeypatch.setattr(SC, "_finish", lambda *a, **k: {"ok": True})
++
++
++def test_a_painted_short_shows_the_pictures_of_its_own_seconds(tmp_path, setting, monkeypatch):
++    from whatifs import paintfilm as PF
++    _road(tmp_path, setting, monkeypatch); setting("PAINTED_ON", "TRUE")
++    script, voice = TS._rich_film()
++    c = SC.pick_scenes(script, voice, n=1, learned=[])[0]
++    assert c["pre"] and c["t0"] > 20
++    shots = [{"n": i + 1, "lines": [i + 1], "layers": [], "camera": "push"} for i in range(len(script["lines"]))]
++    script["painted"] = {"shots": shots, "plans": [], "fields": {}}
++    for s, (a, b) in zip(shots, PF.shot_times(script, voice)): s.update(t0=a, t1=b, secs=b - a)
++    script["painted"]["plans"] = [{"w": 1920, "h": 1080, "fps": 30, "secs": s["secs"], "layers": [], "mark": i} for i, s in enumerate(shots)]
++    c = dict(c, t0=c["t0"] + 1.0)
++    TS._add_long(); TS._kept_film(tmp_path, script, voice)
++    monkeypatch.setattr(SC, "_painted", lambda s: True)
++    monkeypatch.setattr(PF, "fetch_fields", lambda *a, **k: None)
++    monkeypatch.setattr(SC, "pick_scenes", lambda *a, **k: [c]); monkeypatch.setattr(SC, "look_pick", lambda *a, **k: [dict(c)])
++    monkeypatch.setattr(PC, "upright", lambda plans, shots, fields, first, last, folder=None: [copy.deepcopy(p) for p in plans[first:last]])
++    seen = []
++    monkeypatch.setattr(PC, "draw", lambda ups, folder, wd, out: seen.extend(ups) or open(out, "wb").close() or out)
++    got = SC.run(TS.LID, TS.NOW)
++    assert got["ok"], got
++    (x, _y, lead), (a, b, n) = SC.pieces(voice, c)
++    s = int(script["rows"][c["s"]]["line"])
++    assert seen[0]["mark"] == s and seen[0]["secs"] == pytest.approx(lead, abs=.05)      # the deed stands under "What if"
++    assert seen[1]["mark"] == c["i"] and seen[1]["trim"]["skip"] == pytest.approx(a - shots[c["i"]]["t0"], abs=.05)
++    assert seen[1]["trim"]["at"] == pytest.approx(a, abs=.05)
++    assert sum(p["secs"] for p in seen) == pytest.approx(lead + n, abs=.05)
++    assert seen[-1]["mark"] <= c["j"]
++
++
++def _fake_live(monkeypatch, fail=()):
++    from whatifs import paintlive as PL
++    drawn = []
++    def stage(P, folder):
++        if P.get("mark") in fail: raise RuntimeError("cannot be laid")
++        return []
++    monkeypatch.setattr(PL, "stage", stage)
++    monkeypatch.setattr(PL, "draw", lambda P, layers, k, **kw: drawn.append((P.get("mark", "-"), k)) or np.zeros((32, 32, 3), np.uint8))
++    return drawn
++
++
++def _tiny(**k): return dict({"w": 32, "h": 32, "fps": 10, "secs": .3, "layers": [{"piece": "sky"}]}, **k)
++
++
++def test_a_trimmed_shot_keeps_its_own_clock_and_its_mouth_follows_the_voice(tmp_path, monkeypatch):
++    from whatifs import paintfilm as PF
++    drawn = _fake_live(monkeypatch); mouth = []
++    monkeypatch.setattr(PF, "_apply_mouth", lambda layers, voice, t: mouth.append(round(t, 2)))
++    monkeypatch.setattr(PF, "_voice_data", lambda wd, v: {"wave": [0.1]})
++    d = str(tmp_path)
++    PC.draw([_tiny(mark=1, trim={"skip": .5, "whole": 2.0, "at": 40.0})], d, d + "/w", d + "/o.mp4")
++    assert [k for _m, k in drawn] == [5, 6, 7] and mouth == [40.0, 40.1, 40.2]
++
++
++def test_one_shot_that_cannot_be_drawn_does_not_lose_the_short(tmp_path, monkeypatch):
++    drawn = _fake_live(monkeypatch, fail=(2,)); d = str(tmp_path)
++    PC.draw([_tiny(mark=1), _tiny(mark=2), _tiny(mark=3)], d, d + "/w", d + "/o.mp4")
++    assert len(drawn) == 9 and os.path.exists(d + "/o.mp4")
++    with pytest.raises(Exception): PC.draw([_tiny(mark=2)], d, d + "/w2", d + "/o2.mp4")      # no picture at all still stops
++
++
++def _ink(ass, t):
++    from whatifs import shortab as AB
++    raw = subprocess.run(["ffmpeg", "-loglevel", "error", "-f", "lavfi", "-i", "color=c=0x00ff00:s=1080x1920:r=10:d=6", "-vf",
++                          f"ass={ass}:fontsdir={AB.fonts_dir()},trim=start={t},setpts=PTS-STARTPTS", "-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
++                         capture_output=True, check=True).stdout
++    v = np.frombuffer(raw, np.uint8).reshape(1920, 1080, 3); ys, xs = np.where((v[..., 1] < 200) | (v[..., 0] > 50))
++    return xs.min(), ys.min(), xs.max(), ys.max()
++
++
++def _said(text, a=0.0):
++    ws = text.split()
++    return [{"line": 0, "who": "", "text": text, "start": a, "end": a + 4, "words": [{"w": w, "s": a + k * .5, "e": a + k * .5 + .5} for k, w in enumerate(ws)]}]
++
++
++def test_the_hook_stands_over_the_captions(tmp_path):
++    ass = SC.captions(_said("Every lie turns walls around today"), str(tmp_path / "c.ass"))
++    top = _ink(ass, .2)[1]
++    for hook in ("DOGS RULE THE WORLD", "EVERY LIE YOU TOLD TURNED", TH.GOOD):
++        box = SC.hook_overlay(hook, str(tmp_path / "h.png"))[1]
++        assert box[1] >= 1020 and box[3] < top, (hook, box, top)
++
++
++def test_words_stay_out_of_the_right_button_column(tmp_path):
++    box = SC.hook_overlay("EVERY BROKEN PROMISE FREEZES THE ROOM", str(tmp_path / "h.png"))[1]
++    assert box[2] <= 918
++    ass = SC.captions(_said("Everybody remembers something wonderful"), str(tmp_path / "c.ass"))
++    assert _ink(ass, .2)[2] <= 918 and _ink(ass, 1.2)[2] <= 918
++
++
++def test_a_runner_runs_inside_the_upright_picture(art):
++    folder, fields, files = art
++    names = ["k%d" % i for i in range(4)]
++    files = dict(files, **{n: files["keeper_stand"] for n in names}); fields = dict(fields, **{n: fields["keeper_stand"] for n in names})
++    sheet = {"id": "run1", "kind": "move", "stride": True, "facing": "right", "fields": [{"name": n} for n in names]}
++    shot = {"n": 1, "secs": 3.0, "camera": "still", "layers": [{"place": "place_wide"}, {"stride": "run1", "from": [.1, .97], "to": [.8, .97], "size": "whole", "pace": "run"}]}
++    up = PC.upright([PP.plan(shot, files, [sheet])], [shot], fields, 0, 1, folder=folder)[0]
++    assert PS.check(up)
++    L = next(L for L in up["layers"] if L.get("poses")); m = L["stride"]
++    x0, x1 = m["start"][0], m["start"][0] + m["step"][0] * m["travel"]
++    assert .2 <= x0 < x1 <= .8
++    assert m["start"][1] * 1920 <= 1920 - PC.LOW_S + 1
++
++
++def test_each_view_of_a_cut_shot_is_composed_as_itself(art):
++    folder, fields, files = art
++    one = {"secs": 2.0, "camera": "still", "layers": [{"place": "place_wide"}, {"alive": "keeper_stand", "size": "whole", "at": "centre"}]}
++    two = {"secs": 2.0, "camera": "still", "layers": [{"place": "place_wide"}, {"face": "storm_speaking", "speaks": True}]}
++    shot = {"n": 1, "secs": 4.0, "camera": "still", "layers": one["layers"], "cuts": [one, two]}
++    plans = PP.plan(shot, files)
++    up = PC.upright([plans], [shot], fields, 0, 1, folder=folder)
++    alone = PC._transform(plans[1], dict(shot, **two), fields, folder)
++    assert up[1]["layers"] == alone["layers"]
++
++
++def test_the_stand_in_picture_takes_a_real_place(art):
++    folder, fields, _f = art
++    up = PC._safe_plan({"n": 1, "secs": 3.0, "layers": [{"alive": "storm_stand"}]}, fields, folder)
++    assert os.path.basename(up["layers"][0]["pic"]).startswith("place")
++
++
++def _sibling(title):
++    core.store().append("Specials", [{"ts": core.iso(TS.NOW), "id": "SHSIB", "kind": "short", "title": title, "turns": f"story_scene_of={TH.LID};story_scene=1"}])
++
++
++def test_two_shorts_of_one_film_never_share_a_title(monkeypatch):
++    TH._rich(monkeypatch); script, voice, c = TH._film()
++    _sibling(TH.GOOD_TITLE)
++    ask, _calls = TH._fake({"hooks": [TH.GOOD], "titles": [TH.GOOD_TITLE, "Another brick story for the boss"]})
++    assert SC.hook_words(script, voice, c, TH.LID, long_title=TH.LONG, ask=ask, recent=())["title"] == "Another brick story for the boss"
++
++
++def test_the_fallback_title_is_not_the_siblings(setting):
++    setting("SCENE_HOOKWORDS_ON", "FALSE"); script, voice, c = TH._film()
++    first = SC.hook_words(script, voice, c, TH.LID, long_title=TH.LONG)["title"]
++    _sibling(first.title())
++    second = SC.title_of(TH.LONG, dict(c, **SC.hook_words(script, voice, c, TH.LID, long_title=TH.LONG)))
++    assert second.lower() != first.lower()
++
++
++def test_a_record_without_a_hook_adds_none():
++    SC._keep("L1", {"made": [{"ep": "SH1", "about": {"open": "deed"}}, {"ep": "SH2", "hook": "A B C"}]}, TS.NOW)
++    assert SC.recent_hooks() == ["A B C"]
++
++
++def test_a_finished_cold_film_does_not_hold_up_the_others(monkeypatch):
++    from whatifs import longcold as LC
++    monkeypatch.setattr(LC, "scene_for", lambda: "LF1"); monkeypatch.setattr(SC, "on", lambda: True)
++    monkeypatch.setattr(SC, "films", lambda now=None: [{"id": "LF2"}, {"id": "LF1"}])
++    assert SC.due(TS.NOW) == "LF1"
++    done = [{"ep": f"S{i}", "scene": i + 1} for i in range(SC.room(TS.NOW))]
++    SC._keep("LF1", {"made": done}, TS.NOW)
++    assert SC.due(TS.NOW) == "LF2"
++    SC._keep("LF1", {"made": [], "no": "nothing to cut"}, TS.NOW)
++    assert SC.due(TS.NOW) == "LF2"
++
++
++def test_both_places_of_a_made_scene_count_as_taken(tmp_path, setting, monkeypatch):
++    _road(tmp_path, setting, monkeypatch)
++    script, voice = TS._rich_film(); TS._add_long(); TS._kept_film(tmp_path, script, voice)
++    st = {"made": [], "now": None, "plan": [], "no": ""}; sc = SC.places(script["lines"])
++    i = next(k for k in range(len(sc) - 1) if sc[k] != sc[k + 1])
++    SC._closed(TS.LID, st, {"ep": "SHX", "scene": sc[i], "scenes": [sc[i], sc[i + 1]]}, TS.NOW, {"ok": True})
++    got = []
++    monkeypatch.setattr(SC, "pick_scenes", lambda s, v, taken=(), **k: got.extend(taken) or [])
++    monkeypatch.setattr(SC, "choose", lambda *a, **k: None)
++    SC.run(TS.LID, TS.NOW)
++    assert sc[i + 1] in got
++
++
++def test_a_painted_short_is_finished_without_the_stage_paper(tmp_path, monkeypatch):
++    script, voice = TS._rich_film(); c = dict(SC.pick_scenes(script, voice, n=1, learned=[])[0], ep="SHP", hook="")
++    monkeypatch.setattr(SC.SF, "_back", lambda *a, **k: {})
++    monkeypatch.setattr(SC, "cut_sound", lambda s, parts, out, **k: out)
++    from whatifs import voiceheard as VH
++    monkeypatch.setattr(VH, "duck_file", lambda *a, **k: None); monkeypatch.setattr(VH, "check_file", lambda *a, **k: None)
++    monkeypatch.setattr(SC, "join", lambda *a, **k: None); monkeypatch.setattr(SC, "_painted", lambda s: True)
++    monkeypatch.setattr(SC, "paper", lambda *a: 1 / 0)
++    class Reached(Exception): pass
++    def reached(*a): raise Reached()
++    monkeypatch.setattr(SC, "cover_second", reached)
++    with pytest.raises(Reached): SC._finish("L", {}, c, {"title": "A long title"}, script, voice, str(tmp_path), str(tmp_path), "s.mp4", TS.NOW)
++
++
++# ------------------------------------------------------------------ the hand card
++def test_the_pinned_comment_of_the_hand_card_leads_to_the_long_film():
++    core.store().append("Specials", [{"ts": core.iso(core.now_utc() - dt.timedelta(days=2)), "id": "LONG1", "kind": "setfilm", "format": "comic", "title": "What if kettles flew?", "yt_id": "vidLONG1234", "status": "POSTED"}])
++    rec = {"id": "SHH", "kind": "short", "title": "The kettle left", "premise": "What if kettles flew?", "hook": "story", "turns": "story_scene_of=LONG1;story_scene=1"}
++    core.store().append("Specials", [dict(rec, ts=core.iso(core.now_utc()))])
++    assert "https://youtu.be/vidLONG1234" in SH._hand_comment(rec)
++
++
++def test_a_title_with_pin_inside_keeps_the_comment_line():
++    rec = {"id": "SHH2", "kind": "short", "title": "The spinning pink kettle", "premise": "What if kettles spun?", "file": "drive:F"}
++    assert "First comment:" in SH.hand_text(rec)
++
++
++# ------------------------------------------------------------------ Meta
++DEAD = {"error": {"message": "expired", "code": 190}}
++
++
++@pytest.fixture
++def meta(monkeypatch, setting):
++    setting("IG_TRIAL_REELS_ON", "FALSE"); setting("IG_USER_ID", "IGU")
++    m = types.SimpleNamespace(get={"status_code": "FINISHED"}, post={"id": "M1"}, media=[], gets=0)
++    def answer(v):
++        if isinstance(v, Exception): raise v
++        return types.SimpleNamespace(json=lambda: v, status_code=200, text="")
++    def get(url, params=None, **k):
++        m.gets += 1
++        if url.endswith("/media"): return answer(m.media if isinstance(m.media, dict) else {"data": m.media})
++        return answer(m.get.pop(0) if isinstance(m.get, list) else m.get)
++    monkeypatch.setattr(PUB, "FAKE", False); monkeypatch.setattr(PUB, "_meta_key", lambda: "k"); monkeypatch.setattr(PUB.time, "sleep", lambda s: None)
++    monkeypatch.setattr(PUB.requests, "get", get); monkeypatch.setattr(PUB.requests, "post", lambda url, **k: answer(m.post))
++    return m
++
++
++def _box(hours=0, **k): return dict({"container": "C1", "at": core.iso(core.now_utc() - dt.timedelta(hours=hours)), "caption": "cap"}, **k)
++
++
++@pytest.mark.parametrize("platform,waiting,post", [("instagram", False, False), ("facebook", False, False), ("instagram", True, False), ("instagram", True, True)])
++def test_a_dead_key_met_while_asking_is_known(meta, platform, waiting, post):
++    if post: meta.post = DEAD
++    else: meta.get = DEAD
++    with pytest.raises(MK.Rejected): PUB.reel_out(platform, _box(**({"waiting": True} if waiting else {})))
++
++
++def test_a_dead_key_met_in_the_list_is_marked(meta):
++    meta.media = DEAD
++    with pytest.raises(PUB.Unsure): PUB.reel_there("instagram", ["cap"], core.now_utc())
++    assert MK.dead(MK.PAGE)
++
++
++def test_a_kept_container_that_no_longer_answers_after_a_day_is_settled(meta):
++    meta.get = {"error": {"code": 100}}
++    with pytest.raises(PUB.Unsure): PUB.reel_out("instagram", _box(2, waiting=True))
++    meta.media = [{"id": "M7", "caption": "cap"}]
++    assert PUB.reel_out("instagram", _box(25, waiting=True)) == "M7"
++
++
++def test_one_lost_poll_does_not_drop_the_container(meta):
++    meta.get = [requests.ConnectionError("gone"), {"status_code": "FINISHED"}]
++    assert PUB._ig_finish("IGU", "C1") == "M1"
++
++
++@pytest.mark.parametrize("status", [{"video_status": "ready", "publishing_phase": {"status": "error"}}, {"video_status": "expired"}, {"video_status": "upload_failed"}])
++def test_a_facebook_reel_that_failed_to_publish_is_no_success(meta, status):
++    meta.get = {"status": status}
++    with pytest.raises(RuntimeError): PUB._fb_wait("V1", tries=2)
++
++
++@pytest.mark.parametrize("err", ["{'code': 32}", "{'code': 613}", "{'code': 80001}", "{'code': 80002}", "{'code': 9, 'error_subcode': 2207042}"])
++def test_metas_rate_limits_do_not_end_a_reel(err):
++    assert REL._passing(RuntimeError("IG container: {'error': " + err + "}"))
++    assert not REL._passing(RuntimeError("IG container: {'error': {'code': 9}}"))
++
++
++def test_the_renewal_steps_ask_for_the_right_the_plays_need():
++    assert "instagram_manage_insights" in MK.STEPS[MK.PAGE]
++
++
++# ------------------------------------------------------------------ bait clips
++def test_a_moment_named_by_its_word():
++    script, voice = TB.film(deeds=())
++    script["paper"]["moments"] = [{"line": 10, "word": "kettle"}]
++    c = BC.pick(script, voice)
++    assert c and c["deed"] == 10 and TB.at(10) < c["t0"] < TB.at(10) + 1
++
++
++def test_a_stage_action_is_a_deed():
++    script, voice = TB.film(deeds=())
++    script["rows"][10]["who"] = [{"person": "hero", "action": "jump"}]
++    assert BC.pick(script, voice)["deed"] == 10
++
++
++def test_of_two_deeds_at_one_second_the_stronger_opens():
++    script, voice = TB.film(deeds=())
++    script["lines"][10]["strike"] = True; script["rows"][10]["who"][0]["pose"] = "wave"
++    assert BC.pick(script, voice)["deed_name"] == "strike"
++
++
++def test_each_cut_view_has_its_own_focus():
++    pl = lambda x: {"w": 1920, "h": 1080, "secs": 2.5, "layers": [{"pic": "y.png"}, {"pic": "a.png", "near": .5, "shift": [x, 0.0]}]}
++    cut = lambda at: {"secs": 2.5, "layers": [{"place": "y"}, {"alive": "a1", "at": at}]}
++    script = {"painted": {"fields": {}, "shots": [{"n": 1, "t0": 0, "t1": 5, "secs": 5, "layers": cut("left")["layers"], "cuts": [cut("left"), cut("right")]}], "plans": [[pl(-.18), pl(.18)]]}}
++    w = BC.focus_windows(script, None, 0.0, 5.0)
++    assert len(w) == 2 and w[0][2] < .45 and w[1][2] > .55 and w[0][1] == pytest.approx(2.5)
++
++
++def _bait(tmp_path, monkeypatch, setting):
++    from whatifs import publicdoor as DOOR
++    setting(BC.SETTING, "TRUE"); fid = TB._seed_film(); f = tmp_path / "b.mp4"; f.write_bytes(b"clip")
++    monkeypatch.setattr(BC, "_ensure_clip", lambda *a, **k: (str(f), {"t0": 0, "t1": 14}, {"title": "t"}, "cap"))
++    monkeypatch.setattr(DOOR, "may_go_public", lambda *a, **k: (True, "")); monkeypatch.setattr(DOOR, "ask", lambda *a, **k: None)
++    return fid
++
++
++def test_a_bait_clip_is_never_posted_twice_after_a_lost_answer(tmp_path, monkeypatch, setting):
++    fid = _bait(tmp_path, monkeypatch, setting); sent = []
++    def ig(*a, before=None, **k):
++        sent.append(1); before({"container": "C1", "at": core.iso(TB.NOW), "caption": "cap"})
++        if len(sent) == 1: raise PUB.Unsure("no answer")
++        return "IG2"
++    monkeypatch.setattr(PUB, "ig_reel", ig); monkeypatch.setattr(PUB, "fb_reel", lambda *a, **k: "FB1")
++    assert not BC.post(fid, TB.NOW, force=True)["ok"]
++    monkeypatch.setattr(PUB, "reel_out", lambda p, box: "IG1")
++    got = BC.post(fid, TB.NOW, force=True)
++    assert got["ok"] and got["ig"] == "IG1" and got["fb"] == "FB1" and len(sent) == 1
++
++
++def test_a_film_without_a_bait_clip_gives_way_to_the_next(tmp_path, monkeypatch, setting):
++    fid = _bait(tmp_path, monkeypatch, setting)
++    monkeypatch.setattr(BC, "_ensure_clip", lambda *a, **k: (None, None, None, None))
++    monkeypatch.setattr(BC, "films", lambda now=None: [{"id": fid}, {"id": "NEXT"}])
++    assert BC.due(TB.NOW) == fid
++    BC.run(fid, TB.NOW)
++    assert BC.due(TB.NOW) == "NEXT"
++    later = TB.NOW
++    for _ in range(6):
++        later += dt.timedelta(days=1)
++        if BC.due(later) == fid: BC.run(fid, later)
++    assert BC.due(later + dt.timedelta(days=5)) == "NEXT"
++
++
++# ------------------------------------------------------------------ clips
++def test_a_test_winner_that_lost_its_licence_loses_its_seat(monkeypatch, setting):
++    from whatifs import clips as CL, steward as STW
++    from tests import test_v12_ms1 as TM
++    rows = [TM._row(TM.RANKED, .05, elo=1200, ci=10), TM._row(TM.WIN, lic="research")]
++    setting("CLIP_VALUE_ON", "TRUE"); setting("FAL_HERO_MODEL", TM.WIN)
++    moved = []
++    monkeypatch.setattr(CL, "refresh", lambda rows_=None, **k: k.get("rows") or rows)
++    monkeypatch.setattr(CL, "choice", lambda **k: {"row": rows[0], "fits": True, "why": "x"})
++    monkeypatch.setattr(CL, "ladder", lambda: False)
++    monkeypatch.setattr(STW, "won_paid_test", lambda *a, **k: True)
++    monkeypatch.setattr(STW, "switch", lambda role, to, *a, **k: moved.append(to["id"]))
++    CL.review()
++    assert moved == [TM.RANKED]
++
++def test_a_reel_of_a_film_put_up_by_hand_survives_one_failed_write(monkeypatch):
++    from whatifs import ladder as LAD, shown as SHOWN
++    vid = "AbCdEfGh_-1"; now = core.now_utc()
++    core.store().append("Specials", [{"ts": core.iso(now), "id": "SHK", "kind": "short", "status": SH.TRIAL_KEPT, "yt_id": vid, "slate": "story:x", "made": core.iso(now)}])
++    monkeypatch.setattr(SHOWN, "_ask", lambda ids: {vid: {"status": {"privacyStatus": "public"}, "snippet": {"publishedAt": core.iso(now)}}})
++    monkeypatch.setattr(LAD, "went_public", lambda *a: True); monkeypatch.setattr(SH, "_too_late", lambda *a: None)
++    real, calls = REL.put_up, []
++    def flaky(*a):
++        calls.append(1)
++        if len(calls) == 1: raise RuntimeError("the Sheet is away")
++        real(*a)
++    monkeypatch.setattr(REL, "put_up", flaky)
++    with pytest.raises(RuntimeError): SH.posted_by_hand(now)
++    assert SH.posted_by_hand(now) == 1
++    assert {r["platform"] for r in REL.records("SHK")} >= {"youtube", "instagram", "facebook"}
+diff --git a/whatifs/baitclip.py b/whatifs/baitclip.py
+index 96445776..5f8954ed 100644
+--- a/whatifs/baitclip.py
++++ b/whatifs/baitclip.py
+@@ -47,7 +47,11 @@ def _deeds(b, pdoc, times, cutoff):
+         l = lines[i] if i < len(lines) and isinstance(lines[i], dict) else {}; t = times[i][0]
+         if l.get("answer") or l.get("story_end") or l.get("find") or l.get("ask"): return
+         if i < len(cl) and isinstance(cl[i], dict) and isinstance(cl[i].get("first"), int):
+-            fi = cl[i]["first"] + int(word or 0); t = ws[fi]["t0"] if 0 <= fi < len(ws) else t
++            k = _num(word, None)
++            if k is None:      # filmlaws: a moment's "word" is a word of its line
++                from whatifs import filmlaws as FL
++                own = ws[cl[i]["first"]:int(cl[i].get("last", cl[i]["first"])) + 1]; k = next((n for n, x in enumerate(own) if FL._word(x["w"]) == FL._word(word)), 0)
++            fi = cl[i]["first"] + int(k); t = ws[fi]["t0"] if 0 <= fi < len(ws) else t
+         out.append({"line": i, "t": min(max(t, times[i][0]), max(times[i][0], times[i][1] - .01)), "strength": w, "name": name})
+     for m in pdoc.get("moments") or []:
+         if isinstance(m, dict) and isinstance(m.get("line"), int): add(m["line"], 8.0, "moment", m.get("word", 0))
+@@ -56,7 +60,7 @@ def _deeds(b, pdoc, times, cutoff):
+         if l.get("climax") or l.get("strike"): add(i, 10.0 if l.get("climax") else 7.0, "climax" if l.get("climax") else "strike")
+         for r in by.get(i, []):
+             move = str(r.get("move") or "").strip().lower(); best, name = (2.0 if move in ("walk", "sneak") else 8.0 if move in STRONG else 4.0) if move and move not in QUIET else 0.0, move if move and move not in QUIET else ""
+-            poses = [str(w.get("pose") or "").strip().lower() for w in r.get("who") or [] if isinstance(w, dict) and w.get("pose")] + [str(q.get("pose") or "").strip().lower() for q in r.get("beats") or [] if isinstance(q, dict) and q.get("pose")]
++            poses = [str(w.get("pose") or w.get("action")).strip().lower() for w in (r.get("who") or []) + (r.get("beats") or []) if isinstance(w, dict) and (w.get("pose") or w.get("action"))]
+             ps = [(8.0 if p in STRONG else 3.0, p) for p in poses if p not in QUIET]
+             if ps and max(ps)[0] > best: best, name = max(ps)
+             if best: add(i, best, name, r.get("word", 0))
+@@ -89,7 +93,7 @@ def pick(script, voice=None, paper=None):
+         for speech in ends:
+             fin = speech + FREEZE_S; dur = fin - start
+             if not (MIN_S - 1e-6 <= dur <= MAX_S + 1e-6) or fin > cutoff + 1e-6 or _in_word(fin, ws) or _in_word(start, ws): continue
+-            pos = (peak_t - start) / dur; score = -abs((speech - start) - WANT_S) - abs(pos - .45) * 6 - d["strength"] * .05
++            pos = (peak_t - start) / dur; score = -abs((speech - start) - WANT_S) - abs(pos - .45) * 6 + d["strength"] * .05
+             c = {"t0": round(start, 3), "t1": round(fin, 3), "seconds": round(dur, 3), "freeze": round(speech, 3), "sound_end": round(speech + BREATH_S, 3), "peak_at": round(peak_t, 3), "peak_pos": round(pos, 3), "deed": d["line"], "deed_name": d["name"], "peak": peak_i}
+             if best is None or score > best[0]: best = (score, c)
+     if best is None: return _none(b, "no clean cut of 14 to 22 seconds")
+@@ -116,7 +120,13 @@ def focus_windows(script, voice=None, t0=0.0, t1=None, default=.5):
+     if not times: return [(lo, hi, float(default))]
+     shots, plans, fields = painted.get("shots") or [], painted.get("plans") or [], painted.get("fields") or {}; out = []
+     for i, (a, z) in enumerate((float(a), float(z)) for a, z in times):
+-        if z > lo + 1e-6 and a < hi - 1e-6: out.append((max(a, lo), min(z, hi), _focus_of(plans[i] if i < len(plans) else None, shots[i] if i < len(shots) else None, fields)))
++        pl, sh_ = plans[i] if i < len(plans) else None, shots[i] if i < len(shots) else None; vs = [(a, z, pl, sh_)]
++        if isinstance(pl, list) and pl:      # a shot of several views: each its own window
++            cs = (sh_.get("cuts") if isinstance(sh_, dict) else None) or []; vs, x = [], a
++            for n, v1 in enumerate(p if isinstance(p, dict) else {} for p in pl):
++                y = z if n == len(pl) - 1 else min(z, x + _num(v1.get("secs"), 0.0)); vs.append((x, y, v1, dict(sh_, **cs[n]) if len(cs) == len(pl) and isinstance(cs[n], dict) else sh_)); x = y
++        for x, y, v1, s1 in vs:
++            if y > x and y > lo + 1e-6 and x < hi - 1e-6: out.append((max(x, lo), min(y, hi), _focus_of(v1, s1, fields)))
+     return out or [(lo, hi, float(default))]
+ def _split(words, n, measure):
+     if len(words) <= n: return [words]
+@@ -287,7 +297,11 @@ def _public_now(row, now):
+     if not isinstance(row, dict) or row.get("kind") != SF.KIND or row.get("format") != "comic" or not str(row.get("yt_id") or "").strip() or str(row.get("status") or "").upper() != "POSTED": return False
+     try: from whatifs import publicdoor as DOOR; return bool(DOOR.may_go_public(str(row.get("id") or ""), "R12", kind="bait", now=now)[0])
+     except Exception: return False
+-def _post(fid, baked, c, paper, meta, row, now): pp = paper.get("paper") if isinstance(paper, dict) and isinstance(paper.get("paper"), dict) else {}; return REL.post_bait(fid, baked, caption(row or _spec(fid) or {}, paper or {}, pp), now)
++def _post(fid, baked, c, paper, meta, row, now):
++    pp = paper.get("paper") if isinstance(paper, dict) and isinstance(paper.get("paper"), dict) else {}
++    for r in REL.records(fid):      # an earlier publishing call without an answer: asked first, never sent again blind
++        if r.get("kind") == "bait" and REL._ask_reel(r.get("platform"), fid, r, now).get("native_id") and r.get("state") != REL.DONE: REL._save(fid, r.get("platform"), now, state=REL.DONE, note="baitclip")
++    return REL.post_bait(fid, baked, caption(row or _spec(fid) or {}, paper or {}, pp), now)
+ def post(fid, now=None, force=False):
+     now = now or now_utc(); fid = str(fid)
+     if not on(): return {"ok": False, "skipped": "off", "id": fid}
+@@ -310,13 +324,20 @@ def _film_id(row): return str(next((row[k] for k in ("id", "film", "lid", "fid")
+ def run(fid, now=None, by_hand=False, force=False):
+     now = now or now_utc(); fid = (fid[0] if fid else "") if isinstance(fid, (list, tuple)) else fid; fid = _film_id(fid)
+     if not on(): return {"ok": False, "skipped": "off", "id": fid}
+-    try: return post(fid, now, force=force or by_hand)
+-    except Exception as e: log(f"bait of {fid}: the job broke ({type(e).__name__}: {scrub(e)[:160]})", "WARN", fid); return {"ok": False, "why": scrub(e)[:200], "id": fid}
++    try: got = post(fid, now, force=force or by_hand)
++    except Exception as e: log(f"bait of {fid}: the job broke ({type(e).__name__}: {scrub(e)[:160]})", "WARN", fid); got = {"ok": False, "why": scrub(e)[:200], "id": fid}
++    if not got.get("ok") and got.get("why"):      # the next film's turn; this one again tomorrow, TRIES times in all
++        try: st = _state(fid); st.update(tries=int(st.get("tries") or 0) + 1, tried=iso(now), why=str(got["why"])[:160]); _keep(fid, st, now)
++        except Exception: pass
++    return got
++TRIES = 3
+ def due(now=None):
+     now = now or now_utc()
+     if not on() or not at_slot(now) or day_taken(now): return ""
+     for row in films(now):
+         fid = str(row.get("id") or ""); st = _state(fid) if fid else {}; native = st.get("native") if isinstance(st.get("native"), dict) else {}
++        tried = parse_iso(st.get("tried")) if st.get("tried") else None
++        if int(st.get("tries") or 0) >= TRIES or (tried and now - tried < dt.timedelta(hours=20)): continue
+         if fid and not (st.get("posted") or (native.get("instagram") and native.get("facebook"))): return fid
+     return ""
+ def tick(now=None):
+diff --git a/whatifs/clips.py b/whatifs/clips.py
+index fbdd7d63..00722861 100644
+--- a/whatifs/clips.py
++++ b/whatifs/clips.py
+@@ -275,7 +275,7 @@ def review(now=None):
+     if not p: log("clip market: no model in the table can be the hero - the model in use stays", "WARN"); return dict(out, pick=None)
+     out.update(pick=p["row"]["id"], fits=p["fits"], why=p["why"])
+     five = usd(p["row"], SCENE_S)
+-    if p["row"]["id"] != cur and not STW.won_paid_test(cur, rows): STW.switch("hero", {"id": p["row"]["id"], "usd": five}, "picked by value: " + p["why"], tier="week")
++    if p["row"]["id"] != cur and (not STW.won_paid_test(cur, rows) or issues(row(cur, rows))): STW.switch("hero", {"id": p["row"]["id"], "usd": five}, "picked by value: " + p["why"], tier="week")
+     elif p["row"]["id"] == cur and abs(S("PRICE_KLING_USD", float) - five) > 1e-9: set_setting("PRICE_KLING_USD", str(five))
+     elif p["row"]["id"] != cur:                                    # CR-PKMS SF8: a paid test's winner holds its seat - its own price stays honest and the hold is said
+         cr = row(cur, rows); cu = usd(cr, SCENE_S) if cr else None
+diff --git a/whatifs/meta_keys.py b/whatifs/meta_keys.py
+index 8c14c8ac..cdf28c9d 100644
+--- a/whatifs/meta_keys.py
++++ b/whatifs/meta_keys.py
+@@ -13,7 +13,7 @@ DEBUGGER = "https://developers.facebook.com/tools/debug/accesstoken/"
+ BUSINESS = "https://business.facebook.com/latest/settings"
+ STEPS = {
+     PAGE: f"Open Meta's Graph API Explorer ({EXPLORER}). Select your app, then Get Token > Get User Access Token. "
+-          "Select pages_show_list, pages_read_engagement, pages_manage_posts, instagram_basic and instagram_content_publish. "
++          "Select pages_show_list, pages_read_engagement, pages_manage_posts, instagram_basic, instagram_content_publish and instagram_manage_insights. "
+           "Tap Generate Access Token and allow access to your Page and its Instagram account. "
+           f"In Meta's Access Token Debugger ({DEBUGGER}), paste that key, tap Debug, then Extend Access Token. "
+           "Back in the Explorer, paste the extended key in Access Token, choose GET, enter /me/accounts in the request box and tap Submit. "
+diff --git a/whatifs/paintcut.py b/whatifs/paintcut.py
+index 5043f0de..654e4f7e 100644
+--- a/whatifs/paintcut.py
++++ b/whatifs/paintcut.py
+@@ -533,6 +533,8 @@ def _poses_set(L, d, target, at, zmid):
+     h_px, feet = target[0], target[1]; info = d["info"]
+     poses = [q for q in L.get("poses") or [] if isinstance(q, dict)]
+     if not poses: return
++    run = L.get("stride") if isinstance(L.get("stride"), dict) and _pt(L["stride"].get("step")) else None
++    was = _num(poses[0].get("size"), .7) or .7
+     near = _num(L.get("near"), .5); pushk = 1 + (zmid - 1) * (.45 + near)
+     bh = max(1, info["bbox"][3] - info["bbox"][1]); frac = bh / max(1, info["h"])
+     size = (h_px / H) / (frac * pushk)
+@@ -546,6 +548,14 @@ def _poses_set(L, d, target, at, zmid):
+         foot_screen_x = target[3] + (foot[0] * info["w"] - (info["bbox"][0] + info["bbox"][2]) / 2) * f
+         new_y = _clamp(feet + dx * H, h_px + TOP_S + 10, H - LOW_S)
+         q["to"] = [round(foot_screen_x / W, 5), round(new_y / H, 5)]
++    if run:      # poses.py moves a runner by this table alone: a short run across the middle, on the new floor
++        step = _pt(run["step"]); n = max(0.0, _num(run.get("travel"), 0.0) or 0.0); cx, y = poses[0]["to"]
++        half = _clamp(min(cx, 1 - cx) - .25, 0.0, .2) * (1 if step[0] >= 0 else -1)
++        go = abs(half) * 2 if abs(step[0]) > 1e-9 and n > 0 else 0.0
++        sx = (2 * half / n) if go else 0.0; x0 = cx - half if go else cx
++        bob = [round((_num(b, 0.0) or 0.0) * size / was, 6) for b in run.get("bob") or []]
++        run.update(start=[round(x0, 5), y], end=[round(x0 + sx * n, 5), y], step=[round(sx, 6), 0.0], bob=bob)
++        for j, q in enumerate(poses): q["to"] = [round(x0 + sx * j, 5), round(y + (bob[j] if j < len(bob) else 0), 5)]
+ 
+ 
+ def _flight_set(L, oh, actor_x=None, being=False):
+@@ -887,12 +897,14 @@ def _safe_plan(shot, fields, folder):
+                 being_pic = _resolve(_field(fields, str(L["poses"][0])).get("pic", ""), folder); wanted.append(f"being '{L['poses'][0]}'")
+         if not being_pic and isinstance(L.get("thing"), str):
+             being_pic = _resolve(_field(fields, L["thing"]).get("pic", ""), folder); wanted.append(f"thing '{L['thing']}'")
+-    if not place_pic:
++    found = ""
++    for solid in (True, False) if not place_pic else ():      # a whole picture first: a cut-out being laid over is no place
+         for name in sorted(fields or {}):
++            if place_pic: break
+             pic = _resolve(_field(fields, name).get("pic", ""), folder)
+             if pic and os.path.exists(pic) and not _field(fields, name).get("moment"):
+-                inf = _info(pic)
+-                if inf["w"] >= inf["h"]: place_pic = pic; break
++                inf = _info(pic, _field(fields, name).get("ground") if solid else None)
++                if inf["w"] >= inf["h"] and not (solid and tuple(inf["bbox"]) != (0, 0, inf["w"], inf["h"])): place_pic, found = pic, name; break
+     if change_pair:
+         pa, pb, way, at, csecs = change_pair
+         layers.append(PS.change(PS.place(pa), PS.place(pb), way, at, csecs))
+@@ -903,7 +915,9 @@ def _safe_plan(shot, fields, folder):
+         layers = [PS.piece("sky")]
+     plan = PS.film(layers, secs=secs, camera={"push": [1.02, 1.08]}, w=1920, h=1080, fps=60)
+     try:
+-        return _transform(plan, shot if isinstance(shot, dict) else {}, fields, folder)
++        seen = shot if isinstance(shot, dict) else {}
++        if found and not change_pair: seen = dict(seen, layers=[{"place": found}] + [L for L in raw_layers if isinstance(L, dict) and "place" not in L])
++        return _transform(plan, seen, fields, folder)
+     except Exception:
+         plan.update(w=W, h=H, fps=FPS); PS.check(plan); return plan
+ 
+@@ -930,8 +944,9 @@ def upright(plans, shots, fields, first, last, folder=None):
+     first, last = _clamp(first, 0, len(shots)), _clamp(last, 0, len(shots))
+     out = []
+     for idx in range(first, last):
+-        shot = shots[idx]
+-        for entry in _entries(plans, idx):
++        whole = shots[idx]; es = _entries(plans, idx); cuts = whole.get("cuts") if isinstance(whole.get("cuts"), list) else []
++        for n, entry in enumerate(es):
++            shot = dict(whole, **cuts[n]) if len(cuts) == len(es) and isinstance(cuts[n], dict) else whole      # each view by its own layers and size
+             try:
+                 plan = entry if entry is not None else _build_plan(shot, fields, folder)
+                 made = _transform(plan, shot, fields, folder)
+@@ -959,8 +974,12 @@ def draw(plans, folder, wd, out):
+                 return int(np.array(im)[:, :, 3].min()) < 250
+         except Exception:
+             return False
++    lost, voice, good = [], None, 0
+     for P0 in plans or []:
+-        P = copy.deepcopy(P0)
++        P = copy.deepcopy(P0); trim = P.pop("trim", None) or {}; fps_ = P.get("fps") or FPS
++        count, base = max(1, int(round(P["secs"] * P["fps"]))), int(round(_num(trim.get("skip"), 0.0) * fps_))
++        if _num(trim.get("whole"), 0.0) > 0: P["secs"] = float(trim["whole"])      # a cut shot keeps the clock of its whole shot
++        mouth = _num(trim.get("at"), None)
+         for L in P.get("layers") or []:
+             if not isinstance(L, dict): continue
+             subs = list(L["change"].values()) if isinstance(L.get("change"), dict) else []
+@@ -979,9 +998,26 @@ def draw(plans, folder, wd, out):
+                     if (q.get("green") or q.get("magenta")) and _already_keyed(q["pic"]):
+                         q.pop("green", None); q.pop("magenta", None)
+                 if isinstance(q, dict) and isinstance(q.get("mask"), str): q["mask"] = _resolve(q["mask"], folder)
+-        layers = PL.stage(P, folder)
+-        for k in range(max(1, int(round(P["secs"] * P["fps"])))):
+-            cv2.imwrite(os.path.join(frames, f"f{n:05d}.jpg"), PL.draw(P, layers, k), [cv2.IMWRITE_JPEG_QUALITY, 95]); n += 1
++        def lay(Q, k0, said=None):
++            layers = PL.stage(Q, folder)
++            for k in range(count):
++                if said is not None: PF._apply_mouth(layers, voice, said + k / fps_)
++                cv2.imwrite(os.path.join(frames, f"f{n + k:05d}.jpg"), PL.draw(Q, layers, k0 + k), [cv2.IMWRITE_JPEG_QUALITY, 95])
++        try:
++            if mouth is not None:
++                from whatifs import paintfilm as PF
++                if voice is None: voice = PF._voice_data(folder, {})
++            lay(P, base, mouth if mouth is not None and voice.get("wave") is not None else None); good += 1
++        except Exception as e:      # one broken shot costs that shot's motion, not the Short
++            from whatifs.core import log, scrub
++            log(f"painted Short: shot at frame {n} could not be drawn ({type(e).__name__}: {scrub(e)[:160]}); its place alone stands in", "WARN")
++            lost.append(e); ground = [L for L in P.get("layers") or [] if isinstance(L, dict) and isinstance(L.get("pic"), str) and not L.get("near")]
++            try: lay(PS.film([PS.place(ground[0]["pic"]) if ground else PS.piece("sky")], secs=P["secs"], camera={"push": [1.02, 1.08]}, w=P["w"], h=P["h"], fps=P["fps"]), base)
++            except Exception: raise e
++        n += count
++    if lost and not good:
++        import shutil
++        shutil.rmtree(frames, ignore_errors=True); raise lost[0]
+     fps = plans[0].get("fps", FPS) if plans else FPS
+     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-framerate", f"{fps:g}", "-i", os.path.join(frames, "f%05d.jpg"),
+                     "-c:v", "libx264", "-preset", "veryfast", "-crf", "19", "-pix_fmt", "yuv420p", "-movflags", "+faststart", out],
+diff --git a/whatifs/publish.py b/whatifs/publish.py
+index af238dcc..5c344ce7 100644
+--- a/whatifs/publish.py
++++ b/whatifs/publish.py
+@@ -1286,8 +1286,10 @@ def reel_out(platform, box):
+     kept as "container <id>". Facebook: the video's status (publish_status published = out; an error, or the publishing not started = no)."""
+     from whatifs.core import parse_iso
+     from whatifs.release import _same
++    from whatifs import meta_keys as MK
+     at = parse_iso(box.get("at")); late = bool(at) and (now_utc() - at).total_seconds() >= NOT_OUT_MIN * 60; cid = str(box["container"]); no = False
+-    def ask(what, **q): return requests.get(gv() + what, headers=MH(), params=q, timeout=30).json()
++    def ask(what, **q):
++        j = requests.get(gv() + what, headers=MH(), params=q, timeout=30).json(); MK.check_reply(j); return j      # a refused key waits for a new one, the container stays on record
+     if platform == "instagram" and box.get("waiting"): return _reel_waiting(box, at, ask)
+     try:
+         if platform == "instagram":
+@@ -1301,6 +1303,7 @@ def reel_out(platform, box):
+             if pub.get("publish_status") == "published": return cid
+             no = "error" in (said, pub.get("status"), pub.get("publish_status"), (st.get("processing_phase") or {}).get("status"), (st.get("uploading_phase") or {}).get("status")) \
+                 or said in ("expired", "upload_failed") or (late and pub.get("status") == "not_started" and said in ("uploading", "upload_complete", "ready"))
++    except MK.Rejected: raise
+     except Exception as e: said = type(e).__name__                # never its words: they can carry the account's id, and the log is public
+     if no: return ""
+     raise Unsure(f"{platform.capitalize()} has not said yet whether the Reel went out ({said}): it is asked again, not sent again")
+@@ -1311,16 +1314,19 @@ def _reel_waiting(box, at, ask):
+     """JOB 65 (1c): a container still being worked on when its ten minutes ran out (no publishing call was sent). FINISHED = published now, the same
+     container; IN_PROGRESS inside a day = Unsure (asked again at the next tick); ERROR, EXPIRED or a day gone = before a second one may be made, the
+     account is asked whether the first is out (reel_there): its id, or "" = surely not. Anything else = Unsure."""
++    from whatifs import meta_keys as MK
+     cid = str(box["container"]); old = not at or (now_utc() - at).total_seconds() >= WAIT_DAY_H * 3600
+     try: said = ask(cid, fields="status_code").get("status_code")
++    except MK.Rejected: raise
+     except Exception as e: said = type(e).__name__
+     if said == "PUBLISHED": return reel_out("instagram", {k: v for k, v in box.items() if k != "waiting"})
+     if said == "FINISHED":
+-        try: mid = requests.post(gv() + f"{S('IG_USER_ID')}/media_publish", headers=MH(), data={"creation_id": cid}, timeout=60).json().get("id")
+-        except Exception: mid = ""
++        try: got = requests.post(gv() + f"{S('IG_USER_ID')}/media_publish", headers=MH(), data={"creation_id": cid}, timeout=60).json(); mid = got.get("id")
++        except Exception: got, mid = {}, ""
++        MK.check_reply(got)
+         if mid: return mid
+         raise Unsure("Instagram: the kept Reel was sent to be published and has not said whether it is out: it is asked again, not sent again")
+-    if said in ("ERROR", "EXPIRED") or (said == "IN_PROGRESS" and old):
++    if said in ("ERROR", "EXPIRED") or old:      # after a day Instagram's container is over, whatever it answers: the account's list decides
+         return reel_there("instagram", [box.get("caption")], at)
+     raise Unsure(f"Instagram: the Reel is still being worked on ({said}): asked again at the next tick, not made again")
+ 
+@@ -1336,7 +1342,10 @@ def reel_there(platform, words, since):
+             got = [dict(_fake_get(platform, i).get("sent") or {}, id=i) for i in ids]
+         else:
+             what = f"{S('IG_USER_ID')}/media" if platform == "instagram" else f"{S('FB_PAGE_ID')}/video_reels"
+-            got = requests.get(gv() + what, headers=MH(), params={"fields": f"id,{key}", "limit": 50, **({"since": int(since.timestamp()) - 3600} if since else {})}, timeout=30).json()["data"]
++            j = requests.get(gv() + what, headers=MH(), params={"fields": f"id,{key}", "limit": 50, **({"since": int(since.timestamp()) - 3600} if since else {})}, timeout=30).json()
++            from whatifs import meta_keys as MK
++            if MK.rejected(j): MK.mark_dead(MK.PAGE)      # the next tick waits for a new key instead of leaving the Reel out
++            got = j["data"]
+         mid = next((str(m["id"]) for m in got if any(w and _same(m.get(key), w) for w in words)), "")
+         trial = platform == "instagram" and S("IG_TRIAL_REELS_ON", bool)
+         if mid or len(got) < 50 and not trial: return mid
+@@ -1346,8 +1355,13 @@ def reel_there(platform, words, since):
+ 
+ def _ig_finish(ig, cid, base=None, before=None):
+     from whatifs import meta_keys as MK
++    lost = 0
+     for _ in range(60):
+-        s = requests.get(gv() + cid, headers=MH(), params={"fields": "status_code,status"}, timeout=30).json()
++        try: s = requests.get(gv() + cid, headers=MH(), params={"fields": "status_code,status"}, timeout=30).json(); lost = 0
++        except (requests.ConnectionError, requests.Timeout, ValueError):      # a lost answer or two is no lost container
++            lost += 1
++            if lost > 3: raise
++            time.sleep(10); continue
+         MK.check_reply(s)
+         if s.get("status_code") == "FINISHED": break
+         if s.get("status_code") in ("ERROR", "EXPIRED"): raise RuntimeError(f"IG processing ({s.get('status_code')}): {s}")      # A3: a dead container at once - a new one may be made (once), never published
+@@ -1565,6 +1579,8 @@ def _fb_wait(vid, tries=60):
+             log(f"FB status check failed: {e}", "WARN"); time.sleep(10); continue
+         st = s.get("status") or {}
+         vs = st.get("video_status"); ph = (st.get("processing_phase") or {}).get("status"); up = (st.get("uploading_phase") or {}).get("status")
++        pb = st.get("publishing_phase") or {}
++        if "error" in (pb.get("status"), pb.get("publish_status")) or vs in ("expired", "upload_failed"): raise RuntimeError(f"FB processing: {s}")
+         if vs in ("ready", "published") or ph == "complete": return True
+         if "error" in (vs, ph, up): raise RuntimeError(f"FB processing: {s}")
+         time.sleep(10)
+diff --git a/whatifs/release.py b/whatifs/release.py
+index 50ab191a..9f17d032 100644
+--- a/whatifs/release.py
++++ b/whatifs/release.py
+@@ -903,7 +903,7 @@ def connected(platform):
+     return ""
+ 
+ PASSING_H = 6                                   # Job 67 part 9 (a): how often a film is tried again whose quick tries met only errors that say nothing against it
+-META_PASSING = (1, 2, 4, 17, 341, 190)          # Meta's Graph API: its temporary codes 1, 2, 4, 17 and 341 (as its error-handling page names them), and 190, its dead sign-in
++META_PASSING = (1, 2, 4, 17, 341, 190, 32, 613, 80001, 80002)          # Meta's Graph API: its temporary codes 1, 2, 4, 17 and 341 (as its error-handling page names them), and 190, its dead sign-in
+ _PASSING_RX = re.compile(r"(?:^|\s)(?:401|408|429|5\d\d)(?::|\s+Server Error|\s*$)")
+ _WAITS_RX = re.compile(r"^waiting: since (\S+), last try (\S+), again every \d+ h: ")
+ 
+@@ -912,7 +912,7 @@ def _passing(e):
+     import requests
+     from whatifs import core as C
+     if isinstance(e, (requests.ConnectionError, requests.Timeout, requests.exceptions.ChunkedEncodingError, ConnectionError, TimeoutError, C.GoogleSignInDead)): return True
+-    s = str(e); return bool(_PASSING_RX.search(s)) or any(int(c) in META_PASSING for c in re.findall(r"['\"]code['\"]\s*:\s*(\d+)", s))
++    s = str(e); return bool(_PASSING_RX.search(s)) or any(int(c) in META_PASSING for c in re.findall(r"['\"]code['\"]\s*:\s*(\d+)", s)) or bool(re.search(r"['\"]error_subcode['\"]\s*:\s*2207042\b", s))
+ 
+ def _waits(rec):
+     """(since, last try) of a record that waits out errors that say nothing against its film; (None, None) else."""
+diff --git a/whatifs/scenecut.py b/whatifs/scenecut.py
+index b9976284..1f2cd3dd 100644
+--- a/whatifs/scenecut.py
++++ b/whatifs/scenecut.py
+@@ -17,6 +17,8 @@ RUN_S = (20.0, 45.0)                   # a scene: a run of whole lines in one or
+ SHORT_S = (26.5, 59.0)                 # the whole Short: the door holds a story under 26 s (storyshort.HOLD_S) and over 59.5 s
+ TAIL_S = 2.5                           # it ends at most so long after the answer
+ WHATIF_PAUSE = 0.25                    # between the film's "What if ..." and the scene
++EDGE = 164                             # words on the moving picture keep this far from either side: the right 15 per cent holds the apps' buttons
++HOOK_TOP, HOOK_FOOT = 1020, 1300      # the hook's rows: under a face, over the captions
+ FLASH_S = 1.0                          # brief moving flash of the strongest shot when it is not already shot 0
+ HOOK_S = 2.5                           # how long the opening hook stands on the first frames
+ SECOND_BY_S = 2.0                      # a second person or creature is in the picture by then
+@@ -560,7 +562,7 @@ def recent_hooks(n=10):
+         except Exception: continue
+         for m in reversed(d.get("made") or []) if isinstance(d, dict) else []:
+             if not isinstance(m, dict): continue
+-            h = str((m.get("about") or {}).get("hook") if isinstance(m.get("about"), dict) else "" or m.get("hook") or "").strip()
++            h = str(((m.get("about") or {}).get("hook") if isinstance(m.get("about"), dict) else "") or m.get("hook") or "").strip()
+             if h: out.append(h)
+             if len(out) >= n: return out
+     return out
+@@ -577,11 +579,17 @@ class _HookPurse:
+         self.usual += CW.price(role, (CW._in(system, prompt), mt)); self.top += need
+         return ask(role, prompt, system=system, max_tokens=mt, episode=self.ep, step=step)
+ 
+-def _fallback_title(script, lines, c, hook, long_title=""):
+-    """A lawful title when the writer gave none: the wish, then the hook's own words, then the Short's first line."""
+-    for cand in (wish_text(script), str(hook or "").title(), _said(lines[int(c.get("i") or 0)]) if lines else ""):
++def _sibling_titles(lid):
++    """The titles the other Shorts of this long film carry, lower case: two Shorts under one title look like copies."""
++    try: return {str(r.get("title") or "").strip().lower() for r in store().rows("Specials") if r.get("kind") == "short" and str(lid) == scene_of(r)} - {""}
++    except Exception: return set()
++
++def _fallback_title(script, lines, c, hook, long_title="", taken=()):
++    """A lawful title when the writer gave none: the wish, then the hook's own words, then the Short's first line (with a sibling's title taken: also its later lines)."""
++    i = int(c.get("i") or 0); more = [_said(lines[k]) for k in range(i + 1, min(len(lines), int(c.get("j") or 0) + 1))] if taken else []
++    for cand in [wish_text(script), str(hook or "").title(), _said(lines[i]) if lines else "", *more]:
+         t = _title_ok(_fit60(cand), long_title, hook)
+-        if t: return t
++        if t and t.lower() not in taken: return t
+     return _clean_title(str(hook or "") or wish_text(script), long_title, _said(lines[int(c.get("i") or 0)]) if lines else "")
+ 
+ def hook_words(script, voice, c, lid, long_title="", ask=None, recent=None):
+@@ -594,7 +602,8 @@ def hook_words(script, voice, c, lid, long_title="", ask=None, recent=None):
+     seen, persons, actions = _seen_people(script, voice, c)
+     wish = wish_text(script) or (_said(lines[w]) if 0 <= w < len(lines) else "")
+     fb_hook = wish_hook(script, lines, i, j, w if c.get("pre") else -1, seen=seen)
+-    def fallback(): return {"hook": fb_hook, "title": _fallback_title(script, lines, c, fb_hook, long_title), "words_by": "wish"}
++    sib = _sibling_titles(lid)
++    def fallback(): return {"hook": fb_hook, "title": _fallback_title(script, lines, c, fb_hook, long_title, sib), "words_by": "wish"}
+     try: on = bool(S("SCENE_HOOKWORDS_ON", bool))
+     except Exception: on = True
+     if not on or not fb_hook and not wish: return fallback()
+@@ -624,11 +633,12 @@ def hook_words(script, voice, c, lid, long_title="", ask=None, recent=None):
+     title = ""
+     for t in titles:
+         title = _title_ok(t, long_title)
++        if title.lower() in sib: title = ""
+         if title: break
+     for h in hooks:
+         if hook_faults(h, title=title, wish=wish, seen=seen, short_text=short_text, outside_text=outside_text, persons=persons, deeds=actions, recent=rec): continue
+         hook = _clean_hook(h, 6)
+-        return {"hook": hook, "title": title or _fallback_title(script, lines, c, hook, long_title), "words_by": "writer"}
++        return {"hook": hook, "title": title or _fallback_title(script, lines, c, hook, long_title, sib), "words_by": "writer"}
+     log(f"scene of {lid}: every written hook broke the law; the film's wish shortened stands", "INFO", lid)
+     return fallback()
+ 
+@@ -1030,6 +1040,45 @@ def units(script, voice, c):
+         out.append({"line": k, "who": by[k].get("who") or "", "text": str(script["lines"][k]["say"]), "start": words[0]["s"], "end": words[-1]["e"], "words": words})
+     return out
+ 
++def painted_cut(script, voice, c, folder=None):
++    """The upright painted views under the Short's own sound (pieces): each view cut to the seconds its sound covers; under "What if ..." the strongest shot stands, as in paper()."""
++    from whatifs import paintcut as PC, paintfilm as PF
++    painted = script.get("painted") or {}; shots = painted.get("shots") or []; plans = painted.get("plans"); fields = painted.get("fields") or {}
++    ts = PF.shot_times(script, voice)
++    if shots and all(isinstance(s, dict) and s.get("t0") is None and isinstance(s.get("start"), (int, float)) for s in shots):      # the older form of a shot's time
++        ts = [(float(s["start"]), float(s["start"]) + PC._shot_secs(s)) for s in shots]
++    views = []      # (film second it begins, ends, shot, view)
++    for k, (a, b) in enumerate(ts[:len(shots)]):
++        es = PC._entries(plans, k); at = a
++        for n, e in enumerate(es):
++            z = b if n == len(es) - 1 else min(b, at + float((e or {}).get("secs") or 0))
++            if z > at: views.append((at, z, k, n))
++            at = z
++    cut = pieces(voice, c); a, b, _n = cut[-1]
++    fps = PC.FPS; made = {}
++    def up(k, n):
++        if k not in made: made[k] = PC.upright(plans, shots, fields, k, k + 1, folder=folder)
++        return copy.deepcopy(made[k][min(n, len(made[k]) - 1)])
++    def piece(v, x, length, mouth=True):
++        P = up(v[2], v[3]); n = max(1, round(length * fps))
++        P["trim"] = {"skip": round(x - v[0], 4), "whole": float(P.get("secs") or 0) if x - v[0] + n / fps <= float(P.get("secs") or 0) + .1 else round(x - v[0] + n / fps, 4), **({"at": round(x, 4)} if mouth else {})}
++        P["secs"] = n / fps; return P
++    hit = [v for v in views if v[1] > a and v[0] < b]
++    if not hit:      # nothing of the painted film meets this window: as slice_for_window answers
++        first, last = PC.slice_for_window(shots, a, c["t1"])
++        return PC.upright(plans, shots, fields, first, last, folder=folder)
++    edges = [a] + [v[0] for v in hit[1:]] + [b]
++    if len(hit) > 1 and edges[1] - a < 1 / 3: del hit[0], edges[1]
++    if len(hit) > 1 and b - edges[-2] < 1 / 3: del hit[-1], edges[-2]
++    out = []; edges = [round(e * fps) for e in edges]
++    if c.get("pre"):
++        rows = script.get("rows") or []; sp = _spans(script, voice) if rows else []
++        s = c.get("s"); t = max(a, sp[s][0] / FPS) + .05 if isinstance(s, int) and 0 <= s < len(sp) else a
++        v = next((v for v in views if v[0] <= t < v[1]), hit[0])
++        out.append(piece(v, v[0], cut[0][2], mouth=False))
++    for v, x, y in zip(hit, edges, edges[1:]): out.append(piece(v, max(v[0], x / fps), (y - x) / fps))
++    return out
++
+ def cut_sound(src, parts, out, loud=False, slap=False):
+     """The named pieces of a recording, one after another, each filled with silence to its length; a short fade at every seam.
+     counted on 23 films, 27 Dec 2026: `slap` no longer lays a made-up slap at t=0 (the first piece already begins at the first word, at its full level); loud = brought to the Shorts' loudness (SHORT_LUFS)."""
+@@ -1064,13 +1113,13 @@ def cut_sound(src, parts, out, loud=False, slap=False):
+ def captions(said, path):
+     """The spoken words as today's story Shorts carry them (two or three, large, the spoken one lit), between the free column and its mirror, low: just above the apps' own rows, under a face."""
+     from whatifs import shortab as AB
+-    W, H = SIZE; m = AB.measure(H); cap = AB.sizes(H, m)["Cap"]; edge = max(3, cap // 9); room = W - 2 * RIGHT; least = AB.least_size(H, m)
++    W, H = SIZE; m = AB.measure(H); cap = AB.sizes(H, m)["Cap"]; edge = max(3, cap // 9); room = W - 2 * EDGE; least = AB.least_size(H, m)
+     foot = LOW + 40; lit = AB.lit_colour() if S("SHORT_CAPTION_LIT_ON", bool) else ""; ev = []
+     for a, e, words, starts in AB.caption_groups(said, 2, lambda t: AB._width(t, least, W, H, m) / room, times=True):
+         s = AB._fit(words, cap, room, W, H, m)
+         ev.append(f"Dialogue: 1,{AB._ts(a)},{AB._ts(e)},Cap,,0,0,0,,{AB._fs(s, cap)}{AB.lit_words(words, starts, a, e, lit) if lit else words}")
+     head = (f"[Script Info]\nScriptType: v4.00+\nWrapStyle: 2\nPlayResX: {W}\nPlayResY: {H}\n\n[V4+ Styles]\n" + AB._STYLE_FMT
+-            + f"Style: Cap,{AB.FONT},{cap},&H00FFFFFF,&H00FFFFFF,&H00000000,&H64000000,1,0,0,0,100,100,1,0,1,{edge},3,2,{RIGHT},{RIGHT},{foot},1\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n")
++            + f"Style: Cap,{AB.FONT},{cap},&H00FFFFFF,&H00FFFFFF,&H00000000,&H64000000,1,0,0,0,100,100,1,0,1,{edge},3,2,{EDGE},{EDGE},{foot},1\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n")
+     with open(path, "w", encoding="utf-8", newline="\n") as f: f.write(head + "\n".join(ev) + "\n")
+     return path
+ 
+@@ -1084,14 +1133,17 @@ def hook_overlay(text, path):
+     words = clean.split()
+     lines = [clean] if len(words) <= 3 else [" ".join(words[:(len(words) + 1) // 2]), " ".join(words[(len(words) + 1) // 2:])]
+     im = Image.new("RGBA", SIZE, (0, 0, 0, 0)); dr = ImageDraw.Draw(im)
+-    max_w = W - 2 * RIGHT - 24; size = 128
++    max_w = W - 2 * EDGE - 24; size = 128
++    def tall(s):
++        f = DR.font(s); bs = [dr.textbbox((0, i * int(s * 1.18)), x, font=f, stroke_width=max(4, s // 14)) for i, x in enumerate(lines)]
++        return max(b[3] for b in bs) - min(b[1] for b in bs) + 32
+     while size > 56:
+         f = DR.font(size); sw = max(4, size // 14)
+-        if max(dr.textlength(x, font=f) + 2 * sw for x in lines) <= max_w: break
++        if max(dr.textlength(x, font=f) + 2 * sw for x in lines) <= max_w and tall(size) <= HOOK_FOOT - HOOK_TOP: break
+         size -= 4
+     font = DR.font(size); sw = max(4, size // 14); step = int(size * 1.18)
+     lo, hi = CK.UPRIGHT_BAND[0] * H / CK.UPRIGHT_SIZE[1], CK.UPRIGHT_BAND[1] * H / CK.UPRIGHT_SIZE[1]
+-    y = int(min(hi - step * len(lines) - 24, 1140))
++    y = int(HOOK_TOP + 16 - min(dr.textbbox((0, i * step), x, font=font, stroke_width=sw)[1] for i, x in enumerate(lines)))
+     while True:
+         ys = [dr.textbbox(((W - dr.textlength(x, font=font)) / 2, y + i * step), x, font=font, stroke_width=sw) for i, x in enumerate(lines)]
+         box = [min(b[0] for b in ys), min(b[1] for b in ys), max(b[2] for b in ys), max(b[3] for b in ys)]
+@@ -1310,7 +1362,10 @@ def due(now=None, but=()):
+     try:
+         from whatifs import longcold as LC
+         lid = LC.scene_for()      # JOB K15 door 0, first change: a scene Short of the film nobody was shown, with its link, before the standing order
+-        if lid and lid not in but and lid in {str(r["id"]) for r in films(now)}: return lid
++        if lid and lid not in but and lid in {str(r["id"]) for r in films(now)}:
++            from whatifs import follow7 as F7
++            st = _state(lid)      # a film with nothing left to cut must not hold up every other
++            if st["now"] or not st["no"] and sum(1 for x in st["made"] if not x.get("failed")) < room(now) + F7.extra(lid): return lid
+     except Exception: pass
+     cap = room(now)
+     all_ = {str(r.get("id")) for r in ST.rows(KIND)}; rows = [r for r in films(now) if str(r["id"]) not in but]
+@@ -1378,7 +1433,7 @@ def _run(lid, now):
+         try: p["about"] = scene_about(script, voice, p)
+         except Exception: pass
+     if not p:
+-        taken = [x["scene"] for x in st["made"]]
++        taken = [s for x in st["made"] for s in (x.get("scenes") or [x["scene"]])]
+         if script.get("drawer") != "stage" and not _painted(script): st["no"] = "it was not drawn by our stage"
+         else:
+             c = None
+@@ -1419,9 +1474,7 @@ def _run(lid, now):
+         painted = script.get("painted") or {}
+         SF._back({"id": lid}, src, "film")
+         PF.fetch_fields(script, src, {"id": lid})
+-        at = times(voice); a = at[p["w"]][0] if p.get("pre") and p.get("w") in at else p["t0"]
+-        first, last = PC.slice_for_window(painted.get("shots") or [], a, p["t1"])
+-        ups = PC.upright(painted.get("plans"), painted.get("shots") or [], painted.get("fields") or {}, first, last, folder=src)
++        ups = painted_cut(script, voice, p, src)
+         PC.draw(ups, src, wd, silent)
+         SF._store(one, "silent", wd, ["silent.mp4"])
+     else:
+@@ -1434,6 +1487,7 @@ def _closed(lid, st, p, now, out, failed=False, wd=None):
+     rec = {"ep": p["ep"], "scene": p["scene"], "at": iso(now), "lid": lid}      # its record of what the scene is (and how it was leaned/turned) stays with it, for learn_rows
+     if isinstance(p.get("about"), dict): rec["about"] = p["about"]
+     if p.get("lean"): rec["lean"] = p["lean"]
++    if len(p.get("scenes") or []) > 1: rec["scenes"] = list(p["scenes"])
+     st["made"].append({**rec, **({"failed": str(out.get("why"))[:120]} if failed else {})}); st["now"] = None; _keep(lid, st, now)
+     try: SF.clean(p["ep"])
+     except Exception as x: log(f"scene of {lid}: its steps stay on the Drive: {scrub(x)[:120]}", "WARN", p["ep"])
+@@ -1493,8 +1547,8 @@ def _finish(lid, st, p, long_, script, voice, wd, src, silent, now):
+         hook_overlay(p["hook"], hook_png)
+     out = join(silent, mix, captions(said, os.path.join(wd, "captions.ass")), os.path.join(wd, f"{ep}.mp4"), total, hook_png=hook_png)
+     title = title_of(long_["title"], p); shot = os.path.join(wd, "cover.png")
+-    sheet = paper(script, voice, p); k = next((k for k, r in enumerate(sheet["shots"]) if r["row"] == p["s"]), 0); mid = (sheet["shots"][k]["from"] + sheet["shots"][k]["to"]) / 2 / FPS      # the middle of the strongest shot
+-    if _painted(script): mid = cover_second(silent, total, wd)      # the painted file is not timed by the stage paper
++    if not _painted(script): sheet = paper(script, voice, p); k = next((k for k, r in enumerate(sheet["shots"]) if r["row"] == p["s"]), 0); mid = (sheet["shots"][k]["from"] + sheet["shots"][k]["to"]) / 2 / FPS      # the middle of the strongest shot
++    else: mid = cover_second(silent, total, wd)      # the painted file is not timed by the stage paper
+     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{mid:.3f}", "-i", silent, "-frames:v", "1", shot], check=True, timeout=300)
+     cov = cover(shot, p.get("hook") or long_["title"], os.path.join(wd, "cover.jpg"))
+     text = "\n".join(u["text"] for u in said)
+diff --git a/whatifs/shorts2.py b/whatifs/shorts2.py
+index fbc48bc0..f39eb241 100644
+--- a/whatifs/shorts2.py
++++ b/whatifs/shorts2.py
+@@ -229,7 +229,9 @@ def _hand_comment(rec):
+             txt = LAD._long_question(rec)
+         else:
+             r = dict(rec, hook="story") if str(rec.get("slate") or "").startswith("story:") and not rec.get("hook") else rec
+-            txt = LAD.own_text(r)
++            from whatifs import scenecut as SC
++            vid = SC.long_of(r) if SC.scene_of(r) else ""      # the comment he pins leads to the scene's own long film, as the one sent by code does
++            txt = LAD.own_text(r, f"https://youtu.be/{vid}") if vid else LAD.own_text(r)
+     except Exception:
+         txt = ""
+     txt = _ascii_line(txt)
+@@ -244,7 +246,7 @@ def hand_taps(rec, text):
+     long = str(rec.get("kind") or "") == "setfilm" or float(rec.get("sec") or 0) > 180      # the app has no "Add sound" for a long film: the song line is an upright Short's alone
+     if not long and "add sound" not in low and "add a song" not in low:
+         lines.append(f"Add a song: https://www.youtube.com/upload - in the app tap Add sound, search for {_hand_mood(rec)}, set volume low.")
+-    if "first comment" not in low and "pin" not in low:
++    if "first comment" not in low and not re.search(r"\b(tap|and|then|to) pin\b", low):
+         yt = str(rec.get("yt_id") or "").strip()
+         url = f"https://studio.youtube.com/video/{yt}/comments" if re.fullmatch(r"[\w-]{11}", yt) else "https://studio.youtube.com"
+         lines.append(f"First comment: {url} - paste: {_hand_comment(rec)} Then post it and tap Pin.")
+@@ -438,9 +440,10 @@ def posted_by_hand(now=None):
+         if s == HAND_WAITS and seen in HIDDEN and DOOR.verdict(r["id"])[0] == "pass" and _fits(r, vid): _hand_in(r, vid, now); n += 1; continue
+         if seen != "public": log(f"Short {r['id']}: the address in its row is not public yet, or YouTube did not answer: asked again at the next tick", "INFO", r["id"]); continue
+         at = parse_iso((x.get("snippet") or {}).get("publishedAt")); t = min(at, now) if at else now
++        # queued before the row says POSTED: a write that fails here is tried again at the next tick
++        if s in (HAND_WAITS, TRIAL_KEPT): from whatifs import release as REL; REL.put_up(r["id"], vid, t)      # 25 Dec 2026: the trial film too, once a person posted it and typed its address
+         store().update("Specials", "id", r["id"], {"yt_id": vid, "status": "POSTED"}); LAD.went_public(r["id"], vid, t); NT.close_key(f"special|{r['id']}", "it was posted by hand"); n += 1
+         if at and (not (t0 := parse_iso(S("JUDGE_FROM"))) or at < t0): set_setting("JUDGE_FROM", iso(at))      # posted before his Resume: it is this channel's all the same, and its numbers count
+-        if s in (HAND_WAITS, TRIAL_KEPT): from whatifs import release as REL; REL.put_up(r["id"], vid, t)      # 25 Dec 2026: the trial film too, once a person posted it and typed its address
+         log(f"Short {r['id']}: it was posted by hand; its numbers are read from now on", "INFO", r["id"])
+     if late := _too_late(clear, now): _hand_in(late, "", now)
+     return n

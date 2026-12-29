@@ -1,0 +1,411 @@
+diff --git a/tests/test_coldread_m5.py b/tests/test_coldread_m5.py
+new file mode 100644
+index 00000000..6af60abe
+--- /dev/null
++++ b/tests/test_coldread_m5.py
+@@ -0,0 +1,216 @@
++"""JOB M5, a cold reader of the picture side (29 Dec 2026): ten faults seen in drawn frames, each held by one test. Offline: made-up fields only."""
++import os
++import cv2, numpy as np
++
++from whatifs import core, paintband as PB, paintfilm as PF, paintlive as PL, paintseat as SE, paintshot as PS
++from tests.test_paintfast_28dec import NOW, assets, modalworld      # noqa: F401  (the made-up world of the hired machine)
++
++
++def _save(path, im):
++    cv2.imwrite(str(path), im)
++    return str(path)
++
++
++def _flat(tmp_path, name, bgr, w, h):
++    return _save(tmp_path / name, np.full((h, w, 3), bgr, np.uint8))
++
++
++def _man(tmp_path, name="man.png"):
++    """A figure with two legs on clear ground."""
++    im = np.zeros((600, 300, 4), np.uint8)
++    for a, b in (((130, 380), (110, 570)), ((170, 380), (190, 570))):
++        cv2.line(im, a, b, (70, 90, 200, 255), 40)
++    cv2.rectangle(im, (80, 200), (220, 390), (70, 90, 200, 255), -1)
++    cv2.circle(im, (150, 125), 75, (150, 185, 235, 255), -1)
++    return _save(tmp_path / name, im)
++
++
++def _rgba(bgr, w=60, h=60):
++    im = np.zeros((h, w, 4), np.uint8); im[:] = (*bgr, 255)
++    return im
++
++
++def _word():
++    """A shouted word three times as wide as high: its first letter green, its last red."""
++    im = np.zeros((100, 300, 4), np.uint8)
++    im[10:90, 5:60] = (0, 255, 0, 255); im[10:90, 240:295] = (0, 0, 255, 255)
++    return im
++
++
++def _force(end, say=True, size=.3, go=(.2, 1.2), close=(200, 20, 200)):
++    pics = {"front": _rgba((90, 90, 90)), "body": _rgba((0, 0, 220)), "close": _rgba(close), "word": _word()}
++    return PS.force(pics["front"], [[.1, .6, size], [.5, .5, size], [.6, .5, size]], go=list(go), end=end, say=say, force="x", pics=pics, near=.5)
++
++
++def _shot(place, force, w, h, secs=2.0, fps=60):
++    P = PS.film([{"pic": place, "near": 0}, force], secs=secs, camera={"push": [1, 1]}, w=w, h=h, fps=fps)
++    return P, PL.stage(P, "")
++
++
++# 1
++def test_a_picture_that_cannot_be_read_costs_the_shot_not_the_film(tmp_path):
++    (tmp_path / "bad.png").write_bytes(b"not a picture")
++    _man(tmp_path)
++    script = {"painted": {"fields": {"yard": {"pic": "bad.png"}, "ana": {"pic": "man.png"}},
++                          "sheets": [{"id": "a", "kind": "place", "ready": True, "fields": [{"name": "yard"}]},
++                                     {"id": "b", "kind": "figure", "of": "ana", "ready": True, "fields": [{"name": "ana"}]}],
++                          "shots": [{"n": 1, "secs": .2, "layers": [{"place": "yard"}], "camera": "push"}], "plans": []},
++              "lines": [{"say": "one line", "who": "Ana"}]}
++    plan = PS.film([PS.place("bad.png")], secs=.2, w=320, h=180, fps=10)
++    seg = {"shot": 0, "from": 0, "frames": 2, "shot_from": 0, "fps": 10, "plan": plan}
++    dest = str(tmp_path / "seg.mp4")
++    assert PF._draw_with_fallback(seg, dest, str(tmp_path), script, None, None)      # the note; no exception
++    c = cv2.VideoCapture(dest)
++    assert (int(c.get(cv2.CAP_PROP_FRAME_WIDTH)), int(c.get(cv2.CAP_PROP_FRAME_HEIGHT)), int(c.get(cv2.CAP_PROP_FRAME_COUNT))) == (320, 180, 2)      # the same shape as its neighbours, so the join holds
++    c.release()
++
++
++# 2
++def test_the_shouted_word_is_whole_in_every_picture_shape(tmp_path):
++    for end, w, h, size in (("at us", 480, 270, .3), ("at us", 270, 480, .3), ("hit", 270, 480, .6), ("stay", 270, 480, .6)):
++        place = _flat(tmp_path, f"p{w}.png", (90, 90, 90), w, h)
++        P, L = _shot(place, _force(end, size=size), w, h)
++        f = PL.draw(P, L, 66).astype(int)      # 1.1 s: near the hit, the word at its largest
++        green = (f[..., 1] > 200) & (f[..., 2] < 120) & (f[..., 0] < 160)
++        red = (f[..., 2] > 200) & (f[..., 1] < 120) & (f[..., 0] < 160)
++        assert green.sum() > 40 and red.sum() > 40, (end, w, h, int(green.sum()), int(red.sum()))
++
++
++# 3
++def test_the_hired_machine_is_not_asked_for_what_it_cannot_draw_as_we_do(modalworld):
++    import json
++    from whatifs import stagejob as SJ
++    script = modalworld.script
++    script["painted"]["plans"][0]["letters"] = [{"text": "RISE", "quad": [[.1, .1], [.9, .1], [.9, .3], [.1, .3]], "t0": 0, "t1": 1}]
++    script["painted"]["plans"][1]["layers"].append({"pic": "small_man.png", "force": "x", "path": [[.1, .5, .3], [.9, .5, .3]], "go": [0, .8], "end": "stay", "say": False,
++                                                    "pics": {"front": "small_man.png", "body": "small_back.png"}})
++    (modalworld.tmp / "script.json").write_text(json.dumps(script))
++    from whatifs import setfilm as SF
++    SF._store(None, "script", str(modalworld.tmp), ["script.json"])
++    r = SJ.cloud("SC1", NOW)
++    assert modalworld.starts() == [] and r["failed"] == [0, 1] and not r["ok"]      # both are left to our own machines
++    assert SJ.done("SC1", NOW) is False and modalworld.sent == [("stage.yml", {"film": "SC1", "road": "machines"})]      # and they are asked for
++
++
++def test_the_plain_segments_still_go_to_the_hired_machine(modalworld):
++    import json
++    from whatifs import setfilm as SF, stagejob as SJ
++    modalworld.script["painted"]["plans"][1]["letters"] = [{"text": "RISE", "quad": [[.1, .1], [.9, .1], [.9, .3], [.1, .3]], "t0": 0, "t1": 1}]
++    (modalworld.tmp / "script.json").write_text(json.dumps(modalworld.script))
++    SF._store(None, "script", str(modalworld.tmp), ["script.json"])
++    r = SJ.cloud("SC1", NOW)
++    assert r["made"] == 1 and r["failed"] == [1] and modalworld.kept_segs() == ["pscene000"]
++    assert SJ.done("SC1", NOW) is False and modalworld.sent == [("stage.yml", {"film": "SC1", "road": "machines"})]
++
++
++# 4
++def test_the_ground_shadow_of_a_runner_stays_on_the_ground(tmp_path):
++    man, place = _man(tmp_path), _flat(tmp_path, "yard.png", (200, 200, 200), 480, 270)
++    for size in (.6, .85):      # a whole runner and a large one
++        poses = [{"pic": man, "t": i / 11, "to": [.3, .85], "size": size, "foot": [.5, .95]} for i in range(4)]
++        lay = {"near": .5, "seat": "ground", "poses": poses,
++               "stride": {"fps": 11, "step": [.01, 0], "start": [.3, .85], "bob": [round(b * size, 6) for b in (0.0, 0.02, 0.008, -0.035)]}}
++        P = PS.film([{"pic": place, "near": 0}, lay], secs=1.0, camera={"push": [1, 1]}, w=480, h=270, fps=30)
++        L = PL.stage(P, "")
++        assert L[1]._seat and L[1]._seat["kind"] == "ground", size
++        ys = []
++        for n in range(30):
++            out = SE.before(np.full((270, 480, 3), 200, np.float32), L[1], P, n / 30, 480, 270, 1.0, [.5, .5], np.zeros(2))
++            dark = 200 - out[..., 0]
++            ys.append(float((dark * np.arange(270)[:, None]).sum() / dark.sum()))
++        assert max(ys) - min(ys) < 1.5, (size, min(ys), max(ys))
++
++
++# 5
++def test_the_close_painting_opens_and_never_swaps_the_picture_in_one_frame(tmp_path):
++    place = _flat(tmp_path, "p.png", (90, 90, 90), 480, 270)
++    P, L = _shot(place, _force("at us", say=False), 480, 270)
++    frames = [PL.draw(P, L, n).astype(np.int16) for n in range(44, 76)]      # the close painting comes at 0.87 s
++    steps = [float((np.abs(b - a).max(2) > 40).mean()) for a, b in zip(frames, frames[1:])]
++    assert max(steps) < .30, max(steps)
++    last = frames[-1]
++    assert float(((last[..., 0] > 100) & (last[..., 2] > 100) & (last[..., 1] < 90)).mean()) > .3      # and it is there at the end
++
++
++# 6
++def test_the_force_does_not_vanish_in_one_frame_when_it_hits(tmp_path):
++    place = _flat(tmp_path, "p.png", (90, 90, 90), 480, 270)
++    P, L = _shot(place, _force("hit", say=False), 480, 270)
++    red = []
++    for n in range(66, 96):
++        f = PL.draw(P, L, n).astype(int)
++        red.append(int(((f[..., 2] > 120) & (f[..., 1] < 70) & (f[..., 0] < 70)).sum()))
++    at_hit = red[72 - 66]
++    assert at_hit > 2000 and max(a - b for a, b in zip(red, red[1:])) < .4 * at_hit, red
++    assert red[-1] < .1 * at_hit      # and it is gone soon after
++
++
++# 7
++def test_a_mirrored_figure_keeps_its_rim_on_the_side_of_the_light(tmp_path):
++    man = _man(tmp_path)
++    half = np.full((270, 480, 3), (40, 40, 50), np.uint8); half[:, 240:] = (220, 215, 200)
++    place = _save(tmp_path / "half.png", half)
++    for flip in (0, 1):
++        pose = {"pic": man, "t": 0, "to": [.5, .85], "size": .6, **({"flip": 1} if flip else {})}
++        P = PS.film([{"pic": place, "near": 0}, {"near": .5, "seat": "ground", "poses": [pose, dict(pose, t=5)]}], secs=1.0, camera={"push": [1, 1]}, w=480, h=270, fps=30)
++        L = PL.stage(P, "")
++        assert L[1]._seat_light["bright_side"] == "right"
++        sub = L[1].P[0]["layer"]
++        k = sub.h / 600.0
++        rows = slice(int(220 * k), int(370 * k))      # the body, in the painting's own pixels
++        lum, body = sub.rgb.mean(2)[rows, :], sub.a[rows, :] > .5
++        xs = np.nonzero(body.any(axis=0))[0]
++        rim = max(2, int(10 * k))
++        left = lum[:, xs[0]:xs[0] + rim][body[:, xs[0]:xs[0] + rim]].mean()
++        right = lum[:, xs[-1] - rim + 1:xs[-1] + 1][body[:, xs[-1] - rim + 1:xs[-1] + 1]].mean()
++        lit_on_screen = left - right if flip else right - left      # flipped, the painting's left is the screen's right
++        assert lit_on_screen > 3, (flip, left, right)
++
++
++# 8
++def test_the_force_pictures_of_a_drawn_shot_are_let_go(tmp_path):
++    place = _flat(tmp_path, "p.png", (90, 90, 90), 160, 90)
++    held = []
++    for _ in range(5):
++        P, L = _shot(place, _force("stay"), 160, 90, secs=1.0, fps=10)
++        PL.draw(P, L, 8)
++        held.append((len(PB.PICS), len(PB.CACHE)))
++    assert held[-1] == held[0], held
++
++
++# 9
++def test_the_shouted_word_does_not_tremble(tmp_path):
++    word = np.zeros((100, 120, 4), np.uint8); word[5:95, 5:115] = (255, 255, 255, 255)
++    q = {"path": [[.3, .5, .12], [.5, .5, .12]], "go": [[0, 0], [.5, 1]], "no": word, "noon": [0, 20]}
++    hs = []
++    for n in range(60, 660):      # ten seconds after the word has landed
++        f = PB.answer(np.zeros((360, 640, 3), np.float32), q, n / 60)
++        hs.append(float((f[:, 320, 1] > 128).sum()))      # the word's height in pixels, through its middle
++    turns, way, ref = 0, 0, hs[0]
++    for h in hs[1:]:
++        if way >= 0 and h < ref - 1.5: turns, way, ref = turns + (way > 0), -1, h
++        elif way <= 0 and h > ref + 1.5: turns, way, ref = turns + (way < 0), 1, h
++        elif (way > 0 and h > ref) or (way < 0 and h < ref): ref = h
++    assert turns <= 20, turns      # back and forth at most once a second, over ten seconds
++
++
++# 10
++def test_the_foam_of_a_still_figure_stays_where_the_leg_is(tmp_path):
++    man, place = _man(tmp_path), _flat(tmp_path, "sea.png", (130, 90, 40), 480, 270)
++    P = PS.film([{"pic": place, "near": 0}, {"pic": man, "near": .5, "size": .2, "seat": "water"}], secs=4.0, camera={"push": [1, 1]}, w=480, h=270, fps=60)
++    L = PL.stage(P, "")
++    seat = L[1]._seat
++    ws = dict(next(iter(seat["water"].values())))
++    ws["legs"] = ws["legs"][:1]
++    fn, _sub, _s = SE._layer_pt_fn(L[1], P, 0, 480, 270, .2, [.5, .5], np.zeros(2))
++    card = np.zeros((60, 60, 4), np.float32); card[10:50, 10:50] = (255, 255, 255, 1)      # one still picture of the collar: only its placing is measured
++    xs = []
++    for n in range(240):
++        t = n / 60
++        seat["collars"][(0, id(ws))] = (int(t * 12), card)
++        out = np.zeros((270, 480, 3), np.float32)
++        SE._foam(out, seat, ws, fn, t, 480, 270, "back"); SE._foam(out, seat, ws, fn, t, 480, 270, "front")
++        m = out[..., 0]
++        xs.append(float((m * np.arange(480)[None, :]).sum() / m.sum()))
++    step = float(np.abs(np.diff(xs)).max())
++    assert step < .2 and max(xs) - min(xs) < .25, (step, min(xs), max(xs))      # rounded to whole pixels it jumped half a pixel, back and forth
+diff --git a/whatifs/paintband.py b/whatifs/paintband.py
+index c45aa055..967673eb 100644
+--- a/whatifs/paintband.py
++++ b/whatifs/paintband.py
+@@ -103,7 +103,7 @@ def front(im, q, t):
+     s = np.clip(r / .62, 0, 1)[..., None]; L[..., :3] *= .25 + .75 * s; al = np.maximum(al, np.clip((.55 - r) * 8, 0, 1)[..., None])
+     if _has(q.get("close")):                                                                  # its inside is a painting of its own, it opens towards us as it comes
+         K = pic(q["close"]); kh, kw = K.shape[:2]; zo = .66 * R * (1 + .10 * math.sin(2.1 * t)); mx = (.5 + X / (2 * zo) * kh / kw * 1.0) * kw; my = (.5 + Y / (2 * zo)) * kh; I = cv2.remap(K, mx.astype(F), my.astype(F), cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT); nz = .5 + .5 * np.sin(7 * a + 5 * r - 3 * t) * np.sin(4 * a - 2.2 * t)
+-        fl = .55 + .45 * flick(np.zeros(1), t, q.get("seed", 5))[0]; j = np.clip((.74 + .16 * (nz - .5) - r) * 9, 0, 1)[..., None]; L[..., :3] = L[..., :3] * (1 - j) + I[..., :3] * j * F([1, .3 + .7 * fl, .1 + .9 * fl]); al = np.maximum(al, j); L[..., :3] = np.minimum(L[..., :3], 255 * al)
++        fl = .55 + .45 * flick(np.zeros(1), t, q.get("seed", 5))[0]; o = q.get("open", 1.0); j = (np.clip((.74 + .16 * (nz - .5) - r) * 9, 0, 1) * (np.clip((o * (float(r.max()) + .15) - r) * 9, 0, 1) if o < 1 else 1.0))[..., None]; L[..., :3] = L[..., :3] * (1 - j) + I[..., :3] * j * F([1, .3 + .7 * fl, .1 + .9 * fl]); al = np.maximum(al, j); L[..., :3] = np.minimum(L[..., :3], 255 * al)
+     hal = np.clip(1.5 - r, 0, .6)[..., None]; out = im.astype(F) * (1 - .6 * hal) * (1 - al) + L[..., :3]
+     W = (np.stack([np.linspace(c[0] - R, c[0] + R, 60), np.full(60, c[1])], 1).astype(F), np.full(60, R, F), np.tile(F([[1, 0]]), (60, 1)), np.linspace(0, 2, 60).astype(F)); B = bolts(W, 0, 2, t, q.get("seed", 5), h, w) if q.get("bolts", 1) else None
+     if B is not None:
+@@ -139,7 +139,7 @@ def said(im, q, t):
+         l = np.clip((im.max(2) * .5 + im.mean(2) * .5) / 255 * 1.12 * q.get('lum', 1.0) + .06, 0, 1); b = np.dstack([np.interp(l, RAMP[0], RAMP[1][:, i]) for i in range(3)]); m = (m * e * q.get('mix', .9))[..., None]; im = im * (1 - m) + b * m
+     if q.get("part") == "glow": return im.clip(0, 255)
+     k = dict(q, say=0); k["go"] = q["go"]; L = q.get("long", .55); d = t1 - t0; k["tail"] = [[t0, 0], [t0 + d * L, .001], [t1, q.get('from', .25)], [t1 + .20, .6]]; k.setdefault("dark", .15); k.setdefault("hl", 1.7); k["bolts"] = 0; k["scraps"] = []
+-    if t < t1 + .05: im = band(im, k, t)
++    if t < t1 + .15: fade_band = min(1.0, (t1 + .15 - t) / .15); im = im + (band(im.copy(), k, t) - im) * fade_band
+     W = way(q["path"], w, h); C, Z, D, U = W; N = len(C) - 1; b = float(np.interp(t, *zip(*q["go"]))); lag = q.get("lag", .16); i = max(0, b - lag * min(1, b * 3)) * N; at = [float(np.interp(i, np.arange(N + 1), v)) for v in (C[:, 0], C[:, 1], Z)]; O = pic(q["say"]); age = t - t0; out = t - t1
+     pop = np.interp(age, [0, .07, .12, .18], [.35, 1.16, .97, 1.0]) if out < 0 else 1 + q.get('grow', .22) * min(1, out / .10); fade = 1 if out < q.get('stay', .16) else max(0, 1 - (out - q.get('stay', .16)) / q.get('melt', .12)); hh = at[2] * q.get("big", 1.0) * pop
+     if 0 <= out < .6:                                                                   # where it hits, the wave bursts into splinters of itself
+@@ -150,6 +150,7 @@ def said(im, q, t):
+             M = cv2.getRotationMatrix2D((B.shape[1] / 2, B.shape[0] / 2), -math.degrees(a) - 40, sc); rr = int(sc * max(B.shape[:2]) * .8 + 3); X0, X1, Y0, Y1 = max(0, int(x) - rr), min(w, int(x) + rr), max(0, int(y) - rr), min(h, int(y) + rr)
+             if X1 - X0 < 2 or Y1 - Y0 < 2: continue
+             M[:, 2] += [x - B.shape[1] / 2 - X0, y - B.shape[0] / 2 - Y0]; l = cv2.warpAffine(B, M, (X1 - X0, Y1 - Y0), flags=cv2.INTER_AREA); im[Y0:Y1, X0:X1] = im[Y0:Y1, X0:X1] * (1 - l[..., 3:] / 255) + l[..., :3]
++    hh = min(hh, .96 * w * O.shape[0] / O.shape[1])      # never wider than the picture: a cut word cannot be read
+     if fade > 0 and hh > 4:
+         sc = hh / O.shape[0]; O2 = cv2.resize(O, (max(2, int(O.shape[1] * sc)), max(2, int(hh))), interpolation=cv2.INTER_AREA if sc < 1 else cv2.INTER_LINEAR); a = q.get("lean", 0) + (2.2 * math.sin(38 * age) * max(0, 1 - age / .2)); oh, ow = O2.shape[:2]; pw = int(abs(math.sin(math.radians(a))) * oh + 6); ph = int(abs(math.sin(math.radians(a))) * ow + 6); O2 = np.pad(O2, ((ph, ph), (pw, pw), (0, 0))); oh, ow = O2.shape[:2]
+         O2 = cv2.warpAffine(O2, cv2.getRotationMatrix2D((ow / 2, oh / 2), a, 1), (ow, oh)); x0 = float(np.clip(at[0] + q.get("off", [0, 0])[0] * w, ow * .5 - pw, w - ow * .5 + pw)) - ow / 2; y0 = float(np.clip(at[1] + q.get("off", [0, 0])[1] * h, oh * .5 - ph, h - oh * .5 + ph)) - oh / 2
+@@ -164,8 +165,8 @@ def answer(im, q, t):
+     no = the letters, nobig = their height in half widths of the storm, nolag = how far behind the head (part of the way), noon = [first second, last second] they are seen."""
+     h, w = im.shape[:2]; C, Z, D, U = way(q["path"], w, h); N = len(C) - 1; b = float(np.interp(t, *zip(*q["go"]))) if q.get("go") else 1; on = q.get("noon") or [-9, 99]; t0 = q["go"][0][0] if q.get("go") else 0
+     if b <= 0 or t < max(t0, on[0]) or t > on[1]: return im
+-    i = max(0, b - q.get("nolag", .10)) * N if not q.get("ball") else b * N; x, y, z = [float(np.interp(i, np.arange(N + 1), v)) for v in (C[:, 0], C[:, 1], Z)]; age = t - max(t0, on[0]); hh = min(z * q.get("nobig", 1.25), q.get("nomax", .84) * h) * (1 + .03 * math.sin(13 * t)) * float(np.interp(age, [0, .08, .14, .2], [.5, 1.12, .97, 1]))
+-    out = np.clip((on[1] - t) / .10, 0, 1); O = pic(q["no"]); sc = hh / O.shape[0]
++    i = max(0, b - q.get("nolag", .10)) * N if not q.get("ball") else b * N; x, y, z = [float(np.interp(i, np.arange(N + 1), v)) for v in (C[:, 0], C[:, 1], Z)]; age = t - max(t0, on[0]); hh = min(z * q.get("nobig", 1.25), q.get("nomax", .84) * h) * (1 + .03 * math.sin(2 * math.pi * .6 * t)) * float(np.interp(age, [0, .08, .14, .2], [.5, 1.12, .97, 1]))
++    out = np.clip((on[1] - t) / .10, 0, 1); O = pic(q["no"]); hh = min(hh, .96 * w * O.shape[0] / O.shape[1]); sc = hh / O.shape[0]
+     if hh < 5: return im
+     ow = O.shape[1] * sc; x = float(np.clip(x, .5 * ow, w - .5 * ow)) if q.get("ball") and ow < w else x; y = float(np.clip(y, .5 * hh, h - .5 * hh)) if hh < h else h / 2; M = cv2.getRotationMatrix2D((O.shape[1] / 2, O.shape[0] / 2), q.get("nolean", 0) + 1.6 * math.sin(29 * age) * max(0, 1 - age / .4), sc); M[:, 2] += [x - O.shape[1] / 2, y - O.shape[0] / 2]
+     k = max(1, int(.5 / sc)) if sc < .5 else 1; P = cv2.resize(O, None, fx=1 / k, fy=1 / k, interpolation=cv2.INTER_AREA) if k > 1 else O; M[:, :2] *= k; l = cv2.warpAffine(P, F(M), (w, h), flags=cv2.INTER_LINEAR) * out; al = l[..., 3:] / 255
+diff --git a/whatifs/paintfilm.py b/whatifs/paintfilm.py
+index bf8618a3..b4b4bf9f 100644
+--- a/whatifs/paintfilm.py
++++ b/whatifs/paintfilm.py
+@@ -1661,7 +1661,12 @@ def _draw_with_fallback(seg, dest, wd, script, v, voice):
+         try:
+             _draw_segment(dict(seg, plan=_safe_segment_plan(seg, script, v, wd)), dest, wd, voice)
+         except Exception:
+-            _draw_segment(dict(seg, plan=_safe_segment_plan(seg, script, v, wd, stand=False)), dest, wd, voice)
++            try:
++                _draw_segment(dict(seg, plan=_safe_segment_plan(seg, script, v, wd, stand=False)), dest, wd, voice)
++            except Exception:      # a fault still there: a bare sky, which needs no picture, in the shape of its neighbours
++                from whatifs import paintshot as PS
++                own = seg.get("plan") or {}
++                _draw_segment(dict(seg, plan=PS.film([PS.piece("sky")], secs=float(own.get("secs") or 2.0), camera={"push": [1.02, 1.08]}, w=int(own.get("w") or 1920), h=int(own.get("h") or 1080), fps=int(seg.get("fps") or 30))), dest, wd, voice)
+         return scrub(e)[:140] or type(e).__name__
+     return ""
+ 
+diff --git a/whatifs/paintlive.py b/whatifs/paintlive.py
+index 2677d0eb..a9de67f5 100644
+--- a/whatifs/paintlive.py
++++ b/whatifs/paintlive.py
+@@ -353,8 +353,10 @@ class Force:
+              "go": go, "tail": [[self.start, 0.0]], "scraps": self._scraps, "n": 1,
+              "seed": self.seed, "flow": 2.0 * self.speed, "breath": (self.amp, self.hz), "dark": .42, "bolts": 1}
+         if end == "at us":
++            near_s = self.start + (self.hit - self.start) * 2 / 3
+             q.update({"ball": 1, "tex": self.raw["front"], "head": None, "lit": None,
+-                      "close": self.close if (self.close is not None and t >= self.start + (self.hit - self.start) * 2 / 3) else None})
++                      "close": self.close if (self.close is not None and t >= near_s) else None,
++                      "open": float(smooth((t - near_s) / min(.3, (self.hit - self.start) / 3)))})
+             if self.say and self.word is not None:
+                 q["no"] = self.word; q["noon"] = [self.start, self.hit + .18]; q["ball"] = 1; q["nobig"] = 1.25
+             return PB.band(out, q, t)
+@@ -424,6 +426,7 @@ def stage(P, folder, _fine=None):
+     if _fine is None and _cam_keys(P.get("cam")):
+         z = cam_zf(P.get("cam")); w, h = int(round(P["w"] * z)), int(round(P["h"] * z))
+     else: w, h = P["w"], P["h"]
++    if _fine is None: PB.CACHE.clear(); PB.PICS.clear()      # the pictures of the shot drawn before are let go: a force held about 70 MB a segment
+     layers = [layer(x, folder, w, h) for x in P["layers"]]
+     from whatifs import paintseat as _PS
+     _PS.prepare(P, layers, w, h)
+diff --git a/whatifs/paintseat.py b/whatifs/paintseat.py
+index d520418b..93f6e123 100644
+--- a/whatifs/paintseat.py
++++ b/whatifs/paintseat.py
+@@ -78,19 +78,27 @@ def _layer_pt_fn(L, P, t, w, h, k, at, o):
+     return fn, L, None
+ 
+ 
+-def _box_in_frame(L, P, t, w, h):
++def _bob(L, s, k):
++    """A runner's bob lifts the body, never the ground under it: how many frame pixels it has moved the feet."""
++    meta = getattr(L, "stride", None)
++    bob = meta.get("bob") if isinstance(meta, dict) else None
++    return float(bob[s.pose]) * L.h * k if bob and s is not None and s.pose < len(bob) else 0.0
++
++
++def _box_in_frame(L, P, t, w, h, level=False):
+     """Return (x0, y0, x1, y1) of L's visible alpha box in frame pixels at time t, or None."""
+     z, at, sl = _cam_at_t(P, t, w, h)
+     near = L.L.get("near", 0)
+     k = (1.0 + (z - 1.0) * (0.45 + near)) * L.L.get("size", 1.0)
+-    fn, sub, _s = _layer_pt_fn(L, P, t, w, h, k, at, sl * (near - 0.3) * w)
++    fn, sub, s = _layer_pt_fn(L, P, t, w, h, k, at, sl * (near - 0.3) * w)
+     if sub.abox is None:
+         return None
+     y0, y1 = sub.abox[0].start, sub.abox[0].stop - 1
+     x0, x1 = sub.abox[1].start, sub.abox[1].stop - 1
+     pts = [fn(x, y) for x in (x0, x1) for y in (y0, y1)]
+     xs = [p[0] for p in pts]; ys = [p[1] for p in pts]
+-    return min(xs), min(ys), max(xs), max(ys)
++    lift = _bob(L, s, k) if level else 0.0
++    return min(xs), min(ys) - lift, max(xs), max(ys) - lift
+ 
+ 
+ def _sample_place(layers, P, w, h):
+@@ -315,7 +323,7 @@ def _seat_kind(L, layers, P, w, h):
+     ts = np.linspace(t0, t1, 7) if t1 > t0 else [t0]
+     bots = []
+     for ts_i in ts:
+-        b = _box_in_frame(L, P, float(ts_i), w, h)
++        b = _box_in_frame(L, P, float(ts_i), w, h, level=True)
+         if b is None:
+             continue
+         bots.append(b[3])
+@@ -403,8 +411,9 @@ def prepare(P, layers, w, h):
+             info = _measure_light(place_im, scale, box, subs[0], w, h)
+             if info is None:
+                 continue
+-            for sub in subs:
+-                _apply_light(sub, info)
++            for i, sub in enumerate(subs):
++                flip = hasattr(L, "P") and L.P[i].get("flip")      # its painting is mirrored on screen: the rim goes on the painting's other side
++                _apply_light(sub, dict(info, bright_side={"left": "right", "right": "left"}.get(info["bright_side"])) if flip else info)
+             L._seat_light = info
+ 
+             kind = _seat_kind(L, layers, P, w, h)
+@@ -510,9 +519,12 @@ def _foam(out, seat, ws, fn, t, w, h, half):
+         got = seat["collars"].get(key)
+         if got is None or got[0] != step:
+             got = seat["collars"][key] = (step, _collar(seat, i, rx, ry, step / 12.0))
+-        fw, fh = max(2, int(round(rx * 4.2))), max(2, int(round(ry * 4.2)))
+-        fx0, fy0 = int(round(pc[0] - fw / 2)), int(round(pc[1] - fh / 2))
+-        big = cv2.resize(got[1], (fw, fh), interpolation=cv2.INTER_LINEAR)
++        sw, sh = rx * 4.2, ry * 4.2
++        left, top = pc[0] - sw / 2, pc[1] - sh / 2
++        fx0, fy0 = int(math.floor(left)), int(math.floor(top))
++        fw, fh = int(math.ceil(left + sw)) - fx0, int(math.ceil(top + sh)) - fy0
++        kx, ky = sw / got[1].shape[1], sh / got[1].shape[0]      # placed between pixels: rounded to whole ones the ring shook under a still leg
++        big = cv2.warpAffine(got[1], np.float32([[kx, 0, left - fx0 + 0.5 * kx - 0.5], [0, ky, top - fy0 + 0.5 * ky - 0.5]]), (fw, fh), flags=cv2.INTER_LINEAR)
+         lo, hi = (fy0, fy0 + fh // 2) if half == "back" else (fy0 + fh // 2, fy0 + fh)
+         x0, x1 = max(0, fx0), min(w, fx0 + fw)
+         y0, y1 = max(0, lo), min(h, hi)
+@@ -543,7 +555,9 @@ def before(out, L, P, t, w, h, k, at, o):
+         lean = 0.25 * ew if seat["bright_side"] == "left" else (-0.25 * ew if seat["bright_side"] == "right" else 0.0)
+         feet = [(fn(a, y), fn(b, y), fn(0.5 * (a + b), y)) for a, b, y in soles]
+         pc = fn(fcx, sum(y for _a, _b, y in soles) / len(soles))      # between the feet, so the shade reaches the higher one too
+-        cx, cy = pc[0] + lean, pc[1] + ry * 0.12
++        bob = _bob(L, s, k)
++        feet = [(q0, q1, (qc[0], qc[1] - bob)) for q0, q1, qc in feet]
++        cx, cy = pc[0] + lean, pc[1] - bob + ry * 0.12
+         marks = [(cx, cy, rx, ry, 0.25, 0.62)]      # (x, y, half width, half height, hard part, strength): the soft ellipse, then a line under each sole
+         for q0, q1, qc in feet:
+             r = max(4.0, 0.56 * math.hypot(q1[0] - q0[0], q1[1] - q0[1]))
+diff --git a/whatifs/stagejob.py b/whatifs/stagejob.py
+index cdc2e11f..42bea862 100644
+--- a/whatifs/stagejob.py
++++ b/whatifs/stagejob.py
+@@ -222,6 +222,7 @@ def _cloud_paint(film, now, p, wd, rows, clock, script):
+         plan["contact"] = bool(S("PAINT_CONTACT_ON", bool))      # their machine has no core.py: the cell travels in the plan (paintseat.prepare)
+         try: PS.check(plan)
+         except Exception: bare[k] = "its plan would not stand"; continue
++        if plan.get("letters") or any(isinstance(x, dict) and "force" in x for x in plan.get("layers") or []): bare[k] = "its letters or its force are drawn on our own machines"; continue
+         pics, bad = {}, None
+         for rel in PF._pics_of(plan):
+             fp = os.path.join(wd, rel)
+@@ -234,8 +235,9 @@ def _cloud_paint(film, now, p, wd, rows, clock, script):
+         shapes[k] = (int(plan.get("w") or 1920), int(plan.get("h") or 1080), int(seg["frames"]))
+     jobs.sort(key=lambda j: -j["frames"])      # longest first, as on the machines
+     for k, rel in bare.items(): log(f"stage: {film}: segment {k} is left to the machines: {rel}", "WARN", film)
++    if any(x.startswith("its letters") for x in bare.values()): p.update(no_modal=int(p.get("rounds") or 0)); _keep(p)      # the next start is GitHub's: asked again, Modal would spend a start on saying no
+     def no(why): p.update(no_modal=int(p.get("rounds") or 0)); _keep(p); log(f"stage: {film}: Modal draws nothing ({why}); GitHub's machines are asked", "WARN", film); return {"ok": False, "why": why, "made": 0, "failed": all_left}
+-    if not jobs: return no("a painted picture is missing")
++    if not jobs: return no("its segments are drawn on our own machines" if any(v.startswith("its letters") for v in bare.values()) else "a painted picture is missing")
+     if not (all(os.environ.get(k) for k in FM.KEYS) and FM._py()): return no("key")
+     room = min(FM.credit_left(), CP.USD_MOST); need = CP.film_usd(jobs)
+     if room < need * 1.1: return no("credit")

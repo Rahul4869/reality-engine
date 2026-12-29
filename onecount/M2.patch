@@ -1,0 +1,450 @@
+diff --git a/tests/test_crowd_twice_29dec.py b/tests/test_crowd_twice_29dec.py
+new file mode 100644
+index 00000000..7d6248b0
+--- /dev/null
++++ b/tests/test_crowd_twice_29dec.py
+@@ -0,0 +1,224 @@
++"""A crowd is one painting, and nobody is shown twice the same way: both are said in the order, checked in the plan, asked about once more and then a note. No key, no net."""
++import copy
++
++import pytest
++
++from whatifs import comicwrite as CW, paintplan as PP
++from tests.test_paintplan2_28dec import CLOCK, GOOD, GOOD_CLOCK_SHOTS, LINES, TIMES, FakeAsk, _purse, _sheets
++
++CROWD, TWICE = "one figure copied", "shown the same way"
++WAY_CROWD = ("painted WHOLE", "moment field", "place field with the crowd in it", "every face in the front row different", "no pattern")
++WAY_TWICE = "from the front, from above, from below, or close on the face"
++
++
++def _f(name, text, of="hero", kind="figure", **kw):
++    return {"id": f"{kind}_{of}", "kind": kind, "of": of, **kw, "fields": [{"name": name, "text": text}]}
++
++
++SHEETS = [
++    {"id": "fig_hero", "kind": "figure", "of": "hero", "fields": [
++        {"name": "hero_back", "text": "hero seen from behind, arms spread, cloak and hair flying"},
++        {"name": "hero_front", "text": "hero seen straight from the front, near hand huge"},
++        {"name": "hero_stand", "text": "hero standing tall, coat torn and flying"}]},
++    _f("soldier", "one soldier holding a spear", of="soldier"),
++    {"id": "stride_hero", "kind": "move", "stride": True, "of": "hero", "fields": [{"name": f"step{i}", "text": "one stride"} for i in range(1, 5)]},
++    _f("face_hero", "hero face close, mouth open", kind="faces"),
++    _f("yard", "the yard", of="yard", kind="place"),
++]
++
++
++def _rows(*seen):
++    return [{"n": i + 1, "who": "", "place": "yard", "say": "So it goes.", "seen": s} for i, s in enumerate(seen)]
++
++
++def _shot(n, *layers, **kw):
++    return {"n": n, "secs": 2, "layers": [{"place": "yard"}, *layers], "camera": "push", "words": "", "hits": [], **kw}
++
++
++def _fly(field="hero_back", size="small"):
++    return {"alive": field, "from": [0.1, 0.6], "to": [0.9, 0.3], "size": size}
++
++
++def _found(shots, rows, word):
++    return [f for f in PP.shot_faults(shots, rows, SHEETS) if word in f]
++
++
++# ---------------------------------------------------------------- a crowd is never one figure copied
++
++def _copies(n):
++    return [{"alive": "soldier", "size": "small", "at": "centre"} for _ in range(n)]
++
++
++def test_one_field_four_times_in_a_view_is_a_fault_with_the_way_out(setting):
++    setting("PAINTED_ON", "TRUE")
++    F = _found([_shot(1, *_copies(4))], _rows("an army at the wall"), CROWD)
++    assert len(F) == 1 and F[0].startswith("shot 1:") and "'soldier'" in F[0] and all(w in F[0] for w in WAY_CROWD), F
++    assert PP.taste(F[0])
++
++
++def test_copies_count_once_as_a_crowded_picture_but_other_crowding_stays(setting):
++    setting("PAINTED_ON", "TRUE")
++    assert not _found([_shot(1, *_copies(6))], _rows("an army"), "a crowded picture")      # else the older law would swap the painted shot for a safe one
++    others = [{"alive": f, "size": "small"} for f in ("hero_back", "hero_front", "hero_stand")]
++    assert _found([_shot(1, *_copies(4), *others)], _rows("an army and a hero"), "a crowded picture")
++
++
++def test_three_times_is_no_fault_and_poses_over_time_are_no_copies(setting):
++    setting("PAINTED_ON", "TRUE")
++    assert not _found([_shot(1, *_copies(3))], _rows("three soldiers"), CROWD)
++    poses = {"poses": ["hero_back", "hero_front", "hero_back", "hero_front", "hero_back", "hero_front", "hero_back"], "when": [0, .2, .4, .6, .8, 1, 1.2]}
++    assert not _found([_shot(1, poses)], _rows("hero turns"), CROWD)
++
++
++def test_copies_in_a_cut_and_copied_runners_are_found(setting):
++    setting("PAINTED_ON", "TRUE")
++    cuts = [{"secs": 1, "layers": [{"place": "yard"}, *_copies(1)], "camera": "push", "size": "whole"},
++            {"secs": 1, "layers": [{"place": "yard"}, *_copies(5)], "camera": "still", "size": "small"}]
++    F = _found([_shot(1, *_copies(1), cuts=cuts)], _rows("an army"), CROWD)
++    assert len(F) == 1 and "cut 2:" in F[0] and "5 times" in F[0], F
++    runners = [{"stride": "stride_hero", "from": [.1, .9], "to": [.8, .9], "size": "small"} for _ in range(4)]
++    assert _found([_shot(1, *runners)], _rows("they run"), CROWD)
++
++
++# ---------------------------------------------------------------- nobody is shown twice the same way
++
++def _three(a, b):
++    """Two shots with another one between them: the neighbour check cannot see them."""
++    return [_shot(1, a), _shot(2, {"face": "face_hero", "speaks": False}), _shot(3, b)]
++
++
++def test_the_same_flying_picture_far_apart_is_a_fault_with_the_way_out(setting):
++    setting("PAINTED_ON", "TRUE")
++    F = _found(_three(_fly(), _fly(size=0.6)), _rows("hero over the town", "hero face", "hero over the sea"), TWICE)
++    assert len(F) == 1 and F[0].startswith("shot 3:") and "shot 1" in F[0] and "'hero_back'" in F[0] and "in the air" in F[0] and WAY_TWICE in F[0], F
++    assert PP.taste(F[0])
++
++
++@pytest.mark.parametrize("seen", ["hero flies over the town", "the hero is falling past the roofs", "you fly over the town", "hero takes off and flies", "hero high in the air"])
++def test_flight_told_by_the_script_counts_though_the_figure_stands(setting, seen):
++    setting("PAINTED_ON", "TRUE")
++    a = {"alive": "hero_back", "size": "whole", "at": "centre"}
++    assert _found(_three(a, dict(a)), _rows(seen, "hero face", seen), TWICE)
++
++
++def test_running_counts_as_a_stride_and_as_a_figure(setting):
++    setting("PAINTED_ON", "TRUE")
++    stride = {"stride": "stride_hero", "from": [.1, .9], "to": [.8, .9], "size": "whole", "pace": "run"}
++    F = _found(_three(stride, dict(stride)), _rows("a street", "hero face", "a street"), TWICE)
++    assert F and "running" in F[0], F
++    assert not _found(_three(dict(stride, pace="walk"), dict(stride, pace="walk")), _rows("a street", "hero face", "a street"), TWICE)
++    a = {"alive": "hero_front", "size": "whole", "at": "centre"}
++    assert _found(_three(a, dict(a)), _rows("hero runs", "hero face", "hero runs"), TWICE)
++
++
++def test_another_picture_or_the_face_or_standing_is_no_fault(setting):
++    setting("PAINTED_ON", "TRUE")
++    flies = _rows("hero flies", "hero face", "hero flies")
++    assert not _found(_three(_fly(), _fly("hero_front")), flies, TWICE)      # another painted view
++    assert not _found(_three(_fly(), _fly(size="face")), flies, TWICE)       # close on him
++    stand = {"alive": "hero_stand", "size": "whole", "at": "centre"}           # his coat flies, he does not
++    assert not _found(_three(stand, dict(stand)), _rows("hero waits", "hero face", "snow falls and birds fly"), TWICE)
++
++
++def test_the_whole_film_is_looked_over_across_the_parts_of_the_clock(setting):
++    setting("PAINTED_ON", "TRUE")
++    rows = _rows("hero flies", "hero flies")
++    first = dict(_shot(1, _fly()), lines=[1], t0=0.0, t1=2.0)
++    later = dict(_shot(2, _fly()), lines=[2], t0=2.0, t1=4.0)
++    times = [[0.0, 2.0], [2.0, 4.0]]
++    F = PP.clock_shot_faults([later], rows, times, SHEETS, interval=(2.0, 4.0), line_idxs=[1], n_start=2, prev_shot=first, with_look=False, before=[first])
++    assert [f for f in F if TWICE in f and f.startswith("shot 2:") and "shot 1" in f], F
++
++
++# ---------------------------------------------------------------- the order says both before the plan is made
++
++def test_the_orders_say_both_rules_and_what_the_moments_are_for(setting):
++    setting("PAINTED_ON", "TRUE")
++    for text in (PP.sheets_system(), PP.shots_system([]), PP._clock_system([])):
++        assert text.count("is never one figure copied") == 1 and text.count("never shown twice") == 1
++    assert "the strongest instants of a crowd or a giant" in PP.sheets_system() and "At most 2 such sheets" in PP.sheets_system()
++
++
++# ---------------------------------------------------------------- asked about once more, then a note; no new ask
++
++def _both_faults():
++    """The good clock reply with four lanterns of one painting in a view, and one flying picture used in two shots far apart."""
++    bad = copy.deepcopy(GOOD_CLOCK_SHOTS); by = {s["n"]: s for s in bad["shots"]}
++    for n in (4, 10): by[n]["layers"] = [by[n]["layers"][0], _fly("storm_stand", "whole")]      # two shots far apart whose lines nobody walks or runs in
++    c = by[14]
++    c["layers"] = c["layers"] + [{"thing": "lantern", "path": "fall"} for _ in range(4)]
++    return bad
++
++
++@pytest.mark.parametrize("bad, asks", [(False, 1), (True, 2)], ids=["clean", "both"])
++def test_the_ask_count_of_a_clean_walk_and_of_a_walk_with_both_faults(setting, bad, asks):
++    sheets, sheet_ask = _sheets(setting)
++    reply = _both_faults() if bad else GOOD_CLOCK_SHOTS
++    fake = FakeAsk(shots=[reply, reply, reply])      # the writer does not mend: a third ask would be taken too
++    got = PP.shots(LINES, sheets, CLOCK, _purse(), fake)
++    assert sheet_ask.n("paint_sheets") == 1 and fake.n("paint_shots") == asks
++    assert got and not any(s.get("safe") for s in got)      # a note: the painted shots stay as written
++    if bad:
++        assert CROWD in fake.calls[1]["prompt"] and TWICE in fake.calls[1]["prompt"]
++        left = PP.clock_shot_faults(got, LINES, TIMES, sheets)
++        assert any(CROWD in f for f in left) and any(TWICE in f for f in left) and all(PP.taste(f) for f in left), left
++
++
++@pytest.mark.parametrize("room, asks", [(True, 2), (False, 1)])
++def test_these_notes_alone_are_asked_again_only_from_spare_money(setting, room, asks):
++    sheets, _ = _sheets(setting)
++    reply = _both_faults()
++    faults = PP.clock_shot_faults(reply["shots"], LINES, TIMES, sheets)
++    only = [f for f in faults if CROWD in f or TWICE in f or "a crowded picture" in f or "same main field" in f]
++    assert faults == only, faults
++    for s in reply["shots"]:      # keep only what the two new laws say
++        s["layers"] = [l for l in s["layers"] if "thing" not in l]
++    faults = PP.clock_shot_faults(reply["shots"], LINES, TIMES, sheets)
++    assert faults and all(TWICE in f for f in faults), faults
++    purse = _purse(); purse.note_room = lambda: room
++    fake = FakeAsk(shots=[reply, reply])
++    got = PP.shots(LINES, sheets, CLOCK, purse, fake)
++    assert fake.n("paint_shots") == asks and got and not any(s.get("safe") for s in got)
++
++
++def test_a_later_part_is_told_what_an_earlier_part_showed(setting, monkeypatch):
++    sheets, _ = _sheets(setting); monkeypatch.setattr(PP, "PART_LINES", 1)
++    rows = [{"n": i, "who": "storm", "place": "shore", "say": "So it goes.", "seen": "storm flies over the shore"} for i in (1, 2)]
++    clock = [[0.0, 4.0], [4.0, 8.0]]      # each line too long to share a shot: one part each
++
++    def reply(n, size):
++        return {"shots": [{"n": n, "lines": [n], "t0": 4.0 * n - 4, "t1": 4.0 * n, "secs": 4.0, "camera": "push", "hits": [],
++                           "layers": [{"place": "shore_as"}, _fly("storm_stand", size)]}]}
++
++    fake = FakeAsk(shots=[reply(1, "whole"), reply(2, "whole"), reply(2, "whole")])
++    got = PP.shots(rows, sheets, clock, _purse(), fake)
++    assert fake.n("paint_shots") == 3 and TWICE in fake.calls[2]["prompt"] and "as in shot 1" in fake.calls[2]["prompt"]
++    assert len(got) == 2 and not any(s.get("safe") for s in got)
++
++
++def test_the_road_without_a_clock_asks_once_more_then_keeps_the_shots(setting):
++    setting("PAINTED_ON", "TRUE")
++    rows = _rows("hero flies", "hero face", "hero flies")
++    reply = {"shots": _three(_fly(), _fly())}
++    reply["shots"][1]["layers"] += [{"thing": "stone", "path": "fall"} for _ in range(4)]
++    reply["shots"][1]["camera"] = "still"      # three pushes in a row would be a fault of their own
++    sheets = SHEETS + [_f("stone", "one stone", of="props", kind="things")]
++    fake = FakeAsk(shots=[reply, reply, reply])
++    got = PP.shots(rows, sheets, _purse(), fake)
++    assert fake.n("paint_shots") == 2 and CROWD in fake.calls[1]["prompt"] and TWICE in fake.calls[1]["prompt"]
++    assert not any(s.get("safe") for s in got), got
++
++
++def test_money_that_refuses_the_second_ask_keeps_the_paid_shots(setting):
++    setting("PAINTED_ON", "TRUE")
++    rows = _rows("hero flies", "hero face", "hero flies")
++    reply = {"shots": _three(_fly(), _fly())}
++    calls = []
++
++    def ask(role, prompt, **kw):
++        calls.append(prompt)
++        if len(calls) > 1: raise CW.Held("money: no more")
++        return copy.deepcopy(reply)
++
++    got = PP.shots(rows, SHEETS, _purse(), ask)
++    assert len(calls) == 2 and len(got) == 3 and not any(s.get("safe") for s in got)
+diff --git a/whatifs/paintplan.py b/whatifs/paintplan.py
+index ee7c0967..71b29362 100644
+--- a/whatifs/paintplan.py
++++ b/whatifs/paintplan.py
+@@ -238,6 +238,19 @@ MOMENT_MAX_S = 1.8
+ MOMENT_ORDER = ('A moment field is a whole picture with its beings in it: show it as {"place": field} ALONE, no figure, face or thing over it, at most 1.8 s, with a camera and with the light, spray, sparks or lines the deed throws (piece), and with its hit; the views before and after it show the movement that leads there. Use every moment field at least once, at the instant it was painted for.')
+ 
+ 
++CROWD_MOST = 3      # one field in one view: more is a crowd of copies
++CROWD_NOTE, TWICE_NOTE = "one figure copied", "shown the same way"      # both are asked about once and are then a note
++CROWD_SHEETS_ORDER = "A crowd, army, flock or fleet is never one figure copied: paint it WHOLE (a moment field, or a place field with the crowd in it), every face in the front row different, no pattern. "
++TWICE_SHEETS_ORDER = "A being that flies or runs is never shown twice the same way: paint it from the front, from above, from below and close on the face. "
++CROWD_SHOTS_ORDER = "A crowd, army, flock or fleet is never one figure copied (one field at most three times a view): show it painted WHOLE (a moment field or a place field), every face in the front row different, no pattern. "
++TWICE_SHOTS_ORDER = "A being in the air or running is never shown twice with the same field, view and act: turn to the front, above, below, or close on the face. "
++_AIR_ACTS = r"(?:fly|flies|flying|flew|fall|falls|falling|fell|thrown|soars?|soaring|hovers?|hovering|leaps?|leaping|leapt|jumps?|jumping|dives?|diving|plunges?|plunging)"
++_RUN_ACTS = r"(?:run|runs|running|ran|flee|flees|fleeing|fled|chase|chases|chasing|charge|charges|charging|march|marches|marching|sprint|sprints|sprinting|gallops?|galloping)"
++_WALK_ACTS = r"(?:walk|walks|walking|walked)"
++_ALOFT = r"(?:airborne|in the air|in mid[- ]?air|mid[- ](?:air|leap|jump|flight)|in (?:full )?flight|off the ground)"
++_CLOSE_SIZES = ("waist", "chest", "face", "knees", "head", "close")
++
++
+ def _moments_max():
+     try: return max(0, int(S("PAINT_MOMENTS_MAX", int)))
+     except Exception: return 2
+@@ -827,7 +840,7 @@ def _master_notes(notes):
+ 
+ def sheets_system(notes=None, power_look=None, power=False):
+     mm = _moments_max()
+-    moment_kind = (f"place with moment true = FOUR WHOLE MOMENTS of the script in a 2 by 2 grid, each painted as one finished film picture: the beings stand IN the place and in its light, shoes on its ground, hands in its water, shadows and reflections true. Only for the strongest instants: the deed of the first seconds, the strike, the climax, a being that touches, rides, holds or faces something huge. Each field says who does what at its very peak, where the camera is, and what lies between the being and the viewer. beings = who is in them. At most {mm} such sheets; " if mm > 0 else "")
++    moment_kind = (f"place with moment true = FOUR WHOLE MOMENTS of the script in a 2 by 2 grid, each painted as one finished film picture: the beings stand IN the place and in its light, shoes on its ground, hands in its water, shadows and reflections true. Only for the strongest instants of a crowd or a giant: the deed of the first seconds, the strike, the climax, a being that touches, rides, holds or faces something huge. Each field says who does what at its very peak, where the camera is, and what lies between the being and the viewer. beings = who is in them. At most {mm} such sheets; " if mm > 0 else "")
+     moment_shape = ('"moment": "true only on a moment place sheet", "beings": ["up to three being names on a moment sheet"], ' if mm > 0 else "")
+     kinds = ("figure = ONE being, whole body, four tall fields in a row side by side (layout row), same being, same size of head, flat ground, nothing crossing its field, the figure fills nine tenths of the height (a being that flies, leaps, swims or lies: layout grid, four wide fields two by two, the figure fills nine tenths of the width). NO CATALOGUE POSES: one field at most rests, and even that one stands with weight and will; every other field is ONE DEED OF THIS SCRIPT AT ITS VERY PEAK, the instant of the hit, the leap, the shout, the fall: say where the weight is, what each arm and leg does far from the body, how the body bends, what hair and clothes do, what eyes and mouth do. Each field says its camera, and they differ: from low down, from the side, from above, or straight at us with the near hand or foot huge; "
+              "faces = ONE being, four film close-ups in a 2 by 2 grid (layout grid), head and shoulders filling the whole field: still, speaking (mouth open), and two feelings the script needs, each at its strongest, the whole face taking part, each from another camera (straight on, three quarters, from below, from above); "
+@@ -844,6 +857,7 @@ def sheets_system(notes=None, power_look=None, power=False):
+              "A being seen from behind in two shots or more gets a second figure sheet in a row (layout row) whose id says back and whose four fields are standing, arm raised, walking away, on one knee, seen from behind. "
+               "A back sheet keeps its own four poses. The look sentence says age, he or she (when the script does not say it, decide it once), build, hair, skin, each piece of clothing with its colour, and the one thing by which everybody knows this being at the size of a stamp; a being named after a force of nature IS made of it. It must be word for word the same on every sheet of one being, so exactly that it is the same in every sheet. "
+               f"{STRIDE_ORDER_LINE} "
++             + CROWD_SHEETS_ORDER + TWICE_SHEETS_ORDER +
+              "No field text may hold words of blood or wounds, name a known film, comic, game or person, or ask for writing in the picture.")
+     if cause_on():
+         kinds += (" Every non-ordinary being (a god, spirit, dragon, storm being, creature or the like) carries expects: 4 to 6 features it always has, the same list on every sheet of that being, in the sheet order. "
+@@ -1105,6 +1119,68 @@ def _whole_for(size, poses=False):
+     return False
+ 
+ 
++def _copies(layers):
++    """In how many layers of one view each painted picture stands (a stride sheet is one figure; poses over time are one layer)."""
++    return Counter(f for l in layers if isinstance(l, dict) for f in sorted(set(_layer_fields(l)) | ({l["stride"]} if isinstance(l.get("stride"), str) else set())))
++
++
++def _act_told(of, seen, field_text):
++    """"in the air", "running" or None, as the script's picture words or the painted field say it of this being (hair or snow that flies is not the being)."""
++    name = rf"(?:the\s+)?{re.escape(of)}" if of else r"(?!x)x"
++    start = rf"(?:^|[,.;:])\s*(?:(?:{name}|he|she|they|you)\s+)?(?:(?:is|are)\s+)?(?:\w+ly\s+)?"
++    named = rf"\b{name}\s+(?:(?:is|are)\s+|(?:\w+\s+){{0,3}}and\s+)?(?:\w+ly\s+)?"      # "hero flies", "hero takes off and flies"
++    for act, words in (("in the air", _AIR_ACTS), ("running", _RUN_ACTS), ("walking", _WALK_ACTS)):
++        pat = rf"(?:{start}|{named}){words}\b"
++        if act == "in the air": pat += rf"|\b{name}\b[^,.;]*?\b{_ALOFT}\b"
++        if re.search(pat, seen, re.I) or re.search(pat, field_text, re.I) or (act == "in the air" and re.search(rf"\b{_ALOFT}\b", field_text, re.I)): return act
++    return None
++
++
++def _shown_moving(v, rows, sheet_by, sheets_list):
++    """The beings of one view that are in the air or running: {(painted field, "close" or "whole", act): the being}."""
++    seen = ". ".join(str(x) for r in rows for k, x in r.items() if k not in ("n", "say", "text", "line", "who", "speaker", "words", "place", "size") and isinstance(x, str))
++    out = {}
++    for l in v.get("layers") or []:
++        if not isinstance(l, dict): continue
++        size = l.get("size", v.get("size"))
++        if isinstance(l.get("stride"), str):
++            sheet = _stride_sheet(sheets_list, sid=l["stride"])
++            if sheet is None or str(l.get("pace") or sheet.get("pace") or "run") == "walk": continue
++            shown = [(f"stride {l['stride']}", str(sheet.get("of") or ""), "running", size)]
++        else:
++            poses = l.get("poses") if isinstance(l.get("poses"), list) else []
++            shown = []
++            for i, f in enumerate([l.get("alive"), l.get("face"), *poses]):
++                if not isinstance(f, str) or f not in sheet_by: continue
++                of = str(sheet_by[f].get("of") or "")
++                painted = next((str(x.get("text") or "") for x in sheet_by[f].get("fields") or [] if x.get("name") == f), "")
++                parts = set(re.split(r"[^a-z]+", f.lower()))
++                named = "in the air" if parts & {"fly", "flies", "flying", "soaring", "fall", "falls", "falling", "leap", "leaping", "airborne"} else "running" if parts & {"run", "runs", "running", "flee", "charging"} else None
++                act = named or _act_told(of, seen, painted)
++                if _flies(l): act = act if act in ("running", "walking") else "in the air"
++                sz = size[i - 2] if isinstance(size, list) and 2 <= i < len(size) + 2 else size
++                shown.append((f, of, act, "face" if f == l.get("face") else sz))
++        for f, of, act, sz in shown:
++            if act in ("in the air", "running"): out[(f, "close" if str(sz) in _CLOSE_SIZES else "whole", act)] = of or f
++    return out
++
++
++def _twice_faults(shots, rows_by_n, sheets_list, before=()):
++    """Over the whole film, not only neighbours: one being in the air or running is never shown twice with the same field, view and act. before = the shots of the parts already planned."""
++    sheet_by, _ = _pose_maps(sheets_list); first, F = {}, []
++    for new, group in ((False, before or ()), (True, shots)):
++        for s in group:
++            if not isinstance(s, dict): continue
++            views = views_of(s)
++            for vi, v in enumerate(views):
++                if not isinstance(v, dict): continue
++                tag = f"cut {vi + 1}: " if len(views) > 1 else ""
++                for key, being in _shown_moving(v, rows_by_n.get(s.get("n"), []), sheet_by, sheets_list).items():
++                    if key not in first: first[key] = s.get("n")
++                    elif new: F.append(f"shot {s.get('n')}: {tag}'{being}' is {key[2]} with field '{key[0]}' in the same view as in shot {first[key]}, {TWICE_NOTE} twice: show it from the front, from above, from below, or close on the face")
++    return F
++
++
+ def _view_faults(v, n, kind, sheet_of, sheet_by, index_of, last_shown, cut_no=None, words="", sheets_list=None, hits=None, start0=None, say_words=None, quiet_state=None, marked=False, row=None):
+     F = []; tag = f"cut {cut_no}: " if cut_no else ""
+     layers = v.get("layers") if isinstance(v.get("layers"), list) else []
+@@ -1163,6 +1239,8 @@ def _view_faults(v, n, kind, sheet_of, sheet_by, index_of, last_shown, cut_no=No
+         if "thing" in l and any(k in l and not _spot(l[k]) for k in ("from", "to")): F.append(f"shot {n}: {tag}a thing's from and to are screen places [x, y] from -1 to 2")
+         sz = l.get("size")
+         if isinstance(sz, str) and sz not in SIZES: F.append(f"shot {n}: {tag}size '{sz}' is not in the menu")
++    for f, k in _copies(layers).items():
++        if k > CROWD_MOST: F.append(f"shot {n}: {tag}field '{f}' is here {k} times, {CROWD_NOTE} (at most {CROWD_MOST}): a crowd is painted WHOLE, so show its moment field or a place field with the crowd in it, every face in the front row different, no pattern")
+     if isinstance(v.get("size"), str) and v["size"] not in SIZES: F.append(f"shot {n}: {tag}size '{v['size']}' is not in the menu")
+     camera = v.get("camera")
+     if camera not in CAMERAS: F.append(f"shot {n}: {tag}camera '{camera}' is not in the menu")
+@@ -1208,7 +1286,8 @@ def _view_faults(v, n, kind, sheet_of, sheet_by, index_of, last_shown, cut_no=No
+         if isinstance(l, dict) and isinstance(l.get("look"), str) and l.get("look") != (l.get("thing") or l.get("alive")): reacts = True
+         if isinstance(l, dict) and isinstance(l.get("alive"), str) and sheet_of.get(l["alive"]) is not None and l["alive"] != last_shown.get(sheet_of[l["alive"]]): reacts = True
+     beings = [l for l in v.get("layers") or [] if isinstance(l, dict) and any(k in l for k in ("alive", "poses", "face", "thing", "stride"))]; extra = [l for l in v.get("layers") or [] if isinstance(l, dict) and "piece" in l and not l.get("cover")]
+-    if len(beings) > 3 or len(extra) > 2: F.append(f"shot {n}: {tag}a crowded picture ({len(beings)} beings or things, {len(extra)} pieces): one deed a view, take away what the line does not need")
++    once = len(beings) - sum(k - 1 for k in _copies(beings).values() if k > CROWD_MOST)      # copies have their own law above (a note): here one painting counts once
++    if once > 3 or len(extra) > 2: F.append(f"shot {n}: {tag}a crowded picture ({len(beings)} beings or things, {len(extra)} pieces): one deed a view, take away what the line does not need")
+     if not acts and not reacts: F.append(f"shot {n}: {tag}nothing acts or reacts (no poses, piece or moving thing, and no new face or alive field for its being)")
+     secs = v.get("secs")
+     long_change = any(isinstance(l, dict) and ("poses" in l or "piece" in l or "stride" in l or "change" in l or _travelling_layer(l)) for l in layers)
+@@ -1622,6 +1701,7 @@ def shot_faults(raw, paper, sheets_list):
+         prev_shot = s
+     F += _fits_faults(shots, {n: [r] for n, r in rows_by.items()}, sheets_list)
+     F += _cause_faults(shots, {n: [r] for n, r in rows_by.items()}, sheets_list)
++    F += _twice_faults(shots, {n: [r] for n, r in rows_by.items()}, sheets_list)
+     if cause_on():
+         F += _power_faults(shots, sheets_list, paper)
+     F += _camera_film_faults(_camera_views(shots))
+@@ -1718,6 +1798,7 @@ def shots_system(sheets_list, notes=None):
+     return CW._prompt("STEP: THE PAINTED SHOTS. Give one shot for each shot of the script, secs 1.5 to 7 (where the step below gives the lines their times, those times decide). Every shot acts (poses, a piece, a thing on its path, a force) or reacts (a face, or an alive figure in a new field of its being). "
+                       "A line where somebody shouts an order to a mighty being or to the world gets a force layer, never piece roar, lines or ripple; a force is one force sheet used along path 2 to 5 [x, y, size] points, go [start, hit] seconds, end hit, stay or at us, say true or false; at most " + str(_force_max()) + " force sheet in a film. "
+                       "No shot over 4 s without a second pose, a piece, a place changing, a stride or a travelling layer; a moving camera does not count. ONE deed a view, found by the eye at once: beside the place at most three beings or things and at most two pieces. No two views one after the other (cuts counted) with the same first being or thing in the same size. "
++                      + CROWD_SHOTS_ORDER + TWICE_SHOTS_ORDER
+                       + CAMERA_RULES + " "
+                       "A view over 1.8 s needs a deed of its own (second pose, piece, stride, change, travelling layer or hit): a new face or breathing body alone carries at most 1.8 s, never two quiet views in a row, and once in 60 s one marked hush or moment held breath may last 2.5 s. "
+                       "After an order spoken by the hero, the next shot holds its breath for half a second: everything in the picture and the camera stand still, no shaking (\"held\": 0.5 on that next shot, never on the shot of the order itself). A place stands behind every figure unless a piece covers the whole picture (\"cover\": true). "
+@@ -2011,7 +2092,7 @@ def _read_clock_shots(d, rows, times, line_idxs, n_start):
+     return sorted(out, key=lambda s: (s["t0"], s["n"]))
+ 
+ 
+-def clock_shot_faults(shots_list, paper, times=None, sheets_list=None, clock=None, interval=None, line_idxs=None, n_start=1, prev_shot=None, with_look=True):
++def clock_shot_faults(shots_list, paper, times=None, sheets_list=None, clock=None, interval=None, line_idxs=None, n_start=1, prev_shot=None, with_look=True, before=None):
+     """What clock shots as written break, each line "shot n: ...": coverage of the film's time without a gap or overlap in order, secs against t0/t1, a shot covering more than a line, part of a long line or two short lines, a long line taken whole, hits missing, outside the shot or outside our sound names, cuts too long for their minute, the layer laws, a strike/climax/moment line with no move or poses, an order with no held breath half a second at its end, a shot showing a third thing its lines do not say or leave unsaid, and (for the whole film) the whole look under its floors."""
+     rows = _paper_shots(paper)
+     if times is None: times = _line_times(rows, clock)
+@@ -2128,6 +2209,8 @@ def clock_shot_faults(shots_list, paper, times=None, sheets_list=None, clock=Non
+         by_n[s.get("n")] = [rows[i] for i in idxs if 0 <= i < len(rows)]
+     F += _fits_faults(shots, by_n, sheets_list)
+     F += _cause_faults(shots, by_n, sheets_list)
++    for s in before or []: by_n[s.get("n")] = [rows[i - 1] for i in s.get("lines") or [] if isinstance(i, int) and 0 < i <= len(rows)]
++    F += _twice_faults(shots, by_n, sheets_list, before)
+     F += _force_film_faults(shots)
+     if whole_film: F += _camera_film_faults(_camera_views(shots, by_time=True), origin=lo, end=hi)
+     if with_look and whole_film: F += look_faults(shots_list, sheets_list)
+@@ -2144,11 +2227,16 @@ def _clock_system(sheets_list, notes=None):
+             "Every shot says hits, t in film seconds and what one sound name. Cuts share the shot's seconds and sound; no single view over 3.5 s in the first minute, 5 s after.\n")
+ 
+ 
+-TASTE = (CAUSE_NOTE, "force layer", "a crowded picture", "covers only part of line", "covers two lines but", "shows a third thing", "same main field and size", "contradicts a field that says", "is not with a '", "its picture is held and then", "held breath", "a strike, climax or moment line",
++TASTE = (CAUSE_NOTE, CROWD_NOTE, TWICE_NOTE, "force layer", "a crowded picture", "covers only part of line", "covers two lines but", "shows a third thing", "same main field and size", "contradicts a field that says", "is not with a '", "its picture is held and then", "held breath", "a strike, climax or moment line",
+          "whose is missing", "whose '", "sunny, clear or holiday", "no single view over", "a travelling move is", "speaking more than three words", "over 4 s with no second", "nothing acts or reacts", "at most two lines a shot", "split it into parts",
+          "is outside the shot", "hits are missing", "a gap or overlap", "from its t0 to t1", "two lines are not neighbours", "does not cover line", "not lines of this part", "punch needs", "follow needs", "in a row", "of film", "over 7 s", "quiet view")
+ 
+ 
++def _spare_only(fault):
++    """A note that alone is asked again only from spare money."""
++    return any(w in fault for w in (CAUSE_NOTE, CROWD_NOTE, TWICE_NOTE))
++
++
+ def taste(fault):
+     """Is this fault about how a shot is told (asked about once, then a note), and not about whether it can be drawn at all?"""
+     return any(w in fault for w in TASTE)
+@@ -2247,17 +2335,17 @@ def _shots_clock(paper, sheets_list, clock, purse=None, ask=None, book=None, not
+             if first is not None:
+                 first = mend_known(tidy_clock(first, rows, times, interval, n_start))
+                 faults = clock_shot_faults(first, rows, times, sheets_list, interval=interval, line_idxs=idxs, n_start=n_start,
+-                                           prev_shot=(out[-1] if out else None), with_look=(len(parts) == 1))
++                                           prev_shot=(out[-1] if out else None), with_look=(len(parts) == 1), before=out)
+                 spare = getattr(purse, "note_room", None)
+-                if faults and spare is not None and all(CAUSE_NOTE in f for f in faults) and not spare():      # 29 Dec 2026: the cause law alone is asked again only from spare money; else it is a note at once (it cost a mended film its loud covers)
+-                    log(f"painted shots part {pi + 1}: the cause is not asked again, the film's money is kept for its check and covers", "INFO")
++                if faults and spare is not None and all(_spare_only(f) for f in faults) and not spare():      # 29 Dec 2026: the cause law alone is asked again only from spare money; else it is a note at once (it cost a mended film its loud covers)
++                    log(f"painted shots part {pi + 1}: the cause, a crowd or a repeat is not asked again, the film's money is kept for its check and covers", "INFO")
+                 elif faults:
+                     try: first = sight(prompt + "\nYOUR SHOTS\n" + json.dumps(first) + "\nMEND THESE SHOTS (change only what is named; give back ALL the shots of this part in order, numbered on from " + str(n_start) + "):\n" + "\n".join(faults))
+                     except CW.Held as e:
+                         if str(e).startswith("money:") and not all(taste(f) for f in faults): raise      # asked only for notes: the paid part is kept
+                     first = mend_known(tidy_clock(first, rows, times, interval, n_start))
+                 faults = clock_shot_faults(first, rows, times, sheets_list, interval=interval, line_idxs=idxs, n_start=n_start,
+-                                           prev_shot=(out[-1] if out else None), with_look=(len(parts) == 1))
++                                           prev_shot=(out[-1] if out else None), with_look=(len(parts) == 1), before=out)
+                 bad = {int(m.group(1)) for f in faults if not taste(f) for m in [re.match(r"shot (\d+):", f)] if m}      # a matter of taste was asked about once; it never puts a dull safe shot in the place of a painted one
+                 if faults: log(f"painted shots, notes after the mend: {len([f for f in faults if taste(f)])} of taste, {len(bad)} shot(s) that cannot be drawn: " + "; ".join(faults[:3])[:300], "INFO")
+                 rep = look_report(first, sheets_list); mfields = _moment_fields(sheets_list)
+@@ -2375,12 +2463,14 @@ def shots(paper, sheets_list, purse=None, ask=None, book=None, clock=None, notes
+             mend = prompt + "\nMEND THESE SHOTS:\n" + "\n".join(faults)
+             try: first = ask_once(mend)
+             except CW.Held as e:
+-                if str(e).startswith("money:") and not all(_is_note(f) for f in faults): raise
++                if str(e).startswith("money:") and not all(_is_note(f) or CROWD_NOTE in f or TWICE_NOTE in f for f in faults): raise
+             first = mend_known(first)
+         faults = shot_faults(first, rows, sheets_list)
+-        bad = {int(m.group(1)) for f in faults if not _is_note(f) and CAUSE_NOTE not in f and "force layer" not in f for m in [re.match(r"shot (\d+):", f)] if m}
++        bad = {int(m.group(1)) for f in faults if not _is_note(f) and not _spare_only(f) and "force layer" not in f for m in [re.match(r"shot (\d+):", f)] if m}
+         q = [f for f in faults if _is_note(f)]
+         if q: log(f"painted shots: {len(q)} quiet views stay after one mend: {q[0][:120]}", "WARN")
++        c = [f for f in faults if CROWD_NOTE in f or TWICE_NOTE in f]
++        if c: log(f"painted shots: {len(c)} crowd or repeat notes stay after one mend: {c[0][:160]}", "WARN")
+         orders = _order_ns(rows); by = {s["n"]: s for s in first}; out = []
+         for i, r in enumerate(rows):
+             s = by.get(r["n"])
