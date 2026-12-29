@@ -31,7 +31,8 @@ def test_the_spines_desc_hook_law_passes_and_fails_both_ways(setting):
                 ["The Kettle That Flew? is the story of a man and his singing kettle at home.", HOOK[1]],   # the title again
                 ["The final scene shows the kettle on the warm stove in the kitchen at last.", HOOK[1]]):  # the ending
         d = make_spine(); d["desc_hook"] = bad
-        with pytest.raises(ValueError, match="desc_hook"): CW.read_spine(d, strict=True, title="The Kettle That Flew?")
+        with pytest.raises(ValueError, match="desc_hook"): CW.desc_hook_of(d, "The Kettle That Flew?")
+        assert CW.read_spine(d, strict=True, title="The Kettle That Flew?") is d and "desc_hook" not in d      # RULES 41: the words under a film never refuse its plot
     d = make_spine(); d.pop("desc_hook", None)
     CW.read_spine(d, strict=True, title="The Kettle That Flew?")                            # a paper of the old form stays without: no standard sentences
     assert not d.get("desc_hook")

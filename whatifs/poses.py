@@ -19,12 +19,28 @@ def through(a, b):
     return np.zeros(2) if a is None or b is None else np.where(a * b > 0, np.sign(a) * np.minimum(np.abs(a + b) / 2, 2.5 * np.minimum(np.abs(a), np.abs(b))), 0)
 
 
+def feet_and_body(a):
+    """Of one stride picture: [x of the body, y of its lowest point] as shares, how far apart its two feet stand and how tall the figure is, in its own pixels."""
+    solid = a > .5
+    rows = np.flatnonzero(solid.any(axis=1))
+    if not len(rows): return [.5, .97], 0.0, 1.0
+    top, low = int(rows[0]), int(rows[-1]) + 1
+    tall = max(1, low - top)
+    upper = solid[top:top + int(.55 * tall) + 1].sum(axis=0)
+    x = float((upper * np.arange(a.shape[1])).sum() / max(1, upper.sum()))
+    cols = np.flatnonzero(solid[max(top, low - int(.08 * tall)):low].any(axis=0))      # the shoes, not the legs above them
+    runs = np.split(cols, np.flatnonzero(np.diff(cols) > max(1, int(.02 * tall))) + 1)
+    mids = [.5 * (r[0] + r[-1]) for r in runs if len(r)]
+    return [x / a.shape[1], low / a.shape[0]], float(mids[-1] - mids[0]) if len(mids) > 1 else 0.0, float(tall)
+
+
 class Acts:
     def __init__(self, L, folder, h=1080, w=None):
         self.L = L; self.w, self.h = w or h * 16 / 9, h; self.P = []; last = None
         self.stride = L.get("stride") if isinstance(L.get("stride"), dict) else ({} if L.get("stride") is True or any(isinstance(q, dict) and q.get("stride") for q in L.get("poses") or []) else None)
         for q in L["poses"]:
             q = {"t": 0, "take": .14, "wind": WIND_S, "hop": 0, "lean": 1, "size": .7, "foot": [.5, .97], **(last and {"to": last["to"], "size": last["size"]} or {}), **q}; q["layer"] = PL.Layer({**q, "fit": q["size"] * h * 1.2, "fields": q.get("fields", []) + [{"kind": "late", **f} for f in q.get("late", [])]}, folder); self.P.append(q); last = q
+        self.planted = self._plant() if self.stride is not None and self.stride.get("planted") else None
         for a, b in zip(self.P, self.P[1:]):
             d = np.array([(b["to"][0] - a["to"][0]) * self.w, (b["to"][1] - a["to"][1]) * h]); D = float(np.hypot(*d)); v = np.array(b.get("dir") or (d if D > 1 else [0, 1]), float); b["D"], b["v"] = D, v / np.hypot(*v); b["go"] = D > .02 * self.w
         for q in self.P: L2 = q["layer"]; k = q["size"] * h / L2.h; m = np.array(q.get("mass") or centre(L2.a)); L2.mass = m; q["off"] = (m * [L2.w, L2.h] - np.array(q["foot"]) * [L2.w, L2.h]) * k * [-1 if q.get("flip") else 1, 1]; q["sum"] = q["off"] + [q["to"][0] * self.w, q["to"][1] * h]
@@ -35,8 +51,41 @@ class Acts:
         self.tracks = {}
         for q in self.P: q["layer"].drag = lambda lag, r, t, q=q: self.drag(lag, r, t, q)
 
+    def _plant(self):
+        """A stride that cannot slide (D1): every picture's lowest point stands on one line, and at each change of picture the body goes on by exactly one step of the drawn feet. Gives (the step in frame pixels, pictures a second, how many steps)."""
+        meta = self.stride
+        run = [q for q in self.P if not q.get("rest")]
+        spread = tall = high_run = 0.0
+        for q in self.P:
+            q["foot"], apart, high = feet_and_body(q["layer"].a)
+            if apart > .08 * high: spread = max(spread, apart * q["size"] * self.h / q["layer"].h)
+            tall = max(tall, high * q["size"] * self.h / q["layer"].h)
+            if not q.get("rest"): high_run = max(high_run, high * q["size"] * self.h / q["layer"].h)
+            elif high_run: q["size"] *= 1.05 * high_run / (high * q["size"] * self.h / q["layer"].h)      # standing a touch taller than running: sheets are not cut alike
+        way = np.array([meta["step"][0] * self.w, meta["step"][1] * self.h], float)
+        plain = max(1e-6, float(np.hypot(*way)))      # the step the plan counted
+        step = float(np.clip(spread * 2.0 / len(run), .5 * plain, max(.5, float(meta.get("travel") or 1) / 1.5) * plain)) if spread else plain      # the drawn stride rules, whatever the plan counted
+        fps = float(meta.get("fps") or 11)
+        if meta.get("treadmill") and spread: step = spread * 2.0 / len(run)      # on the spot nothing has to be crossed: the drawn stride alone
+        steps = max(1, int(plain * float(meta.get("travel") or 1) / step + .5))
+        slow = meta.get("pace") == "walk"      # a walker takes two or three steps a second, a runner three to seven
+        if len(run) == 2 and not meta.get("follow") and meta.get("secs"):      # two pictures are two whole steps: a runner takes three to seven a second and runs the shot out
+            cadence = float(np.clip(steps / (.9 * float(meta["secs"])), 1.6, 3.0) if slow else np.clip(steps / (.9 * float(meta["secs"])), 3.0, 7.0))
+        else:      # the plan's own speed, which its following camera keeps
+            cadence = float(np.clip(plain * fps / step, 3.0, 8.0) if slow else np.clip(plain * fps / step, 3.0 if fps < 8 else 5.0, 14.0))
+        return way / plain * step, cadence, steps
+
     def where(self, t):
         """Pose, feet, lean of the head in pixels, stretch along the way and squash at second t."""
+        if getattr(self, "planted", None):
+            step, cadence, steps = self.planted
+            on_spot = self.stride.get("treadmill")      # upright: he runs on the spot and the ground goes by, to the end of the shot
+            j = max(0, int(t * cadence + 1e-6)) if on_spot else min(steps, max(0, int(t * cadence + 1e-6)))      # the body goes on only when the picture changes
+            start = self.stride.get("start") or self.P[0]["to"]
+            pos = np.array([start[0] * self.w, start[1] * self.h], float) + (0 if on_spot else step * j)
+            rest = not on_spot and len(self.P) > 1 and self.P[-1].get("rest") and t * cadence >= steps + 1
+            n = len(self.P) - (1 if self.P[-1].get("rest") else 0)
+            return NS(pose=len(self.P) - 1 if rest else j % n, pos=pos, lean=0.0, stretch=1.0, squash=1.0, lift=0.0, v=step / max(1e-6, float(np.hypot(*step))), u=None)
         if getattr(self, "stride", None) is not None and self.P:
             meta = self.stride if isinstance(self.stride, dict) else {}; W, H = self.w, self.h
             fps = float(meta.get("fps") or 11); s = max(0, int(t * fps)) if t > 0 else 0

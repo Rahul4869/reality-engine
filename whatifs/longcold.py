@@ -12,7 +12,7 @@ from whatifs import lifetime as LIFE
 
 KIND = "longcold"
 READ_AT = {0: 4, 1: 8, 2: 8, 3: 8, 4: 28, 5: 7}      # figures two to three days late: read at day 4, 8 and 28 (a winner is seen at day 7)
-STEPS = {0: ("scene_short", "search_title", "other_hour"),
+STEPS = {0: ("scene_short", "search_title"),      # no other hour: showings a young channel does not have say nothing of the hour
          1: ("other_kind", "other_cover", "other_title_form"),
          2: ("steepest_line", "other_opening", "earlier_change"),
          3: ("middle_lines",), 4: ("sibling_next",)}
@@ -191,7 +191,7 @@ def measured(now=None):
 
 def _winner(f, priors, mk):
     """Three times our own middle (the median views at day 7 of the films before it), or LONG_COLD_TAKEOFF_VIEWS7 views in 7 days."""
-    if f["views7"] is None: return False
+    if f["views7"] is None or LIFE.judged(f["views7"], f["pub"], "long") not in LIFE.COUNTS: return False      # tiny numbers: three times a middle of 0 or 3 views is no take-off
     if f["views7"] >= mk["takeoff_v7"]: return True
     return bool(priors) and f["views7"] >= mk["takeoff_x"] * statistics.median(priors)
 
@@ -409,6 +409,7 @@ def read(now=None):
     by_id = {f["id"]: f for f in mets}
     for kind, fid, n in events:
         if kind in fired or kind == "phone" and not _by_hand(): continue      # no card whose tap does nothing: it waits, unmarked, for the by-hand road
+        if kind in ("rest", "halve") and not S("LOW_VIEWS_SLOW_ON", bool): continue      # few showings slow nothing
         f = by_id.get(fid) or {}
         try:
             if kind == "phone": _phone_card(st, now)

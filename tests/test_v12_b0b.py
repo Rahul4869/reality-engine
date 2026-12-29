@@ -213,7 +213,7 @@ def test_every_workflow_installs_a_pinned_package_with_the_production_bounds():
     assert _unpinned(lines, pins) == []
     # the other way round: the line GitHub's Checks used until this batch is caught, and so is a wrong bound
     old = [("checks.yml", '      - run: pip install -q "numpy>=1.26,<2.1" opencv-python-headless pillow soundfile requests pytest')]
-    bad = _unpinned(old, pins); assert len(bad) == 4 and any("opencv-python-headless (production pins opencv-python-headless>=4.9,<5)" in b for b in bad)
+    bad = _unpinned(old, pins); assert len(bad) == 4 and any("opencv-python-headless (production pins opencv-python-headless>=4.13.0.92,<=4.13.0.92)" in b for b in bad)
     assert _unpinned([("x.yml", 'pip install -q "opencv-python-headless>=4.9,<6"')], pins) and not _unpinned([("x.yml", "pip install -q pytest pyyaml")], pins)
 
 def test_this_machine_runs_the_library_versions_production_pins():
