@@ -273,14 +273,12 @@ def test_law3_and_law4_things_hits_and_sideways_moves(painted):
     assert PC.report(got, shots[1:2] + shots[4:5], fields, folder) == []
     # sideways camera slide becomes a vertical slide of the same share
     assert got[1]["cam"].get("slide", [0, 0])[0] == 0 and abs(got[1]["cam"]["slide"][1] - plans[4]["cam"]["slide"][0]) < 1e-9
-    # the lantern's across path falls by the same share, inside the middle 900 x 1400 (rows 220..1540 kept here)
+    # the lantern really flies through the tall picture, from one side out of the other (28 Dec: it moved by a tenth before)
     thing = next(L for L in got[1]["layers"] if "pic" in L and L.get("near") == .65)
-    pull = next(f for f in thing["fields"] if f["kind"] == "pull")
-    assert pull["d"] == [0, 0.1]
+    assert thing["path"][0][1] < 0 and thing["path"][-1][1] > 1 and .1 < thing["path"][0][3] < .5
     box = PC.boxes(got[1], shots[4], fields, folder)
     fly = next(b for b in box if b["kind"] == "thing")
-    assert 90 <= fly["path"][0][0] <= 990 and 220 <= fly["path"][0][1] <= 1540
-    assert 90 <= fly["path"][1][0] <= 990 and 220 <= fly["path"][1][1] <= 1540
+    assert fly["path"] == [] and fly["bbox"][2] > fly["bbox"][0]
     hit = next(L for L in got[1]["layers"] if L.get("piece") == "hit")
     assert hit["t0"] == 2.0 and 220 <= hit["at"][1] * 1080 <= 1540                  # hits keep their time, in the middle
     # the storm's sideways pose travel becomes a move down by the same share; pose times are kept
@@ -368,14 +366,15 @@ def _scene_road(tmp_path, painted, setting, monkeypatch):
     sf.write(os.path.join(wd, "voice.wav"), a, rate)
     for name, val in (("script.json", script), ("voice.json", voice)):
         with open(os.path.join(wd, name), "w", encoding="utf-8", newline="\n") as f: json.dump(val, f)
-    for pic in ("keeper.png", "storm.png", "place_wide.png"):
+    pics = sorted(n for n in os.listdir(folder) if n.endswith(".png") and ".up" not in n)      # every painting the shots name: a missing one is no longer drawn over in silence (job U1)
+    for pic in pics:
         import shutil as _sh; _sh.copy(os.path.join(folder, pic), os.path.join(wd, pic))
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", "color=c=gray:s=64x36:r=5:d=4",
                     "-i", os.path.join(wd, "voice.wav"), "-c:v", "libx264", "-preset", "ultrafast", "-crf", "35", os.path.join(wd, "film.mp4")],
                    check=True, timeout=300)
     p = {"id": LID}
     SF._store(p, "script", wd, ["script.json"]); SF._store(p, "voice", wd, ["voice.wav", "voice.json"])
-    SF._store(p, "film", wd, ["film.mp4", "keeper.png", "storm.png", "place_wide.png"])
+    SF._store(p, "film", wd, ["film.mp4", *pics])
     core.store().append("Specials", [{"ts": core.iso(NOW - dt.timedelta(days=1)), "id": LID, "kind": "setfilm", "format": "comic",
                                      "title": "What if your kettle could fly?", "yt_id": "vidPC12345678", "status": "POSTED"}])
     setting("SCENE_ON", "TRUE"); setting("POST_BY_HAND_ON", "TRUE")
@@ -433,3 +432,11 @@ def test_scenecut_with_the_cell_off_draws_the_stage_way(painted, setting, monkey
     monkeypatch.setattr(PC, "draw", lambda *a, **k: pytest.fail("the painted road was taken while PAINTED_ON is FALSE"))
     got = SC.run(LID, NOW)
     assert got["ok"] and len(stage_calls) == 1
+
+
+def test_a_falling_thing_lands_in_the_middle_and_off_the_face():
+    from whatifs import paintplan as PP
+    L = {"path": PP.flight({"thing": "x", "path": "fall", "at": "centre", "size": .5}, 2.0)}
+    PC._flight_set(L, 1080, actor_x=540)
+    end = L["path"][-1]; assert abs(end[1] * PC.W - 540) >= 260 and PC.SAFE_Y[0] <= end[2] * PC.H <= PC.SAFE_Y[1] and L["path"][0][2] < 0
+    ys = [k[2] for k in L["path"]]; assert ys == sorted(ys)

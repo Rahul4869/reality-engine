@@ -12,14 +12,14 @@ LINE = "leave_look"              # the cost line's key
 MOMENT = "leave"                 # its place on the Short's record (column stranger)
 LAST_N = 5                       # the answers the next story's writer reads
 IN_TOK, OUT_TOK, THINK = 600, 400, 600      # an ESTIMATE: the question in, the answer and the thinking out (the film's seconds are priced on top: STRANGER_VIDEO_TOK_S)
-SYSTEM = ("You are a bored stranger scrolling short videos on a phone, thumb on the screen. You are given ONE video and nothing else: no title, no description, no script. "
+SYSTEM = ("You are a stranger scrolling short videos on a phone, thumb on the screen. You are given ONE video and nothing else: no title, no description, no script. "
           "Watch it with its sound, as it is. Answer ONLY from what you saw and heard. Return JSON only, exactly this form: "
           '{"leave_s": <the ONE second at which you would swipe away; null when you would watch it to the end>, "why": "<why there, one short sentence>", ' + HS.FORM + "}")      # JOB 62 part 2: the four answers a hit gets
 ASK = "The video is attached: at which second do you swipe away, and why?"
 FAKE_ANSWER = {"leave_s": None, "why": "Offline: nobody looked."}
 
 
-def on(): return S("LEAVE_LOOK_ON", bool)
+def on(): return S("LEAVE_LOOK_ON", bool) and S("REPEAT_JUDGES_ON", bool)      # V1: a note that repeats where the film judge and the viewer would leave
 
 def inr(seconds=None):
     """The planned rupees of one look: the film's seconds at the stranger's tokens a second, the question in, the answer and the thinking out, at Flash's cells of the day."""
@@ -121,10 +121,10 @@ def writer_line():
     def one(t, a, r):
         rl = real(r, lives)
         return f"'{t}' REAL figures: {rl}" if rl else f"'{t}' a guess, no real figures yet: " + _said(t, a)[len(t) + 3:]
-    return ("WHERE OUR LAST FILMS LOST VIEWERS - real figures where YouTube has them, else where a bored AI stranger guessed he would swipe away (a hint, never a rule): " + "; ".join(one(t, a, r) for _w, t, a, r in got) + ".") if got else ""
+    return ("WHERE OUR LAST FILMS LOST VIEWERS - real figures where YouTube has them, else where an AI stranger guessed he would swipe away (a hint, never a rule): " + "; ".join(one(t, a, r) for _w, t, a, r in got) + ".") if got else ""
 
 def week_line(now=None):
     """The Sunday reading: one line of this week's answers, [] for none."""
     now = now or now_utc(); since = now - dt.timedelta(days=7)
     got = [(t, a) for w, t, a in answers() if (p := parse_iso(w)) and since <= p <= now]
-    return [("Where a bored stranger would leave this week's films: " + "; ".join(_said(t, a) for t, a in got) + ".")] if got else []
+    return [("Where a stranger would leave this week's films: " + "; ".join(_said(t, a) for t, a in got) + ".")] if got else []

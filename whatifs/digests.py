@@ -145,6 +145,11 @@ def head(kind="daily", now=None):
             y = DS._yardstick(now)
             if y: lines.append(y)
         except Exception as e: log(f"the weekly head's yardstick line was not built: {scrub(e)[:120]}", "WARN")
+    if kind == "weekly":                                                              # the long films' first-try line: one plain line in the weekly message
+        try:
+            from whatifs import firsttry as FT
+            if (ft := FT.line(now)): lines.append(ft)
+        except Exception as e: log(f"the weekly line of the long films' first tries was not built: {scrub(e)[:120]}", "WARN")
     if kind == "weekly" and loc.day <= 7:                                             # the month's first weekly message: how much of what was ordered was right at once (24 Dec 2026)
         try:
             from whatifs import storytries as TRY

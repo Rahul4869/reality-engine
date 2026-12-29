@@ -15,7 +15,7 @@ AT_ONCE, SHORT_S, SAME = 24, 1.2, 3.0    # so many pictures in one look; a short
 ACROSS, DOWN, SMALL, BAND = 3, 2, (360, 640), 28      # small pictures on one sheet, each under a white band with its number: a sheet costs what one picture costs, and three pictures of every shot sent alone would have taken a new picture out of each story
 SHEET_TOK, SHOT_TOK, SAY_TOK = 1120, 200, (1000, 85)      # tokens of a sheet at the most, of the words that tell of one shot, and of the answer: its thinking, and each shot of it. An ESTIMATE
 MARK = "Where does the thing of each shot lie?"
-ASK = MARK + """ You see {n} small pictures out of a finished animated film, each under its number, three beside each other and three below, on one sheet or more:
+ASK = MARK + """ You see {n} small pictures out of a finished animated film, each under its number, three beside each other and two below, on one sheet or more:
 {shows}
 THE THING of a shot is what its deed is done with or done to, the one thing a viewer has to see to understand the shot or to laugh at it. Where it is named, it is that one. Name it in the scene's own words, at most five.
 Answer ONLY with this JSON, every shot once: {{"shots": [{{"shot": 4, "thing": "the orange sock", "boxes": [[top, left, bottom, right]]}}]}}: one box for each picture of that shot, in their order, whole numbers from 0 to 1000 of the height or width of the WHOLE SHEET it lies on, tight around all of the thing that is seen; [] for a picture in which it is not seen."""

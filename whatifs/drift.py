@@ -57,6 +57,7 @@ _B = (  # id, what, hosts, guard, when, watch
     ("O1", "The Google Trends feed", ("trends.google.com",), "fn:whatifs.research._http", "weekly", "none"),
     ("O2", "Stack Exchange, NASA pictures, Pexels and Artificial Analysis", ("api.stackexchange.com", "images-api.nasa.gov", "api.pexels.com", "artificialanalysis.ai"), "fn:whatifs.research.collect_qa", "call", "guard"),
     ("O3", "The dollar to rupee rate and the WhatsApp message prices", ("www.ecb.europa.eu", "api.frankfurter.dev"), "fn:whatifs.dollar.daily", "weekly", "none"),      # the open rows, row 14 (23 Dec 2026): the rate is read daily by dollar.daily, which keeps the higher rate when both banks' files are silent; the message prices stay unwatched
+    ("O4", "The endoflife list of Python's end dates (the monthly newest look)", ("endoflife.date",), "fn:whatifs.enddates.python_ends", "weekly", "guard"),      # its own retry and mail line when it does not answer
     ("R1", "The GitHub runner image, ffmpeg, Python and torch; the browser of the drawing machines (cloud_stage.py)", ("dl.google.com",), "file:.github/workflows/checks.yml", "weekly", "none"),
     ("R2", "The Python packages", (), "file:requirements.txt", "weekly", "none"),
     ("TW", "What people type into YouTube, read from its free autocomplete suggestions", ("suggestqueries.google.com",), "fn:whatifs.typed.on", "weekly", "guard"),
@@ -1813,6 +1814,20 @@ def probe_page_key(gh=None, meta=None):
 
 GRAPH_VERSION_ENDS = {"v21.0": "2027-01-21", "v24.0": "2028-02-18", "v27.0": ""}   # step 25: Meta's Graph changelog "Updated: Oct 29, 2026" (memo source 3); "" = no end announced (TBD)
 GRAPH_CELLS = (("META_GRAPH_VERSION", "Facebook / Instagram"), ("WA_GRAPH_VERSION", "WhatsApp"))      # both cells stay (the WhatsApp flip of manage.py was deliberate)
+GRAPH_VERSION_NEXT = "v27.0"      # the newer version a card names, for him to type if he likes
+_GRAPH_ROW = re.compile(r"Meta Graph (\S+) \((.+)\)")
+
+def graph_words(item):
+    """What he does about a Graph row whose version ends, in plain words ("" = no such row). Read at send time: a Sheet set up earlier holds older words."""
+    m = _GRAPH_ROW.fullmatch(str(item or "")); cell = {who: c for c, who in GRAPH_CELLS}.get(m.group(2)) if m else None
+    if not cell or not GRAPH_VERSION_ENDS.get(m.group(1)): return ""
+    return (f"If you do nothing, posts should go on: Meta's own rule is that its next version answers for an ended one. To choose a newer one yourself: your "
+            f"Sheet, tab Settings, line {cell}: type {GRAPH_VERSION_NEXT} (if posts then fail, type {m.group(1)} back).")
+
+def graph_stale(item):
+    """True for a Graph row of a version its cell no longer holds: he has moved on, so its end is no longer told."""
+    m = _GRAPH_ROW.fullmatch(str(item or "")); cell = {who: c for c, who in GRAPH_CELLS}.get(m.group(2)) if m else None
+    return bool(cell) and S(cell) != m.group(1)
 
 def graph_rows():
     """Step 25: one Expiry_Calendar row per Graph cell - "Meta Graph <version> (Facebook / Instagram)" and "... (WhatsApp)" with the end date of
@@ -1820,7 +1835,7 @@ def graph_rows():
     out = []
     for cell, who in GRAPH_CELLS:
         v = S(cell); end = GRAPH_VERSION_ENDS.get(v, "")
-        renew = (f"move the cell {cell} to a newer Graph version (a build reads Meta's changelog)" if end else
+        renew = (graph_words(f"Meta Graph {v} ({who})") if end else
                  f"no end date announced by Meta for {v} (changelog of 29 Oct 2026); the changelog page and the served-version probe watch it")
         out.append({"item": f"Meta Graph {v} ({who})", "expires": end, "renew": renew, "reminded": "noend" if v in GRAPH_VERSION_ENDS and not end else ""})
     return out

@@ -488,6 +488,7 @@ nav.tabs button[aria-current="true"] svg { color: var(--accent); }
     <input class="pin" id="pin2" type="password" inputmode="numeric" autocomplete="off" maxlength="6" aria-label="Repeat PIN" placeholder="Repeat" style="margin-top:8px" hidden>
     <div class="err" id="pinErr"></div>
     <button class="btn primary wide" id="pinGo" style="margin-top:8px">Open</button>
+    <p class="small muted" id="pinNote" style="margin-top:8px" hidden>Saving a PIN signs out every phone, this one too, within about a minute.</p>
   </div>
 </div>
 
@@ -529,6 +530,15 @@ const API = {
       const j = await r.json().catch(() => ({}));
       return r.ok ? { ok: true, ...j } : { ok: false, error: j.error || ("The relay said " + r.status) };
     } catch (e) { return { ok: false, error: "No connection. Your words were not sent." }; }
+  },
+  async newPin(pin) {
+    try {
+      const r = await fetch("api/pin", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ next: pin }) });
+      if (r.ok) return { ok: true };
+      const j = await r.json().catch(() => ({}));
+      if (r.status === 404) return { ok: false, error: "Not saved: the dashboard's server is older than this page. Ask your helper to update it." };
+      return { ok: false, again: r.status === 403 || r.status === 401, error: j.error || "The PIN could not be saved." };
+    } catch (e) { return { ok: false, error: "No connection." }; }
   },
   async setupPin(pin) { const r = await this.login(pin); return r.ok ? r : { ok: false, error: r.error || "The PIN could not be saved." }; },
   async login(pin) {
@@ -649,7 +659,7 @@ function status() {           // ONE word for the whole business: PROBLEM, PAUSE
   if (al.length) return { k: "bad", word: "PROBLEM", icon: "alert", line: (al[0].name ? al[0].name + (al.length > 1 ? " and " + (al.length - 1) + " more" : "") : plural(al.length, "alarm") + " open") + " - read " + (al.length > 1 ? "them" : "it") + " below." };
   if (empty.length) return { k: "bad", word: "PROBLEM", icon: "alert", line: `${empty[0].name} has no money left: new videos wait until you recharge it.` };
   if (hs.k === "bad") return { k: "bad", word: "PROBLEM", icon: "alert", line: "A run of the pipeline failed. Health, under More, says which." };
-  if (e.status === "paused") return { k: "paused", word: "PAUSED", icon: "pause", line: "Nothing new is made or released until you resume." };
+  if (e.status === "paused") return { k: "paused", word: "PAUSED", icon: "pause", line: "Every film that is not public yet is held until you resume." };
   if (!S.engine) return { k: "none", word: "NO DATA", icon: "dash", line: "The pipeline has not sent its state yet." };
   if (needs && needs.length) return { k: "needs", word: "NEEDS YOU", icon: "bell", line: "First: " + needs[0].title + (needs.length > 1 ? " (and " + (needs.length - 1) + " more below)" : "") };      // the same list as below, its first card by name
   const n = needs ? 0 : open + low.length;
@@ -958,7 +968,7 @@ function homeHealth() {      // JOB 23: Home shows health only when it is NOT a 
   if (hs.k === "ok" && !paused) return "";
   return `<div class="blk"><div class="card status" id="home-health">
     ${hs.k === "ok" ? "" : `<p class="fact"><i class="light ${hs.light}" aria-hidden="true"></i><span>${esc(hs.line)}</span> <span class="tag ${hs.cls}">${hs.tag}</span></p>`}
-    ${paused ? `<p class="fact">Paused: nothing new is made or released until you resume.</p>` : ""}
+    ${paused ? `<p class="fact">Paused: every film that is not public yet is held until you resume.</p>` : ""}
     <button class="lrow" data-go="settled" data-anchor="status"><span class="lt"><b>Health and controls</b><small>${paused ? "Resume is here" : "Which run, and what was read"}</small></span>${ICON.right}</button></div></div>`;
 }
 function partHome() {
@@ -1135,10 +1145,12 @@ function controlsCard() {
       <button class="toggle" role="switch" aria-checked="${!!(S.program || {})[key]}" data-toggle="${esc(key)}" data-box="program" aria-label="${esc(label)}"></button></div>`;      // his two Partner Program switches; their state is S.program
   return `<div class="sec-head"><h2>Controls</h2><span>safe defaults always on</span></div>
     <div class="card">
-      <div class="switch-row"><p>${paused ? "The pipeline is paused" : "The pipeline is running"}<small>${paused ? "Scheduled videos are held until you resume." : "Pausing holds new videos and anything not yet released."}</small></p>
+      <div class="switch-row"><p>${paused ? "The pipeline is paused" : "The pipeline is running"}<small>${paused ? "Every film that is not public yet is held until you resume." : "Holds every film that is not public yet. One with a date on YouTube loses it and gets a new one after you resume."}</small></p>
         <button class="btn ${paused ? "good" : "bad"}" data-pause="${paused ? "RESUME" : "PAUSE"}">${paused ? "Resume" : "Pause"}</button></div>
       <div class="switch-row"><p>${on("wa_answers") ? "WhatsApp answers are on" : "WhatsApp answers are stopped"}<small>${on("wa_answers") ? "Anyone holding your phone can tap WhatsApp buttons that spend money or post." : "Messages from WhatsApp are read but not obeyed. Only this tap, after your PIN, turns them back on."}</small></p>
         <button class="btn ${on("wa_answers") ? "bad" : "good"}" data-waphone="${on("wa_answers") ? "WALOST" : "WABACK"}">${on("wa_answers") ? "My phone is lost: stop WhatsApp" : "Turn WhatsApp answers back on"}</button></div>
+      <div class="switch-row"><p>Dashboard PIN<small>Lost a phone? A new PIN signs out every phone.</small></p>
+        <button class="btn ghost" data-newpin="1">New PIN</button></div>
       ${"localizations" in st ? tg("localizations", "Titles in 6 languages", "Spanish, Portuguese, Hindi, German, French, Indonesian.") : ""}
       ${"visual_lab" in st ? tg("visual_lab", "Visual lab", "New picture styles are tried on a few videos and judged by the numbers.") : ""}
       ${"facts_watch" in st ? tg("facts_watch", "Platform watch", "YouTube's and the providers' pages are read each week for changes.") : ""}
@@ -1411,11 +1423,12 @@ document.addEventListener("click", async ev => {
   }
   if (t.dataset.pause) {
     const p = t.dataset.pause === "PAUSE";
-    const okc = await confirmSheet(p ? "Pause the pipeline?" : "Resume the pipeline?", p ? "New videos stop and anything not yet released is held. Nothing is deleted." : "Held videos are rescheduled and making restarts within 30 minutes.", p ? "Pause" : "Resume");
+    const okc = await confirmSheet(p ? "Pause the pipeline?" : "Resume the pipeline?", p ? "Holds every film that is not public yet: nothing new is made or sent, and a film with a date on YouTube loses it and gets a new one after you resume. If YouTube refuses, a card says what to tap. Nothing is deleted." : "Held videos are rescheduled and making restarts within 30 minutes.", p ? "Pause" : "Resume");
     if (!okc) return;
     if (await send(t.dataset.pause, p ? "Paused" : "Resumed")) { S.engine.status = p ? "paused" : "running"; render(); }
     return;
   }
+  if (t.dataset.newpin) return askNewPin();
   if (t.dataset.waphone) {
     const p = t.dataset.waphone === "WALOST";
     if (p && !(await confirmSheet("Stop WhatsApp answers?", "Messages from WhatsApp will be read but not obeyed, whatever they say or tap. Only a tap here, after your PIN, turns them back on. Videos, mail and this dashboard go on as before.", "Stop WhatsApp answers"))) return;
@@ -1453,11 +1466,14 @@ $("#themeBtn").addEventListener("click", () => {
 try { const t = localStorage.getItem("theme"); if (t === "dark" || t === "light") setTheme(t); } catch (e) {}
 
 /* ------------------------------------------------------------------ lock screen */
-let setupMode = false;
+let setupMode = false, newStep = "";
+function askNewPin() {      // his own change of the PIN: first the PIN in force, then the new one twice
+  showLock(); newStep = "old"; $("#lockTitle").textContent = "New PIN"; $("#lockText").textContent = "First type the PIN you use now. Changed your mind? Reload the page.";
+}
 function showLock(setup) {
-  setupMode = !!setup;
+  setupMode = !!setup; newStep = ""; $("#pinNote").hidden = !setupMode;
   $("#lockTitle").textContent = setupMode ? "Create your PIN" : "Locked";
-  $("#lockText").textContent = setupMode ? "Choose 6 digits you will remember. You type it once on each phone." : "Enter your 6-digit PIN to open your dashboard.";
+  $("#lockText").textContent = setupMode ? "Choose 6 digits you will remember. The page asks for them again about once a month." : "Enter your 6-digit PIN to open your dashboard.";
   $("#pin2").hidden = !setupMode; $("#pinGo").textContent = setupMode ? "Save PIN" : "Open";
   $("#lock").classList.add("on"); setTimeout(() => $("#pin").focus(), 50);
 }
@@ -1466,8 +1482,14 @@ $("#pinGo").addEventListener("click", async () => {
   if (pin.length !== 6) { $("#pinErr").textContent = "The PIN has 6 digits."; return; }
   if (setupMode && pin !== pin2) { $("#pinErr").textContent = "The two PINs are different."; return; }
   $("#pinErr").textContent = "";
-  const r = setupMode ? await API.setupPin(pin) : await API.login(pin);
-  if (r.ok) { $("#lock").classList.remove("on"); $("#pin").value = $("#pin2").value = ""; load(true); }
+  const step = newStep, r = step === "new" ? await API.newPin(pin) : setupMode ? await API.setupPin(pin) : await API.login(pin);
+  if (step && (r.ok || r.again)) {
+    $("#pin").value = $("#pin2").value = "";
+    if (step === "old") { showLock(true); newStep = "new"; $("#lockTitle").textContent = "New PIN"; $("#lockText").textContent = "Now type the new PIN twice."; }
+    else if (r.ok) { showLock(); $("#lockText").textContent = "Saved. Every phone is signed out. Type your new PIN."; }
+    else { askNewPin(); $("#pinErr").textContent = r.error; }
+  }
+  else if (r.ok) { $("#lock").classList.remove("on"); $("#pin").value = $("#pin2").value = ""; load(true); }
   else $("#pinErr").textContent = r.error;
 });
 $("#pin").addEventListener("keydown", e => { if (e.key === "Enter") $("#pinGo").click(); });

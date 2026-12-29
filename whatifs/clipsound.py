@@ -270,7 +270,9 @@ def duck(v, n, sr):
     v = np.pad(np.abs(np.asarray(v, np.float64)), (0, max(0, n - len(v))))[:n]; blk = max(1, sr // 100); m = n // blk + 1
     lo = np.pad(v, (0, m * blk - n)).reshape(m, blk).mean(1); s = 12.0; k = np.exp(-0.5 * (np.arange(-36, 37) / s) ** 2); lo = np.convolve(lo, k / k.sum(), "same")
     env = np.interp(np.arange(n), (np.arange(m) + 0.5) * blk, lo)
-    return 1.0 - (1.0 - 10 ** (-S("CLIP_SOUND_DUCK_DB", float) / 20.0)) * np.clip(env / (env.max() * 0.15 + 1e-9), 0.0, 1.0)
+    act = env[env > 0.02 * (env.max() + 1e-9)]
+    ref = float(np.median(act)) if len(act) else float(env.max())
+    return 1.0 - (1.0 - 10 ** (-S("CLIP_SOUND_DUCK_DB", float) / 20.0)) * np.clip(env / (ref * 0.15 + 1e-9), 0.0, 1.0)
 
 
 def keep(n, sr, pieces):

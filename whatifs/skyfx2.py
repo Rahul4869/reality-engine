@@ -2,7 +2,7 @@
 # they are called by whatifs/skyfx.py like the others: {"piece": "wave" | "knee" | "swords" | "snow" | "mouth", ...}; colours are blue, green, red
 import math
 import cv2, numpy as np
-from whatifs.skyfx import box, F, INK, col, glow, lay, look, mix, noise, out3, shaped, sm, xy
+from whatifs.skyfx import box, F, INK, col, glow, lay, look, mix, noise, out3, puff, shaped, sm, xy
 
 
 def shifted(m, dx, dy): h, w = m.shape; return cv2.warpAffine(m, np.float32([[1, 0, dx * w], [0, 1, dy * w]]), (w, h), borderMode=cv2.BORDER_REPLICATE)
@@ -42,13 +42,47 @@ def stones(im, q, z, C):
 
 
 def dust(im, q, t):
-    """A wall of dust that runs away from a blow to both sides, and the stones it throws up: {at, t0, h, free, stones, tones}."""
-    h, w = im.shape[:2]; X, Y = xy(im); z = t - q["t0"]; x0, yb = q["at"][0], q["at"][1] * h / w
-    if z <= 0 or not q.get("h", 1): return im
-    C = [col(*c) for c in q.get("tones", [[92, 74, 70], [150, 130, 122], [214, 198, 186]])]; im = stones(im, q, z, C) if q.get("stones") else im
-    for d in ("far", "near"):
-        if q.get("half", d) == d: im = puffs(im, q, z, C if d == "near" else [mix(c, C[2], .45) for c in C], d == "far", X, Y)
-    return im
+    """Dust thrown by a blow: soft round clouds that swell and slow down, small hard bits before them with their trails, lit from the blow: {at, t0, h, free, stones, tones, half}."""
+    h, w = im.shape[:2]; z = t - q["t0"]; H = q.get("h", 1)
+    if z <= 0 or not H: return im
+    C = [col(*c) for c in q.get("tones", [[92, 74, 70], [150, 130, 122], [214, 198, 186]])]; x0, y0 = q["at"][0] * w, q["at"][1] * h; free = q.get("free", .1)
+    out = im.astype(F).copy(); fire = col(120, 205, 255); flash = math.exp(-z / .09)
+    big = max(w, h)      # sizes: in an upright picture dust measured by the width was a few specks at a being's feet
+    R = .09 * H * big
+    if flash > .03:      # the blow lights what is near it
+        a0, a1, b0, b1 = max(0, int(x0 - R)), min(w, int(x0 + R) + 1), max(0, int(y0 - R * .6)), min(h, int(y0 + R * .6) + 1)
+        if a1 > a0 and b1 > b0:
+            d = np.hypot(np.arange(a0, a1, dtype=F)[None, :] - x0, (np.arange(b0, b1, dtype=F)[:, None] - y0) / .6) / R
+            out[b0:b1, a0:a1] += fire * (sm(1 - d) * .5 * flash)[..., None]
+    for far in (True, False):
+        name = "far" if far else "near"
+        if q.get("half", name) != name: continue
+        g = np.random.RandomState(q.get("seed", 31) + far); clouds = []
+        for i in range(11 if far else 15):
+            sg = 1 if i % 2 else -1; a, g1, g2, g3 = g.rand(4)
+            swell = 1 - math.exp(-z / .1); run = 1 - math.exp(-z / .18)      # quick at first, then they slow
+            x = x0 + sg * (free * (.1 + .6 * g1) + (.02 + .26 * a) * run) * w
+            y = y0 - H * (.17 if far else .075) * (1 - .5 * a) * (.35 + .85 * g2) * big * run * (1 - .85 * float(sm((z - .55) / 1.2)))
+            r = H * big * (.038 if far else .032) * (.55 + .9 * g3) * (.45 + .55 * swell) * (1 - .5 * float(sm((z - 1.2) / 1.1)))
+            clouds.append((y - r * .4, x, r, (.75 if far else .92) * (1 - float(sm((z - .65 - .5 * g1) / 1.1)))))
+        dark, lit = (mix(C[0], C[2], .65), mix(C[2], col(255, 255, 255), .2)) if far else (mix(C[0], C[2], .35), C[2])      # close tones: with a dark side each puff read as a ball
+        for y, x, r, a in sorted(clouds):
+            near = 1 - float(sm(abs(x - x0) / (.3 * w)))      # the warm light of the blow is strongest close to it
+            puff(out, x, y, r, a, dark, mix(lit, fire, max(.6 * flash, .65 * near)), x0, y0 - r)
+    if q.get("half") != "far":      # hard bits fly before the clouds
+        g = np.random.RandomState(q.get("seed", 31) + 7); fade = 1 - float(sm((z - 1.0) / .5))
+        for i in range(int(q.get("stones", 14))):
+            sg = 1 if i % 2 else -1; v, u, s, turn = g.rand(4)
+            vx, vy = .18 + .42 * v, .12 + .3 * u; down = 2 * vy / .95; lie = (g.rand() - .35) * .04 * w      # each comes to rest on its own spot of the ground, not on one ruled line
+            def at(e): e = min(e, down); return x0 + sg * (free * (1.25 + .7 * v) + vx * (1 - math.exp(-e / .3)) * .42) * w, y0 - (vy * e - .475 * e * e) * w + lie * e / down
+            if fade <= 0: break
+            p, was = at(z), at(max(0.0, z - .05)); r = max(2.6, big * H * (.004 + .007 * s * s)) * (.4 + .6 * fade); spin = turn * 6.283 + 9 * min(z, down) * sg
+            cv2.line(out, (int(was[0] * 8), int(was[1] * 8)), (int(p[0] * 8), int(p[1] * 8)), mix(C[1], fire, .45 * flash + .2).tolist(), max(1, int(r * .5)), cv2.LINE_AA, 3)
+            pts = np.array([[p[0] + math.cos(spin + j * 1.2566) * r * (1.25 if j % 2 else .85), p[1] + math.sin(spin + j * 1.2566) * r * (1.25 if j % 2 else .85)] for j in range(5)])
+            cv2.fillConvexPoly(out, np.int32(pts * 8), (C[0] * .5).tolist(), cv2.LINE_AA, 3)
+            to = np.array([x0 - p[0], y0 - p[1]]); to /= np.linalg.norm(to) + 1e-6
+            cv2.fillConvexPoly(out, np.int32(((pts - p) * .55 + p + to * r * .4) * 8), mix(C[2], fire, flash * .7).tolist(), cv2.LINE_AA, 3)
+    return out
 
 
 def puffs(im, q, z, C, far, X, Y):
