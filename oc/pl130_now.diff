@@ -1,0 +1,650 @@
+diff --git a/tests/conftest.py b/tests/conftest.py
+index b86839ff..22045774 100644
+--- a/tests/conftest.py
++++ b/tests/conftest.py
+@@ -70,6 +70,7 @@ OLD_PROMISE = {"PROMISE_ON": "FALSE"}      # 27 Dec 2026: the older tests run wi
+ OLD_LOUD = {"LOUD_COVER_ON": "FALSE"}      # the older tests run with the painted and drawn covers as before; tests/test_loudcover_27dec.py switches the loud cover on
+ OLD_WORLDS = {"WORLDS_ON": "FALSE"}      # 27 Dec 2026: the older tests run with the idea step, the judge and the taking as they were written (one impossible thing, titles beginning What If You); worlds have their own tests (tests/test_worlds_27dec.py, which switches it on)
+ OLD_MASTERS = {"MASTERS_ON": "FALSE"}      # 28 Dec 2026: the older tests run without the craft masters (their orders and cost lines as they were); tests/test_masters_28dec.py switches them on
++OLD_CLICK = {"CLICK_KEPT_ON": "FALSE"}      # 29 Dec 2026: the older tests run without law 16 and the timed loud covers; tests/test_clickkept_29dec.py switches it on
+ 
+ # CARDS, G2 (22 Dec 2026): NO lump for the card rule - every older test runs with CARDS_RULE_ON as it ships; a test that pins a road of before switches it off itself, its reason beside it
+ 
+@@ -190,7 +191,7 @@ def _heal_clocks():
+         except Exception: pass
+ 
+ @pytest.fixture(autouse=True)
+-def fresh_store(tmp_path):
++def fresh_store(tmp_path, request):
+     _heal_clocks()
+     core._store = core.LocalStore(str(tmp_path / "sheet.json")); core._store.ensure_tabs()
+     core._settings_cache = None
+@@ -216,6 +217,7 @@ def fresh_store(tmp_path):
+     core.set_setting("FORMAT_FORCE", "F2")                      # v12 V2a: the older tests are the trial's tests; formats are tested on their own (test_v12_formats)
+     core.set_setting("STAGE_OUT_FPS", "25")                     # SMOOTH (27 Dec 2026): the older tests draw a stage film at 25 a second as they were written; the out rates have their own tests (test_smooth_27dec), which set the cell
+     core.set_setting("LADDER_ON", "FALSE")                      # v12 V2c-b: the older tests make long videos straight from the premise bench; the ladder has its own tests (test_v12_ladder), the rehearsal and the sweep walk it
++    if "clickkept" not in str(getattr(request.node, "fspath", request.node.name)): core.set_setting("CLICK_KEPT_ON", "FALSE")      # 29 Dec 2026: law 16 and the timed loud covers are proved in tests/test_clickkept_29dec.py; the older tests see the exact code before it
+     for _k, _v in list(OLD_ROADS.items()) + list(OLD_SHOW.items()) + list(OLD_GAP.items()) + list(OLD_RETELL.items()) + list(OLD_BILL.items()) + list(OLD_JANUARY.items()) + list(OLD_SHORTLEARN.items()) + list(OLD_ROLES_B.items()) + list(OLD_LEARN22.items()) + list(OLD_CLIPS.items()) + list(OLD_MOTION.items()) + list(OLD_INSIDE.items()) + list(OLD_VIEW.items()) + list(OLD_STRATEGY.items()) + list(OLD_DRAWN.items()) + list(OLD_LOOK.items()) + list(OLD_V4C.items()) + list(OLD_LIVING.items()) + list(OLD_SCREENS.items()) + list(OLD_V4B.items()) + list(OLD_OBS.items()) + list(OLD_SAIDSEEN.items()) + list(OLD_COUNCIL.items()) + list(OLD_REPAIR.items()) + list(OLD_LEARN.items()) + list(OLD_TURN.items()) + list(OLD_DESK9.items()) + list(OLD_DRIFT.items()) + list(OLD_F314.items()) + list(OLD_SIGHTS.items()) + list(OLD_HOOK2.items()) + list(OLD_JOB2B.items()) + list(OLD_FACE.items()) + list(OLD_MEND2.items()) + list(OLD_ROLES_R.items()) + list(OLD_ROLES_O.items()) + list(OLD_UPDATE1.items()) + list(OLD_WHOLELOOK.items()) + list(OLD_LONGCOLD.items()) + list(OLD_NEXTFILM.items()) + list(OLD_ENDING_GUESS.items()) + list(OLD_PROMISE.items()) + list(OLD_LOUD.items()) + list(OLD_MOVE.items()) + list(OLD_VIEWER.items()) + list(OLD_WORLDS.items()) + list(OLD_MASTERS.items()): core.set_setting(_k, _v)      # v12 V2d: the older tests buy 5-second clips of the model they were written for; the clip market and the month's split have their own tests (test_v12_money), the rehearsal and the sweep run them
+     from whatifs import formats as _fm; _fm.use("")
+     core.set_setting("DEEP_TRIAL_ON", "FALSE")                  # v11: the monthly Deep Trial is tested on its own (test_v11_deeptrial)                  # v11: the November allowance flip is tested on its own (test_v11_stage_a)            # v10.2: older tests expect direct scheduling; the owner review gate is tested in test_v102 + the rehearsal
+diff --git a/tests/test_clickkept_29dec.py b/tests/test_clickkept_29dec.py
+new file mode 100644
+index 00000000..bc4bebc4
+--- /dev/null
++++ b/tests/test_clickkept_29dec.py
+@@ -0,0 +1,126 @@
++"""THE CLICK IS KEPT, THEN MORE (29 Dec 2026): law 16, timed loud-cover ideas and picks, click_s on the film's record."""
++import json, os
++import pytest
++from whatifs import core
++
++
++def setting(k, v): core.set_setting(k, v)
++
++
++def _paper(starts, marks, say=None):
++    say = say or [f"line {i}" for i in range(len(starts))]
++    words = [{"w": w, "t0": float(t), "t1": float(t) + 0.5} for w, t in zip(say, starts)]
++    clock = {"words": words, "lines": [{"first": i, "last": i} for i in range(len(starts))]}
++    lines = [{"say": s, **marks.get(i, {})} for i, s in enumerate(say)]
++    return {"clock": clock, "lines": lines}
++
++
++def test_l16_faults_click_and_more():
++    from whatifs import filmlaws as FL
++    setting("CLICK_KEPT_ON", "TRUE")
++    no = FL.faults(_paper([0, 4], {}), "long")
++    assert any('no line "click"' in s for s in no) and any('no line "more"' in s for s in no)
++    late = FL.faults(_paper([0, 14], {1: {"click": True}, 0: {"more": True}}), "long")
++    assert any('ends after 10 s' in s and "14.5 s" in s for s in late)
++    good = FL.faults(_paper([0, 8], {0: {"click": True}, 1: {"more": True}}), "long")
++    assert not [s for s in good if '"click"' in s or '"more"' in s or "the click" in s or "the more" in s]
++    more60 = FL.faults(_paper([0, 8, 60], {0: {"click": True}, 2: {"more": True}}), "long")
++    assert any('starts after 50 s' in s and "60.0 s" in s for s in more60)
++    before = FL.faults(_paper([0, 8], {0: {"more": True}, 1: {"click": True}}), "long")
++    assert any('the "more" stands before the "click"' in s for s in before)
++
++
++def test_switch_off_leaves_faults_and_writer_prompts_as_before():
++    from whatifs import comicwrite as CW, filmlaws as FL, storyshort as SS
++    setting("CLICK_KEPT_ON", "FALSE")
++    p = _paper([0, 8], {})
++    assert not [s for s in FL.faults(p, "long") if '"click"' in s or '"more"' in s or "the click" in s]
++    raw = SS._file("LONG_LAW.md")
++    assert "L16." not in CW.law() and CW.law() == raw.split("L16.", 1)[0]
++    for step in (CW.SPINE, CW.MEND, CW.WORDS_ASK, CW.WEAK_ASK, CW.BORED, CW.LAWS_ASK):
++        s = CW._system(step)
++        assert "THE CLICK IS KEPT" not in s and ', "click", "more"' not in s
++    off = CW._system(CW.WORDS_ASK)
++    setting("CLICK_KEPT_ON", "TRUE")
++    assert "THE CLICK IS KEPT" in CW._system(CW.WORDS_ASK)
++    setting("CLICK_KEPT_ON", "FALSE")
++    assert CW._system(CW.WORDS_ASK) == off
++
++
++def test_ideas_carry_seconds_and_prefer_the_opening(tmp_path, monkeypatch):
++    from whatifs import loudcover as LC, models as M
++    setting("CLICK_KEPT_ON", "TRUE")
++    lines = [{"say": "boom goes the kettle", "who": "hero", "seen": "the kettle bursts", "shown": "", "click": True},
++             {"say": "late word comes", "who": "hero", "seen": "a late scene", "shown": ""},
++             {"say": "more is coming", "who": "hero", "seen": "the greater thing", "shown": ""},
++             {"say": "the end", "who": "hero", "seen": "the finish", "shown": ""}]
++    script = {"title": "What If You Held The Kettle Still", "lines": lines, "paper": {"people": [{"name": "hero", "looks": "green cardigan"}], "rule": "hold", "bill": "time"}}
++    with open(tmp_path / "voice.json", "w", encoding="utf-8") as f:
++        json.dump({"clock": {"words": [{"w": "boom", "t0": 6.0, "t1": 6.5}, {"w": "late", "t0": 200.0, "t1": 200.5},
++                                      {"w": "more", "t0": 20.0, "t1": 20.5}, {"w": "the", "t0": 45.0, "t1": 45.5}],
++                             "lines": [{"first": 0, "last": 0}, {"first": 1, "last": 1}, {"first": 2, "last": 2}, {"first": 3, "last": 3}]}}, f)
++    def idea(line, word): return {"moment": "a burst", "hero_does": "holds it", "hero_face": "grin", "thing_giant": "kettle",
++                                  "other": "", "sky_and_colours": "hot sky", "word": word,
++                                  "in_the_air": ["spoon", "clock", "cup", "cat"], "from_line": line}
++    seen = []
++    def ask(role, system, prompt, **kw):
++        seen.append(prompt); return {"ideas": [idea(1, "LATE"), idea(0, "BOOM")]}
++    monkeypatch.setattr(M, "ask", ask)
++    got = LC.ideas({"id": "CK1", "title": script["title"]}, script, str(tmp_path))
++    assert seen and "at 6.0 s" in seen[0] and "at 200.0 s" in seen[0] and "by second 10" in seen[0] and "by second 30" in seen[0]
++    assert [x["from_line"] for x in got] == [0, 1] and got[0]["at_s"] == 6.0 and got[1]["at_s"] == 200.0
++    assert got[0]["word"] == "BOOM" and got[1]["word"] == ""
++
++
++def _image(path, color):
++    from PIL import Image
++    Image.new("RGB", (320, 180), color).save(path)
++    return str(path)
++
++
++def _cand(n, path, line, at, bright, sat):
++    return {"n": n, "path": path, "faults": [], "facts": {"brightness": bright, "saturation": sat},
++            "idea": {"from_line": line, "at_s": at, "moment": f"moment {line}", "thing_giant": f"thing {line}", "word": ""}}
++
++
++def test_pick_prefers_early_and_warns_when_only_late(tmp_path):
++    from whatifs import clickrules as CK, loudcover as LC
++    setting("CLICK_KEPT_ON", "TRUE")
++    a = _image(tmp_path / "a.jpg", (100, 100, 100)); b = _image(tmp_path / "b.jpg", (250, 100, 100))
++    early = _cand(1, a, 0, 6.0, 100, 0.1); late = _cand(2, b, 1, 45.0, 250, 0.8)
++    LC.pick([late, early], str(tmp_path), "PICK1")
++    assert CK.row("PICK1")["loud_chosen"] == [1, 2]
++    core._logbuf.clear()
++    LC.pick([_cand(3, a, 2, 45.0, 100, 0.1), _cand(4, b, 3, 60.0, 250, 0.8)], str(tmp_path), "PICK2")
++    assert any("WARN" in str(x.get("level")) and "30" in str(x.get("message")) and "60.0 s" in str(x.get("message")) for x in core._logbuf)
++
++
++def test_decided_reads_click_s_like_kept_by_10s():
++    from whatifs import decided as D
++    e = {"id": "FILM_CLICK_KEPT_10S", "limit": 10}
++    f = lambda v: {"_has_record": True, "click_s": v}
++    assert D._answer_film(e, f(0.0)) == D.THERE
++    assert D._answer_film(e, f(10.0)) == D.THERE
++    assert D._answer_film(e, f(10.1)) == D.NOT_THERE
++    assert D._answer_film(e, f(None)) == D.NOT_THERE
++
++
++def test_covers_walks_the_fakes_and_the_record_holds_click_s(tmp_path, monkeypatch):
++    from whatifs import comicfilm as CF, comicwrite as CW, models as M, sellers as SL, setfilm as SF
++    from tests.test_loudcover_27dec import buy_stub, loud_image, paper, script, valid_ideas, vision_stub, writer_stub
++    setting("CLICK_KEPT_ON", "TRUE"); setting("LOUD_COVER_ON", "TRUE")
++    events, rows = [], {}
++    monkeypatch.setattr(CF, "_pays", lambda *a, **k: None)
++    monkeypatch.setattr(CF, "_keep", lambda *a, **k: None)
++    monkeypatch.setattr(SF, "_store", lambda p, what, wd, names, note=None: (events.append(what), rows.update({what: {}})))
++    monkeypatch.setattr(SF, "_rows", lambda p: dict(rows))
++    monkeypatch.setattr(M, "ask", writer_stub([], {"ideas": valid_ideas()}))
++    monkeypatch.setattr(SL, "buy", buy_stub(events))
++    monkeypatch.setattr(M, "ask_vision", vision_stub([]))
++    with open(tmp_path / "voice.json", "w", encoding="utf-8") as f: json.dump({"clock": CW.estimate(script()["lines"])}, f)
++    with open(tmp_path / "comic.json", "w", encoding="utf-8") as f: json.dump({}, f)
++    p = paper()
++    out = CF.covers(p, script(), str(tmp_path))
++    assert len(out) == 2 and p.get("click_s") is not None
++    with open(tmp_path / "comic.json", encoding="utf-8") as f: rec = json.load(f)
++    assert rec["click_s"] == p["click_s"]
+diff --git a/tests/test_comicwrite.py b/tests/test_comicwrite.py
+index 21ae4b45..9b7077df 100644
+--- a/tests/test_comicwrite.py
++++ b/tests/test_comicwrite.py
+@@ -387,7 +387,7 @@ def test_the_law_keeps_its_seven_rules_and_adds_the_arc_and_the_ends_numbered():
+ 
+ 
+ @pytest.mark.parametrize("step", [CW.SPINE, CW.MEND, CW.WORDS_ASK, CW.WEAK_ASK, CW.BORED])
+-def test_every_writers_prompt_holds_the_new_section(step): s = CW._system(step); assert "THE ARC AND THE ENDS" in s and "17. The first 30 seconds" in s and SS._file("LONG_LAW.md") in s
++def test_every_writers_prompt_holds_the_new_section(step): s = CW._system(step); assert "THE ARC AND THE ENDS" in s and "17. The first 30 seconds" in s and CW.law() in s
+ 
+ 
+ def _ends(lines=None, chapters=None, title="What if your kettle sang"):
+diff --git a/tests/test_filmlaws_26dec.py b/tests/test_filmlaws_26dec.py
+index 22ceee93..9eb27e5a 100644
+--- a/tests/test_filmlaws_26dec.py
++++ b/tests/test_filmlaws_26dec.py
+@@ -186,7 +186,8 @@ def test_the_long_writers_instructions_hold_each_law():
+         for w in words: assert w in t[f"L{n}"], (n, w)
+     assert len(t["L10"]) <= 900 and "THE FILM'S TEN LAWS" in law
+     arc = law.split("THE ARC AND THE ENDS", 1)[1]; assert "32. TENSION." in arc
+-    for step in (CW.SPINE, CW.MEND, CW.WORDS_ASK, CW.WEAK_ASK, CW.BORED, CW.LAWS_ASK): assert all(l in CW._system(step) for l in t.values())
++    now = numbered(CW.law())
++    for step in (CW.SPINE, CW.MEND, CW.WORDS_ASK, CW.WEAK_ASK, CW.BORED, CW.LAWS_ASK): assert all(l in CW._system(step) for l in now.values())
+ 
+ 
+ def test_the_short_writers_text_holds_each_law():
+diff --git a/tests/test_firstdeed_28dec.py b/tests/test_firstdeed_28dec.py
+index db99f5c8..0641aa76 100644
+--- a/tests/test_firstdeed_28dec.py
++++ b/tests/test_firstdeed_28dec.py
+@@ -13,7 +13,7 @@ def law_lines():
+ def test_the_first_deed_is_done_by_second_5():
+     assert FL.STEP_BY_S == (1.0, 5.0, 8.0)
+     t = law_lines()
+-    assert list(t) == [f"L{n}" for n in range(1, len(FL.SHORT_TEXT.splitlines()) + 1)] and len(t) == 15
++    assert list(t) == [f"L{n}" for n in range(1, len(FL.SHORT_TEXT.splitlines()) + 1)] and len(t) == 16
+     assert "done by second 5" in t["L2"]
+     assert len(FL.SHORT_TEXT.splitlines()) == len(t)
+ 
+diff --git a/tests/test_k2_reading.py b/tests/test_k2_reading.py
+index dbc78278..8b959b3d 100644
+--- a/tests/test_k2_reading.py
++++ b/tests/test_k2_reading.py
+@@ -138,7 +138,7 @@ def test_e_count_faults_go_once_to_the_writer_with_their_lines_and_a_better_repl
+     w = Counts(lambda l: dict(l, new=True)); got = CW.run(IDEA, "E1", ask=w, spent=lambda ep: 0.0, work=str(tmp_path))
+     assert steps(w).count("laws") == 1 and faults(got["lines"]) == []
+     system, prompt = w.asked[0]; told = prompt.split("WHAT THEY BREAK\n", 1)[1]
+-    assert "line 42 (at " in told and "no new line for" in told and CW.LINE_FORM in system
++    assert "line 42 (at " in told and "no new line for" in told and CW.LINE_FORM.replace(', "click", "more"', "") in system
+ 
+ 
+ def test_e_a_reply_with_no_fewer_faults_is_not_taken_and_the_paper_is_not_ready(tmp_path):
+diff --git a/whatifs/comicfilm.py b/whatifs/comicfilm.py
+index 2ba8a471..8efdcadb 100644
+--- a/whatifs/comicfilm.py
++++ b/whatifs/comicfilm.py
+@@ -1254,7 +1254,7 @@ def _covers_failed(p, x):
+     if n < COVER_DRAWS: raise Waits("the covers were not drawn: the next job draws them again")
+     CK.note(p["id"], covers="frames", covers_at=iso(now_utc()))
+ 
+-def covers(p, script, wd):
++def _covers(p, script, wd):
+     """COVERS covers laid by code on the most used place's picture: our figure enjoying it and another with the opposite face, 1 to 3 words of the title (or its number), the lowest fifth empty. [paths]; the first goes."""
+     from PIL import Image, ImageDraw, ImageFont
+     from whatifs import comicfig as CF, growth as GR, clickrules as CK, paintfilm as PF
+@@ -1313,6 +1313,46 @@ def covers(p, script, wd):
+         f = os.path.join(wd, f"cover{k + 1}.jpg"); im.save(f, quality=92); out.append(f)
+     return out
+ 
++
++def _click_second(p, script, wd):
++    """The start second of the scene of thumbnail one (None when law 16 is off or no scene is known)."""
++    from whatifs import clickrules as CK, filmlaws as FL
++    if not FL.click_kept_on(): return None
++    row = CK.row(p.get("id"))
++    line = None
++    covers = row.get("loud_covers") or []
++    if covers and isinstance(covers[0], dict): line = covers[0].get("from_line")
++    if line is None:
++        a = ((row.get("order") or {}).get("a") or {})
++        line = a.get("line")
++    if not isinstance(line, int) or isinstance(line, bool) or not 0 <= line < len(script.get("lines") or []): return None
++    from whatifs import loudcover as LC
++    at = LC._idea_clock(wd, script.get("lines") or [])
++    return round(float(at[line]), 3) if line < len(at) else None
++
++
++def _note_click_s(p, script, wd):
++    sec = _click_second(p, script, wd)
++    if sec is None: return
++    p["click_s"] = sec
++    path = os.path.join(str(wd), "comic.json")
++    if os.path.isfile(path):
++        try:
++            with open(path, encoding="utf-8") as f: rec = json.load(f)
++            if isinstance(rec, dict):
++                rec["click_s"] = sec
++                with open(path, "w", encoding="utf-8", newline="\n") as f: json.dump(rec, f)
++        except Exception as x: log(f"comic film {p.get('id')}: click_s was not put in its record ({scrub(x)[:120]})", "WARN", p.get("id"))
++
++
++def covers(p, script, wd):
++    """The film's covers, with the start second of thumbnail one's scene kept on the film's record when law 16 is on."""
++    out = _covers(p, script, wd)
++    try: _note_click_s(p, script, wd)
++    except Exception as x: log(f"comic film {p.get('id')}: click_s was not noted ({scrub(x)[:120]})", "WARN", p.get("id"))
++    return out
++
++
+ def _cover_words(p, script, wd):
+     """With the click's rules on, a cover never says the title again: its words come out of the story ("" = as before)."""
+     from whatifs import clickrules as CK
+@@ -2068,8 +2108,11 @@ def make(p, wd, now, have=None):
+         except Exception: pass
+     if "covers" in have: cv = [at(f"cover{k + 1}.jpg") for k in range(COVERS)]
+     else: SF._clock(MINUTES["cover"]); cv = covers(p, script, wd); SF._store(p, "covers", wd, [os.path.basename(c) for c in cv])
++    try: _note_click_s(p, script, wd)
++    except Exception as x: log(f"comic film {p['id']}: click_s was not noted ({scrub(x)[:120]})", "WARN", p.get("id"))
+     if isinstance(rec, dict):
+         rec["thumbnails"] = [os.path.basename(c) for c in cv]
++        if p.get("click_s") is not None: rec["click_s"] = p["click_s"]
+         if rec.get("chapters"): rec["desc_chapters"] = True
+         if p.get("left_out"): rec["left_out"] = list(p["left_out"])
+         dump("comic.json", rec)
+@@ -2104,6 +2147,7 @@ def make(p, wd, now, have=None):
+         raise DoorNo("the door's judge said no")
+     try:
+         marks = {k: rec.get(k) for k in ("promise", "world", "form", "new_world", "hit", "power", "lame", "tells", "yardstick", "viewer", "viewer_done", "inside", "act_layer", "alive", "sound_worlds", "hit_teaches", "cover_painted", "captions", "thumbnails", "desc_chapters", "first_deed_s", "act_every_shot", "dead_seconds", "no_dead_second", "drawer", "painted") if rec.get(k) not in (None, "", False, [], {})}
++        if rec.get("click_s") is not None and not isinstance(rec.get("click_s"), bool): marks["click_s"] = rec["click_s"]
+         if marks: SPL._row(REC, p["id"], now, json=SPL._js({**short_rec(p, rec, script), **marks}))
+     except Exception as x: log(f"comic film {p['id']}: its marks were not kept on its record row: {scrub(x)[:120]}", "WARN", p["id"])
+     try:
+diff --git a/whatifs/comicwrite.py b/whatifs/comicwrite.py
+index 9f3b4a0c..0e3137c0 100644
+--- a/whatifs/comicwrite.py
++++ b/whatifs/comicwrite.py
+@@ -562,8 +562,11 @@ AGAIN = "\n\nYOUR LAST REPLY COULD NOT BE USED ({why}). Answer once more, ONLY w
+ 
+ 
+ def law():
+-    from whatifs import storyshort as SS
+-    return SS._file(LAW)
++    from whatifs import filmlaws as FL, storyshort as SS
++    t = SS._file(LAW)
++    if FL.click_kept_on(): return t
++    body = "\n".join(l for l in t.splitlines() if not l.startswith("L16. "))
++    return body + ("\n" if t.endswith("\n") else "")
+ 
+ 
+ def power_on():
+@@ -1352,7 +1355,7 @@ LINE_FORM = """THE FORM OF A LINE: {"say": "at most 14 words", "who": "hero for
+   "danger": true if somebody can be lost, "plant": "an id planted here", "pay": "an id paid here", "ask": true for the ONE question inside the story, "answer": true where the title's answer is given,
+   "face": "calm|happy|laugh|surprised|sad|angry|scared|sly", "tone": "one word for the voice, or sings", "name": ["names said"],
+   "strike": true where the idea STRIKES (the rule hits its maker, the count changes, the wish turns), "stake": true where what the hero wants or whom he may lose is seen, named or meant (never 30 s without)}
+-Give "seen" on every line; leave out any other field that is empty, false or 0. Give the marks of THE FILM'S TEN LAWS on their lines, as the law words them: "in_picture", "to_hero", "opening", "answer", "story_end", "sad", "climax", "moment", "find", "dare" ({"claim": one sentence, "ask": one question}), "power", "loss", "decides", "paid_from"."""      # K2 F: the one text of a line's form and its limits (read_line, counts), in every order that asks for lines
++Give "seen" on every line; leave out any other field that is empty, false or 0. Give the marks of THE FILM'S TEN LAWS on their lines, as the law words them: "in_picture", "to_hero", "opening", "answer", "story_end", "sad", "climax", "moment", "find", "dare" ({"claim": one sentence, "ask": one question}), "power", "loss", "decides", "paid_from", "click", "more"."""      # K2 F: the one text of a line's form and its limits (read_line, counts), in every order that asks for lines
+ WORDS_ASK = """STEP: THE WORDS, act {act} of 3 (scenes {scenes} of the spine). About {n} words: the whole voice runs {s0} to {s1} seconds. Write the lines, each marked. Answer ONLY with this JSON:
+ {{"lines": [lines in THE FORM OF A LINE], "chapters": [{{"name": "a joke that never tells the end", "line": index of its first line in THIS act}}]}}
+ Half the jokes are only seen; a joke holds 0.5 s, a hurt 1 s.
+@@ -1426,7 +1429,8 @@ def _in_cast(name):
+ 
+ 
+ def _system(step_text, power=False, card=""):
+-    from whatifs import saidseen as SSD
++    from whatifs import filmlaws as FL, saidseen as SSD
++    if not FL.click_kept_on(): step_text = str(step_text).replace(', "click", "more"', "")
+     return _prompt(room(), law_for(power), card, SSD.showable_text() if SSD.on() and stage() else "", step_text, ONLY_JSON)      # SAID IS SEEN: a stage film's writer is told what the stage can show, by code from the stage itself; 27 Dec 2026: a power film's writer gets POWER_LAW (law_for), a plain film's order is unchanged; the world's card stands after the law while WORLDS_ON
+ 
+ 
+diff --git a/whatifs/core.py b/whatifs/core.py
+index a524e050..d185199a 100644
+--- a/whatifs/core.py
++++ b/whatifs/core.py
+@@ -1860,6 +1860,7 @@ DEFAULTS = {
+  "LONG_SHORT_GAP_H": ("6", "How many hours lie between a long film and a Short going public; two Shorts keep PUBLIC_GAP_H between them (the desk's figure)"),
+  "SET_LAST_DISPATCH": ("", "Old road, retired 26 December 2026: The sets: when the tick last started a job for them (written by the code)"),
+   "CLICK_RULES_ON": ("TRUE", "A long film's click and first seconds by rule (whatifs/clickrules.py): its title, its two covers drawn by the stage and measured, its opening, and the second cover put on by itself when the first is not clicked; FALSE = as before"),
++  "CLICK_KEPT_ON": ("TRUE", "Law 16 (29 Dec 2026): TRUE = the title's promise is done in the picture by second 10 (line marked \"click\") and by second 50 one line promises the greater thing (line marked \"more\"); loud cover ideas are timed and picked by those seconds and the film record keeps click_s; FALSE = exactly as before, no line of any order changed"),
+   "LONG_COLD_ON": ("TRUE", "The drawn long films' cold start (whatifs/longcold.py): the first shut door (shown, clicked, the first 30 seconds, the middle, liked not spread, taken off) is worked on alone, one change held for two films; FALSE = nothing is read and nothing changes"),
+   "DAY_TWO_ON": ("TRUE", "Day-two rescue for drawn long films (whatifs/daytwo.py): on the first day YouTube reports its first full day (two to seven days after going public), a film hardly shown or not clicked gets one paired title and cover swap, checked 48 hours later and reverted if worse by a third; FALSE = nothing is read and nothing changes"),
+   "LONG_COLD_SHOWED_UNDER": ("100", "Door 0 SHOWN: under this many showings by day 4, two films in a row, nobody saw it and it says nothing about the film"),
+diff --git a/whatifs/data/decided.json b/whatifs/data/decided.json
+index c08d28dc..aa4fcc41 100644
+--- a/whatifs/data/decided.json
++++ b/whatifs/data/decided.json
+@@ -320,5 +320,6 @@
+     "function": "teach_readers"
+   },
+   {"id": "FILM_DARE", "said": "A long film's first comment opens with its dare.", "kind": "film", "read": "the finished film's record dare", "must": "a claim and a question are there", "field": "dare", "file": "whatifs/ladder.py", "function": "_long_question"},
+-  {"id": "BESIDE_HIT_ON", "said": "Our opening and highest moment are looked at beside one known long hit.", "kind": "switch", "trace": "beside_hit", "read": "the finished film's record beside_hit", "must": "a look is recorded", "file": "whatifs/besidehit.py", "function": "run", "left_out": "beside-hit look"}
++  {"id": "BESIDE_HIT_ON", "said": "Our opening and highest moment are looked at beside one known long hit.", "kind": "switch", "trace": "beside_hit", "read": "the finished film's record beside_hit", "must": "a look is recorded", "file": "whatifs/besidehit.py", "function": "run", "left_out": "beside-hit look"},
++  {"id": "FILM_CLICK_KEPT_10S", "said": "The title's promise is done in the picture by second 10.", "kind": "film", "read": "Settings CLICK_KEPT_ON and the finished film's record click_s", "must": "CLICK_KEPT_ON is on and click_s is a number from 0 to 10", "field": "click_s", "limit": 10, "when": "CLICK_KEPT_ON", "file": "whatifs/comicfilm.py", "function": "record"}
+ ]
+diff --git a/whatifs/data/decided_no_trace.json b/whatifs/data/decided_no_trace.json
+index ecd6e2cb..1430a585 100644
+--- a/whatifs/data/decided_no_trace.json
++++ b/whatifs/data/decided_no_trace.json
+@@ -363,5 +363,6 @@
+  "YPP_WATCH_ON": "existing TRUE cell outside the story, look, sound, thumbnail, learning and repair laws this check watches",
+  "YT_QUOTA_ON": "existing TRUE cell outside the story, look, sound, thumbnail, learning and repair laws this check watches",
+   "POWER_MARK_ON": "a sound in the mix of a power film: nothing is written that a trace could read",
+-  "TYPED_WORDS_ON": "data shown to the idea writer from a free read: it buys nothing and marks no film"
++  "TYPED_WORDS_ON": "data shown to the idea writer from a free read: it buys nothing and marks no film",
++ "CLICK_KEPT_ON": "existing TRUE switch outside the laws this check watches"
+ }
+diff --git a/whatifs/data/story/LONG_LAW.md b/whatifs/data/story/LONG_LAW.md
+index c37f1d6c..bb2cb626 100644
+--- a/whatifs/data/story/LONG_LAW.md
++++ b/whatifs/data/story/LONG_LAW.md
+@@ -64,3 +64,4 @@ L12. ONE TOUCH of the viewer's own day, one line only, within the first 45 secon
+ L13. A CALM MOMENT INSIDE A FIGHT stands only with the danger already in the picture behind it: the viewer sees it before the figures do. Example: the storm is already in the picture behind the calm line.
+ L14. WHAT A LINE CALLS "it" MUST BE SEEN: a word, a power or a sound that does something flies, hits or bends something in the picture; never only said. Example: the blow hits the kettle.
+ L15. THE FIRST DEED: the first deed of the power, or the first impossible event without a power, is DONE by second 5; no line before it may explain (who he is, what the rule is, what happened before). A film may start in the middle of the danger and tell the how afterwards in at most 12 seconds. Example: the god's eyes are open in the first picture.
++L16. THE CLICK IS KEPT, THEN MORE: one of the film's three greatest sights, the title's promise itself, is DONE in the picture by second 10: mark its line "click": true. By second 50 one line says what still greater thing is on its way (who or what, never how it ends): mark it "more": true.
+diff --git a/whatifs/decided.py b/whatifs/decided.py
+index c2a2391a..09cc6720 100644
+--- a/whatifs/decided.py
++++ b/whatifs/decided.py
+@@ -93,7 +93,7 @@ def _snapshot():
+     for fid, f in films.items():
+         d = {"id": fid, "film_id": fid, "ts": f.get("ts"), "format": f.get("format"), "kind": f.get("kind")}
+         if fid in specials: _merge(d, {k: v for k, v in specials[fid].items() if k not in ("ts", "id", "kind", "format")})
+-        found = bool(specials.get(fid) and any(k in specials[fid] for k in ("rows", "painted", "chapters", "first_deed_s", "thumbnails", "captions", "promise", "world")))
++        found = bool(specials.get(fid) and any(k in specials[fid] for k in ("rows", "painted", "chapters", "first_deed_s", "click_s", "thumbnails", "captions", "promise", "world")))
+         for _ts, kind, j in sorted(stories.get(fid, []), key=lambda x: x[0]):
+             _merge(d, j)
+             if kind in ("comicrec", "comicfilm"): found = True
+@@ -303,6 +303,13 @@ def _answer_film(e, film):
+         if v is None: return NOT_THERE
+         try: return THERE if float(v) <= float(e.get("limit", 5)) else NOT_THERE
+         except (TypeError, ValueError): return NOT_THERE
++    if fid == "FILM_CLICK_KEPT_10S":
++        v = film.get("click_s")
++        if isinstance(v, bool) or v is None: return NOT_THERE
++        try:
++            t = float(v)
++            return THERE if 0.0 <= t <= float(e.get("limit", 10)) else NOT_THERE
++        except (TypeError, ValueError): return NOT_THERE
+     if fid == "FILM_PAINTED":
+         if str(film.get("drawer") or "").lower() == "painted" or _truth(film.get("painted")): return THERE
+         if "painted" in film: return NOT_THERE
+@@ -465,6 +472,7 @@ def answers(now=None):
+         if kind == "switch": out[e["id"]] = _answer_switch(e, snap)[0]
+         elif kind == "learn": out[e["id"]] = _answer_learn(e, snap)
+         else:
++            if e.get("when") and not S(str(e["when"]), bool): continue
+             f = snap["by_id"].get(snap["films"][-1]["id"]) if snap["films"] else None
+             out[e["id"]] = _answer_film(e, f) if f else NOT_READ
+     return out
+@@ -482,7 +490,9 @@ def after_film(fid, record=None, now=None):
+     _merge(film, snap["by_id"].get(str(fid), {}))
+     film["id"] = str(fid); film.setdefault("_has_record", isinstance(record, dict))
+     out = {}
+-    for e in entries("film"): out[e["id"]] = _answer_film(e, film)
++    for e in entries("film"):
++        if e.get("when") and not S(str(e["when"]), bool): continue
++        out[e["id"]] = _answer_film(e, film)
+     state = dict(_state()); state["film"] = {"film": str(fid), "at": core.iso(now), "answers": out}; _put_state(state)
+     return out
+ 
+diff --git a/whatifs/filmlaws.py b/whatifs/filmlaws.py
+index 86a0be29..7c6e9d5e 100644
+--- a/whatifs/filmlaws.py
++++ b/whatifs/filmlaws.py
+@@ -14,6 +14,7 @@ SECOND_BY_S, ALIVE_S, INSERT_MOST_S = 2.0, 8.0, {"long": 2.0, "short": 1.0}
+ STEPS = ("impossible", "proof", "question"); STEP_BY_S, WHAT_IF_BY_S = (1.0, 5.0, 8.0), 2.5      # law 2 (long): each step starts by its second; the first deed (the proof) is done by second 5
+ FIRST_DEED_S = 5.0                                # the first deed is DONE by this second
+ TOUCH_BY_S = 45.0                               # law 12 (long): the ONE touch is within the first 45 s
++CLICK_BY_S, MORE_BY_S = 10.0, 50.0              # law 16 (long): the title's promise is done by 10 s, the greater thing is promised by 50 s
+ PRICE_BY_S, PRICE_WORDS = 5.0, 6      # law 2 (short): the "proof" is the price, starting by this second in at most this many words
+ STEP_S, SHORT_STEP_BY_S = (2.0, 4.0), (3.0, PRICE_BY_S, 11.0)      # law 2: a long film's step lasts so long; a short's starts
+ END_AFTER_S, ANSWER_LAST_S = 2.5, 10.0             # law 3: short, long
+@@ -36,7 +37,7 @@ DARE_NO = frozenset("is are am was were do does did can could will would shall s
+ BEG = re.compile(r"\b(?:comments?|likes?|shares?|subscrib\w*)\b", re.I)      # point 33: words the question to the viewer never says
+ MOMENT_KEYS = ("word", "at", "build", "out_from", "out_to", "hit_sound", "face_from", "face_to")      # a row of the paper's "moments", beside "line"
+ BUILD_KEYS = ("from", "to", "sound", "cut")
+-MARKS = ("in_picture", "to_hero", "opening", "sad", "climax", "moment", "find", "dare", "power", "story_end", "loss", "decides", "paid_from")      # a line's fields beside those it had ("answer" was there)
++MARKS = ("in_picture", "to_hero", "opening", "sad", "climax", "moment", "find", "dare", "power", "story_end", "loss", "decides", "paid_from", "click", "more")      # a line's fields beside those it had ("answer" was there)
+ ASK = re.compile(r"\bsubscrib\w*|(?:^|[.!?]\s*|\bplease\s+)(?:like|share|follow|comment)(?=\s+(?:this|that video|the (?:video|film|channel)|for|if|and|below|with your)\b|\s*[.!]?$)"
+                  r"|\b(?:in the comments|comments? (?:below|down)|leave a comment|hit (?:the )?(?:like|bell)|let (?:me|us) know|tell (?:me|us) below)\b", re.I)
+ 
+@@ -59,6 +60,7 @@ SHORT_TEXT = "\n".join((
+     'L13. Of long films only: A CALM MOMENT INSIDE A FIGHT stands only with the danger already in the picture behind it: the viewer sees it before the figures do.',
+     'L14. Of long films only: WHAT A LINE CALLS "it" MUST BE SEEN: a word, a power or a sound that does something flies, hits or bends something in the picture; never only said.',
+     'L15. THE FIRST DEED: the first deed of the power, or the first impossible event without a power, is DONE by second 5; no line before it may explain (who he is, what the rule is, what happened before). A film may start in the middle of the danger and tell the how afterwards in at most 12 seconds.',
++    f'L16. THE CLICK IS KEPT, THEN MORE: one of the film\'s three greatest sights, the title\'s promise itself, is DONE in the picture by second {CLICK_BY_S:g}: mark its line "click": true. By second {MORE_BY_S:g} one line says what still greater thing is on its way (who or what, never how it ends): mark it "more": true.',
+ ))
+ 
+ 
+@@ -227,6 +229,35 @@ def _first_deed(f):
+     return out
+ 
+ 
++def click_kept_on():
++    """Law 16 is on (cell CLICK_KEPT_ON): the title's promise is done by 10 s and the greater thing is promised by 50 s."""
++    try:
++        from whatifs.core import S
++        return bool(S("CLICK_KEPT_ON", bool))
++    except Exception: return False
++
++
++def _click_kept(f):
++    """Law 16 (long): the title's promise is done by second 10 (line marked "click"), and by second 50 one line says what still greater thing is on its way (line marked "more"); the "more" comes after the "click"."""
++    out = []
++    if f.kind != "long" or not click_kept_on(): return out
++    clicks = [i for i, l in enumerate(f.lines) if isinstance(l, dict) and l.get("click")]
++    mores = [i for i, l in enumerate(f.lines) if isinstance(l, dict) and l.get("more")]
++    if not clicks:
++        out.append(f'line 0: no line "click": mark the line where the title\'s promise is done in the picture by second {CLICK_BY_S:g} "click": true.')
++    for i in clicks:
++        if f.stop(i) > CLICK_BY_S + 1e-6:
++            out.append(f'{f.at(i)}: the "click" ends after 10 s (after second {CLICK_BY_S:g}), at {f.stop(i):.1f} s: do it earlier or shorten the line.')
++    if not mores:
++        out.append(f'line 0: no line "more": mark the line by second {MORE_BY_S:g} that says what still greater thing is on its way "more": true.')
++    for i in mores:
++        if f.T[i][0] > MORE_BY_S + 1e-6:
++            out.append(f'{f.at(i)}: the "more" starts after 50 s (after second {MORE_BY_S:g}), at {f.T[i][0]:.1f} s: move it earlier.')
++    if clicks and mores and min(mores) < min(clicks):
++        out.append(f'{f.at(min(mores))}: the "more" stands before the "click": say what is coming after the promise is kept.')
++    return out
++
++
+ def _touch(f):
+     """Law 12: ONE TOUCH of the viewer's own day, one line only, within the first 45 s and after the first deed; the writer names its line number in the field "touch"."""
+     out = []
+@@ -569,7 +600,7 @@ def dare_faults(paper, kind="long"):
+     return _dare(_Film(paper or {}, kind))
+ 
+ 
+-LAWS = (_first_deed, _second_by_2, _three_steps, _end, _place, _sad_beat, _moments, _hidden_thing, _one_ask, _numbers, _tension, _dare, _touch, _calm_in_fight)
++LAWS = (_first_deed, _second_by_2, _three_steps, _end, _place, _sad_beat, _moments, _hidden_thing, _one_ask, _numbers, _tension, _dare, _touch, _calm_in_fight, _click_kept)
+ 
+ 
+ def faults(paper, kind):
+diff --git a/whatifs/loudcover.py b/whatifs/loudcover.py
+index 763f043a..eafc60af 100644
+--- a/whatifs/loudcover.py
++++ b/whatifs/loudcover.py
+@@ -91,23 +91,42 @@ def _power_and_price(p, script):
+     return "; ".join(out) or _ascii(paper.get("carrier") or "the power of this film", 200)
+ 
+ 
+-def ideas(p, script):
++def _clock(wd, lines):
++    from whatifs import comicwrite as CW
++    if wd:
++        try:
++            with open(os.path.join(str(wd), "voice.json"), encoding="utf-8") as f: return json.load(f)["clock"]
++        except Exception: pass
++    return CW.estimate(lines)
++
++
++def _idea_clock(wd, lines):
++    """The start second of each line: the film's voice clock when it is there (as comicfilm._cover_words reads it), else the estimate."""
++    from whatifs import clickrules as CK
++    return CK.starts(_clock(wd, lines))
++
++
++def ideas(p, script, wd=None):
+     """COVER_IDEAS loud ideas from one story_writer call: the title, the power and its price, the film's lines as seen, and the people's looks; a line that is not in the film and a word the title already says are taken out by code."""
+-    from whatifs import clickrules as CK, models as M
++    from whatifs import clickrules as CK, filmlaws as FL, models as M
+     script = script or {}; title = _title(p, script); lines = script.get("lines") or []
++    kept = FL.click_kept_on(); at = _idea_clock(wd, lines) if kept else []
+     try: want = max(1, int(S("COVER_IDEAS", int)) or 5)
+     except Exception: want = 5
+-    seen_lines = "\n".join(f"{i}: {_ascii(l.get('seen') or l.get('say') or '', 220)}" for i, l in enumerate(lines))
++    seen_lines = "\n".join(f"{i}: " + (f"at {at[i]:.1f} s: " if kept and i < len(at) else "") + _ascii(l.get('seen') or l.get('say') or '', 220) + (" [click]" if kept and l.get("click") else "")
++                            for i, l in enumerate(lines))
+     people = "\n".join(f"{_ascii(q.get('name'), 60)}: {_look_of(q) or _ascii(q.get('name'), 60)}" for q in _people(script))
++    rules = ("a. what the power DID is seen before any word is read;\n"
++             "b. at least three ideas show different moments;\n"
++             "c. full force: the instant of the hit, the burst, the fall, never before or after, never people just standing;\n"
++             "d. never what the film does not show (from_line must exist; code checks it);\n"
++             "e. funny or breathtaking, never ugly, no blood, nobody ill;\n"
++             "f. at least one idea without any word.\n")
++    if kept:
++        rules += "g. the first idea is the deed of the line marked click, or of a line that starts by second 10; at least three ideas start by second 30.\n"
+     prompt = (f"TITLE: {title}\nTHE POWER AND ITS PRICE: {_power_and_price(p, script)}\n"
+               f"THE PEOPLE (name: how they look):\n{people}\nTHE FILM'S LINES (number: what is seen):\n{seen_lines}\n\n"
+-              "THE RULES, IN THIS ORDER:\n"
+-              "a. what the power DID is seen before any word is read;\n"
+-              "b. at least three ideas show different moments;\n"
+-              "c. full force: the instant of the hit, the burst, the fall, never before or after, never people just standing;\n"
+-              "d. never what the film does not show (from_line must exist; code checks it);\n"
+-              "e. funny or breathtaking, never ugly, no blood, nobody ill;\n"
+-              "f. at least one idea without any word.\n\n"
++              "THE RULES, IN THIS ORDER:\n" + rules + "\n"
+               f"Answer ONLY with this JSON: {{\"ideas\": [{{\"moment\": \"the moment in a few words\", \"hero_does\": \"the hero in the deed\", \"hero_face\": \"the hero's face\", \"thing_giant\": \"the one thing, giant\", \"other\": \"a second person, or empty\", \"sky_and_colours\": \"sky and colours\", \"word\": \"0 to 2 words, at most 10 letters, never a word of the title, or empty\", \"in_the_air\": [\"4 to 6 absurd things\"], \"from_line\": 0}}]}} "
+               f"with exactly {want} ideas, strongest first: the one a thumb stops at.")
+     try: raw = M.ask("story_writer", IDEAS_SYSTEM, prompt, want_json=True, max_tokens=4000, temperature=1.0, episode=(p or {}).get("id"), fake_key="loud_cover")
+@@ -139,6 +158,16 @@ def ideas(p, script):
+                     "other": _ascii(x.get("other"), 240), "sky_and_colours": _ascii(x.get("sky_and_colours"), 200) or "hot orange and electric blue",
+                     "word": word, "in_the_air": air, "from_line": i})
+     if out and all(x["word"] for x in out): out[0]["word"] = ""      # rule f, mended by code
++    if kept and out:
++        said = set()
++        for w in _clock(wd, lines).get("words") or []:
++            try:
++                if float(w.get("t0", 0.0)) <= 30.0 + 1e-6: said.update(CK._words(w.get("w")))
++            except (TypeError, ValueError): pass
++        for x in out:
++            x["at_s"] = round(float(at[x["from_line"]]), 3) if x["from_line"] < len(at) else 0.0
++            if x["word"] and any(w not in said for w in _words(x["word"])): x["word"] = ""
++        out.sort(key=lambda x: 0 if x["at_s"] <= 10.0 + 1e-6 else 1)
+     return out
+ 
+ 
+@@ -363,7 +392,7 @@ def make(p, script, wd, ref=None):
+         except Exception as e:
+             log(f"loud cover ideas for {p.get('id')}: no writer call is made ({scrub(e)[:140]})", "WARN", p.get("id")); return []
+         CF._sent(p, "loudideas")
+-        try: ideas_list = ideas(p, script)
++        try: ideas_list = ideas(p, script, wd)
+         except Exception as e:
+             log(f"loud cover ideas for {p.get('id')}: the story writer gave nothing ({scrub(e)[:140]})", "WARN", p.get("id")); ideas_list = []
+         if ideas_list:
+@@ -516,24 +545,47 @@ def _resize_under(path, out):
+     return out
+ 
+ 
++def _at_second(c):
++    v = (c.get("idea") or {}).get("at_s")
++    return float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else None
++
++
+ def pick(candidates, wd=None, fid=None, p=None):
+     """The two passing candidates that differ most (another moment, another thing_giant; between equals the brighter and more colourful first) as cover1.jpg/cover2.jpg, 1280x720 and under 2 MB, their ideas and words noted on the film's comicclick row. One passing: [cover1.jpg]; none that differ: the brightest one; none passing: []."""
+-    from whatifs import clickrules as CK
++    from whatifs import clickrules as CK, filmlaws as FL
+     candidates = [c for c in (candidates or []) if isinstance(c, dict)]
+     fid = fid or (p or {}).get("id") or next((c.get("fid") for c in candidates if c.get("fid")), None)
+     wd = wd or (os.path.dirname(str(candidates[0].get("path") or "")) if candidates else ".")
+     passing = [c for c in candidates if not c.get("faults") and c.get("path") and os.path.isfile(str(c["path"]))]
+     if not passing: return []
+-    best, best_key = None, None
+-    for i, a in enumerate(passing):
+-        for b in passing[i + 1:]:
+-            differ = _differ(a, b)
+-            key = (differ, _vivid(a) + _vivid(b))
+-            if best_key is None or key > best_key: best, best_key = (a, b), key
+-    if best and best_key and best_key[0] > 0:
+-        chosen = sorted(best, key=_vivid, reverse=True)
++    early = [c for c in passing if _at_second(c) is not None and _at_second(c) <= 10.0 + 1e-6] if FL.click_kept_on() else []
++    middle = [c for c in passing if _at_second(c) is not None and _at_second(c) <= 30.0 + 1e-6] if FL.click_kept_on() else []
++    if early or middle:
++        first = max(early or middle, key=_vivid)
++        def best_other(pool):
++            best, best_key = None, None
++            for c in pool:
++                differ = _differ(first, c); key = (differ, _vivid(first) + _vivid(c))
++                if differ > 0 and (best_key is None or key > best_key): best, best_key = c, key
++            return best
++        others = [c for c in passing if c is not first]
++        second = best_other([c for c in others if _at_second(c) is not None and _at_second(c) <= 30.0 + 1e-6]) or best_other(others)
++        chosen = [first] + ([second] if second else [])
+     else:
+-        chosen = [max(passing, key=_vivid)]
++        best, best_key = None, None
++        for i, a in enumerate(passing):
++            for b in passing[i + 1:]:
++                differ = _differ(a, b)
++                key = (differ, _vivid(a) + _vivid(b))
++                if best_key is None or key > best_key: best, best_key = (a, b), key
++        if best and best_key and best_key[0] > 0:
++            chosen = sorted(best, key=_vivid, reverse=True)
++        else:
++            chosen = [max(passing, key=_vivid)]
++        if FL.click_kept_on():
++            at = _at_second(chosen[0])
++            if at is not None:
++                log(f"loud covers for {fid}: no cover scene starts by second 30; thumbnail one comes at {at:.1f} s", "WARN", fid)
+     os.makedirs(wd, exist_ok=True)
+     out = []
+     for k, c in enumerate(chosen, 1):
+@@ -541,8 +593,10 @@ def pick(candidates, wd=None, fid=None, p=None):
+     if fid:
+         def feat(c):
+             idea = c.get("idea") or {}; facts = c.get("facts") or {}
+-            return {"n": c.get("n"), "moment": idea.get("moment"), "thing_giant": idea.get("thing_giant"), "word": idea.get("word") or "",
+-                    "from_line": idea.get("from_line"), "brightness": facts.get("brightness"), "saturation": facts.get("saturation")}
++            out = {"n": c.get("n"), "moment": idea.get("moment"), "thing_giant": idea.get("thing_giant"), "word": idea.get("word") or "",
++                   "from_line": idea.get("from_line"), "brightness": facts.get("brightness"), "saturation": facts.get("saturation")}
++            if "at_s" in idea: out["at_s"] = idea.get("at_s")
++            return out
+         try: CK.note(fid, loud_covers=[feat(c) for c in chosen], loud_chosen=[c.get("n") for c in chosen],
+                      loud_ideas=[c.get("idea") for c in candidates if isinstance(c.get("idea"), dict)])
+         except Exception as e: log(f"loud covers for {fid}: their row was not noted ({scrub(e)[:120]})", "WARN", fid)
