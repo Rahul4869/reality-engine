@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import copy, json, os, re
 
-from whatifs import clickrules as CK, comicwrite as CW, filmlaws as FL, moves as MV, saidseen as SAID, stagerows as SR, storylife as LIFE, storysound as SND
+from whatifs import clickrules as CK, comicwrite as CW, direction as DIR, filmlaws as FL, moves as MV, saidseen as SAID, stagerows as SR, storylife as LIFE, storysound as SND
 
 # ------------------------------------------------------------------ the rooms: one cheap step before the shots. The stage has its sets (stagerows.catalogue): the writer picks, nothing is invented
 ROOMS_INR, ROOMS_ROLE = 4, "story_reader"      # the step's usual rupees and who answers; kept here, not in comicwrite.STEP_INR, which prices a film of drawings
@@ -164,6 +164,9 @@ MOVE_LINES = ("Every row, before you choose its action: what does he WANT here, 
               "A moment that hurts or stuns may stand still: say still_why in five words; at most one row in six.")      # TELLS (27 Dec 2026): the five lines told to the rows writer while MOVE_LAW_ON stands; code never invents a deed for him
 
 
+CUT = "Each shot names the words it shows and the deed at its height; cut on the word that names the new thing. The words and their times come from the voice and no shot changes them. target and faces name somebody or something in that same row, and the first eight seconds show a living being."
+
+
 def shots_system(people, spine=None):
     w = {k: "|".join(v) for k, v in SR.WORDS.items()}
     w.update(hold=f"{SR.HOLD_S[0]:g} to {SR.HOLD_S[1]:g}", holds=LIFE.HOLDS_MOST, holds_s=LIFE.HOLDS_ALL_S)
@@ -173,7 +176,7 @@ def shots_system(people, spine=None):
     things = f"The stage has these things: {','.join(SR.STAGE_THINGS)}. A thing the story is about must be one of them or be shown as a word on a note."
     law = ("Where POWER_LAW and LONG_LAW differ, POWER_LAW holds.\n" + CW.power_law().strip()) if CW._power_film(spine) else ""
     stills = "\n".join(MV.writer_lines()) if MV.on() else ""      # what was still weak in our last films, the three commonest kinds, told to this row writer
-    return CW._prompt(SHOTS % w, deeds, things, law, CW.sounds_order(), "\n".join(MOVE_LINES) if MV.on() else "", stills, CW.ONLY_JSON)
+    return CW._prompt(SHOTS % w, CUT, deeds, things, CW.FIVE_LAWS, law, CW.sounds_order(), "\n".join(MOVE_LINES) if MV.on() else "", stills, CW.ONLY_JSON)
 
 
 def names(lines, people):
@@ -767,7 +770,7 @@ def _part_reader(lines, ids):
 
 def words_back(lines, chapters, purse, ask, book, spine=None):
     """SAID IS SEEN: a named thing we do not own and that carries no make goes back to the words ONCE ("say it with something we can show, or drop it"); it never stops a film."""
-    if not SAID.on(): return lines, chapters
+    if not SAID.on() or (spine or {}).get("telling"): return lines, chapters      # T1: a told story's words are final
     try: bad = SAID.unknown_mentions(lines)
     except Exception: return lines, chapters
     if not bad: return lines, chapters
@@ -781,13 +784,13 @@ def words_back(lines, chapters, purse, ask, book, spine=None):
 
 def shots_step(lines, spine, rooms, purse, ask, book, notes=None):
     """The rows in comicwrite.PARTS parts, the refused ones asked once more, a row still refused stood in for by code."""
-    people = CW.cast(lines, spine) - {"dog"}; n = len(lines); big = {m["line"]: {k: m[k] for k in ("word", "face_from", "face_to")} for m in (spine or {}).get("moments") or []}; hid = (spine or {}).get("find") or {}; cut = [round(k * n / CW.PARTS) for k in range(CW.PARTS + 1)]; system = shots_system(set(names(lines, people).values()), spine)
+    people = CW.cast(lines, spine) - {"dog"}; n = len(lines); big = {m["line"]: {k: m[k] for k in ("word", "face_from", "face_to")} for m in (spine or {}).get("moments") or []}; hid = (spine or {}).get("find") or {}; cut = [round(k * n / CW.PARTS) for k in range(CW.PARTS + 1)]; system = shots_system(set(names(lines, people).values()), spine) + DIR.planner_note(lines)
     from whatifs import viewer as VW
     vnote = VW.drawer_note()      # 27 Dec 2026 (the viewer): the lesson book's three commonest lame stretches, told to this film's shot writer; "" while off or none was ever lame
     def part(p):
         ids = range(cut[p], cut[p + 1]); seen = rooms_shown(rooms, dict.fromkeys(lines[i]["place"] for i in ids))
         shown = json.dumps([{"i": i, "say": lines[i]["say"], "who": lines[i]["who"], "place": lines[i]["place"], "words": len(lines[i]["say"].split()),
-                             **{k: lines[i][k] for k in ("seen", "shown", "power") if lines[i].get(k)}, **({"moment": big[i]} if i in big else {}), **({"find": hid["what"]} if hid.get("where_line") == i else {})} for i in ids])
+                             **{k: lines[i][k] for k in ("seen", "shown", "power", "send") if lines[i].get(k)}, **({"moment": big[i]} if i in big else {}), **({"find": hid["what"]} if hid.get("where_line") == i else {})} for i in ids])
         return book.get(f"stage{p + 1}", purse, lambda: CW.ask_read(purse, ask, "shots", system, CW._prompt(seen + (f"\n{vnote}" if vnote else ""), "THE LINES\n" + shown), _part_reader(lines, ids)))
     rows = [r for got in CW.in_one_order(CW.PARTS, part) for r in got]
     dropped_wears = wears_notes(rows)
@@ -819,7 +822,7 @@ def shots_step(lines, spine, rooms, purse, ask, book, notes=None):
             log(f"stage writing: the whole look was not counted for the mend ({scrub(e)[:100]})", "WARN", purse.ep)
         shown = json.dumps([{"i": i, "row": rows[i], "faults": f} for i, f in bad.items()])
         seen = rooms_shown(rooms, dict.fromkeys(lines[rows[i]["line"]]["place"] for i in bad if isinstance(rows[i], dict) and _line_ok(rows[i], lines)))
-        for r in book.get("stage_reshoot", purse, lambda: CW.ask_read(purse, ask, "reshoot", system, CW._prompt(CW.RESHOOT, seen, "REFUSED ROWS\n" + shown, whole), CW._read_rows)):
+        for r in book.get("stage_reshoot", purse, lambda: CW.ask_read(purse, ask, "reshoot", system, CW._prompt(CW.RESHOOT, seen, "REFUSED ROWS\n" + shown, whole), CW._read_rows)) or []:      # None = left out for the money: the refused rows are stood in for below
             i = CW._int(r.get("i")) if isinstance(r, dict) else -1
             if i in bad: rows[i] = norm({k: v for k, v in r.items() if k != "i"}, lines, rooms, people)
         outside(rows)
@@ -1299,9 +1302,13 @@ def run(spine, lines, chapters, book, purse, ask):
     if stood:
         from whatifs.core import log
         log(f"comic writing: {stood} of {len(rows)} shots are stand-ins", "WARN" if stood > STANDINS_MOST * len(rows) else "INFO", purse.ep)
+        from whatifs import firsttry as FT
+        FT.refused("shots", f"{stood} shots could not be taken as written and were stood in for", purse.ep, "fallback" if stood > STANDINS_MOST * len(rows) else "second")
         if stood > STANDINS_MOST * len(rows): raise CW.Held(f"{stood} of {len(rows)} shots are stand-ins, more than {STANDINS_MOST:.0%}".replace("%", " per cent"))
     left = hard_faults(rows, lines, CW.cast(lines, spine) - {"dog"}, rooms)
-    if left: raise CW.Held("the shot table still breaks: " + "; ".join(left[:6]))
+    if left:
+        from whatifs import firsttry as FT
+        FT.refused("shots", left[0], purse.ep, "fallback"); raise CW.Held("the shot table still breaks: " + "; ".join(left[:6]))
     order = book.get("cover_order", purse, dict) if os.path.exists(os.path.join(book.dir, "cover_order.json")) else None
     paper, mk, said_seen_notes = spine, [], []
     if SAID.on():      # SAID IS SEEN: the makes are collected in the paper (their rows are drawn as today and noted), and the report names how many named things were seen

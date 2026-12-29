@@ -5,6 +5,10 @@ from whatifs import core, models as M, comicfilm as CF, comicwrite as CW, paintf
 from whatifs import besidehit as BH
 
 
+@pytest.fixture(autouse=True)
+def _asked_again(setting): setting("REPEAT_JUDGES_ON", "TRUE")      # V1 (29 Dec 2026): the look is silent beside the one viewer; these tests are of the look itself
+
+
 def _rows_script(n=2, secs=4.0, light="night"):
     words, clock_lines, rows = [], [], []
     for i in range(n):

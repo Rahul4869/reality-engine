@@ -4,6 +4,7 @@ import os
 
 import pytest
 
+from whatifs import direction as DIR
 from whatifs import comicwrite as CW
 from whatifs import comicidea as CI
 from tests.test_comicwrite import LOSS, RULE, Writer, spine as cw_spine
@@ -22,11 +23,11 @@ MEASURED on five winning films (265,000 to 1.5 million views): the seconds viewe
 10. THE LAST FOE IS TRULY STRONGER. It takes the power. The lowest point: everything he won bows to the other. No rescue from outside, no new power.
 11. THE WAY OUT stood before our eyes from the first minute and comes out of the title.
 12. LAST PICTURE: small, warm, a grin; it turns the title round.
-13. NO SCENE UNDER PULSE 7 for a tired viewer at night who has seen every great fight. A quiet scene lasts at most 8 seconds and stands right after the highest point.
+13. NO SCENE UNDER PULSE 7 for a viewer who has seen every great fight. A quiet scene lasts at most 8 seconds and stands right after the highest point.
 14. OUR OWN: no figure, name, blow or picture of a known film, anime or comic."""
 
 TEST_VIEWER = ("You are twenty-four. You have seen the greatest fights ever drawn, twice, and dream of being the strongest there is. "
-               "It is half past midnight, you had a rotten day, your thumb is on the next film. "
+               "You clicked this film because of its title, and a hundred others wait one tap away. "      # RULES 16 and 40: the reader is the audience that clicks such films
                "Two kinds of film lose you at once: small everyday tricks with a superpower, and pretty nonsense in which nobody is beaten.")
 REPLACED = ("He fails before he can", "0 to 15 s: one small unfair", "every step a NEW USE", "12 s without joke",
             "At least four joke kinds", "The first 30 seconds: sentence one")
@@ -133,9 +134,9 @@ def test_a_plain_films_orders_do_not_change_by_one_letter(tmp_path):
     w = PowerWriter(); got = run_with(tmp_path, w, PLAIN_IDEA, ep="PW2")
     assert got["paper"]["power"] is False
     assert all("THE LAW OF A POWER FILM" not in c["system"] and TEST_VIEWER not in c["system"] for c in w.calls)
-    assert w.by_step("spine")[0]["system"] == CW._system(CW.SPINE)
+    assert w.by_step("spine")[0]["system"] == DIR.head(CW._system(CW.SPINE))      # V1 (29 Dec 2026): the direction at its head
     assert all(c["system"] == CW.STRANGER for c in w.by_step("strangers"))
-    assert all(c["system"] == CW.READER for c in w.by_step("readers"))
+    assert all(c["system"] == DIR.head(CW.READER) for c in w.by_step("readers"))
 
 
 def test_an_older_idea_without_power_is_decided_by_the_spine_writer(tmp_path):

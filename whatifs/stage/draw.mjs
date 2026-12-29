@@ -5,7 +5,7 @@
 import http from 'node:http'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { spawn, spawnSync } from 'node:child_process'; import { fileURLToPath } from 'node:url';
 import { diveCuts, DIVE_FRAMES } from './shot.js';
 const base = path.dirname(fileURLToPath(import.meta.url)), a = Object.fromEntries(process.argv.slice(2).map(s => s.split(/=(.*)/s).slice(0, 2))), win = process.platform === 'win32', text = fs.readFileSync(a.paper, 'utf8'), paper = JSON.parse(text);
-const A = +a.from || 0, Z = a.to ? +a.to : paper.out_frames ?? paper.frames, P = Math.max(1, Math.min(+a.procs || 2, Z - A)), TRIES = 12, STILL_MS = 90000, out = path.resolve(a.out); fs.mkdirSync(out, { recursive: true });
+const A = +a.from || 0, Z = a.to ? +a.to : paper.out_frames ?? paper.frames, P = Math.max(1, Math.min(+a.procs || 2, Z - A)), TRIES = 12, SLOW_TRIES = 3, STILL_MS = 90000, out = path.resolve(a.out); fs.mkdirSync(out, { recursive: true });
 const outOf25 = (p, n25) => Math.round(((p.t_ref ?? p.t0 ?? 0) + n25 / (p.fps || 25)) * (p.out_fps || p.fps || 25)) - (p.out0 || 0);      // a paper frame in out pictures of its file
 const exe = [process.env.CHROME, '/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser', 'C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'].find(p => p && fs.existsSync(p));
 if (!exe) { console.log('no browser found: set CHROME to its path'); process.exit(1); }
@@ -33,7 +33,7 @@ http.createServer((q, r) => { const u = new URL(q.url, 'http://x'), f = u.pathna
       if (u.pathname === '/frame') { const n = path.basename(u.searchParams.get('n')), k = +n.slice(1, 6); fs.writeFileSync(path.join(out, n), B); seen.add(k); w.at = k + 1; }
       else if (u.pathname === '/note') { for (const [k, v] of Object.entries(JSON.parse(B.toString()))) notes[k] = { ...notes[k], ...v }; }
       else if (u.pathname === '/lost') { w.at = Math.max(w.first, w.at - 2); again(w, 'its drawing engine was lost'); }
-      else if (u.pathname === '/log') { const s = B.toString(); console.log(s.slice(0, 400)); if (kind === 'vk' && s.startsWith('GPU') && /SwiftShader/.test(s)) again(w, 'it had the slow engine'); }
+      else if (u.pathname === '/log') { const s = B.toString(); console.log(s.slice(0, 400)); if (kind === 'vk' && s.startsWith('GPU') && /SwiftShader/.test(s) && (w.slow = (w.slow || 0) + 1) <= SLOW_TRIES) again(w, 'it had the slow engine'); }      // RULES 19: a machine that has no other engine draws with the slow one (before: 13 starts, then 'too many starts' and no picture)
       else if (u.pathname === '/err') { const s = B.toString().slice(0, 1500); if (w.why === s) end(s); else { w.why = s; again(w, s); } }      // the same fault twice is a fault of the paper or the code: no use in trying on
       else if (u.pathname === '/done') { w.busy = false; kill(w); if (W.every(x => !x.busy)) end(); } }); return; }
   if (u.pathname === '/paper.json') { r.setHeader('content-type', 'application/json'); return r.end(text); }

@@ -93,7 +93,7 @@ def _snapshot():
     for fid, f in films.items():
         d = {"id": fid, "film_id": fid, "ts": f.get("ts"), "format": f.get("format"), "kind": f.get("kind")}
         if fid in specials: _merge(d, {k: v for k, v in specials[fid].items() if k not in ("ts", "id", "kind", "format")})
-        found = bool(specials.get(fid) and any(k in specials[fid] for k in ("rows", "painted", "chapters", "first_deed_s", "thumbnails", "captions", "promise", "world")))
+        found = bool(specials.get(fid) and any(k in specials[fid] for k in ("rows", "painted", "chapters", "first_deed_s", "click_s", "thumbnails", "captions", "promise", "world")))
         for _ts, kind, j in sorted(stories.get(fid, []), key=lambda x: x[0]):
             _merge(d, j)
             if kind in ("comicrec", "comicfilm"): found = True
@@ -303,6 +303,13 @@ def _answer_film(e, film):
         if v is None: return NOT_THERE
         try: return THERE if float(v) <= float(e.get("limit", 5)) else NOT_THERE
         except (TypeError, ValueError): return NOT_THERE
+    if fid == "FILM_CLICK_KEPT_10S":
+        v = film.get("click_s")
+        if isinstance(v, bool) or v is None: return NOT_THERE
+        try:
+            t = float(v)
+            return THERE if 0.0 <= t <= float(e.get("limit", 10)) else NOT_THERE
+        except (TypeError, ValueError): return NOT_THERE
     if fid == "FILM_PAINTED":
         if str(film.get("drawer") or "").lower() == "painted" or _truth(film.get("painted")): return THERE
         if "painted" in film: return NOT_THERE
@@ -465,6 +472,7 @@ def answers(now=None):
         if kind == "switch": out[e["id"]] = _answer_switch(e, snap)[0]
         elif kind == "learn": out[e["id"]] = _answer_learn(e, snap)
         else:
+            if e.get("when") and not S(str(e["when"]), bool): continue
             f = snap["by_id"].get(snap["films"][-1]["id"]) if snap["films"] else None
             out[e["id"]] = _answer_film(e, f) if f else NOT_READ
     return out
@@ -482,7 +490,9 @@ def after_film(fid, record=None, now=None):
     _merge(film, snap["by_id"].get(str(fid), {}))
     film["id"] = str(fid); film.setdefault("_has_record", isinstance(record, dict))
     out = {}
-    for e in entries("film"): out[e["id"]] = _answer_film(e, film)
+    for e in entries("film"):
+        if e.get("when") and not S(str(e["when"]), bool): continue
+        out[e["id"]] = _answer_film(e, film)
     state = dict(_state()); state["film"] = {"film": str(fid), "at": core.iso(now), "answers": out}; _put_state(state)
     return out
 

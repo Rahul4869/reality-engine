@@ -44,7 +44,7 @@ def test_one_room_is_right_when_the_trouble_grows_at_every_step():
     f = ST.faults(ST.read(r)); assert "one_room" in [c for c, _s in f] and not any("one place" in say for say in ST.broken(f))
 
 def test_the_form_says_the_same_as_the_check():
-    f = " ".join(ST.form().split()); assert (ST.SPEAKERS, ST.FIGURES, ST.BEAT_S) == (6, 6, (1.2, 9.0)) and "six voices with the narrator at the most" in f and "at most two short lines" in f and "a cut after one second is right when the next shot goes on with the same deed" in f and "the trouble grows at every step" in f
+    f = " ".join(ST.form().split()); assert (ST.SPEAKERS, ST.FIGURES, ST.BEAT_S) == (6, 6, (1.2, 9.0)) and "six voices with the narrator at the most" in f and "at most two lines" in f and "a cut after one second is right when the next shot goes on with the same deed" in f and "the trouble grows at every step" in f
     assert "at its table" in ST.JUDGE
 
 def test_what_code_moves_in_layers_stands_not_still_and_needs_no_clip(monkeypatch):

@@ -294,9 +294,10 @@ def _advance_worlds(state, said, candidates, month, now):
     """The worlds' standings beside the kinds', with the same two-months rule; a new world named at the top two months in a row is promoted (its card is filled in monthly). Returns the promoted names."""
     in_a_row = state.get("month") == f"{now.replace(day=1) - dt.timedelta(days=1):%Y-%m}"
     standings = _world_standings(state)
+    before = state.get("world_said") or {}
     if in_a_row:
         for k, v in said.items():
-            if k in W.names() or k in candidates or k in (state.get("world_cards") or {}):
+            if before.get(k) == v and (k in W.names() or k in candidates or k in (state.get("world_cards") or {})):
                 standings[k] = v
     promoted = sorted(k for k in candidates if in_a_row and k in (state.get("world_new") or {}))
     state.update(world_standings=standings, world_said=said,

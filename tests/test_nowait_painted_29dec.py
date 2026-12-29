@@ -1,0 +1,20 @@
+"""JOB M16, NO FILM WAITS FOR EVER (29 Dec 2026): a painted film whose job is killed in each of its paid calls still ends finished. The first is the sheet list: its order is read for free. Offline, WI_FAKE=1."""
+import collections, re
+
+import pytest
+
+from whatifs import core
+from tests import test_realwalk_28dec as RW
+from tests.test_paintfilm_28dec import road      # noqa: F401 (a fixture)
+
+POINTS = [("order paint_sheets", 1), ("picture fig_ana", 1), ("picture place_yard", 1), ("sheet points look", 1), ("order master_sound", 1), ("voice", 3), ("check", 1), ("door", 1), ("picture loud", 1)]
+
+
+@pytest.mark.parametrize("name,nth", POINTS, ids=[f"{n}-{k}".replace(" ", "_") for n, k in POINTS])
+def test_a_painted_film_killed_at_this_call_is_still_finished(road, setting, monkeypatch, name, nth):
+    monkeypatch.setattr(core, "WORK", road.wd + "_books")
+    paid = []
+    ended = RW._film_walk(road, setting, monkeypatch, 500.0, paid=paid, die_at=(name, nth))
+    got = collections.Counter(re.sub(r"paint_screal500r?_", "", x) for x in paid)
+    assert ended == "film done", (ended, got)
+    assert got["order paint_sheets"] <= 1 and not got["paint_sheets"], got      # the order that is out (the harness's kill leaves it at the seller) is read for free, never sent again or bought direct

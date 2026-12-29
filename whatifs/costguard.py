@@ -554,7 +554,7 @@ def paid_steps(kind="long", most=False, now=None, two_plots=True, seconds=None, 
     CF = importlib.import_module("whatifs.comicfilm"); CW = importlib.import_module("whatifs.comicwrite")      # by the module road (governor.road): a faked comicwrite in tests is the one read
     sec = float(seconds if seconds is not None else CF.ORDER_S[1])
     system = _law_system(CW); L = []
-    steps = [k for k in CW.STEP_INR if k != "moments" and not (no8 and k in CW._left_out())]
+    steps = [k for k in CW.STEP_INR if k != "moments" and not (no8 and k in CW._left_out()) and not (k.startswith("retell_") and not S("RETELL_ON", bool))]
     if not S("ENDING_GUESS_ON", bool): steps = [k for k in steps if k != "guess"]      # the ending-guess step is paid only while its cell stands
     if not S("PROMISE_ON", bool): steps = [k for k in steps if k not in ("promise", "promise_pick")]      # 27 Dec 2026: the promise steps are paid only while their cell stands
     if not S("NO_DEAD_SECOND_ON", bool): steps = [k for k in steps if k != "thumb_check"]      # NO_DEAD_SECOND (27 Dec 2026): the thumb check is paid only while its cell stands; the bored mend stands in both
@@ -569,7 +569,7 @@ def paid_steps(kind="long", most=False, now=None, two_plots=True, seconds=None, 
         except Exception: return 1.0
         return float(CW.batch_disc()) if hasattr(CW, "batch_disc") else 0.5
     for k in steps:
-        n = CW.CALLS.get(k, 1); role = CW.ROLE[k][0]; unit = CW.inr(CW.STEP_INR[k]) / n
+        n = CW.CALLS.get(k, 1); role = CW.ROLE[k][0]; unit = CW.inr(CW.usual(k)) / n
         if k in tuple(getattr(CW, "MASTER_STEPS", ())) and not (S("MASTERS_ON", bool) and S("PAINTED_ON", bool)):
             n = 0
         L.append(_step_line(f"writing_{k}", f"the writer's step {k}: {n} call(s)", n, unit, "ai_writing", "models.ask",
@@ -592,8 +592,8 @@ def paid_steps(kind="long", most=False, now=None, two_plots=True, seconds=None, 
                         claude=CW.answers(STW.ROOMS_ROLE)[0] == "c", role=STW.ROOMS_ROLE, ahead=_role_factor(STW.ROOMS_ROLE)))
     if S("OWN_SCENES_ON", bool):      # its purse is the step's share (comicfilm._own_moments): at most that, however many moments stand
         L.append(_step_line("writing_moments", "its own scenes for its great moments: a writer's ask and a look at three stills a moment, up to six", 1,
-                            CW.inr(CW.STEP_INR["moments"]), "ai_writing", "models.ask+models.ask_vision",
-                            most_unit=CW.inr(CW.STEP_INR["moments"]), claude=CW.answers(CW.ROLE["moments"][0])[0] == "c", role=CW.ROLE["moments"][0]))
+                            CW.inr(CW.usual("moments")), "ai_writing", "models.ask+models.ask_vision",
+                            most_unit=CW.inr(CW.usual("moments")), claude=CW.answers(CW.ROLE["moments"][0])[0] == "c", role=CW.ROLE["moments"][0]))
     L.append(_step_line("voices", "the voices, by the second", 1, CF.voice_inr(sec - float(silent_s or 0), voice_cheap), "tts", "storyvoice.speak",
                         most_unit=CF.voice_inr(sec - float(silent_s or 0), voice_cheap, most=True)))
     pic = CF.picture_inr()
@@ -637,6 +637,10 @@ def paid_steps(kind="long", most=False, now=None, two_plots=True, seconds=None, 
     if S("SHORT_ANSWERS_ON", bool):
         from whatifs import community as COM
         L.append(_step_line("answers", "replies to comments in its first hours: one call a pass", COM.ANSWER_H // COM.ANSWER_GAP_H, COM.answer_inr(), "ai_writing", "models.ask"))
+    if S("NAMES_IN_FILM_ON", bool):
+        from whatifs import names as NM
+        line = _step_line("names", "the comment judge that picks the best dare answer seven days on", 1, NM.judge_inr(), "ai_writing", "models.ask", role=NM.JUDGE_ROLE)
+        line["calls"] = {"text:" + NM.JUDGE_ROLE: 1}; L.append(line)
     for x in L: x["inr"] = (x["ahead_most_inr"] if most else x["ahead_usual_inr"]) if ahead else (x["most_inr"] if most else x["usual_inr"])
     if half:
         for x in L:
