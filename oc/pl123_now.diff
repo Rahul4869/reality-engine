@@ -1,0 +1,779 @@
+diff --git a/tests/test_force_29dec.py b/tests/test_force_29dec.py
+new file mode 100644
+index 00000000..956bf38e
+--- /dev/null
++++ b/tests/test_force_29dec.py
+@@ -0,0 +1,129 @@
++"""Painted force bands (29 Dec 2026): one long thick ragged band of a roar, black sound or wave of power bending along a path through the picture; it grows from its first point, its paint runs along it, and on 'break' it tears into pieces from the last point back. Sheets and plans know the force band kind; old pieces keep their old ways."""
++import copy, os, tempfile
++import numpy as np
++import cv2
++import pytest
++
++from whatifs import core, paintcut as PC, paintlive as PL, paintplan as PP, paintshot as PS
++
++
++def _band_picture(folder, w=480, h=270):
++    rng = np.random.RandomState(7)
++    im = np.zeros((h, w, 3), np.uint8); im[:] = (0, 255, 0)
++    y0, y1 = int(h * .34), int(h * .66)
++    xx, yy = np.meshgrid(np.arange(w), np.arange(h))
++    tex = rng.randint(0, 255, (h, w, 3)).astype(np.uint8)
++    edge_t = y0 + (8 * np.sin(xx * .11) + 6 * np.sin(xx * .37) + rng.randint(-4, 5, (h, w))).astype(int)
++    edge_b = y1 + (7 * np.sin(xx * .13 + 1) + 5 * np.sin(xx * .41) + rng.randint(-4, 5, (h, w))).astype(int)
++    band = (yy >= edge_t) & (yy <= edge_b)
++    im[band] = tex[band]
++    path = os.path.join(folder, "force_band.png"); cv2.imwrite(path, im)
++    return path
++
++
++def _plan(folder, **kw):
++    L = {"pic": "force_band.png", "force": "roar_a", "path": [[.12, .55], [.35, .35], [.65, .72], [.88, .45]],
++         "width": .34, "from": 0.0, "to": 1.8, "grow": .5, "end": "stay"}
++    L.update(kw)
++    return {"w": 480, "h": 270, "fps": 30, "secs": 3.0, "camera": {"push": [1, 1], "at": [.5, .5]}, "layers": [L]}
++
++
++def _frame(folder, P, t):
++    layers = [PL.layer(x, folder, P["w"], P["h"]) for x in P["layers"]]
++    return PL.draw(P, layers, int(round(t * P["fps"])))
++
++
++def _band_mask(im):
++    return im.sum(2) > 35
++
++
++def test_a_force_layer_draws_a_ragged_band_along_its_path_without_green(tmp_path):
++    folder = str(tmp_path); _band_picture(folder)
++    P = _plan(folder); im = _frame(folder, P, 1.0)
++    m = _band_mask(im)
++    assert m.sum() > P["w"] * P["h"] * .06
++    g = (im[:, :, 1] > 200) & (im[:, :, 0] < 70) & (im[:, :, 2] < 70)
++    assert g.sum() == 0, "green ground left in the force band"
++    for x, y in P["layers"][0]["path"]:
++        px, py = int(x * P["w"]), int(y * P["h"])
++        assert m[max(0, py - 4):py + 5, max(0, px - 4):px + 5].any(), "force band misses its own path"
++    cnts, _ = cv2.findContours(m.astype(np.uint8), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
++    pts = max(cnts, key=len).reshape(-1, 2)
++    step = max(1, len(pts) // 160); q = pts[::step]
++    ang = np.arctan2(np.roll(q[:, 1], -1) - q[:, 1], np.roll(q[:, 0], -1) - q[:, 0])
++    turn = np.abs((np.roll(ang, -1) - ang + np.pi) % (2 * np.pi) - np.pi)
++    assert int((turn > 0.18).sum()) >= 30, "force outline is a straight polygon edge"
++
++
++def test_the_paint_runs_along_the_band_and_the_band_grows_and_breaks(tmp_path):
++    folder = str(tmp_path); _band_picture(folder)
++    P = _plan(folder); a = _frame(folder, P, .8); b = _frame(folder, P, 1.0)
++    both = _band_mask(a) & _band_mask(b)
++    assert both.sum() > 2000 and np.abs(a.astype(float) - b.astype(float))[both].mean() > 6.0, "paint stands still"
++    early = _frame(folder, P, .06); mid = _frame(folder, P, .5)
++    assert _band_mask(early).sum() < _band_mask(mid).sum() * .7, "force does not grow from the first point"
++    B = _plan(folder, to=1.4, **{"end": "break"})
++    before = _frame(folder, B, 1.35); after = _frame(folder, B, 2.9)
++    assert _band_mask(before).sum() > 1500 and _band_mask(after).sum() < _band_mask(before).sum() * .03, "broken force does not fly on and fade"
++
++
++def test_force_sheet_kind_order_and_ground(tmp_path):
++    assert "force band" in PP.KINDS
++    sheet = {"id": "f1", "kind": "force band", "of": "roar", "look": "A thick force", "layout": "grid", "ground": "green",
++             "fields": [{"name": n, "text": t} for n, t in [("roar_a", "a ragged roar"), ("roar_b", "a louder ragged roar"), ("roar_c", "a wide ragged roar"), ("roar_d", "a fading ragged roar")]]}
++    o = PP.order(sheet)
++    assert "Each field is one long thick band of roar that has become matter, from the left edge to the right edge at half height, entering and leaving at the same height, torn and ragged edges of uneven length, on one flat pure green ground." in o
++    assert PP._ground(sheet) == "green" and PP.layout_of(sheet) == "grid"
++    assert PP.sheet_faults([{"id": "s", "kind": "force band", "of": "x", "look": "A thick ragged band", "fields": [{"name": f"x{i}", "text": "band"} for i in range(4)]}], []) == []
++    assert "force band" in PP.menu() and "never piece roar, lines or ripple" in PP.menu()
++    assert "force band" in PP.sheets_system() and "force" in PP.shots_system([])
++
++
++def _force_sheet():
++    return [{"id": "force_roar", "kind": "force band", "of": "roar", "look": "A thick ragged sound", "layout": "grid", "ground": "green",
++             "fields": [{"name": "roar_a", "text": "one long thick band of roar"}, {"name": "roar_b", "text": "a wider band of roar"},
++                        {"name": "roar_c", "text": "a loud ragged band of roar"}, {"name": "roar_d", "text": "a fading band of roar"}]}]
++
++
++def test_planner_refuses_a_long_roar_piece_and_mends_it_to_a_force_band(tmp_path):
++    folder = str(tmp_path); p = _band_picture(folder); sheets = _force_sheet()
++    bad = {"n": 1, "secs": 2.5, "camera": "still", "hits": [], "layers": [{"place": "p1"}, {"piece": "roar", "t0": 0.2, "t1": 1.8, "path": [[.1, .5, .1], [.9, .4, .2]]}],
++           "words": "who"}
++    kinds = {"p1": "place"}; sheet_of = {"p1": "hall"}; sheet_by, index_of = {"p1": {"kind": "place"}}, {"p1": 0}
++    f = PP._view_faults(bad, 1, kinds, sheet_of, sheet_by, index_of, {}, words="", sheets_list=sheets)
++    assert any("force band" in x and "roar" in x for x in f)
++    files = {"roar_a": {"pic": p}, "roar_b": {"pic": p}, "roar_c": {"pic": p}, "roar_d": {"pic": p}}
++    got = PP.plan({"n": 1, "secs": 2.5, "camera": "still", "layers": [{"piece": "roar", "t0": .2, "t1": 1.8, "path": [[.1, .5, .1], [.9, .4, .2]]}]}, files, sheets)
++    fl = [l for l in got["layers"] if "force" in l]
++    assert len(fl) == 1 and fl[0]["force"] == "roar_a" and fl[0]["width"] >= .12 and fl[0]["path"] == [[.1, .5], [.9, .4]]
++    assert fl[0]["from"] == .2 and fl[0]["to"] == 1.8 and fl[0]["end"] in ("stay", "break")
++    assert not any(l.get("piece") == "roar" for l in got["layers"])
++
++
++def test_force_mend_falls_back_to_hit_without_a_field_and_short_roar_keeps_piece(tmp_path):
++    folder = str(tmp_path); p = _band_picture(folder)
++    got = PP.plan({"n": 1, "secs": 2.5, "camera": "still", "layers": [{"piece": "roar", "t0": .2, "t1": 1.8, "path": [[.1, .5, .1], [.9, .4, .2]]}]}, {}, [{"id": "p", "kind": "place", "of": "hall", "fields": [{"name": "p1", "text": "hall"}]}])
++    assert [l.get("piece") for l in got["layers"]] == ["hit"]
++    short = PP.plan({"n": 1, "secs": 2.5, "camera": "still", "layers": [{"piece": "roar", "t0": .2, "t1": .5, "path": [[.1, .5, .1], [.9, .4, .2]]}]}, {}, _force_sheet())
++    assert [l.get("piece") for l in short["layers"]] == ["roar"]
++
++
++def test_a_film_allows_at_most_two_force_fields(tmp_path):
++    folder = str(tmp_path); p = _band_picture(folder); sheets = _force_sheet()
++    files = {n: {"pic": p} for n in ("roar_a", "roar_b", "roar_c")}
++    got = [PP.plan({"n": 1, "secs": 2.5, "camera": "still", "layers": [{"force": n, "path": [[.1, .5], [.9, .5]], "width": .3, "from": 0, "to": 2, "grow": .5, "end": "stay"}]}, files, sheets) for n in ("roar_a", "roar_b", "roar_c")]
++    f = PP._force_film_faults([{"n": i + 1, "secs": 2.5, "layers": got[i]["layers"]} for i in range(3)])
++    assert f and "at most 2" in f[0]
++
++
++def test_upright_cut_clamps_force_path_and_width(tmp_path):
++    folder = str(tmp_path); p = _band_picture(folder)
++    sheet = _force_sheet(); fields = {"roar_a": {"pic": p, "ground": "green"}}
++    shot = {"n": 1, "secs": 2.5, "camera": "still", "layers": [{"place": "p1"}, {"force": "roar_a", "path": [[.001, .001], [.999, .999]], "width": .95, "from": 0, "to": 2, "grow": .5, "end": "stay"}]}
++    plan = PP.plan({"n": 1, "secs": 2.5, "camera": "still", "layers": [{"force": "roar_a", "path": [[.1, .2], [.9, .8]], "width": .3, "from": 0, "to": 2, "grow": .5, "end": "stay"}]}, {"roar_a": {"pic": p}}, sheet)
++    plan["layers"][0]["path"] = [[.001, .001], [.999, .999]]; plan["layers"][0]["width"] = .95
++    made = PC._transform(plan, {"n": 1, "secs": 2.5, "camera": "still", "layers": [{"force": "roar_a", "path": [[.001, .001], [.999, .999]], "width": .95}]}, fields, folder)
++    L = next(l for l in made["layers"] if "force" in l)
++    assert abs(L["width"] - .6) < 1e-4
++    assert L["path"][0][0] >= PC.SIDE_S / PC.W - 1e-4 and L["path"][1][0] <= 1 - PC.SIDE_S / PC.W + 1e-4
++    assert L["path"][0][1] >= PC.TOP_S / PC.H - 1e-4 and L["path"][1][1] <= (PC.H - PC.LOW_S) / PC.H + 1e-4
+diff --git a/whatifs/core.py b/whatifs/core.py
+index a524e050..dfcc4a9c 100644
+--- a/whatifs/core.py
++++ b/whatifs/core.py
+@@ -1880,6 +1880,12 @@ DEFAULTS = {
+   "PAINT_SHEETS_MAX": ("14", "Painted films: the most painter sheets asked for one film (one sheet = one picture: four tall fields in a row for a figure, 2 by 2 fields for faces, a place or things, six fields 3 by 2 for a move)"),
+   "PAINT_SHEET_KIND": ("pic_google_wide2k", "Painted sheets (whatifs/paintbuy.py): the sellers kind one painted sheet is bought with - pic_google_wide2k, Google's wide picture at 2K; pic_google_wide at 1K is the way back when the seller refuses the size, and setting this cell to it buys the 1K kind directly"),
+   "PAINT_MOVES_MAX": ("3", "Painted films: the most move sheets asked for one film (one movement of one being in six pictures, only for a strike, climax or moment line)"),
++  "PAINT_FORCE_MAX": ("2", "Painted films: the most force band fields one film may show (a roar, black sound or wave of power seen more than half a second is a painted bending band, never a drawn piece; at most two force fields, each its own sheet field)"),
++  "PAINT_FORCE_WIDTH_MIN": ("0.12", "Painted films: the smallest width of a force band as a share of the picture width (a force band is one long thick painted field, never a thin line)"),
++  "PAINT_FORCE_WIDTH_MAX": ("0.6", "Painted films: the widest width of a force band as a share of the picture width (wide enough to read on a phone, never a flat panel)"),
++  "PAINT_FORCE_SPEED": ("0.7", "Painted films: how many band widths a force band's painted texture runs along its path each second (at least 0.6; the renderer keeps its paint moving)"),
++  "PAINT_FORCE_BREATH": ("0.05", "Painted films: the share of its width a force band breathes in and out (at most 0.08; the band is alive, never a frozen strip)"),
++  "PAINT_FORCE_BREATH_HZ": ("0.6", "Painted films: how many breaths a second a force band takes (at most once a second; slow enough to read as power, never a buzzing line)"),
+  "PAINT_FRAME_S": ("0.15", "Painted films drawn on Modal (whatifs/cloud_paint.py): seconds one painted picture takes on their ordinary processors - the painted film's own frame measure, in place of the stage's STAGE_FRAME_S, so the number of machines a painted film is spread over (whatifs/paintfilm.machines) and the free month's price asked before the start are right for painted films. A plain number; anything else, or 0 or under, the shipped figure stands"),
+   "LOUD_COVER_ON": ("TRUE", "The loud cover (27 Dec 2026): TRUE = a long stage film's covers are bought loud through the wide seller from the story writer's ideas (COVER_IDEAS), measured and looked at together, at most two second tries in all, inside the film's purse and kept picture by picture; fewer than two passing are filled by the painted cover; FALSE = the painted and drawn covers as before and nothing is bought for a loud cover"),
+   "COVER_IDEAS": ("5", "The loud cover (27 Dec 2026): so many cover ideas the story writer hands in for one long film; each is bought once through the wide seller, at most two second tries in all for the film"),
+diff --git a/whatifs/paintcut.py b/whatifs/paintcut.py
+index 83df6653..e5ccff18 100644
+--- a/whatifs/paintcut.py
++++ b/whatifs/paintcut.py
+@@ -277,6 +277,7 @@ def _descs(P, shot, fields, folder):
+         for j in range(si, len(slayers)):
+             cand = slayers[j]
+             ok = (("piece" in L and "piece" in cand) or ("poses" in L and "poses" in cand) or ("change" in L and "change" in cand) or
++                  ("force" in L and "force" in cand) or
+                   ("pic" in L and any(k in cand for k in ("place", "alive", "face", "thing"))))
+             if ok: found, sl = j, cand; break
+         if found is not None: si = found + 1
+@@ -284,6 +285,11 @@ def _descs(P, shot, fields, folder):
+             out.append({"plan": L, "shot": sl, "kind": "piece", "name": str(L.get("piece") or ""),
+                         "pic": "", "info": None, "speaks": False, "whole": False})
+             continue
++        if "force" in L:
++            nm = str((sl or {}).get("force") or L.get("force") or "") or name_of("", L.get("pic", ""))
++            pic = _resolve((_field(fields, nm).get("pic") if nm else "") or L.get("pic", ""), folder)
++            info = _info(pic, "green")
++            out.append(_enrich({"plan": L, "shot": sl, "kind": "force", "name": nm, "pic": pic, "info": info}, fields, folder)); continue
+         if "poses" in L:
+             poses = [q for q in L.get("poses") or [] if isinstance(q, dict)]
+             first_name = ""
+@@ -522,6 +528,21 @@ def _thing_set(L, d, ow, oh, at, zmid, actor_x=None):
+     return (cx, cy, disp)
+ 
+ 
++def _force_set(L, d, fields, folder):
++    nm = d.get("name", ""); pic = _resolve((_field(fields, nm).get("pic") if nm else "") or L.get("pic", ""), folder)
++    if pic: L["pic"] = pic
++    path = L.get("path")
++    if isinstance(path, list):
++        pts = []
++        for p in path:
++            q = _pt(p)
++            if q: pts.append([round(_clamp(q[0], SIDE_S / W, 1 - SIDE_S / W), 5), round(_clamp(q[1], TOP_S / H, (H - LOW_S) / H), 5)])
++        if pts: L["path"] = pts
++    try: lo, hi = _PP._force_width_limits()
++    except Exception: lo, hi = .12, .6
++    L["width"] = round(_clamp(_num(L.get("width"), .3), lo, hi), 5)
++
++
+ def _transform(P0, shot, fields, folder):
+     if not isinstance(P0, dict) or not isinstance(P0.get("layers"), list) or not P0["layers"]:
+         raise ValueError("no plan to compose")
+@@ -585,6 +606,7 @@ def _transform(P0, shot, fields, folder):
+             _living_set(L, d, (t[1], t[2] if t[0] == "face" else t[4]), f, atp, zmid)
+     for d in descs:
+         if d["kind"] == "thing": _thing_set(d["plan"], d, ow, oh, atp, zmid, actor_x=prim_eye[0] if prim is not None else None)
++        if d["kind"] == "force": _force_set(d["plan"], d, fields, folder)
+         if d["kind"] == "piece": _clamp_at(d["plan"], True)
+     slots = [i for i, d in enumerate(descs) if d["kind"] in ("alive", "face", "poses")]
+     if prim is not None and len(slots) > 1:
+@@ -690,7 +712,7 @@ def _pp_files(shot, fields, folder):
+     for L in (shot or {}).get("layers") or []:
+         if not isinstance(L, dict): continue
+         names = []
+-        for k in ("place", "alive", "face", "thing"):
++        for k in ("place", "alive", "face", "thing", "force"):
+             if isinstance(L.get(k), str): names.append(L[k])
+         if isinstance(L.get("poses"), list): names += [x for x in L["poses"] if isinstance(x, str)]
+         if isinstance(L.get("change"), dict):
+diff --git a/whatifs/paintlive.py b/whatifs/paintlive.py
+index ac567351..56813a4f 100644
+--- a/whatifs/paintlive.py
++++ b/whatifs/paintlive.py
+@@ -229,6 +229,133 @@ class Layer:
+         return im
+ 
+ 
++
++def _force_cell(name, default, kind):
++    """One Settings cell of the force band, or its safe default when the sheet cannot be reached."""
++    try:
++        from whatifs.core import S
++        return kind(S(name, kind))
++    except Exception:
++        return default
++
++
++class Force:
++    """A painted force band: one long ragged field of matter bending along a path through the picture."""
++
++    def __init__(self, L, folder, w=1920, h=1080):
++        self.L = dict(L)
++        raw = cv2.imread(os.path.join(folder, self.L["pic"]), cv2.IMREAD_UNCHANGED); assert raw is not None, f"no picture {self.L['pic']}"
++        has_alpha = raw.ndim == 3 and raw.shape[2] == 4 and float(raw[:, :, 3].min()) < 250
++        base = dict(self.L); base["green"] = 0 if has_alpha else 1; base.pop("magenta", None)
++        self.paint_layer = Layer(base, folder)
++        self.rgb, self.a, self.abox = self.paint_layer.rgb, self.paint_layer.a, self.paint_layer.abox
++        self.w, self.h = self.paint_layer.w, self.paint_layer.h
++        path = self.L.get("path") if isinstance(self.L.get("path"), list) else []
++        pts = []
++        for p in path:
++            if isinstance(p, (list, tuple)) and len(p) >= 2 and all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in p[:2]):
++                pts.append([float(p[0]), float(p[1])])
++        self.path = pts if len(pts) >= 2 else [[.1, .5], [.9, .5]]
++        self.width = float(self.L.get("width", .3))
++        self.start = float(self.L.get("from", 0.0))
++        self.to = float(self.L.get("to", 1e9)) if isinstance(self.L.get("to", 1e9), (int, float)) and not isinstance(self.L.get("to", 1e9), bool) else 1e9
++        self.grow = max(0.0, float(self.L.get("grow", .4))) if isinstance(self.L.get("grow", .4), (int, float)) and not isinstance(self.L.get("grow", .4), bool) else .4
++        self.end = str(self.L.get("end") or "stay")
++        self.speed = max(.6, _force_cell("PAINT_FORCE_SPEED", .7, float))
++        self.amp = min(.08, max(0.0, _force_cell("PAINT_FORCE_BREATH", .05, float)))
++        self.hz = min(1.0, max(.01, _force_cell("PAINT_FORCE_BREATH_HZ", .6, float)))
++
++    def _curve(self, w, h):
++        P = np.array([[p[0] * w, p[1] * h] for p in self.path], float)
++        if len(P) == 2:
++            C = np.vstack([P[0], (P[0] + P[1]) / 2, P[1]])
++        else:
++            ext = np.vstack([P[0], P, P[-1]]); segs = []; per = 8
++            for i in range(len(P) - 1):
++                p0, p1, p2, p3 = ext[i], ext[i + 1], ext[i + 2], ext[i + 3]
++                ts = np.linspace(0, 1, per, endpoint=(i == len(P) - 2))[:, None]; t2 = ts * ts; t3 = t2 * ts
++                segs.append(0.5 * ((2 * p1) + (-p0 + p2) * ts + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 + (-p0 + 3 * p1 - 3 * p2 + p3) * t3))
++            C = np.vstack(segs)
++        d = np.hypot(*np.diff(C, axis=0).T); total = float(d.sum())
++        if total <= 1.0 or len(C) < 2: return C
++        M = max(6, min(34, int(total // 24) + 2)); s = np.r_[0.0, np.cumsum(d)]; q = np.linspace(0, s[-1], M)
++        return np.column_stack([np.interp(q, s, C[:, 0]), np.interp(q, s, C[:, 1])])
++
++    def paint(self, out, t, w, h, k, at, sl):
++        H, W = out.shape[:2]
++        if t < self.start or self.abox is None: return out
++        C = self._curve(W, H)
++        if len(C) < 2: return out
++        d = np.hypot(*np.diff(C, axis=0).T); total = float(d.sum())
++        if total <= 1e-6: return out
++        half0 = max(1.0, .5 * self.width * W); near = self.L.get("near", 0); shift = np.array(self.L.get("shift", [0, 0]), float)
++        ox, oy = sl * (near - .3) * W + shift * W
++        margin = max(12.0, half0 * (1.0 + self.amp + .06)) + .02 * W
++        ux0, ux1 = float(C[:, 0].min()) - margin, float(C[:, 0].max()) + margin
++        uy0, uy1 = float(C[:, 1].min()) - margin, float(C[:, 1].max()) + margin
++        fx0 = (ux0 - at[0] * W) * k + at[0] * W + ox; fx1 = (ux1 - at[0] * W) * k + at[0] * W + ox
++        fy0 = (uy0 - at[1] * H) * k + at[1] * H + oy; fy1 = (uy1 - at[1] * H) * k + at[1] * H + oy
++        ix0, ix1 = max(0, int(math.floor(min(fx0, fx1)))), min(W, int(math.ceil(max(fx0, fx1))))
++        iy0, iy1 = max(0, int(math.floor(min(fy0, fy1)))), min(H, int(math.ceil(max(fy0, fy1))))
++        if ix1 <= ix0 or iy1 <= iy0: return out
++        bw, bh = ix1 - ix0, iy1 - iy0
++        scale = max(1.0, math.sqrt((bw * bh) / 120000.0)); cw, ch = max(2, int(round(bw / scale))), max(2, int(round(bh / scale)))
++        xs = np.linspace(ix0, ix1 - 1, cw, dtype=np.float32); ys = np.linspace(iy0, iy1 - 1, ch, dtype=np.float32)
++        U = ((xs[None, :] - at[0] * W - ox) / k + at[0] * W).astype(np.float32)
++        V = ((ys[:, None] - at[1] * H - oy) / k + at[1] * H).astype(np.float32)
++        best = np.full((ch, cw), np.inf, np.float32); bs = np.zeros((ch, cw), np.float32); bd = np.zeros((ch, cw), np.float32)
++        cum = np.r_[0.0, np.cumsum(d)]
++        for i in range(len(C) - 1):
++            ax, ay = float(C[i, 0]), float(C[i, 1]); vx, vy = float(C[i + 1, 0] - ax), float(C[i + 1, 1] - ay); l2 = vx * vx + vy * vy
++            if l2 <= 1e-9: continue
++            lseg = math.sqrt(l2); du = U - ax; dv = V - ay; tt = np.clip((du * vx + dv * vy) / l2, 0.0, 1.0)
++            qx = ax + tt * vx; qy = ay + tt * vy; dist2 = (U - qx) ** 2 + (V - qy) ** 2; sd = (vx * (V - ay) - vy * (U - ax)) / lseg
++            here = dist2 < best; best = np.where(here, dist2, best); bs = np.where(here, ((cum[i] + tt * lseg) / total).astype(np.float32), bs); bd = np.where(here, sd.astype(np.float32), bd)
++        S_map = cv2.resize(bs, (bw, bh), interpolation=cv2.INTER_LINEAR); D_map = cv2.resize(bd, (bw, bh), interpolation=cv2.INTER_LINEAR)
++        breath = 1.0 + self.amp * math.sin(2 * math.pi * self.hz * t); hw = max(1.0, half0 * breath); dn = D_map / hw
++        ay0, ax0 = self.abox[0].start, self.abox[1].start; ay1, ax1 = self.abox[0].stop, self.abox[1].stop
++        tex_rgb = np.ascontiguousarray(self.rgb[ay0:ay1, ax0:ax1]); tex_a = np.ascontiguousarray(self.a[ay0:ay1, ax0:ax1]); th, tw = tex_a.shape[:2]
++        if th < 1 or tw < 1: return out
++        rep = max(1, int(round(total / max(1.0, half0 * 2.2)))); scroll = self.speed * (2 * half0) * rep / total * t
++        map_x = (((S_map * rep + scroll) % 1.0) * max(1, tw - 1)).astype(np.float32); map_y = np.clip((dn * .5 + .5) * max(1, th - 1), 0, th - 1).astype(np.float32)
++        dev = np.mean(np.abs(tex_rgb - tex_rgb.mean(axis=(0, 1), keepdims=True)), axis=(0, 2)); prof = (dev - dev.mean()) / (dev.std() + 1e-6)
++        wob = cv2.remap(np.clip(prof, -1.5, 1.5).reshape(1, tw).astype(np.float32), map_x, np.zeros_like(map_x), cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
++        bm = np.clip((1.02 + .10 * wob - np.abs(dn)) / .04, 0.0, 1.0).astype(np.float32)
++        rgb = cv2.remap(tex_rgb, map_x, map_y, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
++        ta = cv2.remap(tex_a, map_x, map_y, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
++        alpha = np.clip(ta * bm, 0.0, 1.0).astype(np.float32)
++        if self.grow > 0 and t < self.start + self.grow:
++            frac = smooth((t - self.start) / self.grow); g = np.clip((frac - S_map) / .015 + .5, 0.0, 1.0); alpha *= g
++        if self.end == "break" and self.to < 1e8 and t >= self.to:
++            return self._break(out, rgb, alpha, S_map, dn, ix0, iy0, ix1, iy1, t - self.to, C, W, H)
++        o = out[iy0:iy1, ix0:ix1]; a = alpha[..., None]; o *= (1 - a); o += np.clip(rgb, 0, 255) * a
++        return out
++
++    def _break(self, out, rgb, alpha, S_map, dn, ix0, iy0, ix1, iy1, age0, C, W, H):
++        N = 7; fade_s = .95; sg = S_map + .035 * np.sin(S_map * 61.0 + dn * 19.0) + .025 * np.sin(S_map * 37.0 - dn * 29.0)
++        pk = np.clip(np.floor(sg * N).astype(int), 0, N - 1)
++        detached = np.zeros_like(alpha, dtype=bool); pieces = []
++        for j in range(N):
++            mask = pk == j; delay = (N - 1 - j) / N * .45; age = age0 - delay
++            if age >= 0:
++                detached |= mask
++                if age < fade_s: pieces.append((j, mask, age))
++        attach = (~detached).astype(np.float32); o = out[iy0:iy1, ix0:ix1]; ba = alpha * attach; o *= (1 - ba[..., None]); o += np.clip(rgb, 0, 255) * ba[..., None]
++        for j, mask, age in pieces:
++            ys, xs = np.nonzero(mask & (alpha > 1e-4))
++            if len(xs) == 0: continue
++            x0, x1 = max(0, int(xs.min()) - 2), min(ix1 - ix0, int(xs.max()) + 3); y0, y1 = max(0, int(ys.min()) - 2), min(iy1 - iy0, int(ys.max()) + 3)
++            m = mask[y0:y1, x0:x1].astype(np.float32); roi_rgb = np.clip(rgb[y0:y1, x0:x1], 0, 255) * m[..., None]; roi_a = alpha[y0:y1, x0:x1] * m
++            cidx = min(len(C) - 1, int((j + .5) / N * len(C))); c0, c1 = C[max(0, cidx - 1)], C[min(len(C) - 1, cidx + 1)]; tx0, ty0 = float(c1[0] - c0[0]), float(c1[1] - c0[1]); ln = math.hypot(tx0, ty0) or 1.0; rng = np.random.RandomState(9100 + j)
++            ang = math.atan2(ty0 / ln, tx0 / ln) + (rng.rand() - .5) * 1.4; spd = (.16 + .16 * rng.rand()) * W; vx, vy = math.cos(ang) * spd, math.sin(ang) * spd - .04 * W; rot = (rng.rand() - .5) * 160.0
++            cx, cy = float(xs.mean() - x0), float(ys.mean() - y0); M = cv2.getRotationMatrix2D((cx, cy), rot * age, 1.0)
++            M[0, 2] += ix0 + x0 + vx * age; M[1, 2] += iy0 + y0 + vy * age
++            wrgb = cv2.warpAffine(roi_rgb, M, (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT, borderValue=0)
++            wa = cv2.warpAffine(roi_a, M, (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT, borderValue=0)
++            fade = max(0.0, 1.0 - age / fade_s); fade = fade * fade * (3 - 2 * fade); wa = np.clip(wa * fade, 0, 1)
++            out *= (1 - wa[..., None]); out += wrgb * wa[..., None]
++        return out
++
+ def shut_at(P, t):
+     """How far the eyes are closed: keys [[second, share], ...]."""
+     K = P.get("shut") or [[0, 0]]
+@@ -355,6 +482,7 @@ def _paint_one(out, L, j, P, t, w, h, z, at, sl, shut):
+         from whatifs.skyfx import PIECES
+         return PIECES[L["piece"]](out, valued(L, t), t).astype(np.float32)
+     near = L.L.get("near", 0); k = (1 + (z - 1) * (.45 + near)) * L.L.get("size", 1)
++    if isinstance(L, Force): return L.paint(out, t, w, h, k, at, sl)
+     if hasattr(L, "now"): return acted(out, L, t, P["fps"], k, at, sl * (near - .3) * w, shut)
+     if "path" in L.L: return placed(out, L, t, k, at, sl * (near - .3) * w, shut)
+     W, H = L.w, L.h; f = max(w / W, h / H) * k; cx, cy = at[0] * W, at[1] * H; ox, oy = sl * (near - .3) * w + np.array(L.L.get("shift", [0, 0])) * w
+@@ -529,6 +657,7 @@ def acted(out, A, t, fps, k, at, o, shut):
+ def layer(x, folder, w=1920, h=1080):
+     """One layer of a plan: a piece of the sky, a being in poses, a painting, or one place changing into another."""
+     if "piece" in x: return x
++    if "force" in x: return Force(x, folder, w, h)
+     if "poses" in x: from whatifs.poses import Acts; return Acts(x, folder, h, w)
+     if "change" in x: return Change(x, folder)
+     return Layer({**x, "fit": 1.25 * h * max(k[3] for k in x["path"])} if "path" in x and "fit" not in x else x, folder)
+diff --git a/whatifs/paintplan.py b/whatifs/paintplan.py
+index 968b57ef..ea248b2a 100644
+--- a/whatifs/paintplan.py
++++ b/whatifs/paintplan.py
+@@ -13,9 +13,12 @@ from whatifs.skyfx import PIECES
+ PAINT_STYLE = "Drawn like a top cartoon film with cinematic light: bold clean ink lines of changing width, rich painted shading in flat steps, strong rim light, deep shadows, saturated colours. Original, not resembling any known film, comic, game or anime. No text, no watermark, no frame lines."
+ PAINT_ROLE, SHEETS_INR, SHOTS_INR = "story_reader", 18, 18
+ SHEETS_STEP, SHOTS_STEP = "paint_sheets", "paint_shots"
+-KINDS = ("figure", "faces", "place", "things", "move")
+-LAYOUT_BY_KIND = {"figure": "row", "faces": "grid", "place": "grid", "things": "grid", "move": "six"}
+-FIELDS_BY_KIND = {"figure": 4, "faces": 4, "place": 4, "things": 4, "move": 6}
++KINDS = ("figure", "faces", "place", "things", "move", "force band")
++LAYOUT_BY_KIND = {"figure": "row", "faces": "grid", "place": "grid", "things": "grid", "move": "six", "force band": "grid"}
++FIELDS_BY_KIND = {"figure": 4, "faces": 4, "place": 4, "things": 4, "move": 6, "force band": 4}
++FORCE_LONG_PIECES = ("roar", "lines", "ripple")
++FORCE_BAND_ORDER = "one long thick band of {of} that has become matter, from the left edge to the right edge at half height, entering and leaving at the same height, torn and ragged edges of uneven length, on one flat pure green ground"
++FORCE_EXAMPLE = {"force": "<force band field>", "path": [[.12, .5], [.5, .3], [.88, .5]], "width": .3, "from": 0, "to": 2.5, "grow": .5, "end": "break"}
+ MOVE_STAGES = ("begins", "a third", "two thirds", "just before the end", "the end", "after")
+ FEELS = ("dread", "fear", "shock", "rage", "awe", "triumph", "calm power", "wonder", "tender", "playful", "grief", "mockery")
+ _DANGER_FEELS = frozenset(("dread", "fear", "shock", "rage", "grief"))
+@@ -77,6 +80,16 @@ def _moves_max():
+     except Exception: return 3
+ 
+ 
++def _force_max():
++    try: return max(0, int(S("PAINT_FORCE_MAX", int)))
++    except Exception: return 2
++
++
++def _force_width_limits():
++    try: return float(S("PAINT_FORCE_WIDTH_MIN", float)), float(S("PAINT_FORCE_WIDTH_MAX", float))
++    except Exception: return .12, .6
++
++
+ def layout_of(sheet):
+     return str((sheet or {}).get("layout") or LAYOUT_BY_KIND.get(str((sheet or {}).get("kind") or ""), "grid"))
+ 
+@@ -153,7 +166,8 @@ def menu():
+             "layer poses: one being changes between painted poses of one figure sheet (2 to 4 fields) or neighbouring fields of one move sheet (4 to 6, each with its own time in when)",
+             "layer stride: a being runs or walks in a repeating four-picture stride " + json.dumps(STRIDE_EXAMPLE) + " (pace run or walk; from and to are the screen places of the feet)",
+             "layer face: head and shoulders, speaking or still", "layer thing: one thing alone travelling on its path",
+-            "layer change: one place turns into another, the first lives until at then a ragged front runs over it in secs (way left, right, up or burst); use it whenever a line says that something BECOMES something else in front of our eyes " + json.dumps(CHANGE_EXAMPLE)]
++            "layer change: one place turns into another, the first lives until at then a ragged front runs over it in secs (way left, right, up or burst); use it whenever a line says that something BECOMES something else in front of our eyes " + json.dumps(CHANGE_EXAMPLE),
++            f"layer force: a roar, black sound or wave of power as one thick ragged painted band bending along path (2 to 6 points), width {_force_width_limits()[0]:g} to {_force_width_limits()[1]:g} of the picture width, from, to and grow seconds, end stay or break; it needs a field of a force band sheet and is used whenever the line shows that force for more than half a second; never piece roar, lines or ripple; at most {_force_max()} force fields in a film (PAINT_FORCE_MAX) " + json.dumps(FORCE_EXAMPLE)]
+     for n in sorted(set(PIECES) - set(NOT_OFFERED)):
+         doc = " ".join((PIECES[n].__doc__ or n).split())
+         out.append(f"piece: {n} - {doc.split('.')[0] if doc else n}")
+@@ -229,6 +243,7 @@ def _forbidden(text):
+ 
+ def _ground(sheet):
+     if sheet.get("kind") == "place": return "none"
++    if sheet.get("kind") == "force band": return "green"
+     blob = " " + str(sheet.get("look") or "").lower() + " " + " ".join(str(f.get("text") or "").lower() for f in sheet.get("fields") or []) + " "
+     return "magenta" if re.search(r"\bgreen\b", blob) else "green"
+ 
+@@ -250,7 +265,7 @@ def sheet_faults(raw, paper, most=None):
+         if not sid: F.append("a sheet has no id")
+         elif sid in ids: F.append(f"sheet '{sid}' is there twice")
+         ids.add(sid)
+-        if kind not in KINDS: F.append(f"sheet '{sid}': kind '{kind}' is not figure, faces, place, things or move")
++        if kind not in KINDS: F.append(f"sheet '{sid}': kind '{kind}' is not figure, faces, place, things, move or force band")
+         is_stride = kind == "move" and sh.get("stride") is True
+         if "facing" in sh and str(sh.get("facing") or "") not in ("left", "right"): F.append(f"sheet '{sid}': facing '{sh.get('facing')}' is not left or right")
+         if "pace" in sh and str(sh.get("pace") or "") not in STRIDE_COVER: F.append(f"sheet '{sid}': pace '{sh.get('pace')}' is not run or walk")
+@@ -358,11 +373,13 @@ def sheets_system(notes=None):
+              "move = ONE movement of ONE being in six pictures in a 3 by 2 grid (layout six, three above, three below): begins, a third, two thirds, just before the end, the end, after; at most "
+               f"{_moves_max()} move sheets in all (PAINT_MOVES_MAX), only for a line the script marks strike, climax or moment; "
+               "move with stride true = ONE stride of ONE being in four moments in a 2 by 2 grid (layout grid): front heel touching the ground, low over the bent front leg, pushing off with the other knee high, both feet in the air, all facing the same way (facing left or right), same size. "
++             "force band = ONE unseen force (a roar, a black sound or a wave of power) four times in a 2 by 2 grid (layout grid), each field one long thick band of it that has become matter, from the left edge to the right edge at half height, entering and leaving at the same height, torn and ragged edges of uneven length, on one flat pure green ground; at most "
++              f"{_force_max()} force fields in a film (PAINT_FORCE_MAX); a roar, black sound or wave of power seen more than half a second in a shot is this sheet, never a roar, lines or ripple piece. "
+              "A being seen from behind in two shots or more gets a second figure sheet in a row (layout row) whose id says back and whose four fields are standing, arm raised, walking away, on one knee, seen from behind. "
+               "The look sentence must be word for word the same on every sheet of one being, so exactly that it is the same in every sheet. "
+               f"{STRIDE_ORDER_LINE} "
+              "No field text may hold words of blood or wounds, name a known film, comic, game or person, or ask for writing in the picture.")
+-    shape = ('{"sheets": [{"id": "a short id", "kind": "figure|faces|place|things|move", "layout": "row|grid|six", "stride": "true only on a stride move sheet", "facing": "left or right on a stride sheet", "pace": "run or walk on a stride sheet", "of": "the being or place name", '
++    shape = ('{"sheets": [{"id": "a short id", "kind": "figure|faces|place|things|move|force band", "layout": "row|grid|six", "stride": "true only on a stride move sheet", "facing": "left or right on a stride sheet", "pace": "run or walk on a stride sheet", "of": "the being or place name", '
+              '"ground": "green|magenta|none", "look": "one sentence", "light": "optional light by side and colour", "fields": [{"name": "a field name", "text": "what this field shows"}]}]}')
+     nt = _master_notes(notes)
+     return CW._prompt(f"STEP: THE PAINTER'S LIST. One picture is a sheet, in the layout of its kind. At most {_max()} sheets.\n{kinds}", nt, f"Answer ONLY with this JSON:\n{shape}", CW.ONLY_JSON)
+@@ -416,7 +433,7 @@ def _field_maps(sheets_list):
+ 
+ def _layer_fields(layer):
+     out = []
+-    for k in ("place", "alive", "face", "thing"):
++    for k in ("place", "alive", "face", "thing", "force"):
+         if isinstance(layer.get(k), str): out.append(layer[k])
+     if isinstance(layer.get("poses"), list): out += [x for x in layer["poses"] if isinstance(x, str)]
+     if isinstance(layer.get("change"), dict):
+@@ -486,6 +503,7 @@ def _acts(shot):
+     for l in shot.get("layers") or []:
+         if "poses" in l or "stride" in l or "change" in l: return True
+         if "piece" in l: return True
++        if "force" in l: return True
+         if "thing" in l and l.get("path") not in (None, "still"): return True
+     return False
+ 
+@@ -594,6 +612,7 @@ def _whole_for(size, poses=False):
+ def _view_faults(v, n, kind, sheet_of, sheet_by, index_of, last_shown, cut_no=None, words="", sheets_list=None, hits=None, start0=None, say_words=None):
+     F = []; tag = f"cut {cut_no}: " if cut_no else ""
+     layers = v.get("layers") if isinstance(v.get("layers"), list) else []
++    secs_v = v.get("secs") if isinstance(v.get("secs"), (int, float)) and not isinstance(v.get("secs"), bool) else 3.0
+     if not layers: F.append(f"shot {n}: {tag}layers are empty")
+     for l in layers:
+         if not isinstance(l, dict): F.append(f"shot {n}: {tag}a layer is no table"); continue
+@@ -641,6 +660,9 @@ def _view_faults(v, n, kind, sheet_of, sheet_by, index_of, last_shown, cut_no=No
+             if l.get("pace") is not None and str(l.get("pace")) not in STRIDE_COVER: F.append(f"shot {n}: {tag}stride pace '{l.get('pace')}' is not run or walk")
+             if ("from" in l and not _point(l.get("from"))) or ("to" in l and not _point(l.get("to"))): F.append(f"shot {n}: {tag}a stride layer's from and to are the screen places of the feet")
+         if "piece" in l and l.get("piece") not in PIECES: F.append(f"shot {n}: {tag}piece '{l.get('piece')}' is not in the menu")
++        if "force" in l: F += _force_layer_faults(l, n, tag, kind, secs_v)
++        if "piece" in l and l.get("piece") in FORCE_LONG_PIECES and _piece_duration_secs(l, secs_v) > .5:
++            F.append(f"shot {n}: {tag}piece '{l.get('piece')}' over half a second must be a force band field layer (a roar, black sound or wave of power is its own painted field, never a piece)")
+         if "thing" in l and l.get("path") not in PATHS: F.append(f"shot {n}: {tag}thing path '{l.get('path')}' is not in the menu")
+         sz = l.get("size")
+         if isinstance(sz, str) and sz not in SIZES: F.append(f"shot {n}: {tag}size '{sz}' is not in the menu")
+@@ -650,7 +672,6 @@ def _view_faults(v, n, kind, sheet_of, sheet_by, index_of, last_shown, cut_no=No
+     look = v.get("look_at")
+     if look is not None and not _look_at_of(v):
+         F.append(f"shot {n}: {tag}look_at {look!r} is not [x, y] in picture shares 0..1")
+-    secs_v = v.get("secs") if isinstance(v.get("secs"), (int, float)) and not isinstance(v.get("secs"), bool) else 3.0
+     if camera == "punch":
+         hv = hits if hits is not None else v.get("hits")
+         if not _hit_locals(v, secs_v, start0, hv):
+@@ -861,6 +882,7 @@ def shot_faults(raw, paper, sheets_list):
+         prev_shot = s
+     F += _fits_faults(shots, {n: [r] for n, r in rows_by.items()}, sheets_list)
+     F += _camera_film_faults(_camera_views(shots))
++    F += _force_film_faults(shots)
+     return F
+ 
+ 
+@@ -874,8 +896,8 @@ def _norm_cut(c):
+ 
+ def _check_layer_tables(layers, n):
+     for l in layers:
+-        if not isinstance(l, dict) or not any(k in l for k in ("place", "alive", "poses", "face", "thing", "piece", "stride", "change")):
+-            raise ValueError(f"shot {n}: a layer is none of place, alive, poses, face, thing, piece, stride, change")
++        if not isinstance(l, dict) or not any(k in l for k in ("place", "alive", "poses", "face", "thing", "piece", "stride", "change", "force")):
++            raise ValueError(f"shot {n}: a layer is none of place, alive, poses, face, thing, piece, stride, change, force")
+ 
+ 
+ def _read_shots(d, paper):
+@@ -932,6 +954,7 @@ def shots_system(sheets_list, notes=None):
+     shape = ('{"shots": [{"n": 1, "secs": 3, ' + ('"feel": "one closed feeling", "whose": "whose face or body shows the feeling", ' if fits else '') + '"layers": [{"place": "a field"}], "camera": "one word of the menu", "words": "who speaks", "hits": [{"t": 0.5, "what": "one sound name"}]}]}\n'
+              'A layer is one of {"place": field}, {"alive": field, "size": word, "at": word}, {"poses": [2 to 4 fields of ONE figure sheet], "when": [seconds]}, {"poses": [4 to 6 neighbouring fields of ONE move sheet], "when": [one time a field]}, '
+              '{"face": field, "speaks": true or false}, {"thing": field, "path": word}, {"piece": a name of the menu}, '
++             '{"force": field of a force band sheet, "path": [[x, y] 2 to 6 points in picture shares], "width": 0.12 to 0.6, "from": second, "to": second, "grow": second, "end": stay|break}, '
+              '{"change": {"from": field, "to": field, "way": left|right|up|burst, "at": second, "secs": 0.2 to 1.5}} (two fields of ONE place sheet). '
+              'A shot may instead hold "cuts": two or three views of one moment, each {"secs", "layers", "camera", "size"}, sharing the shot seconds and sound. Every shot says hits.')
+     fit_rules = ""
+@@ -940,7 +963,8 @@ def shots_system(sheets_list, notes=None):
+                      "The power's owner is calm, the mightier foe loses his face. Light and weather answer the story: danger is never under a plain blue sky. A figure in danger never rests. A being whose face changes for fear, pain or a scream changes its body too (a pose of its own), never the face alone on a resting body. "
+                      "A sound is of one kind, serves the feeling, and a sound starts at the frame of its cause. ")
+     nt = _master_notes(notes)
+-    return CW._prompt("STEP: THE PAINTED SHOTS. Give one shot for each shot of the script, secs 1.5 to 7. Every shot acts (poses, a piece, a thing on its path) or reacts (a face, or an alive figure in a new field of its being). "
++    return CW._prompt("STEP: THE PAINTED SHOTS. Give one shot for each shot of the script, secs 1.5 to 7. Every shot acts (poses, a piece, a thing on its path, a force band) or reacts (a face, or an alive figure in a new field of its being). "
++                      "A roar, black sound or wave of power seen more than half a second is a force layer with its own field of a force band sheet, never a roar, lines or ripple piece; at most " + str(_force_max()) + " force fields in a film. "
+                       "No shot over 4 s without a second pose, a piece, a place changing, a stride or a travelling layer; a moving camera does not count. No two neighbours with the same main field and the same size. "
+                       + CAMERA_RULES + " "
+                       "After an order spoken by the hero, the next shot holds its breath for half a second: everything in the picture and the camera stand still, no shaking (\"held\": 0.5 on that shot). A place stands behind every figure unless a piece covers the whole picture (\"cover\": true). "
+@@ -1338,6 +1362,7 @@ def clock_shot_faults(shots_list, paper, times=None, sheets_list=None, clock=Non
+         idxs = [ln - 1 if isinstance(ln, int) and not isinstance(ln, bool) else -1 for ln in s.get("lines") or []]
+         by_n[s.get("n")] = [rows[i] for i in idxs if 0 <= i < len(rows)]
+     F += _fits_faults(shots, by_n, sheets_list)
++    F += _force_film_faults(shots)
+     if whole_film: F += _camera_film_faults(_camera_views(shots, by_time=True), origin=lo, end=hi)
+     if with_look and whole_film: F += look_faults(shots_list, sheets_list)
+     return F
+@@ -1514,7 +1539,7 @@ def order(sheet):
+     """The exact order to the picture maker for one sheet: its layout in words, its fields by number, the look sentence, the light by side and colour, the ground, and the style line."""
+     sheet = sheet or {}; kind = str(sheet.get("kind") or ""); layout = layout_of(sheet)
+     ground = {"green": "plain flat green everywhere behind the subject", "magenta": "plain flat magenta everywhere behind the subject",
+-              "none": "no flat ground colour; every field is a full picture"}.get(sheet.get("ground") or "green", "plain flat green everywhere behind the subject")
++              "none": "no flat ground colour; every field is a full picture"}.get("green" if kind == "force band" else (sheet.get("ground") or "green"), "plain flat green everywhere behind the subject")
+     light = sheet.get("light") if isinstance(sheet.get("light"), str) and str(sheet.get("light")).strip() else DEFAULT_LIGHT
+     if layout == "row":
+         head = f"One picture of four equal tall fields side by side, the figure fills nine tenths of the height: {kind} of {sheet.get('of')} (layout row)."
+@@ -1530,6 +1555,8 @@ def order(sheet):
+         lines.append("A place that changes puts its two states as neighbouring fields of ONE sheet: the same view, every house on the same spot.")
+     if kind == "move" and sheet.get("stride") is True:
+         lines.append("One stride in four moments: front heel touching the ground; low over the bent front leg; pushing off, other knee high; both feet in the air. All facing the same way, same size.")
++    if kind == "force band":
++        lines.append("Each field is " + FORCE_BAND_ORDER.format(of=sheet.get("of") or "force") + ".")
+     if kind == "figure" and _is_back(sheet):
+         lines.append("Seen from behind: standing, arm raised, walking away, on one knee.")
+     elif kind == "figure":
+@@ -1545,6 +1572,107 @@ def _point(v):
+     return [float(v[0]), float(v[1])] if isinstance(v, (list, tuple)) and len(v) == 2 and all(isinstance(x, (int, float)) and not isinstance(x, bool) for x in v) else None
+ 
+ 
++def _numv(v):
++    return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(float(v))
++
++
++def _piece_duration_secs(l, secs_v):
++    t0 = l.get("t0"); t1 = l.get("t1")
++    if _numv(t0) and _numv(t1): return max(0.0, float(t1) - float(t0))
++    go = l.get("go")
++    if isinstance(go, list) and len(go) >= 2 and _numv(go[0][0] if isinstance(go[0], (list, tuple)) and go[0] else None) and _numv(go[-1][0] if isinstance(go[-1], (list, tuple)) and go[-1] else None):
++        return max(0.0, float(go[-1][0]) - float(go[0][0]))
++    if _numv(t0): return max(0.0, float(secs_v) - float(t0))
++    return float(secs_v)
++
++
++def _piece_times(l, secs_v):
++    t0 = float(l["t0"]) if _numv(l.get("t0")) else 0.0; t1 = float(l["t1"]) if _numv(l.get("t1")) else None
++    if t1 is None:
++        go = l.get("go")
++        if isinstance(go, list) and len(go) >= 2 and isinstance(go[-1], (list, tuple)) and go[-1] and _numv(go[-1][0]): t1 = float(go[-1][0])
++    if t1 is None: t1 = float(secs_v or 3.0)
++    if t1 <= t0: t1 = t0 + max(.5, float(secs_v or 3.0) - t0)
++    return t0, t1
++
++
++def _force_path_from_piece(l):
++    pts = []; raw = l.get("path")
++    if isinstance(raw, list):
++        for p in raw:
++            if isinstance(p, (list, tuple)) and len(p) >= 2 and _numv(p[0]) and _numv(p[1]): pts.append([min(1.0, max(0.0, float(p[0]))), min(1.0, max(0.0, float(p[1])))])
++    if len(pts) < 2:
++        a, b = _point(l.get("at")), _point(l.get("to"))
++        if a and b: pts = [a, b]
++        elif a: pts = [a, [min(1.0, a[0] + .35), a[1]]]
++        else: pts = [[.1, .5], [.9, .5]]
++    return pts[:6]
++
++
++def _force_candidates(sheets_list):
++    out = []
++    for sh in sheets_list or []:
++        if not isinstance(sh, dict) or str(sh.get("kind") or "") != "force band": continue
++        for f in sh.get("fields") or []:
++            if isinstance(f, dict) and isinstance(f.get("name"), str) and f["name"].strip(): out.append((str(sh.get("id") or ""), str(sh.get("of") or ""), f))
++    return out
++
++
++def _force_match(l, sheets_list, words=""):
++    C = _force_candidates(sheets_list)
++    if not C: return None
++    blob = " ".join(str(x) for x in (l.get("piece"), l.get("of"), l.get("what"), l.get("text"), l.get("target"), l.get("source"), words) if x is not None).lower()
++    toks = set(re.findall(r"[a-z0-9]+", blob))
++    best, score = None, 0
++    for sid, of, f in C:
++        tx = " ".join([sid, of, str(f.get("name") or ""), str(f.get("text") or "")]).lower(); ft = set(re.findall(r"[a-z0-9]+", tx)); sc = 0
++        if of and of.lower() in blob: sc += 6
++        for t in ft:
++            if len(t) >= 3 and t in toks: sc += 1
++        piece = str(l.get("piece") or "").lower()
++        if piece and piece in tx: sc += 3
++        if piece in ("roar", "lines", "ripple") and any(w in tx for w in ("roar", "shout", "sound", "black", "line", "wave", "power", "force")): sc += 2
++        if sc > score: best, score = f.get("name"), sc
++    if best is not None and score > 0: return best
++    return C[0][2].get("name") if C else None
++
++
++def _force_layer_faults(l, n, tag, kind, secs_v):
++    F = []; field = l.get("force")
++    if not isinstance(field, str) or not field.strip(): return [f"shot {n}: {tag}a force layer has no force band field"]
++    if kind.get(field) not in (None, "force band"): F.append(f"shot {n}: {tag}field '{field}' is a {kind[field]} field and cannot be used as a force band")
++    path = l.get("path")
++    if not isinstance(path, list) or not 2 <= len(path) <= 6: F.append(f"shot {n}: {tag}a force layer's path is not two to six places")
++    else:
++        for p in path:
++            if not isinstance(p, (list, tuple)) or len(p) != 2 or not all(_numv(x) for x in p) or not all(0.0 <= float(x) <= 1.0 for x in p):
++                F.append(f"shot {n}: {tag}a force layer's path point is not [x, y] in picture shares 0..1"); break
++    lo, hi = _force_width_limits(); w = l.get("width", .3)
++    if not _numv(w) or not lo - 1e-9 <= float(w) <= hi + 1e-9: F.append(f"shot {n}: {tag}a force layer's width is not {lo:g} to {hi:g} of the picture width")
++    for key in ("from", "to", "grow"):
++        if key in l and (not _numv(l[key]) or float(l[key]) < 0): F.append(f"shot {n}: {tag}a force layer's {key} is not a non-negative second")
++    if _numv(l.get("from")) and _numv(l.get("to")) and float(l["to"]) <= float(l["from"]): F.append(f"shot {n}: {tag}a force layer's to is not after its from")
++    if _numv(l.get("to")) and float(l["to"]) > float(secs_v) + 2e-6: F.append(f"shot {n}: {tag}a force layer's to is after the shot ends")
++    if str(l.get("end", "stay")) not in ("stay", "break"): F.append(f"shot {n}: {tag}a force layer's end is not stay or break")
++    return F
++
++
++def _force_fields_in_view(v):
++    out = set()
++    for l in (v or {}).get("layers") or []:
++        if isinstance(l, dict) and isinstance(l.get("force"), str) and l["force"].strip(): out.add(l["force"])
++    return out
++
++
++def _force_film_faults(shots):
++    seen = set()
++    for s in shots or []:
++        if not isinstance(s, dict): continue
++        for v in views_of(s): seen |= _force_fields_in_view(v)
++    cap = _force_max()
++    return [f"the film uses {len(seen)} force band fields, at most {cap} force fields in a film (PAINT_FORCE_MAX)"] if len(seen) > cap else []
++
++
+ def _size_num(v, default=1.0):
+     if isinstance(v, (int, float)): return float(v)
+     return SIZES.get(v, default) if isinstance(v, str) else default
+@@ -1954,6 +2082,11 @@ def plan(shot, files, sheets_list=None):
+         if not isinstance(p, str) or not p: raise ValueError(f"field '{field}' has no pic")
+         return p
+     def ground(field): return info(field).get("ground") or ground_by.get(field) or "green"
++    def force_from_piece(l, field):
++        secs = float(shot.get("secs") or 3.0); t0, t1 = _piece_times(l, secs); path = _force_path_from_piece(l)
++        lo, hi = _force_width_limits(); w = l.get("width", .3); w = min(hi, max(lo, float(w))) if _numv(w) else min(hi, max(lo, .3))
++        grow = min(.6, max(.1, (t1 - t0) * .35)); end = l.get("end") if l.get("end") in ("stay", "break") else "stay"
++        return PS.force(pic(field), path, width=w, force=field, **{"from": t0, "to": t1, "grow": grow, "end": end, "near": l.get("near", .5)})
+     layers = []
+     for l in shot.get("layers") or []:
+         if "place" in l:
+@@ -1961,8 +2094,25 @@ def plan(shot, files, sheets_list=None):
+             if on():      # a place is drawn a little larger than the frame, so no rim of its field can show (off: the plan as before)
+                 _p["size"] = 1.06
+             layers.append(_p)
++        elif "force" in l:
++            field = l.get("force")
++            if not isinstance(field, str) or not field.strip(): raise ValueError("a force layer has no force band field")
++            raw = l.get("path") if isinstance(l.get("path"), list) else []; pts = []
++            for p in raw:
++                if isinstance(p, (list, tuple)) and len(p) >= 2 and _numv(p[0]) and _numv(p[1]): pts.append([float(p[0]), float(p[1])])
++            if len(pts) < 2: pts = [[.1, .5], [.9, .5]]
++            kw = {k: v for k, v in l.items() if k in ("from", "to", "grow", "end", "near", "size", "shift")}
++            kw.setdefault("to", float(shot.get("secs") or 3.0)); kw.setdefault("from", 0.0); kw.setdefault("grow", .5); kw.setdefault("end", "stay")
++            layers.append(PS.force(pic(field), pts[:6], width=float(l.get("width", .3)), force=field, **kw))
+         elif "piece" in l:
+-            if l["piece"] in NOT_OFFERED:      # a paper that still names it: the ripple's way becomes the front of pressed air; anything else is left out
++            secs = float(shot.get("secs") or 3.0)
++            if sheets_list and l["piece"] in FORCE_LONG_PIECES and _piece_duration_secs(l, secs) > .5:
++                field = _force_match(l, sheets_list, _texts(shot))
++                if field: layers.append(force_from_piece(l, field))
++                else:
++                    at = _point(l.get("at")) or _force_path_from_piece(l)[0]; t0 = float(l["t0"]) if _numv(l.get("t0")) else 0.0
++                    layers.append(PS.piece("hit", at=at, t0=t0))
++            elif l["piece"] in NOT_OFFERED:      # a paper that still names it: the ripple's way becomes the front of pressed air; anything else is left out
+                 a, b = l.get("at"), l.get("to")
+                 if NOT_OFFERED[l["piece"]] and a and b:
+                     layers.append(PS.piece(NOT_OFFERED[l["piece"]], path=[[a[0], a[1], .03], [b[0], b[1], .2]], go=[[l.get("t0", 0), 0], [l.get("t1", 1), 1]], trench=0, spray=0))
+@@ -2053,7 +2203,7 @@ def plan(shot, files, sheets_list=None):
+                 if on(): _p["size"] = 1.06
+                 return _p
+             layers.append(PS.change(_ch_place(ch.get("from")), _ch_place(ch.get("to")), ch.get("way", "left"), ch.get("at", 0.0), ch.get("secs", 0.6), near=l.get("near", 0)))
+-        else: raise ValueError("a layer is none of place, alive, poses, face, thing, piece, stride, change")
++        else: raise ValueError("a layer is none of place, alive, poses, face, thing, piece, stride, change, force")
+     if not layers and shot.get("layers"): layers = [PS.piece("sky")]      # nothing is left of a shot that named only pieces no longer offered
+     if shot.get("camera") not in CAMERAS: raise ValueError(f"camera '{shot.get('camera')}' is not in the menu")
+     light = shot.get("light")
+diff --git a/whatifs/paintshot.py b/whatifs/paintshot.py
+index 0c03e3b8..8f40c93b 100644
+--- a/whatifs/paintshot.py
++++ b/whatifs/paintshot.py
+@@ -37,6 +37,23 @@ def change(frm, to, way="left", at=1.0, secs=0.6, near=0):
+ def piece(name, **k): assert name in PIECES, f"no piece {name}: {', '.join(PIECES)}"; return {"piece": name, **k}
+ 
+ 
++def force(pic, path, width=.3, **k):
++    """One long painted band of matter bending along path points (picture shares); its painted texture runs along it and it grows from the first point to the last."""
++    out = {"pic": pic, "force": str(k.get("force") or ""), "path": [list(p) for p in path], "width": float(width),
++           "from": k.get("from", 0.0), "to": k.get("to", k.get("secs", 3.0)), "grow": k.get("grow", .5), "end": k.get("end", "stay"), "green": 1}
++    for key in ("near", "size", "shift"):
++        if key in k: out[key] = k[key]
++    return out
++
++
++def _force_width_limits():
++    try:
++        from whatifs.core import S
++        return float(S("PAINT_FORCE_WIDTH_MIN", float)), float(S("PAINT_FORCE_WIDTH_MAX", float))
++    except Exception:
++        return .12, .6
++
++
+ def blinks(at, down=.12, stay=.05, up=.18):
+     """Seconds at which the eyes close and open again, as the keys of "shut"."""
+     return [[0, 0]] + [k for t in at for k in ([t, 0], [t + down, 1], [t + down + stay, 1], [t + down + stay + up, 0])]
+@@ -64,7 +81,7 @@ def _word_text(v):
+ 
+ 
+ def _shows_being(L):
+-    if not isinstance(L, dict) or "piece" in L: return False
++    if not isinstance(L, dict) or "piece" in L or "force" in L: return False
+     if any(k in L for k in ("poses", "path", "alive", "face", "stride")): return True
+     if "pic" not in L: return False
+     if any(k in L for k in ("lids", "dots", "shift", "green", "magenta", "mask", "speaks")): return True
+@@ -214,12 +231,30 @@ def check(P, words=""):
+                 if "to" in q: point(q["to"], "a pose's to")
+                 if "foot" in q: point(q["foot"], "a pose's foot")
+                 fields(q.get("fields", []))
++        elif "force" in L:
++            _held_ok(L, "a force layer's")
++            if not isinstance(L.get("pic"), str) or not L["pic"]: raise ValueError("a force layer has no pic")
++            if not isinstance(L.get("force"), str) or not L["force"].strip(): raise ValueError("a force layer has no force band field")
++            path = L.get("path")
++            if not isinstance(path, list) or not 2 <= len(path) <= 6: raise ValueError("a force layer's path is not two to six places")
++            for p in path:
++                point(p, "a force layer's path point")
++                if not all(0 <= float(x) <= 1 for x in p): raise ValueError("a force layer's path point is not in picture shares 0..1")
++            lo, hi = _force_width_limits(); width = L.get("width", .3)
++            if not number(width) or not lo - 1e-9 <= float(width) <= hi + 1e-9:
++                raise ValueError(f"a force layer's width is not {lo:g} to {hi:g} of the picture width")
++            for key in ("from", "to", "grow"):
++                if key in L and (not number(L[key]) or float(L[key]) < 0): raise ValueError(f"a force layer's {key} is not a non-negative second")
++            if "from" in L and "to" in L and float(L["to"]) <= float(L["from"]): raise ValueError("a force layer's to is not after its from")
++            if "to" in L and number(P.get("secs")) and float(L["to"]) > float(P["secs"]) + 1e-6: raise ValueError("a force layer's to is after the shot ends")
++            if str(L.get("end", "stay")) not in ("stay", "break"): raise ValueError("a force layer's end is not stay or break")
++            fields(L.get("fields", []))
+         elif "pic" in L:
+             _held_ok(L, "a picture layer's")
+             if not isinstance(L["pic"], str) or not L["pic"]: raise ValueError("a picture layer has no pic")
+             fields(L.get("fields", []))
+             if not isinstance(L.get("lids", []), list) or any(not isinstance(e, dict) or not all(k in e for k in ("up", "low", "skin")) for e in L.get("lids", [])): raise ValueError("a lid is not up, low and skin")
+-        else: raise ValueError("a layer is no piece, poses or picture")
++        else: raise ValueError("a layer is no piece, poses, force or picture")
+     cam = P.get("cam")
+     if cam is not None:
+         if not isinstance(cam, dict): raise ValueError("the camera is no table")

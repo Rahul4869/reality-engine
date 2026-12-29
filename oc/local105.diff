@@ -1,0 +1,1655 @@
+diff --git a/tests/test_job4_face.py b/tests/test_job4_face.py
+index ae7f2171..c3d2b1f3 100644
+--- a/tests/test_job4_face.py
++++ b/tests/test_job4_face.py
+@@ -129,12 +129,12 @@ def test_three_titles_and_thumbnails_are_kept_ready_for_youtubes_own_test(monkey
+     _out_long(slot_h=5, ep="EPJ4F"); assert PK.ab_ready() == 0                                              # not out yet: nothing
+     ep = _out_long(); assert PK.ab_ready() == 1 and PK.ab_ready() == 0                                     # once a long video, after its slot
+     row = next(r for r in core.store().rows("Owner_Actions") if r.get("kind") == "ab_ready")
+-    t = row["text"]; assert row["episode_id"] == ep and "Test & Compare" in t and "computer" in t and "studio.youtube.com/video/vidJ4" in t, t
++    t = row["text"]; assert row["episode_id"] == ep and "A/B Testing" in t and "computer" in t and "studio.youtube.com/video/vidJ4" in t, t
+     assert all(f"Title {k}" in t and f"drive.google.com/file/d/th{k}/view" in t for k in "ABC"), t
+     assert row["id"] not in {r["id"] for r in NT.needs()} and ["I started it", f"NATIVETEST {ep}"] in json.loads(row["buttons"])      # optional: never waits
+     NT.answer(row["id"], f"NATIVETEST {ep}")
+     e = next(x for x in core.store().rows("Episodes") if x["episode_id"] == ep); setting("ANTI_MYTH_ON", "TRUE")
+-    assert PK.may_edit(e)[0] is False and "Test & Compare" in PK.may_edit(e)[1]                            # his tap: code edits nothing inside his test
++    assert PK.may_edit(e)[0] is False and "A/B Testing" in PK.may_edit(e)[1]                            # his tap: code edits nothing inside his test
+     setting("NATIVE_TEST_REMINDER_ON", "FALSE"); _out_long(ep="EPJ4B"); assert PK.ab_ready() == 0          # his switch off: nothing
+     assert "ab_ready()" in inspect.getsource(MG.tick)
+ 
+diff --git a/tests/test_noquiver_28dec.py b/tests/test_noquiver_28dec.py
+new file mode 100644
+index 00000000..c485c469
+--- /dev/null
++++ b/tests/test_noquiver_28dec.py
+@@ -0,0 +1,24 @@
++"""Never trembling (28 Dec 2026): the standing wave, the blue ripple, the ribbon and the roar do not jump back and forth from one frame to the next once they have struck."""
++import numpy as np, pytest
++
++from whatifs import skyfx  # noqa: F401 - the pieces are read through it
++from whatifs import skyfx2, skyfx3, skyfx4, skyfx5
++
++W, H = 640, 360
++Y, X = np.mgrid[0:H, 0:W]
++IM = np.repeat((((X // 3 + Y // 3) % 2) * 150 + 60)[..., None], 3, axis=2).astype(np.float32)      # a fine check: any shift of a pixel or two is seen
++FOUR = [(skyfx2.wave, {"stop": 1}, 2.0),
++        (skyfx3.ripple, {"at": [.1, .8], "to": [.8, .3], "t0": .2, "t1": 1.2}, 1.5),
++        (skyfx4.saw, {"path": [[.9, .5, .02], [.4, .6, .08], [.3, .2, .05]], "go": [[.2, 0], [1.2, 1]]}, 2.2),
++        (skyfx5.roar, {"path": [[.95, .44, .03], [.80, .50, .07], [.58, .64, .17], [.36, .88, .36]], "go": [[0, 0], [1, 1]], "seed": 3, "trench": 0, "spray": 0}, 2.4)]
++
++
++def jumps(f, q, t):
++    a, b, c = (np.asarray(f(IM.copy(), dict(q), t + k / 60), np.float32) for k in (0, 1, 2))
++    d1, d2 = b - a, c - b
++    return float(((np.abs(d1).max(2) > 25) & (np.abs(d2).max(2) > 25) & ((d1 * d2).sum(2) < 0)).mean())
++
++
++@pytest.mark.parametrize("f,q,t", FOUR, ids=[f.__name__ for f, _q, _t in FOUR])
++def test_no_jump_back_and_forth_once_it_has_struck(f, q, t):
++    assert jumps(f, q, t) < (.001 if f is skyfx2.wave else .012)      # what is left is the flow of the ribbon and of the light; the old shivers measured .002 and .029 to .09
+diff --git a/tests/test_onevisit_28dec.py b/tests/test_onevisit_28dec.py
+new file mode 100644
+index 00000000..2eac7037
+--- /dev/null
++++ b/tests/test_onevisit_28dec.py
+@@ -0,0 +1,131 @@
++"""28 December 2026: one optional Studio card a public drawn long film (end screen A/B Testing, own comment), his taps, and the old name gone. Offline, WI_FAKE=1."""
++import datetime as dt, json, os
++
++import pytest, time_machine
++
++from whatifs import core, hdgate as HG, notify as NT, packaging as PK, publish as PUB, clickrules as CK, setfilm as SF, shortslab as SL
++
++NOW = dt.datetime(2026, 12, 28, 9, 0, tzinfo=dt.timezone.utc)
++H = lambda h: dt.timedelta(hours=h)
++FID, VID, TITLE = "F28", "vidF28", "What If You Could Stop The Kettle"
++
++
++@pytest.fixture(autouse=True)
++def _clock():
++    with time_machine.travel(NOW):
++        PUB.FAKE_FAULTS.clear()
++        yield
++        PUB.FAKE_FAULTS.clear()
++
++
++@pytest.fixture
++def film(monkeypatch, setting):
++    setting("TWO_SCREENS_ON", "TRUE")
++    setting("NATIVE_TEST_REMINDER_ON", "TRUE")
++    setting("CLICK_RULES_ON", "TRUE")
++    monkeypatch.setattr(PUB, "email", lambda *a, **k: True)
++    monkeypatch.setattr(PUB, "yt_read", lambda v: {"privacy": "public"})
++    monkeypatch.setattr(PUB, "yt_playlist", lambda *a, **k: True)
++    monkeypatch.setattr(PUB, "yt_status", lambda v: "public")
++    put = []
++    monkeypatch.setattr(PUB, "yt_thumbnail", lambda vid, path: put.append((vid, os.path.basename(path))) or True)
++    state = {"covers": ("cover1.jpg", "cover2.jpg")}
++    def back(p, wd, *what):
++        for n in os.listdir(wd):
++            try: os.remove(os.path.join(wd, n))
++            except OSError: pass
++        for n in state["covers"]:
++            with open(os.path.join(wd, n), "wb") as f: f.write(b"x")
++        return {"covers"}
++    monkeypatch.setattr(SF, "_back", back)
++    core.store().append("Specials", [{"ts": core.iso(NOW - H(2)), "id": FID, "kind": "setfilm", "format": "comic", "title": TITLE, "status": "POSTED", "yt_id": VID}])
++    CK.posted(FID, VID, NOW - H(5))
++    return {"covers": state, "put": put}
++
++
++def cards(kind):
++    return [r for r in core.store().rows("Owner_Actions") if r.get("kind") == kind]
++
++
++def test_a_public_film_with_both_covers_gets_one_optional_studio_card(film, setting):
++    setting("PHONE_SHAPE_ON", "TRUE")
++    HG.film_cards(NOW)
++    CK.after_posting(NOW)
++    c, = cards("end_screen")
++    assert cards("ab_ready") == [] and c["dedupe_key"] == f"end_screen|{FID}"
++    t = c["text"]
++    assert "Optional" in t and "about two minutes" in t and f"https://studio.youtube.com/video/{VID}/edit" in t
++    assert "1. Add an end screen with the next film." in t
++    assert "2. " in t and "A/B Testing" in t and "the two thumbnails: https://drive.google.com/file/d/" in t and t.count("/view") == 2 and "cover" not in t.lower() and "picture" not in t.lower()
++    assert "if A/B Testing is not shown there yet, leave it out" in t
++    assert "3. Pin the channel's own comment if there is one." in t
++    assert "All done" in t and "Only the end screen" in t and "Doing nothing is fine" in t
++    assert "Test & Compare" not in t and "Test and Compare" not in t
++    assert json.loads(c["buttons"]) == [["All done", f"NATIVETEST {FID}"], ["Only the end screen", "DONE"]]
++    assert c["default_action"] and "without an end screen" in c["default_action"]
++    assert NT.optional(c) and all(x in NT.phone(c) for x in ("1. Add an end screen", "2. ", "3. Pin", "Doing nothing is fine"))
++    HG.film_cards(NOW + H(1)); CK.after_posting(NOW + H(1))
++    assert len(cards("end_screen")) == 1 and cards("ab_ready") == []
++
++
++def test_all_done_closes_the_end_screen_and_marks_youtubes_own_test(film):
++    HG.film_cards(NOW)
++    c, = cards("end_screen")
++    all_done = json.loads(c["buttons"])[0][1]
++    NT.answer(c["id"], all_done)
++    row = next(r for r in core.store().rows("Owner_Actions") if r["id"] == c["id"])
++    assert row["status"] == "ANSWERED" and row["answer"] == all_done
++    assert CK.row(FID).get("own_test") is True and CK.row(FID).get("own_test_at")
++    assert FID in SL._done_sets(core.store(), "linkpack|2026-W53")[0]
++    core.store().append("Reach", [{"key": f"2026-12-2{d}|{VID}", "date": f"2026-12-2{d}", "video_id": VID, "impressions": 400, "ctr": 0.015} for d in (4, 5)])
++    assert CK.after_posting(NOW + H(60)) == [] and CK.after_posting(NOW + dt.timedelta(days=13)) == [] and film["put"] == [], "his test keeps the cover for 14 days"
++    assert CK.after_posting(NOW + dt.timedelta(days=14, hours=1)) == [] and film["put"] == [] and CK.row(FID)["swap"] == {"step": "done", "kept": "YouTube's own test"}
++
++
++def test_only_the_end_screen_closes_without_marking_a_test(film):
++    HG.film_cards(NOW)
++    c, = cards("end_screen")
++    only = json.loads(c["buttons"])[1][1]
++    NT.answer(c["id"], only)
++    row = next(r for r in core.store().rows("Owner_Actions") if r["id"] == c["id"])
++    assert row["status"] == "ANSWERED" and row["answer"] == only
++    assert not CK.row(FID).get("own_test") and not CK.row(FID).get("own_test_at")
++    assert FID in SL._done_sets(core.store(), "linkpack|2026-W53")[0]
++
++
++@pytest.mark.parametrize("case", ["one cover", "switch off"])
++def test_without_both_covers_or_the_switch_the_end_screen_card_stays_as_today(film, setting, case):
++    if case == "one cover": film["covers"]["covers"] = ("cover1.jpg",)
++    else: setting("NATIVE_TEST_REMINDER_ON", "FALSE")
++    HG.film_cards(NOW); CK.after_posting(NOW)
++    c, = cards("end_screen")
++    assert "about 30 seconds" in c["text"] and "A/B Testing" not in c["text"]
++    assert json.loads(c["buttons"]) == [["Done", "DONE"]]
++    assert cards("ab_ready") == []
++
++
++def test_an_old_end_screen_card_does_not_silence_the_separate_test_card_when_covers_are_kept(film):
++    film["covers"]["covers"] = ("cover1.jpg",)
++    HG.film_cards(NOW)
++    assert cards("ab_ready") == []
++    film["covers"]["covers"] = ("cover1.jpg", "cover2.jpg")
++    CK.after_posting(NOW)
++    c, = cards("ab_ready")
++    assert "A/B Testing" in c["text"] and "Test & Compare" not in c["text"]
++    assert "Tap 'I started it', else the pipeline may change the thumbnail later and that ends YouTube's test." in c["text"]
++
++
++def test_owner_read_test_words_are_current_everywhere(monkeypatch, setting):
++    setting("TWO_SCREENS_ON", "TRUE"); setting("NATIVE_TEST_REMINDER_ON", "TRUE")
++    monkeypatch.setattr(NT, "in_quiet_hours", lambda now=None: False)
++    now = NOW
++    st = core.store()
++    st.append("Episodes", [{"episode_id": "EP28", "yt_id": "vid28", "slot_et": core.iso(now - dt.timedelta(days=1)), "status": "LIVE", "title": "A Film"}])
++    st.append("Packaging_Tests", [{"episode_id": "EP28", "yt_id": "vid28", "variant": k, "title": f"T {k}", "thumb_file": ""} for k in "AB"])
++    assert PK.ab_ready(now) == 1
++    c, = cards("ab_ready")
++    assert "A/B Testing" in c["text"] and "Test & Compare" not in c["text"]
++    setting("ANTI_MYTH_ON", "TRUE")
++    mark = {"pkg_check": json.dumps({"action": "native test: YouTube A/B Testing", "at": core.iso(now)})}
++    ok, why = PK.may_edit(mark, now)
++    assert not ok and "A/B Testing" in why and "Test & Compare" not in why
+diff --git a/tests/test_paintact_28dec.py b/tests/test_paintact_28dec.py
+new file mode 100644
+index 00000000..a0b9fcd8
+--- /dev/null
++++ b/tests/test_paintact_28dec.py
+@@ -0,0 +1,216 @@
++"""PAINTED FIGURES ACT, THEY NEVER TREMBLE (28 Dec 2026): the held breath after an order, the motion law of a painted pose, and the refusal of shaking or fast-repeating movement on a being. See docs/CURRENT/SYSTEM.md."""
++import json
++import cv2, numpy as np, pytest
++from whatifs import paintlive as PL, paintplan as PP, paintshot as PS, poses as PO
++
++W, H, FPS = 480, 270, 60
++
++
++def _pics(folder):
++    back = np.full((H, W, 3), (70, 80, 100), np.uint8)
++    for k in range(0, W, 24):
++        back[:, k:k + 6] = (120, 110, 90)
++    cv2.imwrite(str(folder / "back.png"), back)
++    im = np.zeros((160, 160, 3), np.uint8); im[:] = (20, 220, 30)
++    cv2.rectangle(im, (58, 14), (102, 58), (220, 190, 160), -1)
++    cv2.rectangle(im, (44, 58), (116, 122), (40, 70, 220), -1)
++    cv2.rectangle(im, (50, 122), (76, 158), (30, 50, 170), -1)
++    cv2.rectangle(im, (84, 122), (110, 158), (30, 50, 170), -1)
++    cv2.imwrite(str(folder / "man.png"), im)
++    for name, box, c in (("a.png", (58, 40, 102, 158), (40, 60, 230)),
++                         ("b.png", (54, 82, 106, 158), (230, 80, 40)),
++                         ("c.png", (48, 60, 112, 158), (40, 200, 90))):
++        q = np.zeros((160, 160, 3), np.uint8); q[:] = (20, 220, 30)
++        cv2.rectangle(q, box[:2], box[2:], c, -1)
++        cv2.imwrite(str(folder / name), q)
++
++
++def _man(moves=()):
++    return PS.living("man.png", green=1, breath=[.5, .56], moves=moves)
++
++
++def _draw(P, folder):
++    layers = PL.stage(P, str(folder))
++    return lambda n: PL.draw(P, layers, n)
++
++
++# ---------------------------------------------------------------- 1. the held breath
++
++def test_held_freezes_the_whole_picture_and_old_tremble_is_read_as_held(tmp_path):
++    _pics(tmp_path)
++    place = PS.place("back.png", moves=[{"kind": "pull", "at": [.5, .5], "r": .6, "d": [.02, 0], "when": {"f": .5}}])
++    man = PS.living("man.png", green=1, hair={"still": [[.3, .2], [.7, .2], [.7, .5], [.3, .5]]},
++                    breath=[.5, .56])
++    P = PS.film([place, PS.piece("sky"), man], secs=2, fps=FPS, camera={"push": [1.02, 1.1]}, held=.5)
++    Q = PS.film([place, PS.piece("sky"), man], secs=2, fps=FPS, camera={"push": [1.02, 1.1]})
++    old = dict(P, held=0, tremble=.5)
++    f, g, fold = _draw(P, tmp_path), _draw(Q, tmp_path), _draw(old, tmp_path)
++    assert np.array_equal(f(0), f(6)) and np.array_equal(f(6), f(18)), "the held breath moves"
++    assert np.array_equal(f(0), f(29)) and np.array_equal(f(0), f(30)), "the picture jumps at the end of the hold"
++    assert np.array_equal(f(45), g(30)), "after the hold the picture does not catch up"
++    assert np.array_equal(f(60), g(60)) and np.array_equal(f(96), g(96)) and np.array_equal(f(119), g(119)), "after two breaths the picture is not on its words again, or the end is lost"
++    assert np.array_equal(fold(18), f(18)) and np.array_equal(fold(36), f(36)), "old tremble is not read as held"
++    shot = {"n": 1, "secs": 2, "camera": "still", "layers": [{"place": "back"}, {"alive": "man", "size": "whole", "at": "centre", "tremble": .5}]}
++    files = {"back": {"pic": str(tmp_path / "back.png")},
++             "man": {"pic": str(tmp_path / "man.png"), "ground": "green", "chest": [.5, .56], "hair": [.3, .2]}}
++    for key in ("tremble", "held"):
++        s = dict(shot, layers=[{"place": "back"}, {"alive": "man", "size": "whole", "at": "centre", key: .5}])
++        s.pop("tremble", None) if key == "held" else None
++        s[key] = .5
++        plan = PP.plan(s, files)
++        assert plan["held"] == .5 and "shake" not in json.dumps(plan)
++        if key == "tremble":
++            assert plan["held"] == .5
++
++
++def test_papers_and_prompts_say_held_after_an_order():
++    sheets = [
++        {"id": "fig_keeper", "kind": "figure", "of": "keeper", "fields": [{"name": "keeper_stand", "text": "keeper standing"}, {"name": "keeper_laughs", "text": "keeper laughing"}]},
++        {"id": "faces_keeper", "kind": "faces", "of": "keeper", "fields": [{"name": "keeper_face", "text": "keeper still face"}]},
++        {"id": "place_shore", "kind": "place", "of": "shore", "fields": [{"name": "shore_as", "text": "shore as it is"}]},
++    ]
++    paper = [
++        {"n": 1, "who": "keeper", "place": "shore", "say": "Open the door now.", "seen": "keeper laughs"},
++        {"n": 2, "who": "keeper", "place": "shore", "say": "The night is quiet.", "seen": "keeper stands"},
++    ]
++    shots = [
++        {"n": 1, "secs": 2, "layers": [{"place": "shore_as"}, {"poses": ["keeper_laughs", "keeper_stand"], "when": [0, 1]}], "camera": "push", "words": "keeper", "hits": []},
++        {"n": 2, "secs": 2, "layers": [{"place": "shore_as"}, {"face": "keeper_face", "speaks": False}], "camera": "still", "words": "keeper", "hits": []},
++    ]
++    bad = PP.shot_faults(shots, paper, sheets)
++    assert any("shot 2:" in f and "held" in f and "tremble" in f for f in bad), bad
++    for key in ("held", "tremble"):
++        good = json.loads(json.dumps(shots))
++        good[1][key] = .5
++        assert not any("shot 2:" in f and ("held" in f or "tremble" in f) for f in PP.shot_faults(good, paper, sheets))
++    sys = PP.shots_system(sheets); clock_sys = PP._clock_system(sheets)
++    for text in (sys, clock_sys):
++        assert "held" in text and 'tremble": 0.5' not in text
++    safe = PP._safe_shot(paper[1], sheets, follows_order=True)
++    assert safe.get("held") == .5 and "tremble" not in safe
++
++
++# ---------------------------------------------------------------- 3. shake and fast repeats refused
++
++def _plan(moves, words=None):
++    man = PS.living("man.png", green=1, moves=moves, breath=[.5, .5])
++    P = PS.film([PS.place("back.png"), man], secs=2, fps=FPS)
++    if words is not None:
++        P["words"] = words
++    return P
++
++
++def test_shake_and_fast_repeating_turn_or_pull_on_a_being_are_refused():
++    shake = {"kind": "pull", "at": [.5, .45], "r": .15, "d": [.004, 0], "when": {"shake": 1.0}}
++    with pytest.raises(ValueError, match="shake"):
++        PS.check(_plan([shake]))
++    with pytest.raises(ValueError, match="once a second"):
++        PS.check(_plan([{"kind": "pull", "at": [.5, .5], "r": .15, "d": [.004, 0], "when": {"f": 2.0}}]))
++    with pytest.raises(ValueError, match="once a second"):
++        PS.check(_plan([{"kind": "turn", "at": [.5, .5], "r": .15, "deg": 10, "when": {"f": 1.5}}]))
++    allowed = PS.film([PS.place("back.png", moves=[{"kind": "pull", "at": [.5, .5], "r": .5, "d": [.02, 0], "when": {"f": 3.0}}]),
++                       PS.living("man.png", green=1)], secs=2, fps=FPS)
++    assert PS.check(allowed) is True
++    fast_ok = _plan([{"kind": "pull", "at": [.5, .5], "r": .15, "d": [.004, 0], "when": {"f": 1.0}}])
++    assert PS.check(fast_ok) is True
++    raw = {"n": 1, "secs": 2, "camera": "still", "words": "keeper",
++           "layers": [{"place": "back"}, {"alive": "man", "size": "whole", "at": "centre",
++                                          "fields": [{"kind": "pull", "at": [.5, .5], "r": .15, "d": [.004, 0], "when": {"f": 3.0}}]}]}
++    assert any("once a second" in f for f in PP._view_faults(raw, 1, {}, {}, {}, {}, {}, words=""))
++
++
++def test_shiver_exception_needs_words_shoulders_once_and_at_most_06_seconds():
++    def shiver(**k):
++        f = {"kind": "pull", "at": [.5, .42], "r": .1, "d": [.004, 0], "when": {"shake": 1.0, "t0": .5, "t1": 1.0}}
++        f.update(k)
++        return _plan([f])
++    assert PS.check(shiver(), words="He shivers with cold.") is True
++    fears = shiver(); fears["words"] = "fear makes him shiver"
++    assert PS.check(fears) is True
++    with pytest.raises(ValueError, match="shake"):
++        PS.check(shiver())
++    with pytest.raises(ValueError, match="0.6"):
++        PS.check(shiver(when={"shake": 1.0, "t0": .5, "t1": 1.2}), words="he is cold and shivers")
++    with pytest.raises(ValueError, match="shoulders"):
++        PS.check(shiver(at=[.5, .1], r=.3, when={"shake": 1.0, "t0": .5, "t1": 1.0}), words="he shivers with cold")
++    two = PS.film([PS.place("back.png"), PS.living("man.png", green=1, moves=[
++        {"kind": "pull", "at": [.5, .42], "r": .1, "d": [.004, 0], "when": {"shake": 1.0, "t0": .5, "t1": 1.0}},
++        {"kind": "pull", "at": [.55, .42], "r": .1, "d": [.004, 0], "when": {"shake": 1.0, "t0": 1.0, "t1": 1.5}}])],
++        secs=2, fps=FPS)
++    with pytest.raises(ValueError, match="once"):
++        PS.check(two, words="he shivers with cold")
++
++
++# ---------------------------------------------------------------- 2. motion law and 4. measure
++
++def _acting(folder, **k):
++    L = {"poses": [{"pic": "a.png", "green": 1, "foot": [.5, .94], "to": [.25, .9], "size": .6},
++                   {"pic": "b.png", "green": 1, "foot": [.5, .94], "to": [.7, .9], "size": .6, "t": 1.0, "take": .15, **k}]}
++    return PO.Acts(L, str(folder), H, W)
++
++
++def test_every_pose_change_winds_up_overshoots_and_settles_within_a_quarter_second(tmp_path):
++    _pics(tmp_path)
++    A = _acting(tmp_path)
++    neg = [n for n in range(60) if A.where(n / FPS).u is None and A.where(n / FPS).lean < -1e-4]
++    assert 3 <= len(neg) <= 5, neg
++    P = PS.film([PS.place("back.png"),
++                 PS.poses({"pic": "a.png", "green": 1, "foot": [.5, .94], "to": [.25, .9], "size": .6},
++                          {"pic": "b.png", "green": 1, "foot": [.5, .94], "to": [.7, .9], "size": .6, "t": 1.0, "take": .15})],
++                secs=2, fps=FPS, camera={"push": [1, 1]})
++    f = _draw(P, tmp_path)
++    def mid(t):
++        im = f(round(t * FPS)).astype(int)
++        m = (im[..., 0] > 170) & (im[..., 2] < 100)
++        return float(np.where(m)[1].mean())
++    final = mid(1.9)
++    after = [mid(1.0 + k / FPS) for k in range(1, 24)]
++    assert max(after) > final + .5, "no small overshoot"
++    assert abs(mid(1.25) - final) < 0.5 and abs(mid(1.3) - final) < 0.5, "does not stand within a quarter second"
++    assert abs(mid(1.25) - mid(1.9)) < 1e-6
++    assert 1 <= sum(1 for n in range(120) if A.now(n / FPS).smear > 0) <= 2
++
++
++def test_a_standing_figure_turns_at_most_three_times_a_second(tmp_path):
++    _pics(tmp_path)
++    P = PS.film([PS.place("back.png"),
++                 PS.living("man.png", green=1, breath=[.5, .56],
++                           hair={"still": [[.3, .2], [.7, .2], [.7, .5], [.3, .5]]})],
++                secs=1, fps=FPS, camera={"push": [1, 1]})
++    f = _draw(P, tmp_path)
++    xy = []
++    for n in range(FPS):
++        im = f(n).astype(int)
++        m = (np.abs(im[..., 0] - 70) + np.abs(im[..., 1] - 80) + np.abs(im[..., 2] - 100)) > 30
++        y, x = np.where(m)
++        xy.append((float(x.mean()), float(y.mean())))
++    xy = np.array(xy)
++    def turns(v):
++        d = np.diff(v); nz = d[np.abs(d) > .05]
++        return int(np.sum(np.sign(nz[1:]) != np.sign(nz[:-1]))) if len(nz) > 1 else 0
++    assert max(turns(xy[:, 0]), turns(xy[:, 1])) <= 3, (turns(xy[:, 0]), turns(xy[:, 1]))
++
++
++def test_a_held_shot_takes_no_cut_pose_change_or_hit_in_its_first_two_breaths():
++    early = {"n": 2, "held": .5, "secs": 3, "layers": [{"poses": ["a", "b"], "when": [0, .7]}], "hits": [{"t": 10.4, "what": "x"}]}
++    assert len(PP._held_faults(early, 2, 10.0)) == 1
++    for bad in ({"hits": [{"t": 10.4, "what": "x"}], "layers": []}, {"hits": [], "layers": [{"poses": ["a", "b"], "when": [0, .7]}]},
++                {"hits": [], "layers": [], "cuts": [{"secs": .8, "layers": []}, {"secs": 2.2, "layers": []}]}):
++        assert PP._held_faults(dict(early, **bad), 2, 10.0), bad
++    late = {"n": 2, "held": .5, "secs": 3, "layers": [{"poses": ["a", "b"]}], "hits": [{"t": 11.0, "what": "x"}]}
++    assert PP._held_faults(late, 2, 10.0) == [] and PP._held_faults(dict(early, held=0), 2, 10.0) == []
++
++
++def test_a_speaking_mouth_moves_and_the_shoulders_do_not(tmp_path):
++    _pics(tmp_path)
++    im = cv2.imread(str(tmp_path / "man.png")); cv2.rectangle(im, (70, 38), (90, 43), (20, 20, 60), -1)
++    cv2.imwrite(str(tmp_path / "talk.png"), im)
++    files = {"back": {"pic": str(tmp_path / "back.png")}, "man": {"pic": str(tmp_path / "talk.png"), "ground": "green", "mouth": [.5, .25]}}
++    shot = {"n": 1, "secs": 2, "camera": "still", "layers": [{"place": "back"}, {"face": "man", "speaks": True, "size": "whole", "at": "centre"}]}
++    f = _draw(PP.plan(shot, files), tmp_path)
++    a, b = f(int(.1 * FPS)).astype(int), f(int(.35 * FPS)).astype(int)
++    changed = (np.abs(a - b).max(axis=2) > 40)
++    body = (np.abs(a - np.array([40, 70, 220])).max(axis=2) < 30)
++    assert changed.any(), "the speaking mouth stands still"
++    rows = np.where(body.any(axis=1))[0]
++    assert len(rows) and not changed[rows[0] + (rows[-1] - rows[0]) // 8:].any(), "the shoulders move with the mouth"
+diff --git a/tests/test_painted_attack_28dec.py b/tests/test_painted_attack_28dec.py
+index a2ee3a1e..821f06a6 100644
+--- a/tests/test_painted_attack_28dec.py
++++ b/tests/test_painted_attack_28dec.py
+@@ -131,10 +131,9 @@ def test_1_film_stop_in_prepare_falls_back_instead_of_waiting_forever(tmp_path,
+         return _sheets_reply()
+ 
+     # On HEAD, PP.sheets hits CW.Held("money: ...") and paintfilm.py:498-499 turns it into CF.Waits forever.
+-    res = PF.prepare(p, script, v, wd, ask=ask)
+-    assert res is None
+-    assert p.get("painted_fallback") is True
+-    assert script.get("painted") is None
++    with pytest.raises(CF.Waits):
++        PF.prepare(p, script, v, wd, ask=ask)
++    assert p.get("painted_fallback") is None      # the way back is never taken while the painted road is on
+ 
+ 
+ def test_1b_film_stop_on_sheet_buy_and_shots_never_waits_forever(tmp_path, setting, monkeypatch):
+@@ -151,9 +150,9 @@ def test_1b_film_stop_on_sheet_buy_and_shots_never_waits_forever(tmp_path, setti
+     monkeypatch.setattr(SF, "_store", lambda *a, **k: None)
+ 
+     # On HEAD, paintfilm.py:519-520 catches CF.Held and raises CF.Waits forever.
+-    res = PF.prepare(p, script, v, wd, ask=lambda *a, **k: pytest.fail("should not ask"), buy=lambda *a, **k: pytest.fail("should not buy"))
+-    assert res is None
+-    assert p.get("painted_fallback") is True
++    with pytest.raises(CF.Waits):
++        PF.prepare(p, script, v, wd, ask=lambda *a, **k: pytest.fail("should not ask"), buy=lambda *a, **k: pytest.fail("should not buy"))
++    assert p.get("painted_fallback") is None
+ 
+ 
+ def test_1c_non_money_error_mentioning_word_money_does_not_wait_forever(tmp_path, setting, monkeypatch):
+@@ -169,9 +168,9 @@ def test_1c_non_money_error_mentioning_word_money_does_not_wait_forever(tmp_path
+         raise ValueError("field 'money_bag' is used by no shot")
+ 
+     # On HEAD, paintfilm.py:498 checks `"money" in str(e)` and raises CF.Waits forever!
+-    res = PF.prepare(p, script, v, wd, ask=ask)
+-    assert res is None
+-    assert p.get("painted_fallback") is True
++    with pytest.raises(CF.Waits):
++        PF.prepare(p, script, v, wd, ask=ask)
++    assert p.get("painted_fallback") is None
+ 
+ 
+ # ------------------------------------------------------------------ 2. Double buy when killed between _back_in and _dump (Cat 1)
+@@ -232,7 +231,8 @@ def test_2_kill_between_sheet_ready_and_dump_never_buys_sheet_twice(tmp_path, se
+     wd2 = str(tmp_path / "f2_job2")
+     monkeypatch.setattr(SF, "_store", lambda *a, **k: None)
+ 
+-    PF.prepare(p2, script2, v, wd2, buy=buy, look=look)
++    with pytest.raises(CF.Waits):
++        PF.prepare(p2, script2, v, wd2, buy=buy, look=look)
+     # On HEAD, p2["out"] was already cleared before _dump, so Job 2 buys ana_fig a 3rd and 4th time!
+     assert len(calls) == 2, f"sheet was bought {len(calls)} times across crash (expected 2)"
+ 
+@@ -269,10 +269,11 @@ def test_3_kill_during_sheets_ask_never_pays_sheets_ask_twice(tmp_path, setting,
+     # Job 2 resumes from saved_paper and empty script["painted"]
+     p2 = json.loads(json.dumps(saved_paper))
+     script2 = _script_basic()
+-    res = PF.prepare(p2, script2, v, wd, ask=lambda role, prompt, **kw: (ask_calls.append(kw.get("step")), _sheets_reply())[1])
++    with pytest.raises(CF.Waits):
++        PF.prepare(p2, script2, v, wd, ask=lambda role, prompt, **kw: (ask_calls.append(kw.get("step")), _sheets_reply())[1])
+     # On HEAD, no p["out"] marker was written before PP.sheets, so Job 2 pays for paint_sheets a second time!
+     assert ask_calls == ["paint_sheets"], f"paint_sheets asked {len(ask_calls)} times after kill"
+-    assert res is None and p2.get("painted_fallback") is True
++    assert p2.get("painted_fallback") is None
+ 
+ 
+ # ------------------------------------------------------------------ 4. _points_sheet ungated pushes spend over COMIC_FILM_MAX_INR (Cat 1)
+diff --git a/tests/test_paintfilm_28dec.py b/tests/test_paintfilm_28dec.py
+index 527be1c0..5cecc3aa 100644
+--- a/tests/test_paintfilm_28dec.py
++++ b/tests/test_paintfilm_28dec.py
+@@ -418,9 +418,10 @@ def test_the_way_back_when_the_main_being_or_too_many_sheets_fail(road, monkeypa
+     p = seed("SCPF" + "".join(sorted(bad)).upper(), wd, script)
+     ask, seller = FakePaintAsk(), FakeSeller(bad=bad)
+     monkeypatch.setattr(CW, "_door", ask); monkeypatch.setattr(SL, "buy", seller); monkeypatch.setattr(M, "ask_vision", fake_vision)
+-    got = PF.prepare(p, script, _unit_v(lines), wd)
+-    assert got is None and script["painted"] is None and p.get("painted_fallback")
+-    assert json.load(open(os.path.join(wd, "script.json")))["painted"] is None
++    with pytest.raises(CF.Waits):
++        PF.prepare(p, script, _unit_v(lines), wd)
++    assert p.get("painted_fallback") is None        # the way back is never taken while the painted road is on
++    assert isinstance(script.get("painted"), dict)   # the partial painted plan stays, never the stage way
+ 
+ 
+ # ------------------------------------------------------------------ FALSE changes nothing; TRUE counts the painted lines
+diff --git a/tests/test_paintonly_28dec.py b/tests/test_paintonly_28dec.py
+new file mode 100644
+index 00000000..665f03de
+--- /dev/null
++++ b/tests/test_paintonly_28dec.py
+@@ -0,0 +1,103 @@
++"""A LONG FILM IS PAINTED, AND NEVER GOES BACK TO THE SIMPLE STAGE (28 Dec 2026). See docs/CURRENT/SYSTEM.md."""
++import datetime as dt, os, pytest
++from whatifs import core, comicfilm as CF, costguard as CG
++
++def _ship(setting):
++    for k, v in (("STORY_HALF_PRICE_ON", "TRUE"), ("BATCH_ON", "TRUE"), ("PRICE_BATCH_DISCOUNT", "0.5"),
++                 ("PROMISE_ON", "TRUE"), ("ENDING_GUESS_ON", "TRUE"), ("LOUD_COVER_ON", "TRUE"),
++                 ("NO_DEAD_SECOND_ON", "TRUE"), ("PLACE_SKINS_ON", "TRUE"), ("PAINTED_ON", "TRUE"),
++                 ("COVER_PAINTED_ON", "TRUE"), ("COMIC_DRAWER", "stage"), ("COMIC_FILM_MAX_INR", "450"),
++                 ("COMIC_PICTURES_MOST", "14"), ("SKINS_FILM_MAX", "14")):
++        setting(k, v)
++    setting("USD_INR", core.DEFAULTS["USD_INR"][0])
++
++def test_no_way_back_for_a_pipeline_film_while_painted_on(setting, tmp_path):
++    from whatifs import paintfilm as PF
++    from whatifs import comicfilm as CF
++    _ship(setting)
++    setting("PAINTED_ON", "TRUE")
++    p = {"id": "SCPN", "plan": {}}
++    script = {"drawer": "stage"}
++    with pytest.raises(CF.Waits):
++        PF._fallback(p, script, str(tmp_path), "its main being ana has no figure sheet")
++    assert p.get("painted_fallback") is None
++    assert script.get("painted") is None
++
++def test_the_way_back_stays_for_a_desk_paper_that_says_stage(setting, tmp_path):
++    from whatifs import paintfilm as PF
++    _ship(setting)
++    setting("PAINTED_ON", "TRUE")
++    p = {"id": "SCPD", "plan": {}, "desk": {"stage": True}}
++    script = {"drawer": "stage"}
++    got = PF._fallback(p, script, str(tmp_path), "its main being ana has no figure sheet")
++    assert got is None
++    assert p.get("painted_fallback") is True
++    assert script.get("painted") is None
++
++def test_half_price_counts_the_painted_sheets_places_and_loud_covers_at_half(setting):
++    _ship(setting)
++    setting("PICTURE_HALF_PRICE_ON", "TRUE")
++    full = CG.paid_steps("long", seconds=480.0, two_plots=False)
++    half = CG.paid_steps("long", seconds=480.0, two_plots=False, half=True)
++    by_full = {x["key"]: x for x in full}
++    by_half = {x["key"]: x for x in half}
++    for k in ("painted_sheets", "skins", "loud_covers"):
++        if k in by_full and k in by_half:
++            assert by_half[k]["inr"] == pytest.approx(by_full[k]["inr"] * 0.5, abs=0.01), k
++            assert by_half[k]["usual_inr"] == pytest.approx(by_full[k]["usual_inr"] * 0.5, abs=0.01), k
++
++def test_the_price_look_passes_the_half_flag_for_a_paper_with_a_far_slot(setting, monkeypatch):
++    _ship(setting)
++    setting("PICTURE_HALF_PRICE_ON", "TRUE")
++    import whatifs.costguard as CG
++    orig = CG.paid_steps
++    seen = {}
++    def spy(*a, **k):
++        seen["half"] = k.get("half")
++        return orig(*a, **k)
++    monkeypatch.setattr(CG, "paid_steps", spy)
++    p = {"id": "SCPH", "flags": {}, "seconds": 480.0, "two": False, "plan": {},
++         "ahead": True, "slot_at": core.iso(core.now_utc() + dt.timedelta(hours=40))}
++    from whatifs import sellers as SL
++    assert SL.picture_later_on(p)
++    CF.price_inr(p)
++    assert seen.get("half") is True
++
++def test_two_rest_counts_the_painted_sheets(setting):
++    _ship(setting)
++    p = {"id": "SCWT", "flags": {}, "seconds": 480.0, "two": False, "plan": {}}
++    total = CF._two_rest(p)
++    from whatifs import costguard as CG
++    lines = CG.paid_steps("long", seconds=480.0, pictures=CF.SKINS_LEAST)
++    sheets = next(float(x["inr"]) for x in lines if x["key"] == "painted_sheets")
++    assert sheets > 0
++    assert total >= sheets
++
++def test_a_film_that_waits_three_days_for_its_painting_is_told_once(setting, monkeypatch):
++    from whatifs import paintfilm as PF, notify as NT
++    from whatifs.core import iso, now_utc
++    sent = []; monkeypatch.setattr(NT, "send", lambda kind, line, *a, **k: sent.append((kind, line, k.get("dedupe_key"))))
++    monkeypatch.setattr(CF, "_keep", lambda p, now=None: None)
++    p = {"id": "SCPW", "title": "A made-up film"}; now = now_utc()
++    PF._waited(p, "no figure sheet", now); PF._waited(p, "no figure sheet", now + dt.timedelta(days=2, hours=23))
++    assert sent == [] and p["away"]["painted"] == iso(now)
++    PF._waited(p, "no figure sheet", now + dt.timedelta(days=3)); PF._waited(p, "no figure sheet", now + dt.timedelta(days=4))
++    assert len(sent) == 1 and "waited 3 days" in sent[0][1] and "If you do nothing" in sent[0][1], sent
++
++
++def test_the_painted_film_that_cannot_go_back_keeps_its_first_waiting_day(setting, tmp_path, monkeypatch):
++    from whatifs import paintfilm as PF
++    _ship(setting); setting("PAINTED_ON", "TRUE")
++    monkeypatch.setattr(CF, "_keep", lambda p, now=None: None)
++    p = {"id": "SCPK", "plan": {}}
++    with pytest.raises(CF.Waits):
++        PF._fallback(p, {"drawer": "stage"}, str(tmp_path), "its main being ana has no figure sheet")
++    assert p["away"]["painted"]
++
++
++def test_the_four_film_prices_with_batches_and_half_price_pictures_stay_under_450(setting):
++    _ship(setting)
++    got = {(two, sec): round(sum(x["inr"] for x in CG.paid_steps("long", ahead=True, half=True, two_plots=two, seconds=sec)), 2) for two in (True, False) for sec in (480, 600)}
++    full = {(two, sec): round(sum(x["inr"] for x in CG.paid_steps("long", ahead=True, two_plots=two, seconds=sec)), 2) for two in (True, False) for sec in (480, 600)}
++    print("PRICES half", got, "full pictures", full)
++    assert all(v < 450 for v in got.values()), got
+diff --git a/tests/test_picture_later_28dec.py b/tests/test_picture_later_28dec.py
+index a5a0b16d..19724898 100644
+--- a/tests/test_picture_later_28dec.py
++++ b/tests/test_picture_later_28dec.py
+@@ -666,7 +666,9 @@ def test_money_stop_blocks_all_before_any_order_leaves(env, tmp_path, setting, m
+         raise CF.Held("purse full")
+ 
+     p, script, v = _setup_paintfilm(monkeypatch, setting, sheets, pays_fn=refuse)
+-    PF.prepare(p, script, v, str(tmp_path))      # step 59: a money stop never leaves the film waiting for ever; nothing is ordered and the film goes on without the sheets
++    # a money stop never leaves the film waiting for ever, but it also never goes back to the stage: the film waits
++    with pytest.raises(CF.Waits):
++        PF.prepare(p, script, v, str(tmp_path))
+     assert len(asked) == 1 and asked[0][1] == pytest.approx(14 * PB.sheet_inr())
+     assert env.posts == []
+     assert _pic_rows() == []
+diff --git a/tests/test_review1_a.py b/tests/test_review1_a.py
+index 5a836803..55b4bc3a 100644
+--- a/tests/test_review1_a.py
++++ b/tests/test_review1_a.py
+@@ -162,7 +162,7 @@ def test_a3_the_ab_note_only_for_a_public_film_and_in_phone_words(setting):
+     rows = [r for r in st.rows("Owner_Actions") if r.get("kind") == "ab_ready"]
+     assert [r["episode_id"] for r in rows] == ["EPA3LIVE"], [r["episode_id"] for r in rows]              # never a dead, held, private or taken-down film
+     t = rows[0]["text"]
+-    assert "On your phone: open https://studio.youtube.com/video/vEPA3LIVE/edit in Chrome, tick Desktop site in Chrome's menu, then choose Test & Compare" in t and not t.count("On a computer"), t
++    assert "On your phone: open https://studio.youtube.com/video/vEPA3LIVE/edit in Chrome, tick Desktop site in Chrome's menu, then choose A/B Testing" in t and not t.count("On a computer"), t
+ 
+ 
+ # ------------------------------------------------------------------ A4: the Short's card says what it is; the dashboard gives its link, not "your e-mail"
+diff --git a/tests/test_stillroad200.py b/tests/test_stillroad200.py
+new file mode 100644
+index 00000000..1a9dbbf5
+--- /dev/null
++++ b/tests/test_stillroad200.py
+@@ -0,0 +1,41 @@
++"""The bought stand-in names and seeds by the shot, never by whichever thread asks first; and a picture the camera moves takes the move its shot asks for, not a shake."""
++import json, os
++from whatifs import sellers as SL, storylayer as LAY, storypics as SP, storyshort as ST, storytake as TK
++
++
++def test_a_standin_buy_is_named_and_seeded_by_its_own_key_not_the_order_of_others(tmp_path, monkeypatch):
++    seen = {}
++    def buy(kind, text, ep, path, start=None, refs=(), voice=None, seed=None, _half=False):
++        seen[os.path.basename(path)] = seed
++        with open(path, "wb") as f: f.write(b"x")
++        return path
++    monkeypatch.setattr(SL, "buy", buy)
++    ep = "SHDET1"
++    def run(order):
++        seen.clear(); m = SP.StandIn(ep, str(tmp_path)); m.bought.clear()
++        for k in order: m._buy("pic_google", k, "a picture", "png", p=1.0)
++        return dict(seen)
++    try:
++        one = run((1, 2)); two = run((2, 1))
++        assert one == two == {"bought_1_1.png": f"{ep}|1|1", "bought_2_1.png": f"{ep}|2|1"}
++        again = run((1, 1))
++        assert again == {"bought_1_1.png": f"{ep}|1|1", "bought_1_2.png": f"{ep}|1|2"}
++    finally: SP._FILM.pop(ep, None)
++
++
++def test_a_picture_takes_the_quick_push_its_shot_asks_for_not_a_jolt_shake(tmp_path, monkeypatch):
++    with open(os.path.join(os.path.dirname(ST.__file__), "data", "story", "first", "invisible.json"), encoding="utf-8") as f: st = ST.read(json.load(f))
++    x = ST.shots(st)[12]
++    assert x["camera"] == "one jolt, quick push" and x["move"] == "quick push"
++    got = {}
++    def film(cfg, *a):
++        got["view"] = cfg["view"]; return a[-1]
++    monkeypatch.setattr(TK, "_run", lambda *a: None); monkeypatch.setattr(TK, "view", lambda *a, **k: {"at": [0.5, 0.5], "zoom": 1.2}); monkeypatch.setattr(LAY, "film", film)
++    TK.taken(x, None, "picture.png", str(tmp_path / "shot.mp4"), x["seconds"])
++    view = got["view"]
++    assert len(view) == 2 and view[-1]["zoom"] > view[0]["zoom"] and view[-1]["at"] != view[0]["at"], view
++
++
++def test_a_shot_that_asks_for_a_shake_keeps_its_shake():
++    way = TK.moves("shake, one hard jolt", {"at": [0.5, 0.5], "zoom": 1.0}, 1.8)
++    assert len(way) > 2 and way[-1]["zoom"] == way[0]["zoom"]
+diff --git a/tests/test_v12_launch.py b/tests/test_v12_launch.py
+index 57b9c61a..9211703f 100644
+--- a/tests/test_v12_launch.py
++++ b/tests/test_v12_launch.py
+@@ -126,7 +126,7 @@ def test_no_edit_before_the_clock_or_inside_his_test_and_day_8_without_a_mark_pa
+     ok, why = PK.may_edit(_db_ep("EPDB01", 3 * 24), now); assert not ok and "younger than 7 days" in why, why
+     assert PK.may_edit(_db_ep("EPDB02", 8 * 24), now) == (True, "")
+     mark = lambda days: json.dumps({"action": "native test: YouTube Test & Compare (the rescue stands aside)", "at": core.iso(now - dt.timedelta(days=days))})
+-    ok, why = PK.may_edit(_db_ep("EPDB03", 20 * 24, mark(5)), now); assert not ok and "Test & Compare" in why, why
++    ok, why = PK.may_edit(_db_ep("EPDB03", 20 * 24, mark(5)), now); assert not ok and "A/B Testing" in why, why
+     assert PK.may_edit(_db_ep("EPDB04", 20 * 24, mark(15)), now) == (True, "")
+     calls = _fakes(monkeypatch, 800, tmp_path)
+     said = MG._swap(core.store(), _db_ep("EPDB05", 3 * 24), {"views": 800, "age_h": 72.0, "ratio": 0.2})
+@@ -1267,7 +1267,7 @@ def test_a_fire_puts_part2_s_link_first_in_the_flagship_s_description_once_part2
+     mark = json.dumps({"action": "native test (his YouTube Test & Compare)", "at": (now - dt.timedelta(days=1)).strftime("%Y-%m-%dT%H:%M:%SZ")})
+     vf2, vp2 = pair("EPAF3", "EPAP4", mark); assert PUB.yt_set_privacy(vp2, "public")
+     assert APP.fire("EPAF3", vf2, 400.0, 375.0, 9, "the appetite line")
+-    c = APP.acts(APP.plan_row("EPAF3"))["c"]; assert c.startswith("not made: his YouTube Test & Compare") and PUB.yt_read(vf2)["description"] == "Old words", c
++    c = APP.acts(APP.plan_row("EPAF3"))["c"]; assert c.startswith("not made: his YouTube A/B Testing") and PUB.yt_read(vf2)["description"] == "Old words", c
+     vf3, vp3 = pair("EPAF5", "EPAP6"); assert PUB.yt_set_privacy(vp3, "public"); PUB.FAKE_FAULTS["youtube"] = {"refuse": ("description",)}
+     assert APP.fire("EPAF5", vf3, 400.0, 375.0, 9, "the appetite line")
+     assert APP.acts(APP.plan_row("EPAF5"))["c"] == "refused: YouTube did not take the description" and PUB.yt_read(vf3)["description"] == "Old words"
+diff --git a/whatifs/clickrules.py b/whatifs/clickrules.py
+index f89a2e69..d1ece972 100644
+--- a/whatifs/clickrules.py
++++ b/whatifs/clickrules.py
+@@ -650,14 +650,43 @@ def posted(fid, vid, now=None, public=True):
+     note(fid, now, vid=vid, **({"posted": iso(now or now_utc())} if public else {}))
+ 
+ 
++def _both_covers(fid):
++    """The film kept both covers in its Drive folder (cover1.jpg and cover2.jpg)."""
++    wd = _covers(fid)
++    return all(os.path.isfile(os.path.join(wd, f"cover{n}.jpg")) for n in (1, 2))
++
++
++def _thumb_links(fid):
++    """The film's two thumbnails as links he can open (private files in his Drive, put there when a card needs them; the kept copies lie in one archive); None when they could not be put."""
++    from whatifs import publish as PUB
++    try:
++        wd = _covers(fid)
++        return ["https://drive.google.com/file/d/%s/view" % PUB.drive_upload(os.path.join(wd, f"cover{n}.jpg"), f"{fid}_thumbnail_{n}.jpg")[0] for n in (1, 2)]
++    except Exception as x:
++        log(f"long film {fid}: its two thumbnails could not be put into the Drive for the card: {scrub(x)[:120]}", "WARN", fid)
++
++
++def _test_offered(fid):
++    """The film's end_screen card already offers YouTube's own test (it carries a NATIVETEST tap)."""
++    for r in store().rows("Owner_Actions"):
++        if r.get("kind") != "end_screen" or str(r.get("dedupe_key") or "") != f"end_screen|{fid}": continue
++        try: btns = json.loads(r.get("buttons") or "[]")
++        except (TypeError, ValueError): btns = []
++        if any(str(v).strip().upper().startswith("NATIVETEST ") for _l, v in btns): return True
++    return False
++
++
+ def _test_card(fid, vid, now):
+     """Once a film, in its first 48 hours and only with both covers in the Drive: one optional card for YouTube's own test. No tap = the swap below goes on as ever."""
+     from whatifs import notify as NT, publish as PUB
+     if not S("NATIVE_TEST_REMINDER_ON", bool) or PUB.yt_status(vid) != "public": return
+-    wd = _covers(fid)
+-    if not all(os.path.isfile(os.path.join(wd, f"cover{n}.jpg")) for n in (1, 2)): return
+-    NT.send("ab_ready", f"Optional, about one minute: YouTube can show both covers of '{_title(fid)}' to viewers and keep the one they watch more: https://studio.youtube.com/video/{vid}/edit , then Test and Compare (Chrome with Desktop site, or a computer). "
+-            "Doing nothing is fine.", [("I started it", f"NATIVETEST {fid}"), ("Leave it", "OK")], episode=fid, dedupe_key=f"ab_ready|{fid}")
++    if any(r.get("dedupe_key") == f"ab_ready|{fid}" for r in store().rows("Owner_Actions")) or _test_offered(fid) or not _both_covers(fid): return
++    links = _thumb_links(fid)
++    if not links: return
++    NT.send("ab_ready", f"Optional, about one minute: YouTube can show both thumbnails of '{_title(fid)}' to viewers and keep the one they watch more: https://studio.youtube.com/video/{vid}/edit , then A/B Testing (Chrome with Desktop site, or a computer). "
++            f"The two thumbnails: {links[0]} and {links[1]} . "
++            "Tap 'I started it', else the pipeline may change the thumbnail later and that ends YouTube's test. Doing nothing is fine.",
++            [("I started it", f"NATIVETEST {fid}"), ("Leave it", "OK")], episode=fid, dedupe_key=f"ab_ready|{fid}")
+     note(fid, now, test_told=iso(now))
+ 
+ 
+diff --git a/whatifs/comicfilm.py b/whatifs/comicfilm.py
+index 2a00e81d..df1bf9cc 100644
+--- a/whatifs/comicfilm.py
++++ b/whatifs/comicfilm.py
+@@ -148,6 +148,13 @@ def _painted_counting(p=None):
+     """Do the prices reckon a painted film: the cell PAINTED_ON, and this film has not taken the way back (its paper's painted_fallback)."""
+     return bool(S("PAINTED_ON", bool)) and not (isinstance(p, dict) and p.get("painted_fallback"))
+ 
++def half_picture_on(p=None):
++    """True only when the half-price picture regime is on for this film's price looks: the cell PICTURE_HALF_PRICE_ON and the film's slot more than 30 hours away (sellers.picture_later_on)."""
++    from whatifs import sellers as SL
++    if not S("PICTURE_HALF_PRICE_ON", bool): return False
++    if p is None: return False
++    return bool(SL.picture_later_on(p))
++
+ def _paint_add(lines, most=False):
+     """paintplan's two asks (the sheets, the shots) at the mode of `lines`: their own lines where the one list carries them, else paintfilm's reckoning of the two asks."""
+     by = {x["key"]: x for x in lines or ()}
+@@ -249,14 +256,17 @@ def rest_inr(p, after):
+     i = ORDER.index(after) if after in ORDER else -1; plan = i < 0
+     w, v, n, looks = _left(p, after); f = p.get("flags") or {}; sec = float(p.get("seconds") or ORDER_S[1])
+     per_look = look_inr(sec) if (plan or i == 1 or (i == 3 and not p.get("loud_buying"))) else look_inr(sec, most=True)
++    half = half_picture_on(p)
+     pics = n * picture_inr() if (plan or i == 1) else 0.0
+     if _painted_counting(p) and i < 2:
+         from whatifs import costguard as CG
+-        pics = next((float(x["usual_inr"]) for x in CG.paid_steps("long", pictures=n) if x["key"] == "painted_sheets"), 0.0)
++        pics = next((float(x["inr"]) for x in CG.paid_steps("long", pictures=n, half=half) if x["key"] == "painted_sheets"), 0.0)
++    g = 0.5 if half else 1.0
++    skins_part = (_skins_left(p) * _skin_unit_inr() if plan else 0.0) * g
++    loud_part = (_loud_left_inr(p, least=(i == 2)) if (plan or i in (2, 3)) else 0.0) * g
+     return ((writing_inr(f.get("no8"), ahead=_ahead(p)) + _plot_inr(p) if w else 0.0)
+             + (voice_inr(sec - float(p.get("silent") or 0), f.get("cheap"), most=not plan) if v else 0.0)
+-            + pics + (_skins_left(p) * _skin_unit_inr() if plan else 0.0)
+-            + (_loud_left_inr(p, least=(i == 2)) if (plan or i in (2, 3)) else 0.0) + looks * per_look)
++            + pics + skins_part + loud_part + looks * per_look)
+ 
+ def _plot_inr(p):
+     from whatifs import comicwrite as CW
+@@ -266,18 +276,26 @@ def _two_rest(p):
+     """What a second plot asks of this film at usual prices: the writing with both plots (half for its Claude steps written ahead), the voices, the two looks, seven places and two loud pictures. The second plot is asked only when all of that still fits."""
+     from whatifs import comicwrite as CW, loudcover as LC, storyrun as STR
+     f = p.get("flags") or {}; sec = float(p.get("seconds") or ORDER_S[1])
++    half = half_picture_on(p)
++    g = 0.5 if half else 1.0
+     w = writing_inr(f.get("no8"), ahead=_ahead(p)) + CW.more_inr(CW.OWN_TRIES, ahead=_ahead(p))
+     skins = SKINS_LEAST * _skin_unit_inr() if skins_most(p) else 0.0
+     pics = SKINS_LEAST * picture_inr() if pictures_most(p) else 0.0
+     loud = LC.IDEAS_INR + LOUD_LEAST * picture_inr() + STR.look_inr() if _loud_n(p) else 0.0
+-    return w + voice_inr(sec - float(p.get("silent") or 0), f.get("cheap")) + 2 * look_inr(sec) + skins + pics + loud
++    sheets = 0.0
++    if S("PAINTED_ON", bool) and _painted_counting(p):
++        from whatifs import costguard as CG
++        sheets = next((float(x["inr"]) for x in CG.paid_steps("long", pictures=SKINS_LEAST, half=half) if x["key"] == "painted_sheets"), 0.0)
++    return (w + voice_inr(sec - float(p.get("silent") or 0), f.get("cheap")) + 2 * look_inr(sec)
++            + skins * g + pics * g + loud * g + sheets)
+ 
+ def _two_month(p):
+     """What the month is asked for a film with both plots: _two_rest with the places and pictures above their leasts as planned (the whole planned film, not only its minimums)."""
+     extra = 0.0
+-    if skins_most(p): extra += max(0, skins_most(p) - SKINS_LEAST) * _skin_unit_inr()
+-    if pictures_most(p): extra += max(0, pictures_most(p) - SKINS_LEAST) * picture_inr()
+-    if _loud_n(p) > LOUD_LEAST: extra += picture_inr()
++    g = 0.5 if half_picture_on(p) else 1.0
++    if skins_most(p): extra += max(0, skins_most(p) - SKINS_LEAST) * _skin_unit_inr() * g
++    if pictures_most(p): extra += max(0, pictures_most(p) - SKINS_LEAST) * picture_inr() * g
++    if _loud_n(p) > LOUD_LEAST: extra += picture_inr() * g
+     return _two_rest(p) + extra
+ 
+ def _two_plots(p):
+@@ -301,7 +319,7 @@ def price_inr(p):
+     """TODAY'S PRICE OF THE WHOLE FILM at its most, whatever is spent already, read from the one list (costguard.paid_steps): its writing and plots, its rooms, its voices, every picture it buys, its painted places and covers and every look of its check, each call at its own stop, at today's prices. While painted films stand: paintplan's two asks and the painted sheets, not the stage's shots, moments, skins or pictures; a film that took the way back keeps the stage's reckoning (its skins at their most in place of the sheets)."""
+     from whatifs import costguard as CG
+     f = p.get("flags") or {}; sec = float(p.get("seconds") or SECONDS[1]); n = int(p["pictures_all"] if "pictures_all" in p else pictures_most(p))
+-    lines = CG.paid_steps("long", most=True, ahead=_ahead(p), two_plots=bool(p.get("two")), seconds=sec, pictures=n, no8=f.get("no8"), again=int(p.get("again") or 0), voice_cheap=bool(f.get("cheap")), silent_s=float(p.get("silent") or 0))
++    lines = CG.paid_steps("long", most=True, ahead=_ahead(p), two_plots=bool(p.get("two")), seconds=sec, pictures=n, no8=f.get("no8"), again=int(p.get("again") or 0), voice_cheap=bool(f.get("cheap")), silent_s=float(p.get("silent") or 0), half=half_picture_on(p))
+     total = sum(x["inr"] for x in lines)
+     if _painted_counting(p):
+         total += _paint_delta(lines, most=True)
+diff --git a/whatifs/costguard.py b/whatifs/costguard.py
+index 7c2b3de2..9094b5bd 100644
+--- a/whatifs/costguard.py
++++ b/whatifs/costguard.py
+@@ -534,7 +534,7 @@ def _law_system(CW):
+         except Exception: _WSYS[key] = CW.ROOM
+     return _WSYS[key]
+ 
+-def paid_steps(kind="long", most=False, now=None, two_plots=True, seconds=None, pictures=None, no8=False, again=0, voice_cheap=False, silent_s=0.0, ahead=False):
++def paid_steps(kind="long", most=False, now=None, two_plots=True, seconds=None, pictures=None, no8=False, again=0, voice_cheap=False, silent_s=0.0, ahead=False, half=None):
+     """Every paid step of one long film (kind "long") or of one Short (kind "short"), each with its usual and its
+     highest price at today's prices, read from the steps' own prices. Each line: {key, what, n, unit_inr, inr (the
+     one asked for), usual_inr, most_inr, ahead_usual_inr, ahead_most_inr, door}. The ahead figures are the same
+@@ -629,6 +629,12 @@ def paid_steps(kind="long", most=False, now=None, two_plots=True, seconds=None,
+         from whatifs import community as COM
+         L.append(_step_line("answers", "replies to comments in its first hours: one call a pass", COM.ANSWER_H // COM.ANSWER_GAP_H, COM.answer_inr(), "ai_writing", "models.ask"))
+     for x in L: x["inr"] = (x["ahead_most_inr"] if most else x["ahead_usual_inr"]) if ahead else (x["most_inr"] if most else x["usual_inr"])
++    if half:
++        for x in L:
++            if x["key"] in ("painted_sheets", "skins", "loud_covers"):
++                for k in ("unit_inr", "usual_inr", "most_inr", "ahead_usual_inr", "ahead_most_inr"):
++                    x[k] = round(float(x[k]) * 0.5, 4)
++                x["inr"] = round(float(x["most_inr"] if most else x["usual_inr"]), 2)
+     return L
+ 
+ _SHORT_DOOR = {"voice": "storyvoice.speak", "stranger": "models.ask_video", "film_judge": "models._gemini", "pictures": "sellers.buy",
+diff --git a/whatifs/hdgate.py b/whatifs/hdgate.py
+index 13d1ef03..72227b75 100644
+--- a/whatifs/hdgate.py
++++ b/whatifs/hdgate.py
+@@ -293,8 +293,23 @@ def film_cards(now):
+         fid, vid = str(r.get("id")), str(r["yt_id"]); key = f"end_screen|{fid}"
+         try:
+             if _told(key) or (PUB.yt_read(vid).get("privacy") or "") != "public": continue
+-            NT.send("end_screen", f"'{r.get('title') or fid}' is public. Optional: its end screen with the next film, about 30 seconds in Studio, then tap Done: https://studio.youtube.com/video/{vid}/edit",
+-                    [("Done", "DONE")], episode=fid, default="it stays without an end screen", expires_h=168, dedupe_key=key)
++            links = None
++            if S("NATIVE_TEST_REMINDER_ON", bool):
++                try:
++                    from whatifs import clickrules as CK
++                    links = CK._thumb_links(fid) if CK._both_covers(fid) else None
++                except Exception as x: log(f"long film {fid}: its covers could not be read for the Studio card: {scrub(x)[:120]}", "WARN", fid)
++            if links:
++                text = (f"'{r.get('title') or fid}' is public. Optional, about two minutes in YouTube Studio: https://studio.youtube.com/video/{vid}/edit\n"
++                        "1. Add an end screen with the next film.\n"
++                        f"2. On a computer, under the thumbnail, open A/B Testing and add the two thumbnails: {links[0]} and {links[1]} ; if A/B Testing is not shown there yet, leave it out.\n"
++                        "3. Pin the channel's own comment if there is one.\n"
++                        "Tap All done when finished so the end screen is marked done and the pipeline leaves the A/B test alone, or Only the end screen if you did only step 1. Doing nothing is fine.")
++                buttons, default = [("All done", f"NATIVETEST {fid}"), ("Only the end screen", "DONE")], "it stays without an end screen or a test"
++            else:
++                text = f"'{r.get('title') or fid}' is public. Optional: its end screen with the next film, about 30 seconds in Studio, then tap Done: https://studio.youtube.com/video/{vid}/edit"
++                buttons, default = [("Done", "DONE")], "it stays without an end screen"
++            NT.send("end_screen", text, buttons, episode=fid, default=default, expires_h=168, dedupe_key=key)
+             if _told(key) and not PUB.yt_playlist(vid, *SEO.LONG_LIST): log(f"long film {fid}: it could not be put into the long films' list", "WARN", fid)      # only once the card is on record, so it is listed once
+         except Exception as x: log(f"long film {fid}: its end-screen card was not looked at: {scrub(x)[:160]}", "WARN")
+ 
+diff --git a/whatifs/notify.py b/whatifs/notify.py
+index 03cf60b6..f20fb375 100644
+--- a/whatifs/notify.py
++++ b/whatifs/notify.py
+@@ -1067,7 +1067,9 @@ PHONE_HEADS = {"voice_month": "The voice and sound this month", "special_held":
+ def phone_on(): return _on() and S("PHONE_SHAPE_ON", bool)
+ 
+ LONG_CARD = "A long film "      # JOB K16: a card that begins so holds numbered steps and a title to copy: every screen shows it whole
+-def long_card(row): return row.get("kind") in ("post_film", "film_changed") and str(row.get("text") or "").startswith(LONG_CARD)
++def long_card(row):
++    t = str(row.get("text") or "")
++    return (row.get("kind") in ("post_film", "film_changed") and t.startswith(LONG_CARD)) or (row.get("kind") == "end_screen" and "\n1. " in t)
+ 
+ def quiet_kinds():
+     """ROLES B2 (item 636): the organisation's notice kinds that need no act of his (cell ORG_QUIET_KINDS); empty = every one is sent as before."""
+diff --git a/whatifs/packaging.py b/whatifs/packaging.py
+index 4f2652e7..ba08d046 100644
+--- a/whatifs/packaging.py
++++ b/whatifs/packaging.py
+@@ -118,7 +118,7 @@ def record(ep, vid, vs, thumbs):
+         try: NT.mail("title_pick", "Pick the title + thumbnail of your next long video", buttons=btns, episode=ep, default="A goes out", expires_h=hrs, html="<p>The video is scheduled with A: Keep A leaves it so; " + " or ".join(f"Pick {v['key']}" for v in vs if v["key"] != "A") + f", tapped before <b>{when}</b> (2 hours before release), "
+                        f"switches it to that one before release; no pick = A stays.</p><ul>{li}</ul>"
+                        f"<p>Optional, after release: YouTube's own A/B test (Studio on a computer, or Chrome on your phone with Desktop site): "
+-                       f"<a href='https://studio.youtube.com/video/{vid}/edit'>open this video in Studio</a> → Test &amp; Compare.</p>")
++                       f"<a href='https://studio.youtube.com/video/{vid}/edit'>open this video in Studio</a> → A/B Testing.</p>")
+         except Exception as e: log(f"packaging pick email not sent: {str(e)[:120]}", "WARN", ep)
+     return rows
+ 
+@@ -128,10 +128,13 @@ def native_test(ep):
+     if not e:      # a drawn long film: its row of the click rules holds the mark (clickrules.after_posting leaves it alone)
+         from whatifs import clickrules as CK
+         vid = CK.row(ep).get("vid")
+-        if vid: CK.note(ep, own_test=True, own_test_at=iso())
++        if not vid:
++            sf = next((r for r in st.rows("Specials") if str(r.get("id")) == ep), {})
++            vid = str(sf.get("yt_id") or "")
++        if vid: CK.note(ep, own_test=True, own_test_at=iso(), **({} if CK.row(ep).get("vid") else {"vid": vid}))
+         return f"https://studio.youtube.com/video/{vid}/edit" if vid else ""
+     if not e.get("yt_id"): return ""
+-    st.update("Episodes", "episode_id", ep, {"pkg_check": {"action": "native test: YouTube Test & Compare (the rescue stands aside)", "at": iso()}})
++    st.update("Episodes", "episode_id", ep, {"pkg_check": {"action": "native test: YouTube A/B Testing (the rescue stands aside)", "at": iso()}})
+     return f"https://studio.youtube.com/video/{e['yt_id']}/edit"
+ 
+ def may_edit(e, now=None, clock=True):
+@@ -146,7 +149,7 @@ def may_edit(e, now=None, clock=True):
+     except Exception: pk = {}
+     if str((pk or {}).get("action") or "").startswith("native test"):
+         t = parse_iso(pk.get("at")); days = S("PKG_TEST_DAYS", float)
+-        if not t or now - t < dt.timedelta(days=days): return False, f"his YouTube Test & Compare runs ({days:g} days from its start): nothing is edited inside a test"
++        if not t or now - t < dt.timedelta(days=days): return False, f"his YouTube A/B Testing runs ({days:g} days from its start): nothing is edited inside a test"
+     if not clock: return True, ""
+     t = parse_iso(e.get("slot_et")); days = S("VERDICT_EDIT_DAYS_LONG", float)
+     if not t: return False, "its slot cannot be read, so its clock is unknown"
+@@ -343,7 +346,7 @@ def ab_ready(now=None):
+         pairs = " ".join(f"{r.get('variant')}: {str(r.get('title') or '')[:100]}" + (f" (thumbnail https://drive.google.com/file/d/{str(r.get('thumb_file'))[6:]}/view)"
+                          if str(r.get("thumb_file") or "").startswith("drive:") else "") + "." for r in rows)
+         NT.send("ab_ready", f"Optional: YouTube's own A/B test is ready for \"{str(e.get('title') or ep)[:80]}\" - {len(rows)} titles and thumbnails. "
+-                f"On your phone: open https://studio.youtube.com/video/{e['yt_id']}/edit in Chrome, tick Desktop site in Chrome's menu, then choose Test & Compare (or open it on a computer). "
++                f"On your phone: open https://studio.youtube.com/video/{e['yt_id']}/edit in Chrome, tick Desktop site in Chrome's menu, then choose A/B Testing (or open it on a computer). "
+                 f"Tap I started it and the pipeline changes nothing of this video while the test runs; Leave it closes this note. {pairs}",
+                 [("I started it", f"NATIVETEST {ep}"), ("Leave it", "OK")], episode=ep, tier="week", dedupe_key=f"ab_ready|{ep}")
+         n += 1
+@@ -416,4 +419,5 @@ def _short_title_answer(row, choice):
+ 
+ def register():
+     NT.register("ab_ready", on_answer=_ab_answer)
++    NT.register("end_screen", on_answer=_ab_answer)
+     NT.register("short_title", on_answer=_short_title_answer)
+diff --git a/whatifs/paintcut.py b/whatifs/paintcut.py
+index c35189af..7bca84d8 100644
+--- a/whatifs/paintcut.py
++++ b/whatifs/paintcut.py
+@@ -664,7 +664,7 @@ def _build_plan(shot, fields, folder):
+              "layers": copy.deepcopy(shot.get("layers") or []),
+              "camera": shot.get("camera") if shot.get("camera") in _PP.CAMERAS else "push",
+              "words": _speaker(shot)}
+-    for k in ("size", "tremble", "light", "blink"):
++    for k in ("size", "held", "tremble", "light", "blink"):
+         if k in shot: built[k] = copy.deepcopy(shot[k])
+     return _PP.plan(built, _pp_files(shot, fields, folder))
+ 
+diff --git a/whatifs/paintfilm.py b/whatifs/paintfilm.py
+index 7a7b1b8c..756242ff 100644
+--- a/whatifs/paintfilm.py
++++ b/whatifs/paintfilm.py
+@@ -267,9 +267,35 @@ def _purse(p, after="voice"):
+     return CW.Purse(p["id"], spent=lambda ep: CF._had(p["id"]), keep=float(CF.rest_inr(p, after) or 0), stop=float(CF.stop(p, after) or 0))
+ 
+ 
++def _desk_stage(p, script):
++    """Is this a desk paper that says stage: it carries the desk, and none of its papers say painted? Such a paper stays on the stage road, as before."""
++    if not isinstance(p, dict) or not p.get("desk"): return False
++    for d in (p, p.get("plan") if isinstance(p.get("plan"), dict) else {}, script if isinstance(script, dict) else {},
++              (script.get("paper") or {}) if isinstance(script, dict) and isinstance(script.get("paper"), dict) else {}):
++        if isinstance(d, dict) and d.get("painted") is True: return False
++    return True
++
++PAINT_WAIT_DAYS = 3      # a film that has waited so long for its painted pictures is told him, once: never for ever in silence
++
++
++def _waited(p, why, now=None):
++    """The first day this film waited for its painting is kept on its paper; after PAINT_WAIT_DAYS one card in plain words (comicfilm._away: once a film)."""
++    import datetime as dt
++    from whatifs import comicfilm as CF
++    from whatifs.core import iso, now_utc, parse_iso
++    now = now or now_utc(); a = p.setdefault("away", {}); t0 = parse_iso(a.get("painted"))
++    if not t0: a["painted"] = iso(now); CF._keep(p, now)
++    elif now - t0 >= dt.timedelta(days=PAINT_WAIT_DAYS):
++        CF._away(p, "painted", f"The long film '{p.get('title') or p['id']}' has waited {PAINT_WAIT_DAYS} days: its painted pictures could not be made ({why[:120]}). If you do nothing it keeps trying by itself, and it is not posted until it is painted.", now, at_once=True)
++
++
+ def _fallback(p, script, wd, why):
+-    """THE WAY BACK, in one log line: no painted plan stands, the film goes the stage's way inside the same money stop (its skins' price asked first; no room waits, as today)."""
++    """THE WAY BACK, in one log line: no painted plan stands, the film goes the stage's way inside the same money stop (its skins' price asked first; no room waits, as today). The desk's own papers that say stage stay on the stage road; a pipeline film while the painted road is on never goes back: it waits."""
+     from whatifs import comicfilm as CF
++    if on() and not _desk_stage(p, script):
++        log(f"comic film {p['id']}: the painted way back is not taken: {why}: the film waits for the next visit", "WARN", p["id"])
++        _waited(p, why)
++        raise CF.Waits(why)
+     log(f"comic film {p['id']}: the painted way back: {why}: the stage way is taken", "WARN", p["id"])
+     script["painted"] = None
+     p["painted_fallback"] = True
+diff --git a/whatifs/paintlive.py b/whatifs/paintlive.py
+index ddb67f59..3cd8df9d 100644
+--- a/whatifs/paintlive.py
++++ b/whatifs/paintlive.py
+@@ -234,9 +234,41 @@ def stage(P, folder):
+     return [layer(x, folder, P["w"], P["h"]) for x in P["layers"]]
+ 
+ 
++def held_of(P):
++    """The held breath of a plan in seconds: its own held, or the old tremble of papers already written, on the plan, a cut or a layer."""
++    vals = []
++    def add(d):
++        if isinstance(d, dict):
++            for k in ("held", "tremble"):
++                v = d.get(k)
++                if isinstance(v, (int, float)) and not isinstance(v, bool): vals.append(float(v))
++    def visit(d):
++        add(d)
++        for L in (d or {}).get("layers") or []:
++            add(L)
++            if isinstance(L, dict):
++                for q in L.get("poses") or []: add(q)
++        for c in (d or {}).get("cuts") or []:
++            if isinstance(c, dict):
++                add(c)
++                for L in c.get("layers") or []:
++                    add(L)
++                    if isinstance(L, dict):
++                        for q in L.get("poses") or []: add(q)
++    visit(P)
++    return max(vals) if vals else 0.0
++
++
+ def draw(P, layers, n):
+-    if P.get("cuts"): i = sum(c["t0"] <= n / P["fps"] + 1e-6 for c in P["cuts"]) - 1; Q = view(P, i); im = draw(Q, layers[i], n); q = Q.get("look"); return closer(im, keyed(q, n / P["fps"]) if isinstance(q[0], list) else q, P["w"], P["h"]) if q else im
+-    w, h, t = P["w"], P["h"], n / P["fps"]; T = P.get("span", [0, P["secs"]]); u = (t - T[0]) / max(1e-6, T[1] - T[0]); C = P.get("cam", {}); e = 1 - (1 - u) ** 2 if C.get("ease") == "out" else float(smooth(u)) if C.get("ease") == "io" else u; z = C.get("push", [1.03, 1.12]); z = z[0] + (z[1] - z[0]) * e; sl = np.array(C.get("slide", [0, 0]), float) * e; at = C.get("at", [.5, .5]); X, Y = _grid2(w, h); out = np.zeros((h, w, 3), np.float32); shut = shut_at(P, t); R = P.get("rain"); front = None
++    raw = n / P["fps"]; held = max(0.0, held_of(P))
++    t = 0.0 if raw < held else 2 * (raw - held) if raw < 2 * held else raw      # the picture stands, catches up, and is on its word again
++    if P.get("cuts"):
++        i = sum(c["t0"] <= t + 1e-6 for c in P["cuts"]) - 1; Q = dict(view(P, i))
++        for k in ("held", "tremble"): Q.pop(k, None)
++        Q["layers"] = []
++        im = draw(Q, layers[i], round(t * P["fps"])); q = Q.get("look")
++        return closer(im, keyed(q, t) if isinstance(q[0], list) else q, P["w"], P["h"]) if q else im
++    w, h = P["w"], P["h"]; T = P.get("span", [0, P["secs"]]); u = (t - T[0]) / max(1e-6, T[1] - T[0]); C = P.get("cam", {}); e = 1 - (1 - u) ** 2 if C.get("ease") == "out" else float(smooth(u)) if C.get("ease") == "io" else u; z = C.get("push", [1.03, 1.12]); z = z[0] + (z[1] - z[0]) * e; sl = np.array(C.get("slide", [0, 0]), float) * e; at = C.get("at", [.5, .5]); X, Y = _grid2(w, h); out = np.zeros((h, w, 3), np.float32); shut = shut_at(P, t); R = P.get("rain"); front = None
+     for j, L in enumerate(layers):
+         if P.get("soft") and j == P["soft"][0]: out = _blurq(out, P["soft"][1] * w)
+         if isinstance(L, dict): from whatifs.skyfx import PIECES; out = PIECES[L["piece"]](out, valued(L, t), t).astype(np.float32); continue
+diff --git a/whatifs/paintplan.py b/whatifs/paintplan.py
+index 51ba456d..cf23b373 100644
+--- a/whatifs/paintplan.py
++++ b/whatifs/paintplan.py
+@@ -381,9 +381,22 @@ def _size_of(shot):
+     return None
+ 
+ 
++def _holds(*ds):
++    out = {}
++    for d in ds:
++        if not isinstance(d, dict): continue
++        if "held" in d: out["held"] = d["held"]
++        if "tremble" in d:
++            out["tremble"] = d["tremble"]
++            out.setdefault("held", d["tremble"])
++    return out
++
++
+ def _tremble(shot):
+-    vals = [shot.get("tremble")] + [l.get("tremble") for l in shot.get("layers") or []]
+-    nums = [float(v) for v in vals if isinstance(v, (int, float))]
++    vals = []
++    for d in (shot, *(shot.get("layers") or [])):
++        if isinstance(d, dict): vals += [d.get("held"), d.get("tremble")]
++    nums = [float(v) for v in vals if isinstance(v, (int, float)) and not isinstance(v, bool)]
+     return max(nums) if nums else 0.0
+ 
+ 
+@@ -531,6 +544,10 @@ def _view_faults(v, n, kind, sheet_of, sheet_by, index_of, last_shown, cut_no=No
+     if isinstance(v.get("size"), str) and v["size"] not in SIZES: F.append(f"shot {n}: {tag}size '{v['size']}' is not in the menu")
+     if v.get("camera") not in CAMERAS: F.append(f"shot {n}: {tag}camera '{v.get('camera')}' is not in the menu")
+     own_text = " ".join([str(words or "")] + [str(v.get(k) or "") for k in ("say", "seen", "text", "line", "words", "who", "speaker") if isinstance(v.get(k), str)])
++    for l in layers:
++        if isinstance(l, dict):
++            for msg in PS.layer_motion_faults(l, own_text):
++                F.append(f"shot {n}: {tag}{msg}")
+     if _run_hit(own_text) and not FREE_RE.search(own_text):
+         for l in layers:
+             if not isinstance(l, dict) or "stride" in l: continue
+@@ -602,8 +619,29 @@ def _cut_faults(shot, n, start0):
+     return F
+ 
+ 
++def _held_faults(s, n, start):
++    """A held shot stands and then catches up, so its first two held breaths take no cut, pose change or hit: one mend line, never a hold."""
++    views = views_of(s); first = views[0] if views and isinstance(views[0], dict) else s
++    free = 2 * max(_tremble(s), _tremble(first))
++    if free <= 0: return []
++    def num(v): return isinstance(v, (int, float)) and not isinstance(v, bool)
++    at = []
++    cuts = s.get("cuts")
++    if isinstance(cuts, list) and cuts and isinstance(cuts[0], dict) and num(cuts[0].get("secs")): at.append(float(cuts[0]["secs"]))
++    secs = first.get("secs") if num(first.get("secs")) else s.get("secs")
++    for l in first.get("layers") or []:
++        if not isinstance(l, dict) or not isinstance(l.get("poses"), list): continue
++        whens = l.get("when") if isinstance(l.get("when"), list) else []
++        for i in range(1, len(l["poses"])):
++            if i < len(whens) and num(whens[i]): at.append(float(whens[i]))
++            elif num(secs): at.append(i * float(secs) / len(l["poses"]))
++    at += [float(h["t"]) - float(start) for h in (s.get("hits") if isinstance(s.get("hits"), list) else []) if isinstance(h, dict) and num(h.get("t"))]
++    if not any(-1e-9 <= t < free - 1e-9 for t in at): return []
++    return [f"shot {n}: its picture is held and then catches up: no cut, pose change or hit in its first {free:g} s"]
++
++
+ def shot_faults(raw, paper, sheets_list):
+-    """What painted shots as written break, each line "shot n: ..." for the one mend round: seconds, unknown fields, poses (a figure's, or neighbouring fields of a move sheet each with its own time), pieces, cameras, paths and sizes, cuts too long for their minute, hits outside the closed sound names or outside the shot, a shot that neither acts nor reacts, a long shot with no second pose, piece or camera change, neighbours of one main field and size, a hero order with no trembling half second after it, and a figure with no place behind it."""
++    """What painted shots as written break, each line "shot n: ..." for the one mend round: seconds, unknown fields, poses (a figure's, or neighbouring fields of a move sheet each with its own time), pieces, cameras, paths and sizes, cuts too long for their minute, hits outside the closed sound names or outside the shot, a shot that neither acts nor reacts, a long shot with no second pose, piece or camera change, neighbours of one main field and size, a hero order with no held half second after it, and a figure with no place behind it."""
+     rows = _paper_shots(paper); rows_by = {r["n"]: r for r in rows}; _by, kind, sheet_of = _field_maps(sheets_list); sheet_by, index_of = _pose_maps(sheets_list); F = []
+     if not isinstance(raw, list): return ["the shots are no list"]
+     shots = sorted([s for s in raw if isinstance(s, dict)], key=lambda s: s.get("n") if isinstance(s.get("n"), int) else 0)
+@@ -615,6 +653,7 @@ def shot_faults(raw, paper, sheets_list):
+         F += _cut_faults(s, n, film_t)
+         t1 = film_t + float(secs) if isinstance(secs, (int, float)) and not isinstance(secs, bool) else None
+         F += _hits_faults(s, n, film_t, t1, require=True)
++        F += _held_faults(s, n, film_t)
+         views = views_of(s); first_acts = None
+         for vi, v in enumerate(views):
+             if not isinstance(v, dict):
+@@ -632,8 +671,8 @@ def shot_faults(raw, paper, sheets_list):
+                         if isinstance(f, str) and sheet_of.get(f): last_shown[sheet_of[f]] = f
+             prev_view, prev_n = v, n
+             if isinstance(v.get("secs"), (int, float)) and not isinstance(v.get("secs"), bool): film_t += float(v["secs"])
+-        if prev_shot is not None and prev_shot.get("n") in orders and not (_tremble(views[0] if views else s) >= 0.5 and not first_acts):
+-            F.append(f"shot {n}: after the hero order in shot {prev_shot.get('n')}, nothing but trembling for half a second")
++        if prev_shot is not None and prev_shot.get("n") in orders and not (max(_tremble(s), _tremble(views[0] if views else s)) >= 0.5 and not first_acts):
++            F.append(f"shot {n}: after the hero order in shot {prev_shot.get('n')}, nothing but a held breath for half a second: the picture stands still (held 0.5 is missing; old papers say tremble)")
+         prev_shot = s
+     return F
+ 
+@@ -643,7 +682,7 @@ def _norm_cut(c):
+     if not isinstance(c.get("secs"), (int, float)) or isinstance(c.get("secs"), bool): raise ValueError("a cut has no secs")
+     if not isinstance(c.get("layers"), list) or not c["layers"]: raise ValueError("a cut has no layers")
+     return {"secs": float(c["secs"]), "layers": copy_layers(c["layers"]), "camera": c.get("camera"),
+-            **({"size": c["size"]} if "size" in c else {}), **({"tremble": c["tremble"]} if "tremble" in c else {})}
++            **({"size": c["size"]} if "size" in c else {}), **_holds(c)}
+ 
+ 
+ def _check_layer_tables(layers, n):
+@@ -660,6 +699,11 @@ def _read_shots(d, paper):
+         if not isinstance(s, dict): raise ValueError("a shot is no table")
+         if not isinstance(s.get("n"), int) or isinstance(s.get("n"), bool): raise ValueError("a shot has no number")
+         cuts = [_norm_cut(c) for c in s["cuts"]] if isinstance(s.get("cuts"), list) and s.get("cuts") else None
++        if cuts:
++            hs = _holds(s)
++            if hs:
++                for c in cuts:
++                    if not _holds(c): c.update(hs)
+         secs = s.get("secs")
+         if not isinstance(secs, (int, float)) or isinstance(secs, bool): secs = sum(c["secs"] for c in cuts) if cuts else None
+         if secs is None: raise ValueError(f"shot {s.get('n')}: secs is no number")
+@@ -672,7 +716,7 @@ def _read_shots(d, paper):
+                     "words": s.get("words") if isinstance(s.get("words"), str) else "",
+                     "hits": copy_layers(s["hits"]) if isinstance(s.get("hits"), list) else [],
+                     **({"cuts": cuts} if cuts else {}),
+-                    **({"size": s["size"]} if "size" in s else {}), **({"tremble": s["tremble"]} if "tremble" in s else {}), **({"light": s["light"]} if "light" in s else {})})
++                    **({"size": s["size"]} if "size" in s else {}), **_holds(s), **({"light": s["light"]} if "light" in s else {})})
+     want = [r["n"] for r in rows]
+     if sorted(s["n"] for s in out) != want: raise ValueError(f"the shots are not one a script shot ({', '.join(map(str, want))})")
+     return sorted(out, key=lambda s: s["n"])
+@@ -693,7 +737,7 @@ def shots_system(sheets_list):
+              'A shot may instead hold "cuts": two or three views of one moment, each {"secs", "layers", "camera", "size"}, sharing the shot seconds and sound. Every shot says hits.')
+     return CW._prompt("STEP: THE PAINTED SHOTS. Give one shot for each shot of the script, secs 1.5 to 7. Every shot acts (poses, a piece, a thing on its path) or reacts (a face, or an alive figure in a new field of its being). "
+                       "No shot over 4 s without a second pose, a piece or a camera change. No two neighbours with the same main field and the same size. "
+-                      "After an order spoken by the hero, the next shot holds nothing but trembling for half a second (\"tremble\": 0.5 on its alive layer). A place stands behind every figure unless a piece covers the whole picture (\"cover\": true). "
++                      "After an order spoken by the hero, the next shot holds its breath for half a second: everything in the picture and the camera stand still, no shaking (\"held\": 0.5 on that shot). A place stands behind every figure unless a piece covers the whole picture (\"cover\": true). "
+                       + CW.sounds_order() + "\n"
+                       + menu() + "\nTHE SHEETS\n" + "\n".join(lines) + "\n" + shape, CW.ONLY_JSON)
+ 
+@@ -734,15 +778,14 @@ def _safe_shot(row, sheets_list, secs_hint=None, follows_order=False):
+         used_stride = True
+     elif alive_field:
+         alive = {"alive": alive_field, "size": "waist" if _run_hit(row_text) else "whole", "at": "centre"}
+-        if follows_order: alive["tremble"] = 0.5
+         layers.append(alive)
+     elif face_field:
+         face = {"face": face_field, "speaks": False}
+-        if follows_order: face["tremble"] = 0.5
+         layers.append(face)
+     secs = secs_hint if isinstance(secs_hint, (int, float)) else row.get("secs") if isinstance(row.get("secs"), (int, float)) else 3
+     camera = "still" if used_stride else ("slide" if _run_hit(row_text) and alive_field else "push")
+-    return {"n": row.get("n"), "secs": round(min(7.0, max(1.5, float(secs))), 3), "layers": layers, "camera": camera, "words": _speaker(row), "light": True, "hits": []}
++    return {"n": row.get("n"), "secs": round(min(7.0, max(1.5, float(secs))), 3), "layers": layers, "camera": camera, "words": _speaker(row), "light": True, "hits": [],
++            **({"held": 0.5} if follows_order else {})}
+ 
+ 
+ # ------------------------------------------------------------------ the clock: shots over the voiced film's time
+@@ -918,9 +961,7 @@ def _safe_clock_shot(group, rows, times, sheets_list, follows_order=False, act=F
+     hits = [h for h in _derived_hits(idxs, rows, times) if float(group["t0"]) - 1e-9 <= h["t"] <= float(group["t1"]) + 1e-9]
+     shot = {"n": 0, "lines": [rows[i].get("n", i + 1) for i in idxs], "t0": float(group["t0"]), "t1": float(group["t1"]), "secs": secs,
+             "layers": layers, "camera": "still" if used_stride else ("slide" if run_hit else "push"), "words": _speaker(grows[0]) if grows else "", "hits": hits}
+-    if follows_order:
+-        shot["tremble"] = 0.5
+-        if main_at < len(layers): layers[main_at] = dict(layers[main_at], tremble=0.5)
++    if follows_order: shot["held"] = 0.5
+     return shot
+ 
+ 
+@@ -937,6 +978,11 @@ def _read_clock_shots(d, rows, times, line_idxs, n_start):
+         if not isinstance(t0, (int, float)) or isinstance(t0, bool) or not isinstance(t1, (int, float)) or isinstance(t1, bool):
+             raise ValueError(f"shot {s.get('n')}: t0 and t1 are no seconds")
+         cuts = [_norm_cut(c) for c in s["cuts"]] if isinstance(s.get("cuts"), list) and s.get("cuts") else None
++        if cuts:
++            hs = _holds(s)
++            if hs:
++                for c in cuts:
++                    if not _holds(c): c.update(hs)
+         layers = s.get("layers") if isinstance(s.get("layers"), list) and s.get("layers") else (cuts[0]["layers"] if cuts else None)
+         if not layers: raise ValueError(f"shot {s.get('n')}: layers are empty")
+         _check_layer_tables(layers, s.get("n"))
+@@ -948,13 +994,13 @@ def _read_clock_shots(d, rows, times, line_idxs, n_start):
+                     "words": s.get("words") if isinstance(s.get("words"), str) else "",
+                     **({"hits": copy_layers(s["hits"])} if "hits" in s else {}),
+                     **({"cuts": cuts} if cuts else {}),
+-                    **({"size": s["size"]} if "size" in s else {}), **({"tremble": s["tremble"]} if "tremble" in s else {}),
++                    **({"size": s["size"]} if "size" in s else {}), **_holds(s),
+                     **({"light": s["light"]} if "light" in s else {})})
+     return sorted(out, key=lambda s: (s["t0"], s["n"]))
+ 
+ 
+ def clock_shot_faults(shots_list, paper, times=None, sheets_list=None, clock=None, interval=None, line_idxs=None, n_start=1, prev_shot=None, with_look=True):
+-    """What clock shots as written break, each line "shot n: ...": coverage of the film's time without a gap or overlap in order, secs against t0/t1, a shot covering more than a line, part of a long line or two short lines, a long line taken whole, hits missing, outside the shot or outside our sound names, cuts too long for their minute, the layer laws, a strike/climax/moment line with no move or poses, an order with no trembling half second at its end, a shot showing a third thing its lines do not say or leave unsaid, and (for the whole film) the whole look under its floors."""
++    """What clock shots as written break, each line "shot n: ...": coverage of the film's time without a gap or overlap in order, secs against t0/t1, a shot covering more than a line, part of a long line or two short lines, a long line taken whole, hits missing, outside the shot or outside our sound names, cuts too long for their minute, the layer laws, a strike/climax/moment line with no move or poses, an order with no held breath half a second at its end, a shot showing a third thing its lines do not say or leave unsaid, and (for the whole film) the whole look under its floors."""
+     rows = _paper_shots(paper)
+     if times is None: times = _line_times(rows, clock)
+     _by, kind, sheet_of = _field_maps(sheets_list); sheet_by, index_of = _pose_maps(sheets_list); F = []
+@@ -1012,6 +1058,7 @@ def clock_shot_faults(shots_list, paper, times=None, sheets_list=None, clock=Non
+         covered += [i for i in idxs if i in want_idxs]
+         F += _hits_faults(s, n, float(t0), float(t1), require=True)
+         F += _cut_faults(s, n, float(t0))
++        F += _held_faults(s, n, float(t0))
+         has_cuts = isinstance(s.get("cuts"), list) and bool(s.get("cuts"))
+         for vi, v in enumerate(views_of(s)):
+             if not isinstance(v, dict):
+@@ -1034,7 +1081,7 @@ def clock_shot_faults(shots_list, paper, times=None, sheets_list=None, clock=Non
+             if not has_poses and not has_move:
+                 F.append(f"shot {n}: a strike, climax or moment line gets a move sheet or poses")
+         if any(rows[i].get("n") in orders for i in idxs if 0 <= i < len(rows)) and _tremble(s) < 0.5:
+-            F.append(f"shot {n}: an order spoken aloud ends on a half second in which only the picture trembles (tremble 0.5 is missing)")
++            F.append(f"shot {n}: an order spoken aloud ends on a held breath of half a second: the picture stands still (held 0.5 is missing; old papers say tremble)")
+         blob = " ".join(_texts(r) + " " + str(r.get("who") or "") + " " + str(r.get("place") or "") + " " + " ".join(_line_sounds(r)) for r in grows).lower()
+         toks = {w for w in re.findall(r"[a-z0-9]+", blob) if len(w) >= 3}
+         if grows and blob.strip():
+@@ -1065,8 +1112,8 @@ shot_clock_faults = clock_shot_faults
+ 
+ def _clock_system(sheets_list):
+     return (shots_system(sheets_list) + "\nSTEP: THE CLOCK. Each line has t0 and t1 from the voices. A shot covers one line, part of a long line, or two short lines, never more. "
+-            "Shots cover the film's time from its first second to the last line's end without a gap, in order, to the picture. An order spoken aloud ends on a half second in which only the picture trembles "
+-            "(\"tremble\": 0.5). A shot shows what its lines say or leave unsaid, never a third thing. A strike, climax or moment line gets poses from a move sheet or a figure sheet. "
++            "Shots cover the film's time from its first second to the last line's end without a gap, in order, to the picture. An order spoken aloud ends on a held breath of half a second: everything in the picture and the camera stand still, no shaking "
++            "(\"held\": 0.5 on that shot). A shot shows what its lines say or leave unsaid, never a third thing. A strike, climax or moment line gets poses from a move sheet or a figure sheet. "
+             "Every shot says hits, t in film seconds and what one sound name. Cuts share the shot's seconds and sound; no single view over 3.5 s in the first minute, 5 s after.\n")
+ 
+ 
+@@ -1271,7 +1318,7 @@ def plan(shot, files, sheets_list=None):
+         for c in shot["cuts"]:
+             sub = {"n": shot.get("n"), "secs": c.get("secs"), "layers": c.get("layers"), "camera": c.get("camera"), "words": shot.get("words", ""),
+                    **({"size": c["size"]} if "size" in c else ({"size": shot["size"]} if "size" in shot else {})),
+-                   **({"tremble": c["tremble"]} if "tremble" in c else ({"tremble": shot["tremble"]} if "tremble" in shot else {})),
++                   **(_holds(c) if _holds(c) else _holds(shot)),
+                    **({"light": c["light"]} if "light" in c else ({"light": shot["light"]} if "light" in shot else {})),
+                    **({"hits": shot["hits"]} if isinstance(shot.get("hits"), list) else {})}
+             out.append(plan(sub, files, sheets_list))
+@@ -1354,7 +1401,6 @@ def plan(shot, files, sheets_list=None):
+             layers.append(lay)
+         elif "alive" in l:
+             inf = info(l["alive"]); moves = []
+-            if _tremble({"layers": [l]}) >= 0.5: moves.append({"kind": "pull", "at": _point(inf.get("chest")) or [.5, .5], "r": .3, "d": [.004, 0], "when": {"shake": 1.0}})
+             hf = _hair_field(inf.get("hair"))
+             layers.append(PS.living(pic(l["alive"]), near=l.get("near", .6), green=1 if ground(l["alive"]) == "green" else 0, magenta=1 if ground(l["alive"]) == "magenta" else 0,
+                                     hair={k: v for k, v in hf.items() if k != "kind"} if hf else None,
+@@ -1369,6 +1415,7 @@ def plan(shot, files, sheets_list=None):
+                                     hair={k: v for k, v in hf.items() if k != "kind"} if hf else None,
+                                     breath=_point(inf.get("chest")), eyes=inf.get("eyes") if isinstance(inf.get("eyes"), list) else [],
+                                     size=_size_num(l.get("size", "face")), shift=_at_xy(l.get("at", "centre")), moves=moves))
++            if l.get("speaks") and mouth: layers[-1]["speaks"] = list(mouth)      # the one movement that may repeat faster than once a second (paintshot._mouth_talks)
+         elif "thing" in l:
+             inf = info(l["thing"]); d = PATHS.get(l.get("path"), None); moves = []
+             if d: moves.append({"kind": "pull", "at": [.5, .5], "r": .3, "d": list(d), "when": {"t0": 0, "t1": float(shot.get("secs") or 0)}})
+@@ -1378,9 +1425,10 @@ def plan(shot, files, sheets_list=None):
+     if shot.get("camera") not in CAMERAS: raise ValueError(f"camera '{shot.get('camera')}' is not in the menu")
+     light = shot.get("light")
+     light_list = light if isinstance(light, list) else ([{"x0": .2, "x1": .8, "t0": 0, "t1": float(shot.get("secs") or 0), "w": .25, "top": [.5, 0.0], "col": [255, 240, 205], "k": .4}] if light else [])
++    held = _tremble(shot)
+     P = PS.film(layers, secs=float(shot.get("secs")), camera=json.loads(json.dumps(CAMERAS[shot["camera"]][1])), light=light_list,
+-                blink=shot.get("blink") if isinstance(shot.get("blink"), list) else ())
++                blink=shot.get("blink") if isinstance(shot.get("blink"), list) else (), held=held)
+     if isinstance(shot.get("hits"), list): P["hits"] = copy_layers(shot["hits"])
+     if isinstance(shot.get("t0"), (int, float)): P["t0"] = float(shot["t0"])
+-    PS.check(P)
++    PS.check(P, words=_texts(shot))
+     return P
+diff --git a/whatifs/paintshot.py b/whatifs/paintshot.py
+index e1e17bdb..e9dd2e8c 100644
+--- a/whatifs/paintshot.py
++++ b/whatifs/paintshot.py
+@@ -1,7 +1,7 @@
+ """ONE SMALL LIBRARY FOR EVERY PAINTED SHOT: place, living, poses and the pieces of the sky, all by the second t, joined to one plan. See docs/CURRENT/SYSTEM.md."""
+ # from whatifs.paintshot import *;  film([place("street.png"), piece("sky", ...), living("man.png", green=1, hair={...}, breath=[x, y], eyes=[...]), poses({...}, {...}), piece("hit", ...)], secs=3, camera={...}, light=[...], blink=[1.2])
+ # python -m whatifs.paintshot PLAN.json OUT_FOLDER [from to | n,n,n]
+-import sys
++import re, sys
+ from whatifs.paintlive import layer, main                                                                     # noqa: F401
+ from whatifs.skyfx import PIECES
+ 
+@@ -41,16 +41,133 @@ def view(t, layers=None, camera=None, look=None, soft=None, sparks=None, light=N
+     return {"t0": t, **{k: v for k, v in (("layers", layers), ("cam", camera), ("look", look), ("soft", soft), ("sparks", sparks), ("sweep", light), ("fine", fine)) if v is not None}}
+ 
+ 
+-def film(layers, secs, camera=None, light=(), blink=(), shut=None, rain=None, sparks=(), shade=None, w=1920, h=1080, fps=60, cuts=()):
++def film(layers, secs, camera=None, light=(), blink=(), shut=None, rain=None, sparks=(), shade=None, w=1920, h=1080, fps=60, cuts=(), held=0):
+     assert not cuts or cuts[0]["t0"] == 0 and all(a["t0"] < b["t0"] < secs for a, b in zip(cuts, cuts[1:])), "the first view starts at 0, the others follow in order"
+-    return {**({"cuts": list(cuts)} if cuts else {}), "w": w, "h": h, "fps": fps, "secs": secs, "layers": list(layers), "cam": camera or {"push": [1.02, 1.08]}, "sweep": list(light), "sparks": list(sparks), "shut": shut or blinks(blink), **({"rain": rain} if rain else {}), **({"shade": shade} if shade else {})}
+-
+-
+-def check(P):
+-    """Refuse a plan the reader cannot take, without drawing a frame: picture size and seconds, every layer a piece that exists, a picture, or at least two poses with a picture each, wave fields with the polygon that stands still, and a camera the reader knows."""
++    hd = float(held or 0)
++    return {**({"cuts": list(cuts)} if cuts else {}), "w": w, "h": h, "fps": fps, "secs": secs, "layers": list(layers), "cam": camera or {"push": [1.02, 1.08]}, "sweep": list(light), "sparks": list(sparks), "shut": shut or blinks(blink), **({"held": hd} if hd != 0 else {}), **({"rain": rain} if rain else {}), **({"shade": shade} if shade else {})}
++
++
++SHIVER = re.compile(r"\b(shiver(?:s|ed|ing)?|trembl(?:e|es|ed|ing)|cold|freezing|fever(?:ish)?|fear(?:ful)?|afraid|scared|terrified)\b", re.I)
++
++
++def _word_text(v):
++    if isinstance(v, str): return v
++    if isinstance(v, dict): return " ".join(_word_text(x) for x in v.values())
++    if isinstance(v, (list, tuple)): return " ".join(_word_text(x) for x in v)
++    return str(v) if v is not None and not isinstance(v, (int, float, bool)) else ""
++
++
++def _shows_being(L):
++    if not isinstance(L, dict) or "piece" in L: return False
++    if any(k in L for k in ("poses", "path", "alive", "face", "stride")): return True
++    if "pic" not in L: return False
++    if any(k in L for k in ("lids", "dots", "shift", "green", "magenta", "mask", "speaks")): return True
++    return "near" not in L
++
++
++def _layer_field_list(L):
++    out = []
++    if isinstance(L, dict):
++        for k in ("fields", "moves"):
++            if isinstance(L.get(k), list): out += [f for f in L[k] if isinstance(f, dict)]
++        for q in L.get("poses") or []:
++            if isinstance(q, dict):
++                for k in ("fields", "moves"):
++                    if isinstance(q.get(k), list): out += [f for f in q[k] if isinstance(f, dict)]
++    return out
++
++
++def _offence(f, L):
++    kind = str(f.get("kind") or "")
++    wh = f.get("when") if isinstance(f.get("when"), dict) else {}
++    if "shake" in wh and wh["shake"] not in (0, None, False): return "shake"
++    if "shake" in f and f["shake"] not in (0, None, False): return "shake"
++    if isinstance(L, dict) and L.get("shake") not in (0, None, False): return "shake"
++    if kind in ("pull", "turn"):
++        for src in (wh, f):
++            v = src.get("f")
++            if isinstance(v, (int, float)) and not isinstance(v, bool) and abs(float(v)) > 1.0 + 1e-9: return "fast"
++    return None
++
++
++def _duration(f):
++    for src in (f.get("when") if isinstance(f.get("when"), dict) else {}, f):
++        a, b = src.get("t0"), src.get("t1")
++        if isinstance(a, (int, float)) and isinstance(b, (int, float)) and not isinstance(a, bool) and not isinstance(b, bool) and b > a:
++            return float(b) - float(a)
++        h = src.get("hold")
++        if isinstance(h, (list, tuple)) and len(h) == 2 and all(isinstance(x, (int, float)) for x in h) and h[1] > h[0]:
++            return float(h[1]) - float(h[0])
++    for k in ("secs", "seconds", "duration", "s"):
++        v = f.get(k)
++        if isinstance(v, (int, float)) and not isinstance(v, bool) and v > 0: return float(v)
++    return None
++
++
++def _shoulders_only(f):
++    for k in ("part", "only", "where", "body"):
++        v = str(f.get(k) or "").strip().lower()
++        if "shoulder" in v: return True
++    if f.get("shoulders") is True: return True
++    poly = f.get("in")
++    if isinstance(poly, list) and len(poly) >= 3 and all(isinstance(p, (list, tuple)) and len(p) == 2 and all(isinstance(z, (int, float)) for z in p) for p in poly):
++        ys = [float(p[1]) for p in poly]
++        if min(ys) >= 0.12 and max(ys) <= 0.90 and max(ys) - min(ys) <= 0.45: return True
++    at = f.get("at"); r = f.get("r")
++    if isinstance(at, (list, tuple)) and len(at) == 2 and all(isinstance(x, (int, float)) for x in at):
++        if r is None: small = True
++        elif isinstance(r, (list, tuple)):
++            rr = [float(x) for x in r if isinstance(x, (int, float))]
++            small = (len(rr) >= 2 and rr[0] <= .35 and rr[1] <= .22) or (not rr)
++        else: small = float(r or .2) <= .24
++        if 0.22 <= float(at[1]) <= 0.68 and small: return True
++    return False
++
++
++def _mouth_talks(L, f):
++    """A speaking mouth is no shaking: the layer says where it speaks, and the pull is that point's, small."""
++    m = L.get("speaks"); r = f.get("r")
++    return (isinstance(m, (list, tuple)) and str(f.get("kind")) == "pull" and list(f.get("at") or []) == list(m)
++            and isinstance(r, (int, float)) and r <= .12 + 1e-9 and _offence(f, None) == "fast")
++
++
++def _motion_faults(layers, words=""):
++    bad = []
++    for L in layers or []:
++        if not isinstance(L, dict) or not _shows_being(L): continue
++        for f in _layer_field_list(L):
++            k = None if _mouth_talks(L, f) else _offence(f, None)
++            if k: bad.append((L, f, k))
++        if L.get("shake") not in (0, None, False): bad.append((L, None, "shake"))
++    if not bad: return []
++    text = _word_text(words)
++    if len(bad) == 1 and SHIVER.search(text):
++        L, f, kind = bad[0]
++        if f is not None and _shoulders_only(f):
++            d = _duration(f)
++            if d is not None and d <= 0.6 + 1e-9:
++                return []
++    if any(k == "shake" for _L, _f, k in bad):
++        return ["a being shakes on screen: no layer that shows a being may shake; a head, hand or body moves only from one painted pose to the next, and no turn or pull repeats faster than once a second (only in cold, fever or fear may the shoulders shiver, once, at most 0.6 s)"]
++    return ["a being's turn or pull repeats faster than once a second: a head, hand or body moves only from one painted pose to the next; no turn or pull on a being repeats faster than once a second (only in cold, fever or fear may the shoulders shiver, once, at most 0.6 s)"]
++
++
++def layer_motion_faults(layer, words=""):
++    return _motion_faults([layer], words)
++
++
++def _held_ok(d, what):
++    if isinstance(d, dict) and "held" in d:
++        v = d["held"]
++        if not isinstance(v, (int, float)) or isinstance(v, bool) or v < 0: raise ValueError(f"{what} held is no non-negative number of seconds")
++
++
++def check(P, words=""):
++    """Refuse a plan the reader cannot take, without drawing a frame: picture size and seconds, every layer a piece that exists, a picture, or at least two poses with a picture each, wave fields with the polygon that stands still, a camera the reader knows, a held breath that is no negative number, and no shaking or fast-repeating turn or pull on a being (unless the row's own words say he shivers, once, on the shoulders only, at most 0.6 s)."""
+     if not isinstance(P, dict): raise ValueError("the plan is not a table")
+     for k in ("w", "h", "fps", "secs"):
+         if not isinstance(P.get(k), (int, float)) or P[k] <= 0: raise ValueError(f"the plan's {k} is no positive number")
++    _held_ok(P, "the plan's")
+     layers = P.get("layers")
+     if not isinstance(layers, list) or not layers: raise ValueError("the plan has no layers")
+     def point(v, what):
+@@ -65,6 +182,7 @@ def check(P):
+         if "piece" in L:
+             if L["piece"] not in PIECES: raise ValueError(f"no piece {L['piece']}: {', '.join(PIECES)}")
+         elif "poses" in L:
++            _held_ok(L, "a poses layer's")
+             if not isinstance(L["poses"], list) or len(L["poses"]) < 2: raise ValueError("a poses layer needs at least two poses")
+             if len(L["poses"]) > 8: raise ValueError("a poses layer holds at most eight pictures")
+             for q in L["poses"]:
+@@ -74,6 +192,7 @@ def check(P):
+                 if "foot" in q: point(q["foot"], "a pose's foot")
+                 fields(q.get("fields", []))
+         elif "pic" in L:
++            _held_ok(L, "a picture layer's")
+             if not isinstance(L["pic"], str) or not L["pic"]: raise ValueError("a picture layer has no pic")
+             fields(L.get("fields", []))
+             if not isinstance(L.get("lids", []), list) or any(not isinstance(e, dict) or not all(k in e for k in ("up", "low", "skin")) for e in L.get("lids", [])): raise ValueError("a lid is not up, low and skin")
+@@ -87,6 +206,9 @@ def check(P):
+     if P.get("shut") is not None:
+         if not isinstance(P["shut"], list): raise ValueError("shut is no list")
+         for k in P["shut"]: point(k, "a shut key")
++    w = " ".join([_word_text(words)] + [_word_text(P.get(k)) for k in ("words", "say", "text", "row", "row_words")])
++    bad = _motion_faults(layers, w)
++    if bad: raise ValueError(bad[0])
+     return True
+ 
+ 
+diff --git a/whatifs/plain.py b/whatifs/plain.py
+index d1d8f158..7327805e 100644
+--- a/whatifs/plain.py
++++ b/whatifs/plain.py
+@@ -36,7 +36,7 @@ TABLE = {
+     "creative_review": (APPROVE, "Review {video}", "{labels}", FREE, "{default}"),
+     "floor_eye": (APPROVE, "Watch {video} before it posts", "{labels}", FREE, "{default}"),
+     "prepublic": (APPROVE, "{video}: one step before it goes public", "do the step it names, then tap Done", FREE, "{default}"),
+-    "end_screen": (APPROVE, "{video}: its end screen", "do the step it names, then tap Done", FREE, "{default}"),
++    "end_screen": (APPROVE, "{video}: its end screen", "do the steps it names, then tap {labels}", FREE, "{default}"),
+     "shorts_kept": (APPROVE, "A Short is kept back", "Post it sends it out; Keep it keeps it back", FREE, "it stays kept back"),
+     # money that will stop videos
+     "recharge": (MONEY, "A balance needs you", "recharge it on its own page", "what you add", "the work that needs it waits"),
+diff --git a/whatifs/poses.py b/whatifs/poses.py
+index a5680db0..3cdd68ba 100644
+--- a/whatifs/poses.py
++++ b/whatifs/poses.py
+@@ -8,6 +8,7 @@ import cv2, numpy as np
+ from whatifs import paintlive as PL
+ 
+ STEP = 1 / 240
++SETTLE_S, WIND_S = 0.25, 5 / 60
+ 
+ 
+ def centre(a): m = a / max(1e-6, a.sum()); return [float((m.sum(0) * np.arange(a.shape[1])).sum() / a.shape[1]), float((m.sum(1) * np.arange(a.shape[0])).sum() / a.shape[0])]
+@@ -23,7 +24,7 @@ class Acts:
+         self.L = L; self.w, self.h = w or h * 16 / 9, h; self.P = []; last = None
+         self.stride = L.get("stride") if isinstance(L.get("stride"), dict) else ({} if L.get("stride") is True or any(isinstance(q, dict) and q.get("stride") for q in L.get("poses") or []) else None)
+         for q in L["poses"]:
+-            q = {"t": 0, "take": .14, "wind": .14, "hop": 0, "lean": 1, "size": .7, "foot": [.5, .97], **(last and {"to": last["to"], "size": last["size"]} or {}), **q}; q["layer"] = PL.Layer({**q, "fit": q["size"] * h * 1.2, "fields": q.get("fields", []) + [{"kind": "late", **f} for f in q.get("late", [])]}, folder); self.P.append(q); last = q
++            q = {"t": 0, "take": .14, "wind": WIND_S, "hop": 0, "lean": 1, "size": .7, "foot": [.5, .97], **(last and {"to": last["to"], "size": last["size"]} or {}), **q}; q["layer"] = PL.Layer({**q, "fit": q["size"] * h * 1.2, "fields": q.get("fields", []) + [{"kind": "late", **f} for f in q.get("late", [])]}, folder); self.P.append(q); last = q
+         for a, b in zip(self.P, self.P[1:]):
+             d = np.array([(b["to"][0] - a["to"][0]) * self.w, (b["to"][1] - a["to"][1]) * h]); D = float(np.hypot(*d)); v = np.array(b.get("dir") or (d if D > 1 else [0, 1]), float); b["D"], b["v"] = D, v / np.hypot(*v); b["go"] = D > .02 * self.w
+         for q in self.P: L2 = q["layer"]; k = q["size"] * h / L2.h; m = np.array(q.get("mass") or centre(L2.a)); L2.mass = m; q["off"] = (m * [L2.w, L2.h] - np.array(q["foot"]) * [L2.w, L2.h]) * k * [-1 if q.get("flip") else 1, 1]; q["sum"] = q["off"] + [q["to"][0] * self.w, q["to"][1] * h]
+@@ -56,7 +57,10 @@ class Acts:
+         def far(b): return (min(.035 * W, .12 * b["D"] + .008 * W) * b["lean"]) if b["go"] else .010 * W * b["lean"]
+         def rest(b, t):
+             x = t - b["t"]
+-            return (0, 1) if x < 0 or "v" not in b or b.get("flow") and not b.get("land") else (2 * .85 * far(b) * b["v"][0] * math.exp(-7 * x) * math.cos(2 * math.pi * 2.6 * x), 1 - (.12 if b["go"] or b["hop"] else .06) * math.exp(-7.5 * x) * math.sin(2 * math.pi * 2.9 * x))
++            if x < 0 or x >= SETTLE_S or "v" not in b or b.get("flow") and not b.get("land"): return (0, 1)
++            env = 1 - (x / SETTLE_S) ** 4
++            return (2 * .85 * far(b) * b["v"][0] * math.exp(-7 * x) * math.cos(2 * math.pi * 2.6 * x) * env,
++                    1 - (.12 if b["go"] or b["hop"] else .06) * math.exp(-7.5 * x) * math.sin(2 * math.pi * 2.9 * x) * env)
+         for a, b in zip(self.P, self.P[1:]):
+             go = b["t"] - b["take"]
+             if b.get("flow"):
+diff --git a/whatifs/shortslab.py b/whatifs/shortslab.py
+index a6674023..3886de7f 100644
+--- a/whatifs/shortslab.py
++++ b/whatifs/shortslab.py
+@@ -104,7 +104,7 @@ def _done_sets(st, week_key):
+         status = str(r.get("status") or "").upper()
+         ans = str(r.get("answer") or "").upper()
+         ch = str(r.get("channel") or "").lower()
+-        answered = status == "ANSWERED" and ch not in ("self", "clock") and ans in ("LINKED", "DONE", "OK", "")
++        answered = status == "ANSWERED" and ch not in ("self", "clock") and (ans in ("LINKED", "DONE", "OK", "") or ans.startswith("NATIVETEST "))
+         if key.startswith("linkpack|hit|"):
+             hit_ids.add(key[len("linkpack|hit|"):])
+         elif key.startswith("end_screen|") and answered:
+diff --git a/whatifs/skyfx2.py b/whatifs/skyfx2.py
+index b7f35793..4f5f6542 100644
+--- a/whatifs/skyfx2.py
++++ b/whatifs/skyfx2.py
+@@ -10,8 +10,8 @@ def shifted(m, dx, dy): h, w = m.shape; return cv2.warpAffine(m, np.float32([[1,
+ 
+ def wave(im, q, t):
+     """A wall of water as high as the towers of a city. stop: at that second it stands, leans one breath farther, and from then on only trembles."""
+-    h, w = im.shape[:2]; X, Y = xy(im); hw = h / w; T = q.get("stop", 99); u = min(t, T) + .16 * out3((t - T) / .5) * (t > T); shake = 1 if t > T else 0; base = q.get("base", .86) * hw; tall = q.get("tall", .70) * hw * (.55 + .45 * out3(u / q.get("grow", 1.6))); C = [col(*c) for c in q.get("tones", [[74, 34, 8], [138, 84, 18], [196, 150, 52], [226, 206, 132]])]
+-    x1 = X + shake * (.0005 * np.sin(Y * 70 + 23 * t) + .0004 * np.sin(Y * 31 - 37 * t)); n = lambda s, a, b, e=2.2: look(noise(s, e), a, b)
++    h, w = im.shape[:2]; X, Y = xy(im); hw = h / w; T = q.get("stop", 99); u = min(t, T) + .16 * out3((t - T) / .5) * (t > T); base = q.get("base", .86) * hw; tall = q.get("tall", .70) * hw * (.55 + .45 * out3(u / q.get("grow", 1.6))); C = [col(*c) for c in q.get("tones", [[74, 34, 8], [138, 84, 18], [196, 150, 52], [226, 206, 132]])]
++    x1 = X; n = lambda s, a, b, e=2.2: look(noise(s, e), a, b)
+     crest = base - tall * (.90 + .20 * n(71, X * .55 + .06 * u, np.zeros_like(X) + .3) + .10 * np.sin(X * 4 + 1)); v = np.clip((Y - crest) / np.maximum(base - crest, .01), -.5, 1.2); body = sm((Y - crest) * w / 3) * (Y < base + .02)
+     flow = u * .55; side = (x1 - .5) * (.75 + .5 * np.clip(v, 0, 1)); a = n(72, side * 1.5 + .05 * n(73, side * 2, v * .6), v * .22 + flow * .4); b = n(74, side * 5, v * .30 + flow * .8, 2.0); st = a * .6 + b * .4
+     c = mix(C[2], C[0], sm((v - .16) / .62)[..., None]); c = lay(c, sm((st - .54) / .03) * (1 - .55 * sm(v)), mix(C[3], C[1], sm((v - .12) / .5)[..., None])); c = lay(c, sm((.36 - st) / .03) * .75, C[0] * .72); lace = np.abs(n(75, side * 3.2, v * .8 + flow, 1.9) - .5); c = lay(c, sm((.016 + .016 * (1 - v) - lace) / .008) * sm((.9 - v) / .4) * .85, C[3] * 1.05)
+@@ -20,7 +20,7 @@ def wave(im, q, t):
+     im = lay(im, body, c); im = lay(im, sm(1 - np.abs(Y - crest) * w / 3) * (Y < base) * .9, INK); im = glow(im, isf * body * sm((fl - .1) / .2), col(255, 236, 200), .012, .22)
+     mist = np.exp(-np.abs(Y - base) / .030) * (.55 + .7 * n(79, X * 1.5 + .03 * t, Y * 2 - .02 * t)); im = lay(im, np.clip(mist * q.get("mist", 1), 0, 1), col(250, 238, 214)); g = np.random.RandomState(8); o = np.zeros((h, w), np.uint8)
+     for i in range(int(q.get("drops", 150))):
+-        x0 = g.rand() * 1.1 - .05; p = (u * (.5 + .5 * g.rand()) + g.rand()) % 1; xi = int(np.clip(x0, 0, .999) * w); y0 = float(crest[0, xi]); x = x0 + (g.rand() - .5) * .10 * p; y = y0 + .02 - .10 * p * (.4 + g.rand()) + .13 * p * p + shake * .0005 * math.sin(31 * t + i); r = (.0009 + .0036 * g.rand() ** 3) * w; cv2.ellipse(o, (int(x * w * 16), int(y * w * 16)), (int(r * 16), int(r * (1 + (0 if shake else .8)) * 16)), 0, 0, 360, 255, -1, cv2.LINE_AA, 4)
++        x0 = g.rand() * 1.1 - .05; p = (u * (.5 + .5 * g.rand()) + g.rand()) % 1; xi = int(np.clip(x0, 0, .999) * w); y0 = float(crest[0, xi]); x = x0 + (g.rand() - .5) * .10 * p; y = y0 + .02 - .10 * p * (.4 + g.rand()) + .13 * p * p; r = (.0009 + .0036 * g.rand() ** 3) * w; cv2.ellipse(o, (int(x * w * 16), int(y * w * 16)), (int(r * 16), int(r * (1 + (0 if t > T else .8)) * 16)), 0, 0, 360, 255, -1, cv2.LINE_AA, 4)
+     m = o.astype(F) / 255; return lay(lay(im, np.clip(m - shifted(m, .0012, .0012), 0, 1) * .8, col(170, 110, 60)), np.minimum(m, shifted(m, .0009, .0009)), col(255, 250, 240))
+ 
+ 
+diff --git a/whatifs/skyfx3.py b/whatifs/skyfx3.py
+index d3031093..910a73dc 100644
+--- a/whatifs/skyfx3.py
++++ b/whatifs/skyfx3.py
+@@ -34,7 +34,7 @@ def ripple(im, q, t):
+         wide = .012 + q.get("wide", .15) * 1.5 * np.clip(al / D, 0, 1.2) ** .8; front = p * D - al; m = sm(front / .012) * (np.exp(-(np.maximum(front, 0) / .06) ** 2) + .45 * np.exp(-np.maximum(front, 0) / .22)) * np.exp(-(pr / wide) ** 4) * sm(al / .02) * late * (1 - torn) * q["wash"]; m = np.clip(m * contours(im), 0, 1).astype(F); im = glow(lay(im, m * .95, mix(L, W, .35)), m, L, .006, .8)
+     if one:                                                                                                    # broad soft folds of light that stand in the water behind the ring; what lies under them is moved by two or three points and stays there
+         f1, f2 = look(noise(111, 2.6), al * 1.5, pr * .8), look(noise(112, 2.4), al * 2.6 + .4, pr * 1.4); on = np.clip(wake, 0, 1) * late * (1 - torn); fold = sm((f1 - .50) / .06) * on; im = cv2.remap(im.astype(F), ((X + (f1 - .5) * .007 * on) * w - .5).astype(F), ((Y + (f2 - .5) * .007 * on) * w - .5).astype(F), cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT); im = im + ((.10 + .20 * fold) * on)[..., None] * L; im = lay(im, (sm((np.abs(f1 - .5) - .02) / -.010) * on * .30).astype(F), mix(L, W, .5))
+-    amp = q.get("k", 1) * late * (1 - .5 * torn) * (.35 if one else 1); a = cv2.GaussianBlur(b.astype(F), (0, 0), .004 * w) * .011 * amp; tr = np.exp(-np.maximum(s, 0) / .32) * (s > 0) * cone * .0019 * amp; jx, jy = tr * np.sin(96 * t + 7 * n + 40 * Y), tr * np.sin(83 * t + 8 * n + 34 * X + 1); im = cv2.remap(im.astype(F), ((X + fx * a + jx) * w - .5).astype(F), ((Y + fy * a + jy) * w - .5).astype(F), cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT)
++    amp = q.get("k", 1) * late * (1 - .5 * torn) * (.35 if one else 1); a = cv2.GaussianBlur(b.astype(F), (0, 0), .004 * w) * .011 * amp; im = cv2.remap(im.astype(F), ((X + fx * a) * w - .5).astype(F), ((Y + fy * a) * w - .5).astype(F), cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT)
+     hold = sm((fine - 1.15 * torn + .12) / .05) if torn else 1.0; m1, m2 = sm((b - .30) / .10) * hold * late, sm((b - q.get("core", .78)) / .10) * hold * late; ink = np.clip(cv2.GaussianBlur(m1.astype(F), (0, 0), .0016 * w) * 2.4, 0, 1); im = im + (wake * late * (1 - torn) * .30)[..., None] * L; im = lay(im, ink * .55, L * .42 if "col" in q else col(8, 46, 112)); im = lay(im, m1 * .92, L); im = lay(im, m2, W); im = glow(im, m1, L, .012, .85); return glow(im, m1, col(20, 110, 210), .05, .7)
+ 
+ 
+diff --git a/whatifs/skyfx4.py b/whatifs/skyfx4.py
+index 6d5f9f4e..47c690f2 100644
+--- a/whatifs/skyfx4.py
++++ b/whatifs/skyfx4.py
+@@ -45,7 +45,7 @@ def saw(im, q, t):
+     def band(wide, off=0.0): up, lo = edge(-1, wide, off), edge(1, wide, off + .37); x, y, z, vx, vy = at(s1); return np.array(up + [(x + vx * z * .9 * wide, y + vy * z * .9 * wide)] + lo[::-1]) * w
+     P = band(1.0); X, Y = xy(im)
+     if len(P) < 5: return im
+-    m = shaped(w, h, [P]); zf = at(s1)[2]; sh = np.array([0, .20]); fat = cv2.dilate(m, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * max(1, round(.0022 * w)) + 1,) * 2)); halo = cv2.GaussianBlur(cv2.resize(m, (w // 4, h // 4)), (0, 0), max(1, .010 * w)); halo = cv2.resize(halo, (w, h)); n = look(noise(161, 1.8), X * 2.0 + .3 * t, Y * 2.0); k = .006 * halo; im = cv2.remap(im.astype(F), ((X + k * np.sin(60 * t + 30 * n)) * w - .5).astype(F), ((Y + k * np.cos(53 * t + 33 * n)) * w - .5).astype(F), cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT)
++    m = shaped(w, h, [P]); zf = at(s1)[2]; sh = np.array([0, .20]); fat = cv2.dilate(m, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * max(1, round(.0022 * w)) + 1,) * 2)); halo = cv2.GaussianBlur(cv2.resize(m, (w // 4, h // 4)), (0, 0), max(1, .010 * w)); halo = cv2.resize(halo, (w, h)); im = im.astype(F)
+     im = im * (1 - .40 * halo)[..., None] if black else glow(im, m, col(255, 240, 225), .02, .55); low = shaped(w, h, [P + np.array([0, max(1.0, .20 * zf * w * .25)])]); im = lay(im, np.maximum(cv2.dilate(low, np.ones((3, 3))), 0), ink if not black else rim * .55); im = lay(im, low, dark); im = lay(im, fat, rim); im = lay(im, m, body)
+     for i, (wd, o, c) in enumerate(((.62, .30, dark), (.30, .62, body if not black else col(96, 60, 66)))): Q = band(wd, o); im = lay(im, shaped(w, h, [Q]) * m * (.85 if i == 0 else .9), c)
+     if q.get("pics"):
+diff --git a/whatifs/skyfx5.py b/whatifs/skyfx5.py
+index a3414c8e..22429bb8 100644
+--- a/whatifs/skyfx5.py
++++ b/whatifs/skyfx5.py
+@@ -66,7 +66,7 @@ def roar(im, q, t):
+     for k in ks:
+         s = np.interp(c1 - k, cum, S); i = s / long * (N - 1); c = np.array([np.interp(i, range(N), C[:, 0]), np.interp(i, range(N), C[:, 1])]); z = float(np.interp(i, range(N), Z)) * (1 if k else 1.08); R.append((k, z, *row(c, z, D[int(i)], q.get("lean", .30), seed + 13 * k, t, 1.0)))
+     if not R: return im
+-    whole = shaped(w, h, [np.array(o) * w for _k, _z, _T, o, _B in R]); n = look(noise(173, 1.8), X * 2.2, Y * 2.2 - .5 * t); n2 = look(noise(174, 1.6), X * 1.1 + .9 * t, Y * 5.5 + .2 * t); soft = cv2.GaussianBlur(whole, (0, 0), .006 * w); m = .0062 * soft; im = cv2.remap(im, ((X + m * np.sin(70 * t + 34 * n)) * w - .5).astype(F), ((Y + m * np.cos(61 * t + 38 * n)) * w - .5).astype(F), cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT)
++    whole = shaped(w, h, [np.array(o) * w for _k, _z, _T, o, _B in R]); n = look(noise(173, 1.8), X * 2.2, Y * 2.2 - .5 * t); n2 = look(noise(174, 1.6), X * 1.1 + .9 * t, Y * 5.5 + .2 * t)
+     for k, z, T, o, B in R:
+         air = (1 - .55 * k / max(1, q.get("rows", 9))) * fade; body, lit, dark, ink = (shaped(w, h, [np.array(p) * w for p in P]) for P in ([o], [x[0] for x in T], [x[1] for x in T], [x[2] for x in T])); u = (np.interp(X[0], B[:, 0], B[:, 1]).astype(F)[None] - Y) / z; up = sm(u / .95 + .32 * (n - .5) - .02); tear = sm((.8 * n + 1.5 * u - .50) / .10); thinned = sm((.9 * n + .55 * n2 + .55 * u - .62) / .06)
+         im = lay(im, body * .30 * air * sm(1.6 * u + .5 * n - .30), col(236, 214, 184)); im = lay(im, dark * tear * thinned * (.35 + .5 * up) * air, ICE); im = lay(im, lit * tear * (.55 + .45 * up) * air, SNOW); im = lay(im, ink * tear * air, INK)
+diff --git a/whatifs/storypics.py b/whatifs/storypics.py
+index 19781757..a5234bbe 100644
+--- a/whatifs/storypics.py
++++ b/whatifs/storypics.py
+@@ -3,7 +3,7 @@
+ # shots with people from their sheets, Cosmos3 every clip), then the stand-ins (Google's picture maker, HeyGen's clip) for what the machines did not bring home whole. A shot has two tries with each of them; one or
+ # two whose fault stays go on from the shot before them (SPARED), more hold the film. The code moves only a picture without a person: a little camera and light, nobody is ever bent, painted on or pasted.
+ from __future__ import annotations
+-import base64, hashlib, io, itertools, json, math, os, re, shutil, threading, zlib
++import base64, hashlib, io, json, math, os, re, shutil, threading, zlib
+ from concurrent.futures import ThreadPoolExecutor
+ from whatifs.core import DISK_FULL, S, cost, cost_mark, disk_full, iso, log, scrub
+ from whatifs import storycover as COVER, storyshort as ST
+@@ -425,7 +425,7 @@ class StandIn:
+     PICTURE = "pic_google"          # a set's wide film buys wide ones (setfilm)
+     def __init__(self, ep, wd):
+         from whatifs import filmmodels as FMD
+-        self.ep, self.wd, self.no, self.bought, self.order = ep, wd, itertools.count(1), [], FMD.clip_order(self.CLIPS)      # JOB 66 part 3: a maker that answered 'gone' is not asked
++        self.ep, self.wd, self.no, self.bought, self.order = ep, wd, {}, [], FMD.clip_order(self.CLIPS)      # JOB 66 part 3: a maker that answered 'gone' is not asked
+         if not self.order and not _FREE.get(ep): FMD.both_gone(); raise Held("no clip maker is there: both answered that their model is gone, so no picture is bought for a film that cannot be finished")      # JOB 66 part 4: nothing paid before its clips can be made; a free machine's film goes on
+ 
+     def _let(self):
+@@ -459,7 +459,8 @@ class StandIn:
+         from whatifs import looks as LK, outbook as OB, samplekinds as SK, sellers as SL
+         if (ext, kind, key) in _count(self.ep)["gone"]: return None      # its answer was lost once: it may be billed, so it is not ordered a second time in this run (_all asked no money for it)
+         if p is None: log(f"Short {self.ep}: no second {'picture' if ext == 'png' else 'clip'} is bought for {key}: the film has used what a bought film may cost", "WARN", self.ep); return None
+-        n = next(self.no); path = os.path.join(self.wd, f"bought_{key}_{n}.{ext}"); kept = []
++        with _LOCK: n = self.no[key] = self.no.get(key, 0) + 1
++        path = os.path.join(self.wd, f"bought_{key}_{n}.{ext}"); kept = []
+         def home(data=None):
+             if data is not None:
+                 with open(path, "wb") as f: f.write(data)
+diff --git a/whatifs/storytake.py b/whatifs/storytake.py
+index b105ee4d..ae0c1cb0 100644
+--- a/whatifs/storytake.py
++++ b/whatifs/storytake.py
+@@ -89,7 +89,7 @@ def taken(x, clip, pic, out, secs, end=0.0, k=1, ep=None):
+         if flat: two = out[:-4] + "_flat.png"; _run("-i", tmp, "-vf", ",".join(flat), "-frames:v", "1", two); os.replace(two, tmp)
+         v = x.get("seen")      # it was found already, in the picture as it was drawn (views)
+         if v and x.get("flip"): v = {"at": [1 - v["at"][0], v["at"][1]], "zoom": v["zoom"]}
+-        return LAY.film({"view": moves(x.get("camera"), v or view(tmp, x.get("near"), ep), secs), "pieces": []}, tmp, secs + 0.1, secs + 0.1, out)
++        return LAY.film({"view": moves(x.get("move") or x.get("camera"), v or view(tmp, x.get("near"), ep), secs), "pieces": []}, tmp, secs + 0.1, secs + 0.1, out)
+     had = length(clip); t0 = begins(take, secs, had, end); part = out[:-4] + "_part.mp4"
+     if x.get("near"):
+         v = view(_frame(clip, t0 + 0.1, tmp), x["near"], ep); z = v["zoom"]; cx, cy = (min(max(c, 0.5 / z), 1 - 0.5 / z) - 0.5 / z for c in v["at"]); flat = [f"crop=2*trunc(iw/{z}/2):2*trunc(ih/{z}/2):iw*{cx:.4f}:ih*{cy:.4f}", f"scale={LAY.W}:{LAY.H}:flags=lanczos", *flat]
