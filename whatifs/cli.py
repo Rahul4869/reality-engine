@@ -192,7 +192,8 @@ def main():
     try: own = float(fig)      # the trial film the pipeline invents itself, with the figure he said for it (shorts2.run)
     except ValueError: own = -1.0
     import time; os.environ.setdefault("WI_JOB_T0", str(time.time()))      # row 19 (23 Dec 2026): when this job began (topicroad.first_proof asks how much of its hour is left)
-    if cmd not in ("setup", "demo", "restore"):
+    from whatifs import core as _C
+    if cmd not in ("setup", "demo", "restore") and not (cmd == "rehearsal" and _C.FAKE):      # the free rehearsal begins on an empty Sheet and sets it up itself
         from whatifs import caretaker as _CTK; _CTK.guard_settings()
     from whatifs import cellmoves as CELLS; CELLS.first_job(cmd)      # the open rows, row 15 (23 Dec 2026): the new settings of a Merge reach his Sheet before the first job works with them, paused or not
     from whatifs import unwatched as UNW; UNW.check_spend(cmd)      # BOARD row 18 (24 Dec 2026): a Sheet restored from a backup never makes the month's spent money look unspent
