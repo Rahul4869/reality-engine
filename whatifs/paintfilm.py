@@ -1749,6 +1749,8 @@ def fetch_fields(script, wd, p=None):
                     pass
                 if os.path.isfile(dest):
                     break
+    from whatifs import paintalive as PA
+    PA.fetch(script, wd, p)      # RULES 81: and what moves in it
     return fields
 
 
@@ -1773,6 +1775,8 @@ def film(p, script, v, wd, share=None, store=True, kept=None):
     parts = out + ".scenes"
     os.makedirs(parts, exist_ok=True)
     LAST.update(drawn=[], kept=[], notes=[])
+    from whatifs import paintalive as PA
+    PA.again(p, script, wd)      # RULES 81: a mended shot moves like the others
     segs, names = segments(script, v), files(script, v)
     if not segs:
         raise RuntimeError("no painted segments to draw: the painted plan is empty")

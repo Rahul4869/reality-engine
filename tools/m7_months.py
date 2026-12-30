@@ -1,5 +1,5 @@
 """Job M7: tools/livesim.py lived from 30 December 2026 to 1 April 2027 as lives A, B and C (python tools/m7_months.py A <folder>; M7_SCENE=1, M7_END, M7_BUDGET_S, which needs dill). No network, no key. See docs/CURRENT/SYSTEM.md."""
-import collections, copy, heapq, json, os, sys
+import collections, copy, heapq, json, os, re, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.dirname(HERE))
 from tools import livesim as L
@@ -41,6 +41,20 @@ def troubles_c():
             dict(name="the Claude balance is empty from 20 January", day=day(19), days=7, hour=0, make=False, set={"anthropic": "credit"})]
 
 
+def listed(life):
+    """The practice world holds no list of the Claude orders: an order whose number was never heard (a tenth one fails) could not be looked for, so the film waited three days and was given up. The list, as the seller gives it."""
+    import datetime as dt
+    from tools import livesim_world as W
+    real_handle = life.world.handle
+    def handle(t, job, method, url, headers, body, hint):
+        if method == "GET" and url.split("?")[0].endswith("api.anthropic.com/v1/messages/batches"):
+            data = [{"id": k, "created_at": dt.datetime.fromtimestamp(v["at"], dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "processing_status": "ended",
+                     "results_url": f"https://api.anthropic.com/v1/messages/batches/{k}/results"} for k, v in sorted(life.world.batches.items(), key=lambda x: -x[1]["at"])]
+            return W.js({"data": data, "has_more": False})
+        return real_handle(t, job, method, url, headers, body, hint)
+    life.world.handle = handle
+
+
 def rough(life):
     """Life c's two steady troubles: every tenth order at a seller fails; one job in fifteen is killed in the middle."""
     from tools import livesim_world as W
@@ -62,21 +76,83 @@ def rough(life):
     life.strike = strike
 
 
+# ------------------------------------------------------------------ the told road (T1, 29 Dec 2026): the story as prose, one listener, and a paper that only divides its words
+WHO = ("the man", "Nina", "a tall neighbour", "the old clerk", "a young baker", "the ferry girl", "a quiet porter", "the night guard")
+DOES = ("carries", "lifts", "hides", "opens", "follows", "paints", "pushes", "counts", "ties", "turns", "borrows", "polishes", "measures", "holds up")
+WHAT = ("the lamp", "a long bridge", "the town clock", "a tall ladder", "the small drum", "a blue boat", "the garden gate", "a paper kite", "the brass bell", "a coil of rope", "the green door", "a stack of maps")
+WHERE = ("by the harbour", "under the stairs", "across the yard", "behind the mill", "on the flat roof", "at the ferry", "near the orchard", "inside the tower", "along the canal", "past the market")
+THEN = ("and the {t} answers at once", "but the {t} will not stop", "so the whole street wakes up", "and nobody dares to laugh", "while the {t} glows like morning", "until every window swings wide",
+        "and a hundred people turn around", "just as the {t} begins to sing", "because one word was not true", "and the river runs the other way")
+
+
+def thing_of(idea):
+    """The thing this film is about: the word after "Every" in its title, else the word the practice paper takes."""
+    from tools import livesim_long as LL
+    after = str((idea or {}).get("title") or "").split(" Every ")
+    return after[1].split()[0].lower().strip("?!.,") if len(after) > 1 else LL._tag((idea or {}).get("title"))
+
+
+def told_story(idea):
+    """A made-up telling of about 1,550 words, another for every film: 150 sentences, one for each line of the practice paper (a figure's lines are quoted)."""
+    import hashlib, random
+    t = thing_of(idea); r = random.Random(hashlib.sha256(f"{(idea or {}).get('title')}|{(idea or {}).get('wish')}".encode()).hexdigest()); out, n = [], 0
+    for i in range(150):
+        s = f"{r.choice(('Then', 'Now', 'Soon', 'Next', 'So', 'Later', 'Still', 'Again'))} {r.choice(WHO)} {r.choice(DOES)} {r.choice(WHAT)} {r.choice(WHERE)}"
+        if n + len(s.split()) + 3 < (i + 1) * 9.4: s += ", " + r.choice(THEN).format(t=t)
+        s += "..." if i % 37 == 20 else "."
+        if i == 0: s = f"What if a {t} could answer every word you say {r.choice(WHERE)}?"
+        elif i == 61: s = f"Will the {t} ever fall silent {r.choice(WHERE)}, asks {r.choice(WHO[1:])}?"
+        elif i == 148: s = f"At last {r.choice(WHO)} sets the {t} down {r.choice(WHERE)}, and the house is quiet."
+        elif i == 149: s = f"Would you keep the {t}, or {r.choice(WHAT)} {r.choice(WHERE)}?"
+        elif i % 10 in (2, 7): s = '"' + s + '"'
+        n += len(s.split()); out.append(s)
+    return " ".join(out)
+
+
+def divided(words, part):
+    """The paper's answer for one act of a told film: a line a sentence, its words untouched, its marks those of the practice paper's line at that place (the act's last two keep the last two's)."""
+    from whatifs import telling as TL
+    said = TL._sentences(words); n = len(said); out = []
+    for k, s in enumerate(said):
+        src = part[k - n] if k >= n - 2 else part[min(k, len(part) - 3)]
+        out.append(dict(src, say=s.replace('"', ""), seen=" ".join(s.replace('"', "").split()[:30])))
+    return out
+
+
+def practice(base):
+    """The practice writer of livesim_long, with the answers to the steps added after it was written."""
+    class Now(base):
+        def __call__(self, role, prompt, **kw):
+            got = super().__call__(role, prompt, **kw); step = str(kw.get("step"))
+            if step == "guess":      # the two strangers guess the ending of the plot, and are wrong
+                return {"right": [False, False]} if "THE REAL LAST SCENES" in str(prompt) else {"guess": f"the {thing_of(self.idea)} falls silent", "sure": 30}
+            if step == "telling": return {"telling": told_story(self.idea)}
+            if step == "telling_reader":      # one film in three: its listener names one place, which is told anew
+                said = [x for x in told_story(self.idea).split(". ") if x.startswith(("Then", "Now", "Soon", "Next"))]
+                import hashlib
+                stop = said[20] + "." if hashlib.sha256(str(self.idea.get("title")).encode()).digest()[0] % 3 == 0 and len(said) > 20 else ""
+                return {"stop": stop, "why": "nothing new happens there" if stop else "", "know": "what happens next", "clear": True, "stay": True}
+            if step == "telling_mend":
+                old = re.search(r"wanted to stop at: (.*)", str(prompt)); old = old.group(1).strip() if old else ""
+                return {"old": old or "Then", "new": f"{old.rstrip('.')}, and the {thing_of(self.idea)} rings once." if old else "Then"}
+            words = re.search(r"THE WORDS OF THIS ACT\n(.*?)\n\nDivide exactly these words\.", str(prompt), re.S)
+            if step == "words" and words and got:
+                a = int(re.search(r"act (\d) of 3", str(kw.get("system"))).group(1)) - 1
+                lines = divided(words.group(1), self.lines[50 * a:50 * (a + 1)]); n = len(lines)
+                return {"lines": lines, "chapters": [dict(c, line=j * n // 4) for j, c in enumerate(got["chapters"])]}
+            if str(kw.get("step")) == "words" and got:      # two films never say the same words: the thing of the title stands for the window, or the release rule rightly holds the second film's Short
+                thing = (str(self.idea.get("title") or "").split(" Every ") + ["window"])[1].split()[0].lower(); got = dict(got, lines=[dict(x, say=x["say"].replace("window", thing)) for x in got["lines"]])
+            if str(kw.get("step")) == "reshoot" and got: got = dict(got, rows=got["rows"][:20])      # a real mend holds the few refused rows, not all 300 (the reply was cut and paid for five times)
+            if str(kw.get("step")).startswith("strangers") and got: got = dict(got, pulse=[9] * 40, want=list(range(1, 30)), nonsense=[], him=[1, 2, 3], aura=[])
+            return got
+    return Now
+
+
 def writer():
-    """The practice writer of livesim_long answers the steps added after it was written."""
+    """The practice writer of every job answers as practice() says."""
     from tools import livesim_long as LL
     real = LL._answers
-    def answers():
-        base = real()
-        class Now(base):
-            def __call__(self, role, prompt, **kw):
-                got = super().__call__(role, prompt, **kw)
-                if str(kw.get("step")) == "words" and got:      # two films never say the same words: the thing of the title stands for the window, or the release rule rightly holds the second film's Short
-                    thing = (str(self.idea.get("title") or "").split(" Every ") + ["window"])[1].split()[0].lower(); got = dict(got, lines=[dict(x, say=x["say"].replace("window", thing)) for x in got["lines"]])
-                if str(kw.get("step")) == "reshoot" and got: got = dict(got, rows=got["rows"][:20])      # a real mend holds the few refused rows, not all 300 (the reply was cut and paid for five times)
-                if str(kw.get("step")).startswith("strangers") and got: got = dict(got, pulse=[9] * 40, want=list(range(1, 30)), nonsense=[], him=[1, 2, 3], aura=[])
-                return got
-        return Now
+    def answers(): return practice(real())
     LL._answers = answers
     real_install = LL.install
     def install(life, job, clock):
@@ -186,6 +262,43 @@ def take_up(name, path):
     return life
 
 
+def told_films(w):
+    """[(film id, words of its telling, words of its paper, lines, what the paper did to the words)] from each film's own record: the script kept in the Drive ({} of it = written the old way, 0 words)."""
+    import io, zipfile
+    from whatifs import telling as TL
+    out = {}
+    for x in w.drive.values():
+        name = str(x.get("name") or "")
+        if not name.endswith("_script.zip") or not x.get("data"): continue
+        with zipfile.ZipFile(io.BytesIO(x["data"])) as z: d = json.loads(z.read("script.json"))
+        told = str((d.get("paper") or {}).get("telling") or ""); lines = d.get("lines") or []
+        out[name[:-len("_script.zip")]] = (len(told.split()), sum(len(str(l.get("say") or "").split()) for l in lines), len(lines), len(TL.faults(told, lines)) if told else -1)
+    return out
+
+
+def report(life):
+    """What the life did, in lines to be read: the told road, the films, the Shorts, the money, the holds, the cards."""
+    w = life.world; day = lambda t: L.clock_of(t) if isinstance(t, (int, float)) else str(t)
+    for k, v in told_films(w).items(): print(f"TOLD {k}: telling {v[0]} words, paper {v[1]} words in {v[2]} lines, words lost or added: {v[3]}")
+    cost = w.rows("Cost_Log"); per = collections.defaultdict(float); month = collections.defaultdict(float)
+    for r in cost:
+        inr = float(r.get("inr") or 0); per[str(r.get("episode_id"))] += inr; month[str(r.get("ts"))[:7]] += inr
+    for r in w.rows("Specials"):
+        print(f"ROW {r.get('ts', '')[:10]} {r.get('id')} kind={r.get('kind')} format={r.get('format')} sec={r.get('sec')} status={str(r.get('status'))[:90]!r} yt={'yes' if r.get('yt_id') else 'no'} Rs={per.get(str(r.get('id')), 0):.0f}")
+    for v in sorted((v for v in w.videos.values() if v.get("public_at")), key=lambda v: str(v["public_at"])):
+        print(f"PUBLIC {'LONG' if float(v.get('sec') or 0) > 180 else 'SHORT'} {day(v['public_at'])} {float(v.get('sec') or 0):.0f}s {v.get('film') or v['sha'][:8]}")
+    print("MONEY by month, Rs:", {k: round(v) for k, v in sorted(month.items())}, "| by id, Rs:", {k: round(v) for k, v in sorted(per.items(), key=lambda x: -x[1])[:24]})
+    bill = collections.defaultdict(float)
+    for b in w.bill: bill[b["who"]] += b["usd"]
+    print("BILL usd by seller:", {k: round(v, 2) for k, v in bill.items()})
+    ids = collections.Counter(r.get("cid") for r in cost if r.get("cid")); print("cost rows:", len(cost), "| same id twice:", sum(1 for n in ids.values() if n > 1))
+    for r in w.rows("Settings"):
+        if any(k in str(r.get("key")) for k in ("BUDGET", "FILM_MAX", "CEILING", "FLOOR")): print("STOP", r.get("key"), "=", r.get("value"))
+    for t, kind, txt in w.wa: print("CARD wa", day(t), str(txt).replace("\n", " ")[:220])
+    for t, subject, _body in w.mails: print("CARD mail", day(t), subject[:160])
+    print("SEEN", {k: (v if len(str(v)) < 300 else str(v)[:300]) for k, v in life.seen.items()})
+
+
 def main(argv):
     name, keep = argv[0], argv[1]; days = int(argv[2]) if len(argv) > 2 else DAYS; budget = float(os.environ.get("M7_BUDGET_S") or 0)
     if os.environ.get("PYTHONHASHSEED") != "0": os.environ["PYTHONHASHSEED"] = "0"; os.execv(sys.executable, [sys.executable, os.path.abspath(__file__)] + argv)
@@ -201,12 +314,13 @@ def main(argv):
             t0 = L.START + tr["day"] * 86400 + tr.get("hour", 0) * 3600; life.put(t0 + 60, life.trouble, tr, True)
             if tr.get("days"): life.put(t0 + 60 + int(tr["days"] * 86400), life.trouble, tr, False)
     if os.environ.get("M7_END"): life.end = L.at(os.environ["M7_END"])      # a replay of one month stops there
+    listed(life)
     if life.special.get("rough"): rough(life)
     over = lived(life, budget)
     if not over: keep_state(life)
     elif os.path.exists(ckpt): os.remove(ckpt)
     life.save(); print(f"{name}: {'over' if over else 'stopped to be taken up'} at {L.clock_of(life.t)}", flush=True)
-    if over: L.show(life)
+    if over: L.show(life); report(life)
 
 
 if __name__ == "__main__":

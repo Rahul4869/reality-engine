@@ -2240,7 +2240,7 @@ def _viewer(p, script, v, wd, measure=None, ask=None):
             back = got.get("back") or []
             if got.get("strongest") is not None and only is None: script["viewer_strongest"] = got["strongest"]
             if got.get("move"): p["move"] = got["move"]
-            if only is None and isinstance(got.get("strips"), dict): script["told"] = sorted(int(r) for r in (got["strips"].get("told") or {}) if isinstance(r, int) or str(r).isdigit())
+            if only is None and isinstance(got.get("strips"), dict) and got["strips"].get("told") is not None: script["told"] = sorted(int(r) for r in (got["strips"].get("told") or {}) if isinstance(r, int) or str(r).isdigit()); script["told_unasked"] = [int(r) for r in got["strips"].get("unasked") or []]
             if not bh_done and rnd < VW.rounds() and BH.on() and _beside_room(p, v["seconds"]):
                 bh_done = True
                 try:
@@ -3316,14 +3316,14 @@ def _file_asked():
 
 def own_paper(raw):
     """A paper of the desk as this road reads it: {"title", "lines", "paper"} and, where it is ready to be drawn, all the writer gives ("rows", "chapters" ...). Raises ValueError, which names the line and never says a word of it."""
-    quiet(raw)
+    quiet(raw); from whatifs import breath as BRE
     if not isinstance(raw, dict) or not isinstance(raw.get("lines"), list) or not raw["lines"]: raise ValueError("it has no lines")
     for n, l in enumerate(raw["lines"], 1):
         if not isinstance(l, dict) or not isinstance(l.get("say"), str) or not l["say"].strip(): raise ValueError(f"line {n} says nothing")
         if not isinstance(l.get("who") or "", str): raise ValueError(f"line {n}: who speaks is not a name")
         if silence(l) is not None: continue
         if re.search(r"[\[\]<>{}*_]|^\s*SILENCE", l["say"]): raise ValueError(f"line {n} holds a mark that would be spoken")
-        if (l.get("tone") or "") not in ("", *ST.TONES): raise ValueError(f"line {n}: its tone is none of ours")
+        if (l.get("tone") or "") not in ("", *ST.TONES) and not BRE.felt(l["tone"]): raise ValueError(f"line {n}: its tone is none of ours")
     from whatifs import storysound as SS
     paper = dict(raw.get("paper") or {}); people = [dict(x) for x in paper.get("people") or raw.get("people") or []]; keys = {n.lower(): k for k, n in {**SS.CAST, **CAST_MORE}.items() if k in KINDS}
     for x in people:      # a voice by its own name or by its place in the cast; one that is none of ours would be given another in silence

@@ -318,7 +318,8 @@ def _all_tell(rows, ks, script=None):
     told = (script or {}).get("told") if isinstance(script, dict) else None
     if told is not None:
         named = {int(r) for r in told if isinstance(r, int) or str(r).isdigit()}
-        return all(k in named for k in ks)
+        free = {int(r) for r in (script.get("told_unasked") or []) if isinstance(r, int)}
+        return any(k in named for k in ks) and all(k in named or k in free for k in ks)
     return all(MV.row_moves(rows[k]) for k in ks)
 
 
@@ -1051,7 +1052,7 @@ def units(script, voice, c):
 
 def painted_cut(script, voice, c, folder=None):
     """The upright painted views under the Short's own sound (pieces): each view cut to the seconds its sound covers; under "What if ..." the strongest shot stands, as in paper()."""
-    from whatifs import paintcut as PC, paintfilm as PF
+    from whatifs import paintalive as PA, paintcut as PC, paintfilm as PF
     painted = script.get("painted") or {}; shots = painted.get("shots") or []; plans = painted.get("plans"); fields = painted.get("fields") or {}
     ts = PF.shot_times(script, voice)
     if shots and all(isinstance(s, dict) and s.get("t0") is None and isinstance(s.get("start"), (int, float)) for s in shots):      # the older form of a shot's time
@@ -1066,7 +1067,7 @@ def painted_cut(script, voice, c, folder=None):
     cut = pieces(voice, c); a, b, _n = cut[-1]
     fps = PC.FPS; made = {}
     def up(k, n):
-        if k not in made: made[k] = PC.upright(plans, shots, fields, k, k + 1, folder=folder)
+        if k not in made: made[k] = PA.upright(PC.upright(plans, shots, fields, k, k + 1, folder=folder), script)      # RULES 81: and what moves in the wide film moves here
         return copy.deepcopy(made[k][min(n, len(made[k]) - 1)])
     def piece(v, x, length, mouth=True):
         P = up(v[2], v[3]); n = max(1, round(length * fps))

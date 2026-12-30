@@ -91,7 +91,7 @@ def test_one_thin_lock_at_the_top_does_not_cut_the_head_away(tmp_path):
 
 
 def test_a_close_up_with_a_thing_stands_on_the_lower_edge_of_the_phone(tmp_path):
-    """RULES 70: laid into the upper half beside a thing, a bust hung in the air; it stands on the picture's lower edge and the thing is above it, whether it lies still or falls in."""
+    """RULES 70: laid into the upper half beside a thing, a bust hung in the air; it stands on the picture's lower edge and the thing is above it. RULES 77: what falls is not laid above it: it comes down behind the face, as the composed view has it."""
     from PIL import Image
     from whatifs import paintcut as PC
     bust = np.zeros((500, 760, 4), np.uint8); bust[10:, 180:580] = (200, 150, 110, 255); Image.fromarray(bust, "RGBA").save(tmp_path / "cry.png")
@@ -102,11 +102,12 @@ def test_a_close_up_with_a_thing_stands_on_the_lower_edge_of_the_phone(tmp_path)
         if fall: thing = {"pic": fields["crate"]["pic"], "near": .6, "path": [[0.0, .5, -.4, .11, 0.0], [.5, .5, .6, .11, 0.0]], "pin": [.5, .5]}
         P0 = {"w": 1080, "h": 1920, "fps": 30, "secs": 1.6, "cam": {"push": [1.0, 1.0]}, "layers": [{"pic": fields["yard"]["pic"], "near": 0, "size": 1.0, "shift": [0, 0]}, thing, {"pic": fields["cry"]["pic"], "near": .8, "size": .4, "shift": [0, 0], "is_face": 1}]}
         shot = {"n": 1, "t0": 0.0, "secs": 1.6, "camera": "push", "layers": [{"place": "yard"}, {"thing": "crate", "path": "fall" if fall else "still", "from": [.5, .3], "to": [.5, .6]}, {"face": "cry"}]}
-        P = PC._apart(P0, shot, fields, str(tmp_path), {}); face = next(L for L in P["layers"] if L["pic"] == fields["cry"]["pic"]); f = max(1080 / 760, 1920 / 500) * face["size"]
+        P = PC._apart(P0, shot, fields, str(tmp_path), {})
+        if fall: assert P is None; continue
+        face = next(L for L in P["layers"] if L["pic"] == fields["cry"]["pic"]); f = max(1080 / 760, 1920 / 500) * face["size"]
         mid = 960 + face["shift"][1] * 1080; assert mid + 250 * f >= 1.05 * 1920 and 800 <= mid + (10 - 250) * f <= 960      # its cut edge below the picture, its hair whole
         what = next(L for L in P["layers"] if L["pic"] == fields["crate"]["pic"])
-        if fall: e = what["path"][-1]; assert what["path"][0][2] < 0 and e[2] * 1920 + 190 * e[3] * 1920 / 500 <= .46 * 1920 and 560 * e[3] * 1920 / 500 >= 600      # it falls in from above, lands over the face, and is large
-        else: g = max(1080 / 760, 1920 / 500) * what["size"]; assert 960 + what["shift"][1] * 1080 + 190 * g <= .46 * 1920
+        g = max(1080 / 760, 1920 / 500) * what["size"]; assert 960 + what["shift"][1] * 1080 + 190 * g <= .46 * 1920
 
 
 def test_breath_painted_over_the_ground_is_white_again():

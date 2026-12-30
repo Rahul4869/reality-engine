@@ -434,7 +434,7 @@ def strips_of(answer, given):
     given = list(given or [])
     if isinstance(answer, list) and len(answer) == 1: answer = answer[0]
     told, nothing, saw = {}, set(), {}
-    if not isinstance(answer, dict): return {"told": told, "nothing": list(given), "saw": saw}
+    if not isinstance(answer, dict): return {"told": None, "nothing": [], "saw": saw}      # an answer nobody can read is no answer (K35)
     for r in answer.get("nothing") or []:
         try: nothing.add(int(r))
         except (TypeError, ValueError): pass
@@ -481,7 +481,7 @@ def ask_strips(strips, ep, ask=None):
     try: return strips_of(ask(STRIP_SYSTEM, prompt, images, ep), given)
     except Exception as x:
         log(f"viewer: the strips were not looked at ({scrub(x)[:120]})", "WARN", ep)
-        return {"told": {}, "nothing": [], "saw": {}}
+        return {"told": None, "nothing": [], "saw": {}}      # not looked at is not "tells nothing": else no Short could be cut from the film (checker K35)
 
 
 def measure(path, script, clock, ep, ask=None, only=None, more=None):
@@ -511,6 +511,7 @@ def measure(path, script, clock, ep, ask=None, only=None, more=None):
     strips = [(i, [thumb_at(a), thumb_at((a + b) / 2), thumb_at(b - 1.0 / SAMPLE_FPS)])
               for a, b, i in intervals if b - a > 1.2 and thumbs and only is None]
     got_strips = ask_strips(strips, ep, ask=ask) if strips else {"told": {}, "nothing": [], "saw": {}}
+    if only is None: got_strips["unasked"] = sorted(i for a, b, i in intervals if b - a <= 1.2)      # too short to be asked about: it speaks neither for nor against a Short
     see = shown(len(thumbs))
     if only is not None: see = [i for i in see if row_at(secs[i]) in only]
     total = len(thumbs) / SAMPLE_FPS

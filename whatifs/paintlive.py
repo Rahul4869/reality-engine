@@ -164,7 +164,26 @@ class Layer:
         self.a = a = _edge_free(a); self.F = [self.field(f, i) for i, f in enumerate(L.get("fields", []))]; self.lids = [self.lid(e) for e in L.get("lids", [])]
         ys, xs = np.nonzero(a > 0); self.abox = (slice(int(ys.min()), int(ys.max()) + 1), slice(int(xs.min()), int(xs.max()) + 1)) if len(ys) else None   # where anything of this layer can show, in its own pixels
         self.aone = bool((a >= 1).all()); self.seen_static = not self.lids and not L.get("ember") and not L.get("gold")
-        self.dbound = self._dbound(); self._cache = None; self._fmap = None
+        self.dbound = self._dbound(); self._cache = None; self._fmap = None; self.film = None
+        if isinstance(L.get("film"), dict) and L["film"].get("pic"): self._comes_alive(L["film"], folder)
+
+    def _comes_alive(self, q, folder):
+        """RULES 81: the painting moves. q = {"pic": its clip, "t0": the second of the view it starts at, "skip": seconds of it already seen, "speed"}: the clip's pictures stand in the painting's place, the
+        camera, the beings laid in, the effects and the words stay as planned. A clip that cannot be read costs the movement, never the shot."""
+        cap = cv2.VideoCapture(os.path.join(folder, str(q["pic"]))); rate = cap.get(cv2.CAP_PROP_FPS) or 24.0; v = []
+        while True:
+            ok, f = cap.read()
+            if not ok: break
+            v.append(f)
+        cap.release()
+        if len(v) < 2: print(f"[WARN] the clip {q['pic']} could not be read: the painting stands still", flush=True); return
+        self.film = {"v": v, "rate": rate * float(q.get("speed") or 1), "t0": float(q.get("t0") or 0), "skip": float(q.get("skip") or 0), "at": -1}
+        self.h, self.w = v[0].shape[:2]; self.a = np.ones((self.h, self.w), np.float32); self.aone, self.F, self.lids = True, [], []; self.abox = (slice(0, self.h), slice(0, self.w)); self.dbound = 0.0; self.seen_static = True; self.turn_to(0.0)
+
+    def turn_to(self, t):
+        """The clip's picture of second t of its view: the last one stands when it is over."""
+        q = self.film; n = min(len(q["v"]) - 1, max(0, int((max(0.0, t - q["t0"]) * q["rate"]) + q["skip"] * q["rate"] + 1e-6)))
+        if n != q["at"]: q["at"] = n; self.rgb = q["v"][n].astype(np.float32); self._cache = None
 
     def _dbound(self):
         """A safe bound, in this painting's pixels, on how far its fields can move a point (the mouth may scale its pull by up to about one and a half: bounded twice)."""
@@ -683,6 +702,7 @@ def _paint_one(out, L, j, P, t, w, h, z, at, sl, shut):
     if isinstance(L, Split): return L.paint(out, t, w, h)
     near = L.L.get("near", 0); k = (1 + (z - 1) * (.45 + near)) * L.L.get("size", 1)
     if isinstance(L, Force): return L.paint(out, t, w, h, k, at, sl)
+    if getattr(L, "film", None): L.turn_to(t - (P.get("span") or [0])[0])
     _seat = getattr(L, "_seat", None); _off = sl * (near - .3) * w
     if getattr(L, "_live", None):
         from whatifs import paintseat as _PS

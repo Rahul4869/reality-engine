@@ -2117,7 +2117,8 @@ def _safe_clock_shot(group, rows, times, sheets_list, follows_order=False, act=F
     if face and fc: figure = figure[::-1]
     still = figure and all("poses" not in f(view) and "stride" not in f(view) for f in figure[:1])
     if n == 1 and len(figure) > 1 and still: n, view = 2, secs / 2      # RULES 25: the face comes inside the shot
-    bare = [{"piece": "dust", "at": [0.5, 0.85], "t0": 0.1}] if not figure else []
+    wet = re.search(r"\b(sea|ocean|waves?|water|river|lake|harbou?r|rain|storm)\b", grow_text.replace("_", " "), re.I)
+    bare = [{"piece": "drops" if wet else "embers", "at": [0.5, 0.7], "t0": 0.0}] if not figure else []      # K12: dust is taken out of a painted place, and a bare push over a still painting was left
     camera = "still" if used_stride else ("slide" if run_hit else "push")
     views = [{"layers": back + ([figure[k % len(figure)](view)] if figure else [dict(x) for x in bare]), "secs": round(view, 3), "camera": camera if k % 2 == 0 else "push"} for k in range(n)]
     layers = views[0]["layers"]
@@ -2625,6 +2626,37 @@ def _from_acting(shots_list, notes):
     return shots_list
 
 
+def nobody_vanishes(shots_list):
+    """RULES 78: two views of one shot in the same place, and in the second nobody stands: an emptied picture in the middle of a deed. Whoever was there is there, where his way ended; who left the picture is gone."""
+    acts = ("alive", "face", "poses", "thing", "carries", "force", "change")
+    for s in shots_list or []:
+        cuts = [q for q in (s.get("cuts") if isinstance(s, dict) else None) or [] if isinstance(q, dict)]
+        for q in list(cuts):      # under half a second nobody reads a picture in which nobody acts: an empty flash; its time goes to the view beside it
+            if len(cuts) > 1 and isinstance(q.get("secs"), (int, float)) and q["secs"] < .5 and not any(isinstance(l, dict) and any(k in l for k in acts) for l in q.get("layers") or []):
+                i = next(i for i, c in enumerate(cuts) if c is q); n = cuts[i + 1] if i + 1 < len(cuts) else cuts[i - 1]
+                if isinstance(n.get("secs"), (int, float)): n["secs"] = round(n["secs"] + q["secs"], 3); cuts.pop(i); s["cuts"] = cuts
+        if len(cuts) == 1 and s.get("cuts") is cuts:
+            for k in ("camera", "size", "look_at"): s.pop(k, None)
+            s.update({k: v for k, v in cuts[0].items() if k != "secs"}); s.pop("cuts")
+        for p, q in zip(cuts, cuts[1:]):
+            P, Q = ([l for l in v.get("layers") or [] if isinstance(l, dict)] for v in (p, q)); place = lambda L: next((l.get("place") for l in L if l.get("place")), None)
+            if not place(Q) or place(P) != place(Q) or any(k in l for l in Q for k in acts): continue
+            stay = []
+            for l in P:
+                if not any(k in l for k in ("alive", "face", "poses")): continue
+                l = copy_layers(l); to = l.get("to")
+                if isinstance(to, (list, tuple)) and len(to) == 2 and not (0 <= to[0] <= 1 and 0 <= to[1] <= 1.1): continue
+                if to: l["from"] = list(to)
+                if l.get("to_size") is not None: l["size"] = l["to_size"]
+                if isinstance(l.get("poses"), list) and l["poses"]:      # he keeps the last look he had
+                    last = lambda v: v[-1] if isinstance(v, list) and v and isinstance(v[0], list) else v
+                    l = {"alive": l["poses"][-1], **({"at": last(l["at"])} if isinstance(l.get("at"), list) else {}), **({"size": l["size"][-1] if isinstance(l["size"], list) else l["size"]} if "size" in l else {})}
+                for k in ("t0", "t1", "when"): l.pop(k, None)
+                stay.append(l)
+            i = next(i for i, l in enumerate(Q) if l.get("place")); q["layers"] = Q[:i + 1] + stay + Q[i + 1:]
+    return shots_list
+
+
 SILENCE_S = 0.45      # from so long a silence on, the voice has stepped back for a deed
 def into_silence(shots_list, times):
     """RULES 74: the blow of a shot lands in the silence its line leaves for it: under a word no blow is ever large. times = [(t0, t1)] of the lines."""
@@ -2660,7 +2692,7 @@ def shots(paper, sheets_list, purse=None, ask=None, book=None, clock=None, notes
         elif ask is not None and not callable(ask): purse, ask = ask, None
     if clock is not None:
         made = _from_acting(_shots_clock(paper, sheets_list, clock, purse, ask, book, notes, answers, only, stands), notes); T = _line_times(_paper_shots(paper), clock)
-        return into_silence(made, [tuple(t[:2]) for t in (T.values() if isinstance(T, dict) else T)])
+        return into_silence(nobody_vanishes(made), [tuple(t[:2]) for t in (T.values() if isinstance(T, dict) else T)])
     rows = _paper_shots(paper); purse = _purse(purse); ask = ask or CW._door
     system = shots_system(sheets_list, notes) + DIR.planner_note(rows); prompt = "THE SCRIPT SHOTS\n" + json.dumps(rows) + "\nTHE SHEETS\n" + json.dumps(sheets_list or []) + _misfit_note()
     money = _PaintPurse(purse)

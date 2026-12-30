@@ -400,6 +400,8 @@ def _cam(P, shot):
                 hits = P.get("hits") if isinstance(P.get("hits"), list) else v.get("hits")
                 fresh = _PP._make_cam(v, word, secs, start0, hits, W, H)
                 if tgt and word != "punch" and _PP._look_at_of(fresh) is None: fresh["look_at"] = list(tgt)
+                if word == "rise" and H > W and fresh.get("keys") and not any(isinstance(l, dict) and any(k in l for k in ("alive", "poses", "face", "thing", "stride", "carries", "force")) for l in v.get("layers") or []):
+                    fresh["keys"] = [[k[0], *_PP.PL.cam_clamp(float(k[1]), float(k[2]), min(float(k[3]), RISE_ALONE), 0, W, H)[:3], *k[4:]] for k in fresh["keys"]]      # RULES 79: the frame is already a third of the painting: risen through at 1.6 it showed a shoulder, not the crowd's faces
                 return fresh
             except Exception:
                 pass
@@ -1074,6 +1076,7 @@ def _lost(P, shot, fields, folder):
     return list(dict.fromkeys(out))
 
 
+RISE_ALONE = 1.12
 def _wide(pic):
     """How many points wide a picture stands at the frame's height, when that is more than the frame holds; else 0."""
     if not pic or not os.path.exists(pic): return 0.0
@@ -1099,6 +1102,9 @@ def _pan(P, shot, fields, folder, said=None):
                 t, at = _hit_time_point(h)
                 if t is not None and hit_t is None: hit_t = t - _num(shot.get("t0"), _num(shot.get("start"), 0.0)) if t > secs else t
                 if at and hit_at is None: hit_at = at
+            aim = _pt((shot or {}).get("look_at")) or _pt((said or {}).get("look_at"))
+            if one and not two and aim and abs(aim[0] - one[0]) * w > .5 * W:      # RULES 76: what the view was told to look at lies outside the narrow frame round the face (a joke whose point nobody saw): first that and what is beyond it, then the face
+                away = 1 if aim[0] > one[0] else -1; two = (aim[0] + away * .3 * W / w, aim[1])
             if one and (not two or abs(on_(one) - on_(two)) < .12): continue      # one face, or both fit: the picture stands round it (_place_set) and the camera moves
             if one:
                 a, b = on_(two), on_(one)
@@ -1391,6 +1397,7 @@ def _apart(P0, shot, fields, folder, ranks):
     L_, R_, TOP, MID, BOT = KEEP_L + 14, KEEP_R - 14, 100, 780 if ways else 900, 1500
     LOW = MID + 280 if ways else MID + 40      # what travels has a band of its own between them, so it covers nobody and nobody covers it
     bust = beings[0] if len(beings) == 1 and beings[0]["kind"] == "face" and beings[0]["info"]["bbox"][3] >= .9 * beings[0]["info"]["h"] and (things or ways) and not (things and ways) else None
+    if bust is not None and any(isinstance(d["plan"]["path"][0], (list, tuple)) and d["plan"]["path"][-1][2] - d["plan"]["path"][0][2] > .3 for d in ways): return None      # RULES 77: what falls down comes down behind the face, as the composed view has it; stopped above the head it hung in the air
     if bust is not None: MID, LOW = TOP - 20, int(.46 * H)      # RULES 70: a close-up that ends at the chest stands on the picture's lower edge, what it looks at is above it: laid into the upper half it hung in the air
     if bust is not None: members = things
     if bust is not None: regions = [(L_ + k * (R_ - L_) / max(1, len(things)), TOP, L_ + (k + 1) * (R_ - L_) / max(1, len(things)) - 12, LOW - 20) for k in range(len(things))]
@@ -1618,6 +1625,8 @@ def upright(plans, shots, fields, first, last, folder=None, dry=False):
     What still loses somebody says so in report(). dry = for counting only: no picture is made finer.
     """
     global _DRY
+    from whatifs import paintalive as PA
+    plans = PA.bared(plans)      # RULES 81: staged from its beings, not from a wide view that was made one picture
     fields = fields or {}; shots = [s if isinstance(s, dict) else {} for s in (shots or [])]
     cut_off = lambda made: (made[0].pop("bridge", None), made[-1].pop("bridge_out", None)) if made else None      # a Short neither opens nor ends half covered
     try: first = int(first)

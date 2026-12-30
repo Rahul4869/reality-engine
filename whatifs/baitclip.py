@@ -3,7 +3,7 @@ from __future__ import annotations
 import datetime as dt, json, os, shutil, subprocess, tempfile
 from PIL import Image, ImageDraw
 from whatifs.core import S, WORK, iso, log, now_utc, parse_iso, scrub, store
-from whatifs import drawn as DR, paintcut as PC, paintfilm as PF, release as REL, setfilm as SF, setplan as SPL, storyshort as ST
+from whatifs import drawn as DR, paintalive as PA, paintcut as PC, paintfilm as PF, release as REL, setfilm as SF, setplan as SPL, storyshort as ST
 KIND, SETTING = "baitclip", "BAIT_CLIP_ON"
 MIN_S, MAX_S, WANT_S, FREEZE_S, BREATH_S = 14.0, 22.0, 18.0, 0.6, 0.25
 SIZE, FILM_Y, FILM_H, CLAIM_BOTTOM, TEXT_W, MIN_GLYPH = (1080, 1920), 330, 1440, 320, 960, 78
@@ -118,7 +118,7 @@ def focus_windows(script, voice=None, t0=0.0, t1=None, default=.5):
     try: times = PF.shot_times(b, v)
     except Exception: times = []
     if not times: return [(lo, hi, float(default))]
-    shots, plans, fields = painted.get("shots") or [], painted.get("plans") or [], painted.get("fields") or {}; out = []
+    shots, plans, fields = painted.get("shots") or [], PA.bared(painted.get("plans")), painted.get("fields") or {}; out = []
     for i, (a, z) in enumerate((float(a), float(z)) for a, z in times):
         pl, sh_ = plans[i] if i < len(plans) else None, shots[i] if i < len(shots) else None; vs = [(a, z, pl, sh_)]
         if isinstance(pl, list) and pl:      # a shot of several views: each its own window

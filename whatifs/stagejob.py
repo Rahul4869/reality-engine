@@ -148,6 +148,8 @@ def scenes(p, script, v, wd, now=None):
     """The film's scenes with its written own scenes (script["own"]) laid in the stage folder, so every name and every drawing here matches the machines'; taken away after. A painted film's segments are joined by paintfilm (no stage folder, no rate chosen here: its script keeps its rate)."""
     from whatifs import paintfilm as PF
     if PF.is_painted(script):
+        from whatifs import paintalive as PA
+        PA.step(p, script, v, wd)      # RULES 81: its paintings come alive before the first of them is drawn
         return _scenes(p, script, v, wd, now)
     _rate(p, script, wd, script["rows"], v["clock"])
     with CG.laid_own(script):
