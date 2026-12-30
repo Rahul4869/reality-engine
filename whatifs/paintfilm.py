@@ -1109,7 +1109,8 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
                 short = "money: "
                 log(f"comic film {p['id']}: no room for {len(to_order)} painted sheets ({scrub(e)[:120]}): none is ordered", "WARN", p["id"])
                 to_order = []
-            for item_sh, trial, attempt, _fault in to_order:
+            for k_now, (item_sh, trial, attempt, _fault) in enumerate(to_order):
+                p["sheets_left"] = len(to_order) - k_now - 1 + len(held)      # what the finer painter must leave money for (paintbuy._fine_fits)
                 sid = str(item_sh.get("id") or "")
                 sh = by_sid.get(sid, item_sh)
                 bf = lambda s=sid: CF._sent(p, f"paint-{s}")
@@ -1159,6 +1160,7 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
             trial = with_reference(sh, dict(sh, text=PP.order(sh)))
             if trial is None:
                 continue
+            p["sheets_left"] = sum(1 for x in ordered if isinstance(x, dict) and x is not sh and not x.get("ready") and str(x.get("id") or "") not in lost)
             need = PB.sheet_inr()
             if sh.get("kind") in PB.FIGURE_KINDS or PP._is_moment(sh):
                 try:

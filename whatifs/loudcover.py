@@ -459,12 +459,33 @@ def _kept_rows(p):
     except Exception: return {}
 
 
+def _fine(p, slot, part, words, path, ref):
+    """This loud picture by the finer painter, out of the film's leftover; None = Google's road."""
+    from whatifs import paintbuy as PB
+    p["loud_buying"] = True      # the sum counts the pictures still planned after this one
+    try: return PB.fine(p, slot, part, words, path, [ref] if ref else [], cover=True)
+    finally: p.pop("loud_buying", None)
+
+
+def _kept(p, wd, n, idea, part, fname, path, fault=""):
+    """A bought loud picture kept at once and measured: its candidate."""
+    from whatifs import comicfilm as CF, setfilm as SF
+    try: SF._store(p, part, wd, [fname], {"key": n, "idea": idea, "fault": fault})
+    except Exception as e: log(f"loud cover {n} for {p.get('id')}: its picture was made but not kept ({scrub(e)[:120]})", "WARN", p.get("id"))
+    try: CF._back_in(p)
+    except Exception: pass
+    faults, facts = measure(path, idea=idea)
+    return {"n": n, "idea": idea, "path": path, "part": part, "faults": faults, "facts": facts}
+
+
 def _buy_one(p, script, wd, ref, n, idea, part, fname, fault="", skip_pays=False):
     """One loud picture bought through the sellers' door inside the film's purse and kept at once: (candidate or None, money stopped)."""
     from whatifs import comicfilm as CF, sellers as SL, setfilm as SF
     path = os.path.join(wd, fname)
     slot = f"{p.get('id') or ''}|loud|{part}"
     use_later = SL.pic_later_active(slot, p)
+    if not (use_later and SL.pic_known(slot)) and part not in (p.get("loud_paid") or []) and _fine(p, slot, part, order(idea, script, fault), path, ref):
+        p.setdefault("loud_paid", []).append(part); return _kept(p, wd, n, idea, part, fname, path, fault), False
     if not skip_pays and not (use_later and SL.pic_known(slot)):
         p["loud_buying"] = True      # its gate counts the pictures still planned after this one, not this one twice
         try:
@@ -495,12 +516,7 @@ def _buy_one(p, script, wd, ref, n, idea, part, fname, fault="", skip_pays=False
             try: CF._back_in(p)
             except Exception: pass
             return {"n": n, "idea": idea, "path": path, "part": part, "faults": [("seller", f"the picture maker gave no loud cover ({scrub(e)[:140]})")], "facts": {}}, False
-    try: SF._store(p, part, wd, [fname], {"key": n, "idea": idea, "fault": fault})
-    except Exception as e: log(f"loud cover {n} for {p.get('id')}: its picture was made but not kept ({scrub(e)[:120]})", "WARN", p.get("id"))
-    try: CF._back_in(p)
-    except Exception: pass
-    faults, facts = measure(path, idea=idea)
-    return {"n": n, "idea": idea, "path": path, "part": part, "faults": faults, "facts": facts}, False
+    return _kept(p, wd, n, idea, part, fname, path, fault), False
 
 
 def make(p, script, wd, ref=None):

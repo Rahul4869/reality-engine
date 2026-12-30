@@ -7,6 +7,9 @@ from whatifs.core import S, WORK, log, scrub
 KIND = "pic_google_wide2k"               # the seller kind a sheet is bought with by default (cell PAINT_SHEET_KIND; sellers / samplekinds)
 FALLBACK_KIND = "pic_google_wide"        # the 1K wide kind: the way back when the seller refuses the size
 SHEET_KINDS = ("figure", "faces", "place", "things", "move", "back", "force")
+FINE_KIND = "pic_gpt_wide"              # the finer painter of beings and thumbnails (cell PAINT_FINE_ON), paid out of the film's leftover
+FINE_COVERS = 2                          # so many fine thumbnails are kept free while the sheets are bought
+FINE_REF_PX, FINE_LEAVES_USD = 1024, 4.0      # a reference at most so long; so much of fal's balance stays for the voices (about five films)
 FIGURE_KINDS = ("figure", "faces", "move", "back")   # the kinds whose fields carry a figure to measure (body, stand, points, same being)
 LAYOUTS = {"row": (4, 1), "grid": (2, 2), "six": (3, 2)}   # (columns, rows) of a sheet's fields, by its "layout"
 REF_SENTENCE = "exactly this character, same face, armour or clothes, colours and proportions"
@@ -63,6 +66,72 @@ def field_name(fid, sheet, field):
     """A cut field's file name for ever: paint_<film>_<sheet>_<field>.png."""
     name = str(field.get("name") or "") if isinstance(field, dict) else str(field or "")
     return f"paint_{_slug(_ep(fid))}_{_slug(_sid(sheet))}_{_slug(name)}.png"
+
+
+def fine_inr():
+    """One picture of the finer painter at today's price, in rupees."""
+    from whatifs import sellers as SL
+    return float(SL.usd(FINE_KIND)) * S("USD_INR", float)
+
+
+def _small(path, folder):
+    """A reference picture at most FINE_REF_PX long, its copy in the film's own folder: a reference is billed by its size, and a face is known at that size."""
+    from PIL import Image
+    try:
+        with Image.open(path) as im:
+            if max(im.size) <= FINE_REF_PX: return path
+            im = im.convert("RGB"); im.thumbnail((FINE_REF_PX, FINE_REF_PX), Image.LANCZOS)
+        out = os.path.join(folder, os.path.splitext(os.path.basename(str(path)))[0] + ".small.jpg"); im.save(out, "JPEG", quality=93); return out
+    except Exception:
+        return path
+
+
+def _fine_fits(p, inr, cover):
+    """Does one finer picture fit under the film's own stop, with everything still to come: for a thumbnail the steps after the check with the door's look at its most; for a sheet everything from the
+    sheets on (comicfilm._painter_rest, what may never fall at its most), the sheets not yet bought counted plain with one in five again, and two finer thumbnails kept free."""
+    from whatifs import comicfilm as CF, storyrun as STR
+    sec = float(p.get("seconds") or CF.ORDER_S[1]); g = 0.5 if CF.half_picture_on(p) else 1.0
+    if cover: return CF._fits(p, inr + CF.door_inr(sec, own=True) - CF.door_inr(sec), "check")
+    if not isinstance(p.get("sheets_left"), int): return False
+    from whatifs import costguard as CG
+    planned = next((float(x["inr"]) for x in CG.paid_steps("long", seconds=sec, pictures=CF.pictures_most(p), half=CF.half_picture_on(p)) if x["key"] == "painted_sheets"), 0.0)
+    rest = CF._painter_rest(p, sec, gate=True) - planned + 1.2 * p["sheets_left"] * (sheet_inr() * g + STR.look_inr()) + STR.look_inr() + FINE_COVERS * max(0.0, inr - CF.picture_inr() * g)
+    return CF._had(p["id"]) + inr + rest <= CF.stop(p, "pictures") + 1e-9
+
+
+def fine_room(p, slot, cover=False):
+    """May this one picture come from the finer painter? Only while the film's own stop holds (_fine_fits), the month's door is open and fal's balance is told, with the voices' money left in it.
+    Nothing falls for it (no cuts) and a slot is asked once."""
+    if not isinstance(p, dict) or not p.get("id") or not S("PAINT_FINE_ON", bool) or p.get("fine_off") or slot in (p.get("fine_asked") or []): return False
+    from whatifs import governor as G, samplekinds as SK, sellers as SL
+    if not SK._key("fal"): return False
+    try:
+        left = G._balance("fal"); inr = fine_inr()
+        if left is None or left < FINE_LEAVES_USD + SL.usd(FINE_KIND) or not SL.door(FINE_KIND)[0]: return False
+        return _fine_fits(p, inr, cover) and bool(G.extras_allowed(inr, kind="film", ref=p["id"])[0])
+    except Exception as e:
+        log(f"the finer painter was not asked ({scrub(e)[:100]})", "INFO", p.get("id")); return False
+
+
+def fine(p, slot, part, text, path, refs=(), cover=False):
+    """ONE picture by the finer painter, or None: then Google's road goes on exactly as before. The paper says first that this slot was asked, so a job killed in the buy never asks it again; one lost
+    answer (paid, no file) and this film asks the finer painter no more."""
+    refs = [r for r in refs or () if r][:3]
+    if not refs or not fine_room(p, slot, cover): return None
+    from whatifs import comicfilm as CF, sellers as SL
+    refs = [_small(r, os.path.dirname(os.path.abspath(path))) for r in refs]
+    p.setdefault("fine_asked", []).append(slot); CF._keep(p)
+    try:
+        SL.buy(FINE_KIND, text, p["id"], path, refs=refs)
+        if os.path.exists(path):
+            p.setdefault("fine_bought", []).append(slot); CF._keep(p); return path
+    except Exception as e:
+        if SL.booked_inr() is not None: p["fine_off"] = True
+        log(f"the finer painter gave no {part} ({scrub(e)[:120]}): Google's painter is asked", "WARN", p["id"])
+        try:
+            if os.path.exists(path): os.remove(path)
+        except OSError: pass
+    CF._keep(p); return None
 
 
 def _seller_kind():
@@ -245,7 +314,8 @@ def buy_sheet(fid, sheet, wd=None, buy=None, pays=None, force=False, refs=(), pa
     if buy is None and S("PICTURE_HALF_PRICE_ON", bool):
         from whatifs import sellers as SL
         use_later = SL.pic_later_active(slot, p_obj)
-    if not skip_pays and not (use_later and SL.pic_known(slot)):
+    ordered = bool(use_later and SL.pic_known(slot))      # already out at half price: read, never asked of another painter
+    if not skip_pays and not ordered:
         if not _pays(fid, sheet_inr(), pays):
             log(f"no painted sheet is bought for {sid}: the money stop said no", "WARN", ep); return None
     if force:
@@ -273,6 +343,10 @@ def buy_sheet(fid, sheet, wd=None, buy=None, pays=None, force=False, refs=(), pa
             text = f"{text} Use the {'SECOND attached' if style else 'reference'} picture: {REF_SENTENCE}."
         if style:
             refs_list = [style] + refs_list; text = f"{STYLE_SENTENCE}\n{text}"
+    if buy is None and not ordered and (str(sheet.get("kind") or "") in FIGURE_KINDS or _is_moment(sheet)) and fine(p_obj, slot, f"paint-{sid}", text, dest, refs_list):
+        try: SK._keep(name, dest)
+        except Exception: pass
+        return dest
     kind = _seller_kind()
     kinds = [kind] + ([FALLBACK_KIND] if kind != FALLBACK_KIND else [])
     err = None

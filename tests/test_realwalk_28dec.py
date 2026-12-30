@@ -64,7 +64,7 @@ def _retell_walk(p, kind, spent, setting, monkeypatch, wd):
     return [x for x, _p, _r in say.log]
 
 
-def _film_walk(road, setting, monkeypatch, sec, first=False, at_most=False, dear=0, mended=False, held=False, retell="", kill="", paid=None, die_at=0, each_wait=None):
+def _film_walk(road, setting, monkeypatch, sec, first=False, at_most=False, dear=0, mended=False, held=False, retell="", kill="", paid=None, die_at=0, each_wait=None, fine=None):
     from whatifs import besidehit as BH, comicfilm as CF, comicwrite as CW, models as M, paintfilm as PF, storyvoice as SV, viewer as VW
     orders, dead, gone = [], [], []      # gone = the job died before an order left (M4); dead = right after a loud order (M1)
     # the loud thumbnails' paid orders as they leave; kill = the job dies once, right after that one
@@ -235,6 +235,8 @@ def _film_walk(road, setting, monkeypatch, sec, first=False, at_most=False, dear
 
     def buy(kind, text, ep, path, **k):
         called("picture " + os.path.basename(path).split(".")[0].rstrip("0123456789_"))
+        if fine is not None and kind == PB.FINE_KIND:      # the finer painter's bill comes in place of the plain picture its gate has booked
+            loud = os.path.basename(path).startswith("loud"); fine.append(os.path.basename(path)); spent[0] += PB.fine_inr() - 0.5 * (CF.picture_inr() if loud else PB.sheet_inr())
         got = seller(kind, text, ep, path, **k)
         if os.path.basename(path).startswith("loud"): paid_order(os.path.basename(path))
         return got
@@ -370,6 +372,19 @@ def _film_walk(road, setting, monkeypatch, sec, first=False, at_most=False, dear
 @pytest.mark.parametrize("sec", [500.0, 525.0])
 def test_a_usual_film_calls_every_step_it_books(road, setting, monkeypatch, sec):
     _film_walk(road, setting, monkeypatch, sec)
+
+
+def _fine_on(monkeypatch, setting, left=20.0):
+    from whatifs import governor as G, sellers as SL
+    setting("PAINT_FINE_ON", "TRUE"); monkeypatch.setenv("FAL_KEY", "k"); monkeypatch.setattr(G, "_balance", lambda pr: left)
+    monkeypatch.setattr(SL, "door", lambda kind: (True, ""))
+
+
+@pytest.mark.parametrize("sec, how", [(500.0, {}), (525.0, {}), (525.0, {"first": True}), (525.0, {"mended": True})])
+def test_the_finer_painter_paints_out_of_the_leftover_and_the_film_is_finished_under_the_stop(road, setting, monkeypatch, sec, how):
+    _fine_on(monkeypatch, setting); got = []
+    _film_walk(road, setting, monkeypatch, sec, fine=got, **how)
+    assert how.get("mended") or any(x.startswith("loud") for x in got), got      # a film that needed its mend has no leftover: Google paints it
 
 
 def test_the_first_film_after_resume_is_finished_under_the_stop(road, setting, monkeypatch):

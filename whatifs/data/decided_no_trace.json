@@ -377,5 +377,6 @@
   "RETELL_ON": "its answer stands in the film's story book (retell.save_result) and in its paper, before any picture is ordered",
   "FOLLOW_SEVEN_ON": "it follows a running film's views after the upload: its day rows on tab Stories are its mark, the film itself holds none",
   "PAINT_ALIVE_ON": "how many of a film's views really move is said in the run log and kept in its script (painted.alive); with no free credit left the paintings stand still by rule, so a film without it is no fault",
+  "PAINT_FINE_ON": "which painter drew a picture stands in the film's paper (fine_bought) and in Cost_Log; with no money left over Google paints everything by rule, so a film without it is no fault",
   "PAINT_CONTACT_ON": "a drawing switch of paintlive/paintseat: figures are seated in light, ground and water while a frame is drawn, a film holds no mark of it"
 }
