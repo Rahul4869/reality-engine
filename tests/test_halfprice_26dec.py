@@ -305,6 +305,23 @@ def test_14b_a_film_due_within_a_day_with_no_finished_paper_is_written_at_full_p
     CF.write_ahead(NOW); monkeypatch.setattr(CF, "room", lambda now: True); n = len(stock.posts)
     got = CF.write_ahead(NOW + dt.timedelta(hours=1)); assert got["written"] == 1 and len(stock.posts) == n and stock.cancels == ["msgbatch_1"] and not stock.twice() and len(paper()) == 1
 
+def test_14c_where_the_full_price_does_not_fit_the_order_goes_on_and_the_film_waits(stock, monkeypatch, setting):
+    """RULES 33: due within a day, no finished paper, and the full price is over the film's stop: nothing is cancelled or asked direct, the paper stays on order (before: refused for money)."""
+    CF.write_ahead(NOW); setting("COMIC_FILM_MAX_INR", "340"); monkeypatch.setattr(CF, "room", lambda now: True)
+    got = CF.write_ahead(NOW + dt.timedelta(hours=1)); ((r, d),) = paper()
+    assert stock.cancels == [] and stock.direct == [] and d["step"] == "ordered" and not d.get("closed"), (got, d.get("step"), d.get("closed"), stock.cancels)
+    for k in range(9): core.store().update("Stories", "id", f"idea-{k}", {"kind": "gone"})
+    got = CF._film(NOW + dt.timedelta(hours=2), True); ((r, d),) = paper()
+    assert got.get("waits") and stock.cancels == [] and stock.direct == [] and not d.get("closed"), got
+
+
+def test_14d_the_first_film_after_a_restart_is_ordered_at_half_price_where_the_full_price_does_not_fit(stock, monkeypatch, setting):
+    """RULES 33: no paper at all and a film due at once: a painted film's writing at the full price is over the stop, so it is ordered, not refused."""
+    setting("PAINTED_ON", "TRUE"); monkeypatch.setattr(CF, "room", lambda now: True)
+    CF.write_ahead(NOW); ((r, d),) = paper()
+    assert d["step"] == "ordered" and not d.get("closed") and stock.posts and stock.direct == [], (d.get("step"), d.get("closed"), stock.direct[:2])
+
+
 def test_15_reading_a_kept_order_with_the_stop_nearly_reached_is_not_held(seller, tmp_path):
     visit(tmp_path, seller); seller.answer()
     with pytest.raises(CW.Held, match="money") as x: later(tmp_path, spent=lambda ep: 449.0)

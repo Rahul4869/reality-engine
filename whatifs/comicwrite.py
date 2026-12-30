@@ -4,7 +4,6 @@ import re
 
 # ------------------------------------------------------------------ part 1: the counts (Rs 0, before any picture)
 WPS = 2.8                       # words a second of the voice, for the clock that stands in before there is a voice
-LINE_MOST = 14                  # words in one line
 ORDER_SPAN_S = 30               # the words are ordered at the middle of the film's seconds, so many seconds either way
 NEW_GAP_S = 9.0                 # the most seconds between two "new" lines (aim 4 to 8)
 BEAT_GAP_S = 12.0               # the most seconds without a joke, a hurt or a fact
@@ -175,7 +174,6 @@ def counts(lines, clock, rows=(), spine=None):
         if not _int(lines[i].get("joke")): F.append((at(i), "the ask is no joke inside the story"))
         if end and not ASK_AT[0] <= at(i) / end <= ASK_AT[1]: F.append((at(i), f"the ask comes at {100 * at(i) / end:.0f}% of the time, not between a third and a half"))
     F += [(at(i), f"the answer comes before the last {ANSWER_LAST_S:.0f} s") for i, l in enumerate(lines) if l.get("answer") and at(i) < end - ANSWER_LAST_S]
-    F += [(at(i), f"{_spoken(l)} words in one line, over {LINE_MOST}") for i, l in enumerate(lines) if _spoken(l) > LINE_MOST]
     F += [(at(i), f"slop: '{w}'") for i, l in enumerate(lines) for w in SS.slop(_say(l))]
     for kind, where in WC.hard({"title": "", "beats": [{"line": _say(l)} for l in lines]}):
         m = re.search(r"'(.+)'", where); i = next((i for i, l in enumerate(lines) if m and m.group(1).lower() in _say(l).lower()), None)
@@ -218,16 +216,31 @@ def inr(rs):
     from whatifs.core import S
     fx = S("USD_INR", float) or BASE_USD_INR
     return round(float(rs) * min(SCALE_MOST, max(1.0, fx / BASE_USD_INR)), 2)
-STEP_INR = {"spine": 28, "guess": 7, "strangers": 7, "mend": 18, "words": 60, "weak": 14, "readers": 12, "bored": 14, "thumb_check": 4, "shots": 31, "reshoot": 7, "moments": 40, "promise": 12, "promise_pick": 4, "master_acting": 6, "master_light": 6, "master_sound": 8}      # the usual rupees of each step (steps 2 to 10, and the moments step after the voices: comicfilm._own_moments, not part of the writing); the guess (27 Dec 2026) is the strangers' road: two guesses from two thirds of the spine and one judge; the promise (27 Dec 2026) is before the spine: the writer's wide moments and a stranger model's pick among them; NO_DEAD_SECOND (27 Dec 2026): the readers' longer answers Rs 2 more, and one cheap old-or-new check (thumb_check) Rs 4, only after a mend the new fields named
-ROLE = {"spine": ("story_writer",), "guess": ("gem_pro", "story_reader"), "strangers": ("gem_pro", "story_reader"), "mend": ("story_writer",), "words": ("story_writer",), "weak": ("story_writer",),
+
+# RULES 84, TOLD FIRST: a painted film's story is told whole by one writer who has room to think, before any plot; the plot is read off it. So these steps are never asked of it, and their rupees are the telling's.
+TOLD_OUT = ("promise", "promise_pick", "guess", "strangers", "mend", "weak", "readers", "bored", "thumb_check", "shots", "reshoot")
+THINKS = {"telling": "high"}      # the effort of this step, whatever its role's cell says; its thinking room is that effort's own (models.think_cap)
+ANSWER_MOST = {"telling": 6000}      # the tokens of the answer alone: the longest telling is about 2,600; its rupees pay the thought, not a longer answer
+
+def _tokens(step, role, system, prompt):
+    """The max_tokens of a step's answer: what its usual rupees buy, never over ANSWER_MOST."""
+    mt = sized(role, repair_inr() if step == "laws" else inr({**STEP_INR, **MORE_INR}[step]) / CALLS.get(step, 1), system, prompt)
+    return min(mt, ANSWER_MOST.get(step, mt))
+
+def usual(step):
+    """The usual rupees of a step: the mean of the last three real films that made it (all calls of the step in one film added), else the guess."""
+    from whatifs import realprice
+    return realprice.usual(step, STEP_INR.get(step, 0))
+STEP_INR = {"spine": 28, "guess": 7, "strangers": 7, "retell_a": 0.5, "retell_b": 0.5, "retell_c": 0.5, "retell_judge": 1.7, "retell_judge2": 1.7, "retell_mend": 4, "retell_mend2": 4, "mend": 18, "words": 60, "weak": 14, "readers": 12, "bored": 14, "thumb_check": 4, "shots": 31, "reshoot": 7, "moments": 40, "promise": 12, "promise_pick": 4, "master_acting": 6, "master_light": 6, "master_sound": 8}      # the usual rupees of each step (steps 2 to 10, and the moments step after the voices: comicfilm._own_moments, not part of the writing); the guess (27 Dec 2026) is the strangers' road: two guesses from two thirds of the spine and one judge; the promise (27 Dec 2026) is before the spine: the writer's wide moments and a stranger model's pick among them; NO_DEAD_SECOND (27 Dec 2026): the readers' longer answers Rs 2 more, and one cheap old-or-new check (thumb_check) Rs 4, only after a mend the new fields named
+ROLE = {"spine": ("story_writer",), "guess": ("gem_pro", "story_reader"), "strangers": ("gem_pro", "story_reader"), "retell_a": ("story_retell",), "retell_b": ("story_retell",), "retell_c": ("story_retell",), "retell_judge": ("story_reader",), "retell_judge2": ("story_reader",), "retell_mend": ("story_writer",), "retell_mend2": ("story_writer",), "mend": ("story_writer",), "words": ("story_writer",), "weak": ("story_writer",),
         "readers": ("gem_pro", "story_reader"), "bored": ("story_writer",), "thumb_check": ("story_reader",), "shots": ("story_reader",), "reshoot": ("story_reader",), "laws": ("story_writer",), "choose": ("gem_pro", "story_reader"), "moments": ("story_writer",),
-        "promise": ("story_writer",), "promise_pick": ("gem_pro",), "master_acting": ("story_reader",), "master_light": ("story_reader",), "master_sound": ("story_reader",),
+        "telling": ("story_writer",), "telling_reader": ("story_reader",), "telling_mend": ("story_writer",), "promise": ("story_writer",), "promise_pick": ("gem_pro",), "master_acting": ("story_reader",), "master_light": ("story_reader",), "master_sound": ("story_reader",),
         "paint_sheets": ("story_reader",)}
-MORE_INR = {"choose": 12, "paint_sheets": 18}       # paint_sheets: paintplan.SHEETS_INR, here so it can be ordered at half price
+MORE_INR = {"choose": 12, "paint_sheets": 18, "telling": 42, "telling_reader": 1.2, "telling_mend": 6}       # paint_sheets: paintplan.SHEETS_INR, here so it can be ordered at half price; the telling (T1): one call, one cheap reader, one place told anew
 # a step beside the one plain road (L203, item 1471): two readers choose, blind, between the versions of a spine or of the words
 CREDIT_REPAIRS = 2              # so many repairs more while the free credit pays: ten laws are many for two tries
 CREDIT_TRIES = (3, 2)           # so many spines and so many wordings while the free credit pays the paper; else OWN_TRIES
-CALLS = {"guess": 3, "strangers": 2, "words": 3, "readers": 2, "shots": 3, "choose": 2}      # calls a step makes; each is sized at its share of the step's rupees
+CALLS = {"guess": 3, "strangers": 2, "words": 3, "readers": 2, "shots": 3, "choose": 2, "retell_a": 1, "retell_b": 1, "retell_c": 1, "retell_judge": 1, "retell_judge2": 1, "retell_mend": 1, "retell_mend2": 1}      # calls a step makes; each is sized at its share of the step's rupees
 MASTER_STEPS = ("master_acting", "master_light", "master_sound")      # the three craft masters of a painted film
 LEFT_OUT = ("thumb_check",)       # while NO_DEAD_SECOND_ON: the only step left out, not held, when the money has no room for it (the bored mend is kept like the other steps); while the cell is off, _left_out() is ("bored",) as before
 
@@ -241,6 +254,14 @@ def no_dead_on():
 def _left_out():
     """The steps the money may leave out, not hold: the thumb check while the new reading stands, else step 8 (bored) as before."""
     return LEFT_OUT if no_dead_on() else ("bored",)
+NO_MOMENT = 'the send-on moment is missing: "send_on" with its "line", "who" does what, and "why" somebody would send it on'
+NO_PLOT = "no plot names its send-on moment after one more ask: the next one is taken"
+SEND_WORDS = 'THE SEND-ON MOMENT (the spine\'s "send_on") is played out in its act: its line is said as written there.'
+
+
+def _may_fall(step):
+    """A call with no room that is left out, not held: a step of _left_out(), and the one mend of the refused shot rows (code stands in for them, and no price of a film leaves it out)."""
+    return step == "reshoot" or step in _left_out()
 REPAIRS = 2                     # the tries to mend a paper that breaks the film's laws (filmlaws); then it is not ready
 LAWS_TOKENS = (14000, 4900)     # one repair: the lines it reads and the lines it writes again
 MIN_TOKENS = 1000                       # no step is asked for a shorter answer than this, whatever its rupees say
@@ -320,7 +341,8 @@ def _ahead_factor(step):
 
 def more_inr(tries=CREDIT_TRIES, ahead=False):
     """Rupees the further tries of a paper cost at usual prices: the spines and the wordings beside the first, the choice between them and the further repairs. ahead = written ahead: the Claude parts (the further spine and wording, the laws repairs, one of the two choosers) at the batch discount, the rest full."""
-    spine = (tries[0] - 1) * inr(STEP_INR["spine"]); words = (tries[1] - 1) * inr(STEP_INR["words"])
+    if painted_told(): return 0.0      # RULES 84: one telling, one plot read off it
+    spine = (tries[0] - 1) * inr(usual("spine")); words = (tries[1] - 1) * inr(usual("words"))
     choose = sum(n > 1 for n in tries) * inr(MORE_INR["choose"]); rep = CREDIT_REPAIRS * repair_inr() if tries[1] > 1 else 0.0
     if not (ahead and half_on()): return spine + words + choose + rep
     d = batch_disc()
@@ -431,21 +453,28 @@ def in_one_order(n, one):
 
 class Purse:
     """The money stop of one film's writing: before each call, what the film has cost + the most this call can cost + keep must stay at most stop.
-    No room: a step of _left_out() is left out (None); any other step raises Held and the ask is not called. Inside half_price() a Claude call of a step the Book keeps may be ordered (_later):
+    No room: a step that _may_fall is left out (None); any other step raises Held and the ask is not called. Inside half_price() a Claude call of a step the Book keeps may be ordered (_later):
     a new order is gated at its batch (half) price and counted at half; the way back to a direct call is checked again at the full price before it is asked, and reading an order that is out asks for no room."""
     def __init__(self, ep, spent=None, keep=None, stop=None):
         self.ep, self.spent, self.keep, self.stop = ep, spent or _spent, inr(KEEP_INR) if keep is None else float(keep), inr(STOP_INR) if stop is None else float(stop); self.usual = self.top = 0.0; self.left = []
         self.at, self.n, self.direct = None, 0, False      # at = (the Book, the step's key) while a step is made; n = the try; direct = this step went back to the full price
 
     def call(self, ask, step, system, prompt, role=None):
+        from whatifs import models as M
+        was = list(M.STEP_EFFORT); M.STEP_EFFORT[:] = [THINKS.get(step, ""), role or ROLE[step][0]]
+        try: return self._call(ask, step, system, prompt, role)
+        finally: M.STEP_EFFORT[:] = was
+
+    def _call(self, ask, step, system, prompt, role=None):
+        if step not in DIR.BLIND: system = DIR.head(system)      # V1: the one direction, before the price is reckoned
         if LATER is not None and self.at and answers(role or ROLE[step][0])[0] == "c":      # Gemini's calls stay direct
             role = role or ROLE[step][0]; book, key = self.at; f = book.file(key, f".{role}.{self.n}.order.json"); kept = _load(f) if os.path.exists(f) else None
             from whatifs import models as M
             if kept or (half_on() and not LATER["urgent"] and not self.direct and not self._credit()) or M.later_known(self._slot(role)): return self._later(ask, step, system, prompt, role, f, kept)      # an order that is out is always read first
-        role = role or ROLE[step][0]; mt = sized(role, repair_inr() if step == "laws" else inr({**STEP_INR, **MORE_INR}[step]) / CALLS.get(step, 1), system, prompt); need = most(role, system, prompt, mt); had = float(self.spent(self.ep) or 0)
+        role = role or ROLE[step][0]; mt = _tokens(step, role, system, prompt); need = most(role, system, prompt, mt); had = float(self.spent(self.ep) or 0)
         if had + need + self.keep > self.stop:
             why = f"Rs {had:.0f} spent + Rs {need:.0f} at most for {step} + Rs {self.keep:.0f} kept is over Rs {self.stop:.0f}"
-            if step in _left_out(): self.left.append(f"{step} left out: {why}"); return None
+            if _may_fall(step): self.left.append(f"{step} left out: {why}"); return None
             raise Held(f"money: {why}")
         self.usual += price(role, (_in(system, prompt), mt)); self.top += need
         return self._asked(ask, role, prompt, system, mt, step, had + need)
@@ -472,7 +501,7 @@ class Purse:
         from whatifs import models as M
         L = LATER; book, key = self.at
         if kept: system, prompt, mt = kept["system"], kept["prompt"], kept["max_tokens"]
-        else: mt = sized(role, repair_inr() if step == "laws" else inr({**STEP_INR, **MORE_INR}[step]) / CALLS.get(step, 1), system, prompt)
+        else: mt = _tokens(step, role, system, prompt)
         need, usual, paid = most(role, system, prompt, mt), price(role, (_in(system, prompt), mt)), []
         together = len(L["group"] or ())
         disc = batch_disc() if (not self._credit() and (kept or (half_on() and not L["urgent"] and not self.direct))) else 1.0
@@ -492,16 +521,17 @@ class Purse:
             return self._asked(ask, role, prompt, system, mt, step, float(self.spent(self.ep) or 0) + need)
 
         try:
-            out = M.ask_batch(role, system, prompt, want_json=True, max_tokens=mt, episode=L["paper"] if self._credit() else self.ep, temperature=1.0 if role == "story_writer" else 0.2, later=True, may_order=not self._credit(),      # an order is the month's, also when the credit reads it
-                              fake_key=f"comic_{step}", slot=self._slot(role), bid=(kept or {}).get("batch_id", ""), gate=gate, full=full, urgent=L["urgent"] or not half_on(),
-                              max_wait_min=L["wait"], group=L["group"], may_cancel=L["may"])
+            with M.cost_as(step):      # the order is booked under its step, as a direct call is: realprice reads it there
+                out = M.ask_batch(role, system, prompt, want_json=True, max_tokens=mt, episode=L["paper"] if self._credit() else self.ep, temperature=1.0 if role == "story_writer" else 0.2, later=True, may_order=not self._credit(),      # an order is the month's, also when the credit reads it
+                                  fake_key=f"comic_{step}", slot=self._slot(role), bid=(kept or {}).get("batch_id", ""), gate=gate, full=full, urgent=L["urgent"] or not half_on(),
+                                  max_wait_min=L["wait"], group=L["group"], may_cancel=L["may"])
         except M.BatchLater as x:
             if x.gone: raise Held(f"{step}: its order's answer is not kept by the seller any more; it is not bought again") from None
             if len(L["group"] or ()) > together: L["held"] += half_need; L["files"].append(f)      # not sent yet: its room at the batch price is held for it
             elif x.batch_id and os.path.exists(f): _dump(f, dict(_load(f), batch_id=x.batch_id))
             raise
         except _NoRoom as x:
-            if step in _left_out(): self.left.append(f"{step} left out: {x}"); return None
+            if _may_fall(step): self.left.append(f"{step} left out: {x}"); return None
             raise
         if not paid: self.usual += half_usual; self.top += half_need      # an order that was read: what was paid for it, at the batch price
         return out
@@ -510,11 +540,12 @@ class Purse:
 # ------------------------------------------------------------------ part 3: the writing steps 2 to 8
 import json, os
 import glob
+from whatifs import direction as DIR
 
 LAW = "LONG_LAW.md"             # the long films' law (whatifs/data/story): every writer's prompt reads it whole
 POWER_LAW = "POWER_LAW.md"      # 27 Dec 2026: the law of a film whose wish is a power (same folder), for its spine, words and shots writers
 TEST_VIEWER = ("You are twenty-four. You have seen the greatest fights ever drawn, twice, and dream of being the strongest there is. "
-               "It is half past midnight, you had a rotten day, your thumb is on the next film. "
+               "You clicked this film because of its title, and a hundred others wait one tap away. "
                "Two kinds of film lose you at once: small everyday tricks with a superpower, and pretty nonsense in which nobody is beaten.")      # 27 Dec 2026: who the strangers and the readers are for a power film; also the words the promise pick is given
 DOOR = {"gem_pro": "board_gemini"}      # models.ask knows no chain "gem_pro": its call goes by the Board's own Google chain, whose only model is Gemini Pro (the same model price() reads)
 SPINE_KEYS = ("want", "secret", "rule", "bill", "reasons", "scenes", "planted", "first", "last", "people", "carrier")      # Job 80: the carrier, the one object that carries the idea
@@ -562,8 +593,11 @@ AGAIN = "\n\nYOUR LAST REPLY COULD NOT BE USED ({why}). Answer once more, ONLY w
 
 
 def law():
-    from whatifs import storyshort as SS
-    return SS._file(LAW)
+    from whatifs import filmlaws as FL, storyshort as SS
+    t = SS._file(LAW)
+    if FL.click_kept_on(): return t
+    body = "\n".join(l for l in t.splitlines() if not l.startswith("L16. "))
+    return body + ("\n" if t.endswith("\n") else "")
 
 
 def power_on():
@@ -626,7 +660,7 @@ PROMISE_ASK = """STEP: THE PROMISE, THEN WIDE. Before any plot, for the title an
  "too_small": ["one thing every ordinary film of this topic shows", "a second such thing", "a third such thing"],
  "nonsense": ["one wild thing that makes no sense or in which nothing is at stake", "a second such thing", "a third such thing"],
  "moments": [{"foe": "who or what comes at him and should win (a person, a force, a loss, a truth, a clock)", "act": "the one thing he does", "breaks": "what breaks or turns", "seen_by": "who sees it", "kind": "one word for its feeling", "size": "person|town|world|beyond"}, exactly 24 such moments, each a single moment in the direction of the promise]}"""
-PICK_VIEWER = ("It is half past midnight, you had a long day, your thumb is on the next film. You clicked this one because of its title. Two kinds of film lose you at once: the small ordinary version of this topic, "
+PICK_VIEWER = ("You love this kind of film and have seen the biggest hits on this topic. You clicked this one because of its title, and a hundred others wait one tap away. Two kinds of film lose you at once: the small ordinary version of this topic, "
                "and wild nonsense in which nothing is at stake.")      # who judges the moments of a topic that is not a power film
 PROMISE_PICK = """For each moment below, numbered, say whether you would want to do or live exactly that moment yourself, and how strong its pulse is for you. Answer ONLY with this JSON: {"picks": [{"n": the moment's number, "want": "yes|no|nonsense", "pulse": a number 0 to 10}, one for every moment]}"""
 
@@ -774,12 +808,12 @@ def promise_for(title, wish, episode=None, ask=None, power=False):
     if ask is None:
         try:
             from whatifs import governor as G
-            ok, why = G.extras_allowed(inr(STEP_INR["promise"] + STEP_INR["promise_pick"]), kind="extra")
+            ok, why = G.extras_allowed(inr(usual("promise") + usual("promise_pick")), kind="extra")
             if not ok: log(f"the promise step was skipped ({scrub(why)[:100]}): written as before", "WARN", episode); return None
         except Exception as e: log(f"the promise step was skipped ({scrub(e)[:100]}): written as before", "WARN", episode); return None
         ask = _door
     def ring(step, system, prompt, read, role):
-        return read(_json(ask(role, prompt, system=system, max_tokens=6000, episode=episode, step=step)))
+        return read(_json(ask(role, prompt, system=DIR.head(system), max_tokens=6000, episode=episode, step=step)))
     card = ""
     try:
         from whatifs import worlds as _W
@@ -805,16 +839,23 @@ def law_marks():
 def new_points(marks):
     """The points of today's law, and at most LESSONS_A_MEND of our films' lessons (the newest), that these marks do not hold. None = the paper does not say what it was written to: nothing is new."""
     if marks is None: return []
-    law_, taught = _points(); return [x for m, x in law_ if m not in marks] + [x for m, x in taught if m not in marks][:LESSONS_A_MEND]
+    import hashlib
+    held = lambda x: x in SOFTENED and hashlib.sha1(SOFTENED[x].encode()).hexdigest()[:8] in marks      # a point that only lost a demand mends no paper that was written to its old words
+    law_, taught = _points(); return [x for m, x in law_ if m not in marks and not held(x)] + [x for m, x in taught if m not in marks][:LESSONS_A_MEND]
 
 
 LESSONS_A_MEND = 3
+SOFTENED = {"16. No machine phrase, no unsafe word in the voice or on a picture.": "16. No line over 14 words, no machine phrase, no unsafe word in the voice or on a picture."}      # T1: today's words -> the words before
 
 
 def _door(role, prompt, system="", max_tokens=6000, episode=None, step=""):
     """The writer's ask when none is given: models.ask (it routes, falls back and writes the cost on the ledger)."""
     from whatifs import models as M
     with M.normal_looks():      # JOB 68: the writer's reads by Gemini Pro stay at the normal price
+        if step:
+            from whatifs.models import cost_as
+            with cost_as(step):
+                return M.ask(DOOR.get(role, role), system, prompt, want_json=True, max_tokens=max_tokens, temperature=1.0 if role == "story_writer" else 0.2, episode=episode, fake_key=f"comic_{step}")
         return M.ask(DOOR.get(role, role), system, prompt, want_json=True, max_tokens=max_tokens, temperature=1.0 if role == "story_writer" else 0.2, episode=episode, fake_key=f"comic_{step}")
 
 
@@ -868,7 +909,7 @@ class _Failed(Exception):
 
 
 def ask_read(purse, ask, step, system, prompt, read, role=None):
-    """One step's call and its reading. A call that fails or a reply that cannot be read (none is one) is asked once more, then Held, with one log line. None = a step of _left_out() left out for the money."""
+    """One step's call and its reading. A call that fails or a reply that cannot be read (none is one) is asked once more, then Held, with one log line. None = a step that _may_fall left out for the money."""
     from whatifs import drift as DR, models as M
     def guarded(*a, **k):
         try: return ask(*a, **k)
@@ -876,9 +917,11 @@ def ask_read(purse, ask, step, system, prompt, read, role=None):
         except M.Truncated as e: raise Held(f"{step}: the reply was cut off at the token limit ({str(e)[:160]})") from e
         except RuntimeError as e:
             if "reply was cut" in str(e).lower(): raise Held(f"{step}: the reply was cut off at the token limit ({str(e)[:160]})") from e
-            if DR.away(e) or isinstance(e, M.LaneClosed) or re.search(r"\b404\b|not[_ ]found|monthly budget cap|no opus today", str(e), re.I): raise Away(str(e)) from e
+            from whatifs import steward as STW
+            if DR.away(e) or isinstance(e, M.LaneClosed) or STW.account_fault(e) in ("money", "key") or re.search(r"\b404\b|not[_ ]found|monthly budget cap|no opus today|balance or quota|refused earlier|\b(429|500|502|503|504|529)\b|overloaded|rate limit|timed out", str(e), re.I): raise Away(str(e)) from e
             raise _Failed(str(e)) from e
-    why = ""; at = getattr(purse, "at", None); said = None
+    if step not in DIR.BLIND: system = DIR.head(system)      # V1: the one direction, for every purse that takes this step (Purse.call adds it only where it is not there yet)
+    why = more = ""; at = getattr(purse, "at", None); said = None
     if at and len(ROLE.get(step, ())) > 1:      # two readers: what one said is kept while the other's order is out, so it is paid once
         said = at[0].file(at[1], f".{role or ROLE[step][0]}.reply.json")
         if os.path.exists(said):
@@ -887,15 +930,19 @@ def ask_read(purse, ask, step, system, prompt, read, role=None):
             return d["result"]
     keep = lambda d: said and LATER is not None and half_on() and _dump(said, d)
     if at: purse.direct = False
+    from whatifs import firsttry as FT
+    maker = FT.MAKER_OF_STEP.get(step); prompt = _prompt(prompt, FT.taught(maker))      # Q1: what came back to this maker before
     for n in range(2):
         try:
             if at: purse.n = n
-            r = purse.call(guarded, step, system, prompt + (AGAIN.format(why=why) if n else ""), role)
-            if r is None and step in _left_out(): return None
+            r = purse.call(guarded, step, system, prompt + (AGAIN.format(why=why) + more if n else ""), role)
+            if r is None and _may_fall(step): return None
             if r is None: raise ValueError("no answer")
             _quiet(r); d = _json(r); _quiet(d); out = read(d); keep({"result": out})      # the job's log is public and the film is not out: neither is a reply that is refused
+            if n: FT.refused(maker, why, FT.film_of(purse))
             return out
-        except (_Failed, ValueError, KeyError, TypeError, AttributeError, IndexError) as e: why = str(e)[:1200] or type(e).__name__      # 27 Dec 2026: the second try hears every fault (200 letters held one of nine)
+        except (_Failed, ValueError, KeyError, TypeError, AttributeError, IndexError) as e: why = str(e)[:1200] or type(e).__name__; more = str(getattr(e, "again", ""))      # RULES 53: what is to be mended goes along where its reader names it. 27 Dec 2026: the second try hears every fault (200 letters held one of nine)
+    FT.refused(maker, why, FT.film_of(purse), "fallback")
     from whatifs.core import log; why = why[:200]
     log(f"comic writing: {step} held after one more try: {why[:160]}", "WARN", purse.ep if hasattr(purse, "ep") else purse.p.ep)
     keep({"held": f"{step}: the reply could not be read twice ({why})"})
@@ -937,7 +984,7 @@ def uses_faults(d):
     if first and (not last or max(last) < max(first)): F.append(f"no use in the last third is seen by as many as the most seen in the first third ({USES_SEEN[max(first)]}): put a use seen by at least {USES_SEEN[max(first)]} in the last third, bigger than the ones before it")
     alike_pair = next(((i, j) for i, a in enumerate(uses) for j, b in enumerate(uses) if i < j and alike(by(a).get("wish"), by(b).get("wish"))), None)
     if alike_pair is not None:
-        i, j = alike_pair; F.append(f"the wishes of uses {i + 1} and {j + 1} are alike: make every wish a different everyday wish the viewer has had")
+        i, j = alike_pair; F.append(f"the wishes of uses {i + 1} and {j + 1} are alike: make every wish a different one the viewer really has")
     gives = d.get("gives_up") if isinstance(d.get("gives_up"), dict) else {}
     end = _int(gives.get("scene")) - 1 if 1 <= _int(gives.get("scene")) <= n else n
     covered = {s for s in there if s <= end}; run = None
@@ -994,80 +1041,219 @@ def desc_hook_of(d, title=""):
     out = []
     for x in raw:
         s = " ".join(str(x).split()) if isinstance(x, str) else ""
+        first = re.match(r".+?[.?!](?=\s)", s)
+        if first and len(first.group(0)) >= DESC_HOOK[0]: s = first.group(0)      # two sentences in one place: the first is kept
         if not DESC_HOOK[0] <= len(s) <= DESC_HOOK[1]: raise ValueError(f"desc_hook: a sentence has {len(s)} letters, not {DESC_HOOK[0]} to {DESC_HOOK[1]}: make each sentence 60 to 150 letters, the situation and what can be lost")
         if s[-1] not in ".?!" or any(c in s[:-1] for c in ".?!"): raise ValueError("desc_hook: a sentence is not one sentence: give one sentence of 60 to 150 letters in each place")
         if title and plain(title) and plain(title) in plain(s): raise ValueError("desc_hook: a sentence says the title again: write the situation and what can be lost, never the title")
         out.append(s)
     from whatifs import storyshort as SS
     scenes = d.get("scenes") or []
-    end = SS.own(" ".join([str(d.get("last") or "")] + [str((scenes[-1] or {}).get("what") or "")]))
-    if any(len(SS.own(s) & end) >= 4 for s in out): raise ValueError("desc_hook: a sentence tells the ending (it repeats the last scene): write the situation and what can be lost, never how it ends")
+    end = SS.own(" ".join([str(d.get("last") or "")] + [str((scenes[-1] or {}).get("what") or "")])) - SS.own(" ".join([str(title or ""), str(d.get("rule") or ""), str(d.get("carrier") or "")] + [str((p or {}).get("name") or "") for p in d.get("people") or [] if isinstance(p, dict)]))      # the premise's own words tell no ending
+    if any(len(SS.own(s) & end) >= 3 for s in out): raise ValueError("desc_hook: a sentence tells the ending (it repeats the last scene): write the situation and what can be lost, never how it ends")
     return out
 
 
-def read_spine(d, strict=False, last="", title="", power=None):
+HERO_AGES, HERO_SEXES = ("child", "teen", "adult", "old"), ("her", "him")
+
+
+def _hero_kind_read(kind):
+    """The hero's kept kind: age, sex, day and home, all filled and in their plain menus."""
+    if not isinstance(kind, dict): raise ValueError("hero_kind is not an object with age, sex, day and home")
+    out = {}
+    for k in ("age", "sex", "day", "home"):
+        v = kind.get(k)
+        if not isinstance(v, str) or not v.strip(): raise ValueError(f"hero_kind {k} is empty: give age, sex, day and home")
+        out[k] = " ".join(v.split())
+    out["age"], out["sex"] = out["age"].lower(), out["sex"].lower()
+    if out["age"] not in HERO_AGES: raise ValueError(f"hero_kind age '{out['age']}' is not child, teen, adult or old")
+    if out["sex"] not in HERO_SEXES: raise ValueError(f"hero_kind sex '{out['sex']}' is not her or him")
+    return out
+
+
+def _hero_kind_faults(kind, heroes=()):
+    """What a hero_kind breaks against the last four films, each line a plain mend instruction ([] = fine)."""
+    if kind is None: return ["hero_kind is missing: give the hero's age, sex, day and home"] if heroes else []
+    try: k = _hero_kind_read(kind)
+    except ValueError as e: return [str(e)]
+    F = []; hs = [h for h in heroes or () if isinstance(h, dict)]
+    if hs:
+        last = hs[-1]
+        if k["age"] == str(last.get("age") or "").strip().lower() and k["sex"] == str(last.get("sex") or "").strip().lower():
+            F.append("hero_kind age and sex are the same as the last hero: another person must differ in age or sex from the last one")
+        for h in hs[-4:]:
+            diff = sum(1 for key in ("age", "sex", "day", "home") if str(k.get(key) or "").strip().lower() != str(h.get(key) or "").strip().lower())
+            if diff < 2:
+                F.append("hero_kind is too like one of the last four heroes: another person differs in at least two of age, sex, day and home from each of them")
+                break
+    return F
+
+
+def _hero_ask(heroes=()):
+    order = "another person: at least two of the four differ from each of these, and age or sex from the last one; who he is must belong to THIS story"
+    return ('\nIn the spine JSON also "hero_kind": {"age": "child|teen|adult|old", "sex": "her|him", "day": "what they do for a living or all day", "home": "the kind of place they live in"} - who the hero is.\n'
+            "THE LAST FOUR HEROES, oldest first:\n" + json.dumps(list(heroes or ()), ensure_ascii=False) + "\n" + order)
+
+
+def _hero_history(ep=""):
+    """The last four kept hero kinds of earlier finished papers, oldest first, excluding this ep."""
+    try:
+        from whatifs import comicfilm as CF
+        rows = list(CF.papers())
+    except Exception: return []
+    try: rows = sorted(rows, key=lambda x: str((x[0] or {}).get("ts") or ""))
+    except Exception: pass
+    out = []
+    for r, d in rows:
+        if not isinstance(d, dict): continue
+        rid = str((r or {}).get("id") or d.get("id") or "")
+        if ep and rid and rid == str(ep): continue
+        hk = d.get("hero_kind")
+        if hk is None and isinstance(d.get("paper"), dict): hk = d["paper"].get("hero_kind")
+        if hk is None and isinstance(d.get("plan"), dict): hk = d["plan"].get("hero_kind")
+        if hk is None: continue
+        try: hk = _hero_kind_read(hk)
+        except ValueError: continue
+        out.append(hk)
+    return out[-4:]
+
+
+def read_spine(d, strict=False, last="", title="", power=None, counted=True):
     """The spine as code holds it: every field there, 9 to 20 scenes of 15 to 50 s joined by BUT or SO, each changing who has what, from the third on two things of the hero's in each other's way,
     every planted thing paid, 3 to 4 people with a want, a habit, a voice of storysound.CAST and the scene it moves us in, the first picture again, the choice, 2 to 3 ways out shut by 50 s,
     3 carries, 6 to 12 uses of the power (uses_faults). A field of Job 82 that is there must be right; one that is missing is a soft fault (soft_faults), refused only when strict (a paper the spine step or the mend just wrote)."""
     miss = [k for k in SPINE_KEYS if k not in d]
     if miss: raise ValueError(f"the spine lacks {', '.join(miss)}")
-    if strict and soft_faults(d): raise ValueError("; ".join(soft_faults(d)[:6]))
-    for k in ("want", "secret", "rule", "bill", "first", "last"): _text(d[k], k)
-    d["carrier"] = carrier_of(d["carrier"])
-    _text((d["reasons"] or {}).get("funny"), "the funny reason"); _text(d["reasons"].get("true"), "the true reason")
-    sc = d["scenes"]
-    if not isinstance(sc, list) or not SCENES[0] <= len(sc) <= SCENES[1]: raise ValueError(f"{len(sc) if isinstance(sc, list) else 0} scenes, not {SCENES[0]} to {SCENES[1]}")
-    n = len(sc)
-    for i, s in enumerate(sc):
-        _text(s.get("what"), f"scene {i + 1}")
-        if i and str(s.get("join") or "").strip().upper() not in JOINS: raise ValueError(f"scene {i + 1} is not joined by BUT or SO")
-        if not isinstance(s.get("has"), dict) or not s["has"]: raise ValueError(f"scene {i + 1} says nobody has anything")
-        if i and s["has"] == sc[i - 1]["has"]: raise ValueError(f"scene {i + 1} changes nobody's having")
-        if "s" in s and not SCENE_S[0] <= _num(s["s"], f"scene {i + 1}'s seconds") <= SCENE_S[1]: raise ValueError(f"scene {i + 1} lasts {s['s']} s, not {SCENE_S[0]} to {SCENE_S[1]}")
-        if i >= 2 and "clash" in s: _text(s["clash"], f"scene {i + 1}'s clash (two things the hero started in each other's way)")
-    for p in d["planted"] or []:
-        a, b = _int(p.get("plant")), _int(p.get("pay"))
-        if not str(p.get("id") or "").strip() or not 1 <= a < b <= len(sc): raise ValueError(f"the planted '{p.get('id')}' is not paid in a later scene")
-    if not d["planted"]: raise ValueError("nothing is planted")
-    pp = d["people"]
-    if not isinstance(pp, list) or not PEOPLE[0] <= len(pp) <= PEOPLE[1]: raise ValueError(f"{len(pp) if isinstance(pp, list) else 0} people, not {PEOPLE[0]} to {PEOPLE[1]}")
-    for p in pp:
-        _text(p.get("name"), "a name"); _in_cast(p["name"])
-        for k in ("want", "habit"):
-            if k in p: _text(p[k], f"{p.get('name')}'s {k}")
-        if "voice" in p and str(p["voice"]).strip().upper() not in VOICE_KEYS: raise ValueError(f"{p.get('name')}'s voice '{p['voice']}' is not one of {', '.join(VOICE_KEYS)}")
-        if "voice" in p: p["voice"] = str(p["voice"]).strip().upper()
-        if "moves" in p and not 1 <= _int(p["moves"]) <= n: raise ValueError(f"{p.get('name')} moves us in no scene of the spine")
-    if "first_again" in d: _text(d["first_again"], "first_again (what the first picture shows when it returns)")
-    if "choice" in d:
-        c = d["choice"] if isinstance(d["choice"], dict) else {}
-        for k in ("could", "instead", "own"): _text(c.get(k), f"the choice's {k}")
-    if "ways_out" in d:
-        w = d["ways_out"]
-        if not isinstance(w, list) or not WAYS_OUT[0] <= len(w) <= WAYS_OUT[1]: raise ValueError(f"{len(w) if isinstance(w, list) else 0} ways out, not {WAYS_OUT[0]} to {WAYS_OUT[1]}")
-        for x in w:
-            x = x if isinstance(x, dict) else {}; _text(x.get("way"), "a way out"); _text(x.get("shut"), "the picture that shuts a way out")
-            if not 0 <= _num(x.get("at"), "the second a way out is shut") <= WAYS_BY_S: raise ValueError(f"a way out is shut at {x.get('at')} s, not by {WAYS_BY_S:.0f} s")
-    if "carries" in d:
-        c = d["carries"]
-        if not isinstance(c, list) or len(c) < CARRIES_LEAST: raise ValueError(f"{len(c) if isinstance(c, list) else 0} carries, not at least {CARRIES_LEAST}")
-        for x in c:
-            x = x if isinstance(x, dict) else {}; _text(x.get("bit"), "what bit the hero")
-            if not 1 <= _int(x.get("bit_scene")) <= n / 2: raise ValueError(f"a carry bit the hero in scene {x.get('bit_scene')}, not in the first half")
-            if not 0.75 * n < _int(x.get("scene")) <= n: raise ValueError(f"a carry carries him in scene {x.get('scene')}, not in the last quarter")
-    if "gives_up" in d: read_loss(d, last)
-    if d.get("one_place") is True: _text(d.get("one_place_why"), "one_place_why (the reason in words why the idea shuts its people into one place)")
-    elif "one_place" in d and d["one_place"] not in (False, None): raise ValueError("one_place is not true: leave it and one_place_why out, or set \"one_place\": true with its reason")
-    if power is not None: d["power"] = bool(power)      # 27 Dec 2026: said once by the idea step, it stands on the spine as it said it
-    elif "power" in d:
-        got = _bool_value(d.get("power"))
-        if got is None: raise ValueError('power is not true or false: answer "power": true for a power over people, things, time, nature or luck, else false')
-        d["power"] = got
-    from whatifs.core import S as _SETTING
-    if _SETTING("NEXT_FILM_ON", bool):      # 27 Dec 2026: the two sentences under the film stand on every new paper; off = as before
-        got = desc_hook_of(d, title)
-        if got is not None: d["desc_hook"] = got      # a paper without them stays without: code writes no sentence of its own
+    if strict and (F := soft_faults(d)):
+        if not counted and (notes := [x for x in F if x in uses_faults(d)]):      # RULES 36, 41: a count on a story never buys the plot anew: it stands in "count_notes" and goes to the one mend the chosen plot may get anyway; else it is a note, never a hold
+            from whatifs.core import log
+            log(f"comic writing: {len(notes)} count(s) on the story are off, a note: {'; '.join(notes)[:300]}", "WARN")
+            F = [x for x in F if x not in notes]; d["count_notes"] = notes
+        if F: raise ValueError("; ".join(F[:6]))
+    for part in _spine_parts(d, last, title, power): part()
     return d
+
+
+STORY_LEAST = (6, 2)      # RULES 44: fewer scenes or people than this are no story of eight minutes
+
+
+def read_plot(d, last="", title="", power=None):
+    """RULES 44: a painted film's plot as its writer wrote it. Refused is only what cannot be told: no rule, no scenes that say what happens, nobody in it. Every other fault of form is a note in the log, put right by code or left out; what is off in
+    the story itself stands in "count_notes" for the one mend the chosen plot may get. (The film the pipeline made alone, 29 Dec 2026: its best plot was thrown away because one scene of eighteen had no field "clash".)"""
+    if not isinstance(d, dict): raise ValueError("the plot is not one JSON object")
+    _text(d.get("rule"), "the rule")
+    sc = [s for s in d.get("scenes") or [] if isinstance(s, dict)] if isinstance(d.get("scenes"), list) else []
+    if len(sc) < STORY_LEAST[0]: raise ValueError(f"{len(sc)} scenes: give the whole story, {SCENES[0]} to {SCENES[1]} scenes")
+    for i, s in enumerate(sc): _text(s.get("what"), f"scene {i + 1} (what happens)")
+    pp = [p for p in d.get("people") or [] if isinstance(p, dict) and str(p.get("name") or "").strip()] if isinstance(d.get("people"), list) else []
+    if len(pp) < STORY_LEAST[1]: raise ValueError(f"{len(pp)} people with a name: name the hero first, then who is loved and who is against him")
+    d["scenes"], d["people"] = sc, pp
+    for k in ("want", "secret", "bill", "first", "last"): d[k] = str(d.get(k) or "")
+    if "gives_up" in d and not isinstance(d["gives_up"], dict): d["gives_up"] = {"what": " ".join(str(d["gives_up"] or "").split())}      # RULES 51: the loss as a plain sentence is the loss
+    if not isinstance(d.get("planted"), list): d["planted"] = []
+    if not isinstance(d.get("reasons"), dict): d["reasons"] = {}
+    form, story = [f for f in soft_faults(d) if f not in uses_faults(d)], (uses_faults(d) if "uses" in d else [])
+    for part in _spine_parts(d, last, title, power):
+        try: part()
+        except (ValueError, KeyError, TypeError, AttributeError, IndexError) as e: (story if "gives him back" in str(e) or "gives it up in scene" in str(e) else form).append(str(e) or type(e).__name__)
+    for p in pp:
+        if "voice" in p and str(p["voice"]).strip().upper() not in VOICE_KEYS: p.pop("voice")      # the casting gives him one
+    try: d["carrier"] = carrier_of(d.get("carrier"))
+    except ValueError: d["carrier"] = "note"
+    if d.get("one_place") is not True: d.pop("one_place", None)
+    if form or story:
+        from whatifs.core import log
+        log(f"comic writing: the plot stands; {len(form)} of form and {len(story)} of the story are off, notes: {'; '.join(story + form)[:300]}", "INFO")
+    if story: d["count_notes"] = story
+    return d
+
+
+def _spine_parts(d, last="", title="", power=None):
+    """Every law on a field of the spine, one small check each: it raises what is wrong, or puts the field in its form. read_spine lets the first one raise; read_plot hears them all."""
+    from whatifs.core import S as _SETTING
+    sc, pp = d["scenes"], d["people"]; n = len(sc) if isinstance(sc, list) else 0
+    def hero_kind():
+        if "hero_kind" in d:
+            try: d["hero_kind"] = _hero_kind_read(d["hero_kind"])
+            except ValueError: d.pop("hero_kind")
+    def text(k): return lambda: _text(d[k], k)
+    def carrier(): d["carrier"] = carrier_of(d["carrier"])
+    def reasons():
+        _text((d["reasons"] or {}).get("funny"), "the funny reason"); _text(d["reasons"].get("true"), "the true reason")
+    def number():
+        if not isinstance(sc, list) or not SCENES[0] <= len(sc) <= SCENES[1]: raise ValueError(f"{len(sc) if isinstance(sc, list) else 0} scenes, not {SCENES[0]} to {SCENES[1]}")
+    def scene(i, s):
+        def look():
+            _text(s.get("what"), f"scene {i + 1}")
+            if i and str(s.get("join") or "").strip().upper() not in JOINS: raise ValueError(f"scene {i + 1} is not joined by BUT or SO")
+            if not isinstance(s.get("has"), dict) or not s["has"]: raise ValueError(f"scene {i + 1} says nobody has anything")
+            if i and s["has"] == sc[i - 1]["has"]: raise ValueError(f"scene {i + 1} changes nobody's having")
+            if "s" in s and not SCENE_S[0] <= _num(s["s"], f"scene {i + 1}'s seconds") <= SCENE_S[1]: raise ValueError(f"scene {i + 1} lasts {s['s']} s, not {SCENE_S[0]} to {SCENE_S[1]}")
+            if i >= 2 and "clash" in s: _text(s["clash"], f"scene {i + 1}'s clash (two things the hero started in each other's way)")
+        return look
+    def planted():
+        for p in d["planted"] or []:
+            a, b = _int(p.get("plant")), _int(p.get("pay"))
+            if not str(p.get("id") or "").strip() or not 1 <= a < b <= len(sc): raise ValueError(f"the planted '{p.get('id')}' is not paid in a later scene")
+        if not d["planted"]: raise ValueError("nothing is planted")
+    def count_people():
+        if not isinstance(pp, list) or not PEOPLE[0] <= len(pp) <= PEOPLE[1]: raise ValueError(f"{len(pp) if isinstance(pp, list) else 0} people, not {PEOPLE[0]} to {PEOPLE[1]}")
+    def person(p):
+        def look():
+            _text(p.get("name"), "a name"); _in_cast(p["name"])
+            for k in ("want", "habit"):
+                if k in p: _text(p[k], f"{p.get('name')}'s {k}")
+            if "voice" in p and str(p["voice"]).strip().upper() not in VOICE_KEYS: raise ValueError(f"{p.get('name')}'s voice '{p['voice']}' is not one of {', '.join(VOICE_KEYS)}")
+            if "voice" in p: p["voice"] = str(p["voice"]).strip().upper()
+            if "moves" in p and not 1 <= _int(p["moves"]) <= n: raise ValueError(f"{p.get('name')} moves us in no scene of the spine")
+        return look
+    def again():
+        if "first_again" in d: _text(d["first_again"], "first_again (what the first picture shows when it returns)")
+    def choice():
+        if "choice" in d:
+            c = d["choice"] if isinstance(d["choice"], dict) else {}
+            for k in ("could", "instead", "own"): _text(c.get(k), f"the choice's {k}")
+    def ways_out():
+        if "ways_out" in d:
+            w = d["ways_out"]
+            if not isinstance(w, list) or not WAYS_OUT[0] <= len(w) <= WAYS_OUT[1]: raise ValueError(f"{len(w) if isinstance(w, list) else 0} ways out, not {WAYS_OUT[0]} to {WAYS_OUT[1]}")
+            for x in w:
+                x = x if isinstance(x, dict) else {}; _text(x.get("way"), "a way out"); _text(x.get("shut"), "the picture that shuts a way out")
+                if not 0 <= _num(x.get("at"), "the second a way out is shut") <= WAYS_BY_S: raise ValueError(f"a way out is shut at {x.get('at')} s, not by {WAYS_BY_S:.0f} s")
+    def carries():
+        if "carries" in d:
+            c = d["carries"]
+            if not isinstance(c, list) or len(c) < CARRIES_LEAST: raise ValueError(f"{len(c) if isinstance(c, list) else 0} carries, not at least {CARRIES_LEAST}")
+            for x in c:
+                x = x if isinstance(x, dict) else {}; _text(x.get("bit"), "what bit the hero")
+                if not 1 <= _int(x.get("bit_scene")) <= n / 2: raise ValueError(f"a carry bit the hero in scene {x.get('bit_scene')}, not in the first half")
+                if not 0.75 * n < _int(x.get("scene")) <= n: raise ValueError(f"a carry carries him in scene {x.get('scene')}, not in the last quarter")
+    def loss():
+        if "gives_up" in d: read_loss(d, last)
+    def one_place():
+        if d.get("one_place") is True: _text(d.get("one_place_why"), "one_place_why (the reason in words why the idea shuts its people into one place)")
+        elif "one_place" in d and d["one_place"] not in (False, None): raise ValueError("one_place is not true: leave it and one_place_why out, or set \"one_place\": true with its reason")
+    def is_a_power():
+        if power is not None: d["power"] = bool(power)      # 27 Dec 2026: said once by the idea step, it stands on the spine as it said it
+        elif "power" in d:
+            got = _bool_value(d.get("power"))
+            if got is None: raise ValueError('power is not true or false: answer "power": true for a power over people, things, time, nature or luck, else false')
+            d["power"] = got
+    def under_the_film():
+        if not _SETTING("NEXT_FILM_ON", bool): return      # 27 Dec 2026: the two sentences under the film stand on every new paper; off = as before
+        try: got = desc_hook_of(d, title)
+        except ValueError as e:      # RULES 41 (the film made alone, 29 Dec 2026: four plots were refused for these two sentences): the words under a film never refuse its plot: they are left out, the old opening stands
+            from whatifs.core import log
+            log(f"comic writing: the two sentences under the film are left out, a note: {str(e)[:160]}", "WARN"); got = None; d.pop("desc_hook", None)
+        if got is not None: d["desc_hook"] = got      # a paper without them stays without: code writes no sentence of its own
+    return ([hero_kind] + [text(k) for k in ("want", "secret", "rule", "bill", "first", "last")] + [carrier, reasons, number] + [scene(i, s) for i, s in enumerate(sc if isinstance(sc, list) else [])]
+            + [planted, count_people] + [person(p) for p in (pp if isinstance(pp, list) else [])] + [again, choice, ways_out, carries, loss, one_place, is_a_power, under_the_film])
+
+
+def _read_new_plot(d, last="", title="", power=None):
+    """What the spine step or its mend just wrote: a painted film's is read by read_plot, a film of our own stage by read_spine."""
+    if painted_told(): return read_plot(d, last=last, title=title, power=power)
+    return read_spine(d, strict=True, last=last, title=title, power=power, counted=False)
 
 
 def carrier_of(v):
@@ -1168,6 +1354,16 @@ def named(spine, two):
     return out + power_notes(spine, two) if _power_film(spine) else out
 
 
+def stumbled(spine, two):
+    """What the readers of a mended plot still stumbled over, in their own words and at its place in the story ([] = nothing): what they had to know next, where they would have left, what made no sense to both."""
+    sc = spine.get("scenes") or []; at = lambda k: "'" + " ".join(str(sc[k - 1].get("what") or "").split()[:14]) + " ...'" if 1 <= k <= len(sc) else ""
+    out = [f"A reader had to know: {s['next']}" for s in two if s.get("next") and not re.match(r"nothing\s*($|[.;,!])|nothing (is |was |remains |stays )?(left|more|else|open)\b|none\b|no (open )?question", s["next"].strip().lower())]      # a reader with nothing left to ask asks nothing
+    out += [f"A reader would have left at {at(s['leave'])}" for s in two if s.get("leave") and at(s["leave"])]
+    odd = [set(s.get("nonsense") or []) for s in two]
+    out += [f"To both readers this made no sense yet: {at(k)}" for k in sorted(set.intersection(*odd)) if at(k)][:4] if len(odd) > 1 else []
+    return out
+
+
 def read_line(d):
     if not isinstance(d, dict): raise ValueError("a line is not an object")
     l = dict(LINE, **{k: d[k] for k in LINE if k in d}); l["say"] = _text(l["say"], "a line"); l["place"] = _text(l["place"], "a line's place")
@@ -1185,6 +1381,7 @@ def read_line(d):
     if d.get("stake") and str(d["stake"]).lower() not in ("false", "0", "no"): l["stake"] = True      # K2 D: only where given
     if isinstance(d.get("make"), dict): l["make"] = {k: d["make"][k] for k in ("what", "place", "people") if k in d["make"]}      # SAID IS SEEN: only where given, so an old line keeps its shape
     elif str(d.get("make") or "").strip(): l["make"] = " ".join(str(d["make"]).split())
+    if str(d.get("goes_on") or "").lower() in ("true", "yes", "1"): l["goes_on"] = True      # T1: the line ends inside its sentence: spoken without a seam
     return l
 
 
@@ -1326,39 +1523,50 @@ SPINE = """STEP: THE SPINE. Out of the idea below, build the story's spine. Answ
  "people": [{"name": "the hero first", "want": "what he wants", "habit": "one funny habit", "voice": "%(voices)s", "moves": scene number where the habit comes back and moves us}],
  "carries": [{"bit": "a step that bit the hero in the first half", "bit_scene": its scene, "scene": the scene in the last quarter where the same thing carries him}],
  "uses": [{"wish": "at most 12 words", "does": "what he does", "result": "SEEN at once", "scene": its scene, "place": "one word", "seen_by": "one|few|crowd|city"}],
+  "send_on": {"line": "THE SEND-ON MOMENT: the one line of it, as it will be said, at most 16 words", "who": "who does what at that moment", "why": "why somebody would send it to a friend"},
   "carrier": "ONE plain word: the object that carries the idea and that a picture can show (a note with the rule on it, a number, a list, the thing wished for)",
   "dare": {"claim": "one sentence of at most 14 words, bold, true inside the film, that a viewer would argue with", "ask": "one question of at most 14 words, answerable with one name or one trick"},
   "desc_hook": ["60 to 150 letters", "60 to 150 letters"]}
 9 to 20 scenes; every scene changes who has what; 3 to 4 people; everything planted is paid; 2 or 3 ways out; at least 3 carries.
 A way out, made up: the kettle sings at every lie; "then lie in writing"; at 40 s it sings at a written note.
 6 to 12 uses: each grants an everyday wish the viewer has had, seen within five seconds, bigger than the last, before more people, the first by second 5; never a thing a phone call could settle.
-The first deed of the power, or the first impossible event without a power, is done by second 5; no line before it may explain (who he is, what the rule is, what happened before). Right (two lines): "the god's eyes are open in the first picture", "the god's first deed is done by second 5". Wrong (two lines): "who the god is", "the rule is ...".
+The first deed of the power, or the first impossible event without a power, is done by second 5; no line before it may explain (what the rule is, what happened before), except who he is: a line may say who he is before the first deed. Right (two lines): "the god's eyes are open in the first picture", "the god's first deed is done by second 5". Wrong (two lines): "the rule is ...", "what happened before ...".
 Only where the idea itself shuts its people into one place: "one_place": true, and beside it "one_place_why": "the reason in words"; else leave both out.
 A use, made up: a pencil whose drawings come true; he draws a boat, it floats.""" % {"voices": "|".join(VOICE_KEYS), "losses": "|".join(LOSSES)}
+PLOT_WORDS = (("6 to 12 uses: each grants an everyday wish the viewer has had, seen within five seconds, bigger than the last, before more people, the first by second 5; never a thing a phone call could settle.",
+               "6 to 12 uses: each grants a wish the viewer really has, at a size nobody has ever seen, against something that should win; its result is seen at once, each is bigger than the last and before more people, the first is done by second 5; never a household chore, never a thing a phone call could settle."),
+              ("A use, made up: a pencil whose drawings come true; he draws a boat, it floats.", "A use, made up: a pencil whose drawings come true; the flood stands at the last street, and he draws a mountain under the whole town."),
+              ('"seen": "what its picture shows"', '"seen": "what its picture shows, at its greatest"'))      # RULES 42
 STRANGER = """You are a stranger. You know nothing of this story but the scenes below. Answer ONLY with this JSON:
 {"retell": "the story told back in five sentences", "rule": "the one rule of the power, as you understood it", "loss": "what the hero loses, as you understood it",
  "leave": the number of the scene where you would stop listening (0 = nowhere), "next": "what you must know next to stay", "back": true if at the end the hero has back what he gave up}"""
 STRANGER_POWER = TEST_VIEWER + "\n" + STRANGER + """
 Four more fields in that same JSON: "pulse": one number 0 to 10 for every scene, in scene order, "want": [the scene numbers in which you would want to do exactly that yourself], "nonsense": [the scene numbers that make no sense by the film's own rule or in which nobody is beaten], "aura": [the scene numbers in which he begs, strains, jokes or explains without need]."""      # 27 Dec 2026: for a power film the strangers answer as the test viewer, in the same calls
 MEND = """STEP: THE MEND. Two strangers read only the scenes of the spine below. Mend ONLY what they named; change nothing else. Answer ONLY with the whole mended spine, the same JSON."""
+PLOT_MEND = """STEP: THE MEND. Two strangers read only the scenes of the plot below. Mend what they named, there where it stands, as great as the best scenes around it; everything else stays as it is.
+Answer ONLY with this JSON: {"scenes": [ONLY the scenes you change, each one whole and with its number "n"], and beside it, whole, every other field of the plot that changes with them}. Never write out a scene or a field that stays."""      # RULES 45: the whole plot written out again was longer than the reply may be (6,500 tokens of 6,100): it would have been cut off and the film held
 GUESS = """You are a stranger. You know nothing of this story but the scenes below, and they end before the film does. Guess HOW IT ENDS, in one line, as a viewer who has seen only these scenes would. Answer ONLY with this JSON:
 {"guess": "how it ends, one line", "sure": your sureness, 0 to 100}"""
 GUESS_JUDGE = """Below are two guesses at how a story film ends, made from only its first scenes, and then the film's REAL last scenes. Say RIGHT OR WRONG for each guess, in the order given: right only if that guess is how the film really ends. Answer ONLY with this JSON:
 {"right": [true or false, true or false]}"""
-LINE_FORM = """THE FORM OF A LINE: {"say": "at most 14 words", "who": "hero for the hero's own spoken lines, empty for the narrator, else the name", "place": "one word", "new": true if something new happens,
+LINE_FORM = """THE FORM OF A LINE: {"say": "the words, plain and clear", "who": "hero for the hero's own spoken lines, empty for the narrator, else the name", "place": "one word", "new": true if something new happens,
   "seen": "what the picture shows while it is said, one sentence, at most 30 words, made of what we can show", "shown": "words on the carrier or a sign then",
   "make": "one sentence: what one sees, in which place, who does what (only where we cannot show it; at most five in a film)", "hold": seconds of silence after it, 0 to 1.5 (to 3 with a "moment"),
   "felt": "wonder|warm|suspense", "joke": 0 or the joke kind 1-6, "hurt": true if somebody is hurt or loses something, "fact": true for a fact of the real world, "source": "where it is written",
   "danger": true if somebody can be lost, "plant": "an id planted here", "pay": "an id paid here", "ask": true for the ONE question inside the story, "answer": true where the title's answer is given,
   "face": "calm|happy|laugh|surprised|sad|angry|scared|sly", "tone": "one word for the voice, or sings", "name": ["names said"],
   "strike": true where the idea STRIKES (the rule hits its maker, the count changes, the wish turns), "stake": true where what the hero wants or whom he may lose is seen, named or meant (never 30 s without)}
-Give "seen" on every line; leave out any other field that is empty, false or 0. Give the marks of THE FILM'S TEN LAWS on their lines, as the law words them: "in_picture", "to_hero", "opening", "answer", "story_end", "sad", "climax", "moment", "find", "dare" ({"claim": one sentence, "ask": one question}), "power", "loss", "decides", "paid_from"."""      # K2 F: the one text of a line's form and its limits (read_line, counts), in every order that asks for lines
+Give "seen" on every line; leave out any other field that is empty, false or 0. Give the marks of THE FILM'S TEN LAWS on their lines, as the law words them: "in_picture", "to_hero", "opening", "answer", "story_end", "sad", "climax", "moment", "find", "dare" ({"claim": one sentence, "ask": one question}), "power", "loss", "decides", "paid_from", "click", "more", "touch", "calm"."""      # K2 F: the one text of a line's form and its limits (read_line, counts), in every order that asks for lines
+FIVE_LAWS = ("The narrator never repeats the question of the title. In a freeze one thing or being goes on moving. The loudest event of a scene hits alone, 0.5 to 0.8 s, before the next word. "
+             "Nobody stands suddenly in a new place: half a second shows how he got there. A zoom into a thing is no deed.")      # RULES 10 (29 Dec 2026): for the writer and every shot planner
 WORDS_ASK = """STEP: THE WORDS, act {act} of 3 (scenes {scenes} of the spine). About {n} words: the whole voice runs {s0} to {s1} seconds. Write the lines, each marked. Answer ONLY with this JSON:
 {{"lines": [lines in THE FORM OF A LINE], "chapters": [{{"name": "a joke that never tells the end", "line": index of its first line in THIS act}}]}}
 Half the jokes are only seen; a joke holds 0.5 s, a hurt 1 s.
 When the idea strikes, never the same way twice running: the hero says it, somebody else does it, or we only see it; its result comes within one line.
 In act 1 the first ten seconds are three steps of 2 to 4 s each: the impossible thing seen; the proof that it is so; a second question before the first one dies.
-The first deed of the power, or the first impossible event without a power, is done by second 5; no line before it may explain (who he is, what the rule is, what happened before). One touch of the viewer's own day: one line only, within the first 45 seconds and after the first deed. A calm moment inside a fight stands only with the danger already in the picture behind it. A word, a power or a sound that does something flies, hits or bends something in the picture; never only said.
+The first deed of the power, or the first impossible event without a power, is done by second 5; no line before it may explain (what the rule is, what happened before), except who he is: a line may say who he is before the first deed. PLAIN: while the first deed happens, one plain line says who is in danger and what he is to the hero; this is no explanation. By second 15 one sentence a ten year old can repeat says the RULE. By second 45 one sentence says what is coming and why the power may not be enough. A line says one plain thing; no 'it', 'that', 'there' whose meaning stands in another line; no riddle where a fact is needed. One touch of the viewer's own day: one line only, within the first 45 seconds and after the first deed. A calm moment inside a fight stands only with the danger already in the picture behind it. A word, a power or a sound that does something flies, hits or bends something in the picture; never only said.
+""" + FIVE_LAWS + """
+A film MAY have one count that is SEEN running to its end, standing in the world, falling back at least once.
 The power is at work in the first sentence, "What if" starts by second 2.5, and the second person (where the story has one) does something by second 2.
 The hero speaks aloud by 10 s, a second voice by 35 s; never 40 s with the narrator alone.
 Move on by about 50 s; 12 to 20 places in a film of ten minutes (counted on 23 films, 27 Dec 2026).
@@ -1367,7 +1575,7 @@ Joke kinds: 1 a giant answer to a tiny wish; 2 a flat word after a big build-up;
 5 two things the hero started run into each other; 6 somebody who never speaks does it alone, only seen. Use at least four kinds, none over 40 per cent of the jokes.
 8 to 12 chapters in the whole film. The film ends at most 2.5 s after the line that answers its last question: nothing follows but the question to the viewer (point 33), and never a word about another film.
 """ + LINE_FORM.replace("{", "{{").replace("}", "}}")
-END_ASK = 'After the line with "answer": true write the last line of the film, the question to the viewer, shaped {"say": "The lighthouse or the ferry?", "ask": true}: two sides this film has shown, at most 14 words; and after the last "out" give two payoffs or more "paid_from": the id of a "plant" of the first half.'      # point 33: told to the last act alone
+END_ASK = 'After the line with "answer": true write the last line of the film, the question to the viewer, shaped {"say": "The lighthouse or the ferry?", "ask": true}: two sides this film has shown; and after the last "out" give two payoffs or more "paid_from": the id of a "plant" of the first half.'      # point 33: told to the last act alone
 WEAK_ASK = """STEP: THE WEAK WINDOWS. Below are the windows of 20 seconds that are weakest by the counts (faults, no joke, nothing new). Write each again: same length, same place, same plants and pays, stronger.
 First ask which thing already running could get in the way here: a clash is better than a better sentence.
 Answer ONLY with this JSON: {"windows": [{"i": window number, "lines": [lines in THE FORM OF A LINE]}]}
@@ -1408,8 +1616,43 @@ LOOK = {False: "a quick drawn comic: a narrator and a few voices, pictures drawn
         True: "played on a small stage by jointed people who DO things: the camera stands still, and what happens is a deed that is seen, never a drawn picture. A narrator and a few voices."}
 
 
+PAINTED_LOOK = "painted: every picture is painted for this film and shows the deed at its greatest, in any place and at any size; the figures act and the camera moves. One narrator tells it, and a few figures speak a few lines."
+PLOT_ROOM = "You make the story of a film of %s to %s minutes, " + PAINTED_LOOK
+
+
+def painted_told():
+    """RULES 42: is the next film painted and told (cells PAINTED_ON and TELLING_ON)? Then nothing of our small stage binds its writers: no fixed cast, no list of props, no camera that stands still."""
+    from whatifs import telling as TL
+    from whatifs.core import S
+    return bool(S("PAINTED_ON", bool)) and TL.on()
+
+
+def plot_law():
+    from whatifs import storyshort as SS
+    return SS._file("crafts/PLOT.md")
+
+
+def plot_step(text):
+    """The spine's order for a painted film: the same JSON, its three small sentences made as big as the pictures can be."""
+    for old, new in PLOT_WORDS:
+        text = text.replace(old, new)
+    return text
+
+
+def _plot_system(step_text, power=None, card=""):
+    """The order for the plot and its one mend (RULES 42; the film the pipeline made alone, 29 Dec 2026, spent eight scenes on small jokes with small things: its writer had read of a small stage, a list of props and everyday wishes, and never the law its readers judge by).
+    power None = not said yet: the law of a power film is read all the same, for the case that it is one."""
+    if not painted_told(): return _system(step_text, power=power is True, card=card)
+    from whatifs import telling as TL
+    a, b = seconds(); pw = power_law().strip() if power_on() and power is not False else ""
+    if pw and power is None: pw = "IF THE WISH IS A POWER over people, things, time, nature or luck, this holds too, and two readers judge the plot by it:\n" + pw
+    return _prompt(PLOT_ROOM % (f"{a / 60:g}", f"{b / 60:g}"), TL.law(), plot_law().strip(), pw, card, plot_step(step_text), ONLY_JSON)
+
+
 def room():
-    a, b = seconds(); on = stage(); text = ROOM % (f"{a / 60:g}", f"{b / 60:g}", LOOK[on])
+    a, b = seconds(); on = stage()
+    if painted_told(): return ROOM % (f"{a / 60:g}", f"{b / 60:g}", PAINTED_LOOK)
+    text = ROOM % (f"{a / 60:g}", f"{b / 60:g}", LOOK[on])
     return text + "\n" + cast_order() if on else text
 
 
@@ -1422,12 +1665,13 @@ def cast_order():
 def _in_cast(name):
     """A film of our own stage has no person outside its cast."""
     from whatifs import stagerows as SR
-    if name and stage() and not SR.in_cast(name): raise ValueError(f"'{name}' is not of the cast: {', '.join(SR.CAST_TEXT)}")
+    if name and stage() and not painted_told() and not SR.in_cast(name): raise ValueError(f"'{name}' is not of the cast: {', '.join(SR.CAST_TEXT)}")
 
 
 def _system(step_text, power=False, card=""):
-    from whatifs import saidseen as SSD
-    return _prompt(room(), law_for(power), card, SSD.showable_text() if SSD.on() and stage() else "", step_text, ONLY_JSON)      # SAID IS SEEN: a stage film's writer is told what the stage can show, by code from the stage itself; 27 Dec 2026: a power film's writer gets POWER_LAW (law_for), a plain film's order is unchanged; the world's card stands after the law while WORLDS_ON
+    from whatifs import filmlaws as FL, saidseen as SSD
+    if not FL.click_kept_on(): step_text = str(step_text).replace(', "click", "more"', "")
+    return _prompt(room(), law_for(power), card, SSD.showable_text() if SSD.on() and stage() and not painted_told() else "", step_text, ONLY_JSON)      # SAID IS SEEN: a stage film's writer is told what the stage can show, by code from the stage itself; 27 Dec 2026: a power film's writer gets POWER_LAW (law_for), a plain film's order is unchanged; the world's card stands after the law while WORLDS_ON
 
 
 def _heard_seen(l):
@@ -1440,16 +1684,22 @@ def _shown_windows(lines, W, ks):
 
 
 DESC_ASK = "desc_hook, at the end of the spine JSON: two sentences that open the words under the film, 60 to 150 letters each: the situation and what can be lost; never how it ends and never the title again."      # 27 Dec 2026: beside the spine, not in SPINE (its letters are capped)
+SPINE_GOOD = " A spine that stands: he gives up after the middle scene and no later scene holds the lost thing; the uses begin by scene 2 and lie in 4 places or more, half of them seen by a crowd or a city, at most two seen by one, the widest audience again in the last third, no two wishes alike, never three scenes in a row without one; a stranger who reads only the scenes can tell the rule and the loss."
+DESC_ASK += SPINE_GOOD      # Q1: with DESC_ASK it reaches the spine's writer and its mender
 POWER_SPINE_ASK = '\nIn the spine JSON also "power": true if the wish is a power over people, things, time, nature or luck, else false.'      # 27 Dec 2026: asked only where the idea did not say it (an older row): the spine writer decides it then
 
 def spine_step(idea, purse, ask, book, lost=(), k=1, others=()):
-    pitch = " ".join(str(idea.get("pitch") or "").split())
+    from whatifs import telling as TL
+    given = str(idea.get("told_now") or "") or TL.ready(idea)      # RULES 83, 84: the story is told already: this step writes down ITS plot and invents none
+    pitch = "" if given else " ".join(str(idea.get("pitch") or "").split())
     if len(pitch) > PITCH_MOST: raise Held(f"the idea's pitch has {len(pitch)} letters, over {PITCH_MOST}")
     more = (f"\npitch (THE PITCH: its power, its catch, its price and what sticks stay as they are; all else is yours): {pitch}" if pitch else "") + (f"\nwhat our last films lost, the newest first: {', '.join(lost)}. Never the kind of the first one." if lost else "")
     bt = _hit_teaches(idea)
     if bt:
         more = (more + "\n\n" + bt) if more else "\n\n" + bt
+    if given: more += "\n\nTHE STORY IS ALREADY TOLD AND ITS WORDS ARE FINAL. Write down ITS plot in the form asked: its people, its rule, its deeds in their order, its greatest moment, its end. Invent nothing, change nothing, leave nothing great out.\nTHE STORY\n" + given
     if others: more += "\n\nTHESE ARE WRITTEN ALREADY. Take the idea another way: other clashes, other ways out, another greatest moment.\n" + "\n\n".join(tell(o) for o in others)
+    send = send_on_asked(purse, book)
     said = is_power(idea) if power_on() else None      # 27 Dec 2026: said once by the idea step; None (an older row) = the spine writer decides it, asked for in this order
     if said is None and power_on() and str(idea.get("form") or "") == "power":
         try:
@@ -1457,13 +1707,50 @@ def spine_step(idea, purse, ask, book, lost=(), k=1, others=()):
             if _W.on(): said = True
         except Exception: pass
     step = SPINE + (POWER_SPINE_ASK if said is None and power_on() else "")
-    promised = promise_text(promise_step(idea, purse, ask, book)) if promise_on() else ""      # 27 Dec 2026: THE PROMISE, THEN WIDE, before any plot and in both plots' orders; off or skipped = this order unchanged
+    promised = promise_text(promise_step(idea, purse, ask, book)) if promise_on() and not given else ""      # 27 Dec 2026: THE PROMISE, THEN WIDE, before any plot and in both plots' orders; off or skipped = this order unchanged
     card = ""
     try:
         from whatifs import worlds as _W
         if _W.on(): card = _W.card_text_of(idea)
     except Exception: card = ""
-    return book.get("spine" if k == 1 else f"spine_{k}", purse, lambda: ask_read(purse, ask, "spine", _system(step, power=said is True, card=card), _prompt(f"THE IDEA\ntitle: {idea['title']}\nwish: {idea['wish']}{more}", promised, learned(idea.get("trial_lessons")), DESC_ASK), lambda d: read_spine(d, strict=True, last=(list(lost) + [""])[0], title=idea.get("title") or "", power=said)))
+    heroes = [] if given else _hero_history(getattr(purse, "ep", ""))
+    hero_prompt = "" if given else _hero_ask(heroes)
+    base_prompt = _prompt(f"THE IDEA\ntitle: {idea['title']}\nwish: {idea['wish']}{more}", promised, learned(idea.get("trial_lessons")), DESC_ASK, hero_prompt)
+    system = _plot_system(step, power=said, card=card)
+    def read(d):
+        has_hk = isinstance(d, dict) and "hero_kind" in d
+        try: return _read_new_plot(d, last=(list(lost) + [""])[0], title=idea.get("title") or "", power=said)
+        except ValueError as e:
+            if has_hk and "hero_kind" in str(e):
+                hk = d.get("hero_kind")
+                d2 = {k: v for k, v in d.items() if k != "hero_kind"}
+                out = _read_new_plot(d2, last=(list(lost) + [""])[0], title=idea.get("title") or "", power=said)
+                out["hero_kind"] = hk
+                return out
+            raise
+    def make():
+        out = ask_read(purse, ask, "spine", system, base_prompt, read)
+        faults = [] if given else _hero_kind_faults(out.get("hero_kind"), heroes)
+        if send and not DIR.moment(out): faults = list(faults) + [NO_MOMENT]      # V1: a plot without its send-on moment is asked once more
+        if faults:
+            from whatifs.core import log
+            try:
+                at = getattr(purse, "at", None)
+                if at: purse.at = (at[0], at[1] + "_hero")      # its own order: never the first answer read again
+                try: again = ask_read(purse, ask, "spine", system, base_prompt + "\nMEND THIS ONE THING: " + "; ".join(faults), read)
+                finally:
+                    if at: purse.at = at
+                if again is not None:
+                    out = again
+                    left = _hero_kind_faults(out.get("hero_kind"), heroes)
+                    if left: log(f"comic writing: hero_kind still breaks after one mend: {left[0][:160]}", "WARN", getattr(purse, "ep", None))
+            except Exception as e:
+                if not isinstance(e, (Held, Away)): raise
+                log(f"comic writing: hero_kind mend could not be asked ({str(e)[:120]}); the spine goes on", "WARN", getattr(purse, "ep", None))
+        return out
+    out = book.get("spine" if k == 1 else f"spine_{k}", purse, make)
+    if send and not DIR.moment(out): raise Held(NO_PLOT)      # ... then the next plot is taken (best, second_plot)
+    return out
 
 
 def guess_cut(spine):
@@ -1517,22 +1804,54 @@ def guess_notes(guessed):
     return [f"{lead} {quoted} - let this be TRIED in full at about two thirds and FAIL, for a reason planted in the first minute; then comes the end he did not see, by the same one rule, bigger and more dangerous, the hero's own idea, in deeds."]
 
 
+def send_on_asked(purse, book):
+    """V1: is a plot without its send-on moment refused? A paper whose plot was written before the moment was asked for goes on as it is."""
+    return book.get("send_law", purse, lambda: not book.has("spine"))
+
+
 def strangers_step(spine, purse, ask, book, key):
     system = STRANGER_POWER if _power_film(spine) else STRANGER      # 27 Dec 2026: a power film's strangers are the test viewer, in the same two calls
     return book.get(key, purse, lambda: [ask_read(purse, ask, "strangers", system, "THE SCENES\n" + tell(spine), read_stranger, role=r) for r in ROLE["strangers"]])
 
 
-def mend_step(spine, notes, purse, ask, book, last="", key="mend"):
-    return book.get(key, purse, lambda: ask_read(purse, ask, "mend", _system(MEND, power=_power_film(spine)), _prompt("THE SPINE\n" + json.dumps(spine), "WHAT THE STRANGERS NAMED\n" + "\n".join(notes), DESC_ASK), lambda d: read_spine(d, strict=True, last=last, power=is_power(spine))))
+def _laid_on(spine, d):
+    """The plot with its mend laid on: the scenes that carry a number take the place of the old ones, any other field is taken as it comes; a reply that gives the whole plot is the plot."""
+    import copy
+    if not isinstance(d, dict): raise ValueError("the mend is not one JSON object")
+    new = d.get("scenes") if isinstance(d.get("scenes"), list) else []
+    if new and all(isinstance(s, dict) and "n" not in s for s in new):      # a whole plot, or scenes nobody can place (RULES 51: seven scenes without a number once would have wiped out the other seven)
+        if len(new) >= max(STORY_LEAST[0], 0.75 * len(spine.get("scenes") or [])): return dict(copy.deepcopy(spine), **d)
+        raise ValueError('the scenes carry no number: give each scene you change with its number "n"')
+    out = dict(copy.deepcopy(spine), **{k: v for k, v in d.items() if k != "scenes"}); laid = 0
+    for s in new:
+        k = _int(s.get("n")) if isinstance(s, dict) else 0
+        if 1 <= k <= len(out["scenes"]): out["scenes"][k - 1] = dict(out["scenes"][k - 1], **{x: v for x, v in s.items() if x != "n"}); laid += 1
+    if not laid and not (set(d) - {"scenes"}): raise ValueError('the mend changes nothing: give the scenes you change, each whole and with its number "n"')
+    return out
+
+
+def mend_step(spine, notes, purse, ask, book, last="", key="mend", title=""):
+    def read(d):
+        if painted_told(): d = _laid_on(spine, d)
+        out = _read_new_plot(d, last=last, title=title or spine.get("title") or "", power=is_power(spine)); out.pop("count_notes", None)
+        if not out.get("desc_hook") and spine.get("desc_hook"): out["desc_hook"] = spine["desc_hook"]      # a sentence of the description holds no film: the spine's own two stand
+        return out
+    out = book.get(key, purse, lambda: ask_read(purse, ask, "mend", _plot_system(PLOT_MEND if painted_told() else MEND, power=_power_film(spine)), _prompt("THE SPINE\n" + json.dumps(spine), "WHAT THE STRANGERS NAMED\n" + "\n".join(notes), DESC_ASK), read))
+    if isinstance(out, dict) and "hero_kind" not in out and spine.get("hero_kind"): out["hero_kind"] = spine["hero_kind"]
+    if isinstance(out, dict) and not DIR.moment(out) and DIR.moment(spine): out["send_on"] = spine["send_on"]      # V1: a mend that forgets the moment does not lose it
+    return out
 
 
 def second_plot(idea, purse, ask, book, lost=()):
     """27 Dec 2026: the second spine best() already made beside the first (kept in the Book, so it costs nothing again), mended once if its strangers name anything: it stands only when its strangers agree and it passes the power gate. None = there is no second plot, or it does not stand either."""
     if not book.has("spine_2"): return None
-    spine = spine_step(idea, purse, ask, book, lost, 2, ()); two = strangers_step(spine, purse, ask, book, "strangers_second")
-    notes = named(spine, two)
+    try: spine = spine_step(idea, purse, ask, book, lost, 2, ())
+    except Held: return None      # V1: without its send-on moment it is no plot
+    two = strangers_step(spine, purse, ask, book, "strangers_second")
+    spine = dict(spine); counted = list(spine.pop("count_notes", None) or []); notes = named(spine, two)
     if notes:
-        spine = mend_step(spine, notes, purse, ask, book, (list(lost) + [""])[0], key="mend_second"); two = strangers_step(spine, purse, ask, book, "strangers_second2")
+        notes += counted
+        spine = mend_step(spine, notes, purse, ask, book, (list(lost) + [""])[0], key="mend_second", title=idea.get("title") or ""); two = strangers_step(spine, purse, ask, book, "strangers_second2")
     if agree(spine, two) or not power_gate(two, len(spine["scenes"]))[0]: return None
     return spine, two
 
@@ -1593,6 +1912,7 @@ def words_step(spine, purse, ask, book, k=1):
         step = WORDS_ASK.format(act=a + 1, scenes=f"{cut[a] + 1} to {cut[a + 1]}", n=round(sum(order_s()) / 2 * WPS / 3), s0=order_s()[0], s1=order_s()[1])
         if not a and _click(book): step = _prompt(step, _click(book).OPENING_ASK)
         if a == 2: step = _prompt(step, END_ASK)
+        if DIR.moment(spine): step = _prompt(step, SEND_WORDS)
         bt = _HIT_TEACH_BLOCK
         first = "THE SPINE\n" + json.dumps(spine) + ("\n\n" + bt if bt else "")
         step_text = step + "\n" + sounds_order()
@@ -1932,33 +2252,56 @@ def write(idea, ep, ask=None, spent=None, keep=None, stop=None, work=None, next_
         if "dare" not in p and "dare" in spine: p["dare"] = spine.get("dare")
         if spine.get("people"): p["people"] = spine.get("people")
         p["old_end"] = not end_law
+        p["title"] = idea.get("title")      # RULES 10: its question is said once
         if spine.get("one_place"): p["one_place"] = True
         return p
-    lost = book.pinned("lost", last_losses()); spine = best("spine", tries[0], lambda k, made: spine_step(idea, purse, ask, book, lost, k, made), tell, purse, ask, book)
-    guessed = guess_step(spine, purse, ask, book) if guess_on() else _no_guess()      # 27 Dec 2026: THE GUESS, after the spine is chosen and before the mend; never holds the film
-    two = strangers_step(spine, purse, ask, book, "strangers")
-    notes = named(spine, two) + guess_notes(guessed)
-    if _power_film(spine):
+    from whatifs import telling as TL
+    lost = book.pinned("lost", last_losses()); given = TL.first(idea, lost, purse, ask, book)      # RULES 83, 84: one plot, read off the finished telling: no second plot, no guess, no reader, no mend of it
+    if given: idea = dict(idea, told_now=given)
+    spine = best("spine", 1 if given else tries[0], lambda k, made: spine_step(idea, purse, ask, book, lost, k, made), tell, purse, ask, book)
+    guessed = guess_step(spine, purse, ask, book) if guess_on() and not given else _no_guess()      # 27 Dec 2026: THE GUESS, after the spine is chosen and before the mend; never holds the film
+    two = [] if given else strangers_step(spine, purse, ask, book, "strangers")
+    spine = dict(spine); counted = list(spine.pop("count_notes", None) or [])      # RULES 41, 44: what code counted never buys a mend alone, it rides with what the readers named
+    notes = [] if given else named(spine, two) + guess_notes(guessed)
+    from whatifs import firsttry as FT
+    if _power_film(spine) and not given:
         stands, why = power_gate(two, len(spine["scenes"]))
         if not stands and not any("pulse" in x or '"want"' in x or "nonsense" in x or "aura" in x for x in notes): notes.append(why)      # the gate's reason goes to the one mend even where no mend order named it
     if notes:
-        spine = mend_step(spine, notes, purse, ask, book, (lost + [""])[0]); two = strangers_step(spine, purse, ask, book, "strangers2"); still = agree(spine, two)
+        FT.refused("spine", "two readers: " + str(notes[0]), ep); notes += counted
+        try: spine = mend_step(spine, notes, purse, ask, book, (lost + [""])[0], title=idea.get("title") or ""); two = strangers_step(spine, purse, ask, book, "strangers2")
+        except Held as e:
+            if not painted_told() or str(e).startswith("money:"): raise
+            from whatifs.core import log, scrub
+            log(f"comic writing: the plot's mend could not be read ({scrub(e)[:90]}): the plot goes on as it was, its open questions go to the teller", "WARN", ep)      # RULES 50
+        still = agree(spine, two)
+        if painted_told():      # RULES 46: no number and no two wordings throw a mended plot away: what the readers still stumbled over goes to the teller, who solves it in the telling
+            if left := stumbled(spine, two) + [f"Two readers did not take the same thing from it: {x}" for x in still]:      # RULES 50: a rule or a loss they told differently is an open question too
+                from whatifs.core import log
+                log(f"comic writing: after its one mend the plot goes to the teller with {len(left)} open question(s)", "INFO", ep); spine = dict(spine, open=left)
+            still = []
+        if still: FT.refused("spine", "two readers still did not tell the same story: " + still[0], ep, "fallback")
         if still: raise Held("the strangers still do not tell the same story after one mend: " + "; ".join(still))
         if _power_film(spine):
-            stands, why = power_gate(two, len(spine["scenes"]))
+            stands, why = (True, "") if painted_told() else power_gate(two, len(spine["scenes"]))
             if not stands:
-                got2 = second_plot(idea, purse, ask, book, lost)
+                FT.refused("spine", f"the power plot did not stand: {why}", ep, "fallback"); got2 = second_plot(idea, purse, ask, book, lost)
                 if got2 is None: raise Held(f"the power plot does not stand after one mend ({why}): the idea goes back with its reason")
                 spine, two = got2
-    lines, chapters = best("words", tries[1], lambda k, made: words_step(spine, purse, ask, book, k), lambda v: "\n".join((f"{l['who']}: " if l.get("who") else "") + _heard_seen(l) for l in v[0]), purse, ask, book, lambda v: broken_n(v, spine))
-    lines = weak_step(lines, purse, ask, book, spine)
-    said, found = [], {}; lines, bored, wrong = readers_step(lines, purse, ask, book, said, found, spine)
-    lines = one_place(bored_step(lines, bored, wrong, purse, ask, book, said, found, spine))
-    from whatifs import yardstick as YS
-    lines, yard = YS.run(lines, ep, purse, ask, book)
+    from whatifs import telling as TL
+    told = given or TL.tell(idea, spine, purse, ask, book) if given or TL.on() and (book.has("telling") or not book.has("act1")) else ""      # words written before the telling stay as they are
+    if told:      # T1: the words are final; the paper divides them and nothing after rewrites them
+        spine = dict(spine, telling=told); lines, chapters = TL.paper(told, spine, purse, ask, book); lines = one_place(lines); said, found, yard = [], {}, None
+    else:
+        lines, chapters = best("words", tries[1], lambda k, made: words_step(spine, purse, ask, book, k), lambda v: "\n".join((f"{l['who']}: " if l.get("who") else "") + _heard_seen(l) for l in v[0]), purse, ask, book, lambda v: broken_n(v, spine))
+        lines = weak_step(lines, purse, ask, book, spine)
+        said, found = [], {}; lines, bored, wrong = readers_step(lines, purse, ask, book, said, found, spine)
+        lines = one_place(bored_step(lines, bored, wrong, purse, ask, book, said, found, spine))
+        from whatifs import yardstick as YS
+        lines, yard = YS.run(lines, ep, purse, ask, book)
     held = lambda ls, ch: ends(ls, ch, idea["title"]) + counts(ls, estimate(ls), spine=spine) + FL.faults(judged(ls), "long")
     mends = range(REPAIRS + (CREDIT_REPAIRS if tries[1] > 1 or book.has(f"laws{REPAIRS + 1}") else 0))
-    for new in [None, *points]:
+    for new in [] if told else [None, *points]:
         if new:
             import hashlib
             was = lines; tag = "p" + hashlib.sha1("\n".join(new).encode()).hexdigest()[:8] + "_"
@@ -1967,11 +2310,38 @@ def write(idea, ep, ask=None, spent=None, keep=None, stop=None, work=None, next_
             book.tag += tag
         for n in mends:
             told = [] if n else count_lines(lines, spine)      # K2 E: the counts' faults go once, with the first repair; only a reply with fewer faults is taken
-            broken = FL.faults(judged(lines), "long") + sound_faults(lines) + tail_faults(lines) + told
+            soft = FL.click_faults(judged(lines)) + FL.title_again(judged(lines))      # the second kind (RULES 10) is asked once too, then a note
+            broken = [x for x in FL.faults(judged(lines), "long") if not (n and x in soft)] + sound_faults(lines) + tail_faults(lines) + told + ([] if n else FL.title_again(judged(lines)))
             if not broken: break
-            optional = all(": dare:" in x for x in broken)
-            was = lines, chapters; lines, chapters = laws_step(lines, chapters, broken, purse, ask, book, "laws" + (str(n + 1) if n else ""), optional=optional)
+            if not n and not new: FT.refused("paper", broken[0], ep)
+            optional = all(": dare:" in x or x in soft for x in broken)
+            was = lines, chapters
+            key = "laws" + (str(n + 1) if n else ""); note_only = all(x in soft for x in broken)
+            if note_only and book.has(key + "_noted"): break      # asked by an earlier job and the reply could not be read: it stays a note, never bought again
+            try: lines, chapters = laws_step(lines, chapters, broken, purse, ask, book, key, optional=optional)
+            except Held as e:
+                if not note_only: raise
+                if not str(e).startswith("money:"): book.get(key + "_noted", purse, lambda: True)
+                break
             if told and len(held(*was)) <= len(held(lines, chapters)): lines, chapters = was
+    from whatifs import retell as RT
+    if RT.on() and not told:
+        if book.has("shots1") or book.has("stage1") or book.has("stage2") or book.has("stage3") or book.has("rooms"):
+            kept = RT.saved_result(book)
+            if kept is not None: spine = dict(spine, retell=kept)
+        else:
+            try:
+                got = RT.make(lines, spine, purse, ask, book, title=idea.get("title") or "", chapters=chapters)
+            except (Held, Away) as e:
+                from whatifs.core import log, scrub
+                reason = scrub(e)[:160]
+                log(f"comic writing: retell swallowed: {reason}", "WARN", ep)
+                got = {"lines": lines, "retell": {"lost": [], "unclear": [], "note": f"the retelling could not be read: {reason}"}}
+            if got is not None:
+                if got.get("lines") is not None: lines = got["lines"]
+                if "retell" in got:
+                    spine = dict(spine, retell=got["retell"])
+                    RT.save_result(book, got["retell"])
     dare = FL.named(lines).get("dare")
     if dare is None and "dare" in spine: dare = spine.get("dare")
     if dare is not None:
@@ -1982,21 +2352,32 @@ def write(idea, ep, ask=None, spent=None, keep=None, stop=None, work=None, next_
             spine["dare"] = {"claim": " ".join(str(dare.get("claim") or "").split()), "ask": " ".join(str(dare.get("ask") or "").split())}
     lines = one_place(lines); E = ends(lines, chapters, idea["title"])
     from whatifs import lessons as LS
-    F = E + [x for x in counts(lines, estimate(lines), spine=spine) if not LS.is_warning(x)] + FL.faults(judged(lines), "long")
-    if F: raise NotReady(F, spine, lines)
+    from whatifs.core import log
+    soft = FL.click_faults(judged(lines))
+    F = E + [x for x in counts(lines, estimate(lines), spine=spine) if not LS.is_warning(x)] + [x for x in FL.faults(judged(lines), "long") if x not in soft]
+    if soft: log(f"comic writing: the click is not kept, a note: {soft[0][:120]}", "WARN")
+    if again := FL.title_again(judged(lines)): log(f"comic writing: a note: {again[0][:120]}", "WARN")
+    if told and F:      # no count and no law holds or mends a told story: only what is unsafe
+        log(f"comic writing: {len(F)} counts and laws are not kept by the told story, notes only: {'; '.join(F[:3])[:200]}", "INFO", ep); F = [x for x in F if "unsafe:" in x]
+    if F: FT.refused("paper", F[0], ep, "fallback"); raise NotReady(F, spine, lines)
     lines, gone = drop_sounds(lines); paper = FL.named(lines)
     from whatifs import saidseen as SSD
     mk = SSD.makes(lines) if SSD.on() else []      # SAID IS SEEN: the moments we cannot show yet, heaviest first; another part of the program will draw them
-    spine = dict(spine, moments=paper["moments"], find=paper["find"][0], guessed=guessed, **({"dropped": gone} if gone else {}), **({"reading": found} if found else {}), **({"makes": mk} if mk else {}), **({"yardstick": yard} if yard else {}))      # K2 I: what the readers named, mended and cut; guessed (27 Dec 2026): the ending guesses and the answer, beside how many stayed
+    spine = dict(spine, moments=paper["moments"], find=(paper["find"] or [{}])[0], guessed=guessed, **({"dropped": gone} if gone else {}), **({"reading": found} if found else {}), **({"makes": mk} if mk else {}), **({"yardstick": yard} if yard else {}))      # K2 I: what the readers named, mended and cut; guessed (27 Dec 2026): the ending guesses and the answer, beside how many stayed
     lines = [dict({k: v for k, v in l.items() if k not in ("moment", "find", "dare")}, **({"big": True} if l.get("moment") else {})) for l in lines]
+    lines = DIR.mark_send(lines, DIR.moment(spine))      # V1: the script carries the send-on moment to the shots, the Short and the thumbnail
     return spine, lines, chapters, book, purse
 
 
 
 
 def paper_notes(paper):
+    out = []
     gone = paper.get("dropped") or []
-    return ["moment sounds that are not ours, left out: " + ", ".join(dict.fromkeys(gone))] if gone else []
+    if gone: out.append("moment sounds that are not ours, left out: " + ", ".join(dict.fromkeys(gone)))
+    r = paper.get("retell") if isinstance(paper.get("retell"), dict) else {}
+    if r.get("note"): out.append(str(r["note"]))
+    return out
 
 
 def learned(trial_ids=None):
@@ -2027,7 +2408,18 @@ def learned(trial_ids=None):
     except Exception as e:
         from whatifs.core import log, scrub
         log(f"comic writing: the yardstick book lines could not be read ({scrub(e)[:100]})", "WARN"); yard = []
-    items = (list(yard) + book + (list(got) if isinstance(got, (list, tuple)) else ([str(got)] if got else [])))[:12]
+    extra = []
+    try:
+        from whatifs import firsttry as FT
+        if (ft := FT.lessons()): extra.append(ft)
+    except Exception: pass
+    try:
+        from whatifs.core import store
+        retell = [str(r.get("lesson") or "") for r in store().rows("Lessons") if str(r.get("evidence") or "").startswith("retell:")][-1:]      # the newest one only: it must not crowd the other lessons out
+    except Exception as e:
+        from whatifs.core import log, scrub
+        log(f"comic writing: the retell lessons could not be read ({scrub(e)[:100]})", "WARN"); retell = []
+    items = (list(retell) + extra + list(yard) + book + (list(got) if isinstance(got, (list, tuple)) else ([str(got)] if got else [])))[:12]      # one line each for the retell and the first try: a full book never crowds them out
     text = "\n".join(str(x) for x in items)
     return "WHAT OUR FILMS HAVE TAUGHT\n" + text if text.strip() else ""
 
@@ -2194,7 +2586,7 @@ RESHOOT = """STEP: THE REFUSED ROWS. The rows below were refused, each with why.
 def _shots_system(people, power=False):
     w = {k: "|".join(v) for k, v in WORDS.items()}; w.update(people="|".join(sorted(people)), poses="|".join(POSES), faces="|".join(FACES))
     law = ("Where POWER_LAW and LONG_LAW differ, POWER_LAW holds.\n" + power_law().strip()) if power and power_on() else ""
-    return _prompt(SHOTS % w, law, ONLY_JSON)      # 27 Dec 2026: a power film's shot writer gets POWER_LAW beside the shot words; a plain film's order is unchanged
+    return _prompt(SHOTS % w, FIVE_LAWS, law, ONLY_JSON)      # 27 Dec 2026: a power film's shot writer gets POWER_LAW beside the shot words; a plain film's order is unchanged
 
 
 def _read_rows(d):
@@ -2221,7 +2613,7 @@ def shots_step(lines, spine, purse, ask, book):
             from whatifs.core import log, scrub
             log(f"comic writing: the whole look was not counted for the mend ({scrub(e)[:100]})", "WARN", purse.ep)
         shown = json.dumps([{"i": i, "row": rows[i], "faults": f} for i, f in bad.items()])
-        got = book.get("reshoot", purse, lambda: ask_read(purse, ask, "reshoot", _shots_system(people, _power_film(spine)), _prompt(RESHOOT, "REFUSED ROWS\n" + shown, whole), _read_rows))
+        got = book.get("reshoot", purse, lambda: ask_read(purse, ask, "reshoot", _shots_system(people, _power_film(spine)), _prompt(RESHOOT, "REFUSED ROWS\n" + shown, whole), _read_rows)) or []      # None = left out for the money
         for r in got:
             i = _int(r.get("i")) if isinstance(r, dict) else -1
             if i in bad: rows[i] = {k: v for k, v in r.items() if k != "i"}
@@ -2355,9 +2747,11 @@ def run(idea, ep, ask=None, spent=None, keep=None, stop=None, work=None, next_ti
         from whatifs.core import log
         log("comic writing: the big moments land at " + ", ".join(f"{m['hit']:.0f}" for m in moments_at(spine, estimate(lines))) + " s, by the clock before the voices", "INFO", ep)
     from whatifs import stagewrite as ST
-    if ST.wanted(book): return dict(ST.run(spine, lines, chapters, book, purse, ask or _door), guessed=spine.get("guessed") or _no_guess())      # a film of our own stage: its rooms and its own rows; the guesses stand on its script too
+    if ST.wanted(book) or painted_told(): return dict(ST.run(spine, lines, chapters, book, purse, ask or _door), guessed=spine.get("guessed") or _no_guess())      # a film of our own stage: its rooms and its own rows; the guesses stand on its script too
     rows = shots_step(lines, spine, purse, ask or _door, book)
     left = rows_faults(rows, lines, cast(lines, spine)) + counts(lines, estimate(lines), rows=rows, spine=spine)
+    if spine.get("telling"):      # the words are final: what they break is a note, what the shots or an unsafe word break holds
+        noted = set(counts(lines, estimate(lines), spine=spine)); left = [x for x in left if x not in noted or "unsafe:" in x]
     if left: raise Held("the shot table still breaks: " + "; ".join(left[:6]))
     return {"paper": spine, "lines": lines, "chapters": chapters, "rows": rows, "guessed": spine.get("guessed") or _no_guess(), "rupees": {"usual": round(book.usual, 2), "most": round(book.top, 2)}, "left": purse.left, "soft": soft_faults(spine) + paper_notes(spine)}
 
@@ -2369,7 +2763,7 @@ def finish(own, ep, ask=None, spent=None, keep=None, stop=None, work=None):
     if order: book.get("cover_order", purse, lambda: order)
     ch = own.get("chapters") or ST.chapters_step(lines, own.get("title") or "", purse, ask, book)
     if own.get("rows"): return dict(own, chapters=ch)
-    got = ST.run(own["paper"], lines, ch, book, purse, ask); return {**got, **own, "chapters": ch, "rooms": got["rooms"], "drawer": got["drawer"]}
+    got = ST.run(own["paper"], lines, ch, book, purse, ask, painted=own.get("painted") is True or own["paper"].get("painted") is True); return {**got, **own, "chapters": ch, "rooms": got["rooms"], "drawer": got["drawer"]}
 
 
 # ------------------------------------------------------------------ part 5: the ends (the law's section THE ARC AND THE ENDS)

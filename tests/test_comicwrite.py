@@ -92,7 +92,6 @@ CASES = [
     ("the ask is no joke", _set(61, joke=0)),
     ("the ask comes at", lambda ls: (ls[61].update(ask=False), ls[17].update(ask=True))),
     ("before the last 120 s", _set(100, answer=True)),
-    ("words in one line", _set(30, say="the man sets the kettle down near the window and waits there for one long hour")),
     ("slop", _set(30, say="the man will leverage the kettle near the window and waits")),
     ("unsafe", _set(30, say="dare you to try this at home says the man with the kettle")),
     ("words in all", lambda ls: [l.update(say=" ".join(l["say"].split()[:8])) for l in ls]),
@@ -192,6 +191,7 @@ def spine():
     d["scenes"] = [dict({"what": f"scene {i} with the kettle", "join": "" if i == 0 else ("BUT" if i % 2 else "SO"), "has": {"man": f"thing {i}"}, "s": 50, "seen": f"the kettle in picture {i}"},
                         **({"clash": "the lie to his sister and the singing kettle at the same table"} if i >= 2 else {})) for i in range(12)]
     d["planted"] = [{"id": "kettle", "plant": 1, "pay": 11}]
+    d["send_on"] = {"line": "is it the kettle or the window", "who": "the man holds the singing kettle to the window", "why": "everybody has wanted a kettle that knows"}      # V1 (29 Dec 2026): a plot names its send-on moment
     d["people"] = [{"name": "man", "want": "a quiet tea", "habit": "he taps the lid twice", "voice": "HE", "moves": 11}, {"name": "sister", "want": "the truth", "habit": "she hums", "voice": "SHE", "moves": 9},
                    {"name": "dog", "want": "the biscuit", "habit": "he sits on shoes", "voice": "MAN", "moves": 10}]
     d.update(first_again="the kettle was already singing when he was a boy", choice={"could": "lie and keep the tea", "instead": "he tells the truth", "own": "the quiet was his mother's gift to him"},
@@ -381,13 +381,13 @@ def test_the_law_keeps_its_seven_rules_and_adds_the_arc_and_the_ends_numbered():
     assert t.isascii() and "\r" not in t and len([l for l in t.splitlines() if l.startswith("- ")]) == 7 and not [l for l in arc.splitlines() if l.startswith("- ")]
     nums = [int(l.split(".")[0]) for l in arc.splitlines() if l[:1].isdigit()]; assert nums == list(range(1, 34))      # Job 82: 20 to 24; 26 Dec: 25 to 31; 32: tension; 33: the end
     for w in ("1,340 to 1,850 words", "0 to 15 s", "To 3:30", "At 40 to 55 per cent", "To 75 per cent", "To 90 per cent", "first picture returns", "9 s between two new", "35 s", "paid twice",
-              "40 per cent of the jokes", "No joke by the hero or the narrator while", "None to two true facts", "Exactly one question", "last 120 s", "14 words", "by 12 s the rule", "by 25 s the first laugh",
+              "40 per cent of the jokes", "No joke by the hero or the narrator while", "None to two true facts", "Exactly one question", "last 120 s", "No machine phrase", "by 12 s the rule", "by 25 s the first laugh",
               "by 30 s one second of the worst", "no greeting", "8 to 12 chapters", "named as a joke", "heart, laugh, riddle", "2.5 s after the line that answers"):
         assert w in arc, w
 
 
 @pytest.mark.parametrize("step", [CW.SPINE, CW.MEND, CW.WORDS_ASK, CW.WEAK_ASK, CW.BORED])
-def test_every_writers_prompt_holds_the_new_section(step): s = CW._system(step); assert "THE ARC AND THE ENDS" in s and "17. The first 30 seconds" in s and SS._file("LONG_LAW.md") in s
+def test_every_writers_prompt_holds_the_new_section(step): s = CW._system(step); assert "THE ARC AND THE ENDS" in s and "17. The first 30 seconds" in s and CW.law() in s
 
 
 def _ends(lines=None, chapters=None, title="What if your kettle sang"):
@@ -782,7 +782,7 @@ def test_job82_e20_what_one_call_reads_is_at_most_2700_letters_longer_than_befor
     law = len(CW.law()) - JOB81_LETTERS["LAW"]
     grew = {k: len(getattr(CW, k)) - JOB81_LETTERS[k] + (law if k in ("SPINE", "MEND", "WORDS_ASK", "WEAK_ASK", "BORED") else 0) for k in JOB81_LETTERS if k not in ("LAW", "SEEN_NOTE")}
     grew["SHOTS"] += len(CW.SEEN_NOTE); print("letters more than before Job 82:", grew)
-    assert all(v <= 11100 for _k, v in grew.items()), grew      # 11100 counted on this head, the dare and the four lines together (SPINE 11036): the first deed by second 5, the law lines 12 to 15 and their order sentences; before: 9918 for BORED, 9800 with the eleventh law, the dare (28 Dec 2026); 7600 with point 33, the end (about 150 tokens a call); 4600 until job 90 (three steps, the find, the powers, the marks: about 200 tokens a call); 2700 until the film's nine laws stood in LONG_LAW.md (about 450 tokens a call); 1500 until 26 Dec 2026: the law's points 25 to 31 and the field of the loss (about 300 tokens a call); 7000 with the tenth law, tension (about 950 tokens a call); 9000 counted on 23 films, 27 Dec 2026 (the places, hush and ending words in the law)
+    assert all(v <= 12000 for _k, v in grew.items()), grew      # RULES 11 (29 Dec 2026) orders one line more, the count that is seen (WORDS_ASK 11990); RULES 10 (29 Dec 2026) orders five laws into the words order (WORDS_ASK 11880); before: 11600 counted on this head, the dare and the four lines together plus the 29 Dec 2026 PLAIN order and the who-he-is exception (WORDS_ASK 11559): the first deed by second 5, the law lines 12 to 15 and their order sentences; before: 9918 for BORED, 9800 with the eleventh law, the dare (28 Dec 2026); 7600 with point 33, the end (about 150 tokens a call); 4600 until job 90 (three steps, the find, the powers, the marks: about 200 tokens a call); 2700 until the film's nine laws stood in LONG_LAW.md (about 450 tokens a call); 1500 until 26 Dec 2026: the law's points 25 to 31 and the field of the loss (about 300 tokens a call); 7000 with the tenth law, tension (about 950 tokens a call); 9000 counted on 23 films, 27 Dec 2026 (the places, hush and ending words in the law)
 
 
 # ------------------------------------------------------------------ Job 82 TESTS: a made-up paper of 12 scenes with seen, hold, still, felt passes whole; the price of a 600 s film

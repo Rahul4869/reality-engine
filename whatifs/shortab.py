@@ -620,6 +620,8 @@ def caption_groups(units, n, fits=None, times=False):
             end = float(gs[j + 1][0]["s"]) if j + 1 < len(gs) else float(g[-1]["e"]) + 0.12
             out.append((float(g[0]["s"]), max(float(g[0]["s"]) + 0.08, end), " ".join(_clean(x["w"]).upper() for x in g))
                        + ((tuple(float(x["s"]) for x in g),) if times else ()))      # THE ONE PR E3: times=True adds each word's start (ass lights the spoken word)
+    for i, (a, b) in enumerate(zip(out, out[1:])):      # RULES 59: one caption at a time. The last words of a line stayed .12 s, the next line had begun: two captions stood over each other and the new one jumped
+        if a[0] < b[0] < a[1]: out[i] = (a[0], b[0]) + tuple(a[2:])
     return out
 
 
@@ -1207,6 +1209,42 @@ def under_peak(path, snd, total, keep=()):
         log(f"the finished Short's true peak was not brought under {want:g} dB ({str(e)[:160]}): the file stays as it was", "WARN")
         if os.path.exists(tmp): os.remove(tmp)
     return pk
+
+LEVEL_ROOM = 1.0        # RULES 7: a finished film stands at SHORT_LUFS, this many LU either side
+LEVEL_TRIES = 4
+
+def level(path, keep=()):
+    """29 Dec 2026 (RULES 7): a finished film leaves at SHORT_LUFS (-14), plus or minus LEVEL_ROOM, its true peak at SHORT_TRUE_PEAK_DB or under, measured on the FILE that goes up.
+    master() has one gain, which stops at the peak, and the encoder moves both: a mix with sharp peaks came out far under. A file outside the band has its sound alone encoded again,
+    each try from the file as it was: gain, then a limiter at four times the rate; the picture is copied. At most LEVEL_TRIES. Never a hold: not reached, the best try stays and a WARN
+    says so. keep = the output words of the file's maker. Returns the loudness the file came to (None = not read). Never raises."""
+    from whatifs.core import log
+    lu, tries = None, []
+    try:
+        want, top = S("SHORT_LUFS", float), S("SHORT_TRUE_PEAK_DB", float)
+        if want >= 0: return None
+        def off(l, p): return max(0.0, abs(l - want) - LEVEL_ROOM) + 3.0 * max(0.0, (top if p is None else p) - top - 0.04)
+        lu, pk = loudness(path)
+        if lu is None or lu < -60 or not off(lu, pk): return lu      # unread, or nothing to be heard in it, or right already: not touched
+        stem, ext = os.path.splitext(str(path)); best = (off(lu, pk), lu, None); gain, lim = want - lu, top - 0.5
+        for k in range(LEVEL_TRIES):
+            tmp = f"{stem}_level{k}{ext}"; tries.append(tmp)
+            subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(path), "-map", "0:v?", "-map", "0:a", "-c:v", "copy", "-af",
+                            f"volume={gain:.2f}dB,aresample=192000,alimiter=limit={10 ** (max(-24.0, min(0.0, lim)) / 20.0):.4f}:attack=5:release=50:level=disabled,aresample=48000",
+                            "-c:a", "aac", "-b:a", "192k", *keep, tmp], check=True, timeout=1800)
+            got, peak = loudness(tmp)
+            if got is None: break
+            if off(got, peak) < best[0]: best = (off(got, peak), got, tmp)
+            if not off(got, peak): break
+            gain += want - got; lim -= max(0.0, (top if peak is None else peak) - top) + (0.1 if peak is not None and peak > top else 0.0)
+        if best[2]: os.replace(best[2], path); lu = best[1]
+        if best[0]: log(f"the finished film is {lu:g} LUFS loud, not {want:g} plus or minus {LEVEL_ROOM:g}: it goes on as it is", "WARN")
+    except Exception as e:
+        log(f"the finished film's loudness was not set right ({str(e)[:160]}): the file stays as it was", "WARN")
+    finally:
+        for t in tries:
+            if os.path.exists(t): os.remove(t)
+    return lu
 
 
 # ------------------------------------------------------------------ the checks that read the MADE file

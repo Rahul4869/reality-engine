@@ -138,8 +138,9 @@ def test_a_slower_plan_waits_longer(live, setting):
 
 REASONS = [
     ("lock", "YouTube keeps", "Studio"), ("judge", "film judge", "Calibrate the film judge"), ("approve", "waits for your Approve", "Approve"), ("github", "GitHub", "key"),
-    ("money", "money", "1st"), ("topic", "no what-if", "what-if"), ("failed", "broke off", "dashboard"), ("held", "did not pass", "by itself"), ("unknown", "no single cause", "dashboard")]
+    ("money", "money", "1st"), ("topic", "no what-if", "what-if"), ("failed", "broke off", "dashboard"), ("held", "did not pass", "by itself"), ("unknown", "no blocker is on record", "dashboard")]
 
+# last_dot (RULES 29): "no single cause was found" said nothing was looked at; the card now says no blocker is on record
 @pytest.mark.parametrize("case,word,act", REASONS)
 def test_the_reason_is_the_door_that_is_shut_in_plain_words(live, setting, monkeypatch, case, word, act):
     now = T0 + 5 * D; st = core.store(); short = lambda **k: st.append("Specials", [dict({"ts": _z(now - 5 * H), "id": "SH202612310100", "kind": "short", "format": "D"}, **k)])
