@@ -1,5 +1,6 @@
 """THE PAINTED PICTURES REACH EVERY MACHINE THAT DRAWS (27 Dec 2026): a film's kept skins and handed-in heads are laid in its stage folder on the film's own job, on the four drawing machines and on Modal (through the copied stage folder), taken away after; a lost picture fails its scene, is dropped before the next start, and the scene is then drawn plain under a new name. No buyer runs on a drawing machine. The hand-in (tools/art_in.py, .github/workflows/art_in.yml) takes the draft "painted" release into Drive. Fakes only, no net."""
 import datetime as dt, io, json, os, re, subprocess, sys, time
+from types import SimpleNamespace
 import pytest, yaml
 from PIL import Image
 from whatifs import builds as BLD, cloud_stage as CD, comicstage as CG, core, freemotion as FM, manage as MG, setfilm as SF, sellers as SL, skins as SK, stagejob as SJ, storymask as MASK
@@ -63,7 +64,7 @@ def _world(monkeypatch, tmp_path, script, concat=False):
         w.seen[p["place"]] = {n: open(os.path.join(folder, n), "rb").read() for n in sorted(os.listdir(folder))} if os.path.isdir(folder) else {}
         open(path, "wb").write(p["place"].encode()); open(path[:-4] + ".json", "w").write("{}")
     monkeypatch.setattr(CG, "_draw_scene", draw)
-    if concat: monkeypatch.setattr(CG.subprocess, "run", lambda cmd, **k: open(cmd[-1], "wb").write(b"film"))
+    if concat: monkeypatch.setattr(CG.subprocess, "run", lambda cmd, **k: SimpleNamespace(stdout='{"streams":[{"nb_read_packets":"25","r_frame_rate":"25/1"}]}') if cmd[0] == "ffprobe" else open(cmd[-1], "wb").write(b"film"))      # RULES 38 (b): the join reads each scene's frames first
     from whatifs import machine_time as MT; monkeypatch.setattr(MT, "repo_public", lambda: True)
     monkeypatch.setattr(BLD, "dispatch", lambda wf, i, ref="main": w.sent.append((wf, i)) or True)
     monkeypatch.setattr(MG, "paused", lambda: False); monkeypatch.setattr(SF, "_BY_HAND", set())

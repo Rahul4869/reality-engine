@@ -27,8 +27,8 @@ def own_sheet() -> None:
     so a third of the minutes drew C, longer than the demo's small long video (tests/test_v12_b10.py: one long video and one Short). The rehearsal
     makes the whole story; the owner's own Sheet keeps its share."""
     from whatifs.core import set_setting, store
-    from whatifs import manage as MG
-    from tools.rehearsal import OLD_ROAD; store().ensure_tabs(); [set_setting(k, v) for k, v in OLD_ROAD.items()]; MG.setup()      # the road first: Setup fills the older road's bench only when it is on
+    from whatifs import cellmoves as CELLS, manage as MG
+    from tools.rehearsal import OLD_ROAD; store().ensure_tabs(); [set_setting(k, v) for k, v in OLD_ROAD.items()]; set_setting("STANDARDS_DONE", CELLS.stamped()); MG.setup()      # the road first: Setup fills the older road's bench only when it is on
     set_setting("SCENE_FELT_OK", "TRUE"); set_setting("VOICE", "C"); set_setting("LADDER_ON", "FALSE"); set_setting("TOPIC_ROAD_ON", "FALSE"); set_setting("SHORT_SHARE_C", "0")
 
 def run(out: str) -> dict:
