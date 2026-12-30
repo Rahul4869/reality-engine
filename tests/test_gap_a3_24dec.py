@@ -66,4 +66,4 @@ def test_the_judge_asks_so_what_and_whether_the_film_gives_more_than_its_title(a
     asked.log.clear(); asked.say.update(jury=[{"so_what": "", "no_more": "none"}]); ST.write("S2"); assert roles(asked) == ["story_writer", "jury"]
 
 def test_none_of_our_own_eighteen_is_held(monkeypatch):
-    monkeypatch.setattr(ST, "first_list", SHIPPED); ours = SHIPPED(); assert len(ours) == 18 and [st["id"] for st in ours if ST.broken(ST.faults(st))] == []
+    monkeypatch.setattr(ST, "first_list", SHIPPED); ours = SHIPPED(); assert len(ours) == 19 and [st["id"] for st in ours if ST.broken(ST.faults(st))] == []

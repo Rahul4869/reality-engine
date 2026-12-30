@@ -173,8 +173,8 @@ def test_merge_workflow_is_owner_only_and_merges_only_green_changes():
     assert "pull_request" in ck["if"] and "success()" in ck["if"] and "prready" in ck["run"]
 
 def test_claude_md_and_deployed_kernel_exist_and_match_the_package():
-    t = open(os.path.join(ROOT, "CLAUDE.md"), encoding="utf-8").read()                       # v12 B1: CLAUDE.md points only at docs/CURRENT; the kernel is history
-    for must in ("5,000", "integration checklist", "plan_guard", "rehearsal", "Merge", "Premium tier", "docs/CURRENT/"): assert must in t
+    t = open(os.path.join(ROOT, "CLAUDE.md"), encoding="utf-8").read()                       # v12 B1: CLAUDE.md points only at docs/CURRENT; the kernel is history; M9b: the money ceiling is named by its Sheet cell, no sum
+    for must in ("BUDGET_CEILING_INR", "integration checklist", "plan_guard", "rehearsal", "Merge", "Premium tier", "docs/CURRENT/"): assert must in t
     k = open(os.path.join(ROOT, "docs", "ARCHIVE", "KERNEL.md"), encoding="utf-8").read(); assert "K77" in k and k.startswith("> HISTORICAL - DO NOT FOLLOW")
     assert len(k.split("\n\n", 1)[1]) > 2000                                                  # the archived text under its header is the old kernel, unedited (v12 B0b: the comparison with a copy in the old upload package ran on no machine and is gone)
 

@@ -108,3 +108,10 @@ def test_together_with_the_make_up_the_weekly_safety_cap_still_bounds_it(clock):
     w, m, _g = PU.terms(late, 3, 12)
     assert MU.short_terms(late, w, m, 14) == (max(w, 7 * MU.OWED_DAY_MAX), m, MU.owed_gap(late, m - 14))      # P1 (job 26, G24): owed Shorts ride above the week's
     core.set_setting("SHORTS_WEEKLY_CAP", "5"); assert MU.short_terms(late, w, m, 14)[0] == max(w, 7 * MU.OWED_DAY_MAX)          # cap; at most 3 an India day bound them
+
+
+@pytest.fixture(autouse=True)
+def push_months(monkeypatch):
+    """26 Dec 2026 (ruling 28): the push's money and counts end with December (push.LAST_MONTH). These tests hold the push's own working for the months they were written with, so that last month is set far off."""
+    from whatifs import push
+    monkeypatch.setattr(push, "LAST_MONTH", "9999-12")

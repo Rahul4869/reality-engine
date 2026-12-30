@@ -27,6 +27,10 @@ CAST = {      # a figure's own voice, by its kind (storyshort.VOICES): a name of
     "SHE": "Elara",
     "MAN": "Finley",
     "WOMAN": "Florence",
+    "BIGMAN": "Sawyer",      # our deepest; Caleb when Sawyer tells the film himself (storyvoice.voices)
+    "OLDMAN": "Wyatt",
+    "OLDWOMAN": "Alicia",
+    "CHILD": "Jade",
     "NARRATOR": "",      # the voice that tells the Shorts, whichever it is (storyvoice.voices)
 }
 ROOMS = ((r"car park", "street"), (r"cafe|restaurant|party|bar\b|dinner|crowd|guests|school|class|market|square", "talk"), (r"rain|storm", "rain"), (r"\bpark\b|garden|pigeons?\b|birds?\b", "park"), (r"wind|sky|roof|cliff|sea\b|beach|mountain", "wind"), (r"fountain|water|river|pool|shower|\bbath\b", "water"),
@@ -46,15 +50,33 @@ def library():
     with open(os.path.join(RECORDED, "list.json"), encoding="utf-8") as f: return {x["name"]: x for x in json.load(f)["sounds"]}
 
 def placed():
-    """The names a script may place on a frame: what we have a recording of, and the two marks. One more recording of a sound ("of") is no name of its own."""
-    return sorted(n for n, x in library().items() if not x.get("place") and not x.get("of") and n not in BODY) + [STOP, GO]
+    """The names a script may place on a frame: what we have a recording of, and the two marks. One more recording of a sound ("of") is no name of its own; one that is heard as something else ("off" = why) is placed by nobody; one made for a single film ("film") is offered to no other."""
+    return sorted(n for n, x in library().items() if not any(x.get(k) for k in ("place", "of", "off", "film")) and n not in BODY) + [STOP, GO]
+
+def sisters(name):
+    """The sister recordings of a name ("of" in list.json), without the name itself."""
+    base = str((library().get(str(name or "")) or {}).get("of") or name or "")
+    return sorted(n for n, x in library().items() if x.get("of") == base and n != name)
+
+
+def _shift(x, semitones):
+    """The same recording pitched by `semitones` (resampled, so its length follows, its peak kept); 0 = the recording itself."""
+    if not semitones or x is None or not len(x):
+        return x
+    out = max(1, int(round(len(x) / 2 ** (float(semitones) / 12.0))))
+    y = np.interp(np.linspace(0, len(x) - 1, out), np.arange(len(x)), np.asarray(x, dtype=np.float64))
+    peak, cur = float(np.max(np.abs(x))), float(np.max(np.abs(y))) if len(y) else 0.0
+    return y * (peak / cur) if cur > 1e-12 else y
+
 
 def recording(what, sid):
     """Which recording this story hears for that name: a breath or a laugh of which we have several is another one in the next film, and one and the same in one film."""
+    if str(what or "").strip().lower() == "breath_in_deep":      # a deep breath reads as a spray can: a figure's breath takes breath_in and its sisters (the name itself stays allowed)
+        what = "breath_in"
     kin = [what] + [n for n, x in library().items() if x.get("of") == what]
     if len(kin) == 1: return what
     from whatifs import storyshort as ST
-    told = json.loads(ST._file("first.json"))["stories"]; k = told.index(f"{sid}.json") if f"{sid}.json" in told else int(hashlib.md5(f"{sid}|{what}".encode()).hexdigest()[:8], 16)
+    d = json.loads(ST._file("first.json")); told = d["stories"]; k = told.index(f"{sid}.json") + d.get("breaths_from", 0) if f"{sid}.json" in told else int(hashlib.md5(f"{sid}|{what}".encode()).hexdigest()[:8], 16)
     return kin[k % len(kin)]
 
 @functools.lru_cache(maxsize=None)
@@ -76,7 +98,7 @@ def mood_at(st, k):
     m = st["mood"]; mine = st["beats"][k - 1].get("mood")
     return mine or (m["second"] if m["second"] and m["turn_beat"] <= k and not (m.get("back_beat") and k >= m["back_beat"]) else m["main"])
 
-MUSIC_TRIES = {3: "turn", 4: "first beat", 5: "turn"}      # 24 Dec 2026: nobody has counted whether a film is better with its music from the first second or from the turn: our first films try both, each says so on its row; not film 2 (FLOAT: the spoon that falls silent is its answer)
+MUSIC_TRIES = {4: "turn", 5: "first beat", 6: "turn"}      # 24 Dec 2026: nobody has counted whether a film is better with its music from the first second or from the turn: our first films try both, each says so on its row; not film 2 (FLOAT: the spoon that falls silent is its answer) and not film 3 (SHOES was heard and taken as it is)
 def music_try(n, st): return "" if st.get("directed") else MUSIC_TRIES.get(n, "")      # a directed paper places its music itself and wins over a try
 
 def _on(st): return next((k for k, b in enumerate(st["beats"], 1) if b["sound"]["music"] != "out"), 0)      # the beat in which its paper lets the music begin, 0 = never
@@ -115,7 +137,7 @@ def _hearts(bs):
     return out
 
 def score(st, clock, total):
-    """All that is heard, as times: {hearts, pulses, inside, silences, rooms, music, hits, backwards, dead, breaths}: a sound played backwards ENDS on its frame; dead = where the place is cut off. The one place that reads the script's sound column."""
+    """All that is heard, as times: {hearts, pulses, inside, silences, rooms, music, hits, backwards, dead, shut, breaths}: a sound played backwards ENDS on its frame; dead = where the place is cut off; shut = from there to where it is back: no music plays in it (L24), the body goes on. The one place that reads the script's sound column."""
     bs = _beats(st, clock); total = float(total); out = {"hearts": _hearts(bs), "inside": [], "silences": [], "rooms": [], "music": [], "hits": [], "backwards": [], "dead": [], "breaths": [], "total": total}; marks = []
     for k, b, a, e, own in bs:
         s = b["sound"]
@@ -137,6 +159,7 @@ def score(st, clock, total):
     for t, what in marks:
         if what == STOP and not (out["dead"] and out["dead"][-1][1] == total): out["dead"].append((t, total))
         if what == GO and out["dead"]: out["dead"][-1] = (out["dead"][-1][0], min(t, out["dead"][-1][1]))
+    out["shut"] = [(a, b) for a, b in out["dead"] if b < total - 1e-6]      # from a stop to its go
     first = next((r[2] for r in out["rooms"] if r[0] == 0.0), "")
     if first and (not out["rooms"] or out["rooms"][-1][2] != first): out["rooms"].append((max(0.0, total - EARLY_S), total, first))      # the end runs back into second 0
     out["pulses"] = sorted({t for t, _g, k in out["hearts"] if st["beats"][k - 1]["sound"]["inside_of"] and not any(a - 1e-6 <= t < e - 1e-6 for a, e in out["silences"])})
@@ -153,11 +176,39 @@ def place(words):
     mine = [n for n, x in library().items() if x.get("place") and set(n.split("_")) <= said]; most = max((n.count("_") for n in mine), default=0); mine = [n for n in mine if n.count("_") == most]
     return kind if kind in mine or not mine else mine[0]
 
+def _tame(c):
+    """A recording with its loudest knocks turned down: a 10 ms peak more than 9 dB over the recording's own median peak is brought to that, sample by sample (the gain never rises inside a loud block)."""
+    w = int(0.01 * _SR); m = len(c) // w
+    if m < 3: return c
+    peaks = np.max(np.abs(np.asarray(c)[:m * w].reshape(m, w)), axis=1); med = float(np.median(peaks))
+    if med <= 1e-12: return c
+    g = np.minimum(1.0, (med * 10 ** (9 / 20)) / np.maximum(peaks, 1e-12))
+    g = np.minimum(g, np.minimum(np.roll(g, 1), np.roll(g, -1))); g[0] = min(g[0], g[1]); g[-1] = min(g[-1], g[-2])
+    return c * np.interp(np.arange(len(c)), (np.arange(m) + 0.5) * w, g)
+
 def room(words, n, rng):
-    """The place as one hears it, n samples, the level of the music (shortab.BED_RMS): its recording, which is a loop, so any place in it may be the first. None = we have none of it."""
+    """The place as one hears it, n samples, the level of the music (shortab.BED_RMS). Shorter than its recording: the recording from a random place, as before. Longer: pieces of 2.5..5 s from random places joined with equal-power crossfades of 0.4 s (never the same piece twice running), its loudest knocks tamed (_tame), so no clatter comes round again. None = we have none of it."""
     from whatifs.shortab import BED_RMS
     c = _rec(place(words))
-    return None if c is None else _rms(np.resize(np.roll(c, -int(rng.integers(len(c)))), n), BED_RMS)
+    if c is None: return None
+    if n <= len(c): return _rms(np.resize(np.roll(c, -int(rng.integers(len(c)))), n), BED_RMS)
+    c = _tame(c); fade = int(0.4 * _SR); out = np.zeros(n); filled = 0; prev = None
+    while filled < n:
+        plen = max(1, min(int(rng.uniform(2.5, 5.0) * _SR), len(c))); start = 0
+        for _try in range(20):
+            start = int(rng.integers(0, len(c) - plen + 1)) if len(c) > plen else 0
+            if prev is None or (start, plen) != prev: break
+        prev = (start, plen); piece = c[start:start + plen]
+        if not filled:
+            m = min(len(piece), n); out[:m] = piece[:m]; filled = m; continue
+        at = filled - fade; m = min(len(piece), n - at)
+        if m <= 0: break
+        k = min(fade, m)
+        if k > 0:
+            w = np.linspace(0, np.pi / 2, k); out[at:at + k] = out[at:at + k] * np.cos(w) + piece[:k] * np.sin(w)
+        if m > k: out[at + k:at + m] = piece[k:m]
+        filled = at + m
+    return _rms(out, BED_RMS)
 
 @functools.lru_cache(maxsize=512)
 def _note(m, sec, kind):
@@ -195,9 +246,118 @@ def pieces():
         with open(os.path.join(PIECES, "list.json"), encoding="utf-8") as f: return json.load(f)["pieces"]
     except FileNotFoundError: return []
 
+MUSIC_KIND = "music_played"      # row kind on tab Stories: remembers which piece each film played per mood so consecutive films do not repeat
+
+def _music_store():
+    """The store (tab Stories) when reachable, else None (behave as before)."""
+    try:
+        from whatifs import core
+        return core.store()
+    except Exception:
+        return None
+
+def _music_history(mood, own=""):
+    """({film_name: its first piece}, [piece_names oldest->newest, without those of film `own`: drawn again it ranks them as the first time]) for this mood from tab Stories; ({}, []) when there is no store."""
+    st = _music_store()
+    if st is None:
+        return {}, []
+    try:
+        rows = [r for r in st.rows("Stories") if str(r.get("kind") or "") == MUSIC_KIND]
+    except Exception:
+        return {}, []
+    by_film, recent = {}, []
+    for r in rows:
+        if str(r.get("well") or "") != mood:
+            continue
+        pname, mark = str(r.get("note") or "").strip(), len(recent)
+        fid = ""
+        try:
+            d = json.loads(r.get("json") or "{}")
+            if isinstance(d, dict):
+                fid = str(d.get("name") or "")
+                pname = pname or str(d.get("piece") or "").strip()
+                parts = d.get("pieces")
+                if isinstance(parts, list) and parts:
+                    recent.extend(str(p) for p in parts if p)
+                elif pname:
+                    recent.append(pname)
+            elif pname:
+                recent.append(pname)
+        except (TypeError, ValueError):
+            if pname:
+                recent.append(pname)
+        if not fid:
+            rid = str(r.get("id") or "")
+            fid = rid.split("|", 1)[0] if "|" in rid else rid
+        if fid and pname and fid not in by_film:
+            by_film[fid] = pname
+        if own and fid == own:
+            del recent[mark:]
+    return by_film, recent
+
+GREAT = ("epic_endgame_choir", "epic_boss_battle")      # RULES 39: the two pieces the biggest deed of a film may take, the best first
+
+def deed_piece(name, readable=lambda x: True):
+    """RULES 39: the great piece (its row of the list) for the biggest deed of film `name`: the one it had before, else the one this
+    channel heard less lately; None = neither is on the shelf."""
+    shelf = {x.get("name"): x for x in pieces() if x.get("name") in GREAT and readable(x)}
+    if not shelf:
+        return None
+    fid = str(name or "").strip()
+    st = _music_store()
+    try:
+        mine = next((str(r.get("note")) for r in st.rows("Stories") if str(r.get("kind") or "") == MUSIC_KIND and str(r.get("id") or "").startswith(f"{fid}|deed|")), "") if st and fid else ""
+    except Exception:
+        mine = ""
+    if mine in shelf:
+        return shelf[mine]
+    last_at = {p: i for i, p in enumerate(_music_history("EPIC", fid)[1])}
+    return shelf[min((n for n in GREAT if n in shelf), key=lambda n: last_at.get(n, -1))]
+
+def remember(name, mood, piece_name, deed=False):
+    """Record in tab Stories that film `name` played `piece_name` for `mood` (deed: as its biggest deed's piece), once a piece. The first one stays the film's own (old film redrawn)."""
+    fid, pname = str(name or "").strip(), str(piece_name or "").strip()
+    if not fid or not pname or pname == "tune":
+        return
+    st = _music_store()
+    if st is None:
+        return
+    try:
+        from whatifs.core import iso
+        rid = f"{fid}|deed|{pname}" if deed else f"{fid}|{mood}|{pname}"
+        rows = st.rows("Stories")
+        existing = next((r for r in rows if str(r.get("kind") or "") == MUSIC_KIND and str(r.get("id") or "") == rid), None)
+        if existing is not None:
+            return
+        st.append("Stories", [{
+            "ts": iso(),
+            "kind": MUSIC_KIND,
+            "id": rid,
+            "well": mood,
+            "note": pname,
+            "json": json.dumps({"name": fid, "mood": mood, "piece": pname}, separators=(",", ":")),
+        }])
+    except Exception:
+        return
+
 def _choices(mood, name, story=""):
-    mine = [x for x in pieces() if mood in x["moods"]]; k = int(_rng(name, mood, "piece").integers(len(mine))) if mine else 0
-    return sorted(mine[k:] + mine[:k], key=lambda x: story not in x.get("stories", ()))
+    mine = [x for x in pieces() if mood in x["moods"]]
+    if not mine:
+        return []
+    k = int(_rng(name, mood, "piece").integers(len(mine)))
+    order = mine[k:] + mine[:k]
+    by_film, recent = _music_history(mood, str(name or "").strip())
+    kept = by_film.get(str(name or "").strip()) if name else None
+    if not recent and not kept:
+        return sorted(order, key=lambda x: story not in x.get("stories", ()))
+    last_at = {p: i for i, p in enumerate(recent)}
+    def _rank(x):
+        pn = x.get("name")
+        is_kept = 0 if (kept and pn == kept) else 1
+        is_story = 0 if (story and story in x.get("stories", ())) else 1
+        return (is_kept, is_story, last_at.get(pn, -1))
+    return sorted(order, key=_rank)
+
 def choice(mood, name, story=""):
     """The piece piece() plays, as the list tells of it (maker, from, licence); None = made by code."""
     return next(iter(_choices(mood, name, story)), None)
@@ -208,7 +368,9 @@ def piece(mood, n, name, story=""):
     for x in _choices(mood, name, story):
         try: y, r = sf.read(os.path.join(PIECES, x["file"]), dtype="float64", frames=n)
         except Exception as e: from whatifs.core import log, scrub; log(f"the piece of music {x['name']} could not be read ({scrub(e)[:80]})", "WARN"); continue
-        if r == _SR and len(y) >= n: return y if y.ndim == 1 else y.mean(1)
+        if r == _SR and len(y) >= n:
+            remember(name, mood, x["name"])
+            return y if y.ndim == 1 else y.mean(1)
     return None
 
 def tune(mood, n, rng):
@@ -284,6 +446,17 @@ def hush(sc, n):
     """0 in every silence, 1 elsewhere, 8 ms at its edges."""
     return 1.0 - _gate(n, [(a + 0.008, b - 0.008) for a, b in sc["silences"]], 0.008, 0.008)
 
+def closed(sc, units):
+    """[(from, to)] inside a stop and its go in which nothing is ordered to be heard: no line, no sound of its own, no heart and no breath. There it has to be as silent as in a silence (storyrun.heard)."""
+    busy = sorted([(float(u["start"]), float(u["end"]) + 0.1) for u in units] + [(t - 0.05, t + 1.5) for t, _w in sc.get("hits", []) + sc.get("backwards", [])] + [(t - 0.05, t + 0.6) for t, *_x in sc.get("hearts", [])] + [(t - 0.05, t + 1.6) for t, _g in sc.get("breaths", [])]); out = []
+    for a, b in sc.get("shut", []):
+        for p, q in busy + [(b, b)]:
+            if q <= a: continue
+            if p > a: out.append((a, min(p, b)))
+            a = max(a, q)
+            if a >= b: break
+    return out
+
 def under(voice, n):
     """The music's gain under the voice: DUCK_DB lower while somebody speaks, back up within about half a second. voice = the file of the voices, or None (nobody speaks)."""
     if not voice: return np.ones(n)
@@ -330,7 +503,7 @@ def track(st, clock, total, seed, path, keep=None, music=None, voice=None):
         x = room(words, i1 - i0, rng)
         if x is None: none.add(place(words)); continue
         x = x * live[i0:i1] * alone[i0:i1] * _gate(i1 - i0, [(EARLY_S * 0.75 if a > 0 else 0.0, b - a)], EARLY_S * 0.75, ROOM_OUT_S); out[i0:i1] += x * (np.asarray(keep[i0:i1]) if keep is not None and len(keep) >= i1 else 1.0)
-    beds, since = {}, {}; on = _on(st); own = next((int(a * _SR) for k, _b, a, _e, _o in _beats(st, clock) if k == on), n) if st.get("music_from") == "first beat" else 0; cut = np.ones(n); cut[:own] = live[:own]      # music that begins before its paper says stops dead with the place
+    beds, since = {}, {}; on = _on(st); own = next((int(a * _SR) for k, _b, a, _e, _o in _beats(st, clock) if k == on), n) if st.get("music_from") == "first beat" else 0; cut = 1.0 - _gate(n, sc["shut"], 0.003, 0.003); cut[:own] = np.minimum(cut[:own], live[:own])      # music stops dead with the place; what begins before its paper says does so to its own first beat
     for a, b, mood, how in sc["music"]:
         if how == "out": continue
         i0, i1 = int(a * _SR), min(n, int((b + 0.25) * _SR))
@@ -339,7 +512,7 @@ def track(st, clock, total, seed, path, keep=None, music=None, voice=None):
         x = beds[mood][i0 - since[mood]:i1 - since[mood]] * cut[i0:i1] * _gate(i1 - i0, [(0.02 if a > 0 else 0.0, b - a)], 0.02, 0.25); out[i0:i1] += x; mus[i0:i1] += x
     for k, b, a, e, _own in _beats(st, clock):
         x = two(b["sound"]["event"], mood_at(st, k), e - a - 0.1)
-        if x is not None: _put(out, a, x, 0.33); _put(mus, a, x, 0.33)
+        if x is not None: c = cut[int(round(a * _SR)):][:len(x)]; x = x[:len(c)] * c; _put(out, a, x, 0.33); _put(mus, a, x, 0.33)
     out = out * low; body = np.zeros(n)
     for t, what, g in [(t, "heart", g) for t, g, _k in sc["hearts"]] + [(t, "breath", BREATH_PEAK * g) for t, g in sc["breaths"]] + [(t, what, HIT_PEAK) for t, what in sc["hits"]] + [(t, "<" + what, HIT_PEAK) for t, what in sc["backwards"]]:
         x = _rec(what.lstrip("<"))

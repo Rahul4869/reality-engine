@@ -115,9 +115,11 @@ def _recent_videos(now):
     """(key, yt_id, published, kind) for long videos and Shorts published in the last BREAKOUT_WINDOW_H + 26 hours."""
     out = []
     from whatifs.brain import _short_ids
+    from whatifs import longlearn as LL
+    longs = LL.long_ids()      # 26 Dec: a long film is a row of tab Specials too, and is read as a long video
     for e in store().rows("Episodes"):
         if e.get("yt_id") and e.get("slot_et"): out.append((e["episode_id"], e["yt_id"], e["slot_et"], "long"))
-    for key, y, pub, _, _ in _short_ids(): out.append((key, y, pub, "short"))
+    for key, y, pub, _, _ in _short_ids(): out.append((key, y, pub, "long" if str(key) in longs else "short"))
     win = (S("BREAKOUT_WINDOW_H", float) + 26) * 3600
     return [x for x in out if parse_iso(x[2]) and 0 <= (now - parse_iso(x[2])).total_seconds() <= win]
 
@@ -166,11 +168,24 @@ def analytics_verdict(yt_id, published, fmt, hist, age_h, mark_h):
     if age_h > ANALYTICS_WAIT_H: return "no", f"not followed: YouTube Analytics had not read it {ANALYTICS_WAIT_H} hours after it went up"
     return "wait", why
 
+SIX_H, SIX_LAST_H, SIX_NEAR_MIN = 6.0, 12.0, 90      # row L43 (25 Dec 2026): the hour that tells, the last hour it is asked for, and how near to it a reading of an earlier film must lie (minutes)
+
+def _six_usual(own):
+    """The median hour-6 views of our Shorts (`own` = the ladder's ids; tab Snapshots, each film's reading nearest to hour 6), None under BREAKOUT_MIN_HISTORY of them. A film of the old channel is not in it."""
+    from whatifs import lifetime as LIFE
+    near = {}
+    for r in store().rows("Snapshots"):
+        try: off, v = abs(int(r.get("age_min")) - SIX_H * 60), float(r.get("views"))
+        except (TypeError, ValueError): continue
+        if off <= SIX_NEAR_MIN and r.get("video_key") in own and not LIFE.old(r.get("ts")): near[r["video_key"]] = min(near.get(r["video_key"], (off, v)), (off, v))
+    return statistics.median(v for _o, v in near.values()) if len(near) >= S("BREAKOUT_MIN_HISTORY", int) else None
+
 def hits(vids, views, now):
     """C5 (the desk's ruling, 22 Dec 2026): a standalone Short at HIT_VIEWS public views - and SHORTS_BREAKOUT_X times the median 48-hour count of the
     channel's other Shorts, once BREAKOUT_MIN_HISTORY of them have one - has its follow-up ordered at THIS tick: no mark is waited for and no Analytics
     asked (it runs 48 to 72 hours late, and the engaged and watched bars refused every Short of ours). One order a Short: a row it already has on
-    Breakout_Queue - his Stop too - stands. `views` = this tick's counts; an unread one says nothing. Returns the ids ordered."""
+    Breakout_Queue - his Stop too - stands. `views` = this tick's counts; an unread one says nothing. Returns the ids ordered.
+    HOUR 6 ACTS (row L43, 25 Dec 2026): so is one at HIT_VIEWS_6H by hour 6 - and at SHORTS_BREAKOUT_X times our own usual at that hour; a tick that comes later, to SIX_LAST_H, asks for the same pace."""
     line = S("HIT_VIEWS", float)
     if line <= 0: return []
     from whatifs import ladder as LAD
@@ -180,8 +195,13 @@ def hits(vids, views, now):
         if kind != "short" or key not in own or key in had or y not in views: continue
         hist = [float(m["v48"]) for m in marks if m.get("yt_id") != y]
         base = statistics.median(hist) if len(hist) >= S("BREAKOUT_MIN_HISTORY", int) else None
-        if float(views[y]) < max(line, S("SHORTS_BREAKOUT_X", float) * (base or 0.0)): continue
-        if LAD.order_followup(key, y, float(views[y]), base, max(1, int((now - parse_iso(pub)).total_seconds() // 3600)), now): out.append(key)
+        age = (now - parse_iso(pub)).total_seconds() / 3600; own_line = None      # None = the ladder's own words
+        if float(views[y]) < max(line, S("SHORTS_BREAKOUT_X", float) * (base or 0.0)):
+            six = S("HIT_VIEWS_6H", float)
+            if six <= 0 or age > SIX_LAST_H: continue
+            base = _six_usual(own - {key}); pace = max(1.0, age / SIX_H); own_line = round(six * pace); base = base and base * pace
+            if float(views[y]) < max(own_line, round(S("SHORTS_BREAKOUT_X", float) * (base or 0.0))): continue
+        if LAD.order_followup(key, y, float(views[y]), base, max(1, int(age)), now, line=own_line): out.append(key)
     return out
 
 LATE_DAYS = 30                 # row 21 (24 Dec 2026): a Short may take off weeks after it went up; to this age it is followed like one that did at once
@@ -214,13 +234,15 @@ def reels(now):
         mark = {} if age < 24 else {"24": n} if age < 48 and "24" not in was else {"48": n} if 48 <= age <= S("BREAKOUT_WINDOW_H", float) + 26 and "48" not in was else {}
         st.update_where("Release_Sheet", {"id": key, "platform": "instagram"}, {"plays": json.dumps({k: v for k, v in was.items() if k != "why"} | mark | {"now": n, "at": iso(now)})})
         if 0 < line <= n and key in own and key not in had and LAD.order_followup(key, own[key], float(n), None, max(1, int(age)), now, line=line, where=" on Instagram"): out.append(key)
+    try: from whatifs import scenecut as SC; SC.ig_line_watch(now)      # 28 Dec 2026: the Instagram search line's verdict, read here once a week at most, where Instagram's plays are read anyway
+    except Exception as e: log(f"the Instagram search line was not judged: {type(e).__name__}: {scrub(str(e))[:160]}", "WARN")
     return out
 
 def monitor(now=None):
     """Called by the tick. Records the public views at the 24-hour and the 48-hour mark (real-time: YouTube's own numbers are 48 to 72 hours late).
     A LONG video at BREAKOUT_MULT times the usual 48-hour views gets ONE card with follow-ups to approve. A standalone SHORT that is a winner at
-    either mark (`short_winner`) gets its follow-up ordered by code, with a clock (`ladder.order_followup`); one at HIT_VIEWS gets it at any tick
-    (`hits`). Returns the breakouts found at the marks."""
+    either mark (`short_winner`) gets its follow-up ordered by code, with a clock (`ladder.order_followup`); one at HIT_VIEWS gets it at any tick,
+    one at HIT_VIEWS_6H by its hour 6 (`hits`). Returns the breakouts found at the marks."""
     if not S("BREAKOUT_MONITOR_ON", bool): return []
     now = now or now_utc(); st = store()
     rows = {r.get("yt_id"): r for r in st.rows("Monitor48")}
@@ -232,6 +254,10 @@ def monitor(now=None):
         from whatifs import ladder as LDR; LDR.hits_over(now)
     except Exception as e: log(f"the cards of hits that are over were not looked at: {type(e).__name__}: {scrub(str(e))[:160]}", "WARN")
     vids = _recent_videos(now); views = _views([v[1] for v in vids]) if vids else {}
+    try: from whatifs import longlearn as LL; LL.pushed(vids, views, now)      # a long film at 20,000 views, at any age
+    except Exception as e: log(f"the long films were not looked at for a hit: {type(e).__name__}: {scrub(str(e))[:160]}", "WARN")
+    try: from whatifs import follow7 as F7; F7.tick(vids, views, now)        # a long film that runs is followed for seven days, right after its push
+    except Exception as e: log(f"the running films were not followed: {type(e).__name__}: {scrub(str(e))[:160]}", "WARN")
     try: from whatifs import unwatched as UNW; UNW.hit_cards([(k, y) for k, y, _p, kind in vids if kind == "short" and views.get(y, 0) >= S("HIT_VIEWS", float) > 0])      # GAP_B 15 (24 Dec 2026)
     except Exception as e: log(f"the card that links a hit to a second film was not sent: {type(e).__name__}: {scrub(str(e))[:160]}", "WARN")
     if not vids: return []
@@ -278,13 +304,20 @@ def monitor(now=None):
                 LAD.order_followup(key, y, float(row[col]), base, 24 if col == "v24" else 48, now)
             if why and why not in str((LAD.row(key) or {}).get("note") or ""): LAD._set(key, note=LAD._note(LAD.row(key) or {}, why))      # his dashboard reads the ladder row
             continue
-        if col != "v48": continue
-        hist = [float(r["v48"]) for r in st.rows("Monitor48") if r.get("kind") == kind and r.get("v48") not in (None, "") and r.get("yt_id") != y]
+        from whatifs import lifetime as LIFE, longlearn as LL
+        film = kind == "long" and str(key) in LL.films()
+        if col != "v48" and not film: continue      # a long story film is judged at both marks: a film that is shown is answered the first day
+        hist = [float(r[col]) for r in st.rows("Monitor48") if r.get("kind") == kind and r.get(col) not in (None, "") and r.get("yt_id") != y]
         base = statistics.median(hist) if len(hist) >= S("BREAKOUT_MIN_HISTORY", int) else None
         v = float(row[col])
         hit = (v >= S("BREAKOUT_MULT", float) * base) if base else (v >= S("BREAKOUT_MIN_VIEWS", float))
+        if film and v < LIFE.STEP_TESTED: hit = False      # under YouTube's first test nothing is called good
         if hit:
             found.append({"key": key, "yt_id": y, "views": v, "base": base, "kind": kind})
+            if film:      # a long story film: its one idea, no paid follow-up and no card that asks for one
+                try: LL.hit(key, y, v, now)
+                except Exception as e: log(f"the hit of a long film was not kept: {type(e).__name__}: {scrub(str(e))[:160]}", "WARN")
+                continue
             from whatifs import ladder as LAD
             from whatifs.org import appetite as APP
             if kind == "long" and APP.on() and APP.plan_of(y, key): APP.fire(key, y, v, base, 48, "the 48-hour rule")      # v12 V4b step 6b (memo 3.6): the 48-hour fire is appetite's - its acts (6c) instead of the order-or-card

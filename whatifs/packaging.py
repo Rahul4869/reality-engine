@@ -118,15 +118,23 @@ def record(ep, vid, vs, thumbs):
         try: NT.mail("title_pick", "Pick the title + thumbnail of your next long video", buttons=btns, episode=ep, default="A goes out", expires_h=hrs, html="<p>The video is scheduled with A: Keep A leaves it so; " + " or ".join(f"Pick {v['key']}" for v in vs if v["key"] != "A") + f", tapped before <b>{when}</b> (2 hours before release), "
                        f"switches it to that one before release; no pick = A stays.</p><ul>{li}</ul>"
                        f"<p>Optional, after release: YouTube's own A/B test (Studio on a computer, or Chrome on your phone with Desktop site): "
-                       f"<a href='https://studio.youtube.com/video/{vid}/edit'>open this video in Studio</a> → Test &amp; Compare.</p>")
+                       f"<a href='https://studio.youtube.com/video/{vid}/edit'>open this video in Studio</a> → A/B Testing.</p>")
         except Exception as e: log(f"packaging pick email not sent: {str(e)[:120]}", "WARN", ep)
     return rows
 
 def native_test(ep):
     """v9.3.1 (L5): the owner chose YouTube's own Test & Compare for this video (Studio, desktop site). The rescue stands aside for it. Returns the link."""
     st = store(); e = next((r for r in st.rows("Episodes") if r.get("episode_id") == ep), None)
-    if not e or not e.get("yt_id"): return ""
-    st.update("Episodes", "episode_id", ep, {"pkg_check": {"action": "native test: YouTube Test & Compare (the rescue stands aside)", "at": iso()}})
+    if not e:      # a drawn long film: its row of the click rules holds the mark (clickrules.after_posting leaves it alone)
+        from whatifs import clickrules as CK
+        vid = CK.row(ep).get("vid")
+        if not vid:
+            sf = next((r for r in st.rows("Specials") if str(r.get("id")) == ep), {})
+            vid = str(sf.get("yt_id") or "")
+        if vid: CK.note(ep, own_test=True, own_test_at=iso(), **({} if CK.row(ep).get("vid") else {"vid": vid}))
+        return f"https://studio.youtube.com/video/{vid}/edit" if vid else ""
+    if not e.get("yt_id"): return ""
+    st.update("Episodes", "episode_id", ep, {"pkg_check": {"action": "native test: YouTube A/B Testing (the rescue stands aside)", "at": iso()}})
     return f"https://studio.youtube.com/video/{e['yt_id']}/edit"
 
 def may_edit(e, now=None, clock=True):
@@ -141,7 +149,7 @@ def may_edit(e, now=None, clock=True):
     except Exception: pk = {}
     if str((pk or {}).get("action") or "").startswith("native test"):
         t = parse_iso(pk.get("at")); days = S("PKG_TEST_DAYS", float)
-        if not t or now - t < dt.timedelta(days=days): return False, f"his YouTube Test & Compare runs ({days:g} days from its start): nothing is edited inside a test"
+        if not t or now - t < dt.timedelta(days=days): return False, f"his YouTube A/B Testing runs ({days:g} days from its start): nothing is edited inside a test"
     if not clock: return True, ""
     t = parse_iso(e.get("slot_et")); days = S("VERDICT_EDIT_DAYS_LONG", float)
     if not t: return False, "its slot cannot be read, so its clock is unknown"
@@ -338,7 +346,7 @@ def ab_ready(now=None):
         pairs = " ".join(f"{r.get('variant')}: {str(r.get('title') or '')[:100]}" + (f" (thumbnail https://drive.google.com/file/d/{str(r.get('thumb_file'))[6:]}/view)"
                          if str(r.get("thumb_file") or "").startswith("drive:") else "") + "." for r in rows)
         NT.send("ab_ready", f"Optional: YouTube's own A/B test is ready for \"{str(e.get('title') or ep)[:80]}\" - {len(rows)} titles and thumbnails. "
-                f"On your phone: open https://studio.youtube.com/video/{e['yt_id']}/edit in Chrome, tick Desktop site in Chrome's menu, then choose Test & Compare (or open it on a computer). "
+                f"On your phone: open https://studio.youtube.com/video/{e['yt_id']}/edit in Chrome, tick Desktop site in Chrome's menu, then choose A/B Testing (or open it on a computer). "
                 f"Tap I started it and the pipeline changes nothing of this video while the test runs; Leave it closes this note. {pairs}",
                 [("I started it", f"NATIVETEST {ep}"), ("Leave it", "OK")], episode=ep, tier="week", dedupe_key=f"ab_ready|{ep}")
         n += 1
@@ -411,4 +419,5 @@ def _short_title_answer(row, choice):
 
 def register():
     NT.register("ab_ready", on_answer=_ab_answer)
+    NT.register("end_screen", on_answer=_ab_answer)
     NT.register("short_title", on_answer=_short_title_answer)

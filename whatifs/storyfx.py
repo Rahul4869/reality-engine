@@ -2,10 +2,11 @@
 # A shot's field "effect" names one of EFFECTS. Each is drawn for its own second of the shot, small and soft, in the warm look of the film: a light has a side it comes from and leaves the shadows deep, rain and snow have
 # a near and a far layer. Nobody is painted on: an effect lies over the whole picture. "slow" is no drawing: the clip plays at half its speed (slowed).
 from __future__ import annotations
-import functools, math, random, subprocess
+import functools, math, random, re, subprocess
 
 EFFECTS = ("white flash", "into white", "goes dark", "warm", "warm from below", "pink", "grey", "flicker", "pulse", "shiver", "squeeze", "rain", "snow", "sparks", "slow", "dawn", "dusk", "rush then still")
 FPS = 30
+WRITTEN, WRITTEN_MOST = ("stands", "typed", "deleted", "typed then deleted"), 32      # how words of our own stand over a shot (written), and the most letters they have
 RUSH_S = 0.7                    # so long the street rushes before it stands still
 BEAT = 72                       # a pulse without a heart of its own beats so often a minute
 
@@ -132,6 +133,18 @@ def _snow(f, u, t, secs):
         m = cv2.resize(cv2.GaussianBlur(c, (0, 0), max(0.3, blur * s)), (w, h), interpolation=cv2.INTER_LINEAR)[:, :, None].astype(np.float32) / 255; f = f + (255 - f) * m
     return f
 
+def _dust(f, u, t, secs):
+    """Dust in the light: warm motes that drift up, glint when they turn and show most where the picture is bright. No writer orders it: it is laid by code over a picture that stands (storylife)."""
+    import cv2, numpy as np
+    h, w = f.shape[:2]; H, W, s = h // 2, w // 2, w / 1080; near = cv2.GaussianBlur(cv2.resize(f, (max(8, w // 24), max(8, h // 24)), interpolation=cv2.INTER_AREA).mean(2), (0, 0), 2.0) / 255; near = cv2.resize(near.astype(np.float32), (w, h), interpolation=cv2.INTER_LINEAR)[:, :, None]
+    for n, r, fast, sway, bright, blur, seed in ((165, 1.6, 0.045, 0.012, 210, 0.6, 21), (69, 3.2, 0.075, 0.022, 200, 1.3, 22), (15, 8.5, 0.12, 0.040, 120, 4.5, 23)):
+        c = np.zeros((H, W), np.uint8)
+        for (a, b, d, e), (g, _b, _d, _e) in zip(_drops(n, seed), _drops(n, seed + 10)):
+            y = (b - t * fast * (0.5 + e)) % 1.1 - 0.05; x = (a + sway * math.sin(2 * math.pi * (0.22 + 0.25 * d) * t + 6.3 * e) + 0.02 * t * (g - 0.3)) % 1.0; on = 0.35 + 0.65 * max(0.0, math.sin(2 * math.pi * (0.55 + 0.8 * g) * t + 6.3 * d)) ** 1.5
+            cv2.circle(c, (round(x * W * 16), round(y * H * 16)), max(6, round(r * s * (0.6 + 0.8 * d) * 16)), int(bright * on * (0.6 + 0.4 * e)), -1, cv2.LINE_AA, 4)
+        m = cv2.resize(cv2.GaussianBlur(c, (0, 0), max(0.3, blur * s)), (w, h), interpolation=cv2.INTER_LINEAR)[:, :, None].astype(np.float32) / 255 * (0.45 + 0.75 * near); f = f + (np.float32([190, 225, 255]) - 0.6 * f) * m
+    return f
+
 def _sparks(f, u, t, secs):
     """Small lights that wake and go out, first at the back (higher in the picture), then nearer and larger."""
     import cv2, numpy as np
@@ -145,7 +158,7 @@ def _sparks(f, u, t, secs):
     f = f + big(glow, 7) * np.float32([110, 180, 235]) * 0.8; m = big(core, 0.8); return f + (255 - f) * m
 
 
-DRAW = {"white flash": _flash, "into white": _into, "goes dark": _dark, "warm": _warm, "warm from below": _rises, "pink": _pink, "grey": _grey, "flicker": _flicker, "pulse": _pulse, "shiver": _shiver, "squeeze": _squeeze, "rain": _rain, "snow": _snow, "sparks": _sparks, "dawn": _dawn, "dusk": _dusk, "rush then still": _rush}
+DRAW = {"white flash": _flash, "into white": _into, "goes dark": _dark, "warm": _warm, "warm from below": _rises, "pink": _pink, "grey": _grey, "flicker": _flicker, "pulse": _pulse, "shiver": _shiver, "squeeze": _squeeze, "rain": _rain, "snow": _snow, "sparks": _sparks, "dust": _dust, "dawn": _dawn, "dusk": _dusk, "rush then still": _rush}
 
 
 # ------------------------------------------------------------------ over a whole shot
@@ -154,12 +167,38 @@ def frame(f, what, t, secs):
     import numpy as np
     return np.clip(DRAW[what](f.astype(np.float32), min(1.0, t / max(0.1, secs)), t, secs), 0, 255).astype(np.uint8)
 
-def over(clip, what, out, secs):
-    """The finished clip of a shot once more, with its effect, as long as the film shows it (`secs`; a clip that goes on in the next shot is longer)."""
+def letters(n, how, u):
+    """How many of n letters stand at u, 0 to 1 of the shot: they come and go one by one, as on a phone."""
+    come = min(1.0, max(0.0, (u - 0.05) / (0.30 if how == "typed then deleted" else 0.60))); go = min(1.0, max(0.0, (u - 0.60) / 0.30))
+    return n if how == "stands" else round(n * come) if how == "typed" else round(n * (1 - go)) if how == "deleted" else min(round(n * come), round(n * (1 - go)))
+
+@functools.lru_cache(maxsize=64)
+def _plate(h, w, words, n, under=""):
+    """The first n letters of the words, at the top of the picture, under the app's own bar and far over the captions and the buttons: (their color, how much of it, the shadow under it), each letter where it stands in the whole text, and under it, smaller and in red, the word `under` as long as one letter stands (UNSENT: whose words these still are). A shot that carries words keeps that strip free of faces."""
+    import numpy as np
+    from PIL import Image, ImageChops, ImageDraw, ImageFilter
+    from whatifs.media import font
+    from whatifs.specials import _wrap
+    ink = Image.new("L", (w, h), 0); d = ImageDraw.Draw(ink); f = font(max(12, w // (10 if len(words) <= 14 else 15)), bold=False); y = int(h * 0.11); left = n
+    for line in [x for said in re.split(r"(?<=[.?!]) ", words) for x in _wrap(d, said, f, int(w * 0.84))]:      # a new sentence begins on a line of its own
+        d.text(((w - d.textlength(line, font=f)) / 2, y), line[:max(0, left)], font=f, fill=255); left -= len(line) + 1; y += int(f.size * 1.25)
+    red = Image.new("L", (w, h), 0); g = font(max(10, w // (20 if words else 9)), bold=True); r = ImageDraw.Draw(red); r.text(((w - r.textlength(under, font=g)) / 2, y), under if n else "", font=g, fill=255); ink = ImageChops.lighter(ink, red); part = np.asarray(red, dtype=np.float32)[:, :, None] / 255
+    a = np.asarray(ink, dtype=np.float32)[:, :, None] / 255; soft = np.asarray(ink.filter(ImageFilter.GaussianBlur(max(2, w // 90))), dtype=np.float32)[:, :, None] / 255
+    return a * (1 - part) * np.float32([232, 246, 255]) + part * np.float32([54, 54, 240]), a, np.minimum(1.0, soft * 1.6) * 0.75
+
+def written(clip, say, out, secs):
+    """The finished clip of a shot with the words `say` = {"words", "how", and "under" where a red word stands below them, or alone when there are no words: it comes in the first half of a shot that says typed} over it; every maker of pictures is told to write nothing, so what is to be read is ours."""
+    import numpy as np
+    def each(f, t):
+        ink, a, dark = _plate(*f.shape[:2], say["words"], letters(len(say["words"]) or 1, say["how"], min(1.0, t / max(0.1, secs))), say.get("under", "")); return np.clip(f.astype(np.float32) * (1 - dark) * (1 - a) + ink, 0, 255).astype(np.uint8)
+    return over(clip, "words", out, secs, each)
+
+def over(clip, what, out, secs, each=None):
+    """The finished clip of a shot once more, with its effect (or what `each` makes of a picture and its second), as long as the film shows it (`secs`; a clip that goes on in the next shot is longer)."""
     import cv2, os
     cap = cv2.VideoCapture(clip); fps = cap.get(cv2.CAP_PROP_FPS) or FPS; secs = min(secs, max(1, int(cap.get(cv2.CAP_PROP_FRAME_COUNT))) / fps); w, h = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH)), int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT)); tmp = out[:-4] + "_fx.mp4"
     p = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{w}x{h}", "-r", f"{fps:g}", "-i", "-", "-c:v", "libx264", "-preset", "veryfast", "-crf", "16", "-pix_fmt", "yuv420p", tmp], stdin=subprocess.PIPE); i = 0
-    while i / fps < secs + 0.1 and (r := cap.read())[0]: p.stdin.write(frame(r[1], what, i / fps, secs).tobytes()); i += 1
+    while i / fps < secs + 0.1 and (r := cap.read())[0]: p.stdin.write((each(r[1], i / fps) if each else frame(r[1], what, i / fps, secs)).tobytes()); i += 1
     cap.release(); p.stdin.close()
     if p.wait() or not i: raise RuntimeError(f"the effect '{what}' could not be written")
     os.replace(tmp, out); return out

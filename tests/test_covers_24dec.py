@@ -8,8 +8,8 @@ from whatifs.storyshort import first_list
 from tests.test_story_pics import Maker, _pic
 from tests.test_story_run import spoken
 
-OWN = {"shoes": "", "float": "", "repair": "", "take-back": "", "deleted": "MISS YOU", "photo-of-tomorrow": "NOT YET", "one-day-back": "", "boss": "YES SIR"}      # a picture of its own, and the word in it
-CUT = {"stop-time": (1, ""), "invisible": (3, ""), "the-reply": (1, "UNSENT"), "double": (3, ""), "read-minds": (1, ""), "three-wishes": (1, ""), "hundred-feet-tall": (1, ""), "the-powers": (1, ""), "shadow": (1, ""), "fly-unseen": (1, "")}      # cut from the film's picture of this shot
+OWN = {"shoes": "", "float": "", "repair": "", "take-back": "", "deleted": "MISS YOU", "photo-of-tomorrow": "NOT YET", "one-day-back": ""}      # a picture of its own, and the word in it
+CUT = {"stop-time": (1, ""), "invisible": (3, ""), "the-reply": (1, "UNSENT"), "double": (3, ""), "voices": (1, ""), "dreams": (1, ""), "three-wishes": (1, ""), "talk-to-animals": (1, ""), "hundred-feet-tall": (1, ""), "the-powers": (1, ""), "shadow": (1, ""), "fly-unseen": (1, "")}      # cut from the film's picture of this shot
 RED, BLUE = (230, 20, 20), (20, 40, 200)
 YES = {"sees": "a thing", "clear": "yes", "huge": "yes", "whole": "yes", "word": "", "box": [0.1, 0.1, 0.9, 0.9], "draw": ""}
 
@@ -63,7 +63,7 @@ def test_a_story_as_the_writer_hands_it_in_has_the_whole_picture_and_a_word_only
 
 @pytest.mark.parametrize("n", [*OWN, *CUT, "writer"])
 def test_no_word_is_ever_printed_on_a_cover_by_code(monkeypatch, tmp_path, n):
-    st = tale(n if n != "writer" else "boss"); real, said = SH.cover, []
+    st = tale(n if n != "writer" else "shadow"); real, said = SH.cover, []
     if n == "writer": st.update(id="w", screen="SHE SEES YOU"); st.pop("thumb")
     p = tmp_path / "p.png"; Image.new("RGB", (768, 1360), (200, 90, 40)).save(p); monkeypatch.setattr(SH, "cover", lambda f, t, o: said.append(t) or real(f, t, o))
     cov = STR.cover_file(st, {"pictures": [str(p)] * len(ST.shots(st)), "clips": []}, "SHCOV", str(tmp_path)); a = np.asarray(Image.open(cov), dtype=int)
@@ -75,9 +75,9 @@ def test_the_picture_with_the_word_is_ordered_with_it_and_every_other_one_withou
     st["thumb"]["words"] = ""; assert "no text, no letters" in SP.picture_words(st, 1)
 
 
-# ------------------------------------------------------------------ 3: the page shows the middle 2:3, and the named thing is whole in it
+# ------------------------------------------------------------------ 3: each page shows the lines 260 to 1660 of 1920 (L165), and the named thing is whole in it
 @pytest.mark.parametrize("size", [(768, 1360), (768, 1376), (1152, 2048)])
-@pytest.mark.parametrize("box", [(0.3, 0.3, 0.7, 0.6), (0.0, 0.0, 0.5, 0.3), (0.5, 0.7, 1.0, 1.0), (0.05, 0.4, 0.95, 0.6), (0.4, 0.1, 0.6, 0.85), (0.2, 0.0, 0.8, 0.8)])
+@pytest.mark.parametrize("box", [(0.3, 0.3, 0.7, 0.6), (0.0, 0.0, 0.5, 0.3), (0.5, 0.7, 1.0, 1.0), (0.05, 0.4, 0.95, 0.6), (0.4, 0.1, 0.6, 0.8), (0.2, 0.0, 0.8, 0.7)])
 def test_the_middle_of_a_cut_holds_the_whole_named_thing(size, box):
     im = Image.new("RGB", size, BLUE); w, h = size; at = [round(box[0] * w), round(box[1] * h), round(box[2] * w) - 1, round(box[3] * h) - 1]; ImageDraw.Draw(im).rectangle(at, fill=RED)
     p = COV.cut(im, {"box": list(box)}); assert abs(p.width / p.height - 9 / 16) < 0.004
@@ -94,9 +94,9 @@ def test_the_whole_picture_is_taken_as_it_is(tmp_path): assert COV.cropped("a.pn
 # ------------------------------------------------------------------ 2: the one look, in the same call
 def test_the_look_at_the_shots_picture_judges_the_cover_in_the_same_call(eye, tmp_path):
     st = tale("the-reply"); p = _pic(tmp_path / "a.png", size=(768, 1360)); eye.line = [fine(word="UNSENT", box=[0.1, 0.2, 0.9, 0.8])]; said = SP.look(p, st, 1, p, "SHCOV")
-    assert len(eye.asked) == 1 and len(eye.sent[0]) == 3 and "Picture 3 is the COVER" in eye.asked[0] and "UNSENT should stand there" in eye.asked[0] and "The word UNSENT stands written in it, and that is right" in eye.asked[0] and "the boss's purple face" in eye.asked[0]
+    assert len(eye.asked) == 1 and len(eye.sent[0]) == 3 and "Picture 3 is the COVER" in eye.asked[0] and "UNSENT should stand there" in eye.asked[0] and "The word UNSENT stands written in it, and that is right" in eye.asked[0] and "the brother's face in the round window" in eye.asked[0]
     import base64, io
-    assert Image.open(io.BytesIO(base64.b64decode(eye.sent[0][2][1]))).size == (339, 510) and said["cover"] == {"clear": True, "huge": True, "whole": True, "sees": "a thing", "word": "UNSENT", "box": [0.1, 0.2, 0.9, 0.8], "draw": ""} and json.loads(json.dumps(said)) == said
+    assert Image.open(io.BytesIO(base64.b64decode(eye.sent[0][2][1]))).size == (339, 438) and said["cover"] == {"clear": True, "huge": True, "whole": True, "sees": "a thing", "word": "UNSENT", "box": [0.1, 0.2, 0.9, 0.8], "draw": ""} and json.loads(json.dumps(said)) == said
     SP.look(p, st, 2, None, "SHCOV"); assert "COVER" not in eye.asked[1] and len(eye.sent[1]) == 1 and "written in it" not in eye.asked[1]      # another shot is looked at as before
     SP.look(p, tale("deleted"), 1, None, "SHCOV"); assert "COVER" not in eye.asked[2]                                                            # its cover is a picture of its own
 
@@ -181,16 +181,16 @@ def test_nothing_is_paid_for_the_cover_of_a_film_that_is_not_posted(monkeypatch,
     done, kept, handed, _r = _over(monkeypatch, tmp_path, False, tale("shoes")); assert done == [] and kept == ["free.jpg"] and handed == []
 
 def test_an_old_film_without_a_thumb_keeps_its_cover_and_costs_nothing(job, eye, tmp_path):
-    st = tale("dreams") if any(x["id"] == "dreams" for x in first_list()) else dict(tale("boss"), id="old"); st.pop("thumb", None); st["screen"] = "SHE FELT IT"; k, w = STR.cover_of(st); assert w == "" and k in ST.pictures(st)
+    st = tale("dreams") if any(x["id"] == "dreams" for x in first_list()) else dict(tale("shadow"), id="old"); st.pop("thumb", None); st["screen"] = "SHE FELT IT"; k, w = STR.cover_of(st); assert w == "" and k in ST.pictures(st)
     p, note = job.go(st); assert note is None and p == str(tmp_path / "cover.jpg") and not job.bought and not eye.asked and COV.area(st) is None
 
 
-# ------------------------------------------------------------------ 6: the eighteen
-def test_the_eighteen_films_have_the_covers_of_the_paper():
-    st = {x["id"]: x for x in first_list()}; assert set(OWN) | set(CUT) == set(st) and len(st) == 18
+# ------------------------------------------------------------------ 6: every film of the list
+def test_all_films_of_the_list_have_the_covers_of_the_paper():
+    st = {x["id"]: x for x in first_list()}; assert set(OWN) | set(CUT) == set(st)
     for n, w in OWN.items(): t = COV.wanted(st[n]); assert t["own"] and t["word"] == w == st[n]["thumb"]["words"] and set(t["own"]["figures"]) <= {f["id"] for f in st[n]["figures"]} and (not w or w in t["own"]["start"]), n
     for n, (k, w) in CUT.items(): t = COV.wanted(st[n]); assert t["own"] is None and (t["shot"], t["word"]) == (k, w) and k in ST.pictures(st[n]) and COV.area(st[n]) and not ST.laid(st[n], k), n
-    assert all(t["thing"] != "what it is about" and '"' not in t["thing"] for t in map(COV.wanted, st.values())) and len({t["thing"] for t in map(COV.wanted, st.values())}) == 18
+    assert all(t["thing"] != "what it is about" and '"' not in t["thing"] for t in map(COV.wanted, st.values())) and len({t["thing"] for t in map(COV.wanted, st.values())}) == len(st)
 
 @pytest.mark.parametrize("n", OWN)
 def test_every_order_of_a_cover_passes_the_makers_doors(n):
@@ -204,4 +204,4 @@ def test_every_order_of_a_cover_passes_the_makers_doors(n):
 def test_a_cover_costs_at_most_seventeen_rupees_and_stands_in_the_films_plan(setting):
     setting("STORY_ON", "TRUE"); pic = SL.usd("pic_google") * core.S("USD_INR", float); assert 2 * (pic + STR.look_inr()) <= 17.0
     line = lambda n: next((x for x in CG.lines("short", fmt="D", shots=STR.plan(tale(n), spoken(tale(n)))["shots"], seconds=45.0) if x["key"] == "cover"), None); assert line("shoes")["n"] == 2 and line("stop-time")["n"] == 1 and line("shoes")["stage"] == "visuals" and line("shoes")["inr"] <= 17
-    old = dict(tale("boss"), id="old"); old.pop("thumb"); assert not any(x["key"] == "cover" for x in CG.lines("short", fmt="D", shots=STR.plan(old, spoken(old))["shots"], seconds=45.0)) and any(x["key"] == "cover" and x["n"] == 1 for x in CG.lines("short", fmt="D"))
+    old = dict(tale("shadow"), id="old"); old.pop("thumb"); assert not any(x["key"] == "cover" for x in CG.lines("short", fmt="D", shots=STR.plan(old, spoken(old))["shots"], seconds=45.0)) and any(x["key"] == "cover" and x["n"] == 1 for x in CG.lines("short", fmt="D"))

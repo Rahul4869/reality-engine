@@ -1,0 +1,30 @@
+name: Art in
+# THE HAND-IN OF PAINTED PICTURES (27 Dec 2026, tools/art_in.py): started by hand only. Everything attached to the DRAFT release named
+# "painted" (drafts are seen only with contents: write and are not public) is checked and put into the pipeline's Drive under its own
+# name, replacing an older one of the same name. No seller key, no clock, nothing else.
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+env:
+  SHEET_ID: ${{ secrets.SHEET_ID }}
+  G_CLIENT_ID: ${{ secrets.G_CLIENT_ID }}
+  G_CLIENT_KEY: ${{ secrets.G_CLIENT_KEY }}
+  G_REFRESH: ${{ secrets.G_REFRESH }}
+  G_REFRESH_DRIVE: ${{ secrets.G_REFRESH_DRIVE }}
+  GH_REPO: ${{ github.repository }}
+  GH_TOKEN: ${{ github.token }}
+jobs:
+  handin:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - run: pip install -q "requests>=2.31,<3" "pillow>=10,<13"
+      - name: The painted pictures into Drive
+        run: python tools/art_in.py

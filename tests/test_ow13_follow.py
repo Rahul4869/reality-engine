@@ -1,5 +1,5 @@
 """A hit goes on (the desk, 24 Dec 2026): one follow-up a day while it pulls and the month's money carries it - no seven in all, no seven a month for all hits, no last day. It is over for good once two of its
-follow-ups in a row stayed under the line for "passed" at 48 hours. Rs 0 extra by itself: the money doors are the old ones. Offline."""
+follow-ups in a row stayed under the line for "passed" at 48 hours - not before five were made (25 Dec 2026: tests/test_hour6_25dec.py). Rs 0 extra by itself: the money doors are the old ones. Offline."""
 import datetime as dt
 
 import pytest
@@ -47,7 +47,7 @@ def test_one_weak_follow_up_between_good_ones_ends_nothing(seen): follow(*seen);
 def test_weak_films_of_another_hit_or_of_no_hit_end_nothing(): follow(10, 10, follow_of="SHOTHER"); follow(10, 10, sid="SHOWN", follow_of=""); assert open_(4.5) == ("SHWIN", "SHWIN")
 
 
-def test_the_follow_ups_that_carry_no_mark_count_too(): follow(10, 10, sid="BRK", follow_of=""); assert open_(4.5) == (None, None)
+def test_the_follow_ups_that_carry_no_mark_count_too(): follow(10, 10, 10, 10, 10, sid="BRK", follow_of=""); assert open_(6.5) == (None, None)
 
 
 def test_a_hit_of_the_old_channel_is_over(setting): setting("JUDGE_FROM", core.iso(D(1))); assert open_(2) == (None, None)
@@ -69,4 +69,4 @@ def test_his_card_says_so_and_leaves_when_nothing_is_left_to_stop(monkeypatch):
     core.store().replace("Breakout_Queue", []); core.store().append("Ladder", [{"id": "SHWIN", "yt_id": "ySHWIN", "title": "SHWIN", "state": "PUBLIC"}]); LAD.order_followup("SHWIN", "ySHWIN", 20000, None, 9, T0)
     card = lambda: next(r for r in core.store().rows("Owner_Actions") if r.get("dedupe_key") == "breakout|ySHWIN"); t = card()["text"]
     assert "one a day while they pull" in t and "Stop it on any day ends them" in t and " 7 " not in t and "in all" not in t
-    follow(5000, 10); assert LAD.hits_over(D(5)) == 0 and card()["status"] == "OPEN"; short("SHF09", 3, 10, follow_of="SHWIN"); assert LAD.hits_over(D(6)) == 1 and card()["status"] == "ANSWERED" and LAD.hits_over(D(6)) == 0
+    follow(5000, 5000, 5000, 10); assert LAD.hits_over(D(5)) == 0 and card()["status"] == "OPEN"; short("SHF09", 5, 10, follow_of="SHWIN"); assert LAD.hits_over(D(6)) == 1 and card()["status"] == "ANSWERED" and LAD.hits_over(D(6)) == 0

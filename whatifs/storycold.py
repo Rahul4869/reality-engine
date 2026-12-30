@@ -46,12 +46,12 @@ def never(): return {sid for what, sid, _n in films() if what == "never"}
 
 REST_N, REST_KEY = 3, "posting_rest"
 FRESH = ("Recommended: a fresh channel, about 20 minutes of yours. 1. Open youtube.com/channel_switcher and create a channel. 2. On GitHub, tab Actions, open 'Google Sign-in (one time)', type the word channel in the box, "
-         "follow its link and pick the new channel. 3. Paste the address of the last page into the same box and run it again. 4. Save the key you get by mail on GitHub as the secret G_REFRESH_YT. 5. On your Sheet, tab Settings, empty the cell YT_CHANNEL_MARK and write the new channel's id (youtube.com/account_advanced shows it) into the cell YT_CHANNEL_OURS. "
+         "follow its link from the mail that run sends you by e-mail (GitHub hides the client's name in its log, so no link there works) and pick the new channel. 3. Paste the address of the last page into the same box and run it again. 4. Save the key you get by mail on GitHub as the secret G_REFRESH_YT. 5. On your Sheet, tab Settings, empty the cell YT_CHANNEL_MARK and write the new channel's id (youtube.com/account_advanced shows it) into the cell YT_CHANNEL_OURS. "
          "6. On GitHub run Setup, then tap Post again now here. ")
 
 def resting(now=None):
     """Row 26 (T1): the day posting goes on, while it rests, else None. Asked where a Short is sent (release._release) and by the silent stop's alarm; the makers never ask it."""
-    t = parse_iso(S("POSTING_RESTS_UNTIL")); return t if t and (now or now_utc()) < t else None
+    t = parse_iso(S("POSTING_RESTS_UNTIL")); return t if t and S("LOW_VIEWS_SLOW_ON", bool) and (now or now_utc()) < t else None
 
 def _unshown():
     """[(the Short's id, did the feed show it to fewer than STORY_UNSHOWN_UNDER?)] of our story Shorts whose first two days are read, in publishing order. One with views and no word from YouTube on where
@@ -72,7 +72,7 @@ def rest(now=None):
     from whatifs.manage import paused
     now = now or now_utc(); days = S("STORY_REST_DAYS", float)
     if S("POSTING_RESTS_UNTIL") and not resting(now): set_setting("POSTING_RESTS_UNTIL", ""); NT.close_key(REST_KEY, "posting goes on", prefix=True)
-    if paused() or days <= 0 or resting(now): return ""
+    if paused() or days <= 0 or not S("LOW_VIEWS_SLOW_ON", bool) or resting(now): return ""
     told = _told(); last = _unshown()[-REST_N:]; ids = [sid for sid, _u in last]; before = told.get("rest") or []
     if len(last) < REST_N or not all(u for _s, u in last) or set(ids) & set(before): return ""
     until = now + dt.timedelta(days=days); day = f"{until:%a} {until.day} {until:%b}"
@@ -107,7 +107,17 @@ ASKS = {2: "TRUE", 3: "FALSE", 4: "TRUE", 5: "FALSE"}      # the desk, 24 Dec 20
 ASK_WORDS = 6      # two seconds of the narrator
 ASK_DAYS, ASK_TELLS = 7, 10000      # ... read from each film's seventh day on; under so many views a side its few subscribers are chance
 ASK_SAY = (f"ONE ASK, in this film only: give in the field ask_line one line of the NARRATOR of at most {ASK_WORDS} words that asks the viewer to subscribe and is a joke of THIS story: it could stand in no other film. "
-           "Name the beat at whose end he says it: near the end, never the last line that is spoken. Write it nowhere else.")
+           "Name the beat at whose end he says it: one in which all goes well for the one we follow, never in the first eight seconds, more than two pictures away from the turning point and from any deadline, never the last line that is spoken. Write it nowhere else.")
+ASK_FREE, ASK_FROM_S = 2, 8      # so many pictures before and after the turn no ask is heard, and none before this second: "New rule: you subscribe" on the stroke of midnight killed the one tense moment of a film (two strangers, 25 Dec 2026)
+
+def ask_fits(st, k):
+    """May beat k of the story end with an ask: never before second ASK_FROM_S, never last, and more than ASK_FREE pictures away from every turn (a beat's held breath, and the first picture of the beat that answers the story's question)."""
+    at, ends, turns = 0, [], []
+    for i, b in enumerate(st["beats"], 1):
+        if i == int((st.get("one_question") or {}).get("answered") or 0): turns.append(at + 1)
+        if b["sound"].get("silence"): turns.append(at + int(b["sound"]["silence"]))
+        at += len(b["shots"]); ends.append(at)
+    return 0 < k <= len(ends) and sum(ST.beat_s(b) for b in st["beats"][:k]) >= ASK_FROM_S and any(b["lines"] for b in st["beats"][k:]) and all(abs(t - ends[k - 1]) > ASK_FREE for t in turns)
 
 def ask(slate=""):
     """Does the story `slate` ask its viewer to subscribe: "TRUE", "FALSE", or "" when it is not in the trial? Its number = the stories made before it that go out or went out; one that failed leaves its number to the
@@ -118,10 +128,10 @@ def ask(slate=""):
     return ASKS.get(1 + len({r["slate"] for r in rows if r["slate"] != slate and SH._made(r) and (not SH._kept(r) or r.get("status") == SH.TRIAL_KEPT)}), "")
 
 def asked(st, slate):
-    """(what stands on the film's row, the story as it is told): with "TRUE" the story's own ask_line is spoken at the end of its beat, in the film's second half and never last. A story without a line that fits is told as it is and is not in the trial."""
+    """(what stands on the film's row, the story as it is told): with "TRUE" the story's own ask_line is spoken at the end of its beat, where it fits (ask_fits). A story without a line that fits is told as it is and is not in the trial."""
     a = ask(slate); line = st.get("ask_line") or {}; k = int(line.get("beat") or 0); beats = st["beats"]
     if a != "TRUE" or any(l["say"] == line.get("say") for l in ST.spoken(st)): return a, st
-    if not line.get("say") or not len(beats) / 2 < k <= len(beats) or not any(b["lines"] for b in beats[k:]): log("the trial of one short ask: this film was to carry one, and its story has no line that fits; it is told without", "WARN"); return "", st
+    if not line.get("say") or not ask_fits(st, k): log("the trial of one short ask: this film was to carry one, and its story has no line that fits; it is told without", "WARN"); return "", st
     b = beats[k - 1]; new = {"who": ST.NARRATOR, "tone": ST._pick(line.get("tone"), ST.TONES, "", ST.TONES[0]), "say": line["say"], "spare": True, **({"shot": len(b["shots"])} if len(b["shots"]) > 1 else {})}      # spare: left out before a film would be too long
     return a, dict(st, beats=[*beats[:k - 1], dict(b, lines=[*b["lines"], new]), *beats[k:]])
 
@@ -218,6 +228,41 @@ def _other_title(st, now_there):
         if t and len(t) <= TITLE_MOST and ST.says(st.get("topic_words") or [], t) and len(ST.own(t) & ST.own(now_there)) < 0.6 * max(1, len(ST.own(t) | ST.own(now_there))) and not natural_issues(t): return t
     return ""
 
+def _salvaged_titles(text):
+    """{id: entry} of the new-titles cell: the JSON as it stands, or - cut in the middle of an entry, unreadable - every whole top-level entry that
+    stands complete in the text, the oldest dropped first until the rest fits a cell. A cut entry is never half-kept and the newest are never dropped."""
+    text = str(text or "")
+    try:
+        v = json.loads(text or "{}")
+        if isinstance(v, dict): return v
+    except ValueError: pass
+    out, dec, i, depth, instr, esc, n = {}, json.JSONDecoder(), 0, 0, False, False, len(text)
+    while i < n:
+        c = text[i]
+        if instr:
+            if esc: esc = False
+            elif c == "\\": esc = True
+            elif c == '"': instr = False
+            i += 1; continue
+        if c == '"':
+            if depth != 1: instr = True; i += 1; continue
+            try: k, j = dec.raw_decode(text, i)
+            except ValueError: i += 1; continue
+            if not isinstance(k, str): i = j; continue
+            j2 = j
+            while j2 < n and text[j2] in " \t\r\n": j2 += 1
+            if j2 >= n or text[j2] != ":": i = j; continue
+            try: v, j3 = dec.raw_decode(text, j2 + 1)
+            except ValueError: i = j; continue
+            out[k] = v; i = j3; continue
+        if c in "{[": depth += 1
+        elif c in "}]": depth -= 1
+        i += 1
+    while out and len(json.dumps(out, separators=(",", ":"))) > 49000: out.pop(next(iter(out)))
+    if out: log(f"the new titles: their list was cut, {len(out)} whole entries kept (the oldest dropped first)")
+    return out
+
+
 def new_title(now=None):
     """The tick, ships OFF, never in a pause: ONE story Short that nobody was shown (feed: "never"), NEW_TITLE_H hours or more after it went public, gets one other title, once in its life, from the lines the story
     already has: no paid call. Its public count is asked again just before: a film with views is never touched. What stood there, what was sent and what stands now are written down, the first two BEFORE it is sent."""
@@ -226,8 +271,7 @@ def new_title(now=None):
     from whatifs.manage import paused
     if paused(): return ""
     now = now or now_utc(); lone = never(); told = dict(_stories())
-    try: done = json.loads(S("STORY_NEW_TITLES") or "{}")
-    except ValueError: log("the new titles: their list could not be read, nothing is changed", "WARN"); return ""
+    done = _salvaged_titles(S("STORY_NEW_TITLES") or "{}")
     for r in safe_rows(LIFE.TAB):
         sid, vid, t = str(r.get("video_key")), str(r.get("yt_id")), parse_iso(r.get("published")); st = told.get(sid)
         if sid not in lone or sid in done or not st or not t or now - t < dt.timedelta(hours=NEW_TITLE_H): continue
@@ -236,7 +280,10 @@ def new_title(now=None):
         n = PUB.yt_views(vid)
         if n is None or n >= S("STORY_NEVER_UNDER", float): continue
         for old in list(done)[:-60]: done[old] = 1      # an old one keeps only its name: a cell holds 49,000 characters, and a list cut there cannot be read again
-        keep = lambda **k: (done.setdefault(sid, {}).update(k), set_setting("STORY_NEW_TITLES", json.dumps(done, separators=(",", ":"))))
+        def keep(**k):
+            done.setdefault(sid, {}).update(k)
+            while len(json.dumps(done, separators=(",", ":"))) > 49000: done.pop(next(iter(done)))      # the oldest go first, whole entries only: the newest entry just written stands
+            set_setting("STORY_NEW_TITLES", json.dumps(done, separators=(",", ":")))
         keep(at=iso(now), was=was, sent=new, stands=""); PUB.yt_set_title(vid, new); there = str(PUB.yt_read(vid).get("title") or ""); keep(stands=there)
         if there == new: store().update("Specials", "id", sid, {"title": new})
         log(f"Short {sid}: nobody was shown it ({n} views): " + (f"its title is now '{new}', it was '{was}'" if there == new else "YouTube did not take another title; it is not tried again"), "INFO" if there == new else "WARN", sid)
