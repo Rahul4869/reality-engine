@@ -407,6 +407,7 @@ def p_voices(ctx):
     return PASS, f"every speaker used its designed voice; the engine that spoke: {eng}" + (f" - {str(tl.get('engine_note'))[:160]}" if "(stand-by)" in eng else "")
 
 def p_music(ctx):
+    if ctx.get("heard_bad"): return FAIL, str(ctx["heard_bad"]) + (f" ({ctx['heard']})" if ctx.get("heard") else "")      # 27 Dec 2026: the finished file listened to, words lost in it
     m = ctx.get("master")
     if not m or not os.path.exists(m): return FAIL, "no master file"
     if FAKE and not S("CONTRACT_MEASURE_IN_FAKE", bool): return PASS, "measured live only"
@@ -474,6 +475,20 @@ def p_docs_current(ctx):
     bad = TRU.issues(runtime=True)
     if bad: return FAIL, f"{len(bad)} retired or stale reference(s): " + " | ".join(bad[:3])
     return PASS, f"no retired concept in current docs, docstrings or prompts ({len(TRU.RETIRED)} rules)"
+
+def p_long_cold(ctx):
+    """The drawn long films' cold start (JOB K15): the change in force on tab Stories must never touch the film being made - it applies only to films begun after it was set."""
+    if not S("LONG_COLD_ON", bool): return NA, "the long films' cold start is switched off"
+    from whatifs import longcold as LC
+    ep = str(ctx.get("ep") or "")
+    if not ep: return NA, "no film in hand"
+    row = next((r for r in store().rows("Specials") if str(r.get("id") or "") == ep), None)
+    if not row or row.get("kind") != "setfilm": return NA, "not a drawn long film"
+    from whatifs.core import parse_iso
+    st = LC.state(); at, begun = parse_iso(st.get("activated") or ""), parse_iso(row.get("ts") or "")
+    if str(st.get("applies_after") or "") == ep and at and begun and at > begun:
+        return FAIL, "the long films' cold start change touches the film being made (it was begun before the change was set)"
+    return PASS, (f"longcold door {st.get('door')} change {st.get('change') or 'none'} since {st.get('since') or 'no film yet'}: this film is untouched" if st else "longcold has read no long film yet: this film is untouched")
 
 def p_palace_health(ctx):
     """Knowledge Palace: founding knowledge present, every served item valid, evidenced and tied to code that exists, every department's playbook
@@ -1347,6 +1362,7 @@ FEATURES = [
     ("aspect_map", "script", p_aspect_map, "every aspect of a release and of the channel is a row with an owner department and a check or a written reason (the aspect map)"),
     ("council_held", "script", p_council_held, "the Council met on schedule with everything that waited for it; every decision is the code's own result on what was judged (the Review Board's verdict, or its own blind two-family jury with a rejected canary), was made in a session on record, cites what it closes and names the tickets that carry it"),
     ("learning_due", "script", p_learning_due, "every claim has its day and is heard on it; every test has a judge; the 48 h / 7 d / 28 d memos are written"),
+    ("long_cold",     "script", p_long_cold,    "the drawn long films' cold start never touches the film being made: its change in force applies only to films begun after it was set (first shut door, one change at a time)"),
     ("card_fields", "script", p_card_fields, "every card that contests carries its four fields and an outside judge that is no model"),
     ("doctor_learned", "script", p_doctor_learned, "every doctor-note type whose rule is running and that code can count was measured on this script; it never fails on a count of findings"),
     ("research_cadence", "script", p_research_cadence, "R&D researched on schedule with sources proven by code, and the Review Board judged every research memo in time, blind, across two model families, with a rejected canary and the verdict computed by code"),

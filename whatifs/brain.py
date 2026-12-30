@@ -233,8 +233,22 @@ def _short_ids():
     try:
         from whatifs import ladder as LAD; went = LAD.posted_at()      # v12 V2c-b: a Short the owner approved first went public later than it was made
     except Exception: went = {}
-    for s in _rows("Specials"):
-        if s.get("yt_id"): out.append((s.get("id"), s.get("yt_id"), went.get(s.get("id")) or s.get("ts"), s.get("title", ""), s.get("format", "")))
+    from whatifs import shown as SHOWN
+    try:
+        from whatifs import hdgate as HG; waits = {str(r.get("vid")): r for r in _rows(HG.TAB)}
+    except Exception: HG, waits = None, {}
+    specials = _rows("Specials")
+    hours = SHOWN.public_hours([s for s in specials if s.get("yt_id") and s.get("kind") == "setfilm"])
+    for s in specials:
+        if s.get("yt_id") and s.get("kind") == "setfilm":      # its age counts from the public hour, which may be days after it is made
+            t = hours.get(str(s.get("id")))
+            if t: out.append((s.get("id"), s.get("yt_id"), iso(t), s.get("title", ""), s.get("format", "")))
+        elif s.get("yt_id"):
+            open_states = (HG.PUBLIC, HG.CAP) if HG else ()
+            w = waits.get(str(s["yt_id"])) or {}
+            if w and w.get("state") not in open_states: continue      # the HD gate still holds it private: no public hour yet, so no age counts for it
+            at = w.get("public_at") if w.get("state") in open_states else ""
+            out.append((s.get("id"), s.get("yt_id"), at or went.get(s.get("id")) or s.get("ts"), s.get("title", ""), s.get("format", "")))
     for p in _rows("Pilots"):
         if p.get("yt_id"): out.append((p.get("id"), p.get("yt_id"), p.get("ts"), p.get("hook", ""), p.get("premise", "")))
     return out
@@ -312,7 +326,10 @@ def ingest_shorts(now=None):
     have = {r.get("yt_id"): r for r in st.rows("Analytics")}
     tagged = {r.get("video_key") for r in st.rows("Video_Features")}
     sp = {r.get("id"): r for r in st.rows("Specials") if r.get("kind") == "short"}
+    from whatifs import longlearn as LL
+    longs = LL.long_ids()      # 26 Dec: a long film's marks and numbers never stand under the format 'short'
     for key, y, pub, title, prem in _short_ids():
+        if str(key) in longs: continue
         t = parse_iso(pub)
         if not t or (now - t).total_seconds() < S("BRAIN_SHORT_AGE_H", float) * 3600: continue
         if key not in tagged:

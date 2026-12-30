@@ -38,26 +38,46 @@ def found(img, what, ep=None, solid=False):
     if r_ - l < 0.02 or b - t < 0.01: raise ValueError("an empty box")
     return l, t, r_, b
 
+MANY = ('Find each of these in the picture:\n{names}\nAnswer ONLY with this JSON: {{"boxes": {{"1": [top, left, bottom, right], "2": ...}}}}, one box for each number, each value a whole number from 0 to 1000 of the picture\'s height or width, tight around the thing; [] for one that is not there.')
+
+def _stand(box):
+    l, t, r_, b = box; w, h = r_ - l, b - t
+    return {"at": [round((l + r_) / 2, 4), round((t + b) / 2, 4)], "zoom": round(min(NEAR_Z[1], max(NEAR_Z[0], min(0.7 / w, 0.5 / h))), 3)}
+
+def views(img, whats, ep=None):
+    """view() for everything the shots of one picture go near to, by ONE look: {what: {"at", "zoom"}}; what is not there is not in it. Raises when nobody answered."""
+    from PIL import Image
+    from whatifs import storypics as SP
+    from whatifs.core import cost_mark
+    from whatifs.models import ask_vision
+    names = "\n".join(f"{i}. " + w.replace('"', "'").replace("\n", " ") for i, w in enumerate(whats, 1)); out = {}
+    with cost_mark(SP.MARK), Image.open(img) as im: r = ask_vision("You find things in pictures. Answer with JSON only.", MANY.format(names=names), [SP._b64(im)], episode=ep)
+    boxes = r["boxes"]
+    for i, w in enumerate(whats, 1):
+        try: t, l, b, r_ = (min(1.0, max(0.0, float(v) / 1000)) for v in boxes[str(i)])
+        except (KeyError, TypeError, ValueError): continue
+        if r_ - l >= 0.02 and b - t >= 0.01: out[w] = _stand((l, t, r_, b))
+    return out
+
 def view(img, what, ep=None):
     """Where the camera stands to see `what` large: {"at", "zoom"}; the whole picture when nothing is asked for."""
     if not what: return {"at": [0.5, 0.5], "zoom": 1.0}
     from whatifs.core import log, scrub
     try:
-        l, t, r_, b = found(img, what, ep); w, h = r_ - l, b - t
-        return {"at": [round((l + r_) / 2, 4), round((t + b) / 2, 4)], "zoom": round(min(NEAR_Z[1], max(NEAR_Z[0], min(0.7 / w, 0.5 / h))), 3)}
+        return _stand(found(img, what, ep))
     except Exception as e: log(f"the near shot of '{what[:40]}' was not found ({type(e).__name__}: {scrub(e)[:80]}): it goes to the middle", "WARN", ep); return dict(NEAR_NONE)
 
 def moves(camera, v, secs):
     """The camera's way over a still picture, from its words: a slow push in when they name none. The keys storylayer reads."""
-    says = lambda rx: re.search(rx, camera or "", re.I); (x, y), z = v["at"], v["zoom"]; last = max(0.2, secs); k = lambda t, x, y, z: {"t": round(t, 3), "at": [min(1.0, max(0.0, x)), min(1.0, max(0.0, y))], "zoom": round(z, 4)}
+    says = lambda rx: re.search(rx, camera or "", re.I); (x, y), z = v["at"], v["zoom"]; last = max(0.2, secs); high = lambda z1: y + 0.38 * (1 / z1 - 1 / z); k = lambda t, x, y, z: {"t": round(t, 3), "at": [min(1.0, max(0.0, x)), min(1.0, max(0.0, y))], "zoom": round(z, 4)}
     if says(r"\b(?:locked|holds|does not move)\b") and not says(r"\bthen\b"): return [k(0, x, y, z), k(last, x, y, z)]      # no way at all: what moves is in the picture
     if says(r"\b(?:shak|jolt|judder|trembl)"):
         return [k(0.05 * i, x + (0.012 if i % 2 else -0.012) * (i < 12), y + (0.008 if i % 4 < 2 else -0.008) * (i < 12), max(1.06, z)) for i in range(13)]
     if says(r"\b(?:slid|pan|along|sideways|aside)"): d = 0.16 * (-1 if says(r"\bleft\b") else 1); z = max(1.4, z); return [k(0, x - d, y, z), k(last, x + d, y, z)]
     if says(r"\b(?:sink|down)"): z = max(1.4, z); return [k(0, x, y - 0.16, z), k(last, x, y + 0.16, z)]
     if says(r"\b(?:ris|up)\w*\b"): z = max(1.4, z); return [k(0, x, y + 0.16, z), k(last, x, y - 0.16, z)]
-    if says(r"\b(?:pull|back|out)\b"): return [k(0, x, y, z * 1.14), k(last, x, y, z)]
-    return [k(0, x, y, z), k(last, x, y, z * (1.05 if says(r"\bstill\b") else 1.13))]
+    if says(r"\b(?:pull|back|out)\b"): return [k(0, x, high(z * 1.14), z * 1.14), k(last, x, y, z)]
+    z1 = z * (1.05 if says(r"\bstill\b") else 1.13); return [k(0, x, y, z), k(last, x, high(z1), z1)]      # it goes nearer to the upper part, where the heads are: to the middle it cut off who stands high (25 Dec 2026)
 
 def taken(x, clip, pic, out, secs, end=0.0, k=1, ep=None):
     """Shot k as a file of `secs` seconds (the film slows a shorter one): x = its fields, clip = the earlier shot's clip as the film has it, seen up to second `end`, pic = the picture it stands on. Nothing is bought."""
@@ -67,10 +87,12 @@ def taken(x, clip, pic, out, secs, end=0.0, k=1, ep=None):
         if take == "held": _frame(clip, end, tmp)
         else: _run("-i", pic, "-frames:v", "1", tmp)
         if flat: two = out[:-4] + "_flat.png"; _run("-i", tmp, "-vf", ",".join(flat), "-frames:v", "1", two); os.replace(two, tmp)
-        return LAY.film({"view": moves(x.get("camera"), view(tmp, x.get("near"), ep), secs), "pieces": []}, tmp, secs + 0.1, secs + 0.1, out)
+        v = x.get("seen")      # it was found already, in the picture as it was drawn (views)
+        if v and x.get("flip"): v = {"at": [1 - v["at"][0], v["at"][1]], "zoom": v["zoom"]}
+        return LAY.film({"view": moves(x.get("move") or x.get("camera"), v or view(tmp, x.get("near"), ep), secs), "pieces": []}, tmp, secs + 0.1, secs + 0.1, out)
     had = length(clip); t0 = begins(take, secs, had, end); part = out[:-4] + "_part.mp4"
     if x.get("near"):
-        v = view(_frame(clip, t0 + 0.1, tmp), x["near"], ep); z = v["zoom"]; cx, cy = (min(max(c, 0.5 / z), 1 - 0.5 / z) - 0.5 / z for c in v["at"]); flat = [f"crop=2*trunc(iw/{z}/2):2*trunc(ih/{z}/2):iw*{cx:.4f}:ih*{cy:.4f}", "scale=1080:1920:flags=lanczos", *flat]
+        v = view(_frame(clip, t0 + 0.1, tmp), x["near"], ep); z = v["zoom"]; cx, cy = (min(max(c, 0.5 / z), 1 - 0.5 / z) - 0.5 / z for c in v["at"]); flat = [f"crop=2*trunc(iw/{z}/2):2*trunc(ih/{z}/2):iw*{cx:.4f}:ih*{cy:.4f}", f"scale={LAY.W}:{LAY.H}:flags=lanczos", *flat]
     _run("-ss", f"{t0:.3f}", "-t", f"{min(secs + 0.1, had - t0):.3f}", "-i", clip, "-vf", ",".join([*flat, "fps=30"]), "-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", "16", "-pix_fmt", "yuv420p", part); os.replace(part, out)
     return out
 
@@ -117,7 +139,7 @@ def thinned(st, words=True):
     becomes a closer cut of its neighbour, and its words say so. _kept is never touched, no line is changed, and nothing new may be wrong with the story (storyshort.faults). It stops as soon as the price fits. No model is asked."""
     from collections import Counter
     from whatifs import storyrun as RUN, storyshort as ST
-    cost = lambda s: RUN.dear(len(ST.pictures(s)), len(ST.filmed(s))); wrong = lambda s: Counter(c for c, _say in ST.faults(s) if c not in ("price", "pictures", "clips"))
+    cost = lambda s: RUN.dear(len(ST.pictures(s)), len(ST.filmed(s)), bool(s.get("id")) or ST._AHEAD[0]); wrong = lambda s: Counter(c for c, _say in ST.faults(s) if c not in ("price", "pictures", "clips"))
     if not cost(st): return st, []
     keep, was, did = _kept(st), wrong(st), []
     def rank(s, k):

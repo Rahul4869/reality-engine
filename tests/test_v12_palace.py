@@ -322,7 +322,8 @@ def test_every_founding_item_is_valid_evidenced_and_points_at_real_code():
 
 def test_seeding_is_idempotent_and_never_resurrects_a_status(monkeypatch):
     r1 = P.ensure_seed(); n = len(P.rows()); v = P.version()
-    assert r1["added"] == n == r1["seed"] and r1["invalid"] == 0 and all(r["status"] == "accepted" and r["actor"] == "build" for r in P.rows())
+    gone = [i["id"] for i in P.seed_items()[0] if i["status"] == "retired"]      # retired seeds stand as retired rows
+    assert r1["added"] == n == r1["seed"] and r1["invalid"] == 0 and all(r["status"] == ("retired" if r["id"] in gone else "accepted") and r["actor"] == "build" for r in P.rows())
     assert P.ensure_seed()["added"] == 0 and len(P.rows()) == n and P.version() == v
     tech = next(i for i in P.seed_items()[0] if i["seed_key"] == "feel.pause_punch"); P.transition(tech["id"], "retired", "council", "own data showed no effect")
     assert P.ensure_seed() == {"added": 0, "updated": 0, "invalid": 0, "seed": n} and status(tech["id"]) == "retired"
@@ -439,9 +440,9 @@ def test_snapshot_once_per_palace_state():
 # ------------------------------------------------------------------ health and the contract check
 def test_the_contract_check_passes_on_a_fresh_sheet_and_is_a_hard_script_check(setting):
     row = [f for f in CON.FEATURES if f[0] == "palace_health"]; assert len(row) == 1 and row[0][1] == "script" and row[0][2] is CON.p_palace_health
-    status_, evd = CON.p_palace_health({}); n = len(P.seed_items()[0])
-    assert status_ == CON.PASS and f"{n} items ({n} served" in evd and "18 playbooks inside their caps" in evd and len(P.rows()) == n      # upkeep seeded the empty Sheet
-    h = P.health(); assert h["ok"] and h["stats"]["owner"] >= 25 and h["stats"]["by_status"] == {"accepted": n} and h["stats"]["version"] == n
+    status_, evd = CON.p_palace_health({}); n = len(P.seed_items()[0]); gone = sum(r["status"] == "retired" for r in P.seed_items()[0])      # a retired seed stands as a retired row
+    assert status_ == CON.PASS and f"{n} items ({n - gone} served" in evd and "18 playbooks inside their caps" in evd and len(P.rows()) == n      # upkeep seeded the empty Sheet
+    h = P.health(); assert h["ok"] and h["stats"]["owner"] >= 25 and h["stats"]["by_status"] == {"accepted": n - gone, "retired": gone} and h["stats"]["version"] == n
     g = CON.run("script", {"d": {}, "room": {"script": "x"}}, "EPPAL1")
     led = [r for r in core.store().rows("Feature_Ledger") if r["feature"] == "palace_health"]; assert len(led) == 1 and led[0]["status"] == "PASS" and "palace_health" not in [f for f, _ in g["failed"]]
 

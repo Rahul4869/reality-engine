@@ -20,7 +20,14 @@ def test_the_writer_reads_the_viewers_words_never_ours_and_is_asked_which_one_it
 @pytest.mark.parametrize("v, got", [(SAID, True), (f'"{SAID}"', True), ("what if nobody wrote this", False), ("", False), (None, False), (7, False), ([SAID], False)])
 def test_code_puts_the_name_to_the_words_and_words_nobody_wrote_are_nothing(wrote, v, got): assert _read(v) == ({"said": SAID, "by": "@mia.draws"} if got else None)
 
-def test_the_name_stays_with_the_story_and_stands_under_its_film(wrote):
+def test_no_story_is_promised_while_none_is_made(setting):
+    setting("STORY_3D_ON", "FALSE")
+    text = LAD.own_text({"id": "SC1", "hook": "story", "title": "x", "premise": "What if the sea forgot its tide?"})
+    assert LAD.INVITE not in text and text.rstrip().endswith("?")
+
+
+def test_the_name_stays_with_the_story_and_stands_under_its_film(wrote, setting):
+    setting("STORY_3D_ON", "TRUE")
     st = ST.read(dict(copy.deepcopy(RAW), own_question=Q, from_comment=SAID)); ST._WROTE.clear(); st = ST.read(copy.deepcopy(st)); ST.keep(st, "SH1")
     assert LAD.own_text({"id": "SH1", "hook": "story", "title": "x"}) == f"{Q}\n{LAD.INVITE}\n\nThis one came from a comment by @mia.draws. Thank you!"
 

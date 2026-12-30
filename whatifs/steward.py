@@ -18,7 +18,12 @@ def health():
     try: return json.loads(S("MODEL_HEALTH") or "{}")
     except Exception: return {}
 
-def _save(h): set_setting("MODEL_HEALTH", json.dumps(h)[:45000])
+def _save(h):
+    d = dict(h)
+    while len(json.dumps(d)) > 45000 and d:
+        drop = next((k for k, v in d.items() if (v or {}).get("status") not in ("dead", "failing")), next(iter(d)))
+        d.pop(drop, None)
+    set_setting("MODEL_HEALTH", json.dumps(d))
 
 def _log(role, frm, to, why):
     store().append("Model_Changes", [{"ts": iso(), "role": role, "from": frm, "to": to, "why": str(why)[:300]}])
@@ -33,11 +38,19 @@ def usable(mid, today=None):
 # JOB 19 (1): A PROVIDER'S MONEY RUNS OUT. A refusal of the ACCOUNT - no money left, or a key it will not take - is never the model's fault: it is never
 # counted against the model, never a step down the ladder, and an empty balance is ONE "recharge" card per provider (switch ACCOUNT_FAULT_ON).
 _MONEY_WORDS = ("credit balance", "exhausted balance", "insufficient balance", "insufficient credit", "insufficient funds", "top up your balance",
-                "payment required", "out of credit", "balance is too low", "balance too low")
+                "payment required", "out of credit", "balance is too low", "balance too low", "balance or quota")
 _KEY_WORDS = ("invalid api key", "invalid x-api-key", "api key not valid", "authentication_error", "unauthorized", "permission_denied")
 _EFFECT = {"fal": "New pictures and clips cannot be bought until it is topped up.",
            "claude": "No new story is written until it is topped up; the stories that lie ready are filmed, and what Claude checks goes to Google's models.",
            "google": "No new Short is made until it is topped up: its pictures and the looks at the finished film are Google's."}
+
+def effect(provider):
+    """What an empty balance of this seller means for his films."""
+    if provider == "claude" and str(S("STORY_STANDIN") or "").strip() in ("gem_pro", "gem_flash"):
+        from whatifs import governor as G, storyshort as STY
+        if STY.on() and G.production_room_inr() > 150 and STY.ready_n() < STY.STOCK_LEAST:
+            return "Google's model writes the stories of the Shorts until it is topped up (long films wait); the stories that lie ready are filmed first, and what Claude checks goes to Google's models."
+    return _EFFECT.get(provider, "")
 
 def account_fault(err):
     """"money" (the provider says the balance or credit ran out, or HTTP 402), "key" (HTTP 401 or 403, or a refused key) or None (anything else:
@@ -64,7 +77,7 @@ def tell_account(provider, err):
         from whatifs.dash import RECHARGE, recharge_urls
         name = RECHARGE[provider][0]
         if provider == "claude" and any(str(r.get("dedupe_key") or "").startswith("recharge|claude_end|") for r in NT.open_rows()): return True      # C11 (24 Dec 2026): the card of the free credit's end asks for it already
-        with _TELLING: NT.send("recharge", f"Recharge {name}: {name}'s balance ran out. {_EFFECT.get(provider, '')} Recharge {name}: {recharge_urls()[provider]}",
+        with _TELLING: NT.send("recharge", f"Recharge {name}: {name}'s balance ran out. {effect(provider)} Recharge {name}: {recharge_urls()[provider]}",
                                [("Seen", "SEEN")], tier="now", default=f"nothing changes: every run tries {name} again by itself and goes on once it answers",
                                expires_h=72, dedupe_key=f"recharge|{provider}")
         log(f"{name}'s balance ran out: the owner is told once ({scrub(err)[:120]})", "WARN")
@@ -384,6 +397,9 @@ def discover(fetch, now=None):
             set_setting("MODEL_CANDIDATES", json.dumps(cand[-6:]))
             NT.send("model_new", f"A newer video model appeared: {mid} (${usd}/5 s clip vs ${cur} now). It will be tested automatically (capped) and only adopted if it looks clearly better.",
                     [("OK", "OK"), ("Skip it", f"SKIPMODEL {mid}")], tier="week", default="tested automatically", expires_h=24 * 6, dedupe_key=f"new|{mid}")
+        elif usd and _price_ok("hero", current("hero"), usd):      # 25 Dec 2026: the price was read; the trial of newer clip models is switched off (MODEL_AUTO_UPGRADE_ON)
+            NT.send("model_new", f"A newer video model appeared: {mid} (${usd}/5 s clip vs ${cur} now). Newer clip models are not tested by themselves (that switch is off), so nothing changes. Want it tested? (Discuss)",
+                    [("Discuss", f"DISCUSS model {mid}")], tier="week", default="ignored for now", expires_h=24 * 6, dedupe_key=f"new|{mid}")
         else:
             NT.send("model_new", f"A newer video model appeared: {mid}, but its price or inputs could not be read safely. Want it tested? (Discuss)",
                     [("Discuss", f"DISCUSS model {mid}")], tier="week", default="ignored for now", expires_h=24 * 6, dedupe_key=f"new|{mid}")

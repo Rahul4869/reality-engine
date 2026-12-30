@@ -1,14 +1,82 @@
 """After a Merge the first job of any kind brings his Sheet the new settings: every one-time move of a cell, and the row of every new cell. See docs/CURRENT/SYSTEM.md."""
 # The open rows, row 15 (23 Dec 2026; NEXT_QUESTIONS H5): the moves ran in the daily job alone, and GitHub starts that one 5 to 10 hours late - until then new code worked on old cells.
 from __future__ import annotations
-import os
+import hashlib, json, os
 from whatifs.core import DEFAULTS, S, log, scrub, set_setting, settings, store
 
 # Every one-time move manage.learn calls, in its order (a test compares the two): each is stamped, so a second run of it changes nothing.
 MOVES = ("v810_upgrade", "v931_upgrade", "v94a_upgrade", "v10_upgrade", "v101_upgrade", "v102_upgrade", "v11_upgrade", "v12_upgrade", "v12b6a_upgrade", "v12b6b_upgrade", "v12v1_upgrade", "v12v2c_upgrade",
-         "beat_upgrade", "voice_upgrade", "clipprice_upgrade", "ladderprice_upgrade", "waprice_upgrade", "usdinr_upgrade", "stillscap_upgrade", "stillscap51_upgrade", "job56_upgrade", "makeupfrom_upgrade", "rndtopics_upgrade", "localize_upgrade", "v12drawn_upgrade", "v12drawnb_upgrade",
-         "drift_upgrade", "m8_watch_upgrade", "j3_short_formats", "mix_c_move", "stage1_form_d", "observatory_off_move", "update1_move", "n3_price_rows", "roles_b2_upgrade", "opt_upgrade", "replay_upgrade",
+         "beat_upgrade", "voice_upgrade", "clipprice_upgrade", "ladderprice_upgrade", "waprice_upgrade", "usdinr_upgrade", "stillscap_upgrade", "stillscap51_upgrade", "job56_upgrade", "makeupfrom_upgrade", "rndtopics_upgrade", "localize_upgrade", "noultra_upgrade", "creditcard_upgrade", "v12drawn_upgrade", "v12drawnb_upgrade",
+         "drift_upgrade", "m8_watch_upgrade", "standards_move", "j3_short_formats", "mix_c_move", "stage1_form_d", "observatory_off_move", "update1_move", "niche_move", "fundoff_move", "n3_price_rows", "roles_b2_upgrade", "opt_upgrade", "replay_upgrade",
          "v12v2cb_upgrade", "v12v2cb2_upgrade", "v12v2cb2b_upgrade", "v12v2d_upgrade", "v12v2db_upgrade", "retired_marks", "v12v2b_upgrade", "v12v4_upgrade")
+# The switch-on (29 Dec 2026): a standard value that changed after his Sheet's rows were written stays in his cell and wins. manage.standards_move writes today's
+# over a cell that still holds exactly one of these older standards of ours. Never a money, pause, key or id cell. Before anything here is added or left out:
+# tests/test_standards_29dec.py and its book tests/data/standards.json.
+OLD_STANDARDS = {
+    "BOARD_MAX_MEMOS": ("6",),
+    "COMIC_FILMS_MONTH": ("12", "20"),
+    "PICTURE_HALF_PRICE_ON": ("FALSE",),
+    "COURTROOM_ON": ("TRUE",),
+    "CTA_JURY_ON": ("TRUE",),
+    "EFFORT_OVERRIDES": ("",),
+    "ELEVEN_STABILITY": ("0.5",),
+    "FREE_MOTION_ON": ("TRUE",),
+    "HD_GATE_ON": ("FALSE",),
+    "IG_TRIAL_REELS_ON": ("TRUE",),
+    "JURY_COMMENT_ON": ("TRUE",),
+    "MAKER_LINE_ON": ("TRUE",),
+    "MODEL_AUTO_UPGRADE_ON": ("TRUE",),
+    "PAINT_SHEETS_MAX": ("14",),      # 30 Dec 2026: a flowing film (flowplan) has a painting for every scene of four seconds
+    "PUBLIC_GAP_H": ("4",),
+    "SHORTS_BESIDE_LONG": ("10",),
+    "SHORTS_PER_MONTH": ("8",),
+    "SHORT_HASHTAGS": ("#whatif #science",),
+    "STORY_CLIPS": ("20",),
+    "STORY_NEW_TITLE_ON": ("FALSE",),
+    "STORY_ON": ("FALSE",),
+    "THINK_CAPS": ('{"writer": 14000, "rewrite": 14000, "premise_bank": 12000, "bench": 16000}',),
+    "VIEWER_QUESTIONS_ON": ("TRUE",),
+    "VOICE_TRIAL_ON": ("TRUE",),
+    "WEEK_PICK_ON": ("TRUE",),
+    "YT_QUOTA_RESERVE": ("1500",),
+}
+# ... and the changed cells that are not moved: {cell: (the signature of the standard the reason was given for, the reason)}
+KEPT = {
+    "AUTO_MERGE_REPAIRS": ("s0ed2d7b5cd", "his yes: set only by him"),
+    "BUDGET_CEILING_INR": ("sac8716b61f", "money: the desk sets it, no program moves it"),
+    "BUDGET_FLOOR_INR": ("sac8716b61f", "money: the desk sets it, no program moves it"),
+    "CHANNEL_NAME": ("sa17c8271ec", "the channel's own name: the desk"),
+    "CREDIT_COVER_MONTH_MAX_INR": ("sd566dce13c", "money: the desk sets it, no program moves it"),
+    "GOOGLE_CREDIT_CARD_FROM": ("s444076e844", "from 1 January 2027 the older first day and today's let the card go alike"),
+    "LLM_EST_INR": ("s717b2f3d88", "money: the desk sets it, no program moves it"),
+    "MACHINE_EST_USD": ("sa98335b308", "money: the desk sets it, no program moves it"),
+    "OBS_WATCHLIST": ("scf4a987c97", "ids of channels: the desk"),
+    "PAINT_ALIVE_USD": ("s5f66ffa0d7", "money: the owner types it, no program moves it"),
+    "PRICE_KLING_USD": ("s3886f4c51a", "money: the desk sets it, no program moves it"),
+    "PRICE_LIVING_USD": ("s3886f4c51a", "money: the desk sets it, no program moves it"),
+    "SHORT_SHARE_D": ("s310b86e0b6", "the shares move together (j3_short_formats, stage1_form_d), never one alone"),
+    "STILLS_PROOF_MOST_INR": ("s310b86e0b6", "money: its own move, stillsproof.bound_upgrade, runs before the only job that reads it"),
+}
+
+
+def sign(value):
+    """A standard value's short signature (the book holds these, never the values). The "s" keeps a signature of digits alone from reading as a telephone number."""
+    return "s" + hashlib.sha1(str(value).encode("utf-8")).hexdigest()[:10]
+
+
+def stamped():
+    """STANDARDS_DONE of a Sheet that needs no move: a stand-in Sheet (the demo, the tests) that plants older values on purpose writes it, and they stay."""
+    return json.dumps({k: sign(DEFAULTS[k][0]) for k in OLD_STANDARDS})
+
+
+def same(held, old):
+    """Does the cell hold exactly this old standard? The Sheet may write 10 as 10.0 and TRUE as true."""
+    a, b = str(held).strip(), str(old).strip()
+    if b in ("TRUE", "FALSE"): return a.upper() == b
+    try: return float(a) == float(b)
+    except ValueError: return a == b
+
+
 NOT_HERE = ("learn", "setup", "demo", "rehearsal", "prready", "build_ready")      # the first two do it themselves; the others run beside code that is not merged yet
 
 def moves(st):
@@ -24,6 +92,14 @@ def new_rows(st):
     if new: st.append("Settings", new); settings(refresh=True); log(f"{len(new)} new setting(s) have their row in the Sheet, the first is {new[0]['key']}")
     return len(new)
 
+OLD_NOTES = {"PAUSED": "TRUE stops everything"}      # M9b: a note of his Sheet that was never true
+
+def true_notes(st):
+    """A cell whose note still is the untrue one gets today's; its value and any note of his own stay."""
+    for r in st.rows("Settings"):
+        k = r.get("key")
+        if k in OLD_NOTES and str(r.get("note") or "") == OLD_NOTES[k]: st.update("Settings", "key", k, {"note": DEFAULTS[k][1]})
+
 def first_job(cmd):
     """Asked at the start of every job (cli.main), paused or not. Works once for one merged version of the code: CELLS_AT keeps "version|run", written before the work and read back, so two jobs that
     start together do not both do it. Never raises: the daily job does the moves in any case."""
@@ -36,5 +112,5 @@ def first_job(cmd):
         try:      # the new tabs and columns first: every tab has to stand before a film, a row or a card is written into it (24 Dec 2026)
             if did := st.fit_tabs(): log(f"{len(did)} tab(s) of the Sheet were made or widened: {', '.join(did)[:300]}")
         except Exception as e: set_setting("CELLS_AT", ""); log(f"the new tabs did not reach the Sheet at this start, the next job tries again: {scrub(e)[:160]}", "WARN")
-        moves(st); new_rows(st); return True
+        moves(st); new_rows(st); true_notes(st); return True
     except Exception as e: log(f"the new settings did not reach the Sheet at this start: {scrub(e)[:160]}", "WARN"); return False

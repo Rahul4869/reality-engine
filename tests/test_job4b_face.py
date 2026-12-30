@@ -16,7 +16,7 @@ def test_f1_the_page_sample_and_his_texts_show_his_money_not_the_stale_5350():
         assert not re.search(r"5,?350", _read(f)), f                                    # nothing he reads names the old figure
     from tools import gen_docs as GEN
     money = next(l for l in GEN.render().splitlines() if l.startswith("- Money:"))
-    assert "Rs 20,000 a month for everything" in money and "Google AI Ultra's Rs 6,500 inside it from January 2027" in money and "Rs 5,800" not in money, money      # MONEY SCREEN (his item 1014)
+    assert "Rs 20,000 a month for everything" in money and "Rs 13,500 of it the pipeline's from January 2027" in money and "Rs 5,800" not in money, money      # MONEY SCREEN (his item 1014)
     assert "hard cap Rs 5,350 a month, everything included" not in money, money
 
 
@@ -31,7 +31,7 @@ def test_f2_the_voice_input_price_switches_on_1_jan_2027(monkeypatch, setting):
     monkeypatch.setattr(TG, "now_utc", lambda: dt.datetime(2027, 1, 1, 0, 1, tzinfo=dt.timezone.utc))
     assert TG.price_in() == 1.0 and TG.price_out() == core.S("PRICE_GEM_TTS_OUT_2027", float)
     src = inspect.getsource(TG.synth)
-    assert 'S("PRICE_GEM_TTS_IN", float)' not in src and src.count("price_in(mid)") == 3      # every cost row of a voice request reads the switch (K12 V4: at the prices of the model that spoke)
+    assert 'S("PRICE_GEM_TTS_IN", float)' not in src and src.count("price_in(mid)") == 4      # every cost row of a voice request reads the switch (K12 V4: at the prices of the model that spoke)
 
 
 # ------------------------------------------------------------------ F3: an optional pick of three titles for a Short; his silence = its own title, no delay

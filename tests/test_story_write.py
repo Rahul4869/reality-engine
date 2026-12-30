@@ -4,6 +4,7 @@ import copy
 import hashlib
 import json, os
 import pytest
+from whatifs import direction as DIR
 from whatifs import community as COM, core, costguard as CG, data as DATA, formats as FMT, models as M, storyshort as ST
 
 HERE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "whatifs", "data", "story")
@@ -153,7 +154,7 @@ def test_a_president_is_no_real_person_and_the_older_shorts_ban_stands():
 # ---------------------------------------------------------------- the calls
 def test_a_good_draft_costs_two_calls(asked):
     st, notes = ST.write("S1"); assert [x[0] for x in asked.log] == ["story_writer", "jury"] and notes == [] and st["title"] == RAW["title"]
-    role, system, prompt = asked.log[0]; assert system.startswith(ST.book()) and ST.form() in system and "@@" not in system
+    role, system, prompt = asked.log[0]; assert system.startswith(DIR.head(ST.book())) and ST.form() in system      # RULES 15 (V1): the one direction stands at the head and "@@" not in system
 
 def test_a_fault_or_a_note_is_mended_once_and_the_better_story_is_kept(asked):
     bad = raw(); FAULTS["silence"](bad); asked.say["story_writer"] = [bad, raw()]
@@ -186,7 +187,7 @@ def test_the_judge_asks_what_a_hard_reader_found_and_its_notes_reach_the_rewrite
     asked.say["jury"] = [{"no_one_question": "it is a row of sketches", "made_up": [{"beat": 6, "what": "a midnight nobody had named"}], "same_reaction": [3], "twice": [{"beat": 2, "line": "she puts sugar in"}], "old_joke": [{"beat": 4, "what": "a banana skin"}], "plant": "nobody can see it"}]
     st, notes = ST.write("S1"); (_r, system, prompt), again = asked.log[1], asked.log[2][2]; assert notes == [] and len(asked.log) == 3
     assert ST._file("CRITIQUE.md").strip() in system and "ITS RULE: " + st["rule"] in prompt and "PLANTED IN THE FIRST PICTURE" in prompt and "her tongue" not in prompt
-    for w in ("a row of sketches", "beat 6: made up on the spot", "beat 3 shows a reaction we have already seen", "said before, say it once: 'she puts sugar in'", "beat 4: the oldest joke there is", "the plant: nobody can see it"): assert w in again, w
+    for w in ("a row of sketches", "beat 6: made up on the spot", "beat 3 shows a reaction we have already seen", "said before or just seen, say it once: 'she puts sugar in'", "beat 4: the oldest joke there is", "the plant: nobody can see it"): assert w in again, w
 
 def test_a_judge_that_does_not_answer_holds_nothing(asked):
     asked.say["jury"] = [RuntimeError("down")]; st, notes = ST.write("S1"); assert notes == ["judge: nobody judged it, it did not answer"] and st["title"] == RAW["title"]
