@@ -30,6 +30,14 @@ BASE = 1000.0                                                    # monotonic at 
 
 
 # ------------------------------------------------------------------ the clock of a life
+def held_for_a_fault(crash):
+    """The words of the hold when the job's record says that no film was made because a picture or clip kept its fault after its tries (silence.NO_FILM, storypics.Spoilt); "" for a crash and for every other NO FILM."""
+    try:
+        with open(crash, encoding="utf-8", errors="replace") as f: line = f.readline().strip()
+    except OSError: return ""
+    return line if re.match(r"NO FILM: a fault stays in the (picture|clip) of shot", line) else ""
+
+
 class Clock:
     """The main thread's time, and a time of its own for each worker thread (they wait side by side, as on a real machine; the main thread takes the latest)."""
     def __init__(self, t): self.main = self.top = self.t0 = float(t); self.tls = threading.local(); self.lock = threading.Lock()
@@ -156,8 +164,18 @@ def child(conn, life, job, t, work, log_path, env):
             os.kill(os.getpid(), signal.SIGTERM); REAL["sleep"](0.2); os._exit(143)
         if r[0] == "die": os._exit(137)
         if r[0] == "wire": CLOCK.go(r[2]); raise W.Wire(r[1], "the connection failed in the simulated world")
+        if r[0] == "full": disk.append(1)
         CLOCK.go(r[4]); return r[1:]
     W.install_wire(call)
+    import builtins, errno; disk, op, box = [], builtins.open, os.path.realpath(work) + os.sep
+    def stage(name):                                            # a moment of the job that no question marks (livesim_ready): the world may take its machine here too
+        with lock:
+            conn.send(("stage", CLOCK.now(), name)); r = conn.recv()
+        if r[0] == "die": os._exit(137)
+    def full(file, mode="r", *a, **k):                          # a machine whose disk is full: nothing new is written in its work folder, but for the log and the words it leaves for the step after it
+        if disk and set(str(mode)) & set("wax") and isinstance(file, (str, os.PathLike)) and os.path.abspath(file).startswith(box) and os.path.basename(file) not in ("out.txt", "last_error.txt"): raise OSError(errno.ENOSPC, "No space left on device", str(file))
+        return op(file, mode, *a, **k)
+    life._stage, builtins.open = stage, full
     for m in [m for k, m in list(sys.modules.items()) if m is not None and k.split(".")[0] == "whatifs"]:      # each job starts on a machine of its own: the work folder of this one
         for k, v in list(vars(m).items()):
             if isinstance(v, str) and v.startswith(life.workdir): setattr(m, k, work + v[len(life.workdir):])
@@ -173,6 +191,8 @@ def child(conn, life, job, t, work, log_path, env):
     F.install(life, job, CLOCK)
     code = 0
     try:
+        if "setup" not in str(job.argv):                         # long films: not before the Sheet has its cells
+            from tools import livesim_long as LL; LL.install(life, job, CLOCK)
         if os.environ.get("X_PROFILE") or life.profile:
             import cProfile; pr = cProfile.Profile(REAL["perf"]); pr.enable(); import atexit
         if callable(job.argv): job.argv()
@@ -234,10 +254,15 @@ class Life:
         for k, v in (tr.get("set") or {}).items():
             if on: f[k] = copy.deepcopy(v)
             else: f.pop(k, None)
-    def strike(self, job, m):
-        """A trouble that waits for its moment: the sixth clip of a make is ordered, or an upload has just landed. True = the machine is lost at once."""
+    def strike(self, job, m, stage=""):
+        """A trouble that waits for its moment: the sixth clip of a make is ordered, or an upload has just landed. True = the machine is lost at once, "full" = its disk is. arm = (moment, what, n): the moment comes when more than n pieces of
+        that kind ("voice", "picture", "clip") are home in one job, or a film is put together ("cut")."""
         f = self.world.faults; arm = f.get("arm"); land, self.world.landed = self.world.landed, ""
         if not arm: return False
+        if len(arm) == 3:
+            if stage != arm[0] and (stage or len([1 for a in self.world.asks if a["job"] == job.id and a["role"] == arm[0] and a["home"] is not None and a["home"] <= self.t]) <= arm[2]): return False
+            f.pop("arm"); self.say_log(f"trouble strikes: {arm[1]} at the {arm[0]}, in {job.run['wf']} {job.name} #{job.id}"); self.seen.setdefault("struck", []).append((self.t, job.id, arm[0], arm[1])); return True if arm[1] == "kill" else "full"
+        if stage: return False
         if m[2] == "POST" and "queue.fal.run" in m[3] and "video" in m[3]: job.clips = getattr(job, "clips", 0) + 1
         if not (land if arm[0] == "upload" else getattr(job, "clips", 0) >= 6): return False
         f.pop("arm"); self.say_log(f"trouble strikes: {arm[1]} at the {arm[0]}, in {job.run['wf']} {job.name} #{job.id}")
@@ -268,7 +293,7 @@ class Life:
                     if out.get("action", "").startswith("release"): T.queue(Job(r, "release", [out["action"], out.get("episode", "")], "release", 60, lead=60))
             add("tick", ["tick"], "tick", 15, True, 25, after)
         elif wf == "special.yml":
-            kind = inputs.get("kind") or ""; g = "special-" + ("compilation" if kind == "compilation" else "reel")
+            kind = inputs.get("kind") or ""; g = "special-" + ("compilation" if kind == "compilation" else "film" if kind == "set" else "reel")
             h_ = inputs.get("rehearse") or ""; argv = ["special", "--kind", kind] + (["--rehearse"] if h_ == "true" else ["--rehearse", "--own", h_[4:]] if h_.startswith("own ") else ["--skip-wait"] if inputs.get("skip_wait") == "true" else []) if kind else ["special", "--kind", "special", "--if-due"]
             if event == "schedule":
                 def due(job, code, out, text=""):
@@ -320,6 +345,10 @@ class Life:
     def serve(self, job):
         self.t = max(self.t, job.at); m = job.msg
         if m[0] == "exit": return self.exit(job, m[2])
+        if m[0] == "stage":
+            if self.strike(job, None, m[2]): self.lost(job)
+            else: job.conn.send(("ok",))
+            return self.pull(job)
         if job.killed or job.at > job.t0 + job.timeout * 60:
             if not job.killed: job.killed = "clock"; job.conn.send(("stop",)); job.at += 5; return self.pull(job)
             job.grace = getattr(job, "grace", 0) + 1
@@ -329,12 +358,14 @@ class Life:
         self.world.free = job.name == "observer"
         try:
             st, hd, data, wait = self.world.handle(job.at, job, *m[2:])
-            if self.strike(job, m): self.brk("job", f"{job.run['wf']} {job.name}: the machine was lost in the middle (the life's own trouble)", job, own=True); job.killed = True; job.conn.send(("die",)); return self.pull(job)
-            job.conn.send(("ok", st, hd, data, wait))
+            hit = self.strike(job, m)
+            if hit is True: self.lost(job); return self.pull(job)
+            job.conn.send((hit or "ok", st, hd, data, wait))
         except W.Wire as e: job.conn.send(("wire", e.name, 60.0 if "Read" in e.name else 10.0))
         while self.world.dispatched:
             t, wf, inputs, _j = self.world.dispatched.pop(0); self.put(t + 20 + 60 * W.h01("q", t, wf), self.start_run, wf, "workflow_dispatch", inputs)
         self.pull(job)
+    def lost(self, job): self.brk("job", f"{job.run['wf']} {job.name}: the machine was lost in the middle (the life's own trouble)", job, own=True); job.killed = True; job.conn.send(("die",))
     def exit(self, job, code):
         self.busy_s += job.real; self.procs.remove(job); job.conn.close(); os.waitpid(job.pid, 0); out = {}
         try:
@@ -344,7 +375,9 @@ class Life:
         if job.killed == "clock":
             with open(job.log, encoding="utf-8", errors="replace") as f: where = next((x.strip()[12:] for x in f if x.startswith("LIVESIM CUT")), "")
             self.brk("job", f"{job.run['wf']} {job.name}: cut by its {job.timeout}-minute clock", job, why=where)
-        if red and not job.killed: self.brk("job", f"{job.run['wf']} {job.name} ended red", job, why=self.why(job, crash))
+        if red and not job.killed:
+            if held := held_for_a_fault(crash): self.brk("held", f"{job.run['wf']} {job.name}: a film was held for a fault that stayed in it", job, why=held)      # a decision of the pipeline's, no crash (28 Dec 2026)
+            else: self.brk("job", f"{job.run['wf']} {job.name} ended red", job, why=self.why(job, crash))
         self.say_log(f"{job.run['wf']} {job.name} #{job.id}: {(self.t - job.began) / 60:.1f} min, exit {code}{' RED' if red else ''}, {job.asks} asks, {job.real:.1f} s real, {dict(job.hosts.most_common(6))}")
         shutil.rmtree(job.work, ignore_errors=True); g = job.group
         if job.box: self.world.machine_off(job.box, self.t, "failure" if red else "success")
@@ -458,6 +491,10 @@ TROUBLES = [T("mail is down", 2, 1, make=False, set={"mail": 1}), T("the Sheet i
             T("the YouTube sign-in is refused for good", 67, 0, set={"yt_dead": 1})]
 ALONE = [T("the whole Google sign-in has ended", 9, 0, set={"google_dead": 1}), T("the film judge's model gives way to a newer one", 9, 0, do=_retire("gem_pro", "pro"), set={"successor": 1}),
          T("Google's balance is not told", 9, 0, do=_untold)]      # YouTube, the Sheet, Drive and Gmail in one: after it nothing else could be seen, so it is no day of life d
+# 25 Dec 2026: what is paid must outlive its job. Each is lived alone: --life g --days 4 --day 0 --trouble "<part of its name>"
+HARD = [T(f"a job is killed: {what}", 0, 0, make=False, set={"arm": (at_, "kill", n)}) for at_, n, what in (("voice", 0, "its voice has just come"), ("picture", 8, "in the middle of its pictures"), ("clip", 3, "in the middle of its clips"), ("cut", 0, "while its film is put together"))] + [
+        T("the disk of a job is full", 0, 0, make=False, set={"arm": ("picture", "full", 8)}), T("the channel's list is six hours late", 0, 0, make=False, set={"yt_list_late": 6 * 3600}),
+        T("each card is answered twice", 0, 0, make=False, do=lambda life, on: on and [life.put(life.t + (16 + 24 * d) * 3600, life.queue, Job({"id": 4400000 + d, "wf": "his taps", "event": "", "inputs": {}, "at": life.t, "start": None, "end": None, "concl": None, "open": 0}, "tap", tap_twice, "", 10, True, 0)) for d in range(3)])]
 NOES = [T(f"the film judge says no to one film ({i})", day, 0, set={"judge_no": {"n": 1, "films": set()}}) for i, day in enumerate((5, 10, 21, 33, 46, 60), 1)]      # the story road's ordinary losses: one film in ten or so, on known days
 OLD_ROAD = {"STORY_ON": "FALSE", "STORY_NEW_TITLE_ON": "FALSE", "FREE_MOTION_ON": "TRUE", "MAKER_LINE_ON": "TRUE"}      # what ships is the story road (24 Dec 2026); a life without "story" names the older one (tools/rehearsal.py has the same four)
 
@@ -465,7 +502,7 @@ AWAY = [(0, 19), (26, 999)]      # a person puts the finished films' files on th
 
 def cells_of(special):
     """The cells a life begins with, beside what ships."""
-    return dict({} if special.get("story") else OLD_ROAD, **dict(special.get("cells", ())))
+    return dict({"STORY_3D_ON": "TRUE"} if special.get("story") else OLD_ROAD, **dict(special.get("cells", ())))
 
 LIVES = {"a": {"said": "quiet: 200 to 900 views a Short", "views": lambda *a: steady(200, 900)(*a)},
          "b": {"said": "one Short takes off at day 9: 25,000 views", "views": _views_b},
@@ -552,6 +589,7 @@ def seed_sheet(money, cells=()):
     if row: C.store().update("Owner_Actions", "id", row["id"], {"created": sent})
     if money == "after" and row: print("the Rs 20,000 tap:", NT.answer(row["id"], AI.CHOICE, who="dash"))
     C.set_setting("PAUSED", "TRUE"); C.set_setting("PAUSED_UNTIL", "")
+    C.set_setting("MIX_LISTEN_ON", "FALSE")      # the stand-in voices are not speech: nobody can listen to them, and no model is fetched here to try
     for k, v in dict(cells).items(): C.set_setting(k, v)      # the cells of this life alone
     print("judge ready:", D.judge_ready("D"), "| caps:", C.S("MONTH_CAP_OVERRIDES"), "| the card:", bool(row))
 
@@ -568,6 +606,13 @@ def tap_all():
     for r in NT.needs():
         v = next((b[1] for b in json.loads(r.get("buttons") or "[]") if not str(b[1]).startswith("http")), "")
         if v: print("he taps", r.get("kind"), v, "->", NT.answer(r["id"], v, who="dash"))
+
+def tap_twice():
+    """The same button pressed on the dashboard and, in the same second, on WhatsApp: GitHub runs the two one after another."""
+    from whatifs import notify as NT
+    for r in NT.needs():
+        v = next((b[1] for b in json.loads(r.get("buttons") or "[]") if not str(b[1]).startswith("http")), "")
+        for who in ("dash", "wa") if v else (): print("he taps twice", r.get("kind"), v, who, "->", NT.answer(r["id"], v, who=who))
 
 def his_days(life, put):
     """His evenings of a life with "taps": 21:30 India time, from the day of his Resume to the day before he is away."""
@@ -634,7 +679,7 @@ def one(name, days=70, money="after", ref="", out="", backup=False, keep="", see
     if cells: life.special.update(cells=dict(life.special.get("cells", ()), **{k: v for x in cells for k, v in (json.load(open(x[1:], encoding="utf-8")).items() if x[:1] == "@" else [x.split("=", 1)])}), said=f"{life.special['said']}; cells of this life alone: {', '.join(cells)}")
     if views: life.special.update(views=scripted(views), said=f"{life.special['said']}; views by the script {views}")
     if trouble:
-        tr = [x for x in TROUBLES + ALONE if trouble in x["name"]]
+        tr = [x for x in TROUBLES + ALONE + HARD if trouble in x["name"]]
         life.special.update(troubles=[dict(x, day=day + 6 * i, days=0) for i, x in enumerate(tr)], said=f"quiet, with '{trouble}' from day {day} and never healed")
     by_hand(life, hand, after) if hand else begin(life)
     life.run(); print(f"{name}: {REAL['time']() - t0:.0f} s real; {life.dir}"); life.save()

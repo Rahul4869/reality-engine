@@ -106,10 +106,10 @@ def head(kind="daily", now=None):
     from whatifs import notify as NT, scoreboard as SB
     now = now or now_utc(); loc = now.astimezone(IST)
     lines = [f"{'Weekly' if kind == 'weekly' else 'Morning'} message, {loc:%a %d %b}"]
-    need = sorted(NT.waiting(), key=lambda r: str(r.get("expires_at") or "9999"))      # 24 Dec 2026: what waits for him stands first, by its name, before every figure
+    need = sorted([r for r in NT.waiting() if kind == "weekly" or not NT.said_once(r, now)], key=lambda r: str(r.get("expires_at") or "9999"))      # 24 Dec 2026: what waits for him stands first, by its name, before every figure
     first = next((r for r in need if r.get("expires_at") and not NT.overdue(r)), None)      # DASH1 L (4): "the first closes on" names a time still ahead
     from whatifs import plain as PL
-    name = NT.first_card(now) if need else ""; whose = PL.words(min((first or {}).get("rows") or [first], key=lambda r: str(r.get("expires_at") or "9999")))["title"] if first else ""; whose = "the first" if whose == name else f'"{whose}"'      # a date beside another card's name says whose it is
+    name = NT.first_card(now, weekly=kind == "weekly") if need else ""; whose = PL.words(min((first or {}).get("rows") or [first], key=lambda r: str(r.get("expires_at") or "9999")))["title"] if first else ""; whose = "the first" if whose == name else f'"{whose}"'      # a date beside another card's name says whose it is
     lines.append(f"Needs you: {len(need)}" + (f" - first: {name}" if need else "") + (f" ({whose} closes on {NT.his_time(first['expires_at'])}: {first.get('default_action') or 'it waits'})" if first else ""))      # TOOLS PART B W7
     for r in [r for r in NT.open_rows() if NT.klass(r.get("kind")) == NT.ALARM and not NT.stale(r) and not NT.hushed(r)]:      # DASH1 L: one past its lapse is listed nowhere
         name, says = NT.headline(r), str(r.get("text") or ""); lines.append("ALARM open: " + NT.subject((name + ": " if NT.stand(r) and says[:8] != name[:8] else "") + says, 120))      # whole words; a name its text begins with is not said twice
@@ -145,6 +145,11 @@ def head(kind="daily", now=None):
             y = DS._yardstick(now)
             if y: lines.append(y)
         except Exception as e: log(f"the weekly head's yardstick line was not built: {scrub(e)[:120]}", "WARN")
+    if kind == "weekly":                                                              # the long films' first-try line: one plain line in the weekly message
+        try:
+            from whatifs import firsttry as FT
+            if (ft := FT.line(now)): lines.append(ft)
+        except Exception as e: log(f"the weekly line of the long films' first tries was not built: {scrub(e)[:120]}", "WARN")
     if kind == "weekly" and loc.day <= 7:                                             # the month's first weekly message: how much of what was ordered was right at once (24 Dec 2026)
         try:
             from whatifs import storytries as TRY
@@ -178,9 +183,9 @@ def whole(now=None):
 
 def own_lines(now=None):
     """The open rows (23 Dec 2026): what the engine settled alone this week and he only reads - a line of the weekly mail, never a card. [] for nothing."""
-    from whatifs import remake as RMK, topicroad as ROAD, makeup as MU, lifetime as LIFE, storycold as COLD, leavelook as LL
+    from whatifs import remake as RMK, topicroad as ROAD, makeup as MU, lifetime as LIFE, storycold as COLD, leavelook as LL, clickrules as CKR, longcold as LCOLD, marketeye as ME
     out = []
-    for name, fn in (("the films refused twice", RMK.week), ("the things a viewer touches", ROAD.touch_line), ("what lapsed", MU.lapse_line), ("who stayed", LIFE.stayed_line), ("the ask", COLD.ask_said), ("where a stranger would leave", LL.week_line)):
+    for name, fn in (("the films refused twice", RMK.week), ("the things a viewer touches", ROAD.touch_line), ("what lapsed", MU.lapse_line), ("who stayed", LIFE.stayed_line), ("the ask", COLD.ask_said), ("where a stranger would leave", LL.week_line), ("the covers changed", CKR.week_lines), ("the long films' first shut door", LCOLD.week_lines), ("the market's new look", ME.week_line)):
         try: out += fn(now)
         except Exception as e: log(f"the weekly mail's line of {name} was not built: {scrub(e)[:120]}", "WARN")
     return out
@@ -245,9 +250,13 @@ def needs_tick(now=None):
     try: went = bool(WA.push("needs", now=now))
     except Exception as e: log(f"the needs list was not pushed: {scrub(e)[:120]}", "WARN")
     n = len(rows); rows = [x for r in rows for x in r.get("rows") or [r]]              # CARDS 7: the mail holds each joined decision whole
-    dg = NT.digest_at()
-    try: went = went and bool(dg) and 0 <= (now - dg).total_seconds() < 3600 or bool(PUB.email(f"Reality Engine: {n} decision{'s' if n != 1 else ''} need you", "<ul>" + "".join(f"<li>{str(r.get('text') or '')[:200].replace('<', '&lt;')}"
-                   + (f" - if you do nothing: {r['default_action']}" if r.get("default_action") else "") + "</li>" for r in rows) + "</ul>")) or went
+    dg = NT.digest_at(); recent = bool(dg) and 0 <= (now - dg).total_seconds() < 3600
+    def _item(r):
+        btns = " ".join(f"<a href='{NT.link(v, r['id'])}'>{l}</a>" for l, v in __import__("json").loads(r.get("buttons") or "[]") if NT.link(v, r["id"]))
+        txt = NT.whole(str(r.get("text") or ""), 300).replace("<", "&lt;")
+        dflt = f" - if you do nothing: {str(r['default_action']).replace('<', '&lt;')}" if r.get("default_action") else ""
+        return f"<li>{txt}{dflt}" + (f" {btns}" if btns else "") + "</li>"
+    try: went = recent or bool(PUB.email(f"Reality Engine: {n} decision{'s' if n != 1 else ''} need you", "<ul>" + "".join(_item(r) for r in rows) + "</ul>")) or went
     except Exception as e: log(f"the needs list e-mail failed: {scrub(e)[:120]}", "WARN")
     if not went: log("the needs list went out neither on WhatsApp nor by e-mail: nothing counts as said, the next tick tries again", "WARN"); return False
     keep(); set_setting("NEEDS_SENT", loc.date().isoformat()); return True

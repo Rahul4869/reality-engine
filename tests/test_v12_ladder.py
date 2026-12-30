@@ -359,9 +359,8 @@ def test_one_short_id_always_draws_the_same_hook(setting):
 def test_no_short_is_started_while_youtube_keeps_uploads_private(monkeypatch, setting):
     from whatifs import launch as LA
     _quiet(monkeypatch); _bench("What if the Moon left tonight?"); setting("SHORTS_REVIEW_FIRST_N", "0")
-    LA._FAKE_RESULT[0] = "private"                                                                 # the test upload comes back private: the project is locked
-    try: r = SH.run(force=True, now=NOW)
-    finally: LA._FAKE_RESULT[0] = "unlisted"
+    LA.lock_detected("vid0", ["a video the HD gate made public came back private"])                # the project is locked
+    r = SH.run(force=True, now=NOW)
     assert r == {"ok": False, "skipped": "upload_lock"} and LA.lock_state() == "on"
     assert not core.store().rows("Specials") and not core.store().rows("Sessions") and not LAD.rows()      # nothing was written, voiced or paid
     setting("UPLOAD_LOCK", "unknown"); setting("UPLOAD_CHECK_AT", "")

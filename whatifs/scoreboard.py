@@ -37,12 +37,14 @@ def _subs():
 def read(now=None):
     """{subs, hours, shorts_90, at}: the numbers the Partner Program counts, as YouTube's APIs give them today; None when YouTube refused."""
     from whatifs import ypp
+    ypp._SUBS_READ.clear()
     p = ypp.progress(now)
     if p is None: log("the scoreboard was not read today: YouTube refused the request", "WARN"); return None      # v12 B8 (MISS 204)
     hours = round(p["hours"] * S("SCOREBOARD_ELIGIBLE_PCT", float) / 100, 1)
     try: views = ypp.views_28(now)      # finish-7dec 9a: the channel's views of 28 days for the dashboard; refused or unread -> "" on the row
     except Exception as e: log(f"scoreboard: the channel's views were not read: {scrub(e)[:120]}", "WARN"); views = None
-    return {"subs": _subs(), "hours": hours, "shorts_90": p["shorts_views_90d"], "views": views, "at": iso()}
+    subs = (ypp._SUBS_READ.get("subs") if ypp._SUBS_READ.get("live") else None) if ypp._SUBS_READ.get("day") == _day(now).isoformat() else _subs()      # progress already read the count (or found it on today's row): never a second call
+    return {"subs": subs, "hours": hours, "shorts_90": p["shorts_views_90d"], "views": views, "at": iso()}
 
 def keep(now=None):
     """One row for the UTC date (a second call on that date changes nothing). Called every day by the daily learning job (manage.learn)."""
@@ -90,6 +92,14 @@ def eta(v, bar, pace):
     if pace is None or pace <= 0: return None
     return math.ceil((bar - v) / pace)
 
+def _keep_line(now):
+    """Board L72 (25 Dec 2026): when Shorts earn and what keeps the channel active, from the cell YPP_KEEP; "" when it is empty or cannot be read."""
+    try:
+        k = json.loads(S("YPP_KEEP")); day = dt.date.fromisoformat(k["from"]); n = {x: int(k[x]) for x in ("shorts_pay", "hours", "shorts", "long_films", "short_films")}
+    except Exception: return ""
+    return (f" {'Now' if _day(now) >= day else f'From {_his_day(day.isoformat())} {day.year}'} Shorts earn only in a month with {n['shorts_pay']:,} counted Shorts views in the last 90 days; long films are not touched by that."
+            f" A channel stays in the programme with {n['hours']:,} long watch hours in 12 months, or {n['shorts']:,} Shorts views in 90 days, or {n['long_films']} long films or {n['short_films']} Shorts every 90 days.")
+
 def line(now=None):
     """The first line of his brief (both briefs, a DEMO brief too): the bars in the Partner Program's own numbers and the pace each needs."""
     if not on(): return ""
@@ -114,6 +124,7 @@ def line(now=None):
     D = ("" if str(r.get("date") or "") == now.date().isoformat() else
          (f" (the numbers of {_his_day(r.get('date'))}: today's reading comes with the daily learning job)" if str(r.get("date") or "") == (now.date() - dt.timedelta(days=1)).isoformat()
           else f" (the numbers of {_his_day(r.get('date'))}: today's could not be read)"))      # DUET 20 (20): his kind of date, never 2026-12-11
+    R += _keep_line(now)
     fb = first_bar(now)                                                          # ROLES B4 (item 636): both gates, each as have / need with its pace in weeks
     if fb is not None: return f"Scoreboard: {_gate('first tier', fb, rows)} | {_gate('full gate', bar, rows)}{E}.{R}" + D
     return (f"Scoreboard: {head} | Shorts views that count: {shorts:,} of {bar_s:,} in 90 days - {shorts / 90:,.0f} a day, the bar needs {bar_s / 90:,.0f}"

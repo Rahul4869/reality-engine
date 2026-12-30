@@ -1,5 +1,5 @@
 {
- "note": "The people who are kept for all films: their fixed words and the ONE sheet each is drawn from (made with Ming-Image, MIT, on 23 Dec 2026). voice \"\" = no voice is chosen yet. animal = no hands, no arms: storypics words it so. prop = a thing that stands on the sheet and is kept out of a story that has none.",
+ "note": "The people who are kept for all films: their fixed words and the ONE sheet each is drawn from (made with Ming-Image, MIT, on 23 Dec 2026). voice \"\" = no voice is chosen yet. file \"\" = no sheet is kept yet: each film has its own drawn (the boss has a new look since 25 Dec 2026, his old sheet lies in old/). animal = no hands, no arms: storypics words it so. prop = a thing that stands on the sheet and is kept out of a story that has none.",
  "figures": [
   {
    "id": "YOU",
@@ -29,9 +29,9 @@
    "id": "GRUBB",
    "who": "the boss",
    "voice": "MAN",
-   "words": "The boss: a grown man of fifty-eight, broad and heavy, bald, a big grey-brown moustache, small stern eyes under bushy eyebrows, pink cheeks, a grey suit, a white shirt, a wide WINE-RED necktie with a pattern of small yellow ducks, black shoes.",
-   "file": "grubb.jpg",
-   "sha256": "75cf80e0301bfd26b320a3e74e1c09e213c4402556b8ebd6ee5ca16a50c8201e"
+   "words": "The boss: a man of fifty-eight, very tall and as thin as a pole, a long thin neck, a small head, a long pointed chin, side-parted black hair so flat that it looks painted on, tiny round GOLD glasses, thick black eyebrows, pink cheeks, clean shaven, a MUSTARD-YELLOW waistcoat over a light-green shirt with rolled-up sleeves, a RED bow tie with white dots, black trousers, black shoes.",
+   "file": "",
+   "sha256": ""
   },
   {
    "id": "FRANK",
