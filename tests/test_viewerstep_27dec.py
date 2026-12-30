@@ -238,3 +238,12 @@ def test_a_scene_short_never_begins_in_a_stretch_the_viewer_named(setting):
     script2["lame"] = lame2
     got2 = SC.candidates(script2, voice2)
     assert all(not VW.begins_in(c["t0"], lame2) for c in got2) and all(c["t0"] != cands[0]["t0"] for c in got2)
+
+
+def test_a_painted_films_stand_in_rows_never_call_its_pictures_empty(tmp_path):
+    """30 Dec 2026: a practice life booked about fifty "empty" stretches a painted film; no Short may begin in one."""
+    script, clock = _script()
+    for r in script["rows"]: r["who"] = []; r["things"] = []; r.pop("crowd", None); r["animals"] = []; r.pop("insert", None)
+    path, nobody = _clip(tmp_path / "bright.mp4", False), lambda *a, **k: {"swipe": [], "strongest": [1.0]}
+    assert "empty" in {x["why"] for x in VW.measure(path, script, clock, "SCVIEW", ask=nobody)["code"]}
+    assert "empty" not in {x["why"] for x in VW.measure(path, dict(script, painted={"plans": []}), clock, "SCVIEW", ask=nobody)["code"]}

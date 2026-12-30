@@ -279,3 +279,16 @@ def test_from_the_start_day_a_short_is_priced_as_a_scene_drawn_again(setting, mo
     setting("STORY_3D_ON", "TRUE")
     assert not G.short_redrawn() and G.short_inr() > 300
     assert UNW.month_films() < 20 and UNW.month_need_usd() != new
+
+
+def test_a_painted_told_film_is_priced_by_the_steps_it_really_asks(setting, monkeypatch):
+    """30 Dec 2026: the plan of a told film counted three steps nobody asks and left out the telling."""
+    on(setting, monkeypatch)
+    from whatifs import comicwrite as CW, costguard as CG
+    old = sum(x["usual_inr"] for x in CG.paid_steps("long") if x["key"].startswith("writing_"))
+    setting("PAINTED_ON", "TRUE"); setting("TELLING_ON", "TRUE")
+    by = {x["key"]: x for x in CG.paid_steps("long")}
+    assert not {f"writing_{k}" for k in ("weak", "readers", "bored", "thumb_check", "shots", "reshoot")} & set(by)
+    assert by["writing_telling"]["usual_inr"] == pytest.approx(CW.inr(CW.MORE_INR["telling"])) and by["writing_telling"]["most_inr"] == pytest.approx(3 * by["writing_telling"]["usual_inr"], abs=0.02)
+    assert by["writing_telling_reader"]["usual_inr"] > 0 and by["writing_telling_mend"]["usual_inr"] > 0 and by["writing_laws"]["most_inr"] == 0
+    assert sum(x["usual_inr"] for x in by.values() if x["key"].startswith("writing_")) < old

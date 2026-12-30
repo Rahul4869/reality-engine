@@ -217,6 +217,10 @@ def inr(rs):
     fx = S("USD_INR", float) or BASE_USD_INR
     return round(float(rs) * min(SCALE_MOST, max(1.0, fx / BASE_USD_INR)), 2)
 
+# RULES 84, TOLD FIRST: a painted film's story is told whole by one writer who has room to think, before any plot; the plot is read off it. So these steps are never asked of it, and their rupees are the telling's.
+TOLD_OUT = ("promise", "promise_pick", "guess", "strangers", "mend", "weak", "readers", "bored", "thumb_check", "shots", "reshoot")
+THINKS = {"telling": "high", "telling_mend": "high"}      # the effort of these steps, whatever their role's cell says
+
 def usual(step):
     """The usual rupees of a step: the mean of the last three real films that made it (all calls of the step in one film added), else the guess."""
     from whatifs import realprice
@@ -226,7 +230,7 @@ ROLE = {"spine": ("story_writer",), "guess": ("gem_pro", "story_reader"), "stran
         "readers": ("gem_pro", "story_reader"), "bored": ("story_writer",), "thumb_check": ("story_reader",), "shots": ("story_reader",), "reshoot": ("story_reader",), "laws": ("story_writer",), "choose": ("gem_pro", "story_reader"), "moments": ("story_writer",),
         "telling": ("story_writer",), "telling_reader": ("story_reader",), "telling_mend": ("story_writer",), "promise": ("story_writer",), "promise_pick": ("gem_pro",), "master_acting": ("story_reader",), "master_light": ("story_reader",), "master_sound": ("story_reader",),
         "paint_sheets": ("story_reader",)}
-MORE_INR = {"choose": 12, "paint_sheets": 18, "telling": 14, "telling_reader": 1.2, "telling_mend": 6}       # paint_sheets: paintplan.SHEETS_INR, here so it can be ordered at half price; the telling (T1): one call, one cheap reader, one place told anew
+MORE_INR = {"choose": 12, "paint_sheets": 18, "telling": 60, "telling_reader": 1.2, "telling_mend": 10}       # paint_sheets: paintplan.SHEETS_INR, here so it can be ordered at half price; the telling (T1): one call, one cheap reader, one place told anew
 # a step beside the one plain road (L203, item 1471): two readers choose, blind, between the versions of a spine or of the words
 CREDIT_REPAIRS = 2              # so many repairs more while the free credit pays: ten laws are many for two tries
 CREDIT_TRIES = (3, 2)           # so many spines and so many wordings while the free credit pays the paper; else OWN_TRIES
@@ -331,6 +335,7 @@ def _ahead_factor(step):
 
 def more_inr(tries=CREDIT_TRIES, ahead=False):
     """Rupees the further tries of a paper cost at usual prices: the spines and the wordings beside the first, the choice between them and the further repairs. ahead = written ahead: the Claude parts (the further spine and wording, the laws repairs, one of the two choosers) at the batch discount, the rest full."""
+    if painted_told(): return 0.0      # RULES 84: one telling, one plot read off it
     spine = (tries[0] - 1) * inr(usual("spine")); words = (tries[1] - 1) * inr(usual("words"))
     choose = sum(n > 1 for n in tries) * inr(MORE_INR["choose"]); rep = CREDIT_REPAIRS * repair_inr() if tries[1] > 1 else 0.0
     if not (ahead and half_on()): return spine + words + choose + rep
@@ -449,6 +454,12 @@ class Purse:
         self.at, self.n, self.direct = None, 0, False      # at = (the Book, the step's key) while a step is made; n = the try; direct = this step went back to the full price
 
     def call(self, ask, step, system, prompt, role=None):
+        from whatifs import models as M
+        was = M.STEP_EFFORT[0]; M.STEP_EFFORT[0] = THINKS.get(step, "")
+        try: return self._call(ask, step, system, prompt, role)
+        finally: M.STEP_EFFORT[0] = was
+
+    def _call(self, ask, step, system, prompt, role=None):
         if step not in DIR.BLIND: system = DIR.head(system)      # V1: the one direction, before the price is reckoned
         if LATER is not None and self.at and answers(role or ROLE[step][0])[0] == "c":      # Gemini's calls stay direct
             role = role or ROLE[step][0]; book, key = self.at; f = book.file(key, f".{role}.{self.n}.order.json"); kept = _load(f) if os.path.exists(f) else None
@@ -1672,12 +1683,15 @@ DESC_ASK += SPINE_GOOD      # Q1: with DESC_ASK it reaches the spine's writer an
 POWER_SPINE_ASK = '\nIn the spine JSON also "power": true if the wish is a power over people, things, time, nature or luck, else false.'      # 27 Dec 2026: asked only where the idea did not say it (an older row): the spine writer decides it then
 
 def spine_step(idea, purse, ask, book, lost=(), k=1, others=()):
-    pitch = " ".join(str(idea.get("pitch") or "").split())
+    from whatifs import telling as TL
+    given = str(idea.get("told_now") or "") or TL.ready(idea)      # RULES 83, 84: the story is told already: this step writes down ITS plot and invents none
+    pitch = "" if given else " ".join(str(idea.get("pitch") or "").split())
     if len(pitch) > PITCH_MOST: raise Held(f"the idea's pitch has {len(pitch)} letters, over {PITCH_MOST}")
     more = (f"\npitch (THE PITCH: its power, its catch, its price and what sticks stay as they are; all else is yours): {pitch}" if pitch else "") + (f"\nwhat our last films lost, the newest first: {', '.join(lost)}. Never the kind of the first one." if lost else "")
     bt = _hit_teaches(idea)
     if bt:
         more = (more + "\n\n" + bt) if more else "\n\n" + bt
+    if given: more += "\n\nTHE STORY IS ALREADY TOLD AND ITS WORDS ARE FINAL. Write down ITS plot in the form asked: its people, its rule, its deeds in their order, its greatest moment, its end. Invent nothing, change nothing, leave nothing great out.\nTHE STORY\n" + given
     if others: more += "\n\nTHESE ARE WRITTEN ALREADY. Take the idea another way: other clashes, other ways out, another greatest moment.\n" + "\n\n".join(tell(o) for o in others)
     send = send_on_asked(purse, book)
     said = is_power(idea) if power_on() else None      # 27 Dec 2026: said once by the idea step; None (an older row) = the spine writer decides it, asked for in this order
@@ -1687,14 +1701,14 @@ def spine_step(idea, purse, ask, book, lost=(), k=1, others=()):
             if _W.on(): said = True
         except Exception: pass
     step = SPINE + (POWER_SPINE_ASK if said is None and power_on() else "")
-    promised = promise_text(promise_step(idea, purse, ask, book)) if promise_on() else ""      # 27 Dec 2026: THE PROMISE, THEN WIDE, before any plot and in both plots' orders; off or skipped = this order unchanged
+    promised = promise_text(promise_step(idea, purse, ask, book)) if promise_on() and not given else ""      # 27 Dec 2026: THE PROMISE, THEN WIDE, before any plot and in both plots' orders; off or skipped = this order unchanged
     card = ""
     try:
         from whatifs import worlds as _W
         if _W.on(): card = _W.card_text_of(idea)
     except Exception: card = ""
-    heroes = _hero_history(getattr(purse, "ep", ""))
-    hero_prompt = _hero_ask(heroes)
+    heroes = [] if given else _hero_history(getattr(purse, "ep", ""))
+    hero_prompt = "" if given else _hero_ask(heroes)
     base_prompt = _prompt(f"THE IDEA\ntitle: {idea['title']}\nwish: {idea['wish']}{more}", promised, learned(idea.get("trial_lessons")), DESC_ASK, hero_prompt)
     system = _plot_system(step, power=said, card=card)
     def read(d):
@@ -1710,7 +1724,7 @@ def spine_step(idea, purse, ask, book, lost=(), k=1, others=()):
             raise
     def make():
         out = ask_read(purse, ask, "spine", system, base_prompt, read)
-        faults = _hero_kind_faults(out.get("hero_kind"), heroes)
+        faults = [] if given else _hero_kind_faults(out.get("hero_kind"), heroes)
         if send and not DIR.moment(out): faults = list(faults) + [NO_MOMENT]      # V1: a plot without its send-on moment is asked once more
         if faults:
             from whatifs.core import log
@@ -2235,13 +2249,17 @@ def write(idea, ep, ask=None, spent=None, keep=None, stop=None, work=None, next_
         p["title"] = idea.get("title")      # RULES 10: its question is said once
         if spine.get("one_place"): p["one_place"] = True
         return p
-    lost = book.pinned("lost", last_losses()); spine = best("spine", tries[0], lambda k, made: spine_step(idea, purse, ask, book, lost, k, made), tell, purse, ask, book)
-    guessed = guess_step(spine, purse, ask, book) if guess_on() else _no_guess()      # 27 Dec 2026: THE GUESS, after the spine is chosen and before the mend; never holds the film
-    two = strangers_step(spine, purse, ask, book, "strangers")
+    from whatifs import telling as TL
+    lost = book.pinned("lost", last_losses()); given = TL.ready(idea)      # RULES 83, 84: one plot, read off the finished telling: no second plot, no guess, no reader, no mend of it
+    given = book.get("telling", purse, lambda: given) if given else TL.first(idea, lost, purse, ask, book)
+    if given: idea = dict(idea, told_now=given)
+    spine = best("spine", 1 if given else tries[0], lambda k, made: spine_step(idea, purse, ask, book, lost, k, made), tell, purse, ask, book)
+    guessed = guess_step(spine, purse, ask, book) if guess_on() and not given else _no_guess()      # 27 Dec 2026: THE GUESS, after the spine is chosen and before the mend; never holds the film
+    two = [] if given else strangers_step(spine, purse, ask, book, "strangers")
     spine = dict(spine); counted = list(spine.pop("count_notes", None) or [])      # RULES 41, 44: what code counted never buys a mend alone, it rides with what the readers named
-    notes = named(spine, two) + guess_notes(guessed)
+    notes = [] if given else named(spine, two) + guess_notes(guessed)
     from whatifs import firsttry as FT
-    if _power_film(spine):
+    if _power_film(spine) and not given:
         stands, why = power_gate(two, len(spine["scenes"]))
         if not stands and not any("pulse" in x or '"want"' in x or "nonsense" in x or "aura" in x for x in notes): notes.append(why)      # the gate's reason goes to the one mend even where no mend order named it
     if notes:
@@ -2266,7 +2284,7 @@ def write(idea, ep, ask=None, spent=None, keep=None, stop=None, work=None, next_
                 if got2 is None: raise Held(f"the power plot does not stand after one mend ({why}): the idea goes back with its reason")
                 spine, two = got2
     from whatifs import telling as TL
-    told = TL.tell(idea, spine, purse, ask, book) if TL.on() and (book.has("telling") or not book.has("act1")) else ""      # words written before the telling stay as they are
+    told = given or TL.tell(idea, spine, purse, ask, book) if given or TL.on() and (book.has("telling") or not book.has("act1")) else ""      # words written before the telling stay as they are
     if told:      # T1: the words are final; the paper divides them and nothing after rewrites them
         spine = dict(spine, telling=told); lines, chapters = TL.paper(told, spine, purse, ask, book); lines = one_place(lines); said, found, yard = [], {}, None
     else:

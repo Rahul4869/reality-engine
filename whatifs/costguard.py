@@ -558,7 +558,8 @@ def paid_steps(kind="long", most=False, now=None, two_plots=True, seconds=None, 
     if not S("ENDING_GUESS_ON", bool): steps = [k for k in steps if k != "guess"]      # the ending-guess step is paid only while its cell stands
     if not S("PROMISE_ON", bool): steps = [k for k in steps if k not in ("promise", "promise_pick")]      # 27 Dec 2026: the promise steps are paid only while their cell stands
     if not S("NO_DEAD_SECOND_ON", bool): steps = [k for k in steps if k != "thumb_check"]      # NO_DEAD_SECOND (27 Dec 2026): the thumb check is paid only while its cell stands; the bored mend stands in both
-    if getattr(CW, "painted_told", bool)(): steps = [k for k in steps if k not in ("shots", "reshoot")]      # RULES 48: a painted, told film buys no rows of our stage
+    told = bool(getattr(CW, "painted_told", bool)())
+    if told: steps = [k for k in steps if k not in CW.TOLD_OUT]      # RULES 48: a painted, told film buys no rows of our stage; its words are final once told, so nothing after the telling rewrites them
     _af = getattr(CW, "_ahead_factor", None)
     def _factor(k, role=None):
         try: return float(_af(k)) if callable(_af) else 1.0
@@ -575,10 +576,16 @@ def paid_steps(kind="long", most=False, now=None, two_plots=True, seconds=None, 
             n = 0
         L.append(_step_line(f"writing_{k}", f"the writer's step {k}: {n} call(s)", n, unit, "ai_writing", "models.ask",
                             most_unit=CW.most(role, system, "", CW.sized(role, unit, system, "")), claude=CW.answers(role)[0] == "c", role=role, ahead=_factor(k, role)))
+    from whatifs import realprice
+    if told:      # the told road's own steps (telling.tell): one telling, told again once at most for its length and once for its gate; a listener, twice at most; one place told anew
+        for k, n, most_n in (("telling", 1, 3), ("telling_reader", 1, 2), ("telling_mend", 1, 2)):
+            role = CW.ROLE[k][0]; unit = CW.inr(realprice.usual(k, CW.MORE_INR[k]))
+            L.append(_step_line(f"writing_{k}", f"the told road's step {k}: {n} call, {most_n} at most", n, unit, "ai_writing", "models.ask", most_n=most_n,
+                                claude=CW.answers(role)[0] == "c", role=role, ahead=_factor(k, role)))
     rep = CW.repair_inr(); laws_role = (CW.ROLE.get("laws") or ("story_writer",))[0]
-    L.append(_step_line("writing_laws", "one mend of the paper by the film's laws, usually; repairs at most", 1, rep, "ai_writing", "models.ask", most_n=CW.REPAIRS,
+    L.append(_step_line("writing_laws", "one mend of the paper by the film's laws, usually; repairs at most", 0 if told else 1, rep, "ai_writing", "models.ask", most_n=0 if told else CW.REPAIRS,
                         claude=CW.answers(laws_role)[0] == "c", role=laws_role, ahead=_factor("laws", laws_role)))
-    if two_plots:
+    if two_plots and not told:
         plots_usual = CW.more_inr(CW.OWN_TRIES)
         try: plots_ahead = CW.more_inr(CW.OWN_TRIES, ahead=True)
         except TypeError: plots_ahead = plots_usual

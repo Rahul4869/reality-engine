@@ -345,11 +345,15 @@ _REAL_WRITE_TOKENS = (
     ("paint_shots", 1, "story_reader", 6000, 5000, 1500),
 )
 
+_REAL_TOLD_TOKENS = (("telling", 1, "story_writer", 3500, 2400, 14000), ("telling_reader", 1, "story_reader", 2600, 300, 500), ("telling_mend", 1, "story_writer", 3500, 300, 2000))      # RULES 84: the told road's own steps
+
 def realistic_writing_inr(ahead=False):
     """Realistic cost of writing one painted comic paper at live model prices (Claude steps at batch discount when ahead and half_on())."""
     from whatifs import comicwrite as CW
     fx = S("USD_INR", float); disc = CW.batch_disc() if (ahead and CW.half_on()) else 1.0; total = 0.0
-    for step, n, role, it, ot, thk in _REAL_WRITE_TOKENS:
+    told = CW.painted_told()
+    for step, n, role, it, ot, thk in _REAL_WRITE_TOKENS + (_REAL_TOLD_TOKENS if told else ()):
+        if told and (step in CW.TOLD_OUT or step == "laws"): continue
         if step in ("promise", "promise_pick") and not S("PROMISE_ON", bool): continue
         if step == "guess" and not S("ENDING_GUESS_ON", bool): continue
         if step == "thumb_check" and not S("NO_DEAD_SECOND_ON", bool): continue
@@ -407,6 +411,7 @@ def _two_plots(p):
     """Item 1471: on the month's money too two plots compete and one is chosen blind, while the film's own most and the month have room for the second. Said once a film, before its first plot.
     The second plot is asked only when the writing with both plots, the voices, the two looks, two loud pictures and seven places still fit under the stop."""
     from whatifs import comicwrite as CW, governor as G
+    if CW.painted_told(): return (1, 1)      # RULES 84: told first: the plot is read off the one telling
     if "two" not in p:
         p["two"] = bool(_had(p["id"]) + _two_rest(p) <= stop(p, "") + 1e-9 and G.extras_allowed(_two_month(p), kind="film", ref=p["id"])[0])
     return CW.OWN_TRIES if p["two"] else (1, 1)
@@ -1720,6 +1725,11 @@ def _full_fits(p):
     had, full = _had(p["id"]), writing_inr((p.get("flags") or {}).get("no8"))
     return had + max(0.0, full - had / max(0.1, CW.batch_disc())) + rest_inr(p, "script") <= stop(p) + 1e-9
 
+def told_of(p):
+    """RULES 83: {"told": the story as a good writer told it before this film began}, read from the idea's own row (field "told") each time it is needed and never copied into the film's record; {} = the pipeline tells it itself."""
+    d = next((_js(r) for r in ST.rows(IDEA) if p.get("idea") and r.get("id") == p.get("idea")), {}); text = str(d.get("told") or "").strip()
+    return {"told": text} if text else {}
+
 def _write(p, wd, have, ep=None, ask=None, points=(), now=None, how=None, closed=None):
     """Step 1: the script, each step of it kept as it comes. ep = the id its calls are booked on (the film's own; a paper ahead on the free credit: a credit id, and then it gets its further tries: comicwrite.CREDIT_TRIES).
     points = the new points of the law a finished paper is mended by, once.
@@ -1744,7 +1754,7 @@ def _write(p, wd, have, ep=None, ask=None, points=(), now=None, how=None, closed
     was_save = CW.Book._on_save; CW.Book._on_save = keep_book; RT.ROOM = room if own else (lambda inr: room(0.0))
     try:
         from whatifs import firsttry as FT
-        with FT.of_film(p["id"]), _no8((p.get("flags") or {}).get("no8")), CW.half_price(p["id"], **(how or {"urgent": not (p.get("half_only") and p["ahead"])})): w = CW.finish(closed, ep, ask=ask, spent=spent, keep=rest_inr(p, "voice"), stop=stop(p, ""), work=wk) if closed else CW.run(dict(p["plan"], next=p.get("next") or "", **({"trial_lessons": p["trial_lessons"]} if "trial_lessons" in p else {})), ep, ask=ask, spent=spent, keep=rest_inr(p, "script"), stop=stop(p, "") + (0.0 if own else CW.more_inr(tries)), work=wk, tries=tries, points=points)
+        with FT.of_film(p["id"]), _no8((p.get("flags") or {}).get("no8")), CW.half_price(p["id"], **(how or {"urgent": not (p.get("half_only") and p["ahead"])})): w = CW.finish(closed, ep, ask=ask, spent=spent, keep=rest_inr(p, "voice"), stop=stop(p, ""), work=wk) if closed else CW.run(dict(p["plan"], **told_of(p), next=p.get("next") or "", **({"trial_lessons": p["trial_lessons"]} if "trial_lessons" in p else {})), ep, ask=ask, spent=spent, keep=rest_inr(p, "script"), stop=stop(p, "") + (0.0 if own else CW.more_inr(tries)), work=wk, tries=tries, points=points)
     except M.BatchLater: keep_book(True); _back_in(p); raise      # an order is out: nothing of this job went unkept
     except CW.Away as x:
         keep_book(); _back_in(p); why = scrub(x)[:160]

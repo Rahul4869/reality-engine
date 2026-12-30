@@ -6,7 +6,7 @@ WHAT VIEWERS OF THE FILMS THAT WIN GO BACK TO, again and again:
 WHERE THEY DO NOT GO BACK: what is explained after the deed, waiting, hiding, the long goodbye.
 HOW THE FILM IS PUSHED: chosen in the feed for one impossible promise; the promise kept in the first seconds; every stretch gives a reason for the next one; watched to the end, sent to a friend. That is all the algorithm sees. So:
 1. THE IMPOSSIBLE DEED AT ONCE, against somebody far too strong, for somebody who would be lost.
-2. BUILT FROM SUCH MOMENTS, one after the other, each greater than the last and grown out of it. What lies between them is short and winds the spring. After the first deed comes a greater one; how he got it waits until we ask, and then it is a deed too: a story that steps back to a calm day is left there.
+2. BUILT FROM SUCH MOMENTS, one after the other, each greater than the last and grown out of it. What lies between them is short and winds the spring. After the first deed comes a greater one; how he got it is one breath inside a deed. The danger we are in is never left for an earlier day, however great: there the thumb moves.
 3. EVERY WIN MAKES THE NEXT ENEMY. The way he won is what the next one uses against him.
 4. THE HERO STAYS COOL where everybody else would kneel. His strength is felt because the others show it.
 5. ONE QUESTION ALWAYS OPEN, a bigger one lit before it closes.

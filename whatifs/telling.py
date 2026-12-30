@@ -88,21 +88,42 @@ def _mended(telling, got):
     new = " ".join(telling.replace(got["old"], got["new"], 1).split())
     return new or telling
 
-def tell(idea, spine, purse, ask, book):
+def ready(idea):
+    """RULES 83: a telling that came WITH its idea (a good writer told it before the film began), when it may stand as it is: it holds the film and no forbidden word is in it. "" = the pipeline tells the story itself."""
+    text = str((idea or {}).get("told") or "").strip()
+    if not text or not on(): return ""
+    n = len(text.split()); why = f"{n} words" if not shortest_words() <= n <= int(CW.seconds()[1] * CW.WPS) else _bad(text)
+    if why: log(f"comic writing: the telling that came with the idea is not used ({why}): the story is told here", "WARN")
+    return "" if why else text
+
+def first(idea, lost, purse, ask, book):
+    """RULES 84, TOLD FIRST (30 Dec 2026: the same story, plotted, guessed at, read and mended before it was told, lost its viewer at second 30; told whole from the bare idea by one writer with room to think, it kept him).
+    The telling of a painted film from its idea alone; "" = not such a film, begun before this rule, or no telling could be read: the plot is written first, as before."""
+    if not CW.painted_told() or not book.get("told_first", purse, lambda: not (book.has("spine") or book.has("act1"))): return ""
+    heroes = CW._hero_history(getattr(purse, "ep", "")); pitch = " ".join(str(idea.get("pitch") or "").split()) if isinstance(idea.get("pitch"), str) else ""
+    more = "\n\n".join(x for x in ("WHAT IT IS ABOUT (its power, its catch and what is lost stay; all else is yours to make better)\n" + pitch if pitch else "",
+                                   f"What our last films lost, the newest first: {', '.join(lost)}. Never the kind of the first one." if lost else "",
+                                   f"The heroes of our last films: {', '.join(str(h) for h in heroes)}. Choose another kind." if heroes else "",
+                                   CW._hit_teaches(idea) or "", CW.learned(idea.get("trial_lessons")) or "") if x)
+    return tell(idea, {}, purse, ask, book, more)
+
+def tell(idea, spine, purse, ask, book, more=""):
     """The story as prose, final. "" = no telling could be read: the paper is written as before. Each call is kept in the Book."""
     head = _file(DIRECTION)
-    system = "\n\n".join(x for x in (head, law(), TELL % (shortest_words(), too_long_words())) if x)
-    text = book.get("telling", purse, lambda: _ask(purse, ask, "telling", system, _brief(idea, spine), _read_tell))
+    power = CW.power_law().strip() if not spine and CW.power_on() and (CW.is_power(idea) or str(idea.get("form") or "") == "power") else ""
+    system = "\n\n".join(x for x in (head, law(), "" if spine else CW.plot_law().strip(), power, TELL % (shortest_words(), too_long_words())) if x)
+    brief = _brief(idea, spine) + ("\n\n" + more if more else "")
+    text = book.get("telling", purse, lambda: _ask(purse, ask, "telling", system, brief, _read_tell))
     if not text: return ""
     if (n := len(text.split())) < shortest_words() and (book.has("telling_long") or not book.has("told_act1")):      # words already divided stay; the telling they were divided FROM is taken again too, else act 2 came out of another story (30 Dec 2026)
         why = f"too short: {n} words, and the film needs {shortest_words()} or more"; FT.refused("telling", why, purse.ep)
-        try: again = book.get("telling_long", purse, lambda: _ask(purse, ask, "telling", system, f"{_brief(idea, spine)}\n\nYOUR TELLING WAS {why.upper()}. Tell the whole story again, with more of its deeds.\n\nTHE TELLING\n{text}", _read_tell))
+        try: again = book.get("telling_long", purse, lambda: _ask(purse, ask, "telling", system, f"{brief}\n\nYOUR TELLING WAS {why.upper()}. Tell the whole story again, with more of its deeds.\n\nTHE TELLING\n{text}", _read_tell))
         except CW.Held as e: again = ""; log(f"comic writing: no longer telling ({scrub(e)[:80]}): the short one goes on", "WARN", purse.ep)      # this call is an extra: it stops no film
         if len(again.split()) > n: text = again
         if len(text.split()) < shortest_words(): log(f"comic writing: the telling is still short ({len(text.split())} words): a note, the film goes on", "WARN", purse.ep)
     if (n := len(text.split())) > too_long_words() and (book.has("telling_short") or not book.has("told_act1")):      # RULES 47: one place told anew cannot make a whole story shorter: it is told again, with whole deeds left out
         FT.refused("telling", f"too long: {n} words, and the film's length holds {too_long_words()}", purse.ep)
-        try: again = book.get("telling_short", purse, lambda: _ask(purse, ask, "telling", system, f"{_brief(idea, spine)}\n\nYOUR TELLING BELOW IS GOOD AND TOO LONG: {n} words, and the film holds {too_long_words()} at most. Tell the whole story again in {int(too_long_words() * 0.96)} words or fewer. Keep its voice, its best moments and its last lines; leave out one or two whole deeds, and what only leads to them, instead of squeezing every sentence.\n\nTHE TELLING\n{text}", _read_tell))
+        try: again = book.get("telling_short", purse, lambda: _ask(purse, ask, "telling", system, f"{brief}\n\nYOUR TELLING BELOW IS GOOD AND TOO LONG: {n} words, and the film holds {too_long_words()} at most. Tell the whole story again in {int(too_long_words() * 0.96)} words or fewer. Keep its voice, its best moments and its last lines; leave out one or two whole deeds, and what only leads to them, instead of squeezing every sentence.\n\nTHE TELLING\n{text}", _read_tell))
         except CW.Held as e: again = ""; log(f"comic writing: no shorter telling ({scrub(e)[:80]}): the long one goes on", "WARN", purse.ep)      # this call is an extra: it stops no film
         if shortest_words() <= len(again.split()) < n: text = again
     if bad := _bad(text):

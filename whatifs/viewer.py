@@ -491,6 +491,7 @@ def measure(path, script, clock, ep, ask=None, only=None, more=None):
     second round (L357): one tired look over those stretches alone, no strips, nothing named outside
     them. more(rupees) -> may the second road be bought."""
     rows = (script or {}).get("rows") or []
+    painted = isinstance((script or {}).get("painted"), dict)      # 30 Dec 2026: a painted film's rows are stand-ins without its figures; whether a picture is empty is the viewer's word, not the row's
     ask = ask or _asker(more)
     intervals = intervals_of(rows, clock)
     thumbs = frames_of(path)
@@ -503,7 +504,7 @@ def measure(path, script, clock, ep, ask=None, only=None, more=None):
     for t, im in zip(secs, thumbs):
         r = rows[row_at(t)] if rows and 0 <= row_at(t) < len(rows) else {}
         diff = None if prev is None else float(np.abs(np.asarray(im, dtype=int) - np.asarray(prev, dtype=int)).mean())
-        samples.append({"t": t, "mean": mean_of(im), "seen": seen_of(r), "row": row_at(t),
+        samples.append({"t": t, "mean": mean_of(im), "seen": 2 if painted else seen_of(r), "row": row_at(t),
                         "light": str(r.get("light") or "day").lower(), "place": str(r.get("place") or ""), "diff": diff})
         prev = im
     def thumb_at(t):

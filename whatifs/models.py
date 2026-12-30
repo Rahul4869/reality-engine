@@ -330,11 +330,12 @@ def _roomy(task, cut=None):
         return n >= CUTS
     except Exception as e: log(f"the room of {task} was not read: {type(e).__name__}", "WARN"); return False
 
+STEP_EFFORT = [""]      # RULES 84: the effort of the ONE call that is out now, set by the writer around a step that needs more thought than its role (comicwrite.THINKS); "" = the role's own
 def effort_for(task, cls, now=None):
     """The effort level a Claude call runs at: EFFORT_OVERRIDES[task] > EFFORT_<CLASS>, one lower for each at which its answers kept being cut (_cut), reset automatically after 7 days. '' = do not send (the model's default)."""
     from whatifs import levelexam as LE
     ab = EFFORT_RUN.get(JOB.get("episode") or "", {}).get(task)
-    e = str(ab or _json_setting("EFFORT_OVERRIDES").get(task) or (S("PREMISE_BENCH_EFFORT") if task == "bench" else "")
+    e = str(ab or STEP_EFFORT[0] or _json_setting("EFFORT_OVERRIDES").get(task) or (S("PREMISE_BENCH_EFFORT") if task == "bench" else "")
             or ("medium" if S("AI_SAVER_ON", bool) and task in SAVER_MEDIUM else "") or S("EFFORT_" + str(cls).upper()) or "").strip().lower()
     e = e if e in EFFORTS else ""; at = {} if ab else _json_setting("EFFORT_CUT").get(task) or {}
     while LE.cut_count(at.get(e), now=now) >= CUTS and LOWER[e] != e: e = LOWER[e]
