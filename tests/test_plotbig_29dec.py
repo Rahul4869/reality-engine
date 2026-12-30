@@ -153,6 +153,7 @@ def test_a_mended_plot_with_a_low_number_is_told_in_a_painted_film_and_held_on_o
     monkeypatch.setattr(CW, "strangers_step", lambda *a, **k: [dict(low), dict(low)]); monkeypatch.setattr(CW, "mend_step", lambda s, *a, **k: dict(s)); monkeypatch.setattr(CW, "second_plot", lambda *a, **k: None)
     class Told(Exception): pass
     def tell(idea, spine, *a): heard.append(spine); raise Told
+    monkeypatch.setattr(TL, "first", lambda *a, **k: "")      # a paper begun before 30 Dec, plot first: RULES 83 tells a new one before its plot
     monkeypatch.setattr(TL, "tell", tell)
     go = lambda: CW.write({"title": "t", "wish": "w"}, "T46", ask=lambda *a, **k: "", spent=lambda ep: 0.0, keep=0.0, stop=9999.0, work=str(tmp_path))
     if painted:
