@@ -48,12 +48,13 @@ def plan(w, row, st=None):
     head = f"I read it as: {_cut(w.get('restated') or text, 200).rstrip('. ')}."; link = bool(URL_RX.search(text))
     v, how, _a = DESK.decide(w, row)                                  # today's code: the pinned-rule clash and the reasons a row is parked
     out = lambda verdict, h, act, **x: dict({"verdict": verdict, "how": h, "act": act, "head": head}, **x)
+    wish = k == "question" and (DESK.wish_as_question(text) or w.get("needs_code") is True or w.get("order") is True)      # a wish worded as a question is a wish (27 Dec): handled as one below, its chat answer goes along (on_labels)
     if how.startswith("CLASHES"): return out("PARKED", f"{head} {how}", "meant")
-    if k == "question": return out("ANSWERED", "", "chat")
+    if k == "question" and not wish: return out("ANSWERED", "", "chat")
     m = _contradicts(w, n, st)
     if m is not None: return out("PARKED", f"{head} It goes against your input {m['n']} (\"{_cut(m.get('verbatim'), 80)}\"), so nothing changes until you tap which holds", "which", m=int(m["n"]))
-    if w.get("order") is True or k == "change_request" or w.get("needs_code") is True:
-        return out("PARKED", f"{head} It asks to change how the pipeline works, so nothing changes by itself: Build it makes the change through a checked build, Not now leaves it", "idea")
+    if wish or w.get("order") is True or k == "change_request" or w.get("needs_code") is True:
+        return out("PARKED", f"{head} It asks to change how the pipeline works, so nothing changes by itself: Build it makes the change through a checked build, Not now leaves it", "idea", wish_question=wish)
     if k == "video_idea": return out("TAKEN", f"{head} What I will do: it is the topic of the Short of about {{day}}." + (LINK_TOPIC if link else ""), "topic")
     if k in ("preference", "feedback") and w.get("raises_breakout") is True and w.get("new_arm") is False and dept in NOTE_DEPTS:
         return out("TAKEN", f"{head} What I will do: a note for the writers of the next {NOTE_DEPTS[dept]}, used once - tap Always to keep it for every one." + (LINK_NOTE if link else ""), "note", dept=dept)
@@ -85,7 +86,12 @@ def on_labels(st, r, w, now, waiting=False):
         ch = {"verdict": "ANSWERED", "how": str(WA.chat(str(r.get("verbatim") or ""))[0])[:800]}
         if waiting: ch["briefed"] = iso(now)
         return ch
-    return _act(st, r, p, w, now)
+    answer = ""
+    if p.get("wish_question") and not (waiting and r.get("channel") == "whatsapp"):      # the chat answers it too - before the card, so a failed chat leaves nothing built (WhatsApp's inbound chat answers after, reusing this one card by its dedupe key)
+        from whatifs import wa as WA
+        answer = str(WA.chat(str(r.get("verbatim") or ""))[0])[:800]
+    ch = _act(st, r, p, w, now)
+    return dict(ch, how=f"{answer} {ch['how']}".strip()) if answer else ch
 
 def _clean(text):
     """His words for the writers: a link becomes a named reference the writers are told never to copy (the address itself never reaches a script;
@@ -362,6 +368,8 @@ def wa_follow(payload):
         k = str(a.get("dedupe_key") or "").split("|")
         nxt = f"week_pick|{k[1]}|{int(k[2]) + 1}" if len(k) == 3 and k[2].isdigit() else ""
         w = next((x for x in rows if x.get("kind") == "week_pick" and x.get("dedupe_key") == nxt and x.get("status") in ("OPEN", "QUEUED")), None)
+    elif a and a.get("kind") in ("studio_week", "duty"):             # 27 Dec 2026: the weekly Studio look's one follow-up question (and its taking-back card) is the reply
+        w = next((x for x in rows if x.get("kind") == "studio_week" and str(x.get("dedupe_key") or "").startswith(f"studio_look|{a.get('id')}|") and x.get("status") in ("OPEN", "QUEUED")), None)
     return w["id"] if w else None
 
 # ------------------------------------------------------------------ O2 (his item 641): ONE WEEKLY PICK - the topics coming up, he taps the ones he would watch

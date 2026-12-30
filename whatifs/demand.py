@@ -1,7 +1,7 @@
 """Search demand for bench premises from the YouTube search API (no scraping): did one film on this idea get there. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
 import json, datetime as dt
-from whatifs.core import S, log, store, iso, now_utc, FAKE, scrub
+from whatifs.core import S, fit_json, log, store, iso, now_utc, FAKE, scrub
 
 def _views_for(query):
     if FAKE: return [int(10 ** (3 + (len(query) % 4))) for _ in range(5)]
@@ -41,7 +41,7 @@ def run():
         sc = score_views(views); dj.update({"search_score": sc, "search_q": q, "search_at": iso()})
         try: comb = float(r.get("combined") or 0)
         except ValueError: comb = 0.0
-        st.update("Premise_Bench", "bench_id", r["bench_id"], {"demand_json": json.dumps(dj)[:1500], "combined": round(comb + S("DEMAND_WEIGHT", float) * sc, 2)})
+        st.update("Premise_Bench", "bench_id", r["bench_id"], {"demand_json": fit_json(dj, 1500, ("search_score", "search_at", "search_q", "comment_id", "video_id", "views", "backed", "source_video_id")), "combined": round(comb + S("DEMAND_WEIGHT", float) * sc, 2)})
         n += 1
     if n: log(f"search demand scored for {n} bench premise(s)")
     return n

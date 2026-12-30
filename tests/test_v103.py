@@ -5,7 +5,7 @@ from whatifs import core, owner_view as OV, charts as CH, wa as WA, digests as D
 
 def _capture(monkeypatch):
     sent = []
-    monkeypatch.setattr(WA, "_post", lambda body: sent.append(body) or "wamid.T")
+    monkeypatch.setattr(WA, "_post", lambda body, **k: sent.append(body) or "wamid.T")
     monkeypatch.setattr(PUB, "email", lambda *a, **k: True); monkeypatch.setattr(NT, "in_quiet_hours", lambda now=None: False)
     return sent
 

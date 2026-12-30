@@ -27,6 +27,16 @@ def next_story(now=None):
     if not STY.on(): return ""
     st = STY.first(now); return st["title"] if st else "a new story, written when it is its turn"
 
+PLAN_LINE = "The plan: up to 20 long films and 20 Shorts a month as the money allows; 3 long films a week, 5 a week after three in a row pass at the first try."
+
+def films_line(now=None):
+    """Row 74: the long films of this month: how many are public and the best one with its views."""
+    from whatifs import dash as D
+    now = now or now_utc(); films = [x for x in D._long_films(now) if str(x["at"]).startswith(now.strftime("%Y-%m"))]
+    if not films: return "Long films this month: none public yet."
+    best = max((x for x in films if x["views"]), key=lambda x: x["views"], default=None)
+    return f"Long films this month: {len(films)} public" + (f"; best: '{best['title']}', {best['views']:.0f} views." if best else "; no views counted yet.")
+
 # ------------------------------------------------------------------ sections
 def today(now=None):
     from whatifs import manage as MG
@@ -195,8 +205,10 @@ def strategy():
     t = today(); rec = recommendations(2); mode = "standard"
     try: mode = G.budget_mode()
     except Exception: pass
-    plan = [f"Next Short: {t['next_story']}. One film a day at most, spread evenly over the month."] if t.get("next_story") else []
-    if t.get("next_slot"): plan.append(f"Next slot {t['next_slot']['ist']}: a long video about the Short viewers picked ({_per_week() if _tidy() else 'three'} Shorts a week, each a topic of its own).")      # DASH1 C: the cadence in force, never typed
+    from whatifs import storyshort as STY
+    lf = G.long_first(); plan = [f"Next Short: {t['next_story']}. One {'Short' if lf else 'film'} a day at most, spread evenly over the month."] if t.get("next_story") else []
+    if lf: plan[:0] = [f"This month: long films first, {G.max_long_videos()} at most, then {G.shorts_plan()} Shorts at most.", films_line(), PLAN_LINE]
+    if t.get("next_slot"): plan.append(f"Next slot {t['next_slot']['ist']}: a long video about the Short viewers picked ({'long films first' if lf else f'up to {G.shorts_plan()} Shorts a month, each a topic of its own' if STY.on() else (_per_week() if _tidy() else 'three') + ' Shorts a week, each a topic of its own'}).")      # DASH1 C: the cadence in force, never typed
     if rec.get("next_cases"): plan.append(("Next long video's strongest idea: " if _tidy() else "Strongest idea on the bench: ") + rec["next_cases"][0]["premise"])
     if _tidy() and rec.get("shorts") and not rec.get("stories"): plan.append("Next Short's topic: " + str(rec["shorts"][0].get("topic") or ""))      # DASH1 D: what will really be made next
     rules = _rows("Data_Rules")[-2:]
@@ -211,15 +223,24 @@ def experiments():
 
 def money():
     from whatifs import governor as G
-    month = now_utc().strftime("%Y-%m")
-    spent = sum(_f(r.get("inr"), 0) or 0 for r in _rows("Cost_Log") if str(r.get("ts", "")).startswith(month))
-    by = {}
+    from whatifs.core import plain_money, rupees
+    month, seen, spent, by, unread = now_utc().strftime("%Y-%m"), set(), 0.0, {}, 0
     for r in _rows("Cost_Log"):
-        if str(r.get("ts", "")).startswith(month): by[r.get("provider") or "other"] = by.get(r.get("provider") or "other", 0) + (_f(r.get("inr"), 0) or 0)
+        if not any(r.values()): continue
+        cid = str(r.get("cid") or "").strip()
+        if cid:
+            if cid in seen: continue
+            seen.add(cid)
+        rm = G.month_key(r.get("ts", ""))
+        if not rm: unread += 1; continue
+        if rm != month: continue
+        v = rupees(plain_money(r["inr"])) if "inr" in r else None
+        if v is None: unread += 1; continue
+        spent += v; by[r.get("provider") or "other"] = by.get(r.get("provider") or "other", 0) + v
     from whatifs.org import finance as FIN
     cover = FIN.cover()                                                                       # v12 V4: his own money - the Claude credit's cover is not his (0 with STRATEGY_ON FALSE)
-    return {"month_spend": round(spent - cover), "cap": int(round(G.cap_inr())), "cover": round(cover), "by_provider": {k: round(v) for k, v in sorted(by.items(), key=lambda kv: -kv[1])},
-            "src": "Cost_Log", "date": _date(iso())}
+    return {"month_spend": None if unread else round(spent - cover), "unread": unread, "cap": int(round(G.cap_inr())), "cover": round(cover),
+            "by_provider": {k: round(v) for k, v in sorted(by.items(), key=lambda kv: -kv[1])}, "src": "Cost_Log", "date": _date(iso())}
 
 def build(demo=False):
     if demo: return demo_view()

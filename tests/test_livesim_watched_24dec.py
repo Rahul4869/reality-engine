@@ -98,6 +98,14 @@ def test_a_day_keeps_the_cells_that_changed_the_rows_and_the_work_of_the_day(tmp
     assert f.lines[-1]["rows"]["Settings"] == 2 and [x["real"] for x in f.lines] == [12.0, 0, 0]
 
 
+def test_a_standing_line_with_its_last_day_ahead_is_no_open_question(tmp_path):
+    """27 Dec 2026: the panel's line of the push stands until the push ends; the practice called it a question to him left open."""
+    row = lambda kind, end: [kind, "OPEN", "2026-12-26T01:00:00Z", end]; far, past = "2027-02-20T00:00:00Z", "2027-01-05T00:00:00Z"
+    for kind, end, n in (("push_on", far, 0), ("push_on", past, 1), ("push", far, 1)):
+        w = _world(tmp_path); w.tabs["Owner_Actions"] = [["kind", "status", "created", "expires_at"], row(kind, end)]
+        assert len([x for x in _day(_Life(w), 17).get("waits", []) if "stays open" in x]) == n, (kind, end)
+
+
 def test_every_reel_that_goes_out_is_on_the_list(tmp_path):
     w = _world(tmp_path); g = "https://graph.facebook.com/v23.0/"; i = _post(w, g + "2/media", {"media_type": "REELS", "video_url": "https://x.invalid/v.mp4", "caption": "He reads minds"}, {})["id"]; _post(w, g + "2/media_publish", {"creation_id": i}, {})
     v = _post(w, g + "1/video_reels", {"upload_phase": "start"}, {})["video_id"]; assert [p["to"] for p in w.posts] == ["Instagram"]; _post(w, g + "1/video_reels", {"upload_phase": "finish", "video_id": v, "video_state": "PUBLISHED", "description": "He reads minds"}, {})

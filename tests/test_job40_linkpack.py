@@ -29,15 +29,15 @@ def _card():
 def test_every_short_listed_with_its_own_long_video_else_related(monkeypatch):
     monkeypatch.setattr(PUB, "email", lambda *a, **k: True)
     _week(scored=True)
-    ids = SL.link_pack(views={})                                    # no view reading is needed: every Short is listed
-    assert sorted(ids) == [f"s{i}" for i in range(6)]
+    ids = SL.link_pack(views={})                                    # no view reading is needed
+    assert len(ids) == 5 and set(ids) <= {f"s{i}" for i in range(6)}      # 27 Dec 2026: the one weekly Studio list is at most five lines
     got = {p["yt_id"]: (p["url"], p["how"]) for p in SL.pairs()}
     assert got["s0"] == ("https://youtu.be/L1", "made from it") and got["s1"] == ("https://youtu.be/L2", "made from it")
     for s in ("s2", "s3", "s4", "s5"): assert got[s] == ("https://youtu.be/L3", "related")
     text = _card()
-    for i in range(6): assert f"studio.youtube.com/video/s{i}/edit" in text
-    assert text.count("href='https://youtu.be/L1'") == 1 and text.count("href='https://youtu.be/L2'") == 1 and text.count("href='https://youtu.be/L3'") == 4
-    assert "L5" not in text                                         # a long video that is not public is never offered
+    for i in ids: assert f"studio.youtube.com/video/{i}/edit" in text
+    assert text.count("to 'Long 1'") == 1 and text.count("to 'Long 2'") == 1 and text.count("to 'Long 3'") == 3
+    assert "Not public yet" not in text and "<a " not in text      # a long video that is not public is never offered; plain text, the long video by its name
     assert SL.link_pack(views={}) == ids and len([r for r in core.store().rows("Owner_Actions") if r["kind"] == "linkpack"]) == 1      # once a week
 
 
@@ -48,7 +48,7 @@ def test_no_related_signal_means_the_newest_said_as_newest(monkeypatch):
     assert got["s0"] == ("https://youtu.be/L1", "made from it") and got["s1"] == ("https://youtu.be/L2", "made from it")
     for s in ("s2", "s3", "s4", "s5"): assert got[s] == ("https://youtu.be/L4", "newest")
     SL.link_pack(views={})
-    assert _card().count("newest") == 4
+    assert _card().count("to 'Long 4'") == 3 and len([l for l in _card().splitlines() if "https://" in l]) == 5
 
 
 def test_a_reel_links_to_the_long_video_it_was_cut_from(monkeypatch):

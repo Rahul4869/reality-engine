@@ -7,7 +7,7 @@ def _paid_rows(): return len(core.store().rows("Cost_Log"))
 
 def test_upload_check_pass_opens_uploads_and_is_idempotent(monkeypatch):
     mails = []; monkeypatch.setattr(PUB, "email", lambda *a, **k: mails.append(a))
-    LA._FAKE_RESULT[0] = "unlisted"; before = _paid_rows()
+    before = _paid_rows()
     assert LA.lock_state() == "unknown" and not LA.uploads_open()
     assert LA.upload_check() == "passed"
     assert LA.lock_state() == "off" and LA.uploads_open() and core.S("API_AUDIT_STATUS") == "approved"
@@ -17,16 +17,15 @@ def test_upload_check_pass_opens_uploads_and_is_idempotent(monkeypatch):
 
 def test_upload_check_lock_holds_production_and_mails_once(monkeypatch):
     mails = []; monkeypatch.setattr(PUB, "email", lambda *a, **k: mails.append(a))
-    LA._FAKE_RESULT[0] = "private"
     try:
-        assert LA.upload_check() == "locked" and LA.lock_state() == "on" and not LA.uploads_open()
+        LA.lock_detected("vid1", ["came back private"]); assert LA.lock_state() == "on" and not LA.uploads_open()
         LA.lock_detected("vid2", ["again"])
         assert len(mails) == 1                                                  # at most one urgent email a day
         MG._AUDIT_TEST[0] = True
         ok, why = MG.audit_gate([])
         assert not ok and "UPLOAD_LOCK" in why
     finally:
-        LA._FAKE_RESULT[0] = "unlisted"; MG._AUDIT_TEST[0] = False
+        MG._AUDIT_TEST[0] = False
 
 def test_gate_unknown_allows_one_then_waits_open_allows_all(setting):
     MG._AUDIT_TEST[0] = True

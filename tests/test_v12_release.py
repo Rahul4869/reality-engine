@@ -64,7 +64,7 @@ def test_the_release_sheet_is_data_and_names_who_sets_each_row_and_how_it_is_pro
         assert who in ("code", "hand", "once", "later") and len(what) > 15, (plat, row)
         assert (proof in ("read", "sent", "file")) == (who == "code"), (plat, row)          # a row code sets says how it is proven; a row it cannot set claims no proof
     assert REL.rows_of("youtube") == ["file", "short", "size", "title", "description", "tags", "category", "language", "kids", "ai", "paid", "privacy", "thumbnail", "playlist", "captions", "translations"]
-    assert REL.rows_of("instagram") == ["file", "fit", "reel", "caption", "ai", "cover", "audio", "trial"] and REL.rows_of("facebook") == ["file", "fit", "description", "ai", "published"]
+    assert REL.rows_of("instagram") == ["file", "fit", "reel", "caption", "ai", "cover", "audio", "trial"] and REL.rows_of("facebook") == ["file", "fit", "description", "ai", "published", "cover"]
     assert REL.not_ours() == {"hand": 1, "once": 1} and REL.rows_of("youtube", "hand") == ["link"]      # the link from a Short to its long video is his hand's (V3)
     sent_only = {(r[0], r[1]) for r in REL.SHEET if r[3] == "sent"}
     assert {("instagram", "trial"), ("instagram", "audio")} <= sent_only                   # Instagram shows no field for either: never called "verified"

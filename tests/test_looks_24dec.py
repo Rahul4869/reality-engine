@@ -68,7 +68,14 @@ def test_what_was_paid_before_keeps_its_words_and_its_walls(tmp_path, road, eye)
     assert 1 not in sent and sent and not any("The walls are" in w for w in sent.values()) and SP._count("SHST")["old"] is True
 
 def test_a_lesson_of_earlier_films_still_finds_room():
-    long_ = max((order(st, k) for st in SIXTEEN for k in ST.pictures(st)), key=len); assert MOST - len(long_) > 250
+    """What failed in several films stands in every later order, the longest too: where the room is short our own last sentences give way to it; with no lesson none does (25 Dec 2026: one order had 6 letters left)."""
+    from whatifs import storytries as TRY
+    three = [(k, TRY.SAYS["picture"][k]) for k in ("scene", "text", "melted")]; taught = {"says": {"picture": three}}; gave = 0
+    for st in SIXTEEN:
+        for k in ST.pictures(st):
+            w = TRY.with_("picture", SP.picture_order(st, k, taught), taught, MOST); plain = SP.picture_order(st, k, {"says": {}})
+            assert len(w) <= MOST and all(t in w for _k, t in three) and ST.shots(st)[k - 1]["start"].strip()[:40] in w, (st["id"], k); assert plain == order(st, k); gave += not w.startswith(plain)
+    assert 0 < gave < 20
 
 def test_the_covers_own_picture_hears_of_the_light_and_not_of_the_room_it_leaves():
     for st in SIXTEEN:

@@ -16,6 +16,7 @@ PLAYLISTS = (                   # first fit wins, the last takes the rest: (name
     ("What if you could read minds", r"\b(minds?|thoughts?)\b", "What if stories where nothing stays hidden in a head. You hear what was never said."),
     ("What if you could", r"", "What if stories: one impossible thing happens to you. You find out what you would do with it."),
 )
+LONG_LIST = ("What if it happened to you: the full stories", "The long what-if stories: one impossible thing at a time. Watch one and the next one follows.")      # 26 Dec 2026: the one list of the long films, filled when one is public (hdgate.film_cards)
 # The owner's own channel texts (23 Dec 2026), word for word: he also pastes the description by hand, so another text here would overwrite his page.
 OLD_DESCRIPTION = "Real physics & brutal biology"                  # how the old channel description begins: the one text written over
 CHANNEL_DESCRIPTION = """What if it happened to YOU? Powers, wishes, second chances, love: one impossible day, and you're inside it.
@@ -50,12 +51,17 @@ def twin(row):
             return r["twin"], r["frames"][hashlib.sha1(str(row.get("id")).encode("utf-8")).digest()[0] % len(r["frames"])]
     return "", ""
 
+def _named(row):
+    """The words that name what a Short is about: a scene's own title is a tease ("... Knows Your Secret"), its premise is its long film's title, which names the thing; else the title."""
+    from whatifs import scenecut as SC
+    return (SC.scene_of(row) and row.get("premise")) or row.get("title")
+
 def story_words(row):
     """Up to 3 words that name the story: its own topic words as people type them ("stop time"), else those of its TITLE (its premise is a private moment, not the thing)."""
     from whatifs import release as REL, storyshort as ST
     try: own = ST.topic_of(row.get("id"))
     except Exception as e: log(f"the film's own topic words were not read: {scrub(e)[:100]}", "WARN"); own = []
-    return [w for w in list(dict.fromkeys(_plain(x) for x in own)) or REL.topic_words({"title": row.get("title")}, 9) if w and w not in NO_TOPIC][:3]
+    return [w for w in list(dict.fromkeys(_plain(x) for x in own)) or REL.topic_words({"title": _named(row)}, 9) if w and w not in NO_TOPIC][:3]
 
 def _term_words(t): return set(re.findall(r"[a-z0-9]+", _plain(t)))
 
@@ -103,10 +109,15 @@ def texts(row, title, hook, two):
             if (h := "#" + re.sub(r"[^a-z0-9]", "", w)) not in [x.lower() for x in have]: have.append(h)      # a hashtag has no space: #stoptime
         return have
     if typed and typed in _plain(" ".join((title, hook, two))): said = ""      # it stands there already: never twice
-    how = f"Original story and characters by {channel_name()}.\n{REL.HOW}"
+    how = f"Original story and characters by {channel_name()}."      # row L109: the line about AI tools stands once, on the channel's own page
     said = said or None; yt = " ".join(marks(REL.LIMITS["youtube"]))
     tags = ([typed] if typed else []) + [t.lstrip("#") for t in marks(8)] + ["what if"] + REL.search_phrases({"title": title, "subject": (words or [""])[0]}) + words
-    desc = "\n".join(x for x in (hook, said, two or None, "", how, yt) if x is not None).strip()
+    from whatifs import scenecut as SC
+    full = SC.long_of(row); full = f"Full story: https://youtu.be/{full}" if full else None      # a scene of a long film leads to it, never to another
+    ig_line = None
+    try: ig_line = SC.ig_search_line(row) or None      # 28 Dec 2026: Instagram has no link in a caption, so one scene in two names the long film to search for, only while search really finds it
+    except Exception as e: log(f"the Instagram search line was not read ({scrub(e)[:100]}): no line", "WARN"); ig_line = None
+    desc = "\n".join(x for x in (hook, said, two or None, full, "", how, yt) if x is not None).strip()
     yt_tags = list(dict.fromkeys(t for t in tags if len(t) <= REL.TAG_MAX))
     terms = terms_for(row, title, hook, words)
     if terms:      # in the tags alone: a list of them in the description is spam by YouTube's own page; the twin above is its one sentence
@@ -117,8 +128,13 @@ def texts(row, title, hook, two):
             if len(t) <= REL.TAG_MAX and t.lower() not in seen and cost + add <= TAGS_MAX:
                 yt_tags.append(t); seen.add(t.lower()); cost += add
     return {"youtube": {"title": title[:100], "description": desc, "tags": yt_tags, "category": CATEGORY},
-            "instagram": {"caption": under(row, "\n".join(x for x in (hook, said, "", title, how, " ".join(marks(REL.LIMITS["instagram"]))) if x is not None).strip())},
-            "facebook": {"description": under(row, "\n".join(x for x in (title, hook, how, " ".join(marks(REL.LIMITS["facebook"]))) if x is not None).strip())}}
+            "instagram": {"caption": under(row, "\n".join(x for x in (hook, said, ig_line, "", title, how, " ".join(marks(REL.LIMITS["instagram"]))) if x is not None).strip())},
+            "facebook": {"description": under(row, "\n".join(x for x in (title, hook, full, how, " ".join(marks(REL.LIMITS["facebook"]))) if x is not None).strip())}}
+
+def line_verdict(rows, now=None):
+    """The Instagram search line's verdict (scenecut.line_verdict): True = it stops."""
+    from whatifs import scenecut as SC
+    return SC.line_verdict(rows, now)
 
 def under(row, text):
     """A caption with the film's own question as its last line of words, before the hashtags; as it was when the film has none or says it already."""
@@ -130,8 +146,116 @@ def under(row, text):
 
 def playlist(row):
     """(name, its two sentences) of a story's family."""
-    title = _plain(row.get("title"))
+    title = _plain(_named(row))
     return next((name, about) for name, rx, about in PLAYLISTS if re.search(rx, title))
+
+LONG_LIST = ("Long what if stories", "The long stories of this channel, each one a single what if.")
+LONG_STAGE, LONG_TRIES = "long_list", 3
+
+def long_list(now=None):
+    """Row 36: every public long film joins the ONE playlist of the long films once (publish.yt_playlist makes it by its name when it is not there). One film a call; a refused one is asked again a day later, LONG_TRIES times
+    at most. Kept on tab Feature_Ledger. Returns the film added, "" = none."""
+    from whatifs import shown as SHOWN, publish as PUB, drift as DR
+    from whatifs.manage import paused
+    now = now or now_utc(); films = SHOWN.long_films(now)
+    if not films or paused() or not DR.yt_allowed("playlist"): return ""
+    kept = [x for x in store().rows("Feature_Ledger") if x.get("stage") == LONG_STAGE]
+    for r, _t in films:
+        fid = str(r.get("id")); mine = [x for x in kept if str(x.get("episode_id")) == fid]
+        if any(x.get("status") == "added" for x in mine) or len(mine) >= LONG_TRIES or mine and (now - parse_iso(mine[-1]["ts"])).total_seconds() < 86400: continue
+        ok = PUB.yt_playlist(str(r["yt_id"]), *LONG_LIST)
+        store().append("Feature_Ledger", [{"ts": iso(now), "episode_id": fid, "stage": LONG_STAGE, "feature": "playlist", "status": "added" if ok else "refused", "evidence": str(r["yt_id"]), "promise": ""}])
+        if not ok and len(mine) + 1 >= LONG_TRIES:
+            from whatifs import notify as NT
+            NT.send("slot_skipped", f"The long film '{r.get('title') or fid}' could not be put into the list of our long films in {LONG_TRIES} tries. It can be added in YouTube Studio if wanted: https://studio.youtube.com/video/{r['yt_id']}/edit", episode=fid, dedupe_key=f"long_list|{fid}")
+        return fid if ok else ""
+    return ""
+
+NEXT_PREFIX = "The next film:"              # 27 Dec 2026: the marked first link line of a description: code finds it by this prefix and replaces it, never a second one
+NEXT_KEEP = 20                              # films whose last link-line change the state cell keeps (its old text with it)
+
+def next_line(vid): return f"{NEXT_PREFIX} https://www.youtube.com/watch?v={vid}"
+
+def with_next_line(desc, vid):
+    """`desc` with its first link line set to `vid`: the marked line replaced where it stands, else put first. Pure: the rest of the text is untouched."""
+    line = next_line(vid); text = str(desc or "")
+    if not text.strip(): return line
+    ls = text.split("\n")
+    for i, l in enumerate(ls):
+        if l.startswith(NEXT_PREFIX): ls[i] = line; return "\n".join(ls)
+    return "\n".join([line] + ls)
+
+def _wish_words(f):
+    from whatifs import storyshort as SS
+    return SS.own(" ".join([str(f.get("title") or ""), str(f.get("premise") or "")]))
+
+def best_next(target, pool):
+    """The film from `pool` a viewer of `target` should watch next: the newest sharing its wish's telling words (the most shared, the newest on a tie), else the newest long film, else the newest film; None when the pool holds no other film."""
+    mine = _wish_words(target); scored = [(len(mine & _wish_words(c)), c) for c in pool if str(c.get("yt") or "") != str(target.get("yt") or "")]
+    same = [(n, c) for n, c in scored if n]
+    if same: return max(same, key=lambda x: (x[0], x[1]["when"]))[1]
+    longs = [c for _n, c in scored if c.get("kind") == "long"]
+    if longs: return max(longs, key=lambda c: c["when"])
+    return max((c for _n, c in scored), key=lambda c: c["when"]) if scored else None
+
+def public_films(now=None):
+    """[{id, yt, when, kind, title, premise}] of what is public, oldest first: shown.films' own list, its words joined from the film's row, and a Ladder Short shown.films does not list once more."""
+    from whatifs import shown as SHOWN
+    now = now or now_utc(); texts = {}
+    for tab, kc in (("Specials", "id"), ("Ladder", "id"), ("Episodes", "episode_id")):
+        try: rows = store().rows(tab)
+        except Exception: rows = []
+        for r in rows or []:
+            k = str(r.get(kc) or "")
+            if k: texts[k] = (" ".join(str(r.get("title") or "").split()), " ".join(str(r.get("premise") or "").split()))
+    out, seen = [], set()
+    for fid, vid, when, kind in SHOWN.films(now):
+        t, p = texts.get(str(fid), ("", "")); out.append({"id": str(fid), "yt": str(vid), "when": when, "kind": kind, "title": t, "premise": p}); seen.add(str(vid))
+    try: from whatifs import lifetime as LIFE
+    except Exception: LIFE = None
+    for r in store().rows("Ladder") or []:
+        vid, when = str(r.get("yt_id") or ""), parse_iso(r.get("posted"))
+        if not vid or vid in seen or not when or when > now or (LIFE and LIFE.old(when)): continue
+        out.append({"id": str(r.get("id") or ""), "yt": vid, "when": when, "kind": "short",
+                    "title": " ".join(str(r.get("title") or "").split()), "premise": " ".join(str(r.get("premise") or "").split())}); seen.add(vid)
+    return sorted(out, key=lambda f: f["when"])
+
+def _next_state():
+    try: v = json.loads(S("NEXT_FILM_STATE") or "{}")
+    except (TypeError, ValueError): v = {}
+    return v if isinstance(v, dict) else {}
+
+def _keep_next_state(st):
+    keep = dict(sorted(st.items(), key=lambda x: str((x[1] or {}).get("at") or ""))[-NEXT_KEEP:])
+    set_setting("NEXT_FILM_STATE", json.dumps(keep, separators=(",", ":"), ensure_ascii=False)); return keep
+
+def link_next(now=None):
+    """27 Dec 2026: when a Short went public the descriptions of the last three public films before it, and when a long film went public those of the two long films before it, get their first link line set to the newest film that fits best for that film. One change a film in 24 hours; each send counted before it is sent as other updates are (cell YT_QUOTA_COSTS kind "update", the YouTube day of drift.yt_day); the text as it stood is kept on the film's record in NEXT_FILM_STATE, success or refusal. Never while paused. Returns how many descriptions changed."""
+    if not S("NEXT_FILM_ON", bool): return 0
+    from whatifs.manage import paused
+    if paused(): return 0
+    now = now or now_utc(); films = public_films(now)
+    if not films: return 0
+    newest, before = films[-1], films[:-1]
+    targets = [f for f in before if f["kind"] == "long"][-2:] if newest["kind"] == "long" else before[-3:]
+    from whatifs import publish as PUB, drift as DR
+    st, n = _next_state(), 0
+    for t in targets:
+        best = best_next(t, [f for f in films if f["when"] > t["when"]])
+        if not best: continue
+        got = PUB.yt_read(t["yt"])
+        if not got: continue
+        desc = str(got.get("description") or ""); want = with_next_line(desc, best["yt"])
+        if want == desc: continue
+        at = parse_iso((st.get(t["yt"]) or {}).get("at"))
+        if at and (now - at).total_seconds() < 86400: continue                           # one change a film in 24 hours
+        if not DR.yt_allowed("update", now): log("seo: YouTube's day is spent for the main bucket: the next-film lines wait", "WARN"); break
+        DR.yt_spend("main", None, "update", now)                                         # counted before the request, as yt_finish counts its update
+        ok = PUB.yt_set_description(t["yt"], want)
+        st[t["yt"]] = {"at": iso(now), "to": best["yt"], "was": desc}; _keep_next_state(st)
+        if ok: n += 1
+        else: log(f"seo: the next-film line of {t['id']} was not taken: tried again after a day", "WARN", t["id"])
+    return n
 
 def sound(row, name):
     """The Reel's sound: a story's is named after its question; his blank cell (Instagram's 'Original audio') stays blank."""

@@ -14,7 +14,7 @@ def names(tmp_path): return lambda ep: [m.name for m in SP.makers(ep, str(tmp_pa
 
 # ------------------------------------------------------------------ one film, one maker
 def test_half_a_dollar_left_is_one_maker_and_one_line(cloud, names, monkeypatch):
-    cloud.on(meter=27.0); told = []; real = FM.set_setting; monkeypatch.setattr(FM, "set_setting", lambda k, v: told.append((k, v)) or real(k, v))      # the stand-in's meter says 0.5 more: 27.5 of 28 are gone, by hand, and the tab knows nothing of it
+    cloud.on(meter=27.0); told = []; real = FM.set_setting; monkeypatch.setattr(FM, "set_setting", lambda k, v: told.append((k, v)) or real(k, v))      # 27 of 28 are gone, by hand, and the tab knows nothing of it
     assert names("SHONE1") == ["stand-in"] and _starts(cloud) == [] and "free hours are used up" in FM.line() and "\n" not in FM.line()
     assert names("SHONE2") == ["stand-in"] and [k for k, _v in told] == ["FREE_MOTION_NOTE"]      # told once
 
@@ -22,9 +22,9 @@ def test_by_the_tabs_count_too_and_where_the_meter_cannot_be_read(cloud, names):
     cloud.on(); assert FM._meter() is None and names("SHONE3") == ["machine", "stand-in"] and FM.line() == ""
     FM.book("SHOTHER", 27.5); assert names("SHONE4") == ["stand-in"] and FM.line()
 
-@pytest.mark.parametrize("gone, whole", [(28.0 - 3.6 - 0.5, True), (28.0 - 3.6 - 0.5 + 0.01, False)])
+@pytest.mark.parametrize("gone, whole", [(28.0 - 3.6, True), (28.0 - 3.6 + 0.01, False)])      # 30 Dec 2026: the bill's free storage (the stand-in's 0.5) is no longer counted as used credit
 def test_a_film_begins_on_the_free_machine_only_when_its_whole_cost_is_there(cloud, names, gone, whole):
-    cloud.on(meter=gone); assert core.S("FELT_FILM_USD", float) == 3.6 and FM.credit_left() == pytest.approx(28.0 - gone - 0.5) and (names(f"SHONE5{whole}")[0] == "machine") is whole
+    cloud.on(meter=gone); assert core.S("FELT_FILM_USD", float) == 3.6 and FM.credit_left() == pytest.approx(28.0 - gone) and (names(f"SHONE5{whole}")[0] == "machine") is whole
 
 def test_it_is_settled_before_the_first_picture_and_stands_for_the_whole_film(cloud, names):
     cloud.on(meter=1.0); assert names("SHONE6")[0] == "machine"; FM.book("SHONE6", 0.4); cloud.on(meter=27.0); assert names("SHONE6")[0] == "machine" and names("SHONE7") == ["stand-in"]

@@ -304,7 +304,7 @@ PREBUILT_VOICES = ("Zephyr", "Puck", "Charon", "Kore", "Fenrir", "Leda", "Orus",
 # The Creative Constitution: the built-in default (Settings CONSTITUTION replaces it). Every department reads it, above its own brief.
 CONSTITUTION = """CREATIVE CONSTITUTION (the owner's standing rules for every episode; they outrank habits, never the safety rules):
 1. The viewer is INSIDE the scene. First person: the camera is the falling object or the viewer's own eyes; present tense, second person ('you feel...').
-2. Weird but showable: a topic that makes a tired scroller think 'what kind of topic is this?', explained by real physics, and SHOWN, not lectured.
+2. Weird but showable: a topic that makes a scroller think 'what kind of topic is this?', explained by real physics, and SHOWN, not lectured.
 3. A podcast, not a lecture: an expert and a guest who react with their bodies (breath, a gasp, a nervous laugh), never a lecture with a sidekick.
 4. Low background noise. The voice is always the clearest thing. Silence is a tool, not an accident.
 5. ASMR textures: close, tactile sounds (a creak, a drip, glass ticking, fabric) under the key moments.

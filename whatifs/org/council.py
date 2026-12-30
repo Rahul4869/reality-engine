@@ -90,8 +90,11 @@ def _work(st, now):
 
 
 def due(st=None, now=None):
-    """Is a session due: something waits and the Council's week is over (at once for a P0 memo)?"""
+    """Is a session due: something waits and the Council's week is over (at once for a P0 memo)? Never while Claude has no money (governor.claude_allowed;
+    Job 67 part 8): a session of one family alone is void and still pays the other one."""
     if not on(): return False
+    from whatifs import governor as G
+    if not G.claude_allowed(): return False
     st = st or store(); now = now or now_utc()
     w, more = _work(st, now)
     if not w and not more: return False

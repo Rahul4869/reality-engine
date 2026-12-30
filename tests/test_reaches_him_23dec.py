@@ -32,7 +32,7 @@ def test_a_fault_that_was_not_repaired_and_the_monthly_look_reach_him(on, sent, 
 
 @pytest.mark.parametrize("taken", (True, False))
 def test_a_repair_the_bot_merged_itself_asks_nothing_and_one_github_refused_does(on, sent, monkeypatch, tmp_path, taken):
-    RP, calls, _sent = _bench(monkeypatch, tmp_path, {"REPAIR_ENGINE": "api", "AUTO_MERGE_REPAIRS": "TRUE"}); monkeypatch.setattr(RP, "_suite_green", lambda br: True); run = RP.subprocess.run
+    RP, calls, _sent = _bench(monkeypatch, tmp_path, {"REPAIR_ENGINE": "api", "AUTO_MERGE_REPAIRS": "TRUE", "REPAIR_READ_ON": "FALSE"}); monkeypatch.setattr(RP, "_suite_green", lambda br: True); run = RP.subprocess.run      # the second reader has its own test (test_k1_repairread.py)
     monkeypatch.setattr(RP.subprocess, "run", lambda cmd, *a, **k: (calls.append(list(cmd)), types.SimpleNamespace(returncode=0 if taken else 1, stdout=""))[1] if list(cmd)[:3] == ["gh", "pr", "merge"] else run(cmd, *a, **k))
     _fail("boom"); assert RP.main() == 0 and [c for c in calls if c[:3] == ["gh", "pr", "merge"]]
     assert len(_kind("repair_waiting")) == len(sent["mails"]) == (0 if taken else 1)

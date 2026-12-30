@@ -1,0 +1,94 @@
+OWN SCENE RULES. Write one file exporting only make and scene. Imports ONLY from ./motion.js ./daykit.js ./rope.js ./shapes.js
+./things.js ./things_big.js ./animals.js ./people_crowd.js ./own_leaf.js ./own_pad.js (no ./kit.js; kit is in
+daykit). No three/stock/ink/props/things_* imports: sailboat, fishplate, captaincap, alarmclock, notepad and
+clippers live in things.js ALL (const sailboat = ALL.sailboat); do not copy the examples' things_film1 import.
+
+WHAT scene(c) GETS. c.t seconds from the moment start (0 to c.dur); c.dur total seconds; c.row 0-based row
+index inside the moment; c.rowAt seconds from moment start to this row; k = c.t - c.rowAt is row-local time.
+c.base = {personId: plain pose at this second} for every person of the row.
+c.camera = {p, look, fov} the row camera would have at this second. c.upright true only for an upright picture.
+c.spots = {spot:{x,z,yaw,what,seat?}}; c.at = {name:[x,y,z]} surfaces, walls, place things;
+c.says = [{who,w,t0,t1}] words of the moment, t0 counted from the moment start; c.words = texts of row things.
+c.carry(pose,{x,z,y,yaw}) moves feet and world hands with the body. c.deed(name,who,{from,to,target,holds,d,
+seed,mood}) returns t-to-pose for walk run sneak fall jump dive sit stand_up turn sing talk reach take hold
+point hit throw push eat laugh cry (from/to {x,z,yaw}; target [x,y,z]).
+
+WHAT IT GIVES BACK. {people:{id:pose}, things:{name:{at,turn,show,open,set,t,hand,text}}, camera:{p,look,fov},
+upright:{p,look,fov}, hide:[placePartName], life:true, key:[x,y,z]}. A missing person stays plain:
+call unseen(c,people) from daykit LAST, always: it sends every base person you did not place to (0,-30).
+things: at/turn are metres and euler YXZ radians (a flat plate tips toward +x with rz negative, toward us with rx positive); show:false hides; open 0..1; hand:[id,'R'] hangs a library or
+place thing in that hand; text sets words on a note thing; set passes a value to your make thing set(v), t
+passes seconds to its update(t). make() returns {name:{root,set?,open?,update?}} for new things;
+has; a library thing is named by its stage name (keys cup phone plate bus), name#2 is a second copy. A place
+thing moves by at/turn only if it has a root (fridge, bus); otherwise only open(k) works.
+
+POSE WORDS (metres, radians; x right, y up, z towards the audience, back wall z=0; yaw 0 faces +z audience,
+yaw = atan2(dx,dz) to face a direction, +1.57 faces +x). Start from c.carry(c.base[id],{x,z,yaw}) or c.deed(...),
+then override only what differs, and delete stale fields you replace (delete P.hL, P.hR, P.aL, P.aR, P.sit).
+x,z body centre on the floor plan. y extra height of the feet (0 floor, 0.65 a boat deck). dy hip offset
+(-0.25 crouch to 0.25). yaw body facing (-3.14..3.14). lean chest pitch forward (-0.15 back to 0.55 in).
+pitch whole-body pitch (-1.6 back-lying to 1.6 front-lying; fall/dive). hp head pitch (+0.65 down to -0.45 up).
+hy head yaw rel chest (-1.2..1.2). hr head roll (-0.4..0.4). tw chest twist (-0.65..0.65). hipYaw (-0.3..0.3).
+hipP hip pitch rad. roll hip roll (-0.2..0.2). side chest roll (-0.25..0.25). sx hip sideways shift metres
+(-0.1..0.1). squash (0..0.08). hipY hip height override metres (omit normally). neck added neck metres
+(-0.02..0.03). jut head forward metres (0..0.05). shrug shoulders up (0..1.3, -0.3 slumped). breath 0..1.
+still 1 = held still (no breath or hair drift; set on posed people and on everyone not acting). gaze:false =
+the deed owns the head, no automatic gaze. frozen true only with a freeze deed. blink 0 open to 1 shut (a
+number overrides natural blinking; blink:0 keeps eyes open). shut 0..1 lids. eyes = [x,y,z] world point or
+'handL'/'handR', eyesK 0..1 strength. shake = [amount, side]. kickL/kickR leg kick rad.
+face = a name calm deadpan happy laugh grin surprised scared sad cry angry sly proud tired stunned wide doubt
+squint effort blink shut, or an object: apL/apR aperture 0..1.56, sqL/sqR 0..1, bi/bo brow ends metres, px/py
+pupils, pr size, w mouth half-width metres, c corner up, s one-sided, o open 0..0.7, t teeth, my/ch/tear/sweat.
+Prefer a name; a speaking mouth is laid over a string face for you.
+FEET fL/fR = {p:[ball x,y,z world metres], yaw facing rad, pitch heel rad (-0.75 tiptoe to 1.25 swinging foot),
+toe rad (0 flat, 1 tiptoe, -0.4 heel dig)}. y is never below 0.
+ARMS aL/aR = {sw swing rad (0 hanging, 2.9 overhead, -0.9 back), out away rad (0.05 hanging to 1.35 side),
+el elbow bend rad (0.34 hanging, 1.9 straight ahead), hint elbow-pole direction, palm palm-normal direction,
+wr wrist twist rad}. HANDS hL/hR = [{w 0..1 weight (use 1), p hand point, rel, dir, nor, pole, max}]: p is
+world metres, or rel:'hip'|'chest'|'head' metres in that frame; dir fingers direction, nor palm normal, pole
+elbow hint (unit-ish [x,y,z]); max:1 stretches to far points. GRIP gL/gR = {curl:[thumb,index,middle,ring,
+little] rad (0 open flat, grip about [0.75,0.95,1,1.05,1.1], pinch [0.62,0.72,0.85,1.15,1.25], point
+[0.85,0.02,1.35,1.45,1.5], fist [0.9,1.45,1.5,1.5,1.5]), spread rad (0.02 grip to 0.22 open)}.
+SIT = {h: seat-top metres, k: 0..1} (1 seated, hip at h). HELD thing grips: keys, suitcase, briefcase hang at
+the top below the fist; cup stands upright beside the fist; plate lies under the palm; a stick lies along the
+thumb; a phone glass faces the holder; a card faces the viewer. Let the drawer hang it with hand:[id,side],
+or put your own thing root at the hand point and close the fingers round it. The hand point and the thing
+grip point must coincide within about 0.08 m, unless the thing is shown to us: then
+it sits in front of the palm along dir, fingers flat under it, at least 0.14 m across, and a raised wrist
+stops at chest height (1.05 to 1.2 m), never at the mouth.
+SIT/FALL/JUMP/CARRIED. Sit: sit={h,k:seg in}, hips back/down onto the seat, feet flat 0.35 to 0.45 m in front
+of the seat centre, hands rel:'hip' on the thighs. Fall: deed fall, or pitch near +-1.45, dy hip to 0.12*k,
+feet trailing, arms out, one landing ring.
+Jump: crouch dy -0.2, both feet rise together on a parabola (peak 0.5 m at most), land crouched.
+Carried: c.carry his pose to the carrier chest with y at carry height, sit or dangling feet (pitch/toe 0.5),
+carrier hands on his sides, each within 0.6 m of its shoulder.
+A NEW SIMPLE THING. daykit kit(k=>{k.box(w,h,d,col,x,y,z,o); k.cyl(r0,r1,h,col,x,y,z,o);
+k.ball(rx,ry,rz,col,x,y,z,o); k.lathe([[radius,y]...],col,x,y,z,o); k.rod([x,y,z],[x,y,z],r,col,o);
+k.shape(pts2d,depth,col,x,y,z,o)},o) returns {root}; options sh/rx/ry/rz/s/s2/line/solid/cast. daykit sign(
+w,h,textOrPainter,bg,fg) is a flat readable sign; wordsign(w,h,bg,fg) takes set(text) from c.words. rope({r,
+col,sh}) from rope.js takes set([points]) with the same point count every frame. pets(list,seed), mob({at,
+seed,tops}), car(i) and carNear(i) from daykit for animals, crowds and near cars.
+CAMERA AND TIMING. camera {p,look,fov}: fov vertical degrees, stay 24 to 50. Visible height at the subject
+is 2*distance*tan(fov/2): whole body needs about 2.2*k metres, a face moment at most 1.2*k so the head is
+large. Put the camera in front at eye height (1.45*k to 1.6*k; look y about 1.25*k for waist), inside the room
+box (never through side wall, back wall or ceiling; only the open front may be passed), head, both eyes and any
+acting hand inside the 16:9 frame with the top margin kept; nobody's eyes are ever cut. Timing on k: wind up
+0.12 to 0.3 s ('back' or 'in'), the one act fast on the word (its t0 in c.says) in 0.25 to 0.5 s, then settle
+with ring(t,hit) dying away to a held pose. One clear act readable in half a second: one dominant hand, head
+or body travels at least 0.15 m in that window; everyone else still:1, gaze:false.
+
+THE TEN COMMONEST FAULTS
+1. Hands in empty air. Cure: put the hand point on the thing grip (or hand:[id,side]) and close the fingers.
+2. Feet through the floor. Cure: keep every foot y at 0 or more, on the floor, a seat edge or a deck.
+3. A body through furniture. Cure: keep the body centre out of desks, benches and walls; step or lean round.
+4. A person left standing at the wrong place because unseen() was not called. Cure: call unseen(c,people) last.
+5. A camera inside a wall. Cure: keep p inside the room box given in the brief, on the open-front side only.
+6. Arms longer than 0.7 m. Cure: no hand point over 0.72 m from its shoulder; lean in or take a step instead.
+7. Everything moving at once. Cure: one act; set still:1 and gaze:false on everyone and every limb not acting.
+8. Nothing moving. Cure: give one hand, head or the body a clear travel of at least 0.15 m on the word.
+9. A thing without a name in the stage. Cure: use a stage name (keys not key, cup not mug) or make() plus a
+   things entry for a new thing.
+10. Using time from outside c.t. Cure: use only c.t, c.rowAt and c.says; the same second must give the same
+   answer in any order, with nothing kept from the call before.
+
+Write the smallest file that shows the must-seen act.
