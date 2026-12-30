@@ -456,6 +456,7 @@ def piece_full(l, shot):
 
 def _flies(l):
     """Does this standing being cross the picture itself: from and to, two different places?"""
+    if isinstance(l, dict) and "face" in l and "alive" not in l and on() and _pb_fill(): return False      # RULES 69: a close-up is head and shoulders cut below: it never flies through the picture as a bust, it fills it; the camera moves
     a, b = _spot(l.get("from")), _spot(l.get("to"))
     return bool(a and b and abs(a[0] - b[0]) + abs(a[1] - b[1]) > .02)
 
@@ -2327,7 +2328,7 @@ shot_clock_faults = clock_shot_faults
 
 
 def _clock_system(sheets_list, notes=None):
-    return (shots_system(sheets_list, notes) + "\nSTEP: THE CLOCK. Every shot names the lines it covers, \"lines\": [their numbers], and its own \"t0\" and \"t1\" in film seconds; the times in when, at, t0 and t1 of a LAYER count from the start of its shot (or its cut). Each line has t0 and t1 from the voices. A shot covers one line, a part of a line of 2.4 s or more, or two neighbouring lines that are each under 3.5 s, never more; a line over 7 s is always split. "
+    return (shots_system(sheets_list, notes) + "\nSTEP: THE CLOCK. Every shot names the lines it covers, \"lines\": [their numbers], and its own \"t0\" and \"t1\" in film seconds; the times in when, at, t0 and t1 of a LAYER count from the start of its shot (or its cut). Each line has t0 and t1 from the voices; where the next line starts half a second or more after a t1, the voice is silent for the DEED: its blow (piece hit and its loudest sound) lands right at that t1, and the picture acts on until the next line. A shot covers one line, a part of a line of 2.4 s or more, or two neighbouring lines that are each under 3.5 s, never more; a line over 7 s is always split. "
             "Shots cover the film's time from its first second to the last line's end without a gap, in order, to the picture. The shot after an order spoken aloud begins with a short held breath "
             "(\"held\": 0.3 to 0.5 on that next shot; for twice that time it takes no cut, no pose change and no hit: the picture stands and then catches up). A shot shows what its lines say or leave unsaid, never a third thing (whoever the line speaks of is none: your, yourself = you). A shot of dread, fear, shock, rage or grief takes no field whose text says calm, smiling, relaxed, cheerful or cute. A strike, climax or moment line gets poses from a move sheet or a figure sheet. "
             "Shots are numbered in order from the first number given; secs is t1 less t0; every line is covered, by only the lines given here. "
@@ -2624,6 +2625,32 @@ def _from_acting(shots_list, notes):
     return shots_list
 
 
+SILENCE_S = 0.45      # from so long a silence on, the voice has stepped back for a deed
+def into_silence(shots_list, times):
+    """RULES 74: the blow of a shot lands in the silence its line leaves for it: under a word no blow is ever large. times = [(t0, t1)] of the lines."""
+    ends = [(b, times[i + 1][0]) for i, (_a, b) in enumerate(times[:-1]) if times[i + 1][0] - b >= SILENCE_S]
+    for s in shots_list or []:
+        if not isinstance(s, dict) or not isinstance(s.get("t0"), (int, float)) or not isinstance(s.get("t1"), (int, float)): continue
+        gap = next((e for e, n in ends if s["t0"] <= e and e + .1 < s["t1"]), None)
+        if gap is None: continue
+        at, a = gap + .03, s["t0"]
+        for q in s.get("cuts") or [s]:
+            b = a + float(q.get("secs") or 0) if s.get("cuts") else s["t1"]
+            hit = next((l for l in q.get("layers") or [] if isinstance(l, dict) and l.get("piece") == "hit"), None)
+            if hit is None and a <= at < b and q.get("camera") == "punch":      # the camera is struck by its sound: that lands in the silence
+                own = [h for h in s.get("hits") or [] if isinstance(h, dict) and isinstance(h.get("t"), (int, float)) and a <= h["t"] < b]
+                if own: min(own, key=lambda h: abs(h["t"] - at))["t"] = round(at, 3)
+                break
+            if hit is not None and a <= at < b:
+                was = a + float(hit.get("t0") or 0); hit["t0"] = round(at - a, 3)
+                if hit.get("t1") is not None: hit["t1"] = round(max(at - a + .1, float(hit["t1"]) + at - was), 3)
+                near = [h for h in s.get("hits") or [] if isinstance(h, dict) and isinstance(h.get("t"), (int, float)) and abs(h["t"] - was) <= .5]
+                if near: min(near, key=lambda h: abs(h["t"] - was))["t"] = round(at, 3)
+                break
+            a = b
+    return shots_list
+
+
 def shots(paper, sheets_list, purse=None, ask=None, book=None, clock=None, notes=None, answers=None, only=None, stands=None, told=()):
     """One painted shot for each shot of a finished script, asked once of the shot writer's model under the film's purse and stop; broken shots go back in one mend round naming each shot, and a shot still wrong becomes the safe one (its place, its being alive, slow push, light) - the film never stops for a shot. With the clock after the voices (clock_of's clock, as the third argument or clock=): shots over the film's time, one line, part of a long line or two short ones a shot, asked in parts of 40 lines. Off: nothing is asked and the list is empty."""
     if not on(): return []
@@ -2631,7 +2658,9 @@ def shots(paper, sheets_list, purse=None, ask=None, book=None, clock=None, notes
         clock, purse = purse, None
         if book is not None and callable(book) and ask is not None and not callable(ask): purse, ask, book = ask, book, None   # the clock stood in the purse's place: the rest stood one place on
         elif ask is not None and not callable(ask): purse, ask = ask, None
-    if clock is not None: return _from_acting(_shots_clock(paper, sheets_list, clock, purse, ask, book, notes, answers, only, stands), notes)
+    if clock is not None:
+        made = _from_acting(_shots_clock(paper, sheets_list, clock, purse, ask, book, notes, answers, only, stands), notes); T = _line_times(_paper_shots(paper), clock)
+        return into_silence(made, [tuple(t[:2]) for t in (T.values() if isinstance(T, dict) else T)])
     rows = _paper_shots(paper); purse = _purse(purse); ask = ask or CW._door
     system = shots_system(sheets_list, notes) + DIR.planner_note(rows); prompt = "THE SCRIPT SHOTS\n" + json.dumps(rows) + "\nTHE SHEETS\n" + json.dumps(sheets_list or []) + _misfit_note()
     money = _PaintPurse(purse)
@@ -3169,6 +3198,9 @@ def _make_cam(v, word, secs, start0=None, hits=None, w=1920, h=1080):
             return max(vals) if vals else 1.0
         return {"word": word, "keys": [_ckey(t, .5, .5, val(t), 0.0, "lin") for t in sorted(ts)]}
     if word == "follow":
+        L_ = [l for l in v.get("layers") or [] if isinstance(l, dict)]
+        if any("face" in l for l in L_) and not any("stride" in l or "poses" in l or ("alive" in l or "thing" in l) and _spot(l.get("to")) for l in L_) and not any("face" in l and _flies(l) for l in L_):      # RULES 71: a close-up fills the picture and goes nowhere: a camera that went on along its old way left the eyes; it comes closer to them and tips a little, and that is the fall
+            return {"word": word, "keys": [_ckey(0.0, .5, .44, 1.08, 0.0, "in"), _ckey(secs, .5, .42, 1.2, 2.5, "lin")]}
         pts = _follow_path(v, secs)
         if not pts: raise ValueError("follow needs something travelling in this shot")
         xs, ys = [p[1] for p in pts], [p[2] for p in pts]
@@ -3725,7 +3757,7 @@ def plan(shot, files, sheets_list=None):
             t0 = max(0.0, min(go[0], secs - .2)); t1 = max(t0 + .2, min(go[1], secs))      # a time out of the shot is brought into it: never a safe shot for a number
             end = str(l.get("end") or "") if str(l.get("end") or "") in ("hit", "stay", "at us") else "hit"
             layers.append(make_force(l, sid, pts, [round(t0, 3), round(t1, 3)], end, bool(l.get("say", False))))
-        elif l.get("piece") == "dust" and on() and any(isinstance(x, dict) and any(k in x for k in ("alive", "poses", "face")) for x in asked): pass      # RULES 67: a being's own feet throw their dust where they strike (paintseat); a second cloud at a guessed height lay over an arm, or beside a runner in the air
+        elif l.get("piece") == "dust" and on() and any(isinstance(x, dict) and any(k in x for k in ("alive", "poses", "face", "place")) for x in asked): pass      # RULES 67, 69 (in a painted place too: grey puffs hung over a stair with nobody there): a being's own feet throw their dust where they strike (paintseat); a second cloud at a guessed height lay over an arm, or beside a runner in the air
         elif l.get("piece") in ("dust", "ground") and _is_moment_view(shot, _moment_fields(sheets_list)): pass      # RULES 62: its ground is painted, nobody knows where: the puffs lay over belts and faces
         elif "piece" in l:
             long = bool(sheets_list) and l["piece"] in FORCE_LONG_PIECES and _piece_duration_secs(l, float(shot.get("secs") or 3.0)) > .5

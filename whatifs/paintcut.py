@@ -795,7 +795,7 @@ def _transform(P0, shot, fields, folder):
                 f = t[3] / max(1, info["head_w"])
                 if d["kind"] == "face" and i == prim and info["bbox"][3] >= .9 * info["h"]:      # a close-up ends below the frame, never as a bust that floats: larger, and at most a little lower
                     for eye in (t[2], .36 * H, .40 * H, .44 * H):
-                        need = (1.02 * H - eye) / max(1, info["bbox"][3] - d["eyes_share"][1])
+                        need = (1.08 * H - eye) / max(1, info["bbox"][3] - d["eyes_share"][1])      # 8 of 100 below: the camera's own drift showed a strip under the chest
                         if need * info["head_w"] <= .8 * W: break
                     f = max(f, need); t = (t[0], t[1], eye, t[3])
             else:
@@ -1390,13 +1390,21 @@ def _apart(P0, shot, fields, folder, ranks):
     ways = [d for d in descs if d["kind"] == "thing" and d["pic"] and isinstance(d["plan"].get("path"), list)]
     L_, R_, TOP, MID, BOT = KEEP_L + 14, KEEP_R - 14, 100, 780 if ways else 900, 1500
     LOW = MID + 280 if ways else MID + 40      # what travels has a band of its own between them, so it covers nobody and nobody covers it
-    if len(members) == 1: regions = [(L_, TOP, R_, MID if ways else BOT)]
+    bust = beings[0] if len(beings) == 1 and beings[0]["kind"] == "face" and beings[0]["info"]["bbox"][3] >= .9 * beings[0]["info"]["h"] and (things or ways) and not (things and ways) else None
+    if bust is not None: MID, LOW = TOP - 20, int(.46 * H)      # RULES 70: a close-up that ends at the chest stands on the picture's lower edge, what it looks at is above it: laid into the upper half it hung in the air
+    if bust is not None: members = things
+    if bust is not None: regions = [(L_ + k * (R_ - L_) / max(1, len(things)), TOP, L_ + (k + 1) * (R_ - L_) / max(1, len(things)) - 12, LOW - 20) for k in range(len(things))]
+    elif len(members) == 1: regions = [(L_, TOP, R_, MID if ways else BOT)]
     else:
         n = len(members) - 1; w = (R_ - L_ - 24 * (n - 1)) / n
         regions = [(L_, TOP, R_, MID)] + [(L_ + k * (w + 24), LOW, L_ + k * (w + 24) + w, BOT) for k in range(n)]
     P["cam"] = {"push": [1.0, 1.0]}; top_h = None
-    for d, (x0, y0, x1, y1) in zip(members, regions):
-        tall = _fit(d, x0, y0, x1, y1, top_h)
+    if bust is not None:
+        b0, b1 = bust["info"]["bbox"][1], bust["info"]["bbox"][3]; f = (1.08 * H - LOW) / max(1, b1 - b0)
+        _living_set(bust["plan"], bust, (W / 2, LOW + (bust["eyes_share"][1] - b0) * f), f, [.5, .5], 1.0); members = members + [bust]; regions = regions + [None]
+    for d, region in zip(members, regions):
+        if region is None: continue
+        tall = _fit(d, *region, top_h if bust is None else None)
         if tall is None: continue
         if top_h is None: top_h = .75 * tall      # the small one stays the smaller
     for d in descs:
@@ -1407,8 +1415,9 @@ def _apart(P0, shot, fields, folder, ranks):
             a0, b0, a1, b1 = d["info"]["bbox"]
             for k in L["path"]:
                 size = min(k[3], .3 * W * d["info"]["h"] / max(1, a1 - a0) / H, 230 * d["info"]["h"] / max(1, b1 - b0) / H)
+                if bust is not None: size = min(.72 * W * d["info"]["h"] / max(1, a1 - a0) / H, .34 * d["info"]["h"] / max(1, b1 - b0))      # above a close-up the thing is the deed: as large as its half takes it
                 hw, hh = (a1 - a0) * size * H / d["info"]["h"] / 2, (b1 - b0) * size * H / d["info"]["h"] / 2
-                k[1], k[2], k[3] = _clamp(k[1] * W, L_ + hw, R_ - hw) / W, _clamp(k[2] * H, MID + 20 + hh, LOW - 10 - hh) / H, size
+                k[1], k[2], k[3] = _clamp(k[1] * W, L_ + hw, R_ - hw) / W, (min(k[2] * H, LOW - 10 - hh) if bust is not None else _clamp(k[2] * H, MID + 20 + hh, LOW - 10 - hh)) / H, size
         if d["kind"] == "force" and isinstance(L.get("path"), list) and L["path"]:
             L["path"][-1][0] = _clamp(L["path"][-1][0], KEEP_L / W, KEEP_R / W); L["path"][-1][1] = _clamp(L["path"][-1][1], 0, KEEP_FOOT / H)
     # the top one is drawn first: the small one stands in front of whatever of the big one reaches down

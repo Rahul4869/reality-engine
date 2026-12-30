@@ -1912,6 +1912,40 @@ def _hits_of_shot(shot, plan):
     return None
 
 
+HUGE = re.compile(r"\b(giants?|titans?|colossus|gods?|goddess|ships?|liners?|whales?|dragons?|towers?|mountains?|trains?|castles?|bridges?|enormous|gigantic|colossal|moon|planets?)\b", re.I)
+def huge(script, v=None):
+    """[(from, to)] of the shots that show something huge, by the names of their pictures and what their lines say is seen: there a small thing's creak is a joke nobody meant."""
+    shots = ((script or {}).get("painted") or {}).get("shots") or []; times = shot_times(script, v); L = (script or {}).get("lines") or []; out = []
+    for s, (a, b) in zip(shots, times):
+        if not isinstance(s, dict): continue
+        names = [str(l.get(k) or "") for q in [s] + list(s.get("cuts") or []) for l in q.get("layers") or [] if isinstance(l, dict) for k in ("place", "alive", "thing", "face")]
+        seen = [str(L[n - 1].get("seen") or "") for n in s.get("lines") or [] if isinstance(n, int) and 0 < n <= len(L) and isinstance(L[n - 1], dict)]
+        if HUGE.search(" ".join(names).replace("_", " ") + " " + " ".join(seen)): out.append((a, b))
+    return out
+
+
+def strikes(script, v=None):
+    """The film's seconds at which a picture itself strikes: every "hit" laid over a shot, in its own view; and the first sound of a view whose camera is struck (punch)."""
+    painted = (script or {}).get("painted") or {}; shots = painted.get("shots") or []; times = shot_times(script, v); out = []
+    for i, s in enumerate(shots):
+        if not isinstance(s, dict) or i >= len(times): continue
+        a, b = times[i]; at = a
+        for q in s.get("cuts") or [s]:
+            for l in q.get("layers") or []:
+                if isinstance(l, dict) and l.get("piece") == "hit":
+                    try: t = at + float(l.get("t0") or 0)
+                    except (TypeError, ValueError): continue
+                    if a <= t < b: out.append(round(t, 3))
+            try: z = at + float(q.get("secs") or b - a)
+            except (TypeError, ValueError): z = b
+            if q.get("camera") == "punch" and not any(at <= t < z for t in out):
+                own = [h["t"] for h in s.get("hits") or [] if isinstance(h, dict) and isinstance(h.get("t"), (int, float)) and at <= h["t"] < z]
+                if own: out.append(round(min(own), 3))
+            try: at += float(q.get("secs") or 0)
+            except (TypeError, ValueError): pass
+    return sorted(set(out))
+
+
 def hits(script, v=None):
     """The shots' hits in the film's seconds, [[seconds, sound]] sorted: a clock hit stands in the film's seconds under "t" with "what" and is never moved again; an older hit (a second, or "at" with "sound") stands in its shot. A hit outside its shot is dropped with a log line. Where a shot gives no hits, its first covered line's row sound lands on its hit frame (where the stage's deeds went)."""
     painted = (script or {}).get("painted") or {}

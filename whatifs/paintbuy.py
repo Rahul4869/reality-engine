@@ -15,6 +15,7 @@ STYLE_SENTENCE = ("The FIRST attached picture is the drawing style and nothing e
                   "Take over only how it is drawn: not its people, not their clothes, not its things, not its poses.")
 INDEX = "painted_index.json"             # in a film's sheet folder: which sheet of which being was bought first, and its cut fields
 EDGES_MIN, GROUND_MIN, GROUND_MAX, BODY_MIN = 0.97, 0.25, 0.92, 0.85
+FACES_GROUND_MIN = 0.06      # RULES 68 (30 Dec 2026): a close-up is ordered to fill its field, so little ground is no fault of it; one good sheet of four faces had 13 percent in one field and was refused whole
 SHEET_INSET = 4                            # RULES 8: every field of a sheet is cut so many pixels inside its borders
 CLOSE_LINE = 2                             # RULES 8: the close force field is measured on the 3rd pixel line from its border
 WIDE_MIN = 1920                          # a non-figure field narrower than this is enlarged (storylarge), as a skin is
@@ -435,11 +436,13 @@ def _checks(rgb, name, kind, ground):
     mask = _ground_mask(rgb, ground); share = float(mask.mean())
     edges = [float(mask[0].mean()), float(mask[-1].mean()), float(mask[:, 0].mean()), float(mask[:, -1].mean())]
     info.update(ground_share=round(share, 4), edge_min=round(min(edges), 4))
-    if kind == "faces" and _faces_fill():      # a close-up fills its field: the shoulders run out below, hair and shoulders may touch the other sides, half a head may not
-        if min(edges[0], edges[2], edges[3]) < 0.5: faults.append(f"the figure in field '{name}' crosses its field edge and touches the border.")
+    close_up = kind == "faces" and _faces_fill()
+    if close_up:      # a close-up fills its field: the shoulders run out below and at the sides, hair may touch the top, half a head may not
+        up = max(1, int(0.6 * h))      # RULES 68: beside the head, not beside the shoulders: a coat, a hand, a rope low at the side refused a good sheet (30 Dec 2026)
+        if min(edges[0], float(mask[:up, 0].mean()), float(mask[:up, -1].mean())) < 0.5: faults.append(f"the figure in field '{name}' crosses its field edge and touches the border.")
     elif min(edges) < EDGES_MIN:
         faults.append(f"the figure in field '{name}' crosses its field edge and touches the border.")
-    if share < GROUND_MIN or share > GROUND_MAX:
+    if share < (FACES_GROUND_MIN if close_up else GROUND_MIN) or share > GROUND_MAX:
         faults.append(f"the ground in field '{name}' covers the wrong share of the field, so nothing can be cut cleanly from it.")
     non = ~mask; total = int(non.sum())
     if total == 0:
@@ -475,6 +478,20 @@ def _enlarge(path, ep="", do=True):
         log(f"a painted field stays as fine as it was cut ({scrub(e)[:100]})", "WARN", ep); return path
 
 
+def _breath(rgba, bgr, ground):
+    """RULES 69: breath, steam and mist are painted as white one can see through, so the ground shines in them: a green cloud before a mouth. Where a thick patch is white mixed with the ground, it becomes white again, as clear as it was painted."""
+    import cv2
+    import numpy as np
+    b, g, r = [bgr[..., i].astype(np.int16) for i in range(3)]
+    own, other = (g, (np.minimum(r, b), np.maximum(r, b))) if ground == "green" else (np.minimum(r, b), (g, g))
+    m = (own > 200) & (other[0] > 40) & (own - other[1] > 25) & ((np.abs(r - b) < 45) if ground == "green" else (np.abs(r - b) < 45))
+    k = max(3, int(.008 * bgr.shape[0]) | 1); core = cv2.morphologyEx(np.uint8(m), cv2.MORPH_OPEN, np.ones((k, k), np.uint8))
+    if not core.any(): return rgba
+    m &= cv2.dilate(core, np.ones((2 * k + 1, 2 * k + 1), np.uint8)) > 0
+    rgba[m, 3] = np.clip(other[0][m] / 245.0, 0, 1) * 255; rgba[m, :3] = (238, 243, 248)
+    return rgba
+
+
 def _keyed(raw, ground, kind, out, ep="", name=""):
     """The field with its ground out (cutout.matte: soft edge, no shine of the ground on the rim) as a
     PNG with alpha; a place (or a field on no ground, or a force's close field) is written whole with its alpha full."""
@@ -486,7 +503,9 @@ def _keyed(raw, ground, kind, out, ep="", name=""):
             im = cv2.imread(raw)
             if im is not None:
                 bgra = CUT.matte(im, ground)
-                rgba = bgra[:, :, [2, 1, 0, 3]]
+                rgba = bgra[:, :, [2, 1, 0, 3]].copy()
+                try: rgba = _breath(rgba, im, ground)
+                except Exception as e: log(f"the breath in a painted field stays as it was keyed ({scrub(e)[:100]})", "WARN", ep)
                 import numpy as np
                 Image.fromarray(np.clip(rgba, 0, 255).astype("uint8"), "RGBA").save(out, "PNG"); return out
         except Exception as e:
@@ -561,6 +580,32 @@ def _straight_ends(rgb, ground, xs, ys):
                 ends = near & (~far if 2 < at < n - 3 else True)
                 if int(ends.sum()) >= max(8, int(0.012 * m.shape[0])): out.append((axis, at / n, side, ends))
     return out
+
+
+def _crown(path, cols):
+    """RULES 69: hair that runs out of the top of a close-up's field ends in a drawn curve with its ink line, not in a straight cut: in the upright film the head has air above it and the cut showed. cols = where the body touches the top."""
+    import cv2
+    import numpy as np
+    from PIL import Image
+    with Image.open(path) as im: a = np.array(im.convert("RGBA")).astype(np.float32)
+    h, w = a.shape[:2]; on_top = cv2.resize(np.asarray(cols, np.float32)[None, :], (w, 1), interpolation=cv2.INTER_NEAREST)[0] > .5
+    edge = np.flatnonzero(np.diff(np.concatenate([[0], on_top.astype(np.int8), [0]]))); line = max(2.0, .008 * h); yy = np.arange(h, dtype=np.float32)[:, None]; xx = np.arange(w, dtype=np.float32) + .5; d = np.zeros(w, np.float32)
+    solid = a[..., 3] > 128; own = np.where(solid.any(0), solid.argmax(0), h).astype(np.float32)      # where the drawing itself begins, column by column
+    for x0, x1 in zip(edge[::2], edge[1::2]):
+        half = (x1 - x0) / 2
+        if half < 2: continue
+        reach = max(half, .22 * w); u = np.abs(xx - (x0 + x1) / 2) / reach; bow = 1 + np.minimum(.07 * h * u * u, .3 * h)      # over the crown a bow; beside it the bow goes on down until it meets the drawing's own edge: no post, no spike, no straight side
+        rng = np.random.default_rng(7); x = x0 - w; locks = np.zeros(w, np.float32); joint = float(rng.uniform(.4, 1.0))
+        while x < x1 + w:      # the edge of hair is made of a few broad soft locks, not of one smooth line (a cap)
+            wide = float(rng.uniform(.07, .15)) * w; k = np.clip((xx - x) / wide, 0, 1); then = float(rng.uniform(.4, 1.0)); locks = np.where((xx >= x) & (xx < x + wide), (joint + (then - joint) * k) * .028 * h * (1 - np.sin(np.pi * k)), locks); x += wide; joint = then      # one height where two locks meet: two made a square step in the ink line
+        whole = bow + locks; free = own >= whole; lo, hi = int(x0), int(np.ceil(x1))
+        while lo > 0 and not free[lo - 1]: lo -= 1
+        while hi < w and not free[hi]: hi += 1
+        d[lo:hi] = np.maximum(d[lo:hi], whole[lo:hi])
+    d = d[None, :]
+    ink = np.clip((d + line - yy) / 1.5, 0, 1) * (a[..., 3] > 0) * (d > 0); a[..., :3] = a[..., :3] * (1 - ink[..., None]) + np.array([30, 20, 18], np.float32) * ink[..., None]
+    a[..., 3] *= np.where(d > 0, np.clip((yy - d) / 1.5 + .5, 0, 1), 1)
+    Image.fromarray(np.clip(a, 0, 255).astype("uint8"), "RGBA").save(path, "PNG")
 
 
 def _soften(path, ends, wide=0.05):
@@ -673,6 +718,11 @@ def cut(pic, sheet=None, out_dir=None, fid="", last=False):
     for (name, _box, raw, faults, info), enlarge in zip(staged, do):
         _enlarge(raw, ep, do=enlarge)
         final = os.path.join(folder, field_name(ep, sid, name)); _keyed(raw, ground, kind, final, ep, name)
+        if kind == "faces" and _faces_fill() and info.get("_ends"):
+            tops = [e for e in info["_ends"] if e[0] == "y" and e[1] <= .02 and e[2] > 0]; info["_ends"] = [e for e in info["_ends"] if not any(e is t for t in tops)]
+            try:
+                for t in tops: _crown(final, t[3])
+            except Exception as e: log(f"the hair of a close-up stays as it was cut ({scrub(e)[:100]})", "WARN", ep)
         try: kind == "force" or _soften(final, info.get("_ends"), 0.10 if kind == "things" else 0.05)
         except Exception as e: log(f"a straight end stays as it was cut ({scrub(e)[:100]})", "WARN", ep)
         try: os.remove(raw)
@@ -1109,6 +1159,13 @@ def sheet_ready(fid, sheet, wd=None, buy=None, pays=None, look=None, vision=None
             again = cut(one, sheet, os.path.join(folder, "fields_first"), fid=ep, last=True) if one else None      # looked at aside: a first painting that fails again leaves the second's cut fields alone
             if again and not again["faults"]:
                 shutil.copy(one, path); last = cut(path, sheet, os.path.join(folder, "fields"), fid=ep, last=True); log(f"painted sheet {sid}: the first painting is taken, the second was worse", "INFO", ep)
+        if last["faults"] and attempt > 0 and kind not in ("force", "move") and layout != "six":      # RULES 68: after the second painting the fields that can be cut are used: one bad field never costs the whole paid sheet
+            good = [f for f in last["fields"] if f.get("ok")]
+            if len(good) >= 2:
+                gone = {str(f.get("name")) for f in last["fields"] if not f.get("ok")}
+                log(f"painted sheet {sid}: {len(gone)} of its pictures cannot be cut and are left out ({str(last['faults'][0])[:160]})", "WARN", ep)
+                last["fields"], last["faults"] = good, []
+                if isinstance(sheet.get("fields"), list): sheet["fields"][:] = [f for f in sheet["fields"] if not (isinstance(f, dict) and str(f.get("name")) in gone)]
         if last["faults"]:
             fault = last["faults"][0]
             if attempt == 0:

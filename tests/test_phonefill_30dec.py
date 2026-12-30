@@ -104,7 +104,7 @@ def test_no_place_is_a_sky_or_a_sky_and_its_sea_and_dust_stays_off_a_moment(tmp_
     names = lambda s: [L["piece"] for L in PP._open_air(s)]
     assert names({"layers": [{"thing": "ship_at_speed"}]}) == ["sky", "sea"] and names({"layers": [{"thing": "red_hat"}]}) == ["sky"]
     P = _view(tmp_path, {"moment": True}, layers=[{"place": "m"}, {"piece": "dust", "at": [.5, .8], "t0": .2}]); assert not any(L.get("piece") == "dust" for L in P["layers"])
-    P = _view(tmp_path, {}, layers=[{"place": "m"}, {"piece": "dust", "at": [.5, .8], "t0": .2}]); assert any(L.get("piece") == "dust" for L in P["layers"])
+    P = _view(tmp_path, {}, layers=[{"place": "m"}, {"piece": "dust", "at": [.5, .8], "t0": .2}]); assert any(L.get("piece") == "dust" for L in P["layers"])      # PAINTED_ON is off here: as before; on = the test below
 
 
 def test_another_view_of_a_place_only_for_a_real_gain(tmp_path):
@@ -181,4 +181,4 @@ def test_a_being_has_no_second_dust_at_a_guessed_height(tmp_path, setting):
     setting("PAINTED_ON", "TRUE"); pic = _wide_pic(tmp_path); files = {"m": {"pic": pic, "ground": "none"}, "b": {"pic": pic, "ground": "none"}}
     sheets = [{"id": "s", "kind": "place", "fields": [{"name": "m"}], "ground": "none"}, {"id": "f", "kind": "figure", "of": "Bron", "fields": [{"name": "b"}], "ground": "none"}]
     dust = lambda layers: [L for L in PP.plan({"n": 1, "secs": 2.0, "t0": 0.0, "camera": "still", "layers": layers}, files, sheets)["layers"] if L.get("piece") == "dust"]
-    piece = {"piece": "dust", "at": [.5, .85], "t0": .2}; assert dust([{"place": "m"}, piece]) and not dust([{"place": "m"}, {"alive": "b", "size": "large", "at": "centre"}, piece])
+    piece = {"piece": "dust", "at": [.5, .85], "t0": .2}; assert dust([piece]) and not dust([{"place": "m"}, piece]) and not dust([{"place": "m"}, {"alive": "b", "size": "large", "at": "centre"}, piece])

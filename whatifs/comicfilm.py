@@ -1260,6 +1260,13 @@ def music(mood, n, name):
     y = SS.piece(mood, n, name)
     return y if y is not None else SS.tune(mood, n, SS._rng(name, "comic"))
 
+def _voice_gaps(clock, total, least=0.45):
+    """[(from, to)] where the voice is silent for so long: between two lines, and after the last."""
+    from whatifs import comicwrite as CW
+    try: T = CW.times(clock)[0]
+    except Exception: return []
+    return [(T[i][1], n) for i in range(len(T)) if (n := T[i + 1][0] if i + 1 < len(T) else total) - T[i][1] >= least]
+
 def bed(script, clock, total, fid, path, rate):
     """The music under the whole film and each row's recording on the frame its shot begins (storysound's own recordings): written at `rate`. Returns [[seconds, name]] of the sounds laid."""
     import numpy as np, soundfile as sf
@@ -1300,6 +1307,9 @@ def bed(script, clock, total, fid, path, rate):
                 SO.LAST["blows"].append({"t": round(t, 3), "name": eff, "deep": False, "pitch": 0, "under": SO.LIFT_ROW_DB, "gain": h["gain"], "x": None, "build": False})
                 laid.append([round(t, 2), eff])
             plan.append({"t": round(t, 3), "name": eff, "whence": "hit", "gain": SOUND_PEAK * h["gain"]})
+        SO.sized(SO.LAST["blows"], PF2.huge(script, {"clock": clock, "seconds": total}))
+        great = SO.great_blows(PF2.strikes(script, {"clock": clock, "seconds": total}), SO.LAST["blows"], _voice_gaps(clock, total))      # RULES 73: the picture strikes, and the sound is as large as what is hit
+        if great: y = y * SO.before(great, len(y), SS._SR)
         y = y + np.asarray(room_wave, dtype=np.float64)[:n]
         marks = SO._power_orders(script, clock) if SO._mark_on() else []
         pz = SO.power_sound(SS._SR) if marks else None

@@ -1,14 +1,16 @@
 """THE BREATH (T1, 29 Dec 2026): a passage is one take and is laid as one piece, only its silence is touched, and the shots take their length from it. See docs/CURRENT/SYSTEM.md."""
 # The owner heard the finished film: "sentences stitched", no story teller. A passage = the lines of one speaker that follow each other. The narrator's passage is one request of at most LETTERS letters
-# (never cut inside); it goes out with ONE mark and keeps the pauses and breaths of the recording: a pause over PAUSE_OVER_S becomes PAUSE_S, one longer pause stays where the telling marks a stop.
+# (never cut inside); it goes out with ONE mark at its head and the turns of his feeling inside (RULES 72), and keeps the pauses and breaths of the recording: a pause over PAUSE_OVER_S becomes PAUSE_S, one longer pause stays where the telling marks a stop.
 from __future__ import annotations
+import re
 import numpy as np
 from whatifs.core import S
 
 MARK = "confident, bright, energetic"      # the base mark of every narrator passage; never low, warm, close, soft, breathy, whispers, weary, sighs at its head
 SWAGGER = "youthful, cool swagger, quietly cocky, relishing every reveal"      # ... and of a film that shows off a power (swagger)
 STABILITY = 0.4
-FEELINGS = (("awe", "awed"), ("dread", "with dread"), ("wonder", "wondering"), ("amus", "amused"))      # a passage may ask for a feeling, only added to the base
+FEELINGS = (("awe", "awed"), ("dread", "with dread"), ("wonder", "wondering"), ("amus", "amused"), ("urgen", "urgent"), ("afraid", "afraid"), ("scared", "afraid"), ("stun", "stunned"), ("delight", "delighted"), ("triumph", "triumphant"),
+            ("troubl", "troubled"), ("defian", "defiant"), ("sure", "sure of every word"))      # a passage may ask for a feeling, only added to the base
 LETTERS = 500
 PAUSE_OVER_S, PAUSE_S, STOP_MOST_S, QUIET_DB = 0.25, 0.2, 0.9, 40.0
 BETWEEN_S = 0.24      # between two takes, whose edges are trimmed to 0.03 s: 0.3 s are heard
@@ -31,8 +33,24 @@ def nature(p, paper=None):
 
 def mark(tones, power=None):
     """The mark a narrator passage goes out with: the film's own, with one feeling when a tone of the passage asks for one."""
-    said = " ".join(str(t or "").lower() for t in tones)
-    return "[" + (SWAGGER if swagger(power) else MARK) + next((f", {word}" for stem, word in FEELINGS if stem in said), "") + "]"
+    said = next((w for w in map(felt, tones) if w), "")
+    return "[" + (SWAGGER if swagger(power) else MARK) + (f", {said}" if said else "") + "]"
+
+def felt(tone):
+    """The feeling a line's tone asks the narrator for; "" = none of the ones he has."""
+    said = re.findall(r"[a-z]+", str(tone or "").lower()); return next((word for stem, word in FEELINGS if any(x.startswith(stem) for x in said)), "")
+
+TURN_LETTERS = 60      # a feeling is given room before the next one: a turn at every sentence is no telling
+def turns(items):
+    """RULES 72: ["" or "[feeling]"] for the lines of ONE narrator passage [{"say", "tone"}]: he was there and lives it again, so his feeling turns inside the take, at the start of a sentence. The first line's feeling stands in the mark at the
+    passage's head. One mark for thirty seconds was heard as a pleasant voice reading: nobody afraid at the fall, nobody stunned when the impossible held (30 Dec 2026)."""
+    out, now, room = [], felt(items[0].get("tone")) if items else "", 0
+    for i, x in enumerate(items):
+        w = felt(x.get("tone")) if i else ""
+        if w and w != now and room >= TURN_LETTERS and _ends(items[i - 1]): out.append(f"[{w}]"); now, room = w, 0
+        else: out.append("")
+        room += len(str(x["say"])) + 1
+    return out
 
 def _ends(x): return str(x["say"]).rstrip(" \"')\u201d\u2019").endswith((".", "!", "?", "\u2026")) and not x.get("goes_on")
 

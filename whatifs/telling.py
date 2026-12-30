@@ -22,6 +22,8 @@ Answer ONLY with this JSON: {"old": "the passage to replace, copied exactly from
 DIVIDE = """STEP: THE PAPER, act %d of 3. The story is already told: THE WORDS OF THIS ACT are the film's words and they are final. Divide them into lines in their order: every word once, none changed, none added,
 none left out; no law and no list above asks for other words, only for pictures. A line is one shot: a sentence may run over two or three shots, and a line that ends inside its sentence says "goes_on": true.
 The cut falls on the word that names the new thing. A figure's quoted words stand as lines of their own, with "who". On each line "seen" shows the words it speaks and the deed at its height; the pictures serve the words.
+The narrator was there and lives it again: the line where his feeling turns says so in "tone": urgent, afraid, stunned, awed, dread, troubled, defiant, amused, delighted, triumphant, sure.
+The greatest deed of this act lands alone: the line that leads up to it has "hold": 0.7, the line it lands on "strike": true; two or three in an act, where the telling itself takes breath, never more.
 Every line has its place, and one stretch of 20 to 45 seconds stays in at most two places, opens strong and ends on a turn.
 Answer ONLY with this JSON: {"lines": [lines in THE FORM OF A LINE, each also with "goes_on" where it is so], "chapters": [{"name": "a joke that never tells the end", "line": index of its first line in THIS act}, three or four]}
 """
