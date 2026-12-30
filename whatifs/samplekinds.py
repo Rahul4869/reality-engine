@@ -11,6 +11,8 @@ import requests
 KINDS = {
     "pic_google":          {"bound": 0.06,  "provider": "google", "model": "gemini-nano-banana-3",                "max_refs": 6, "start": False, "voice": False, "ext": "png"},
     "pic_google_wide":     {"bound": 0.06,  "provider": "google", "model": "gemini-nano-banana-3",                "max_refs": 6, "start": False, "voice": False, "ext": "png"},      # a wide picture of a set's long film (23 Dec 2026)
+    "pic_google_wide2k":   {"bound": 0.09,  "provider": "google", "model": "gemini-nano-banana-3",                "max_refs": 6, "start": False, "voice": False, "ext": "png"},      # the wide picture at 2K (28 Dec 2026): Google's page, $0.0504 a 2K picture against $0.0336 a 1K one, so the 1K kind's bound scaled by the same 3:2 stands at $0.09
+    "pic_gpt_wide":        {"bound": 0.06,  "provider": "fal",    "model": "openai/gpt-image-2.6/flare/edit",     "max_refs": 3, "start": False, "voice": False, "ext": "png"},      # the finer painter (30 Dec 2026): fal's page, 1920x1072 medium $0.0314, words $5 and $10 and references $8 a million
     "pic_plain":           {"bound": 0.003, "provider": "fal",    "model": "fal-ai/flux/schnell",                 "max_refs": 0, "start": False, "voice": False, "ext": "png"},
     "clip_heygen_768_5s":  {"bound": 0.175, "provider": "fal",    "model": "heygen/heygen-video/image-to-video",  "max_refs": 0, "start": True,  "voice": False, "ext": "mp4"},
     "clip_h3max_768_3s":   {"bound": 0.35,  "provider": "fal",    "model": "minimax/h3-max/reference-to-video",   "max_refs": 2, "start": True,  "voice": False, "ext": "mp4"},
@@ -30,8 +32,9 @@ SEED = 20261218                 # the fixed seed where the model takes one, when
 WAIT_S = 900                    # the longest a fal job is waited on (media.fal_run's own); then it is unsettled, never asked again
 TEXT_MOST, VOICE_TEXT_MOST = 900, 500
 PICTURE_TEXT_MOST = 2400         # Google's picture maker reads whole pages: a story's picture goes out with its light and its whole look (up to 1,480 letters; 24 Dec 2026). The other makers and the sample cards keep the 900
+WIDE_TEXT_MOST = 8000            # the wide kinds: a painted sheet's order has 3,200 to 4,500 letters and was refused at 2,400 on both roads (30 Dec 2026)
 
-def text_most(kind): return VOICE_TEXT_MOST if KINDS[kind]["voice"] else PICTURE_TEXT_MOST if kind.startswith("pic_google") else TEXT_MOST
+def text_most(kind): return VOICE_TEXT_MOST if KINDS[kind]["voice"] else WIDE_TEXT_MOST if kind.startswith(("pic_google_wide", "pic_gpt_wide")) else PICTURE_TEXT_MOST if kind.startswith("pic_google") else TEXT_MOST
 VOICE_CHARS = set("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 ._-")
 GOOGLE_HOST = "generativelanguage.googleapis.com"      # the only host a link from a Google answer is fetched from: the key already goes there
 LINK_MOST = 60 * 1024 * 1024    # the most read from such a link (Omni answers with a link instead of the clip above 4 MB)
@@ -94,11 +97,15 @@ BODY = {
     "voice_el_v4": lambda t, s, r, v, n, m: {"text": t, "voice": v, "stability": 0.5, "seed": n, "output_format": "pcm_24000", "timestamps": True},      # eleven.py:483
     "voice_el_turbo": lambda t, s, r, v, n, m: {"text": t, "voice": v, "stability": 0.5, "seed": n, "output_format": "pcm_24000", "timestamps": True},
     "music_1min": lambda t, s, r, v, n, m: {"prompt": t, "music_length_ms": 60000, "force_instrumental": True, "output_format": "pcm_48000"},      # eleven.py:649
+    "pic_gpt_wide": lambda t, s, r, v, n, m: {"prompt": t, "image_urls": [_uri(x) for x in r], "image_size": {"width": 1920, "height": 1072}, "quality": "medium", "reasoning_effort": "low",
+                                        "num_images": 1, "output_format": "png", "background": "opaque", "enable_safety_checker": True},      # fal's schema (read 30 Dec 2026)
     # NOT SHOWN on Google's page (read to 200k of 357k characters): "9:16" for Nano Banana 3 - a refusal (4xx) is "failed", 0 (R2)
     "pic_google": lambda t, s, r, v, n, m: _gem_body(m, [_img(x) for x in r] + [{"type": "text", "text": t}],
                                                {"type": "image", "aspect_ratio": "9:16", "image_size": "1K"}, {"generation_config": {"thinking_level": "minimal"}}),
     "pic_google_wide": lambda t, s, r, v, n, m: _gem_body(m, [_img(x) for x in r] + [{"type": "text", "text": t}],
                                                {"type": "image", "aspect_ratio": "16:9", "image_size": "1K"}, {"generation_config": {"thinking_level": "minimal"}}),
+    "pic_google_wide2k": lambda t, s, r, v, n, m: _gem_body(m, [_img(x) for x in r] + [{"type": "text", "text": t}],
+                                               {"type": "image", "aspect_ratio": "16:9", "image_size": "2K"}, {"generation_config": {"thinking_level": "minimal"}}),
     # NOT SHOWN on Google's page: that the first image is the first frame when references are also given; that its sound can be switched off
     "clip_omni_720_3s": lambda t, s, r, v, n, m: _gem_body(m, [_img(s)] + [_img(x) for x in r] + [{"type": "text", "text": t}],
                                                      {"type": "video", "aspect_ratio": "9:16", "resolution": "720p", "duration": "3s"}),
@@ -126,6 +133,7 @@ def _refused(kind, text, start, refs, voice, seed=None):
     k = KINDS[kind]
     if not isinstance(text, str) or not text.strip() or not text.isascii() or len(text) > text_most(kind): return "the words are empty, not plain or too long"
     if not isinstance(refs, (list, tuple)) or len(refs) > k["max_refs"]: return "more references than the kind takes (%d)" % k["max_refs"]
+    if kind == "pic_gpt_wide" and not refs: return "this painter works from a picture: none was handed"
     if (start is not None) != k["start"]: return "a first frame is needed for a clip and only for a clip"
     if (voice is not None) != k["voice"]: return "a voice is needed for a voice and only for a voice"
     if voice is not None and (not isinstance(voice, str) or not 1 <= len(voice) <= 40 or not set(voice) <= VOICE_CHARS): return "the voice name is not plain"
@@ -295,11 +303,11 @@ def _usd(kind, text, j):
     if kind == "clip_h3max_768_3s":            # fal's page: the requested seconds x 0.08 at 768P; 4,096 reference tokens included, then 0.02 a 1,000
         rt = j.get("reference_tokens")
         return 3 * 0.08 + max(0, rt - 4096) * 0.02 / 1000 if isinstance(rt, int) and not isinstance(rt, bool) and rt >= 0 else None
-    if kind in ("voice_google", "pic_google", "pic_google_wide"):
+    if kind in ("voice_google", "pic_google", "pic_google_wide", "pic_google_wide2k"):
         out, inp = _usage(j)
         if out is None: return None
         if kind == "voice_google": return out * 18e-6 + inp * 1e-6          # the 2027 rates, the higher (core.py:650-653)
-        pic = min(out, 1120); return pic * 30e-6 + (out - pic) * 7.5e-6 + inp * 1.5e-6      # Google's page (25 Dec 2026): a 1K picture is 1,120 tokens at 30 a million, words and thinking 7.50, input 1.50
+        pic = min(out, 1680 if kind == "pic_google_wide2k" else 1120); return pic * 30e-6 + (out - pic) * 7.5e-6 + inp * 1.5e-6      # Google's page (25 Dec 2026): a 1K picture is 1,120 tokens at 30 a million, a 2K one 1,680, words and thinking 7.50, input 1.50
     return None                                 # H3 Turbo and Omni: their pages show no billed figure
 
 

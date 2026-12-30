@@ -75,7 +75,7 @@ def test_c_instagram_stand_in_refuses_a_graduation_strategy_instagram_does_not_t
     assert PUB.ig_read("FAKE_IG_SC4") == {}                                                 # a refused container left nothing behind
     import inspect
     from whatifs import release as REL
-    assert 'trial = "SS_PERFORMANCE" if S("IG_TRIAL_REELS_ON", bool) else ""' in inspect.getsource(REL)      # the one value the code sends
+    assert 'trial = "SS_PERFORMANCE" if PUB.trial_ok() else ""' in inspect.getsource(REL)      # the one value the code sends (C7: behind the follower gate)
 
 
 def test_c_meta_stand_ins_refuse_a_file_meta_refuses_and_the_release_never_sends_one(monkeypatch, tmp_path):

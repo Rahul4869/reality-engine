@@ -92,6 +92,15 @@ def test_a_films_clips_in_one_start_and_a_chain_goes_on_from_its_parents_pick(fr
     r = _rows(); assert len(r) == 1 and r[0]["state"] == "closed" and float(r[0]["freed_inr"]) == pytest.approx(4 * FM._clip_inr(), abs=0.02) and float(r[0]["usd_most"]) <= CM.TAKES_USD_MOST
 
 
+def test_a_chain_waits_for_a_slow_sift_of_its_parents_first_take(free, tmp_path):
+    """The sift of the parent's first take is slow, so the second take's sift finishes first: the chain still goes on from the second take (the first is thrown out), never from the first - the machine's stands() waits for each sift's own verdict, and the stand-in judges a take by its own number, not by which thread finished first."""
+    free.on(); jobs = [_clip(tmp_path, "1", kind={"id": "b", "out": 1, "slow0": 2}), _clip(tmp_path, "2", after="1", tries=1)]
+    got = FM.clips(jobs, "SHSLOW1")
+    assert {k: len(v) for k, v in got.items()} == {"1": 2, "2": 1}
+    child, parents = _frames(got["2"][0]), [_frames(f) for f in got["1"]]
+    assert _near(child[:5], parents[1][-5:]) < 3 and "_from2" in got["2"][0]
+
+
 def test_dead_takes_are_made_again_in_the_same_start_at_most_twice_a_shot(free, tmp_path):
     free.on(); got = FM.clips([_clip(tmp_path, "0", "ONCEDEAD", tries=1), _clip(tmp_path, "1", "DEADCLIP", tries=1), _clip(tmp_path, "2", after="1", tries=1), _clip(tmp_path, "3", tries=1)], "SHFT6")
     assert {k: len(v) for k, v in got.items()} == {"0": 1, "3": 1} and len(_starts(free)) == 1               # 1 never moves, and nothing can go on from it

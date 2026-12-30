@@ -12,7 +12,7 @@ KEY_SETTINGS = [
     ("Money", ["BUDGET_CEILING_INR", "BUDGET_FLOOR_INR", "MONTH_CAP_OVERRIDES", "BUDGET_GUARD_PCT", "BREAKOUT_FUND_CAP_INR", "BUDGET_MODE", "STANDARD_MAX_LONG_PER_MONTH"]),
     ("Schedule and formats", ["PUBLISH_DAYS", "SHORTS_TRACK_ON", "SHORTS_PER_WEEK", "SHORTS_PER_MONTH", "LADDER_ON", "LADDER_WINDOW_DAYS", "SHORT_MASTER_KEEP_DAYS", "SHORTS_BREAKOUT_X", "FOLLOWUP_WITHIN_H", "CASEFILES_ON", "DEEP_TRIAL_ON", "PREPROD_ON", "PAUSED", "SCENE_FELT_OK"]),
     ("Writers' room and show", ["ROOM_MODE", "ROOM_V2_DRAFTS", "SHOW_MODE", "CONSTITUTION", "BRAIN_ON", "BRAIN_HOLDOUT"]),
-    ("Pictures, motion, voice", ["ART_STYLE", "FAL_HERO_MODEL", "FAL_STILL_MODEL", "ANIM_SHOTS", "PARTICLES_ON", "LIVING_CHARACTERS_ON", "LIFE_LAYER_ON", "VOICE_ENGINE_PICK", "TTS_ENGINE"]),
+    ("Pictures, motion, voice", ["ART_STYLE", "FAL_HERO_MODEL", "FAL_STILL_MODEL", "ANIM_SHOTS", "PARTICLES_ON", "LIVING_CHARACTERS_ON", "LIFE_LAYER_ON", "VOICE_ENGINE_PICK", "TTS_ENGINE", "LIGHT_LEADS_ON", "SCORE_ON", "STAGE_EFFECTS_ON", "STAGE_OUT_FPS", "STAGE_FRAME_S"]),
     ("Quality gates", ["CONTRACT_ON", "CONTRACT_OFF", "BREAKOUT_HARD_BAR", "REHOOK_MAX_GAP_SEC", "JOKE_EVERY_SEC_LONG", "VISUAL_CHANGE_MAX_S", "PROMISE_BY_SEC", "IDEA_MIN_VIEWS"]),
     ("Owner", ["WA_ON", "BUILDS_ON", "DASH_ON"]),
     ("Knowledge Palace", ["PALACE_ON", "PALACE_PLAYBOOK_TOKENS", "PALACE_PLAYBOOK_TOKENS_BY_DEPT", "PALACE_LIMITS_SHARE", "PALACE_CANON_TOKENS", "PALACE_REVIEW_DAYS", "PALACE_KIND_CAPS"]),
@@ -291,7 +291,7 @@ def _render():
     A("")
     A("## 1. Facts (read from the code)")
     A(f"- Channel: its name is the cell `CHANNEL_NAME` (brand Reality Engine). Concept: `docs/CURRENT/CONCEPT.md`. Owner requirements: `docs/CURRENT/OWNER_REQUIREMENTS_LEDGER.md`.")
-    A(f"- Money: Rs 20,000 a month for everything (his items 814 and 830, 18 Dec 2026), Rs 13,500 of it the pipeline's from January 2027 and the rest his (item 1414); every screen says it part by part "
+    A(f"- Money: The ceiling stands in the Sheet, cell `BUDGET_CEILING_INR` (AI and services in a month). Rs 20,000 a month for everything (his items 814 and 830, 18 Dec 2026), Rs 13,500 of it the pipeline's from January 2027 and the rest his (item 1414); every screen says it part by part "
       f"from `whatifs/allin.py` `month_parts`. Until his tap Set Rs 20,000/month the cap cells for AI and services (`BUDGET_CEILING_INR`) stand lower (a new Sheet is seeded with Rs {int(float(val('BUDGET_CEILING_INR'))):,}); extras pause at {val('BUDGET_GUARD_PCT')}% of the cap; "
       f"breakout fund carries over at most Rs {int(float(val('BREAKOUT_FUND_CAP_INR'))):,}. One month can be overridden in `MONTH_CAP_OVERRIDES`.")
     short = [f for f in CON.FEATURES if f[1] == "short"]; rel = [f for f in CON.FEATURES if f[1] == "release"]
@@ -421,10 +421,31 @@ def drift():
     i = next((k for k in range(min(len(a), len(b))) if a[k] != b[k]), min(len(a), len(b)))
     return f"docs/CURRENT/SYSTEM.md differs from the code at line {i + 1} (run python tools/gen_docs.py): code says '{(b[i] if i < len(b) else '<end>')[:110]}'"
 
+MONTH_OUT = os.path.join(ROOT, "docs", "MONTH_MONEY.md")
+
+MONTH_START_CELLS = {"COMIC_ON": "TRUE", "SCENE_ON": "TRUE", "STORY_3D_ON": "FALSE"}      # the cells of the Resume day, so the page tells the month that will really run
+
+def render_month_money():
+    """The January table (docs/MONTH_MONEY.md), made by whatifs/costguard.month_money_text from the shipped cells with the start day's laid over them, on the paper's day, whatever day it is made."""
+    with paper_day():
+        from whatifs import core
+        old, read14 = core._settings_cache, core.settings; ship14 = {k: v[0] for k, v in core.DEFAULTS.items()}; ship14.update(MONTH_START_CELLS); core.settings = lambda refresh=False: ship14
+        try:
+            from whatifs import costguard as CG, realprice
+            real = realprice.usual
+            realprice.usual = lambda s, g: float(g or 0)
+            CG._WSYS.clear()      # the law's text is kept by module and not by cell (29 Dec 2026, law 16's cell): the page is made with the paper's cells, never with an earlier caller's
+            try:
+                return CG.month_money_text()
+            finally: realprice.usual = real; CG._WSYS.clear()
+        finally: core._settings_cache, core.settings = old, read14
+
 def main():
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     with open(OUT, "w", encoding="utf-8", newline="\n") as f: f.write(render())
     print("wrote docs/CURRENT/SYSTEM.md")
+    with open(MONTH_OUT, "w", encoding="utf-8", newline="\n") as f: f.write(render_month_money())
+    print("wrote docs/MONTH_MONEY.md")
     return 0
 
 if __name__ == "__main__":

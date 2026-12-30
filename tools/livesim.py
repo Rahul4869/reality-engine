@@ -30,6 +30,14 @@ BASE = 1000.0                                                    # monotonic at 
 
 
 # ------------------------------------------------------------------ the clock of a life
+def held_for_a_fault(crash):
+    """The words of the hold when the job's record says that no film was made because a picture or clip kept its fault after its tries (silence.NO_FILM, storypics.Spoilt); "" for a crash and for every other NO FILM."""
+    try:
+        with open(crash, encoding="utf-8", errors="replace") as f: line = f.readline().strip()
+    except OSError: return ""
+    return line if re.match(r"NO FILM: a fault stays in the (picture|clip) of shot", line) else ""
+
+
 class Clock:
     """The main thread's time, and a time of its own for each worker thread (they wait side by side, as on a real machine; the main thread takes the latest)."""
     def __init__(self, t): self.main = self.top = self.t0 = float(t); self.tls = threading.local(); self.lock = threading.Lock()
@@ -183,6 +191,8 @@ def child(conn, life, job, t, work, log_path, env):
     F.install(life, job, CLOCK)
     code = 0
     try:
+        if "setup" not in str(job.argv):                         # long films: not before the Sheet has its cells
+            from tools import livesim_long as LL; LL.install(life, job, CLOCK)
         if os.environ.get("X_PROFILE") or life.profile:
             import cProfile; pr = cProfile.Profile(REAL["perf"]); pr.enable(); import atexit
         if callable(job.argv): job.argv()
@@ -365,7 +375,9 @@ class Life:
         if job.killed == "clock":
             with open(job.log, encoding="utf-8", errors="replace") as f: where = next((x.strip()[12:] for x in f if x.startswith("LIVESIM CUT")), "")
             self.brk("job", f"{job.run['wf']} {job.name}: cut by its {job.timeout}-minute clock", job, why=where)
-        if red and not job.killed: self.brk("job", f"{job.run['wf']} {job.name} ended red", job, why=self.why(job, crash))
+        if red and not job.killed:
+            if held := held_for_a_fault(crash): self.brk("held", f"{job.run['wf']} {job.name}: a film was held for a fault that stayed in it", job, why=held)      # a decision of the pipeline's, no crash (28 Dec 2026)
+            else: self.brk("job", f"{job.run['wf']} {job.name} ended red", job, why=self.why(job, crash))
         self.say_log(f"{job.run['wf']} {job.name} #{job.id}: {(self.t - job.began) / 60:.1f} min, exit {code}{' RED' if red else ''}, {job.asks} asks, {job.real:.1f} s real, {dict(job.hosts.most_common(6))}")
         shutil.rmtree(job.work, ignore_errors=True); g = job.group
         if job.box: self.world.machine_off(job.box, self.t, "failure" if red else "success")
@@ -490,7 +502,7 @@ AWAY = [(0, 19), (26, 999)]      # a person puts the finished films' files on th
 
 def cells_of(special):
     """The cells a life begins with, beside what ships."""
-    return dict({} if special.get("story") else OLD_ROAD, **dict(special.get("cells", ())))
+    return dict({"STORY_3D_ON": "TRUE"} if special.get("story") else OLD_ROAD, **dict(special.get("cells", ())))
 
 LIVES = {"a": {"said": "quiet: 200 to 900 views a Short", "views": lambda *a: steady(200, 900)(*a)},
          "b": {"said": "one Short takes off at day 9: 25,000 views", "views": _views_b},
@@ -577,6 +589,7 @@ def seed_sheet(money, cells=()):
     if row: C.store().update("Owner_Actions", "id", row["id"], {"created": sent})
     if money == "after" and row: print("the Rs 20,000 tap:", NT.answer(row["id"], AI.CHOICE, who="dash"))
     C.set_setting("PAUSED", "TRUE"); C.set_setting("PAUSED_UNTIL", "")
+    C.set_setting("MIX_LISTEN_ON", "FALSE")      # the stand-in voices are not speech: nobody can listen to them, and no model is fetched here to try
     for k, v in dict(cells).items(): C.set_setting(k, v)      # the cells of this life alone
     print("judge ready:", D.judge_ready("D"), "| caps:", C.S("MONTH_CAP_OVERRIDES"), "| the card:", bool(row))
 

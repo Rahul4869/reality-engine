@@ -46,12 +46,12 @@ def never(): return {sid for what, sid, _n in films() if what == "never"}
 
 REST_N, REST_KEY = 3, "posting_rest"
 FRESH = ("Recommended: a fresh channel, about 20 minutes of yours. 1. Open youtube.com/channel_switcher and create a channel. 2. On GitHub, tab Actions, open 'Google Sign-in (one time)', type the word channel in the box, "
-         "follow its link and pick the new channel. 3. Paste the address of the last page into the same box and run it again. 4. Save the key you get by mail on GitHub as the secret G_REFRESH_YT. 5. On your Sheet, tab Settings, empty the cell YT_CHANNEL_MARK and write the new channel's id (youtube.com/account_advanced shows it) into the cell YT_CHANNEL_OURS. "
+         "follow its link from the mail that run sends you by e-mail (GitHub hides the client's name in its log, so no link there works) and pick the new channel. 3. Paste the address of the last page into the same box and run it again. 4. Save the key you get by mail on GitHub as the secret G_REFRESH_YT. 5. On your Sheet, tab Settings, empty the cell YT_CHANNEL_MARK and write the new channel's id (youtube.com/account_advanced shows it) into the cell YT_CHANNEL_OURS. "
          "6. On GitHub run Setup, then tap Post again now here. ")
 
 def resting(now=None):
     """Row 26 (T1): the day posting goes on, while it rests, else None. Asked where a Short is sent (release._release) and by the silent stop's alarm; the makers never ask it."""
-    t = parse_iso(S("POSTING_RESTS_UNTIL")); return t if t and (now or now_utc()) < t else None
+    t = parse_iso(S("POSTING_RESTS_UNTIL")); return t if t and S("LOW_VIEWS_SLOW_ON", bool) and (now or now_utc()) < t else None
 
 def _unshown():
     """[(the Short's id, did the feed show it to fewer than STORY_UNSHOWN_UNDER?)] of our story Shorts whose first two days are read, in publishing order. One with views and no word from YouTube on where
@@ -72,7 +72,7 @@ def rest(now=None):
     from whatifs.manage import paused
     now = now or now_utc(); days = S("STORY_REST_DAYS", float)
     if S("POSTING_RESTS_UNTIL") and not resting(now): set_setting("POSTING_RESTS_UNTIL", ""); NT.close_key(REST_KEY, "posting goes on", prefix=True)
-    if paused() or days <= 0 or resting(now): return ""
+    if paused() or days <= 0 or not S("LOW_VIEWS_SLOW_ON", bool) or resting(now): return ""
     told = _told(); last = _unshown()[-REST_N:]; ids = [sid for sid, _u in last]; before = told.get("rest") or []
     if len(last) < REST_N or not all(u for _s, u in last) or set(ids) & set(before): return ""
     until = now + dt.timedelta(days=days); day = f"{until:%a} {until.day} {until:%b}"
@@ -228,6 +228,41 @@ def _other_title(st, now_there):
         if t and len(t) <= TITLE_MOST and ST.says(st.get("topic_words") or [], t) and len(ST.own(t) & ST.own(now_there)) < 0.6 * max(1, len(ST.own(t) | ST.own(now_there))) and not natural_issues(t): return t
     return ""
 
+def _salvaged_titles(text):
+    """{id: entry} of the new-titles cell: the JSON as it stands, or - cut in the middle of an entry, unreadable - every whole top-level entry that
+    stands complete in the text, the oldest dropped first until the rest fits a cell. A cut entry is never half-kept and the newest are never dropped."""
+    text = str(text or "")
+    try:
+        v = json.loads(text or "{}")
+        if isinstance(v, dict): return v
+    except ValueError: pass
+    out, dec, i, depth, instr, esc, n = {}, json.JSONDecoder(), 0, 0, False, False, len(text)
+    while i < n:
+        c = text[i]
+        if instr:
+            if esc: esc = False
+            elif c == "\\": esc = True
+            elif c == '"': instr = False
+            i += 1; continue
+        if c == '"':
+            if depth != 1: instr = True; i += 1; continue
+            try: k, j = dec.raw_decode(text, i)
+            except ValueError: i += 1; continue
+            if not isinstance(k, str): i = j; continue
+            j2 = j
+            while j2 < n and text[j2] in " \t\r\n": j2 += 1
+            if j2 >= n or text[j2] != ":": i = j; continue
+            try: v, j3 = dec.raw_decode(text, j2 + 1)
+            except ValueError: i = j; continue
+            out[k] = v; i = j3; continue
+        if c in "{[": depth += 1
+        elif c in "}]": depth -= 1
+        i += 1
+    while out and len(json.dumps(out, separators=(",", ":"))) > 49000: out.pop(next(iter(out)))
+    if out: log(f"the new titles: their list was cut, {len(out)} whole entries kept (the oldest dropped first)")
+    return out
+
+
 def new_title(now=None):
     """The tick, ships OFF, never in a pause: ONE story Short that nobody was shown (feed: "never"), NEW_TITLE_H hours or more after it went public, gets one other title, once in its life, from the lines the story
     already has: no paid call. Its public count is asked again just before: a film with views is never touched. What stood there, what was sent and what stands now are written down, the first two BEFORE it is sent."""
@@ -236,8 +271,7 @@ def new_title(now=None):
     from whatifs.manage import paused
     if paused(): return ""
     now = now or now_utc(); lone = never(); told = dict(_stories())
-    try: done = json.loads(S("STORY_NEW_TITLES") or "{}")
-    except ValueError: log("the new titles: their list could not be read, nothing is changed", "WARN"); return ""
+    done = _salvaged_titles(S("STORY_NEW_TITLES") or "{}")
     for r in safe_rows(LIFE.TAB):
         sid, vid, t = str(r.get("video_key")), str(r.get("yt_id")), parse_iso(r.get("published")); st = told.get(sid)
         if sid not in lone or sid in done or not st or not t or now - t < dt.timedelta(hours=NEW_TITLE_H): continue
@@ -246,7 +280,10 @@ def new_title(now=None):
         n = PUB.yt_views(vid)
         if n is None or n >= S("STORY_NEVER_UNDER", float): continue
         for old in list(done)[:-60]: done[old] = 1      # an old one keeps only its name: a cell holds 49,000 characters, and a list cut there cannot be read again
-        keep = lambda **k: (done.setdefault(sid, {}).update(k), set_setting("STORY_NEW_TITLES", json.dumps(done, separators=(",", ":"))))
+        def keep(**k):
+            done.setdefault(sid, {}).update(k)
+            while len(json.dumps(done, separators=(",", ":"))) > 49000: done.pop(next(iter(done)))      # the oldest go first, whole entries only: the newest entry just written stands
+            set_setting("STORY_NEW_TITLES", json.dumps(done, separators=(",", ":")))
         keep(at=iso(now), was=was, sent=new, stands=""); PUB.yt_set_title(vid, new); there = str(PUB.yt_read(vid).get("title") or ""); keep(stands=there)
         if there == new: store().update("Specials", "id", sid, {"title": new})
         log(f"Short {sid}: nobody was shown it ({n} views): " + (f"its title is now '{new}', it was '{was}'" if there == new else "YouTube did not take another title; it is not tried again"), "INFO" if there == new else "WARN", sid)

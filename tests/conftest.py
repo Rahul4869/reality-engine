@@ -7,8 +7,22 @@ os.environ["WI_FAKE"] = "1"; os.environ["WI_SMALL"] = "1"; os.environ["WI_WORK"]
 for k in ("SHEET_ID", "G_REFRESH", "ANTHROPIC_KEY", "GEMINI_KEY", "FAL_KEY"): os.environ.pop(k, None)
 import pytest
 from whatifs import core
+_REAL_NOW = core.now_utc      # the one real clock, held before any test can plant its own in core (27 Dec 2026: a module first imported under a planted core clock kept that clock in its own binding for the rest of the worker - monkeypatch only ever restores core itself, never a binding a new module took from it)
 from whatifs import art as _art      # STAGE 1B item 6: art keeps the media.still it finds when first imported; imported here, before any test, it is the real one - first imported inside a test that
                                      # fakes media.still (episode.py imports art at load time; tests/test_qc_mend_15dec.py), it kept that fake for every later test of the process (5 look tests red in one process)
+import importlib as _il      # 30 Dec 2026: the same for EVERY module: one first imported inside a test that had set core.FAKE False stayed "live" for every later test of that process
+for _f in sorted(os.listdir(os.path.join(ROOT, "whatifs"))):      # (repairread said "Google's key is not set" in one of twelve parts); 287 modules, about 3 s
+    if _f.endswith(".py") and not _f.startswith("__"): _il.import_module("whatifs." + _f[:-3])
+from tests import _fresh      # and what a test file leaves behind in a module goes back to that fresh state when the file ends (tests/_fresh.py)
+
+
+def pytest_collection_finish(session): _fresh.keep()      # after every test file has been read: what a file sets for itself at its head stays
+
+
+_FILE = [None]
+def pytest_runtest_logstart(nodeid, location):      # the file before has ended, its fixtures are put away
+    if _FILE[0] not in (None, location[0]): _fresh.back()
+    _FILE[0] = location[0]
 
 # v12 V2d: what the older tests were written for - the hero clip model of that time at a flat price for a 5-second clip, and a cadence the month's money does not bind
 OLD_CLIPS = {"CLIP_VALUE_ON": "FALSE", "SPLIT_ON": "FALSE", "FAL_HERO_MODEL": "fal-ai/kling-video/o3/standard/image-to-video", "PRICE_KLING_USD": "0.42"}
@@ -23,10 +37,12 @@ OLD_INSIDE = {"INSIDE_ON": "FALSE", "ENDINGS_ON": "FALSE", "CHIP_DRAWN_ONLY_ON":
 # batch that adds its cell; the batch's own tests are tests/test_v12_floor.py).
 OLD_VIEW = {"CAST_BY_FORMAT_ON": "FALSE", "VIEW_FLOOR_ON": "FALSE", "OWNER_VERDICT_ON": "FALSE", "MAKER_LINE_ON": "FALSE", "ONE_STORY_ON": "FALSE"}
 OLD_V4B = {"SHORT_TELLS_ON": "FALSE", "HOOK_STAKE_ON": "FALSE", "ANTI_MYTH_ON": "FALSE", "SALVO_ON": "FALSE", "PSYCHE_TAGS_ON": "FALSE", "DEPTH_ON": "FALSE", "CHALLENGER_ON": "FALSE", "RING_FENCE_ON": "FALSE", "CREDIT_BURN_ON": "FALSE", "ASK_RULE_ON": "FALSE"}      # v12 V4b: ... and without the launch week's switches (FALSE = exactly the code V4b is built on; each step adds its own) - a change BY DESIGN: the batch's own tests set them
-OLD_RETELL = {"STORY_RETELL_ON": "FALSE", "STORY_IDEA_ON": "FALSE", "STORY_MARKS_ON": "FALSE", "STORY_SECOND_WORDS_ON": "FALSE", "STORY_SECOND_READER_ON": "FALSE", "STORY_DRAW_ON": "FALSE", "STORY_VIEW_ON": "FALSE", "STORY_FIRST_CLIP_ON": "FALSE", "STORY_UGLY_ON": "FALSE", "STORY_COVER_ON": "FALSE", "STORY_FILM_MAX_INR": "0"}      # FOLLOW1 row 8 (23 Dec 2026): the older tests count a story's calls as they were (draft, judge, rewrite); the retelling has its own tests: tests/test_follow1_retell.py
+OLD_RETELL = {"RETELL_ON": "FALSE", "STORY_RETELL_ON": "FALSE", "STORY_IDEA_ON": "FALSE", "STORY_MARKS_ON": "FALSE", "STORY_SECOND_WORDS_ON": "FALSE", "STORY_SECOND_READER_ON": "FALSE", "STORY_DRAW_ON": "FALSE", "STORY_VIEW_ON": "FALSE", "STORY_FIRST_CLIP_ON": "FALSE", "STORY_UGLY_ON": "FALSE", "STORY_COVER_ON": "FALSE", "STORY_FILM_MAX_INR": "0"}      # FOLLOW1 row 8 (23 Dec 2026): the older tests count a story's calls as they were (draft, judge, rewrite); the retelling has its own tests: tests/test_follow1_retell.py
 OLD_STRATEGY = {"STRATEGY_ON": "FALSE", "ORG_BUILDS_ON": "TRUE"}      # v12 V4: the older tests run without the CEO (no scoreboard line, no review, no watch, no desk; the credit a view) - a change BY DESIGN; the older tests keep the organisation's code builds on as they were - tests/test_v12_exec.py walks that road (RR-36, BY DESIGN)
 # v12 DRAWN: ... and with the number cards as they were (no drawn scene, no writer's call). The batch's own tests are tests/test_v12_drawn.py.
 OLD_DRAWN = {"DRAWN_ON": "FALSE"}
+OLD_RETELL["FIRST_GO_ON"] = "FALSE"      # Q1 (29 Dec 2026): the older tests see no lesson of a refusal in their questions; its own tests: tests/test_q1_29dec.py
+OLD_RETELL["VOICE_BREATH_ON"] = OLD_RETELL["TELLING_ON"] = "FALSE"      # T1 (29 Dec 2026): the older tests speak line by line and write without a telling; the job's own tests are tests/test_telling_29dec.py
 OLD_RETELL["STORY_DIRECT_ON"] = "FALSE"      # L1 (24 Dec 2026): the older tests film a story as it was written; the director's own tests are tests/test_director_24dec.py
 OLD_LOOK = {"LOOK_BAR_ON": "FALSE", "SHORT_TITLE_KEPT_ON": "FALSE"}      # v12 DRAWN-b: the older tests run without the look bar (its own tests: tests/test_v12_look.py); LOOK G19 (13 Dec 2026): and with the top line leaving after its opening seconds, as the JOIN5/T10/J3 layout pins were written (its own tests: tests/test_look_g19_title.py)
 OLD_V4C = {"CREDIT_WIDE_ON": "FALSE", "AUDITOR_FROM": "", "EXAM_ON": "FALSE", "DOCTOR_ON": "FALSE", "EXPLORE_ROUNDS_WEEK": "0", "CORE_PIN_ON": "FALSE", "CORE_SCREEN_ON": "FALSE", "ACT_OR_EXPLAIN_ON": "FALSE", "INVEST_CASE_ON": "FALSE", "PREMORTEM_ON": "FALSE", "AUDITOR_ON": "FALSE", "TREASURY_ON": "FALSE", "RECHARGE_ADVICE_ON": "FALSE", "FEATURE_WATCH_ON": "FALSE", "BUILD_CAPS_ON": "FALSE", "CREDIT_WINDOW_MAX_D": "120"}      # v12 V4c (step 18: the older tests plant a window of up to ~50 days; the step's own tests set 35): the older tests run without the credit's wide lanes (steps 6-7 add CORE_PIN_ON, CORE_SCREEN_ON; each step adds its own switch here; the batch's own tests are tests/test_v12_v4c_<n>.py)
@@ -53,11 +69,27 @@ OLD_FACE = {"PHONE_SHAPE_ON": "FALSE"}      # JOB 4 (a): the older tests read ev
 OLD_MEND2 = {"PALACE_STALE_OUT_ON": "FALSE"}      # MEND2 ruling 5: the older tests count the founding items as seeded and serve his concept in every format; its own tests: tests/test_mend2_11dec.py
 OLD_HOOK2 = {"SHORT_HOOK_SCORE_ON": "FALSE", "HOOK_TRIES": "1"}      # UPDATE2 H2: the older tests make their Shorts without the first line's score (their calls and cost lines as written); its own tests: tests/test_update2_h2.py
 OLD_BILL = {"SHORT_SCRIPT_INR": "0", "FILM_PACE_HOLDS": "TRUE", "FILM_STILL_MAX": "0", "TOPIC_ROAD_ON": "FALSE", "LONG_FIRST_FREE": "FALSE"}      # row 6 of the open rows (23 Dec 2026): the older tests count a Short's writing at the written allowance they pin; its own tests: tests/test_ow6_bill.py; and list 2 row 1: with the pace a hold and no second cut for standing still, as they pin it (tests/test_ow8_pace.py)
+OLD_WHOLELOOK = {"WHOLE_LOOK_ON": "FALSE"}      # 27 Dec 2026: the older tests run without the whole look (whatifs/wholelook.py), whose floors would hold their made-up films; its own tests are tests/test_wholelook_27dec.py and switch it on
+OLD_MOVE = {"MOVE_LAW_ON": "FALSE"}      # 27 Dec 2026: the older tests run without the move law (whatifs/moves.py, stagewrite's row mend), whose deeds would change their made-up shot tables; its own tests are tests/test_movelaw_27dec.py and switch it on
+OLD_VIEWER = {"VIEWER_ON": "FALSE"}      # 27 Dec 2026: the older tests run without the viewer (whatifs/viewer.py), whose redraws would change their made-up films; its own tests are tests/test_viewerstep_27dec.py and switch it on
+OLD_SAIDSEEN = {"SAIDSEEN_ON": "FALSE"}      # 27 Dec 2026: the older tests run without said is seen (whatifs/saidseen.py), whose mend would change their made-up shot tables; its own tests are tests/test_saidseen_27dec.py and switch it on
 OLD_JANUARY = {"OWN_FILMS_FIRST": "2026-01-01T00:00:00Z", "HIT_DAILY_ON": "FALSE", "MAKEUP_FROM": "", "MAKEUPFROM_FLIPS_DONE": "test", "HIT_VIEWS_6H": "0"}      # 25 Dec 2026: the last one, hour 6, has its own tests (tests/test_hour6_25dec.py). Group 2b (23 Dec 2026): the older tests run with our films looked at long ago, the planned Shorts at their own pace and every month's unmade ones carried; what ships has its own tests (test_g2b_mends_23dec.py, test_g2b_hit_23dec.py, test_evenjan_23dec.py)
 OLD_SHORTLEARN = {"LOCALIZE_AFTER_HIT_ON": "FALSE", "LOCALIZE_LANGS": "hi,es,pt,de,fr,id", "LOCALIZE_FLIPS_DONE": "test", "OPT_MIN_SHORTS": "0"}      # 23 Dec 2026: the older tests translate from the first film on, in the ranking of before, and run the optimizer with no Short shown; what ships has its own tests (tests/test_shortlearn_23dec.py)
 OLD_SIGHTS = {"SHORT_SIGHTS_ON": "FALSE"}      # PR14: the older tests plan a Short one clip a beat with the whole last beat as its loop; the sights have their own tests (tests/test_pr14_short_pictures.py)
 OLD_ROLES_O = {"OWNER_READBACK_ON": "FALSE", "MEASURES_ON": "FALSE", "SHORT_EYE_ON": "FALSE", "WEEK_PICK_ON": "FALSE", "PARTS_EARN_ON": "FALSE"}      # PART O: the older tests run with the desk as it was (a wish TAKEN as a standing rule, an order adopted at once); its own tests: tests/test_roles_o.py
 OLD_UPDATE1 = {"SMALL_WATCH_ON": "FALSE", "UPDATE1_DONE": "test", "COLD_VIEWS_48H": "0", "COLD_OPENING_AT": "0", "WINNER_FLOOR_VIEWS": "0", "SHORT_TITLE_ARMS": "question", "SHORT_OPENINGS_2_ON": "FALSE", "SHORT_PLAYBOOK_RULES": "0", "SHORT_BRIEF_LINES": "0", "SHORT_WPS": "0", "SHORT_BED_PAD_ON": "TRUE", "SHORT_LUFS": "0", "SHORT_END_WITHIN_DB": "0", "SHORT_BED_UNDER_DB": "14", "SHORT_VOICE_BY_S": "1.0", "SHORT_OWN_COMMENT_ON": "FALSE", "SHORT_VIEW_S": "0", "WINNER_ENGAGED_MIN": "0", "WINNER_APV_MIN": "0", "WINNER_APV_MIN_C": "0", "SHORT_GAP_MAX_S": "0", "SHORT_CAPTION_LIT_ON": "FALSE", "SHORT_NAME_MARK_ON": "FALSE"}      # UPDATE 1 (13 Dec 2026): the older tests run without the small channels' watch, cold start, the winner's floor, the title arms, the second openings and the Shorts' rules and brief line; their own tests: tests/test_update_*.py
+OLD_LONGCOLD = {"LONG_COLD_ON": "FALSE"}      # JOB K15: the older tests run without the drawn long films' cold start (their learn() writes no longcold row and sends no door card); its own tests are tests/test_longcold.py and switch it on
+OLD_NEXTFILM = {"NEXT_FILM_ON": "FALSE"}      # 27 Dec 2026: the older tests keep the title opening a description, no link-line rewrites and no comment tail; each is tested in tests/test_nextfilm_27dec.py, which switches it on
+OLD_ENDING_GUESS = {"ENDING_GUESS_ON": "FALSE"}      # 27 Dec 2026: the older tests run without the ending guessing step (their faked writers answer no guess); its own tests are tests/test_guessed_27dec.py and switch it on
+OLD_PROMISE = {"PROMISE_ON": "FALSE"}      # 27 Dec 2026: the older tests run without THE PROMISE step (their faked writers answer no promise calls and pin their orders unchanged); its own tests are tests/test_promise_27dec.py and switch it on
+OLD_LOUD = {"LOUD_COVER_ON": "FALSE"}      # the older tests run with the painted and drawn covers as before; tests/test_loudcover_27dec.py switches the loud cover on
+OLD_WORLDS = {"WORLDS_ON": "FALSE"}      # 27 Dec 2026: the older tests run with the idea step, the judge and the taking as they were written (one impossible thing, titles beginning What If You); worlds have their own tests (tests/test_worlds_27dec.py, which switches it on)
+OLD_MASTERS = {"MASTERS_ON": "FALSE"}      # 28 Dec 2026: the older tests run without the craft masters (their orders and cost lines as they were); tests/test_masters_28dec.py switches them on
+OLD_CLICK = {"CLICK_KEPT_ON": "FALSE"}      # 29 Dec 2026: the older tests run without law 16 and the timed loud covers; tests/test_clickkept_29dec.py switches it on
+
+# 29 Dec 2026, the switch-on: the older tests' Sheets have had manage.standards_move, so the old values they plant above stay where they plant them; the move has its own tests (tests/test_standards_29dec.py)
+from whatifs import cellmoves as _CM
+OLD_STANDARD = {"STANDARDS_DONE": _CM.stamped()}
 
 # CARDS, G2 (22 Dec 2026): NO lump for the card rule - every older test runs with CARDS_RULE_ON as it ships; a test that pins a road of before switches it off itself, its reason beside it
 
@@ -65,6 +97,7 @@ OLD_ROADS = {"STORY_ON": "FALSE", "STORY_NEW_TITLE_ON": "FALSE", "FREE_MOTION_ON
 OLD_SHOW = {k: "TRUE" for k in ("JURY_COMMENT_ON", "CTA_JURY_ON", "VIEWER_QUESTIONS_ON", "IG_TRIAL_REELS_ON", "VOICE_TRIAL_ON")} | {"CHANNEL_NAME": "Reality on " "Trial"}      # 24 Dec 2026 (GAP_B 13): the old show's name and what it switched on; the new channel ships its own name and FALSE (tests/test_b_years_24dec.py)
 OLD_GAP = {"PUBLIC_GAP_H": "0", "POST_BY_HAND_ON": "FALSE"}      # FOLLOW2 row 1 (23 Dec 2026): the older tests send several Shorts at one minute; the hours between two public films have their own tests: tests/test_follow2_gap.py
 OLD_LEARN22 = {"SHORT_TRIAL_ON": "FALSE", "SHORT_TRIAL_GAP_900": "0"}      # LEARN D (22 Dec 2026): the older tests run without the Shorts' one rule on trial; its own tests: tests/test_learn_trial.py
+OLD_SLOW = {"LOW_VIEWS_SLOW_ON": "TRUE"}      # 29 Dec 2026: the older tests rest and wait on few views as they were written; what ships has its own tests (tests/test_firstviewers_29dec.py)
 
 class NetworkBlocked(OSError):
     """T0 (F51): a test tried to connect to an address that is not this machine."""
@@ -148,8 +181,38 @@ def old_shipped(monkeypatch):
     if os.path.basename(os.environ.get("PYTEST_CURRENT_TEST", "").split("::")[0]) in SHIPPED_BEFORE_FILES:
         for k, v in SHIPPED_BEFORE.items(): monkeypatch.setitem(core.DEFAULTS, k, (v, *core.DEFAULTS[k][1:]))
 
+SHELF_ON_FILES = ("test_b_years2_24dec.py", "test_c2_long_stop.py", "test_claude_end_24dec.py", "test_duet_resil_guards.py", "test_gap_a1_24dec.py", "test_livesim.py", "test_refused_24dec.py", "test_standin_writer_25dec.py", "test_row30_24dec.py", "test_steady_24dec.py", "test_v94a.py")
+
+@pytest.fixture(autouse=True)
+def old_shelf(monkeypatch):
+    """26 December 2026: the free shelf of 3D Short stories and old long drafts is off (preprod.OLD_SHELF, STORY_AHEAD_N 0); the older tests of those roads switch it on. As it ships: test_newworld_26dec.py"""
+    if _test_file() in SHELF_ON_FILES:
+        from whatifs import preprod as PP
+        monkeypatch.setattr(PP, "OLD_SHELF", True); monkeypatch.setitem(core.DEFAULTS, "STORY_AHEAD_N", ("30", core.DEFAULTS["STORY_AHEAD_N"][1]))
+
+@pytest.fixture(autouse=True)
+def no_long_look(monkeypatch):
+    """26 December 2026: the lab's weekly long film is picked from fresh uploads, which in fake mode change by the day: only its own test looks (test_newworld_26dec.py)."""
+    if _test_file() != "test_newworld_26dec.py":
+        from whatifs import outlier_lab as OL
+        monkeypatch.setattr(OL, "_long", lambda seen: None)
+
+@pytest.fixture(autouse=True)
+def the_3d_road(monkeypatch):
+    """The 3D story Shorts ship OFF (26 Dec 2026, test_no3d_26dec.py); the tests of that road, whose code stays, run it."""
+    if "test_no3d_26dec.py" not in os.environ.get("PYTEST_CURRENT_TEST", ""): monkeypatch.setitem(core.DEFAULTS, "STORY_3D_ON", ("TRUE", *core.DEFAULTS["STORY_3D_ON"][1:]))
+
+def _heal_clocks():
+    """Every loaded whatifs module's own now_utc binding back to the real clock: a module first imported while a test had planted core.now_utc bound the planted clock itself (from core import now_utc at import time), and no undo of core's reaches it - premise._age_days then judged a 60-day-old bench row by the planted day and let it back into the coming lists."""
+    core.now_utc = _REAL_NOW
+    for m in list(sys.modules.values()):
+        try:
+            if str(getattr(m, "__name__", "")).startswith("whatifs") and getattr(m, "now_utc", None) is not None and m.now_utc is not _REAL_NOW: m.now_utc = _REAL_NOW
+        except Exception: pass
+
 @pytest.fixture(autouse=True)
 def fresh_store(tmp_path):
+    _heal_clocks()
     core._store = core.LocalStore(str(tmp_path / "sheet.json")); core._store.ensure_tabs()
     core._settings_cache = None
     with core._clock: core._cost_buf.clear(); core._session.clear()      # v8.1: spend counters are module-level, so every test starts with an empty month
@@ -172,8 +235,12 @@ def fresh_store(tmp_path):
     core.set_setting("CREATIVE_REVIEW_FIRST_N", "0")
     core.set_setting("V11_FLIPS_DONE", "test")
     core.set_setting("FORMAT_FORCE", "F2")                      # v12 V2a: the older tests are the trial's tests; formats are tested on their own (test_v12_formats)
+    core.set_setting("STAGE_OUT_FPS", "25")                     # SMOOTH (27 Dec 2026): the older tests draw a stage film at 25 a second as they were written; the out rates have their own tests (test_smooth_27dec), which set the cell
     core.set_setting("LADDER_ON", "FALSE")                      # v12 V2c-b: the older tests make long videos straight from the premise bench; the ladder has its own tests (test_v12_ladder), the rehearsal and the sweep walk it
-    for _k, _v in list(OLD_ROADS.items()) + list(OLD_SHOW.items()) + list(OLD_GAP.items()) + list(OLD_RETELL.items()) + list(OLD_BILL.items()) + list(OLD_JANUARY.items()) + list(OLD_SHORTLEARN.items()) + list(OLD_ROLES_B.items()) + list(OLD_LEARN22.items()) + list(OLD_CLIPS.items()) + list(OLD_MOTION.items()) + list(OLD_INSIDE.items()) + list(OLD_VIEW.items()) + list(OLD_STRATEGY.items()) + list(OLD_DRAWN.items()) + list(OLD_LOOK.items()) + list(OLD_V4C.items()) + list(OLD_LIVING.items()) + list(OLD_SCREENS.items()) + list(OLD_V4B.items()) + list(OLD_OBS.items()) + list(OLD_COUNCIL.items()) + list(OLD_REPAIR.items()) + list(OLD_LEARN.items()) + list(OLD_TURN.items()) + list(OLD_DESK9.items()) + list(OLD_DRIFT.items()) + list(OLD_F314.items()) + list(OLD_SIGHTS.items()) + list(OLD_HOOK2.items()) + list(OLD_JOB2B.items()) + list(OLD_FACE.items()) + list(OLD_MEND2.items()) + list(OLD_ROLES_R.items()) + list(OLD_ROLES_O.items()) + list(OLD_UPDATE1.items()): core.set_setting(_k, _v)      # v12 V2d: the older tests buy 5-second clips of the model they were written for; the clip market and the month's split have their own tests (test_v12_money), the rehearsal and the sweep run them
+    for _k, _v in list(OLD_ROADS.items()) + list(OLD_SHOW.items()) + list(OLD_STANDARD.items()) + list(OLD_GAP.items()) + list(OLD_RETELL.items()) + list(OLD_BILL.items()) + list(OLD_JANUARY.items()) + list(OLD_SHORTLEARN.items()) + list(OLD_ROLES_B.items()) + list(OLD_LEARN22.items()) + list(OLD_SLOW.items()) + list(OLD_CLIPS.items()) + list(OLD_MOTION.items()) + list(OLD_INSIDE.items()) + list(OLD_VIEW.items()) + list(OLD_STRATEGY.items()) + list(OLD_DRAWN.items()) + list(OLD_LOOK.items()) + list(OLD_V4C.items()) + list(OLD_LIVING.items()) + list(OLD_SCREENS.items()) + list(OLD_V4B.items()) + list(OLD_OBS.items()) + list(OLD_SAIDSEEN.items()) + list(OLD_COUNCIL.items()) + list(OLD_REPAIR.items()) + list(OLD_LEARN.items()) + list(OLD_TURN.items()) + list(OLD_DESK9.items()) + list(OLD_DRIFT.items()) + list(OLD_F314.items()) + list(OLD_SIGHTS.items()) + list(OLD_HOOK2.items()) + list(OLD_JOB2B.items()) + list(OLD_FACE.items()) + list(OLD_MEND2.items()) + list(OLD_ROLES_R.items()) + list(OLD_ROLES_O.items()) + list(OLD_UPDATE1.items()) + list(OLD_WHOLELOOK.items()) + list(OLD_LONGCOLD.items()) + list(OLD_NEXTFILM.items()) + list(OLD_ENDING_GUESS.items()) + list(OLD_PROMISE.items()) + list(OLD_LOUD.items()) + list(OLD_MOVE.items()) + list(OLD_VIEWER.items()) + list(OLD_WORLDS.items()) + list(OLD_MASTERS.items()) + list(OLD_CLICK.items()):
+        if _k == "CLICK_KEPT_ON" and "clickkept" in _test_file(): continue      # law 16 and the timed loud covers are proved in tests/test_clickkept_29dec.py
+        if _k == "RETELL_ON" and _test_file() == "test_monthmoney_27dec.py": continue      # the month's one list and docs table ship today's retell cell
+        core.set_setting(_k, _v)      # v12 V2d: the older tests buy 5-second clips of the model they were written for; the clip market and the month's split have their own tests (test_v12_money), the rehearsal and the sweep run them
     from whatifs import formats as _fm; _fm.use("")
     core.set_setting("DEEP_TRIAL_ON", "FALSE")                  # v11: the monthly Deep Trial is tested on its own (test_v11_deeptrial)                  # v11: the November allowance flip is tested on its own (test_v11_stage_a)            # v10.2: older tests expect direct scheduling; the owner review gate is tested in test_v102 + the rehearsal
     core.set_setting("DUTIES_ON", "FALSE")      # RULING_B10D (4): the dated seed duty (2027-01-01) never makes another test depend on today's date; duties tests set TRUE

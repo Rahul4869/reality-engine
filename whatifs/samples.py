@@ -20,6 +20,7 @@ STILLS_MOST_INR = 70.0               # every "stills" run of every card together
 VOICES_MOST_INR = 30.0               # step "voices" (the desk, 22 Dec 2026): voice takes only, a card of its own, heard by him before a voice is changed - every "voices" run together, inside BOTH_MOST_INR
 VOICE_ACT, VOICE_ACT_MOST_INR = "voice-act-", 100.0      # the cards whose card_id begins so (the owner's word of 23 Dec 2026: "Voice test, max Rs 100"): a stop of their own over all of them, beside BOTH_MOST_INR (his other word, for the sample runs), inside the month's room; they are not counted in the 30
 VOICE_FILM, VOICE_FILM_MOST_INR = "voice-film-", 140.0    # a whole film's voices, cards voice-film-<film> or voice-film-<film>-c<n>, always locked: a stop of their own for each film, shut until the cell FILM_VOICES_FOR names that film (28 Dec 2026)
+VOICE_FILM_OWN_INR = {"one": 218.0}  # a film whose voices have a stop of their own, by its whole name (29 Dec 2026); every other film keeps VOICE_FILM_MOST_INR
 MARGIN = 1.10                        # a voice take counts before the call at its own letters times the live price and a tenth
 LOCK_KEY, LOCK_WAIT_S, BOX = r"[a-z]{1,2}[0-9]{1,4}(#[1-9])?", 600, "box.bin"      # a locked card's keys say nothing; how long BUY's job waits for its words
 KEPT = {"kept:sheet_B": "B"}         # a "stills" item's reference to the man's sheet kept in this repository (looks.SHEET_KEPT, its sha256 checked): the runs that bought it are gone from GitHub
@@ -257,7 +258,8 @@ def _facts(api, run_id, rows):
     mine = [r for r in rows if str(r.get("episode_id")) == f"{SAMPLE_EP}{run_id}"]
     return {"ledger": js("sample-ledger-1", "ledger.json"), "gate": js("sample-gate-1", "gate.json"),
             "buy_started": bool(buy) and buy[0].get("status") in ("in_progress", "completed") and buy[0].get("conclusion") != "skipped",
-            "rows_inr": sum(float(r.get("inr") or 0) for r in mine), "roles": [str(r.get("role") or "") for r in mine], "bought": arts.get("sample-bought")}
+            "rows_inr": sum(float(r.get("inr") or 0) for r in mine), "roles": [str(r.get("role") or "") for r in mine],
+            "costs": [(str(r.get("role") or ""), str(r.get("item") or ""), str(r.get("model") or "")) for r in mine], "bought": arts.get("sample-bought")}
 
 
 def _labels(roles):
@@ -286,7 +288,8 @@ def past_spend(api, sheet_rows, this_run):
         if ep.startswith(SAMPLE_EP) and ep[len(SAMPLE_EP):].isdigit() and ep[len(SAMPLE_EP):] not in listed: rest.setdefault(ep[len(SAMPLE_EP):], []).append(r)
     for rid, mine in rest.items():
         f = {"ledger": None, "gate": None, "buy_started": False, "rows_inr": sum(float(r.get("inr") or 0) for r in mine),
-             "roles": [str(r.get("role") or "") for r in mine], "bought": None}
+             "roles": [str(r.get("role") or "") for r in mine],
+             "costs": [(str(r.get("role") or ""), str(r.get("item") or ""), str(r.get("model") or "")) for r in mine], "bought": None}
         role = _labels(f["roles"])
         out[rid] = {"inr": f["rows_inr"], "step": role[2], "card_id": role[1], "card_hash": "", "facts": f}
     return out
@@ -311,19 +314,32 @@ def ceiling(step, past, room, rate=USD_INR_FLOOR, card_id=""):
     """This run's ceiling: run 1 at most RUN1_MOST_INR less run 1 of every card (r1s1 also less the stage-2 reserve, R14 (4)), both runs at most
     BOTH_MOST_INR less all, never past the month's room; never below 0. "stills" and "voices": at most their own stop less every run of that step, inside the same total;
     a voices card of the voice test (VOICE_ACT): at most VOICE_ACT_MOST_INR less every card of that test and the month's room, nothing else; it does not count in the 30 of the other voices, and still counts in the 500 of every other card.
-    A film's voices (VOICE_FILM): the same with VOICE_FILM_MOST_INR less every card of that film."""
+    A film's voices (VOICE_FILM): the same with VOICE_FILM_MOST_INR (or the film's own stop in VOICE_FILM_OWN_INR) less every card of that film."""
     every = sum(v["inr"] for v in past.values()); run1 = sum(v["inr"] for v in past.values() if v["step"] in RUN1)
     keep = R1S2_RESERVE_USD * rate if step == "r1s1" else 0.0
-    which = purse(step, card_id); own = {"stills": STILLS_MOST_INR, "voices": VOICES_MOST_INR, "act": VOICE_ACT_MOST_INR, "film": VOICE_FILM_MOST_INR}.get(which)
+    which = purse(step, card_id); own = {"stills": STILLS_MOST_INR, "voices": VOICES_MOST_INR, "act": VOICE_ACT_MOST_INR, "film": VOICE_FILM_OWN_INR.get(film_of(card_id), VOICE_FILM_MOST_INR)}.get(which)
     mine = sum(v["inr"] for v in past.values() if v["step"] == step and purse(step, v.get("card_id")) == which and (which != "film" or film_of(v["card_id"]) == film_of(card_id)))
     return max(0.0, min([room] + ([] if which in ("act", "film") else [BOTH_MOST_INR - every]) + ([RUN1_MOST_INR - run1 - keep] if step in RUN1 else [])
                         + ([own - mine] if own is not None else [])))
 
 
+def _same_model(kind, model):
+    """Was this bought on the model its kind buys on today (an empty model reads as unknown: it holds)? A changed model is a changed dependence: the key may be bought again."""
+    m = str(model or ""); return not m or kind not in SK.KINDS or m == SK.KINDS[kind]["model"]
+
+
 def held(past, card_id, step):
-    """The keys an earlier run of the same card and step already asked (asked, unsettled, paid, over): BUY never asks them again (a retry is a new key "#n")."""
-    return sorted({str(r["key"]) for v in past.values() if v["card_id"] == card_id and v["step"] == step
-                   for r in (v["facts"]["ledger"] or {}).get("rows") or [] if COUNT_AT.get(r.get("state"))})
+    """The keys an earlier run of the same card and step already asked (asked, unsettled, paid, over): BUY never asks them again (a retry is a new key "#n").
+    A run whose files GitHub no longer keeps (its ledger artifact expired) is read from its Cost_Log rows instead - a sample bought once is not bought
+    again only because 90 days have passed; a key whose model has changed since it was bought is not held."""
+    out = {str(r["key"]) for v in past.values() if v["card_id"] == card_id and v["step"] == step
+           for r in (v["facts"]["ledger"] or {}).get("rows") or [] if COUNT_AT.get(r.get("state")) and _same_model(r.get("kind"), r.get("model"))}
+    for v in past.values():
+        for role, item, model in v["facts"].get("costs") or []:
+            p = str(role).split(":")
+            if len(p) == 4 and p[0] == "sample" and p[1] == card_id and p[2] == step and _same_model(str(item)[len("sample_"):] if str(item).startswith("sample_") else "", model):
+                out.add(p[3])
+    return sorted(out)
 
 
 def _known(rid, ledger):

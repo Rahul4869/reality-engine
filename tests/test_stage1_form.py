@@ -8,11 +8,12 @@ from tests.test_story_write import asked, codes, raw      # noqa: F401 - fixture
 
 def test_the_book_is_the_paper_with_its_newest_rules():
     b = " ".join(ST.book().split()); assert all(t in b for t in ("BUT NOW (trouble) - SO YOU (what he does about it)", "YOU are the one who does it, from the first word", "What somebody DOES, what a thing IS, never a mood", "the title question again at the worst moment"))
-    p = os.path.join(os.path.dirname(ST.__file__), "data", "story", "STORY_BRAIN.md"); assert hashlib.sha256(open(p, "rb").read()).hexdigest() == ST.BOOKS["STORY_BRAIN.md"] == "bc0e326591280f52b45ed57aced0794176b1677a14dfe51ee189e9d45a02a7c7"
+    p = os.path.join(os.path.dirname(ST.__file__), "data", "story", "STORY_BRAIN.md"); assert hashlib.sha256(open(p, "rb").read()).hexdigest() == ST.BOOKS["STORY_BRAIN.md"] == "8fd52c1af5466c9ac9a8c7b1d108cf74a3e776dfa6c60999500c20e6e03606b9"      # RULES 16: the book lost its "tired stranger"
 
 def test_the_form_is_one_narrator_a_chain_and_a_last_line_that_answers_the_first_and_it_wins_over_the_book():
     f = " ".join(ST.form().split()); at = f.index("THE FORM OF THE FILM"); t = f[at:at + 1100]
-    assert all(w in t for w in ("where the book says otherwise, this form wins", "ONE narrator", '"you"', "present tense", "short", "BECAUSE", "BUT NOW", "SO YOU", "the last line answers the first", "Hints, not rules", "A jump in time needs a bridge", "no last line that another film has"))
+    # RULES 16 (T1): sentences are plain and clear, never asked to be short
+    assert all(w in t for w in ("where the book says otherwise, this form wins", "ONE narrator", '"you"', "present tense", "plain", "BECAUSE", "BUT NOW", "SO YOU", "the last line answers the first", "Hints, not rules", "A jump in time needs a bridge", "no last line that another film has"))
 
 def test_the_first_shot_is_one_whole_thing_with_the_deed_in_it_and_no_second_is_asked_for():      # 24 Dec 2026, RULES_CHECK_FILMS row 5: 2.5 s came from two films
     f = " ".join(ST.form().split()); assert "The first shot: ONE whole thing, large, bright, with the deed of the title already going on in it at second 0, with or without a face." in f and "2.5 to 4 seconds" not in f and "before second 2" not in f and "0.4 to 1 second" not in f and "very short shots" not in f and "the CAUSE and its EFFECT are both seen within the first two seconds" in f

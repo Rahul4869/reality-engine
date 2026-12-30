@@ -162,7 +162,10 @@ def close_old():
 def short_left_over(mk):
     """P1 (job 26): what month mk owed and did not make - its count (month_count, with its own carry) less what was made, whatever the reason. A month
     in which the cadence never ran (not one Short of it, made or not) owes nothing: there was no channel to owe to (before the Shorts began)."""
-    if no_count() or not _cadence_rows(mk) and not carried(mk)[0]: return 0
+    if no_count(): return 0
+    if not _cadence_rows(mk) and not carried(mk)[0]:
+        from whatifs import shorts2 as SH
+        if not any(str(r.get("ts") or "")[:7] < mk for r in SH._rows() if not SH._followup(r)): return 0      # before the Shorts began: no channel to owe to; a pause month after they began owes its whole count, named at the turn
     return max(0, month_count(mk) - short_made(mk))
 
 def _carry_m(mk, now, per_w, per_m):

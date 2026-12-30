@@ -41,3 +41,10 @@ def test_the_months_count_and_a_stop_of_his_still_end_it(world, twelve, monkeypa
     core.store().append("Specials", [dict(one, ts=core.iso(HIT_JAN - dt.timedelta(days=4)), id=f"SH{i}", premise=f"p{i}") for i in range(11)])
     assert not SH.hit_ahead(HIT_JAN) and "of 12 Shorts were made this month" in SH.cadence(HIT_JAN, ahead=True)[1]      # the month's twelve are out: no thirteenth
     core.store().update("Breakout_Queue", "video_key", q["video_key"], {"status": "DECLINED"}); assert SH.open_hit(HIT_JAN) is None and not SH.hit_ahead(HIT_JAN)
+
+
+@pytest.fixture(autouse=True)
+def push_months(monkeypatch):
+    """26 Dec 2026 (ruling 28): the push's money and counts end with December (push.LAST_MONTH). These tests hold the push's own working for the months they were written with, so that last month is set far off."""
+    from whatifs import push
+    monkeypatch.setattr(push, "LAST_MONTH", "9999-12")

@@ -7,7 +7,7 @@ from whatifs import core, costguard as CG, models as M, shorts2 as SH, storyrun 
 WORDS = ["grandmother", "lie"]      # the topic words of the story, as its writer hands them in
 
 @pytest.fixture(autouse=True)
-def _on(setting): setting("STORY_FRAMES_ON", "TRUE")
+def _on(setting): setting("STORY_FRAMES_ON", "TRUE"); setting("REPEAT_JUDGES_ON", "TRUE")      # V1 (29 Dec 2026): the four stills are silent beside the one viewer; these tests are of the look itself
 
 @pytest.fixture
 def film(tmp_path):

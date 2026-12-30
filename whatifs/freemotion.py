@@ -76,6 +76,11 @@ def _limit_s():
     from whatifs import shorts2 as SH
     left = SH.time_left_min(); return 60.0 * (LIMIT_MIN if left is None else min(LIMIT_MIN, left - SH.MAKE_MIN))
 
+def _film_limit_s():
+    """Seconds a painted film's clips may take: nothing dear comes after them in their job but the start of the drawing machines."""
+    from whatifs import shorts2 as SH
+    left = SH.time_left_min(); return 60.0 * (30 if left is None else min(30, left - 6))
+
 def _py():
     """The client's own Python ('' = none here, and offline always none: a rehearsal never reaches the real machine)."""
     p = os.path.join(os.path.expanduser("~"), "modal-client", "bin", "python"); return p if not FAKE and os.path.isfile(p) else ""
@@ -261,7 +266,7 @@ def _order(what, jobs, ep, no=None, wd=None):
         except Exception as e: w_ = str(e)[:150] if isinstance(e, ValueError) else f"it could not be read ({type(e).__name__})"; out(key, w_, w_)
     if what == "clip" and not no:      # the words of every clip stand: now the look at its pictures, before any machine is asked
         for j in jobs:
-            why = _unseen(j, ep, wd) if str(j["key"]) in ok else ""
+            why = _unseen(j, ep, wd) if str(j["key"]) in ok and not j.get("looked") else ""      # looked = a painting that passed its own look when it was bought (paintbuy), its clip is looked at itself before it is shown
             if why: del ok[str(j["key"])]; out(str(j["key"]), why, why.split(":")[0])
     deep = {}
     def depth(k, seen=()):
@@ -328,24 +333,25 @@ def _takes_run(what, jobs, files, keys, ep, run, room, limit):
         return got, why, row
     finally: shutil.rmtree(d, ignore_errors=True)
 
-def takes(what, jobs, ep, proof=False):
+def takes(what, jobs, ep, proof=False, film=None):
     """{key: [files, lowest seed first]} of one order of `what` (scene, edit, clip) from one start of one machine; {} = the free road is shut and the caller buys as before. It never raises, waits for no
     machine longer than BUSY_S, and asks first: the switch and the proof, the month's stop, the film's, then (in the client's process) the account's own meter."""
-    if not jobs or not (on() or proof): return {}
+    # film = the dollars its caller gives this film: a painted film's own switch and share (paintalive, RULES 81), under the same month's stop
+    if not jobs or not (on() or proof or film): return {}
     try:
         rows = _rows(); mine = [r for r in rows if str(r.get("ep")) == str(ep)]
-        room = min(stop_usd() - used_usd(rows), _film_usd() - sum(_n(r.get("usd"), CM.TAKES_USD_MOST) for r in mine), *([PROOF_FELT_USD - sum(_n(r.get("usd"), 1.0) for r in mine)] if proof else []))
+        room = min(stop_usd() - used_usd(rows), (_film_usd() if film is None else float(film)) - sum(_n(r.get("usd"), CM.TAKES_USD_MOST) for r in mine), *([PROOF_FELT_USD - sum(_n(r.get("usd"), 1.0) for r in mine)] if proof else []))
         if not (all(os.environ.get(k) for k in KEYS) and _py()): got, why, row = {}, "key", {}
         else:
             send, files, keys = _order(what, jobs, ep)
             if not send: return {}
-            got, why, row = _takes_run(what, send, files, keys, ep, f"{ep} {what} {len(mine) + 1}", room, PROOF_MIN * 60.0 if proof else _limit_s())
+            got, why, row = _takes_run(what, send, files, keys, ep, f"{ep} {what} {len(mine) + 1}", room, PROOF_MIN * 60.0 if proof else _limit_s() if film is None else _film_limit_s())
         if not row: log(f"free takes: no machine is asked for {len(jobs)} {WHAT[what]} ({why}): bought as before", "INFO", ep)
-        if not proof: _tell("" if got else why or "crash")
+        if not proof and film is None: _tell("" if got else why or "crash")
         return got
     except Exception as e:
         log(f"free takes: {type(e).__name__}: bought as before", "WARN", ep)
-        if not proof: _tell("crash")
+        if not proof and film is None: _tell("crash")
         return {}
 
 def pictures(jobs, episode):

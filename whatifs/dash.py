@@ -31,7 +31,7 @@ def _text(r, n=None):
     unreleased premise (`notify.DASH_PRIVATE`), only the kind's plain name (a special's card: `SPECIAL_LINE`); its buttons still show. PATCH1 R2-M9b: an idea row shows up to 1,500
     characters (the words its BUILD tap builds, `route`), every other row 400, unless the caller names a length."""
     from whatifs import notify as NT
-    n = (1500 if r.get("kind") == "idea" else 400) if n is None else n
+    n = (1500 if r.get("kind") in ("idea", "meta_key_renewal") or NT.long_card(r) else 400) if n is None else n
     film = NT.watch(r.get("text"))[1]; w = f" Watch: {film}" if film else ""      # K5 (MEND list): a card about a made film always shows its link - whole, after the words
     if r.get("kind") in ("special_ready", "special_review"): return SPECIAL_LINE.format(what=_special_what(r)) + (f" Watch it: {film}" if film else "")
     if r.get("kind") in NT.DASH_PRIVATE: return PRIVATE_LINE.format(name=NT.name(r.get("kind"))) + w
@@ -104,14 +104,15 @@ def _docket():
         else:
             verbs = {str(lbl)[:24]: f"ACT|{r['id']}|{i}" for i, (lbl, _v) in enumerate(btns)}
         exp = parse_iso(r.get("expires_at")); created = parse_iso(r.get("created"))
-        txt = _text(r) if two else re.sub(r"<[^>]+>", "", r.get("text", ""))[:1500 if r.get("kind") == "idea" else 400]
+        renewal = kind == "meta_key_renewal"
+        txt = _text(r) if two or renewal else re.sub(r"<[^>]+>", "", r.get("text", ""))[:1500 if r.get("kind") == "idea" else 400]
         if r.get("kind") == "idea": txt = _builds(r) or txt                  # PATCH2 O2: an idea card shows the words its tap (ACT) builds, whole
         late = two and NT.overdue(r)                                          # DASH1 L (4): past its deadline - no live tap, never "in now": what happens, in words
         tap = "" if late else NT.tap_words(r)                                # DASH1 B1: what each tap changes and costs, and what no tap means
-        cards.append({"id": r["id"], "kind": kind, "title": txt[:90], "why": (txt if r.get("kind") == "idea" or two else txt[:400]) + (" " + tap if tap else ""),      # TOOLS PART B W2: `_text` cut it already, never half a sentence
+        cards.append({"id": r["id"], "kind": kind, "title": txt[:90], "why": (txt if r.get("kind") == "idea" or two or renewal else txt[:400]) + (" " + tap if tap else ""),      # TOOLS PART B W2: `_text` cut it already, never half a sentence
                       "default_label": NT.overdue_words(r) if late else r.get("default_action") or "Nothing happens", "default_at": NT.deadline(r),
                       "window_h": round((exp - created).total_seconds() / 3600) if exp and created else 0, "verbs": {} if late else verbs,
-                      **({"links": _links(r)} if two else {}), **({"overdue": True} if late else {})})
+                      **({"links": _links(r)} if two or renewal else {}), **({"overdue": True} if late else {})})
     return cards if two and NT.cards_on() else cards + _own_cards(st, two)      # CARDS 1: the docket is "Needs you", row for row; the two cards the page builds itself are his optional taps (`_optional`)
 
 def _own_cards(st, two):
@@ -318,9 +319,15 @@ def _whole_line():
     return f"Whole-story Shorts this month: the money carries {n} of {m}." + (f" Rs {x:,} a month for AI, services and GitHub's machines would carry all {m}." if x > 0 else "") + ws9
 
 def _first_try():
-    from whatifs import storytries as TRY
-    try: return TRY.line()
-    except Exception as e: log(f"dashboard: the line of the first tries was not read: {scrub(e)[:120]}", "WARN"); return ""
+    from whatifs import firsttry as FT, storytries as TRY
+    parts = []
+    try:
+        if (x := FT.line()): parts.append(x)
+    except Exception as e: log(f"dashboard: the line of the long films' first tries was not read: {scrub(e)[:120]}", "WARN")
+    try:
+        if (x := TRY.line()): parts.append(x)
+    except Exception as e: log(f"dashboard: the line of the first tries was not read: {scrub(e)[:120]}", "WARN")
+    return " ".join(parts)
 
 def _money():
     from whatifs import governor as G
@@ -335,8 +342,9 @@ def _money():
         key = f"{r.get('role') or ''} {r.get('item') or ''}".lower()
         label = next((g for g, ps in groups if any(p in key for p in ps)), "Other")
         lines[label] = lines.get(label, 0.0) + _f(r.get("inr"))
-    rev = {"affiliate": 0, "ads": None, "clients": 0}
+    rev = {"affiliate": 0, "ads": None, "clients": 0}; typed_rev = G.has_typed_revenue(mk)
     for r in store().rows("Revenue_Log"):
+        if typed_rev and G._estimate_row(r): continue      # he typed this month's revenue: its estimate counts nothing, here either
         if str(r.get("month", "")).startswith(mk):
             src = str(r.get("source") or "").lower(); key = "affiliate" if "affil" in src else ("ads" if "ad" in src or "youtube" in src else "clients")
             rev[key] = (rev[key] or 0) + _f(r.get("inr_received"))
@@ -363,12 +371,12 @@ def _modes():
     if not S("DASH_TIDY_ON", bool):
         return [{"id": "lean", "name": "Runway", "cost": round(S("RUNWAY_CAP_INR", float)), "text": "One long case a week (Saturdays), Shorts kept, smaller research and chat caps."},
                 {"id": "standard", "name": "Standard", "cost": round(S("BUDGET_CEILING_INR", float)), "text": "Two long cases a week (Tue + Sat), the full Shorts Lab, faces, research and chat."},
-                {"id": "growth", "name": "Growth", "cost": None, "text": "Standard plus a share of last month's revenue. Switches on by itself when revenue arrives."}]
+                {"id": "growth", "name": "Growth", "cost": None, "text": "Standard plus a share of last month's revenue, capped by any month limit or your Rs 20,000 tap. Switches on by itself when revenue arrives."}]
     from whatifs import governor as G
     sh = G.shorts_plan(); most = lambda cell: G.max_long_videos() if G.long_first() else S(cell, int); stay = " A tap switches to this mode from now on, until you tap another; with no tap the mode you are in stays."
     return [{"id": "lean", "name": "Runway", "cost": round(S("RUNWAY_CAP_INR", float)), "text": f"At most {most('RUNWAY_MAX_LONG_PER_MONTH')} long videos and {sh} Shorts a month, smaller research and chat." + stay},
             {"id": "standard", "name": "Standard", "cost": round(S("BUDGET_CEILING_INR", float)), "text": f"At most {most('STANDARD_MAX_LONG_PER_MONTH')} long videos and {sh} Shorts a month, the full Shorts Lab, faces, research and chat." + stay},
-            {"id": "growth", "name": "Growth", "cost": None, "text": f"Standard plus a share of last month's revenue: up to {most('GROWTH_MAX_LONG_PER_MONTH')} long videos a month. It switches on by itself when revenue arrives, unless you tapped Runway or Standard. A tap here lets it switch by itself again."}]
+            {"id": "growth", "name": "Growth", "cost": None, "text": f"Standard plus a share of last month's revenue, capped by any month limit or your Rs 20,000 tap: up to {most('GROWTH_MAX_LONG_PER_MONTH')} long videos a month. It switches on by itself when revenue arrives, unless you tapped Runway or Standard. A tap here lets it switch by itself again."}]
 
 HEALTH_NOTE = {"ok": "",
                "none": "No run has been read yet, so there is nothing to judge. This is not a green light.",
@@ -759,7 +767,7 @@ def build_snapshot():
         try: s = next_slots(1)[0]; nr = {"episode_id": "", "title": "next episode (not written yet)", "slot_et": s.strftime("%Y-%m-%dT%H:%M:%SZ")}
         except Exception: nr = None
     mode = G.budget_mode()
-    lessons = [{"text": str(r.get("lesson"))[:200], "confidence": "medium", "loop": "medium"} for r in st.rows("Lessons")[-5:]]
+    lessons = [{"text": str(r.get("lesson"))[:200], "confidence": "medium", "loop": "medium"} for r in [r for r in st.rows("Lessons") if not str(r.get("applies_to") or "").startswith("maker:")][-5:]]
     rules = [{"text": str(r.get("rule"))[:200], "confidence": "high" if r.get("status") == "active" else "medium", "loop": "fast"} for r in st.rows("Playbook") if r.get("status") in ("active",)][-3:]
     two = (now_utc() - dt.timedelta(hours=48)).strftime("%Y-%m-%dT%H:%M:%SZ")
     acks = [{"id": str(r.get("id") or ""), "verb": r.get("verb"), "at": r.get("ts"), "ok": str(r.get("ok")) == "TRUE", "note": str(r.get("note") or "")[:120]} for r in st.rows("Dash_Acks") if str(r.get("ts", "")) >= two]
@@ -774,7 +782,8 @@ def build_snapshot():
             "health": _health(),
             "settings": {"shorts_per_week": S("SHORTS_PER_WEEK", int),
                          "localizations": bool(S("LOCALIZATIONS_ON", bool)) if "LOCALIZATIONS_ON" in __import__("whatifs.core", fromlist=["DEFAULTS"]).DEFAULTS else False,
-                         "visual_lab": bool(S("VISUAL_LAB_ON", bool)), "facts_watch": bool(S("FACTS_WATCH_ON", bool))},
+                         "visual_lab": bool(S("VISUAL_LAB_ON", bool)), "facts_watch": bool(S("FACTS_WATCH_ON", bool)),
+                         "wa_answers": bool(S("WA_ANSWERS_ON", bool))},      # 27 Dec 2026: the page reads it for the phone-lost tap
             "acks": acks, "whatsapp": str(S("WA_BOT_NUMBER") or ""),
             "alarms": _alarms(on), "groups": _groups(on), "inputs": _inputs(on), "learning": _learning(on, learned), "plan": _plan(on), "desk": _desk(on), "program": _program(on)}      # v12 B-OWNER (PART 6)
     needs = _section(_needs_list, on); needs = needs if isinstance(needs, list) or needs is None else None      # JOB 23: the one list (None with its switch off)
@@ -915,11 +924,18 @@ def route(verb):
     if head == "UNPOST" and len(parts) == 2 and _two():                      # v12 B-OWNER (PART 7): "Take it down" - private and his Hold, never a delete
         from whatifs import contract as CON
         said = CON.unpost(parts[1]); return "is private again" in said, said
+    if head == "WALOST" and len(parts) == 1:                     # 27 Dec 2026: his phone is lost - stop WhatsApp answers at once (any road that reaches route may stop them; turning them back on is WABACK below, dashboard only)
+        from whatifs import wa as WA
+        WA.stop_answers(); return True, "WhatsApp answers are stopped: messages are read but not obeyed until you tap your dashboard"
     if head in ("PAUSE", "RESUME") and len(parts) == 1:
         if head == "RESUME":                                                 # FACE2 F3: Resume ends EVERY pause (his "Pause 7 days" too) - the one road of the policy card's Resume
             from whatifs import caretaker as CT
             return True, str(CT._policy_answer({}, "RESUME"))
-        set_setting("PAUSED", "TRUE"); return True, "paused"
+        set_setting("PAUSED", "TRUE"); log("paused by the owner")
+        try:                                                             # M9c: at once - a film due before the next tick must not slip out
+            from whatifs.manage import hold_scheduled; hold_scheduled("paused by the owner")
+        except Exception as x: log(f"the films were not held at the tap, the next tick holds them: {scrub(x)[:120]}", "WARN")
+        return True, "paused"
     if head == "SET" and len(parts) == 3 and parts[1] in SETTINGS_MAP:
         key, kind = SETTINGS_MAP[parts[1]]
         from whatifs.core import DEFAULTS
@@ -930,9 +946,14 @@ def route(verb):
         else:
             try: val = str(max(1, min(5, int(float(val))))) if kind == "week" else str(max(0, min(4, int(float(val)))))
             except ValueError: return False, "not a number"
+        if key == "WA_ANSWERS_ON" and val == "TRUE": return False, "WhatsApp answers come back on only with a tap on your dashboard, after its PIN"      # 27 Dec 2026: route serves WhatsApp too - it may stop answers, never resume them
         set_setting(key, val)
-        if key == "UPLOAD_LOCK" and val == "off":                                               # FACE2 F5: his switch opened the uploads - the lock's alarms leave with it
-            NT.close_key("risk_lock|", "you opened the uploads", prefix=True); NT.close_key("uploads_private", "you opened the uploads")
+        if key == "UPLOAD_LOCK":
+            if val == "off":                                                                     # FACE2 F5: his switch opened the uploads - the lock's alarms leave with it
+                set_setting("UPLOAD_LOCK_META", "{}")
+                NT.close_key("risk_lock|", "you opened the uploads", prefix=True); NT.close_key("uploads_private", "you opened the uploads")
+            else:
+                set_setting("UPLOAD_LOCK_META", json.dumps({"reason": "owner", "at": iso(), "stage": "manual"}))
         try:                                                                                     # v12 V4: his own tap on a portfolio key is a hand: the key is frozen
             from whatifs.org import strategy as STR
             if STR.on() and key in STR.PORTFOLIO: STR.hand(key, val)
@@ -948,8 +969,15 @@ def _input(msg, aid):
     "dashboard", ref = this action's id, the card it was typed under); the Dash_Acks row holds the verb and "Saved as input N", never his words."""
     from whatifs.org import desk as DESK
     card = str(msg.get("card") or "")
+    if card == "filmidea": return _film_idea(str(msg.get("text") or ""))
     n, _line = DESK.take(str(msg.get("text") or ""), "dashboard", ref=aid, card=card if CARD_RX.fullmatch(card) else "")
     return (True, f"Saved as input {n}") if n else (False, "nothing to save")
+
+def _film_idea(words):
+    """Row 14: his story idea from the page's field "My film idea" - comicidea.owner_idea's road (the same checks as every idea, marked his,
+    older than every other so it is written first); the same road a "Film idea: ..." on WhatsApp takes through the desk."""
+    from whatifs import comicidea as CI
+    return CI.owner_idea(words)
 
 def handle_action(payload_json):
     """repository_dispatch 'dash_action' entry point. Never prints the verb or any text (public logs, K32)."""
@@ -957,7 +985,11 @@ def handle_action(payload_json):
     except Exception as e: log(f"dashboard action not readable ({type(e).__name__})", "WARN"); return False
     aid, verb = str(msg.get("id") or ""), str(msg.get("verb") or "")
     if any(r.get("id") == aid for r in store().rows("Dash_Acks")): log("dashboard action already handled"); return True
-    try: ok, note = _input(msg, aid) if verb == "INPUT" and _two() else route(verb)
+    try:
+        if verb == "WABACK":                                     # 27 Dec 2026: only this road (a dashboard tap, after the Worker's PIN session) turns WhatsApp answers back on - route() itself refuses it everywhere else
+            from whatifs import wa as WA
+            WA.start_answers(); ok, note = True, "WhatsApp answers are on again"
+        else: ok, note = _input(msg, aid) if verb == "INPUT" and _two() else route(verb)
     except Exception as e: ok, note = False, "not done: it stopped on an error. Tap it again in a few minutes"; log(f"dashboard action failed: {scrub(e)[:160]}", "WARN")      # REVIEW1 A8: the next step is said      # FACE2 T2: the error is the log's, never his note
     _ack(aid, verb, ok, note); log(f"dashboard action handled ({'ok' if ok else 'not done'})")
     try: publish()
@@ -1124,12 +1156,12 @@ FUND_CELLS = {"fal": "FAL_FUNDED_USD", "google": "GEMINI_FUNDED_USD", "claude": 
 FUND_MAX_USD = 1000.0
 FUND_WORDS = "type the balance {whose} own page shows now, in US dollars"      # REVIEW1 A2: the ONE wording of what he types after a recharge (dashboard, top-up mail)
 SETTINGS_MAP.update({"auto_reload": ("AUTO_RELOAD_ON", "bool"), "upload_lock": ("UPLOAD_LOCK", "onoff"),      # the switches the e-mails name (the desk's P1b notes)
-                     "skip_below_bar": ("SKIP_IF_BELOW_BAR", "bool"), "character_theater": ("CHARACTER_THEATER_ON", "bool")})
+                     "skip_below_bar": ("SKIP_IF_BELOW_BAR", "bool"), "character_theater": ("CHARACTER_THEATER_ON", "bool"), "wa_answers": ("WA_ANSWERS_ON", "bool")})      # 27 Dec 2026: off = his phone is lost; on again only by WABACK here (route refuses it)
 _JOB_WORDS = {"tick": "The regular check", "learn": "The daily learning", "money": "The money check", "release": "Publishing", "trends": "The weekly trend scout",
               "brief": "The monthly brief", "setup": "Setup", "prready": "A change you ordered", "produce": "Making a video", "dash": "Your dashboard taps"}
 _TAP_WORDS = {"PAUSE": "Pause", "RESUME": "Resume", "PICK": "a cover", "MODE": "a spending mode", "MERGE": "Merge", "REJECT": "Reject", "ACT": "an answer",
               "SET": "a switch", "FUNDED": "I have recharged", "BUILD": "Build it", "PARK": "Park", "LINKED": "Mark as done", "LOCKSHEETS": "Lock these",
-              "REDOSHEETS": "Redo", "UNPOST": "Take it down", "UNDO": "Undo", "INPUT": "Send"}
+              "REDOSHEETS": "Redo", "UNPOST": "Take it down", "UNDO": "Undo", "INPUT": "Send", "WALOST": "stop WhatsApp answers", "WABACK": "turn WhatsApp answers back on"}
 _STEPS = ("Written", "Voiced", "Pictures", "Uploaded", "Scheduled", "Public")
 _STAGE = {"PLANNING": 0, "VOICING": 1, "VISUALS": 2, "RESUMING": 2, "UPLOADED": 3,      # the join (LONG L5): a try the clock stopped cleanly is at its pictures
            "AWAITING_APPROVAL": 3, "HELD": 3, "HOLD_QC": 3, "STUCK_PRIVATE": 3, "SCHEDULED": 4, "LIVE1": 5, "LIVE": 5}
@@ -1172,8 +1204,18 @@ def _released_long(now=None):
         if str(r.get("views") or "").strip() != "": views[r.get("episode_id")] = _f(r.get("views"))
     eps = [e for e in st.rows("Episodes") if e.get("yt_id") and parse_iso(e.get("slot_et")) and parse_iso(e.get("slot_et")) <= now
            and str(e.get("status") or "").upper() in PUBLIC_LONG]                      # FACE2 F4: only a film that is really public (never killed, held, taken down or stuck private)
-    return [{"id": e.get("episode_id"), "kind": "long", "title": str(e.get("title") or "")[:90], "at": e.get("slot_et"), "views": views.get(e.get("episode_id")),
-             "src": "Analytics (72-hour views)"} for e in sorted(eps, key=lambda e: str(e.get("slot_et")), reverse=True)]
+    old = [{"id": e.get("episode_id"), "kind": "long", "title": str(e.get("title") or "")[:90], "at": e.get("slot_et"), "views": views.get(e.get("episode_id")),
+            "src": "Analytics (72-hour views)"} for e in sorted(eps, key=lambda e: str(e.get("slot_et")), reverse=True)]
+    return sorted(_long_films(now) + old, key=lambda x: str(x["at"]), reverse=True)
+
+def _long_films(now):
+    """Row 57: the posted long films (tab Specials, kind setfilm) as long videos, with the most views any tab counted for them (None = none counted yet)."""
+    from whatifs import shown as SHOWN, lifetime as LIFE
+    films = SHOWN.long_films(now)
+    if not films: return []
+    seen = {str(r.get("yt_id")): LIFE.counted(r) for r in store().rows(LIFE.TAB)}
+    most = lambda r: max(_f(r.get("views_7d")) or 0, seen.get(str(r.get("yt_id")), 0)) or None
+    return [{"id": r.get("id"), "kind": "long", "film": True, "title": str(r.get("title") or "")[:90], "at": iso(t), "views": most(r), "src": "Lifetime (views so far)"} for r, t in films]
 
 PUBLIC_LONG = ("LIVE", "LIVE1")      # FACE2 F4: a long video's statuses once its release step saw it public (manage.release, recover_stuck, _give_up_stuck)
 
@@ -1188,7 +1230,7 @@ def _verdict(v, peers, kind=""):
     """One word against his own usual (the median of the same kind, at least 3 read): Strong, Good, Usual, Below; Waiting when not read yet. A Short under YouTube's first test is neither good nor bad, and no measure for others."""
     from whatifs.lifetime import STEP_TESTED
     if v is None: return "Waiting"
-    low = STEP_TESTED if kind == "short" else 0
+    low = STEP_TESTED if kind in ("short", "long") else 0      # K19 (29 Dec 2026): a long film too: 8 views against a usual 4 were called Strong
     if v < low: return "Not tested yet"
     read = [p for p in peers if p is not None and p >= low]
     if len(read) < 3: return ""
@@ -1209,7 +1251,7 @@ def _channel():
             "tiles": views + [{"id": "subs", "label": "Subscribers", "v": last["subs"], "change_7d": _change_7d(rows, "subs"), "unit": "", "empty": "Comes with the first daily reading", "src": "Scoreboard"},
                       {"id": "hours", "label": "Watch hours, 12 months", "v": last["hours"], "change_7d": _change_7d(rows, "hours"), "unit": " h", "empty": "Comes with the first daily reading", "src": "Scoreboard"},
                       {"id": "best", "label": "Best video this month", "v": best["views"] if best else None, "unit": " views", "title": best["title"] if best else "",
-                       "empty": "Shows when a video of this month has its 72-hour views", "src": "Analytics (72-hour views)"}],
+                       "empty": "Shows when a video of this month has its 72-hour views", "src": best["src"] if best else "Analytics (72-hour views)"}],
             "series": {"label": "Subscribers, last 28 days", "src": "Scoreboard", "points": pts}}
 
 def _views(SBD, rows, day0):
@@ -1238,7 +1280,8 @@ def _goal():
         d = dt.date.fromisoformat(until) + dt.timedelta(days=1)
         after = f"From {d.day} {d:%b %Y} the bar is {int(nxt.get('hours') or 0):,} watch hours or {int(nxt.get('shorts') or 0):,} Shorts views."
     pace = SBD.sub_pace(rows); eta = SBD.eta(last["subs"], int(bar.get("subs") or 1000), pace) if last["subs"] is not None else None
-    mk = now_utc().strftime("%Y-%m"); inc = sum(_f(r.get("inr_received")) for r in store().rows("Revenue_Log") if str(r.get("month", "")).startswith(mk))
+    mk = now_utc().strftime("%Y-%m")
+    from whatifs import governor as _G; inc = _G.month_revenue(mk)      # typed rows, else the estimate - never both summed
     bars = [] if not rows else [
         {"id": "subs", "label": "Subscribers", "v": last["subs"], "of": int(bar.get("subs") or 0), "change_7d": _change_7d(rows, "subs"), "unit": "", "src": "Scoreboard"},
         {"id": "hours", "label": "Public watch hours of long videos, 12 months", "v": last["hours"], "of": int(bar.get("hours") or 0), "change_7d": _change_7d(rows, "hours"), "unit": " h", "src": "Scoreboard"},
@@ -1267,8 +1310,14 @@ def _videos():
     if not nxt:      # THE LONG FILM OF A SET has its bar while it is made, judged and sent (Job 61)
         from whatifs import setfilm as SF
         b = SF.bar(now); nxt = {"episode": "", "title": b["title"][:90], "kind": "long", "slot": "", "steps": b["steps"]} if b else None
+    if not nxt:      # row 57: a long film that waits to be sent comes before the next Short
+        from whatifs import publicdoor as DOOR
+        w = next((r for r in reversed(store().rows("Specials")) if r.get("kind") == "setfilm" and not r.get("yt_id") and r.get("status") == DOOR.NO_VERDICT and DOOR.verdict(str(r.get("id")))[0] != "fail"), None)
+        if w: nxt = {"episode": "", "title": str(w.get("title") or "")[:90], "kind": "long", "slot": "", "steps": []}
     if not nxt and OV.next_story(now): nxt = {"episode": "", "title": OV.next_story(now)[:90], "kind": "short", "slot": "", "steps": []}      # while every Short is a story: the next one, without an hour that nobody has promised
     recent = sorted(longs[:5] + shorts[:5], key=lambda x: str(x["at"]), reverse=True)[:5]
+    films = [x for x in longs if x.get("film")]; rest = [x for x in recent if not x.get("film")]      # row 57: his long films stand first, three places at least when other videos fill the rest
+    recent = (films[:max(3, 5 - len(rest))] + rest)[:5]
     for x in recent: x.update(verdict=_verdict(x["views"], [y["views"] for y in (longs if x["kind"] == "long" else shorts)], x["kind"]), life=_life(x["id"]),
                               thumb=f"api/thumb/{x['id']}/A" if THUMB_RX.match(str(x.get("id") or "")) else "")      # finish-7dec 19: the picture `put_thumb` stored; none stored -> the page drops the broken picture (its data-thumb error handler)
     sp = G.split(now)
@@ -1352,7 +1401,7 @@ def _keys():
     x = rows[0]
     try: days = (dt.date.fromisoformat(str(x["date"])[:10]) - _ist_today()).days
     except ValueError: days = None
-    return {"name": str(x.get("name") or ""), "date": str(x["date"])[:10], "days": days, "renew": "Renew it on its own page before then; a reminder comes 14 and 3 days before."}
+    return {"name": str(x.get("name") or ""), "date": str(x["date"])[:10], "days": days, "renew": x.get("renew") or "Renew it on its own page before then; a reminder comes 14 and 3 days before."}
 
 def _balances():
     rows = _section(_balance_rows); rows = rows if isinstance(rows, list) else []
@@ -1385,6 +1434,7 @@ def _switches():
     from whatifs import launch as LA
     return {"affiliate_block": bool(S("AFFILIATE_ON", bool)), "auto_reload": bool(S("AUTO_RELOAD_ON", bool)), "upload_lock": LA.lock_state() != "off",
             "skip_below_bar": bool(S("SKIP_IF_BELOW_BAR", bool)), "character_theater": bool(S("CHARACTER_THEATER_ON", bool)),
+            "wa_answers": bool(S("WA_ANSWERS_ON", bool)),      # 27 Dec 2026: the phone-lost stop, read by the page's Controls tap
             "clip_sound": bool(S("CLIP_SOUND_ON", bool))}      # TOOLS S1
 
 def panel(snap):

@@ -129,12 +129,12 @@ def test_three_titles_and_thumbnails_are_kept_ready_for_youtubes_own_test(monkey
     _out_long(slot_h=5, ep="EPJ4F"); assert PK.ab_ready() == 0                                              # not out yet: nothing
     ep = _out_long(); assert PK.ab_ready() == 1 and PK.ab_ready() == 0                                     # once a long video, after its slot
     row = next(r for r in core.store().rows("Owner_Actions") if r.get("kind") == "ab_ready")
-    t = row["text"]; assert row["episode_id"] == ep and "Test & Compare" in t and "computer" in t and "studio.youtube.com/video/vidJ4" in t, t
+    t = row["text"]; assert row["episode_id"] == ep and "A/B Testing" in t and "computer" in t and "studio.youtube.com/video/vidJ4" in t, t
     assert all(f"Title {k}" in t and f"drive.google.com/file/d/th{k}/view" in t for k in "ABC"), t
     assert row["id"] not in {r["id"] for r in NT.needs()} and ["I started it", f"NATIVETEST {ep}"] in json.loads(row["buttons"])      # optional: never waits
     NT.answer(row["id"], f"NATIVETEST {ep}")
     e = next(x for x in core.store().rows("Episodes") if x["episode_id"] == ep); setting("ANTI_MYTH_ON", "TRUE")
-    assert PK.may_edit(e)[0] is False and "Test & Compare" in PK.may_edit(e)[1]                            # his tap: code edits nothing inside his test
+    assert PK.may_edit(e)[0] is False and "A/B Testing" in PK.may_edit(e)[1]                            # his tap: code edits nothing inside his test
     setting("NATIVE_TEST_REMINDER_ON", "FALSE"); _out_long(ep="EPJ4B"); assert PK.ab_ready() == 0          # his switch off: nothing
     assert "ab_ready()" in inspect.getsource(MG.tick)
 

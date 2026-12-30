@@ -92,6 +92,14 @@ def _drop_footage(r):
         from whatifs import publish as PUB; PUB.drive_delete(fid)
     except Exception as e: log(f"kept footage {fid} not deleted: {scrub(e)[:80]}", "WARN")
 
+def _hd_waiting(yt_id):
+    """True when tab HD_Wait holds this video still private (or cannot be read: never judged public): its public hour has not come yet."""
+    try:
+        from whatifs import hdgate as HG
+        r = HG.row(yt_id)
+    except Exception: return True
+    return bool(r and r.get("state") not in (HG.PUBLIC, HG.CAP))
+
 def _leaves(r, why, short):
     """What is written on the row of a Short that leaves the ladder with the window: its kept footage goes - unless the long film of its set is still to be made from it (storyshort.set_waits); then it goes at the
     first reading after that film. A tab Stories that cannot be read deletes nothing: {} = asked again at the next reading. Only a story is asked."""
@@ -149,8 +157,9 @@ def read(now=None):
             log(f"Short {s0['id']}: it was made but had no step on the ladder - added now, without its kept footage", "ERROR", s0["id"])
     for r0 in st.rows(TAB):
         r = dict(r0); upd = {}
-        if r.get("state") == "MADE":                                     # it waited for the owner's Approve: public once its row on tab Specials has a YouTube id
+        if r.get("state") == "MADE":                                     # it waited for the owner's Approve: public once its row on tab Specials has a YouTube id - and the HD gate is no longer holding it private
             y = str((sp.get(r["id"]) or {}).get("yt_id") or "")
+            if y and _hd_waiting(y): y = ""                              # still private on the gate: its clock starts when it opens the film, never at the upload
             if y: upd.update(yt_id=y, posted=iso(now), state="POSTED"); r.update(upd)
             else:                                                            # v12 V2c-b2: made and never public (never approved, uploads never opened): it leaves the ladder with the window
                 t = parse_iso((sp.get(r["id"]) or {}).get("made") or (sp.get(r["id"]) or {}).get("ts"))
@@ -317,6 +326,7 @@ def gate(now=None, salvo=False):
         from whatifs.org import salvo as SAL
         if SAL.owed(): return True, "Part 2 of the launch flagship", SAL.ground(now)
     if not on(): return True, "the ladder is switched off (LADDER_ON / SHORTS_TRACK_ON)", None
+    if S("COMIC_ON", bool): return True, "the ladder rests while the long films come first (COMIC_ON)", None      # row 65: no Short has to win before a long film
     if str(S("OWNER_NEXT_PREMISE") or "").strip():
         o = override("owner_brief", "the owner locked his own topic for the next long video (Owner Brief)", now)
         return True, "the owner's own locked topic", o
@@ -670,16 +680,18 @@ def _thanks(sid):
     ok = re.fullmatch(r"[^\W_][\w.-]{1,29}", word) and not any(x.search(word) for x in (COM.BAD, COM.LINK, COM.LEAVE, PII))
     return chr(10) * 2 + f"This one came from a comment{' by ' + name if ok else ''}. Thank you!"
 
-def own_text(r, link=""):
+def own_text(r, link="", word="Full story: "):
     """One plain question from the Short's own premise, by rule (no model call; no ask for likes, subscribers or shares): 'If <the what-if>, what
     would you do first?'; with `link` (its long video is public) a second paragraph 'Full story: <link>'. "" when the row has no premise or title.
-    A story's own question, written with it (storyshort.own_question), stands in the rule's place. Under a story INVITE follows it, but only while the writer is asked to name the comment
+    A story's own question, written with it (storyshort.own_question), stands in the rule's place. Under a story INVITE follows it, but only while stories are made (STORY_3D_ON) and the writer is asked to name the comment
     a story came from: before that nobody could tell that one ever became a film. Where the finished film really holds the lost sock one line asks for it (storyfind.ask)."""
-    more = chr(10) * 2 + "Full story: " + link if link else ""
+    more = chr(10) * 2 + word + link if link else ""
     if r.get("hook") == "story":
         from whatifs import storyfind as FIND, storyshort as ST
-        find = FIND.ask(r.get("id")); more = (chr(10) + find if find else "") + (chr(10) + INVITE if '"from_comment"' in ST.form() else "") + more + _thanks(r.get("id")); q = ST.question_of(r.get("id"))
+        find = FIND.ask(r.get("id")); more = (chr(10) + find if find else "") + (chr(10) + INVITE if S("STORY_3D_ON", bool) and '"from_comment"' in ST.form() else "") + more + _thanks(r.get("id")); q = ST.question_of(r.get("id"))
         if q: return q + more
+        said = " ".join(str(r.get("hook_line") or "").split()).replace('"', "'")
+        if said: return f'"{said}" What would you do here?' + more      # a scene Short's premise is its long film's title: two Shorts would get one comment
     p = " ".join(str(r.get("premise") or r.get("title") or "").split()).strip().rstrip("?.!").strip()
     if p.lower().startswith("what if "): p = p[8:].strip()
     if not p: return ""
@@ -687,14 +699,56 @@ def own_text(r, link=""):
     if w.lower() in _LOWER: p = w.lower() + p[len(w):]
     return f"If {p}, what would you do first?" + more
 
-def _long_link(r, st):
-    """The youtu.be link of the long video made about this Short (its ladder row's episode_id) once that video is LIVE, else ""."""
+def _long_link(r, st, now=None):
+    """(youtu.be link, the words before it) of the long video this Short leads to, ("", "") = none: a scene Short's own long film once public; else the long video made about it (its ladder row's
+    episode_id) once LIVE; else, for a story or a scene Short, the newest public long film."""
+    from whatifs import shown as SHOWN
+    mine = next((x for x in st.rows("Specials") if str(x.get("id")) == str(r.get("id"))), {}); film = SHOWN.scene_mark(mine)[0]; longs = SHOWN.long_films(now)
+    own = next((x for x, _t in longs if str(x.get("id")) == film), None) if film else None
+    if own: return f"https://youtu.be/{own['yt_id']}", "Full story: "
     ep = str(r.get("episode_id") or "")
     e = next((x for x in st.rows("Episodes") if x.get("episode_id") == ep), None) if ep else None
-    return f"https://youtu.be/{e['yt_id']}" if e and e.get("yt_id") and str(e.get("status") or "").upper() == "LIVE" else ""
+    if e and e.get("yt_id") and str(e.get("status") or "").upper() == "LIVE": return f"https://youtu.be/{e['yt_id']}", "Full story: "
+    if longs and (film or r.get("hook") == "story"): return f"https://youtu.be/{longs[0][0]['yt_id']}", "A long one: "
+    return "", ""
+
+def _coming(r, now=None):
+    from whatifs import comicfilm as CF
+    try: return CF.coming_ask(r.get("id"), now)
+    except Exception as e: log(f"ladder: the coming film's question was not read ({scrub(e)[:100]}): the film asks its own", "WARN"); return {}
+
+def _long_question(r, nxt=None):
+    """A long film's first comment: the best answer line when one waits, then, while the coming film is known (coming_ask), one sentence that asks for its dare or question; else its dare's claim and ask first, then the line that asks for the hidden thing; else the question the film itself ends on and the hidden thing (comicfilm.short_rec keeps all); else its row's own first_comment, else one question made of its title; no model, no call."""
+    from whatifs import comicidea as CI, comicfilm as CF, names as NM
+    d = next((d for x, d in CI.newest(CI.REC) if x.get("id") == r.get("id")), None) or {}
+    lead = NM.name_line(NM.for_film(r.get("id"), d))
+    def out(text): return "\n".join(x for x in (lead, text) if x)
+    nxt = _coming(r) if nxt is None else nxt
+    if nxt:
+        ask = nxt["ask"] if nxt["ask"][-1] in ".?!" else nxt["ask"] + "?"
+        claim = nxt.get("claim", "").rstrip(".!? ")
+        return out(f"Answer our next film's dare before it comes, \"{claim}\": {ask}" if claim else f"Answer our next film's question before it comes: {ask}")
+    dare = d.get("dare") if isinstance(d.get("dare"), dict) else (CF.dare_of(r.get("id")) or {})
+    claim, ask = " ".join(str(dare.get("claim") or "").split()), " ".join(str(dare.get("ask") or "").split())
+    if claim and ask:
+        text = (claim if claim[-1] in ".?!" else claim + ".") + " " + (ask if ask[-1] in ".?!" else ask + "?")
+        return out("\n".join(x for x in (text, str(d.get("hidden") or "").strip()) if x))
+    q = str(d.get("ask") or "").strip()
+    if q: return out("\n".join(x for x in (q if q[-1] in ".?!" else q + "?", str(d.get("hidden") or "").strip()) if x))
+    title = " ".join(str(r.get("title") or "").split()).rstrip("?.! ")
+    return out(str(r.get("first_comment") or "").strip() or (f'"{title}": what would you have done first?' if title else ""))
+
+def _older_tail(r, when, now):
+    """The tail of a new film's first comment (cell NEXT_FILM_ON): an older public film to watch next, the newest sharing this film's wish else the newest long one before it. "" when there is none."""
+    if not S("NEXT_FILM_ON", bool): return ""
+    from whatifs import seo as SEO
+    target = {"id": str(r.get("id") or ""), "yt": str(r.get("yt_id") or ""), "when": when, "kind": "short",
+              "title": str(r.get("title") or ""), "premise": str(r.get("premise") or "")}
+    best = SEO.best_next(target, [f for f in SEO.public_films(now) if f["when"] < when])
+    return f"\n\nWatch this one next: https://youtu.be/{best['yt']}" if best else ""
 
 def own_comment(now=None):
-    """UPDATE 1 U18 (SHORT_OWN_COMMENT_ON): every Short public under OWN_HOURS with no first comment of the channel yet gets ONE (own_text, through
+    """UPDATE 1 U18 (SHORT_OWN_COMMENT_ON): every Short and every long film public under OWN_HOURS with no first comment of the channel yet gets ONE (own_text, a film _long_question; through
     publish.yt_comment, the youtube.force-ssl scope the sign-in holds); kept on OWN_COMMENT_STATE by YouTube's comment id, so a Short is never
     commented twice. Never while paused. YouTube's API cannot pin a comment: pinning stays his optional tap. Returns the comments YouTube kept."""
     if not S("SHORT_OWN_COMMENT_ON", bool): return 0
@@ -706,16 +760,22 @@ def own_comment(now=None):
     now = now or now_utc(); st = store()
     try: state = [a for a in json.loads(S("OWN_COMMENT_STATE") or "[]") if isinstance(a, dict)]
     except (TypeError, ValueError): state = []
-    done, n = {str(a.get("short")) for a in state if a.get("cid") or int(a.get("tries") or 0) >= OWN_TRIES}, 0
-    for r in rows():
+    done, n = {str(a.get("short")) for a in state if a.get("cid") or a.get("sending") or int(a.get("tries") or 0) >= OWN_TRIES}, 0
+    from whatifs import shown as SHOWN, names as NM
+    for r, film in [(r, False) for r in rows()] + [(dict(f, posted=iso(t)), True) for f, t in SHOWN.long_films(now)]:
         t = parse_iso(r.get("posted")); sid = str(r.get("id") or "")
         if not sid or not r.get("yt_id") or not t or sid in done or (now - t).total_seconds() > OWN_HOURS * 3600: continue
-        link = _long_link(r, st); text = own_text(r, link)
+        nxt = _coming(r, now) if film else {}
+        link, word = ("", "") if film else _long_link(r, st, now); text = _long_question(r, nxt) if film else own_text(r, link, word)
+        if text: text += _older_tail(r, t, now)          # 27 Dec 2026: the comment ends on an older film to watch next
         if not text: continue
+        if film and NM.on() and (nxt or NM._state(sid).get("asked")): NM._keep(sid, dict(NM._state(sid), asked=nxt), now)      # the judge reads the answers against what is asked here
+        tr = next((a for a in state if str(a.get("short")) == sid and not a.get("cid")), None)
+        if tr is None: tr = {"short": sid, "yt": r["yt_id"], "tries": 0}; state.append(tr)
+        tr["sending"] = True; set_setting("OWN_COMMENT_STATE", json.dumps(state[-OWN_KEEP:]))      # M6: said before it is asked, so a job killed in the call never posts it twice
         cid = PUB.yt_comment(r["yt_id"], text)
+        tr.pop("sending")
         if not cid:                                               # R11: a refused try is counted; after OWN_TRIES no more tries (the upload quota is never eaten)
-            tr = next((a for a in state if str(a.get("short")) == sid and not a.get("cid")), None)
-            if tr is None: tr = {"short": sid, "yt": r["yt_id"], "tries": 0}; state.append(tr)
             tr["tries"] = int(tr.get("tries") or 0) + 1; tr["at"] = iso(now)
             if tr["tries"] >= OWN_TRIES: done.add(sid); log(f"ladder: YouTube kept no first comment under Short {sid} after {OWN_TRIES} tries - no more tries for it", "WARN")
             else: log(f"ladder: YouTube kept no first comment under Short {sid} - tried again at the next pass", "WARN")
