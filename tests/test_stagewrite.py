@@ -1,6 +1,7 @@
 """JOB 84 (26 Dec 2026): the writer's rooms and shot rows for a film of our own stage. Made-up people and places only (a kitchen, a street, an office; hero, nina, boss)."""
 import copy, hashlib, json
 import pytest
+from whatifs import direction as DIR
 from whatifs import comicwrite as CW
 from whatifs import core
 from tests import test_comicwrite as T
@@ -12,7 +13,7 @@ h = lambda v: hashlib.md5(json.dumps(v, sort_keys=True).encode()).hexdigest()
 def _keep_calls(base, calls):
     class K(base):
         def __call__(self, role, prompt, **kw):
-            if kw["step"] in ("shots", "reshoot"): calls.append([role, kw["step"], prompt, kw["system"]])
+            if kw["step"] in ("shots", "reshoot"): assert kw["system"].startswith(DIR.text() + "\n\n"); calls.append([role, kw["step"], prompt, kw["system"].removeprefix(DIR.text() + "\n\n")])      # V1 (29 Dec 2026): the direction stands at the head; all after it is as it was
             return super().__call__(role, prompt, **kw)
     return K()
 
@@ -22,9 +23,10 @@ def test_a_the_cell_is_stage_as_shipped():
     assert core.DEFAULTS["COMIC_DRAWER"][0] == "stage" and '"stage"' in core.DEFAULTS["COMIC_DRAWER"][1]
 
 
-@pytest.mark.parametrize("base, calls_were, rows_were, keys", [(T.Writer, "d05fe2242ad61832a8df65d26d16232c", "b187c327cf775a6fda97c26b83152191", 3), (T.Shooter, "9520e447166403e69851721795ddf254", "97aecfb4caeb9da5a21472d781252435", 4)])
+@pytest.mark.parametrize("base, calls_were, rows_were, keys", [(T.Writer, "2e934fa3471d1972038f1670c4d76435", "b187c327cf775a6fda97c26b83152191", 3), (T.Shooter, "328f606461627b1693dbb5eea1838f21", "97aecfb4caeb9da5a21472d781252435", 4)])
 def test_a_with_cutout_the_orders_and_the_rows_are_byte_for_byte_as_before(tmp_path, base, calls_were, rows_were, keys, setting):
     setting("COMIC_DRAWER", "cutout")
+    # RULES 10 and 11 (29 Dec 2026): the two order values are anew for the five laws and the count line alone (with those lines taken out the old d05fe224.. and 9520e447.. come out; the rows did not move)
     # 26 Dec 2026: taken anew when the made-up lines got the marks of the film laws; with the old lines and no law the four old values still came out byte for byte (27 Dec: anew for the new last line of the made-up film; the code before it gives the same four values for that line)
     calls = []; got = CW.run(T.IDEA, "G1", ask=_keep_calls(base, calls), work=str(tmp_path), **QUIET)
     assert h(calls) + " " + h(got["rows"]) == calls_were + " " + rows_were

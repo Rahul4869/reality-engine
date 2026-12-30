@@ -320,5 +320,6 @@
     "function": "teach_readers"
   },
   {"id": "FILM_DARE", "said": "A long film's first comment opens with its dare.", "kind": "film", "read": "the finished film's record dare", "must": "a claim and a question are there", "field": "dare", "file": "whatifs/ladder.py", "function": "_long_question"},
-  {"id": "BESIDE_HIT_ON", "said": "Our opening and highest moment are looked at beside one known long hit.", "kind": "switch", "trace": "beside_hit", "read": "the finished film's record beside_hit", "must": "a look is recorded", "file": "whatifs/besidehit.py", "function": "run", "left_out": "beside-hit look"}
+  {"id": "BESIDE_HIT_ON", "said": "Our opening and highest moment are looked at beside one known long hit.", "kind": "switch", "trace": "beside_hit", "read": "the finished film's record beside_hit", "must": "a look is recorded", "file": "whatifs/besidehit.py", "function": "run", "left_out": "beside-hit look"},
+  {"id": "FILM_CLICK_KEPT_10S", "said": "The title's promise is done in the picture by second 10.", "kind": "film", "read": "Settings CLICK_KEPT_ON and the finished film's record click_s", "must": "CLICK_KEPT_ON is on and click_s is a number from 0 to 10", "field": "click_s", "limit": 10, "when": "CLICK_KEPT_ON", "file": "whatifs/comicfilm.py", "function": "record"}
 ]
