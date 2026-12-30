@@ -1134,14 +1134,16 @@ def plan_parts():
     if n_short and not lf:
         try: n_short = push_shorts(n_short)                        # the tools join part B (h8, the push): while the push runs, the Shorts its rate can still make
         except Exception as e: log(f"push: its count of Shorts could not be read ({str(e)[:100]}) - the plan's count as before", "WARN")
+    from whatifs import realbill as RB
     def split_of(L):                                              # v12 V2d-b: the living seconds of the floor are seconds of the same market - the line must pay them too
         hero = [l for l in L if l["key"] == "hero_clips" or (l["key"] == "living_clips" and l.get("unit") == "s")]
-        return (CG.total(L) - sum(l["inr"] for l in hero)), float(sum(l["n"] for l in hero))
+        real = [dict(l, inr=RB.scale(l["inr"], l)) for l in L]      # 29 Dec 2026: the sellers' real bills, forecast only
+        return (CG.total(real) - sum(RB.scale(l["inr"], l) for l in hero)), float(sum(l["n"] for l in hero))
     from whatifs.org import finance as FIN
-    LL = [] if lf else CG.lines("long"); lo, ls = (long_price(), 0.0) if lf else split_of(LL); ml = 1.0 if lf else m; sh = FMT.plan_shares(); tot = sum(sh.values()) or 1; so = ss = gs = 0.0      # PART B C, rule h10: a whole story counts as the month carries it
+    LL = [] if lf else CG.lines("long"); lo, ls = (long_price() * RB.ratio(lambda: CG.paid_steps("long")), 0.0) if lf else split_of(LL); ml = 1.0 if lf else m; sh = FMT.plan_shares(); tot = sum(sh.values()) or 1; so = ss = gs = 0.0      # PART B C, rule h10: a whole story counts as the month carries it
     for f, w in sh.items():
         SL = CG.lines("short", fmt=f); o, s_ = split_of(SL); so += o * w / tot; ss += s_ * w / tot; gs += FIN.google_line_inr(SL) * w / tot
-    if short_redrawn(): so, ss, gs = short_inr(), 0.0, 0.0      # no bought second, no line of Google's
+    if short_redrawn(): so, ss, gs = short_inr() * RB.ratio(lambda: CG.lines("redrawn")), 0.0, 0.0      # no bought second, no line of Google's
     gcr = min(FIN.google_credit_inr(), n_long * FIN.google_line_inr(LL) + n_short * gs)      # ruling 9: his Google credit pays Google's own lines - the month's room for the rest grows by it
     room = month_room_inr() + gcr; res = max(0.0, S("MONTH_RESERVE_INR", float))
     secs = n_long * ls * ml + n_short * ss; left = room - res - n_long * lo * ml - n_short * so

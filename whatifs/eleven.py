@@ -152,7 +152,7 @@ def stand_in(out, short=False):
     the next of SHORT_PICKS; a figure of a story ("figure"): the one closest to it. A long video: ONE voice - the lasting one that follows an old voice, or the closest to a lasting one."""
     if short and short != "figure": return next((v for v in SHORT_PICKS if v not in out), "")
     if short and len(out) == 1:      # a figure: never the one who tells the film (26 Dec 2026)
-        tells = short_voice() or DEFAULT_VOICE; return next(v for v in (CLOSEST.get(out[0]), "Caleb", "Eddie") if v and v != tells and v not in out)
+        tells = short_voice() or DEFAULT_VOICE; return next((v for v in (CLOSEST.get(out[0]), "Caleb", "Eddie", *LASTING) if v and v != tells and v not in out), "")
     return "" if len(out) > 1 else ENDS.get(out[0]) or CLOSEST.get(out[0], DEFAULT_VOICE)
 
 _GONE, _CARD = {}, threading.Lock()
@@ -324,7 +324,7 @@ def chunks(units, limit):
 def by_speaker(units, limit):
     """All that one speaker says in one request (<= limit characters), whoever speaks between: a story's voice goes through the film in one breath. [[indexes]]."""
     who = {}
-    for i, u in enumerate(units): who.setdefault(str(u.speaker).upper(), []).append(i)
+    for i, u in enumerate(units): who.setdefault((str(u.speaker).upper(), getattr(u, "take", None)), []).append(i)      # T1: a narrator passage is a request of its own (breath.py)
     return [[ids[j] for j in g] for ids in who.values() for g in chunks([units[i] for i in ids], limit)]
 
 # ---------------------------------------------------------------- the reply: audio and the service's own timings
@@ -646,7 +646,7 @@ def _cache_put(key, a, words):
     try: np.savez(os.path.join(_cache_dir(), key + ".npz"), a=np.asarray(a, np.float32), w=np.array(json.dumps(words)))
     except Exception as e: log(f"voice cache write skipped: {scrub(e)[:100]}", "WARN")
 
-def speak(text, voice, mid, seed, episode=None, notes=None, purse=None, only=False):
+def speak(text, voice, mid, seed, episode=None, notes=None, purse=None, only=False, stab=None):
     """ONE request: (audio at 24 kHz, [(word, start, end)]). The door before it (the narration's purse when one is given: no Sheet read); bounded
     tries on a busy answer (ELEVEN_MAX_RETRIES); a voice the model refuses is no try: the next one is asked (stand_in: a long video's ONE stand-in, a
     Short's next of the three, only once its own was refused for 12 hours: _waits) and he gets the card (voice_card); a refused request is not billed, and a Cost_Log row (provider fal) is written for
@@ -655,7 +655,7 @@ def speak(text, voice, mid, seed, episode=None, notes=None, purse=None, only=Fal
     from whatifs.media import FalUnsettled
     from whatifs.governor import NoRoom
     voice = spoken(voice_name(voice) if only else resolve(voice, mid, notes))
-    stab = S("ELEVEN_STABILITY", float)
+    stab = S("ELEVEN_STABILITY", float) if stab is None else stab
     hit = _cache_get(_cache_key(episode, mid, _voice_id(voice), text, stab, seed))
     if hit is not None: return hit[0], [tuple(x) for x in hit[1]], True
     usd = len(text) / 1000.0 * usd_1k(mid)
@@ -675,7 +675,17 @@ def speak(text, voice, mid, seed, episode=None, notes=None, purse=None, only=Fal
         except Exception as e:
             last = e; s = str(e)
             named = bool(re.search(r"voice", s, re.I))                     # a refusal in other words (400, 404, 422) of a Short's voice counts too: refused requests are free, and if the next one speaks the same words after the three days, the voice was the reason
-            if named and re.search(r"\b(400|401|403|404|422)\b|fal failed", s) or only and re.search(r"\b(400|404|422)\b", s):
+            other_field = False
+            if re.search(r"\b422\b", s):
+                m_ = re.search(r"\{.*\}", s, re.S)
+                if m_:
+                    try:
+                        ds = json.loads(m_.group(0)).get("detail") or []
+                        if isinstance(ds, list) and ds:
+                            locs = [str(x).lower() for d in ds if isinstance(d, dict) for x in (d.get("loc") or [])]
+                            if locs and not any("voice" in x for x in locs): other_field = True
+                    except Exception: pass
+            if not other_field and (named and re.search(r"\b(400|404|422)\b|fal failed", s) or only and re.search(r"\b(400|404|422)\b", s)):
                 if only and not out and _waits(voice): raise ElevenFailed(f"ElevenLabs refused voice {voice}: the Short waits for it, {REFUSED_H} hours at most ({scrub(e)[:120]})")
                 out.append(voice); alt = stand_in(out, only)
                 if not alt: break
@@ -693,9 +703,12 @@ def speak(text, voice, mid, seed, episode=None, notes=None, purse=None, only=Fal
         url = ((j or {}).get("audio") or {}).get("url")
         if not url: raise ElevenFailed("ElevenLabs on fal answered with no audio")
         words = word_list((j or {}).get("timestamps"))
+        spoken_text = re.sub(r"\[[^\]]*\]", "", text).strip()
         for f in range(2):                                              # T3 (job 26): an answer that cannot be read is fetched again once (free), never bought again
             try:
                 audio = _decode(_fetch(url), SR, args["output_format"])
+                if spoken_text and (audio.size < int(0.08 * SR) or float(np.max(np.abs(audio))) < 1e-4):
+                    raise ValueError("the audio is empty or silent")
                 if words and audio.size / SR < max(e for _w, _s, e in words) - 0.25: raise ValueError("the audio is shorter than its own word timings")
                 break
             except Exception as e:
@@ -731,7 +744,7 @@ class ElevenBackend:
         from whatifs.tts_gemini import _clean, split_turns, _weight
         if self.purse is not None and self.purse.stop.is_set(): raise ElevenFailed("an earlier request of this narration failed: nothing more is sent")
         text = " ".join(say(units[i]) for i in g)
-        audio, wts, cached = speak(text, self._voice(units[g[0]].speaker), self.mid, self.seed, self.ep, self.notes, purse=self.purse, only="figure" if str(units[g[0]].speaker).upper() in self.figures else self.short)
+        audio, wts, cached = speak(text, self._voice(units[g[0]].speaker), self.mid, self.seed, self.ep, self.notes, purse=self.purse, only="figure" if str(units[g[0]].speaker).upper() in self.figures else self.short, stab=getattr(units[g[0]], "stab", None))
         with self._lock:
             self.stats["requests"] += 0 if cached else 1; self.stats["characters"] += 0 if cached else len(text); self.stats["seconds"] += len(audio) / SR
             if cached: self.stats["cache_hits"] = self.stats.get("cache_hits", 0) + 1

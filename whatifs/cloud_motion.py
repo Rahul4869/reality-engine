@@ -13,7 +13,7 @@ USD_RUN_MOST = 1.50                         # one run's most, whatever is asked 
 BOOT, TAIL = 60, 15                         # seconds counted for the start and the end nobody sees
 # ---- the time, MEASURED 22 Dec 2026 (BRIEFS/FREE_MOTION_RESULT.md): 212 s a start with BOOT in it, then machine seconds for each second of clip
 LOAD_S = 152
-GEN = {(480, 832): 1.88, (720, 1280): 4.09, (1280, 720): 5.11}      # the wide one is NOT MEASURED: as many points as the upright one, counted a quarter dearer so that no sum is too low
+GEN = {(480, 832): 1.88, (720, 1280): 4.09, (1280, 720): 4.09}      # the wide one MEASURED 30 Dec 2026 over 13 clips: 3.7, counted as the upright one of as many points
 FPS = 24
 # ---- THE TAKES OF A FELT SHORT (FELTM, 23 Dec 2026): several tries a shot in one start. MEASURED 23 Dec 2026 over 9 starts of the film made by hand: the model is in after 39 to 86 s, the
 # first clip of a start takes 17 s more than the ones after it, 97 frames at 720 x 1280 take 15.5 s
@@ -261,7 +261,10 @@ if modal:
 CODES = {"AuthError": "refused", "PermissionDeniedError": "refused", "ResourceExhaustedError": "credit", "ConnectionError": "net", "ServiceError": "net", "FunctionTimeoutError": "stop"}
 
 
-def meter(): return float(modal.Workspace.from_context().billing.summary().metered_cost)      # before the free gigabytes are taken off: a little high, never low
+def meter():
+    """What the month has used of the free credit: the bill before the credit, less what is free beside it. The gigabytes that lie there are free and were counted as used: seven dollars of the thirty (30 Dec 2026)."""
+    s = modal.Workspace.from_context().billing.summary(); free = getattr(s, "adjustments", None) or {}
+    return float(s.metered_cost) + sum(min(0.0, float(x)) for k, x in dict(free).items() if str(k) != "Credits")
 
 def read_meter(d):
     """The account's own meter, no machine asked: report.json says the month's dollars, or null."""

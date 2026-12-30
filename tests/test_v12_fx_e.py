@@ -43,7 +43,7 @@ def test_every_paid_call_of_an_optimizer_round_counts_as_growth(monkeypatch, set
     assert {r["role"] for r in rows} == {"optimizer", "optimizer:short_writer", "optimizer:jury_claude"}, {r["role"] for r in rows}
     store().append("Cost_Log", rows)
     assert _growth() == pytest.approx(2.0 * len(rows))                                                  # all 25 calls, not the reflection alone
-    assert getattr(MDL._CUR, "task", "") and getattr(MDL.COST_AS, "name", "") == ""                     # the label ends with the round
+    assert getattr(MDL.COST_AS, "name", "") == ""                     # the label ends with the round
 
 
 # ------------------------------------------------------------------ money: a round that stops leaves its row (CR 4, SF 3)

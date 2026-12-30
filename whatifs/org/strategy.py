@@ -408,6 +408,9 @@ WORDS = {"STANDARD_MAX_LONG_PER_MONTH": "{new} long videos a month instead of {o
          "SHORT_SHARE_A": "Short format A: {new}% of the Shorts instead of {old}%", "SHORT_SHARE_B": "Short format B: {new}% of the Shorts instead of {old}%",
          "SHORT_SHARE_C": "Short format C (the whole story): {new}% of the Shorts instead of {old}%",
          "SHORT_SHARE_D": "Short format D (the counted what-if): {new}% of the Shorts instead of {old}%",
+         "DOCTOR_SHARE_PCT": "the extra script doctor check on {new}% of videos instead of {old}%",
+         "GOLD_PAIRS_PER_CARD": "{new} example comparisons per quality card instead of {old}",
+         "EXPLORE_ROUNDS_WEEK": "{new} new-topic test rounds a week instead of {old}",
          **{f"FORMAT_SHARE_F{i}": "format F%d: %s%% of the long videos instead of %s%%" % (i, "{new}", "{old}") for i in (1, 2, 3)}}
 
 def rule_of(key): return next((r for r in RULES if key in r["keys"]), None)
