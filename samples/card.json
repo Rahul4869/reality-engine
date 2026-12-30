@@ -1,0 +1,16 @@
+{
+ "card_id": "voice-film-one-c12",
+ "step": "voices",
+ "prev_runs": [],
+ "items": [
+  {
+   "key": "na1",
+   "kind": "voice_el_v4",
+   "voice": "gOupLcAkjEnguROwi4oS",
+   "stability": 0.4,
+   "chars": 477,
+   "fp": "b16e6ea567a88b43f2eeda1de5a8d5240083157061d09799704b9ce9986c5d16"
+  }
+ ],
+ "locked": true
+}
