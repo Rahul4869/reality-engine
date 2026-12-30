@@ -95,19 +95,21 @@ def _pictures(work, buy):
     return "pass", f"{CATCH} planted faults caught"
 
 
-def _one(role):
-    """One try: its row on the ledger (pass, fail = a miss, void = no answer about the judge) with what it cost."""
+def _one(role, room=None):
+    """One try: its row on the ledger (pass, fail = a miss, void = no answer about the judge) with what it cost. room = rupees this try may spend at most
+    besides the Rs 60 of the version (judgenext: what the month of the successor proofs has left)."""
     from whatifs import filmjudge as FJ, governor as G, publicdoor as DOOR
     mod = _mod(role); had = sum(float(DOOR._ev(r).get("rupees") or 0) for r in tries(role)); spent = [0.0]; work = tempfile.mkdtemp(prefix="small_proof_")
     def buy(ask, worst):
         if had + spent[0] + worst > MOST_INR: raise _Void(f"money: one more look does not fit Rs {MOST_INR:.0f}")
+        if room is not None and spent[0] + worst > room: raise _Void(f"money: one more look does not fit the Rs {room:.0f} left this month")
         tap = lambda inr, *_a: spent.__setitem__(0, spent[0] + inr); COST_TAPS.append(tap)
         try: a = ask()
         finally: COST_TAPS.remove(tap)
         if a is None: raise _Void("a look was not read")
         return a
     try:
-        ok, why = G.extras_allowed(max(0.0, MOST_INR - had), kind="precondition")
+        ok, why = G.extras_allowed(max(0.0, MOST_INR - had if room is None else min(MOST_INR - had, room)), kind="precondition")
         if not ok: raise _Void(f"the money door said no: {why}")
         with cost_mark(FJ.COST_MARK): st, why = (_films if role == "gem_pro" else _pictures)(work, buy)
     except Exception as e: st, why = "void", str(e) if isinstance(e, _Void) else f"{type(e).__name__}: {e}"
@@ -126,8 +128,9 @@ def _tell(role):
                 default="it checks from now on", dedupe_key=key)
     elif sum(r["status"] == "fail" for r in ts) >= MISSES:
         NT.send("judge_small", f"No Short goes out: the model that {PLAIN[role]} was replaced and the new one missed a planted fault twice. Tap Run the full check (recommended): at most Rs {DR._proof_inr(role):.0f} "
-                "of this month's money, and films go on by themselves when it passes. Nothing else is paid for meanwhile.", [("Run the full check", "JUDGE FULL")], tier="now",
-                default="no Short goes out until a check passes; each newer model is tried by itself", expires_h=24 * 30, dedupe_key=key)      # after that the silent stop's own card names the way (silence._doors)
+                "of this month's money, and films go on by themselves when it passes. Nothing else is paid for meanwhile. "
+                "If you do nothing for 7 days, the full check runs by itself instead (the same sum, asked of the money door before the first call).", [("Run the full check", "JUDGE FULL")], tier="now",
+                default="the full check runs by itself; films go on when it passes", expires_h=24 * 7, dedupe_key=key)
 
 
 def run():
@@ -146,6 +149,17 @@ def _answer(row, choice):
     return "the full check runs now; you get its result here." if ok else NT.UNDONE + "GitHub did not start the check; tap again later."
 
 
+def _full_check(row):
+    """His silence on the judge card (27 Dec 2026): run the same full check his tap runs - the named sum inside the month's money, the door asked before the first call - so a month away from every screen does not leave the judge shut for ever. A check that does not pass still shuts the door; nothing is posted by it."""
+    from whatifs import builds as BLD, drift as DR, notify as NT
+    try: role = str(row.get("dedupe_key") or "").split("|")[1]
+    except (IndexError, AttributeError): role = ""
+    if role not in DR.PROOFS:
+        NT.outcome(row, "the full check could not start: its card names no judge"); return "nothing done"
+    ok = BLD.dispatch("calibrate.yml", {"form": "D", "mode": DR.PROOFS[role][2]})
+    NT.outcome(row, "the full check runs by itself; films go on when it passes" if ok else "the full check could not start; no film goes out until a check passes")
+    return "the full check runs now; you get its result here." if ok else NT.UNDONE + "GitHub did not start the check; tap again later."
+
 def register():
     from whatifs import notify as NT
-    NT.register("judge_small", on_answer=_answer)
+    NT.register("judge_small", on_answer=_answer, on_default=_full_check)

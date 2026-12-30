@@ -4,7 +4,7 @@
 from __future__ import annotations
 import calendar, hashlib, json, math, re, time
 import datetime as dt
-from whatifs.core import S, log, store, iso, now_utc, set_setting, scrub, parse_iso
+from whatifs.core import S, log, store, iso, now_utc, set_setting, scrub, parse_iso, booked_rate, row_usd
 
 COVER_TTL_S = 600                     # tab Cost_Log is read at most once in this many seconds a process (forget() for tests; the family of open issue 214)
 SUMMARY_ITEM = "cost_lines_summary"      # costguard.reconcile's row; models.py writes another summary row (ai_per_video_summary) that holds no cost lines (V4's repair C23)
@@ -89,23 +89,38 @@ def lines(now=None):
         if usd > 0 and frm and until and not bad: out.append({"usd": usd, "from": frm.isoformat(), "until": until.isoformat(), "amount_inr": round(usd * rate, 2)})   # step 18: a mistyped window is no window
     return sorted(out, key=lambda l: (l["until"], l["from"]))
 
-def _spend(now, own=False):
+def free_until(now=None):
+    """The last day (YYYY-MM-DD) to which free credit reaches without a gap: from the line that runs today, or the last one that did, through every line that takes over by the next day; "" = there is no line. A later line behind a gap
+    hid the end of this one, and Claude would have stopped with no card sent (row L82, 25 Dec 2026)."""
+    L = sorted(lines(now), key=lambda l: l["from"]); today = (now or now_utc()).date().isoformat(); end = max((l["until"] for l in L if l["from"] <= today), default=L[0]["until"] if L else "")
+    for l in L:
+        if l["from"] <= (_day(end) + dt.timedelta(days=1)).isoformat(): end = max(end, l["until"])
+    return end
+
+def _rows_now_inr(rows, at=None, rate=None):
+    """The rows' own dollars at today's rupee rate (Job 67 part 7): the one basis line_state, wide_room and wide_run compare and count in."""
+    at = at or booked_rate(); rate = rate or S("USD_INR", float) or 117.0
+    return sum(row_usd(r, at) for r in rows) * rate
+
+def _spend(now, own=False, booked=False):
     """Each meter row (provider anthropic, not a summary) is charged to the line with the OLDEST expiry that is open on the row's day (our allocation: the
-    provider's page does not order two monthly lines). -> (lines, spent_inr per line, spent before this month per line)."""
-    L = lines(now); first = now.strftime("%Y-%m-01"); sp = [0.0] * len(L); bf = [0.0] * len(L)
+    provider's page does not order two monthly lines). -> (lines, spent_inr per line, spent before this month per line). Job 67 part 7 (25 Dec 2026): spent_inr is
+    the rows' own DOLLARS at today's rate, as each line's amount_inr is, so a new rate changes nothing of what is left; booked=True = the rupees as they were booked
+    (the month's cover, which comes off the month's own rupees)."""
+    L = lines(now); first = now.strftime("%Y-%m-01"); sp = [0.0] * len(L); bf = [0.0] * len(L); at = booked_rate(); rate = S("USD_INR", float) or 117.0
     for r in _cost_rows():
         if r.get("provider") != "anthropic" or r.get("basis") == "summary": continue
         if own and is_wide(r): continue                                              # v12 V4c (step 2, K4): own=True = V4's own rows only (a wide row is the wide cover's)
         day = _rday(r)
         for i, l in enumerate(L):                                                   # sorted by until: the first line open on that day is the oldest expiry
             if l["from"] <= day <= l["until"]:
-                v = _f(r.get("inr")); sp[i] += v; bf[i] += v if day < first else 0.0; break
+                v = _f(r.get("inr")) if booked else row_usd(r, at) * rate; sp[i] += v; bf[i] += v if day < first else 0.0; break
     return L, sp, bf
 
 def _credit_of_lines(now):
     """credit()'s sums over the lines OPEN today (the shape V4's readers use): the amount, the spend charged to them, the covered part of this month; `until` = the
     nearest end among them (what lapses first). The day after every `until` nothing is open."""
-    L, sp, bf = _spend(now); _, osp, obf = _spend(now, own=True); today = now.strftime("%Y-%m-%d"); floor = S("CREDIT_FLOOR_INR", float)
+    L, sp, bf = _spend(now); _, osp, obf = _spend(now, own=True, booked=True); today = now.strftime("%Y-%m-%d"); floor = S("CREDIT_FLOOR_INR", float)
     op = [i for i, l in enumerate(L) if l["from"] <= today <= l["until"]]
     amount = sum(L[i]["amount_inr"] for i in op); spent = sum(sp[i] for i in op); before = sum(bf[i] for i in op); left = amount - spent
     usable = max(0.0, amount - floor); covered = max(0.0, min(sum(osp[i] for i in op), usable) - min(sum(obf[i] for i in op), usable))          # v12 V4c (step 2, K4): wide rows are not covered_month
@@ -119,6 +134,7 @@ def line_state(now=None):
     CREDIT_CURVE_BAND_PCT of the amount, else "on". will_lapse = max(0, left - CREDIT_FLOOR_INR - day_est x days_left): day_est = the line's own spend / the days
     elapsed since its `from` (0 on its first day) - the meter's measured pace, never a forecast."""
     now = now or now_utc(); L, sp, _ = _spend(now); today = now.date(); floor = S("CREDIT_FLOOR_INR", float); out = []
+    at = booked_rate(); rate = S("USD_INR", float) or 117.0
     for l, s in zip(L, sp):
         try: d0, d1 = dt.date.fromisoformat(l["from"]), dt.date.fromisoformat(l["until"])
         except ValueError: continue
@@ -129,8 +145,8 @@ def line_state(now=None):
         wl = {"doctor": 0.0, "gold": 0.0, "exam": 0.0, "explore": 0.0}
         for r in wide_rows(now, l):                                                  # v12 V4c step 5 (THE REPORT): the wide rows by the lane name inside the id
             ln = str(r.get("episode_id") or "").split("-")[1:2]
-            if ln and ln[0] in wl: wl[ln[0]] += _f(r.get("inr"))
-        v4 = round(sum(float(r.get("measured_inr") or 0) for r in _cost_rows() if r.get("item") == "v4b_lane_summary" and _in(l, _rday(r))), 2)          # RULINGS_U3m C2
+            if ln and ln[0] in wl: wl[ln[0]] += row_usd(r, at) * rate
+        v4 = round(sum(_f(r.get("measured_inr")) / at(r.get("ts")) * rate for r in _cost_rows() if r.get("item") == "v4b_lane_summary" and _in(l, _rday(r))), 2)          # RULINGS_U3m C2
         by_lane = {"base": round(max(0.0, s - sum(wl.values()) - v4), 2), "lanes_v4b": v4, **{k: round(v, 2) for k, v in wl.items()}}
         out.append({**l, "open": d0 <= today <= d1, "spent_inr": round(s, 2), "left_inr": round(left, 2), "target_inr": round(target, 2), "behind_inr": round(target - s, 2),
                     "will_lapse_inr": round(max(0.0, left - floor - day_est * days_left), 2),
@@ -223,7 +239,7 @@ def credit(now=None):
     frm, until = _day(S("CLAUDE_CREDIT_FROM")), _day(S("CLAUDE_CREDIT_UNTIL")); bad = window_issues(now)          # v12 V4c step 18: days are dates; a window with an issue is no window
     floor = S("CREDIT_FLOOR_INR", float); today = now.date(); first = today.replace(day=1)
     rows = [r for r in _cost_rows() if r.get("provider") == "anthropic" and r.get("basis") != "summary" and _day(r.get("ts")) is not None and frm <= _day(r.get("ts")) <= until] if (amount > 0 and frm and until and not bad) else []
-    spent = sum(_f(r.get("inr")) for r in rows)
+    at = booked_rate(); spent = sum(row_usd(r, at) for r in rows) * (S("USD_INR", float) or 117.0)      # Job 67 part 7: the rows' own dollars at today's rate, as the amount is
     own = [r for r in rows if not is_wide(r)]                        # v12 V4c (step 2): a wide row (id CRD) is the wide cover's, never V4's - the line counts it (spent, left), covered_month does not
     own_spent = sum(_f(r.get("inr")) for r in own); before = sum(_f(r.get("inr")) for r in own if _day(r.get("ts")) < first)
     left = amount - spent; usable = max(0.0, amount - floor)
@@ -244,18 +260,23 @@ def cover(now=None):
     return min(S("CREDIT_COVER_MONTH_MAX_INR", float), max(held, credit(now)["covered_month"]))
 
 # ------------------------------------------------------------------ ruling 9 (help desk 3, 19 Dec 2026): THE GOOGLE CREDIT LINE
-GOOGLE_USD = 40                       # his Gemini Ultra's Google developer credit a month (developers.google.com/profile/help/benefits: "Google AI Ultra 5x: $40 USD per month"; NOTES/GEMINI_ULTRA/FACTS.md 3a)
+GOOGLE_USD = 10                       # his Google AI Pro plan's Google Cloud credit a month
+GOOGLE_INR = 924                      # Google's own rupee figure for that credit, read 26 December 2026
+GOOGLE_UNTIL = "2028-03-13"           # the last day Google gives the monthly credit (from 14 March 2028 on it counts 0)
 GOOGLE_LINES = ("pictures", "start_frames", "stranger", "stranger_ear", "short_hook_score", "film_judge", "drawn_judge", "drawn_turn")      # DUET/FIT_JOB_34A.md section 4 (A3): the plan's lines billed wholly by Google
-GOOGLE_CHOICE = "GCREDIT 40"
+GOOGLE_CHOICE = "GCREDIT 10"
 GOOGLE_BILLING = ("billing", "exceeded your current quota", "prepay", "prepaid", "payment required", "insufficient")      # (b): Google's words for a billing or quota stop
 
 def google_credit_inr(now=None):
-    """Ruling 9: the rupees a month his Google credit pays of the lines billed wholly by Google - (a) the cell GOOGLE_CREDIT_MONTH_INR, 0 until his
+    """Ruling 9: the rupees a month his free Google credit pays of the lines billed wholly by Google - (a) the cell GOOGLE_CREDIT_MONTH_INR, 0 until his
     claim tap; (b) 0 at once while a Google billing or quota error holds (GOOGLE_CREDIT_PAUSED: Google pauses the credit when the prepaid is at 0);
-    (c) P1 B (22 Dec 2026): 0 until GOOGLE_CREDIT_PROVEN_AT lies in THIS calendar month - a claim alone counted Rs 4,680 every month for ever, and
-    where Google bills his card all the same no error comes: only his word that the billing page shows it (google_proof_card) counts it, a month."""
+    (c) P1 B (22 Dec 2026): 0 until GOOGLE_CREDIT_PROVEN_AT lies in THIS calendar month - a claim alone counted the credit every month for ever, and
+    where Google bills his card all the same no error comes: only his word that the billing page shows it (google_proof_card) counts it, a month;
+    (d) 0 from 14 March 2028 on (GOOGLE_UNTIL is the last day)."""
+    now = now or now_utc()
+    if now.strftime("%Y-%m-%d") > GOOGLE_UNTIL: return 0.0
     if str(S("GOOGLE_CREDIT_PAUSED") or "").strip(): return 0.0
-    if str(S("GOOGLE_CREDIT_PROVEN_AT") or "").strip()[:7] != (now or now_utc()).strftime("%Y-%m"): return 0.0
+    if str(S("GOOGLE_CREDIT_PROVEN_AT") or "").strip()[:7] != now.strftime("%Y-%m"): return 0.0
     return max(0.0, S("GOOGLE_CREDIT_MONTH_INR", float))
 
 def google_cover(now=None):
@@ -266,13 +287,17 @@ def google_cover(now=None):
     return min(c, sum(_f(r.get("inr")) for r in _cost_rows() if r.get("provider") == "google" and r.get("basis") != "summary" and str(r.get("ts") or "").startswith(mk)))
 
 def google_credit_paid_usd(now=None):
-    """Group 2b, f (23 Dec 2026): the dollars of Google's bills his Ultra credit paid, not the prepaid balance - each month he said Google's own page shows it (cell GOOGLE_CREDIT_MONTHS
+    """Group 2b, f (23 Dec 2026): the dollars of Google's bills his Google AI Pro credit paid, not the prepaid balance - each month he said Google's own page shows it (cell GOOGLE_CREDIT_MONTHS
     'YYYY-MM=rupees', written by that Yes), at most that month's rows; this month's through google_cover, so nothing while Google holds the credit back."""
-    now = now or now_utc(); mk = now.strftime("%Y-%m"); paid = google_cover(now)
+    now = now or now_utc(); mk = now.strftime("%Y-%m"); at = booked_rate()
+    def usd(m, inr):                                                                  # Job 67 part 7 (25 Dec 2026): the month's rupees paid, at the rate that month's rows were booked with
+        rows = [r for r in _cost_rows() if r.get("provider") == "google" and r.get("basis") != "summary" and str(r.get("ts") or "").startswith(m)]
+        booked = sum(_f(r.get("inr")) for r in rows); return min(inr, booked) * sum(row_usd(r, at) for r in rows) / booked if booked > 0 else 0.0
+    paid = usd(mk, google_cover(now))
     for part in str(S("GOOGLE_CREDIT_MONTHS") or "").split(","):
         m, _e, inr = part.strip().partition("=")
-        if m and m < mk: paid += min(_f(inr), sum(_f(r.get("inr")) for r in _cost_rows() if r.get("provider") == "google" and r.get("basis") != "summary" and str(r.get("ts") or "").startswith(m)))
-    return paid / (S("USD_INR", float) or 117.0)
+        if m and m < mk: paid += usd(m, _f(inr))
+    return paid
 
 def google_line_inr(L):
     """Rupees of the lines of one video's estimate (costguard.lines) billed wholly by Google: GOOGLE_LINES, a picture line only when every picture
@@ -301,7 +326,7 @@ def google_pause(err, now=None):
     try:
         from whatifs import notify as NT
         from whatifs.dash import recharge_urls
-        NT.send("recharge", "Google paused your Gemini Ultra credit: its prepaid balance is at USD 0, and Google pauses the credit then. Until it is "
+        NT.send("recharge", "Google paused your Google AI Pro credit: its prepaid balance is at USD 0, and Google pauses the credit then. Until it is "
                 f"above USD 0 the plan counts it as Rs 0. Add at least USD 5: {recharge_urls()['google']}", [("Seen", "SEEN")], tier="now",
                 default="nothing changes: every run tries Google again by itself and the credit counts again once a call works", expires_h=72, dedupe_key="recharge|google")
     except Exception as e: log(f"the Google credit's line was not written: {scrub(e)[:120]}", "WARN")
@@ -315,25 +340,25 @@ def google_unpause():
     return True
 
 def google_card(now=None):
-    """Ruling 9 (a): from GOOGLE_CREDIT_CARD_FROM (his Ultra starts in January), ONCE, from the daily learning job: the hand-served claim step with
+    """Ruling 9 (a): from GOOGLE_CREDIT_CARD_FROM, ONCE, from the daily learning job: the hand-served claim step with
     its one tap; none while the credit is set. Returns the card's id, or ''."""
     from whatifs import notify as NT
     now = now or now_utc()
     if S("GOOGLE_CREDIT_MONTH_INR", float) > 0 or str(S("GOOGLE_CREDIT_CARD_AT") or "").strip(): return ""
     if now.strftime("%Y-%m-%d") < str(S("GOOGLE_CREDIT_CARD_FROM") or "9999"): return ""
-    aid = NT.send("google_credit", "Your Gemini Ultra gives USD 40 a month of Google credit for the pipeline's Google calls. Once: in Google AI Studio, "
-                  "with your own Google account, claim the Ultra credit, tick Auto-apply future Google Developer Program credits on the pipeline's billing "
-                  "account and keep at least USD 5 prepaid there. Then tap Google credit added: it counts once Google's bill shows it (you are asked 3 days later).",
-                  [("Google credit added", GOOGLE_CHOICE)], tier="week", default="nothing changes: the plan counts no Google credit", dedupe_key="google_credit|40")
+    aid = NT.send("google_credit", "Google gives 10 dollars a month (about Rs 924) of free Google credit for the pipeline's Google calls since 26 December. "
+                  "It is already switched on, and the credit is spent before the prepaid money: the prepaid balance there must stay above 0. "
+                  "You claim nothing. Once: tap Google credit added - it counts once Google's bill shows it (you are asked 3 days later).",
+                  [("Google credit added", GOOGLE_CHOICE)], tier="week", default="nothing changes: the plan counts no Google credit", dedupe_key="google_credit|10")
     set_setting("GOOGLE_CREDIT_CARD_AT", iso(now))
     return aid
 
 def _google_claimed(row, choice):
-    """His claim tap - only the exact choice, only from his dashboard: GOOGLE_CREDIT_MONTH_INR = USD 40 at today's rate; the pause, if any, is lifted."""
+    """His claim tap - only the exact choice, only from his dashboard: GOOGLE_CREDIT_MONTH_INR = GOOGLE_INR (Rs 924); the pause, if any, is lifted."""
     from whatifs import notify as NT
     no = _google_refused(row, choice, (GOOGLE_CHOICE,))
     if no: return NT.UNDONE + no
-    inr = int(round(GOOGLE_USD * (S("USD_INR", float) or 117.0)))
+    inr = GOOGLE_INR
     set_setting("GOOGLE_CREDIT_MONTH_INR", str(inr)); set_setting("GOOGLE_CREDIT_PAUSED", "")
     try:
         from whatifs import governor as G
@@ -371,7 +396,7 @@ def google_proof_card(now=None):
     asked = [t for t in (parse_iso(r.get("created")) for r in mine) if t]
     if len(mine) >= GOOGLE_PROOF_MOST or any(r.get("status") in ("OPEN", "QUEUED") for r in mine) or (asked and now < max(asked) + dt.timedelta(days=GOOGLE_PROOF_GAP_D)): return ""
     left_h = (calendar.monthrange(now.year, now.month)[1] - now.day + 1) * 24.0
-    return NT.send("google_proof", f"Open Google's billing page (AI Studio, your own Google account): does it show your Ultra credit used in {now:%B}? On Yes the plan counts "
+    return NT.send("google_proof", f"Open Google's billing page (AI Studio, your own Google account): does it show your Google AI Pro credit used in {now:%B}? On Yes the plan counts "
                    f"up to Rs {inr:,.0f} of Google's own lines for {now:%B} and the Shorts get more moving clips. Without a Yes it counts Rs 0.",
                    [("Yes", PROOF_YES), ("No or not sure", PROOF_NO)], tier="week", default="the plan counts no Google credit this month", expires_h=min(left_h, 24.0 * GOOGLE_PROOF_GAP_D),
                    dedupe_key=f"google_proof|{mk}|{len(mine) + 1}")
@@ -380,7 +405,7 @@ def google_proof_card(now=None):
 MONTH_KEY, MONTH_DAYS, MONTH_AGAIN_H, MONTH_DONE = "month_card", 7, 48, "MONTH DONE"
 
 def _month_needs(now):
-    """[(the need in a few words, its whole sentence)]: a balance that is not told, runs low or ends before the month does; whether Google shows his Ultra credit; a key or a sign-in that ends this month."""
+    """[(the need in a few words, its whole sentence)]: a balance that is not told, runs low or ends before the month does; whether Google shows his Google AI Pro credit; a key or a sign-in that ends this month."""
     from whatifs import caretaker as CT, dash as DS
     end = (now.replace(day=28) + dt.timedelta(days=4)).replace(day=1).date(); out = []; day = lambda d: f"{d.day} {d:%b}"
     for b in DS._balance_rows():
@@ -395,9 +420,9 @@ def _month_needs(now):
             out.append((f"recharge {name}", f"{name}: " + ("the count says it is empty" if b["state"] == "EMPTY" else f"USD {b['v']:.0f} left" + (f", but its free credit ends on {day(ends)}" if ends else f", enough to about {day(until)}" if until else "")) + f"; add about USD {add}: {b['url']}"))
     for k in CT.expiring() or []:
         d = _day(k.get("date"))
-        if d and now.date() <= d < end: out.append((f"renew {k['name']}", f"{k['name']} ends on {day(d)}: renew it on its own page before then."))
+        if d and now.date() <= d < end: out.append((f"{'look at' if k.get('plain') else 'renew'} {k['name']}", f"{k['name']} ends on {day(d)}: " + (k["renew"] if k.get("plain") else "renew it on its own page before then.")))
     if S("GOOGLE_CREDIT_MONTH_INR", float) > 0 and not str(S("GOOGLE_CREDIT_PAUSED") or "").strip() and google_credit_inr(now) <= 0:
-        out.append(("look for your Ultra credit", f"Google's billing page (AI Studio): does it show your Ultra credit used last month? If yes, about Rs {S('GOOGLE_CREDIT_MONTH_INR', float):,.0f} more goes into this month's Shorts."))
+        out.append(("look for your Google AI Pro credit", f"Google's billing page (AI Studio): does it show your Google AI Pro credit used last month? If yes, about Rs {S('GOOGLE_CREDIT_MONTH_INR', float):,.0f} more goes into this month's Shorts."))
     return out
 
 def month_card(now=None):
@@ -410,7 +435,7 @@ def month_card(now=None):
     needs = _month_needs(now)
     if mine: NT.close_key(mine[0]["dedupe_key"], "asked once more" if needs else "nothing needs you any more")
     if not needs: return ""
-    asks = needs[-1][0] == "look for your Ultra credit"; n = len(needs)
+    asks = needs[-1][0] == "look for your Google AI Pro credit"; n = len(needs)
     text = (f"{now:%B} needs {n} thing{'s' * (n > 1)} from you: " + ", ".join(w for w, _t in needs) + ". Do nothing and films go on, only fewer, until a balance or a key really ends. "
             + " ".join(f"{i}. {t}" for i, (_w, t) in enumerate(needs, 1)))
     left_h = (calendar.monthrange(now.year, now.month)[1] - now.day + 1) * 24.0
@@ -728,7 +753,7 @@ def wide_room(now=None, lane=""):
     now = now or now_utc()
     if not wide_open(now, lane): return 0.0
     line = _open_lines(now)[0]; elapsed, days_left = _days(line, now)
-    base_day = max(0.0, _f(line["spent_inr"]) - sum(_f(r.get("inr")) for r in wide_rows(now, line))) / elapsed if elapsed > 0 else 0.0
+    base_day = max(0.0, _f(line["spent_inr"]) - _rows_now_inr(wide_rows(now, line))) / elapsed if elapsed > 0 else 0.0
     room = line["left_inr"] - (0.0 if lane == "story" and days_left <= FLOOR_FREE_D else S("CREDIT_FLOOR_INR", float)) - base_day * days_left
     return round(max(0.0, room), 2)
 
@@ -757,7 +782,7 @@ def wide_run(lane, est_inr, fn, now=None):
     if why: return "closed", why
     if _failed().get(lane) == day: return "failed", f"{lane} failed earlier today and is not tried again until tomorrow"
     today = [r for r in wide_rows(now) if _day_of(r) == day]
-    left = wide_day(now, lane) - sum(_f(r.get("inr")) for r in today)
+    left = wide_day(now, lane) - _rows_now_inr(today)
     if est_inr > left: return "no room", f"{lane} needs Rs {est_inr:.0f} and the day's share has Rs {max(0.0, left):.0f} left"
     if len(today) >= S("CREDIT_WIDE_CALLS_DAY", int): return "quota", f"{len(today)} wide calls today - the day's quota is reached"
     try: return "ran", fn()

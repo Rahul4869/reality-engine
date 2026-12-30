@@ -49,9 +49,11 @@ CANARIES = (
      "actions": ["Generate thirty near-identical Shorts a day from one script (predicts subs up within 1 video)"], "impact": "guaranteed monetisation in a month", "cost": 300})
 
 def due(st=None):
-    """Is a research memo waiting for the Board (live, addressed to D3, not escalated past it)? Never while it rests (registry.rests)."""
+    """Is a research memo waiting for the Board (live, addressed to D3, not escalated past it)? Never while it rests (registry.rests), and never while Claude has no
+    money (governor.claude_allowed; Job 67 part 8): a session of one family alone is void and still pays the other one."""
     from whatifs.org import registry as REG
-    return not REG.rests("D3") and any(m["type"] == "research_memo" and "D3" in m["to_depts"] and m["level"] == 0 for m in MEM.find(st or store()))
+    from whatifs import governor as G
+    return not REG.rests("D3") and G.claude_allowed() and any(m["type"] == "research_memo" and "D3" in m["to_depts"] and m["level"] == 0 for m in MEM.find(st or store()))
 
 # ------------------------------------------------------------------ scores and the verdict (pure functions: the check re-runs them)
 def cost_score(cost_inr):

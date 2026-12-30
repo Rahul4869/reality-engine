@@ -21,7 +21,7 @@ def test_v11_upgrade_writes_november_once(setting):
 
 def test_breakout_fund_rolls_over_capped_and_is_breakout_only(setting, monkeypatch):
     monkeypatch.setattr(PUB, "email", lambda *a, **k: True); monkeypatch.setattr(NT, "in_quiet_hours", lambda now=None: False)
-    setting("LAST_MONTH_CAP_INR", "5226"); setting("LAST_MONTH_SPEND_INR", "3800"); setting("BREAKOUT_FUND_MONTH", "")
+    setting("BREAKOUT_FUND_ON", "TRUE"); setting("LAST_MONTH_CAP_INR", "5226"); setting("LAST_MONTH_SPEND_INR", "3800"); setting("BREAKOUT_FUND_MONTH", "")
     assert G.rollover_month() == 1000 and G.rollover_month() is None                      # capped at Rs 1,000; once per month
     room_with_fund = G.cap_inr()
     setting("BREAKOUT_FUND_ON", "FALSE"); assert G.cap_inr() == pytest.approx(room_with_fund - 1000)
@@ -45,7 +45,7 @@ def test_pipeline_accepts_the_watchdog_tick_and_queues_duplicates():
     assert "async scheduled(" in w and "export async function watchdog" in w
 
 def test_breakout_follow_up_costs_are_counted_by_episode_id(setting):
-    setting("BREAKOUT_FUND_INR", "800"); setting("BREAKOUT_FUND_MONTH", core.now_utc().strftime("%Y-%m"))
+    setting("BREAKOUT_FUND_ON", "TRUE"); setting("BREAKOUT_FUND_INR", "800"); setting("BREAKOUT_FUND_MONTH", core.now_utc().strftime("%Y-%m"))
     core.store().append("Cost_Log", [{"ts": core.iso(), "episode_id": "BRK202611200101", "item": "clip_kling", "provider": "fal", "inr": 39}])
     assert G.breakout_fund_left_inr() == pytest.approx(761)
 

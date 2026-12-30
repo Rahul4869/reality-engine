@@ -718,7 +718,7 @@
    "maker": "Vortichez",
    "from": "freesound.org sound 432686",
    "licence": "CC0 1.0",
-   "sha256": "ceef8d9f2826d8f5ce2fa6884515c491711a24134c4353f5e910e682c60ccdc7"
+   "sha256": "91f442d87eecd3e192a48bf1aeac1f6d664ace18146b2575e3a1a3dcefc53886"
   },
   {
    "name": "splash_bus",
@@ -901,6 +901,7 @@
   {
    "name": "gasp_man",
    "what": "a man gasps",
+   "off": "heard blind as a woman's gasp (24 Dec 2026): no script may place it",
    "maker": "ckvoiceover",
    "from": "freesound.org sound 401333",
    "licence": "CC0 1.0",
@@ -2531,7 +2532,7 @@
    "maker": "morganveilleux",
    "from": "freesound.org sound 389996",
    "licence": "CC0 1.0",
-   "sha256": "b87388fa544d00bea7e5ed42a481f5c9e6fd8e8947fd2db4b1997a90a0f1a40b"
+   "sha256": "e37db305c49c92343bfe3297a835555dd92ba30af61908a369aa30a7a45f1da8"
   },
   {
    "name": "breath_in_4",
@@ -2699,6 +2700,81 @@
    "from": "freesound.org sound 214759",
    "licence": "CC0 1.0",
    "sha256": "78abfa0a0999caf421cab1ae44c9e5fab57a704ca7d744993e4ec4905f6ed6b3"
+  },
+  {
+   "name": "tune_iron_five",
+   "film": "the-photo",
+   "what": "five notes struck on iron, made by code from our own recordings",
+   "maker": "Duasun and BOSS MUSIC",
+   "from": "freesound.org sound 321889, freesound.org sound 121800",
+   "licence": "CC0 1.0",
+   "sha256": "88122d78984e5cb5f34c321611a3405cd3a5886ca8e95097c1570c8537fc7563"
+  },
+  {
+   "name": "tune_iron_two",
+   "film": "the-photo",
+   "what": "the last two notes, struck on iron, made by code from our own recordings",
+   "maker": "Duasun and BOSS MUSIC",
+   "from": "freesound.org sound 321889, freesound.org sound 121800",
+   "licence": "CC0 1.0",
+   "sha256": "56183ddefead032aa79a4759861e9ec1bf023410ed26f8eab70900f9cc616cc2",
+   "level": 0.8
+  },
+  {
+   "name": "tune_whistle_five",
+   "film": "the-photo",
+   "what": "the five notes, whistled, made by code from our own recordings",
+   "maker": "raremess",
+   "from": "freesound.org sound 238039",
+   "licence": "CC0 1.0",
+   "sha256": "6b7a1ce5aaa3b6c35c2e17dcb4d54f63faf5ae7d6683a26e5ba6b3b497603fcd",
+   "level": 0.7
+  },
+  {
+   "name": "tune_whistle_two",
+   "film": "the-photo",
+   "what": "the last two notes, whistled, made by code from our own recordings",
+   "maker": "raremess",
+   "from": "freesound.org sound 238039",
+   "licence": "CC0 1.0",
+   "sha256": "a2028f3f1a8d1a5d59389573807f7cc4e18773111b7a19564767bb4ff2603c01",
+   "level": 0.7
+  },
+  {
+   "name": "triangle_two",
+   "film": "the-photo",
+   "what": "the last two notes on a small triangle, made by code from our own recordings",
+   "maker": "Trancox",
+   "from": "freesound.org sound 391905",
+   "licence": "CC0 1.0",
+   "sha256": "74619fdddfb5185a3223e2f405c68dc5c41051f23e5e5b84578edc0106a52263"
+  },
+  {
+   "name": "iron_breaks",
+   "film": "the-photo",
+   "what": "iron tears and screams, made by code from our own recordings",
+   "maker": "corkscr3w and humanoide7000 and Duasun and BOSS MUSIC",
+   "from": "freesound.org sound 183453, freesound.org sound 328525, freesound.org sound 321889, freesound.org sound 121800",
+   "licence": "CC0 1.0",
+   "sha256": "b2d8c4c27cc8abccaed622f7a688ef22a4778616e4850ca23eb806a40b2081d1"
+  },
+  {
+   "name": "heart_calm",
+   "film": "obey",
+   "what": "a slow heartbeat, made by our own code",
+   "maker": "our own code",
+   "from": "no recording: made by code",
+   "licence": "our own",
+   "sha256": "79dbc1cbf24cadcd503df56cf2a8702bbb45ddcfb9b84a8a41bc5541aa6cfa2a"
+  },
+  {
+   "name": "heart_race",
+   "film": "obey",
+   "what": "a heartbeat that grows faster, made by our own code",
+   "maker": "our own code",
+   "from": "no recording: made by code",
+   "licence": "our own",
+   "sha256": "b738c91ba17220eeb3c76d9edfa9ff1b0a41c1c85341c5d7c0c1b7e817361bc0"
   }
  ]
 }

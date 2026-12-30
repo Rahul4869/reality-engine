@@ -414,7 +414,7 @@ def test_his_old_rows_close_once_as_handled_by_the_pipeline_and_silently(on, sen
     own, keep = _old_rows(); n = len(_rows())
     on("PAUSED", "TRUE"); assert NT.close_old() == 0 and all(_row(i)["status"] == "OPEN" for i in own)      # in the pause nothing is touched: his Resume starts it
     on("PAUSED", "FALSE"); NT.tick()
-    assert [(_row(i)["status"], _row(i)["answer"]) for i in own] == [("ANSWERED", "handled by the pipeline")] * len(own) and len(_rows()) == n      # closed, nothing deleted, no new row
+    assert [(_row(i)["status"], _row(i)["answer"]) for i in own] == [("ANSWERED", "handled by the pipeline")] * len(own) and len([r for r in _rows() if r["kind"] != "phone_lost"]) == n      # closed, nothing deleted, no new row (M9b: the evening digest adds its one standing lost-phone card)
     assert {k: _row(i)["status"] for k, i in keep.items() if k not in ("ready", "merge")} == {"his": "OPEN", "alarm": "OPEN", "idea": "OPEN", "undo": "OPEN", "now": "OPEN"}      # what is his, his ideas, an Undo and today's rows stay
     assert _row(keep["ready"])["answer"] != "handled by the pipeline" and _row(keep["merge"])["answer"] != "handled by the pipeline"      # a silence that does something keeps its own rule
     assert not any("handled" in str(x) for x in sent["mails"] + sent["texts"] + sent["lists"]) and [r["id"] for r in NT.self_closed(NOW) if r["id"] in own] == []      # no message, no line in the digest

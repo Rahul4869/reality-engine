@@ -31,3 +31,6 @@ last_error.txt
 # OS/editor noise
 .DS_Store
 Thumbs.db
+
+# The stage (whatifs/stage): three.js is fetched by npm, never kept here
+node_modules/

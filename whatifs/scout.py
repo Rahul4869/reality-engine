@@ -1,7 +1,7 @@
 """The weekly tool scout: new models, prices and deprecations from the fal catalog and Artificial Analysis. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
-import json, math
-from whatifs.core import S, log, store, iso, now_utc, set_setting, env, FAKE, scrub
+import datetime as dt, json, math
+from whatifs.core import S, log, store, iso, now_utc, parse_iso, set_setting, env, FAKE, scrub
 
 FAL = "https://api.fal.ai/v1"
 AA = "https://artificialanalysis.ai/api/v2"
@@ -16,13 +16,14 @@ def _get(url, params=None, headers=None):
     if r.status_code in (401, 403) and headers and url.startswith(FAL): r = requests.get(url, params=params, timeout=30)      # row 25 (24 Dec 2026): fal refused its list to our key; the list is open without one
     r.raise_for_status(); return r.json()
 
-def fal_catalog(category="image-to-video"):
-    if FAKE:
+def fal_catalog(category="image-to-video", fetch=None):
+    if FAKE and fetch is None:
         return [{"endpoint_id": "fal-ai/newvid/v1/image-to-video", "metadata": {"display_name": "NewVid 1", "status": "active", "date": "2026-11-08"}}]
     h = {"Authorization": f"Key {env('FAL_KEY')}"} if env("FAL_KEY") else {}
+    get = fetch or _get
     out, params = [], {"category": category, "status": "active", "sort": "recent", "limit": 50}
     for _ in range(3):                                                        # newest first; 3 pages is plenty weekly
-        j = _get(f"{FAL}/models", params, h); out += j.get("models", [])
+        j = get(f"{FAL}/models", params, h); out += j.get("models", [])
         if not j.get("has_more"): break
         params["cursor"] = j["next_cursor"]
     return out
@@ -33,7 +34,9 @@ def fal_balance():
     try:
         c = _get(f"{FAL}/account/billing", {"expand": "credits"}, {"Authorization": f"Key {env('FAL_KEY')}"})["credits"]; v = float(c["current_balance"])
         if c["currency"] != "USD": raise ValueError("not in dollars")
-    except Exception as e: log(f"fal did not tell its balance ({type(e).__name__}: {scrub(e)[:100]}): the pipeline's own count stands", "WARN"); return None
+    except Exception as e: unread = f"fal did not tell its balance ({type(e).__name__}: {scrub(e)[:100]}): the pipeline's own count stands"
+    else: unread = ""
+    if unread: log(unread, "WARN"); return None      # Job 64 part 5: noted after the catch, as in prices
     return v if math.isfinite(v) else None
 
 def fal_status(ids):
@@ -76,25 +79,34 @@ STAND_INS = ("clip_heygen_768_5s", "clip_h3turbo_768_3s")      # storypics.Stand
 def _bought():
     """{fal model: how he reads it} of what the Shorts buy by the piece: the clips (the cell's maker and the stand-ins) and the voice."""
     from whatifs import eleven as EL, looks as LK, samplekinds as SK
-    ids = [SK.KINDS[k]["model"] for k in (LK.clip_kind(), *STAND_INS, LK.voice_pick()[0]) if SK.KINDS.get(k, {}).get("provider") == "fal"] + [EL.model_id()]
+    ids = [SK.KINDS[k]["model"] for k in (LK.clip_kind(), *STAND_INS, LK.voice_pick()[0]) if SK.KINDS.get(k, {}).get("provider") == "fal"] \
+        + [EL.model_id(), EL.TTS["turbo"]]
     return {i: "the voice (ElevenLabs)" if "eleven" in i else "the clips from HeyGen" if "heygen" in i else "the clips from MiniMax" if "minimax" in i else "the clips" for i in ids}
 
 def prices(now=None):
     """Once a day, in the tick before it starts a Short: fal's own price list for what the Shorts buy. A listing up by x percent = our price up by x percent (moved), down too - in the plan, at the money doors and in Cost_Log.
-    A model that cannot be read stays as it was (a line in the log), a nonsense listing is not taken over; that, and a change above TOLD_SHARE, are one plain line to him each."""
+    A model that cannot be read stays as it was (a line in the log), a nonsense listing is not taken over; that, and a change above TOLD_SHARE, are one plain line to him each. A fall is believed as one on Google's page is (googleprices._weigh, 25 Dec 2026): against the first listing seen, on two days, a deep one by his tap."""
+    from whatifs import googleprices as GP
     now = now or now_utc(); day = now.strftime("%Y-%m-%d"); d = _listed()
     if not env("FAL_KEY") or d.get("day") == day: return
     d["day"] = day; ms = d.setdefault("models", {}); say = []
     for mid, what in _bought().items():
-        try: p = fal_prices([mid])[mid]; usd = float(p["unit_price"]); unit = f"{p.get('currency') or 'USD'} a {p.get('unit')}"      # each on its own: one model that left the list hides no other
-        except Exception as e: log(f"fal's price list was not read for {mid} ({type(e).__name__}: {scrub(e)[:120]}): it is counted at the price of before", "WARN"); continue
+        try: p = fal_prices([mid])[mid]; usd = float(p["unit_price"]); unit = f"{p.get('currency') or 'USD'} a {p.get('unit')}"; unread = ""      # each on its own: one model that left the list hides no other
+        except Exception as e: unread = f"fal's price list was not read for {mid} ({type(e).__name__}: {scrub(e)[:120]}): it is counted at the price of before"
+        if unread: log(unread, "WARN"); continue      # Job 64 part 5: noted after the catch, so it is no fault of the code (core.FAULTS) and the silent week never blames this file
         e = ms.setdefault(mid, {}); was = e.get("now")
         if not (math.isfinite(usd) and usd > 0) or was and (unit != e["unit"] or not 1 / NONSENSE_X <= usd / was <= NONSENSE_X):
             log(f"fal lists {mid} at {usd:g} {unit} (before: {was} {e.get('unit')}): not taken over", "WARN")
             if e.get("odd") != str(usd) + unit: e["odd"] = str(usd) + unit; say.append((mid, usd, f"The price list of our seller fal shows something for {what} today that cannot be right. It is not taken over: your films are counted at the price of before, and the list is read again every day. Nothing for you to do."))
             continue
         if not was: e.update(base=usd, told=usd)
-        e.update(now=usd, unit=unit); e.pop("odd", None); k = usd / e["told"] - 1
+        got = GP._weigh((usd,), (was,), (e["base"],), e, "now", now.date()) or ((was,), "odd"); e.pop("odd", None)
+        if got[1]:
+            log(f"fal lists {mid} at {usd:g} {unit} (before: {was}): the price of before stays ({got[1]})", "WARN")
+            if got[1] == "deep": GP._ask(what, mid, (usd,), (was,), None, e, now.date(), True, GP.FAL)
+            continue
+        for k in ("low", "asked", "yes"): e.pop(k, None)
+        e.update(now=usd, unit=unit); k = usd / e["told"] - 1
         if abs(k) > TOLD_SHARE + 1e-9:
             e["told"] = usd; say.append((mid, usd, f"Our seller fal asks {abs(k) * 100:.0f} percent {'more' if k > 0 else 'less'} for {what} than before. From now on every film is counted and booked at the new price, so this month's money may make {'fewer' if k > 0 else 'more'} films. Nothing for you to do."))
     set_setting("PRICES_LISTED", json.dumps(d, separators=(",", ":")))
@@ -163,10 +175,48 @@ def bakeoff_refresh(st, n=3, clip_s=5):
     if not keep or (ms == str(S("BAKEOFF_CLIP_MODELS") or "") and ps == str(S("BAKEOFF_CLIP_PRICES") or "")): return []
     set_setting("BAKEOFF_CLIP_MODELS", ms); set_setting("BAKEOFF_CLIP_PRICES", ps); return [k for k, _ in keep]
 
+def makers_week(cat=None):
+    """JOB 66 part 3 (c, g): both clip makers of the story films looked up on fal's own list, free. An announced end is told once; a maker that answered 'gone'
+    and is listed again is forgotten (filmmodels.clip_back), and it is asked again in no other way. A NEWER clip model of either maker on fal's list is one
+    plain line for each version - never used by itself: a clip maker is chosen by looking at its clips. Never raises."""
+    from whatifs import filmmodels as FMD, notify as NT, samplekinds as SK
+    out = {}
+    try:
+        ids = {SK.KINDS[k]["model"]: k for k in FMD._makers()}
+        for mid, s in fal_status(list(ids)).items():
+            k = ids[mid]; out[k] = s
+            if s == "active": FMD.clip_back(k)
+            elif s != "missing":
+                NT.send("text_model_new", f"fal says the clip maker {FMD._name(k)} is {s}: the day it stops, your films' clips are made by the other maker by themselves. Nothing for you to do.",
+                        default="the other maker takes over by itself", dedupe_key=f"clip_ending|{k}|{s}")
+        from whatifs import eleven as EL, looks as LK                    # JOB 66 part 4: the pinned voice model of the story films, on the same list
+        eng, ver = LK.VOICE_KINDS.get(LK.voice_pick()[0]) or ("", None)
+        if eng == "eleven":
+            v = EL.TTS["turbo" if ver == "turbo" else "v4"]; s = fal_status([v]).get(v, "active"); out["voice"] = s
+            if s != "active": FMD.voice_ended(v, s)
+        cat = fal_catalog() if cat is None else cat; dates = {m.get("endpoint_id"): str((m.get("metadata") or {}).get("date") or "") for m in cat}
+        for mid, k in ids.items():
+            mine = dates.get(mid, "")
+            for m in cat:
+                e, md = str(m.get("endpoint_id") or ""), m.get("metadata") or {}
+                if e == mid or not e.startswith(mid.split("/")[0] + "/") or str(md.get("status") or "active") != "active" or (mine and str(md.get("date") or "") <= mine): continue
+                NT.send("clip_family_new", f"The clip maker {FMD._name(k)} has a newer clip model on fal ({md.get('display_name') or e}). Nothing changes: your films keep the clips of the model they "
+                        "use now, until its clips are looked at. Nothing for you to do.", default="nothing changes", dedupe_key=f"newer_clip|{e}")
+                out.setdefault("newer", []).append(e)
+    except Exception as e: log(f"the clip makers were not looked up on fal's list ({scrub(e)[:120]})", "WARN")
+    return out
+
+SCOUT_AGAIN_H = 6
+
 def weekly(now=None):
-    now = now or now_utc()
-    if not S("SCOUT_ON", bool) or str(S("SCOUT_LAST") or "")[:10] == now.strftime("%Y-%m-%d") or now.weekday() != S("SCOUT_WEEKDAY", int): return {}
-    set_setting("SCOUT_LAST", iso(now)); res = {"new": [], "deprecated": []}
+    """The week's look on SCOUT_WEEKDAY. It is stamped done (SCOUT_LAST) only after it worked (22 Dec 2026 patch, joined to today's code); one that failed
+    is tried again SCOUT_AGAIN_H hours later, on the days after too (a stamp older than a week is due on any day, so a week with no Wednesday tick is
+    not lost)."""
+    now = now or now_utc(); last, tried = parse_iso(str(S("SCOUT_LAST") or "")), parse_iso(str(S("SCOUT_TRIED_AT") or ""))
+    if not S("SCOUT_ON", bool) or str(S("SCOUT_LAST") or "")[:10] == now.strftime("%Y-%m-%d"): return {}
+    if now.weekday() != S("SCOUT_WEEKDAY", int) and not (last and (now - last).days >= 7): return {}
+    if tried and 0 <= (now - tried).total_seconds() < SCOUT_AGAIN_H * 3600: return {}
+    set_setting("SCOUT_TRIED_AT", iso(now)); res = {"new": [], "deprecated": []}
     try:
         st = store(); seen = {r.get("endpoint_id") for r in st.rows("Tool_Scout")}
         for i, s in fal_status(used_endpoints()).items():
@@ -189,10 +239,11 @@ def weekly(now=None):
                 from whatifs import notify as NT
                 NT.send("scout_price", f"Price update: {hero} now costs ${real5:.3f} per 5-second scene (the cost model said ${cur:.3f}). The budget plan now uses "
                         "the real price.", [("OK", "OK")], tier="digest", default="ok", expires_h=72, dedupe_key=f"price|{hero}|{real5}")
-        cats = categories()                                                    # PR11 G3b: SCOUT_CATEGORIES (default image-to-video = today's one read)
+        cats = categories(); whole = None                                      # PR11 G3b: SCOUT_CATEGORIES (default image-to-video = today's one read)
         for cn in cats:
             one = cn == "image-to-video"; seen |= set(res["new"]); before = len(res["new"])
-            cat = [m for m in (fal_catalog() if one else fal_catalog(cn)) if m.get("endpoint_id") not in seen]
+            got = fal_catalog() if one else fal_catalog(cn); whole = got if one else whole
+            cat = [m for m in got if m.get("endpoint_id") not in seen]
             prices = fal_prices([m["endpoint_id"] for m in cat]); aa = aa_ranking() if one else aa_ranking(cn); rows = []
             for m in cat:
                 md = m.get("metadata") or {}; p = prices.get(m["endpoint_id"], {})
@@ -202,7 +253,66 @@ def weekly(now=None):
                              "note": ("Data: Artificial Analysis" if elo else "") if one else vs_price(cn, p, elo)})
             if rows: st.append("Tool_Scout", rows); res["new"] += [r["endpoint_id"] for r in rows]      # desk ruling S4: one Sheet write a category, all its rows
             if len(res["new"]) > before: log(f"tool scout: {len(res['new']) - before} new {cn} model(s) logged in Tool_Scout")
+        makers_week(whole)                                                     # JOB 66 part 3: both clip makers of the story films, on the list just read
         if cats != ["image-to-video"]: res["bakeoff"] = bakeoff_refresh(st)
+        set_setting("SCOUT_LAST", iso(now)); set_setting("SCOUT_TRIED_AT", "")      # last: done only when it worked
     except Exception as e: log(f"tool scout skipped: {scrub(e)[:160]}", "WARN")
     from whatifs import eleven as EL; EL.newer()                               # ONE VOICE: a newer version of the voice model is told, never used
     return res
+
+
+# ------------------------------------------------------------------ a model on the seller's list that no rule knows by name (29 Dec 2026)
+def known_ids():
+    """The ids the rules know: the used endpoints, the kinds' models and the Models tab."""
+    from whatifs import samplekinds as SK
+    ids = set(used_endpoints())
+    for k in SK.KINDS.values():
+        if isinstance(k, dict) and k.get("model"): ids.add(str(k["model"]))
+    try:
+        for r in store().rows("Models"):
+            if r.get("model"): ids.add(str(r["model"]))
+    except Exception:
+        pass
+    try:
+        for r in store().rows("Tool_Scout"):
+            if r.get("endpoint_id"): ids.add(str(r["endpoint_id"]))
+    except Exception:
+        pass
+    return ids
+
+
+NEW_DAYS, NEW_MOST = 31, 10      # only what the seller listed in the last month, the newest few: its lists hold hundreds of models
+
+
+def unknown(fetch=None, now=None):
+    """The newest models on the seller's (fal's) own list that make pictures or speech and that no rule knows by name."""
+    out, seen, known = [], set(), known_ids()
+    since = ((now or now_utc()) - dt.timedelta(days=NEW_DAYS)).strftime("%Y-%m-%d")
+    for cat in ("text-to-image", "image-to-image", "text-to-speech"):
+        for m in (fal_catalog(cat, fetch=fetch) if fetch is not None else fal_catalog(cat)):
+            mid, md = str(m.get("endpoint_id") or ""), m.get("metadata") or {}
+            day = str(md.get("date") or "")[:10]
+            if not mid or mid in seen or mid in known or (day and day < since): continue
+            seen.add(mid)
+            out.append({"mid": mid, "name": str(md.get("display_name") or mid)[:60], "category": cat, "seller": "fal", "date": day})
+    out = sorted(out, key=lambda x: x["date"], reverse=True)[:NEW_MOST]
+    try: prices = fal_prices([m["mid"] for m in out]) if out else {}
+    except Exception: prices = {}
+    for m in out:
+        p = prices.get(m["mid"]) or {}; m.update(unit_price=p.get("unit_price", ""), unit=str(p.get("unit") or ""))
+    return out
+
+
+def offer(fetch=None, now=None):
+    """A model on the seller's list that no rule knows by name needs nothing of him by itself: one line in the log and one line in the monthly
+    mail (whatifs/enddates.py:monthly_mail), noted once in the store. Never a card, never put in use by itself. Returns the models noted."""
+    from whatifs import enddates as ED
+    out, lines = unknown(fetch, now), []
+    for m in out:
+        note = vs_price(m["category"], {"unit_price": m["unit_price"], "unit": m["unit"]})
+        text = (f"new model on the seller's list: {m['mid']} ({m['name']}, seller {m['seller']}, {m['category']}; "
+                f"price {m['unit_price']} {m['unit']} against our rules: {note}) - nothing is used by itself")
+        log(f"tool scout: {text}")
+        lines.append(text)
+    ED.note(lines, now)
+    return out
