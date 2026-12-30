@@ -214,3 +214,15 @@ def test_15_one_step_and_back(world, setting):
     assert core.S("MIX_SHORT") == "18" and not core.S("MIX_LONG") and core.S("SHORTS_BESIDE_LONG") == "20"
     month(JUN, long_full=10, short_full=100); got = run(world, JUN)           # the next month says the opposite: long 0.33, Short 1.67
     assert "given back" in got[15]["done"] and not core.S("MIX_SHORT") and not core.S("MIX_LONG") and G.shorts_plan(JUN) == 20
+
+
+def test_the_first_days_of_a_month_count_the_films_begun_in_the_week_before_it(world):
+    """30 Dec 2026: a practice life with five long films out by 5 January was told "2 behind", because its films were begun in the last week of December."""
+    for i, d in enumerate((27, 29, 31)): paper(f"SD{i}", T(f"2026-12-{d} 08:00"))
+    run(world); assert not lines("films|"), lines("films|")
+    core.store().append(ST.TAB, [{"ts": core.iso(T("2027-01-20 08:00")), "kind": CF.PAPER, "id": "SX", "short_id": "made: SX", "json": json.dumps({"id": "SX", "title": "SX", "step": "check", "begun": core.iso(T("2027-01-20 08:00")), "closed": core.iso(T("2027-01-20 08:00"))})}])
+    run(world, T("2027-01-21 09:41")); assert lines("films|")      # later in the month only this month's films count: one of many is told
+
+
+def test_with_no_film_at_all_the_first_days_still_say_so(world):
+    run(world, T("2027-01-05 09:41")); assert lines("films|")

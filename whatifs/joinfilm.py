@@ -185,7 +185,9 @@ def make(stories, w, ep, wd, masters=None):
 
 def loud(src, out, lufs=-14.0):
     """The whole film to one loudness, the pictures untouched."""
-    _run("-i", src, "-map", "0:v", "-map", "0:a", "-c:v", "copy", "-af", f"loudnorm=I={lufs}:TP=-1.5:LRA=11", *AUDIO, "-movflags", "+faststart", out); return out
+    _run("-i", src, "-map", "0:v", "-map", "0:a", "-c:v", "copy", "-af", f"loudnorm=I={lufs}:TP=-1.5:LRA=11", *AUDIO, "-movflags", "+faststart", out)
+    from whatifs import shortab as AB
+    AB.level(out, ("-movflags", "+faststart")); return out      # RULES 7: one pass of loudnorm misses by more than 1
 
 
 # ------------------------------------------------------------------ its check: code alone (its Shorts were each judged)

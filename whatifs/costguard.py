@@ -554,10 +554,12 @@ def paid_steps(kind="long", most=False, now=None, two_plots=True, seconds=None, 
     CF = importlib.import_module("whatifs.comicfilm"); CW = importlib.import_module("whatifs.comicwrite")      # by the module road (governor.road): a faked comicwrite in tests is the one read
     sec = float(seconds if seconds is not None else CF.ORDER_S[1])
     system = _law_system(CW); L = []
-    steps = [k for k in CW.STEP_INR if k != "moments" and not (no8 and k in CW._left_out())]
+    steps = [k for k in CW.STEP_INR if k != "moments" and not (no8 and k in CW._left_out()) and not (k.startswith("retell_") and not S("RETELL_ON", bool))]
     if not S("ENDING_GUESS_ON", bool): steps = [k for k in steps if k != "guess"]      # the ending-guess step is paid only while its cell stands
     if not S("PROMISE_ON", bool): steps = [k for k in steps if k not in ("promise", "promise_pick")]      # 27 Dec 2026: the promise steps are paid only while their cell stands
     if not S("NO_DEAD_SECOND_ON", bool): steps = [k for k in steps if k != "thumb_check"]      # NO_DEAD_SECOND (27 Dec 2026): the thumb check is paid only while its cell stands; the bored mend stands in both
+    told = bool(getattr(CW, "painted_told", bool)())
+    if told: steps = [k for k in steps if k not in ("shots", "reshoot", "weak", "readers", "bored", "thumb_check")]      # RULES 48: a painted, told film buys no rows of our stage; its words are final once told, so nothing after the telling rewrites them
     _af = getattr(CW, "_ahead_factor", None)
     def _factor(k, role=None):
         try: return float(_af(k)) if callable(_af) else 1.0
@@ -569,13 +571,19 @@ def paid_steps(kind="long", most=False, now=None, two_plots=True, seconds=None, 
         except Exception: return 1.0
         return float(CW.batch_disc()) if hasattr(CW, "batch_disc") else 0.5
     for k in steps:
-        n = CW.CALLS.get(k, 1); role = CW.ROLE[k][0]; unit = CW.inr(CW.STEP_INR[k]) / n
+        n = CW.CALLS.get(k, 1); role = CW.ROLE[k][0]; unit = CW.inr(CW.usual(k)) / n
         if k in tuple(getattr(CW, "MASTER_STEPS", ())) and not (S("MASTERS_ON", bool) and S("PAINTED_ON", bool)):
             n = 0
         L.append(_step_line(f"writing_{k}", f"the writer's step {k}: {n} call(s)", n, unit, "ai_writing", "models.ask",
                             most_unit=CW.most(role, system, "", CW.sized(role, unit, system, "")), claude=CW.answers(role)[0] == "c", role=role, ahead=_factor(k, role)))
+    from whatifs import realprice
+    if told:      # the told road's own steps (telling.tell): one telling, told again once at most for its length and once for its gate; a listener, twice at most; one place told anew
+        for k, n, most_n in (("telling", 1, 3), ("telling_reader", 1, 2), ("telling_mend", 1, 2)):
+            role = CW.ROLE[k][0]; unit = CW.inr(realprice.usual(k, CW.MORE_INR[k]))
+            L.append(_step_line(f"writing_{k}", f"the told road's step {k}: {n} call, {most_n} at most", n, unit, "ai_writing", "models.ask", most_n=most_n,
+                                claude=CW.answers(role)[0] == "c", role=role, ahead=_factor(k, role)))
     rep = CW.repair_inr(); laws_role = (CW.ROLE.get("laws") or ("story_writer",))[0]
-    L.append(_step_line("writing_laws", "one mend of the paper by the film's laws, usually; repairs at most", 1, rep, "ai_writing", "models.ask", most_n=CW.REPAIRS,
+    L.append(_step_line("writing_laws", "one mend of the paper by the film's laws, usually; repairs at most", 0 if told else 1, rep, "ai_writing", "models.ask", most_n=0 if told else CW.REPAIRS,
                         claude=CW.answers(laws_role)[0] == "c", role=laws_role, ahead=_factor("laws", laws_role)))
     if two_plots:
         plots_usual = CW.more_inr(CW.OWN_TRIES)
@@ -592,8 +600,8 @@ def paid_steps(kind="long", most=False, now=None, two_plots=True, seconds=None, 
                         claude=CW.answers(STW.ROOMS_ROLE)[0] == "c", role=STW.ROOMS_ROLE, ahead=_role_factor(STW.ROOMS_ROLE)))
     if S("OWN_SCENES_ON", bool):      # its purse is the step's share (comicfilm._own_moments): at most that, however many moments stand
         L.append(_step_line("writing_moments", "its own scenes for its great moments: a writer's ask and a look at three stills a moment, up to six", 1,
-                            CW.inr(CW.STEP_INR["moments"]), "ai_writing", "models.ask+models.ask_vision",
-                            most_unit=CW.inr(CW.STEP_INR["moments"]), claude=CW.answers(CW.ROLE["moments"][0])[0] == "c", role=CW.ROLE["moments"][0]))
+                            CW.inr(CW.usual("moments")), "ai_writing", "models.ask+models.ask_vision",
+                            most_unit=CW.inr(CW.usual("moments")), claude=CW.answers(CW.ROLE["moments"][0])[0] == "c", role=CW.ROLE["moments"][0]))
     L.append(_step_line("voices", "the voices, by the second", 1, CF.voice_inr(sec - float(silent_s or 0), voice_cheap), "tts", "storyvoice.speak",
                         most_unit=CF.voice_inr(sec - float(silent_s or 0), voice_cheap, most=True)))
     pic = CF.picture_inr()
@@ -637,6 +645,10 @@ def paid_steps(kind="long", most=False, now=None, two_plots=True, seconds=None, 
     if S("SHORT_ANSWERS_ON", bool):
         from whatifs import community as COM
         L.append(_step_line("answers", "replies to comments in its first hours: one call a pass", COM.ANSWER_H // COM.ANSWER_GAP_H, COM.answer_inr(), "ai_writing", "models.ask"))
+    if S("NAMES_IN_FILM_ON", bool):
+        from whatifs import names as NM
+        line = _step_line("names", "the comment judge that picks the best dare answer seven days on", 1, NM.judge_inr(), "ai_writing", "models.ask", role=NM.JUDGE_ROLE)
+        line["calls"] = {"text:" + NM.JUDGE_ROLE: 1}; L.append(line)
     for x in L: x["inr"] = (x["ahead_most_inr"] if most else x["ahead_usual_inr"]) if ahead else (x["most_inr"] if most else x["usual_inr"])
     if half:
         for x in L:

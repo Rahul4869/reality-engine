@@ -20,7 +20,7 @@ def _api(method, path, body=None):
 def _tests(sha):
     """'red', 'green' or '' (not run, or still running) - of the suite's own jobs alone: a commit of main also carries every tick's run, and a red tick is no broken code."""
     from whatifs import builds as BLD
-    runs = [r for r in _api("GET", f"commits/{sha}/check-runs?per_page=100").get("check_runs") or [] if str(r.get("name") or "").startswith(BLD.SUITE_JOB)]
+    runs = [r for r in _api("GET", f"commits/{sha}/check-runs?per_page=100").get("check_runs") or [] if str(r.get("name") or "").startswith((BLD.SUITE_JOB, BLD.BITTEN_JOB))]      # M11: either road
     if any(r.get("conclusion") == "failure" for r in runs): return "red"
     return "green" if runs and all(r.get("status") == "completed" and r.get("conclusion") in ("success", "skipped") for r in runs) else ""
 

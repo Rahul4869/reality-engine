@@ -216,7 +216,7 @@ def test_words_that_break_the_film_s_word_checks_are_written_again_and_after_thr
     ask = words_of(7); ask["end"] = ["Now you saw the kettle keep its promise to the man.", "Subscribe, or would you keep the spoon or not?"]
     road.answers[:] = [long_, ask, "not json at all"]
     r = HF.run(NOW); assert not r["ok"] and len(road.writes) == 3 and road.voices == [] and road.drawn == [] and len(told()) == 1
-    assert "14" in road.writes[1][3], "the writer is told what was wrong"
+    assert "not 12 to 20" in road.writes[1][3], "the writer is told what was wrong"      # 29 Dec 2026: a bridge is a whole sentence now, 12 to 20 words
     assert HF.due(NOW) == "" and not HF.run(NOW)["ok"] and len(road.writes) == 3 and len(told()) == 1
     assert [q["short_id"].startswith("none:") for q in ST.rows("hourfilm")] == [True]
 

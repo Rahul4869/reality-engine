@@ -92,19 +92,17 @@ def test_plans_and_paintshot_check_accept_new_cameras():
         with pytest.raises(ValueError): PS.check(PS.film([PS.piece("sky")], 3, camera=bad))
 
 
-def test_upright_keeps_punch_lean_and_converts_others_to_push():
+def test_upright_keeps_all_six_camera_moves():
     for word in PP.NEW_CAMERAS:
         extra = ({"hits": [{"t": 1, "what": "x"}]} if word == "punch" else
                  {"look_at": [.4, .5]} if word in ("reveal", "dive", "rise", "lean") else
                  {"layers": [{"thing": "a", "path": "across", "at": "centre"}]})
         s, c = _cam(word, **extra)
         got = PC._cam({"cam": c}, s)
-        if word in ("punch", "lean"):
-            assert got.get("word") == word and got.get("keys")
-            assert all(0 <= k[3] for k in got["keys"])
-        else:
-            assert "keys" not in got and "word" not in got and got["push"][0] >= .95 and got["push"][1] <= 1.12
-            if "look_at" in extra: assert got.get("at") == [.4, .5]
+        assert got.get("word") == word and got.get("keys")
+        assert all(0 <= k[3] for k in got["keys"])
+        if word in ("reveal", "dive"):
+            assert max(k[3] for k in got["keys"]) >= 1.3
 
 
 def test_planner_has_rules_and_when_text():
