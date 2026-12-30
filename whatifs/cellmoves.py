@@ -14,7 +14,7 @@ MOVES = ("v810_upgrade", "v931_upgrade", "v94a_upgrade", "v10_upgrade", "v101_up
 # tests/test_standards_29dec.py and its book tests/data/standards.json.
 OLD_STANDARDS = {
     "BOARD_MAX_MEMOS": ("6",),
-    "COMIC_FILMS_MONTH": ("12",),
+    "COMIC_FILMS_MONTH": ("12", "20"),
     "COURTROOM_ON": ("TRUE",),
     "CTA_JURY_ON": ("TRUE",),
     "EFFORT_OVERRIDES": ("",),
@@ -25,6 +25,7 @@ OLD_STANDARDS = {
     "JURY_COMMENT_ON": ("TRUE",),
     "MAKER_LINE_ON": ("TRUE",),
     "MODEL_AUTO_UPGRADE_ON": ("TRUE",),
+    "PAINT_SHEETS_MAX": ("14",),      # 30 Dec 2026: a flowing film (flowplan) has a painting for every scene of four seconds
     "PUBLIC_GAP_H": ("4",),
     "SHORTS_BESIDE_LONG": ("10",),
     "SHORTS_PER_MONTH": ("8",),
@@ -50,6 +51,7 @@ KEPT = {
     "MACHINE_EST_USD": ("sa98335b308", "money: the desk sets it, no program moves it"),
     "OBS_WATCHLIST": ("scf4a987c97", "ids of channels: the desk"),
     "PAINT_ALIVE_USD": ("s5f66ffa0d7", "money: the owner types it, no program moves it"),
+    "PICTURE_HALF_PRICE_ON": ("sfddf1df7c3", "money: the desk sets it, no program moves it"),
     "PRICE_KLING_USD": ("s3886f4c51a", "money: the desk sets it, no program moves it"),
     "PRICE_LIVING_USD": ("s3886f4c51a", "money: the desk sets it, no program moves it"),
     "SHORT_SHARE_D": ("s310b86e0b6", "the shares move together (j3_short_formats, stage1_form_d), never one alone"),

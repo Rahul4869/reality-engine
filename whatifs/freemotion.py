@@ -8,6 +8,7 @@ TAB = "Free_Motion"
 CLIENT = "1.7.1"                    # Modal's client, in a folder of its own (special.yml, free_motion.yml): nothing of it touches the pipeline's packages
 KEYS = ("MODAL_TOKEN_ID", "MODAL_TOKEN_SECRET")
 SIFT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "takepick.py")
+LIMIT_MARGIN_USD = 1.5             # so far under Modal's own limit the program stops: what runs is counted a little later than it is used
 CREDIT_USD = 30.0                   # Modal's credit a month (modal.com/pricing, 22 Dec 2026): no cell can lift the stop above it
 LIMIT_MIN = 20                      # the longest a Short ever waits for its free clips
 BUSY_S = 300                        # no machine by then: today's maker
@@ -25,7 +26,12 @@ def stop_usd():
     """The month's stop. FREE_MOTION_PAID_ON (off as it ships; it needs a spend limit above 0 at Modal, which only the owner sets): past the free credit the machines are paid for, as far as this month's budget goes."""
     if not S("FREE_MOTION_PAID_ON", bool): return free_usd()
     from whatifs import governor as G
-    return max(free_usd(), used_usd()) + max(0.0, G.production_room_inr()) / S("USD_INR", float)
+    return min(max(free_usd(), limit_usd()), max(free_usd(), used_usd()) + max(0.0, G.production_room_inr()) / S("USD_INR", float))
+
+def limit_usd():
+    """What Modal itself lets this account use in a month, its free credit in it (cell FREE_MOTION_LIMIT_USD), less a margin: past it every machine is refused, so no film may count with it."""
+    try: return max(0.0, S("FREE_MOTION_LIMIT_USD", float) - LIMIT_MARGIN_USD)
+    except (TypeError, ValueError): return free_usd()
 
 # ------------------------------------------------------------------ the count, in the Sheet
 def _n(v, bad):

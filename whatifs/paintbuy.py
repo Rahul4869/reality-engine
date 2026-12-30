@@ -38,6 +38,7 @@ def _is_moment(sheet):
 
 def style_picture(sheet):
     """Our own style picture for this sheet (people.jpg, or place.jpg for a place), or None while it is not there or its cell is off."""
+    if isinstance(sheet, dict) and sheet.get("flow"): return None      # a flowing film's look is its own: its words and the sheet of its people carry it
     try:
         if not S("PAINT_STYLE_PICTURE_ON", bool): return None
     except Exception: return None
@@ -228,6 +229,7 @@ def _moment_refs(folder, sheet, refs=(), ep=""):
                 given.append(("", item))
         if given:
             return given[:3]
+    if isinstance(sheet, dict) and sheet.get("flow"): return []
     out, sid = [], _sid(sheet)
     beings = [str(b).strip() for b in (sheet.get("beings") or []) if isinstance(b, str) and str(b).strip()][:3]
     for b in beings:
@@ -338,7 +340,7 @@ def buy_sheet(fid, sheet, wd=None, buy=None, pays=None, force=False, refs=(), pa
         for idx, (nm, _fp) in enumerate(mrefs):
             which = words[idx] if style and idx < len(words) else ("first", "second", "third")[idx]
             notes.append(f"The {which} attached picture is {nm}: exactly this face, hair and clothes." if nm else f"The {which} attached picture is a being of this moment: exactly this face, hair and clothes.")
-        if notes:
+        if notes and not sheet.get("flow"):      # a flowing sheet's order says itself who stands where in the attached pictures
             text = f"{text} {' '.join(notes)}"
         if style:
             refs_list = [style] + refs_list; text = f"{STYLE_SENTENCE}\n{text}"
@@ -349,7 +351,7 @@ def buy_sheet(fid, sheet, wd=None, buy=None, pays=None, force=False, refs=(), pa
             text = f"{text} Use the {'SECOND attached' if style else 'reference'} picture: {REF_SENTENCE}."
         if style:
             refs_list = [style] + refs_list; text = f"{STYLE_SENTENCE}\n{text}"
-    if buy is None and not ordered and (str(sheet.get("kind") or "") in FIGURE_KINDS or _is_moment(sheet)) and fine(p_obj, slot, f"paint-{sid}", text, dest, refs_list):
+    if buy is None and not ordered and (str(sheet.get("kind") or "") in FIGURE_KINDS or _is_moment(sheet)) and not sheet.get("flow") and fine(p_obj, slot, f"paint-{sid}", text, dest, refs_list):
         try: SK._keep(name, dest)
         except Exception: pass
         return dest
@@ -782,7 +784,7 @@ def cut(pic, sheet=None, out_dir=None, fid="", last=False):
     if kind in FIGURE_KINDS:
         do = [bool(heights) and max(heights) < FIG_MIN] * len(staged)
     else:
-        do = [wide < WIDE_MIN for wide in widths]      # the width as the painter gave it: the 8 pixels cut away make no field count as small
+        do = [wide < WIDE_MIN and sheet.get("flow") != "tall" for wide in widths]      # the width as the painter gave it: the 8 pixels cut away make no field count as small
     is_move = kind == "move" or layout == "six"
     line = None
     if is_move:
@@ -1112,14 +1114,14 @@ def _points_sheet(field_files, sheet, look, episode):
 def _marks(sheet):
     """How each being of a moment looks and what each picture is meant to show, as the sheet's own order says it (RULES 66)."""
     looks = sheet.get("looks") if isinstance(sheet.get("looks"), dict) else {}
-    who = [f"{k}: {str(v).strip()[:420]}" for k, v in looks.items() if str(v).strip()][:3]
+    who = [f"{k}: {str(v).strip()[:420]}" for k, v in looks.items() if str(v).strip()][:4 if sheet.get("flow") else 3]
     what = [f"{i + 1}) {str(f.get('text') or f.get('name') or '').strip()[:170]}" for i, f in enumerate(x for x in sheet.get("fields") or [] if isinstance(x, dict))]
     return who, what
 
 
 def _check_moment(field_files, sheet, look, episode):
     """ONE vision ask on a bought moment sheet's cut fields: asks that the named beings are in their fields, with whole faces and five fingers (not nobody in it). Returns (ok, fault); ok None = the look could not say."""
-    beings = [str(b).strip() for b in (sheet.get("beings") or []) if isinstance(b, str) and str(b).strip()][:3]
+    beings = [str(b).strip() for b in (sheet.get("beings") or []) if isinstance(b, str) and str(b).strip()][:8 if sheet.get("flow") else 3]
     who = ", ".join(beings) if beings else "the named beings"
     n = len(field_files); marks, meant = _marks(sheet) if on() else ([], [])
     prompt = (f"MOMENT SHEET CHECK. The {n} pictures are the fields of one painted moment sheet, in order. "
@@ -1143,7 +1145,7 @@ def _check_moment(field_files, sheet, look, episode):
         if both[0]: f["face"] = both[0]
         if both[0] and len(both) > 1 and both[1]: f["face2"] = both[1]
     bad = ans.get("wrong") if on() and isinstance(ans.get("wrong"), list) and len(ans["wrong"]) == n else []
-    if bad and any(x is True for x in bad) and sum(x is not True for x in bad) >= 2:      # RULES 66: the wrong pictures go, the right ones stay: no second sheet is bought for one being drawn wrong
+    if bad and any(x is True for x in bad) and sum(x is not True for x in bad) >= 2 and sheet.get("flow") != "cast":      # RULES 66: the wrong pictures go, the right ones stay: no second sheet is bought for one being drawn wrong
         sheet["_wrong"] = [i for i, x in enumerate(bad) if x is True]; return True, str(ans.get("fault") or "").strip()
     if ans["ok"]:
         return True, ""
@@ -1337,7 +1339,8 @@ def sheet_ready(fid, sheet, wd=None, buy=None, pays=None, look=None, vision=None
                         defer_retry.append((sheet, retry_trial, 1, fault))
                         return None
                     continue
-                break
+                if sheet.get("flow") != "cast": break
+                log(f"painted sheet {sid}: the second picture of the people is taken as it is, a note: {fault[:160]}", "WARN", ep)      # every other sheet needs it: it never costs the film its look
         from whatifs import skins as SK
         used = []
         for f in last["fields"]:

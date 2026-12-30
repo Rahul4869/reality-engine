@@ -168,6 +168,20 @@ def test_a_film_asks_once_and_never_waits_for_it(tmp_path, monkeypatch):
     monkeypatch.setattr(SF, "_rows", lambda p: {"pscene000": {}}); s = _film(tmp_path); PA.step({"id": "F", "still": True}, s, {}, str(tmp_path), take=lambda *a, **k: 1 / 0); assert s["painted"]["plans"] == plain      # half drawn already: it stays as it is
 
 
+def test_a_shot_drawn_anew_by_a_mend_gets_a_clip_of_its_own_once_a_film(tmp_path, monkeypatch):
+    from whatifs import comicfilm as CF, paintfilm as PF, setfilm as SF
+    monkeypatch.setattr(PF, "_dump", lambda p, s, wd: None); monkeypatch.setattr(PF, "fetch_fields", lambda s, wd, p=None: None); monkeypatch.setattr(SF, "_rows", lambda p: {}); monkeypatch.setattr(SF, "_store", lambda *a, **k: None); monkeypatch.setattr(SF, "_clock", lambda m: None)
+    monkeypatch.setattr(CF, "_pays", lambda *a, **k: None); monkeypatch.setattr(CF, "_keep", lambda p, now=None: None); monkeypatch.setattr(FM, "credit_left", lambda: 20.0)
+    s, p = _film(tmp_path), {"id": "F"}; starts = []
+    def take(what, jobs, ep, film=None): starts.append(jobs); return _took(tmp_path)(what, jobs, ep, film=film)
+    assert PA.step(p, s, {}, str(tmp_path), take=take, ask=_eye()) is True and s["painted"]["alive"]["share"] == 1.0
+    _still(tmp_path / "fields" / "street.png"); new = copy.deepcopy(s["painted"]["plans"][1]["layers"][0]); new.pop("film", None); new["pic"] = "fields/street.png"
+    s["painted"]["plans"][1]["layers"] = [new]
+    assert PA.step(p, s, {}, str(tmp_path), take=take, ask=_eye()) is True and len(starts) == 2 and len(starts[1]) == 1 and s["painted"]["plans"][1]["layers"][0]["film"]      # only the new picture is asked for
+    s["painted"]["plans"][2]["layers"] = [dict(new, pic="fields/deed2.png")]; _still(tmp_path / "fields" / "deed2.png")
+    PA.step(p, s, {}, str(tmp_path), take=take, ask=_eye()); assert len(starts) == 2      # once a film
+
+
 def test_a_painted_films_share_needs_no_other_switch_and_leaves_no_note(monkeypatch):
     for k in FM.KEYS: monkeypatch.setenv(k, "x")
     seen = {}; monkeypatch.setattr(FM, "_py", lambda: "python"); monkeypatch.setattr(FM, "on", lambda: False); monkeypatch.setattr(FM, "_rows", lambda: []); monkeypatch.setattr(FM, "_order", lambda *a, **k: ([{"i": 0, "tries": 1}], {}, ["a"]))
@@ -276,4 +290,24 @@ def test_no_order_asks_for_water_or_smoke_where_none_is_painted():
     empty = PA.words(["The rings on the harbour spread and strike the bare steps, the boats dip against their moorings."])
     assert empty.endswith(PA.PLACE) and not PA.BODY.search(PA.PLACE)      # bodies in the order brought people into an empty harbour
     assert PA.CLEAR.strip() not in PA.great_words("He snaps his arm down the corridor.")
+    assert PA.CLEAR in PA.words(["She waves her hand and the spears rain down on the wall."]) and PA.CLEAR not in PA.words(["The waves rise and rain beats the deck."])
     assert "outside it" in PA.MOVES and "white puffs" in PA.ASK
+
+
+def test_a_deed_in_poses_is_one_living_clip_and_nothing_scratches_a_living_picture(tmp_path):
+    """30 Dec 2026, seen in a drawn opening: five shots with a figure in two poses kept standing cut-outs, and a drawn crack lay across a moving face."""
+    from whatifs import paintalive as PA
+    f = _film(tmp_path); P = f["painted"]["plans"]; quay = P[1]["layers"][0]; boy = {"pic": "fields/boy.png", "size": .5, "to": [.5, .8], "foot": [.5, .97], "fields": [], "lids": []}
+    V = {**P[1], "secs": 2.0, "layers": [quay, {"near": .5, "seat": "none", "poses": [dict(boy, t=0.0), dict(boy, t=.7, size=.6)]}, {"piece": "jag", "at": [.5, .5]}, {"piece": "drops"}]}
+    f["painted"]["plans"] = [V]
+    assert PA.stands(V) and PA.faces(PA.beings(V)[0]) == ["fields/boy.png"] * 2 and [r[0] for r in PA.wanted(f["painted"])] == ["view"]
+    assert PA.share([V], {"pics": {quay["pic"]: {"pic": "x.mp4", "secs": 3.0, "head": 0}}, "views": {}}) == 0      # its ground alone moving is a cut-out before a moving place
+    known = {"pics": {}, "views": {PA.name_of(V): {"pic": "fields/a.mp4", "still": "fields/quay.png", "secs": 2.4, "head": .2}}}
+    assert PA.share([V], known) == 1 and PA.lay([V], known) == 1
+    assert [q.get("piece") for q in PA.there(V, str(tmp_path))["layers"]] == [None, "drops"]
+    assert "jag" in [q.get("piece") for q in V["layers"]]      # the plan and its name stay as they were
+
+
+def test_a_clip_that_undresses_somebody_is_refused_and_every_order_keeps_the_clothes_closed():      # 30 Dec 2026: the machine opened a child's sweater in a scene whose order did not name it
+    assert "fewer clothes than in the painting" in PA.ASK and "a child above all" in PA.ASK
+    assert "stays on and closed" in PA.words(["The girl jumps up with both fists in the air."])

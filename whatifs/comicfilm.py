@@ -1727,8 +1727,10 @@ def _full_fits(p):
 
 def told_of(p):
     """RULES 83: {"told": the story as a good writer told it before this film began}, read from the idea's own row (field "told") each time it is needed and never copied into the film's record; {} = the pipeline tells it itself."""
-    d = next((_js(r) for r in ST.rows(IDEA) if p.get("idea") and r.get("id") == p.get("idea")), {}); text = str(d.get("told") or "").strip()
-    return {"told": text} if text else {}
+    row = next((r for r in ST.rows(IDEA) if p.get("idea") and r.get("id") == p.get("idea")), {}); d = _js(row); text = str(d.get("told") or "").strip()
+    from whatifs import tellkind as TK
+    said = re.fullmatch(r"\s*kind[\s:]+([a-z]+)[\s.]*", str(row.get("note") or ""), re.I); kind = TK.of(d) or (TK.of({"tell_kind": said[1]}) if said else "")      # the kind its script names, else its column "note" ("kind LOVE"): for whom it is told
+    return {"told": text, **({"tell_kind": kind} if kind else {})} if text else {}
 
 def _write(p, wd, have, ep=None, ask=None, points=(), now=None, how=None, closed=None):
     """Step 1: the script, each step of it kept as it comes. ep = the id its calls are booked on (the film's own; a paper ahead on the free credit: a credit id, and then it gets its further tries: comicwrite.CREDIT_TRIES).

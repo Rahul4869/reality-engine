@@ -143,6 +143,8 @@ def ideas(p, script, wd=None):
               f"with exactly {want} ideas, strongest first: the one a thumb stops at.")
     from whatifs import firsttry as FT
     if said := FT.taught("cover"): prompt = f"{prompt}\n{said}"
+    from whatifs import tellkind as TK
+    if who := TK.viewer(script.get("paper")): prompt = f"{who}\nYour thumb stops only for what you came for.\n{prompt}"      # the cover is for the film's own viewer
     try: raw = M.ask("story_writer", DIR.head(IDEAS_SYSTEM), prompt, want_json=True, max_tokens=4000, temperature=1.0, episode=(p or {}).get("id"), fake_key="loud_cover")
     except Exception as e:
         log(f"loud cover ideas for {(p or {}).get('id')}: the story writer gave nothing ({scrub(e)[:140]})", "WARN", (p or {}).get("id")); return []

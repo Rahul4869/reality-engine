@@ -192,7 +192,12 @@ def _github_month(now):
 def _modal_month(now):
     ok, used, stop = _modal()
     done = "nothing" if ok else _road("machines", "the drawing goes back to GitHub") if _github(now)[0] else _wait(now)
-    return f"USD {stop:.0f} a month, free", f"USD {used:.2f} counted this month", done
+    try:
+        from whatifs import flowplan as FP
+        films = G.long_kept(now, pace=False); need = films * FP.usual_usd() if FP.on() and S("PAINTED_ON", bool) and films else 0.0
+        if need > stop - used: _say(f"machine|{now:%Y-%m}", f"The film machine's month has USD {stop - used:.0f} left and {films} films still to move need about USD {need:.0f}: each of them buys a few more of its scenes, and what still does not fit waits for the 1st unless Modal raises its limit.")
+    except Exception as e: log(f"the film machine's month could not be looked ahead ({type(e).__name__})", "WARN")
+    return f"USD {stop:.0f} a month", f"USD {used:.2f} counted this month", done
 
 def _dead_run(now): return "a dead run is asked again after twice the usual length", "", "not built: no Stage run's length is kept and stagejob.WAIT_H is no cell"
 

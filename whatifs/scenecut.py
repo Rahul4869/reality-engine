@@ -1490,6 +1490,9 @@ def _run(lid, now):
     ups = None
     if _painted(script) and "silent" not in SF._rows({"id": ep}):      # composed and measured before a word is paid for or a frame is drawn
         ups, lost = _upright_views(lid, script, voice, p, src)
+        from whatifs import comicfilm as CF, flowplan as FP
+        ups, lost = FP.short(lid, script, p, ups, src, lost, lambda: _keep(lid, st, now), lambda inr: CF._had(lid) + inr <= _film_stop(lid) + 1e-9 and SH._budget_ok(inr, now)[0])      # a flowing film's scenes are painted anew for the phone, never cut out of the wide picture
+        if lost and FP.on() and FP.of(script): return {"ok": False, "waits": "its upright paintings are not all there yet", "id": ep}      # no scene is put aside for a painting that could not be bought today: the next job asks again, TRIES times
         if lost:
             log(f"scene of {lid}: scene {p['scene']} is not drawn, somebody would be outside the phone picture: {'; '.join(lost[:3])}", "WARN", ep)
             st["made"].append({"ep": ep, "scene": p["scene"], "at": iso(now), "lid": lid, "failed": "upright: somebody would be outside the phone picture"}); st["now"] = None
@@ -1503,7 +1506,7 @@ def _run(lid, now):
     if "silent" in SF._rows(one): SF._back(one, wd, "silent")
     elif _painted(script):
         from whatifs import comicfilm as CF, paintalive as PA, paintcut as PC
-        moved = PA.phone(p, ups, script, src, lambda: _keep(lid, st, now), lambda inr: CF._had(lid) + inr <= _film_stop(lid) + 1e-9)      # every view moves here too, staged for the phone and not cut out of the wide film
+        moved = PA.phone(p, ups, script, src, lambda: _keep(lid, st, now), lambda inr: CF._had(lid) + inr <= _film_stop(lid) + 1e-9, film=lid)      # every view moves here too, staged for the phone and not cut out of the wide film
         if PA.on() and PA.ready() and moved < PA.MOVING_LEAST:
             p.pop("alive_asked", None); _keep(lid, st, now); return {"ok": False, "waits": f"only {moved:.0%} of the phone version really moves", "id": ep}      # no slideshow goes out as a Short: the next job asks again, TRIES times
         PC.draw(ups, src, wd, silent)

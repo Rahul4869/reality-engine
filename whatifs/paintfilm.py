@@ -562,7 +562,8 @@ def _plan_for(row, shot, files, sheets, dur, fps):
     try:
         if PP.cause_on() and isinstance(shot, dict) and row.get("say") and "say" not in shot:
             shot = dict(shot, say=row.get("say"))
-        return _mark_mouth(_adjust(PP.plan(shot, files, list(sheets or ())), dur, fps, shot), files)
+        from whatifs import flowplan as FP
+        return FP.marked(_mark_mouth(_adjust(PP.plan(shot, files, list(sheets or ())), dur, fps, shot), files), own)
     except Exception as e:
         log(f"a painted shot could not be planned ({scrub(e)[:100]}): the safe shot is drawn", "WARN")
         if isinstance(own, dict):
@@ -915,12 +916,15 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
     clock = _clock_of(v)
     _not_yet(p)
     lost = set(str(x) for x in (p.get("painted_lost") or ()))
-    from whatifs import masters as MA
+    from whatifs import flowplan as FP, masters as MA
+    FP.begin(p, script, v, wd, paper, ask)      # one painting a scene, played on in one go; whatever cannot be read of it: the road below, as before
+    flow = isinstance(painted.get("flow"), dict)
     cache = painted.get("masters") if isinstance(painted.get("masters"), dict) else {}
     painted["masters"] = cache
     if MA.on() and not painted.get("sheets"):
         _ask_masters(p, script, v, wd, ("acting", "light"), lambda craft: MA.acting(paper, _purse(p, "voice"), ask) if craft == "acting" else MA.light(script, paper, _purse(p, "voice"), ask))
-    master_notes = {"acting": cache.get("acting"), "light": cache.get("light")}
+    from whatifs import tellkind as TK
+    master_notes = {"acting": cache.get("acting"), "light": cache.get("light"), **({"kind": TK.note(script.get("paper"))} if TK.of(script.get("paper")) else {})}
     if not painted.get("sheets") and "ask-sheets" in lost and not _ask_again(p, {"ask-sheets"}):      # RULES 30 (M16): after one kill asked once more below; after two, never
         from whatifs import comicwrite as CW
         spine = script.get("paper") if isinstance(script.get("paper"), dict) else {}
@@ -959,6 +963,7 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
     gone = lambda sh: str(sh.get("id") or "") in lost or (sh.get("ready") is False and "money stop" not in str(sh.get("fault")))      # failed for good
     figs = [sh for sh in sheets if isinstance(sh, dict) and sh.get("kind") == "figure" and not PP._is_back(sh)]
     beings = {PB._of(sh).casefold() for sh in figs}
+    cast = [sh for sh in sheets if isinstance(sh, dict) and sh.get("flow") == "cast"]
     for sh in figs:
         if not gone(sh):
             front.setdefault(PB._of(sh).casefold(), sh)
@@ -966,11 +971,16 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
         if isinstance(sh, dict) and sh.get("kind") in PB.FIGURE_KINDS and PB._of(sh).casefold() in beings and not gone(sh):
             front.setdefault(PB._of(sh).casefold(), sh)
     cause = _cause_sheet(sheets, painted.get("power_look"))
-    ordered = sorted(sheets, key=lambda sh: 3 if cause and str(sh.get("id") or "") == cause else 2 if PP._is_moment(sh) else (0 if front.get(PB._of(sh).casefold()) is sh else 1))
+    ordered = sorted(sheets, key=lambda sh: 3 if cause and str(sh.get("id") or "") == cause else 0 if sh.get("flow") == "cast" else 2 if PP._is_moment(sh) else (0 if front.get(PB._of(sh).casefold()) is sh else 1))
     fields_fetched = False
 
     def with_reference(sh, trial):
         nonlocal fields_fetched
+        if sh.get("flow"):
+            if sh["flow"] == "cast": return trial
+            need = [c for c in cast if set(c.get("beings") or []) & set(sh.get("beings") or [])]
+            if any(not c.get("ready") for c in need): return None      # nobody is painted before the picture of the people is there
+            shown = FP.refs(p["id"], wd, sh, cast); return dict(trial, text=FP.order(sh, [c for c, _f in shown]), refs=[("", f) for _c, f in shown])
         if PP._is_moment(sh):
             if batch_SL is not None:
                 for b in (sh.get("beings") or [])[:3]:
@@ -1100,8 +1110,17 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
                     pay(to_order)
                 except CF.Held:      # the cause law's extra sheet yields before none is ordered at all
                     rest = [x for x in to_order if str(x[0].get("id") or "") != cause]
-                    if not rest or len(rest) == len(to_order): raise
-                    pay(rest)
+                    if flow:      # a flowing film's last scenes borrow a painting before none is ordered at all
+                        while len(rest) > 1:
+                            rest = rest[:-1]
+                            try: pay(rest); break
+                            except CF.Held:
+                                if len(rest) == 1: raise
+                        else: raise
+                        log(f"comic film {p['id']}: room for {len(rest)} of {len(to_order)} painted sheets of its scenes", "WARN", p["id"]); short = "money: "
+                        to_order = rest
+                    elif not rest or len(rest) == len(to_order): raise
+                    else: pay(rest)
                     for x in to_order:
                         if x not in rest: _leave_sheet(p, x[0])
                     to_order = rest
@@ -1201,9 +1220,11 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
             CF._back_in(p)
     ready = [s for s in sheets if isinstance(s, dict) and s.get("ready")]
     main = _main_being(paper)
-    if main and not any(str(s.get("kind") or "") == "figure" and str(s.get("of") or "").lower() == main.lower() for s in ready):
+    if flow and not all(c.get("ready") for c in cast):
+        return _fallback(p, script, wd, short + "the picture of its people is not usable")
+    if main and not flow and not any(str(s.get("kind") or "") == "figure" and str(s.get("of") or "").lower() == main.lower() for s in ready):
         return _fallback(p, script, wd, short + f"its main being {main} has no figure sheet")
-    counted = [s for s in sheets if not ((PP._is_moment(s) or str(s.get("id") or "") == p.get("cause_sheet_left")) and not s.get("ready"))]      # a moment, or the sheet the money left out, costs the film nothing but itself
+    counted = [s for s in sheets if flow or not ((PP._is_moment(s) or str(s.get("id") or "") == p.get("cause_sheet_left")) and not s.get("ready"))]      # a moment, or the sheet the money left out, costs the film nothing but itself
     have = sum(1 for s in counted if isinstance(s, dict) and s.get("ready"))
     if have * 4 < len(counted) * 3:
         return _fallback(p, script, wd, short + f"only {have} of {len(counted)} painter sheets are usable")
@@ -1214,6 +1235,10 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
     fps = _fps(script)
     script["out_fps"] = fps
     files = _files(fields, sheets, wd)
+    if flow and not painted.get("shots"):
+        painted["shots"] = FP.shots(painted["flow"], fields)
+        if not painted["shots"]: return _fallback(p, script, wd, "no scene of it has a painting")
+        _dump(p, script, wd)
     if not painted.get("shots"):
         shots = None
         CF._sent(p, "paint-ask-shots")      # a job that dies here loses nothing it was answered: each part's answer is kept as it comes
@@ -1237,7 +1262,7 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
         painted.pop("asked", None)      # they stand in the shots now
         _dump(p, script, wd)      # the paid shots are kept before any plan is made: a killed job asks them once
         CF._back_in(p)
-    elif painted.get("safe"):      # the next working day: the missing shots alone are asked once more
+    elif painted.get("safe") and not flow:      # the next working day: the missing shots alone are asked once more
         _ask_missing(p, script, wd, paper, ready, clock, ask, master_notes)
     _mark_safe(painted)
     _stand_ins(script, v)
@@ -1298,6 +1323,9 @@ def replan(p, script, idxs, words=(), v=None, wd=None, ask=None, keep=0.0):
         log(f"comic film {p['id']}: the painted shots were not asked again ({scrub(e)[:120]})", "WARN", p["id"])
         return []
     extra = " ".join(str(w or "").strip() for w in (words or ()) if str(w or "").strip())
+    if isinstance(painted.get("flow"), dict):
+        from whatifs import flowplan as FP
+        return FP.again(p, script, todo, extra, v, wd, ask, keep)
     files = _files(painted.get("fields") or {}, painted.get("sheets") or (), wd)
     fps = _fps(script)
     old_shots = painted.get("shots") or []
@@ -1554,10 +1582,11 @@ def _drawer_fp():
 
 def segment_name(seg, idx):
     """A segment's file name for ever: a fingerprint of its plan, its pictures and the drawer (the same name = the same pictures, on every machine)."""
+    from whatifs import finish as FIN
     plan = seg.get("plan") or {}
     payload = {"plan": {k: plan.get(k) for k in ("layers", "cam", "sweep", "sparks", "shut", "rain", "shade", "w", "h", "secs", "bridge", "bridge_out", "letters", "sweep_under")},
                "fps": seg.get("fps"), "frames": seg.get("frames"), "at": seg.get("from", 0) - seg.get("shot_from", 0),
-               "pics": _pics_of(plan), "drawer": _drawer_fp()}
+               "pics": _pics_of(plan), "drawer": _drawer_fp(), **({"finish": FIN.version()} if FIN.on() else {})}
     return f"pscene{idx:03d}_" + hashlib.md5(json.dumps(payload, sort_keys=True, default=str).encode()).hexdigest()[:12] + ".mp4"
 
 
@@ -1581,7 +1610,8 @@ def machines(script, v=None):
     """How many machines a painted film is spread over, by the painted seconds a picture (cell PAINT_FRAME_S, whatifs/cloud_paint.frame_s) over the stage's SHARE_S."""
     from whatifs import cloud_paint as CP, comicstage as CG
     total = sum(s["frames"] for s in segments(script, v))
-    return max(1, math.ceil(total * CP.frame_s() / CG.SHARE_S))
+    from whatifs import finish as FIN
+    return max(1, math.ceil(total * (CP.frame_s() + (FIN.WORK_S if FIN.on() else 0)) / CG.SHARE_S))
 
 
 # ------------------------------------------------------------------ the voice's level, for a speaking mouth
@@ -1662,6 +1692,22 @@ def _apply_mouth(layers, voice, t):
 
 
 def _draw_segment(seg, dest, wd, voice=None):
+    """One segment drawn and finished (whatifs/finish.py) in one pass; where the finish cannot be done, drawn without it."""
+    from whatifs import finish as FIN
+    if FIN.on():
+        cube = str(dest) + ".cube"
+        try: _draw_raw(seg, dest, wd, voice, cube); return
+        except _NoFinish as e: log(f"a scene goes in without its finish ({scrub(e)[:120]})", "WARN")
+        finally:
+            if os.path.exists(cube): os.remove(cube)
+    _draw_raw(seg, dest, wd, voice)
+
+
+class _NoFinish(RuntimeError):
+    """The finish's filter failed, not the drawing."""
+
+
+def _draw_raw(seg, dest, wd, voice=None, cube=""):
     """One segment as its own file, in the one shape all film pieces have (comicstage.code_words): its raw pictures piped to ffmpeg as they are drawn (no frame files), written beside, then put in its place."""
     from whatifs import comicstage as CG, paintlive as PL, paintshot as PS
     from whatifs import paintalive as PA
@@ -1671,11 +1717,15 @@ def _draw_segment(seg, dest, wd, voice=None):
     layers = PL.stage({**plan, "w": int(plan.get("w") or 1920), "h": int(plan.get("h") or 1080)}, wd)      # the same stage a single picture is drawn on: staged at the plain size, every being in poses stood too high and too small wherever the camera came near (29 Dec 2026)
     part = str(dest) + ".part.mp4"
     base = int(seg.get("from", 0)) - int(seg.get("shot_from", 0))
-    fps = int(seg.get("fps") or plan["fps"])
+    fps = int(seg.get("fps") or plan["fps"]); code = CG.code_words(fps)
+    if cube:
+        from whatifs import finish as FIN
+        cube = FIN.scene(plan, lambda n: PL.draw(plan, layers, n), max(base + int(seg["frames"]), int(round(float(plan.get("secs") or 0) * fps))), wd, cube)
+        if cube: code = FIN.words(code, cube, int(plan.get("w") or 1920), int(plan.get("h") or 1080))
     errf = tempfile.TemporaryFile()
     proc = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "bgr24",
                              "-s", f"{int(plan.get('w') or 1920)}x{int(plan.get('h') or 1080)}", "-r", f"{fps:g}", "-i", "pipe:0",
-                             *CG.code_words(fps), part], stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=errf)
+                             *code, part], stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=errf)
     try:
         for n in range(int(seg["frames"])):
             t = (int(seg.get("from", 0)) + n) / fps
@@ -1684,11 +1734,11 @@ def _draw_segment(seg, dest, wd, voice=None):
         proc.stdin.close(); proc.wait()
         if proc.returncode:
             errf.seek(0)
-            raise RuntimeError(f"its file could not be written: {errf.read().decode('utf-8', 'replace').strip()[-400:]}")
+            raise (_NoFinish if cube else RuntimeError)(f"its file could not be written: {errf.read().decode('utf-8', 'replace').strip()[-400:]}")
         os.replace(part, dest)
     except (BrokenPipeError, OSError) as e:
         if proc.poll() is None: proc.kill()
-        raise RuntimeError(f"its file could not be written: {scrub(e)[:200]}")
+        raise (_NoFinish if cube else RuntimeError)(f"its file could not be written: {scrub(e)[:200]}")
     finally:
         if proc.poll() is None: proc.kill(); proc.wait()
         try: proc.stdin.close()
@@ -1761,6 +1811,7 @@ def upright_count(p, script, wd):
     """The same report the Short is held to, run on the finished film's own plans: how many of its shots would lose somebody upright. A figure in the log, kept on the film
     (painted["upright_faulty"]); it never holds a film."""
     painted = (script or {}).get("painted") or {}
+    if isinstance(painted.get("flow"), dict): return      # a flowing film's Short is painted anew, never seen through a window of the wide picture (flowplan.short)
     try:
         from whatifs import paintcut as PC
         shots, fields = painted.get("shots") or [], painted.get("fields") or {}
@@ -2056,6 +2107,10 @@ def _main_face_ref(script, wd):
     if not main:
         return None
     fields = painted.get("fields") or {}
+    for s in painted.get("sheets") or () if isinstance(painted.get("flow"), dict) else ():      # a flowing film: his own picture among its people
+        for f in s.get("fields") or () if isinstance(s, dict) and s.get("flow") == "cast" and s.get("ready") else ():
+            path = os.path.join(wd, str((fields.get(str(f.get("name"))) or {}).get("pic") or "")) if str(f.get("of") or "").strip().lower() == main else ""
+            if path and os.path.isfile(path): return path
     for s in painted.get("sheets") or ():
         if not isinstance(s, dict) or not s.get("ready") or str(s.get("kind") or "") != "faces" or str(s.get("of") or "").strip().lower() != main:
             continue

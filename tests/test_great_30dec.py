@@ -69,7 +69,7 @@ def test_what_was_bought_is_looked_at_like_every_other_clip(purse, tmp_path):
 
 def test_a_finer_sheet_leaves_the_money_for_one_great_moment(purse):
     assert PB.great_kept_inr() == PA.great_inr() > 20; purse.setting("PAINT_GREAT_CLIPS", "0"); assert PB.great_kept_inr() == 0.0
-    assert core.DEFAULTS["PAINT_GREAT_CLIPS"][0] == "0" and SK.KINDS[PA.GREAT_KIND]["bound"] >= 3 * 5792 * 12e-6 + 1120 * 1.5e-6
+    assert core.DEFAULTS["PAINT_GREAT_CLIPS"][0] == "4" and SK.KINDS[PA.GREAT_KIND]["bound"] >= 3 * 5792 * 12e-6 + 1120 * 1.5e-6
 
 
 def test_the_free_machine_is_told_the_shape_it_draws():

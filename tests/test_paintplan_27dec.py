@@ -92,7 +92,7 @@ def _mut_shots(fn):
 # ---------------------------------------------------------------- cells, switch, order, magenta
 
 def test_cells_default_off_and_sheets_max(setting):
-    assert core.DEFAULTS["PAINTED_ON"][0] == "FALSE" and core.DEFAULTS["PAINT_SHEETS_MAX"][0] == "14"
+    assert core.DEFAULTS["PAINTED_ON"][0] == "FALSE" and core.DEFAULTS["PAINT_SHEETS_MAX"][0] == "20"
     assert PP.on() is False
     setting("PAINTED_ON", "TRUE"); assert PP.on() is True
 

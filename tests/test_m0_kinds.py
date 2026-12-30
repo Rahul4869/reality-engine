@@ -8,7 +8,7 @@ from whatifs import samplekinds as SK, tts_gemini as TG
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 KIND_NAMES = {"pic_google", "pic_google_wide", "pic_google_wide2k", "pic_gpt_wide", "pic_plain", "clip_heygen_768_5s", "clip_h3max_768_3s", "clip_h3turbo_768_3s", "clip_h3turbo_768_2s",
-              "clip_omni_720_3s", "clip_omni_wide_3s", "voice_el_v4", "voice_el_turbo", "voice_google", "music_1min"}
+              "clip_omni_720_3s", "clip_omni_wide_3s", "clip_omni_wide_5s", "clip_omni_tall_5s", "clip_omni_wide_8s", "clip_omni_tall_8s", "voice_el_v4", "voice_el_turbo", "voice_google", "music_1min"}
 FIELDS = {"bound", "provider", "model", "max_refs", "start", "voice", "ext"}
 FAL_KEY, GEM_KEY = "falkeyTESTONLY123", "gemkeyTESTONLY456"
 
@@ -89,14 +89,14 @@ def _step(kind, data): return {"steps": [{"type": "model_output", "content": [{"
 FAL_REPLY = {"png": {"images": [{"url": "https://v3.fal.media/files/a.png"}]}, "mp4": {"video": {"url": "https://v3.fal.media/files/a.mp4"}},
              "wav": {"audio": {"url": "https://v3.fal.media/files/a.pcm"}, "timestamps": [{"characters": list("TEST"), "character_start_times_seconds": [0.0, 0.1, 0.2, 0.3], "character_end_times_seconds": [0.1, 0.2, 0.3, 0.4]}]}}
 ARGS = {"pic_google": dict(refs=(REF1, REF2)), "pic_google_wide": dict(refs=(REF1, REF2)), "pic_google_wide2k": dict(refs=(REF1, REF2)), "pic_gpt_wide": dict(refs=(REF1, REF2)), "pic_plain": {}, "clip_heygen_768_5s": dict(start=START), "clip_h3max_768_3s": dict(start=START, refs=(REF1, REF2)),
-        "clip_h3turbo_768_3s": dict(start=START), "clip_h3turbo_768_2s": dict(start=START), "clip_omni_720_3s": dict(start=START, refs=(REF1, REF2)), "clip_omni_wide_3s": dict(start=START),
+        "clip_h3turbo_768_3s": dict(start=START), "clip_h3turbo_768_2s": dict(start=START), "clip_omni_720_3s": dict(start=START, refs=(REF1, REF2)), "clip_omni_wide_3s": dict(start=START), "clip_omni_wide_5s": dict(start=START), "clip_omni_tall_5s": dict(start=START), "clip_omni_wide_8s": dict(start=START), "clip_omni_tall_8s": dict(start=START),
         "voice_el_v4": dict(voice="Brian"), "voice_el_turbo": dict(voice="Brian"), "voice_google": dict(voice="Kore"), "music_1min": {}}
 
 
 def _ok(kind):
     """A transport that answers one good call of `kind`."""
     if SK.KINDS[kind]["provider"] == "fal": return _fal_ok(FAL_REPLY[SK.KINDS[kind]["ext"]], {"png": JPG, "mp4": MP4, "wav": PCM}[SK.KINDS[kind]["ext"]])
-    return _gem_ok(_step({"pic_google": "image", "pic_google_wide": "image", "pic_google_wide2k": "image", "clip_omni_720_3s": "video", "clip_omni_wide_3s": "video", "voice_google": "audio"}[kind], {"pic_google": PNG, "pic_google_wide": PNG, "pic_google_wide2k": PNG, "clip_omni_720_3s": MP4, "clip_omni_wide_3s": MP4, "voice_google": PCM}[kind]))
+    return _gem_ok(_step({"pic_google": "image", "pic_google_wide": "image", "pic_google_wide2k": "image", "clip_omni_720_3s": "video", "clip_omni_wide_3s": "video", "clip_omni_wide_5s": "video", "clip_omni_tall_5s": "video", "clip_omni_wide_8s": "video", "clip_omni_tall_8s": "video", "voice_google": "audio"}[kind], {"pic_google": PNG, "pic_google_wide": PNG, "pic_google_wide2k": PNG, "clip_omni_720_3s": MP4, "clip_omni_wide_3s": MP4, "clip_omni_wide_5s": MP4, "clip_omni_tall_5s": MP4, "clip_omni_wide_8s": MP4, "clip_omni_tall_8s": MP4, "voice_google": PCM}[kind]))
 
 
 def _no_secret(out):
@@ -117,13 +117,13 @@ def test_the_table_has_exactly_the_kinds_and_fields_of_r14():
     assert SK.KINDS["clip_h3max_768_3s"]["max_refs"] == 2                       # R14 (1): H3 Max at most 2 references
     assert {k: v["bound"] for k, v in SK.KINDS.items()} == {
         "pic_google": 0.06, "pic_google_wide": 0.06, "pic_google_wide2k": 0.09, "pic_gpt_wide": 0.06, "pic_plain": 0.003, "clip_heygen_768_5s": 0.175, "clip_h3max_768_3s": 0.35, "clip_h3turbo_768_3s": 0.15,
-        "clip_h3turbo_768_2s": 0.09, "clip_omni_720_3s": 0.25, "clip_omni_wide_3s": 0.25, "voice_el_v4": 0.04, "voice_el_turbo": 0.02, "voice_google": 0.05, "music_1min": 0.6}
+        "clip_h3turbo_768_2s": 0.09, "clip_omni_720_3s": 0.25, "clip_omni_wide_3s": 0.25, "clip_omni_wide_5s": 0.38, "clip_omni_tall_5s": 0.38, "clip_omni_wide_8s": 0.6, "clip_omni_tall_8s": 0.6, "voice_el_v4": 0.04, "voice_el_turbo": 0.02, "voice_google": 0.05, "music_1min": 0.6}
 
 
 def test_every_kind_has_one_call_and_one_bound():
     assert set(SK.BODY) == set(SK.KINDS)                                         # one fixed request body a kind, one bound a kind
     for k, v in SK.KINDS.items():
-        assert v["provider"] == ("google" if k in ("pic_google", "pic_google_wide", "pic_google_wide2k", "clip_omni_720_3s", "clip_omni_wide_3s", "voice_google") else "fal"), k
+        assert v["provider"] == ("google" if k in ("pic_google", "pic_google_wide", "pic_google_wide2k", "clip_omni_720_3s", "clip_omni_wide_3s", "clip_omni_wide_5s", "clip_omni_tall_5s", "clip_omni_wide_8s", "clip_omni_tall_8s", "voice_google") else "fal"), k
     with pytest.raises(TypeError): SK.call("clip_heygen_768_5s", "TEST WORDS", start=START, seconds=15)      # nobody can ask a longer clip
     with pytest.raises(TypeError): SK.call("pic_plain", "TEST WORDS", size="4K")                             # ... or a bigger picture
 
@@ -154,6 +154,7 @@ WANT = {
 WANT["pic_google_wide"] = dict(WANT["pic_google"], response_format={"type": "image", "aspect_ratio": "16:9", "image_size": "1K"})      # the long film of a set (23 Dec 2026): the same order, wide
 WANT["clip_omni_wide_3s"] = {"model": "gemini-omni-1.2-flash", "input": [{"type": "image", "mime_type": "image/png", "data": base64.b64encode(PNG).decode("ascii")}, {"type": "text", "text": "TEST WORDS"}],
                              **{k: v for k, v in WANT["clip_omni_720_3s"].items() if k not in ("model", "input")}, "response_format": {"type": "video", "aspect_ratio": "16:9", "resolution": "720p", "duration": "3s"}}
+for _k, _shape in (("clip_omni_wide_5s", "16:9"), ("clip_omni_tall_5s", "9:16"), ("clip_omni_wide_8s", "16:9"), ("clip_omni_tall_8s", "9:16")): WANT[_k] = dict(WANT["clip_omni_wide_3s"], response_format={"type": "video", "aspect_ratio": _shape, "resolution": "720p", "duration": _k[-2:]})      # a whole scene of a flowing film and of its Short (30 Dec 2026)
 WANT["pic_gpt_wide"] = {"prompt": "TEST WORDS", "image_urls": [_uri(REF1), _uri(REF2)], "image_size": {"width": 1920, "height": 1072}, "quality": "medium", "reasoning_effort": "low", "num_images": 1,
                         "output_format": "png", "background": "opaque", "enable_safety_checker": True}      # the finer painter (30 Dec 2026)
 WANT["pic_google_wide2k"] = dict(WANT["pic_google_wide"], response_format={"type": "image", "aspect_ratio": "16:9", "image_size": "2K"})      # the painted sheet at 2K (28 Dec 2026): the same order, twice as fine

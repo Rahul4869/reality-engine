@@ -325,6 +325,7 @@ def _views_heard(shot, t0):
                 moves.append(" then ".join(f"{x}" + (f" at {at + float(when[i]):.2f}" if i < len(when) and isinstance(when[i], (int, float)) else "") for i, x in enumerate(l["poses"])))
             elif name and (l.get("to") or l.get("path") not in (None, "still")): moves.append(f"{name} {'crosses the picture' if l.get('to') else 'travels: ' + str(l.get('path'))}")
             elif isinstance(l.get("piece"), str): moves.append(str(l["piece"]))
+        if isinstance(shot.get("flow"), dict): moves = [f"at {float(t0) + float(g.get('at') or 0):.2f} {g.get('does')}" for g in shot["flow"].get("goes") or [] if isinstance(g, dict)]      # a flowing scene: its deeds in their order
         out.append({"at": round(at, 2), "seen": _seen_of(v), "moves": "; ".join(moves)})
         at += float(v.get("secs") or 0) if isinstance(v.get("secs"), (int, float)) else 0.0
     return out

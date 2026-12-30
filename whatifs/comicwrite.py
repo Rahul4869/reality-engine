@@ -2258,10 +2258,11 @@ def write(idea, ep, ask=None, spent=None, keep=None, stop=None, work=None, next_
     from whatifs import telling as TL
     lost = book.pinned("lost", last_losses()); given = TL.first(idea, lost, purse, ask, book)      # RULES 83, 84: one plot, read off the finished telling: no second plot, no guess, no reader, no mend of it
     if given: idea = dict(idea, told_now=given)
+    kind = TL.kind_of(idea, book, purse) if given else ""      # who the film is for and how it is told: named with the telling, before any scene
     spine = best("spine", 1 if given else tries[0], lambda k, made: spine_step(idea, purse, ask, book, lost, k, made), tell, purse, ask, book)
     guessed = guess_step(spine, purse, ask, book) if guess_on() and not given else _no_guess()      # 27 Dec 2026: THE GUESS, after the spine is chosen and before the mend; never holds the film
     two = [] if given else strangers_step(spine, purse, ask, book, "strangers")
-    spine = dict(spine); counted = list(spine.pop("count_notes", None) or [])      # RULES 41, 44: what code counted never buys a mend alone, it rides with what the readers named
+    spine = dict(spine, **({"tell_kind": kind} if kind else {})); counted = list(spine.pop("count_notes", None) or [])      # RULES 41, 44: what code counted never buys a mend alone, it rides with what the readers named
     notes = [] if given else named(spine, two) + guess_notes(guessed)
     from whatifs import firsttry as FT
     if _power_film(spine) and not given:

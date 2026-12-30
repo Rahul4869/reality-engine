@@ -39,14 +39,14 @@ def _units(st):
     from whatifs.voice import Unit
     out, spoke = [], set()
     for k, b in enumerate(st["beats"], 1):
-        for l in b["lines"]: u = Unit(l["say"], speaker=l["who"], beat=k, direction=l["tone"]); u.mark, u.heard = MARKS.get(l["tone"], "") or (PLAIN if l["who"] in spoke else ""), l.get("heard", ""); spoke.add(l["who"]); out.append((u, bool(l.get("spare"))))
+        for l in b["lines"]: u = Unit(l["say"], speaker=l["who"], beat=k, direction=l["tone"]); u.mark, u.heard = MARKS.get(l["tone"], "") or (PLAIN if l["who"] in spoke else ""), l.get("heard", ""); spoke.add(l["who"]); u.mark = BR.brief(u.mark) if BR.few([l["say"]]) else u.mark; out.append((u, bool(l.get("spare"))))
     if BR.on():      # T1: the narrator's passage is one request with one mark at its head (breath.py)
         for n, run in enumerate(BR.passages(BR.of_story(st))):
             for i in run: out[i][0].passage = n
             if out[run[0]][0].speaker == ST.NARRATOR:
                 said = BR.of_story(st)
                 for i, w in zip(run, BR.turns([dict(said[i], tone=out[i][0].direction) for i in run])): u = out[i][0]; u.mark, u.take, u.stab = w, n, BR.STABILITY      # RULES 72: his feeling turns inside the one take
-                out[run[0]][0].mark = BR.mark([out[run[0]][0].direction], st.get("power"))
+                out[run[0]][0].mark = BR.mark([out[run[0]][0].direction], st.get("power"), BR.few(out[i][0].text for i in run))
     return out
 
 def _part(secs, mine, lead, tail):
