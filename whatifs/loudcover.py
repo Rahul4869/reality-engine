@@ -22,6 +22,9 @@ TEMPLATE = ("Create one image, 16:9 landscape: a YouTube thumbnail that EXPLODES
             "What stands behind the main being has the opposite light and colour: warm against cold, dark against bright. "
             "Extreme wide-angle perspective, everything bursts towards us. Glossy, clean, funny, not ugly. Nothing important in the lower right corner. {WRITING} No logo, no frame.")
 IDEAS_SYSTEM = "You invent loud YouTube thumbnails for our own cartoon film. The deed is seen before any word is read. Answer with JSON only."
+FEELING = ("FIRST, BEFORE ANY IDEA, ask yourself about THIS film: a tired stranger flicks past; what does he secretly long for, envy, dread or burn to know that this film touches? "
+           "Not the polite answer, the true one. It is another one in every film, so there is no fixed scene for it. Each idea makes him feel it in half a second, before he can think; say it in \"feeling\". "
+           "The pull is in faces, in what is about to happen and in what he must know, NEVER in bare skin, a sexual pose or a body on show; love is between grown-ups only.\n")
 LOOK_SYSTEM = "You compare loud cartoon thumbnails on one contact sheet. Answer with JSON only."
 _STOP = frozenset("the and over under with from into above behind around while when then than this that have has are was were will would their there here what who whom into onto upon about after before between through".split())
 
@@ -135,8 +138,8 @@ def ideas(p, script, wd=None):
         rules += "h. the first idea is the deed of the line marked click, or of a line that starts by second 10; at least three ideas start by second 30.\n"
     prompt = (f"TITLE: {title}\nTHE POWER AND ITS PRICE: {_power_and_price(p, script)}\n"
               f"THE PEOPLE (name: how they look):\n{people}\nTHE FILM'S LINES (number: what is seen):\n{seen_lines}\n\n"
-              "THE RULES, IN THIS ORDER:\n" + rules + "\n"
-              f"Answer ONLY with this JSON: {{\"ideas\": [{{\"moment\": \"the moment in a few words\", \"hero_does\": \"the hero in the deed\", \"hero_face\": \"the hero's face\", \"thing_giant\": \"the one thing, giant\", \"other\": \"a second person, or empty\", \"sky_and_colours\": \"sky and colours\", \"being_colour\": \"the main being's light and colour\", \"behind_colour\": \"what stands behind the main being, the opposite light and colour\", \"box\": [0.05, 0.1, 0.45, 0.9], \"word\": \"0 to 2 words, at most 10 letters, never a word of the title, or empty\", \"in_the_air\": [\"4 to 6 absurd things\"], \"from_line\": 0}}]}} "
+              + FEELING + "THE RULES, IN THIS ORDER:\n" + rules + "\n"
+              f"Answer ONLY with this JSON: {{\"ideas\": [{{\"feeling\": \"what the stranger feels at once\", \"moment\": \"the moment in a few words\", \"hero_does\": \"the hero in the deed\", \"hero_face\": \"the hero's face\", \"thing_giant\": \"the one thing, giant\", \"other\": \"a second person, or empty\", \"sky_and_colours\": \"sky and colours\", \"being_colour\": \"the main being's light and colour\", \"behind_colour\": \"what stands behind the main being, the opposite light and colour\", \"box\": [0.05, 0.1, 0.45, 0.9], \"word\": \"0 to 2 words, at most 10 letters, never a word of the title, or empty\", \"in_the_air\": [\"4 to 6 absurd things\"], \"from_line\": 0}}]}} "
               f"with exactly {want} ideas, strongest first: the one a thumb stops at.")
     from whatifs import firsttry as FT
     if said := FT.taught("cover"): prompt = f"{prompt}\n{said}"
@@ -170,6 +173,7 @@ def ideas(p, script, wd=None):
                "word": word, "in_the_air": air, "from_line": i}
         being, behind = _ascii(x.get("being_colour"), 200), _ascii(x.get("behind_colour"), 200)
         if being: row["being_colour"] = being
+        if feels := _ascii(x.get("feeling"), 160): row["feeling"] = feels
         if behind: row["behind_colour"] = behind
         if isinstance(x.get("box"), (list, tuple)) and len(x["box"]) == 4: row["box"] = list(x["box"])
         elif isinstance(x.get("layout"), dict): row["layout"] = json.loads(json.dumps(x.get("layout")))
@@ -203,7 +207,7 @@ def order(idea, script, fault=""):
     word = _ascii(idea.get("word"), 60).upper().strip(" .!*")
     other = _ascii(idea.get("other"), 240)
     vals = {"TITLE": _title(idea, script), "LOOKS": _ascii(idea.get("looks") or _looks(script), 300),
-            "MOMENT": _ascii(idea.get("moment"), 300), "HERO": _pronoun(script),
+            "MOMENT": _ascii(idea.get("moment"), 300) + (f". WHOEVER SEES IT FEELS AT ONCE: {_ascii(idea.get('feeling'), 160).rstrip(' .')}" if idea.get("feeling") else ""), "HERO": _pronoun(script),
             "HERO_DOES": _ascii(idea.get("hero_does"), 300), "FACE": _ascii(idea.get("hero_face"), 200),
             "OTHER": f"{other}, very big, cut by the edge. " if other else "",
             "AIR": ", ".join(_ascii(a, 120) for a in (idea.get("in_the_air") or [])[:AIR_MOST]),
@@ -418,8 +422,8 @@ def _vision(candidates, wd, p, name):
               "For each numbered picture answer: hero (yes or no: is it our hero?), fingers (yes or no: five fingers on every hand seen), "
               "words (exactly the word written in it, or empty), only_words (yes or no: no other writing anywhere), "
               "mark (yes or no: a maker's mark or signature), seen (what do you see in half a second, one short phrase), tells (yes or no: is what you saw in half a second the moment named for it?), "
-              "scary (yes or no: frightening for a child), ugly (yes or no: ugly).\n"
-              "Answer ONLY with this JSON: {\"covers\": [{\"n\": 1, \"hero\": \"yes or no\", \"fingers\": \"yes or no\", \"words\": \"the word written, or empty\", \"only_words\": \"yes or no\", \"mark\": \"yes or no\", \"tells\": \"yes or no\", \"seen\": \"what you see in half a second\", \"scary\": \"yes or no\", \"ugly\": \"yes or no\"}, ...]}, in number order.")
+              "scary (yes or no: frightening for a child), ugly (yes or no: ugly), indecent (yes or no: bare skin, a sexual pose or a body on show).\n"
+              "Answer ONLY with this JSON: {\"covers\": [{\"n\": 1, \"hero\": \"yes or no\", \"fingers\": \"yes or no\", \"words\": \"the word written, or empty\", \"only_words\": \"yes or no\", \"mark\": \"yes or no\", \"tells\": \"yes or no\", \"seen\": \"what you see in half a second\", \"scary\": \"yes or no\", \"ugly\": \"yes or no\", \"indecent\": \"yes or no\"}, ...]}, in number order.")
     images = []
     try:
         with open(sheet, "rb") as f: images = [("image/jpeg", base64.b64encode(f.read()).decode())]
@@ -444,6 +448,7 @@ def _vision(candidates, wd, p, name):
         if got != want: c["faults"].append(("words", f"it does not say exactly {idea.get('word') or 'nothing'}"))
         if not yes(x.get("only_words")): c["faults"].append(("writing", "there is writing in it besides the one word"))
         if yes(x.get("mark")): c["faults"].append(("mark", "a maker's mark shows in it"))
+        if yes(x.get("indecent")): c["faults"].append(("indecent", "bare skin, a sexual pose or a body on show: people stay fully dressed and the pull is in their faces"))
         if yes(x.get("scary")) or yes(x.get("ugly")): c["faults"].append(("scary", "frightening for a child or ugly"))
         c.setdefault("facts", {})["seen"] = str(x.get("seen") or "")[:200]
         if not yes(x.get("tells")): c["faults"].append(("seen", f"in half a second one sees '{x.get('seen') or ''}', not the moment '{idea.get('moment') or ''}'"))

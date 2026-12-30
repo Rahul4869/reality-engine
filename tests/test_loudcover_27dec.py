@@ -482,3 +482,29 @@ def test_a_moment_told_in_other_words_passes_when_the_look_says_it_tells(rig, mo
     monkeypatch.setattr(M, "ask_vision", look)
     cands = LC.make(paper(), script(), rig["dir"], rig["ref"])
     assert cands and all(not c["faults"] for c in cands) and cands[0]["facts"]["seen"] == "a flying bus"
+
+
+# ------------------------------------------------------------------ what a stranger feels (30 Dec)
+def test_the_maker_asks_what_a_stranger_feels_and_the_painter_is_told(rig, monkeypatch):
+    from whatifs import loudcover as LC
+    a = valid_ideas(); a[0] = dict(a[0], feeling="I want to be the one they all stare at.")
+    rig_models(monkeypatch, rig, answer={"ideas": a})
+    got = LC.ideas(paper(), script()); said = rig["asked"][0]["prompt"]
+    assert said.index(LC.FEELING) < said.index("THE RULES, IN THIS ORDER")
+    assert got[0]["feeling"].startswith("I want to be") and all("feeling" not in x for x in got[1:])
+    assert "WHOEVER SEES IT FEELS AT ONCE: I want to be the one they all stare at." in LC.order(got[0], script())
+    assert "WHOEVER SEES IT" not in LC.order(got[1], script())
+
+
+@pytest.mark.parametrize("answer,stands", [("yes", False), ("no", True), (None, True)])
+def test_a_body_on_show_never_goes_out(answer, stands, tmp_path, monkeypatch):
+    from PIL import Image
+    from whatifs import loudcover as LC, models as M
+    f = str(tmp_path / "c1.png"); Image.new("RGB", (1280, 720), (240, 160, 40)).save(f)
+    row = {"n": 1, "hero": "yes", "fingers": "yes", "words": "", "only_words": "yes", "mark": "no", "seen": "x", "tells": "yes", "scary": "no", "ugly": "no"}
+    if answer: row["indecent"] = answer
+    monkeypatch.setattr(M, "ask_vision", lambda *a, **k: {"covers": [row]})
+    c = {"idea": {"moment": "x", "word": ""}, "path": f, "faults": []}
+    LC._vision([c], str(tmp_path), {"id": "X"}, "sheet.jpg")
+    assert (not any(code == "indecent" for code, _ in c["faults"])) is stands
+    assert LC._colour_only(c) is False or stands        # never let through as a mere note
