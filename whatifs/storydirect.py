@@ -4,7 +4,7 @@
 import json, re, zlib
 
 from whatifs.core import S, log, scrub
-from whatifs import stagefilm as SF, storydraw as DRAW, storyshort as ST
+from whatifs import direction as DIR, stagefilm as SF, storydraw as DRAW, storyshort as ST
 
 BOOK = ("DIRECTOR_BOOK.md", "9166308e656d202b088589a8caecc59bdc70f457e80b07b88b094e5f66630fcb")      # the desk's own words for a director (NOTES/STORY_BRAIN); a changed file needs a changed line here
 EST_INR = 60.0                 # the allowance for one directed story on the credit (storyshort.write_ahead): two calls
@@ -64,7 +64,8 @@ def _system():
 def _each():
     """What a drawing and what a clip cost, in rupees."""
     from whatifs import looks as LK, sellers as SL
-    u = S("USD_INR", float); return LK.plan_usd() * u, SL.usd("clip_heygen_768_5s") * u
+    from whatifs import filmmodels as FMD
+    u = S("USD_INR", float); return LK.plan_usd() * u, SL.usd(FMD.clip_maker()) * u
 def _price(st): (p, c), (_s, n, m) = _each(), _size(st); return (n + SF.n_pieces(st)) * p + m * c      # all that is bought to film it
 def _paper(st): return {k: v for k, v in st.items() if k not in NOT_SENT}
 def _of(st): return zlib.crc32(json.dumps(st["beats"], sort_keys=True).encode())
@@ -164,9 +165,10 @@ def directed(st, ep, notes=(), paper=None, ahead=False, now=None):
     MDL._ONE_WRITER[str(ep)] = st.get("by") or "c"      # L81: whoever wrote it directs it
     two, why, got, more, whole = None, [], None, "", None; ST.quiet(st)      # the job's log is public and the film is not out
     try:
-        prompt = _asked(st, now)
+        from whatifs import firsttry as FT
+        prompt = _asked(st, now) + ("\n\n" + said if (said := FT.taught("director")) else "")
         for _turn in (0, 1):      # his film, and at most one mend
-            got = ask("story_director", _system(), prompt + more, max_tokens=ST.MOST_TOKENS, temperature=1.0, episode=ep, fake_key="story_director"); ST.quiet(got)
+            got = ask("story_director", DIR.head(_system()), prompt + more, max_tokens=ST.MOST_TOKENS, temperature=1.0, episode=ep, fake_key="story_director"); ST.quiet(got)
             try:
                 two = _merged(st, ST._dict(got, "the answer"))
                 if _turn and (gone_ := SF.thin(two)): two["stage_notes"] = [*(two.get("stage_notes") or []), *gone_]      # said once and still too many: the least needed go
@@ -179,6 +181,8 @@ def directed(st, ep, notes=(), paper=None, ahead=False, now=None):
             more = "\n\nYOUR LAST VERSION:\n" + json.dumps(got, separators=(",", ":")) + "\n\nIT IS NOT FILMED LIKE THAT:\n" + "\n".join(f"- {x}" for x in ask_ + ([f"left out of its stages: {x}" for x in two.get("stage_notes") or []][:12] if two else [])) + "\nMend exactly this, keep the rest, and hand in the whole JSON object again."
     except Exception as e: two, why, got = None, [f"no answer ({scrub(e)[:120]})"], None
     if why:
+        from whatifs import firsttry as FT
+        FT.refused("director", why[0], ep, "fallback")
         log(f"Short {ep}: the story is filmed as it was written, the directed version was not taken ({len(why)} reasons: {'; '.join(why)[:200]})", "WARN", ep)
         return (st if ahead and got is None else dict(st, direct={"of": _of(paper or st), "taken": False})), notes + [f"director: not taken: {'; '.join(why)[:300]}"]
     a, b = _size(st), _size(two); how = f"{a[0]:g} to {b[0]:g} s, {a[1]} to {b[1]} pictures, {a[2]} to {b[2]} clips" + (f", {len(SF.live(two))} shots laid from {SF.n_pieces(two)} drawings of pieces" if SF.live(two) else ""); lost_ = two.pop("stage_notes", None) or []; old = [f"{c}: {say}" for c, say in ST.faults(st)]

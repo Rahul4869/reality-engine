@@ -4,12 +4,13 @@
 # file whose hash is on the Short's record), shown wide: the upright film in the middle over a soft, darker copy of itself, and its last frame held under each spoken link. Nothing is drawn or filmed; what is paid is one call of
 # the writer and the narrator's voice, MOST_INR at the most. Its line_map {"shorts": [ids, best first], "key": the join, "chapters": [[s, title]], "joins": [s], "shots": [...]} says which Shorts it holds: no Short is in two.
 from __future__ import annotations
-import hashlib, json, math, os, re, subprocess
+import contextlib, hashlib, json, math, os, re, subprocess
 
 from whatifs.core import S, WORK, iso, log, now_utc, scrub, store
 from whatifs import setjudge as SJ, setplan as SPL, storyshort as ST
 
 KIND, FORMAT = SJ.KIND, "joined"
+UNUSABLE = "join_unusable"
 N = 12                          # so many finished story Shorts make one joined film, as often as there are so many new ones (the desk, 24 Dec 2026: not once a month)
 MOST_INR = 150.0                # the most one joined film may cost, every price line together
 W, H, FPS = 1920, 1080, 30
@@ -38,15 +39,22 @@ def key(ids): return hashlib.sha256("|".join(sorted(ids)).encode()).hexdigest()[
 
 def finished():
     """The story Shorts that are made, passed by the film judge, public on YouTube and kept in his Drive, and in no joined film yet: best first (the most views of their first week, then the newest)."""
-    from whatifs import publicdoor as DOOR, shorts2 as SH
+    from whatifs import publicdoor as DOOR, shorts2 as SH, shown as SHOWN
     told = {str(r.get("short_id")) for r in ST.rows()}; used = {i for _r, ids, _k in joined() for i in ids}; out = []
+    unusable = {str(r.get("id")): r.get("json") for r in ST.rows(UNUSABLE)}
     for r in store().rows("Specials"):
         sid = str(r.get("id") or "")
-        if r.get("kind") != "short" or sid not in told or sid in used or not SH._made(r) or not str(r.get("yt_id") or "").strip() or not str(r.get("file") or "").startswith("drive:") or DOOR.his_refusal(sid, str(r.get("status") or "")): continue
+        if r.get("kind") != "short" or sid not in told or sid in used or not SH._made(r) or not str(r.get("yt_id") or "").strip() or not str(r.get("file") or "").startswith("drive:") or DOOR.his_refusal(sid, str(r.get("status") or "")) or SHOWN.scene_mark(r)[0]: continue      # row 72: a scene of a long film is not joined into a film again
+        if unusable.get(sid) == _master_ref(r): continue
         if DOOR.verdict(sid)[0] != "pass": continue
         out.append(r)
-    views = lambda r: float(re.sub(r"[^\d.]", "", str(r.get("views_7d") or "")) or 0)
+    def views(r):
+        try: return float(re.sub(r"[^\d.]", "", str(r.get("views_7d") or "")) or 0)
+        except ValueError: return 0.0
     out.sort(key=lambda r: str(r.get("made") or ""), reverse=True); return sorted(out, key=views, reverse=True)      # the most seen first; of two alike, the newer
+
+def _master_ref(row):
+    return SPL._js([str(row.get("file") or ""), str(row.get("sha") or "")])
 
 def story_of(sid):
     """The story a Short told, as the road keeps it; {} = none kept."""
@@ -104,9 +112,8 @@ def words(raw, n):
 
 def price(spoken_s):
     """What a joined film costs, by line: {"inr", "lines"}. Nothing is drawn or filmed; its check is code (Rs 0)."""
-    from whatifs import costguard as CG, models as MDL, storyrun as STR
-    u = S("USD_INR", float); m = MDL.prices("sonnet")
-    L = {"script": (WRITE_TOK[0] * float(m["in"]) + WRITE_TOK[1] * float(m["out"])) / 1e6 * u, "voices": CG._voice_line(STR.FORM, spoken_s)["inr"], "check": 0.0, "pictures": 0.0, "clips": 0.0}
+    from whatifs import comicwrite as CW, costguard as CG, storyrun as STR
+    L = {"script": CW.price("story_writer", WRITE_TOK), "voices": CG._voice_line(STR.FORM, spoken_s)["inr"], "check": 0.0, "pictures": 0.0, "clips": 0.0}
     return {"inr": round(sum(L.values()), 1), "lines": {k: round(v, 1) for k, v in L.items()}}
 
 
@@ -150,10 +157,12 @@ def _voice(w, ep, wd):
         out.append((v["wav"], float(v["seconds"])))
     return out
 
-def make(stories, w, ep, wd):
+def make(stories, w, ep, wd, masters=None):
     """The finished file: opening, then each Short with the link to the next after it, then the ending; chapters at each Short. {"path", "cover", "seconds", "chapters", "joins", "shots"}."""
     from whatifs import art as ART, release as REL
-    os.makedirs(wd, exist_ok=True); masters = [REL.master(row, None)[0] for row, _st in stories]; lines = _voice(w, ep, wd); pieces, ch, joins, shots, t = [], [], [], [], 0.0
+    os.makedirs(wd, exist_ok=True)
+    if masters is None: masters = [REL.master(row, None)[0] for row, _st in stories]
+    lines = _voice(w, ep, wd); pieces, ch, joins, shots, t = [], [], [], [], 0.0
     def put(path, name=None, short=""):
         nonlocal t
         s = _probe_s(path); pieces.append(path); shots.append([round(t, 2), round(t + s, 2), short, len(shots) + 1])
@@ -176,7 +185,9 @@ def make(stories, w, ep, wd):
 
 def loud(src, out, lufs=-14.0):
     """The whole film to one loudness, the pictures untouched."""
-    _run("-i", src, "-map", "0:v", "-map", "0:a", "-c:v", "copy", "-af", f"loudnorm=I={lufs}:TP=-1.5:LRA=11", *AUDIO, "-movflags", "+faststart", out); return out
+    _run("-i", src, "-map", "0:v", "-map", "0:a", "-c:v", "copy", "-af", f"loudnorm=I={lufs}:TP=-1.5:LRA=11", *AUDIO, "-movflags", "+faststart", out)
+    from whatifs import shortab as AB
+    AB.level(out, ("-movflags", "+faststart")); return out      # RULES 7: one pass of loudnorm misses by more than 1
 
 
 # ------------------------------------------------------------------ its check: code alone (its Shorts were each judged)
@@ -225,19 +236,43 @@ def describe(stories, rec):
 
 def run(now=None):
     """Make the next joined film when it is due: its words (one call), its money asked, its voice, its file, kept in his Drive and on record, for the door to judge. Never raises."""
-    from whatifs import governor as G, publicdoor as DOOR, setfilm as SF, shorts2 as SH
-    now = now or now_utc()
+    from whatifs import governor as G, notify as NT, publicdoor as DOOR, release as REL, setfilm as SF, shorts2 as SH
+    now = now or now_utc(); fetched = []      # every master this job brought to the machine: off it again when the job ends, used or not
     try:
         if not due(now): return {"ok": False, "skipped": "nothing is due"}
-        rows = finished()[:N]; stories = [(r, story_of(r["id"])) for r in rows]; ep = f"SJ{now:%Y%m%d%H%M}"; most = price(sum(WORDS[w][1] for w in ("opening", "ending")) / ST.WPS + (N - 1) * WORDS["link"][1] / ST.WPS)
+        ep = f"SJ{now:%Y%m%d%H%M}"; most = price(sum(WORDS[w][1] for w in ("opening", "ending")) / ST.WPS + (N - 1) * WORDS["link"][1] / ST.WPS)
         if most["inr"] > MOST_INR: raise Held(f"it would cost Rs {most['inr']:.0f}; Rs {MOST_INR:.0f} is the most")
         ok, why = G.extras_allowed(most["inr"], kind="film")
         if not ok: log(f"joined film: waits for money ({why})", "INFO"); return {"ok": False, "waits": f"money: {why}"}
+        rows, masters = [], []
+        for row in finished():
+            fetched.append(os.path.join(WORK, str(row["id"]), f"{row['id']}.mp4"))
+            try: master, _ = REL.master(row)
+            except REL.Unread: raise      # Drive did not answer: no Short is struck off for it, the next job asks again
+            except RuntimeError as e:      # gone from Drive, or another file than the record names
+                SPL._row(UNUSABLE, row["id"], now, json=_master_ref(row))
+                log(f"joined film: skipping {row['id']} because its master is unusable: {scrub(e)[:160]}", "WARN")
+                NT.send("slot_skipped", f"The joined film leaves out '{row['title']}' because its master in Drive is missing or is another file. It can be included once its master is restored on the film's row.",
+                        episode=row["id"], dedupe_key=f"join_master|{row['id']}")
+                continue
+            rows.append(row); masters.append(master)
+            if len(rows) == N: break
+        if len(rows) < N: return {"ok": False, "waits": f"only {len(rows)} of {N} masters can be used"}
+        stories = [(r, story_of(r["id"])) for r in rows]
+        from whatifs import comicwrite as CW
         from whatifs.models import ask
-        w = words(ask("story_writer", _fill(N), told(stories), max_tokens=ST.MOST_TOKENS, temperature=0.9, episode=ep, fake_key="join_writer"), N)
-        made = make(stories, w, ep, os.path.join(WORK, ep)); rec = {"shorts": [str(r["id"]) for r in rows], "key": key([str(r["id"]) for r in rows]), "chapters": made["chapters"], "joins": made["joins"], "shots": made["shots"]}
+        system, prompt = _fill(N), told(stories)
+        bound = CW.most("story_writer", system, prompt, ST.MOST_TOKENS) + most["lines"]["voices"]
+        if bound > MOST_INR: raise Held(f"the writer and voices could cost Rs {bound:.2f}; Rs {MOST_INR:.0f} is the most")
+        ok, why = G.extras_allowed(bound, kind="film")
+        if not ok: return {"ok": False, "waits": f"money: {why}"}
+        w = words(ask("story_writer", system, prompt, max_tokens=ST.MOST_TOKENS, temperature=0.9, episode=ep, fake_key="join_writer"), N)
+        made = make(stories, w, ep, os.path.join(WORK, ep), masters=masters); rec = {"shorts": [str(r["id"]) for r in rows], "key": key([str(r["id"]) for r in rows]), "chapters": made["chapters"], "joins": made["joins"], "shots": made["shots"]}
         row = {"ts": iso(now), "id": ep, "kind": KIND, "format": FORMAT, "title": w["title"], "status": DOOR.NO_VERDICT, "checks": "code: joins, opening, end, loudness, length", "premise": describe(stories, rec), "sec": made["seconds"], "line_map": SPL._js(rec), "yt_id": "",
                "script": "\n".join([w["opening"], *w["links"], w["ending"]]), **SH._keep_master(ep, made["path"], made["cover"], now)}
         store().append("Specials", [row]); log(f"joined film {ep}: {made['seconds']:.0f} s of {N} Shorts, made", "INFO", ep); return dict(row, ok=True, path=made["path"])
     except (Held, ST.Unread, SF.Held) as x: log(f"joined film: not made: {scrub(x)[:200]}", "WARN"); return {"ok": False, "why": scrub(x)[:200]}
     except Exception as x: log(f"joined film: the job broke: {type(x).__name__}: {scrub(x)[:200]}", "WARN"); return {"ok": False, "why": scrub(x)[:200]}
+    finally:
+        for f in fetched:
+            with contextlib.suppress(OSError): os.remove(f)

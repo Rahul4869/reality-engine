@@ -37,12 +37,14 @@ def _subs():
 def read(now=None):
     """{subs, hours, shorts_90, at}: the numbers the Partner Program counts, as YouTube's APIs give them today; None when YouTube refused."""
     from whatifs import ypp
+    ypp._SUBS_READ.clear()
     p = ypp.progress(now)
     if p is None: log("the scoreboard was not read today: YouTube refused the request", "WARN"); return None      # v12 B8 (MISS 204)
     hours = round(p["hours"] * S("SCOREBOARD_ELIGIBLE_PCT", float) / 100, 1)
     try: views = ypp.views_28(now)      # finish-7dec 9a: the channel's views of 28 days for the dashboard; refused or unread -> "" on the row
     except Exception as e: log(f"scoreboard: the channel's views were not read: {scrub(e)[:120]}", "WARN"); views = None
-    return {"subs": _subs(), "hours": hours, "shorts_90": p["shorts_views_90d"], "views": views, "at": iso()}
+    subs = (ypp._SUBS_READ.get("subs") if ypp._SUBS_READ.get("live") else None) if ypp._SUBS_READ.get("day") == _day(now).isoformat() else _subs()      # progress already read the count (or found it on today's row): never a second call
+    return {"subs": subs, "hours": hours, "shorts_90": p["shorts_views_90d"], "views": views, "at": iso()}
 
 def keep(now=None):
     """One row for the UTC date (a second call on that date changes nothing). Called every day by the daily learning job (manage.learn)."""

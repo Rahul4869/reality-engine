@@ -6,6 +6,11 @@ from whatifs import core, governor as G, notify as NT, outbook as OB, setfilm as
 UTC = dt.timezone.utc
 JAN5 = dt.datetime(2027, 1, 5, 6, tzinfo=UTC)
 
+@pytest.fixture(autouse=True)
+def tops(setting):
+    """26 Dec 2026: the month's tops are now 20 and 20 (COMIC_FILMS_MONTH, SHORTS_BESIDE_LONG). These tests read how a top holds, so they plant the 12 and 10 they were written with."""
+    setting("COMIC_FILMS_MONTH", "12"); setting("SHORTS_BESIDE_LONG", "10")
+
 def at(monkeypatch, now):
     import sys
     for m in [m for k, m in sys.modules.items() if k.startswith("whatifs") and hasattr(m, "now_utc")]: monkeypatch.setattr(m, "now_utc", lambda: now[0])

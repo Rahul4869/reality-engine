@@ -1,28 +1,7 @@
 """The money governor: hard monthly cap with a pre-flight gate, per-episode estimates, the extras guard and the breakout fund. See docs/CURRENT/SYSTEM.md."""
-import contextlib, datetime as dt, re, threading
-from whatifs.core import S, store, month_spend, unread_costs, lifetime_spend_usd, now_utc, set_setting, log
+import contextlib, datetime as dt, json, re, threading
+from whatifs.core import DEFAULTS, S, store, month_spend, unread_costs, lifetime_spend_usd, now_utc, set_setting, log, month_key, scrub
 
-def month_key(s):
-    """'2027-03', '2027-03-01', '01/03/2027', '3/1/2027', 'Mar 2027' or a Sheets date number -> '2027-03'. Unknown -> ''."""
-    s = str(s or "").strip()
-    if not s: return ""
-    m = re.match(r"^(\d{4})[-/.](\d{1,2})", s)
-    if m: return f"{int(m.group(1)):04d}-{int(m.group(2)):02d}"
-    m = re.match(r"^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})", s)
-    if m:
-        a, b, y = int(m.group(1)), int(m.group(2)), int(m.group(3))
-        if a == 1 and b != 1: mon = b          # 01/03/2027 = day first (a typed month becomes the 1st)
-        elif b == 1 and a != 1: mon = a        # 3/1/2027 = month first
-        elif a > 12: mon = b
-        elif b > 12: mon = a
-        else: mon = b
-        return f"{y:04d}-{mon:02d}" if 1 <= mon <= 12 else ""
-    if re.match(r"^\d{5}(\.\d+)?$", s):     # Sheets serial date
-        d = dt.date(1899, 12, 30) + dt.timedelta(days=int(float(s))); return d.strftime("%Y-%m")
-    for f in ("%b %Y", "%B %Y", "%b-%Y", "%B-%Y", "%b %y", "%B %y", "%b-%y"):
-        try: return dt.datetime.strptime(s, f).strftime("%Y-%m")
-        except Exception: pass
-    return ""
 
 def money_num(s):
     """'1,234.50', '₹ 1,234', 'INR 900' -> float. Unknown -> 0."""
@@ -30,13 +9,108 @@ def money_num(s):
     try: return float(t) if t not in ("", ".", "-") else 0.0
     except Exception: return 0.0
 
-def last_month_revenue():
-    last = (now_utc().replace(day=1) - dt.timedelta(days=1)).strftime("%Y-%m")
-    rec = 0.0
+def _estimate_row(r):
+    """Is this Revenue_Log row one of ours, marked as an estimate by YouTube (its source or note says so)?"""
+    return "estimat" in f"{r.get('source') or ''} {r.get('note') or ''}".lower()
+
+def _last_month_key(now=None):
+    return ((now or now_utc()).replace(day=1) - dt.timedelta(days=1)).strftime("%Y-%m")
+
+def _revenue_parts(mk):
+    """(typed, estimated, has_typed) rupees of one month (YYYY-MM) on Revenue_Log: money he typed himself, and the estimate rows
+    fetch_youtube_revenue writes. A typed ROW is what counts (has_typed), never a typed sum: the estimate of a month he typed counts nothing."""
+    typed = est = 0.0; has_typed = False
     for r in store().rows("Revenue_Log"):
-        if month_key(r.get("month", "")) == last:
-            rec += money_num(r.get("inr_received"))
-    return rec
+        if month_key(r.get("month", "")) == mk:
+            if _estimate_row(r): est += money_num(r.get("inr_received"))
+            else: has_typed = True; typed += money_num(r.get("inr_received"))
+    return typed, est, has_typed
+
+def month_revenue(mk=None, now=None):
+    """One month's revenue as every reader shows or plans with it: the typed sum when he typed a row for the month, else the estimate.
+    Never both summed. mk defaults to last month (of now, else of the real clock)."""
+    mk = mk or _last_month_key(now)
+    typed, est, has_typed = _revenue_parts(mk)
+    return typed if has_typed else est
+
+def has_typed_revenue(mk):
+    """Did he type a revenue row for this month (YYYY-MM)? Then that month's estimate counts nothing anywhere."""
+    return _revenue_parts(mk)[2]
+
+def typed_last_month_revenue():
+    """Last month's TYPED revenue alone: the only revenue a cap is ever counted from (an estimate never raises a cap)."""
+    return _revenue_parts(_last_month_key())[0]
+
+def last_month_revenue():
+    return month_revenue()
+
+def _yt_asked_state(target):
+    """REVENUE_YT_ASKED read back: (done, failed_tries, last_failed_day) for target. The cell holds '<month>',
+    '<month>|<tries>|<day>' while asks keep failing, or '<month>|done' once the row stands or YouTube answered
+    a readable zero. A plain month from before this rule is done, as it was written then."""
+    parts = str(S("REVENUE_YT_ASKED") or "").strip().split("|")
+    if not parts or parts[0] != target: return False, 0, ""
+    if len(parts) == 1 or parts[1] == "done": return True, 10, ""
+    try: tries = int(parts[1])
+    except ValueError: tries = 0
+    return False, tries, parts[2] if len(parts) > 2 else ""
+
+def _yt_mark(target, value):
+    """Write REVENUE_YT_ASKED; a failed write is logged, never raised (Revenue_Log itself is read before any write)."""
+    try: set_setting("REVENUE_YT_ASKED", value)
+    except Exception as e: log(f"the month {target} could not be marked ({scrub(e)[:100]}): Revenue_Log is still read before any write", "WARN")
+
+def fetch_youtube_revenue(now=None):
+    """Once a month, from the 3rd on, for the month before: YouTube Analytics' estimatedRevenue for that month,
+    in rupees at USD_INR (whatifs/dollar.py keeps that cell), as ONE Revenue_Log row marked as an estimate by
+    YouTube. The mark REVENUE_YT_ASKED is written only AFTER the row stands, or after YouTube answered a readable
+    zero - never before the question. A call that failed is asked again the next day, at most ten days in a month.
+    Revenue_Log itself is read right before anything is written, so nothing is doubled even when a job dies between
+    the row and the mark. Never over a row the owner typed for that month. Returns the rupees written, else None."""
+    now = now or now_utc()
+    if now.day < 3: return None
+    prev = now.replace(day=1) - dt.timedelta(days=1); target = prev.strftime("%Y-%m"); today = now.strftime("%Y-%m-%d")
+    st = store()
+    if any(month_key(r.get("month", "")) == target for r in st.rows("Revenue_Log")):
+        return None
+    done, tries, last_day = _yt_asked_state(target)
+    if done:
+        log(f"last month's YouTube income estimate ({target}) was already asked for: nothing is asked or written twice"); return None
+    if tries >= 10:
+        log(f"last month's YouTube income estimate ({target}) was asked on ten days and never read: it is not asked again this month"); return None
+    if last_day == today:
+        log(f"last month's YouTube income estimate ({target}) was asked today and could not be read: it is asked again tomorrow"); return None
+
+    def failed(how):
+        _yt_mark(target, f"{target}|{tries + 1}|{today}")
+        log(f"last month's YouTube income estimate ({target}) {how}: nothing is written and it is asked again tomorrow ({tries + 1} of at most 10 days)", "WARN")
+        return None
+
+    from whatifs import ypp as YPP
+    try: q = YPP._query(f"{target}-01", prev.strftime("%Y-%m-%d"), "estimatedRevenue", dims="creatorContentType")
+    except Exception as e: return failed(f"was not read ({scrub(e)[:100]})")
+    if q is None: return failed("was not read: YouTube refused the request")
+    rows = q.get("rows") or []
+    if not rows: return failed("gave no figure")
+    total = 0.0
+    for row in rows:
+        if not row: return failed("could not be read whole")
+        try: total += float(row[-1])
+        except (TypeError, ValueError, IndexError): return failed("could not be read whole")
+    if total <= 0:
+        _yt_mark(target, f"{target}|done")
+        log(f"last month's YouTube income estimate ({target}) is $0: the channel earned nothing, so no row is written"); return None
+    fx = S("USD_INR", float)
+    if not fx or fx <= 0: return failed("cannot be turned into rupees: no dollar rate stands in USD_INR")
+    inr = round(total * fx, 2)
+    if any(month_key(r.get("month", "")) == target for r in st.rows("Revenue_Log")): return None
+    row = {"month": target, "source": "YouTube Analytics (estimate)", "inr_received": f"{inr:.2f}",
+           "note": f"estimatedRevenue for {target} from YouTube Analytics, converted at Rs {fx:g} per dollar; an estimate by YouTube, not money received"}
+    try: st.append("Revenue_Log", [row])
+    except Exception as e: return failed(f"could not be written ({scrub(e)[:100]})")
+    _yt_mark(target, f"{target}|done")
+    log(f"last month's YouTube income estimate ({target}) written to Revenue_Log: Rs {inr:,.2f}", public=f"last month's YouTube income estimate written: Rs {inr:,.0f}")
+    return inr
 
 def budget_mode():
     """v9.4a (K124): 'runway' only when the owner chose it (one tap); 'growth' by itself when last month had revenue (GROWTH_AUTO_ON); else 'standard'.
@@ -70,6 +144,7 @@ def tell_unreadable():
     for r in NT.open_rows():
         k = str(r.get("dedupe_key") or "")
         if k.startswith("money_cell|") and k not in {f"money_cell|{c}|{v}"[:200] for c, v in bad}: NT.close_key(k, "the cell can be read again")
+        if k.startswith("paused_bad|") and str(S(k.split("|")[1]) or "").strip()[:40] != k.split("|", 2)[2]: NT.close_key(k, "the cell was typed again")
     for c, v in bad:
         key = f"money_cell|{c}|{v}"[:200]
         if any(r.get("dedupe_key") == key for r in store().rows("Owner_Actions")): continue
@@ -163,13 +238,13 @@ def record_month_close():
         if str(S(k) or "") != v: set_setting(k, v)                     # THIRD PR T13: written only when it changed (unchanged, an idle tick spent 4 Sheet requests on it)
 
 def cap_inr():
-    rec = last_month_revenue()
-    base = min(S("BUDGET_CEILING_INR", float), max(S("BUDGET_FLOOR_INR", float), rec * S("REVENUE_SHARE", float)))
+    typed, _est, _has = _revenue_parts(_last_month_key())
+    base = min(S("BUDGET_CEILING_INR", float), max(S("BUDGET_FLOOR_INR", float), typed * S("REVENUE_SHARE", float)))      # AN ESTIMATE NEVER RAISES A CAP, not even inside the floor-ceiling clamp: the base is counted from what he typed as received (typed) alone
     ov = month_override_inr()
     if ov is not None: base = ov                                                              # v11: the owner's one-month cap
     mode = budget_mode()
     if mode == "runway": return _allin_clamp(min(base, S("RUNWAY_CAP_INR", float)), ov)
-    if mode == "growth": return _allin_clamp(_push_clamp(base + max(0.0, rec) * S("GROWTH_REVENUE_SHARE", float) + breakout_fund_inr()), ov)   # revenue funds extra on top of the cap
+    if mode == "growth": return _allin_clamp(_push_clamp(base + max(0.0, typed) * S("GROWTH_REVENUE_SHARE", float) + breakout_fund_inr()), ov)   # typed revenue only, added before the all-in limits (they cap it); an estimate never funds
     return _allin_clamp(_push_clamp(base + breakout_fund_inr()), ov)                                     # v11: the carried-in breakout fund (breakout use only)
 
 def _allin_clamp(c, ov):
@@ -257,16 +332,24 @@ def long_first():
     return STY.on() and S("COMIC_ON", bool)
 
 def shorts_plan(now=None):
-    """The count of Shorts the month plans: SHORTS_PER_MONTH; while the story road runs: SHORTS_BESIDE_LONG at most, less where the month's entry in PUSH_MONTH_SHORTS says less.
+    """The count of Shorts the month plans: SHORTS_PER_MONTH; while the story road runs: SHORTS_BESIDE_LONG at most, less where the month's entry in PUSH_MONTH_SHORTS says less while the push runs.
     It holds with COMIC_ON FALSE too: that cell switches only the long films' money, price and count."""
     from whatifs import storyshort as STY
     if not STY.on(): return max(0, S("SHORTS_PER_MONTH", int))
     from whatifs import push as PU
-    most = max(0, S("SHORTS_BESIDE_LONG", int)); said = PU.month_shorts().get((now or now_utc()).strftime("%Y-%m"))
+    most = max(0, S("SHORTS_BESIDE_LONG", int)); most = _mix("MIX_SHORT", most) if long_first() else most; said = PU.month_shorts().get((now or now_utc()).strftime("%Y-%m")) if PU.on(now) else None      # ruling 7 (26 Dec): an entry counts only while the push runs
     return most if said is None else min(most, said)
 
+def _mix(cell, top):
+    """A month's count as the mix moved it (cell MIX_LONG / MIX_SHORT, whatifs/facts.py): never above its top, which stands where the cell holds no number."""
+    v = str(S(cell) or "").strip(); return min(top, int(v)) if v.isdigit() else top
+
+def comic_month():
+    """So many long story films may be begun this month."""
+    return _mix("MIX_LONG", max(0, S("COMIC_FILMS_MONTH", int)))
+
 def max_long_videos():
-    if long_first(): return max(0, S("COMIC_FILMS_MONTH", int))
+    if long_first(): return comic_month()
     return {"runway": S("RUNWAY_MAX_LONG_PER_MONTH", int), "growth": S("GROWTH_MAX_LONG_PER_MONTH", int)}.get(budget_mode(), S("STANDARD_MAX_LONG_PER_MONTH", int))
 
 def long_videos_this_month(now=None):
@@ -301,10 +384,10 @@ def _decision(ref):
     except Exception: cls = None
     row["class"] = cls or ""; return row
 
-def extras_allowed(est_inr, kind="extra", ref=None):
+def extras_allowed(est_inr, kind="extra", ref=None, owed=True):
     """v9.4a (K124, protected core): (ok, reason) for any growth extra (Shorts Lab, research, chat...). Allowed only while (a) the month's extras stay inside
     GROWTH_ALLOWANCE_INR and (b) after this spend the remaining slots' production still fits. Extras pause first; production is never squeezed.
-    kind="film" (25 Dec 2026): a long or a joined film is no research, so (a) does not hold it; the guard and (b) do. Long films first: instead of (b) what is begun keeps its money (film_room_inr); ref = the film that asks; one that names none (a joined film) is none of the films owed: it leaves each of them its money."""
+    kind="film" (25 Dec 2026): a long or a joined film is no research, so (a) does not hold it; the guard and (b) do. Long films first: instead of (b) what is begun keeps its money (film_room_inr); ref = the film that asks; one that names none (a joined film), or says owed=False (the hour film), is none of the films owed: it leaves each of them its money."""
     if costs_unread(): return False, UNREAD
     if kind == "quality":                                                                     # v12 V4c step 14: the quality pocket pays only a change that WON its experiment
         row = _decision(ref)
@@ -336,7 +419,7 @@ def extras_allowed(est_inr, kind="extra", ref=None):
     if kind != "film" and spent + est_inr > S("GROWTH_ALLOWANCE_INR", float): return False, f"growth allowance used (Rs {spent:.0f} of Rs {S('GROWTH_ALLOWANCE_INR', float):.0f})"
     if pre: return True, "production's own precondition: nothing can publish until it passes"
     if kind == "film" and long_first():
-        try: kept = 0 if ref else long_kept(); room = film_room_inr(ref) - kept * long_price()
+        try: kept = 0 if ref and owed else long_kept(); room = film_room_inr(ref, owed=owed) - kept * long_price()
         except Exception as e: log(f"money door: what is begun was not read, no film is started or gone on with: {str(e)[:100]}", "WARN"); return False, "what is begun was not read"
         return (True, "ok") if est_inr <= room else (False, f"Rs {room:,.0f} are left for films once what is begun{f' and {kept} film(s) still owed' if kept else ''} keeps its money, Rs {est_inr:,.0f} are needed")
     return _production_kept(est_inr)
@@ -354,21 +437,38 @@ def begun_shorts(now=None):
     return out
 
 def begun_films():
-    """[(the film's id, what it may still cost)] of the long films whose paper is open and for which something is spent: the set's while the sets are on, and the one that stands alone."""
+    """[(the film's id, what it may still cost)] of the long films whose paper is open and for which something is spent: the set's while the sets are on, the one that stands alone, and that of our own stage."""
     from whatifs import setfilm as SF, setplan as SPL
     out = {}
     for p in (SPL.current() if S("SET_ON", bool) else None, SPL.alone()):
         ep = str(p["film"].get("ep") or "") if p else ""
         if ep and (had := _paid_for({ep})) > 0: out[ep] = max(0.0, SF._most(p) - had)
+    if c := _begun_comic(): out[c[0]] = c[1]
     return list(out.items())
 
-def film_room_inr(ref="", but=(), now=None):
+def road(name):
+    """A module of the film road (whatifs/<name>.py) where this version has it, else None: missing = as before. One that is there and breaks still raises."""
+    import importlib
+    try: return importlib.import_module("whatifs." + name)
+    except ModuleNotFoundError as e:
+        if e.name != "whatifs." + name: raise
+        return None
+
+def _begun_comic():
+    """Ruling 13 (26 Dec): (its id, what it may still cost) of the long film of the film road that is in the making and has something spent, or None. While COMIC_ON is FALSE it does not go on and keeps nothing."""
+    CF = road("comicfilm") if S("COMIC_ON", bool) else None; p = CF.current() if CF else None
+    had = CF._had(p["id"]) if p else 0.0                     # what is spent and what is ordered; what it may still cost is up to its own stop
+    return (str(p["id"]), max(0.0, CF.stop(p) - had)) if had > 0 else None
+
+def film_room_inr(ref="", but=(), now=None, owed=True):
     """LONG FILMS FIRST: what a film may take now - production's room, less what other jobs hold, less what is begun and has no living job still needs, so that no half-made Short or film is left standing. A Short that is not
     begun keeps nothing. ref = the film that asks, but = the tries of the begun Short that asks. Raises when it cannot be read."""
     from whatifs import outbook as OB
     others = OB.others_inr(again=True); by, live = OB.held(ref); near = cap_inr() - own_spend_inr() - lowered_inr() < OB.NEAR_INR
     room = production_room_inr() + (others if near else 0.0) - sum(by.values())      # near the month's end remaining_inr took them off already
-    return room - sum(r for _n, ids, r in begun_shorts(now) if not ids & (live | set(but))) - sum(r for ep, r in begun_films() if ep != ref and ep not in live)
+    # long_kept counts the film road's begun film among those still owed: a new ask that takes `kept` off as well (no ref, no begun Short) must not take its money twice
+    c = _begun_comic() if not (ref and owed) and not but and long_first() else None; twice = c[0] if c and long_kept(now) else None
+    return room - sum(r for _n, ids, r in begun_shorts(now) if not ids & (live | set(but))) - sum(r for ep, r in begun_films() if ep not in (ref, twice) and ep not in live)
 
 def begun_next(now=None):
     """The begun Short that the road takes up next, as begun_shorts says it, or None."""
@@ -431,13 +531,36 @@ def org_left_inr():
     except Exception as e:
         log(f"organisation reserve not computed: {str(e)[:100]}", "WARN"); return 0.0
 
+def spend_floor_inr(now=None):
+    """Month spend gap kept after an auto-restore of Cost_Log: month|gap, 0 for any other month or empty."""
+    now = now or now_utc(); mk, _bar, inr = str(S("SPEND_FLOOR") or "").partition("|")
+    try: return max(0.0, float(inr)) if mk == now.strftime("%Y-%m") else 0.0
+    except ValueError: return 0.0
+
 def own_spend_inr(now=None):
     """v12 V4: what HIS money paid this month - the list-price spend less what the Claude credit covered (finance.cover: 0 with STRATEGY_ON FALSE or
     the lane closed, at most CREDIT_COVER_MONTH_MAX_INR - beyond it Claude's rows count against his cap again and the cap is the breaker it was) and
     less the credit's wide lanes' own cover (finance.wide_cover, v12 V4c step 2: a row of a wide lane is never his money) and less what his Google
     credit paid of Google's own rows (finance.google_cover, ruling 9: 0 until his claim tap and while Google pauses it)."""
     from whatifs.org import finance as FIN
-    return month_spend() - FIN.cover(now) - FIN.wide_cover(now) - FIN.google_cover(now)
+    own = month_spend() - FIN.cover(now) - credit_past_cover_inr(now) - FIN.wide_cover(now) - FIN.google_cover(now)
+    return own + spend_floor_inr(now)
+
+def credit_past_cover_inr(now=None):
+    """Ruling 35 (26 Dec 2026): what the free credit pays is covered by the credit's own rest, not counted as the month's money - also past CREDIT_COVER_MONTH_MAX_INR, where finance.cover ends. The meter's covered part never
+    passes the credit less its floor; the month's held figure (CLAUDE_CREDIT_COVERED) keeps it after the line's last day.
+    It is of the long films' plan (long_first): while none are made, the cover's monthly most is the breaker it was."""
+    from whatifs.org import finance as FIN
+    if not FIN.on() or not long_first(): return 0.0
+    now = now or now_utc(); paid = max(FIN._f(FIN._held().get(now.strftime("%Y-%m"))), FIN.credit(now)["covered_month"])
+    if str(S("CLAUDE_CREDIT_LINES") or "").strip():          # lines no longer open today cover nothing in FIN.credit's covered_month (open lines only): what a line that ended this month paid this month is still not his money
+        try:
+            L, osp, obf = FIN._spend(now, own=True, booked=True); floor = S("CREDIT_FLOOR_INR", float); today = now.strftime("%Y-%m-%d")
+            ended = sum(max(0.0, min(float(o), max(0.0, float(l["amount_inr"]) - floor)) - min(float(b), max(0.0, float(l["amount_inr"]) - floor)))
+                        for l, o, b in zip(L, osp, obf) if not (l["from"] <= today <= l["until"]))
+            paid = max(paid, FIN.credit(now)["covered_month"] + ended)
+        except Exception as e: log(f"the ended credit line's cover was not read ({str(e)[:100]}) - the held figure counts", "WARN")
+    return max(0.0, paid - FIN.cover(now))
 
 def lowered_inr():
     """BOARD row 18 (24 Dec 2026): by how much this month's cost rows were made smaller by hand (unwatched.check_spend): the stop goes by what was paid."""
@@ -456,7 +579,11 @@ def remaining_inr():
     """What the month still has; 0 while a cost of it cannot be read. Near its end, less what other jobs hold for orders that are out and films they are making (outbook, 24 Dec 2026)."""
     from whatifs import outbook as OB
     if costs_unread(): return 0.0
-    left = cap_inr() - own_spend_inr() - lowered_inr(); return left - OB.others_inr() if left < OB.NEAR_INR else left
+    left = cap_inr() - own_spend_inr() - lowered_inr()
+    if left < OB.NEAR_INR:
+        other = OB.others_inr()
+        return 0.0 if costs_unread() else left - other
+    return left
 
 # item 630 (TOOLS I2, AMENDMENT 1): A BUILD IS A MAINTENANCE JOB AND NEVER TAKES MONEY A VIDEO NEEDS
 BUILD_ITEM = "build_claude"          # the Cost_Log item (and role) of a build (builds.dispatch writes it)
@@ -546,17 +673,24 @@ def _long_shut():
         return "long" not in getattr(PD, "JUDGED_KINDS", ("long",)) and not PD.LEGACY
     except Exception as e: log(f"the long videos' door was not read ({str(e)[:100]}) - their money is kept as before", "WARN"); return False
 
-def long_kept(now=None, left=None):
+def _pace_left(now, days_left):
+    """So many long story films the week's pace (comicfilm.week_most) can still make in the days left, rounded up: money kept for more of them would only lie idle to the month's end."""
+    from whatifs import comicfilm as CF
+    try: return -(-CF.week_most(now) * days_left // 7)
+    except Exception as e: log(f"the week's pace of long films was not read, money is kept for every one owed: {str(e)[:100]}", "WARN"); return days_left
+
+def long_kept(now=None, left=None, pace=True):
     """P1 (P1_RULING section 3, breaks 5 a-c): how many long videos the month's money sums keep money for. `left` = those still to come as the reader
     counts them (None: the publishing days left, at most the month's count less those made) - and while no long video may start (_long_shut), at most
     LONG_KEPT_SHUT of them, 0 in the month's last LONG_RELEASE_DAYS days. A door opened inside a month (LONG_SHUT_MONTH holds it) raises nothing
     before the next month, less what was made since. The publishing calendar itself (episodes_left_this_month) is not changed.
     STAGE 1b row 13: while the story road is on nothing is kept for one - the money goes to the Shorts.
-    Long films first (long_first): every long story film still owed is kept, one a day left at most, to the month's last day - nothing is released to the Shorts."""
+    Long films first (long_first): every long story film still owed is kept, one a day left at most and no more than the week's pace can still make
+    (pace=False: without the pace, for a sum that asks what a count would cost), to the month's last day."""
     from whatifs import storyshort as STY
     import calendar
     now = now or now_utc(); days_left = calendar.monthrange(now.year, now.month)[1] - now.day + 1
-    if long_first(): return max(0, min(max_long_videos() - long_videos_this_month(now), days_left))
+    if long_first(): return max(0, min(max_long_videos() - long_videos_this_month(now), days_left, _pace_left(now, days_left) if pace else days_left))
     if left is None: left = max(0, min(episodes_left_this_month(), max_long_videos() - long_videos_this_month()))
     shut = _long_shut()
     if not shut and str(S("LONG_SHUT_MONTH") or "").strip() != now.strftime("%Y-%m"): return left
@@ -568,10 +702,70 @@ def long_kept(now=None, left=None):
     return min(left, keep)
 
 def long_price(margin=False):
-    """What one of long_kept's long films costs (long films first: COMIC_FILM_MAX_INR, its own stop): while the stories run the most a set's film may cost (its own stop, so no margin on top), else the old long video's estimate, with the safety margin when it is asked for."""
+    """What one of long_kept's long films costs (long films first: COMIC_KEEP_INR, what the last ones really cost, never above COMIC_FILM_MAX_INR, its own stop): while the stories run the most a set's film may cost (its own stop, so no margin on top), else the old long video's estimate, with the safety margin when it is asked for."""
     from whatifs import storyshort as STY
-    if long_first(): return S("COMIC_FILM_MAX_INR", float)
+    if long_first():
+        kept = _kept_inr("COMIC_KEEP_INR", S("COMIC_FILM_MAX_INR", float))
+        try:                                            # the month keeps a film at the one list's most, never above what is kept for it
+            from whatifs import costguard as CG
+            return min(kept, round(sum(x["inr"] for x in CG.paid_steps("long", most=True)), 2))
+        except Exception as e:
+            log(f"what one long film may cost was not read from the one list ({str(e)[:100]}): the kept figure stands", "WARN"); return kept
     return S("SET_COST_MAX_INR", float) if STY.on() else full_episode_inr() * (S("BUDGET_SAFETY_MARGIN", float) if margin else 1.0)
+
+# ---------------------------------------------------------------- 26 Dec 2026: WHAT IS KEPT FOLLOWS WHAT A FILM REALLY COSTS (rulings 4 and 8). No stop moves: the keeps are only what the month's sums count
+REDRAWN = "story_scene_of"      # the maker of a Short out of a long film's scene marks the Short's row (its `turns` cell: shown.scene_mark reads it), or its story's json on tab Stories
+
+def _kept_inr(cell, stop):
+    """What a keep cell says, never above the stop; the stop itself where it says nothing."""
+    try: k = float(S(cell) or 0)
+    except (TypeError, ValueError): k = 0.0
+    return min(k, stop) if k > 0 else stop
+
+def redrawn_shorts():
+    """The rows of the Shorts that are a long film's scene drawn again (REDRAWN)."""
+    from whatifs import shorts2 as SH, storyshort as STY, shown as SHOWN
+    marked = set()
+    for r in STY.rows():
+        try:
+            if json.loads(r.get("json") or "{}").get(REDRAWN): marked.add(str(r.get("short_id") or ""))
+        except (ValueError, AttributeError): pass
+    return [r for r in SH._rows() if SHOWN.scene_mark(r)[0] or str(r.get("id") or "") in marked]
+
+def short_redrawn():
+    """Does the month's plan count a Short as a scene drawn again? Long films first, and either the scene road is the only one that can make a Short (SCENE_ON, no 3D story: the price is right
+    from the first day, before one is made) or one such Short is there. Else every Short keeps today's price."""
+    return long_first() and ((S("SCENE_ON", bool) and not S("STORY_3D_ON", bool)) or bool(redrawn_shorts()))
+
+def _short_stop():
+    """The most one Short may cost: STORY_FILM_MAX_INR; 0 there switches that stop off, and a keep still never passes the figure the cell came with."""
+    most = S("STORY_FILM_MAX_INR", float); return most if most > 0 else float(DEFAULTS["STORY_FILM_MAX_INR"][0])
+
+def redrawn_inr():
+    """What the plan counts for one redrawn Short (SHORT_KEEP_INR), never above the Short's stop. The stop itself is not touched."""
+    return _kept_inr("SHORT_KEEP_INR", _short_stop())
+
+def keeps_write():
+    """THE ONE WRITER of the two keeps; the daily money step calls it (costguard.spend_monitor). A long film still owed keeps the dearest of the last three finished ones and a tenth, never above COMIC_FILM_MAX_INR; fewer than three: empty = that stop.
+    A redrawn Short: the dearest of the last five and a tenth, never above STORY_FILM_MAX_INR; none yet: the cell stays. A film's cost is every row of Cost_Log with its id. Nothing is written while a cost cannot be read.
+    Returns the cells written."""
+    if costs_unread(): return {}
+    from whatifs import shorts2 as SH
+    def dearest(rows, n):
+        got = []
+        for r in sorted(rows, key=lambda r: str(r.get("ts") or ""), reverse=True):
+            cost = _paid_for({str(r["id"])}) if r.get("id") else 0.0
+            if cost > 0: got.append(cost)
+            if len(got) == n: break
+        return got
+    keep = lambda got, stop: str(round(min(max(got) * 1.1, stop), 2))
+    films = dearest([r for r in store().rows("Specials") if r.get("kind") == "setfilm" and r.get("format") == "comic"], 3)
+    shorts = dearest([r for r in redrawn_shorts() if SH._made(r)], 5)
+    want = {"COMIC_KEEP_INR": keep(films, S("COMIC_FILM_MAX_INR", float)) if len(films) == 3 else ""}
+    if shorts: want["SHORT_KEEP_INR"] = keep(shorts, _short_stop())
+    moved = {k: v for k, v in want.items() if str(S(k) or "") != v}
+    for k, v in moved.items(): set_setting(k, v)
+    return moved
 
 def long_shut_note(now=None):
     """P1: the tick writes the month in which long videos were last shut (LONG_SHUT_MONTH), once a month; a read never writes."""
@@ -597,7 +791,7 @@ def month_fit(n_long, n_short, extra_inr=0.0, now=None):
     from whatifs import shorts2 as SH
     now = now or now_utc(); days = calendar.monthrange(now.year, now.month)[1]; left_days = days - now.day + 1
     long = long_price(True)
-    long_left = long_kept(now, max(0, min(episodes_left_this_month(now), int(n_long) - long_videos_this_month(now))))
+    long_left = long_kept(now, max(0, min(episodes_left_this_month(now), int(n_long) - long_videos_this_month(now))), pace=False)
     short_left = max(0, int(n_short) - SH.made_this_month(now)); one = short_inr()
     reserve = max(0.0, S("MONTH_RESERVE_INR", float)) * left_days / days
     need = long_left * long + short_left * one + reserve + float(extra_inr or 0.0); room = production_room_inr()
@@ -780,7 +974,7 @@ def fits(inr):
     return min(left, left if film is None else film + TRIAL_END_INR) - _OUT["inr"] >= float(inr or 0) - 0.005
 
 @contextlib.contextmanager
-def holding(inr, item="", provider="", ep=None, says=False):
+def holding(inr, item="", provider="", ep=None, says=False, require_record=False):
     """One order goes out and holds its highest price until its answer is back; NoRoom when that does not fit. A named one (item) is written down before it leaves (outbook): it is counted although this machine dies, and near the
     month's end what the other jobs hold is read again once our own row stands, so two of them never both take the last rupees. says = its buyer says when the order leaves (outbook.sent): one that never left costs nothing when this machine dies."""
     from whatifs import outbook as OB
@@ -789,8 +983,9 @@ def holding(inr, item="", provider="", ep=None, says=False):
         if not fits(inr): raise NoRoom(f"monthly budget cap reached for an order of up to Rs {inr:.0f}; it is not sent" if trial_left_inr() is None else f"{_whose()}'s Rs {film_most():.0f} or the monthly budget cap leave no room for an order of up to Rs {inr:.0f}; it is not sent")
         _OUT["inr"] += inr
     try:
-        if item and inr >= OB.FROM_INR:
+        if item and (require_record or inr >= OB.FROM_INR):
             cid = OB.write(inr, item, provider, ep, OB.HELD if says else "out")
+            if require_record and not cid: raise NoRoom("the order could not be reserved on the Sheet")
             if cid and not _still_fits(): OB.back(cid); cid = ""; raise NoRoom(f"another job took the last of the month's budget cap: an order of up to Rs {inr:.0f} is not sent")
         OB.now_is(cid, says); yield
     except Exception: OB.back(cid); raise      # answered, refused or cut off: its buyer books what it may cost. A job that is stopped here (no Exception) leaves its row: outbook.settle
@@ -903,6 +1098,7 @@ def full_episode_inr(kling=None, kind=None, ep=None):
 def short_inr():
     """What one Short costs as the month's plan counts it: the estimate of each Short format, weighted by the formats' shares."""
     from whatifs import costguard as CG, formats as FMT
+    if short_redrawn(): return CG.total(CG.lines("redrawn"))      # ruling 8 (26 Dec): a long film's scene drawn again has its own price line
     sh = FMT.plan_shares(); tot = sum(sh.values()) or 1                # PART B C, rule h10: a whole story is counted as the month carries it (formats.whole_carried)
     return sum(CG.total(CG.lines("short", fmt=f)) * w for f, w in sh.items() if w) / tot
 
@@ -938,13 +1134,16 @@ def plan_parts():
     if n_short and not lf:
         try: n_short = push_shorts(n_short)                        # the tools join part B (h8, the push): while the push runs, the Shorts its rate can still make
         except Exception as e: log(f"push: its count of Shorts could not be read ({str(e)[:100]}) - the plan's count as before", "WARN")
+    from whatifs import realbill as RB
     def split_of(L):                                              # v12 V2d-b: the living seconds of the floor are seconds of the same market - the line must pay them too
         hero = [l for l in L if l["key"] == "hero_clips" or (l["key"] == "living_clips" and l.get("unit") == "s")]
-        return (CG.total(L) - sum(l["inr"] for l in hero)), float(sum(l["n"] for l in hero))
+        real = [dict(l, inr=RB.scale(l["inr"], l)) for l in L]      # 29 Dec 2026: the sellers' real bills, forecast only
+        return (CG.total(real) - sum(RB.scale(l["inr"], l) for l in hero)), float(sum(l["n"] for l in hero))
     from whatifs.org import finance as FIN
-    LL = [] if lf else CG.lines("long"); lo, ls = (long_price(), 0.0) if lf else split_of(LL); ml = 1.0 if lf else m; sh = FMT.plan_shares(); tot = sum(sh.values()) or 1; so = ss = gs = 0.0      # PART B C, rule h10: a whole story counts as the month carries it
+    LL = [] if lf else CG.lines("long"); lo, ls = (long_price() * RB.ratio(lambda: CG.paid_steps("long")), 0.0) if lf else split_of(LL); ml = 1.0 if lf else m; sh = FMT.plan_shares(); tot = sum(sh.values()) or 1; so = ss = gs = 0.0      # PART B C, rule h10: a whole story counts as the month carries it
     for f, w in sh.items():
         SL = CG.lines("short", fmt=f); o, s_ = split_of(SL); so += o * w / tot; ss += s_ * w / tot; gs += FIN.google_line_inr(SL) * w / tot
+    if short_redrawn(): so, ss, gs = short_inr() * RB.ratio(lambda: CG.lines("redrawn")), 0.0, 0.0      # no bought second, no line of Google's
     gcr = min(FIN.google_credit_inr(), n_long * FIN.google_line_inr(LL) + n_short * gs)      # ruling 9: his Google credit pays Google's own lines - the month's room for the rest grows by it
     room = month_room_inr() + gcr; res = max(0.0, S("MONTH_RESERVE_INR", float))
     secs = n_long * ls * ml + n_short * ss; left = room - res - n_long * lo * ml - n_short * so

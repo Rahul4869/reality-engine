@@ -1,7 +1,7 @@
 """Reality on Trial as code: the Show Plan contract with its validator, the character bible, the script-tag contract and the IP-similarity guard. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
 import json, re
-from whatifs.core import S, log, store, iso, channel_name
+from whatifs.core import S, fit_json, log, store, iso, channel_name
 
 # ---------------------------------------------------------------- the cast (core only; cameos later). Speakers map onto the existing two-voice pipeline.
 CHARACTERS = [
@@ -347,7 +347,7 @@ def log_plan(episode, plan, issues):
         store().append("Show_Log", [{"ts": iso(), "episode_id": episode or "", "format": str(S("SHOW_FORMAT") or "trial"), "intensity": plan.get("intensity"),
                                      "witness_twist": plan.get("witness_twist", ""), "verdict_winner": (plan.get("verdict") or {}).get("winner", ""),
                                      "meter_final": meter_total(plan.get("meter_swings")), "fallback": bool(plan.get("fallback")),
-                                     "issues": "; ".join(issues)[:900], "plan_json": json.dumps(plan, ensure_ascii=False)[:20000]}])
+                                     "issues": "; ".join(issues)[:900], "plan_json": fit_json(plan, 20000, ("verdict", "jury_prompts", "charge", "exhibits"))}])
     except Exception as e:
         log(f"Show_Log not written: {str(e)[:120]}", "WARN", episode)
 

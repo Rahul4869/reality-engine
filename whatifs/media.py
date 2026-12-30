@@ -37,6 +37,7 @@ def fal_run(model_id, args, timeout=900):
         try: s = requests.get(st_url, headers=FH(), timeout=30).json()
         except (requests.RequestException, ValueError) as e:          # v8.9.3: one bad status answer no longer abandons a job that is already paid for
             log(f"fal status check failed ({str(e)[:120]}) - asking again", "WARN"); time.sleep(5); continue
+        if s.get("status") == "COMPLETED" and (s.get("error") or s.get("error_type")): raise RuntimeError(f"fal failed: the job said COMPLETED with an error inside ({str(s.get('error_type') or 'error')[:60]})")      # JOB 65 (1d): fal's queue page - a failed request is COMPLETED too, with error or error_type: a failed job, its result never fetched
         if s.get("status") == "COMPLETED": break
         if s.get("status") in ("FAILED", "ERROR"): raise RuntimeError(f"fal failed: {s}")
         time.sleep(3)
@@ -53,8 +54,11 @@ def fal_run(model_id, args, timeout=900):
         u = FalUnsettled(f"fal result {getattr(res, 'status_code', 'unreachable')}: {(res.text if res is not None else '')[:300]}"); u.poll = (st_url, res_url); raise u
     if res.status_code >= 400:                                         # v8.9.3: a failed generation answers here with an error, not with images (not billed)
         raise RuntimeError(f"fal result {res.status_code}: {res.text[:300]}")
-    try: return res.json()
+    try: j = res.json()
     except ValueError as e: raise FalUnsettled(f"fal reply unreadable: the job is finished and billed ({str(e)[:120]})")      # PATCH2 P2: a COMPLETED job whose answer cannot be read is billed all the same
+    if isinstance(j, dict) and (j.get("error") or j.get("error_type") or j.get("errors")):      # A4: a finished job whose result carries an error inside is a failed job, never a file
+        raise RuntimeError(f"fal failed: the job's result carries an error inside ({str((j.get('error') or {}).get('code') if isinstance(j.get('error'), dict) else j.get('error_type') or 'error')[:60]})")
+    return j
 
 def fal_settle(err, timeout=600):
     """JOB 19 (4): a job fal TOOK (FalUnsettled with its addresses) asked again - its status until it is COMPLETED, then its result - with no new
@@ -65,13 +69,14 @@ def fal_settle(err, timeout=600):
     while time.time() - t0 < timeout:
         try: s = requests.get(st_url, headers=FH(), timeout=30).json()
         except (requests.RequestException, ValueError) as e: log(f"fal status check failed ({str(e)[:120]}) - asking again", "WARN"); time.sleep(5); continue
+        if s.get("status") == "COMPLETED" and (s.get("error") or s.get("error_type")): return None      # JOB 65 (1d): a failed job, as fal_run reads it
         if s.get("status") == "COMPLETED": break
         if s.get("status") in ("FAILED", "ERROR"): return None
         time.sleep(3)
     else: return None
     try:
-        res = requests.get(res_url, headers=FH(), timeout=60)
-        return res.json() if res.status_code < 400 else None
+        res = requests.get(res_url, headers=FH(), timeout=60); j = res.json() if res.status_code < 400 else None
+        return None if isinstance(j, dict) and (j.get("error") or j.get("error_type") or j.get("errors")) else j      # A4: as fal_run reads it
     except (requests.RequestException, ValueError): return None
 
 def settled(err):
@@ -245,7 +250,7 @@ def still(prompt, path, episode, seed=None, w=None, h=None, premium=False, model
     if seed is not None: args["seed"] = int(hashlib.md5(str(seed).encode()).hexdigest()[:7], 16)
     def _run(m):                                             # PATCH1 A1 (M4): a job fal took and may bill leaves its row (marked unsettled), then the error goes on
         usd = S("PRICE_THUMB_USD", float) if premium else still_usd(w, h)
-        try: return fal_buy(usd, m, args)
+        try: o = fal_buy(usd, m, args)
         except FalUnsettled as u:
             cost("image_premium" if premium else "image", "fal", 1, usd, episode, basis="unsettled")
             def _settle(u=u):                                # JOB 19 (4): the same job, asked again - its picture fetched, nothing bought (its row is the one above; u is bound now: the except's name is gone after it)
@@ -253,6 +258,14 @@ def still(prompt, path, episode, seed=None, w=None, h=None, premium=False, model
                 if not o: return None
                 url_ = o["images"][0]["url"]; _paid_dl(url_, path); return path, url_
             u.settle = _settle; raise
+        if isinstance(o, dict) and (o.get("error") or o.get("error_type") or o.get("errors")):      # A4: the result carries an error inside: a failed job, booked at its price, never a picture
+            cost("image_premium" if premium else "image", "fal", 1, usd, episode)
+            raise RuntimeError(f"{m}: fal failed: the job's result carries an error inside (paid, never used)")
+        from whatifs import sellers as _SL
+        if isinstance(o, dict) and _SL.flagged(o):      # JOB 65 (1a): fal's own safety flag (its page's output schema): paid, a black picture -
+            cost("image_premium" if premium else "image", "fal", 1, usd, episode)                                     # booked, never fetched or looked at; the steward's next maker draws it, as after a refusal
+            raise RuntimeError(f"{m}: fal's own safety check refused the picture (paid, never used)")
+        return o
     if not watched: out = _run(model)
     else:
         from whatifs import steward as STW
@@ -379,6 +392,9 @@ def _fal_video(model, image_url, image_path, prompt, path, episode, hero, price_
                 if not same: raise RuntimeError(f"the clip came back in another shape than its start picture ({words})")
             return path
         u.settle = _settle; raise
+    if isinstance(out, dict) and (out.get("error") or out.get("error_type") or out.get("errors")):      # A4: a failed job, booked at its price, never "done"
+        cost("hero_clip" if hero else "living_clip", "fal", units, usd, episode)
+        raise RuntimeError(f"fal failed: the job's result carries an error inside (paid, never used)")
     cost("hero_clip" if hero else "living_clip", "fal", units, usd, episode)      # v8.3: logged before the download; v12 V2d: a clip of the market is logged in SECONDS
     url = (out.get("video") or {}).get("url")
     if not url: raise RuntimeError(f"no video in fal reply: {str(out)[:200]}")

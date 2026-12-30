@@ -126,7 +126,7 @@ def test_no_edit_before_the_clock_or_inside_his_test_and_day_8_without_a_mark_pa
     ok, why = PK.may_edit(_db_ep("EPDB01", 3 * 24), now); assert not ok and "younger than 7 days" in why, why
     assert PK.may_edit(_db_ep("EPDB02", 8 * 24), now) == (True, "")
     mark = lambda days: json.dumps({"action": "native test: YouTube Test & Compare (the rescue stands aside)", "at": core.iso(now - dt.timedelta(days=days))})
-    ok, why = PK.may_edit(_db_ep("EPDB03", 20 * 24, mark(5)), now); assert not ok and "Test & Compare" in why, why
+    ok, why = PK.may_edit(_db_ep("EPDB03", 20 * 24, mark(5)), now); assert not ok and "A/B Testing" in why, why
     assert PK.may_edit(_db_ep("EPDB04", 20 * 24, mark(15)), now) == (True, "")
     calls = _fakes(monkeypatch, 800, tmp_path)
     said = MG._swap(core.store(), _db_ep("EPDB05", 3 * 24), {"views": 800, "age_h": 72.0, "ratio": 0.2})
@@ -1267,7 +1267,7 @@ def test_a_fire_puts_part2_s_link_first_in_the_flagship_s_description_once_part2
     mark = json.dumps({"action": "native test (his YouTube Test & Compare)", "at": (now - dt.timedelta(days=1)).strftime("%Y-%m-%dT%H:%M:%SZ")})
     vf2, vp2 = pair("EPAF3", "EPAP4", mark); assert PUB.yt_set_privacy(vp2, "public")
     assert APP.fire("EPAF3", vf2, 400.0, 375.0, 9, "the appetite line")
-    c = APP.acts(APP.plan_row("EPAF3"))["c"]; assert c.startswith("not made: his YouTube Test & Compare") and PUB.yt_read(vf2)["description"] == "Old words", c
+    c = APP.acts(APP.plan_row("EPAF3"))["c"]; assert c.startswith("not made: his YouTube A/B Testing") and PUB.yt_read(vf2)["description"] == "Old words", c
     vf3, vp3 = pair("EPAF5", "EPAP6"); assert PUB.yt_set_privacy(vp3, "public"); PUB.FAKE_FAULTS["youtube"] = {"refuse": ("description",)}
     assert APP.fire("EPAF5", vf3, 400.0, 375.0, 9, "the appetite line")
     assert APP.acts(APP.plan_row("EPAF5"))["c"] == "refused: YouTube did not take the description" and PUB.yt_read(vf3)["description"] == "Old words"

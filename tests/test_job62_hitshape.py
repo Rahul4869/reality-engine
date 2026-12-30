@@ -41,7 +41,8 @@ def test_the_lab_asks_the_four_questions_in_its_one_watch_and_keeps_only_the_ans
     assert OL.run() == ["v1"] and all(k in asked[0] for k in ("first_turn_s", "turns", "ending", "opening"))
     row, = core.store().rows("Outlier_Lab"); s = json.loads(row["shape"]); assert s == {"opening": HS.OTHER, "first_turn_s": 4.0, "turns_min": 4.5, "ending": "a joke"}      # 3 turns in its 40 s
 
-def test_our_film_is_asked_the_same_four_in_its_one_look(monkeypatch):
+def test_our_film_is_asked_the_same_four_in_its_one_look(monkeypatch, setting):
+    setting("REPEAT_JUDGES_ON", "TRUE")      # V1 (29 Dec 2026): the leave look is silent beside the one viewer
     core.store().append("Specials", [{"ts": "2026-12-23T10:00:00Z", "id": "S9", "kind": "short", "title": "Mine", "format": "D", "status": "PUBLIC", "slate": ST.MARK + "x", "stranger": ""}])
     monkeypatch.setattr(LL, "_master", lambda row, path: "f.mp4"); monkeypatch.setattr(LL, "_small", lambda p, wd: p); monkeypatch.setattr(LL, "_seconds", lambda p: 30.0); asked = []
     monkeypatch.setattr(M, "ask_video", lambda system, *a, **k: (asked.append(system), {"leave_s": 3, "why": "slow", "opening": "the one question", "first_turn_s": 6, "turns": 2, "ending": "a joke"})[1])

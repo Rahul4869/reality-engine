@@ -30,7 +30,8 @@ def test_a_place_is_known_by_its_words_the_longest_name_first(monkeypatch):
     assert {w: SS.place(w) for w in want} == want and SS.room("wind", SR, SS._rng(1)) is None      # we have no wind here: nothing is heard, nothing is made
 
 def test_a_recorded_place_goes_round_at_the_bed_s_level_without_a_gap(monkeypatch):
-    have(monkeypatch, ("park",)); x = SS.room("the park", 20 * SR, SS._rng("p")); assert len(x) == 20 * SR and float(np.sqrt(np.mean(x ** 2))) == pytest.approx(AB.BED_RMS, rel=0.01) and x[:6 * SR] == pytest.approx(x[6 * SR:12 * SR])
+    have(monkeypatch, ("park",)); x = SS.room("the park", 20 * SR, SS._rng("p")); assert len(x) == 20 * SR and float(np.sqrt(np.mean(x ** 2))) == pytest.approx(AB.BED_RMS, rel=0.01)
+    assert np.abs(np.corrcoef(x[:6 * SR], x[6 * SR:12 * SR])[0, 1]) < 0.9      # 27 Dec 2026: laid in pieces from other places, it never goes round the same way twice
     k = SR // 10; assert min(float(np.sqrt(np.mean(x[i:i + k] ** 2))) for i in range(0, len(x) - k, k)) > 0.5 * AB.BED_RMS
 
 @pytest.mark.parametrize("where", ["rain", "cafe"])

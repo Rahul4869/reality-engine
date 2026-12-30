@@ -162,7 +162,7 @@ def test_a3_the_ab_note_only_for_a_public_film_and_in_phone_words(setting):
     rows = [r for r in st.rows("Owner_Actions") if r.get("kind") == "ab_ready"]
     assert [r["episode_id"] for r in rows] == ["EPA3LIVE"], [r["episode_id"] for r in rows]              # never a dead, held, private or taken-down film
     t = rows[0]["text"]
-    assert "On your phone: open https://studio.youtube.com/video/vEPA3LIVE/edit in Chrome, tick Desktop site in Chrome's menu, then choose Test & Compare" in t and not t.count("On a computer"), t
+    assert "On your phone: open https://studio.youtube.com/video/vEPA3LIVE/edit in Chrome, tick Desktop site in Chrome's menu, then choose A/B Testing" in t and not t.count("On a computer"), t
 
 
 # ------------------------------------------------------------------ A4: the Short's card says what it is; the dashboard gives its link, not "your e-mail"

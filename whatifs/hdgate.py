@@ -111,8 +111,12 @@ def go_public(vid, now=None, why="public"):
     now = now or now_utc(); r = row(vid)
     from whatifs import publicdoor as DOOR
     fid, fkind = DOOR.film_of(vid)                                                  # T11 of job 26 (R4): THE door asks the film judge's door first
-    ok, held = DOOR.may_go_public(fid, "R4", None, "long" if fkind == "long" else "short", now, vid=vid) if fid else (False, "no film holds this video")
+    ok, held = DOOR.may_go_public(fid, "R4", None, fkind if fkind in ("long", "setfilm") else "short", now, vid=vid) if fid else (False, "no film holds this video")
     if not ok: return False, "held: " + held                                       # (job 26: its own name - `why` is the caller's reason, "cap" makes the state CAP)
+    if fkind == "setfilm":                                                         # row 68: two long films keep the plan's distance - it stays private and is opened on a later day
+        from whatifs import shown as SHOWN
+        day = lambda t: t.astimezone(NT.IST).date()
+        if any(str(x.get("yt_id")) != str(vid) and day(t) == day(now) for x, t in SHOWN.long_films(now)): return False, "held: another long film went public today: one a day"
     if r and r.get("state") in (BLOCKED, LOCKED, KEPT): return False, "blocked: " + str(r.get("note") or r.get("state"))      # a failed check still holds - at THE door, whoever calls it
     got = PUB.yt_read(vid)
     if not got:                                                                     # R18 (5): a read that failed is not a pass
@@ -160,6 +164,9 @@ def go_public(vid, now=None, why="public"):
     state = CAP if why == "cap" else PUBLIC
     note = f"public after {m} min; HD yes" if state == PUBLIC else f"public after {m} min; HD NO (the cap)"
     if r: _set(vid, state=state, public_at=iso(now), minutes=m, hd="yes" if hd else "no", note=note)
+    try:
+        from whatifs import ladder as LAD; LAD.went_public(fid, vid, now)      # 28 Dec 2026: the ladder's clock (and every reader of it) starts at THIS hour, when YouTube shows the film public - never at its private upload
+    except Exception as e: log(f"HD gate: {vid} is public but its ladder clock was not started ({scrub(e)[:120]})", "WARN")
     if stuck:
         from whatifs import shown as SHOWN
         try: NT.send("film_changed", f"\"{got.get('title') or vid}\": " + SHOWN.SAYS_YES.format(SHOWN.STUDIO.format(vid)), [("Seen", "SEEN")], tier="now", default="nothing changes: the other films go on", expires_h=24 * 7, dedupe_key=f"film_changed|{vid}|answer")
@@ -208,7 +215,15 @@ def tick(now=None):
         except Exception as e: log(f"HD gate: {r.get('vid')} not finished this tick: {scrub(e)[:160]}", "WARN")
     try: long_tick(now)
     except Exception as e: log(f"HD gate: the long videos were not looked at this tick: {scrub(e)[:160]}", "WARN")
+    from whatifs import seo as SEO
+    for step in (film_card, SEO.long_list):                                        # rows 36 and 37: what follows a long film that is public
+        try: step(now)
+        except Exception as e: log(f"HD gate: the public long films were not looked at this tick ({step.__name__}): {scrub(e)[:160]}", "WARN")
     return done
+
+def film_card(now):
+    """End screens of public long films now go into the single weekly Studio card (shortslab.link_pack), never as separate cards."""
+    return None
 
 # ------------------------------------------------------------------ the long video (step 10): its public time moves, it is never made public by code
 LONG_STATUSES = ("SCHEDULED", "AWAITING_APPROVAL")       # a video uploaded with its time; only a SCHEDULED one's time is ever moved
@@ -266,6 +281,41 @@ def window(e, slot, got, now):
                 else f" at {tn}: the wait for HD is switched off, so its time does not move.")                       # DQ-D1: R22's words with the gate off
         NT.send("hd_late", f"{title}: YouTube does not show it in HD yet (at {NT.his_time(now, day=False)}). " + says + tail, episode=ep, dedupe_key=f"hd_late|{ep}")
 
+FILM_CARD_DAYS = 30      # how long after its row a long film is still looked for in public (one quota unit a look, until its card is sent)
+
+def film_cards(now):
+    """26 December 2026: a long film is a row of Specials and has no slot: at the first tick YouTube shows it public he gets ONE card with its Studio page (the end screen: the next film), once, and the film
+    is put into the long films' one list (seo.LONG_LIST). Never raises."""
+    from whatifs import publish as PUB, notify as NT, seo as SEO, setfilm as SF
+    try: films = [r for r in store().rows("Specials") if r.get("kind") == SF.KIND and r.get("yt_id") and (parse_iso(str(r.get("ts"))) or now) >= now - dt.timedelta(days=FILM_CARD_DAYS)]
+    except Exception: return
+    for r in films:
+        fid, vid = str(r.get("id")), str(r["yt_id"]); key = f"end_screen|{fid}"
+        try:
+            if _told(key) or (PUB.yt_read(vid).get("privacy") or "") != "public": continue
+            links = None
+            if S("NATIVE_TEST_REMINDER_ON", bool):
+                try:
+                    from whatifs import clickrules as CK
+                    links = CK._thumb_links(fid) if CK._both_covers(fid) else None
+                except Exception as x: log(f"long film {fid}: its covers could not be read for the Studio card: {scrub(x)[:120]}", "WARN", fid)
+            if links:
+                text = (f"'{r.get('title') or fid}' is public. Optional, about two minutes in YouTube Studio: https://studio.youtube.com/video/{vid}/edit\n"
+                        "1. Add an end screen with the next film.\n"
+                        f"2. On a computer, under the thumbnail, open A/B Testing and add the two thumbnails: {links[0]} and {links[1]} ; if A/B Testing is not shown there yet, leave it out.\n"
+                        "3. Pin the channel's own comment if there is one.\n"
+                        "Tap All done when finished so the end screen is marked done and the pipeline leaves the A/B test alone, or Only the end screen if you did only step 1. Doing nothing is fine.")
+                buttons, default = [("All done", f"NATIVETEST {fid}"), ("Only the end screen", "DONE")], "it stays without an end screen or a test"
+            else:
+                text = f"'{r.get('title') or fid}' is public. Optional: its end screen with the next film, about 30 seconds in Studio, then tap Done: https://studio.youtube.com/video/{vid}/edit"
+                buttons, default = [("Done", "DONE")], "it stays without an end screen"
+            NT.send("end_screen", text, buttons, episode=fid, default=default, expires_h=168, dedupe_key=key)
+            if _told(key) and not any(x.get("stage") == SEO.LONG_STAGE and str(x.get("episode_id")) == fid and x.get("status") == "added" for x in store().rows("Feature_Ledger")):      # only once the card is on record
+                ok = PUB.yt_playlist(vid, *SEO.LONG_LIST)      # written where seo.long_list reads it: a film stands once in the list, and a refused one is asked again
+                store().append("Feature_Ledger", [{"ts": iso(now), "episode_id": fid, "stage": SEO.LONG_STAGE, "feature": "playlist", "status": "added" if ok else "refused", "evidence": vid, "promise": ""}])
+                if not ok: log(f"long film {fid}: it could not be put into the long films' list", "WARN", fid)
+        except Exception as x: log(f"long film {fid}: its end-screen card was not looked at: {scrub(x)[:160]}", "WARN")
+
 def long_tick(now=None):
     """The long video's gate and his window, at every tick, with HD_GATE_ON (switched off, the gate stops moving times and YouTube's own schedule
     publishes the video - R18 (4 a)). Only a SCHEDULED video's time is moved: a held or waiting one is never touched. YouTube is read first: a video it
@@ -276,6 +326,7 @@ def long_tick(now=None):
     now = now or now_utc(); moved = []
     on = S("HD_GATE_ON", bool)                                                     # DQ-D1: what touches a video's privacy or its time stands behind HD_GATE_ON
     if not on and not S("TWO_SCREENS_ON", bool): return moved                      # DQ-D1: his window and the receipt run when either cell is TRUE
+    film_cards(now)                                                                # the long films of Specials: the same card, once they are public
     lead = dt.timedelta(minutes=S("HD_LONG_LEAD_MIN", float)); today = now.astimezone(NT.IST).date()
     try: eps = [e for e in store().rows("Episodes") if e.get("status") in LONG_STATUSES and e.get("yt_id") and parse_iso(e.get("slot_et"))]
     except Exception: return moved

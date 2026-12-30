@@ -942,7 +942,10 @@ def test_the_witness_and_the_third_thumbnail_show_no_shape_and_the_widened_rule_
     TR.reset(); assert TR.issues() == []                                                                                       # nothing current names such a shape
 
 def test_the_cast_is_left_out_of_a_writers_playbook_outside_a_trial_and_is_not_demanded():
-    st = core.store(); PAL.ensure_seed(st=st); CANON.ensure_cast(st); rs = PAL.rows(st); cast = set(CANON.cast_ids()); by = {r["id"]: r for r in rs}
+    st = core.store(); PAL.ensure_seed(st=st); CANON.ensure_cast(st)
+    k = PAL.item_id("seed:fmt.case_files")      # retired since 26 Dec 2026; brought back here as the owner could, the leaving-out still holds for it
+    PAL.transition(k, "proposed", "owner", "brought back for this test"); PAL.transition(k, "accepted", "owner", "brought back for this test")
+    rs = PAL.rows(st); cast = set(CANON.cast_ids()); by = {r["id"]: r for r in rs}
     assert len(cast) == 4 and all(any(n in by[i]["summary"] for n in NAMES) for i in cast)                                     # each cast item names its character
     for fmt in ("F1", "F3"):
         with FMT.using(fmt):

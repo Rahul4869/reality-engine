@@ -1,14 +1,18 @@
 """Keeps the channel safe and the owner informed without noise (policy rescue and related watch duties). See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
 import base64, csv, datetime as dt, hashlib, html, io, json, os, re, statistics, zipfile
+from whatifs import meta_keys as MK
 from whatifs.core import S, env, log, store, iso, now_utc, parse_iso, TABS, FAKE, scrub, set_setting
 
+JIO, JIO_WAS = "Google AI Pro (Jio)", "Keep the Jio plan active; renew AI Pro or remove GEMINI_CREDIT_USD_MONTH"
+JIO_SAYS = ("renew the plan, or do nothing and Google's free credit leaves the count by itself (a number in your Sheet's Settings line GEMINI_CREDIT_USD_MONTH: set it to 0). "
+            "If your Google Drive space came with this plan, it shrinks with it, and while Drive is full no new Short is made: then keep the plan or delete large files.")
+
 EXPIRY_SEED = [("Anthropic key balance check", "2026-12-10", "Check the pipeline's Anthropic key still has a prepaid balance"),      # item 630 (TOOLS I3): was a row named after a Claude plan
-               ("Google AI Pro (Jio)", "2028-03-13", "Keep the Jio plan active; renew AI Pro or remove GEMINI_CREDIT_USD_MONTH"),
+               (JIO, "2028-03-13", JIO_SAYS),
                ("GitHub merge key (GH_MERGE_TOKEN)", "", "GitHub -> Settings -> Developer settings -> Fine-grained tokens -> Regenerate; paste as the secret"),
                ("Relay key (GH_DISPATCH_TOKEN, Cloudflare)", "", "Regenerate the fine-grained token; paste into the Cloudflare Worker secret"),
-               ("Meta WhatsApp token (WA_TOKEN)", "", "Business Settings -> System users -> Generate token; paste as the secret"),
-               ("Meta Page key (META_PAGE_KEY)", "", "Business Settings -> System users -> Generate token with the Page's rights; paste as the secret"),   # v12 DRIFT S8 step 24
+               *((MK.ITEMS[k], "", MK.instructions(k)) for k in (MK.WA, MK.PAGE)),
                ("Google sign-in (G_REFRESH)", "", "Google Sign-in link 1 again; for good: the consent screen In production")]      # = preflight.SIGNIN_ITEM
 
 # ------------------------------------------------------------------ Policy Rescue
@@ -44,6 +48,7 @@ def _policy_answer(row, choice):
         try:                                                              # row 28: the one question about the count after the push's last day comes with his Resume
             from whatifs import push as PU; PU.ask_end()
         except Exception as x: log(f"the card about the push's end was not sent: {scrub(x)[:120]}", "WARN")
+        log("resumed by the owner")
         return "resumed"
     if c == "PAUSE":                                                      # U3Q-320: the untold finding's card on a running channel - his tap holds it 7 days, as guardian would have
         from whatifs.manage import hold_scheduled
@@ -67,8 +72,15 @@ RETIRED_KEYS = ("CC_OAUTH_TOKEN",)
 RETIRED_ITEMS = ("Claude Max plan (back to Pro)",)      # the old name of "Anthropic key balance check" (a filter, never shown)
 
 def retired(item):
-    """A calendar row of a key or a plan the pipeline no longer rests on (RETIRED_KEYS, RETIRED_ITEMS): it is skipped everywhere."""
-    return str(item or "") in RETIRED_ITEMS or row_key(item) in RETIRED_KEYS
+    """A calendar row of a key or a plan the pipeline no longer rests on (RETIRED_KEYS, RETIRED_ITEMS, a Graph version no cell holds): it is skipped everywhere."""
+    from whatifs import drift as DR
+    return str(item or "") in RETIRED_ITEMS or row_key(item) in RETIRED_KEYS or DR.graph_stale(item)
+
+def plain_words(r):
+    """The code's own words of today for a row it wrote itself ("" = the row's words stand: his own, or another row)."""
+    from whatifs import drift as DR
+    if str(r.get("item") or "") == JIO: return JIO_SAYS if str(r.get("renew") or "") in (JIO_WAS, JIO_SAYS) else ""
+    return DR.graph_words(r.get("item"))
 
 READ_BY_PROBE = ("GH_MERGE_TOKEN", "META_PAGE_KEY", "META_TOKEN", "WA_TOKEN", "G_REFRESH", "G_REFRESH_YT")   # v12 DRIFT S8 step 24: keys a probe dates (drift.probe_tokens; G_REFRESH by preflight.signin_dated)
 _ROW_KEY = re.compile(r"\(([A-Z][A-Z0-9_]+)")
@@ -97,37 +109,52 @@ def _undated(st, r, NT):
 UNDATED_KEY = "expiry|nodate|"      # TOOLS PART B W3: the one card of the keys with no end date
 
 def _undated_card(st, items, NT, now):
-    """TOOLS PART B W3 (item 638: nothing piles up): the keys a pass found with no end date, on ONE card that lists them (asked once, as each row's
-    tag nodate says); the card leaves by itself once no key it could list waits for a date (`expiry_check`)."""
-    if items:
-        NT.send("token_undated", "These keys have no end date on record, so no reminder can come before one stops: " + "; ".join(items) + ". Where each was made, "
-                "it shows its end date: type it in your Sheet's Expiry_Calendar tab, beside the key, under 'expires' (as 2027-01-31).", tier="week",
-                default="it is asked once, never again", expires_h=168, dedupe_key=UNDATED_KEY + now.strftime("%Y-%m-%d"))
-        return
+    """TOOLS PART B W3 (item 638: nothing piles up): the keys with no end date stand on ONE card, sent once a week until each is dated (29 Dec 2026:
+    asked once only, a key he never dated could stop without a word); it leaves by itself once no key it could list waits for a date."""
     waits = [r for r in st.rows("Expiry_Calendar") if not retired(r.get("item")) and not str(r.get("expires") or "").strip()
              and "nodate" in str(r.get("reminded") or "").split(",") and "noend" not in str(r.get("reminded") or "").split(",")]
-    if not waits: NT.close_key(UNDATED_KEY, "every key on it has its end date", prefix=True)
+    items = list(dict.fromkeys(list(items) + [str(r.get("item")) for r in waits]))
+    if not items: NT.close_key(UNDATED_KEY, "every key on it has its end date", prefix=True); return
+    key = f"{UNDATED_KEY}{now:%G-W%V}"
+    if any(str(r.get("dedupe_key") or "") == key for r in st.rows("Owner_Actions")): return      # this week's is out, answered or not
+    NT.send("token_undated", "We do not know when these passwords and keys end, so we cannot warn you before they stop: " + "; ".join(items) + ". Where you made each one, "
+            "its end date is shown: type it in your Google Sheet, tab Expiry_Calendar, under 'expires', beside the key (like 2027-01-31).", tier="week",
+            default="it is asked once a week until dated", expires_h=168, dedupe_key=key)
 
-def expiry_check(now=None):
-    """14 days before = 'week' card; 3 days before = 'now' card (urgent); each once. Returns the cards sent."""
-    from whatifs import notify as NT
+def expiry_check(now=None, meta_only=False):
+    """Send the reminders due today, once per date and threshold."""
+    from whatifs import notify as NT, drift as DR
     now = now or now_utc(); st = store(); sent = []; und = []
     for r in st.rows("Expiry_Calendar"):
         if retired(r.get("item")): continue                                  # item 630 (TOOLS I3): nothing asks him for a plan token again
+        if (key := row_key(r.get("item"))) in MK.ITEMS:
+            if MK.ask_again(key, r, now): continue                              # a key marked dead is tried once a day with itself
+            sent += MK.remind(key, r, now)
+            continue
+        if meta_only: continue
         try: d = dt.date.fromisoformat(str(r.get("expires") or ""))
         except ValueError: und += _undated(st, r, NT); continue
         left = (d - now.date()).days; done = str(r.get("reminded") or "")
         if renewed(r): continue                                                # FACE2 F6: his Done on this date's card - no further card for this date
+        if left < 0:
+            mark = f"expired:{d.isoformat()}"
+            if mark not in done.split(","):
+                NT.send("expiry", f"{r['item']} expired on {d:%d %b %Y} ({-left} day(s) ago). How to renew: {plain_words(r) or r.get('renew', '')}", [("Done", "RENEWED")], tier="now", urgent=True,
+                        default=GRAPH_SILENCE if DR.graph_words(r["item"]) else "it stays broken until renewed", expires_h=72, dedupe_key=f"expiry|{r['item']}|{mark}")
+                st.update("Expiry_Calendar", "item", r["item"], {"reminded": ",".join([x for x in done.split(",") if x] + [mark])}); sent.append(f"{r['item']}:expired")
+            continue
         for days, tier, tag in ((14, "week", "14"), (3, "now", "3")):
             mark = f"{tag}:{d.isoformat()}"
             if 0 <= left <= days and mark not in done.split(","):
-                NT.send("expiry", f"{r['item']} expires on {d:%d %b %Y} ({left} days). How to renew: {r.get('renew', '')}", [("Done", "RENEWED")], tier=tier, urgent=tier == "now",
-                        default="reminder again nearer the date" if tier == "week" else "it may stop working on that day", expires_h=72, dedupe_key=f"expiry|{r['item']}|{mark}")
+                NT.send("expiry", f"{r['item']} expires on {d:%d %b %Y} ({left} days). How to renew: {plain_words(r) or r.get('renew', '')}", [("Done", "RENEWED")], tier=tier, urgent=tier == "now",
+                        default="reminder again nearer the date" if tier == "week" else GRAPH_SILENCE if DR.graph_words(r["item"]) else "it may stop working on that day", expires_h=72, dedupe_key=f"expiry|{r['item']}|{mark}")
                 st.update("Expiry_Calendar", "item", r["item"], {"reminded": ",".join([x for x in done.split(",") if x] + [mark])}); sent.append(f"{r['item']}:{tag}")
                 break
+    if meta_only: return sent
     _undated_card(st, [x.rsplit(":", 1)[0] for x in und], NT, now)      # TOOLS PART B W3: ONE card for every key of this pass with no end date
     return sent + und
 
+GRAPH_SILENCE = "Meta answers with its next version by itself"
 RELAY = "Relay key (GH_DISPATCH_TOKEN, Cloudflare)"
 CLOCK_SILENT_H = 1.0      # it looks every ten minutes
 CALLS = {"refused": "Your pipeline stands still: GitHub does not take its starts, so no film is made or posted now. Often GitHub has a fault that passes by itself; the outside clock tries again every 10 minutes. "
@@ -154,7 +181,7 @@ def clock_letter(kv):
 
 MAIL_KEY = "G_REFRESH_MAIL"; MAIL_CARD = f"expiry|Mail key ({MAIL_KEY})|ended"; MAIL_EVERY_D = 7      # JOB 77 part 2: Google ends a key that was not used for six months
 MAIL_SAYS = ("The key that only sends mail (G_REFRESH_MAIL) has ended: when the pipeline stands still, the outside clock cannot mail you. Make it again, once: on GitHub open the tab Actions, choose "
-             "\"Google Sign-in (one time)\", tap Run workflow with the word channel in the box, follow its second link, sign in and allow everything, then save the key that comes by e-mail under Settings, "
+             "\"Google Sign-in (one time)\", tap Run workflow with the word channel in the box (that run mails you both links whole by e-mail - GitHub hides the client's name in its log), follow its second link from that mail, sign in and allow everything, then save the key that comes by e-mail under Settings, "
              "Secrets and variables, Actions, as G_REFRESH_MAIL.")
 
 def _post(url, data=None, timeout=30):
@@ -306,7 +333,7 @@ def backup(now=None):
     if not FAKE:
         from whatifs import publish as PUB
         fid, _url = PUB.drive_upload(path, name, public=False)
-    st.append("Backups", [{"ts": iso(), "name": name, "file": fid, "counts": json.dumps(counts, separators=(",", ":"))}])
+    st.append("Backups", [{"ts": iso(now), "name": name, "file": fid, "counts": json.dumps(counts, separators=(",", ":"))}])
     rows = st.rows("Backups"); keep = S("BACKUP_KEEP", int)
     for old in rows[:-keep] if len(rows) > keep else []:
         if not FAKE and str(old.get("file", "")).strip() and not str(old.get("file")).startswith("FAKE"):
@@ -315,6 +342,546 @@ def backup(now=None):
             except Exception as e: log(f"old backup not deleted: {scrub(e)[:80]}", "WARN")
         st.update("Backups", "name", old["name"], {"file": "deleted"})
     log(f"Sheet backup saved ({name})"); return name
+
+RESTORE_WORD = "RESTORE"      # the explicit word that writes a restore: without it restore only shows its plan (27 Dec 2026)
+RESTORE_NEVER = ("Settings", "Revenue_Log", "Cost_Log", "Specials", "Stories", "Posts",      # never restored over rows, not even with --over-living: the named tabs, and every tab that says what was sent or spent
+                 "Episodes", "Orders_Out", "WA_Outbox", "Owner_Actions", "Release_Sheet", "Upload_Hashes", "Org_Audit", "Sessions", "Cache_Stats")      # films published, orders and messages sent, uploads sent, paid runs and spends - a live record is evidence, never overwritten by an old backup
+
+def _good_backup(st, work, PUB):
+    """(backups row, rebuilt store, [tabs in the zip]) of the newest weekly backup that rebuilds whole against the
+    counts on its Backups row, trying older ones when a newer one does not; (None, None, []) when none is whole.
+    The rebuilt store is kept in memory; the downloaded file is removed."""
+    from whatifs import core as C
+    for b in reversed(st.rows("Backups")):
+        if not str(b.get("counts") or "").strip() or str(b.get("file") or "").strip() in ("", "deleted"): continue
+        path = os.path.join(work, "restore_" + str(b.get("name") or "backup.zip")); again = os.path.join(work, "restore_store.json"); got_path = path
+        try:
+            if os.path.exists(again): os.remove(again)
+            got_path = os.path.join(work, b["name"]) if FAKE else PUB.drive_download(b["file"], path)
+            tmp = C.LocalStore(again)
+            if rebuild(got_path, tmp) != json.loads(b["counts"]):
+                log(f"restore: backup {b.get('name')} did not rebuild whole; trying an older one", "WARN"); continue
+            with zipfile.ZipFile(got_path) as z: present = [n[:-4] for n in z.namelist() if n.endswith(".csv") and n[:-4] in TABS]
+            return b, tmp, present
+        except Exception as e:
+            log(f"restore: backup {b.get('name')} could not be read ({scrub(e)[:100]}); trying an older one", "WARN")
+        finally:
+            for p in (again,) + (() if FAKE else (path,)):
+                if os.path.exists(p): os.remove(p)
+    return None, None, []
+
+def _restore_norm(tab, rows):
+    return [{c: "" if r.get(c) is None else str(r.get(c)) for c in TABS[tab]} for r in rows]
+
+def _rows_or_none(st, tab):
+    """Rows of `tab` (read fresh), or None when the tab itself is gone from the spreadsheet."""
+    try: return _fresh_rows(st, tab)
+    except RuntimeError as e:
+        if "Unable to parse range" in str(e): return None
+        raise
+
+def restore(tab="", word="", now=None, st=None, over_living=()):
+    """Bring ONE lost or damaged tab, or every tab in the backup, back from the newest good weekly backup (27 Dec 2026).
+    Without the word RESTORE it is a dry run: it only shows what it would do and changes nothing. With the word: a tab with
+    ANY row is alive and is refused ("refused: this tab is alive (N rows)"), unless over_living names the tab twice
+    (--over-living <tab> <tab>); then, as before, its present rows are first kept in Drive under a new name
+    (damaged_<tab>_...zip, checksum read back - nothing is ever deleted) and then replaced and read back. A tab with no
+    row, or a tab that is missing from the Sheet, is restored (missing tabs are recreated first) and reported once. The tabs
+    of RESTORE_NEVER (Settings, the money and publication records and every tab that says what was sent or spent) are never
+    restored over their rows, not even with --over-living. The Backups tab itself is never restored (it holds the addresses
+    of the backups). Returns {ok, mode, backup, kept, tabs, lines} in plain words."""
+    from whatifs import publish as PUB
+    now = now or now_utc(); st = st or store(); work = os.environ.get("WI_WORK", "work"); os.makedirs(work, exist_ok=True)
+    want = str(tab or "").strip(); lines = []
+    b, tmp, present = _good_backup(st, work, PUB)
+    if not b:
+        lines.append("No good backup was found: no weekly backup rebuilt whole against its counts. Nothing was changed.")
+        return {"ok": False, "mode": "refused", "backup": "", "kept": "", "tabs": {}, "lines": lines}
+    lines.append(f"Newest good backup: {b['name']}, read back whole.")
+    if want and want != "all":
+        if want not in TABS:
+            lines.append(f"There is no tab named {want}. Nothing was changed.")
+            return {"ok": False, "mode": "refused", "backup": b["name"], "kept": "", "tabs": {}, "lines": lines}
+        targets = [want]
+    else:
+        targets = [t for t in present if t != "Backups"]
+        lines.append("Backups: left alone (it holds the addresses of the backups themselves).")
+        absent = [t for t in TABS if t not in present and t != "Backups"]
+        if absent: lines.append(f"{len(absent)} tab(s) are not in this backup (among them the private chat) and are left alone.")
+    if word and word != RESTORE_WORD:
+        lines.append(f"Refused: to write, the command needs the word {RESTORE_WORD} after --write. Nothing was changed.")
+        return {"ok": False, "mode": "refused", "backup": b["name"], "kept": "", "tabs": {}, "lines": lines}
+    writing = word == RESTORE_WORD; tabs = {}; missing = set(); cur_map = {}
+    for t in targets:
+        raw_rows = _rows_or_none(st, t)
+        if raw_rows is None: missing.add(t); raw_rows = []
+        cur_map[t] = raw_rows; cur = len(raw_rows)
+        if t == "Backups":
+            tabs[t] = {"now": cur, "backup": len(tmp.rows(t)), "action": "refused: the Backups tab is never restored"}
+        elif t not in present:
+            tabs[t] = {"now": cur, "backup": 0, "action": "refused: not in the backup"}
+        else:
+            bak = len(tmp.rows(t))
+            over = list(over_living).count(t) >= 2
+            if cur and t in RESTORE_NEVER: tabs[t] = {"now": cur, "backup": bak, "action": f"refused: this tab is never restored over its rows ({cur} rows)"}
+            elif cur and not over: tabs[t] = {"now": cur, "backup": bak, "action": f"refused: this tab is alive ({cur} rows)"}
+            else: tabs[t] = {"now": cur, "backup": bak, "action": "would restore" if not writing else "restore"}
+        x = tabs[t]; miss_note = " (tab is missing)" if t in missing else ""
+        lines.append(f"{t}: now {x['now']} row(s){miss_note}, backup {x['backup']} row(s) - {x['action']}.")
+    allowed = [t for t in targets if tabs[t]["action"] in ("would restore", "restore")]
+    if not writing:
+        lines.append("Dry run: nothing was written. To write, run it again with --write " + RESTORE_WORD + ".")
+        return {"ok": len(allowed) == len(targets) and bool(targets), "mode": "dry run", "backup": b["name"], "kept": "", "tabs": tabs, "lines": lines}
+    if not allowed:
+        lines.append("Nothing was written: every tab asked for was refused above.")
+        return {"ok": False, "mode": "refused", "backup": b["name"], "kept": "", "tabs": tabs, "lines": lines}
+    kept_name = ""
+    damaged = {t: cur_map[t] for t in allowed if cur_map[t]}
+    if damaged:
+        kept_name = f"damaged_{want if want and want != 'all' else 'Sheet'}_{now:%Y%m%d_%H%M%S}.zip"
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+            for t, rows_d in damaged.items():
+                s = io.StringIO(); w = csv.DictWriter(s, fieldnames=list(TABS[t]), extrasaction="ignore"); w.writeheader()
+                for r in rows_d: w.writerow({k: r.get(k, "") for k in TABS[t]})
+                z.writestr(f"{t}.csv", s.getvalue())
+        raw = buf.getvalue(); sha = hashlib.sha256(raw).hexdigest(); path = os.path.join(work, kept_name); back = os.path.join(work, "verify_" + kept_name)
+        try:
+            open(path, "wb").write(raw); fid, _url = PUB.drive_upload(path, kept_name, public=False); PUB.drive_download(fid, back)
+            if hashlib.sha256(open(back, "rb").read()).hexdigest() != sha:
+                lines.append(f"Refused: the kept copy of the damaged tab ({kept_name}) did not come back whole from Drive, so nothing was written.")
+                return {"ok": False, "mode": "refused", "backup": b["name"], "kept": "", "tabs": tabs, "lines": lines}
+        finally:
+            for p in (path, back):
+                if os.path.exists(p): os.remove(p)
+        lines.append(f"The damaged tab(s) as they stand now are kept in Drive as {kept_name} first; nothing is deleted.")
+    if any(t in missing for t in allowed):
+        if hasattr(st, "fit_tabs"): st.fit_tabs()
+        else: st.ensure_tabs()
+    ok = True; restored = []
+    for t in allowed:
+        bak_rows = tmp.rows(t); st.replace(t, bak_rows)
+        if _restore_norm(t, st.rows(t)) == _restore_norm(t, bak_rows):
+            tabs[t]["action"] = "restored and read back equal"; restored.append(t)
+            lines.append(f"{t}: restored from the backup and read back equal.")
+        else:
+            ok = False; tabs[t]["action"] = "written but read back DIFFERENT"; lines.append(f"{t}: written, but what was read back is DIFFERENT - see the kept copy {kept_name or '(none)'} in Drive.")
+            log(f"restore: {t} read back different after writing", "WARN")
+    if restored:
+        try:
+            from whatifs import notify as NT
+            what = ", ".join(sorted(restored)); day_w = _day_word(b.get("ts") or "")
+            line = f"Your Sheet lost the page {what}. It is back from {day_w}'s copy ({b['name']}); what was written after that is missing."
+            NT.mail("backup_bad", line, f"<p>{line}</p>", buttons=(), dedupe_key=f"tab_restored|{b['name']}|{what}")
+        except Exception as e:
+            log(f"restore notice was not sent: {scrub(e)[:120]}", "WARN")
+    lines.append("Written and read back." if ok else "Written, but at least one tab did not read back equal (see above).")
+    return {"ok": ok and len(allowed) == len(targets), "mode": "written", "backup": b["name"], "kept": kept_name, "tabs": tabs, "lines": lines}
+
+MONEY_TABS = ("Cost_Log",)
+LOST_CONFIRM_MIN = 30
+RESTORE_LOCK_H = 2
+
+def _day_word(ts):
+    t = parse_iso(str(ts or ""))
+    return t.strftime("%A") if t else "the newest backup"
+
+def _merge_kept_rows(tab, bak_rows, cur_rows):
+    """Backup rows first, then any present rows written since recreation that are not already in the backup."""
+    cols = list(TABS[tab])
+    key = lambda r: tuple("" if r.get(c) is None else str(r.get(c)) for c in cols)
+    seen_r = {key(r) for r in bak_rows}
+    out = [dict(r) for r in bak_rows]
+    added = 0
+    for r in cur_rows:
+        k = key(r)
+        if k not in seen_r:
+            seen_r.add(k); out.append(dict(r)); added += 1
+    return out, added
+
+def seller_bills_inr(now=None):
+    """Best readable fal spend in INR for THIS month (subtracting earlier months on record), or None when fal cannot be read."""
+    try:
+        from whatifs import scout as SC, governor as G
+        if not G.fund_told("FAL_FUNDED_USD"): return None
+        theirs = SC.fal_balance()
+        if theirs is None: return None
+        now = now or now_utc(); mk = now.strftime("%Y-%m")
+        usd_inr = S("USD_INR", float) or 117.0
+        lifetime_usd = max(0.0, S("FAL_FUNDED_USD", float) - float(theirs))
+        prior_usd = 0.0
+        for r in store().rows("Cost_Log"):
+            if r.get("basis") == "summary" or str(r.get("provider") or "").lower() != "fal": continue
+            ts = str(r.get("ts") or "")
+            if ts and ts[:7] < mk:
+                try: prior_usd += float(r.get("usd") or 0)
+                except (TypeError, ValueError): continue
+        return max(0.0, (lifetime_usd - prior_usd) * usd_inr)
+    except Exception:
+        return None
+
+def _cost_floor(bak_rows, bak_ts, now):
+    """Store the spend gap (month|gap) after restoring Cost_Log: estimated true spending = max(copy + usual*days, fal this month), gap = est - copy."""
+    mk = now.strftime("%Y-%m"); copy_spend = 0.0; days_seen = set()
+    for r in bak_rows:
+        if r.get("basis") == "summary" or not str(r.get("ts") or "").startswith(mk): continue
+        try: copy_spend += float(r.get("inr") or 0)
+        except (TypeError, ValueError): continue
+        days_seen.add(str(r.get("ts") or "")[:10])
+    from whatifs import governor as G
+    days_in_bak = max(1, len(days_seen)) if days_seen else 1
+    usual = (copy_spend / days_in_bak) if copy_spend > 0 else (G.cap_inr() / 30.0)
+    days_since = max(0.0, (now - bak_ts).total_seconds() / 86400.0) if bak_ts else 1.0
+    usual_est = copy_spend + usual * days_since
+    bills = seller_bills_inr(now)
+    if bills is not None:
+        est = max(usual_est, float(bills))
+        how = f"higher of usual pace (Rs {usual_est:.0f}) and fal's bill this month (Rs {float(bills):.0f})"
+    else:
+        est = usual_est
+        how = f"copy (Rs {copy_spend:.0f}) plus usual spend for {days_since:.1f} day(s) since backup (Rs {usual:.0f}/day)"
+    gap = max(0.0, est - copy_spend)
+    set_setting("SPEND_FLOOR", f"{mk}|{gap:.2f}")
+    return est, gap, how
+
+def _lost_tabs_batch(st, cands):
+    """Find missing or completely blank candidate tabs in 2 requests on a quiet day (sheet titles + batchGet row 1)."""
+    lost = {}
+    if hasattr(st, "_req") and hasattr(st, "API") and hasattr(st, "headers"):
+        meta = st._req("GET", st.API + st.id + "?fields=sheets.properties.title")
+        have = {s["properties"]["title"] for s in (meta or {}).get("sheets", [])}
+        present = [t for t in cands if t in have]
+        heads = st.headers(present) if present else {}
+        for t in cands:
+            if t not in have: lost[t] = "missing"
+            elif not heads.get(t):
+                # Only hits when row 1 is actually blank (0 calls on a quiet day): confirm data rows are gone too.
+                if hasattr(st, "_sheet_state"): st._sheet_state()["tabs"].pop(t, None)
+                raw = st._all(t, fresh=True)
+                if not raw or not any(raw): lost[t] = "empty"
+        return lost
+    d = getattr(st, "d", None)
+    if isinstance(d, dict):
+        for t in cands:
+            if t not in d or d[t] is None: lost[t] = "missing"
+    return lost
+
+def _manual_running(now):
+    t = parse_iso(S("RESTORE_RUNNING") or "")
+    return bool(t and (now - t).total_seconds() < RESTORE_LOCK_H * 3600)
+
+def _create_tab(st, tab):
+    """Recreate ONLY `tab` with its header row (never touching unrelated missing tabs such as RESTORE_NEVER)."""
+    if hasattr(st, "_req") and hasattr(st, "API"):
+        from whatifs.core import grid_columns
+        st._req("POST", st.API + st.id + ":batchUpdate", json={"requests": [{"addSheet": {"properties": {"title": tab, "gridProperties": {"columnCount": grid_columns(len(TABS[tab]))}}}}]})
+        st._req("PUT", st.API + st.id + f"/values/{tab}!A1?valueInputOption=RAW", json={"values": [list(TABS[tab])]})
+    elif hasattr(st, "fit_tabs"): st.fit_tabs()
+    else: st.ensure_tabs()
+
+def _parse_seen_entry(val):
+    s = str(val or "")
+    if s.startswith("recreated|"): return True, parse_iso(s[len("recreated|"):])
+    return False, parse_iso(s)
+
+def _lost_in_batch(st, cands):
+    """What the tick's one batch read already shows, at no request: a tab the Sheet no longer holds, or one that came with no row at all (read once more, fresh, before it counts)."""
+    mem = st._sheet_state(); lost = {t: "missing" for t in mem.get("missing") or () if t in cands}
+    for t in cands:
+        kept = mem["tabs"].get(t)
+        if kept is not None and not any(kept[1]):
+            mem["tabs"].pop(t, None)
+            if not any(st._all(t, fresh=True) or []): lost[t] = "empty"
+    return lost
+
+def auto_restore(now=None, st=None, quick=False):
+    """Daily tick check: a tab wholly missing or completely blank (header + all rows gone), seen twice in a row >= 30 min apart,
+    or noted by ensure_tabs/fit_tabs when it had to recreate it, is brought back from the newest good weekly backup (once a day
+    at most; never fewer rows, never RESTORE_NEVER except MONEY_TABS, never during a manual restore). Present rows written since are kept.
+    quick (every tick): a quiet tick asks Google nothing for this - only its own batch read is looked at; every page is asked for once one is under watch, and by the daily learning run."""
+    now = now or now_utc(); st = st or store()
+    if _manual_running(now): return {"restored": [], "skipped": "manual restore running"}
+    try: seen = json.loads(S("TAB_LOST_SEEN") or "{}")
+    except (TypeError, ValueError): seen = {}
+    if not isinstance(seen, dict): seen = {}
+    today = now.strftime("%Y-%m-%d")
+    if seen.get("last_day") == today: return {"restored": [], "skipped": "already restored today"}
+    cands = [t for t in TABS if t not in ("WA_Chat", "Backups") and t not in BACKUP_LEFT_OUT and (t not in RESTORE_NEVER or t in MONEY_TABS)]
+    watched = any(t != "last_day" for t in seen)
+    lost_now = _lost_in_batch(st, cands) if quick and not watched and hasattr(st, "_sheet_state") and hasattr(st, "_req") else _lost_tabs_batch(st, cands)
+    seen_before = dict(seen); due = []; recreated_due = set()
+    for t in list(seen.keys()):
+        if t == "last_day" or t not in cands: continue
+        is_rec, _first = _parse_seen_entry(seen.get(t))
+        if t not in lost_now and not is_rec: seen.pop(t, None)
+    for t, _why in sorted(lost_now.items()):
+        is_rec, first = _parse_seen_entry(seen.get(t))
+        if first is None: seen[t] = iso(now)
+        elif (now - first).total_seconds() >= LOST_CONFIRM_MIN * 60:
+            due.append(t)
+            if is_rec: recreated_due.add(t)
+    for t in sorted(k for k in seen if k in cands and k not in due):
+        is_rec, first = _parse_seen_entry(seen.get(t))
+        if is_rec and first and (now - first).total_seconds() >= LOST_CONFIRM_MIN * 60:
+            due.append(t); recreated_due.add(t)
+    due = sorted(set(due))
+    if not due:
+        if seen != seen_before: set_setting("TAB_LOST_SEEN", json.dumps(seen, separators=(",", ":")))
+        return {"restored": [], "waiting": sorted(set(lost_now) | recreated_due)}
+    from whatifs import publish as PUB, notify as NT
+    work = os.environ.get("WI_WORK", "work"); os.makedirs(work, exist_ok=True)
+    b, tmp, present = _good_backup(st, work, PUB)
+    if not b:
+        if seen != seen_before: set_setting("TAB_LOST_SEEN", json.dumps(seen, separators=(",", ":")))
+        return {"restored": [], "skipped": "no good backup"}
+    t = ""; dropped_new = False
+    for x in due:
+        bak_x = tmp.rows(x) if x in present else []
+        if x in recreated_due and (x not in present or not bak_x):
+            seen.pop(x, None); dropped_new = True; continue
+        if x in present and bak_x:
+            t = x; break
+    if not t:
+        if dropped_new or seen != seen_before: set_setting("TAB_LOST_SEEN", json.dumps(seen, separators=(",", ":")))
+        return {"restored": [], "skipped": "not in backup"}
+    bak_rows = tmp.rows(t)
+    cur_rows = [] if lost_now.get(t) == "missing" else (_fresh_rows(st, t) or [])
+    target_rows, n_kept = _merge_kept_rows(t, bak_rows, cur_rows)
+    if lost_now.get(t) == "missing": _create_tab(st, t)
+    st.replace(t, target_rows)
+    if _restore_norm(t, _fresh_rows(st, t)) != _restore_norm(t, target_rows):
+        log(f"auto_restore: {t} read back different after writing", "WARN")
+        return {"restored": [], "skipped": "readback mismatch"}
+    extra = ""
+    if t in MONEY_TABS:
+        from whatifs import core as C; C.refresh_spend()
+        est, gap, how = _cost_floor(bak_rows, parse_iso(b.get("ts") or ""), now)
+        extra = f" This month's spending counts an extra Rs {gap:.0f} so the monthly stop stays honest (estimated Rs {est:.0f}: {how})."
+    kept_note = f" {n_kept} row(s) written since then were kept." if n_kept else ""
+    seen.pop(t, None); seen["last_day"] = today
+    set_setting("TAB_LOST_SEEN", json.dumps(seen, separators=(",", ":")))
+    try:
+        day_w = _day_word(b.get("ts") or "")
+        line = f"Your Sheet lost the page {t}. It is back from {day_w}'s copy ({b['name']}); what was written after that is missing.{kept_note}{extra}"
+        NT.mail("backup_bad", line, f"<p>{line}</p>", buttons=(), dedupe_key=f"tab_restored|{b['name']}|{t}")
+    except Exception as e:
+        log(f"auto_restore notice was not sent: {scrub(e)[:120]}", "WARN")
+    return {"restored": [t], "backup": b["name"]}
+
+_MONEY_CELLS = ("BUDGET_CEILING_INR", "BUDGET_FLOOR_INR", "RUNWAY_CAP_INR", "REVENUE_SHARE", "GROWTH_REVENUE_SHARE", "MONTH_CAP_OVERRIDES")      # what governor.cap_inr reads
+
+def _kept_after(st, since, rows):
+    """What the copy does not know: (the restored Settings rows, whether they are paused because of a row written after the copy).
+    The newest later row that says paused or resumed decides PAUSED; a money cell a later decision LOWERED keeps the lower figure, never a higher one."""
+    from whatifs import core as C
+    cells = {r.get("key"): str(r.get("value") or "") for r in rows}; new = {}
+    after = lambda tab: sorted((r for r in (_rows_or_none(st, tab) or []) if str(r.get("ts") or "") > since), key=lambda r: str(r.get("ts")))
+    dec = after("Decisions"); said = []
+    for r in after("Run_Log"):
+        m = str(r.get("message") or "")
+        if m.startswith(("paused - nothing to do", "paused by the owner")): said.append((str(r["ts"]), True))
+        elif m.startswith("resumed by the owner"): said.append((str(r["ts"]), False))
+    said += [(str(r["ts"]), str(r.get("new")).upper() == "TRUE") for r in dec if r.get("key") == "PAUSED"]
+    stopped = bool(said) and sorted(said, key=lambda x: x[0])[-1][1]
+    if stopped and cells.get("PAUSED", "").upper() != "TRUE": new["PAUSED"] = "TRUE"
+    last = {r.get("key"): str(r.get("new") or "").strip() for r in dec if r.get("key") in _MONEY_CELLS}
+    def figure(x):
+        try: return float(x)
+        except (TypeError, ValueError): return None
+    for k, v in last.items():
+        old = cells.get(k) or str(C.DEFAULTS[k][0])
+        if k == "MONTH_CAP_OVERRIDES":
+            months = lambda t: {a.strip(): b.strip() for a, _, b in (e.partition("=") for e in C.month_entries(t))}
+            had = months(old); low = {m: x for m, x in months(v).items() if figure(x) is not None and (figure(had.get(m)) is None or figure(x) < figure(had[m]))}
+            if low: new[k] = ", ".join(f"{m}={x}" for m, x in {**had, **low}.items())
+        elif figure(v) is not None and figure(old) is not None and figure(v) < figure(old): new[k] = v
+    if not new: return rows, False
+    out = [dict(r, value=new.pop(r.get("key"))) if r.get("key") in new else r for r in rows]
+    return out + [{"key": k, "value": v, "note": ""} for k, v in new.items()], stopped
+
+def guard_settings(st=None, now=None, wait_s=60):
+    """Stop every job if Settings is missing or has no rows. Look twice (wait_s seconds apart); restore from the newest good
+    backup if still lost and tell the owner once in plain mail. If no good backup can restore it, stop with RuntimeError."""
+    import time as _t
+    from whatifs import core as C, notify as NT, publish as PUB
+    now = now or now_utc(); st = st or store()
+    cur = _rows_or_none(st, "Settings")
+    if cur: return {"ok": True, "state": "ok", "restored": False}
+    state = "missing" if cur is None else "empty"
+    if wait_s > 0: _t.sleep(wait_s)
+    cur2 = _rows_or_none(st, "Settings")
+    if cur2:
+        C._settings_cache = None
+        return {"ok": True, "state": "healed", "restored": False}
+    state = "missing" if cur2 is None else "empty"
+    work = os.environ.get("WI_WORK", "work"); os.makedirs(work, exist_ok=True)
+    b, tmp, present = _good_backup(st, work, PUB)
+    bak_rows = tmp.rows("Settings") if (b and "Settings" in present) else []
+    if not b or not bak_rows:
+        line = "Your Sheet lost the page Settings and no good backup could bring it back. Work is stopped so nothing is made, bought, or posted."
+        try: NT.out_of_band("settings_lost", line)
+        except Exception as e: log(f"settings_lost alert failed: {scrub(e)[:120]}", "WARN")
+        raise RuntimeError(line)
+    if state == "missing": _create_tab(st, "Settings")
+    st.replace("Settings", bak_rows)
+    if _restore_norm("Settings", _fresh_rows(st, "Settings")) != _restore_norm("Settings", bak_rows):
+        line = "Your Sheet lost the page Settings and restoring it did not read back equal. Work is stopped so nothing is made, bought, or posted."
+        try: NT.out_of_band("settings_lost", line)
+        except Exception: pass
+        raise RuntimeError(line)
+    kept, stopped = _kept_after(st, str(b.get("ts") or ""), bak_rows)
+    if kept is not bak_rows:
+        st.replace("Settings", kept)
+        if _restore_norm("Settings", _fresh_rows(st, "Settings")) != _restore_norm("Settings", kept):
+            line = "Your Sheet lost the page Settings and restoring it did not read back equal. Work is stopped so nothing is made, bought, or posted."
+            try: NT.out_of_band("settings_lost", line)
+            except Exception: pass
+            raise RuntimeError(line)
+    C._settings_cache = None
+    day_w = _day_word(b.get("ts") or "")
+    line = f"Your Sheet lost the page Settings. Work paused before making, buying, or posting anything. It is back from {day_w}'s copy ({b['name']}); any setting changed after that is missing. " + ("It stays paused as you left it." if stopped else "Work goes on now.")
+    try: NT.mail("backup_bad", line, f"<p>{line}</p>", buttons=(), dedupe_key=f"tab_restored|{b['name']}|Settings")
+    except Exception as e: log(f"settings restore notice was not sent: {scrub(e)[:120]}", "WARN")
+    return {"ok": True, "state": state, "restored": True, "backup": b["name"]}
+
+# The tabs archive_tabs cuts, with how many leading old rows at least before it acts. The three added 27 Dec 2026 are
+# cut only where every reader looks back a bounded way (see _lead_count): Cache_Stats (this month), Scoreboard (the
+# newest reading and one at least 28 days older), Org_Audit (this month), Jury_Log and Brain_Log (no production
+# reader), and Backups (only rows already marked deleted).
+ARCHIVE_MIN = {"Run_Log": 500, "Cost_Log": 200, "Orders_Out": 200, "Cache_Stats": 200, "Scoreboard": 100, "Org_Audit": 200, "Jury_Log": 100, "Brain_Log": 20, "Backups": 10}
+_TIME_COL = {"Cache_Stats": "updated"}      # the other archived tabs carry their moment in ts; Scoreboard's is its date
+
+def _row_time(tab, r):
+    """The moment a row was written, by the tab's own time column; Scoreboard's date is a day, not a moment. None when unreadable."""
+    if tab == "Scoreboard":
+        try: return dt.datetime.combine(dt.date.fromisoformat(str(r.get("date") or "")), dt.time(), tzinfo=dt.timezone.utc)
+        except ValueError: return None
+    return parse_iso(r.get(_TIME_COL.get(tab, "ts")))
+
+def _fresh_rows(st, tab):
+    if hasattr(st, "_sheet_state"): st._sheet_state()["tabs"].pop(tab, None)
+    return st.rows(tab)
+
+def _lead_count(tab, rows, cut, cur_month):
+    from whatifs import core
+    n = 0
+    score_newest = None
+    if tab == "Scoreboard":      # the pace reads the newest row and the newest at least 28 days older (scoreboard.sub_pace): never cut within 60 days of the newest
+        for r in reversed(rows):
+            score_newest = _row_time(tab, r)
+            if score_newest: break
+    for r in rows:
+        if not any(str(v or "").strip() for v in r.values()):
+            n += 1; continue
+        t = _row_time(tab, r)
+        if not t: break
+        if tab == "Run_Log":
+            if t >= cut: break
+        elif tab == "Orders_Out":
+            if t >= cut or str(r.get("state") or "").strip() in ("out", "held"): break
+        elif tab == "Backups":
+            if t >= cut or str(r.get("file") or "").strip() != "deleted": break
+        elif tab == "Scoreboard":
+            if t >= cut or (score_newest and t > score_newest - dt.timedelta(days=60)): break
+        elif tab == "Cost_Log":
+            mk = core.month_key(r.get("ts", ""))
+            basis = str(r.get("basis") or "").strip()
+            if not mk or mk >= cur_month: break
+            if basis != "archive" and t >= cut: break
+            inr_v = core.rupees(core.plain_money(r.get("inr"))) if "inr" in r else None
+            if inr_v is None or (basis == "summary" and inr_v != 0): break
+            u_raw = str(r.get("usd") if r.get("usd") is not None else "").strip()
+            if u_raw and core.rupees(core.plain_money(u_raw)) is None: break
+        elif t >= cut: break      # the tabs added 27 Dec 2026: age alone (their readers look back at most a month, or not at all)
+        n += 1
+    if tab == "Cost_Log" and n:
+        tail_cids = {str(r.get("cid") or "").strip() for r in rows[n:] if str(r.get("cid") or "").strip()}
+        if tail_cids:
+            for i in range(n):
+                if str(rows[i].get("cid") or "").strip() in tail_cids:
+                    n = i; break
+    return n
+
+def _cost_summaries(lead):
+    from decimal import Decimal
+    from whatifs import core
+    seen, at, groups, prov_first = set(), core.booked_rate(), {}, {}
+    for r in lead:
+        if not any(str(v or "").strip() for v in r.values()): continue
+        ts = str(r.get("ts") or ""); p = str(r.get("provider") or "")
+        if p and ts: prov_first[p] = min(prov_first[p], ts) if p in prov_first else ts
+        cid = str(r.get("cid") or "").strip()
+        if cid:
+            if cid in seen: continue
+            seen.add(cid)
+        if str(r.get("basis") or "").strip() == "summary": continue
+        mk = core.month_key(ts); item = str(r.get("item") or "")
+        inr_d = Decimal(str(core.rupees(core.plain_money(r.get("inr")))))
+        usd_d = Decimal(str(core.row_usd(r, at)))
+        k = (mk, p, item)
+        if k in groups:
+            g_ts, g_inr, g_usd = groups[k]
+            groups[k] = (min(g_ts, ts) if ts else g_ts, g_inr + inr_d, g_usd + usd_d)
+        else:
+            groups[k] = (ts, inr_d, usd_d)
+    for p, fts in prov_first.items():
+        pkeys = [k for k in groups if k[1] == p and k[0] == fts[:7]]
+        if pkeys and min(groups[k][0] for k in pkeys) > fts:
+            k0 = min(pkeys, key=lambda k: groups[k][0])
+            groups[k0] = (fts, groups[k0][1], groups[k0][2])
+    out = []
+    for (mk, p, item), (min_ts, inr_d, usd_d) in sorted(groups.items(), key=lambda x: (x[0][0], x[1][0], x[0][1], x[0][2])):
+        usd_s = f"{usd_d:.8f}".rstrip("0").rstrip(".") or "0"
+        cid = "arch_" + hashlib.sha256(f"{mk}|{p}|{item}|{min_ts}|{inr_d:.2f}|{usd_s}".encode()).hexdigest()[:12]
+        out.append({"ts": min_ts, "episode_id": f"archive:{mk}", "item": item, "provider": p,
+                    "units": 0, "inr": f"{inr_d:.2f}", "basis": "archive", "cid": cid, "usd": usd_s})
+    return out
+
+def archive_tabs(now=None, keep_days=95):
+    """Archive leading old rows of the ARCHIVE_MIN tabs to private Drive, verify count+SHA-256, re-read fresh, and cut_top atomically."""
+    from whatifs import core, publish as PUB
+    now = now or now_utc(); cut = now - dt.timedelta(days=keep_days); cur_month = now.strftime("%Y-%m")
+    st = store(); work = os.environ.get("WI_WORK", "work"); os.makedirs(work, exist_ok=True); done = {}
+    for tab, min_cut in ARCHIVE_MIN.items():
+        path = back = ""
+        try:
+            all_rows = _fresh_rows(st, tab)
+            n = _lead_count(tab, all_rows, cut, cur_month)
+            lead = all_rows[:n]
+            summary = _cost_summaries(lead) if tab == "Cost_Log" and n else []
+            if n - len(summary) < min_cut: continue
+            cols = list(TABS[tab]); buf = io.BytesIO()
+            with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+                s = io.StringIO(); w = csv.DictWriter(s, fieldnames=cols, extrasaction="ignore")
+                w.writeheader()
+                for r in lead: w.writerow({k: r.get(k, "") for k in cols})
+                z.writestr(f"{tab}.csv", s.getvalue())
+            raw = buf.getvalue(); sha = hashlib.sha256(raw).hexdigest()
+            name = f"archive_{tab}_{now:%Y%m%d}_{sha[:8]}.zip"
+            path = os.path.join(work, name); back = os.path.join(work, "verify_" + name)
+            open(path, "wb").write(raw)
+            fid, _url = PUB.drive_upload(path, name, public=False)
+            PUB.drive_download(fid, back)
+            got_raw = open(back, "rb").read()
+            if hashlib.sha256(got_raw).hexdigest() != sha:
+                log(f"archive {tab}: read-back checksum mismatch; nothing cut", "WARN"); continue
+            with zipfile.ZipFile(io.BytesIO(got_raw)) as z:
+                got_n = sum(1 for _ in csv.DictReader(io.StringIO(z.read(f"{tab}.csv").decode("utf-8"), newline="")))
+            if got_n != n:
+                log(f"archive {tab}: read-back row count {got_n} != {n}; nothing cut", "WARN"); continue
+            fresh = _fresh_rows(st, tab)
+            if len(fresh) < n or fresh[:n] != lead:
+                log(f"archive {tab}: leading {n} row(s) changed before cut; nothing cut", "WARN"); continue
+            st.cut_top(tab, n, summary)
+            if tab == "Cost_Log": core.refresh_spend()
+            done[tab] = n - len(summary)
+            log(f"archived {tab}: {n} row(s) -> {len(summary)} summary ({name}, file={fid}, sha256={sha[:12]})")
+        except Exception as e:
+            log(f"archive {tab} skipped: {scrub(e)[:120]}", "WARN")
+        finally:
+            for p in (path, back):
+                if p and os.path.exists(p): os.remove(p)
+    return done
 
 # ------------------------------------------------------------------ Ends that nobody sees (the open rows, row 13, 23 Dec 2026)
 SHEET_MOST, SHEET_WARN = 20_000_000, 8_000_000      # Google's own limit for one Sheet: 20 million cells or 100 MB, whichever comes first (support.google.com/drive/answer/37603, read 22 Dec 2026); 8 million cells of our words are near the 100 MB
@@ -394,7 +961,12 @@ def last_runs():
 def expiring():
     out = []
     for r in store().rows("Expiry_Calendar"):
-        if r.get("expires") and not renewed(r) and not retired(r.get("item")): out.append({"name": r.get("item"), "date": r.get("expires")})      # FACE2 F6: a key he marked renewed is not "next to end"; item 630 (TOOLS I3): nor a retired plan row
+        key = row_key(r.get("item"))
+        if key in MK.ITEMS:
+            if r.get("expires"):
+                out.append({"name": MK.NAMES[key], "date": r["expires"], "renew": MK.instructions(key)})
+            continue
+        if r.get("expires") and not renewed(r) and not retired(r.get("item")): out.append({"name": r.get("item"), "date": r.get("expires"), **({"renew": w, "plain": True} if (w := plain_words(r)) else {})})      # FACE2 F6: a key he marked renewed is not "next to end"; item 630 (TOOLS I3): nor a retired plan row
     return sorted(out, key=lambda x: x["date"])[:6]
 
 def register():

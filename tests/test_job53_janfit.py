@@ -46,3 +46,10 @@ def test_no_money_cell_moves(push):
     D = core.DEFAULTS
     assert (D["PUSH_WEEK_SHORTS"][0], D["PUSH_MONTH_SHORTS"][0], D["SHORTS_PER_MONTH"][0]) == ('{"2027-01": 6}', '{"2026-12": 18}', "12")
     assert (D["BUDGET_FLOOR_INR"][0], D["BUDGET_CEILING_INR"][0], D["MONTH_RESERVE_INR"][0]) == ("6370", "6370", "300")
+
+
+@pytest.fixture(autouse=True)
+def push_months(monkeypatch):
+    """26 Dec 2026 (ruling 28): the push's money and counts end with December (push.LAST_MONTH). These tests hold the push's own working for the months they were written with, so that last month is set far off."""
+    from whatifs import push
+    monkeypatch.setattr(push, "LAST_MONTH", "9999-12")
