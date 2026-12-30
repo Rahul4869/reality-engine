@@ -5,6 +5,7 @@ import re
 
 import pytest
 
+from whatifs import direction as DIR
 from whatifs import comicwrite as CW
 from whatifs import comicidea as CI
 from tests.test_powerlaw_27dec import PowerWriter
@@ -23,11 +24,11 @@ MEASURED on five winning films (265,000 to 1.5 million views): the seconds viewe
 10. THE LAST FOE IS TRULY STRONGER. It takes the power. The lowest point: everything he won bows to the other. No rescue from outside, no new power.
 11. THE WAY OUT stood before our eyes from the first minute and comes out of the title.
 12. LAST PICTURE: small, warm, a grin; it turns the title round.
-13. NO SCENE UNDER PULSE 7 for a tired viewer at night who has seen every great fight. A quiet scene lasts at most 8 seconds and stands right after the highest point.
+13. NO SCENE UNDER PULSE 7 for a viewer who has seen every great fight. A quiet scene lasts at most 8 seconds and stands right after the highest point.
 14. OUR OWN: no figure, name, blow or picture of a known film, anime or comic."""
 
 TEST_VIEWER = ("You are twenty-four. You have seen the greatest fights ever drawn, twice, and dream of being the strongest there is. "
-               "It is half past midnight, you had a rotten day, your thumb is on the next film. "
+               "You clicked this film because of its title, and a hundred others wait one tap away. "      # RULES 16 and 40: the reader is the audience that clicks such films
                "Two kinds of film lose you at once: small everyday tricks with a superpower, and pretty nonsense in which nobody is beaten.")
 
 KINDS = ("awe", "joy", "dread", "love", "pride", "wonder", "fury", "warmth")
@@ -109,7 +110,7 @@ def test_a_love_topics_order_carries_its_own_promise_and_no_cosmic_words_of_the_
         assert cosmic not in order, cosmic
     assert [c["role"] for c in w.by_step("promise")] == ["story_writer"]
     pick = w.by_step("promise_pick")[0]
-    assert pick["role"] == "gem_pro" and pick["system"].startswith(CW.PICK_VIEWER + "\nThe title: " + LOVE_IDEA["title"]) and "strongest" not in pick["system"] + pick["prompt"]      # a love topic is not judged by the fighter
+    assert pick["role"] == "gem_pro" and pick["system"].startswith(DIR.head(CW.PICK_VIEWER + "\nThe title: " + LOVE_IDEA["title"])) and "strongest" not in pick["system"] + pick["prompt"]      # a love topic is not judged by the fighter
 
 
 def test_a_moment_without_a_foe_is_thrown_out():
@@ -216,4 +217,4 @@ def test_a_short_topic_with_a_promise_carries_it_in_its_writers_system(monkeypat
 def test_a_power_films_moments_are_judged_by_the_test_viewer(tmp_path):
     w = PromiseWriter(replies=[promise_reply()])
     run_with(tmp_path, w, dict(LOVE_IDEA, power=True))
-    assert w.by_step("promise_pick")[0]["system"].startswith(TEST_VIEWER)
+    assert w.by_step("promise_pick")[0]["system"].startswith(DIR.head(TEST_VIEWER))

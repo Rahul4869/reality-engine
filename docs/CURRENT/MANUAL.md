@@ -19,7 +19,7 @@ A pipeline that plans, writes, voices, films, checks and posts videos for one ch
 Run each as `python -m whatifs.cli <command>` in the package folder. Each ends on one line you can trust.
 
 - `cli demo` - makes one long video and one Short with no key, offline, into a folder named demo; last line -> DEMO: GREEN
-- `cli rehearsal` - runs the whole path in test mode; last line -> REHEARSAL: GREEN
+- `cli rehearsal` - runs the whole path in test mode; set `WI_FAKE=1` first or it stops; last line -> REHEARSAL: GREEN
 - `cli firstrun` - reads your Sheet and says what is still missing; last line -> FIRST RUN: GREEN
 - `cli setup --ask` - asks the settings you must give, one by one (or reads a file with --answers), then prepares the Sheet; last line -> SETUP ASK: GREEN
 - `cli tick` - one turn of the clock; the schedule runs it for you
@@ -30,7 +30,7 @@ Two more checks live in `tools/`: `tools/guide_check.py` reads a guide and names
 
 ## Settings
 
-The tab `Settings` is the one place you change behaviour: one cell a switch, each with a note. Code writes some cells itself; the note says so. The three you give at the start are `CHANNEL_NAME`, `OPERATOR_EMAIL` and `BUDGET_CEILING_INR`. `PAUSED` set to TRUE stops everything. Change one cell at a time and read its note first.
+The tab `Settings` is the one place you change behaviour: one cell a switch, each with a note. Code writes some cells itself; the note says so. The three you give at the start are `CHANNEL_NAME`, `OPERATOR_EMAIL` and `BUDGET_CEILING_INR`. `PAUSED` set to TRUE: a pause holds every film that is not public yet (one you uploaded or dated yourself is left alone); a few jobs you start by hand still run. Change one cell at a time and read its note first.
 
 ## Money
 
@@ -38,6 +38,7 @@ The tab `Settings` is the one place you change behaviour: one cell a switch, eac
 
 ## When something is red
 
+- Nothing comes, or you cannot tell what is wrong: `docs/CURRENT/START_HERE.md`. The owner, without code: `docs/CURRENT/OWNER_HELP.md`.
 - Read the first red line, never the last.
 - Run `cli firstrun`; it names the first red row.
 - The Actions page of your repository keeps every run's log.

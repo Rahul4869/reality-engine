@@ -38,7 +38,7 @@ def usable(mid, today=None):
 # JOB 19 (1): A PROVIDER'S MONEY RUNS OUT. A refusal of the ACCOUNT - no money left, or a key it will not take - is never the model's fault: it is never
 # counted against the model, never a step down the ladder, and an empty balance is ONE "recharge" card per provider (switch ACCOUNT_FAULT_ON).
 _MONEY_WORDS = ("credit balance", "exhausted balance", "insufficient balance", "insufficient credit", "insufficient funds", "top up your balance",
-                "payment required", "out of credit", "balance is too low", "balance too low")
+                "payment required", "out of credit", "balance is too low", "balance too low", "balance or quota")
 _KEY_WORDS = ("invalid api key", "invalid x-api-key", "api key not valid", "authentication_error", "unauthorized", "permission_denied")
 _EFFECT = {"fal": "New pictures and clips cannot be bought until it is topped up.",
            "claude": "No new story is written until it is topped up; the stories that lie ready are filmed, and what Claude checks goes to Google's models.",
@@ -46,7 +46,10 @@ _EFFECT = {"fal": "New pictures and clips cannot be bought until it is topped up
 
 def effect(provider):
     """What an empty balance of this seller means for his films."""
-    if provider == "claude" and S("STORY_STANDIN"): return "Google's model writes the stories until it is topped up; the stories that lie ready are filmed first, and what Claude checks goes to Google's models."
+    if provider == "claude" and str(S("STORY_STANDIN") or "").strip() in ("gem_pro", "gem_flash"):
+        from whatifs import governor as G, storyshort as STY
+        if STY.on() and G.production_room_inr() > 150 and STY.ready_n() < STY.STOCK_LEAST:
+            return "Google's model writes the stories of the Shorts until it is topped up (long films wait); the stories that lie ready are filmed first, and what Claude checks goes to Google's models."
     return _EFFECT.get(provider, "")
 
 def account_fault(err):
