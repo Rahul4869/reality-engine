@@ -16,7 +16,7 @@ def _quiet(setting, used):
 @pytest.fixture
 def went(monkeypatch, setting):
     from whatifs import publish as PUB
-    setting("TWO_SCREENS_ON", "TRUE"); setting("REPO_VISIBILITY", "private"); monkeypatch.setattr(PUB, "email", lambda subj, html, kind="essential": True)
+    monkeypatch.setattr(MT, "_VIS", []); setting("TWO_SCREENS_ON", "TRUE"); setting("REPO_VISIBILITY", "private"); monkeypatch.setattr(PUB, "email", lambda subj, html, kind="essential": True)
     got = []; monkeypatch.setattr(BLD, "dispatch", lambda wf, inputs, ref="main": got.append((wf, inputs)) or True); return got
 
 def test_the_shipped_limit_is_still_the_included_twelve():

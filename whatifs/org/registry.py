@@ -137,6 +137,7 @@ CHECK_OWNER = {
     "short_look": "D13", "look_bar": "D13",                                                                                                            # v12 DRAWN-b: the look bar for a Short
     "compilation_new": "D9", "compilation_shape": "D9", "compilation_words": "D9",                                                                              # v12 F301: the month's compilation - RUL-GJ J6-1 / RUL-GJ2 J7-2: D9, whose wraps hold whatifs/spinoff.py, the maker of the compilation and of its judged words
     "drawn_plan": "D6", "drawn_shown": "D6",                                                                                        # v12 DRAWN: the drawn scenes on the shot list and on the finished file
+    "long_cold": "D10",                                                                                        # JOB K15: the drawn long films' cold start (the learning core's door reading)
 }
 
 RESTS = ("D2", "D3", "C")      # STAGE 1b row 13: the weekly research, the Board that judges it and the Council that decides on it change the old road's films alone. D2's free daily look and its watch on the platforms' rules go on

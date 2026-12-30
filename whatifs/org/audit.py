@@ -1,7 +1,7 @@
 """The independent auditor, department A (V4c step 13): once a month a model that is not the CEO's reads facts only and points at most five things out; it changes nothing. See docs/CURRENT/SYSTEM.md."""
 # v12 V4c step 13 (owner's item 151 (5); item 158 (2)): the auditor reads FACTS only (numbers from closed tabs - never a `why`, a memo's body or a brief). It owns no lever,
 # sends no ticket and imports neither the Execution Engine nor a settings writer. Each kept finding is a `Decisions` row (rule AUDIT, state watch) that the CEO must fix or
-# reject in writing within 7 days (step 10); only a P0 reaches the owner. Switch: AUDITOR_ON.
+# reject in writing within 7 days (step 10); only a P0 reaches the owner. Switch: AUDITOR_ON, or its day AUDITOR_FROM.
 from __future__ import annotations
 import datetime as dt, hashlib, json, re
 from whatifs import core
@@ -15,6 +15,7 @@ FACT_TABS = {
     "Feature_Ledger": ("feature", "status"),
     "Release_Sheet": ("id", "platform", "kind", "state", "receipts", "tries"),
     "Features": ("week", "class", "source_date", "action"),      # CR-2C (R13.4): the feature watch's newest dated notes
+    "Plan_Facts": ("day", "pair", "plan", "fact", "done"),       # 26 Dec 2026: what the daily check of plan and facts did
 }
 DECISION_COLS = ("key", "old", "new", "state", "effect_before", "effect_after", "observed", "scored")      # K1
 MAX_FINDINGS = 5
@@ -33,9 +34,13 @@ def facts(now=None, st=None):
     from whatifs.org import strategy as STR, finance as FIN
     st = st or store(); now = now or now_utc(); mk = _month(now); out = {"month": mk}
     out["Analytics"] = [_pick(r, FACT_TABS["Analytics"]) for r in st.rows("Analytics")[-12:]]
-    spend = {}
+    spend, seen = {}, set()
     for r in st.rows("Cost_Log"):
         if str(r.get("basis") or "") == "summary": continue
+        cid = str(r.get("cid") or "").strip()
+        if cid:
+            if cid in seen: continue
+            seen.add(cid)
         try: k = (str(r.get("item") or ""), str(r.get("ts") or "")[:7]); spend[k] = spend.get(k, 0.0) + float(r.get("inr") or 0)
         except (TypeError, ValueError): pass
     try: out["hunt"] = FIN.hunt_scan(now, st)                                    # v12 V4c step 15: the savings hunt's numbers (role, item, rupees, direct calls, cache share), read only
@@ -59,6 +64,7 @@ def facts(now=None, st=None):
     rel = st.rows("Release_Sheet"); one = str(rel[-1].get("id") or "") if rel else ""      # ONE release end to end: the newest row's id, every platform and its receipts
     out["Release_Sheet"] = [_pick(r, FACT_TABS["Release_Sheet"]) for r in rel if one and str(r.get("id") or "") == one][:8]
     out["Features"] = [_pick(r, FACT_TABS["Features"]) for r in st.rows("Features") if r.get("source_date")][-5:]
+    out["Plan_Facts"] = [_pick(r, FACT_TABS["Plan_Facts"]) for r in st.rows("Plan_Facts")[-30:]]
     out["last_audit"] = [_pick(r, DECISION_COLS) for r in st.rows("Decisions") if r.get("rule") == "AUDIT"][-10:]      # the findings with C's answers (observed)
     return out
 
@@ -112,12 +118,16 @@ def _void(st, now, why):
     line = f"the audit was void: {why}; nothing was written, it is tried again on a later day of the month"
     _said(st, now, line); return {"ran": False, "void": True, "kept": 0, "line": line}
 
+def on(now=None):
+    """Is the auditor on: its switch, or its day has come (cell AUDITOR_FROM: from then on nobody reads the pipeline by hand any more). Rs 25 a call, inside the month's money."""
+    day = str(S("AUDITOR_FROM") or "").strip(); return S("AUDITOR_ON", bool) or bool(day) and iso(now or now_utc())[:10] >= day
+
 def run(now=None, st=None):
     """The monthly audit: once a calendar month and once more after a failed or void one (AUDIT_TRIES_MONTH calls at most), only while step 12's monthly room holds.
     ONE call, role 'auditor'. Returns None (off, done or spent) or {ran, void, kept, line}."""
     from whatifs import models as M, governor as G, costguard as CG
     from whatifs.org import palace as PAL, risk as RK
-    if not S("AUDITOR_ON", bool): return None
+    if not on(now): return None
     st = st or store(); now = now or now_utc(); tries, done = _state(now)
     if done or tries >= S("AUDIT_TRIES_MONTH", int): return None
     if M.learn_paused("the month's audit"): return None                       # before a try is counted

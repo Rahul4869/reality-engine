@@ -15,11 +15,11 @@ def twelve(world, setting):
     """A month of 12 at 3 a week: what a month counts after his push, planted on January."""
     setting("PUSH_WEEK_SHORTS", '{"2027-01": 3}'); setting("PUSH_MONTH_SHORTS", '{"2027-01": 12}'); setting("MAKEUP_FROM", "2027-01")
 
-def test_the_january_that_ships_gives_a_hit_its_seven_and_keeps_its_23(world):
-    """January as push.py decides it (23, nothing measured) at his monthly cells after his tap (Rs 13,250)."""
+def test_the_january_that_ships_gives_a_hit_its_seven_and_keeps_its_count(world):
+    """January as push.py counts it (27 by the rate) at his monthly cells after his tap (Rs 13,250): the money makes 26 of them."""
     PU.start(JAN)
     for k, v in (("BUDGET_FLOOR_INR", "13250"), ("BUDGET_CEILING_INR", "13250"), ("MONTH_CAP_OVERRIDES", "")): core.set_setting(k, v)
-    got = case(world, JAN, 31, HIT_JAN, push=False); seven(got, HIT_JAN); assert planned("2027-01") == PU.JAN_LOW == 23 and gaps("2027-01") <= 3, sorted(r["ts"] for r in rows())
+    got = case(world, JAN, 31, HIT_JAN, push=False); seven(got, HIT_JAN); assert planned("2027-01") == 26 and gaps("2027-01") <= 3, sorted(r["ts"] for r in rows())
 
 @pytest.mark.parametrize("on", ["FALSE", "TRUE"])
 def test_a_hit_in_a_january_of_12_gets_seven_not_five_in_its_first_days(world, twelve, setting, on):
@@ -41,3 +41,10 @@ def test_the_months_count_and_a_stop_of_his_still_end_it(world, twelve, monkeypa
     core.store().append("Specials", [dict(one, ts=core.iso(HIT_JAN - dt.timedelta(days=4)), id=f"SH{i}", premise=f"p{i}") for i in range(11)])
     assert not SH.hit_ahead(HIT_JAN) and "of 12 Shorts were made this month" in SH.cadence(HIT_JAN, ahead=True)[1]      # the month's twelve are out: no thirteenth
     core.store().update("Breakout_Queue", "video_key", q["video_key"], {"status": "DECLINED"}); assert SH.open_hit(HIT_JAN) is None and not SH.hit_ahead(HIT_JAN)
+
+
+@pytest.fixture(autouse=True)
+def push_months(monkeypatch):
+    """26 Dec 2026 (ruling 28): the push's money and counts end with December (push.LAST_MONTH). These tests hold the push's own working for the months they were written with, so that last month is set far off."""
+    from whatifs import push
+    monkeypatch.setattr(push, "LAST_MONTH", "9999-12")

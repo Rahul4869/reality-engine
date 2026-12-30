@@ -29,7 +29,7 @@ def test_a_30_day_late_risk_gone_closes_the_uploads_at_tick_1_and_is_not_an_old_
     assert next(r for r in _rows("risk_gone") if r["id"] == aid)["status"] == "DEFAULTED" and core.S("UPLOAD_LOCK") == "on"
     assert not _rows("lapsed")                                                         # never counted in "old items closed"
     lock = [r for r in _rows("risk_lock") if r["status"] in ("OPEN", "QUEUED")]
-    assert len(lock) == 1 and lock[0]["text"].startswith("The uploads are closed") and "One tap opens the uploads again" in lock[0]["text"] and lock[0]["tier"] == "now"
+    assert len(lock) == 1 and lock[0]["text"].startswith("Uploads are closed") and "one tap opens uploads sooner" in lock[0]["text"].lower() and lock[0]["tier"] == "now"
     from whatifs import dash as DS
     card = next(c for c in DS.build_snapshot()["alarms"] if c["id"] == lock[0]["id"])
     assert "Open the uploads" in card["buttons"]                                       # his undo, on the dashboard; the alarm is pushed to WhatsApp (tier now)

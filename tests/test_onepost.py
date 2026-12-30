@@ -158,7 +158,7 @@ def test_a_reel_recorded_as_failed_is_asked_about_before_his_one_more_try_sends_
     from whatifs.org import repairs as RP
     setting("RELEASE_TRIES_MAX", "1"); monkeypatch.setattr(RP, "on", lambda: True); real, bad = REL._save, []
     def save(sid, platform, now, **kw):
-        if platform == p and kw.get("native_id") and not bad: bad.append(1); raise RuntimeError("Sheets 503")
+        if platform == p and kw.get("native_id") and not bad: bad.append(1); raise RuntimeError("Sheets refused the row")      # Job 67 part 9: a 503 now waits (it says nothing against the film); this test is about a record that says FAILED
         return real(sid, platform, now, **kw)
     monkeypatch.setattr(REL, "_save", save); meta.first(); assert _rec(p)["state"] == REL.FAILED and len(meta.out[p]) == 1
     assert "is sent once more" in REL.again("SHOP1", meta.clock(30)); meta.tick(60); _up(meta, p)

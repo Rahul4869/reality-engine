@@ -1,16 +1,16 @@
 """The alarm of silence: the pipeline runs and nothing goes public - one urgent card with the last true reason. See docs/CURRENT/SYSTEM.md."""
-import datetime as dt, os
-from whatifs.core import FAULTS, S, crash_file, hushed, iso, log, now_utc, parse_iso, safe_rows, scrub, set_setting, store
+import datetime as dt, json, os
+from whatifs.core import DISK_FULL, FAULTS, S, crash_file, disk_full, hushed, iso, log, now_utc, parse_iso, safe_rows, scrub, set_setting, store
 
 KEY = "pipeline_stop|silence"                       # an alarm of the kind "Production stopped": his mail, his WhatsApp and the dashboard at once
 MEND = "On your dashboard, in the box Type anything, write what this card says and ask for the cause to be found and mended; then tap Build it on the answer."      # the dashboard (C3, 24 Dec 2026): WhatsApp may be the road that is dead; he has no Claude of his own after 10 January 2027; this road is the pipeline's own key
 ITSELF = "Nothing for you to do yet: it is tried again by itself."
 STOPS = {      # what stopped the job that makes the Shorts (shorts2.run's own word) -> (why, what he can do)
-    "upload_check_unread": ("the upload check of YouTube could not run, so no Short is started", "Look at your panel: if it asks for a new Google sign-in, do that. Else " + MEND[:1].lower() + MEND[1:]),
+    "upload_check_unread": ("the upload check of YouTube could not run, so no Short is started", "Look at your dashboard: if it asks for a new Google sign-in, do that. Else " + MEND[:1].lower() + MEND[1:]),
     "record": ("the Google Sheet could not be written, so no Short is started", "Check that your Google Sheet opens and is not full. Else " + MEND[:1].lower() + MEND[1:]),
     "time": ("the job that makes a Short runs out of time before it is finished", MEND),
-    "no topic": ("there is no what-if topic left that may be used for a Short", "Send one what-if question of your own from your panel; new ones are looked for by themselves too."),
-    "voice": ("the last Short waits for its voice: the voice could not speak", "Check that your ElevenLabs plan is paid and has credits left.")}
+    "no topic": ("there is no what-if topic left that may be used for a Short", "Send one what-if question of your own from your dashboard; new ones are looked for by themselves too."),
+    "voice": ("the last Short waits for its voice: the voice could not speak", "Check on your dashboard's Money tab that fal and Google have money left: the voice is bought there.")}
 QUIET_STOPS = ("not due", "paused")                 # no stop at all: nothing is written
 NO_FILM = "NO FILM: "                               # row 4 (24 Dec 2026): how the record of a job begins that made no film though one was due: no fault of the code, tools/repair.py buys nothing for it and tells him nothing
 BUSY = "another job holds"                          # storyrun: the last of the month's money is held by a job that runs
@@ -22,20 +22,25 @@ def _day(t):
     return NT.his_time(t).split(",")[0]
 
 
-def last_public(now=None):
-    """When a film of ours last went public, or None. A long video by its public status; a Short kept private by the gate counts from the hour the gate
+def last_public(now=None, long=False):
+    """When a film of ours (long=True: a long story film) last went public, or None. A long video by its public status; a Short kept private by the gate counts from the hour the gate
     opened it (tab HD_Wait), never from the upload; else from the day on its ladder row."""
-    from whatifs import dash as DS, ladder as LAD
+    from whatifs import dash as DS, ladder as LAD, shown as SHOWN
     now = now or now_utc(); hd = {str(r.get("vid")): r for r in safe_rows("HD_Wait")}; at = []
     try: posted = LAD.posted_at()
     except Exception: posted = {}
     def gate(vid, else_):
         r = hd.get(str(vid))
         return else_ if r is None else (r.get("public_at") if str(r.get("state")) in ("PUBLIC", "CAP") else "")
-    for e in safe_rows("Episodes"):
+    for e in ([] if long else safe_rows("Episodes")):
         if str(e.get("yt_id") or "").strip() and str(e.get("status") or "").upper() in DS.PUBLIC_LONG: at.append(gate(e["yt_id"], e.get("slot_et")))
     for r in safe_rows("Specials"):
-        if str(r.get("yt_id") or "").strip() and str(r.get("status") or "").upper().startswith("POSTED"): at.append(gate(r["yt_id"], posted.get(r.get("id")) or r.get("made") or r.get("ts")))
+        if long and r.get("kind") != "setfilm": continue
+        if not str(r.get("yt_id") or "").strip() or not str(r.get("status") or "").upper().startswith("POSTED"): continue
+        if r.get("kind") == "setfilm":      # 27 Dec 2026: up days before its hour, it is public from its hour on (the learning's own reader)
+            try: at.append(iso(t) if (t := SHOWN.public_hour(r, now)) else ""); continue
+            except Exception as x: log(f"the hour of a long film was not read, its upload counts: {scrub(x)[:100]}", "WARN")
+        at.append(gate(r["yt_id"], posted.get(r.get("id")) or r.get("made") or r.get("ts")))
     seen = [t for t in (parse_iso(str(x or "")) for x in at) if t and t <= now]
     return max(seen) if seen else None
 
@@ -46,10 +51,37 @@ def open_slot(now=None):
     return S("SHORTS_TRACK_ON", bool) and not DOOR.month_full("short", "", now)
 
 
+def _story_films(now):
+    """Job 67 part 2 (25 Dec 2026): how many more films the month's MONEY pays, None = not read: the share asked as if the month made one a day (governor.motion_share), else
+    the month's split where it says the money is short (its `more`). Never a count of a cell: SHORTS_PER_MONTH, the push and a new month's count are no lid for a story."""
+    from whatifs import governor as G, makeup as MU
+    try:
+        sh = G.motion_share(now, MU._days(now))
+        if sh: return int(sh["pays"])
+        if S("SPLIT_ON", bool):
+            sp = G.split(now)
+            if not sp["fits"]: return int(sp["more"])
+    except Exception as x: log(f"the films the month's money pays were not read for the alarm of silence: {scrub(x)[:100]}", "WARN")
+    return None
+
+
+def _story_gap_days(now):
+    """The days between two public stories as the money spreads them over what is left of the month (finished ones that wait count too), one an India day at most; money not read
+    or paying none: one a day (the money door's own card says the rest)."""
+    from whatifs import makeup as MU, shorts2 as SH2
+    n = _story_films(now)
+    if not n: return 1.0
+    end = dt.datetime(now.year + now.month // 12, now.month % 12 + 1, 1, tzinfo=dt.timezone.utc); n = min(MU._ist_days_left(now), n + SH2.stock(now))
+    return max(1.0, (end - now).total_seconds() / 86400 / (n + 0.5))
+
+
 def limit_days(now=None):
-    """SILENCE_DAYS, or the plan's own distance between two Shorts plus two days (a story: plus one) when the plan is slower than that."""
-    from whatifs import shorts2 as SH2, governor as G, makeup as MU, storyshort as STY
-    now = now or now_utc(); gap = MU.story_gap(now, MU.month_count(now.strftime("%Y-%m"), now) - SH2.made_this_month(now), []) / 24.0 if STY.on() else SH2.gap_h() / 24.0      # the stories go evenly over what is LEFT of the month (24 Dec 2026: six in December's last six days were counted over thirty)
+    """SILENCE_DAYS, or the plan's own distance between two Shorts plus two days (a story: plus one) when the plan is slower than that. A story's distance is the money's
+    alone (Job 67 part 2: 79 hours without a film and no card, for a new month's count and a lowered cell had stood in for the money)."""
+    from whatifs import shorts2 as SH2, governor as G, storyshort as STY
+    now = now or now_utc()
+    if STY.on(): return max(S("SILENCE_DAYS", float), _story_gap_days(now) + 1)
+    gap = SH2.gap_h() / 24.0
     try:
         sp = G.split(now) if S("SPLIT_ON", bool) else {"fits": True}
         if not sp["fits"]: gap = max(gap, min(14.0, float(sp["days_left"]) / max(1, sp["fit"] - SH2.made_this_month(now))))
@@ -78,11 +110,13 @@ def no_film(out, now=None, asked=False):
 
 
 def leave(why):
-    """That reason as the record special.yml looks for: the job ends red with it. A crash's own record stays. Never raises."""
+    """That reason as the record special.yml looks for: the job ends red with it. A crash's own record stays. Raises nothing but the job's own end: on a full disk the record cannot be written, so the job says it and ends red here."""
     try:
         if not why or not os.environ.get("WI_CRASH_FILE", "").strip() or os.path.exists(crash_file()): return
         with open(crash_file(), "w", encoding="utf-8") as f: f.write(f"{NO_FILM}{why}\n")
-    except Exception as x: log(f"why no film was made was not left for the job: {scrub(x)[:100]}", "WARN")
+    except Exception as x:
+        log(f"why no film was made was not left for the job: {scrub(x)[:100]}", "WARN")
+        if disk_full(x): print(f"::error title=The Short was not made::{DISK_FULL} ({why})", flush=True); raise SystemExit(1)
 
 
 def _doors(now, start):
@@ -95,21 +129,23 @@ def _doors(now, start):
     ok, why = DOOR.judge_ready()
     d = "D" in FMT.short_shares()
     if ok and d: ok, why = DOOR.judge_ready("D")
-    if not ok and any(str(r.get("dedupe_key") or "").startswith("judge_small|") for r in NT.open_rows()): yield f"{why}, so no film may start or go out", "Open your panel and tap Run the full check on its card."
+    if not ok and any(str(r.get("dedupe_key") or "").startswith("judge_small|") for r in NT.open_rows()): yield f"{why}, so no film may start or go out", "Open your dashboard and tap Run the full check on its card."
     if not ok: yield f"{why}, so no film may start or go out", "On GitHub, tab Actions, open 'Calibrate the film judge' and tap Run workflow. Or " + MEND[:1].lower() + MEND[1:]
     if not STY.on() and TG.proven() and not TG.ready()[0]: yield f"{TG.ready()[1]}, so no topic is let through", MEND
     if DOOR.felt_lock(): yield "no Short is made until you have felt a scene", "Open your Sheet, tab Settings, and look for the row about the felt scene."
     if DOOR.google_short(): yield "the money counted with Google does not cover one more Short, so none is started", "Recharge Google if its page shows too little; then tap 'I have recharged' on your dashboard's Money tab and type the balance that page shows."      # these two shut the tick before the Short's job runs, so that job can note nothing
     if DOOR.youtube_refuses(): yield "YouTube refuses our channel, so no Short is started", "Open YouTube Studio with the channel's own account and do the step it names; the pipeline asks again by itself."
     n = sum(1 for r in safe_rows("Specials") if r.get("kind") == "short" and r.get("status") == "AWAITING_APPROVAL")
-    if n: yield f"{'a finished Short waits' if n == 1 else f'{n} finished Shorts wait'} for your Approve", "Open your panel and tap Approve (or Reject) on the card."
+    if n: yield f"{'a finished Short waits' if n == 1 else f'{n} finished Shorts wait'} for your Approve", "Open your dashboard and tap Approve (or Reject) on the card."
     b = [r for r in safe_rows("HD_Wait") if str(r.get("kind")) == "short" and (parse_iso(r.get("uploaded")) or start) > start]
     if b and b[-1].get("state") in ("BLOCKED", "LOCKED"): yield "the last finished Short was stopped at the public door by its last check", MEND
-    if any(r.get("dedupe_key") == "pipeline_stop|github|special.yml" for r in NT.open_rows()): yield "GitHub refuses to start the job that makes the Shorts", "The GitHub key has most likely ended: make a new key as your panel says under keys. Else " + MEND[:1].lower() + MEND[1:]
+    if any(r.get("dedupe_key") == "pipeline_stop|github|special.yml" for r in NT.open_rows()): yield "GitHub refuses to start the job that makes the Shorts", "The GitHub key has most likely ended: make a new key as your dashboard says under keys. Else " + MEND[:1].lower() + MEND[1:]
     if d and not STY.on() and LK.ready(): yield "a setting of the Shorts' look, voice or pictures cannot be read", MEND
     ok, why = MT.room("short", now)
     if not ok: yield f"the month's machine time at GitHub is used up ({why})", "Raise the limit in GitHub's settings, or wait: it starts again by itself on the day named."
-    if G.monthly_cap_reached() or not SH2._budget_ok(G.short_inr(), now)[0]: yield "this month's money is used up: one more Short does not fit in the plan", "Nothing, if that is right: it starts again by itself on the 1st. More money for this month is your word on the panel."
+    kept = G.long_kept(now) if G.long_first() else 0
+    if kept and not G.monthly_cap_reached() and G.film_room_inr(now=now) >= G.short_inr() and not SH2._budget_ok(G.short_inr(), now)[0]: yield f"the rest of this month's money is kept for {kept} long film{'s' if kept != 1 else ''}, which come first", "Nothing: the long films go first, and the next Short starts by itself when the month carries both."
+    elif G.monthly_cap_reached() or not SH2._budget_ok(G.short_inr(), now)[0]: yield "this month's money is used up: one more Short does not fit in the plan", "Nothing, if that is right: it starts again by itself on the 1st. More money for this month is your word on your dashboard."
     if STY.on(): return                                 # a story needs no topic of the older road's list
     made, held = SH2._spent_premises()
     if not any(str(r.get("premise") or "").strip().lower() not in made | held for r in PRM.bench_rows(mark_stale=False)): yield STOPS["no topic"]
@@ -146,7 +182,7 @@ def reason(now=None, start=None):
         due, why = SH2.cadence(now)
         if not due and why: return f"the plan itself waits: {why}"[:300].replace("_", " "), ITSELF
     except Exception as x: log(f"the cadence could not be read for the silence card: {scrub(x)[:120]}", "WARN")
-    return "no single cause was found: every door is open and no try is on record", MEND
+    return "no blocker is on record: every door is open and no try is written down", MEND
 
 
 def _next(now, start):
@@ -163,14 +199,69 @@ def text(now, start, resumed):
     return f"Nothing has gone public {since}: {why}. {do} The pipeline is running; this card closes by itself when a video goes out."
 
 
+FILM_STEPS = ("Shorts dispatch", "release settle", "HD gate", "the public door's sweep", "a film put up by hand", "Compilation dispatch", "Case Files dispatch", "the sets' job was not started")      # Job 64 part 5: the tick's steps that start or send out a film (manage.tick's own words); a fault elsewhere stopped no film
+
+
 def red(said):
-    """Row 24 (24 Dec 2026): the silent stop turns the tick's job red, once a message - the record pipeline.yml looks for and the Repair Bot reads. It holds what this tick's steps swallowed;
-    the Shorts' own step last, for the bot mends the file named last. Without a fault of the code no file is named, and no repair is bought. Never raises."""
+    """Row 24 (24 Dec 2026): the silent stop turns the tick's job red, once a message - the record pipeline.yml looks for and the Repair Bot reads. It holds what this tick's steps swallowed
+    of those that start or send out a film (FILM_STEPS; Job 64: a seller's price that could not be read stopped none), the Shorts' own step last, for the bot mends the file named last.
+    Without such a fault no file is named, and no repair is bought. Never raises."""
     if not os.environ.get("WI_CRASH_FILE", "").strip(): return
     try:
-        kept = sorted(FAULTS, key=lambda f: f[0].startswith("Shorts dispatch"))[-3:]
+        kept = sorted((f for f in FAULTS if f[0].startswith(FILM_STEPS)), key=lambda f: f[0].startswith("Shorts dispatch"))[-3:]
         with open(crash_file(), "w", encoding="utf-8") as f: f.write("\n".join([f"The pipeline runs and nothing went public for days. {said}"] + [t for _line, t in kept]))
     except Exception as x: log(f"the record of the silent stop was not written: {scrub(x)[:120]}", "WARN")
+
+
+LONG_QUIET_D, LONG_AGAIN_D = 4, 3      # 26 Dec: the long films' own clock - this many days with no public long film, and the same line not again within so many
+LONG_KEY = "longfilm|silence"
+
+
+def long_reason(now):
+    """Why no long film has gone out, in a few plain words, from what is on record."""
+    from whatifs import comicfilm as CF, governor as G, storyshort as STY
+    try:
+        if S("CHANNEL_SHUT_AT"): return "YouTube says that our channel is closed"
+        if G.monthly_cap_reached(): return "this month's money is used up"
+        open_papers = []
+        for r in STY.rows("comicfilm"):
+            if not str(r.get("short_id") or "").strip():
+                try: p = json.loads(r.get("json") or "{}")
+                except ValueError: p = {}
+                open_papers.append(p)
+        live = [p for p in open_papers if p.get("step") not in CF.AHEAD_STEPS]
+        if live:
+            p = live[0]
+            if (p.get("away") or {}).get("painted") or p.get("pic_since"): return "one is waiting for its painted pictures"
+            return f"one is being made and has not got through (step {p.get('step') or 'unknown'}, {p.get('jobs') or 0} jobs so far)"
+        if open_papers: return "the next film is written and waits for its turn"
+        films = [r for r in safe_rows("Specials") if r.get("kind") == "setfilm" and (t := parse_iso(r.get("ts"))) and now - t <= dt.timedelta(days=14)]
+        if films and not str(films[-1].get("status") or "").upper().startswith("POSTED"): return f"the last one made is not public (its state: {str(films[-1].get('status') or 'unknown').replace('_', ' ')[:120]})"
+        if not any('"state":"waiting"' in str(r.get("json") or "").replace(" ", "") for r in STY.rows("comicidea")): return "no idea for a long film waits"
+    except Exception as x: log(f"why no long film went out could not be read: {scrub(x)[:120]}", "WARN")
+    return "no blocker is on record"
+
+
+def long_tick(now, quiet=False):
+    """A clock of its own for the long films (from tick): more than LONG_QUIET_D days with none public = one line with the reason. Nothing while `quiet` (paused, posting rests) or while no long
+    film may start (COMIC_ON not TRUE, or the story road off). Counted from when it was first seen running, his Resume or the last public long film."""
+    from whatifs import notify as NT, storyshort as STY, turns as TURN
+    seen = TURN._said().get("long_clock") or {}
+    if quiet or not S("COMIC_ON", bool) or not STY.on():
+        if seen: TURN._keep("long_clock", {}); NT.close_key(LONG_KEY, "no long film is due now")
+        return "quiet"
+    since = parse_iso(seen.get("since"))
+    if since is None: since = now; seen = {"since": iso(now)}; TURN._keep("long_clock", seen)
+    mine, out = parse_iso(S("RESUMED_AT")), last_public(now, long=True)
+    start = max(t for t in (since, mine if mine and mine <= now else None, out) if t)
+    if now - start <= dt.timedelta(days=LONG_QUIET_D):
+        if seen.get("told"): NT.close_key(LONG_KEY, "a long film went public" if start == out else "the count began again"); TURN._keep("long_clock", {"since": seen["since"]})
+        return "in time"
+    told = parse_iso(seen.get("told"))
+    if told and told > start and now - told < dt.timedelta(days=LONG_AGAIN_D): return "told"
+    said = f"No long film has gone public since {_day(start)}: {long_reason(now)}."
+    NT.send("pipeline_stop", said, tier="now", urgent=True, default="it is tried again by itself; the Shorts are not stopped by this", dedupe_key=LONG_KEY)
+    TURN._keep("long_clock", dict(seen, told=iso(now))); return "sent"
 
 
 def tick(now=None, paused=False):
@@ -179,6 +270,8 @@ def tick(now=None, paused=False):
     from whatifs import notify as NT, storycold as COLD
     now = now or now_utc(); rests = COLD.resting(now)      # row 26: posting rests by its own card
     if S("SILENCE_DAYS", float) <= 0: return "off"
+    try: long_tick(now, paused or bool(rests))
+    except Exception as x: log(f"the long films' own clock was not read: {scrub(x)[:120]}", "WARN")
     if paused or rests or not open_slot(now):
         if S("SILENCE_SINCE"): set_setting("SILENCE_SINCE", ""); NT.close_key(KEY, "the pipeline is paused" if paused else "posting rests" if rests else "the plan has no video to send out now")
         return "quiet"

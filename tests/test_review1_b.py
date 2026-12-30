@@ -54,7 +54,8 @@ def test_b1_the_strangers_call_has_room_to_think_and_still_answer_and_inr_prices
     assert STRG.THINK >= FL.THINK and room == STRG.OUT_TOK == STRG.THINK + STRG.ANSWER and STRG.ANSWER >= 1000, (room, STRG.THINK)
     u = core.S("USD_INR", float); pin, pout = core.S("PRICE_GEM_PRO_IN", float), core.S("PRICE_GEM_PRO_OUT", float)
     plan = STRG.ANSWER + core.S("STRANGER_PLAN_THINK_TOK", int)                                          # REVIEW1 B1a: the plan prices the answer room and the PLANNED thinking (was: the whole room)
-    assert plan < room and STRG.inr(30) == round(((30 * 100 + STRG.IN_TOK) * pin + plan * pout) / 1e6 * u, 2)
+    from whatifs import direction as DIR      # V1 (29 Dec 2026): a finished film's look carries the direction, counted in its price
+    assert plan < room and STRG.inr(30) == round(((30 * 100 + STRG.IN_TOK + DIR.tokens()) * pin + plan * pout) / 1e6 * u, 2)
 
 
 # ------------------------------------------------------------------ B1a (the desk's ruling on B1): the call keeps its room, the plan prices a planned look
@@ -72,10 +73,11 @@ def test_b1a_the_plan_prices_a_planned_look_while_the_call_keeps_its_whole_room_
     monkeypatch.setattr(M, "FAKE", True); monkeypatch.setattr(STRG, "FAKE", True)
     setting("SHORTS_PER_MONTH", "12"); line = G.line_usd_s(); pk = CL.choice()                                   # his order: 12 Shorts a month
     assert 0.054 < line < 0.057 and pk and pk["fits"] and CL.usd_s(pk["row"]) <= line, (line, pk and pk["why"])     # the pre-B1 line (0.045704 measured); the cheapest ranked hero clip fits; the tools join part B (h6): at the seed 6370 (the standing need) measured 0.067986. MOVED BY JOB 34 Z6 (E4: a dollar is Rs 117): the same seed buys fewer dollars - measured 0.055294 (the window was 0.067 to 0.069 at Rs 99); the hero clip (USD 0.035) still fits
-    assert (STRG.inr(30), STRG.inr(90)) == (4.42, 5.83), (STRG.inr(30), STRG.inr(90))                           # the pre-B1 prices of a look, at Rs 117 a dollar (JOB 34 Z6: they were 3.74 and 4.93 at Rs 99 - the same dollars)
+    assert (STRG.inr(30), STRG.inr(90)) == (4.45, 5.86), (STRG.inr(30), STRG.inr(90))                           # V1 (29 Dec 2026): 3 paise more, the direction's tokens; the pre-B1 prices of a look, at Rs 117 a dollar (JOB 34 Z6: they were 3.74 and 4.93 at Rs 99 - the same dollars)
     u, pin, pout = core.S("USD_INR", float), core.S("PRICE_GEM_PRO_IN", float), core.S("PRICE_GEM_PRO_OUT", float)
-    pre = lambda s, tok_s: round(((s * tok_s + STRG.IN_TOK) * pin + 2500 * pout) / 1e6 * u, 2)                  # the figure priced before B1 (2,500 output tokens)
-    assert core.S("STRANGER_PLAN_THINK_TOK", int) == 1500 and STRG.inr(30) == pre(30, 100) and STRG.inr(55, picture=False) == pre(55, 32)
+    from whatifs import direction as DIR      # V1 (29 Dec 2026): counted in the price of a finished film's look
+    pre = lambda s, tok_s, more=DIR.tokens(): round(((s * tok_s + STRG.IN_TOK + more) * pin + 2500 * pout) / 1e6 * u, 2)                  # the figure priced before B1 (2,500 output tokens)
+    assert core.S("STRANGER_PLAN_THINK_TOK", int) == 1500 and STRG.inr(30) == pre(30, 100) and STRG.inr(55, picture=False) == pre(55, 32, 0)
     setting("STRANGER_PLAN_THINK_TOK", "4000")
     assert STRG.inr(30) > pre(30, 100) and G.line_usd_s() < line, (STRG.inr(30), G.line_usd_s())                  # the cell is read: a larger planned look costs more and leaves less a second
 
