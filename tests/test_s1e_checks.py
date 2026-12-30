@@ -68,7 +68,8 @@ def test_a_module_no_line_installs_is_named_with_the_file_that_asks():
     extra = dict(_tests()); extra["tests/test_made_up.py"] = "def test_x():\n    import freezegun.api\n    from hypothesis import given\n"
     bad = _missing(_third_party(extra), _installed(_checks()))
     assert set(bad) == {"freezegun", "hypothesis"} and bad["freezegun"] == ["tests/test_made_up.py:2"], bad
-    line = next(l for l in _checks().splitlines() if "pip install" in l and "python-docx" in l)
+    run = next(str(s["run"]) for s in _unit_job(_checks())["steps"] if "python-docx" in str(s.get("run", "")))
+    line = next(l for l in _checks().splitlines() if run.split("\n")[0].split("#")[0].strip() in l)      # RULES 21 (M11): the job of the walks installs first; the line meant is the unit tests' own
     assert " pyyaml " in line
     assert "yaml" in _missing(_third_party(_tests()), _installed(_checks().replace(line, line.replace(" pyyaml ", " "))))
     # the step that may fail does not count: a module only it brings is still missing

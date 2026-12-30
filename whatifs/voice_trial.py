@@ -189,7 +189,7 @@ def _blind(row):
     if EL.turbo_ok(): two = ("eleven", "turbo", v1, "ELEVEN turbo")
     else:
         v2 = EL.voice_name(S("ELEVEN_VOICE_B") if fmt in ("A", "C", "D") else S("ELEVEN_VOICE_A")) or EL.DEFAULT_VOICE
-        two = ("eleven", "v4", v2, f"ELEVEN v4 {v2} {'A' if fmt in ('A', 'C') else 'B'}")
+        two = ("eleven", "v4", v2, f"ELEVEN v4 {v2} {'A' if fmt in ('A', 'C', 'D') else 'B'}")
     gv, gs = todays_voice(fmt)
     if not gv: raise RuntimeError("no Google voice for the guide of a Short")
     pro = TG.find_pro()

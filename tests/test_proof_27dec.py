@@ -146,6 +146,8 @@ def test_the_appeal_film_is_moving_captions_from_the_proofs_with_the_rules_named
         wd = film_folder(tmp_path, pid=pid); PRF.make(pid, wd, T0)
     def boom(*a, **k): raise AssertionError("the appeal film is never uploaded")
     monkeypatch.setattr(PUB, "yt_upload", boom)
+    cards = []; was = PRF._card
+    monkeypatch.setattr(PRF, "_card", lambda path, title, panels, *k, **kw: cards.append([p[1] for p in panels]) or was(path, title, panels, *k, **kw))
     out = PRF.appeal(wd=str(tmp_path / "appeal"), now=T0)
     assert out["ok"] and out["link"] and os.path.exists(out["path"])
     secs = _seconds(out["path"]); assert 180 < secs < 300 and 200 <= secs <= 270
@@ -156,7 +158,7 @@ def test_the_appeal_film_is_moving_captions_from_the_proofs_with_the_rules_named
     assert _probe(out["path"]) and os.path.getsize(_frame_at(out["path"], 5.0, str(tmp_path / "f5.jpg"))) > 10000   # the address is in the picture before second 30
     assert not any(("{" in c or "}" in c or '"' in c) for c in caps)
     for want in ("Inauthentic and repeated content", "Reused content", "AI tools to help us write, speak and paint",
-                 "Every film tells one story of our own", "without knowing which is which", "This one won",
+                 "Every film tells one story of our own", "We write more than one version and keep the stronger one.",      # 29 Dec 2026 (pl147 caption 3, proof.CAP3): the choosing is said as it happens
                  "First wording against last wording", "record the voice line by line", "check it ourselves"):
         assert want in joined, want
     assert "no footage, picture or story of another channel" in joined
@@ -164,6 +166,7 @@ def test_the_appeal_film_is_moving_captions_from_the_proofs_with_the_rules_named
     kinds = [s["kind"] for s in seg]
     assert kinds[0] == "open_moving" and "films_side_by_side" in kinds and "blind_choice" in kinds and "line_change" in kinds and "policies" in kinds and kinds[-1] == "close"
     assert os.path.isfile(out["path"][:-4] + ".srt") and "TestChannel27" in open(out["path"][:-4] + ".srt").read()
+    assert any("this one won" in h for c in cards for h in c) and any("this one lost" in h for c in cards for h in c), cards      # the winner and the loser are still named on the card of the two stories
     moving = next(s for s in seg if s["kind"] == "open_moving")
     a = Image.open(_frame_at(out["path"], moving["start"] + 2.0, str(tmp_path / "ma.jpg"))).convert("L").resize((320, 180))
     b = Image.open(_frame_at(out["path"], moving["start"] + 2.5, str(tmp_path / "mb.jpg"))).convert("L").resize((320, 180))

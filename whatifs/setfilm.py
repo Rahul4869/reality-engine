@@ -19,6 +19,7 @@ JOBS_MOST = 12                  # the jobs one long film gets
 GAP_H = 2.0                     # between two jobs of a set
 REST_H = 24.0                   # after a job that found no money for the film
 ZOOM = {"whole": (1.0, 0.5), "left": (1.4, 0.36), "middle": (1.4, 0.5), "right": (1.4, 0.64)}      # a view: how near the camera stands, and where the middle of what it sees lies from left to right
+BAIT_MIN = 6.0                  # minutes this job must have left for one bait clip cut
 
 class Held(RuntimeError): pass
 
@@ -141,7 +142,7 @@ def _store(p, what, wd, names, note=None):
         for n in names: f.write(os.path.join(wd, n), n)
     SPL._row(MADE, f"{p['id']}|{what}", short_id=str(PUB.drive_upload(z, os.path.basename(z))[0]), json=SPL._js(note or {})); os.remove(z)
 
-THROWN = re.compile(r"scene\d+|silent|voice\d+|pic\d+")      # steps of a film that is public: its scenes without sound, its voice in pieces; the film, its words, voice, record and covers (clickrules swaps one later) stay for ever
+THROWN = re.compile(r"scene\d+|silent|voice\d+|pic\d+|eyefirst")      # steps of a film that is public: its scenes without sound, its voice in pieces; the film, its words, voice, record and covers (clickrules swaps one later) stay for ever
 def clean(fid):
     """A film is out: the big steps on its way leave the Drive (a year of them fills it); how many went."""
     from whatifs import publish as PUB
@@ -343,6 +344,7 @@ def film(p, v, ep, wd, under=0.0):
     for k in range(1, len(clock) + 1): pieces.append(_cut(p, k, clock, t["score"]["pulses"], wd, ends, ep))
     with open(at("list.txt"), "w", encoding="utf-8", newline="\n") as f: f.write("".join(f"file '{os.path.abspath(x)}'\n".replace("\\", "/") for x in pieces))
     out = at(f"{ep}.mp4"); subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", at("list.txt"), "-i", snd, "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-t", f"{total:.3f}", "-movflags", "+faststart", out], check=True, timeout=900)
+    AB.level(out, ("-movflags", "+faststart"))      # RULES 7
     RN.srt({"units": v["units"]}, at("words.srt")); k, words = thumb(p)
     try: cover = ART.compose_thumbnail(_pic(wd, ST.base(fs, k)), wd, words)[0]
     except Exception as x: cover = ""; _fell(ep, "no thumbnail was drawn"); log(f"the thumbnail of {ep} was not drawn ({scrub(x)[:100]})", "WARN", ep)
@@ -694,6 +696,14 @@ def run(now=None, by_hand=False):
     are the same. Never raises."""
     from whatifs.manage import paused
     now = now or now_utc(); _BY_HAND.clear(); _BY_HAND.update([1] if by_hand else [])
+    if not by_hand and not paused():
+        from whatifs import baitclip as BC, shorts2 as SH
+        try:
+            if BC.due(now):      # the job's clock is read only when a clip waits
+                left = SH.time_left_min()
+                if left is None or left >= BAIT_MIN: BC.tick(now)
+                else: log(f"the bait clip waits: {left:.0f} minutes are left of this job, under {BAIT_MIN:.0f}", "INFO")
+        except Exception as x: log(f"the bait clip in the sets' job broke: {type(x).__name__}: {scrub(x)[:160]}", "WARN")
     from whatifs import comicfilm as CF
     if (by_hand and CF.by_hand()) or (not by_hand and not paused() and CF.due(now)): return CF.run(now, hand=by_hand)      # Job 74: the comic film's own road (by hand: LONG_ALONE "comic", up private)
     what = _alone_due(now, paused=True) if by_hand else "" if paused() else due(now); p = SPL.current() if what else None; ep = f"SF{now:%Y%m%d%H%M}"
@@ -716,8 +726,11 @@ def run(now=None, by_hand=False):
 
 def start(now=None):
     """The tick: one job of special.yml when something is due, never while he is paused, GAP_H apart (the workflow holds these jobs in a queue of their own). True when started."""
-    from whatifs import builds as BLD, manage as MG
+    from whatifs import baitclip as BC, builds as BLD, manage as MG, notify as NT, publicdoor as DOOR
     now = now or now_utc(); last = parse_iso(S("SET_LAST_DISPATCH"))
-    if not (S("SET_ON", bool) or S("COMIC_ON", bool) or S("SCENE_ON", bool) or str(S("LONG_ALONE") or "").strip()) or MG.paused() or (last and (now - last).total_seconds() < GAP_H * 3600) or not due(now): return False
-    if not BLD.dispatch("special.yml", {"kind": "set"}): return False
+    if S("COMIC_ON", bool) and not MG.paused() and (said := DOOR.youtube_refuses()) and said != DOOR.YOUTUBE_MUTE:
+        NT.send("uploads_private", DOOR.YOUTUBE_LINE.format(said=said), tier="now", urgent=True, default="no new film is started; the pipeline asks YouTube again at every check", dedupe_key=DOOR.YOUTUBE_KEY)
+    if MG.paused() or (last and (now - last).total_seconds() < GAP_H * 3600): return False
+    work = (S("SET_ON", bool) or S("COMIC_ON", bool) or S("SCENE_ON", bool) or str(S("LONG_ALONE") or "").strip()) and due(now)
+    if not (work or BC.due(now)) or not BLD.dispatch("special.yml", {"kind": "set"}): return False
     set_setting("SET_LAST_DISPATCH", iso(now)); return True
