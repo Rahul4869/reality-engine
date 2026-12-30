@@ -1,9 +1,13 @@
-"""JOB 62 part 1, WHERE WOULD YOU LEAVE: one look a story film, after the judge's pass - at which second would a bored stranger swipe away, and why. A note on its
+"""JOB 62 part 1, WHERE WOULD YOU LEAVE: one look a story film, after the judge's pass - at which second would a stranger swipe away, and why. A note on its
 record, in the Sunday reading and in one line for the next story's writer; never a hold; its price is a line of the film's own bill. Fake mode, no keys."""
 import inspect, json
 import pytest
 from whatifs import core, costguard as CG, digests as DG, governor as G, models as M, publicdoor as DOOR, storyrun as RUN, storyshort as ST
 from whatifs import leavelook as LL
+
+
+@pytest.fixture(autouse=True)
+def _asked_again(setting): setting("REPEAT_JUDGES_ON", "TRUE")      # V1 (29 Dec 2026): the leave look is silent beside the one viewer; these tests are of the look itself
 
 SAY = {"leave_s": 4, "why": "Nothing happens after the first picture."}
 
@@ -25,10 +29,10 @@ def asked(monkeypatch):
 
 def _rec(sid): return json.loads(next(r for r in core.store().rows("Specials") if r["id"] == sid)["stranger"] or "{}")
 
-def test_one_look_asks_where_a_bored_stranger_leaves_and_the_answer_is_a_note_on_the_record(asked):
+def test_one_look_asks_where_a_stranger_leaves_and_the_answer_is_a_note_on_the_record(asked):      # RULES 40: no bored person is asked
     _short("SL1", '{"eye": {"status": "pass"}}')
     got = LL.after_pass("SL1", "f.mp4"); (one,) = asked.log
-    assert one["episode"] == "SL1" and "swipe" in one["system"].lower() and "bored" in one["system"].lower() and "Film SL1" not in one["system"] + one["prompt"]      # no title, no script: the film alone
+    assert one["episode"] == "SL1" and "swipe" in one["system"].lower() and "bored" not in one["system"].lower() and "stranger" in one["system"].lower() and "Film SL1" not in one["system"] + one["prompt"]      # no title, no script: the film alone
     assert got["status"] == "read" and got["answer"] == {"leave_s": 4.0, "why": SAY["why"]}
     rec = _rec("SL1"); assert rec["eye"] == {"status": "pass"} and rec["leave"]["answer"]["leave_s"] == 4.0
 

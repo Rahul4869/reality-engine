@@ -116,7 +116,7 @@ def test_the_setting_and_the_steps_stand(standins, setting):
     assert core.DEFAULTS["OWN_SCENES_ON"][0] == "FALSE" and core.S("OWN_SCENES_ON", bool) is True      # ships off until the trial is ruled on; the stand-ins switch it on
     assert CW.STEP_INR["moments"] == 40 and CW.ROLE["moments"][0] == "story_writer"
     assert CF.MINUTES["moments"] > 0
-    assert CF.writing_inr() == pytest.approx(sum(CW.inr(x) for k, x in CW.STEP_INR.items() if k != "moments" and k not in CW.MASTER_STEPS) + CW.repair_inr())   # no money stop is changed
+    assert CF.writing_inr() == pytest.approx(sum(CW.inr(x) for k, x in CW.STEP_INR.items() if k != "moments" and k not in CW.MASTER_STEPS and not k.startswith("retell_")) + CW.repair_inr())   # no money stop is changed
 
 
 def test_the_step_runs_clock_first_then_per_moment_ask_draw_look_and_marks_the_rows(standins, monkeypatch):

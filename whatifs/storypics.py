@@ -635,7 +635,7 @@ def _rounds(what, todo, by, bring, words, see, ep, tally, must=True, gone=None):
     faults stands after its second try. must: a shot without a file, or with a hard fault that stays, raises Held; else it is left out. gone: a dict that takes such shots instead, {shot: why}."""
     from whatifs import filmmodels as FMD, samplekinds as SK, storytries as TRY
     best, note, tried = {}, {k: said for (w, k), said in _count(ep).get("wrong", {}).items() if w == what}, {}; own, most = words, SK.text_most("pic_google" if what == "picture" else FMD.clip_maker()); words = lambda m, k: TRY.with_(what, own(m, k), _count(ep), most)      # and what films before this one taught about its maker
-    stands = lambda k: k in best and not hard(best[k][1]) and (not best[k][1]["faults"] or tried[k] >= ROUNDS)
+    redone = []; stands = lambda k: k in best and not hard(best[k][1]) and (not best[k][1]["faults"] or tried[k] >= ROUNDS)
     for m in by:
         for _r in range(ROUNDS + (what == "clip" and 1 in todo and m is by[-1])):      # L70: the clip of the first shot is made a third time when two of them have a grave fault
             open_ = sorted((k for k in todo if not stands(k) and (_r < ROUNDS or k == 1 and k in best)), key=lambda k: k in best and not _early(best[k][1])); _count(ep)[what].update({k: best[k] for k in todo if stands(k)})
@@ -649,10 +649,14 @@ def _rounds(what, todo, by, bring, words, see, ep, tally, must=True, gone=None):
             for k in open_:
                 files = got.get(k)
                 if not files: continue
+                if k in note: redone.extend(f"{a}: {b}" for a, b in note[k]["faults"][:1])
                 i = _best([said[f] for f in files]); s = said[files[i]]; tally["again"] += k in note; tried[k] = tried.get(k, 0) + 1; note[k] = s; m.booked("image" if what == "picture" else "hero_clip")
                 if k not in best or _best([best[k][1], s]) == 1: best[k] = (files[i], s)
     _count(ep)[what].update({k: best[k] for k in todo if k in best and not hard(best[k][1])}); lost = [k for k in todo if k not in best]; bad = [k for k in todo if k in best and hard(best[k][1])]
     why = {**{k: f"no maker gave a {what} for shot {k}" + _off(ep, "png" if what == "picture" else "mp4", [k]) for k in lost}, **{k: f"a fault stays in the {what} of shot {k} ({', '.join(f'{a}: {b}' for a, b in hard(best[k][1]))})" for k in bad}}
+    if redone or why:
+        from whatifs import firsttry as FT
+        FT.refused("painter", redone[0] if redone else next(iter(why.values())), ep, "fallback" if why else "second")
     if gone is not None: gone.update(why)
     elif must and why: raise _no(why)
     return {k: best[k] for k in todo if k in best and not hard(best[k][1])}

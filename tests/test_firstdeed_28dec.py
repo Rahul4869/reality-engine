@@ -13,7 +13,7 @@ def law_lines():
 def test_the_first_deed_is_done_by_second_5():
     assert FL.STEP_BY_S == (1.0, 5.0, 8.0)
     t = law_lines()
-    assert list(t) == [f"L{n}" for n in range(1, len(FL.SHORT_TEXT.splitlines()) + 1)] and len(t) == 15
+    assert list(t) == [f"L{n}" for n in range(1, len(FL.SHORT_TEXT.splitlines()) + 1)] and len(t) == 16
     assert "done by second 5" in t["L2"]
     assert len(FL.SHORT_TEXT.splitlines()) == len(t)
 

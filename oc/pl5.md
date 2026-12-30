@@ -1,0 +1,17 @@
+You are a careful three.js set designer and programmer working alone in this repository. Nobody can answer questions: decide, do it, finish. Do not commit, do not push, do not touch .github. ASCII only, LF line ends. Do not reformat, rename or tidy anything else. Never weaken or delete a test to get green.
+
+THE JOB: our cartoon stage (whatifs/stage) draws story films for grown-ups: flat strong colours, ink lines, two-tone shade, no textures from outside. It has twenty-two sets (place_*.js). One of the newest is not good enough: rebuild it in its own file, same name, same style, same contract.
+
+READ FIRST, whole: whatifs/stage/place_kitchen.js (its head is the contract), place_coffee.js, place_office.js, place_airport.js, stock.js (door, table, chair, lamp, plant, viewTex, Kit: use these before you build anything), ink.js (U, mat), shapes.js, law.js. Then tests/test_stageplaces.py and tools/stage_places.mjs.
+
+THE SET: whatifs/stage/place_rooftop.js. What is wrong: behind the low wall stands a huge flat front of windows up to the sky, so it looks like a courtyard. Nobody would fear to fall. A story hangs on that fear.
+WHAT IT MUST BE:
+1. We stand on the flat roof of the HIGHEST house around. Behind the low wall (0.45 m, one stone of it broken out in the middle, wide enough to fall through) is SKY. The horizon lies at the height of the people's hips or lower: heads and shoulders stand before plain, calm sky (that also is what the law of faces wants): strong blue by day, burning orange to red in the evening, deep blue with a few stars and a moon at night.
+2. The city is seen FROM ABOVE and lies far below: flat roofs of lower houses in two or three depths, streets between them as lines, lit at night, tiny lights that crawl along them by update(t). Only three slim towers rise higher, all at the sides, never behind the two talking spots.
+3. The front camera stands a little higher and looks slightly down, so that beyond the edge the depth is seen. The left and right views look ALONG the edge: the outer wall of our own house falls away with its rows of windows, down to a small street.
+4. One spot, "edge", is right at the broken stone, facing inwards; a second, "edge2", one metre beside it, so one can hold the other. The other four as now (two talking in the middle, one at the stair door, one at the crate).
+5. Keep the stair house with its door, the water tank, the line of warm bulbs, the crate, the air unit: but at the sides, never in the middle.
+Wind: the bulbs' line swings a little. Rain stays possible.
+THEN ENTER THEM: run "node tools/stage_places.mjs" (writes whatifs/stage/places.json; npm ci --ignore-scripts in whatifs/stage first if three is missing); whatifs/stagesound.py ROOM (the nearest existing sound); whatifs/stagerows.py LIFE where other people belong there (how many stand, sit or walk by in day, evening, night; none where the place is private). Look at both with your own eyes if you can: cd whatifs/stage; node run.mjs scene=look place=rooftop light=day view=front w=1280 h=720 out=/tmp/x limit=200 ; also evening and night, left and right. Mend what looks empty, floats, is cut by a wall or hides a spot.
+RUN: python -m pytest -q tests/test_stageplaces.py tests/test_stagecrowd_26dec.py tests/test_talkstage_27dec.py tests/test_stagerows.py tests/test_stage_law.py (skip a file that does not exist).
+End with: what you built, what you saw in the pictures, which tests are red and why.

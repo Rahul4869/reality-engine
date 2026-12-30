@@ -319,9 +319,15 @@ def _whole_line():
     return f"Whole-story Shorts this month: the money carries {n} of {m}." + (f" Rs {x:,} a month for AI, services and GitHub's machines would carry all {m}." if x > 0 else "") + ws9
 
 def _first_try():
-    from whatifs import storytries as TRY
-    try: return TRY.line()
-    except Exception as e: log(f"dashboard: the line of the first tries was not read: {scrub(e)[:120]}", "WARN"); return ""
+    from whatifs import firsttry as FT, storytries as TRY
+    parts = []
+    try:
+        if (x := FT.line()): parts.append(x)
+    except Exception as e: log(f"dashboard: the line of the long films' first tries was not read: {scrub(e)[:120]}", "WARN")
+    try:
+        if (x := TRY.line()): parts.append(x)
+    except Exception as e: log(f"dashboard: the line of the first tries was not read: {scrub(e)[:120]}", "WARN")
+    return " ".join(parts)
 
 def _money():
     from whatifs import governor as G
@@ -761,7 +767,7 @@ def build_snapshot():
         try: s = next_slots(1)[0]; nr = {"episode_id": "", "title": "next episode (not written yet)", "slot_et": s.strftime("%Y-%m-%dT%H:%M:%SZ")}
         except Exception: nr = None
     mode = G.budget_mode()
-    lessons = [{"text": str(r.get("lesson"))[:200], "confidence": "medium", "loop": "medium"} for r in st.rows("Lessons")[-5:]]
+    lessons = [{"text": str(r.get("lesson"))[:200], "confidence": "medium", "loop": "medium"} for r in [r for r in st.rows("Lessons") if not str(r.get("applies_to") or "").startswith("maker:")][-5:]]
     rules = [{"text": str(r.get("rule"))[:200], "confidence": "high" if r.get("status") == "active" else "medium", "loop": "fast"} for r in st.rows("Playbook") if r.get("status") in ("active",)][-3:]
     two = (now_utc() - dt.timedelta(hours=48)).strftime("%Y-%m-%dT%H:%M:%SZ")
     acks = [{"id": str(r.get("id") or ""), "verb": r.get("verb"), "at": r.get("ts"), "ok": str(r.get("ok")) == "TRUE", "note": str(r.get("note") or "")[:120]} for r in st.rows("Dash_Acks") if str(r.get("ts", "")) >= two]
@@ -925,7 +931,11 @@ def route(verb):
         if head == "RESUME":                                                 # FACE2 F3: Resume ends EVERY pause (his "Pause 7 days" too) - the one road of the policy card's Resume
             from whatifs import caretaker as CT
             return True, str(CT._policy_answer({}, "RESUME"))
-        set_setting("PAUSED", "TRUE"); log("paused by the owner"); return True, "paused"
+        set_setting("PAUSED", "TRUE"); log("paused by the owner")
+        try:                                                             # M9c: at once - a film due before the next tick must not slip out
+            from whatifs.manage import hold_scheduled; hold_scheduled("paused by the owner")
+        except Exception as x: log(f"the films were not held at the tap, the next tick holds them: {scrub(x)[:120]}", "WARN")
+        return True, "paused"
     if head == "SET" and len(parts) == 3 and parts[1] in SETTINGS_MAP:
         key, kind = SETTINGS_MAP[parts[1]]
         from whatifs.core import DEFAULTS
@@ -1220,7 +1230,7 @@ def _verdict(v, peers, kind=""):
     """One word against his own usual (the median of the same kind, at least 3 read): Strong, Good, Usual, Below; Waiting when not read yet. A Short under YouTube's first test is neither good nor bad, and no measure for others."""
     from whatifs.lifetime import STEP_TESTED
     if v is None: return "Waiting"
-    low = STEP_TESTED if kind == "short" else 0
+    low = STEP_TESTED if kind in ("short", "long") else 0      # K19 (29 Dec 2026): a long film too: 8 views against a usual 4 were called Strong
     if v < low: return "Not tested yet"
     read = [p for p in peers if p is not None and p >= low]
     if len(read) < 3: return ""

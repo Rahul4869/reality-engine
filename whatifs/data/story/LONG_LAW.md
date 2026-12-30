@@ -26,7 +26,7 @@ THE ARC AND THE ENDS: the comic films of 8 to 11 minutes.
 13. No joke by the hero or the narrator while somebody can be lost; at most one dry line by somebody else.
 14. None to two true facts in the film, each with its source.
 15. Exactly one question asked, as a joke, between a third and a half of the time. The title's answer only in the last 120 s.
-16. No line over 14 words, no machine phrase, no unsafe word in the voice or on a picture.
+16. No machine phrase, no unsafe word in the voice or on a picture.
 17. The first 30 seconds: sentence one = the power at work on a thing of yours, sentence two = a number or a second blow that makes one smile; by 12 s the rule in one sentence; by 25 s the first laugh; by 30 s one second of the worst moment to come; no greeting.
 18. 8 to 12 chapters, each named as a joke, none telling the end.
 19. End: heart, laugh, riddle, in this order (8), before or with the answer. The last picture is never broken. The film ends at most 2.5 s after the line that answers its last question; nothing speaks into another film. Only the question to the viewer (33) may follow, within 6 s; count 2.5 s from it.
@@ -35,7 +35,7 @@ THE ARC AND THE ENDS: the comic films of 8 to 11 minutes.
 22. The great choice: he could have it all, does something else, and what he gives up is his own.
 23. The way out of the last trap keeps to the rule; never a trick.
 24. One end, not five.
-25. The power is proved early by an everyday thing and an exact number, and it has ONE mechanical catch (a lock till midnight).
+25. The power is proved early by an everyday thing and an exact number, and it has ONE mechanical catch (a lock till dawn).
 26. Early: a named rival and a named loved one.
 27. A grown-up matter: work, money, love, family, pride. Petty fun first; then the loved one is in danger and he gives up the win for them. No illness, no death shown.
 28. THE LOSS STICKS: what he gives up at the great choice he never gets back, in no last scene, by no trick. He gets the person instead.
@@ -63,4 +63,5 @@ L11. THE DARE. Beside the hidden thing give one dare: "dare": {"claim": "one sen
 L12. ONE TOUCH of the viewer's own day, one line only, within the first 45 seconds and after the first deed: the writer names its line number in the field "touch"; it is a touch, never the story. Example: "This morning the bus left without you."
 L13. A CALM MOMENT INSIDE A FIGHT stands only with the danger already in the picture behind it: the viewer sees it before the figures do. Example: the storm is already in the picture behind the calm line.
 L14. WHAT A LINE CALLS "it" MUST BE SEEN: a word, a power or a sound that does something flies, hits or bends something in the picture; never only said. Example: the blow hits the kettle.
-L15. THE FIRST DEED: the first deed of the power, or the first impossible event without a power, is DONE by second 5; no line before it may explain (who he is, what the rule is, what happened before). A film may start in the middle of the danger and tell the how afterwards in at most 12 seconds. Example: the god's eyes are open in the first picture.
+L15. THE FIRST DEED: the first deed of the power, or the first impossible event without a power, is DONE by second 5; no line before it may explain (what the rule is, what happened before), except who he is: a line may say who he is before the first deed. A film may start in the middle of the danger and tell the how afterwards in at most 12 seconds. Example: the god's eyes are open in the first picture.
+L16. THE CLICK IS KEPT, THEN MORE: one of the film's three greatest sights, the title's promise itself, is DONE in the picture by second 10: mark its line "click": true. By second 50 one line says what still greater thing is on its way (who or what, never how it ends): mark it "more": true.

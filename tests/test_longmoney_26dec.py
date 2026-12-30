@@ -37,8 +37,9 @@ def off_sums(setting, monkeypatch):
 
 def test_with_the_long_films_off_every_sum_is_what_it_was(setting, monkeypatch):
     """The figures were read from the code as it was before this change (SHORTS_BESIDE_LONG planted at 10, the top a Sheet of that code holds): no keep, no redrawn price, no film road."""
-    assert off_sums(setting, monkeypatch) == {"films": 4, "kept": 0, "long_inr": 976.0, "short_inr": 400.93, "shorts": 10, "split": [10, 10, 0.0, 400.9, 10670.0, 6800.0],
-        "fit": [976.0, 3870.0, 6800.0], "parts": [4, 10, 12400.0, 423.92, 215.24], "own": 2030.0, "cap": 13000.0, "room": 10670.0, "begun": [], "machine": [7.05, 0.25],
+    # RULES 15 (V1): a Short is Rs 2.93 cheaper than before (400.93): the judges that only repeat another are silent, and the one direction now heads every ask
+    assert off_sums(setting, monkeypatch) == {"films": 4, "kept": 0, "long_inr": 976.0, "short_inr": 398.0, "shorts": 10, "split": [10, 10, 0.0, 398.0, 10670.0, 6827.0],
+        "fit": [976.0, 3843.0, 6827.0], "parts": [4, 10, 12400.0, 423.95, 212.31], "own": 2030.0, "cap": 13000.0, "room": 10670.0, "begun": [], "machine": [7.05, 0.25],
         "cells": {"BUDGET_ALL_IN_INR": "13500", "GITHUB_MONTH_MOST_INR": "2000", "BUDGET_FLOOR_INR": "11500", "BUDGET_CEILING_INR": "11500", "ELEVEN_MONTH_USD": "20"}, "films_month": 10, "claude_usd": 10}
 
 
@@ -205,7 +206,7 @@ def test_the_pocket_for_follow_ups_closes_once_and_his_later_word_stays(setting)
 # ruling 25: the card for Claude's balance
 def test_the_card_for_claude_reckons_the_long_films(setting, monkeypatch):
     on(setting, monkeypatch); road(monkeypatch, comicwrite=None); before = UNW.month_need_usd()
-    road(monkeypatch, comicwrite={"inr": float, "STEP_INR": {"words": 200, "readers": 10}, "ROLE": {"words": ("story_writer",), "readers": ("gem_pro",)}, "answers": lambda r: ("g" if r == "gem_pro" else "c", r)})
+    road(monkeypatch, comicwrite={"inr": float, "STEP_INR": {"words": 200, "readers": 10}, "usual": {"words": 200, "readers": 10}.get, "ROLE": {"words": ("story_writer",), "readers": ("gem_pro",)}, "answers": lambda r: ("g" if r == "gem_pro" else "c", r)})
     assert UNW.long_planned() == 20 and UNW.paper_claude_inr() == 200
     full = UNW.month_need_usd(); assert full >= before + 30
 

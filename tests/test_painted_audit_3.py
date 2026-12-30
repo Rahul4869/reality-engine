@@ -85,11 +85,11 @@ def test_half_price_sheets_wait_for_the_same_beings_reference(painted, monkeypat
 
     def order(kind, text, ep, path, *, slot, refs, **kwargs):
         if slot not in orders:
-            orders[slot] = [Path(ref).read_bytes() for ref in refs]
+            orders[slot] = [Path(ref).read_bytes() for ref in refs if Path(ref).parent != Path(PB.STYLE_DIR)]      # our style picture leads every order
             raise SL.PictureLater("out")
         Path(path).write_bytes(b"sheet")
 
-    def cut(path, sheet, out_dir, fid):
+    def cut(path, sheet, out_dir, fid, last=False):
         fields = []
         for field in sheet["fields"]:
             name = field["name"]
@@ -102,7 +102,7 @@ def test_half_price_sheets_wait_for_the_same_beings_reference(painted, monkeypat
     monkeypatch.setattr(SL, "picture_later", order)
     monkeypatch.setattr(SL, "pic_known", orders.__contains__)
     monkeypatch.setattr(PB, "cut", cut)
-    monkeypatch.setattr(PB, "_points_sheet", lambda fields, *a: ([{} for _ in fields], True))
+    monkeypatch.setattr(PB, "_points_sheet", lambda fields, *a: ([{} for _ in fields], True, None))
     monkeypatch.setattr(CF, "_pays", lambda *a: None)
     v = {"clock": [(0, 3)], "seconds": 3}
     first, second = (f"{painted['id']}|sheet|{s['id']}|0" for s in sheets)
@@ -162,11 +162,10 @@ def test_unreadable_painted_order_tells_the_owner_once(painted, monkeypatch, tmp
         raise SL.PictureLater("the picture batch cannot be read")
 
     monkeypatch.setattr(CF, "make", waits)
-    for days in (0, 3, 4):
-        got = CF._film(NOW + dt.timedelta(days=days), False)
-        assert "cannot be read" in got["waits"]
-    assert len(sent) == 1
-    assert "painted" in sent[0][1] and "cannot be read" in sent[0][1]
+    assert "cannot be read" in CF._film(NOW, False)["waits"] and sent == []
+    got = CF._film(NOW + dt.timedelta(days=3), False)      # JOB M16: three days with nothing new and the film is given up, with one line
+    assert not got["ok"] and "waited 3 days" in got["why"]
+    assert len(sent) == 1 and "was given up" in sent[0][1]
 
 
 def test_completed_craft_is_kept_while_its_partner_waits(painted, monkeypatch, tmp_path):
@@ -203,6 +202,7 @@ def test_safe_worker_substitution_is_reported_on_the_join(painted, monkeypatch, 
     v = {"clock": {}, "seconds": 1}
     # this is about the report on the join; a stand-in in the opening holding the film is tested in test_painted_add
     monkeypatch.setattr(PF, "SAFE_OPEN_S", 0.0)
+    monkeypatch.setattr(PF, "SAFE_ONE_IN", 1)      # (M15b: one safe shot of one is over one in twelve; the count is tested in test_safecount)
     def draw(seg, dest, wd, voice):
         if PF._pics_of(seg["plan"]):
             raise FileNotFoundError("missing.png")
@@ -211,7 +211,8 @@ def test_safe_worker_substitution_is_reported_on_the_join(painted, monkeypatch, 
     alerts = []
     monkeypatch.setattr(PF, "_draw_segment", draw)
     monkeypatch.setattr(NT, "send", lambda kind, words, **kw: alerts.append(words))
-    monkeypatch.setattr(PF.subprocess, "run", lambda *a, **kw: None)
+    probed = json.dumps({"streams": [{"nb_read_packets": "30", "r_frame_rate": "30/1"}]})      # RULES 38 (b): the join reads each scene's frames first
+    monkeypatch.setattr(PF.subprocess, "run", lambda cmd, *a, **kw: SimpleNamespace(stdout=probed) if cmd[0] == "ffprobe" else None)
     assert PF.part(painted, script, v, str(tmp_path), 0)["made"] == 1
     SJ.scenes(painted, script, v, str(tmp_path), NOW)
     SJ.scenes(painted, script, v, str(tmp_path), NOW)
