@@ -78,7 +78,8 @@ HEYGEN, VOICE = "heygen/heygen-video/image-to-video", "elevenlabs/tts/eleven-v4"
 def fal(monkeypatch, setting):
     """fal's price list as a dict the test turns: {model: (price, unit)}; a price that is an error is raised."""
     from whatifs import scout as SC
-    p = {HEYGEN: (0.035, "second"), "minimax/h3-max-turbo/image-to-video": (0.05, "second"), VOICE: (0.08, "1000 characters")}
+    p = {HEYGEN: (0.035, "second"), "minimax/h3-max-turbo/image-to-video": (0.05, "second"), VOICE: (0.08, "1000 characters"),
+         "elevenlabs/tts/eleven-v4-turbo": (0.04, "1000 characters")}      # try/last86-29dec, the second base: the turbo voice is bought too, so its price is read
     def prices(ids):
         for i in ids:
             if isinstance(p.get(i, (None,))[0], Exception): raise p[i][0]
@@ -142,7 +143,7 @@ def test_2_the_tick_reads_it_once_a_day_before_it_starts_a_short(live, fal, sett
     did = []; real = SC.fal_prices; monkeypatch.setattr(SC, "fal_prices", lambda ids: did.append("list") or real(ids)); monkeypatch.setattr(SH, "due", lambda *a, **k: did.append("due") or False)
     for t in (T0, T0 + 2 * H):
         with at(t): MG.tick()
-    assert did.index("list") < did.index("due") and did.count("list") == 3 and "due" in did[did.index("due") + 1:]
+    assert did.index("list") < did.index("due") and did.count("list") == 4 and "due" in did[did.index("due") + 1:]
 
 def test_2_the_story_road_counts_and_holds_its_clips_at_today_s_price(fal, setting):
     from whatifs import costguard as CG, governor as G, storypics as SP, storyrun as STR

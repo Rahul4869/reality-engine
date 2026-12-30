@@ -279,7 +279,7 @@ def test_10_run_saves_paid_work_when_frame_zero_raises_non_held_error(setting, m
 
 # 11. [A] storyrun.carried() and governor.TRIAL_AFTER omit story_looks, cover, ugly_film, film_marks, four_frames, story_view
 def test_11_carried_and_trial_after_include_all_story_non_clip_costs(setting):
-    _shipped_story(setting)
+    _shipped_story(setting); setting("REPEAT_JUDGES_ON", "TRUE")      # V1 (29 Dec 2026): the silent looks cost nothing; here they are asked
     L = {x["key"]: x["inr"] for x in CG.lines("short", fmt="D")}
     most = core.S("STORY_FILM_MAX_INR", float)
     non_visual = sum(v for k, v in L.items() if k not in ("hero_clips", "pictures", "rented_machine"))
@@ -527,7 +527,7 @@ def test_21_reopened_updates_only_story_row_not_earlier_row_with_same_short_id(s
 # 22. [S7 / D] storymarks.py:62 + storyvoice.py:100: dropping a spare line misaligns zip(units, ...) timestamps
 def test_22_storymarks_does_not_misalign_lines_after_dropped_spare_line(setting, monkeypatch):
     from whatifs import models as M, opening as OP, storymarks as MK
-    _shipped_story(setting)
+    _shipped_story(setting); setting("REPEAT_JUDGES_ON", "TRUE")      # V1 (29 Dec 2026): the marks are silent beside the film judge; here they are asked
     st = _story(1)
     # Mark beat 1's first line as dropped spare; build units without it
     all_lines = [(k, j, l["say"]) for k, b in enumerate(st["beats"], 1) for j, l in enumerate(b["lines"])]

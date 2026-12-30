@@ -51,12 +51,17 @@ def twin(row):
             return r["twin"], r["frames"][hashlib.sha1(str(row.get("id")).encode("utf-8")).digest()[0] % len(r["frames"])]
     return "", ""
 
+def _named(row):
+    """The words that name what a Short is about: a scene's own title is a tease ("... Knows Your Secret"), its premise is its long film's title, which names the thing; else the title."""
+    from whatifs import scenecut as SC
+    return (SC.scene_of(row) and row.get("premise")) or row.get("title")
+
 def story_words(row):
     """Up to 3 words that name the story: its own topic words as people type them ("stop time"), else those of its TITLE (its premise is a private moment, not the thing)."""
     from whatifs import release as REL, storyshort as ST
     try: own = ST.topic_of(row.get("id"))
     except Exception as e: log(f"the film's own topic words were not read: {scrub(e)[:100]}", "WARN"); own = []
-    return [w for w in list(dict.fromkeys(_plain(x) for x in own)) or REL.topic_words({"title": row.get("title")}, 9) if w and w not in NO_TOPIC][:3]
+    return [w for w in list(dict.fromkeys(_plain(x) for x in own)) or REL.topic_words({"title": _named(row)}, 9) if w and w not in NO_TOPIC][:3]
 
 def _term_words(t): return set(re.findall(r"[a-z0-9]+", _plain(t)))
 
@@ -141,7 +146,7 @@ def under(row, text):
 
 def playlist(row):
     """(name, its two sentences) of a story's family."""
-    title = _plain(row.get("title"))
+    title = _plain(_named(row))
     return next((name, about) for name, rx, about in PLAYLISTS if re.search(rx, title))
 
 LONG_LIST = ("Long what if stories", "The long stories of this channel, each one a single what if.")

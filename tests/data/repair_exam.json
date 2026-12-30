@@ -55,7 +55,7 @@
     {
      "filename": "whatifs/scout.py",
      "status": "modified",
-     "patch": "@@ -23,7 +23,7 @@\n     out, params = [], {\"category\": category, \"status\": \"active\", \"sort\": \"recent\", \"limit\": 50}\n     for _ in range(3):                                                        # newest first; 3 pages is plenty weekly\n         j = _get(f\"{FAL}/models\", params, h); out += j.get(\"models\", [])\n-        if not j.get(\"has_more\"): break\n+        if not j.get(\"has_more\") or not j.get(\"next_cursor\"): break\n         params[\"cursor\"] = j[\"next_cursor\"]\n     return out\n ",
+     "patch": "@@ -23,7 +23,7 @@\n     out, params = [], {\"category\": category, \"status\": \"active\", \"sort\": \"recent\", \"limit\": 50}\n     for _ in range(3):                                                        # newest first; 3 pages is plenty weekly\n         j = get(f\"{FAL}/models\", params, h); out += j.get(\"models\", [])\n-        if not j.get(\"has_more\"): break\n+        if not j.get(\"has_more\") or not j.get(\"next_cursor\"): break\n         params[\"cursor\"] = j[\"next_cursor\"]\n     return out\n ",
      "additions": 1,
      "deletions": 1
     }
@@ -255,7 +255,7 @@
     {
      "filename": "whatifs/scout.py",
      "status": "modified",
-     "patch": "@@ -21,7 +21,7 @@\n         return [{\"endpoint_id\": \"fal-ai/newvid/v1/image-to-video\", \"metadata\": {\"display_name\": \"NewVid 1\", \"status\": \"active\", \"date\": \"2026-11-08\"}}]\n     h = {\"Authorization\": f\"Key {env('FAL_KEY')}\"} if env(\"FAL_KEY\") else {}\n     out, params = [], {\"category\": category, \"status\": \"active\", \"sort\": \"recent\", \"limit\": 50}\n-    for _ in range(3):                                                        # newest first; 3 pages is plenty weekly\n+    while True:                                                               # newest first; every page\n         j = _get(f\"{FAL}/models\", params, h); out += j.get(\"models\", [])\n         if not j.get(\"has_more\"): break\n         params[\"cursor\"] = j[\"next_cursor\"]",
+     "patch": "@@ -21,7 +21,7 @@\n         return [{\"endpoint_id\": \"fal-ai/newvid/v1/image-to-video\", \"metadata\": {\"display_name\": \"NewVid 1\", \"status\": \"active\", \"date\": \"2026-11-08\"}}]\n     h = {\"Authorization\": f\"Key {env('FAL_KEY')}\"} if env(\"FAL_KEY\") else {}\n     get = fetch or _get\n     out, params = [], {\"category\": category, \"status\": \"active\", \"sort\": \"recent\", \"limit\": 50}\n-    for _ in range(3):                                                        # newest first; 3 pages is plenty weekly\n+    while True:                                                               # newest first; every page\n         j = get(f\"{FAL}/models\", params, h); out += j.get(\"models\", [])\n         if not j.get(\"has_more\"): break\n         params[\"cursor\"] = j[\"next_cursor\"]",
      "additions": 1,
      "deletions": 1
     }

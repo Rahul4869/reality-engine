@@ -5,7 +5,7 @@ import requests
 from zoneinfo import ZoneInfo
 import hashlib
 import html as _html          # AF-L7c (RULING_AUDIT_2 H3, M9): the model's words in a card or mail are escaped (a bare `html` is a local name in one function below)
-from whatifs.core import S, fit_json, store, log, iso, parse_iso, now_utc, set_setting, status, flush_log, JOB, FAKE, env, DEFAULTS, TABS, pause_state, month_spend, gheaders, WORK, scrub, TICK_READ_KEEP_S, FAULTS
+from whatifs.core import S, fit_json, store, log, iso, parse_iso, now_utc, set_setting, status, flush_log, JOB, FAKE, env, DEFAULTS, TABS, pause_state, pause_until, month_spend, gheaders, WORK, scrub, TICK_READ_KEEP_S, FAULTS
 from whatifs import prompts as P
 from whatifs.models import ask, discover_models
 from whatifs import publish as PUB
@@ -52,6 +52,11 @@ def _hour_rows(mm):
         out.append({"hour": planned.hour, "at": pub, "v24": v})
     return out
 
+def _seen_rows(mm):
+    """_hour_rows once the films are shown: while the middle one has under STORY_UNSHOWN_UNDER views the hours differ by chance alone, so none is tried and none learned."""
+    rows = _hour_rows(mm)
+    return rows if rows and GR._median([r["v24"] for r in rows]) >= S("STORY_UNSHOWN_UNDER", float) else []
+
 def _learn_hour(now=None):
     """PK2 (weekly, the Sunday block of learn): the long-video hour moves one hour at most, at most once in 7 days, only on the channel's own first-24-hour
     counts (growth.best_hour). Writes PUBLISH_HOUR_LEARNED and PUBLISH_HOUR_MOVED_AT - never his PUBLISH_HOUR_ET. Returns the hour in use."""
@@ -60,7 +65,7 @@ def _learn_hour(now=None):
     except Exception: hh, mm = 10, 0
     lh = _learned_hour(); cur = hh if lh is None else lh; moved = parse_iso(S("PUBLISH_HOUR_MOVED_AT"))
     if moved is None or (now - moved).total_seconds() >= 7 * 86400:
-        new = GR.best_hour(_hour_rows(mm), cur)
+        new = GR.best_hour(_seen_rows(mm), cur)
         if new != cur:
             set_setting("PUBLISH_HOUR_LEARNED", str(new)); set_setting("PUBLISH_HOUR_MOVED_AT", iso(now))
             log(f"publish hour learned: {cur}:00 -> {new}:00 US Eastern (the channel's own first-24-hour counts)"); return new
@@ -71,7 +76,7 @@ def next_slots(n=3, after=None, days=None):
     try: hh, mm = [int(x) for x in (S("PUBLISH_HOUR_ET").strip() + ":0").split(":")[:2]]   # '10:00' or '10:00:00' (Sheets time)
     except Exception: hh, mm = 10, 0
     lh = _learned_hour(); hh = hh if lh is None else lh      # PK2: the hour the channel's own data chose (empty/bad cell = his PUBLISH_HOUR_ET)
-    try: rows = _hour_rows(mm)                                # PK2: read once; a failed read = no trial
+    try: rows = _seen_rows(mm)                                # PK2: read once; a failed read = no trial
     except Exception: rows = []
     from whatifs.governor import publish_days                       # v9.4a: Runway mode publishes on RUNWAY_PUBLISH_DAYS
     days = days or [DAYS[d.strip()[:3]] for d in publish_days().split(",") if d.strip()[:3] in DAYS]      # days given = the drawn story films: any day (comicfilm.publish_slot)
@@ -113,19 +118,41 @@ def kill_check():
             st.update("Episodes", "episode_id", e["episode_id"], {"status": "KILLED", "updated": iso()}); log(f"{e['episode_id']} (held) dropped by owner")
             _CK.clear(e["episode_id"])          # v8.3: its saved pictures and clips no longer sit in Drive for ever
 
+def his_date(vid, ours):
+    """M9c: he dated it himself - YouTube holds another hour than the one the program wrote."""
+    seen, mine = parse_iso((PUB.yt_status_full(vid) or {}).get("publishAt")), parse_iso(ours)
+    return bool(seen and mine and abs((seen - mine).total_seconds()) > 60)
+
+def pause_refused(title, vid, at, ref):
+    """M9c: YouTube did not take a film off its date in a pause - ONE card a film, with what to tap (never "goes public <hour>": the pause rewrites that)."""
+    NT.send("uploads_private", f"'{title}': the pause could NOT take its date off YouTube. Its date still stands: {NT.his_time(iso(at))}. Open YouTube Studio, tap this video, tap Visibility, choose Private, "
+            f"tap Save: https://studio.youtube.com/video/{vid}/edit", episode=ref, dedupe_key=f"uploads_private|pause|{ref}")
+
+def light_pass():
+    """A quiet pass of the clock does only what may never wait: his KILL, and in a pause the films that still carry a date."""
+    kill_check()
+    if paused(): hold_scheduled("paused")
+    return {"action": "quiet"}
+
 def hold_scheduled(reason="paused"):
     """While paused, videos already on YouTube's schedule are switched to private so they do NOT publish on their own.
     v12 B-OWNER (PART J, CJ-1 = OF-6): a video waiting for his approval that YouTube kept on its schedule (CF-1b's open `unscheduled|<ep>` hold) is asked
     too - taken private it stays AWAITING_APPROVAL (never HELD: the pause's end re-schedules HELD, and he never approved it) and the hold closes; refused
     (False or a raise), nothing is touched and the alarm says so with the Studio link - the next paused tick asks again."""
-    st = store(); n = 0
+    st = store(); n = 0; until = pause_until()
+    if until and until <= now_utc(): until = None
     kept = {str(r.get("dedupe_key"))[len("unscheduled|"):] for r in NT.open_rows() if str(r.get("dedupe_key") or "").startswith("unscheduled|")}
     for e in st.rows("Episodes"):
         t = parse_iso(e.get("slot_et"))
+        if until and t and t > until: continue      # M9c: the pause ends before its hour
         if e.get("status") == "SCHEDULED" and e.get("yt_id") and t and t > now_utc():
-            try: held_now = PUB.yt_set_privacy(e["yt_id"], "private")      # P2-M1 (audit MONEY L9): a raise is a refusal for THIS video only - the other videos are still asked and the paused tick goes on
+            try:
+                if his_date(e["yt_id"], e["slot_et"]): continue
+                held_now = PUB.yt_set_privacy(e["yt_id"], "private")      # P2-M1 (audit MONEY L9): a raise is a refusal for THIS video only - the other videos are still asked and the paused tick goes on
             except Exception as x: held_now = False; log(f"{e['episode_id']}: the pause could not take it private ({scrub(x)[:120]}) - asked again at the next paused run", "WARN", e["episode_id"])
+            if not held_now: pause_refused(e.get("title") or e["episode_id"], e["yt_id"], t, e["episode_id"])
             if held_now:
+                NT.close_key(f"uploads_private|pause|{e['episode_id']}", "the pause took its date")
                 st.update("Episodes", "episode_id", e["episode_id"], {"status": "HELD", "notes": _note(e, f"held: {reason}"), "updated": iso()}); n += 1
                 log(f"{e['episode_id']} held ({reason}) - it will be re-scheduled when the pause ends")
         elif e.get("status") == "AWAITING_APPROVAL" and e.get("episode_id") in kept and e.get("yt_id") and t and t > now_utc():      # CJ-1: YouTube kept it on its schedule
@@ -141,6 +168,9 @@ def hold_scheduled(reason="paused"):
             log(f"{ep_} made private ({reason}) - it still waits for his approval, so the pause's end does not schedule it")
             for r in NT.open_rows():
                 if r.get("dedupe_key") in (f"unscheduled|{ep_}", f"uploads_private|pause|{ep_}"): st.update("Owner_Actions", "id", r["id"], {"status": "ANSWERED", "answered_at": iso(), "answer": f"done: made private by the pause ({reason})"})
+    try:
+        from whatifs import comicfilm as CF; n += CF.hold_dated(until)      # M9c: the long films of tab Specials carry a date too
+    except Exception as x: log(f"the pause did not reach the long films ({scrub(x)[:120]}) - asked again at the next paused run", "WARN")
     return n
 
 KEPT_PRIVATE = "kept private after the pause (DASH1)"      # DASH1 H: the note that marks a held video kept private, so it is named to him once
@@ -431,6 +461,8 @@ def tick():
     try:                                                               # T11 of job 26 (R10): YouTube's own clock never posts a film the judge did not pass (paused or not)
         from whatifs import publicdoor as DOOR, judgejob as JJ; DOOR.sweep_private(); JJ.tick()      # T12: the waiting films judged, their judged hours counted (not while paused; PR 0: nor on a machine without ffmpeg)
     except Exception as x: log(f"the public door's sweep did not run: {scrub(x)[:160]}", "WARN")
+    try: monthly_jobs()          # the monthly newest look: once a month on the tick (and daily retries while a sellers' page does not answer)
+    except Exception as x: log(f"the monthly newest look skipped: {scrub(x)[:160]}", "WARN")
     try:                                                               # READ_69 (24 Dec 2026): the trial film the desk posted by hand, paused or not
         from whatifs import shorts2 as SH2; SH2.posted_by_hand(); SH2.hand_cards()      # row B22: the card of a film a person posts
     except Exception as x: log(f"the trial film's address was not read: {scrub(x)[:160]}", "WARN")
@@ -523,6 +555,9 @@ def tick():
         SAL_.pair(now_utc())
     except Exception as x: log(f"the launch pair's step skipped: {scrub(x)}", "WARN")
     resume_held()
+    try:                                                        # M9c: the long films the pause took off their date get their next free days
+        from whatifs import comicfilm as CFR; CFR.resume_dated()
+    except Exception as x: log(f"the long films of the pause were not dated again: {scrub(x)[:120]}", "WARN")
     try:                                                        # v12 V4b step 6 (memo 3.6, THE READING): every hour, before any model call - a long video's
         from whatifs.org import appetite as APP                 # views, likes, comments and asking authors in its hours 1 to 48 (a failed read writes nothing)
         APP.read(now_utc())
@@ -592,6 +627,12 @@ def tick():
         try:                                                    # BOARD row Q12 (25 Dec 2026): Google's price page once a week, for every model of Google's in use
             from whatifs import googleprices as GPR; GPR.read()
         except Exception as x: log(f"Google's prices were not read: {scrub(x)}", "WARN")
+        try:                                                    # 29 Dec 2026: Anthropic's public page and our voice seller's page, weekly under the same laws
+            from whatifs import sellerprices as SPR; SPR.read()
+        except Exception as x: log(f"the seller prices were not read: {scrub(x)}", "WARN")
+        try:                                                    # 29 Dec 2026: on day 3 the month before's book beside the seller's own meter
+            from whatifs import realbill as RBL; RBL.run()
+        except Exception as x: log(f"the real bill was not checked: {scrub(x)}", "WARN")
         try:                                                    # BOARD row 17b (24 Dec 2026): the counted balance beside the seller's own, once a day
             from whatifs import unwatched as UNWB; UNWB.balances()
         except Exception as x: log(f"the seller's own balance was not compared: {scrub(x)}", "WARN")
@@ -635,6 +676,9 @@ def tick():
         try:                                                    # the bait clip of a finished long film, once, at an ET slot
             from whatifs import baitclip as BC28; BC28.tick()
         except Exception as x: log(f"the bait clip tick was skipped: {scrub(x)}", "WARN")
+        try:                                                    # 29 Dec 2026: dare answers 7 days on and viewer what-if comments
+            from whatifs import names as NM29; NM29.tick()
+        except Exception as x: log(f"the names tick was skipped: {scrub(x)}", "WARN")
         try:                                                    # v11 (K158): the 48-hour breakout monitor (1 API unit per 50 videos)
             from whatifs import breakout as BRKM; BRKM.monitor()
         except Exception as x: log(f"breakout monitor skipped: {scrub(x)}", "WARN")
@@ -1163,6 +1207,8 @@ def learn():
     except Exception as x: log(f"v12 DRIFT flips skipped: {scrub(x)}", "WARN")
     try: m8_watch_upgrade(st)                                    # LIVE_AUDIT M8: four YouTube Help pages join the weekly page watch (after the drift move)
     except Exception as x: log(f"LIVE_AUDIT M8 move skipped: {scrub(x)}", "WARN")
+    try: standards_move(st)                                      # the switch-on (29 Dec 2026): today's standard values over older ones, before the moves that ask STORY_ON
+    except Exception as x: log(f"the standard values' move skipped: {scrub(x)}", "WARN")
     try: j3_short_formats(st)                                    # JOB 3: the Shorts are made in the formats of scenes from now on (once)
     except Exception as x: log(f"JOB 3 switch skipped: {scrub(x)}", "WARN")
     try: mix_c_move(st)                                          # THIRD PR T4: the decided mix A 42 / B 25 / C 33 reaches a Sheet whose JOB 3 move ran before C (once)
@@ -1808,6 +1854,22 @@ def m8_watch_upgrade(st):
 
 J3_TOLD = "From today your Shorts come in three shapes: 'If this happened to you', 'Your first day' and 'The whole story'. Nothing to do."      # REVIEW1 A6: what he is told of the move (PART B C: three shapes)
 J3_MIX = {"A": 42, "B": 25, "C": 33}      # PART B C, THE DECIDED MIX (the desk, 12 Dec 2026, from the count of 1,168 small-channel Shorts): of every 12 Shorts A 5, B 3, C 4 (of 22: 9 / 6 / 7)
+
+def standards_move(st):
+    """ONE time for each new standard (its done cell STANDARDS_DONE keeps which): a cell of cellmoves.OLD_STANDARDS that still holds exactly an older
+    standard value of ours gets today's. Any other value stays, and so does an old one typed back after the move. Returns the cells written."""
+    from whatifs import cellmoves as CM
+    try: done = json.loads(str(S("STANDARDS_DONE") or "{}"))
+    except ValueError: done = {}
+    done = done if isinstance(done, dict) else {}
+    todo = {k: CM.sign(DEFAULTS[k][0]) for k in CM.OLD_STANDARDS if done.get(k) != CM.sign(DEFAULTS[k][0])}
+    if not todo: return []
+    have = {r.get("key"): str(r.get("value", "")).strip() for r in st.rows("Settings")}
+    wrote = [k for k in todo if k in have and any(CM.same(have[k], old) for old in CM.OLD_STANDARDS[k])]
+    for k in wrote: set_setting(k, DEFAULTS[k][0])
+    set_setting("STANDARDS_DONE", json.dumps(dict(done, **todo), separators=(",", ":")))
+    if wrote: log("today's standard values written over older ones on the Sheet: " + ", ".join(wrote))
+    return wrote
 
 def j3_short_formats(st):
     """ONE time (JOB 3, NOTES/STEP1_WHAT_WINS/DECISION.md; the desk's call under item 605): from here on the Shorts are made in the formats of scenes -
@@ -2712,15 +2774,44 @@ def money_check():
             due.append((days, name, what, url, f"about <b data-n='{name} credit'>{days:.0f} days</b> of credit left."))
     if (msgs or due) and not advised: NT.mail("topup", "Top-up reminder", dedupe_key="topup|" + NT._india_day(), html=_recharge_html(due, msgs, "<p>If you do nothing: videos already scheduled still publish, but no new video can be made once the fal or Claude credit runs out (pictures have no free stand-in; without Claude no new story is written, only the stories that lie ready are filmed, and the checking moves to Gemini). If you switch on automatic recharge on a provider's own page, also switch on \"Automatic recharge\" in your dashboard's Money tab: these reminders then stop.</p>"))
 
+def monthly_jobs(now=None, fetch=None):
+    """Once a month, on the tick (monthly_brief asks it first, before the brief's switch): the sellers' pages' end dates into the one table, the counted
+    faults, ONE repair build started by the look itself (whatifs/enddates.py:start_monthly), no card of its own, and the month's lines
+    in the monthly mail. A page that does not answer is tried again on the next days' ticks (at most three days, then said once in the monthly mail) and
+    the month is NOT stamped done meanwhile: a red run is never shown green."""
+    now = now or now_utc(); mk = now.strftime("%Y-%m")
+    from whatifs import enddates, comebacks
+    if pause_state(clock=lambda: now)[0]: return      # his pause: no repair is bought (as tools/repair.py); the month stays open, so it runs by itself after his Resume
+    stamped = str(S("MONTHLY_JOBS") or "")[:7] == mk
+    if stamped and not enddates.retry_due(now): return
+    v = enddates.miss()
+    if v.get("days") and not v.get("told") and len(v["days"]) < enddates.TRY_DAYS and v["days"][-1] >= now.strftime("%Y-%m-%d"): return      # tried today: the next day's tick
+    try:
+        enddates.monthly(now=now, fetch=fetch)          # the sellers' pages: the table is rewritten, a miss records its day
+        comebacks.monthly(now=now)                      # once a month: the counted faults of the Run_Log's WARN and ERROR lines
+        enddates.start_monthly(now=now)                 # at most one repair build a month, started here
+        if not FAKE:
+            try:
+                from whatifs import scout as _SC; _SC.offer(now=now)   # new models nobody knows: a log line and a monthly-mail line, never a card
+            except Exception as e: log(f"the new-model lines were not noted ({scrub(e)[:120]})", "WARN")
+        if enddates.miss_pending() and len(enddates.miss()["days"]) < enddates.TRY_DAYS:
+            return                                      # not stamped green: tomorrow's tick tries the page again
+        if enddates.miss_pending(): enddates.after_miss(now)      # three days tried: said once in the monthly mail
+        else: enddates.monthly_mail(now=now)            # the month's lines (new models, pages) in one mail
+    except Exception as e: log(f"end dates and counted faults skipped ({scrub(e)[:120]})", "WARN"); return
+    set_setting("MONTHLY_JOBS", mk)
+
+
 def monthly_brief():
     JOB["name"] = "brief"; st = store()
+    monthly_jobs()      # the monthly jobs run before the brief's switch: they run even when the brief steps aside
     if not S("MONTHLY_BRIEF_ON", bool): log("monthly brief: steps aside (MONTHLY_BRIEF_ON FALSE) - no model call, no e-mail"); return      # ROLES B2 (item 636): nobody reads it
     from whatifs.models import learn_paused
     if learn_paused("the monthly brief"): flush_log(); return
     _all_rev = st.rows("Revenue_Log"); rev = [dict(r, month=G.month_key(r.get("month")) or r.get("month"), inr_received=G.money_num(r.get("inr_received"))) for r in _all_rev[-3:] if not (G._estimate_row(r) and any(not G._estimate_row(x) and G.month_key(x.get("month")) == G.month_key(r.get("month")) for x in _all_rev))]      # a month he typed counts its typed rows alone: its estimate is left out here too
     data = {"analytics": st.rows("Analytics")[-15:], "spend_month": G.own_spend_inr(), "cap": G.cap_inr(),      # v12 V4: his own money
             "revenue": rev,
-            "lessons": st.rows("Lessons")[-10:], "trends": [r["item"] for r in st.rows("Trend_Brief")[-15:]]}
+            "lessons": [r for r in st.rows("Lessons") if not str(r.get("applies_to") or "").startswith("maker:")][-10:], "trends": [r["item"] for r in st.rows("Trend_Brief")[-15:]]}
     try:                                                        # v9: the experiments and the season feed the brief (recommendations only)
         data["experiments"] = st.rows("Experiments")[-8:]; data["season"] = st.rows("Season")[-8:]
         from whatifs import insights as INS                     # v9.1: role ROI and the retention map (report only)
@@ -2833,6 +2924,8 @@ def setup():
     except Exception as x: log(f"v12 DRIFT flips skipped: {scrub(x)}", "WARN")
     try: m8_watch_upgrade(st)                                    # LIVE_AUDIT M8: four YouTube Help pages join the weekly page watch (after the drift move)
     except Exception as x: log(f"LIVE_AUDIT M8 move skipped: {scrub(x)}", "WARN")
+    try: standards_move(st)                                      # the switch-on (29 Dec 2026): today's standard values over older ones, before the moves that ask STORY_ON
+    except Exception as x: log(f"the standard values' move skipped: {scrub(x)}", "WARN")
     try: j3_short_formats(st)                                    # JOB 3: the Shorts are made in the formats of scenes from now on (once)
     except Exception as x: log(f"JOB 3 switch skipped: {scrub(x)}", "WARN")
     try: mix_c_move(st)                                          # THIRD PR T4: the decided mix A 42 / B 25 / C 33 reaches a Sheet whose JOB 3 move ran before C (once)
