@@ -66,6 +66,7 @@ def _retell_walk(p, kind, spent, setting, monkeypatch, wd):
 
 def _film_walk(road, setting, monkeypatch, sec, first=False, at_most=False, dear=0, mended=False, held=False, retell="", kill="", paid=None, die_at=0, each_wait=None, fine=None):
     from whatifs import besidehit as BH, comicfilm as CF, comicwrite as CW, models as M, paintfilm as PF, storyvoice as SV, viewer as VW
+    monkeypatch.setattr(core, "WORK", os.path.join(road.wd, "work"))      # a walk of its own: the answers an earlier walk's film of the same name was given lie in its book and were not asked again
     orders, dead, gone = [], [], []      # gone = the job died before an order left (M4); dead = right after a loud order (M1)
     # the loud thumbnails' paid orders as they leave; kill = the job dies once, right after that one
 
