@@ -1503,7 +1503,9 @@ def _run(lid, now):
     if "silent" in SF._rows(one): SF._back(one, wd, "silent")
     elif _painted(script):
         from whatifs import comicfilm as CF, paintalive as PA, paintcut as PC
-        PA.phone(p, ups, script, src, lambda: _keep(lid, st, now), lambda inr: CF._had(lid) + inr <= _film_stop(lid) + 1e-9)      # every view moves here too, staged for the phone and not cut out of the wide film
+        moved = PA.phone(p, ups, script, src, lambda: _keep(lid, st, now), lambda inr: CF._had(lid) + inr <= _film_stop(lid) + 1e-9)      # every view moves here too, staged for the phone and not cut out of the wide film
+        if PA.on() and PA.ready() and moved < PA.MOVING_LEAST:
+            p.pop("alive_asked", None); _keep(lid, st, now); return {"ok": False, "waits": f"only {moved:.0%} of the phone version really moves", "id": ep}      # no slideshow goes out as a Short: the next job asks again, TRIES times
         PC.draw(ups, src, wd, silent)
         SF._store(one, "silent", wd, ["silent.mp4"])
     else:

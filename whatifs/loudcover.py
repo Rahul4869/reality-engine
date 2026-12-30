@@ -22,7 +22,7 @@ TEMPLATE = ("Create one image, 16:9 landscape: a YouTube thumbnail that EXPLODES
             "Behind it stands the opposite light and colour: warm against cold, dark against bright. "
             "Extreme wide-angle perspective, everything bursts towards us. Glossy, clean, funny, not ugly. Nothing important in the lower right corner. {WRITING} No logo, no frame.")
 IDEAS_SYSTEM = "You invent loud YouTube thumbnails for our own cartoon film. The deed is seen before any word is read. Answer with JSON only."
-FEELING = ("FIRST, BEFORE ANY IDEA, ask yourself about THIS film: a tired stranger flicks past; what does he secretly long for, envy, dread or burn to know that this film touches? "
+FEELING = ("FIRST, BEFORE ANY IDEA, ask yourself about THIS film: a stranger flicks past; what does he secretly long for, envy, dread or burn to know that this film touches? "
            "Not the polite answer, the true one. It is another one in every film, so there is no fixed scene for it. Each idea makes him feel it in half a second, before he can think; say it in \"feeling\". "
            "The pull is in faces, in what is about to happen and in what he must know, NEVER in bare skin, a sexual pose or a body on show; love is between grown-ups only.\n")
 LOOK_SYSTEM = "You compare loud cartoon thumbnails on one contact sheet. Answer with JSON only."

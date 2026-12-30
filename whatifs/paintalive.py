@@ -7,7 +7,7 @@
 # raises; a film asks once (a job killed on the way does not ask again).
 import copy, hashlib, json, os, re, shutil
 
-from whatifs.core import S, log, scrub
+from whatifs.core import FAKE, S, log, scrub
 
 CLIP_W, CLIP_H, FPS = 832, 480, 24            # the size the model's makers recommend; it comes home sharpened to 1920 x 1080
 LEAST_S, MOST_S, OPEN_S = 1.8, 5.0, 60.0      # a clip's length; and the first minute, where a viewer decides
@@ -17,24 +17,31 @@ SLOWEST = 0.6                                 # a view longer than its clip play
 FILM_MOST = 420                               # clips a film may order: every view of an eight and a half minute film
 MINUTES = 50                                  # what the job must still have
 LOT = 48                                      # so many pictures or clips are asked about in one question
+MOVING_LEAST = 0.85                           # so much of a film's views must really move: a film with less is a slideshow, and none goes out (30 Dec 2026)
+DAYS_MOST, FILM_LEAST_USD = 3, 4.0            # so many days a film waits for the clips it lacks; and what the month must still have before one is begun
 AGAIN_LEAST = 3                               # so many refused clips are worth a second start of the machine
 STILL, CUT = 0.6, 38.0                        # mean grey levels: a clip that moves less is no clip; one step that jumps more is a cut
 SHEET_ROWS, PICS, THUMB = 8, 4, (256, 144)
 HEAD = "A hand-drawn comic painting with bold ink outlines comes fully alive as big-budget feature animation. "
-TAIL = (" Continuous, fast, physical movement in every part of the picture from the first frame to the last: bodies, cloth, hair, water, smoke and light. Everybody finishes the movement "
-        "they are caught in. The camera stands still. The ink lines, faces, clothes, colours and light stay exactly as drawn, nobody and nothing new comes in. No cut, no text.")
+SHOT = " One fixed shot from one place: what fills the picture at the start still fills it at the end. "
+TAIL = (SHOT + "Bodies, faces, hair and cloth move fast, with weight and force, from the first frame to the last, and everybody finishes the movement they are caught in. "
+        "Only those who are in the picture are ever in it, with the same ink lines, faces, clothes, colours and light as drawn. No cut, no text.")
+PLACE = (SHOT + "Everything moves fast, with weight and force, from the first frame to the last, and only what is drawn here is ever in the picture, with the same ink lines, colours and light. No cut, no text.")
+BODY = re.compile(r"\b(he|she|him|his|hers?|man|men|woman|women|boys?|girls?|child|children|people|crowds?|passengers?|officers?|sailors?|everybody|somebody|faces?|eyes?|mouths?|hands?|fingers?|arms?|shoulders?|hair|hips?)\b", re.I)      # an order that spoke of bodies brought people into an empty harbour (30 Dec 2026)
+CLEAR = " The air around them stays clear and empty."      # 30 Dec 2026: "water, smoke and light" stood in every order, and white puffs and splashes came up in corridors; where nothing burns or flows the order says so
+WET = re.compile(r"\b(water|sea|wave|waves|spray|surf|foam|rain|storm|snow|smoke|steam|breath|dust|fire|flames?|burns?|burning|explo\w*|splash\w*|harbour|river|fog|mist|clouds?|powder|sparks?)\b", re.I)
 EYE = "You check short clips made from paintings, before a film shows them. Answer with JSON only, naming only what you see."
 ASK = ('Each row is one clip: its first picture is the painting, the next three are what became of it. For each row say whether the clip can be shown. It can NOT when a thing or a person '
        'appears that was not in the painting and does not belong (a second copy of somebody, a huge object from nowhere, lettering), when a face or a body melts or becomes somebody else, or '
-       'when the picture is broken or indecent. Fast movement, spray, dust, people running or turning round are what is wanted and are fine. '
+       'when the picture is broken or indecent, or when white puffs or water come up where nothing burns or flows. Fast movement, people running or turning round, spray and dust that the deed throws up are what is wanted and are fine. '
        'Answer: {"rows": [{"row": 1, "ok": true, "why": "a few words"}]}, one entry for every row.')
 DIRECT = "You are the animation director of the most watched animated films. Answer with JSON only."
 MOVES = ('Each numbered picture is the first frame of a shot of about two seconds, and its row below gives the words spoken over it. For each picture write in one or two plain English sentences what '
          'everybody and everything in it DOES in those two seconds: the biggest, clearest movement that fits the words and the moment, so that it tells the words with the sound off. '
          'Move what the moment forces to move, in the order the force reaches it: who or what starts it, which part moves first, what follows, resists or is left behind, and what has visibly changed when it ends. '
          'No picture stands still: a stare breathes, narrows its eyes and closes a fist while the world behind it goes on. Say who moves which part of the body and which way, and what cloth, hair, '
-         'water, smoke, things and the crowd do. The action goes on from the pose that is drawn: a face changes what it feels, a fall falls, a crowd turns and runs, a lamp swings to its end. Every movement is full and strong, never "slightly", "gently" or "steady". Name people by how they '
-         'look, not by name. Nobody new and nothing new comes in, no camera, no light effects, no word with two meanings (the front of a ship is its prow).\nAnswer: {"rows": [{"row": 1, "moves": "..."}]}, one entry for every number.\n\n')
+         'things and the crowd do, and water or smoke only where it is painted. The action goes on from the pose that is drawn: a face changes what it feels, a fall falls, a crowd turns and runs, a lamp swings to its end. Every movement is full and strong, never "slightly", "gently" or "steady". Name people by how they '
+         'look, not by name. Speak only of whom and what you can see in the picture: somebody who is outside it or shows only a hand is not named, or a stranger is painted in for them. Nobody new and nothing new comes in, no camera, no light effects, no word with two meanings (the front of a ship is its prow).\nAnswer: {"rows": [{"row": 1, "moves": "..."}]}, one entry for every number.\n\n')
 DIRECT_PICS, DIRECT_THUMB = 12, (480, 270)
 GREAT_KIND, GREAT_TOP, GREAT_ATONCE = "clip_omni_wide_3s", 12, 3      # the maker of the great moments: of three tried on one painting it alone kept the figure and gave it weight (30 Dec 2026)
 GREAT_HEAD = "The picture is the first frame of one single shot. Keep its painted style, its colours and every figure exactly as drawn. The camera stands still, no cut. It starts at once, fast, heavy and full of force: "
@@ -65,6 +72,22 @@ def great_room(p, more=0):
         inr = great_inr()
         return bool(SK._key("google")) and bool(SL.door(GREAT_KIND)[0]) and CF._fits(p, inr * (1 + more), "pictures") and bool(G.extras_allowed(inr * (1 + more), kind="film", ref=p["id"])[0])
     except Exception as e: log(f"no great moment was bought ({scrub(e)[:100]})", "INFO", p.get("id")); return False
+
+
+def ready(): return all(os.environ.get(k) for k in FM_KEYS()) and not FAKE
+
+
+def FM_KEYS():
+    from whatifs import freemotion as FM
+    return FM.KEYS
+
+
+def affordable():
+    """May a painted film be begun? Not while the month's machine money could not make it move: it would end as stills, and everything paid for it would lie there. True where no machine is set up (a rehearsal)."""
+    if not on() or not ready(): return True
+    from whatifs import freemotion as FM
+    try: return FM.stop_usd() - FM.used_usd() >= FILM_LEAST_USD
+    except Exception as e: log(f"the machine's month could not be read ({type(e).__name__}): no painted film is begun now", "WARN"); return False
 
 
 def film_usd():
@@ -249,19 +272,25 @@ def moves(rows, ep, ask=None):
     return out
 
 
-def words(texts):
-    """The order for the machine in plain letters: who and what is in the picture, and that it moves on. A ship's bow is a prow: said "bow", the machine tied one round the ship (30 Dec 2026)."""
+def plain(texts):
+    """What moves, in plain letters. A ship's bow is a prow: said "bow", the machine tied one round the ship (30 Dec 2026)."""
     import unicodedata
     t = " ".join(" ".join(re.sub(r"\b(Camera|View|Seen)\b[^.]*\.", " ", str(x)).split()) for x in texts if x)
     t = unicodedata.normalize("NFKD", t.replace("\u2014", ", ").replace("\u2013", "-").replace("\u2019", "'").replace("\u201c", '"').replace("\u201d", '"')).encode("ascii", "ignore").decode()
     if re.search(r"\b(ship|liner|boat|hull|steamer|vessel|deck)\b", t, re.I) and not re.search(r"\b(violin|fiddl|cello|string|arrow|archer|quiver|tie|ribbon)", t, re.I): t = re.sub(r"\bbows?\b", "prow", t, flags=re.I)
     if len(t) > 1500: t = t[:1500].rsplit(" ", 1)[0]
-    return HEAD + (t.strip() or "Everybody and everything in the picture goes on from this very moment.") + TAIL
+    return t.strip()
+
+
+def words(texts):
+    """The order for the machine: who and what is in the picture, and that it moves on. A place without people is never asked for bodies, a dry one never for water or smoke."""
+    t = plain(texts)
+    return HEAD + (t or "Everybody and everything in the picture goes on from this very moment.") + ("" if WET.search(t) else CLEAR) + (TAIL if BODY.search(t) or not t else PLACE)
 
 
 def great_words(t):
     """The order for the maker of the great moments: short, one event; what it may carry is 900 letters."""
-    t = words([t])[len(HEAD):-len(TAIL)]; most = 880 - len(GREAT_HEAD) - len(GREAT_TAIL)
+    t = plain([t]); most = 880 - len(GREAT_HEAD) - len(GREAT_TAIL)
     return GREAT_HEAD + (t if len(t) <= most else t[:most].rsplit(" ", 1)[0]) + GREAT_TAIL
 
 
@@ -351,11 +380,13 @@ def _purse(room, fits):
     return room
 
 
-def order(p, script, wd, take=None, ask=None, room=None, up=False):
+def order(p, script, wd, take=None, ask=None, room=None, up=False, had=None):
     """Asks once for everything this film can carry and brings home what may be shown: {"pics": {painting: clip}, "views": {view: clip}, "asked": how many, "why": why not all}. A clip = {"pic", "secs", "head"}."""
     import subprocess
     from whatifs import cloud_motion as CM, freemotion as FM
     painted = script["painted"]; texts = _texts(painted); out = {"pics": {}, "views": {}, "asked": 0, "why": ""}; want = wanted_up(painted["plans"]) if up else wanted(painted)
+    for g in ("pics", "views"): out[g].update((had or {}).get(g) or {})      # what an earlier day brought home stays, only the rest is asked for
+    want = [r for r in want if r[1] not in out["pics" if r[0] == "pic" else "views"]]
     if room is None:
         from whatifs import comicfilm as CF
         room = _purse(min(film_usd(), FM.credit_left()), lambda inr: CF._fits(p, inr, "pictures"))
@@ -389,7 +420,7 @@ def order(p, script, wd, take=None, ask=None, room=None, up=False):
     from whatifs import packaging as PKG
     for j in jobs:      # the first words nobody can call harm: what it does, what was painted, or only that it goes on
         j["words"] = next((t for t in ([words([does[j["key"]]])] if j["key"] in does else []) + [j["words"]] if not PKG.ad_risk(t)), words([])); j["said"] = j["words"][len(HEAD):-len(TAIL)]
-    if not jobs: return {**out, "why": "no room in this month's free credit"}
+    if not jobs: return {**out, "why": "no room in this month's machine money" if want else ""}
     out["asked"] = len(jobs); best = great(p, [j for j in jobs if j.get("great")], wd); out["great"] = len(best); free = []
     for j in [x for x in jobs if x["key"] not in best and not x.get("great")] + [x for x in jobs if x["key"] not in best and x.get("great")]:      # a great one that was not bought asks the free machine where it still has room
         if _room(free + [j], room): free.append(j)
@@ -408,7 +439,7 @@ def order(p, script, wd, take=None, ask=None, room=None, up=False):
     bad = [j for j in free if not good.get(j["key"])]      # a still among moving pictures is a hole in the film: what was refused is made once more, from other chances
     if len(bad) >= AGAIN_LEAST and len(bad) < len(free):
         log(f"{len(bad)} of {len(free)} moving pictures of {p['id']} are made once more", "INFO", p["id"]); see(ask_for(bad, 7001))
-    files = []
+    files = [c[k] for g in ("pics", "views") for c in out[g].values() for k in ("pic", "still") if c.get(k) and os.path.isfile(os.path.join(wd, c[k]))]; new = len(files)
     for key, (src, secs, head) in clips.items():
         if not good.get(key): continue
         rel = f"fields/alive_{key}.mp4"; dest = os.path.join(wd, rel)
@@ -418,7 +449,7 @@ def order(p, script, wd, take=None, ask=None, room=None, up=False):
         c = {"pic": rel, "secs": round(secs, 3), "head": head}; files.append(rel); row = keep[key]
         if row[0] == "pic": out["pics"][row[1]] = c
         else: c["still"] = f"fields/alive_{key}.png"; files.append(c["still"]); out["views"][row[1]] = c
-    if files:
+    if len(files) > new:
         from whatifs import setfilm as SF
         SF._store(p, "alive", wd, files, {"alive": out})
     return out
@@ -452,7 +483,7 @@ PHONE_USD, PHONE_MIN = 1.2, 25      # one phone Short's share of the machine, an
 
 
 def phone(p, ups, script, wd, keep, fits, take=None, ask=None):
-    """A phone Short's own views really move, each as it is staged for the phone: asked once a Short (p = its record: its mark is kept before the machine is asked). Every no is a view as it was. True = views were laid."""
+    """A phone Short's own views really move, each as it is staged for the phone: asked once a Short (p = its record: its mark is kept before the machine is asked). Every no is a view as it was. The answer: how much of the Short really moves."""
     from whatifs import freemotion as FM, setfilm as SF, shorts2 as SH
     one, known = {"id": p["ep"]}, None
     if p.get("alive_asked"):
@@ -461,14 +492,14 @@ def phone(p, ups, script, wd, keep, fits, take=None, ask=None):
     elif on() and (take is not None or (all(os.environ.get(k) for k in FM.KEYS) and FM._py())) and (SH.time_left_min() is None or SH.time_left_min() >= PHONE_MIN):
         try:
             from whatifs import viewer as VW
-            looks = VW.look_inr(LOT // SHEET_ROWS, len(EYE) + len(ASK)) + VW.look_inr(LOT // DIRECT_PICS, len(DIRECT) + len(MOVES) + 240 * LOT); room = _purse(min(PHONE_USD, FM.credit_left()), lambda inr: fits(inr + looks))
+            looks = VW.look_inr(LOT // SHEET_ROWS, len(EYE) + len(ASK)) + VW.look_inr(LOT // DIRECT_PICS, len(DIRECT) + len(MOVES) + 240 * LOT); room = _purse(min(PHONE_USD * max(1, int(p.get("tries") or 1)), FM.credit_left()), lambda inr: fits(inr + looks))
             if fits(looks):
                 p["alive_asked"] = True; keep(); painted = script.get("painted") or {}; shots = painted.get("shots") or []
                 known = order(one, {**script, "painted": {**painted, "plans": [[x] for x in ups], "shots": [shots[x["at"]] if isinstance(x.get("at"), int) and 0 <= x["at"] < len(shots) else {} for x in ups]}}, wd, take, ask, room, up=True)
         except Exception as e: log(f"the phone version of {p['ep']} is drawn without clips of its own ({type(e).__name__}: {scrub(e)[:80]})", "WARN", p["ep"])
-    if not known or not known.get("views"): return False
+    if not known or not known.get("views"): return 0.0
     ones = {n: c for n, c in known["views"].items() if all(os.path.isfile(os.path.join(wd, c[k])) for k in ("pic", "still"))}
-    n = lay(ups, {"pics": ((script.get("painted") or {}).get("alive") or {}).get("pics") or {}, "views": ones}); log(f"phone version {p['ep']}: {n} of its {len(ups)} views really move", "INFO", p["ep"]); return bool(n)
+    n = lay(ups, {"pics": ((script.get("painted") or {}).get("alive") or {}).get("pics") or {}, "views": ones}); log(f"phone version {p['ep']}: {n} of its {len(ups)} views really move", "INFO", p["ep"]); return n / max(1, len(ups))
 
 
 def upright(ups, script):
@@ -482,6 +513,29 @@ def again(p, script, wd):
     if isinstance(known, dict) and (known.get("pics") or known.get("views")): lay(script["painted"]["plans"], known)
 
 
+def share(plans, known):
+    """How much of the film really moves with the clips it has: views, not seconds; nothing is laid."""
+    P = copy.deepcopy(plans); lay(P, known or {}); V = [x for _i, _j, x in views(P) if float(x.get("secs") or 0) >= VIEW_LEAST_S]
+    return sum(isinstance(x.get("was"), list) or (not any(q.get("pic") for q in beings(x)) and any(q.get("film") for q, _ in grounds(x))) for x in V) / len(V) if V else 1.0      # a figure standing still before a moving ground does not count
+
+
+def _enough(p, painted, known):
+    """A film whose views do not really move is a slideshow: it waits for the clips it lacks, a day at a time, and after the last day it is finished but stays private, and he is told."""
+    from whatifs import comicfilm as CF
+    from whatifs.core import iso, now_utc
+    import datetime as dt
+    s = share(painted["plans"], known)
+    if s >= MOVING_LEAST or p.get("still"): return
+    n = p["alive_days"] = int(p.get("alive_days") or 0) + 1; why = known.get("why") or "too many clips were refused"
+    if n <= DAYS_MOST:
+        p.pop("alive_asked", None); p["after"] = iso(now_utc() + dt.timedelta(hours=20)); CF._keep(p); raise CF.Waits(f"only {s:.0%} of its views really move ({why}): the rest is asked for again tomorrow, day {n} of {DAYS_MOST}")
+    p["still"] = True; CF._keep(p)
+    try:
+        from whatifs import notify as NT
+        NT.send("uploads_private", f"The film '{p.get('title') or p['id']}' is finished, but only {s:.0%} of its shots really move ({why}). It goes up private and stays private.", episode=p["id"], dedupe_key=f"uploads_private|still|{p['id']}")
+    except Exception as e: log(f"the word about a film that stands still was not sent ({type(e).__name__})", "WARN", p["id"])
+
+
 def step(p, script, v, wd, take=None, ask=None):
     """Once a film, before its first segment is drawn: its paintings come alive. After that the clips it has are laid into its plans again (a mended shot has a new plan). True = the plans were changed."""
     from whatifs import comicfilm as CF, freemotion as FM, paintfilm as PF, setfilm as SF
@@ -492,7 +546,8 @@ def step(p, script, v, wd, take=None, ask=None):
         if p.get("alive_asked"):      # a job was killed on the way: nothing is asked again; what it had brought home already lies in the archive, with its own list
             try: known = json.loads((SF._rows(p).get("alive") or {}).get("json") or "{}").get("alive") or {"why": "its job was killed on the way"}
             except Exception: known = {"why": "its job was killed on the way"}
-        elif not on() or (take is None and not (all(os.environ.get(k) for k in FM.KEYS) and FM._py())): return False
+        elif not on() or (take is None and FAKE): return False
+        elif take is None and not (all(os.environ.get(k) for k in FM.KEYS) and FM._py()): known = {"why": "the machine's key or its client is missing"}
         elif any(k.startswith("pscene") for k in SF._rows(p)): known = {"why": "its pictures were being drawn already"}
         else:
             SF._clock(MINUTES)
@@ -500,12 +555,17 @@ def step(p, script, v, wd, take=None, ask=None):
                 from whatifs import viewer as VW
                 CF._pays(p, "the look at its moving pictures", _lots(painted) * (VW.look_inr(LOT // SHEET_ROWS, len(EYE) + len(ASK)) + VW.look_inr(LOT // DIRECT_PICS, len(DIRECT) + len(MOVES) + 240 * LOT)), "pictures")
                 PF.fetch_fields(script, wd, p); p["alive_asked"] = True; CF._keep(p)      # its own mark and not CF._sent: a call that went out is asked twice there and then holds its film, this one may do neither
-                known = order(p, script, wd, take, ask)
+                had = None
+                if p.get("alive_days"):
+                    try: had = json.loads((SF._rows(p).get("alive") or {}).get("json") or "{}").get("alive"); had and SF._back(p, wd, "alive")
+                    except Exception as e: log(f"yesterday's clips of {p['id']} did not come down ({type(e).__name__}): they are asked for again", "WARN", p["id"]); had = None
+                known = order(p, script, wd, take, ask, had=had)
             except CF.Held: known = {"why": "no room for the one look at them"}
             except CF.Waits:
                 if not p.get("alive_asked"): raise      # the month's own door, before anything was asked
                 known = {"why": "it had to wait after it had asked"}
             except Exception as e: known = {"why": f"{type(e).__name__}: {scrub(e)[:80]}"}
+        if take is not None or not FAKE: _enough(p, painted, known)
         painted["alive"] = known
     before = json.dumps(painted["plans"], sort_keys=True, default=str); n = lay(painted["plans"], known); all_ = sum(1 for _ in views(painted["plans"]))
     if known.get("said") is None:

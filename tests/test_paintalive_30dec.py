@@ -161,11 +161,11 @@ def test_a_film_asks_once_and_never_waits_for_it(tmp_path, monkeypatch):
     take = _took(tmp_path); assert PA.step(p, s, {}, str(tmp_path), take=take, ask=_eye()) is True and "film" in s["painted"]["plans"][0]["layers"][0] and dumped == [1] and "out" not in p
     assert PA.step(p, s, {}, str(tmp_path), take=lambda *a, **k: 1 / 0) is False and dumped == [1]      # the second visit asks nothing and changes nothing
     s["painted"]["plans"][1] = copy.deepcopy(plain[1]); assert PA.step(p, s, {}, str(tmp_path)) is True and "film" in s["painted"]["plans"][1]["layers"][0]      # a mended shot gets its clip again
-    s, p = _film(tmp_path), {"id": "F", "alive_asked": True}; assert PA.step(p, s, {}, str(tmp_path), take=lambda *a, **k: 1 / 0) is True and s["painted"]["plans"] == plain and "killed" in s["painted"]["alive"]["why"]      # killed on the way: never paid twice, and no mark of it holds the film
+    s, p = _film(tmp_path), {"id": "F", "alive_asked": True, "still": True}; assert PA.step(p, s, {}, str(tmp_path), take=lambda *a, **k: 1 / 0) is True and s["painted"]["plans"] == plain and "killed" in s["painted"]["alive"]["why"]      # killed on the way: never paid twice, and no mark of it holds the film
     note = {"alive": {"pics": {"fields/quay.png": {"pic": "fields/a.mp4", "secs": 2.0, "head": .2}}, "views": {}, "asked": 3, "why": ""}}; monkeypatch.setattr(SF, "_rows", lambda p: {"alive": {"json": json.dumps(note)}})
-    s = _film(tmp_path); PA.step({"id": "F", "alive_asked": True}, s, {}, str(tmp_path), take=lambda *a, **k: 1 / 0); assert "film" in s["painted"]["plans"][1]["layers"][0]; monkeypatch.setattr(SF, "_rows", lambda p: {})      # it had brought them home: they are shown
-    s = _film(tmp_path); assert PA.step({"id": "F"}, s, {}, str(tmp_path), take=lambda *a, **k: 1 / 0, ask=_eye()) is True and s["painted"]["plans"] == plain      # a machine that breaks holds nothing
-    monkeypatch.setattr(SF, "_rows", lambda p: {"pscene000": {}}); s = _film(tmp_path); PA.step({"id": "F"}, s, {}, str(tmp_path), take=lambda *a, **k: 1 / 0); assert s["painted"]["plans"] == plain      # half drawn already: it stays as it is
+    s = _film(tmp_path); PA.step({"id": "F", "alive_asked": True, "still": True}, s, {}, str(tmp_path), take=lambda *a, **k: 1 / 0); assert "film" in s["painted"]["plans"][1]["layers"][0]; monkeypatch.setattr(SF, "_rows", lambda p: {})      # it had brought them home: they are shown
+    s = _film(tmp_path); assert PA.step({"id": "F", "still": True}, s, {}, str(tmp_path), take=lambda *a, **k: 1 / 0, ask=_eye()) is True and s["painted"]["plans"] == plain      # a machine that breaks holds nothing
+    monkeypatch.setattr(SF, "_rows", lambda p: {"pscene000": {}}); s = _film(tmp_path); PA.step({"id": "F", "still": True}, s, {}, str(tmp_path), take=lambda *a, **k: 1 / 0); assert s["painted"]["plans"] == plain      # half drawn already: it stays as it is
 
 
 def test_a_painted_films_share_needs_no_other_switch_and_leaves_no_note(monkeypatch):
@@ -220,13 +220,13 @@ def test_the_phone_version_gets_clips_of_its_own_and_never_pays_twice(tmp_path, 
     from whatifs import setfilm as SF
     kept, marks = {}, []; monkeypatch.setattr(SF, "_store", lambda p, what, wd, names, note=None: kept.update({p["id"]: note})); monkeypatch.setattr(SF, "_rows", lambda p: {"alive": {"json": json.dumps(kept[p["id"]])}} if p["id"] in kept else {}); monkeypatch.setattr(SF, "_back", lambda *a: None)
     monkeypatch.setattr(FM, "credit_left", lambda: 20.0); s = _film(tmp_path); ups = _phone(s, tmp_path); plain = copy.deepcopy(ups); take = _took(tmp_path); p = {"ep": "SH1"}
-    assert PA.phone(p, ups, s, str(tmp_path), lambda: marks.append(p.get("alive_asked")), lambda inr: True, take=take, ask=_eye()) is True and marks == [True]
+    assert PA.phone(p, ups, s, str(tmp_path), lambda: marks.append(p.get("alive_asked")), lambda inr: True, take=take, ask=_eye()) == 1.0 and marks == [True]
     assert all((j["w"], j["h"], j["sharp"]) == (480, 832, True) for j in take.jobs) and all(cv2.imread(j["first"]).shape[:2] == (1920, 1080) for j in take.jobs)      # made from the view as it is staged for the phone
     assert all("film" in x["layers"][0] and x["layers"][0]["pic"].startswith("fields/alive_v") for x in ups) and ups[-1]["layers"][0]["film"]["t0"] == .4      # a view that begins in its middle begins its clip there
-    again = copy.deepcopy(plain); assert PA.phone(p, again, s, str(tmp_path), lambda: 1 / 0, lambda inr: 1 / 0, take=lambda *a, **k: 1 / 0) is True and again == ups      # a second try of the job asks nobody and shows the same
+    again = copy.deepcopy(plain); assert PA.phone(p, again, s, str(tmp_path), lambda: 1 / 0, lambda inr: 1 / 0, take=lambda *a, **k: 1 / 0) == 1.0 and again == ups      # a second try of the job asks nobody and shows the same
     for q, fits in (({"ep": "SH2"}, lambda inr: False), ({"ep": "SH3", "alive_asked": True}, lambda inr: True)):
-        x = copy.deepcopy(plain); assert PA.phone(q, x, s, str(tmp_path), lambda: None, fits, take=lambda *a, **k: 1 / 0, ask=_eye()) is False and x == plain      # no room, or lost on the way: as before
-    x = copy.deepcopy(plain); assert PA.phone({"ep": "SH4"}, x, s, str(tmp_path), lambda: None, lambda inr: True, take=lambda *a, **k: 1 / 0, ask=_eye()) is False and x == plain
+        x = copy.deepcopy(plain); assert PA.phone(q, x, s, str(tmp_path), lambda: None, fits, take=lambda *a, **k: 1 / 0, ask=_eye()) == 0 and x == plain      # no room, or lost on the way: as before
+    x = copy.deepcopy(plain); assert PA.phone({"ep": "SH4"}, x, s, str(tmp_path), lambda: None, lambda inr: True, take=lambda *a, **k: 1 / 0, ask=_eye()) == 0 and x == plain
     im = np.zeros((1920, 1080, 3), np.uint8); f = PA._within(im, 256, 144); assert f.shape == (144, 256, 3) and f[70, 5].min() == 255 and f[70, 128].max() == 0      # whole and never squashed when it is looked at
 
 
@@ -242,3 +242,38 @@ def test_somebody_in_front_of_a_drawn_sky_moves_like_everybody_else(tmp_path):
     assert PA.stands(v) and [q["pic"] for q in PA.beings(v)] == ["fields/boy.png"] and sum(r[0] == "view" for r in PA.wanted(s["painted"])) == 3
     PA.picture(v, str(tmp_path), str(tmp_path / "x.png")); im = cv2.imread(str(tmp_path / "x.png")); assert im.shape[:2] == (1080, 1920) and (im[:, :300].std() > 2)      # the stars are in the picture
     name = PA.name_of(v); PA.lay(s["painted"]["plans"], {"pics": {}, "views": {name: {"pic": "fields/v.mp4", "still": "fields/v.png", "secs": 2.0, "head": 0}}}); assert [x.get("piece") or x["pic"] for x in v["layers"]] == ["fields/v.png", "drops"] and PA.name_of(v) == name
+
+
+def test_a_film_that_would_stand_still_waits_for_its_clips_and_is_never_public_as_a_slideshow(tmp_path, monkeypatch):
+    from whatifs import comicfilm as CF, notify as NT, paintfilm as PF, setfilm as SF
+    kept, told = {}, []; monkeypatch.setattr(PF, "_dump", lambda p, s, wd: None); monkeypatch.setattr(SF, "_store", lambda p, what, wd, names, note=None: kept.update(json=json.dumps(note), names=names)); monkeypatch.setattr(SF, "_rows", lambda p: {"alive": kept} if kept else {}); monkeypatch.setattr(SF, "_back", lambda *a: None)
+    monkeypatch.setattr(SF, "_clock", lambda m: None); monkeypatch.setattr(CF, "_pays", lambda *a, **k: None); monkeypatch.setattr(CF, "_keep", lambda p, now=None: None); monkeypatch.setattr(FM, "credit_left", lambda: 20.0); monkeypatch.setattr(NT, "send", lambda kind, text, **k: told.append((kind, text)))
+    s, p = _film(tmp_path), {"id": "F", "title": "The hook"}
+    half = lambda what, jobs, ep, film=None: {k: v for k, v in _took(tmp_path)(what, jobs, ep, film=film).items() if k in [j["key"] for j in jobs[:2] if not j.get("seed")]}
+    with pytest.raises(CF.Waits, match="day 1 of 3"): PA.step(p, s, {}, str(tmp_path), take=half, ask=_eye())
+    assert "alive" not in s["painted"] and p["after"] and "alive_asked" not in p and not told and len(kept["names"]) == 2
+    take = _took(tmp_path); assert PA.step(p, s, {}, str(tmp_path), take=take, ask=_eye()) is True and len(take.jobs) == 3 and not p.get("still") and PA.share(s["painted"]["plans"], s["painted"]["alive"]) == 1.0      # the next day asks only for what is missing, and yesterday's clips are there
+    kept.clear(); s, p = _film(tmp_path), {"id": "G", "title": "The hook"}
+    for day in (1, 2, 3):
+        with pytest.raises(CF.Waits, match=f"day {day} of 3"): PA.step(p, s, {}, str(tmp_path), take=lambda *a, **k: {}, ask=_eye())
+    assert PA.step(p, s, {}, str(tmp_path), take=lambda *a, **k: {}, ask=_eye()) is True and p["still"] is True and told[0][0] == "uploads_private" and "stays private" in told[0][1]
+    src = open(CF.__file__, encoding="utf-8").read(); assert 'send(row, private or bool(p.get("still")), now)' in src and 'd.get("desk") or d.get("still")' in src
+
+
+def test_no_painted_film_is_begun_that_the_month_could_not_make_move(monkeypatch, setting):
+    setting("PAINT_ALIVE_ON", "TRUE"); monkeypatch.setattr(FM, "used_usd", lambda rows=None: 26.0); assert PA.affordable()      # a rehearsal has no machine
+    monkeypatch.setattr(PA, "ready", lambda: True); setting("FREE_MOTION_PAID_ON", "FALSE"); assert not PA.affordable()
+    monkeypatch.setattr(FM, "used_usd", lambda rows=None: 20.0); assert PA.affordable(); monkeypatch.setattr(FM, "used_usd", lambda rows=None: 1 / 0); assert not PA.affordable()
+    setting("PAINT_ALIVE_ON", "FALSE"); assert PA.affordable()
+
+
+def test_no_order_asks_for_water_or_smoke_where_none_is_painted():
+    """30 Dec 2026, seen on the real machine: "water, smoke and light" stood in every order, and white puffs and splashes came up in a corridor."""
+    from whatifs import paintalive as PA
+    assert not PA.WET.search(PA.HEAD + PA.TAIL + PA.PLACE + PA.CLEAR)
+    dry, wet = PA.words(["He snaps his arm down the corridor."]), PA.words(["He falls and a wave breaks over the rail."])
+    assert PA.CLEAR in dry and PA.CLEAR not in wet and dry.endswith(PA.TAIL)
+    empty = PA.words(["The rings on the harbour spread and strike the bare steps, the boats dip against their moorings."])
+    assert empty.endswith(PA.PLACE) and not PA.BODY.search(PA.PLACE)      # bodies in the order brought people into an empty harbour
+    assert PA.CLEAR.strip() not in PA.great_words("He snaps his arm down the corridor.")
+    assert "outside it" in PA.MOVES and "white puffs" in PA.ASK
