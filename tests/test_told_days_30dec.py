@@ -85,9 +85,15 @@ def test_the_story_is_told_before_any_plot_by_one_writer_with_room_to_think(tmp_
     assert TL.faults(got["paper"]["telling"], got["lines"]) == []
 
 
-def test_the_teller_has_room_for_thought_beside_the_words(setting):
-    setting("USD_INR", "117.9"); room = CW.sized("story_writer", CW.inr(CW.MORE_INR["telling"]), "x" * 6000, "y" * 3000)
-    assert room > 5 * CW.seconds()[1] * CW.WPS * 1.4      # five times the longest telling's own tokens
+def test_the_teller_has_the_room_of_its_thought_and_fits_beside_the_rest_of_the_film(setting):
+    from whatifs import models as M
+    setting("USD_INR", "117.9"); system, prompt = "x" * 6000, "y" * 3000
+    room = CW._tokens("telling", "story_writer", system, prompt); assert CW.seconds()[1] * CW.WPS * 1.5 < room <= 6000      # the longest telling and no more
+    plain = M.think_cap("story_writer", "high"); M.STEP_EFFORT[:] = [CW.THINKS["telling"], "story_writer"]
+    try:
+        assert M.think_cap("story_writer", "high") == M.THINK_ROOM_BY_EFFORT["high"] > plain and M.think_cap("story_writer", "medium") <= plain      # asked again lower: its role's room
+        assert CW.most("story_writer", system, prompt, room) < 80      # at full price too it fits beside voices, sheets, covers and looks (about 340) under the stop of 450
+    finally: M.STEP_EFFORT[:] = ["", ""]
 
 
 def test_a_film_whose_plot_was_written_before_the_rule_goes_on_as_it_was(tmp_path, setting):
@@ -103,3 +109,48 @@ def test_two_listeners_with_the_same_no_stop_the_story_before_a_plot_is_paid(tmp
     seen, run = told_first(IDEAS[1], "E-no", tmp_path, setting, answer=lambda step, prompt: no if step == "telling_reader" else None)
     with pytest.raises(CW.Held): run()
     assert "spine" not in [s for s, *_ in seen] and [s for s, *_ in seen].count("telling_reader") == 2
+
+
+def _dies(answer=None, at="words"):
+    """An answer that kills the job at the first call of a step."""
+    def f(step, prompt):
+        if step == at: raise RuntimeError("the job was killed")
+        return answer(step, prompt) if answer else None
+    return f
+
+
+def test_a_job_that_died_after_the_plot_goes_on_with_the_story_the_plot_was_read_off(tmp_path, setting):
+    """A longer telling had no room in the first job and has room in the second: the plot stands already, so the story does too (a second reader found it, 30 Dec 2026)."""
+    short = {"telling": "You lift the bridge and it stays up. " * 20}; n = [0]
+    def answer(step, prompt):
+        if step != "telling": return None
+        n[0] += 1
+        if n[0] == 2: raise CW.Held("money: no room for a second telling")
+        return short
+    seen, _run = told_first(IDEAS[0], "E-die", tmp_path, setting, answer=answer)
+    def job(book):
+        def ask(role, prompt, **kw):
+            seen.append((kw["step"],)); got = answer(kw["step"], prompt) or M7.practice(LL._answers())(IDEAS[0])(role, prompt, **kw)
+            return json.dumps(got) if got is not None else FK.fake_reply(f"comic_{kw['step']}", prompt)
+        return TL.first(IDEAS[0], [], CW.Purse("E-die", lambda ep: 0.0), ask, book)
+    one = job(CW.Book("E-die", str(tmp_path))); assert one.split() == short["telling"].split() and n[0] == 2
+    CW.Book("E-die", str(tmp_path)).get("spine", CW.Purse("E-die", lambda ep: 0.0), lambda: {"scenes": []}); asked = len(seen)
+    assert job(CW.Book("E-die", str(tmp_path))) == one and len(seen) == asked      # nothing asked, nothing told anew
+
+
+def test_a_story_that_came_told_stands_when_its_row_is_gone_at_the_next_job(tmp_path, setting):
+    import pytest
+    first, _steps, _book = written(IDEAS[1], tmp_path / "a", setting); told = first["paper"]["telling"]
+    _seen, run = told_first(dict(IDEAS[1], told=told), "E-gone", tmp_path / "b", setting, answer=_dies())
+    with pytest.raises(RuntimeError): run()
+    seen, run = told_first(IDEAS[1], "E-gone", tmp_path / "b", setting); got = run(); steps = [s for s, *_ in seen]
+    assert got["paper"]["telling"] == told and TL.faults(told, got["lines"]) == []
+    assert not {"telling", "telling_reader", "telling_mend", "promise", "guess", "strangers", "spine"} & set(steps), steps
+
+
+def test_only_the_teller_thinks_harder_and_not_the_repair_of_its_answer():
+    from whatifs import models as M
+    plain = M.effort_for("json_repair", "chore"); at = []
+    def ask(role, prompt, **kw): at.append((M.effort_for(role, "creative"), M.effort_for("json_repair", "chore"))); return "{}"
+    CW.Purse("E-eff", lambda ep: 0.0, keep=0, stop=10 ** 6).call(ask, "telling", "s", "p")
+    assert at == [("high", plain)] and plain != "high" and M.STEP_EFFORT == ["", ""]

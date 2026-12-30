@@ -99,13 +99,16 @@ def ready(idea):
 def first(idea, lost, purse, ask, book):
     """RULES 84, TOLD FIRST (30 Dec 2026: the same story, plotted, guessed at, read and mended before it was told, lost its viewer at second 30; told whole from the bare idea by one writer with room to think, it kept him).
     The telling of a painted film from its idea alone; "" = not such a film, begun before this rule, or no telling could be read: the plot is written first, as before."""
+    if book.has("told_final"): return book.get("told_final", purse, str)      # the words the plot was read off: a later job takes them as they stand, whatever the idea's row or the purse says by then
+    if given := ready(idea): book.get("telling", purse, lambda: given); return book.get("told_final", purse, lambda: given)
     if not CW.painted_told() or not book.get("told_first", purse, lambda: not (book.has("spine") or book.has("act1"))): return ""
     heroes = CW._hero_history(getattr(purse, "ep", "")); pitch = " ".join(str(idea.get("pitch") or "").split()) if isinstance(idea.get("pitch"), str) else ""
     more = "\n\n".join(x for x in ("WHAT IT IS ABOUT (its power, its catch and what is lost stay; all else is yours to make better)\n" + pitch if pitch else "",
                                    f"What our last films lost, the newest first: {', '.join(lost)}. Never the kind of the first one." if lost else "",
                                    f"The heroes of our last films: {', '.join(str(h) for h in heroes)}. Choose another kind." if heroes else "",
                                    CW._hit_teaches(idea) or "", CW.learned(idea.get("trial_lessons")) or "") if x)
-    return tell(idea, {}, purse, ask, book, more)
+    text = tell(idea, {}, purse, ask, book, more)
+    return book.get("told_final", purse, lambda: text) if text else ""
 
 def tell(idea, spine, purse, ask, book, more=""):
     """The story as prose, final. "" = no telling could be read: the paper is written as before. Each call is kept in the Book."""

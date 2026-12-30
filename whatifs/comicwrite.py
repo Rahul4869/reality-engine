@@ -219,7 +219,13 @@ def inr(rs):
 
 # RULES 84, TOLD FIRST: a painted film's story is told whole by one writer who has room to think, before any plot; the plot is read off it. So these steps are never asked of it, and their rupees are the telling's.
 TOLD_OUT = ("promise", "promise_pick", "guess", "strangers", "mend", "weak", "readers", "bored", "thumb_check", "shots", "reshoot")
-THINKS = {"telling": "high", "telling_mend": "high"}      # the effort of these steps, whatever their role's cell says
+THINKS = {"telling": "high"}      # the effort of this step, whatever its role's cell says; its thinking room is that effort's own (models.think_cap)
+ANSWER_MOST = {"telling": 6000}      # the tokens of the answer alone: the longest telling is about 2,600; its rupees pay the thought, not a longer answer
+
+def _tokens(step, role, system, prompt):
+    """The max_tokens of a step's answer: what its usual rupees buy, never over ANSWER_MOST."""
+    mt = sized(role, repair_inr() if step == "laws" else inr({**STEP_INR, **MORE_INR}[step]) / CALLS.get(step, 1), system, prompt)
+    return min(mt, ANSWER_MOST.get(step, mt))
 
 def usual(step):
     """The usual rupees of a step: the mean of the last three real films that made it (all calls of the step in one film added), else the guess."""
@@ -230,7 +236,7 @@ ROLE = {"spine": ("story_writer",), "guess": ("gem_pro", "story_reader"), "stran
         "readers": ("gem_pro", "story_reader"), "bored": ("story_writer",), "thumb_check": ("story_reader",), "shots": ("story_reader",), "reshoot": ("story_reader",), "laws": ("story_writer",), "choose": ("gem_pro", "story_reader"), "moments": ("story_writer",),
         "telling": ("story_writer",), "telling_reader": ("story_reader",), "telling_mend": ("story_writer",), "promise": ("story_writer",), "promise_pick": ("gem_pro",), "master_acting": ("story_reader",), "master_light": ("story_reader",), "master_sound": ("story_reader",),
         "paint_sheets": ("story_reader",)}
-MORE_INR = {"choose": 12, "paint_sheets": 18, "telling": 60, "telling_reader": 1.2, "telling_mend": 10}       # paint_sheets: paintplan.SHEETS_INR, here so it can be ordered at half price; the telling (T1): one call, one cheap reader, one place told anew
+MORE_INR = {"choose": 12, "paint_sheets": 18, "telling": 42, "telling_reader": 1.2, "telling_mend": 6}       # paint_sheets: paintplan.SHEETS_INR, here so it can be ordered at half price; the telling (T1): one call, one cheap reader, one place told anew
 # a step beside the one plain road (L203, item 1471): two readers choose, blind, between the versions of a spine or of the words
 CREDIT_REPAIRS = 2              # so many repairs more while the free credit pays: ten laws are many for two tries
 CREDIT_TRIES = (3, 2)           # so many spines and so many wordings while the free credit pays the paper; else OWN_TRIES
@@ -455,9 +461,9 @@ class Purse:
 
     def call(self, ask, step, system, prompt, role=None):
         from whatifs import models as M
-        was = M.STEP_EFFORT[0]; M.STEP_EFFORT[0] = THINKS.get(step, "")
+        was = list(M.STEP_EFFORT); M.STEP_EFFORT[:] = [THINKS.get(step, ""), role or ROLE[step][0]]
         try: return self._call(ask, step, system, prompt, role)
-        finally: M.STEP_EFFORT[0] = was
+        finally: M.STEP_EFFORT[:] = was
 
     def _call(self, ask, step, system, prompt, role=None):
         if step not in DIR.BLIND: system = DIR.head(system)      # V1: the one direction, before the price is reckoned
@@ -465,7 +471,7 @@ class Purse:
             role = role or ROLE[step][0]; book, key = self.at; f = book.file(key, f".{role}.{self.n}.order.json"); kept = _load(f) if os.path.exists(f) else None
             from whatifs import models as M
             if kept or (half_on() and not LATER["urgent"] and not self.direct and not self._credit()) or M.later_known(self._slot(role)): return self._later(ask, step, system, prompt, role, f, kept)      # an order that is out is always read first
-        role = role or ROLE[step][0]; mt = sized(role, repair_inr() if step == "laws" else inr({**STEP_INR, **MORE_INR}[step]) / CALLS.get(step, 1), system, prompt); need = most(role, system, prompt, mt); had = float(self.spent(self.ep) or 0)
+        role = role or ROLE[step][0]; mt = _tokens(step, role, system, prompt); need = most(role, system, prompt, mt); had = float(self.spent(self.ep) or 0)
         if had + need + self.keep > self.stop:
             why = f"Rs {had:.0f} spent + Rs {need:.0f} at most for {step} + Rs {self.keep:.0f} kept is over Rs {self.stop:.0f}"
             if _may_fall(step): self.left.append(f"{step} left out: {why}"); return None
@@ -495,7 +501,7 @@ class Purse:
         from whatifs import models as M
         L = LATER; book, key = self.at
         if kept: system, prompt, mt = kept["system"], kept["prompt"], kept["max_tokens"]
-        else: mt = sized(role, repair_inr() if step == "laws" else inr({**STEP_INR, **MORE_INR}[step]) / CALLS.get(step, 1), system, prompt)
+        else: mt = _tokens(step, role, system, prompt)
         need, usual, paid = most(role, system, prompt, mt), price(role, (_in(system, prompt), mt)), []
         together = len(L["group"] or ())
         disc = batch_disc() if (not self._credit() and (kept or (half_on() and not L["urgent"] and not self.direct))) else 1.0
@@ -2250,8 +2256,7 @@ def write(idea, ep, ask=None, spent=None, keep=None, stop=None, work=None, next_
         if spine.get("one_place"): p["one_place"] = True
         return p
     from whatifs import telling as TL
-    lost = book.pinned("lost", last_losses()); given = TL.ready(idea)      # RULES 83, 84: one plot, read off the finished telling: no second plot, no guess, no reader, no mend of it
-    given = book.get("telling", purse, lambda: given) if given else TL.first(idea, lost, purse, ask, book)
+    lost = book.pinned("lost", last_losses()); given = TL.first(idea, lost, purse, ask, book)      # RULES 83, 84: one plot, read off the finished telling: no second plot, no guess, no reader, no mend of it
     if given: idea = dict(idea, told_now=given)
     spine = best("spine", 1 if given else tries[0], lambda k, made: spine_step(idea, purse, ask, book, lost, k, made), tell, purse, ask, book)
     guessed = guess_step(spine, purse, ask, book) if guess_on() and not given else _no_guess()      # 27 Dec 2026: THE GUESS, after the spine is chosen and before the mend; never holds the film

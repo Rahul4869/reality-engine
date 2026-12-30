@@ -51,6 +51,11 @@ def _warp1(src, A, box, interp, border):
     return cv2.warpAffine(src, M, (xs.stop - xs.start, ys.stop - ys.start), flags=interp | cv2.WARP_INVERSE_MAP, borderMode=border)
 
 
+def _within(p, s, n):
+    """Where a bent painting is read: p less its bend s, and never past the painting's own rim where the unbent one still covers. A field that pushes at the rim opened a black edge there (film one, 30 Dec 2026)."""
+    q = p - s
+    return np.where((p >= 0) & (p <= n - 1), np.clip(q, 0, n - 1), q).astype(np.float32)
+
 def _field_maps(L, A, box, t):
     """The fixed-point maps (cv2.convertMaps) of layer L through affine A into box, its fields at t applied; kept on the layer and re-used while box, affine, second and any mouth scaling stand. The displacement is counted on the source slice the box samples."""
     mouth = tuple(tuple(g["f"].get("d") or ()) for g in L.F if isinstance(g.get("f"), dict) and g["f"].get("_mouth"))
@@ -65,7 +70,7 @@ def _field_maps(L, A, box, t):
     dx, dy = L.moved(t, (slice(y0, y1), slice(x0, x1)))
     sx = cv2.remap(dx, px - x0, py - y0, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
     sy = cv2.remap(dy, px - x0, py - y0, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
-    mx, my = cv2.convertMaps((px - sx).astype(np.float32), (py - sy).astype(np.float32), cv2.CV_16SC2)
+    mx, my = cv2.convertMaps(_within(px, sx, L.w), _within(py, sy, L.h), cv2.CV_16SC2)
     L._fmap = (sig, mx, my); return mx, my
 
 
@@ -724,7 +729,7 @@ def _paint_one(out, L, j, P, t, w, h, z, at, sl, shut):
     if not FAST:
         X, Y = _grid2(w, h)
         px, py = (X - at[0] * w - ox) / f + cx, (Y - at[1] * h - oy) / f + cy; px, py = px.astype(np.float32), py.astype(np.float32)
-        if L.F: dx, dy = L.moved(t); sx = cv2.remap(dx, px, py, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE); sy = cv2.remap(dy, px, py, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE); px, py = (px - sx).astype(np.float32), (py - sy).astype(np.float32)
+        if L.F: dx, dy = L.moved(t); sx = cv2.remap(dx, px, py, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE); sy = cv2.remap(dy, px, py, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE); px, py = _within(px, sx, L.w), _within(py, sy, L.h)
         a = cv2.remap(L.a, px, py, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)[..., None]
         if j and P.get("shade"): q = P["shade"]; s = cv2.GaussianBlur(a, (0, 0), w * .012); m = np.float32([[1, 0, q["d"][0] * w + sweep_x(P, t) * w], [0, 1, q["d"][1] * w]]); out *= 1 - q["k"] * cv2.warpAffine(s, m, (w, h))[..., None] * (1 - a)
         out = out * (1 - a) + cv2.remap(L.seen(t, shut), px, py, cv2.INTER_CUBIC, borderMode=cv2.BORDER_REFLECT) * a
@@ -918,7 +923,7 @@ def placed(out, L, t, k, at, o, shut):
     h, w = out.shape[:2]; q = np.r_[keyed(L.L["path"], t), 0, 0][:4]; f = q[2] * h / L.h; a = math.radians(q[3]); c, s = math.cos(a) / f, math.sin(a) / f; pin = L.L.get("pin", [.5, .5])
     if not FAST:
         X, Y = _grid2(w, h); X, Y = (X - at[0] * w - o[0]) / k + (at[0] - q[0]) * w, (Y - at[1] * h - o[1]) / k + (at[1] - q[1]) * h; px, py = (c * X + s * Y + pin[0] * L.w).astype(np.float32), (c * Y - s * X + pin[1] * L.h).astype(np.float32)
-        if L.F: dx, dy = L.moved(t); sx, sy = (cv2.remap(d, px, py, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE) for d in (dx, dy)); px, py = px - sx, py - sy
+        if L.F: dx, dy = L.moved(t); sx, sy = (cv2.remap(d, px, py, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE) for d in (dx, dy)); px, py = _within(px, sx, L.w), _within(py, sy, L.h)
         m = cv2.remap(L.a, px, py, cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT, borderValue=0) * L.L.get("a", 1); from whatifs.skyfx import box, lay; b = box(m)
         if b is None: return out
         see = np.zeros_like(out); see[b] = cv2.remap(L.seen(t, shut), px[b], py[b], cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE); return lay(out, m, see)
@@ -945,7 +950,7 @@ def acted(out, A, t, fps, k, at, o, shut):
         X, Y = _grid2(w, h); X, Y = (X - at[0] * w - o[0]) / k + at[0] * w - s.pos[0], (Y - at[1] * h - o[1]) / k + at[1] * h - s.pos[1]
         if s.shadow: r = A.P[s.pose]["size"] * h * .34 * (1 - min(.6, s.lift / (.2 * w))); out = out * (1 - s.shadow * (1 - smooth((np.hypot(X / r, (Y - s.lift) / (r * .2)) - .55) / .45))[..., None])
         px, py = (I[0, 0] * X + I[0, 1] * Y + s.foot[0]).astype(np.float32), (I[1, 0] * X + I[1, 1] * Y + s.foot[1]).astype(np.float32)
-        if L.F: dx, dy = L.moved(t); sx, sy = (cv2.remap(d, px, py, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE) for d in (dx, dy)); px, py = px - sx, py - sy
+        if L.F: dx, dy = L.moved(t); sx, sy = (cv2.remap(d, px, py, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE) for d in (dx, dy)); px, py = _within(px, sx, L.w), _within(py, sy, L.h)
         a = cv2.remap(L.a, px, py, cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT, borderValue=0); c = cv2.remap(L.seen(t, shut), px, py, cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE)
         if s.smear: a, c = smeared(a, c, s, w)
         return out * (1 - a[..., None]) + c * a[..., None]

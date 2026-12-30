@@ -153,6 +153,7 @@ def _claude_sources(content):
 def think_cap(task, eff):
     """v9.2: thinking room per role: THINK_CAPS (JSON {role: tokens}) first, else THINK_ROOM_BY_EFFORT capped by THINK_CAP_DEFAULT. Sized so one call
     can never cost more than its share of the writing allowance; a cut reply is retried at LOWER effort, never with more room."""
+    if eff and eff == _step_effort(task): return THINK_ROOM_BY_EFFORT.get(eff, THINK_ROOM)      # RULES 84: the one step that is given more thought has that thought's own room; asked again lower, its role's
     try: caps = json.loads(S("THINK_CAPS") or "{}")
     except Exception: caps = {}
     if task in caps:
@@ -330,12 +331,13 @@ def _roomy(task, cut=None):
         return n >= CUTS
     except Exception as e: log(f"the room of {task} was not read: {type(e).__name__}", "WARN"); return False
 
-STEP_EFFORT = [""]      # RULES 84: the effort of the ONE call that is out now, set by the writer around a step that needs more thought than its role (comicwrite.THINKS); "" = the role's own
+STEP_EFFORT = ["", ""]      # RULES 84: [the effort, the role] of the ONE call that is out now, set by the writer around a step that needs more thought than its role (comicwrite.THINKS); "" = the role's own. Only that role is raised: a repair of its answer is not
+def _step_effort(task): return STEP_EFFORT[0] if STEP_EFFORT[0] and task == STEP_EFFORT[1] else ""
 def effort_for(task, cls, now=None):
     """The effort level a Claude call runs at: EFFORT_OVERRIDES[task] > EFFORT_<CLASS>, one lower for each at which its answers kept being cut (_cut), reset automatically after 7 days. '' = do not send (the model's default)."""
     from whatifs import levelexam as LE
     ab = EFFORT_RUN.get(JOB.get("episode") or "", {}).get(task)
-    e = str(ab or STEP_EFFORT[0] or _json_setting("EFFORT_OVERRIDES").get(task) or (S("PREMISE_BENCH_EFFORT") if task == "bench" else "")
+    e = str(ab or _step_effort(task) or _json_setting("EFFORT_OVERRIDES").get(task) or (S("PREMISE_BENCH_EFFORT") if task == "bench" else "")
             or ("medium" if S("AI_SAVER_ON", bool) and task in SAVER_MEDIUM else "") or S("EFFORT_" + str(cls).upper()) or "").strip().lower()
     e = e if e in EFFORTS else ""; at = {} if ab else _json_setting("EFFORT_CUT").get(task) or {}
     while LE.cut_count(at.get(e), now=now) >= CUTS and LOWER[e] != e: e = LOWER[e]
