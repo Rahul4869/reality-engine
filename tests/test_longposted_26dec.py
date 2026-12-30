@@ -88,8 +88,9 @@ def refused(sid, state):
     core.store().append(REL.TAB, [{"ts": core.iso(NOW), "id": sid, "platform": "youtube", "state": state, "tries": 3, "note": "try 3: refused"}])
 
 
-def test_a_refused_scene_short_goes_the_way_of_his_phone(setting):
+def test_a_refused_scene_short_goes_the_way_of_his_phone(setting, monkeypatch):
     setting("PAUSED", "FALSE"); setting("POST_BY_HAND_ON", "TRUE")
+    long("SF1", ago=48); monkeypatch.setattr(PUB, "yt_status", lambda v: "public")      # 29 Dec 2026: a Short's card waits for its long film, public since a day
     scene("SC1", status="UPLOAD_FAILED", yt_id="", file="drive:abc", ago=30); add("PL1", status="UPLOAD_FAILED", yt_id="", file="drive:def", ago=30)
     for s in ("SC1", "PL1"): DOOR.record(s, "pass", {}, "d1"); refused(s, REL.FAILED)
     assert REL.by_phone(NOW) == 1 and spec("SC1")["status"] == SH.HAND_WAITS and spec("PL1")["status"] == "UPLOAD_FAILED"

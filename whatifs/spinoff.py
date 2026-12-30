@@ -167,6 +167,8 @@ def run(force=False, publish=True):
     lst = os.path.join(wd, "list.txt"); open(lst, "w").write("".join(f"file '{p}'\n" for p in parts))
     out = os.path.join(wd, f"{ep}.mp4")
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", lst, "-c", "copy", out], check=True, timeout=1800)
+    from whatifs import shortab as AB
+    AB.level(out)      # RULES 7: measured on the joined file, not on its parts
     desc = (f"{plan.get('theme', '')}\n\nThis countdown contains NEW scenes, a new verdict for every case and a jury vote.\n\nChapters:\n"
             + "\n".join(f"{int(a // 60):d}:{int(a % 60):02d} {lbl}" for a, lbl in [(0, 'Cold open')] + chapters)
             + "\n\nSource episodes: " + ", ".join(f"https://youtu.be/{c['yt_id']}" for c in cases))
@@ -400,6 +402,8 @@ def compile_month(force=False, publish=True):
     lst = os.path.join(wd, "list.txt"); open(lst, "w").write("".join(f"file '{p}'\n" for p in files))
     out = os.path.join(wd, f"{ep}.mp4")
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", lst, "-c", "copy", out], check=True, timeout=1800)
+    from whatifs import shortab as AB
+    AB.level(out)      # RULES 7: measured on the joined file, not on its parts
     ctx = {"parts": parts, "file_s": _dur(out)}
     ctx["words"] = judged                                                       # v12 F301-b: the check `compilation_words` reads what the judges said
     res = CON.run("compilation", ctx, ep)

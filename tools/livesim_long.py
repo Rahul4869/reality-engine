@@ -51,7 +51,9 @@ def _answers():
                 d["gives_up"]["kind"] = kind
                 return d
             if step == "strangers":
-                return {"retell": "a man, a kettle and a lie", "rule": T.RULE, "loss": T.LOSS, "leave": 0, "next": ""}
+                n_scenes = max(12, len(re.findall(r"^\s*\d+[.:]", str(prompt), re.M)))
+                return {"retell": "a man, a kettle and a lie", "rule": T.RULE, "loss": T.LOSS, "leave": 0, "next": "",
+                        "pulse": [8] * n_scenes, "want": list(range(1, n_scenes + 1)), "nonsense": [], "aura": []}
             if step == "choose":
                 return {"order": re.findall(r"^VERSION ([A-H])$", str(prompt), re.M), "why": {}}
             if step == "words":

@@ -5,12 +5,12 @@ from __future__ import annotations
 import hashlib, json, os, re, threading, time, zlib
 
 from whatifs.core import hushed, iso, log, now_utc, quiet, S, safe_rows, scrub, store
-from whatifs import formats as FMT, storyfx as FX, storylift as LIFT
+from whatifs import direction as DIR, formats as FMT, storyfx as FX, storylift as LIFT
 
 DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "story")
 # The book is the prompt, so what the writer is NOT told stands here (25 Dec 2026): more law lines lost a blind test 0 to 3. "No new rule after second 5" and "the sign that returns" are asked by the judge (JUDGE); "a joke in a picture stands one
 # full second" and "what the words name is in the picture" are held by the motion law and the check of the pictures; "why the easy way out does not help" is one of the book's five questions: a lead, not tested.
-BOOKS = {"STORY_BRAIN.md": "fe2ffe260082672898d4ffe487f9413f2b175f654e18b9fdc86e2d309a3b71cf",      # the writer's rule book and the moods, word for word as they were approved: another text is
+BOOKS = {"STORY_BRAIN.md": "8fd52c1af5466c9ac9a8c7b1d108cf74a3e776dfa6c60999500c20e6e03606b9",      # the writer's rule book and the moods, word for word as they were approved: another text is
          "MOODS.md": "65e6a9ff15112f3f93e50ff289b832aeef7edc4b56f7349559a0d7f8f8c566da"}      # another book and needs its new sum here (tests/test_story_write.py)
 TAB = "Stories"
 WELLS = ("LOVE", "JEALOUSY", "RESPECT", "WHEN_I_AM_GONE", "ONE_MORE_TIME", "SAVING", "TEMPTATION", "FORBIDDEN", "ONLY_ONE", "BELONGING", "POWER_OR_WISH", "WONDER")      # the wells of the book's section 1, in its order
@@ -549,7 +549,7 @@ def faults(st, past=()):
     if over := RUN.dear(np + _loose().n_pieces(st), nc, bool(st.get("id")) or _AHEAD[0]): add("price", f"its {np} new pictures and {nc} clips cost about Rs {over:.0f} more than one film may, and such a story is not filmed; {p_} pictures and {c_} clips fit: let shots stand on an earlier picture or clip until it does")
     who = list(dict.fromkeys(l["who"] for l in spoken(st))); mute = [w for w in who if w != NARRATOR and not next(f["voice"] for f in st["figures"] if f["id"] == w)]
     much = [w for w in who if w not in (NARRATOR, st["figures"][0]["id"]) and sum(l["who"] == w for l in spoken(st)) > 2] if len(who) > 4 else []
-    if len(who) > SPEAKERS or much: add("speakers", f"{len(who)} voices ({', '.join(who)}); {SPEAKERS} with the narrator at the most, and of so many each says two short lines at the most" + (f": {', '.join(much)} says more" if much else ""))
+    if len(who) > SPEAKERS or much: add("speakers", f"{len(who)} voices ({', '.join(who)}); {SPEAKERS} with the narrator at the most, and of so many each says two lines at the most" + (f": {', '.join(much)} says more" if much else ""))
     if mute: add("voice", f"{', '.join(mute)} speaks and has no voice of his or her own")
     if not 1 <= sum(x["hero"] for x in shots(st)) <= HEROES: add("hero", "mark one or two hero pictures")
     run = stretch(st)
@@ -619,7 +619,7 @@ FORM = """HAND IN one JSON object and nothing else, with exactly these fields (t
  "places": [{"id": "CAFE", "words": "what this place looks like in light and colour, at most 200 characters"}, ONE place in which something keeps changing (right when the trouble grows at every step: who is caught by the power, what is at stake, how big it is), or as many as the story needs: your choice],
  "seeds": [{"what": "a figure, a place's thing or a sound that comes in after beat 1", "first_beat": <where it is first seen or heard in passing>, "matters_beat": <the later beat where it matters>}],
  "beats": [{"feeling": "one or two words", "mood": <only when this beat has a mood of its own: one of @@MOODS@@; else leave it out>, "place": "CAFE", "figures": ["who is in the picture"],
-   "lines": [{"who": "NARRATOR or a figure's id", "tone": "one of @@TONES@@", "say": "the words, no brackets", "shot": <only when the line begins on a later shot of the beat: that shot's number in the beat>, "spare": <true on one short line that can be left out when the voice runs long, else leave the field out>, "heard": <"far" when it comes from far away, "unseen" when its speaker is near and the picture does not show him, else leave the field out>}],
+   "lines": [{"who": "NARRATOR or a figure's id", "tone": "one of @@TONES@@", "say": "the words, no brackets", "shot": <only when the line begins on a later shot of the beat: that shot's number in the beat>, "spare": <true on one line that can be left out when the voice runs long, else leave the field out>, "heard": <"far" when it comes from far away, "unseen" when its speaker is near and the picture does not show him, else leave the field out>}],
    "shots": [{"seconds": 2.6, "start": "what stands in the picture when the shot begins: who, where, body, face, light; complete in itself, at most 400 characters", "end": "what stands there when it ends; never the same",
               "act": "the cause, then what the body does because of it (never the name of a feeling alone)", "camera": "how it looks and moves (locked = no move at all); in a shot with people that is not the hero shot the camera stands still today", "hero": false,
               "figures": [<only when they are not the beat's: who is seen in THIS picture; [] when nobody is>], "place": <only when it is not the beat's>, "part": <only when no more than a part of a person is seen: which, else leave it out>, "crowd": <only when small people stand far behind: who, else leave it out>,
@@ -635,7 +635,7 @@ FORM = """HAND IN one JSON object and nothing else, with exactly these fields (t
              "event": "empty, or one of join (two hearts fall into one), apart (two out of step), miss (one beat is missing), away (fainter and slower)", "breath": "an id or empty", "music": "out, bed, or heart (notes on the heart's own beats)",
              "silence": <the number of the shot in this beat before which there is half a second of nothing, else 0>, "hits": [{"what": "one of @@HITS@@", "shot": 1, "at": <seconds after that shot begins>, "backwards": <true only when that sound is played backwards: it then ENDS on this second; else leave it out>}]},
    "question": "what the viewer asks after this beat", "because": "BECAUSE of what in the beat before", "carry": {"kind": "one of @@CARRIES@@", "what": "what is seen or heard at the end of the beat before AND in this one"}}]}
-THE FORM OF THE FILM (where the book says otherwise, this form wins): ONE narrator tells it to "you", present tense, one short line a picture. People may speak too, in short lines, each in his own voice, seen from behind or while we look at the one who listens: no lips are drawn; six voices with the narrator at the most, and when there are many, everybody but the one we follow says at most two short lines. A name may be said. A jump in time needs a bridge one sees or hears; no flashback in the first 5 seconds. No joke out of another film,
+THE FORM OF THE FILM (where the book says otherwise, this form wins): ONE narrator tells it to "you", present tense, a plain line a picture. People may speak too, each in his own voice, seen from behind or while we look at the one who listens: no lips are drawn; six voices with the narrator at the most, and when there are many, everybody but the one we follow says at most two lines. A name may be said. A jump in time needs a bridge one sees or hears; no flashback in the first 5 seconds. No joke out of another film,
 no last line that another film has. It moves: BUT NOW (a trouble or a new delight), SO YOU (what he does about it at once). Hints, not rules: each beat comes BECAUSE of the one before it, or ONE promise is kept in several wishes, each a sight of its own; the last line answers the first.
 OPENINGS: five DIFFERENT ways into the same beat 1 (somebody says a thing that stops the thumb; it has already happened; the power seen at work; the one question; something that should not be there). A reader picks one, and its words take the place of beat 1's first line and its picture the place of the first shot's start.
 So each one is spoken by the voice of beat 1's first line, stands in beat 1's place with its people (and the plant, when there is one), lets the first shot's act and end follow from it, and gives away nothing of the end.
@@ -650,7 +650,8 @@ THE CATCH IS SAID: what changes in the middle (the gold runs away, the power sto
 WHAT A PICTURE MAKER CAN HOLD: never more than four things that are counted, no writing, number or small drawing one has to read, no mirror, no fingers on a thread, a lace or a string, no crowd near enough to see its faces; in one picture one person does ONE thing. Somebody imagined or new is written with age and height beside somebody we know. "act" says where each hand is and which one moves. Never write flicker, strike, burst or brake in an act or an end: the clip maker draws fire and smoke for them.
 EVERY PHRASE HAS ITS OWN PICTURE: at the moment a phrase is said one sees exactly that, so well that it would be understood with the sound off; a phrase nobody can film goes. No picture stands longer than 3 seconds when the voice says two things. A line is a thing one can see or touch, a number, a name or a turn nobody
 expects, said as a friend says it aloud ("He eats the trophy during the photo", never "This would have many consequences"). And A SMILE: one thing at least in each third of the film, out of the power's own rule, but where the story is meant to be tender.
-THE PRICE TO PLAN WITH: @@PICTURES@@ NEW PICTURES AND @@CLIPS@@ CLIPS for the 10 to 17 shots of a film (@@PRICE@@). It is a price and no rule: a story that is better with more of them has more of them. Choose those pictures FIRST, each one rich enough to be used twice: a whole place with everybody in it, of which another shot shows one face near. The other shots stand on them ("same" with "take", "near", "flip", "light"):
+A PAPER THAT PASSES AT ONCE: a title a viewer reads; 5 to 10 beats, every field within its length; at most six figures act, each who speaks with a voice of its own; from beat to beat something is carried over, a new place is seen or heard on both sides, whoever appears was seen coming, and the plant pays off after the turn; one moment without words; the lines only tell the story, in a person's own words; what people hold and wear is everyday and harmless.
+THE PRICE TO PLAN WITH: @@PICTURES@@ NEW PICTURES AND @@CLIPS@@ CLIPS for the 10 to 17 shots of a film (@@PRICE@@). It is a price and no rule: a story that is better with more of them has more of them, as long as one film's money carries it. Choose those pictures FIRST, each one rich enough to be used twice: a whole place with everybody in it, of which another shot shows one face near. The other shots stand on them ("same" with "take", "near", "flip", "light"):
 what fell flies up again (back), what was funny comes back at the worst moment (again), a look goes on after the word (on), a breath stops (held), a face alone in the same picture (picture, near). Such a shot must MEAN something new where it stands, never fill. A clip lasts 5 seconds: a shot and those that go "on" with it share them.
 A LIFTED THING LIES ON ANOTHER PICTURE than the one it was cut from, or on its own old place, where it only shakes: else one sees it twice. It is one solid thing or one person, free of all others there: no smoke, water, glass, light or crowd, nothing one sees through. It costs nothing.
 A new picture is a clip when a person is seen in it for longer than a second, unless it says take "picture"; nobody stands still in a picture for more than 4 seconds.
@@ -1113,7 +1114,7 @@ def judge(st, ep, told=(), role="jury", taught=""):
     taught = what our films brought back (came_back), for a story of the shelf that is judged once more (rejudge); "" = as ever."""
     from whatifs.models import ask
     before = (f"WHAT OUR LAST FILMS BROUGHT BACK (read the story with it in mind; numbers are a hint, never a rule):\n{taught}\n\n" if taught else "") + "EARLIER STORIES: " + ("; ".join(f"{q['title']} ({q['power']}" + ("; this story is the next film of it on purpose, with the same people and power: told before only when the same thing HAPPENS again)" if q.get("kin") else ")") for q in told) or "none") + "\n\n"; after = ("\n\nOPENINGS (each would take the place of beat 1's first line and first picture):\n" + "\n".join(f"{i}. \"{o['say']}\" | ON THE SCREEN: {o['screen'] or '-'} | SEEN: {o['picture']}" for i, o in enumerate(st["openings"], 1)) if st["openings"] and role == "jury" else "") + ("\n\n" + MISREAD.format(st["retold"]) if st.get("retold") and role == "jury" else "")
-    call = lambda system, user: ask(role, system, user, max_tokens=3600, temperature=0.3, episode=ep, fake_key="story_judge")
+    call = lambda system, user: ask(role, DIR.head(system), user, max_tokens=3600, temperature=0.3, episode=ep, fake_key="story_judge")
     try:
         if role == "jury" and S("STORY_JUDGE_SPLIT_ON", bool): r = {k: v for name in SIDES for k, v in dict(call(side(name), (before if name == "idea" else "") + _plain(st) + (after if name == "pictures" else ""))).items()}
         else: r = call(_judge_text() + "\n\n" + _file("CRITIQUE.md").strip(), before + _plain(st) + after)
@@ -1187,7 +1188,9 @@ def _by(st, ep):
 def _draft(prompt, ep):
     """One writer's call and its reading: (story, []) or (None, [why it could not be read])."""
     from whatifs.models import ask
-    try: raw = ask("story_writer", book() + "\n\n" + form(), prompt, max_tokens=MOST_TOKENS, temperature=1.0, episode=ep, fake_key="story_writer"); quiet(raw); return _by(read(raw), ep), []
+    from whatifs import firsttry as FT
+    if said := FT.taught("writer"): prompt = f"{prompt}\n\n{said}"
+    try: raw = ask("story_writer", DIR.head(book() + "\n\n" + form()), prompt, max_tokens=MOST_TOKENS, temperature=1.0, episode=ep, fake_key="story_writer"); quiet(raw); return _by(read(raw), ep), []
     except (Unread, ValueError) as e: return None, [("json", f"the JSON could not be used: {scrub(str(e))[:200]}")]
 
 def _shaped(st, shown, none):
@@ -1217,7 +1220,7 @@ IDEA_BACK = 2                   # so often a dull idea goes back to the writer, 
 def dull(st, ep):
     """Why the bare idea of a new story is not worth a film, "" = it is; None = nobody could say. (Read blind, 24 Dec 2026: 6 of 6 planted dull ideas found, 17 of our 18 passed.)"""
     from whatifs.models import ask
-    try: r = ask("story_reader", IDEA, f"TITLE: {st['title']}\nTHE POWER: {st['power']}\nITS RULE: {st['rule']}\nTHE MOMENT: {st['moment']}", max_tokens=1500, temperature=0.0, episode=ep, fake_key="story_idea"); got = [str(r[k]).strip().lower() for k in ("known", "wait")]
+    try: r = ask("story_reader", DIR.head(IDEA), f"TITLE: {st['title']}\nTHE POWER: {st['power']}\nITS RULE: {st['rule']}\nTHE MOMENT: {st['moment']}", max_tokens=1500, temperature=0.0, episode=ep, fake_key="story_idea"); got = [str(r[k]).strip().lower() for k in ("known", "wait")]
     except Exception as e: log(f"Short {ep}: nobody asked whether its idea is dull ({scrub(e)[:120]}): nothing is held", "WARN", ep); return None
     if not set(got) <= {"yes", "no"}: return None
     return "; ".join([say for v, say in zip(got, ("not everybody knows this thing from their own life", "nobody says 'wait, what?'")) if v == "no"] + ([_t(r.get("why"), 200)] if "no" in got and _t(r.get("why")) else []))
@@ -1266,6 +1269,8 @@ def write(ep, order=None, now=None, draft=None, patient=False, judged=None):
         except Exception as e: log(f"Short {ep}: the promise step was skipped ({scrub(e)[:100]}): written as before", "WARN", ep)
     told = [q for q in _kin(past(True), order) if not (draft or {}).get("id") or q.get("id") != draft["id"]]; cold = COLD.plan(order); shown, none = _shown(order, now); prompt = ask_words(order, now); st, found = (draft, []) if draft else _draft(prompt, ep); notes = []; k = 0; alone = []
     if not st:                                               # an answer that cannot be read is asked for once more, and then judged and mended like any other
+        from whatifs import firsttry as FT
+        FT.refused("writer", found[0][1], ep)
         st, found = _draft(prompt + f"\n\nYOUR LAST ANSWER COULD NOT BE READ: {found[0][1]}. Hand in the whole JSON object again.", ep)
         if not st: raise Unwritten("the writer's answer could not be read twice: " + found[0][1][:160])
     if not draft: _told_already(st, told, ep, now)
@@ -1289,6 +1294,8 @@ def write(ep, order=None, now=None, draft=None, patient=False, judged=None):
         if two: two["own_question"] = two["own_question"] or st["own_question"]; two.update({q: st[q] for q in ("retold", "dream", "from_comment", "ask_line") if st.get(q)})
         return two, faults(two, told) + COLD.missed(two, cold) if two else found2
     hold = HOLD_HEAVY if S("STORY_HOLD_HEAVY_ON", bool) else {}
+    from whatifs import firsttry as FT
+    FT.refused("writer", "; ".join(say for _c, say in (found + notes)[:2]) or "a picture is hard to draw", ep)
     two, found2 = mended(st, found + notes + ([("draw", t) for _k, _w, t in DRAW.hard(st)] if DRAW.on() else []), "REWRITE IT ONCE. Keep the idea and what grips; where a note would make the film duller, leave it." + (" " + SWIPE_HELP if "swipe_at" in [c for c, _say in notes] else ""))
     again = bool(two) and (len(broken(found2)), len(found2)) <= (len(broken(found)), len(found) + len(notes))      # the judge's notes went into the rewrite: they do not count against it
     if again: st, found, notes = two, found2, []
@@ -1306,7 +1313,8 @@ def write(ep, order=None, now=None, draft=None, patient=False, judged=None):
                 three, found3 = mended(st, found + notes, "THIS IS YOUR REWRITE, AND A NEW READER FOUND A HOLE IN IT. Every beat that is not named here stays word for word as it is.")
                 if three and (len(broken(found3)), len(found3)) <= (len(broken(found)), len(found) + len(notes)): st, found, notes = three, found3, read_by(three, hold) if any(c in hold for c, _x in notes) else []      # is it still there? one more reading, only when it was one that holds
     if did and [c for c, _say in notes if c in HEAVY]: raise _dear(whole, ep, [f"{c}: {say}" for c, say in wide], "too dear for one film, and its reader does not follow it thinned", now)
-    if stops := _stops(found, st, ep): raise Held(_refused(st, ep, "; ".join(say for _c, say in stops)[:300], now))
+    if stops := _stops(found, st, ep): FT.refused("writer", stops[0][1], ep, "fallback")
+    if stops: raise Held(_refused(st, ep, "; ".join(say for _c, say in stops)[:300], now))
     if still := [say for c, say in hold.items() if c in [n for n, _x in notes]]: raise Unforgiven(_refused(st, ep, f"after its last mend a reader still finds in it {', '.join(still)}: it is not filmed", now))
     return ends(st, found + notes)
 

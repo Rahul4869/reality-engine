@@ -266,6 +266,18 @@ def _levels(parts, strikes):
     return [-RESET_DB if any(abs(t - a) < 1e-9 for t in strikes) else 0.0 for a, _b in parts]
 
 
+def _deep_of(script, clock, total=None):
+    """(when the one biggest deed lands, its silence from, to) of the film (RULES 39), or None."""
+    try:
+        from whatifs import stagesound as SO
+        every = SO.moments(script); k = SO.deep_index(every, SO._lines_of(script))
+        m = every[k]; h = SO.lands(m, clock)
+        short = (total is not None and total < SO.SHORT_S) or str((script or {}).get("kind") or "").strip().lower() == "short"
+        return None if h is None else (float(h), *(float(x) for x in SO.hush_window(h, m, True, short)))
+    except Exception:
+        return None
+
+
 def _moment_landings(script, clock, total=None):
     """[(when it lands, its silence [from, to])] of the film's big moments, shortened as stagesound plays them (one deep, the rest breaths; counted on 23 films, 27 Dec 2026); [] = none that can be placed."""
     try:
@@ -346,7 +358,7 @@ def plan(script, clock, total):
         i = j + 1
     return {"parts": [[a, b, m, lv] for (a, b), m, lv in zip(pts, moods, levels)], "weights": weights, "faces": faces,
             "silent": _silent(script, clock, total, rows_spans, line_spans, landings), "strikes": strikes,
-            "moments": [h for h, _s in landings], "silences": [(h, s[0], s[1]) for h, s in landings], "still": still,
+            "moments": [h for h, _s in landings], "silences": [(h, s[0], s[1]) for h, s in landings], "deep": _deep_of(script, clock, total), "still": still,
             "rows_spans": rows_spans, "line_spans": line_spans, "total": total}
 
 
@@ -368,16 +380,59 @@ def on(script, total):
     return bool(S("SCORE_ON", bool))
 
 
-def _pick_piece(mood, name, prev, used):
-    """(its piece dict or None, its name, where in it this part begins): another piece than the part before, and a piece used
-    again begun at another place of it; none we have = tune() ("tune")."""
+def _piece_readable(piece):
+    """True when `piece` is a dict without a file path (synthetic tests) or its audio file exists and can be opened."""
+    if not isinstance(piece, dict) or not piece.get("file"):
+        return True
     try:
-        choices = SS._choices(mood, name)
+        import os, soundfile as sf
+        path = os.path.join(SS.PIECES, str(piece["file"]))
+        return os.path.exists(path) and sf.info(path).frames > 0
+    except Exception:
+        return False
+
+
+def _piece_duration(piece):
+    if isinstance(piece, dict):
+        dur = piece.get("duration")
+        if isinstance(dur, (int, float)) and dur > 0:
+            return float(dur)
+        if piece.get("file"):
+            try:
+                import os, soundfile as sf
+                return float(sf.info(os.path.join(SS.PIECES, str(piece["file"]))).duration)
+            except Exception:
+                return None
+    return None
+
+
+def _break_offset(piece, delta):
+    """Where in `piece` a part begins so that its breaks_at lands `delta` seconds into the part (the loop of fetch_piece overlaps its ends)."""
+    breaks, dur = float(piece["breaks_at"]), _piece_duration(piece)
+    if delta <= breaks or not dur:
+        return max(0.0, breaks - delta)
+    return (breaks - delta) % (dur - min(1.5, dur / 3))
+
+
+def _pick_piece(mood, name, prev, used, moments=(), part_start=0.0, part_end=0.0):
+    """(its piece dict or None, its name, where in it this part begins): no piece twice in one film unless the mood has no other;
+    a piece used again begins at another place of it; an EPIC piece's breaks_at lands on the part's marked big moment where known;
+    unreadable files are skipped; none we have = tune() ("tune")."""
+    try:
+        choices = [x for x in SS._choices(mood, name) if _piece_readable(x)]
     except Exception:
         choices = []
-    picked = next((x for x in choices if str(x.get("name") or "") != prev), choices[0] if choices else None)
+    # Prefer a piece not yet used anywhere in this film; fall back to != prev, then choices[0].
+    picked = next((x for x in choices if not used.get(str(x.get("name") or ""))), None)
+    if picked is None:
+        picked = next((x for x in choices if str(x.get("name") or "") != prev), choices[0] if choices else None)
     pname = str((picked or {}).get("name") or "tune")
     offset = 0.0 if not used.get(pname) else float(SS._rng(name, pname, used[pname]).uniform(8.0, 24.0))
+    breaks_at = (picked or {}).get("breaks_at") if mood == "EPIC" else None
+    if isinstance(breaks_at, (int, float)) and breaks_at >= 0 and moments:
+        inside = [float(h) for h in moments if float(part_start) < float(h) <= float(part_end)]
+        if inside:
+            offset = _break_offset(picked, inside[0] - float(part_start))
     return picked, pname, offset
 
 
@@ -408,7 +463,7 @@ def fetch_piece(piece, mood, n, offset, seed):
     if start + n <= len(y):
         return np.array(y[start:start + n], dtype=np.float64)
     out = np.array(y[start:], dtype=np.float64)
-    fade = int(0.25 * SS._SR)
+    fade = max(1, min(int(1.5 * SS._SR), len(y) // 3, len(out)))
     while len(out) < n:
         need = n - len(out)
         seg = y[:need + fade] if len(y) >= need + fade else np.resize(y, need + fade)
@@ -480,7 +535,22 @@ def _apply_silence(out, a, b, edge_s):
         u = np.linspace(0.0, 1.0, j1 - i1); out[i1:j1] *= 0.5 - 0.5 * np.cos(np.pi * u)
 
 
-def wave(script, clock, total, name="film"):
+def _silence_before(out, deep):
+    """RULES 39: nothing of the music from the deep hush's start (none written: its usual least) to the blow, where it is back at once. Returns (from, to)."""
+    from whatifs import stagesound as SO
+    h, s, e = deep
+    s = max(0.0, min(s, h) if e > s else h - SO.DEEP_OUT_S[0])
+    sr = SS._SR
+    i0, i1 = max(0, int(round(s * sr))), min(len(out), int(round(h * sr)))
+    if i1 <= i0:
+        return None
+    j0 = max(0, i0 - int(round(SO.FALL_S * sr)))
+    out[j0:i0] *= np.linspace(1.0, 0.0, i0 - j0)
+    out[i0:i1] = 0.0
+    return (s, h)
+
+
+def wave(script, clock, total, name="film", blow=None):
     """The scored music of the whole film at storysound's rate: (wave, [[second, "music: MOOD piece"], ...])."""
     from whatifs.shortab import BED_RMS
     pl = plan(script, clock, total)
@@ -495,15 +565,31 @@ def wave(script, clock, total, name="film"):
             if abs(h - border) <= 1.5 or (s <= border + 1.5 and e >= border - 1.5):
                 joins.setdefault(idx, []).append((s, e))
     laid, prev, used = [], None, {}
+    deep, great, held = blow or pl.get("deep"), None, None      # RULES 39: the part that holds the biggest deed takes a great piece (blow: where the mixer really strikes it)
+    if deep:
+        held = next((i for i, (a, b, _m, _l) in enumerate(parts) if a - 1e-9 <= deep[0] < b - 1e-9), len(parts) - 1 if parts else None)
+        great = SS.deed_piece(name, _piece_readable) if held is not None else None
+        if great:
+            used[great["name"]] = 1; SS.remember(name, "EPIC", great["name"], deed=True)
+    top = max((float(lv) for *_x, lv in parts), default=0.0)
     for idx, (a, b, mood, level) in enumerate(parts):
         i0 = int(round(a * sr)); i1 = n_total if idx == len(parts) - 1 else int(round(b * sr))
         i0, i1 = max(0, min(i0, n_total)), max(i0, min(i1, n_total))
         if i1 <= i0:
             continue
-        piece, pname, offset = _pick_piece(mood, name, prev, used)
+        if great and idx == held:
+            piece, pname, mood, level = great, great["name"], "EPIC", top
+            offset = _break_offset(great, deep[0] - a) if isinstance(great.get("breaks_at"), (int, float)) else 0.0
+        else:
+            piece, pname, offset = _pick_piece(mood, name, prev, used, moments=pl.get("moments") or (), part_start=a, part_end=b)
+            if piece is not None and pname != "tune":
+                SS.remember(name, mood, pname)
         seg = np.asarray(fetch_piece(piece, mood, i1 - i0, offset, name), dtype=np.float64)
         seg = np.pad(seg[:i1 - i0], (0, max(0, (i1 - i0) - len(seg))))
-        g = 10 ** (_part_gain_db(a, b, level, i0, i1, pl) / 20.0)
+        db = _part_gain_db(a, b, level, i0, i1, pl)
+        if great and idx == held:      # from the blow on it is as loud as any part of this film gets
+            db = np.where(np.arange(i0, i1) >= int(round(deep[0] * sr)), np.maximum(db, top + RISE_DB), db)
+        g = 10 ** (db / 20.0)
         fi = min(len(g), int(round(JOIN_RAMP_S * sr)))
         if fi > 1:
             u = np.linspace(0.0, 1.0, fi); g[:fi] *= 0.5 - 0.5 * np.cos(np.pi * u)
@@ -520,8 +606,11 @@ def wave(script, clock, total, name="film"):
             if (round(s, 3), round(e, 3)) not in seen:
                 seen.add((round(s, 3), round(e, 3))); _apply_silence(out, s, e, MOMENT_EDGE_S)
     quiet = silent_stretch(script, clock, total)
+    if quiet and deep and quiet[0] < deep[0] < quiet[1]:
+        quiet = [quiet[0], deep[0]]      # RULES 39: the silence before a later moment ends where the biggest deed breaks out
     if quiet:
         _apply_silence(out, quiet[0], quiet[1], SILENCE_EDGE_S)
+    hushed = _silence_before(out, deep) if deep else None
     still_gain = None
     if pl.get("still"):
         from whatifs import stagesound as SO
@@ -533,6 +622,8 @@ def wave(script, clock, total, name="film"):
         mask &= still_gain >= 0.999
     if quiet:
         mask[int(quiet[0] * sr):int(quiet[1] * sr)] = False
+    if hushed:
+        mask[int(hushed[0] * sr):int(hushed[1] * sr)] = False
     if mask.any():
         level = float(np.sqrt(np.mean(out[mask] ** 2)))
         if level > 1e-12:
