@@ -42,10 +42,11 @@ COLOURS = (("awe or danger", "white-hot into blood red with a red glow"), ("secr
 COLOUR_OF = {"WISH": 0, "DANGER": 4, "LOVE": 1, "MYSTERY": 3, "DETECTIVE": 3, "ESCAPE": 4, "NATURE": 0, "TIME": 4, "MIND": 3, "THRONE": 0, "RISE": 5, "UNCANNY": 3}      # when the idea names none
 EXAMPLE = ("AN EXAMPLE OF THE THINKING, NOT A MOULD (never its things, its words or its place again): hero: his calm, knowing look straight at us, one hand flat on a bank vault's door, grey coat, black beard, heavy brows. others: a grown deer looks out of the open vault over his shoulder, snow to its knees: the one impossible, silent thing, in the middle. "
            "sign: EMPTY, sign_on: the cold blue panel over the vault: the world believes the opposite. place: night, a marble hall high over a dry city, one warm thing in it, everything else quiet. said: it's awake. word: awake. colour: molten gold, because the deer's eyes are the only other gold. Not: money, alarms.\n")
-IDEAS_SYSTEM = "You invent the YouTube thumbnails of our own animated film. The situation is seen before any word is read. Answer with JSON only."
+IDEAS_SYSTEM = "You invent loud YouTube thumbnails for our own cartoon film. The deed is seen before any word is read. Answer with JSON only."
 FEELING = ("FIRST, BEFORE ANY IDEA, ask yourself about THIS film: a stranger flicks past; what does he secretly long for, envy, dread or burn to know that this film touches? "
            "Not the polite answer, the true one. It is another one in every film, so there is no fixed scene for it. Each idea makes him feel it in half a second, before he can think; say it in \"feeling\". "
            "The pull is in faces, in what is about to happen and in what he must know, NEVER in bare skin, a sexual pose or a body on show; love is between grown-ups only.\n")
+IDEAS_SYSTEM = IDEAS_SYSTEM.replace("loud YouTube thumbnails for our own cartoon film. The deed", "the YouTube thumbnails of our own animated film. The situation")
 POLITICS_ASK = 'Say also "politics" for each: yes or no, does anybody look like a living politician, or is there a flag, a party sign or a uniform of today?\n'
 CHILD_ASK = 'These are covers of a love story, and lovers are grown-ups: say also "child" for each: yes or no, could one of the two, or the one who is alone, be taken for a child or a teenager (small beside the other, a round bald head without a beard, big baby eyes)?\n'
 LOOK_SYSTEM = "You compare the thumbnails of an animated film on one contact sheet. Answer with JSON only."
