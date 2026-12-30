@@ -211,7 +211,7 @@ def _film_walk(road, setting, monkeypatch, sec, first=False, at_most=False, dear
         from whatifs import loudcover as LC
         if system == DIR.head(LC.LOOK_SYSTEM):
             called("loud cover look")
-            return {"covers": [{"n": i + 1, "hero": "yes", "fingers": "yes", "words": "", "only_words": "yes", "mark": "no", "seen": "a gate flying", "tells": "yes", "scary": "no", "ugly": "no"} for i in range(5)]}
+            return {"covers": [{"n": i + 1, "hero": "yes", "fingers": "yes", "words": "", "only_words": "yes", "mark": "no", "realistic": "no", "seen": "a gate flying", "tells": "yes", "scary": "no", "ugly": "no"} for i in range(5)]}
         called("sheet points look"); return PT.fake_vision(system, prompt, images)
     monkeypatch.setattr(M, "ask_vision", vision)
 

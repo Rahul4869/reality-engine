@@ -89,9 +89,9 @@ def loud_image(path, mode="good"):
     dr.ellipse((440, 250, 700, 470), fill=(234, 150, 91))
     dr.ellipse((700, 280, 840, 450), fill=(255, 210, 63))
     if mode == "busy":
-        for x in range(960, 1280, 16):
-            for y in range(540, 720, 16):
-                dr.rectangle((x, y, x + 8, y + 8), fill=(0, 0, 0) if (x + y) % 32 else (255, 255, 255))
+        for x in range(960, 1280, 8):
+            for y in range(540, 720, 8):
+                dr.rectangle((x, y, x + 4, y + 4), fill=(0, 0, 0) if (x + y) % 16 else (255, 255, 255))
     im.save(path)
     return path
 
@@ -105,7 +105,7 @@ def buy_stub(events, plan=()):
             from tests.test_paintedcover_27dec import painted_image
             painted_image(path)
             return path
-        idx = len([e for e in events if e.get("event") == "buy" and "EXPLODES" in e["text"]]) - 1
+        idx = len([e for e in events if e.get("event") == "buy" and "OUR CARTOON PEOPLE" in e["text"]]) - 1
         mode = plan[idx] if idx < len(plan) else "good"
         if mode == "away":
             raise RuntimeError("the seller is away (503)")
@@ -141,7 +141,7 @@ def vision_stub(seen, fail_moments=(), fail_first_at=None):
             bad = moment in fail_moments or (fail_first_at == n and call == 1)
             covers.append({"n": n, "hero": "no" if bad else "yes", "fingers": "yes",
                            "words": "" if word == "(none)" else word, "only_words": "yes", "mark": "no",
-                           "seen": moment, "tells": "yes", "scary": "no", "ugly": "no"})
+                           "realistic": "no", "seen": moment, "tells": "yes", "scary": "no", "ugly": "no"})
         return {"covers": covers}
     return ask
 
@@ -202,14 +202,14 @@ def test_ideas_one_story_writer_call_with_the_film_and_the_rules_in_order(rig, m
         assert must in a["prompt"], must
     rules = ["what the power DID is seen before any word is read",
              "at least three ideas show different moments",
-             "full force: the instant of the hit",
+             "the hero is CALM, almost bored, while something enormous happens",
              "never what the film does not show",
-             "funny or breathtaking, never ugly, no blood, nobody ill",
+             "breathtaking or funny, never childish, never ugly, no wide-open grin, no blood, nobody ill",
              "at least one idea without any word"]
     idx = [a["prompt"].index(r) for r in rules]
     assert idx == sorted(idx), idx
     assert [x["word"] for x in got] == ["FREEZE", "", "TOO LATE", "BOOM", "CRASH"]
-    assert all(set(x) == {"moment", "hero_does", "hero_face", "thing_giant", "other", "sky_and_colours", "word", "in_the_air", "from_line"} for x in got)
+    assert all(set(x) == {"situation", "hero", "others", "place", "moment", "thing_giant", "word", "from_line"} for x in got)
     from whatifs import clickrules as CK
     assert CK.title_faults(TITLE, "FREEZE") == []
 
@@ -218,9 +218,9 @@ def test_ideas_code_drops_a_line_that_is_not_in_the_film_and_clears_a_bad_word(r
     from whatifs import loudcover as LC
     bad = valid_ideas()
     bad[0] = dict(bad[0], from_line=999)
-    bad[1] = dict(bad[1], word="KETTLE", in_the_air=["only one"])
+    bad[1] = dict(bad[1], word="KETTLE", other="", thing_giant="")
     bad[2] = dict(bad[2], word="STILLTOOMANYLETTERS")
-    bad[3] = dict(bad[3], word="ONE TWO THREE")
+    bad[3] = dict(bad[3], word="ONE TWO THREE FOUR")
     bad[4] = dict(bad[4], word="HELD")      # a title word ("Held"): cleared, the idea stays
     rig_models(monkeypatch, rig, answer={"ideas": bad})
     got = LC.ideas(paper(), script())
@@ -230,37 +230,31 @@ def test_ideas_code_drops_a_line_that_is_not_in_the_film_and_clears_a_bad_word(r
     all_worded = [dict(x, word=x["word"] or "ZOOM") for x in valid_ideas()]
     rig_models(monkeypatch, rig, answer={"ideas": all_worded})
     got2 = LC.ideas(paper(), script())
-    assert got2[0]["word"] == "" and sum(1 for x in got2 if not x["word"]) >= 1
+    assert got2[-1]["word"] == "" and got2[0]["word"] and sum(1 for x in got2 if not x["word"]) >= 1
 
 
 # ------------------------------------------------------------------ the order
 def test_the_order_is_the_one_template_filled_from_the_idea(rig):
     from whatifs import loudcover as LC
     text = LC.order(valid_ideas()[0], script())
-    assert text.startswith("Create one image, 16:9 landscape: a YouTube thumbnail that EXPLODES off a phone screen, for our own cartoon film " + TITLE + ".")
-    slots = ["Loudest picture in the whole feed", "Nothing timid", "Take from it ONLY the person: green cardigan",
-             "Thick black ink outlines.", "THE MOMENT:", "slamming the kettle down as the steam bursts out",
-             "eyes wide, huge grin", "eyes on us", "a bald boss in a red tie recoiling, very big, cut by the edge",
-             "Hanging in the air all around:", "a flying spoon", "The word FREEZE is as large as the face and tilted.",
-             "maximum colour:", "electric blue sky, hot orange burst", "hot orange light behind",
-             "radiating speed lines from the point of impact, sparks, dust",
-             "everything bursts towards us", "Glossy, clean, funny, not ugly.",
-             "Nothing important in the lower right corner.", "FREEZE is the only writing.", "No logo, no frame."]
+    slots = ["The attached picture shows how OUR CARTOON PEOPLE are drawn", "NOBODY realistic", "green cardigan", "Create one new image, 16:9 landscape: the thumbnail of our own animated film " + TITLE + ", which every grown-up of 18 to 34 has to click.",
+             "THE SITUATION:", "LEFT, big, from the waist up, cut by the edge:", "slamming the kettle down as the steam bursts out", "RIGHT, enormous", "a bald boss in a red tie recoiling", "Opposite feelings",
+             "PLACE: electric blue sky, hot orange burst, small and out of focus.", "premium cartoon key visual", "five fingers on every hand", LC.NEON, LC.KINDS["WISH"], "dark rich background", "NOT childish, not ugly, no wide-open grin",
+             'TEXT: only this, across the top, huge, thick black outline, in quotation marks: "FREEZE", all of it in ', "No other text, no logo, no border.", "Nothing important in the lower right corner."]
     idx = [text.index(s) for s in slots]
     assert idx == sorted(idx), list(zip(slots, idx))
     plain = LC.order(valid_ideas()[1], script())
-    assert "No writing anywhere." in plain and "is the only writing" not in plain
-    assert "cut by the edge" not in plain and "The word" not in plain
-    assert "{TITLE}" in LC.TEMPLATE and "{HERO_DOES}" not in text and "EXPLODES off a phone screen" in LC.TEMPLATE and text.isascii() and len(text) <= 2400
+    assert "TEXT: none, no letters anywhere" in plain and "only this" not in plain
+    assert "{TITLE}" in LC.TEMPLATE and "{" not in text and "EXPLODES" not in text and "cinematic" not in text and text.isascii() and len(text) <= 2900
 
 
 # ------------------------------------------------------------------ measured by code
 def test_measure_names_dark_grey_busy_and_wrong_shape(tmp_path):
     from whatifs import loudcover as LC
-    assert (LC.REF_BRIGHTNESS_MIN, LC.REF_BRIGHTNESS_MAX, LC.REF_MEAN_SATURATION) == (105, 190, 0.35)
+    assert (LC.REF_BRIGHTNESS_MIN, LC.REF_BRIGHTNESS_MAX, LC.REF_MEAN_SATURATION) == (55, 190, 0.35)
     good = loud_image(str(tmp_path / "good.jpg"))
     faults, facts = LC.measure(good)
-    assert faults == [] and 105 <= facts["brightness"] <= 190 and facts["saturation"] >= 0.35
+    assert faults == [] and 55 <= facts["brightness"] <= 190 and facts["saturation"] >= 0.35
     assert any(c == "brightness" for c, _ in LC.measure(loud_image(str(tmp_path / "d.jpg"), "dark"))[0])
     assert any(c == "colour" for c, _ in LC.measure(loud_image(str(tmp_path / "g.jpg"), "grey"))[0])
     assert any(c == "corner" for c, _ in LC.measure(loud_image(str(tmp_path / "b.jpg"), "busy"))[0])
@@ -276,7 +270,7 @@ def test_make_buys_each_idea_once_inside_the_purse_keeps_it_and_looks_once_toget
     got = buys(rig["events"])
     assert [b["kind"] for b in got] == ["pic_google_wide"] * 3
     assert all(b["ep"] == "SCLOUD1" and b["refs"] == [rig["ref"]] and b["ref_exists"] == [True] for b in got)
-    assert all("EXPLODES off a phone screen" in b["text"] for b in got)
+    assert all("OUR CARTOON PEOPLE" in b["text"] for b in got)
     seq = [(e["event"], e.get("what") or e.get("what") or os.path.basename(e.get("path", ""))) for e in rig["events"]]
     for i in range(3):
         pays_at = [k for k, e in enumerate(rig["events"]) if e["event"] == "pays" and e["what"] == f"the loud cover {i + 1}"]
@@ -406,6 +400,7 @@ def _cover_rig(tmp_path, monkeypatch, rig):
     with open(tmp_path / "voice.json", "w", encoding="utf-8") as f:
         json.dump({"clock": CW.estimate(lines())}, f)
     fake_stage(monkeypatch)
+    loud_image(str(tmp_path / "hero_head.jpg"))      # our own people are always attached
 
 
 def test_comicfilm_covers_goes_loud_first_when_the_cell_stands(tmp_path, monkeypatch, rig, setting):
@@ -415,7 +410,7 @@ def test_comicfilm_covers_goes_loud_first_when_the_cell_stands(tmp_path, monkeyp
     out = CF.covers(paper(), script(), str(tmp_path))
     assert [os.path.basename(x) for x in out] == ["cover1.jpg", "cover2.jpg"]
     got = buys(rig["events"])
-    assert len(got) == 3 and all("EXPLODES" in b["text"] for b in got)
+    assert len(got) == 3 and all("OUR CARTOON PEOPLE" in b["text"] for b in got)
     assert all("yellow note" not in b["text"] for b in got)
     assert _near(out[0], LOUD_BG)
 
@@ -441,7 +436,7 @@ def test_one_loud_passing_is_filled_by_the_painted_cover(tmp_path, monkeypatch, 
     assert _near(out[0], LOUD_BG)
     from tests.test_paintedcover_27dec import DRAWN_BG
     got = buys(rig["events"])
-    assert sum(1 for b in got if "EXPLODES" in b["text"]) == 7 and sum(1 for b in got if "yellow note" in b["text"]) == 2
+    assert sum(1 for b in got if "OUR CARTOON PEOPLE" in b["text"]) == 7 and sum(1 for b in got if "yellow note" in b["text"]) == 2
 
 
 def test_no_loud_idea_at_all_means_the_painted_road_whole(tmp_path, monkeypatch, rig):
@@ -478,7 +473,7 @@ def test_a_moment_told_in_other_words_passes_when_the_look_says_it_tells(rig, mo
         n = [int(m) for m in re.findall(r"^(\d+): word:", prompt, re.M)]
         words = dict((int(a), b.strip()) for a, b in re.findall(r"^(\d+): word: (.*?); moment:", prompt, re.M))
         return {"covers": [{"n": i, "hero": "yes", "fingers": "yes", "words": "" if words[i] == "(none)" else words[i], "only_words": "yes", "mark": "no",
-                            "seen": "a flying bus", "tells": "yes", "scary": "no", "ugly": "no"} for i in n]}
+                            "realistic": "no", "seen": "a flying bus", "tells": "yes", "scary": "no", "ugly": "no"} for i in n]}
     monkeypatch.setattr(M, "ask_vision", look)
     cands = LC.make(paper(), script(), rig["dir"], rig["ref"])
     assert cands and all(not c["faults"] for c in cands) and cands[0]["facts"]["seen"] == "a flying bus"
@@ -501,7 +496,7 @@ def test_a_body_on_show_never_goes_out(answer, stands, tmp_path, monkeypatch):
     from PIL import Image
     from whatifs import loudcover as LC, models as M
     f = str(tmp_path / "c1.png"); Image.new("RGB", (1280, 720), (240, 160, 40)).save(f)
-    row = {"n": 1, "hero": "yes", "fingers": "yes", "words": "", "only_words": "yes", "mark": "no", "seen": "x", "tells": "yes", "scary": "no", "ugly": "no"}
+    row = {"n": 1, "hero": "yes", "fingers": "yes", "words": "", "only_words": "yes", "mark": "no", "realistic": "no", "seen": "x", "tells": "yes", "scary": "no", "ugly": "no"}
     if answer: row["indecent"] = answer
     monkeypatch.setattr(M, "ask_vision", lambda *a, **k: {"covers": [row]})
     c = {"idea": {"moment": "x", "word": ""}, "path": f, "faults": []}

@@ -208,10 +208,10 @@ def _setup_paintfilm(monkeypatch, setting, sheets, pays_fn=None):
     return p, script, v
 
 
-def test_cell_ships_false_with_help_text():
+def test_cell_ships_true_since_30_dec_with_help_text():
     assert "PICTURE_HALF_PRICE_ON" in core.DEFAULTS
     val, desc = core.DEFAULTS["PICTURE_HALF_PRICE_ON"]
-    assert val == "FALSE"
+    assert val == "TRUE"
     assert desc.strip() and desc.isascii()
 
 

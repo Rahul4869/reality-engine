@@ -90,12 +90,22 @@ def _words(now):
     if done: set_setting("SEO_WEEK_AT", "")      # the weekly look (seo.weekly) has its turn at the next tick, so they are written the same day
     return done
 
+def _scene(now):
+    """30 Dec 2026: the first film of the painted look is public = its scene Shorts are switched on, once; whoever switches them off later is not overruled. A film of an older look is never cut (scenecut._run)."""
+    if _said().get("scene") or not S("PAINTED_ON", bool): return ""
+    from whatifs import scenecut as SC
+    if S("SCENE_ON", bool): _keep("scene", now.date().isoformat()); return ""
+    recs = {str(r.get("id")): str(r.get("json") or "") for r in ST.rows("comicrec")}
+    if not any('"painted"' in recs.get(str(r["id"]), "") for r in SC.films(now)): return ""
+    set_setting("SCENE_ON", "TRUE"); _keep("scene", now.date().isoformat())
+    return _tell("scene", "Our first long film of the painted look is public. From now on Shorts are made out of its scenes by themselves. You need do nothing.", 1)
+
 def daily(now=None):
     """The daily job (manage.learn), never in his pause. Returns what turned today; one that cannot be read stops none of the others."""
     from whatifs.manage import paused
     now = now or now_utc(); out = []
     if paused() or not ST.on(): return out
-    for fn in (_form, _well, _kind, _half, _answers, _words):
+    for fn in (_form, _well, _kind, _half, _answers, _words, _scene):
         try: out += [x for x in [fn(now)] if x]
         except Exception as e: log(f"a turning point of the plan was not read ({fn.__name__.strip('_')}): {scrub(e)[:120]}", "WARN")
     return out

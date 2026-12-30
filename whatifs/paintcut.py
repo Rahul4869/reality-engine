@@ -1660,13 +1660,13 @@ def upright(plans, shots, fields, first, last, folder=None, dry=False):
 def draw(plans, folder, wd, out):
     """The upright plans drawn (paintlive) to one silent mp4 at their own 30 a second: frames in wd, joined by ffmpeg."""
     import cv2
-    from whatifs import paintlive as PL
+    from whatifs import finish as FIN, paintalive as PA, paintlive as PL
     os.makedirs(wd, exist_ok=True)
     frames = os.path.join(wd, "paint_frames"); os.makedirs(frames, exist_ok=True)
     n = 0
     lost, voice, good = [], None, 0
     for P0 in plans or []:
-        P = copy.deepcopy(P0); trim = P.pop("trim", None) or {}; fps_ = P.get("fps") or FPS
+        P = PA.there(copy.deepcopy(P0), folder); trim = P.pop("trim", None) or {}; fps_ = P.get("fps") or FPS      # what lies over a living picture is taken off here too
         count, base = max(1, int(round(P["secs"] * P["fps"]))), int(round(_num(trim.get("skip"), 0.0) * fps_))
         if _num(trim.get("whole"), 0.0) > 0: P["secs"] = float(trim["whole"])      # a cut shot keeps the clock of its whole shot
         mouth = _num(trim.get("at"), None)
@@ -1705,6 +1705,7 @@ def draw(plans, folder, wd, out):
             lost.append(e); ground = [L for L in P.get("layers") or [] if isinstance(L, dict) and isinstance(L.get("pic"), str) and not L.get("near")]
             try: lay(PS.film([PS.place(ground[0]["pic"]) if ground else PS.piece("sky")], secs=P["secs"], camera={"push": [1.02, 1.08]}, w=P["w"], h=P["h"], fps=P["fps"]), base)
             except Exception: raise e
+        if FIN.on(): FIN.pictures(P, folder, frames, n, count, int(P["w"]), int(P["h"]))      # one light for this scene, before the next is drawn
         n += count
     if lost and not good:
         import shutil

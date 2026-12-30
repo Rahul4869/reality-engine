@@ -151,7 +151,7 @@ def _ask(name, guide, question, data, read, purse, ask):
         log(f"craft master {name} was not used: {why}", "WARN", getattr(purse, "ep", None))
         return None
 
-def acting(paper, purse, ask=None):
+def acting(paper, purse, ask=None, kind=""):
     """The acting master over the script lines: one call, checked, None on any failure."""
     from whatifs import paintplan as PP
     rows = PP._paper_shots(paper)
@@ -202,7 +202,7 @@ def acting(paper, purse, ask=None):
             raise ValueError(f"the acting answer answers {len(got)} of {len(want)} seen lines: give the lines {missing}")
         return {"lines": sorted(got.values(), key=lambda x: x["line"])}
 
-    return _ask("acting", "ACTING", q, {"lines": script}, read, purse, ask)
+    return _ask("acting", "ACTING", q + kind, {"lines": script}, read, purse, ask)
 
 
 def _scenes_of(script, paper=None):
@@ -230,7 +230,7 @@ def _scenes_of(script, paper=None):
     return out
 
 
-def light(script, paper=None, purse=None, ask=None):
+def light(script, paper=None, purse=None, ask=None, kind=""):
     """The light master over the scenes: one call, checked, None on any failure."""
     scenes = _scenes_of(script, paper)
     if not scenes:
@@ -274,7 +274,7 @@ def light(script, paper=None, purse=None, ask=None):
             raise ValueError(f"the light answer answers {len(got)} of {len(want)} scenes: give the scenes {missing}")
         return sorted(got.values(), key=lambda x: x["scene"])
 
-    return _ask("light", "LIGHT", q, {"scenes": scenes}, read, purse, ask)
+    return _ask("light", "LIGHT", q + kind, {"scenes": scenes}, read, purse, ask)
 
 
 def notes_text(notes):
@@ -325,6 +325,7 @@ def _views_heard(shot, t0):
                 moves.append(" then ".join(f"{x}" + (f" at {at + float(when[i]):.2f}" if i < len(when) and isinstance(when[i], (int, float)) else "") for i, x in enumerate(l["poses"])))
             elif name and (l.get("to") or l.get("path") not in (None, "still")): moves.append(f"{name} {'crosses the picture' if l.get('to') else 'travels: ' + str(l.get('path'))}")
             elif isinstance(l.get("piece"), str): moves.append(str(l["piece"]))
+        if isinstance(shot.get("flow"), dict): moves = [f"at {float(t0) + float(g.get('at') or 0):.2f} {g.get('does')}" for g in shot["flow"].get("goes") or [] if isinstance(g, dict)]      # a flowing scene: its deeds in their order
         out.append({"at": round(at, 2), "seen": _seen_of(v), "moves": "; ".join(moves)})
         at += float(v.get("secs") or 0) if isinstance(v.get("secs"), (int, float)) else 0.0
     return out
@@ -364,7 +365,7 @@ def _deed_shot(shot):
     return any(isinstance(l, dict) and ("piece" in l or "poses" in l or "path" in l) for v in views for l in v.get("layers") or [])
 
 
-def sound(shots, purse, ask=None, paper=None):
+def sound(shots, purse, ask=None, paper=None, kind=""):
     """The sound master after the shots: one call; returns the shots with checked hits, None on any failure. A fault never empties a shot: only an honest empty list does, and never on a deed."""
     if not isinstance(shots, list) or not shots:
         return None
@@ -405,7 +406,7 @@ def sound(shots, purse, ask=None, paper=None):
             raise why
         return by
 
-    by = _ask("sound", "SOUND", q, {"shots": rows}, read, purse, ask)
+    by = _ask("sound", "SOUND", q + kind, {"shots": rows}, read, purse, ask)
     if not isinstance(by, dict):
         return None
     dropped = []; have = set(names); film = _film_seconds(shots, by)      # the times shown are film seconds: an answer in shot seconds is still understood (28 Dec: every hit after the first shot was thrown away in silence)

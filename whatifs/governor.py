@@ -701,11 +701,17 @@ def long_kept(now=None, left=None, pace=True):
     keep = 0 if days_left <= S("LONG_RELEASE_DAYS", int) else max(0, S("LONG_KEPT_SHUT", int) - (0 if shut else long_videos_this_month(now)))
     return min(left, keep)
 
+def _usual_flow_inr():
+    """The usual price of a flowing film with its bought scenes (flowplan.usual_inr); where films do not flow, or it cannot be told, no lower than the stop."""
+    from whatifs import flowplan as FP
+    try: return FP.usual_inr() if FP.on() and S("PAINTED_ON", bool) else float("inf")
+    except Exception as e: log(f"the usual price of a flowing film could not be told ({type(e).__name__}): its stop is kept", "WARN"); return float("inf")
+
 def long_price(margin=False):
     """What one of long_kept's long films costs (long films first: COMIC_KEEP_INR, what the last ones really cost, never above COMIC_FILM_MAX_INR, its own stop): while the stories run the most a set's film may cost (its own stop, so no margin on top), else the old long video's estimate, with the safety margin when it is asked for."""
     from whatifs import storyshort as STY
     if long_first():
-        kept = _kept_inr("COMIC_KEEP_INR", S("COMIC_FILM_MAX_INR", float))
+        kept = _kept_inr("COMIC_KEEP_INR", min(S("COMIC_FILM_MAX_INR", float), _usual_flow_inr()))      # until three have ended: what such a film usually costs, not the stop, which would lock the month and leave no Short
         try:                                            # the month keeps a film at the one list's most, never above what is kept for it
             from whatifs import costguard as CG
             return min(kept, round(sum(x["inr"] for x in CG.paid_steps("long", most=True)), 2))

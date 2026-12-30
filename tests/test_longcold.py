@@ -258,9 +258,10 @@ def test_another_form_of_title_stands_only_when_the_door_says_so(setting):
 def test_the_hour_moves_only_when_door0_says_so():
     from whatifs import comicfilm as CF, setplan as SPL
     import datetime as _dt
-    plain = CF.publish_slot(NOW)
+    early = NOW - dt.timedelta(hours=6)      # the day's hour lies more than HD_LEAD_H ahead: a nearer one is no hour for a film any more, moved or not
+    plain = CF.publish_slot(early)
     SPL._row("longcold", "longcold", NOW, json=json.dumps({"door": 0, "change": "other_hour", "activated": _iso(NOW - dt.timedelta(days=1))}))
-    moved = CF.publish_slot(NOW)
+    moved = CF.publish_slot(early)
     assert plain and moved and _dt.datetime.fromisoformat(moved) - _dt.datetime.fromisoformat(plain) == _dt.timedelta(hours=6)
 
 def test_the_next_title_comes_from_the_words_people_type_when_door0_says_so():

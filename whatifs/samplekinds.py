@@ -19,6 +19,11 @@ KINDS = {
     "clip_h3turbo_768_3s": {"bound": 0.15,  "provider": "fal",    "model": "minimax/h3-max-turbo/image-to-video", "max_refs": 0, "start": True,  "voice": False, "ext": "mp4"},
     "clip_h3turbo_768_2s": {"bound": 0.09,  "provider": "fal",    "model": "minimax/h3-max-turbo/image-to-video", "max_refs": 0, "start": True,  "voice": False, "ext": "mp4"},
     "clip_omni_720_3s":    {"bound": 0.25,  "provider": "google", "model": "gemini-omni-1.2-flash",               "max_refs": 5, "start": True,  "voice": False, "ext": "mp4"},
+    "clip_omni_wide_3s":   {"bound": 0.25,  "provider": "google", "model": "gemini-omni-1.2-flash",               "max_refs": 0, "start": True,  "voice": False, "ext": "mp4"},      # a painted film's great moments (paintalive.great)
+    "clip_omni_wide_5s":   {"bound": 0.38,  "provider": "google", "model": "gemini-omni-1.2-flash",               "max_refs": 0, "start": True,  "voice": False, "ext": "mp4"},
+    "clip_omni_tall_5s":   {"bound": 0.38,  "provider": "google", "model": "gemini-omni-1.2-flash",               "max_refs": 0, "start": True,  "voice": False, "ext": "mp4"},
+    "clip_omni_wide_8s":   {"bound": 0.60,  "provider": "google", "model": "gemini-omni-1.2-flash",               "max_refs": 0, "start": True,  "voice": False, "ext": "mp4"},      # a flowing film's greatest scenes (30 Dec 2026): Google's page, $0.07 a second at 720p
+    "clip_omni_tall_8s":   {"bound": 0.60,  "provider": "google", "model": "gemini-omni-1.2-flash",               "max_refs": 0, "start": True,  "voice": False, "ext": "mp4"},      # ... and its Short's first one
     "voice_el_v4":         {"bound": 0.04,  "provider": "fal",    "model": "elevenlabs/tts/eleven-v4",            "max_refs": 0, "start": False, "voice": True,  "ext": "wav"},
     "voice_el_turbo":      {"bound": 0.02,  "provider": "fal",    "model": "elevenlabs/tts/eleven-v4-turbo",      "max_refs": 0, "start": False, "voice": True,  "ext": "wav"},
     "voice_google":        {"bound": 0.05,  "provider": "google", "model": "gem_tts",                             "max_refs": 0, "start": False, "voice": True,  "ext": "wav"},      # the Models tab's role: picked live (_voice_model), never typed (K11)
@@ -34,7 +39,7 @@ TEXT_MOST, VOICE_TEXT_MOST = 900, 500
 PICTURE_TEXT_MOST = 2400         # Google's picture maker reads whole pages: a story's picture goes out with its light and its whole look (up to 1,480 letters; 24 Dec 2026). The other makers and the sample cards keep the 900
 WIDE_TEXT_MOST = 8000            # the wide kinds: a painted sheet's order has 3,200 to 4,500 letters and was refused at 2,400 on both roads (30 Dec 2026)
 
-def text_most(kind): return VOICE_TEXT_MOST if KINDS[kind]["voice"] else WIDE_TEXT_MOST if kind.startswith(("pic_google_wide", "pic_gpt_wide")) else PICTURE_TEXT_MOST if kind.startswith("pic_google") else TEXT_MOST
+def text_most(kind): return VOICE_TEXT_MOST if KINDS[kind]["voice"] else WIDE_TEXT_MOST if kind.startswith(("pic_google_wide", "pic_gpt_wide")) else PICTURE_TEXT_MOST if kind.startswith("pic_google") or kind.endswith(("_wide_5s", "_tall_5s", "_8s")) else TEXT_MOST
 VOICE_CHARS = set("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 ._-")
 GOOGLE_HOST = "generativelanguage.googleapis.com"      # the only host a link from a Google answer is fetched from: the key already goes there
 LINK_MOST = 60 * 1024 * 1024    # the most read from such a link (Omni answers with a link instead of the clip above 4 MB)
@@ -109,8 +114,14 @@ BODY = {
     # NOT SHOWN on Google's page: that the first image is the first frame when references are also given; that its sound can be switched off
     "clip_omni_720_3s": lambda t, s, r, v, n, m: _gem_body(m, [_img(s)] + [_img(x) for x in r] + [{"type": "text", "text": t}],
                                                      {"type": "video", "aspect_ratio": "9:16", "resolution": "720p", "duration": "3s"}),
+    "clip_omni_wide_3s": lambda t, s, r, v, n, m: _gem_body(m, [_img(s), {"type": "text", "text": t}], {"type": "video", "aspect_ratio": "16:9", "resolution": "720p", "duration": "3s"}),
+    "clip_omni_wide_5s": lambda t, s, r, v, n, m: _gem_body(m, [_img(s), {"type": "text", "text": t}], {"type": "video", "aspect_ratio": "16:9", "resolution": "720p", "duration": "5s"}),
+    "clip_omni_tall_5s": lambda t, s, r, v, n, m: _gem_body(m, [_img(s), {"type": "text", "text": t}], {"type": "video", "aspect_ratio": "9:16", "resolution": "720p", "duration": "5s"}),
+    "clip_omni_wide_8s": lambda t, s, r, v, n, m: _gem_body(m, [_img(s), {"type": "text", "text": t}], {"type": "video", "aspect_ratio": "16:9", "resolution": "720p", "duration": "8s"}),
+    "clip_omni_tall_8s": lambda t, s, r, v, n, m: _gem_body(m, [_img(s), {"type": "text", "text": t}], {"type": "video", "aspect_ratio": "9:16", "resolution": "720p", "duration": "8s"}),
     "voice_google": lambda t, s, r, v, n, m: _voice_google(t, v, m),
 }
+OMNI = ("clip_omni_720_3s", "clip_omni_wide_3s", "clip_omni_wide_5s", "clip_omni_tall_5s", "clip_omni_wide_8s", "clip_omni_tall_8s")
 RATE = {"voice_el_v4": 0.08, "voice_el_turbo": 0.04}      # USD per 1,000 characters (eleven.py:480, the price cells)
 FIXED_USD = {"pic_plain": 0.003, "clip_heygen_768_5s": 0.175, "music_1min": 0.6}      # still_usd(720, 1280); 5 s x 0.035; one started minute
 
@@ -336,7 +347,7 @@ def call(kind, text, start=None, refs=(), voice=None, http=None, seed=None, stab
             raw = _fetch((node or {}).get("url") if isinstance(node, dict) else None, http or requests)
         else:
             raw = _part(j, {"png": "image", "mp4": "video", "wav": "audio"}[k["ext"]])
-            if not raw and kind == "clip_omni_720_3s": raw = _fetch_google(_link(j, "video"), http or requests)
+            if not raw and kind in OMNI: raw = _fetch_google(_link(j, "video"), http or requests)
         if not raw and k["provider"] == "google" and (no := _declines(_says(j))): _SAID.why = no; return _out(kind, "unsettled", "declined: " + no, model=mid)      # it may be billed, but it is no lost answer
         if not raw: return _out(kind, "unsettled", "the answer holds no file that could be fetched", model=mid)
         data = _png(raw) if k["ext"] == "png" else _wav(raw, 48000 if kind == "music_1min" else 24000) if k["ext"] == "wav" else raw

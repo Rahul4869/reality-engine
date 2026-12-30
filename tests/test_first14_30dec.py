@@ -162,8 +162,10 @@ def test_f6_comicfilm_went_reports_failed_thumbnail_and_captions(setting, monkey
     checks = str(sp.get("checks") or "").lower()
     assert "cover" in checks or "thumbnail" in checks, sp
     assert "caption" in checks, sp
-    cards = [r for r in core.store().rows("Owner_Actions") if r.get("episode_id") == fid]
-    assert cards, "no card sent when both thumbnail and captions failed to upload"
+    cards = lambda: [r for r in core.store().rows("Owner_Actions") if r.get("episode_id") == fid]
+    assert not cards()      # 30 Dec 2026: owed first, asked again by the ticks; the card comes when the tries are used up (tests/test_walk_30dec.py)
+    for d in range(1, 12): CF.owed_tick(core.now_utc() + dt.timedelta(days=d))
+    assert cards(), "no card sent when both thumbnail and captions failed to upload"
 
 
 # ------------------------------------------------------------------ F7: Claude credit empty on Jan 11 -> CW.Away -> Waits("writing waits:") has no after -> 2h dispatch loop

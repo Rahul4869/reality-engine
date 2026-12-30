@@ -42,7 +42,7 @@ def test_nothing_is_paid_for_a_slow_paper(monkeypatch):
     assert "pace" in said[0] and "word1x" not in said[0]
 
 
-@pytest.mark.parametrize("desk, sec, held", [(True, 455.0, False), (True, 380.0, True), (False, 455.0, True), (False, 500.0, False)])
+@pytest.mark.parametrize("desk, sec, held", [(True, 455.0, False), (True, 380.0, True), (False, 430.0, True), (False, 455.0, False)])
 def test_a_quick_paper_of_the_desk_may_be_shorter(desk, sec, held):
     lo, hi = CF.length_of({"desk": "kettle"} if desk else {}); assert (not lo <= sec <= hi) is held and CC.length_of({"desk": desk}) == (lo - 2, hi + 2)
 

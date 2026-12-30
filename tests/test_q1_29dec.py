@@ -2,7 +2,7 @@
 record says a line a stage, and the owner hears a number only when it is bad. Offline, made-up stories only."""
 import inspect, json, re
 import pytest
-from whatifs import comicidea as CI, comicwrite as CW, comicfilm as CF, community as CM, core, firsttry as FT, loudcover as LC, models as M, storydirect as SD, paintbuy as PB, paintplan as PP, scenecut as SC, stagewrite as ST, storycover as SCV, storypics as SP, storyshort as SS, telling as TL
+from whatifs import comicidea as CI, comicwrite as CW, comicfilm as CF, community as CM, core, firsttry as FT, loudcover as LC, models as M, storydirect as SD, paintbuy as PB, paintplan as PP, scenecut as SC, stagewrite as ST, storycover as SCV, storypics as SP, storyshort as SS, telling as TL, tellkind as TK
 
 RAISED = r'raise ValueError\(\s*f?"([^"]*)"'
 ADDED = r'F\.append\(\s*f?"([^"]*)"'
@@ -16,7 +16,7 @@ def read_from(*functions, how=RAISED):
 def order(name):
     """What the maker is given before it starts."""
     return {"idea": CI._IDEA_SYSTEM_NEW, "spine": CW.SPINE + CW.DESC_ASK + CW.POWER_SPINE_ASK, "telling": TL.law() + TL.TELL, "paper": CW.law() + TL.DIVIDE + CW.LINE_FORM,
-            "shots": ST.shots_system(set(), {}), "sheets": PP.sheets_system(), "cover": LC.TEMPLATE, "hook": SC.HOOKWORDS_SYS, "answers": CM.ANSWER, "writer": SS.book() + SS.form(),
+            "shots": ST.shots_system(set(), {}), "sheets": PP.sheets_system(), "cover": LC.TEMPLATE.replace("{OURS}", LC.OURS).replace("{BUILD}", LC.BUILD).replace("{TWO}", LC.TWO).replace("{PEOPLE}", TK.PEOPLE).replace("{TEXT}", "{TEXT} No other text, no logo, no border."), "hook": SC.HOOKWORDS_SYS, "answers": CM.ANSWER, "writer": SS.book() + SS.form(),
             "painter": SP.SHEET, "cover_short": SCV.COVER_FRAME}[name]
 
 
@@ -52,7 +52,7 @@ LAWS = {
     "telling": {"forbidden": "nothing a viewer could copy to get hurt", "real": "no real person", "too long": "%d to %d words", "too short": "%d to %d words", "place": "places that can be drawn"},
     "idea": {"friend": "tell a friend", "loses": "seen in pictures who loses what", "see": "seen in pictures", "stakes": "stakes", "wants": "tell a friend", "sense": "never nonsense",
              "asks": "leaves a big question open", "rule": "rule", "catch": "catch", "alike": "unlike every other idea here and our past titles"},
-    "cover": {"maker's mark": "No logo", "writing": "{WRITING}", "wrong word": "{WORD_SENTENCE}", "hero": "{LOOKS}", "five fingers": "five fingers on every hand", "scary or ugly": "not ugly", "seen at once": "THE MOMENT", "bright": "maximum colour", "corner": "lower right corner"},
+    "cover": {"maker's mark": "No other text, no logo", "writing": "{TEXT}", "wrong word": "{TEXT}", "hero": "{LOOKS}", "five fingers": "five fingers on every hand", "scary or ugly": "not ugly", "seen at once": "THE SITUATION", "bright": "everything lit pops", "corner": "lower right corner"},
     "hook": {"not 2 to 6": "2 to 6 words", "stock words": "stock filler words", "no person": "you or a person", "no deed": "a deed", "impossible thing": "the impossible thing or the danger", "question the first": "question the first picture already answers", "needs the film": "opens on the thing itself", "outside this": "quote that needs the film", "title": "not the same words", "recent hook": "a new one"},
     "answers": {"4 to 18 words": "4 to 18 words", "one sentence": "ONE sentence", "letters": "under 200 letters", "asks": "the one question back"},
     "painter": {"hands": "both open hands", "extra": "extra person", "writing": "text", "figure": "one single figure", "likeness": "same"},
@@ -61,7 +61,8 @@ LAWS = {
 }
 # the length of each maker's order before Q1; it grows by 12 per cent at most
 # sheets: 8025 is this tree without Q1's lines (M15's laws of the planner and D2's laws of the eye joined the order after Q1 was cut; 5890 was before them)
-BEFORE = {"idea": 2645, "spine": 4163, "telling": 2523, "paper": 14646, "shots": 15086, "sheets": 8025, "cover": 1056, "hook": 684, "answers": 1863, "writer": 39052, "painter": 452, "cover_short": 201}
+# cover: 1850 is the order that was dictated and painted on 30 Dec 2026 (our own people, their looks, one word in a colour of its own); 1056 was the order before it
+BEFORE = {"idea": 2645, "spine": 4163, "telling": 2523, "paper": 14646, "shots": 15086, "sheets": 8025, "cover": 1850, "hook": 684, "answers": 1863, "writer": 39052, "painter": 452, "cover_short": 201}
 
 
 @pytest.mark.parametrize("maker", sorted(LAWS))
@@ -109,7 +110,7 @@ def test_the_longer_telling_costs_no_film_and_changes_no_words_already_divided(t
         def __call__(self, role, prompt, system="", **kw):
             if kw.get("step") == "telling" and "TOO SHORT" in prompt: raise CW.Held("money: nothing left")
             return super().__call__(role, prompt, system=system, **kw)
-    assert TL.tell(IDEA, SPINE, purse(), Poor(telling={"telling": "He won."}), CW.Book("Q2", str(tmp_path / "Q2"))) == "He won."
+    with pytest.raises(CW.Held, match="money"): TL.tell(IDEA, SPINE, purse(), Poor(telling={"telling": "He won."}), CW.Book("Q2", str(tmp_path / "Q2")))      # 30 Dec 2026: a voice for it would be paid and thrown away: the film waits for its money, before any voice
     book = CW.Book("Q3", str(tmp_path / "Q3")); book.get("telling", purse(), lambda: "He won."); book.get("told_act1", purse(), lambda: {"lines": [], "chapters": []})
     ask = Ask(); assert TL.tell(IDEA, SPINE, purse(), ask, book) == "He won." and "telling" not in ask.steps()
 

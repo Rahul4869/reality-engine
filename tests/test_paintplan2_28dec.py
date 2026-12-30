@@ -282,6 +282,7 @@ def test_clock_groups_pair_short_and_split_long(setting):
 
 
 def test_whole_script_through_fake_model_sheets_shots_plans(setting):
+    setting("PAINT_ALIVE_ON", "FALSE")      # 30 Dec 2026: pictures that stand still, the law this test was written for; the law of the clips that act stands below
     sheets, _ = _sheets(setting)
     fake = FakeAsk(shots=[GOOD_CLOCK_SHOTS])
     got = PP.shots(LINES, sheets, CLOCK, _purse(), fake)
@@ -361,6 +362,7 @@ CLOCK_BREAKS = [
 
 @pytest.mark.parametrize("name,mut,word", CLOCK_BREAKS, ids=[b[0] for b in CLOCK_BREAKS])
 def test_clock_shot_law_broken_then_mended(setting, name, mut, word):
+    setting("PAINT_ALIVE_ON", "FALSE")      # 30 Dec 2026: pictures that stand still, the law this test was written for; the law of the clips that act stands below
     sheets, _ = _sheets(setting)
     bad = _mut_clock(mut)["shots"]
     faults = PP.clock_shot_faults(bad, LINES, TIMES, sheets)
@@ -372,6 +374,7 @@ def test_clock_shot_law_broken_then_mended(setting, name, mut, word):
 
 
 def test_cut_max_first_minute_and_later(setting):
+    setting("PAINT_ALIVE_ON", "FALSE")      # 30 Dec 2026: pictures that stand still, the law this test was written for; the law of the clips that act stands below
     sheets, _ = _sheets(setting)
     late = copy.deepcopy(GOOD_CLOCK_SHOTS["shots"])
     target = _shot_covering(late, 23)
@@ -385,6 +388,39 @@ def test_cut_max_first_minute_and_later(setting):
     first = _shot_covering(early, 5)
     first["cuts"][0]["secs"] = 3.6
     assert any("3.5" in f for f in PP.clock_shot_faults(early, LINES, TIMES, sheets))
+
+
+# ---------------------------------------------------------------- the pictures really move (30 Dec 2026): a shot is one whole act
+
+def test_where_the_pictures_move_an_act_tells_up_to_four_lines_and_no_more(setting):
+    """The law of an act bites as the old one did: five lines, a view over 5 s and lines that are no neighbours are refused; four lines in one act are its own and code never takes two of them away."""
+    sheets, _ = _sheets(setting); lines = [dict(x) for x in LINES[:6]]; lines[4]["place"] = lines[5]["place"] = "shore"
+    durs = [1.2, 1.2, 1.2, 1.2, 1.2, 1.2]; times, _e = CW.times(_clock(lines, durs))
+    def act(n, ls, t0, t1, place="lighthouse_as", **kw):
+        return {"n": n, "lines": ls, "t0": t0, "t1": t1, "secs": round(t1 - t0, 3), "layers": [{"place": place}, {"poses": ["storm_rise", "storm_push"] if place == "shore_as" else ["keeper_laughs", "keeper_resists"], "when": [0, 1.0]}], "camera": "push", "hits": [], "tremble": 0.5, **kw}
+    four = [act(1, [1, 2, 3, 4], 0.0, 4.8), act(2, [5, 6], 4.8, 7.2, "shore_as")]
+    of_lines = lambda shots: [f for f in PP.clock_shot_faults(shots, lines, times, sheets) if "lines a shot" in f or "neighbours" in f or "covered" in f or "single view" in f]
+    assert of_lines(four) == [] and [s["lines"] for s in PP.tidy_clock(four, lines, times, (0.0, 7.2), 1)] == [[1, 2, 3, 4], [5, 6]]
+    assert any("5 lines, at most four" in f for f in of_lines([act(1, [1, 2, 3, 4, 5], 0.0, 4.8), four[1]]))
+    assert any("neighbours" in f for f in of_lines([act(1, [1, 2, 4], 0.0, 4.8), four[1]]))
+    assert PP.tidy_clock([act(1, [1, 2, 3, 4, 5], 0.0, 4.8), four[1]], lines, times, (0.0, 7.2), 1)[0]["lines"] == [1, 2, 3, 4]      # a line it does not lie over is not its own
+    view = lambda secs: [{"secs": secs, "layers": four[0]["layers"], "camera": "push", "size": "whole"}, {"secs": round(6.0 - secs, 3), "layers": four[1]["layers"], "camera": "still", "size": "face"}]
+    long = lambda secs: [f for f in PP._cut_faults({"secs": 6.0, "cuts": view(secs)}, 1, 0.0, clip=True) if "single view" in f]
+    assert long(4.8) == [] and "over 5 s" in long(5.4)[0]
+    assert any("3.5" in f for f in PP._cut_faults({"secs": 6.0, "cuts": view(4.8)}, 1, 0.0))      # a script without a clock keeps the law it is asked by
+    setting("PAINT_ALIVE_ON", "FALSE")
+    assert any("4 lines, at most two" in f for f in of_lines(four)) and [s["lines"] for s in PP.tidy_clock(four, lines, times, (0.0, 7.2), 1)][0] == [1, 2]
+    assert any("3.5" in f for f in PP._cut_faults({"secs": 6.0, "cuts": view(4.8)}, 1, 0.0, clip=True))
+
+
+def test_where_the_pictures_move_the_whole_script_becomes_whole_acts(setting):
+    sheets, _ = _sheets(setting); fake = FakeAsk(shots=[GOOD_CLOCK_SHOTS])
+    got = PP.shots(LINES, sheets, CLOCK, _purse(), fake)
+    assert fake.n("paint_shots") == 1 and got[0]["t0"] == 0 and got[-1]["t1"] == TIMES[-1][1]
+    assert all(abs(a["t1"] - b["t0"]) < 1e-9 for a, b in zip(got, got[1:])) and {n for s in got for n in s["lines"]} == set(range(1, 25))
+    assert not any(s.get("cuts") for s in got) and all(s["secs"] <= 5 or len(s["lines"]) == 1 for s in got)      # the views of one shot in one place are one act
+    assert {h["what"] for s in got for h in s.get("hits") or []} >= {"metal_clang", "door_slam", "lamp_chain"}
+    assert [s["n"] for s in got] == list(range(1, len(got) + 1))
 
 
 # ---------------------------------------------------------------- poses widened, smear only between neighbours

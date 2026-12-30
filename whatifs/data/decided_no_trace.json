@@ -1,6 +1,7 @@
 {
  "FIRST_GO_ON": "its own rows are its trace: what a gate refused stands on tab Lessons and each film counts its pieces good at the first try (whatifs/firsttry.py); it is no law of the paper this check counts",
  "TELLING_ON": "the step keeps the telling on the film's paper (whatifs/telling.py) and the paper only divides its words; it is no law of the paper this check counts",
+ "TELL_KINDS_ON": "the kind stands on the film's paper (tell_kind) and in the narrator's mark (whatifs/tellkind.py); it is no law of the paper this check counts",
  "VOICE_BREATH_ON": "it is how the narrator's one take is laid (whatifs/breath.py), heard by the sound checks of every film; it is no law of the paper this check counts",
  "STRANGER_MENDS_ON": "the step keeps its answers on the film paper and record (stranger) and writes what stays wrong to the lesson book; it is no law of the paper this check counts",
  "ACCOUNT_FAULT_ON": "existing TRUE cell outside the story, look, sound, thumbnail, learning and repair laws this check watches",
@@ -376,6 +377,9 @@
   "FIRST_TRY_ON": "it only writes one row a film of what passed first time: the row is its own mark",
   "RETELL_ON": "its answer stands in the film's story book (retell.save_result) and in its paper, before any picture is ordered",
   "FOLLOW_SEVEN_ON": "it follows a running film's views after the upload: its day rows on tab Stories are its mark, the film itself holds none",
+  "PAINT_FINISH_ON": "the finishing look is seen in the film itself; a scene that went in without it says so in the run log",
+  "PICTURE_HALF_PRICE_ON": "which price a picture was bought at stands in Cost_Log; the first film, a near slot and a refused order pay the full price by rule, so a film without it is no fault",
+  "PAINT_FLOW_ON": "that a film flows, in how many scenes and with how many painter sheets, is said in the run log and kept in its script (painted.flow); a film whose scenes could not be read twice is made the older painted way by rule, with a warning, so a film without it is no fault",
   "PAINT_ALIVE_ON": "how many of a film's views really move is said in the run log and kept in its script (painted.alive); with no free credit left the paintings stand still by rule, so a film without it is no fault",
   "PAINT_FINE_ON": "which painter drew a picture stands in the film's paper (fine_bought) and in Cost_Log; with no money left over Google paints everything by rule, so a film without it is no fault",
   "PAINT_CONTACT_ON": "a drawing switch of paintlive/paintseat: figures are seated in light, ground and water while a frame is drawn, a film holds no mark of it"

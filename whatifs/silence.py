@@ -22,8 +22,8 @@ def _day(t):
     return NT.his_time(t).split(",")[0]
 
 
-def last_public(now=None, long=False):
-    """When a film of ours (long=True: a long story film) last went public, or None. A long video by its public status; a Short kept private by the gate counts from the hour the gate
+def last_public(now=None, long=False, short=False):
+    """When a film of ours (long=True: a long story film; short=True: a Short) last went public, or None. A long video by its public status; a Short kept private by the gate counts from the hour the gate
     opened it (tab HD_Wait), never from the upload; else from the day on its ladder row."""
     from whatifs import dash as DS, ladder as LAD, shown as SHOWN
     now = now or now_utc(); hd = {str(r.get("vid")): r for r in safe_rows("HD_Wait")}; at = []
@@ -32,10 +32,10 @@ def last_public(now=None, long=False):
     def gate(vid, else_):
         r = hd.get(str(vid))
         return else_ if r is None else (r.get("public_at") if str(r.get("state")) in ("PUBLIC", "CAP") else "")
-    for e in ([] if long else safe_rows("Episodes")):
+    for e in ([] if long or short else safe_rows("Episodes")):
         if str(e.get("yt_id") or "").strip() and str(e.get("status") or "").upper() in DS.PUBLIC_LONG: at.append(gate(e["yt_id"], e.get("slot_et")))
     for r in safe_rows("Specials"):
-        if long and r.get("kind") != "setfilm": continue
+        if long and r.get("kind") != "setfilm" or short and r.get("kind") != "short": continue
         if not str(r.get("yt_id") or "").strip() or not str(r.get("status") or "").upper().startswith("POSTED"): continue
         if r.get("kind") == "setfilm":      # 27 Dec 2026: up days before its hour, it is public from its hour on (the learning's own reader)
             try: at.append(iso(t) if (t := SHOWN.public_hour(r, now)) else ""); continue
@@ -264,6 +264,43 @@ def long_tick(now, quiet=False):
     TURN._keep("long_clock", dict(seen, told=iso(now))); return "sent"
 
 
+SHORT_KEY = "short|silence"
+
+
+def short_reason(now):
+    """Why no Short has gone out while long films do, in a few plain words, from what is on record."""
+    from whatifs import scenecut as SC
+    try:
+        rows = [r for r in safe_rows("Specials") if r.get("kind") == "short" and (t := parse_iso(r.get("ts"))) and now - t <= dt.timedelta(days=14)]
+        if rows and not str(rows[-1].get("status") or "").upper().startswith("POSTED"): return f"the last one made is not public (its state: {str(rows[-1].get('status') or 'unknown').replace('_', ' ')[:120]})"
+        st = [SC._state(str(r["id"])) for r in SC.films(now)[:3]]
+        if any(x["now"] for x in st): return "one is being made and has not got through"
+        if any(x.get("rest") for x in st): return "a fault in our own program stops it; the repair is asked for by itself"
+        if no := next((x["no"] for x in st if x["no"]), ""): return f"none could be cut of our last film ({no[:120]})"
+    except Exception as x: log(f"why no Short went out could not be read: {scrub(x)[:120]}", "WARN")
+    return "no blocker is on record"
+
+
+def short_tick(now, quiet=False):
+    """30 Dec 2026: a clock of the Shorts alone (from tick), as long_tick is the long films': a long film is public and more than LONG_QUIET_D days went by with no Short = one line with the reason. Nothing while
+    `quiet`, while no Short may be cut (SCENE_ON not TRUE), or while no long film has gone public since the last Short: then the long films' own clock speaks."""
+    from whatifs import notify as NT, turns as TURN
+    seen = TURN._said().get("short_clock") or {}; film, out = last_public(now, long=True), last_public(now, short=True)
+    if quiet or not S("SCENE_ON", bool) or not S("SHORTS_TRACK_ON", bool) or not film or out and film <= out:
+        if seen: TURN._keep("short_clock", {}); NT.close_key(SHORT_KEY, "a Short went public" if out and film and film <= out else "no Short is due now")
+        return "quiet"
+    since = parse_iso(seen.get("since"))
+    if since is None: since = now; seen = {"since": iso(now)}; TURN._keep("short_clock", seen)
+    mine = parse_iso(S("RESUMED_AT")); start = max(t for t in (since, mine if mine and mine <= now else None, out) if t)
+    if now - start <= dt.timedelta(days=LONG_QUIET_D):
+        if seen.get("told"): NT.close_key(SHORT_KEY, "a Short went public" if start == out else "the count began again"); TURN._keep("short_clock", {"since": seen["since"]})
+        return "in time"
+    told = parse_iso(seen.get("told"))
+    if told and told > start and now - told < dt.timedelta(days=LONG_AGAIN_D): return "told"
+    NT.send("pipeline_stop", f"Long films go public, but no Short has since {_day(start)}: {short_reason(now)}.", tier="now", urgent=True, default="it is tried again by itself; the long films are not stopped by this", dedupe_key=SHORT_KEY)
+    TURN._keep("short_clock", dict(seen, told=iso(now))); return "sent"
+
+
 def tick(now=None, paused=False):
     """Called by every tick (manage.tick), paused or not. The clock runs from the newest of: the first running tick with a slot in the plan
     (SILENCE_SINCE), his Resume, the last public film. Over limit_days = one alarm; weekly again while it lasts; closed when a film goes out."""
@@ -272,6 +309,8 @@ def tick(now=None, paused=False):
     if S("SILENCE_DAYS", float) <= 0: return "off"
     try: long_tick(now, paused or bool(rests))
     except Exception as x: log(f"the long films' own clock was not read: {scrub(x)[:120]}", "WARN")
+    try: short_tick(now, paused or bool(rests))
+    except Exception as x: log(f"the Shorts' own clock was not read: {scrub(x)[:120]}", "WARN")
     if paused or rests or not open_slot(now):
         if S("SILENCE_SINCE"): set_setting("SILENCE_SINCE", ""); NT.close_key(KEY, "the pipeline is paused" if paused else "posting rests" if rests else "the plan has no video to send out now")
         return "quiet"

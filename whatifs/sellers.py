@@ -6,7 +6,7 @@ from whatifs.models import BatchLater
 from whatifs import samplekinds as SK
 
 # The seconds a clip kind is asked for (samplekinds.BODY sends them; tests/test_s1d_sellers.py holds the two together): a clip's Cost_Log units.
-SECONDS = {"clip_heygen_768_5s": 5, "clip_h3max_768_3s": 3, "clip_h3turbo_768_3s": 3, "clip_h3turbo_768_2s": 1.5, "clip_omni_720_3s": 3}
+SECONDS = {"clip_heygen_768_5s": 5, "clip_h3max_768_3s": 3, "clip_h3turbo_768_3s": 3, "clip_h3turbo_768_2s": 1.5, "clip_omni_720_3s": 3, "clip_omni_wide_3s": 3, "clip_omni_wide_5s": 5, "clip_omni_tall_5s": 5, "clip_omni_wide_8s": 8, "clip_omni_tall_8s": 8}
 ITEMS = {"png": "image", "mp4": "hero_clip"}      # the Cost_Log items costguard.reconcile reads as a Short's pictures and clips
 FAKE_SIZE = (720, 1280)                           # the offline stand-in of a picture: upright, the size the plain kind is asked for
 
@@ -108,7 +108,7 @@ def _seed(seed):
 def _stand_in(kind, text, path, start, seed):
     """Offline: the picture or the clip a kind would give, drawn by code (media's own stand-ins) - no seller is asked."""
     from whatifs import media as MD
-    w, h = FAKE_SIZE[::-1] if kind in ("pic_google_wide", "pic_google_wide2k", "pic_gpt_wide") else FAKE_SIZE; sd = seed if seed is not None else text
+    w, h = FAKE_SIZE[::-1] if kind in ("pic_google_wide", "pic_google_wide2k", "pic_gpt_wide", "clip_omni_wide_3s", "clip_omni_wide_5s", "clip_omni_wide_8s") else FAKE_SIZE; sd = seed if seed is not None else text
     if SK.KINDS[kind]["ext"] == "png" and "THE GROUND: " in text:      # loose pieces on their flat ground (storypiece)
         from whatifs import stagefilm as SF
         return SF.fake_drawing(path, w, h, text)
@@ -355,7 +355,16 @@ def picture_later_on(p=None, now=None, slot_at=None):
     """True only when PICTURE_HALF_PRICE_ON is TRUE and paper p is a painted film (no slot makes its pictures dearer), or is written ahead with its slot more than 30 hours away."""
     if not S("PICTURE_HALF_PRICE_ON", bool) or not isinstance(p, dict):
         return False
-    return _painted(p) or _slot_far(p, now, slot_at)
+    return (_painted(p) and not (FIRST_FULL and _first_film(p))) or _slot_far(p, now, slot_at)
+
+
+FIRST_FULL = True       # the pipeline's first long film waits for no half-price order, unless its slot is far away
+
+
+def _first_film(p):
+    """No other long story film of ours has been made yet. A tab that cannot be read says no: then the half price stands."""
+    try: return not any(r.get("kind") == "setfilm" and r.get("format") == "comic" and str(r.get("id") or "") != str(p.get("id") or "") and not str(r.get("status") or "").upper().startswith(("HELD", "FILE_HELD", "FAILED")) for r in store().rows("Specials"))
+    except Exception as e: log(f"whether this is the first long film could not be read ({type(e).__name__}): the half price stands", "WARN"); return False
 
 
 def _slot_far(p, now=None, slot_at=None):

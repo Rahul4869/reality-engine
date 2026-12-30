@@ -163,7 +163,7 @@ def writer():
 def painted():
     """What is faked beyond livesim, as tests/test_realwalk_28dec.py fakes it: the painter's asks and every rendering of a long film (a ready file of its length stands), and the film's own check says pass (the door's judge stays livesim's).
     The films' writing, money gates, holds, order, release and records are the pipeline's own."""
-    import numpy as np, shutil, struct, subprocess
+    import hashlib, numpy as np, shutil, struct, subprocess
     from whatifs import besidehit as BH, comiccheck as CC, comicfilm as CF, core, loudcover as LC, paintfilm as PF, paintbuy as PB, paintplan as PP, release as REL, viewer as VW
     def prepare(p, script, v, wd, *a, **k):
         if not PF.wanted(p, script): return None
@@ -184,7 +184,14 @@ def painted():
                             "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "24k", tmp], check=True)
             os.replace(tmp, path)
         return path
+    def clips(p, painted):
+        """The film machine's bad days, by the film's name: one film in three has its clips at once, one waits a day for them, one never gets them (whatifs/paintalive._enough: made after its last day, and private)."""
+        from whatifs import paintalive as PA
+        kind = int(hashlib.sha256(str(p["id"]).encode()).hexdigest(), 16) % 3
+        PA.share = lambda plans, known: known["share"]
+        PA._enough(p, painted, {"share": 1.0 if kind == 0 or (kind == 1 and p.get("alive_days")) else 0.4, "why": "practice: the machine was silent"}); painted["alive"] = {"said": 1}
     def scenes(p, script, v, wd):
+        if isinstance(script.get("painted"), dict) and "alive" not in script["painted"]: clips(p, script["painted"])
         out = os.path.join(wd, "silent.mp4"); shutil.copyfile(standing(v["seconds"]), out); return out
     def sound(p, script, v, wd, under=0.0, reader=None):
         out = os.path.join(wd, "film.mp4"); note = f"M7:{p['id']}:{int(p.get('again') or 0)}".encode()
@@ -287,6 +294,8 @@ def report(life):
         print(f"ROW {r.get('ts', '')[:10]} {r.get('id')} kind={r.get('kind')} format={r.get('format')} sec={r.get('sec')} status={str(r.get('status'))[:90]!r} yt={'yes' if r.get('yt_id') else 'no'} Rs={per.get(str(r.get('id')), 0):.0f}")
     for v in sorted((v for v in w.videos.values() if v.get("public_at")), key=lambda v: str(v["public_at"])):
         print(f"PUBLIC {'LONG' if float(v.get('sec') or 0) > 180 else 'SHORT'} {day(v['public_at'])} {float(v.get('sec') or 0):.0f}s {v.get('film') or v['sha'][:8]}")
+    for v in w.videos.values():
+        if not v.get("public_at") and float(v.get("sec") or 0) > 180: print(f"PRIVATE LONG {float(v.get('sec') or 0):.0f}s {v.get('film') or v['sha'][:8]} {str(v.get('title'))[:60]!r}")
     print("MONEY by month, Rs:", {k: round(v) for k, v in sorted(month.items())}, "| by id, Rs:", {k: round(v) for k, v in sorted(per.items(), key=lambda x: -x[1])[:24]})
     bill = collections.defaultdict(float)
     for b in w.bill: bill[b["who"]] += b["usd"]

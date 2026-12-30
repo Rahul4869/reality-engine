@@ -340,9 +340,9 @@ def _pace(rows, clock):
 
 
 def length_of(rec):
-    """LENGTH_S, and for a paper of the desk its own shortest (comicfilm.length_of)."""
+    """LENGTH_S, from the shortest a paid voice may make it (comicfilm.length_of: a paper of the desk has its own)."""
     from whatifs import comicfilm as CF
-    return (CF.length_of(rec)[0] - 2.0, LENGTH_S[1]) if rec.get("desk") else LENGTH_S
+    low = CF.length_of(rec)[0] - 2.0; return (low if rec.get("desk") else min(LENGTH_S[0], low), LENGTH_S[1])
 
 
 def code_faults(path, rec):
@@ -442,8 +442,8 @@ STILLS_Q = ("These are 24 numbered stills of ONE drawn comic film, in its order.
 WATCH_Q = ("This is ONE drawn comic film with its sound, from its first second to its last. Say ONLY what is broken in it, and at which second: a drawing that breaks, a word on the picture that cannot be read, "
            "a voice or a sound that breaks off or jumps. Name nothing else. Beside that, in a second list \"misfit\", name at most five moments where a face, a gesture, a movement, the light or a sound contradicts what is said or done at that moment: a sound of the wrong kind, a sound too early or too late; say what it should be in a few words. "
            "Answer ONLY with this JSON: {\"broken\": [{\"second\": <the second>, \"what\": \"<a few words>\"}], \"misfit\": [{\"second\": <the second>, \"is\": \"<what contradicts>\", \"should\": \"<what it should be>\"}]}; empty lists when none.")
-PICTURE_WRONG = ("slides like a cutout", "hangs in the air", "still picture", "looks cheap", "wrong face or gesture", "cannot tell what happens")
-SOUND_WRONG = ("silent blow", "too quiet", "too loud", "wrong mood", "words not understood", "sound at the wrong moment")
+PICTURE_WRONG = ("slides like a cutout", "hangs in the air", "still picture", "looks cheap", "wrong face or gesture", "cannot tell what happens", "looks made for children")
+SOUND_WRONG = ("silent blow", "too quiet", "too loud", "wrong mood", "words not understood", "sound at the wrong moment", "sounds made for children")
 MOMENTS_MOST = 4
 STRANGER_Q = ("You are a stranger who found this video by chance; you watch it once, with its sound. Retell its story in one plain sentence. Then name at most four moments that would make you leave: "
               "the second, what looks or sounds wrong, and what you should see or hear instead in a few words. For the picture say one of: " + ", ".join(PICTURE_WRONG) + ". For the sound say one of: "
@@ -475,18 +475,19 @@ def _see(page_path, prompt, episode=None):
     with open(page_path, "rb") as f: img = base64.b64encode(f.read()).decode()
     from whatifs import filmjudge as FJ
     kw = {} if ROOM is None else {"room": lambda role: ROOM(road_inr(role))}      # a backup road is bought only where the film's money holds it
-    a = M.ask_vision(LOOK_SYSTEM, prompt, [("image/jpeg", img)], episode, think=FJ.THINK_TOK, **kw)
+    from whatifs import tellkind as TK
+    a = M.ask_vision(TK.eyes(LOOK_SYSTEM, prompt), prompt, [("image/jpeg", img)], episode, think=FJ.THINK_TOK, **kw)
     return dict(STANDIN) if M.FAKE else a
 
 def _watch(small, prompt, seconds, episode=None, room=None):
     """The default road of the whole film: models.ask_video, sent inline. room = the room (max output tokens) the call may be asked with."""
-    from whatifs import models as M
+    from whatifs import models as M, tellkind as TK
     from whatifs import filmjudge as FJ
     from whatifs.models import cost_as
     room = WATCH_CAP if room is None else room
     think = FJ.THINK_TOK if room is None else max(0, min(FJ.THINK_TOK, int(room) - WATCH_TOK))
     with cost_as("watch"):
-        return M.ask_video(LOOK_SYSTEM, prompt, str(small), seconds=int(seconds), episode=episode, role=WATCH_ROLE, fake=dict(STANDIN), max_tokens=WATCH_TOK if room is None else int(room) - think, think=think)
+        return M.ask_video(TK.eyes(LOOK_SYSTEM, prompt), prompt, str(small), seconds=int(seconds), episode=episode, role=WATCH_ROLE, fake=dict(STANDIN), max_tokens=WATCH_TOK if room is None else int(room) - think, think=think)
 
 ROOM = None      # set by the film's maker round its own check: ROOM(rupees) = may a backup road of the stills be bought
 WATCH_CAP = None      # set by the film's maker: the most out room (answer and thinking) the watch may be asked with
@@ -677,20 +678,33 @@ def read_moments(rows, seconds):
     return out[:MOMENTS_MOST]
 
 
-def viewer_question(hit=""):
-    """V1, ONE VIEWER: the stranger's question with its two lines more, the direction at its head."""
+def viewer_question(hit="", who=""):
+    """V1, ONE VIEWER: the stranger's question with its two lines more, the direction at its head; who = the film's own viewer (tellkind.one), else the channel's."""
+    from whatifs import tellkind as TK
     named = f'"{hit}"' if hit and hit != DIR.NAMELESS else DIR.NAMELESS
     q = STRANGER_Q.replace("Do not praise and do not rate it. ",
                            "Do not praise and do not rate it, except to answer two last questions. "
                            f"Is this viral-worthy beside the named hit of its kind, {named}: yes or no, and the one thing that decides it, with the second where it shows. "
                            "Which second would you send to a friend? ")
-    return DIR.head(q.replace('"gone": <the second or null>}', '"gone": <the second or null>, "viral": "yes" or "no", "thing": "<the one thing>", "thing_at": <its second>, "send": <the second you would send>}'))
+    if who := who or (TK.one(be=True) and f"{TK.one(be=True)}\n{TK.hook()}\n"): q = f"{who} " + q.replace("You are a stranger who found this video by chance; you watch it once", "You found this video by chance; you watch it once", 1).replace("Then the second at which you would leave", "Would somebody of 25 think this is made for children? Every such place is one of these moments, named before all others. Then the second at which you would leave", 1).replace("Which second would you send to a friend? ", f"Which second would you send to a friend? {TK.HE_IS_IN_IT['he_viewer']} In every stretch of half a minute: did you get something, and want the next thing more than before? Name the second of each stretch that gave you nothing new, or only what every such film gives. ", 1)
+    return DIR.head(q.replace('"gone": <the second or null>}', '"gone": <the second or null>, "viral": "yes" or "no", "thing": "<the one thing>", "thing_at": <its second>, "send": <the second you would send>' + (', "me": "yes" or "no", "me_from": <the second or null>, "others_from": <the second or null>, "empty": [{"second": <the second>, "why": "<a few words>"}]' if who else "") + "}"))
 
 
 def viewer_inr(seconds):
     """The most the one viewer's look can cost: a look at the whole film, and the direction beside its words."""
     from whatifs import models as M
-    return watch_inr(seconds) + DIR.tokens() * float(M._gem_prices(WATCH_ROLE, M.model(WATCH_ROLE))[0]) / 1e6 * S("USD_INR", float)
+    from whatifs import tellkind as TK
+    return watch_inr(seconds) + (DIR.tokens() + (len(TK.one(be=True)) + len(TK.hook())) // 3) * float(M._gem_prices(WATCH_ROLE, M.model(WATCH_ROLE))[0]) / 1e6 * S("USD_INR", float)
+
+
+def _empties(rows, seconds):
+    """The stretches of the finished film that gave its viewer nothing new: [{"second", "why"}], at most six."""
+    out = []
+    for x in rows:
+        try: t = float(x["second"])
+        except (TypeError, KeyError, ValueError): continue
+        if 0 <= t <= seconds: out.append({"second": int(t), "why": scrub(str(x.get("why") or "")).strip()[:80]})
+    return out[:6]
 
 
 def read_viewer(a, seconds):
@@ -701,7 +715,8 @@ def read_viewer(a, seconds):
         try: t = int(float(a.get(k)))
         except (TypeError, ValueError): return None
         return t if 0 <= t <= seconds else None
-    return {"viral": True if said in ("yes", "true") else (False if said in ("no", "false") else None), "thing": scrub(str(a.get("thing") or "")).strip()[:200], "thing_at": at("thing_at"), "send": at("send")}
+    return {"viral": True if said in ("yes", "true") else (False if said in ("no", "false") else None), "thing": scrub(str(a.get("thing") or "")).strip()[:200], "thing_at": at("thing_at"), "send": at("send"),
+            **({"me": str(a["me"]).strip().lower().startswith("y"), "me_from": at("me_from"), "others_from": at("others_from")} if a.get("me") is not None else {}), **({"empty": _empties(a["empty"], seconds)} if isinstance(a.get("empty"), list) else {})}      # did he see himself in it, from when, and where it became somebody else's story
 
 
 def viewer_mend(rec, answer):
@@ -714,12 +729,12 @@ def viewer_mend(rec, answer):
     return [dict(m, why=f"the viewer: {thing}", at=float(t))] if m is not None else []
 
 
-def stranger(p, fid, seconds, watch=None, hit=""):
+def stranger(p, fid, seconds, watch=None, hit="", who=""):
     """What somebody who does not know the film says of it: {"about", "leave", "lost", "viral", "thing", "thing_at", "send"}, or None = not asked (no money, no answer). It holds no film: a model cannot tell a hit, its words stand beside the real curve later."""
     from whatifs import governor as G, setjudge as SJ
     try:
         if float(G.production_room_inr()) < viewer_inr(seconds): return None
-        with tempfile.TemporaryDirectory(prefix="comic_look_") as d: a = (watch or _watch)(SJ.copy_of([(str(p), 0.0, float(seconds))], os.path.join(d, "small.mp4")), viewer_question(hit), seconds, fid)
+        with tempfile.TemporaryDirectory(prefix="comic_look_") as d: a = (watch or _watch)(SJ.copy_of([(str(p), 0.0, float(seconds))], os.path.join(d, "small.mp4")), viewer_question(hit, who), seconds, fid)
         if a is None: return None      # nothing answered: whoever asked says it, in one line
         a = a[0] if isinstance(a, list) and len(a) == 1 else a; about = scrub(str(a.get("about") or "")).strip()[:160]
         spots = lambda k: [{"second": int(float(x["second"])), "why": scrub(str(x.get("why") or ""))[:60]} for x in (a.get(k) or [])[:3] if 0 <= float(x["second"]) <= seconds]
@@ -735,7 +750,7 @@ def told(s):
     """A stranger's words as they stand on the film's row."""
     viral = [] if s.get("viral") is None else [f"viral-worthy beside the hit: {'yes' if s['viral'] else 'no'}" + (f", {s['thing']}" if s.get("thing") else "") + (f"; would send second {s['send']}" if s.get("send") is not None else "")]
     return "a stranger: " + "; ".join([s["about"]] + [f"would leave at {x['second']} s: {x['why']}" for x in s["leave"]] + [f"lost at {x['second']} s: {x['why']}" for x in s["lost"]]
-                                      + [f"at {x['second']:g} s {x['wrong']}" for x in s.get("moments") or []] + ([f"would leave for good at {s['gone']:g} s"] if s.get("gone") is not None else []) + viral)
+                                      + [f"at {x['second']:g} s {x['wrong']}" for x in s.get("moments") or []] + ([f"would leave for good at {s['gone']:g} s"] if s.get("gone") is not None else []) + viral + [x for x in (DIR.not_his(s),) if x])
 
 # ------------------------------------------------------------------ the verdict
 def _mends(found):
@@ -808,7 +823,8 @@ def verdict(row, path=None, see=None, watch=None):
         if kept: s = kept.get("said") or None
         elif seen.get("digest") == digest: s = seen.get("said")
         else:
-            s = stranger(p, fid, m["seconds"], watch, hit=DIR.hit_name(False, str(rec.get("hit") or "")))
+            from whatifs import tellkind as TK
+            s = stranger(p, fid, m["seconds"], watch, hit=DIR.hit_name(False, str(rec.get("hit") or "")), **TK.asker(rec))
             if DIR.viewer_no(s): DIR.note_next(fid, DIR.viewer_no(s))      # nobody mends after the door: the next plan hears it
         nc = nc if s else nc + ["what a stranger says of it"]; ev.update(not_checked=nc, **({"stranger": s} if s else {})); return say("pass", f"code and its maker's two looks found no fault ({SAYS})")
     only = "watch" if door_watch else ("stills" if given(row) and rec.get("mended") else "")

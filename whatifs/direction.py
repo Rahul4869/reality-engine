@@ -78,6 +78,14 @@ def viewer_no(answer):
     return " ".join(str(a.get("thing") or "").split())[:200] if no else ""
 
 
+def not_his(s):
+    """Where the one viewer was no longer in the film, and where a stretch gave him nothing new, as a line; "" = he was in it to the end, or nobody asked."""
+    if not isinstance(s, dict): return ""
+    said = [f"nothing new at second {x['second']}" + (f": {x['why']}" if x.get("why") else "") for x in s.get("empty") or []]
+    if "me" in s and not s["me"]: said.insert(0, "he never saw himself in it: it was somebody else's story")
+    elif s.get("others_from") is not None: said.insert(0, f"from second {s['others_from']} it was somebody else's story")
+    return "; ".join(said)
+
 def note_next(fid, thing):
     """A no that stands is a note for the next plan (tab Lessons, the writer's): it holds nothing."""
     try: store().append("Lessons", [{"ts": iso(), "lesson": f"VIEWER: not viral-worthy beside the hit of its kind; the one thing that decides it: {thing}"[:400], "evidence": str(fid)[:80], "applies_to": "writer"}])

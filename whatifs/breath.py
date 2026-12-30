@@ -26,15 +26,27 @@ def swagger(power):
 def nature(p, paper=None):
     """Decided ONCE per painted film and kept with it (p["swagger"]): the idea's own "power", else the paper's (the spine says it for an idea that did not), else its form. No model is asked."""
     from whatifs import comicwrite as CW
+    from whatifs import tellkind as TK
+    if "swagger" not in p and TK.of(paper) not in ("", "POWER"): p["swagger"] = TK.of(paper)      # the story's own kind says how its narrator sounds
     if "swagger" not in p:
         said = next((v for v in (CW._bool_value(p.get("power_film")), CW.is_power(paper)) if v is not None), None)
         p["swagger"] = str((p.get("plan") or {}).get("form") or "") == "power" if said is None else said
     return p["swagger"]
 
-def mark(tones, power=None):
-    """The mark a narrator passage goes out with: the film's own, with one feeling when a tone of the passage asks for one."""
+SHORT_WORDS, BRIEF_WORDS = 4, 3      # a take of so few words had its long direction read aloud (4 of 11 takes, 30 Dec 2026): there it is so many plain words
+def brief(mark):
+    """A direction in at most three plain words, without a comma or a hyphen; "" stays ""."""
+    said = re.findall(r"[A-Za-z]+", str(mark or "")); return "[" + " ".join(said[:BRIEF_WORDS]) + "]" if said else ""
+
+def few(texts): return sum(len(str(t).split()) for t in texts) <= SHORT_WORDS
+
+def mark(tones, power=None, short=False):
+    """The mark a narrator passage goes out with: the film's own, with one feeling when a tone of the passage asks for one. short = a take of a few words: the feeling and what is left of three words."""
     said = next((w for w in map(felt, tones) if w), "")
-    return "[" + (SWAGGER if swagger(power) else MARK) + (f", {said}" if said else "") + "]"
+    from whatifs import tellkind as TK
+    kind = TK.name(power) if isinstance(power, str) else ""      # a film of a kind sounds like its kind; POWER is the swagger
+    if short: return brief((said.replace("with ", "").split()[0] + " " if said else "") + (TK.mark(kind) or (SWAGGER if kind == "POWER" or swagger(power) else MARK)))
+    return "[" + (TK.mark(kind) or (SWAGGER if kind == "POWER" or swagger(power) else MARK)) + (f", {said}" if said else "") + "]"
 
 def felt(tone):
     """The feeling a line's tone asks the narrator for; "" = none of the ones he has."""

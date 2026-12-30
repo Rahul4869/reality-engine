@@ -12,7 +12,7 @@ SHIPPED = 0.15                      # seconds one painted picture takes, as ship
 START_S = 40                        # a machine's start
 LIMIT_S, USD_MOST = 2700, 2.0       # the longest an order may take, and the most one may cost (cloud_stage's own)
 HERE = os.path.dirname(os.path.abspath(__file__))
-PAINT_MODULES = ("paintlive", "paintseat", "paintband", "paintmove", "poses", "paintshot", "skyfx", "skyfx2", "skyfx3", "skyfx4", "skyfx5")     # the drawing laid beside this file for the machine (stagejob._cloud_paint)
+PAINT_MODULES = ("paintlive", "paintseat", "paintband", "paintmove", "poses", "paintshot", "skyfx", "skyfx2", "skyfx3", "skyfx4", "skyfx5", "finish")     # the drawing laid beside this file for the machine (stagejob._cloud_paint)
 
 
 def frame_s():
@@ -35,7 +35,7 @@ def machines(jobs):
 
 def order_s(jobs):
     """How long an order takes: the segments side by side, or the longest one alone."""
-    t = [START_S + j["frames"] * frame_s() for j in jobs]; return max(max(t), 1.3 * sum(t) / machines(jobs))
+    t = [START_S + j["frames"] * (frame_s() + (float(j.get("finish") or 0) / CORES)) for j in jobs]; return max(max(t), 1.3 * sum(t) / machines(jobs))
 
 
 def film_usd(jobs): return order_s(jobs) * machines(jobs) * RATE
@@ -65,17 +65,23 @@ def paint_segment(p):
         from whatifs import paintlive as PL
         plan, seg = p["plan"], p["seg"]; fps = int(p.get("fps") or seg.get("fps") or plan.get("fps") or 30)
         layers = PL.stage({**plan, "w": int(plan.get("w") or 1920), "h": int(plan.get("h") or 1080)}, d)      # the stage of a single picture (see paintfilm._draw_segment)
-        factors = p.get("mouth") or []; base = int(seg.get("from", 0)) - int(seg.get("shot_from", 0))
-        film = os.path.join(d, "s.mp4"); errf = tempfile.TemporaryFile()
-        proc = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "bgr24",
-                                 "-s", f"{int(plan.get('w') or 1920)}x{int(plan.get('h') or 1080)}", "-r", f"{fps:g}", "-i", "pipe:0",
-                                 *p["code"], film], stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=errf)
-        for n in range(int(p["frames"])):
-            if n < len(factors): _set_mouth(layers, factors[n])
-            proc.stdin.write(PL.draw(plan, layers, base + n))
-        proc.stdin.close(); proc.wait()
-        if proc.returncode:
-            errf.seek(0); raise RuntimeError(errf.read().decode("utf-8", "replace").strip()[-300:])
+        factors = p.get("mouth") or []; base = int(seg.get("from", 0)) - int(seg.get("shot_from", 0)); w, h = int(plan.get("w") or 1920), int(plan.get("h") or 1080); film, cube = os.path.join(d, "s.mp4"), ""
+        if p.get("finish"):
+            from whatifs import finish as FIN
+            cube = FIN.scene(plan, lambda n: PL.draw(plan, layers, n), max(base + int(p["frames"]), int(round(float(plan.get("secs") or 0) * fps))), d, os.path.join(d, "s.cube"))
+        for code in ([FIN.words(p["code"], cube, w, h)] if cube else []) + [p["code"]]:      # with its finish; where that fails, without it
+            errf = tempfile.TemporaryFile()
+            proc = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{w}x{h}", "-r", f"{fps:g}", "-i", "pipe:0", *code, film], stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=errf)
+            try:
+                for n in range(int(p["frames"])):
+                    if n < len(factors): _set_mouth(layers, factors[n])
+                    proc.stdin.write(PL.draw(plan, layers, base + n))
+                proc.stdin.close()
+            except OSError: pass
+            proc.wait()
+            if not proc.returncode: break
+            errf.seek(0); fault = errf.read().decode("utf-8", "replace").strip()[-300:]
+        else: raise RuntimeError(fault)
         errf.close()
         with open(film, "rb") as f: return {"i": p["i"], "fault": "", "mp4": f.read(), "s": round(time.time() - t, 1)}
     except Exception as e:

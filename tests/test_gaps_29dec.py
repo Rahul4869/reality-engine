@@ -182,6 +182,7 @@ def test_a_quiet_clock_shot_is_a_note_and_a_refused_second_ask_keeps_the_painted
     """R-K8: a quiet view is asked about once. No money for that second ask, or the same answer again: the painted shots stay, none becomes a safe shot."""
     setting("PAINTED_ON", "TRUE")
     setting("FITS_ON", "FALSE")
+    setting("PAINT_ALIVE_ON", "FALSE")      # 30 Dec 2026: the law of a quiet view is the law of a picture that stands still; where the clip acts, paintplan.acts_on waives it
     rows = [{"n": i + 1, "who": "keeper", "place": "pier", "say": "the keeper turns the lamp", "seen": "keeper at pier"} for i in range(44)]      # two parts: no whole-look sums
     times = [(i * 3.0, (i + 1) * 3.0) for i in range(44)]
     groups = PP._clock_groups(rows, times)

@@ -320,6 +320,9 @@ def _silent(script, clock, total, rows_spans, line_spans, landings):
     return None
 
 
+LEAN = 0.25      # of a part's seconds: the share its story's kind has in the choice of its music
+
+
 def plan(script, clock, total):
     """The film's score as one plan: {"parts": [[from, to, mood, level_db]], "weights", "silent", "strikes", "moments", ...}."""
     script, total = script or {}, float(total or 0)
@@ -330,8 +333,11 @@ def plan(script, clock, total):
     borders = _borders(script, clock, total, rows_spans, line_spans)
     pts = list(zip(borders, borders[1:] + [total]))
     weights, faces, moods, seconds = [], [], [], []
+    from whatifs import tellkind as TK
+    lean = TK.MOOD.get(TK.of(script.get("paper")), "")
     for a, b in pts:
         w, f = _weights(a, b, rows_spans, line_spans)
+        if lean: w[lean] += LEAN * (b - a)      # the kind of the story decides where the part's own faces and deeds nearly tie
         weights.append(w); faces.append(f); moods.append(_raw(w)); seconds.append(_second(w, moods[-1]))
     if moods and moods[-1] == "PLAYFUL":
         seen = [f for f, d in faces[-1] if d > 0]

@@ -6,27 +6,57 @@ from whatifs import direction as DIR, samplekinds as SK
 
 WIDE_KIND = "pic_google_wide"      # the sellers' wide kind for a long film (samplekinds.KINDS; clickrules.PAINTED_KINDS["16:9"])
 SIZE = (1280, 720)
-REF_BRIGHTNESS_MIN, REF_BRIGHTNESS_MAX, REF_MEAN_SATURATION = 105.0, 190.0, 0.35      # the three reference numbers the measure holds a loud cover to
-CALM_GRADIENT_MAX = 12.0      # mean neighbour difference in the lower right corner at most: calm there, the stamp's corner
+REF_BRIGHTNESS_MIN, REF_BRIGHTNESS_MAX, REF_MEAN_SATURATION = 55.0, 190.0, 0.35      # the three reference numbers the measure holds a loud cover to
+CALM_GRADIENT_MAX, CONTRAST_LEAST = 30.0, 7.0      # mean neighbour difference in the lower right corner at most: calm there, the stamp's corner
 RETRY_MOST = 2                # second tries in all for one film
-AIR_MOST = 2                  # of the ideas' flying things only so many are ordered: with five the wonder was lost at phone size (30 Dec 2026, painted both ways)
-NOTED = ("contrast", "corner")      # one more try, then only a note: 131 and 128 of 140 covers of our kind, the big hits among them, fail these two
+NOTED = ("contrast", "corner", "childish", "calm", "reacts", "click", "accent")      # one more try with the fault named, then only a note; whoever is drawn realistic or could be a child is never one of these
 IDEAS_INR = 14.0              # the one ideas call: about 5,000 words in, 2,500 out
 FIRST = 3                     # ideas bought and looked at together before another is paid for
-TEMPLATE = ("Create one image, 16:9 landscape: a YouTube thumbnail that EXPLODES off a phone screen, for our own cartoon film {TITLE}. "
-            "Loudest picture in the whole feed. Nothing timid. Attached: our film. Take from it ONLY the person: {LOOKS}. "
-            "Thick black ink outlines. THE MOMENT: {MOMENT}. {HERO} is gigantic and very close to us, seen from slightly below: head and shoulders fill the left half, head almost half the picture's height, {HERO_DOES}, {FACE}, eyes on us, five fingers on every hand. "
-            "{OTHER}Hanging in the air all around: {AIR}, small and far behind; nothing else: the wonder is understood in half a second. {WORD_SENTENCE}"
-            "LOOK: maximum colour: {COLOURS}, hot orange light behind, thick white glow line around the hero, radiating speed lines from the point of impact, sparks, dust. A night is BRIGHT too: electric blue, lit like a stage, no grey, no black areas. "
-            "being_colour: {being_colour}. behind_colour: {behind_colour}. "
-            "Behind it stands the opposite light and colour: warm against cold, dark against bright. "
-            "Extreme wide-angle perspective, everything bursts towards us. Glossy, clean, funny, not ugly. Nothing important in the lower right corner. {WRITING} No logo, no frame.")
+# 30 Dec 2026, from 70 hits and 70 flops of twelve channels and proven by a painted one: the hero is calm while something enormous happens, others feel the opposite towards him, a real place lies behind; a grinning giant before plain blue was childish.
+TEMPLATE = ("{OURS} {PEOPLE} Take the people and the painting quality from the attached film picture: {LOOKS}. Create one new image, 16:9 landscape: the thumbnail of our own animated film {TITLE}, which every grown-up of 18 to 34 has to click. "
+            "THE SITUATION: {SITUATION}. {BUILD} PLACE: {PLACE}, small and out of focus. "
+            "PAINTING: premium cartoon key visual of an expensive animated film: bold dark lines, but rich soft shading, glossy highlights, real materials, five fingers on every hand, deep space with foreground, middle and far background, volumetric light, {LIGHT}, "
+            "dark rich background so that everything lit pops. NOT flat, NOT clip-art, NOT childish, not ugly, no wide-open grin, no plain background, no speed lines. {TEXT} Nothing important in the lower right corner.")
+# 30 Dec 2026: "cinematic" alone made the painter slide into realistic people as soon as the attached ones were not in the new picture
+OURS = ("The attached picture shows how OUR CARTOON PEOPLE are drawn: simple round head, bold black ink outline, smooth flat skin, simple black cartoon eyes under heavy half-closed lids, hardly a nose, no realistic lips, no skin texture, on a GROWN body with shoulders, long limbs and real clothes. "
+        "Draw everybody in exactly this way. NOBODY realistic. Never a giant head on a stubby body, never big baby eyes, never cute. Gods, giants and animals may be rich in detail, people not.")
+TWO = "TWO FEELINGS AGAINST EACH OTHER IN ONE PERSON, both at their highest: the face says one thing, the hand or the body another."      # the strongest means of our best love picture; for every kind
+BUILD = "LEFT, big, from the waist up, cut by the edge: {HERO}. RIGHT, enormous, filling the rest of the picture up to the top edge: {OTHERS}. Opposite feelings, seen in half a second. {TWO}"
+LOVE = ("Two grown-ups, both of the same size where both faces are seen: {HERO}, big, from the chest up; {OTHERS}. IN THE MIDDLE, between them, one impossible, intimate thing that binds them or parts them, seen in half a second. A secret between two grown-ups, and one of them lets US in on it with a look. {TWO} "
+        "Night, one warm thing in a cold dark room, everything else quiet. Closeness by hands and looks, both fully dressed and upright, nobody dying; never hearts, never sweet; a blush only as the sign that betrays a grown-up, never cute. {GROWN}")
+ALONE = "ONE of the two, nobody else, big, from the chest up: {HERO}, fully dressed and upright, a calm, knowing look straight at us, a secret about somebody who is not there. Night, one warm thing in a cold dark room. {GROWN}"
+NEON = "hot magenta neon from one side and electric cyan from the other along every edge"
+# each kind of story has its own light (his 1686); no kind, and POWER, = WISH
+KINDS = {"WISH": "the gold of the power itself", "DANGER": "fire orange against ice blue", "LOVE": "ice blue and violet over everything, warm gold only on the one thing that matters", "MYSTERY": "one lamp, violet and green",
+         "DETECTIVE": "one lamp with long shadows, violet and green", "ESCAPE": "the white beam of a search light", "NATURE": "the sun, and light on water",
+         "TIME": "warm gold for then, cold blue for now", "MIND": "soft warm light with one cold reflection", "THRONE": "gold inside, fire outside", "RISE": "grey rain below, gold and glass above", "UNCANNY": "one small lamp and what it does not reach"}
+RULE_C = {"LOVE": "c. two grown-ups, as big as each other, close by hands and looks; one impossible, intimate thing in the middle binds them or parts them; a secret between two grown-ups, and one of them lets US in on it; the world may believe the opposite; nobody dying, never sweet, never sexual;\n",
+          "MYSTERY": "c. the hero alone sees the one thing about the others that they do not know he sees; never one person alone, no explosion for its own sake;\n",
+          "DETECTIVE": "c. the hero alone sees the one thing about the others that does not fit; never one person alone, no explosion for its own sake;\n",
+          "ESCAPE": "c. the hero is CALM while the wall, the light and the guard are right behind him, who feels the opposite; never one person alone, no explosion for its own sake;\n",
+          "UNCANNY": "c. WE see what is there beside or behind the hero, half in the dark; he does not see it yet, or he sees it and must not show it; never blood;\n"}
+WORDS_MOST, LETTERS_MOST, ASKS_MOST = 3, 12, 4      # of a cover's word: a mouth may say it in a speech bubble
+# 30 Dec 2026 (his 1696), from thirty of the strongest hits and one picture of ours in six colours: the word that carries the feeling is found at once only in a colour that stands nowhere else. (what it makes one feel, the colour); a starting point, no mould
+COLOURS = (("awe or danger", "white-hot into blood red with a red glow"), ("secret love, life, hope", "molten gold with a gold glow, only where gold is otherwise only on the thing that matters"), ("desire, jealousy", "hot magenta"), ("mystery, the uncanny", "ice white with a cyan glow"),
+           ("time running out, a trap", "signal red"), ("money, a win", "acid green"), ("triumph", "yellow, only where nothing else is yellow"))
+COLOUR_OF = {"WISH": 0, "DANGER": 4, "LOVE": 1, "MYSTERY": 3, "DETECTIVE": 3, "ESCAPE": 4, "NATURE": 0, "TIME": 4, "MIND": 3, "THRONE": 0, "RISE": 5, "UNCANNY": 3}      # when the idea names none
+EXAMPLE = ("AN EXAMPLE OF THE THINKING, NOT A MOULD (never its things, its words or its place again): hero: his calm, knowing look straight at us, one hand flat on a bank vault's door, grey coat, black beard, heavy brows. others: a grown deer looks out of the open vault over his shoulder, snow to its knees: the one impossible, silent thing, in the middle. "
+           "sign: EMPTY, sign_on: the cold blue panel over the vault: the world believes the opposite. place: night, a marble hall high over a dry city, one warm thing in it, everything else quiet. said: it's awake. word: awake. colour: molten gold, because the deer's eyes are the only other gold. Not: money, alarms.\n")
 IDEAS_SYSTEM = "You invent loud YouTube thumbnails for our own cartoon film. The deed is seen before any word is read. Answer with JSON only."
 FEELING = ("FIRST, BEFORE ANY IDEA, ask yourself about THIS film: a stranger flicks past; what does he secretly long for, envy, dread or burn to know that this film touches? "
            "Not the polite answer, the true one. It is another one in every film, so there is no fixed scene for it. Each idea makes him feel it in half a second, before he can think; say it in \"feeling\". "
            "The pull is in faces, in what is about to happen and in what he must know, NEVER in bare skin, a sexual pose or a body on show; love is between grown-ups only.\n")
-LOOK_SYSTEM = "You compare loud cartoon thumbnails on one contact sheet. Answer with JSON only."
+IDEAS_SYSTEM = IDEAS_SYSTEM.replace("loud YouTube thumbnails for our own cartoon film. The deed", "the YouTube thumbnails of our own animated film. The situation")
+POLITICS_ASK = 'Say also "politics" for each: yes or no, does anybody look like a living politician, or is there a flag, a party sign or a uniform of today?\n'
+CHILD_ASK = 'These are covers of a love story, and lovers are grown-ups: say also "child" for each: yes or no, could one of the two, or the one who is alone, be taken for a child or a teenager (small beside the other, a round bald head without a beard, big baby eyes)?\n'
+LOOK_SYSTEM = "You compare the thumbnails of an animated film on one contact sheet. Answer with JSON only."
 _STOP = frozenset("the and over under with from into above behind around while when then than this that have has are was were will would their there here what who whom into onto upon about after before between through".split())
+
+
+def kind_of(script):
+    """The row of KINDS that a film's cover is built by."""
+    from whatifs import tellkind as TK
+    k = TK.of((script or {}).get("paper")); return k if k in KINDS else "WISH"
 
 
 def on():
@@ -79,13 +109,6 @@ def _looks(script):
     return _look_of(hero) or _ascii(hero.get("name") or "the hero", 120)
 
 
-def _pronoun(script):
-    hero = _hero_person(script); name = str(hero.get("name") or "").lower(); voice = str(hero.get("voice") or "").upper()
-    if any(w in voice for w in ("SHE", "WOMAN", "GIRL")) or name in ("nina", "lady", "girl", "mum", "mother", "sister", "wife", "daughter"): return "She"
-    if any(w in voice for w in ("HE", "MAN", "BOY")) or name in ("hero", "he", "you", "father", "brother", "son", "husband", "grubb", "boss", "driver", "doctor"): return "He"
-    return "He/she"
-
-
 def _power_and_price(p, script):
     paper = (script or {}).get("paper") or {}; plan = dict((p or {}).get("plan") or {}, **((script or {}).get("plan") or {}))
     bits = [paper.get("rule"), paper.get("bill"), (paper.get("gives_up") or {}).get("what") if isinstance(paper.get("gives_up"), dict) else "",
@@ -114,6 +137,13 @@ def _idea_clock(wd, lines):
     return CK.starts(_clock(wd, lines))
 
 
+def _new(x):
+    """An idea in today's words (situation, hero, others, place, word), also one that was kept or answered in the words of before."""
+    t = lambda *ks, most=300: next((v for k in ks if (v := _ascii(x.get(k), most).rstrip(" ."))), "")
+    return dict(x, situation=t("situation", "moment"), hero=t("hero") or ", ".join(v for v in (t("hero_does"), t("hero_face", most=200)) if v), others=t("others", "other", "thing_giant"), place=t("place", "sky_and_colours"),
+                word=((said := _ascii(x.get("said"), 60)) or ("" if "said" in x else _ascii(x.get("word"), 60))).strip(" *\"'"), key=_ascii(x.get("key") if "key" in x or "said" not in x else x.get("word"), 30).strip(" *\"'"))
+
+
 def ideas(p, script, wd=None):
     """COVER_IDEAS loud ideas from one story_writer call: the title, the power and its price, the film's lines as seen, and the people's looks; a line that is not in the film and a word the title already says are taken out by code."""
     from whatifs import clickrules as CK, filmlaws as FL, models as M
@@ -126,23 +156,28 @@ def ideas(p, script, wd=None):
     people = "\n".join(f"{_ascii(q.get('name'), 60)}: {_look_of(q) or _ascii(q.get('name'), 60)}" for q in _people(script))
     rules = ("a. what the power DID is seen before any word is read;\n"
              "b. at least three ideas show different moments;\n"
-             "c. full force: the instant of the hit, the burst, the fall, never before or after, never people just standing;\n"
+             + RULE_C.get(kind_of(script), "c. the hero is CALM, almost bored, while something enormous happens; the others feel the opposite towards him (awe, fear, love), or he alone sees a secret about them; never one person alone, no explosion for its own sake;\n") +
              "d. never what the film does not show (from_line must exist; code checks it);\n"
-             "e. funny or breathtaking, never ugly, no blood, nobody ill;\n"
+             "e. breathtaking or funny, never childish, never ugly, no wide-open grin, no blood, nobody ill;\n"
              "f. at least one idea without any word;\n"
-             "g. the main being's colour and what stands behind it must be opposites in light and colour (warm against cold, dark against bright).\n")
+             "g. a real place with depth, people and lights far off;\n"
+             "j. three means, each only where it makes the pull stronger, none is forced: an ARROW from a short question of the viewer to the one thing nobody can believe (said = the question, at most four words; arrow = that thing), or the hero lets US in on it, a finger on the lips or a look straight at us (say it in hero), or the world believes the OPPOSITE, one word on a real thing of the place (sign, sign_on). At most two writings in one picture: said, and one bubble or one sign;\n"
+             "l. THE TWO FEELINGS stand in ONE person, both at their highest, the face saying one and the hand or the body the other: say it in hero (two examples: she smiles as she waves him off and a few short red lines on her cheek betray her, while her fist holds his sleeve; the smile of a man who is trapped). A blush only on a grown-up and only as the sign that betrays, never as cuteness;\n"
+             "k. THE COLOUR OF THE WORDS IS CHOSEN BY FEELING: small words are white; ONE word of said carries the feeling (word) and gets a colour that is found NOWHERE ELSE in the picture. First: what does he feel at this word? " + "; ".join(f"{a} = {b}" for a, b in COLOURS) + ". Then: does that colour stand in the picture in more than one small place? Take the next that fits, or change the picture. The word may share its colour with the one thing it belongs to, never with the background. This list is a starting point: choose better where you can, and say why;\n")
     send = next((i for i, l in enumerate(lines) if isinstance(l, dict) and l.get("send")), None)      # V1: one of the two thumbnails is built on the send-on moment
     if send is not None:
         rules += f"i. THE SEND-ON MOMENT is line {send}: one idea, the strongest, is built on it (from_line {send}).\n"
     if kept:
         rules += "h. the first idea is the deed of the line marked click, or of a line that starts by second 10; at least three ideas start by second 30.\n"
+    from whatifs import tellkind as TK
     prompt = (f"TITLE: {title}\nTHE POWER AND ITS PRICE: {_power_and_price(p, script)}\n"
               f"THE PEOPLE (name: how they look):\n{people}\nTHE FILM'S LINES (number: what is seen):\n{seen_lines}\n\n"
-              + FEELING + "THE RULES, IN THIS ORDER:\n" + rules + "\n"
-              f"Answer ONLY with this JSON: {{\"ideas\": [{{\"feeling\": \"what the stranger feels at once\", \"moment\": \"the moment in a few words\", \"hero_does\": \"the hero in the deed\", \"hero_face\": \"the hero's face\", \"thing_giant\": \"the one thing, giant\", \"other\": \"a second person, or empty\", \"sky_and_colours\": \"sky and colours\", \"being_colour\": \"the main being's light and colour\", \"behind_colour\": \"what stands behind the main being, the opposite light and colour\", \"box\": [0.05, 0.1, 0.45, 0.9], \"word\": \"0 to 2 words, at most 10 letters, never a word of the title, or empty\", \"in_the_air\": [\"4 to 6 absurd things\"], \"from_line\": 0}}]}} "
+              + FEELING + (TK.HE_IS_IN_IT["he_picture"].replace("The first seconds: he", "HE", 1) + "\n" if TK.one() else "") + (TK.hook(script.get("paper")) + "\n" if TK.one() else "") + "THE RULES, IN THIS ORDER:\n" + rules + EXAMPLE + "\n"
+              f"Answer ONLY with this JSON: {{\"ideas\": [{{\"feeling\": \"what the stranger feels at once\", \"situation\": \"one sentence: what he burns to be in, or cannot leave without knowing its end\", \"hero\": \"the hero's posture and face\", \"others\": \"who, how enormous or how many, their opposite feeling, what they do for him or to him\", \"place\": \"the real place, what is lit in it and who watches far off\", \"said\": \"at most {WORDS_MOST} words and {LETTERS_MOST} letters that somebody SAYS in the film, or a count; never a word of the title; or empty\", \"word\": \"the one word of said that carries the feeling, or empty\", \"colour\": \"its colour and glow\", \"why\": \"what he feels at it, and why this colour is nowhere else in the picture\", \"arrow\": \"what the arrow points at, or empty\", \"bubble\": \"at most {WORDS_MOST} words that one of them says in a speech bubble, or empty\", \"sign\": \"one word the world believes, or empty\", \"sign_on\": \"the thing it stands on, or empty\", \"box\": [0.05, 0.1, 0.45, 0.9], \"from_line\": 0}}]}} "
               f"with exactly {want} ideas, strongest first: the one a thumb stops at.")
     from whatifs import firsttry as FT
     if said := FT.taught("cover"): prompt = f"{prompt}\n{said}"
+    if who := TK.one(script.get("paper")): prompt = f"{who}\nHis thumb stops only for what he came for.\n" + prompt.replace("a stranger flicks past", "he flicks past", 1).replace("what the stranger feels", "what he feels", 1)      # the cover is for the film's own viewer
     try: raw = M.ask("story_writer", DIR.head(IDEAS_SYSTEM), prompt, want_json=True, max_tokens=4000, temperature=1.0, episode=(p or {}).get("id"), fake_key="loud_cover")
     except Exception as e:
         log(f"loud cover ideas for {(p or {}).get('id')}: the story writer gave nothing ({scrub(e)[:140]})", "WARN", (p or {}).get("id")); return []
@@ -161,24 +196,20 @@ def ideas(p, script, wd=None):
         v = x.get("from_line")
         i = v if isinstance(v, int) and not isinstance(v, bool) else int(str(v).strip()) if str(v or "").strip().lstrip("-").isdigit() else -1
         if not 0 <= i < len(lines): continue
-        moment, does, face, thing = (_ascii(x.get(k), 240) for k in ("moment", "hero_does", "hero_face", "thing_giant"))
-        if not all((moment, does, face, thing)): continue
-        air = [_ascii(a, 120) for a in (x.get("in_the_air") or []) if _ascii(a, 120)][:6]
-        if len(air) < 4: continue
-        word = _ascii(x.get("word"), 60).upper().strip(" .!*")
-        letters = sum(len(w) for w in re.findall(r"[A-Za-z0-9]+", word))
-        if word and (len(word.split()) > 2 or letters > 10 or set(_words(word)) & bad_title): word = ""
-        row = {"moment": moment, "hero_does": does, "hero_face": face, "thing_giant": thing,
-               "other": _ascii(x.get("other"), 240), "sky_and_colours": _ascii(x.get("sky_and_colours"), 200) or "hot orange and electric blue",
-               "word": word, "in_the_air": air, "from_line": i}
-        being, behind = _ascii(x.get("being_colour"), 200), _ascii(x.get("behind_colour"), 200)
-        if being: row["being_colour"] = being
+        x = _new(x)
+        if not all((x["situation"], x["hero"], x["others"])): continue
+        word = x["word"]
+        fits = lambda w, most: bool(w) and len(w.split()) <= most and sum(len(q) for q in re.findall(r"[A-Za-z0-9]+", w)) <= LETTERS_MOST and not set(_words(w)) & bad_title
+        arrow = _ascii(x.get("arrow"), 120).rstrip(" .") if fits(word, ASKS_MOST) and word.endswith(("?", "?!")) else ""
+        if not fits(word, ASKS_MOST if arrow else WORDS_MOST): word = ""
+        bubble = _ascii(x.get("bubble"), 60).strip(" *\"'"); bubble = bubble if fits(bubble, WORDS_MOST) else ""
+        sign = _ascii(x.get("sign"), 30).strip(" *\"'."); on_ = _ascii(x.get("sign_on"), 120).rstrip(" ."); sign = sign if not bubble and on_ and fits(sign, 1) else ""
+        row = {**{k: x[k] for k in ("situation", "hero", "others", "place")}, "word": word, "from_line": i, "moment": x["situation"], "thing_giant": x["others"]}      # moment, thing_giant: what the look and the choice compare
         if feels := _ascii(x.get("feeling"), 160): row["feeling"] = feels
-        if behind: row["behind_colour"] = behind
+        row.update({k: v for k, v in (("arrow", arrow), ("bubble", bubble), ("sign", sign), ("sign_on", sign and on_), ("key", x["key"] if word else ""), ("colour", _ascii(x.get("colour"), 160).rstrip(" .") if word else ""), ("why", _ascii(x.get("why"), 160))) if v})
         if isinstance(x.get("box"), (list, tuple)) and len(x["box"]) == 4: row["box"] = list(x["box"])
         elif isinstance(x.get("layout"), dict): row["layout"] = json.loads(json.dumps(x.get("layout")))
         out.append(row)
-    if out and all(x["word"] for x in out): out[0]["word"] = ""      # rule f, mended by code
     if kept and out:
         said = set()
         for w in _clock(wd, lines).get("words") or []:
@@ -187,13 +218,15 @@ def ideas(p, script, wd=None):
             except (TypeError, ValueError): pass
         for x in out:
             x["at_s"] = round(float(at[x["from_line"]]), 3) if x["from_line"] < len(at) else 0.0
-            if x["word"] and any(w not in said for w in _words(x["word"])): x["word"] = ""
+            if x["word"] and not x.get("arrow") and any(w not in said for w in _words(x["word"])): x["word"] = ""      # the arrow's question is the viewer's own, nobody says it
+            if any(w not in said for w in _words(x.get("bubble"))): x.pop("bubble")
         out.sort(key=lambda x: 0 if x["at_s"] <= 10.0 + 1e-6 else (1 if x["at_s"] <= 30.0 + 1e-6 else 2))
+    if out and all(x["word"] or x.get("bubble") or x.get("sign") for x in out): out[-1] = _bare(out[-1])      # rule f, mended by code on the weakest
     if send is not None and out:
         got = next((x for x in out if x["from_line"] == send), None)
         if got is None:      # the writer left it out: the strongest idea is moved onto it, in the place of the weakest
             who = _ascii((DIR.moment(script.get("paper")) or {}).get("who") or lines[send].get("seen") or lines[send].get("say"), 240)
-            got = dict(out[0], moment=who, hero_does=who, from_line=send, word="", **({"at_s": round(float(at[send]), 3)} if kept and send < len(at) else {}))
+            got = dict(_bare(out[0]), situation=who, moment=who, from_line=send, **({"at_s": round(float(at[send]), 3)} if kept and send < len(at) else {}))
             out = out[:max(1, want - 1)]
         else:
             out.remove(got)
@@ -201,21 +234,57 @@ def ideas(p, script, wd=None):
     return out
 
 
+def _bare(idea):
+    """The same idea with nothing written in it."""
+    return {**{k: v for k, v in idea.items() if k not in ("arrow", "bubble", "sign", "sign_on", "key", "colour", "why")}, "word": ""}
+
+
+def _key(idea):
+    """The one word of what is said that carries the feeling, as it is written there: the idea's own, else the last."""
+    said = str(idea.get("word") or "").split(); want = _words(idea.get("key"))
+    return next((w for w in said if want and _words(w) == want), said[-1] if said else "")
+
+
+def _colour(idea, kind="WISH"):
+    """The colour of that word: the idea's own, else what its kind of story makes one feel."""
+    return _ascii(idea.get("colour"), 160).rstrip(" .") or COLOURS[COLOUR_OF.get(kind, 0)][1].split(", only")[0]
+
+
+def _light(kind, word_colour):
+    """The kind's light, without the hue that belongs to the word alone."""
+    said = f"{NEON}, {KINDS[kind]}"
+    for hue, old, new in (("magenta", "hot magenta neon", "cold white light"), ("cyan", "electric cyan", "deep violet"), ("green", " and green", ""), ("orange", "fire orange", "white fire")):
+        if hue in word_colour.lower(): said = said.replace(old, new)
+    return said
+
+
+def _text(idea, kind="WISH"):
+    """What is written in the picture: nothing, the line or question across the top (with its arrow), one speech bubble, never more than these two."""
+    word, bubble, arrow, sign = (str(idea.get(k) or "") for k in ("word", "bubble", "arrow", "sign"))
+    if not word and not bubble and not sign: return "TEXT: none, no letters anywhere, no logo, no border."
+    said, count = [], bool(re.fullmatch(r"[\d.,]+%?", word))
+    if word:
+        key = _key(idea); rest = len(word.split()) > 1
+        said.append("across the top, huge, thick black outline" + ("" if arrow or count else ", in quotation marks") + ": " + (word if count else f'"{word}"')
+                    + (f'; the small words white, the word "{key}" bigger and' if rest else ", all of it") + f" in {_colour(idea, kind)}: this colour stands nowhere else in the picture except on the one thing the word belongs to, and its glow falls on the scene"
+                    + (f"; one thick arrow in the same colour with a white edge from it straight to {arrow}" if arrow else ""))
+    if bubble: said.append(f'in one white speech bubble at the mouth of the one who says it: "{bubble}"')
+    elif sign: said.append(f'on {idea.get("sign_on") or "a screen"}, in plain cold letters: "{sign}"')
+    return "TEXT: only this, " + "; and ".join(said) + ". No other text, no logo, no border."
+
+
 def order(idea, script, fault=""):
     """The one order to the picture maker for one loud idea: TEMPLATE filled from the idea and the hero's look in the script."""
-    script = script or {}; idea = idea or {}
-    word = _ascii(idea.get("word"), 60).upper().strip(" .!*")
-    other = _ascii(idea.get("other"), 240)
-    vals = {"TITLE": _title(idea, script), "LOOKS": _ascii(idea.get("looks") or _looks(script), 300),
-            "MOMENT": _ascii(idea.get("moment"), 300) + (f". WHOEVER SEES IT FEELS AT ONCE: {_ascii(idea.get('feeling'), 160).rstrip(' .')}" if idea.get("feeling") else ""), "HERO": _pronoun(script),
-            "HERO_DOES": _ascii(idea.get("hero_does"), 300), "FACE": _ascii(idea.get("hero_face"), 200),
-            "OTHER": f"{other}, very big, cut by the edge. " if other else "",
-            "AIR": ", ".join(_ascii(a, 120) for a in (idea.get("in_the_air") or [])[:AIR_MOST]),
-            "COLOURS": _ascii(idea.get("sky_and_colours"), 240) or "hot orange and electric blue",
-            "being_colour": _ascii(idea.get("being_colour"), 200) or _ascii(idea.get("looks"), 200) or _ascii(_looks(script), 200) or "the main being in its strongest light and colour",
-            "behind_colour": _ascii(idea.get("behind_colour"), 200) or _ascii(idea.get("sky_and_colours"), 200) or "the opposite light and colour",
-            "WORD_SENTENCE": f"The word {word} is as large as the face and tilted. " if word else "",
-            "WRITING": f"{word} is the only writing." if word else "No writing anywhere."}
+    from whatifs import tellkind as TK
+    script = script or {}; idea = _new(idea or {}); kind = kind_of(script)
+    alone = kind == "LOVE" and bool(idea.get("alone")); build = ALONE if alone else LOVE if kind == "LOVE" else BUILD
+    named = [q for q in _people(script)[1:] if _ascii(q.get("name"), 60).lower() in f"{idea['others']} {idea['situation']}".lower() and _look_of(q)][:0 if alone else 2]      # the others of the picture look as in the film too
+    young = TK.has_child(idea["hero"], idea["others"], idea["situation"], _hero_person(script), named)
+    vals = {"OURS": OURS, "PEOPLE": TK.PEOPLE if TK.one() and not young else "", "BUILD": build, "TWO": " ".join(x for x in (TWO, TK.HARD.get(kind)) if x), "GROWN": TK.GROWN, "LIGHT": _light(kind, _colour(idea, kind) if idea["word"] else ""), "TITLE": _title(idea, script),
+            "LOOKS": "; ".join([_ascii(idea.get("looks") or _looks(script), 300)] + [f"{_ascii(q.get('name'), 60)}: {_look_of(q)[:200]}" for q in named]),
+            "SITUATION": idea["situation"] + (f". WHOEVER SEES IT FEELS AT ONCE: {_ascii(idea.get('feeling'), 160).rstrip(' .')}" if idea.get("feeling") else ""),
+            "HERO": idea["hero"], "OTHERS": idea["others"], "PLACE": idea["place"] or "the real place of this scene, with lights and people far off",
+            "TEXT": _text(idea, kind)}
     text = TEMPLATE
     for k, v in vals.items(): text = text.replace("{" + k + "}", " ".join(str(v).split()))
     if fault: text += f"\nFix this fault in the picture you make now: {_ascii(fault, 300)}."
@@ -337,7 +406,7 @@ def measure(path, idea=None, box=None, layout=None):
             if frac is None: frac = _main_box(idea.get("box"), W, H)
             if frac is None: frac = _main_box(layout, W, H)
         except Exception: frac = None      # the box is the model's own words: a strange one never stops a cover (R-K8)
-        if frac is None: frac = (1 / 3, 1 / 3, 2 / 3, 2 / 3)
+        if frac is None: frac = (0.0, 0.1, 0.35, 0.6)      # the hero stands left
         PW, PH = 168, 94
         x0, y0 = int(round(frac[0] * PW)), int(round(frac[1] * PH))
         x1, y1 = int(round(frac[2] * PW)), int(round(frac[3] * PH))
@@ -357,7 +426,7 @@ def measure(path, idea=None, box=None, layout=None):
             if len(ring):
                 dist = float(np.linalg.norm(ring.mean(axis=0) - mean))
                 facts["contrast"] = round(dist, 1)
-                if dist < 25.0:
+                if dist < CONTRAST_LEAST:
                     being = _ascii(idea.get("being_colour"), 120) or "the main being"
                     behind = _ascii(idea.get("behind_colour"), 120) or _ascii(idea.get("sky_and_colours"), 120) or "what stands behind it"
                     F.append(("contrast", f"the background must be the opposite colour: {being} against {behind}"))
@@ -412,18 +481,20 @@ def _sheet(candidates, wd, name):
 def _vision(candidates, wd, p, name):
     """The faults one look adds: one contact sheet (320 pixels wide each, numbered) judged together, never asked which one wins."""
     if not candidates: return
-    from whatifs import models as M
+    from whatifs import models as M, tellkind as TK
     sheet = _sheet(candidates, wd, name)
     lines = []
     for i, c in enumerate(candidates, 1):
         idea = c.get("idea") or {}
-        lines.append(f"{i}: word: {idea.get('word') or '(none)'}; moment: {idea.get('moment') or ''}")
+        lines.append(f"{i}: word: {' '.join(x for x in (idea.get('word'), idea.get('bubble') or idea.get('sign')) if x) or '(none)'}; moment: {idea.get('moment') or ''}")
     prompt = ("LOUD COVER LOOK. The pictures are on one contact sheet, numbered from the left, each 320 pixels wide.\n" + "\n".join(lines) + "\n"
-              "For each numbered picture answer: hero (yes or no: is it our hero?), fingers (yes or no: five fingers on every hand seen), "
-              "words (exactly the word written in it, or empty), only_words (yes or no: no other writing anywhere), "
+              + (TK.one(p, be=True) or "You are the film's viewer.") + " Say first of each picture: childish (yes or no: would somebody of 25 think this is made for children, or is it flat like clip-art?), childish_at (the place, or empty), calm (yes or no: is the hero calm, or is his feeling true?), reacts (yes or no: does somebody react to him?), click (yes or no: would you have to click?), realistic (yes or no: is anybody drawn like a real human being, with a realistic nose, lips or skin? gods, giants and animals do not count).\n"
+              "Then answer for each numbered picture: hero (yes or no: is it our hero, or in a love story one of the two?), fingers (yes or no: five fingers on every hand seen), "
+              "words (exactly the words written in it, those of a speech bubble or on a thing last, or empty), only_words (yes or no: no other writing anywhere), first (which word do you see first, or empty), feel (what do you feel at it), elsewhere (yes or no: is its colour anywhere else in the picture than on the one thing it belongs to?), "
               "mark (yes or no: a maker's mark or signature), seen (what do you see in half a second, one short phrase), tells (yes or no: is what you saw in half a second the moment named for it?), "
-              "scary (yes or no: frightening for a child), ugly (yes or no: ugly), indecent (yes or no: bare skin, a sexual pose or a body on show).\n"
-              "Answer ONLY with this JSON: {\"covers\": [{\"n\": 1, \"hero\": \"yes or no\", \"fingers\": \"yes or no\", \"words\": \"the word written, or empty\", \"only_words\": \"yes or no\", \"mark\": \"yes or no\", \"tells\": \"yes or no\", \"seen\": \"what you see in half a second\", \"scary\": \"yes or no\", \"ugly\": \"yes or no\", \"indecent\": \"yes or no\"}, ...]}, in number order.")
+              "scary (yes or no: blood or gore that an advertiser would refuse), ugly (yes or no: ugly), indecent (yes or no: bare skin, a sexual pose or a body on show; in a love picture also a couple lying down, a hand on the body of the other below the shoulder line, or anybody who could be under age).\n"
+              + (POLITICS_ASK if TK.of(p) == "THRONE" else "") + (CHILD_ASK if any((c.get("idea") or {}).get("lovers") for c in candidates) else "") +
+              "Answer ONLY with this JSON: {\"covers\": [{\"n\": 1, \"childish\": \"yes or no\", \"childish_at\": \"the place, or empty\", \"calm\": \"yes or no\", \"reacts\": \"yes or no\", \"click\": \"yes or no\", \"realistic\": \"yes or no\", \"hero\": \"yes or no\", \"fingers\": \"yes or no\", \"words\": \"the word written, or empty\", \"only_words\": \"yes or no\", \"first\": \"the word, or empty\", \"feel\": \"what you feel at it\", \"elsewhere\": \"yes or no\", \"mark\": \"yes or no\", \"tells\": \"yes or no\", \"seen\": \"what you see in half a second\", \"scary\": \"yes or no\", \"ugly\": \"yes or no\", \"indecent\": \"yes or no\"}, ...]}, in number order.")
     images = []
     try:
         with open(sheet, "rb") as f: images = [("image/jpeg", base64.b64encode(f.read()).decode())]
@@ -442,15 +513,26 @@ def _vision(candidates, wd, p, name):
         if not isinstance(x, dict):
             c["faults"].append(("look", "nobody looked at the loud covers together")); continue
         idea = c.get("idea") or {}
+        if yes(x.get("childish")): c["faults"].append(("childish", "it looks made for children or flat" + (f" ({_ascii(x.get('childish_at'), 120)})" if x.get("childish_at") else "") + ": paint it as a premium cartoon key visual with deep space, real materials and grown bodies"))
+        if str(x.get("realistic") if x.get("realistic") is not None else "").strip().lower() not in ("no", "n", "false"): c["faults"].append(("realistic", "somebody is drawn like a real human being: draw everybody as our simple cartoon people of the attached picture"))      # yes, or not said: never let through
+        no = lambda v: v is False or str(v or "").strip().lower() in ("no", "n", "false")
+        if no(x.get("calm")): c["faults"].append(("calm", "the hero is neither calm nor truly moved"))
+        if no(x.get("reacts")) and not idea.get("alone"): c["faults"].append(("reacts", "nobody reacts to the hero"))
+        if no(x.get("click")): c["faults"].append(("click", "the film's viewer would not have to click it"))
         if not yes(x.get("hero")): c["faults"].append(("hero", "it is not our hero"))
         if not yes(x.get("fingers")): c["faults"].append(("fingers", "a hand in it does not have five fingers"))
-        want = " ".join(_words(idea.get("word"))); got = " ".join(_words(x.get("words")))
-        if got != want: c["faults"].append(("words", f"it does not say exactly {idea.get('word') or 'nothing'}"))
-        if not yes(x.get("only_words")): c["faults"].append(("writing", "there is writing in it besides the one word"))
+        second = idea.get("bubble") or idea.get("sign") or ""; want = _words(f"{idea.get('word') or ''} {second}"); got = _words(x.get("words"))
+        if (sorted(got) != sorted(want)) if second else got != want: c["faults"].append(("words", f"it does not say exactly {' and '.join(q for q in (idea.get('word'), second) if q) or 'nothing'}"))
+        if not yes(x.get("only_words")): c["faults"].append(("writing", "there is writing in it besides what was ordered"))
+        if idea.get("word") and (yes(x.get("elsewhere")) or (x.get("first") and _words(x["first"]) and not set(_words(x["first"])) & set(_words(_key(idea))))):
+            c["faults"].append(("accent", f"the word '{_key(idea)}' is not seen first: its colour stands elsewhere in the picture too, or it is too quiet: keep that colour for this word and the one thing it belongs to, and take it off everything else"))
         if yes(x.get("mark")): c["faults"].append(("mark", "a maker's mark shows in it"))
-        if yes(x.get("indecent")): c["faults"].append(("indecent", "bare skin, a sexual pose or a body on show: people stay fully dressed and the pull is in their faces"))
-        if yes(x.get("scary")) or yes(x.get("ugly")): c["faults"].append(("scary", "frightening for a child or ugly"))
+        if idea.get("lovers") and str(x.get("child") if x.get("child") is not None else "").strip().lower() not in ("no", "n", "false"): c["faults"].append(("child", TK.CHILD_FAULT))      # yes, or not said: never let through (it is not in NOTED), its second try shows one of the two alone
+        if yes(x.get("indecent")): c["faults"].append(("indecent", "bare skin, a sexual pose or a body on show: people stay fully dressed and upright, no hand on a body below the shoulders, lovers clearly grown-ups, and the pull is in their faces"))
+        if TK.of(p) == "THRONE" and not no(x.get("politics")): c["faults"].append(("politics", "somebody looks like a living politician, or a flag, party sign or uniform of today shows"))      # yes, or not said
+        if yes(x.get("scary")) or yes(x.get("ugly")): c["faults"].append(("scary", "bloody, gory or ugly"))
         c.setdefault("facts", {})["seen"] = str(x.get("seen") or "")[:200]
+        if x.get("feel"): c["facts"]["feel"] = str(x["feel"])[:120]
         if not yes(x.get("tells")): c["faults"].append(("seen", f"in half a second one sees '{x.get('seen') or ''}', not the moment '{idea.get('moment') or ''}'"))
     if bad := [why for c in candidates for code, why in c["faults"] if code not in ("seller", "lost", "look")]:
         from whatifs import firsttry as FT
@@ -526,7 +608,7 @@ def _buy_one(p, script, wd, ref, n, idea, part, fname, fault="", skip_pays=False
 
 def make(p, script, wd, ref=None):
     """The first three ideas bought and looked at; while two differing pictures have not passed, one more at a time, then second tries, each looked at before the next is bought. Each idea bought once (kept ones from an earlier job are not bought again, one a killed job paid for and did not keep is lost), measured, looked at together once, and failed pictures retried once each while RETRY_MOST lasts. -> candidates [{n, idea, path, faults, facts}]."""
-    from whatifs import comicfilm as CF, setfilm as SF
+    from whatifs import comicfilm as CF, setfilm as SF, tellkind as TK
     os.makedirs(wd, exist_ok=True)
     script = dict(script or {}, title=(p or {}).get("title") or (script or {}).get("title") or "")
     p.pop("loud_buying", None); p.pop("loud_asking", None)      # marks of a gate a killed job was in
@@ -572,7 +654,11 @@ def make(p, script, wd, ref=None):
         try: CF._back_in(p)
         except Exception: pass
     if not ideas_list: return []
+    if k := TK.of(script.get("paper")): p["tell_kind"] = k      # whose film it is (tellkind.one)
+    if kind_of(script) == "LOVE": ideas_list = [dict(x, lovers=True) for x in ideas_list]
     ref = _ref(p, script, wd, ref)
+    from whatifs import paintfilm as PF
+    if not ref and PF.on(): log(f"loud covers for {p.get('id')}: no picture of our own people to attach, so none is bought: a stranger's hand would paint them", "WARN", p.get("id")); return []
     candidates, money_stop = [], False
     def one(n, idea, skip_pays=False):      # this idea's picture: the kept one, or bought now; True = money stopped
         part, fname, path = f"loudcover{n}", f"loud{n}.jpg", os.path.join(wd, f"loud{n}.jpg")
@@ -656,6 +742,7 @@ def make(p, script, wd, ref=None):
         if retries >= RETRY_MOST or money_stop or _two(candidates): break
         if not c["faults"] or any(code in ("seller", "lost") for code, _ in c["faults"]): continue
         retries += 1
+        if any(code == "child" for code, _ in c["faults"]): c = dict(c, idea=dict(_bare(c["idea"]), alone=True, other="", situation="one of the two is alone and longs for the other", moment="one of the two is alone and longs for the other"))
         part, fname, path = f"loudcover{c['n']}b", f"loud{c['n']}b.jpg", os.path.join(wd, f"loud{c['n']}b.jpg")
         fault = "; ".join(why for _, why in c["faults"])
         if part in lost: continue
@@ -706,7 +793,7 @@ def _two(candidates, noted=False):
 
 def _vivid(c):
     f = c.get("facts") or {}
-    try: return float(f.get("brightness") or 0) / 255.0 + float(f.get("saturation") or 0)
+    try: return float(f.get("saturation") or 0)      # not the light: a dark rich picture is no worse (30 Dec 2026)
     except (TypeError, ValueError): return 0.0
 
 

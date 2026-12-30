@@ -5,7 +5,7 @@
 from __future__ import annotations
 import datetime as dt, itertools, json, math, os, re, subprocess
 
-from whatifs.core import GoogleSignInDead, S, WORK, disk_full, iso, log, now_utc, parse_iso, scrub, store
+from whatifs.core import GoogleSignInDead, S, WORK, _swallowed, disk_full, iso, log, now_utc, our_fault, parse_iso, scrub, store
 from whatifs import comicfilm as CF, setfilm as SF, setplan as SPL, storyshort as ST
 
 PAPER, FORMAT, MARK = "hourfilm", "hour", "HR"      # its papers on tab Stories, the format of its row, its id's beginning
@@ -209,6 +209,8 @@ def _write(p, films):
     from whatifs import comicwrite as CW, drift as DR, models as M
     n = len(films); one, two = (i + 1 for i in p["best"]); role = CW.ROLE["words"][0]; prompt = _told(films)
     system = CW._system(ASK % dict({k: "%d to %d" % v for k, v in WORDS.items()}, n=n, b=n - 1, one=one, two=two, name=NAME_MOST))
+    from whatifs import tellkind as TK
+    system = TK.for_step(system, "hour", None, prompt)      # the one viewer with his age
     w = None
     while int(p.get("tries") or 0) < TRIES:
         SF._clock(MINUTES["words"]); msg = prompt + (CW.AGAIN.format(why=p["why"]) if p.get("why") else "")
@@ -517,7 +519,7 @@ def run(now=None):
         if what == "film": return _film(now)
     except GoogleSignInDead: raise
     except Waits as x: log(f"joined film: {scrub(x)[:200]}", "INFO"); return {"ok": False, "waits": str(x)}
-    except Exception as x: log(f"joined film: the job broke: {type(x).__name__}: {scrub(x)[:200]}", "WARN"); return {"ok": False, "why": scrub(x)[:200]}
+    except Exception as x: _swallowed(our_fault(x)); log(f"joined film: the job broke: {type(x).__name__}: {scrub(x)[:200]}", "WARN"); return {"ok": False, "why": scrub(x)[:200]}
     return {"ok": False, "skipped": "nothing is due"}
 
 def _gives_up(p, why, now):
@@ -550,7 +552,10 @@ def _film(now):
     except CheckNo as x: _close(p, f"none: {x}", now); return {"ok": False, "why": str(x), "id": p["id"]}
     except Held as x: return _gives_up(p, scrub(x)[:200], now)
     except Exception as x:
-        if not (disk_full(x) or not p.get("out") and (DR.away(x) or "drive" in str(x).lower())): raise
+        if not (disk_full(x) or not p.get("out") and (DR.away(x) or "drive" in str(x).lower())):
+            if our_fault(x):      # a visit our own code broke is no job of the film: after the third it rests a day at a time, the other films go on
+                p["jobs"] -= 1; n = p["ours"] = int(p.get("ours") or 0) + 1; p.update({"after": iso(now + dt.timedelta(hours=REST_H))} if n >= CF.OURS_MOST else {}); _keep(p, now)
+            raise
         return _waits(p, scrub(x)[:160], now)
     finally: G.film_over()
     _close(p, f"made: {p['id']}", now); log(f"joined film {p['id']}: {float(row.get('sec') or 0):.0f} s of {len(p['films'])} films, made", "INFO", p["id"])

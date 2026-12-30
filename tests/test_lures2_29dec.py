@@ -152,17 +152,11 @@ def test_upright_look_at_actually_moves_between_first_and_last_frame(tmp_path):
         assert (np.abs(first - last).max(axis=2) > 30).mean() > .3, word
 
 
-def test_order_names_colours_and_states_opposite_light_and_colour():
+def test_order_states_the_opposite_lights_that_make_the_hero_stand_out():
     from whatifs import loudcover as LC
-    assert "being_colour" in LC.TEMPLATE and "behind_colour" in LC.TEMPLATE
-    idea = {"moment": "a move", "hero_does": "does it", "hero_face": "grins", "thing_giant": "a ball",
-            "other": "", "sky_and_colours": "blue water", "being_colour": "cold blue coat",
-            "behind_colour": "warm orange wall", "word": "", "in_the_air": ["a", "b", "c", "d"], "from_line": 0}
-    script = {"title": "T", "paper": {"people": [{"name": "hero", "looks": "a red coat"}]}}
-    text = LC.order(idea, script)
-    for must in ("being_colour: cold blue coat", "behind_colour: warm orange wall",
-                 "opposite light and colour", "warm against cold", "dark against bright"):
-        assert must in text, must
+    idea = {"situation": "a move", "hero": "calm", "others": "a crowd in awe", "place": "a quay", "word": "", "from_line": 0}
+    text = LC.order(idea, {"title": "T", "paper": {"people": [{"name": "hero", "looks": "a red coat"}]}})
+    for must in ("hot magenta neon from one side and electric cyan from the other along every edge", "dark rich background so that everything lit pops", "Opposite feelings"): assert must in text, must
 
 
 def _boxed_picture(path, bg, fg):
@@ -187,7 +181,7 @@ def test_measure_contrast_compares_mean_colours_of_box_and_ring_at_phone_size(tm
     from whatifs import loudcover as LC
     path = str(tmp_path / "mix.jpg")
     im = Image.new("RGB", (1280, 720), (30, 90, 210)); d = ImageDraw.Draw(im)
-    for x in range(0, 1280, 256): d.rectangle((x, 0, x + 128, 720), fill=(240, 130, 20))
+    for x in range(0, 1280, 64): d.rectangle((x, 0, x + 32, 720), fill=(240, 130, 20))
     im.save(path)
     idea = {"being_colour": "cold blue coat", "behind_colour": "warm orange wall"}
     faults, facts = LC.measure(path, idea=idea)

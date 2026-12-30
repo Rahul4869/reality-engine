@@ -227,7 +227,8 @@ def hit_names():
         if snd is None:
             from whatifs import storysound as snd
         _hits_cache = tuple(snd.placed())
-    return _hits_cache
+    from whatifs import tellkind as TK
+    return TK.toys(_hits_cache)
 
 
 def _moves_max():
@@ -236,6 +237,11 @@ def _moves_max():
 
 
 MOMENT_MAX_S = 1.8
+ACT_LEAST_S, ACT_MOST_S = 3.0, 5.0      # his 1664: one action of the hits runs 2.4 to 3 s and longer and the next goes on from it; ours were 61 pieces of 1.5 s. The longest is one clip of the film machine
+ACTS_ORDER = ("EVERY PICTURE REALLY MOVES: each shot becomes one clip in which its beings act. So a shot is one whole act of 3 to 5 s seen in one picture: the doer, the one it is done to and the place together, from the start of the deed to what comes of it. "
+              "The next shot goes on from where this one ended, in the same place, nearer or from a new side. Shorter only for a blow, a shout or a jump to another place: two thirds of the film lie in shots of 3 s or more. Cuts inside a shot only where the place changes. ")
+STILLS_ORDER = ("No shot over 4 s without a second pose, a piece, a place changing, a stride or a travelling layer; a moving camera does not count. ",
+                "A view over 1.8 s needs a deed of its own (second pose, piece, stride, change, travelling layer or hit): a new face or breathing body alone carries at most 1.8 s, never two quiet views in a row, and once in 60 s one marked hush or moment held breath may last 2.5 s. ")      # where the pictures stand still
 MOMENT_ORDER = ('A moment field is a whole picture with its beings in it: show it as {"place": field} ALONE, no figure, face or thing over it, at most 1.8 s, with a camera and with the light, spray, sparks or lines the deed throws (piece), and with its hit; the views before and after it show the movement that leads there. Use every moment field at least once, at the instant it was painted for.')
 
 
@@ -856,11 +862,12 @@ def _master_guides(names):
 
 
 def _master_notes(notes):
+    kind = str((notes or {}).get("kind") or "") if isinstance(notes, dict) else ""      # who the film is for and what scenes its kind asks for (tellkind.py)
     try:
         from whatifs import masters as MA
-        return MA.notes_text(notes)
+        return "\n".join(x for x in (kind, MA.notes_text(notes)) if x)
     except Exception:
-        return ""
+        return kind
 
 
 def sheets_system(notes=None, power_look=None, power=False, rows=None):
@@ -919,7 +926,7 @@ def _room_tokens(role, system, prompt, max_tokens, room):
 
 class _PaintPurse:
     """The film's money stop for a step comicwrite's price table does not hold (stagewrite._Small's way): sized at its rupees, refused before the ask when the film's stop has no room."""
-    def __init__(self, purse): self.p = purse; self.ep = getattr(purse, "ep", ""); self.answered = self.cut = False
+    def __init__(self, purse): self.p = purse; self.film = getattr(purse, "film", None); self.ep = getattr(purse, "ep", ""); self.answered = self.cut = False
     def call(self, ask, step, system, prompt, role=None):
         """M15: answered = the service gave a reply. A reply cut at the token limit is a reply that cannot be read: it is asked once more, shorter."""
         if self.cut: prompt += "\nYour last answer was cut off: answer shorter, only the JSON, no remarks."
@@ -932,6 +939,8 @@ class _PaintPurse:
         return r
     def _call(self, ask, step, system, prompt, role=None):
         p = self.p; role = role or PAINT_ROLE
+        from whatifs import tellkind as TK
+        system = TK.for_step(system, step, self.film, prompt)      # the one viewer with his age, before the price is reckoned
         whole = float(getattr(p, "all_usual", 0.0) or 0.0)      # everything still to come at its usual price, this ask included, stands under the stop too
         if whole:
             paid = float(p.spent(p.ep) or 0); top = float(getattr(p, "stop", float("inf")) or float("inf"))
@@ -1230,7 +1239,7 @@ def _twice_faults(shots, rows_by_n, sheets_list, before=()):
     return F
 
 
-def _view_faults(v, n, kind, sheet_of, sheet_by, index_of, last_shown, cut_no=None, words="", sheets_list=None, hits=None, start0=None, say_words=None, quiet_state=None, marked=False, row=None):
+def _view_faults(v, n, kind, sheet_of, sheet_by, index_of, last_shown, cut_no=None, words="", sheets_list=None, hits=None, start0=None, say_words=None, quiet_state=None, marked=False, row=None, clip=False):
     F = []; tag = f"cut {cut_no}: " if cut_no else ""
     layers = v.get("layers") if isinstance(v.get("layers"), list) else []
     secs_v = v.get("secs") if isinstance(v.get("secs"), (int, float)) and not isinstance(v.get("secs"), bool) else 3.0
@@ -1342,9 +1351,9 @@ def _view_faults(v, n, kind, sheet_of, sheet_by, index_of, last_shown, cut_no=No
     if not acts and not reacts: F.append(f"shot {n}: {tag}nothing acts or reacts (no poses, piece or moving thing, and no new face or alive field for its being)")
     secs = v.get("secs")
     long_change = any(isinstance(l, dict) and ("poses" in l or "piece" in l or "stride" in l or "change" in l or _travelling_layer(l)) for l in layers)
-    if isinstance(secs, (int, float)) and float(secs) > 4 and not long_change:
+    if isinstance(secs, (int, float)) and float(secs) > 4 and not long_change and not (clip and acts_on()):      # clip = a shot of the clock, which becomes one whole act of one clip; a shot without a clock keeps the law
         F.append(f"shot {n}: {tag}over 4 s with no second pose, piece, stride, change or travelling layer")
-    quiet = not (_view_deed(v, hits, start0) or _is_moment_view(v, _moment_fields(sheets_list)))      # a moment is a deed painted whole
+    quiet = not (clip and acts_on()) and not (_view_deed(v, hits, start0) or _is_moment_view(v, _moment_fields(sheets_list)))      # a moment is a deed painted whole
     if isinstance(quiet_state, dict):
         was = bool(quiet_state.get("prev"))
         heard = quiet_state.get("heard_at")
@@ -1400,7 +1409,7 @@ def _hits_faults(shot, n, t0=None, t1=None, require=True):
     return F
 
 
-def _cut_faults(shot, n, start0):
+def _cut_faults(shot, n, start0, clip=False):
     cuts = shot.get("cuts")
     if cuts is None: return []
     if not isinstance(cuts, list) or not 2 <= len(cuts) <= 3:
@@ -1412,7 +1421,7 @@ def _cut_faults(shot, n, start0):
         if not isinstance(secs, (int, float)) or isinstance(secs, bool) or float(secs) <= 0:
             F.append(f"shot {n}: cut {k}: secs {secs} is no view length"); continue
         if _size_of(c) is None: F.append(f"shot {n}: cut {k} has no size of its own (every view has its own layers, size and camera)")
-        mx = CUT_FIRST_MIN_S if at < 60 else CUT_LATER_S
+        mx = CUT_FIRST_MIN_S if at < 60 and not (clip and acts_on()) else CUT_LATER_S
         if float(secs) > mx + 1e-9:
             where = "in the first minute" if at < 60 else "after the first minute"
             F.append(f"shot {n}: cut {k} is {float(secs):g} s, no single view over {mx:g} s {where}")
@@ -1841,7 +1850,7 @@ def _eye_words():
     return EY.SHOT_WORDS
 
 
-def shots_system(sheets_list, notes=None):
+def shots_system(sheets_list, notes=None, clip=False):
     lines = []
     for s in sheets_list or []:
         names = ", ".join(f["name"] for f in s.get("fields") or [])
@@ -1865,15 +1874,17 @@ def shots_system(sheets_list, notes=None):
                      "The power's owner is calm, the mightier foe loses his face. Light and weather answer the story: danger is never under a plain blue sky, and once a place has darkened, no later shot shows its sunny picture again before the danger is over. The same face picture serves at most twice in a part: then its neighbour, the body, or what the person sees. A figure in danger never rests. A being whose face changes for fear, pain or a scream changes its body too (a pose of its own), never the face alone on a resting body. "
                      "A sound is of one kind, serves the feeling, and a sound starts at the frame of its cause. ")
     moment_line = ("\n" + MOMENT_ORDER) if any(_is_moment(s) for s in sheets_list or []) else ""
+    acts = clip and acts_on()      # only a shot of the clock becomes one act of one clip: a script without a clock is asked, and checked, by the law of a picture that stands still
+    if acts: moment_line = moment_line.replace("at most 1.8 s, with a camera", "3 to 5 s, its beings act in it, with a camera")
     from whatifs import paintform as PF
     shape += PF.shot_laws()
     nt = _master_notes(notes)
     return CW._prompt("STEP: THE PAINTED SHOTS. Give one shot for each shot of the script, secs 1.5 to 7 (where the step below gives the lines their times, those times decide). Every shot acts (poses, a piece, a thing on its path, a force) or reacts (a face, or an alive figure in a new field of its being). "
                       "A line where somebody shouts an order to a mighty being or to the world gets a force layer, never piece roar, lines or ripple; a force is one force sheet used along path 2 to 5 [x, y, size] points, go [start, hit] seconds, end hit, stay or at us, say true or false; at most " + str(_force_max()) + " force sheet in a film. "
-                      "No shot over 4 s without a second pose, a piece, a place changing, a stride or a travelling layer; a moving camera does not count. ONE deed a view, found by the eye at once: beside the place at most three beings or things and at most two pieces. No two views one after the other (cuts counted) with the same first being or thing in the same size. "
+                      + (ACTS_ORDER if acts else STILLS_ORDER[0]) + "ONE deed a view, found by the eye at once: beside the place at most three beings or things and at most two pieces. No two views one after the other (cuts counted) with the same first being or thing in the same size. "
                       + CROWD_SHOTS_ORDER + TWICE_SHOTS_ORDER + POSE_SHOTS_ORDER
                       + CAMERA_RULES + " "
-                      "A view over 1.8 s needs a deed of its own (second pose, piece, stride, change, travelling layer or hit): a new face or breathing body alone carries at most 1.8 s, never two quiet views in a row, and once in 60 s one marked hush or moment held breath may last 2.5 s. "
+                      + ("" if acts else STILLS_ORDER[1]) +
                       "After an order spoken by the hero, the next shot holds its breath for half a second: everything in the picture and the camera stand still, no shaking (\"held\": 0.5 on that next shot, never on the shot of the order itself). A place stands behind every figure unless a piece covers the whole picture (\"cover\": true). "
                       + "\n" + _eye_words() + "\n" + FIRST_DEED_ORDER + " " + CW.FIVE_LAWS + moment_line,
                       *_master_guides(("CAMERA", "MOTION")), nt,
@@ -2238,8 +2249,10 @@ def clock_shot_faults(shots_list, paper, times=None, sheets_list=None, clock=Non
             idxs.append(ln - 1 if isinstance(ln, int) and not isinstance(ln, bool) else -1)
         if not idxs or any(i not in want_idxs for i in idxs):
             F.append(f"shot {n}: its lines {s.get('lines')} are not lines of this part of the film")
-        if len(idxs) > 2: F.append(f"shot {n}: covers {len(idxs)} lines, at most two lines a shot")
-        if len(idxs) == 2:
+        acts = acts_on() and isinstance(secs, (int, float)) and float(secs) <= ACT_MOST_S + .05
+        if len(idxs) > (4 if acts else 2): F.append(f"shot {n}: covers {len(idxs)} lines, at most {'four' if acts else 'two'} lines a shot")
+        if acts and any(b - a != 1 for a, b in zip(idxs, idxs[1:])): F.append(f"shot {n}: its two lines are not neighbours in order")
+        if len(idxs) == 2 and not acts:
             if idxs[1] - idxs[0] != 1: F.append(f"shot {n}: its two lines are not neighbours in order")
             for i in idxs:
                 if 0 <= i < len(times) and round(times[i][1] - times[i][0], 3) > SHORT_LINE_S:
@@ -2256,7 +2269,7 @@ def clock_shot_faults(shots_list, paper, times=None, sheets_list=None, clock=Non
                 F.append(f"shot {n}: does not cover line {i + 1} at all")
         covered += [i for i in idxs if i in want_idxs]
         F += _hits_faults(s, n, float(t0), float(t1), require=True)
-        F += _cut_faults(s, n, float(t0))
+        F += _cut_faults(s, n, float(t0), clip=True)
         F += _held_faults(s, n, float(t0))
         has_cuts = isinstance(s.get("cuts"), list) and bool(s.get("cuts"))
         say_all = " ".join(str(rows[i].get("say") or "") for i in idxs if 0 <= i < len(rows))
@@ -2265,7 +2278,7 @@ def clock_shot_faults(shots_list, paper, times=None, sheets_list=None, clock=Non
             if not isinstance(v, dict):
                 F.append(f"shot {n}: a view is no table"); continue
             F += _view_faults(v, n, kind, sheet_of, sheet_by, index_of, last_shown, cut_no=(vi + 1 if has_cuts else None), words=" ".join(_texts(rows[i]) for i in idxs if 0 <= i < len(rows)), sheets_list=sheets_list,
-                              hits=s.get("hits"), start0=float(t0) + v_at, say_words=say_all, quiet_state=quiet, marked=any(_view_marked(None, False, rows[i]) for i in idxs if 0 <= i < len(rows)))
+                              hits=s.get("hits"), start0=float(t0) + v_at, say_words=say_all, quiet_state=quiet, marked=any(_view_marked(None, False, rows[i]) for i in idxs if 0 <= i < len(rows)), clip=True)
             if prev_view is not None and _main(v) is not None and _main(v) == _main(prev_view) and _size_of(v) is not None and _size_of(v) == _size_of(prev_view):
                 F.append(f"shot {n}: same main field and size as the view before; change the size or the field")
             for l in v.get("layers") or []:
@@ -2329,11 +2342,12 @@ shot_clock_faults = clock_shot_faults
 
 
 def _clock_system(sheets_list, notes=None):
-    return (shots_system(sheets_list, notes) + "\nSTEP: THE CLOCK. Every shot names the lines it covers, \"lines\": [their numbers], and its own \"t0\" and \"t1\" in film seconds; the times in when, at, t0 and t1 of a LAYER count from the start of its shot (or its cut). Each line has t0 and t1 from the voices; where the next line starts half a second or more after a t1, the voice is silent for the DEED: its blow (piece hit and its loudest sound) lands right at that t1, and the picture acts on until the next line. A shot covers one line, a part of a line of 2.4 s or more, or two neighbouring lines that are each under 3.5 s, never more; a line over 7 s is always split. "
+    return (shots_system(sheets_list, notes, clip=True) + "\nSTEP: THE CLOCK. Every shot names the lines it covers, \"lines\": [their numbers], and its own \"t0\" and \"t1\" in film seconds; the times in when, at, t0 and t1 of a LAYER count from the start of its shot (or its cut). Each line has t0 and t1 from the voices; where the next line starts half a second or more after a t1, the voice is silent for the DEED: its blow (piece hit and its loudest sound) lands right at that t1, and the picture acts on until the next line. " + ("A shot covers the two to four neighbouring lines that tell its act, one line, or a part of a line of 2.4 s or more, up to 5 s in all; a line over 7 s is always split. " if acts_on() else
+            "A shot covers one line, a part of a line of 2.4 s or more, or two neighbouring lines that are each under 3.5 s, never more; a line over 7 s is always split. ") +
             "Shots cover the film's time from its first second to the last line's end without a gap, in order, to the picture. The shot after an order spoken aloud begins with a short held breath "
             "(\"held\": 0.3 to 0.5 on that next shot; for twice that time it takes no cut, no pose change and no hit: the picture stands and then catches up). A shot shows what its lines say or leave unsaid, never a third thing (whoever the line speaks of is none: your, yourself = you). A shot of dread, fear, shock, rage or grief takes no field whose text says calm, smiling, relaxed, cheerful or cute. A strike, climax or moment line gets poses from a move sheet or a figure sheet. "
             "Shots are numbered in order from the first number given; secs is t1 less t0; every line is covered, by only the lines given here. "
-            "Every shot says hits, t in film seconds and what one sound name. Cuts share the shot's seconds and sound; no single view over 3.5 s in the first minute, 5 s after. "
+            "Every shot says hits, t in film seconds and what one sound name. Cuts share the shot's seconds and sound; no single view over " + ("5 s. " if acts_on() else "3.5 s in the first minute, 5 s after. ") +
             "Each shot names the words it shows and the deed at its height; cut on the word that names the new thing. The words and their times come from the voice and no shot changes them.\n")
 
 
@@ -2407,8 +2421,8 @@ def tidy_clock(shots, rows, times, interval, n_start):
         if t1 - t0 <= .05: return shots
         s = _stretch(s, t0, t1); s["n"] = n_start + i
         over = [k + 1 for k, (a, b) in enumerate(times) if min(b, t1) - max(a, t0) > min(.35, .5 * (b - a))]
-        have = [x for x in s.get("lines") or [] if isinstance(x, int)]
-        if over and (not set(have) & set(over) or len(have) > 2): s["lines"] = over[:2]
+        have = [x for x in s.get("lines") or [] if isinstance(x, int)]; act = acts_on() and t1 - t0 <= ACT_MOST_S + .05      # an act may tell up to four lines: they are its own when it lies over them
+        if over and (not set(have) & set(over) or len(have) > 2 and not (act and have == over[:4])): s["lines"] = over[:4 if act else 2]
         out.append(s)
     return out
 
@@ -2445,7 +2459,7 @@ def _shots_clock(paper, sheets_list, clock, purse=None, ask=None, book=None, not
         def say_by(shots_list):
             return {s.get("n"): " ".join(str(rows[ln - 1].get("say") or "") for ln in s.get("lines") or [] if isinstance(ln, int) and 0 < ln <= len(rows)) for s in shots_list or [] if isinstance(s, dict)}
         def mend_known(shots_list, unknown=False):
-            fixed, mm = _mend_moments(shots_list, sheets_list); mends.extend(mm)
+            fixed, mm = _mend_moments(shots_list, sheets_list, ACT_MOST_S if acts_on() else MOMENT_MAX_S); mends.extend(mm)
             fixed, cm = _mend_cameras(fixed, by_time=True, include_unknown=unknown, say_by_n=say_by(fixed)); mends.extend(cm); return fixed
         for pi, part in enumerate(parts):
             idxs = [i for g in part for i in g["lines"]]
@@ -2658,6 +2672,63 @@ def nobody_vanishes(shots_list):
 
 
 SILENCE_S = 0.45      # from so long a silence on, the voice has stepped back for a deed
+def acts_on():
+    """The pictures really move (paintalive): then a shot is a whole act and no still picture that has to be changed every second and a half."""
+    from whatifs import paintalive as PA
+    return PA.on()
+
+
+def _later(layers, by):
+    """The same layers begun `by` seconds later in their shot: poses, flights, blows and forces keep their moment in the film."""
+    out = copy_layers(layers or [])
+    for l in out:
+        if not isinstance(l, dict): continue
+        if isinstance(l.get("poses"), list) or l.get("piece") == "hit":      # they stand from the start: only what has a moment is moved
+            if l.get("piece") == "hit": l["t0"] = round(float(l.get("t0") or 0) + by, 3)
+        for k in ("when", "go"):
+            if isinstance(l.get(k), list): l[k] = [round(x + by, 3) if isinstance(x, (int, float)) and not isinstance(x, bool) and (k == "go" or i) else x for i, x in enumerate(l[k])]
+        for k in ("t0", "t1"):
+            if l.get("piece") != "hit" and isinstance(l.get(k), (int, float)) and not isinstance(l[k], bool): l[k] = round(l[k] + by, 3)
+        if isinstance(l.get("change"), dict) and isinstance(l["change"].get("at"), (int, float)): l["change"] = dict(l["change"], at=round(l["change"]["at"] + by, 3))
+        if isinstance(l.get("hits"), list): l["hits"] = [dict(h, t=round(h["t"] + by, 3)) if isinstance(h, dict) and isinstance(h.get("t"), (int, float)) else h for h in l["hits"]]
+    return out
+
+
+def whole_acts(shots_list, sheets_list):
+    """The views of one shot in one place become one, and a short shot joins its neighbour in the same place with the same being, up to ACT_MOST_S: the picture in which most is done carries the whole deed, and the words of both are spoken over it. A jump to another place, and a held breath, stay cuts."""
+    _by, _kind, sheet_of = _field_maps(sheets_list)
+    layers = lambda v: [l for l in v.get("layers") or [] if isinstance(l, dict)]
+    def where(v):
+        f = next((l.get("place") or (l.get("change") or {}).get("from") for l in layers(v) if l.get("place") or isinstance(l.get("change"), dict)), None); return sheet_of.get(f) if isinstance(f, str) else None
+    def who(v): return {sheet_of.get(f) for l in layers(v) for f in ([l.get("alive"), l.get("face"), l.get("stride")] + list(l.get("poses") or [])) if isinstance(f, str) and sheet_of.get(f)}
+    def worth(v):
+        L = layers(v); body = sum(any(k in l for k in ("alive", "poses", "stride")) for l in L); deed = sum(any(k in l for k in ("poses", "stride", "carries", "force", "change")) or bool(l.get("to")) for l in L)
+        return (len(who(v)), deed, body, float(v.get("secs") or 0))      # who takes part, what is done, a body before a face
+    def one(views, secs):
+        best = max(views, key=worth); by = sum(float(v.get("secs") or 0) for v in views[:views.index(best)])
+        return {**{k: best[k] for k in ("camera", "size", "look_at") if best.get(k) is not None}, "layers": _later(best.get("layers"), by) if by > .05 else copy_layers(best.get("layers") or []), "secs": round(secs, 3)}
+    timed = lambda s: all(isinstance(s.get(k), (int, float)) for k in ("t0", "t1", "secs"))
+    out = []
+    for s in shots_list or []:
+        if not isinstance(s, dict) or not timed(s): return shots_list      # only the clock's shots know when they are
+        s = dict(s); cuts = [c for c in s.get("cuts") or [] if isinstance(c, dict)]
+        if len(cuts) > 1 and s["secs"] <= ACT_MOST_S and len({where(c) for c in cuts}) == 1 and where(cuts[0]):
+            for k in ("camera", "size", "look_at", "cuts"): s.pop(k, None)
+            s.update(one(cuts, s["secs"]))
+        out.append(s)
+    k = 0
+    while k + 1 < len(out):
+        a, b = out[k], out[k + 1]; both = b["t1"] - a["t0"]
+        joins = not a.get("cuts") and not b.get("cuts") and min(a["secs"], b["secs"]) < ACT_LEAST_S and both <= ACT_MOST_S + 1e-6 and where(a) and where(a) == where(b) and (who(a) & who(b) or not who(a) or not who(b)) and not a.get("safe") and not b.get("safe")
+        if not joins: k += 1; continue
+        view = one([a, b], both); c = {**a, **({x: b[x] for x in ("feel", "whose", "words") if b.get(x) is not None} if view["layers"] and worth(b) > worth(a) else {})}
+        for x in ("camera", "size", "look_at"): c.pop(x, None)
+        c.update(view); c["t1"] = b["t1"]; c["lines"] = list(dict.fromkeys([*(a.get("lines") or []), *(b.get("lines") or [])])); c["hits"] = [*(a.get("hits") or []), *(b.get("hits") or [])]
+        out[k:k + 2] = [c]
+    for i, s in enumerate(out): s["n"] = i + 1
+    return out
+
+
 def into_silence(shots_list, times):
     """RULES 74: the blow of a shot lands in the silence its line leaves for it: under a word no blow is ever large. times = [(t0, t1)] of the lines."""
     ends = [(b, times[i + 1][0]) for i, (_a, b) in enumerate(times[:-1]) if times[i + 1][0] - b >= SILENCE_S]
@@ -2692,6 +2763,7 @@ def shots(paper, sheets_list, purse=None, ask=None, book=None, clock=None, notes
         elif ask is not None and not callable(ask): purse, ask = ask, None
     if clock is not None:
         made = _from_acting(_shots_clock(paper, sheets_list, clock, purse, ask, book, notes, answers, only, stands), notes); T = _line_times(_paper_shots(paper), clock)
+        if acts_on() and only is None and stands is None: made = whole_acts(made, sheets_list)
         return into_silence(nobody_vanishes(made), [tuple(t[:2]) for t in (T.values() if isinstance(T, dict) else T)])
     rows = _paper_shots(paper); purse = _purse(purse); ask = ask or CW._door
     system = shots_system(sheets_list, notes) + DIR.planner_note(rows); prompt = "THE SCRIPT SHOTS\n" + json.dumps(rows) + "\nTHE SHEETS\n" + json.dumps(sheets_list or []) + _misfit_note()
@@ -2860,6 +2932,9 @@ def _face_seat(path, size, shift, alone, box=None):
 
 def order(sheet):
     """The exact order to the picture maker for one sheet: its layout in words, its fields by number, the look sentence, the light by side and colour, the ground, and the style line."""
+    if isinstance(sheet, dict) and sheet.get("flow"):      # a flowing film's sheets have an order of their own
+        from whatifs import flowplan as FP
+        return FP.order(sheet)
     sheet = sheet or {}; kind = str(sheet.get("kind") or ""); layout = layout_of(sheet); is_moment = _is_moment(sheet)
     ground = {"green": "plain flat green everywhere behind the subject: one single screen colour, pure #00FF00, like a studio green screen; no grass, no water, no painted ground, no shadow on it", "magenta": "plain flat magenta everywhere behind the subject: one single screen colour, pure #FF00FF, no shadow on it",
               "none": "no flat ground colour; every field is a full picture"}.get("green" if kind == "force" else (sheet.get("ground") or "green"), "plain flat green everywhere behind the subject: one single screen colour, pure #00FF00, like a studio green screen; no grass, no water, no painted ground, no shadow on it")
@@ -2874,6 +2949,11 @@ def order(sheet):
         head = f"One picture of four equal fields, two above, two below: {kind} of {sheet.get('of')} (layout grid)."
         spots = list(CORNERS)
     lines = [head, f"Look, the same in every field: {sheet.get('look')}", f"Light: {light}.", f"Ground: {ground}."]
+    from whatifs import tellkind as TK
+    if (said := TK.grown("pictures")) and (kind in ("figure", "faces", "move") or is_moment): lines += [x for x in (said, TK.people(sheet)) if x]
+    if sheet.get("grown") and (kind in ("figure", "faces", "move") or is_moment):
+        lines.append(TK.GROWN)
+    if sheet.get("film_light") and (is_moment or kind == "place"): lines.append(f"The light of this film: {sheet['film_light']}")
     if cause_on() and _expects_clean(sheet.get("expects")) is not None:
         lines.append("Expects, always on this being: " + "; ".join(_expects_clean(sheet.get("expects"))))
     if is_moment:
@@ -3433,8 +3513,8 @@ def _mend_cameras(shots, by_time=False, include_unknown=False, say_by_n=None, or
     return raw, msgs
 
 
-def _mend_moments(shots_list, sheets_list):
-    """For any view whose place is a moment field: strip figure, face, poses, stride and thing layers; if longer than MOMENT_MAX_S (1.8 s) and sharing a shot with another view, cap it at 1.8 s and give the excess to the neighbouring view (before, else after)."""
+def _mend_moments(shots_list, sheets_list, most=MOMENT_MAX_S):
+    """For any view whose place is a moment field: strip figure, face, poses, stride and thing layers; if longer than `most` (1.8 s; a whole act where the pictures really move) and sharing a shot with another view, cap it there and give the excess to the neighbouring view (before, else after)."""
     mfields = _moment_fields(sheets_list)
     if not mfields or not isinstance(shots_list, list): return shots_list, []
     out = json.loads(json.dumps(shots_list)); msgs = []
@@ -3453,13 +3533,13 @@ def _mend_moments(shots_list, sheets_list):
             for vi, v in enumerate(cuts):
                 if not _is_moment_view(v, mfields): continue
                 secs = v.get("secs")
-                if isinstance(secs, (int, float)) and not isinstance(secs, bool) and float(secs) > MOMENT_MAX_S + 1e-9:
-                    extra = round(float(secs) - MOMENT_MAX_S, 3)
+                if isinstance(secs, (int, float)) and not isinstance(secs, bool) and float(secs) > most + 1e-9:
+                    extra = round(float(secs) - most, 3)
                     nbr = next((cuts[j] for j in (vi - 1, vi + 1) if 0 <= j < len(cuts) and not _is_moment_view(cuts[j], mfields)), None)
                     if isinstance(nbr, dict) and isinstance(nbr.get("secs"), (int, float)) and not isinstance(nbr.get("secs"), bool):
-                        v["secs"] = MOMENT_MAX_S
+                        v["secs"] = most
                         nbr["secs"] = round(float(nbr["secs"]) + extra, 3)
-                        msgs.append(f"shot {s.get('n')}: cut {vi + 1} moment view capped at {MOMENT_MAX_S:g} s (+{extra:g} s to neighbour)")
+                        msgs.append(f"shot {s.get('n')}: cut {vi + 1} moment view capped at {most:g} s (+{extra:g} s to neighbour)")
             s["layers"] = copy_layers(cuts[0]["layers"])
             if cuts[0].get("camera"): s["camera"] = cuts[0]["camera"]
     return out, msgs

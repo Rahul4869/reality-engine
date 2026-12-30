@@ -38,6 +38,7 @@ def _is_moment(sheet):
 
 def style_picture(sheet):
     """Our own style picture for this sheet (people.jpg, or place.jpg for a place), or None while it is not there or its cell is off."""
+    if isinstance(sheet, dict) and sheet.get("flow"): return None      # a flowing film's look is its own: its words and the sheet of its people carry it
     try:
         if not S("PAINT_STYLE_PICTURE_ON", bool): return None
     except Exception: return None
@@ -86,6 +87,12 @@ def _small(path, folder):
         return path
 
 
+def great_kept_inr():
+    """What a finer sheet leaves alone: one great moment that really moves (paintalive.great) is worth more to a viewer than one finer figure."""
+    from whatifs import paintalive as PA
+    return PA.great_inr() if PA.great_most() else 0.0
+
+
 def _fine_fits(p, inr, cover):
     """Does one finer picture fit under the film's own stop, with everything still to come: for a thumbnail the steps after the check with the door's look at its most; for a sheet everything from the
     sheets on (comicfilm._painter_rest, what may never fall at its most), the sheets not yet bought counted plain with one in five again, and two finer thumbnails kept free."""
@@ -95,7 +102,7 @@ def _fine_fits(p, inr, cover):
     if not isinstance(p.get("sheets_left"), int): return False
     from whatifs import costguard as CG
     planned = next((float(x["inr"]) for x in CG.paid_steps("long", seconds=sec, pictures=CF.pictures_most(p), half=CF.half_picture_on(p)) if x["key"] == "painted_sheets"), 0.0)
-    rest = CF._painter_rest(p, sec, gate=True) - planned + 1.2 * p["sheets_left"] * (sheet_inr() * g + STR.look_inr()) + STR.look_inr() + FINE_COVERS * max(0.0, inr - CF.picture_inr() * g)
+    rest = CF._painter_rest(p, sec, gate=True) - planned + 1.2 * p["sheets_left"] * (sheet_inr() * g + STR.look_inr()) + STR.look_inr() + FINE_COVERS * max(0.0, inr - CF.picture_inr() * g) + great_kept_inr()
     return CF._had(p["id"]) + inr + rest <= CF.stop(p, "pictures") + 1e-9
 
 
@@ -222,6 +229,7 @@ def _moment_refs(folder, sheet, refs=(), ep=""):
                 given.append(("", item))
         if given:
             return given[:3]
+    if isinstance(sheet, dict) and sheet.get("flow"): return []
     out, sid = [], _sid(sheet)
     beings = [str(b).strip() for b in (sheet.get("beings") or []) if isinstance(b, str) and str(b).strip()][:3]
     for b in beings:
@@ -332,7 +340,7 @@ def buy_sheet(fid, sheet, wd=None, buy=None, pays=None, force=False, refs=(), pa
         for idx, (nm, _fp) in enumerate(mrefs):
             which = words[idx] if style and idx < len(words) else ("first", "second", "third")[idx]
             notes.append(f"The {which} attached picture is {nm}: exactly this face, hair and clothes." if nm else f"The {which} attached picture is a being of this moment: exactly this face, hair and clothes.")
-        if notes:
+        if notes and not sheet.get("flow"):      # a flowing sheet's order says itself who stands where in the attached pictures
             text = f"{text} {' '.join(notes)}"
         if style:
             refs_list = [style] + refs_list; text = f"{STYLE_SENTENCE}\n{text}"
@@ -343,7 +351,7 @@ def buy_sheet(fid, sheet, wd=None, buy=None, pays=None, force=False, refs=(), pa
             text = f"{text} Use the {'SECOND attached' if style else 'reference'} picture: {REF_SENTENCE}."
         if style:
             refs_list = [style] + refs_list; text = f"{STYLE_SENTENCE}\n{text}"
-    if buy is None and not ordered and (str(sheet.get("kind") or "") in FIGURE_KINDS or _is_moment(sheet)) and fine(p_obj, slot, f"paint-{sid}", text, dest, refs_list):
+    if buy is None and not ordered and (str(sheet.get("kind") or "") in FIGURE_KINDS or _is_moment(sheet)) and not sheet.get("flow") and fine(p_obj, slot, f"paint-{sid}", text, dest, refs_list):
         try: SK._keep(name, dest)
         except Exception: pass
         return dest
@@ -776,7 +784,7 @@ def cut(pic, sheet=None, out_dir=None, fid="", last=False):
     if kind in FIGURE_KINDS:
         do = [bool(heights) and max(heights) < FIG_MIN] * len(staged)
     else:
-        do = [wide < WIDE_MIN for wide in widths]      # the width as the painter gave it: the 8 pixels cut away make no field count as small
+        do = [wide < WIDE_MIN and sheet.get("flow") != "tall" for wide in widths]      # the width as the painter gave it: the 8 pixels cut away make no field count as small
     is_move = kind == "move" or layout == "six"
     line = None
     if is_move:
@@ -1080,6 +1088,11 @@ def _points_sheet(field_files, sheet, look, episode):
     if always:      # RULES 60: each picture is held against what this being always has, in the same look
         prompt += (" This being always has: " + "; ".join(f"{i + 1}) {x}" for i, x in enumerate(always)) + '. Also answer "lacks": one list for each picture, in order, with the numbers of those that are plainly WRONG in it '
                    "(hair on a bald head, another coat, a beard that is gone); what the pose, the turn or the edge only hides is not wrong; an empty list where all is right.")
+    grown = isinstance(sheet.get("grown"), list)
+    from whatifs import tellkind as TK
+    if TK.one(): prompt += " " + TK.one(be=True) + ' Also answer "kids": true or false: would somebody of 25 think this figure is made for children (a stubby body, big baby eyes, cute)?' + (TK.wanted(sheet, False) if kind in ("figure", "faces") else "")
+    if grown:
+        prompt += TK.eye(sheet["grown"], each=False)
     try:
         images = _images(field_files)
     except OSError:
@@ -1088,6 +1101,8 @@ def _points_sheet(field_files, sheet, look, episode):
     if not isinstance(ans, dict):
         return [{} for _ in field_files], None, None
     same = ans.get("same") if isinstance(ans.get("same"), bool) else None
+    if grown: sheet["_child"] = ans.get("child")
+    sheet["_kids"] = ans.get("kids") is True and bool(TK.one()); sheet["_plain"] = ans.get("wanted") is False and bool(TK.people(sheet))
     called = None
     for k in ("called", "call"):
         v = ans.get(k)
@@ -1106,16 +1121,19 @@ def _points_sheet(field_files, sheet, look, episode):
 def _marks(sheet):
     """How each being of a moment looks and what each picture is meant to show, as the sheet's own order says it (RULES 66)."""
     looks = sheet.get("looks") if isinstance(sheet.get("looks"), dict) else {}
-    who = [f"{k}: {str(v).strip()[:420]}" for k, v in looks.items() if str(v).strip()][:3]
+    who = [f"{k}: {str(v).strip()[:420]}" for k, v in looks.items() if str(v).strip()][:4 if sheet.get("flow") else 3]
     what = [f"{i + 1}) {str(f.get('text') or f.get('name') or '').strip()[:170]}" for i, f in enumerate(x for x in sheet.get("fields") or [] if isinstance(x, dict))]
     return who, what
 
 
 def _check_moment(field_files, sheet, look, episode):
     """ONE vision ask on a bought moment sheet's cut fields: asks that the named beings are in their fields, with whole faces and five fingers (not nobody in it). Returns (ok, fault); ok None = the look could not say."""
-    beings = [str(b).strip() for b in (sheet.get("beings") or []) if isinstance(b, str) and str(b).strip()][:3]
+    beings = [str(b).strip() for b in (sheet.get("beings") or []) if isinstance(b, str) and str(b).strip()][:8 if sheet.get("flow") else 3]
     who = ", ".join(beings) if beings else "the named beings"
     n = len(field_files); marks, meant = _marks(sheet) if on() else ([], [])
+    from whatifs import tellkind as TK
+    grown = TK.eye(sheet["grown"]) if isinstance(sheet.get("grown"), list) else ""; cast = sheet.get("flow") == "cast"
+    kids = (" " + TK.one(be=True) + ' Also answer "kids": one true or false for each picture, in order: would somebody of 25 think this is made for children (a stubby body, big baby eyes, cute, candy colours)?') if TK.one() else ""
     prompt = (f"MOMENT SHEET CHECK. The {n} pictures are the fields of one painted moment sheet, in order. "
               f"The beings ARE painted in the place (do not ask that nobody is in it). "
               f"Check each field: are the named beings ({who}) present in their fields, with whole faces and five fingers on visible hands? "
@@ -1123,7 +1141,7 @@ def _check_moment(field_files, sheet, look, episode):
               "each as [x, y] in parts of 1 from the left and the top. "
               + (("How they look: " + " | ".join(marks) + ". ") if marks else "") + (("What each picture is meant to show (a being it does not speak of need not be in it): " + " ".join(meant) + ". ") if meant else "") +
               "Say in wrong, one true or false for each picture, whether that picture cannot be used: whoever it is about is missing, a face or a hand in it is plainly broken, or a viewer would take a being in it for somebody else (a small difference of hair or cloth is not that). "
-              'Answer with JSON only: {"ok": true or false, "fault": "short plain reason when false, else empty", "faces": [[[x, y]] or [[x, y], [x, y]], one entry for each picture], "wrong": [true or false, one for each picture]}.')
+              'Answer with JSON only: {"ok": true or false, "fault": "short plain reason when false, else empty", "faces": [[[x, y]] or [[x, y], [x, y]], one entry for each picture], "wrong": [true or false, one for each picture]}.' + kids + (TK.wanted(sheet) if cast else "") + grown)
     try:
         images = _images(field_files)
     except OSError:
@@ -1137,7 +1155,16 @@ def _check_moment(field_files, sheet, look, episode):
         if both[0]: f["face"] = both[0]
         if both[0] and len(both) > 1 and both[1]: f["face2"] = both[1]
     bad = ans.get("wrong") if on() and isinstance(ans.get("wrong"), list) and len(ans["wrong"]) == n else []
-    if bad and any(x is True for x in bad) and sum(x is not True for x in bad) >= 2:      # RULES 66: the wrong pictures go, the right ones stay: no second sheet is bought for one being drawn wrong
+    if kids and isinstance(ans.get("kids"), list) and len(ans["kids"]) == n and any(x is True for x in ans["kids"]):      # his eye: such a picture goes like a wrong one, never in silence
+        bad = [x is True or (bool(bad) and bad[i] is True) for i, x in enumerate(ans["kids"])]; ans["ok"] = False; ans["fault"] = "; ".join(x for x in (str(ans.get("fault") or "").strip(), TK.KIDS_FAULT) if x)
+    if cast and isinstance(ans.get("wanted"), list) and any(x is False for x in ans["wanted"]) and TK.people(sheet): sheet["_plain"] = True
+    if grown:      # a lover who could be a child is never used: that picture goes, or the whole sheet; an eye that did not say it has not looked
+        young = ans.get("child")
+        if not (isinstance(young, list) and len(young) == n and all(isinstance(x, bool) for x in young)): return None, TK.NOT_LOOKED
+        if any(young):
+            if sheet.get("flow") == "cast" or sum(not (y or (bad and b is True)) for y, b in zip(young, bad or young)) < 2: return False, TK.CHILD_FAULT
+            sheet["_wrong"] = [i for i, y in enumerate(young) if y or (bad and bad[i] is True)]; return True, TK.CHILD_FAULT
+    if bad and any(x is True for x in bad) and sum(x is not True for x in bad) >= 2 and sheet.get("flow") != "cast":      # RULES 66: the wrong pictures go, the right ones stay: no second sheet is bought for one being drawn wrong
         sheet["_wrong"] = [i for i, x in enumerate(bad) if x is True]; return True, str(ans.get("fault") or "").strip()
     if ans["ok"]:
         return True, ""
@@ -1285,6 +1312,17 @@ def sheet_ready(fid, sheet, wd=None, buy=None, pays=None, look=None, vision=None
                     log(f"painted sheet {sid}: {len(bad)} of its pictures are left out, the being is not itself there ({what[:160]})", "WARN", ep)
                 elif attempt == 0: fault = f"in most of the {expected} fields this being is not itself ({what[:200]})."
                 else: log(f"painted sheet {sid}: the being is not itself in most of its pictures ({what[:160]}): the second painting is kept, a note", "WARN", ep)
+            from whatifs import tellkind as TK
+            for mark, what in (("_kids", TK.KIDS_FAULT), ("_plain", TK.PLAIN_FAULT)):      # his eye: once more with the fault named, then a note
+                if not sheet.pop(mark, False): continue
+                if attempt == 0: fault = fault or what + "."
+                else: log(f"painted sheet {sid}: {what}: the second painting is kept, a note", "WARN", ep)
+            if isinstance(sheet.get("grown"), list) and (young := sheet.pop("_child", None)) is not False:      # love is between grown-ups: no second try, no note and no first painting lets a child through
+                from whatifs import tellkind as TK
+                named = None
+                if young is not True:
+                    last.update(points=None, same=None); fault = TK.NOT_LOOKED; break
+                fault = TK.CHILD_FAULT + "."
             if fault:
                 last.update(points=points_list, same=same)
                 from whatifs import firsttry as FT
@@ -1308,11 +1346,18 @@ def sheet_ready(fid, sheet, wd=None, buy=None, pays=None, look=None, vision=None
             if pays is None or _pays(fid, float(STR.look_inr()), pays):
                 ok_m, fault_m = _check_moment([f["file"] for f in last["fields"]], sheet, look, ep)
             gone_i = sheet.pop("_wrong", None) or []
+            if sheet.pop("_plain", False):
+                from whatifs import tellkind as TK
+                if ok_m and attempt == 0: ok_m, fault_m = False, TK.PLAIN_FAULT
+                elif ok_m: log(f"painted sheet {sid}: {TK.PLAIN_FAULT}: the second painting is kept, a note", "WARN", ep)
             if ok_m and gone_i:
                 gone = {str(last["fields"][i].get("name")) for i in gone_i if i < len(last["fields"])}
                 last["fields"] = [f for i, f in enumerate(last["fields"]) if i not in gone_i]
                 if isinstance(sheet.get("fields"), list): sheet["fields"][:] = [f for f in sheet["fields"] if not (isinstance(f, dict) and str(f.get("name")) in gone)]
                 log(f"painted sheet {sid}: {len(gone_i)} of its moments are left out ({', '.join(sorted(gone))}: {fault_m[:160]})", "WARN", ep)
+            if ok_m is None and isinstance(sheet.get("grown"), list):
+                from whatifs import tellkind as TK
+                fault = TK.NOT_LOOKED; last.update(points=None, same=False); break
             if ok_m is None:
                 log(f"painted sheet {sid}: its beings were NOT CHECKED ({fault_m}): the bought sheet is kept", "WARN", ep)
             elif not ok_m:
@@ -1331,7 +1376,8 @@ def sheet_ready(fid, sheet, wd=None, buy=None, pays=None, look=None, vision=None
                         defer_retry.append((sheet, retry_trial, 1, fault))
                         return None
                     continue
-                break
+                if sheet.get("flow") != "cast" or isinstance(sheet.get("grown"), list) and "taken for a child" in fault: break
+                log(f"painted sheet {sid}: the second picture of the people is taken as it is, a note: {fault[:160]}", "WARN", ep)      # every other sheet needs it: it never costs the film its look
         from whatifs import skins as SK
         used = []
         for f in last["fields"]:

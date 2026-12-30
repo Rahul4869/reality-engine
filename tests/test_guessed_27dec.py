@@ -112,7 +112,7 @@ def test_the_money_tells_the_guess_step_right(setting):
 def test_the_law_says_the_ending_is_tried_and_fails_and_keeps_its_marks():
     law = CW.law(); lines = ("The ending the viewer expects is tried in full and fails.",
                              "No riddle, hidden word, wise line, keepsake, letter, portrait, locket or last words is the climax: the biggest danger is.",
-                             "One rule a child can repeat; a second rule is shown happening, never explained.")
+                             "One rule anybody can repeat; a second rule is shown happening, never explained.")
     assert sum(len(x) for x in lines) + 2 <= 500
     for line in lines:
         assert line in law and not line[0].isdigit() and not line.startswith("- ")
