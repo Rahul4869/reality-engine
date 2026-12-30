@@ -1,6 +1,6 @@
 """The learning loop (D10 with every department): every claim the organisation acts on is filed with its day before its numbers exist, heard once on that day by code, and only a verdict moves a rule, a Palace item or the plan. See docs/CURRENT/SYSTEM.md."""
 import hashlib, json, os, re, datetime as dt
-from whatifs.core import S, store, iso, now_utc, parse_iso, log, scrub
+from whatifs.core import S, fit_json, store, iso, now_utc, parse_iso, log, scrub
 from whatifs.org import memos as MEM, registry as REG
 
 TAB = "Docket"
@@ -99,7 +99,7 @@ def daily(st=None, now=None):
     from whatifs.org import craftbook as CARDS                          # F-309 step 1 point 6: the cards are seeded (and, in section 2, replayed) before the check reads the tab
     st = st or store(); now = now or now_utc()
     out = {}; err = None
-    for name, fn in (("cards", CARDS.daily), ("arms", file_arms), ("council", file_council), ("seed", file_seed), ("windows", windows), ("early", early)):      # RUL-MU2fix 14: one bad step never stops the others
+    for name, fn in (("cards", CARDS.daily), ("arms", file_arms), ("council", file_council), ("seed", file_seed), ("long_curves", long_curves), ("windows", windows), ("early", early)):      # RUL-MU2fix 14: one bad step never stops the others
         try:
             r = fn(st, now)
             if name in ("windows", "early", "cards"): out[name] = r
@@ -225,6 +225,7 @@ def windows(st=None, now=None):
     titles.update({e.get("episode_id"): e.get("title") for e in st.rows("Episodes") if e.get("title")})
     owed = _owed(st, now); X = S("PERF_OUTLIER_X", float); written, waiting, digests = [], 0, 0
     pulled = {str(a.get("yt_id") or "") for a in st.rows("Analytics")}        # RULINGS_U2m 3 / U3e 7: learn has read these videos once (a "no data" row counts: read, not readable)
+    pulled |= _long_read(st)                                                   # 26 Dec: a long film's curve is read by long_curves, not by learn
     for kind in sorted({str(o[0].get("kind") or "") for o in owed}):
         digest = {name: [] for name, _, _ in MARKS}
         for v, name, days, processed, key in [o for o in owed if str(o[0].get("kind") or "") == kind]:
@@ -763,6 +764,86 @@ def _short_teach(v, days, st, now):
     return teach({"episode_id": key, "yt_id": y}, a.get("curve"), {"duration_sec": dur, "line_map": lm}, st, now)
 
 
+# ------------------------------------------------------------------ 26 Dec: where viewers left a long film
+LONG_CURVE_DAYS = (3, 7)
+
+
+def _left(curve, dur, lm):
+    """Where most viewers left, past the opening's fall and before the end screen (as teach): {"s", "lost" (of 100 who began), "line"}; with no line map the second alone. None = a thin curve."""
+    if not curve or len(curve) < 50 or dur <= 0: return None
+    pts = sorted((float(a), float(b)) for a, b in curve); lead = 30.0 if dur >= 120 else S("TEACH_SHORT_LEAD_S", float); end = dur * 0.95
+    def at(sec):
+        x = sec / dur; k = next((i for i, p in enumerate(pts) if p[0] >= x), len(pts) - 1)
+        (a, b), (c, d) = pts[max(0, k - 1)], pts[k]
+        return b + (d - b) * min(1.0, max(0.0, (x - a) / (c - a))) if c > a else d
+    spans = [(float(l[0]), float(l[1]), str(l[5] if len(l) > 5 else "")) for l in lm if isinstance(l, list) and len(l) >= 5]
+    spans = spans or [(pts[i][0] * dur, pts[i + 1][0] * dur, "") for i in range(len(pts) - 1)]
+    all_spans = spans; spans = [x for x in spans if x[0] >= lead and x[1] <= end]
+    if not spans: return None
+    a, b, text = max(spans, key=lambda x: at(x[0]) - at(x[1]))
+    got = {"s": round(a), "lost": round(100 * (at(a) - at(b)), 1), "line": text}
+    if dur > 30:      # JOB K15: the same pull also keeps the door figures (still at 0:30, the worst fall in any 15 s and its line) for longcold, no new request
+        got["ret30"] = round(100 * at(30.0), 1)
+        s15, d15 = max(((x * dur, 100 * (at(x * dur) - at(x * dur + 15))) for x, _v in pts if x * dur <= dur - 15), key=lambda x: x[1], default=(0, 0.0))
+        got.update(s15=round(s15), drop15=round(d15, 1), line15=next((t for s0, _e0, t in all_spans if s0 <= s15), ""))
+    return got
+
+
+def long_curves(st=None, now=None):
+    """The watching curve of every long film, pulled on its day 3 and its day 7 once YouTube has processed them (manage._analytics, HEAD's own request) and kept on its row (column stranger,
+    "curve"); the day 7 curve is also taught against the row's line map, as a Short's is. Under lifetime.share_ok views no line is named. Returns the readings kept."""
+    from whatifs import brain as BR, leavelook as LK, lifetime as LIFE, longlearn as LL, manage as MG, publicdoor as DOOR
+    st = st or store(); now = now or now_utc(); mine = LL.films(); n = 0
+    for key, y, pub, kind in (LIFE._public() if mine else []):
+        key = str(key); t = parse_iso(pub)
+        if kind != "long" or key.startswith(DOOR.SAMPLE) or key not in mine or not t or LIFE.old(t): continue
+        age = (now - t).total_seconds() / 86400
+        for days in LONG_CURVE_DAYS:
+            if not days + BR.LATENCY_DAYS <= age < days + BR.LATENCY_DAYS + OWED_DAYS: continue
+            row = LL.films()[key]; rec = LK._rec(row)
+            if str(days) in (rec.get("curve") or {}): continue
+            try:
+                dur = _num(row.get("sec"), 0.0)
+                a = (MG._analytics(y, t, dur, end=t + dt.timedelta(days=days)) if dur > 0 else None) or {}
+                if a.get("views") is None: continue                                 # not processed yet: asked again at the next pass
+                try: lm = json.loads(row.get("line_map") or "[]")
+                except (TypeError, ValueError): lm = []
+                lm = lm if isinstance(lm, list) else []
+                if not LIFE.share_ok(a["views"]):
+                    got = {"few": int(a["views"])}
+                    agg = _left(a.get("curve"), dur, lm)      # aggregates only (no line named) beside the few views, for the long films' cold start
+                    if agg: got.update({k: agg[k] for k in ("ret30", "drop15", "s15") if k in agg})
+                else: got = _left(a.get("curve"), dur, lm)
+                if not got: log(f"long film {key} not taught: its curve was not pulled", "WARN"); continue
+                rec.setdefault("curve", {})[str(days)] = dict(got, at=iso(now))
+                st.update("Specials", "id", key, {"stranger": json.dumps(rec, separators=(",", ":"), ensure_ascii=True)}); n += 1
+                if days == LONG_CURVE_DAYS[-1] and lm and "few" not in got: teach({"episode_id": key, "yt_id": y}, a.get("curve"), {"duration_sec": dur, "line_map": lm}, st, now)
+                if days == LONG_CURVE_DAYS[-1] and "few" not in got:
+                    try:
+                        from whatifs import lessons as LS, marketeye as ME
+                        LS.teach_ours(key, a.get("curve"), dur, views=a.get("views"), now=now, st=st)
+                        LS.review_trials(now=now, st=st)
+                        ME.review_trials(now=now)
+                    except Exception as lx: log(f"long film {key}: lesson book update failed: {scrub(lx)[:100]}", "WARN")
+            except Exception as x: log(f"long film {key}: where its viewers left was not read: {scrub(x)[:120]}", "WARN")
+    return n
+
+
+def _long_read(st):
+    """The YouTube ids of the long films whose day 7 curve is read."""
+    from whatifs import leavelook as LK
+    return {str(r.get("yt_id")) for r in st.rows("Specials") if r.get("kind") == "setfilm" and str(LONG_CURVE_DAYS[-1]) in (LK._rec(r).get("curve") or {})}
+
+
+def _long_left(yt, st):
+    """A long film with no marked line: the second most viewers left at, in words; "" = no reading."""
+    from whatifs import longlearn as LL
+    row = next((r for r in st.rows("Specials") if str(r.get("yt_id")) == str(yt) and r.get("kind") == "setfilm"), None)
+    c = LL.curve_of(row) if row else {}
+    if "few" in c: return f"too few views ({c['few']}) to say where viewers leave"
+    return f"most viewers left at {LL.mmss(c['s'])} ({c['lost']:g} of 100); no line of the script is tied to it" if "s" in c else ""
+
+
 # ------------------------------------------------------------------ step 12: the traffic-source ledger (miss 311)
 TRAFFIC_TAB = "Traffic"
 SOURCES = {"SHORTS": "the Shorts feed", "YT_SEARCH": "search", "RELATED_VIDEO": "suggested beside other videos", "SUBSCRIBER": "home and subscriptions",
@@ -971,7 +1052,7 @@ def teach_lines(yt, st=None):
     """The 7 d memo's `changes` from the video's Line_Marks: at most three lost and two held, each with its seconds, its picture and its words.
     No marks = the watching curve was not readable (said, never guessed)."""
     st = st or store(); rs = [r for r in st.rows(MARK_TAB) if str(r.get("yt_id")) == str(yt)]
-    if not rs: return ["the watching curve was not readable"]
+    if not rs: return [_long_left(yt, st) or "the watching curve was not readable"]
     def mmss(x): x = int(_num(x, 0.0)); return f"{x // 60}:{x % 60:02d}"
     def pic(r): return SHOT_WORDS.get(str(r.get("shot") or ""), str(r.get("shot") or "") or "no picture named")
     lost = sorted([r for r in rs if r.get("mark") == "lost"], key=lambda r: -_num(r.get("x"), 0.0))[:3]
@@ -1651,7 +1732,7 @@ def results_refresh(st=None, now=None):
     rows = st.rows(DIGEST_TAB)
     if rows and str(rows[-1].get("hash") or "") == h: return text
     st.append(DIGEST_TAB, [{"ts": iso(now), "text": text, "hash": h, "measured": data["measured"], "videos": len(data["videos"]),
-                            "json": json.dumps(data, ensure_ascii=False, default=str)[:45000]}])
+                            "json": fit_json(data, 45000, ("read", "videos", "best", "worst", "measured"))}])
     return text
 
 

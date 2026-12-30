@@ -180,7 +180,7 @@ def _act_a(r, p, eps, st, now=None):
     <note>" and nothing else is done. OK - or Part 2 already reads public (`go_public` never a second time): `publish.seen_public`; a row not yet LIVE
     gets status "SCHEDULED" and `slot_et` = this minute (its calendar slot kept in `notes`: "calendar slot <iso>"), `public_at` untouched (the gate
     is its one writer), `hd_gate` = the note when empty; its OPEN review card (`review|<id>`) is closed "released early"."""
-    from whatifs import publish as PUB, contract as CON, hdgate as HG
+    from whatifs import publish as PUB, contract as CON, hdgate as HG, release as REL
     now = now or now_utc(); held = str(p.get("held") or ""); e2 = eps.get(held) or {}; vid = str(e2.get("yt_id") or "")
     if not held: return "not made: no held Part 2 - nothing to release"
     if not vid: return "pending: Part 2 has no yt_id"
@@ -193,7 +193,7 @@ def _act_a(r, p, eps, st, now=None):
             return f"pending: {why}"
         if not got: return "pending: Part 2 was not read"
         if not HG.ready(got) and (_since(r, now) is None or _since(r, now) < S("HD_LONG_CAP_MIN", int) * 60): return "pending: YouTube has not processed Part 2 in HD yet"
-        if w is None: HG.enter(vid, "long", now)
+        if w is None: HG.enter(vid, "long", now, ai=REL.ai_answer({"kind": "long"}))
         ok, note = HG.go_public(vid, now, "appetite")
         if not ok: return "pending: Part 2 was not read at the door" if note == "not read" else f"refused: {note}"
     PUB.seen_public(vid, now)

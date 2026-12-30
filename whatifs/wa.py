@@ -1,10 +1,59 @@
 """The WhatsApp control room: interactive buttons inside the 24-hour window, the approved template outside it, and inbound owner messages. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
-import json, os, re
+import json, os, re, tempfile, uuid
+from whatifs import meta_keys as MK
 from whatifs.core import S, log, store, iso, now_utc, parse_iso, env, set_setting, scrub, FAKE, _plain      # v12 B-OWNER: _plain lives in core (one definition)
 
 def configured():
     return bool(S("WA_ON", bool) and env("WA_TOKEN") and env("WA_PHONE_ID") and env("OWNER_WA"))
+
+def answers_on():
+    """27 Dec 2026: are answers from WhatsApp obeyed? TRUE as shipped; FALSE once he tapped stop (his phone is lost) - messages are then still read and kept, but never obeyed, by any word or tap."""
+    return S("WA_ANSWERS_ON", bool)
+
+def phone_row():
+    """The one standing card whose tap stops WhatsApp answers (kind phone_lost): sent by the digest mail, answered by the mail link or the dashboard. None while answers are stopped (then only his dashboard tap turns them back on)."""
+    if not answers_on(): return None
+    from whatifs import notify as NT
+    register()
+    aid = NT.send("phone_lost", "If your phone is lost, stop WhatsApp answers here or on your dashboard: messages from WhatsApp are then read but not obeyed, whatever they say or tap, and only a tap on your dashboard after its PIN turns them back on.",
+                  [("My phone is lost: stop WhatsApp", "WALOST")], tier="week", default="WhatsApp answers stay on", dedupe_key="phone_lost|stop")
+    return next((r for r in store().rows("Owner_Actions") if r.get("id") == aid), None)
+
+def stop_answers():
+    """His tap, from the dashboard or the mail link: WhatsApp answers stop at once. Said by mail (no card of its own: the screens=False road of notify.mail). True when this tap stopped them."""
+    if not answers_on(): return False
+    set_setting("WA_ANSWERS_ON", "FALSE")
+    try:
+        from whatifs import notify as NT
+        NT.close_key("phone_lost|stop", "WhatsApp answers are stopped")
+        NT.mail("phone_lost", "WhatsApp answers stopped",
+                "<p>Your WhatsApp answers are stopped: messages from WhatsApp are read but not obeyed, whatever they say or tap. Messages out still go, without buttons that decide anything. "
+                "To turn answers back on, tap your dashboard after its PIN.</p>", screens=False)
+    except Exception as e: log(f"the stop of WhatsApp answers was written but its mail was not sent: {scrub(e)[:120]}", "WARN")
+    log("WhatsApp answers stopped: his phone may be lost - messages are read but not obeyed until his dashboard tap")
+    return True
+
+def start_answers():
+    """Only his dashboard tap (after its PIN, the road handle_action takes) calls this: answers on again, said by mail, the standing stop card back. True when this tap turned them on."""
+    if answers_on(): return False
+    set_setting("WA_ANSWERS_ON", "TRUE")
+    try:
+        from whatifs import notify as NT
+        NT.mail("phone_lost", "WhatsApp answers are on again",
+                "<p>Your WhatsApp answers are on again: taps and words from WhatsApp act as before. The stop tap is on your dashboard's Controls and in your regular mail.</p>", screens=False)
+    except Exception as e: log(f"WhatsApp answers are on but their mail was not sent: {scrub(e)[:120]}", "WARN")
+    phone_row()
+    return True
+
+def _phone_lost_answer(row, choice):
+    """The stop card's answer, by the mail link or any screen: WALOST stops WhatsApp answers; nothing else turns them on - a WABACK here is refused, only his dashboard tap after its PIN resumes them."""
+    from whatifs import notify as NT
+    c = str(choice or "").strip().upper()
+    if c == "WALOST":
+        stop_answers(); return "WhatsApp answers are stopped: messages are read but not obeyed until you tap your dashboard after its PIN"
+    if c == "WABACK": return NT.UNDONE + "WhatsApp answers come back on only with a tap on your dashboard, after its PIN"
+    return "recorded"
 
 def in_window(now=None):
     t = parse_iso(S("WA_LAST_INBOUND_AT")); now = now or now_utc()
@@ -12,14 +61,22 @@ def in_window(now=None):
 
 def _on(): return S("TWO_SCREENS_ON", bool)
 
-def _post(body, kind="reply", now=None):
+def _post(body, kind="reply", now=None, queue=True):
     """POST one message. Returns the WhatsApp message id or ''.
     v12 B-OWNER (switch TWO_SCREENS_ON): THE 24-HOUR WINDOW AT THE WIRE - outside the window nothing but a template is posted (Meta refuses free
     text there, error 131047, and the stand-in refuses it too): a WA_Outbox row "refused_window" is written and '' returned. A message that went is
     billed (`_bill`). `kind` is the push kind (morning, needs, alarm) or "reply"; the older senders call `_post(body)`."""
+    if MK.dead(MK.WA, now):
+        if queue: _wait_message(body, kind, now)
+        return ""
     if _on() and body.get("type") != "template" and not in_window(now):
         _outbox("", "", kind, "refused_window"); log(f"WhatsApp: a {kind} message outside the 24-hour window was not sent (only the template may go there)", "WARN"); return ""
-    wamid = _wire(body)
+    try:
+        wamid = _wire(body)
+    except MK.Rejected:
+        MK.mark_dead(MK.WA)
+        if queue: _wait_message(body, kind, now)
+        return ""
     if wamid and _on(): _bill(body, kind)
     elif _on() and body.get("type") == "template":                    # U3Q-319 (R1-109, CR-4-2): Meta refused the one template - said on the dashboard (dash._health)
         _outbox("", "", kind, "refused_template"); log(f"WhatsApp: Meta refused the template ({kind}) - outside the 24-hour window WhatsApp is silent; the e-mail and the dashboard carry every alarm", "WARN")
@@ -29,7 +86,7 @@ def _post(body, kind="reply", now=None):
 
 def _wire(body):
     """The wire itself: one POST to Meta (the stand-in answers in fake mode). Returns the message id or ''."""
-    return wire_raw(S('WA_GRAPH_VERSION'), body)
+    return wire_raw(S('WA_GRAPH_VERSION'), body, check_key=True)
 
 WA_LIMITS = {"buttons": 3, "button_title": 20, "rows": 10, "row_title": 24, "row_desc": 72, "interactive_body": 1024}      # JOB 24 part C: WhatsApp's limits as
                                                                                                                        # this file records them (send_buttons, send_list, LIST_DESC, line 501)
@@ -55,7 +112,7 @@ def _wa_refusal(body):
                     return "(#132018) a template parameter holds a new line, a tab or more than 4 consecutive spaces"
     return ""
 
-def wire_raw(version, body):
+def wire_raw(version, body, check_key=False):
     """v12 DRIFT S8 step 23: the wire with its Graph version passed in - it reads no Setting, so the alarm that must not need Google
     (notify.out_of_band) posts through it while the Sheet is gone. Returns the message id or ''."""
     if FAKE:
@@ -65,6 +122,10 @@ def wire_raw(version, body):
     import requests
     url = f"https://graph.facebook.com/{version}/{env('WA_PHONE_ID')}/messages"
     r = requests.post(url, headers={"Authorization": f"Bearer {env('WA_TOKEN')}"}, json={"messaging_product": "whatsapp", "to": env("OWNER_WA"), **body}, timeout=30)
+    if check_key and r.status_code >= 300:
+        try: reply = r.json()
+        except ValueError: reply = {}
+        MK.check_reply(reply)
     if r.status_code >= 300: log(f"WhatsApp send failed {r.status_code}: {meta_why(r)}", "WARN"); return ""
     try: return r.json()["messages"][0]["id"]
     except Exception: return ""
@@ -119,7 +180,9 @@ def send_text(text, kind=None, now=None):
 def send_buttons(text, buttons, kind=None, now=None):
     """Up to 3 reply buttons [(title, id)]; titles are cut to 20 characters (WhatsApp limit). More than three choices go out as a list (`send_list`,
     "Choose"; RUL-U1h 1) of at most ten rows: up to ten choices all reach WhatsApp; past the tenth they are dropped there (send_list keeps
-    rows[:10]). The masters card stays within ten (tests/test_v12_f318.py::test_the_masters_card_never_outgrows_a_whatsapp_list)."""
+    rows[:10]). The masters card stays within ten (tests/test_v12_f318.py::test_the_masters_card_never_outgrows_a_whatsapp_list).
+    27 Dec 2026: while WhatsApp answers are stopped (his phone lost) the message still goes, as plain text without buttons that decide anything."""
+    if not answers_on(): return send_text(text, kind=kind, now=now)
     if len(buttons) > 3: return send_list(text, "Choose", [(i, t, "") for t, i in buttons], kind=kind, now=now)
     bs = [{"type": "reply", "reply": {"id": str(i)[:256], "title": str(t)[:20]}} for t, i in buttons[:3]]
     return _go({"type": "interactive", "interactive": {"type": "button", "body": {"text": _body(text, 1024, [str(t) for t, _i in buttons[:3]])}, "action": {"buttons": bs}}}, kind, now)
@@ -132,21 +195,54 @@ MENU_ROWS = [("today", "Today", "next slot, what's being made"), ("numbers", "Nu
 LIST_DESC = 72          # a list row's description: at most 72 characters (WhatsApp)
 
 def send_list(text, button, rows, header="Reality Engine", kind=None, now=None):
-    """Interactive list (max 10 rows; title <= 24, description <= 72 characters). rows = [(id, title, description)]."""
+    """Interactive list (max 10 rows; title <= 24, description <= 72 characters). rows = [(id, title, description)].
+    While WhatsApp answers are stopped: plain text without deciding buttons (27 Dec 2026)."""
+    if not answers_on(): return send_text(text, kind=kind, now=now)
     if len(rows) > 10: log(f"WhatsApp list cut to 10 of {len(rows)} choices: {_plain(text)[:60]}", "WARN")      # RUL-U3k U1-3: the cut is never silent
     sec = [{"title": "Menu", "rows": [{"id": str(i)[:200], "title": str(t)[:24], "description": str(dd)[:LIST_DESC]} for i, t, dd in rows[:10]]}]
     return _go({"type": "interactive", "interactive": {"type": "list", "header": {"type": "text", "text": header[:60]}, "body": {"text": _body(text, 1024)},
                                                        "action": {"button": str(button)[:20], "sections": sec}}}, kind, now)
 
 def send_image(path, caption=""):
-    """Upload a PNG to WhatsApp's media store, then send it as an image message with a caption. Returns the message id or ''."""
-    if not path or not os.path.exists(path): return ""
-    if FAKE: return _post({"type": "image", "image": {"id": "FAKE_MEDIA_" + os.path.basename(path), "caption": _plain(caption)[:1000]}})
+    """Send a chart, keeping a private copy if the WhatsApp key has stopped."""
+    if not path or not os.path.exists(path):
+        return ""
+    caption = _plain(caption)[:1000]
+    if not MK.dead(MK.WA):
+        wamid = _send_image(path, caption)
+        if wamid or not MK.dead(MK.WA):
+            return wamid
+    from whatifs import publish as PUB
+    fid, _ = PUB.drive_upload(path, "waiting-whatsapp-" + uuid.uuid4().hex + ".png", public=False)
+    _wait_message({"type": "saved_image", "file": fid, "caption": caption}, "reply", None)
+    return ""
+
+
+def _send_image(path, caption):
+    if FAKE:
+        return _post({"type": "image", "image": {"id": "FAKE_MEDIA_" + os.path.basename(path), "caption": caption}}, queue=False)
     import requests
-    up = requests.post(f"https://graph.facebook.com/{S('WA_GRAPH_VERSION')}/{env('WA_PHONE_ID')}/media", headers={"Authorization": f"Bearer {env('WA_TOKEN')}"},
-                       data={"messaging_product": "whatsapp", "type": "image/png"}, files={"file": (os.path.basename(path), open(path, "rb"), "image/png")}, timeout=60)
-    if up.status_code >= 300: log(f"WhatsApp image upload failed {up.status_code}: {meta_why(up)}", "WARN"); return ""
-    return _post({"type": "image", "image": {"id": up.json().get("id"), "caption": _plain(caption)[:1000]}})
+    with open(path, "rb") as f:
+        up = requests.post(f"https://graph.facebook.com/{S('WA_GRAPH_VERSION')}/{env('WA_PHONE_ID')}/media",
+                           headers={"Authorization": f"Bearer {env('WA_TOKEN')}"},
+                           data={"messaging_product": "whatsapp", "type": "image/png"},
+                           files={"file": (os.path.basename(path), f, "image/png")}, timeout=60)
+    if up.status_code >= 300:
+        try: reply = up.json()
+        except ValueError: reply = {}
+        if MK.rejected(reply): MK.mark_dead(MK.WA)
+        log(f"WhatsApp image upload failed {up.status_code}: {meta_why(up)}", "WARN")
+        return ""
+    return _post({"type": "image", "image": {"id": up.json().get("id"), "caption": caption}}, queue=False)
+
+
+def _saved_image(body):
+    from whatifs import publish as PUB
+    with tempfile.TemporaryDirectory() as directory:
+        path = os.path.join(directory, "chart.png")
+        PUB.drive_download(body["file"], path)
+        return _send_image(path, body["caption"])
+
 
 def send_menu(text="What do you want to see?"):
     return send_list(text, "Menu", [(f"MENU|{k}", t, dd) for k, t, dd in MENU_ROWS])
@@ -166,7 +262,9 @@ def send_section(name, demo=False):
     return txt + (f"\n[chart: {os.path.basename(chart)}]" if chart else "")
 
 def send_template(text, options, payloads):
-    """The approved utility template: {{1}} = the text, {{2}} = '1) A  2) B  3) C'; quick replies 1/2/3 carry the payloads."""
+    """The approved utility template: {{1}} = the text, {{2}} = '1) A  2) B  3) C'; quick replies 1/2/3 carry the payloads.
+    While WhatsApp answers are stopped: plain text, no deciding buttons (27 Dec 2026)."""
+    if not answers_on(): return send_text(text)
     from whatifs import notify as NT                                     # TOOLS PART B W1/W13: a template's parameter is one line, whole sentences
     comps = [{"type": "body", "parameters": [{"type": "text", "text": NT.fit(_one_line(text), 900)}, {"type": "text", "text": _plain("  ".join(f"{i + 1}) {o}" for i, o in enumerate(options)))[:200] or "-"}]}]
     for i, p in enumerate(payloads[:3]):
@@ -175,6 +273,54 @@ def send_template(text, options, payloads):
 
 def _outbox(wamid, aid, kind, status="sent"):
     store().append("WA_Outbox", [{"ts": iso(), "wamid": wamid, "action_id": aid or "", "kind": kind or "", "status": status}])
+
+WAITING_KEY = "waiting_key"
+
+
+def _wait_message(body, kind, now):
+    """Keep the message body only. Its recipient and authorisation are supplied at send time."""
+    st = store()
+    saved = scrub(json.dumps(body, sort_keys=True))
+    if any(r.get("waiting_body") == saved and r.get("kind") == kind
+           and r.get("status") == WAITING_KEY for r in st.rows("WA_Outbox")):
+        return
+    st.append("WA_Outbox", [{"ts": iso(now), "action_id": "wa-wait-" + uuid.uuid4().hex,
+                             "kind": kind, "status": WAITING_KEY, "waiting_body": saved}])
+
+
+def resume_waiting(now=None):
+    """Called by the regular check. Trim the backlog before sending any of it."""
+    now = now or now_utc()
+    if not (configured() or FAKE) or MK.dead(MK.WA, now):
+        return
+    from whatifs import publish as PUB
+    st = store()
+    waiting = sorted((r for r in st.rows("WA_Outbox") if r.get("status") == WAITING_KEY),
+                     key=lambda r: r.get("ts") or "")
+    for row in waiting[:-2]:
+        body = json.loads(row["waiting_body"])
+        st.update("WA_Outbox", "action_id", row["action_id"], {"status": "skipped_key", "waiting_body": ""})
+        if body["type"] == "saved_image": PUB.drive_delete(body["file"])
+    if len(waiting) > 2:
+        log(f"WhatsApp: {len(waiting) - 2} older waiting messages left out after the key was replaced.")
+    for row in waiting[-2:]:
+        body = json.loads(row["waiting_body"])
+        kind = row["kind"]
+        # Keep the original message until Meta lets it through.
+        if body["type"] != "template" and not in_window(now):
+            continue
+        if body["type"] == "saved_image":
+            wamid = _saved_image(body)
+        else:
+            if body["type"] == "interactive" and not answers_on():
+                body = {"type": "text", "text": {"body": body["interactive"]["body"]["text"]}}
+            wamid = _post(body, kind=kind, now=now, queue=False)
+        if not wamid:
+            break
+        st.update("WA_Outbox", "action_id", row["action_id"],
+                  {"status": "sent", "wamid": wamid, "waiting_body": ""})
+        if body["type"] == "saved_image": PUB.drive_delete(body["file"])
+
 
 # ------------------------------------------------------------------ v12 B-OWNER (PART 4, item 150): WhatsApp starts THREE kinds of message only
 PUSH_KINDS = ("morning", "needs", "alarm")
@@ -462,6 +608,7 @@ def register():
     from whatifs import notify as NT
     NT.register("idea", on_answer=_idea_answer)
     NT.register("wa_set", on_answer=lambda row, choice: __import__("whatifs.dash", fromlist=["route"]).route(choice)[1])
+    NT.register("phone_lost", on_answer=_phone_lost_answer)      # 27 Dec 2026: the stop card's tap, by mail link or dashboard
 
 def _reply(text): send_text(text)
 
@@ -488,6 +635,11 @@ def handle_inbound(payload_json):
         seen.add(mid); n += 1; set_setting("WA_LAST_INBOUND_AT", iso())
         payload, text = str(m.get("payload") or ""), str(m.get("text") or "").strip(); _n = 0      # FINISHED BY FABLE (CA5-2): the desk's number, once it took this line
         st.append("WA_Chat", [{"ts": iso(), "msg_id": mid, "who": "owner", "text": (payload or text)[:1500]}])
+        if not answers_on():                        # 27 Dec 2026 (his phone is lost): read and kept above, never obeyed - no tap, word, menu or chat acts, whatever it says
+            out = "WhatsApp answers are stopped: your message is read but not obeyed. To turn answers back on, tap your dashboard after its PIN."
+            try: send_text(out)
+            except Exception as e: log(f"the stopped-WhatsApp reply was not sent ({type(e).__name__})", "WARN")
+            st.append("WA_Chat", [{"ts": iso(), "msg_id": mid + ".r", "who": "assistant", "text": out[:1500]}]); continue
         try:
             if payload.startswith("BRIEF|") or (not payload):               # v10.3 (K154): the owner-brief conversation (start, continue, lock)
                 from whatifs import owner_brief as OB

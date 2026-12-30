@@ -167,6 +167,8 @@ def run(force=False, publish=True):
     lst = os.path.join(wd, "list.txt"); open(lst, "w").write("".join(f"file '{p}'\n" for p in parts))
     out = os.path.join(wd, f"{ep}.mp4")
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", lst, "-c", "copy", out], check=True, timeout=1800)
+    from whatifs import shortab as AB
+    AB.level(out)      # RULES 7: measured on the joined file, not on its parts
     desc = (f"{plan.get('theme', '')}\n\nThis countdown contains NEW scenes, a new verdict for every case and a jury vote.\n\nChapters:\n"
             + "\n".join(f"{int(a // 60):d}:{int(a % 60):02d} {lbl}" for a, lbl in [(0, 'Cold open')] + chapters)
             + "\n\nSource episodes: " + ", ".join(f"https://youtu.be/{c['yt_id']}" for c in cases))
@@ -181,15 +183,15 @@ def run(force=False, publish=True):
     log(f"Case Files {ep}: {n} cases, {share:.0%} new material, {t / 60:.1f} min -> {rec['status']}", episode=ep)
     return dict(rec, ok=True, path=out, new_share=round(share, 3), minutes=round(t / 60, 1))
 
-def _publish_long(path, title, desc, ep):
+def _publish_long(path, title, desc, ep, kind="compilation", tags=("science", "what if", "countdown"), publish_at=None):
     from whatifs import publish as PUB, publicdoor as DOOR, release as REL
-    ok, why = DOOR.may_go_public(ep, "R9", path, "compilation")          # T11 of job 26 (R9): the door first, before the offline answer too
+    ok, why = DOOR.may_go_public(ep, "R9", path, kind)          # T11 of job 26 (R9): the door first, before the offline answer too
     if not ok:
         log(f"{ep} not uploaded: held at the public door ({why})", "WARN", ep)
         return {"status": DOOR.NO_VERDICT if why.endswith("no film verdict") else "HELD", "yt_id": "", "premise": f"held at the public door: {why}"[:400]}
     if FAKE:
         DOOR.record_sent(ep, REL.sha(path), "fake" + ep); return {"status": "POSTED", "yt_id": "fake" + ep}
-    vid = PUB.yt_upload(path, title, desc, [channel_name(), "science", "what if", "countdown"], publish_at=None, ai_label=REL.ai_answer({"kind": COMP_KIND}))      # v12 B-OWNER (R17 (3 b)): no privacy argument - the body's default is public, so the HD gate takes it like every direct upload
+    vid = PUB.yt_upload(path, title, desc, [channel_name(), *tags], publish_at=publish_at, ai_label=REL.ai_answer({"kind": kind}), category="24" if kind == "setfilm" else None)      # v12 B-OWNER (R17 (3 b)): no privacy argument - the body's default is public, so the HD gate takes it like every direct upload
     try: DOOR.record_sent(ep, REL.sha(path), vid)                        # T11 of job 26: the cut that went up
     except Exception as x: log(f"{ep}: the door's sent row was not written: {scrub(x)[:120]}", "WARN", ep)      # (job 26: a row that fails never loses the id of a video that went up)
     return {"status": "POSTED", "yt_id": vid}
@@ -301,10 +303,14 @@ def write_month(cases, texts, words, ep):
                episode=ep, fake_key="compilation", max_tokens=5000)
 
 def _comment(src, start, sec, wav, out, W, H):
-    """v12 F301: `sec` seconds of a film from `start` under a NEW comment - the film's own sound ducked by COMPILATION_DUCK_DB and mixed with the voice file; same pictures chain and codecs as `_segment`."""
+    """v12 F301: `sec` seconds of a film from `start` under a NEW comment - the film's own sound ducked by COMPILATION_DUCK_DB and mixed with the voice file; same pictures chain and codecs as `_segment`. The comment's own words then hold the film's sound under them to VOICE_OVER_DB (whatifs/voiceheard.py)."""
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{start:.2f}", "-i", src, "-i", wav, "-t", f"{sec:.2f}", "-vf", f"scale={W}:{H}:force_original_aspect_ratio=decrease,pad={W}:{H}:(ow-iw)/2:(oh-ih)/2,fps=30,format=yuv420p",
                     "-filter_complex", f"[0:a]volume={S('COMPILATION_DUCK_DB')}dB[o];[o][1:a]amix=inputs=2:duration=first:normalize=0[a]", "-map", "0:v", "-map", "[a]",
                     "-c:v", "libx264", "-preset", "veryfast", "-c:a", "aac", "-ar", "48000", "-ac", "2", out], check=True, timeout=900)
+    try:
+        from whatifs import voiceheard as VH
+        VH.duck_media(out, wav)
+    except Exception as e: log(f"a comment cut's sound could not be ducked under its voice ({scrub(e)[:120]}): it goes out as mixed", "WARN")
     return out
 
 def compile_month(force=False, publish=True):
@@ -396,6 +402,8 @@ def compile_month(force=False, publish=True):
     lst = os.path.join(wd, "list.txt"); open(lst, "w").write("".join(f"file '{p}'\n" for p in files))
     out = os.path.join(wd, f"{ep}.mp4")
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", lst, "-c", "copy", out], check=True, timeout=1800)
+    from whatifs import shortab as AB
+    AB.level(out)      # RULES 7: measured on the joined file, not on its parts
     ctx = {"parts": parts, "file_s": _dur(out)}
     ctx["words"] = judged                                                       # v12 F301-b: the check `compilation_words` reads what the judges said
     res = CON.run("compilation", ctx, ep)

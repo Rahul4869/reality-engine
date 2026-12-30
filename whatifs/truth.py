@@ -14,21 +14,18 @@ REQUIRED_DOCS = ("SYSTEM.md", "CONCEPT.md", "OWNER_REQUIREMENTS_LEDGER.md", "ENF
 # the cell CHANNEL_NAME. It may only shrink: an entry above the real count fails, and so does a sum above the ceiling.
 PERSONAL = ("Reality on Trial", "RealityOnTrial", "What If One Day")
 PERSONAL_BASELINE = {
-    "CLAUDE.md": 1,
     "docs/CURRENT/CONCEPT.md": 1,
-    "docs/CURRENT/SYSTEM.md": 3,
+    "docs/CURRENT/SYSTEM.md": 1,
     "tests/test_docs_current.py": 1,
     "tests/test_v12_formats.py": 2,
     "tests/test_v12_release.py": 2,
     "tests/test_v9_render.py": 1,
     "tests/test_v9_show.py": 2,
-    "tools/gen_docs.py": 1,
-    "whatifs/__init__.py": 1,
     "whatifs/core.py": 3,
     "whatifs/show.py": 1,
     "whatifs/truth.py": 3,
 }
-PERSONAL_BASELINE_MAX = 22
+PERSONAL_BASELINE_MAX = 17
 # (file, kind) -> (count, reason): a hit of the other scans (e-mail, telephone, path, key shapes) that is named and explained; may only shrink too.
 SCAN_BASELINE = {
     ("tests/test_v12_drawn.py", "phone"): (8, "a count of people (eight thousand million) in a counter graphic of the tests, never a telephone"),
@@ -37,7 +34,7 @@ SCAN_BASELINE = {
     ("whatifs/fakes.py", "phone"): (1, "a count of people (eight thousand million) in the fake writer's graphic, never a telephone"),
     ("tests/test_v91_insights.py", "email"): (1, "an e-mail-shaped test string (a placeholder at a fake domain), never an address"),
     ("whatifs/smallwatch.json", "channel_id"): (61, "UPDATE 1 U2: the public YouTube ids of other channels of the niche that the small-channel watch reads, never his own channel nor a secret"),
-    ("whatifs/core.py", "channel_id"): (16, "STAGE 1B item 4: the public YouTube ids of the 16 channels help desk 3 named for the Observatory (OBS_WATCHLIST's default), each read from the channel's own page, never his own channel nor a secret"),
+    ("whatifs/core.py", "channel_id"): (26, "the public YouTube ids of other channels: 16 of the Observatory (OBS_WATCHLIST's default, STAGE 1B item 4) and 10 whose new hits the topics are read from (TREND_CHANNELS' default), each read from the channel's own page, never his own channel nor a secret"),
 }
 CLAUDE_MD_MAX_LINES = 200          # Anthropic's own target for a CLAUDE.md file; a longer file is followed less reliably
 I = re.I
@@ -50,7 +47,7 @@ RETIRED = [
     {"id": "brand_what_ifs", "pattern": r"\bWhat[ -]Ifs\b|\bWhatIfs\b", "flags": 0, "unless": None, "scopes": ("docs", "prompts"),
      "truth": "the brand is Reality Engine; the show's name is the cell CHANNEL_NAME"},
     {"id": "old_month_cap", "pattern": r"(?:₹|\bRs\.?|\bINR)\s?4,?[07]00\b", "flags": 0, "unless": r"top-up|approved|rest of (the month|November)", "scopes": ("docs", "prompts"),
-     "truth": "the cap is Rs 6,370 a month as shipped (the tools join part B, h6: the month's standing need for a new Sheet; was Rs 5,350, his item 395); the ceiling is Rs 20,000 a month for everything, Google AI Ultra's Rs 6,500 inside it from January 2027 (his items 814 and 830, 18 Dec 2026), and until his tap Set Rs 20,000/month the cap cells stand lower; November 2026 only: Rs 5,226"},
+     "truth": "the cap is Rs 6,370 a month as shipped (the tools join part B, h6: the month's standing need for a new Sheet; was Rs 5,350, his item 395); the ceiling is Rs 20,000 a month for everything, Rs 13,500 of it the pipeline's and the rest his (his items 814, 830 and 1414), and until his tap Set Rs 20,000/month the cap cells stand lower; November 2026 only: Rs 5,226"},
     {"id": "kling_v3_path", "pattern": r"kling-video/v3/standard", "flags": I, "unless": None, "scopes": ("docs", "prompts"),
      "truth": "the hero clip model is the cell FAL_HERO_MODEL, picked by value from the table CLIP_MODELS (whatifs/clips.py); that old path was never a model fal lists"},
     {"id": "kling_25_hero", "pattern": r"Kling 2\.5 Turbo|kling-video/v2\.5-turbo", "flags": I, "unless": r"ladder|fallback|candidate|bake-?off", "scopes": ("docs",),
@@ -72,14 +69,14 @@ RETIRED = [
     {"id": "old_version_tag", "pattern": r"\bv(?:7|8|9|10)(?:\.\d+)*[a-z]?\b", "flags": 0, "unless": None, "scopes": ("docs",),
      "truth": "current docs describe what the code does now, without the history of versions 7 to 10"},
     {"id": "old_long_cadence", "pattern": r"\btwice a week\b|\b2 long videos\b|\b8 (?:long )?videos (?:a|per) month", "flags": I, "unless": None, "scopes": ("docs", "prompts"),
-     "truth": "the plan is 4 long videos a month, one a week (STANDARD_MAX_LONG_PER_MONTH, PUBLISH_DAYS); lines for viewers say 'every week'"},
+     "truth": "long films come first, 3 a week and 5 after three in a row pass at the first try; lines for viewers say 'every week'"},
     {"id": "no_kling_statement", "pattern": r"ffmpeg[- ]only|\bno[- ]Kling\b|without Kling", "flags": I, "unless": None, "scopes": ("docs",),
      "truth": "every long video has animated scenes of the hero clip model (ANIM_SHOTS) plus the ffmpeg/OpenCV render"},
     {"id": "daily_shorts_cadence", "pattern": r"SHORTS_PER_DAY|SHORTS_KLING_EVERY|REPLAN_MAX_SHORTS_PER_DAY|\bShorts ?(?:per|/) ?day\b|\bdaily Shorts\b|\b1\.5 (?:standalone )?Shorts\b", "flags": I, "unless": None, "scopes": ("docs", "prompts"),
      "truth": "the Shorts cadence is set in weeks: SHORTS_PER_WEEK (3) and SHORTS_PER_MONTH (12); every topic starts as a Short (whatifs/ladder.py)"},
     {"id": "cutdown_reels", "pattern": r"REELS_PER_VIDEO|REEL_STYLE\b|REEL[234]_DELAY_MIN|REEL1_SHORTS_ON|(?i:\bbridge (?:Shorts?|reels?)\b|\b(?:Shorts?|reels?) cut from (?:each|every|the|a) long video|\b[24] (?:Shorts|reels) (?:per|a|from each) (?:long )?video)",
      "flags": 0, "unless": r"\bno\b|\bnot\b|never|retired|gone|removed|history", "scopes": ("docs", "prompts"),
-     "truth": "a long video makes no cut-down reels: the channel's short videos are the standalone Shorts (whatifs/shorts2.py), each sent through whatifs/release.py; the pull from a Short to its long video is the related-video link, set by hand"},
+     "truth": "a Short is an upright scene of a long film, drawn again for the upright picture and never cut out of the wide one, each sent through whatifs/release.py; the pull from a Short to its long video is the related-video link, set by hand"},
     {"id": "presenter_silhouette", "pattern": r"(?i)\bonly as silhouettes?\b|\bpresenter silhouettes?\b|\bprocedural silhouette\b|\bfell back to a silhouette\b|\(silhouette\b|\bsilhouette behind\b|\bSilhouetted person\b",
      "flags": 0, "unless": r"\bno\b|\bnot\b|never|retired|gone|removed|deleted|history", "scopes": ("docs", "prompts"),
      "truth": "a character is drawn or absent: it appears only as its approved character art (whatifs/living.py); without approved art nobody is shown and no shape is ever drawn in its place"},
@@ -192,10 +189,10 @@ def docstring_issues(root=None):
 _PATH = re.compile(r"(?<![\w/.-])(?:docs|tools|whatifs|tests|handoff_v12|mission_control|\.github)/[\w./-]*\.(?:md|py|yml|js|mjs|html)\b")
 
 def layout_issues(root=None):
-    """docs/ = CURRENT + ARCHIVE only; ARCHIVE files are marked; CLAUDE.md is short and points only at CURRENT; every path a current doc names exists."""
+    """docs/ = CURRENT + ARCHIVE only, plus the one generated month table (MONTH_MONEY.md, tools/gen_docs.py); ARCHIVE files are marked; CLAUDE.md is short and points only at CURRENT; every path a current doc names exists."""
     root = root or ROOT; out = []; docs = os.path.join(root, "docs")
-    extra = sorted(set(os.listdir(docs)) - {"CURRENT", "ARCHIVE"}) if os.path.isdir(docs) else ["(docs folder missing)"]
-    if extra: out.append(f"docs/: only CURRENT and ARCHIVE may live here, found {', '.join(extra)}")
+    extra = sorted(set(os.listdir(docs)) - {"CURRENT", "ARCHIVE", "STORY_RULES_IN_LONG_FILMS.md", "MONTH_MONEY.md", "SILENT_MONTH.md"}) if os.path.isdir(docs) else ["(docs folder missing)"]      # the long films' story table lives at the path its test asks; MONTH_MONEY.md is the one generated month table
+    if extra: out.append(f"docs/: only CURRENT and ARCHIVE may live here (the story table, the month table and the silent month excepted), found {', '.join(extra)}")
     for f in REQUIRED_DOCS:
         if not os.path.exists(os.path.join(root, *CURRENT_DIR.split("/"), f)): out.append(f"{CURRENT_DIR}/{f}: required current doc is missing")
     arch = os.path.join(root, *ARCHIVE_DIR.split("/"))
@@ -606,7 +603,9 @@ def workflow_issues(root=None):
     for f in sorted(x for x in os.listdir(wf) if x.endswith((".yml", ".yaml"))):
         t = _read(os.path.join(wf, f))
         if re.search(r"apt-get .*install", t): out.append(f".github/workflows/{f}: installs a package on its own - use {FFMPEG_ACTION}")
-        if "ffmpeg" in t and f"uses: {FFMPEG_ACTION}" not in t: out.append(f".github/workflows/{f}: names ffmpeg but does not use {FFMPEG_ACTION}")
+        if "ffmpeg" in t and (f"uses: {FFMPEG_ACTION}" not in t or any(re.search(r"^\s*(?:- )?run:[^\n#]*\bffmpeg\b", j, re.M) and f"uses: {FFMPEG_ACTION}" not in j
+                                                                   for j in re.split(r"(?m)^  (?=[\w-]+:\s*$)", t))):      # M11: each job for itself - Checks has two that need it
+            out.append(f".github/workflows/{f}: names ffmpeg but does not use {FFMPEG_ACTION}")
         named = named or "ffmpeg" in t
     a = os.path.join(base, ".github", "actions", "ffmpeg", "action.yml")
     if not named and not os.path.exists(a): return out                 # no workflow needs ffmpeg (a mini repository of the truth tests): no action to keep

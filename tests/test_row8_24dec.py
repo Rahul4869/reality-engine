@@ -56,5 +56,5 @@ def test_a_story_may_name_its_own_piece(shelf):
     shelf(("one", ["PLAYFUL"], 2, 300), ("two", ["PLAYFUL"], 2, 400)); p = os.path.join(SS.PIECES, "list.json"); d = json.load(open(p)); d["pieces"][1]["stories"] = ["shoes"]; json.dump(d, open(p, "w")); SS.pieces.cache_clear()
     assert {pitch(SS.piece("PLAYFUL", SR, f"SH-{k}", "shoes")) for k in range(12)} == {400} and SS.choice("PLAYFUL", "SH-1", "shoes")["name"] == "two"
 
-def test_the_box_holds_what_was_heard_and_picked():
-    SS.pieces.cache_clear(); assert SS.choice("PLAYFUL", "SHX", "shoes")["name"] == "parlor_guitar" and SS.choice("TENDER", "SHX")["name"] == "warm_guitar" and SS.choice("MYSTERY", "SHX")["name"] == "warm_guitar" and SS.choice("EPIC", "SHX")["name"] in ("morning_mood", "vltava") and all("public domain" in x["licence"] for x in SS.pieces())
+def test_the_box_holds_what_was_heard_and_picked():      # RULES, order line (last_sound, its M2): the calm "Morning Mood" is TENDER, no longer EPIC; RULES 39: three to five pieces a mood, so no one name is a mood's
+    SS.pieces.cache_clear(); assert SS.choice("PLAYFUL", "SHX", "shoes")["name"] == "parlor_guitar" and all(m in SS.choice(m, "SHX")["moods"] for m in ("TENDER", "MYSTERY", "EPIC")) and [x["moods"] for x in SS.pieces() if x["name"] == "morning_mood"] == [["TENDER"]] and all("public domain" in x["licence"] for x in SS.pieces())

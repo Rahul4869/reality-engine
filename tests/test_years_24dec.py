@@ -26,7 +26,7 @@ T24 = _utc(2026, 12, 29, 6)
 
 @pytest.fixture
 def record(monkeypatch, tmp_path, setting):
-    setting("SHORTS_PER_MONTH", "23"); f = tmp_path / "last_error.txt";      # January aims at 23: a film nearly every day, so four days of nothing are a stop
+    setting("SHORTS_PER_MONTH", "23"); setting("SHORTS_BESIDE_LONG", "23"); f = tmp_path / "last_error.txt";      # January aims at 23: a film nearly every day, so four days of nothing are a stop (25 Dec 2026: the stories' top is set to 23 here; at the shipped 10 the alarm comes after 4.1 days)
     monkeypatch.setenv("WI_CRASH_FILE", str(f)); return f
 
 def _quiet_days(hours, record):
@@ -91,18 +91,19 @@ def _resume():
     with _at(JAN28): ok, said = dash.route("RESUME"); assert ok and said == "resumed"
     return cards("push|noend")
 
-def test_28_his_tap_on_the_card_of_his_resume_keeps_the_count_in_february(his_cells):
+def test_28_his_tap_on_the_card_of_his_resume_keeps_the_count_in_february(his_cells, monkeypatch):
     from whatifs import push as PU, makeup as MU, governor as G, dash
+    monkeypatch.setattr(PU, "LAST_MONTH", "9999-12")      # 26 Dec (ruling 28) ends the push's money and counts with December; this holds the working of "no end" for the months it was written with
     card, = _resume(); t = card["text"]; plain(t); assert "31 Jan" in t and "12" in t and "money" in t and json.loads(card["buttons"])[0] == ["No end date", "PUSH NOEND"], t
     was = {k: core.S(k) for k in MONEY}
     with _at(JAN28): jan = MU.month_count("2027-01"); NT.answer(card["id"], "PUSH NOEND")
     assert core.S("PUSH_UNTIL") == "no end" and {k: core.S(k) for k in MONEY} == was, "his tap writes the word and no money cell"
     with _at(FEB1):
-        MG.tick(); PU.daily(); assert core.S("PUSH_ON", bool) and PU.on() and PU.week_rate(FEB1) == 6 and MU.month_count("2027-02") >= jan > 12
+        MG.tick(); PU.daily(); assert core.S("PUSH_ON", bool) and PU.on() and PU.week_rate(FEB1) == 6 and jan == 27 and MU.month_count("2027-02") == 24 > 12      # 25 Dec 2026: February is its own rate over 28 days, under January's 31-day count
         assert PU.winner_left() == 900 and PU.limit_all_in() is None and G.cap_inr() == 13250, "the winner's part goes on inside the month; no month limit but his own"
         said = [l for l in dash._plain_plan() if "push" in l.lower()]; assert said == ["The push runs with no end date: 6 Shorts a week, a winner followed daily."]
         assert "with no end date" in cards("push|on", "OPEN")[0]["text"] and {k: core.S(k) for k in MONEY} == was
-    with _at(_utc(2028, 2, 1, 6)): PU.daily(); assert PU.on() and MU.month_count("2028-02") >= jan      # and for years
+    with _at(_utc(2028, 2, 1, 6)): PU.daily(); assert PU.on() and MU.month_count("2028-02") == 25      # and for years
 
 def test_28_without_his_tap_the_date_ends_it_as_the_card_said_and_an_empty_cell_is_no_word(his_cells, setting):
     from whatifs import push as PU, makeup as MU
@@ -195,9 +196,9 @@ def _jan(day, hour=6): return _utc(2027, 1, 1, hour) + (day - 1) * D
 
 @pytest.fixture
 def month1(live, setting):
-    """His cells on 1 January: the Ultra credit claimed in December and not proven this month, fal nearly empty, Google's balance never told, a sign-in that ends on the 20th."""
+    """His cells on 1 January: the Google AI Pro credit claimed in December and not proven this month, fal nearly empty, Google's balance never told, a sign-in that ends on the 20th."""
     rate = core.S("USD_INR", float)
-    for k, v in (("GOOGLE_CREDIT_MONTH_INR", "4680"), ("GEMINI_FUNDED_USD", "0"), ("FAL_FUNDED_USD", "30"), ("ANTHROPIC_FUNDED_USD", "900"), ("SCENE_FELT_OK", "TRUE")): setting(k, v)
+    for k, v in (("GOOGLE_CREDIT_MONTH_INR", "924"), ("GEMINI_FUNDED_USD", "0"), ("FAL_FUNDED_USD", "30"), ("ANTHROPIC_FUNDED_USD", "900"), ("SCENE_FELT_OK", "TRUE")): setting(k, v)
     core.store().append("Owner_Actions", [{"id": "OLDCLAIM", "kind": "google_credit", "status": "ANSWERED", "created": _z(_utc(2026, 12, 20)), "answered_at": _z(_utc(2026, 12, 20)), "dedupe_key": "google_credit"}])
     core.store().append("Cost_Log", [{"ts": _z(_utc(2026, 12, 20 + k)), "provider": "fal", "item": "clip", "role": "x", "inr": 2.6 * rate, "units": 1} for k in range(11)])
     core.store().append("Expiry_Calendar", [{"item": "The YouTube sign-in", "expires": "2027-01-20"}]); core.refresh_spend()
@@ -207,7 +208,7 @@ def test_27_one_card_on_the_first_holds_all_that_needs_him_and_comes_once_more(m
     with _at(_utc(2026, 12, 29, 6)): assert not FIN.month_card(), "a month is asked about at its start"
     with _at(_jan(1)):
         assert FIN.month_card() and not FIN.month_card(); c, = cards("month_card"); t = c["text"]; plain(re.sub(r"https?://\S+", "", t))
-        assert t.startswith("January needs 4 things from you") and all(w in t for w in ("fal", "Google", "Ultra credit", "The YouTube sign-in", "20 Jan", "only fewer")), t
+        assert t.startswith("January needs 4 things from you") and all(w in t for w in ("fal", "Google", "Google AI Pro credit", "The YouTube sign-in", "20 Jan", "only fewer")), t
         assert [b[1] for b in json.loads(c["buttons"])] == ["GPROOF YES", "GPROOF NO"] and "January needs" in NT.phone(c) and "only fewer" in NT.phone(c)
     with _at(_jan(2)): assert not FIN.month_card()
     with _at(_jan(3, 7)): assert FIN.month_card() and [r["status"] for r in cards("month_card")][1:] == ["OPEN"] and len(cards("month_card", "OPEN")) == 1
@@ -216,7 +217,7 @@ def test_27_one_card_on_the_first_holds_all_that_needs_him_and_comes_once_more(m
 def test_27_his_one_tap_ends_it_and_counts_the_credit_and_nothing_to_do_is_no_card(month1, setting):
     from whatifs.org import finance as FIN
     with _at(_jan(1)):
-        FIN.month_card(); c, = cards("month_card"); assert "January" in str(NT.answer(c["id"], "GPROOF YES", who="dash")) and FIN.google_credit_inr() == 4680
+        FIN.month_card(); c, = cards("month_card"); assert "January" in str(NT.answer(c["id"], "GPROOF YES", who="dash")) and FIN.google_credit_inr() == 924
     with _at(_jan(4)): assert not FIN.month_card()
     with _at(_utc(2027, 2, 1, 6)): setting("PAUSED", "TRUE"); assert not FIN.month_card(); setting("PAUSED", "FALSE")
     for k, v in (("GOOGLE_CREDIT_MONTH_INR", "0"), ("GEMINI_FUNDED_USD", "900"), ("FAL_FUNDED_USD", "900")): setting(k, v)
@@ -356,20 +357,6 @@ def test_29_ten_in_a_row_that_were_left_take_another_well_too(live):
     p = COLD.plan(); assert p["left"] == 10 and p["opens"] and p["well"] in ST.WELLS and p["well"] not in ("SAVING", "LOVE") and p["wells"] == ("LOVE", "SAVING") and f"from the well {p['well']}" in ST.ask_words()
     assert not COLD.plan({"after": "SH3"})["well"], "a hit's follow-up keeps the hit's own feeling"
     assert _turns(T29) == ["well"] and not _turns(T29 + D); c, = cards("plan_turn|well"); plain(c["text"]); assert "Ten Shorts in a row" in c["text"]
-
-def _long(i, views, day=1):
-    core.store().append("Lifetime", [{"yt_id": f"ytL{i}", "video_key": f"L{i}", "kind": "long", "published": _z(_jan(day)), "covered": 14, "days": "[]", "sources": "{}", "marks": json.dumps({"14": [14.1, views]})}])
-
-def test_29_four_long_films_that_stayed_small_leave_one_a_month(live, setting):
-    from whatifs import governor as G
-    setting("STANDARD_MAX_LONG_PER_MONTH", "2"); [_long(i, 900 * i, day=i) for i in range(1, 4)]; _long(4, 9000, day=14)
-    assert not _turns(T29) and G.max_long_videos() == 2, "the fourth has had eleven days"
-    assert _turns(T29 + 4 * D) == ["long"] and G.max_long_videos() == 1; c, = cards("plan_turn"); plain(c["text"]); assert "one long video a month" in c["text"] and "9,000" in c["text"]
-    setting("STANDARD_MAX_LONG_PER_MONTH", "2"); assert not _turns(T29 + 5 * D) and G.max_long_videos() == 2, "the same four turn it once"
-
-def test_29_one_long_film_at_ten_thousand_turns_nothing(live, setting):
-    from whatifs import governor as G
-    setting("STANDARD_MAX_LONG_PER_MONTH", "2"); [_long(i, 10000 if i == 2 else 100) for i in range(4)]; assert not _turns(T29) and G.max_long_videos() == 2
 
 JUL = _utc(2027, 7, 1, 6)
 def _subs(n, day="2027-07-01"): core.store().append("Scoreboard", [{"date": day, "subs": n, "hours": 10, "shorts_90": 100}])
