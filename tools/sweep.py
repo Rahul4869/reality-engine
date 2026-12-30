@@ -447,6 +447,7 @@ def one(ep, work, repo=ROOT, org=True, mode="produce", slot_h=10, drawn=False, t
             from whatifs import shorts2 as SH
             core._store = core.LocalStore(os.path.join(work, "sheet.json")); core._store.ensure_tabs(); core._settings_cache = None
             for k, v in TEST_SETTINGS.items(): core.set_setting(k, v)
+            from whatifs import cellmoves as CM; core.set_setting("STANDARDS_DONE", CM.stamped())      # M12: the old values this walk plants on purpose stay (as tools/demo.py)
             core.set_setting("PUBLIC_GAP_H", "0")                                    # both Shorts go out within a minute here; the hours between two public films have their own tests (tests/test_follow2_gap.py)
             if org: core.set_setting("HD_GATE_ON", "TRUE")                          # v12 B-OWNER (R22 (11)): the gate is FALSE as shipped; the sweep's runs with the organisation on walk it (R24)
             if not org: core.set_setting("ORG_ON", "FALSE")
@@ -546,6 +547,7 @@ def one(ep, work, repo=ROOT, org=True, mode="produce", slot_h=10, drawn=False, t
         else:                                                                      # the recipe of the end-to-end test in tests/test_v12_org.py
             core._store = core.LocalStore(os.path.join(work, "sheet.json")); core._store.ensure_tabs(); core._settings_cache = None
             for k, v in TEST_SETTINGS.items(): core.set_setting(k, v)
+            from whatifs import cellmoves as CM; core.set_setting("STANDARDS_DONE", CM.stamped())      # M12: the old values this walk plants on purpose stay (as tools/demo.py)
             if org: core.set_setting("HD_GATE_ON", "TRUE")                          # v12 B-OWNER (R22 (11)): the gate is FALSE as shipped; the sweep's runs with the organisation on walk it (R24)
             if not org: core.set_setting("ORG_ON", "FALSE")
             V.KokoroBackend = lambda blend: ToneVoice()
@@ -700,6 +702,8 @@ def _strategy_of(core, ep, org=True):
         if (len(st.rows("Decisions")), len(acts("strategy"))) != before: return False, "the organisation is off and a round of Strategy wrote a row or a message"
         return True, "the month's decision held: the organisation is off, nothing was written (0 decisions)"
     for k, v in (("STRATEGY_ON", "TRUE"), ("ARM_STAND_IN_ON", "TRUE"), ("PLAYBOOK_ON", "TRUE"), ("SHORT_FORMAT_FORCE", ""), ("SHORT_SHARE_S2", "40")): core.set_setting(k, v)
+    from whatifs.org import strategy as STR0
+    days = core.S("STRATEGY_UNDO_FREEZE_DAYS"); core.set_setting("STRATEGY_UNDO_FREEZE_DAYS", "0"); STR0.hand("SHORT_SHARE_S2", "40"); core.set_setting("STRATEGY_UNDO_FREEZE_DAYS", days)      # B13 (25 Dec 2026): S2 ships 0, so the 40 planted here is a value typed long ago, no longer left alone
     own = next((r for r in st.rows("Ladder") if r.get("id") == "SH" + ep[2:]), None)
     t0 = core.parse_iso((own or {}).get("posted")) or core.now_utc(); base = t0 - dt.timedelta(hours=20)
     plan = [("S1", v) for v in (20, 30, 50, 80)] + [("S3", v) for v in (90, 120, 200, 400)] + [("S2", v) for v in (5, 5, 10, 10, 10, 10, 20, 300)]      # THIRD PR T8 (WS7, C-c):
@@ -724,7 +728,7 @@ def _strategy_of(core, ep, org=True):
     real = STR.now_utc; STR.now_utc = lambda: real() + dt.timedelta(days=1)                                      # (d) a planted day later
     try: CLI.strategy_round()
     finally: STR.now_utc = real
-    again = [r for r in st.rows("Decisions") if r.get("key") == "SHORT_SHARE_S2" and r["id"] != d["id"] and r.get("state") not in ("judged",)]
+    again = [r for r in st.rows("Decisions") if r.get("key") == "SHORT_SHARE_S2" and r["id"] != d["id"] and r.get("state") not in ("judged", "hand")]
     cs = {r["kind"]: r for r in st.rows("Candidates")}
     if again: p.append("(d) the next round moved SHORT_SHARE_S2 again")
     if (cs.get("machine") or {}).get("state") != "trial" or (cs.get("hand") or {}).get("state") != "for his desk (B9)": p.append(f"(d) the candidates read {[(k, v.get('state')) for k, v in cs.items()]}")

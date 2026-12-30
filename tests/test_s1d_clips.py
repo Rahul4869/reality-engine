@@ -8,7 +8,7 @@ from whatifs import clips as CL, core, formats as FMT, looks as LK, models as M,
 from tests import test_s1d_look as LT
 from tests.test_s1d_look import SC, _make, _png, _rows
 
-KINDS = ("clip_heygen_768_5s", "clip_h3max_768_3s", "clip_h3turbo_768_3s", "clip_h3turbo_768_2s", "clip_omni_720_3s")      # the plan's five (m0's table)
+KINDS = ("clip_heygen_768_5s", "clip_h3max_768_3s", "clip_h3turbo_768_3s", "clip_h3turbo_768_2s", "clip_omni_720_3s", "clip_omni_wide_3s", "clip_omni_wide_8s", "clip_omni_tall_8s")      # the plan's five (m0's table)
 
 
 def _d_run(monkeypatch, tmp_path, setting, judge="pass"):
@@ -43,7 +43,7 @@ def test_every_kind_is_a_valid_cell_value(monkeypatch, tmp_path, setting):
 def test_a_reference_kind_gets_the_sheet(monkeypatch, tmp_path, setting):
     setting("SHORT_PICTURE_MEND_ON", "FALSE")
     assert {k for k in KINDS if SK.KINDS[k]["max_refs"] > 0} == {"clip_h3max_768_3s", "clip_omni_720_3s"}      # as on the sample card
-    for n, kind in enumerate(KINDS):
+    for n, kind in enumerate(k for k in KINDS if "_wide_" not in k):      # a wide clip is a long film's: beside an upright start picture it is refused for its shape
         setting("SHORT_CLIP_KIND", kind); ep = f"SHD7R{n}"
         _bought, shots, sheet, err = _make(tmp_path, monkeypatch, setting, ep); assert err is None, (kind, err)
         clips = list(LT.CLIPS); paid = [s for s in shots if s.get("type") == "kling" and s.get("src") == "picture"]

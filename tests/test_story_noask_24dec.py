@@ -16,7 +16,7 @@ def test_no_line_no_chip_and_no_voice_of_the_old_show_gets_into_a_story(quick, m
     s = next(x for x in core.store().rows("Specials") if x["id"] == r["id"]); tx = REL.texts(s); yt = tx["youtube"]["description"].splitlines()
     words = [s["script"], s["title"], *yt, tx["instagram"]["caption"], tx["facebook"]["description"], LAD.own_text(dict(LAD.row(r["id"]), hook="story"))]
     assert used == [] and s["script"].strip() and [l for w in words for l in w.splitlines() if OLD_SHOW.search(l)] == []
-    assert yt[-2] == REL.HOW and yt[-1].startswith("#")      # how a story's description ends: made with AI tools, then its hashtags
+    assert yt[-2].startswith("Original story and characters by ") and yt[-1].startswith("#")      # how a story's description ends: whose it is, then its hashtags (row L109)
 
 def test_no_part_of_the_story_road_knows_the_old_shows_asks():
     """The long film of a set is not made by code yet: whoever builds it on these parts takes none of them along."""

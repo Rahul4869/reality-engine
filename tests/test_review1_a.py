@@ -42,7 +42,7 @@ def test_a2_one_wording_for_what_he_types_and_the_box_takes_the_balance(monkeypa
     assert "type the balance its own page shows now, in US dollars." in html and "type the amount" not in html, html      # the top-up mail
     page = open("mission_control/mission_control.html", encoding="utf-8").read()
     assert "USD you added" not in page and "Record USD ${v.toFixed(2)} added to" not in page                   # the box asks for the same thing
-    assert "Balance its page shows, USD" in page and "Type the balance ${b.name}'s own page shows now, in US dollars: 1 to 1,000." in page
+    assert "Balance its page shows, USD" in page and "Type the balance ${b.name}'s own page shows now, in US dollars: 0 to 1,000." in page
     _cost("fal", 12 * 99)
     assert DS.funded("fal", "30")[0] and abs(G._balance("fal") - 30.0) < 0.01             # first recharge: what he typed is what is left
     _cost("fal", 5 * 99)
@@ -162,7 +162,7 @@ def test_a3_the_ab_note_only_for_a_public_film_and_in_phone_words(setting):
     rows = [r for r in st.rows("Owner_Actions") if r.get("kind") == "ab_ready"]
     assert [r["episode_id"] for r in rows] == ["EPA3LIVE"], [r["episode_id"] for r in rows]              # never a dead, held, private or taken-down film
     t = rows[0]["text"]
-    assert "On your phone: open https://studio.youtube.com/video/vEPA3LIVE/edit in Chrome, tick Desktop site in Chrome's menu, then choose Test & Compare" in t and not t.count("On a computer"), t
+    assert "On your phone: open https://studio.youtube.com/video/vEPA3LIVE/edit in Chrome, tick Desktop site in Chrome's menu, then choose A/B Testing" in t and not t.count("On a computer"), t
 
 
 # ------------------------------------------------------------------ A4: the Short's card says what it is; the dashboard gives its link, not "your e-mail"

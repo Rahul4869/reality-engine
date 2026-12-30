@@ -9,13 +9,21 @@
 # A film with many moves is longer than a cell of the Sheet (its story lies in one): then the shot says only {"moves": "shoes/13"}, and what is written above stands under "13" in data/story/cuts/shoes.json (storycut).
 # A piece whose file is not there: the whole field falls away and the shot is drawn and filmed as its words say.
 from __future__ import annotations
-import functools, json, math, os, re
+import contextlib, functools, json, math, os, re
 
 W, H = 1080, 1920
 PIECES, KEYS = 16, 40           # the most pieces of a shot, the most keys of a piece
 HOW = {"soft": lambda u: u * u * (3 - 2 * u), "land": lambda u: 1 - (1 - u) ** 4, "leave": lambda u: u ** 3, "even": lambda u: u, "over": lambda u: u * (4.70158 + u * (2.70158 * u - 6.40316))}      # the way to a key: 0 = the key before, 1 = this one
 SHADOW = 0.3                    # how dark a piece lies on its ground when its file says nothing
 _NAME, _GROUND = re.compile(r"[a-z0-9_-]+/[a-z0-9_-]+\.png"), re.compile(r"[a-z0-9_-]+/[a-z0-9_-]+\.(?:png|jpg)")
+
+@contextlib.contextmanager
+def size(w, h):
+    """Everything laid, taken and cut inside draws at w by h: a set's long film is 1920 x 1080 (setfilm); a Short keeps W by H."""
+    global W, H
+    was = W, H; W, H = int(w), int(h)
+    try: yield
+    finally: W, H = was
 
 def file(name): return name if os.path.isabs(name) else os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "story", "pieces", *name.split("/"))
 def cuts(name): return os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "story", "cuts", name + ".json")
@@ -182,10 +190,11 @@ def still(lay, base, out, t=0.0):
     if not cv2.imwrite(out, frame(lay, ground(base), t)): raise RuntimeError("the laid picture was not written")
     return out
 
-def pipe(out, fps=30):
-    """ffmpeg, waiting for the pictures of a shot one by one."""
+def pipe(out, fps=30, size=None):
+    """ffmpeg, waiting for the pictures of a shot one by one; size = the width and height of them, a Short's when nothing is said."""
     import subprocess
-    return subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{W}x{H}", "-r", f"{fps:g}", "-i", "-", "-c:v", "libx264", "-preset", "veryfast", "-crf", "16", "-pix_fmt", "yuv420p", out], stdin=subprocess.PIPE)
+    size = size or (W, H)
+    return subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{size[0]}x{size[1]}", "-r", f"{fps:g}", "-i", "-", "-c:v", "libx264", "-preset", "veryfast", "-crf", "16", "-pix_fmt", "yuv420p", out], stdin=subprocess.PIPE)
 
 def film(lay, base, secs, planned, out, fps=30):
     """The shot as a clip of `secs` seconds; its keys were written for `planned` seconds."""

@@ -33,15 +33,16 @@ def test_at_the_seed_limit_nothing_he_hears_yields_and_at_rs_117_the_floor_is_rs
     """The rehearsal's own line (tools/rehearsal.py: 'at the seed limit a tool he hears yields'), at a new Sheet's seed. At Rs 99 a dollar (E3) the
     seed limit paid the floor of motion and that line was green by the rule. At Rs 117 (E4: what his card really pays) a whole month from its
     first day is Rs 545 short even at the floor: E3's STOP clause, reported FOR THE DESK - nothing he hears is turned off for it, the count
-    stays, and the floor fits from a limit of Rs 6,915 (his most, Rs 6,375, does not hold it). The rehearsal's line is not edited and is red by this."""
+    stays, and the floor fits from a limit of Rs 6,916 (his most, Rs 6,375, does not hold it). The rehearsal's line is not edited and is red by this."""
     _shipped(setting, monkeypatch, ab=False); _fill(); _clock(monkeypatch, DEC); _forget()
     assert core.S("BUDGET_FLOOR_INR") == core.DEFAULTS["BUDGET_FLOOR_INR"][0] == "6370" and core.S("USD_INR", float) == 117.0
     y = G.yields(); b = y["bridge"]
     assert y["off"] == frozenset() and b and b["clip_s_max"] == _floor_s()                             # nothing he hears yields; the first sight still moves
-    assert y["fits"] is False and b["short_inr"] == pytest.approx(544.57, abs=0.5), b                  # ... and the floor itself is short at the seed limit
+    assert y["fits"] is False and b["short_inr"] == pytest.approx(545.14, abs=0.5), b                  # ... and the floor itself is short at the seed limit      # RULES 15 (V1): the direction heads the stranger's question and is priced, about 3 paise a look
     p = G.plan_parts(); assert (p["n_long"], p["n_short"]) == (G.max_long_videos(), core.S("SHORTS_PER_MONTH", int))      # the count is never lowered
     _cap(setting, int(G.cells_most_inr())); y = G.yields(); assert y["fits"] is False and y["off"] == frozenset(), y      # his most does not hold it either
-    _cap(setting, 6915); y = G.yields(); assert y["fits"] is True and y["off"] == frozenset() and y["bridge"]["short_inr"] == 0 and y["bridge"]["clip_s_max"] == _floor_s(), y
+    _cap(setting, 6915); assert G.yields()["fits"] is False      # RULES 15 (V1): the priced direction moved where the floor fits by one rupee: 14 paise short at 6,915
+    _cap(setting, 6916); y = G.yields(); assert y["fits"] is True and y["off"] == frozenset() and y["bridge"]["short_inr"] == 0 and y["bridge"]["clip_s_max"] == _floor_s(), y
 
 
 def test_below_the_floor_the_line_says_what_stays_uncovered_and_still_nothing_he_hears_yields(setting, monkeypatch):
@@ -75,9 +76,9 @@ def test_at_the_seed_limit_while_the_library_fills_the_floor_is_short_and_the_so
     the empty library was short by less than that line and the full one paid the floor.)"""
     _shipped(setting, monkeypatch); _clock(monkeypatch, DEC); _cap(setting, int(core.DEFAULTS["BUDGET_FLOOR_INR"][0]))
     y = G.yields(); b = y["bridge"]; line_inr = y["variety_usd"] * core.S("USD_INR", float); empty = b["short_inr"]
-    assert y["off"] == frozenset() and all(G.tool_on(i) for i in ALL5) and y["fits"] is False and b["clip_s_max"] == _floor_s() and empty == pytest.approx(756.72, abs=0.5) and line_inr == 175.5, (y, line_inr)
+    assert y["off"] == frozenset() and all(G.tool_on(i) for i in ALL5) and y["fits"] is False and b["clip_s_max"] == _floor_s() and empty == pytest.approx(757.27, abs=0.5) and line_inr == 175.5, (y, line_inr)      # RULES 15 (V1): the direction heads the stranger's question and is priced, about 3 paise a look
     assert G.split()["fit"] == core.S("SHORTS_PER_MONTH", int) and G.max_long_videos() == 4
     aid = G.yield_tell(DEC); t = next(r for r in core.store().rows("Owner_Actions") if r["id"] == aid)["text"]
     assert f"Rs {b['short_inr']:,.0f} stays uncovered" in t and "Tap Set Rs 6,375 to cover Rs 5 of it" in t, t
     _fill(); y = G.yields(); full = y["bridge"]["short_inr"]
-    assert y["off"] == frozenset() and y["fits"] is False and y["bridge"]["clip_s_max"] == _floor_s() and full == pytest.approx(581.28, abs=0.5) and empty - full == pytest.approx(line_inr, abs=0.1), y
+    assert y["off"] == frozenset() and y["fits"] is False and y["bridge"]["clip_s_max"] == _floor_s() and full == pytest.approx(581.83, abs=0.5) and empty - full == pytest.approx(line_inr, abs=0.1), y      # RULES 15 (V1): the direction heads the stranger's question and is priced, about 3 paise a look

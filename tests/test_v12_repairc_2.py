@@ -90,6 +90,7 @@ def test_the_next_clean_short_never_closes_another_shorts_memo(monkeypatch, sett
     assert len(_mine(a)) == 1 and REL.missing(a) == ["instagram"] and _mine(b) == []      # THE ISSUE: the next clean Short closed another Short's memo
 
 def test_a_later_run_of_the_same_step_never_closes_it_while_a_platform_is_missing(monkeypatch, setting):
+    real = PUB.yt_upload; monkeypatch.setattr(PUB, "yt_upload", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("YouTube start 400: invalidTitle (offline stand-in)")) if PUB._fault("youtube", "fail") else real(*a, **k))      # Job 67 part 9: the stand-in's 503 now waits (it says nothing against the film); a plain 400 still ends after its tries
     sid = _past_tries(monkeypatch, setting, "SHB7C03", "What if the Moon left tonight?", fail=("youtube", "instagram"))
     m = _mine(sid)[0]; assert sorted(m["body"]["platforms"]) == ["instagram", "youtube"]
     assert MEM._on_answer({}, f"KEEP {m['id']}").startswith(f"kept: {sid} is sent once more to ")

@@ -53,6 +53,10 @@ def claude_usd(fam, u):
     pin, pout, read = CLAUDE[fam]; w = u.get("cache_creation") or {}; w5, w1 = w.get("ephemeral_5m_input_tokens", 0), w.get("ephemeral_1h_input_tokens", 0)
     if fam == "haiku" and u["input_tokens"] + u["cache_read_input_tokens"] + w5 + w1 > 100000: pin, pout = 0.50, 2.50      # a prompt over 100,000 tokens
     return ((u["input_tokens"] + u["cache_read_input_tokens"] * read + w5 * 1.25 + w1 * 2) * pin + u["output_tokens"] * pout) / 1e6 + SEARCH * (u.get("server_tool_use") or {}).get("web_search_requests", 0)
+def flex_of(b):
+    """(the part of the price, what the answer says of it) of a request to Google: one that asks serviceTier flex costs half."""
+    return (0.5, {"serviceTier": "flex"}) if (json.loads(b) or {}).get("serviceTier") == "flex" else (1.0, {})
+
 def google_usd(t, mid, tin, tout):
     """What Google's page asks for one answer in words: tokens in and out (its thinking is out)."""
     new = t >= NEW_YEAR
@@ -61,6 +65,11 @@ def google_usd(t, mid, tin, tout):
 def picture_usd(size, tin, tout):
     """One picture of Google's: 1,120 tokens of its answer are a 1K picture (1,680 a 2K one) at 30 dollars a million, the rest of the answer is words and thinking at 7.50."""
     pic = 1680 if size == "2K" else 1120; return (tin * 1.5 + pic * 30.0 + max(0, tout - pic) * 7.5) / 1e6
+def google_page(t, k):
+    """Google's price page in its own form (read 25 Dec 2026), with the prices this world bills, times k."""
+    of = lambda mid: [google_usd(t, mid, *x) * 1e4 * k for x in ((100, 0), (0, 100))]; v = 2 if t >= NEW_YEAR else 1
+    rows = [(m, *of(m)) for m in ("3.8-flash", "3.1-pro-preview")] + [("3.1-flash-tts", 0.5 * v, f"{9.0 * v:g} (audio)")] + [(m, 1.5 * k, f"{7.5 * k:g} (text and thinking)\nEquivalent to ${0.0336 * k:g} per 1K image,") for m in ("nano-banana-3", "3.1-flash-image")]
+    return "\n".join(f"## gemini-{m} {{#gemini-{m}}}\nStandard\nInput price\n${a:g}\nOutput price\n${b if isinstance(b, str) else format(b, 'g')}\nUsed to improve our products\nBatch" for m, a, b in rows)
 def fal_usd(mid, args, sec):
     """What fal's page of this model asks for one order; None = this list has no price for it."""
     chars = len(str(args.get("text") or "")); size = args.get("image_size") if isinstance(args.get("image_size"), dict) else {}; mp = max(1, -(-int(size.get("width") or 720) * int(size.get("height") or 1280) // 1000000))
@@ -160,6 +169,14 @@ class Kit:
 
 
 # ------------------------------------------------------------------ the world
+def film_by_sha(rows, sha):
+    """(number, seconds) of the film whose master this file is, by the record on tab Specials; ("", None) = none. A long film's file carries no mark of its own."""
+    r = next((r for r in rows if sha and str(r.get("sha") or "") == sha), None)
+    if not r: return "", None
+    try: return str(r.get("id") or ""), float(r.get("sec"))
+    except (TypeError, ValueError): return str(r.get("id") or ""), None
+
+
 class World:
     """One memory, one life. handle() answers one request at the world's time `t` (seconds since 1970, UTC)."""
     def __init__(self, life, kit, seed="1"):
@@ -220,11 +237,11 @@ class World:
             with open(os.path.join(self.life.dir, "texts.jsonl"), "a", encoding="ascii", newline="\n") as f: f.write(json.dumps({"h": k, "text": s}) + "\n")
             self.kept.add(k)
         return k if s else ""
-    def note(self, who, model, question, answer, system="", role=""):
+    def note(self, who, model, question, answer, system="", role="", takes=0.0):
         """One question to a model, or one order of a picture, a clip or a sound, with what came back: who asked it (role), for which film, in which job."""
         job, hint = self.asker; run = getattr(job, "run", None) or {}
         self.asks.append({"t": self.t, "role": role or hint.get("role") or ("film_judge" if hint.get("judge") else "?"), "ep": hint.get("ep") or hint.get("film") or "", "job": getattr(job, "id", 0), "wf": run.get("wf", ""), "at": hint.get("at", ""),
-                          "who": who, "model": str(model), "s": self.text(system), "q": self.text(question), "a": self.text(answer)})
+                          "who": who, "model": str(model), "s": self.text(system), "q": self.text(question), "a": self.text(answer), "home": None if who == "fal" else self.t + takes})      # home: when what was ordered had come, `takes` seconds after it was ordered (fal's is fetched later: falfile)
 
     # --- Google sign-in
     def oauth(self, t, job, m, p, q, h, b, hint):
@@ -337,7 +354,7 @@ class World:
             return js(r) if r else js({"type": "error", "error": {"type": "not_found_error", "message": "model not found"}}, 404)
         if p.startswith("/v1/messages/batches"):
             if m == "POST" and p.endswith("/batches"):
-                bid = f"msgbatch_{len(self.batches)}"; rq = json.loads(b)["requests"]; out = [dict(custom_id=r["custom_id"], result=self._msg(t, r["params"], h, hint, half=True)) for r in rq]
+                bid = f"msgbatch_{len(self.batches)}"; rq = json.loads(b)["requests"]; tx = hint.get("texts") or [None] * len(rq); out = [dict(custom_id=r["custom_id"], result=self._msg(t, r["params"], h, dict(hint, text=x) if x else hint, half=True)) for r, x in zip(rq, tx)]
                 self.batches[bid] = {"at": t, "out": out}; return js({"id": bid, "processing_status": "in_progress", "results_url": None})
             bid = p.split("/")[4]; B = self.batches[bid]; done = t - B["at"] > 40 + 200 * h01(bid, self.seed) or p.endswith("/cancel")
             if p.endswith("/results"): return 200, {"Content-Type": "application/x-jsonl"}, "\n".join(json.dumps(x) for x in B["out"]).encode(), 0.5
@@ -388,12 +405,12 @@ class World:
             if self.f("picture404") or not any(x["name"].endswith("/" + str(mid)) for x in self.google_models()): return gerr(404, f"models/{mid} is not found for API version v1beta, or is not supported", "", "NOT_FOUND")
             key = hashlib.sha256(b + str(self.n).encode()).hexdigest(); double = 2.0 if self.f("google_double") else 1.0
             if img == "image":
-                self.pay(t, "google", picture_usd((body.get("response_format") or {}).get("image_size"), 1500, 1520 + 80) * double, "picture", mid); self.note("google", mid, "\n".join(told(body)), "(a picture)", role="picture")
+                self.pay(t, "google", picture_usd((body.get("response_format") or {}).get("image_size"), 1500, 1520 + 80) * double, "picture", mid); self.note("google", mid, "\n".join(told(body)), "(a picture)", role="picture", takes=14 + 10 * h01(key))
                 return js({"id": f"int_{self.n}", "steps": [{"type": "model_output", "content": [{"type": "image", "mime_type": "image/png", "data": base64.b64encode(self.kit.picture(key)).decode()}]}],
                            "usage": {"total_input_tokens": 1500, "total_output_tokens": 1520, "total_thought_tokens": 80}}, 200, 14 + 10 * h01(key))
             if img == "video":
-                self.pay(t, "google", 3 * OMNI_S * double, "clip", mid); self.note("google", mid, "\n".join(told(body)), "(a clip)", role="clip"); return js({"steps": [{"type": "model_output", "content": [{"type": "video", "mime_type": "video/mp4", "data": base64.b64encode(self.kit.clip(key, 3, 720, 1280)).decode()}]}]}, 200, 70)
-            txt = hint.get("tts") or "hello"; pcm, _ = self.kit.voice(txt); self.pay(t, "google", voice_usd(t, len(pcm) // 1920), "voice", mid); self.note("google", mid, "\n".join(told(body)), "(a voice)", role="voice")
+                self.pay(t, "google", 3 * OMNI_S * double, "clip", mid); self.note("google", mid, "\n".join(told(body)), "(a clip)", role="clip", takes=70); return js({"steps": [{"type": "model_output", "content": [{"type": "video", "mime_type": "video/mp4", "data": base64.b64encode(self.kit.clip(key, 3, 720, 1280)).decode()}]}]}, 200, 70)
+            txt = hint.get("tts") or "hello"; pcm, _ = self.kit.voice(txt); self.pay(t, "google", voice_usd(t, len(pcm) // 1920), "voice", mid); self.note("google", mid, "\n".join(told(body)), "(a voice)", role="voice", takes=15)
             return js({"steps": [{"type": "model_output", "content": [{"type": "audio", "mime_type": "audio/L16;rate=24000", "data": base64.b64encode(pcm).decode()}]}], "usage": {"total_input_tokens": 100, "total_output_tokens": len(pcm) // 1920}}, 200, 15)
         g = re.match(r"/v1beta/models/([^:]+):(\w+)$", p)
         if g and m == "POST":
@@ -406,10 +423,10 @@ class World:
             if g_ == "blocked": return js({"promptFeedback": {"blockReason": "PROHIBITED_CONTENT"}, "usageMetadata": {"promptTokenCount": len(b) // 4, "totalTokenCount": len(b) // 4}, "modelVersion": mid})      # a refused question: code 200 and no candidate at all
             vids = len(uris) + raw.count('"mimeType": "video/mp4"'); pics = raw.count('"mimeType": "image/'); chars = len(re.sub(r'"data": "[^"]+"', "", raw))
             tin = chars // 4 + vids * 75 * 100 + pics * 300; think = min(int((cfg.get("thinkingConfig") or {}).get("thinkingBudget") or 700), 3600 if vids else 1200); txt = self._rubbish(self.judge(hint) or hint.get("text") or '{"ok": true}')
-            out = len(txt) // 4; self.pay(t, "google", google_usd(t, mid, tin, out + think) * (2.0 if self.f("google_double") else 1.0), "a look at a film" if vids else "a look at pictures" if pics else "words", mid)
+            out = len(txt) // 4; half, tier = flex_of(b); self.pay(t, "google", google_usd(t, mid, tin, out + think) * half * (2.0 if self.f("google_double") else 1.0), "a look at a film" if vids else "a look at pictures" if pics else "words", mid)
             said = json.loads(b); self.note("google", mid, "\n".join(told(said.get("contents")) + uris), txt, "\n".join(told(said.get("systemInstruction") or said.get("system_instruction"))))
             return js({"candidates": [dict({"content": {"parts": [{"text": txt}], "role": "model"}, "finishReason": "STOP"}, **({"groundingMetadata": hint["ground"]} if hint.get("ground") else {}))], "modelVersion": mid,
-                       "usageMetadata": {"promptTokenCount": tin, "candidatesTokenCount": out, "thoughtsTokenCount": think, "totalTokenCount": tin + out + think}}, 200, 13.0 if vids else 5.0 + think / 200.0)
+                       "usageMetadata": {"promptTokenCount": tin, "candidatesTokenCount": out, "thoughtsTokenCount": think, "totalTokenCount": tin + out + think, **tier}}, 200, 13.0 if vids else 5.0 + think / 200.0)
         return None
     def judge(self, hint):
         """The film judge's answer: a film is good or not, by its id (5 in 6 good; every one in a life of stories, which loses a film only where one was planted: 24 Dec 2026), or as the day's trouble says. A look is never unread but on a rubbish day."""
@@ -436,7 +453,7 @@ class World:
             usd = fal_usd(mid, args, sec); say = "sound" if "sound" in mid else FAL_SAY[kind]
             if usd is None: self.no_price[mid] = self.no_price.get(mid, 0) + 1; usd = 0.05 * sec if kind == "video" else 0.05      # a guess, and said on the sheet
             self.jobs[rid] = {"mid": mid, "args": {k: v for k, v in args.items() if k not in ("image_url", "reference_image_urls", "start_image_url")}, "at": t, "lat": lat, "kind": kind, "key": key, "sec": sec, "bad": bad}; self.pay(t, "fal", 0.0 if bad else usd, say, mid)
-            self.note("fal", mid, str(args.get("prompt") or args.get("text") or ""), "(it failed)" if bad else f"(a {say})", role=say)
+            self.note("fal", mid, str(args.get("prompt") or args.get("text") or ""), "(it failed)" if bad else f"(a {say})", role=say); self.jobs[rid]["ask"] = self.asks[-1]
             base = f"https://queue.fal.run/{mid}/requests/{rid}"; return js({"request_id": rid, "status": "IN_QUEUE", "status_url": base + "/status", "response_url": base}, 200, 0.8)
         rid = re.search(r"/requests/(r\d+)", p).group(1); J_ = self.jobs[rid]; done = t - J_["at"] >= J_["lat"]
         if p.endswith("/status"): return js({"status": "COMPLETED" if done else "IN_PROGRESS", "request_id": rid})
@@ -449,6 +466,7 @@ class World:
         return js({"audio": {"url": f + ".wav", "content_type": "audio/wav"}})
     def falfile(self, t, job, m, p, q, h, b, hint):
         rid, ext = re.search(r"/files/(r\d+)\.(\w+)", p).groups(); J_ = self.jobs[rid]
+        J_["ask"]["home"] = t
         own = J_["key"].encode()                                   # no two bought files are byte for byte the same
         if ext == "png": data = self.kit.picture(J_["key"]) + own
         elif ext == "mp4": data = self.kit.clip(J_["key"], J_["sec"]) + struct.pack(">I", 8 + len(own)) + b"free" + own
@@ -576,6 +594,7 @@ class World:
     def rate(self, *a): return js({"base": "USD", "rates": {"INR": BANK}})
     def page(self, t, job, m, p, q, h, b, hint):
         if self.host not in PAGES or m not in ("GET", "HEAD"): return None
+        if p.endswith("/docs/pricing") and "goog" in self.host: return 200, {"Content-Type": "text/html"}, google_page(t, 2.0 if self.f("google_double") else 1.0).encode(), 0.6
         return 200, {"Content-Type": "text/html"}, b"<html><body><p>A page that says the same every day.</p></body></html>", 0.6
 
     # --- Drive
@@ -593,7 +612,7 @@ class World:
                 if q.get("uploadType") == "resumable": return 200, {"Location": f"https://www.googleapis.com/upload/drive/v3/files?session={i}"}, b"", 0.6
             else: self.drive[i].update(json.loads(b))
             return js({"id": i, "name": self.drive[i]["name"]})
-        if not fid: return js({"files": [{"id": k, "name": v["name"]} for k, v in self.drive.items() if v.get("name") and f"'{v['name']}'" in q.get("q", "")]})
+        if not fid: return js({"files": [{"id": k, "name": v["name"]} for k, v in self.drive.items() if v.get("name") and (f"'{v['name']}'" in q.get("q", "") or (g_ := re.search(r"name contains '([^']+)'", q.get("q", ""))) and v["name"].startswith(g_.group(1)))][::-1]})
         F = self.drive.get(fid)
         if F is None: return gerr(404, f"File not found: {fid}.", "notFound")
         if more and more.startswith("/permissions"):
@@ -662,8 +681,15 @@ class World:
             self.hot.setdefault(v, int(20000 * 10 ** (2.2 * h01("top", v)) if h01("hot", v) < 1 / 40 else usual * (0.4 + 1.4 * h01("low", v))))
         return out
     def found(self, q, t):
-        """A search's answer: ten films by its words and the day, all public since publishedAfter where that is asked for, as YouTube keeps to it."""
-        n = int(q.get("maxResults") or 5); day = int(t // 86400); out = []; since = max(dt.datetime.fromisoformat(q["publishedAfter"].replace("Z", "+00:00")).timestamp(), t - 86400 * 60) if q.get("publishedAfter") else 0
+        """A search's answer: ten films by its words and the day, all public since publishedAfter where that is asked for, as YouTube keeps to it. A phrase in double quotes
+        (a comic idea's own title check) finds only films whose title carries that phrase: the world's invented films do not, so a new made-up title finds none."""
+        raw = str(q.get("q") or "").strip(); mine = raw.startswith('"') and raw.endswith('"'); phrase = " ".join(raw.strip('"').split()).lower()
+        since = max(dt.datetime.fromisoformat(q["publishedAfter"].replace("Z", "+00:00")).timestamp(), t - 86400 * 60) if q.get("publishedAfter") else 0
+        if mine:
+            return [{"id": {"kind": "youtube#video", "videoId": k}, "snippet": {"title": v["snippet"]["title"], "channelId": v.get("ch", "UCours"), "channelTitle": "ours",
+                     "publishedAt": dt.datetime.fromtimestamp(v["at"], dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "description": ""}}
+                    for k, v in self.videos.items() if phrase and phrase in str(v["snippet"]["title"]).lower() and v["at"] >= since]
+        n = int(q.get("maxResults") or 5); day = int(t // 86400); out = []
         for i in range(min(n, 10)):
             v = hashlib.md5(f"{q.get('q')}{i}{day}".encode()).hexdigest()[:11]; at = since + 0.9 * (t - since) * h01("y", v) if since else t - 86400 * 9
             if since: self.young.setdefault(v, at)
@@ -685,7 +711,7 @@ class World:
             if not f or not film or any(v["film"] == film["id"] for v in self.videos.values()): continue
             self.aired += 1; k = f"OUR{self.aired:03d}xxxxx"
             self.videos[k] = {"snippet": {"title": re.sub(r"\.mp4$", "", str(f["name"])), "description": "", "tags": [], "categoryId": "22"}, "status": {"privacyStatus": "private", "selfDeclaredMadeForKids": False}, "paid": None, "at": t, "sha": hashlib.sha256(f["data"]).hexdigest(), "job": "a person", "bytes": len(f["data"]),
-                              "film": film["id"], "ch": "UCours", "sec": round(float(film.get("sec") or 50)), "sent": t, "by_hand": True, "file": str(f["name"])}
+                              "film": film["id"], "ch": "UCours", "sec": round(float(film.get("sec") or 50)), "sent": t, "by_hand": True, "file": str(f["name"]), "late": float(self.f("yt_list_late") or 0)}
     def item(self, k, t):
         v = self.videos.get(k)
         if v is None: return self.others(k, t) if not k.startswith("OUR") else None
@@ -708,7 +734,7 @@ class World:
                 if self.f("cut"): self.faults.pop("cut"); S_["got"] = (e - a) // 2; raise Wire("ConnectionError", "the upload was cut")
                 S_["got"] = e + 1
                 if e + 1 < n: return 308, {"Range": f"bytes=0-{e}"}, b"", wait
-                self.aired += 1; k = f"OUR{self.aired:03d}xxxxx"; B = S_["body"]; S_["vid"] = k; st = dict(B["status"]); self.videos[k] = {"snippet": dict(B["snippet"]), "status": st, "paid": B.get("paidProductPlacementDetails"), "at": t, "sha": hashlib.sha256(b).hexdigest(), "job": job, "bytes": n, "film": hint.get("film") or "", "ch": self.channel(h), "sec": hint.get("sec") or 50, "sent": S_["at"]}; self.landed = k
+                self.aired += 1; k = f"OUR{self.aired:03d}xxxxx"; B = S_["body"]; S_["vid"] = k; st = dict(B["status"]); self.videos[k] = {"snippet": dict(B["snippet"]), "status": st, "paid": B.get("paidProductPlacementDetails"), "at": t, "sha": hashlib.sha256(b).hexdigest(), "job": job, "bytes": n, "film": hint.get("film") or film_by_sha(self.rows("Specials"), hashlib.sha256(b).hexdigest())[0], "ch": self.channel(h), "sec": hint.get("sec") or film_by_sha(self.rows("Specials"), hashlib.sha256(b).hexdigest())[1] or 50, "sent": S_["at"]}; self.landed = k
                 if st.get("privacyStatus") == "public": self.went_public(k, t)
                 return js({"id": k, "status": st, "snippet": B["snippet"]}, 200, wait)
             s = f"s{len(self.uploads) + 1}"; self.uploads[s] = {"body": json.loads(b), "got": 0, "at": t}; return 200, {"Location": f"https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&session={s}"}, b"", 0.8
@@ -738,7 +764,7 @@ class World:
             if m == "POST": return js({"id": "pi1"})
             if q.get("playlistId") == "UUours" and not self.videos: return gerr(404, "The playlist identified with the request's playlistId parameter cannot be found.", "playlistNotFound", "NOT_FOUND")      # a channel without a film has no list of uploads yet (Google's tracker, issue 252506302)
             if q.get("playlistId") == "UUours":                              # our own uploads, newest first, each with its own title and time (invented titles once hid a film from the run that looked for it)
-                own = [(k, v["snippet"]["title"], dt.datetime.fromtimestamp(v["at"], dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")) for k, v in self.videos.items()][::-1]
+                own = [(k, v["snippet"]["title"], dt.datetime.fromtimestamp(v["at"], dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")) for k, v in self.videos.items() if t >= v["at"] + v.get("late", 0)][::-1]
                 return js({"items": [{"id": k, "snippet": {"title": n, "publishedAt": d, "resourceId": {"videoId": k}}, "contentDetails": {"videoId": k, "videoPublishedAt": d}} for k, n, d in own[:int(q.get("maxResults") or 5)]], "pageInfo": {"totalResults": len(own)}})
             ids = self.newest(str(q.get("playlistId")), int(q.get("maxResults") or 5), t); day = lambda at: dt.datetime.fromtimestamp(at, dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
             return js({"items": [{"id": i, "snippet": {"title": f"What if {i[:5]} happened?", "publishedAt": day(at), "resourceId": {"videoId": i}}, "contentDetails": {"videoId": i, "videoPublishedAt": day(at)}} for i, at in ids], "pageInfo": {"totalResults": len(ids)}})
@@ -761,7 +787,10 @@ class World:
         if self.f("yt_dead"): return gerr(401, "Request had invalid authentication credentials.", "authError", "UNAUTHENTICATED")
         ms = q.get("metrics", "").split(","); ds = [x for x in q.get("dimensions", "").split(",") if x]; fl = dict(x.split("==", 1) for x in q.get("filters", "").split(";") if "==" in x); d0, d1 = q.get("startDate"), q.get("endDate")
         ts = lambda s: calendar.timegm(dt.datetime.strptime(s, "%Y-%m-%d").timetuple()); ids = [x for x in fl.get("video", "").split(",") if x in self.videos] if "video" in fl else [k for k, v in self.videos.items() if v.get("public_at")]
-        if fl.get("creatorContentType", "SHORTS").upper() not in ("SHORTS",) or "isCurated" in fl: ids = []
+        ctype = lambda v: "SHORTS" if float(v.get("sec") or 50) <= 180 else "VIDEOS"      # a film is named by its own length, as YouTube names it: a long film is no Short
+        want_type = fl.get("creatorContentType", "").upper()
+        if want_type: ids = [k for k in ids if ctype(self.videos[k]) == want_type]
+        if "isCurated" in fl: ids = []
         pct = lambda ks: 84.0 if any(self.hot_film(x, t) for x in ks) else 61.0      # the life's hit is watched as a hit is: further than the others (84 percent: NOT CHECKED)
         if ds == ["elapsedVideoTimeRatio"]:      # YouTube's watching curve: one film at a time, 100 points, and none while no view of it is counted
             v = self.videos[ids[0]] if len(ids) == 1 and "video" in fl else None; z = min(ts(d1), (t - 60 * 3600) // 86400 * 86400) + 86400
@@ -773,7 +802,7 @@ class World:
             while x <= ts(d1) and x + 60 * 3600 <= t:
                 n = self.views_at(self.videos[k], x + 86400) - self.views_at(self.videos[k], x); key = []
                 for d in ds:
-                    key.append({"video": k, "day": dt.datetime.fromtimestamp(x, dt.timezone.utc).strftime("%Y-%m-%d"), "month": dt.datetime.fromtimestamp(x, dt.timezone.utc).strftime("%Y-%m"), "creatorContentType": "SHORTS", "country": "US", "insightTrafficSourceType": "SHORTS", "subscribedStatus": "UNSUBSCRIBED", "deviceType": "MOBILE", "ageGroup": "age25-34", "gender": "male"}.get(d, "x"))
+                    key.append({"video": k, "day": dt.datetime.fromtimestamp(x, dt.timezone.utc).strftime("%Y-%m-%d"), "month": dt.datetime.fromtimestamp(x, dt.timezone.utc).strftime("%Y-%m"), "creatorContentType": ctype(self.videos[k]), "country": "US", "insightTrafficSourceType": "SHORTS", "subscribedStatus": "UNSUBSCRIBED", "deviceType": "MOBILE", "ageGroup": "age25-34", "gender": "male"}.get(d, "x"))
                 x += 86400
                 if n or "insightTrafficSourceType" not in ds: rows[tuple(key)] = rows.get(tuple(key), 0) + n      # a source that brought nobody has no row
         def met(name, n, k=()):
