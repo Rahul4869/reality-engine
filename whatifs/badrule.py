@@ -42,7 +42,8 @@ def _alarm(line, check, run, told, fn):
     k = f"{line}|{check}"; paper = line == "paper"; was = told.get(k); job = os.environ.get("WI_CRASH_FILE", "").strip()
     if was == "filed" or (job and os.path.exists(crash_file())): return      # a crash of this very job has its own record and its own repair: this one is told at the next stop
     found = run[-1][1][check]; films = line == "film"
-    if any(OUTSIDE.search(r[1][check]) for r in run) or (paper and check == "money"): why, do, waits = "what stopped them came from outside the code", "Nothing for you to do yet: it is tried again by itself", False
+    if any(OUTSIDE.search(r[1][check]) for r in run): why, do, waits = "what stopped them came from outside the code", "Nothing for you to do yet: it is tried again by itself", False
+    elif paper and check == "money": why, do, waits = "each film's cost went over the per-film budget limit", "New long films rest for a week, then one is tried again", False
     elif not (job and fn): why, do, waits = "this job has no road to the repair", "Give this card to a coding assistant", False
     elif BLD.had_repair(case := _said(line, check, run, fn)): why, do, waits = "it was repaired three times in 90 days and came back; a repair by itself does not start again", "You are needed: give this card to a coding assistant, who has to find why the repairs did not hold", False
     else: why, do, waits = BLD.repair_shut(films)

@@ -6,7 +6,7 @@ import copy, os
 import yaml
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-MAIL_IF = "github.event_name == 'pull_request' && success()"
+MAIL_IF = "${{ !cancelled() && !failure() && github.event_name == 'pull_request' && (needs.guard_and_rehearsal.result == 'success' || needs.bitten.result == 'success') }}"      # M11: after the road that ran
 
 
 def _load():

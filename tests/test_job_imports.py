@@ -15,7 +15,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # the names a pip package is imported by (its own and those of the packages it brings); a package missing here makes the test red, never silent
 PIP_IMPORTS = {"requests": ["requests", "urllib3", "certifi", "charset_normalizer", "idna"], "numpy": ["numpy"], "pillow": ["PIL"],
                "cryptography": ["cryptography", "cffi", "pycparser"], "opencv-python-headless": ["cv2"], "soundfile": ["soundfile", "cffi", "pycparser"],
-               "pytest": ["pytest", "pluggy", "iniconfig", "packaging"], "pyyaml": ["yaml"], "python-docx": ["docx", "lxml", "typing_extensions"],
+               "pytest": ["pytest", "pluggy", "iniconfig", "packaging"], "pytest-xdist": ["xdist"], "pyyaml": ["yaml"], "python-docx": ["docx", "lxml", "typing_extensions"],
                "skia-python": ["skia"], "time-machine": ["time_machine"]}
 SYSTEM = ["tzdata"]          # the system's time zones: Ubuntu has them; on Windows the tzdata package stands in for them
 LOOK = ["look", "look_armed_this_month", "look_armed_next_month"]          # the flagship not armed; armed with Part 2's slot in this month / the next
@@ -25,7 +25,7 @@ SCENARIOS = {("pipeline.yml", "tick"): ["paused", "nothing_to_start", "video_may
              ("whatsapp.yml", "inbound"): ["resume", "status", "approve", "typed", "snapshot"],
              ("preprod.yml", "due"): LOOK, ("preprod.yml", "preprod"): LOOK, ("special.yml", "due"): LOOK,
              ("learn.yml", "run"): ["learn", "snapshot"],      # BATTLE A1: the learning run under its own line (no torch, no speech or depth model)
-             ("checks.yml", "ready_mail"): ["prready", "snapshot"], ("claude-build.yml", "report"): ["build_ready", "build_used", "snapshot"],
+             ("checks.yml", "ready_mail"): ["prready", "snapshot"], ("claude-build.yml", "report"): ["build_ready", "build_used", "check_road", "snapshot"],
              ("preview.yml", "decide"): ["previewdecide", "snapshot"], ("research.yml", "run"): ["research", "research_new_models", "snapshot"], ("sheets.yml", "sheets"): ["sheets", "snapshot"],
              ("upload_check.yml", "check"): ["upload_check", "snapshot"], ("wa_setup.yml", "setup"): ["wa_templates"],
              ("repair.yml", "repair"): ["plan_guard_imports", "repair_imports"], ("google_signin.yml", "signin"): ["signin_imports"],
@@ -36,11 +36,12 @@ SCENARIOS = {("pipeline.yml", "tick"): ["paused", "nothing_to_start", "video_may
              **{("stage.yml", j): ["stage_film"] for j in ("cloud", "draw", "done")},      # THE STAGE (26 Dec 2026): the three jobs that draw a film, on a film of two scenes; only the browser is a stand-in
              ("sample.yml", "buy"): ["buy"]}      # M0 v3 (T-D): BUY on main - GATE's copy of the test card bought through whatifs.samplekinds over a fake seller
 NOT_RUN = {("checks.yml", "guard_and_rehearsal"): "it runs the unit suite and the rehearsal themselves under this line: every test it runs is its proof",
+           ("checks.yml", "bitten"): "M11: the private road - it runs tests and the rehearsal themselves under this line",
            ("lookahead.yml", "ahead"): "it runs the unit suite itself under this line, on a day still to come: every test it runs is its proof",
            ("claude-build.yml", "build"): "Claude Code works there; whatifs runs only in the commands it types (gen_docs, Plan Guard, tests), under repair.yml's own list",
            ("restore.yml", "restore"): "an inline script of its own (python-docx and the standard library); no repo module runs there",
            ("sample.yml", "assemble"): "the branch's assembler (tools/sample_maker.py: no key, no whatifs) lives on the samples branch, pinned by its own tests there"}
-COMMAND = {"look": None, "prready": ["prready"], "build_ready": ["build_ready", "41", "tweak", "build-41", "", "12", "0"], "build_used": ["build_used", "BR-1", "12", "0"],
+COMMAND = {"look": None, "prready": ["prready"], "build_ready": ["build_ready", "41", "tweak", "build-41", "", "12", "0"], "build_used": ["build_used", "BR-1", "12", "0"], "check_road": ["check_road"],
            "previewdecide": ["previewdecide", "APPROVE DRAFT20261206"], "research": ["research"], "sheets": ["sheets"], "upload_check": ["upload_check", "--force"],
            "wa_templates": ["wa_templates"], "learn": ["learn"]}
 
