@@ -5,7 +5,7 @@ import copy, json, os
 
 from whatifs import core
 from whatifs.core import S, log, scrub
-from whatifs import storyshort as ST
+from whatifs import direction as DIR, storyshort as ST
 
 POINTS = {"happened": "what happened", "wanted": "what he wanted", "changed": "what is different at the end", "cost": "what it cost him"}
 HOLDS = "happened"              # the one point that holds a film when two viewers both miss it; what he wanted, what changed and what it cost him are only written down (24 Dec 2026)
@@ -104,8 +104,9 @@ def anew(st, sg, ep):
     from whatifs.models import ask
     can = [k for k in ST.pictures(st) if k > 1 and not ST.laid(st, k)]; two = copy.deepcopy(st); n = 0
     try:
-        ans = ask("story_draw", ANEW.format(DRAW.MOST), "WHAT WAS MISSED\n" + _beside(st, sg.get("answer"), sg["lost"]) + "\n\nTHE STORY\n" + ST._plain(st) + "\n\nTHE PICTURES THAT CAN BE MADE ANEW\n" + "\n".join(f"SHOT {k}\n  START: {ST.shots(st)[k - 1]['start']}\n  END: {ST.shots(st)[k - 1]['end']}" for k in can), max_tokens=3000, temperature=0.4, episode=ep)
+        ans = ask("story_draw", DIR.head(ANEW.format(DRAW.MOST)), "WHAT WAS MISSED\n" + _beside(st, sg.get("answer"), sg["lost"]) + "\n\nTHE STORY\n" + ST._plain(st) + "\n\nTHE PICTURES THAT CAN BE MADE ANEW\n" + "\n".join(f"SHOT {k}\n  START: {ST.shots(st)[k - 1]['start']}\n  END: {ST.shots(st)[k - 1]['end']}" for k in can), max_tokens=3000, temperature=0.4, episode=ep)
         for a in ans["shots"]:
             if n < SHOTS and int(a["shot"]) in can: n += DRAW.put(two, int(a["shot"]), a.get("start"), a.get("end"))
     except Exception as e: log(f"Short {ep}: nobody told its weak pictures anew ({scrub(e)[:120]})", "WARN", ep); return None
-    return two if n else None
+    from whatifs import stagefilm as SF
+    return SF.told_anew(st, two, ep) if n else None

@@ -536,6 +536,14 @@ class _LiveSheet(core.SheetStore):
         if method != "GET": self._forget(url)                                                   # as the real _req: a write forgets the kept reads
         if "fields=sheets.properties" in url:
             return {"sheets": [{"properties": {"title": t, "sheetId": n, "gridProperties": {"columnCount": self.w[t]}}} for n, t in enumerate(core.TABS)]}
+        if "/values:batchUpdate" in url:
+            for it in kw["json"]["data"]:
+                t, col, n = re.match(r"^([^!]+)!([A-Z]+)(\d+)$", it["range"]).groups()
+                ci = sum((ord(c) - 64) * 26 ** i for i, c in enumerate(reversed(col))) - 1; n = int(n)
+                while len(self.v[t]) < n: self.v[t].append([])
+                while len(self.v[t][n - 1]) <= ci: self.v[t][n - 1].append("")
+                self.v[t][n - 1][ci] = it["values"][0][0]
+            return {}
         if url.endswith(":batchUpdate"):
             for r in kw["json"]["requests"]:
                 if "appendDimension" in r: self.w[list(core.TABS)[r["appendDimension"]["sheetId"]]] += r["appendDimension"]["length"]
@@ -559,18 +567,17 @@ def test_g5_a_live_ladder_tab_without_votes_works_unshifted_and_the_daily_learn_
     monkeypatch.setattr(LAD, "store", lambda: sh); setting("FIRST_COMMENT_ON", "FALSE")
     # (a) today, the switch OFF: an append, a read and an update of the old tab - nothing fails, nothing shifts, nothing warns
     assert LAD.enter({"id": "S9", "premise": "p9", "title": "t9", "hook": "you_pov", "yt_id": "Y9", "ts": "2026-12-06T09:00:00Z"}, hook_line="Line nine.")
-    assert len(sh.v["Ladder"][-1]) == 29 and sh.v["Ladder"][-1][-1] == "" and len(sh.v["Ladder"][0]) == 28      # the 29th cell is empty, under no header
-    s9 = LAD.row("S9"); assert (s9["hook_line"], s9["note"], s9["state"], s9["yt_id"]) == ("Line nine.", "footage not kept", "POSTED", "Y9") and "votes" not in s9
-    assert LAD._set("C0", v48=5) is None and LAD.row("C0")["v48"] == "5" and LAD.row("C0")["hook_line"] == "Line zero." and len(sh.v["Ladder"][1]) == 28
+    assert len(sh.v["Ladder"][-1]) == 29 and sh.v["Ladder"][-1][-1] == "" and sh.v["Ladder"][0] == core.TABS["Ladder"]
+    s9 = LAD.row("S9"); assert (s9["hook_line"], s9["note"], s9["state"], s9["yt_id"], s9["votes"]) == ("Line nine.", "footage not kept", "POSTED", "Y9", "")
+    assert LAD._set("C0", v48=5) is None and LAD.row("C0")["v48"] == "5" and LAD.row("C0")["hook_line"] == "Line zero."
     assert LAD.first_comment() == 0
-    LAD._set("C0", votes=3); assert "votes" not in LAD.row("C0")                              # what a missing column costs: a votes write is dropped (only ON writes it)
-    # (b) the daily learn job (learn.yml, 09:41 UTC) begins with ensure_tabs: the header gains `votes` as its last column once, the rows untouched
+    # (b) the daily learn job (learn.yml, 09:41 UTC) begins with ensure_tabs: the header holds `votes` as its last column, the rows untouched
     src = inspect.getsource(MG.learn); assert src.index("st.ensure_tabs()") < src.index("v810_upgrade(st)")
     wf = yaml.safe_load(open(os.path.join(ROOT, ".github", "workflows", "learn.yml"), encoding="utf-8"))
     assert wf[True]["schedule"] == [{"cron": "41 9 * * *"}] and any(st.get("run") == "python -m whatifs.cli learn" for st in wf["jobs"]["run"]["steps"])
     before = [dict(r) for r in sh.rows("Ladder")]; sh.ensure_tabs()
     assert sh.v["Ladder"][0] == core.TABS["Ladder"] and sh.puts.count(("Ladder", 1)) == 1
-    assert [{k: v for k, v in r.items() if k != "votes"} for r in sh.rows("Ladder")] == before and all(r["votes"] == "" for r in sh.rows("Ladder"))
+    assert sh.rows("Ladder") == before and all(r["votes"] == "" for r in sh.rows("Ladder"))
     n = len(sh.puts); sh.ensure_tabs(); assert len(sh.puts) == n and sh.v["Ladder"][0] == core.TABS["Ladder"]       # a second run changes nothing
     LAD._set("C0", votes=3); assert LAD.row("C0")["votes"] == "3" and LAD.row("S9")["hook_line"] == "Line nine."
 

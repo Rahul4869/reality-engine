@@ -218,14 +218,18 @@ def held_gates(m):
     """code_gates, without the three pace numbers while FILM_PACE_HOLDS is FALSE: what a film is HELD for."""
     return [k for k in code_gates(m) if k not in RECORD_ONLY or S("FILM_PACE_HOLDS", bool)]
 
-def still_time(path):
-    """The percent of the film in which nothing moves: a frame each 0.1 s at 36 x 64 in grey; still = the mean change to the next one is under 1 of 255."""
+def changes(path):
+    """How much the film changes from one tenth of a second to the next: the mean of 255 levels at 36 x 64 in grey; under 1 nothing moves."""
     import numpy as np
     r = subprocess.run(["ffmpeg", "-hide_banner", "-nostdin", "-loglevel", "error", "-i", str(path), "-an", "-vf", "fps=10,scale=36:64,format=gray", "-f", "rawvideo", "-"], capture_output=True, timeout=300)
     f = np.frombuffer(r.stdout, np.uint8).astype(np.int16)
     if r.returncode != 0 or f.size < 2 * 36 * 64: raise RuntimeError(f"the film's movement could not be read (ffmpeg {r.returncode})")
-    f = f[:f.size // (36 * 64) * 36 * 64].reshape(-1, 36 * 64); d = np.abs(np.diff(f, axis=0)).mean(axis=1)
-    return round(100.0 * float((d < 1.0).mean()), 1)
+    f = f[:f.size // (36 * 64) * 36 * 64].reshape(-1, 36 * 64); return np.abs(np.diff(f, axis=0)).mean(axis=1)
+
+def still_time(path, ordered=()):
+    """The percent of the film in which nothing moves (changes). ordered = seconds (from, to) that do not count: there it stands on purpose."""
+    import numpy as np
+    d = changes(path); d = np.array([x for i, x in enumerate(d, 1) if not any(a <= i / 10 <= b for a, b in ordered)] or [255.0]); return round(100.0 * float((d < 1.0).mean()), 1)
 
 def failed_measured(m):
     """The gates a film fails on a number that WAS read (M2 counts these alone: a missing number holds a film, it never proves the judge)."""
@@ -1183,6 +1187,7 @@ def film_verdict(film_id, kind, path=None):
     def void(why, **ev):
         log(f"film judge: {fid} is not judged - {scrub(str(why))[:160]}", "WARN", fid, public=f"film judge: {fid} is not judged (the reason is in the run log)")
         return "void", dict(ev, why=scrub(str(why))[:160], version=v)
+    if kind == PD.SETFILM: from whatifs import setjudge as SJ; return SJ.verdict(film_id, path)      # the long film of a set has a judge of its own
     if kind != "short": return void("the film judge is proven on Shorts only")
     row = next((r for r in store().rows("Specials") if str(r.get("id") or "") == fid and r.get("kind") == "short"), None)
     if not row: return void("no Short of this id is on record")
@@ -1207,8 +1212,9 @@ def film_verdict(film_id, kind, path=None):
         said = " and ".join({"figure": "the figure is not drawn the same", "style": "the pictures are not in one style"}.get(k, k) for k in (sev.get("noes") or ["figure"]))
         log(f"film judge: {fid} fails its stills answer: {said} - held for a remake", "WARN", fid)
         return "fail", dict(ev, stills="fail", remake=True, why=f"the stills: {said} (held for a remake)")
-    if sa != "pass": return void(f"its stills answer is {sa} ({scrub(str(sev.get('why') or 'no answer on record'))[:80]}): it waits", digest=digest)
-    ev["stills"] = "pass"
+    unseen = sa == "void" and sev.get("judge_looks") is True      # a scene of our stage (scenecut): no look at its stills was bought, the looks below are asked for the figures as well
+    if sa != "pass" and not unseen: return void(f"its stills answer is {sa} ({scrub(str(sev.get('why') or 'no answer on record'))[:80]}): it waits", digest=digest)
+    ev["stills"] = "not checked" if unseen else "pass"
     tries = tries_of(fid)
     if tries >= LIVE_TRIES: return void(f"{tries} tries ended void: nobody looks again", digest=digest)
     try: tops = [address(t["id"]) for t in load_set()["tops"][:PUBLISH_TOPS]]
@@ -1219,7 +1225,7 @@ def film_verdict(film_id, kind, path=None):
         most, room = (LIVE_LOOKS + LIVE_THIRD) * _worst_inr(m["length_s"]) + (0 if story else LIVE_PAIRS) * _worst_inr(m["length_s"] + SECONDS), G.production_room_inr()
     except Exception as e: return void(f"the money could not be read: {e}", digest=digest)
     if room < most: return void(f"the money door said no: Rs {most:.2f} for the looks, Rs {room:.0f} of production money left this month", digest=digest)
-    figure = bool((FMT.SHORTS.get(form) or {}).get("figure")) and not story      # a story has several people, or a hero nobody can see: each is held against his own sheet, picture by picture (storypics.look)
+    figure = bool((FMT.SHORTS.get(form) or {}).get("figure")) and not story or unseen      # a story has several people, or a hero nobody can see: each is held against his own sheet, picture by picture (storypics.look)
     fields = PUBLISH_ROWS + (("same_figure",) if figure else ()); choice = None
     half = PD._ev((PD._rows(fid, SEEN) or [{}])[-1]); half = half["looks"] if half.get("digest") == digest and half.get("version") == v and isinstance(half.get("looks"), list) else []; looks = list(half)
     work = tempfile.mkdtemp(prefix=LIVE_WORK); small = os.path.join(work, f"{fid}.mp4")

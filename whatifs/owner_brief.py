@@ -16,7 +16,11 @@ def state():
     try: return json.loads(S("WA_BRIEF") or "{}")
     except Exception: return {}
 
-def _save(s): set_setting("WA_BRIEF", json.dumps(s)[:20000])
+def _save(s):
+    d = dict(s); turns = list(d.get("turns") or [])
+    while len(json.dumps(d)) > 20000 and turns:
+        turns.pop(0); d["turns"] = turns
+    set_setting("WA_BRIEF", json.dumps(d))
 
 def card(s):
     b = s.get("brief") or {}; sc = s.get("scores") or {}

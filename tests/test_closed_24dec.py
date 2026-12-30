@@ -13,7 +13,7 @@ def unread(setting, monkeypatch):
     from whatifs import publish as PUB
     setting("UPLOAD_LOCK", "unknown"); setting("UPLOAD_CHECK_AT", ""); monkeypatch.setattr(LA, "FAKE", False); monkeypatch.setattr(LA, "_test_clip", lambda d: "clip.mp4")
     def away(*a, **k): raise RuntimeError("YouTube 503")
-    monkeypatch.setattr(PUB, "yt_upload", away)
+    monkeypatch.setattr(PUB, "yt_upload", away); monkeypatch.setattr(PUB, "channel_print", away)      # by itself the check only reads which channel the key opens (26 Dec 2026)
     def past(*a, **k): raise Past()
     from whatifs import publicdoor as DOOR
     monkeypatch.setattr(DOOR, "may_start", lambda *a, **k: (True, "")); monkeypatch.setattr(SH, "order_due", past); return past

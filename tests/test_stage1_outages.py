@@ -52,4 +52,4 @@ def test_the_founding_knowledge_is_read_again_on_another_day(monkeypatch):
     import datetime as dt
     from whatifs.org import palace as PAL
     monkeypatch.setattr(PAL, "_SEED", {}); monkeypatch.setattr(PAL, "now_utc", lambda: dt.datetime(2026, 12, 10, tzinfo=dt.timezone.utc)); assert any("not in the future" in b for b in PAL.seed_items()[1])
-    monkeypatch.setattr(PAL, "now_utc", lambda: dt.datetime(2026, 12, 24, tzinfo=dt.timezone.utc)); assert PAL.seed_items()[1] == []
+    monkeypatch.setattr(PAL, "now_utc", lambda: dt.datetime(2026, 12, 27, tzinfo=dt.timezone.utc)); assert PAL.seed_items()[1] == []      # the newest founding entry is of 26 Dec 2026

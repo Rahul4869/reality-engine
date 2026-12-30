@@ -1,0 +1,50 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        cmd:
+          - "python -m pytest -q -p no:cacheprovider tests/test_flowplan_30dec.py tests/test_standards_29dec.py tests/test_job63_repairs.py tests/test_q1_29dec.py tests/test_rule40_29dec.py tests/test_tellkind_30dec.py tests/test_paintalive_30dec.py tests/test_paintcut_28dec.py tests/test_paintplan_27dec.py tests/test_loudcover_27dec.py tests/test_gaps_29dec.py tests/test_great_30dec.py tests/test_m0_kinds.py tests/test_s1d_clips.py"
+          - "WI_FAKE=1 WI_SMALL=1 WI_WORK=rh python -m whatifs.cli rehearsal && python tools/plan_guard.py"
+          - "pip install -q pytest-xdist && python -m pytest -q -n 4 --dist loadfile -p no:cacheprovider --durations=8 $(ls tests/test_*.py | awk 'NR%12==0')"
+          - "pip install -q pytest-xdist && python -m pytest -q -n 4 --dist loadfile -p no:cacheprovider --durations=8 $(ls tests/test_*.py | awk 'NR%12==1')"
+          - "pip install -q pytest-xdist && python -m pytest -q -n 4 --dist loadfile -p no:cacheprovider --durations=8 $(ls tests/test_*.py | awk 'NR%12==2')"
+          - "pip install -q pytest-xdist && python -m pytest -q -n 4 --dist loadfile -p no:cacheprovider --durations=8 $(ls tests/test_*.py | awk 'NR%12==3')"
+          - "pip install -q pytest-xdist && python -m pytest -q -n 4 --dist loadfile -p no:cacheprovider --durations=8 $(ls tests/test_*.py | awk 'NR%12==4')"
+          - "pip install -q pytest-xdist && python -m pytest -q -n 4 --dist loadfile -p no:cacheprovider --durations=8 $(ls tests/test_*.py | awk 'NR%12==5')"
+          - "pip install -q pytest-xdist && python -m pytest -q -n 4 --dist loadfile -p no:cacheprovider --durations=8 $(ls tests/test_*.py | awk 'NR%12==6')"
+          - "pip install -q pytest-xdist && python -m pytest -q -n 4 --dist loadfile -p no:cacheprovider --durations=8 $(ls tests/test_*.py | awk 'NR%12==7')"
+          - "pip install -q pytest-xdist && python -m pytest -q -n 4 --dist loadfile -p no:cacheprovider --durations=8 $(ls tests/test_*.py | awk 'NR%12==8')"
+          - "pip install -q pytest-xdist && python -m pytest -q -n 4 --dist loadfile -p no:cacheprovider --durations=8 $(ls tests/test_*.py | awk 'NR%12==9')"
+          - "pip install -q pytest-xdist && python -m pytest -q -n 4 --dist loadfile -p no:cacheprovider --durations=8 $(ls tests/test_*.py | awk 'NR%12==10')"
+          - "pip install -q pytest-xdist && python -m pytest -q -n 4 --dist loadfile -p no:cacheprovider --durations=8 $(ls tests/test_*.py | awk 'NR%12==11')"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/ffmpeg
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"
+      - env:
+          CMD: ${{ matrix.cmd }}
+          LIVESIM_SHORT: "1"
+          FILMSIZE: "1"
+        run: |
+          rm .github/workflows/try.yml; mkdir -p out
+          bash -c "$CMD" 2>&1 | tee out/log.txt; exit ${PIPESTATUS[0]}
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: part-${{ strategy.job-index }}
+          path: out
+          retention-days: 2

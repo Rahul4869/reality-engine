@@ -26,7 +26,7 @@ def seller(monkeypatch, setting):
 
 
 def refused(*names):
-    """ONE VOICE (24 Dec 2026, BY DESIGN): the next voice speaks only once the seller has refused these for three days (tests/test_steady2_24dec.py) - so these tests begin after them."""
+    """ONE VOICE (24 Dec 2026, BY DESIGN): the next voice speaks only once the seller has refused these for 12 hours (tests/test_steady2_24dec.py) - so these tests begin after them."""
     now = core.now_utc(); core.set_setting("SHORT_VOICE_OUT", json.dumps({n: [core.iso(now - dt.timedelta(hours=73)), core.iso(now - dt.timedelta(hours=20))] for n in names}))
 
 def asked(b): return [a["voice"] for _m, a in tts(b["seen"])]
@@ -44,7 +44,7 @@ def test_the_seller_refuses_george_and_the_short_is_spoken_by_darian_with_one_ca
     voice_of(script("A"), "SHV2", tmp_path)                                              # the next Short of the same job: the refused voice is not asked again
     assert asked(seller) == ["George", ID["Darian"], ID["Darian"]]
     c, = cards()
-    assert "ElevenLabs did not take George, the voice of your Shorts, for 3 days." in c["text"] and "Darian speaks for your Shorts instead" in c["text"] and "31 December 2026" in c["text"]
+    assert "ElevenLabs did not take George, the voice of your Shorts, for 12 hours." in c["text"] and "Darian speaks for your Shorts instead" in c["text"] and "31 December 2026" in c["text"]
     assert buttons(c) == ["Keep Darian", "Use Sawyer", "Use Eldrin"] and c["default_action"] == "Darian speaks"
 
 
@@ -55,7 +55,7 @@ def test_darian_then_sawyer_then_eldrin_and_he_is_told_once(seller, tmp_path, no
     seller["no"] = {ID[n] for n in no}; refused("Darian"); order = [ID[n] for n in no + (who,)]
     for k in range(2): assert voice_of(script("A"), f"SHN{k}", tmp_path)["timeline"]["eleven_voices"]["NARRATOR"] == who
     assert asked(seller) == order + [ID[who]] and len(rows("eleven_tts")) == 2
-    c, = cards(); assert "did not take Darian, the voice of your Shorts, for 3 days." in c["text"] and said in c["text"] and buttons(c) == tap and "31 December" not in c["text"]
+    c, = cards(); assert "did not take Darian, the voice of your Shorts, for 12 hours." in c["text"] and said in c["text"] and buttons(c) == tap and "31 December" not in c["text"]
 
 
 def test_a_refused_voice_takes_no_try_from_the_one_that_speaks(seller, tmp_path, monkeypatch):
