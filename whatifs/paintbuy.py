@@ -1,17 +1,23 @@
 """PAINTED SHEETS: buy one wide picture of a sheet's fields through the sellers door, cut it by its layout, check and key each field, and measure its points; a bad sheet is ordered once more, then given up. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
-import base64, json, math, os, re
+import base64, json, math, os, re, shutil
 
 from whatifs.core import S, WORK, log, scrub
 
 KIND = "pic_google_wide2k"               # the seller kind a sheet is bought with by default (cell PAINT_SHEET_KIND; sellers / samplekinds)
 FALLBACK_KIND = "pic_google_wide"        # the 1K wide kind: the way back when the seller refuses the size
-SHEET_KINDS = ("figure", "faces", "place", "things", "move", "back")
+SHEET_KINDS = ("figure", "faces", "place", "things", "move", "back", "force")
 FIGURE_KINDS = ("figure", "faces", "move", "back")   # the kinds whose fields carry a figure to measure (body, stand, points, same being)
 LAYOUTS = {"row": (4, 1), "grid": (2, 2), "six": (3, 2)}   # (columns, rows) of a sheet's fields, by its "layout"
 REF_SENTENCE = "exactly this character, same face, armour or clothes, colours and proportions"
+STYLE_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "story", "style")      # our own two pictures: how a being and how a place is drawn
+STYLE_SENTENCE = ("The FIRST attached picture is the drawing style and nothing else: the same ink line, the same painted shading, the same hot and cold rim light, the same force in body, hair and cloth, the same open faces, the same strong colours. "
+                  "Take over only how it is drawn: not its people, not their clothes, not its things, not its poses.")
 INDEX = "painted_index.json"             # in a film's sheet folder: which sheet of which being was bought first, and its cut fields
 EDGES_MIN, GROUND_MIN, GROUND_MAX, BODY_MIN = 0.97, 0.25, 0.92, 0.85
+FACES_GROUND_MIN = 0.06      # RULES 68 (30 Dec 2026): a close-up is ordered to fill its field, so little ground is no fault of it; one good sheet of four faces had 13 percent in one field and was refused whole
+SHEET_INSET = 4                            # RULES 8: every field of a sheet is cut so many pixels inside its borders
+CLOSE_LINE = 2                             # RULES 8: the close force field is measured on the 3rd pixel line from its border
 WIDE_MIN = 1920                          # a non-figure field narrower than this is enlarged (storylarge), as a skin is
 FIG_MIN = 1300                           # a figure field is enlarged until the sheet's tallest figure is at least this many points high
 PLACE_FLAT_MAX, BLACK_MEAN = 0.60, 16.0
@@ -21,6 +27,19 @@ POINTS_SYSTEM = "You measure points on painted cartoon figures. Answer with JSON
 def on():
     """The painted sheets switch (cell PAINTED_ON)."""
     return bool(S("PAINTED_ON", bool))
+
+
+def _is_moment(sheet):
+    return isinstance(sheet, dict) and str(sheet.get("kind") or "") == "place" and sheet.get("moment") is True
+
+
+def style_picture(sheet):
+    """Our own style picture for this sheet (people.jpg, or place.jpg for a place), or None while it is not there or its cell is off."""
+    try:
+        if not S("PAINT_STYLE_PICTURE_ON", bool): return None
+    except Exception: return None
+    p = os.path.join(STYLE_DIR, "place.jpg" if (str((sheet or {}).get("kind") or "") == "place" and not _is_moment(sheet)) else "people.jpg")
+    return p if os.path.exists(p) else None
 
 
 def _slug(x):
@@ -93,13 +112,54 @@ def _remember(folder, ep, sheet, fields):
         d = _index_read(path)
         d[sid] = {"of": of, "kind": str(sheet.get("kind") or ""), "ep": str(ep or ""),
                   "fields": [{"name": str(f.get("name") or ""), "file": str(f.get("file") or "")}
-                             for f in fields if isinstance(f, dict) and f.get("file")]}
+                             for f in fields if isinstance(f, dict) and f.get("file")], **({"moment": True} if _is_moment(sheet) else {})}
         tmp = path + ".tmp"
         with open(tmp, "w", encoding="utf-8", newline="\n") as f:
             json.dump(d, f)
         os.replace(tmp, path)
     except Exception:
         pass
+
+
+def _ref_field_of(folder, of, sid="", ep=""):
+    of, cur_ep = str(of or "").strip(), _ep(ep)
+    if not of:
+        return None
+    for osid, ent in _index_read(os.path.join(folder, INDEX)).items():
+        if osid == sid or not isinstance(ent, dict) or ent.get("moment") or str(ent.get("of") or "").strip().lower() != of.lower():      # a moment field has beings in it: never a reference picture
+            continue
+        ent_ep = str(ent.get("ep") or "").strip()
+        if cur_ep and ent_ep and ent_ep != cur_ep:
+            continue
+        for f in ent.get("fields") or []:
+            fp = str(f.get("file") or "") if isinstance(f, dict) else ""
+            if fp and os.path.exists(fp):
+                return fp
+        break
+    return None
+
+
+def _moment_refs(folder, sheet, refs=(), ep=""):
+    """For a moment sheet: [(name, path)] for each of its beings (at most three) whose first bought sheet has a cut field on disk."""
+    raw_refs = refs
+    if not raw_refs and isinstance(sheet, dict) and sheet.get("refs"):
+        raw_refs = sheet["refs"]
+    if raw_refs:
+        given = []
+        for item in (raw_refs if isinstance(raw_refs, (list, tuple)) else [raw_refs]):
+            if isinstance(item, (list, tuple)) and len(item) == 2 and item[1] and os.path.exists(str(item[1])):
+                given.append((str(item[0]).strip(), str(item[1])))
+            elif isinstance(item, str) and os.path.exists(item):
+                given.append(("", item))
+        if given:
+            return given[:3]
+    out, sid = [], _sid(sheet)
+    beings = [str(b).strip() for b in (sheet.get("beings") or []) if isinstance(b, str) and str(b).strip()][:3]
+    for b in beings:
+        fp = _ref_field_of(folder, b, sid=sid, ep=ep)
+        if fp:
+            out.append((b, fp))
+    return out
 
 
 def _ref_field(folder, sheet, refs=(), ep=""):
@@ -120,21 +180,7 @@ def _ref_field(folder, sheet, refs=(), ep=""):
             return own[0]
         if isinstance(own, str) and own:
             return own
-    of, sid, cur_ep = _of(sheet), _sid(sheet), _ep(ep)
-    if not of:
-        return None
-    for osid, ent in _index_read(os.path.join(folder, INDEX)).items():
-        if osid == sid or not isinstance(ent, dict) or str(ent.get("of") or "").strip().lower() != of.lower():
-            continue
-        ent_ep = str(ent.get("ep") or "").strip()
-        if cur_ep and ent_ep and ent_ep != cur_ep:
-            continue
-        for f in ent.get("fields") or []:
-            fp = str(f.get("file") or "") if isinstance(f, dict) else ""
-            if fp and os.path.exists(fp):
-                return fp
-        break
-    return None
+    return _ref_field_of(folder, _of(sheet), sid=_sid(sheet), ep=ep)
 
 
 def _wd(fid, wd=None):
@@ -202,10 +248,31 @@ def buy_sheet(fid, sheet, wd=None, buy=None, pays=None, force=False, refs=(), pa
     if not skip_pays and not (use_later and SL.pic_known(slot)):
         if not _pays(fid, sheet_inr(), pays):
             log(f"no painted sheet is bought for {sid}: the money stop said no", "WARN", ep); return None
-    ref = _ref_field(folder, sheet, refs, ep=ep)
-    refs_list = [ref] if ref else []
-    if ref and REF_SENTENCE not in text:
-        text = f"{text} Use the reference picture: {REF_SENTENCE}."
+    if force:
+        try:
+            from whatifs import setplan as SPL
+            SPL._row("sheetagain", f"{ep}|{sid}", None, json=SPL._js({"inr": sheet_inr()}))
+        except Exception as e: log(f"second sheet not counted ({scrub(e)[:80]})", "WARN", ep)
+    style = style_picture(sheet)
+    if _is_moment(sheet):
+        mrefs = _moment_refs(folder, sheet, refs, ep=ep)
+        refs_list = [_shown(fp) for _nm, fp in mrefs]
+        words = ("second", "third", "fourth")
+        notes = []
+        for idx, (nm, _fp) in enumerate(mrefs):
+            which = words[idx] if style and idx < len(words) else ("first", "second", "third")[idx]
+            notes.append(f"The {which} attached picture is {nm}: exactly this face, hair and clothes." if nm else f"The {which} attached picture is a being of this moment: exactly this face, hair and clothes.")
+        if notes:
+            text = f"{text} {' '.join(notes)}"
+        if style:
+            refs_list = [style] + refs_list; text = f"{STYLE_SENTENCE}\n{text}"
+    else:
+        ref = _ref_field(folder, sheet, refs, ep=ep)
+        refs_list = [_shown(ref)] if ref else []
+        if ref and REF_SENTENCE not in text:
+            text = f"{text} Use the {'SECOND attached' if style else 'reference'} picture: {REF_SENTENCE}."
+        if style:
+            refs_list = [style] + refs_list; text = f"{STYLE_SENTENCE}\n{text}"
     kind = _seller_kind()
     kinds = [kind] + ([FALLBACK_KIND] if kind != FALLBACK_KIND else [])
     err = None
@@ -222,7 +289,8 @@ def buy_sheet(fid, sheet, wd=None, buy=None, pays=None, force=False, refs=(), pa
                 from whatifs import sellers as SL
                 SL.buy(k, text, ep, dest, refs=refs_list)
         except Exception as e:
-            if SL is not None and isinstance(e, SL.PictureLater):
+            from whatifs import sellers as SL
+            if isinstance(e, (SL.PictureLater, SL.Unsettled)):
                 raise
             err = e
             try:
@@ -298,6 +366,30 @@ def _trim_place(rgb):
     return out, faults
 
 
+def _off_frame(rgb):
+    """A full picture cut out of its sheet without the sheet's own frame (RULES 58): a white or black line round a field, and the sliver of the neighbour outside it, at most 4 of 100 a side. In the wide film they
+    stood just outside the frame; upright they were a white bar down the picture. A night sky that is dark all the way in is no frame."""
+    import numpy as np
+    out = np.asarray(rgb)
+    if out.ndim != 3 or min(out.shape[:2]) < 80: return out
+    def frame(line, inner):
+        m = np.median(line[:, :3], axis=0); near = (np.abs(line[:, :3].astype(np.int16) - m).max(axis=1) <= 30).mean() >= .8; lum, inn = float(m.mean()), float(inner[:, :3].mean())
+        return near and ((lum >= 222 and inn < 205) or (lum <= 16 and inn > 24))
+    for axis, end in ((0, 0), (0, 1), (1, 0), (1, 1)):
+        a = out if axis == 0 else out.transpose(1, 0, 2)
+        if end: a = a[::-1]
+        n = max(3, int(.04 * len(a))); deep = a[n + 2:n + 8].reshape(-1, a.shape[2]); hit = [i for i in range(n) if frame(a[i], deep)]
+        if hit:
+            k = min(max(hit) + 3, n + 3); out = (out[k:] if not end else out[:-k]) if axis == 0 else (out[:, k:] if not end else out[:, :-k])
+    return out
+
+
+def _faces_fill():
+    """PAINT_FACES_FILL: a faces field is a film close-up, as wide as its field (paintplan.order asks for it, the shot lets its lower edge run out of the frame)."""
+    try: return on() and S("PAINT_FACES_FILL", bool)
+    except Exception: return False
+
+
 def _checks(rgb, name, kind, ground):
     """A field's faults as sentences ("" list = it passes): for a green or magenta ground the four outer
     edges are ground, the ground is 25 to 92 percent, and the figure is one body of at least 85 percent
@@ -316,14 +408,41 @@ def _checks(rgb, name, kind, ground):
         if mean < BLACK_MEAN:
             faults.append(f"the place in field '{name}' is nearly black.")
         return faults, info
+    if kind == "force":
+        if ground not in ("green", "magenta"):
+            return faults, info
+        mask = _ground_mask(rgb, ground); non = ~mask
+        info["ground_share"] = round(float(mask.mean()), 4)
+        if not non.any():
+            faults.append(f"the force field '{name}' is only ground.")
+            return faults, info
+        if name == "close":
+            k = min(CLOSE_LINE, (min(non.shape) - 1) // 2)      # not the outermost line: one soft column there refused a good sheet (29 Dec 2026)
+            edges = [float(non[k].mean()), float(non[-1 - k].mean()), float(non[:, k].mean()), float(non[:, -1 - k].mean())]
+            if min(edges) < EDGES_MIN:
+                faults.append("the close force field does not fill its field to every border.")
+            return faults, info
+        if name == "front":
+            if not non[:, 0].any():
+                faults.append("the front of the force does not touch the left border of its field.")
+            return faults, info
+        if name == "body":
+            if not non[:, 0].any() or not non[:, -1].any():
+                faults.append("the body of the force does not touch both the left and right borders of its field.")
+            return faults, info
+        return faults, info
     if ground not in ("green", "magenta"):
         return faults, info
     mask = _ground_mask(rgb, ground); share = float(mask.mean())
     edges = [float(mask[0].mean()), float(mask[-1].mean()), float(mask[:, 0].mean()), float(mask[:, -1].mean())]
     info.update(ground_share=round(share, 4), edge_min=round(min(edges), 4))
-    if min(edges) < EDGES_MIN:
+    close_up = kind == "faces" and _faces_fill()
+    if close_up:      # a close-up fills its field: the shoulders run out below and at the sides, hair may touch the top, half a head may not
+        up = max(1, int(0.6 * h))      # RULES 68: beside the head, not beside the shoulders: a coat, a hand, a rope low at the side refused a good sheet (30 Dec 2026)
+        if min(edges[0], float(mask[:up, 0].mean()), float(mask[:up, -1].mean())) < 0.5: faults.append(f"the figure in field '{name}' crosses its field edge and touches the border.")
+    elif min(edges) < EDGES_MIN:
         faults.append(f"the figure in field '{name}' crosses its field edge and touches the border.")
-    if share < GROUND_MIN or share > GROUND_MAX:
+    if share < (FACES_GROUND_MIN if close_up else GROUND_MIN) or share > GROUND_MAX:
         faults.append(f"the ground in field '{name}' covers the wrong share of the field, so nothing can be cut cleanly from it.")
     non = ~mask; total = int(non.sum())
     if total == 0:
@@ -359,18 +478,34 @@ def _enlarge(path, ep="", do=True):
         log(f"a painted field stays as fine as it was cut ({scrub(e)[:100]})", "WARN", ep); return path
 
 
-def _keyed(raw, ground, kind, out, ep=""):
+def _breath(rgba, bgr, ground):
+    """RULES 69: breath, steam and mist are painted as white one can see through, so the ground shines in them: a green cloud before a mouth. Where a thick patch is white mixed with the ground, it becomes white again, as clear as it was painted."""
+    import cv2
+    import numpy as np
+    b, g, r = [bgr[..., i].astype(np.int16) for i in range(3)]
+    own, other = (g, (np.minimum(r, b), np.maximum(r, b))) if ground == "green" else (np.minimum(r, b), (g, g))
+    m = (own > 200) & (other[0] > 40) & (own - other[1] > 25) & ((np.abs(r - b) < 45) if ground == "green" else (np.abs(r - b) < 45))
+    k = max(3, int(.008 * bgr.shape[0]) | 1); core = cv2.morphologyEx(np.uint8(m), cv2.MORPH_OPEN, np.ones((k, k), np.uint8))
+    if not core.any(): return rgba
+    m &= cv2.dilate(core, np.ones((2 * k + 1, 2 * k + 1), np.uint8)) > 0
+    rgba[m, 3] = np.clip(other[0][m] / 245.0, 0, 1) * 255; rgba[m, :3] = (238, 243, 248)
+    return rgba
+
+
+def _keyed(raw, ground, kind, out, ep="", name=""):
     """The field with its ground out (cutout.matte: soft edge, no shine of the ground on the rim) as a
-    PNG with alpha; a place (or a field on no ground) is written whole with its alpha full."""
+    PNG with alpha; a place (or a field on no ground, or a force's close field) is written whole with its alpha full."""
     from PIL import Image
-    if ground in ("green", "magenta") and kind != "place":
+    if ground in ("green", "magenta") and kind != "place" and not (kind == "force" and name == "close"):
         try:
             import cv2
             from whatifs import cutout as CUT
             im = cv2.imread(raw)
             if im is not None:
                 bgra = CUT.matte(im, ground)
-                rgba = bgra[:, :, [2, 1, 0, 3]]
+                rgba = bgra[:, :, [2, 1, 0, 3]].copy()
+                try: rgba = _breath(rgba, im, ground)
+                except Exception as e: log(f"the breath in a painted field stays as it was keyed ({scrub(e)[:100]})", "WARN", ep)
                 import numpy as np
                 Image.fromarray(np.clip(rgba, 0, 255).astype("uint8"), "RGBA").save(out, "PNG"); return out
         except Exception as e:
@@ -397,7 +532,92 @@ def _defaults(layout):
             "six": [f"field{i + 1}" for i in range(6)]}.get(layout, ["front", "three", "side", "back"])
 
 
-def cut(pic, sheet=None, out_dir=None, fid=""):
+def _own_fields(whole, boxes, kind, ground, six=False):
+    """Wide deeds reach over their field's line. Where every field holds one body of its own on the flat ground, each field is cut round that body and the pieces that belong to it, and what is a neighbour's is painted over with the ground. None = nothing crosses, or two bodies touch: the plain cut (and its faults) stands."""
+    if kind not in FIGURE_KINDS or ground not in ("green", "magenta"): return None
+    import cv2
+    import numpy as np
+    rgb = np.array(whole); h, w = rgb.shape[:2]
+    solid = (~_ground_mask(rgb, ground)).astype(np.uint8)
+    solid = cv2.morphologyEx(solid, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
+    n, lab, st, mid = cv2.connectedComponentsWithStats(solid, connectivity=8)
+    if n < 2: return None
+    size = st[:, cv2.CC_STAT_AREA]; big = [i for i in range(1, n) if size[i] >= 0.12 * max(size[1:])]
+    at = lambda x, y: next((k for k, b in enumerate(boxes) if b[0] <= x < b[2] and b[1] <= y < b[3]), None)
+    body = {}
+    for i in sorted(big, key=lambda i: -size[i]):
+        k = at(*mid[i])
+        if k is not None: body.setdefault(k, i)
+    if len(body) != len(boxes): return None
+    rect = lambda i: (st[i, 0], st[i, 1], st[i, 0] + st[i, 2], st[i, 1] + st[i, 3])
+    gap = lambda a, b: max(0, a[0] - b[2], b[0] - a[2]) + max(0, a[1] - b[3], b[1] - a[3])
+    mine = {k: [i] for k, i in body.items()}; taken = set(body.values())
+    for i in range(1, n):
+        if i in taken or size[i] < 12: continue
+        k = min(mine, key=lambda k: (gap(rect(i), rect(body[k])), abs(mid[i][0] - mid[body[k]][0]) + abs(mid[i][1] - mid[body[k]][1]))); mine[k].append(i)
+    out = []; crosses = False; pad = max(6, round(0.012 * w)); flat = (0, 255, 0) if ground == "green" else (255, 0, 255)
+    for k, b in enumerate(boxes):
+        R = [rect(i) for i in mine[k]]; x0, y0, x1, y1 = min(q[0] for q in R), min(q[1] for q in R), max(q[2] for q in R), max(q[3] for q in R)
+        over = x0 < b[0] + 2 or x1 > b[2] - 2 or (not six and (y0 < b[1] + 2 or y1 > b[3] - 2)); crosses = crosses or over
+        B = (max(0, min(b[0], x0 - pad)), b[1] if six else max(0, min(b[1], y0 - pad)), min(w, max(b[2], x1 + pad)), b[3] if six else min(h, max(b[3], y1 + pad)))
+        B = tuple(int(v) for v in B); other = np.isin(lab, [i for j in mine if j != k for i in mine[j]]).astype(np.uint8)
+        crop = rgb[B[1]:B[3], B[0]:B[2]].copy(); crop[((cv2.dilate(other, np.ones((7, 7), np.uint8)) > 0) & ~np.isin(lab, mine[k]))[B[1]:B[3], B[0]:B[2]]] = flat
+        out.append((B, crop))
+    return out if crosses else None
+
+
+def _straight_ends(rgb, ground, xs, ys):
+    """Where a figure's spray, chain or cloth ends in a straight line because the painter stopped at a field line or the picture's border. xs and ys = those lines inside this crop. Returns [(axis, line as part of the crop, +1 the figure lies behind the line / -1 before it, [the rows or columns that end there])]."""
+    import numpy as np
+    body = ~_ground_mask(rgb, ground); out = []
+    for axis, lines in (("x", xs), ("y", ys)):
+        m = body if axis == "x" else body.T; n = m.shape[1]
+        for at in sorted({max(0, min(n, int(v))) for v in lines}):
+            for side in (1, -1):
+                near = m[:, min(n - 1, at + 2)] if side > 0 else m[:, max(0, at - 3)]
+                far = m[:, max(0, at - 3)] if side > 0 else m[:, min(n - 1, at + 2)]
+                if (side > 0 and at >= n - 3) or (side < 0 and at <= 2): continue
+                ends = near & (~far if 2 < at < n - 3 else True)
+                if int(ends.sum()) >= max(8, int(0.012 * m.shape[0])): out.append((axis, at / n, side, ends))
+    return out
+
+
+def _crown(path, cols):
+    """RULES 69: hair that runs out of the top of a close-up's field ends in a drawn curve with its ink line, not in a straight cut: in the upright film the head has air above it and the cut showed. cols = where the body touches the top."""
+    import cv2
+    import numpy as np
+    from PIL import Image
+    with Image.open(path) as im: a = np.array(im.convert("RGBA")).astype(np.float32)
+    h, w = a.shape[:2]; on_top = cv2.resize(np.asarray(cols, np.float32)[None, :], (w, 1), interpolation=cv2.INTER_NEAREST)[0] > .5
+    edge = np.flatnonzero(np.diff(np.concatenate([[0], on_top.astype(np.int8), [0]]))); line = max(2.0, .008 * h); yy = np.arange(h, dtype=np.float32)[:, None]; xx = np.arange(w, dtype=np.float32) + .5; d = np.zeros(w, np.float32)
+    for x0, x1 in zip(edge[::2], edge[1::2]):
+        half = (x1 - x0) / 2
+        if half < 2: continue
+        u = np.abs(xx - (x0 + x1) / 2) / half; deep = min(.5 * half, .07 * h)      # over the crown a bow; beside it the bow runs out, so that no lock beside it stands up like a post
+        d = np.maximum(d, np.where(u <= 1, 1 + deep * u * u, deep * np.clip(1 - (u - 1) / .5, 0, 1) ** 2))
+    d = cv2.GaussianBlur(d[None, :], (0, 0), max(1.0, .004 * w))[0] * (d > 0); d = d[None, :]
+    ink = np.clip((d + line - yy) / 1.5, 0, 1) * (a[..., 3] > 0) * (d > 0); a[..., :3] = a[..., :3] * (1 - ink[..., None]) + np.array([30, 20, 18], np.float32) * ink[..., None]
+    a[..., 3] *= np.where(d > 0, np.clip((yy - d) / 1.5 + .5, 0, 1), 1)
+    Image.fromarray(np.clip(a, 0, 255).astype("uint8"), "RGBA").save(path, "PNG")
+
+
+def _soften(path, ends, wide=0.05):
+    """The straight ends fade out over a twentieth of the field, so that no figure in the film ends as if cut with scissors."""
+    if not ends: return
+    import cv2
+    import numpy as np
+    from PIL import Image
+    with Image.open(path) as im: a = np.array(im.convert("RGBA")).astype(np.float32)
+    for axis, at, side, rows in ends:
+        A = a[..., 3] if axis == "x" else a[..., 3].T; h, w = A.shape
+        how = cv2.resize(rows.astype(np.float32)[:, None], (1, h), interpolation=cv2.INTER_LINEAR); how = np.clip(2.0 * cv2.GaussianBlur(how, (1, 0), sigmaX=0.1, sigmaY=max(1.0, 0.008 * h)), 0, 1).reshape(h, 1)
+        x = np.arange(w, dtype=np.float32)[None, :]; ramp = np.clip(side * (x - at * w) / max(2.0, wide * w), 0, 1); ramp = ramp * ramp * (3 - 2 * ramp)
+        near = np.where(side * (x - at * w) >= -3, 1.0, 0.0)
+        A *= 1 - near * how * (1 - ramp)
+    Image.fromarray(np.clip(a, 0, 255).astype("uint8"), "RGBA").save(path, "PNG")
+
+
+def cut(pic, sheet=None, out_dir=None, fid="", last=False):
     """Cut a sheet picture by its layout into equal fields ("row" four side by side, each a quarter of
     the width and the full height; "grid" 2 by 2, the sheet's default; "six" 3 by 2): each field
     checked as a field always is, enlarged where it runs and written keyed as a PNG with alpha in
@@ -408,7 +628,9 @@ def cut(pic, sheet=None, out_dir=None, fid=""):
     one "ground_line" in every field and at the top: the median stand of its standing fields (those
     at least 80 percent as tall as its tallest figure). Returns {ok, faults, fields: [{name, file,
     ok, faults, shares, body, stand}], pic, sheet, kind, ground, layout, ground_line}; a field that
-    fails is still written (its fault is named), and nothing here raises for a bad picture."""
+    fails is still written (its fault is named), and nothing here raises for a bad picture. last = the
+    second and last order: a chain or spray that touches a border on under a third of its side then
+    fades out there and is a note, for one torn end must not cost a film its whole figure."""
     sheet = sheet or {}
     kind = str(sheet.get("kind") or "figure"); ground = str(sheet.get("ground") or "green")
     layout = str(sheet.get("layout") or "grid").lower()
@@ -436,17 +658,34 @@ def cut(pic, sheet=None, out_dir=None, fid=""):
     boxes = [(xs[c], ys[r], xs[c + 1], ys[r + 1]) for r in range(rows) for c in range(cols)]
     ep = _ep(fid); faults_all = []
     import numpy as np
-    staged = []
+    staged, widths = [], []
+    try: own = _own_fields(whole, boxes, kind, ground, six=(kind == "move" or layout == "six"))
+    except Exception as e: own = None; log(f"a painted sheet is cut by its plain lines ({scrub(e)[:100]})", "WARN", ep)
     for i, box in enumerate(boxes):
         name = names[i]
         crop = whole.crop(box); rgb = np.array(crop)
+        if own:
+            box, rgb = own[i]; crop = Image.fromarray(rgb)
+        wide = box[2] - box[0]
+        if min(wide, box[3] - box[1]) > 4 * SHEET_INSET:      # RULES 8: the seam between two fields never goes into one of them
+            d = SHEET_INSET; box = (box[0] + d, box[1] + d, box[2] - d, box[3] - d); rgb = rgb[d:-d, d:-d]; crop = Image.fromarray(np.ascontiguousarray(rgb))
+        widths.append(wide)
         trim_faults = []
         if kind == "place" and on():      # a place field is trimmed of the green ground and separator at its rim before it is checked or kept (PAINTED_ON FALSE: cut exactly as before)
             rgb, trim_faults = _trim_place(rgb)
+        if on() and (kind in ("place", "moment", "moments") or ground == "none"): rgb = _off_frame(rgb)
+        if on() and (kind in ("place", "moment", "moments") or ground == "none"):
             from PIL import Image as _Im
             crop = _Im.fromarray(np.ascontiguousarray(rgb))
         faults, info = _checks(rgb, name, kind, ground)
         faults = trim_faults + faults
+        if kind in FIGURE_KINDS + ("things",) and ground in ("green", "magenta"):
+            plain = boxes[i]
+            try: info["_ends"] = _straight_ends(rgb, ground, [0, plain[0] - box[0], plain[2] - box[0], box[2] - box[0]], [0, plain[1] - box[1], plain[3] - box[1], box[3] - box[1]])
+            except Exception as e: log(f"painted sheet {sid}, field {name}: its rim could not be measured ({type(e).__name__}), it is taken as it is", "WARN", ep)
+            torn = 0.67 if last and kind != "things" else 0.0 if last else 0.5 if kind == "things" else 2.0      # a hand that reaches in from outside, a ship on its piece of sea: a thing may touch a border at once
+            if faults and all("crosses its field edge" in f for f in faults) and float(info.get("edge_min") or 0) >= torn:
+                log(f"painted sheet {sid}, field {name}: what touches the border fades out there and is taken", "INFO", ep); faults = []
         raw = os.path.join(folder, f".{_slug(sid)}_{_slug(name)}.raw.png"); crop.save(raw)
         staged.append((name, box, raw, faults, info)); faults_all += faults
     heights = []
@@ -456,7 +695,7 @@ def cut(pic, sheet=None, out_dir=None, fid=""):
     if kind in FIGURE_KINDS:
         do = [bool(heights) and max(heights) < FIG_MIN] * len(staged)
     else:
-        do = [(box[2] - box[0]) < WIDE_MIN for _n, box, _r, _f, _i in staged]
+        do = [wide < WIDE_MIN for wide in widths]      # the width as the painter gave it: the 8 pixels cut away make no field count as small
     is_move = kind == "move" or layout == "six"
     line = None
     if is_move:
@@ -471,7 +710,14 @@ def cut(pic, sheet=None, out_dir=None, fid=""):
     records = []
     for (name, _box, raw, faults, info), enlarge in zip(staged, do):
         _enlarge(raw, ep, do=enlarge)
-        final = os.path.join(folder, field_name(ep, sid, name)); _keyed(raw, ground, kind, final, ep)
+        final = os.path.join(folder, field_name(ep, sid, name)); _keyed(raw, ground, kind, final, ep, name)
+        if kind == "faces" and _faces_fill() and info.get("_ends"):
+            tops = [e for e in info["_ends"] if e[0] == "y" and e[1] <= .02 and e[2] > 0]; info["_ends"] = [e for e in info["_ends"] if not any(e is t for t in tops)]
+            try:
+                for t in tops: _crown(final, t[3])
+            except Exception as e: log(f"the hair of a close-up stays as it was cut ({scrub(e)[:100]})", "WARN", ep)
+        try: kind == "force" or _soften(final, info.get("_ends"), 0.10 if kind == "things" else 0.05)
+        except Exception as e: log(f"a straight end stays as it was cut ({scrub(e)[:100]})", "WARN", ep)
         try: os.remove(raw)
         except OSError: pass
         shown = {k: v for k, v in info.items() if not k.startswith("_")}
@@ -635,12 +881,27 @@ def _clean(ans, path, kind, ground):
                     out["hair"] = pts
     if kind in FIGURE_KINDS and isinstance(ans.get("same"), bool):
         out["same"] = ans["same"]
+    for k in ("called", "call"):
+        v = ans.get(k)
+        if isinstance(v, str) and v.strip(): out["called"] = " ".join(v.split()); break
     return out
+
+
+def _shown(path):
+    """A cut figure as other eyes get it: its clear part plain light grey (under alpha 0 lie leftover colours, which a looking or painting model takes for a dirty backdrop). A picture without alpha is handed on as it is."""
+    from PIL import Image
+    try:
+        with Image.open(path) as im:
+            if "A" not in im.getbands(): return path
+            im = im.convert("RGBA"); flat = Image.new("RGB", im.size, (226, 226, 226)); flat.paste(im, mask=im.getchannel("A"))
+        out = os.path.splitext(str(path))[0] + ".shown.jpg"; flat.save(out, "JPEG", quality=94); return out
+    except Exception:
+        return path
 
 
 def _images(paths):
     out = []
-    for p in paths:
+    for p in map(_shown, paths):
         with open(p, "rb") as f:
             raw = f.read()
         mime = "image/png" if str(p).lower().endswith(".png") else "image/jpeg"
@@ -665,13 +926,12 @@ def _ask(look, system, prompt, images, episode):
 
 
 def _parsed(ans):
+    """The look's answer as a table, else None; its form is put right by code (M15: a fenced reply, "true" written as a string)."""
+    from whatifs import models as M, paintform as PF
     if isinstance(ans, str):
-        try:
-            v = json.loads(ans)
-            return v if isinstance(v, dict) else None
-        except Exception:
-            return None
-    return ans if isinstance(ans, dict) else None
+        try: ans = M.parse_json(ans)
+        except ValueError: return None
+    return PF.bools(ans) if isinstance(ans, dict) else None
 
 
 def points(field, kind="figure", ground=None, look=None, episode=None):
@@ -701,9 +961,26 @@ def points(field, kind="figure", ground=None, look=None, episode=None):
     return _clean(_parsed(_ask(look, POINTS_SYSTEM, prompt, images, episode)), path, kind, ground)
 
 
+def _called_is_name(name, called):
+    """Does the look's "called" answer still name the being? It counts when a word of the name
+    with 3 or more letters is in the answer."""
+    if not isinstance(name, str) or not name.strip() or not isinstance(called, str): return False
+    c = " ".join(called.lower().split())
+    for w in str(name).split():
+        if len(w) >= 3 and w.lower() in c: return True
+    return False
+
+
+def _says_its_kind(name):
+    """Does the name say what the being is (a storm, a dragon)? A being known only by its own name can never be called by it from its picture alone."""
+    from whatifs import paintplan as PP
+    return bool(PP._NONORDINARY.search(str(name or "")))
+
+
 def _points_sheet(field_files, sheet, look, episode):
-    """ONE ask with the sheet's field pictures: the points of each field and "same" (the same
-    being in every field). Returns ([cleaned points, one a field], same or None)."""
+    """ONE ask with the sheet's field pictures: the points of each field, "same" (the same
+    being in every field) and "called" (the look's answer without the name, what it would call
+    the being). Returns ([cleaned points, one a field], same or None, called or None)."""
     kind, ground = str(sheet.get("kind") or "figure"), str(sheet.get("ground") or "green")
     n = len(field_files)
     prompt = (f"PAINTED SHEET POINTS. The {n} pictures are the fields of one painted sheet, in order. "
@@ -714,22 +991,93 @@ def _points_sheet(field_files, sheet, look, episode):
               "Each eye's upper is the middle of its upper lid and its lower the middle of its lower lid; the mouth is a box; "
               "the hair is a polygon of at most 14 points around the hair.")
     try:
+        if S("CAUSE_SEEN_ON", bool):
+            prompt += ' Also answer "called": without its name, what would you call this being?'
+    except Exception:
+        pass
+    always = [str(x).strip() for x in sheet.get("expects") or [] if str(x).strip()] if on() and kind in ("figure", "faces") and isinstance(sheet.get("expects"), (list, tuple)) else []
+    if always:      # RULES 60: each picture is held against what this being always has, in the same look
+        prompt += (" This being always has: " + "; ".join(f"{i + 1}) {x}" for i, x in enumerate(always)) + '. Also answer "lacks": one list for each picture, in order, with the numbers of those that are plainly WRONG in it '
+                   "(hair on a bald head, another coat, a beard that is gone); what the pose, the turn or the edge only hides is not wrong; an empty list where all is right.")
+    try:
         images = _images(field_files)
     except OSError:
-        return [{} for _ in field_files], None
+        return [{} for _ in field_files], None, None
     ans = _parsed(_ask(look, POINTS_SYSTEM, prompt, images, episode))
     if not isinstance(ans, dict):
-        return [{} for _ in field_files], None
+        return [{} for _ in field_files], None, None
     same = ans.get("same") if isinstance(ans.get("same"), bool) else None
-    raw = ans.get("fields") or ans.get("points") or []
+    called = None
+    for k in ("called", "call"):
+        v = ans.get(k)
+        if isinstance(v, str) and v.strip(): called = " ".join(v.split()); break
+    raw = ans.get("fields") or ans.get("points") or []; wrong = ans.get("lacks") if always and isinstance(ans.get("lacks"), list) else []
+    sheet["_lacks"] = [[always[k - 1] for k in w if isinstance(k, int) and not isinstance(k, bool) and 1 <= k <= len(always)] if isinstance(w, list) else [] for w in wrong[:len(field_files)]] if len(wrong) == len(field_files) else []
     cleaned = []
     for i, path in enumerate(field_files):
         one = raw[i] if isinstance(raw, list) and i < len(raw) else {}
         cleaned.append(_clean(one, path, kind, ground))
-    return cleaned, same
+    return cleaned, same, called
 
 
 # ------------------------------------------------------------------ the sheet, whole
+
+def _marks(sheet):
+    """How each being of a moment looks and what each picture is meant to show, as the sheet's own order says it (RULES 66)."""
+    looks = sheet.get("looks") if isinstance(sheet.get("looks"), dict) else {}
+    who = [f"{k}: {str(v).strip()[:420]}" for k, v in looks.items() if str(v).strip()][:3]
+    what = [f"{i + 1}) {str(f.get('text') or f.get('name') or '').strip()[:170]}" for i, f in enumerate(x for x in sheet.get("fields") or [] if isinstance(x, dict))]
+    return who, what
+
+
+def _check_moment(field_files, sheet, look, episode):
+    """ONE vision ask on a bought moment sheet's cut fields: asks that the named beings are in their fields, with whole faces and five fingers (not nobody in it). Returns (ok, fault); ok None = the look could not say."""
+    beings = [str(b).strip() for b in (sheet.get("beings") or []) if isinstance(b, str) and str(b).strip()][:3]
+    who = ", ".join(beings) if beings else "the named beings"
+    n = len(field_files); marks, meant = _marks(sheet) if on() else ([], [])
+    prompt = (f"MOMENT SHEET CHECK. The {n} pictures are the fields of one painted moment sheet, in order. "
+              f"The beings ARE painted in the place (do not ask that nobody is in it). "
+              f"Check each field: are the named beings ({who}) present in their fields, with whole faces and five fingers on visible hands? "
+              "Say also for each picture where the middle of the face is that matters most in it, the one a viewer must see (no face in it: the thing it is about), and, only if a second one plays a part there, where that one is, "
+              "each as [x, y] in parts of 1 from the left and the top. "
+              + (("How they look: " + " | ".join(marks) + ". ") if marks else "") + (("What each picture is meant to show (a being it does not speak of need not be in it): " + " ".join(meant) + ". ") if meant else "") +
+              "Say in wrong, one true or false for each picture, whether that picture cannot be used: whoever it is about is missing, a face or a hand in it is plainly broken, or a viewer would take a being in it for somebody else (a small difference of hair or cloth is not that). "
+              'Answer with JSON only: {"ok": true or false, "fault": "short plain reason when false, else empty", "faces": [[[x, y]] or [[x, y], [x, y]], one entry for each picture], "wrong": [true or false, one for each picture]}.')
+    try:
+        images = _images(field_files)
+    except OSError:
+        return None, "a moment field could not be read for its check."
+    ans = _parsed(_ask(look, POINTS_SYSTEM, prompt, images, episode))
+    if not isinstance(ans, dict) or not isinstance(ans.get("ok"), bool):
+        return None, "the look gave no answer on the moment sheet check."
+    spots = ans.get("faces") if isinstance(ans.get("faces"), list) else []      # RULES 58: the upright picture is cut round this face, never round the densest detail
+    for f, at in zip([x for x in sheet.get("fields") or [] if isinstance(x, dict)], spots):
+        both = [_pt(q) for q in at[:2]] if isinstance(at, list) and at and isinstance(at[0], (list, dict)) else [_pt(at)]
+        if both[0]: f["face"] = both[0]
+        if both[0] and len(both) > 1 and both[1]: f["face2"] = both[1]
+    bad = ans.get("wrong") if on() and isinstance(ans.get("wrong"), list) and len(ans["wrong"]) == n else []
+    if bad and any(x is True for x in bad) and sum(x is not True for x in bad) >= 2:      # RULES 66: the wrong pictures go, the right ones stay: no second sheet is bought for one being drawn wrong
+        sheet["_wrong"] = [i for i, x in enumerate(bad) if x is True]; return True, str(ans.get("fault") or "").strip()
+    if ans["ok"]:
+        return True, ""
+    why = str(ans.get("fault") or "").strip() or f"the named beings ({who}) were missing, or a face or hand was broken."
+    return False, why
+
+
+def _first(folder, ep, sid, keep=None):
+    """The first painting of a sheet that is ordered again: laid aside (keep = its file) and found again, on a fresh machine too."""
+    from whatifs import skins as SK
+    name = sheet_name(ep, f"{sid}_first"); path = os.path.join(folder, name)
+    try:
+        if keep: shutil.copy(keep, path); SK._keep(name, path); return path
+        return path if os.path.exists(path) or SK._fetch(name, path) else None
+    except Exception: return path if os.path.exists(path) else None
+
+
+def _again(sheet, fault):
+    """The second order: the first order and, said as a fault and not as a wish, what was wrong (a bare "the chain touches the border" was painted once more, 28 Dec 2026)."""
+    return f"{str(sheet.get('text') or '').strip()} In the last painting this was wrong and must not happen again: {fault}"
+
 
 def sheet_ready(fid, sheet, wd=None, buy=None, pays=None, look=None, vision=None, refs=(), paper=None, skip_pays=False, before_full=None, defer_retry=None):
     """Buy a sheet (its first sheet of a being first: every later sheet of it is ordered with one cut
@@ -742,6 +1090,7 @@ def sheet_ready(fid, sheet, wd=None, buy=None, pays=None, look=None, vision=None
     kept in the store: put them in script["skins"]["used"] and skins.lay (comicstage, on the drawing
     machines) lays them in <stage>/painted, as a painted place travels."""
     look = look if look is not None else vision
+    from whatifs import sellers as SL
     ep, sid = _ep(fid), _sid(sheet)
     kind = str(sheet.get("kind") or "") if isinstance(sheet, dict) else ""
     ground = str(sheet.get("ground") or "") if isinstance(sheet, dict) else ""
@@ -754,6 +1103,25 @@ def sheet_ready(fid, sheet, wd=None, buy=None, pays=None, look=None, vision=None
                 "layout": layout if layout in LAYOUTS else "grid", "ground_line": None}
     folder = _wd(fid, wd); fault, spent, last = "", 0.0, {}
     use_batch = buy is None and S("PICTURE_HALF_PRICE_ON", bool)
+    named = None      # (file, points) of a first painting that is sound but for its name: it is never lost to the second order
+
+    def first_again():
+        """The name repaint gave nothing usable: the first painting is cut again and taken, its name a note."""
+        one = _first(folder, ep, sid) if named else None
+        if not one: return None
+        shutil.copy(one, named[0]); back = cut(named[0], sheet, os.path.join(folder, "fields"), fid=ep, last=True)
+        if back["faults"]: return None
+        log(f"painted sheet {sid}: the second painting was not usable: the first is kept although the look did not name it by its name", "WARN", ep)
+        used = []
+        from whatifs import skins as SK
+        for f in back["fields"]:
+            name = os.path.basename(f["file"]); used.append(name)
+            try: SK._keep(name, f["file"])
+            except Exception: pass
+        _remember(folder, ep, sheet, back["fields"])
+        return {"ready": True, "fault": "", "sheet_file": named[0], "fields": back["fields"], "points": named[1],
+                "same": True, "used": used, "inr": round(spent, 2), "layout": layout, "ground_line": back.get("ground_line")}
+
     for attempt in range(2):
         if use_batch and attempt == 0:
             from whatifs import sellers as _SL
@@ -761,11 +1129,16 @@ def sheet_ready(fid, sheet, wd=None, buy=None, pays=None, look=None, vision=None
                 continue
         trial = dict(sheet)
         if fault:
-            trial["text"] = f"{str(sheet.get('text') or '').strip()} {fault}"
-        path = buy_sheet(fid, trial, folder, buy=buy, pays=pays, force=attempt > 0, refs=refs,
-                         paper=paper, skip_pays=skip_pays, before_full=before_full)
+            trial["text"] = _again(sheet, fault)
+        try:
+            path = buy_sheet(fid, trial, folder, buy=buy, pays=pays, force=attempt > 0, refs=refs,
+                             paper=paper, skip_pays=skip_pays, before_full=before_full)
+        except SL.Unsettled as e:
+            return first_again() or {"ready": False, "fault": f"the painted sheet {sid} was paid, but its file is gone: {scrub(e)[:120]}",
+                    "sheet_file": None, "fields": last.get("fields") or [], "points": last.get("points"), "same": last.get("same"),
+                    "used": [], "inr": round(spent, 2), "layout": layout, "ground_line": last.get("ground_line")}
         if not path:
-            return {"ready": False, "fault": f"the painted sheet {sid} was not bought: the seller or the money stop said no.",
+            return first_again() or {"ready": False, "fault": f"the painted sheet {sid} was not bought: the seller or the money stop said no.",
                     "sheet_file": None, "fields": last.get("fields") or [], "points": last.get("points"), "same": last.get("same"),
                     "used": [], "inr": round(spent, 2), "layout": layout, "ground_line": last.get("ground_line")}
         if use_batch:
@@ -773,10 +1146,23 @@ def sheet_ready(fid, sheet, wd=None, buy=None, pays=None, look=None, vision=None
             spent += (_SL.booked_inr() if _SL.booked_inr() is not None else sheet_inr())
         else:
             spent += sheet_inr()
-        last = cut(path, sheet, os.path.join(folder, "fields"), fid=ep)
+        last = cut(path, sheet, os.path.join(folder, "fields"), fid=ep, last=attempt > 0)
+        if last["faults"] and attempt > 0:      # the second painting is not always the better one: the first is looked at once more by the second order's rule
+            one = _first(folder, ep, sid)
+            again = cut(one, sheet, os.path.join(folder, "fields_first"), fid=ep, last=True) if one else None      # looked at aside: a first painting that fails again leaves the second's cut fields alone
+            if again and not again["faults"]:
+                shutil.copy(one, path); last = cut(path, sheet, os.path.join(folder, "fields"), fid=ep, last=True); log(f"painted sheet {sid}: the first painting is taken, the second was worse", "INFO", ep)
+        if last["faults"] and attempt > 0 and kind not in ("force", "move") and layout != "six":      # RULES 68: after the second painting the fields that can be cut are used: one bad field never costs the whole paid sheet
+            good = [f for f in last["fields"] if f.get("ok")]
+            if len(good) >= 2:
+                gone = {str(f.get("name")) for f in last["fields"] if not f.get("ok")}
+                log(f"painted sheet {sid}: {len(gone)} of its pictures cannot be cut and are left out ({str(last['faults'][0])[:160]})", "WARN", ep)
+                last["fields"], last["faults"] = good, []
+                if isinstance(sheet.get("fields"), list): sheet["fields"][:] = [f for f in sheet["fields"] if not (isinstance(f, dict) and str(f.get("name")) in gone)]
         if last["faults"]:
             fault = last["faults"][0]
             if attempt == 0:
+                _first(folder, ep, sid, path)
                 if use_batch:
                     try:
                         if os.path.exists(path): os.remove(path)
@@ -784,7 +1170,7 @@ def sheet_ready(fid, sheet, wd=None, buy=None, pays=None, look=None, vision=None
                         pass
                 if defer_retry is not None:
                     retry_trial = dict(sheet)
-                    retry_trial["text"] = f"{str(sheet.get('text') or '').strip()} {fault}"
+                    retry_trial["text"] = _again(sheet, fault)
                     defer_retry.append((sheet, retry_trial, 1, fault))
                     return None
                 continue
@@ -797,11 +1183,31 @@ def sheet_ready(fid, sheet, wd=None, buy=None, pays=None, look=None, vision=None
                     fault = f"the painted sheet {sid} could not be measured: the money stop said no."
                     last.update(points=None, same=None)
                     break
-            points_list, same = _points_sheet([f["file"] for f in last["fields"]], sheet, look, ep)
+            points_list, same, called = _points_sheet([f["file"] for f in last["fields"]], sheet, look, ep)
+            fault = None
             if same is not True:
                 fault = (f"the {expected} fields do not show the same being." if same is False else
                          f"the look gave no answer on whether the {expected} fields show the same being.")
+            elif called is not None and kind == "figure" and sheet.get("expects") and _says_its_kind(sheet.get("of")) and not _called_is_name(str(sheet.get("of") or ""), called):
+                if attempt == 0 and _first(folder, ep, sid, path):      # asked once more; the second painting is kept whatever it is called (a note, never a lost sheet)
+                    fault = f"the look called this being '{called}', which is not its name '{sheet.get('of')}'"
+                    named = (path, points_list)
+                else:
+                    log(f"painted sheet {sid}: the look calls it '{called}', not '{sheet.get('of')}': kept, a note", "WARN", ep)
+            lacks = sheet.pop("_lacks", None) or []; bad = [i for i, x in enumerate(lacks) if x]
+            if not fault and bad and len(lacks) == len(last["fields"]):      # RULES 60: a picture in which the being is not itself is not used; the sheet falls only when fewer than two are right
+                what = "; ".join(f"{last['fields'][i].get('name')}: not {', '.join(lacks[i])}" for i in bad)
+                if len(lacks) - len(bad) >= 2:
+                    keep = [i for i in range(len(lacks)) if i not in bad]; gone = {str(last["fields"][i].get("name")) for i in bad}
+                    last["fields"] = [last["fields"][i] for i in keep]; points_list = [points_list[i] for i in keep]
+                    if isinstance(sheet.get("fields"), list): sheet["fields"][:] = [f for f in sheet["fields"] if not (isinstance(f, dict) and str(f.get("name")) in gone)]
+                    log(f"painted sheet {sid}: {len(bad)} of its pictures are left out, the being is not itself there ({what[:160]})", "WARN", ep)
+                elif attempt == 0: fault = f"in most of the {expected} fields this being is not itself ({what[:200]})."
+                else: log(f"painted sheet {sid}: the being is not itself in most of its pictures ({what[:160]}): the second painting is kept, a note", "WARN", ep)
+            if fault:
                 last.update(points=points_list, same=same)
+                from whatifs import firsttry as FT
+                FT.refused("sheets", fault, ep, "second" if attempt == 0 else "fallback")
                 if attempt == 0:
                     if use_batch:
                         try:
@@ -810,7 +1216,37 @@ def sheet_ready(fid, sheet, wd=None, buy=None, pays=None, look=None, vision=None
                             pass
                     if defer_retry is not None:
                         retry_trial = dict(sheet)
-                        retry_trial["text"] = f"{str(sheet.get('text') or '').strip()} {fault}"
+                        retry_trial["text"] = _again(sheet, fault)
+                        defer_retry.append((sheet, retry_trial, 1, fault))
+                        return None
+                    continue
+                break
+        elif _is_moment(sheet):
+            ok_m, fault_m = None, "the money stop said no to its look"
+            from whatifs import storyrun as STR
+            if pays is None or _pays(fid, float(STR.look_inr()), pays):
+                ok_m, fault_m = _check_moment([f["file"] for f in last["fields"]], sheet, look, ep)
+            gone_i = sheet.pop("_wrong", None) or []
+            if ok_m and gone_i:
+                gone = {str(last["fields"][i].get("name")) for i in gone_i if i < len(last["fields"])}
+                last["fields"] = [f for i, f in enumerate(last["fields"]) if i not in gone_i]
+                if isinstance(sheet.get("fields"), list): sheet["fields"][:] = [f for f in sheet["fields"] if not (isinstance(f, dict) and str(f.get("name")) in gone)]
+                log(f"painted sheet {sid}: {len(gone_i)} of its moments are left out ({', '.join(sorted(gone))}: {fault_m[:160]})", "WARN", ep)
+            if ok_m is None:
+                log(f"painted sheet {sid}: its beings were NOT CHECKED ({fault_m}): the bought sheet is kept", "WARN", ep)
+            elif not ok_m:
+                fault = fault_m
+                last.update(points=None, same=False)
+                if attempt == 0:
+                    _first(folder, ep, sid, path)
+                    if use_batch:
+                        try:
+                            if os.path.exists(path): os.remove(path)
+                        except OSError:
+                            pass
+                    if defer_retry is not None:
+                        retry_trial = dict(sheet)
+                        retry_trial["text"] = _again(sheet, fault)
                         defer_retry.append((sheet, retry_trial, 1, fault))
                         return None
                     continue
@@ -826,6 +1262,6 @@ def sheet_ready(fid, sheet, wd=None, buy=None, pays=None, look=None, vision=None
         _remember(folder, ep, sheet, last["fields"])
         return {"ready": True, "fault": "", "sheet_file": path, "fields": last["fields"], "points": points_list,
                 "same": same, "used": used, "inr": round(spent, 2), "layout": layout, "ground_line": last.get("ground_line")}
-    return {"ready": False, "fault": fault, "sheet_file": last.get("pic"), "fields": last.get("fields") or [],
+    return first_again() or {"ready": False, "fault": fault, "sheet_file": last.get("pic"), "fields": last.get("fields") or [],
             "points": last.get("points"), "same": last.get("same"), "used": [], "inr": round(spent, 2),
             "layout": layout, "ground_line": last.get("ground_line")}

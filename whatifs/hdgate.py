@@ -310,7 +310,10 @@ def film_cards(now):
                 text = f"'{r.get('title') or fid}' is public. Optional: its end screen with the next film, about 30 seconds in Studio, then tap Done: https://studio.youtube.com/video/{vid}/edit"
                 buttons, default = [("Done", "DONE")], "it stays without an end screen"
             NT.send("end_screen", text, buttons, episode=fid, default=default, expires_h=168, dedupe_key=key)
-            if _told(key) and not PUB.yt_playlist(vid, *SEO.LONG_LIST): log(f"long film {fid}: it could not be put into the long films' list", "WARN", fid)      # only once the card is on record, so it is listed once
+            if _told(key) and not any(x.get("stage") == SEO.LONG_STAGE and str(x.get("episode_id")) == fid and x.get("status") == "added" for x in store().rows("Feature_Ledger")):      # only once the card is on record
+                ok = PUB.yt_playlist(vid, *SEO.LONG_LIST)      # written where seo.long_list reads it: a film stands once in the list, and a refused one is asked again
+                store().append("Feature_Ledger", [{"ts": iso(now), "episode_id": fid, "stage": SEO.LONG_STAGE, "feature": "playlist", "status": "added" if ok else "refused", "evidence": vid, "promise": ""}])
+                if not ok: log(f"long film {fid}: it could not be put into the long films' list", "WARN", fid)
         except Exception as x: log(f"long film {fid}: its end-screen card was not looked at: {scrub(x)[:160]}", "WARN")
 
 def long_tick(now=None):

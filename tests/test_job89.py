@@ -55,8 +55,9 @@ def test_d_while_the_list_cannot_be_read_nothing_is_sent(road, monkeypatch):
     asked, cards = _up(monkeypatch, road, False); fid = CF.run(NOW)["id"]
     def down(): raise RuntimeError("YouTube 500")
     monkeypatch.setattr(PUB, "uploads", down)
-    for n in (2, 3, 4, 5, 6): CF.run(NOW + dt.timedelta(days=n))
-    assert len(asked) == 1 and row(fid)["status"] == "SENDING" and cards == []
+    CF.run(NOW + dt.timedelta(days=2)); assert len(asked) == 1 and row(fid)["status"] == "SENDING" and cards == []
+    for n in (3, 4, 5, 6): CF.run(NOW + dt.timedelta(days=n))
+    assert asked.count(fid) == 1 and row(fid)["status"].startswith("HELD (")      # JOB M16: after 3 days it is held with one line, still never sent; the next film is free to start
 
 
 # ------------------------------------------------------------------ E: a no is mended, not the end
@@ -204,7 +205,7 @@ def test_h_an_idea_whose_paper_broke_twice_is_not_tried_a_third_time(road, setti
 # ------------------------------------------------------------------ I: captions, the words under it, its tags
 def test_i_the_captions_go_up_after_the_film_from_its_clock(road, monkeypatch):
     from whatifs import publish as PUB
-    got = []; monkeypatch.setattr(PUB, "yt_captions", lambda vid, path: got.append((vid, open(path).read())))
+    got = []; monkeypatch.setattr(PUB, "yt_captions", lambda vid, path: got.append((vid, open(path).read())) or True)
     assert CF.run(NOW)["ok"] and got[0][0] == "vidPUB" and "00:00:00,000 --> " in got[0][1] and "the man puts the kettle down number" in got[0][1]
 
 def test_i_under_it_two_sentences_of_the_story_then_chapters_then_the_search_words_and_tags_of_its_own(road, monkeypatch):
@@ -225,7 +226,8 @@ def test_k_the_cast_keeps_its_voices_and_no_two_share_one():
     from whatifs import storysound as SS, eleven as EL, comicwrite as CW
     people = [{"name": "lady", "voice": "MAN"}, {"name": "driver", "voice": "HE"}, {"name": "grubb", "voice": "HE"}, {"name": "you", "voice": "SHE"}]
     got = CF.cast_voices(["grubb", "you", "lady", "driver"], people)
-    assert got == {"grubb": "MAN", "you": "HE", "lady": "WOMAN", "driver": "OLDWOMAN"}
+    assert got == {"grubb": "MAN", "you": "HE", "lady": "MAN2", "driver": "OLDWOMAN"}      # 29 Dec 2026: "lady" is first of the people, so the hero; the hero speaks with the voice the paper gives them (MAN; grubb holds it, so the next man)
+    assert CF.cast_voices(["grubb", "you", "lady", "driver"], [dict(people[0], voice="")] + people[1:])["lady"] == "WOMAN"      # no voice in the paper: the lasting cast keeps its kind
     assert CF.cast_voices(["nina", "grubb"]) == {"nina": "SHE", "grubb": "MAN"} and CF.cast_voices(["driver"]) == {"driver": "OLDWOMAN"}
     names = {CF.CAST_MORE.get(k) or SS.CAST[k] for k in set(CF.CAST_VOICE.values())}
     assert len(names) == len(set(CF.CAST_VOICE.values())) and "Darian" not in names and names <= set(EL.LASTING)
@@ -269,7 +271,7 @@ def test_the_record_says_which_cut_the_makers_own_check_passed(road, monkeypatch
 # ------------------------------------------------------------------ the writer of job 90 on this road
 def test_the_estimate_holds_the_mends_of_a_paper_and_a_moments_line_holds_longer(setting):
     setting("ENDING_GUESS_ON", "TRUE"); setting("PROMISE_ON", "TRUE")      # the guessing and promise steps are in the sum while their cells stand
-    assert CF.writing_inr() == pytest.approx(sum(v for k, v in CW.STEP_INR.items() if k != "moments" and k not in CW.MASTER_STEPS) + CW.repair_inr()) and CF.writing_inr(most=True) > CF.writing_inr() + CW.repair_inr()      # the moments step (27 Dec 2026) comes after the voices, not in the writing estimate
+    assert CF.writing_inr() == pytest.approx(sum(v for k, v in CW.STEP_INR.items() if k != "moments" and k not in CW.MASTER_STEPS and not k.startswith("retell_")) + CW.repair_inr()) and CF.writing_inr(most=True) > CF.writing_inr() + CW.repair_inr()      # the moments step (27 Dec 2026) comes after the voices, not in the writing estimate
     assert (CF._hold({"hold": 2.6}), CF._hold({"hold": 2.6, "big": True}), CF._hold({"hold": 9, "moment": {"at": 0}}), CF._hold({"hold": "x"})) == (1.5, 2.6, 3.0, 0.0)
 
 
