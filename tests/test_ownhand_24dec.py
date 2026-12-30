@@ -318,10 +318,12 @@ def test_a_file_put_up_as_private_opens_with_the_hd_cell_off_too(ready, setting)
 @pytest.mark.parametrize("book", ["TRUE", "FALSE"])
 @pytest.mark.parametrize("gate", ["TRUE", "FALSE"])
 def test_a_job_that_dies_right_after_its_late_upload_opens_that_one_and_sends_no_other(ready, monkeypatch, setting, gate, book):
+    monkeypatch.setattr(REL, "now_utc", lambda: WEEK)      # "being sent since" is stamped by the real clock: on 30 Dec 2026 that caught up with the test's own hours, and it went red by the calendar
     sid, channel, sent = ready; setting("HD_GATE_ON", gate); setting("ANTI_MYTH_ON", book); real = SH.one_of_two; monkeypatch.setattr(SH, "one_of_two", lambda *a: (_ for _ in ()).throw(KeyboardInterrupt())); SH.posted_by_hand(WEEK)
     with pytest.raises(KeyboardInterrupt): REL.settle(WEEK)
     monkeypatch.setattr(SH, "one_of_two", real); own = "FAKE_" + sid + ".mp4"; channel.append((own, title(sid), core.iso(WEEK))); LONG[own] = float(row(sid)["sec"])
-    for h in (3, 4, 5): REL.settle(WEEK + TR.H(h))
+    for h in (3, 5): REL.settle(WEEK + TR.H(h)); assert row(sid)["status"] != "POSTED" and sent.count("yt_upload") == 1      # it may still be at work: left alone
+    for h in (1, 2, 3): REL.settle(WEEK + TR.H(REL.SENDING_H + h))
     assert sent.count("yt_upload") == 1 and row(sid)["status"] == "POSTED" and PUB.yt_read(row(sid)["yt_id"])["privacy"] == "public"
 
 def test_a_copy_put_up_after_the_film_is_out_is_told_once_and_never_taken_for_another_film(ready, setting):
