@@ -3,6 +3,7 @@ from __future__ import annotations
 import json, math, os, re, statistics
 
 from whatifs.core import S, iso, log, now_utc, parse_iso, safe_rows, scrub, store
+from whatifs import direction as DIR
 
 OPEN_S, PEAK_S, HIT_PEAK_S = 40, 8, 8
 MAX_TOKENS, THINK, TOK_IN = 500, 0, 36000
@@ -23,15 +24,15 @@ _STOP = frozenset("a an the and or of to in on at for from by with is are was we
 
 
 def on():
-    """The switch BESIDE_HIT_ON: TRUE = the opening and the highest moment stand beside a known long hit once a film."""
-    return S("BESIDE_HIT_ON", bool)
+    """The switch BESIDE_HIT_ON: TRUE = the opening and the highest moment stand beside a known long hit once a film. V1: it repeats the one viewer's question and is silent unless REPEAT_JUDGES_ON."""
+    return S("BESIDE_HIT_ON", bool) and S("REPEAT_JUDGES_ON", bool)
 
 
 def inr(seconds=None):
     """The most one beside-hit look can cost, from the Flashes' price cells and USD_INR (the dearest case is under 4 rupees)."""
     from whatifs import models as M
     i, o = M._flash_cells()
-    tok = TOK_IN if seconds is None else min(TOK_IN, int(max(0.0, float(seconds)) * S("STRANGER_VIDEO_TOK_S", float)) + 800)
+    tok = TOK_IN if seconds is None else min(TOK_IN, int(max(0.0, float(seconds)) * S("STRANGER_VIDEO_TOK_S", float)) + 800 + DIR.tokens())
     return round(((tok * float(i) + MAX_TOKENS * float(o)) / 1e6) * S("USD_INR", float), 2)
 
 
@@ -377,9 +378,10 @@ FIRST_ASKS_NOTHING = "the first picture asks nothing"
 
 def first_frame(ans, script):
     """The one-second test's mend on the first row, or None: only an answer that says the first frame asks nothing AND names a second inside the first 15."""
-    f = ans.get("first_frame") if isinstance(ans, dict) else None
+    from whatifs import paintform as PF
+    f = PF.bools(ans.get("first_frame")) if isinstance(ans, dict) else None
     if not isinstance(f, dict) or f.get("strange") is not False or not ((script or {}).get("rows") or []): return None
-    s = f.get("better_s")
+    s = PF.num(f.get("better_s"))
     if isinstance(s, bool) or not isinstance(s, (int, float)) or not 0 <= s <= 15: return None
     from whatifs import paintfilm as PF
     sec = round(float(s), 1)
@@ -401,10 +403,11 @@ def _ask_one(script, v, h, clip, wd, episode=None, ask=None):
         parts += [{"text": "The hit's strongest end:"},
                   {"fileData": {"fileUri": h["link"]}, "videoMetadata": {"startOffset": f"{tail[0]}s", "endOffset": f"{tail[1]}s"}}]
     video = (h["link"], OPEN_S, "low", tail) if tail else (h["link"], OPEN_S, "low")
+    system = DIR.head(SYSTEM)
     if ask is not None:
-        raw = ask(SYSTEM, prompt, parts, video, episode)
+        raw = ask(system, prompt, parts, video, episode)
     else:
-        raw = M._gemini(ROLE, SYSTEM, prompt, MAX_TOKENS, 0.2, False, True, episode=episode, parts=parts, video=video, think=THINK)
+        raw = M._gemini(ROLE, system, prompt, MAX_TOKENS, 0.2, False, True, episode=episode, parts=parts, video=video, think=THINK)
     if isinstance(raw, str):
         try: ans = json.loads(raw)
         except (TypeError, ValueError):
@@ -424,7 +427,7 @@ def _lesson(p, script, h, words, now=None):
         pass
 
 
-def run(p, script, v, wd, film=None, ask=None, pay=None):
+def run(p, script, v, wd, film=None, ask=None, pay=None, keep=False):
     """One beside-hit look at a finished long film: its hit, its one call, its mends and its record/lesson. None with one log line when no hit, no room or no answer; never raises."""
     if not on(): return None
     pid = (p or {}).get("id") or ""
@@ -445,18 +448,23 @@ def run(p, script, v, wd, film=None, ask=None, pay=None):
                 log("beside hit: the small copy is too large to send inline - no look; the film goes on", "WARN", pid); return None
     except Exception as x:
         log(f"beside hit: its small file was not made ({scrub(x)[:100]}) - the film goes on", "WARN", pid); return None
-    need = inr()
-    try:
-        if pay is not None: pay(need)
-        else:
-            from whatifs import comicfilm as CF
-            CF._pays(p, "the beside-hit look", need, "check")
-    except Exception as x:
-        log(f"beside hit: no room for its look ({scrub(x)[:100]}); the film goes on", "WARN", pid); return None
-    try:
-        ans, looked = _ask_one(script, v, h, clip, wd, episode=pid, ask=ask)
-    except Exception as x:
-        log(f"beside hit: its one look gave no answer ({scrub(x)[:100]}) - the film goes on", "WARN", pid); return None
+    from whatifs import comicfilm as CF
+    key = f"{pid}|beside|{h['video_id']}"
+    had = CF.look_kept(key) if keep and pid else None      # keep (the film's own run): a job that was killed after its look finds the answer
+    if had:
+        ans, looked = had
+    else:
+        need = inr()
+        try:
+            if pay is not None: pay(need)
+            else: CF._pays(p, "the beside-hit look", need, "check")
+        except Exception as x:
+            log(f"beside hit: no room for its look ({scrub(x)[:100]}); the film goes on", "WARN", pid); return None
+        try:
+            ans, looked = _ask_one(script, v, h, clip, wd, episode=pid, ask=ask)
+        except Exception as x:
+            log(f"beside hit: its one look gave no answer ({scrub(x)[:100]}) - the film goes on", "WARN", pid); return None
+        if keep and pid and ans is not None: CF.keep_look(key, [ans, looked])
     try: ms = mends_of(ans, script, v, h)
     except Exception: ms = []
     one = first_frame(ans, script)

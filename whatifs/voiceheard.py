@@ -110,13 +110,24 @@ def _seg(x, sr, a, b):
     return x[max(0, int(round(a * sr))):max(0, int(round(b * sr)))]
 
 
+def _active_windows(v, sr, s):
+    """0.4 s windows inside span s where speech is actually present (within 12 dB of the span's 75th-percentile window level); falls back to all windows when the whole span is quiet."""
+    ws = _windows(s["a"], s["b"], WIN_S, HOP_S)
+    if len(ws) <= 1:
+        return ws
+    lvs = [_levels(_seg(v, sr, a, b), _seg(v, sr, a, b), sr)[0] for a, b in ws]
+    ref = float(np.percentile(lvs, 75))
+    active = [w for w, lv in zip(ws, lvs) if lv >= ref - 12.0]
+    return active or ws
+
+
 def measure(voice, other, sr, spans):
     """The lowest distance (voice over everything else, dB) over 0.4 s windows inside the spoken spans, and where."""
     sp = spans_of(spans); v, o = _mono(voice), _mono(other); n = min(len(v), len(o))
     if not sp or n == 0 or sr <= 0: return {"db": 120.0, "at": float(sp[0]["a"]) if sp else 0.0, "line": sp[0]["line"] if sp else None}
     v, o = v[:n], o[:n]; worst, at, line = math.inf, sp[0]["a"], sp[0]["line"]
     for s in sp:
-        for a, b in _windows(s["a"], s["b"], WIN_S, HOP_S):
+        for a, b in _active_windows(v, sr, s):
             d = _dist_db(_seg(v, sr, a, b), _seg(o, sr, a, b), sr)
             if d < worst: worst, at, line = d, a, s["line"]
     return {"db": round(float(min(120.0, worst)), 1), "at": round(float(at), 2), "line": line}
@@ -149,7 +160,7 @@ def gain_for(voice, other, sr, spans, extra_db=0.0, hits=None, keep=None):
     for idx, s in enumerate(sp):
         target = need + _extra_for(s, idx, extra_db)
         span_need = 0.0
-        for a, b in _windows(s["a"], s["b"], WIN_S, HOP_S):
+        for a, b in _active_windows(v, sr, s):
             span_need = max(span_need, target - _dist_db(_seg(v, sr, a, b), _seg(o, sr, a, b), sr))
         v_span = _levels(_seg(v, sr, s["a"], s["b"]), _seg(v, sr, s["a"], s["b"]), sr)[0]
         dips = []

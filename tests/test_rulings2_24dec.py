@@ -41,7 +41,7 @@ def test_no_story_of_ours_reaches_the_tune_made_by_code(tmp_path, monkeypatch):
 @pytest.mark.parametrize("mood", ST.MOODS)
 def test_every_mood_has_a_recording_that_lasts_our_longest_film(mood):
     SS.pieces.cache_clear(); assert all(SS.piece(mood, 60 * SS._SR, f"SH{k}") is not None and SS.choice(mood, f"SH{k}")["name"] for k in range(8))
-    if mood == "EPIC": assert {SS.choice(mood, f"SH{k}")["name"] for k in range(20)} == {"morning_mood", "vltava"}
+    if mood == "EPIC": assert {SS.choice(mood, f"SH{k}")["name"] for k in range(20)} <= {x["name"] for x in SS.pieces() if "EPIC" in x["moods"]} and len({SS.choice(mood, f"SH{k}")["name"] for k in range(20)}) >= 2      # RULES 39: the shelf grew, a good piece heard again takes turns
 
 
 # ------------------------------------------------------------------ 5: his other orange sock lies hidden in one picture of each story

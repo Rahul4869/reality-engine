@@ -235,6 +235,9 @@ def answer(row, choice):
     """His tap on that card: the sum he saw, of that model, is taken over at the next reading - if the page still says it."""
     from whatifs import scout as SC
     key = str(row.get("dedupe_key") or "").split("|")
+    if key[0] == "anthropic_low":
+        from whatifs import sellerprices as SP
+        return SP.answer(row, choice)
     if key[0] not in ("google_low", "fal_low") or str(choice).upper() != "GOOGLEPRICE YES": return "the price of before stays" if key[0] in ("google_low", "fal_low") else ""
     d = SC._listed(); g = d.setdefault("google", {})
     if key[0] == "fal_low":

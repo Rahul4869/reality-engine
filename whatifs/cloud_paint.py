@@ -12,7 +12,7 @@ SHIPPED = 0.15                      # seconds one painted picture takes, as ship
 START_S = 40                        # a machine's start
 LIMIT_S, USD_MOST = 2700, 2.0       # the longest an order may take, and the most one may cost (cloud_stage's own)
 HERE = os.path.dirname(os.path.abspath(__file__))
-PAINT_MODULES = ("paintlive", "poses", "paintshot", "skyfx", "skyfx2", "skyfx3", "skyfx4", "skyfx5")     # the drawing laid beside this file for the machine (stagejob._cloud_paint)
+PAINT_MODULES = ("paintlive", "paintseat", "paintband", "paintmove", "poses", "paintshot", "skyfx", "skyfx2", "skyfx3", "skyfx4", "skyfx5")     # the drawing laid beside this file for the machine (stagejob._cloud_paint)
 
 
 def frame_s():
@@ -44,7 +44,7 @@ def film_usd(jobs): return order_s(jobs) * machines(jobs) * RATE
 # ------------------------------------------------------------------ on the machine
 def _set_mouth(layers, factor):
     """One frame's mouth opening on the layers: the same walk paintfilm._apply_mouth does with the voice's level (the factors are counted at home from the same voice)."""
-    for layer in layers or ():
+    for layer in (x for y in layers or () for x in (y if isinstance(y, list) else [y])):
         subs = [layer] + [q.get("layer") for q in getattr(layer, "P", []) or () if isinstance(q, dict)]
         for one in subs:
             for g in getattr(one, "F", []) or []:
@@ -64,7 +64,7 @@ def paint_segment(p):
             with open(dest, "wb") as f: f.write(base64.b64decode(b64))
         from whatifs import paintlive as PL
         plan, seg = p["plan"], p["seg"]; fps = int(p.get("fps") or seg.get("fps") or plan.get("fps") or 30)
-        layers = [PL.layer(x, d, int(plan.get("w") or 1920), int(plan.get("h") or 1080)) for x in plan.get("layers") or []]
+        layers = PL.stage({**plan, "w": int(plan.get("w") or 1920), "h": int(plan.get("h") or 1080)}, d)      # the stage of a single picture (see paintfilm._draw_segment)
         factors = p.get("mouth") or []; base = int(seg.get("from", 0)) - int(seg.get("shot_from", 0))
         film = os.path.join(d, "s.mp4"); errf = tempfile.TemporaryFile()
         proc = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "bgr24",
@@ -88,7 +88,7 @@ def paint_segment(p):
 if modal:
     app = modal.App("free-paint")
     _draws = (modal.Image.debian_slim(python_version="3.12").apt_install("ffmpeg")
-              .pip_install("opencv-python-headless==4.13.0.92", "numpy>=1.26,<2.1")
+              .pip_install("opencv-python-headless==4.13.0.92", "numpy>=1.26,<2.1", "pillow>=10,<13")
               .env({"PYTHONPATH": "/pkg"})
               .add_local_dir(os.path.join(HERE, "whatifs"), "/pkg/whatifs", copy=True)
               .add_local_python_source("cloud_motion"))
