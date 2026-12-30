@@ -16,7 +16,7 @@ SMILE: which thirds of the film have at least one thing that makes you smile? Do
 Answer ONLY with this JSON, one entry for EVERY number: {"marks": [{"n": 1, "fit": <0 to 10>, "words": <0 to 10>, "why": "what is missing, at most twelve words; empty when both are 8 or more"}], "smile": [<1, 2, 3: the thirds with a smile>]}"""
 
 
-def on(): return S("STORY_MARKS_ON", bool)
+def on(): return S("STORY_MARKS_ON", bool) and S("REPEAT_JUDGES_ON", bool)      # V1: a note that repeats the film judge's "do the pictures explain"
 
 def phrases(st):
     """Every spoken sentence, numbered: {n, beat, line, say, shot} - a line of two sentences is two phrases."""

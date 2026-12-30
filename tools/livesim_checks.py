@@ -44,7 +44,7 @@ def last_held(sp):
 def shape(text): return re.sub(r"\s+", " ", re.sub(r"\d+", "#", re.sub(r"SH\d{12}|A\d{16,}|https?://\S+", "", text))).strip()[:160].lower()
 
 def day(life, d, pr):
-    from tools import livesim as L; from tools.livesim_world import BOOKED, RUPEE, UNBILLED
+    from tools import livesim as L; from tools.livesim_world import BOOKED, RUPEE, UNBILLED; from whatifs import notify as NT
     w = life.world; t1 = L.START + (d + 1) * 86400; t0 = t1 - 86400; D = L.day_of(t0); mk = D[:7]; S_ = life.seen; sp = [r for r in w.rows("Specials") if r.get("kind") == "short"]
     made = [r for r in sp if str(r.get("made") or "").strip() and str(r.get("ts", "")).startswith(D)]; held = [r for r in sp if str(r.get("ts", "")).startswith(D) and str(r.get("status") or "").startswith(SHORT_BAD)]
     pub = [(t, k, w.videos[k]) for t, k in w.public_log if t0 <= t < t1]; led = w.rows("Feature_Ledger"); cost = [r for r in w.rows("Cost_Log") if r.get("basis") != "summary" and str(r.get("ts", "")).startswith(mk)]
@@ -84,7 +84,7 @@ def day(life, d, pr):
         age = (t1 - L.t_of(r.get("ts"))) / 86400 if r.get("ts") else 0
         if str(r.get("status") or "").startswith(("AWAITING", "MAKING", "QUEUED", "VOICE", "UPLOAD", "WAIT", "PENDING")) and age > 5: life.brk("waits", f"a Short stays '{str(r['status'])[:40]}' for more than 5 days", why=str(r["id"])[:2])
     for r in w.rows("Owner_Actions"):
-        if r.get("status") == "OPEN" and r.get("created") and (t1 - L.t_of(r["created"])) / 86400 > 15: life.brk("waits", f"a question to him of kind {r.get('kind')} stays open for more than 15 days")
+        if r.get("status") == "OPEN" and r.get("created") and (t1 - L.t_of(r["created"])) / 86400 > 15 and not (NT.KINDS.get(r.get("kind"), (NT.CARD,))[0] == NT.INFORM and L.t_of(r.get("expires_at")) > t1): life.brk("waits", f"a question to him of kind {r.get('kind')} stays open for more than 15 days")
     if pr.get("paused") is True and D > L.day_of(L.START): life.brk("paused", "the channel is paused though nobody paused it")
     if pr.get("judge") is False: life.brk("judge", "the film judge is not proven: no Short may start", why=str(pr.get("judge_why"))[:200])
     if getattr(life, "special", {}).get("story"): story(life, sp, D)
@@ -106,6 +106,23 @@ def told(w):
     d = os.path.join(L.ROOT, "whatifs", "data", "story"); js = lambda *p: json.load(open(os.path.join(d, *p), encoding="utf-8"))
     return [(r.get("short_id"), r.get("id")) for r in w.rows("Stories") if r.get("kind") == "story"], [js("first", n)["id"] for n in js("first.json")["stories"]]
 
+def in_their_turn(first, settings):
+    """The first list as the road takes it (storyshort.first): in its order; while WORLDS_ON, a story whose world was among the last three taken waits for its turn (worlds.take, 27 Dec 2026). Files alone are read, and raw: storyshort.read asks the
+    settings, and a store opened here would be handed to every later job of the life, which is a fork of this process."""
+    from whatifs import core, worlds as W
+    on = next((str(r.get("value")) for r in settings or () if r.get("key") == "WORLDS_ON" and str(r.get("value") or "").strip()), core.DEFAULTS["WORLDS_ON"][0])
+    if on.strip().upper() != "TRUE": return list(first)
+    from tools import livesim as L
+    d = os.path.join(L.ROOT, "whatifs", "data", "story"); js = lambda *p: json.load(open(os.path.join(d, *p), encoding="utf-8"))
+    stories = {x["id"]: x for x in (js("first", n) for n in js("first.json")["stories"])}
+    ready = [stories[i] for i in first if i in stories]; taken, out = [], []
+    kept, W._promoted = W._promoted, lambda: {}      # the worlds of the files alone: asking for the promoted ones would open a store
+    try:
+        while ready:
+            st = W.take(ready, list(reversed(taken))); ready.remove(st); out.append(st["id"]); taken.append({k: st.get(k) for k in ("title", "well", "power", "core")})      # what storyshort.past gives of a told story
+    finally: W._promoted = kept
+    return out
+
 def story(life, sp, D):
     """The story road's own promises: each story stands once (one whose film the judge refused, seen by nobody, may be made once more: storyshort.first), the first list in its order and before any other, and nothing
     of the older road is begun or bought for a Short."""
@@ -113,12 +130,21 @@ def story(life, sp, D):
     w = life.world; rows, first = told(w); made = {r["id"]: str(r.get("status") or "") for r in sp if str(r.get("made") or "").strip()}; mine = [s for i, s in rows if i in made]; stand = [s for i, s in rows if i in made and not made[i].startswith("FILE_HELD")]
     for s in {s for s in mine if stand.count(s) > 1 or mine.count(s) > 2}: life.brk("story", f"the story '{s}' was made more than once")
     mine = list(dict.fromkeys(s for _i, s in rows)); n = len([s for s in mine if s in first])
+    first = in_their_turn(first, w.rows("Settings"))
     if mine[:n] != first[:n]: life.brk("story", f"the stories did not come in the order of the first list ({', '.join(mine[:n + 1])[:90]})")
     for r in sp:
         if str(r.get("ts", "")) >= L.iso(L.RESUME) and not str(r.get("slate") or "").startswith("story:"): life.brk("story", f"a Short of the older road was begun while STORY_ON is TRUE ({r.get('id')})", why=str(r.get("status"))[:60])
     for role in OLD_TOPIC:
         n = len([t for t in w.roles.get(role, ()) if t >= L.RESUME and L.day_of(t) == D])
         if n: life.brk("story", f"the older road's {role} was asked while STORY_ON is TRUE")
+
+def twice(asks, struck):
+    """What a lost job had at home a minute before it was lost and a later job bought again, word for word: [(kind, the lost job, the later job)]. What was on its way at that moment is lost with the machine."""
+    out = []
+    for t, job, _at, how in struck:
+        had = {(a["role"], a["q"]) for a in asks if a["job"] == job and a["home"] is not None and a["home"] < t - 60 and a["role"] in ("voice", "picture", "clip")} if how == "kill" else ()
+        out += [(a["role"], job, a["job"]) for a in asks if (a["role"], a["q"]) in had and a["job"] > job]
+    return out
 
 def longest(public, start, end):
     """The longest wait for a public Short in days: from his Resume to the first, between two, and from the last to the life's end."""

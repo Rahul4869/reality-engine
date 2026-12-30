@@ -167,9 +167,14 @@ def test_the_api_route_holds_what_the_tick_holds(monkeypatch, tmp_path, change, 
 
 def test_the_api_route_merges_only_the_commit_it_pushed(monkeypatch, tmp_path):
     from tests.test_af_L7b import _bench, _error, _merges
-    RP2, calls, told, asked = _bench(monkeypatch, tmp_path, {"REPAIR_ENGINE": "api", "AUTO_MERGE_REPAIRS": "TRUE"})
+    RP2, calls, told, asked = _bench(monkeypatch, tmp_path, {"REPAIR_ENGINE": "api", "AUTO_MERGE_REPAIRS": "TRUE", "REPAIR_READ_ON": "FALSE"})      # the second reader has its own test (test_k1_repairread.py)
     monkeypatch.setattr(RP2, "_recent_repairs", lambda *a, **k: 0); monkeypatch.setattr(RP2, "_same_error_recently", lambda sig: False)
     inner = RP2.subprocess.run
     monkeypatch.setattr(RP2.subprocess, "run", lambda cmd, *a, **k: types.SimpleNamespace(returncode=0, stdout="a" * 40 + "\n") if list(cmd)[:2] == ["git", "rev-parse"] else inner(cmd, *a, **k))
     _error("/home/runner/work/re/re/whatifs/plainmod.py"); RP2.main()
     m, = _merges(calls); assert m[-2:] == ["--match-head-commit", "a" * 40], m
+
+
+def test_no_repair_changes_how_a_film_of_the_stage_looks_by_itself():
+    """26 Dec 2026: the drawer's files hold no price and no key, but they decide the picture: a repair of them waits for his Merge."""
+    assert all(RP.guards(f"whatifs/stage/{f}") for f in ("face.js", "shot.js", "places.json", "place_bus.js")) and not RP.guards("docs/x.md")

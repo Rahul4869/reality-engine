@@ -34,6 +34,7 @@ def test_the_library_is_large_free_to_use_and_every_file_is_the_one_its_line_nam
     lib = SS.library(); assert len(SS.placed()) >= 270 and sum(bool(x.get("place")) for x in lib.values()) >= 40
     for n, x in lib.items():
         with open(os.path.join(SS.RECORDED, n + ".ogg"), "rb") as f: assert hashlib.sha256(f.read()).hexdigest() == x["sha256"], n
+        if x["maker"] == "our own code": assert x["licence"] == "our own" and x["from"] == "no recording: made by code"; continue
         assert x["licence"] == "CC0 1.0" and x["maker"] and x["from"].startswith("freesound.org sound "), n
     assert {f[:-4] for f in os.listdir(SS.RECORDED) if f.endswith(".ogg")} == set(lib) | set(STRUCK)
 
@@ -45,8 +46,8 @@ def test_a_struck_sound_is_not_offered_to_the_writer():
     assert all(os.path.exists(os.path.join(SS.RECORDED, n + ".ogg")) for n in STRUCK)
 
 def test_no_story_we_tell_names_a_sound_that_is_not_on_the_list():
-    """A name that is not on the list is not heard, and nothing says so on the screen: each story of first.json, every hit (dreams and she-feels-it are not told)."""
+    """A name that is not on the list is not heard, and nothing says so on the screen: each story of first.json, every hit (she-feels-it is not told)."""
     import json
     from whatifs import storyshort as ST, storysound as SS
     said = {n: {h["what"] for b in json.loads(ST._file(f"first/{n}"))["beats"] for h in b["sound"]["hits"]} for n in json.loads(ST._file("first.json"))["stories"]}
-    assert len(said) >= 18 and all(said.values()) and {n: sorted(v - set(SS.placed())) for n, v in said.items() if v - set(SS.placed())} == {}
+    assert len(said) >= 17 and all(said.values()) and {n: sorted(v - set(SS.placed())) for n, v in said.items() if v - set(SS.placed())} == {}

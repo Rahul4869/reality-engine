@@ -184,7 +184,7 @@ def test_a_second_try_that_is_worse_does_not_replace_the_first(road, eye):
     mine = [p for p in by[0].bought if f"machine_{k}_" in p and p.endswith(".png")]; assert len(mine) == 2 and np.array_equal(np.asarray(Image.open(r["pictures"][k - 1])), np.asarray(Image.open(mine[0])))
 
 def test_a_faulty_clip_of_the_machine_never_goes_in_and_one_or_two_are_moved_by_code_never_bought_from_another_maker(road, eye):
-    st = first(); who = ST.filmed(st)[2]; thing = next(k for k in range(1, len(ST.shots(st)) + 1) if k not in ST.filmed(st)); x = lambda k: ST.shots(st)[k - 1]
+    st = first(); who = ST.filmed(st)[2]; thing = next(k for k in range(2, len(ST.shots(st)) + 1) if k not in ST.filmed(st) and abs(k - who) > 1); x = lambda k: ST.shots(st)[k - 1]
     for k in (who, thing): eye.says(f'{x(k)["start"]} -> {x(k)["end"]}'.replace('"', "'"), bad("hand"), bad("hand"), fine())
     by, go = road(st); r = go(); assert not [a for a in by[1].asked if a[0] == "clips"] and sorted(r["by_code"]) == sorted([who, thing]) and r["stood_in"] == [who]      # one clip maker a film (24 Dec 2026)
 
@@ -212,7 +212,7 @@ def test_without_the_machine_the_stand_ins_make_it_and_only_what_must_move_is_a_
 
 def test_only_the_picture_maker_takes_long_words(monkeypatch):
     monkeypatch.setattr(SK, "_key", lambda p: "k"); say = "a " * 700; assert SK._refused("pic_google", say, None, [], None) == "" and "too long" in SK._refused("pic_google", "a " * 1300, None, [], None)
-    assert "too long" in SK._refused("pic_plain", say, None, [], None) and {SK.text_most(k) for k in SK.KINDS if k != "pic_google"} == {SK.TEXT_MOST, SK.VOICE_TEXT_MOST}
+    assert "too long" in SK._refused("pic_plain", say, None, [], None) and {SK.text_most(k) for k in SK.KINDS if not k.startswith(("pic_google", "pic_gpt"))} == {SK.TEXT_MOST, SK.VOICE_TEXT_MOST}
 
 def test_a_picture_moved_by_code_moves_a_little_and_nothing_else(tmp_path):
     p = _pic(tmp_path / "a.png", 3, (360, 640)); out = SP.moved(p, str(tmp_path / "m.mp4"), 1.0, 1); fr = [np.asarray(f).astype(int) for f in SP.frames(out, 5)]

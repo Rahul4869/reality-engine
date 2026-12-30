@@ -64,7 +64,7 @@ def test_each_section_of_the_panel_is_built_from_its_rows(monkeypatch, setting):
     assert [r["id"] for r in snap["balances"]["rows"]] == ["fal", "google", "claude", "github"]
     assert [e["text"] for e in snap["events"]["rows"]] == ["You tapped Pause: done.", "The daily learning had an error. It is tried again at its next run.",
                                                            "The regular check ran fine."]      # FACE2 T6 (moved): the tick is not half-hourly on GitHub
-    assert snap["switches"] == {"affiliate_block": False, "auto_reload": False, "upload_lock": True, "skip_below_bar": False, "character_theater": False, "clip_sound": False}      # TOOLS S1: his clip-sound switch (off in the older tests: tests/conftest.py)
+    assert snap["switches"] == {"affiliate_block": False, "auto_reload": False, "upload_lock": True, "skip_below_bar": False, "character_theater": False, "clip_sound": False, "wa_answers": True}      # TOOLS S1: his clip-sound switch (off in the older tests: tests/conftest.py); 27 Dec 2026: wa_answers ships on
 
 def test_three_readings_make_a_verdict_against_his_own_usual():
     assert DS._verdict(None, [1, 2, 3]) == "Waiting" and DS._verdict(100, [100, 200]) == ""                                # too few read: no word
@@ -240,7 +240,7 @@ def test_the_page_draws_a_recharge_link_only_when_it_is_https(monkeypatch, setti
 def test_i_have_recharged_adds_the_amount_to_its_cell(monkeypatch, setting):
     setting("FAL_FUNDED_USD", "10")
     assert DS.route("FUNDED|fal|25.00") == (True, "fal: USD 25.00 counted") and core.S("FAL_FUNDED_USD", float) == 25.0      # REVIEW1 A2: the balance fal's page shows (nothing spent: the cell is it; was 10 + 25)
-    for bad in ("FUNDED|fal|0.5", "FUNDED|fal|1001", "FUNDED|fal|abc", "FUNDED|nope|5"):
+    for bad in ("FUNDED|fal|-0.5", "FUNDED|fal|1001", "FUNDED|fal|abc", "FUNDED|nope|5"):
         assert DS.route(bad)[0] is False, bad
     assert core.S("FAL_FUNDED_USD", float) == 25.0
     setting("GEMINI_FUNDED_USD", "0"); monkeypatch.setattr(core, "lifetime_spend_usd", lambda p: 4.5 if p == "google" else 0.0)

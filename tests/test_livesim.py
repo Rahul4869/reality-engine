@@ -19,7 +19,7 @@ def _lived(letter, *more):
     if not hasattr(os, "fork"): pytest.skip("each job of the life is a process of its own (os.fork): Linux only")
     if not shutil.which("ffmpeg"): pytest.skip("the life's clips and voice need ffmpeg")
     d = pathlib.Path(tempfile.mkdtemp(prefix="livesim_test_")); env = {k: v for k, v in os.environ.items() if not k.startswith(("WI_", "GH_", "GITHUB_"))}
-    r = subprocess.run([sys.executable, os.path.join("tools", "livesim.py"), "--life", letter, *more, "--keep", str(d), "--out", str(d / "life.md")], cwd=ROOT, env=env, capture_output=True, text=True, timeout=900)
+    r = subprocess.run([sys.executable, os.path.join("tools", "livesim.py"), "--life", letter, *more, "--keep", str(d), "--out", str(d / "life.md")], cwd=ROOT, env=env, capture_output=True, text=True, timeout=1800)      # nine and a half minutes alone, more beside other tests
     assert r.returncode == 0, r.stdout[-2000:] + r.stderr[-2000:]
     with open(d / "world.pkl", "rb") as f: w = pickle.load(f)
     table, sheet = ((d / n).read_text(encoding="ascii") for n in ("life.md", "life_sheet.md")); from tools import livesim_sheet as O; films = O.films(O.load(str(d))); shutil.rmtree(d, ignore_errors=True)
@@ -47,10 +47,12 @@ def test_what_must_hold_every_day_holds_in_the_short_life(life):
     assert life["seen"]["months"]["2026-12"]["cap"] == 15203 and life["seen"]["months"]["2027-01"]["cap"] == 13250      # each month's own cap (his tap), read in that month
     # never over the month's cap, and every payment in the books - but for one: the clip the killed job had ordered and was waiting for (a clip is booked when it is there; a fault of the pipeline's, small, seen 24 Dec 2026)
     told = [b for b in kinds(life, "job") if "fal refused the job (404)" in b["why"]]      # row 4 (24 Dec 2026): the one film the life's other trouble stopped - the clip maker answers 404 - ends red and says so
-    kill = [r for r in life["runs"] if r["concl"] == "failure"]; assert len(kill) == 1 + len(told) == 2, (kill, told)
+    # the stand-in seller also fails one picture or clip in 200 by itself (livesim_world 'bad'): which film it lands on goes with the order of the jobs, and that film ends red and says so (25 Dec 2026)
+    chance = [b for b in kinds(life, "job") if "fal result 422" in b["why"]]
+    kill = [r for r in life["runs"] if r["concl"] == "failure"]; assert len(told) == 1 and len(chance) <= 1 and len(kill) == 1 + len(told) + len(chance), (kill, told, chance)
     flight = 117 * sum(p["usd"] for p in life["bill"] if p["who"] == "fal" and abs(p["t"] - kill[-1]["end"]) < 1)
     for b in kinds(life, "money"): x = re.match(r"fal billed more than the books say \(\S+: Rs (\d+) billed, Rs (\d+) written\)$", b["what"]); assert x and int(x[1]) - int(x[2]) <= flight + 1, (b, flight)
-    assert kinds(life, "job") == told, kinds(life, "job")            # no job red but the one the life itself killed and the film its dead clip maker stopped
+    assert [b for b in kinds(life, "job") if b not in chance] == told, kinds(life, "job")            # no job red but the one the life itself killed and the film its dead clip maker stopped
     assert not kinds(life, "observer"), kinds(life, "observer")      # every day's figures were read
 
 
@@ -63,6 +65,8 @@ def test_the_story_road_lives_its_days(story_life):
     assert len(story_life["lines"]) == 4 and sum(x["public"] for x in story_life["lines"]) >= 1 and not story_life["roles"].get("short_script")
     first = [json.loads(pathlib.Path(ROOT, "whatifs", "data", "story", "first", n).read_text(encoding="utf-8"))["id"] for n in json.loads(pathlib.Path(ROOT, "whatifs", "data", "story", "first.json").read_text(encoding="utf-8"))["stories"]]
     shorts = {r["id"]: r for r in _rows(story_life, "Specials") if r["kind"] == "short"}; told = [(r["short_id"], r["id"]) for r in _rows(story_life, "Stories") if r["kind"] == "story"]; made = [s for i, s in told if shorts[i].get("made") and not shorts[i]["status"].startswith("FILE_HELD")]
+    from tools import livesim_checks as C
+    first = C.in_their_turn(first, _rows(story_life, "Settings"))      # while WORLDS_ON a story whose world was lately taken waits for its turn (worlds.take)
     assert shorts and all(r["slate"].startswith("story:") for r in shorts.values()) and len(made) >= 2 and len(set(made)) == len(made) and list(dict.fromkeys(s for _i, s in told))[:len(first)] == first[:len({s for _i, s in told})], told
     assert bool(story_life["roles"].get("story_writer")) == (len({s for _i, s in told}) > len(first))      # the writer is asked when the first list is told, not before
 

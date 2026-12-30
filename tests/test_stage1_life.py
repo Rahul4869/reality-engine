@@ -73,4 +73,5 @@ def test_the_yearly_look_is_not_sent_twice_around_new_year(setting):
 
 def test_words_nobody_looks_for_are_no_hashtag():
     for st in ST.first_list(): ST.keep(st, "SH" + st["id"])
+    ST.keep(dict(ST.first_list()[0], id="read-minds", topic_words=["read minds", "thinks"]), "SHread-minds")
     tall, minds = (SEO.story_words({"id": "SH" + k, "title": "x"}) for k in ("hundred-feet-tall", "read-minds")); assert tall[0] == "giant" and "feet tall" not in tall and minds == ["read minds"]
