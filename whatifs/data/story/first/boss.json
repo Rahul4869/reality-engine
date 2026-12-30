@@ -2,53 +2,53 @@
  "id": "boss",
  "set": "set-one",
  "title": "What If Your Boss Had To Take Your Orders?",
- "other_title": "What If Your Boss Had To Work For You?",
- "moment": "For once the man who shouted would have to listen.",
+ "other_title": "What If You Were The Boss For One Day?",
+ "moment": "For once the man who shouted at me would have to listen.",
  "well": "RESPECT",
  "power": "For one day he is the boss, and whatever he orders is done at once.",
- "rule": "Whatever he orders is done, also come back; what cannot be ordered is the one thing he wants.",
- "sign": "a cup of coffee and the old boss's duck tie",
- "why_twice": "The one coffee that counts is the one nobody ordered.",
- "never": "",
+ "rule": "Every order is done at once; each one he shouts makes him look a little more like the man who used to shout at him, and one quiet word takes it all off again.",
+ "sign": "the red bow tie with white dots and the flat, painted hair",
+ "why_twice": "The coffee of the last picture is the coffee of the first: this time nobody has ordered it, and the name is right.",
+ "never": "No readable word on the cup, on a door or on a photo.",
  "one_question": {
-  "question": "He can order anything: will he order them to like him?",
-  "asked": 3,
-  "answered": 9
+  "question": "Will his boss ever get his name right?",
+  "asked": 1,
+  "answered": 8
  },
  "mood": {
   "main": "PLAYFUL",
   "second": "TENDER",
-  "turn_beat": 7,
+  "turn_beat": 6,
   "back_beat": 0
  },
  "plant": {
   "what": "the cup of coffee",
-  "first": "the old boss sets it down in the first picture",
-  "pays": 10
+  "first": "the old boss sets it down in the first picture, with the wrong name",
+  "pays": 8
  },
  "core": {
-  "want": "To be the one obeyed by the man who shouted at him.",
-  "choice": "One order would bring his people back; he does not give it.",
-  "cost": "A night of packing alone.",
-  "ending": "His old boss brings him a coffee that nobody ordered."
+  "want": "That the man who shouted at him for nine years knows his name.",
+  "choice": "He stops shouting and asks him to go home.",
+  "cost": "The pool, the day as a boss, and the last chance to order it.",
+  "ending": "The boss brings him a coffee of his own free will, with the right name on the cup."
  },
  "built": "rule",
  "topic_words": [
   "boss",
   "coffee"
  ],
- "send_to": "one colleague to the one at the next desk: first order, dogs get desks",
+ "send_to": "one colleague to the one at the next desk, with the line: Morning, Kevin.",
  "own_question": "What would be your first order?",
  "openings": [
   {
-   "say": "The man who shouted at you for years brings your coffee.",
+   "say": "Today you're the boss. Your old boss brings the coffee.",
    "screen": "",
-   "picture": "A sunny corner office. Large in front on a dark desk: two crossed feet, one brown shoe and one ORANGE sock. Behind it the old boss, sour under a big moustache, his duck-pattern tie, sets down one cup of coffee."
+   "picture": "A sunny corner office from the side, near: at the right the young man leans back in a big leather chair, both feet on the dark desk, one BROWN shoe and one ORANGE sock, his hands behind his head, beaming. At the left the old boss, as thin as a pole, has folded down from his great height, sour behind his tiny gold glasses, and sets one cup of coffee down before him."
   },
   {
-   "say": "The man who shouted at you for years brings your coffee.",
+   "say": "Today you're the boss. Your old boss brings the coffee.",
    "screen": "",
-   "picture": "A sunny corner office seen from the side, very large and near: the old boss with his big moustache and duck tie sets a cup of coffee down on a dark desk beside two crossed feet, one brown shoe and one ORANGE sock."
+   "picture": "A sunny corner office, very large and near, seen from over the desk: two crossed feet, one brown shoe and one ORANGE sock, and right behind them the sour face of the old boss with his long pointed chin and tiny gold glasses, bent low over one cup of coffee that he sets down beside the sock."
   }
  ],
  "figures": [
@@ -62,74 +62,94 @@
    "id": "GRUBB",
    "who": "the boss",
    "voice": "MAN",
-   "words": "The boss: a grown man of fifty-eight, broad and heavy, bald, a big grey-brown moustache, small stern eyes under bushy eyebrows, pink cheeks, a grey suit, a white shirt, a wide WINE-RED necktie with a pattern of small yellow ducks, black shoes."
+   "words": "The boss: a man of fifty-eight, very tall and as thin as a pole, a long thin neck, a small head, a long pointed chin, side-parted black hair so flat that it looks painted on, tiny round GOLD glasses, thick black eyebrows, pink cheeks, clean shaven, a MUSTARD-YELLOW waistcoat over a light-green shirt with rolled-up sleeves, a RED bow tie with white dots, black trousers, black shoes."
   },
   {
-   "id": "BISCUIT",
-   "who": "Biscuit",
-   "voice": "",
-   "words": "Biscuit: a small round sandy-coloured dog, thick soft fur, one ear standing up and the other ear hanging down, big shiny dark eyes, a dark button nose, short legs, a curled tail, no collar.",
-   "animal": true
+   "id": "MAYA",
+   "who": "the young woman",
+   "voice": "SHE",
+   "words": "The young woman: a woman in her late twenties with a short dark pixie cut, brown skin, dark eyes, clear eyebrows, small gold ear studs, a yellow pencil behind her ear, a knee-length COBALT-BLUE coat worn open over a black turtleneck, slim black trousers, black ankle boots. She is unmistakably a grown woman, not a child and not a teenager: tall and slender, long legs, long neck, her head small against her body (she is seven heads tall), an adult face with cheekbones and a defined jaw, full lips, calm confident eyes of normal adult size."
   }
  ],
  "places": [
   {
    "id": "OFFICE",
-   "words": "a sunny corner office with a dark wooden desk and tall windows"
+   "words": "a sunny corner office with a dark wooden desk, a big leather chair and one tall window"
   },
   {
    "id": "POOL",
-   "words": "a glass meeting room filled with blue water, a long floating table"
+   "words": "a glass meeting room filled with blue water"
   },
   {
-   "id": "DOORWAY",
-   "words": "an office door open to a street in gold sun"
-  },
-  {
-   "id": "STORE",
-   "words": "a store room with walls of brown boxes, one warm lamp, an open gate"
-  },
-  {
-   "id": "GATE",
-   "words": "the open gate of the store room to a street of small houses"
-  },
-  {
-   "id": "LIFT",
-   "words": "an office lift with half open doors and a soft carpet"
+   "id": "DESKS",
+   "words": "an open office with rows of small wooden desks and tall windows"
   }
  ],
- "seeds": [],
+ "seeds": [
+  {
+   "what": "the wrong name",
+   "first_beat": 1,
+   "matters_beat": 6
+  }
+ ],
  "beats": [
   {
    "feeling": "smug",
    "place": "OFFICE",
    "figures": [
-    "GRUBB",
-    "YOU"
+    "YOU",
+    "GRUBB"
    ],
    "lines": [
     {
      "who": "NARRATOR",
      "tone": "amused",
-     "say": "The man who shouted at you for years brings your coffee."
+     "say": "Today you're the boss. Your old boss brings the coffee."
+    },
+    {
+     "who": "GRUBB",
+     "tone": "stiff",
+     "say": "There you go, Kevin.",
+     "shot": 2
+    },
+    {
+     "who": "NARRATOR",
+     "tone": "close",
+     "say": "Wrong name.",
+     "shot": 2
     }
    ],
    "shots": [
     {
-     "seconds": 3.9,
-     "start": "A sunny corner office. Large in front on a dark desk: two crossed feet, one brown shoe and one ORANGE sock. Behind it the old boss, sour under a big moustache, his duck-pattern tie, sets down one cup of coffee.",
-     "end": "The cup of coffee stands by the sock and the two feet lie crossed the other way.",
-     "act": "He orders, so the boss sets the cup of coffee beside the sock while the two feet re-cross, slow and lordly, and a finger snaps.",
-     "camera": "from the front, near, a slow push in",
+     "seconds": 3.2,
+     "start": "A sunny corner office from the side, near: at the right the young man leans back in a big leather chair, both feet on the dark desk, one BROWN shoe and one ORANGE sock, his hands behind his head, beaming. At the left the old boss, as thin as a pole, has folded down from his great height, sour behind his tiny gold glasses, and sets one cup of coffee down before him.",
+     "end": "The cup of coffee stands beside the two feet, and the young man points at it with one lordly finger.",
+     "act": "Today the young man is the boss, so the old boss has to set the cup down for him, slowly and sourly, while the two feet cross the other way.",
+     "camera": "from the side, near, a slow push in",
      "hero": true,
      "figures": [
-      "GRUBB",
-      "YOU"
+      "YOU",
+      "GRUBB"
      ]
+    },
+    {
+     "seconds": 2.4,
+     "start": "The same desk: the old boss bent over the cup of coffee, the young man in the big chair.",
+     "end": "The old boss has straightened up without a smile, and the young man's grin has dropped off his face.",
+     "act": "The old boss has never looked at him properly, so he says a wrong name with a stiff nod, and the young man's grin goes out.",
+     "camera": "from the side, near, still",
+     "hero": false,
+     "figures": [
+      "YOU",
+      "GRUBB"
+     ],
+     "same": 1,
+     "take": "on",
+     "near": "the two faces over the cup"
     }
    ],
    "sound": {
-    "room": "a quiet hall, a clock on its wall",
+    "room": "a quiet office",
     "inside_of": "",
     "heart": [],
     "event": "",
@@ -138,23 +158,23 @@
     "silence": 0,
     "hits": [
      {
-      "what": "cup_down",
-      "shot": 1,
-      "at": 1.0
-     },
-     {
       "what": "chair_creak",
       "shot": 1,
-      "at": 2.0
+      "at": 0.5
      },
      {
-      "what": "finger_snap",
+      "what": "cup_down",
       "shot": 1,
-      "at": 2.8
+      "at": 1.7
+     },
+     {
+      "what": "throat_clear",
+      "shot": 2,
+      "at": 0.1
      }
     ]
    },
-   "question": "Why does he obey?",
+   "question": "What does he call him?",
    "because": "",
    "carry": {
     "kind": "",
@@ -162,59 +182,61 @@
    }
   },
   {
-   "feeling": "smug",
-   "place": "POOL",
+   "feeling": "furious, then startled",
+   "place": "OFFICE",
    "figures": [
     "YOU",
-    "GRUBB",
-    "BISCUIT"
+    "GRUBB"
    ],
    "lines": [
     {
      "who": "NARRATOR",
-     "tone": "calm",
-     "say": "Today, whatever you order gets done. A pool in the office."
+     "tone": "quick",
+     "say": "Nine years. So you yell, like he always did:"
+    },
+    {
+     "who": "YOU",
+     "tone": "rising",
+     "say": "My NAME!"
     },
     {
      "who": "NARRATOR",
-     "tone": "low",
-     "say": "Nobody sees the water leave.",
+     "tone": "wicked",
+     "say": "Pop. A bow tie. His.",
      "shot": 2
     }
    ],
    "shots": [
     {
-     "seconds": 3.9,
-     "start": "A glass meeting room full of blue water: in front the young man lies on a pink flamingo ring in his cardigan and round glasses, hands behind his head; behind him Biscuit in a small blue tie sits on the long table that floats; the old boss, water up to his chin, writes on a pad he holds high and dry. A glass door with a low sill at the edge.",
-     "end": "The ring has turned a little, the table has rocked, and a thin bright line of water runs over the door sill.",
-     "act": "He ordered a pool, so the ring turns slowly under him, the table rocks, the boss writes on tiptoe, and a thin bright line of water slips over the sill and out under the door.",
-     "camera": "from the side, wide",
+     "seconds": 3.7,
+     "start": "The same corner office, very near from the side: the young man has jumped up and leans over the dark desk on both fists, his mouth wide open in a roar, his black curls blown back. Before him the old boss, tall and thin, bends backwards like a reed in a storm, his tiny gold glasses jumping off his nose, white papers flying round them both.",
+     "end": "At the young man's bare neck sits a big RED bow tie with white dots, just like the boss's.",
+     "act": "He roars at the boss as the boss has always roared at him, so papers fly and the gold glasses jump off the boss's nose; and with one jolt a big red bow tie with white dots springs open at his own neck.",
+     "camera": "from the side, near, one jolt",
      "hero": false,
      "figures": [
       "YOU",
-      "GRUBB",
-      "BISCUIT"
+      "GRUBB"
      ]
     },
     {
-     "seconds": 2.6,
-     "start": "The same pool room, closer on the foot of the glass wall and the door sill.",
-     "end": "The bright line of water has gone out under the door and nobody has turned his head.",
-     "act": "The pool is too full, so the water goes on slipping over the sill and out under the door while nobody looks.",
-     "camera": "close, low, a slow push in",
+     "seconds": 1.9,
+     "start": "The same office, the last papers sinking: the young man with the red bow tie at his neck.",
+     "end": "He squints down at the bow tie, and one finger has set it spinning like a propeller.",
+     "act": "He feels something tight at his neck, so his eyes go down to it, crossed, and one finger flicks the bow tie, which spins once like a propeller.",
+     "camera": "very near, from the front, still",
      "hero": false,
      "figures": [
       "YOU",
-      "GRUBB",
-      "BISCUIT"
+      "GRUBB"
      ],
-     "same": 2,
+     "same": 3,
      "take": "on",
-     "near": "the foot of the glass wall and the door sill"
+     "near": "the young man's face with the bow tie under his chin"
     }
    ],
    "sound": {
-    "room": "an office behind glass",
+    "room": "a quiet office",
     "inside_of": "",
     "heart": [],
     "event": "",
@@ -223,73 +245,73 @@
     "silence": 0,
     "hits": [
      {
-      "what": "wade",
+      "what": "breath_in_deep",
       "shot": 1,
-      "at": 0.3
+      "at": 0.2
      },
      {
-      "what": "dog_bark",
+      "what": "boss_roar",
       "shot": 1,
-      "at": 1.6
+      "at": 2.6
      },
      {
-      "what": "sigh",
+      "what": "paper",
       "shot": 1,
-      "at": 2.4
+      "at": 2.9
      },
      {
-      "what": "pencil",
-      "shot": 2,
-      "at": 0.1
+      "what": "plop",
+      "shot": 1,
+      "at": 3.3
      },
      {
-      "what": "toy_squeak",
+      "what": "sniff",
       "shot": 2,
-      "at": 0.8
-     },
-     {
-      "what": "table_drip",
-      "shot": 2,
-      "at": 1.5
+      "at": 1.0
      }
     ]
    },
-   "question": "Where does the water go?",
-   "because": "BECAUSE whatever is ordered is done at once",
+   "question": "What is that under his nose?",
+   "because": "BECAUSE the boss has called him by a wrong name for nine years",
    "carry": {
     "kind": "figure",
-    "what": "old boss"
+    "what": "boss"
    }
   },
   {
-   "feeling": "free",
-   "place": "DOORWAY",
+   "feeling": "greedy",
+   "place": "POOL",
    "figures": [
     "YOU"
    ],
    "lines": [
     {
+     "who": "YOU",
+     "tone": "rising",
+     "say": "A pool! In the meeting room! NOW!"
+    },
+    {
      "who": "NARRATOR",
-     "tone": "smile",
-     "say": "Everybody goes home at three. They love it."
+     "tone": "wicked",
+     "say": "Each shout makes you more like him."
     }
    ],
    "shots": [
     {
-     "seconds": 2.9,
-     "start": "The office door in gold sun: in front the young man holds it open, one arm up; past him office people stream out into the light, a few hats in the air.",
-     "end": "The last ones are out in the light and the hats are falling.",
-     "act": "He orders them home, so they stream out past him, their hands slap his as they pass, and the hats fly.",
-     "camera": "from inside the door, wide",
-     "hero": true,
+     "seconds": 4.7,
+     "start": "A glass meeting room full of turquoise water, seen from just over the water, very bright: large in front the young man lies on a pink flamingo ring in his MOSS-GREEN cardigan, the red bow tie with white dots at his neck, one arm stretched out like a general, his mouth wide open. Behind him, small, office people in their clothes stand to their chests in the water and hold their laptops over their heads.",
+     "end": "His black curls are gone: his hair lies flat on his head, parted at the side, as if it were painted on, and none of the small people behind him laughs.",
+     "act": "He shouts the next order, so the water jumps and everybody behind him hurries; and with one jolt all his black curls snap flat to his head, parted at the side, as if painted on.",
+     "camera": "just over the water, near, a slow drift",
+     "hero": false,
      "figures": [
       "YOU"
      ],
-     "crowd": "office people seen from behind who stream out into the light, hats in the air"
+     "crowd": "office people in their clothes, up to their chests in the water, laptops over their heads"
     }
    ],
    "sound": {
-    "room": "the street in the sun",
+    "room": "indoor water",
     "inside_of": "",
     "heart": [],
     "event": "",
@@ -298,42 +320,124 @@
     "silence": 0,
     "hits": [
      {
-      "what": "whooping",
+      "what": "splash",
       "shot": 1,
       "at": 0.3
      },
      {
-      "what": "drip",
+      "what": "squeak_up",
       "shot": 1,
-      "at": 0.6
+      "at": 1.2
      },
      {
-      "what": "steps_run",
+      "what": "wade",
       "shot": 1,
-      "at": 0.8
+      "at": 2.0
      },
      {
-      "what": "drip",
+      "what": "plop",
       "shot": 1,
-      "at": 1.5
-     },
-     {
-      "what": "drip",
-      "shot": 1,
-      "at": 2.3
+      "at": 3.2
      }
     ]
    },
-   "question": "What is dripping?",
-   "because": "BECAUSE he ordered everybody home",
+   "question": "How far will it go?",
+   "because": "BECAUSE every order is done at once, he shouts the next one",
    "carry": {
-    "kind": "sound",
-    "what": "drip"
+    "kind": "figure",
+    "what": "young man"
    }
   },
   {
-   "feeling": "shock",
-   "place": "STORE",
+   "feeling": "stung",
+   "place": "DESKS",
+   "figures": [
+    "MAYA",
+    "YOU"
+   ],
+   "lines": [
+    {
+     "who": "YOU",
+     "tone": "rising",
+     "say": "Maya! Come and SWIM!"
+    },
+    {
+     "who": "MAYA",
+     "tone": "stiff",
+     "say": "Yes, sir."
+    },
+    {
+     "who": "NARRATOR",
+     "tone": "quiet",
+     "say": "At lunch, she used to laugh with you.",
+     "shot": 2
+    }
+   ],
+   "shots": [
+    {
+     "seconds": 2.7,
+     "start": "An open office in late gold sun, rows of small desks: large in the middle the young woman has jumped up from her chair and stands as stiff as a soldier, hands at her sides, her eyes straight ahead. At the left, near, the young man, his black hair flat and parted at the side, the red bow tie at his neck, holds a second pink flamingo ring out to her, his mouth wide open.",
+     "end": "She has not moved, and the flamingo ring has sunk to his knee.",
+     "act": "He means it kindly but it comes out as a roar, so she jumps to attention and answers without looking at him, and his arm with the flamingo ring sinks.",
+     "camera": "from the front, near, still",
+     "hero": false,
+     "figures": [
+      "MAYA",
+      "YOU"
+     ]
+    },
+    {
+     "seconds": 2.8,
+     "start": "The same desks: the young woman stiff and straight, the young man beside her with the sunken flamingo ring.",
+     "end": "Her eyes have gone down to the floor, and he looks at her without a word.",
+     "act": "She waits for the next order, so her eyes go down to the floor; he opens his mouth and closes it again.",
+     "camera": "from the front, very near, still",
+     "hero": false,
+     "figures": [
+      "MAYA",
+      "YOU"
+     ],
+     "same": 6,
+     "take": "on",
+     "near": "her face and his"
+    }
+   ],
+   "sound": {
+    "room": "a quiet office",
+    "inside_of": "",
+    "heart": [],
+    "event": "",
+    "breath": "",
+    "music": "out",
+    "silence": 0,
+    "hits": [
+     {
+      "what": "chair",
+      "shot": 1,
+      "at": 0.9
+     },
+     {
+      "what": "balloon_squeak",
+      "shot": 1,
+      "at": 2.1
+     },
+     {
+      "what": "sigh",
+      "shot": 2,
+      "at": 1.6
+     }
+    ]
+   },
+   "question": "What has he lost?",
+   "because": "BECAUSE by now all he says comes out as a shout",
+   "carry": {
+    "kind": "figure",
+    "what": "young man"
+   }
+  },
+  {
+   "feeling": "shocked",
+   "place": "OFFICE",
    "figures": [
     "YOU"
    ],
@@ -341,101 +445,24 @@
     {
      "who": "NARRATOR",
      "tone": "low",
-     "say": "Your pool drowns the big order. And with it, their jobs."
+     "say": "At night, in the window: him. No. That's you."
     }
    ],
    "shots": [
     {
-     "seconds": 4.0,
-     "start": "A store room under the pool: water falls from the ceiling lamp onto a mountain of brown boxes that sag like wet bread. The young man stands in the middle, water up to his ankles, trousers rolled up, shoulders up to his ears; in front on the wall, very large, a black telephone with a red light, his one hand a finger above it.",
-     "end": "The lowest box has given way, his neck is pulled in and his hand is still a finger above the telephone.",
-     "act": "The water finds his neck, so he shudders from the cold; the lowest box gives way and the telephone shakes on the wall.",
-     "camera": "from the front, near the telephone",
-     "hero": false,
+     "seconds": 3.7,
+     "start": "The corner office at night, deep blue: at the lower edge, from behind, the young man's flat black hair and one MOSS-GREEN shoulder over the back of the big leather chair. Before him, as large as the picture, the black window with the small lights of the town, and in the glass, still dark, the reflection of a head.",
+     "end": "In the glass sits the boss: a long thin neck, a long pointed chin, hair as flat as paint, a red bow tie, and he wears the young man's own MOSS-GREEN cardigan.",
+     "act": "He leans nearer to see himself, so a lamp lights his reflection up: a long thin neck, a long pointed chin, flat black hair, a red bow tie, and below it his own moss-green cardigan.",
+     "camera": "from behind, over his shoulder, a slow push in to the glass",
+     "hero": true,
      "figures": [
       "YOU"
      ]
     }
    ],
    "sound": {
-    "room": "a quiet hall, a clock on its wall",
-    "inside_of": "",
-    "heart": [],
-    "event": "",
-    "breath": "",
-    "music": "out",
-    "silence": 0,
-    "hits": [
-     {
-      "what": "water_pour",
-      "shot": 1,
-      "at": 0.1
-     },
-     {
-      "what": "phone_ring_old",
-      "shot": 1,
-      "at": 0.3
-     },
-     {
-      "what": "gasp",
-      "shot": 1,
-      "at": 1.2
-     },
-     {
-      "what": "phone_ring_old",
-      "shot": 1,
-      "at": 2.0
-     },
-     {
-      "what": "thud_soft",
-      "shot": 1,
-      "at": 2.9
-     },
-     {
-      "what": "drip",
-      "shot": 1,
-      "at": 3.5
-     }
-    ]
-   },
-   "question": "Will he call them back?",
-   "because": "BECAUSE the water went out under the door",
-   "carry": {
-    "kind": "sound",
-    "what": "drip"
-   }
-  },
-  {
-   "feeling": "resolve",
-   "place": "STORE",
-   "figures": [
-    "YOU"
-   ],
-   "lines": [
-    {
-     "who": "NARRATOR",
-     "tone": "quiet",
-     "say": "One order would bring them all back. You don't give it."
-    }
-   ],
-   "shots": [
-    {
-     "seconds": 3.7,
-     "start": "The same wet store room, closer: his hand a finger above the black telephone.",
-     "end": "The picture is close on the hand, which has not touched the telephone.",
-     "act": "One order would end it and he does not give it, so his hand stays a finger above the telephone while the picture moves slowly in.",
-     "camera": "slow push",
-     "hero": false,
-     "figures": [
-      "YOU"
-     ],
-     "same": 5,
-     "take": "picture",
-     "near": "his hand and the black telephone"
-    }
-   ],
-   "sound": {
-    "room": "a quiet hall, a clock on its wall",
+    "room": "an office at night",
     "inside_of": "",
     "heart": [],
     "event": "",
@@ -444,297 +471,241 @@
     "silence": 1,
     "hits": [
      {
-      "what": "tap_drip",
+      "what": "chair_creak",
       "shot": 1,
       "at": 0.6
      },
      {
-      "what": "paper_tear",
+      "what": "lighter",
       "shot": 1,
-      "at": 2.0
+      "at": 1.4
+     },
+     {
+      "what": "gulp",
+      "shot": 1,
+      "at": 3.0
      }
     ]
    },
-   "question": "Why does he not order them?",
-   "because": "BECAUSE their jobs lie in the wet boxes",
+   "question": "Is he still himself?",
+   "because": "BECAUSE everybody has gone quiet round him, he sits alone at the window",
    "carry": {
-    "kind": "object",
-    "what": "telephone"
+    "kind": "figure",
+    "what": "young man"
    }
   },
   {
-   "feeling": "stubborn",
-   "place": "STORE",
-   "figures": [
-    "YOU"
-   ],
-   "lines": [
-    {
-     "who": "NARRATOR",
-     "tone": "amused",
-     "say": "So you pack alone. Box twelve. Box forty."
-    },
-    {
-     "who": "NARRATOR",
-     "tone": "soft",
-     "say": "Then you tape yourself in.",
-     "shot": 2
-    }
-   ],
-   "shots": [
-    {
-     "seconds": 4.0,
-     "start": "The same store room at night, dry, one lamp: the young man staggers towards us with a tower of dry boxes twice his height in his arms, chin on the lowest, glasses crooked, one brown shoe, one ORANGE sock; behind him a wall of finished boxes.",
-     "end": "The tower stands straight again and his chin is pressed on the box.",
-     "act": "He packs alone, so the tower leans left, leans right, he goes after it on his toes and catches it with his chin.",
-     "camera": "from the front, whole figure",
-     "hero": false,
-     "figures": [
-      "YOU"
-     ]
-    },
-    {
-     "seconds": 3.0,
-     "start": "A store room at night, one lamp: the young man sits asleep against a wall of boxes, wound to one with brown tape like a parcel, the tape roller still in his hand, glasses crooked, legs stretched out; past his black curls, through the open gate, the dark office tower and a street of small dark houses.",
-     "end": "The picture has moved in on the young man and the lamp has swung to one side.",
-     "act": "He packs until he sleeps, so the picture moves slowly in while the lamp sways and his mouth hangs open, content.",
-     "camera": "slow push",
-     "hero": false,
-     "figures": [
-      "YOU"
-     ],
-     "take": "picture"
-    }
-   ],
-   "sound": {
-    "room": "the night street",
-    "inside_of": "",
-    "heart": [],
-    "event": "",
-    "breath": "",
-    "music": "out",
-    "silence": 0,
-    "hits": [
-     {
-      "what": "steps_run",
-      "shot": 1,
-      "at": 0.2
-     },
-     {
-      "what": "boots_squeak",
-      "shot": 1,
-      "at": 1.2
-     },
-     {
-      "what": "breath_in",
-      "shot": 1,
-      "at": 2.0
-     },
-     {
-      "what": "breathe_out",
-      "shot": 1,
-      "at": 3.1
-     },
-     {
-      "what": "paper_tear",
-      "shot": 2,
-      "at": 0.2
-     },
-     {
-      "what": "snore",
-      "shot": 2,
-      "at": 1.5
-     }
-    ]
-   },
-   "question": "Will anyone see him?",
-   "because": "BECAUSE he gave no order to anyone",
-   "carry": {
-    "kind": "place_in_frame",
-    "what": "store room"
-   }
-  },
-  {
-   "feeling": "hope",
-   "place": "GATE",
-   "figures": [],
-   "lines": [
-    {
-     "who": "NARRATOR",
-     "tone": "soft",
-     "say": "One lamp still burns. Across town, somebody sees it."
-    }
-   ],
-   "shots": [
-    {
-     "seconds": 3.2,
-     "start": "Closer through the open gate: the dark office tower and a street of small dark houses under it.",
-     "end": "Warm light lies on the houses of the whole street.",
-     "act": "The lamp is seen across town, so one window goes gold, then the next house, then the whole street.",
-     "camera": "from inside the gate, wide",
-     "hero": false,
-     "figures": [],
-     "same": 8,
-     "take": "picture",
-     "near": "through the gate the dark tower and the dark houses",
-     "by_code": "one window goes gold, then the next house, then the street",
-     "effect": "warm"
-    }
-   ],
-   "sound": {
-    "room": "the night street outside",
-    "inside_of": "",
-    "heart": [],
-    "event": "",
-    "breath": "",
-    "music": "bed",
-    "silence": 0,
-    "hits": [
-     {
-      "what": "phone_ring_old",
-      "shot": 1,
-      "at": 0.8
-     },
-     {
-      "what": "phone_ring_old",
-      "shot": 1,
-      "at": 1.6
-     },
-     {
-      "what": "phone_ring_old",
-      "shot": 1,
-      "at": 2.4
-     }
-    ]
-   },
-   "question": "Who is awake over there?",
-   "because": "BECAUSE one lamp burns in the store room",
-   "carry": {
-    "kind": "object",
-    "what": "lamp"
-   }
-  },
-  {
-   "feeling": "surprise",
-   "place": "LIFT",
-   "figures": [
-    "GRUBB"
-   ],
-   "lines": [
-    {
-     "who": "NARRATOR",
-     "tone": "warm",
-     "say": "Your old boss comes back first. Then everybody else."
-    }
-   ],
-   "shots": [
-    {
-     "seconds": 3.8,
-     "start": "Low over a carpet: the lift doors stand open, and far ahead of everybody runs the old boss in yellow duck pajamas and duck slippers, a dry box under each arm; behind him in the lift feet in slippers, legs in striped pajamas, a hand holding a teddy bear; one foot wears an ORANGE sock.",
-     "end": "The old boss has skidded to a stop very near us and the others shuffle out of the lift behind him.",
-     "act": "He saw the lamp first, so he skids in on his duck slippers with the two boxes, and the crowd shuffles after him.",
-     "camera": "low, from the floor",
-     "hero": true,
-     "figures": [
-      "GRUBB"
-     ],
-     "crowd": "feet in slippers and legs in striped pajamas in the lift behind him",
-     "wears": "yellow duck pajamas and duck slippers"
-    }
-   ],
-   "sound": {
-    "room": "",
-    "inside_of": "",
-    "heart": [],
-    "event": "",
-    "breath": "",
-    "music": "bed",
-    "silence": 0,
-    "hits": [
-     {
-      "what": "lift_bell",
-      "shot": 1,
-      "at": 0.1
-     },
-     {
-      "what": "slippers",
-      "shot": 1,
-      "at": 0.5
-     },
-     {
-      "what": "slippers",
-      "shot": 1,
-      "at": 1.5
-     },
-     {
-      "what": "steps_slippers",
-      "shot": 1,
-      "at": 2.0
-     },
-     {
-      "what": "yawn",
-      "shot": 1,
-      "at": 2.7
-     }
-    ]
-   },
-   "question": "Did anyone order them?",
-   "because": "BECAUSE they saw his lamp",
-   "carry": {
-    "kind": "object",
-    "what": "lamp"
-   }
-  },
-  {
-   "feeling": "moved",
-   "place": "STORE",
+   "feeling": "touched",
+   "place": "DESKS",
    "figures": [
     "GRUBB",
     "YOU"
    ],
    "lines": [
     {
+     "who": "GRUBB",
+     "tone": "low",
+     "say": "Kevin. Devin. Steven..."
+    },
+    {
      "who": "NARRATOR",
-     "tone": "quiet",
-     "say": "And at sunrise, the man who shouted at you..."
+     "tone": "soft",
+     "say": "One lamp still burns. He's learning names."
+    }
+   ],
+   "shots": [
+    {
+     "seconds": 4.0,
+     "start": "The open office at night, dark blue but for one small desk lamp: large in the middle, much too big for the smallest desk, sits the old boss, his long legs folded like a grasshopper's, his red bow tie hanging open, and holds one little photo of a face close before his eyes. A long row of such little photos leans along the desk before him. Far behind, in a lit door, small, stands the young man.",
+     "end": "The picture is close on the little photo in his long thin fingers and the long row before him.",
+     "act": "Nobody has ordered it, so he does it alone, at night: he holds up photo after photo, and the picture goes slowly in on the one in his fingers.",
+     "camera": "from the front, a slow push in",
+     "hero": false,
+     "figures": [
+      "GRUBB",
+      "YOU"
+     ],
+     "take": "picture"
+    }
+   ],
+   "sound": {
+    "room": "an office at night",
+    "inside_of": "",
+    "heart": [],
+    "event": "",
+    "breath": "",
+    "music": "bed",
+    "silence": 0,
+    "hits": [
+     {
+      "what": "paper",
+      "shot": 1,
+      "at": 0.5
+     },
+     {
+      "what": "sigh",
+      "shot": 1,
+      "at": 2.2
+     },
+     {
+      "what": "paper",
+      "shot": 1,
+      "at": 3.2
+     }
+    ]
+   },
+   "question": "What does one say to a man like that?",
+   "because": "BECAUSE one lamp behind him still burns, he goes to look",
+   "carry": {
+    "kind": "figure",
+    "what": "boss"
+   }
+  },
+  {
+   "feeling": "gentle",
+   "place": "DESKS",
+   "figures": [
+    "YOU",
+    "GRUBB"
+   ],
+   "lines": [
+    {
+     "who": "YOU",
+     "tone": "soft",
+     "say": "Go home, sir. Please."
+    },
+    {
+     "who": "NARRATOR",
+     "tone": "warm",
+     "say": "You don't shout. It falls right off."
     },
     {
      "who": "GRUBB",
+     "tone": "low",
+     "say": "Is that an order?",
+     "shot": 2
+    },
+    {
+     "who": "YOU",
+     "tone": "smile",
+     "say": "No.",
+     "shot": 2
+    }
+   ],
+   "shots": [
+    {
+     "seconds": 3.9,
+     "start": "At the small desk under the lamp, near, dark blue all round: the young man, his black hair flat and parted, the red bow tie at his neck, crouches beside the chair, his eyes at the height of the old boss's eyes, one hand on the back of the chair. The old boss, a little photo in his hand, looks at him, his thick eyebrows up.",
+     "end": "The red bow tie lies on the desk between the photos like a small butterfly, the young man's black curls stand up wild again, and he touches his bare neck.",
+     "act": "He says it quietly, so the red bow tie lets go of his neck, spins down like a propeller and lands between the photos, his curls spring up one after the other, and he touches his bare neck.",
+     "camera": "near, from the front, still",
+     "hero": false,
+     "figures": [
+      "YOU",
+      "GRUBB"
+     ]
+    },
+    {
+     "seconds": 1.7,
+     "start": "The same lamp: the young man with his wild curls and his bare neck beside the old boss.",
+     "end": "The old boss still looks at him, and the young man shakes his head and smiles.",
+     "act": "Nobody has asked him so kindly for years, so the old boss looks at him for a long moment, and the young man shakes his head and smiles.",
+     "camera": "very near, from the front, still",
+     "hero": false,
+     "figures": [
+      "YOU",
+      "GRUBB"
+     ],
+     "same": 10,
+     "take": "on",
+     "near": "the two faces under the lamp"
+    }
+   ],
+   "sound": {
+    "room": "an office at night",
+    "inside_of": "",
+    "heart": [],
+    "event": "",
+    "breath": "",
+    "music": "bed",
+    "silence": 0,
+    "hits": [
+     {
+      "what": "breath_out",
+      "shot": 1,
+      "at": 2.0
+     },
+     {
+      "what": "cloth_flap",
+      "shot": 1,
+      "at": 2.9
+     },
+     {
+      "what": "hug_cloth",
+      "shot": 2,
+      "at": 0.8
+     }
+    ]
+   },
+   "question": "What will he do tomorrow, when he is the boss again?",
+   "because": "BECAUSE he has seen how hard the old man tries",
+   "carry": {
+    "kind": "figure",
+    "what": "boss"
+   }
+  },
+  {
+   "feeling": "proud",
+   "place": "DESKS",
+   "figures": [
+    "YOU",
+    "GRUBB",
+    "MAYA"
+   ],
+   "lines": [
+    {
+     "who": "NARRATOR",
      "tone": "warm",
-     "say": "Careful. It's hot.",
+     "say": "Next morning, he's the boss again. And brings you coffee."
+    },
+    {
+     "who": "NARRATOR",
+     "tone": "smile",
+     "say": "On the cup: your name. The right one.",
      "shot": 2
     }
    ],
    "shots": [
     {
      "seconds": 3.6,
-     "start": "At the lower edge in front, from behind, the sleeping young man's black curls and a strip of brown tape; past them first sun in the store room gate: the old boss, head to foot in yellow duck pajamas and duck slippers, moustache crooked, holds a tray with one cup of coffee in both hands.",
-     "end": "He has come a few small steps and the cup is trembling on the tray.",
-     "act": "He brings it of his own accord, so he takes small careful steps and the cup trembles.",
-     "camera": "from behind the curls, near, whole figure",
+     "start": "The open office in bright morning sun: at the smallest desk sits the young man, one BROWN shoe and one ORANGE sock under it, and looks up with round eyes. Before him stands the old boss, as tall as a lamp post in his mustard-yellow waistcoat, and holds out one cup of coffee to him in both hands, his eyes on the ceiling, his cheeks pink. Behind them the young woman looks over from the next desk and grins.",
+     "end": "The cup is in the young man's hands, and the old boss pulls his red bow tie straight with great care.",
+     "act": "Nobody has ordered it, so the old boss does not know where to look: he pushes the cup into the young man's hands and pulls his bow tie straight, while the young woman hides a laugh.",
+     "camera": "from the side, near, a slow push in",
      "hero": false,
      "figures": [
+      "YOU",
       "GRUBB",
-      "YOU"
+      "MAYA"
      ]
     },
     {
-     "seconds": 2.4,
-     "start": "Closer on the cup and the old boss's sleepy face.",
-     "end": "He is nearer and his lips are just closed after the words.",
-     "act": "He hands it over, so he speaks low and holds the cup with both hands.",
-     "camera": "close, from the front",
+     "seconds": 3.2,
+     "start": "Closer on the young man at the small desk, the cup of coffee in both hands, turned so that only he can see what stands on it.",
+     "end": "The picture is close on his shining eyes over the rim of the cup.",
+     "act": "He turns the cup and reads what stands on it, so the picture goes slowly in on his eyes over the rim.",
+     "camera": "from the front, a slow push in",
      "hero": false,
      "figures": [
-      "GRUBB"
+      "YOU"
      ],
-     "same": 11,
-     "take": "on",
-     "near": "the cup and his sleepy face"
+     "same": 12,
+     "take": "picture",
+     "near": "the young man and the cup"
     }
    ],
    "sound": {
-    "room": "dawn, the first birds",
+    "room": "a quiet office",
     "inside_of": "",
     "heart": [],
     "event": "",
@@ -742,143 +713,48 @@
     "music": "bed",
     "silence": 0,
     "hits": [
-     {
-      "what": "slippers",
-      "shot": 1,
-      "at": 0.4
-     },
-     {
-      "what": "slippers",
-      "shot": 1,
-      "at": 1.6
-     },
-     {
-      "what": "cup_rattle",
-      "shot": 1,
-      "at": 2.4
-     }
-    ]
-   },
-   "question": "Why would he bring it?",
-   "because": "BECAUSE they came back and nobody ordered them",
-   "carry": {
-    "kind": "object",
-    "what": "pajamas"
-   }
-  },
-  {
-   "feeling": "tender",
-   "place": "STORE",
-   "figures": [
-    "YOU"
-   ],
-   "lines": [
-    {
-     "who": "NARRATOR",
-     "tone": "soft",
-     "say": "Same coffee. This time, nobody ordered it.",
-     "shot": 2
-    }
-   ],
-   "shots": [
-    {
-     "seconds": 2.0,
-     "start": "Closer on the young man's sleeping face at dawn, glasses crooked, a strip of tape across his black curls.",
-     "end": "Steam has drifted across his nose and the picture is closer.",
-     "act": "He sleeps, so the steam drifts across his nose while the picture moves slowly in.",
-     "camera": "slow push",
-     "hero": false,
-     "figures": [
-      "YOU"
-     ],
-     "same": 8,
-     "take": "picture",
-     "near": "his sleeping face",
-     "by_code": "day to dawn",
-     "effect": "dawn"
-    },
-    {
-     "seconds": 4.0,
-     "start": "Closer on his stretched-out legs at dawn, brown shoe and ORANGE sock, a cup of coffee standing beside the sock.",
-     "end": "Steam rises from the cup and the picture has moved in on the sock.",
-     "act": "The coffee stands there for him, so the steam rises as the picture moves in.",
-     "camera": "slow push",
-     "hero": false,
-     "figures": [
-      "YOU"
-     ],
-     "same": 8,
-     "take": "picture",
-     "part": "his two stretched legs",
-     "near": "his stretched-out legs",
-     "by_code": "day to dawn; the cup of coffee (cut from P1) stands beside the sock; the sock (cut-out) tips a finger toward the warm cup",
-     "effect": "warm",
-     "lifted": [
-      {
-       "what": "the cup of coffee",
-       "of": 1,
-       "from": "the floor beside the orange sock",
-       "to": "the floor beside the orange sock",
-       "size": "small",
-       "how": "stands"
-      }
-     ]
-    }
-   ],
-   "sound": {
-    "room": "dawn, the first birds",
-    "inside_of": "",
-    "heart": [],
-    "event": "",
-    "breath": "",
-    "music": "bed",
-    "silence": 0,
-    "hits": [
-     {
-      "what": "sniff",
-      "shot": 1,
-      "at": 0.9
-     },
      {
       "what": "cup_down",
-      "shot": 2,
-      "at": 0.2
+      "shot": 1,
+      "at": 1.9
      },
      {
-      "what": "gulp",
-      "shot": 2,
-      "at": 1.6
+      "what": "laugh_nose",
+      "shot": 1,
+      "at": 2.8
      },
      {
-      "what": "humming",
+      "what": "sniff",
       "shot": 2,
-      "at": 2.2
+      "at": 1.8
      }
     ]
    },
-   "question": "Who will you bring coffee to?",
-   "because": "BECAUSE the old boss gave what nobody can order",
+   "question": "What stands on the cup?",
+   "because": "BECAUSE the one day is over and he has learned one name",
    "carry": {
     "kind": "figure",
-    "what": "young man"
+    "what": "boss"
    }
   }
  ],
- "first_frame": "YOUR OLD BOSS / NOW TAKES ORDERS",
- "thumb": {
-  "shot": 1,
-  "words": "YES SIR",
-  "thing": "him on the pink flamingo ring and the boss's arm with the pad",
-  "picture": "A glass office full of turquoise water, seen from just over the water. In front, huge, the young man lies on a pink flamingo ring in his MOSS-GREEN cardigan, hands behind his head, smiling. Beside him only the boss's sour face and one arm stick out of the water; the arm holds a white pad up to us, on it in thick pencil: YES SIR.",
+ "first_frame": "YOU'RE THE BOSS / FOR ONE DAY",
+ "cover": {
+  "draw": "The glass meeting room of an ordinary office is a swimming pool now, blue water up to the tabletops, papers flying, and on it the young man lies calmly on a pink flamingo ring with one arm stretched out, while his very tall, thin boss, wet to the belt, balances a tray with one cup of coffee before him and stares at it in panic.",
+  "words": "HE MUST OBEY",
   "figures": [
    "YOU",
    "GRUBB"
-  ],
-  "camera": "from the front, near",
-  "place": "a glass meeting room full of turquoise water"
+  ]
+ },
+ "thumb": {
+  "shot": 3,
+  "words": "",
+  "thing": "the young man roaring with the boss's red bow tie at his neck"
  },
  "other_sock": {
-  "shot": 10,
-  "where": "on one of the feet in the lift, in place of a slipper"
- }
+  "shot": 12,
+  "where": "on his own foot under the small desk, as in the first picture"
+ },
+ "note": "written anew 25 Dec 2026 08:31 UTC: one person he wants something from (the boss who calls him Kevin), what he can lose by second 9 (his own face), and the coffee of the first picture at the end, not ordered. Not on the list until it is ruled."
 }

@@ -71,7 +71,7 @@ def test_t2_a_finished_run_is_counted_once_and_a_running_one_is_kept_apart(monke
     calls = _github(monkeypatch, setting); jobs_calls = lambda: [p for p in calls if p.endswith("/jobs")]
     st = MT.count(NOW)
     assert jobs_calls() == ["/actions/runs/101/jobs", "/actions/runs/103/jobs"]                     # the skipped run made no job call
-    assert st["usd"] == {"base": 0.002, "prod": 0.6, "test": 0.0} and st["live"] == pytest.approx(1.59) and st["avg"]["produce"] == [0.6]      # a running Checks run: its expected 1.59, not in usd
+    assert st["usd"] == {"base": 0.002, "prod": 0.6, "test": 0.0, "stage": 0.0} and st["live"] == pytest.approx(1.59) and st["avg"]["produce"] == [0.6]      # a running Checks run: its expected 1.59, not in usd
     del calls[:]; st2 = MT.count(NOW + dt.timedelta(minutes=30))
     assert jobs_calls() == ["/actions/runs/103/jobs"] and st2["usd"] == st["usd"], st2                # counted once over two passes; the running one is asked again
     assert st2["day"] == "2026-12-10" and set(st2["done"]) == {"101:1", "102:1"} and st2["behind"] is False
@@ -87,7 +87,7 @@ def test_t2_the_cap_stops_a_pass_and_a_new_month_starts_again(monkeypatch, setti
                                               "days": {"2026-11-29": {"base": 0.2, "prod": 0.0, "test": 0.0}}, "live": 0.0, "at": "2026-11-30T23:50:00Z",
                                               "avg": {"produce": [1.3], "short": [], "checks": [1.6]}, "behind": False, "err": "", "last": {}}))
     s = MT._state(NOW)
-    assert s["m"] == "2026-12" and s["usd"] == {"base": 0.0, "prod": 0.0, "test": 0.0} and s["done"] == {} and s["last"]["prod"] == 6.0 and s["at"] == ""
+    assert s["m"] == "2026-12" and s["usd"] == {"base": 0.0, "prod": 0.0, "test": 0.0, "stage": 0.0} and s["done"] == {} and s["last"]["prod"] == 6.0 and s["at"] == ""
     assert s["avg"]["produce"] == [1.3] and "2026-11-29" in s["days"] and s["day"] == "2026-12-10"
     monkeypatch.delenv("GH_ACTIONS_TOKEN"); monkeypatch.delenv("GH_TOKEN", raising=False); monkeypatch.delenv("GH_MERGE_TOKEN", raising=False)
     with pytest.raises(RuntimeError, match="no GitHub token"): MT.count(NOW)                       # a count that cannot run says so (each_tick records it)
@@ -187,7 +187,7 @@ def test_t6_the_workflows():
     assert len(ag["steps"]) == 3 and all(s.get("if") == MAIN_ONLY for s in ag["steps"]) and "secrets." not in json.dumps(ag)
     assert ag["outputs"] == {"seen": "${{ steps.seen.outputs.seen }}"} and ag["steps"][-1]["run"] == "python tools/tree_seen.py || true"
     g = ck["jobs"]["guard_and_rehearsal"]
-    assert g["needs"] == "already_green" and g["if"] == "${{ !cancelled() && needs.already_green.outputs.seen != 'yes' }}"
+    assert g["needs"] == ["already_green", "bitten"] and g["if"] == "${{ !cancelled() && (inputs.road == 'full' || (needs.already_green.outputs.seen != 'yes' && !github.event.repository.private)) }}"      # M11: a private repository takes the bitten road
     reh = [s for s in g["steps"] if s.get("name") == "Free rehearsal (fake AI, fake images, full pipeline)"]
     assert len(reh) == 1 and reh[0].get("if") == "matrix.shard == 1"                                 # one rehearsal a run, in part 1
     for f, heavy, look in (("preprod.yml", "preprod", "python -m whatifs.cli preprod --check | tail -n 1"),
@@ -205,7 +205,7 @@ def test_t6_the_workflows():
     assert 'grep -q "guard_and_rehearsal"' in run and run.index("guard_and_rehearsal") < run.index("gh pr merge")
     files = sorted(f for f in os.listdir(os.path.join(ROOT, ".github", "workflows")) if f.endswith(".yml"))
     machines = {(f, n): j.get("runs-on") for f in files for n, j in _wf(f)["jobs"].items()}
-    assert len(files) == 29 and set(machines.values()) <= {"ubuntu-latest", "ubuntu-slim"}, machines      # the two rates of MACHINE_RATES cover every job; 29 = + free_motion.yml (THE STORY ROAD, 23 Dec 2026, a pin moved BY DESIGN); 28 = + lookahead.yml (THE CALENDAR, a pin moved BY DESIGN); 27 = + calibrate.yml (JOB 28, a pin moved BY DESIGN); 26 = + sample.yml (M0, a pin moved BY DESIGN)
+    assert len(files) == 31 and set(machines.values()) <= {"ubuntu-latest", "ubuntu-slim"}, machines      # the two rates of MACHINE_RATES cover every job; 31 = + art_in.yml (THE PAINTED HAND-IN, 27 Dec 2026, a pin moved BY DESIGN); 30 = + stage.yml (THE STAGE, 26 Dec 2026, a pin moved BY DESIGN); 29 = + free_motion.yml (THE STORY ROAD, 23 Dec 2026, a pin moved BY DESIGN); 28 = + lookahead.yml (THE CALENDAR, a pin moved BY DESIGN); 27 = + calibrate.yml (JOB 28, a pin moved BY DESIGN); 26 = + sample.yml (M0, a pin moved BY DESIGN)
 
 
 # ------------------------------------------------------------------ T7: a tree tested once
@@ -317,9 +317,9 @@ def test_t8_a_commit_is_green_only_once_the_suites_own_check_ran(monkeypatch):
     monkeypatch.setattr(BD, "FAKE", False); monkeypatch.setenv("GH_REPO", "o/r"); box = {}
     monkeypatch.setattr(requests, "get", lambda url, **k: _R({"check_runs": box["runs"]}))
     cr = lambda name, c="success": {"name": name, "status": "completed", "conclusion": c}
-    parts = [cr(f"guard_and_rehearsal ({i})") for i in range(1, 7)]
+    parts = [cr(f"guard_and_rehearsal ({i})") for i in range(1, BD.SUITE_SHARDS + 1)]
     for runs, want in (([cr("already_green")], "pending"), ([cr("already_green")] + parts, "green"), ([cr("already_green"), cr("guard_and_rehearsal", "skipped")], "green"),
-                       ([cr("already_green")] + parts[:5] + [cr("guard_and_rehearsal (6)", "failure")], "red")):
+                       ([cr("already_green")] + parts[:-1] + [cr(f"guard_and_rehearsal ({BD.SUITE_SHARDS})", "failure")], "red")):
         box["runs"] = runs; assert BD.commit_state("abc") == want, (runs, want)
 
 
@@ -633,7 +633,7 @@ def test_m3_the_tick_restores_its_python_and_packages_and_installs_only_on_a_mis
     assert c["with"]["key"] == "tick-python-${{ runner.os }}-${{ hashFiles('.github/workflows/pipeline.yml') }}" and "restore-keys" not in c["with"]      # an exact hit only: the pip line is in the key
     assert steps[i_py]["with"] == {"python-version": "3.11"}
     assert "if" not in steps[i_pip]      # REVIEW1 B14: was `if: steps.pycache.outputs.cache-hit != 'true'` - on a hit a newer Python patch had no packages and every tick failed on import; pip now runs on every tick (a hit finds them installed)
-    assert steps[i_pip]["run"].startswith('pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13"')
+    assert steps[i_pip]["run"].startswith('pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "pillow>=10,<13"')
     assert steps[i_pip + 1] == {"id": "t", "run": "python -m whatifs.cli tick"}          # the tick right after the install (M9 item 9 adds only its failure upload after it)
     pl = _wf("pipeline.yml")["jobs"]
     for j in ("owner_inbox", "produce", "release"): assert not any(str(s.get("with", {}).get("path", "")).endswith("/Python") for s in pl[j]["steps"]), j      # nothing else changed

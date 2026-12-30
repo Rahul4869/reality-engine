@@ -1,7 +1,7 @@
 """Entry point for every GitHub workflow: python -m whatifs.cli <command>. See docs/CURRENT/SYSTEM.md."""
 import sys, os, json, traceback
 from whatifs.core import FAKE, JOB, log, flush_log
-SPECIAL_KINDS = ("cast_intro", "special", "casefiles", "compilation", "short", "judge")      # M0: the kinds `special` makes (main below); any other is refused before an import
+SPECIAL_KINDS = ("cast_intro", "special", "casefiles", "compilation", "short", "judge", "set")      # M0: the kinds `special` makes (main below); any other is refused before an import
 
 def _special_kind(argv):
     """M0: the word after --kind; "special" when there is no --kind, "" when --kind is the last word."""
@@ -187,22 +187,27 @@ def main():
     if cmd == "special" and _special_kind(sys.argv) not in SPECIAL_KINDS:      # M0: an unknown kind is refused before the pause, an import or a key is read
         print(f"refused: unknown kind {_special_kind(sys.argv)!r} - known: {', '.join(SPECIAL_KINDS)}"); sys.exit(2)
     rehearse = "--rehearse" in sys.argv; trial = rehearse and cmd == "special" and _special_kind(sys.argv) == "short"      # THE TRIAL SHORT (his item 1021): made by hand while he is paused, never sent (shorts2.run)
-    try: own = float(sys.argv[sys.argv.index("--own") + 1]) if "--own" in sys.argv else 0.0      # the trial film the pipeline invents itself, with the figure he said for it (shorts2.run)
-    except (ValueError, IndexError): own = -1.0
+    lone = rehearse and cmd == "special" and _special_kind(sys.argv) == "set"      # the one long film that LONG_ALONE names, by hand while he is paused (setfilm.run)
+    fig, _, tale = (sys.argv[sys.argv.index("--own") + 1:] or [""])[0].partition(" ") if "--own" in sys.argv else ("0", "", "")      # "450 <id>" = that story of the shelf (storyshort.PICKED); "450" = one it writes now
+    try: own = float(fig)      # the trial film the pipeline invents itself, with the figure he said for it (shorts2.run)
+    except ValueError: own = -1.0
     import time; os.environ.setdefault("WI_JOB_T0", str(time.time()))      # row 19 (23 Dec 2026): when this job began (topicroad.first_proof asks how much of its hour is left)
+    from whatifs import core as _C
+    if cmd not in ("setup", "demo", "restore") and not (cmd == "rehearsal" and _C.FAKE):      # the free rehearsal begins on an empty Sheet and sets it up itself
+        from whatifs import caretaker as _CTK; _CTK.guard_settings()
     from whatifs import cellmoves as CELLS; CELLS.first_job(cmd)      # the open rows, row 15 (23 Dec 2026): the new settings of a Merge reach his Sheet before the first job works with them, paused or not
     from whatifs import unwatched as UNW; UNW.check_spend(cmd)      # BOARD row 18 (24 Dec 2026): a Sheet restored from a backup never makes the month's spent money look unspent
     try:                                                       # v10.1b: PAUSED also stops the paid side jobs that run on their own schedule
         from whatifs.manage import paused as _paused           # (hand-started ones still run: cast intro, Script Preview, sheets, upload check)
-        if rehearse and not (trial and _paused()):
-            _refuse("--rehearse makes one trial Short (special --kind short) and only while the pipeline is paused"); return
+        if rehearse and not ((trial or lone) and _paused()):
+            _refuse("--rehearse makes one trial Short (special --kind short) or the one long film the cell LONG_ALONE names (--kind set), and only while the pipeline is paused"); return
         if "--own" in sys.argv:
             from whatifs.governor import STORY_TRIAL_MOST_INR as MOST
             if not (trial and 0 < own <= MOST): _refuse(f"--own goes with --rehearse and needs the rupees the owner said for this film, at most {MOST:.0f}"); return
         if trial:                                              # his rule (item 1081): a scene he feels comes before the next whole paid film - said here, before the maker and the judge's looks after it
             from whatifs.publicdoor import felt_lock; why_t = felt_lock()
             if why_t: _refuse(why_t); return
-        if _paused() and not trial and ((cmd == "preprod" and not _stories_in_pause()) or (cmd == "special" and "--if-due" in sys.argv)
+        if _paused() and not trial and not lone and ((cmd == "preprod" and not _stories_in_pause()) or (cmd == "special" and "--if-due" in sys.argv)
                           or (cmd in ("special", "produce") and "--check" not in sys.argv and "--force" not in sys.argv)):      # PATCH2 O7: no `pilot` - main has no such command (its step was dropped); T18 (job 26, F48): every paid kind and produce wait in a pause unless he runs it by hand with --force
             print("paused - nothing to do"); return
     except Exception:
@@ -231,8 +236,8 @@ def main():
             from whatifs import core as _core, notify as _NT
             from whatifs import quietday as QD; t0 = _core.now_utc()     # BATTLE A1: nothing due (the last full pass said until when): only what may never wait, one billed minute
             if QD.light():
-                from whatifs.manage import kill_check
-                tick = lambda: (kill_check(), {"action": "quiet"})[1]
+                from whatifs.manage import light_pass
+                tick = lambda: light_pass()
             _NT.DEFER[0] = True                                         # finish-7dec 11: a card the tick writes is published once, when it returns - never once a card
             try: a = tick(); _NT.show()
             finally: _NT.DEFER[0] = False; log("sheet calls: " + json.dumps(_core.sheet_calls()))      # RULING_B10D D4 (B-SF 2): the tick's own count goes to the Run_Log, where firstrun reads it - on every way out of tick
@@ -365,9 +370,12 @@ def main():
                 from whatifs import spinoff as SPO
                 out10 = SPO.compile_month(force="--force" in sys.argv) or {}; print(json.dumps({k: v for k, v in out10.items() if k != "path"}, default=str)); flush_log(); return      # FX-D (SILENTFAIL_MG_D 1): the run's Run_Log lines and last cost rows reach the Sheet (the return skips main's own flush)
             if kind == "judge":                                          # PR 0: the films that wait for the judge, on this job's machine (it has ffmpeg); nothing is made
-                from whatifs import judgejob as JJ, smallproof as SMP; SMP.run(); print(json.dumps(JJ.here())); flush_log(); return      # row 25: first the small proof of a judge whose model was retired
+                from whatifs import judgejob as JJ, smallproof as SMP, judgenext as JN; SMP.run(); JN.run(); print(json.dumps(JJ.here())); flush_log(); return      # row 25: first the small proof of a judge whose model was retired; JOB 66: then its next model's, never beside a film
+            if kind == "set":                                            # the sets (23 Dec 2026): one job for the long film of a set or for the next plan; a film that is finished is judged where it was made
+                from whatifs import judgejob as JJ, setfilm as SF
+                out_f = SF.run(**({"by_hand": True} if lone else {})); JJ.here(); print(json.dumps({k: out_f[k] for k in ("ok", "did", "id", "skipped") if k in out_f})); flush_log(); return
             if kind == "short":                                          # v11 (K159): one standalone Short (only when due unless --force)
-                from whatifs import shorts2 as SH2
+                from whatifs import shorts2 as SH2, storyshort as STY; STY.PICKED[0] = tale.strip() if trial and own > 0 else ""
                 out_s = SH2.run(force=trial or "--force" in sys.argv, skip_wait="--skip-wait" in sys.argv, **({"rehearse": True} if trial else {}), **({"own": own} if trial and own > 0 else {}))
                 from whatifs import silence as SIL; none_ = SIL.no_film(out_s, asked=trial or "--force" in sys.argv or "--skip-wait" in sys.argv)      # row 4 (24 Dec 2026): a job that made no film though one was due ends red
                 if not trial: SIL.note_stop(out_s)      # FOREVER 1: what stopped it is kept for the card of the silence
@@ -402,10 +410,25 @@ def main():
             from whatifs.dash import build_snapshot; print(_json.dumps(build_snapshot())[:2000])
         elif cmd == "build_ready":                                       # v9.4a (WP3): claude-build.yml -> one owner message (Merge / Reject)
             from whatifs.builds import build_ready; print(build_ready(sys.argv[2], sys.argv[3], sys.argv[4] if len(sys.argv) > 4 else "", sys.argv[5] if len(sys.argv) > 5 else "", minutes=sys.argv[6] if len(sys.argv) > 6 else "", stopped=sys.argv[7] if len(sys.argv) > 7 else ""))
+        elif cmd == "check_road":                                        # M11: claude-build.yml - may the whole suite be asked for on a private repository?
+            from whatifs.machine_time import suite_full; print("road=full" if suite_full() else "road=bitten")
         elif cmd == "build_used":                                        # v12 V4c step 17: claude-build.yml, a run that opened no pull request -> its minutes on the ticket's ledger
             from whatifs.org.execute import build_used; print(build_used(sys.argv[2], sys.argv[3] if len(sys.argv) > 3 else "", sys.argv[4] if len(sys.argv) > 4 else ""))
         elif cmd == "salvo":                                             # v12 V4b (step 3a): arm the launch flagship (a pack step; data, no lever)
             from whatifs.org.salvo import arm; print(arm())
+        elif cmd == "restore":                                           # 27 Dec 2026: bring back a tab from the newest good weekly backup (dry run unless --write RESTORE; a tab with rows also needs --over-living <tab> <tab>)
+            from whatifs import caretaker as CTK
+            rargs = sys.argv[2:]; word = ""; over = []
+            if "--over-living" in rargs:
+                i = rargs.index("--over-living"); over = rargs[i + 1:i + 3]; rargs = rargs[:i] + rargs[i + 3:]
+            if "--write" in rargs:
+                i = rargs.index("--write"); word = rargs[i + 1] if i + 1 < len(rargs) else ""; rargs = rargs[:i] + rargs[i + 2:]
+            from whatifs.core import set_setting, iso
+            set_setting("RESTORE_RUNNING", iso())
+            try: res = CTK.restore(tab=rargs[0] if rargs else "", word=word, over_living=tuple(over))
+            finally: set_setting("RESTORE_RUNNING", "")
+            for ln in res["lines"]: print(ln)
+            if word and word != CTK.RESTORE_WORD: sys.exit(2)
         elif cmd == "preprod":                                           # v9.4a (WP2): the writers' room early, at half price
             from whatifs.preprod import run as _pp
             r = _pp(force="--force" in sys.argv, check_only="--check" in sys.argv); print(r)
@@ -413,23 +436,42 @@ def main():
             ep = sys.argv[2] if len(sys.argv) > 2 else ""
             if not (ep.startswith("SH") and ep.isalnum() and len(ep) <= 26): print("refused: remix needs the id of one made film (SH...)"); return
             from whatifs import storyrun as STR; r_ = STR.remix(ep); flush_log(); print(json.dumps({k: v for k, v in r_.items() if k != "path"}, default=str))
+        elif cmd == "freepics":                                          # 25 Dec 2026 (board L58): pictures drawn free outside, taken in as made ahead (special.yml: rehearse = "free place <story>" | "free take <story>")
+            what, _, story = (sys.argv[2] if len(sys.argv) > 2 else "").partition(" ")
+            if what not in ("place", "take") or not story.replace("-", "").isalnum() or len(story) > 60: print("refused: freepics needs place or take and one story id"); return
+            from whatifs import freepics as FP; r_ = (FP.place if what == "place" else FP.take)(story); flush_log(); print(json.dumps(r_, default=str))
+        elif cmd == "stage":                                             # 26 Dec 2026: a film's scenes drawn on Modal ("cloud"), or "done" after the last scene (stage.yml)
+            from whatifs import stagejob as SJ; what = sys.argv[3] if len(sys.argv) > 3 else ""
+            if what not in ("done", "cloud"): raise SystemExit("stage needs a film and done or cloud")
+            r_ = SJ.done(sys.argv[2]) if what == "done" else SJ.cloud(sys.argv[2]); flush_log(); print(json.dumps(r_, default=str))
+        elif cmd == "stagepart":                                         # one machine's scenes of the film in the making (stage.yml, the job that has ffmpeg)
+            from whatifs import stagejob as SJ; r_ = SJ.part(sys.argv[2], int(sys.argv[3])); flush_log(); print(json.dumps(r_, default=str))
         elif cmd == "nativetest":                                        # v9.3.1 (L5): the owner runs YouTube's own Test & Compare; the rescue stands aside
             from whatifs.packaging import native_test; print(native_test(sys.argv[2]))
+        elif cmd == "appeal":                                            # 27 Dec 2026: the appeal film from the proofs of up to five films (captions only, kept in Drive, never sent); optional film ids after it
+            from whatifs import proof as PRF
+            ids = [a for a in sys.argv[2:] if not a.startswith("-")]
+            try: out = PRF.appeal(ids or None)
+            except ValueError as e: print(f"refused: {e} - nothing was made"); return
+            print(json.dumps(_shown(out), default=str))
         elif cmd == "upload_check":                                      # v9.3.1 (L1): the ₹0 upload check (replaces the API audit)
             from whatifs.launch import upload_check; print(upload_check(force="--force" in sys.argv))
         else:
             raise SystemExit(f"unknown command {cmd}")
     except Exception as e:
         log(f"{cmd} crashed: {e}\n{traceback.format_exc()[-2500:]}", "ERROR")
-        from whatifs.core import scrub, crash_file
+        from whatifs.core import crash_file, hushed, scrub
         try:                                                             # v12 B10 (issues 110, 266): the record leaves the tree, and writing it can never hide the first error
-            with open(crash_file(), "w", encoding="utf-8") as f: f.write(scrub(traceback.format_exc()))
+            with open(crash_file(), "w", encoding="utf-8") as f: f.write(hushed(scrub(traceback.format_exc())))
         except Exception as w: log(f"crash record not written: {scrub(w)[:120]}", "WARN")
         try:                                                             # G2 (22 Dec 2026): the Google sign-in ended - the job dies here, before any pre-flight: the alarm that needs no Google, once a day
-            from whatifs.core import GoogleSignInDead
+            from whatifs.core import DISK_FULL, GoogleSignInDead, disk_full
             if isinstance(e, GoogleSignInDead):
                 from whatifs import dash as _dash, preflight as _pf
                 if cmd == "tick" or _dash._kv() is not None: _pf.signin_dead(e)      # a job without the once-a-day key (preprod.yml, brief.yml) leaves it to the tick
+            elif disk_full(e):
+                from whatifs import notify as _nt
+                _nt.send("slot_skipped", f"A job stopped because {DISK_FULL}. Nothing was posted; the next job starts on a fresh machine.", dedupe_key="special|lost|disk_full")
             else:
                 from whatifs import notify as _nt; _nt.sheet_down()          # C1: a Sheet that cannot be read for six hours, for whatever reason, is told through GitHub
         except Exception as w: log(f"the alarm of the dead sign-in was not sent: {scrub(w)[:120]}", "WARN")

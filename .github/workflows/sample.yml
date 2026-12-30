@@ -19,6 +19,7 @@ jobs:
       ok: ${{ steps.ok.outputs.ok }}
       step: ${{ steps.gate.outputs.step }}
       prev: ${{ steps.gate.outputs.prev }}
+      locked: ${{ steps.gate.outputs.locked }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -93,6 +94,22 @@ jobs:
         with:
           python-version: "3.11"
       - run: pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "pillow>=10,<13"
+      - name: This run's own key pair (a locked card; the private half stays on this machine, outside every uploaded path)
+        if: github.run_attempt == '1' && needs.gate.outputs.locked == 'true'
+        run: python -m whatifs.samples lock out
+      - name: Its public half (the words come back locked for this run alone, on the branch samplebox-<run id>)
+        if: github.run_attempt == '1' && needs.gate.outputs.locked == 'true'
+        uses: actions/upload-artifact@v6
+        with:
+          name: sample-lock
+          path: out/lock/
+          retention-days: 1
+      - name: The locked words (waited for ten minutes; none = nothing is bought)
+        id: box
+        if: github.run_attempt == '1' && needs.gate.outputs.locked == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python -m whatifs.samples box out
       - name: buy
         id: buy
         if: github.run_attempt == '1'
@@ -149,7 +166,7 @@ jobs:
         run: python -m whatifs.samples book ledger/ledger.json
   assemble:
     needs: [gate, buy, book]
-    if: always() && needs.gate.outputs.ok == 'true' && needs.book.result == 'success'
+    if: always() && needs.gate.outputs.ok == 'true' && needs.book.result == 'success' && needs.gate.outputs.locked != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
@@ -183,8 +200,8 @@ jobs:
         if: needs.gate.outputs.step != 'r1s1'
         run: |
           mkdir -p fonts
-          [ -s fonts/Anton-Regular.ttf ] || { curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o fonts/Anton-Regular.part https://github.com/google/fonts/raw/main/ofl/anton/Anton-Regular.ttf && mv fonts/Anton-Regular.part fonts/Anton-Regular.ttf; }
-          [ -s fonts/Inter-Bold.ttf ] || { curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o fonts/Inter-Bold.part "https://github.com/google/fonts/raw/main/ofl/inter/Inter%5Bopsz,wght%5D.ttf" && mv fonts/Inter-Bold.part fonts/Inter-Bold.ttf; }
+          [ -s fonts/Anton-Regular.ttf ] || { { curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o fonts/Anton-Regular.part https://github.com/google/fonts/raw/main/ofl/anton/Anton-Regular.ttf || curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o fonts/Anton-Regular.part https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/anton/Anton-Regular.ttf; } && mv fonts/Anton-Regular.part fonts/Anton-Regular.ttf; }
+          [ -s fonts/Inter-Bold.ttf ] || { { curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o fonts/Inter-Bold.part "https://github.com/google/fonts/raw/main/ofl/inter/Inter%5Bopsz,wght%5D.ttf" || curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o fonts/Inter-Bold.part "https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/inter/Inter%5Bopsz,wght%5D.ttf"; } && mv fonts/Inter-Bold.part fonts/Inter-Bold.ttf; }
       - uses: actions/setup-python@v6
         with:
           python-version: "3.11"
@@ -215,7 +232,7 @@ jobs:
           if-no-files-found: ignore
   send:
     needs: [gate, assemble]
-    if: always() && needs.gate.outputs.ok == 'true' && needs.gate.outputs.step != 'r1s1'
+    if: always() && needs.gate.outputs.ok == 'true' && needs.gate.outputs.step != 'r1s1' && needs.gate.outputs.locked != 'true'
     runs-on: ubuntu-slim
     timeout-minutes: 10
     permissions:

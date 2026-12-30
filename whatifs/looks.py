@@ -187,14 +187,16 @@ MEASURED_USD = {"pic_google": 0.0503}      # F5 (help desk 3 audit, 19 Dec 2026)
 def plan_usd(figure=True):
     """F5: USD one picture is counted at in the month's PLAN (costguard's Short lines): its maker's measured mean (MEASURED_USD) where one is on
     file, else its bound (usd). The money doors before a buy keep the bound."""
+    from whatifs import sellers as SL
     k = FIGURE_KIND if figure else (plain_kind() if plain_kind() in PLAIN_KINDS else None)
-    return MEASURED_USD.get(k, usd(figure)) if k else usd(figure)
+    return MEASURED_USD[k] * SL._today(k) if k in MEASURED_USD else usd(figure)
 
 def usd(figure=True):
     """USD one picture is counted at before it is bought: its maker's bound (a figure shot: FIGURE_KIND; a shot without the figure: the cell's - a
     mistyped cell is counted at the dearer maker: the Short itself is not started, and an estimate only errs upward)."""
-    if figure: return float(SK.KINDS[FIGURE_KIND]["bound"])
-    return float(SK.KINDS[plain_kind()]["bound"]) if plain_kind() in PLAIN_KINDS else max(float(SK.KINDS[k]["bound"]) for k in PLAIN_KINDS)
+    from whatifs import sellers as SL
+    if figure: return SL.usd(FIGURE_KIND)
+    return SL.usd(plain_kind()) if plain_kind() in PLAIN_KINDS else max(SL.usd(k) for k in PLAIN_KINDS)
 
 def _clip_row():
     """The kind an estimate prices a clip by: the cell's; a mistyped cell is counted at the dearest clip kind (the Short itself is not started)."""
@@ -345,7 +347,12 @@ def buyer(shot, sheet_path):
             from whatifs.core import log
             log(f"Short {episode}: a picture's words are over the seller's {SK.TEXT_MOST} characters - cut, and lost: " + " | ".join(f"'{x[:300]}'" for x in lost), "WARN", episode,
                 public=f"Short {episode}: a picture's words are over the seller's {SK.TEXT_MOST} characters - cut ({len(lost)} part(s) lost)")
-        return SL.buy(kind, asked, episode, path, refs=[sheet_path] if fig else (), seed=seed), None
+        try: return SL.buy(kind, asked, episode, path, refs=[sheet_path] if fig else (), seed=seed), None
+        except SL.Refused:      # A1: the seller itself marked the picture refused (paid, booked, never taken): asked once more in the simpler words (shorts2.PICTURE_SIMPLE), never the same order again
+            from whatifs.core import log
+            from whatifs.shorts2 import PICTURE_SIMPLE
+            log(f"Short {episode}: the seller marked its picture refused: ordered once more in simpler words", "WARN", episode)
+            return SL.buy(kind, _cut(asked.rstrip() + PICTURE_SIMPLE, SK.text_most(kind)), episode, path, refs=[sheet_path] if fig else (), seed=seed), None
     still.takes_first = True      # CUTS (22 Dec 2026): a picture made again is told what to draw instead before anything else of its shot (shorts2._mend_words)
     still.anew = lambda picture: buyer(dict(shot, picture=picture), sheet_path)      # BATCH 2: a shot whose own words are written anew has its own buyer - this one would send the old words again
     return still

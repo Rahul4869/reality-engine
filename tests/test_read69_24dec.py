@@ -52,7 +52,7 @@ def test_a_trial_film_nobody_judges_is_never_lost(trial, monkeypatch, setting):
 def test_what_was_paid_is_kept_after_the_pictures_and_after_the_clips_and_once_in_the_drive(shop, monkeypatch):
     st = first(); up, gone = [], []; real = SP.save; monkeypatch.setattr(PUB, "drive_delete", lambda f: gone.append(f) or True); clips = SP.StandIn.clips
     monkeypatch.setattr(SP, "save", lambda *a, **k: up.append(len(shop.clips)) or real(*a, **k)); shop(st)
-    assert up == [0, len(ST.filmed(st))] and len(gone) == 1                                        # the older archive of the same film goes when the newer one is there
+    assert up == [0, len(ST.filmed(st))] and len(gone) == len(set(gone)) == 1 + len(ST.pictures(st)) + len(ST.filmed(st))      # each piece that lay alone (25 Dec 2026), and the older archive of the same film goes when the newer one is there
     x = next(r for r in ST.rows(SP.PAID)); assert x["short_id"] and x["short_id"] not in gone
 
 def test_a_job_cut_off_in_its_clips_gives_its_pictures_to_the_next_try(shop, monkeypatch):
