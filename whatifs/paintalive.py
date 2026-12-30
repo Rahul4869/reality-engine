@@ -1,9 +1,10 @@
-"""RULES 81: THE PAINTED FILM COMES ALIVE. A drawn film whose paintings only slide past the camera is a slideshow, and a viewer who has just seen a real hit leaves it.
-Before a painted film's segments are drawn, its paintings are made to move by the free month's film machine (freemotion.takes, kind "clip"): each painting that stands behind
-its views once, and, as far as the film's share of the free dollars carries, each view with its beings standing in it as ONE picture that moves whole. The clip stands in the
-painting's place in the plan (layer["film"], paintlive.Layer); the camera, the effects, the words and the sound stay as planned.
-Every no is a painting that stands still, as before: no credit, no key, no machine, a clip that cuts, melts or shows what was never there. It never holds a film and never
-raises; a film asks once (a job killed on the way does not ask again)."""
+"""The painted film comes alive: its paintings really move before it is drawn (RULES 81). See docs/CURRENT/SYSTEM.md."""
+# A drawn film whose paintings only slide past the camera is a slideshow, and a viewer who has just seen a real hit leaves it.
+# Before a painted film's segments are drawn, its paintings are made to move by the free month's film machine (freemotion.takes, kind "clip"): each painting that stands behind
+# its views once, and, as far as the film's share of the free dollars carries, each view with its beings standing in it as ONE picture that moves whole. The clip stands in the
+# painting's place in the plan (layer["film"], paintlive.Layer); the camera, the effects, the words and the sound stay as planned.
+# Every no is a painting that stands still, as before: no credit, no key, no machine, a clip that cuts, melts or shows what was never there. It never holds a film and never
+# raises; a film asks once (a job killed on the way does not ask again).
 import copy, hashlib, json, os, re, shutil
 
 from whatifs.core import S, log, scrub
@@ -27,7 +28,7 @@ ASK = ('Each row is one clip: its first picture is the painting, the next three 
 DIRECT = "You are the animation director of the most watched animated films. Answer with JSON only."
 MOVES = ('Each numbered picture is the first frame of a shot of about two seconds, and its row below gives the words spoken over it. For each picture write in one or two plain English sentences what '
          'everybody and everything in it DOES in those two seconds: the biggest, clearest movement that fits the words and the moment. Say who moves which part of the body and which way, and what cloth, hair, '
-         'water, smoke, things and the crowd do. The action goes on from the pose that is drawn and never stands still: a face changes what it feels, a fall falls, a crowd turns and runs. Name people by how they '
+         'water, smoke, things and the crowd do. The action goes on from the pose that is drawn and never stands still: a face changes what it feels, a fall falls, a crowd turns and runs, a lamp swings to its end. Every movement is full and strong, never "slightly", "gently" or "steady". Name people by how they '
          'look, not by name. Nobody new and nothing new comes in, no camera, no light effects, no word with two meanings (the front of a ship is its prow).\nAnswer: {"rows": [{"row": 1, "moves": "..."}]}, one entry for every number.\n\n')
 DIRECT_PICS, DIRECT_THUMB = 12, (480, 270)
 
@@ -202,7 +203,7 @@ def words(texts):
     import unicodedata
     t = " ".join(" ".join(re.sub(r"\b(Camera|View|Seen)\b[^.]*\.", " ", str(x)).split()) for x in texts if x)
     t = unicodedata.normalize("NFKD", t.replace("\u2014", ", ").replace("\u2013", "-").replace("\u2019", "'").replace("\u201c", '"').replace("\u201d", '"')).encode("ascii", "ignore").decode()
-    if re.search(r"\b(ship|liner|boat|hull|steamer|vessel|deck)\b", t, re.I): t = re.sub(r"\bbows?\b", "prow", t, flags=re.I)
+    if re.search(r"\b(ship|liner|boat|hull|steamer|vessel|deck)\b", t, re.I) and not re.search(r"\b(violin|fiddl|cello|string|arrow|archer|quiver|tie|ribbon)", t, re.I): t = re.sub(r"\bbows?\b", "prow", t, flags=re.I)
     if len(t) > 1500: t = t[:1500].rsplit(" ", 1)[0]
     return HEAD + (t.strip() or "Everybody and everything in the picture goes on from this very moment.") + TAIL
 
@@ -299,7 +300,7 @@ def order(p, script, wd, take=None, ask=None, room=None):
         else: c["still"] = f"fields/alive_{key}.png"; files.append(c["still"]); out["views"][row[1]] = c
     if files:
         from whatifs import setfilm as SF
-        SF._store(p, "alive", wd, files)
+        SF._store(p, "alive", wd, files, {"alive": out})
     return out
 
 
@@ -312,6 +313,13 @@ def fetch(script, wd, p=None):
             from whatifs import setfilm as SF
             SF._back(p, wd, "alive")
         except Exception as e: log(f"the moving pictures of {p.get('id')} did not come down ({type(e).__name__}): its paintings stand still", "WARN", p.get("id"))
+
+
+def there(plan, wd):
+    """The plan as this machine can draw it: a view whose one picture did not come down is drawn from its painting and its beings. Only what is drawn changes, never the plan's name: every machine calls the part alike."""
+    L = (plan.get("layers") or [{}])[0]
+    if isinstance(plan.get("was"), list) and isinstance(L, dict) and L.get("pic") and not os.path.isfile(os.path.join(wd, L["pic"])): return {**plan, "layers": copy.deepcopy(plan["was"])}
+    return plan
 
 
 def upright(ups, script):
@@ -332,7 +340,9 @@ def step(p, script, v, wd, take=None, ask=None):
     if not isinstance(painted, dict) or not painted.get("plans"): return False
     known = painted.get("alive")
     if not isinstance(known, dict):
-        if str(p.get("out") or "") == "alive": known = {"why": "its job was killed on the way"}; CF._back_in(p)
+        if p.get("alive_asked"):      # a job was killed on the way: nothing is asked again; what it had brought home already lies in the archive, with its own list
+            try: known = json.loads((SF._rows(p).get("alive") or {}).get("json") or "{}").get("alive") or {"why": "its job was killed on the way"}
+            except Exception: known = {"why": "its job was killed on the way"}
         elif not on() or (take is None and not (all(os.environ.get(k) for k in FM.KEYS) and FM._py())): return False
         elif any(k.startswith("pscene") for k in SF._rows(p)): known = {"why": "its pictures were being drawn already"}
         else:
@@ -340,11 +350,13 @@ def step(p, script, v, wd, take=None, ask=None):
             try:
                 from whatifs import viewer as VW
                 CF._pays(p, "the look at its moving pictures", VW.look_inr(FILM_MOST // SHEET_ROWS + 1, len(EYE) + len(ASK)) + VW.look_inr(FILM_MOST // DIRECT_PICS + 1, len(DIRECT) + len(MOVES) + 240 * FILM_MOST), "pictures")
-                PF.fetch_fields(script, wd, p); CF._sent(p, "alive"); known = order(p, script, wd, take, ask)
+                PF.fetch_fields(script, wd, p); p["alive_asked"] = True; CF._keep(p)      # its own mark and not CF._sent: a call that went out is asked twice there and then holds its film, this one may do neither
+                known = order(p, script, wd, take, ask)
             except CF.Held: known = {"why": "no room for the one look at them"}
-            except CF.Waits: raise
+            except CF.Waits:
+                if not p.get("alive_asked"): raise      # the month's own door, before anything was asked
+                known = {"why": "it had to wait after it had asked"}
             except Exception as e: known = {"why": f"{type(e).__name__}: {scrub(e)[:80]}"}
-            CF._back_in(p)
         painted["alive"] = known
     before = json.dumps(painted["plans"], sort_keys=True, default=str); n = lay(painted["plans"], known); all_ = sum(1 for _ in views(painted["plans"]))
     if known.get("said") is None:

@@ -76,6 +76,7 @@ def test_the_order_is_dearest_first_inside_the_films_share(tmp_path):
     PA.order({"id": "F"}, s, str(tmp_path), take=lambda what, jobs, ep, film=None: asked.extend(jobs), ask=lambda *a: None, room=(CM.BOOT + CM.TAKES_LOAD_S + CM.FIRST_S + 2.2 * CM.GEN[(1280, 720)]) * CM.RATE * 1.16)
     assert len(asked) == 1 and asked[0]["first"].endswith("deed.png")      # room for one: the great deed
     assert PA.order({"id": "F"}, s, str(tmp_path), take=lambda *a, **k: 1 / 0, room=.1)["asked"] == 0      # no room, no machine
+    assert "his bow" in PA.words(["The fiddler on the ship's deck lifts his bow from the strings."])      # a fiddler's bow stays one
     t = asked[0]["words"]; assert "prow" in t and "bow " not in t and "Camera from" not in t and t.isascii() and len(t) < 4000
 
 
@@ -108,13 +109,15 @@ def test_what_comes_home_is_looked_at_and_only_the_good_is_shown(tmp_path, monke
 def test_a_film_asks_once_and_never_waits_for_it(tmp_path, monkeypatch):
     from whatifs import comicfilm as CF, paintfilm as PF, setfilm as SF
     dumped, out = [], []; monkeypatch.setattr(PF, "_dump", lambda p, s, wd: dumped.append(1)); monkeypatch.setattr(SF, "_rows", lambda p: {}); monkeypatch.setattr(SF, "_store", lambda *a, **k: None); monkeypatch.setattr(SF, "_clock", lambda m: None)
-    monkeypatch.setattr(CF, "_pays", lambda *a, **k: None); monkeypatch.setattr(CF, "_sent", lambda p, w: p.update(out=w)); monkeypatch.setattr(CF, "_back_in", lambda p: p.pop("out", None)); monkeypatch.setattr(FM, "credit_left", lambda: 20.0)
+    monkeypatch.setattr(CF, "_pays", lambda *a, **k: None); monkeypatch.setattr(CF, "_keep", lambda p, now=None: None); monkeypatch.setattr(FM, "credit_left", lambda: 20.0)
     s, p = _film(tmp_path), {"id": "F"}; plain = copy.deepcopy(s["painted"]["plans"])
     assert PA.step(p, s, {}, str(tmp_path)) is False and "alive" not in s["painted"]      # no key: as before, and the question stays open
     take = _took(tmp_path); assert PA.step(p, s, {}, str(tmp_path), take=take, ask=_eye()) is True and "film" in s["painted"]["plans"][0]["layers"][0] and dumped == [1] and "out" not in p
     assert PA.step(p, s, {}, str(tmp_path), take=lambda *a, **k: 1 / 0) is False and dumped == [1]      # the second visit asks nothing and changes nothing
     s["painted"]["plans"][1] = copy.deepcopy(plain[1]); assert PA.step(p, s, {}, str(tmp_path)) is True and "film" in s["painted"]["plans"][1]["layers"][0]      # a mended shot gets its clip again
-    s, p = _film(tmp_path), {"id": "F", "out": "alive"}; assert PA.step(p, s, {}, str(tmp_path), take=lambda *a, **k: 1 / 0) is True and s["painted"]["plans"] == plain and "killed" in s["painted"]["alive"]["why"]      # killed on the way: never paid twice
+    s, p = _film(tmp_path), {"id": "F", "alive_asked": True}; assert PA.step(p, s, {}, str(tmp_path), take=lambda *a, **k: 1 / 0) is True and s["painted"]["plans"] == plain and "killed" in s["painted"]["alive"]["why"]      # killed on the way: never paid twice, and no mark of it holds the film
+    note = {"alive": {"pics": {"fields/quay.png": {"pic": "fields/a.mp4", "secs": 2.0, "head": .2}}, "views": {}, "asked": 3, "why": ""}}; monkeypatch.setattr(SF, "_rows", lambda p: {"alive": {"json": json.dumps(note)}})
+    s = _film(tmp_path); PA.step({"id": "F", "alive_asked": True}, s, {}, str(tmp_path), take=lambda *a, **k: 1 / 0); assert "film" in s["painted"]["plans"][1]["layers"][0]; monkeypatch.setattr(SF, "_rows", lambda p: {})      # it had brought them home: they are shown
     s = _film(tmp_path); assert PA.step({"id": "F"}, s, {}, str(tmp_path), take=lambda *a, **k: 1 / 0, ask=_eye()) is True and s["painted"]["plans"] == plain      # a machine that breaks holds nothing
     monkeypatch.setattr(SF, "_rows", lambda p: {"pscene000": {}}); s = _film(tmp_path); PA.step({"id": "F"}, s, {}, str(tmp_path), take=lambda *a, **k: 1 / 0); assert s["painted"]["plans"] == plain      # half drawn already: it stays as it is
 
@@ -147,6 +150,13 @@ def test_the_phone_version_moves_too_and_a_mended_shot_as_well(tmp_path):
     assert up and up[0]["layers"][0]["film"]["pic"] == "fields/a.mp4" and (up[0]["w"], up[0]["h"]) == (1080, 1920)
     L = PL.stage(up[0], str(tmp_path)); assert np.abs(PL.draw(up[0], L, 2).astype(int) - PL.draw(up[0], L, 24).astype(int)).mean() > 4
     plain = copy.deepcopy(pt["plans"]); PA.again({"id": "F"}, s, str(tmp_path)); assert "film" in pt["plans"][1]["layers"][0]; pt["plans"][1] = copy.deepcopy(plain[1]); PA.again({"id": "F"}, s, str(tmp_path)); assert "film" in pt["plans"][1]["layers"][0]
+
+
+def test_a_view_that_did_not_come_down_is_drawn_from_its_beings_under_the_same_name(tmp_path):
+    from whatifs import paintfilm as PF
+    s = _film(tmp_path); P = s["painted"]["plans"]; v = P[3][0]; PA.lay(P, {"pics": {}, "views": {PA.name_of(v): {"pic": "fields/v.mp4", "still": "fields/v.png", "secs": 2.0, "head": 0}}})
+    got = PA.there(v, str(tmp_path)); assert [x.get("pic") for x in got["layers"]][:2] == ["fields/quay.png", "fields/boy.png"] and v["layers"][0]["pic"] == "fields/v.png"
+    out = tmp_path / "s.mp4"; PF._draw_segment({"plan": dict(v, secs=.2), "from": 0, "shot_from": 0, "frames": 6, "fps": 30}, str(out), str(tmp_path)); assert out.stat().st_size > 1000
 
 
 def test_a_figure_cut_out_of_its_ground_is_never_moved_alone(tmp_path):

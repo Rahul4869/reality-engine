@@ -1662,7 +1662,8 @@ def _apply_mouth(layers, voice, t):
 def _draw_segment(seg, dest, wd, voice=None):
     """One segment as its own file, in the one shape all film pieces have (comicstage.code_words): its raw pictures piped to ffmpeg as they are drawn (no frame files), written beside, then put in its place."""
     from whatifs import comicstage as CG, paintlive as PL, paintshot as PS
-    plan = _unkey(copy.deepcopy(seg["plan"]))
+    from whatifs import paintalive as PA
+    plan = PA.there(_unkey(copy.deepcopy(seg["plan"])), wd)
     plan["fps"] = int(seg.get("fps") or plan.get("fps") or 30)
     PS.check(plan)
     layers = PL.stage({**plan, "w": int(plan.get("w") or 1920), "h": int(plan.get("h") or 1080)}, wd)      # the same stage a single picture is drawn on: staged at the plain size, every being in poses stood too high and too small wherever the camera came near (29 Dec 2026)
