@@ -1502,7 +1502,8 @@ def _run(lid, now):
     one = {"id": ep}; silent = os.path.join(wd, "silent.mp4")
     if "silent" in SF._rows(one): SF._back(one, wd, "silent")
     elif _painted(script):
-        from whatifs import paintcut as PC
+        from whatifs import comicfilm as CF, paintalive as PA, paintcut as PC
+        PA.phone(p, ups, script, src, lambda: _keep(lid, st, now), lambda inr: CF._had(lid) + inr <= _film_stop(lid) + 1e-9)      # every view moves here too, staged for the phone and not cut out of the wide film
         PC.draw(ups, src, wd, silent)
         SF._store(one, "silent", wd, ["silent.mp4"])
     else:

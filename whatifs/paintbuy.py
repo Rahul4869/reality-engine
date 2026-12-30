@@ -86,6 +86,12 @@ def _small(path, folder):
         return path
 
 
+def great_kept_inr():
+    """What a finer sheet leaves alone: one great moment that really moves (paintalive.great) is worth more to a viewer than one finer figure."""
+    from whatifs import paintalive as PA
+    return PA.great_inr() if PA.great_most() else 0.0
+
+
 def _fine_fits(p, inr, cover):
     """Does one finer picture fit under the film's own stop, with everything still to come: for a thumbnail the steps after the check with the door's look at its most; for a sheet everything from the
     sheets on (comicfilm._painter_rest, what may never fall at its most), the sheets not yet bought counted plain with one in five again, and two finer thumbnails kept free."""
@@ -95,7 +101,7 @@ def _fine_fits(p, inr, cover):
     if not isinstance(p.get("sheets_left"), int): return False
     from whatifs import costguard as CG
     planned = next((float(x["inr"]) for x in CG.paid_steps("long", seconds=sec, pictures=CF.pictures_most(p), half=CF.half_picture_on(p)) if x["key"] == "painted_sheets"), 0.0)
-    rest = CF._painter_rest(p, sec, gate=True) - planned + 1.2 * p["sheets_left"] * (sheet_inr() * g + STR.look_inr()) + STR.look_inr() + FINE_COVERS * max(0.0, inr - CF.picture_inr() * g)
+    rest = CF._painter_rest(p, sec, gate=True) - planned + 1.2 * p["sheets_left"] * (sheet_inr() * g + STR.look_inr()) + STR.look_inr() + FINE_COVERS * max(0.0, inr - CF.picture_inr() * g) + great_kept_inr()
     return CF._had(p["id"]) + inr + rest <= CF.stop(p, "pictures") + 1e-9
 
 

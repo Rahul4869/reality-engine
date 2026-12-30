@@ -85,7 +85,8 @@ def used():
     from whatifs import drift as DR, looks as LK, samplekinds as SK
     cur = DR._current(); out = [("gem_flash", cur.get("gem_flash"), "text", "the looks at pictures and films"), ("gem_pro", cur.get("gem_pro"), "text", "the second judge"), ("gem_tts", cur.get("gem_tts"), "audio", "Google's voice"),
                                 ("pic_google", SK.KINDS["pic_google"]["model"], "1k", "the pictures"), ("gem_image", cur.get("gem_image"), "1k", "the start pictures")]
-    if LK.clip_kind() == "clip_omni_720_3s": out.append(("clip_omni_720_3s", SK.KINDS["clip_omni_720_3s"]["model"], "video", "the clips"))
+    from whatifs import paintalive as PA
+    if LK.clip_kind() == "clip_omni_720_3s" or PA.great_most(): out.append(("clip_omni_720_3s", SK.KINDS["clip_omni_720_3s"]["model"], "video", "the clips"))
     return [x for x in out if x[1]]
 
 def _class(role, mid):

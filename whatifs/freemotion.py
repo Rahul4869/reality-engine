@@ -76,10 +76,11 @@ def _limit_s():
     from whatifs import shorts2 as SH
     left = SH.time_left_min(); return 60.0 * (LIMIT_MIN if left is None else min(LIMIT_MIN, left - SH.MAKE_MIN))
 
+FILM_MIN = 42                        # minutes: every view of a painted film moves (about 330 clips are half an hour of the machine)
 def _film_limit_s():
     """Seconds a painted film's clips may take: nothing dear comes after them in their job but the start of the drawing machines."""
     from whatifs import shorts2 as SH
-    left = SH.time_left_min(); return 60.0 * (30 if left is None else min(30, left - 6))
+    left = SH.time_left_min(); return 60.0 * (FILM_MIN if left is None else min(FILM_MIN, left - 6))
 
 def _py():
     """The client's own Python ('' = none here, and offline always none: a rehearsal never reaches the real machine)."""
@@ -238,11 +239,14 @@ def _order(what, jobs, ep, no=None, wd=None):
         if no is None: log(f"free takes: {what} {key} is not asked - {code[:90]}", "WARN", ep)
         else: no.append(f"{key}: {why}")
     ok, files, names = {}, {}, {}
-    def pic(path, w=0, h=0):
-        k = (os.path.abspath(path), w, h)
+    def pic(path, w=0, h=0, whole=False):
+        k = (os.path.abspath(path), w, h, whole)
         if k not in names:
             b = io.BytesIO()
-            if w: _png(path, w, h).save(b, "PNG")
+            if w and whole:      # a clip that is sharpened to the film's own shape: nothing is cut off, the few per cent it is squeezed by come back with the sharpener
+                from PIL import Image
+                with Image.open(path) as im: im.convert("RGB").resize((w, h), Image.LANCZOS).save(b, "PNG")
+            elif w: _png(path, w, h).save(b, "PNG")
             else:
                 from PIL import Image
                 with Image.open(path) as im: im.convert("RGB").save(b, "PNG")
@@ -259,7 +263,7 @@ def _order(what, jobs, ep, no=None, wd=None):
             if what == "clip":
                 a = str(j["after"]) if j.get("after") is not None else None
                 if a is None and not j.get("first"): raise ValueError("it has no first picture and no clip to go on from")
-                x.update(n=CM.grid(j["secs"]), kind=dict(j.get("kind") or {}), after=a, first=pic(j["first"], w, h) if a is None else None, last=pic(j["last"], w, h) if j.get("last") else None)
+                x.update(n=CM.grid(j["secs"]), kind=dict(j.get("kind") or {}), after=a, first=pic(j["first"], w, h, bool(j.get("sharp"))) if a is None else None, last=pic(j["last"], w, h, bool(j.get("sharp"))) if j.get("last") else None, **({"sharp": True} if j.get("sharp") else {}))
             else: x.update(refs=[pic(p) for p in j.get("refs") or []], no=str(j.get("no") or ""))      # no = this order's own words for what must not be seen (a story's)
             if what == "edit" and not x["refs"]: raise ValueError("an edit without a picture")
             ok[key] = x
@@ -299,16 +303,16 @@ def _bring(what, jobs, keys, came, d, to, name):
     for x in sorted(came, key=lambda x: (x["i"], x["take"])):
         j, key = jobs[x["i"]], keys[x["i"]]; src = os.path.join(d, f"t{x['i']}_{x['take']}.{ext}"); fault = x["fault"]
         if os.path.isfile(src):
-            w, h, n = _shape(src, what); fault = fault or ("" if (w, h) == (j["w"], j["h"]) and (what != "clip" or n >= j["n"] - 4) else "shape")
+            w, h, n = _shape(src, what); fault = fault or ("" if (w, h) in ((j["w"], j["h"]), *([(CM.SHARP_W, CM.SHARP_H) if j["w"] > j["h"] else (CM.SHARP_H, CM.SHARP_W)] if j.get("sharp") else [])) and (what != "clip" or n >= j["n"] - 4) else "shape")
             at = os.path.join(to, f"{name}__{_safe(key)}_s{x['take'] + 1}" + (f"_from{x['from'] + 1}" if x.get("from") is not None else "") + (f"_{fault}" if fault else "") + f".{ext}"); shutil.move(src, at)
             if not fault: got.setdefault(key, []).append(at)
         if fault: bad.append(f"{key}:{fault}")
     return got, bad
 
-def _takes_run(what, jobs, files, keys, ep, run, room, limit):
+def _takes_run(what, jobs, files, keys, ep, run, room, limit, top=None):
     """One start: its row at its MOST before a machine is asked for, the client's process, the takes that came home whole, the row at the count. ({key: [files]}, why, the row)."""
     M = CP if what != "clip" else CM; rate = CP.MODELS[what]["usd_s"] if what != "clip" else CM.RATE; secs = (lambda t: CP.pictures_s(what, jobs, t)) if what != "clip" else (lambda t: CM.takes_s(jobs, t))
-    most = round(min(room, CP.MODELS[what]["most"] if what != "clip" else CM.TAKES_USD_MOST, secs(True) * 1.2 * rate), 4)
+    most = round(min(room, CP.MODELS[what]["most"] if what != "clip" else top or CM.TAKES_USD_MOST, secs(True) * 1.2 * rate), 4)
     if limit < secs(False): return {}, "late", {}
     if most < secs(False) * rate * 1.1: return {}, "credit", {}                       # not even one try of each
     d = tempfile.mkdtemp(prefix="ft_"); to = os.path.join(WORK, "free_takes", _safe(ep)); os.makedirs(to, exist_ok=True)
@@ -345,7 +349,8 @@ def takes(what, jobs, ep, proof=False, film=None):
         else:
             send, files, keys = _order(what, jobs, ep)
             if not send: return {}
-            got, why, row = _takes_run(what, send, files, keys, ep, f"{ep} {what} {len(mine) + 1}", room, PROOF_MIN * 60.0 if proof else _limit_s() if film is None else _film_limit_s())
+            got, why, row = _takes_run(what, send, files, keys, ep, f"{ep} {what} {len(mine) + 1}", room, PROOF_MIN * 60.0 if proof else _limit_s() if film is None else _film_limit_s(), None if film is None else CM.WHOLE_USD_MOST)
+        if row: _money(used_usd(rows), float(row.get("usd") or 0), ep)
         if not row: log(f"free takes: no machine is asked for {len(jobs)} {WHAT[what]} ({why}): bought as before", "INFO", ep)
         if not proof and film is None: _tell("" if got else why or "crash")
         return got
@@ -528,11 +533,16 @@ def _shelf(order):
     except (OSError, ValueError): return 0
     finally: shutil.rmtree(d, ignore_errors=True)
 
+def _money(was, usd, ep):
+    """What the free credit does not carry is money of this month's budget: it goes into the books like every other buy. was = the month's dollars before this start."""
+    if not S("FREE_MOTION_PAID_ON", bool): return 0.0
+    paid = max(0.0, was + usd - max(was, free_usd()))
+    if paid: cost("rented_machine", "modal", 1, paid, ep, model="open models")
+    return paid
+
 def book(ep, usd, asked=0, used=0):
     """An ask's dollars on the tab, one closed row: so that the month's count and the next film know of them. (A job that comes after the maker's may book what the maker told, when no row of it came home.)"""
-    if S("FREE_MOTION_PAID_ON", bool):
-        was = used_usd(); paid = max(0.0, was + usd - max(was, free_usd()))
-        if paid: cost("rented_machine", "modal", 1, paid, ep, model="open models")      # what the free credit does not carry is money of this month's budget
+    _money(used_usd(), usd, ep)
     store().append(TAB, [{"run": f"{ep} film {iso()} {os.urandom(2).hex()}", "month": month(), "ts": iso(), "ep": ep, "state": "closed", "asked": asked, "used": used, "usd_most": round(usd, 4), "usd": round(usd, 4), "freed_inr": 0, "why": "", "closed": iso()}])
 
 # ------------------------------------------------------------------ his one line

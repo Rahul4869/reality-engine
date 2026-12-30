@@ -49,6 +49,7 @@ KEPT = {
     "LLM_EST_INR": ("s717b2f3d88", "money: the desk sets it, no program moves it"),
     "MACHINE_EST_USD": ("sa98335b308", "money: the desk sets it, no program moves it"),
     "OBS_WATCHLIST": ("scf4a987c97", "ids of channels: the desk"),
+    "PAINT_ALIVE_USD": ("s5f66ffa0d7", "money: the owner types it, no program moves it"),
     "PRICE_KLING_USD": ("s3886f4c51a", "money: the desk sets it, no program moves it"),
     "PRICE_LIVING_USD": ("s3886f4c51a", "money: the desk sets it, no program moves it"),
     "SHORT_SHARE_D": ("s310b86e0b6", "the shares move together (j3_short_formats, stage1_form_d), never one alone"),

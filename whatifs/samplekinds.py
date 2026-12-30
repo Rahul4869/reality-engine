@@ -19,6 +19,7 @@ KINDS = {
     "clip_h3turbo_768_3s": {"bound": 0.15,  "provider": "fal",    "model": "minimax/h3-max-turbo/image-to-video", "max_refs": 0, "start": True,  "voice": False, "ext": "mp4"},
     "clip_h3turbo_768_2s": {"bound": 0.09,  "provider": "fal",    "model": "minimax/h3-max-turbo/image-to-video", "max_refs": 0, "start": True,  "voice": False, "ext": "mp4"},
     "clip_omni_720_3s":    {"bound": 0.25,  "provider": "google", "model": "gemini-omni-1.2-flash",               "max_refs": 5, "start": True,  "voice": False, "ext": "mp4"},
+    "clip_omni_wide_3s":   {"bound": 0.25,  "provider": "google", "model": "gemini-omni-1.2-flash",               "max_refs": 0, "start": True,  "voice": False, "ext": "mp4"},      # a painted film's great moments (paintalive.great)
     "voice_el_v4":         {"bound": 0.04,  "provider": "fal",    "model": "elevenlabs/tts/eleven-v4",            "max_refs": 0, "start": False, "voice": True,  "ext": "wav"},
     "voice_el_turbo":      {"bound": 0.02,  "provider": "fal",    "model": "elevenlabs/tts/eleven-v4-turbo",      "max_refs": 0, "start": False, "voice": True,  "ext": "wav"},
     "voice_google":        {"bound": 0.05,  "provider": "google", "model": "gem_tts",                             "max_refs": 0, "start": False, "voice": True,  "ext": "wav"},      # the Models tab's role: picked live (_voice_model), never typed (K11)
@@ -109,8 +110,10 @@ BODY = {
     # NOT SHOWN on Google's page: that the first image is the first frame when references are also given; that its sound can be switched off
     "clip_omni_720_3s": lambda t, s, r, v, n, m: _gem_body(m, [_img(s)] + [_img(x) for x in r] + [{"type": "text", "text": t}],
                                                      {"type": "video", "aspect_ratio": "9:16", "resolution": "720p", "duration": "3s"}),
+    "clip_omni_wide_3s": lambda t, s, r, v, n, m: _gem_body(m, [_img(s), {"type": "text", "text": t}], {"type": "video", "aspect_ratio": "16:9", "resolution": "720p", "duration": "3s"}),
     "voice_google": lambda t, s, r, v, n, m: _voice_google(t, v, m),
 }
+OMNI = ("clip_omni_720_3s", "clip_omni_wide_3s")
 RATE = {"voice_el_v4": 0.08, "voice_el_turbo": 0.04}      # USD per 1,000 characters (eleven.py:480, the price cells)
 FIXED_USD = {"pic_plain": 0.003, "clip_heygen_768_5s": 0.175, "music_1min": 0.6}      # still_usd(720, 1280); 5 s x 0.035; one started minute
 
@@ -336,7 +339,7 @@ def call(kind, text, start=None, refs=(), voice=None, http=None, seed=None, stab
             raw = _fetch((node or {}).get("url") if isinstance(node, dict) else None, http or requests)
         else:
             raw = _part(j, {"png": "image", "mp4": "video", "wav": "audio"}[k["ext"]])
-            if not raw and kind == "clip_omni_720_3s": raw = _fetch_google(_link(j, "video"), http or requests)
+            if not raw and kind in OMNI: raw = _fetch_google(_link(j, "video"), http or requests)
         if not raw and k["provider"] == "google" and (no := _declines(_says(j))): _SAID.why = no; return _out(kind, "unsettled", "declined: " + no, model=mid)      # it may be billed, but it is no lost answer
         if not raw: return _out(kind, "unsettled", "the answer holds no file that could be fetched", model=mid)
         data = _png(raw) if k["ext"] == "png" else _wav(raw, 48000 if kind == "music_1min" else 24000) if k["ext"] == "wav" else raw

@@ -6,7 +6,7 @@ from whatifs.models import BatchLater
 from whatifs import samplekinds as SK
 
 # The seconds a clip kind is asked for (samplekinds.BODY sends them; tests/test_s1d_sellers.py holds the two together): a clip's Cost_Log units.
-SECONDS = {"clip_heygen_768_5s": 5, "clip_h3max_768_3s": 3, "clip_h3turbo_768_3s": 3, "clip_h3turbo_768_2s": 1.5, "clip_omni_720_3s": 3}
+SECONDS = {"clip_heygen_768_5s": 5, "clip_h3max_768_3s": 3, "clip_h3turbo_768_3s": 3, "clip_h3turbo_768_2s": 1.5, "clip_omni_720_3s": 3, "clip_omni_wide_3s": 3}
 ITEMS = {"png": "image", "mp4": "hero_clip"}      # the Cost_Log items costguard.reconcile reads as a Short's pictures and clips
 FAKE_SIZE = (720, 1280)                           # the offline stand-in of a picture: upright, the size the plain kind is asked for
 
@@ -108,7 +108,7 @@ def _seed(seed):
 def _stand_in(kind, text, path, start, seed):
     """Offline: the picture or the clip a kind would give, drawn by code (media's own stand-ins) - no seller is asked."""
     from whatifs import media as MD
-    w, h = FAKE_SIZE[::-1] if kind in ("pic_google_wide", "pic_google_wide2k", "pic_gpt_wide") else FAKE_SIZE; sd = seed if seed is not None else text
+    w, h = FAKE_SIZE[::-1] if kind in ("pic_google_wide", "pic_google_wide2k", "pic_gpt_wide", "clip_omni_wide_3s") else FAKE_SIZE; sd = seed if seed is not None else text
     if SK.KINDS[kind]["ext"] == "png" and "THE GROUND: " in text:      # loose pieces on their flat ground (storypiece)
         from whatifs import stagefilm as SF
         return SF.fake_drawing(path, w, h, text)
