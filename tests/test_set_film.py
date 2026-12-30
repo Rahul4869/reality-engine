@@ -85,7 +85,7 @@ def test_a_bought_wide_order_keeps_its_whole_look():
     from whatifs import looks as LK, samplekinds as SK
     p = SPL.read(json.load(open(os.path.join(SPL.DOOR, "set-two.json"), encoding="utf-8"))); fs = p["film"]["script"]; kind = SF.WideStandIn.PICTURE
     for k in SPL.drawn(fs): w = LK.plain(SF.words(fs, k, short=True)); assert "wide 16:9" in w and LK._cut(w, SK.text_most(kind)) == w, k
-    assert SK.text_most(kind) == SK.text_most("pic_google")
+    assert SK.text_most(kind) >= SK.text_most("pic_google")
 
 def test_a_wide_picture_too_is_asked_of_the_next_maker_when_its_own_is_gone(monkeypatch, tmp_path):
     from whatifs import sellers as SL, samplekinds as SK

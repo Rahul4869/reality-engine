@@ -248,5 +248,5 @@ def test_a_colour_fault_alone_buys_no_extra_idea_and_fills_the_second_cover(tmp_
     a = {"n": 1, "path": clean, "faults": [], "facts": {}, "idea": {"from_line": 1, "moment": "a", "thing_giant": "gate"}}
     b = {"n": 2, "path": soft, "faults": [("contrast", "the background must be the opposite colour: blue against blue")], "facts": {}, "idea": {"from_line": 4, "moment": "b", "thing_giant": "wave"}}
     assert not LC._two([a, b]) and LC._two([a, b], noted=True)      # the second try is still asked; no fourth idea is bought for it
-    assert not LC._two([a, dict(b, faults=[("corner", "busy")])], noted=True)
+    assert not LC._two([a, dict(b, faults=[("brightness", "dark")])], noted=True)
     assert len(LC.pick([a, b], str(tmp_path / "out"), "F1")) == 2

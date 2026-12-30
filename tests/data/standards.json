@@ -994,6 +994,8 @@
   "PACING_MODE":["s11e60b0eaa"],
   "PAID_DECLARE_ON":["sfddf1df7c3"],
   "PAINTED_ON":["s0ed2d7b5cd"],
+  "PAINT_ALIVE_ON": ["sfddf1df7c3"],
+  "PAINT_ALIVE_USD": ["s7e6471e5a9"],
   "PAINT_CONTACT_ON":["sfddf1df7c3"],
   "PAINT_DEEDS_ON":["sfddf1df7c3"],
   "PAINT_FACES_FILL":["sfddf1df7c3"],

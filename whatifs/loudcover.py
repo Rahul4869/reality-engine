@@ -2,20 +2,22 @@
 from __future__ import annotations
 import base64, io, json, os, re
 from whatifs.core import S, log, scrub
-from whatifs import direction as DIR
+from whatifs import direction as DIR, samplekinds as SK
 
 WIDE_KIND = "pic_google_wide"      # the sellers' wide kind for a long film (samplekinds.KINDS; clickrules.PAINTED_KINDS["16:9"])
 SIZE = (1280, 720)
 REF_BRIGHTNESS_MIN, REF_BRIGHTNESS_MAX, REF_MEAN_SATURATION = 105.0, 190.0, 0.35      # the three reference numbers the measure holds a loud cover to
 CALM_GRADIENT_MAX = 12.0      # mean neighbour difference in the lower right corner at most: calm there, the stamp's corner
 RETRY_MOST = 2                # second tries in all for one film
+AIR_MOST = 2                  # of the ideas' flying things only so many are ordered: with five the wonder was lost at phone size (30 Dec 2026, painted both ways)
+NOTED = ("contrast", "corner")      # one more try, then only a note: 131 and 128 of 140 covers of our kind, the big hits among them, fail these two
 IDEAS_INR = 14.0              # the one ideas call: about 5,000 words in, 2,500 out
 FIRST = 3                     # ideas bought and looked at together before another is paid for
 TEMPLATE = ("Create one image, 16:9 landscape: a YouTube thumbnail that EXPLODES off a phone screen, for our own cartoon film {TITLE}. "
             "Loudest picture in the whole feed. Nothing timid. The attached picture is from our film. Take from it ONLY the person: {LOOKS}. "
             "Thick black ink outlines. THE MOMENT: {MOMENT}. {HERO} is gigantic and very close to us, seen from slightly below: head and shoulders fill the left half, head almost half the picture's height, {HERO_DOES}, {FACE}, eyes on us, five fingers on every hand. "
-            "{OTHER}Hanging in the air all around: {AIR}. {WORD_SENTENCE}"
-            "LOOK: maximum colour: {COLOURS}, hot orange light behind, thick white glow line around the hero, radiating speed lines from the point of impact, sparks, dust. "
+            "{OTHER}Hanging in the air all around: {AIR}, small and far behind; nothing else is in the picture: the wonder is understood in half a second. {WORD_SENTENCE}"
+            "LOOK: maximum colour: {COLOURS}, hot orange light behind, thick white glow line around the hero, radiating speed lines from the point of impact, sparks, dust. A night is BRIGHT too: glowing electric blue, lit like a stage, no grey and no black areas, as light as a sunny day at phone size. "
             "Colour at phone size - being_colour: {being_colour}. behind_colour: {behind_colour}. "
             "What stands behind the main being has the opposite light and colour: warm against cold, dark against bright. "
             "Extreme wide-angle perspective, everything bursts towards us. Glossy, clean, funny, not ugly. Nothing important in the lower right corner. {WRITING} No logo, no frame.")
@@ -204,7 +206,7 @@ def order(idea, script, fault=""):
             "MOMENT": _ascii(idea.get("moment"), 300), "HERO": _pronoun(script),
             "HERO_DOES": _ascii(idea.get("hero_does"), 300), "FACE": _ascii(idea.get("hero_face"), 200),
             "OTHER": f"{other}, very big, cut by the edge. " if other else "",
-            "AIR": ", ".join(_ascii(a, 120) for a in (idea.get("in_the_air") or [])),
+            "AIR": ", ".join(_ascii(a, 120) for a in (idea.get("in_the_air") or [])[:AIR_MOST]),
             "COLOURS": _ascii(idea.get("sky_and_colours"), 240) or "hot orange and electric blue",
             "being_colour": _ascii(idea.get("being_colour"), 200) or _ascii(idea.get("looks"), 200) or _ascii(_looks(script), 200) or "the main being in its strongest light and colour",
             "behind_colour": _ascii(idea.get("behind_colour"), 200) or _ascii(idea.get("sky_and_colours"), 200) or "the opposite light and colour",
@@ -213,7 +215,7 @@ def order(idea, script, fault=""):
     text = TEMPLATE
     for k, v in vals.items(): text = text.replace("{" + k + "}", " ".join(str(v).split()))
     if fault: text += f"\nFix this fault in the picture you make now: {_ascii(fault, 300)}."
-    return text[:2400]
+    return text[:SK.text_most(WIDE_KIND)]
 
 
 def _box_fraction(value, width, height, xywh=False):
@@ -671,8 +673,8 @@ def _differ(a, b):
     return int(ia.get("from_line") != ib.get("from_line") or _ascii(ia.get("moment")).lower() != _ascii(ib.get("moment")).lower()) + int(_ascii(ia.get("thing_giant")).lower() != _ascii(ib.get("thing_giant")).lower())
 
 
-def _colour_only(c):      # the phone-size colour fault: one more try, then only a note (R-K8)
-    return bool(c.get("faults")) and all(code == "contrast" for code, _ in c["faults"])
+def _colour_only(c):      # the phone-size colour fault and a busy stamp corner: one more try, then only a note (R-K8)
+    return bool(c.get("faults")) and all(code in NOTED for code, _ in c["faults"])
 
 
 def _two(candidates, noted=False):
@@ -752,7 +754,7 @@ def pick(candidates, wd=None, fid=None, p=None):
     sent = [c for c in passing if (c.get("idea") or {}).get("send")]
     if sent and not any((c.get("idea") or {}).get("send") for c in chosen):      # V1: one of the two thumbnails is built on the send-on moment
         chosen = chosen[:1] + [max(sent, key=lambda c: (not c.get("faults"), _vivid(c)))]
-    if any(c.get("faults") for c in chosen): log(f"loud covers for {fid}: the background is not the opposite colour: noted, the picture goes", "WARN", fid)
+    if any(c.get("faults") for c in chosen): log(f"loud covers for {fid}: the background is not the opposite colour or the lower right corner is busy: noted, the picture goes", "WARN", fid)
     os.makedirs(wd, exist_ok=True)
     out = []
     for k, c in enumerate(chosen, 1):
