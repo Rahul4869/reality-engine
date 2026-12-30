@@ -14,12 +14,12 @@ NOTED = ("contrast", "corner")      # one more try, then only a note: 131 and 12
 IDEAS_INR = 14.0              # the one ideas call: about 5,000 words in, 2,500 out
 FIRST = 3                     # ideas bought and looked at together before another is paid for
 TEMPLATE = ("Create one image, 16:9 landscape: a YouTube thumbnail that EXPLODES off a phone screen, for our own cartoon film {TITLE}. "
-            "Loudest picture in the whole feed. Nothing timid. The attached picture is from our film. Take from it ONLY the person: {LOOKS}. "
+            "Loudest picture in the whole feed. Nothing timid. Attached: our film. Take from it ONLY the person: {LOOKS}. "
             "Thick black ink outlines. THE MOMENT: {MOMENT}. {HERO} is gigantic and very close to us, seen from slightly below: head and shoulders fill the left half, head almost half the picture's height, {HERO_DOES}, {FACE}, eyes on us, five fingers on every hand. "
-            "{OTHER}Hanging in the air all around: {AIR}, small and far behind; nothing else is in the picture: the wonder is understood in half a second. {WORD_SENTENCE}"
-            "LOOK: maximum colour: {COLOURS}, hot orange light behind, thick white glow line around the hero, radiating speed lines from the point of impact, sparks, dust. A night is BRIGHT too: glowing electric blue, lit like a stage, no grey and no black areas, as light as a sunny day at phone size. "
-            "Colour at phone size - being_colour: {being_colour}. behind_colour: {behind_colour}. "
-            "What stands behind the main being has the opposite light and colour: warm against cold, dark against bright. "
+            "{OTHER}Hanging in the air all around: {AIR}, small and far behind; nothing else: the wonder is understood in half a second. {WORD_SENTENCE}"
+            "LOOK: maximum colour: {COLOURS}, hot orange light behind, thick white glow line around the hero, radiating speed lines from the point of impact, sparks, dust. A night is BRIGHT too: electric blue, lit like a stage, no grey, no black areas. "
+            "being_colour: {being_colour}. behind_colour: {behind_colour}. "
+            "Behind it stands the opposite light and colour: warm against cold, dark against bright. "
             "Extreme wide-angle perspective, everything bursts towards us. Glossy, clean, funny, not ugly. Nothing important in the lower right corner. {WRITING} No logo, no frame.")
 IDEAS_SYSTEM = "You invent loud YouTube thumbnails for our own cartoon film. The deed is seen before any word is read. Answer with JSON only."
 FEELING = ("FIRST, BEFORE ANY IDEA, ask yourself about THIS film: a tired stranger flicks past; what does he secretly long for, envy, dread or burn to know that this film touches? "
