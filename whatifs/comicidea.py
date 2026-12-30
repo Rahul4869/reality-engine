@@ -232,6 +232,7 @@ _START_OLD = "What If You "
 IDEA_ROLE, IDEA_TOKENS = "story_writer", 4000
 RETITLE_TOKENS = 700
 JUDGE_ROLE, JUDGE_TOKENS = "gem_pro", 4500
+JUDGE_LEAST = 2000              # the shortest answer the judge is asked for, and what is kept for him: where prices rose, the round's money holds a shorter answer and never no ideas at all
 _ASKED_OLD = ("friend", "loses", "see", "stakes", "rule", "catch")      # the judge's questions while WORLDS_ON is FALSE; every one yes = the idea stands
 _ASKED_NEW = ("friend", "loses", "see", "stakes", "wants", "sense", "asks")      # the seven questions of a world; power, limit and only_you are asked rule and catch besides
 CORE = ("rule", "catch", "stakes")      # what every idea must say while WORLDS_ON is FALSE; it goes to the writer as the idea's "pitch"
@@ -513,6 +514,12 @@ def _field_lines(got, views=None, market=None):
     return out
 
 
+def _judge_room(ask, prompt, system):
+    """How long the judge's answer may be: the longest one the round's money still holds, never under JUDGE_LEAST; the stop itself is the Purse's."""
+    if not hasattr(ask, "fits"): return JUDGE_TOKENS
+    return next((n for n in (JUDGE_TOKENS, 3000) if ask.fits(JUDGE_ROLE, prompt, system, n)[2]), JUDGE_LEAST)
+
+
 def judge(got, ask, episode=None, views=None, market=None):
     """The ideas that stand, best first: the judge (JUDGE_ROLE, by comicwrite's door) says yes to every question of ASKED; a no on friend sends the idea back before anything is written (it is never filed).
     27 Dec 2026: while POWER_LAW_ON the judge is also told the field evidence for the same promise in other words where it is known (views/market above); no evidence, no line."""
@@ -527,7 +534,7 @@ def judge(got, ask, episode=None, views=None, market=None):
     from whatifs import models as M
     d, one = None, bool(KIND.one())
     for again in range(2 if one else 1):      # a reply nobody can read throws no idea away: asked once more where the round's money holds it, else the maker's word stands
-        try: d = CW._json(ask(JUDGE_ROLE, prompt, system=_judge_system(), max_tokens=JUDGE_TOKENS, episode=episode, step="judge")); d = {"ideas": d} if one and isinstance(d, list) else d
+        try: d = CW._json(ask(JUDGE_ROLE, prompt, system=_judge_system(), max_tokens=_judge_room(ask, prompt, _judge_system()), episode=episode, step="judge")); d = {"ideas": d} if one and isinstance(d, list) else d
         except ValueError: d = None
         except (Held, M.Truncated):
             if not one or not again and isinstance(sys.exc_info()[1], Held): raise
@@ -680,7 +687,7 @@ def _room():
     """What the ideas' two calls are counted at, kept while the wishes are asked."""
     from whatifs import comicwrite as CW
     size = (SIZE + 800 if W.on() else SIZE) + DIR.tokens()      # while the worlds are on, the ideas' call carries the cards of the hungry worlds besides; V1: each call carries the direction
-    return CW.price(IDEA_ROLE, (size, IDEA_TOKENS)) + CW.price(JUDGE_ROLE, (size, JUDGE_TOKENS))
+    return CW.price(IDEA_ROLE, (size, IDEA_TOKENS)) + CW.price(JUDGE_ROLE, (size, JUDGE_LEAST))
 
 
 def _today(now):
@@ -708,7 +715,7 @@ def _round(longs, now, purse, views):
     if not need: return wishes, []
     ws = round_wishes(wishes + [d for _r, d in newest(WISH)], now)
     try:
-        purse.keep = CW.price(JUDGE_ROLE, (SIZE, JUDGE_TOKENS)); stand, _out = make(ws, purse, theirs=titles)
+        purse.keep = CW.price(JUDGE_ROLE, (SIZE, JUDGE_LEAST)); stand, _out = make(ws, purse, theirs=titles)
         purse.keep = 0.0; stand = judge(stand, purse, market=longs)      # 27 Dec 2026: the judge is told what the field already read this round shows for the same promise; no search of its own
     except Held as e: log(f"comic ideas: no ideas this round ({e})"); return wishes, []
     kept = untaken(stand, views)
