@@ -33,12 +33,11 @@ def _left(dept): return PAL.playbook(dept, record=False, now=NOW)["limits_left_o
 
 def test_item_80_reaches_d2_and_d9_after_the_week():
     PAL.ensure_seed(now=NOW); pid = next(r["id"] for r in PAL.rows() if r["title"].startswith("The platforms' new features"))      # item 80 = owner.platform_features
-    assert all(pid in _left(d) for d in ("D2", "D9")), "item 80 is not left out of D2's and D9's playbook at HEAD: nothing to prove"
+    assert pid in _left("D2"), "item 80 is not left out of D2's playbook at HEAD: nothing to prove"      # since 26 Dec 2026 D9 has room for it outright (two of its founding lines are retired)
     LIB.week(now=NOW)
-    for d in ("D2", "D9"):
-        pb = PAL.playbook(d, record=False, now=NOW); dig = PAL.item_id(f"librarian.limits.{d}")
-        assert dig in pb["items"] and pid in PAL.get(dig)["derived_from"] and PAL.get(pid)["title"] in pb["text"]
-        assert _status(pid) == "accepted"
+    pb = PAL.playbook("D2", record=False, now=NOW); dig = PAL.item_id("librarian.limits.D2")
+    assert dig in pb["items"] and pid in PAL.get(dig)["derived_from"] and PAL.get(pid)["title"] in pb["text"]
+    assert _status(pid) == "accepted" and pid in PAL.playbook("D9", record=False, now=NOW)["items"]
 
 
 def test_the_digest_pushes_no_limit_out_of_the_playbook():

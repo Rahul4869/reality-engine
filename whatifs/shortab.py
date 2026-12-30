@@ -51,6 +51,7 @@ TITLE_Y = 0.03                   # LOOK G19 (the desk, 13 Dec 2026): when the to
 TITLE_FS = 0.042                 # ... at this size (a share of the height, as TOP_FS), the top line's face and colours (its words: kept_line) ...
 TITLE_MIN_FS = 0.034             # ... set smaller to hold its one line down to this, never under it; above the labels' highest ink or not kept (header)
 HEAD_TOP = 0.018                 # G19 (the desk's ruling 18:32): with the name mark in the Short, two tiers - the mark's ink from here, the kept line under it; no ink above it
+MARK_TOP = 0.026                 # the mark alone, over a tall label: its ink never above this share of the height
 MARK_INK_MIN = 0.014             # ... to fit, the mark's size steps down first, its ink (letters and outline) never under this share of the height ...
 TIER_GAP = (0.008, 0.004)        # ... then the gap between the two tiers, from the first share down to the second; then the kept line's size (to TITLE_MIN_FS)
 _TYPE = {}                       # JOIN5: the measurement, once per run for a font, a fonts folder and a frame height
@@ -619,6 +620,8 @@ def caption_groups(units, n, fits=None, times=False):
             end = float(gs[j + 1][0]["s"]) if j + 1 < len(gs) else float(g[-1]["e"]) + 0.12
             out.append((float(g[0]["s"]), max(float(g[0]["s"]) + 0.08, end), " ".join(_clean(x["w"]).upper() for x in g))
                        + ((tuple(float(x["s"]) for x in g),) if times else ()))      # THE ONE PR E3: times=True adds each word's start (ass lights the spoken word)
+    for i, (a, b) in enumerate(zip(out, out[1:])):      # RULES 59: one caption at a time. The last words of a line stayed .12 s, the next line had begun: two captions stood over each other and the new one jumped
+        if a[0] < b[0] < a[1]: out[i] = (a[0], b[0]) + tuple(a[2:])
     return out
 
 
@@ -976,7 +979,9 @@ def ass(tl, path, pl, W, H):
         else: kp_ty = {"title_none": "nothing to keep at its least size" if not kl else "no room above the labels at the least sizes"}
     if spans:
         if hd and hd[1]: ms, mk_y, end_m, blk_m = hd[1][0], hd[1][2] + max(2, hd[1][0] // 16), hd[1][3], [(hd[1][1], name)]      # G19: the header's upper tier
-        else: mk_y = ink(H * 0.035, TOP_FS); blk_m, end_m = _block([name], ms, mk_y, H, m)
+        else:
+            mk_y = ink(H * 0.035, TOP_FS); blk_m, end_m = _block([name], ms, mk_y, H, m); over = end_m - (ink(H * 0.07, LABEL_FS) - edge(lab) - PITCH_GAP * H)
+            if over > 0: mk_y = max(MARK_TOP * H, mk_y - math.ceil(over)); blk_m, end_m = _block([name], ms, mk_y, H, m)      # a font with tall capitals (the film's own): the mark stands that much higher
         if end_m <= ink(H * 0.07, LABEL_FS) - edge(lab) - PITCH_GAP * H:      # its lowest ink above the labels' highest (their edge) by the gap between two blocks
             al = "&H%02X&" % int(round(255 * (1.0 - max(0.0, min(1.0, S("SHORT_NAME_MARK_OPACITY", float))))))
             for a, e in spans: ev.append(f"Dialogue: 0,{_ts(a)},{_ts(e)},Mark,,0,0,0,,{{\\an8\\pos({x},{blk_m[0][0]})\\alpha{al}\\fad({MARK_FADE_MS},{MARK_FADE_MS})}}{name}")
@@ -1079,9 +1084,11 @@ def music_bed(total, cuts, seed, path, sr=48000, sounds=None, keep=None):
     sf.write(path, np.stack([bed, bed], 1).astype(np.float32), sr); return path, "music"
 
 
-def mix(bed, voice, out, under_db=None, clips=None, sounds=None):
+def mix(bed, voice, out, under_db=None, clips=None, sounds=None, spans=None, extra_db=0.0, hits=None, cuts=None):
     """The voice over the bed: the bed set `under_db` (SHORT_BED_UNDER_DB) under the voice's speaking level and held there (no pumping), the
-    voice placed at 0.0 as the voice job made it; the sum scaled down only if it would clip; its stems written beside it (stem_paths). Returns `out`."""
+    voice placed at 0.0 as the voice job made it; with `spans` (the spoken clock) everything but the voice is also ducked under the voice
+    to VOICE_OVER_DB in the voice band while anybody speaks (whatifs/voiceheard.py); the sum scaled down only if it would clip; its stems
+    written beside it (stem_paths), ducked alike. Returns `out`."""
     import soundfile as sf
     x, r = sf.read(bed, dtype="float64")
     if x.ndim > 1: x = x.mean(1)
@@ -1094,6 +1101,14 @@ def mix(bed, voice, out, under_db=None, clips=None, sounds=None):
     if clips:                                                   # TOOLS S1: each clip's own sound, under the voice and ducked under its words (clipsound.layer)
         from whatifs import clipsound as CS
         cl = CS.layer(len(y), r, clips, v[:len(y)], gain=hush(len(y), sounds, r)); y += cl      # ... and hushed with the music before each hit (the moment stays the moment)
+    if spans:                                                 # everything else together at least VOICE_OVER_DB under the voice while anybody speaks
+        from whatifs import voiceheard as VH
+        hits = hits or [float(h["at"]) for h in (sounds or {}).get("hits") or [] if isinstance(h, dict) and "at" in h] if isinstance(sounds, dict) else hits
+        vv = np.pad(v, (0, max(0, len(y) - len(v))))[:len(y)]
+        g, _rep = VH.gain_for(vv, (bd + (cl if cl is not None else 0.0))[:len(y)], r, VH.spans_of(spans), extra_db, hits, keep=cuts)
+        if len(g) and float(g.min()) <= 0.994:
+            bd = bd * np.pad(g, (0, max(0, len(bd) - len(g))))[:len(bd)]; y = bd.copy(); y[:e] += v[:e]
+            if cl is not None: cl = cl * np.pad(g, (0, max(0, len(cl) - len(g))))[:len(cl)]; y += cl
     pk = float(np.max(np.abs(y))) + 1e-9; k = 0.89 / pk if pk > 0.89 else 1.0
     if pk > 0.89: y *= 0.89 / pk
     sf.write(out, np.stack([y, y], 1).astype(np.float32), r)
@@ -1194,6 +1209,42 @@ def under_peak(path, snd, total, keep=()):
         log(f"the finished Short's true peak was not brought under {want:g} dB ({str(e)[:160]}): the file stays as it was", "WARN")
         if os.path.exists(tmp): os.remove(tmp)
     return pk
+
+LEVEL_ROOM = 1.0        # RULES 7: a finished film stands at SHORT_LUFS, this many LU either side
+LEVEL_TRIES = 4
+
+def level(path, keep=()):
+    """29 Dec 2026 (RULES 7): a finished film leaves at SHORT_LUFS (-14), plus or minus LEVEL_ROOM, its true peak at SHORT_TRUE_PEAK_DB or under, measured on the FILE that goes up.
+    master() has one gain, which stops at the peak, and the encoder moves both: a mix with sharp peaks came out far under. A file outside the band has its sound alone encoded again,
+    each try from the file as it was: gain, then a limiter at four times the rate; the picture is copied. At most LEVEL_TRIES. Never a hold: not reached, the best try stays and a WARN
+    says so. keep = the output words of the file's maker. Returns the loudness the file came to (None = not read). Never raises."""
+    from whatifs.core import log
+    lu, tries = None, []
+    try:
+        want, top = S("SHORT_LUFS", float), S("SHORT_TRUE_PEAK_DB", float)
+        if want >= 0: return None
+        def off(l, p): return max(0.0, abs(l - want) - LEVEL_ROOM) + 3.0 * max(0.0, (top if p is None else p) - top - 0.04)
+        lu, pk = loudness(path)
+        if lu is None or lu < -60 or not off(lu, pk): return lu      # unread, or nothing to be heard in it, or right already: not touched
+        stem, ext = os.path.splitext(str(path)); best = (off(lu, pk), lu, None); gain, lim = want - lu, top - 0.5
+        for k in range(LEVEL_TRIES):
+            tmp = f"{stem}_level{k}{ext}"; tries.append(tmp)
+            subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(path), "-map", "0:v?", "-map", "0:a", "-c:v", "copy", "-af",
+                            f"volume={gain:.2f}dB,aresample=192000,alimiter=limit={10 ** (max(-24.0, min(0.0, lim)) / 20.0):.4f}:attack=5:release=50:level=disabled,aresample=48000",
+                            "-c:a", "aac", "-b:a", "192k", *keep, tmp], check=True, timeout=1800)
+            got, peak = loudness(tmp)
+            if got is None: break
+            if off(got, peak) < best[0]: best = (off(got, peak), got, tmp)
+            if not off(got, peak): break
+            gain += want - got; lim -= max(0.0, (top if peak is None else peak) - top) + (0.1 if peak is not None and peak > top else 0.0)
+        if best[2]: os.replace(best[2], path); lu = best[1]
+        if best[0]: log(f"the finished film is {lu:g} LUFS loud, not {want:g} plus or minus {LEVEL_ROOM:g}: it goes on as it is", "WARN")
+    except Exception as e:
+        log(f"the finished film's loudness was not set right ({str(e)[:160]}): the file stays as it was", "WARN")
+    finally:
+        for t in tries:
+            if os.path.exists(t): os.remove(t)
+    return lu
 
 
 # ------------------------------------------------------------------ the checks that read the MADE file

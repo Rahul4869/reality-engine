@@ -36,12 +36,11 @@ def test_a_repair_that_turned_main_red_is_taken_back_and_he_reads_one_line(hub):
     n = len(hub.made); hub.checks["c1"] = "failure"; TB.look(NOW); assert len(hub.made) == n and len(told()) == 1       # once for one repair
 
 
-@pytest.mark.parametrize("case", ["green", "running", "red before", "not a repair", "old", "a later red tick only"])
+@pytest.mark.parametrize("case", ["green", "running", "red before", "old", "a later red tick only"])      # 28 Dec 2026: "not a repair" is taken back too (a person's merge waits for his Merge) - tests/test_twodoors_28dec.py
 def test_nothing_is_taken_back_otherwise(hub, case):
     if case in ("green", "a later red tick only"): hub.checks["c1"] = "success"
     if case == "running": hub.checks.pop("c1")
     if case == "red before": hub.checks["c0"] = "failure"
-    if case == "not a repair": hub.log[0] = ("c1", "c0", "His own change (#12)", hub.log[0][3])
     if case == "old": hub.log[0] = hub.log[0][:3] + ("2027-01-03T11:20:00Z",)
     TB.look(NOW); assert not hub.made and not told()
 

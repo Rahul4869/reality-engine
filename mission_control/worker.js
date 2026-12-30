@@ -10,6 +10,7 @@
  *                                            (any signed-out API call answers 401 {setup:true} while no PIN exists, so the page asks for it twice)
  *                                            20 misses from all addresses together lock every address for 15 minutes; the login cookie
  *                                            is bound to the PIN hash: deleting KV key "pin_hash" ends every session, the next login sets a new PIN
+ *        POST /app/<APP_PATH>/api/pin       {next}  a new PIN, only within 5 minutes of typing the old one; every session ends with it, this one too
  *        GET  /app/<APP_PATH>/api/snapshot  the latest snapshot JSON (KV key "snapshot")
  *        GET  /app/<APP_PATH>/api/thumb/<episode>/<A|B|C>   a thumbnail preview (KV key "thumb:<episode>:<key>"; a long video's EP id, a draft, a Short's SH or BRK id)
  *        POST /app/<APP_PATH>/api/action    {verb}  encrypted and forwarded to GitHub as repository_dispatch "dash_action"
@@ -239,6 +240,7 @@ async function app(req, env, url, root) {
     const enrolled = !!pinStored;                                 // fix 2026-11-07: tell the page to run the two-entry PIN setup
     return json(enrolled ? { error: "Signed out" } : { error: "Create your PIN", setup: true }, 401);
   }
+  if (rel === "/api/pin" && req.method === "POST") return newPin(req, env, root);
   if (rel === "/api/snapshot" && req.method === "GET") {
     const snap = await env.RE_KV.get("snapshot");
     return snap ? new Response(snap, { headers: { ...secHeaders, "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } })
@@ -293,6 +295,17 @@ async function login(req, env, root) {
   await env.RE_KV.delete(failKey);                               // a right PIN clears its own address only, never the count of every address
   const token = await signSession(env.SESSION_KEY, 30, await sessionK(env.SESSION_KEY, stored));
   return json({ ok: true }, 200, { "set-cookie": `re_s=${token}; Path=${root}; HttpOnly; Secure; SameSite=Strict; Max-Age=2592000` });
+}
+
+const FRESH_MS = 5 * 60e3;
+async function newPin(req, env, root) {      // the cookie is signed for 30 days, so its end says when the PIN was typed: a phone that is only still signed in cannot set one
+  let body; try { body = await req.json(); } catch (e) { return json({ error: "Bad request" }, 400); }
+  const next = String(body?.next || "").replace(/\D/g, "");
+  if (next.length !== 6) return json({ error: "The PIN has 6 digits." }, 400);
+  const signed = JSON.parse(td.decode(fromB64(cookieToken(req, "re_s").split(".")[0])));      // the session gate has verified it
+  if (!(signed.exp > Date.now() + 30 * 86400e3 - FRESH_MS)) return json({ error: "Type your old PIN again." }, 403);
+  await env.RE_KV.put("pin_hash", await pinHash(next));       // every token is bound to the hash in force (sessionK): all of them end here
+  return json({ ok: true }, 200, { "set-cookie": `re_s=; Path=${root}; HttpOnly; Secure; SameSite=Strict; Max-Age=0` });
 }
 
 /* ---------------------------------------------------------------- router */
