@@ -15,7 +15,7 @@ While the v12 "Organisation" build is running, progress and open issues are in `
 ## Hard rules (never break, never "temporarily")
 1. **Hard enforcement or it does not exist.** Every rule has code that executes it AND a check or test that fails when it is not executed.
    Prove both ways: the test passes when satisfied and fails when violated. No documentation-only features.
-2. **Money: Rs 5,000 a month TOTAL**, everything included (retries, failures, repairs, research). Every new paid call is logged with `core.cost`,
+2. **Money.** The ceiling stands in the Sheet, cell `BUDGET_CEILING_INR` (AI and services in a month), everything included (retries, failures, repairs, research). Every new paid call is logged with `core.cost`,
    gets its LINE in the one cost model (`costguard.lines`: the count, the price cell, the Cost_Log item and the paid calls it stands for - every
    estimate reads that table), asks `governor.extras_allowed()` if it is an extra, and is shown in a cost table in the pull request.
 3. **Breakout first, money second, savings never the goal.** Never weaken or switch off a quality check to make something pass.

@@ -769,3 +769,18 @@ def test_a_quiet_tick_asks_nothing_for_the_lost_page_check(setting, monkeypatch)
     st.hold(["Episodes", "Settings"], 60); n = len(asked); core.S("TAB_LOST_SEEN")
     n = len(asked)
     assert CTK.auto_restore(now=T0 + dt.timedelta(hours=1), st=st, quick=True)["restored"] == [] and asked[n:] == [], asked[n:]
+
+
+def test_the_free_rehearsal_starts_on_an_empty_sheet(monkeypatch):
+    """The rehearsal (checks.yml, fake mode) builds its own Sheet: the guard of a lost Settings page took the empty one for a lost one and stopped it (28 Dec 2026). Every other job still meets the guard."""
+    import sys as _s, types, pytest
+    from whatifs import caretaker as CTK, cli, core
+    ran = []
+    monkeypatch.setitem(_s.modules, "tools.rehearsal", types.SimpleNamespace(run=lambda *a, **k: ran.append(1)))
+    def lost(*a, **k): raise RuntimeError("lost")
+    monkeypatch.setattr(CTK, "guard_settings", lost); monkeypatch.setattr(core, "FAKE", True)
+    monkeypatch.setattr(_s, "argv", ["cli", "rehearsal"]); cli.main(); assert ran == [1]
+    monkeypatch.setattr(_s, "argv", ["cli", "tick"])
+    with pytest.raises(RuntimeError, match="lost"): cli.main()
+    monkeypatch.setattr(core, "FAKE", False); monkeypatch.setattr(_s, "argv", ["cli", "rehearsal"])
+    with pytest.raises(RuntimeError, match="lost"): cli.main()

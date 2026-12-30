@@ -9,6 +9,10 @@ from whatifs import core, models as M, storyrun as RUN
 from whatifs.core import cost_mark
 from tests import duet_outage_kit as K
 
+
+@pytest.fixture(autouse=True)
+def _asked_again(setting): setting("REPEAT_JUDGES_ON", "TRUE")      # V1 (29 Dec 2026): the stills and the marks are silent beside the one viewer; these tests are of the three looks side by side
+
 EP = "SHSIDE1"
 SAY = "A dragon eats the moon."
 ST = {"title": "The dragon who ate the moon", "topic_words": ["dragon"], "beats": [{"lines": [{"say": SAY, "shot": 1}]}]}

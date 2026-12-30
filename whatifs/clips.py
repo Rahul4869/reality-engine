@@ -275,7 +275,7 @@ def review(now=None):
     if not p: log("clip market: no model in the table can be the hero - the model in use stays", "WARN"); return dict(out, pick=None)
     out.update(pick=p["row"]["id"], fits=p["fits"], why=p["why"])
     five = usd(p["row"], SCENE_S)
-    if p["row"]["id"] != cur and not STW.won_paid_test(cur, rows): STW.switch("hero", {"id": p["row"]["id"], "usd": five}, "picked by value: " + p["why"], tier="week")
+    if p["row"]["id"] != cur and (not STW.won_paid_test(cur, rows) or issues(row(cur, rows))): STW.switch("hero", {"id": p["row"]["id"], "usd": five}, "picked by value: " + p["why"], tier="week")
     elif p["row"]["id"] == cur and abs(S("PRICE_KLING_USD", float) - five) > 1e-9: set_setting("PRICE_KLING_USD", str(five))
     elif p["row"]["id"] != cur:                                    # CR-PKMS SF8: a paid test's winner holds its seat - its own price stays honest and the hold is said
         cr = row(cur, rows); cu = usd(cr, SCENE_S) if cr else None

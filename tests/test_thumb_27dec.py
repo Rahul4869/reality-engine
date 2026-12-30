@@ -5,6 +5,7 @@ new blind. A story Short's judge names thumb lines for the rewrite that exists. 
 import json
 import re
 import pytest
+from whatifs import direction as DIR
 from whatifs import comicwrite as CW, core
 from tests.test_comicwrite import good
 
@@ -108,7 +109,7 @@ def test_both_orders_reach_the_readers_with_the_new_fields(tmp_path, setting):
     both = reader(W, blast=[(i, "awe") for i in range(0, len(lines), 2)])
     for spine, want in ((None, CW.READER), ({"power": True}, CW.READER_POWER)):
         ask = Ask(readers=[both, both]); CW.readers_step(lines, purse("THP"), ask, CW.Book("THP" + str(spine), str(tmp_path / str(spine))), [], {}, spine)
-        assert ask.step("readers") and all(c[2] == want and '"thumb"' in c[2] for c in ask.step("readers"))
+        assert ask.step("readers") and all(c[2] == DIR.head(want) and '"thumb"' in c[2] for c in ask.step("readers"))      # RULES 15 (V1): the one direction heads every ask
 
 
 # ------------------------------------------------------------------ 2a. dead stretches, by code from the clock
@@ -306,7 +307,7 @@ def test_false_is_as_today_in_the_orders_the_windows_and_the_money(tmp_path, set
     ask = Ask(readers=[both, both]); notes, found = [], {}
     _out, bored, _w = CW.readers_step(lines, purse("THX"), ask, CW.Book("THX", str(tmp_path / "x")), notes, found)
     assert bored == [] and not any("thumb moved" in n or "without anything that hits" in n for n in notes), notes
-    assert all(c[2] == CW.READER_OFF and '"thumb"' not in c[2] and '"blast"' not in c[2] for c in ask.step("readers"))
+    assert all(c[2] == DIR.head(CW.READER_OFF) and '"thumb"' not in CW.READER_OFF and '"blast"' not in CW.READER_OFF for c in ask.step("readers"))      # RULES 15 (V1)
     bored_ask = Ask(bored=mend_same)
     CW.bored_step(lines, [0], [], purse("THX"), bored_ask, CW.Book("THXY", str(tmp_path / "y")), [], {})
     assert "never filled" not in bored_ask.step("bored")[0][2]

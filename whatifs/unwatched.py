@@ -110,8 +110,8 @@ def check_spend(cmd, now=None):
             log(f"the Sheet had lost {len(gone)} cost row(s) of this month (a restored backup): Rs {sum(v[4] for v in gone.values()):,.0f} is counted again", "WARN", public="the Sheet had lost cost rows of this month: they are counted again")
         less = sum(v[4] - have[k][4] for k, v in rows.items() if k in have and v[4] - have[k][4] > SAME_INR); cell = f"{mk}|{less:.2f}" if less else ""
         if str(S("SPEND_LOWERED") or "") != cell: set_setting("SPEND_LOWERED", cell)
-        if less: _say_once(f"In your Sheet, tab Cost_Log, this month's costs were made smaller by Rs {less:,.0f}. Your figures stay as you typed them; the monthly stop still goes by the larger sum, because that is what was paid.",
-                           f"spend_lowered|{cell}", "the stop goes by the larger sum")
+        if less: _say_once(f"In your Google Sheet (Cost_Log), readable costs for this month were made smaller by Rs {less:,.0f}. Any deleted or unreadable rows are restored automatically; lowered readable numbers are left as you typed them, and the monthly limit still uses the larger amount that was actually paid.",
+                           f"spend_lowered|{now:%G-W%V}", "the monthly limit uses the larger amount")
     except Exception as e: log(f"the month's cost rows were not compared with the ones kept outside the Sheet: {scrub(e)[:160]}", "WARN")
 
 
@@ -187,7 +187,7 @@ def paper_claude_inr():
         from whatifs import costguard as CG
         return float(sum(x["usual_inr"] for x in CG.paid_steps("long") if x["key"].startswith("writing_") and x.get("claude")))
     except Exception:
-        return float(sum(CW.inr(v) for k, v in CW.STEP_INR.items() if CW.answers(CW.ROLE[k][0])[0] == "c"))
+        return float(sum(CW.inr(CW.usual(k)) for k in CW.STEP_INR if CW.answers(CW.ROLE[k][0])[0] == "c"))
 
 def month_need_usd():
     """What a month asks of Claude: the long films planned times their writing, each planned Short's own Claude lines of the one cost model (a redrawn scene has none), and one repair. In whole five dollars."""
