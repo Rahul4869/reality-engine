@@ -91,7 +91,7 @@ def test_a_room_that_grows_too_tight_takes_from_the_plan_the_writer_is_told_and_
 
 def test_every_cost_line_of_a_story_film_is_kept_back_somewhere_so_the_writers_number_is_true(setting):
     from whatifs import governor as G
-    _ships(setting); [setting(k, "TRUE") for k in ("SHORT_ANSWERS_ON", "STORY_FRAMES_ON")]
+    _ships(setting); [setting(k, "TRUE") for k in ("SHORT_ANSWERS_ON", "STORY_FRAMES_ON", "REPEAT_JUDGES_ON")]      # RULES 15 (V1): two of these lines are asked only with the repeating judges
     keys = {x["key"] for x in RUN.lines([]) if x["stage"] != "visuals"}; assert {"writing", "voice", "answers", "four_frames", "ugly_film", "film_marks"} <= keys      # what is bought from a maker is asked for by itself (storyrun._run)
     lost = keys - set(RUN.BEFORE) - set(G.TRIAL_AFTER); assert not lost, f"{sorted(lost)}: a new cost line belongs into storyrun.BEFORE (paid before the film is whole) or governor.TRIAL_AFTER (paid after it)"
     assert not set(RUN.BEFORE) & set(G.TRIAL_AFTER)

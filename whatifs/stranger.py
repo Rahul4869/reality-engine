@@ -10,6 +10,7 @@
 from __future__ import annotations
 import json, os, subprocess, time
 from whatifs.core import S, log, quiet, store, FAKE, scrub
+from whatifs import direction as DIR
 
 IN_TOK = 900                # the fixed form and its few words
 THINK = 8000                # REVIEW1 B1: the thinking room of the one call - the house's room for a look (org/floor.py THINK); was 1,800, and a Pro look that thought more was cut, paid, and read as could not look
@@ -26,7 +27,7 @@ _VOICE = ('"voice": {"clear": "yes|no", "natural": "yes|no", "same_tone": "yes|n
           '"odd_stress": "<a word said with an odd stress, or none>", "too_quiet": "<a line too quiet to hear, or none>", '
           '"person": "yes|no (does it sound like a person, not a machine)", "fits": "yes|no (does it fit what is told and the scene)", "why": "<one sentence>"}')      # the join (V6): the voice builder's questions, the same call
 
-def _form(picture=True, long=False, story=False):
+def _form(picture=True, long=False, story=False, viewer=False):
     """THE ONE FORM: the eye's (with the picture questions) and the ear's (without them) are the same fields, the same names."""
     keep = ("keep watching it" if long else "watch it to the end and again") if picture else "keep listening to the end"
     return ('{"about": "<one sentence: what is this about>", "happens": ["<what happens, in order>"], '
@@ -36,14 +37,17 @@ def _form(picture=True, long=False, story=False):
             + ('"defects": [<the numbers of the scenes that show a deformed or melted face or hand, or garbled or misspelled text>], ' if picture else "")      # THE ONE PR (13 Dec): the Shorts' defect reject, in the same call
             + _VOICE + ", "
             + ('"music": {"present": "yes|no", "effect": "fits|distracts|none", "why": "<one sentence>"}, ' if picture else "")
+            + ('"viral": "yes|no", "thing": "<the one thing that decides it>", "thing_at": <the second where it shows>, "send": <the second you would send>, ' if viewer else "")
             + f'"watch": <1 to 10: would you {keep}>, "watch_why": "<the one reason>"}}')
 
-def system(picture=True, long=False, story=False):
+def system(picture=True, long=False, story=False, hit=None):
+    """hit (V1, ONE VIEWER of a finished Short): the named hit of its kind - the question gets its two lines more."""
     what = (("the OPENING of a video" if long else "ONE video") if picture else
             ("the OPENING of one video's narration, without its pictures" if long else "ONE voice recording (the narration of a short video, without its pictures)"))
     how = "Watch it with its sound" if picture else "Listen to it"
     return (f"You are a stranger scrolling a phone. You are given {what} and nothing else: no title, no description, no script. {how}, as it is, and answer "
-            "ONLY from what you saw and heard. Return JSON only, exactly this form: " + _form(picture, long, story))
+            "ONLY from what you saw and heard. Return JSON only, exactly this form: " + _form(picture, long, story, hit is not None)
+            + ("" if hit is None else f"\nTwo last questions, answered in the same JSON. Is this viral-worthy beside the named hit of its kind, {hit}: yes or no, and the one thing that decides it, with the second where it shows? Which second would you send to a friend?"))
 
 def inr(seconds, picture=True):
     """The most ONE stranger call costs, in rupees, from the price cells: the seconds at STRANGER_VIDEO_TOK_S tokens (a film: its frames at low
@@ -53,7 +57,7 @@ def inr(seconds, picture=True):
     whole room: the plan never prices a ceiling nobody has measured; Cost_Log books what the service reports it used (models._gemini)."""
     tok_s = S("STRANGER_VIDEO_TOK_S", float) if picture else S("STRANGER_AUDIO_TOK_S", float)
     out = ANSWER + max(0, S("STRANGER_PLAN_THINK_TOK", int))
-    usd = ((float(seconds or 0) * tok_s + IN_TOK) * S("PRICE_GEM_PRO_IN", float) + out * S("PRICE_GEM_PRO_OUT", float)) / 1e6
+    usd = ((float(seconds or 0) * tok_s + IN_TOK + (DIR.tokens() if picture else 0)) * S("PRICE_GEM_PRO_IN", float) + out * S("PRICE_GEM_PRO_OUT", float)) / 1e6
     return round(usd * S("USD_INR", float), 2)
 
 
@@ -126,7 +130,10 @@ def _ask(kind, path, premise, title, ep):
     from whatifs import models as M
     pic = kind not in ("ear", "ear_long")
     ask = "The " + ("video" if pic else "recording") + " is attached: fill in the form."
-    return M.ask_video(system(pic, kind in ("long", "ear_long"), kind == "story"), ask, path, episode=ep, role="gem_pro", fake=fake_answer(premise, title, pic) if FAKE else None,
+    seen = kind in ("short", "story")      # V1: the one viewer of the finished Short, who sees it in motion and with sound
+    hit = DIR.hit_name(True) if seen else None
+    text = system(pic, kind in ("long", "ear_long"), kind == "story", hit and (hit if hit == DIR.NAMELESS else f'"{hit}"'))
+    return M.ask_video(DIR.head(text) if seen else text, ask, path, episode=ep, role="gem_pro", fake=fake_answer(premise, title, pic) if FAKE else None,
                        max_tokens=ANSWER, think=THINK)
 
 def _judge(kind, path, premise, title, ep, small=None):
@@ -227,7 +234,7 @@ def frames_inr():
 def frames(rec_field, path, words, ep):
     """FRAMES stills of a finished story Short, no sound, no title: "what is this film about?" - one cheap look of its own, outside the film judge's (whose version stays). Code compares the answer with the title's topic
     (`words`: the story's own topic words): "pass", "miss" or "unread". It holds nothing: returns the Short's record with the answer as a note ("frames")."""
-    if not S("STORY_FRAMES_ON", bool): return rec_field
+    if not S("STORY_FRAMES_ON", bool) or not S("REPEAT_JUDGES_ON", bool): return rec_field      # V1: it repeats the one viewer's "what is it about"
     import base64
     res = {"status": "unread", "why": "the four stills could not be looked at", "answer": None}
     try:

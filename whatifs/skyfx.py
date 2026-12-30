@@ -46,6 +46,20 @@ def lay(im, m, c):
     k = m[b][..., None]; q = im[b]; out = im.copy(); out[b] = q * (1 - k) + (c[b] if np.ndim(c) == 3 else c) * k; return out
 
 
+def puff(im, x, y, r, a, dark, lit, lx, ly):
+    """One soft round cloud (x, y, r in pixels), thickest in its middle and fading at its rim, bright on the side toward the light at (lx, ly); laid into im (float32)."""
+    h, w = im.shape[:2]
+    x0, x1, y0, y1 = max(0, int(x - r)), min(w, int(x + r) + 1), max(0, int(y - r)), min(h, int(y + r) + 1)
+    if r < 1 or a <= 0 or x1 <= x0 or y1 <= y0: return
+    X = np.arange(x0, x1, dtype=F)[None, :] - x; Y = np.arange(y0, y1, dtype=F)[:, None] - y
+    m = (sm((1 - np.sqrt(X * X + Y * Y) / r) / .5) * a)[..., None]
+    n = math.hypot(lx - x, ly - y) or 1.0
+    ux, uy = (lx - x) / n * .5 * r, (ly - y) / n * .5 * r - .25 * r
+    s = sm(1.15 - np.hypot(X - ux, Y - uy) / (1.15 * r))[..., None]      # a round body: brightest on the shoulder that faces the light
+    part = im[y0:y1, x0:x1]
+    part += ((dark + (lit - dark) * s) - part) * m
+
+
 def shaped(w, h, parts, K=2):
     """A mask out of polygons and discs whose places are in pixels; drawn larger and made small, so its edge is clean."""
     m = np.zeros((h * K, w * K), np.uint8)
@@ -55,7 +69,7 @@ def shaped(w, h, parts, K=2):
 
 def sky(im, q, t):
     """A ceiling of clouds in three flat tones, seen up to the horizon. ring: the clouds are pushed away from one place, what was there stands in the wall of the ring."""
-    h, w = im.shape[:2]; X, Y = xy(im); H = q.get("horizon", .8) * h / w; up = H - Y; d = 1 / np.maximum(up, .004); kx, kz = (X - .5) * d * .55, d * .5; n = noise(3, 2.7); fine = noise(8, 2.3); drift = q.get("wind", .012) * t; T = q.get("tones", [[92, 46, 18], [150, 92, 44], [214, 176, 120]]); c = [col(*x) for x in T]
+    h, w = im.shape[:2]; X, Y = xy(im); H = q.get("horizon", .8) * h / w; up = (H - Y) * (.46 / H if H > .46 and not q.get("ring") else 1); d = 1 / np.maximum(up, .004); kx, kz = (X - .5) * d * .55, d * .5; n = noise(3, 2.7); fine = noise(8, 2.3); drift = q.get("wind", .012) * t; T = q.get("tones", [[92, 46, 18], [150, 92, 44], [214, 176, 120]]); c = [col(*x) for x in T]
     r = q.get("ring"); back = q.get("back", [[60, 22, 8], [190, 120, 40]]); clear = mix(col(*back[1]), col(*back[0]), sm(up / .42)[..., None]); wall = np.zeros_like(X); gone = np.zeros_like(X); R = 0
     if r:
         z0 = .5 / max(.02, H - r["at"][1] * h / w); x0 = (r["at"][0] - .5) * z0 * 1.1; u = max(0, t - r["t0"]); R = r.get("far", 5) * (1 - (1 - min(1, u / r.get("dur", 1.5))) ** 1.7) * (1 if u > 0 else 0); ax, az = kx - x0, kz - z0; rr = np.hypot(ax, az) + 1e-4
@@ -199,7 +213,7 @@ def bolts(im, q, t):
 def embers(im, q, t):
     """Sparks that rise round a figure, and a flame of light close to it."""
     if t < q["t0"]: return im
-    h, w = im.shape[:2]; hw = h / w; X, Y = xy(im); x, y = q["at"][0], q["at"][1] * hw; k = q.get("k", 1) * out3((t - q["t0"]) / .3); C = col(*q.get("col", [90, 205, 255])); wide, tall = q.get("size", [.075, .26]); dx, up = (X - x) / wide, (y - Y) / tall; n = look(noise(51, 2.3), X * 1.3 + .3, Y * .7 + t * 1.1) - .5; sh = np.clip(1 - np.abs(dx + n * .9 * np.clip(up, 0, 1)) ** 1.3 / np.maximum(.05, 1.02 - .86 * np.clip(up, 0, 1.2) + n * .5), 0, 1) * sm((up + .05) / .06) * (1 - sm((up - .75) / .4)); a1, a2 = sm((sh - .12) / .10), sm((sh - .48) / .10); im = im + ((a1 * .36 + a2 * .34) * k)[..., None] * C; im = glow(im, a1 * k, C, .03, .5)
+    h, w = im.shape[:2]; hw = h / w; X, Y = xy(im); x, y = q["at"][0], q["at"][1] * hw; k = q.get("k", 1) * out3((t - q["t0"]) / .3); C = col(*q.get("col", [90, 205, 255])); wide, tall = q.get("size", [.075, .26]); dx, up = (X - x) / wide, (y - Y) / tall; n = look(noise(51, 2.3), X * 1.3 + .3, Y * .7 + t * 1.1) - .5; fl = q.get("flame", 1); sh = fl * np.clip(1 - np.abs(dx + n * .9 * np.clip(up, 0, 1)) ** 1.3 / np.maximum(.05, 1.02 - .86 * np.clip(up, 0, 1.2) + n * .5), 0, 1) * sm((up + .05) / .06) * (1 - sm((up - .75) / .4)); a1, a2 = sm((sh - .12) / .10), sm((sh - .48) / .10); im = im + ((a1 * .36 + a2 * .34) * k)[..., None] * C; im = glow(im, a1 * k, C, .03, .5)
     g = np.random.RandomState(q.get("seed", 2)); o = np.zeros((h, w), np.uint8)
     for i in range(q.get("n", 110)): a, v, p, s = g.rand() * 2 - 1, .5 + g.rand(), g.rand(), g.rand(); L = 1.1 / v; e = ((t + p * L) % L) / L; px = x + a * wide * (1.2 + 1.6 * e) + .008 * math.sin(7 * t + i); py = y + .01 - e * tall * 1.5 * v; ln = .010 * v * (1 - e); cv2.line(o, (int(px * w * 16), int(py * w * 16)), (int(px * w * 16), int((py + ln) * w * 16)), int(255 * (1 - e) * min(1, e * 9)), max(1, round((.0010 + .0018 * s ** 3) * w)), cv2.LINE_AA, 4)
     m = o.astype(F) / 255 * k; im = glow(im, m, C, .004, 1.6); return lay(im, m, mix(C, col(255, 255, 255), .6))
