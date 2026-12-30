@@ -1,7 +1,7 @@
 """The sound of a stage film under its voices: the rooms, the music, what each shot does, its big moments and a power film's mark on a worked order. See docs/CURRENT/SYSTEM.md."""
 # A MOMENT is a row of the paper's "moments": {"line", "word", "at", "build": [{"from", "to", "sound", "cut"}], "out_from", "out_to", "hit_sound", "face_from", "face_to"}. line + word = the word on which it lands, "at" = seconds after that
 # word's start; no word = the END of the line; a line that is itself a silence = its start. from / to / out_from / out_to count from there, minus = before. The voices are never touched.
-import functools, os, re
+import os, re
 
 import numpy as np
 
@@ -80,9 +80,18 @@ def is_hand(name): return classify_sound(name) == "hand"
 POWER_MARK_DB, POWER_MARK_S = 6.0, 0.418      # the mark's peak under the shouted word, its length
 POWER_MARK = "power_mark"
 
-@functools.lru_cache(maxsize=None)
+_power_mark_cache = {}
+
 def power_mark(rate=None):
-    """The sound of a power that answers an order: ball_leaves cut and played backwards four semitones down at -10 dB, plop seven down at -6 dB 96 ms in; at `rate` samples a second, made once and kept."""
+    """The sound of a power that answers an order: ball_leaves cut and played backwards four semitones down at -10 dB, plop seven down at -6 dB 96 ms in; at `rate` samples a second, made once and kept. An empty result is not kept: the next call reads the recordings again."""
+    from whatifs import storysound as SS
+    r = int(rate or SS._SR)
+    if r in _power_mark_cache: return _power_mark_cache[r]
+    out = _power_mark(r)
+    if np.any(out): _power_mark_cache[r] = out      # both recordings gone gives zeros of 0.096 s, never a length of 0
+    return out
+
+def _power_mark(rate=None):
     from whatifs import storysound as SS
     r = int(rate or SS._SR)
     ball, plop = SS._rec("ball_leaves"), SS._rec("plop")
@@ -102,6 +111,12 @@ def power_mark(rate=None):
         out = np.interp(np.linspace(0, len(out) - 1, max(1, int(round(len(out) * r / SS._SR)))), np.arange(len(out)), out)
     return out
 
+
+def power_sound(rate=None):
+    """The power sound at `rate`, or None when it is missing or silent."""
+    z = np.asarray(power_mark(rate), np.float64)
+    if not len(z) or float(np.max(np.abs(z))) <= 0.0: return None
+    return z
 
 def _mark_on():
     try:
@@ -396,6 +411,16 @@ def deep_index(ms, lines=()):
     except Exception: return len(ms) - 1 if ms else None
 
 
+def deep_strike(script, clock, hits):
+    """RULES 39, for a road that lays the shots' own hits: (the second, the sound, which hit is that blow or None) of the one deep moment; None = none or it names no sound."""
+    every = moments(script); k = deep_index(every, _lines_of(script))
+    if k is None or not 0 <= k < len(every): return None
+    h, name = lands(every[k], clock), _eff_name(str(every[k].get("hit_sound") or ""))
+    if h is None or not name: return None
+    near = [(h - x["t"], i) for i, x in enumerate(hits) if -1e-9 <= h - x["t"] <= HUSH_BLOW_S + 1e-9]
+    return (hits[min(near)[1]]["t"], name, min(near)[1]) if near else (h, name, None)
+
+
 def hush_window(h, m, is_deep, short=False):
     """(from, to) in film seconds code actually plays for a moment at h: a longer written hush is shortened to its range (keeping out_to), never refused."""
     a, b = h + float(m.get("out_from") or 0), h + float(m.get("out_to") or 0)
@@ -433,7 +458,63 @@ def blow(out, h, m, deep=False, pitch=0, **kw):
     if kw.get("gain_db") is not None: over *= 10 ** (float(kw["gain_db"]) / 20)
     SS._put(out, h, _pitch_array(x, pitch), SS.HIT_PEAK * (1 if hard else 10 ** (-TOUCH_DB / 20)) * over); w = SS._rec(WEIGHT) if hard else None
     if w is not None: SS._put(out, h + WEIGHT_S, _stretch(w, len(w) + int(DEEP_WEIGHT_S * SS._SR)) if deep else w, SS.HIT_PEAK * WEIGHT_G * over)
+    if kw.get("great"):      # RULES 73: where the picture itself strikes, something huge is hit
+        z = great_body(SS._SR); tail = SS._rec(GREAT_TAIL); k = int((h + WEIGHT_S) * SS._SR); m_ = min(len(z), len(out) - k); pk = max(float(np.max(np.abs(out))), 1e-9)
+        out *= .6 / pk
+        if m_ > 0: out[k:k + m_] += z[:m_]
+        if tail is not None: SS._put(out, h + 2 * WEIGHT_S, _pitch_array(tail, GREAT_PITCH), GREAT_TAIL_G)
+        out[:] = np.tanh(1.8 * out)
+        for of, laid in GREAT_AFTER:      # what the thing itself still does when it has been hit: a hull groans, its chains swing; that tells its size
+            if not re.search(of, eff or name): continue
+            for n_, at_, pitch_, g_ in laid:
+                w = SS._rec(n_)
+                if w is not None: SS._put(out, h + at_, _pitch_array(w, pitch_), g_)
+            break
     return name
+
+GREAT_TAIL, GREAT_PITCH, GREAT_TAIL_G = "explosion_far", -5.0, 0.5
+GREAT_AFTER = (      # (what was hit, by the name of its sound: [(recording, seconds after, half tones, share)])
+    (r"metal|iron|steel|anvil|clang|chain|bell|sword|car_", (("metal_scrape", 0.2, -12.0, 0.85), ("lamp_chain", 0.55, -5.0, 0.35))),
+    (r"splash|water|wave|sea", (("splash_many", 0.15, -7.0, 0.5),)),
+    (r"wood|door|branch|table|floor", (("wood_break", 0.12, -7.0, 0.5), ("wood_crack", 0.5, -5.0, 0.3))),
+    (r"rope|cloth|leather|snap|rip|tear", (("cloth_rip", 0.05, -5.0, 0.6), ("wood_crack", 0.0, 0.0, 0.4))),
+    (r"glass|ice|plate|window|crystal", (("ice_crack", 0.1, -7.0, 0.5), ("glass_break", 0.3, -4.0, 0.35))),
+)
+def great_body(r):
+    """The body of a great blow, made by code: a boom that falls from 110 to 40 Hz, and over it the crunch of something huge between 150 and 1,000 Hz, which is what a phone's small speaker can give out."""
+    n = int(1.4 * r); t = np.arange(n) / r; f = 40 + 70 * np.exp(-t / .07); boom = np.sin(2 * np.pi * np.cumsum(f) / r) * np.exp(-t / .38)
+    noise = np.random.default_rng(3).standard_normal(n); F = np.fft.rfft(noise); k = np.fft.rfftfreq(n, 1 / r); F *= np.exp(-.5 * (np.log(np.maximum(k, 1) / 380) / .55) ** 2); crunch = np.fft.irfft(F, n); crunch *= np.exp(-t / .16) / max(1e-9, float(np.max(np.abs(crunch[:n // 8]))))
+    x = boom + .9 * crunch; x[:max(1, int(.003 * r))] *= np.linspace(0, 1, max(1, int(.003 * r))); return x / float(np.max(np.abs(x)))
+GREAT_ROOM_S, GREAT_ROOM_DB = 0.25, 6.0
+MOUTHS = r"breath|gasp|sigh|grunt|laugh|giggle|cry|scream|shriek|panic|pant|throat|cough|gulp|yawn|snor|sniff|roar|hum|mew|meow|bark|growl|whin|yap|jingle|drip|creak|squeak|scuff|rub|paper|switch|chime|steam|flap"      # what a mouth does, a drop, a creak is never a great blow: a thud is laid beside it
+GREAT_UNDER_DB, GREAT_APART_S, GREAT_NEAR_S = 4.0, 5.0, 0.4      # so little under the voice's peaks (it is so dense that it stands over the voice in a silence); never two within so long, or none is great; so near a sound of ours takes the strike
+BEFORE_S, BEFORE_DB, HELD_S, AFTER_S = 0.25, 14.0, 0.45, 0.5      # the short nothing before it: the music steps back so long, so far, leaves the blow alone, and returns in so long
+SMALL, SIZED = r"creak|squeak|scrape|rattle|snap|crack|rip|chain|latch|clang", -8.0
+def sized(blows, spans):
+    """A creak, a rip or a snap of something huge is as deep as the thing is large. spans = [(from, to)] of the shots with something huge."""
+    for b in blows:
+        if not b.get("pitch") and not b.get("build") and re.search(SMALL, str(b["name"])) and any(a <= b["t"] < z for a, z in spans): b["pitch"] = SIZED
+    return blows
+
+
+def great_blows(times, blows, quiet=()):
+    """The strikes of the picture (seconds) given to the blows laid there: the nearest one becomes great, or a thud is laid where the picture strikes and nothing sounds. A strike in a silence of the voice (quiet = [(from, to)]) goes before the ones
+    around it: there alone it is heard whole. Returns the seconds of the great ones."""
+    out = []; still = lambda t: any(a - .4 <= t < b - .2 for a, b in quiet)
+    for t in sorted(times, key=lambda t: (not still(t), t)):
+        if any(abs(t - x) < GREAT_APART_S for x in out): continue
+        near = [b for b in blows if abs(b["t"] - t) <= GREAT_NEAR_S and not b.get("mark") and not b.get("build") and not re.search(MOUTHS, str(b["name"]))]
+        b = min(near, key=lambda b: abs(b["t"] - t)) if near else None
+        if b is None: b = {"t": round(t, 3), "name": "thud", "deep": False, "pitch": 0, "under": LIFT_ROW_DB, "gain": 1.0, "x": None, "build": False}; blows.append(b)
+        if not b["deep"]: b.update(great=True, under=min(b["under"], GREAT_UNDER_DB))
+        out.append(b["t"])
+    return sorted(out)
+
+def before(times, n, r):
+    """The gain of the music around the great blows, sample by sample: a short nothing before each, back behind it."""
+    t = np.arange(n) / r; g = np.zeros(n)
+    for x in times: g = np.minimum(g, np.interp(t, [x - BEFORE_S - 0.06, x - BEFORE_S, x + HELD_S, x + HELD_S + AFTER_S], [0.0, -BEFORE_DB, -BEFORE_DB, 0.0]))
+    return 10 ** (g / 20)
 
 STRUCK_HARD = r"slap|slam|bang|crash|explosion"      # a hard blow that is a row's own sound: seen, so never left out as one time too many
 LIFT_OTHER_DB, LIFT_ROW_DB, LIFT_SAID_DB, LIFT_STILL_DB = 4.0, 8.0, 14.0, 5.0      # peaks under a voice's peaks (the greatest blow: 0): another big moment's blow; a deed where nobody speaks; a deed while somebody speaks; a deed in a stopped world, where it is all there is
@@ -469,25 +550,34 @@ def lift(path):
     if not on.any(): return out
     v, on = (np.pad(q, (0, max(0, n - len(q))))[:n] for q in (v, on)); top = float(np.quantile(np.abs(y).max(1)[on], 0.999)); own = float(np.quantile(v[on], 0.999)); word, line = _talk(v, r, own, 0.0), _talk(v, r, own, 0.6)
     done, struck = np.zeros(n), np.zeros(n)
-    for e in LAST["blows"]:
+    spans = []      # filled by the marks really laid, which therefore go first
+    sv = sf.read(stem, dtype="float64", always_2d=True)[0].mean(1); sv = np.pad(sv, (0, max(0, n - len(sv))))[:n]
+    for e in sorted(LAST["blows"], key=lambda e: not e.get("mark")):
         if e.get("mark"):
             z = np.asarray(power_mark(r), np.float64); pk = float(np.max(np.abs(z))) if len(z) else 0.0
             a, b = e.get("word") or (0.0, 0.0); i0, i1 = max(0, int(round(float(a) * r))), min(n, max(int(round(float(a) * r)) + 1, int(round(float(b) * r))))
-            wp = float(np.max(np.abs(y[i0:i1]))) if i1 > i0 else 0.0
-            if wp <= 1e-9: wp = float(np.max(np.abs(v[i0:i1]))) if i1 > i0 else 0.0
+            wp = float(np.max(np.abs(v[i0:i1]))) if i1 > i0 else 0.0
+            if wp > 1e-9:      # the stem is before the mix's loudness gain: the gain is read from the word itself
+                g = float(y[i0:i1].mean(1) @ sv[i0:i1]) / max(float(sv[i0:i1] @ sv[i0:i1]), 1e-12); wp *= g if g > 0 else 1.0
             i = int(round(e["t"] * r))
             if pk <= 0 or wp <= 0 or i >= n: continue
             z = (z / pk * wp * 10 ** (-POWER_MARK_DB / 20.0))[:n - i]; j = i + len(z)
             if j <= i: continue
-            done[i:j] += z; out.append([round(e["t"], 2), POWER_MARK, -POWER_MARK_DB]); continue
-        if e["x"] is None: z = np.zeros(4 * SS._SR); blow(z, 0.0, {"hit_sound": e["name"]}, deep=e["deep"], pitch=e["pitch"])
+            done[i:j] += z; spans.append((i, j)); out.append([round(e["t"], 2), POWER_MARK, -POWER_MARK_DB]); continue
+        if e["x"] is None: z = np.zeros(4 * SS._SR); blow(z, 0.0, {"hit_sound": e["name"]}, deep=e["deep"], pitch=e["pitch"], great=bool(e.get("great")))
         else: z = np.asarray(e["x"], np.float64)
         pk, i = float(np.max(np.abs(z), initial=0.0)), int(round(e["t"] * r))
         if pk <= 0 or i >= n: continue
+        end = next((s1 for s0, s1 in spans if s0 <= i < s1), None)
+        if end is not None and not e["build"]:      # inside a power sound: the greatest blow moves to its end, any other hit is left out
+            if not e["deep"] or end >= n: continue
+            i = end
         if r != SS._SR: z = np.interp(np.arange(int(len(z) * r / SS._SR)) * SS._SR / r, np.arange(len(z)), z)
-        z = z[:n - i]; j = i + len(z); hit = e["x"] is None; db = -e["under"] - (LIFT_TALK_DB * word[i:j] if hit else max(0.0, LIFT_SAID_DB - e["under"]) * line[i:j])
-        (struck if hit or e["build"] else done)[i:j] += z / pk * top * e["gain"] * 10 ** (db / 20); out.append([round(e["t"], 2), e["name"], -round(e["under"], 1)])
+        z = z[:n - i]; j = i + len(z); hit = e["x"] is None; db = -e["under"] - ((LIFT_TALK_DB / 4 if e.get("great") else LIFT_TALK_DB) * word[i:j] if hit else max(0.0, LIFT_SAID_DB - e["under"]) * line[i:j])
+        (struck if hit or e["build"] else done)[i:j] += z / pk * top * e["gain"] * 10 ** (db / 20); out.append([round(i / r, 2), e["name"], -round(e["under"], 1)])
     if LAST.get("hush"): done *= np.interp(np.arange(n) / r, np.arange(int(n * SS._SR / r) + 1) / SS._SR, hush(LAST["hush"][0], int(n * SS._SR / r) + 1, *LAST["hush"][1:]))      # a big moment's hush falls on what is done, not on its own blow
+    for e in LAST["blows"]:      # RULES 73: at a great blow all else steps back for a quarter of a second: beside a voice as loud as ours there was no room for it, and nobody heard it
+        if e.get("great"): y *= (10 ** (np.interp(np.arange(n) / r, [e["t"] - .03, e["t"], e["t"] + GREAT_ROOM_S, e["t"] + GREAT_ROOM_S + .3], [0.0, -GREAT_ROOM_DB, -GREAT_ROOM_DB, 0.0]) / 20))[:, None]
     z = _give_way(done + struck, np.abs(y).max(1), r); sf.write(path, (y + z[:, None]).astype(np.float32), r); return out
 
 def _body_name():
@@ -551,6 +641,7 @@ def bed(script, clock, total, fid, path, rate, music, plain=(), apart=False):
     LAST.update(notes=[], plan=[], laid=[], left_out=[], blows=[], hush=None)
     n = max(2, int(total * SS._SR)); rows = script["rows"]; sp = CS.spans(rows, clock, FPS); rng = SS._rng(fid, "stage")
     marks = _power_orders(script, clock) if _mark_on() else []
+    pz = power_sound(SS._SR) if marks else None
     from whatifs import score as SC
     hand_slap = _hand_slap(script) and 0 not in plain      # a plain mix leaves that moment (and its slap) out whole; counted on 23 films, 27 Dec 2026: no slap is laid on every film's first frame, only this hand-typed one keeps it
     every = moments(script); deep_all = deep_index(every, _lines_of(script))
@@ -571,6 +662,8 @@ def bed(script, clock, total, fid, path, rate, music, plain=(), apart=False):
         y = np.asarray(music(n), np.float64)[:n]; y = np.pad(y, (0, n - len(y))); laid = []
         mgain = _still_music_gain(n, still_info)
         if mgain is not None: y = y * mgain
+    from whatifs import eyemend as EYE
+    y = EYE.music_bed(script, clock, y, fid, SS._SR)      # a scene whose mood a stranger named wrong
     deeds = []      # the one list, before anything is laid: opening, deeds and moments, then rooms and builds
     for ri, (r, (a, b)) in enumerate(zip(rows, sp)):
         raw = str(r.get("sound") or "").strip(); name = _eff_name(raw); x = SS._rec(name) if name else None
@@ -592,6 +685,9 @@ def bed(script, clock, total, fid, path, rate, music, plain=(), apart=False):
             for d in deeds:
                 if d["row"] == run["next"] and d["kept"]: d["t"] = run["ret"]; d["put_t"] = run["ret"]; d["pulled"] = True      # the next row's own sound is pulled forward to just after the hit, though its shot starts later
     notes = []
+    if pz is None:
+        for mk in marks:
+            if 0 <= mk["t"] < total: notes.append(f"power mark missing: the power sound is not there at {mk['t']:g}s")
     if left_out:
         msg = "still world: " + ", ".join(f"{n} at {t:g}s" for t, n in left_out) + " left out: only what the moving person does makes a sound"
         notes.append(msg)
@@ -688,15 +784,21 @@ def bed(script, clock, total, fid, path, rate, music, plain=(), apart=False):
             except (TypeError, ValueError, AttributeError): continue
             if SS._rec(_eff_name(str(b.get("sound") or ""))) is None or int((e2 - a) * SS._SR) < SS._SR // 10 or a < 0: continue
             plan.append({"t": round(a, 3), "name": _eff_name(str(b.get("sound") or "")), "whence": "effect", "gain": BUILD_PEAK})
-    plan += [{"t": round(mk["t"], 3), "name": POWER_MARK, "whence": "power_mark", "gain": SOUND_PEAK * 10 ** (-POWER_MARK_DB / 20.0)} for mk in marks if 0 <= mk["t"] < total]
+    if pz is not None: plan += [{"t": round(mk["t"], 3), "name": POWER_MARK, "whence": "power_mark", "gain": SOUND_PEAK * 10 ** (-POWER_MARK_DB / 20.0)} for mk in marks if 0 <= mk["t"] < total]
     plan.sort(key=lambda e: e["t"]); LAST.update(notes=notes, plan=plan, laid=[], left_out=left_out)
     if opening is not None and opening["kept"]: laid.append([0.0, OPENING])
     for d in deeds:
         if d["kept"]: laid.append([round(d["t"], 2), d["actual"]])
     for e in hits:
         if e["kept"]: laid.append([round(e["t"], 2), e["actual"]])
-    for mk in marks:
-        if 0 <= mk["t"] < total: laid.append([round(mk["t"], 2), POWER_MARK])
+    if pz is not None:
+        for mk in marks:
+            if 0 <= mk["t"] < total: laid.append([round(mk["t"], 2), POWER_MARK])
+    if scored and deep_at >= 0:      # RULES 39: the piece breaks out on the blow as it is struck; the list above may have moved it onto a deed's own sound
+        t = next((e["t"] for e in hits if e["kept"] and e.get("at") == deep_at), at_adj[deep_at][0])
+        if abs(t - at[deep_at][0]) > 0.02:
+            y = np.asarray(SC.wave(script, clock, total, fid, blow=(t, *hush_window(t, at_adj[deep_at][1], True, short)))[0], dtype=np.float64)[:n]
+            y = EYE.music_bed(script, clock, np.pad(y, (0, max(0, n - len(y)))), fid, SS._SR)
     for d in deeds:
         if d["kept"] and not d["rescued"] and (not apart or in_bed(d["name"])): SS._put(y, d["put_t"], d["x"], d["gain"])
     room_gain = hush(at_adj, n, deep_at, short, room=True)
@@ -705,11 +807,10 @@ def bed(script, clock, total, fid, path, rate, music, plain=(), apart=False):
             i0, i1 = int(round(run["start"] * SS._SR)), min(n, int(round(run["ret"] * SS._SR)))
             if i1 > i0: room_gain[i0:i1] = 1.0      # rooms() already laid the stopped world's own level there; no hush, breath or place change brings it back before the return
     y = y * hush(at_adj, n, deep_at, short) + room_wave * room_gain      # the room's own sound stays ROOM_UP_DB up from the hush
-    if marks and not apart:
-        z = power_mark(SS._SR); pk = float(np.max(np.abs(z))) if len(z) else 0.0
-        if pk > 0:
-            for mk in marks:
-                if 0 <= mk["t"] < total: SS._put(y, mk["t"], z / pk * SOUND_PEAK * 10 ** (-POWER_MARK_DB / 20.0))
+    if pz is not None and not apart:
+        z = pz; pk = float(np.max(np.abs(z)))
+        for mk in marks:
+            if 0 <= mk["t"] < total: SS._put(y, mk["t"], z / pk * SOUND_PEAK * 10 ** (-POWER_MARK_DB / 20.0))
     if opening is not None and opening["kept"] and not apart: _opening(y)
     hit_by_at = {e["at"]: e for e in hits if e["kept"]}
     if apart:
@@ -719,11 +820,12 @@ def bed(script, clock, total, fid, path, rate, music, plain=(), apart=False):
             LAST["blows"].append({"t": e["put_t"] if deed else e["t"], "name": e["actual"], "deep": bool(e.get("deep")), "pitch": e.get("pitch", 0), "under": under, "gain": e["gain"] / SOUND_PEAK if deed else 1.0, "x": e["x"] if deed else None, "build": False})
         for h, m in at_adj:
             for b in m.get("build") or []:
-                t = h + float(b.get("from") or 0); z = np.zeros(int(max(0.0, h - t) * SS._SR) + 1); build(z, h - t, {"build": [b]})
+                t = h + float(b.get("from") or 0); end_t = max(h, h + float(b.get("to") or 0)); z = np.zeros(int(max(0.0, end_t - t) * SS._SR) + 1); build(z, h - t, {"build": [b]})
                 if t >= 0 and z.any(): LAST["blows"].append({"t": t, "name": _eff_name(str(b.get("sound") or "")), "deep": False, "pitch": 0, "under": LIFT_ROW_DB, "gain": 1.0, "x": z, "build": True})
-        for mk in marks:
-            if 0 <= mk["t"] < total:
-                LAST["blows"].append({"t": mk["t"], "name": POWER_MARK, "deep": False, "pitch": 0, "under": 0.0, "gain": 1.0, "x": None, "build": False, "mark": True, "word": mk["word"]})
+        if pz is not None:
+            for mk in marks:
+                if 0 <= mk["t"] < total:
+                    LAST["blows"].append({"t": mk["t"], "name": POWER_MARK, "deep": False, "pitch": 0, "under": 0.0, "gain": 1.0, "x": None, "build": False, "mark": True, "word": mk["word"]})
         LAST["hush"] = (at_adj, deep_at, short); at_adj = []      # nothing of it is laid below
     for k, (h, m) in enumerate(at_adj):
         ht = delayed.get(k, h)

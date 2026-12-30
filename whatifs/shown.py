@@ -45,6 +45,7 @@ def public_hours(rows, now=None):
     out = {}
     for r in rows:
         fid, vid = str(r.get("id")), str(r.get("yt_id"))
+        if r.get("status") == CF.PAUSE_HELD: continue      # M9c: held by a pause = not public
         w = waits.get(vid) or {}
         at = parse_iso(hours.get(fid))
         if w and w.get("state") not in (HG.PUBLIC, HG.CAP) or at and at > now: continue
@@ -251,7 +252,7 @@ def may_follow(now=None):
     """(may the next film go out, why not). Asked by release._release for a story of which nothing is out yet: after each of the first FIRST_N films of this channel the next one waits until YouTube showed the one before to
     SHOWN_N people, or WAIT_H hours are over. No call of its own: the count of look(), or a higher one that stands on another tab. What cannot be read holds nothing."""
     try:
-        if not on() or not S("STORY_ON", bool): return True, ""
+        if not on() or not S("STORY_ON", bool) or not S("LOW_VIEWS_SLOW_ON", bool): return True, ""
         now = now or now_utc(); out = [f for f in films(now) if f[3] == "short" and not _held(f[1])]      # row 68: a long film with few views holds no reel back
         if not out or len(out) > FIRST_N or now - out[-1][2] >= dt.timedelta(hours=WAIT_H): return True, ""
         vid = out[-1][1]; n = int(max([LIFE._n((_told()["films"].get(vid) or {}).get("views"))] + [LIFE._n(r.get(k)) for r in safe_rows("Monitor48") if str(r.get("yt_id")) == vid for k in ("v24", "v48")]

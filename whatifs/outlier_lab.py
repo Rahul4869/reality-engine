@@ -286,6 +286,12 @@ def study_hit(idea):
         return None
     from whatifs import governor as G
     from whatifs.models import ask_video
+    from whatifs import machine_time as MT          # M11: private, and the month's posting needs the minutes - the film goes on without the study
+    try: ok, why = MT.room("study")
+    except Exception: ok, why = True, ""
+    if not ok:
+        MT.held("study", why)
+        return None
     total = int(f.get("length_s") or 0)
     head, tail = windows(total)
     sec = look_s(total)

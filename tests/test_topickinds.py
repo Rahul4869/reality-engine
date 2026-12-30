@@ -7,7 +7,7 @@ import re
 
 import pytest
 
-from whatifs import comicidea as CI, comicwrite as CWR, core, governor as GOV, manage as M, notify as NT, smallwatch as SW
+from whatifs import comicidea as CI, comicwrite as CWR, core, direction as DIR, governor as GOV, manage as M, notify as NT, smallwatch as SW
 from whatifs import topickinds as TK
 
 NOV = dt.datetime(2026, 11, 20, 6, 0, tzinfo=dt.timezone.utc)
@@ -224,7 +224,7 @@ def test_no_number_of_any_foreign_film_reaches_a_prompt_a_row_a_mail_or_a_log(li
     texts = "\n".join(c["prompt"] + c["system"] for c in asks) + every_row() + TK.lines() + TK.sentence() + "\n".join(lines)
     for v in VIEWS.values():
         assert str(v) not in texts and f"{v:,}" not in texts, v
-    assert not re.search(r"\d", "".join(c["prompt"] + c["system"].replace("12 plain words", "") for c in asks))
+    assert not re.search(r"\d", "".join(c["prompt"] + c["system"].replace(DIR.text(), "").replace("12 plain words", "") for c in asks))      # our own direction, sent with every question, is no foreign film
 
 
 def test_no_foreign_title_is_kept_and_the_purge_leaves_the_standings():

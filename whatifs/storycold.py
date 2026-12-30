@@ -51,7 +51,7 @@ FRESH = ("Recommended: a fresh channel, about 20 minutes of yours. 1. Open youtu
 
 def resting(now=None):
     """Row 26 (T1): the day posting goes on, while it rests, else None. Asked where a Short is sent (release._release) and by the silent stop's alarm; the makers never ask it."""
-    t = parse_iso(S("POSTING_RESTS_UNTIL")); return t if t and (now or now_utc()) < t else None
+    t = parse_iso(S("POSTING_RESTS_UNTIL")); return t if t and S("LOW_VIEWS_SLOW_ON", bool) and (now or now_utc()) < t else None
 
 def _unshown():
     """[(the Short's id, did the feed show it to fewer than STORY_UNSHOWN_UNDER?)] of our story Shorts whose first two days are read, in publishing order. One with views and no word from YouTube on where
@@ -72,7 +72,7 @@ def rest(now=None):
     from whatifs.manage import paused
     now = now or now_utc(); days = S("STORY_REST_DAYS", float)
     if S("POSTING_RESTS_UNTIL") and not resting(now): set_setting("POSTING_RESTS_UNTIL", ""); NT.close_key(REST_KEY, "posting goes on", prefix=True)
-    if paused() or days <= 0 or resting(now): return ""
+    if paused() or days <= 0 or not S("LOW_VIEWS_SLOW_ON", bool) or resting(now): return ""
     told = _told(); last = _unshown()[-REST_N:]; ids = [sid for sid, _u in last]; before = told.get("rest") or []
     if len(last) < REST_N or not all(u for _s, u in last) or set(ids) & set(before): return ""
     until = now + dt.timedelta(days=days); day = f"{until:%a} {until.day} {until:%b}"
