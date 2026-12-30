@@ -65,22 +65,42 @@ def _public_url(fid, ep):
     fid2, url = PUB.drive_upload(os.path.join(WORK, ep, "carousel", f"{fid}.jpg"), f"{fid}.jpg", public=True) if not FAKE else (fid, f"https://example.invalid/{fid}.jpg")
     return url, fid2
 
-def post(ep):
+def resume():
+    from whatifs import release as REL
+    from whatifs.manage import paused
+    if not S("CAROUSEL_ON", bool) or paused():
+        return
+    for row in store().rows("Carousels"):
+        if row.get("status") == REL.CAROUSEL_WAIT:
+            post(row["episode_id"], resuming=True)
+
+
+def post(ep, resuming=False):
     """Release job: publish the READY carousel of this episode (at most CAROUSEL_PER_WEEK). Never raises."""
     if not S("CAROUSEL_ON", bool): return None
-    from whatifs import publish as PUB0
-    if not PUB0.meta_ready(): return None
-    st = store(); row = next((r for r in st.rows("Carousels") if r.get("episode_id") == ep and r.get("status") == "READY"), None)
+    from whatifs import meta_keys as MK, publish as PUB, release as REL
+    if not PUB.meta_ready(): return None
+    st = store()
+    if not MK.dead(MK.PAGE):
+        REL._trim_meta_backlog(now_utc())
+    status = REL.CAROUSEL_WAIT if resuming else "READY"
+    row = next((r for r in st.rows("Carousels")
+                if r.get("episode_id") == ep and r.get("status") == status), None)
     if not row: return None
+    if MK.dead(MK.PAGE):
+        if row.get("status") != REL.CAROUSEL_WAIT:
+            st.update("Carousels", "episode_id", ep, {"status": REL.CAROUSEL_WAIT})
+        return None
     week = [r for r in st.rows("Carousels") if r.get("status") == "POSTED" and parse_iso(r.get("ts")) and (now_utc() - parse_iso(r.get("ts"))).days < 7]
     if len(week) >= S("CAROUSEL_PER_WEEK", int):
-        st.update("Carousels", "episode_id", ep, {"status": "SKIPPED (weekly cap)"}); return None
+        if row.get("status") == "READY":
+            st.update("Carousels", "episode_id", ep, {"status": "SKIPPED (weekly cap)"})
+        return None
     from whatifs import publicdoor as DOOR
     ok, why = DOOR.may_go_public(ep, "R11", None, "carousel")             # T11 of job 26 (R11): the long video's verdict, and the long itself public, before any send
     if not ok: log(f"carousel of {ep} not sent: {why}", "WARN", ep); return None
     if FAKE:
         st.update("Carousels", "episode_id", ep, {"status": "POSTED", "ig_id": "FAKE_CAROUSEL"}); return "FAKE_CAROUSEL"
-    from whatifs import publish as PUB
     import requests
     opened = []
     try:
@@ -89,14 +109,20 @@ def post(ep):
             url, opened_fid = _public_url(fid, ep)
             if opened_fid: opened.append(opened_fid)
             c = requests.post(PUB.gv() + f"{ig}/media", headers=PUB.MH(), data={"image_url": url, "is_carousel_item": "true"}, timeout=60).json()
+            MK.check_reply(c)
             if "id" not in c: raise RuntimeError(f"carousel item: {str(c)[:160]}")
             kids.append(c["id"])
         data = {"media_type": "CAROUSEL", "children": ",".join(kids), "caption": row.get("caption", "")}
         if S("META_AI_LABEL_ON", bool): data["is_ai_generated"] = "true"      # the parent only (children error)
         p = requests.post(PUB.gv() + f"{ig}/media", headers=PUB.MH(), data=data, timeout=60).json()
+        MK.check_reply(p)
         if "id" not in p: raise RuntimeError(f"carousel parent: {str(p)[:160]}")
         mid = PUB._ig_finish(ig, p["id"])
         st.update("Carousels", "episode_id", ep, {"status": "POSTED", "ig_id": str(mid)}); return mid
+    except MK.Rejected:
+        MK.mark_dead(MK.PAGE)
+        st.update("Carousels", "episode_id", ep, {"status": REL.CAROUSEL_WAIT})
+        return None
     except Exception as e:
         st.update("Carousels", "episode_id", ep, {"status": f"FAILED: {scrub(e)[:120]}"}); log(f"carousel not posted: {scrub(e)[:160]}", "WARN", ep); return None
     finally:

@@ -38,7 +38,7 @@ def test_from_the_end_the_credit_counts_nothing(credit):
         credit("ANTHROPIC_FUNDED_USD", "15"); assert claude()["state"] == "EMPTY" and not G.claude_allowed()
 
 def test_without_money_no_story_is_written_and_what_lies_ready_is_filmed(credit, monkeypatch):
-    now = _utc(2027, 1, 11, 6); asked = []; ready = ST.first()
+    now = _utc(2027, 1, 11, 6); asked = []; ready = ST.first(); credit("STORY_STANDIN", "")      # with nobody to stand in (L81: test_standin_writer_25dec.py has the other case)
     with _at(now):
         FIN.forget(); credit("ANTHROPIC_FUNDED_USD", "15"); monkeypatch.setattr(M, "FAKE", False); monkeypatch.setattr(M, "_claude", lambda r, *a, **k: asked.append(r) or 1 / 0); monkeypatch.setattr(M, "_gemini", lambda r, *a, **k: asked.append(r) or 1 / 0)
         monkeypatch.setattr(ST, "untold", lambda t=None: ready); assert ST.story("SHA", now=now)["story"]["id"] == ready["id"]
@@ -51,9 +51,9 @@ def test_without_money_the_hourly_job_that_writes_ahead_stays_quiet(credit, monk
     now = _utc(2027, 1, 11, 6); monkeypatch.setattr(PP, "_draft", lambda force, check_only: "no" if check_only else {"due": False}); monkeypatch.setattr(ST, "first_list", lambda: [])      # fewer than three stories lie ready: the least stock is asked for
     with _at(now):
         FIN.forget(); assert ST.ahead_due() and PP.run(check_only=True) == "yes"
-        credit("ANTHROPIC_FUNDED_USD", "15"); monkeypatch.setattr(M, "FAKE", False); assert PP.run(check_only=True) == "no" and PP.run() == {"due": False}      # it ended red every hour: "no Opus today"
+        credit("ANTHROPIC_FUNDED_USD", "15"); credit("STORY_STANDIN", ""); monkeypatch.setattr(M, "FAKE", False); assert PP.run(check_only=True) == "no" and PP.run() == {"due": False}      # it ended red every hour: "no Opus today"
 
 def test_the_recharge_card_says_what_the_story_road_does(credit):
     from whatifs import steward as SW
-    assert SW.tell_account("claude", RuntimeError("claude 400: Your credit balance is too low to access the Anthropic API")); c, = [r for r in cards("recharge|claude")]
+    credit("STORY_STANDIN", ""); assert SW.tell_account("claude", RuntimeError("claude 400: Your credit balance is too low to access the Anthropic API")); c, = [r for r in cards("recharge|claude")]
     assert "No new story is written" in c["text"] and "writing and checking move" not in c["text"], c["text"]

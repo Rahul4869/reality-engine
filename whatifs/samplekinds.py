@@ -2,7 +2,7 @@
 # Main fixes the model, the size and the seconds of every kind; a card names only the kind, the words, the start picture, the references and the voice.
 # call() never books, never writes to the store, never asks a money door, reads only FAL_KEY and GEMINI_KEY, and imports nothing of whatifs.samples.
 from __future__ import annotations
-import base64, io, os, time, wave
+import base64, io, os, re, threading, time, wave
 from urllib.parse import urlsplit
 import requests
 
@@ -10,12 +10,16 @@ import requests
 # max_refs = reference pictures it takes; start = it takes a first frame; voice = it takes a voice name; ext = the file it gives.
 KINDS = {
     "pic_google":          {"bound": 0.06,  "provider": "google", "model": "gemini-nano-banana-3",                "max_refs": 6, "start": False, "voice": False, "ext": "png"},
+    "pic_google_wide":     {"bound": 0.06,  "provider": "google", "model": "gemini-nano-banana-3",                "max_refs": 6, "start": False, "voice": False, "ext": "png"},      # a wide picture of a set's long film (23 Dec 2026)
+    "pic_google_wide2k":   {"bound": 0.09,  "provider": "google", "model": "gemini-nano-banana-3",                "max_refs": 6, "start": False, "voice": False, "ext": "png"},      # the wide picture at 2K (28 Dec 2026): Google's page, $0.0504 a 2K picture against $0.0336 a 1K one, so the 1K kind's bound scaled by the same 3:2 stands at $0.09
+    "pic_gpt_wide":        {"bound": 0.06,  "provider": "fal",    "model": "openai/gpt-image-2.6/flare/edit",     "max_refs": 3, "start": False, "voice": False, "ext": "png"},      # the finer painter (30 Dec 2026): fal's page, 1920x1072 medium $0.0314, words $5 and $10 and references $8 a million
     "pic_plain":           {"bound": 0.003, "provider": "fal",    "model": "fal-ai/flux/schnell",                 "max_refs": 0, "start": False, "voice": False, "ext": "png"},
     "clip_heygen_768_5s":  {"bound": 0.175, "provider": "fal",    "model": "heygen/heygen-video/image-to-video",  "max_refs": 0, "start": True,  "voice": False, "ext": "mp4"},
     "clip_h3max_768_3s":   {"bound": 0.35,  "provider": "fal",    "model": "minimax/h3-max/reference-to-video",   "max_refs": 2, "start": True,  "voice": False, "ext": "mp4"},
     "clip_h3turbo_768_3s": {"bound": 0.15,  "provider": "fal",    "model": "minimax/h3-max-turbo/image-to-video", "max_refs": 0, "start": True,  "voice": False, "ext": "mp4"},
     "clip_h3turbo_768_2s": {"bound": 0.09,  "provider": "fal",    "model": "minimax/h3-max-turbo/image-to-video", "max_refs": 0, "start": True,  "voice": False, "ext": "mp4"},
     "clip_omni_720_3s":    {"bound": 0.25,  "provider": "google", "model": "gemini-omni-1.2-flash",               "max_refs": 5, "start": True,  "voice": False, "ext": "mp4"},
+    "clip_omni_wide_3s":   {"bound": 0.25,  "provider": "google", "model": "gemini-omni-1.2-flash",               "max_refs": 0, "start": True,  "voice": False, "ext": "mp4"},      # a painted film's great moments (paintalive.great)
     "voice_el_v4":         {"bound": 0.04,  "provider": "fal",    "model": "elevenlabs/tts/eleven-v4",            "max_refs": 0, "start": False, "voice": True,  "ext": "wav"},
     "voice_el_turbo":      {"bound": 0.02,  "provider": "fal",    "model": "elevenlabs/tts/eleven-v4-turbo",      "max_refs": 0, "start": False, "voice": True,  "ext": "wav"},
     "voice_google":        {"bound": 0.05,  "provider": "google", "model": "gem_tts",                             "max_refs": 0, "start": False, "voice": True,  "ext": "wav"},      # the Models tab's role: picked live (_voice_model), never typed (K11)
@@ -29,8 +33,9 @@ SEED = 20261218                 # the fixed seed where the model takes one, when
 WAIT_S = 900                    # the longest a fal job is waited on (media.fal_run's own); then it is unsettled, never asked again
 TEXT_MOST, VOICE_TEXT_MOST = 900, 500
 PICTURE_TEXT_MOST = 2400         # Google's picture maker reads whole pages: a story's picture goes out with its light and its whole look (up to 1,480 letters; 24 Dec 2026). The other makers and the sample cards keep the 900
+WIDE_TEXT_MOST = 8000            # the wide kinds: a painted sheet's order has 3,200 to 4,500 letters and was refused at 2,400 on both roads (30 Dec 2026)
 
-def text_most(kind): return VOICE_TEXT_MOST if KINDS[kind]["voice"] else PICTURE_TEXT_MOST if kind == "pic_google" else TEXT_MOST
+def text_most(kind): return VOICE_TEXT_MOST if KINDS[kind]["voice"] else WIDE_TEXT_MOST if kind.startswith(("pic_google_wide", "pic_gpt_wide")) else PICTURE_TEXT_MOST if kind.startswith("pic_google") else TEXT_MOST
 VOICE_CHARS = set("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 ._-")
 GOOGLE_HOST = "generativelanguage.googleapis.com"      # the only host a link from a Google answer is fetched from: the key already goes there
 LINK_MOST = 60 * 1024 * 1024    # the most read from such a link (Omni answers with a link instead of the clip above 4 MB)
@@ -93,14 +98,22 @@ BODY = {
     "voice_el_v4": lambda t, s, r, v, n, m: {"text": t, "voice": v, "stability": 0.5, "seed": n, "output_format": "pcm_24000", "timestamps": True},      # eleven.py:483
     "voice_el_turbo": lambda t, s, r, v, n, m: {"text": t, "voice": v, "stability": 0.5, "seed": n, "output_format": "pcm_24000", "timestamps": True},
     "music_1min": lambda t, s, r, v, n, m: {"prompt": t, "music_length_ms": 60000, "force_instrumental": True, "output_format": "pcm_48000"},      # eleven.py:649
+    "pic_gpt_wide": lambda t, s, r, v, n, m: {"prompt": t, "image_urls": [_uri(x) for x in r], "image_size": {"width": 1920, "height": 1072}, "quality": "medium", "reasoning_effort": "low",
+                                        "num_images": 1, "output_format": "png", "background": "opaque", "enable_safety_checker": True},      # fal's schema (read 30 Dec 2026)
     # NOT SHOWN on Google's page (read to 200k of 357k characters): "9:16" for Nano Banana 3 - a refusal (4xx) is "failed", 0 (R2)
     "pic_google": lambda t, s, r, v, n, m: _gem_body(m, [_img(x) for x in r] + [{"type": "text", "text": t}],
                                                {"type": "image", "aspect_ratio": "9:16", "image_size": "1K"}, {"generation_config": {"thinking_level": "minimal"}}),
+    "pic_google_wide": lambda t, s, r, v, n, m: _gem_body(m, [_img(x) for x in r] + [{"type": "text", "text": t}],
+                                               {"type": "image", "aspect_ratio": "16:9", "image_size": "1K"}, {"generation_config": {"thinking_level": "minimal"}}),
+    "pic_google_wide2k": lambda t, s, r, v, n, m: _gem_body(m, [_img(x) for x in r] + [{"type": "text", "text": t}],
+                                               {"type": "image", "aspect_ratio": "16:9", "image_size": "2K"}, {"generation_config": {"thinking_level": "minimal"}}),
     # NOT SHOWN on Google's page: that the first image is the first frame when references are also given; that its sound can be switched off
     "clip_omni_720_3s": lambda t, s, r, v, n, m: _gem_body(m, [_img(s)] + [_img(x) for x in r] + [{"type": "text", "text": t}],
                                                      {"type": "video", "aspect_ratio": "9:16", "resolution": "720p", "duration": "3s"}),
+    "clip_omni_wide_3s": lambda t, s, r, v, n, m: _gem_body(m, [_img(s), {"type": "text", "text": t}], {"type": "video", "aspect_ratio": "16:9", "resolution": "720p", "duration": "3s"}),
     "voice_google": lambda t, s, r, v, n, m: _voice_google(t, v, m),
 }
+OMNI = ("clip_omni_720_3s", "clip_omni_wide_3s")
 RATE = {"voice_el_v4": 0.08, "voice_el_turbo": 0.04}      # USD per 1,000 characters (eleven.py:480, the price cells)
 FIXED_USD = {"pic_plain": 0.003, "clip_heygen_768_5s": 0.175, "music_1min": 0.6}      # still_usd(720, 1280); 5 s x 0.035; one started minute
 
@@ -123,6 +136,7 @@ def _refused(kind, text, start, refs, voice, seed=None):
     k = KINDS[kind]
     if not isinstance(text, str) or not text.strip() or not text.isascii() or len(text) > text_most(kind): return "the words are empty, not plain or too long"
     if not isinstance(refs, (list, tuple)) or len(refs) > k["max_refs"]: return "more references than the kind takes (%d)" % k["max_refs"]
+    if kind == "pic_gpt_wide" and not refs: return "this painter works from a picture: none was handed"
     if (start is not None) != k["start"]: return "a first frame is needed for a clip and only for a clip"
     if (voice is not None) != k["voice"]: return "a voice is needed for a voice and only for a voice"
     if voice is not None and (not isinstance(voice, str) or not 1 <= len(voice) <= 40 or not set(voice) <= VOICE_CHARS): return "the voice name is not plain"
@@ -171,7 +185,9 @@ def _fal(model, args, http):
 DECLINES = ("third party", "third-party", "content provider", "copyright", "intellectual property", "trademark", "recitation", "prohibited", "safety", "blocklist", "policy", "policies", "spii",
             *(f"{no} {do}" for no in ("can't", "cannot", "can not", "unable to", "not able to", "won't") for do in ("generate", "create", "draw", "make", "help", "fulfil")))
 LATER = ("try again later", "overloaded", "temporarily", "high demand", "rate limit", "quota", "too many requests", "currently unavailable")      # a crowd in the words of a refusal: the same order may be drawn in an hour
-def _declines(said): t = str(said).lower(); return any(w in t for w in DECLINES) and not any(w in t for w in LATER)
+def _declines(said):
+    """The word of DECLINES by which this answer is a refusal of the words or of the reference, else "". Our own word, never the maker's sentence: that may repeat the order's words, and it goes into the log and on a card."""
+    t = str(said).lower(); return "" if any(w in t for w in LATER) else next((w for w in DECLINES if w in t), "")
 
 def _says(j):
     """What a reply without a file says instead: its errors, its status and its words, short. The seller's page names status and errors[] {code, message} and shows no blocked picture (read 25 Dec 2026), so its plain words are read too."""
@@ -180,18 +196,29 @@ def _says(j):
     return " ".join(" ".join(out).split())[:160]
 
 def declined(why): return str(why or "").split(": ", 1)[-1].startswith("declined") or str(why or "").startswith("declined")      # the maker does not want to draw THESE words or this reference: the same order gets the same answer, another one may be drawn (storypiece.again)
+_SAID = threading.local()       # Google's own reason for the last refusal of this thread (26 Dec 2026): read by who writes the log, for call() itself never writes one
+# its page "API errors", Generation blocked codes (read 26 Dec 2026): "When you receive one of these codes, modify your input" - the same words sent again are refused again
+BLOCKED = ("safety", "recitation", "language", "prohibited_content", "spii", "blocklist", "jailbreak", "image_safety", "image_prohibited_content", "image_recitation", "image_other", "content_blocked")
+def reason():
+    """The code word of this thread's last refusal by Google, read once, so a later no of another seller never carries it; or our word for what its sentence says (_declines); "" = it was none, or it gave no word."""
+    why = getattr(_SAID, "why", ""); _SAID.why = ""; return why
+
+def _reason(r):
+    try: e = r.json()["error"]; return next((str(c).lower() for c in (e.get("code"), e.get("status")) if re.fullmatch(r"[A-Za-z_]{3,40}", str(c or ""))), "")
+    except Exception: return ""
 
 def _gem(body, http):
     """ONE Google Interactions request (synchronous). -> (state, reply, why). R2: a refused request or no connection = failed; else not readable = unsettled.
     A 5xx is a refusal too: Google bills no request it answers with a 4xx or a 5xx (its page Billing, "Am I charged for failed, blocked, or canceled requests?", read 24 Dec 2026)."""
-    h = {"x-goog-api-key": _key("google"), "content-type": "application/json"}
+    h = {"x-goog-api-key": _key("google"), "content-type": "application/json"}; _SAID.why = ""
     try: r = http.post(GEM, headers=h, json=body, timeout=(10, 600))
     except requests.exceptions.ConnectTimeout: return "failed", None, "Google: no connection"
     except Exception as e: return "unsettled", None, "Google unanswered (%s): it may be billed" % type(e).__name__
     if 400 <= r.status_code < 500:
         try: said = _says(r.json())
         except Exception: said = ""
-        return "failed", None, ("declined (%d): %s" % (r.status_code, said) if r.status_code in (400, 403, 422) and _declines(said) else "Google refused the request (%d)" % r.status_code)
+        code = _reason(r); no = (code if code in BLOCKED else _declines(said)) if r.status_code in (400, 403, 422) else ""; _SAID.why = no or code
+        return "failed", None, "declined (%d): %s" % (r.status_code, no) if no else "Google refused the request (%d)" % r.status_code
     if r.status_code >= 500: return "failed", None, "Google answered %d" % r.status_code
     if not 200 <= r.status_code < 300: return "unsettled", None, "Google answered %d: it may be billed" % r.status_code
     try:
@@ -279,11 +306,11 @@ def _usd(kind, text, j):
     if kind == "clip_h3max_768_3s":            # fal's page: the requested seconds x 0.08 at 768P; 4,096 reference tokens included, then 0.02 a 1,000
         rt = j.get("reference_tokens")
         return 3 * 0.08 + max(0, rt - 4096) * 0.02 / 1000 if isinstance(rt, int) and not isinstance(rt, bool) and rt >= 0 else None
-    if kind in ("voice_google", "pic_google"):
+    if kind in ("voice_google", "pic_google", "pic_google_wide", "pic_google_wide2k"):
         out, inp = _usage(j)
         if out is None: return None
         if kind == "voice_google": return out * 18e-6 + inp * 1e-6          # the 2027 rates, the higher (core.py:650-653)
-        return out * 30e-6 + inp * 1.5e-6      # input 1.50 a million (page); output 30 a million = 0.0336 / 1,120 tokens a 1K picture: INFERRED, thinking at the picture rate
+        pic = min(out, 1680 if kind == "pic_google_wide2k" else 1120); return pic * 30e-6 + (out - pic) * 7.5e-6 + inp * 1.5e-6      # Google's page (25 Dec 2026): a 1K picture is 1,120 tokens at 30 a million, a 2K one 1,680, words and thinking 7.50, input 1.50
     return None                                 # H3 Turbo and Omni: their pages show no billed figure
 
 
@@ -312,8 +339,8 @@ def call(kind, text, start=None, refs=(), voice=None, http=None, seed=None, stab
             raw = _fetch((node or {}).get("url") if isinstance(node, dict) else None, http or requests)
         else:
             raw = _part(j, {"png": "image", "mp4": "video", "wav": "audio"}[k["ext"]])
-            if not raw and kind == "clip_omni_720_3s": raw = _fetch_google(_link(j, "video"), http or requests)
-        if not raw and k["provider"] == "google" and _declines(said := _says(j)): return _out(kind, "unsettled", "declined: " + said, model=mid)      # it may be billed, but it is no lost answer
+            if not raw and kind in OMNI: raw = _fetch_google(_link(j, "video"), http or requests)
+        if not raw and k["provider"] == "google" and (no := _declines(_says(j))): _SAID.why = no; return _out(kind, "unsettled", "declined: " + no, model=mid)      # it may be billed, but it is no lost answer
         if not raw: return _out(kind, "unsettled", "the answer holds no file that could be fetched", model=mid)
         data = _png(raw) if k["ext"] == "png" else _wav(raw, 48000 if kind == "music_1min" else 24000) if k["ext"] == "wav" else raw
         extra = {"timestamps": j.get("timestamps")} if kind in RATE else None

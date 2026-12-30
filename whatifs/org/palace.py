@@ -859,7 +859,7 @@ def seed_items():
             if not key: bad.append(f"{name}[{n}]: every seed item needs a key"); continue
             clean, p = check(dict(it, key="seed:" + key))
             status = str(it.get("status") or "accepted")
-            if status not in ("accepted", "proposed"): p.append("a seed item starts as accepted or proposed")
+            if status not in ("accepted", "proposed", "retired"): p.append("a seed item starts as accepted or proposed, or is retired")
             if key in seen: p.append(f"duplicate key (also in {seen[key]})")
             seen.setdefault(key, name)
             if p: bad += [f"{name}:{key}: {x}" for x in p]; continue
@@ -875,7 +875,8 @@ def seed_issues():
 
 def ensure_seed(st=None, now=None):
     """Load the founding knowledge idempotently: a new seed item is added, a reworded one becomes a new version, and a status the organisation
-    has changed since is never touched (a seed can not resurrect what was retired)."""
+    has changed since is never touched (a seed can not resurrect what was retired). An item the seed itself marks "retired" (a plan that is closed) leaves
+    the served states ONCE, pinned or not: its row and its history stay, and what was derived from it goes back for re-validation."""
     st = st or store(); now = now or now_utc(); items, bad = seed_items(); have = {r["id"]: r for r in rows(st)}; new, events, changed = [], [], 0
     for it in items:
         old = have.get(it["id"])
@@ -887,9 +888,17 @@ def ensure_seed(st=None, now=None):
         elif old["content_hash"] != it["content_hash"]:
             ver = _write_update(old, it, "build", st, now, body_ref=it["body_ref"]); changed += 1
             events.append(("build", "update", it["id"], ver, old["status"], old["status"], it["seed_key"]))
+    gone = [it for it in items if it["status"] == "retired" and it["id"] in have and have[it["id"]]["status"] in SERVABLE + ("proposed",)]
+    if gone:
+        done = {r.get("item_id") for r in st.rows(VTAB) if r.get("actor") == "build" and r.get("to_status") == "retired"}      # once: what somebody brings back afterwards stays
+        gone = [it for it in gone if it["id"] not in done]
+    for it in gone:
+        st.update(TAB, "id", it["id"], {"status": "retired", "updated": iso(now), "actor": "build", "status_note": "retired by its seed: the plan it states is closed"})
+        events.append(("build", "seed_retire", it["id"], get(it["id"], st)["version"], have[it["id"]]["status"], "retired", it["seed_key"]))
     if new: st.append(TAB, new)
     if events: _log(events, st)
-    return {"added": len(new), "updated": changed, "invalid": len(bad), "seed": len(items)}
+    if gone: _cascade([it["id"] for it in gone], "retired by its seed", st, now)
+    return {"added": len(new), "updated": changed, "invalid": len(bad), "seed": len(items), **({"retired": len(gone)} if gone else {})}
 
 def _fit(parts, n=SUMMARY_MAX):
     out = ""

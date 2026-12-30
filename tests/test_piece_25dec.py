@@ -64,9 +64,9 @@ def test_the_same_words_are_one_drawing_and_small_things_share_one():
     st = story(shot("ROOM", [SON, COIN]), shot("ROOM", [dict(SON), dict(COIN, id="C2"), {"id": "SLIPPER", "what": "one brown slipper", "on": "floor", "tall": 0.12}])); os_ = P.orders(st)
     assert [(o["kind"], o["ids"]) for o in os_] == [("figure", ["SON"]), ("sheet", ["COIN", "SLIPPER"]), ("place", ["PLACE_1"])] and os_[0]["shots"] == [1, 2] and P.names(st, 2) == {"SON": "SON", "C2": "COIN", "SLIPPER": "SLIPPER"} and P.for_shot(st, 2, {"COIN": "c.png"}) == {"C2": "c.png"}
 
-def test_at_most_thirteen_orders_and_five_places_and_a_twin_goes_before_a_figure():
+def test_at_most_thirteen_orders_and_seven_places_and_a_twin_goes_before_a_figure():
     st = story(*[shot("ROOM", [dict(SON, id=f"P{k}", what=f"standing, pose number {k}")], [{"id": f"T{k}", "of": f"P{k}", "only": "a broad smile"}], light=f"light {k}") for k in range(8)]); os_ = [o for o in P.orders(st) if o["kind"] != "place"]
-    assert len(P.orders(st)) - len(os_) == P.PLACES == 5 and len(os_) == P.MOST == 13 and sum(o["kind"] == "figure" for o in os_) == 8 and all(o["refs"] == [f"piece:{o['of']}"] and "ONLY THIS IS NEW" in o["words"] for o in os_ if o["kind"] == "twin")
+    assert len(P.orders(st)) - len(os_) == P.PLACES == 7 and len(os_) == P.MOST == 13 and sum(o["kind"] == "figure" for o in os_) == 8 and all(o["refs"] == [f"piece:{o['of']}"] and "ONLY THIS IS NEW" in o["words"] for o in os_ if o["kind"] == "twin")
 
 def test_the_last_face_of_the_joke_finds_room_first_and_no_order_is_too_long():
     st = story(*[shot("ROOM", [dict(SON, id=f"P{k}", what=f"standing, pose number {k}")], [{"id": f"T{k}", "of": f"P{k}", "only": "a broad smile"}]) for k in range(15)]); os_ = [o for o in P.orders(st) if o["kind"] != "place"]; assert len(os_) == 13 and [o["ids"] for o in os_ if o["kind"] == "twin"] == [["T14"]] and "P14" in [o["id"] for o in os_] and "P0" in [o["id"] for o in os_]
@@ -85,10 +85,10 @@ def test_a_second_order_only_for_a_fault_and_never_a_third():
     st = story(shot("OFFICE", [BOSS], [{"id": "BOSS2", "of": "BOSS", "only": "a soft smile, eyes closed"}])); o, t = words(st, "BOSS"), words(st, "BOSS2"); no = sellers.Declined("declined: third-party content providers")
     assert P.again(st, o, []) is None      # lady and birds were bought twice for no fault anybody could name
     a = P.again(st, o, [{"say": "the left hand has six fingers"}]); assert a["words"].startswith("MIND THIS") and "six fingers" in a["words"] and o["words"] in a["words"] and P.again(st, a, [{"say": "again"}]) is None
-    b = P.again(st, o, no); assert b["refs"] == [] and "in the reference picture" not in b["words"] and "bald" in b["words"] and "ducks" in b["words"] and "our own invention" not in b["words"] and P.again(st, b, no) is None      # one of the kept cast stays himself
+    b = P.again(st, o, no); assert b["refs"] == [] and "in the reference picture" not in b["words"] and "MUSTARD-YELLOW" in b["words"] and "tiny round GOLD glasses" in b["words"] and "our own invention" not in b["words"] and P.again(st, b, no) is None      # one of the kept cast stays himself
     many = story(*(shot("OFFICE", [x]) for x in (BOSS, dict(BOSS, id="CALM", what="from the belt up, smiling"), dict(BOSS, id="SAD", what="from the belt up, weeping")))); assert P.again(many, words(many, "BOSS"), no, ["CALM", "SAD"])["refs"] == ["piece:CALM"] and P.again(many, words(many, "BOSS"), no, ["OTHER"])["refs"] == []
     assert P.again(st, t, no) is None and P.again(st, o, "the line was busy")["words"] == o["words"]
-    st["figures"][0] = dict(CAST["GRUBB"], id="UNCLE"); st["beats"][0]["shots"][0]["stage"]["pieces"][0]["who"] = "UNCLE"; c = P.again(st, words(st, "BOSS"), no); assert "our own invention" in c["words"] and "bald" not in c["words"]
+    st["figures"][0] = dict(CAST["GRUBB"], id="UNCLE", words="The boss: a heavy man of fifty-eight, completely bald, a big black moustache, a blue suit."); st["beats"][0]["shots"][0]["stage"]["pieces"][0]["who"] = "UNCLE"; c = P.again(st, words(st, "BOSS"), no); assert "our own invention" in c["words"] and "bald" not in c["words"]
 
 def test_a_figure_refused_at_its_second_picture_is_refused_itself_and_never_tried_again():
     no = sellers.Declined("declined: third-party content providers"); pose = lambda i, what: dict(BOSS, id=i, what="from the belt up, " + what)
@@ -106,7 +106,7 @@ def test_a_colour_of_the_ground_in_the_figure_gets_the_next_best_ground():      
 def test_a_man_made_up_for_the_film_keeps_his_head_when_a_picture_of_him_is_there():      # GROK 6
     no = sellers.Declined("declined: third-party content providers"); st = story(*(shot("OFFICE", [dict(BOSS, id=i, what="from the belt up, " + w)]) for i, w in (("ONE", "shouting"), ("CALM", "smiling"), ("SAD", "weeping")))); st["figures"][0] = dict(CAST["GRUBB"], id="UNCLE")
     for b in st["beats"][0]["shots"]: b["stage"]["pieces"][0]["who"] = "UNCLE"
-    a = P.again(st, words(st, "ONE"), no, ["CALM", "SAD"]); assert a["refs"] == ["piece:CALM"] and "bald" in a["words"] and "our own invention" not in a["words"]
+    a = P.again(st, words(st, "ONE"), no, ["CALM", "SAD"]); assert a["refs"] == ["piece:CALM"] and "MUSTARD-YELLOW" in a["words"] and "our own invention" not in a["words"]
 
 def test_what_finds_no_room_in_a_film_is_said_once(monkeypatch):      # GROK 10
     from whatifs import core

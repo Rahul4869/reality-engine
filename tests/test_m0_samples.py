@@ -42,7 +42,7 @@ def test_an_unknown_special_kind_is_refused_before_any_import(tmp_path, args, pa
 def test_every_kind_the_code_dispatches_is_known():
     """Every kind a caller hands special.yml, a workflow line names, or the Remake button (specials._await_review) can carry is one cli makes."""
     from whatifs import cli
-    assert cli.SPECIAL_KINDS == ("cast_intro", "special", "casefiles", "compilation", "short", "judge")          # judge: PR 0 (whatifs/judgejob.py)
+    assert cli.SPECIAL_KINDS == ("cast_intro", "special", "casefiles", "compilation", "short", "judge", "set")          # judge: PR 0 (whatifs/judgejob.py); set: the sets (whatifs/setfilm.py)
     assert cli._special_kind(["whatifs.cli", "special"]) == "special" and cli._special_kind(["whatifs.cli", "special", "--kind"]) == ""
     assert cli._special_kind(["whatifs.cli", "special", "--kind", "short", "--force"]) == "short"
     code = {os.path.relpath(f, ROOT).replace(os.sep, "/"): open(f, encoding="utf-8").read() for f in glob.glob(os.path.join(ROOT, "whatifs", "**", "*.py"), recursive=True)}
@@ -393,7 +393,7 @@ def test_samples_calls_no_setting_or_message():
     names = {n.id for n in ast.walk(tree) if isinstance(n, ast.Name)} | {n.attr for n in ast.walk(tree) if isinstance(n, ast.Attribute)}
     assert not names & {"set_setting", "flush_log", "log", "notify", "wa", "send_message", "dispatch", "email", "yt_upload", "ig_reel", "fb_reel"}, names
     mods = {a.name for n in ast.walk(tree) if isinstance(n, ast.ImportFrom) and n.module == "whatifs" for a in n.names}
-    assert mods == {"core", "governor", "looks", "publish", "samplekinds"}, mods      # looks (the desk, 22 Dec): the kept sheet, read only
+    assert mods == {"core", "eleven", "governor", "looks", "publish", "samplekinds"}, mods      # looks (the desk, 22 Dec): the kept sheet, read only; eleven (28 Dec): the live price of its letters
 
 
 def test_a_book_that_died_partway_is_finished_once(world):
@@ -472,7 +472,7 @@ def test_rows_of_a_run_github_no_longer_lists_are_counted(world):
     assert {k: (v["inr"], v["step"], v["card_id"]) for k, v in past.items()} == {"555": (25, "r1s1", "test-card")}
     world.st.d["Cost_Log"] += rows[:2]
     g, gh, p = _gate(world)
-    assert g["go"] and g["ceiling_inr"] == pytest.approx(300 - 25 - 238.68) and g["held"] == []
+    assert g["go"] and g["ceiling_inr"] == pytest.approx(300 - 25 - 238.68) and g["held"] == ["V1.fig1", "sheet_B"]      # 27 Dec 2026: a run GitHub no longer lists still holds its keys from Cost_Log - bought once, not bought again for age alone
 
 
 def test_a_refused_tap_ends_red_with_its_reason(world, tmp_path, monkeypatch):

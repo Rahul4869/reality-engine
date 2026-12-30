@@ -13,13 +13,19 @@ USD_RUN_MOST = 1.50                         # one run's most, whatever is asked 
 BOOT, TAIL = 60, 15                         # seconds counted for the start and the end nobody sees
 # ---- the time, MEASURED 22 Dec 2026 (BRIEFS/FREE_MOTION_RESULT.md): 212 s a start with BOOT in it, then machine seconds for each second of clip
 LOAD_S = 152
-GEN = {(480, 832): 1.88, (720, 1280): 4.09}
+GEN = {(480, 832): 1.88, (832, 480): 1.88, (720, 1280): 4.09, (1280, 720): 4.09}      # the wide one MEASURED 30 Dec 2026 over 13 clips: 3.7, counted as the upright one of as many points
 FPS = 24
 # ---- THE TAKES OF A FELT SHORT (FELTM, 23 Dec 2026): several tries a shot in one start. MEASURED 23 Dec 2026 over 9 starts of the film made by hand: the model is in after 39 to 86 s, the
 # first clip of a start takes 17 s more than the ones after it, 97 frames at 720 x 1280 take 15.5 s
 START_S = 15                                # what a felt start counts for the seconds nobody sees: the bill of 23 Dec 2026 shows 3 on each of three starts (what is ASKED keeps BOOT: the wait for a machine)
 TAKES_LOAD_S, FIRST_S = 105, 17
 TAKES_USD_MOST = 2.60                       # one start's most: eight shots, 19 takes of 125 frames and 4 made again
+WHOLE_USD_MOST = 5.50                       # one start's most for a painted film in which every view moves (30 Dec 2026): about 330 short clips
+# ---- THE SHARPENER of drawn clips: the model makes them at 832 x 480, the size its makers recommend for these four steps, and this small open net made for drawn films (Real-ESRGAN
+# animevideov3, BSD-3) brings them to 1920 x 1080 on the same card. Seen 30 Dec 2026: crisper than the same clip made at 1280 x 720, at less than half its machine time
+SHARP_URL = "https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.5.0/realesr-animevideov3.pth"
+SHARP_SHA, SHARP_AT, SHARP_W, SHARP_H = "b8a8376811077954d82ca3fcf476f1ac3da3e8a68a4f4d71363008000a18b75d", "realesr-animevideov3.pth", 1920, 1080
+SHARP_S = 0.3                               # machine seconds counted for sharpening one second of clip (an estimate, high)
 REMAKES, SHOT_REMAKES = 4, 2                 # takes made again in one start, all shots together; and of one shot: a hopeless one does not eat what the others need
 GOES_ON = 5                                 # a clip that goes on starts on the last five frames of the one before it
 # ---- the model (its licence, OpenMDW-1.1, allows this use), pinned to one commit; the weights are the one thing kept over there
@@ -34,7 +40,7 @@ def least_of(secs): return int(float(secs) * FPS)                               
 def clip_s(j): return GEN[(int(j["w"]), int(j["h"]))] * frames_of(j["secs"]) / FPS
 def need_s(jobs): return BOOT + LOAD_S + sum(clip_s(j) for j in jobs)              # machine seconds, when nothing goes wrong
 def grid(secs): return 4 * max(1, round((float(secs) * FPS - 1) / 4)) + 1           # 125/24 s asked = 125 frames (frames_of adds 0.2 s first: that is the old order's "5 s")
-def take_s(j): return GEN[(int(j["w"]), int(j["h"]))] * int(j["n"]) / FPS
+def take_s(j): return (GEN[(int(j["w"]), int(j["h"]))] + (SHARP_S if j.get("sharp") else 0)) * int(j["n"]) / FPS
 def takes_s(jobs, tries=True):
     """Machine seconds of an order of takes: one of every shot, or (tries) all that are asked and the ones that may be made again."""
     return BOOT + TAKES_LOAD_S + FIRST_S + sum(take_s(j) * (j["tries"] if tries else 1) for j in jobs) + (REMAKES * max((take_s(j) for j in jobs), default=0) if tries else 0)
@@ -67,7 +73,7 @@ def _load():
 
 def _gen(p, text, dur, n, w, h, seed, **held):
     import numpy as np, torch
-    words = {"temporal_caption": text, "duration": dur, "fps": float(FPS), "resolution": {"H": h, "W": w}, "aspect_ratio": "9,16"}
+    words = {"temporal_caption": text, "duration": dur, "fps": float(FPS), "resolution": {"H": h, "W": w}, "aspect_ratio": "16,9" if w > h else "9,16"}
     v = p(prompt=json.dumps(words), **held, num_frames=n, height=h, width=w, fps=float(FPS), add_resolution_template=False,
           add_duration_template=False, generator=torch.Generator("cuda").manual_seed(seed), output="videos")
     v = v[0] if isinstance(v[0], (list, tuple)) else v
@@ -87,12 +93,38 @@ def _shoot(p, j, first, last, tail, seed):
     return ask(video=a, condition_frame_indexes_vision=at, condition_video_keep="first")
 
 
-def _mp4(v):
+def _sharpener():
+    """The sharpener on the card: seventeen plain layers, their picture four times as large laid on the picture itself."""
+    import torch
+    from torch import nn
+    body = [nn.Conv2d(3, 64, 3, 1, 1), nn.PReLU(64)]
+    for _ in range(16): body += [nn.Conv2d(64, 64, 3, 1, 1), nn.PReLU(64)]
+    net = nn.Module(); net.body = nn.ModuleList(body + [nn.Conv2d(64, 48, 3, 1, 1)])
+    d = torch.load(os.path.join(AT, SHARP_AT), map_location="cpu", weights_only=True); net.load_state_dict(d.get("params", d))
+    return net.eval().half().to("cuda")
+
+
+def sharpen(net, v, w=SHARP_W, h=SHARP_H, lot=8):
+    """A clip's pictures (h, w, 3, whole numbers) at w x h, drawn lines crisp."""
+    import numpy as np, torch
+    from torch.nn import functional as F
+    out, where = [], next(net.parameters())
+    with torch.no_grad():
+        for a in range(0, len(v), lot):
+            x = torch.from_numpy(np.stack([np.asarray(f) for f in v[a:a + lot]])).to(where.device).permute(0, 3, 1, 2).to(where.dtype) / 255; y = x
+            for layer in net.body: y = layer(y)
+            y = F.pixel_shuffle(y, 4) + F.interpolate(x, scale_factor=4, mode="nearest")
+            y = F.interpolate(y.float(), size=(h, w), mode="area").clamp(0, 1)
+            out += list((y * 255).round().byte().permute(0, 2, 3, 1).cpu().numpy())
+    return out
+
+
+def _mp4(v, crf="12"):
     import tempfile
     import imageio.v2 as imageio
     with tempfile.TemporaryDirectory() as d:
         p = os.path.join(d, "clip.mp4")
-        with imageio.get_writer(p, fps=FPS, codec="libx264", quality=None, macro_block_size=1, pixelformat="yuv420p", output_params=["-crf", "12", "-preset", "fast"]) as wr:
+        with imageio.get_writer(p, fps=FPS, codec="libx264", quality=None, macro_block_size=1, pixelformat="yuv420p", output_params=["-crf", crf, "-preset", "fast"]) as wr:
             for f in v: wr.append_data(f)
         with open(p, "rb") as f: return f.read()
 
@@ -157,10 +189,10 @@ def film(p):
     yield {"end": ""}
 
 
-def _sift(v, still, j, drop, path):
+def _sift(v, still, j, drop, path, big=None):
     """What code says of a take before the next one hangs on it, and the take as a file: cloud_motion's own faults first, then takepick.code (part P; not there = nothing is thrown out by it)."""
     if len(v) < 2: return {"fault": "none", "ok": False, "why": [], "mp4": b""}
-    bad = fault(v, still, int(j["n"]) - 4, drop); mp4 = _mp4(v)
+    bad = fault(v, still, int(j["n"]) - 4, drop); mp4 = _mp4(big, "20") if big else _mp4(v)      # big = the same clip sharpened: it is judged as it was made and goes home as it is shown
     if bad: return {"fault": bad, "ok": False, "why": [bad], "mp4": mp4}
     try:
         with open(path, "wb") as f: f.write(mp4)
@@ -194,8 +226,14 @@ def takes(p):
         k = len(made[j["i"]]); t = time.time(); tail = [Image.fromarray(f) for f in go["end"]] if go else None; first = tail[0] if tail else pic[j["first"]]; err = ""
         try: v = _shoot(pipe, j, first, pic.get(j.get("last")), tail, int(j["seed"]) + k); broke = 0
         except Exception as e: v, err = [], type(e).__name__[:40]; broke += 1
+        big = None
+        if v is not None and len(v) and j.get("sharp"):
+            try:
+                if "sharp" not in HELD: HELD["sharp"] = _sharpener()
+                big = sharpen(HELD["sharp"], v, *((SHARP_W, SHARP_H) if j["w"] > j["h"] else (SHARP_H, SHARP_W)))      # a phone's clip stands upright
+            except Exception as e: err = f"not sharpened ({type(e).__name__})"[:40]
         x = {"i": j["i"], "take": k, "seed": int(j["seed"]) + k, "from": go["take"] if go else None, "s": round(time.time() - t, 1), "err": err, "end": v[-GOES_ON:]}
-        x["said"] = hand.submit(_sift, v, first, j, p["drop"], os.path.join(d, f"{j['i']}_{k}.mp4")); made[j["i"]].append(x); line.append(x)
+        x["said"] = hand.submit(_sift, v, first, j, p["drop"], os.path.join(d, f"{j['i']}_{k}.mp4"), big); made[j["i"]].append(x); line.append(x)
     def home(wait=False):
         while line and (wait or line[0]["said"].done()):
             x = line.pop(0); x = {k: x[k] for k in ("i", "take", "seed", "from", "s", "err")} | x["said"].result(); shelve(p, next(j for j in jobs if j["i"] == x["i"]), x, "mp4"); yield x
@@ -220,10 +258,20 @@ def takes(p):
     yield from home(wait=True); yield {"end": end, **laid(p)}
 
 
+def fetch_sharp():
+    """The sharpener's two and a half megabytes, by their own fingerprint: anything else is not kept."""
+    import hashlib, urllib.request
+    b = urllib.request.urlopen(SHARP_URL, timeout=120).read()
+    if hashlib.sha256(b).hexdigest() != SHARP_SHA: raise RuntimeError("the sharpener is not the one that was tried")
+    with open(os.path.join(AT, SHARP_AT), "wb") as f: f.write(b)
+
+
 def fetch():
-    from huggingface_hub import snapshot_download
-    snapshot_download(MODEL, revision=COMMIT, local_dir=os.path.join(AT, "cosmos"), ignore_patterns=["assets/*", "*.mp4"])
-    with open(os.path.join(AT, MARK), "w") as f: f.write(COMMIT)
+    if not os.path.isfile(os.path.join(AT, MARK)):
+        from huggingface_hub import snapshot_download
+        snapshot_download(MODEL, revision=COMMIT, local_dir=os.path.join(AT, "cosmos"), ignore_patterns=["assets/*", "*.mp4"])
+        with open(os.path.join(AT, MARK), "w") as f: f.write(COMMIT)
+    if not os.path.isfile(os.path.join(AT, SHARP_AT)): fetch_sharp()
     W.commit()
 
 
@@ -261,7 +309,10 @@ if modal:
 CODES = {"AuthError": "refused", "PermissionDeniedError": "refused", "ResourceExhaustedError": "credit", "ConnectionError": "net", "ServiceError": "net", "FunctionTimeoutError": "stop"}
 
 
-def meter(): return float(modal.Workspace.from_context().billing.summary().metered_cost)      # before the free gigabytes are taken off: a little high, never low
+def meter():
+    """What the month has used of the free credit: the bill before the credit, less what is free beside it. The gigabytes that lie there are free and were counted as used: seven dollars of the thirty (30 Dec 2026)."""
+    s = modal.Workspace.from_context().billing.summary(); free = getattr(s, "adjustments", None) or {}
+    return float(s.metered_cost) + sum(min(0.0, float(x)) for k, x in dict(free).items() if str(k) != "Credits")
 
 def read_meter(d):
     """The account's own meter, no machine asked: report.json says the month's dollars, or null."""
@@ -375,6 +426,9 @@ class Takes(Run):
     """A felt Short's order: every take is written down as it comes (t<shot>_<take>.mp4), with what the machine said of it."""
     told, boot = ("jobs", "allow", "drop", "files", "remakes"), START_S
     def need(self): return takes_s(self.p["jobs"], tries=False)
+    def lacks(self):
+        there = {e.path.strip("/") for e in W.listdir("/")}
+        return ([] if MARK in there else [MODEL]) + ([SHARP_AT] if SHARP_AT not in there and any(j.get("sharp") for j in self.p["jobs"]) else [])
     def ask_it(self, told): return takes_it.remote_gen(told)
     def keep(self, x):
         if x["mp4"]:

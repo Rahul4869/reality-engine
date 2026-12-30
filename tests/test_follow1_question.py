@@ -9,6 +9,9 @@ RAW = json.load(open(os.path.join(HERE, "fake.json"), encoding="ascii"))["story"
 Q = "Which lie would your grandmother taste first?"
 RULE = "If your grandmother could taste every lie, what would you do first?"
 
+@pytest.fixture(autouse=True)
+def stories_on(setting): setting("STORY_3D_ON", "TRUE")      # the invitation is said only while stories are made
+
 def said(q): return ST.read(dict(copy.deepcopy(RAW), own_question=q))["own_question"]
 def kept(q, sid="SH1"): ST.keep(ST.read(dict(copy.deepcopy(RAW), own_question=q)), sid)
 ASK = "\n" + LAD.INVITE      # under every story, since the writer is asked to name the comment a story came from (row B20)

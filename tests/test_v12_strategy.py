@@ -927,7 +927,7 @@ def test_a_rejected_video_closes_the_uploads_in_true_words_and_one_tap_opens_the
     states(monkeypatch, {"v1": {"upload": "processed"}, "v2": {"upload": "rejected", "reason": "inappropriate"}})
     assert RISK.run()[0] == 1 and core.S("UPLOAD_LOCK") == "on"
     a = next(x for x in core.store().rows("Owner_Actions") if x["kind"] == "risk_lock")
-    assert a["text"].startswith("The uploads are closed: YouTube rejected Case 2 (inappropriate).") and "private" not in a["text"].lower() and "audit" not in a["text"].lower()
+    assert a["text"].startswith("Uploads are closed: YouTube rejected Case 2 (inappropriate).") and "private" not in a["text"].lower() and "audit" not in a["text"].lower()
     assert not a["expires_at"] and NTF.answer(a["id"], "RISK OPEN v2") == "the uploads are open" and core.S("UPLOAD_LOCK") == "off"
     assert RISK.run()[0] == 0                                                                                   # a second review with the same flag writes nothing new
 
@@ -949,7 +949,7 @@ def test_his_own_delete_closes_nothing_and_is_not_asked_again_and_an_unanswered_
     RISK.run(); assert len([x for x in core.store().rows("Owner_Actions") if x["kind"] == "risk_gone"]) == 1       # never asked again
     live_episode(3, "v3"); states(monkeypatch, {"v1": {"upload": "processed"}, "v2": {"upload": "deleted"}})       # v3 is gone and he says nothing
     RISK.run(); NTF.expire_defaults(now=core.now_utc() + dt.timedelta(hours=13))
-    assert core.S("UPLOAD_LOCK") == "on" and next(x for x in core.store().rows("Owner_Actions") if x["kind"] == "risk_lock")["text"].startswith("The uploads are closed: Case 3 is gone from YouTube and you did not say")
+    assert core.S("UPLOAD_LOCK") == "on" and next(x for x in core.store().rows("Owner_Actions") if x["kind"] == "risk_lock")["text"].startswith("Uploads are closed: Case 3 vanished from YouTube and you did not say")
 
 def test_his_own_delete_puts_no_question_on_the_research_agenda_and_no_watch_line_in_his_week(monkeypatch, setting):
     """V4's finish C6: after "I deleted it" the watch book's rows still read as a live danger - R&D was asked a paid question about "his own
@@ -971,8 +971,8 @@ def test_a_limited_video_later_rejected_closes_the_uploads_and_a_failed_act_is_t
     real = RISK.lock; monkeypatch.setattr(RISK, "lock", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("planted")))
     RISK.run(); assert core.S("UPLOAD_LOCK") == "off"                                                      # the act failed: no row - tried again
     monkeypatch.setattr(RISK, "lock", real); RISK.run(); lk = [a for a in core.store().rows("Owner_Actions") if a["kind"] == "risk_lock"]
-    assert core.S("UPLOAD_LOCK") == "on" and len(lk) == 1 and lk[0]["text"] == ("The uploads are closed: YouTube rejected Case 1 (inappropriate). Look at it in "
-           "Studio first - the next violation inside 90 days is a strike. One tap opens the uploads again."), lk
+    assert core.S("UPLOAD_LOCK") == "on" and len(lk) == 1 and lk[0]["text"] == ("Uploads are closed: YouTube rejected Case 1 (inappropriate). They stay closed for 14 days, then check the channel and try one test film. "
+           "Look at it in Studio first - the next violation inside 90 days is a strike. One tap opens uploads sooner."), lk
     setting("UPLOAD_LOCK", "off"); live_episode(2, "v2")
     core.store().append("Monitor48", [{"kind": "long", "published": core.iso(core.now_utc()), "v48": "n/a"}])     # an unrelated fault in the review
     states(monkeypatch, {"v1": {"upload": "rejected", "reason": "inappropriate"}, "v2": {"upload": "rejected", "reason": "spam"}})
@@ -1843,11 +1843,11 @@ def test_the_risk_locks_own_words_in_one_row_with_one_tap(setting):
     RISK.lock("v1", "a video was rejected by YouTube"); assert core.S("UPLOAD_LOCK") == "on"
     rows = [x for x in core.store().rows("Owner_Actions") if x["kind"] == "risk_lock"]; assert len(rows) == 1, rows
     a = rows[0]; assert a["tier"] == "now" and a["dedupe_key"] == "risk_lock|v1", a
-    assert a["text"].startswith("The uploads are closed: a video was rejected by YouTube.") and "One tap opens the uploads again." in a["text"], a["text"]
-    assert json.loads(a["buttons"]) == [["Open the uploads", "RISK OPEN v1"]] and a["default_action"] == "the uploads stay closed until you open them", a
+    assert a["text"].startswith("Uploads are closed: a video was rejected by YouTube.") and "One tap opens uploads sooner." in a["text"], a["text"]
+    assert json.loads(a["buttons"]) == [["Open the uploads", "RISK OPEN v1"]] and a["default_action"] == "uploads stay closed until the wait ends or you open them", a
     RISK.lock("v2", "gone 26 hours")
     b = next(x for x in core.store().rows("Owner_Actions") if x["kind"] == "risk_lock" and x["dedupe_key"] == "risk_lock|v2")
-    assert b["text"].startswith("The uploads are closed: v2 is gone from YouTube"), b["text"]
+    assert b["text"].startswith("Uploads are closed: v2 vanished from YouTube"), b["text"]
     assert not any("audit" in str(x.get("text") or "").lower() for x in core.store().rows("Owner_Actions")), core.store().rows("Owner_Actions")
 
 def test_settle_resends_a_decided_rows_lost_ticket_once_then_voids_it(monkeypatch, setting):

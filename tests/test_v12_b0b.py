@@ -176,7 +176,7 @@ def test_sweep_refuses_a_work_folder_inside_the_repo_and_reports_a_dead_child(tm
 # Found by the first run with public annotations: GitHub's Checks installed OpenCV without bounds and got 5.0.0, while production (requirements.txt)
 # pins it below 5 - every "green on GitHub" had been measured on another major version than the one that renders the videos.
 import re, glob
-ONLY_IN_PRODUCTION = {"kokoro", "transformers", "onnxruntime", "onnx"}          # the voice engine and its models, and the cutter (storymask, whose file of 224 MB no test fetches): too heavy for a test machine, replaced by stand-ins in every test
+ONLY_IN_PRODUCTION = {"kokoro", "transformers", "onnxruntime", "onnx", "faster-whisper"}          # the voice engine and its models, and the cutter (storymask, whose file of 224 MB no test fetches): too heavy for a test machine, replaced by stand-ins in every test; the listener (voiceheard): its model is fetched by no test, a stand-in reader speaks
 
 def _pins(path=None):
     out = {}
@@ -213,7 +213,7 @@ def test_every_workflow_installs_a_pinned_package_with_the_production_bounds():
     assert _unpinned(lines, pins) == []
     # the other way round: the line GitHub's Checks used until this batch is caught, and so is a wrong bound
     old = [("checks.yml", '      - run: pip install -q "numpy>=1.26,<2.1" opencv-python-headless pillow soundfile requests pytest')]
-    bad = _unpinned(old, pins); assert len(bad) == 4 and any("opencv-python-headless (production pins opencv-python-headless>=4.9,<5)" in b for b in bad)
+    bad = _unpinned(old, pins); assert len(bad) == 4 and any("opencv-python-headless (production pins opencv-python-headless>=4.13.0.92,<=4.13.0.92)" in b for b in bad)
     assert _unpinned([("x.yml", 'pip install -q "opencv-python-headless>=4.9,<6"')], pins) and not _unpinned([("x.yml", "pip install -q pytest pyyaml")], pins)
 
 def test_this_machine_runs_the_library_versions_production_pins():

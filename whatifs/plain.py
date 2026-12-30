@@ -22,6 +22,7 @@ TABLE = {
     "pipeline_stop": (STOPS, "{stop}", "read it and do the step it names; {labels} closes the card", FREE, "{default}"),      # its name: notify.STAND, by its own matter
     "org_watchdog": (STOPS, "The watchdog stopped", "{labels}", FREE, "it is checked again at the next run"),
     "input_unread": (STOPS, "A message of yours was not read", "{labels}", FREE, "your message stays unread"),
+    "viewer_distress": (OPEN, "A viewer under a film asked for help", "open the comment on the film if you want to look", FREE, "no reply was sent"),
     # what stops videos now: the holds
     "contract_hold": (STOPS, "{video} is held by a check", "{labels}", "Fix or Rewrite uses a little of the month's money; the other answers cost nothing", HELD),      # two senders, other buttons: his own labels
     "floor_hold": (STOPS, "{video} is held: a first-time viewer would leave", "Publish anyway sends it out; Drop it ends it", FREE, HELD),
@@ -35,6 +36,7 @@ TABLE = {
     "creative_review": (APPROVE, "Review {video}", "{labels}", FREE, "{default}"),
     "floor_eye": (APPROVE, "Watch {video} before it posts", "{labels}", FREE, "{default}"),
     "prepublic": (APPROVE, "{video}: one step before it goes public", "do the step it names, then tap Done", FREE, "{default}"),
+    "end_screen": (APPROVE, "{video}: its end screen", "do the steps it names, then tap {labels}", FREE, "{default}"),
     "shorts_kept": (APPROVE, "A Short is kept back", "Post it sends it out; Keep it keeps it back", FREE, "it stays kept back"),
     # money that will stop videos
     "recharge": (MONEY, "A balance needs you", "recharge it on its own page", "what you add", "the work that needs it waits"),
@@ -47,7 +49,7 @@ TABLE = {
     "voice_budget": (MONEY, "Set the budget for a new voice", "{labels}", "the amount you set, from the month's money", "{default}"),
     "budget": (MONEY, "New tools wait for money", "{labels}", "the amount on the button, from the month's money", "{default}"),
     "budget_all": (MONEY, "Rs 20,000 a month for everything", "{labels} sets the month's money to Rs 20,000", "Rs 20,000 a month in all. {parts}", "{default}"),      # T27 of job 26: his one tap of TAP_FIGURES section 1
-    "google_credit": (MONEY, "Your Gemini Ultra's Google credit", "{labels} says it is claimed; it counts once Google's bill shows it", FREE, "{default}"),      # ruling 9 (a); P1 B
+    "google_credit": (MONEY, "Your Google credit", "{labels} says it is claimed; it counts once Google's bill shows it", FREE, "{default}"),      # ruling 9 (a); P1 B
     "google_proof": (MONEY, "Does Google's bill show your credit?", "{labels}, from your dashboard", FREE, "{default}"),      # P1 B (finance.google_proof_card)
     # any other choice
     "org_lever": (DEADLINE, "A setting change needs your OK", "Approve makes the change; Reject keeps it as it is", FREE, "{default}"),
@@ -55,12 +57,15 @@ TABLE = {
     "bakeoff": (DEADLINE, "Pick the better model", "{labels}", FREE, "{default}"),
     "breakout": (DEADLINE, "A video is taking off", "{labels}", "the follow-ups come from the month's money", "{default}"),
     "expiry": (DEADLINE, "Something expires soon", "renew it on its own page, then tap Done", FREE, "it stops working on its date"),
+    "meta_key_renewal": (OPEN, "{stop}", "follow the steps on this card", FREE, "{default}"),
     "build_ready": (DEADLINE, "A change to the pipeline is ready", "Merge puts it in; Reject drops it", FREE, "{default}"),
     "build_wait": (DEADLINE, "A change waits for next month's build money", "{labels}", "the amount on the button, from the build money", "{default}"),
     "ladder": (DEADLINE, "The next long video", "{labels}", FREE, "{default}"),
     "occasion": (DEADLINE, "An occasion special", "{labels}", FREE, "{default}"),
     "replan": (DEADLINE, "The week's plan", "Approve all starts it; Not now keeps the plan you have", FREE, "{default}"),
     "linkpack": (DEADLINE, "Link each Short to its long video", "add the links in YouTube Studio, then tap Done", FREE, "{default}"),
+    "hit_lead": (DEADLINE, "A hit: send its viewers on", "set its Related video in YouTube Studio, then tap Done", FREE, "{default}"),      # JOB 65 part 5
+    "studio_week": (DEADLINE, "Look into YouTube Studio", "look for a warning, a claim or a message, then tap All clear or what you found", FREE, "{default}"),      # JOB 65 part 6; 27 Dec 2026: the five taps
     "api_audit_wait": (STOPS, "Google's audit answer", "when Google approves, write approved in your Sheet, on the line the card names", FREE, "new videos stay paused"),
     "repair_waiting": (DEADLINE, "The pipeline's code needs a repair", "open its page and do what the card says, then tap Done", FREE, "the fault stays as it is"),
     "model_dead": (STOPS, "A model stopped working", "{labels}", FREE, "{default}"),
@@ -78,7 +83,11 @@ TABLE = {
     "voice_trial": (DEADLINE, "Pick the Shorts' voice", "{labels}", FREE, "{default}"),
     "audit_p0": (DEADLINE, "A serious audit finding", "{labels}", FREE, "{default}"),
     "wa_currency": (DEADLINE, "Your WhatsApp account is not in rupees", "say yes in your chat to a rupee account, then tap Done", FREE, "WhatsApp may stop on 1 January 2027; your dashboard and your e-mail carry everything"),
+    "phone_lost": (STOPS, "If your phone is lost, stop WhatsApp", "{labels}", FREE, "WhatsApp answers stay on until you tap"),      # 27 Dec 2026
+    "copyright_claim": (OPEN, "A film may carry a copyright claim", "look in YouTube Studio for a claim, then tap Seen", FREE, "{default}"),      # 27 Dec 2026
+    "longcold_phone": (DEADLINE, "Put long films up from your phone", "tap it, and each long film comes to you to upload", FREE, "{default}"),      # 27 Dec 2026
     "post_film": (OPEN, "A film to post by hand", "put its file up as private; the pipeline writes the words and opens it", FREE, "{default}"),
+    "cover_swap": (DEADLINE, "A second cover for {video}", "show the second cover, or keep the first", FREE, "{default}"),
     "duty": (OPEN, "A dated duty of yours", "do it, then tap Done", FREE, WAITS),
     "split": (DEADLINE, "How many Shorts this month", "{labels}", FREE, "{default}"),
     "clip_price": (DEADLINE, "A clip price changed", "{labels}", FREE, "{default}"),
@@ -113,6 +122,7 @@ TABLE = {
     "month_card": (MONEY, "What this month needs", "{labels}, from your dashboard", "only what you recharge yourself", "{default}"),
     "judge_small": (DEADLINE, "The film check needs you", "One tap runs the full check of the model that judges your films", "the check only, at most the sum the message names", "{default}"),
     "money_cell": (MONEY, "A sum in your Sheet cannot be read", "type it as digits in your Sheet, tab Settings", FREE, "{default}"),
+    "paused_bad": (OPEN, "Everything is paused: a cell cannot be read", "type it again in your Sheet, tab Settings", FREE, "{default}"),
     "push_end": (DEADLINE, "Keep this pace of Shorts", "No end date keeps it; the other button lets it end on its day", "nothing more: the month's money limit stays as it is", "{default}"),
     "old_private": (DEADLINE, "An old video is kept private", "{labels}", FREE, "{default}"),
     "cold_start": (DEADLINE, "Shorts are not shown yet", "{labels}", FREE, "{default}"),
@@ -125,7 +135,7 @@ TABLE = {
     "balance_low": (MONEY, "{name} runs low", "recharge it on its own page, then tell the dashboard", "what you add", "{until_line}"),
 }
 DASH_KINDS = ("merge", "pick", "sheets", "balance_empty", "balance_low")      # rows the dashboard builds itself
-BY_LINK = ("kids_flag", "uploads_private", "hd_blocked", "door_private", "api_audit", "recharge", "drive_full", "film_changed", "ypp_tier", "expiry", "google_testing", "google_signin_dead", "prepublic")      # a card whose act is one link he must open
+BY_LINK = ("kids_flag", "uploads_private", "hd_blocked", "door_private", "api_audit", "recharge", "drive_full", "film_changed", "ypp_tier", "expiry", "meta_key_renewal", "google_testing", "google_signin_dead", "prepublic", "end_screen", "copyright_claim")      # a card whose act is one link he must open
 
 def labels(row):
     """The card's own button labels, in order."""
@@ -147,6 +157,7 @@ def words(row, now=None, **vals):
     from whatifs.core import parse_iso
     kind = str(row.get("kind") or "")
     rank, title, tap, cost, leave = TABLE.get(kind) or (STOPS if NT.klass(kind) in (NT.ALARM, NT.HOLD) else DEADLINE, NT.name(kind), "{labels}", FREE, "{default}")
+    if kind == "post_film" and NT.long_card(row): tap = "follow the numbered steps on the card"      # JOB K16
     t = parse_iso(NT.deadline(row) if row.get("expires_at") else row.get("default_at") or "")
     default = str(row.get("default_action") or row.get("default_label") or "").strip().rstrip(".")
     lab = labels(row) or list((row.get("verbs") or {}).keys())
