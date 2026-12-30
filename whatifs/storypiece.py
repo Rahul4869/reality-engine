@@ -9,7 +9,7 @@
 from __future__ import annotations
 import json, os, re
 
-AIM, MOST, PLACES = 10, 13, 5      # the orders a film is meant to need, the most it may have, and the most empty places beside them (help desk 4, 25 Dec 2026: SNORE needs 13)
+AIM, MOST, PLACES = 10, 13, 7      # the orders a film is meant to need, the most it may have, and the most empty places beside them (help desk 4, 25 Dec 2026: SNORE needs 13 and 7: a shot without a place buys a clip, Rs 350 with five places, Rs 292 with seven)
 STRETCH = 1.6                   # so many times a drawing may be enlarged: past it a face goes soft, and the shot is one step wider (place)
 SHEET_MOST = 4                  # the most pieces on one picture
 ROOM = {4: 0.25, 3: 0.32, 2: 0.50}      # how tall (a share of the film's picture) a piece may be shown that shares its picture with so many: past it one would see it was drawn small (a drawing is 1376 dots high, the film 1920)

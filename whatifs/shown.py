@@ -20,6 +20,52 @@ def films(now):
     out = [(str(k), str(y), parse_iso(p), kind) for k, y, p, kind in LIFE._public()]
     return sorted((f for f in out if f[2] and f[2] <= now and not LIFE.old(f[2])), key=lambda f: f[2])
 
+def scene_mark(row):
+    """THE ONE READER of a scene Short's mark (a Short cut from a scene of a long film): (the id of its long film, which scene), ("", "") for every other row. The mark stands in the row's `turns`
+    cell, where a row already says what it is: "story_scene_of=<id of the long film>;story_scene=<which scene>"."""
+    got = dict(p.split("=", 1) for p in str((row or {}).get("turns") or "").split(";") if "=" in p)
+    return got.get("story_scene_of", "").strip(), got.get("story_scene", "").strip()
+
+def story_film(row):
+    """Row 44, THE ONE MARK of our story films for the guards against posting a story twice: a story Short (slate story:) or a scene Short (scene_mark). A long film is none: it and its scene Shorts are no copies."""
+    from whatifs import storyshort as STY
+    return bool(STY.told(row) or scene_mark(row)[0])
+
+def public_hours(rows, now=None):
+    """Publication times by film id, from one read of each publication tab."""
+    from whatifs import comicfilm as CF, hdgate as HG, publish as PUB
+    if not rows: return {}
+    now, st = now or now_utc(), store()
+    waits, uploads = {}, {}
+    for w in st.rows(HG.TAB):
+        waits.setdefault(str(w.get("vid")), w)
+    for u in st.rows(PUB.LEDGER):
+        uploads.setdefault(str(u.get("yt_id")), u.get("public_at") or u.get("ts"))
+    hours = CF.hours()
+    out = {}
+    for r in rows:
+        fid, vid = str(r.get("id")), str(r.get("yt_id"))
+        if r.get("status") == CF.PAUSE_HELD: continue      # M9c: held by a pause = not public
+        w = waits.get(vid) or {}
+        at = parse_iso(hours.get(fid))
+        if w and w.get("state") not in (HG.PUBLIC, HG.CAP) or at and at > now: continue
+        out[fid] = parse_iso(w.get("public_at")) or at or parse_iso(uploads.get(vid)) or parse_iso(r.get("ts"))
+    return out
+
+
+def public_hour(r, now=None):
+    """The HD gate's own note, the slot, the first public sighting, or the row's hour. None when still waiting."""
+    return public_hours([r], now).get(str(r.get("id")))
+
+
+def long_films(now=None):
+    """[(row of tab Specials, when it went public)] of every public long film (kind "setfilm"), newest first: POSTED with its address; one the HD gate still holds private is not public."""
+    now = now or now_utc()
+    rows = [r for r in store().rows("Specials") if r.get("kind") == "setfilm" and r.get("status") == "POSTED" and str(r.get("yt_id") or "").strip()]
+    hours = public_hours(rows, now)
+    return sorted(((r, t) for r in rows if (t := hours.get(str(r.get("id")))) and t <= now), key=lambda x: x[1], reverse=True)
+
+
 def _told():
     try: v = json.loads(S("SHOWN_LOOKED") or "{}")
     except ValueError: v = {}
@@ -137,6 +183,11 @@ def _first_no(f, x, now, known, got):
     if _views(x) >= SHOWN_N: return ("shown",)
     return _twice(f, x, known, got) or ("waits",)      # 6. nothing is wrong with it: YouTube has not shown it yet, which says nothing of the film and is no card
 
+def claim(vid, when, title="", now=None):
+    """27 Dec 2026: a copyright claim found on a film (Studio shows it; no free call reads it): one card of kind film_changed with the dispute's last day worked out."""
+    from whatifs import lastday as LD
+    return LD.send_claim(vid, when, title=title, now=now)
+
 def _card(f, x, kind, key, text, now):
     """One card a cause and film for ever, whoever told it first. What the watch book would find too is written down as known there."""
     from whatifs import notify as NT
@@ -175,7 +226,8 @@ COPIES_H = 6      # hours between two looks for a second copy (two units each)
 def copies(now=None):
     """NO FILM TWICE (24 Dec 2026): YouTube holds copies back. A video on the channel that no record knows and that bears the title of a film of ours that is up already, or two of them while it is on its way, is ONE card a video;
     nothing here opens or deletes one, and its card leaves once it is gone. Returns how many stand there. Asked by the tick, paused or not."""
-    if not S("SHOWN_LOOK_ON", bool) or not S("POST_BY_HAND_ON", bool): return 0
+    from whatifs import handback as HB
+    if not S("SHOWN_LOOK_ON", bool) or not HB.by_hand(): return 0
     from whatifs import notify as NT, publicdoor as DOOR, publish as PUB, release as REL, shorts2 as SH, storyshort as STY
     now = now or now_utc(); told = _told(); last = parse_iso(told.get("copies"))
     if last and now - last < dt.timedelta(hours=COPIES_H): return 0
@@ -184,7 +236,7 @@ def copies(now=None):
     except Exception as e: log(f"shown: the channel's own list was not read for second copies ({scrub(e)[:100]})", "WARN"); return 0
     found = {}; recs = [r for r in safe_rows(REL.TAB) if r.get("platform") == "youtube"]
     for r in safe_rows("Specials") if new else ():
-        if not r.get("made") or not STY.told(r) or r.get("status") == SH.HAND_WAITS: continue
+        if not r.get("made") or not story_film(r) or r.get("status") == SH.HAND_WAITS: continue
         mine = [x for x in recs if str(x.get("id")) == str(r["id"])]; one = DOOR.hand_vid(r["id"]); names = {PUB.plain(SH._hand_title(r))} | {PUB.plain((REL._js(x.get("sent"), {}).get("snippet") or {}).get("title") or "") for x in mine}
         ids = [(v, t) for v, t, _at in new if v != one and PUB.plain(t) and PUB.plain(t) in names]
         if ids and (one or r.get("yt_id") or any(x.get("native_id") for x in mine) or len(ids) > 1): found.update({v: (r["id"], t) for v, t in ids})
@@ -200,8 +252,8 @@ def may_follow(now=None):
     """(may the next film go out, why not). Asked by release._release for a story of which nothing is out yet: after each of the first FIRST_N films of this channel the next one waits until YouTube showed the one before to
     SHOWN_N people, or WAIT_H hours are over. No call of its own: the count of look(), or a higher one that stands on another tab. What cannot be read holds nothing."""
     try:
-        if not on() or not S("STORY_ON", bool): return True, ""
-        now = now or now_utc(); out = [f for f in films(now) if not _held(f[1])]
+        if not on() or not S("STORY_ON", bool) or not S("LOW_VIEWS_SLOW_ON", bool): return True, ""
+        now = now or now_utc(); out = [f for f in films(now) if f[3] == "short" and not _held(f[1])]      # row 68: a long film with few views holds no reel back
         if not out or len(out) > FIRST_N or now - out[-1][2] >= dt.timedelta(hours=WAIT_H): return True, ""
         vid = out[-1][1]; n = int(max([LIFE._n((_told()["films"].get(vid) or {}).get("views"))] + [LIFE._n(r.get(k)) for r in safe_rows("Monitor48") if str(r.get("yt_id")) == vid for k in ("v24", "v48")]
                                       + [LIFE.counted(r) for r in safe_rows(LIFE.TAB) if str(r.get("yt_id")) == vid]))

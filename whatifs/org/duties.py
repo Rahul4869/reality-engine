@@ -166,7 +166,7 @@ def sweep(now=None, st=None):
 
 STUDIO_KEY, STUDIO_EVERY_D = "studio_look", 7
 STUDIO_ASK = ("Open Studio: any warning, claim or message? https://studio.youtube.com : look at the bell, and at the column Restrictions under Content. No code can read these, and YouTube gives only some days to answer. "
-              "If something is there, answer it in Studio. Then, or if nothing is there, tap Done.")
+              "Nothing there? Tap All clear. Something there? Tap what it is and answer one short question.")
 
 def studio_look(now=None, st=None):
     """C19 (24 Dec 2026): a first warning and a claim that blocks nothing are seen by no code. Once a week, from the first public film on, one card asks him to look; none while one is still open,
@@ -175,10 +175,15 @@ def studio_look(now=None, st=None):
     st = st or store(); now = _utc(now); mine = [r for r in st.rows("Owner_Actions") if r.get("dedupe_key") == STUDIO_KEY]
     if any(r.get("status") in ("OPEN", "QUEUED") for r in mine): return 0
     if any(now - (parse_iso(r.get("answered_at")) or parse_iso(r.get("created")) or now) < dt.timedelta(days=STUDIO_EVERY_D) for r in mine[-1:]) or SIL.last_public(now) is None: return 0
-    NT.send("duty", STUDIO_ASK, buttons=[("Done", "DONE")], tier="week", default="stays on your list until you tap Done", dedupe_key=STUDIO_KEY); return 1
+    from whatifs import unwatched as UNW        # 27 Dec 2026: the same five taps as unwatched's weekly card (its handler answers them below)
+    NT.send("duty", STUDIO_ASK, buttons=UNW.studio_buttons(), tier="week", default="stays on your list until you tap Done", dedupe_key=STUDIO_KEY); return 1
 
 def _do(row, choice):
-    """His tap on a duty message (through notify.answer): Done closes the row on tab Duties."""
+    """His tap on a duty message (through notify.answer): Done closes the row on tab Duties. The weekly Studio look's own taps (27 Dec 2026) are
+    unwatched's: All clear is its Done above, the rest ask their one short question there."""
+    if str(row.get("dedupe_key") or "") == STUDIO_KEY and str(choice).strip().upper().startswith("STUDIO "):
+        from whatifs import unwatched as UNW
+        return UNW._studio_answer(row, choice)
     parts = str(row.get("dedupe_key") or "").split("|", 2)
     if len(parts) != 3 or parts[0] not in ("duty", "duty_late"): return "recorded"
     if str(choice).strip().upper() != "DONE": return "recorded"

@@ -6,6 +6,10 @@ import pytest, time_machine
 from whatifs import storyrun as STR, core, costguard as CG, dash as DS, governor as G, manage as MG, models as M, scout as SC, shorts2 as SH, tts_gemini as TG
 from tests.test_years_24dec import live      # noqa: F401 - fixture
 
+
+@pytest.fixture(autouse=True)
+def _asked_again(setting): setting("REPEAT_JUDGES_ON", "TRUE")      # V1 (29 Dec 2026): the one list is counted here with the repeating judges on
+
 BEFORE, INDIA, LAST, UTC, AFTER = "2026-12-31T12:00:00Z", "2026-12-31T18:30:00Z", "2026-12-31T23:59:59Z", "2027-01-01T00:00:00Z", "2027-01-02T12:00:00Z"
 DAYS = [(BEFORE, 1), (INDIA, 1), (LAST, 1), (UTC, 2), (AFTER, 2)]      # (the moment, how many times December's price): Google names the day and no hour; the books are UTC, so India's first hours of January are still December's
 FLASH = "gem" + "ini-3.8-flash"
@@ -71,7 +75,7 @@ def test_b_a_call_is_booked_at_the_price_of_its_own_moment(books, monkeypatch, s
 def test_c_the_months_plan_counts_a_short_at_the_price_of_the_day(books, s, x):
     dec = month(BEFORE)[1]; lines, sp = month(s); assert sp["short_inr"] == pytest.approx(sum(v["inr"] for v in lines.values()), abs=0.2)
     if x == 1: assert (sp["short_inr"], sp["long_inr"], sp["more"]) == (dec["short_inr"], dec["long_inr"], dec["more"])
-    else: assert sp["short_inr"] > dec["short_inr"] + 5 and sp["long_inr"] > dec["long_inr"] and sp["more"] < dec["more"]
+    else: assert sp["short_inr"] > dec["short_inr"] + 5 and sp["long_inr"] == dec["long_inr"] and sp["more"] < dec["more"]      # while stories run a long film counts at its own stop, one sum in every month (governor.long_price)
 
 def test_c_the_count_of_films_falls_by_the_price_alone(books, setting):
     """The same day of January with and without the step: the money, the days left and the films made are the same, so only the price moves the count."""
@@ -120,8 +124,8 @@ def test_a_new_price_on_fals_list_is_in_the_estimate_the_booking_the_count_and_h
     assert (sp["short_inr"] > sp0["short_inr"] + 50 and sp["more"] < sp0["more"]) if x > 1 else sp["short_inr"] == sp0["short_inr"]
 
 @pytest.mark.parametrize("kind", ["pic_google", "clip_omni_720_3s"])
-def test_a_price_of_googles_makers_is_followed_by_nothing(fal, kind):
-    """Only fal's list is read each day. A picture is Google's and its price is typed (samplekinds.KINDS, looks.MEASURED_USD): a change there needs a line of code or a dated row; none is announced in our notes."""
+def test_a_price_of_googles_makers_is_not_on_fals_list(fal, kind):
+    """fal's list says nothing of them: a picture of Google's follows Google's own page, read once a week (googleprices; tests/test_watch_25dec.py)."""
     from whatifs import samplekinds as SK, sellers as SL
     fal("2027-01-13T12:00:00Z")
     with at("2027-01-13T12:00:00Z"): assert SL._today(kind) == 1.0 and SL.usd(kind) == SK.KINDS[kind]["bound"]

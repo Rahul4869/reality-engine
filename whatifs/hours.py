@@ -278,6 +278,8 @@ def tick():
     try:
         st = store(); done = {r.get("yt_id") for r in st.rows("Localizations")}
         eps = [e for e in st.rows("Episodes") if e.get("yt_id") and e.get("yt_id") not in done and str(e.get("status", "")).upper() not in ("KILLED", "FAILED")]
+        from whatifs import publish as PUB, shown as SHOWN      # 30 Dec 2026: the long story films are rows of Specials: each public one gets its languages too, never one a person posted
+        eps += [{"episode_id": r["id"], "yt_id": r["yt_id"], "title": r.get("title"), "slot_et": iso(t)} for r, t in SHOWN.long_films() if r["yt_id"] not in done and not PUB.by_person(r["yt_id"])]
         if not eps: return None
         e = sorted(eps, key=lambda x: str(x.get("slot_et", "")))[-1]
         from whatifs.publish import yt_status_full

@@ -22,4 +22,4 @@ def test_the_paid_topic_exam_never_starts_by_itself_before_his_yes(monkeypatch, 
 
 def test_only_he_sets_that_cell():
     from whatifs.org import strategy as ST
-    assert "TOPIC_EXAM_OK" in ST.OWNER_ONLY and "YOURS ALONE" in core.DEFAULTS["TOPIC_EXAM_OK"][1] and "Rs 300" in core.DEFAULTS["TOPIC_EXAM_OK"][1]
+    assert "TOPIC_EXAM_OK" in ST.OWNER_ONLY and "desk" in core.DEFAULTS["TOPIC_EXAM_OK"][1] and "Rs 300" in core.DEFAULTS["TOPIC_EXAM_OK"][1]

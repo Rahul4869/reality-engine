@@ -1,0 +1,193 @@
+"""THE KIND OF A STORY (30 Dec 2026): who it is for and how it is told is decided first, by its kind; its reader, scenes, cover and narrator follow it. See docs/CURRENT/SYSTEM.md."""
+# The owner, 30 Dec: each type of film has its own best telling and voice, and the telling comes first, "as that will decide the type of scenes". The teller names the kind with the story (no call more); the kind's own
+# lines (crafts/KINDS.md) then go to everybody who works on that film. A film without a kind is made as before.
+from __future__ import annotations
+import os, re
+from whatifs.core import S
+
+FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "story", "crafts", "KINDS.md")
+MARKS = {"WISH": "confident, dry, mischievous", "DANGER": "confident, steady, urgent", "LOVE": "confident, light, gently amused", "MYSTERY": "confident, curious, intrigued", "NATURE": "confident, dry, full of wonder", "ESCAPE": "confident, quick, conspiratorial", "DETECTIVE": "confident, sharp, knowing",
+         "TIME": "confident, intimate, urgent", "MIND": "confident, smooth, knowing", "THRONE": "confident, grave, sharp", "RISE": "confident, cheeky, friendly", "UNCANNY": "confident, calm, precise"}      # the narrator of each kind; POWER keeps breath.SWAGGER
+ASK = ' and "kind": the kind of this story, one of %s, chosen before you began to tell'
+
+def on(): return S("TELL_KINDS_ON", bool)
+
+def _text():
+    try:
+        with open(FILE, encoding="utf-8") as f: return f.read().strip()
+    except OSError: return ""
+
+def blocks():
+    """{kind: its own lines}."""
+    parts = re.split(r"^## +([A-Z]+)\s*$", _text(), flags=re.M); return {parts[i]: parts[i + 1].strip() for i in range(1, len(parts) - 1, 2)}
+
+HOOKS = os.path.join(os.path.dirname(FILE), "HOOKS.md")
+
+HOLDS = ("secret", "feelings", "contrast", "picture", "peak")      # the five answers of HOOKS.md: one weak = the idea is weak
+
+def deepen(idea):
+    """What the judge of the ideas found still weak in this one, word for word, for whoever tells it; "" = nothing."""
+    rows = [x for x in idea.get("deepen") or [] if isinstance(x, (list, tuple)) and len(x) == 2] if one() else []
+    return "STILL WEAK IN THIS IDEA, MAKE IT STRONG FIRST: " + "; ".join(f"{q} ({why})" for q, why in rows[:3]) + "." if rows else ""
+
+def hook(*ds):
+    """WHAT HOLDS HIM (30 Dec 2026, his 1702): the head of HOOKS.md and the block of the film's own kind, never the others'; no kind, or one without a block = OTHER. ds = one film, or the ideas a judge compares. "" on every other road."""
+    if not one(): return ""
+    try:
+        with open(HOOKS, encoding="utf-8") as f: parts = re.split(r"^## +([A-Z]+)\s*$", f.read().strip(), flags=re.M)
+    except OSError: return ""
+    have = {parts[i]: parts[i + 1].strip() for i in range(1, len(parts) - 1, 2)}; mine = []
+    for d in ds or ({},):
+        k = of(d) if of(d) in have else "OTHER"
+        if k not in mine: mine.append(k)
+    return parts[0].strip() + "".join(f"\n{k}: {have[k]}" for k in mine if k in have)
+
+HARD = {"THRONE": "Nobody looks like a living politician; no flag, party sign or uniform of today.", "UNCANNY": "No blood, no wound, no torture."}      # these stand in the kind's lines too; whoever paints reads them alone
+
+def guide(): return _text() if on() else ""
+
+def asked(): return ASK % ", ".join(blocks()) if on() and blocks() else ""
+
+def name(word):
+    """The kind a word names; "" = none of ours."""
+    said = re.sub(r"[^A-Z]", "", str(word or "").upper()); return said if said in blocks() else ""
+
+def of(d):
+    """The kind of a film: d is its idea, its spine or its paper. "" = none was named, or the cell is off."""
+    return name(d.get("tell_kind")) if on() and isinstance(d, dict) else ""
+
+def note(d):
+    """What everybody who works on this film is told of its kind; "" without one."""
+    k = of(d); return f"THIS FILM'S KIND: {k}. Everything serves its one viewer.\n{blocks()[k]}" if k else ""
+
+def viewer(d):
+    """Who reads or judges this film: its own viewer; "" without a kind."""
+    k = of(d); m = re.match(r"FOR: (.+?\. LEAVES .+?\.)", blocks().get(k, ""), re.S); return "THE VIEWER YOU ARE. " + m.group(1) if m else ""
+
+# The owner, 30 Dec 2026: every department works for a viewer who has an age. YouTube's adult ad audience in October 2026: 25 to 34 is its largest group (20.9 %), men of that age the largest single one; 18 to 24 is 14.1 %.
+ANY = "FOR: a grown-up of 18 to 34, most of all a man of about 25, who scrolls at night, has seen a hundred such films and dreams of living the impossible. LEAVES when it is small and ordinary, when nothing is at stake, and at once when it looks or sounds made for children."      # the channel's one viewer, until the story has its kind
+GROWN_UP = {      # the one line each craft needs so that it works for him
+    "idea": "At stake is what grown lives turn on: love, betrayal, money, work, standing, time, death; never a children's adventure.",
+    "story": "Told dry, clever and quick: it says less than it knows, never explains the joke, never teaches, no baby talk.",
+    "narrator": "The teller is a grown friend, dry and sure of himself, never a children's presenter.",
+    "pictures": "For viewers of 18 to 34: grown bodies with shoulders and long limbs, strong memorable faces, night, neon or strong light. Never giant heads on stubby bodies, never big baby eyes, never cute.",
+    "movement": "Bodies have weight: restraint, then sudden force; never hopping or wobbling.",
+    "sound": "Deep, modern, dry; never toy bells, slide whistles or boings.",
+    "title": "It speaks to what somebody of that age secretly wants.",
+    "judge": "Would somebody of 25 think this is made for children? Name the place: a yes is a fault and goes back."}
+HE_IS_IN_IT = {      # 30 Dec 2026 (his 1697, 1698), from 140 rated films: what won is a wish or a fear of the viewer's OWN, understood in half a second. One line at four places: the idea and its judge, the story, the first seconds and the thumbnail, the one viewer of the finished film
+    "he_idea": "Has a man of 25 already imagined, wished or feared exactly this about HIMSELF? Its \"wish\" says it in his own words. Another person's story, a family matter or only clever: throw it away. Heroes are grown-ups; no school.",
+    "he_judge": "own = the secret wish or fear of a man of 25 about HIMSELF that this idea is, in one sentence of his own words; \"no\" when it is another person's story, a family matter, only clever, or a copy of a film that exists; \"no: \" and why.",
+    "he_story": "\"You\" is a grown young man or woman with ONE want that everybody knows. The first five seconds are the most charged moment, already happening to him. It is played, not reported.",
+    "he_picture": "The first seconds: he is IN the picture, calm, wanted or hunted; one impossible thing, one secret only the viewer sees.",
+    "he_viewer": "Did you ever see yourself in it? From which second? Where did it become somebody else's story?"}
+LINES = {**GROWN_UP, **HE_IS_IN_IT}
+STEPS = {      # every step of the painted road that asks a model by name (comicwrite's and comicidea's purses) and the crafts it works for; a step that is not here is a step without its viewer, and a test turns red
+    "wish": (), "ideas": ("idea", "he_idea"), "judge": ("judge",), "titles": ("title",), "promise": ("idea",), "promise_pick": ("judge",), "telling": ("story", "he_story", "narrator"), "telling_reader": ("judge",), "telling_mend": ("story",),
+    "spine": ("idea", "he_story"), "guess": (), "strangers": ("judge",), "choose": ("judge",), "mend": ("story",), "words": ("pictures",), "weak": ("story",), "readers": ("judge",), "bored": ("story",), "thumb_check": ("judge",), "laws": ("story",),
+    "retell_a": (), "retell_b": (), "retell_c": (), "retell_judge": (), "retell_judge2": (), "retell_mend": ("story",), "retell_mend2": ("story",), "shots": ("pictures", "movement"), "reshoot": ("pictures", "movement"), "moments": ("pictures", "movement"),
+    "master_acting": ("movement",), "master_light": ("pictures",), "master_sound": ("sound",), "paint_sheets": ("pictures",), "paint_shots": ("pictures", "movement", "he_picture"), "hookwords": ("title",), "rooms": ("pictures",), "chapters": ("title",), "hour": ("story", "title"), "topics": (), "ourkinds": (), "worldcard": ("idea",)}
+_NAMED = re.compile(r"THE ONE VIEWER\. |THE VIEWER YOU ARE\. |THIS FILM'S KIND: ")      # his sentence stands there already
+
+def one(d=None, power=False, be=False):
+    """30 Dec 2026, ONE VIEWER: the shared sentence at the head of every order and every look of a painted, told film: its kind's own viewer, else the channel's (ANY). be = the one asked IS that viewer. "" on every other road."""
+    from whatifs import comicwrite as CW
+    said = viewer(d) or (viewer({"tell_kind": "POWER"}) or ANY if power else ANY) if on() and (of(d) or CW.painted_told()) else ""
+    said = said.removeprefix("THE VIEWER YOU ARE. "); return ("THE VIEWER YOU ARE. " if be else "THE ONE VIEWER. ") + said if said else ""
+
+def at_head(system, d=None, power=False, be=False, was="", craft=""):
+    """An order with that sentence at its head, in place of `was`, the viewer it named before; craft = the line of GROWN_UP this order needs (a judge has his own)."""
+    who = one(d, power, be); more = GROWN_UP.get(craft or ("judge" if be else ""), "")
+    return system if not who else f"{who}{' ' + more if more else ''}\n{system.replace(was, '', 1).lstrip() if was else system}"
+
+def eyes(system, prompt="", d=None):
+    """A look's order: the one who looks IS that viewer and says what would be made for children. Not twice where the question names him already."""
+    return system if _NAMED.search(f"{system} {prompt}") else at_head(system, d, be=True)
+
+def grown(craft):
+    """The craft's line alone, for an order to a machine that paints or moves (it needs no sentence about a viewer); "" on every other road."""
+    return ("" if "18 to 34" in GROWN_UP[craft] else "For viewers of 18 to 34. ") + GROWN_UP[craft] if one() else ""
+
+def for_step(system, step, film=None, prompt=""):
+    """THE ONE DOOR of the asks that go by a step's name: the viewer's sentence (his kind's where the film is known) and the lines of the step's crafts, behind the direction, each once."""
+    from whatifs import direction as DIR
+    s = str(system or ""); crafts = STEPS.get(step, ("story",)); who = one(film, be="judge" in crafts)
+    if not who: return system
+    add = ([] if _NAMED.search(s) or _NAMED.search(str(prompt or "")) else [who]) + [LINES[c] for c in crafts if LINES[c] not in s]
+    if not add: return system
+    d = DIR.text(); head, rest = (d + "\n\n", s[len(d):].lstrip("\n")) if d and s.startswith(d) else ("", s)
+    return head + " ".join(add) + "\n\n" + rest
+
+TOYS = ("toy_squeak", "squeak_up", "balloon_squeak", "plop", "fanfare")
+def toys(names):
+    """Our sound names without the ones that sound made for children."""
+    return tuple(n for n in names if n not in TOYS) if one() else tuple(names)
+
+def asker(d):
+    """What comiccheck.stranger is told of a film that has a kind: {"who": its viewer}; {} = he is the channel's viewer."""
+    return {"who": one(d, be=True) + "\n" + hook(d) + "\n"} if of(d) else {}
+
+def line(d, word):
+    """One line of the film's kind (FEELS, SCENES, LIGHT, SOUND ...); "" without a kind."""
+    m = re.search(rf"\b{word}:? (.+?)(?=\s+(?:TRUE TO THE|PEOPLE:|SCENES:|LIGHT:|SOUND:)|\Z)", blocks().get(of(d), ""), re.S); return m.group(1).strip() if m else ""
+
+def craft(d, word):
+    """What one craft's own question gets of the kind, as keywords: {} without one."""
+    said = line(d, word); return {"kind": f" This is a film of the kind {of(d)}; its {word}: {said}"} if said else {}
+
+MOOD = {"POWER": "EPIC", "WISH": "PLAYFUL", "DANGER": "EPIC", "LOVE": "TENDER", "MYSTERY": "MYSTERY", "NATURE": "EPIC", "ESCAPE": "MYSTERY", "DETECTIVE": "MYSTERY", "TIME": "MYSTERY", "MIND": "MYSTERY", "THRONE": "EPIC", "RISE": "PLAYFUL", "UNCANNY": "MYSTERY"}      # the music a kind leans to where a part's own faces and deeds leave it nearly open (score.py)
+
+def choose():
+    """The idea step's own word for it: any kind, none forced."""
+    return f'"tell_kind": the kind of story, freely chosen: {", ".join({"ESCAPE": "ESCAPE (a plan against walls and guards)", "DETECTIVE": "DETECTIVE (a deed to be solved)"}.get(k, k) for k in blocks())}.\n'
+
+# ------------------------------------------------------------------ love is between grown-ups, seen at first glance: ordered, looked at, and refused without a way round it (30 Dec 2026, his 1687)
+GROWN = ("THE TWO WHO LOVE ARE GROWN-UPS AT FIRST GLANCE and both our own type of figure: the man has hair, a beard, thick brows and broad shoulders; the woman has long hair, heavy lids, lashes and dark lips; her head is as big as his. "
+         "Neither is small, neither has a round bald head without a beard, neither has big baby eyes.")
+# 30 Dec 2026 (his 1699), the same words in the order for the people, for the scenes and for the thumbnail; never where a child is in the picture
+PEOPLE = ("OUR PEOPLE ARE ATTRACTIVE GROWN-UPS, film stars in our simple round-headed drawing: she with full lips, smoky half-closed eyes, long lashes, glossy hair; he with a strong jaw or stubble, sure dark eyes, broad shoulders; both in clothes that fit and suit the world of the story; "
+          "glamour through faces, eyes, hair, hands and clothes, fully dressed, no cleavage, never a sexual pose. A king, a guard or an old man stays himself, with a strong, memorable face, never a plain one.")
+PLAIN_FAULT = "a plain face that nobody of 25 would want to be or to be looked at by: a strong, memorable, attractive grown-up face"
+
+def has_child(*said):
+    """Is a child among them? said = words, or the people of a sheet. Then nothing about attraction is ordered and nothing about it is asked."""
+    from whatifs import flowplan as FP
+    return any(bool(x.get("child")) or has_child(*(x.get(k) for k in ("name", "called", "look", "looks"))) if isinstance(x, dict) else has_child(*x) if isinstance(x, (list, tuple)) else bool(FP.CHILD.search(str(x or ""))) for x in said)
+
+def _of_sheet(sheet): return [sheet.get("of"), sheet.get("look"), sheet.get("beings"), sheet.get("people"), list((sheet.get("looks") or {}).items()) if isinstance(sheet.get("looks"), dict) else ""] + [f.get("text") for f in sheet.get("fields") or [] if isinstance(f, dict)]
+
+def people(sheet):
+    """The line for whoever is painted on this sheet; "" beside a child and on every other road."""
+    return PEOPLE if one() and not has_child(*_of_sheet(sheet)) else ""
+
+def wanted(sheet, each=True):
+    """What the eye is asked of the people of a film; "" beside a child."""
+    return ' Also answer "wanted": ' + ("one true or false for each picture, in order" if each else "true or false") + ": would a man of 25 want to be him, or to be looked at by her (a king, a guard, an old man, a creature or a thing: true when it is strong and memorable)?" if people(sheet) else ""
+
+KIDS_FAULT = "it looks made for children: grown bodies, dry and knowing looks, night, neon or strong light"
+CHILD_FAULT = "one of the two who love could be taken for a child: both are grown-ups at first glance"
+NOT_LOOKED = "nobody has looked yet whether the two who love are grown-ups (the money stop or the eye said no): it is looked at again"
+
+def love(d): return of(d) == "LOVE"
+
+def eye(names=(), each=True):
+    """What an eye is asked beside its own question, over the pictures of a love story."""
+    who = f"{', '.join(names)}, or anybody shown as one of a couple," if names else "anybody shown as one of a couple"
+    return (' This is a love story and lovers are grown-ups. Also answer "child": ' + ("one true or false for each picture, in order" if each else "true or false") +
+            f": true when {who} could be taken for a child or a teenager at first glance (small beside the other, a round bald head without a beard, a child's face or build).")
+
+def on_sheets(sheets, paper):
+    """Every painter's sheet of a film of a kind carries the kind's light, and of a love story whom the eye must see as grown-ups. A film without a kind: as it was."""
+    from whatifs import flowplan as FP
+    light = line(paper, "LIGHT")
+    for s in sheets or []:
+        if not isinstance(s, dict) or not of(paper): continue
+        if light: s["film_light"] = " ".join(x for x in (light, HARD.get(of(paper))) if x)
+        if love(paper):
+            looks = s.get("looks") if isinstance(s.get("looks"), dict) else {}; by = {str(x.get("name")): x for x in s.get("people") or [] if isinstance(x, dict)}; names = [str(x) for x in s.get("beings") or ([s["of"]] if s.get("kind") in ("figure", "faces", "move") and s.get("of") else [])]
+            s["grown"] = [n for n in names if not (by.get(n) or {}).get("child") and not FP.CHILD.search(f"{n} {looks.get(n) or ''}")]
+    return sheets
+
+def mark(word):
+    """The narrator's mark of a kind; "" = the film's usual one."""
+    return MARKS.get(name(word), "") if on() and isinstance(word, str) else ""

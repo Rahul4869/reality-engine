@@ -1,4 +1,4 @@
-"""The plan's turning points, read once a day: five Shorts that were tried and did not pass, ten that were left, four long films that stayed small, the first of July, and the switches that wait for our fourth and fifth film. See docs/CURRENT/SYSTEM.md."""
+"""The plan's turning points, read once a day: five Shorts that were tried and did not pass, ten that were left, five long story films that stayed small, the first of July, and the switches that wait for our fourth and fifth film. See docs/CURRENT/SYSTEM.md."""
 # 24 Dec 2026 (row 29; THE FULL PLAN, section 5: T5, T6, T7). Read from tab Lifetime and the scoreboard: no call of its own, no money. The same films turn a thing once: when he or the desk sets it back, only new films turn it
 # again. Never in his pause. What costs or saves his money (T7) is one card, and his tap writes it (eleven._budget_answer).
 from __future__ import annotations
@@ -6,10 +6,9 @@ import datetime as dt, json
 from whatifs.core import S, log, now_utc, parse_iso, safe_rows, scrub, set_setting
 from whatifs import lifetime as LIFE, storycold as COLD, storyshort as ST
 
-TRIED_N, LONG_N, LONG_DAYS, LONG_GOOD = 5, 4, 14, 10000
+TRIED_N, KIND_N, LONG_DAYS, KIND_UNDER = 5, 5, 14, 1000
 HALF_DAY, HALF_SUBS, HALF_VIEWS = dt.date(2027, 7, 1), 500, 100000
 ANSWERS_N, WORDS_N = 4, 5      # the build list's row N12: with so many public story Shorts the short answers go on, and with so many the channel's own words
-LONG_CELLS = {"runway": "RUNWAY_MAX_LONG_PER_MONTH", "growth": "GROWTH_MAX_LONG_PER_MONTH"}
 
 def _said():
     try: v = json.loads(S("STORY_TURNS") or "{}")
@@ -23,7 +22,9 @@ def _tell(name, text, key):
     log(f"a turn of the plan ({name}): {text}"); NT.send("plan_turn", text, tier="week", dedupe_key=f"plan_turn|{name}|{key}"); return name
 
 def _form(now):
-    """T5: the last TRIED_N Shorts that were really shown to strangers and none passed: the next ones are told in form B (storyshort.FORM_B, read from data/story/form_b.md; without a text nothing turns)."""
+    """T5: the last TRIED_N Shorts that were really shown to strangers and none passed: the next ones are told in form B (storyshort.FORM_B, read from data/story/form_b.md; without a text nothing turns).
+    While STORY_3D_ON is FALSE no 3D story is begun, so this turn writes nothing: the upright scene Shorts turn by scenecut's own five (learn_rows)."""
+    if not S("STORY_3D_ON", bool): return ""
     seen = {sid: n for _w, sid, n in COLD.films()}; rows = {str(r.get("video_key")): r for r in safe_rows(LIFE.TAB)}
     ids = [sid for sid, unshown in COLD._unshown() if not unshown][-TRIED_N:]; best = int(max([max(seen[i], LIFE.counted(rows[i])) for i in ids] or [0]))
     if str(S("STORY_FORM")).strip().upper() == "B" or len(ids) < TRIED_N or best >= LIFE.STEP_PASSED or set(ids) & set(_said().get("form") or []): return ""
@@ -38,15 +39,22 @@ def _well(now):
     _keep("well", r["ids"][-1])
     return _tell("well", "Ten Shorts in a row were shown to strangers and left. From now on the stories also begin with another wish or fear than those ten, in turn. You need do nothing.", r["ids"][-1])
 
-def _long(now):
-    """T6: LONG_N long films, each LONG_DAYS days old or older, none at LONG_GOOD views: one a month from now on; what the others would cost goes into Shorts by itself (governor)."""
-    from whatifs import governor as G
-    rs = [(str(r.get("video_key")), int(LIFE.counted(r))) for r in sorted(safe_rows(LIFE.TAB), key=lambda r: str(r.get("published"))) if r.get("kind") == "long" and (parse_iso(r.get("published")) or now) <= now - dt.timedelta(days=LONG_DAYS)
-          and LIFE.judged(LIFE.counted(r), r.get("published"), "long") != "old"][-LONG_N:]
-    best = max([n for _i, n in rs] or [0]); cell = LONG_CELLS.get(G.budget_mode(), "STANDARD_MAX_LONG_PER_MONTH")
-    if len(rs) < LONG_N or best >= LONG_GOOD or S(cell, int) <= 1 or {i for i, _n in rs} & set(_said().get("long") or []): return ""
-    set_setting(cell, "1"); _keep("long", [i for i, _n in rs])
-    return _tell("long", f"The last {LONG_N} long videos had two weeks each and the best got {best:,} views. From now on there is one long video a month and its money goes into Shorts. You need do nothing.", rs[-1][0])
+def _kind(now):
+    """T6 (25 Dec 2026): the last KIND_N long story films, each LONG_DAYS days old or older, all under KIND_UNDER views: the writer of the next ones gets one line (longlearn.lines): another
+    opening, another wish; he is told that. Their number never changes."""
+    mine = {str(r.get("id")): r for r in safe_rows("Specials") if r.get("kind") == "setfilm"}
+    rs = [(str(r.get("video_key")), int(LIFE.counted(r))) for r in sorted(safe_rows(LIFE.TAB), key=lambda r: str(r.get("published"))) if r.get("kind") == "long" and str(r.get("video_key")) in mine
+          and (parse_iso(r.get("published")) or now) <= now - dt.timedelta(days=LONG_DAYS) and LIFE.judged(LIFE.counted(r), r.get("published"), "long") != "old"][-KIND_N:]
+    best = max([n for _i, n in rs] or [0])
+    if best >= KIND_UNDER and _said().get("long_line"): _keep("long_line", "")
+    if len(rs) < KIND_N or best >= KIND_UNDER or {i for i, _n in rs} & set(_said().get("kind") or []): return ""
+    if best < S("STORY_UNSHOWN_UNDER", float): return ""      # all five shown to almost nobody: that says nothing about their openings or wishes
+    from whatifs import hitshape as HS
+    k = (int(_said().get("long_open", -1)) + 1) % len(HS.OPENS)      # each turn takes the next opening form
+    wishes = "; ".join(dict.fromkeys(w for i, _n in rs if (w := " ".join(str(mine[i].get("premise") or "").split())[:80])))
+    _keep("kind", [i for i, _n in rs]); _keep("long_open", k)
+    _keep("long_line", f"THE TURN: our last {KIND_N} long films stayed small. Open this one another way than they did: with {HS.OPENS[k]}." + (f" Start from another wish than theirs ({wishes})." if wishes else ""))
+    return _tell("kind", f"The last {KIND_N} long films had two weeks each and the best got {best:,} views. What changes: the writer of the next long films is told to open them with {HS.OPENS[k]} and to start from another wish than those {KIND_N} had. Their number stays. You need do nothing.", rs[-1][0])
 
 def _half(now):
     """T7: from HALF_DAY on, once: under HALF_SUBS subscribers and no film at HALF_VIEWS = one card. A count of subscribers that was not read is waited for."""
@@ -82,12 +90,22 @@ def _words(now):
     if done: set_setting("SEO_WEEK_AT", "")      # the weekly look (seo.weekly) has its turn at the next tick, so they are written the same day
     return done
 
+def _scene(now):
+    """30 Dec 2026: the first film of the painted look is public = its scene Shorts are switched on, once; whoever switches them off later is not overruled. A film of an older look is never cut (scenecut._run)."""
+    if _said().get("scene") or not S("PAINTED_ON", bool): return ""
+    from whatifs import scenecut as SC
+    if S("SCENE_ON", bool): _keep("scene", now.date().isoformat()); return ""
+    recs = {str(r.get("id")): str(r.get("json") or "") for r in ST.rows("comicrec")}
+    if not any('"painted"' in recs.get(str(r["id"]), "") for r in SC.films(now)): return ""
+    set_setting("SCENE_ON", "TRUE"); _keep("scene", now.date().isoformat())
+    return _tell("scene", "Our first long film of the painted look is public. From now on Shorts are made out of its scenes by themselves. You need do nothing.", 1)
+
 def daily(now=None):
     """The daily job (manage.learn), never in his pause. Returns what turned today; one that cannot be read stops none of the others."""
     from whatifs.manage import paused
     now = now or now_utc(); out = []
     if paused() or not ST.on(): return out
-    for fn in (_form, _well, _long, _half, _answers, _words):
+    for fn in (_form, _well, _kind, _half, _answers, _words, _scene):
         try: out += [x for x in [fn(now)] if x]
         except Exception as e: log(f"a turning point of the plan was not read ({fn.__name__.strip('_')}): {scrub(e)[:120]}", "WARN")
     return out

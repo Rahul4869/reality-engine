@@ -122,8 +122,8 @@ def test_3_the_step_stands_beside_the_verdict_on_the_row_and_in_life(monkeypatch
     assert "48 hours: step 2 of 3, tested, not passed (1,200 views)" in v["verdict"], v["verdict"]
 
 
-def test_3_a_long_video_has_no_step():
-    assert LIFE.step({"2": [2.0, 5000]}, [], 3, 2.5, kind="long")["step"] == ""
+def test_3_a_long_video_has_the_same_step():      # 26 Dec 2026: the three lines hold for long films too
+    assert LIFE.step({"2": [2.0, 5000]}, [], 3, 2.5, kind="long")["step"] == 3
 
 
 def test_3_the_old_defaults_move_once_and_a_typed_figure_stays(setting):

@@ -1,29 +1,38 @@
 """Owner builds and repairs through Claude Code in GitHub Actions (claude-build workflow) and the Merge / Reject / auto-merge rules. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
 import os, json, re
-from whatifs.core import S, log, env, iso, store, scrub, FAKE, set_setting, now_utc
+from whatifs.core import S, log, env, iso, store, scrub, FAKE, set_setting, now_utc, count_in
 from whatifs import machine_time as MT          # PR10 R5 (M3): outside the room check's try (machine_time imports builds only inside each_tick: no circle)
 
 API = "https://api.github.com"
 
-def _h():
-    tok = env("GH_MERGE_TOKEN") or env("GH_ACTIONS_TOKEN") or env("GH_TOKEN")      # v11.1: the tick's own token (actions: write only)
+def _h(own=False):
+    tok = (not own and env("GH_MERGE_TOKEN")) or env("GH_ACTIONS_TOKEN") or env("GH_TOKEN")      # v11.1: the tick's own token (actions: write only)
     return {"Authorization": f"Bearer {tok}", "Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28"}
+
+def either(call):
+    """30 Dec 2026: one request of GitHub, call(headers). The merge key refused (401 / 403: it ran out, or lacks the right) = the same request once more with the job's own working token, before anything stops."""
+    r = call(_h()); own = env("GH_ACTIONS_TOKEN") or env("GH_TOKEN")
+    if r.status_code in (401, 403) and env("GH_MERGE_TOKEN") and own and own != env("GH_MERGE_TOKEN"):
+        log(f"GitHub refused the merge key ({r.status_code}): asked again with this job's own token", "WARN"); r = call(_h(own=True))
+    return r
 
 def dispatch(workflow, inputs, ref="main"):
     """Start a workflow (workflow_dispatch). Returns True when GitHub accepted it. Item 630 (TOOLS I2, AMENDMENT 1): a build (BUILD_WF) passes the
     build money door first (_priced): held, it waits for the 1st (wait) and nothing starts; started, it carries its model and its hard cap, and its
     Cost_Log row is written (_book). Every other workflow is started as before."""
     est = None
+    if workflow == "checks.yml" and MT.suite_full(): inputs = dict(inputs, road="full")      # M11: private and the month has the money to spare - else Checks runs the bitten tests there
     if workflow == BUILD_WF:
         LAST["held"] = False
+        if not _machine_room(inputs): return False
         go = _priced(inputs)
         if go is None: return False
         inputs, est = go
     if FAKE: log(f"FAKE dispatch {workflow} {json.dumps(inputs)[:120]}"); ok = True
     else:
         import requests
-        try: r = requests.post(f"{API}/repos/{env('GH_REPO')}/actions/workflows/{workflow}/dispatches", headers=_h(), json={"ref": ref, "inputs": inputs}, timeout=30)
+        try: r = either(lambda h: requests.post(f"{API}/repos/{env('GH_REPO')}/actions/workflows/{workflow}/dispatches", headers=h, json={"ref": ref, "inputs": inputs}, timeout=30))
         except requests.RequestException as e: log(f"dispatch {workflow}: no answer ({type(e).__name__})", "WARN"); _unanswered(workflow); return False
         ok = r.status_code < 300
         if not ok: log(f"dispatch {workflow} failed {r.status_code}: {r.text[:160]}", "WARN"); _refused(workflow, r.status_code)
@@ -31,16 +40,25 @@ def dispatch(workflow, inputs, ref="main"):
     if ok and est is not None: _book(inputs, est)
     return ok
 
+def _machine_room(inputs):
+    """M11: every build meets the machine's door here too (one that waited for the 1st, one a card starts): refused, it stays where it waits and he is told."""
+    what = "repair" if str(inputs.get("kind")) == "repair" else "build"
+    try: ok, why = MT.room(what)
+    except Exception: return True          # a room check that fails never holds anything
+    if not ok: LAST["held"] = True; MT.held(what, why)
+    return ok
+
 # ------------------------------------------------------------------ TO2 (REVIEW1 area 3 #7, Duet job 15 F11 / job 16 M1): GitHub's refusals are never silent
 REFUSED_WHAT = {"special.yml": "the job that makes the Shorts and the specials", "claude-build.yml": "a build of a change or a repair",
-                "fix.yml": "your fix request", "sheets.yml": "the character pictures job", "preview.yml": "the preview job", "preprod.yml": "pre-production (the writing of the next long video ahead of its slot)", "checks.yml": "the checks of a merged change"}
+                "fix.yml": "your fix request", "sheets.yml": "the character pictures job", "preview.yml": "the preview job", "preprod.yml": "pre-production (the writing of the next long video ahead of its slot)", "checks.yml": "the checks of a merged change",
+                "lookahead.yml": "the monthly look at a day still to come"}
 REFUSED_KEY = "pipeline_stop|github|"      # one alarm a workflow GitHub refuses to start; it closes by itself at the first start GitHub accepts
 
 def _starts(workflow, n):
     """Cell STARTS_UNANSWERED: how many starts of this job in a row got no answer (n = None: one more; 0: it was answered)."""
     try: d = json.loads(S("STARTS_UNANSWERED") or "{}")
     except ValueError: d = {}
-    was = int(d.get(workflow) or 0); d[workflow] = was + 1 if n is None else n
+    d = d if isinstance(d, dict) else {}; was = count_in(d.get(workflow)); d[workflow] = was + 1 if n is None else n
     if d[workflow] != was: set_setting("STARTS_UNANSWERED", json.dumps({k: v for k, v in d.items() if v}))
     return d[workflow]
 
@@ -95,7 +113,7 @@ MONTH_REPAIRS = 2            # ... at most so many a month
 
 def _month_repairs():
     """How many repairs of this month were paid from the month's own room (cell REPAIRS_FROM_MONTH: "2027-01|1")."""
-    m, _, n = str(S("REPAIRS_FROM_MONTH") or "").partition("|"); return int(n) if m == now_utc().strftime("%Y-%m") else 0
+    m, _, n = str(S("REPAIRS_FROM_MONTH") or "").partition("|"); return count_in(n) if m == now_utc().strftime("%Y-%m") else 0
 
 def _month_room(inputs):
     """24 Dec 2026: what a repair of a fault that stops the films may take when the small build money does not hold it: what the month still has for films, with the maintenance part - all of it inside the cap
@@ -306,9 +324,12 @@ def fault_sig(err):
     import hashlib
     return "sig" + hashlib.md5(re.sub(r"\d+", "", err[-600:]).encode()).hexdigest()[:10]
 
+BACK_MOST, BACK_DAYS = 3, 90          # L66 (25 Dec 2026): so often the same fault may be repaired within so many days (tools/repair.py holds the same two)
+
 def had_repair(err):
-    """Was a repair of this very fault started before? The bot starts none a second time."""
-    return any(str(r.get("message") or "").startswith(f"repair attempt {fault_sig(err)}") for r in store().rows("Run_Log"))
+    """Did this very fault have all its repairs? The bot starts no more of them."""
+    import datetime as dt
+    since = iso(now_utc() - dt.timedelta(days=BACK_DAYS)); return sum(str(r.get("message") or "").startswith(f"repair attempt {fault_sig(err)}") and str(r.get("ts") or "") > since for r in store().rows("Run_Log")) >= BACK_MOST
 
 def repair_shut(films=False):
     """Why a repair of a fault of the code would not start now: (why, what he can do, does it wait for the 1st and start by itself), ("", "", False) = it starts. The doors of tools/repair.py and of _priced, asked before they are met.
@@ -317,9 +338,9 @@ def repair_shut(films=False):
     from whatifs import governor as G, manage, unwatched as UNW
     most = int(S("MAX_REPAIRS_PER_WEEK", float)); since = iso(now_utc() - dt.timedelta(days=7))
     if most < 1: return "repairs are switched off", "Open your Sheet, tab Settings, and set MAX_REPAIRS_PER_WEEK to 3", False
-    if sum(str(r.get("message") or "").startswith("repair attempt ") and str(r.get("ts") or "") > since for r in store().rows("Run_Log")) >= most: return f"the week's {most} repairs are used", "Give this card to a coding assistant, or wait: it is asked for again when the week has a place", False
+    if sum(str(r.get("message") or "").startswith("repair attempt ") and str(r.get("ts") or "") > since for r in store().rows("Run_Log")) >= most: return f"the week's {most} repairs are used", "Give this card to a coding assistant, or wait: it is asked for again when the week has a place", True
     if manage.paused(): return "the pipeline is paused", "Tap Resume, and the repair starts at the next stop", False
-    if UNW.claude_empty(): return "Claude's credit is used up", "Recharge Claude on the page its card names", False
+    if UNW.claude_empty(): return "Claude's credit is used up", "Recharge Claude on the page its card names; until then it waits and is tried again by itself", True
     ok, why = MT.room("repair")
     if not ok: return f"the month's machine time at GitHub does not carry it ({why})", "Raise the limit in GitHub's settings, or wait for the day named", False
     if str(S("REPAIR_ENGINE")).strip().lower() == "claude_code" and S("BUILDS_ON", bool):
@@ -327,22 +348,31 @@ def repair_shut(films=False):
         if est > G.build_room_inr(repair=True) and est > _month_room({"kind": "repair", "spec": STOPS_FILMS if films else REPAIR_SPEC}): return "this month's money for repairs is used up", "Its own card lets you start it sooner", True
     return "", "", False
 
+SUITE_SHARDS = 12
 SUITE_JOB = "guard_and_rehearsal"          # PR10: Checks begins with a one-minute job (already_green); a commit is green only once the suite's own check run exists (a skipped one counts: the tree rule skipped it)
+BITTEN_JOB = "bitten"          # M11: the private repository's road - the suite's job then shows "skipped", only after this one has ended (it needs it)
 
 def commit_state(sha):
     """'green' | 'red' | 'pending' for the check runs of one commit (FAKE: green)."""
     if FAKE: return "green"
     import requests
-    runs = _read(requests.get(f"{API}/repos/{env('GH_REPO')}/commits/{sha}/check-runs", headers=_h(), params={"per_page": 100}, timeout=30), "check-runs", need="check_runs")["check_runs"] if sha else []
+    runs = _read(either(lambda h: requests.get(f"{API}/repos/{env('GH_REPO')}/commits/{sha}/check-runs", headers=h, params={"per_page": 100}, timeout=30)), "check-runs", need="check_runs")["check_runs"] if sha else []
     if not runs or not all(r.get("status") == "completed" for r in runs): return "pending"
-    if not any(str(r.get("name") or "").startswith(SUITE_JOB) for r in runs): return "pending"
-    return "green" if all(r.get("conclusion") in ("success", "skipped", "neutral") for r in runs) else "red"
+    suite = {str(r.get("name") or ""): r for r in runs if str(r.get("name") or "").startswith(SUITE_JOB)}
+    if not suite: return "pending"
+    if any(r.get("conclusion") not in ("success", "skipped", "neutral") for r in runs): return "red"
+    expected = {f"{SUITE_JOB} ({i})" for i in range(1, SUITE_SHARDS + 1)}
+    if expected <= suite.keys():
+        return "green" if all(suite[name].get("conclusion") == "success" for name in expected) else "pending"
+    bitten = [r.get("conclusion") for r in runs if str(r.get("name") or "") == BITTEN_JOB]
+    if set(suite) == {SUITE_JOB} and suite[SUITE_JOB].get("conclusion") == "skipped" and all(c in ("success", "skipped") for c in bitten): return "green"      # both skipped: the tree rule
+    return "pending"
 
 def pr_files(n):
     """The real diff of pull request n: [{'filename', 'status', 'additions', 'deletions', 'patch'}] (FAKE: nothing, so nothing merges by itself)."""
     if FAKE: return []
     import requests
-    r = requests.get(f"{API}/repos/{env('GH_REPO')}/pulls/{n}/files?per_page=100", headers=_h(), timeout=30)
+    r = either(lambda h: requests.get(f"{API}/repos/{env('GH_REPO')}/pulls/{n}/files?per_page=100", headers=h, timeout=30))
     if r.status_code >= 300: log(f"diff of #{n} not read: {r.status_code}", "WARN"); return []
     fs = r.json() if isinstance(r.json(), list) else []
     return [] if len(fs) >= 100 else [{k: f.get(k) for k in ("filename", "status", "additions", "deletions", "patch")} for f in fs]
@@ -352,7 +382,7 @@ def pr_state(n):
     branch lives in another repository (a fork, or a head repository GitHub no longer names) - such a change is never merged from here."""
     if FAKE: return {"mergeable": True, "checks": "green", "merged": False, "head": "fake", "state": "open", "merge_sha": "", "cross": False}
     import requests
-    repo = env("GH_REPO"); pr = _read(requests.get(f"{API}/repos/{repo}/pulls/{n}", headers=_h(), timeout=30), f"pull request #{n}", need="head")
+    repo = env("GH_REPO"); pr = _read(either(lambda h: requests.get(f"{API}/repos/{repo}/pulls/{n}", headers=h, timeout=30)), f"pull request #{n}", need="head")
     sha = (pr.get("head") or {}).get("sha", "")
     cross = str(((pr.get("head") or {}).get("repo") or {}).get("full_name") or "").lower() != repo.lower()
     return {"mergeable": pr.get("mergeable"), "checks": commit_state(sha), "merged": bool(pr.get("merged")), "head": sha, "state": str(pr.get("state") or ""),
@@ -438,7 +468,7 @@ def _pull(n):
         if p == "refused": raise RuntimeError(f"could not read pull request #{n}: GitHub said 403")
         return p or {"state": "open", "merged": False}
     import requests
-    return _read(requests.get(f"{API}/repos/{env('GH_REPO')}/pulls/{n}", headers=_h(), timeout=30), f"pull request #{n}", need="state")
+    return _read(either(lambda h: requests.get(f"{API}/repos/{env('GH_REPO')}/pulls/{n}", headers=h, timeout=30)), f"pull request #{n}", need="state")
 
 def _main_messages():
     """The messages of main's newest 100 commits."""
@@ -446,7 +476,7 @@ def _main_messages():
         if FAKE_GH["main"] == "refused": raise RuntimeError("could not read main: GitHub said 403")
         return list(FAKE_GH["main"])
     import requests
-    r = requests.get(f"{API}/repos/{env('GH_REPO')}/commits", headers=_h(), params={"sha": "main", "per_page": 100}, timeout=30)
+    r = either(lambda h: requests.get(f"{API}/repos/{env('GH_REPO')}/commits", headers=h, params={"sha": "main", "per_page": 100}, timeout=30))
     if r.status_code >= 300: raise RuntimeError(f"could not read main: GitHub said {r.status_code}")
     b = r.json()
     if not isinstance(b, list): raise RuntimeError("could not read main: GitHub's answer has no commits")
@@ -977,7 +1007,8 @@ def _repair_held(files):
     return ""
 
 def _repair_look(n, went, now):
-    """(what to do with a repair that waits, why, its fault's tag): "wait", "card" (his tap after all), "gone" (settled on GitHub), "told" (it went in and he was not told yet) or "go"."""
+    """(what to do with a repair that waits, why, its fault's tag): "wait", "card" (his tap after all), "gone" (settled on GitHub), "told" (it went in and he was not told yet), "harm" (K1: the second reader
+    found harm - it does not go in) or "go"."""
     from whatifs.core import parse_iso
     if not S("AUTO_MERGE_REPAIRS", bool): return "card", "", ""      # he took his yes back
     st = pr_state(n)
@@ -997,6 +1028,13 @@ def _repair_look(n, went, now):
     if why: return "card", why, ""
     again = pr_state(n)                                                                                       # Job 63: a commit pushed while the diff was read
     if again.get("head") != st.get("head") or again.get("checks") != "green": return "wait", "its code changed after its checks went green", ""
+    if S("REPAIR_READ_ON", bool):                                                                             # K1 (30 Dec 2026): the last question - a second mind of another maker reads it (whatifs/repairread.py)
+        from whatifs import repairread as RR
+        v, said = RR.read(n, files, sig, now, head=st.get("head"))
+        if v == "harm":                                                                                       # the first harmful repair of a fault is closed and the fault may be repaired once more; the second is his card
+            twice = len(RR.harms(sig)) > 1
+            return ("card" if twice else "harm"), f"a second reader, a model of another maker than the one that wrote it, found that it does harm: {said}" + (" (an earlier repair of the same fault was found harmful too)" if twice else ""), sig
+        if v != "ok": return "wait", said or "its second reader did not answer", ""
     _PIN[str(n)] = str(st.get("head") or ""); return "go", "", sig
 
 def told_live(n):
@@ -1017,6 +1055,8 @@ def repairs_in(now=None):
         if do == "wait" and (now - (parse_iso(since) or now)).total_seconds() >= REPAIR_WAIT_H * 3600: do = "card"
         if do == "wait": continue
         try:
+            if do == "harm":                                                                                  # K1: it does not go in; its sentence stays with the fault (repairread.harms) for the next repair
+                log(f"repair #{n} does not go in: {why}", "WARN"); do = "gone" if close_pr(n) else "card"
             if do == "go":
                 d["went"].pop(sig, None); d["went"][sig] = [iso(now), n]; _live_put(d)      # written down before it is tried: whatever happens now, this fault has no second try today
                 ok, msg = merge_pr(n, "his yes on repairs: every check is green"); do, why = ("told", "") if ok else ("card", _plain(msg))

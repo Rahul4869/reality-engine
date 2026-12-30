@@ -15,7 +15,7 @@ S7_CELLS = ("YT_QUOTA_ON", "YT_QUOTA_BUCKETS", "YT_QUOTA_COSTS", "YT_QUOTA_RESER
 G = "gem" + "ini-"                     # assembled so Plan Guard (K11: no model name typed in code) stays green
 PROBE_NONE = ("G1", "G1b", "G2", "G3a", "G3b", "G4", "G5", "G6", "G7", "V2", "V4", "V5", "V6", "V7", "V11", "V12",
               "V13", "V14", "P1", "P2", "P3", "P4", "P5", "T2", "Q1", "Q2", "Q3", "K1", "K4", "F1", "F2", "F3", "F4", "F5", "O1",
-              "O2", "O3", "R1", "R2")          # S1: no row has its probe yet - each later section takes its own ids off this list
+              "O2", "O3", "O4", "R1", "R2", "TW")          # S1: no row has its probe yet - each later section takes its own ids off this list
 
 @pytest.fixture(autouse=True)
 def _drift_on(fresh_store):
@@ -68,7 +68,7 @@ def test_a_drift_card_that_cannot_be_written_keeps_its_row_due(monkeypatch):
 
 def test_every_outside_host_in_code_has_a_book_row(tmp_path):
     from whatifs import truth as T
-    ids = [r["id"] for r in DR.BOOK]; assert len(ids) == 48 == len(set(ids)) and all(r["when"] in DR.WHEN for r in DR.BOOK)
+    ids = [r["id"] for r in DR.BOOK]; assert len(ids) == 50 == len(set(ids)) and all(r["when"] in DR.WHEN for r in DR.BOOK)
     assert _missing() == []
     assert all(callable(r["probe"]) or hasattr(DR, r["probe"]) for r in DR.BOOK if r["probe"])
     assert all(r["kind"] in NT.KINDS for r in DR.BOOK if r["kind"] is not None) and all(r["kind"] for r in DR.BOOK if r["probe"])
@@ -1040,7 +1040,7 @@ def test_an_unreadable_store_alarms_without_google_and_drift_off_keeps_the_older
 def test_an_undated_key_alarms_once_and_a_readable_one_gets_its_date(monkeypatch):
     """DRIFT S8 step 24 (book rows K2, K3): a calendar row with no date that no probe could date sends ONE token_undated card ever (answered or
     not); a row tagged noend is never asked; GitHub's expiry header dates its row and the 14-day card fires on the right day; a key read with no
-    end date is tagged noend; a Meta key no longer valid alarms `expiry` at once (tier now). No key reaches a note."""
+    end date is tagged noend; an invalid Meta Page key opens its renewal card. No key reaches a note."""
     from whatifs import caretaker as CT, preflight as PF
     for k in CT.READ_BY_PROBE: monkeypatch.delenv(k, raising=False)
     CT.ensure_expiry_seed(); cal = lambda: {r["item"]: r for r in core.store().rows("Expiry_Calendar")}
@@ -1059,10 +1059,11 @@ def test_an_undated_key_alarms_once_and_a_readable_one_gets_its_date(monkeypatch
     assert "noend" in cal()[pk]["reminded"].split(",") and cal()[pk]["renew"].startswith("no end date (read ") and cal()[pk]["expires"] == "", cal()[pk]
     assert PF.signin_dated(None) == "" and "noend" in cal()[PF.SIGNIN_ITEM]["reminded"].split(",") and cal()[PF.SIGNIN_ITEM]["expires"] == ""   # read: no end
     k3 = next(r for r in DR.BOOK if r["id"] == "K3"); monkeypatch.setattr(DR, "BOOK", (k3,))
-    monkeypatch.setattr(DR, "_meta_debug", lambda tok: (200, {"is_valid": False}))
+    monkeypatch.setenv("META_PAGE_APP_ACCESS", "fake-page-app-access")
+    monkeypatch.setattr(DR, "_meta_debug", lambda tok, app: (200, {"is_valid": False}))
     out = DR.run("weekly", dt.datetime(2026, 12, 7, 9, 0, tzinfo=UTC))
     assert out[0][:2] == ("K3", "changed") and "META_PAGE_KEY is no longer valid" in out[0][2] and "SECRET" not in out[0][2], out
-    al = [c for c in _cards("expiry") if "(K3)" in c["text"]]; assert len(al) == 1 and al[0]["tier"] == "now" and "SECRET" not in al[0]["text"], al
+    al = _cards("meta_key_renewal"); assert len(al) == 1 and "Facebook and Instagram" in al[0]["text"] and "SECRET" not in al[0]["text"], al
 
 def test_a_graph_version_meta_no_longer_serves_is_seen(monkeypatch):
     """DRIFT S8 step 25 (book rows V8, V9): Meta's facebook-api-version header naming another version than the cell = "changed" and one api_drift

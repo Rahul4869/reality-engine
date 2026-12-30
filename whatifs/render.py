@@ -478,7 +478,9 @@ def concat(segs, path):
 
 # ---------------- original score + SFX (no licensing risk) ----------------
 SR = 48000
-def score(duration, seed, events, voice_wav=None, bed_db=-24, duck_db=9, design=None, clips=None):
+def score(duration, seed, events, voice_wav=None, bed_db=-24, duck_db=9, design=None, clips=None, spans=None, extra_db=0.0):
+    """The long video's sound: bed, textures, effects and clip sounds under the voice; with `spans` (the spoken clock) everything
+    but the voice is also ducked to VOICE_OVER_DB in the voice band while anybody speaks, hits on words included (whatifs/voiceheard.py)."""
     rng = np.random.default_rng(int(hashlib.md5(seed.encode()).hexdigest()[:8], 16)); n = int(duration * SR)
     t = np.arange(n, dtype=np.float32) / SR
     pal = float(rng.uniform(0.86, 1.22)); riser_rate = float(rng.uniform(450, 800)); pop_shift = float(rng.uniform(0.9, 1.12))      # v8.3: every episode gets its own boom / riser / pop colour
@@ -566,7 +568,9 @@ def score(duration, seed, events, voice_wav=None, bed_db=-24, duck_db=9, design=
         m_ = len(v) // blk + 1; lo = np.abs(np.pad(v, (0, m_ * blk - len(v)))).reshape(m_, blk).mean(1)
         lo = cv2.GaussianBlur(lo.reshape(1, -1).astype(np.float32), (0, 0), sigmaX=0.12 * SR / blk).ravel()
         env = np.interp(np.arange(len(v)), (np.arange(m_) + 0.5) * blk, lo).astype(np.float32)
-        g = 1 - (1 - 10 ** (-duck_db / 20)) * np.clip(env / (env.max() * 0.15 + 1e-6), 0, 1)
+        act = env[env > 0.02 * (float(env.max()) + 1e-6)]
+        ref = float(np.median(act)) if len(act) else float(env.max())
+        g = 1 - (1 - 10 ** (-duck_db / 20)) * np.clip(env / (ref * 0.15 + 1e-6), 0, 1)
         mix *= g[:, None]
         mix += v[:, None]
     if clips:                       # TOOLS S1: the clips' own sounds under the voice, ducked under its words, hushed with the bed before an impact
@@ -575,6 +579,11 @@ def score(duration, seed, events, voice_wav=None, bed_db=-24, duck_db=9, design=
         if design and design.get("impacts"): lay = lay * SD.impact_gain(t, design["impacts"]).astype(np.float32)
         mix += lay[:, None]
     mix += sfx[:, None] + sfx2
+    if spans and voice_wav is not None:
+        from whatifs import voiceheard as VH
+        g, _rep = VH.gain_for(v, (mix - v[:, None]).mean(1), SR, VH.spans_of(spans), extra_db,
+                              [float(at) for _k, at in events or []])
+        if len(g) and float(g.min()) <= 0.994: mix = (v[:, None] + (mix - v[:, None]) * g[:, None]).astype(mix.dtype)
     return mix
 
 def write_mix(mix, path, lufs=-14):
@@ -591,6 +600,8 @@ def write_mix(mix, path, lufs=-14):
 def mux(video, audio, path):
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", video, "-i", audio, "-map", "0:v", "-map", "1:a", "-c:v", "copy",
                     "-c:a", "aac", "-b:a", "320k", "-ar", "48000", "-shortest", "-movflags", "+faststart", path], check=True)
+    from whatifs import shortab as AB
+    AB.level(path, ("-movflags", "+faststart"))      # RULES 7
     return path
 
 # ---------------- captions ----------------
