@@ -294,8 +294,16 @@ def test_prepare_asks_shots_with_clock_and_groups_the_lines(road):
 
 
 # ------------------------------------------------------------------ 3. cuts are views
-def test_a_cut_shot_is_a_list_of_view_plans_one_segment_a_view(road):
+def test_where_the_pictures_move_the_views_of_one_place_are_one_act(road):
     from whatifs import paintfilm as PF
+    p, script, wd = _prepared(road)
+    plans = script["painted"]["plans"]; segs = [s for s in PF.segments(script, proof_v(proof_lines())) if s["shot"] == 1]
+    assert isinstance(plans[1], dict) and plans[1]["secs"] == 4.2 and [s["frames"] for s in segs] == [105]
+
+
+def test_a_cut_shot_is_a_list_of_view_plans_one_segment_a_view(road, setting):
+    from whatifs import paintfilm as PF
+    setting("PAINT_ALIVE_ON", "FALSE")      # 30 Dec 2026: cuts inside one place are the law of pictures that stand still
     p, script, wd = _prepared(road)
     plans = script["painted"]["plans"]
     assert isinstance(plans[1], list) and len(plans[1]) == 2
@@ -439,7 +447,7 @@ def _loud_rig(monkeypatch, tmp_path, mode="good"):
         for m in __import__("re").finditer(r"^(\d+): word: (.*?); moment: (.*)$", prompt, __import__("re").M):
             word = m.group(2)
             covers.append({"n": int(m.group(1)), "hero": "yes", "fingers": "yes", "words": "" if word == "(none)" else word,
-                           "only_words": "yes", "mark": "no", "seen": m.group(3), "tells": "yes", "scary": "no", "ugly": "no"})
+                           "only_words": "yes", "mark": "no", "realistic": "no", "seen": m.group(3), "tells": "yes", "scary": "no", "ugly": "no"})
         return {"covers": covers}
 
     monkeypatch.setattr(M, "ask_vision", vision)
@@ -456,7 +464,7 @@ def test_painted_covers_buy_loud_with_the_main_beings_face_sheet_as_reference(mo
     out = PF.covers(p, script, wd)
     buys = [e for e in events if e[0] == "buy"]
     assert buys and all(e[3] == [face] for e in buys) and all(os.path.isfile(e[3][0]) for e in buys)
-    assert all("EXPLODES" in e[2] for e in buys)
+    assert all("OUR CARTOON PEOPLE" in e[2] for e in buys)
     assert [e[0] for e in events].index("pays") < [e[0] for e in events].index("buy")     # inside the purse, asked first
     assert len(out) == 2 and all(os.path.isfile(c) for c in out)
     for c in out:

@@ -55,7 +55,7 @@ def scene(script, clock, t, total):
 
 def music_bed(script, clock, y, fid, sr, heard=()):
     """The music under the film with the stranger's mends: that scene's mood changed (at the level it had), and where "too loud" names no effect (heard = their seconds) the music itself lower."""
-    mends = _mends(script, "wrong mood", "too loud")
+    mends = _mends(script, "wrong mood", "too loud", "sounds made for children")
     if not mends: return y
     import numpy as np
     from whatifs import comicfilm as CF
@@ -67,7 +67,7 @@ def music_bed(script, clock, y, fid, sr, heard=()):
             continue
         a, b = scene(script, clock, t, n / sr); i, j = max(0, int(a * sr)), min(n, int(b * sr))
         if j - i < 2: continue
-        said = str(m.get("instead") or "").lower(); mood = next((k for k, rx in MOODS if re.search(rx, said)), "MYSTERY")
+        said = str(m.get("instead") or "").lower(); mood = next((k for k, rx in MOODS if re.search(rx, said) and not (k == "PLAYFUL" and m["wrong"] == "sounds made for children")), "MYSTERY")
         new = np.array(CF.music(mood, j - i, fid), dtype=np.float64)[:j - i]; new = np.pad(new, (0, j - i - len(new)))
         was, got = float(np.sqrt(np.mean(y[i:j] ** 2))), float(np.sqrt(np.mean(new ** 2)))
         if was > 1e-6 and got > 1e-6: new *= was / got
@@ -124,8 +124,8 @@ def _look(p, film, sec, which):
     got = []
     def watch(small, prompt, seconds, ep=None):
         got.append(CC._watch(small, prompt, seconds, ep)); return got[-1]
-    from whatifs import direction as DIR
-    answer = stranger(film, p["id"], sec, watch=watch, hit=DIR.hit_name(False, str((p.get("plan") or {}).get("hit") or p.get("hit") or "")))
+    from whatifs import direction as DIR, tellkind as TK
+    answer = stranger(film, p["id"], sec, watch=watch, hit=DIR.hit_name(False, str((p.get("plan") or {}).get("hit") or p.get("hit") or "")), **TK.asker(p))
     if not answer and (not got or got[0] is None):      # nothing answered, nothing paid: the door asks as today
         seen.pop(digest, None)
         if which == "first": p["eye"]["for_door"] = None
@@ -245,7 +245,8 @@ def _step(p, script, v, wd):
 def step(p, script, v, wd):
     """Once a film, after the still looks and their mends, before the maker's last check. Returns the new made (the film changed or was restored) or None. It holds no film: a fault of its own is one log line and the film goes on; only the drawing machines' own wait passes through."""
     if not on() or (p.get("eye") or {}).get("done"): return None
-    from whatifs import comicfilm as CF
+    from whatifs import comicfilm as CF, tellkind as TK
+    if kind := TK.of(script.get("paper")): p["tell_kind"] = kind      # whose film it is (tellkind.asker)
     try: return _step(p, script, v, wd)
     except CF.Waits: raise
     except Exception as x:

@@ -165,6 +165,9 @@ def long_list(now=None):
         if any(x.get("status") == "added" for x in mine) or len(mine) >= LONG_TRIES or mine and (now - parse_iso(mine[-1]["ts"])).total_seconds() < 86400: continue
         ok = PUB.yt_playlist(str(r["yt_id"]), *LONG_LIST)
         store().append("Feature_Ledger", [{"ts": iso(now), "episode_id": fid, "stage": LONG_STAGE, "feature": "playlist", "status": "added" if ok else "refused", "evidence": str(r["yt_id"]), "promise": ""}])
+        if not ok and len(mine) + 1 >= LONG_TRIES:
+            from whatifs import notify as NT
+            NT.send("slot_skipped", f"The long film '{r.get('title') or fid}' could not be put into the list of our long films in {LONG_TRIES} tries. It can be added in YouTube Studio if wanted: https://studio.youtube.com/video/{r['yt_id']}/edit", episode=fid, dedupe_key=f"long_list|{fid}")
         return fid if ok else ""
     return ""
 

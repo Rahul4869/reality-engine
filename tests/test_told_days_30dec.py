@@ -105,7 +105,7 @@ def test_a_film_whose_plot_was_written_before_the_rule_goes_on_as_it_was(tmp_pat
 
 def test_two_listeners_with_the_same_no_stop_the_story_before_a_plot_is_paid(tmp_path, setting):
     import pytest
-    no = {"stop": "", "why": "I did not care", "know": "", "clear": True, "stay": False}
+    no = {"stop": "", "why": "I did not care", "know": "", "clear": False, "stay": True}
     seen, run = told_first(IDEAS[1], "E-no", tmp_path, setting, answer=lambda step, prompt: no if step == "telling_reader" else None)
     with pytest.raises(CW.Held): run()
     assert "spine" not in [s for s, *_ in seen] and [s for s, *_ in seen].count("telling_reader") == 2
@@ -121,7 +121,7 @@ def _dies(answer=None, at="words"):
 
 def test_a_job_that_died_after_the_plot_goes_on_with_the_story_the_plot_was_read_off(tmp_path, setting):
     """A longer telling had no room in the first job and has room in the second: the plot stands already, so the story does too (a second reader found it, 30 Dec 2026)."""
-    short = {"telling": "You lift the bridge and it stays up. " * 20}; n = [0]
+    short = {"telling": "You lift the bridge and it stays up. " * (TL.least_words() // 8 + 2)}; n = [0]      # short of the wish, long enough for a film: a shorter one is held before a voice
     def answer(step, prompt):
         if step != "telling": return None
         n[0] += 1

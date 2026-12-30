@@ -8,11 +8,11 @@ from whatifs import direction as DIR
 
 QUESTION = ("You clicked this film because of its title and have seen the biggest hits of its kind; a hundred others wait one tap away. For each stretch: would you stay? "
             "Name every stretch where you would swipe: from second, to second, and why in five words: dark, empty, "
-            "same picture too long, nothing happens, cannot read it, face missing, ugly, confusing. Do not be kind. "
+            "same picture too long, nothing happens, cannot read it, face missing, ugly, confusing, made for children. Do not be kind. "
             "Name also the three strongest seconds.")
 SYSTEM = "You judge the pictures of a film as a viewer would who has seen the biggest hits of this kind. Answer with JSON only, naming only what you see."
-WHYS = ("dark", "empty", "same picture too long", "nothing happens", "cannot read it", "face missing", "ugly", "confusing")
-MEND_WHYS = frozenset(("dark", "empty", "cannot read it", "face missing"))
+WHYS = ("dark", "empty", "same picture too long", "nothing happens", "cannot read it", "face missing", "ugly", "confusing", "made for children")
+MEND_WHYS = frozenset(("dark", "empty", "cannot read it", "face missing", "made for children"))
 TELLS_WHYS = frozenset(("nothing happens", "confusing", "same picture too long"))      # TELLS (27 Dec 2026): these go back to the rows writer to tell something, never to a line of text for the drawer
 STRIP_QUESTION = ("You know nothing of this film. For each numbered strip: what does the person want, what does he do, what changes? "
                   "If you can only say that somebody stands, talks or moves his arms, answer NOTHING.")
@@ -25,6 +25,7 @@ INS = {"dark": "brighter, in bright daylight with strong light and big clear sha
        "empty": "fuller, with at least two people and two things plainly seen in it",
        "cannot read it": "readable at a glance, with large clear shapes and nothing small or faint",
        "face missing": "with the faces plainly seen and looking at us",
+       "made for children": "grown-up: grown bodies, dry and knowing looks, night, neon or strong light",
        "ugly": "pleasing to look at, clean and clear"}
 
 
@@ -398,7 +399,8 @@ def ask_sheets(thumbs, secs, texts, ep, ask=None):
               f"\"strongest\": [<second>, <second>, <second>]}}\n"
               f"PICTURES: {len(thumbs)} pictures on {len(images)} sheets in order, each numbered with its second ({secs[0]:g} to {secs[-1]:g} seconds).\n"
               f"WORDS SPOKEN THERE: {text or '(no words)'}")
-    try: got = said_of(ask(DIR.head(SYSTEM), prompt, images, ep))
+    from whatifs import tellkind as TK
+    try: got = said_of(ask(DIR.head(TK.at_head(SYSTEM, be=True, was=" as a viewer would who has seen the biggest hits of this kind")), prompt, images, ep))
     except Exception as x:
         log(f"viewer: the sheets were not looked at ({scrub(x)[:120]})", "WARN", ep); return {"swipe": [], "strongest": []}
     return {"swipe": got["swipe"], "strongest": got["strongest"][:3]}

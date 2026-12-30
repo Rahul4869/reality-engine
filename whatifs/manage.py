@@ -353,7 +353,7 @@ def _gh(path):
     """PR11 G6: one read of this repository on GitHub with the tick's token (builds._h()); an answer of 300 or more raises. Fake mode reads nothing."""
     if FAKE: return []
     from whatifs import builds as BLD
-    r = requests.get("https://api.github.com/repos/" + env("GH_REPO") + path, headers=BLD._h(), timeout=30)
+    r = BLD.either(lambda h: requests.get("https://api.github.com/repos/" + env("GH_REPO") + path, headers=h, timeout=30))
     if r.status_code >= 300: raise RuntimeError(f"GitHub answered {r.status_code} to {path.split('?')[0]}")
     return r.json()
 
@@ -750,6 +750,9 @@ def tick():
     try:                                                        # 27 Dec 2026: a new public film rewrites the marked link line of the films before it (never while paused)
         if S("NEXT_FILM_ON", bool): from whatifs import seo as SEON; SEON.link_next()
     except Exception as x: log(f"next film lines skipped: {scrub(x)}", "WARN")
+    try:                                                        # 30 Dec 2026: a long film's thumbnail or captions that YouTube refused are asked again (never while paused)
+        from whatifs import comicfilm as CFO; CFO.owed_tick()
+    except Exception as x: log(f"what a long film is still owed was not looked at: {scrub(x)}", "WARN")
     try:                                                        # desk ruling S5: its own try - a fault of arrivals() or fix_sweep() never skips it
         if S("FIRST_COMMENT_ON", bool): from whatifs import ladder as LADC; LADC.first_comment()      # PR11 G5 (ships OFF; never while paused)
     except Exception as x: log(f"first comment skipped: {scrub(x)}", "WARN")

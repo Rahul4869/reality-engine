@@ -236,7 +236,7 @@ ROLE = {"spine": ("story_writer",), "guess": ("gem_pro", "story_reader"), "stran
         "readers": ("gem_pro", "story_reader"), "bored": ("story_writer",), "thumb_check": ("story_reader",), "shots": ("story_reader",), "reshoot": ("story_reader",), "laws": ("story_writer",), "choose": ("gem_pro", "story_reader"), "moments": ("story_writer",),
         "telling": ("story_writer",), "telling_reader": ("story_reader",), "telling_mend": ("story_writer",), "promise": ("story_writer",), "promise_pick": ("gem_pro",), "master_acting": ("story_reader",), "master_light": ("story_reader",), "master_sound": ("story_reader",),
         "paint_sheets": ("story_reader",)}
-MORE_INR = {"choose": 12, "paint_sheets": 18, "telling": 42, "telling_reader": 1.2, "telling_mend": 6}       # paint_sheets: paintplan.SHEETS_INR, here so it can be ordered at half price; the telling (T1): one call, one cheap reader, one place told anew
+MORE_INR = {"choose": 12, "paint_sheets": 18, "telling": 42, "telling_reader": 3.2, "telling_mend": 6}       # paint_sheets: paintplan.SHEETS_INR, here so it can be ordered at half price; the telling (T1): one call, one cheap reader, one place told anew
 # a step beside the one plain road (L203, item 1471): two readers choose, blind, between the versions of a spine or of the words
 CREDIT_REPAIRS = 2              # so many repairs more while the free credit pays: ten laws are many for two tries
 CREDIT_TRIES = (3, 2)           # so many spines and so many wordings while the free credit pays the paper; else OWN_TRIES
@@ -455,6 +455,7 @@ class Purse:
     """The money stop of one film's writing: before each call, what the film has cost + the most this call can cost + keep must stay at most stop.
     No room: a step that _may_fall is left out (None); any other step raises Held and the ask is not called. Inside half_price() a Claude call of a step the Book keeps may be ordered (_later):
     a new order is gated at its batch (half) price and counted at half; the way back to a direct call is checked again at the full price before it is asked, and reading an order that is out asks for no room."""
+    film = None      # {"tell_kind": ...} once the story has its kind
     def __init__(self, ep, spent=None, keep=None, stop=None):
         self.ep, self.spent, self.keep, self.stop = ep, spent or _spent, inr(KEEP_INR) if keep is None else float(keep), inr(STOP_INR) if stop is None else float(stop); self.usual = self.top = 0.0; self.left = []
         self.at, self.n, self.direct = None, 0, False      # at = (the Book, the step's key) while a step is made; n = the try; direct = this step went back to the full price
@@ -467,6 +468,7 @@ class Purse:
 
     def _call(self, ask, step, system, prompt, role=None):
         if step not in DIR.BLIND: system = DIR.head(system)      # V1: the one direction, before the price is reckoned
+        system = TK.for_step(system, step, self.film, prompt)      # ... and the one viewer with his age (tellkind)
         if LATER is not None and self.at and answers(role or ROLE[step][0])[0] == "c":      # Gemini's calls stay direct
             role = role or ROLE[step][0]; book, key = self.at; f = book.file(key, f".{role}.{self.n}.order.json"); kept = _load(f) if os.path.exists(f) else None
             from whatifs import models as M
@@ -540,7 +542,7 @@ class Purse:
 # ------------------------------------------------------------------ part 3: the writing steps 2 to 8
 import json, os
 import glob
-from whatifs import direction as DIR
+from whatifs import direction as DIR, tellkind as TK
 
 LAW = "LONG_LAW.md"             # the long films' law (whatifs/data/story): every writer's prompt reads it whole
 POWER_LAW = "POWER_LAW.md"      # 27 Dec 2026: the law of a film whose wish is a power (same folder), for its spine, words and shots writers
@@ -744,7 +746,9 @@ def _promise_make(title, wish, ring, power=False, card=""):
                          moments=promise_filter(first["moments"] + [m for m in second["moments"] if m not in first["moments"]], list(dict.fromkeys(first["too_small"] + second["too_small"]))))
     presented = list(first["moments"]); random.Random(20261227).shuffle(presented)
     numbered = list(enumerate(presented, 1))
-    viewer = TEST_VIEWER if power and power_on() else PICK_VIEWER + "\nThe title: " + " ".join(str(title or "").split())
+    from whatifs import tellkind as TK
+    viewer = TK.one(None, power, be=True) or (TEST_VIEWER if power and power_on() else PICK_VIEWER)
+    if viewer != TEST_VIEWER: viewer += "\nThe title: " + " ".join(str(title or "").split())
     picks = ring("promise_pick", viewer + "\n" + PROMISE_PICK, "\n".join(f"{n}. {json.dumps(m, ensure_ascii=False)}" for n, m in numbered), read_promise_pick, ROLE["promise_pick"][0])
     return dict(first, moments=promise_pick(numbered, picks))
 
@@ -813,7 +817,7 @@ def promise_for(title, wish, episode=None, ask=None, power=False):
         except Exception as e: log(f"the promise step was skipped ({scrub(e)[:100]}): written as before", "WARN", episode); return None
         ask = _door
     def ring(step, system, prompt, read, role):
-        return read(_json(ask(role, prompt, system=DIR.head(system), max_tokens=6000, episode=episode, step=step)))
+        return read(_json(ask(role, prompt, system=TK.for_step(DIR.head(system), step, None, prompt), max_tokens=6000, episode=episode, step=step)))
     card = ""
     try:
         from whatifs import worlds as _W
@@ -921,6 +925,7 @@ def ask_read(purse, ask, step, system, prompt, read, role=None):
             if DR.away(e) or isinstance(e, M.LaneClosed) or STW.account_fault(e) in ("money", "key") or re.search(r"\b404\b|not[_ ]found|monthly budget cap|no opus today|balance or quota|refused earlier|\b(429|500|502|503|504|529)\b|overloaded|rate limit|timed out", str(e), re.I): raise Away(str(e)) from e
             raise _Failed(str(e)) from e
     if step not in DIR.BLIND: system = DIR.head(system)      # V1: the one direction, for every purse that takes this step (Purse.call adds it only where it is not there yet)
+    system = TK.for_step(system, step, getattr(purse, "film", None), prompt)
     why = more = ""; at = getattr(purse, "at", None); said = None
     if at and len(ROLE.get(step, ())) > 1:      # two readers: what one said is kept while the other's order is out, so it is paid once
         said = at[0].file(at[1], f".{role or ROLE[step][0]}.reply.json")
@@ -1697,6 +1702,7 @@ def spine_step(idea, purse, ask, book, lost=(), k=1, others=()):
     bt = _hit_teaches(idea)
     if bt:
         more = (more + "\n\n" + bt) if more else "\n\n" + bt
+    if not given and (weak := TK.deepen(idea)): more += "\n\n" + weak
     if given: more += "\n\nTHE STORY IS ALREADY TOLD AND ITS WORDS ARE FINAL. Write down ITS plot in the form asked: its people, its rule, its deeds in their order, its greatest moment, its end. Invent nothing, change nothing, leave nothing great out.\nTHE STORY\n" + given
     if others: more += "\n\nTHESE ARE WRITTEN ALREADY. Take the idea another way: other clashes, other ways out, another greatest moment.\n" + "\n\n".join(tell(o) for o in others)
     send = send_on_asked(purse, book)
@@ -1810,7 +1816,8 @@ def send_on_asked(purse, book):
 
 
 def strangers_step(spine, purse, ask, book, key):
-    system = STRANGER_POWER if _power_film(spine) else STRANGER      # 27 Dec 2026: a power film's strangers are the test viewer, in the same two calls
+    from whatifs import tellkind as TK
+    system = TK.at_head(STRANGER_POWER if _power_film(spine) else STRANGER, spine, _power_film(spine), be=True, was=TEST_VIEWER if _power_film(spine) else "You are a stranger. ")      # 27 Dec 2026: a power film's strangers are the test viewer, in the same two calls
     return book.get(key, purse, lambda: [ask_read(purse, ask, "strangers", system, "THE SCENES\n" + tell(spine), read_stranger, role=r) for r in ROLE["strangers"]])
 
 
@@ -1957,7 +1964,8 @@ def readers_step(lines, purse, ask, book, notes=None, found=None, spine=None):
     W = windows(lines); shown = "\n".join(f"[window {k}] " + " / ".join(f"({i}) {_heard_seen(lines[i])}" for i in w) for k, w in enumerate(W))
     facts = "\n".join(f"line {i}: {l['say']} (source: {l['source']})" for i, l in enumerate(lines) if l["fact"])
     on = no_dead_on()
-    system = (READER_POWER if on else READER_POWER_OFF) if _power_film(spine) else (READER if on else READER_OFF)      # 27 Dec 2026: a power film's readers are the test viewer, in the same two calls; while NO_DEAD_SECOND_ON is off, both orders word for word as before
+    from whatifs import tellkind as TK
+    system = TK.at_head((READER_POWER if on else READER_POWER_OFF) if _power_film(spine) else (READER if on else READER_OFF), spine, _power_film(spine), be=True, was=TEST_VIEWER)      # 27 Dec 2026: a power film's readers are the test viewer, in the same two calls; while NO_DEAD_SECOND_ON is off, both orders word for word as before
     got = book.get("readers", purse, lambda: [ask_read(purse, ask, "readers", system, _prompt("THE WORDS\n" + shown, "THE FACTS\n" + facts if facts else ""), read_reader, role=r) for r in ROLE["readers"]])
     for g in got: g["windows"] = {int(k): v for k, v in g["windows"].items()}; g["wrong"] = {int(k): v for k, v in g["wrong"].items()}; g["breaks"] = {int(k): v for k, v in (g.get("breaks") or {}).items()}; g["thumb"] = {int(k): v for k, v in (g.get("thumb") or {}).items()}; g["blast"] = {int(k): v for k, v in (g.get("blast") or {}).items()}; g.setdefault("story", {}); g.setdefault("pulse", []); g.setdefault("him", []); g.setdefault("want", []); g.setdefault("nonsense", []); g.setdefault("aura", []); g.setdefault("thumb_given", False); g.setdefault("blast_given", False)
     lines = [dict(l) for l in lines]
@@ -2259,6 +2267,7 @@ def write(idea, ep, ask=None, spent=None, keep=None, stop=None, work=None, next_
     lost = book.pinned("lost", last_losses()); given = TL.first(idea, lost, purse, ask, book)      # RULES 83, 84: one plot, read off the finished telling: no second plot, no guess, no reader, no mend of it
     if given: idea = dict(idea, told_now=given)
     kind = TL.kind_of(idea, book, purse) if given else ""      # who the film is for and how it is told: named with the telling, before any scene
+    if kind: purse.film = {"tell_kind": kind}
     spine = best("spine", 1 if given else tries[0], lambda k, made: spine_step(idea, purse, ask, book, lost, k, made), tell, purse, ask, book)
     guessed = guess_step(spine, purse, ask, book) if guess_on() and not given else _no_guess()      # 27 Dec 2026: THE GUESS, after the spine is chosen and before the mend; never holds the film
     two = [] if given else strangers_step(spine, purse, ask, book, "strangers")

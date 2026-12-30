@@ -467,7 +467,7 @@ def _pulls(now):
             if "refused" in got: raise OSError("refused")
         else:
             import requests
-            r = requests.get(_pulls_url(), headers=BLD._h(), params={"state": "all", "sort": "updated", "direction": "desc", "per_page": 100}, timeout=30)
+            r = BLD.either(lambda h: requests.get(_pulls_url(), headers=h, params={"state": "all", "sort": "updated", "direction": "desc", "per_page": 100}, timeout=30))
             r.raise_for_status(); got = r.json()
             if not isinstance(got, list): raise ValueError("no list")
     except Exception as e:

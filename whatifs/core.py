@@ -2488,7 +2488,7 @@ DEFAULTS = {
  "COMIC_STOCK_LAST": ("36", "The comic films: in the last three days of a free Claude credit COMIC_STOCK_CREDIT takes this number by itself, so the credit is written and not lost, and gets its own number back afterwards"),
  "COMIC_STOCK_WAS": ("", "auto - 26 Dec 2026: the number COMIC_STOCK_CREDIT goes back to after a free credit's last days"),
 "FIRST_GO_ON": ("TRUE", "29 Dec 2026 (Q1): TRUE = what a gate refuses is kept with its maker (tab Lessons) and read by it at the next film, and each film counts its pieces good at the first try (whatifs/firsttry.py); FALSE = nothing is kept or added"),
-"TELL_KINDS_ON": ("TRUE", "30 Dec 2026: TRUE = a story names its kind (power, wish, danger, love, mystery, nature) before it is told; that kind's one viewer, telling, scenes, sound and narrator go to everybody who works on the film (whatifs/tellkind.py); FALSE = every film is told alike"),
+"TELL_KINDS_ON": ("TRUE", "30 Dec 2026: TRUE = a story names its kind (power, wish, danger, love, mystery, nature, escape, detective, time, mind, throne, rise, uncanny) before it is told; that kind's one viewer, telling, scenes, light, sound, thumbnail and narrator go to everybody who works on the film (whatifs/tellkind.py); FALSE = every film is told alike"),
 "TELLING_ON": ("TRUE", "29 Dec 2026 (T1): TRUE = a long film's story is told first as prose by one call, judged by one reader, and the paper only divides its words (whatifs/telling.py); FALSE = the words are written act by act and mended as before"),
 "VOICE_BREATH_ON": ("TRUE", "29 Dec 2026 (T1): TRUE = the narrator's passage is one take with one mark (swagger where the film shows off a power), laid as one piece: its pauses over 0.25 s become 0.2 s and nothing else is cut or put in (whatifs/breath.py); FALSE = every line is trimmed and laid on its own"),
  "STORY_AGES_ON": ("TRUE", "27 Dec 2026: TRUE = age-based ffmpeg pitch/formant treatment (CHILD, MAN, OLDMAN, OLDWOMAN) and inter-line gap silencing in storyvoice.py before loudness; FALSE = untreated voices"),
@@ -2621,10 +2621,10 @@ def crash_file():
 
 SWALLOWED = " failed (nothing posted): "      # desk I1: the words with which a maker closes a crash it keeps to itself (shorts2.run, specials.run) - its row says FAILED and its job ends green
 FAULTS = []          # row 24 (24 Dec 2026): [(the line, the traceback)] of the faults of the code that this tick's wrapped steps kept to themselves - silence.py hands them to the Repair Bot
-def _code_fault():
-    """The traceback of the exception being handled now when it is a fault of the code, else "": the FIRST cause is no `raise` of ours (a check's answer, a seller's refusal; an error class of our own is only ever that) and no network failure."""
+def _code_fault(e=None):
+    """The traceback of the exception `e` (else the one being handled now) when it is a fault of the code, else "": the FIRST cause is no `raise` of ours (a check's answer, a seller's refusal; an error class of our own is only ever that) and no network failure."""
     import sys, traceback
-    e = c = sys.exc_info()[1]
+    e = c = e or sys.exc_info()[1]
     if e is None: return ""
     while c.__cause__ is not None: c = c.__cause__
     end = (traceback.extract_tb(c.__traceback__) or [None])[-1]
@@ -2639,6 +2639,13 @@ def code_lost(at=0):
     said = _code_fault()
     if said and not machine_fault(said): return said
     return next((t for _line, t in reversed(FAULTS[at:]) if (t.strip().splitlines() or [""])[-1].split(":")[0].strip() in OUR_FAULTS), "")
+
+def our_fault(e):
+    """30 Dec 2026: the traceback of `e` when a mistake of our own code broke a film's job, else "": no wait, no refusal, no network, no Google or seller, no machine (ffmpeg, disk, memory) - those are weather and mended by nobody."""
+    c = e
+    while c.__cause__ is not None: c = c.__cause__
+    if isinstance(c, (ConnectionError, TimeoutError, MemoryError)) or type(c).__module__.split(".")[0] in ("ssl", "socket", "http", "google", "googleapiclient", "httplib2") or disk_full(e): return ""
+    said = _code_fault(e); return "" if said and machine_fault(said) else said
 
 DISK_FULL = "the machine's disk is full"
 def disk_full(e):
@@ -2655,7 +2662,7 @@ def _swallowed(said=None):
     try:
         said = _code_fault() if said is None else said
         if not said: return
-        with open(crash_file(), "w", encoding="utf-8") as f: f.write(said)
+        with open(crash_file(), "w", encoding="utf-8") as f: f.write(hushed(said))
     except Exception as x: print("crash record not written:", scrub(x)[:120], flush=True)
 
 _FF_END = re.compile(r"Command '\['(?:[^' ]*[/\\])?ff(?:mpeg|probe)(?:\.exe)?'|ffmpeg pipe failed for |\(ffmpeg -?\d+\)|^BrokenPipeError\b")      # how a failure of ffmpeg / ffprobe ends a traceback (render._pipe: a dead ffmpeg closes the pipe we feed)

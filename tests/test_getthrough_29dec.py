@@ -322,7 +322,7 @@ LAWS = [
     ("is not {} s from its t0 to t1", "clock", "secs is t1 less t0"),
     ("split a long line into parts", "clock", "a line over 7 s is always split"),
     ("are not lines of this part", "clock", "only the lines given here"),
-    ("at most two lines a shot", "clock", "or two neighbouring lines"),
+    ("lines, at most {} lines a shot", "clock", "or two neighbouring lines"),
     ("is covered by no shot", "clock", "every line is covered"),
     ("is covered twice", "clock", "every line is covered"),
     ("its two lines are not neighbours", "clock", "two neighbouring lines"),
@@ -434,16 +434,24 @@ def _questions(setting):
     return q
 
 
-def test_every_refusal_stands_in_its_question(setting):
-    q = _questions(setting)
+ACT_WORDS = {      # 30 Dec 2026: where the pictures really move the question of the clock says these laws in the words of an act
+    "lines, at most {} lines a shot": "two to four neighbouring lines", "its two lines are not neighbours": "two to four neighbouring lines",
+    "does not cover line": "A shot covers the two to four neighbouring lines that tell its act, one line", "covers two lines but line": "up to 5 s in all"}
+
+
+@pytest.mark.parametrize("moves", ["FALSE", "TRUE"])
+def test_every_refusal_stands_in_its_question(setting, moves):
+    setting("PAINT_ALIVE_ON", moves); q = _questions(setting)
     found = _sentences()
     assert len(found) > 150
     untold = sorted(s for s in found if not any(part in s for part, _q, _w in LAWS))
     assert not untold, untold
     for part, which, words in LAWS:
         assert any(part in s for s in found) or part in ("it was not answered",), f"no refusal says {part!r}"
+        if moves == "TRUE" and which == "clock": words = ACT_WORDS.get(part, words)
         if which:
             assert words in q[which], (part, which, words)
+    assert ("second pose, a piece" in q["clock"]) == (moves == "FALSE") and ("no single view over 5 s." in q["clock"]) == (moves == "TRUE")
 
 
 # ------------------------------------------------------------------ three answers a normal model would give, on the whole road

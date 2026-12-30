@@ -119,7 +119,7 @@ def test_covers_walks_the_fakes_and_the_record_holds_click_s(tmp_path, monkeypat
     monkeypatch.setattr(M, "ask_vision", vision_stub([]))
     with open(tmp_path / "voice.json", "w", encoding="utf-8") as f: json.dump({"clock": CW.estimate(script()["lines"])}, f)
     with open(tmp_path / "comic.json", "w", encoding="utf-8") as f: json.dump({}, f)
-    p = paper()
+    p = paper(); loud_image(str(tmp_path / "hero_head.jpg"))
     out = CF.covers(p, script(), str(tmp_path))
     assert len(out) == 2 and p.get("click_s") is not None
     with open(tmp_path / "comic.json", encoding="utf-8") as f: rec = json.load(f)

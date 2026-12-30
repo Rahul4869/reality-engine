@@ -403,7 +403,8 @@ def _ask_one(script, v, h, clip, wd, episode=None, ask=None):
         parts += [{"text": "The hit's strongest end:"},
                   {"fileData": {"fileUri": h["link"]}, "videoMetadata": {"startOffset": f"{tail[0]}s", "endOffset": f"{tail[1]}s"}}]
     video = (h["link"], OPEN_S, "low", tail) if tail else (h["link"], OPEN_S, "low")
-    system = DIR.head(SYSTEM)
+    from whatifs import tellkind as TK
+    system = DIR.head(TK.eyes(SYSTEM, "", script))      # he who compares is the film's own viewer; what is made for children is a loss like any other
     if ask is not None:
         raw = ask(system, prompt, parts, video, episode)
     else:

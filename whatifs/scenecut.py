@@ -6,7 +6,7 @@ from __future__ import annotations
 import copy, datetime as dt, json, os, re, shutil, statistics, subprocess
 import requests
 
-from whatifs.core import S, WAIT_D, WORK, iso, log, now_utc, parse_iso, scrub, store
+from whatifs.core import S, WAIT_D, WORK, _swallowed, iso, log, now_utc, our_fault, parse_iso, scrub, store
 from whatifs import comicshots as CS, comicstage as CG, direction as DIR, setfilm as SF, setplan as SPL, stagerows as SR, storyshort as ST
 
 KIND = "scenecut"                      # its rows on tab Stories, one a long film (id = the film's): {"made": [its scenes], "now": the scene in the making, "plan": [queued picks], "no": why none can be cut of it}
@@ -617,7 +617,9 @@ def hook_words(script, voice, c, lid, long_title="", ask=None, recent=None):
     from whatifs import firsttry as FT
     if said := FT.taught("hook"): prompt = f"{prompt}\n{said}"
     from whatifs import comicwrite as CW, governor as G
-    try: need = CW.most(HOOK_ROLE, HOOKWORDS_SYS, prompt, CW.sized(HOOK_ROLE, HOOK_INR, HOOKWORDS_SYS, prompt))
+    from whatifs import tellkind as TK
+    words_sys = TK.at_head(HOOKWORDS_SYS, script.get("paper"), craft="title")
+    try: need = CW.most(HOOK_ROLE, words_sys, prompt, CW.sized(HOOK_ROLE, HOOK_INR, words_sys, prompt))
     except Exception: need = 0.0
     if need:
         try: ok, why = G.extras_allowed(need, kind="film", ref=str(lid))
@@ -632,7 +634,7 @@ def hook_words(script, voice, c, lid, long_title="", ask=None, recent=None):
         if not hooks or not titles: raise ValueError("hooks and titles are empty")
         return hooks, titles
     try:
-        hooks, titles = CW.ask_read(_HookPurse(lid), ask or CW._door, HOOK_STEP, HOOKWORDS_SYS, prompt, read, role=HOOK_ROLE)
+        hooks, titles = CW.ask_read(_HookPurse(lid), ask or CW._door, HOOK_STEP, words_sys, prompt, read, role=HOOK_ROLE)
     except Exception as e:
         log(f"scene of {lid}: its hook words were not written ({type(e).__name__}: {scrub(e)[:120]}); the film's wish shortened stands", "INFO", lid); return fallback()
     title = ""
@@ -915,7 +917,8 @@ def look_pick(script, voice, cands, lid, limit=2, ask=None, long_title=""):
         excerpt = " / ".join(_said(script["lines"][k]) for k in range(c["i"], c["j"] + 1))[:500]
         items.append(f"[{idx}] places={','.join(c.get('places') or [])} sec={c['seconds']}s: {excerpt}")
     prompt = f"Long film title: {long_title or 'untitled'}\nPick up to {limit} scenes:\n" + "\n".join(items)
-    system = DIR.head(LOOK_SYS)
+    from whatifs import tellkind as TK
+    system = DIR.head(TK.at_head(LOOK_SYS, script.get("paper"), be=True))
     try: need = CW.most(LOOK_ROLE, system, prompt, LOOK_TOKENS)
     except Exception: need = CW.price(LOOK_ROLE, LOOK_TOKENS)
     if CF._had(lid) + need > _film_stop(lid) + 1e-9:
@@ -1263,7 +1266,16 @@ def _state(lid):
     r = next((r for r in ST.rows(KIND) if r.get("id") == lid), None)
     try: d = json.loads((r or {}).get("json") or "{}")
     except ValueError: d = {}
-    return {"made": d.get("made") or [], "now": d.get("now"), "plan": d.get("plan") or [], "no": d.get("no") or ""}
+    return {"made": d.get("made") or [], "now": d.get("now"), "plan": d.get("plan") or [], "no": d.get("no") or "", **{k: d[k] for k in ("picks", "rest") if d.get(k)}}      # picks: visits that broke while its scene was chosen; rest: put aside until then by a fault of our own
+
+def _rests(st, now): return bool((t := parse_iso(st.get("rest"))) and now < t)
+
+def _ours(lid, now):
+    """30 Dec 2026: a visit our own code broke is no try of the Short: it is given back, and the film rests a day, so that the others get theirs meanwhile."""
+    st = _state(lid); p = st["now"]
+    if p: p["tries"] = max(0, int(p.get("tries") or 0) - 1)
+    elif st.get("picks"): st["picks"] -= 1
+    st["rest"] = iso(now + dt.timedelta(days=1)); _keep(lid, st, now)
 
 def _keep(lid, st, now=None): SPL._row(KIND, lid, now, json=SPL._js(st))
 
@@ -1376,12 +1388,12 @@ def due(now=None, but=()):
         lid = LC.scene_for()      # JOB K15 door 0, first change: a scene Short of the film nobody was shown, with its link, before the standing order
         if lid and lid not in but and lid in {str(r["id"]) for r in films(now)}:
             st = _state(lid)      # a film with nothing left to cut must not hold up every other; the extra Shorts it earned keep their own guards below
-            if st["now"] or not st["no"] and sum(1 for x in st["made"] if not x.get("failed")) < room(now): return lid
+            if not _rests(st, now) and (st["now"] or not st["no"] and sum(1 for x in st["made"] if not x.get("failed")) < room(now)): return lid
     except Exception: pass
     cap = room(now)
-    all_ = {str(r.get("id")) for r in ST.rows(KIND)}; rows = [r for r in films(now) if str(r["id"]) not in but]
+    all_ = {str(r.get("id")) for r in ST.rows(KIND)}; rows = [r for r in films(now) if str(r["id"]) not in but and not _rests(_state(str(r["id"])), now)]
     got = [str(r["id"]) for r in rows]; by_id = {str(r["id"]): r for r in rows}
-    begun = next((i for i in all_ if i not in but and _state(i)["now"]), "")
+    begun = next((i for i in all_ if i not in but and (st := _state(i))["now"] and not _rests(st, now)), "")
     if begun: return begun
     for lid in got:
         st = _state(lid)
@@ -1425,6 +1437,10 @@ def run(lid, now=None, but=()):
         if out.get("skipped") == NOT_PUBLIC and (other := due(now, (*but, lid))): return run(other, now, (*but, lid))      # one that is private or taken away keeps no other from its Short
         return out
     except Exception as x:
+        if said := our_fault(x):
+            _swallowed(said)
+            try: _ours(lid, now)
+            except Exception as e: log(f"scene of {lid}: its try was not given back: {scrub(e)[:120]}", "WARN")
         log(f"scene of {lid}: the job broke: {type(x).__name__}: {scrub(x)[:200]}", "WARN"); return {"ok": False, "why": scrub(x)[:200], "id": lid}
 
 def _load(path):
@@ -1458,7 +1474,10 @@ def _run(lid, now):
         if _refused(st) >= SCENES_TRIED: return {"ok": False, "why": st["no"] or UPRIGHT_NO, "id": lid}
         taken = [s for x in st["made"] for s in (x.get("scenes") or [x["scene"]])]
         if script.get("drawer") != "stage" and not _painted(script): st["no"] = "it was not drawn by our stage"
+        elif S("PAINTED_ON", bool) and not _painted(script): st["no"] = "it is a film of an older look"
+        elif int(st.get("picks") or 0) >= TRIES: st["no"] = f"{TRIES} visits broke while its scene was chosen"
         else:
+            st["picks"] = int(st.get("picks") or 0) + 1; _keep(lid, st, now)      # counted before the choice: one that breaks here never holds the other films' Shorts up for ever
             c = None
             queued = [x for x in st.get("plan") or [] if x.get("scene") not in taken]
             if queued:
@@ -1470,6 +1489,7 @@ def _run(lid, now):
                     if picked: c, st["plan"] = picked[0], picked[1:]
                 if c is None:
                     c = choose(script, voice, taken, now=now)
+            st.pop("picks", None)
             if not c and _refused(st): return _no_upright(lid, st, long_, now)
             if not c: st["no"] = "no run of its lines holds a question and its answer with two in the picture" if not st["made"] else "no second scene can be cut of it"
             else:

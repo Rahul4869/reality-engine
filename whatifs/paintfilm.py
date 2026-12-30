@@ -321,7 +321,7 @@ def _dump(p, script, wd):
 def _purse(p, after="voice", extra=0.0):
     """paintplan's purse on this film: spent and open orders on its books, what is still to come after `after` kept, and the film's stop."""
     from whatifs import comicfilm as CF, comicwrite as CW
-    return CW.Purse(p["id"], spent=lambda ep: CF._had(p["id"]), keep=float(CF.rest_inr(p, after) or 0) + float(extra), stop=float(CF.stop(p, after) or 0))
+    purse = CW.Purse(p["id"], spent=lambda ep: CF._had(p["id"]), keep=float(CF.rest_inr(p, after) or 0) + float(extra), stop=float(CF.stop(p, after) or 0)); purse.film = p; return purse      # p["tell_kind"] says whose film it is
 
 
 def _never_falls(p, sec):
@@ -916,15 +916,14 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
     clock = _clock_of(v)
     _not_yet(p)
     lost = set(str(x) for x in (p.get("painted_lost") or ()))
-    from whatifs import flowplan as FP, masters as MA
+    from whatifs import flowplan as FP, masters as MA, tellkind as TK
     FP.begin(p, script, v, wd, paper, ask)      # one painting a scene, played on in one go; whatever cannot be read of it: the road below, as before
     flow = isinstance(painted.get("flow"), dict)
     cache = painted.get("masters") if isinstance(painted.get("masters"), dict) else {}
     painted["masters"] = cache
     if MA.on() and not painted.get("sheets"):
-        _ask_masters(p, script, v, wd, ("acting", "light"), lambda craft: MA.acting(paper, _purse(p, "voice"), ask) if craft == "acting" else MA.light(script, paper, _purse(p, "voice"), ask))
-    from whatifs import tellkind as TK
-    master_notes = {"acting": cache.get("acting"), "light": cache.get("light"), **({"kind": TK.note(script.get("paper"))} if TK.of(script.get("paper")) else {})}
+        _ask_masters(p, script, v, wd, ("acting", "light"), lambda craft: MA.acting(paper, _purse(p, "voice"), ask, **TK.craft(script.get("paper"), "FEELS")) if craft == "acting" else MA.light(script, paper, _purse(p, "voice"), ask, **TK.craft(script.get("paper"), "LIGHT")))
+    master_notes = {"acting": cache.get("acting"), "light": cache.get("light"), **({"kind": who} if (who := TK.note(script.get("paper")) or TK.one(script.get("paper"))) else {})}
     if not painted.get("sheets") and "ask-sheets" in lost and not _ask_again(p, {"ask-sheets"}):      # RULES 30 (M16): after one kill asked once more below; after two, never
         from whatifs import comicwrite as CW
         spine = script.get("paper") if isinstance(script.get("paper"), dict) else {}
@@ -950,6 +949,7 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
     sheets = painted["sheets"]
     if not sheets:
         return _fallback(p, script, wd, "no painter sheets were asked")
+    TK.on_sheets(sheets, script.get("paper"))      # the kind's light, and in a love story who must be seen as a grown-up
     try:
         if PP.cause_on():
             pl = PP.film_power_look(sheets, paper, script)
@@ -979,7 +979,7 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
         if sh.get("flow"):
             if sh["flow"] == "cast": return trial
             need = [c for c in cast if set(c.get("beings") or []) & set(sh.get("beings") or [])]
-            if any(not c.get("ready") for c in need): return None      # nobody is painted before the picture of the people is there
+            if any(not c.get("ready") and not (isinstance(c.get("grown"), list) and gone(c)) for c in need): return None      # nobody is painted before the picture of the people is there
             shown = FP.refs(p["id"], wd, sh, cast); return dict(trial, text=FP.order(sh, [c for c, _f in shown]), refs=[("", f) for _c, f in shown])
         if PP._is_moment(sh):
             if batch_SL is not None:
@@ -1269,7 +1269,7 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
     _safe_gate(p, script, v, wd)
     if MA.on():
         def hear(_craft):
-            heard = MA.sound(painted.get("shots") or [], _purse(p, "pictures"), ask, paper)
+            heard = MA.sound(painted.get("shots") or [], _purse(p, "pictures"), ask, paper, **TK.craft(script.get("paper"), "SOUND"))
             if heard is not None: painted["shots"] = heard
             return None
         _ask_masters(p, script, v, wd, ("sound",), hear)
@@ -1694,7 +1694,7 @@ def _apply_mouth(layers, voice, t):
 def _draw_segment(seg, dest, wd, voice=None):
     """One segment drawn and finished (whatifs/finish.py) in one pass; where the finish cannot be done, drawn without it."""
     from whatifs import finish as FIN
-    if FIN.on():
+    if seg["finish"] if "finish" in seg else FIN.on():
         cube = str(dest) + ".cube"
         try: _draw_raw(seg, dest, wd, voice, cube); return
         except _NoFinish as e: log(f"a scene goes in without its finish ({scrub(e)[:120]})", "WARN")
@@ -1947,7 +1947,9 @@ def part(p, script, v, wd, k):
             SF._store(p, f"pscene{idx:03d}", wd, [os.path.join("silent.mp4.scenes", names[idx])], note)
         made += 1
 
-    tasks = [(i, segs[i], os.path.join(parts, names[i]), wd, script, v) for i in missing]
+    from whatifs import finish as FIN
+    done_by = FIN.on()      # asked once, where the names are made: a worker process of its own must not read the cell another way than the name of its file says
+    tasks = [(i, dict(segs[i], finish=done_by), os.path.join(parts, names[i]), wd, script, v) for i in missing]
     procs = min(int(os.cpu_count() or 1), len(tasks))
     if procs > 1:      # spawned, never forked: a fork after the parent's own drawing threads have run can strand its children
         with _mp.get_context("spawn").Pool(processes=procs, initializer=_part_init) as pool:

@@ -18,6 +18,7 @@ CAST, CASTS_MOST = "flow_cast_", 2      # the people of the film whole, four a s
 LOOK = ("Very simple, bold characters: perfectly round, smooth cream-white heads without nose and ears, two big black oval eyes with strong expressive brows, a simple mouth, thick clean ink outlines, slim simple bodies with "
         "real hands; hair only where it is named, and whoever is no human being keeps its own shape in the same line and with the same eyes. Flat colours with one strong rim light, dramatic anime lighting, clean painted "
         "background, lots of depth. Bright, strong light on every face and body, at night too, against the dark behind them. Everything easy to read on a phone.")
+LOOK_GROWN = LOOK.replace("two big black oval eyes with strong expressive brows", "simple black eyes under heavy half-closed lids with strong brows").replace("slim simple bodies", "grown bodies").replace(" Flat colours with one strong rim light, dramatic anime lighting, clean painted background, lots of depth. Bright, strong light on every face and body, at night too, against the dark behind them. Everything easy to read on a phone.", " Flat colours, one strong rim light, a clean painted background with depth; bright light on every face and body, at night too; easy to read on a phone.")      # one cast for all kinds: the same type, its lovers with hair, beard and lids (tellkind.GROWN)
 NONE = "No text, no letters, no frame, no logo."
 SPOTS = {"grid": ("top left", "top right", "bottom left", "bottom right"), "row": ("far left", "second from the left", "third from the left", "far right")}
 SIZES = ("from very far, the whole place over them", "whole bodies, filling the height", "from the knees up, close")
@@ -27,7 +28,7 @@ CLOSED = "all of it thick, closed and long, with long sleeves and long trousers"
 
 DIRECTOR = "You are the director of the most watched animated films. You see a story as a few great unbroken pictures in which everybody acts with the whole body. Answer with JSON only."
 ORDER = """THE SCENES OF A FLOWING FILM. A narrator tells the story; the voice is recorded. Each scene below is ONE painting with everybody in it that comes alive and is played as ONE unbroken shot for its seconds: no cut, no second picture. Its words are spoken while it plays. Say for every scene what is painted and what happens.
-PEOPLE. "people": whoever is seen in the film, each {"name": as the lines call them, "called": how somebody who has never heard the name would point them out in the picture (the round-headed tall woman in the long blue coat), "look": age, build, head, hair only if they have it, what they carry, "clothes": what they wear from the neck to the shoes, each thing with its colour, one outfit for the whole film, all of it closed, "child": true or false, "creature": true for an animal or a being that is no round-headed person}. A stranger tells any two of them apart at one glance, by colour and shape. A child is warmly dressed, long sleeves, long trousers.
+PEOPLE. "people": whoever is seen in the film, each {"name": as the lines call them, "called": how somebody who has never heard the name would point them out in the picture (the round-headed tall woman in the long blue coat), "look": age, build, head, hair only if they have it, what they carry, "clothes": what they wear from the neck to the shoes, each thing with its colour, one outfit for the whole film, all of it closed, "child": true or false, "creature": true for an animal or a being that is no round-headed person}. A stranger tells any two of them apart at one glance, by colour and shape. Whoever is grown up looks grown up at first glance, attractive and well dressed; in a love story both are people one wants to look at. A child is warmly dressed, long sleeves, long trousers.
 Each scene:
 "place": where it is, the hour, the weather and what stands near, in the middle and far away; the same place keeps the same words. It is the greatest place in which these words can happen, never a bare room where the story has a world.
 "who": the names of everybody in it, at most four; a crowd belongs to the place.
@@ -294,17 +295,22 @@ def field(n, pre="flow_"): return f"{pre}s{int(n):03d}"
 
 def order(sheet, cast=()):
     """The whole order for one sheet in plain words: how it is drawn, who is in it and how they are dressed, and its four pictures. cast = the sheets of the people that go with it as pictures."""
+    from whatifs import tellkind as TK
+    LOOK_, more = (LOOK_GROWN if TK.one() else LOOK, [TK.GROWN] if isinstance(sheet.get("grown"), list) else [])      # one cast for all kinds
+    more = [x for x in (TK.grown("pictures"), TK.people(sheet)) if x] + more
+    if sheet.get("film_light"): more.append(f"THE LIGHT of this film: {sheet['film_light']}")
     spots = SPOTS["row" if sheet.get("flow") == "tall" else "grid"]; people = sheet.get("people") or []; who = "\n".join(f"{x['name']}: {x['called']}. {x['look']}. Wears {x['clothes']}." for x in people)
     four = "one picture of four equal tall fields side by side" if sheet.get("flow") == "tall" else "one picture of four equal fields, two above and two below"
     if sheet.get("flow") == "cast":
-        L = [f"Create {four}, with nothing drawn between them: the people of one 2D animated action series, made to be animated. {LOOK}",
-             "In every field ONE of them alone before a plain light grey wall: on the left the whole body from the head to the shoes, standing upright and seen from the front, nine tenths of the field high; on the right the same head and shoulders once more, large. Clothes complete and closed, each colour clear.", "THE PEOPLE\n" + who]
+        L = [f"Create {four}, with nothing drawn between them: the people of one 2D animated action series, made to be animated. {LOOK_}",
+             "In every field ONE of them alone before a plain light grey wall: on the left the whole body from the head to the shoes, standing upright and seen from the front, nine tenths of the field high; on the right the same head and shoulders once more, large. Clothes complete and closed, each colour clear.", "THE PEOPLE\n" + who] + [x for x in more if not x.startswith("THE LIGHT")]
     else:
-        L = [f"Create {four}, with nothing drawn between them. Each field is a single frame of the same 2D animated action series, made to be animated. {LOOK}"]
+        L = [f"Create {four}, with nothing drawn between them. Each field is a single frame of the same 2D animated action series, made to be animated. {LOOK_}"]
         for k, c in enumerate(cast): L.append(f"The {('first', 'second', 'third')[k]} attached picture shows people of this film: " + ", ".join(f"{SPOTS['grid'][i]} {f['of']}" + (" half from the side" if f["name"].endswith("_back") else "") for i, f in enumerate(c.get("fields") or [])) + ". In every field they have exactly this head, this hair, these clothes and colours; take nothing else from it, not its wall and not its poses.")
         if who: L.append("THE PEOPLE, the same in every field they are in; only those who are named in a field are in it.\n" + who)
         L.append("Every field is staged anew for a tall phone picture: the people large, one behind or above the other, the heads in the upper half and well inside the sides, the place rising over them." if sheet.get("flow") == "tall" else "Every field is a wide film picture, full to its own edges, with something near, something in the middle and something far away; every head and hand that acts lies well inside its field.")
-        L.append("Every body is caught in the pose from which its movement starts, leaning, drawn back, about to spring: nobody stands like a doll. Every face is seen, from the front or half from the side, nobody from behind, and nothing is held over or before a head.")
+        L.append("Every body is caught in the pose from which its movement starts, leaning, drawn back, about to spring: nobody stands like a doll. Every face is seen, from the front or half from the side, nobody from behind, and nothing is held over or before a head." + (" One accent colour a field, only on the thing that matters." if TK.one() else ""))
+        L += more
         if sheet.get("power_seen"): L.append(sheet["power_seen"] + " It is seen only in the fields that name it.")
     fields = [f for f in sheet.get("fields") or []][:4]; room = max(300, (ORDER_MOST - len("\n".join(L))) // max(1, len(fields)) - 40)      # a long order shortens every picture alike: none of the four is ever cut away
     L += [f"field {k + 1} ({spots[k]}): {_t(f['text'], room)}" for k, f in enumerate(fields)]
@@ -377,12 +383,13 @@ def begin(p, script, v, wd, paper, ask=None):
         if 4 * (has - 1) < PAINTED_LEAST * n: raise ValueError(f"money: its stop carries {has} painter sheets for {n} scenes")      # known before anybody is asked
         CF._sent(p, "paint-ask-shots")
         try:
-            with PF._booked_as(PP.SHOTS_STEP): made = direct(paper, T, clock, PF._sheet_purse(p), ask or CW._door, TK.note(script.get("paper")), PF._answers(p, script, wd, "flow|"), CW.is_power(script.get("paper")) is True, long_most(p))
+            with PF._booked_as(PP.SHOTS_STEP): made = direct(paper, T, clock, PF._sheet_purse(p), ask or CW._door, TK.note(script.get("paper")) or TK.one(script.get("paper")), PF._answers(p, script, wd, "flow|"), CW.is_power(script.get("paper")) is True, long_most(p))
         finally: CF._back_in(p)
         cast = cast_sheets(made["people"]); most = room(len(made["scenes"]), len(cast)); own = painted_ones(made["scenes"], 4 * (most - len(cast)))
         if len(own) < PAINTED_LEAST * len(made["scenes"]): raise ValueError(f"money: {most} painter sheets, room for the first pictures of {len(own)} of its {len(made['scenes'])} scenes")
         if len(own) < len(made["scenes"]): log(f"comic film {p['id']}: {most} painter sheets at most: {len(made['scenes']) - len(own)} of its {len(made['scenes'])} scenes begin from the painting of a neighbour", "WARN", p["id"])
         sheets = cast + scene_sheets(own, made["people"], power=made.get("power_look"))
+        TK.on_sheets(sheets, script.get("paper"))
         painted["flow"], painted["sheets"] = made, sheets; painted.pop("asked", None); PF._dump(p, script, wd)
         log(f"comic film {p['id']}: it flows: {len(made['scenes'])} unbroken scenes of {min(s['secs'] for s in made['scenes']):.1f} to {max(s['secs'] for s in made['scenes']):.1f} s, {len(made['people'])} people, {len(sheets)} painter sheets", "INFO", p["id"])
         return True
@@ -502,7 +509,7 @@ def short_inr():
 
 
 def _short(lid, script, p, ups, src, lost, keep, fits, buy, look):
-    from whatifs import paintbuy as PB, paintshot as PS, sellers as SL, skins as SK, storyrun as STR
+    from whatifs import paintbuy as PB, paintshot as PS, sellers as SL, skins as SK, storyrun as STR, tellkind as TK
     flow, shots_ = of(script), (script.get("painted") or {}).get("shots") or []
     if not on() or not flow: return ups, lost
     views = [(i, P, shots_[P["at"]]) for i, P in enumerate(ups) if isinstance(P, dict) and isinstance(P.get("at"), int) and 0 <= P["at"] < len(shots_) and isinstance(shots_[P["at"]].get("flow"), dict)]
@@ -515,6 +522,7 @@ def _short(lid, script, p, ups, src, lost, keep, fits, buy, look):
         scenes.append({"n": n, "place": f["place"], "view": f["view"], "who": [x["name"] for x in f["who"]], **({"power": f["power"]} if f.get("power") else {}), "first": f["first"] if skip < 1.0 else f"{f['first']} It is painted a moment later, as this begins: {now}"})
     if not scenes: return ups, lost
     ep, up = p["ep"], p.setdefault("flow_up", {"fields": {}, "tried": {}}); sheets = scene_sheets(scenes, flow["people"], pre="up_", tall=True, power=flow.get("power_look")); one = PB.sheet_inr() + float(STR.look_inr())
+    TK.on_sheets(sheets, script.get("paper"))
     pay = buy or (lambda kind, text, _ep, path, refs=(): SL.buy(kind, text, lid, path, refs=refs))      # booked on the film: its stop is the one that is asked
     for sh in sheets:
         if all(f["name"] in up["fields"] for f in sh["fields"]) or up["tried"].get(sh["id"], 0) >= 2: continue

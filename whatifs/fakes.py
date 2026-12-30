@@ -619,17 +619,11 @@ def _fake_loud_cover(prompt):
         if i not in [x["from_line"] for x in picks]: picks.append({"i": i, "seen": t})
     words = ["FREEZE", "", "BOOM", "TOO LATE", "CRASH"]
     skies = ["electric blue sky, hot orange burst", "violet sky, gold glow", "hot pink sky, orange street glow", "turquoise sky, white glow", "hot orange sky, yellow burst"]
-    airs = [["a flying spoon", "a spinning clock", "a bouncing teacup", "a frozen sausage"],
-            ["a flying alarm bell", "a spinning teapot", "a falling spoon", "a jumping cat"],
-            ["a flying hubcap", "a spinning steering wheel", "a jumping traffic cone", "a frozen pigeon"],
-            ["a flying teacup", "a spinning lid", "a bouncing egg", "a startled spoon"],
-            ["a flying lid", "a spinning stove knob", "a jumping pan", "a frozen splash"]]
     out = []
     for k, x in enumerate(picks[:5]):
         w = words[k] if words[k].lower() not in title.split() else "ZOOM"
-        out.append({"moment": x["seen"][:120], "hero_does": f"in the deed: {x['seen'][:100]}", "hero_face": "eyes wide, huge grin",
-                    "thing_giant": "the giant thing in the deed", "other": "" if k == 1 else "a shocked boss beside him",
-                    "sky_and_colours": skies[k % len(skies)], "word": w, "in_the_air": airs[k % len(airs)], "from_line": x["i"]})
+        out.append({"feeling": "he must know the end", "situation": x["seen"][:120], "hero": f"calm while it happens: {x['seen'][:100]}", "others": "a giant bent over him in awe" if k == 1 else "a shocked boss beside him, enormous",
+                    "place": skies[k % len(skies)] + ", people at lit windows", "said": w, "from_line": x["i"]})
     return json.dumps({"ideas": out})
 
 
@@ -748,7 +742,7 @@ def _fake_comic_ideas(prompt):
 def _fake_comic_judge(prompt):
     """JOB 75: the judge says yes to every idea it is shown, best for the first."""
     ns = [int(n) for n in re.findall(r"^(\d+)\. ", prompt, re.M)]
-    return json.dumps({"ideas": [{"n": n, "friend": "yes", "loses": "yes", "see": "yes", "stakes": "yes", "wants": "yes", "sense": "yes", "rule": "yes", "catch": "yes", "best": max(1, len(ns) - k)} for k, n in enumerate(ns)]})
+    return json.dumps({"ideas": [{"n": n, "own": "I want this myself", "friend": "yes", "loses": "yes", "see": "yes", "stakes": "yes", "wants": "yes", "sense": "yes", "rule": "yes", "catch": "yes", "best": max(1, len(ns) - k)} for k, n in enumerate(ns)]})
 
 def _fake_promise(prompt):
     """27 Dec 2026: the offline promise: 24 wide moments of many kinds and sizes, none of them a too-small thing, for any title and wish."""
@@ -1026,7 +1020,7 @@ def fake_reply(key, prompt):
             _rows = [int(x) for x in re.findall(r"\d+", prompt.split("numbered by their row:", 1)[-1])]      # TELLS offline: every strip tells its deed unless a test drives the eye
             return json.dumps({"strips": [{"row": r, "want": "to see what changes", "does": "lifts the thing and shows it", "changes": "the thing is up"} for r in _rows], "nothing": []})
         if "LOUD COVER LOOK" in prompt:
-            return json.dumps({"covers": [{"n": int(n), "hero": "yes", "fingers": "yes", "words": "" if w.strip() == "(none)" else w.strip(), "only_words": "yes", "mark": "no", "tells": "yes", "seen": moment.strip(), "scary": "no", "ugly": "no"} for n, w, moment in re.findall(r"^(\d+): word: (.*?); moment: (.*)$", prompt, re.M)]})      # the loud cover offline: every numbered picture is our hero saying its word at its moment, unless a test drives the eye
+            return json.dumps({"covers": [{"n": int(n), "childish": "no", "calm": "yes", "reacts": "yes", "click": "yes", "realistic": "no", "hero": "yes", "fingers": "yes", "words": "" if w.strip() == "(none)" else w.strip(), "only_words": "yes", "mark": "no", "tells": "yes", "seen": moment.strip(), "scary": "no", "ugly": "no"} for n, w, moment in re.findall(r"^(\d+): word: (.*?); moment: (.*)$", prompt, re.M)]})      # the loud cover offline: every numbered picture is our hero saying its word at its moment, unless a test drives the eye
         if "PAINTED COVER LOOK" in prompt:
             m = re.search(r"note's words are: ([A-Z0-9 ]+)\.", prompt)
             return json.dumps({"people": "yes", "clothes": "yes", "sides": "yes", "words": m.group(1).strip() if m else "", "only_words": "yes", "hands": "yes", "feelings": "yes", "mark": "no"})      # the painted cover offline (board L199): the same people, exactly the note's words, unless a test drives the eye

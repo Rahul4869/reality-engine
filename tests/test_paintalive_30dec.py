@@ -1,5 +1,5 @@
 """RULES 81 (30 Dec 2026): a painted film's paintings really move, a clip is looked at before it is shown, and every no is a painting that stands still. No key, no network, no machine."""
-import copy, json, os
+import copy, json, os, sys
 import cv2, numpy as np, pytest
 from whatifs import cloud_motion as CM, core, freemotion as FM, paintalive as PA, paintcut as PC, paintlive as PL
 
@@ -127,11 +127,48 @@ def test_the_clips_are_made_small_and_come_home_large(tmp_path):
     j = {"w": 832, "h": 480, "n": 49}; assert CM.take_s(dict(j, sharp=True)) > CM.take_s(j) and CM.take_s(dict(j, sharp=True)) < .6 * CM.take_s({"w": 1280, "h": 720, "n": 49})
 
 
-def test_the_sharpener_keeps_the_picture_and_its_shape():
-    torch = pytest.importorskip("torch"); from torch import nn
-    net = nn.Module(); net.body = nn.ModuleList([nn.Conv2d(3, 48, 3, 1, 1)]); nn.init.zeros_(net.body[0].weight); nn.init.zeros_(net.body[0].bias)
-    v = [np.full((48, 84, 3), 10 * k, np.uint8) for k in range(1, 11)]; out = CM.sharpen(net, v, w=192, h=108, lot=4)
-    assert len(out) == 10 and out[0].shape == (108, 192, 3) and all(abs(int(o.mean()) - 10 * (k + 1)) <= 1 for k, o in enumerate(out))
+def _small_torch(monkeypatch):
+    """The few words of torch the sharpener uses, over numpy, each as torch defines it: the checks install no torch (heavy), and a test that skips proves nothing. The real one runs on the machine."""
+    import contextlib, types
+    class T:
+        device, dtype = "cpu", np.float32
+        def __init__(self, a): self.a = np.asarray(a)
+        def to(self, x): return self if isinstance(x, str) else T(self.a.astype(x))
+        def permute(self, *k): return T(self.a.transpose(k))
+        def __truediv__(self, k): return T(self.a / np.float32(k))
+        def __mul__(self, k): return T(self.a * np.float32(k))
+        def __add__(self, o): assert self.a.shape == o.a.shape; return T(self.a + o.a)
+        def float(self): return self
+        def clamp(self, lo, hi): return T(self.a.clip(lo, hi))
+        def round(self): return T(self.a.round())
+        def byte(self): return T(self.a.astype(np.uint8))
+        def cpu(self): return self
+        def numpy(self): return self.a
+    def shuffle(x, r):
+        n, c, h, w = x.a.shape; return T(x.a.reshape(n, c // r // r, r, r, h, w).transpose(0, 1, 4, 2, 5, 3).reshape(n, c // r // r, h * r, w * r))
+    def interpolate(x, scale_factor=None, size=None, mode=""):
+        if mode == "nearest": return T(x.a.repeat(scale_factor, 2).repeat(scale_factor, 3))
+        assert mode == "area"; out = x.a
+        for ax, n in ((2, size[0]), (3, size[1])):
+            m = out.shape[ax]; out = np.stack([out.take(range(i * m // n, -(-(i + 1) * m // n)), ax).mean(ax) for i in range(n)], ax)
+        return T(out)
+    F = types.ModuleType("torch.nn.functional"); F.pixel_shuffle, F.interpolate = shuffle, interpolate
+    nn = types.ModuleType("torch.nn"); nn.functional = F; torch = types.ModuleType("torch"); torch.nn, torch.no_grad, torch.from_numpy = nn, contextlib.nullcontext, T
+    for k, m in (("torch", torch), ("torch.nn", nn), ("torch.nn.functional", F)): monkeypatch.setitem(sys.modules, k, m)
+    return T
+
+
+def test_the_sharpener_keeps_the_picture_and_its_shape(monkeypatch):
+    T = _small_torch(monkeypatch); lots = []
+    class Net:
+        def __init__(self, add): self.body = [lambda x: lots.append(x.a.shape) or T(np.full((x.a.shape[0], 48, *x.a.shape[2:]), add, np.float32))]
+        def parameters(self): return iter([T(np.zeros(1, np.float32))])
+    v = [np.full((48, 84, 3), (10 * k, 5 * k, 0), np.uint8) for k in range(1, 11)]; v[9][:, :42] = 200
+    out = CM.sharpen(Net(0), v, w=192, h=108, lot=4)
+    assert lots == [(4, 3, 48, 84), (4, 3, 48, 84), (2, 3, 48, 84)] and len(out) == 10 and all(o.shape == (108, 192, 3) and o.dtype == np.uint8 for o in out)
+    assert all(np.abs(o.reshape(-1, 3).astype(int) - (10 * k, 5 * k, 0)).max() <= 1 for k, o in enumerate(out[:9], 1))      # every picture in its place, its colours as they were
+    assert (out[9][:, :95] == 200).all() and np.abs(out[9][:, 97:].astype(int) - (100, 50, 0)).max() <= 1      # nothing is turned or mirrored
+    assert np.abs(CM.sharpen(Net(.1), v[:1], w=192, h=108)[0].reshape(-1, 3).astype(int) - (36, 30, 26)).max() <= 1      # what the net draws is laid on the picture itself
 
 
 def test_what_was_refused_is_made_once_more_from_other_chances(tmp_path, monkeypatch):

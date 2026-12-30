@@ -34,7 +34,7 @@ WET = re.compile(r"\b(water|sea|waves?(?! (?:his|her|their|its|a|an|both|one|at|
 EYE = "You check short clips made from paintings, before a film shows them. Answer with JSON only, naming only what you see."
 ASK = ('Each row is one clip: its first picture is the painting, the next three are what became of it. For each row say whether the clip can be shown. It can NOT when a thing or a person '
        'appears that was not in the painting and does not belong (a second copy of somebody, a huge object from nowhere, lettering), when a face or a body melts or becomes somebody else, or '
-       'when the picture is broken or indecent, when anybody, a child above all, wears other or fewer clothes than in the painting (a coat or sweater come open or off, bare skin that was covered), or when white puffs or water come up where nothing burns or flows. Fast movement, people running or turning round, spray and dust that the deed throws up are what is wanted and are fine. '
+       'when the picture is broken or indecent, when anybody, a child above all, wears other or fewer clothes than in the painting (a coat or sweater come open or off, bare skin that was covered), or when white puffs or water come up where nothing burns or flows, or when a body hops or wobbles as in a cartoon for children. Fast movement, people running or turning round, spray and dust that the deed throws up are what is wanted and are fine. '
        'Answer: {"rows": [{"row": 1, "ok": true, "why": "a few words"}]}, one entry for every row.')
 ASK_FLOW = ASK.replace("Each row is one clip: its first picture is the painting, the next three are what became of it. For each row say", "Each numbered block of two rows is one clip of up to eight seconds, eight pictures in their order: the first is the painting, the others are what became of it. For each number say").replace("one entry for every row.", "one entry for every number.").replace(
     "or when white puffs", "when somebody who was in the painting is gone without having walked or fallen out of the picture, when hair grows or a hat or a crown becomes another thing or is lost, when two bodies melt into one or two people swap heads or hair, when a thing held in a hand turns into something else, or when white puffs").replace(
@@ -244,13 +244,14 @@ def span(x, secs):
 
 def looks_inr(lots, flow=False):
     """What the looks at a film's clips cost at most: a scene is seen in twice as many pictures, what is refused comes back in one new try, and nobody has to be asked what happens in it."""
-    from whatifs import viewer as VW
-    return lots * (2 * VW.look_inr(2 * LOT // SHEET_ROWS, len(EYE) + len(ASK_FLOW)) if flow else VW.look_inr(LOT // SHEET_ROWS, len(EYE) + len(ASK)) + VW.look_inr(LOT // DIRECT_PICS, len(DIRECT) + len(MOVES) + 240 * LOT))
+    from whatifs import tellkind as TK, viewer as VW
+    return lots * (2 * VW.look_inr(2 * LOT // SHEET_ROWS, len(TK.eyes(EYE)) + len(ASK_FLOW)) if flow else VW.look_inr(LOT // SHEET_ROWS, len(TK.eyes(EYE)) + len(ASK)) + VW.look_inr(LOT // DIRECT_PICS, len(TK.at_head(DIRECT, craft="movement")) + len(MOVES) + 240 * LOT))
 
 
 def look(rows, ep, ask=None, good=None):
     """The one look at every clip of an order, in one question: {key: ok}. rows = [(key, its few pictures)]. A clip nobody answered for is not shown. good = where it is noted how many pictures of a refused scene are right."""
     import base64, cv2, numpy as np
+    from whatifs import tellkind as TK
     if not rows: return {}
     ask = ask or _ask_one
     images = []; deep = max(1, max(len(pics) for _k, pics in rows) // PICS); high = deep * THUMB[1]; each = SHEET_ROWS // deep      # a long scene stands in two rows of its own
@@ -261,7 +262,7 @@ def look(rows, ep, ask=None, good=None):
             cv2.putText(sheet, str(a + k + 1), (6, k * high + 84), cv2.FONT_HERSHEY_SIMPLEX, 1.0, (0, 0, 0), 2, cv2.LINE_AA)
         ok, buf = cv2.imencode(".jpg", sheet, [cv2.IMWRITE_JPEG_QUALITY, 88])
         if ok: images.append(("image/jpeg", base64.b64encode(buf.tobytes()).decode()))
-    got = ask(EYE, ASK_FLOW if deep > 1 else ASK, images, ep); said = {}
+    got = ask(TK.eyes(EYE), ASK_FLOW if deep > 1 else ASK, images, ep); said = {}
     for r in (got.get("rows") if isinstance(got, dict) and isinstance(got.get("rows"), list) else []):
         try: n = int(r["row"]); said[n] = r.get("ok") is True; why = str(r.get("why") or "")[:80]
         except (TypeError, ValueError, KeyError): continue
@@ -288,6 +289,7 @@ def _ask_one(system, prompt, images, episode):
 def moves(rows, ep, ask=None):
     """What each picture does in its two seconds, asked once for all of them: {key: a sentence}. rows = [(key, its picture's file, the words spoken over it)]. No answer = the painter's own words serve."""
     import base64, cv2, numpy as np
+    from whatifs import tellkind as TK
     W, H = DIRECT_THUMB; images = []
     for a in range(0, len(rows), DIRECT_PICS):
         part = rows[a:a + DIRECT_PICS]; sheet = np.full((-(-len(part) // 3) * H, 3 * W, 3), 255, np.uint8)
@@ -297,7 +299,7 @@ def moves(rows, ep, ask=None):
             for c, b in ((0, 7), (255, 2)): cv2.putText(sheet, str(a + k + 1), (x + 8, y + 40), cv2.FONT_HERSHEY_SIMPLEX, 1.2, (c, c, c), b, cv2.LINE_AA)
         ok, buf = cv2.imencode(".jpg", sheet, [cv2.IMWRITE_JPEG_QUALITY, 88])
         if ok: images.append(("image/jpeg", base64.b64encode(buf.tobytes()).decode()))
-    got = (ask or _ask_one)(DIRECT, MOVES + "\n".join(f"{k + 1}: {' '.join(str(say).split())[:240]}" for k, (_a, _b, say) in enumerate(rows)), images, ep); out = {}
+    got = (ask or _ask_one)(TK.at_head(DIRECT, craft="movement"), MOVES + "\n".join(f"{k + 1}: {' '.join(str(say).split())[:240]}" for k, (_a, _b, say) in enumerate(rows)), images, ep); out = {}
     for r in (got.get("rows") if isinstance(got, dict) and isinstance(got.get("rows"), list) else []):
         try: n, t = int(r["row"]), " ".join(str(r["moves"]).split())
         except (TypeError, ValueError, KeyError): continue
@@ -317,14 +319,17 @@ def plain(texts):
 
 def words(texts):
     """The order for the machine: who and what is in the picture, and that it moves on. A place without people is never asked for bodies, a dry one never for water or smoke."""
+    from whatifs import tellkind as TK
     t = plain(texts)
-    return HEAD + (t or "Everybody and everything in the picture goes on from this very moment.") + ("" if WET.search(t) else CLEAR) + (TAIL if BODY.search(t) or not t else PLACE)
+    return HEAD + (TK.grown("movement") + " " if TK.one() else "") + (t or "Everybody and everything in the picture goes on from this very moment.") + ("" if WET.search(t) else CLEAR) + (TAIL if BODY.search(t) or not t else PLACE)
 
 
 def great_words(t):
     """The order for the maker of the great moments: short, one event; what it may carry is 900 letters."""
-    t = plain([t]); most = 880 - len(GREAT_HEAD) - len(GREAT_TAIL)
-    return GREAT_HEAD + (t if len(t) <= most else t[:most].rsplit(" ", 1)[0]) + GREAT_TAIL
+    from whatifs import tellkind as TK
+    how = TK.grown("movement"); how += " " if how else ""
+    t = plain([t]); most = 880 - len(GREAT_HEAD) - len(GREAT_TAIL) - len(how)
+    return how + GREAT_HEAD + (t if len(t) <= most else t[:most].rsplit(" ", 1)[0]) + GREAT_TAIL
 
 
 def dearest(painted, lines, want, up=False):

@@ -5,7 +5,7 @@
 from __future__ import annotations
 import datetime as dt, hashlib, json, math, os, re, subprocess, zipfile
 
-from whatifs.core import GoogleSignInDead, S, WORK, iso, log, now_utc, parse_iso, quiet, scrub, set_setting, store
+from whatifs.core import GoogleSignInDead, S, WORK, _swallowed, iso, log, now_utc, our_fault, parse_iso, quiet, scrub, set_setting, store
 from whatifs import setjudge as SJ, setplan as SPL, storypics as PICS, storyrun as STR, storyshort as ST, storysound as SS, storytake as TAKE
 
 KIND, MADE = SJ.KIND, "setmade"
@@ -494,6 +494,11 @@ def _film(p, now):
         if not str(x).endswith("goes on from here"): q["film"].update(jobs=f["jobs"] - 1, **({"after": iso(now + dt.timedelta(hours=REST_H))} if str(x).startswith(("money", "voice", "people", "pictures", "clips")) else {})); SPL.keep({k: v for k, v in q.items() if k != "over"}, now)      # a wait for money, for the voice, for a piece nobody could make or for his Resume is no job lost
         return {"ok": False, "waits": str(x), "id": ep}
     except (Held, ST.Held) as x: return _none(p, scrub(x)[:200], now)
+    except Exception as x:
+        if our_fault(x):      # a visit our own code broke is no job of the film: after the third it rests a day at a time
+            q = SPL.alone() if p.get("alone") else SPL.current(); n = int(f.get("ours") or 0) + 1
+            if q: q["film"].update(jobs=f["jobs"] - 1, ours=n, **({"after": iso(now + dt.timedelta(hours=REST_H))} if n >= 3 else {})); SPL.keep({k: v for k, v in q.items() if k != "over"}, now)
+        raise
     finally: G.film_over()
     shorts = {n for n, (how, _i) in SPL.standing(p).items() if how == "made"}; rec = SPL.record(p, v["clock"], shorts)
     row = {"ts": iso(now), "id": ep, "kind": KIND, "title": f["title"], "format": ALONE if p.get("alone") else "set", "status": DOOR.NO_VERDICT, "checks": " | ".join(x for x in (SJ.not_proven(), _fallen(ep)) if x), "premise": p["question"]["ask"], "script": "\n".join(u["text"] for u in v["units"]), "sec": round(v["seconds"], 1), "line_map": SPL._js(rec), "yt_id": "", **SH._keep_master(ep, made["path"], made["cover"], now)}
@@ -703,7 +708,7 @@ def run(now=None, by_hand=False):
                 left = SH.time_left_min()
                 if left is None or left >= BAIT_MIN: BC.tick(now)
                 else: log(f"the bait clip waits: {left:.0f} minutes are left of this job, under {BAIT_MIN:.0f}", "INFO")
-        except Exception as x: log(f"the bait clip in the sets' job broke: {type(x).__name__}: {scrub(x)[:160]}", "WARN")
+        except Exception as x: _swallowed(our_fault(x)); log(f"the bait clip in the sets' job broke: {type(x).__name__}: {scrub(x)[:160]}", "WARN")
     from whatifs import comicfilm as CF
     if (by_hand and CF.by_hand()) or (not by_hand and not paused() and CF.due(now)): return CF.run(now, hand=by_hand)      # Job 74: the comic film's own road (by hand: LONG_ALONE "comic", up private)
     what = _alone_due(now, paused=True) if by_hand else "" if paused() else due(now); p = SPL.current() if what else None; ep = f"SF{now:%Y%m%d%H%M}"
@@ -721,7 +726,7 @@ def run(now=None, by_hand=False):
             if SPL.write_film(p, ep, now): return {"ok": True, "did": what}
             return _none(p, f"its script was not good enough after {SPL.SCRIPT_TRIES} tries", now) if p["film"]["tries"] >= SPL.SCRIPT_TRIES else {"ok": False, "did": what}
         if what == "film": return _film(p, now)
-    except Exception as x: log(f"sets: the job broke: {type(x).__name__}: {scrub(x)[:200]}", "WARN"); return {"ok": False, "why": scrub(x)[:200]}
+    except Exception as x: _swallowed(our_fault(x)); log(f"sets: the job broke: {type(x).__name__}: {scrub(x)[:200]}", "WARN"); return {"ok": False, "why": scrub(x)[:200]}
     return {"ok": False, "skipped": "nothing is due"}
 
 def start(now=None):

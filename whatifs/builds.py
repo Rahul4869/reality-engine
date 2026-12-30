@@ -6,9 +6,16 @@ from whatifs import machine_time as MT          # PR10 R5 (M3): outside the room
 
 API = "https://api.github.com"
 
-def _h():
-    tok = env("GH_MERGE_TOKEN") or env("GH_ACTIONS_TOKEN") or env("GH_TOKEN")      # v11.1: the tick's own token (actions: write only)
+def _h(own=False):
+    tok = (not own and env("GH_MERGE_TOKEN")) or env("GH_ACTIONS_TOKEN") or env("GH_TOKEN")      # v11.1: the tick's own token (actions: write only)
     return {"Authorization": f"Bearer {tok}", "Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28"}
+
+def either(call):
+    """30 Dec 2026: one request of GitHub, call(headers). The merge key refused (401 / 403: it ran out, or lacks the right) = the same request once more with the job's own working token, before anything stops."""
+    r = call(_h()); own = env("GH_ACTIONS_TOKEN") or env("GH_TOKEN")
+    if r.status_code in (401, 403) and env("GH_MERGE_TOKEN") and own and own != env("GH_MERGE_TOKEN"):
+        log(f"GitHub refused the merge key ({r.status_code}): asked again with this job's own token", "WARN"); r = call(_h(own=True))
+    return r
 
 def dispatch(workflow, inputs, ref="main"):
     """Start a workflow (workflow_dispatch). Returns True when GitHub accepted it. Item 630 (TOOLS I2, AMENDMENT 1): a build (BUILD_WF) passes the
@@ -25,7 +32,7 @@ def dispatch(workflow, inputs, ref="main"):
     if FAKE: log(f"FAKE dispatch {workflow} {json.dumps(inputs)[:120]}"); ok = True
     else:
         import requests
-        try: r = requests.post(f"{API}/repos/{env('GH_REPO')}/actions/workflows/{workflow}/dispatches", headers=_h(), json={"ref": ref, "inputs": inputs}, timeout=30)
+        try: r = either(lambda h: requests.post(f"{API}/repos/{env('GH_REPO')}/actions/workflows/{workflow}/dispatches", headers=h, json={"ref": ref, "inputs": inputs}, timeout=30))
         except requests.RequestException as e: log(f"dispatch {workflow}: no answer ({type(e).__name__})", "WARN"); _unanswered(workflow); return False
         ok = r.status_code < 300
         if not ok: log(f"dispatch {workflow} failed {r.status_code}: {r.text[:160]}", "WARN"); _refused(workflow, r.status_code)
@@ -349,7 +356,7 @@ def commit_state(sha):
     """'green' | 'red' | 'pending' for the check runs of one commit (FAKE: green)."""
     if FAKE: return "green"
     import requests
-    runs = _read(requests.get(f"{API}/repos/{env('GH_REPO')}/commits/{sha}/check-runs", headers=_h(), params={"per_page": 100}, timeout=30), "check-runs", need="check_runs")["check_runs"] if sha else []
+    runs = _read(either(lambda h: requests.get(f"{API}/repos/{env('GH_REPO')}/commits/{sha}/check-runs", headers=h, params={"per_page": 100}, timeout=30)), "check-runs", need="check_runs")["check_runs"] if sha else []
     if not runs or not all(r.get("status") == "completed" for r in runs): return "pending"
     suite = {str(r.get("name") or ""): r for r in runs if str(r.get("name") or "").startswith(SUITE_JOB)}
     if not suite: return "pending"
@@ -365,7 +372,7 @@ def pr_files(n):
     """The real diff of pull request n: [{'filename', 'status', 'additions', 'deletions', 'patch'}] (FAKE: nothing, so nothing merges by itself)."""
     if FAKE: return []
     import requests
-    r = requests.get(f"{API}/repos/{env('GH_REPO')}/pulls/{n}/files?per_page=100", headers=_h(), timeout=30)
+    r = either(lambda h: requests.get(f"{API}/repos/{env('GH_REPO')}/pulls/{n}/files?per_page=100", headers=h, timeout=30))
     if r.status_code >= 300: log(f"diff of #{n} not read: {r.status_code}", "WARN"); return []
     fs = r.json() if isinstance(r.json(), list) else []
     return [] if len(fs) >= 100 else [{k: f.get(k) for k in ("filename", "status", "additions", "deletions", "patch")} for f in fs]
@@ -375,7 +382,7 @@ def pr_state(n):
     branch lives in another repository (a fork, or a head repository GitHub no longer names) - such a change is never merged from here."""
     if FAKE: return {"mergeable": True, "checks": "green", "merged": False, "head": "fake", "state": "open", "merge_sha": "", "cross": False}
     import requests
-    repo = env("GH_REPO"); pr = _read(requests.get(f"{API}/repos/{repo}/pulls/{n}", headers=_h(), timeout=30), f"pull request #{n}", need="head")
+    repo = env("GH_REPO"); pr = _read(either(lambda h: requests.get(f"{API}/repos/{repo}/pulls/{n}", headers=h, timeout=30)), f"pull request #{n}", need="head")
     sha = (pr.get("head") or {}).get("sha", "")
     cross = str(((pr.get("head") or {}).get("repo") or {}).get("full_name") or "").lower() != repo.lower()
     return {"mergeable": pr.get("mergeable"), "checks": commit_state(sha), "merged": bool(pr.get("merged")), "head": sha, "state": str(pr.get("state") or ""),
@@ -461,7 +468,7 @@ def _pull(n):
         if p == "refused": raise RuntimeError(f"could not read pull request #{n}: GitHub said 403")
         return p or {"state": "open", "merged": False}
     import requests
-    return _read(requests.get(f"{API}/repos/{env('GH_REPO')}/pulls/{n}", headers=_h(), timeout=30), f"pull request #{n}", need="state")
+    return _read(either(lambda h: requests.get(f"{API}/repos/{env('GH_REPO')}/pulls/{n}", headers=h, timeout=30)), f"pull request #{n}", need="state")
 
 def _main_messages():
     """The messages of main's newest 100 commits."""
@@ -469,7 +476,7 @@ def _main_messages():
         if FAKE_GH["main"] == "refused": raise RuntimeError("could not read main: GitHub said 403")
         return list(FAKE_GH["main"])
     import requests
-    r = requests.get(f"{API}/repos/{env('GH_REPO')}/commits", headers=_h(), params={"sha": "main", "per_page": 100}, timeout=30)
+    r = either(lambda h: requests.get(f"{API}/repos/{env('GH_REPO')}/commits", headers=h, params={"sha": "main", "per_page": 100}, timeout=30))
     if r.status_code >= 300: raise RuntimeError(f"could not read main: GitHub said {r.status_code}")
     b = r.json()
     if not isinstance(b, list): raise RuntimeError("could not read main: GitHub's answer has no commits")

@@ -3,17 +3,17 @@ import pytest
 from whatifs import breath as BR, comicwrite as CW, paintplan as PP, telling as TL, tellkind as TK
 from tests.test_telling_29dec import Ask, IDEA, purse
 
-KINDS = ["POWER", "WISH", "DANGER", "LOVE", "MYSTERY", "NATURE"]
+KINDS = ["POWER", "WISH", "DANGER", "LOVE", "MYSTERY", "NATURE", "ESCAPE", "DETECTIVE", "TIME", "MIND", "THRONE", "RISE", "UNCANNY"]
 
 
 @pytest.fixture(autouse=True)
 def _on(setting): setting("TELL_KINDS_ON", "TRUE"); setting("TELLING_ON", "TRUE"); setting("PAINTED_ON", "TRUE"); setting("FIRST_GO_ON", "TRUE")
 
 
-def test_the_guide_has_six_kinds_and_each_says_for_whom_when_he_leaves_who_tells_scenes_and_sound():
+def test_the_guide_has_thirteen_kinds_and_each_says_for_whom_when_he_leaves_who_tells_scenes_light_and_sound():
     got = TK.blocks(); assert list(got) == KINDS and TK._text().isascii()
     for k, text in got.items():
-        for word in ("FOR", "LEAVES", "TOLD BY", "FEELS", "SCENES", "SOUND"): assert word in text, (k, word)
+        for word in ("FOR", "LEAVES", "TOLD BY", "FEELS", "SCENES", "LIGHT", "SOUND"): assert word in text and (word in ("FOR", "LEAVES", "TOLD BY") or TK.line({"tell_kind": k}, word)), (k, word)
         assert "LEAVES" in TK.viewer({"tell_kind": k}) and "SCENES" not in TK.viewer({"tell_kind": k})
 
 
@@ -31,7 +31,7 @@ def test_the_teller_gets_the_guide_and_names_the_kind_in_the_same_call(tmp_path)
 
 
 def test_a_word_that_is_no_kind_is_none_and_the_film_goes_on(tmp_path):
-    ask, book = _tell(tmp_path, {"kind": "banana"}, dict(IDEA, power=False), "K2"); assert TL.kind_of(IDEA, book, purse()) in ("", "POWER") and ask.log[1]["system"].startswith(TL.READER[:40])
+    ask, book = _tell(tmp_path, {"kind": "banana"}, dict(IDEA, power=False), "K2"); assert TL.kind_of(IDEA, book, purse()) in ("", "POWER") and TL.READER[:40] in ask.log[1]["system"] and TK.ANY in ask.log[1]["system"]      # 30 Dec 2026: no kind = the channel's one viewer
 
 
 def test_switched_off_everything_is_as_before(tmp_path, setting):

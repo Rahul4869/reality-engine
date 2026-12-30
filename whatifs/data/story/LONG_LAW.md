@@ -46,7 +46,7 @@ THE ARC AND THE ENDS: the comic films of 8 to 11 minutes.
 33. THE END. After the last danger is decided: no new danger, nothing big decided again. Each person or thing of the last climb: one payoff planted in the first half, five seconds at most. Then one last new thing about THIS story makes its first scene look different. The hero has won what the first minute promised. The last line is a question to the viewer ("ask": true): the story's hardest choice as two words, both shown. No other film named, no comment or subscription begged.
 The ending the viewer expects is tried in full and fails.
 No riddle, hidden word, wise line, keepsake, letter, portrait, locket or last words is the climax: the biggest danger is.
-One rule a child can repeat; a second rule is shown happening, never explained.
+One rule anybody can repeat; a second rule is shown happening, never explained.
 
 THE FILM'S TEN LAWS (26 Dec 2026): code checks each. The words in quotes are fields of a line, added to its JSON where they apply; keep them when you write a line again.
 L1. A second person or creature does or says something to the hero by second 2 ("to_hero": its name). Every line of the first 8 s names the living beings in its picture ("in_picture": [names]); one picture at most has none (an insert, as words on a note), at most 2 s.
