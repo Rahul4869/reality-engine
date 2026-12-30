@@ -12,5 +12,5 @@ MEASURED on five winning films (265,000 to 1.5 million views): the seconds viewe
 10. THE LAST FOE IS TRULY STRONGER. It takes the power. The lowest point: everything he won bows to the other. No rescue from outside, no new power.
 11. THE WAY OUT stood before our eyes from the first minute and comes out of the title.
 12. LAST PICTURE: small, warm, a grin; it turns the title round.
-13. NO SCENE UNDER PULSE 7 for a tired viewer at night who has seen every great fight. A quiet scene lasts at most 8 seconds and stands right after the highest point.
+13. NO SCENE UNDER PULSE 7 for a viewer who has seen every great fight. A quiet scene lasts at most 8 seconds and stands right after the highest point.
 14. OUR OWN: no figure, name, blow or picture of a known film, anime or comic.

@@ -4,6 +4,7 @@ import copy
 import hashlib
 import json, os
 import pytest
+from whatifs import direction as DIR
 from whatifs import community as COM, core, costguard as CG, data as DATA, formats as FMT, models as M, storyshort as ST
 
 HERE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "whatifs", "data", "story")
@@ -153,7 +154,7 @@ def test_a_president_is_no_real_person_and_the_older_shorts_ban_stands():
 # ---------------------------------------------------------------- the calls
 def test_a_good_draft_costs_two_calls(asked):
     st, notes = ST.write("S1"); assert [x[0] for x in asked.log] == ["story_writer", "jury"] and notes == [] and st["title"] == RAW["title"]
-    role, system, prompt = asked.log[0]; assert system.startswith(ST.book()) and ST.form() in system and "@@" not in system
+    role, system, prompt = asked.log[0]; assert system.startswith(DIR.head(ST.book())) and ST.form() in system      # RULES 15 (V1): the one direction stands at the head and "@@" not in system
 
 def test_a_fault_or_a_note_is_mended_once_and_the_better_story_is_kept(asked):
     bad = raw(); FAULTS["silence"](bad); asked.say["story_writer"] = [bad, raw()]

@@ -139,8 +139,8 @@ jobs:
       - name: What the drawing of a scene needs (three.js from its lock file; no script of a package runs)
         if: env.SPECIAL_KIND == 'set'
         run: cd whatifs/stage && npm ci --ignore-scripts --no-audit --no-fund
-      - name: The free machines' client, in a folder of its own (a story's pictures and clips; not there = they are bought)
-        if: env.SPECIAL_KIND == 'short'
+      - name: The free machines' client, in a folder of its own (a story's pictures and clips; a long film's paintings that come alive; not there = they are bought, or stand still)
+        if: env.SPECIAL_KIND == 'short' || env.SPECIAL_KIND == 'set'
         continue-on-error: true
         timeout-minutes: 3
         run: python -m venv "$HOME/modal-client" && "$HOME/modal-client/bin/pip" install -q "modal==1.7.1"

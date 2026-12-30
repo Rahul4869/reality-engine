@@ -2,6 +2,7 @@
 WHY A CHOICE AND NO MARK: the same reader could not tell our better lines from our older ones by a mark from 0 to 10 (3 of 6 films), and could side by side (6 and 5 of 6 films). The finished film's own marks stay a note. Fake mode, no keys."""
 import copy, json, os
 import pytest
+from whatifs import direction as DIR
 from whatifs import core, costguard as CG, models as M, storymarks as MK, storyrun as RUN, storyshort as ST, storywords as SW
 
 HERE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "whatifs", "data", "story")
@@ -41,8 +42,8 @@ def test_the_line_the_reader_prefers_stands_and_the_other_stays(asked):
     assert st["second_words"] == {"asked": 2, "kept": 1}
 
 
-def test_the_reader_sees_both_without_knowing_which_is_new(asked):
-    SW.better(fresh(), "S1"); role, system, prompt, k = asked.log[1]; assert k["episode"] == "S1" and all(s in prompt for s in (other(3), line(fresh(), 3))) and "new" not in system.lower().split() and "second version" not in system.lower() and all(ST.in_words(x) in prompt for x in ST.shots(fresh()))
+def test_the_reader_sees_both_without_knowing_which_is_new(asked):      # RULES 15 (V1): read past the direction, which heads every ask and has its own "new"
+    SW.better(fresh(), "S1"); role, system, prompt, k = asked.log[1]; assert k["episode"] == "S1" and all(s in prompt for s in (other(3), line(fresh(), 3))) and "new" not in system[len(DIR.head("")):].lower().split() and "second version" not in system.lower() and all(ST.in_words(x) in prompt for x in ST.shots(fresh()))
     side = {ep: 'LINE 3\n    A: "' + other(3) in (asked.log.clear() or SW.better(fresh(), ep) and asked.log[1][2]) for ep in ("S1", "S2", "S3", "S4", "S5", "S6", "S7", "S8")}; assert set(side.values()) == {True, False}      # the letters are drawn, by the film's number: the same again after a restart
     assert M.ROUTES["story_words"][0] != M.ROUTES["story_writer"][0]      # never the writer's own model
 
@@ -88,7 +89,7 @@ def test_every_spoken_sentence_is_a_phrase_with_its_beat_and_its_pictures():
 
 
 def test_the_finished_film_gets_its_marks_as_a_note(monkeypatch, tmp_path, setting):
-    import numpy as np; got = []; setting("STORY_MARKS_ON", "TRUE")
+    import numpy as np; got = []; setting("STORY_MARKS_ON", "TRUE"); setting("REPEAT_JUDGES_ON", "TRUE")      # RULES 15 (V1): the phrase marks are a repeating note, asked only with the judges that repeat
     monkeypatch.setattr("whatifs.opening._frame", lambda p, t: np.zeros((64, 36, 3), np.uint8)); st = fresh(); units = [{"text": l["say"], "start": 2.0 * k, "end": 2.0 * k + 1.8} for k, l in enumerate(ST.spoken(st))]
     monkeypatch.setattr(M, "ask_vision", lambda system, prompt, images, **k: got.append((system, prompt, images, k)) or marked(fit=8, words=7, smile=(1,)))
     rec = json.loads(MK.film("", tmp_path / "f.mp4", st, units, "S1")); assert rec["marks"]["answer"] == {"fit": 8.0, "words": 7.0, "low": 0, "smile": [True, False, False]} and rec["marks"]["status"] == "marked"
