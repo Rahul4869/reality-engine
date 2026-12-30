@@ -106,6 +106,14 @@ def test_what_comes_home_is_looked_at_and_only_the_good_is_shown(tmp_path, monke
     got = PA.order({"id": "F"}, s, str(tmp_path), take=_took(tmp_path, lambda k: "cut"), ask=_eye(), room=1.85); assert not got["pics"] and not got["views"]
 
 
+def test_a_picture_the_director_holds_still_gets_no_clip_and_never_the_great_deed(tmp_path, monkeypatch):
+    from whatifs import setfilm as SF
+    monkeypatch.setattr(SF, "_store", lambda *a, **k: None); s = _film(tmp_path); take, eye = _took(tmp_path), _eye(words="HELD.")
+    got = PA.order({"id": "F"}, s, str(tmp_path), take=take, ask=eye, room=1.85)      # he wants all four still: one of them is, the least dear one
+    assert got["asked"] == 3 and take.jobs[0]["first"].endswith("deed.png") and not any("HELD" in j["words"] for j in take.jobs)
+    for q in ("who or what starts it", "which part moves first", "resists", "visibly changed", "HELD"): assert q in PA.MOVES
+
+
 def test_a_film_asks_once_and_never_waits_for_it(tmp_path, monkeypatch):
     from whatifs import comicfilm as CF, paintfilm as PF, setfilm as SF
     dumped, out = [], []; monkeypatch.setattr(PF, "_dump", lambda p, s, wd: dumped.append(1)); monkeypatch.setattr(SF, "_rows", lambda p: {}); monkeypatch.setattr(SF, "_store", lambda *a, **k: None); monkeypatch.setattr(SF, "_clock", lambda m: None)

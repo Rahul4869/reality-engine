@@ -12,9 +12,9 @@ def place(pic, near=0, moves=(), **k):
 
 
 def living(pic, near=.6, green=0, magenta=0, mask=None, hair=None, cloth=None, breath=None, eyes=(), moves=(), size=1, shift=(0, 0), dots=()):
-    """A figure that stands and lives: hair and cloth {"still": polygon, amp, f} swing outside what stands still; breath [x, y] is the middle of the chest; eyes are lids {"up", "low", "skin"}."""
+    """A figure that stands and lives: hair and cloth {"still": polygon, "in": polygon, amp, f} swing inside "in" and outside what stands still; breath [x, y] is the middle of the chest; eyes are lids {"up", "low", "skin"}."""
     F = [{"kind": "wave", "r": .17, "amp": .0085, "f": .85, "len": .17, "lean": [-.012, -.004], **hair}] if hair else []; F += [{"kind": "wave", "r": .2, "amp": .006, "f": .7, "len": .22, **cloth}] if cloth else []
-    if breath: F += [{"kind": "swell", "at": list(breath[:2]), "r": [.16, .14], "k": .022, "when": {"f": .29}}, {"kind": "pull", "at": list(breath[:2]), "r": [.26, .17], "d": [.0008, -.005], "when": {"f": .29}}]
+    if breath: F += [{"kind": "swell", "at": list(breath[:2]), "r": [.16, .14], "k": .01, "when": {"f": .29}}, {"kind": "pull", "at": list(breath[:2]), "r": [.2, .14], "d": [0, -.002], "when": {"f": .29}}]
     return {"pic": pic, "near": near, "size": size, "shift": list(shift), "fields": F + list(moves), "lids": list(eyes), "dots": list(dots), **({"green": 1} if green else {}), **({"magenta": 1} if magenta else {}), **({"mask": mask} if mask else {})}
 
 

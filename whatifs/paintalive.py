@@ -27,10 +27,13 @@ ASK = ('Each row is one clip: its first picture is the painting, the next three 
        'Answer: {"rows": [{"row": 1, "ok": true, "why": "a few words"}]}, one entry for every row.')
 DIRECT = "You are the animation director of the most watched animated films. Answer with JSON only."
 MOVES = ('Each numbered picture is the first frame of a shot of about two seconds, and its row below gives the words spoken over it. For each picture write in one or two plain English sentences what '
-         'everybody and everything in it DOES in those two seconds: the biggest, clearest movement that fits the words and the moment. Say who moves which part of the body and which way, and what cloth, hair, '
-         'water, smoke, things and the crowd do. The action goes on from the pose that is drawn and never stands still: a face changes what it feels, a fall falls, a crowd turns and runs, a lamp swings to its end. Every movement is full and strong, never "slightly", "gently" or "steady". Name people by how they '
+         'everybody and everything in it DOES in those two seconds: the biggest, clearest movement that fits the words and the moment, so that it tells the words with the sound off. '
+         'Move what the moment forces to move, in the order the force reaches it: who or what starts it, which part moves first, what follows, resists or is left behind, and what has visibly changed when it ends. '
+         'Where a picture is stronger dead still (a shock caught halfway, a stare, the second before the blow), write only HELD. Say who moves which part of the body and which way, and what cloth, hair, '
+         'water, smoke, things and the crowd do. The action goes on from the pose that is drawn: a face changes what it feels, a fall falls, a crowd turns and runs, a lamp swings to its end. Every movement is full and strong, never "slightly", "gently" or "steady". Name people by how they '
          'look, not by name. Nobody new and nothing new comes in, no camera, no light effects, no word with two meanings (the front of a ship is its prow).\nAnswer: {"rows": [{"row": 1, "moves": "..."}]}, one entry for every number.\n\n')
 DIRECT_PICS, DIRECT_THUMB = 12, (480, 270)
+HELD, HELD_MOST = "HELD", 4                   # a picture the director wants dead still gets no clip: one in four at most, or it is a slideshow again
 
 
 def on():
@@ -194,7 +197,7 @@ def moves(rows, ep, ask=None):
     for r in (got.get("rows") if isinstance(got, dict) and isinstance(got.get("rows"), list) else []):
         try: n, t = int(r["row"]), " ".join(str(r["moves"]).split())
         except (TypeError, ValueError, KeyError): continue
-        if 1 <= n <= len(rows) and len(t) > 20: out[rows[n - 1][0]] = t
+        if 1 <= n <= len(rows) and (len(t) > 20 or t.strip(" .").upper() == HELD): out[rows[n - 1][0]] = t if len(t) > 20 else HELD
     return out
 
 
@@ -276,6 +279,9 @@ def order(p, script, wd, take=None, ask=None, room=None):
         jobs.append(j); keep[key] = row
     try: does = moves([(j["key"], j["first"], line.get(keep[j["key"]][1], "")) for j in jobs], p["id"], ask) if jobs else {}
     except Exception as e: does = {}; log(f"nobody said how the pictures of {p['id']} move ({type(e).__name__}): the painter's own words serve", "INFO", p["id"])
+    held = [j["key"] for j in jobs if does.get(j["key"]) == HELD]; still = set(held[::-1][:len(jobs) // HELD_MOST])      # the least dear ones: a great deed always moves
+    if still: jobs = [j for j in jobs if j["key"] not in still]; log(f"{len(still)} picture(s) of {p['id']} are held still on purpose", "INFO", p["id"])
+    does = {k: v for k, v in does.items() if v != HELD}
     from whatifs import packaging as PKG
     for j in jobs:      # the first words nobody can call harm: what it does, what was painted, or only that it goes on
         j["words"] = next((t for t in ([words([does[j["key"]]])] if j["key"] in does else []) + [j["words"]] if not PKG.ad_risk(t)), words([]))

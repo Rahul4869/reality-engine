@@ -3046,16 +3046,18 @@ def _pose_size(v):
 
 
 def _breath_fields(chest):
-    return [{"kind": "swell", "at": list(chest), "r": [.16, .14], "k": .022, "when": {"f": .29}},
-            {"kind": "pull", "at": list(chest), "r": [.26, .17], "d": [.0008, -.005], "when": {"f": .29}}] if chest else []
+    return [{"kind": "swell", "at": list(chest), "r": [.16, .14], "k": .01, "when": {"f": .29}},
+            {"kind": "pull", "at": list(chest), "r": [.2, .14], "d": [0, -.002], "when": {"f": .29}}] if chest else []
 
 
 def _hair_field(hair):
-    if isinstance(hair, dict) and isinstance(hair.get("still"), list):
-        return {"kind": "wave", "r": .17, "amp": .0085, "f": .85, "len": .17, "lean": [-.012, -.004], **hair}
-    if hair is True:
-        return {"kind": "wave", "r": .17, "amp": .0085, "f": .85, "len": .17, "lean": [-.012, -.004], "still": [[.2, .05], [.8, .05], [.8, .3], [.2, .3]]}
-    return None
+    """Only the hair moves, its tips and hardly to be seen. Until 30 Dec 2026 the polygon round the HAIR (paintbuy: "a polygon of at most 14 points around the hair") was handed on as what stands still,
+    so face, body and arms wavered like a water surface, and a figure without points wavered whole: the owner saw it at once. A figure that does nothing stands still like a key pose; what acts is a clip (paintalive)."""
+    P = hair.get("still") if isinstance(hair, dict) else None
+    if not isinstance(P, list) or len(P) < 3: return None
+    if hair.get("in"): return {"kind": "wave", "r": .12, "amp": .004, "f": .7, "len": .17, **hair}      # a field written by hand says itself what moves
+    cx, cy = sum(p[0] for p in P) / len(P), sum(p[1] for p in P) / len(P)
+    return {**{k: v for k, v in hair.items() if k != "still"}, "kind": "wave", "r": .12, "amp": .004, "f": .7, "len": .17, "soft": .012, "in": [list(p) for p in P], "still": [[round(cx + .6 * (p[0] - cx), 4), round(cy + .6 * (p[1] - cy), 4)] for p in P]}
 
 
 def _hit_locals(v, secs, start0=None, hits=None):

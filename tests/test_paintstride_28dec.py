@@ -261,6 +261,16 @@ def test_safe_shot_with_stride_sheet_uses_it():
 
 # ------------------------------------------------------------------ old plans, byte for byte
 
+def _old_breath(q):
+    """30 Dec 2026: a breath became smaller (a painted figure must not waver). With the old breath put back, an old plan is byte for byte the old one: nothing else changed."""
+    n = 0
+    for l in q["layers"]:
+        for f in [*l.get("fields", []), *[f for p in l.get("poses") or [] for f in p.get("fields", [])]]:
+            if f["kind"] == "swell" and f["k"] == .01: f["k"] = .022; n += 1
+            if f["kind"] == "pull" and f["d"] == [0, -.002]: f.update(r=[.26, .17], d=[.0008, -.005]); n += 1
+    assert n in (2, 4); return q
+
+
 def test_old_plans_byte_for_byte(setting):
     setting("PAINTED_ON", "FALSE")
     files = {"yard_as": {"pic": "yard.png", "ground": "none"},
@@ -268,9 +278,9 @@ def test_old_plans_byte_for_byte(setting):
              "ana_laugh": {"pic": "ana_laugh.png", "ground": "green", "chest": [.5, .6], "eyes": []}}
     shot = {"n": 1, "secs": 3, "camera": "push", "words": "ana",
             "layers": [{"place": "yard_as"}, {"poses": ["ana_stand", "ana_laugh"], "when": [0, 1.5], "at": [[.3, .92], [.6, .92]], "size": "whole"}]}
-    got = hashlib.sha256(json.dumps(PP.plan(shot, files), sort_keys=True).encode()).hexdigest()
+    got = hashlib.sha256(json.dumps(_old_breath(PP.plan(shot, files)), sort_keys=True).encode()).hexdigest()
     assert got == "3afbd0c072ea5dcba8ef9e3d347c96ddbf11b8f235448fcaea56602f5ff0a626"
     shot2 = {"n": 1, "secs": 3, "camera": "push", "words": "ana", "light": True, "hits": [],
              "layers": [{"place": "yard_as"}, {"alive": "ana_stand", "size": "whole", "at": "centre"}]}
-    got2 = hashlib.sha256(json.dumps(PP.plan(shot2, files), sort_keys=True).encode()).hexdigest()
+    got2 = hashlib.sha256(json.dumps(_old_breath(PP.plan(shot2, files)), sort_keys=True).encode()).hexdigest()
     assert got2 == "04f5fbfc5b5a0ade6710b05c25c52a78ff72db2a0caa11ecc9b9316b35e81056"      # 29 Dec 2026: the light of a shot is soft (k .12, no white column over a face)
