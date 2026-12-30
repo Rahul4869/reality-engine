@@ -37,11 +37,23 @@ def others_inr(again=False):
     by, _live = held()
     with _lock: _seen.update(inr=round(sum(by.values()), 2), at=time.time()); return _seen["inr"]
 
+def open_pics():
+    """Open half-price picture orders on Text_Batches, as order rows with their own bounds."""
+    try:
+        from whatifs import sellers as SL
+        return SL.pic_order_rows()
+    except Exception:
+        _seen["unread"] += 1; return []      # unread is never "nothing": nothing is bought until it can be read
+
+
 def held(ref=""):
     """({a film: what other jobs hold for it}, the films a living job is making). ref = the film that asks: what a dead job of its own held is nobody's any more, the orders it left out still count."""
     _seen["unread"] = 0; now = now_utc(); rows = [r for r in _open() if r.get("cid") not in _mine]; by = {}; live = set()
     for r in rows:
         if r.get("item") != FILM: by[str(r.get("episode_id"))] = by.get(str(r.get("episode_id")), 0.0) + _inr(r)
+    for r in open_pics():
+        if r.get("cid") in _mine: continue
+        by[str(r.get("episode_id"))] = by.get(str(r.get("episode_id")), 0.0) + _inr(r)
     for r in rows:
         ep = str(r.get("episode_id"))
         if r.get("item") != FILM or _age_h(r, now) > FILM_H or ep == ref: continue
@@ -135,7 +147,8 @@ def brought(url):
 
 def unbooked_inr(films, booked):
     """What the orders of these films' dead jobs may have cost and settle has not booked yet; booked = the ids of the orders whose charge stands."""
-    return sum(_inr(r) for r in _open() if r.get("item") != FILM and str(r.get("episode_id")).split("|")[0] in films and r.get("cid") not in _mine and r.get("cid") not in booked and (r.get("state") != HELD or str(r.get("number") or "")))
+    return (sum(_inr(r) for r in _open() if r.get("item") != FILM and str(r.get("episode_id")).split("|")[0] in films and r.get("cid") not in _mine and r.get("cid") not in booked and (r.get("state") != HELD or str(r.get("number") or "")))
+            + sum(_inr(r) for r in open_pics() if str(r.get("episode_id")).split("|")[0] in films and r.get("cid") not in _mine and r.get("cid") not in booked))
 
 def settle(now=None):
     """Every tick: an order whose job died while it waited is booked at its highest price, once, unless the seller says that it failed or it never left; a dead job's film holds nothing any more. Returns how many rows were closed."""

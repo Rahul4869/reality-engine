@@ -568,7 +568,9 @@ def score(duration, seed, events, voice_wav=None, bed_db=-24, duck_db=9, design=
         m_ = len(v) // blk + 1; lo = np.abs(np.pad(v, (0, m_ * blk - len(v)))).reshape(m_, blk).mean(1)
         lo = cv2.GaussianBlur(lo.reshape(1, -1).astype(np.float32), (0, 0), sigmaX=0.12 * SR / blk).ravel()
         env = np.interp(np.arange(len(v)), (np.arange(m_) + 0.5) * blk, lo).astype(np.float32)
-        g = 1 - (1 - 10 ** (-duck_db / 20)) * np.clip(env / (env.max() * 0.15 + 1e-6), 0, 1)
+        act = env[env > 0.02 * (float(env.max()) + 1e-6)]
+        ref = float(np.median(act)) if len(act) else float(env.max())
+        g = 1 - (1 - 10 ** (-duck_db / 20)) * np.clip(env / (ref * 0.15 + 1e-6), 0, 1)
         mix *= g[:, None]
         mix += v[:, None]
     if clips:                       # TOOLS S1: the clips' own sounds under the voice, ducked under its words, hushed with the bed before an impact
@@ -598,6 +600,8 @@ def write_mix(mix, path, lufs=-14):
 def mux(video, audio, path):
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", video, "-i", audio, "-map", "0:v", "-map", "1:a", "-c:v", "copy",
                     "-c:a", "aac", "-b:a", "320k", "-ar", "48000", "-shortest", "-movflags", "+faststart", path], check=True)
+    from whatifs import shortab as AB
+    AB.level(path, ("-movflags", "+faststart"))      # RULES 7
     return path
 
 # ---------------- captions ----------------

@@ -166,7 +166,7 @@ def _resting_from(films, now):
     got = [(str(w), float(v or 0), t) for w, v, t in films or [] if w and t]
     if len(got) < 9:
         return {}
-    weakest = {i for i, _x in enumerate(sorted(range(len(got)), key=lambda i: got[i][1])[:len(got) // 3])}
+    weakest = set(sorted(range(len(got)), key=lambda i: got[i][1])[:len(got) // 3])
     by = {}
     for i, (w, _v, t) in enumerate(got):
         by.setdefault(w, []).append((t, i))
@@ -235,12 +235,15 @@ def _resting(now=None):
 
 
 def take(waiting, taken):
-    """The next waiting idea: his own first, whatever its world; else the first whose world is not among the last three taken; if every waiting world is among them, the one whose world lies longest back. Items keep their shape (a dict, or a (row, dict) pair)."""
+    """The next waiting idea: his own first, whatever its world; then one put "first" (a hit's sibling, follow7); else the first whose world is not among the last three taken; if every waiting world is among them, the one whose world lies longest back. Items keep their shape (a dict, or a (row, dict) pair)."""
     items = list(waiting or [])
     if not items:
         return None
     for it in items:
         if str(_dict(it).get("source") or "") == "owner":
+            return it
+    for it in items:
+        if _dict(it).get("first"):      # a hit is answered with its own kind: the rotation of worlds does not pass it over
             return it
     taken_worlds = [of(x) for x in (taken or [])]
     last = taken_worlds[:3]
@@ -250,6 +253,6 @@ def take(waiting, taken):
             return it
     back = {}
     for i, w in enumerate(taken_worlds):
-        back[w] = i
+        back.setdefault(w, i)
     best = max(range(len(items)), key=lambda i: (back.get(mine[i], -1), -i))
     return items[best]

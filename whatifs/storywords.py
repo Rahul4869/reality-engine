@@ -4,7 +4,7 @@
 import random
 
 from whatifs.core import S, log, scrub
-from whatifs import storyshort as ST
+from whatifs import direction as DIR, storyshort as ST
 
 MOST = 8                       # the most lines that get a second version
 LONGER = 2                     # the words a second version may have more than the first
@@ -50,10 +50,10 @@ def better(st, ep):
     from whatifs.models import ask
     if not on(): return st
     try:
-        new = _handed(ask("story_writer", SECOND, _sheet(st, lambda n, l: f"  {n}. " + ("" if l["who"] == ST.NARRATOR else l["who"] + ": ") + f'"{l["say"]}"'), max_tokens=6000, temperature=1.0, episode=ep, fake_key="story_second"), st); why = "the second versions could not be read"
+        new = _handed(ask("story_writer", DIR.head(SECOND), _sheet(st, lambda n, l: f"  {n}. " + ("" if l["who"] == ST.NARRATOR else l["who"] + ": ") + f'"{l["say"]}"'), max_tokens=6000, temperature=1.0, episode=ep, fake_key="story_second"), st); why = "the second versions could not be read"
         if new:
             at = {n: random.Random(f"{ep}:{n}").choice("AB") for n in new}; both = lambda n, l: f'  LINE {n}\n    A: "{new[n] if at[n] == "A" else l["say"]}"\n    B: "{new[n] if at[n] == "B" else l["say"]}"' if n in new else f'  SAID: "{l["say"]}"'
-            took = _picked(ask("story_words", PICK, "THE FILM:\n" + _sheet(st, both), max_tokens=5000, temperature=0.2, episode=ep), new, at); why = "not every line was picked"
+            took = _picked(ask("story_words", DIR.head(PICK), "THE FILM:\n" + _sheet(st, both), max_tokens=5000, temperature=0.2, episode=ep), new, at); why = "not every line was picked"
         else: took = None if new is None else []
     except Exception as e: new, took, why = None, None, scrub(e)[:120]
     if took is None: log(f"Short {ep}: no line got a second version ({why}): the story goes on as it is, nothing is held", "WARN", ep); return st

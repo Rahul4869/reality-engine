@@ -6,6 +6,10 @@ import pytest, time_machine
 from whatifs import storyrun as STR, core, costguard as CG, dash as DS, governor as G, manage as MG, models as M, scout as SC, shorts2 as SH, tts_gemini as TG
 from tests.test_years_24dec import live      # noqa: F401 - fixture
 
+
+@pytest.fixture(autouse=True)
+def _asked_again(setting): setting("REPEAT_JUDGES_ON", "TRUE")      # V1 (29 Dec 2026): the one list is counted here with the repeating judges on
+
 BEFORE, INDIA, LAST, UTC, AFTER = "2026-12-31T12:00:00Z", "2026-12-31T18:30:00Z", "2026-12-31T23:59:59Z", "2027-01-01T00:00:00Z", "2027-01-02T12:00:00Z"
 DAYS = [(BEFORE, 1), (INDIA, 1), (LAST, 1), (UTC, 2), (AFTER, 2)]      # (the moment, how many times December's price): Google names the day and no hour; the books are UTC, so India's first hours of January are still December's
 FLASH = "gem" + "ini-3.8-flash"

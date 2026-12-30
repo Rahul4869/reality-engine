@@ -545,6 +545,7 @@ def test_loudcover_one_visit_orders_all(env, tmp_path, monkeypatch):
     monkeypatch.setattr(LC, "_vision", lambda *a, **k: None)
     monkeypatch.setattr(LC, "_ref", lambda *a, **k: None)
     monkeypatch.setattr(LC, "_kept_rows", lambda *a, **k: set())
+    monkeypatch.setattr(LC, "measure", lambda path, **k: ([], {}))      # flat stand-in pictures: their colour check has its own test (test_lures2_29dec)
     script = {"rows": [], "title": "Soup"}
 
     # Visit 1: orders all 3 first covers in one visit with one sum pays ask
