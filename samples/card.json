@@ -1,0 +1,56 @@
+{
+ "card_id": "voice-film-one-c11",
+ "step": "voices",
+ "prev_runs": [],
+ "items": [
+  {
+   "key": "hk2",
+   "kind": "voice_el_v4",
+   "voice": "ktkP7Nsj67dw2zcplQYt",
+   "stability": 0.3,
+   "chars": 55,
+   "fp": "dc67b5dc09064cc47633e9872634afd160d67b54d94211b6c9138cfafab98f29"
+  },
+  {
+   "key": "hk3",
+   "kind": "voice_el_v4",
+   "voice": "ktkP7Nsj67dw2zcplQYt",
+   "stability": 0.0,
+   "chars": 56,
+   "fp": "1701bb10ed87cc566ac565be58c6c4b179b9d7de7cd3f1e150e8d2284ff16071"
+  },
+  {
+   "key": "nk3",
+   "kind": "voice_el_v4",
+   "voice": "gOupLcAkjEnguROwi4oS",
+   "stability": 0.4,
+   "chars": 131,
+   "fp": "88892ad636045cb54184abe8cca542ea0b0714f65c59420bbc37050761e198e6"
+  },
+  {
+   "key": "bk1",
+   "kind": "voice_el_v4",
+   "voice": "l7kNoIfnJKPg7779LI2t",
+   "stability": 0.3,
+   "chars": 138,
+   "fp": "89ee7b0b0883f5d9a0d73d14919af012fd7199ab4d71c53365baca091d81bfde"
+  },
+  {
+   "key": "hk4",
+   "kind": "voice_el_v4",
+   "voice": "ktkP7Nsj67dw2zcplQYt",
+   "stability": 0.3,
+   "chars": 34,
+   "fp": "c4cb867c7b52d2264d42c2c18b2e3e80e0f31aaebd0a6ec134dee88069bcf96b"
+  },
+  {
+   "key": "nk4",
+   "kind": "voice_el_v4",
+   "voice": "gOupLcAkjEnguROwi4oS",
+   "stability": 0.4,
+   "chars": 188,
+   "fp": "9aecde56e7d2539a31971773a907853a18ae6c7d96c33c8df0c5485b8bee5931"
+  }
+ ],
+ "locked": true
+}
