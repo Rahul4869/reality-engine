@@ -1,6 +1,6 @@
 """The weekly tool scout: new models, prices and deprecations from the fal catalog and Artificial Analysis. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
-import json, math
+import datetime as dt, json, math
 from whatifs.core import S, log, store, iso, now_utc, parse_iso, set_setting, env, FAKE, scrub
 
 FAL = "https://api.fal.ai/v1"
@@ -16,13 +16,14 @@ def _get(url, params=None, headers=None):
     if r.status_code in (401, 403) and headers and url.startswith(FAL): r = requests.get(url, params=params, timeout=30)      # row 25 (24 Dec 2026): fal refused its list to our key; the list is open without one
     r.raise_for_status(); return r.json()
 
-def fal_catalog(category="image-to-video"):
-    if FAKE:
+def fal_catalog(category="image-to-video", fetch=None):
+    if FAKE and fetch is None:
         return [{"endpoint_id": "fal-ai/newvid/v1/image-to-video", "metadata": {"display_name": "NewVid 1", "status": "active", "date": "2026-11-08"}}]
     h = {"Authorization": f"Key {env('FAL_KEY')}"} if env("FAL_KEY") else {}
+    get = fetch or _get
     out, params = [], {"category": category, "status": "active", "sort": "recent", "limit": 50}
     for _ in range(3):                                                        # newest first; 3 pages is plenty weekly
-        j = _get(f"{FAL}/models", params, h); out += j.get("models", [])
+        j = get(f"{FAL}/models", params, h); out += j.get("models", [])
         if not j.get("has_more"): break
         params["cursor"] = j["next_cursor"]
     return out
@@ -78,7 +79,8 @@ STAND_INS = ("clip_heygen_768_5s", "clip_h3turbo_768_3s")      # storypics.Stand
 def _bought():
     """{fal model: how he reads it} of what the Shorts buy by the piece: the clips (the cell's maker and the stand-ins) and the voice."""
     from whatifs import eleven as EL, looks as LK, samplekinds as SK
-    ids = [SK.KINDS[k]["model"] for k in (LK.clip_kind(), *STAND_INS, LK.voice_pick()[0]) if SK.KINDS.get(k, {}).get("provider") == "fal"] + [EL.model_id()]
+    ids = [SK.KINDS[k]["model"] for k in (LK.clip_kind(), *STAND_INS, LK.voice_pick()[0]) if SK.KINDS.get(k, {}).get("provider") == "fal"] \
+        + [EL.model_id(), EL.TTS["turbo"]]
     return {i: "the voice (ElevenLabs)" if "eleven" in i else "the clips from HeyGen" if "heygen" in i else "the clips from MiniMax" if "minimax" in i else "the clips" for i in ids}
 
 def prices(now=None):
@@ -257,3 +259,60 @@ def weekly(now=None):
     except Exception as e: log(f"tool scout skipped: {scrub(e)[:160]}", "WARN")
     from whatifs import eleven as EL; EL.newer()                               # ONE VOICE: a newer version of the voice model is told, never used
     return res
+
+
+# ------------------------------------------------------------------ a model on the seller's list that no rule knows by name (29 Dec 2026)
+def known_ids():
+    """The ids the rules know: the used endpoints, the kinds' models and the Models tab."""
+    from whatifs import samplekinds as SK
+    ids = set(used_endpoints())
+    for k in SK.KINDS.values():
+        if isinstance(k, dict) and k.get("model"): ids.add(str(k["model"]))
+    try:
+        for r in store().rows("Models"):
+            if r.get("model"): ids.add(str(r["model"]))
+    except Exception:
+        pass
+    try:
+        for r in store().rows("Tool_Scout"):
+            if r.get("endpoint_id"): ids.add(str(r["endpoint_id"]))
+    except Exception:
+        pass
+    return ids
+
+
+NEW_DAYS, NEW_MOST = 31, 10      # only what the seller listed in the last month, the newest few: its lists hold hundreds of models
+
+
+def unknown(fetch=None, now=None):
+    """The newest models on the seller's (fal's) own list that make pictures or speech and that no rule knows by name."""
+    out, seen, known = [], set(), known_ids()
+    since = ((now or now_utc()) - dt.timedelta(days=NEW_DAYS)).strftime("%Y-%m-%d")
+    for cat in ("text-to-image", "image-to-image", "text-to-speech"):
+        for m in (fal_catalog(cat, fetch=fetch) if fetch is not None else fal_catalog(cat)):
+            mid, md = str(m.get("endpoint_id") or ""), m.get("metadata") or {}
+            day = str(md.get("date") or "")[:10]
+            if not mid or mid in seen or mid in known or (day and day < since): continue
+            seen.add(mid)
+            out.append({"mid": mid, "name": str(md.get("display_name") or mid)[:60], "category": cat, "seller": "fal", "date": day})
+    out = sorted(out, key=lambda x: x["date"], reverse=True)[:NEW_MOST]
+    try: prices = fal_prices([m["mid"] for m in out]) if out else {}
+    except Exception: prices = {}
+    for m in out:
+        p = prices.get(m["mid"]) or {}; m.update(unit_price=p.get("unit_price", ""), unit=str(p.get("unit") or ""))
+    return out
+
+
+def offer(fetch=None, now=None):
+    """A model on the seller's list that no rule knows by name needs nothing of him by itself: one line in the log and one line in the monthly
+    mail (whatifs/enddates.py:monthly_mail), noted once in the store. Never a card, never put in use by itself. Returns the models noted."""
+    from whatifs import enddates as ED
+    out, lines = unknown(fetch, now), []
+    for m in out:
+        note = vs_price(m["category"], {"unit_price": m["unit_price"], "unit": m["unit"]})
+        text = (f"new model on the seller's list: {m['mid']} ({m['name']}, seller {m['seller']}, {m['category']}; "
+                f"price {m['unit_price']} {m['unit']} against our rules: {note}) - nothing is used by itself")
+        log(f"tool scout: {text}")
+        lines.append(text)
+    ED.note(lines, now)
+    return out

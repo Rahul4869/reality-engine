@@ -623,6 +623,15 @@ def _draw_scene(p, path, procs, size=()):
         if os.path.exists(part): os.remove(part)
 
 
+def joined_list(paths):
+    """The list ffmpeg joins these scene files by, each with its own length from its frames (RULES 38 (b): by the length the container reports, one frame was lost at each seam)."""
+    out = []
+    for x in paths:
+        r = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-count_packets", "-show_entries", "stream=nb_read_packets,r_frame_rate", "-of", "json", str(x)], capture_output=True, text=True, timeout=300, check=True)
+        s = json.loads(r.stdout)["streams"][0]; a, b = (int(v) for v in s["r_frame_rate"].split("/"))
+        out.append(f"file '{os.path.abspath(x)}'\n".replace("\\", "/") + f"duration {int(s['nb_read_packets']) * b / a:.9f}\n")
+    return "".join(out)
+
 def film(rows, places, clock, out, lib=None, fps=SR.FPS, procs=None, notes=None, share=None, size=(), out_fps=None):
     """The film without sound, as long as the clock's end, to the frame. A scene whose file is there for the same paper and the same drawer is not drawn again, so a later run goes on where one stopped. share=(k, n): only the scenes of
     machine k of n are drawn, nothing is joined and "" comes back. places and lib are not needed here (the rooms are the stage's own); they keep comicshots.film's call."""
@@ -658,6 +667,6 @@ def film(rows, places, clock, out, lib=None, fps=SR.FPS, procs=None, notes=None,
             LAST["rows"].update(got)
     if share is not None: return ""
     lst = out + ".list.txt"
-    with open(lst, "w", encoding="utf-8", newline="\n") as f: f.write("".join(f"file '{os.path.abspath(x)}'\n".replace("\\", "/") for x in paths))
+    with open(lst, "w", encoding="utf-8", newline="\n") as f: f.write(joined_list(paths))
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", lst, "-c:v", "copy", "-an", "-movflags", "+faststart", out], check=True, timeout=900)
     return out

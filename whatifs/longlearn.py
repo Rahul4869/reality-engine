@@ -44,7 +44,7 @@ def hit(fid, yt, views, now=None):
     if any(r.get("id") == iid for r in ideas): return None
     paper = next((r for r in ST.rows("comicfilm") if r.get("id") == str(fid)), {}); plan = _load(paper).get("plan") or {}
     title = " ".join(str(row.get("title") or "").split()) or "What If You Did It Again"; wish = str(plan.get("wish") or row.get("premise") or title)[:300]
-    idea = {**{k: plan[k] for k in ("engine", "palette", "opening", "ending") if plan.get(k)}, "title": _next_title(title), "wish": wish, "state": "waiting", "hit": str(fid),
+    idea = {**{k: plan[k] for k in ("engine", "palette", "opening", "ending", "world", "form", "new_world") if plan.get(k)}, "title": _next_title(title), "wish": wish, "state": "waiting", "hit": str(fid), "first": True,
             "pitch": (f"THE SAME KIND, BIGGER. Viewers took to our film '{title}'. Keep its kind: the same wish ('{wish}') and the same sort of power. Make what it costs and what can be lost bigger. "
                       "Nothing that happened in it happens again, and whoever never saw it understands this one alone.")}
     waiting = [t for t in (parse_iso(r.get("ts")) for r in ideas if _load(r).get("state") == "waiting") if t]
