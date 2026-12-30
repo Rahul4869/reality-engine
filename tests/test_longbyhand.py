@@ -181,7 +181,8 @@ def test_found_as_public_the_pipeline_sets_what_is_missing_and_keeps_his_hour(ro
     CF.by_hand_tick(NOW + H(4)); r = row(fid)
     assert (r["status"], r["yt_id"]) == ("POSTED", "HANDpub0001") and cards()[0]["status"] != "OPEN" and road.up == []
     got = PUB.yt_read("HANDpub0001"); plat = PUB._fake_get("youtube", "HANDpub0001")
-    assert got["description"].count("part ") >= 5 and core.channel_name() in got["tags"] and got["category"] == "24" and got["language"] == "en"
+    # RULES.md, first14 F9: chapters under 10 s after the one before are dropped, down to three
+    assert got["description"].count("part ") == 3 and core.channel_name() in got["tags"] and got["category"] == "24" and got["language"] == "en"
     assert got["title"] == TITLE and got["privacy"] == "public" and plat["captions"] == "words.srt"
     assert [w for w in channel.writes if w[0] == "yt_thumbnail"] == [("yt_thumbnail", "HANDpub0001", "thumb_up.jpg")]
     assert not [w for w in channel.writes if w[0] in ("yt_schedule", "yt_set_privacy")]      # his hour

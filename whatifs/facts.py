@@ -93,7 +93,7 @@ def _pace(now):
 
 def _ask_door(now, what):
     from whatifs import setfilm as SF
-    return f"asked setfilm.start for {what}" if SF.start(now) else "setfilm.start started none (its gap, or nothing due)"
+    return f"asked to start {what}" if SF.start(now) else "no new film job was started (waiting for its normal gap, or nothing is due)"
 
 def _why_not(now):
     """The one reason why no film is asked for, "" = none."""
@@ -107,9 +107,12 @@ def _why_not(now):
 def _films(now):
     if not G.long_first(): return OFF
     top, pace = G.comic_month(), CF.week_most(now); due, have = min(top, pace * now.day // 7), CF.begun(now); done = "nothing"
+    if now.day <= 7: have += sum(1 for r, d in CF.papers() if CF._alive(r) and (t := parse_iso(d.get("begun") or r.get("ts"))) and dt.timedelta(0) < now.replace(day=1, hour=0, minute=0, second=0, microsecond=0) - t <= dt.timedelta(days=7))      # 30 Dec 2026: films begun in the last week of the month before are this week's films; without them the first days of a month cried "behind"
+    dropped = sum(1 for r, d in CF.papers() if str(r.get("short_id") or "").startswith("none") and (t := parse_iso(d.get("begun") or r.get("ts"))) and (t.year, t.month) == (now.year, now.month))
     if due - have > 1:
         done = _why_not(now) or _ask_door(now, "the next film")
-        _say(f"films|{now:%Y-%m}", f"The long films are {due - have} behind: {have} of {due} begun this month. {done}.")
+        extra = f"; {dropped} started and dropped this month" if dropped else ""
+        _say(f"films|{now:%G-W%V}", f"Long films are {due - have} behind: {have} made or in progress of {due} planned this month{extra}. {done}.")
     return f"{due} begun by today ({pace} a week, top {top})", f"{have} made or in the making", done
 
 def _shorts(now):
@@ -117,7 +120,7 @@ def _shorts(now):
     from whatifs import scenecut as SC, shorts2 as SH
     top = G.shorts_plan(now); due, have = top * now.day // _month_days(now), SH.made_this_month(now); done = "nothing"
     if due - have > 2:
-        done = "the money used is ahead of the days" if held(now) else _ask_door(now, "a scene of a film") if SC.due(now) else "no film has a scene to draw now"
+        done = "the money used is ahead of the days" if held(now) else _ask_door(now, "a scene of a film") if SC.due(now) else "no film has a scene to draw now" if S("SCENE_ON", bool) or S("STORY_3D_ON", bool) else "none can be made: your Sheet's cell SCENE_ON is FALSE"
         if due - have >= 4: _say(f"shorts|{now:%Y-%m}", f"The Shorts are {due - have} behind: {have} of {due} made this month. {done}.")
     return f"{due} made by today (top {top})", f"{have} made", done
 

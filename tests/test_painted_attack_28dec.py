@@ -269,11 +269,15 @@ def test_3_kill_during_sheets_ask_never_pays_sheets_ask_twice(tmp_path, setting,
     # Job 2 resumes from saved_paper and empty script["painted"]
     p2 = json.loads(json.dumps(saved_paper))
     script2 = _script_basic()
+    # JOB M16: a direct ask that was killed cannot be read for free: it is asked once more, and after a second kill never again
+    with pytest.raises(SystemExit):
+        PF.prepare(p2, script2, v, wd, ask=ask_kill)
+    assert ask_calls == ["paint_sheets"] * 2
+    p3 = json.loads(json.dumps(saved_paper))
     with pytest.raises(CF.Waits):
-        PF.prepare(p2, script2, v, wd, ask=lambda role, prompt, **kw: (ask_calls.append(kw.get("step")), _sheets_reply())[1])
-    # On HEAD, no p["out"] marker was written before PP.sheets, so Job 2 pays for paint_sheets a second time!
-    assert ask_calls == ["paint_sheets"], f"paint_sheets asked {len(ask_calls)} times after kill"
-    assert p2.get("painted_fallback") is None
+        PF.prepare(p3, _script_basic(), v, wd, ask=lambda role, prompt, **kw: (ask_calls.append(kw.get("step")), _sheets_reply())[1])
+    assert ask_calls == ["paint_sheets"] * 2, f"paint_sheets asked {len(ask_calls)} times after two kills"
+    assert p3.get("painted_fallback") is None
 
 
 # ------------------------------------------------------------------ 4. _points_sheet ungated pushes spend over COMIC_FILM_MAX_INR (Cat 1)
@@ -396,7 +400,7 @@ def test_7_ref_field_ignores_other_film_and_rejected_cut_index(tmp_path, setting
     good = _figure_sheet_png(tmp_path / "good.png")
 
     def buy(kind, text, ep, dest, refs=(), **kw):
-        seen_refs.append(list(refs or ()))
+        seen_refs.append([r for r in refs or () if os.path.dirname(str(r)) != PB.STYLE_DIR])      # our style picture leads every order
         shutil.copy(good, dest)
         return dest
 

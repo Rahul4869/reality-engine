@@ -8,8 +8,14 @@ MARGIN = 0.30          # USD kept aside for what the count cannot see (no token 
 CAP = 30               # job-list calls in one pass at most; the rest waits for the next tick (the count is then "behind" and holds nothing)
 FRESH_H = 3            # a count older than this many hours holds nothing
 TEST_WF = ("Checks", "Claude build", "Repair Bot")
+# M11 (the private repository): USD on the 2-core machine until the count has measured the bitten check and the whole suite (900 minutes on six machines); constants, so an old Sheet cell changes nothing
+EST_PRIVATE = {"bitten": 0.36, "suite": 5.4, "lookahead": 0.12, "study": 0.01}
+POSTING_KINDS = ("repair", "build", "suite", "lookahead", "study")          # none of these starts when the rest of the month's films and Shorts need the minutes
+POSTING = "posting comes first"
+LOOKAHEAD_DAYS = (3, 9)          # from the day of lookahead.yml's cron, a week
 BUTTONS = [("Budget +5 USD", "RAISE5"), ("Budget -5 USD", "LOWER5")]
-WORDS = {"produce": "The next long video", "short": "The next Short", "build": "A change you ordered", "repair": "A code repair", "stage": "The long film's drawing"}
+WORDS = {"produce": "The next long video", "short": "The next Short", "build": "A change you ordered", "repair": "A code repair", "stage": "The long film's drawing",
+         "lookahead": "The monthly look ahead", "study": "A hit film's study"}
 RAISED = ("When you raise GitHub's budget, tap I raised it for GitHub on the dashboard and type the US dollars you added: the pipeline cannot read "
           "GitHub's budget itself.")      # T14 (F73): a raise of any figure is told by "I raised it" (dash.funded), never by USD 5 taps; T14b (job 26): the dollars added, not a total
 OVER = ("If you raised GitHub's budget, tap I raised it for GitHub on the dashboard and type the US dollars you added: the pipeline cannot read "
@@ -128,8 +134,14 @@ def _before(day):
 
 def _need(st):
     est = _pairs("MACHINE_EST_USD"); a = st["avg"]; checks = _mean(a.get("checks")) or est["checks"]
+    suite = _mean(a.get("checks")) or EST_PRIVATE["suite"]
+    if _private(): checks = _mean(a.get("bitten")) or EST_PRIVATE["bitten"]          # M11: the check of a repair or a build is then the bitten tests
     return {"produce": _mean(a.get("produce")) or est["produce"], "short": _mean(a.get("short")) or est["short"], "checks": checks, "build": est["build"] + checks,
-            "stage": 0.0 if _stage_free() else _mean(a.get("stage")) or est["stage"]}
+            "stage": 0.0 if _stage_free() else _mean(a.get("stage")) or est["stage"], "suite": suite, "lookahead": EST_PRIVATE["lookahead"], "study": EST_PRIVATE["study"]}
+
+def _private():
+    """Was the code last read as private (cell REPO_VISIBILITY, as repo_public writes it)?"""
+    return str(S("REPO_VISIBILITY") or "").strip().lower() == "private"
 
 def _stage_free():
     """Does a drawing cost no minute of GitHub: the code is public (the last read), or it is drawn on Modal (stagejob.where)?"""
@@ -150,6 +162,7 @@ def _expect(wf, jobs, need):
     ks = {klass(wf, str(j.get("name") or "")) for j in jobs if j.get("status") == "in_progress" or (j.get("status") == "completed" and j.get("conclusion") != "skipped")}
     if "stage" in ks: return need["stage"]
     if "prod" in ks: return need["short"] if wf == "Special reel" else need["produce"]
+    if "test" in ks and wf == "Checks" and _private() and any(str(j.get("name") or "").startswith("guard_and_rehearsal") and j.get("conclusion") != "skipped" for j in jobs): return need["suite"]
     if "test" in ks: return need["checks"] if wf == "Checks" else need["build"]
     return 0.0
 
@@ -195,7 +208,9 @@ def count(now=None):
                 row = days.setdefault(jd, {"base": 0.0, "prod": 0.0, "test": 0.0, "stage": 0.0}); row[k] = round(row.get(k, 0.0) + c, 4)
                 if c and j.get("conclusion") == "success" and wf == "Pipeline" and name.startswith("produce"): avg["produce"] = (avg.get("produce", []) + [round(c, 4)])[-3:]
                 if c and j.get("conclusion") == "success" and wf == "Special reel" and name == "special": avg["short"] = (avg.get("short", []) + [round(c, 4)])[-3:]
-            if wf == "Checks" and run.get("conclusion") in ("success", "failure") and mins >= 60: avg["checks"] = (avg.get("checks", []) + [round(total, 4)])[-3:]
+            if wf == "Checks" and run.get("conclusion") in ("success", "failure"):
+                key = "bitten" if any(str(j.get("name") or "") == "bitten" and j.get("conclusion") != "skipped" for j in jobs) else "checks"
+                if mins >= (5 if key == "bitten" else 60): avg[key] = (avg.get(key, []) + [round(total, 4)])[-3:]
             if wf == "Stage" and run.get("conclusion") == "success" and total: avg["stage"] = (avg.get("stage", []) + [round(total, 4)])[-3:]
             done.update({f"{rid}:{a}": d.isoformat() for a in range(1, n + 1)})
         d += dt.timedelta(days=1)
@@ -277,17 +292,52 @@ def shown(now=None):
                 line=f"Machine time (GitHub): USD {used:.2f} of {r['limit']:.2f} used this month. The clock and your taps need about USD {r['reserve']:.2f} more until {_day(r['renew'])}.",
                 src=f"GitHub's own bill, read {_when(c['at'])}" + (", and the days counted since" if c["since"] else ""))
 
+def posting_need(r, now):
+    """(USD, long films, Shorts): what the rest of the month's posting still needs on a private repository - the clock and releases (the reading's reserve), each long film
+    still planned with its drawing, and each Short of the month not yet made."""
+    from whatifs import governor as G, makeup as MU, shorts2 as SH2, storyshort as STY
+    films, shorts = max(0, G.long_kept(now)), 0
+    if S("SHORTS_TRACK_ON", bool):
+        plan = MU.month_count(now.strftime("%Y-%m"), now) if MU.on() or STY.on() else max(1, S("SHORTS_PER_MONTH", int))
+        shorts = max(0, plan - SH2.made_this_month(now))
+    return r["reserve"] + films * (r["need"]["produce"] + r["need"]["stage"]) + shorts * r["need"]["short"], films, shorts
+
 def room(kind, now=None):
-    """(ok, why) before a big job starts - kind produce | short | stage | build | repair. A Short and a change keep the drawing's share of the long films still planned too. Open whenever the count is not fresh (no count, an old one, one still
+    """(ok, why) before a big job starts - kind produce | short | stage | build | repair, or suite | lookahead | study. A Short and a change keep the drawing's share of the long films still planned too. Open whenever the count is not fresh (no count, an old one, one still
     catching up) or more is used than the limit (GitHub then plainly does not block); shut only when what is left cannot carry the job AND keep the
-    clock's share (and, for a change, the month's remaining videos' share). The clock, his taps and releases are never held."""
-    r = reading(now)
-    if not r["fresh"] or r["used"] > r["limit"] + 0.5: return True, ""
+    clock's share (and, for a change, the month's remaining videos' share). The clock, his taps and releases are never held.
+    M11, a private repository: POSTING COMES FIRST - a repair, a build, the whole suite, the look ahead and a hit study start only while what is left after them still carries
+    posting_need, also when more is used than the limit; the whole suite never starts on a count that is not fresh."""
+    now = now or now_utc(); r = reading(now); first = kind in POSTING_KINDS and _private()
+    if not r["fresh"]: return (False, "this month's machine time was not counted lately") if kind == "suite" else (True, "")
+    if r["used"] > r["limit"] + 0.5 and not first: return True, ""
     need = r["need"]["build" if kind == "repair" else kind]; films = r["stage_left"] if kind in ("short", "build") else 0.0
+    if first:
+        post, n, shorts = posting_need(r, now)
+        if r["left"] - need < post:
+            return False, (f"USD {max(r['left'], 0.0):.2f} of machine time is left this month and the {n} long films and {shorts} Shorts still planned, "
+                           f"with the clock, need about USD {post:.2f}: {POSTING}")
     keep = r["reserve"] + films + (r["prod_left"] if kind == "build" else 0.0)
     if r["left"] - need >= keep: return True, ""
     who = "the clock and this month's videos need" if kind == "build" else "the clock and the long films' drawing need" if films else "the clock needs"
-    return False, f"USD {r['left']:.2f} of machine time is left this month; this needs about USD {need:.2f} and {who} USD {keep:.2f} until {_day(r['renew'])}"
+    return False, f"USD {r['left']:.2f} of machine time is left this month; this needs about USD {need:.2f} and {who} USD {keep:.2f} until {_day(r['renew'])}" + (f": {POSTING}" if first else "")
+
+def suite_full(now=None):
+    """May the whole suite be asked for on a private repository? Only from money the month's posting does not need; anything unread = no. Public: Checks runs it by itself."""
+    try: return repo_public() is False and room("suite", now)[0]
+    except Exception as e: log(f"the whole suite is not asked for, the month could not be read ({scrub(e)[:120]})", "WARN"); return False
+
+def look_ahead(now=None):
+    """The monthly look ahead of a private repository: its schedule starts no machine there (lookahead.yml), so the tick starts it, once a month from the 3rd to the 9th, on a fresh count, when the posts do not need the time."""
+    now = now or now_utc(); tag = f"{now:%Y-%m}:ahead"
+    sent = [t for t in str(S("MACHINE_WARN_SENT") or "").split(",") if t]
+    if not _private() or not LOOKAHEAD_DAYS[0] <= now.day <= LOOKAHEAD_DAYS[1] or tag in sent or not reading(now)["fresh"]: return
+    ok, why = room("lookahead", now)
+    if not ok: held("lookahead", why); return
+    from whatifs import builds as BLD
+    if BLD.dispatch("lookahead.yml", {}):
+        sent = [t for t in str(S("MACHINE_WARN_SENT") or "").split(",") if t]
+        set_setting("MACHINE_WARN_SENT", ",".join((sent + [tag])[-24:]))
 
 def held(kind, why, keep=None):
     """A job held for machine time: an order of his (`keep`) is kept in MACHINE_HELD_BUILDS (newest 5) for the tick to start when room is back; he is
@@ -299,15 +349,19 @@ def held(kind, why, keep=None):
             except ValueError: kept = []
             kept = kept if isinstance(kept, list) else []
             if keep not in kept: set_setting("MACHINE_HELD_BUILDS", json.dumps((kept + [keep])[-5:]))
-        sent = [t for t in str(S("MACHINE_WARN_SENT") or "").split(",") if t]; tag = f"{m}:held:{kind}"
+        first = POSTING in str(why)          # M11: one message a month says it for every kind that waits for the posting
+        sent = [t for t in str(S("MACHINE_WARN_SENT") or "").split(",") if t]; tag = f"{m}:held:{'posting' if first else kind}"
         if tag in sent: return
         from whatifs import notify as NT
         words, renew = WORDS.get(kind, "A job"), _day(reading(now)["renew"])
         again = (f"It starts by itself as soon as there is room, on {renew} at the latest." if kind in ("produce", "short") or keep is not None
                  else f"It is asked for again by itself once there is room, on {renew} at the latest.")
         html = f"<p>{words} is held for machine time: {why}.</p><p>{again} Videos already made are released as planned; the dashboard and WhatsApp keep working.</p>" + PAY + TAPS
+        if first:
+            html = (f"<p>Posting comes first. {why}.</p><p>So no repair, build, look ahead or hit study starts for now. Films and Shorts are made and posted as planned. "
+                    f"What waits is asked for again once there is room, on {renew} at the latest.</p>" + PAY + TAPS)
         if kind in ("produce", "short"): NT.mail("pipeline_stop", "Held for machine time", html, dedupe_key=f"pipeline_stop|machine|{m}")
-        NT.mail("machine_time", f"{words} is held for machine time", html, buttons=BUTTONS, dedupe_key=f"machine_time|{m}|held|{kind}")
+        NT.mail("machine_time", "Repairs and builds wait: posting comes first" if first else f"{words} is held for machine time", html, buttons=BUTTONS, dedupe_key=f"machine_time|{m}|held|{kind}")
         set_setting("MACHINE_WARN_SENT", ",".join((sent + [tag])[-24:]))
     except Exception as x: log(f"machine time: a hold was not told ({scrub(x)[:160]}); it is told at the next hold", "WARN")
 
@@ -422,6 +476,8 @@ def each_tick(now=None):
             if core.settings(refresh=True) and MG.paused(): pass      # MEND 3 (the read of 22 Dec): the paused tick comes here too - as builds.start_waiting, his order stays kept; a pause that cannot be read raises: not started
             elif BLD.dispatch("claude-build.yml", kept[0]): set_setting("MACHINE_HELD_BUILDS", json.dumps(kept[1:]))
     except Exception as x: log(f"machine time: a held change was not started ({scrub(x)[:160]})", "WARN")
+    try: look_ahead(now)
+    except Exception as x: log(f"machine time: the look ahead was not started ({scrub(x)[:160]})", "WARN")
     try:                                                    # item 630 (TOOLS I2, AMENDMENT 1): a build that waited for the 1st starts at the first tick of a later month, through the build money door again
         from whatifs import builds as BLD
         BLD.start_waiting(now)

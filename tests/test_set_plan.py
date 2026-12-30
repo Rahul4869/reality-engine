@@ -110,8 +110,8 @@ def test_where_two_moments_do_not_stand_side_by_side(raw, k, how):
     else: assert "beside" in codes(SPL.read(raw))
 
 def test_todays_prices_refuse_ninety_nine_pictures_and_carry_eighty_five(raw, setting):
-    """The desk's figure: 22 clips at USD 3.6 of the free machine. 25 Dec 2026: the script is priced at the story writer's own model, not the cheaper one, so Rs 976 carries 74 pictures at 510 s and no longer 85."""
-    setting("FREE_MOTION_ON", "TRUE"); setting("FREE_MOTION_PROOF", "x pass y"); setting("SET_COST_MAX_INR", "976"); assert core.DEFAULTS["SET_FILM_USD"][0] == "3.6" and SF.price(99, 22, 510, 178)["inr"] > SF.price(85, 22, 510, 178)["inr"] > 976 >= SF.price(75, 22, 510, 178)["inr"] and SF.room(22, 510) == 74 and int(core.DEFAULTS["SET_PICTURES_MOST"][0]) == 85      # the money, not the 85, holds the pictures now
+    """The desk's figure: 22 clips at USD 3.6 of the free machine. 25 Dec 2026: the script is priced at the story writer's own model, not the cheaper one, so Rs 976 carries fewer than 85 pictures at 510 s. 30 Dec 2026: a clip's machine seconds as measured on real paintings (cloud_motion.takes_s): 79, before 74."""
+    setting("FREE_MOTION_ON", "TRUE"); setting("FREE_MOTION_PROOF", "x pass y"); setting("SET_COST_MAX_INR", "976"); assert core.DEFAULTS["SET_FILM_USD"][0] == "3.6" and SF.price(99, 22, 510, 178)["inr"] > SF.price(85, 22, 510, 178)["inr"] > 976 >= SF.price(75, 22, 510, 178)["inr"] and SF.room(22, 510) == 79 and int(core.DEFAULTS["SET_PICTURES_MOST"][0]) == 85      # the money, not the 85, holds the pictures now
     for k in range(1, 121):
         x = _shot(raw, k)
         if x.get("same") and not x.get("clip"): x.pop("same"); x.update({"from": "1.2", "start": raw["shorts"][0]["story"]["beats"][1]["shots"][0]["start"]})

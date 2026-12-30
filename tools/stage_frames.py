@@ -26,7 +26,9 @@ def draw(name):
     clock = {"words": [{"w": "", "t0": 0.0, "t1": 2.0}], "lines": [{"first": 0, "last": 0, "who": ""}]}
     with tempfile.TemporaryDirectory(prefix="frame_") as tmp:
         sheet = os.path.join(tmp, "paper.json"); out = os.path.join(tmp, "frames")
-        with open(sheet, "w", encoding="utf-8", newline="\n") as f: json.dump(CG.paper([FRAMES[name]], clock, 0), f)
+        paper = CG.paper([FRAMES[name]], clock, 0)
+        paper.update(out_fps=paper["fps"], out_frames=paper["frames"])      # RULES 19: one instant whatever STAGE_OUT_FPS says (the tests set 25, the cell ships 60: frame 20 was another moment of the same film)
+        with open(sheet, "w", encoding="utf-8", newline="\n") as f: json.dump(paper, f)
         CG.run_draw(sheet, out, AT, AT + 1, procs=1, limit=600, size=SIZE)
         with Image.open(os.path.join(out, f"f{AT:05d}.jpg")) as im: return im.convert("RGB")
 
