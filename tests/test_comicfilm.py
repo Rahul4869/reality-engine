@@ -66,6 +66,8 @@ def road(monkeypatch, setting, tmp_path):
     cc = types.ModuleType("whatifs.comiccheck")
     import importlib
     real = importlib.import_module("whatifs.comiccheck"); cc.stills_inr, cc.watch_inr = real.stills_inr, real.watch_inr      # the real prices: the stand-in judges, it does not price
+    cc.look_room, cc._watch_room_cost = real.look_room, real._watch_room_cost      # the real look-room rule: a look's room from what is left of the film
+    cc.WHOLE_ROOM_TOK, cc.ROOM_MIN_TOK = real.WHOLE_ROOM_TOK, real.ROOM_MIN_TOK
     def verdict(rec, path=None):
         R.calls.append(("check", rec["id"])); core.cost("look", "google", 1, 0.02, rec["id"])
         return R.verdicts.pop(0) if R.verdicts else ("pass", {"why": "", "faults": [], "mend": [], "not_checked": []})
@@ -73,7 +75,7 @@ def road(monkeypatch, setting, tmp_path):
     import whatifs; monkeypatch.setattr(whatifs, "comiccheck", cc, raising=False)      # also where another test file has imported the real one already
     monkeypatch.setattr(SPO, "_publish_long", lambda path, title, desc, ep, kind="", tags=(), publish_at=None: R.up.append(("public", title, desc)) or {"yt_id": "vidPUB", "status": "PUBLIC"})
     monkeypatch.setattr(PUB, "yt_upload", lambda path, title, desc, tags, **k: R.up.append((k.get("privacy"), title, desc)) or "vidPRIV")
-    monkeypatch.setattr(PUB, "yt_thumbnail", lambda *a, **k: None)
+    monkeypatch.setattr(PUB, "yt_thumbnail", lambda *a, **k: True)      # taken, as YouTube says it: a refused one is told to him since 29 Dec 2026
     from whatifs import publicdoor as DOOR, release as REL
     def door(fid, kind, path):      # the door's judge (for format comic, Job 73's branch of setjudge.verdict): it alone writes a pass
         R.calls.append(("door", fid)); core.cost("look", "google", 1, 0.02, fid); st, ev = R.door.pop(0) if R.door else ("pass", {})
@@ -104,7 +106,8 @@ def test_the_oldest_idea_becomes_a_comic_film_step_by_step_and_goes_up(road):
     (pr, pd), = paper(); assert pr["short_id"] == f"made: {fid}"
     short = next(json.loads(s["json"]) for s in ST.rows("comicrec") if s["id"] == fid); assert short == {"title": "The Kettle That Flew", "engine": "grows", "palette": "warm", "opening": "thing", "ending": "return", "thumbnails": ["cover1.jpg", "cover2.jpg"], "desc_chapters": True}      # the row also keeps the marks the decision check reads (28 Dec 2026)
     wd = os.path.join(core.WORK, "back"); os.makedirs(wd, exist_ok=True); SF._back({"id": fid}, wd, "rec"); rec = json.load(open(os.path.join(wd, "comic.json")))
-    assert set(rec) >= {"id", "seconds", "engine", "palette", "opening", "ending", "lines", "clock", "rows", "chapters", "sounds", "missed"} and rec["missed"] == [] and len(rec["chapters"]) == 5 and rec["seconds"] == 30.0     # (26 Dec) the first chapter lasts 10 s, YouTube's rule: this 30 s film's short ones are one
+    # RULES.md, first14 F9: a chapter under 10 s after the one before it is dropped, down to three (YouTube takes none shorter)
+    assert set(rec) >= {"id", "seconds", "engine", "palette", "opening", "ending", "lines", "clock", "rows", "chapters", "sounds", "missed"} and rec["missed"] == [] and [c[0] for c in rec["chapters"]] == [0.0, 12.0, 21.0] and rec["seconds"] == 30.0     # (26 Dec) the first chapter lasts 10 s, YouTube's rule: this 30 s film's short ones are one
     assert len(rec["clock"]["lines"]) == 10 and rec["clock"]["words"][0] == {"w": "the", "t0": 0.0, "t1": 0.35} and rec["clock"]["lines"][4]["who"] == "TOM"
     assert CF.due(NOW) == "film" and CF.run(NOW)["id"] != fid      # the next idea, a film of its own
 
@@ -229,7 +232,7 @@ def test_the_month_begins_so_many_films_and_asks_the_governors_doors(road, monke
 class Killed(BaseException): pass
 
 def test_a_job_killed_in_a_paid_call_never_pays_it_twice(road, monkeypatch):
-    """A picture whose order went out with the killed job is left out (its place is drawn flat); a voice or a look that went out holds the film."""
+    """A picture whose order went out with the killed job is left out (its place is drawn flat); a voice or a look that went out is asked once more (JOB M16), and a second kill there gives the film up."""
     from whatifs import comicfilm as CF
     buy = SL.buy; n = {"k": 0}
     def dies(kind, text, ep, path, **k):
@@ -246,6 +249,8 @@ def test_a_job_killed_in_a_paid_call_never_pays_it_twice(road, monkeypatch):
         return sp(st, ep, wd)
     monkeypatch.setattr(SV, "speak", dies_v)
     with pytest.raises(Killed): CF.run(NOW)
+    m["k"] = 1
+    with pytest.raises(Killed): CF.run(NOW)      # asked once more, and that job dies in the same piece
     v = len([c for c in road.calls if c[0] == "voice"]); r = CF.run(NOW); assert not r["ok"] and "paid" in r["why"] and len([c for c in road.calls if c[0] == "voice"]) == v
 
 def test_the_row_says_sending_before_an_upload_and_a_start_that_finds_it_asks_our_list_first(road, monkeypatch):

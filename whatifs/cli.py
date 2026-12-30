@@ -192,7 +192,8 @@ def main():
     try: own = float(fig)      # the trial film the pipeline invents itself, with the figure he said for it (shorts2.run)
     except ValueError: own = -1.0
     import time; os.environ.setdefault("WI_JOB_T0", str(time.time()))      # row 19 (23 Dec 2026): when this job began (topicroad.first_proof asks how much of its hour is left)
-    if cmd not in ("setup", "demo", "restore"):
+    from whatifs import core as _C
+    if cmd not in ("setup", "demo", "restore") and not (cmd == "rehearsal" and _C.FAKE):      # the free rehearsal begins on an empty Sheet and sets it up itself
         from whatifs import caretaker as _CTK; _CTK.guard_settings()
     from whatifs import cellmoves as CELLS; CELLS.first_job(cmd)      # the open rows, row 15 (23 Dec 2026): the new settings of a Merge reach his Sheet before the first job works with them, paused or not
     from whatifs import unwatched as UNW; UNW.check_spend(cmd)      # BOARD row 18 (24 Dec 2026): a Sheet restored from a backup never makes the month's spent money look unspent
@@ -235,8 +236,8 @@ def main():
             from whatifs import core as _core, notify as _NT
             from whatifs import quietday as QD; t0 = _core.now_utc()     # BATTLE A1: nothing due (the last full pass said until when): only what may never wait, one billed minute
             if QD.light():
-                from whatifs.manage import kill_check
-                tick = lambda: (kill_check(), {"action": "quiet"})[1]
+                from whatifs.manage import light_pass
+                tick = lambda: light_pass()
             _NT.DEFER[0] = True                                         # finish-7dec 11: a card the tick writes is published once, when it returns - never once a card
             try: a = tick(); _NT.show()
             finally: _NT.DEFER[0] = False; log("sheet calls: " + json.dumps(_core.sheet_calls()))      # RULING_B10D D4 (B-SF 2): the tick's own count goes to the Run_Log, where firstrun reads it - on every way out of tick
@@ -409,6 +410,8 @@ def main():
             from whatifs.dash import build_snapshot; print(_json.dumps(build_snapshot())[:2000])
         elif cmd == "build_ready":                                       # v9.4a (WP3): claude-build.yml -> one owner message (Merge / Reject)
             from whatifs.builds import build_ready; print(build_ready(sys.argv[2], sys.argv[3], sys.argv[4] if len(sys.argv) > 4 else "", sys.argv[5] if len(sys.argv) > 5 else "", minutes=sys.argv[6] if len(sys.argv) > 6 else "", stopped=sys.argv[7] if len(sys.argv) > 7 else ""))
+        elif cmd == "check_road":                                        # M11: claude-build.yml - may the whole suite be asked for on a private repository?
+            from whatifs.machine_time import suite_full; print("road=full" if suite_full() else "road=bitten")
         elif cmd == "build_used":                                        # v12 V4c step 17: claude-build.yml, a run that opened no pull request -> its minutes on the ticket's ledger
             from whatifs.org.execute import build_used; print(build_used(sys.argv[2], sys.argv[3] if len(sys.argv) > 3 else "", sys.argv[4] if len(sys.argv) > 4 else ""))
         elif cmd == "salvo":                                             # v12 V4b (step 3a): arm the launch flagship (a pack step; data, no lever)

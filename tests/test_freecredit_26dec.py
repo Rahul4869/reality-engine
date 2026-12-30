@@ -129,7 +129,8 @@ def test_the_credit_pays_three_and_two_on_its_own_id_and_the_month_pays_two_plot
     monkeypatch.setattr(G, "extras_allowed", lambda *a, **k: (True, "")); monkeypatch.setattr(MG, "paused", lambda: False)
     assert CF.write_ahead(NOW + dt.timedelta(hours=1))["written"] == 1 and got[1]["tries"] == (2, 1) and got[1]["ep"].startswith(CF.MARK)
 
-@pytest.mark.parametrize("room, top, tries", [(True, "450", (2, 1)), (False, "450", (1, 1)), (True, "350", (1, 1))])
+# RULES 33: at 350 the full price no longer fits, so the paper is ordered at half price, where both plots fit; at 300 not even that has room for the second
+@pytest.mark.parametrize("room, top, tries", [(True, "450", (2, 1)), (False, "450", (1, 1)), (True, "350", (2, 1)), (True, "300", (1, 1))])
 def test_on_the_months_money_two_plots_and_one_wording_unless_there_is_no_room(road, setting, monkeypatch, room, top, tries):
     """Item 1471, help desk 4 (26 Dec): the plot decides the film; one plot only when the month or the film's own most has no room for the second. The film's most is never raised for it."""
     from whatifs import governor as G

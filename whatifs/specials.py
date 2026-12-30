@@ -261,6 +261,8 @@ def _assemble(clips, beats, cards, end_card, sound, out_path, W, H):
                                                          "-t", f"{total:.2f}", "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p",
                                                          "-c:a", "aac", "-b:a", "160k", "-shortest", out_path]
     subprocess.run(cmd, check=True, timeout=600)
+    from whatifs import shortab as AB
+    AB.level(out_path)      # RULES 7
     return out_path
 
 def _format_scores():

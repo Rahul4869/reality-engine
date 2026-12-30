@@ -562,6 +562,10 @@ def paper_features(paper):
 
     # 12. opening_three_steps_s
     out["opening_three_steps_s"] = _opening_steps_scalar(paper, lines, T, holds)
+
+    # 13. click_kept_by_10 (law 16): the film's record click_s read as kept by second 10
+    c = (paper or {}).get("click_s")
+    if isinstance(c, (int, float)): out["click_kept_by_10"] = "yes" if c <= 10 else "no"
     return out
 
 
