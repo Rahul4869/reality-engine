@@ -337,7 +337,7 @@ def _in_estimate(turns):
 def synth(turns, voices, episode=None, model=None, _half=False):
     """One request -> (audio array, seconds). Retries 429/5xx with back-off. Cost logged per request (at the prices of the model that spoke); one whose
     answer was lost is booked with the sound it may have made, and never sent again (core.lost)."""
-    body = _body(turns, voices, model); last = None; mid = body["model"]; unf = 0      # A2: unfinished answers counted apart: one more try, then the halves below
+    body = _body(turns, voices, model); last = None; mid = body["model"]; unf = 0; unr = 0      # A2: unfinished answers counted apart: one more try, then the halves below
     for a in range(max(1, S("TTS_MAX_RETRIES", int))):
         _pace()
         try:
@@ -367,15 +367,15 @@ def synth(turns, voices, episode=None, model=None, _half=False):
                 continue
             out_t, in_t = _usage_out(j)                                     # PATCH1 A2 (M5): the usage is read BEFORE the audio is decoded ...
             try: audio = wav_bytes_to_array(_audio_of(j)); sec = len(audio) / SR
-            except Exception:                                               # ... so an answer whose audio cannot be read still leaves its cost row, then the retry loop goes on
+            except Exception:                                               # ... so an answer whose audio cannot be read still leaves its cost row, then at most one retry
                 cost("gemini_tts", "google", out_t or 0, ((out_t or 0) * price_out(mid) + (in_t if in_t is not None else _in_estimate(turns)) * price_in(mid)) / 1e6,
-                     episode, basis="unreadable_audio"); raise
+                     episode, basis="unreadable_audio"); unr += 1; raise
             if out_t is None: out_t, in_t = int(sec * TOK_PER_SEC), _in_estimate(turns)
             cost("gemini_tts", "google", out_t, (out_t * price_out(mid) + (in_t or 0) * price_in(mid)) / 1e6, episode)
             return audio, sec
         except Exception as e:
             last = e
-            if re.search(r"\b(400|401|403|404)\b", str(e)): break          # a refused voice / key / model: retrying the same request cannot help
+            if unr >= 2 or re.search(r"\b(400|401|403|404)\b", str(e)): break          # a refused voice / key / model or repeated unreadable audio: retrying cannot help
             log(f"TTS request failed (try {a + 1}): {scrub(e)[:200]}", "WARN", episode); time.sleep(0 if FAKE else 4 * (a + 1))
     if unf >= 2 and len(turns) == 1 and not _half:      # a half is never halved again: at most two whole tries and two a half; A2: twice not finished: the one line in two halves (each half its own tries); too short to halve = the usual road below
         sp, text, style = turns[0]; ws = str(text or "").split()
@@ -425,7 +425,7 @@ class GeminiBackend:
         self.stats["requests"] += 1
         try: a, sec = synth(turns, voices, self.ep, **({"model": self.model} if self.model else {}))
         except TTSFailed as e:                                                      # K12 V4: the Pro voice model withdrawn ('not found'): today's model speaks, by itself
-            if not self.model: raise                                                # the TV join (REVIEW1 line 28): ANY failure of the Pro model - not only a 404 -
+            if not self.model or re.search(r"\b(401|403)\b", str(e)): raise         # the TV join (REVIEW1 line 28): ANY non-auth failure of the Pro model - not only a 404 -
             log(f"the voice model {self.model} failed ({scrub(e)[:120]}) - today's voice model speaks instead", "WARN", self.ep)      # is today's model, never Kokoro
             self.model = None; self.stats["model"] = "fallback:" + str(tts_model()); self.stats["requests"] += 1
             a, sec = synth(turns, voices, self.ep); key = _cache_key([self.ep] + turns, voices)

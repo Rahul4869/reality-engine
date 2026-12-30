@@ -420,7 +420,7 @@ def _month_needs(now):
             out.append((f"recharge {name}", f"{name}: " + ("the count says it is empty" if b["state"] == "EMPTY" else f"USD {b['v']:.0f} left" + (f", but its free credit ends on {day(ends)}" if ends else f", enough to about {day(until)}" if until else "")) + f"; add about USD {add}: {b['url']}"))
     for k in CT.expiring() or []:
         d = _day(k.get("date"))
-        if d and now.date() <= d < end: out.append((f"renew {k['name']}", f"{k['name']} ends on {day(d)}: renew it on its own page before then."))
+        if d and now.date() <= d < end: out.append((f"{'look at' if k.get('plain') else 'renew'} {k['name']}", f"{k['name']} ends on {day(d)}: " + (k["renew"] if k.get("plain") else "renew it on its own page before then.")))
     if S("GOOGLE_CREDIT_MONTH_INR", float) > 0 and not str(S("GOOGLE_CREDIT_PAUSED") or "").strip() and google_credit_inr(now) <= 0:
         out.append(("look for your Google AI Pro credit", f"Google's billing page (AI Studio): does it show your Google AI Pro credit used last month? If yes, about Rs {S('GOOGLE_CREDIT_MONTH_INR', float):,.0f} more goes into this month's Shorts."))
     return out

@@ -724,9 +724,15 @@ def _fake_comic_ideas(prompt):
     wlist = re.findall(r"^WORLD (\w+):", prompt, re.M) if on else []
     forms = ("power", "survive", "plan", "rule", "limit", "known", "only_you", "rise", "free")
     out = []
+    _w_goal = ("survive", "protect", "rebuild", "escape", "outsmart", "rescue", "restore", "uncover", "master", "defend", "steady", "shelter", "anchor", "outlast", "redeem", "repair", "claim", "revive", "guide", "honor")
+    _w_place = ("harbour", "bakery", "station", "orchard", "quarry", "village", "foundry", "library", "market", "bridge", "meadow", "citadel", "canal", "terrace", "workshop", "chapel", "gallery", "depot", "beacon", "courtyard")
+    _w_tone = ("quietly", "bravely", "fairly", "calmly", "boldly", "swiftly", "warmly", "plainly", "keenly", "firmly", "proudly", "freely", "softly", "deeply", "sharply", "gently", "clearly", "surely", "truly", "wildly")
+    seed_n = sum(ord(c) for c in prompt)
     for i, (v, o) in enumerate(pairs[:CI.MAKE]):
         action = v.split()[0].lower()
-        one = {"title": f"What If You {v} Every {o} For Years", "wish": ws[i % len(ws)], "from": i % len(ws) + 1,
+        h = (seed_n + i * 7 + len(action) * 13 + sum(ord(c) for c in o))
+        wish = f"{_w_goal[h % 20]} {_w_place[(h // 3 + i) % 20]} {_w_tone[(h // 7 + i * 3) % 20]} {o.lower()} {action}"
+        one = {"title": f"What If You {v} Every {o} For Years", "wish": wish, "from": i % len(ws) + 1,
                     "engine": free["engine"][i % len(free["engine"])], "palette": free["palette"][i % len(free["palette"])],
                     "opening": free["opening"][i % len(free["opening"])], "ending": free["ending"][i % len(free["ending"])],
                     "rule": f"every {o.lower()} you {action} answers you once", "catch": f"one {o.lower()} a day is lost for ever",
@@ -1038,6 +1044,8 @@ def fake_reply(key, prompt):
         if "PAINTED SHEET POINTS" in prompt:      # paintbuy's points ask offline: mid-field points and the same being in every field, unless a test drives the eye (tests/test_paintbuy_27dec.py)
             _one = {"eyes": {"left": {"upper": [0.44, 0.34], "lower": [0.44, 0.40]}, "right": {"upper": [0.56, 0.34], "lower": [0.56, 0.40]}}, "mouth": {"x0": 0.44, "y0": 0.47, "x1": 0.56, "y1": 0.53}, "chest": [0.5, 0.72], "hair": [[0.40, 0.16], [0.60, 0.16], [0.62, 0.28], [0.38, 0.28]]}
             return json.dumps({"fields": [_one, _one, _one, _one], "same": True}) if '"fields"' in prompt else json.dumps({**_one, "same": True})
+        if "MOMENT SHEET CHECK" in prompt:
+            return json.dumps({"ok": True, "fault": "", "faces": [[[0.5, 0.35]]] * 4})
         n = int(re.search(r"FRAMES: (\d+)", prompt).group(1)) if re.search(r"FRAMES: (\d+)", prompt) else 3
         return json.dumps({"frames": [{"i": i, "match": 9, "artifact": False, "note": ""} for i in range(n)]})
     if key == "memo2":
@@ -1138,6 +1146,9 @@ def fake_reply(key, prompt):
         try: items = json.loads(prompt)
         except Exception: items = []
         return json.dumps({"items": [{"i": it["i"], "draft": "Good question. The evidence says: watch the next case. — Vale"} for it in items]})
+    if key == "names_pick":                     # 29 Dec 2026: the offline comment judge picks the first genuine answer
+        ns = [int(n) for n in re.findall(r'(?m)^(\d+)\.\s+"', prompt)]
+        return json.dumps({"n": ns[0] if ns else 0, "why": "offline"})
     if key == "json_repair":                     # v8.11: syntax-only repair (trailing commas, missing closing brackets); words untouched
         t = re.sub(r"^```(?:json)?\s*|\s*```$", "", str(prompt).strip(), flags=re.S)
         t = t[t.find("{"):] if "{" in t else t

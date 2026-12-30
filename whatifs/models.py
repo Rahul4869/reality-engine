@@ -153,6 +153,7 @@ def _claude_sources(content):
 def think_cap(task, eff):
     """v9.2: thinking room per role: THINK_CAPS (JSON {role: tokens}) first, else THINK_ROOM_BY_EFFORT capped by THINK_CAP_DEFAULT. Sized so one call
     can never cost more than its share of the writing allowance; a cut reply is retried at LOWER effort, never with more room."""
+    if STEP_EFFORT[0] and eff == STEP_EFFORT[0]: return THINK_ROOM_BY_EFFORT.get(eff, THINK_ROOM)      # RULES 84: the one step that is given more thought has that thought's own room; asked again lower, its role's
     try: caps = json.loads(S("THINK_CAPS") or "{}")
     except Exception: caps = {}
     if task in caps:
@@ -330,11 +331,12 @@ def _roomy(task, cut=None):
         return n >= CUTS
     except Exception as e: log(f"the room of {task} was not read: {type(e).__name__}", "WARN"); return False
 
+STEP_EFFORT = [""]      # RULES 84: the effort of the ONE call that is out now, set by the writer around a step that needs more thought than its role (comicwrite.THINKS); "" = the role's own
 def effort_for(task, cls, now=None):
     """The effort level a Claude call runs at: EFFORT_OVERRIDES[task] > EFFORT_<CLASS>, one lower for each at which its answers kept being cut (_cut), reset automatically after 7 days. '' = do not send (the model's default)."""
     from whatifs import levelexam as LE
     ab = EFFORT_RUN.get(JOB.get("episode") or "", {}).get(task)
-    e = str(ab or _json_setting("EFFORT_OVERRIDES").get(task) or (S("PREMISE_BENCH_EFFORT") if task == "bench" else "")
+    e = str(ab or STEP_EFFORT[0] or _json_setting("EFFORT_OVERRIDES").get(task) or (S("PREMISE_BENCH_EFFORT") if task == "bench" else "")
             or ("medium" if S("AI_SAVER_ON", bool) and task in SAVER_MEDIUM else "") or S("EFFORT_" + str(cls).upper()) or "").strip().lower()
     e = e if e in EFFORTS else ""; at = {} if ab else _json_setting("EFFORT_CUT").get(task) or {}
     while LE.cut_count(at.get(e), now=now) >= CUTS and LOWER[e] != e: e = LOWER[e]
@@ -548,8 +550,15 @@ class cost_as:
     governor.month_spend_of (a role or item prefix of GROWTH_ITEMS) sees the WHOLE spend of a growth extra whose calls run on production's routes (the optimizer's
     writes and judge calls, the craft cards' replay jury). The route, its chain, its caps (`_CALL.task`), its fakes and its batch rule stay the task's own."""
     def __init__(self, name): self.name = str(name or "")
-    def __enter__(self): self.was = getattr(COST_AS, "name", ""); COST_AS.name = self.name; return self
-    def __exit__(self, *exc): COST_AS.name = self.was; return False
+    def __enter__(self):
+        self.task = getattr(_CUR, "task", "")
+        self.was = getattr(COST_AS, "name", "")
+        COST_AS.name = self.name
+        return self
+    def __exit__(self, *exc):
+        COST_AS.name = self.was
+        _CUR.task = self.task
+        return False
 
 
 def _cost_role(task):
@@ -1430,7 +1439,7 @@ def later_send(reqs):
     """Orders that wait (each {key, role, episode, fam, mid, headers, body, usd}) go to the seller as ONE. Each stands on tab Text_Batches and on the books, at the most it can cost, BEFORE it leaves,
     so a job killed at any point never sends it twice. -> its number; "" = the seller refused it (nothing billed). BatchLater = nobody heard whether it arrived."""
     from whatifs import governor as G
-    rows = [{"ts": iso(), "key": q["key"], "batch_id": "?" + _later_id(q["key"]), "episode_id": q["episode"] or "", "role": _cost_role(q["role"]), "family": q["fam"], "model": q["mid"], "state": "sending", "usd": round(q["usd"], 5)} for q in reqs]
+    rows = [{"ts": iso(), "key": q["key"], "batch_id": "?" + _later_id(q["key"]), "episode_id": q["episode"] or "", "role": q.get("as") or _cost_role(q["role"]), "family": q["fam"], "model": q["mid"], "state": "sending", "usd": round(q["usd"], 5)} for q in reqs]
     top = sum(q["usd"] for q in reqs) * S("USD_INR", float)
     # The durable batch charges cover the request once the reservation is released.
     with G.holding(top, "claude batch", "anthropic", reqs[0]["episode"], says=True, require_record=True):
@@ -1515,7 +1524,7 @@ def _later(role, system, prompt, want_json, max_tokens, episode, temperature, sl
         if not fits(usd * S("USD_INR", float)): return full()
         if gate: gate()
         body["system"] = str(system)                                          # no cache mark on an order: writing a cache costs more than plain words, and nobody reads it soon
-        req = {"key": key, "role": role, "episode": episode, "fam": fam, "mid": mid, "headers": headers, "body": body, "usd": usd}
+        req = {"key": key, "role": role, "episode": episode, "fam": fam, "mid": mid, "headers": headers, "body": body, "usd": usd, "as": _cost_role(role)}      # the step's name now: the group is sent later
         if group is not None:
             group.append(req); raise BatchLater(f"{role}: its order goes with the others")
         bid = later_send([req])
@@ -1695,6 +1704,7 @@ def ask_vision(system, prompt, images, episode=None, roles=VISION_ROLES, think=N
         return parse_json(fake_reply("vision", prompt))
     from whatifs.governor import monthly_cap_reached
     if monthly_cap_reached(maintenance=True): return None      # v8.3: the picture check of an episode that is already paid for may use the small reserve above the cap (about Rs 1)
+    if getattr(COST_AS, "name", ""): _CUR.task = _cost_role("vision")
     gone = set(); _CALL.down = ""                              # the models whose answer was lost: the same look is not bought of them twice (core.lost)
     for k, role in enumerate(roles):
         if role in gone: continue
@@ -1727,6 +1737,7 @@ def ask_video(system, prompt, youtube_url, seconds=60, episode=None, role="gem_f
         return parse_json(fake_reply("outlier_video", prompt))
     from whatifs.governor import monthly_cap_reached
     if monthly_cap_reached(maintenance=False): return None
+    if getattr(COST_AS, "name", ""): _CUR.task = _cost_role(role)
     try:
         if os.path.isfile(str(youtube_url)):
             if os.path.getsize(youtube_url) + len(str(system)) + len(str(prompt)) > INLINE_MAX * 3 // 4:      # base64 grows the file by a third: the request stays under 20 MB

@@ -49,7 +49,7 @@ jobs:
           mkdir -p fonts
           [ -s fonts/Anton-Regular.ttf ] || { { curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o fonts/Anton-Regular.part https://github.com/google/fonts/raw/main/ofl/anton/Anton-Regular.ttf || curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o fonts/Anton-Regular.part https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/anton/Anton-Regular.ttf; } && mv fonts/Anton-Regular.part fonts/Anton-Regular.ttf; } || true
           [ -s fonts/Inter-Bold.ttf ] || { { curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o fonts/Inter-Bold.part "https://github.com/google/fonts/raw/main/ofl/inter/Inter%5Bopsz,wght%5D.ttf" || curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o fonts/Inter-Bold.part "https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/inter/Inter%5Bopsz,wght%5D.ttf"; } && mv fonts/Inter-Bold.part fonts/Inter-Bold.ttf; } || true
-      - run: pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "cryptography>=42,<46" "pillow>=10,<13" "soundfile>=0.12,<0.14"        # BATTLE A1: what this run imports (tests/test_job_imports.py) - no torch, no speech or depth model: 40 s of a paid machine every day for nothing
+      - run: pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "cryptography>=42,<46" "pillow>=10,<13" "soundfile>=0.12,<0.14"        # BATTLE A1: what this run imports (tests/test_job_imports.py) - no torch, no speech or depth model: 40 s of a paid machine every day for nothing
       - run: python -m whatifs.cli learn
         env:                              # finish-7dec 11: a card this step writes is on his dashboard in the same run (notify.show)
           CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
