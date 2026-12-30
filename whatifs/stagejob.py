@@ -219,8 +219,10 @@ def _cloud_paint(film, now, p, wd, rows, clock, script):
     segs = PF.segments(script, v); voice = PF._voice_data(wd, v); jobs, shapes, bare = [], {}, {}
     for k in left:
         seg = segs[k]; plan = PF._unkey(copy.deepcopy(seg["plan"])); plan["fps"] = int(seg.get("fps") or plan.get("fps") or 30)
+        plan["contact"] = bool(S("PAINT_CONTACT_ON", bool))      # their machine has no core.py: the cell travels in the plan (paintseat.prepare)
         try: PS.check(plan)
         except Exception: bare[k] = "its plan would not stand"; continue
+        if plan.get("letters") or any(isinstance(x, dict) and "force" in x for x in plan.get("layers") or []): bare[k] = "its letters or its force are drawn on our own machines"; continue
         pics, bad = {}, None
         for rel in PF._pics_of(plan):
             fp = os.path.join(wd, rel)
@@ -233,8 +235,9 @@ def _cloud_paint(film, now, p, wd, rows, clock, script):
         shapes[k] = (int(plan.get("w") or 1920), int(plan.get("h") or 1080), int(seg["frames"]))
     jobs.sort(key=lambda j: -j["frames"])      # longest first, as on the machines
     for k, rel in bare.items(): log(f"stage: {film}: segment {k} is left to the machines: {rel}", "WARN", film)
+    if any(x.startswith("its letters") for x in bare.values()): p.update(no_modal=int(p.get("rounds") or 0)); _keep(p)      # the next start is GitHub's: asked again, Modal would spend a start on saying no
     def no(why): p.update(no_modal=int(p.get("rounds") or 0)); _keep(p); log(f"stage: {film}: Modal draws nothing ({why}); GitHub's machines are asked", "WARN", film); return {"ok": False, "why": why, "made": 0, "failed": all_left}
-    if not jobs: return no("a painted picture is missing")
+    if not jobs: return no("its segments are drawn on our own machines" if any(v.startswith("its letters") for v in bare.values()) else "a painted picture is missing")
     if not (all(os.environ.get(k) for k in FM.KEYS) and FM._py()): return no("key")
     room = min(FM.credit_left(), CP.USD_MOST); need = CP.film_usd(jobs)
     if room < need * 1.1: return no("credit")

@@ -3,7 +3,7 @@
 import re
 
 from whatifs.core import S, log, scrub
-from whatifs import storyshort as ST
+from whatifs import direction as DIR, storyshort as ST
 
 _NUM = "five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|(?:a|one|two|three|four) (?:dozen|hundred|thousand)|[5-9]|[1-9][0-9]+"
 _UNIT = r"o'?clock|percent|years?|months?|weeks?|days?|hours?|minutes?|seconds?|inch(?:es)?|feet|foot|yards?|miles?|met(?:er|re)s?|pounds?|floors?|storeys?|stories|times|degrees|dollars?|in the (?:morning|evening)|at night"
@@ -58,7 +58,7 @@ def simpler(st, ep):
     found = hard(st); kept = 0
     try:
         say = "\n".join(f"SHOT {k}\n  START: {x['start']}\n  END: {x['end']}" for k in ST.pictures(st) if not ST.laid(st, k) for x in [ST.shots(st)[k - 1]])
-        ans = ask("story_draw", DRAW, "THE PICTURES:\n" + say + ("\n\nFOUND ALREADY, these must become simpler:\n" + "\n".join(f"- {t}" for _k, _w, t in found) if found else ""), max_tokens=4000, temperature=0.2, episode=ep)
+        ans = ask("story_draw", DIR.head(DRAW), "THE PICTURES:\n" + say + ("\n\nFOUND ALREADY, these must become simpler:\n" + "\n".join(f"- {t}" for _k, _w, t in found) if found else ""), max_tokens=4000, temperature=0.2, episode=ep)
         for a in ans["shots"]:
             k = int(a["shot"])
             if k in ST.pictures(st) and not ST.laid(st, k): kept += put(st, k, a.get("start"), a.get("end"))

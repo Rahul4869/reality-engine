@@ -15,8 +15,10 @@ def dispatch(workflow, inputs, ref="main"):
     build money door first (_priced): held, it waits for the 1st (wait) and nothing starts; started, it carries its model and its hard cap, and its
     Cost_Log row is written (_book). Every other workflow is started as before."""
     est = None
+    if workflow == "checks.yml" and MT.suite_full(): inputs = dict(inputs, road="full")      # M11: private and the month has the money to spare - else Checks runs the bitten tests there
     if workflow == BUILD_WF:
         LAST["held"] = False
+        if not _machine_room(inputs): return False
         go = _priced(inputs)
         if go is None: return False
         inputs, est = go
@@ -31,9 +33,18 @@ def dispatch(workflow, inputs, ref="main"):
     if ok and est is not None: _book(inputs, est)
     return ok
 
+def _machine_room(inputs):
+    """M11: every build meets the machine's door here too (one that waited for the 1st, one a card starts): refused, it stays where it waits and he is told."""
+    what = "repair" if str(inputs.get("kind")) == "repair" else "build"
+    try: ok, why = MT.room(what)
+    except Exception: return True          # a room check that fails never holds anything
+    if not ok: LAST["held"] = True; MT.held(what, why)
+    return ok
+
 # ------------------------------------------------------------------ TO2 (REVIEW1 area 3 #7, Duet job 15 F11 / job 16 M1): GitHub's refusals are never silent
 REFUSED_WHAT = {"special.yml": "the job that makes the Shorts and the specials", "claude-build.yml": "a build of a change or a repair",
-                "fix.yml": "your fix request", "sheets.yml": "the character pictures job", "preview.yml": "the preview job", "preprod.yml": "pre-production (the writing of the next long video ahead of its slot)", "checks.yml": "the checks of a merged change"}
+                "fix.yml": "your fix request", "sheets.yml": "the character pictures job", "preview.yml": "the preview job", "preprod.yml": "pre-production (the writing of the next long video ahead of its slot)", "checks.yml": "the checks of a merged change",
+                "lookahead.yml": "the monthly look at a day still to come"}
 REFUSED_KEY = "pipeline_stop|github|"      # one alarm a workflow GitHub refuses to start; it closes by itself at the first start GitHub accepts
 
 def _starts(workflow, n):
@@ -330,8 +341,9 @@ def repair_shut(films=False):
         if est > G.build_room_inr(repair=True) and est > _month_room({"kind": "repair", "spec": STOPS_FILMS if films else REPAIR_SPEC}): return "this month's money for repairs is used up", "Its own card lets you start it sooner", True
     return "", "", False
 
-SUITE_SHARDS = 6
+SUITE_SHARDS = 12
 SUITE_JOB = "guard_and_rehearsal"          # PR10: Checks begins with a one-minute job (already_green); a commit is green only once the suite's own check run exists (a skipped one counts: the tree rule skipped it)
+BITTEN_JOB = "bitten"          # M11: the private repository's road - the suite's job then shows "skipped", only after this one has ended (it needs it)
 
 def commit_state(sha):
     """'green' | 'red' | 'pending' for the check runs of one commit (FAKE: green)."""
@@ -345,7 +357,8 @@ def commit_state(sha):
     expected = {f"{SUITE_JOB} ({i})" for i in range(1, SUITE_SHARDS + 1)}
     if expected <= suite.keys():
         return "green" if all(suite[name].get("conclusion") == "success" for name in expected) else "pending"
-    if set(suite) == {SUITE_JOB} and suite[SUITE_JOB].get("conclusion") == "skipped": return "green"
+    bitten = [r.get("conclusion") for r in runs if str(r.get("name") or "") == BITTEN_JOB]
+    if set(suite) == {SUITE_JOB} and suite[SUITE_JOB].get("conclusion") == "skipped" and all(c in ("success", "skipped") for c in bitten): return "green"      # both skipped: the tree rule
     return "pending"
 
 def pr_files(n):

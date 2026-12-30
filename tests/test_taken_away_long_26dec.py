@@ -93,6 +93,8 @@ def road(monkeypatch, setting, tmp_path):
     cc = types.ModuleType("whatifs.comiccheck")
     import importlib
     real = importlib.import_module("whatifs.comiccheck"); cc.stills_inr, cc.watch_inr = real.stills_inr, real.watch_inr      # the real prices: the stand-in judges, it does not price
+    cc.look_room, cc._watch_room_cost = real.look_room, real._watch_room_cost      # the real look-room rule
+    cc.WHOLE_ROOM_TOK, cc.ROOM_MIN_TOK = real.WHOLE_ROOM_TOK, real.ROOM_MIN_TOK
     def verdict(rec, path=None):
         R.calls.append(("check", rec["id"])); core.cost("look", "google", 1, 0.02, rec["id"])
         return R.verdicts.pop(0) if R.verdicts else ("pass", {"why": "", "faults": [], "mend": [], "not_checked": []})
@@ -102,7 +104,7 @@ def road(monkeypatch, setting, tmp_path):
 
     monkeypatch.setattr(SPO, "_publish_long", lambda path, title, desc, ep, kind="", tags=(), publish_at=None: R.up.append(("public", title, desc)) or {"yt_id": "vidPUB", "status": "POSTED"})
     monkeypatch.setattr(PUB, "yt_upload", lambda path, title, desc, tags, **k: R.up.append((k.get("privacy"), title, desc)) or "vidPRIV")
-    monkeypatch.setattr(PUB, "yt_thumbnail", lambda *a, **k: None)
+    monkeypatch.setattr(PUB, "yt_thumbnail", lambda *a, **k: True)
 
     def door(fid, kind, path):
         R.calls.append(("door", fid)); core.cost("look", "google", 1, 0.02, fid)

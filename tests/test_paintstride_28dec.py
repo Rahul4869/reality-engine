@@ -15,7 +15,7 @@ STRIDE_NAMES = ["mother_stride_land", "mother_stride_low", "mother_stride_push",
 
 def _sheet(sid, kind, of, look, pairs, layout, **kw):
     d = {"id": sid, "kind": kind, "of": of, "look": look, "layout": layout,
-         "fields": [{"name": n, "text": t} for n, t in pairs]}
+         "fields": [{"name": n, "text": t + (", seen from the side" if kind == "figure" and "behind" not in t else "")} for n, t in pairs]}
     d.update(kw)
     return d
 
@@ -169,6 +169,7 @@ def _black_x(frame):
 
 
 def test_stride_drawn_all_four_in_order_three_times_and_body_glides(tmp_path):
+    from whatifs import core; core.set_setting("PAINT_CONTACT_ON", "FALSE")      # this one knows the four drawings by their exact colours; the place's light (test_paintseat_29dec) changes them
     P = _stride_plan(tmp_path, [0.08, 0.92], [0.73, 0.92])
     lay = next(L for L in P["layers"] if "poses" in L)
     assert lay.get("stride", {}).get("fps") == pytest.approx(8.0, abs=0.05)
@@ -186,14 +187,17 @@ def test_stride_drawn_all_four_in_order_three_times_and_body_glides(tmp_path):
     arrive = meta["travel"] / fps
     xs = [float(A.where(n / 60).pos[0]) for n in range(int(arrive * 60) + 12)]
     moving = [b - a for n, (a, b) in enumerate(zip(xs, xs[1:])) if (n + 1) / 60 <= arrive]
-    assert moving and moving == pytest.approx([step[0] * fps / 60] * len(moving)), "the body glides by the same amount on every frame"
-    assert xs[-1] == pytest.approx(xs[-6]) and xs[-1] == pytest.approx((meta["start"][0] + meta["step"][0] * meta["travel"]) * 640), "it stops where it arrives"
+    # D1 (29 Dec 2026), "the ground's speed = the length of one step for each change of picture, so nothing slides": the body no longer glides between the pictures
+    assert moving and all(m == pytest.approx(0) or m == pytest.approx(step[0]) for m in moving), "the body goes on by one whole step or not at all"
+    assert sum(m > 0 for m in moving) == int(arrive * fps + 1e-6) or sum(m > 0 for m in moving) == int(arrive * fps + 1e-6) - 1, "once for each change of picture"
+    assert xs[-1] == pytest.approx(xs[-6]) and xs[-1] == pytest.approx((meta["start"][0] + meta["step"][0] * int(meta["travel"] + .5)) * 640), "it stops where it arrives, after whole steps (D1: a part step would slide the foot)"
     assert [A.where((n + .5) / fps).pose for n in range(8)] == [0, 1, 2, 3] * 2
     assert 4 * float(np.hypot(*step)) == pytest.approx(meta["cover"] * 640, abs=.01), "one stride of pictures covers one stride of ground"
     assert float(A.where(4 / fps).pos[0] - A.where(0).pos[0]) == pytest.approx(4 * step[0])
 
 
 def test_stride_mirrored_when_way_goes_against_facing(tmp_path):
+    from whatifs import core; core.set_setting("PAINT_CONTACT_ON", "FALSE")      # this one finds the figure by its exact colours; the place's light (test_paintseat_29dec) changes them
     P = _stride_plan(tmp_path, [0.73, 0.92], [0.08, 0.92])
     frames = _frames(P, tmp_path, n=30)
     seen = 0
@@ -231,7 +235,7 @@ RUN_ROW = {"n": 3, "who": "mother", "place": "yard", "secs": 3,
 
 def test_safe_shot_without_stride_moves_no_whole_figure():
     shot = PP._safe_shot(RUN_ROW, [FIG, PLACE])
-    main = next(L for L in shot["layers"] if "alive" in L)
+    main = next(L for L in shot["layers"] if "alive" in L or "poses" in L)      # over 1.8 s it takes a second pose: a deed, still on the spot
     assert main["size"] == "waist" and shot["camera"] == "slide"
     assert "from" not in main and "to" not in main and "path" not in main
     assert not isinstance(main.get("at"), list)
@@ -243,7 +247,8 @@ def test_safe_shot_without_stride_moves_no_whole_figure():
 
 def test_safe_clock_shot_without_stride_moves_no_whole_figure():
     shot = PP._safe_clock_shot({"lines": [0], "t0": 0.0, "t1": 2.0}, [dict(RUN_ROW, n=1)], [(0.0, 2.0)], [FIG, PLACE], act=True)
-    mains = [L for L in shot["layers"] if any(k in L for k in ("alive", "poses"))]
+    views = shot.get("cuts") or [shot]      # RULES 25: the safe shot is views of at most 1.8 s, never one long camera move
+    mains = [L for v in views for L in v["layers"] if any(k in L for k in ("alive", "poses"))]
     assert mains and all(L.get("size") == "waist" for L in mains if "alive" in L), shot
     assert shot["camera"] == "slide"
     assert not any(L.get("travel") for L in mains)
@@ -268,4 +273,4 @@ def test_old_plans_byte_for_byte(setting):
     shot2 = {"n": 1, "secs": 3, "camera": "push", "words": "ana", "light": True, "hits": [],
              "layers": [{"place": "yard_as"}, {"alive": "ana_stand", "size": "whole", "at": "centre"}]}
     got2 = hashlib.sha256(json.dumps(PP.plan(shot2, files), sort_keys=True).encode()).hexdigest()
-    assert got2 == "4f3dea3153dcd3a6ec05a895e8a0665817917fc2e54ad4d5fa235c345a722309"
+    assert got2 == "04f5fbfc5b5a0ade6710b05c25c52a78ff72db2a0caa11ecc9b9316b35e81056"      # 29 Dec 2026: the light of a shot is soft (k .12, no white column over a face)

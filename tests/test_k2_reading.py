@@ -138,7 +138,7 @@ def test_e_count_faults_go_once_to_the_writer_with_their_lines_and_a_better_repl
     w = Counts(lambda l: dict(l, new=True)); got = CW.run(IDEA, "E1", ask=w, spent=lambda ep: 0.0, work=str(tmp_path))
     assert steps(w).count("laws") == 1 and faults(got["lines"]) == []
     system, prompt = w.asked[0]; told = prompt.split("WHAT THEY BREAK\n", 1)[1]
-    assert "line 42 (at " in told and "no new line for" in told and CW.LINE_FORM in system
+    assert "line 42 (at " in told and "no new line for" in told and CW.LINE_FORM.replace(', "click", "more"', "") in system
 
 
 def test_e_a_reply_with_no_fewer_faults_is_not_taken_and_the_paper_is_not_ready(tmp_path):
@@ -151,7 +151,7 @@ def test_e_a_reply_with_no_fewer_faults_is_not_taken_and_the_paper_is_not_ready(
 def test_f_one_text_for_the_form_of_a_line_and_its_limits_in_every_prompt_that_asks_for_lines():
     words = CW.WORDS_ASK.format(act=1, scenes="1 to 4", n=600, s0=1, s1=2)
     for p in (words, CW.WEAK_ASK, CW.BORED, CW.LAWS_ASK, CW.POINTS_ASK): assert CW.LINE_FORM in p and "same form" not in p
-    for limit in (f"at most {CW.LINE_MOST} words", f"at most {CW.SEEN_MOST} words", "1-6", "0 to 1.5", '"place"', '"say"'): assert limit in CW.LINE_FORM, limit
+    for limit in ("plain and clear", f"at most {CW.SEEN_MOST} words", "1-6", "0 to 1.5", '"place"', '"say"'): assert limit in CW.LINE_FORM, limit
     assert all(f'"{m}"' in CW.LINE_FORM for m in FL.MARKS)
 
 
