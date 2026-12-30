@@ -5,7 +5,7 @@
 from __future__ import annotations
 import contextlib, datetime as dt, hashlib, json, re
 from whatifs.core import S, log, now_utc, parse_iso, safe_rows, scrub
-from whatifs import comicidea as CI, worlds as W
+from whatifs import comicidea as CI, direction as DIR, worlds as W
 
 KIND, ROW = "topickinds", "TK"      # the one row on tab Stories
 LONG_MIN_S, LONG_MAX_S = 240, 45 * 60
@@ -195,12 +195,12 @@ def _prompt(state, channels):
 
 
 def _fitted(state, channels, month, most):
-    """The prompt of one half, priced at `most` rupees or under: where the channels are too many, some are left out, others each month."""
+    """The prompt of one half, priced at `most` rupees or under: where the channels are too many, some are left out, others each month. Priced with the one direction the purse sends along (RULES 55): without it both halves were a little over the month's money and nothing was ever read."""
     from whatifs import comicwrite as CW
     keep = sorted(channels, key=lambda c: hashlib.sha1(f"{month}|{c[0]}".encode()).hexdigest())
     while keep:
         prompt = _prompt(state, keep)
-        if CW.price(CI.WISH_ROLE, (CW._in(_system(), prompt), TOKENS)) <= most: return prompt
+        if CW.price(CI.WISH_ROLE, (CW._in(DIR.head(_system()), prompt), TOKENS)) <= most: return prompt
         keep.pop()
     return ""
 
@@ -294,9 +294,10 @@ def _advance_worlds(state, said, candidates, month, now):
     """The worlds' standings beside the kinds', with the same two-months rule; a new world named at the top two months in a row is promoted (its card is filled in monthly). Returns the promoted names."""
     in_a_row = state.get("month") == f"{now.replace(day=1) - dt.timedelta(days=1):%Y-%m}"
     standings = _world_standings(state)
+    before = state.get("world_said") or {}
     if in_a_row:
         for k, v in said.items():
-            if k in W.names() or k in candidates or k in (state.get("world_cards") or {}):
+            if before.get(k) == v and (k in W.names() or k in candidates or k in (state.get("world_cards") or {})):
                 standings[k] = v
     promoted = sorted(k for k in candidates if in_a_row and k in (state.get("world_new") or {}))
     state.update(world_standings=standings, world_said=said,
@@ -371,8 +372,8 @@ def monthly(read, now=None, ask=None, spent=None):
     except Exception as e: best, worst = [], []; log(f"topic kinds: our own films were not read ({scrub(e)[:100]})", "WARN")
     ours = ""
     if best: ours = _closed(state) + "\n\nOUR BEST:\n" + "\n".join(f"- {t}" for t in best) + "\n\nOUR WEAKEST:\n" + "\n".join(f"- {t}" for t in worst)
-    reserve = CW.price(CI.IDEA_ROLE, (CW._in(WORLDCARD_SYSTEM, "The new world's words: a new world\n\nA card of ours, for its shape:\n" + W.card_text("free")), 400)) if W.on() else 0.0      # room kept for the one small card call a promoted world may need, inside the same month's money
-    each = (MONTH_INR - (CW.price(CI.WISH_ROLE, (CW._in(OURS_SYSTEM, ours), TOKENS)) if ours else 0.0) - reserve) / 2
+    reserve = CW.price(CI.IDEA_ROLE, (CW._in(DIR.head(WORLDCARD_SYSTEM), "The new world's words: a new world\n\nA card of ours, for its shape:\n" + W.card_text("free")), 400)) if W.on() else 0.0      # room kept for the one small card call a promoted world may need, inside the same month's money
+    each = (MONTH_INR - (CW.price(CI.WISH_ROLE, (CW._in(DIR.head(OURS_SYSTEM), ours), TOKENS)) if ours else 0.0) - reserve) / 2
     prompts = {h: _fitted(state, halves[h], month, each) for h in "AB"}
     if not all(prompts.values()): log("topic kinds: no reading - the month's money does not hold two calls; the last standings stay"); return None
     purse = CI.Purse(ask or CW._door, f"TK-{month}", spent, stop=MONTH_INR)
@@ -381,7 +382,7 @@ def monthly(read, now=None, ask=None, spent=None):
     try:
         with _think_little():
             for h in "AB":      # never both halves in one call
-                purse.keep = CW.price(CI.WISH_ROLE, (CW._in(_system(), prompts["B"]), TOKENS)) if h == "A" else 0.0      # half A is bought only with room for half B
+                purse.keep = CW.price(CI.WISH_ROLE, (CW._in(DIR.head(_system()), prompts["B"]), TOKENS)) if h == "A" else 0.0      # half A is bought only with room for half B
                 got.append(_answer(CW._json(purse(CI.WISH_ROLE, prompts[h], system=_system(), max_tokens=TOKENS, step="topics")), state, titles))
     except Exception as e:
         paid = bool(got) or isinstance(e, ValueError)      # an answer came: it is not bought a second time this month

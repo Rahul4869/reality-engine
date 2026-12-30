@@ -16,7 +16,7 @@ def _row(rid, kind, days, default="", buttons=(("Do it", "GO"), ("Leave it", "NO
 def screens(setting): setting("TWO_SCREENS_ON", "TRUE"); setting("PAUSED", "FALSE"); setting("CARDS_OLD_CLOSED", AGO(40))
 
 HOLDS = ("contract_hold", "special_review", "look_hold", "floor_hold", "hd_blocked", "door_private")      # org_lever carries its own clock (ORG_ASK_EXPIRES_H)
-@pytest.mark.parametrize("kind, ends", [(k, "") for k in HOLDS] + [("repair_waiting", ""), ("wa_currency", ""), ("judge_small", AGO(-14)), ("sheet_full", AGO(-12))])
+@pytest.mark.parametrize("kind, ends", [(k, "") for k in HOLDS] + [("repair_waiting", ""), ("wa_currency", ""), ("judge_small", AGO(-14)), ("sheet_full", AGO(-12))], ids=lambda v: v if v in HOLDS or not v.startswith("20") else "dated")      # no clock in a name: two processes must list the same tests
 def test_a_question_of_sixteen_days_goes_by_its_own_default_and_leaves_every_screen(kind, ends, capsys):
     _row("OLD", kind, 16, "it stays as it is", ends=ends); _row("NEW", kind, 14, "it stays as it is", ends=ends); assert "OLD" not in SHOWN() and NT.stale(ROWS()["OLD"]) and not NT.stale(ROWS()["NEW"])
     NT.expire_defaults(); r = ROWS(); assert r["OLD"]["status"] == NT.LAPSED and r["OLD"]["answer"] == ("closed after 15 days with nothing done" if kind in NT.DEFAULTS else "closed after 15 days: it stays as it is") and r["NEW"]["status"] == "OPEN", r["OLD"]      # judge_small (27 Dec 2026) carries a silence handler now, so a card already 16 days old lapses with nothing done, as special_ready does below

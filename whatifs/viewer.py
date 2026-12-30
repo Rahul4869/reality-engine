@@ -4,12 +4,13 @@ import base64, collections, copy, math, re, subprocess
 import numpy as np
 
 from whatifs.core import S, iso, log, scrub, store
+from whatifs import direction as DIR
 
-QUESTION = ("You are tired, it is midnight, your thumb is on the screen. For each stretch: would you stay? "
+QUESTION = ("You clicked this film because of its title and have seen the biggest hits of its kind; a hundred others wait one tap away. For each stretch: would you stay? "
             "Name every stretch where you would swipe: from second, to second, and why in five words: dark, empty, "
             "same picture too long, nothing happens, cannot read it, face missing, ugly, confusing. Do not be kind. "
             "Name also the three strongest seconds.")
-SYSTEM = "You judge the pictures of a film as a tired viewer at midnight would. Answer with JSON only, naming only what you see."
+SYSTEM = "You judge the pictures of a film as a viewer would who has seen the biggest hits of this kind. Answer with JSON only, naming only what you see."
 WHYS = ("dark", "empty", "same picture too long", "nothing happens", "cannot read it", "face missing", "ugly", "confusing")
 MEND_WHYS = frozenset(("dark", "empty", "cannot read it", "face missing"))
 TELLS_WHYS = frozenset(("nothing happens", "confusing", "same picture too long"))      # TELLS (27 Dec 2026): these go back to the rows writer to tell something, never to a line of text for the drawer
@@ -60,12 +61,15 @@ def inr(seconds, rows=0, only_s=None):
     """L357: the most the viewer's first road can cost, exactly the looks measure() asks: the tired viewer's two halves of the film, each one question with its sheets, and one look of the stranger without words over all strips; only_s = a second round: one look over so many mended seconds."""
     try:
         seconds = max(0.0, float(seconds))
+        head = len(DIR.text())      # V1: the direction at the head of each of the tired viewer's questions
+        if not sheets_on():      # RULES 24: the silent looks hold no money; the one look at the strips is all that is asked
+            return look_inr(math.ceil(rows / STRIPS_PER_SHEET), 1000) if rows and only_s is None else 0.0
         if only_s is not None:
             n = len(shown(math.ceil(max(0.0, float(only_s)) * SAMPLE_FPS))) if only_s > 0 else 0
-            return look_inr(math.ceil(n / PER_SHEET), 1000 + only_s * CHARS_A_SECOND) if n else 0.0
+            return look_inr(math.ceil(n / PER_SHEET), 1000 + head + only_s * CHARS_A_SECOND) if n else 0.0
         all_ = shown(math.ceil(seconds * SAMPLE_FPS))
         first = sum(1 for i in all_ if i / SAMPLE_FPS < seconds / 2)
-        most = sum(look_inr(math.ceil(n / PER_SHEET), 1000 + seconds / 2 * CHARS_A_SECOND) for n in (first, len(all_) - first) if n)
+        most = sum(look_inr(math.ceil(n / PER_SHEET), 1000 + head + seconds / 2 * CHARS_A_SECOND) for n in (first, len(all_) - first) if n)
         if rows: most += look_inr(math.ceil(rows / STRIPS_PER_SHEET), 1000)
         return most
     except Exception: return 0.0
@@ -88,9 +92,10 @@ def _asker(more=None):
     from whatifs import models as M
     def ask(system, prompt, images, episode):
         think = M.THINK_ROOM_BY_EFFORT["low"]
-        a = M.ask_vision(system, prompt, images, episode=episode, roles=M.VISION_ROLES[:1], think=think)
-        if a is None and more and M.VISION_ROLES[1:2] and more(look_inr(len(images), len(system) + len(prompt), M.VISION_ROLES[1])):
-            a = M.ask_vision(system, prompt, images, episode=episode, roles=M.VISION_ROLES[1:2], think=think)
+        with M.cost_as("viewer"):
+            a = M.ask_vision(system, prompt, images, episode=episode, roles=M.VISION_ROLES[:1], think=think)
+            if a is None and more and M.VISION_ROLES[1:2] and more(look_inr(len(images), len(system) + len(prompt), M.VISION_ROLES[1])):
+                a = M.ask_vision(system, prompt, images, episode=episode, roles=M.VISION_ROLES[1:2], think=think)
         return a
     return ask
 
@@ -377,6 +382,11 @@ def words_between(clock, a, b):
     return " ".join(str(w.get("w") or "") for w in (clock or {}).get("words") or [] if float(w.get("t1") or 0) > a and float(w.get("t0") or 0) < b)
 
 
+def sheets_on():
+    """Is the tired viewer asked sheet by sheet (cell REPEAT_JUDGES_ON)?"""
+    return S("REPEAT_JUDGES_ON", bool)
+
+
 def ask_sheets(thumbs, secs, texts, ep, ask=None):
     """The viewer's answer over one stretch of the film in ONE question (L357): its sheets together, each picture numbered with its second, the words spoken there. `ask(system, prompt, images, episode)` may stand in (a test's fake)."""
     ask = ask or _asker()
@@ -388,7 +398,7 @@ def ask_sheets(thumbs, secs, texts, ep, ask=None):
               f"\"strongest\": [<second>, <second>, <second>]}}\n"
               f"PICTURES: {len(thumbs)} pictures on {len(images)} sheets in order, each numbered with its second ({secs[0]:g} to {secs[-1]:g} seconds).\n"
               f"WORDS SPOKEN THERE: {text or '(no words)'}")
-    try: got = said_of(ask(SYSTEM, prompt, images, ep))
+    try: got = said_of(ask(DIR.head(SYSTEM), prompt, images, ep))
     except Exception as x:
         log(f"viewer: the sheets were not looked at ({scrub(x)[:120]})", "WARN", ep); return {"swipe": [], "strongest": []}
     return {"swipe": got["swipe"], "strongest": got["strongest"][:3]}
@@ -424,7 +434,7 @@ def strips_of(answer, given):
     given = list(given or [])
     if isinstance(answer, list) and len(answer) == 1: answer = answer[0]
     told, nothing, saw = {}, set(), {}
-    if not isinstance(answer, dict): return {"told": told, "nothing": list(given), "saw": saw}
+    if not isinstance(answer, dict): return {"told": None, "nothing": [], "saw": saw}      # an answer nobody can read is no answer (K35)
     for r in answer.get("nothing") or []:
         try: nothing.add(int(r))
         except (TypeError, ValueError): pass
@@ -471,7 +481,7 @@ def ask_strips(strips, ep, ask=None):
     try: return strips_of(ask(STRIP_SYSTEM, prompt, images, ep), given)
     except Exception as x:
         log(f"viewer: the strips were not looked at ({scrub(x)[:120]})", "WARN", ep)
-        return {"told": {}, "nothing": [], "saw": {}}
+        return {"told": None, "nothing": [], "saw": {}}      # not looked at is not "tells nothing": else no Short could be cut from the film (checker K35)
 
 
 def measure(path, script, clock, ep, ask=None, only=None, more=None):
@@ -501,12 +511,13 @@ def measure(path, script, clock, ep, ask=None, only=None, more=None):
     strips = [(i, [thumb_at(a), thumb_at((a + b) / 2), thumb_at(b - 1.0 / SAMPLE_FPS)])
               for a, b, i in intervals if b - a > 1.2 and thumbs and only is None]
     got_strips = ask_strips(strips, ep, ask=ask) if strips else {"told": {}, "nothing": [], "saw": {}}
+    if only is None: got_strips["unasked"] = sorted(i for a, b, i in intervals if b - a <= 1.2)      # too short to be asked about: it speaks neither for nor against a Short
     see = shown(len(thumbs))
     if only is not None: see = [i for i in see if row_at(secs[i]) in only]
     total = len(thumbs) / SAMPLE_FPS
     halves = [see] if only is not None else [[i for i in see if secs[i] < total / 2], [i for i in see if secs[i] >= total / 2]]
     answers = []
-    for part in halves:
+    for part in halves if sheets_on() else ():      # V1: the tired viewer repeats the one viewer of the finished film and is silent
         if not part: continue
         ends = [secs[j] for j in part[1:]] + [secs[part[-1]] + 1.0]
         texts = [words_between(clock, secs[i], min(e, secs[i] + 1.0)) for i, e in zip(part, ends)]

@@ -186,7 +186,8 @@ def test_the_long_writers_instructions_hold_each_law():
         for w in words: assert w in t[f"L{n}"], (n, w)
     assert len(t["L10"]) <= 900 and "THE FILM'S TEN LAWS" in law
     arc = law.split("THE ARC AND THE ENDS", 1)[1]; assert "32. TENSION." in arc
-    for step in (CW.SPINE, CW.MEND, CW.WORDS_ASK, CW.WEAK_ASK, CW.BORED, CW.LAWS_ASK): assert all(l in CW._system(step) for l in t.values())
+    now = numbered(CW.law())
+    for step in (CW.SPINE, CW.MEND, CW.WORDS_ASK, CW.WEAK_ASK, CW.BORED, CW.LAWS_ASK): assert all(l in CW._system(step) for l in now.values())
 
 
 def test_the_short_writers_text_holds_each_law():

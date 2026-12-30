@@ -138,3 +138,5 @@ def test_the_second_try_hears_every_fault_and_no_fault_quotes_the_story():
         def call(self, guarded, step, system, prompt, role): asked.append(prompt); return json.dumps(d)
     with pytest.raises(CW.Held) as e: CW.ask_read(Purse(), None, "spine", "S", "P", lambda x: CW.read_spine(x, strict=True))
     assert len(asked) == 2 and all(f in asked[1] for f in F) and len(str(e.value)) < 300
+    asked.clear(); out = CW.ask_read(Purse(), None, "spine", "S", "P", lambda x: CW.read_spine(x, strict=True, counted=False))
+    assert len(asked) == 1 and out["count_notes"] == F      # RULES 41: the spine step's own road: the plot is not bought anew, its one mend hears every count

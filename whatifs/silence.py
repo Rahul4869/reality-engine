@@ -10,7 +10,7 @@ STOPS = {      # what stopped the job that makes the Shorts (shorts2.run's own w
     "record": ("the Google Sheet could not be written, so no Short is started", "Check that your Google Sheet opens and is not full. Else " + MEND[:1].lower() + MEND[1:]),
     "time": ("the job that makes a Short runs out of time before it is finished", MEND),
     "no topic": ("there is no what-if topic left that may be used for a Short", "Send one what-if question of your own from your dashboard; new ones are looked for by themselves too."),
-    "voice": ("the last Short waits for its voice: the voice could not speak", "Check that your ElevenLabs plan is paid and has credits left.")}
+    "voice": ("the last Short waits for its voice: the voice could not speak", "Check on your dashboard's Money tab that fal and Google have money left: the voice is bought there.")}
 QUIET_STOPS = ("not due", "paused")                 # no stop at all: nothing is written
 NO_FILM = "NO FILM: "                               # row 4 (24 Dec 2026): how the record of a job begins that made no film though one was due: no fault of the code, tools/repair.py buys nothing for it and tells him nothing
 BUSY = "another job holds"                          # storyrun: the last of the month's money is held by a job that runs
@@ -182,7 +182,7 @@ def reason(now=None, start=None):
         due, why = SH2.cadence(now)
         if not due and why: return f"the plan itself waits: {why}"[:300].replace("_", " "), ITSELF
     except Exception as x: log(f"the cadence could not be read for the silence card: {scrub(x)[:120]}", "WARN")
-    return "no single cause was found: every door is open and no try is on record", MEND
+    return "no blocker is on record: every door is open and no try is written down", MEND
 
 
 def _next(now, start):
@@ -239,7 +239,7 @@ def long_reason(now):
         if films and not str(films[-1].get("status") or "").upper().startswith("POSTED"): return f"the last one made is not public (its state: {str(films[-1].get('status') or 'unknown').replace('_', ' ')[:120]})"
         if not any('"state":"waiting"' in str(r.get("json") or "").replace(" ", "") for r in STY.rows("comicidea")): return "no idea for a long film waits"
     except Exception as x: log(f"why no long film went out could not be read: {scrub(x)[:120]}", "WARN")
-    return "no single cause was found"
+    return "no blocker is on record"
 
 
 def long_tick(now, quiet=False):

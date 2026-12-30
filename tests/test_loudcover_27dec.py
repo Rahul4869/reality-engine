@@ -86,8 +86,8 @@ def loud_image(path, mode="good"):
         Image.new("RGB", (720, 1280), LOUD_BG).save(path); return path
     im = Image.new("RGB", (1280, 720), LOUD_BG)
     dr = ImageDraw.Draw(im)
-    dr.ellipse((60, 60, 520, 520), fill=(234, 150, 91))
-    dr.ellipse((700, 200, 900, 400), fill=(255, 210, 63))
+    dr.ellipse((440, 250, 700, 470), fill=(234, 150, 91))
+    dr.ellipse((700, 280, 840, 450), fill=(255, 210, 63))
     if mode == "busy":
         for x in range(960, 1280, 16):
             for y in range(540, 720, 16):

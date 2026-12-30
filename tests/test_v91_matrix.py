@@ -3,7 +3,7 @@ feature (only that feature switches off, the episode goes on), and the UPGRADE t
 import json, os, tempfile
 import numpy as np
 import pytest
-from whatifs import core, v91 as V91, manage as MG
+from whatifs import cellmoves as CM, core, v91 as V91, manage as MG
 
 HERE = os.path.dirname(__file__)
 V91_FLAGS = ["ATMOSPHERE_ON", "ATMOS_GODRAYS_ON", "ATMOS_PARTICLES_ON", "ATMOS_FOG_ON", "ATMOS_SHIMMER_ON", "ATMOS_LENS_ON", "ATMOS_BREATH_ON", "ATMOS_PULSE_ON",
@@ -104,6 +104,7 @@ def test_upgrade_from_v9_sheet_is_additive_and_idempotent(tmp_path):
     for k, o, n in tuple(MG.V931_FLIPS) + tuple(MG.V101_FLIPS) + tuple(MG.V102_FLIPS) + (MG.V11_KEEP_FLIP,) + tuple(MG.V111_FLIPS) + tuple(MG.V12_FLIPS) + tuple(MG.V12V1_FLIPS) + tuple(MG.V12V2C_FLIPS) + tuple(MG.V12V2DB_FLIPS) + (("BUDGET_FLOOR_INR", "4000", "5000"), ("BUDGET_CEILING_INR", "4000", "5000"), ("USD_INR", "99", MG.USDINR_NEW)):   # v11: + Drive archive 2 -> 12; JOB 34 END: + E4's one-time move of USD_INR (99 -> 117, manage.usdinr_upgrade), a documented flip like the others
         olds.setdefault(k, set()).add(o)                       # v10.2: chained flips (v2.1 -> v2.5 -> v3) are all documented defaults
     for k, was in MG.NICHE_FLIPS: olds.setdefault(k, set()).update(was)      # 26 Dec 2026: the long story niche
+    for k, was in CM.OLD_STANDARDS.items(): olds.setdefault(k, set()).update(was)      # 29 Dec 2026, the switch-on (manage.standards_move): an older standard of ours gets today's
     flips = {k: (sorted(v)[0], None) for k, v in olds.items()}      # v9.3/v9.3.1/v9.4a/v10: documented one-time flips (4000 -> 4700 -> 5000)
     assert all(vals[k] == v for k, v in vals9.items() if not (k in olds and v in olds[k]))      # every other existing value untouched
     assert all(vals[k] != v for k, v in vals9.items() if k in olds and v in olds[k] and k not in ("BUDGET_FLOOR_INR",))  # a cell still at an old default got a new one

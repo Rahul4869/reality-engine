@@ -246,9 +246,118 @@ def pieces():
         with open(os.path.join(PIECES, "list.json"), encoding="utf-8") as f: return json.load(f)["pieces"]
     except FileNotFoundError: return []
 
+MUSIC_KIND = "music_played"      # row kind on tab Stories: remembers which piece each film played per mood so consecutive films do not repeat
+
+def _music_store():
+    """The store (tab Stories) when reachable, else None (behave as before)."""
+    try:
+        from whatifs import core
+        return core.store()
+    except Exception:
+        return None
+
+def _music_history(mood, own=""):
+    """({film_name: its first piece}, [piece_names oldest->newest, without those of film `own`: drawn again it ranks them as the first time]) for this mood from tab Stories; ({}, []) when there is no store."""
+    st = _music_store()
+    if st is None:
+        return {}, []
+    try:
+        rows = [r for r in st.rows("Stories") if str(r.get("kind") or "") == MUSIC_KIND]
+    except Exception:
+        return {}, []
+    by_film, recent = {}, []
+    for r in rows:
+        if str(r.get("well") or "") != mood:
+            continue
+        pname, mark = str(r.get("note") or "").strip(), len(recent)
+        fid = ""
+        try:
+            d = json.loads(r.get("json") or "{}")
+            if isinstance(d, dict):
+                fid = str(d.get("name") or "")
+                pname = pname or str(d.get("piece") or "").strip()
+                parts = d.get("pieces")
+                if isinstance(parts, list) and parts:
+                    recent.extend(str(p) for p in parts if p)
+                elif pname:
+                    recent.append(pname)
+            elif pname:
+                recent.append(pname)
+        except (TypeError, ValueError):
+            if pname:
+                recent.append(pname)
+        if not fid:
+            rid = str(r.get("id") or "")
+            fid = rid.split("|", 1)[0] if "|" in rid else rid
+        if fid and pname and fid not in by_film:
+            by_film[fid] = pname
+        if own and fid == own:
+            del recent[mark:]
+    return by_film, recent
+
+GREAT = ("epic_endgame_choir", "epic_boss_battle")      # RULES 39: the two pieces the biggest deed of a film may take, the best first
+
+def deed_piece(name, readable=lambda x: True):
+    """RULES 39: the great piece (its row of the list) for the biggest deed of film `name`: the one it had before, else the one this
+    channel heard less lately; None = neither is on the shelf."""
+    shelf = {x.get("name"): x for x in pieces() if x.get("name") in GREAT and readable(x)}
+    if not shelf:
+        return None
+    fid = str(name or "").strip()
+    st = _music_store()
+    try:
+        mine = next((str(r.get("note")) for r in st.rows("Stories") if str(r.get("kind") or "") == MUSIC_KIND and str(r.get("id") or "").startswith(f"{fid}|deed|")), "") if st and fid else ""
+    except Exception:
+        mine = ""
+    if mine in shelf:
+        return shelf[mine]
+    last_at = {p: i for i, p in enumerate(_music_history("EPIC", fid)[1])}
+    return shelf[min((n for n in GREAT if n in shelf), key=lambda n: last_at.get(n, -1))]
+
+def remember(name, mood, piece_name, deed=False):
+    """Record in tab Stories that film `name` played `piece_name` for `mood` (deed: as its biggest deed's piece), once a piece. The first one stays the film's own (old film redrawn)."""
+    fid, pname = str(name or "").strip(), str(piece_name or "").strip()
+    if not fid or not pname or pname == "tune":
+        return
+    st = _music_store()
+    if st is None:
+        return
+    try:
+        from whatifs.core import iso
+        rid = f"{fid}|deed|{pname}" if deed else f"{fid}|{mood}|{pname}"
+        rows = st.rows("Stories")
+        existing = next((r for r in rows if str(r.get("kind") or "") == MUSIC_KIND and str(r.get("id") or "") == rid), None)
+        if existing is not None:
+            return
+        st.append("Stories", [{
+            "ts": iso(),
+            "kind": MUSIC_KIND,
+            "id": rid,
+            "well": mood,
+            "note": pname,
+            "json": json.dumps({"name": fid, "mood": mood, "piece": pname}, separators=(",", ":")),
+        }])
+    except Exception:
+        return
+
 def _choices(mood, name, story=""):
-    mine = [x for x in pieces() if mood in x["moods"]]; k = int(_rng(name, mood, "piece").integers(len(mine))) if mine else 0
-    return sorted(mine[k:] + mine[:k], key=lambda x: story not in x.get("stories", ()))
+    mine = [x for x in pieces() if mood in x["moods"]]
+    if not mine:
+        return []
+    k = int(_rng(name, mood, "piece").integers(len(mine)))
+    order = mine[k:] + mine[:k]
+    by_film, recent = _music_history(mood, str(name or "").strip())
+    kept = by_film.get(str(name or "").strip()) if name else None
+    if not recent and not kept:
+        return sorted(order, key=lambda x: story not in x.get("stories", ()))
+    last_at = {p: i for i, p in enumerate(recent)}
+    def _rank(x):
+        pn = x.get("name")
+        is_kept = 0 if (kept and pn == kept) else 1
+        is_story = 0 if (story and story in x.get("stories", ())) else 1
+        return (is_kept, is_story, last_at.get(pn, -1))
+    return sorted(order, key=_rank)
+
 def choice(mood, name, story=""):
     """The piece piece() plays, as the list tells of it (maker, from, licence); None = made by code."""
     return next(iter(_choices(mood, name, story)), None)
@@ -259,7 +368,9 @@ def piece(mood, n, name, story=""):
     for x in _choices(mood, name, story):
         try: y, r = sf.read(os.path.join(PIECES, x["file"]), dtype="float64", frames=n)
         except Exception as e: from whatifs.core import log, scrub; log(f"the piece of music {x['name']} could not be read ({scrub(e)[:80]})", "WARN"); continue
-        if r == _SR and len(y) >= n: return y if y.ndim == 1 else y.mean(1)
+        if r == _SR and len(y) >= n:
+            remember(name, mood, x["name"])
+            return y if y.ndim == 1 else y.mean(1)
     return None
 
 def tune(mood, n, rng):
