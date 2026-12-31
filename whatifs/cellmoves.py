@@ -25,6 +25,7 @@ OLD_STANDARDS = {
     "IG_TRIAL_REELS_ON": ("TRUE",),
     "JURY_COMMENT_ON": ("TRUE",),
     "MAKER_LINE_ON": ("TRUE",),
+    "PAINTED_ON": ("FALSE",),      # K51 (31 Dec 2026): a painted film is what the channel makes
     "MODEL_AUTO_UPGRADE_ON": ("TRUE",),
     "PAINT_SHEETS_MAX": ("14",),      # 30 Dec 2026: a flowing film (flowplan) has a painting for every scene of four seconds
     "PUBLIC_GAP_H": ("4",),

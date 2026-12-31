@@ -26,7 +26,7 @@ def stop_usd():
     """The month's stop. FREE_MOTION_PAID_ON (off as it ships; it needs a spend limit above 0 at Modal, which only the owner sets): past the free credit the machines are paid for, as far as this month's budget goes."""
     if not S("FREE_MOTION_PAID_ON", bool): return free_usd()
     from whatifs import governor as G
-    return min(most_usd(), max(free_usd(), used_usd()) + max(0.0, G.production_room_inr()) / S("USD_INR", float))
+    return min(most_usd(), max(free_usd(), booked_usd()) + max(0.0, G.production_room_inr()) / S("USD_INR", float))      # open rows are a reservation: they count in used_usd, never here
 
 def most_usd():
     """The most dollars of the machine's use in a month, free and paid together: what Modal lets the account use (limit_usd), never under the free credit."""
@@ -48,6 +48,10 @@ def _rows():
     except Exception: store().ensure_tabs(); return store().rows(TAB)
 
 def used_usd(rows=None): return sum(_n(r.get("usd"), CM.USD_RUN_MOST) for r in (_rows() if rows is None else rows) if str(r.get("month")) == month())
+
+def booked_usd(but=""):
+    """The month's dollars that are in the books: an open row is only a reservation, its paid part is booked when it is shut."""
+    return used_usd([r for r in _rows() if r.get("state") != "open" and str(r.get("run")) != but])
 
 def spent_usd(ep, rows=None): return sum(_n(r.get("usd"), CM.TAKES_USD_MOST) for r in (_rows() if rows is None else rows) if str(r.get("ep")) == str(ep))      # of every month
 
@@ -511,7 +515,7 @@ class Film:
     def _shut(self, run, usd, used):
         """The open row set to what the ask has cost; one that cannot be set stays at its most."""
         try:
-            _money(used_usd([r for r in _rows() if str(r.get("run")) != run]), usd, self.ep)
+            _money(booked_usd(run), usd, self.ep)
             if store().update(TAB, "run", run, {"state": "closed", "used": used, "usd": round(usd, 4), "closed": iso()}): return
         except Exception: pass
         log("film: the ask's row was not closed; it stays at its most", "WARN", self.ep)
@@ -598,7 +602,7 @@ def _money(was, usd, ep):
 
 def book(ep, usd, asked=0, used=0):
     """An ask's dollars on the tab, one closed row: so that the month's count and the next film know of them. (A job that comes after the maker's may book what the maker told, when no row of it came home.)"""
-    _money(used_usd(), usd, ep)
+    _money(booked_usd(), usd, ep)
     store().append(TAB, [{"run": f"{ep} film {iso()} {os.urandom(2).hex()}", "month": month(), "ts": iso(), "ep": ep, "state": "closed", "asked": asked, "used": used, "usd_most": round(usd, 4), "usd": round(usd, 4), "freed_inr": 0, "why": "", "closed": iso()}])
 
 # ------------------------------------------------------------------ his one line
