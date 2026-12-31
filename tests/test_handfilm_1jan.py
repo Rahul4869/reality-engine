@@ -52,10 +52,21 @@ def test_the_film_stands_everywhere_a_film_of_ours_stands(tmp_path, capsys):
     said = capsys.readouterr().out + json.dumps(core.store().rows("Run_Log")); assert SECRET not in said and "Noon Bell" not in said
 
 
-def test_the_month_counts_it_once_and_no_money_is_written(tmp_path, setting):
-    setting("COMIC_FILMS_MONTH", "7"); setting("STORY_ON", "TRUE"); setting("COMIC_ON", "TRUE"); before = [dict(r) for r in core.store().rows("Cost_Log")]
-    assert CF.begun(PUBLIC) == 0; enter(tmp_path); now = PUBLIC + 2 * H
-    assert CF.begun(now) == 1 and G.long_first() and G.long_videos_this_month(now) == 1 and core.store().rows("Cost_Log") == before
+def test_it_takes_none_of_the_pipelines_places_in_the_month_and_no_money_is_written(tmp_path, setting):
+    """The cell counts every month: raised for this one film it would let a paid film too many begin in every later month, with nobody there to set it back."""
+    from whatifs import publicdoor as DOOR
+    setting("COMIC_FILMS_MONTH", "6"); setting("STORY_ON", "TRUE"); setting("COMIC_ON", "TRUE"); before = [dict(r) for r in core.store().rows("Cost_Log")]; room = lambda t: (G.comic_month() - CF.begun(t), G.max_long_videos() - G.long_videos_this_month(t))
+    assert room(PUBLIC) == (6, 6); enter(tmp_path); now = PUBLIC + 2 * H
+    assert G.long_first() and room(now) == (6, 6) and core.store().rows("Cost_Log") == before and "1 put up by hand" in G.month_line(now)
+    for n in range(5): older(f"SCown{n}", H, now); SPL._row(CF.PAPER, f"SCown{n}", now, short_id=f"made: SCown{n}", json=SPL._js({"id": f"SCown{n}", "step": "made", "begun": core.iso(now)}))
+    assert room(now) == (1, 1) and DOOR.month_full("setfilm", "SCsixth", now) == ""; older("SCsixth", H, now); assert "6 of 6" in DOOR.month_full("setfilm", "SCseventh", now)      # six of its own, as decided, and never a seventh
+    assert G.month_line(now + 35 * D).count("by hand") == 0
+
+
+def test_a_film_made_by_hand_does_not_make_the_pace_faster(tmp_path):
+    """It never went through a look: three good films of the PIPELINE make the pace of five a week."""
+    enter(tmp_path); own = lambda n: SPL._row(CF.PAPER, f"SCown{n}", PUBLIC + n * D, short_id=f"made: SCown{n}", json=SPL._js({"id": f"SCown{n}", "step": "made", "rounds": 0, "begun": core.iso(PUBLIC + n * D), "closed": core.iso(PUBLIC + n * D)}))
+    own(1); own(2); assert CF.week_most(PUBLIC + 5 * D) == core.S("COMIC_WEEK_FIRST", int) < core.S("COMIC_WEEK_THEN", int); own(3); assert CF.week_most(PUBLIC + 5 * D) == core.S("COMIC_WEEK_THEN", int)
 
 
 def test_it_is_no_film_the_pipeline_paid_or_made(tmp_path, monkeypatch):
@@ -176,7 +187,7 @@ def test_marked_too_late_it_would_count_for_nothing(tmp_path, monkeypatch, setti
 def test_a_job_cut_off_in_the_middle_is_ended_by_the_next(tmp_path, monkeypatch):
     real = CK.note; monkeypatch.setattr(CK, "note", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("cut")))
     with pytest.raises(RuntimeError): enter(tmp_path)
-    assert FID not in LL.films(); monkeypatch.setattr(CK, "note", real); got = enter(tmp_path); assert got["ok"] and not got.get("stood") and FID in LL.films() and CF.begun(PUBLIC + H) == 1
+    assert FID not in LL.films(); monkeypatch.setattr(CK, "note", real); got = enter(tmp_path); assert got["ok"] and not got.get("stood") and FID in LL.films() and [d["id"] for _r, d in CF.papers()] == [FID]
 
 
 def test_its_shorts_are_offered(tmp_path, monkeypatch):

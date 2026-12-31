@@ -393,10 +393,14 @@ def max_long_videos():
     if long_first(): return comic_month()
     return {"runway": S("RUNWAY_MAX_LONG_PER_MONTH", int), "growth": S("GROWTH_MAX_LONG_PER_MONTH", int)}.get(budget_mode(), S("STANDARD_MAX_LONG_PER_MONTH", int))
 
+def by_hand(r):
+    """Is this row of Specials a long film a person made and put up (handfilm)? It cost the pipeline nothing and takes none of its places in the month."""
+    return str(r.get("slate") or "").startswith("hand:")
+
 def long_videos_this_month(now=None):
     mk = (now or now_utc()).strftime("%Y-%m")                                                 # v12 V4: time can be planted (None = today)
     if long_first():      # the comic films made (their count and price are theirs alone: a set's film has SET_FILMS_MONTH): a held or failed one frees its place
-        return sum(1 for r in store().rows("Specials") if r.get("kind") == "setfilm" and r.get("format") == "comic" and str(r.get("ts") or "").startswith(mk) and not str(r.get("status") or "").upper().startswith(("HELD", "FILE_HELD", "FAILED")))
+        return sum(1 for r in store().rows("Specials") if r.get("kind") == "setfilm" and r.get("format") == "comic" and not by_hand(r) and str(r.get("ts") or "").startswith(mk) and not str(r.get("status") or "").upper().startswith(("HELD", "FILE_HELD", "FAILED")))
     return sum(1 for e in store().rows("Episodes") if str(e.get("slot_et", "")).startswith(mk) and str(e.get("status", "")).upper() not in ("KILLED", "FAILED", "SKIPPED", "DROPPED", "HELD_BY_OWNER", "AWAITING_APPROVAL"))      # the join (FACE2 F11, item 547): a dropped film frees its place; T23 (job 26, DF): so do his refusal and an open approval
 
 def credit_cover_inr():
@@ -865,7 +869,8 @@ def month_line(now=None):
     now = now or now_utc()
     left = "what is left cannot be read now" if costs_unread() else f"Rs {max(0.0, remaining_inr()):,.0f} of Rs {cap_inr():,.0f} left for AI and services"
     n, most = films_now(now), long_kept(now); short = f"; fal's prepaid money carries no more, the other {most - n} come back by themselves after a recharge" if n < most else ""
-    return f"Long films this month: {long_videos_this_month(now)} made, {n} still to come{short}; {left}."
+    hand = sum(1 for r in store().rows("Specials") if by_hand(r) and str(r.get("ts") or "").startswith(now.strftime("%Y-%m")))
+    return f"Long films this month: {long_videos_this_month(now)} made{f' and {hand} put up by hand' if hand else ''}, {n} still to come{short}; {left}."
 
 def long_keep_inr(n):
     """What `n` long films still to come keep: their price each, and what their machine costs in rupees."""

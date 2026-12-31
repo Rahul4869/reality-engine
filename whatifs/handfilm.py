@@ -1,7 +1,7 @@
 """A long film a person made and put on YouTube by hand, entered in the pipeline's own memory: it is followed, linked, learned from and goes on in a second part like every other film of ours. See docs/CURRENT/SYSTEM.md."""
 # python -m whatifs.cli handfilm check <record> | enter <record> <YouTube id> | undo <name>
 # <record> = a JSON file OUTSIDE this public repository, or the name under which the desk laid it on tab Stories (tools/paper_rows.py handfilm <name> <file>: the pipeline's Drive key opens only what it made itself).
-# Nothing of the story is ever printed. Money: no row of Cost_Log is written and no cell is moved; the film takes ONE place in its month (comicfilm.begun, governor.long_videos_this_month). Nothing is deleted: undo sets its rows aside.
+# Nothing of the story is ever printed. Money: no row of Cost_Log is written and no cell is moved; the film takes none of the pipeline's places in its month (governor.by_hand, comicfilm.begun). Nothing is deleted: undo sets its rows aside.
 import datetime as dt, json, os, re
 from whatifs.core import WORK, iso, log, now_utc, parse_iso, set_setting, store
 
