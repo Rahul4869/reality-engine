@@ -75,6 +75,7 @@ def _field_maps(L, A, box, t):
 
 
 def smooth(x): x = np.clip(x, 0, 1); return x * x * (3 - 2 * x)
+FOLD_LEAST = .15      # no spot of a bent painting is pressed under so much of its size: under it a viewer sees a smear, under 0 a second edge
 
 def cam_clamp(cx, cy, z, roll, w, h):
     """A camera place inside the picture: no rolled or zoomed frame ever shows beyond its edge."""
@@ -246,8 +247,24 @@ class Layer:
         g["m"] = g["m"].astype(np.float32); return g
 
     def moved(self, t, sl=None):
-        """By how many pixels every point of the painting has moved at second t; sl (two slices) counts only that part of it."""
-        w = self.w; shape = (self.h, w) if sl is None else (sl[0].stop - sl[0].start, sl[1].stop - sl[1].start)
+        """By how many pixels every point of the painting has moved at second t; sl (two slices) counts only that part of it. A bend that would fold the painting over itself or tear it thin is made smaller until it does not (unfolded)."""
+        k = self.unfolded(min(t, self.L.get("freeze", 1e9))); dx, dy = self._bent(t, sl); return (dx, dy) if k >= 1 else (dx * k, dy * k)
+
+    def unfolded(self, t):
+        """The share of this second's bend that keeps every spot of the painting at least FOLD_LEAST of its size: 1 = all of it. Looked at on a coarse net over the whole painting, so that every part of it is held by the same share."""
+        if any(g["f"].get("kind") == "late" for g in self.F): return 1.0      # what trails behind has a memory of its own
+        if getattr(self, "_held_at", (None,))[0] == t: return self._held_at[1]
+        n = max(2, int(self.w / 240)); dx, dy = self._bent(t, (slice(0, self.h, n), slice(0, self.w, n))); k = 1.0
+        if min(dx.shape) >= 3:
+            (xy, xx), (yy, yx) = np.gradient(dx, n), np.gradient(dy, n); tr, det = xx + yy, xx * yy - xy * yx; least = lambda q: float((1 + q * tr + q * q * det).min())
+            if least(1.0) < FOLD_LEAST:
+                lo, hi = 0.0, 1.0
+                for _ in range(12): m = (lo + hi) / 2; lo, hi = (m, hi) if min(least(m), least(m / 2)) >= FOLD_LEAST else (lo, m)
+                k = lo
+        self._held_at = (t, k); return k
+
+    def _bent(self, t, sl=None):
+        w = self.w; shape = (self.h, w) if sl is None else tuple(len(range(*q.indices(n))) for q, n in zip(sl, (self.h, w)))
         dx = np.zeros(shape, np.float32); dy = np.zeros_like(dx); z = self.L.get("freeze", 1e9); t = min(t, z)
         for g0 in self.F:
             g = g0 if sl is None else {k: (v[sl] if isinstance(v, np.ndarray) else v) for k, v in g0.items()}
