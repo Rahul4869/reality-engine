@@ -34,6 +34,14 @@ def test_no_two_films_of_one_world_in_a_row_while_another_is_ready():
     paper("B", listener=6, plan={"world": "moon"}); assert line() == ["B", "A"]
 
 
+def test_mondays_choice_gets_this_order_and_without_it_this_order_stands(monkeypatch):
+    import sys, types, whatifs
+    paper("A", "2026-12-20T00:00:00Z", listener=3); paper("B", "2026-12-21T00:00:00Z", listener=8); monkeypatch.delattr(whatifs, "monday", raising=False)
+    monkeypatch.setitem(sys.modules, "whatifs.monday", None); assert line() == ["B", "A"]      # None = the module is not there
+    got = []; mon = types.ModuleType("whatifs.monday"); mon.order = lambda ps: got.append([p["id"] for p in ps]) or ps[::-1]
+    monkeypatch.setitem(sys.modules, "whatifs.monday", mon); monkeypatch.setattr(whatifs, "monday", mon, raising=False); assert line() == ["A", "B"] and got == [["B", "A"]]
+
+
 # ------------------------------------------------------------------ a changed letter of the law
 def test_the_present_law_is_on_the_list_of_good_ones():
     assert TL.mark() in NP.GOOD_MARKS, "the law of telling changed: add its new mark to nextpaper.GOOD_MARKS and leave the old ones there, or every finished story is written anew"

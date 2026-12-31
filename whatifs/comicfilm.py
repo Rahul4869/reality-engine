@@ -258,7 +258,10 @@ def _open(step):
 def _ready():
     """The papers written ahead that wait for their film, the best first (nextpaper.order, 1 Jan 2027); one a running film or the desk put first goes first."""
     from whatifs import nextpaper as NP
-    return NP.order(papers(), [(r, _js(r)) for r in ST.rows(IDEA)])
+    line = NP.order(papers(), [(r, _js(r)) for r in ST.rows(IDEA)])
+    try: from whatifs import monday as MON
+    except ImportError: return line      # it comes by a branch of its own: until then this order stands
+    return MON.order(line)
 
 # ------------------------------------------------------------------ 1 Jan 2027: THE LINE AHEAD. While one film moves, the next ones get their voice and their directing, by the film's own code (make), booked on their own film
 _LINED = {}      # {film: [the step it has reached, the step it is to reach]} while this job makes a part of a film of the line
