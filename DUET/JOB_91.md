@@ -11,3 +11,7 @@ Rules: DUET/NIGHT_RULES.md. Five small mends in ONE pull request, in this order.
 ALSO REPORT, build nothing: does anything notice several painted films in a row that stay private because too little moves? If not, say in five lines where a stop after two such films would stand.
 
 PROVE. Each mend red before, green after; the whole suite; the steps of checks.yml outside pytest.
+
+ADDED 1 Jan 00:20 IST, two more mends of the same kind (after the five):
+6. A FILM THAT IS PUBLIC COUNTS AS PUBLIC. When a film the pipeline sent private is seen public on YouTube (or one put up by hand is entered by the command of mend 5), its Specials row becomes POSTED with the true public hour from YouTube, once. Today only POSTED rows get Shorts, first comment, day-two rescue and learning, and nothing ever turns a private row into one.
+7. MARKING THE CHANNEL MUST NOT WIPE ITS FIRST FILMS. whatifs/publish.py _moved() sets JUDGE_FROM to the minute of marking and closes all older rows of tab Lifetime. If the newly marked channel already has public uploads, JUDGE_FROM becomes the hour of the oldest of them, and rows whose video belongs to the newly marked channel are not closed.
