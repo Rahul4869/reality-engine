@@ -7,8 +7,9 @@ JOIN_COST, LEAN_COST = 3.0, 60.0      # what a cut costs before "and", "because"
 PICTURE_W = 14      # so many words under one picture at the most: a scene of the film is 3 to 5 s
 OPENS, SHUTS = "\"\u201c", "\"\u201d"
 JOINS = frozenset("and but or so because who whose which where when while until till if though although since then before after like".split())      # a breath is taken before these
-LEANS = frozenset("that as than without into onto over under through across behind between towards toward from with to for at in on by round around".split())      # ... and before these only where there is no better place
+LEANS = frozenset("that as than without into onto over under through across behind between towards toward from with at in on by round around".split())      # ... and before these only where there is no better place
 STICKS = frozenset("a an the my your his her its our their this that these those no every each some any very too so as of to in on at by for from with into onto over under and or but is are was were be been am do does did has have had will would can could may might must shall should not don't didn't can't couldn't won't wouldn't isn't wasn't i'd i'll i've i'm you'd you'll you've you're he'd he'll he's she'd she'll she's it's it'd we'd we'll we've we're they'd they'll they've they're who which when where while if than because until i you he she we they it".split())      # a line never ends on one of these
+ANYBODY = frozenset("anybody anyone somebody someone everybody everyone nobody people those one all man woman".split())      # who is meant is said only behind these
 NUMBERS = frozenset("one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty thirty forty fifty sixty seventy eighty ninety hundred thousand million half quarter dozen first second third".split())
 
 
@@ -51,8 +52,13 @@ def _price(words, i):
     if a.rstrip("')\u2019").endswith((";", ":", "...", "\u2026", "\u2013", "\u2014", "-")) or b[:1] in "\u2013\u2014" or b == "-": return 0.0
     if a.rstrip("')\u2019").endswith(","): return 4.0 if _number(a) and _number(b) else 0.0
     if _bare(a) in STICKS or a.endswith(("'s", "\u2019s")) or _number(a) or (_name(a) and _name(b)): return None
-    if _bare(b) == "and" and _bare(c) in ("me", "him", "us", "them"): return LEAN_COST      # "my sister and me" is one breath
-    return JOIN_COST if _bare(b) in JOINS else LEAN_COST if _bare(b) in LEANS else 2 * LEAN_COST
+    y, z = _bare(b), _bare(c)      # the voice would stumble in "used / to", "six men / and a run-up", "my sister / and me", "anybody / who wants", "ride / a piano": a longer line is better
+    if y in ("to", "of") or y in ("who", "that") and _bare(a) in ANYBODY: return None
+    if y == "and" and z in ("me", "him", "us", "them") or y == "out" and z == "of": return LEAN_COST
+    if y == "and" and z in ("a", "an", "the"): return LEAN_COST * .8
+    if y in ("for", "he's", "she's", "he'd", "she'd", "they'd", "they've", "you've", "you'd"): return 1.25 * LEAN_COST
+    if y == "like": return LEAN_COST / 3
+    return JOIN_COST if y in JOINS else LEAN_COST if y in LEANS else 2 * LEAN_COST
 
 
 def _parts(words):
@@ -91,10 +97,10 @@ def cut(telling, stops=()):
 
 
 LOOK = """STEP: THE PAPER. The story is told, its words are final, and it is cut into the numbered lines below. Send no word of it back: answer by the number of the line, and think only of what is seen, heard and felt. A line with a " before it is spoken by a figure.
-"pictures": the whole film in order. A picture begins at line "n" and stands until the next one begins. Nearly every line has its own; only a line of one to three words ("he said") shares its neighbour's, never over %d words under one. A deed is seen on the line that says it, never before: the line that lands always begins a picture, and the one before it still holds back. "seen": one sentence, at most 30 words: who does what, where, the deed at its height exactly as those words are said; the pictures serve the words: who does it, how many, and "I" and "you" are the same two people from the first picture to the last. The last minute is as rich as the first. "place", "face" (of the one who speaks or acts, never the same out of habit) and "felt" stand on the first picture, after that only where they change. One stretch of 20 to 45 seconds stays in at most two places, opens strong and ends on a turn.
+"pictures": the whole film in order. A picture begins at line "n" and stands until the next one begins. Nearly every line has its own; only a line of one to three words ("he said") shares its neighbour's, never two lines of over %d words together under one. A deed is seen on the line that says it, never before: the line that lands always begins a picture, and the one before it still holds back. "seen": one sentence, at most 30 words: who does what, where, the deed at its height exactly as those words are said; the pictures serve the words: who does it, how many, and "I" and "you" are the same two people from the first picture to the last. For each of the greatest deeds throw away the first picture that comes to you and take the one nobody expects. They are shown as big as their world allows; a dream or a memory is a place he stands in, never a bubble over a head. The last minute is as rich as the first. "place", "face" (of the one who speaks or acts, never the same out of habit) and "felt" stand on the first picture, after that only where they change. One stretch of 20 to 45 seconds stays in at most two places, opens strong and ends on a turn.
 "who": the speaker of EVERY line with a " before it, by the name in "people" of THE SPINE; "hero" for the one it names first.
 "tone": one word for the voice. The narrator was there and lives it again: every third line or so, where his feeling turns, has it: urgent, afraid, stunned, awed, dread, troubled, defiant, amused, delighted, triumphant, sure. A figure's line has what it does to somebody: warns, teases, begs.
-"lands": the greatest deeds, three in each third of the film: the blow, the turn, the thing nobody saw coming; never a repeat of what we know, and the last third holds the greatest; the turn of the whole film is always among them. "n" is the line the deed lands on; it is heard alone after a silence of "hold" seconds, mostly 0.7, before the very greatest 1.5. When the deed begins in the middle of a line, "from" is its first two or three words, copied: the line is cut there ("She counted to ten, and the door was gone": from "and the door").
+"lands": the greatest deeds, three in each third of the film: the blow, the turn, the thing nobody saw coming; never a repeat of what we know, and the last third holds the greatest; the turn of the whole film is always among them. "n" is the line the deed lands on; it is heard alone after a silence of "hold" seconds, mostly 0.7, before the very greatest 1.5. When the deed begins in the middle of a line, "from" is its first two or three words, copied: the line is cut there and the picture you give this line begins there too, the one before it stands until then ("She counted to ten, and the door was gone": from "and the door").
 "hold": the smaller silences, 0.3 to 0.9, twelve to eighteen in the film: after a word that has to sink in, before an answer somebody is afraid of, before the last line.
 The other marks are those of THE LAW above, each by its line; of its marks give only the ones in this JSON, and leave out what is empty. The told words stand: a mark of THE LAW that they do not hold is left out, never forced. A silence of "lands", a "hold" and the hush of a moment are one silence, never added up; a moment's seconds count from the landing; its "cut" is what the picture does in that second. "hurt": somebody is hit or loses something; "decides": here it is settled what was at stake. A run of lines is [first, last].
 Joke kinds: 1 a giant answer to a tiny wish; 2 a flat word after a big build-up; 3 people praise or curse the hero to his face and do not know him; 4 an earlier joke returns, changed; 5 two things he started collide; 6 a silent one does it, only seen.
@@ -194,7 +200,8 @@ def read_look(cut_lines):
             if two:
                 late = {k: l.pop(k) for k in ("hold", "climax", "loss", "answer", "story_end", "pay") if k in l}
                 if isinstance(l.get("moment"), dict) and (not l["moment"].get("word") or FL._word(l["moment"]["word"]) in [FL._word(w) for w in two[1].split()]): late["moment"] = l.pop("moment")
-                out.append(dict(l, say=two[0])); l = dict({k: v for k, v in l.items() if k not in ("tone", "joke", "opening", "click", "find", "plant", "shown", "fact", "source", "moment", "new")}, say=two[1], **late)
+                before = {k: out[-1][k] for k in ("seen", "place", "face", "felt") if k in out[-1]} if out else {}      # the deed is not seen before its own silence: the picture before it still stands
+                out.append(dict(l, say=two[0], **before)); l = dict({k: v for k, v in l.items() if k not in ("tone", "joke", "opening", "click", "find", "plant", "shown", "fact", "source", "moment", "new")}, say=two[1], **late)
             if r:
                 l["strike"] = True
                 if out and not CW._hold(out[-1]): out[-1]["hold"] = r.get("hold") if isinstance(r.get("hold"), (int, float)) and r["hold"] > 0 else 0.7
