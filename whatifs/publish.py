@@ -446,7 +446,8 @@ OF_THE_CHANNEL = ("REACH_JOB_ID", "REACH_LAST_CREATED", "YPP_PROGRESS", "YPP_REV
 
 def _moved(got):
     """24 Dec 2026: the channel `got` is about to be marked. Is it another than the one this Sheet's numbers speak of (YT_CHANNEL_WAS; none written yet: a key of its own, which mark_channel proved to open another channel
-    than the old one)? Then those cells are emptied, every row of tab Lifetime is closed as the old channel's (none is deleted), and our films count from now (JUDGE_FROM). What stood there goes to the log."""
+    than the old one)? Then those cells are emptied, every row of tab Lifetime is closed as the old channel's (none is deleted), and our films count from now (JUDGE_FROM). What stood there goes to the log.
+    Job 91 (7): a newly marked channel that already has public uploads counts from the hour of the oldest of them, and the rows of its own videos stay open."""
     from whatifs import lifetime as LIFE
     from whatifs.core import set_setting
     was = str(S("YT_CHANNEL_WAS") or "").strip()
@@ -454,12 +455,26 @@ def _moved(got):
         now = iso(); st = store(); had = [f"{k} was '{S(k)}'" for k in (*OF_THE_CHANNEL, "JUDGE_FROM")]; n = 0
         set_setting("YT_CHANNEL_MOVED_AT", now)
         if was: set_setting("YT_CHANNEL_REPLACED_AT", now)      # one marked channel for another; not the first marking of our own
+        mine, first = _its_films()      # job 91 (7): marking the channel must not wipe its first films
         for r in st.rows(LIFE.TAB):
+            if str(r.get("yt_id") or "") in mine: continue      # a video of the newly marked channel is ours: its row stays open
             if not str(r.get("verdict") or "").startswith(OLD_CHANNEL): st.update(LIFE.TAB, "yt_id", r["yt_id"], {"closed": r.get("closed") or now, "verdict": f"{OLD_CHANNEL}{r.get('verdict') or ''}"}); n += 1
-        log(f"a new YouTube channel is marked: the cells that spoke of the old one are emptied ({'; '.join(had)}), {n} rows of tab Lifetime are closed as the old channel's, our films count from {now}")
+        start = first if first and first < now else now      # both are UTC hours of one shape
+        log(f"a new YouTube channel is marked: the cells that spoke of the old one are emptied ({'; '.join(had)}), {n} rows of tab Lifetime are closed as the old channel's, our films count from {start}")
         for k in OF_THE_CHANNEL: set_setting(k, "")
-        set_setting("JUDGE_FROM", now)
+        set_setting("JUDGE_FROM", start)
     set_setting("YT_CHANNEL_WAS", got)
+
+def _its_films():
+    """Job 91 (7): ({ids of the newly marked channel's last 50 uploads}, the hour YouTube gives its OLDEST PUBLIC one, or ""). The key opens that channel
+    now (mark_channel proved it); two reads and one videos.list. A read that fails gives (set(), ""): the marking counts from now, as before, and says so."""
+    try:
+        ups = uploads(); seen = yt_look([v for v, _t, _w in ups]) if ups else {}
+    except Exception as e: log(f"the newly marked channel's own uploads were not read ({scrub(e)[:120]}): our films count from now", "WARN"); return set(), ""
+    if seen is None: log("YouTube did not show the newly marked channel's uploads: our films count from now", "WARN"); return set(), ""
+    hours = [t for v, _t, w in ups if (seen.get(v) or {}).get("privacy") == "public" and (t := parse_iso((seen.get(v) or {}).get("published") or w))]
+    import datetime as dt
+    return {str(v) for v, _t, _w in ups if v}, (min(hours).astimezone(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ") if hours else "")
 
 OLD_CHANNEL = "Of the old channel. "
 

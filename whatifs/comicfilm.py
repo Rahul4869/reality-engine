@@ -3822,6 +3822,31 @@ def first_wait(now=None):
         log(f"long film {fid}: nobody opened the first painted film in {h:g} hours, it passed every check, and it goes public at {at}", "INFO", fid)
     return n
 
+def seen_public(now=None):
+    """Job 91 (6): A FILM THAT IS PUBLIC COUNTS AS PUBLIC. A film the pipeline sent private (its row on tab Specials says PRIVATE) that YouTube shows public -
+    a person opened it - becomes POSTED, once, with YouTube's own public hour on its send record and its upload row: from then on it gets what every POSTED
+    film gets (its Shorts, the first comment, day two, learning). One videos.list read for all of them; no answer changes nothing. -> the ids."""
+    from whatifs import publish as PUB
+    now = now or now_utc(); st = store()
+    rows = [r for r in st.rows("Specials") if str(r.get("yt_id") or "").strip() and str(r.get("status") or "").upper().startswith("PRIVATE")]
+    if not rows: return []
+    seen = PUB.yt_look([str(r["yt_id"]).strip() for r in rows])
+    if not seen: return []
+    out = []
+    for r in rows:
+        fid, vid = str(r.get("id") or ""), str(r.get("yt_id")).strip(); got = seen.get(vid) or {}
+        if got.get("privacy") != "public": continue
+        at = parse_iso(got.get("published")) or now; when = iso(min(at, now))
+        rec = _tried(fid)
+        if rec or r.get("kind") == KIND: _try(fid, dict(rec, private=False, first_only=False, at=when), now)
+        p = next((d for _r, d in papers() if d.get("id") == fid), None)
+        if p and p.get("private"): p["private"] = False; _keep(p)
+        for u in st.rows(PUB.LEDGER):
+            if str(u.get("yt_id") or "") == vid and not str(u.get("public_at") or "").strip(): st.update_where(PUB.LEDGER, {"yt_id": vid}, {"public_at": when}); break
+        st.update("Specials", "id", fid, {"status": "POSTED"}); out.append(fid)
+        log(f"{fid}: it was private and YouTube shows it public since {when}: it counts as posted from now on", "INFO", fid)
+    return out
+
 def _kept_private(fid, private):
     """JOB K30 D: the film's own paper carries it (p["private"]): one once begun or sent as private, of the desk or standing still stays private, whichever job sends it and however often a send is put back."""
     p = next((d for _r, d in papers() if d.get("id") == fid), None)

@@ -566,6 +566,9 @@ def tick():
     try:                                                        # job 91 (2): the first painted film that nobody opened takes its day after PAINT_FIRST_WAIT_H hours
         from whatifs import comicfilm as CFW; CFW.first_wait()
     except Exception as x: log(f"the first painted film was not looked at: {scrub(x)[:120]}", "WARN")
+    try:                                                        # job 91 (6): a film sent private that a person opened on YouTube counts as posted
+        from whatifs import comicfilm as CFS; CFS.seen_public()
+    except Exception as x: log(f"the private films were not looked at on YouTube: {scrub(x)[:120]}", "WARN")
     try:                                                        # v12 V4b step 6 (memo 3.6, THE READING): every hour, before any model call - a long video's
         from whatifs.org import appetite as APP                 # views, likes, comments and asking authors in its hours 1 to 48 (a failed read writes nothing)
         APP.read(now_utc())
