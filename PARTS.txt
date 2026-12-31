@@ -1,0 +1,5 @@
+PARTS FOR THE JOINER, state 07:10 UTC, all beside or on dafb1587 (desk/parts2-31dec). Lay on what is here, in this order; more follow under the same pattern desk/k*-31dec.
+desk/k34-31dec   26c8ce1a  K34 + K34b (base 0d22d3e7)
+desk/k38b-31dec  96378cbf  K38b (base dafb1587, lies clean on it). Its last form, K38c (music from the story, seven reds, the number of films), comes about 08:08 and takes its place: lay K38b now, K38c as the difference then.
+RED_86.txt beside this file: the red tests of the last whole run on GitHub (19 of eight parts; the other four parts follow here).
+Coming: K40 to K44, K45 about 07:45; K49, K50, K51 (thirteen proven faults) about 08:00; K46, K48 about 08:15; K47 about 08:25.
