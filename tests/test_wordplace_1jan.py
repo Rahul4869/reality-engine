@@ -15,7 +15,9 @@ def _crowd(im, y0, y1, seed=1):
     g = np.random.default_rng(seed)
     for _ in range(500): p = (int(g.uniform(0, W)), int(g.uniform(y0, y1) * H)); cv2.circle(im, p, 9, tuple(int(v) for v in g.integers(0, 255, 3)), -1)
     return im
-def _on(q, x, y, r): a = W / H; return min(q[1][0], x + r / a) > max(q[0][0], x - r / a) and min(q[2][1], y + r) > max(q[0][1], y - r)
+def _on(q, x, y, r):
+    """Does the word's box touch the round face?"""
+    a = W / H; return np.hypot((np.clip(x, q[0][0], q[1][0]) - x) * a, np.clip(y, q[0][1], q[2][1]) - y) < r
 
 
 @pytest.mark.parametrize("x, y, r", [(.5, .3, .2), (.5, .5, .3), (.3, .35, .25), (.75, .3, .25)])

@@ -32,7 +32,7 @@ def heads(im):
     w, h = 320, 180; s = cv2.cvtColor(cv2.resize(im, (w, h), interpolation=cv2.INTER_AREA), cv2.COLOR_BGR2HSV); m = ((s[..., 0] >= 5) & (s[..., 0] <= 24) & (s[..., 1] >= 30) & (s[..., 1] <= 140) & (s[..., 2] >= 170)).astype(np.uint8)
     n, _l, st, _c = cv2.connectedComponentsWithStats(cv2.morphologyEx(m, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))); out = []
     for x, y, a, b, area in st[1:n]:
-        if b >= .06 * h and a >= .06 * h and .4 < a / b < 2.2 and area > .45 * a * b: out.append([(x - .15 * a) / w, (y - .25 * b) / h, (x + 1.15 * a) / w, (y + 1.15 * b) / h])
+        if b >= .06 * h and a >= .06 * h and .4 < a / b < 2.2 and area > .45 * a * b: out.append([float(v) for v in ((x - .08 * a) / w, (y - .12 * b) / h, (x + 1.08 * a) / w, (y + 1.08 * b) / h)])
     return out
 
 
@@ -55,7 +55,7 @@ def find(frames, text, faces=(), font=None, width=text_width):
                 cost = float(mean) * (1 + 2.5 * high) + .06 * abs((x0 + x1) / 2 - .5) + .05 * y0; spot = (cost - LARGE * high + (3 + 40 * over if over > 0 else 0), float(mean), over, [[x0, y0], [x1, y0], [x1, y1], [x0, y1]])
                 if best is None or spot[0] < best[0]: best = spot
     if best is None: high = SIZES[-1]; return [[.05, FOOT - high], [.95, FOOT - high], [.95, FOOT], [.05, FOOT]], False
-    return [[round(float(v), 4) for v in p] for p in best[3]], best[2] <= 0 and best[1] <= EMPTY
+    return [[round(float(v), 4) for v in p] for p in best[3]], bool(best[2] <= 0 and best[1] <= EMPTY)
 
 
 def ink(own, back):
