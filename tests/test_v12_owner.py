@@ -111,7 +111,7 @@ def test_the_tier_is_told_once(monkeypatch, setting):
     """R7's round 2 and R18 (7 e): `ypp.check` sends at every check while the numbers hold; with the Done button his tap closes the row, and the next
     check must not open a new hold - the kind `ypp_tier` stands on ANY row with its key, open or closed."""
     from whatifs import ypp as YPP
-    setting("TWO_SCREENS_ON", "TRUE"); setting("YPP_WATCH_ON", "TRUE")
+    setting("TWO_SCREENS_ON", "TRUE"); setting("YPP_WATCH_ON", "TRUE"); setting("SMALL_STEP_FROM", "")      # job 95 (3): the 500 step's card waits for its date; here it has none
     monkeypatch.setattr(YPP, "progress", lambda now=None: {"subs": 620, "hours": 3100.0, "shorts_views_90d": 0, "uploads_90d": 6, "at": core.iso()})
     YPP.check(); rows = [r for r in core.store().rows("Owner_Actions") if r["kind"] == "ypp_tier"]
     assert len(rows) == 1 and json.loads(rows[0]["buttons"]) == [["Done", "OK"]] and rows[0]["id"] in _ids(NT.needs())
