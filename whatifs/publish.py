@@ -442,7 +442,7 @@ def mark_channel():
     _moved(got); set_setting("YT_CHANNEL_MARK", got); status(step, True, f"films go to {who.split(' (its id')[0]}")
     _key_is_good(); return ""
 
-OF_THE_CHANNEL = ("REACH_JOB_ID", "REACH_LAST_CREATED", "YPP_PROGRESS", "OWN_FILMS_FIRST")      # cells that speak of the channel our numbers were read on
+OF_THE_CHANNEL = ("REACH_JOB_ID", "REACH_LAST_CREATED", "YPP_PROGRESS", "YPP_REVIEW", "OWN_FILMS_FIRST")      # cells that speak of the channel our numbers were read on
 
 def _moved(got):
     """24 Dec 2026: the channel `got` is about to be marked. Is it another than the one this Sheet's numbers speak of (YT_CHANNEL_WAS; none written yet: a key of its own, which mark_channel proved to open another channel

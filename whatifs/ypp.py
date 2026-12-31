@@ -91,6 +91,26 @@ def progress(now=None):
     uploads = sum(1 for f in _public_films(now).values() if f["at"] is not None and f["at"].date() >= (now - dt.timedelta(days=90)).date())
     return {"subs": subs, "hours": round(hours, 1), "shorts_views_90d": shorts, "uploads_90d": uploads, "at": iso()}
 
+REVIEW_D = 45      # "typically in about 1 month", delays possible (support.google.com/youtube/answer/72851, read 1 Jan 2027), and two weeks for the day he applies
+
+def in_review(now=None):
+    """1 Jan 2027: may YouTube be reading the channel for the Partner Program? Then nothing of ours is renamed, given another cover or hidden for a while. No program can ask YouTube this, so it fills itself: a card
+    that says "apply" (or tells of a refusal or a stop, which is appealed) opens it for REVIEW_D days, the first income ends it (claim_watch writes IN). Cell YPP_REVIEW says it better than the cards: a day = he
+    applied then, NO = nothing runs, IN = accepted; any other words hold until they are changed. What cannot be read holds."""
+    now = now or now_utc(); said = str(S("YPP_REVIEW") or "").strip(); fresh = lambda t: t is not None and (now - t).total_seconds() < REVIEW_D * 86400
+    if said.upper() == "NO": return False
+    if said and said.upper() != "IN": return fresh(t) if (t := _when(said)) else True
+    try: cards = [r for r in store().rows("Owner_Actions") if r.get("kind") == "ypp_tier"]
+    except Exception as e: log(f"ypp: whether an application runs could not be read, no film is renamed today ({scrub(e)[:100]})", "WARN"); return True
+    if said: cards = [r for r in cards if str(r.get("dedupe_key") or "").startswith("ypp_tier|")]      # accepted: the next bar asks for no new review; a refusal or a stop does (lastday.py)
+    return any(fresh(_when(r.get("created"))) for r in cards)
+
+def _earns(now):
+    """The channel earned something in the last 28 days: it is in the Program. A day typed since then stands: that income is from before it."""
+    said = str(S("YPP_REVIEW") or "").strip().upper(); t = _when(said) if said not in ("", "NO", "IN") else None
+    if said in ("NO", "IN") or t is not None and (now - t).total_seconds() < 28 * 86400: return
+    set_setting("YPP_REVIEW", "IN")
+
 def claim_watch(now=None):
     """Weekly: a public film with at least 1,000 views in its last 28 days and estimatedRevenue of exactly 0
     for it, while the channel as a whole earned in the same days, may carry a claim that blocks nothing and
@@ -128,6 +148,7 @@ def claim_watch(now=None):
             except (TypeError, ValueError, IndexError): continue
         earned = total > 0
     if not earned: return []
+    _earns(now)
     films = _public_films(now)
     already = {str(r.get("dedupe_key") or "") for r in safe_rows("Owner_Actions")}
     out = []

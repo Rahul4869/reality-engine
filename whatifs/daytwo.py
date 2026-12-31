@@ -545,12 +545,20 @@ def writer_lines(limit=MAX_LESSON_LINES):
         return []
 
 
+def _held(now):
+    """YouTube may be reading the channel for the Partner Program: no film is changed and none is put back; it goes on by itself afterwards (ypp.in_review)."""
+    from whatifs import ypp as YPP
+    if not YPP.in_review(now): return False
+    log("daytwo: a Partner Program application may be under review: no title and no cover is changed", "INFO"); return True
+
+
 def read(now=None):
     """Judge the changes made, read each young long film once, on the first day its first full day is reported, and give a film that is still not shown or not clicked its second step. Never raises."""
     if not on():
         return []
     now = now or now_utc()
     done = []
+    if _held(now): return []
     try:
         films = LC._films(now)
     except Exception as e:
@@ -665,6 +673,7 @@ def wake(now=None):
     unused cover. One film a week, a film once in WAKE_FILM_D days, judged after WAKE_DAYS days and put back when it was not shown more. The film itself never goes up a second time. Never raises."""
     if not wake_on(): return []
     now = now or now_utc(); done = []
+    if _held(now): return []
     try:
         from whatifs import besidehit as BH
         films = LC._films(now); recs = dict(_rows()); ago = lambda x, d: (t := parse_iso((x.get("change") or {}).get("at"))) and (now - t).total_seconds() < d * 86400.0
