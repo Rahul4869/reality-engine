@@ -4347,6 +4347,8 @@ def _own_voices(q, p, now):
         if not G.film_holds(p["id"], max(0.0, most - _had(p["id"]))): raise Waits("money: another job holds the last of this month's money")
         v = speak(p, lines, wd, people, now=now, paper=q.get("paper") or {})
         twice, many = second(lines), chorus(lines); cast = _cast(lines, people, (q.get("paper") or {}) if p.get("hero_new") else None)
+        from whatifs import filmmodels as FMD
+        if (twice or many) and FMD.voice_gone(p.get("voice_model")): log(f"comic film {p['id']}: the model that spoke it has ended: it keeps its one telling, without second takes and without a crowd's other voices", "WARN", p["id"]); twice = many = []
         for n, xs, after, of in (("takes", twice, many, [i for i, l in enumerate(lines) if any(l is x for x in twice)]), ("chorus", many, [], [i for i, l in enumerate(lines) for _x in chorus([l])])):
             if not xs or n in have: continue
             _voices_hold(p, xs, after, people); _sent(p, n)
