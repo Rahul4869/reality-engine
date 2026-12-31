@@ -37,7 +37,7 @@ EYE = "You check short clips made from paintings, before a film shows them. Answ
 ASK = ('Each row is one clip: its first picture is the painting, the next three are what became of it. For each row say whether the clip can be shown. It can NOT when a thing or a person '
        'appears that was not in the painting and does not belong (a second copy of somebody, a huge object from nowhere, lettering), when a face or a body melts or becomes somebody else, or '
        'when the picture is broken or indecent, when anybody, a child above all, wears other or fewer clothes than in the painting (a coat or sweater come open or off, bare skin that was covered), or when white puffs or water come up where nothing burns or flows, or when a body hops or wobbles as in a cartoon for children. Fast movement, people running or turning round, spray and dust that the deed throws up are what is wanted and are fine. '
-       'Answer: {"rows": [{"row": 1, "ok": true, "why": "a few words"}]}, one entry for every row.')
+       'Answer: {"rows": [{"row": 1, "ok": true, "why": "what failed, in a few words"}]}, one entry for every row.')
 ASK_FLOW = ASK.replace("Each row is one clip: its first picture is the painting, the next three are what became of it. For each row say", "Each numbered block of two rows is one clip of up to eight seconds, eight pictures in their order: the first is the painting, the others are what became of it. For each number say").replace("one entry for every row.", "one entry for every number.").replace(
     "or when white puffs", "when somebody who was in the painting is gone without having walked or fallen out of the picture, when hair grows or a hat or a crown becomes another thing or is lost, when two bodies melt into one or two people swap heads or hair, when a thing held in a hand turns into something else, or when white puffs").replace(
     '"ok": true, "why"', '"ok": true, "good": how many of its eight pictures, counted from the first, are still right (8 = all), "why"')      # a whole scene (flowplan)
@@ -325,6 +325,36 @@ def _within(im, w, h):
     n = max(1, round(W * h / H)); out = np.full((h, w, 3), 255, np.uint8); a = (w - n) // 2; out[:, a:a + n] = cv2.resize(im, (n, h), interpolation=cv2.INTER_AREA); return out
 
 
+THING = re.compile(r"glow|\bsign\b|symbol|halo|\bring\b|letter|text|writing|logo|object|nowhere|floating|not in the (?:picture|painting)", re.I)
+_EXTRA = re.compile(r"\bsecond\b|another (?:head|person|man|woman)|extra (?:head|person|people|figure|man|woman)|duplicat|twice|two heads|twin|\bcopy\b|new (?:person|figure|man|woman)", re.I)
+_WORN = re.compile(r"\b(coat|jacket|sweater|jumper|shirt|dress|vest|cloak|cape|hat|cap|scarf|uniform|robe|gown|apron|clothes|clothing)s?\b", re.I)
+
+
+def seen_of(why, n=0):
+    """What a second order says after a refusal for `why`: only what is seen of the thing that failed, never the failure's own name (the machine paints what is named). At most two sentences. n = the people in the picture."""
+    w = str(why or ""); many = {1: "The one person is", 2: "Both are", 3: "All three are", 4: "All four are"}.get(n, "Everybody is"); out = []
+    extra = _EXTRA.search(w); worn = _WORN.search(w)
+    if extra: out.append(f"{many} there once each, with one head.")
+    if re.search(r"\b(?:hand|finger|arm)s?\b", w, re.I): out.append("Each hand keeps the shape it has in the first picture.")
+    elif not extra and not THING.search(w) and re.search(r"\b(?:face|head|hair|eyes?|mouth)s?\b", w, re.I): out.append("Each face and head keeps its painted shape.")
+    if worn: out.append(f"The {worn[1].lower()} stays on, closed, the same to the last picture.")
+    if THING.search(w) and not extra: out.append("Above and around them is only what is painted there.")
+    if re.search(r"vanish|disappear|\bgone\b|missing", w, re.I) and not worn: out.append(f"{many} in the picture to its last moment.")
+    if re.search(r"into one|merg|swap|melt\w* into|overlap", w, re.I): out.append("A clear space stays between them.")
+    if re.search(r"\bhop|wobbl|bounc|cartoon", w, re.I): out.append("Feet stay on the ground, and weight goes into each step.")
+    if not out and re.search(r"melt|warp|deform|distort|broken", w, re.I): out.append("Every shape stays as it is painted.")
+    return out[:2]
+
+
+def other_words(told, why):
+    """The second order of a picture that is no flowing scene: the first sentence of what it was told to do, the others smaller, what is seen of what failed."""
+    from whatifs import tellkind as TK
+    t = str(told)
+    for part in (HEAD, TK.grown("movement") + " " if TK.one() else "", TAIL, PLACE, CLEAR): t = t.replace(part, "") if part else t
+    first = re.split(r"(?<=[.!?])\s+", t.strip())[0]
+    return words([first, "The others answer smaller.", *seen_of(why)] if BODY.search(first) else [first, *seen_of(why)])
+
+
 def read(path, pics=PICS):
     """(why it is no clip or '', its seconds, the second its movement begins, its few pictures for the look)."""
     import cv2, numpy as np
@@ -355,7 +385,7 @@ def looks_inr(lots, flow=False):
 
 
 def look(rows, ep, ask=None, good=None):
-    """The one look at every clip of an order, in one question: {key: ok}. rows = [(key, its few pictures)]. A clip nobody answered for is not shown. good = where it is noted how many pictures of a refused scene are right."""
+    """The one look at every clip of an order, in one question: {key: ok}. rows = [(key, its few pictures)]. A clip nobody answered for is not shown. good = where it is noted how many pictures of a refused scene are right, and under "why" why each refused one was."""
     import base64, cv2, numpy as np
     from whatifs import tellkind as TK
     if not rows: return {}
@@ -375,7 +405,9 @@ def look(rows, ep, ask=None, good=None):
         if good is not None and 0 < n <= len(rows):
             try: good[rows[n - 1][0]] = max(0, min(len(rows[n - 1][1]), int(r.get("good") or 0)))
             except (TypeError, ValueError): pass
-        if not said[n]: log(f"the moving picture {n} of {len(rows)} is not shown: {scrub(why)}", "INFO", ep)
+        if not said[n]:
+            log(f"the moving picture {n} of {len(rows)} is not shown: {scrub(why)}", "INFO", ep)
+            if good is not None and 0 < n <= len(rows): good.setdefault("why", {})[rows[n - 1][0]] = why
     return {key: said.get(k + 1) is True for k, (key, _p) in enumerate(rows)}
 
 
@@ -660,6 +692,15 @@ def order(p, script, wd, take=None, ask=None, room=None, up=False, had=None, fil
     for j in jobs:      # the first words nobody can call harm: what it does, what was painted, or only that it goes on
         j["words"] = next((t for t in ([words([does[j["key"]]])] if j["key"] in does else []) + [j["words"]] if not PKG.ad_risk(t)), words([])); j["said"] = j["words"][len(HEAD):-len(TAIL)]
     if not jobs: return {**out, "why": "no room in this month's machine money" if want else ""}
+    def another(j, why):      # a refused scene is asked for in another way, never with the same words and another chance
+        if j.get("flow"):
+            i, _j, x = keep[j["key"]][3]; skip = float((x.get("trim") or {}).get("skip") or 0); secs_ = float(x.get("secs") or 0); told = FP.other_way(painted["shots"][i], why); kind = TKD.of(script.get("paper"))
+            new = {"words": FP.words(told, skip, secs_, kind=kind), "buy": FP.words(told, skip, secs_, 5.0 if j["kind"].endswith("_5s") else 8.0, kind)}
+        else: new = {"words": other_words(j["words"], why)}
+        new = {k: v for k, v in new.items() if not PKG.ad_risk(v)}
+        return {**j, **new, **({"said": new["words"][len(HEAD):-len(TAIL)]} if "words" in new and not j.get("flow") else {})}
+    was = dict((had or {}).get("refused") or {}); whys = {}      # {a refused clip: why}: a later run asks it the other way from the start
+    jobs = [another(j, was[j["key"]]) if j["key"] in was else j for j in jobs]
     out["asked"] = len(jobs)
     there = lambda: [z for z in named() if os.path.isfile(os.path.join(wd, z))]
     def keep_up():      # K30 G4: what is paid for lies in the store at once, so that a killed job never pays it again
@@ -699,12 +740,13 @@ def order(p, script, wd, take=None, ask=None, room=None, up=False, had=None, fil
             for n, path in enumerate(files if scene else files[:1]) if files else ((0, ""),):
                 why, secs, head, pics = read(path, FLOW_PICS if scene else PICS) if path else ("none", 0, 0, [])
                 if scene: head = min(head, BREATH_S)      # its deeds are ordered by the second: no more than the breath is left out
-                if why: log(f"a moving picture of {p['id']} is not shown: {why}", "INFO", p["id"]); continue
+                if why: whys.setdefault(key, why); log(f"a moving picture of {p['id']} is not shown: {why}", "INFO", p["id"]); continue
                 rows.append(((key, n), pics)); of[key, n] = (path, secs, head)
         for a in range(0, len(rows), LOT):
             right = {}
             try: said_ = look(rows[a:a + LOT], p["id"], ask, right)
             except Exception as e: log(f"the look at the moving pictures of {p['id']} failed ({scrub(e)[:80]})", "WARN", p["id"]); continue
+            whys.update({key: why for (key, _n), why in right.get("why", {}).items()})
             for (key, n), ok in said_.items():
                 if ok and not good.get(key): good[key], clips[key] = True, of[key, n]
                 elif not ok and right.get((key, n), 0) > 1 and (s := (right[key, n] - 1) / (FLOW_PICS - 1) * of[key, n][1]) > tried.get(key, (0,))[0]: tried[key] = (s, of[key, n])
@@ -726,15 +768,16 @@ def order(p, script, wd, take=None, ask=None, room=None, up=False, had=None, fil
     see({**ask_for(free), **{k: [f] for k, f in best.items()}}); home()
     bad = [j for j in free if not good.get(j["key"])]      # a still among moving pictures is a hole in the film: what was refused, and only that, is made once more, from another chance
     if len(bad) >= (1 if flowing else AGAIN_LEAST) and (len(bad) < len(free) or flowing and len(free) < AGAIN_LEAST):
-        log(f"{len(bad)} of {len(free)} moving pictures of {p['id']} are made once more", "INFO", p["id"]); see(ask_for(bad, 7001)); home()
+        log(f"{len(bad)} of {len(free)} moving pictures of {p['id']} are made once more", "INFO", p["id"]); see(ask_for([another(j, whys.get(j["key"], "")) for j in bad], 7001)); home()
     if flowing and not up and great_most():      # what the month's machine cannot make is bought, beside the film's own number, while its stop carries it
-        late = [] if lost_now else [j for j in jobs if not good.get(j["key"]) and j["key"] not in best and j["key"] not in lost and j.get("buy") and not PKG.ad_risk(j["buy"])][:max(0, REFUSED_MOST - int((had or {}).get("great_more") or 0))]; more = great(payer, late, wd, fits, lambda got: (out.setdefault("bought", {}).update({k: os.path.relpath(z, wd).replace(os.sep, "/") for k, z in got.items()}), out.update(great_more=int((had or {}).get("great_more") or 0) + len(got)), keep_up())) if late and len(late) < len(jobs) else {}
+        late = [] if lost_now else [j for j in jobs if not good.get(j["key"]) and j["key"] not in best and j["key"] not in lost and j.get("buy") and not PKG.ad_risk(j["buy"])][:max(0, REFUSED_MOST - int((had or {}).get("great_more") or 0))]; late = [another(j, whys.get(j["key"], "")) for j in late]; more = great(payer, late, wd, fits, lambda got: (out.setdefault("bought", {}).update({k: os.path.relpath(z, wd).replace(os.sep, "/") for k, z in got.items()}), out.update(great_more=int((had or {}).get("great_more") or 0) + len(got)), keep_up())) if late and len(late) < len(jobs) else {}
         out["great_more"] = int((had or {}).get("great_more") or 0) + len(more); see({k: [f] for k, f in more.items()}); home()
     for j in jobs:      # and the last way: the part of a refused scene that is right, played slower
         k = j["key"]
         if j.get("flow") and not good.get(k) and k in tried and tried[k][0] >= max(GOOD_LEAST_S, SLOWEST * j["for"]): cut_at[k] = tried[k][0]; path, _s, head = tried[k][1]; clips[k] = (path, cut_at[k], min(head, max(0.0, cut_at[k] - SLOWEST * j["for"]))); good[k] = True
     if cut_at: log(f"{len(cut_at)} refused scenes of {p['id']} are shown for the seconds in which they are right", "INFO", p["id"])
     home(); out.pop("bought", None)
+    was.update(whys); out.pop("refused", None); out.update({"refused": left} if (left := {j["key"]: was[j["key"]] for j in jobs if j["key"] in was and not good.get(j["key"])}) else {})
     if len(there()) > had_files: SF._store(p, "alive", wd, there(), {"alive": out})
     return out
 
@@ -951,7 +994,7 @@ def _again_standing(p, script, wd, take, ask, known):
         CF._pays(p, "the second try at its standing pictures", looks_inr(1, isinstance(script["painted"].get("flow"), dict)), "pictures")
         p["alive_again"] = True; CF._keep(p)
         got = order(p, script, wd, take, ask, had=known)
-        return {**known, **{k: v for k, v in got.items() if k in ("pics", "views", "great", "great_more")}}
+        return {**known, **{k: v for k, v in got.items() if k in ("pics", "views", "great", "great_more", "refused")}}
     except Exception as e:
         log(f"the standing pictures of {p['id']} could not be asked for again ({type(e).__name__}: {scrub(e)[:80]})", "WARN", p["id"]); return known
 
@@ -995,7 +1038,7 @@ def step(p, script, v, wd, take=None, ask=None):
         try:      # a mend drew a shot anew and its old clip is not of that picture: once a film such shots get clips of their own
             SF._clock(MINUTES); PF.fetch_fields(script, wd, p); p["alive_mended"] = True; CF._keep(p)
             CF._pays(p, "the look at its mended moving pictures", looks_inr(1, isinstance(painted.get("flow"), dict)), "pictures")
-            painted["alive"] = known = {**known, **{k: v for k, v in order(p, script, wd, take, ask, had=known).items() if k in ("pics", "views", "great", "great_more")}}
+            painted["alive"] = known = {**known, **{k: v for k, v in order(p, script, wd, take, ask, had=known).items() if k in ("pics", "views", "great", "great_more", "refused")}}
         except Exception as e: log(f"the mended shots of {p['id']} got no clip of their own ({type(e).__name__}): the painting is shown", "WARN", p["id"])
     before = json.dumps(painted["plans"], sort_keys=True, default=str); n = _place(painted["plans"], known); all_ = sum(1 for _ in views(painted["plans"]))
     if known.get("said") is None:

@@ -867,6 +867,37 @@ def kept(shot, S_, secs, who, film="a big animated action film", how="fast, with
     return ("The picture is the first frame of a hand-drawn anime film with bold ink lines. In it: " + "; ".join(PA.plain([shown(x)]) for x in who) + f". ONE unbroken {_n(secs)}-second shot of {film}. " + act + light + KEEPS.replace("fast, with weight and force", how))
 
 
+def _forms(x): return [f for f in dict.fromkeys((str(x.get("called") or ""), plainly(str(x.get("called") or "")), shown(x, False), str(x.get("name") or ""), str(x.get("was") or ""), plainly(str(x.get("was") or "")))) if f]
+
+
+def actor(does, who):
+    """Whose moment a deed is: the first person it names, or None."""
+    found = [(m.start(), k, x) for k, x in enumerate(who) for f in _forms(x) if (m := re.search(r"(?<![-\w])" + re.escape(f) + r"(?![-\w])", does, re.I))]
+    return min(found, key=lambda q: q[:2])[2] if found else None
+
+
+def _label(x, who):
+    """The shortest words that point at x and at nobody else here."""
+    head = shown(x, False) if sum(shown(y, False).casefold() == shown(x, False).casefold() for y in who) == 1 else plainly(x["called"])
+    return head[:1].upper() + head[1:]
+
+
+def other_way(shot, why):
+    """The same scene for a second try after `why` it was refused: its first deed only, of one person; of the thing that failed only what is seen; the others smaller (paintalive.order)."""
+    from whatifs import paintalive as PA
+    f = shot.get("flow") or {}; who = f.get("who") or []; goes = f.get("goes") or []
+    if not goes: return shot
+    does = re.split(r"(?<=[.!?])\s+", str(goes[0].get("does") or "").strip())[0]
+    heads = "|".join(re.escape(h) for h in sorted({h for x in who for h in _forms(x)}, key=len, reverse=True)) or r"(?!)"
+    both = re.match(rf"({heads}) and (?:{heads})(?: both)? (.+)$", does, re.I)
+    if both: does = f"{both[1]}, alone, moves to {both[2]}"
+    does = re.split(rf";|,? (?:while|until|as) |, and | and their | and (?=(?:{heads})(?![-\w]))", does, flags=re.I)[0].rstrip(" .,!?")
+    seen = PA.seen_of(why, len(who))
+    flow = dict(f, goes=[{"at": 0.0, "does": " ".join([does + "."] + ["The others answer smaller."] * (len(who) > 1) + ["Every movement runs one way, on to the last picture."] + seen)}])      # one short deed ends early, and the model played it backwards to fill the clip
+    if PA.THING.search(why or ""): flow.pop("power_look", None)      # the power's light is what may have grown into the thing that was not there
+    return dict(shot, flow=flow)
+
+
 def words(shot, skip=0.0, secs=None, clip=0.0, kind=""):
     """The order for a scene: what is drawn stays, who does what, everybody's clothes by name. For the month's machine: one deed and its tail (FIXED). clip = the seconds of a bought clip, which carries more:
     the deeds in their order and at their seconds, a camera that goes along; what comes after the scene is never seen."""
@@ -888,14 +919,18 @@ def words(shot, skip=0.0, secs=None, clip=0.0, kind=""):
             if bare != x["called"] and (bare.casefold() not in names_ or bare.casefold() == x["name"].casefold()): does = swap(bare, x, does)
         if does: said_.append((f"For the first {_n(S_[1]['at'])} seconds: " if not k and len(S_) > 1 and S_[1]["at"] >= 1.5 else "At once: " if not k else f"For the last {_n(left)} seconds: " if k == len(S_) - 1 and 1.5 <= left <= 3.4 and not clip else "Then: " if g["at"] < 1 else f"At second {_n(g['at'])}: ") + does)
     if clip and clip > secs + .7: said_.append(f"All of this is done by second {_n(secs)}; then everybody goes on moving in the same way to the end.")
-    act = " ".join(said_) or "Everybody and everything in the picture goes on from this very moment."; dressed = "; ".join(PA.plain([f"{x['called']}: {x['clothes']}"]) for x in who if x.get("clothes")); clear = "" if power or PA.WET.search(act) else PA.CLEAR
+    act = " ".join(said_) or "Everybody and everything in the picture goes on from this very moment."; dressed = "; ".join(PA.plain([f"{x['called']}: {x['clothes']}"]) for x in who if x.get("clothes"))
+    struck = power if not clip or (shot.get("flow") or {}).get("power") == "great" else None      # a bought scene where the power is not at work hears nothing of it: named, it grew a glowing sign (31 Dec 2026)
+    clear = "" if struck or PA.WET.search(act) else PA.CLEAR
     head = "Make a video from this picture. The picture is the first frame. Keep its drawn anime style, ink lines and colours and everybody in it exactly as drawn" + (f", in the same clothes from the first to the last frame, all of them on and closed: {dressed}. " if dressed else ". ")
-    act += " " + PA.plain([power_seen(power)]) if power else ""
+    if struck: act += " " + (f"The {PA.plain([struck['colour']]).rstrip('.')} light drawn in the picture flares up as it works." if clip else PA.plain([power_seen(struck)]))
     fixed = FIXED if who else PA.PLACE
     if any(x.get("creature") for x in who): fixed = fixed.replace("Only the round-headed characters drawn here are ever in the picture, each with the same smooth round head,", "Only those drawn here are ever in the picture, each with the same head," if all(x.get("creature") for x in who) else "Only those drawn here are ever in the picture, the people with the same smooth round head, an animal with its own,")      # an animal is no round-headed person
     if not clip: return head + f"ONE unbroken {_n(secs)}-second scene of {film}. " + act + clear + fixed.replace("fast, with weight and force", how)
-    return (head + f"Make ONE unbroken {_n(clip)}-second scene of {film}: no cut, " + ("everybody acts with the whole body the whole time" if who else "everything in it moves the whole time") + ", one thing leads to the next, and the camera moves with them like a film camera. " + act +
-            (" Heavy, fast and full of life, big clear poses," if kind not in TK.MOVES else f" Bodies move {how}, clear poses,") + " every movement goes on into the next." + clear + " Nobody new and nothing new comes in, no text, no music, no speech.")
+    one = actor(str(S_[0]["does"]), who) if S_ else None; lead = PA.plain([_label(one, who)]).rstrip(".") if one else "The one whose moment it is"; quick = "clearly and fast enough" if kind not in TK.MOVES else "clearly"
+    acts = f"{lead} acts with the whole body, {quick}" + (", the others answer with their bodies, smaller, and everybody stays in motion" if len(who) > 1 else ", and stays in motion")
+    return (head + f"Make ONE unbroken {_n(clip)}-second scene of {film}: no cut. " + (acts if who else "Everything in it moves the whole time") + ". One thing leads to the next, and the camera moves with them like a film camera. " + act +
+            (" Heavy, fast and full of life," if kind not in TK.MOVES else f" Bodies move {how},") + " clear poses, every movement goes on into the next." + clear + " Only what is in the picture is ever seen, no text, no music, no speech.")
 
 
 def again_part(s):
