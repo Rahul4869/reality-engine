@@ -550,6 +550,8 @@ def acts(telling):
 
 def paper(telling, spine, purse, ask, book):
     """(lines, chapters): the paper with its shots, which only divides the telling's words. A word the writer lost or changed is put back by code (a note, no second call)."""
+    from whatifs import linecut as LC
+    if got := LC.paper(telling, spine, purse, ask, book): return got
     lines, chapters, prev = [], [], []
     for a, words in enumerate(acts(telling)):
         if not words: continue
