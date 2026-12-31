@@ -125,7 +125,9 @@ FIRST_LOOK_TOK = (1600, 700)       # THE BEAT SHEET (22 Dec 2026): one look at a
 def hook_call_inr(kind="judge"):
     """THE ONE PR: the TRUE price of one call of a Short's first-line score (kind judge: Gemini Flash's price cells, its thinking counted) or of its rewrite (kind rewrite: Sonnet's
     price row, models.prices), at its tokens in and out - from the model table, never a flat estimate."""
-    if kind in ("judge", "look"): pin, pout = S("PRICE_GEM_FLASH_IN", float), S("PRICE_GEM_FLASH_OUT", float); t = HOOK_JUDGE_TOK if kind == "judge" else FIRST_LOOK_TOK      # look: the beat sheet's look at the first picture, on Flash too
+    if kind in ("judge", "look"):
+        from whatifs import models as MDL
+        pin, pout = MDL._flash_cells(); t = HOOK_JUDGE_TOK if kind == "judge" else FIRST_LOOK_TOK      # look: the beat sheet's look at the first picture, on Flash too
     else:
         from whatifs import models as MDL
         p = MDL.prices("sonnet"); pin, pout = float(p["in"]), float(p["out"]); t = HOOK_REWRITE_TOK

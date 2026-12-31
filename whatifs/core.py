@@ -1564,7 +1564,7 @@ DEFAULTS = {
  "FIX_RETRY_MAX": ("3", "PR11 G6: how often the tick starts one FIX request again"),
  "FIX_RETRY_STATE": ("{}", "auto - FIX requests started again ({issue number: [count, last ISO time]})"),
  "SCOUT_CATEGORIES": ("image-to-video", "PR11 G3b (ships at today's one category): the fal catalogue categories the weekly scout reads, comma-separated, of image-to-video, text-to-image, image-to-image, text-to-speech; a new entry of another category is written to Tool_Scout with its listed price and 'x% under / over' the price cell of its line (stills and key art, start frames, voice) - price only, no quality word without a rank; with more than image-to-video the bake-off's candidate list is refreshed from Tool_Scout's newest priced clip rows. Findings only: nothing is switched; clips.review and the bake-off stay the gates"),
- "GEM_TIER_ALIASES": ("", "PR11 G3b: a new Google tier word and the text role it is a CANDIDATE for, comma-separated word:role (role gem_pro or gem_flash), e.g. ultra:gem_pro - filled only after the new ids are read on Google's models page; empty = a model whose id holds neither pro nor flash is only written down as a new line, as before"),
+ "GEM_TIER_ALIASES": ("helium:gem_flash", "PR11 G3b: a Google family word and the text role it is a CANDIDATE for, comma-separated word:role (role gem_pro or gem_flash), e.g. ultra:gem_pro. K36: a family without a tier word is found without this cell (whatifs/families.py: by its price, what Google says it reads and its place on Google's page); a named one also joins that role's tier. A dearer model is never taken"),
  "FIRST_COMMENT_ON": ("FALSE", "PR11 G5 (ships OFF): TRUE = a cadence Short public on YouTube under 48 hours whose number in the month is a multiple of FIRST_COMMENT_EVERY gets ONE comment by the channel: 'Next: A or B?' from the ladder's two best open candidates (no prize, no ask for likes, subscribers or shares; never within 0.8 of the last 5 asks); the comments naming A or B, one vote an author, are counted into the ladder's `votes` beside its views, never in place of them; the Observatory compares even against odd Shorts. FALSE = no comment, no read, as before; switched on only after YouTube's spam and fake-engagement pages and the API terms are quoted with their date"),
  "FIRST_COMMENT_EVERY": ("2", "PR11 G5: the Short of the month whose number is a multiple of this gets the ask (2 = the even ones)"),
  "FIRST_COMMENT_STATE": ("[]", "auto - PR11 G5's asks: [{short, yt, cid, a, b, ta, tb, text, at, read, va, vb}], the newest 60"),
@@ -2567,6 +2567,10 @@ def S(key, cast=str):
         if said not in _SAFETY_SAID: _SAFETY_SAID.add(said); log(f"Settings: {key} is blank or unreadable ({str(v)[:20]!r}) - its gate stays on (the shipped default)", "WARN")
         v = DEFAULTS[key][0]
     if cast is bool and key == "PAUSED" and str(v).strip() and str(v).strip().upper() not in ("TRUE", "YES", "1", "ON", "FALSE", "NO", "0", "OFF"): return True
+    if cast is bool and key == "PAINTED_ON" and str(v).strip().upper() not in ("TRUE", "YES", "1", "ON", "FALSE", "NO", "0", "OFF"):      # a typing slip never takes the old stage road
+        said = (key, dt.datetime.now(dt.timezone.utc).date().isoformat())
+        if said not in _SAFETY_SAID: _SAFETY_SAID.add(said); log(f"Settings: {key} is blank or unreadable ({str(v)[:20]!r}) - it counts as TRUE", "WARN")
+        return True
     if cast is bool: return str(v).strip().upper() in ("TRUE", "YES", "1", "ON")
     if key in MONTH_CELLS and cast is str: return plain_money(v)
     try: return cast(v)

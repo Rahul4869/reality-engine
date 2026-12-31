@@ -195,6 +195,7 @@ def preflight_red():
 # ---------------- S2 (v12 DRIFT steps 4-7): discovery by the provider's own fields (sweep G1, G1b, G2, G5, G7)
 MAX_PAGES = 20             # a model list is read page by page to its end, at most this many pages
 GEM_BAD = ("vision", "tts", "image", "embedding", "live", "audio", "lite", "thinking", "learnlm", "gemma",   # not a text tier; previews: preview_ok
+           "transcribe", "robotics", "omni", "decision", "lyria", "genie",      # K36: speech to text, robots, film makers, yes / no scorers, music, worlds
            "tools")       # a tools-only endpoint of a tier (Google's "-customtools": tuned to prefer custom tools, its quality "may fluctuate" without them) is never a role nor a walk's id
 _GEMV = re.compile("gem" + r"ini-(\d+(?:\.\d+)*)")
 
@@ -242,6 +243,7 @@ def claude_roles(data, families, current=None):
     role the newest created_at; (iv) a line that is not a known family goes to new[line], never into a role; (v) the CURRENT model of a role
     listed "deprecated" -> retiring[role] = its retires_at, "retired" -> dead[role] = its id. SHORT_FIXES F1: ranked[role] = every active id of the
     role's line, newest first (the ids revive walks after a 'not found')."""
+    from whatifs.families import claude_line
     current = current or {}; roles, new, retiring, dead, caps, ranked = {}, {}, {}, {}, {}, {}
     by_id = {m.get("id"): m for m in data}
     for role, mid in current.items():
@@ -250,7 +252,7 @@ def claude_roles(data, families, current=None):
         elif life == "retired": dead[role] = mid
     live = [m for m in data if m.get("lifecycle", "active") == "active"]
     for m in sorted(live, key=lambda m: m.get("created_at", ""), reverse=True):
-        line = m.get("line") or next((f for f in families if f in m["id"]), None)
+        line = m.get("line") or next((f for f in families if f in m["id"]), None) or claude_line(m["id"])      # K36: a new family name (as Fable was)
         if not line: continue
         if line not in families: new.setdefault(line, []).append(m); continue
         ranked.setdefault(line, []).append(m["id"])
@@ -331,6 +333,15 @@ def gemini_roles(models, allowed=(), current=None):
     _only("gem_tts", pick, sorted((n for n in names if "tts" in n and "lite" not in n), key=gem_ver, reverse=True))
     return {"roles": roles, "new": new, "preview_only": only, "ranked": ranked}
 
+def tiers(models, current=None, dead=()):
+    """gemini_roles under the preview policy, then the families whose name says no tier (families.google, K36): what gem_pro and gem_flash may run on."""
+    found = gemini_roles(models, allowed_roles(), current)
+    try:
+        from whatifs import families as FAM
+        return FAM.google(dict(found, roles=dict(found["roles"]), ranked=dict(found["ranked"]), new=dict(found["new"]), preview_only=dict(found["preview_only"])), models, current or {}, dead)
+    except Exception as e:
+        log(f"drift: the Gemini families were not read ({type(e).__name__}: {scrub(e)[:120]}); the tier words decide, as before", "WARN"); return found
+
 def _current():
     try: return {r["role"]: r["model"] for r in store().rows("Models") if r.get("model")}
     except Exception: return {}
@@ -363,19 +374,24 @@ def discover(dead=(), get=None):
     from whatifs.models import CLAUDE_FAMILIES
     get = get or _get; cur = _current(); found = {"chosen": {}, "claude": {}, "gemini": {}}
     try:
-        found["claude"] = claude_roles(list_claude(get), CLAUDE_FAMILIES, cur); found["chosen"].update(found["claude"]["roles"]); keep_caps(found["claude"].get("caps"))
+        data = list_claude(get); found["claude"] = claude_roles(data, CLAUDE_FAMILIES, cur)
+        try:
+            from whatifs import families as FAM
+            FAM.claude(found["claude"], data, cur, set(dead) | set(found["claude"]["dead"]))      # K36: a new family name joins sonnet or opus by price and by the list
+        except Exception as e: log(f"drift: the new Claude families were not priced ({type(e).__name__}: {scrub(e)[:120]})", "WARN")
+        found["chosen"].update(found["claude"]["roles"]); keep_caps(found["claude"].get("caps"))
         mark("G1", "ok", f"{len(found['claude']['roles'])} roles read")
     except Exception as e:
         log(f"Anthropic model list failed: {scrub(e)}", "WARN"); mark("G1", "blind", scrub(e)[:160])
     try:
-        found["gemini"] = gemini_roles(list_gemini(get), allowed_roles(), cur); found["chosen"].update(found["gemini"]["roles"])
+        found["gemini"] = tiers(list_gemini(get), cur, dead); found["chosen"].update(found["gemini"]["roles"])
         mark("G1b", "ok", f"{len(found['gemini']['roles'])} roles read")
     except Exception as e:
         log(f"Gemini model list failed: {scrub(e)}", "WARN"); mark("G1b", "blind", scrub(e)[:160])
     for role, mid in (found["gemini"].get("preview_only") or {}).items(): _preview_card(role, mid, cur.get(role))
     try:                                                              # PATCH1 C4 (SG-MED8): a new model line on a provider's list is written down once; nothing is switched, nobody is asked
         for provider, key in (("anthropic", "claude"), ("google", "gemini")):
-            for line, ms in sorted(((found.get(key) or {}).get("new") or {}).items()): _new_line(provider, line, ms)
+            for line, ms in sorted(((found.get(key) or {}).get("new") or {}).items()): _new_line(provider, line, ms, ((found.get(key) or {}).get("why") or {}).get(line))
     except Exception as e: log(f"drift: a new model line was not written down: {scrub(e)[:120]}", "WARN")
     found["dead"] = {**(found["claude"].get("dead") or {}), **{r: cur.get(r) for r in dead if r}}
     for role in [r for r in dead if r in PROOFS]:                     # JOB 66 part 2: a judge whose model ended takes the model that already passed the small proof,
@@ -388,14 +404,14 @@ def discover(dead=(), get=None):
 
 NEW_LINE = "new line"          # PATCH1 C4: the role (and, with "_", the kind) of a Model_Changes row that only records a model line no role runs on - never a switch
 
-def _new_line(provider, line, ms):
+def _new_line(provider, line, ms, why=None):
     """PATCH1 C4 (SG-MED8): ONE Model_Changes row per new model line of a provider's list (claude_roles / gemini_roles `new`): role "new line", to
     "<provider>:<line>", the first five ids in its why. Its kind "new_line" is not in SWITCH_KINDS, so no reader of switches counts it. A line already
     written down is not written again. Returns True when a row was written."""
     ids = [str(m.get("id") if isinstance(m, dict) else m) for m in (ms or [])][:5]      # a Claude entry is its list object, a Gemini entry is the id
     to = f"{provider}:{line}"
     if any(r.get("role") == NEW_LINE and r.get("to") == to for r in store().rows("Model_Changes")): return False
-    log_change(NEW_LINE, "", to, "new_line", f"found on the provider's list, not used: no role of the build runs on it - {', '.join(ids)}"[:300])
+    log_change(NEW_LINE, "", to, "new_line", f"found on the provider's list, not used: {why or 'no role of the build runs on it'} - {', '.join(ids)}"[:300])
     log(f"drift: a new model line is listed ({to}: {', '.join(ids)}) - written down, not used", "WARN")
     return True
 
@@ -496,15 +512,23 @@ def _proof_inr(role):
     from whatifs import filmjudge as FJ
     return FJ.CALIB_MOST_INR if role == "gem_pro" else S("STILLS_PROOF_MOST_INR", float)
 
-def hold(role, to, why):
-    """K2: True = a paid proof stands on the role's present model, so an AUTOMATIC move of it is not made (his own 'Go back' is never held). One
-    Model_Changes row (kind "held") and one line to him for each model in use, never again."""
-    if not proofs_on(role): return False
+def stands_on(role, mid):
+    """K36: would a proof still stand the day the role moves to `mid`: a paid exam made on it, or the small proof it has passed (judgenext)."""
+    if role not in PROOFS or not mid: return False
+    from whatifs import judgenext as JN
+    return JN.stands_on(role, mid)
+
+def hold(role, to, why, waits=False):
+    """K2: True = a paid proof stands on the role's present model and none on `to`, so an AUTOMATIC move of it is not made (his own 'Go back' is never
+    held). One Model_Changes row (kind "held") and one line to him for each model in use, never again. waits (K36): `to` is a newer model that still
+    has its small proof to pass; it takes over once it has."""
+    if not proofs_on(role) or (to and to != _current().get(role) and stands_on(role, to)): return False
     mid = _current().get(role) or ""; key = f"drift|held|{role}|{mid}"
     if any(r.get("dedupe_key") == key for r in store().rows("Owner_Actions")): return True
     log_change(role, mid, to, "held", why)
-    NT.send("text_model_new", f"{PROOFS[role][1][:1].upper()}{PROOFS[role][1][1:]} stays on {mid}: {why}. It is proven on this model; on any other one no Short or video "
-            f"could be made until a new proof is paid for (at most Rs {_proof_inr(role):.0f}). It is changed only when its maker stops serving {mid}. Nothing for you to do.",
+    later = (f"Another model takes over only once it has passed our check of two planted faults, made while {mid} still answers." if waits else
+             f"Another model takes over once it has passed our check of two planted faults, or when its maker stops serving {mid}.")
+    NT.send("text_model_new", f"{PROOFS[role][1][:1].upper()}{PROOFS[role][1][1:]} stays on {mid} for now: {why}. {later} Nothing for you to do.",
             default=f"it stays on {mid}", dedupe_key=key)
     return True
 
@@ -518,7 +542,7 @@ def still_served(role, mid):
 def _fell(role, old, new, proofs):
     """K2: after a move that had to be made (or his own tap): one Model_Changes row (kind "proof_fell") for each proof that stood on the old model - what
     a later job that starts the new proof by itself will read - and the plain words his one card carries. "" = no proof fell."""
-    if not proofs or old == new: return ""
+    if not proofs or old == new or stands_on(role, new): return ""
     for p in proofs: log_change(role, old, new, "proof_fell", f"the proof of {PROOFS[role][1]} was made on {old}; on {new} it must be made again", json.dumps(p, sort_keys=True))
     return (f" What it means: {PROOFS[role][1]} was proven on {old}, so no Short or video is made until it is proven on {new}. The pipeline does that by itself within a day: "
             "the new model must catch two planted faults, at most Rs 60. You are told how it went.")
@@ -541,7 +565,6 @@ def propose(role, old, new, found=None):
     set_setting("TEXT_MODEL_STATE", json.dumps(allst, sort_keys=True))
     caps = ((found or {}).get("claude") or {}).get("caps", {}).get(new)
     log_change(role, old, new, "candidate", f"a newer model is listed for {role}; it is priced and tested before any switch", json.dumps(caps)[:300] if caps else "")
-    if hold(role, new, f"a newer model is listed ({new})"): return True      # K2: no promise of a test that will not be made
     NT.send("text_model_new", f"A newer model is listed for {role}: {new} (in use: {old}). Nothing is switched: it is priced and tested in the "
             "shadow first, and you get a card before it ever answers for a video.", default="the model in use stays until the new one passes its test",
             dedupe_key=f"drift|cand|{role}|{new}")
@@ -830,6 +853,36 @@ def _carded(mid):
     key = f"drift|price|{mid}"
     return any(r.get("dedupe_key") == key for r in store().rows("Owner_Actions"))
 
+def page_price(mid, role=None, fetch=None):
+    """K36: the price row of an id as its maker's own price page gives it today, a free reading of the page's own table (googleprices.listed,
+    sellerprices.anthropic_page), with a dated step the page names; None = the page does not give it. Fake mode reads only a stand-in page."""
+    from whatifs import core as C
+    if C.FAKE and fetch is None and _fetch_page is _FETCH0: return None
+    fetch = fetch or _fetch_page; mid = str(mid)
+    try:
+        if role in ("gem_pro", "gem_flash") or mid.startswith("gem" "ini-"):
+            from whatifs import googleprices as GP
+            for url in GP.PAGES:
+                text = fetch(url); day = now_utc().date(); p = GP.listed(text, mid, "text", day)
+                if not p or not p["in"] <= p["out"]: continue
+                then = GP.listed(text, mid, "text", p["next"]) if p["next"] else None
+                return {"in": p["in"], "out": p["out"], "url": url, "at": iso(), **({"then": {"from": p["next"].isoformat(), "in": then["in"], "out": then["out"]}} if then else {})}
+        else:
+            from whatifs import sellerprices as SP
+            v = SP.anthropic_page(fetch(SP.ANTHROPIC_MD), mid)
+            if v and v["in"] <= v["out"]: return {**v, "url": SP.ANTHROPIC_MD, "at": iso()}
+    except Exception as e: log(f"the price page was not read for {mid}: {scrub(e)[:120]}", "WARN")
+    return None
+
+def keep_price(mid, row):
+    """One id's row of MODEL_PRICES written (the other rows and his keys of this one stay); nothing is written when the two prices stand as they are."""
+    try: rows = json.loads(S("MODEL_PRICES") or "{}")
+    except ValueError: return
+    if not isinstance(rows, dict): return
+    old = rows.get(mid) if isinstance(rows.get(mid), dict) else {}
+    if all(old.get(k) == row.get(k) for k in ("in", "out", "then")): return
+    rows[str(mid)] = {**{k: v for k, v in old.items() if k != "then"}, **row}; set_setting("MODEL_PRICES", json.dumps(rows, sort_keys=True))
+
 def price_missing(role, mid, found=None, used=None, tier="week"):
     """Step 9: ONE card text_model_price per model id whose price is not known: it is NOT used and the current model stays; a reply it already gave
     is costed at the dearest row (used). The card always carries the two numbers and the address it was given (or says none was read)."""
@@ -846,7 +899,7 @@ def price_missing(role, mid, found=None, used=None, tier="week"):
     return NT.send("text_model_price", f"The price of {mid} ({role}) is not known: {seen}. So it is NOT used; the current model stays.{paid}",
                    buttons=(("Discuss", "DISCUSS"),), default="the current model stays", expires_h=168, tier=tier, dedupe_key=f"drift|price|{mid}")
 
-def _price_card(role, mid, row):
+def _price_card(role, mid, row, walk=False):
     """The card of a verified price: the two numbers and the address; dearer than TEXT_MAX_PRICE_RATIO x the current output price = the per cent
     and his button 'Test it anyway' (default: the current model stays). The answer is read by the candidate's walk (step 13)."""
     cur = (_tstate().get(role) or {}).get("cur") or _current().get(role)
@@ -854,6 +907,7 @@ def _price_card(role, mid, row):
     ratio = row["out"] / now["out"] if now and now.get("out") else None
     head = f"The price of {mid} ({role}) was read from the provider's own page: ${row['in']:g} in / ${row['out']:g} out per million ({row['url']})."
     if ratio is not None and ratio > limit:
+        if walk: return None      # K36: the walk does not test a dearer one and asks nothing (advance writes it down)
         return NT.send("text_model_price", head + f" That is {100 * ratio:.0f}% of the output price of {cur}, above the limit of {100 * limit:.0f}%, so it "
                        "is NOT tested unless you say so.", buttons=(("Test it anyway", "TEST"),), default="the current model stays", expires_h=168,
                        dedupe_key=f"drift|price|{mid}")
@@ -873,6 +927,8 @@ def _ask_price(mid, role):
                f"Find the list price of the model id {mid} on {who}'s own pricing documentation page. Answer JSON: "
                '{"in": USD per million input tokens, "out": USD per million output tokens, "url": the address of that page, "quote": that table row as written}.',
                want_json=True, max_tokens=800, temperature=0.0, search=True, episode="drift")
+
+_ASK0 = _ask_price      # the real search, so fake mode can tell it from a test's stand-in
 
 def _lines(page):
     """A page's visible text WITH its lines (a table row stays one line): facts_watch._fetch flattens a page into one line, which near() cannot judge."""
@@ -938,21 +994,30 @@ def verify_price(mid, found, names=(), fetch=None):
     if not (host_ok and near(text, names, row["in"], row["out"]) and row["in"] <= row["out"]): return None
     return row
 
-def find_price(mid, role=None, names=(), ask=None, fetch=None, again=False):
+def find_price(mid, role=None, names=(), ask=None, fetch=None, again=False, quiet=False, walk=False):
     """Step 9, THE PRICE RULE (plan 4c): the KNOWN price row of a candidate id, or None - a candidate without one never leaves state "price".
-    Known = it stands in MODEL_PRICES, or ONE search call read it from the provider's own page and verify_price kept it (then it is written into
+    Known = it stands in MODEL_PRICES, or its maker's page gives it in its own table (page_price, free), or ONE search call read it from the provider's own page and verify_price kept it (then it is written into
     MODEL_PRICES). One card per id (text_model_price); an id whose found price was not verified is searched again only when `again` (PATCH1 C5:
-    advance passes it PRICE_RETRY_DAYS after the last search). The governor's extras allowance is asked first; a search that fails is tried again
-    on the next run (no card)."""
+    advance passes it PRICE_RETRY_DAYS after the last search). The governor's extras allowance and the month's cap for tests are asked first; a
+    search that fails is tried again on the next run (no card). quiet (K36, a family): no card at all, an unverified price is searched again after
+    PRICE_RETRY_DAYS; walk: no card that offers a test of a dearer model."""
     import whatifs.core as C
     from whatifs.models import CLAUDE_FAMILIES
     fam = role if role in CLAUDE_FAMILIES else None
     _SEARCHED.discard(str(mid))                                         # PATCH1 R2: set again below only when this call's search answers
     if price_known(mid): return _row_of(mid, fam)
+    page = page_price(mid, role, fetch)
+    if page:
+        keep_price(mid, page)
+        if not quiet: _price_card(role, mid, page, walk)
+        return _row_of(mid, fam)
     if _carded(mid) and not again: return None
-    if C.FAKE and (ask is None or fetch is None): return None          # fake mode never searches the web nor reads a page (fakes.FAKE_DRIFT, step 29)
-    from whatifs.governor import extras_allowed
+    tried = _when(_known().get(f"price|{mid}")) if quiet else None
+    if tried and (now_utc() - tried).days < PRICE_RETRY_DAYS: return None
+    if C.FAKE and (ask is None or fetch is None) and not (quiet and _ask_price is not _ASK0): return None          # fake mode never searches the web nor reads a page (fakes.FAKE_DRIFT, step 29)
+    from whatifs.governor import extras_allowed, month_spend_of
     ok, why = extras_allowed(_search_inr())
+    if ok and month_spend_of(list(CANARY_ITEMS)) + _search_inr() > S("TEXT_CANARY_MONTH_INR", float): ok, why = False, "the month's cap for tests is reached"
     if not ok:
         log(f"the price of {mid} is not searched yet: {why}", "INFO"); return None
     try: found = (ask or _ask_price)(mid, role)
@@ -960,10 +1025,12 @@ def find_price(mid, role=None, names=(), ask=None, fetch=None, again=False):
         log(f"the price search for {mid} failed: {scrub(e)}", "WARN"); return None
     _SEARCHED.add(str(mid))                                             # PATCH1 R2: a search was made - a refused or failed one is tried again on the next run
     row = verify_price(mid, found, names, fetch)
+    if quiet: k = _known(); k[f"price|{mid}"] = iso(); _put_known(k)
     if row is None:
-        price_missing(role, mid, found); return None
-    rows = _mrows(); rows[str(mid)] = {**row, "at": iso()}; set_setting("MODEL_PRICES", json.dumps(rows, sort_keys=True))
-    _price_card(role, mid, row)
+        if not quiet: price_missing(role, mid, found)
+        return None
+    keep_price(mid, {**row, "at": iso()})
+    if not quiet: _price_card(role, mid, row, walk)
     return _row_of(mid, fam)
 
 
@@ -1120,7 +1187,7 @@ def _usd_m(role, mid):
     if role in CLAUDE_FAMILIES:
         rows = [_family_prices(f) for f in CLAUDE_FAMILIES] + [x for x in (_row_of(m, role) for m in _mrows()) if x and all(k in x for k in TEXT_KEYS)]
         p = max(rows, key=lambda x: (x["out"], x["in"])); return float(p["in"]), float(p["out"])
-    if "pro" in str(mid).lower(): return S("PRICE_GEM_PRO_IN", float), S("PRICE_GEM_PRO_OUT", float)
+    if role == "gem_pro" or "pro" in str(mid).lower(): return S("PRICE_GEM_PRO_IN", float), S("PRICE_GEM_PRO_OUT", float)
     from whatifs.models import _flash_cells; return _flash_cells()      # PR11 G3a: the one source of the Flash cells (they step on 1 Jan 2027)
 
 _USD_M0 = _usd_m      # the real _usd_m: a stand-in _usd_m (a test's) counts as a known price in _counted_price below
@@ -1150,12 +1217,13 @@ def _last_canary(role):
     except ValueError: return None
 
 def canary_allowed(role, cur, cand, now=None):
-    """Step 12: (ok, why) - TEXT_CANARY_ON, not paused, the cap per test and per month (Cost_Log roles CANARY_ITEMS), the governor's extras
+    """Step 12: (ok, why) - TEXT_CANARY_ON, not paused (K36: unless the candidate is of the same maker and family as `cur` and not dearer), the cap per test and per month (Cost_Log roles CANARY_ITEMS), the governor's extras
     allowance, and the role's last canary older than TEXT_CANARY_EVERY_DAYS. Not allowed = no paid call at all."""
     from whatifs import governor
     from whatifs.manage import paused
     if not S("TEXT_CANARY_ON", bool): return False, "TEXT_CANARY_ON is FALSE"
-    if paused(): return False, "the channel is paused"
+    from whatifs import families as FAM
+    if paused() and not FAM.same_line(role, cur, cand): return False, "the channel is paused"
     cost = canary_cost(role, cur, cand); month = governor.month_spend_of(list(CANARY_ITEMS))
     if cost > S("TEXT_CANARY_CAP_INR", float) or month + cost > S("TEXT_CANARY_MONTH_INR", float): return False, "above the canary cap"
     ok, why = governor.extras_allowed(cost)
@@ -1169,6 +1237,12 @@ def _wait(role, cur, cand, why):
     mine = [r for r in store().rows("Model_Changes") if r.get("role") == role and r.get("to") == cand]
     if mine and mine[-1].get("kind") == "canary_wait" and mine[-1].get("why") == str(why)[:300]: return
     log_change(role, cur, cand, "canary_wait", why)
+
+def _may_test(role, cur, cand, now=None):
+    """May the shadow test of this candidate run (canary_allowed)? Its small proof is paid only then; a reason to wait is written down."""
+    ok, why = canary_allowed(role, cur, cand, now)
+    if not ok: _wait(role, cur, cand, f"the canary of {cand} waits: {why}")
+    return ok
 
 def canary(role, cur, cand, ask=None):
     """Steps 10-12: the shadow test of a candidate model for a role. canary_allowed or no call at all; then run_mechanical on the current id and on
@@ -1275,7 +1349,7 @@ def switch_text(role, cand, why):
         if JN._state_of(role, cand) == "pass":
             log_change(role, old, cand, "switch", why)
             return NT.send("text_model_new", f"{PROOFS[role][1][:1].upper()}{PROOFS[role][1][1:]} now runs on {cand} (was {old}): {why}. It passed our check of two planted faults "
-                           "before the old model ended, so films go on. Nothing for you to do.", default="it checks from now on", dedupe_key=f"drift|switch|{role}|{cand}")
+                           "before the move, so films go on. Nothing for you to do.", default="it checks from now on", dedupe_key=f"drift|switch|{role}|{cand}")
     log_change(role, old, cand, "switch", why); fell = _fell(role, old, cand, stood)
     return NT.send("text_model_switch", f"{role} now runs on {cand} (was {old}): {why}.{fell} It is on probation for {S('TEXT_PROBATION_DAYS', int)} days and "
                    "failures roll it back by themselves. 'Go back' returns to the older model now.", buttons=(("OK", "OK"), ("Go back", f"BACK {role}")),
@@ -1362,12 +1436,18 @@ def base_id(mid):
     id that was asked is the SAME model."""
     return _DATED.sub("", str(mid or "").strip().split("/")[-1])
 
+def _one_model(a, b):
+    """The same model under two ids: a date suffix apart, or (K36) a family's numbered and unnumbered id."""
+    from whatifs.families import family
+    a, b = base_id(a), base_id(b); x, y = family(a), family(b)
+    return a == b or bool(x and y and x[0] == y[0] and not (x[1] and y[1]))
+
 def served(role, asked, got):
     """Step 15 (after every 200: models._claude j["model"], models._gemini j["modelVersion"]): the id the reply is costed and noted with. The
     provider naming ANOTHER model than the one asked (date suffixes cut from both) is a re-route (rerouted); a reply that names no model is ok."""
     got = str(got or "").strip().split("/")[-1]
-    if got and base_id(got) != base_id(asked): _OTHER[0] = got; rerouted(role, asked, got)
-    return asked if not got or base_id(asked) == base_id(got) else got
+    if got and not _one_model(got, asked): _OTHER[0] = got; rerouted(role, asked, got)
+    return asked if not got or _one_model(asked, got) else got
 
 def rerouted(role, asked, got):
     """Step 15 (RULINGS_U3a "ahead"): ONE card model_rerouted per (asked, served) pair, answered or not - a CARD at tier "now", never an alarm
@@ -1443,12 +1523,25 @@ def advance(now=None, ask=None, discover=None):
         if state == "price":
             carded = _carded(cand); t = _when(s.get("price_tried"))                   # PATCH1 C5 (SG-MED9): a price searched and not verified is searched again after PRICE_RETRY_DAYS
             again = carded and (t is None or (now - t).days >= PRICE_RETRY_DAYS)
-            if find_price(cand, role, names=id_names(cand), again=again) is None:
+            if find_price(cand, role, names=id_names(cand), again=again, walk=True) is None:
                 if not carded or str(cand) in _SEARCHED: _put(role, price_tried=iso(now))     # PATCH1 R2: a retry whose search was refused or failed keeps its date
                 out[role] = "price"; continue
             _put(role, state="canary"); state = "canary"
+        if state in ("canary", "dearer"):      # K36: the price it pays now - a dearer one is written down, neither tested nor used, while the present one answers
+            from whatifs import families as FAM
+            if FAM.dearer(role, cand, s.get("cur")) and not _cur_gone(role, s.get("cur")):
+                if state != "dearer":
+                    _put(role, state="dearer"); log_change(role, s.get("cur"), cand, "dearer", f"{cand} costs more than {s.get('cur')}: it is not tested and not used")
+                out[role] = "dearer"; continue
+            if state == "dearer": _put(role, state="canary"); state = "canary"
         if state == "canary":
-            if hold(role, cand, f"a newer model is listed ({cand})"): out[role] = "held"; continue      # K2: no paid test of a move that will not be made
+            if proofs_on(role) and not stands_on(role, cand):      # K36: a proven judge's successor passes the small proof FIRST, while the old model answers
+                from whatifs import judgenext as JN
+                got = JN.prove_first(role, cand, now, may=lambda r=role, c=s.get("cur"), m=cand: _may_test(r, c, m, now))
+                if got == "fail":
+                    _put(role, state="rejected", rejected=sorted(set(s.get("rejected") or []) | {cand}))
+                    log_change(role, s.get("cur"), cand, "proof_failed", f"{cand} missed a planted fault of {PROOFS[role][1]}: {s.get('cur')} stays"); out[role] = "rejected"; continue
+                if got != "pass": hold(role, cand, f"a newer model is listed ({cand})", waits=True); out[role] = "held"; continue
             if canary(role, s.get("cur"), cand, ask) is None: out[role] = "canary"; continue
             mine = [r for r in store().rows("Model_Changes") if r.get("kind") == "canary" and r.get("role") == role and r.get("to") == cand]
             try: rows = json.loads(mine[-1].get("detail") or "[]") if mine else []

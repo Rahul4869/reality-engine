@@ -4,7 +4,7 @@
 # - It runs after Publishing, never inside the send. What the senders call (held, as_sent, released, planned, noted, waking) never raises.
 # - What it did stands on tab Feature_Ledger, stage "reach" (rows are only added), and as one plain line in column reach of the post's row on Release_Sheet.
 # - Before anything that publishes or hides, the step is on record. A record that cannot be read or written means: do nothing.
-# - The one thing that goes on without a record is bringing a film back to public.
+# - A look that failed (YouTube, the Sheet, Drive) is "not known": nothing is opened, closed, posted or given back on it; the next run looks again.
 from __future__ import annotations
 import datetime as dt, hashlib, json, os, re, subprocess, time, uuid
 from whatifs.core import S, FAKE, WORK, log, store, iso, now_utc, parse_iso, scrub, set_setting
@@ -22,6 +22,7 @@ WAKE_FROM_H, WAKE_TO_H = 24.0, 72.0      # a Short is stuck at this age
 WAKE_DOWN_MIN = 5.0                 # it stays private at least so long, and "public" is believed only when read twice so far apart
 WAKE_UNITS = 160                    # quota units a whole wake may need: private 50, title 50, public 50, the reads
 WAKE_CARD_H = 2.0                   # still private after so long: the owner is told, once
+WAKE_STALE_H = 24.0                 # so long after its closing, with no "YouTube said no" on record, a Short is opened only by his tap
 HASH_TRIES, HASH_AGAIN_H, HASH_LAST_D = 8, 6.0, 30      # hashtags YouTube refused are tried again so often, so far apart, and never later than so many days
 _TAG_LINE = re.compile(r"^[ \t]*#\w+(?:[ \t]+#\w+)*[ \t]*$")      # a line that holds hashtags and nothing else
 
@@ -471,29 +472,34 @@ def _cell():
     return v if isinstance(v, dict) and v.get("sid") and v.get("vid") else {}
 
 def waking(vid=None):
-    """Is a Short private by the wake right now (with vid: that very video)? Others then leave it alone. Never raises."""
+    """Is a Short private by the wake right now (with vid: that very video)? Others then leave it alone. A cell that cannot be read is no "no": True, and they
+    look again later. Never raises."""
     try:
         v = _cell(); return bool(v) and (vid is None or str(v["vid"]) == str(vid))
-    except Exception: return False
+    except Exception as e: log(f"reach: the wake's cell could not be read, the video is left alone for now: {scrub(e)[:100]}", "WARN"); return True
 
 def _wakes_open(rows):
-    """{sid: {"vid", "at", "title2", "title", "mark", "shut", "opened"}} of the wakes not yet closed: by the log tab, and by the cell when the tab says
-    nothing. title and mark: what YouTube showed at closing; shut: 1 = YouTube closed it, 0 = it never said so, None = the run died; opened: it took "public"."""
+    """{sid: {"vid", "at", "title2", "title", "mark", "shut", "opened", "trying", "refused"}} of the wakes not yet closed: by the log tab, and by the cell when the
+    tab says nothing. title and mark: what YouTube showed at closing; shut: 1 = YouTube closed it, 0 = it never said so, None = the run died; opened: it took "public";
+    trying: an opening was begun and its end is not written; refused: the last one is known not to have opened it."""
     out, closed = {}, set()
     for r in rows:
         if r.get("feature") != "wake|youtube": continue
         sid = str(r.get("episode_id"))
-        if r.get("status") == "taking": e = _ev(r); out[sid] = {"vid": str(e.get("vid") or ""), "at": str(r.get("ts")), "title2": str(e.get("title2") or ""), "title": str(e.get("title") or ""), "mark": str(e.get("mark") or ""), "shut": None, "opened": False}
+        if r.get("status") == "taking": e = _ev(r); out[sid] = {"vid": str(e.get("vid") or ""), "at": str(r.get("ts")), "title2": str(e.get("title2") or ""), "title": str(e.get("title") or ""), "mark": str(e.get("mark") or ""), "shut": None, "opened": False, "trying": False, "refused": False}
         elif r.get("status") in ("back", "left"): out.pop(sid, None); closed.add(sid)
         elif sid in out and r.get("status") in ("down", "unknown"): out[sid]["shut"] = 1 if r["status"] == "down" else 0
-        elif sid in out and r.get("status") == "opened": out[sid]["opened"] = True
+        elif sid in out and r.get("status") == "opened": out[sid].update(opened=True, trying=False)
+        elif sid in out and r.get("status") == "restoring": out[sid].update(trying=True, refused=False)
+        elif sid in out and r.get("status") == "refused": out[sid].update(trying=False, refused=True)
     cell = _cell(); sid = str(cell.get("sid") or "")
     if cell and sid not in out:
         if sid in closed: set_setting("SHORT_WAKE_OPEN", "")
-        else: out[sid] = {"vid": str(cell["vid"]), "at": str(cell.get("at") or ""), "title2": str(cell.get("title2") or ""), "title": str(cell.get("title") or ""), "mark": str(cell.get("mark") or ""), "shut": cell.get("shut"), "opened": bool(cell.get("opened"))}
+        else: out[sid] = {"vid": str(cell["vid"]), "at": str(cell.get("at") or ""), "title2": str(cell.get("title2") or ""), "title": str(cell.get("title") or ""), "mark": str(cell.get("mark") or ""), "shut": cell.get("shut"), "opened": bool(cell.get("opened")), "trying": bool(cell.get("trying")), "refused": bool(cell.get("refused"))}
     elif cell:
         if out[sid]["shut"] is None: out[sid]["shut"] = cell.get("shut")
         out[sid]["opened"] = out[sid]["opened"] or bool(cell.get("opened"))
+        for k in ("trying", "refused"): out[sid][k] = out[sid][k] or bool(cell.get(k))
     return out
 
 def _note_cell(**k):
@@ -526,52 +532,59 @@ def _close(sid, vid, status, line, now):
         except Exception as e: log(f"reach: the card of the wake was not closed: {scrub(e)[:120]}", "WARN")
     say(sid, "youtube", line, now)
 
-def _try(f, other):
-    """f(), or `other` when it cannot be asked: a record that cannot be read never keeps a Short private."""
-    try: return f()
-    except Exception as e: log(f"reach: the wake goes on without a record it could not read: {scrub(e)[:100]}", "WARN"); return other
+def _unknown(sid, vid, late, e):
+    """A look that failed is not an answer: nothing is opened, closed or given back on it, the next run looks again; after WAKE_CARD_H he is told."""
+    log(f"reach: {sid}: a record of the wake could not be looked at, nothing is changed on that: {scrub(e)[:120]}", "WARN", sid)
+    if late: _tell(sid, vid, "A Short of ours may still be private after a short pause we gave it: a record about it cannot be read just now. It is tried again at every run; you can also set it to Public yourself:")
+    return "unread"
 
 def _took_down(vid):
     """Did he take this video down himself (org/risk.his_own: his "Take it down", his own delete)? A read that fails raises."""
     return bool(vid) and any(r.get("rule") == "WATCH" and str(r.get("new")) == str(vid) and "his_delete" in str(r.get("numbers")) for r in store().rows("Decisions"))
 
 def _closed(vid, x):
-    """JOB K30: what closed a Short while the wake held it private, "" = nothing. Only a mark that IS there counts: a record that cannot be read closes nothing."""
+    """JOB K30: what closed a Short while the wake held it private, "" = nothing. Only a true answer says either: a record that cannot be read RAISES, and the
+    caller changes nothing on it."""
     if (x or {}).get("kids"): return "YouTube marked it as made for kids"
-    try:
-        from whatifs import hdgate as HG, lastday as LD
-        if _took_down(vid): return "you took it down"
-        marks = (f"copyright_claim|{vid}", f"risk_gone|{vid}", f"risk_lock|{vid}", f"risk_lock|strike|{vid}", f"kids|{vid}", f"film_changed|{vid}|")
-        if any(str(r.get("dedupe_key") or "").startswith(marks) for r in store().rows("Owner_Actions")) or any(str(k).startswith((f"claim|{vid}|", f"strike|{vid}")) for k in LD._matters()): return "a claim or a warning about it came in"
-        if (row := HG.row(vid)) and row.get("state") in (HG.BLOCKED, HG.LOCKED, HG.KEPT): return "a check of it failed"
-    except Exception as e: log(f"reach: the marks of {vid} could not be read, the wake goes on: {scrub(e)[:100]}", "WARN")
+    from whatifs import hdgate as HG, lastday as LD
+    if _took_down(vid): return "you took it down"
+    marks = (f"copyright_claim|{vid}", f"risk_gone|{vid}", f"risk_lock|{vid}", f"risk_lock|strike|{vid}", f"kids|{vid}", f"film_changed|{vid}|")
+    if any(str(r.get("dedupe_key") or "").startswith(marks) for r in store().rows("Owner_Actions")) or any(str(k).startswith((f"claim|{vid}|", f"strike|{vid}")) for k in LD._matters()): return "a claim or a warning about it came in"
+    if (row := HG.row(vid)) and row.get("state") in (HG.BLOCKED, HG.LOCKED, HG.KEPT): return "a check of it failed"
     return ""
 
 def _declares(sid):
-    """Does this film answer yes to YouTube's question about AI?"""
+    """Does this film answer yes to YouTube's question about AI? A record that cannot be read raises: that is no "no"."""
     from whatifs import release as REL
-    return _try(lambda: bool((row := REL._short_row(sid)) and REL.ai_answer(row)), False)
+    row = REL._short_row(sid); return bool(row and REL.ai_answer(row))
 
 STAYS = "it stays private"
 
 def _doubt(w, x, t0, now):
     """JOB K33 c: why it is not certain that this Short is private by the wake alone and untouched since, "" = certain."""
     if w.get("opened"): return "it was made public again and is private now"
+    if w.get("trying"): return "we began to make it public again and how that ended is not written down"
     if w.get("shut") == 0: return "YouTube never said that we were the ones who closed it"
     if w.get("shut") is None and (not t0 or _hours(t0, now) >= WAKE_CARD_H): return "the run that closed it stopped before it wrote that down"
     if not w.get("mark"): return "what it looked like when it was closed is not written down"
     if x.get("mark") != w["mark"] or str(x.get("title") or "") not in (w.get("title"), w.get("title2") or w.get("title")): return "somebody has changed it since it was closed"
+    if not w.get("refused") and (not t0 or _hours(t0, now) >= WAKE_STALE_H): return "it was closed more than a day ago and nothing written says why it is still private"
     return ""
 
 def _back(sid, w, rows, now):
-    """One wake that is open: make sure the Short is public again. Nothing here waits for a pause, a switch or a record."""
+    """One wake that is open: make sure the Short is public again. Nothing here waits for a pause or a switch. A look that fails (YouTube, the Sheet) is not an
+    answer: nothing is opened, closed or given back on it, and the next run looks again."""
     from whatifs import publish as PUB, publicdoor as DOOR, drift as DR, hdgate as HG
     vid = w["vid"]; t0 = parse_iso(w["at"])
     if _near(t0, now, dt.timedelta(minutes=WAKE_DOWN_MIN)): return "resting"
     mine = _of(rows, sid, "wake|youtube")
-    if _try(lambda: DOOR.his_refusal(sid) or DOOR.verdict(sid)[0] == "fail", False): _close(sid, vid, "left", "woken, then stopped by your word or the film judge: it stays private", now); return "left"
     late = bool(t0 and _hours(t0, now) >= WAKE_CARD_H)
-    if _try(lambda: DR.yt_exceeded("main", now), False):
+    try:
+        stopped = DOOR.his_refusal(sid, strict=True) or DOOR.verdict(sid)[0] == "fail"
+        spent = not stopped and DR.yt_exceeded("main", now)
+    except Exception as e: return _unknown(sid, vid, late, e)
+    if stopped: _close(sid, vid, "left", "woken, then stopped by your word or the film judge: it stays private", now); return "left"
+    if spent:
         if late: _tell(sid, vid, "A Short of ours is still private: YouTube's day of calls is used up. It is made public when the day starts again; you can also set it to Public yourself:")
         return "quota"
     seen = PUB.yt_look([vid]); x = (seen or {}).get(vid)
@@ -587,12 +600,16 @@ def _back(sid, w, rows, now):
         first = next((r for r in mine if r.get("status") == "public"), None)
         if not first: _try_put(sid, "wake|youtube", "public", now, vid=vid); return "seen"
         if _near(parse_iso(first.get("ts")), now, dt.timedelta(minutes=WAKE_DOWN_MIN)): return "seen"
-        if x.get("ai") is False and _declares(sid): PUB.yt_set_label(vid, True)      # a privacy change never costs the AI declaration
+        try: label = x.get("ai") is False and _declares(sid)
+        except Exception as e: return _unknown(sid, vid, late, e)
+        if label: PUB.yt_set_label(vid, True)      # a privacy change never costs the AI declaration
         _close(sid, vid, "back", "woken: it was private for a few minutes and is public again", now); return "back"
     if x and (x.get("privacy") != "private" or x.get("publish_at")):
         _close(sid, vid, "left", f"woken: somebody has set it {'to a time' if x.get('publish_at') else x.get('privacy')}: it is left as it is", now)
         _tell(sid, vid, "A Short was being woken and was then changed by hand, so it is left as it is. If it should be public, set it here:", STAYS); return "left"
-    if why := _closed(vid, x):      # JOB K30: what was closed while it was down stays closed
+    try: why = _closed(vid, x)
+    except Exception as e: return _unknown(sid, vid, late, e)
+    if why:      # JOB K30: what was closed while it was down stays closed
         _close(sid, vid, "left", f"woken, then {why}: it stays private", now); _tell(sid, vid, f"A Short of ours stays private: while it was down for a few minutes, {why}. If it should be public, set it here:", STAYS); return "left"
     if why := _doubt(w, x, t0, now):
         _close(sid, vid, "left", f"woken: {why}: it stays private", now); _tell(sid, vid, f"A Short of ours stays private, because {why}. If it should be public, set it here:", STAYS); return "left"
@@ -601,16 +618,21 @@ def _back(sid, w, rows, now):
         try:
             if PUB.yt_set_title(vid, w["title2"]): _try_put(sid, "wake|youtube", "titled", now, vid=vid)
         except Exception as e: log(f"reach: the second title of {sid} was not set: {scrub(e)[:120]}", "WARN", sid)
-    _try_put(sid, "wake|youtube", "restoring", now, vid=vid)
-    took = False
+    try: _put(sid, "wake|youtube", "restoring", now, vid=vid)      # on record BEFORE it is opened: else a later private could not be told from our own
+    except Exception as e: return _unknown(sid, vid, late, e)
+    _note_cell(trying=1, refused=0)
+    took = None
     try: took = HG.give_back(sid, vid, now)
     except Exception as e: log(f"reach: {sid} could not be made public again: {scrub(e)[:120]}", "ERROR", sid)
-    if took: _note_cell(opened=1); _try_put(sid, "wake|youtube", "opened", now, vid=vid)      # JOB K33 c: from now on a private video is somebody's hand
+    if took: _note_cell(opened=1, trying=0); _try_put(sid, "wake|youtube", "opened", now, vid=vid)      # JOB K33 c: from now on a private video is somebody's hand
     after = (PUB.yt_look([vid]) or {}).get(vid)
+    if not took and (took is False or (after or {}).get("privacy") == "private"):      # YouTube said no, or shows it still closed: known not to be opened
+        _note_cell(trying=0, refused=1); _try_put(sid, "wake|youtube", "refused", now, vid=vid)
     if after and after.get("privacy") == "public":
         _try_put(sid, "wake|youtube", "public", now, vid=vid)
-        if after.get("ai") is False and _declares(sid):
-            try: PUB.yt_set_label(vid, True)
+        if after.get("ai") is False:
+            try:
+                if _declares(sid): PUB.yt_set_label(vid, True)
             except Exception as e: log(f"reach: the AI declaration of {sid} could not be set again: {scrub(e)[:120]}", "ERROR", sid)
         return "seen"
     log(f"reach: {sid} is still private after the wake ({'the change was sent' if took else 'YouTube did not take the change'}): tried again at the next run", "ERROR", sid)
@@ -622,7 +644,11 @@ def restore(now=None):
     try:
         now = now or now_utc()
         try: rows = _read()
-        except Exception as e: rows = []; log(f"reach: the log tab could not be read: the wake's cell is asked alone ({scrub(e)[:100]})", "WARN")
+        except Exception as e:      # what became of a woken Short stands on that tab: not read = not known, nothing is opened or closed on it
+            log(f"reach: the log tab could not be read: no woken Short is touched until it can ({scrub(e)[:100]})", "WARN")
+            for sid, w in _wakes_open([]).items():
+                if (t := parse_iso(w.get("at"))) and _hours(t, now) >= WAKE_CARD_H: _tell(sid, w["vid"], "A Short of ours may still be private after a short pause we gave it. Look here and set it to Public:")
+            return
         for sid, w in _wakes_open(rows).items():
             try: _back(sid, w, rows, now)
             except Exception as e:
@@ -634,7 +660,7 @@ def _marked(sid, vid):
     """A claim, a strike, a block or a person's hand on this film by any record of ours; True too when a record cannot be read."""
     try:
         from whatifs import publish as PUB, publicdoor as DOOR, hdgate as HG, lastday as LD
-        if PUB.by_person(vid) or DOOR.hand_vid(sid) or DOOR.his_refusal(sid): return True
+        if PUB.by_person(vid) or DOOR.hand_vid(sid) or DOOR.his_refusal(sid, strict=True): return True
         starts = (f"film_changed|{vid}|", f"copyright_claim|{vid}", f"risk_gone|{vid}", f"risk_lock|{vid}", f"risk_lock|strike|{vid}", f"kids|{vid}")
         for r in store().rows("Owner_Actions"):
             key = str(r.get("dedupe_key") or "")

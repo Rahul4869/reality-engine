@@ -231,13 +231,15 @@ def film_card(now):
 def give_back(film_id, vid, now=None):
     """The way back of a Short this channel had public minutes ago and set private itself for a moment (whatifs/reachhelps.py, the wake). The door is
     asked; HIS refusal and a film the judge failed stay private. Its other answers (the month's count, another cut's row) speak of a NEW film: this very
-    file was public, so it goes back. A record that cannot be read holds nothing. True when YouTube took the change."""
+    file was public, so it goes back. A record that cannot be read is not an answer: nothing is given back on it (False), the next run asks again. True
+    when YouTube took the change."""
     from whatifs import publish as PUB, publicdoor as DOOR
     try:
+        if DOOR.his_refusal(film_id, strict=True) or DOOR.verdict(film_id)[0] == "fail": return False
         ok, why = DOOR.may_go_public(film_id, "the wake of a stuck Short", None, "short", now, vid=vid)
-        if not ok and (DOOR.his_refusal(film_id) or DOOR.verdict(film_id)[0] == "fail"): return False
         if not ok: log(f"HD gate: {film_id} goes back to public after its wake although the door says '{why}': it was public with this file", "WARN")
-    except Exception as e: log(f"HD gate: the door could not be asked about {film_id} ({scrub(e)[:100]}): it was public minutes ago, so it goes back", "WARN")
+    except Exception as e:
+        log(f"HD gate: the door could not be asked about {film_id} ({scrub(e)[:100]}): nothing is given back on that, the next run asks again", "WARN"); return False
     return bool(PUB.yt_set_privacy(vid, "public"))
 
 # ------------------------------------------------------------------ the long video (step 10): its public time moves, it is never made public by code
@@ -361,6 +363,9 @@ def long_tick(now=None):
                     line = long_line(e, got, now); store().update("Episodes", "episode_id", e["episode_id"], {"hd_gate": line, "updated": iso()})
                     if not got.get("hd"): log(f"HD gate: {e['episode_id']} is public without HD (a miss): {line}", "WARN")
                 continue
+            shown, ours = parse_iso(got.get("publish_at")), [t for t in (parse_iso(e.get("public_at")), slot) if t]
+            if "publish_at" in got and not (shown and any(abs((shown - t).total_seconds()) <= 60 for t in ours)):      # he set another hour in Studio, or took ours off: his choice stands
+                log(f"HD gate: {e['episode_id']} does not show the hour we set: it was changed in Studio and is left as it is", "INFO", e["episode_id"]); continue
             act, target = long_step(slot, parse_iso(e.get("public_at")) or slot, got, now)
             from whatifs import publicdoor as DOOR
             if act in ("push", "pull") and not DOOR.may_go_public(e["episode_id"], "R8", None, "long", now, vid=e["yt_id"])[0]: continue      # T11 of job 26 (R8): no new time without the judge's pass

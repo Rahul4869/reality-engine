@@ -67,15 +67,20 @@ def discover_models(write=True, dead=()) -> dict:
             if k in DR.TEXT_ROLES and was: DR.mark_not_found(k, was)      # JOB 2B N3 (LIVE_AUDIT C9): remembered, so no later refresh picks it again
             if k not in DR.TEXT_ROLES or not was or (chosen.get(k) and chosen[k] != was and DR.price_known(chosen[k])): continue      # a priced newer id: step 14's emergency below, as before
             chosen[k] = DR.revive(k, was, found) or was; done.add(k)
+        switched = {}                                               # step 14's emergency switches of this call: the model they replaced no longer answers
         for k, v in list(chosen.items()):                           # v12 DRIFT S2: no model is switched silently - a changed one is a candidate
             if not v or k in done: continue
             if old.get(k) and old[k]["model"] != v and not DR.on() and k not in dead and DR.proofs_on(k): chosen[k] = old[k]["model"]; continue      # K2: the silent switch of DRIFT_ON FALSE
-            if old.get(k) and old[k]["model"] != v and DR.on(): chosen[k] = v if DR.propose(k, old[k]["model"], v, found) == "switched" else old[k]["model"]      # step 14: the emergency's priced switch stands
+            if old.get(k) and old[k]["model"] != v and DR.on():
+                if DR.propose(k, old[k]["model"], v, found) == "switched": switched[k] = v      # step 14: the emergency's priced switch stands
+                else: chosen[k] = old[k]["model"]
         if old and S("LEVEL_EXAM_ON", bool):
             try:
                 from whatifs import levelexam as LE
                 chosen = LE.gate_models(old, chosen, dead=dead, skip=done)
             except Exception as e: log(f"level exam gate failed: {type(e).__name__}", "WARN")
+        for k, v in switched.items():                               # K36: the gate never writes a model that answers 'not found' back into the tab
+            if chosen.get(k) == old[k]["model"]: chosen[k] = v
         rows = [{"role": k, "provider": "anthropic" if k in CLAUDE_FAMILIES else "google", "model": v, "chosen_at": iso()} for k, v in chosen.items() if v]
         rows += [r for k, r in old.items() if not chosen.get(k)]
         if rows: store().replace("Models", rows)

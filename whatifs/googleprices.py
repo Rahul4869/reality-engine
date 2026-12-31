@@ -27,12 +27,16 @@ CELLS = {("flash", 0): ("PRICE_GEM_FLASH_IN", "PRICE_GEM_FLASH_OUT"), ("flash", 
 
 # ------------------------------------------------------------------ the page
 def _rows(text, mid):
-    """{"input price": [lines], "output price": [lines]} of the model's own section, its table headed Standard alone, wherever it stands (the slower, cheaper ways have their own); no such heading = nothing."""
+    """{"input price": [lines], "output price": [lines]} of the model's own section, its table headed Standard alone, wherever it stands (the slower, cheaper ways have their own); no such heading = nothing.
+    K36: a numbered id of a family whose section bears the family's unnumbered name is read there."""
+    from whatifs.families import family
+    f = family(mid); mark = "{#%s}" % mid
+    if f and f[1] and mark not in str(text or ""): mark = "{#%s}" % ("gem" "ini-" + f[0])
     part, on = [], False
     for line in str(text or "").splitlines():
         if line.startswith("## "):
             if on: break
-            on = "{#%s}" % mid in line
+            on = mark in line
         elif on: part.append(line.strip())
     out, now, on = {}, "", False
     for line in part:

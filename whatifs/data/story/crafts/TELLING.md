@@ -5,7 +5,7 @@ WHAT VIEWERS OF THE FILMS THAT WIN GO BACK TO, again and again:
 - WHAT SAVED THEM TURNS ON THEM, or something answers that should not be there.
 WHERE THEY DO NOT GO BACK: what is explained after the deed, a rule explained twice, a moment in which nobody can see who is where, waiting, hiding, the long goodbye.
 THE FILM: chosen in the feed for one impossible promise, kept at once; every half minute gives something and asks for the next. So:
-1. THREE STEPS: the first sentence shows the impossible thing to one who can lose by it; by second 5 its first proof; by second 8 a second question.
+1. THREE STEPS: the first sentence shows the impossible thing to one who can lose by it; by second 5 its first proof; by second 8 a second question. Of 109 such openings, the hero calm under something mighty won twice as often as it lost; a gift just won never did.
 2. BUILT FROM SUCH MOMENTS, grown out of each other. What lies between them is short and winds the spring; how it began is one breath inside a deed.
 3. THE HERO IS KNOWN BY WHAT THEY DO, never by what the teller says of them.
 4. TOLD BY ONE WHO IS IN IT, with a reason to tell it; the first "I" says who that is. Whole passages, as somebody talks. Nothing explained, no picture described. One detail nobody could invent.

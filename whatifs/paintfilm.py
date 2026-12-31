@@ -964,6 +964,7 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
             raise
         except Exception as e:
             CF._back_in(p)
+            if type(e) is CW.Declined and not _desk_stage(p, script): raise CF.WriterNo(f"its painter sheets: {scrub(e)[:200]}") from e      # refused for good: no wait ends it
             return _fallback(p, script, wd, f"its painter sheets were not asked ({scrub(e)[:120]})")
         painted["sheets"] = [dict(s) for s in sheets or ()]
         _dump(p, script, wd)

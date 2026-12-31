@@ -20,6 +20,7 @@ OLD_STANDARDS = {
     "EFFORT_OVERRIDES": ("",),
     "ELEVEN_STABILITY": ("0.5",),
     "FREE_MOTION_ON": ("TRUE",),
+    "GEM_TIER_ALIASES": ("",),      # K36 (31 Dec 2026): the empty cell of before gets the family word of Google's new Flash
     "HD_GATE_ON": ("FALSE",),
     "IG_TRIAL_REELS_ON": ("TRUE",),
     "JURY_COMMENT_ON": ("TRUE",),

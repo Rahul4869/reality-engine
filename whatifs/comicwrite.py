@@ -292,6 +292,10 @@ def hard_of(faults):
         if "unsafe:" in f or "the paper has no lines" in f or "lines but the clock has" in f or (m and not lo * (1 - CF.LENGTH_OFF) <= int(m[1]) <= hi * (1 + CF.LENGTH_OFF)): out.append(f)
     return out
 
+class Declined(Held):
+    """The writer declines this content, for good: every model of the role, at both tries (models.Declined). The same words asked again are refused again."""
+
+
 class Away(RuntimeError):
     """An outside writing service did not answer (5xx, 401, 404, quota/credit closed): the film waits and keeps what it wrote so far."""
 
@@ -950,12 +954,16 @@ def _unwrapped(read, d):
         raise e
 
 
+_NO = "declined this request"      # models.Declined's words, as they reach a reader through "all models failed"
+
+
 def ask_read(purse, ask, step, system, prompt, read, role=None):
     """One step's call and its reading. A call that fails or a reply that cannot be read (none is one) is asked once more, then Held, with one log line. None = a step that _may_fall left out for the money."""
     from whatifs import drift as DR, models as M
     def guarded(*a, **k):
         try: return ask(*a, **k)
         except (Held, Away): raise
+        except M.Declined as e: raise _Failed(str(e)) from e
         except M.Truncated as e: raise Held(f"{step}: the reply was cut off at the token limit ({str(e)[:160]})") from e
         except RuntimeError as e:
             if "reply was cut" in str(e).lower(): raise Held(f"{step}: the reply was cut off at the token limit ({str(e)[:160]})") from e
@@ -969,7 +977,7 @@ def ask_read(purse, ask, step, system, prompt, read, role=None):
         said = at[0].file(at[1], f".{role or ROLE[step][0]}.reply.json")
         if os.path.exists(said):
             d = _load(said)
-            if "held" in d: raise Held(d["held"])
+            if "held" in d: raise (Declined if _NO in d["held"] else Held)(d["held"])
             return d["result"]
     keep = lambda d: said and LATER is not None and half_on() and _dump(said, d)
     if at: purse.direct = False
@@ -986,10 +994,10 @@ def ask_read(purse, ask, step, system, prompt, read, role=None):
             return out
         except (_Failed, ValueError, KeyError, TypeError, AttributeError, IndexError) as e: why = str(e)[:1200] or type(e).__name__; more = str(getattr(e, "again", ""))      # RULES 53: what is to be mended goes along where its reader names it. 27 Dec 2026: the second try hears every fault (200 letters held one of nine)
     FT.refused(maker, why, FT.film_of(purse), "fallback")
-    from whatifs.core import log; why = why[:200]
+    from whatifs.core import log; no = _NO in why; why = why[:200] + (f"; the writer {_NO}" if no and _NO not in why[:200] else "")
     log(f"comic writing: {step} held after one more try: {why[:160]}", "WARN", purse.ep if hasattr(purse, "ep") else purse.p.ep)
     keep({"held": f"{step}: the reply could not be read twice ({why})"})
-    raise Held(f"{step}: the reply could not be read twice ({why})")
+    raise (Declined if no else Held)(f"{step}: the reply could not be read twice ({why})")
 
 
 def _text(v, what):

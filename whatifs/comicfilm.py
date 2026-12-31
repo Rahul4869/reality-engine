@@ -42,6 +42,7 @@ COVER_WAIT_H = 24                # a cover that cannot be read is waited for so 
 Held, Waits = SF.Held, SF.Waits
 class DoorNo(Held): """The door's judge said no: its own card told him (publicdoor), so no second one is sent."""
 class NotReady(DoorNo): """A paper that breaks the film's laws after its repairs: the next idea is taken, nobody is told."""
+class WriterNo(Held): """The writer refuses this film for good after its voice was paid: it is set aside and the next one goes on."""
 class GiveWay(Held): """A painted film whose pictures cannot be finished: its idea goes back on the list, the next one starts, he hears one line."""
 class SafeWait(Waits): """Too many safe shots: the film waits, and nothing is bought for it meanwhile."""
 class Dear(Waits): """The film's own stop is in the way (a price rose, too few sheets fit): no month's money ever lifts it, so it is never held for money (_dear)."""
@@ -2552,7 +2553,9 @@ def make(p, wd, now, have=None):
     elif p.get("unwritten"):                                              # the desk's paper lacks parts: they are made as for any film; its voices are paid, so what cannot be written closes nothing
         p["step"] = "script"; SF._clock(MINUTES["script"]); _pays(p, "the missing parts", 0.0, "voice")
         try: _write(p, wd, have, now=now, closed=load("script.json"))
-        except Held as x: p.update(step="spoken"); raise Waits(f"what the desk's paper lacks ({', '.join(p['unwritten'])}) was not written, its voices are kept: {x}")
+        except Held as x:
+            if isinstance(x.__context__, CW.Declined): raise WriterNo(f"its missing parts: {x}") from x      # refused for good: never asked for ever
+            p.update(step="spoken"); raise Waits(f"what the desk's paper lacks ({', '.join(p['unwritten'])}) was not written, its voices are kept: {x}")
         p.pop("unwritten")
     elif "voice" not in have and (p.get("mending") or (not p.get("own_mend") and CW.new_points(p.get("law")))):      # a paper that waited meets what the law and our films learned meanwhile; on the month's money once a film
         SF._clock(MINUTES["script"]); from whatifs import governor as G; ok, why = G.extras_allowed(relaw_inr(), kind="film", ref=p["id"])
@@ -3342,9 +3345,9 @@ def resume_dated(now=None):
     for r in sorted(held, key=lambda x: str(_tried(str(x["id"])).get("was") or "")):
         fid, vid = str(r["id"]), str(r["yt_id"]); rec = _tried(fid)
         try:
-            stt = PUB.yt_status_full(vid) or {}; his = parse_iso(stt.get("publishAt"))
-            if his or stt.get("privacyStatus") == "public":
-                _try(fid, dict(rec, at=iso(his or now), was=""), now); store().update("Specials", "id", fid, {"status": "POSTED"}); continue
+            stt = PUB.yt_status_full(vid) or {}; his = parse_iso(stt.get("publishAt")); seen = stt.get("privacyStatus")
+            if his or seen in ("public", "unlisted"):      # he dated, opened or unlisted it meanwhile: it stands
+                _try(fid, dict(rec, at="" if seen == "unlisted" and not his else iso(his or now), was=""), now); store().update("Specials", "id", fid, {"status": "POSTED"}); continue
             at = _next_free(rec.get("was"), after, fid)
             if not at or not _handfile(fid) and not DOOR.may_go_public(fid, "R9", None, KIND, now=now, vid=vid)[0]:
                 log(f"long film {fid} stays held and private: no free day or no pass", "WARN", fid); continue
@@ -3585,16 +3588,28 @@ def _finish(row, h, now):
         if not public or n < FINISH_TRIES: return False      # hidden, it is not opened without its words
         log(f"long film {fid}: YouTube did not take its words in {n} tries: it stays as he put it up", "WARN", fid)
     if public and (t := parse_iso(_tried(fid).get("at"))) and t > now: _hand_keep(fid, h, now, at=iso(now))      # he opened it himself before the hour
-    if not public and not h.get("his_hour"):
+    his = not public and not h.get("his_hour") and _his_choice(got, h)
+    if his is not False:      # what he set in Studio stands: no hour and no visibility of ours is written over it
+        h = dict(h, his_hour=True); _hand_keep(fid, h, now, at=his)
+    ours = not public and not h.get("his_hour") and got.get("publish_at")      # our own hour already stands there (a pass that stopped after it set it)
+    if not public and not h.get("his_hour") and not ours:
         if not DOOR.may_go_public(fid, "R9", None, KIND, now=now, vid=vid)[0]: return False
         at = parse_iso(_tried(fid).get("at"))
         if not at or at <= now: at = parse_iso(publish_slot(now, but=fid))
         if not at or not PUB.yt_schedule(vid, iso(at)): return False      # JOB K30 G3: no free hour: it stays hidden, asked again at the next tick
-        _hand_keep(fid, h, now, at=iso(at))
+        h = dict(h, set_at=iso(at)); _hand_keep(fid, h, now, at=iso(at))
     _went(dict(row, cover="" if got.get("cover") else row.get("cover")), {"yt_id": vid, "status": "POSTED"}, wd, True)
     _hand_keep(fid, dict(_hand(fid), state="done"), now)
     if h.get("file") and h["file"] != row.get("file"): PUB.drive_delete(h["file"].removeprefix("drive:"))
     return True
+
+def _his_choice(got, h):
+    """A hidden film as YouTube shows it: False = as we would leave it (private with no hour, or with the very hour we set), else the hour he gave it ("" = none:
+    unlisted, or our hour taken off)."""
+    seen, mine = parse_iso(got.get("publish_at")), parse_iso(h.get("set_at"))
+    if got.get("privacy") == "unlisted": return ""
+    if seen: return False if mine and abs((seen - mine).total_seconds()) <= 60 else iso(seen)
+    return "" if mine else False
 
 def _beside(row, h, now):
     """A second copy, found after the film was put up or uploaded: one stays, one card says which. Ours stays unless his is public while ours is still hidden: then ours is kept from opening."""
@@ -3632,6 +3647,17 @@ def _none(p, why, now, kept=False):
     try: NT.send("slot_skipped", f"The comic film '{p['title']}' was given up: {why}.{tail}", episode=p["id"], dedupe_key=f"comic_none|{p['id']}" + (f"|{p['tries']}" if p.get("tries") else ""))
     except Exception as x: log(f"the line about the comic film was not sent: {scrub(x)[:120]}", "WARN")
     return {"ok": False, "why": why, "id": p["id"]}
+
+def _set_aside(p, why, now):
+    """The story writer refuses this film for good: its paper is closed and its idea is not taken up again; what was paid, the voice first, stays in Drive. One plain card, and the next film goes on."""
+    from whatifs import notify as NT
+    try: _book_orders(p["id"])
+    except Exception as x: log(f"comic film {p['id']}: its open orders were not booked: {scrub(x)[:120]}", "WARN", p["id"])
+    _close(p, f"none: the story writer refuses it: {why}", now); log(f"comic film {p['id']}: set aside, the story writer refuses it: {why[:200]}", "WARN", p["id"])
+    try: NT.send("slot_skipped", f"The film '{p.get('title') or p['id']}' is set aside: the story writer refuses to write its pictures. Its voice is kept in your Drive. The next film goes on by itself. Nothing for you to do.",
+                 episode=p["id"], dedupe_key=f"comic_none|{p['id']}")
+    except Exception as x: log(f"the line about the film set aside was not sent: {scrub(x)[:120]}", "WARN")
+    return {"ok": False, "why": "the story writer refuses it", "id": p["id"]}
 
 # ------------------------------------------------------------------ no film waits for ever
 def _dry(p, now):
@@ -4135,6 +4161,7 @@ def _film(now, private):
         _keep(p, now); return {"ok": False, "waits": str(x), "id": p["id"]}
     except GiveWay as x: return _give_way(p, scrub(x)[:160], now)
     except DoorNo as x: _close(p, f"none: {x}", now); return {"ok": False, "why": str(x), "id": p["id"]}
+    except WriterNo as x: return _set_aside(p, scrub(x), now)
     except Held as x:
         if str(x).startswith("money") and (_had(p["id"]) > 0 or SF._rows(p)): return _dear(p, scrub(x), now)
         if str(x).startswith("money") and S("PAINTED_ON", bool) and not p.get("painted_fallback") and not _had(p["id"]):      # refused before anything was paid: no idea is burnt by a price

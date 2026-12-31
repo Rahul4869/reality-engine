@@ -2264,10 +2264,11 @@ def _picture_door(shots, ep, brk, w, h, usd=None):
     CLOCK 15 Dec - why the eye was closed mid-way, empty while it is not)."""
     from whatifs import governor as G, push as PU, media as MD
     n = sum(1 for s in shots if s.get("src") not in ("loop", "same") and (s.get("src") == "picture" or not s["i"]))      # the pictures make() buys (the first always; then each 'picture' shot)
-    u = S("USD_INR", float); look = (S("PRICE_GEM_FLASH_IN", float) + S("PRICE_GEM_FLASH_OUT", float)) * 4000 / 1e6 * u
+    from whatifs import models as M
+    fi, fo = M._flash_cells(); u = S("USD_INR", float); look = (fi + fo) * 4000 / 1e6 * u
     est = n * ((1 + PICTURE_FIX_TRIES + PICTURE_LAST_TRIES) * look + (PICTURE_FIX_TRIES + PICTURE_LAST_TRIES) * (MD.still_usd(w, h) if usd is None else usd) * u)      # STAGE 1 D5: usd = a form-D picture's price (its maker's bound) | STAGE 1B item 3: + the last simple try
     if S("SHORT_STILLS_LOOK_ON", bool) and n >= 2:               # STAGE 1B J4/J5: + the look over all of them (as many tokens in a picture as a look of the eye, one answer out) and its re-makes, each looked at once | DESK B1b: + the second look, after them
-        est += STILLS_LOOKS * (n * S("PRICE_GEM_FLASH_IN", float) + S("PRICE_GEM_FLASH_OUT", float)) * 4000 / 1e6 * u + min(n, STILLS_LOOK_MOST) * ((MD.still_usd(w, h) if usd is None else usd) * u + look)
+        est += STILLS_LOOKS * (n * fi + fo) * 4000 / 1e6 * u + min(n, STILLS_LOOK_MOST) * ((MD.still_usd(w, h) if usd is None else usd) * u + look)
     if any(s.get("insert") for s in shots): est += look            # row 20: the one look at the ground of the drawn moment
     if usd is not None and S("SHORT_BEAT_ON", bool):               # THE BEAT SHEET (22 Dec 2026): a form-D Short's first picture as a stranger sees it (its re-makes are inside the tries counted above)
         from whatifs import beat as BEAT
@@ -2382,7 +2383,7 @@ def _picture_road(sc, s, img, made_with, pic, say, ep, w, h, eye, still=None):
     from whatifs.core import cost_mark
     bought = 0
     est = round(S("SHORT_VARIANT_EST_INR", float) + float(eye.get("pic_inr") if eye.get("pic_inr") is not None else MD.still_usd(w, h) * S("USD_INR", float))
-                + float(eye.get("look_inr") or (S("PRICE_GEM_FLASH_IN", float) + S("PRICE_GEM_FLASH_OUT", float)) * 4000 / 1e6 * S("USD_INR", float)), 2)
+                + float(eye.get("look_inr") or sum(M._flash_cells()) * 4000 / 1e6 * S("USD_INR", float)), 2)
     left = time_left_min()
     if left is not None and left < PICTURE_EYE_LEFT_MIN: ok, why = False, f"{left:.0f} minutes of the job are left"
     elif eye.get("brk"):
@@ -2568,7 +2569,8 @@ def _stills_once_more(shown, wd, ep, head, eye):
     from whatifs import governor as G, push as PU
     left = time_left_min()
     if left is not None and left < PICTURE_EYE_LEFT_MIN: return None, "the job's clock: the pictures were not looked at together"      # no look fits the job any more (PICTURE CLOCK 15 Dec): the money door is not asked
-    est = (len(shown) * S("PRICE_GEM_FLASH_IN", float) + S("PRICE_GEM_FLASH_OUT", float)) * 4000 / 1e6 * S("USD_INR", float)      # one look over all of them, as _picture_door prices it
+    from whatifs import models as M
+    fi, fo = M._flash_cells(); est = (len(shown) * fi + fo) * 4000 / 1e6 * S("USD_INR", float)      # one look over all of them, as _picture_door prices it
     ok, no = G.extras_allowed(est, kind=PU.kind(ep)) if eye.get("brk") else _budget_ok(est)
     if not ok:
         log(f"Short {ep}: the look over all its pictures is not asked: the month's money refused Rs {est:.2f} ({no})", "WARN", ep)

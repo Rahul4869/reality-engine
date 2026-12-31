@@ -1,5 +1,5 @@
 """FLOW (whatifs/flowplan.py): one painting with everybody in it becomes one unbroken scene, in the film and in its Short."""
-import copy, json, os
+import copy, json, os, re
 import numpy as np, pytest
 from whatifs import comicwrite as CW, core, flowplan as FP, paintalive as PA, paintbuy as PB, paintfilm as PF, paintplan as PP
 
@@ -101,9 +101,10 @@ def test_a_child_is_closed_and_long_and_everybody_is_dressed_in_every_order():
     assert people[0]["called"] == "the round-headed tall woman in the red coat" and FP.people_of([{"name": "Rex", "called": "the shaggy grey dog", "clothes": "a collar"}])[0]["called"] == "the shaggy grey dog"
     shot = {"n": 1, "secs": 4.6, "flow": {"goes": [{"at": 0.0, "does": "The tall woman in the red coat pulls the wheel round, her hair, coat and boots flying."}, {"at": 2.6, "does": "The small boy in the green jumper falls off the lever."}], "who": people}}
     w = FP.words(shot)
-    assert all(x["clothes"].split(",")[0] in w for x in people) and "same clothes from the first to the last frame" in w and w.isascii() and len(w) < 4000
-    assert "For the first three seconds: The round-headed tall woman in the red coat pulls" in w and "For the last two seconds: The round-headed small boy" in w and "ONE unbroken five-second scene" in w and w.endswith(FP.FIXED) and "hair, coat and boots" in w      # somebody here has hair
-    bald = [{**x, "look": "tall, no hair"} for x in people]; b = FP.words({**shot, "flow": {**shot["flow"], "who": bald}}); assert "hair" not in b.casefold() and "coat and boots flying" in b and not any(x in b for x in ("same head", "everybody stays"))
+    assert "closed clothes" in w and "For the first three seconds: The tall woman pulls" in w.replace(" in the red coat", "") and "For the last two seconds: The small boy" in w and w.endswith(FP.KEEPS) and "round-headed" not in w and w.isascii() and len(w) < 4000      # 31 Dec 2026: where somebody has hair the picture says what is worn (tests/test_kept_words_31dec.py)
+    bald = [{**x, "look": "tall, no hair", "clothes": re.sub(r"\b(?:hat|cap|hood\w*)\b", "scarf", x["clothes"])} for x in people]; b = FP.words({**shot, "flow": {**shot["flow"], "who": bald}})
+    assert all(x["clothes"].split(",")[0] in b for x in bald) and "same clothes from the first to the last frame" in b and "For the first three seconds: The round-headed tall woman in the red coat pulls" in b and "For the last two seconds: The round-headed small boy" in b and "ONE unbroken five-second scene" in b and b.endswith(FP.FIXED)
+    assert "hair" not in b.casefold() and "coat and boots flying" in b and not any(x in b for x in ("same head", "everybody stays"))
     assert FP.hairless("Hair and coat fly.", bald) == "coat fly." or "hair" not in FP.hairless("Hair and coat fly.", bald).casefold()
     sheet = FP.scene_sheets([{"n": 1, "place": "hill", "view": "v", "who": ["Tim"], "first": "Tim leans back."}], people)[0]
     assert FP.CLOSED in PP.order(sheet) and "the round-headed small boy" in PP.order(sheet) and "red felt coat" not in PP.order(sheet) and FP.LOOK in PP.order(sheet)
