@@ -776,6 +776,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/wa.py | The WhatsApp control room: interactive buttons inside the 24-hour window, the approved template outside it, and inbound owner messages. |
 | whatifs/wholefilm.py | A film that is up already is finished without a hand, and counts as whole only when YouTube shows every part of it (his items 1195, 1200). |
 | whatifs/wholelook.py | THE WHOLE LOOK: every film counted in all its parts at once, what it never uses, and the floors that hold it. |
+| whatifs/whowatches.py | WHO WATCHES, AND WHICH WISH A FILM TOUCHED (job 102). |
 | whatifs/wordcheck.py | One free word check of a form D Short before its voice: words that hurt us, and a title we studied. |
 | whatifs/wordplace.py | WHERE A LOUD WORD OF OURS STANDS: where the picture is empty, never on a face, in a colour that is not the one behind it. |
 | whatifs/worlds.py | A season of many worlds (27 Dec 2026): every idea is a WORLD joined with an ENGINE; the cards, the worlds of an idea, which worlds are hungry, the taking and the resting. |
