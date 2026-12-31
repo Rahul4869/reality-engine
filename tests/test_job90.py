@@ -28,7 +28,7 @@ def test_a_the_length_and_the_order_come_from_the_films_seconds(monkeypatch, tmp
 
 def test_a_a_stage_film_is_told_it_is_jointed_people_who_do_things(monkeypatch):
     assert "drawn comic" in CW._system(CW.SPINE)
-    cell(monkeypatch, COMIC_DRAWER="stage"); s = CW._system(CW.SPINE)
+    cell(monkeypatch, COMIC_DRAWER="stage", PAINTED_ON="FALSE"); s = CW._system(CW.SPINE)
     assert "jointed people who DO things" in s and "camera stands still" in s and "drawn comic:" not in s
 
 
@@ -75,7 +75,7 @@ def test_g_the_cast_is_the_people_the_stage_draws_and_only_they_have_a_voice(mon
     pairs = dict(re.findall(r"(\w+): '(\w+)'", re.search(r"const NAMES = \{([^}]*)\}", open(os.path.join(here, "paper.js"), encoding="utf-8").read()).group(1)))
     assert {pairs.get(n, n) for n in SR.CAST_TEXT} == looks and all(pairs[a] == b for a, b in SR.CAST_ALSO.items())
     assert CW.read_line({"say": "x", "place": "p", "who": "Tom"})["who"] == "Tom"      # a film of drawings draws anybody
-    cell(monkeypatch, COMIC_DRAWER="stage")
+    cell(monkeypatch, COMIC_DRAWER="stage", PAINTED_ON="FALSE")
     assert all(f"{n}: {t}" in CW._system(CW.SPINE) for n, t in SR.CAST_TEXT.items())
     assert CW.read_line({"say": "x", "place": "p", "who": "Nina"})["who"] == "Nina"
     with pytest.raises(ValueError, match="cast"): CW.read_line({"say": "x", "place": "p", "who": "Tom"})

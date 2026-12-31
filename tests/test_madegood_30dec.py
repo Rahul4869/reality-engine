@@ -270,7 +270,7 @@ def test_c_a_held_breath_is_not_a_frozen_picture_of_a_painted_film(clips, monkey
     from tests.test_comiccheck import clock
     monkeypatch.setattr(CC, "LENGTH_S", (60.0, 70.0))
     assert any("frozen" in f for f in faults(clips["held"], drawer="painted"))
-    assert not any("frozen" in f for f in faults(clips["held"], drawer="painted", clock=dict(clock(), held=[[19.9, 21.9]])))
+    assert any("frozen" in f for f in faults(clips["held"], drawer="painted", clock=dict(clock(), held=[[19.9, 21.9]])))      # K46b: no picture is held over the limit, breath or not
 
 
 class Roads:
@@ -440,7 +440,9 @@ def test_c_a_round_the_judge_refuses_whole_still_gives_its_best(setting):
     no = {"friend": "yes", "loses": "yes", "see": "yes", "stakes": "yes", "wants": "yes", "sense": "yes", "asks": "yes"}
     got = [{"title": f"T{n}", "wish": "w", "form": "survive"} for n in (1, 2, 3)]
     ask = lambda role, prompt, **k: {"ideas": [dict(no, n=1, friend="no", loses="no", best=9), dict(no, n=2, friend="no", best=5), dict(no, n=3, friend="no", best=8)]}
-    assert [i["title"] for i in CI.judge(got, ask)] == ["T3"]
+    assert [i["title"] for i in CI.judge(got, ask)] == ["T3", "T2"]      # K46b: one no is kept and mended; two keep it out
+    two = lambda role, prompt, **k: {"ideas": [dict(no, n=n, friend="no", loses="no", best=b) for n, b in ((1, 5), (2, 5), (3, 8))]}
+    assert [i["title"] for i in CI.judge(got, two)] == ["T3"]      # refused whole: still its best
     assert CI.judge(got, lambda role, prompt, **k: {"ideas": []}) == []
 
 
@@ -468,7 +470,7 @@ def test_d_the_judge_of_ideas_loses_the_force_of_a_question(setting):
     yes = {"friend": "yes", "loses": "yes", "see": "yes", "stakes": "yes", "wants": "yes", "sense": "yes", "asks": "yes"}
     ask = lambda role, prompt, **k: {"ideas": [dict(yes, n=1, best=5), dict(yes, n=2, see="no", best=9)]}
     got = [{"title": f"T{n}", "wish": "w", "form": "survive"} for n in (1, 2)]
-    assert [i["title"] for i in CI.judge(got, ask)] == ["T1"]
+    assert [i["title"] for i in CI.judge(got, ask)] == ["T1", "T2"]      # K46b: one no puts it behind, to be mended
     assert json.loads(core.S("BAD_RULE_BOOK"))["judges"]["idea:see"] == [[0, ""], [1, "T2"]]
     for k in range(12): BR.judged("idea:see", True, "x")
     assert [i["title"] for i in CI.judge(got, ask)] == ["T2", "T1"]
@@ -598,4 +600,6 @@ def test_e_one_idea_alone_that_the_judge_refuses_is_not_several(setting):
     from whatifs import comicidea as CI
     setting("WORLDS_ON", "TRUE")
     no = {"n": 1, "friend": "yes", "loses": "yes", "see": "yes", "stakes": "yes", "wants": "no", "sense": "yes", "best": 7}
-    assert CI.judge([{"title": "T1", "wish": "w", "form": "survive"}], lambda role, prompt, **k: {"ideas": [no]}) == []
+    one = [{"title": "T1", "wish": "w", "form": "survive"}]
+    assert [i["title"] for i in CI.judge([dict(i) for i in one], lambda role, prompt, **k: {"ideas": [no]})] == ["T1"]      # K46b: one no is kept and mended
+    assert CI.judge(one, lambda role, prompt, **k: {"ideas": [dict(no, sense="no")]}) == []      # two keep it out

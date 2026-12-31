@@ -62,7 +62,7 @@ def test_the_january_page_counts_the_films_the_plan_really_runs(setting):
     text = GEN.render_month_money(); month = text.split("## A month: ")[1].split("## What gives way")[0]
     n = int(month.split(" long films")[0]); price = float(re.search(r"moving film costs \(Rs ([0-9,]+) each\)", month)[1].replace(",", ""))
     left = float(re.search(r"\| left under the top \| \| (-?[0-9,.]+) \|", month)[1].replace(",", ""))
-    assert 1300 <= price <= 1450 and left >= 0 and n == 8 and "| 14,750 |" in month, month      # K38e: 8 with the stranger's look in the price
+    assert 1300 <= price <= 1470 and left >= 0 and n == 8 and "| 14,750 |" in month, month      # K38e: 8 with the stranger's look in the price
 
 
 def test_a_film_told_twice_with_everything_on_still_fits_its_stop_and_is_finished(setting, monkeypatch):

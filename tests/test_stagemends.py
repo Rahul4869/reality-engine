@@ -15,14 +15,14 @@ def spoil(f):
 def test_m1_a_stage_film_keeps_no_money_for_pictures_so_its_reshoot_is_asked(tmp_path, monkeypatch):
     """New form (28 Dec): the writer's keep is the voices and both looks at their most, with no pictures, skins or loud covers in it; at Rs 90 already spent the rooms, shots and reshoot calls all fit under it (with pictures kept they would not)."""
     monkeypatch.setattr(CF, "WORK", str(tmp_path / "work")); p = {"id": "S1", "flags": {}}
-    T.cell(monkeypatch, "cutout"); assert CF.pictures_most(p) == 14
-    T.cell(monkeypatch, "stage")
+    T.cell(monkeypatch, "cutout", PAINTED_ON="FALSE"); assert CF.pictures_most(p) == 14
+    T.cell(monkeypatch, "stage", PAINTED_ON="FALSE")
     assert CF.pictures_most(p) == 0
     keep, stop = CF.rest_inr(p, "script"), CF.stop(p); w = T.Planted(shots=[spoil(lambda r: r[3]["who"][0].update(action="moonwalk")), None, None])
     purse, book = CW.Purse("S1", spent=lambda ep: 90.0, keep=keep, stop=stop), CW.Book("S1", str(tmp_path / "work" / "S1" / "write"))
     ST.run(T.SPINE, T.paper(), [], book, purse, w)
     assert "reshoot" in w.steps()
-    T.cell(monkeypatch, "cutout"); assert CF.pictures_most(p) == 0, "written for the stage (its rooms), it stays"
+    T.cell(monkeypatch, "cutout", PAINTED_ON="FALSE"); assert CF.pictures_most(p) == 0, "written for the stage (its rooms), it stays"
     assert CF.pictures_most({"id": "S2", "flags": {}}) == 14
 
 

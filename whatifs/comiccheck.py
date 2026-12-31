@@ -788,7 +788,7 @@ GRAVE = re.compile(      # what is kept although no second look ran: a broken or
     r"|\bnud(?:e|ity)\b|\bnaked\b|\bunclothed\b|\bundressed\b|\btopless\b|\bgenital\w*|\bbare\s+(?:breasts?|chest|buttocks?|bottom)\b", re.I)
 
 def _second_look(path, t, still, what, fid, d, k, again):
-    """One closer look at one fault by one reader (still = the picture reader, else the film's watcher): True seen, False not seen, None = no look ran."""
+    """One closer look at one fault by one reader (still = the picture reader, else the film's watcher): True seen, False not seen, "" = asked twice and no answer could be read, None = no look ran."""
     from whatifs import governor as G
     try:
         need = stills_inr(first=True) if still else watch_inr(4)
@@ -798,13 +798,15 @@ def _second_look(path, t, still, what, fid, d, k, again):
         for _try in range(2):
             a = road(shot, q, fid)
             if isinstance(a, dict) and isinstance(a.get("broken"), list): return bool(a["broken"])
+        return ""
     except Exception as e: log(f"comic check: {fid}: a second look was not made ({scrub(str(e))[:100]})", "WARN", fid)
     return None
 
 def sure(path, found, fid, seconds, again=None):
-    """The faults of the looks that a second, closer look sees too. Unreadable = asked once more; where no look ran, the other reader is asked once; did none run, a GRAVE fault is kept and
-    every lesser one is only noted. After SURE_MOST faults the rest go along where one was seen again, else they are looked at too."""
-    kept, rest, looked, seen = [], [], 0, False
+    """The faults of the looks that may hold the film: a grave one that two looks saw (31 Dec 2026). The second look is closer; unreadable = asked once more; where no look ran, the other reader is asked once.
+    A grave fault nobody could confirm and a lesser one seen twice hold nothing and go into the lesson book; where a grave one holds, the lesser ones seen twice go along to the mend.
+    After SURE_MOST faults the rest go along where one was seen again, else they are looked at too."""
+    kept, rest, lesser, noted, looked, seen = [], [], [], [], 0, False
     with tempfile.TemporaryDirectory(prefix="comic_sure_") as d:
         for k, (text, mend) in enumerate(found):
             m = re.match(r"at (\d+) s: (?:still (\d+): )?(.*?) \(a look\)$", text)
@@ -813,11 +815,17 @@ def sure(path, found, fid, seconds, again=None):
             looked += 1; still = bool(m[2]); t = still_s(int(m[2]), seconds) if still else float(m[1])
             there = _second_look(path, t, still, m[3], fid, d, k, again)
             if there is None: there = _second_look(path, t, not still, m[3], fid, d, k, again)      # the other reader, once
-            if there or there is None and GRAVE.search(m[3]): kept.append((text, mend)); seen = seen or bool(there)
-            else:
-                how = "did not see it" if there is False else "could not be asked"
-                log(f"comic check: {fid}: a second look at second {t:.0f} {how}: {scrub(m[3])[:80]}: it holds nothing", "INFO", fid, public=f"comic check: {fid}: a fault was not seen a second time: it holds nothing")
-    return kept + rest
+            grave = bool(GRAVE.search(m[3]))
+            if there is True and grave: kept.append((text, mend)); seen = True; continue
+            if there is True: lesser.append((text, mend))
+            if there is True or there is not False and grave: noted.append((text, mend))
+            how = "saw a lesser one" if there is True else "did not see it" if there is False else "gave no answer"
+            log(f"comic check: {fid}: a second look at second {t:.0f} {how}: {scrub(m[3])[:80]}: it holds nothing", "INFO", fid, public=f"comic check: {fid}: a fault does not hold the film")
+    if seen: noted = [f for f in noted if f not in lesser]
+    if noted:
+        try: store().append("Lessons", [{"ts": iso(), "lesson": f"seen in a finished film and not held: {scrub(text)[:200]}", "evidence": str(fid or "")[:80], "applies_to": "drawer"} for text, _mend_ in noted])
+        except Exception as e: log(f"comic check: {fid}: its lesson was not written ({scrub(str(e))[:80]})", "WARN", fid)
+    return kept + (lesser if seen else []) + rest
 
 def _checked(path, found, fid, seconds, again, second):
     """The faults of one round of looks that may hold the film, and those that only advise: each look's answer is counted (badrule), a look that says broken too often advises, the rest is seen twice."""

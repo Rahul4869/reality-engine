@@ -285,6 +285,7 @@ def test_an_empty_sheet_makes_a_story_of_the_new_channel_and_nothing_of_the_old_
     from whatifs import dash as D, formats as F, manage as MG, notify as NT, publicdoor as DOOR, release as REL, shorts2 as SH, storyrun as RUN, storyshort as STY
     st = core.store(); st.replace("Settings", []); core._settings_cache = None; MG.setup(); core._settings_cache = None
     assert {k: core.S(k) for k in RULED} == RULED
+    core.set_setting("PAINTED_ON", "FALSE")      # the old stage road, which stays tested
     assert STY.on() and F.short_shares() == {"D": 100} and core.channel_name() == core.DEFAULTS["CHANNEL_NAME"][0] and "flat stage" in core.channel_is()
     assert not DOOR.may_start("long")[0] and D._sheet_line() == "" and "#science" not in REL.hashtags(5)
     assert not [r for r in st.rows("Owner_Actions") if "shapes" in str(r["text"])], "no card about the older forms"

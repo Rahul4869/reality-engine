@@ -375,7 +375,7 @@ def lay(plans, known, retime=True, shots=()):
         if held: x["cam"] = framed(x, True)      # its clip carries the movement
         own = ones.get(name_of(x)) or ones.get(x.get("flow_was"))      # a scene that was told anew plays its old clip until its new one is home (flowplan.again)
         if own and not (own.get("lent") or own.get("instead") or whole(x)): own = None
-        if any(isinstance(q, dict) and q.get("flow") for q in x.get("layers") or []): x["cam"] = {**(x.get("cam") or {}), "push": [1, 1] if own else STILL_PUSH}      # a scene without a clip is never a frozen picture: the film's own check refuses one that stands for 1.5 s (31 Dec 2026)
+        if any(isinstance(q, dict) and q.get("flow") for q in x.get("layers") or []) and not FP.closer(x): x["cam"] = {**(x.get("cam") or {}), "push": [1, 1] if own else STILL_PUSH}      # a scene without a clip is never a frozen picture: the film's own check refuses one that stands for 1.5 s (31 Dec 2026). A borrowed painting keeps the nearer camera (framed), or it is its neighbour's picture again
         if own:
             own = {**own, "word": _word(shots[_i]) if _i < len(shots) else None}; shown = _begun(own, secs)
             begin = float((x.get("trim") or {}).get("skip") or 0)      # a view cut to its sound is drawn from the middle of its own clock: its clip begins there too

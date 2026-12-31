@@ -155,7 +155,8 @@ def painted():
 
 # ------------------------------------------------------------------ the slice, times kept
 def test_painted_cell_default_off_and_no_road_while_off(painted, setting):
-    assert core.DEFAULTS["PAINTED_ON"][0] == "FALSE" and PC.on() is False
+    assert core.DEFAULTS["PAINTED_ON"][0] == "TRUE"      # the painted cells ship TRUE (K50)
+    setting("PAINTED_ON", "FALSE"); assert PC.on() is False
     folder, fields, shots, plans = painted
     assert PC.slice_for_window(shots, 0, 20) == (0, 6) and PC.slice_for_window(shots, 3.4, 7.1) == (0, 3)
     assert PC.slice_for_window(shots, 100, 120) == (5, 6) and PC.slice_for_window([], 0, 9) == (0, 0)

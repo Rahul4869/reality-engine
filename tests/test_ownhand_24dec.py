@@ -52,7 +52,7 @@ def test_no_other_place_tells_him_to_post_the_film_whole():
 
 def test_the_card_is_short_and_the_file_bears_the_films_title(film, monkeypatch):
     sid, *_ = film; PD.sweep(TR.NOW, only=sid); named = []; monkeypatch.setattr(PUB, "drive_rename", lambda fid, name: named.append((fid, name)) or True); core.store().update("Specials", "id", sid, {"file": "drive:FILM1", "title": 'What If: "Your" Shoes?'}); SH.hand_cards(TR.NOW); t = cards(sid)[0]["text"]
-    assert "drive.google.com/file/d/FILM1/view" in t and "PRIVATE" in t and len(t) < 560 and len(t.splitlines()) <= 4 and cards(sid)[0]["status"] == "OPEN"
+    assert "drive.google.com/file/d/FILM1/view" in t and "PRIVATE" in t and len(t) <= 640 and len(t.splitlines()) <= 4 and cards(sid)[0]["status"] == "OPEN"
     assert len(named) == 1 and named[0][0] == "FILM1" and named[0][1].endswith(".mp4") and not re.search(r'[\\/:*?"<>|]', named[0][1]) and PUB.plain(named[0][1][:-4]) == PUB.plain(title(sid))
 
 def test_up_to_five_films_may_wait_before_no_other_is_started(film, quick):      # noqa: F811

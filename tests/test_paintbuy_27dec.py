@@ -103,7 +103,7 @@ def test_the_wide_kind_is_the_films_own_and_its_price_is_the_pictures_price():
     assert PB.KIND == "pic_google_wide2k" and PB.FALLBACK_KIND == CF.SELLER == "pic_google_wide"   # 28 Dec: sheets buy the wide picture at 2K, the films' own wide kind at 1K is the way back
     assert SK.BODY[PB.KIND]("x", None, (), None, 1, CF.SELLER)["response_format"] == {"type": "image", "aspect_ratio": "16:9", "image_size": "2K"}
     assert PB.sheet_inr() == pytest.approx(SL.usd(PB.KIND) * core.S("USD_INR", float))
-    assert PB.on() is False and core.DEFAULTS["PAINTED_ON"][0] == "FALSE"
+    assert PB.on() is False and core.DEFAULTS["PAINTED_ON"][0] == "TRUE"
 
 
 def test_bought_once_by_film_and_sheet_and_kept_for_the_next_machine(tmp_path):
