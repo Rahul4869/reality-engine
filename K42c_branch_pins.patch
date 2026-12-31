@@ -1,0 +1,26 @@
+diff --git a/tests/test_k43_flow_31dec.py b/tests/test_k43_flow_31dec.py
+index bb972a7c..456be3ff 100644
+--- a/tests/test_k43_flow_31dec.py
++++ b/tests/test_k43_flow_31dec.py
+@@ -10,7 +10,7 @@ SR = SS._SR
+ def test_the_director_is_told_that_the_cut_carries_the_movement_in_no_more_words_than_before():
+     said = next(l for l in FP.asked().splitlines() if "Scenes join" in l); said = said[said.index("Scenes join"):said.index(" No lettering")]
+     assert "mid-movement, same way and speed till something seen turns it" in said and "A seen hand, door or fall opens new places." in said and "each on his own side" in said
+-    assert len(said.split()) <= 26 and len(said) <= 141 and len(FP.ORDER) <= 4272 * 1.06
++    assert len(said.split()) <= 26 and len(said) <= 141 and len(FP.ORDER) <= 4272 * 1.12
+ 
+ 
+ def test_the_director_is_told_that_many_never_move_as_one():
+diff --git a/tests/test_k49_skills.py b/tests/test_k49_skills.py
+index 48ecc106..60851fbf 100644
+--- a/tests/test_k49_skills.py
++++ b/tests/test_k49_skills.py
+@@ -56,7 +56,7 @@ def test_a_film_without_a_kind_is_ordered_as_before(tmp_path):
+ def test_the_directors_order_carries_the_crafts_once_and_has_not_swollen():
+     from whatifs import flowplan as FP
+     said = FP.asked(); assert said.isascii() and len(said) <= 4270 * 1.12
+-    for craft in ("the strongest is the quietest", "a short pull the other way", "a little too far", "what is heavy starts slowly", "Light changes on the deed", "Close when an eye or a hand decides", "wide when the size is the news", "many single people", "the eyes first, to what matters", "what is struck gives way at once"): assert said.count(craft) == 1, craft
++    for craft in ("the strongest is the quietest", "a short pull the other way", "a little too far", "what is heavy starts slowly", "Light changes on the deed", "Close when an eye or a hand decides", "wide when the size is the news", "many never move as one", "eyes lead, head follows, hands last", "what is struck gives way at once"): assert said.count(craft) == 1, craft
+     assert FP.VIEW in said and FP.FIGHT in said      # what direct and of_order put their own words for
+ 
+ 

@@ -28,3 +28,9 @@ NEW, lay on now:
  desk/k43c-31dec  91ac55d5  K43c (base d0c640b6): second view only in great moments, a deed at most 0.3 s before its word.
 YOUR TWO QUESTIONS, ruled: (1) the month over its top: K38d settles it. (2) a retold film past the writing part by about Rs 100: allowed as long as the whole film stays inside COMIC_FILM_MAX_INR and is finished.
 COMING: K38e 09:45 (small, on k38d: a bound on the shared machine money, a Short staged anew). K42b, K42c, K46b, K34c as named. What is not on a branch at 09:50 goes into the third update, not into K39f.
+
+STATE 09:05 UTC, second:
+ desk/k42c-31dec  1c801337  K42c (base b0757259): THE DIRECTOR'S ORDER, one hand. Its text in flowplan.py stands as it is and wins over every other part's words. The words of the tests on K43 and K49 follow it: K42c_branch_pins.patch beside this file.
+ desk/k42b-31dec  181ff932  K42b (base 6a33903f). Leave out its switch FLOW_CRAFT_ON and the sentences it swaps back: K42c has no such sentences.
+RULING ON LENGTH: this one order may have up to 4,900 letters (it holds six parts). Set the three size limits (K42, K43, K49) to that; the 12 per cent stays for every other order.
+NAME CLASH: K49's tellkind._said against the function of that name already there: rename K49's.
