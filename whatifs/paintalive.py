@@ -1386,6 +1386,22 @@ def told_again(p, script, v, wd):
     else: p.pop("alive_mended", None)      # the check's own mend keeps its one order of new clips
 
 
+HOMES = ("pics", "views", "great", "great_more", "refused", "sold")
+
+
+def _paid(p, had):
+    """What an asking that broke off had already brought home: the archive holds a bought clip from the moment it came, so it is never forgotten and bought once more. An archive nobody can read now decides nothing."""
+    from whatifs import comicfilm as CF, setfilm as SF
+    try: kept = json.loads((SF._rows(p).get("alive") or {}).get("json") or "{}").get("alive") or {}
+    except ValueError: kept = {}
+    except Exception as e: raise CF.Waits(f"what its broken asking brought home could not be read ({type(e).__name__}): nothing is decided on it, the next run reads it")
+    out = dict(had or {})
+    for g in ("pics", "views", "bought"):      # joined: whichever of the two is the older loses nothing
+        if kept.get(g): out[g] = {**(out.get(g) or {}), **kept[g]}
+    out.update({k: max(int(out.get(k) or 0), int(kept[k])) for k in ("great", "great_more") if kept.get(k)})
+    return {**out, **{k: kept[k] for k in ("refused", "sold") if kept.get(k)}}
+
+
 def _again_standing(p, script, wd, take, ask, known):
     """K37: before the film is drawn the views that still stand are asked for once more, only they (what came home stays), inside the film's money stop."""
     from whatifs import comicfilm as CF, freemotion as FM, shorts2 as SH
@@ -1396,9 +1412,9 @@ def _again_standing(p, script, wd, take, ask, known):
         CF._pays(p, "the second try at its standing pictures", looks_inr(1, isinstance(script["painted"].get("flow"), dict)), "pictures")
         p["alive_again"] = True; CF._keep(p)
         got = order(p, script, wd, take, ask, had=known)
-        return {**known, **{k: v for k, v in got.items() if k in ("pics", "views", "great", "great_more", "refused", "sold")}}
+        return {**{k: v for k, v in known.items() if k != "bought"}, **{k: v for k, v in got.items() if k in HOMES}}      # what was bought has had its look
     except Exception as e:
-        log(f"the standing pictures of {p['id']} could not be asked for again ({type(e).__name__}: {scrub(e)[:80]})", "WARN", p["id"]); return known
+        log(f"the standing pictures of {p['id']} could not be asked for again ({type(e).__name__}: {scrub(e)[:80]})", "WARN", p["id"]); return _paid(p, known) if p.get("alive_again") else known
 
 
 def step(p, script, v, wd, take=None, ask=None):
@@ -1428,8 +1444,8 @@ def step(p, script, v, wd, take=None, ask=None):
             except CF.Held: known = {**(had or {}), "why": "no room for the one look at them"}
             except CF.Waits:
                 if not p.get("alive_asked"): raise      # the month's own door, before anything was asked
-                known = {**(had or {}), "why": "it had to wait after it had asked"}
-            except Exception as e: known = {**(had or {}), "why": f"{type(e).__name__}: {scrub(e)[:80]}"}
+                known = {**_paid(p, had), "why": "it had to wait after it had asked"}
+            except Exception as e: known = {**(_paid(p, had) if p.get("alive_asked") else had or {}), "why": f"{type(e).__name__}: {scrub(e)[:80]}"}
         if take is not None or not FAKE:
             known = _again_standing(p, script, wd, take, ask, known)      # K37: the same views once more the same day; then K46 counts its days and asks for another view
             _enough(p, painted, known, script.get("lines") or [], lambda k: _other_view(p, script, wd, take, ask, k))
@@ -1439,8 +1455,8 @@ def step(p, script, v, wd, take=None, ask=None):
         try:      # a mend drew a shot anew and its old clip is not of that picture: once a film such shots get clips of their own
             SF._clock(MINUTES); PF.fetch_fields(script, wd, p); p["alive_mended"] = True; CF._keep(p)
             CF._pays(p, "the look at its mended moving pictures", looks_inr(1, isinstance(painted.get("flow"), dict)), "pictures")
-            painted["alive"] = known = {**known, **{k: v for k, v in order(p, script, wd, take, ask, had=known).items() if k in ("pics", "views", "great", "great_more", "refused", "sold")}}
-        except Exception as e: log(f"the mended shots of {p['id']} got no clip of their own ({type(e).__name__}): the painting is shown", "WARN", p["id"])
+            painted["alive"] = known = {**{k: v for k, v in known.items() if k != "bought"}, **{k: v for k, v in order(p, script, wd, take, ask, had=known).items() if k in HOMES}}
+        except Exception as e: painted["alive"] = known = _paid(p, known); log(f"the mended shots of {p['id']} got no clip of their own ({type(e).__name__}): the painting is shown", "WARN", p["id"])
     before = json.dumps(painted["plans"], sort_keys=True, default=str); n = _place(painted["plans"], known, painted.get("shots") or []); all_ = sum(1 for _ in views(painted["plans"]))
     if known.get("said") is None:
         known["said"], known["share"] = n, share(painted["plans"], known); log(f"comic film {p['id']}: {n} of its {all_} views really move ({len(known.get('pics') or {})} paintings and {len(known.get('views') or {})} whole views came alive of {known.get('asked') or 0} asked" + (f"; {known['why']}" if known.get("why") else "") + ")", "INFO", p["id"])

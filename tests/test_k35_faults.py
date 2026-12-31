@@ -124,7 +124,7 @@ def _key():
 def test_5_a_clip_paid_before_is_fetched_and_not_bought_again(tmp_path, monkeypatch):
     bought, rel = [], f"fields/great_{_key()}.mp4"
     def back(p, wd, only=""): (tmp_path / rel).write_bytes(b"clip")
-    _spilled(monkeypatch, tmp_path, lambda p, jobs, wd, fits=None, kept=None: bought.extend(j["key"] for j in jobs) or {})
+    _spilled(monkeypatch, tmp_path, lambda p, jobs, wd, fits=None, kept=None, *a: bought.extend(j["key"] for j in jobs) or {})
     monkeypatch.setattr(SF, "_back", back); monkeypatch.setattr(SF, "_store", lambda *a, **k: None); monkeypatch.setattr(PA, "read", lambda *a, **k: ("no", 0, 0, []))
     _order(_paper(), tmp_path, had={"pics": {}, "views": {}, "bought": {_key(): rel}})
     assert bought == [], bought
@@ -138,7 +138,7 @@ def test_5_a_passing_outage_while_bringing_the_paid_clips_writes_no_archive_over
 
 
 def test_6_the_money_of_a_clip_bought_beside_stands_on_the_paper_when_the_job_is_killed(tmp_path, monkeypatch):
-    def great(p, jobs, wd, fits=None, kept=None):
+    def great(p, jobs, wd, fits=None, kept=None, *a):
         for j in jobs:
             (tmp_path / "fields" / f"great_{j['key']}.mp4").write_bytes(b"clip"); kept({j["key"]: str(tmp_path / "fields" / f"great_{j['key']}.mp4")})
         raise KeyboardInterrupt()

@@ -103,7 +103,7 @@ def test_the_look_says_why_and_the_order_takes_the_other_way(tmp_path, monkeypat
     def look(system, prompt, images, ep):
         looks.append(1); no = {1: 1, 2: 0}.get(len(looks)) if bad else None      # the second scene at first, then its second try too
         return {"rows": [{"row": k + 1, "ok": k != no, "why": "the red coat vanishes" if k == no else "fine"} for k in range(60)]}
-    asked_to_buy = []; monkeypatch.setattr(PA, "great", lambda p, jobs, wd, fits=None, kept=None: asked_to_buy.append(copy.deepcopy(jobs)) or {})
+    asked_to_buy = []; monkeypatch.setattr(PA, "great", lambda p, jobs, wd, fits=None, kept=None, *a: asked_to_buy.append(copy.deepcopy(jobs)) or {})
     monkeypatch.setattr(PA, "_large", lambda path: True); monkeypatch.setattr(PA, "great_most", lambda: 4); monkeypatch.setattr(PA, "great_room", lambda *a, **k: False); bad = True
     known = PA.order(p, script, wd, take, look, room=9.0)
     assert len(asks) == 2 and len(asks[1]) == 1 and len(asks[0]) == len(script["painted"]["shots"]) > 2      # only the refused one is asked again

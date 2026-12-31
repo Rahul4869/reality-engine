@@ -330,7 +330,7 @@ def ideas_on():
 
 def needed():
     """Fewer than stock() ideas wait; while WORLDS_ON, also while the waiting ideas stand in fewer than five worlds (stock() itself does not move)."""
-    w = ideas("waiting")
+    w = [d for d in ideas("waiting") if not d.get("laid")]      # a film laid aside is no idea in stock
     return len(w) < stock() or (W.on() and len({W.of(i) for i in w}) < 5)
 
 
@@ -764,10 +764,10 @@ def untaken(stand, views=None, waiting=None):
     = not checked: that idea is not kept this time. At most SEARCHES searches."""
     from whatifs import demand as DM
     from whatifs.core import log, scrub
-    views = views or DM._views_for; have = len(ideas("waiting")) if waiting is None else waiting; out, n = [], 0
+    views = views or DM._views_for; have = len([d for d in ideas("waiting") if not d.get("laid")]) if waiting is None else waiting; out, n = [], 0
     limit = stock(); wset = set()
     if W.on() and have >= limit:      # the stock is full but the waiting ideas may stand in too few worlds: searching goes on until five worlds wait (never more than SEARCHES searches)
-        limit = have + SEARCHES; wset = {W.of(d) for d in ideas("waiting")}
+        limit = have + SEARCHES; wset = {W.of(d) for d in ideas("waiting") if not d.get("laid")}
     for i in stand:
         if have + len(out) >= limit or n >= SEARCHES: break
         if W.on() and have >= stock() and len(wset | {W.of(o) for o in out}) >= 5: break

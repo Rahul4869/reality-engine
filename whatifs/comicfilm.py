@@ -75,7 +75,9 @@ def _its_turn_again(d, now):
 
 def _again_due(now):
     """(row, its json) of the idea whose film was laid aside and whose turn has come again, the longest aside first; else None."""
-    have = {d.get("id") for _r, d in papers()}
+    P = papers(); have = {d.get("id") for _r, d in P}
+    back = max((t for _r, d in P if (t := parse_iso(d.get("laid_back")))), default=None)      # between two of them another film is made: a new month must not stand them all in a row
+    if back and (_ready() or _ordered() or _unwritten(now)) and not any(str(r.get("short_id") or "").startswith("made") and (parse_iso(d.get("closed")) or back) > back for r, d in P): return None
     return next(iter(sorted([(r, d) for r, d in ideas(now) if d.get("laid") and d.get("kept") in have], key=lambda x: x[1]["laid"])), None)
 
 def papers(): return [(r, _js(r)) for r in ST.rows(PAPER)]
@@ -190,7 +192,7 @@ def begin(now, private=False):
     if r: r.update(step="voice", begun=iso(now), **mark); _keep(r, now); return r
     r = _turn(_ordered())
     if r: r.update(step="script", begun=iso(now), stock=True, **mark); r.pop("picked", None); _keep(r, now); return r
-    while not _refused_row(now) and (w := ideas(now)):
+    while not _refused_row(now) and (w := [x for x in ideas(now) if not x[1].get("laid")]):      # a film laid aside is never written anew
         p = dict(_paper(w, now), **mark); _keep(p, now)
         if _first(p, now): _take(_its(w, p), now, p["id"]); return p
     return None
@@ -268,7 +270,8 @@ def _revive(w, now):
     against its stop. None = the idea has none."""
     row, d = w; old = next((x for _r, x in papers() if x.get("id") == d.get("kept")), None) if d.get("kept") else None
     if old is None: return None
-    d.pop("kept"); d.pop("laid", None)      # used up: the idea's row is written without it (_take), and only a new giving up for waiting names a paper again
+    if d.pop("laid", None): old["laid_back"] = iso(now)
+    d.pop("kept")      # used up: the idea's row is written without it (_take), and only a new giving up for waiting names a paper again
     for k in ("closed", "stuck", "marks", "after", "ours", "pic_since", "pic_waited_h", "budget_sig", "idea_back", "owed", "over", "held_since", "void_looks", "void_doors"): old.pop(k, None)
     if f"{old.get('out')}@{_of(old)}" in (old.get("asked_again") or ()): old.pop("out")      # a call two killed jobs lost is asked anew, inside the same stop
     old.update(idea=row["id"], jobs=0, begun=iso(now), tries=int(old.get("tries") or 1) + 1)
@@ -3340,6 +3343,7 @@ def publish_slot(now, but=""):
     from whatifs import manage as MG
     took = [parse_iso(_tried(str(r.get("id"))).get("at")) or parse_iso(r.get("ts")) for r in store().rows("Specials") if r.get("kind") == KIND and str(r.get("yt_id") or "").strip() and str(r.get("id")) != but and r.get("status") != PAUSE_HELD]
     took += [parse_iso(_tried(str(r.get("id"))).get("at")) for r in waiting_by_hand() if str(r.get("id")) != but]      # JOB K16: the hour a waiting film's card names is taken
+    took += [parse_iso(_tried(str(r.get("id"))).get("at")) for r in store().rows("Specials") if r.get("kind") == KIND and r.get("status") == SENDING and str(r.get("id")) != but]      # its answer may be lost and the film up: its hour is taken
     held = {t.astimezone(MG.ET).date() for t in took if t}; n = min(7, max(1, week_most(now)))
     try:
         from whatifs import longcold as LC
@@ -4493,7 +4497,7 @@ def _film_due(now):
     if p: return "" if after and now < after else "film"
     if _owed(): return "film" if room(now) else ""
     if _budget_blocked(now): return ""
-    return "film" if (_again_due(now) or _ready() or _ordered() or (ideas(now) and not _refused_row(now))) and room(now) else ""
+    return "film" if (_again_due(now) or _ready() or _ordered() or ([x for x in ideas(now) if not x[1].get("laid")] and not _refused_row(now))) and room(now) else ""
 
 def _alive(r):
     """Does this paper count as a film begun: in the making, or made. One given up does not."""
