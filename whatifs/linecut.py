@@ -51,8 +51,9 @@ def _price(words, i):
     a, b, c = words[i], words[i + 1], words[i + 2] if i + 2 < len(words) else ""
     if a.rstrip("')\u2019").endswith((";", ":", "...", "\u2026", "\u2013", "\u2014", "-")) or b[:1] in "\u2013\u2014" or b == "-": return 0.0
     if a.rstrip("')\u2019").endswith(","): return 4.0 if _number(a) and _number(b) else 0.0
+    y, z = re.sub(r"^(who|which|that)'\w+$", r"\1", _bare(b)), _bare(c)      # the voice would stumble in "used / to", "six men / and a run-up", "my sister / and me", "anybody / who wants", "ride / a piano": a longer line is better
+    if _bare(a) in ("do", "does", "did", "is", "are", "was", "were", "can", "could") and y in ("who", "which", "because", "while", "until", "but", "though"): return JOIN_COST      # "what a man does / who's been waiting": the clause is over
     if _bare(a) in STICKS or a.endswith(("'s", "\u2019s")) or _number(a) or (_name(a) and _name(b)): return None
-    y, z = _bare(b), _bare(c)      # the voice would stumble in "used / to", "six men / and a run-up", "my sister / and me", "anybody / who wants", "ride / a piano": a longer line is better
     if y in ("to", "of") or y in ("who", "that") and _bare(a) in ANYBODY: return None
     if y == "and" and z in ("me", "him", "us", "them") or y == "out" and z == "of": return LEAN_COST
     if y == "and" and z in ("a", "an", "the"): return LEAN_COST * .8

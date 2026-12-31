@@ -68,6 +68,7 @@ def test_the_cut_ends_a_line_where_an_act_ends():
 @pytest.mark.parametrize("said, never", [("The whole street came out to see what the kettle was used to say about men.", "used / to"), ("He would sell the kettle that very morning for a whole pound to anybody who wants it.", "anybody / who"),
                                          ("It had taken six men and a ladder to get it down again.", "men / and"), ("He put his coat around my sister and me before the kettle sang again.", "sister / and")])
 def test_no_line_ends_where_the_voice_would_stumble(said, never):
+    seven = [l["say"] for l in LC.cut("And he did what a man does who's been putting out a second cup for seven years.")]; assert seven == ["And he did what a man does", "who's been putting out a second cup for seven years."], "a line nobody can say in one breath sends the whole film the older way"
     got = " / ".join(l["say"] for l in LC.cut(said)); assert never not in got and got.replace(" / ", " ") == said
 
 
