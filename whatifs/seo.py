@@ -237,6 +237,12 @@ NEXT_KEEP = 20                              # films whose last link-line change 
 
 def next_line(vid, part2=False): return f"{NEXT_PREFIX}{' Part 2 of this story,' if part2 else ''} https://www.youtube.com/watch?v={vid}"
 
+def without_next_line(desc):
+    """`desc` without its next-film line: what is translated, for link_next changes the English words only and a translated line would lead to an old film for good."""
+    ls = str(desc or "").split("\n")
+    while (i := next((i for i, l in enumerate(ls) if l.startswith(NEXT_PREFIX)), None)) is not None: ls[max(0, i - 1) if i and not ls[i - 1].strip() else i:i + 1] = []
+    return "\n".join(ls)
+
 def with_next_line(desc, vid, part2=False):
     """`desc` with its next-film line set to `vid`: the marked line replaced where it stands, else put after the first sentences (cell DESC_STORY_FIRST_ON FALSE: put first). The rest of the text is untouched."""
     line = next_line(vid, part2); text = str(desc or "")
@@ -255,7 +261,8 @@ def _wish_words(f):
     return SS.own(" ".join([str(f.get("title") or ""), str(f.get("premise") or "")]))
 
 def best_next(target, pool):
-    """The film from `pool` a viewer of `target` should watch next: the newest sharing its wish's telling words (the most shared, the newest on a tie), else the newest long film, else the newest film; None when the pool holds no other film."""
+    """The film from `pool` a viewer of `target` should watch next: the newest sharing its wish's telling words (the most shared, the newest on a tie), else the newest long film, else the newest film; None when the pool holds no other film. For a long film only long films count."""
+    if target.get("kind") == "long": pool = [c for c in pool if c.get("kind") == "long"]      # 1 Jan 2027: a scene Short carries its film's own words and won: a long film leads to a long film
     mine = _wish_words(target); scored = [(len(mine & _wish_words(c)), c) for c in pool if str(c.get("yt") or "") != str(target.get("yt") or "")]
     same = [(n, c) for n, c in scored if n]
     if same: return max(same, key=lambda x: (x[0], x[1]["when"]))[1]

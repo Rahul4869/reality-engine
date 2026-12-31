@@ -810,7 +810,7 @@ def _older_tail(r, when, now):
     """The tail of a new film's first comment (cell NEXT_FILM_ON): an older public film to watch next, the newest sharing this film's wish else the newest long one before it. "" when there is none."""
     if not S("NEXT_FILM_ON", bool): return ""
     from whatifs import seo as SEO
-    target = {"id": str(r.get("id") or ""), "yt": str(r.get("yt_id") or ""), "when": when, "kind": "short",
+    target = {"id": str(r.get("id") or ""), "yt": str(r.get("yt_id") or ""), "when": when, "kind": "long" if r.get("kind") == "setfilm" else "short",
               "title": str(r.get("title") or ""), "premise": str(r.get("premise") or "")}
     best = SEO.best_next(target, [f for f in SEO.public_films(now) if f["when"] < when])
     return f"\n\nWatch this one next: https://youtu.be/{best['yt']}" if best else ""
