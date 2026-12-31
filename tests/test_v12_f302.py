@@ -95,12 +95,12 @@ def test_a_lost_link_a_long_body_and_a_kanji_title(monkeypatch):
 
 def test_his_line_and_a_cut_description_are_judged_on_what_was_sent(monkeypatch):
     line = "Cafe owners would keep it, 3 days a week."
-    full = "Hook #Science " + "x " * 2300 + "#Late"                                                                      # a hashtag AFTER the 4000 the model is sent
+    full = "Hook #Science " + "x" * 4600 + " #Late"                                                                      # a hashtag AFTER the 4000 the model is sent
     d = full + "\n\n" + MK.paragraph(line)
     seen = []
     _ask_with(monkeypatch, lambda x: {l: {"title": x["title"] + " " + l, "description": x["description"]} for l in x["langs"]}, seen)       # the model hands back what it was sent
     loc = HR.translate("Hook", d, langs=["es", "de"])
-    assert 3990 <= len(seen[0]["description"]) <= 4000 and "The maker's answer" not in seen[0]["description"] and "#Late" not in seen[0]["description"]
+    assert len(seen[0]["description"]) == 4000 and "The maker's answer" not in seen[0]["description"] and "#Late" not in seen[0]["description"]
     assert set(loc) == {"es", "de"}, loc                                                                                  # judged on the 4000 sent, not on the whole description
     for v in loc.values(): assert v["description"].endswith("\n\n" + MK.paragraph(line)) and v["description"].count(MK.paragraph(line)) == 1 and len(v["description"]) <= 4500
 

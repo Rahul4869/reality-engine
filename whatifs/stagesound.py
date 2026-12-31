@@ -411,23 +411,6 @@ def deep_index(ms, lines=()):
     except Exception: return len(ms) - 1 if ms else None
 
 
-def told_moment(script, clock, hits):
-    """K19: a told film's paper marks its greatest deed "strike" (telling.DIVIDE) and nobody mends a missing "moment": that deed had no silence and no blow. The moment made of the last "climax", else "strike", line of the second half;
-    it lands on the first hard painted hit in that line (hits = [{"t", "name"}]), else its first, else on its first word; a quiet kind's deed (tellkind.forceful) is not made heavier. None = no such line."""
-    lines, spans, words = _lines_of(script), (clock or {}).get("lines") or [], (clock or {}).get("words") or []
-    if not words: return None
-    end = float(words[-1]["t1"])
-    for mark in ("climax", "strike"):
-        for i in range(min(len(lines), len(spans)) - 1, -1, -1):
-            if not (isinstance(lines[i], dict) and _truthy(lines[i].get(mark))): continue
-            a, b = float(words[spans[i]["first"]]["t0"]), float(words[spans[i]["last"]]["t1"])
-            if not 0.5 * end <= a <= 0.96 * end: continue      # a turn of the first half or the closing question is not it
-            near = [h for h in hits if a - 0.3 <= h["t"] <= b + 0.5 and not re.search(MOUTHS, str(h.get("name") or ""))]
-            h = min(near, key=lambda h: (not re.search(BLOWS, str(h.get("name") or "")), h["t"]), default=None)      # a chair before the deed is not the deed
-            from whatifs import tellkind as TK
-            return {"line": i, "word": 0, "at": round((h["t"] if h else a) - a, 3), "out_from": -DEEP_OUT_S[0], "out_to": 0.0, "hit_sound": str(h["name"]) if h and TK.forceful((script or {}).get("paper")) else ""}
-    return None
-
 def deep_strike(script, clock, hits):
     """RULES 39, for a road that lays the shots' own hits: (the second, the sound, which hit is that blow or None) of the one deep moment; None = none or it names no sound."""
     every = moments(script); k = deep_index(every, _lines_of(script))
@@ -456,36 +439,12 @@ def hush(at, n, deep=None, short=False, room=False):
         if b - a > FALL_S: d = np.maximum(d, np.interp(t, [a, a + FALL_S, b, b + BACK_S], [0.0, db, db, 0.0]))
     return 10 ** (-d / 20)
 
-PICTURE_LAG_S = 1 / 30      # a sound's stroke is heard one frame after its picture and never before it: light comes first
-def from_stroke(x, name, pitch=0):
-    """(a recording as it is laid on a picture, the seconds from its start to its first hard stroke): of a soft run-up one frame at most is kept, faded in (storysound.stroke)."""
-    from whatifs import storysound as SS
-    s = SS.stroke(name, x, pitch); cut = int(round((s - PICTURE_LAG_S) * SS._SR))
-    if cut > 0 and float(np.max(np.abs(x[:cut]), initial=0.0)) >= 0.5 * float(np.max(np.abs(x), initial=0.0)): return x, 0.0      # only a soft run-up is ever cut: the kept second is not this recording's
-    if cut <= 0: return x, s
-    y = np.array(x[cut:], dtype=np.float64); k = min(len(y), int(0.005 * SS._SR)); y[:k] *= np.linspace(0.0, 1.0, k); return y, PICTURE_LAG_S
-
-def _grows(x):
-    """A recording that builds: its last third is at least twice as strong as its first."""
-    k = len(x) // 3; return k > 0 and float(np.mean(x[-k:] ** 2)) > 4 * float(np.mean(x[:k] ** 2))
-
-def _turns(blows):
-    """{id of a hit: (recording, pitch)} for every second hit of one name in the order they are heard: the same recording never twice in a row for the same thing (a sister recording, else two half tones off)."""
-    out, seen = {}, {}
-    for e in sorted((e for e in blows if e.get("x") is None and not e.get("mark") and not e.get("build")), key=lambda e: e["t"]):
-        k = seen[e["name"]] = seen.get(e["name"], -1) + 1
-        if k % 2 and not e.get("deep"):
-            sisters = _sisters_of(e["name"])
-            out[id(e)] = (sisters[k // 2 % len(sisters)], e.get("pitch", 0)) if sisters else (e["name"], e.get("pitch", 0) - 2.0)
-    return out
-
 def build(out, h, m):
     """What grows before a moment: the scene's own sound (a recording we have), from BUILD_LOW to BUILD_PEAK, cut dead at its end when its row says so."""
     from whatifs import storysound as SS
     for b in m.get("build") or []:
         a, e, x = h + float(b.get("from") or 0), h + float(b.get("to") or 0), SS._rec(_eff_name(str(b.get("sound") or ""))); n = int((e - a) * SS._SR)
         if x is None or n < SS._SR // 10 or a < 0: continue
-        if len(x) > n and _grows(x): x = x[-n:]      # its top lands on the moment, not somewhere past it
         y = np.resize(x, n) * BUILD_PEAK * (BUILD_LOW + (1 - BUILD_LOW) * np.linspace(0, 1, n) ** 1.6); k = min(n, int((0.006 if b.get("cut") else 0.15) * SS._SR)); y[-k:] *= np.linspace(1, 0, k); SS._put(out, a, y)
 
 def blow(out, h, m, deep=False, pitch=0, **kw):
@@ -497,8 +456,7 @@ def blow(out, h, m, deep=False, pitch=0, **kw):
     if x is None: return ""
     hard = re.search(BLOWS, eff); over = 10 ** (DEEP_BLOW_DB / 20) if deep else 1.0
     if kw.get("gain_db") is not None: over *= 10 ** (float(kw["gain_db"]) / 20)
-    y = _pitch_array(x, pitch)
-    SS._put(out, h, from_stroke(y, eff, pitch)[0] if kw.get("struck") else y, SS.HIT_PEAK * (1 if hard else 10 ** (-TOUCH_DB / 20)) * over); w = SS._rec(WEIGHT) if hard else None
+    SS._put(out, h, _pitch_array(x, pitch), SS.HIT_PEAK * (1 if hard else 10 ** (-TOUCH_DB / 20)) * over); w = SS._rec(WEIGHT) if hard else None
     if w is not None: SS._put(out, h + WEIGHT_S, _stretch(w, len(w) + int(DEEP_WEIGHT_S * SS._SR)) if deep else w, SS.HIT_PEAK * WEIGHT_G * over)
     if kw.get("great"):      # RULES 73: where the picture itself strikes, something huge is hit
         z = great_body(SS._SR); tail = SS._rec(GREAT_TAIL); k = int((h + WEIGHT_S) * SS._SR); m_ = min(len(z), len(out) - k); pk = max(float(np.max(np.abs(out))), 1e-9)
@@ -558,39 +516,6 @@ def before(times, n, r):
     for x in times: g = np.minimum(g, np.interp(t, [x - BEFORE_S - 0.06, x - BEFORE_S, x + HELD_S, x + HELD_S + AFTER_S], [0.0, -BEFORE_DB, -BEFORE_DB, 0.0]))
     return 10 ** (g / 20)
 
-ALONE_LATE_S, ALONE_BACK_S, ALONE_OVER_DB, PHONE = 0.35, 0.3, 1.0, (150.0, 4000.0)      # K43d: a great blow waits so long for the word to end; the music is back so long after; it stands so much over the narrator, as a phone hears both
-TEAR_AGAIN = 0.16      # a long tear made from our short one: again every so many seconds
-def alone(clock, blows):
-    """K43d: the ordered blow of each silence the voice left after a great deed (clock["alone"] = [[line, the word's end, the next word]]) is marked to stand alone: it waits for the word to end, ALONE_LATE_S at most,
-    is as large as a great blow, and nothing hushes it. Returns [(from, to)] in which the music is gone. A deed with no sound ordered gets none here."""
-    out = []
-    for _i, a, b in (clock or {}).get("alone") or []:
-        mouth = lambda x: bool(re.search(MOUTHS, str(x["name"])))
-        near = [x for x in blows if a - 0.6 <= x["t"] < b - 0.3 and not x.get("mark") and not x.get("build") and not x.get("alone") and (not mouth(x) or str(x["name"]).startswith("crowd"))]      # one mouth is no blow; a crowd's gasp is a deed
-        if not near: continue
-        x = min(near, key=lambda x: (not x.get("deep"), mouth(x), not re.search(BLOWS, str(x["name"])), abs(x["t"] - a)))
-        if 0 <= a + 0.02 - x["t"] <= ALONE_LATE_S: x["t"] = round(a + 0.02, 3)
-        x.update(alone=(a, b), great=not mouth(x), under=0.0, gain=1.0); x.pop("quiet", None); out.append((a, b))      # no boom under a gasp
-    LAST["alone"] = out; return out
-
-def gone(windows, n, r):
-    """The gain of the music, sample by sample: nothing in each window, back ALONE_BACK_S after it."""
-    t = np.arange(n) / r; g = np.ones(n)
-    for a, b in windows: g = np.minimum(g, np.interp(t, [a - 0.12, a, b - 0.05, b + ALONE_BACK_S], [1.0, 0.0, 0.0, 1.0]))
-    return g
-
-def _phone(x, r):
-    F = np.fft.rfft(x); f = np.fft.rfftfreq(len(x), 1 / r); F[(f < PHONE[0]) | (f > PHONE[1])] = 0
-    return np.fft.irfft(F, len(x))
-
-def as_loud_as(z, level, r, skip=0.0):
-    """A blow at least `level` (RMS, as a phone hears it) in its first 0.35 s after `skip` (what still lies on the word), pressed as far as it needs and never over LIFT_TOP."""
-    z = np.asarray(z, np.float64) / max(1e-9, float(np.max(np.abs(z), initial=0.0)))
-    for k in (1.0, 2.0, 3.5, 6.0, 10.0, 18.0):
-        c = np.tanh(k * z) / np.tanh(k); i = max(0, min(len(c) - int(.1 * r), int(skip * r))); head = _phone(c[i:i + int(.35 * r)], r); g = level * 10 ** (ALONE_OVER_DB / 20) / max(1e-9, float(np.sqrt(np.mean(head ** 2))))
-        if g <= LIFT_TOP: break
-    return c * min(g, LIFT_TOP)
-
 STRUCK_HARD = r"slap|slam|bang|crash|explosion"      # a hard blow that is a row's own sound: seen, so never left out as one time too many
 LIFT_OTHER_DB, LIFT_ROW_DB, LIFT_SAID_DB, LIFT_STILL_DB = 4.0, 8.0, 14.0, 5.0      # peaks under a voice's peaks (the greatest blow: 0): another big moment's blow; a deed where nobody speaks; a deed while somebody speaks; a deed in a stopped world, where it is all there is
 LIFT_TALK_DB, LIFT_TOP, LIFT_AHEAD_S = 6.0, 0.89, 0.003      # a blow on a spoken word is so much lower; the file's top (shortab.mix); so far ahead what is laid gives way to it
@@ -627,11 +552,6 @@ def lift(path):
     done, struck = np.zeros(n), np.zeros(n)
     spans = []      # filled by the marks really laid, which therefore go first
     sv = sf.read(stem, dtype="float64", always_2d=True)[0].mean(1); sv = np.pad(sv, (0, max(0, n - len(sv))))[:n]
-    turns = _turns(LAST["blows"])
-    said = None
-    if any(e.get("alone") for e in LAST["blows"]):      # the narrator's own level in this mix, as a phone hears it
-        mono, B = y.mean(1), 1 << 18      # block by block: a long film's sound is not transformed in one
-        said = float(np.sqrt(np.mean(np.concatenate([_phone(mono[i:i + B], r)[on[i:i + B]] for i in range(0, n, B) if on[i:i + B].any()]) ** 2)))
     for e in sorted(LAST["blows"], key=lambda e: not e.get("mark")):
         if e.get("mark"):
             z = np.asarray(power_mark(r), np.float64); pk = float(np.max(np.abs(z))) if len(z) else 0.0
@@ -644,25 +564,16 @@ def lift(path):
             z = (z / pk * wp * 10 ** (-POWER_MARK_DB / 20.0))[:n - i]; j = i + len(z)
             if j <= i: continue
             done[i:j] += z; spans.append((i, j)); out.append([round(e["t"], 2), POWER_MARK, -POWER_MARK_DB]); continue
-        name, pitch = turns.get(id(e), (e["name"], e["pitch"]))
-        if e["x"] is None:
-            z = np.zeros(4 * SS._SR); blow(z, 0.0, {"hit_sound": name}, deep=e["deep"], pitch=pitch, great=bool(e.get("great")), struck=True); rec = SS._rec(_eff_name(name))
-            lead = from_stroke(rec, _eff_name(name), pitch)[1] if rec is not None else 0.0
-        else: z, lead = (np.asarray(e["x"], np.float64), 0.0) if e["build"] else from_stroke(np.asarray(e["x"], np.float64), e["name"], pitch)
-        if name == "cloth_rip" and e.get("great") and (rec := SS._rec(name)) is not None:      # cloth that tears long, from our own short rip
-            for k in range(1, 7): SS._put(z, k * TEAR_AGAIN, _pitch_array(rec, -2 - k % 3), SS.HIT_PEAK * 0.8)
-        pk, i = float(np.max(np.abs(z), initial=0.0)), int(round((e["t"] + (0.0 if e["build"] else PICTURE_LAG_S - lead)) * r))      # the stroke, not the file's start, one frame after the picture
+        if e["x"] is None: z = np.zeros(4 * SS._SR); blow(z, 0.0, {"hit_sound": e["name"]}, deep=e["deep"], pitch=e["pitch"], great=bool(e.get("great")))
+        else: z = np.asarray(e["x"], np.float64)
+        pk, i = float(np.max(np.abs(z), initial=0.0)), int(round(e["t"] * r))
         if pk <= 0 or i >= n: continue
         end = next((s1 for s0, s1 in spans if s0 <= i < s1), None)
         if end is not None and not e["build"]:      # inside a power sound: the greatest blow moves to its end, any other hit is left out
             if not e["deep"] or end >= n: continue
             i = end
         if r != SS._SR: z = np.interp(np.arange(int(len(z) * r / SS._SR)) * SS._SR / r, np.arange(len(z)), z)
-        z = z[:n - i]; j = i + len(z); hit = e["x"] is None
-        if e.get("alone") and said:      # K43d: nobody speaks: it stands at the narrator's own level or above
-            struck[i:j] += as_loud_as(z, said, r, e["alone"][0] - i / r)[:j - i]; out.append([round(i / r, 2), e["name"], ALONE_OVER_DB]); continue
-        if q := e.get("quiet"): z = z * np.interp(np.arange(i, j) / r, [q[0] - FALL_S, q[0], q[1], q[1] + BACK_S], [1.0, 10 ** (-HUSH_DB / 20), 10 ** (-HUSH_DB / 20), 1.0])      # also what began before and rings on
-        db = -e["under"] - ((LIFT_TALK_DB / 4 if e.get("great") else LIFT_TALK_DB) * word[i:j] if hit else max(0.0, LIFT_SAID_DB - e["under"]) * line[i:j])
+        z = z[:n - i]; j = i + len(z); hit = e["x"] is None; db = -e["under"] - ((LIFT_TALK_DB / 4 if e.get("great") else LIFT_TALK_DB) * word[i:j] if hit else max(0.0, LIFT_SAID_DB - e["under"]) * line[i:j])
         (struck if hit or e["build"] else done)[i:j] += z / pk * top * e["gain"] * 10 ** (db / 20); out.append([round(i / r, 2), e["name"], -round(e["under"], 1)])
     if LAST.get("hush"): done *= np.interp(np.arange(n) / r, np.arange(int(n * SS._SR / r) + 1) / SS._SR, hush(LAST["hush"][0], int(n * SS._SR / r) + 1, *LAST["hush"][1:]))      # a big moment's hush falls on what is done, not on its own blow
     for e in LAST["blows"]:      # RULES 73: at a great blow all else steps back for a quarter of a second: beside a voice as loud as ours there was no room for it, and nobody heard it
@@ -695,12 +606,10 @@ def _opening(out):
     if w is not None: SS._put(out, OPENING_BODY_S, w, SS.HIT_PEAK * OPENING_BODY_G)
     return OPENING
 
-PLACE_SOUNDS = {"desert": "desert_wind", "forest": "wind_leaves", "woods": "wind_leaves", "harbour": "sea", "harbor": "sea", "ship": "sea", "snow": "winter_wind", "ice": "winter_wind", "window": "air"}
 def _room(r):
-    """The room's words of a shot, "" = a card or a shot without a place."""
+    """The room's words of a shot, "" = a card or a place without one."""
     p = str(r.get("place") or ""); light = r.get("light")
-    if r.get("kind") != "scene" or not p: return ""
-    if p not in ROOM: return PLACE_SOUNDS.get(p.lower(), p)      # K19: a told film's places are the writer's own words: each was heard as the last known room (a kitchen on a beach); without a recording it is quiet
+    if r.get("kind") != "scene" or p not in ROOM: return ""
     return "rain" if p in OUTSIDE and light == "rain" else "night_street" if p in ("street", "square") and light == "night" else ROOM[p]
 
 def _room_runs(rows, sp):

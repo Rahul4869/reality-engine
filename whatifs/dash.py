@@ -144,7 +144,7 @@ def _own_cards(st, two):
             if not any(c["id"] == f"sheets-{ch}" for c in cards):
                 cards.append({"id": f"sheets-{ch}", "kind": "sheets", "title": f"Lock {str(ch).title()}'s portraits",
                               "why": "Locked portraits let this character appear on thumbnails and in scenes, always the same face." + _low_master(ch),
-                              "default_label": f"Locks by itself after {S('SHEETS_DEFAULT_LOCK_H', float):g} h" if S("SHEETS_DEFAULT_LOCK_H", float) > 0 else "Stays a draft", "default_at": "", "window_h": S("SHEETS_DEFAULT_LOCK_H", float),
+                              "default_label": "Locks by itself after 72 h", "default_at": "", "window_h": 72,
                               "verbs": {"Lock these": f"LOCKSHEETS|{ch}", "Redo": f"REDOSHEETS|{ch}"}})
     return cards
 
@@ -253,14 +253,13 @@ def _judge_line():
     own words ("k/n pairs to the pro"). PICKING (M5: a channel's hit above the same channel's flop) is said after it ONLY when the row's own evidence key
     "picking" is "pass" and M5's two numbers are on the row; the door does not read it, so nothing else may claim it. Main's judge fix (PR #27, merged
     by JOB 36): a pair seen in both orders is ONE decision, and M6 reads "k/n pairs to the pro, x to ours, a/b orders agree" - the line says k of n pairs."""
-    from whatifs import storyshort as STY
-    if STY.on() or not S("STAGE1_FORM_D_ON", bool): return ""      # no story waits for the judge of the old Short (as _sheet_line)
+    if not S("STAGE1_FORM_D_ON", bool): return ""
     from whatifs import publicdoor as PD
     try:
         rows = [r for r in store().rows("Feature_Ledger") if (r.get("stage"), r.get("feature"), r.get("episode_id")) == (PD.STAGE, PD.CALIBRATED, "JUDGE-" + JUDGE_FORM)]
         ready, why_r = PD.judge_ready(JUDGE_FORM) if rows else (False, "")
     except Exception as e: log(f"dashboard: the film judge's record could not be read ({type(e).__name__})", "WARN"); return ""
-    not_yet = "Film judge: not yet trusted ({}). No new Short is made or posted until it is; Shorts not made are made up within the month."
+    not_yet = "Film judge: not yet trusted ({}). Nothing new is made or posted until it is; Shorts not made are made up within the month."
     if not rows: return not_yet.format("it has not been checked yet")
     r = rows[-1]; t = parse_iso(r.get("ts"))                                       # the newest row = the last written, as the door reads it
     d = (t + dt.timedelta(hours=5, minutes=30)).date() if t else None; day = f"{d.day} {d:%b}" if d else "an unknown day"      # his day (India), as the page's other days
@@ -336,7 +335,7 @@ def _money():
     except Exception: spent = 0.0
     mk = now_utc().strftime("%Y-%m"); lines = {}
     groups = [("Writers' room", ("writer", "memo", "objection", "critic", "bible", "showrunner", "scout", "punchup", "editor", "hook", "rewrite", "humanize")),
-              ("Pictures", ("image", "still", "flux", "fal_img", "thumb")), ("Moving scenes", ("kling", "clip", "hero")), ("Voices", ("tts", "voice")),
+              ("Pictures", ("image", "still", "flux", "fal_img", "thumb")), ("Kling clips", ("kling", "clip", "hero")), ("Voices", ("tts", "voice")),
               ("Faces", ("faces",)), ("Shorts Lab", ("shorts_lab", "pilot")), ("Research and ideas", ("research", "outlier", "advisor", "trend")), ("Your chats", ("owner_chat",))]
     for r in store().rows("Cost_Log"):
         if r.get("basis") == "summary" or not str(r.get("ts", "")).startswith(mk): continue
@@ -361,7 +360,7 @@ def _money():
             "all_in_line": AI.month_sum(), "tile": whole.get("tile", ""), "parts": whole.get("parts", []), "parts_head": f"Your Rs {AI.TOTAL:,} for {whole['month']}" if whole else "",
             "read_line": whole.get("read", ""),
             "reserve_line": res_line,
-            "lines": [{"label": k, "inr": round(v)} for k, v in sorted(lines.items(), key=lambda x: -x[1]) if k not in ("Faces", "Shorts Lab") or round(v)], "revenue": rev,      # two old parts: shown only with money in them
+            "lines": [{"label": k, "inr": round(v)} for k, v in sorted(lines.items(), key=lambda x: -x[1])], "revenue": rev,
             "first_try": _first_try(),
             "whole": _whole_line(),                                                                     # PART B C10 hook: the whole-story line under the month's money
             "modes": _modes()}
@@ -370,14 +369,14 @@ def _modes():
     """The three spending modes his Money tab offers (his tap MODE). DASH1 C: each says what it makes from its own cells (RUNWAY_/STANDARD_/GROWTH_MAX_LONG_PER_MONTH,
     SHORTS_PER_MONTH) and, as every tap must, what the tap changes and what staying put means; with DASH_TIDY_ON FALSE the words as before."""
     if not S("DASH_TIDY_ON", bool):
-        return [{"id": "lean", "name": "Runway", "cost": round(S("RUNWAY_CAP_INR", float)), "text": "One long film a week (Saturdays), Shorts kept, smaller research and chat caps."},
-                {"id": "standard", "name": "Standard", "cost": round(S("BUDGET_CEILING_INR", float)), "text": "Two long films a week (Tue + Sat), Shorts, research and chat."},
+        return [{"id": "lean", "name": "Runway", "cost": round(S("RUNWAY_CAP_INR", float)), "text": "One long case a week (Saturdays), Shorts kept, smaller research and chat caps."},
+                {"id": "standard", "name": "Standard", "cost": round(S("BUDGET_CEILING_INR", float)), "text": "Two long cases a week (Tue + Sat), the full Shorts Lab, faces, research and chat."},
                 {"id": "growth", "name": "Growth", "cost": None, "text": "Standard plus a share of last month's revenue, capped by any month limit or your Rs 20,000 tap. Switches on by itself when revenue arrives."}]
     from whatifs import governor as G
-    from whatifs import allin as AI; sh = G.shorts_plan(); most = lambda cell: G.max_long_videos() if G.long_first() else S(cell, int); stay = " A tap switches to this mode from now on, until you tap another; with no tap the mode you are in stays."
-    return [{"id": "lean", "name": "Runway", "cost": round(S("RUNWAY_CAP_INR", float)), "text": f"At most {most('RUNWAY_MAX_LONG_PER_MONTH')} long films and {sh} Shorts a month, smaller research and chat." + stay},
-            {"id": "standard", "name": "Standard", "cost": round(S("BUDGET_CEILING_INR", float)), "text": f"At most {most('STANDARD_MAX_LONG_PER_MONTH')} long films and {sh} Shorts a month, research and chat." + stay},
-            {"id": "growth", "name": "Growth", "cost": None, "text": f"Standard plus a share of last month's revenue, capped by any month limit or your Rs {AI.TOTAL:,} tap: up to {most('GROWTH_MAX_LONG_PER_MONTH')} long films a month. It switches on by itself when revenue arrives, unless you tapped Runway or Standard. A tap here lets it switch by itself again."}]
+    sh = G.shorts_plan(); most = lambda cell: G.max_long_videos() if G.long_first() else S(cell, int); stay = " A tap switches to this mode from now on, until you tap another; with no tap the mode you are in stays."
+    return [{"id": "lean", "name": "Runway", "cost": round(S("RUNWAY_CAP_INR", float)), "text": f"At most {most('RUNWAY_MAX_LONG_PER_MONTH')} long videos and {sh} Shorts a month, smaller research and chat." + stay},
+            {"id": "standard", "name": "Standard", "cost": round(S("BUDGET_CEILING_INR", float)), "text": f"At most {most('STANDARD_MAX_LONG_PER_MONTH')} long videos and {sh} Shorts a month, the full Shorts Lab, faces, research and chat." + stay},
+            {"id": "growth", "name": "Growth", "cost": None, "text": f"Standard plus a share of last month's revenue, capped by any month limit or your Rs 20,000 tap: up to {most('GROWTH_MAX_LONG_PER_MONTH')} long videos a month. It switches on by itself when revenue arrives, unless you tapped Runway or Standard. A tap here lets it switch by itself again."}]
 
 HEALTH_NOTE = {"ok": "",
                "none": "No run has been read yet, so there is nothing to judge. This is not a green light.",
@@ -594,14 +593,9 @@ def _desk(two):
     if not two or not DESK.clock_on(): return {"line": "", "memos": ""}      # CODEREVIEW_B9_3 (test_v94b): the page reads S.desk.memos - the state carries it, empty when off (the page then shows "Kept word for word" and no memo line, as with {})
     s = MEM.stats(); return {"line": DESK.summary(), "memos": f"The organisation's memos: {s['live']} open, {s['overdue']} past their own clock, {s['with_owner']} at your level"}
 
-def _older_rests():
-    """K32: on the story road no older video is made, so the switches that move only those are not drawn (their cells stay)."""
-    from whatifs import storyshort as STY
-    return STY.on()
-
 def _program(two):
     """v12 B9 (step 8, miss 312): his two Partner Program switches as the cells hold them (the page's switch rows); FALSE until he taps them."""
-    return {"shorts_series": S("SHORTS_SERIES_ON", bool), "hype_ask": S("HYPE_ASK_ON", bool)} if two and not _older_rests() else {}
+    return {"shorts_series": S("SHORTS_SERIES_ON", bool), "hype_ask": S("HYPE_ASK_ON", bool)} if two else {}
 
 def _section(fn, *a):
     """One part of the learning or the plan; a part that fails says so and never stops the snapshot."""
@@ -770,7 +764,7 @@ def build_snapshot():
     nr = nxt[0] if nxt else None
     from whatifs import owner_view as OV
     if not nr and not OV.next_story():                       # while every Short is a story no hour of an older long video is promised
-        try: s = next_slots(1)[0]; nr = {"episode_id": "", "title": "next film (not written yet)", "slot_et": s.strftime("%Y-%m-%dT%H:%M:%SZ")}
+        try: s = next_slots(1)[0]; nr = {"episode_id": "", "title": "next episode (not written yet)", "slot_et": s.strftime("%Y-%m-%dT%H:%M:%SZ")}
         except Exception: nr = None
     mode = G.budget_mode()
     lessons = [{"text": str(r.get("lesson"))[:200], "confidence": "medium", "loop": "medium"} for r in [r for r in st.rows("Lessons") if not str(r.get("applies_to") or "").startswith("maker:")][-5:]]
@@ -786,7 +780,7 @@ def build_snapshot():
             "docket": _docket(), "decided": _decided(), "progress": _progress(), "learned": learned,
             "lab": _lab(), "money": {**_money(), **_owner_money(on)},
             "health": _health(),
-            "settings": {"shorts_per_week": None if _older_rests() else S("SHORTS_PER_WEEK", int),
+            "settings": {"shorts_per_week": S("SHORTS_PER_WEEK", int),
                          "localizations": bool(S("LOCALIZATIONS_ON", bool)) if "LOCALIZATIONS_ON" in __import__("whatifs.core", fromlist=["DEFAULTS"]).DEFAULTS else False,
                          "visual_lab": bool(S("VISUAL_LAB_ON", bool)), "facts_watch": bool(S("FACTS_WATCH_ON", bool)),
                          "wa_answers": bool(S("WA_ANSWERS_ON", bool))},      # 27 Dec 2026: the page reads it for the phone-lost tap
@@ -1154,10 +1148,10 @@ def drain(kv=None, now=None):
 # ------------------------------------------------------------------ the phone panel (dashboard redesign, NOTES/DASHBOARD_REDESIGN/BRIEF.md)
 # Six sections beside the old ones: channel, goal, videos, balances, events, switches. Each is built on its own (`_section`: one that fails says
 # so and never stops the snapshot); every number carries its `src` (SOURCE_KEYS, `unsourced`); a number not read is None ("no data yet"), never 0.
-RECHARGE = {"fal": ("fal", "", "https://fal.ai/dashboard/billing"),                 # the ONE table of the recharge pages; a Settings cell
-            "google": ("Google", "", "https://aistudio.google.com/usage"),                       # RECHARGE_URLS ("fal=https://...,github=https://...")
-            "claude": ("Claude", "", "https://platform.claude.com/settings/billing"),      # replaces any of them
-            "github": ("GitHub", "", "https://github.com/settings/billing")}      # fal, Google, Claude: the addresses the reminders carry; GitHub: the brief's
+RECHARGE = {"fal": ("fal", "pictures and clips", "https://fal.ai/dashboard/billing"),                 # the ONE table of the recharge pages; a Settings cell
+            "google": ("Google", "voice", "https://aistudio.google.com/usage"),                       # RECHARGE_URLS ("fal=https://...,github=https://...")
+            "claude": ("Claude", "writing and checking", "https://platform.claude.com/settings/billing"),      # replaces any of them
+            "github": ("GitHub", "the online machines", "https://github.com/settings/billing")}      # fal, Google, Claude: the addresses the reminders carry; GitHub: the brief's
 FUND_CELLS = {"fal": "FAL_FUNDED_USD", "google": "GEMINI_FUNDED_USD", "claude": "ANTHROPIC_FUNDED_USD", "github": "MACHINE_LIMIT_USD"}      # "I have recharged" sets these from the balance he types (REVIEW1 A2); "I raised it" adds to GitHub's
 FUND_MAX_USD = 1000.0
 FUND_WORDS = "type the balance {whose} own page shows now, in US dollars"      # REVIEW1 A2: the ONE wording of what he types after a recharge (dashboard, top-up mail)
@@ -1311,7 +1305,7 @@ def _videos():
         e = eps[0]; at = _STAGE.get(str(e.get("status") or "").upper())
         steps = [{"name": n, "state": ("done" if i < at else ("held" if i == at and str(e.get("status")).upper() in ("HELD", "HOLD_QC", "STUCK_PRIVATE") else "now") if i == at else "")}
                  for i, n in enumerate(_STEPS)] if at is not None else []
-        nxt = {"episode": e.get("episode_id", ""), "title": str(e.get("title") or "next film (not written yet)")[:90], "kind": "long", "slot": e.get("slot_et"), "steps": steps}
+        nxt = {"episode": e.get("episode_id", ""), "title": str(e.get("title") or "next episode (not written yet)")[:90], "kind": "long", "slot": e.get("slot_et"), "steps": steps}
     from whatifs import owner_view as OV
     if not nxt:      # THE LONG FILM OF A SET has its bar while it is made, judged and sent (Job 61)
         from whatifs import setfilm as SF
@@ -1364,8 +1358,7 @@ def _balance_rows():
     fx = S("USD_INR", float) or 117.0; auto = S("AUTO_RELOAD_ON", bool); urls = recharge_urls(); today = _ist_today()
     def row(k, v, days, state, src, note=""):
         until = (today + dt.timedelta(days=int(days))).isoformat() if days is not None and days < 999 else ""
-        from whatifs import steward as STW
-        return {"id": k, "name": RECHARGE[k][0], "what": STW.what_stops(k, names=True), "v": None if v is None else round(v, 2), "unit": "USD",
+        return {"id": k, "name": RECHARGE[k][0], "what": RECHARGE[k][1], "v": None if v is None else round(v, 2), "unit": "USD",
                 "inr": None if v is None or k == "github" else round(v * fx), "src": src, "state": state, "until": until, "videos": None,
                 "auto": bool(auto and k in ("fal", "claude")), "url": urls[k], "fund": k, "note": note,
                 "hint": "" if k == "github" else "Right without a recharge too: it sets the count straight." + (f" In US dollars: {google_rupees()}." if k == "google" else "") + free(k)}
@@ -1439,12 +1432,10 @@ SETTINGS_MAP.update({"clip_sound": ("CLIP_SOUND_ON", "bool")})      # TOOLS S1: 
 
 def _switches():
     from whatifs import launch as LA
-    every = {"affiliate_block": bool(S("AFFILIATE_ON", bool)), "auto_reload": bool(S("AUTO_RELOAD_ON", bool)), "upload_lock": LA.lock_state() != "off",
-             "skip_below_bar": bool(S("SKIP_IF_BELOW_BAR", bool)), "character_theater": bool(S("CHARACTER_THEATER_ON", bool)),
-             "wa_answers": bool(S("WA_ANSWERS_ON", bool)),      # 27 Dec 2026: the phone-lost stop, read by the page's Controls tap
-             "clip_sound": bool(S("CLIP_SOUND_ON", bool))}      # TOOLS S1
-    older = ("affiliate_block", "skip_below_bar", "character_theater", "clip_sound")
-    return {k: v for k, v in every.items() if not (k in older and _older_rests())}
+    return {"affiliate_block": bool(S("AFFILIATE_ON", bool)), "auto_reload": bool(S("AUTO_RELOAD_ON", bool)), "upload_lock": LA.lock_state() != "off",
+            "skip_below_bar": bool(S("SKIP_IF_BELOW_BAR", bool)), "character_theater": bool(S("CHARACTER_THEATER_ON", bool)),
+            "wa_answers": bool(S("WA_ANSWERS_ON", bool)),      # 27 Dec 2026: the phone-lost stop, read by the page's Controls tap
+            "clip_sound": bool(S("CLIP_SOUND_ON", bool))}      # TOOLS S1
 
 def panel(snap):
     """The panel's six sections for the snapshot `snap` (its acks are re-worded as events)."""
@@ -1469,7 +1460,7 @@ def funded(svc, amount):
     old = S(cell, float) if svc == "github" else lifetime_spend_usd({"claude": "anthropic"}.get(svc, svc))
     if svc == "google":
         from whatifs.org import finance as FIN
-        old -= FIN.google_credit_paid_usd()      # group 2b, f: gemini_left_usd leaves out what his Google credit paid, so what is left stays what he typed
+        old -= FIN.google_credit_paid_usd()      # group 2b, f: gemini_left_usd leaves out what his Ultra credit paid, so what is left stays what he typed
     if svc == "claude": from whatifs import governor as GOVC; old -= GOVC.claude_credit_paid_usd(); set_setting("ANTHROPIC_FUNDED_AT", f"{iso()}|{max(0.01, old + usd):.2f}")      # C11: governor._balance leaves out what the free lines paid
     set_setting(cell, f"{max(0.01, old + usd):.2f}")      # 0.00 in the cell reads as "not told" (governor.fund_told): a typed 0 with nothing spent yet is a cent
     if svc == "fal": set_setting("BALANCE_READ_AT", "")      # fal's own figure is read again at the next tick (unwatched.balances)

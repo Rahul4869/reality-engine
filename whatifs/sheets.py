@@ -158,8 +158,7 @@ def run(limit=None):
                                             "file": "drive:" + fid, "status": "DRAFT", "approved_at": ""}]); made += 1
         except Exception as e:
             log(f"sheet image {p['character']}/{p['expression']} failed: {str(e)[:120]}", "WARN"); continue
-    from whatifs import storyshort as STY
-    if made and not STY.on():      # the stories draw their own people: no character-sheet mail
+    if made:
         try:
             from urllib.parse import quote
             repo = env("GH_REPO"); chars = sorted({p["character"] for p in plan()})
@@ -167,7 +166,7 @@ def run(limit=None):
             dflt, hrs = _review_card()
             NT.mail("sheets_review", "Character sheets ready to review", buttons=[(f"Approve {c}", f"APPROVE SHEET {c}") for c in chars],
                     default=dflt, expires_h=hrs, dedupe_key=f"sheets|expressions|{NT._india_day()}", html=f"<p>{made} new image(s) in your Drive. Approving locks them; the characters stay off screen "
-                      f"until you switch on \"Characters on screen\" in your dashboard (Settled, Controls).</p><ul>{links}</ul><p>Lifetime images used: {used()} of {cap}.</p>"
+                      f"until you switch on \"Characters on screen\" in your dashboard (More, Controls).</p><ul>{links}</ul><p>Lifetime images used: {used()} of {cap}.</p>"
                       + "<p>" + "; ".join(f"Approve {c} locks {c}'s sheets" for c in chars) + ".</p>")      # JOINB J8 (W-b): each button said
         except Exception: pass
     return {"made": made, "skipped_cap": skipped, "have": used()}
@@ -190,9 +189,9 @@ def auto_lock(now=None):
     if n and all_locked and not S("CHARACTER_THEATER_ON", bool) and not str(S("SHEETS_THEATER_AUTO_ON_AT") or "").strip():
         set_setting("CHARACTER_THEATER_ON", "TRUE"); set_setting("SHEETS_THEATER_AUTO_ON_AT", iso())
         try:
-            from whatifs import publish as PUB, storyshort as STY
-            if not STY.on(): NT.mail("sheets_locked", "Character sheets locked by default", f"<p>{n} sheet image(s) were locked after {int(h)} hours without a reply, and the characters now appear on screen. "
-                      "To switch them off, use \"Characters on screen\" in your dashboard (Settled, Controls). "
+            from whatifs import publish as PUB
+            NT.mail("sheets_locked", "Character sheets locked by default", f"<p>{n} sheet image(s) were locked after {int(h)} hours without a reply, and the characters now appear on screen. "
+                      "To switch them off, use \"Characters on screen\" in your dashboard (More, Controls). "
                       "To remake one image: REDO SHEET VALE smug.</p>")
         except Exception: pass
     if n: log(f"character sheets: {n} image(s) locked by default after {int(h)} h"); settle_review()      # JOB 19 (12, C2): locked by the clock, the card leaves too

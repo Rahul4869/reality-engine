@@ -130,8 +130,7 @@ def test_a_cover_unreadable_for_a_day_is_made_anew_or_said_once(monkeypatch, tmp
     sent = []
     monkeypatch.setattr(CF.SF, "_back", restore)
     monkeypatch.setattr(PUB, "drive_download", unavailable)
-    core.set_setting("YT_CHANNEL_OURS", "ours"); core.set_setting("YT_CHANNEL_MARK", PUB.channel_print())      # nothing is uploaded on an unmarked channel
-    monkeypatch.setattr(CF, "publish_slot", lambda now, but="": core.iso(now + dt.timedelta(hours=12)))      # a film with no free hour waits, it never goes public at once (JOB K30 G3)
+    monkeypatch.setattr(CF, "publish_slot", lambda now: None)
     real_publish = SPO._publish_long
     monkeypatch.setattr(SPO, "_publish_long", lambda *a, **k: sent.append(a) or real_publish(*a, **k))
     from PIL import Image

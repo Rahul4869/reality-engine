@@ -202,20 +202,17 @@ def _past(r, now=None):
     from whatifs import release as REL
     m = parse_iso(r.get("made")); return not m or REL._past(m, None, now or now_utc())      # one rule: what release.settle sends (a film of the present channel however old it is)
 
-_MOOD_WORDS = {      # two or three words that find something in the app's "Add sound" search
-    "PLAYFUL": "funny playful",
-    "EPIC": "epic cinematic",
-    "TENDER": "soft piano",
-    "MYSTERY": "suspense mystery",
+_MOOD_WORDS = {
+    "PLAYFUL": "light, playful, bouncy",
+    "EPIC": "big, cinematic, rising",
+    "TENDER": "warm, soft piano, gentle",
+    "MYSTERY": "quiet, tense, curious",
 }
 
 def _ascii_line(text):
-    return " ".join(str(text or "").replace(chr(8217), "'").encode("ascii", "ignore").decode("ascii").split())
+    return " ".join(str(text or "").encode("ascii", "ignore").decode("ascii").split())
 
 def _hand_mood(rec):
-    try: song = str(json.loads(rec.get("steps") or "{}").get("song") or "")      # a scene Short: its scene's own mood (scenecut.song_words)
-    except (ValueError, AttributeError): song = ""
-    if song: return _ascii_line(song)
     m = str(rec.get("mood") or "").strip().upper()
     if not m:
         try:
@@ -225,14 +222,14 @@ def _hand_mood(rec):
             m = str((raw.get("mood") or {}).get("main") or "").strip().upper()
         except Exception:
             m = ""
-    return _MOOD_WORDS.get(m, "cinematic tension")
+    return _MOOD_WORDS.get(m, "calm, warm, matching the film")
 
 def _hand_comment(rec):
     from whatifs import ladder as LAD
     txt = ""
     try:
         if rec.get("kind") == "setfilm":
-            txt = LAD._long_question(rec, turn=LAD.next_turn())
+            txt = LAD._long_question(rec)
         else:
             r = dict(rec, hook="story") if str(rec.get("slate") or "").startswith("story:") and not rec.get("hook") else rec
             from whatifs import scenecut as SC
@@ -251,7 +248,7 @@ def hand_taps(rec, text):
     low = str(text or "").lower(); lines = [str(text or "").rstrip()]
     long = str(rec.get("kind") or "") == "setfilm" or float(rec.get("sec") or 0) > 180      # the app has no "Add sound" for a long film: the song line is an upright Short's alone
     if not long and "add sound" not in low and "add a song" not in low:
-        lines.append(f"Add a song only if you like (the Short is complete without one, with its own music and voice): https://www.youtube.com/upload - in the app tap Add sound, search for {_hand_mood(rec)}, set its volume very low.")
+        lines.append(f"Add a song: https://www.youtube.com/upload - in the app tap Add sound, search for {_hand_mood(rec)}, set volume low.")
     if "first comment" not in low and not re.search(r"\b(tap|and|then|to) pin\b", low):
         yt = str(rec.get("yt_id") or "").strip()
         url = f"https://studio.youtube.com/video/{yt}/comments" if re.fullmatch(r"[\w-]{11}", yt) else "https://studio.youtube.com"
@@ -888,7 +885,7 @@ def _budget_ok(est, now=None):
     if G.long_first():      # 25 Dec 2026: a begun Short goes on before the long films still to begin; a new one leaves them and all that is begun their money
         try:
             if mine := G.begun_next(now): room = G.film_room_inr(but=mine[1], now=now); return room >= mine[2], f"Rs {room:.0f} left, the begun Short needs Rs {mine[2]:.0f} more"
-            kept = G.long_kept(now); keep = G.long_keep_inr(kept); room = G.film_room_inr(now=now) - est; return room >= keep, f"Rs {room:.0f} left after this, Rs {keep:.0f} kept for {kept} long film(s)"
+            kept = G.long_kept(now); room = G.film_room_inr(now=now) - est; return room >= kept * G.long_price(), f"Rs {room:.0f} left after this, Rs {kept * G.long_price():.0f} kept for {kept} long film(s)"
         except Exception as e: log(f"money door: what is begun was not read, no Short is started: {str(e)[:100]}", "WARN"); return False, "what is begun was not read"
     left = max(0, min(G.episodes_left_this_month(now), G.max_long_videos() - G.long_videos_this_month()))
     room = G.production_room_inr() - est
@@ -1516,9 +1513,10 @@ def write(topic, fmt, hook, ep, hist, title="", brk=False, outcome=""):
         from whatifs import comicwrite as _CW
         if _CW.is_power(topic) is True and _CW.power_on(): system += "\n" + _CW.power_law().strip()      # 27 Dec 2026: a Short whose topic says power is written by POWER_LAW too; no topic saying it = this order unchanged
         if _CW.promise_on():      # 27 Dec 2026: THE PROMISE before any plot; kept on the topic in field promise, so a second run pays nothing; off = this order unchanged
-            asked = dict(topic, title=topic.get("premise") or title or "", wish=topic.get("wish") or topic.get("premise") or title or ""); said = _CW.promise_short(asked, ep)
-            if isinstance(asked.get("promise"), dict): topic["promise"] = asked["promise"]
-            if said: system += "\n" + said
+            if not isinstance(topic.get("promise"), dict):
+                _p = _CW.promise_for(str(topic.get("premise") or title or ""), str(topic.get("wish") or topic.get("premise") or title or ""), ep, power=_CW.is_power(topic) is True)
+                if _p: topic["promise"] = _p
+            if isinstance(topic.get("promise"), dict): system += "\n" + _CW.promise_text(topic["promise"])
     except Exception as e: log(f"Short {ep}: the power law was not read for its writers ({scrub(e)[:100]})", "WARN", ep)
     from whatifs.prompts import Packed; system = Packed.as_episode(system)      # the open rows, row 6 (23 Dec 2026): the brief is the same words in every script and every fix - cached after the first (PROMPT_CACHE_ON), not a word changes
     base = f"PREMISE: {topic['premise']}\nSHORT FORMAT: {fmt} \"{FMT.short_name(fmt)}\"\n" + (f"EARLIER SHORTS (format: opener): {' | '.join(before)}\n" if before else "")
@@ -2157,9 +2155,7 @@ def cover(frame, text, path):
     words = " ".join(str(text or "").split()).upper()
     if words:
         from whatifs import clickrules as CK
-        d = ImageDraw.Draw(im); sz = max(24, W // 10); f = font(sz); lines = SP._wrap(d, words, f, int(W * 0.88)); y = int(H * 0.137)      # from line 260 of 1920 on every page shows it (L165)
-        while len(lines) > 3 and sz > 24: sz = max(24, sz - 6); f = font(sz); lines = SP._wrap(d, words, f, int(W * 0.88))      # smaller letters before a word is ever left off
-        lines = lines[:3]
+        d = ImageDraw.Draw(im); sz = max(24, W // 10); f = font(sz); lines = SP._wrap(d, words, f, int(W * 0.88))[:3]; y = int(H * 0.137)      # from line 260 of 1920 on every page shows it (L165)
         lo, hi = CK.UPRIGHT_BAND[0] * H / CK.UPRIGHT_SIZE[1], CK.UPRIGHT_BAND[1] * H / CK.UPRIGHT_SIZE[1]
         while lines:
             step = int(f.size * 1.15); ys = [d.textbbox(((W - d.textlength(ln, font=f)) / 2, y + i * step), ln, font=f) for i, ln in enumerate(lines)]
@@ -2266,11 +2262,10 @@ def _picture_door(shots, ep, brk, w, h, usd=None):
     CLOCK 15 Dec - why the eye was closed mid-way, empty while it is not)."""
     from whatifs import governor as G, push as PU, media as MD
     n = sum(1 for s in shots if s.get("src") not in ("loop", "same") and (s.get("src") == "picture" or not s["i"]))      # the pictures make() buys (the first always; then each 'picture' shot)
-    from whatifs import models as M
-    fi, fo = M._flash_cells(); u = S("USD_INR", float); look = (fi + fo) * 4000 / 1e6 * u
+    u = S("USD_INR", float); look = (S("PRICE_GEM_FLASH_IN", float) + S("PRICE_GEM_FLASH_OUT", float)) * 4000 / 1e6 * u
     est = n * ((1 + PICTURE_FIX_TRIES + PICTURE_LAST_TRIES) * look + (PICTURE_FIX_TRIES + PICTURE_LAST_TRIES) * (MD.still_usd(w, h) if usd is None else usd) * u)      # STAGE 1 D5: usd = a form-D picture's price (its maker's bound) | STAGE 1B item 3: + the last simple try
     if S("SHORT_STILLS_LOOK_ON", bool) and n >= 2:               # STAGE 1B J4/J5: + the look over all of them (as many tokens in a picture as a look of the eye, one answer out) and its re-makes, each looked at once | DESK B1b: + the second look, after them
-        est += STILLS_LOOKS * (n * fi + fo) * 4000 / 1e6 * u + min(n, STILLS_LOOK_MOST) * ((MD.still_usd(w, h) if usd is None else usd) * u + look)
+        est += STILLS_LOOKS * (n * S("PRICE_GEM_FLASH_IN", float) + S("PRICE_GEM_FLASH_OUT", float)) * 4000 / 1e6 * u + min(n, STILLS_LOOK_MOST) * ((MD.still_usd(w, h) if usd is None else usd) * u + look)
     if any(s.get("insert") for s in shots): est += look            # row 20: the one look at the ground of the drawn moment
     if usd is not None and S("SHORT_BEAT_ON", bool):               # THE BEAT SHEET (22 Dec 2026): a form-D Short's first picture as a stranger sees it (its re-makes are inside the tries counted above)
         from whatifs import beat as BEAT
@@ -2385,7 +2380,7 @@ def _picture_road(sc, s, img, made_with, pic, say, ep, w, h, eye, still=None):
     from whatifs.core import cost_mark
     bought = 0
     est = round(S("SHORT_VARIANT_EST_INR", float) + float(eye.get("pic_inr") if eye.get("pic_inr") is not None else MD.still_usd(w, h) * S("USD_INR", float))
-                + float(eye.get("look_inr") or sum(M._flash_cells()) * 4000 / 1e6 * S("USD_INR", float)), 2)
+                + float(eye.get("look_inr") or (S("PRICE_GEM_FLASH_IN", float) + S("PRICE_GEM_FLASH_OUT", float)) * 4000 / 1e6 * S("USD_INR", float)), 2)
     left = time_left_min()
     if left is not None and left < PICTURE_EYE_LEFT_MIN: ok, why = False, f"{left:.0f} minutes of the job are left"
     elif eye.get("brk"):
@@ -2571,8 +2566,7 @@ def _stills_once_more(shown, wd, ep, head, eye):
     from whatifs import governor as G, push as PU
     left = time_left_min()
     if left is not None and left < PICTURE_EYE_LEFT_MIN: return None, "the job's clock: the pictures were not looked at together"      # no look fits the job any more (PICTURE CLOCK 15 Dec): the money door is not asked
-    from whatifs import models as M
-    fi, fo = M._flash_cells(); est = (len(shown) * fi + fo) * 4000 / 1e6 * S("USD_INR", float)      # one look over all of them, as _picture_door prices it
+    est = (len(shown) * S("PRICE_GEM_FLASH_IN", float) + S("PRICE_GEM_FLASH_OUT", float)) * 4000 / 1e6 * S("USD_INR", float)      # one look over all of them, as _picture_door prices it
     ok, no = G.extras_allowed(est, kind=PU.kind(ep)) if eye.get("brk") else _budget_ok(est)
     if not ok:
         log(f"Short {ep}: the look over all its pictures is not asked: the month's money refused Rs {est:.2f} ({no})", "WARN", ep)
@@ -3961,8 +3955,7 @@ def _route(rec, title, lines, out, cov, reviewed, now, seen=""):
             wait = min(S("SHORT_EYE_FOLLOW_H", float), wait or S("CREATIVE_REVIEW_WAIT_H", float))
         from whatifs import storyshort as STY
         if STY.told(rec) and wait is not None:                  # a story that passed goes out at its next posting slot, not a day later; until then his two buttons work as ever
-            from whatifs import storyrun as STR, reachhelps as REACH; to = STR.slot_h(now, tells(rec), ep); wait = wait if to is None else min(wait, to)
-            wait = REACH.card_h(wait, ep)      # the card is sent later than `now`: the hour his silence posts it is no quarter mark either
+            from whatifs import storyrun as STR; to = STR.slot_h(now, tells(rec)); wait = wait if to is None else min(wait, to)
         st.update("Specials", "id", ep, {"checks": "pass"})      # HANGS 1 (22 Dec): on record BEFORE the card goes out, as on the road below - a tick that ran while it was sent closed the card and kept the Short (specials._close_unchecked)
         upd = SP._await_review(out, {"title": title, "format": str(rec.get("format") or "")}, "short", ep, [{"who": "GUIDE", "line": l} for l in lines], checks=ck, seen=seen, wait_h=wait, fid=fid)
         upd["checks"] = "pass"                      # K13 (MEND list): the release rule's record on every fully checked Short - asked again at the moment of release (release.approved)

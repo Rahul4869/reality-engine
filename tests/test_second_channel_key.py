@@ -114,20 +114,19 @@ def test_the_old_channel_picked_again_at_the_new_sign_in_is_not_taken(monkeypatc
     core.set_setting("YT_CHANNEL_OURS", "UC-two"); _opens(monkeypatch, "UC-two", old="UC-one"); PUB.mark_channel(); assert core.S(CELL) and _row("youtube_channel")["status"] == "\u2705"
 
 
-def test_no_mark_yet_no_film_goes_and_it_is_said_once(monkeypatch, tmp_path):
-    """JOB K30 G2 (before: the film went): with no channel marked nothing is uploaded."""
+def test_no_mark_yet_the_film_goes_and_it_is_said_once(monkeypatch, tmp_path):
     lines = []; monkeypatch.setattr(PUB, "log", lambda t, *a, **k: lines.append(t)); _opens(monkeypatch, "UC-one")
     asked = []; monkeypatch.setattr(PUB, "channel_print", lambda *a, **k: asked.append(1))
-    for _ in range(3):
-        with pytest.raises(DR.QuotaHeld): _went_up(monkeypatch, _film(tmp_path))
-    assert len([x for x in lines if "Setup" in x]) == 1 and asked == []      # nothing asked of YouTube, said once
+    for _ in range(3): assert _went_up(monkeypatch, _film(tmp_path)) == ["FAKE_film.mp4"]
+    assert len([x for x in lines if "Setup" in x]) == 1 and asked == []      # nothing asked of YouTube, nothing held
 
 
 @pytest.mark.parametrize("second", [False, True])
 def test_youtube_does_not_say_which_channel(monkeypatch, tmp_path, second):
-    """JOB K30 G2 (before: the one old key sent the film): with either key it waits, no try is counted."""
+    """The one old key: as before, the film goes. The new key: it waits, no try is counted."""
     _opens(monkeypatch, "UC-one", old="UC-zero"); PUB.mark_channel(); _opens(monkeypatch, "mute")
-    if second: monkeypatch.setenv("G_REFRESH_YT", "new")
+    if not second: assert _went_up(monkeypatch, _film(tmp_path)) == ["FAKE_film.mp4"]; return
+    monkeypatch.setenv("G_REFRESH_YT", "new")
     with pytest.raises(DR.QuotaHeld): _went_up(monkeypatch, _film(tmp_path))
 
 

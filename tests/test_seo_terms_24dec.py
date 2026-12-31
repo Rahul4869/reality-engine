@@ -18,7 +18,6 @@ def test_empty_missing_and_broken_search_terms_give_empty_list_never_error(monke
     assert SEO.terms_for(STOP) == []
     core.store().d["Search_Terms"] = ["not-a-dict", None, {"term": "how to stop time", "views": "bad"}]
     assert SEO.terms_for(STOP) == []
-    core.settings()      # the cells are read once, as in a job, before the tab reader is replaced
     monkeypatch.setattr(core.store(), "rows", lambda tab: ["not-a-dict", None, {"term": "how to stop time", "views": "bad"}])
     assert SEO.terms_for(STOP) == ["how to stop time"]
     def boom(*a, **k): raise RuntimeError("sheet down")
@@ -43,7 +42,7 @@ def test_terms_are_sorted_by_views_capped_at_five_and_deduplicated():
         "how to stop time",
         "stop time",
         "stop time animation",
-        "stop time stories",
+        "stop time short",
     ]
 def test_only_terms_sharing_a_real_word_and_no_foreign_names_or_brands_count():
     core.store().append("Stories", [{"kind": "story", "id": "s1", "short_id": "SHINV", "title": "What If You Woke Up Invisible?", "json": json.dumps({"topic_words": ["invisible", "nobody"]})}])

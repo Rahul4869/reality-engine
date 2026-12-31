@@ -180,7 +180,7 @@ def test_three_yes_of_the_judge_stand_best_first():
     more = {"stakes": "yes", "rule": "yes", "catch": "yes"}
     ask = asker({"ideas": [dict(more, **v) for v in ({"n": 1, "friend": "yes", "loses": "yes", "see": "yes", "best": 5}, {"n": 2, "friend": "yes", "loses": "no", "see": "yes", "best": 9},
                            {"n": 3, "friend": "yes", "loses": "yes", "see": "yes", "best": 8}, {"n": 4, "friend": "yes", "see": "yes", "best": 10})]})
-    assert [i["title"] for i in CI.judge(got, ask)] == [got[2]["title"], got[0]["title"], got[1]["title"]] and ask.calls[0]["role"] == "gem_pro"      # K46b: one no (idea 2) puts it behind, to be mended; an unanswered question (idea 4) still keeps it out
+    assert [i["title"] for i in CI.judge(got, ask)] == [got[2]["title"], got[0]["title"]] and ask.calls[0]["role"] == "gem_pro"
     assert CI.judge(got, asker("not json")) == [] and CI.judge([], asker()) == []
 
 

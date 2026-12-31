@@ -431,10 +431,10 @@ def decide(w, row):
     if k == "preference" and w.get("raises_breakout") is True and w.get("needs_code") is False and w.get("new_arm") is False and dept in DESK_DEPTS:      # CA5-7: never a "no" the model did not give
         return "TAKEN", dept, "palace"
     if k == "question" and not wish: return "ANSWERED", "", "chat"
-    if k == "video_idea": return "PARKED", "a topic for a film: it is kept word for word. To have it made first, type it into My film idea on your dashboard.", None
+    if k == "video_idea": return "PARKED", "a topic: every topic starts as a Short that viewers choose. To put yours first, send it on WhatsApp as a brief.", None
     if k == "change_request" or wish or w.get("needs_code") is True:
-        return "PARKED", (f"it needs a code change. Code changes the organisation orders stay off while your cell ORG_BUILDS_ON is FALSE; "
-                          f"it is kept as input {n}. Build it yourself now with one tap."), "idea"
+        return "PARKED", (f"it needs a code change. Code changes the organisation orders stay off until their cost caps exist (the first batch after the "
+                          f"launch); it is kept as input {n} and decided then. Build it yourself now with one tap."), "idea"
     if k == "feedback": return "PARKED", f"your verdict on a video counts through its Good / Not good card; these words are kept with input {n}.", None
     return "PARKED", f"read as: {str(w.get('restated') or '').strip()[:300]}. {str(w.get('why') or '').strip()[:200]}.", None
 

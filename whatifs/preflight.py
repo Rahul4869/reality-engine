@@ -52,7 +52,7 @@ def drive_room(now=None):
     if left is None: return True
     if left >= DRIVE_LEAST_GB: NT.close_key(DRIVE_KEY, "your Google Drive has room again"); _drive_warn(left, now); return True
     NT.close_key(DRIVE_SOON_KEY, "your Google Drive is full")
-    NT.send("drive_full", f"Your Google Drive has {max(0.0, left):.1f} GB free, and every new film is kept there. No new Short or long film is started until {DRIVE_LEAST_GB:.0f} GB is free: delete large files you do not need and empty the bin: "
+    NT.send("drive_full", f"Your Google Drive has {max(0.0, left):.1f} GB free, and every new film is kept there. No new Short is started and nothing is paid until {DRIVE_LEAST_GB:.0f} GB is free: delete large files you do not need and empty the bin: "
             "https://drive.google.com/drive/quota", [("Seen", "SEEN")], tier="now", default="no new Short is started; it goes on by itself once there is room", expires_h=72, dedupe_key=DRIVE_KEY)
     return False
 
@@ -106,7 +106,7 @@ def run(need_voice=True):
         try:                                           # v8.10: the Gemini TTS model (a warning only: Kokoro is the automatic fallback)
             from whatifs.core import S
             if str(S("TTS_ENGINE") or "").strip().lower() == "gemini":
-                from whatifs.tts_gemini import tts_model; m = tts_model(); add("gemini tts", bool(m), m or "no Google voice model was found", critical=False)
+                from whatifs.tts_gemini import tts_model; m = tts_model(); add("gemini tts", bool(m), m or "no TTS model found - Kokoro will voice the episodes", critical=False)
         except Exception as e: add("gemini tts", False, scrub(e)[:120], critical=False)
         try:                                           # tools V1: which voice speaks (ElevenLabs on fal, or Google's) and the month's ElevenLabs money as Cost_Log counts it; a warning, never a block
             from whatifs import eleven as EL; eok, ewhy = EL.doctor(); add("voice pick", eok, ewhy, critical=False)
@@ -159,9 +159,6 @@ def signin_dead(e):
     """The alarm of a dead Google sign-in, sent without Google (notify.out_of_band, once a day). G2 (22 Dec 2026): called by the pre-flight AND by every job
     that dies of it (cli.main) - with the sign-in gone a job dies at its first Sheet read, long before any pre-flight, and he was never told."""
     from whatifs import notify as NT, drift as DR
-    if e.kind == "drive" and env("G_REFRESH_DRIVE"):      # Drive's own key: the Sheet and the mail still work, so an ordinary card carries it
-        NT.send("pipeline_stop", f"The sign-in of Google Drive ended: no film is kept or made until it is made again. {CHANGED}, once: in GitHub's Actions page run \"Google Sign-in (one time)\" with the box empty; that run mails both links "
-                "whole by e-mail (subject \"[Reality Engine] Your two sign-in links\") and you follow link 2 from that mail; the new key goes into the secret G_REFRESH_DRIVE", dedupe_key="pipeline_stop|drive_signin"); return
     if e.kind == "yt":                                    # the channel's own key: everything of Google's but YouTube still works, so an ordinary card carries it
         NT.send("pipeline_stop", f"The sign-in of the YouTube channel ended: no film goes up until it is made again. {CHANGED}, once: in GitHub's Actions page run \"Google Sign-in (one time)\" with the word channel "
                 "in the box; that run mails you its link whole by e-mail (subject \"[Reality Engine] Your two sign-in links\" - GitHub hides the client's name in its log, so no link there works), and you follow that link; the new key goes into the secret G_REFRESH_YT", dedupe_key="pipeline_stop|yt_signin"); return

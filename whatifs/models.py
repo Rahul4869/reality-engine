@@ -67,20 +67,15 @@ def discover_models(write=True, dead=()) -> dict:
             if k in DR.TEXT_ROLES and was: DR.mark_not_found(k, was)      # JOB 2B N3 (LIVE_AUDIT C9): remembered, so no later refresh picks it again
             if k not in DR.TEXT_ROLES or not was or (chosen.get(k) and chosen[k] != was and DR.price_known(chosen[k])): continue      # a priced newer id: step 14's emergency below, as before
             chosen[k] = DR.revive(k, was, found) or was; done.add(k)
-        switched = {}                                               # step 14's emergency switches of this call: the model they replaced no longer answers
         for k, v in list(chosen.items()):                           # v12 DRIFT S2: no model is switched silently - a changed one is a candidate
             if not v or k in done: continue
             if old.get(k) and old[k]["model"] != v and not DR.on() and k not in dead and DR.proofs_on(k): chosen[k] = old[k]["model"]; continue      # K2: the silent switch of DRIFT_ON FALSE
-            if old.get(k) and old[k]["model"] != v and DR.on():
-                if DR.propose(k, old[k]["model"], v, found) == "switched": switched[k] = v      # step 14: the emergency's priced switch stands
-                else: chosen[k] = old[k]["model"]
+            if old.get(k) and old[k]["model"] != v and DR.on(): chosen[k] = v if DR.propose(k, old[k]["model"], v, found) == "switched" else old[k]["model"]      # step 14: the emergency's priced switch stands
         if old and S("LEVEL_EXAM_ON", bool):
             try:
                 from whatifs import levelexam as LE
                 chosen = LE.gate_models(old, chosen, dead=dead, skip=done)
             except Exception as e: log(f"level exam gate failed: {type(e).__name__}", "WARN")
-        for k, v in switched.items():                               # K36: the gate never writes a model that answers 'not found' back into the tab
-            if chosen.get(k) == old[k]["model"]: chosen[k] = v
         rows = [{"role": k, "provider": "anthropic" if k in CLAUDE_FAMILIES else "google", "model": v, "chosen_at": iso()} for k, v in chosen.items() if v]
         rows += [r for k, r in old.items() if not chosen.get(k)]
         if rows: store().replace("Models", rows)
@@ -157,8 +152,7 @@ def _claude_sources(content):
 
 def think_cap(task, eff):
     """v9.2: thinking room per role: THINK_CAPS (JSON {role: tokens}) first, else THINK_ROOM_BY_EFFORT capped by THINK_CAP_DEFAULT. Sized so one call
-    can never cost more than its share of the writing allowance. A reply cut at its limit is asked again with more room on top (ask: _more_room), inside the call's money stop."""
-    if STEP_ROOM[0] and task == STEP_EFFORT[1]: return STEP_ROOM[0]
+    can never cost more than its share of the writing allowance; a cut reply is retried at LOWER effort, never with more room."""
     if eff and eff == _step_effort(task): return THINK_ROOM_BY_EFFORT.get(eff, THINK_ROOM)      # RULES 84: the one step that is given more thought has that thought's own room; asked again lower, its role's
     try: caps = json.loads(S("THINK_CAPS") or "{}")
     except Exception: caps = {}
@@ -168,10 +162,7 @@ def think_cap(task, eff):
     return min(THINK_ROOM_BY_EFFORT.get(eff or "medium", THINK_ROOM), S("THINK_CAP_DEFAULT", int) or 10 ** 9)
 OUT_CEILING = 64000
 EFFORTS = ("low", "medium", "high", "xhigh", "max")
-_CUT_LOCK = threading.Lock()      # the cell EFFORT_CUT: what a cut answer taught about a role (_keep_room, _cut)
-LOW_H = 24      # so long a role stays one effort lower after an answer was cut with the largest room; then its own is tried again by itself
-NEVER_LESS = ("telling", "telling_mend", "paint_sheets", "paint_shots", "master_acting")      # the steps a film is made from, never asked with less effort: the telling, its mend, the scene director, the acting (the thumbnail's idea says it itself: full_effort)
-_KEEP = threading.local()
+CUTS, _CUT_LOCK = 2, threading.Lock()      # so many answers in a row cut at their limit: the role starts one effort lower (_cut)
 _NO_SAMPLING = set()              # models that rejected temperature once: not sent to them again in this job (saves a refused request per call)
 _NO_EFFORT = set()                # v8.11: models that rejected output_config.effort once (an older model): sent without it from then on
 _NO_PREWARM = set()               # v8.11: models that rejected a zero-output warm-up: the first job of a fan-out runs serially instead
@@ -219,7 +210,6 @@ ROUTES = {
     "story_draw": ("sonnet", "judge"),          # 24 Dec 2026: can each new picture be drawn at the first try, and a simpler one where not (storydraw.simpler)
     "story_view": ("sonnet", "judge"),          # 24 Dec 2026: what a viewer of the finished film says, set beside the story's own four lines (storyview.missed)
     "story_reader": ("sonnet", "judge"),          # 24 Dec 2026: the second reader, of another maker than the story's judge (jury): it reads the rewrite that would be filmed (storyshort.write)
-    "flow_supervisor": ("flash", "judge"),          # K52: the script supervisor of a flowing film (whatifs/supervisor.py): all its scenes read in one bounded request before any is painted; of another maker than its director
     "story_retell": ("haiku", "chore"),          # 23 Dec 2026: a stranger tells a new story back from its picture column alone (storyshort.retell); the judge of the story compares
     "drift_price": ("sonnet", "edit"),          # v12 DRIFT S3: a candidate's price read from the provider's own page (one search call; the class of rnd_research)
     "drift_probe": ("sonnet", "edit"),          # v12 DRIFT S4 (review 7 (b)): the weekly probe's one call (the chain and class of rnd_research)
@@ -316,84 +306,41 @@ def route(task):
 
 LOWER = {"max": "high", "xhigh": "high", "high": "medium", "medium": "low", "low": "low", "": "medium"}      # what a cut answer is asked again at
 
-class full_effort:
-    """Calls made inside are never asked with less effort than their role has (the steps of NEVER_LESS are such calls by their name)."""
-    def __enter__(self): self.was = getattr(_KEEP, "on", False); _KEEP.on = True; return self
-    def __exit__(self, *exc): _KEEP.on = self.was; return False
-
-def keeps_effort(): return getattr(_KEEP, "on", False) or getattr(COST_AS, "name", "") in NEVER_LESS
-
-def _cell(task):
-    """What the cell EFFORT_CUT holds of a role: {"wide": tokens its answer and thought need, "low": {effort: when the largest room was cut at it}}; {} = nothing."""
-    d = _json_setting("EFFORT_CUT").get(task); return d if isinstance(d, dict) else {}
-
-def _cell_put(task, **new):
-    with _CUT_LOCK:
-        d = _json_setting("EFFORT_CUT"); mine = d.get(task) if isinstance(d.get(task), dict) else {}
-        d[task] = dict(mine, **{k: v(mine.get(k)) for k, v in new.items()})
-        set_setting("EFFORT_CUT", json.dumps(d))
-
-def _old_cut(mine):
-    """An entry of the form before K37 ({effort: cuts in a row} or {"room": n}): its answers were cut, so the role needs ROOM. It lowers no effort any more."""
-    def n(v):
-        try: return int((v.get("n") if isinstance(v, dict) else v) or 0)
-        except (TypeError, ValueError): return 0
-    return any(n(mine.get(k)) > 0 for k in EFFORTS + ("", "room"))
-
-def _lowered(task, eff, now=None):
-    """Was an answer of this role at effort `eff` cut with the largest room within the last LOW_H hours?"""
-    low = _cell(task).get("low"); at = parse_iso(str(low.get(eff) or "")) if isinstance(low, dict) else None
-    return bool(at) and (now or now_utc()) - at < dt.timedelta(hours=LOW_H)
-
-def _cut(task, eff, now=None):
-    """The answer was cut with the LARGEST room too: the role is asked one effort lower for LOW_H hours (EFFORT_CUT "low") and the owner is told. Never for a step of NEVER_LESS (the caller asks keeps_effort). Never fails a call."""
+def _cut(task, eff, cut, now=None):
+    """The first answer of a call was cut at its limit, or came whole. Cut CUTS times in a row at one effort: the role starts one effort lower from then on, kept in the Sheet (EFFORT_CUT) for the jobs after this one -
+    with LEVEL_EXAM_ON, the timestamp is kept so the old effort is tried again after 7 days and the owner is told once. Never fails a call."""
     try:
-        if LOWER[eff] == eff: return
-        _cell_put(task, low=lambda was: dict(was if isinstance(was, dict) else {}, **{eff: iso(now)}))
-        log(f"{task}: an answer was cut with the largest room at effort {eff or 'default'}: for {LOW_H} hours it starts at {LOWER[eff]}", "WARN")
         from whatifs import levelexam as LE
-        LE.tell_effort_lowered(task, eff, LOWER[eff])
+        with _CUT_LOCK:
+            d = _json_setting("EFFORT_CUT"); mine = d.setdefault(task, {}); n = LE.cut_count(mine.get(eff), now=now)
+            if n >= CUTS or not (cut or n): return
+            n2 = n + 1 if cut else 0
+            mine[eff] = {"n": n2, "at": iso(now)} if (n2 >= CUTS and LE.on()) else n2
+            set_setting("EFFORT_CUT", json.dumps(d))
+        if n2 == CUTS and LOWER[eff] != eff:
+            log(f"{task}: its answers were cut {CUTS} times in a row at effort {eff or 'default'}: from now on it starts at {LOWER[eff]}", "WARN")
+            if LE.on(): LE.tell_effort_lowered(task, eff, LOWER[eff])
     except Exception as e: log(f"a cut answer of {task} was not counted: {type(e).__name__}", "WARN")
 
-def _keep_room(task, room):
-    """A cut answer came whole with more room: the role starts with that room from now on (unused room costs nothing). Never fails a call."""
+def _roomy(task, cut=None):
+    """Does this role start with more room (levelexam.next_room)? Yes once CUTS answers in a row were cut and came whole with more room: each of them was paid twice. cut = what the last answer showed; kept in EFFORT_CUT. Never fails a call."""
     try:
-        if int(room) > int(_cell(task).get("wide") or 0): _cell_put(task, wide=lambda was: max(int(was or 0), int(room)))
-    except Exception as e: log(f"the room of {task} was not kept: {type(e).__name__}", "WARN")
+        with _CUT_LOCK:
+            d = _json_setting("EFFORT_CUT"); mine = d.setdefault(task, {}); n = int(mine.get("room") or 0)
+            if n < CUTS and (cut or cut is False and n): n = n + 1 if cut else 0; mine["room"] = n; set_setting("EFFORT_CUT", json.dumps(d))
+        return n >= CUTS
+    except Exception as e: log(f"the room of {task} was not read: {type(e).__name__}", "WARN"); return False
 
-def _wide_start(task, mt, think, role):
-    """The max_tokens a call of the role starts with: more where its answers were cut before (EFFORT_CUT), else mt."""
-    try:
-        mine = _cell(task); wide = int(mine.get("wide") or 0)
-        if not wide and not _old_cut(mine): return mt
-        from whatifs import levelexam as LE
-        mid = model(role)
-        nxt = min(wide, LE.model_max_tokens(mid)) - think if wide else LE.next_room(mt, think, mid)
-        return int(nxt) if nxt and nxt > mt else mt
-    except Exception as e: log(f"the room of {task} was not read: {type(e).__name__}", "WARN"); return mt
-
-def _more_room(mt, think, role, paid, first):
-    """A larger max_tokens for a call that was cut with room mt + think, or None: first twice the room, then the largest there is (OUT_CEILING, or the model's own limit). ROOM_GATE is the call's money stop: it is asked
-    for the new room and `paid` (the room of the retries before); where it says no, the largest step it holds is taken."""
-    from whatifs import levelexam as LE
-    cur = mt + think; top = LE.model_max_tokens(model(role))
-    if cur >= top: return None
-    want = min(top, max(cur + 8000, cur * 2)) if first else top
-    while True:
-        if ROOM_GATE is None or ROOM_GATE(paid + want): return want - think if want - think > mt else None
-        if want - cur <= 4000: return None
-        want = cur + (want - cur) // 2
-
-STEP_ROOM = [0]      # K41b: the thinking room of the ONE call that is out now, for a step held to a sum of its own (comicwrite.ROOMS); such a call is never asked again with more; 0 = as ever
 STEP_EFFORT = ["", ""]      # RULES 84: [the effort, the role] of the ONE call that is out now, set by the writer around a step that needs more thought than its role (comicwrite.THINKS); "" = the role's own. Only that role is raised: a repair of its answer is not
 def _step_effort(task): return STEP_EFFORT[0] if STEP_EFFORT[0] and task == STEP_EFFORT[1] else ""
 def effort_for(task, cls, now=None):
-    """The effort level a Claude call runs at: EFFORT_OVERRIDES[task] > EFFORT_<CLASS>, one lower for each at which an answer was cut with the largest room within LOW_H hours (_cut; never for a step of NEVER_LESS). '' = do not send (the model's default)."""
+    """The effort level a Claude call runs at: EFFORT_OVERRIDES[task] > EFFORT_<CLASS>, one lower for each at which its answers kept being cut (_cut), reset automatically after 7 days. '' = do not send (the model's default)."""
+    from whatifs import levelexam as LE
     ab = EFFORT_RUN.get(JOB.get("episode") or "", {}).get(task)
     e = str(ab or _step_effort(task) or _json_setting("EFFORT_OVERRIDES").get(task) or (S("PREMISE_BENCH_EFFORT") if task == "bench" else "")
             or ("medium" if S("AI_SAVER_ON", bool) and task in SAVER_MEDIUM else "") or S("EFFORT_" + str(cls).upper()) or "").strip().lower()
-    e = e if e in EFFORTS else ""
-    while not ab and not keeps_effort() and LOWER[e] != e and _lowered(task, e, now): e = LOWER[e]
+    e = e if e in EFFORTS else ""; at = {} if ab else _json_setting("EFFORT_CUT").get(task) or {}
+    while LE.cut_count(at.get(e), now=now) >= CUTS and LOWER[e] != e: e = LOWER[e]
     return e
 
 def _family(role):
@@ -1020,7 +967,7 @@ def _gemini(role, system, prompt, max_tokens, temperature, search, want_json, im
             vparts.append({"fileData": {"fileUri": video[0]}, "videoMetadata": {"startOffset": f"{int(video[3][0])}s", "endOffset": f"{int(video[3][1])}s"}})
     body = {"systemInstruction": {"parts": [{"text": str(system)}]},      # v12 V1c: `parts` = the user turn's parts (inline clips and text) in place of the prompt; `think` = this call's thinking room
             "contents": [{"role": "user", "parts": parts if parts is not None else vparts + [{"text": prompt}] + [{"inlineData": {"mimeType": m, "data": b}} for m, b in (images or [])]}],
-            "generationConfig": {"temperature": temperature, "maxOutputTokens": min(OUT_CEILING, int(max_tokens) + ((STEP_ROOM[0] or THINK_ROOM) if think is None else int(think)))}}      # v8.9.3: thinking shares this limit
+            "generationConfig": {"temperature": temperature, "maxOutputTokens": min(OUT_CEILING, int(max_tokens) + (THINK_ROOM if think is None else int(think)))}}      # v8.9.3: thinking shares this limit
     if search: body["tools"] = [{"google_search": {}}]
     elif want_json: body["generationConfig"]["responseMimeType"] = "application/json"
     if video and len(video) > 2 and video[2] in MEDIA_ROADS: body["generationConfig"]["mediaResolution"] = MEDIA_ROADS[video[2]]      # v12 V5 (the Observatory): the blind watch asks for low resolution; JOB 51: the stills proof asks for high
@@ -1061,21 +1008,11 @@ MAINTENANCE_JOBS = ("trends", "learn", "brief", "research", "money", "setup", "v
 CHAINS = {"opus": [("c", "opus"), ("c", "sonnet"), ("g", "gem_pro"), ("g", "gem_flash")],
           "sonnet": [("c", "sonnet"), ("c", "opus"), ("g", "gem_pro"), ("g", "gem_flash")],
           "fable": [("c", "fable"), ("c", "opus"), ("c", "sonnet"), ("g", "gem_pro"), ("g", "gem_flash")],      # v8.11: a Fable refusal moves to Opus by itself
-          "haiku": [("c", "haiku")],                                                                         # v8.11: chores only; a stumble has no fallback (the caller has its own), a retired Haiku has HELPER_NEXT
+          "haiku": [("c", "haiku")],                                                                         # v8.11: chores only; no fallback (the caller has its own)
           "critic": [("g", "gem_pro"), ("g", "gem_flash"), ("c", "sonnet")],
           "flash": [("g", "gem_flash"), ("g", "gem_pro"), ("c", "sonnet")],
           "research": [("g", "gem_pro"), ("g", "gem_flash"), ("c", "sonnet")],
           "board_g": [("g", "gem_pro")], "board_c": [("c", "sonnet"), ("c", "opus")]}      # v12 B5: Review Board judges - strong models of ONE family each, never a cheap fallback
-
-HELPER_NEXT = (("c", "sonnet"), ("g", "gem_flash"))      # his ruling (30 Dec 2026): a small helper that is retired is replaced by the next living one of its role; no check falls away
-
-def _retired(e): return bool(re.search(r"\b404\b|not[_ ]found|no haiku model", str(e), re.I))
-
-def helpers_after_haiku(task="", episode=None):
-    """Who is asked, in order, in a retired Haiku's place. The chat past its cap takes Google's quick model first (Sonnet is what the cap turns away from); a credit-only call stays with Claude."""
-    nxt = HELPER_NEXT[::-1] if task == "owner_chat_cheap" else HELPER_NEXT
-    from whatifs.org import finance as FIN
-    return tuple(x for x in nxt if x[0] == "c") if str(episode or "").startswith(FIN.WIDE_PREFIX) else nxt
 
 # ---------------------------------------------------------------- v8.11: Haiku JSON repair, accepted only when provably identical (K90)
 def _words_of_text(t):
@@ -1117,14 +1054,7 @@ def haiku_repair(text, episode=None):
             from whatifs.fakes import fake_reply
             out = fake_reply("json_repair", str(text))
         else:
-            body, mt = str(text)[:60000], min(32000, est_tokens(text) * 2 + 500); walk = (("c", "haiku"),) + helpers_after_haiku("json_repair", episode)
-            for prov, r in walk:
-                try:
-                    out = (_claude(r, REPAIR_SYSTEM, body, mt, 0, False, episode, effort_for("json_repair", "chore"), task="json_repair") if prov == "c"
-                           else _gemini(r, REPAIR_SYSTEM, body, mt, 0, False, True, episode=episode))
-                    break
-                except Exception as e:
-                    if not _retired(e) or (prov, r) == walk[-1]: raise
+            out = _claude("haiku", REPAIR_SYSTEM, str(text)[:60000], min(32000, est_tokens(text) * 2 + 500), 0, False, episode, effort_for("json_repair", "chore"), task="json_repair")
         fixed = parse_json(out)
     except Exception as e:
         log(f"JSON repair by the chore model failed: {str(e)[:120]}", "WARN", episode); return None
@@ -1187,8 +1117,7 @@ def _ring_fence(task):
     if not S("RING_FENCE_ON", bool): return
     from whatifs import costguard as CG
     if task not in CG.UNCAPPED: return
-    from whatifs import governor as G
-    spent = CG.uncapped_month(); cap = G.maint_inr()
+    spent = CG.uncapped_month(); cap = S("BUDGET_MAINT_RESERVE_INR", float)
     if spent >= cap: raise EnvelopeFull(f"the organisation's own money for this month is used: Rs {spent:,.0f} of Rs {cap:,.0f}")
 
 def batch_due(task, search=False, now=None):
@@ -1222,30 +1151,6 @@ def _wide_door(episode, batch=False):
     if why: raise LaneClosed("the credit's wide lanes are closed: " + why)
     if batch: raise LaneClosed("a credit-only call is always direct: ask, never ask_batch")
     return True
-
-STOOD = {}      # {episode: {"kind|step"}}: a film's call answered by a worse way than its role's own (a backup model, less effort, a shorter answer); worse.take reads it onto the film's record
-
-def _stood(episode, kind, step):
-    if episode: STOOD.setdefault(str(episode).split("|")[0], set()).add(f"{kind}|{step}")
-
-def _stand_notes(episode, task, ecls, prov, r, first, eff, tight, chosen=False):
-    """What this answer was, where it was not the role's own best: noted for the film's record."""
-    step = getattr(COST_AS, "name", "") or str(task)
-    if (prov, r) != first: _stood(episode, "backup", step)
-    if tight: _stood(episode, "shorter", step)
-    with full_effort(): usual = effort_for(task, ecls)
-    if prov == "c" and eff != usual and not chosen: _stood(episode, "lower", step)      # chosen = the caller asked for this effort itself (K40b)
-
-# K40b (31 Dec 2026): a call with a highest price of its own (ask: most_inr) is ONE request, and its room, thought and answer together, is what that price still holds after its input.
-MOST_ROOM_LEAST = 1500      # under so many tokens of room nothing is sent: a thought cut off is paid for and gives nothing
-FRAME_TOK = 300             # the request around the two texts (roles, the effort's own message)
-
-def room_within(prov, r, system, prompt, most_inr, letters=2):
-    """The most output tokens one request to this model may be given so that it can never cost more than most_inr: the input counted at a token every `letters` letters (two unless a caller knows its text), FRAME_TOK more for the request around them, all at the dearest cache write."""
-    if prov == "c": p = prices(r); pin, pout = float(p["in"]) * max(1.0, float(p["w5"]), float(p["w1h"])), float(p["out"])
-    else: pin, pout = (float(x) for x in _gem_prices(r, model(r))[:2])
-    spent = ((len(str(system)) + len(str(prompt))) / letters + FRAME_TOK) * pin
-    return max(0, min(OUT_CEILING, int((float(most_inr) / S("USD_INR", float) * 1e6 - spent) / pout))) if pout > 0 else 0
 
 def chain_for(role, episode=None):
     """v12 V4c (step 2): the models `ask` walks for a role - its chain as today, and for a credit-only call (id starts CRD) only its Claude models."""
@@ -1302,15 +1207,14 @@ OPUS_ALONE = ("story_writer", "story_director")      # the roles that ask no sma
 _ONE_WRITER = {}         # film id -> "c" / "g": who began its story in this job (or the draft that waited: storyshort.write); the other one never goes on with it
 
 @_one_look
-def ask(role, system, prompt, want_json=True, max_tokens=6000, temperature=0.8, search=False, episode=None, fake_key=None, fanout=False, _direct=False, most_inr=None, effort=None, letters=2):
+def ask(role, system, prompt, want_json=True, max_tokens=6000, temperature=0.8, search=False, episode=None, fake_key=None, fanout=False, _direct=False):
     """Never blocks: walks the fallback chain. Claude roles move to Gemini when Claude credit runs out.
-    v8.11: role may be a writers'-room task (ROUTES: model + effort chosen by capability) or a chain key as before; system may be a prompts.Packed.
-    K40b: most_inr = ONE request with a highest price: the first model of the chain alone, max_tokens its answer and the thought what room_within leaves; no larger room, no repair, no second ask. effort = this call's own effort."""
+    v8.11: role may be a writers'-room task (ROUTES: model + effort chosen by capability) or a chain key as before; system may be a prompts.Packed."""
     wide = _wide_door(episode)                                                 # v12 V4c (step 2): a credit-only call is refused here, before the fake branch, unless its lanes are open
     _learn_door()
     task = role; chain_key, ecls = route(role); _CUR.task = _cost_role(task); _CALL.task = str(task)          # v9.1: Cost_Log 'role'; v9.2: per-role caps
     _ring_fence(task)                                                      # v12 V4b step 9: the door, before anything is routed or faked
-    _due = False if _direct or most_inr else _note_batch(task, search)      # v12 V4b step 9 (P-7): decided here so a test can read LAST_BATCH
+    _due = False if _direct else _note_batch(task, search)                 # v12 V4b step 9 (P-7): decided here so a test can read LAST_BATCH
     if ASK_TAPS: system = _tap(task, system, prompt)
     _CALL.last = {}
     if FAKE:
@@ -1325,7 +1229,7 @@ def ask(role, system, prompt, want_json=True, max_tokens=6000, temperature=0.8, 
             res = haiku_repair(out, episode)
             if res is None: raise
         return _rtap(task, fake_cite(res, system)) if REPLY_TAPS else res
-    if not _direct and not most_inr and not wide and _preprod_batch(chain_key, search):                     # v9.4a (WP2): same request, half price, nobody waiting
+    if not _direct and not wide and _preprod_batch(chain_key, search):                     # v9.4a (WP2): same request, half price, nobody waiting
         return ask_batch(role, system, prompt, want_json=want_json, max_tokens=max_tokens, episode=episode, fake_key=fake_key, temperature=temperature,
                          force=True, max_wait_min=S("ROOM_BATCH_MAX_WAIT_MIN", float))
     if _due:                                                                 # v12 V4b step 9 (P-7): an overhead call nobody waits for, at half price; `_direct` is honoured above, so the batch's fall-back cannot loop
@@ -1341,74 +1245,66 @@ def ask(role, system, prompt, want_json=True, max_tokens=6000, temperature=0.8, 
         if not two and (by == "g" or not opus_allowed()): raise RuntimeError(f"no Opus today for {task}: its door is shut")
     if chain_key in ("opus", "fable") and not opus_allowed(): chain = [x for x in chain if x[1] not in ("opus", "fable")] or chain
     if not claude_allowed(): chain = [x for x in chain if x[0] == "g"] + [x for x in chain if x[0] == "c"]     # v8.1: Claude stays the LAST resort (a stale balance estimate must never leave a role with no model)
-    if most_inr: chain = chain[:1]
-    last = None; refreshed = False; parse_fails = 0; first = chain[0] if chain else None; eff = effort or effort_for(task, ecls)
+    last = None; refreshed = False; parse_fails = 0; first = chain[0] if chain else None; eff = effort_for(task, ecls)
     for prov, r in chain:
         if _held(prov, r):                                                     # JOB 19 (12, F6): its balance or quota ran out earlier in this job
             last = last or RuntimeError(f"{'claude' if prov == 'c' else 'gemini'} refused earlier in this job: its balance or quota ran out"); continue
-        mt = max_tokens; room_tries = 0; err_tries = 0; wider = tight = no_more = False; more = 0      # more = the room of the retries with more of it
-        own = {}
-        if most_inr:
-            room = room_within(prov, r, system, prompt, most_inr, letters)
-            if room < max(MOST_ROOM_LEAST, max_tokens + 1): last = RuntimeError(f"Rs {float(most_inr):g} holds only {room} tokens of room for {task}: nothing is sent"); continue
-            own = {"think": room - max_tokens}
-        if S("TRUNC_RETRY_LOWER_EFFORT", bool) and not most_inr:
-            think_r = think_cap(task, eff) if prov == "c" else THINK_ROOM
-            nxt = _wide_start(task, mt, think_r, r)
-            if nxt > mt and (ROOM_GATE is None or ROOM_GATE(nxt + think_r)): mt, wider = nxt, True
-        for attempt in range(1 if most_inr else 6):
+        mt = max_tokens; room_tries = 0; lowered = False; err_tries = 0; wider = False
+        if prov == "c" and S("LEVEL_EXAM_ON", bool) and S("TRUNC_RETRY_LOWER_EFFORT", bool) and _roomy(task):
+            from whatifs import levelexam as LE
+            nxt = LE.next_room(mt, think_cap(task, eff), model(r))
+            if nxt is not None and (ROOM_GATE is None or ROOM_GATE(nxt + think_cap(task, eff))): mt, room_tries, wider = nxt, 1, True
+        for attempt in range(6 if S("LEVEL_EXAM_ON", bool) else 2):
             txt = None
             try:
-                txt = (_claude(r, system, prompt, mt, temperature, search, episode, eff, fanout, task, **own) if prov == "c"
-                       else _gemini(r, str(system), prompt, mt, temperature, search, want_json, episode=episode, **own))
-                if room_tries: _keep_room(task, mt + (think_cap(task, eff) if prov == "c" else THINK_ROOM))
+                txt = (_claude(r, system, prompt, mt, temperature, search, episode, eff, fanout, task) if prov == "c"
+                       else _gemini(r, str(system), prompt, mt, temperature, search, want_json, episode=episode))
+                if prov == "c" and not lowered:
+                    _cut(task, eff, False)
+                    if not wider and S("LEVEL_EXAM_ON", bool): _roomy(task, bool(room_tries))
                 if want_json:
                     try: res = parse_json(txt)
                     except ValueError:
-                        res = haiku_repair(txt, episode) if r != "haiku" and not most_inr else None       # v8.11: a cheap, verified syntax repair before paying for a re-ask
+                        res = haiku_repair(txt, episode) if r != "haiku" else None       # v8.11: a cheap, verified syntax repair before paying for a re-ask
                         if res is None: raise
                 else: res = txt
-                if (prov, r) != first and chain_key in ("opus", "sonnet", "fable", "critic", "haiku"): note_degraded(f"{task} answered by backup model {r}")
-                _stand_notes(episode, task, ecls, prov, r, first, eff, tight, chosen=bool(effort))
+                if (prov, r) != first and chain_key in ("opus", "sonnet", "fable", "critic"): note_degraded(f"{task} answered by backup model {r}")
                 _drift_report(r)
                 if task in OPUS_ALONE and episode: _ONE_WRITER[str(episode)] = prov
-                if prov == "g" and not wide and CHAINS.get(chain_key, [("",)])[0][0] == "c":      # a step of Claude's that Google did: the film's record says so
-                    try:
-                        from whatifs import unwatched as UNW; UNW.stood(episode, str(fake_key or role).replace("comic_", "", 1))
-                    except Exception as x: log(f"the stand-in's step was not noted ({type(x).__name__})", "WARN", episode)
                 from whatifs import steward as STW; STW.account_ok("claude" if prov == "c" else "google")      # list R: its recharge card, if one stands, leaves by itself
                 return _rtap(task, res) if (REPLY_TAPS and want_json) else res
             except Declined as e:
                 last = e; log(f"{task} via {r}: {e} - trying the next model", "WARN", episode); break
             except Truncated as e:
-                if most_inr: last = e; _drift_report(r, e); log(f"{task} via {r}: {e} - its price is bounded, it is not asked again", "WARN", episode); break
                 last = e; _drift_report(r, e)
-                if STEP_ROOM[0]: raise                 # K41b: a call held to its own sum is asked once
                 if not S("TRUNC_RETRY_LOWER_EFFORT", bool):             # v8.x behaviour (only when the owner switches v9.2 off)
                     if room_tries >= 1: break
                     room_tries += 1; log(f"{task} via {r}: {e} - retrying once with more room", "WARN", episode); mt = min(32000, int(mt * 1.7)); continue
-                if attempt >= 5 or tight: break                  # the shorter try was cut as well: the next model
-                think_r = think_cap(task, eff) if prov == "c" else THINK_ROOM
-                nxt = None if no_more else _more_room(mt, think_r, r, more, not room_tries)      # ROOM BEFORE EFFORT: the same effort, more room, inside the call's money stop
-                if nxt is not None:
-                    room_tries += 1; mt = nxt; more += mt + think_r; wider = False
-                    log(f"{task} via {r}: {e} - retrying with more room ({mt + think_r} tokens), the same effort", "WARN", episode); continue
-                tight = True
-                from whatifs import levelexam as LE
-                if prov == "c" and mt + think_r >= LE.model_max_tokens(model(r)) and LOWER[eff] != eff and not keeps_effort():
-                    _cut(task, eff); lower = LOWER[eff]
-                    log(f"{task} via {r}: {e} - the largest room was cut too: retrying ONCE at lower effort ({eff or 'default'} -> {lower}) with a tighter instruction", "WARN", episode)
-                    eff = lower
-                else: log(f"{task} via {r}: {e} - no more room for it: retrying ONCE at the same effort ({eff or 'default'}) with a tighter instruction", "WARN", episode)
-                prompt = str(prompt) + TIGHT_NOTE; continue
+                if S("LEVEL_EXAM_ON", bool):
+                    from whatifs import levelexam as LE
+                    think_r = think_cap(task, eff) if prov == "c" else THINK_ROOM
+                    nxt = None if (lowered or room_tries >= 1) else LE.next_room(mt, think_r, model(r))      # once: the cut answer is paid too
+                    if nxt is not None and (ROOM_GATE is None or ROOM_GATE(nxt + think_r)):
+                        room_tries += 1; mt = nxt
+                        log(f"{task} via {r}: {e} - retrying with more room ({mt + think_r} tokens)", "WARN", episode); continue
+                    if lowered: break
+                    lowered = True
+                    if prov == "c": _cut(task, eff, True)
+                    lower = LOWER[eff]
+                    log(f"{task} via {r}: {e} - room used up, retrying ONCE at lower effort ({eff or 'default'} -> {lower}) with a tighter instruction", "WARN", episode)
+                    eff = lower; prompt = str(prompt) + TIGHT_NOTE; continue
+                if attempt == 1: break                                   # v9.2: ONE retry per model, then the next model; never a bigger limit
+                if prov == "c": _cut(task, eff, True)
+                lower = LOWER[eff]
+                log(f"{task} via {r}: {e} - retrying ONCE at lower effort ({eff or 'default'} -> {lower}) with the same limit and a tighter instruction", "WARN", episode)
+                eff = lower; prompt = str(prompt) + TIGHT_NOTE; continue
             except ValueError as e:                            # not valid JSON: at most 3 such failures per call across the whole chain (each one is paid)
                 last = e; parse_fails += 1; err_tries += 1; _drift_report(r, e); log(f"{task} via {r} failed: {e}", "WARN", episode)
                 if parse_fails >= 3: raise RuntimeError(f"all models failed for {task}: {last}")
-                if err_tries >= 2 or most_inr: break
+                if err_tries >= 2: break
                 time.sleep(3 + 5 * (err_tries - 1))
             except NoRoom as e:
-                if wider: mt, wider = max_tokens, False; continue      # nothing was sent: the usual room may still fit
-                if room_tries and not tight and not no_more: mt, no_more, room_tries = max_tokens, True, 0; continue      # nor the larger retry: the month holds no more
+                if wider: mt, room_tries, wider = max_tokens, 0, False; continue      # nothing was sent: the usual room may still fit
                 last = e; log(f"{task} via {r}: {e} - a cheaper model may still fit", "WARN", episode); break
             except (FlexRefused, FlexWaited) as e:
                 last = e; err_tries += 1; log(f"{task} via {r}: {e} - its next try asks at the normal price", "WARN", episode)
@@ -1417,17 +1313,10 @@ def ask(role, system, prompt, want_json=True, max_tokens=6000, temperature=0.8, 
             except Exception as e:
                 last = e; err_tries += 1; _drift_report(r, e); log(f"{task} via {r} failed: {e}", "WARN", episode)
                 from whatifs import steward as STW; STW.tell_account("claude" if prov == "c" else "google", e)      # JOB 19 (1): a provider's balance ran out - one recharge card
-                if _refusal(prov, e, r) or lost(e) or err_tries >= 2 or most_inr: break              # JOB 19 (12, F6): not asked again, no wait; an order that may be billed is not sent a second time either
+                if _refusal(prov, e, r) or lost(e) or err_tries >= 2: break              # JOB 19 (12, F6): not asked again, no wait; an order that may be billed is not sent a second time either
                 time.sleep(3 + 5 * (err_tries - 1))
                 if not refreshed and re.search(r"\b404\b|not[_ ]found", str(e), re.I):
                     refreshed = True; _refresh_models(r)
-        if r == "haiku" and task in ROUTES and last is not None and _retired(last):      # no Haiku lives: the next of its role are walked in this same call (a chain asked by its name, an exam's, is never answered by another)
-            chain += sorted((x for x in helpers_after_haiku(task, episode) if x not in chain), key=lambda x: x[0] == "c" and not claude_allowed())
-    if chain_key == "haiku" and len(chain) > 1 and not isinstance(last, (Declined, Truncated)):      # a refusal or a cut answer is a living helper
-        try:
-            from whatifs import drift as DR
-            DR.no_helper(task)
-        except Exception as x: log(f"the card of the missing helper was not sent ({type(x).__name__})", "WARN", episode)
     if task in OPUS_ALONE and not wide and chain[0][0] == "c" and _held("c") and _ONE_WRITER.get(str(episode or "")) != "c" and UNW.standin():      # Claude itself said that its money is gone
         return ask(role, system, prompt, want_json, max_tokens, temperature, search, episode, fake_key, fanout, _direct)
     if wide: raise LaneClosed("no Claude model answered a credit-only call")        # v12 V4c (step 2): it never moves to another provider
@@ -1613,11 +1502,6 @@ def batch_wait(bids, most_s):
         if got: return got
     return set()
 
-def _order_tokens(role, fam, max_tokens, eff):
-    """The max_tokens of an order for Claude: the role's room where its answers were cut before (_wide_start), inside the money stop."""
-    think = think_cap(task_of_call(), eff); nxt = _wide_start(role, int(max_tokens), think, fam)
-    return nxt if nxt > max_tokens and (ROOM_GATE is None or ROOM_GATE(nxt + think)) else max_tokens
-
 def _later(role, system, prompt, want_json, max_tokens, episode, temperature, slot, bid, gate, full, urgent, wait_s, group, may_cancel, may_order):
     """ask_batch(later=True). A kept order is READ (never ordered again, whatever the words are today). Without one: ordered, unless urgent or may_order is FALSE (the free credit pays: always direct). full() is the full-price call, taken only when no
     order was made, or the order is settled: lapsed, failed, unusable, or cancelled and read first. gate() is asked before a new order (the money stop); reading asks nothing."""
@@ -1633,8 +1517,8 @@ def _later(role, system, prompt, want_json, max_tokens, episode, temperature, sl
         if urgent or not may_order or FAKE or not S("BATCH_ON", bool) or chain_key not in CHAINS or CHAINS[chain_key][0][0] != "c": return full()
         from whatifs.governor import claude_allowed, monthly_cap_reached, opus_allowed, fits
         if not claude_allowed() or monthly_cap_reached(maintenance=JOB.get("name") in MAINTENANCE_JOBS) or (chain_key in ("opus", "fable") and not opus_allowed()): return full()
-        fam = CHAINS[chain_key][0][1]; eff = effort_for(role, ecls)
-        body, headers, _info, room, mid, _eff = _claude_body(fam, system, prompt, _order_tokens(role, fam, max_tokens, eff), temperature, False, eff)
+        fam = CHAINS[chain_key][0][1]
+        body, headers, _info, room, mid, _eff = _claude_body(fam, system, prompt, max_tokens, temperature, False, effort_for(role, ecls))
         from whatifs import drift as DR
         if mid in _NO_SAMPLING or f"sampling|{mid}" in DR._known(): body.pop("temperature", None)
         usd = claude_usd(fam, {"input_tokens": est_tokens(str(system) + str(prompt)), "output_tokens": room}, mid)[0] * S("PRICE_BATCH_DISCOUNT", float)
@@ -1723,12 +1607,10 @@ def ask_batch(role, system, prompt, want_json=True, max_tokens=6000, episode=Non
             if bid: _batch_mark(bid, usd=round(known, 5))
         return BatchOpen(f"{role}: {why}; it may still be billed, so it is not bought again (Rs {known * S('USD_INR', float):.2f} booked)" + (", the next run reads it" if bid else ""))
     try:
-        eff = effort_for(role, ecls); wide = _order_tokens(role, fam, max_tokens, eff)
-        body, headers, info, room, mid, eff = _claude_body(fam, system, prompt, wide, temperature, False, eff)
+        body, headers, info, room, mid, eff = _claude_body(fam, system, prompt, max_tokens, temperature, False, effort_for(role, ecls))
         from whatifs import drift as DR
         if mid in _NO_SAMPLING or f"sampling|{mid}" in DR._known(): body.pop("temperature", None)      # LIVE_AUDIT M4 (F4): a batch has no 400 to fall back on - the drift book's known refusal is applied before it is sent
-        plain = body if wide == max_tokens else dict(body, max_tokens=body["max_tokens"] - (wide - max_tokens))      # an order's name does not change because its role learned to take more room
-        key = hashlib.sha256(json.dumps(plain, sort_keys=True, default=str).encode()).hexdigest()[:24]
+        key = hashlib.sha256(json.dumps(body, sort_keys=True, default=str).encode()).hexdigest()[:24]
         left = next((x for x in store().rows("Text_Batches") if x.get("key") == key and x.get("state") == "open"), None)
         if left: bid = str(left["batch_id"]); known = float(left.get("usd") or 0); log(f"batch {bid} for {role}: an earlier run ordered it and did not read it - it is read now", "INFO", episode)
         else:

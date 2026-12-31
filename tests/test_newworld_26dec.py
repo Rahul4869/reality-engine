@@ -49,7 +49,7 @@ def test_a_memory_that_holds_the_old_plan_ends_up_with_the_new_one(tmp_path, mon
     pb = PAL.playbook("D1", rs=PAL.rows(), record=False)["items"]
     assert _id("owner.long_films_first") in pb and _id("owner.cadence_4_a_month") not in pb
     words = " ".join(served[k] for k in ADDED)
-    for w in ("long drawn what-if story films", "one impossible thing", "catch", "upright scenes", "3 a week", "5 once three", "painted in flat 2D", "compilation", "carried over", "its own voice", "no gore"):
+    for w in ("long drawn what-if story films", "one impossible thing", "catch", "upright scenes", "3 a week", "5 once three", "No bought picture and no bought clip", "compilation", "carried over", "its own voice", "no gore"):
         assert w in words, w
     again = PAL.ensure_seed(st=st); assert "retired" not in again and again["updated"] == 0 and again["added"] == 0
     k = _id("growth.rpm"); PAL.transition(k, "proposed", "owner", "he asked for it back"); PAL.transition(k, "accepted", "owner", "he asked for it back")

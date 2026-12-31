@@ -65,8 +65,6 @@ def test_hand_taps_does_not_duplicate_existing_song_or_comment():
 
 
 def test_release_by_phone_long_film_card_carries_the_first_comment_and_no_song(setting, monkeypatch):
-    """A channel is marked, as after Setup: with none marked nothing is handed to his phone (JOB K30 G2, a meant wait)."""
-    setting("YT_CHANNEL_MARK", "x" * 16)
     from whatifs import comicidea as CI, publicdoor as PD
     setting("PAUSED", "FALSE")
     setting("POST_BY_HAND_ON", "TRUE")

@@ -4,9 +4,8 @@
 from __future__ import annotations
 import hashlib, json, os, re, shutil, subprocess, tempfile
 import numpy as np
-from whatifs.core import S, log, set_setting
+from whatifs.core import S, log
 from whatifs import storyshort as ST, storysound as SS, breath as BR
-from whatifs.voice import SR
 
 # A story's tone -> the seller's audio tag. ElevenLabs' v4 page (best practices, read 23 Dec 2026) names [whispers] [laughs] [curious] [excited] [exhales] [mischievously] and says that descriptions of
 # a state work as well. A tone without a mark is said as the voice says it.
@@ -14,16 +13,6 @@ MARKS = {"quiet": "[quietly]", "whisper": "[whispers]", "low": "[quietly]", "cal
          "quick": "[excited]", "surprised": "[surprised]", "breathless": "[breathless]", "rising": "[excited]", "breaking": "[tearful]", "stiff": "[nervously]",
          "friend": "[incredulous, like telling a friend]"}      # of three ways to say a joke's line this one was heard as funny; "in awe" made it solemn, and laughter ordered as a word brought a gasp (25 Dec 2026)
 PLAIN = MARKS["calm"]
-TOLD = {w: f"[{m}]" for w, m in (p.split(":") for p in ("urgent:urgent afraid:afraid scared:afraid stunned:stunned awed:awed dread:afraid troubled:troubled defiant:defiant delighted:delighted triumphant:triumphant sure:excited "
-        "angry:defiant shout:excited warns:urgent teases:mischievously begs:tearful orders:urgent confesses:nervously dares:defiant").split())}      # K19: a long film's own words (telling.DIVIDE, the voice guide), each said with a tag already known: a new one waits to be heard
-NO_FEELING = ("sing", "sings", "singing", "calm", "close", "none", "neutral", "normal", "empty")      # ... no feeling at all
-OWN = {w: f"[{tag}]" for tag, words in (("tearful", "sad sorrow grief grieving crying cries sobbing hurt heartbroken broken begging pleading"), ("defiant", "furious rage angry fierce bitter annoyed cold demanding firm commanding"),
-       ("excited", "excited happy joyful glad thrilled eager"), ("triumphant", "proud"), ("nervously", "nervous anxious worried uneasy hesitant shaky"), ("afraid", "terrified frightened fearful panicked"),
-       ("urgent", "desperate hurried rushed"), ("mischievously", "mocks mocking teasing sly playful cheeky sarcastic smug"), ("warmly", "tender gentle loving kind comforting"),
-       ("surprised", "shocked amazed astonished curious"), ("whispers", "whispering hushed"), ("laughs", "laughing giggling")) for w in words.split()}
-def _own_word(tone):
-    """K19: the writer is free in its "one word for the voice": a feeling in another word is said with the known tag nearest to it (a new tag waits to be heard); "" = no feeling we know."""
-    t = str(tone or "").strip().lower(); return "" if t in NO_FEELING else OWN.get(t, "")
 FIRST_S, LEAD_S, TAIL_S = 0.05, 0.12, 0.13      # before a film's first word, before a beat's first word, after its last one
 SAME_S, OTHER_S = 0.18, 0.28                    # between two lines of one speaker, of two
 PRESS = ((1.0, 0), (0.95, 0), (0.9, 0), (0.9, 1), (0.8, 1), (0.7, 1), (0.6, 1))      # a film that runs long: the share of its wordless time that is kept, and whether its spare line is left out
@@ -50,7 +39,7 @@ def _units(st):
     from whatifs.voice import Unit
     out, spoke = [], set()
     for k, b in enumerate(st["beats"], 1):
-        for l in b["lines"]: u = Unit(l["say"], speaker=l["who"], beat=k, direction=l["tone"]); u.mark, u.heard = MARKS.get(l["tone"], "") or TOLD.get(str(l["tone"]).strip().lower(), "") or _own_word(l["tone"]) or (PLAIN if l["who"] in spoke else ""), l.get("heard", ""); spoke.add(l["who"]); u.mark = BR.brief(u.mark) if BR.few([l["say"]]) else u.mark; out.append((u, bool(l.get("spare"))))
+        for l in b["lines"]: u = Unit(l["say"], speaker=l["who"], beat=k, direction=l["tone"]); u.mark, u.heard = MARKS.get(l["tone"], "") or (PLAIN if l["who"] in spoke else ""), l.get("heard", ""); spoke.add(l["who"]); u.mark = BR.brief(u.mark) if BR.few([l["say"]]) else u.mark; out.append((u, bool(l.get("spare"))))
     if BR.on():      # T1: the narrator's passage is one request with one mark at its head (breath.py)
         for n, run in enumerate(BR.passages(BR.of_story(st))):
             for i in run: out[i][0].passage = n
@@ -280,155 +269,17 @@ def age_track(raw, sr, rows, kinds, metas=None):
     return out
 
 
-# K30 J (30 Dec 2026, the first real film): the bought voice said a passage twice; 2.7 s of speech belonged to no word of the clock
-OVER_S, UNDER_DB, STEP_S = 0.5, 20.0, 0.02      # more speech than this between two words is nobody's; a breath lies more than UNDER_DB under the voice
-PAST_END_S, PAST_START_S, STILL_S = 0.6, 0.3, 0.08      # the seller's word times are off (an end by 0.6 s at worst, a start by 0.23): so far a word's own sound may run past them, up to the first stillness
-PAUSE_MOST_S = 0.6      # what stays of the silence between two words where speech is cut out
-ORDERED_MOST_S = 1.6      # so long an ordered sound (a gasp, a laugh) may be: where one is ordered it stays
-
-def _levels(x, sr):
-    """(the rms of each 20 ms window, the loud level: the mean of the loudest quarter of them)."""
-    step = int(STEP_S * sr); n = len(x) // step
-    r = np.sqrt(np.mean(np.asarray(x[:n * step], np.float64).reshape(n, step) ** 2, 1)); return r, float(np.mean(np.sort(r)[::-1][:max(1, n // 4)]))
-
-def worded_s(x, sr, gone):
-    """The seconds of speech that words cover: the windows above a tenth of the loud level, less the unworded ones."""
-    r, top = _levels(x, sr); return float(np.sum(r >= top * 10 ** (-UNDER_DB / 20))) * STEP_S - sum(g[2] for g in gone)
-
-WORDS_KEPT = 0.85      # a second take with less extra speech wins only when it lost no words: so much of the first one's worded speech it has at least
-
-def unworded(x, sr, words, blind=()):
-    """[(from, to, seconds of speech)]: what to cut out of a passage's wave for speech that no word covers, between two words, before the first and after the last. words = [(word, start, end)] in order.
-    A word's own sound that runs past its time is never cut; the silence around the cut stays, PAUSE_MOST_S at most. Nothing is cut in a gap of `blind` (k = after the k-th word)."""
-    step = int(STEP_S * sr); n = len(x) // step
-    if n < 3 or not words: return []
-    r, top = _levels(x, sr)
-    loud, air = (r >= top * 10 ** (-db / 20) for db in (UNDER_DB, BR.QUIET_DB))      # speech; and any sound at all, a breath too
-    still, tail, head, most = (int(round(t / STEP_S)) for t in (STILL_S, PAST_END_S, PAST_START_S, PAUSE_MOST_S))
-    def breath(ids):
-        """The first window of a sound of its own met going outward from the cut speech through `ids`, beyond a stillness; None = there is none."""
-        hushed = False
-        for c in ids:
-            if not air[c]: hushed = True
-            elif hushed: return c
-    def edge(ids, back):
-        """Where the word's own sound stops, searched from its time outward through the windows `ids`: the first stillness, else the quietest place."""
-        for c in range(len(ids) - still + 1):
-            if not loud[list(ids[c:c + still])].any(): return ids[c] + back
-        return min(ids, key=lambda k: r[k]) + back
-    ends = [0.0] + [e for _w, _s, e in words]; starts = [s for _w, s, _e in words] + [len(x) / sr]; out = []
-    for k, (a, b) in enumerate(zip(ends, starts)):
-        if k in blind: continue
-        i, j = min(n, int(np.ceil(a / STEP_S - 1e-6))), min(n, int(b / STEP_S + 1e-6))
-        if k and i < j: i = edge(range(i, min(i + tail, j)), 0)
-        if k == len(words): j = n
-        elif i < j: j = edge(range(j - 1, max(j - head, i) - 1, -1), 1)
-        said = [c for c in range(i, j) if loud[c]]
-        if len(said) * STEP_S <= OVER_S + 1e-9: continue
-        before, after = said[0] - i, j - said[-1] - 1
-        first = min(before, max(most // 2, most - after)); last = min(after, most - first)
-        t, u = breath(range(said[0] - 1, i + first - 1, -1)), breath(range(said[-1] + 1, j - last))
-        end = u * STEP_S if u is not None else (len(x) / sr if k == len(words) else j * STEP_S) - last * STEP_S
-        out.append(((i + first if t is None else t + 1) * STEP_S, end, len(said) * STEP_S))
-    return out
-
-def cut_out(x, sr, gone):
-    """(the wave without the stretches `gone`, the clock: a second of the old wave -> its second in the new one). 5 ms at each edge are softened: no cut clicks."""
-    y = np.array(x, np.float32); keep = np.ones(len(y), bool); soft = int(0.005 * sr)
-    for a, b, _s in gone:
-        i, j = int(round(a * sr)), min(len(y), int(round(b * sr))); keep[i:j] = False
-        m = min(soft, i); y[i - m:i] *= np.linspace(1, 0, m, dtype=np.float32)
-        m = min(soft, len(y) - j); y[j:j + m] *= np.linspace(0, 1, m, dtype=np.float32)
-    return y[keep], lambda t: t - sum(min(max(t - a, 0.0), b - a) for a, b, _s in gone)
-
-def _spare(gone, ordered):
-    """The stretches to cut: in a line that orders a sound (ordered = [(from, to)]) its one short stretch is that sound and stays."""
-    left = list(gone)
-    for a, b in ordered:
-        one = next((g for g in left if a - 0.05 <= (g[0] + g[1]) / 2 < b and g[2] <= ORDERED_MOST_S), None)
-        if one: left.remove(one)
-    return left
-
-def _orders(mark, text): return _has_sound_tag({"mark": str(mark).replace("breathless", ""), "text": text}, {})
-
-def _first_anew(ep, units, run):
-    """True the first time this passage of this film is asked for again. It is written down BEFORE the call: a job killed in it never pays a second take twice."""
-    try:
-        key = "k" + hashlib.sha256(json.dumps([ep, [units[i].text for i in run]]).encode()).hexdigest()[:15]; had = str(S("VOICE_ANEW") or "").split()
-        if key in had: return False
-        set_setting("VOICE_ANEW", " ".join(had[-59:] + [key])); return True
-    except Exception as e: log(f"the voice of {ep}: a second take could not be written down ({type(e).__name__}): none is asked", "WARN", ep); return False
-
-def _said_once(be, units, run, take, ep):
-    """A passage with only its own words in it: (wave, words, cuts). More than two places with other speech = it is spoken once more (inside the film's stop, which counts TTS_RETAKES), the better one stays.
-    Only where the seller itself timed every line to its end: a guessed clock would cut words."""
-    def heard_in():
-        x, ws, at = take()
-        if not all((getattr(be, "words", None) or {}).get(i) and i not in getattr(be, "guessed", ()) for i in run): return x, ws, at, [], False
-        before = lambda j: ([0.0] + [e for _w, _s, e in ws])[sum(len(be.words[i]) for i in run[:j])]      # an ordered sound may open its line: the border between two lines can fall after it
-        ordered = [(before(j), at[j + 1]) for j, i in enumerate(run) if _orders(getattr(units[i], "mark", ""), units[i].text)]
-        return x, ws, at, _spare(unworded(x, SR, ws), ordered), True
-    x, ws, at, gone, _t = heard_in(); found, again = len(gone), ""
-    if found > 2 and S("TTS_RETAKES", int) > 0 and hasattr(be, "again") and _first_anew(ep, units, run):
-        new = be.again(run, units); again = "; a second take did not come"
-        if new:
-            old = {i: (be.parts[i], be.words.get(i)) for i in run}
-            for i, (a, w) in new.items(): be.parts[i], be.words[i] = a, w
-            x2, ws2, at2, gone2, timed = heard_in()
-            if timed and sum(g[2] for g in gone2) < sum(g[2] for g in gone) and worded_s(x2, SR, gone2) >= WORDS_KEPT * worded_s(x, SR, gone): x, ws, at, gone, again = x2, ws2, at2, gone2, "; spoken once anew, the new one stays"
-            else:
-                for i, (a, w) in old.items(): be.parts[i], be.words[i] = a, w
-                again = "; spoken once anew, the first one stays"
-    if not found: return x, ws, at
-    secs = sum(b - a for a, b, _s in gone); x, moved = cut_out(x, SR, gone)
-    log(f"the voice of {ep}: speech nobody wrote in {found} places{again}; {secs:.1f} s cut out", "WARN", ep)
-    return x, [(w, moved(s), moved(e)) for w, s, e in ws], [moved(t) for t in at]
-
-def written_only(x, sr, units, lines):
-    """A voice that is kept from before, cut the same way at its join (free): (wave, units, seconds cut, the clock). lines = its own lines in the units' order, for the sounds they order."""
-    same = lambda t: t
-    if not units or not all("passage" in u for u in units): return x, units, 0.0, same
-    ws = [(w["w"], w["s"], w["e"]) for u in units for w in u["words"] if str(w["w"]).strip()]
-    ordered, last = [], 0.0
-    for u, l in zip(units, lines):
-        if _orders(MARKS.get(str(l.get("tone") or ""), "") or _own_word(l.get("tone")), str(l.get("say") or "")): ordered.append((last, u["end"]))      # from the word before: the sound may open its line
-        last = max([last, *(w["e"] for w in u["words"] if str(w["w"]).strip())])
-    of = [u["passage"] for u in units for w in u["words"] if str(w["w"]).strip()]
-    blind = {k for k in range(2, len(ws) + 1) if (k == len(ws) or of[k] != of[k - 1]) and ws[k - 1][1] - ws[k - 2][2] < 0.002}      # a take's last word laid end to end with the one before may be a guess (eleven.map_units): nothing is cut after it
-    gone = _spare(unworded(x, sr, ws, blind), ordered)
-    if not gone: return x, units, 0.0, same
-    secs = sum(b - a for a, b, _s in gone); x, moved = cut_out(x, sr, gone); t = lambda v: round(moved(v), 3)
-    log(f"a kept voice: speech nobody wrote in {len(gone)} places; {secs:.1f} s cut out", "WARN")
-    return x, [dict(u, start=t(u["start"]), end=t(u["end"]), words=[dict(w, s=t(w["s"]), e=t(w["e"])) for w in u["words"]]) for u in units], secs, moved
-
-def _kept_written_only(v, st):
-    """A Short's voice kept from before K30 J, cut the same way at no cost: its words and its shots move with it."""
-    if v.get("own_words"): return v
-    import soundfile as sf
-    try:
-        x, sr = sf.read(v["wav"], dtype="float32"); said = [l for i, l in enumerate(ST.spoken(st)) if i not in (v.get("left_out") or ())]
-        x, units, gone, moved = written_only(x, sr, v["timeline"]["units"], said)
-        if not gone: return v
-        clock = [dict(c, start=SS.frame(moved(c["start"])), end=SS.frame(moved(c["end"]))) for c in v["clock"]]
-        total = clock[-1]["end"] = max(clock[-1]["end"], SS.frame(min(float(st.get("least") or 0), v["seconds"])))      # a Short under its least is held: the last picture stays
-        tl = dict(v["timeline"], units=units, duration=total); sf.write(v["wav"], np.pad(x, (0, max(0, int(round(total * sr)) - len(x)))), sr)
-        with open(os.path.join(os.path.dirname(v["wav"]), "voice_timeline.json"), "w", encoding="utf-8", newline="\n") as f: json.dump(tl, f, indent=1)
-        return dict(v, timeline=tl, seconds=total, clock=clock, secs=[round(c["end"] - c["start"], 3) for c in clock], own_words=True)
-    except Exception as e: log(f"the kept voice was not looked through ({type(e).__name__}): it goes out as it was kept", "WARN"); return v
-
-def _passages(be, units, ep=""):
+def _passages(be, units):
     """The breath: each passage's lines joined again to the piece of the take they were cut from, only its pauses made short: ([[lines]], [wave], [[(word, start, end)]], [the seconds of its cuts])."""
     from whatifs import voice as V
     runs = {}
     for i, u in enumerate(units): runs.setdefault(u.passage, []).append(i)
     waves, words, cuts = [], [], []
     for run in runs.values():
-        def take(run=run):
-            xs, ws, at = [], [], [0.0]
-            for i in run:
-                a, w = be.take(i, units[i]); xs.append(a); ws += [(x["w"], at[-1] + x["s"], at[-1] + x["e"]) for x in w]; at.append(at[-1] + len(a) / V.SR)
-            return np.concatenate(xs), ws, at
-        x, ws, at = _said_once(be, units, run, take, ep); x, ws, at = BR.tighten(x, V.SR, ws, at); x, lead = V._trim(x, info=True); total = len(x) / V.SR; inside = lambda t: min(max(t - lead, 0.0), total)
+        xs, ws, at = [], [], [0.0]
+        for i in run:
+            a, w = be.take(i, units[i]); xs.append(a); ws += [(x["w"], at[-1] + x["s"], at[-1] + x["e"]) for x in w]; at.append(at[-1] + len(a) / V.SR)
+        x, ws, at = BR.tighten(np.concatenate(xs), V.SR, ws, at); x, lead = V._trim(x, info=True); total = len(x) / V.SR; inside = lambda t: min(max(t - lead, 0.0), total)
         waves.append(x); words.append([(w, inside(s), inside(e)) for w, s, e in ws]); cuts.append([0.0] + [inside(t) for t in at[1:-1]] + [total])
     return list(runs.values()), waves, words, cuts
 
@@ -475,7 +326,7 @@ def speak(st, ep, wd):
     us = _units(st); units = [u for u, _s in us]; kind = (LK.VOICE_KINDS.get(LK.voice_pick()[0]) or ("", "v4"))[1] or "v4"
     with EL.forcing("eleven", kind):
         key = _said_of(st, kind)
-        if was := _kept(wd, key): log(f"Short {ep}: its voice was paid for by an earlier try and is used again", "INFO", ep); return _kept_written_only(was, st)
+        if was := _kept(wd, key): log(f"Short {ep}: its voice was paid for by an earlier try and is used again", "INFO", ep); return was
         if not EL.wanted(short=True): raise V.NewVoiceOnce("the Shorts' voice could not speak: no key, or the month's ElevenLabs money of its plan is used up")
         try: be = EL.ElevenBackend(voices(st), episode=f"{ep}|short", take=True); be.figures = {f["id"] for f in st["figures"] if f["voice"] != ST.NARRATOR}; be.whole = True; be.prime(units)
         except Exception as e:
@@ -483,7 +334,7 @@ def speak(st, ep, wd):
             raise V.NewVoiceOnce(f"the Shorts' voice could not speak: {scrub(e)[:160]}") from e
     breath = BR.on()
     if breath:
-        runs, waves, heard, cuts = _passages(be, units, ep); who = [units[r[0]].speaker for r in runs]
+        runs, waves, heard, cuts = _passages(be, units); who = [units[r[0]].speaker for r in runs]
         level = {w: VQ.take_gain([x for x, v in zip(waves, who) if v == w]) for w in set(who)}; waves = [x * np.float32(10 ** ((level[w] or 0.0) / 20)) for x, w in zip(waves, who)]
         up = lifts(waves, who); waves = [a * np.float32(10 ** (g / 20)) for a, g in zip(waves, up)]      # one gain a passage: inside a take only silence is touched
         even = speaker_gains(waves, who, ["" if w == ST.NARRATOR else units[r[0]].direction for r, w in zip(runs, who)]); waves = [VQ.limiter(a * np.float32(10 ** (g / 20)), V.SR, S("VOICE_PEAK_DBFS", float)) for a, g in zip(waves, even)]
@@ -524,4 +375,4 @@ def speak(st, ep, wd):
     tl = {"style": "story", "humanized": True, "duration": round(total, 3), "units": rows, "engine": "eleven", "engine_note": "", "align": be.align, "tts_stats": be.stats, "eleven_voices": dict(be.spk), "eleven_notes": list(be.notes), "voice_fallback": []}
     with open(base + "_timeline.json", "w", encoding="utf-8", newline="\n") as f: json.dump(tl, f, indent=1)
     log(f"Short {ep}: {len(rows)} lines in {len(be.spk)} voices, {total:.1f} s" + (f"; left out for its length: line {', '.join(str(i + 1) for i in out)}" if out else "") + (f"; spoken {pace:g} times as fast" if pace > 1.0 else ""), "INFO", ep)
-    return {"wav": base + ".wav", "timeline": tl, "seconds": round(total, 3), "clock": clock, "secs": [round(c["end"] - c["start"], 3) for c in clock], "left_out": out, "pace": pace, "key": key, "own_words": True}
+    return {"wav": base + ".wav", "timeline": tl, "seconds": round(total, 3), "clock": clock, "secs": [round(c["end"] - c["start"], 3) for c in clock], "left_out": out, "pace": pace, "key": key}

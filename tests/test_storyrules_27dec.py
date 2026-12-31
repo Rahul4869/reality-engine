@@ -102,7 +102,7 @@ def test_a_no_on_would_a_stranger_tell_a_friend_sends_the_idea_back_before_anyth
     def ask(role, prompt, **kw):
         assert "would a stranger tell a friend about this idea?" in (kw.get("system") or "").lower()
         return {"ideas": [dict(n=1, **yes, best=5), dict(n=2, **dict(yes, friend="no"), best=9)]}
-    assert [i["title"] for i in CI.judge(got, ask)] == [got[0]["title"], got[1]["title"]]      # one no: kept, but behind every idea without one, whatever its mark (K46b)
+    assert [i["title"] for i in CI.judge(got, ask)] == [got[0]["title"]]      # sent back: never filed, never written
 
 
 def test_the_script_readers_story_answers_are_read_and_a_no_is_named(tmp_path, setting):

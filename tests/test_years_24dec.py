@@ -2,7 +2,6 @@
 import datetime as dt, json, os, re, sys
 import pytest, time_machine, yaml
 from whatifs import core, manage as MG, notify as NT, publicdoor as DOOR, shorts2 as SH2
-from tests.channel_mark import mark_our_channel
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 D, H = dt.timedelta(days=1), dt.timedelta(hours=1)
@@ -67,7 +66,7 @@ def test_24_the_tick_s_job_turns_red_on_the_record_and_the_repair_bot_hears_it()
     red = next(s for s in y("pipeline.yml")["jobs"]["tick"]["steps"] if s.get("if") == "hashFiles('last_error.txt') != ''"); assert "exit 1" in red["run"] and "nothing went public" in red["run"]
     assert "Pipeline" in (y("repair.yml").get("on") or y("repair.yml")[True])["workflow_run"]["workflows"]
 
-@pytest.mark.parametrize("door,said,word,do", [("google_short", lambda *a: DOOR.GOOGLE_LINE.format(left=0, need=1, url="-", what="-"), "Google", "Recharge Google"), ("youtube_refuses", lambda *a: "account suspended", "YouTube refuses our channel", "YouTube Studio")])
+@pytest.mark.parametrize("door,said,word,do", [("google_short", lambda *a: DOOR.GOOGLE_LINE.format(left=0, need=1, url="-"), "Google", "Recharge Google"), ("youtube_refuses", lambda *a: "account suspended", "YouTube refuses our channel", "YouTube Studio")])
 def test_24_the_card_names_the_door_the_tick_met_and_never_an_empty_list_of_topics(live, monkeypatch, record, door, said, word, do):
     """The stories need no topic from the older road's list; the doors shut the tick before the Short's job runs, so that job can note nothing."""
     from whatifs import silence as SIL
@@ -282,7 +281,7 @@ def test_26_not_in_his_pause_and_nought_days_is_off(live, setting):
 def test_26_a_finished_short_waits_out_the_rest_and_his_tap_ends_it(live, monkeypatch, setting):
     from whatifs import launch as LA, release as REL, storycold as COLD
     from tests.test_v12_release import NOW, _count, _row, _shipped_cells, _short
-    monkeypatch.setattr(DOOR, "LEGACY", True); _shipped_cells(setting); setting("STORY_ON", "FALSE"); monkeypatch.setattr(LA, "uploads_open", lambda *a, **k: True); n = _count(monkeypatch); mark_our_channel()
+    monkeypatch.setattr(DOOR, "LEGACY", True); _shipped_cells(setting); setting("STORY_ON", "FALSE"); monkeypatch.setattr(LA, "uploads_open", lambda *a, **k: True); n = _count(monkeypatch)
     with _at(NOW):
         setting("POSTING_RESTS_UNTIL", _z(NOW + 3 * D)); _short(monkeypatch, setting, "SHREST"); r = _row("SHREST"); assert not r["yt_id"] and n["youtube"] == 0 and r["status"].startswith("UPLOAD_WAITING (posting rests until"), r["status"]
         REL.settle(NOW + 2 * D); assert n["youtube"] == 0
