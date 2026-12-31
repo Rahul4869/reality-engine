@@ -156,13 +156,11 @@ def test_a_film_whose_machine_never_answers_waits_with_all_it_has_and_gives_its_
         p = next(d for _r, d in CF.papers() if d["id"] == p["id"])
         bought.append((len(road.seller.calls), sum(1 for r in core.store().rows("Cost_Log") if str(r.get("episode_id") or "").split("|")[0] == p["id"])))
         rests.append(round((core.parse_iso(p["after"]) - core.now_utc()).total_seconds() / 3600))
-    assert len(down.asked) == visits and bought[0] == bought[-1], (len(down.asked), bought)      # one ask a visit; the paintings and the voices are bought once
+    assert len(down.asked) == visits + 1 and p["alive_again"] and bought[0] == bought[-1], (len(down.asked), bought)      # one ask a visit, and once a film its standing pictures once more (paintalive._again_standing); the paintings and the voices are bought once
     assert rests[0] == PA.ASK_REST_H and rests[-1] == PA.SHUT_REST_H, rests
     assert not p.get("still") and not p.get("alive_asks"), p
-    aside = []; monkeypatch.setattr(CF, "_lay_aside", lambda p, why, now, **k: aside.append(now) or {"ok": False})
-    for day in range(3 * CF.WAIT_D):
-        if CF._waited_out(p, str(x.value), PT.NOW + dt.timedelta(days=day)): break
-    assert len(aside) == 1 and (aside[0] - PT.NOW).days <= 2 * CF.WAIT_D, aside
+    end = next((day for day in range(3 * CF.WAIT_D) if CF._waited_out(p, str(x.value), PT.NOW + dt.timedelta(days=day))), None)      # a film of the kind before the flowing ones is given up; a flowing one with its voice paid is laid aside (test_alive_asks_1jan)
+    assert end is not None and end <= 2 * CF.WAIT_D, end
 
 
 def test_a_page_google_never_paints_stops_the_film_as_today_and_nothing_is_bought_again(road, setting, monkeypatch, clean_paint):
