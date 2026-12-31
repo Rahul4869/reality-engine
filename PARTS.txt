@@ -34,3 +34,9 @@ STATE 09:05 UTC, second:
  desk/k42b-31dec  181ff932  K42b (base 6a33903f). Leave out its switch FLOW_CRAFT_ON and the sentences it swaps back: K42c has no such sentences.
 RULING ON LENGTH: this one order may have up to 4,900 letters (it holds six parts). Set the three size limits (K42, K43, K49) to that; the 12 per cent stays for every other order.
 NAME CLASH: K49's tellkind._said against the function of that name already there: rename K49's.
+
+TESTS OF b0757259 (run 52926143473), 9 of 12 parts finished: only THREE reds, all else green:
+ tests/test_v111_enforce.py::test_every_owner_requirement_in_the_matrix_is_wired_to_a_real_check : ['fn:whatifs.scenedirector.strong_scenes'] (the matrix names a function that is gone or renamed: name the one that does it now)
+ tests/test_k30_public.py::test_the_film_begun_after_a_hand_film_gave_way_stays_private : TypeError 'NoneType' object is not subscriptable
+ tests/test_k30_public.py::test_a_film_a_scheduled_job_begins_is_not_marked : the same TypeError
+Mend them in K39f if your tree still has them.
