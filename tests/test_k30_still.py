@@ -33,14 +33,14 @@ def _without(tmp_path, *stems):
 
 def test_ninety_of_a_hundred_is_not_enough_while_the_third_shot_stands(tmp_path, quiet):
     s, p = _ten(tmp_path), {"id": "F"}
-    with pytest.raises(CF.Waits, match="day 1 of 3"): PA.step(p, s, {}, str(tmp_path), take=_without(tmp_path, "q2"), ask=_eye())
+    with pytest.raises(CF.Waits, match="ask 1 of 3"): PA.step(p, s, {}, str(tmp_path), take=_without(tmp_path, "q2"), ask=_eye())
 
 
 def test_nothing_may_stand_neither_a_peak_nor_a_short_late_shot(tmp_path, quiet):
     s, p = _ten(tmp_path, {0: 62.0}, climax=(7,)), {"id": "F"}
-    with pytest.raises(CF.Waits, match="day 1 of 3"): PA.step(p, s, {}, str(tmp_path), take=_without(tmp_path, "q7"), ask=_eye())
+    with pytest.raises(CF.Waits, match="ask 1 of 3"): PA.step(p, s, {}, str(tmp_path), take=_without(tmp_path, "q7"), ask=_eye())
     s, p = _ten(tmp_path, {0: 62.0}), {"id": "G"}
-    with pytest.raises(CF.Waits, match="day 1 of 3"): PA.step(p, s, {}, str(tmp_path), take=_without(tmp_path, "q7"), ask=_eye())      # K46: the aim is every view
+    with pytest.raises(CF.Waits, match="ask 1 of 3"): PA.step(p, s, {}, str(tmp_path), take=_without(tmp_path, "q7"), ask=_eye())      # K46: the aim is every view
 
 
 def test_after_the_last_day_a_shot_without_its_clip_is_told_by_its_neighbours(tmp_path, quiet):

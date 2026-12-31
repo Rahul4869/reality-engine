@@ -315,12 +315,12 @@ def test_a_film_that_would_stand_still_waits_for_its_clips_and_is_never_public_a
     s, p = _film(tmp_path), {"id": "F", "title": "The hook"}
     monkeypatch.setattr(PA, "_again_standing", lambda p, script, wd, take, ask, known: known)      # K46b join: without K37's second ask of the same day (test_k37_record), which would bring the rest here
     half = lambda what, jobs, ep, film=None: {k: v for k, v in _took(tmp_path)(what, jobs, ep, film=film).items() if k in [j["key"] for j in jobs[:2] if not j.get("seed")]}
-    with pytest.raises(CF.Waits, match="day 1 of 3"): PA.step(p, s, {}, str(tmp_path), take=half, ask=_eye())
+    with pytest.raises(CF.Waits, match="ask 1 of 3"): PA.step(p, s, {}, str(tmp_path), take=half, ask=_eye())
     assert "alive" not in s["painted"] and p["after"] and "alive_asked" not in p and not told and len(kept["names"]) == 2
     take = _took(tmp_path); assert PA.step(p, s, {}, str(tmp_path), take=take, ask=_eye()) is True and len(take.jobs) == 3 and not p.get("still") and PA.share(s["painted"]["plans"], s["painted"]["alive"]) == 1.0      # the next day asks only for what is missing, and yesterday's clips are there
     kept.clear(); s, p = _film(tmp_path), {"id": "G", "title": "The hook"}
     for day in (1, 2, 3):
-        with pytest.raises(CF.Waits, match=f"day {day} of 3"): PA.step(p, s, {}, str(tmp_path), take=lambda *a, **k: {}, ask=_eye())
+        with pytest.raises(CF.Waits, match=f"ask {day} of 3"): PA.step(p, s, {}, str(tmp_path), take=lambda *a, **k: {}, ask=_eye())
     assert PA.step(p, s, {}, str(tmp_path), take=lambda *a, **k: {}, ask=_eye()) is True and p["still"] is True and told[0][0] == "uploads_private" and "stays private" in told[0][1]
     src = open(CF.__file__, encoding="utf-8").read(); assert 'send(row, private or bool(p.get("still")), now)' in src and 'for k in ("private", "desk", "still")' in src and "_kept_private(fid, " in src      # K30 D: asked in send, for every job that sends
 

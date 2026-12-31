@@ -25,7 +25,8 @@ STAND_MOST_S = 2.0                            # no view of the first minute, of 
 NEAR = 1.35                                   # the one more ask's picture of the same deed is seen so much nearer (simpler)
 STILL_PUSH = [1, 1.08]      # how the camera nears a flowing scene that has no clip
 CLOSER = {"push": [1.15, 1.25], "at": [.5, .42]}      # the moving view beside a standing one, shown again: seen closer, so that it is no second showing of the same picture
-DAYS_MOST, FILM_LEAST_USD = 3, 4.0            # so many days a film waits for the clips it lacks; and what the month must still have before one is begun
+DAYS_MOST, FILM_LEAST_USD = 3, 4.0            # so many times more a film asks for the clips it lacks; and what the month must still have before one is begun
+ASK_REST_H, SHUT_REST_H = 2.0, 20.0           # the next ask comes with the next visit: only one film is made at a time, and each rest holds all of them; the long rest only where waiting has a reason (_rest_h)
 AGAIN_LEAST = 3                               # so many refused clips are worth a second start of the machine
 STILL, CUT = 0.6, 38.0                        # mean grey levels: a clip that moves less is no clip; one step that jumps more is a cut
 SHEET_ROWS, PICS, THUMB = 8, 4, (256, 144)
@@ -775,7 +776,7 @@ def order(p, script, wd, take=None, ask=None, room=None, up=False, had=None, fil
     from whatifs import cloud_motion as CM, flowplan as FP, freemotion as FM, lookfirst as LF, packaging as PKG
     painted = {**script["painted"], "plans": bared(script["painted"].get("plans"))}; texts = _texts(painted); out = {"pics": {}, "views": {}, "asked": 0, "why": ""}; want = wanted_up(painted["plans"]) if up else wanted(painted)
     if instead: want = list({name_of(x): ("view", name_of(x), span(x, float(x.get("secs") or 0)), (i, j, x)) for i, j, x in views(painted["plans"]) if name_of(x) in instead}.values())      # K46: each standing view, to be made of its simpler picture
-    for g in ("pics", "views"): out[g].update((had or {}).get(g) or {})      # what an earlier day brought home stays, only the rest is asked for
+    for g in ("pics", "views"): out[g].update((had or {}).get(g) or {})      # what an earlier ask brought home stays, only the rest is asked for
     if (had or {}).get("great_more"): out["great_more"] = had["great_more"]
     owner = {"id": film[0]} if film else p      # K53: what was handed to the seller: the film's on its paper, a Short's with its clips
     sales = {k: list(v) for k, v in {**((had or {}).get("sold") or {}), **((None if film or up else p.get("great_sold")) or {})}.items()}
@@ -1349,8 +1350,18 @@ def _only_wrong(painted, known):
     return bool(left) and left <= set(known.get("wrong") or {})
 
 
+NO_MONEY = ("no room in this month's machine money", "it had to wait after it had asked")      # order's and step's words for a purse that is empty now
+def _rest_h(known, shut):
+    """The hours until a film's next ask. Long only where waiting brings something: the machine is shut to us, or the month's money for it has no room now. A refused clip is asked for again at the next visit."""
+    from whatifs import freemotion as FM
+    if shut: return SHUT_REST_H
+    if known.get("why") not in NO_MONEY: return ASK_REST_H
+    try: return ASK_REST_H if known["why"] == NO_MONEY[0] and FM.credit_left() >= 1.0 else SHUT_REST_H      # the film's own purse is empty, not the month's: no day fills it
+    except Exception: return SHUT_REST_H
+
+
 def _enough(p, painted, known, lines=(), more=None):
-    """Nothing in a finished film stands still (K46). While a view lacks its clip it is asked for again, a day at a time; after the last day once more as another view of the same deed (more = that ask);
+    """Nothing in a finished film stands still (K46). While a view lacks its clip it is asked for again, visit by visit (_rest_h); after the last ask once more as another view of the same deed (more = that ask);
     what still stands is told by the moving view beside it (cover). A film with too few good clips for that stays private, and he is told."""
     from whatifs import comicfilm as CF
     from whatifs.core import iso, now_utc
@@ -1361,7 +1372,8 @@ def _enough(p, painted, known, lines=(), more=None):
         CF._away(p, "machine", shut_line(shut), at_once=True)
     n = p["alive_days"] = int(p.get("alive_days") or 0) + 1; why = known.get("why") or "too many clips were refused"
     if n <= DAYS_MOST and not _only_wrong(painted, known):
-        p.pop("alive_asked", None); p["after"] = iso(now_utc() + dt.timedelta(hours=20)); CF._keep(p); raise CF.Waits(f"{1 - s:.0%} of its views do not move yet ({why}): the rest is asked for again tomorrow, day {n} of {DAYS_MOST}")
+        p.pop("alive_asked", None); h = _rest_h(known, shut); p["after"] = iso(now_utc() + dt.timedelta(hours=h)); CF._keep(p)
+        raise CF.Waits(f"{1 - s:.0%} of its views do not move yet ({why}): the rest is asked for again " + (f"in {h:.0f} hours, when the machine may be open again" if h > ASK_REST_H else "at the next visit") + f", ask {n} of {DAYS_MOST}")
     if more and not shut and not p.get("other_asked"):
         p["other_asked"] = True; CF._keep(p); known.update(more(known) or {}); s = share(painted["plans"], known)
     known["cut"] = True; left = untold(painted, known)
@@ -1451,7 +1463,7 @@ def step(p, script, v, wd, take=None, ask=None):
             if p.get("alive_days"):      # before anything can say no: the clips of an earlier day are never lost to it
                 try: had = json.loads((SF._rows(p).get("alive") or {}).get("json") or "{}").get("alive"); had and _bring(p, wd, had)
                 except Exception as e:      # a passing outage: nothing is asked or bought anew over what is paid
-                    raise CF.Waits(f"yesterday's clips did not come down ({type(e).__name__}): the next run fetches them")
+                    raise CF.Waits(f"the clips of its last ask did not come down ({type(e).__name__}): the next run fetches them")
             try:
                 CF._pays(p, "the look at its moving pictures", looks_inr(_lots(painted, had), isinstance(painted.get("flow"), dict)), "pictures")
                 PF.fetch_fields(script, wd, p); p["alive_asked"] = True; CF._keep(p)      # its own mark and not CF._sent: a call that went out is asked twice there and then holds its film, this one may do neither
