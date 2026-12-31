@@ -1483,7 +1483,20 @@ def post_wait(row, now=None):
     ready_at = pub + dt.timedelta(days=need_d)
     if now < ready_at:
         return f"scene Short #{nth} waits until {ready_at:%d %b %H:%M} UTC ({need_d}d after long film)"
+    if nth >= 2 and now < pub + dt.timedelta(days=APART_MOST_D) and _last_post_is_sibling(lid, sibs, now):      # job 95 (2): never two Shorts of ONE long film in a row
+        return f"scene Short #{nth} waits until another post is out, at most until {pub + dt.timedelta(days=APART_MOST_D):%d %b %H:%M} UTC"
     return ""
+
+APART_MOST_D = 6      # job 95 (2): the second Short of a film waits for another post at most until this day after the film
+
+def _last_post_is_sibling(lid, sibs, now):
+    """Job 95 (2): is our newest post on YouTube (tab Specials, POSTED, public by its hour) a Short of this same long film?"""
+    from whatifs import shown as SHOWN
+    rows = [r for r in store().rows("Specials") if r.get("status") == "POSTED" and str(r.get("yt_id") or "").strip()]
+    hours = SHOWN.public_hours(rows, now); out = [(t, str(r.get("id"))) for r in rows if (t := hours.get(str(r.get("id")))) and t <= now]
+    if not out: return False
+    newest = max(out)[1]
+    return newest != lid and newest in {str(r.get("id")) for r in sibs}
 
 def due(now=None, but=()):
     """The long film a scene job would work on now, "" = none. Respects SCENE_SHORTS (0..2).

@@ -59,14 +59,18 @@ def _comics(): return [r for r in store().rows("Specials") if r.get("kind") == "
 def _line(now): return max(G.cap_inr() * now.day / _month_days(now), 2 * G.long_price() if S("COMIC_ON", bool) else 0.0)
 
 def held(now):
-    """Is the money used ahead of the days, so that only begun films go on? Asked by comicfilm.room; it ends the moment the line is met."""
-    return str(S("FACTS_OVER") or "") == f"{now:%Y-%m}" and G.own_spend_inr(now) > _line(now)
+    """Is the money used ahead of the days, so that only begun films go on? Asked by comicfilm.room; it ends the moment the line is met.
+    Job 95 (3): while the month's cap still has room for one more film at its price, the day line stops no new film - the films' own date rule
+    (the month's count and the week's pace in comicfilm.room) decides; the month's cap itself is untouched and still stops the one too many."""
+    if not (str(S("FACTS_OVER") or "") == f"{now:%Y-%m}" and G.own_spend_inr(now) > _line(now)): return False
+    return G.remaining_inr() < G.long_price()
 
 def _money(now):
     if G.costs_unread(): raise ValueError(G.UNREAD)
     cap, used, line, month = G.cap_inr(), G.own_spend_inr(now), _line(now), f"{now:%Y-%m}"
     over = used > line * OVER or (S("FACTS_OVER") == month and used > line)
-    done = ("over: only begun films go on until the line is met" if over else "nothing") if _move("FACTS_OVER", month if over else "") else "FACTS_OVER is his: not touched"
+    stop = "only begun films go on until the line is met" if G.remaining_inr() < G.long_price() else "the month still has room, so new films go by their date"      # job 95 (3)
+    done = (f"over: {stop}" if over else "nothing") if _move("FACTS_OVER", month if over else "") else "FACTS_OVER is his: not touched"
     if now.day in (15, 25): _say(f"money|{now:%Y-%m-%d}", f"Rs {max(0.0, cap - used):,.0f} of this month's Rs {cap:,.0f} are free.")
     return f"Rs {line:.0f} by today (cap Rs {cap:.0f})", f"Rs {used:.0f} used", done
 

@@ -7,6 +7,10 @@ from whatifs import core, dash as DS, digests as DG, scoreboard as SB, ypp as YP
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 NOW = dt.datetime(2026, 11, 27, 4, 0, tzinfo=dt.timezone.utc)          # YPP_BARS' first entry (until 2027-01-31) is the bar of NOW: 1,000 / 4,000 h / 10,000,000
 KEY = "ypp_bar:1000:4000:10000000"
+@pytest.fixture(autouse=True)
+def _small_step_open(setting): setting("SMALL_STEP_FROM", "")      # job 95 (1): these days lie before the small step's day; empty = its card at once, as these tests were written
+
+
 def plant(*rows): core.store().append("Scoreboard", [dict({"src": "test"}, **r) for r in rows])
 def tier_rows(): return [r for r in core.store().rows("Owner_Actions") if r.get("kind") == "ypp_tier"]
 def head_lines(kind="weekly"):
