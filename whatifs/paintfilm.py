@@ -1663,6 +1663,25 @@ def segments(script, v=None):
                 continue
             out.append({"shot": i, "seg": j, "view": j, "from": a + offs[j], "to": a + offs[j + 1], "frames": offs[j + 1] - offs[j],
                         "shot_from": a, "fps": fps, "start_s": round((a + offs[j]) / fps, 3), "plan": plan if isinstance(plan, dict) else {}})
+    return _sub_ask(out, script)
+
+
+SUB_ASK_S = 3.5                         # the seconds the one small ask stands over a long film's last picture
+SUB_BOX = (0.27, 0.80, 0.73, 0.875)      # where, as parts of the picture: low in the middle, the corners left to the end screen
+
+
+def _sub_ask(out, script):
+    """31 Dec 2026 (C1-1): the story writer's one small ask over the last picture, in the film's own lettering (paintlive.letters): light letters on a dark edge. No such line, or cell SMALL_WRITING_ON off: the plans as they are."""
+    from whatifs import comicwrite as CW
+    words = CW.sub_ask_of(((script or {}).get("paper") or {}).get("sub_ask")) if out and S("SMALL_WRITING_ON", bool) else ""
+    if not words: return out
+    fps = out[-1]["fps"]; cut = out[-1]["to"] - int(round(SUB_ASK_S * fps)); x0, y0, x1, y1 = SUB_BOX
+    for i, seg in enumerate(out):
+        if seg["to"] <= cut: continue
+        t0 = round(max(0, cut - seg["shot_from"]) / fps - (seg["plan"].get("span") or [0])[0], 3)      # the drawer counts from where a plan's span begins
+        marks = [{"text": words, "quad": [[x0 + dx, y0 + dy], [x1 + dx, y0 + dy], [x1 + dx, y1 + dy], [x0 + dx, y1 + dy]], "ink": ink, "t0": t0, "t1": 1e9, "ask": 1}
+                 for dx, dy, ink in [(a, b, [20, 12, 16]) for a in (-.0022, .0022) for b in (-.004, .004)] + [(0, 0, [244, 244, 244])]]
+        out[i] = dict(seg, plan=dict(seg["plan"], letters=list(seg["plan"].get("letters") or []) + marks))
     return out
 
 

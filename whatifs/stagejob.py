@@ -350,8 +350,8 @@ def part(film, k, now=None):
 
 def _go_on(p):
     """The pictures are all home: the maker is started again (a film started by hand stays a practice). The one place this is asked, painted film or stage film."""
-    from whatifs import builds as BLD
-    return bool(BLD.dispatch("special.yml", {"kind": "set", **({"rehearse": "true"} if p.get("hand") else {})}))
+    from whatifs import builds as BLD, manage as MG
+    return bool(BLD.dispatch("special.yml", {"kind": "set", **({"rehearse": "true"} if p.get("hand") and MG.paused() else {})}))
 
 def done(film, now=None):
     """After the last machine: when every scene is there the film's own job is started at once; what is missing is asked for again at once, as long as the round has a start left."""

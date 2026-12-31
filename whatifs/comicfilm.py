@@ -75,7 +75,10 @@ AHEAD_STEPS = ("writing", "ordered", "ready", "speaking", "spoken")      # a pap
 def _keep(p, now=None):
     from whatifs import models as M, worse as WS
     if M.STOOD: WS.take(p)      # K37: what a text call did by a worse way stays on the paper, whatever becomes of this job
-    quiet(p.get("title"), p.get("next"), p.get("plan")); SPL._row(PAPER, p["id"], now, json=SPL._js(p))
+    quiet(p.get("title"), p.get("next"), p.get("plan")); SPL._row(PAPER, p["id"], now, json=SPL._js(_record(p)))
+def _record(p):
+    from whatifs import unwatched as UNW
+    return UNW.name_steps(p)      # 31 Dec 2026 (F2): the steps the stand-in writer did
 LOOK = "comiclook"      # a look's answer, kept the moment it comes: a job that starts again asks nothing it already has
 
 def look_kept(key):
@@ -98,7 +101,7 @@ def _kept_viewer(p, ask):
     return look
 
 def _close(p, how, now=None):
-    p["closed"] = iso(now or now_utc()); SPL._row(PAPER, p["id"], now, short_id=str(how)[:200], json=SPL._js(p))
+    p["closed"] = iso(now or now_utc()); SPL._row(PAPER, p["id"], now, short_id=str(how)[:200], json=SPL._js(_record(p)))
     try:
         from whatifs import firsttry as FT
         FT.record(p, now, ended=True)
@@ -226,6 +229,7 @@ def _paper(w, now, ahead=False):
          **({"first": True} if d.get("first") else {}),      # written ahead, a hit's sibling still goes before the older papers (_ready)
          **({"power_film": d["power"]} if "power" in d else {}),      # T1: what the idea step said, for the narrator's mark (breath.nature)
          **({"trial_lessons": trials} if trials else {}),
+         **({"standin": ["idea"]} if d.get("standin") else {}),
           "plan": {k: d.get(k) for k in ("title", "wish", "engine", "palette", "opening", "ending") + (("pitch",) if d.get("pitch") else ()) + (("promise",) if d.get("promise") else ()) + (("hit",) if d.get("hit") else ()) + tuple(k for k in ("own", "tell_kind", "deepen") if d.get(k)) + (("world", "form", "new_world") if d.get("world") else ()) + (("form",) if d.get("form") and not d.get("world") else ())}}
 
 

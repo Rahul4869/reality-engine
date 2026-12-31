@@ -20,6 +20,7 @@ LOT = 48                                      # so many pictures or clips are as
 MOVING_LEAST = 0.85                           # so much of a film's views must really move: a film with less is a slideshow, and none goes out (30 Dec 2026); the stop, never the aim
 STAND_MOST_S = 2.0                            # inside the missing part: no view of the first minute, of a peak or longer than this may stand; what stands after the last day is on screen so long at most
 CLOSER = {"push": [1.15, 1.25], "at": [.5, .42]}      # the moving view beside a standing one, shown again: seen closer, so that it is no second showing of the same picture
+STILL_PUSH = [1, 1.08]      # how the camera nears a flowing scene that has no clip
 DAYS_MOST, FILM_LEAST_USD = 3, 4.0            # so many days a film waits for the clips it lacks; and what the month must still have before one is begun
 AGAIN_LEAST = 3                               # so many refused clips are worth a second start of the machine
 STILL, CUT = 0.6, 38.0                        # mean grey levels: a clip that moves less is no clip; one step that jumps more is a cut
@@ -317,6 +318,7 @@ def lay(plans, known):
         held = FP.flows(x)
         if held: x["cam"] = framed(x, True)      # its clip carries the movement
         own = (ones.get(name_of(x)) or ones.get(x.get("flow_was"))) if whole(x) else None      # a scene that was told anew plays its old clip until its new one is home (flowplan.again)
+        if any(isinstance(q, dict) and q.get("flow") for q in x.get("layers") or []): x["cam"] = {**(x.get("cam") or {}), "push": [1, 1] if own else STILL_PUSH}      # a scene without a clip is never a frozen picture: the film's own check refuses one that stands for 1.5 s (31 Dec 2026)
         if own:
             begin = float((x.get("trim") or {}).get("skip") or 0)      # a view cut to its sound is drawn from the middle of its own clock: its clip begins there too
             x["was"] = x["layers"]
@@ -623,7 +625,7 @@ def order(p, script, wd, take=None, ask=None, room=None, up=False, had=None, fil
     if room is None:
         from whatifs import comicfilm as CF
         last = _last_looks_inr(p.get("seconds"))
-        room = _purse(max(0.0, min(film_usd() - spent, share_usd(n), FM.credit_left())), lambda inr: CF._fits(p, inr + last, "pictures"))
+        room = _purse(max(0.0, min(film_usd() - spent, share_usd(n), FM.credit_left())), lambda inr: CF._fits(p, inr + last + FP.short_inr(), "pictures"))      # past the free credit a clip is this film's rupees: never those of its own check, which asks its most, and of its Short
     jobs, keep, line = [], {}, {}; rich = 0      # so many great moments the film's own purse carries: they need no free credit
     flowing = any(FP.flows(x) for _i, _j, x in views(painted["plans"])); before = int((had or {}).get("great") or 0); out.update({"great": before} if before else {}); payer, fits = ({"id": film[0]}, film[2]) if film else (p, None)
     if flowing and not up:
@@ -991,21 +993,19 @@ def step(p, script, v, wd, take=None, ask=None):
         elif take is None and not (all(os.environ.get(k) for k in FM.KEYS) and FM._py()): known = {"why": "the machine's key or its client is missing"}
         elif any(k.startswith("pscene") for k in SF._rows(p)): known = {"why": "its pictures were being drawn already"}
         else:
-            SF._clock(MINUTES)
+            SF._clock(MINUTES); had = None
+            if p.get("alive_days"):      # before anything can say no: the clips of an earlier day are never lost to it
+                try: had = json.loads((SF._rows(p).get("alive") or {}).get("json") or "{}").get("alive"); had and _bring(p, wd, had)
+                except Exception as e: raise CF.Waits(f"yesterday's clips did not come down ({type(e).__name__}): the next run fetches them")      # a passing outage: nothing is asked or bought anew over what is paid
             try:
                 CF._pays(p, "the look at its moving pictures", looks_inr(_lots(painted), isinstance(painted.get("flow"), dict)), "pictures")
                 PF.fetch_fields(script, wd, p); p["alive_asked"] = True; CF._keep(p)      # its own mark and not CF._sent: a call that went out is asked twice there and then holds its film, this one may do neither
-                had = None
-                if p.get("alive_days"):
-                    try: had = json.loads((SF._rows(p).get("alive") or {}).get("json") or "{}").get("alive"); had and _bring(p, wd, had)
-                    except Exception as e:      # a passing outage: nothing is asked or bought anew over what is paid
-                        p.pop("alive_asked", None); CF._keep(p); raise CF.Waits(f"yesterday's clips did not come down ({type(e).__name__}): the next run fetches them")
                 known = order(p, script, wd, take, ask, had=had)
-            except CF.Held: known = {"why": "no room for the one look at them"}
+            except CF.Held: known = {**(had or {}), "why": "no room for the one look at them"}
             except CF.Waits:
                 if not p.get("alive_asked"): raise      # the month's own door, before anything was asked
-                known = {"why": "it had to wait after it had asked"}
-            except Exception as e: known = {"why": f"{type(e).__name__}: {scrub(e)[:80]}"}
+                known = {**(had or {}), "why": "it had to wait after it had asked"}
+            except Exception as e: known = {**(had or {}), "why": f"{type(e).__name__}: {scrub(e)[:80]}"}
         if take is not None or not FAKE:
             _enough(p, painted, known, script.get("lines") or [])
             known = _again_standing(p, script, wd, take, ask, known)

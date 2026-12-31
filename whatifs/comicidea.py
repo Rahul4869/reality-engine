@@ -737,7 +737,7 @@ def owner_idea(text, now=None):
 def file_ideas(got, now=None):
     """Each idea as a row of kind IDEA, state "waiting"."""
     from whatifs import setplan as SPL
-    for i in got: SPL._row(IDEA, _id("CI", i["title"]), now, title=i["title"], json=json.dumps(dict({k: i[k] for k in KEYS + ("hit", "viewer", "own", "deepen") + CORE + ("pitch", "kind", "power", "promise", "world", "form", "new_world", "force", "price", "typed", "tell_kind", "kind_block") if k in i}, state="waiting")))
+    for i in got: SPL._row(IDEA, _id("CI", i["title"]), now, title=i["title"], json=json.dumps(dict({k: i[k] for k in KEYS + ("hit", "viewer", "own", "deepen") + CORE + ("pitch", "kind", "power", "promise", "world", "form", "new_world", "force", "price", "typed", "tell_kind", "kind_block", "standin") if k in i}, state="waiting")))
     for i in got: KIND.keep(i, now)
 
 
@@ -840,6 +840,8 @@ def weekly(longs, now=None, ask=None, views=None, spent=None):
         log(f"comic ideas: the round broke and changed nothing ({scrub(e)[:120]})", "WARN")
         if purse.calls or n[0]: SPL._row(ROUND, ep, now, json=json.dumps({"state": "broken", "calls": purse.calls, "searches": n[0]}))
         return None
+    from whatifs import unwatched as UNW
+    if UNW.STOOD.get(ep): kept = [dict(k, standin=True) for k in kept]
     file_wishes(wishes, now); file_ideas(kept, now)
     if purse.calls or n[0]: SPL._row(ROUND, ep, now, json=json.dumps({"state": "done", "calls": purse.calls, "searches": n[0], "priced_inr": round(purse.priced, 2)}))
     log(f"comic ideas: {len(wishes)} wish(es), {len(kept)} idea(s) kept, {purse.calls} call(s) priced Rs {purse.priced:.1f}, {n[0]} search(es)")
