@@ -14,7 +14,9 @@ MARK = "own_short"                      # a made one's `turns` cell on tab Speci
 SECONDS = (22.0, 40.0)                  # its voices, all of them
 SCENES = (5, 8)                         # its flowing scenes
 STOP_TIMES = 1.4                        # its own stop: so many times its own price (no cell: never raised)
-FIRST_OK = 3                            # so many wait for his OK before any goes out by itself
+FIRST_WAIT_H = 48                       # job 92: only the very first own Short waits for a look, so many hours at most; checked and unanswered it goes by the ordinary road. Every later one waits for nobody
+HEYGEN = "clip_heygen_768_5s"           # job 92 (1): the mover of cell OWN_SHORTS_MOVER 'heygen' (samplekinds.KINDS), bought through the sellers' door and booked on the Short's own id
+CLIPS_COUNTED = 8                       # job 92: an own Short's money is counted for eight clips of five seconds
 TRIES = 3                               # so many visits may try one; then it is laid aside
 WRITE_STEP, PICK_STEP, LOOK_STEP = "own_story", "own_pick", "own_look"      # the steps' names: the fake replies (fakes.fake_reply "comic_<step>") and tellkind.STEPS know them
 WRITE_ROLE, PICK_ROLE = "story_writer", "story_reader"
@@ -46,6 +48,31 @@ def on():
     except Exception: return False
 
 
+def mover():
+    """Job 92 (1): how its scenes are moved (cell OWN_SHORTS_MOVER): 'heygen' = one HeyGen clip a scene through the sellers' door, the month's machine neither asked nor counted;
+    'machine' = the month's film machine, as the patch had it. Anything else = 'heygen'."""
+    v = str(S("OWN_SHORTS_MOVER") or "").strip().lower()
+    return "machine" if v == "machine" else "heygen"
+
+
+def month_inr_cell():
+    """Job 92 (2): the own Shorts' OWN money line this month in rupees (cell OWN_SHORTS_INR_MONTH, shipped 0 = none may be bought, whatever the switch says)."""
+    try: return max(0.0, float(S("OWN_SHORTS_INR_MONTH", float) or 0.0))
+    except Exception: return 0.0
+
+
+def month_inr(now=None):
+    """Job 92 (2): rupees the own Shorts (ids OS...) have spent this month on tab Cost_Log; what is still out counts too (comicfilm._out)."""
+    from whatifs import comicfilm as CF
+    mk = iso(now or now_utc())[:7]; ids = set()
+    for r in store().rows("Cost_Log"):
+        ep = str(r.get("episode_id") or r.get("ep") or "")
+        if ep.startswith("OS") and str(r.get("ts") or "").startswith(mk): ids.add(ep)
+    p = state()["now"]
+    if p and str(p.get("since") or "").startswith(mk): ids.add(p["ep"])
+    return round(sum(_spent(i) for i in ids), 2)
+
+
 def month_most():
     """How many own Shorts a month may have (cell OWN_SHORTS_MONTH, shipped 8)."""
     try: return max(0, int(S("OWN_SHORTS_MONTH", int)))
@@ -69,8 +96,14 @@ def price_lines():
             (f"the voices, {SECONDS[1]:g} s at most with their re-takes", round(CF.voice_inr(SECONDS[1], most=True), 2)),
             ("three upright sheets and their looks, one in five again", round(sheets, 2)),
             ("the look at its clips", round(FP.short_inr() - sheets, 2)),
-            (f"the machine, {PA.SHORT_USD:g} dollars", round(PA.SHORT_USD * S("USD_INR", float), 2)),
+            (f"the machine, {PA.SHORT_USD:g} dollars", round(PA.SHORT_USD * S("USD_INR", float), 2)) if mover() == "machine" else
+            (f"{CLIPS_COUNTED} HeyGen clips of five seconds", round(CLIPS_COUNTED * _heygen_usd() * S("USD_INR", float), 2)),
             ("the viewer's look and its one mend", round(2 * float(STR.look_inr()), 2))]
+
+
+def _heygen_usd():
+    from whatifs import sellers as SL
+    return SL.usd(HEYGEN)
 
 
 def price_inr(): return round(sum(x for _w, x in price_lines()), 2)
@@ -116,8 +149,11 @@ def may_begin(now=None):
         keep, usd = _films_still_need(now); days = calendar.monthrange(now.year, now.month)[1]
         reserve = max(0.0, S("MONTH_RESERVE_INR", float)) * (days - now.day + 1) / days
         room = G.production_room_inr() + G._begun_comic_had() - reserve - keep
+        cell = month_inr_cell()      # job 92 (2): its own money line first
+        if cell <= 0: return False, "OWN_SHORTS_INR_MONTH is 0: no own Short may be bought"
+        if month_inr(now) + price_inr() > cell + 1e-9: return False, f"its own line: Rs {month_inr(now):.0f} of Rs {cell:.0f} used this month; one more costs Rs {price_inr():.0f}"
         if room < price_inr(): return False, f"Rs {room:.0f} left after the films to come, their first Shorts and the reserve; an own Short costs Rs {price_inr():.0f}"
-        if PA.by_machine() and G.long_first() and PA.month_usd_left()[1] - usd < PA.SHORT_USD - 1e-9: return False, "the month's machine is the films' and their first Shorts'"
+        if mover() == "machine" and PA.by_machine() and G.long_first() and PA.month_usd_left()[1] - usd < PA.SHORT_USD - 1e-9: return False, "the month's machine is the films' and their first Shorts'"      # job 92 (1): with HeyGen the machine is never asked
         ok, why = G.extras_allowed(price_inr(), kind="short", ref=ROW)
         return (True, "") if ok else (False, f"money: {why}")
     except Exception as e: log(f"own Short: the month could not be read ({type(e).__name__}): none is begun", "WARN"); return False, "the month could not be read"
@@ -225,6 +261,69 @@ def write(ep, topic, ask=None, now=None):
         return k
     k = CW.ask_read(purse, ask, PICK_STEP, PICK, shown, pick, role=PICK_ROLE)
     return dict(three[k], tell_kind=paper["tell_kind"])
+
+
+# ------------------------------------------------------------------ job 92: the finished stories on the shelf come first
+SHELF = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "story", "first")      # 23 finished Short stories of the old stage road, read by no live road
+SHELF_FIRST = ("take-back", "repair", "double", "the-reply")      # these first, then the rest by name
+SHELF_PUBLIC = ()      # shelf stories already public, left out: nothing in this repository records one as posted; a story whose title stands on a public row of tab Specials is left out too
+SHELF_SECONDS = (30.0, 40.0)      # each is retold ONCE, for so many seconds spoken
+RETELL = (LAW + "\nRetell the finished story below ONCE as ONE story of 30 to 40 seconds spoken (75 to 100 words), in at most 8 scenes, for today's painted look. "
+          "Keep its power, its rule and its ending; leave out every running joke of the old look (its props, its signs, its catchphrases). Answer ONLY with the JSON below, with ONE story in \"stories\".\n"
+          + WRITE[WRITE.index('Answer ONLY with this JSON:') + len('Answer ONLY with this JSON: '):])
+_PLAIN = {"what", "if", "you", "your", "could", "the", "a", "an", "any", "every", "of", "to", "in", "on", "and", "had", "got", "came", "were", "was", "before", "near", "only", "when", "with"}
+
+
+def _words_of(t): return {w for w in re.findall(r"[a-z']+", str(t or "").lower()) if w not in _PLAIN}
+
+
+def _same_idea(a, b):
+    """Two titles that tell one idea: most of the smaller one's own words stand in the other."""
+    x, y = _words_of(a), _words_of(b)
+    return bool(x and y) and len(x & y) >= max(2, math.ceil(0.6 * min(len(x), len(y))))
+
+
+def _planned_titles(now):
+    """The long films planned this month: every film paper not closed and every waiting idea."""
+    from whatifs import comicfilm as CF
+    t = [d.get("title") for r, d in CF.papers() if not str(r.get("short_id") or "").strip()]
+    try: t += [d.get("title") for _r, d in CF.ideas(now)]
+    except Exception: pass
+    return [x for x in t if x]
+
+
+def shelf_story(name):
+    with open(os.path.join(SHELF, f"{name}.json"), encoding="utf-8") as f: return json.load(f)
+
+
+def shelf_next(now=None):
+    """The shelf story to retell next, "" = none left: SHELF_FIRST first, then the rest by name; never one used, one already public, or one whose idea a planned long film has."""
+    now = now or now_utc()
+    try: names = sorted(f[:-5] for f in os.listdir(SHELF) if f.endswith(".json"))
+    except OSError: return ""
+    used = {x.get("shelf") for x in state()["made"] if x.get("shelf")}
+    public = {str(r.get("title") or "").strip().lower() for r in store().rows("Specials") if str(r.get("yt_id") or "").strip() and r.get("status") == "POSTED"}
+    planned = _planned_titles(now)
+    for n in [x for x in SHELF_FIRST if x in names] + [x for x in names if x not in SHELF_FIRST]:
+        if n in used or n in SHELF_PUBLIC: continue
+        try: t = shelf_story(n).get("title")
+        except Exception: continue
+        if str(t or "").strip().lower() in public or any(_same_idea(t, p) for p in planned): continue
+        return n
+    return ""
+
+
+def retell(ep, name, ask=None, now=None):
+    """ONE writer call: the shelf story `name` retold once, 30 to 40 seconds, at most 8 scenes, in the present painted look. -> the story."""
+    from whatifs import comicwrite as CW
+    d = shelf_story(name); purse = _Purse(ep, {}); ask = ask or CW._door; told = _films_told()
+    old = {"title": d.get("title"), "power": d.get("power"), "rule": d.get("rule"),
+           "beats": [{"place": b.get("place"), "lines": [{"who": l.get("who"), "say": l.get("say")} for l in b.get("lines") or [] if isinstance(l, dict)]} for b in d.get("beats") or [] if isinstance(b, dict)]}
+    def read(r):
+        good = [x for x in _read_three(told)(r) if SHELF_SECONDS[0] <= seconds_of(x) <= SHELF_SECONDS[1]]
+        if not good: raise ValueError(f"the retold story is not {SHELF_SECONDS[0]:g} to {SHELF_SECONDS[1]:g} seconds")
+        return good[0]
+    return dict(CW.ask_read(purse, ask, WRITE_STEP, RETELL, "THE STORY: " + json.dumps(old)[:4000], read, role=WRITE_ROLE), tell_kind="", shelf=name)
 
 
 def lines_of(story):
@@ -353,9 +452,11 @@ def run(now=None, rehearse=False, ask=None, take=None, buy=None, look=None, visi
     if not p:
         ok, why = may_begin(now)
         if not ok: log(f"own Short: none is begun: {why}", "INFO"); return {"ok": False, "skipped": "no room", "why": why}
-        topic = _topic(now)
-        if not topic: return {"ok": False, "skipped": "no waiting idea"}
-        p = st["now"] = {"ep": f"OS{now:%Y%m%d%H%M%S}", "idea": topic[0].get("id"), "topic": {k: topic[1].get(k) for k in ("title", "tell_kind")}, "tries": 0, "since": iso(now)}; _keep(st, now)
+        shelf = shelf_next(now)      # job 92: the finished stories on the shelf before a writer is paid for new ones
+        topic = None if shelf else _topic(now)
+        if not shelf and not topic: return {"ok": False, "skipped": "no waiting idea"}
+        p = st["now"] = {"ep": f"OS{now:%Y%m%d%H%M%S}", "idea": "" if shelf else topic[0].get("id"), "topic": {"title": shelf_story(shelf).get("title"), "tell_kind": ""} if shelf else {k: topic[1].get(k) for k in ("title", "tell_kind")},
+                         "tries": 0, "since": iso(now), **({"shelf": shelf} if shelf else {})}; _keep(st, now)
     if p["tries"] >= TRIES: return _closed(st, p, now, {"ok": False, "id": p["ep"], "why": f"{TRIES} tries did not finish it"}, failed=True)
     p["tries"] += 1; _keep(st, now)
     try: return _make(st, p, now, ask, take, buy, look, vision)
@@ -370,7 +471,7 @@ def _make(st, p, now, ask, take, buy, look, vision):
     import shutil
     from whatifs import comicfilm as CF, paintalive as PA, paintcut as PC, scenecut as SC, setfilm as SF
     ep = p["ep"]; wd = os.path.join(WORK, "ownshort", ep); os.makedirs(wd, exist_ok=True); keep = lambda: _keep(st, now)
-    if not p.get("story"): p["story"] = write(ep, p["topic"], ask, now); keep()
+    if not p.get("story"): p["story"] = retell(ep, p["shelf"], ask, now) if p.get("shelf") else write(ep, p["topic"], ask, now); keep()
     story = p["story"]; lines = lines_of(story)
     paper = {"tell_kind": story.get("tell_kind") or "", "title": story["title"], "power": story.get("power"), "people": [{"name": x.get("name"), "called": x.get("called"), "sex": x.get("sex")} for x in story.get("people") or [] if isinstance(x, dict)]}
     script = {"drawer": "paint", "paper": paper, "plan": {"title": story["title"], "palette": "night" if paper["tell_kind"] in ("MYSTERY", "UNCANNY") else "warm"}, "lines": lines, "rows": rows_of(lines), "painted": {}}
@@ -384,9 +485,10 @@ def _make(st, p, now, ask, take, buy, look, vision):
     if len(ups) < SCENES[0]: raise RuntimeError(f"{len(ups)} scenes have their painting")
     if any(not os.path.isfile(os.path.join(wd, u["layers"][0]["pic"])) for u in ups): raise RuntimeError("a painting is not there")
     one = {"ep": ep, "tries": p["tries"]}; fit = lambda inr: fits(ep, inr)
-    plain = copy.deepcopy(ups); moved = PA.phone(one, ups, script, wd, keep, fit, take=take)
+    plain = copy.deepcopy(ups); move = PA.phone if mover() == "machine" else heygen_move      # job 92 (1): HeyGen asks no machine
+    moved = move(one, ups, script, wd, keep, fit, take=take)
     if moved < 1.0:      # every scene moves: what stands is asked once more, then it waits
-        more = copy.deepcopy(plain); got = PA.phone(one, more, script, wd, keep, fit, take=take, again=True)
+        more = copy.deepcopy(plain); got = move(one, more, script, wd, keep, fit, take=take, again=True)
         if got >= moved: ups, moved = more, got
     if moved < 1.0: return {"ok": False, "id": ep, "waits": f"only {moved:.0%} of it moves"}
     silent = os.path.join(wd, "silent.mp4"); PC.draw(ups, wd, wd, silent)
@@ -394,7 +496,7 @@ def _make(st, p, now, ask, take, buy, look, vision):
     made = CF.sound(film, script, v, wd)      # music and hits as the film road lays them; every word heard
     said = said_of(v); total = v["seconds"]
     hook = story["hook"]; png = os.path.join(wd, "hook.png"); SC.hook_overlay(hook, png)
-    ass = SC.captions(said, os.path.join(wd, "captions.ass"))
+    ass = SC.captions(said, os.path.join(wd, "captions.ass"), small=[end_line(total)])      # job 92 (4): its own whole ending, then one line on screen for the channel
     out = SC.join(silent, made["path"], ass, os.path.join(wd, f"{ep}.mp4"), total, hook_png=png, back=True)
     eye = viewer(ep, out, said, total, wd, vision)
     if eye.get("weak") and not p.get("mended"):      # ONE mend of the weak place, nothing bought: words over a face are taken off it; any other weakness goes on its record and stops nothing
@@ -405,6 +507,81 @@ def _make(st, p, now, ask, take, buy, look, vision):
         keep()
     shutil.rmtree(os.path.join(wd, "paint_frames"), ignore_errors=True)
     return _finish(st, p, now, script, v, wd, out, silent, said, total, made, eye, first)
+
+
+def _clip_look(paths, ep, look=None):
+    """Job 92: the same clip look as our own clips get (paintalive.read, then paintalive.look): {key: ok}. A clip that cannot be read is no clip."""
+    from whatifs import paintalive as PA
+    rows, out = [], {}
+    for key, path in paths.items():
+        why, _secs, _head, pics = PA.read(path)
+        if why: log(f"own Short {ep}: a clip is no clip ({why})", "INFO", ep); out[key] = False; continue
+        rows.append((key, pics))
+    if rows: out.update(PA.look(rows, ep, look))
+    return out
+
+
+def prove(one, view, wd, buy, fits_, look=None):
+    """Job 92 (3): A PROOF BEFORE THE FIRST ONE. Two test clips of ONE painted scene (the Short's first whole view), judged by our own clip look. Both pass = the cell
+    OWN_SHORTS_PROOF holds the day and the Shorts go on; one refused = OWN_SHORTS_ON is put FALSE and one card says why. -> True when it passed."""
+    from whatifs import notify as NT, paintalive as PA
+    from whatifs.core import set_setting
+    ep = one["ep"]; pic = next((q.get("pic") for q, _at in PA.grounds(view) if q.get("pic")), None); inr = 2 * _heygen_usd() * S("USD_INR", float)
+    if not pic or not os.path.isfile(os.path.join(wd, pic)) or not fits_(inr): return False
+    paths = {}
+    for n in (1, 2):
+        path = os.path.join(wd, f"proof_{n}.mp4")
+        try: buy(HEYGEN, "the painting comes alive, gentle natural movement", ep, path, start=os.path.join(wd, pic)); paths[f"proof{n}"] = path
+        except Exception as e: log(f"own Short {ep}: a proof clip was not bought ({type(e).__name__}: {scrub(e)[:100]})", "WARN", ep)
+    seen = _clip_look(paths, ep, look) if len(paths) == 2 else {}
+    if len(paths) == 2 and all(seen.get(k) for k in paths): set_setting("OWN_SHORTS_PROOF", iso()); log(f"own Short {ep}: both HeyGen proof clips passed the look", "INFO", ep); return True
+    why = "a proof clip could not be bought" if len(paths) < 2 else "the clip look refused " + ("both proof clips" if not any(seen.values()) else "one of the two proof clips")
+    set_setting("OWN_SHORTS_ON", "FALSE")
+    NT.send("own_proof", f"The Shorts with a story of their own are switched off again: before the first one, two HeyGen test clips of one painted scene were made, and {why}. "
+            "Nothing more is bought for them. To try again, set OWN_SHORTS_ON to TRUE.", tier="week", default="they stay off", dedupe_key="own_proof")
+    return False
+
+
+def heygen_move(one, ups, script, wd, keep, fits_, take=None, again=False, look=None):
+    """Job 92 (1): every whole view of the Short moves by ONE HeyGen clip (HEYGEN, five seconds) started on its own painting, bought through the sellers' door (sellers.buy:
+    the money door, the Cost_Log row on the Short's own id) while its own stop has room, judged by our own clip look, then laid in its place as the machine's clips are
+    (paintalive.lay). The month's machine is neither asked nor counted. Before the very first own Short, the proof (prove). take = a stand-in buyer (kind, text, ep, path,
+    start), look = a stand-in eye. The answer: how much of the Short moves."""
+    import shutil
+    from whatifs import paintalive as PA, sellers as SL
+    buy = take or SL.buy; ep = one["ep"]; inr = _heygen_usd() * S("USD_INR", float); got, bought = {}, {}
+    os.makedirs(os.path.join(wd, "fields"), exist_ok=True)
+    wholes = [x for _i, _j, x in PA.views(ups) if PA.whole(x)]
+    if one.get("proof_failed"): return 0.0
+    if not str(S("OWN_SHORTS_PROOF") or "").strip() and wholes and not prove(one, wholes[0], wd, buy, fits_, look): one["proof_failed"] = True; return 0.0
+    had = one.get("heygen") or {}
+    for x in wholes:
+        name = PA.name_of(x)
+        if name in got or name in bought: continue
+        rel, still = f"fields/alive_{name}.mp4", f"fields/alive_{name}.png"
+        if name in had and os.path.isfile(os.path.join(wd, rel)): got[name] = had[name]; continue
+        pic = next((q.get("pic") for q, _at in PA.grounds(x) if q.get("pic")), None)
+        if not pic or not os.path.isfile(os.path.join(wd, pic)): continue
+        if not fits_(inr): log(f"own Short {ep}: no room under its own stop for another clip", "INFO", ep); break
+        try: buy(HEYGEN, str(x.get("say") or x.get("seen") or "the painting comes alive, gentle natural movement"), ep, os.path.join(wd, rel), start=os.path.join(wd, pic))
+        except Exception as e: log(f"own Short {ep}: a HeyGen clip was not bought ({type(e).__name__}: {scrub(e)[:100]})", "WARN", ep); continue
+        shutil.copyfile(os.path.join(wd, pic), os.path.join(wd, still)); bought[name] = {"pic": rel, "still": still, "secs": 5.0, "head": 0.0}
+    seen = _clip_look({n: os.path.join(wd, c["pic"]) for n, c in bought.items()}, ep, look)
+    got.update({n: c for n, c in bought.items() if seen.get(n)})      # a clip the look refused is not shown: the second try asks for it again
+    one["heygen"] = got
+    n = PA.lay(ups, {"pics": {}, "views": got}, retime=False); total = sum(1 for _ in PA.views(ups))
+    log(f"own Short {ep}: {n} of its {total} views move by HeyGen", "INFO", ep)
+    return n / max(1, total)
+
+
+END_LINE_S = 1.6      # job 92 (4): the channel's one line stands so many seconds at the very end, after the story's own last line
+
+def end_line(total):
+    """Job 92 (4): (start, end, words, x, y, align) of the one line on screen for the channel at the end (scenecut.captions' small words): the channel's name only,
+    never a teaser of a film it does not belong to."""
+    from whatifs import scenecut as SC
+    from whatifs.core import channel_name
+    return (max(0.0, float(total) - END_LINE_S), float(total), channel_name(), SC.SIZE[0] // 2, int(SC.SIZE[1] * 0.9), 2)
 
 
 def _pays(ep, what, need):
@@ -445,13 +622,19 @@ def _finish(st, p, now, script, v, wd, out, silent, said, total, made, eye, firs
     if held: rec.update(SH._file_hold(rec, gf, True)); SH._put(rec)
     elif HB.by_hand(rec): rec["status"] = SH.HAND_WAITS; SH._put(rec)
     else:
-        rec.update(SH._hand_over(rec, {"title": title, "beats": [{"line": u["text"]} for u in said]}, out, cov, len(_good(st)) if len(_good(st)) >= FIRST_OK else 0, now, gates=(g, gf)))      # the first three wait for his OK (SHORTS_REVIEW_FIRST_N's road)
+        sc = {"title": title, "beats": [{"line": u["text"]} for u in said]}
+        if not _good(st) and not SH._not_checked((g, gf)):      # job 92: only the very first waits for a look, FIRST_WAIT_H at most; checked and unanswered, his silence posts it
+            from whatifs import specials as SP
+            store().update("Specials", "id", ep, {"checks": "pass"})
+            upd = SP._await_review(out, {"title": title, "format": str(rec.get("format") or "")}, "short", ep, [{"who": "GUIDE", "line": u["text"]} for u in said], checks="pass", wait_h=FIRST_WAIT_H, fid=str(rec.get("file") or "").replace("drive:", "") or None)
+            rec.update(dict(upd, checks="pass")); store().update("Specials", "id", ep, rec)
+        else: rec.update(SH._hand_over(rec, sc, out, cov, 10**6, now, gates=(g, gf)))      # every later one waits for nobody: the ordinary road of a checked Short
     p["about"] = about
     return _closed(st, p, now, {"ok": not held, "id": ep, "path": out, "status": rec.get("status"), "seconds": rec["sec"], **({"why": "its finished file did not pass: held for him, not posted"} if held else {})}, failed=held)
 
 
 def _closed(st, p, now, out, failed=False):
-    rec = {"ep": p["ep"], "at": iso(now), "lid": ROW, "idea": p.get("idea"), **({"about": p["about"]} if isinstance(p.get("about"), dict) else {})}
+    rec = {"ep": p["ep"], "at": iso(now), "lid": ROW, "idea": p.get("idea"), **({"shelf": p["shelf"]} if p.get("shelf") else {}), **({"about": p["about"]} if isinstance(p.get("about"), dict) else {})}
     st["made"].append({**rec, **({"failed": str(out.get("why"))[:120]} if failed else {})}); st["now"] = None; _keep(st, now)
     log(f"own Short {p['ep']}: {out.get('why') or 'made'}", "WARN" if failed else "INFO", p["ep"])
     return out
