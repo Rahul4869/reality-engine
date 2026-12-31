@@ -880,6 +880,7 @@ DEFAULTS = {
  "SHOW_MODE": ("auto", "auto = the Showrunner also returns a Show Plan (no extra AI call), validated and logged in Show_Log; off = the Showrunner prompt without a Show Plan"),
  "SHOW_FORMAT": ("trial", "trial = the courtroom format (charge, exhibits, witness, jury, verdict); wager = reserved for the bet-based variant"),
  "CHANNEL_NAME": ("What If One Day", "v12 B10: the channel's name as a viewer or the owner sees it - every prompt, title, card, cover, tag and message that names the channel reads this cell; a buyer writes the name of their own channel here"),
+ "CHANNEL_HANDLE": ("", "1 Jan 2027: the channel's YouTube handle with or without its @: under a Short the long film is named as 'Full film on @handle: title', for YouTube makes no link of an address there; empty or no handle = 'on this channel'"),
  "CHARACTER_INTENSITY_MIN": ("0", "lowest character intensity (0-3) the Show Plan may choose"),
  "CHARACTER_INTENSITY_MAX": ("3", "highest character intensity (0-3) the Show Plan may choose"),
  # v9 cost controls (stage 3a): AI side only, never visuals

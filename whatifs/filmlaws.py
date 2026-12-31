@@ -664,6 +664,7 @@ def _unnamed(text, pronouns):
 
 
 # ------------------------------------------------------------------ 1 Jan 2027: words that travel (the person, the reply, the deal). Never a law: a field that is missing or does not keep its form is left out by code, and no paper is asked for or refused because of it.
+DEAL_WORDS = 20      # the whole first comment that asks for a side
 MIRROR_WORDS, ANSWERS_WORDS, SEND_LINE_WORDS, SIDE_LETTERS = 14, 12, 16, 25      # 25 letters: Instagram's own limit for one answer of a poll
 TRAVEL_NEVER = re.compile(r"\btag(?:s|ged|ging)?\b|\bsend (?:this|it to)\b|\bshare (?:this|it)\b|\bsubscrib\w*|https?:|www\.|\.com\b|[#@<>]", re.I)
 
@@ -709,8 +710,13 @@ def deal_question(d):
 
 
 def deal_words(d):
-    """The whole deal for a first comment: what is claimed, a reason for each side, and its question last."""
-    return "\n".join((_sentence(d["claim"]), _sentence(d["for"]), _sentence(d["against"]), deal_question(d)))
+    """The deal for a first comment, short enough to answer at a glance: "A or B: claim", the two answers in capitals, DEAL_WORDS at most, no reasons (the reader has his own). Where that is not to be had: its question alone."""
+    if d.get("a") and d.get("b"):
+        said = f"{d['a'].upper()} or {d['b'].upper()}: {_sentence(d['claim'])}"
+        if len(said.split()) <= DEAL_WORDS: return said
+        short = f"{d['a'].upper()} or {d['b'].upper()}?"; q = f"{_sentence(d['ask'].rstrip('?. ') + '?')} {short}"
+        return q if len(q.split()) <= DEAL_WORDS else short
+    return deal_question(d)
 
 
 def travel(paper):

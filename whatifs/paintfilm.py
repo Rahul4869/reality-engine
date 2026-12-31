@@ -1697,8 +1697,74 @@ def _seen_again(x, blow, secs):
     return {**_goes_on(x, first), "replay": {"secs": view["secs"], "view": view}}
 
 
+NEAR_CUT = (1.35, 1.25)      # a near cut: the same clip runs on, seen so much nearer: a small head the first, a great one the second
+NEAR_CUT_LEAST_S, NEAR_FACE_S = 0.8, 1.2      # no piece is shorter; and a face is seen so long at a scene's end
+NEAR_SHARE = 1 / 3            # so many of a film's scenes at most
+NEAR_MOVES = (0.055, 0.075)   # how far the head may move in the near piece, as shares of the picture
+
+
+def near_marks(p, script, wd):
+    """Where the faces are in this film's own clips, looked for once by code (headseen.track, Rs 0) and kept in the paper, so that every machine cuts alike: painted["faces"] = {clip: [[second, x, y, r]]}. Never a stop. Returns whether anything was added."""
+    painted = (script or {}).get("painted")
+    if not isinstance(painted, dict): return False
+    from whatifs import headseen as HS, paintalive as PA
+    known = painted.setdefault("faces", {}); new = []
+    for x in painted.get("plans") or []:
+        L = (x.get("layers") or [{}])[0] if isinstance(x, dict) else {}; pic = (L.get("film") or {}).get("pic") if isinstance(L, dict) and isinstance(L.get("film"), dict) and isinstance(x.get("was"), list) else None
+        if pic and pic not in known and pic not in new: new.append(pic)
+    if not new: return False
+    try:
+        if any(not os.path.isfile(os.path.join(wd, n)) for n in new): PA.fetch(script, wd, p)
+        for n in new:
+            if os.path.isfile(os.path.join(wd, n)): known[n] = HS.track(os.path.join(wd, n))
+    except Exception as e: log(f"comic film {(p or {}).get('id')}: its faces were not looked for ({type(e).__name__}: {scrub(e)[:100]}): it has fewer near cuts", "WARN", (p or {}).get("id"))
+    if any(n in known for n in new): _dump(p, script, wd); return True
+    return False
+
+
+def _near_cut(x, secs, faces, blow=None):
+    """(the view with a near cut, how it is cut: "blow" or "face"), or None. On the blow, else for the scene's last NEAR_FACE_S, the same clip runs on and is seen nearer, on a face that hardly moves there: one jump in the camera's own keys, so no time, no word and no sound moves."""
+    C = x.get("cam") or {}; push = C.get("push", [1.03, 1.12]); clip = (x.get("layers") or [{}])[0].get("film") if isinstance((x.get("layers") or [{}])[0], dict) else None
+    if not isinstance(clip, dict) or not isinstance(x.get("was"), list) or C.get("keys") or C.get("slide") or C.get("word") == "follow" or x.get("stands") or x.get("replay") or x.get("cuts"): return None
+    way = faces.get(clip.get("pic")) or []; skip, speed, t0 = float(clip.get("skip") or 0), float(clip.get("speed") or 1), float(clip.get("t0") or 0)
+    for how, cut in ([("blow", blow)] if blow is not None else []) + [("face", secs - NEAR_FACE_S)]:
+        if cut < NEAR_CUT_LEAST_S - 1e-6 or secs - cut < NEAR_CUT_LEAST_S - 1e-6: continue
+        a, b = skip + (cut - t0) * speed, skip + (secs - t0) * speed; seen = [q for q in way if a - .13 <= q[0] <= b + .13]
+        if len(seen) < 3 or seen[0][0] > a + .3 or seen[-1][0] < b - .55 or any(m[0] - n[0] > .55 for n, m in zip(seen, seen[1:])): continue      # not in sight all the way
+        X, Y = [q[1] for q in seen], [q[2] for q in seen]
+        if max(X) - min(X) > NEAR_MOVES[0] or max(Y) - min(Y) > NEAR_MOVES[1]: continue
+        r = max(q[3] for q in seen); z0, z1 = 1 + .45 * (float(push[0]) - 1), 1 + .45 * (float(push[-1]) - 1); zc = z0 + (z1 - z0) * cut / secs; near = min(1.6, zc * (NEAR_CUT[0] if r < .11 else NEAR_CUT[1])); at = C.get("at", [.5, .5])
+        mid = lambda z: [round(float(q) + (.5 - float(q)) / z, 4) for q in at]; fx, fy = (max(X) + min(X)) / 2, (max(Y) + min(Y)) / 2; half = .5 / near
+        ax, ay = min(1 - half, max(half, fx)), min(1 - half, max(half, fy + .08 / near)); c = round(cut, 3)      # the eyes a little over the middle
+        return {**x, "cam": {"keys": [[0.0, *mid(z0), round(z0, 4), 0], [round(c - .001, 3), *mid(zc), round(zc, 4), 0], [c, round(ax, 4), round(ay, 4), round(near, 4), 0], [round(secs, 3), round(ax, 4), round(ay, 4), round(min(1.6, near * 1.02), 4), 0]]}, "near_cut": [how, c]}, how
+    return None
+
+
+def _near_cuts(script, v, plans):
+    """The near cuts of a film: its first two scenes, then its blows (the greatest first), then the faces; about one scene in three, never two of a kind in a row, never the last scene (it lives on: _live_end)."""
+    faces = ((script or {}).get("painted") or {}).get("faces") or {}
+    if not any(faces.values()): return plans
+    try: found = _heights(script, v)
+    except Exception: found = {}
+    times = shot_times(script, v); n = min(len(plans), len(times)); most = max(1, int(round(n * NEAR_SHARE))); done = {i: "again" for i, x in enumerate(plans) if isinstance(x, dict) and x.get("replay")}; mine = 0
+    rank = lambda i: (0, i, 0) if i < 2 else (1, *(-float(q) for q in found[i][:2]), i) if i in found and found[i][5] and found[i][4] is not None else (2, i % 3, i)
+    for i in sorted(range(n - 1), key=rank):
+        if mine >= most: break
+        x = plans[i]
+        if not isinstance(x, dict) or i in done: continue
+        start = times[i][0] - float(x.get("lead") or 0); secs = times[i][1] - float(x.get("early") or 0) - start; h = found.get(i)
+        got = _near_cut(x, secs, faces, h[4] - start if h and h[5] and h[4] is not None else None)
+        if got and all(done.get(j) != got[1] and (i < 2 and j < 2 or j not in done) for j in (i - 1, i + 1)): plans[i], done[i] = got; mine += 1
+    return plans
+
+
 def as_cut(script, v=None):
-    """The plans as they are cut. Where a view still stands after its deed (paintalive._retime, "stands"): the two greatest heights with a blow see its end once more, from just before the blow and nearer
+    """The plans as they are cut: what stands after its deed (_stood), and the near cuts (_near_cuts)."""
+    return _near_cuts(script, v, _stood(script, v))
+
+
+def _stood(script, v=None):
+    """Where a view still stands after its deed (paintalive._retime, "stands"): the two greatest heights with a blow see its end once more, from just before the blow and nearer
     ("replay"); in every other view the camera goes on to the face that reacts."""
     plans = list(((script or {}).get("painted") or {}).get("plans") or [])
     standing = [i for i, x in enumerate(plans) if isinstance(x, dict) and x.get("stands")]
@@ -1790,11 +1856,72 @@ def segments(script, v=None):
                 continue
             out.append({"shot": i, "seg": j, "view": j, "from": a + offs[j], "to": a + offs[j + 1], "frames": offs[j + 1] - offs[j],
                         "shot_from": a, "fps": fps, "start_s": round((a + offs[j]) / fps, 3), "plan": plan if isinstance(plan, dict) else {}})
-    return _sub_ask(_held_for(out, breaths(script, v), fps), script)
+    return _sub_ask(_live_end(_held_for(out, breaths(script, v), fps), script), script)
 
 
-SUB_ASK_S = 3.5                         # the seconds the one small ask stands over a long film's last picture
-SUB_BOX = (0.27, 0.80, 0.73, 0.875)      # where, as parts of the picture: low in the middle, the corners left to the end screen
+SUB_ASK_S = 5.0                         # the seconds the one small ask stands over the last picture, after the last word alone
+SUB_BOX = (0.36, 0.80, 0.80, 0.875)      # where, as parts of the picture: low, the corners left to the end screen
+SUB_OLD = (3.5, (0.27, 0.80, 0.73, 0.875))      # a film begun before the tail (END_TAIL_S) ends as it was begun
+END_TAIL_S = 6.0            # so long a long film lives on after its last word: its last picture goes on moving, nobody speaks, the music goes. Counted apart: filmlaws.END_AFTER_S stays the law of the STORY
+TAIL_MUSIC_S = 5.0          # the music is gone over so long, at the very end
+TAIL_SWAY_S, TAIL_ROUND_S = 0.8, 4.5      # how far back the last clip drifts, and how long one drift there and back takes (paintlive.Layer._sways)
+TAIL_NEARS = 0.07           # how much nearer the camera comes in the tail where it stood wide; where it stood near it opens by as much
+
+
+def _last_word(v):
+    """The second the last word ends on the voice's clock, or None."""
+    W = [w for w in (_clock_of(v) or {}).get("words") or [] if isinstance(w, dict) and str(w.get("w") or "").strip() and isinstance(w.get("t1"), (int, float))]
+    return max(float(w["t1"]) for w in W) if W else None
+
+
+def lives_on(script, v):
+    """The mark of a film that lives on after its last word (END_TAIL_S), made once, when its pictures are first planned: a film begun before this has no mark and ends as it was begun. Its story, its voice, its looks and its money are counted without the tail (v["seconds"] stays)."""
+    painted = (script or {}).get("painted"); end = _last_word(v)
+    if isinstance(painted, dict) and painted.get("plans") and end is not None and "tail_to" not in painted: painted["tail_to"] = round(end + END_TAIL_S, 3)
+    return tail_to(script)
+
+
+def tail_to(script):
+    """The second the film with its tail ends at, or 0.0: none."""
+    t = ((script or {}).get("painted") or {}).get("tail_to") if isinstance(script, dict) and isinstance((script or {}).get("painted"), dict) else None
+    return float(t) if isinstance(t, (int, float)) and not isinstance(t, bool) else 0.0
+
+
+def whole(script, v):
+    """The voice's record as long as the FILM is, for its sound: the same clock, the seconds with the tail."""
+    to = tail_to(script); return dict(v, seconds=to) if to > float(v.get("seconds") or 0) else v
+
+
+def music_goes(path, script, v):
+    """The finished mix with everything gone over the last TAIL_MUSIC_S, after the last word: only the film with a tail. In place."""
+    to, end = tail_to(script), _last_word(v)
+    if not to or end is None: return False
+    import numpy as np, soundfile as sf
+    x, r = sf.read(path, dtype="float32", always_2d=True); a = max(int(end * r), int((to - TAIL_MUSIC_S) * r))
+    if a >= len(x): return False
+    u = np.linspace(0.0, 1.0, len(x) - a, dtype=np.float32); x[a:] *= (np.cos(np.pi * u) * .5 + .5)[:, None] ** .8; sf.write(path, x, r); return True
+
+
+def _live_end(out, script):
+    """The film's last part with the tail behind it (tail_to): longer by so many pictures. A clip is played out slowly and drifts on (paintlive), the camera goes on; a picture of pieces simply goes on in its own movement."""
+    to = tail_to(script)
+    if not out or not to: return out
+    seg = out[-1]; fps = seg["fps"]; end = int(round(to * fps)); more = end - seg["to"]
+    if more <= 0: return out
+    plan = copy.deepcopy(seg["plan"]); was = (seg["to"] - seg["shot_from"]) / fps; secs = round((end - seg["shot_from"]) / fps, 4); L = (plan.get("layers") or [{}])[0]
+    clip = L.get("film") if isinstance(L, dict) else None; C = plan.get("cam") or {}
+    if isinstance(clip, dict) and clip.get("pic"): clip["sway"] = {"from": round(was, 4), "a": TAIL_SWAY_S, "per": TAIL_ROUND_S}
+    if C.get("keys"):
+        k = list(C["keys"][-1]); z = float(k[3]); k[0] = secs; k[3] = round(z * (1 + TAIL_NEARS) if z < 1 + TAIL_NEARS else max(1.0, z * (1 - TAIL_NEARS)), 4); hold = list(C["keys"][-1]); hold[0] = max(float(hold[0]), round(was, 4)); hold = hold[:5] + ([0] if len(hold) < 5 else []) + ["io"]
+        plan["cam"] = {**C, "keys": [*C["keys"][:-1], *([C["keys"][-1]] if float(C["keys"][-1][0]) < was - 1e-3 else []), hold, k[:5]]}
+    elif clip and not C.get("slide"):
+        at = C.get("at", [.5, .5]); push = C.get("push", [1.03, 1.12]); seen = lambda q: 1 + .45 * (float(q) - 1); mid = lambda z: [round(float(a) + (.5 - float(a)) / z, 4) for a in at]
+        z0, z1 = seen(push[0]), seen(push[-1]); z2 = z1 * (1 + TAIL_NEARS) if z1 < 1 + TAIL_NEARS else max(1.0, z1 * (1 - TAIL_NEARS)); face = _face(plan)
+        to_ = [round(a + (b - a) * GOES_TO, 4) for a, b in zip(mid(z1), face)] if z2 > z1 else mid(z2)
+        plan["cam"] = {"keys": [[0.0, *mid(z0), round(z0, 4), 0], [round(was, 4), *mid(z1), round(z1, 4), 0, "io"], [secs, *to_, round(z2, 4), 0]]}
+    plan["secs"] = secs
+    if isinstance(plan.get("span"), list) and len(plan["span"]) == 2: plan["span"] = [plan["span"][0], round(float(plan["span"][1]) + more / fps, 4)]
+    out[-1] = dict(seg, to=end, frames=end - seg["from"], plan=plan); return out
 
 
 def _sub_ask(out, script):
@@ -1802,7 +1929,7 @@ def _sub_ask(out, script):
     from whatifs import comicwrite as CW
     words = CW.sub_ask_of(((script or {}).get("paper") or {}).get("sub_ask")) if out and S("SMALL_WRITING_ON", bool) else ""
     if not words: return out
-    fps = out[-1]["fps"]; cut = out[-1]["to"] - int(round(SUB_ASK_S * fps)); x0, y0, x1, y1 = SUB_BOX
+    fps = out[-1]["fps"]; secs, box = (SUB_ASK_S, SUB_BOX) if tail_to(script) else SUB_OLD; cut = out[-1]["to"] - int(round(secs * fps)); x0, y0, x1, y1 = box
     for i, seg in enumerate(out):
         if seg["to"] <= cut: continue
         t0 = round(max(0, cut - seg["shot_from"]) / fps - (seg["plan"].get("span") or [0])[0], 3)      # the drawer counts from where a plan's span begins
