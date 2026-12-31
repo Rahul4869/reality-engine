@@ -104,7 +104,7 @@ def great_room(p, more=0, kind=GREAT_KIND, fits=None, held=None):
     from whatifs import comicfilm as CF, governor as G, samplekinds as SK, sellers as SL
     try:
         inr = great_inr(kind); need = inr * (1 + more) if held is None else inr + held
-        return bool(SK._key("google")) and bool(SL.door(kind)[0]) and (fits(need) if fits else CF._fits(p, need, "pictures")) and bool(G.extras_allowed(need, kind="film", ref=p["id"])[0])
+        return bool(SK._key(SK.KINDS[kind]["provider"])) and bool(SL.door(kind)[0]) and (fits(need) if fits else CF._fits(p, need, "pictures")) and bool(G.extras_allowed(need, kind="film", ref=p["id"])[0])
     except Exception as e: log(f"no great moment was bought ({scrub(e)[:100]})", "INFO", p.get("id")); return False
 
 
@@ -139,8 +139,9 @@ def scene_usd():
 
 
 def bought_inr(usd):
-    """The rupees of the scenes bought in place of `usd` dollars of machine."""
-    return max(0.0, usd) / scene_usd() * great_inr(sold(5.0))
+    """The rupees of the scenes bought in place of `usd` dollars of machine: of the next maker in MOVERS, else of the great moments' own."""
+    from whatifs import movers as MV
+    return max(0.0, usd) / scene_usd() * (MV.scene_inr() or great_inr(sold(5.0)))
 
 
 def share_inr(n):
@@ -240,10 +241,10 @@ def extra_great(n):
 
 
 def affordable():
-    """May a painted film be begun? Not while the month's machine money could not make it move: it would end as stills, and everything paid for it would lie there. True where no machine is set up (a rehearsal)."""
+    """May a painted film be begun? Not while the month's machine money could not make it move: it would end as stills, and everything paid for it would lie there. A shut machine holds no film that a bought maker in MOVERS can carry under its stop (movers.carries). True where no machine is set up (a rehearsal)."""
     if not on() or not ready(): return True
-    from whatifs import freemotion as FM
-    try: return FM.stop_usd() - FM.used_usd() >= FILM_LEAST_USD and not _closed()
+    from whatifs import freemotion as FM, movers as MV
+    try: return (MV.MODAL in MV.list_() and FM.stop_usd() - FM.used_usd() >= FILM_LEAST_USD and not _closed()) or MV.carries()
     except Exception as e: log(f"the machine's month could not be read ({type(e).__name__}): no painted film is begun now", "WARN"); return False
 
 
@@ -627,31 +628,32 @@ def dearest(painted, lines, want, up=False, most=0):
 def _sale(j): return hashlib.sha256(str(j.get("buy") or great_words(j["said"])).encode()).hexdigest()[:12]      # the words a scene is sold under
 
 
-def buyable(jobs, sales):
+def buyable(jobs, sales, most=None):
     """K53: the scenes that may be handed to the seller (sales = {scene key: the words it was bought under}): one never bought; one bought once, a second time under other words only and inside great_most()
-    of all that was bought; never a third time. Whether its clip was taken changes nothing."""
-    n, out = sum(map(len, sales.values())), []
+    (most: the number of a maker of MOVERS, whom the film's stop holds) of all that was bought; never a third time. Whether its clip was taken changes nothing."""
+    n, out = sum(map(len, sales.values())), []; most = great_most() if most is None else most
     for j in jobs:
         was = sales.get(j["key"]) or []
-        if was and (len(was) > 1 or _sale(j) in was or n >= great_most()): continue
+        if was and (len(was) > 1 or _sale(j) in was or n >= most): continue
         out.append(j); n += 1
     return out
 
 
-def great(p, jobs, wd, fits=None, kept=None, sales=None, note=None):
+def great(p, jobs, wd, fits=None, kept=None, sales=None, note=None, most=None, bear=0, go=None):
     """The film's greatest moments bought, dearest first and GREAT_ATONCE side by side (a clip takes about a minute): {key: its clip}. Whatever is refused, lost or has no room is simply not here; a lost
     answer that may be billed ends it for this film. The room is asked anew before each lot, for all of the lot together; kept = told after each clip what is bought so far. sales = the film's record of
-    what was handed to the seller (buyable), written by note() before the seller is asked, so that a killed job forgets nothing; a call that booked nothing is taken off again."""
+    what was handed to the seller (buyable), written by note() before the seller is asked, so that a killed job forgets nothing; a call that booked nothing is taken off again. For a maker of MOVERS (movers.make): most = buyable's number, bear = so many lost answers do not end it yet, go = is there still time for a lot."""
     from concurrent.futures import ThreadPoolExecutor, as_completed
     from whatifs import sellers as SL
     out = {}; price = lambda lot: sum(great_inr(x["kind"]) for x in lot if x.get("kind"))
-    sales = {} if sales is None else sales; jobs = buyable(jobs, sales); note = note or (lambda: None)
+    sales = {} if sales is None else sales; jobs = buyable(jobs, sales, most); note = note or (lambda: None); gone_ = 0
     def one(j):
-        path = os.path.join(wd, "fields", f"great_{j['key']}.mp4")
+        path = os.path.join(wd, "fields", j.get("file") or f"great_{j['key']}.mp4")
         try: SL.buy(j.get("kind") or GREAT_KIND, j.get("buy") or great_words(j["said"]), p["id"], path, start=j["first"]); return (path if os.path.isfile(path) else None), False
         except Exception as e:
             log(f"a great moment of {p['id']} was not made ({type(e).__name__}: {scrub(e)[:120]})", "WARN", p["id"]); return None, SL.booked_inr() is not None
     for a in range(0, len(jobs), GREAT_ATONCE):
+        if go and not go(): log(f"no time is left in this visit to buy more moving scenes of {p['id']}: the rest is asked for at the next one", "INFO", p["id"]); break
         lot = []
         for j in jobs[a:a + GREAT_ATONCE]:
             if not (great_room(p, 0, j["kind"], fits, price(lot)) if j.get("kind") else great_room(p, len(lot))): break
@@ -662,7 +664,7 @@ def great(p, jobs, wd, fits=None, kept=None, sales=None, note=None):
         with ThreadPoolExecutor(len(lot)) as pool:
             asked = {pool.submit(one, j): j["key"] for j in lot}
             for done in as_completed(asked):      # each is kept as it comes home: a job killed while its neighbour is made never pays it again
-                path, gone = done.result(); lost = lost or gone
+                path, gone = done.result(); gone_ += bool(gone); lost = gone_ > bear
                 if gone and not path: p.setdefault("great_lost", []).append(asked[done])
                 elif not path: unsold.append(asked[done])
                 if not path: continue
@@ -672,7 +674,7 @@ def great(p, jobs, wd, fits=None, kept=None, sales=None, note=None):
             sales[key].pop()
             if not sales[key]: sales.pop(key)
         if unsold: note()
-        if len(lot) < GREAT_ATONCE or lost: break
+        if len(lot) < GREAT_ATONCE or lost or (bear and len(unsold) == len(lot)): break      # a maker of MOVERS that takes nothing of a whole lot is not asked on
     return out
 
 
@@ -1556,19 +1558,29 @@ def _open_again(p, painted, known):
     p.pop("still"); p.pop("still_by", None); p.pop("still_sign", None); CF._keep(p); log(f"comic film {p['id']}: {s:.0%} of its views move now: it is no longer locked as one that stands still", "INFO", p["id"])
 
 
-def shut_line(why):
-    """His one line about the shut film machine: the ended month's money opens by itself, a key only by his hand."""
+def shut_line(why, stand=False):
+    """His one line about the shut film machine: the ended month's money opens by itself, a key only by his hand. stand = a bought maker of MOVERS carries the films meanwhile."""
+    if stand: return "Modal, the machine that makes your films' pictures move, has no key that works. Another maker moves them until then, inside each film's own money. When you have a minute: make a new token on modal.com and save it on GitHub as the secrets MODAL_TOKEN_ID and MODAL_TOKEN_SECRET."
     if why == "credit": return "Modal's free money for this month is used up, so the machine that makes your films' pictures move is shut: no painted film is begun until the 1st. Nothing for you to do."
     return "Modal, the machine that makes your films' pictures move, has no key that works: make a new token on modal.com and save it on GitHub as the secrets MODAL_TOKEN_ID and MODAL_TOKEN_SECRET. No painted film is begun until it works."
 
 def _shut(p, known):
-    """"key", "refused" or "credit" = the film machine takes nothing from us (no key here, or its last answer for this film); "" = it works, or only its client did not install this time."""
-    from whatifs import freemotion as FM
+    """"key", "refused" or "credit" = the film machine takes nothing from us (no key here, or its last answer for this film); "" = it works, or only its client did not install this time, or a bought maker of
+    MOVERS stands behind it for this film: then nothing waits for the machine, and its key is told by comicfilm._shut_card."""
+    from whatifs import freemotion as FM, movers as MV
+    if MV.paid(p): return ""
     if known.get("why") == "the machine's key or its client is missing": return "" if all(os.environ.get(k) for k in FM.KEYS) else "key"
     try:
         last = [r for r in FM._rows() if str(r.get("ep")) == str(p.get("id"))]
         return str(last[-1]["why"]) if last and str(last[-1].get("why")) in ("refused", "credit") and not int(float(last[-1].get("used") or 0)) else ""
     except Exception as e: log(f"the film machine's record was not read ({type(e).__name__})", "WARN", p.get("id")); return ""
+
+
+def _reach(p):
+    """Can a maker of moving scenes be asked from here: the film machine, or a bought one of MOVERS?"""
+    from whatifs import freemotion as FM, movers as MV
+    return bool((ready() and FM._py()) or (not FAKE and MV.paid(p)))
+
 
 def told_again(p, script, v, wd):
     """A scene told again (flowplan.again) gets a clip of its own before the film is drawn again: without one its old clip plays and nobody sees the mend. Each new telling is ordered once."""
@@ -1606,7 +1618,7 @@ def _again_standing(p, script, wd, take, ask, known):
     if p.get("alive_again") or share(script["painted"]["plans"], known) >= 1.0: return known
     from whatifs import flowplan as FP
     if any(FP.flows(x) for _i, _j, x in views(script["painted"]["plans"])): return known      # its refused scenes went twice in this visit already; the next one comes in two hours
-    if take is None and not (ready() and FM._py()): return known
+    if take is None and not _reach(p): return known
     if SH.time_left_min() is not None and SH.time_left_min() < MINUTES: log(f"comic film {p['id']}: no time for a second try at its standing pictures", "WARN", p["id"]); return known
     try:
         CF._pays(p, "the second try at its standing pictures", looks_inr(1, isinstance(script["painted"].get("flow"), dict)), "pictures")
@@ -1619,7 +1631,7 @@ def _again_standing(p, script, wd, take, ask, known):
 
 def step(p, script, v, wd, take=None, ask=None):
     """Once a film, before its first segment is drawn: its paintings come alive. After that the clips it has are laid into its plans again (a mended shot has a new plan). True = the plans were changed."""
-    from whatifs import comicfilm as CF, freemotion as FM, paintfilm as PF, setfilm as SF
+    from whatifs import comicfilm as CF, freemotion as FM, movers as MV, paintfilm as PF, setfilm as SF
     painted = (script or {}).get("painted")
     if not isinstance(painted, dict) or not painted.get("plans"): return False
     known = painted.get("alive")
@@ -1629,7 +1641,7 @@ def step(p, script, v, wd, take=None, ask=None):
             except ValueError: known = {"why": "its job was killed on the way"}
             except Exception as e: raise CF.Waits(f"what its killed job brought home could not be read ({type(e).__name__}): nothing is decided on it, the next run reads it")
         elif not on() or (take is None and FAKE): return False
-        elif take is None and not (all(os.environ.get(k) for k in FM.KEYS) and FM._py()): known = {"why": "the machine's key or its client is missing"}
+        elif take is None and not (all(os.environ.get(k) for k in FM.KEYS) and FM._py()) and not MV.paid(p): known = {"why": "the machine's key or its client is missing"}
         elif any(k.startswith("pscene") for k in SF._rows(p)): known = {"why": "its pictures were being drawn already"}
         else:
             SF._clock(MINUTES); had = None
@@ -1653,7 +1665,7 @@ def step(p, script, v, wd, take=None, ask=None):
             known = _again_standing(p, script, wd, take, ask, known)      # K37: the same views once more the same day; then K46 counts its days and asks for another view
             _enough(p, painted, known, script.get("lines") or [], lambda k: _other_view(p, script, wd, take, ask, k))
         painted["alive"] = known
-    elif not p.get("alive_mended") and not _braked(p) and (take is not None or (on() and ready() and FM._py())) and share(painted["plans"], known) < float(known.get("share") or 0) - 1e-9:
+    elif not p.get("alive_mended") and not _braked(p) and (take is not None or (on() and _reach(p))) and share(painted["plans"], known) < float(known.get("share") or 0) - 1e-9:
         _bring(p, wd, known)      # before the one mend is marked: a passing outage leaves it for the next run
         try:      # a mend drew a shot anew and its old clip is not of that picture: once a film such shots get clips of their own
             SF._clock(MINUTES); PF.fetch_fields(script, wd, p); p["alive_mended"] = True; CF._keep(p)
