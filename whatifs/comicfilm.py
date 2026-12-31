@@ -261,7 +261,10 @@ def _open(step):
 def _ready():
     """The papers written ahead that wait for their film, the best first (nextpaper.order, 1 Jan 2027); one a running film or the desk put first goes first."""
     from whatifs import nextpaper as NP
-    return NP.order(papers(), [(r, _js(r)) for r in ST.rows(IDEA)])
+    line = NP.order(papers(), [(r, _js(r)) for r in ST.rows(IDEA)])
+    try: from whatifs import monday as MON
+    except ImportError: return line      # it comes by a branch of its own: until then this order stands
+    return MON.order(line)
 
 def _hit_next():
     """A hit's next part whose paper stands goes before the other films of the line (Job 98): nothing of theirs is lost, they are next."""
