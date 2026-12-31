@@ -65,6 +65,12 @@ def test_the_cut_ends_a_line_where_an_act_ends():
     said = "She counted every spoon on the table and nobody laughed."; assert len(LC.cut(said)) < len(LC.cut(said, {4})) and LC.cut(said, {4})[0]["say"] == "She counted every spoon"
 
 
+@pytest.mark.parametrize("said, never", [("The whole street came out to see what the kettle was used to say about men.", "used / to"), ("He would sell the kettle that very morning for a whole pound to anybody who wants it.", "anybody / who"),
+                                         ("It had taken six men and a ladder to get it down again.", "men / and"), ("He put his coat around my sister and me before the kettle sang again.", "sister / and")])
+def test_no_line_ends_where_the_voice_would_stumble(said, never):
+    got = " / ".join(l["say"] for l in LC.cut(said)); assert never not in got and got.replace(" / ", " ") == said
+
+
 # ------------------------------------------------------------------ the one call
 def test_the_whole_film_is_asked_once_with_numbers_and_no_word_is_sent_back(tmp_path):
     ask = Ask(); book = CW.Book("LC1", str(tmp_path / "LC1")); lines, chapters = TL.paper(TOLD, SPINE, purse(), ask, book)
@@ -88,10 +94,14 @@ def test_who_speaks_how_and_every_mark_lands_on_its_line():
     assert g(1)["plant"] == "kettle" and g(1)["opening"] == "impossible" and g(2)["shown"] == "11" and g(3)["find"]["what"] == "hat" and g(4)["fact"] and g(4)["source"] == "a book"
 
 
+def L_seen(d, n): return [p for p in d["pictures"] if p["n"] <= n][-1:]
+
+
 def test_a_deed_that_lands_inside_a_line_is_cut_free_and_the_silence_stands_before_it():
     L = LC.cut(TOLD); n = at(L, "And when he looked up"); d = answer(L, lands=[{"n": n, "from": "she was", "hold": 0.7}, {"n": at(L, "Four."), "hold": 0.9}], tone={str(n): "stunned"}, climax=n)
     got = LC.read_look(L)(d); out = got["lines"]; k = next(i for i, l in enumerate(out) if l["say"] == "she was laughing.")
     assert out[k]["strike"] is True and out[k]["climax"] is True and out[k - 1]["say"] == "And when he looked up again" and out[k - 1]["hold"] == 0.7 and out[k - 1]["goes_on"] is True and out[k - 1]["tone"] == "stunned" and not out[k]["tone"] and not out[k - 1]["strike"]
+    was = next(l["seen"] for l in L_seen(d, n - 1)); assert out[k - 1]["seen"] == was != out[k]["seen"], "nobody sees the deed before its own silence: what stands before it keeps the picture before"
     f = next(i for i, l in enumerate(out) if l["say"] == "Four."); assert out[f]["strike"] and out[f - 1]["hold"] == 0.9
     assert "".join(l["say"].replace(" ", "") for l in out) == bare(TOLD) and len(out) == len(L) + 1
     late = LC.read_look(L)(answer(L, lands=[{"n": n, "from": "she was"}], chapters=[{"name": "Over the Wall", "line": at(L, "She took")}])); assert late["lines"][late["chapters"][0]["line"]]["say"].startswith("She took"), "a chapter still begins at its own line"
@@ -129,12 +139,13 @@ def test_a_stop_for_money_is_a_stop_and_not_a_reason_for_the_dearer_way(tmp_path
 
 # ------------------------------------------------------------------ what it costs, and that the desk can see it runs
 def test_the_plan_counts_one_call_and_not_three(setting):
-    assert core.DEFAULTS["LINECUT_ON"][0] == "TRUE" and CW.usual("words") == pytest.approx(CW.MORE_INR["look"]) and CW.ROLE["look"] == ("story_writer",)
+    assert CW.usual("words") == pytest.approx(CW.MORE_INR["look"]) and CW.ROLE["look"] == ("story_writer",)
     setting("LINECUT_ON", "FALSE"); assert CW.usual("words") == pytest.approx(CW.STEP_INR["words"])
     setting("LINECUT_ON", "TRUE"); setting("TELLING_ON", "FALSE"); assert CW.usual("words") == pytest.approx(CW.STEP_INR["words"]), "a film that is not told is written act by act as before"
 
 
-def test_the_switch_has_its_row_and_leaves_its_mark(tmp_path, monkeypatch):
+def test_the_switch_ships_off_and_nothing_puts_it_on_by_itself(tmp_path, monkeypatch):
     from whatifs import decided as DEC
+    assert core.DEFAULTS["LINECUT_ON"][0] == "FALSE" and "LINECUT_ON" not in {e["id"] for e in DEC.load()}, "the weekly check sets a listed switch back to TRUE: its row comes with the desk's yes, after a real film"
     seen = []; monkeypatch.setattr(DEC, "mark", lambda i, film="", value=True, now=None: seen.append((i, film)))
     TL.paper(TOLD, SPINE, purse(), Ask(), CW.Book("LC7", str(tmp_path / "LC7"))); assert ("LINECUT_ON", "LC1") in seen
