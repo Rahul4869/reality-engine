@@ -1663,7 +1663,7 @@ def upright(plans, shots, fields, first, last, folder=None, dry=False):
 def draw(plans, folder, wd, out):
     """The upright plans drawn (paintlive) to one silent mp4 at their own 30 a second: frames in wd, joined by ffmpeg."""
     import cv2
-    from whatifs import finish as FIN, paintalive as PA, paintlive as PL
+    from whatifs import finish as FIN, paintalive as PA, paintlive as PL, wordplace as WP
     os.makedirs(wd, exist_ok=True)
     frames = os.path.join(wd, "paint_frames"); os.makedirs(frames, exist_ok=True)
     n = 0
@@ -1693,7 +1693,7 @@ def draw(plans, folder, wd, out):
                         q.pop("green", None); q.pop("magenta", None)
                 if isinstance(q, dict) and isinstance(q.get("mask"), str): q["mask"] = _resolve(q["mask"], folder)
         def lay(Q, k0, said=None):
-            layers = PL.stage(Q, folder)
+            layers = PL.stage(Q, folder); WP.settle(Q, lambda n: PL.draw(Q, layers, n))
             for k in range(count):
                 if said is not None: PF._apply_mouth(layers, voice, said + k / fps_)
                 cv2.imwrite(os.path.join(frames, f"f{n + k:05d}.jpg"), PL.draw(Q, layers, k0 + k), [cv2.IMWRITE_JPEG_QUALITY, 95])

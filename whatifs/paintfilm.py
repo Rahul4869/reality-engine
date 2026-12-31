@@ -1829,7 +1829,7 @@ def _pics_of(plan):
 
 def _drawer_fp():
     h = hashlib.md5()
-    for name in ("paintlive", "paintseat", "paintband", "paintmove", "poses", "paintshot", "paintfilm", "skyfx", "skyfx2", "skyfx3", "skyfx4", "skyfx5", "eyelaws", "truecolour"):      # every module that draws
+    for name in ("paintlive", "paintseat", "paintband", "paintmove", "poses", "paintshot", "paintfilm", "skyfx", "skyfx2", "skyfx3", "skyfx4", "skyfx5", "eyelaws", "truecolour", "wordplace"):      # every module that draws
         try:
             with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), name + ".py"), "rb") as f:
                 h.update(name.encode() + b"\0" + f.read() + b"\0")
@@ -1973,6 +1973,8 @@ def _draw_raw(seg, dest, wd, voice=None, cube=""):
     plan["fps"] = int(seg.get("fps") or plan.get("fps") or 30)
     PS.check(plan)
     layers = PL.stage({**plan, "w": int(plan.get("w") or 1920), "h": int(plan.get("h") or 1080)}, wd)      # the same stage a single picture is drawn on: staged at the plain size, every being in poses stood too high and too small wherever the camera came near (29 Dec 2026)
+    from whatifs import wordplace as WP
+    WP.settle(plan, lambda n: PL.draw(plan, layers, n))      # a loud word finds the empty place of these pictures
     part = str(dest) + ".part.mp4"
     base = int(seg.get("from", 0)) - int(seg.get("shot_from", 0))
     fps = int(seg.get("fps") or plan["fps"]); code = CG.code_words(fps)

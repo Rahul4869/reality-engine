@@ -3600,7 +3600,7 @@ def _power_letters(shot, sheets_list=None, faces=()):
     times = [float(t) for t, _x, _y in _track_data(_carry_data(flying[0])) if t is not None]
     t0 = min(times) if times else 0.0
     t1 = (max(times) if times else float(shot.get("secs") or 3)) + .8
-    return [{"text": word.upper(), "quad": loud_quad(faces), "t0": round(t0, 3), "t1": round(t1, 3), **({"hit": round(max(times), 3)} if times else {}),
+    return [{"text": word.upper(), "quad": loud_quad(faces), "free": True, "faces": [[float(v) for v in f[:2]] for f in faces or ()], "t0": round(t0, 3), "t1": round(t1, 3), **({"hit": round(max(times), 3)} if times else {}),
              "ink": _power_ink(look.get("colour")), "colour": look.get("colour"), "what": look.get("what"), "sheet": look.get("sheet"), "by": "code"}]
 
 
@@ -3620,16 +3620,15 @@ def loud_words(out, script, v):
         if not found: return out
         blows = PF.strikes(script, v); film_look = film_power_look((painted.get("sheets") or ()), script.get("paper"), script) or {}
         for a, _climax, (word, end) in EY.loudest(found):
-            b = max([end] + [t for t in blows if a <= t <= end + LOUD_NEAR_S]) + EY.LOUD_AFTER_S; where = None
+            b = max([end] + [t for t in blows if a <= t <= end + LOUD_NEAR_S]) + EY.LOUD_AFTER_S; ink = None
             for i, seg in enumerate(out):
                 if seg["to"] <= a * fps or seg["from"] >= b * fps: continue
                 shot = shots[seg["shot"]] if seg["shot"] < len(shots) and isinstance(shots[seg["shot"]], dict) else {}
-                if where is None:
-                    view = ((shot.get("cuts") or [])[seg["view"]:] or [shot])[0]; at = [(painted.get("fields") or {}).get(str(l.get("place"))) or {} for l in view.get("layers") or [] if isinstance(l, dict) and l.get("place")]
-                    where = loud_quad([q for f in at for q in (f.get("faces") or [f.get("face"), f.get("face2")]) if isinstance(q, (list, tuple)) and len(q) >= 2])
-                    ink = _power_ink(((shot.get("flow") or {}).get("power_look") or film_look).get("colour"))
+                view = ((shot.get("cuts") or [])[seg["view"]:] or [shot])[0]; at = [(painted.get("fields") or {}).get(str(l.get("place"))) or {} for l in view.get("layers") or [] if isinstance(l, dict) and l.get("place")]
+                near = [[float(v) for v in q[:2]] for f in at for q in (f.get("faces") or [f.get("face"), f.get("face2")]) if isinstance(q, (list, tuple)) and len(q) >= 2]      # each view has faces of its own; the drawer finds the empty place (wordplace.settle)
+                if ink is None: ink = _power_ink(((shot.get("flow") or {}).get("power_look") or film_look).get("colour"))
                 off = seg["shot_from"] / fps + (seg["plan"].get("span") or [0])[0]      # the drawer counts from where a plan's span begins
-                out[i] = seg = dict(seg, plan=dict(seg["plan"], letters=list(seg["plan"].get("letters") or []) + [{"text": word, "quad": where, "t0": round(a - off, 3), "t1": round(b - off, 3), "ink": ink, "by": "code"}]))
+                out[i] = seg = dict(seg, plan=dict(seg["plan"], letters=list(seg["plan"].get("letters") or []) + [{"text": word, "quad": loud_quad(near), "free": True, "faces": near, "t0": round(a - off, 3), "t1": round(b - off, 3), "ink": ink, "by": "code"}]))
     except Exception as e: log(f"the hero's order was not written on the picture ({type(e).__name__}: {scrub(e)[:100]})", "WARN")
     return out
 
