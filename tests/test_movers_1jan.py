@@ -32,6 +32,7 @@ class Two(Moved):
 @pytest.fixture
 def film(moving, monkeypatch, setting):      # noqa: F811
     """make(scenes, MOVERS, ...) -> (paper, script, folder, desk)."""
+    monkeypatch.setattr(__import__("subprocess"), "run", lambda *a, **k: types.SimpleNamespace(returncode=1, stdout=b"", stderr=b"")); monkeypatch.setattr(PA, "_smooth", lambda path: False)      # a fake clip is not packed: it is copied
     setting("USD_INR", "117"); monkeypatch.setattr(PA, "GREAT_ATONCE", 3); monkeypatch.setattr(SK, "_key", lambda pr: "k"); monkeypatch.setattr(SL, "door", lambda k: (True, "")); monkeypatch.setattr(G, "extras_allowed", lambda *a, **k: (True, ""))
     def make(n=20, movers=f"modal,{NEXT}", **k):
         setting("MOVERS", movers); p, s, wd = moving([shot(i) for i in range(1, n + 1)]); desk = Two(wd, s["painted"], **k)
@@ -42,6 +43,12 @@ def film(moving, monkeypatch, setting):      # noqa: F811
             return real(rows, ep, ask, right)
         monkeypatch.setattr(PA, "look", look); return p, s, wd, desk
     return make
+
+
+def money(scenes):
+    """The rupees under which exactly so many scenes are bought: beside them the film keeps its Short's paintings, the look at the clips and its last looks."""
+    from whatifs import eyemend as EYE, flowplan as FP
+    return scenes * PA.great_inr(NEXT) + FP.short_inr() + EYE.aside_inr({"id": "LOOKT", "flags": {}}) + PA.looks_inr(1, True) + PA._last_looks_inr(None) + 1.0
 
 
 def go(p, s, wd, desk, room=9.0, had=None): return PA.order(p, s, wd, desk.take, desk.ask, room=room, had=had)
@@ -61,8 +68,148 @@ def machine_alone(film, monkeypatch, setting, tmp_path):
     return [hashlib.sha256(x.encode()).hexdigest()[:16] for x in said]
 
 
-BEFORE = None      # the same four films on the code before MOVERS (commit cb7ac8ed), 1 Jan 2027
+BEFORE = ['07454ca42bfbb111', '259fd3f527ae2fd8', '700e168b44cc1342', 'bea1c8861a9e2497']      # the same four films on the code before MOVERS (5ccee540, 1 Jan 2027; that day every letter of it was compared too)
 
 
 def test_named_alone_the_machine_is_sent_the_same_orders_and_the_same_is_bought(film, monkeypatch, setting, tmp_path):
     assert machine_alone(film, monkeypatch, setting, tmp_path) == BEFORE
+
+
+def test_how_orders_are_signed_does_not_hang_on_the_list(setting):
+    was = LF.sign(); setting("MOVERS", f"own,{NEXT},modal"); assert LF.sign() == was      # (12) another mark would open again what was refused and lift every brake
+
+
+# ------------------------------------------------------------------ (1) to (5): the machine says no
+def test_twelve_refused_scenes_and_all_behind_them_go_to_the_next_maker_in_the_same_visit(film):
+    p, s, wd, desk = film(20, no=lambda n, go: True); known = go(p, s, wd, desk)
+    assert [len(x) for x in desk.lots] == [12, 12] and p["alive_brake"]["no"] == 12                  # the machine's own brake fell, as before
+    assert BY(known) == [NEXT] * 20 and len(desk.sold) == 20 and desk.lowest >= 0 and p["alive_lots"] == {NEXT: LF.sign()} and not p.get("alive_brakes")
+    assert PA.share(s["painted"]["plans"], known) == 1.0 and known["judged"] == 20
+    assert p["beside_inr"] == pytest.approx(20 * PA.great_inr(NEXT)) and all(len(v) == 1 for v in p["great_sold"].values())
+
+
+@pytest.mark.parametrize("answer", [{}, None])      # no credit, a refused key, a crash, no net: freemotion.takes answers all of them so
+def test_a_machine_that_brings_nothing_does_not_end_the_film(film, answer):
+    p, s, wd, desk = film(20); asked = []; known = PA.order(p, s, wd, lambda *a, **k: asked.append(1) or answer, desk.ask, room=9.0)
+    assert len(asked) == 1 and BY(known) == [NEXT] * 20 and "lot" not in known and "alive_brake" not in p
+
+
+def test_without_a_key_for_the_machine_it_is_never_asked(film, monkeypatch):
+    monkeypatch.setattr(FM, "takes", lambda *a, **k: pytest.fail("it has no key")); monkeypatch.setattr(PA, "ready", lambda: False)
+    p, s, wd, desk = film(8); assert BY(PA.order(p, s, wd, None, desk.ask, room=9.0)) == [NEXT] * 8 and PA._other_view(p, s, wd, None, desk.ask, {"views": {}}) == {}
+
+
+def test_what_the_months_machine_has_no_room_for_reaches_the_next_maker(film):
+    p, s, wd, desk = film(20); known = go(p, s, wd, desk, 1.3); made = [n for lot in desk.numbers for n in lot]
+    assert 0 < len(made) < 12 and sorted(made + [n for n, _k, _t in desk.sold]) == list(range(1, 21)) and BY(known) == [NEXT] * (20 - len(made)) + ["modal"] * len(made)
+    p, s, wd, desk = film(20); known = go(p, s, wd, desk, 0.0); assert not desk.lots and BY(known) == [NEXT] * 20      # an empty month
+
+
+def test_the_film_goes_on_in_that_same_visit_and_waits_for_nothing(film, monkeypatch):
+    p, s, wd, desk = film(20, no=lambda n, go: True); assert visits(monkeypatch, p, s, wd, desk.take, desk.ask) == ([0], []) and not p.get("still") and "alive_held" not in p
+
+
+# ------------------------------------------------------------------ the money, the words, the order of buying
+def test_nothing_is_bought_over_the_films_own_stop(film):
+    p, s, wd, desk = film(20, brings=lambda n, go: False, left=3.0); known = go(p, s, wd, desk); assert not desk.sold and not known["views"] and desk.left == 3.0      # (9) one scene costs 5.85
+    p, s, wd, desk = film(20, brings=lambda n, go: False, left=money(5)); known = go(p, s, wd, desk); assert len(desk.sold) == 5 and desk.lowest >= money(0) - 1 and len(known["views"]) == len(desk.sold)      # the rest stays open
+
+
+def test_what_a_viewer_would_miss_most_is_bought_first(film):
+    p, s, wd, desk = film(30, brings=lambda n, go: False, left=money(12)); s["painted"]["shots"][19]["flow"]["power"] = "great"; scene = [r[3][0] + 1 for r in PA.wanted(s["painted"])]; go(p, s, wd, desk); got = [scene[n - 1] for n, _k, _t in desk.sold]
+    assert len(got) == 12 and sorted(got[:11]) == list(range(1, 12)) and got[11] == 20, got      # the first minute, then the great deed
+
+
+def test_the_next_maker_gets_the_very_words_and_no_scene_is_sold_twice_alike_or_a_third_time(film):
+    p, s, wd, desk = film(20, brings=lambda n, go: False, bad=lambda n, kind: n in (3, 4)); asked = []; take = desk.take
+    desk.take = lambda what, jobs, ep, film=None: asked.extend(jobs) or take(what, jobs, ep, film=film); go(p, s, wd, desk)
+    first = {}; [first.setdefault(n, t) for n, _k, t in desk.sold]; told = {desk.of[j["key"]]: j["words"] for j in asked}; assert told and all(first[n] == t for n, t in told.items())
+    twice = {n: [t for m, _k, t in desk.sold if m == n] for n in first}; assert {n: len(t) for n, t in twice.items() if len(t) > 1} == {3: 2, 4: 2} and all(len(set(t)) == len(t) for t in twice.values())
+    n = len(desk.sold); known = {"views": {}}; go(p, s, wd, desk, had=known); assert not {m for m, _k, _t in desk.sold[n:]} & {3, 4}
+
+
+def test_a_maker_whose_own_first_twelve_fail_is_stopped_and_the_next_one_goes_on(film):
+    p, s, wd, desk = film(20, f"modal,{NEXT},{THIRD}", no=lambda n, go: True, bad=lambda n, kind: kind == NEXT); known = go(p, s, wd, desk)
+    assert [k for _n, k, _t in desk.sold[:12]] == [NEXT] * 12 and {k for _n, k, _t in desk.sold[12:]} == {THIRD} and BY(known) == [THIRD] * 20
+    assert p["alive_brakes"][NEXT]["no"] == 12 and THIRD not in p["alive_brakes"] and PA._stopped(p) == ""
+    p, s, wd, desk = film(20, no=lambda n, go: True, bad=lambda n, kind: True); known = go(p, s, wd, desk)
+    assert len(desk.sold) == 24 and not known["views"] and PA._stopped(p).startswith("12 of its first 12")      # each of its twelve in two ways; nobody is left, so the film is held as before
+
+
+def test_a_seller_that_takes_nothing_is_not_asked_on_and_a_lost_answer_is_not_paid_again(film):
+    p, s, wd, desk = film(20, brings=lambda n, go: False, fail="refused (422)"); go(p, s, wd, desk); assert len(desk.sold) == 3 and not p["great_sold"] and "alive_lots" not in p
+    p, s, wd, desk = film(20, brings=lambda n, go: False, fail="lost"); go(p, s, wd, desk); lost = set(p["great_lost"]); assert len(desk.sold) == 6 == len(lost); n = len(desk.sold); go(p, s, wd, desk); assert not {desk.sold[k][0] for k in range(n, len(desk.sold))} & {desk.of[k] for k in lost}
+
+
+def test_a_maker_that_is_gone_is_passed_over(film, setting):
+    setting("CLIP_GONE", json.dumps({NEXT: "2027-02-01"})); p, s, wd, desk = film(8, f"modal,{NEXT},{THIRD}", brings=lambda n, go: False); assert BY(go(p, s, wd, desk)) == [THIRD] * 8
+    p, s, wd, desk = film(8, brings=lambda n, go: False); assert not go(p, s, wd, desk)["views"] and not desk.sold      # nobody else is named
+
+
+def test_a_word_that_names_no_maker_is_passed_over_and_said_once(setting, capsys):
+    from whatifs import movers as MV
+    MV._said.clear(); setting("MOVERS", f"modal, runway_9, voice_google,{NEXT},modal"); assert MV.list_() == ["modal", NEXT] == MV.list_() and capsys.readouterr().out.count("runway_9") == 1
+    setting("MOVERS", ""); assert MV.list_() == ["modal"]; setting("MOVERS", "nobody"); assert MV.list_() == ["modal"]
+
+
+def test_a_film_whose_job_was_killed_while_the_next_maker_worked_pays_nothing_again(film, monkeypatch):
+    p, s, wd, desk = film(20, brings=lambda n, go: False); kept = []; from whatifs import setfilm as SF
+    monkeypatch.setattr(SF, "_store", lambda p_, what, wd_, names, note=None: kept.append(json.dumps(note))); buy = desk.buy
+    def killed(*a, **k):
+        if len(desk.sold) >= 15: raise KeyboardInterrupt
+        return buy(*a, **k)
+    monkeypatch.setattr(SL, "buy", killed); monkeypatch.setattr(PA, "GREAT_ATONCE", 1)
+    with pytest.raises(KeyboardInterrupt): go(p, s, wd, desk)
+    had = json.loads(kept[-1])["alive"]; assert len(had["views"]) == 12 and len(had["bought"]) == 3 and [c["by"] for c in had["views"].values()] == [NEXT] * 12
+    monkeypatch.setattr(SL, "buy", buy); sent = []; n = len(desk.sold); known = PA.order(p, s, wd, lambda *a, **k: sent.append(1) or {}, desk.ask, room=9.0, had=had)      # (11)
+    later = [m for m, _k, _t in desk.sold[n:]]; assert not set(later) & {m for m, _k, _t in desk.sold[:n]} and len(known["views"]) == 20 and sorted(map(len, p["great_sold"].values())) == [1] * 19 + [2]      # only the one that was on its way when the job died is asked for once more, in other words (K53)
+
+
+# ------------------------------------------------------------------ (7), (8): our own movement
+@pytest.fixture
+def ours(monkeypatch):
+    """whatifs/ownmove.py as it will stand: it can the scenes in `can`, and says what it was handed."""
+    import whatifs
+    m = types.ModuleType("whatifs.ownmove"); m.can_, m.got = set(), []
+    m.can = lambda j: "sway" if m.of.get(j["key"]) in m.can_ else None
+    def make(jobs, p, wd):
+        out = {}
+        for j in jobs: out[j["key"]] = [os.path.join(wd, "fields", f"own_{j['key']}.mp4")]; open(out[j["key"]][0], "wb").write(b"clip"); m.got.append(m.of[j["key"]]); m.desk.now.append(j["key"]); m.desk.goes.setdefault(j["key"], 0)
+        return out
+    m.make = make; monkeypatch.setitem(sys.modules, "whatifs.ownmove", m); monkeypatch.setattr(whatifs, "ownmove", m, raising=False); return m
+
+
+def test_our_own_movement_gets_only_what_it_can_and_a_film_short_of_acting_scenes_waits_unlocked(film, ours, monkeypatch):
+    monkeypatch.setattr(CF, "_away", lambda *a, **k: None); monkeypatch.setattr(FM, "_rows", lambda: [{"ep": "LOOKT", "why": "credit", "used": 0}])
+    p, s, wd, desk = film(20, "modal,own", brings=lambda n, go: False); ours.of, ours.desk, ours.can_ = desk.of, desk, set(range(1, 13))
+    at, said = visits(monkeypatch, p, s, wd, desk.take, desk.ask, 10, ends=False)
+    assert sorted(ours.got) == list(range(1, 13)) and all("40% of its views do not move" in x for x in said)      # 60 of 100 move: asked once each, never a body scene
+    assert len(at) == 10 and not p.get("still") and not p.get("alive_asks") and not desk.sold      # ten visits, the machine shut: no real ask, no lock, nothing bought
+
+
+def test_our_own_movement_goes_first_then_the_machine_then_the_next_maker(film, ours):
+    p, s, wd, desk = film(20, f"modal,own,{NEXT}", brings=lambda n, go: n < 15); ours.of, ours.desk, ours.can_ = desk.of, desk, {1, 2, 3}
+    known = go(p, s, wd, desk); assert BY(known) == sorted(["own"] * 3 + ["modal"] * 11 + [NEXT] * 6) and not {1, 2, 3} & {n for lot in desk.numbers for n in lot} and sorted(n for n, _k, _t in desk.sold) == list(range(15, 21))
+
+
+def test_where_our_own_movement_does_not_stand_the_word_changes_nothing(film):
+    if __import__("importlib").util.find_spec("whatifs.ownmove"): pytest.skip("it stands now")
+    p, s, wd, desk = film(20, "modal,own", no=lambda n, go: go == 1 and n == 2); known = go(p, s, wd, desk); assert BY(known) == ["modal"] * 20 and [len(x) for x in desk.lots] == [12, 8, 1]
+
+
+# ------------------------------------------------------------------ the doors, the watch
+def test_a_new_film_begins_on_the_next_maker_only_where_its_scenes_fit_under_a_films_stop(film, monkeypatch):
+    from whatifs import movers as MV
+    film(3); need = MV.inr(NEXT) * MV.scenes_least(); monkeypatch.setattr(PA, "bare_film_inr", lambda *a, **k: 100.0); assert MV.scenes_least() >= 90      # what lets a film go public, not forty
+    for stop, yes in ((100.0 + need, True), (99.0 + need, False)): monkeypatch.setattr(PA, "film_stop", lambda *a, **k: stop); assert MV.carries() is yes
+    monkeypatch.setattr(PA, "film_stop", lambda *a, **k: 1e6); monkeypatch.setattr(PA, "ready", lambda: True); monkeypatch.setattr(PA, "_closed", lambda *a, **k: True)
+    assert PA.affordable() is True; film(3, "modal"); assert PA.affordable() is False      # shut and named alone: no film begins, as before
+    monkeypatch.setattr(SL, "door", lambda k: (False, "shut")); film(3); assert MV.carries() is False
+
+
+def test_the_next_makers_are_looked_up_each_week_and_an_ended_one_gives_way(setting, monkeypatch):
+    from whatifs import filmmodels as FMD, movers as MV, notify as NT, scout as SC
+    setting("MOVERS", f"modal,{NEXT},{THIRD}"); cards = []; monkeypatch.setattr(NT, "send", lambda kind, text, **k: cards.append(text)); asked = []
+    monkeypatch.setattr(SC, "fal_status", lambda ids: asked.extend(ids) or {i: "active" for i in ids}); SC.makers_week()
+    assert {SK.KINDS[NEXT]["model"], SK.KINDS[THIRD]["model"]} <= set(asked) and not set(FMD._makers()) & {NEXT, THIRD}      # watched, and no story film orders from them
+    assert FMD.mover_of("clip_longcat_tall_5s") == NEXT and FMD.mover_ended(NEXT) and MV.list_() == ["modal", THIRD] and "Mischief takes its place" in cards[-1] and not FMD.mover_ended(NEXT)
