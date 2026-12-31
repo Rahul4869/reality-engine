@@ -3744,6 +3744,9 @@ def _film(now, private):
     began = time.monotonic(); p = current() or (begin(now) if room(now) else None); private = private or bool((p or {}).get("desk"))      # a paper of the desk goes up private, whichever job ends it: the desk makes it public
     if not p: return {"ok": False, "skipped": "no idea waits, or the week or the month began its films"}
     p["jobs"] = int(p.get("jobs") or 0) + 1; p.pop("after", None)
+    from whatifs import manage as MG
+    if SF._BY_HAND and MG.paused(): p["hand"] = True      # made by hand while everything is paused: its drawing machines may work, and they wake it as a practice (stagejob._film, _go_on)
+    else: p.pop("hand", None)
     if p.get("pic_since"):      # the hours this film waited for pictures, added up (sellers.PIC_WAIT_MOST_H)
         p["pic_waited_h"] = round(float(p.get("pic_waited_h") or 0) + max(0.0, (now - parse_iso(p.pop("pic_since"))).total_seconds() / 3600.0), 2)
     _keep(p, now)
