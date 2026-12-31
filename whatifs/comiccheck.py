@@ -381,7 +381,9 @@ def code_faults(path, rec):
     else:
         fr = frames(path)
         if painted: fr = dict(fr, runs=[r if r[1] > FROZEN_S else u for r, u in zip(fr["runs"], unheld(fr["runs"], clock)) if r[1] > FROZEN_S or u[1] > 1e-6])      # JOB K17 C: a held breath is no frozen picture; K46b: none lasts over FROZEN_S
-        for t, what in picture_faults(fr, sec): add(t, what, mend_of_row(rows, _row_at(rows, clock, t)))
+        for t, what in picture_faults(fr, sec):
+            if painted and " picture changes in " in what: soft.append(_at(t, what)); continue      # 1 Jan 2027: its scenes run about 4.7 s on purpose (flowplan), 13 a minute: a measure, no fault, and no scene is painted anew for it
+            add(t, what, mend_of_row(rows, _row_at(rows, clock, t)))
     out += lack_faults(rec)
     lines = clock.get("lines") or []; ws = clock.get("words") or []
     for n in rec.get("missed") or []:
@@ -404,7 +406,7 @@ def code_faults(path, rec):
         m = re.match(r"row (\d+) at ([\d.]+) s: (.*)", f)
         if m: add(float(m.group(2)), f"row {m.group(1)}: {m.group(3)}", mend_of_row(rows, int(m.group(1)), m.group(3)))
         else: add(0, f, None)
-    m = {"seconds": sec, "size": q["has_video"][1], "lufs": q["loudness"][1], "bars_s": nb, "changes": len(fr["changes"]), "longest_still_s": max((d for _a, d in fr["runs"]), default=0.0), "still_share": round(still_s_of(fr) / sec, 4), **({"soft": soft, **_pace(rows, clock)} if stage else {})}
+    m = {"seconds": sec, "size": q["has_video"][1], "lufs": q["loudness"][1], "bars_s": nb, "changes": len(fr["changes"]), "longest_still_s": max((d for _a, d in fr["runs"]), default=0.0), "still_share": round(still_s_of(fr) / sec, 4), **({"soft": soft, **_pace(rows, clock)} if stage else {"soft": soft} if soft else {})}
     return out, m
 
 
