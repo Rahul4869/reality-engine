@@ -1394,12 +1394,22 @@ def small_writing(script, ep, long_title, silent, total):
     except Exception as x: log(f"Short {ep}: its small writing was left out ({type(x).__name__}: {scrub(x)[:100]})", "WARN", ep)
     return out
 
-def captions(said, path, small=()):
-    """The spoken words as today's story Shorts carry them (two or three, large, the spoken one lit), between the free column and its mirror, low: just above the apps' own rows, under a face."""
+def captions_on(script):
+    """Job 96: are the spoken words burnt word by word into this Short? A Short of a painted film only while cell SCENE_CAPTIONS_ON (shipped FALSE) says so; every other Short as today."""
+    if not _painted(script): return True
+    try: return bool(S("SCENE_CAPTIONS_ON", bool))
+    except Exception: return False
+
+def caption_file(script, said, path, small=()):
+    """The Short's words file: today's captions, or (Job 96, a painted film with SCENE_CAPTIONS_ON off) only its small writing and its end line. The spoken words still go to YouTube as a caption file (release, row captions)."""
+    return captions(said, path, small=small, spoken=captions_on(script))
+
+def captions(said, path, small=(), spoken=True):
+    """The spoken words as today's story Shorts carry them (two or three, large, the spoken one lit), between the free column and its mirror, low: just above the apps' own rows, under a face. spoken=False: none of them (Job 96)."""
     from whatifs import shortab as AB
     W, H = SIZE; m = AB.measure(H); cap = AB.sizes(H, m)["Cap"]; edge = max(3, cap // 9); room = W - 2 * EDGE; least = AB.least_size(H, m)
     foot = LOW + 40; lit = AB.lit_colour() if S("SHORT_CAPTION_LIT_ON", bool) else ""; ev = []
-    for a, e, words, starts in AB.caption_groups(said, 2, lambda t: AB._width(t, least, W, H, m) / room, times=True):
+    for a, e, words, starts in (AB.caption_groups(said, 2, lambda t: AB._width(t, least, W, H, m) / room, times=True) if spoken else ()):
         s = AB._fit(words, cap, room, W, H, m)
         ev.append(f"Dialogue: 1,{AB._ts(a)},{AB._ts(e)},Cap,,0,0,0,,{AB._fs(s, cap)}{AB.lit_words(words, starts, a, e, lit) if lit else words}")
     ev += [f"Dialogue: 0,{AB._ts(a)},{AB._ts(e)},Small,,0,0,0,,{{\\an{an}\\pos({x},{y})}}{words}" for a, e, words, x, y, an in small]
@@ -1446,9 +1456,48 @@ def hook_overlay(text, path):
     im.save(path)
     return clean, [float(bg[0]), float(bg[1]), float(bg[2]), float(bg[3])]
 
+STAND_TOP, STAND_SIZE, STAND_LEAST, STAND_MOST = 330, 60, 40, 72      # Job 96: the standing question's first row (under the search words at FIND_TOP, above a staged head's eyes at .32 of the height), its size, its least size, its letters at most
+
+def stand_text(p):
+    """Job 96: the words that stand on a piece from its first to its last picture: its little story's question, else its hook; at most STAND_MOST letters, cut at a whole word."""
+    t = " ".join(str(p.get("question") or "").split()) or " ".join(str(p.get("hook") or "").split())
+    if len(t) > STAND_MOST: t = t[:STAND_MOST + 1].rsplit(" ", 1)[0].rstrip(" ,;:-")
+    return t
+
+def stand_overlay(text, path):
+    """Job 96: the standing question as a 1080x1920 transparent PNG: at most two short lines at the top (from STAND_TOP), inside clickrules.UPRIGHT_BAND, clear of the apps'
+    right column (RIGHT) and the edges (EDGE), above where a staged face stands. Returns (its lines, [x0, y0, x1, y1]); no text = an empty picture and no box."""
+    from PIL import Image, ImageDraw
+    from whatifs import clickrules as CK, drawn as DR
+    W, H = SIZE; im = Image.new("RGBA", SIZE, (0, 0, 0, 0)); text = " ".join(str(text or "").split())
+    if not text: im.save(path); return [], [0.0, 0.0, 0.0, 0.0]
+    dr = ImageDraw.Draw(im); room = W - 2 * max(EDGE, RIGHT); words = text.split()
+    def split(f):
+        if dr.textlength(text, font=f) <= room: return [text]      # one line if it fits, else the most even break into two
+        best = None
+        for k in range(1, len(words)):
+            a, b = " ".join(words[:k]), " ".join(words[k:]); w = max(dr.textlength(a, font=f), dr.textlength(b, font=f))
+            if w <= room and (best is None or w < best[0]): best = (w, [a, b])
+        return best[1] if best else None
+    size = STAND_SIZE
+    while True:
+        f = DR.font(size); got = split(f)
+        if got: break
+        if size > STAND_LEAST: size -= 2; continue
+        if len(words) <= 1: got = [text]; break
+        words = words[:-1]; text = " ".join(words).rstrip(" ,;:-")      # two lines at the least size still too wide: the last whole word goes
+    sw = max(3, size // 14); step = int(size * 1.18); y = STAND_TOP
+    boxes = [dr.textbbox(((W - dr.textlength(x, font=f)) / 2, y + i * step), x, font=f, stroke_width=sw) for i, x in enumerate(got)]
+    pad = 12; box = [min(b[0] for b in boxes) - pad, min(b[1] for b in boxes) - pad, max(b[2] for b in boxes) + pad, max(b[3] for b in boxes) + pad]
+    dr.rounded_rectangle(box, radius=14, fill=(20, 14, 26, 150))
+    for i, x in enumerate(got): dr.text(((W - dr.textlength(x, font=f)) / 2, y + i * step), x, font=f, fill=(255, 255, 255, 255), stroke_width=sw, stroke_fill=(23, 15, 28, 255))
+    im.save(path)
+    if CK.upright_faults(SIZE, [("the question", box)]): log(f"the standing question crosses the upright band: {box}", "WARN")
+    return got, [float(v) for v in box]
+
 LOOP_BACK_S = 0.6      # the last part of a Short turns into its first picture (never longer than cell SHORT_LOOP_S)
 
-def join(silent, sound, ass, out, seconds, hook_png=None, back=False):
+def join(silent, sound, ass, out, seconds, hook_png=None, back=False, stand_png=None):
     """The drawn picture, the opening hook, the words on it and the sound: the Short's file. back = its words do not lead into its start: its last moment turns into its first picture (31 Dec 2026, C1-2), so that it comes round without a jump; nothing runs backwards."""
     from whatifs import shortab as AB, shorts2 as SH
     fd = AB.fonts_dir()
@@ -1461,13 +1510,19 @@ def join(silent, sound, ass, out, seconds, hook_png=None, back=False):
     except Exception: pass
     hook = bool(hook_png and os.path.isfile(hook_png))
     if hook: cmd += ["-i", hook_png]
+    stand = bool(stand_png and os.path.isfile(stand_png))      # Job 96: the standing question, on every picture, under the opening hook
+    if stand: cmd += ["-i", stand_png]
+    si = 3 if hook else 2
     turn = min(LOOP_BACK_S, S("SHORT_LOOP_S", float)) if back and rate and seconds > 3 else 0.0
     if turn > 0:      # the first frame, held, comes up over the last moment; it is whole two frames before the end
         chain = (f"[0:v]split[m][f];[f]trim=end_frame=1,loop=loop=-1:size=1:start=0,setpts=N/({rate:g}*TB),format=yuva420p,fade=t=in:st={seconds - turn:.3f}:d={max(.05, turn - 2 / rate):.3f}:alpha=1[first];"
-                 f"[m][first]overlay=0:0:shortest=1" + (f"[b];[b][2:v]overlay=0:0:enable='between(t,0,{HOOK_S:g})'" if hook else "") + (f",ass={ass}:fontsdir={fd}" if ass else "") + "[v]")
+                 f"[m][first]overlay=0:0:shortest=1" + (f"[s];[s][{si}:v]overlay=0:0" if stand else "") + (f"[b];[b][2:v]overlay=0:0:enable='between(t,0,{HOOK_S:g})'" if hook else "") + (f",ass={ass}:fontsdir={fd}" if ass else "") + "[v]")
         cmd += ["-filter_complex", chain, "-map", "[v]", "-map", "1:a"]
-    elif hook:
+    elif hook and not stand:
         vf = f"[0:v][2:v]overlay=0:0:enable='between(t,0,{HOOK_S:g})'" + (f",ass={ass}:fontsdir={fd}" if ass else "") + "[v]"
+        cmd += ["-filter_complex", vf, "-map", "[v]", "-map", "1:a"]
+    elif stand:
+        vf = f"[0:v][{si}:v]overlay=0:0" + (f"[s];[s][2:v]overlay=0:0:enable='between(t,0,{HOOK_S:g})'" if hook else "") + (f",ass={ass}:fontsdir={fd}" if ass else "") + "[v]"
         cmd += ["-filter_complex", vf, "-map", "[v]", "-map", "1:a"]
     else:
         cmd += (["-vf", f"ass={ass}:fontsdir={fd}"] if ass else []) + ["-map", "0:v", "-map", "1:a"]
@@ -2054,8 +2109,11 @@ def _finish(lid, st, p, long_, script, voice, wd, src, silent, now):
     if p.get("hook"):
         hook_png = os.path.join(wd, "hook.png")
         hook_overlay(p["hook"], hook_png)
-    ass = captions(said, os.path.join(wd, "captions.ass"), small=small_writing(script, ep, str(long_.get("title") or ""), silent, total))
-    out = join(silent, mix, ass, os.path.join(wd, f"{ep}.mp4"), total, hook_png=hook_png, back=not p.get("loops"))
+    ass = caption_file(script, said, os.path.join(wd, "captions.ass"), small=small_writing(script, ep, str(long_.get("title") or ""), silent, total))
+    stand_png = None
+    if S("SCENE_QUESTION_ON", bool) and (q := stand_text(p)):      # Job 96: what this is about stands from the first to the last picture
+        stand_png = os.path.join(wd, "stand.png"); stand_overlay(q, stand_png)
+    out = join(silent, mix, ass, os.path.join(wd, f"{ep}.mp4"), total, hook_png=hook_png, back=not p.get("loops"), stand_png=stand_png)
     title = own_title(title_of(long_["title"], p), lid, ep); shot = os.path.join(wd, "cover.png")
     if not _painted(script): sheet = paper(script, voice, p); k = next((k for k, r in enumerate(sheet["shots"]) if r["row"] == p["s"]), 0); mid = (sheet["shots"][k]["from"] + sheet["shots"][k]["to"]) / 2 / FPS      # the middle of the strongest shot
     else: mid = cover_second(silent, total, wd)      # the painted file is not timed by the stage paper
