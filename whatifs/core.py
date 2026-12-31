@@ -2273,6 +2273,7 @@ DEFAULTS = {
  "SHEET_ROOM_MONTH": ("", "auto - the month in which the size of this Sheet was last counted (the open rows, row 13, 23 Dec 2026: Google stops a Sheet at 20 million cells or 100 MB; one card from 8 million)"),
  "DRIVE_SPACE_LOG": ("", "auto - daily Drive free GB readings (last 30 days) for warning before Google Drive fills up"),
  "YEARLY_LOOK_YEAR": ("", "auto - the year whose one mail about the three things only the owner can look at was sent (the open rows, row 13, 23 Dec 2026)"),
+ "STUDIO_LOOK_MONTH": ("", "auto - the month whose first look into YouTube Studio was asked with every tap named (whatifs/unwatched.py studio_week, 1 Jan 2027)"),
  "EXPIRY_CHECK_DAY": ("", "auto - the UTC date of the last key-expiry check (R22 (12): it runs at the first tick at or after 08:00 UTC, once a UTC day)"),
  "OCCASION_DAY": ("", "auto - the UTC date of the last occasion heads-up (R22 (12): the first tick at or after 09:00 UTC, once a UTC day)"),
  "HD_LONG_CAP_MIN": ("120","v12 B-OWNER (PART 9): minutes past its slot after which a long video goes public whatever YouTube shows (YouTube's own schedule publishes it; the miss is logged)"),
