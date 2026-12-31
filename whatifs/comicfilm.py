@@ -2319,6 +2319,8 @@ def ahead_due(now=None):
     from whatifs import comicwrite as CW, governor as G, manage as MG
     from whatifs.org import finance as FIN
     now = now or now_utc()
+    from whatifs import papermend as PMD
+    if PMD.due(now): return True      # 1 Jan 2027: the desk's picture orders for a paper that waits: free; every paid step of the visit asks its own door
     try:
         if S("COMIC_PAPERS_ON", bool) and (why := method_off()): log(f"comic films: no paper is due: {why}", "WARN"); return False
         open_ = [d for r, d in papers() if not str(r.get("short_id") or "").strip() and (d.get("step") in ("writing", "ordered") or d.get("mending"))]
@@ -2400,6 +2402,7 @@ def write_ahead(now=None):
     from whatifs import comicwrite as CW, models as M
     from whatifs.org import finance as FIN
     now = now or now_utc(); none = lambda why: {"written": 0, "why": why}
+    from whatifs import papermend as PMD; PMD.visit(now)      # 1 Jan 2027: the desk's picture orders for the papers that wait; free, never raises
     try:
         if not S("COMIC_PAPERS_ON", bool) or S("CHANNEL_SHUT_AT"): return none(_no_paper(now))
         if off := method_off(): log(f"comic films: no paper is written ahead: {off}", "WARN"); return none(off)
@@ -2859,7 +2862,8 @@ def make(p, wd, now, have=None):
         SF._clock(MINUTES["script"]); from whatifs import governor as G; ok, why = G.extras_allowed(relaw_inr(), kind="film", ref=p["id"])
         if not ok: raise Waits(f"money: {why}")
         p["own_mend"] = True; _relaw(p, wd, have, now)
-    script = load("script.json")
+    from whatifs import papermend as PMD
+    script = PMD.at_film(p, load("script.json"), wd, have, now)      # 1 Jan 2027: the picture orders the desk laid on tab Stories (kind papermend), before a voice is ordered; it never stops a film
     if "voice" not in have: _whole_look(p, script)                        # 27 Dec 2026: counted and logged before a voice or a picture is bought; a floor missed by over half is told here
     if fresh := "voice" not in have:                                      # 2. the voices, 3. the clock
         if script.get("rows_by_code") and not S("PAINTED_ON", bool): raise Waits("its paper was made to be painted, and the cell PAINTED_ON is off: it waits for it, before its voices are bought")      # RULES 48
