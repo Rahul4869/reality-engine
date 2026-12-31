@@ -79,7 +79,8 @@ def _unmoved(how, d):
     None = it says nothing of either: refused or given up for another reason, private for another one, or told by orders written otherwise since."""
     from whatifs import lookfirst as LF
     if how.startswith("none"): return True if _brake_stands(d) else None
-    if d.get("no_flow") or (d.get("still") and d.get("still_by") != "grave"): return True if d.get("still_sign") in (None, LF.sign()) else None
+    if d.get("no_flow"): return True
+    if d.get("still") and d.get("still_by") == "clips": return True if d.get("still_sign") == LF.sign() else None      # one without the sign was made before 1 January 2027, by none of today's orders, or is private for a grave fault
     return None if stays_private(d) else False
 
 def _brake_row(P=None, now=None):
@@ -100,7 +101,8 @@ def _row_told(p):
 
 def _its_turn_again(d, now):
     """K53: may the idea of a film laid aside (_lay_aside) be taken again: a film was made since, or a new month began? Not one the brake stopped each time it came back: it would hold the one place for a day and ask nothing new."""
-    if any(int(x.get("brake_again") or 0) >= BRAKE_AGAIN_MOST and _brake_stands(x) for _r, x in papers() if d.get("kept") and x.get("id") == d["kept"]): return False
+    from whatifs import paintalive as PA
+    if any(int(x.get("brake_again") or 0) >= BRAKE_AGAIN_MOST and _brake_stands(x) or x.get("alive_killed") and PA.film_usd() <= float(x["alive_killed"]) for _r, x in papers() if d.get("kept") and x.get("id") == d["kept"]): return False
     t = parse_iso(d.get("laid"))
     return not t or (now.year, now.month) > (t.year, t.month) or any(str(r.get("short_id") or "").startswith("made") and (parse_iso(x.get("closed")) or t) > t for r, x in papers())
 

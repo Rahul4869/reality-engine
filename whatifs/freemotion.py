@@ -1,7 +1,7 @@
 """FREE MOTION: a form-D Short's clips from an open model on Modal's monthly free credit; today's maker makes every shot it does not bring home. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
 import atexit, base64, datetime as dt, hashlib, io, json, os, re, shutil, signal, subprocess, sys, tempfile, time, types, zlib
-from whatifs.core import FAKE, S, WORK, cost, iso, log, now_utc, set_setting, store
+from whatifs.core import FAKE, S, WORK, cost, iso, log, now_utc, parse_iso, set_setting, store
 from whatifs import cloud_motion as CM, cloud_pictures as CP
 
 TAB = "Free_Motion"
@@ -53,6 +53,18 @@ def used_usd(rows=None): return sum(_n(r.get("usd"), CM.USD_RUN_MOST) for r in (
 def booked_usd(but=""):
     """The month's dollars that are in the books: an open row is only a reservation, its paid part is booked when it is shut."""
     return used_usd([r for r in _rows() if r.get("state") != "open" and str(r.get("run")) != but])
+
+DEAD_H, KILLED = 7, "its job was killed"      # longer than any job lives (GitHub ends one after six hours): a row still open then is nobody's any more
+def settle_dead():
+    """The rows of killed jobs, which nobody else ever closes: each stood at its order's most for good, and a film lost its machine money to it. It is closed at what the account's own meter has beyond the
+    closed rows: never less than the run can have cost, never more than its most. Its paid part goes into the books. A meter nobody can read leaves them open."""
+    try:
+        gone = [r for r in _rows() if r.get("state") == "open" and str(r.get("month")) == month() and (t := parse_iso(r.get("ts"))) and (now_utc() - t).total_seconds() >= DEAD_H * 3600]
+        if not gone or (m := _meter()) is None: return
+        for r in gone:
+            was = booked_usd(); usd = round(min(_n(r.get("usd"), CM.TAKES_USD_MOST), max(0.0, m - was)), 4)
+            if store().update(TAB, "run", r["run"], {"state": "closed", "usd": usd, "why": KILLED, "closed": iso()}): _money(was, usd, r.get("ep"))
+    except Exception as e: log(f"the rows of killed machine jobs were not closed ({type(e).__name__}): they stay at their most", "WARN")
 
 def spent_usd(ep, rows=None): return sum(_n(r.get("usd"), CM.TAKES_USD_MOST) for r in (_rows() if rows is None else rows) if str(r.get("ep")) == str(ep))      # of every month
 
@@ -373,6 +385,7 @@ def _takes_run(what, jobs, files, keys, ep, run, room, limit, top=None, watch=No
         came = r.get("takes") or []; got, bad = _bring(what, jobs, keys, came, d, to, _safe(run), home)
         why = str(r.get("why") or ("" if whole else "look" if cut else "time")) or " ".join(bad)[:120]; usd = round(float(r["usd"]), 4) if r.get("closed") else most
         row = {"state": "closed", "used": len(got), "usd": usd, "freed_inr": round(len(got) * _clip_inr(), 2) if what == "clip" else 0, "why": why, "closed": iso()}
+        if cut and not r.get("closed"): row = {"state": "open", "used": len(got), "usd": usd}      # ended at the look, and its client did not say in time what it cost: it stands at its most until the meter tells (settle_dead)
         try: done = store().update(TAB, "run", run, row)
         except Exception: done = False
         if not done: log("free takes: the run's row was not closed; it stays at its most", "WARN", ep)
@@ -396,7 +409,7 @@ def takes(what, jobs, ep, proof=False, film=None, watch=None):
             send, files, keys = _order(what, jobs, ep)
             if not send: return {}
             got, why, row = _takes_run(what, send, files, keys, ep, f"{ep} {what} {len(mine) + 1}", room, PROOF_MIN * 60.0 if proof else _limit_s() if film is None else _film_limit_s(), None if film is None else CM.WHOLE_USD_MOST, **({"watch": watch} if watch else {}))
-        if row: _money(used_usd(rows), float(row.get("usd") or 0), ep)
+        if row and row.get("state") != "open": _money(used_usd(rows), float(row.get("usd") or 0), ep)      # an open one is booked when it is settled
         if not row: log(f"free takes: no machine is asked for {len(jobs)} {WHAT[what]} ({why}): bought as before", "INFO", ep)
         if not proof and film is None: _tell("" if got else why or "crash")
         return got
