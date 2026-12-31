@@ -563,6 +563,9 @@ def tick():
     try:                                                        # M9c: the long films the pause took off their date get their next free days
         from whatifs import comicfilm as CFR; CFR.resume_dated()
     except Exception as x: log(f"the long films of the pause were not dated again: {scrub(x)[:120]}", "WARN")
+    try:                                                        # job 91 (2): the first painted film that nobody opened takes its day after PAINT_FIRST_WAIT_H hours
+        from whatifs import comicfilm as CFW; CFW.first_wait()
+    except Exception as x: log(f"the first painted film was not looked at: {scrub(x)[:120]}", "WARN")
     try:                                                        # v12 V4b step 6 (memo 3.6, THE READING): every hour, before any model call - a long video's
         from whatifs.org import appetite as APP                 # views, likes, comments and asking authors in its hours 1 to 48 (a failed read writes nothing)
         APP.read(now_utc())

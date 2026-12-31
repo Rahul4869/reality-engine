@@ -3779,13 +3779,48 @@ def _cover_anew(row, rec, path, wd):
     return new
 
 def _first_painted(fid):
-    """Is this a painted film while no other painted one is on YouTube (cell PAINT_FIRST_PRIVATE)? Then it goes up private: a person looks at it before anybody else does."""
+    """Is this a painted film while no painted film that PASSED is public yet (cell PAINT_FIRST_PRIVATE)? Then it goes up private: a person looks at it before anybody else does.
+    Job 91 (2): only a painted film on the ordinary road (POSTED, the film judge's pass) uses that guard up - one private because it hardly moves, or kept by hand, does not.
+    (Job 89's reading, the earliest made is the first one, gives way to this: a second one made while the first waits waits too, PAINT_FIRST_WAIT_H at most.)"""
     if not S("PAINT_FIRST_PRIVATE", bool): return False
-    painted = {str(r.get("id")) for r in ST.rows(REC) if '"painted"' in str(r.get("json") or "")}; rows = store().rows("Specials")
-    mine = next((str(r.get("ts") or "") for r in rows if str(r.get("id")) == str(fid)), "")      # job 89: the first painted film is the one made first, also while its upload waits (a refused upload made two private for ever)
-    others = [r for r in rows if str(r.get("id")) in painted - {str(fid)}]
-    if mine and any(str(r.get("ts") or "") and str(r.get("ts")) < mine for r in others): return False
-    return str(fid) in painted and not any(str(r.get("yt_id") or "").strip() and not (mine and str(r.get("ts") or "") > mine) for r in others)
+    painted = {str(r.get("id")) for r in ST.rows(REC) if '"painted"' in str(r.get("json") or "")}
+    if str(fid) not in painted: return False
+    from whatifs import publicdoor as DOOR
+    return not any(str(r.get("id")) in painted and str(r.get("yt_id") or "").strip() and str(r.get("status") or "").upper() == "POSTED" and DOOR.verdict(r.get("id"))[0] == "pass"
+                   for r in store().rows("Specials"))
+
+FIRST_ROAD = "R5"      # job 91 (2): the door a first painted film asks again, the long video's road
+
+def first_wait(now=None):
+    """Job 91 (2): THE FIRST FILM NEVER WAITS FOR EVER (cell PAINT_FIRST_WAIT_H, 0 = as before: it waits for a person). A long film that is private ONLY because it was the first painted one
+    (its send record says first_only), whose paper holds no other reason, that nobody opened or dated on YouTube, asks the door again PAINT_FIRST_WAIT_H hours after its upload and,
+    on a pass, takes the next free day by the ordinary road (publish_slot). Every other reason for private stays and never opens by itself. -> how many were dated."""
+    from whatifs import publish as PUB, publicdoor as DOOR
+    h = S("PAINT_FIRST_WAIT_H", float) or 0.0
+    if h <= 0: return 0
+    now = now or now_utc(); n = 0
+    for r in store().rows("Specials"):
+        fid, vid = str(r.get("id") or ""), str(r.get("yt_id") or "").strip(); rec = _tried(fid)
+        if r.get("kind") != KIND or not vid or not str(r.get("status") or "").startswith("PRIVATE") or not rec.get("first_only") or _handfile(fid): continue
+        p = next((d for _r, d in papers() if d.get("id") == fid), None) or {}
+        if any(p.get(k) for k in ("desk", "still", "hand", "no_flow")): continue      # another reason: it stays
+        up = parse_iso(rec.get("first")) or parse_iso(r.get("ts"))
+        if not up or now - up < dt.timedelta(hours=h): continue
+        try:
+            stt = PUB.yt_status_full(vid) or {}
+            if stt.get("privacyStatus") != "private" or parse_iso(stt.get("publishAt")): continue      # a person opened or dated it: it is theirs
+            ok, why = DOOR.may_go_public(fid, FIRST_ROAD, None, KIND, now=now, vid=vid)
+            if not ok: log(f"long film {fid} waited {h:g} hours as the first painted film and stays private: {why}", "INFO", fid); continue
+            at = _next_free("", now + dt.timedelta(minutes=45), fid)
+            if not at: log(f"long film {fid}: no free day for the first painted film yet", "INFO", fid); continue
+            ok = PUB.yt_schedule(vid, at)
+        except Exception as x: ok = False; log(f"long film {fid}: the first painted film was not dated: {scrub(x)[:120]}", "WARN", fid)
+        if not ok: continue
+        if p.get("private"): p["private"] = False; _keep(p)
+        _try(fid, dict(rec, private=False, first_only=False, at=at), now)
+        store().update("Specials", "id", fid, {"status": "POSTED"}); n += 1
+        log(f"long film {fid}: nobody opened the first painted film in {h:g} hours, it passed every check, and it goes public at {at}", "INFO", fid)
+    return n
 
 def _kept_private(fid, private):
     """JOB K30 D: the film's own paper carries it (p["private"]): one once begun or sent as private, of the desk or standing still stays private, whichever job sends it and however often a send is put back."""
@@ -3870,7 +3905,8 @@ def send(row, private, now=None):
         log(f"comic film {fid}: YouTube did not say which channel our key opens: the film is not sent now", "INFO", fid); return {"status": was}
     if fresh and str(fresh.get("status") or "") == SENDING and str(was) != SENDING: was = SENDING      # another visit is sending it now (the row in hand is stale): the SENDING road below leaves it alone - never twice at once
     sent_as = old.get("private") if was == SENDING else None      # how the upload under way was asked
-    private = _kept_private(fid, (private or _first_painted(fid)) if sent_as is None else sent_as)      # JOB K30 D: the first painted one is written on the paper too, so a later one that goes up first changes nothing
+    only_first = bool(old.get("first_only")) if sent_as is not None else not private and _first_painted(fid)      # job 91 (2): private for no other reason than that it is the first painted one
+    private = _kept_private(fid, (private or only_first) if sent_as is None else sent_as)      # JOB K30 D: the first painted one is written on the paper too, so a later one that goes up first changes nothing
     wd = os.path.join(WORK, str(fid)); os.makedirs(wd, exist_ok=True)
     from whatifs import lastday as LD
     struck = LD.strike_until(now)      # JOB K22: a strike takes no upload until a known day: the film waits, nothing is tried or counted
@@ -3939,7 +3975,7 @@ def send(row, private, now=None):
     title = (old.get("title") if was == SENDING else None) or row["title"]
     if was != SENDING and not hf and (free := _free_title(row)) != title: title = free; desc, tags = _words(dict(row, title=title), dict(rec, title=title))
     sec = (old.get("sec") if was == SENDING else None) or row.get("sec")
-    _try(fid, {"n": n, "after": later_at, "first": first, "title": title, "sec": sec, "sha": _sha, "private": private, **({"at": at} if at else {}), **{k: old[k] for k in ("again", "yt_no", "struck") if old.get(k)}}, now)
+    _try(fid, {"n": n, "after": later_at, "first": first, "title": title, "sec": sec, "sha": _sha, "private": private, **({"first_only": True} if private and only_first else {}), **({"at": at} if at else {}), **{k: old[k] for k in ("again", "yt_no", "struck") if old.get(k)}}, now)
     store().update("Specials", "id", fid, {"status": SENDING, **({"title": title} if title != row["title"] else {})}); row = dict(row, title=title)
     try:
         if private: got = {"yt_id": PUB.yt_upload(path, title, desc, tags, privacy="private", ai_label=REL.ai_answer({"kind": KIND}), category="24"), "status": "PRIVATE (the desk looks at it and opens it)"}
