@@ -1829,7 +1829,7 @@ def _pics_of(plan):
 
 def _drawer_fp():
     h = hashlib.md5()
-    for name in ("paintlive", "paintseat", "paintband", "paintmove", "poses", "paintshot", "paintfilm", "skyfx", "skyfx2", "skyfx3", "skyfx4", "skyfx5", "eyelaws"):      # every module that draws
+    for name in ("paintlive", "paintseat", "paintband", "paintmove", "poses", "paintshot", "paintfilm", "skyfx", "skyfx2", "skyfx3", "skyfx4", "skyfx5", "eyelaws", "truecolour"):      # every module that draws
         try:
             with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), name + ".py"), "rb") as f:
                 h.update(name.encode() + b"\0" + f.read() + b"\0")

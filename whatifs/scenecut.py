@@ -1298,7 +1298,7 @@ def join(silent, sound, ass, out, seconds, hook_png=None, back=False):
         r = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=avg_frame_rate", "-of", "csv=p=0", silent], capture_output=True, text=True, timeout=60)
         num, den = (int(x) for x in r.stdout.strip().split("/")); rate = num / den if den else 0.0
     except Exception: pass
-    hook = bool(hook_png and os.path.isfile(hook_png)); push = TC.SAYS; lead = push + ","      # the film says what its colours are
+    hook = bool(hook_png and os.path.isfile(hook_png)); push = TC.lead(silent); lead = push + ","      # the film says what its colours are
     if hook: cmd += ["-i", hook_png]
     turn = min(LOOP_BACK_S, S("SHORT_LOOP_S", float)) if back and rate and seconds > 3 else 0.0
     if turn > 0:      # the first frame, held, comes up over the last moment; it is whole two frames before the end

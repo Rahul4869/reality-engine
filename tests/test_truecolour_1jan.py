@@ -55,5 +55,17 @@ def test_an_old_piece_and_a_new_one_join_and_play(bars):
     r = subprocess.run(["ffmpeg", "-v", "error", "-i", out, "-f", "null", "-"], capture_output=True, text=True); n = subprocess.run(["ffprobe", "-v", "error", "-count_frames", "-select_streams", "v", "-show_entries", "stream=nb_read_frames", "-of", "csv=p=0", out], capture_output=True, text=True).stdout.strip().strip(","); assert r.returncode == 0 and not r.stderr.strip() and n == "50"      # 25 and 25
 
 
+def test_a_scene_kept_from_the_older_look_is_drawn_anew_and_never_mixed(monkeypatch, tmp_path):
+    """The name of a kept scene is made of everything that decides how it looks: the colours too."""
+    from whatifs import paintfilm as PF
+    seg = {"plan": {"layers": [], "secs": 2.0}, "fps": 24, "frames": 48}; now = PF.segment_name(seg, 1); real = open; other = tmp_path / "truecolour.py"; other.write_text("# the older look"); monkeypatch.setattr("builtins.open", lambda f, *a, **k: real(str(other) if str(f).endswith("truecolour.py") else f, *a, **k)); assert PF.segment_name(seg, 1) != now
+
+
+def test_an_upright_painted_film_is_coded_so_as_well(bars, monkeypatch):
+    from whatifs import paintcut as PC
+    src = open(PC.__file__, encoding="utf-8").read(); assert src.count('"f%05d.jpg"), "-vf", TC.CODED, *TC.TAGS') == 1
+    jpg = str(bars / "j.mp4"); subprocess.run(["ffmpeg", "-y", "-v", "error", "-loop", "1", "-t", "1", "-i", str(bars / "a.jpg"), "-c:v", "libx264", "-preset", "ultrafast", "-crf", "12", "-r", "24", jpg], check=True); out = str(bars / "w.mp4"); SF._norm(jpg, out, 12); assert _tags(out) == WHOLE and _near(_seen(out))      # one that lies there from before says what it is, and is brought over
+
+
 def test_a_short_says_it_too(bars):
     c = _clip(bars); w = str(bars / "s.wav"); subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", "sine=300:d=1", w], check=True); out = str(bars / "short.mp4"); ass = SC.captions([{"start": .1, "end": .5, "who": "", "words": [{"w": "so", "s": .1, "e": .5}]}], str(bars / "c.ass")); SC.join(c, w, ass, out, 1.0); assert _tags(out) == WHOLE and _near(_seen(out), by=8)

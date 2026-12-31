@@ -569,7 +569,7 @@ def files(rows, clock, fps=SR.FPS, size=(), skins=None, out=None):
         if k > 0 and shots and (shots[0].get("camera") or {}).get("join") == "dive": add(k - 1)      # a dive mixes the neighbour's picture in
         if k + 1 < len(P) and shots and shots[-1].get("dive_out"): add(k + 1)
         extra = "|painted:" + ",".join(ex) if ex else ""
-        names.append(f"scene{k:03d}_" + hashlib.md5((json.dumps(p, sort_keys=True) + stage_mark(p["place"]) + own_mark(p["shots"]) + tag + extra).encode()).hexdigest()[:12] + ".mp4")
+        names.append(f"scene{k:03d}_" + hashlib.md5((json.dumps(p, sort_keys=True) + stage_mark(p["place"]) + own_mark(p["shots"]) + tag + extra + SHAPE).encode()).hexdigest()[:12] + ".mp4")
     return names
 
 

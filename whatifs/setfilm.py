@@ -299,7 +299,7 @@ CODE = ("-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv
 
 def _norm(src, out, n, slow=1.0, back=False, swell=""):
     """A piece of the film to its very frame, in one shape with all the others (CODE), so that they are joined without another loss."""
-    vf = ",".join(t for t in ("reverse" if back else "", f"setpts={slow:.4f}*(PTS-STARTPTS)", f"scale={W}:{H}:force_original_aspect_ratio=increase:flags=lanczos,crop={W}:{H},setsar=1,fps={FPS},tpad=stop_mode=clone:stop_duration=6,trim=end_frame={n}", swell, TC.CODED) if t); vf = vf if TC.old(src) else TC.SAYS + "," + vf
+    vf = ",".join(t for t in ("reverse" if back else "", f"setpts={slow:.4f}*(PTS-STARTPTS)", f"scale={W}:{H}:force_original_aspect_ratio=increase:flags=lanczos,crop={W}:{H},setsar=1,fps={FPS},tpad=stop_mode=clone:stop_duration=6,trim=end_frame={n}", swell, TC.CODED) if t); vf = TC.lead(src) + "," + vf
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", src, "-vf", vf, *CODE, out], check=True, timeout=600); return out
 
 def _pic(wd, k):
