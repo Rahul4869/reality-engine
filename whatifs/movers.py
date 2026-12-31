@@ -2,7 +2,7 @@
 # The list is the cell's: "modal" = the month's film machine (freemotion.takes, asked by paintalive.order itself), "own" = our own movement (whatifs/ownmove.py, where it stands), and names of bought clip kinds
 # (samplekinds.KINDS). "own" gets what it has a tested movement for before anybody is asked, so that the machine's money goes to the scenes in which a body acts; every other scene goes to the machine first, then to the
 # bought makers in their order. MOVERS = modal, as it ships: nothing here is ever asked, and a film waits for its machine as before.
-import math, os
+import math, os, re
 
 from whatifs.core import S, log, scrub
 
@@ -10,6 +10,7 @@ MODAL, OWN = "modal", "own"
 OWN_LEFT = 40                 # the scenes of a film that stay for a bought maker where our own movement stands: those in which a body acts (at most 60 of 100 are the quieter ones)
 LOST_MOST = 4                 # so many answers of one maker that may be billed and brought nothing are borne in one order (a strict filter refuses single scenes); one more ends that maker for this visit
 TIME_LEAST_MIN = 25           # what the film's job must still have before three more scenes are ordered: they are looked at, kept and drawn into the film after that
+FIRST_S = 60.0                # a film's first minute: what stands still there is missed first
 _said = set()
 
 
@@ -60,6 +61,26 @@ def paid(p=None):
     return [w for w in list_() if w not in (MODAL, OWN) and not (p and braked(p, w))]
 
 
+def able(p):
+    """Those of them that can be asked now: its key is here and its seller's door is open."""
+    from whatifs import samplekinds as SK, sellers as SL
+    try: return [n for n in paid(p) if SK._key(SK.KINDS[n]["provider"]) and SL.door(n)[0]]
+    except Exception as e: log(f"whether another maker can be asked was not read ({type(e).__name__}): none is", "WARN"); return []
+
+
+def missed(painted, lines, jobs, keep):
+    """These scenes in the order in which a viewer would miss them: the first minute as it runs, then the scenes in which two people are close, then the greatest deeds (paintalive.dearest), then the rest."""
+    from whatifs import paintalive as PA
+    rows = [keep[j["key"]] for j in jobs]; shots = painted.get("shots") or []; first = {r[1] for r in rows if r[0] == "view" and r[3][0] < len(shots) and float((shots[r[3][0]] or {}).get("t0") or 0) < FIRST_S}
+    at = {n: k for k, n in enumerate(PA.dearest(painted, lines, rows))}; start = lambda r: float((shots[r[3][0]] or {}).get("t0") or 0)
+    return sorted(jobs, key=lambda j: (0, start(keep[j["key"]])) if keep[j["key"]][1] in first else (1, at.get(keep[j["key"]][1], len(at))))
+
+
+def maker_of(path, own=""):
+    """Who made this clip, for its record: our own movement, or the bought maker its file is named after; "" = the film machine or Google, as before."""
+    m = re.fullmatch(r"moved_(clip_[a-z0-9_]+?)_[pvo][0-9a-f]{10}_[0-9]+[.]mp4", os.path.basename(str(path))); return own or (m[1] if m else "")
+
+
 def own_stands(): return OWN in list_() and _own() is not None
 
 
@@ -97,7 +118,7 @@ def make(name, jobs, p, wd, fits, sales=None, note=None, kept=None):
         if name == MODAL or not jobs: return {}
         if name == OWN: got = _own().make(jobs, p, wd) or {}; return {j["key"]: list(got[j["key"]]) for j in jobs if got.get(j["key"])}
         from whatifs import paintalive as PA, shorts2 as SH
-        mine = [{**j, "kind": shape(name, j["h"] > j["w"]), "buy": told(j), "file": f"moved_{j['key']}_{len((sales or {}).get(j['key']) or ())}.mp4"} for j in jobs]
+        mine = [{**j, "kind": shape(name, j["h"] > j["w"]), "buy": told(j), "file": f"moved_{name}_{j['key']}_{len((sales or {}).get(j['key']) or ())}.mp4"} for j in jobs]
         time_ = lambda: SH.time_left_min() is None or SH.time_left_min() >= TIME_LEAST_MIN
         return {k: [f] for k, f in PA.great(p, mine, wd, fits, kept, sales, note, most=PA.FILM_MOST, bear=LOST_MOST, go=time_).items()}
     except Exception as e: log(f"{name} moved no scene of {p.get('id')} ({type(e).__name__}: {scrub(e)[:100]})", "WARN", p.get("id")); return {}
@@ -123,8 +144,8 @@ def scenes_least():
 def carries():
     """May a new film begin although the film machine is shut: can one of the bought makers be asked now, and do its scenes fit under a film's own stop beside everything else? What a film costs without its bought openings
     (bare_film_inr) leaves their money in that room already: the stand-in makes the openings too."""
-    from whatifs import paintalive as PA, samplekinds as SK, sellers as SL
+    from whatifs import paintalive as PA
     try:
-        names = [n for n in paid() if SK._key(SK.KINDS[n]["provider"]) and SL.door(n)[0]]
+        names = able(None)
         return bool(names) and min(map(inr, names)) * scenes_least() <= PA.film_stop() - PA.bare_film_inr() + 1e-9
     except Exception as e: log(f"whether another maker carries a film was not read ({type(e).__name__}): none is begun on it", "WARN"); return False
