@@ -1,0 +1,39 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        cmd:
+          - "pip install -q pytest-xdist; python -m pytest tests/test_realwalk_28dec.py tests/test_moneygates_28dec.py tests/test_v12_money.py tests/test_monthmoney_27dec.py tests/test_pr10_machine_time.py tests/test_hunt_money_24dec.py tests/test_m6_picture_stop.py tests/test_duet20_f14_budget_words.py tests/test_duet20_f9_stall_money.py tests/test_docs_current.py tests/test_checker7b_30dec.py tests/test_click_k21_second.py tests/test_firstviewers_29dec.py tests/test_flowplan_30dec.py tests/test_freecredit_26dec.py tests/test_hunt_a3.py tests/test_job90.py tests/test_k18_second.py tests/test_k19_voice_sound.py tests/test_k20_second.py tests/test_k24b_second_30dec.py tests/test_k26_picture.py tests/test_k26_waits.py tests/test_k26_years.py tests/test_k30_faces.py tests/test_k30_private.py tests/test_k30_wears.py tests/test_k32_nothing_stale.py tests/test_k33_deed.py tests/test_k33_r2.py tests/test_k34b_orders.py tests/test_k34_orders.py tests/test_k35_faults.py tests/test_k38_director.py tests/test_k40_31dec.py tests/test_k41c_example.py tests/test_k42b_31dec.py tests/test_k43_flow_31dec.py tests/test_k44c_31dec.py tests/test_k44_31dec.py tests/test_k46_choices.py tests/test_k47_makingof.py tests/test_k52_31dec.py tests/test_k57_31dec.py tests/test_lessons_27dec.py tests/test_longcold.py tests/test_madegood_30dec.py tests/test_nextfilm_27dec.py tests/test_paidtwice_29dec.py tests/test_plotbig_29dec.py tests/test_q1_29dec.py tests/test_remix_24dec.py tests/test_small_writing_31dec.py tests/test_storygate_30dec.py tests/test_telling_29dec.py tests/test_title_shape_31dec.py tests/test_turns_30dec.py tests/test_v83.py tests/test_walk_30dec.py tests/test_patch1_owner.py tests/test_ow24_cells.py -q -n 4 --dist loadfile"
+          - "pip install -q pytest-xdist; python -m pytest tests/test_long_road.py tests/test_money_27dec.py tests/test_tools_partb_money.py tests/test_patch1_money.py tests/test_repair_money_24dec.py tests/test_longmoney_26dec.py tests/test_s1d_money.py tests/test_duet20_f2_outage_cap.py tests/test_c2_long_stop.py tests/test_audit2_72.py tests/test_click_k21.py tests/test_daytwo_27dec.py tests/test_first_year_27dec.py tests/test_follow7_29dec.py tests/test_gaps_29dec.py tests/test_job89.py tests/test_jobk22_years.py tests/test_k18_story.py tests/test_k20_picture.py tests/test_k23_second_pass.py tests/test_k26_named_30dec.py tests/test_k26_titles.py tests/test_k26_words.py tests/test_k30_covers.py tests/test_k30_letters.py tests/test_k30_waits.py tests/test_k31_flow.py tests/test_k32_titles.py tests/test_k33_r1.py tests/test_k33_wears.py tests/test_k34d_31dec.py tests/test_k35b.py tests/test_k37_method.py tests/test_k40b_31dec.py tests/test_k41b_laws_openings.py tests/test_k41_click_story.py tests/test_k42_craft_31dec.py tests/test_k44b_31dec.py tests/test_k44d_31dec.py tests/test_k45_film_ab.py tests/test_k46_hidden.py tests/test_k49_skills.py tests/test_k56_31dec.py tests/test_kept_words_31dec.py tests/test_longage_30dec.py tests/test_longlearn_26dec.py tests/test_names_29dec.py tests/test_order31_31dec.py tests/test_part2_1jan.py tests/test_power_mark_28dec.py tests/test_read4_31dec.py tests/test_safecount_29dec.py tests/test_standin_long_31dec.py tests/test_talksound_27dec.py tests/test_tellkind_30dec.py tests/test_told_days_30dec.py tests/test_twojobs_27dec.py tests/test_voiceheard_accent_28dec.py tests/test_whole_road_31dec.py tests/test_m_safety_cells.py tests/test_standards_29dec.py -q -n 4 --dist loadfile"
+          - "python tools/plan_guard.py; WI_FAKE=1 python -m whatifs.cli rehearsal | tail -25; python -m tools.gen_docs; git diff --stat"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/ffmpeg
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"
+      - env:
+          CMD: ${{ matrix.cmd }}
+          LIVESIM_SHORT: "1"
+          FILMSIZE: "1"
+        run: |
+          rm .github/workflows/try.yml; mkdir -p out
+          bash -c "$CMD" 2>&1 | tee out/log.txt; exit ${PIPESTATUS[0]}
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: part-${{ strategy.job-index }}
+          path: out
+          retention-days: 2
