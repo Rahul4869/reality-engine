@@ -3,7 +3,7 @@ import copy, datetime as dt
 
 import pytest
 
-from whatifs import comiccheck as CC, comicfilm as CF, core, eyemend as EYE, notify as NT, paintalive as PA, release as REL, setfilm as SF
+from whatifs import comiccheck as CC, comicfilm as CF, core, eyemend as EYE, governor as G, notify as NT, paintalive as PA, release as REL, setfilm as SF
 from tests.test_k46_nothing_stands import drawn, known_for, view
 from tests.test_m14_stranger_mends import FID, eye, make, paper, said      # noqa: F401 (fixture)
 from tests.test_paintfilm_28dec import NOW, clean_paint, road      # noqa: F401 (fixtures)
@@ -102,7 +102,27 @@ def test_the_door_does_not_pass_a_film_its_stranger_saw_a_grave_fault_in(monkeyp
     film = tmp_path / "f.mp4"; film.write_bytes(b"x" * 100); digest = REL.sha(str(film))
     rec = {"looked": digest, "stranger": {"digest": digest, "said": {**said([{**fault, "kind": "picture"}]), "leave": [], "lost": []}}, "title": "t", "rows": [], "lines": []}
     monkeypatch.setattr(REL, "master", lambda row, path=None: (str(film), digest)); monkeypatch.setattr(CC, "record", lambda row, wd: rec); monkeypatch.setattr(CC, "code_faults", lambda p, r: ([], {"seconds": 60}))
-    assert CC.verdict({"id": "S46"})[0] == status
+    monkeypatch.setattr(CC, "_closer", lambda path, t, still, out: path); monkeypatch.setattr(G, "production_room_inr", lambda *a, **k: 5000.0)
+    assert CC.verdict({"id": "S46"}, again=lambda path, prompt, ep: {"broken": [{"second": 9, "what": "the head"}]})[0] == status
+
+
+@pytest.mark.parametrize("answers", [[{"broken": []}], ["no", {"verdict": "?"}]], ids=["not seen", "unreadable twice"])
+def test_a_grave_fault_the_stranger_alone_saw_holds_no_film_at_the_door(monkeypatch, tmp_path, answers):
+    """One wrong look must never throw a good film away: that second is looked at once more, and what is not seen again goes into the lesson book."""
+    film = tmp_path / "f.mp4"; film.write_bytes(b"x" * 100); digest = REL.sha(str(film))
+    rec = {"looked": digest, "stranger": {"digest": digest, "said": {**said([{**GRAVE, "kind": "picture"}]), "leave": [], "lost": []}}, "title": "t", "rows": [], "lines": []}
+    monkeypatch.setattr(REL, "master", lambda row, path=None: (str(film), digest)); monkeypatch.setattr(CC, "record", lambda row, wd: rec); monkeypatch.setattr(CC, "code_faults", lambda p, r: ([], {"seconds": 60}))
+    monkeypatch.setattr(CC, "_closer", lambda path, t, still, out: path); monkeypatch.setattr(G, "production_room_inr", lambda *a, **k: 5000.0)
+    left, asked = list(answers), []
+    def again(path, prompt, ep): asked.append(prompt); return left.pop(0)
+    assert CC.verdict({"id": "S46"}, again=again)[0] == "pass" and len(asked) == len(answers) and "extra head or arm" in asked[0] and "second 9" in asked[0]
+    assert any("extra head or arm" in str(r.get("lesson")) for r in core.store().rows("Lessons"))
+
+
+def test_a_grave_fault_the_stranger_alone_saw_is_not_made_again(eye, told):
+    eye.eye.answers, eye.eye.sure = [said([GRAVE])], [{"broken": []}]
+    make(eye)
+    assert posted() and not told() and len(eye.eye.sured) == 1 and not paper()["eye"].get("grave_days") and not paper().get("still")
 
 
 @pytest.mark.parametrize("fault,dropped", [({"second": 9.0, "wrong": "looks cheap", "instead": "a lit yard"}, [[9.0]]), (SMALL, [])])

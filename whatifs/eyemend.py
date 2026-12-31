@@ -172,7 +172,12 @@ def _look(p, film, sec, which):
     if not answer and (not got or got[0] is None):      # nothing answered, nothing paid: the door asks as today
         seen.pop(digest, None)
         if which == "first": p["eye"]["for_door"] = None
-    elif answer: seen[digest] = answer
+    elif answer:
+        if grave(answer.get("moments")):      # one look alone never mends or holds (31 Dec 2026): that second is looked at once more, out of the film's own money
+            was = CC.SURE_ROOM; CC.SURE_ROOM = lambda inr: CF._fits(p, inr + _reserve(p, sec), "check")
+            try: answer = {**answer, "moments": CC.confirmed(film, answer["moments"], p["id"])}
+            finally: CC.SURE_ROOM = was
+        seen[digest] = answer
     CF._back_in(p)
     if not answer: _say(p, "no answer that can be read: the film goes on")
     return answer

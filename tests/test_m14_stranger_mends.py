@@ -24,8 +24,11 @@ class Eye:
     """The stand-in stranger: its answers in turn; what stood on the disk when it was first asked."""
     def __init__(self, wd):
         self.wd, self.answers, self.asked, self.first = wd, [], [], {}
+        self.sure, self.sured = [], []      # the second look at a grave fault: its answers in turn (none left = it sees it too), and what it was asked
 
     def __call__(self, system, prompt, path, **kw):
+        if "four seconds round second" in prompt:
+            self.sured.append(prompt); return self.sure.pop(0) if self.sure else {"broken": [{"second": 0, "what": "it"}]}
         if not self.asked:
             for n in ("script.json", "comic.json", "voice.json"):
                 with open(os.path.join(self.wd, n), encoding="utf-8") as f: self.first[n] = json.load(f)

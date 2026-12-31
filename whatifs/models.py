@@ -219,6 +219,7 @@ ROUTES = {
     "story_draw": ("sonnet", "judge"),          # 24 Dec 2026: can each new picture be drawn at the first try, and a simpler one where not (storydraw.simpler)
     "story_view": ("sonnet", "judge"),          # 24 Dec 2026: what a viewer of the finished film says, set beside the story's own four lines (storyview.missed)
     "story_reader": ("sonnet", "judge"),          # 24 Dec 2026: the second reader, of another maker than the story's judge (jury): it reads the rewrite that would be filmed (storyshort.write)
+    "flow_supervisor": ("flash", "judge"),          # K52: the script supervisor of a flowing film (whatifs/supervisor.py): all its scenes read in one bounded request before any is painted; of another maker than its director
     "story_retell": ("haiku", "chore"),          # 23 Dec 2026: a stranger tells a new story back from its picture column alone (storyshort.retell); the judge of the story compares
     "drift_price": ("sonnet", "edit"),          # v12 DRIFT S3: a candidate's price read from the provider's own page (one search call; the class of rnd_research)
     "drift_probe": ("sonnet", "edit"),          # v12 DRIFT S4 (review 7 (b)): the weekly probe's one call (the chain and class of rnd_research)
@@ -1239,11 +1240,11 @@ def _stand_notes(episode, task, ecls, prov, r, first, eff, tight, chosen=False):
 MOST_ROOM_LEAST = 1500      # under so many tokens of room nothing is sent: a thought cut off is paid for and gives nothing
 FRAME_TOK = 300             # the request around the two texts (roles, the effort's own message)
 
-def room_within(prov, r, system, prompt, most_inr):
-    """The most output tokens one request to this model may be given so that it can never cost more than most_inr: the input counted at a token every two letters, FRAME_TOK more for the request around them, all at the dearest cache write."""
+def room_within(prov, r, system, prompt, most_inr, letters=2):
+    """The most output tokens one request to this model may be given so that it can never cost more than most_inr: the input counted at a token every `letters` letters (two unless a caller knows its text), FRAME_TOK more for the request around them, all at the dearest cache write."""
     if prov == "c": p = prices(r); pin, pout = float(p["in"]) * max(1.0, float(p["w5"]), float(p["w1h"])), float(p["out"])
     else: pin, pout = (float(x) for x in _gem_prices(r, model(r))[:2])
-    spent = ((len(str(system)) + len(str(prompt))) / 2 + FRAME_TOK) * pin
+    spent = ((len(str(system)) + len(str(prompt))) / letters + FRAME_TOK) * pin
     return max(0, min(OUT_CEILING, int((float(most_inr) / S("USD_INR", float) * 1e6 - spent) / pout))) if pout > 0 else 0
 
 def chain_for(role, episode=None):
@@ -1301,7 +1302,7 @@ OPUS_ALONE = ("story_writer", "story_director")      # the roles that ask no sma
 _ONE_WRITER = {}         # film id -> "c" / "g": who began its story in this job (or the draft that waited: storyshort.write); the other one never goes on with it
 
 @_one_look
-def ask(role, system, prompt, want_json=True, max_tokens=6000, temperature=0.8, search=False, episode=None, fake_key=None, fanout=False, _direct=False, most_inr=None, effort=None):
+def ask(role, system, prompt, want_json=True, max_tokens=6000, temperature=0.8, search=False, episode=None, fake_key=None, fanout=False, _direct=False, most_inr=None, effort=None, letters=2):
     """Never blocks: walks the fallback chain. Claude roles move to Gemini when Claude credit runs out.
     v8.11: role may be a writers'-room task (ROUTES: model + effort chosen by capability) or a chain key as before; system may be a prompts.Packed.
     K40b: most_inr = ONE request with a highest price: the first model of the chain alone, max_tokens its answer and the thought what room_within leaves; no larger room, no repair, no second ask. effort = this call's own effort."""
@@ -1348,7 +1349,7 @@ def ask(role, system, prompt, want_json=True, max_tokens=6000, temperature=0.8, 
         mt = max_tokens; room_tries = 0; err_tries = 0; wider = tight = no_more = False; more = 0      # more = the room of the retries with more of it
         own = {}
         if most_inr:
-            room = room_within(prov, r, system, prompt, most_inr)
+            room = room_within(prov, r, system, prompt, most_inr, letters)
             if room < max(MOST_ROOM_LEAST, max_tokens + 1): last = RuntimeError(f"Rs {float(most_inr):g} holds only {room} tokens of room for {task}: nothing is sent"); continue
             own = {"think": room - max_tokens}
         if S("TRUNC_RETRY_LOWER_EFFORT", bool) and not most_inr:

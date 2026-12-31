@@ -414,9 +414,14 @@ def _begun(monkeypatch, setting, tmp_path, why):
 @pytest.mark.parametrize("why", ["money: paused: the month is at 92% of the cap (guard 90%)", "the writer is away"])
 def test_5_a_flowing_film_whose_voice_is_paid_is_held_with_one_card_and_finished_first(setting, monkeypatch, tmp_path, why):
     state = _begun(monkeypatch, setting, tmp_path, why); sent = []
-    for day in range(11):
+    for day in range(11 if why.startswith("money") else 6):
         CF._film(NOW + dt.timedelta(days=day), False)
         assert CF.current() and CF.current()["id"] == "SC1", day
+    if not why.startswith("money"):      # K53: held WAIT_D days and not for the month's money: laid aside with what is paid, so that the next film begins
+        CF._film(NOW + dt.timedelta(days=6), False)
+        assert CF.current() is None and any(d.get("kept") == "SC1" for d in (CF._js(r) for r in CF.ST.rows(CF.IDEA)))
+        assert sum(r.get("episode_id") == "SC1" and "set aside" in r["text"] for r in core.store().rows("Owner_Actions")) == 1
+        return
     cards = [r for r in core.store().rows("Owner_Actions") if r.get("episode_id") == "SC1"]
     assert len(cards) == 1 and "held" in cards[0]["text"] and "Title One" in cards[0]["text"], cards
     state["why"] = ""; monkeypatch.setattr(CF, "send", lambda row, private, now=None: sent.append(row["id"]) or {"status": "x"}); monkeypatch.setattr(CF, "begin", lambda now: pytest.fail("another film was begun first"))

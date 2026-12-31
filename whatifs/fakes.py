@@ -768,6 +768,7 @@ def fake_reply(key, prompt):
     r = random.Random(len(prompt))
     if key == "comic_topics": return json.dumps({"top": ["danger_love", "known_disaster", "only_you"], "bottom": ["money_subject"], "new": [], "worlds_top": ["school", "crime"], "worlds_bottom": [], "new_worlds": []})      # JOB K14: a reading that says the start values; 27 Dec 2026: of the worlds too, the start ones
     if key == "comic_telling_kind": return json.dumps({"kind": "WISH"})
+    if key == "comic_paint_continuity": return json.dumps({"book": {}, "mends": []})      # K52: the offline script supervisor finds no fault
     if key == "comic_more_titles": return json.dumps({"titles": ["What If You Paid For It With Your Own Sleep", "What If Your Friend Held The Other End"]})      # K40: two more for YouTube's own test
     if key == "comic_openings": return json.dumps({"openings": []})
     if key == "comic_openings_pick": return json.dumps({"stay": 1, "why": "it happens at once"})

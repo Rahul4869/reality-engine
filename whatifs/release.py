@@ -336,15 +336,17 @@ ONE_KEY = "film_waits|"
 WHY_CARDS = tuple("pipeline_stop|" + k for k in ("yt_signin", "wrong_channel", "channel_same", "channel_none", "channel_mute", "channel_unmarked"))      # an open one of these says already why no film goes up, and what to do
 
 PHONE_WAIT_H = 24      # an upload that only waits (quota, the channel's limit) goes the way of his phone after a day
+PHONE_BESIDE_H = 72    # K53: a long story film that YouTube was never asked to take stays on its own road; so long after its pass the card for his phone goes out beside it
 def by_phone(now=None):
     """Row 39: what an upload by code could not put up goes the way of his phone (cell POST_BY_HAND_ON), as a story Short does: a long film (kind setfilm) and a scene Short (shown.scene_mark), passed by the judge. A scene Short
-    becomes one whose file a person puts up: shorts2.hand_cards writes its card and posted_by_hand finds it. A long film gets its card here, and is found on the channel by its title. Returns how many were handed over."""
+    becomes one whose file a person puts up: shorts2.hand_cards writes its card and posted_by_hand finds it. A long film gets its card here, and is found on the channel by its title. A long story film that
+    YouTube has not refused (no yt_no on its send record) keeps its status: its card goes out after PHONE_BESIDE_H and it is still tried until he taps Done or it is up (comicfilm.send). Returns how many."""
     from whatifs import handback as HB, notify as NT, publicdoor as DOOR, publish as PUB, shorts2 as SH, shown as SHOWN
     from whatifs.manage import paused
     if not HB.asked() or paused(): return 0
     from whatifs import comicfilm as CF
     now = now or now_utc(); n = 0; yt = None; hands = CF.hand_records(); meant = PUB.meant_wait()      # JOB K30 G2: a meant wait hands nothing over
-    old = lambda t: bool(t) and (now - t).total_seconds() >= PHONE_WAIT_H * 3600
+    old = lambda t, h=PHONE_WAIT_H: bool(t) and (now - t).total_seconds() >= h * 3600
     for r in store().rows("Specials"):
         sid = str(r.get("id") or ""); s = str(r.get("status") or ""); long = r.get("kind") == "setfilm"; fid = str(r.get("file") or "")
         if not (long or r.get("kind") == "short" and SHOWN.scene_mark(r)[0]) or str(r.get("yt_id") or "").strip() or not fid.startswith("drive:") or s.startswith("HELD (his word"): continue
@@ -357,23 +359,28 @@ def by_phone(now=None):
         if long and CF.not_for_his_phone(r, now): continue      # held for the channel's mark, or private for good: no card asks him to publish it
         if long and s == SH.HAND_WAITS: _phone_found(r); continue
         if s == SH.HAND_WAITS or meant or long and (CF._tried(sid).get("noslot") or CF.meant_private(sid) or r.get("format") == "alone" or "left the channel" in s): continue      # JOB K30: waiting for a free hour is no refusal (G3); the card says "Public", so never for a film meant private (D: the one without Shorts too) or held on purpose (a joined film)
+        own = False
         if long:
             since = parse_iso(next((x.get("ts") for x in reversed(DOOR._rows(sid, DOOR.VERDICT))), None)); struck = parse_iso(CF._tried(sid).get("struck")) if s == DOOR.NO_VERDICT else None      # JOB K22: its wait counts from the strike's end
-            if not (old(max(since, struck) if since and struck else since) if s == DOOR.NO_VERDICT else s.startswith("HELD")): continue      # NO_VERDICT: it only waits for its job
+            own = s == DOOR.NO_VERDICT and r.get("format") == CF.FORMAT and not CF._tried(sid).get("yt_no")      # K53: only late, never refused
+            if not (old(max(since, struck) if since and struck else since, PHONE_BESIDE_H if own else PHONE_WAIT_H) if s == DOOR.NO_VERDICT else s.startswith("HELD")): continue      # NO_VERDICT: it only waits for its job
         else:
             if yt is None: yt = {str(x.get("id")): x for x in records() if x.get("platform") == "youtube"}
             rec = yt.get(sid) or {}
             if rec.get("native_id") or not (rec.get("state") == FAILED or rec.get("state") == RETRY and old(parse_iso(r.get("made")))): continue
         if DOOR.verdict(sid)[0] != "pass" or DOOR.his_refusal(sid) or DOOR.month_full("setfilm" if long else "short", sid, now): continue
         if long and _phone_found(r): continue
-        store().update("Specials", "id", sid, {"status": SH.HAND_WAITS}); n += 1
+        if own and CF.phone_answered(sid): store().update("Specials", "id", sid, {"status": SH.HAND_WAITS}); continue      # K53: he tapped Done: it is his
+        if own and CF.phone_card(sid): continue      # one card; the film stays on its road
+        if not own: store().update("Specials", "id", sid, {"status": SH.HAND_WAITS})
+        n += 1
         if not long: _save(sid, "youtube", now, state=SKIPPED, note="handed to a person: YouTube did not take it from the pipeline"); continue
         title = str(r.get("title") or sid); PUB.drive_rename(fid[6:], SH.file_name(title)); link = lambda f: f"https://drive.google.com/file/d/{f[6:]}/view"
         card = SH.hand_taps(r, f"The long film did not reach YouTube by itself. Put it up with the YouTube app or Studio.\n1. First look in Studio: if it is there already, only tap Done.\n2. File: {link(fid)}\n"
                                f"3. Title: {title}\n4. Description: {whole_words(r.get('premise') or title, 600)}\n" + (f"5. Thumbnail: {link(str(r['cover']))}\n" if str(r.get("cover") or "").startswith("drive:") else "")
                                + f"Then: not made for kids, Altered content {'Yes' if ai_answer(r) else 'No'}, visibility Public, Publish, and tap Done.")
         NT.send("post_film", card, [("Done", "OK")], tier="now", episode=sid,
-                default="it stays in your Drive; the pipeline sends it itself once YouTube takes a later film" if long and (t := CF._tried(sid)).get("yt_no") and not t.get("again") else "it stays in your Drive; the pipeline does not send it again", dedupe_key=f"special|{sid}")
+                default="it stays in your Drive; the pipeline goes on trying to send it itself" if own or long and r.get("format") == CF.FORMAT and CF._tried(sid).get("yt_no") else "it stays in your Drive; the pipeline sends it itself once YouTube takes a later film" if long and (t := CF._tried(sid)).get("yt_no") and not t.get("again") else "it stays in your Drive; the pipeline does not send it again", dedupe_key=f"special|{sid}")
     return n
 
 def _phone_found(r):

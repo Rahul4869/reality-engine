@@ -723,12 +723,41 @@ def _coming(r, now=None):
 TURNS = ("dare", "hidden", "wish")      # what a long film's first comment asks, by turns (cell COMMENT_TURNS_ON)
 WISH_ASK = 'Your turn: give me a "What if ..." of your own. One of them may become a film.'      # comicidea.wish_from_comment keeps a comment that starts with "What if"
 
+def _own_state():
+    try: return [a for a in json.loads(S("OWN_COMMENT_STATE") or "[]") if isinstance(a, dict)]
+    except (TypeError, ValueError): return []
+
 def next_turn():
-    """The kind whose turn it is: the one after the last long film's comment. None = cell COMMENT_TURNS_ON off: a film asks all it has."""
+    """The kind whose turn it is: the one after the last long film's, settled ({"long": film}) or, before any was, asked. None = cell COMMENT_TURNS_ON off: a film asks all it has."""
     if not S("COMMENT_TURNS_ON", bool): return None
-    try: last = [a["turn"] for a in json.loads(S("OWN_COMMENT_STATE") or "[]") if isinstance(a, dict) and a.get("turn") in TURNS]
-    except (TypeError, ValueError): last = []
+    got = [a for a in _own_state() if a.get("turn") in TURNS]; last = [a["turn"] for a in got if a.get("long")] or [a["turn"] for a in got]
     return TURNS[(TURNS.index(last[-1]) + 1) % len(TURNS)] if last else TURNS[0]
+
+def turn_of_film(fid):
+    """What this long film's one comment asks, settled ONCE (next_turn): when its words under the film are made, so that they know it, else when the comment is. None = turns off."""
+    if (turn := next_turn()) is None: return None
+    state = _own_state()
+    if had := next((a["turn"] for a in state if a.get("long") == str(fid) and a.get("turn") in TURNS), ""): return had
+    from whatifs import comicidea as CI
+    from whatifs.core import set_setting
+    d = next((d for x, d in CI.newest(CI.REC) if x.get("id") == str(fid)), None) or {}
+    kind = _turn_of({"dare": True, "hidden": str(d.get("hidden") or "").strip(), "wish": True}, turn)[0]
+    set_setting("OWN_COMMENT_STATE", json.dumps((state + [{"long": str(fid), "turn": kind}])[-OWN_KEEP:])); return kind
+
+DESC_MOST = 4900      # bytes: publish.clean_meta cuts the words under a film there, from their end
+
+def with_wish_ask(fid, text):
+    """The words under a long film with WISH_ASK once, near their end and never in the first two lines, where its one comment does not ask for it: under every film exactly one place does."""
+    text = str(text or "")
+    if S("SHORT_OWN_COMMENT_ON", bool) and turn_of_film(fid) == "wish" or WISH_ASK in text: return text
+    lines = text.rstrip().split("\n"); at = len(lines)
+    while at and lines[at - 1].lstrip().startswith("#"): at -= 1      # before the search words
+    head, tail = lines[:at], lines[at:]
+    while head and not head[-1].strip(): head.pop()
+    while True:
+        got = "\n".join(head + [""] * max(1, 2 - len(head)) + [WISH_ASK] + (["", *tail] if tail else []))
+        if len(got.encode("utf-8")) <= DESC_MOST or not (tail or len(head) > 1): return got
+        (tail or head).pop()      # a text too long for YouTube loses its end, never this line
 
 def _turn_of(parts, turn):
     """(kind, its words) of one comment: the kind whose turn it is, else the third one; never the kind the film before asked."""
@@ -794,7 +823,8 @@ def own_comment(now=None):
         if not sid or not r.get("yt_id") or not t or sid in done or (now - t).total_seconds() > OWN_HOURS * 3600: continue
         nxt = _coming(r, now) if film else {}
         link, word = ("", "") if film else _long_link(r, st, now); told = []
-        text = _long_question(r, nxt, next_turn(), told) if film else own_text(r, link, word)
+        if film: turn = turn_of_film(sid); state = _own_state()      # settled where its words were made (with_wish_ask), else here
+        text = _long_question(r, nxt, turn, told) if film else own_text(r, link, word)
         if text: text += _older_tail(r, t, now)          # 27 Dec 2026: the comment ends on an older film to watch next
         if not text: continue
         if film and NM.on() and (nxt or NM._state(sid).get("asked")): NM._keep(sid, dict(NM._state(sid), asked=nxt), now)      # the judge reads the answers against what is asked here

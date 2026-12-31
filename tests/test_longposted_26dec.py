@@ -199,10 +199,11 @@ def test_the_page_has_the_field_and_sends_it_the_way_it_sends_his_words():
     assert 'id="ideaBox"' in page and '"filmidea"' in page and "My film idea" in page
 
 
-def test_a_long_film_that_only_waits_goes_the_way_of_his_phone_after_a_day_not_before(monkeypatch, setting):
+def test_a_long_film_that_only_waits_stays_on_its_road_and_its_card_goes_out_after_three_days(monkeypatch, setting):
     """A channel is marked, as after Setup: with none marked nothing is handed to his phone (JOB K30 G2, a meant wait)."""
     setting("YT_CHANNEL_MARK", "x" * 16)
     setting("PAUSED", "FALSE"); setting("POST_BY_HAND_ON", "TRUE"); long("SF1", status=DOOR.NO_VERDICT, yt_id="", file="drive:abc"); DOOR.record("SF1", "pass", {}, "d1")
     monkeypatch.setattr(PUB, "on_channel", lambda title, since=None: "")
     assert REL.by_phone(core.now_utc()) == 0 and spec("SF1")["status"] == DOOR.NO_VERDICT      # it is only waiting for its job
-    assert REL.by_phone(core.now_utc() + H(25)) == 1 and spec("SF1")["status"] == SH.HAND_WAITS
+    assert REL.by_phone(core.now_utc() + H(25)) == 0 and spec("SF1")["status"] == DOOR.NO_VERDICT      # K53: only late, so no card takes it after a day
+    assert REL.by_phone(core.now_utc() + H(73)) == 1 and spec("SF1")["status"] == DOOR.NO_VERDICT and len(cards("special|SF1")) == 1      # K53: the card goes out beside its road
