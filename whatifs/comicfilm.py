@@ -74,10 +74,29 @@ def _brake_stands(x):
     from whatifs import lookfirst as LF
     b = x.get("alive_brake"); return isinstance(b, dict) and b.get("by") == LF.sign()
 
+def _unmoved(how, d):
+    """True = nobody sees this film because its pictures did not move well enough: the brake stopped it, it stands still or could not be made of moving scenes. False = it moved and goes public.
+    None = it says nothing of either: refused or given up for another reason, private for another one, or told by orders written otherwise since."""
+    from whatifs import lookfirst as LF
+    if how.startswith("none"): return True if _brake_stands(d) else None
+    if d.get("no_flow") or (d.get("still") and d.get("still_by") != "grave"): return True if d.get("still_sign") in (None, LF.sign()) else None
+    return None if stays_private(d) else False
+
 def _brake_row(P=None, now=None):
-    """Were the last two films that ended both stopped by the brake over their moving scenes? Then every next film would be written, voiced and painted for the same end: one a week tries whether it goes again (room). A film made since, or orders written otherwise, ends it."""
-    done = sorted(((parse_iso(d.get("closed")) or parse_iso(r.get("ts")) or now or now_utc(), str(r.get("short_id")), d) for r, d in (papers() if P is None else P) if str(r.get("short_id") or "").split(":")[0] in ("made", "none")), key=lambda x: x[0])[-2:]
-    return len(done) == 2 and all(s.startswith("none") and _brake_stands(d) for _t, s, d in done)
+    """Did the last two films that say something of it both fail by how their pictures move (_unmoved)? Then every next film would be written, voiced and painted for the same end: one a week tries whether it goes again (room). One that goes public ends it."""
+    done = sorted(((parse_iso(d.get("closed")) or parse_iso(r.get("ts")) or now or now_utc(), _unmoved(str(r.get("short_id")), d)) for r, d in (papers() if P is None else P) if str(r.get("short_id") or "").split(":")[0] in ("made", "none")), key=lambda x: x[0])
+    return [m for _t, m in done if m is not None][-2:] == [True, True]
+
+ROW_CARD = "pipeline_stop|unmoved"
+def _row_told(p):
+    """After a film has ended: the one card about such a row, which rings; it closes by itself."""
+    from whatifs import notify as NT
+    try:
+        if not _brake_row(): NT.close_key(ROW_CARD, "a film moved well again")
+        elif not any(r.get("dedupe_key") == ROW_CARD and not str(r.get("answer") or "").startswith("done:") for r in store().rows("Owner_Actions")):      # once a row: not again after he has seen it, anew after it closed
+            NT.send("pipeline_stop", "The last two long films do not go public: their pictures did not move well enough. So that no money goes into films nobody sees, only one new long film a week is begun now. "
+                    "It ends by itself with the first one that goes public. If it is still so in two weeks, give this card to a coding assistant.", tier="now", urgent=True, default="one new long film a week is still tried", episode=p["id"], dedupe_key=ROW_CARD)
+    except Exception as x: log(f"the card about films that do not move was not sent: {scrub(x)[:120]}", "WARN")
 
 def _its_turn_again(d, now):
     """K53: may the idea of a film laid aside (_lay_aside) be taken again: a film was made since, or a new month began? Not one the brake stopped each time it came back: it would hold the one place for a day and ask nothing new."""
@@ -4167,10 +4186,8 @@ def _lay_aside(p, why, now, unseen=False):
     try:
         if not any(r.get("dedupe_key") == key for r in store().rows("Owner_Actions")):
             NT.send("slot_skipped", line, episode=p["id"], dedupe_key=key)
-        if brake and _brake_row() and not any(r.get("dedupe_key") == f"comic_brake_row|{brake['by']}" for r in store().rows("Owner_Actions")):
-            NT.send("slot_skipped", "Two films in a row were set aside because the machine that moves their pictures did not make them well enough. So that no money goes into films nobody sees, only one new film a week is begun until one of them comes good. It ends by itself.",
-                    episode=p["id"], dedupe_key=f"comic_brake_row|{brake['by']}")
     except Exception as x: log(f"the line about the film laid aside was not sent: {scrub(x)[:120]}", "WARN")
+    _row_told(p)
     return {"ok": False, "why": "laid aside, what is paid is kept", "id": p["id"]}
 
 def _waited_out(p, why, now, own=False):
@@ -4719,7 +4736,7 @@ def _film(now, private):
     try:                                                                                               # 27 Dec 2026: the proof of the finished film, beside its own files in Drive, for at least 24 months; a proof that cannot be made never holds the film
         from whatifs import proof as PRF; PRF.make(p["id"], os.path.join(WORK, p["id"]), now)
     except Exception as x: log(f"comic film {p['id']}: its proof was not made ({scrub(x)[:160]})", "WARN", p["id"])
-    _close(p, f"made: {p['id']}", now); log(f"comic film {p['id']}: {float(row['sec'] or 0):.0f} s, made", "INFO", p["id"])
+    _close(p, f"made: {p['id']}", now); log(f"comic film {p['id']}: {float(row['sec'] or 0):.0f} s, made", "INFO", p["id"]); _row_told(p)
     now += dt.timedelta(minutes=(time.monotonic() - began) // 600 * 10)      # its hour is counted from the upload, not from the hour the job began
     private = private or stays_private(p)      # by hand, or one that cannot flow (the desk's and a still one are of these too)
     sent = send(row, private or bool(p.get("still")), now)      # still = its views do not really move (paintalive._enough): never public by itself

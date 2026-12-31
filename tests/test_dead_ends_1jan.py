@@ -43,10 +43,15 @@ def test_a_film_whose_own_machine_purse_is_empty_ends_at_that_visit(moving, quie
 def braked(): return {"by": LF.sign(), "of": 12, "no": 7, "why": "7 of its first 12 moving scenes were refused, and no more are ordered"}
 
 
+class Cards(list):
+    """What the owner is told; rang = the keys of what rang on his phone."""
+    def __init__(self): super().__init__(); self.rang = []
+
+
 @pytest.fixture
 def books(monkeypatch):
     """The papers and the ideas of the comic films, as rows: papers([(short_id, json)]) and ideas([...]); cards = what the owner is told."""
-    P, I, cards = [], [], []
+    P, I, cards = [], [], Cards()
     monkeypatch.setattr(CF.ST, "rows", lambda tab: P if tab == CF.PAPER else I)
     def put(tab, id_, now=None, **k):
         rows = P if tab == CF.PAPER else I; r = next((r for r in rows if r["id"] == id_), None)
@@ -54,7 +59,8 @@ def books(monkeypatch):
         r.update(k)
     monkeypatch.setattr(CF.SPL, "_row", put); monkeypatch.setattr(CF, "_book_orders", lambda fid: None)
     from whatifs import notify as NT
-    monkeypatch.setattr(NT, "send", lambda kind, text, episode=None, dedupe_key=None, **k: cards.append((dedupe_key, text)))
+    monkeypatch.setattr(NT, "send", lambda kind, text, episode=None, dedupe_key=None, **k: (cards.append((dedupe_key, text)), rang.append(dedupe_key) if NT.klass(kind) == NT.ALARM else None)); rang = cards.rang
+    monkeypatch.setattr(CF, "store", lambda: type("S", (), {"rows": lambda self, tab: [{"dedupe_key": k_} for k_, _t in cards]})()); monkeypatch.setattr(NT, "close_key", lambda key, why, **k: cards.__setitem__(slice(None), [c for c in cards if c[0] != key]))
     return P, I, cards
 
 
@@ -72,7 +78,7 @@ def test_a_film_braked_again_and_again_gives_its_turn_to_others(books):
 
 
 def test_the_card_of_a_braked_film_says_what_stopped_it(books, monkeypatch):
-    P, I, cards = books; monkeypatch.setattr(CF, "store", lambda: type("S", (), {"rows": lambda self, tab: []})()); monkeypatch.setattr(CF, "_close", lambda p, why, now: P.append({"id": p["id"], "short_id": why, "json": json.dumps(dict(p, closed=core.iso(now)))}))
+    P, I, cards = books; monkeypatch.setattr(CF, "_close", lambda p, why, now: P.append({"id": p["id"], "short_id": why, "json": json.dumps(dict(p, closed=core.iso(now)))}))
     CF._lay_aside({"id": "SC1", "idea": "", "title": "A", "alive_brake": braked()}, "the brake", T0); assert "the machine that moves its pictures" in cards[-1][1] and "7 of its first 12" in cards[-1][1] and "tried again" in cards[-1][1]; P.clear()
     CF._lay_aside({"id": "SC1", "idea": "", "title": "A", "alive_brake": braked(), "brake_again": 2}, "the brake", T0); assert "tried again" not in cards[-1][1] and "in another way" in cards[-1][1] and cards[-1][0] != cards[-2][0]      # nothing is promised that does not come
 
@@ -81,7 +87,6 @@ def test_two_braked_films_in_a_row_let_only_one_film_a_week_begin(books, monkeyp
     from whatifs import facts as FCT, governor as G
     P, I, cards = books; setting("PAINTED_ON", "FALSE"); setting("COMIC_WEEK_FIRST", "3")
     monkeypatch.setattr(G, "comic_month", lambda *a: 15); monkeypatch.setattr(G, "long_first", lambda *a: False); monkeypatch.setattr(FCT, "held", lambda now: False); monkeypatch.setattr(CF, "_full_by_hand", lambda: False); monkeypatch.setattr(CF, "_voice_rest", lambda now: False)
-    monkeypatch.setattr(CF, "store", lambda: type("S", (), {"rows": lambda self, tab: [{"dedupe_key": k} for k, _t in cards]})())
     def january(brake, made=()):
         P.clear(); cards.clear(); now = T0; begins = []
         for n in range(30):
@@ -93,8 +98,29 @@ def test_two_braked_films_in_a_row_let_only_one_film_a_week_begin(books, monkeyp
                 else: monkeypatch.setattr(CF, "_close", lambda q, why, t: P.append({"id": q["id"], "short_id": why, "json": json.dumps(dict(q, closed=core.iso(t)))})); CF._lay_aside(p, "the brake", now + dt.timedelta(hours=1))
         return begins
     got = january(braked()); assert 5 <= len(got) <= 6 and all(b - a >= 7 for a, b in zip(got[2:], got[3:])), got      # the pipeline never stops for good: one film a week tries whether it goes again
-    assert len([k for k, _t in cards if k.startswith("comic_brake_row")]) == 1 and "one new film a week" in next(t for k, t in cards if k.startswith("comic_brake_row"))
+    assert cards.rang == [CF.ROW_CARD] and "one new long film a week" in next(t for k, t in cards if k == CF.ROW_CARD)      # it rings, once
     assert len(january({**braked(), "by": "written otherwise"})) >= 12 and len(january(braked(), made=(3, 4, 5, 6, 7, 8, 9, 10, 11, 12))) > 8      # written otherwise since, or a film made since: as before
+
+
+@pytest.mark.parametrize("private", [{"still": True, "still_by": "clips"}, {"no_flow": True}])
+def test_two_finished_films_kept_private_for_their_movement_hold_the_next_too(books, monkeypatch, setting, private):
+    from whatifs import facts as FCT, governor as G
+    P, I, cards = books; setting("PAINTED_ON", "FALSE"); setting("COMIC_WEEK_FIRST", "3")
+    monkeypatch.setattr(G, "comic_month", lambda *a: 15); monkeypatch.setattr(G, "long_first", lambda *a: False); monkeypatch.setattr(FCT, "held", lambda now: False); monkeypatch.setattr(CF, "_full_by_hand", lambda: False); monkeypatch.setattr(CF, "_voice_rest", lambda now: False)
+    def made(n, day, **k):
+        p = {"id": f"SC{n}", "begun": core.iso(T0 + dt.timedelta(days=day)), "closed": core.iso(T0 + dt.timedelta(days=day, hours=5)), **k}; P.append({"id": p["id"], "short_id": f"made: SC{n}", "json": json.dumps(p)}); CF._row_told(p)
+    room = lambda day: CF.room(T0 + dt.timedelta(days=day))
+    made(1, 0, **private); assert room(1) and not cards.rang; made(2, 1, **private)
+    assert [room(d) for d in (2, 5, 7.9)] == [False] * 3 and room(8.1) and cards.rang == [CF.ROW_CARD]      # nobody sees such a film: until 1 Jan 2027 it counted as made and even ended the row
+    made(3, 8.1, **private); assert not room(9) and room(15.2) and cards.rang == [CF.ROW_CARD]
+    P.append({"id": "SCx", "short_id": "none: nothing new came", "json": json.dumps({"id": "SCx", "closed": core.iso(T0 + dt.timedelta(days=15))})}); made(4, 15.2, still=True, still_by="grave"); assert not room(16)      # these say nothing of how pictures move
+    made(5, 22.3); assert room(22.6) and CF.ROW_CARD not in [k for k, _t in cards]      # one that goes public ends it, and its card
+    P[:] = P[:2]; assert not room(2)
+
+
+def test_a_film_locked_by_orders_written_otherwise_holds_no_other(monkeypatch):
+    lock = {"still": True, "still_by": "clips", "still_sign": LF.sign()}; assert CF._unmoved("made: x", lock) is True; monkeypatch.setattr(LF, "sign", lambda: "written otherwise")
+    assert CF._unmoved("made: x", lock) is None and CF._unmoved("made: x", {}) is False
 
 
 # ------------------------------------------------------------------ small ends
@@ -121,3 +147,12 @@ def test_a_desk_films_extra_voices_do_not_hold_it_when_their_model_has_ended(mon
     monkeypatch.setattr(SV, "speak", lambda *a, **k: (_ for _ in ()).throw(CF.Waits("submit 404: not found"))); q = {"title": "t", "lines": [{"who": "hero", "say": "One.", "takes": 2}], "paper": {"people": [{"name": "hero"}]}}
     for gone in (False, True):
         monkeypatch.setattr(FMD, "voice_gone", lambda kind: gone); p = {"id": "SCOWN", "step": "speaking", "jobs": 0, "rounds": 0, "voice_model": "v4"}; got = CF._own_voices(q, p, T0); assert bool(got.get("ok")) is gone and (p["step"] == "spoken") is gone
+
+
+def test_the_card_of_such_a_row_is_one_open_alarm_and_closes_by_itself(monkeypatch):
+    from whatifs import notify as NT
+    row = [True]; monkeypatch.setattr(CF, "_brake_row", lambda *a: row[0]); mine = lambda: [r for r in NT.open_rows() if r.get("dedupe_key") == CF.ROW_CARD]
+    CF._row_told({"id": "SC1"}); CF._row_told({"id": "SC2"}); assert len(mine()) == 1 and mine()[0]["kind"] == "pipeline_stop" and NT.klass("pipeline_stop") == NT.ALARM
+    core.store().update("Owner_Actions", "id", mine()[0]["id"], {"status": "ANSWERED", "answer": "SEEN"}); CF._row_told({"id": "SC2"}); assert mine() == []      # he has seen it: it does not ring at him every week
+    core.store().update("Owner_Actions", "dedupe_key", CF.ROW_CARD, {"status": "OPEN", "answer": ""}); row[0] = False; CF._row_told({"id": "SC3"}); assert mine() == []
+    row[0] = True; CF._row_told({"id": "SC4"}); assert len(mine()) == 1      # a later row rings anew
