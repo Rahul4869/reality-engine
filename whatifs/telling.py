@@ -20,10 +20,10 @@ Told as "I": the first time the I is seen, one word shows who the I is (boy, gir
 Answer ONLY with this JSON: {"telling": "the whole story as one text"}"""
 READER = """You know nothing of this story. Somebody tells it to you; read it once, as heard. Where did you want to stop? What do you have to know now? Could you tell it on to a friend? Would you have stayed to the end if nobody had asked you to?
 Answer ONLY with this JSON: {"stop": "the words of the ONE place where you wanted to stop, copied exactly; empty when you did not", "why": "why there, else empty", "know": "what you have to know now", "clear": true or false, true when you could tell a friend who wanted what, what was possible and what was not, and why it ended so, "stay": true or false, true when you would have stayed to its end of your own will}"""
-MEND = """STEP: ONE PLACE TOLD ANEW. A story told aloud, and one thing about one place in it. Tell that one place anew by your own judgement, in the same voice; change nothing else.
+MEND = """STEP: ONE PLACE TOLD ANEW. A story told aloud, and one thing about one place in it. Tell that one place anew, better than a listener would guess, in the same voice; change nothing else.
 Answer ONLY with this JSON: {"old": "the passage to replace, copied exactly from the story", "new": "that passage told anew"}"""
 MEND_STRETCHES = """
-THIS TIME every stretch named is told anew too, each about as long as it was: at its end he has got something new (a deed, a laugh, a shock, an answer) and wants the next thing more than before, and what stands before and after it still fits. "old" and "new" stay empty when only stretches are named.
+THIS TIME every stretch named is told anew too, each about as long as it was: at its end he has got something new (a deed, a laugh, a shock, an answer) and, unless it is the last, a new worry or want is open, and what stands before and after it still fits. "old" and "new" stay empty when only stretches are named.
 So the JSON is: {"old": "...", "new": "...", "stretches": [{"n": the number of the stretch, "new": "that whole stretch told anew"}]}"""
 DIVIDE = """STEP: THE PAPER, act %d of 3. The story is already told: THE WORDS OF THIS ACT are the film's words and they are final. Divide them into lines in their order: every word once, none changed, none added,
 none left out; no law and no list above asks for other words, only for pictures. A line is one shot: a sentence may run over two or three shots, and a line that ends inside its sentence says "goes_on": true.
