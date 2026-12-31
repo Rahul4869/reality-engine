@@ -22,6 +22,7 @@ Built: parts 1, 4, 6, 7 whole. NOT built: parts 2, 3 (nothing to change), 5 - se
 - 7 LEARNING. scenecut.py:844 `piece_kinds` in `scene_about`: piece (mark/search), opener (whatif/own_line), end_kind; :842 `LEARN_DIMS`: the
   present learning (`lean_weights`, `_lean_tier`) reads them; rows without them count on no side.
 - Cells (core.py:2496-2500): SCENE_SHORTS now 0 to 3, default stays 2; new PIECE_MARKS_ON TRUE, PIECE_LOOK_ON TRUE. tellkind.STEPS: piecemarks.
+  whatifs/data/decided_no_trace.json: the two switches' reasons; tests/data/standards.json: their signatures.
   docs/CURRENT/ENFORCEMENT_MATRIX.md: one row. tests/conftest.py: the older tests run with both new switches FALSE.
 
 ## Red and green

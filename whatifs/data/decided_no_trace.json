@@ -1,4 +1,6 @@
 {
+ "PIECE_MARKS_ON": "Job 88: its trace is the film's scene-cut row (its marks, kept once a film) and the made pieces under SCENE_ON; it chooses which lines a piece holds and is no law of the paper this check counts",
+ "PIECE_LOOK_ON": "Job 88: its trace is a piece left out on record (its made row says a stranger could not tell it) under SCENE_ON; it is no law of the paper this check counts",
  "FILM_MUSIC_MADE_ON": "its own trace: each piece is kept with its film (made row music) and named on tab Stories (kind music_piece), its fault on the film's paper; no key, no money or a bad piece = the library by rule, so a film without it is no fault",
  "CARDS_TO_WRITER_ON": "the cards stand before the writer as hints (craft.hints) and cell CARDS_SHOWN is their trace; they are no law of the paper this check counts",
  "COMMENT_TURNS_ON": "it shapes the channel's comment under a public film (ladder.next_turn) and is no law of the paper this check counts",

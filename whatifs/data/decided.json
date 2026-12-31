@@ -231,32 +231,6 @@
     "function": "run"
   },
   {
-    "id": "PIECE_MARKS_ON",
-    "said": "A long film's upright pieces are the little stories its writer marked, each whole; a bad mark is refused.",
-    "kind": "switch",
-    "read": "Settings PIECE_MARKS_ON and the scene-cut rows",
-    "must": "on, and a made scene Short is on record",
-    "cell": "PIECE_MARKS_ON",
-    "conditional": true,
-    "trace": "scene_cut",
-    "needs": ["SCENE_ON"],
-    "file": "whatifs/scenecut.py",
-    "function": "marks_of"
-  },
-  {
-    "id": "PIECE_LOOK_ON",
-    "said": "Before a piece is drawn, a stranger who knows nothing of the film must say who, what and how it ends.",
-    "kind": "switch",
-    "read": "Settings PIECE_LOOK_ON and the scene-cut rows",
-    "must": "on, and a made scene Short is on record",
-    "cell": "PIECE_LOOK_ON",
-    "conditional": true,
-    "trace": "scene_cut",
-    "needs": ["SCENE_ON"],
-    "file": "whatifs/scenecut.py",
-    "function": "stranger_look"
-  },
-  {
     "id": "AUTO_MERGE_REPAIRS",
     "said": "A repair whose checks are green goes in without waiting for a tap.",
     "kind": "switch",
