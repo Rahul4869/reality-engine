@@ -4,4 +4,6 @@ desk/k38b-31dec  96378cbf  K38b (base dafb1587, lies clean on it). Its last form
 RED_86.txt beside this file: the red tests of the last whole run on GitHub (19 of eight parts; the other four parts follow here).
 desk/k41-31dec   53b68419  K41 (on dafb1587, lies clean)
 desk/k44-31dec   6f45e757  K44 (on dafb1587, lies clean; touches flowplan.py like K38b: keep both meanings)
-Coming: K42, K43, K45 about 07:45; K49, K50, K51 (thirteen proven faults) about 08:00; K46, K48 about 08:15; K41b, K44b, K47 about 08:25.
+desk/k42-31dec   K42 (on dafb1587)
+RULING on flowplan.py: its ORDERS (ORDER, POWER, VIEW, FAVOURED, last part, repair, bought clip) get ONE hand: K42c, about 09:00, writes them whole from all parts. Until then settle a clash there any way that keeps the tests green; lose no time on it. Everything else in flowplan.py (code) you join as always.
+Coming: K43, K45, K40 about 07:45; K49, K50, K51 about 08:00; K46, K48, K38c about 08:15; K41b, K42b, K44b, K47 about 08:25; K42c 09:00.
