@@ -9,4 +9,6 @@ RULING on flowplan.py: its ORDERS (ORDER, POWER, VIEW, FAVOURED, last part, repa
 desk/k43-31dec   f82331d0  K43 (its base is 51467f61: take its difference; one clash in paintalive.py). K43b follows (shorter hold): its limits win.
 desk/kroad-31dec 80d14b04  THE WHOLE ROAD OF THE FIRST FILM (base: live main + the small mend; take its difference; paintalive.py, comicfilm.py, tests/test_whole_road_31dec.py). MUST be in the big Merge: the first real film is made with it at 00:05 UTC on 1 January. Walk that road once more on the joined whole.
 (desk/kwalk-31dec is empty: ignore it. K40 comes as K40b, whole, about 08:25.)
-Coming: K45 now; K49, K50, K51 about 08:00; K46, K48, K38c about 08:15; K40b, K41b, K42b, K43b, K44b, K47 about 08:25; K42c 09:00.
+desk/k50-31dec   K50 (its base is 51467f61: take its difference; one clash in comicfilm.py)
+THE JOIN SO FAR (K39c + K39d) runs in the pull request's own tests since 07:49 UTC, commit b0757259. Its red tests come into RED_86.txt.
+Coming: K45 now; K49, K51 about 08:00; K46, K48, K38c about 08:15; K40b, K41b, K42b, K43b, K44b, K47 about 08:25; K42c 09:00.
