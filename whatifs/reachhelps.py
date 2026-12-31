@@ -484,10 +484,12 @@ def _wakes_open(rows):
     """{sid: {"vid", "at", "title2", "title", "mark", "shut", "opened", "trying", "refused"}} of the wakes not yet closed: by the log tab, and by the cell when the
     tab says nothing. title and mark: what YouTube showed at closing; shut: 1 = YouTube closed it, 0 = it never said so, None = the run died; opened: it took "public";
     trying: an opening was begun and its end is not written; refused: the last one is known not to have opened it."""
-    out, closed = {}, set()
+    out, closed, told = {}, set(), set()      # told: the tab itself says how far an opening of this wake came
     for r in rows:
         if r.get("feature") != "wake|youtube": continue
         sid = str(r.get("episode_id"))
+        if r.get("status") == "taking": told.discard(sid)
+        elif r.get("status") in ("restoring", "refused", "opened"): told.add(sid)
         if r.get("status") == "taking": e = _ev(r); out[sid] = {"vid": str(e.get("vid") or ""), "at": str(r.get("ts")), "title2": str(e.get("title2") or ""), "title": str(e.get("title") or ""), "mark": str(e.get("mark") or ""), "shut": None, "opened": False, "trying": False, "refused": False}
         elif r.get("status") in ("back", "left"): out.pop(sid, None); closed.add(sid)
         elif sid in out and r.get("status") in ("down", "unknown"): out[sid]["shut"] = 1 if r["status"] == "down" else 0
@@ -501,7 +503,8 @@ def _wakes_open(rows):
     elif cell:
         if out[sid]["shut"] is None: out[sid]["shut"] = cell.get("shut")
         out[sid]["opened"] = out[sid]["opened"] or bool(cell.get("opened"))
-        for k in ("trying", "refused"): out[sid][k] = out[sid][k] or bool(cell.get(k))
+        if sid not in told:      # an older mark in the cell never undoes what the tab says
+            for k in ("trying", "refused"): out[sid][k] = out[sid][k] or bool(cell.get(k))
     return out
 
 def _note_cell(**k):

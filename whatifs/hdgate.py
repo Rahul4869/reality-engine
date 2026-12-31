@@ -288,7 +288,7 @@ def window(e, slot, got, now):
     if ready(got):
         # RUL-U1d 3 (AFB-3): this covers a video YouTube kept on its schedule too (await_approval could not make it private) - it stays AWAITING_APPROVAL with only its urgent `unscheduled|` alarm, never this card beside it, and gets its ONE card at the first tick after it turns SCHEDULED
         if e.get("status") != "SCHEDULED": return                                 # AFB F1 (the B-OWNER audit): "before it goes public" only to a video that goes public - one awaiting his approval or refused his silence gets it at the first tick after his Approve or his silence (`_told` keeps it one)
-        NT.send("prepublic", f"'{title}' goes public on {at}. Optional before that: its end screen, about 30 seconds in Studio, then tap Done: "
+        NT.send("prepublic", f"'{title}' goes public on {at}. Optional before that: its end screen (the next film and the Subscribe button), about 30 seconds in Studio, then tap Done: "
                              f"https://studio.youtube.com/video/{vid}/edit", [("Done", "DONE")], episode=ep,
                 default="it goes out without an end screen", expires_h=max(0.25, (slot - now).total_seconds() / 3600), dedupe_key=f"prepublic|{ep}")
     elif now.astimezone(NT.IST).time() >= dt.time(8, 30) and not _told(f"hd_late|{ep}"):
@@ -318,13 +318,13 @@ def film_cards(now):
                 except Exception as x: log(f"long film {fid}: its covers could not be read for the Studio card: {scrub(x)[:120]}", "WARN", fid)
             if links:
                 text = (f"'{r.get('title') or fid}' is public. Optional, about two minutes in YouTube Studio: https://studio.youtube.com/video/{vid}/edit\n"
-                        "1. Add an end screen with the next film.\n"
-                        f"2. On a computer, under the thumbnail, open A/B Testing and add the two thumbnails: {links[0]} and {links[1]} ; if A/B Testing is not shown there yet, leave it out.\n"
+                        "1. Add an end screen with the next film and the Subscribe button.\n"
+                        f"2. On a computer, under the thumbnail, open A/B Testing and add the two thumbnails: {links[0]} and {links[1]} ; if A/B Testing is not shown there yet, leave it out.{CK.titles_line(fid)}\n"
                         "3. Pin the channel's own comment if there is one.\n"
                         "Tap All done when finished so the end screen is marked done and the pipeline leaves the A/B test alone, or Only the end screen if you did only step 1. Doing nothing is fine.")
                 buttons, default = [("All done", f"NATIVETEST {fid}"), ("Only the end screen", "DONE")], "it stays without an end screen or a test"
             else:
-                text = f"'{r.get('title') or fid}' is public. Optional: its end screen with the next film, about 30 seconds in Studio, then tap Done: https://studio.youtube.com/video/{vid}/edit"
+                text = f"'{r.get('title') or fid}' is public. Optional: its end screen with the next film and the Subscribe button, about 30 seconds in Studio, then tap Done: https://studio.youtube.com/video/{vid}/edit"
                 buttons, default = [("Done", "DONE")], "it stays without an end screen"
             from whatifs import longlearn as LL
             if (hit := LL.answered(fid)) and (old := LL.films()[hit]).get("yt_id"):      # JOB K21: the end screen of the film that broke out leads here

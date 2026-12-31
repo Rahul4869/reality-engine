@@ -964,7 +964,8 @@ class _PaintPurse:
         mt = CW.sized(PAINT_ROLE, amount, system, prompt); need = CW.most(role, system, prompt, mt)      # the answer's room is the same whoever is asked (scenedirector); the dearer mind's price is in `need`
         spent = getattr(p, "spent", None); had = float(spent(p.ep) or 0) if callable(spent) else 0.0
         keep, stop = float(getattr(p, "keep", 0.0) or 0), float(getattr(p, "stop", float("inf")) or float("inf"))
-        if had + need + keep > stop:
+        usual = getattr(p, "usual_gate", None); gate = min(need, float(usual(step))) if usual else need      # a film told twice: its painted sheets and shots are gated at their usual price, never refused for their worst (comicfilm.second_telling)
+        if had + gate + keep > stop:
             small = _room_tokens(role, system, prompt, mt, stop - had - keep) if role == PAINT_ROLE else None      # the strong director is never cut small: the second reader takes over
             if small is None: raise CW.Held(f"money: Rs {had:.0f} spent + Rs {need:.0f} at most for {step} + Rs {keep:.0f} kept is over Rs {stop:.0f}")
             mt = small; need = CW.most(role, system, prompt, mt)

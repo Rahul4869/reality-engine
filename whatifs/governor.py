@@ -767,8 +767,10 @@ def film_short_inr():
 
 def _begun_comic_had():
     """What is spent or out for the long film in the making: it is one of the films counted at its whole price."""
-    CF = road("comicfilm") if S("COMIC_ON", bool) else None; p = CF.current() if CF else None
-    return CF._had(p["id"]) if p else 0.0
+    CF = road("comicfilm") if S("COMIC_ON", bool) else None
+    if not CF: return 0.0
+    p = CF.current(); fid = p["id"] if p else (CF._owed() or (None, {}))[1].get("kept")      # a film that stopped for money is finished first: what it holds counts too
+    return CF._had(fid) if fid else 0.0
 
 def month_line(now=None):
     """The weekly card's one line: the long films made and still to come this month, and what the month has left; "" while long films are not made."""
@@ -831,6 +833,24 @@ def redrawn_inr():
     """What the plan counts for one redrawn Short (SHORT_KEEP_INR), never above the Short's stop. The stop itself is not touched."""
     return _kept_inr("SHORT_KEEP_INR", _short_stop())
 
+def films_bare_inr():
+    """What the last three finished films cost without what is planned beside a film or gives way in it (the machine, every bought clip, the stronger director, its own music): the dearest,
+    with no tenth on top. None until three have ended. It is what a film asks of its own stop (paintalive.bare_film_inr): it rises when a film costs more and only then."""
+    if costs_unread(): return None
+    CF = road("comicfilm")
+    gave = {str(d.get("id")): float(d.get("director_more") or 0) + float((d.get("music") or {}).get("usd") or 0) * S("USD_INR", float) + float((d.get("music") or {}).get("ask_inr") or 0) for _r, d in (CF.papers() if CF else ())}
+    apart = {}
+    for x in store().rows("Cost_Log"):
+        item = str(x.get("item") or "")
+        if (item in ("rented_machine", "hero_clip") or item.startswith("clip_")) and x.get("basis") != "summary":
+            fid = str(x.get("episode_id") or "").split("|")[0]; apart[fid] = apart.get(fid, 0.0) + float(x.get("inr") or 0)
+    got = []
+    for r in sorted((r for r in store().rows("Specials") if r.get("kind") == "setfilm" and r.get("format") == "comic" and r.get("id")), key=lambda r: str(r.get("ts") or ""), reverse=True):
+        fid = str(r["id"]); cost = _paid_for({fid}) - apart.get(fid, 0.0) - gave.get(fid, 0.0)
+        if cost > 0: got.append(cost)
+        if len(got) == 3: return max(got)
+    return None
+
 def keeps_write():
     """THE ONE WRITER of the two keeps; the daily money step calls it (costguard.spend_monitor). A long film still owed keeps the dearest of the last three finished ones and a tenth, never above COMIC_FILM_MAX_INR; fewer than three: empty = that stop.
     A redrawn Short: the dearest of the last five and a tenth, never above STORY_FILM_MAX_INR; none yet: the cell stays. A film's cost is every row of Cost_Log with its id. Nothing is written while a cost cannot be read.
@@ -842,7 +862,7 @@ def keeps_write():
     beside = {}
     CF = road("comicfilm")
     for _r, d in (CF.papers() if CF else ()):
-        beside[str(d.get("id"))] = float(d.get("beside_inr") or 0) + float(d.get("director_more") or 0) + float((d.get("music") or {}).get("usd") or 0) * S("USD_INR", float)
+        beside[str(d.get("id"))] = float(d.get("beside_inr") or 0) + float(d.get("director_more") or 0) + float((d.get("music") or {}).get("usd") or 0) * S("USD_INR", float) + float((d.get("music") or {}).get("ask_inr") or 0)
     machine = lambda i: sum(float(r.get("inr") or 0) for r in store().rows("Cost_Log") if r.get("item") == "rented_machine" and str(r.get("episode_id") or "").split("|")[0] == i and r.get("basis") != "summary")
     def dearest(rows, n):
         got = []

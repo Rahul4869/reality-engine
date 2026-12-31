@@ -887,7 +887,7 @@ def make(p, script, wd, ref=None):
         look(candidates, "loud_sheet.jpg")
     planned = plan()
     for n, idea in enumerate(ideas_list[FIRST:], FIRST + 1):
-        if money_stop or silent or planned < FIRST or _two(candidates, noted=True): break      # cut to two: no fourth or fifth picture is bought in its place
+        if money_stop or silent or planned < FIRST or _two(candidates, noted=True) or CF.second_telling(p): break      # cut to two: no fourth or fifth picture is bought in its place
         before = len(candidates)
         if batch_SL is not None:
             try: money_stop = one(n, idea)
@@ -898,6 +898,7 @@ def make(p, script, wd, ref=None):
     retries, retry_wait, retry_order = 0, [], []
     for at, c in enumerate(list(candidates)):
         if retries >= RETRY_MOST or money_stop or _two(candidates): break
+        if CF.second_telling(p) and c["n"] >= 2: continue      # third to give way: the second thumbnail gets no extra try (both first pictures are bought)
         if not c["faults"] or any(code in ("seller", "lost", "look") for code, _ in c["faults"]): continue      # an unseen picture has no fault to mend
         retries += 1
         if any(code == "child" for code, _ in c["faults"]): c = dict(c, idea=dict(_bare(c["idea"]), alone=True, other="", situation="one of the two is alone and longs for the other", moment="one of the two is alone and longs for the other"))

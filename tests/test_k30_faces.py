@@ -362,7 +362,7 @@ def test_a_second_painting_that_cannot_be_bought_leaves_the_first(tmp_path, monk
 # ------------------------------------------------------------------ 4g and two review findings
 def test_each_person_keeps_his_own_side_of_the_picture_in_no_more_words():
     said = next(l for l in FP.ORDER.splitlines() if "Scenes join" in l)
-    assert "on the same side" not in FP.ORDER and "each person on his own side of the picture" in said
+    assert "on the same side" not in FP.ORDER and "each on his own side" in said
     assert len(said[said.index("Scenes join"):said.index(" No lettering")]) <= 141, said
 
 

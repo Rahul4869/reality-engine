@@ -41,7 +41,7 @@ def uncapped_month(now=None):
 def envelope():
     """What production already keeps back, plus the chat's cap: the caps of the wired capped departments + CHAT_MONTHLY_CAP_INR + the maintenance reserve."""
     from whatifs import governor as G
-    return round(G.org_caps_inr() + S("CHAT_MONTHLY_CAP_INR", float) + max(0.0, S("BUDGET_MAINT_RESERVE_INR", float)), 2)
+    return round(G.org_caps_inr() + S("CHAT_MONTHLY_CAP_INR", float) + G.maint_inr(), 2)
 
 def lines_daily(now=None):
     """BOTH LINES DAILY: "Videos Rs X; the organisation Rs A of Rs B." (A = overhead_month, B = envelope, X = the rest of the month's rows)."""
@@ -636,10 +636,11 @@ def paid_steps(kind="long", most=False, now=None, two_plots=True, seconds=None, 
         L.append(_step_line("loud_covers", "the loud covers: the ideas, three pictures and one look; a fourth, a fifth and two second tries only while two have not passed", 1, usual, "visuals", "sellers.buy+models.ask_vision+models.ask", most_unit=top))
     if S("COVER_PAINTED_ON", bool):      # while the loud covers stand, a painted one is bought only where they fail: in the most alone
         L.append(_step_line("painted_covers", "the painted covers: one painting over each drawn cover and one look beside the drawing; one second try in all at most", 0 if loud else CF.COVERS, pic + look, "visuals", "sellers.buy+models.ask_vision", most_n=CF.COVERS + 1))
-    if S("FILM_MUSIC_MADE_ON", bool):      # the music made for this film (musicmade): two or three pieces usually, at most what its cell of the most pays
+    if S("FILM_MUSIC_MADE_ON", bool):      # the music made for this film (musicmade): three or four pieces usually, at most what its cell of the most pays
         from whatifs import musicmade as MM
-        top = MM.most_pieces(); line = _step_line("film_music", "the music made for this film: two or three pieces, a bad one made once again, never over its cell of the most", min(MM.pieces_n(sec), top), MM.price_usd() * S("USD_INR", float), "sound", "sellers.buy", most_n=top)
+        top = MM.most_pieces(); line = _step_line("film_music", "the music made for this film: three or four pieces, a bad one made once again, never over its cell of the most", min(MM.pieces_n(sec), top), MM.price_usd() * S("USD_INR", float), "sound", "sellers.buy", most_n=top)
         line["calls"] = {"sell:music_made": line["n"]}; L.append(line)
+        L.append(_step_line("film_composer", "the composer's paper for that music: one short ask of our own reader, once more where it cannot be read", 1, 2.5, "sound", "models.ask", most_unit=MM.ASK_MOST_INR, role="composer"))
     check_us, check_most, door = CF.look_inr(sec), CF.look_inr(sec, most=True), CF.door_inr(sec)
     door_top = CF.door_inr(sec, own=True)      # the most lines hold the door's whole room
     checks_n, doors_n = 1 + CF.ROUNDS + int(again or 0), 1 + int(again or 0)

@@ -69,30 +69,29 @@ def test_lyria_is_asked_for_and_its_piece_read(monkeypatch):
 
 def test_the_order_is_the_films_own_story_and_holds_none_of_its_words():
     script, clock = story(); got = MM.orders(script, clock, TOTAL); words = [o["words"] for o in got]; every = "\n".join(words)
-    assert len(got) == 2 and got[0]["a"] == 0 and got[1]["b"] == TOTAL and got[0]["b"] == got[1]["a"]
+    assert len(got) == 3 and got[0]["a"] == 0 and got[-1]["b"] == TOTAL and all(x["b"] == y["a"] for x, y in zip(got, got[1:]))      # one piece a great moment (K38c)
     assert every.isascii() and all(len(w) <= SK.text_most("music_made") for w in words)
     assert not any(n in every for n in NAMES) and not any(w in every for w in ("lamp", "reef", "rows"))      # no story text leaves with the order
-    for need in ("Instrumental only", "no singing", "no spoken words", "love story", "hum", "Do not imitate any artist or song"): assert need in words[0], need
-    assert "tender" in every and "mysterious" in every      # the mood of each third
-    assert "returns, the same tune" in words[1] and "changed" in words[1]
-    for o in got:      # the three strongest moments, each at its second of its piece, with the quiet before it
-        for at, quiet in o["moments"]:
-            assert f"{int(at - o['a']) // 60}:{int(at - o['a']) % 60:02d}" in o["words"] and f"{quiet:.0f} s of near silence" in o["words"]
-    assert sorted(round(at) for o in got for at, _q in o["moments"]) == [45, 120, 170] and got[1]["at"] == pytest.approx(170, abs=1.0)
+    for need in ("Instrumental only", "no singing", "no spoken words", "love story", "hum", "Do not imitate any artist or song", "Instruments:", "never a slow fade in"): assert need in words[0], need
+    assert "tender" in every and "mysterious" in every      # the moods of the score's own parts
+    assert "returns, the same tune" in words[1] and "resolves under the last line" in words[-1]
+    for o in got:
+        (at, quiet), = o["moments"]; assert f"At about {int(at - o['a']) // 60}:{int(round(at - o['a'])) % 60:02d}: near silence for {quiet:g} seconds" in o["words"]
+    assert got[-1]["at"] == pytest.approx(170, abs=1.0) and got[0]["at"] <= 40
 
 
-def test_two_pieces_or_three_as_the_film_is_long():
-    assert MM.pieces_n(525.0) == 2 and MM.pieces_n(600.0) == 3
+def test_three_pieces_or_four_as_the_film_is_long():
+    assert MM.pieces_n(200.0) == 3 and MM.pieces_n(525.0) == 4
 
 
 # ------------------------------------------------------------------ the buying
 def test_the_pieces_are_bought_once_kept_and_counted(film):
-    got = film.ready(); assert [c["kind"] for c in film.lyria] == ["music_made", "music_made"] and len(got) == 2
-    assert film.lyria[0]["refs"] == [] and film.lyria[1]["refs"] == ["audio/mpeg"]      # the second piece hears the first one's theme
-    rows = spent(); assert len(rows) == 2 and {r["provider"] for r in rows} == {"google"} and sum(float(r["inr"]) for r in rows) == pytest.approx(0.20 * FX, abs=0.02)
+    got = film.ready(); assert [c["kind"] for c in film.lyria] == ["music_made"] * 3 and len(got) == 3
+    assert [x["refs"] for x in film.lyria] == [[], ["audio/mpeg"], ["audio/mpeg"]]      # every later piece hears the first one's theme
+    rows = spent(); assert len(rows) == 3 and {r["provider"] for r in rows} == {"google"} and sum(float(r["inr"]) for r in rows) == pytest.approx(0.30 * FX, abs=0.02)
     assert all(os.path.isfile(os.path.join(film.wd, x["file"])) for x in got) and "music" in SF._rows(film.p)      # a file of each piece is kept with the film
     assert len(MM.LAID[FID]) == int(TOTAL * SS._SR)
-    MM.LAID.clear(); assert film.ready() and len(film.lyria) == 2 and FID in MM.LAID      # a second mix buys nothing
+    MM.LAID.clear(); assert film.ready() and len(film.lyria) == 3 and FID in MM.LAID      # a second mix buys nothing
 
 
 def test_the_rise_of_a_piece_meets_the_films_moment(film):
@@ -138,9 +137,9 @@ def test_a_maker_that_fails_never_stops_the_film(film, monkeypatch):
 
 
 def test_the_same_piece_is_never_in_two_films(film):
-    film.lyria.make = lambda k: tune(118.0, seed=1 + (k - 1) % 2)      # the maker gives the same two pieces again and again
-    film.p["id"] = "K38ONE"; assert len(film.ready()) == 2
-    two = dict(film.p, id="K38TWO"); two.pop("music"); assert film.ready(two) is None and len(film.lyria) == 4 and "another film" in two["music"]["faults"][-1]
+    film.lyria.make = lambda k: tune(118.0, seed=1 + (k - 1) % 3)      # the maker gives the same three pieces again and again
+    film.p["id"] = "K38ONE"; assert len(film.ready()) == 3
+    two = dict(film.p, id="K38TWO"); two.pop("music"); assert film.ready(two) is None and len(film.lyria) == 5 and "another film" in two["music"]["faults"][-1]
 
 
 # ------------------------------------------------------------------ the mix and the money
@@ -164,15 +163,15 @@ def test_the_films_sound_step_asks_for_its_music_first(tmp_path, monkeypatch):
 
 def test_the_films_price_and_its_stop_count_it(film, setting):
     line = next(x for x in CG.paid_steps("long", seconds=525.0) if x["key"] == "film_music")
-    assert line["usual_inr"] == pytest.approx(2 * 0.10 * FX) and line["most_inr"] == pytest.approx(0.40 * FX)
+    assert line["usual_inr"] == pytest.approx(4 * 0.10 * FX) and line["most_inr"] == pytest.approx(0.40 * FX)
     p = {"id": "Q", "seconds": 525.0}; price, rest = CF.price_inr(p), CF.rest_inr(p, "pictures")
-    assert MM.left_inr(p) == pytest.approx(2 * 0.10 * FX) and MM.left_inr(dict(p, music={})) == 0
+    assert MM.left_inr(p) == pytest.approx(4 * 0.10 * FX + MM.ASK_MOST_INR) and MM.left_inr(dict(p, music={})) == 0
     setting("FILM_MUSIC_MADE_ON", "FALSE")
     assert CF.rest_inr(p, "pictures") == rest      # no gate keeps it free: it never takes the room of a painting or a moving scene
-    assert price - CF.price_inr(p) == pytest.approx(0.40 * FX) and not any(x["key"] == "film_music" for x in CG.paid_steps("long"))
+    assert price - CF.price_inr(p) == pytest.approx(0.40 * FX + MM.ASK_MOST_INR) and not any(x["key"] in ("film_music", "film_composer") for x in CG.paid_steps("long"))      # the composer's ask too
 
 
 def test_googles_credit_pays_it(film, setting):
     from whatifs.org import finance as FIN
     setting("GOOGLE_CREDIT_MONTH_INR", "1000"); setting("GOOGLE_CREDIT_PROVEN_AT", core.now_utc().strftime("%Y-%m-%d")); film.ready(); core.flush_costs(); FIN._cache.clear()      # the cover reads the ledger again after its own short cache
-    assert FIN.google_cover() == pytest.approx(0.20 * FX, abs=0.02)
+    assert FIN.google_cover() == pytest.approx(0.30 * FX, abs=0.02)

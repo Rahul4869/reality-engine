@@ -360,6 +360,7 @@ def _ask_purse(p):
     def keep_for(parts_left):
         purse.keep, purse.all_usual = never + parts_left * part, later + (parts_left + 1) * part
     purse.keep_for = keep_for
+    if CF.second_telling(p): purse.usual_gate = ask_usual      # its painted shots never give way: they are gated at their usual price, not at the worst one
     # a re-ask that only mends notes is bought only if the film could still pay one mend after its check (the look again and a shots part) beside all still to come
     purse.note_room = lambda: float(purse.spent(purse.ep) or 0) + purse.all_usual + CF.look_inr(sec) + part <= float(getattr(purse, "stop", float("inf")) or float("inf"))
     keep_for(0)
@@ -375,6 +376,7 @@ def _sheet_purse(p):
     after = next((float(x["inr"]) for x in lines if x["key"] == "painted_sheets"), 0.0) + shot_parts() * ask_usual(PP.SHOTS_STEP) - SD.back_inr(p)
     purse = _purse(p, "voice")
     purse.keep = after + _never_falls(p, sec)
+    if CF.second_telling(p): purse.usual_gate = ask_usual      # as for its shots (_ask_purse)
     if not CF._out(p["id"]): purse.all_usual = after + CF.drawn_later_inr(p, sec) - EYE.usual_inr(p, sec) + ask_usual(PP.SHEETS_STEP)
     if PP.cause_on():      # no room with every sheet kept: the cause law's extra sheet is the last to yield (the order itself leaves it out if it must)
         from whatifs import paintbuy as PB, storyrun as STR
@@ -1621,6 +1623,40 @@ def _cuts_of(plan, shot, frames, fps):
     return sorted({int(round(v * fps)) for v in vals if 0 < v * fps < frames})
 
 
+BREATH_HOLD_S, BREATH_LEAST_S = 0.5, 0.33      # the picture stands so long before the film's greatest deed, inside the silence the sound makes there
+
+
+def breath(script, v=None):
+    """(from, to) in film seconds in which the picture holds before the film's greatest deed: it ends on the very second on which the painted sound breaks its silence (comicfilm.bed: the same moment, the
+    same window); None = the sound makes no silence there, or too short a one."""
+    from whatifs import eyemend as EYE, score as SC, stagesound as SO
+    try:
+        clock = _clock_of(v); total = _clock_end(clock)      # the clock's own end: each machine that names a segment holds another record of the voice
+        if not (isinstance(clock, dict) and SC.on(script, total)): return None
+        heard = EYE.effects(script, [{"t": float(t), "name": name, "gain": 1.0} for t, name in hits(script, {"clock": clock, "seconds": total})])
+        if not SO.moments(script) and (m := SO.told_moment(script, clock, heard)): script = dict(script, moments=[m])
+        deep = SC._deep_of(script, clock, total)
+        if not deep: return None
+        end, start, stop = deep
+        if strike := SO.deep_strike(script, clock, heard):
+            every = SO.moments(script); end = strike[0]; start, stop = SO.hush_window(end, every[SO.deep_index(every, SO._lines_of(script))], True)
+        hold = min(BREATH_HOLD_S, end - (start if stop > start else end - SO.DEEP_OUT_S[0]))
+        return (round(end - hold, 3), round(end, 3)) if hold >= BREATH_LEAST_S - 1e-9 else None
+    except Exception as e:
+        log(f"the picture takes no breath before its greatest deed ({type(e).__name__}: {scrub(e)[:100]})", "WARN"); return None
+
+
+def _held_for(out, hold, fps):
+    """The breath laid into the segments, each on its own shot's clock. A cut that falls inside it: it is taken before the cut, so no new picture appears frozen."""
+    if not hold: return out
+    a, b = hold; cut = max((s["from"] / fps for s in out if a < s["from"] / fps <= b), default=None)
+    if cut is not None: a, b = cut - (b - a), cut
+    for s in out:
+        t0 = s["shot_from"] / fps
+        if t0 < b and s["to"] / fps > a: s["plan"] = {**s["plan"], "breath": [round(a - t0, 3), round(b - t0, 3)]}
+    return out
+
+
 def segments(script, v=None):
     """One segment a shot (or a view in it): its plan, its frames in the film and in its shot. A shot whose plan is a LIST (paintplan.plan on a shot with cuts) gives one segment a view, each view its own plan and its own clock from 0 (shot_from is the view's first frame). The views partition the film's pictures, so nothing is gained or lost at a cut. Shot times come from shot_times alone."""
     painted = (script or {}).get("painted") or {}
@@ -1663,6 +1699,25 @@ def segments(script, v=None):
                 continue
             out.append({"shot": i, "seg": j, "view": j, "from": a + offs[j], "to": a + offs[j + 1], "frames": offs[j + 1] - offs[j],
                         "shot_from": a, "fps": fps, "start_s": round((a + offs[j]) / fps, 3), "plan": plan if isinstance(plan, dict) else {}})
+    return _sub_ask(_held_for(out, breath(script, v), fps), script)
+
+
+SUB_ASK_S = 3.5                         # the seconds the one small ask stands over a long film's last picture
+SUB_BOX = (0.27, 0.80, 0.73, 0.875)      # where, as parts of the picture: low in the middle, the corners left to the end screen
+
+
+def _sub_ask(out, script):
+    """31 Dec 2026 (C1-1): the story writer's one small ask over the last picture, in the film's own lettering (paintlive.letters): light letters on a dark edge. No such line, or cell SMALL_WRITING_ON off: the plans as they are."""
+    from whatifs import comicwrite as CW
+    words = CW.sub_ask_of(((script or {}).get("paper") or {}).get("sub_ask")) if out and S("SMALL_WRITING_ON", bool) else ""
+    if not words: return out
+    fps = out[-1]["fps"]; cut = out[-1]["to"] - int(round(SUB_ASK_S * fps)); x0, y0, x1, y1 = SUB_BOX
+    for i, seg in enumerate(out):
+        if seg["to"] <= cut: continue
+        t0 = round(max(0, cut - seg["shot_from"]) / fps - (seg["plan"].get("span") or [0])[0], 3)      # the drawer counts from where a plan's span begins
+        marks = [{"text": words, "quad": [[x0 + dx, y0 + dy], [x1 + dx, y0 + dy], [x1 + dx, y1 + dy], [x0 + dx, y1 + dy]], "ink": ink, "t0": t0, "t1": 1e9, "ask": 1}
+                 for dx, dy, ink in [(a, b, [20, 12, 16]) for a in (-.0022, .0022) for b in (-.004, .004)] + [(0, 0, [244, 244, 244])]]
+        out[i] = dict(seg, plan=dict(seg["plan"], letters=list(seg["plan"].get("letters") or []) + marks))
     return out
 
 
@@ -1698,7 +1753,7 @@ def segment_name(seg, idx):
     plan = seg.get("plan") or {}
     payload = {"plan": {k: plan.get(k) for k in ("layers", "cam", "sweep", "sparks", "shut", "rain", "shade", "w", "h", "secs", "bridge", "bridge_out", "letters", "sweep_under")},
                "fps": seg.get("fps"), "frames": seg.get("frames"), "at": seg.get("from", 0) - seg.get("shot_from", 0),
-               "pics": _pics_of(plan), "drawer": _drawer_fp(), **({"finish": FIN.version()} if FIN.on() else {})}
+               "pics": _pics_of(plan), "drawer": _drawer_fp(), **({"finish": FIN.version()} if FIN.on() else {}), **({"breath": plan["breath"]} if plan.get("breath") else {})}
     return f"pscene{idx:03d}_" + hashlib.md5(json.dumps(payload, sort_keys=True, default=str).encode()).hexdigest()[:12] + ".mp4"
 
 

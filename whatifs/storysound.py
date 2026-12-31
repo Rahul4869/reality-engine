@@ -94,6 +94,27 @@ def _rec(name):
         x, r = sf.read(os.path.join(RECORDED, f"{name}.ogg"), dtype="float64"); x = x if x.ndim == 1 else x.mean(1); return _peak(x if (library().get(name) or {}).get("place") else _from_onset(x)) if r == _SR and len(x) else None
     except Exception: return None
 
+STROKE_WITHIN_S = 0.6      # an attack that comes later than this is no stroke of the recording but something that happens in it
+def first_stroke(x, rate=_SR):
+    """The second of a recording's first hard stroke: where its level first reaches half its loudest, out of something at most half as loud (or out of nothing), stepped back to the foot of that rise.
+    Never the loudest place: in a long sound that comes late. 0 = it swells into that level or reaches it after STROKE_WITHIN_S: it has no stroke and is placed by its start."""
+    w = max(1, int(0.004 * rate)); top = float(np.max(np.abs(x))) if len(x) else 0.0
+    env = np.array([np.abs(x[i:i + w]).max() for i in range(0, min(len(x), int((STROKE_WITHIN_S + 0.1) * rate)), w)])
+    i = next((k for k in range(len(env)) if env[k] >= 0.5 * top > 0), None)
+    if i is None or i * w > STROKE_WITHIN_S * rate or (i >= 5 and env[i - 5:i].min() > 0.5 * env[i]): return 0.0
+    j = i
+    while j > 0 and i - j < 3 and env[j - 1] >= 0.2 * top: j -= 1
+    return j * w / rate
+
+
+def stroke(name, x=None, pitch=0):
+    """A recording's first hard stroke, measured once and kept on its line of list.json ("stroke"); one without a line is measured from the samples that are laid (x, already pitched by `pitch`)."""
+    kept = (library().get(str(name or "")) or {}).get("stroke")
+    if kept is not None: return float(kept) / 2 ** (float(pitch or 0) / 12.0)
+    x = _rec(str(name or "")) if x is None else x
+    return 0.0 if x is None else first_stroke(x)
+
+
 def _put(out, at, x, g=1.0):
     i = int(round(at * _SR)); e = min(len(out), i + len(x))
     if 0 <= i < e: out[i:e] += x[:e - i] * g

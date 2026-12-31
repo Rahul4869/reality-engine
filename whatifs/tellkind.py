@@ -37,7 +37,7 @@ def hook(*ds):
         with open(HOOKS, encoding="utf-8") as f: parts = re.split(r"^## +([A-Z]+)\s*$", f.read().strip(), flags=re.M)
     except OSError: return ""
     have = {parts[i]: parts[i + 1].strip() for i in range(1, len(parts) - 1, 2)}; mine = []
-    kinds = [of(d) for d in ds or ({},)]; have.update({k: _said(k) for k in kinds if k in _OWN})
+    kinds = [of(d) for d in ds or ({},)]; have.update({k: _own_said(k) for k in kinds if k in _OWN})
     for kind in kinds:
         k = kind if kind in have else "OTHER"
         if k not in mine: mine.append(k)
@@ -45,7 +45,18 @@ def hook(*ds):
 
 HARD = {"THRONE": "Nobody looks like a living politician; no flag, party sign or uniform of today.", "UNCANNY": "No blood, no wound, no torture."}      # these stand in the kind's lines too; whoever paints reads them alone
 
-def guide(): return re.sub(r" SOUND: [^\n]*", "", _text()) if on() else ""      # the teller writes words: each kind's sound goes to those who make it (note)
+def guide(d=None):
+    """What the teller of a story reads of the kinds: all of them while it has none, else what they share and its own (told_lines). Each kind's sound goes to those who make it (note)."""
+    if not on(): return ""
+    return _text().split("\n## ")[0].strip() + "\n" + told_lines(d) if of(d) else re.sub(r" SOUND: [^\n]*", "", _text())
+
+TOLD = (("TOLD BY", "TOLD BY"), ("FEELS", "THE VIEWER FEELS, in turn"), ("TRUE TO THE REAL THING", "TRUE TO THE REAL THING"), ("SCENES", "SCENES"))      # what a writer of words needs of his kind; whom it is for stands in WHO LISTENS, light and sound go to those who make them
+
+def _said(d, words): return "\n".join(f"{b}: {said}" for a, b in TOLD if a in words and (said := line(d, a)))
+
+def told_lines(d):
+    """31 Dec 2026 (his 1671, 1675, 1702): how a film of this kind is told, for the one who writes every spoken word; "" without a kind."""
+    return f"HOW A FILM OF THIS KIND, {of(d)}, IS TOLD. Where it is more exact than what every film is told, it goes first.\n" + _said(d, [a for a, _b in TOLD]) if of(d) else ""
 
 def asked(d=None):
     """The telling's own field: the thirteen, and the idea's own name where it brought one."""
@@ -91,7 +102,7 @@ def keep(d, now=None):
     from whatifs import setplan as SPL
     SPL._row(NEW_KIND, _word(d.get("tell_kind")), now, json=json.dumps(got))
 
-def _said(k): return " ".join(f"{label}: {_OWN[k][key]}." for key, label in FIELDS)
+def _own_said(k): return " ".join(f"{label}: {_OWN[k][key]}." for key, label in FIELDS)
 
 def name(word):
     """The kind a word names: one of the thirteen, or one an idea brought with its block; "" = none."""
@@ -114,7 +125,7 @@ def note(d):
     """What everybody who works on this film is told of its kind; "" without one."""
     k = of(d)
     if not k: return ""
-    lines = blocks().get(k) or f"{ANY}\n{_said(k)}"      # a kind of its own has no viewer of its own: the channel's
+    lines = blocks().get(k) or f"{ANY}\n{_own_said(k)}"      # a kind of its own has no viewer of its own: the channel's
     return f"THIS FILM'S KIND: {k}. Everything serves its one viewer.\n{lines}"
 
 def viewer(d):
@@ -189,17 +200,16 @@ def own_plot(d):
     k = of(d); return "" if k in ("POWER", "WISH") else k
 
 def plot_lines(d, scenes=True):
-    """What the plot writer of such a film is told of its kind: what is felt, its scenes and what holds him (scenes False = for its mend, which builds none anew)."""
-    k = own_plot(d)
+    """What the plot writer of a film is told of its kind: who tells it, what is felt, what must be true, its scenes and what holds him (scenes False = for its mend, which builds none anew)."""
+    k = of(d)
     if not k: return ""
     hold = hook(d).partition(f"\n{k}: ")[2].partition("HOLD: ")[2]      # not headed "THIS FILM'S KIND: ": that mark says the viewer is named already
-    seen = line(d, "SCENES") if scenes else ""
-    return f"FOR THIS KIND, {k}:\nFEELS: {line(d, 'FEELS')}" + (f"\nSCENES: {seen}" if seen else "") + (f"\nHOLD: {hold}" if hold else "")
+    return f"FOR THIS KIND, {k}{' (where a law above says otherwise, this holds)' if k == 'WISH' else ''}:\n" + _said(d, [a for a, _b in TOLD if scenes or a in ("FEELS", "TRUE TO THE REAL THING")]) + (f"\nHOLD: {hold}" if hold else "")
 
 def line(d, word):
     """One line of the film's kind (FEELS, SCENES, LIGHT, SOUND ...); "" without a kind."""
     if (k := of(d)) in _OWN: return _OWN[k].get({"FEELS": "feelings", "PICTURE": "picture"}.get(word, ""), "")
-    m = re.search(rf"\b{word}:? (.+?)(?=\s+(?:TRUE TO THE|PEOPLE:|SCENES:|LIGHT:|SOUND:)|\Z)", blocks().get(of(d), ""), re.S); return m.group(1).strip() if m else ""
+    m = re.search(rf"\b{word}:? (.+?)(?=\s+(?:FEELS |TRUE TO THE|PEOPLE:|SCENES:|LIGHT:|SOUND:)|\Z)", blocks().get(of(d), ""), re.S); return m.group(1).strip() if m else ""
 
 def craft(d, word):
     """What one craft's own question gets of the kind, as keywords: {} without one."""

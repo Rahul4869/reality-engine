@@ -510,8 +510,8 @@ def test_his_window_card(monkeypatch, setting, gate_on):
     vid = _long("EPL04")
     assert HG.tick(_t(2, 0)) == []; c = _rows("prepublic")                                                       # 07:30 India time - through the tick (no Short waits)
     assert len(c) == 1 and c[0]["episode_id"] == "EPL04" and json.loads(c[0]["buttons"]) == [["Done", "DONE"]] and c[0]["default_action"] == "it goes out without an end screen"
-    assert __import__("re").fullmatch(r"'Title EPL04' goes public on \w{3} \d+ \w{3}, 8:00 pm\. Optional before that: its end screen, about 30 seconds in Studio, then tap Done: "
-                                      r"https://studio\.youtube\.com/video/" + vid + "/edit", c[0]["text"]), c[0]["text"]      # TOOLS PART B W7 (moved BY DESIGN): his India clock words, never "Tonight 20:00"
+    assert __import__("re").fullmatch(r"'Title EPL04' goes public on \w{3} \d+ \w{3}, 8:00 pm\. Optional before that: its end screen \(the next film and the Subscribe button\), about 30 seconds in Studio, then tap Done: "
+                                      r"https://studio\.youtube\.com/video/" + vid + "/edit", c[0]["text"]), c[0]["text"]      # pin moved BY DESIGN, 31 Dec (C1-1): the card names the Subscribe button. TOOLS PART B W7 (moved BY DESIGN): his India clock words, never "Tonight 20:00"
     assert NT.optional(c[0]) and c[0]["id"] not in {r["id"] for r in NT.needs()} and c[0]["expires_at"]      # G2 (22 Dec 2026): it goes out without him, so its tap is optional: on the video's own row, not in "Needs you"
     setting("CARDS_RULE_ON", "FALSE")      # ... and from here on the older list, which WhatsApp's "needs" carried it in
     assert c[0]["id"] in {r["id"] for r in NT.needs()}

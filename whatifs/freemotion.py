@@ -8,15 +8,16 @@ TAB = "Free_Motion"
 CLIENT = "1.7.1"                    # Modal's client, in a folder of its own (special.yml, free_motion.yml): nothing of it touches the pipeline's packages
 KEYS = ("MODAL_TOKEN_ID", "MODAL_TOKEN_SECRET")
 SIFT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "takepick.py")
+SMOOTH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "cloud_smooth.py")      # the pictures between, made on the clip machine (SMOOTH_CLIPS_ON)
 LIMIT_MARGIN_USD = 1.5             # so far under Modal's own limit the program stops: what runs is counted a little later than it is used
 CREDIT_USD = 30.0                   # Modal's credit a month (modal.com/pricing, 22 Dec 2026): no cell can lift the stop above it
 LIMIT_MIN = 20                      # the longest a Short ever waits for its free clips
 BUSY_S = 300                        # no machine by then: today's maker
 PROOF_USD, PROOF_MIN = 1.50, 40     # the proof's own stop, and its own time (the weights may have to be brought first)
 PROOF_FELT_USD = 0.95               # the stop of the felt film's proof: two scenes, one edit, one clip and one that goes on from it
-PROOF_STILLS = (("data/story/style/people.jpg", "The old woman laughs and swings her bread shovel, the postman leaps and his letters fly, the stone robot reaches forward. The camera stands still."),
-                ("data/story/style/place.jpg", "The waterfall pours and the river runs under the stone bridge, leaves stir in the wind, clouds drift by. The camera moves slowly closer."),
-                ("data/story/style/people.jpg", "The girl in orange jumps with her arms wide, her braid swings, drops of water fly past. The camera moves slowly closer."))
+PROOF_STILLS = (("data/story/style/flow.jpg", "The bearded man throws his head back and laughs, the old woman stabs her finger forward and shouts. The camera stands still."),      # the machine gets the upright middle of it: these are the people who stand there
+                ("data/story/style/flow.jpg", "The paper lanterns swing in the wind, his beard and her silver hair stir, the wet street glitters. The camera moves slowly closer."),
+                ("data/story/style/flow.jpg", "The old woman lowers her arm and turns her head; behind her the man in the long dark coat raises one eyebrow. The camera moves slowly closer."))
 
 
 def month(): return now_utc().strftime("%Y-%m")            # Modal's billing month is the calendar month in UTC
@@ -26,7 +27,7 @@ def stop_usd():
     """The month's stop. FREE_MOTION_PAID_ON (off as it ships; it needs a spend limit above 0 at Modal, which only the owner sets): past the free credit the machines are paid for, as far as this month's budget goes."""
     if not S("FREE_MOTION_PAID_ON", bool): return free_usd()
     from whatifs import governor as G
-    return min(most_usd(), max(free_usd(), used_usd()) + max(0.0, G.production_room_inr()) / S("USD_INR", float))
+    return min(most_usd(), max(free_usd(), booked_usd()) + max(0.0, G.production_room_inr()) / S("USD_INR", float))      # open rows are a reservation: they count in used_usd, never here
 
 def most_usd():
     """The most dollars of the machine's use in a month, free and paid together: what Modal lets the account use (limit_usd), never under the free credit."""
@@ -48,6 +49,10 @@ def _rows():
     except Exception: store().ensure_tabs(); return store().rows(TAB)
 
 def used_usd(rows=None): return sum(_n(r.get("usd"), CM.USD_RUN_MOST) for r in (_rows() if rows is None else rows) if str(r.get("month")) == month())
+
+def booked_usd(but=""):
+    """The month's dollars that are in the books: an open row is only a reservation, its paid part is booked when it is shut."""
+    return used_usd([r for r in _rows() if r.get("state") != "open" and str(r.get("run")) != but])
 
 def spent_usd(ep, rows=None): return sum(_n(r.get("usd"), CM.TAKES_USD_MOST) for r in (_rows() if rows is None else rows) if str(r.get("ep")) == str(ep))      # of every month
 
@@ -103,7 +108,7 @@ def _env(): return {k: os.environ[k] for k in ("PATH", "HOME", "LANG") + KEYS if
 def _interrupt(p): p.terminate() if os.name == "nt" else p.send_signal(signal.SIGINT)      # Windows knows no such signal: there it is ended
 
 def _lay(d):
-    for f in (CM.__file__, CP.__file__, SIFT):                                      # the sift (part P) runs inside the clip machine; not in this tree = nothing is thrown out there
+    for f in (CM.__file__, CP.__file__, SIFT, SMOOTH):                                      # the sift (part P) runs inside the clip machine; not in this tree = nothing is thrown out there
         if os.path.isfile(f): shutil.copy(f, os.path.join(d, os.path.basename(f)))
 
 def _child(d, limit, allow, script="cloud_motion.py", tick=None):
@@ -278,7 +283,7 @@ def _order(what, jobs, ep, no=None, wd=None):
             if what == "clip":
                 a = str(j["after"]) if j.get("after") is not None else None
                 if a is None and not j.get("first"): raise ValueError("it has no first picture and no clip to go on from")
-                x.update(n=CM.grid(j["secs"]), kind=dict(j.get("kind") or {}), after=a, first=pic(j["first"], w, h, bool(j.get("sharp"))) if a is None else None, last=pic(j["last"], w, h, bool(j.get("sharp"))) if j.get("last") else None, **({"sharp": True} if j.get("sharp") else {}))
+                x.update(n=CM.grid(j["secs"]), kind=dict(j.get("kind") or {}), after=a, first=pic(j["first"], w, h, bool(j.get("sharp"))) if a is None else None, last=pic(j["last"], w, h, bool(j.get("sharp"))) if j.get("last") else None, **({"sharp": True, "smooth": S("SMOOTH_CLIPS_ON", bool)} if j.get("sharp") else {}))
             else: x.update(refs=[pic(p) for p in j.get("refs") or []], no=str(j.get("no") or ""))      # no = this order's own words for what must not be seen (a story's)
             if what == "edit" and not x["refs"]: raise ValueError("an edit without a picture")
             ok[key] = x
@@ -362,6 +367,8 @@ def _takes_run(what, jobs, files, keys, ep, run, room, limit, top=None):
         if not done: log("free takes: the run's row was not closed; it stays at its most", "WARN", ep)
         n = sum(len(v) for v in got.values()); log(f"free takes: {n} {WHAT[what]} for {len(got)} of {len(jobs)} orders came home in {time.time() - t0:.0f} s, USD {usd:.2f} counted, the model in after {r.get('load_s', 0):.0f} s, "
             f"{sum(x['s'] for x in came) / max(1, len(came)):.1f} s a take" + (f" ({why}{', ' + str(r.get('err')) if r.get('err') else ''})" if why else ""), "INFO", ep)
+        rough = [str(x["err"]) for x in came if "smooth" in str(x.get("err"))]
+        if rough: log(f"free takes: {len(rough)} of {len(came)} clips have no pictures between and go on at 24 a second: {rough[0]}", "WARN", ep)
         return got, why, row
     finally: shutil.rmtree(d, ignore_errors=True)
 
@@ -511,7 +518,7 @@ class Film:
     def _shut(self, run, usd, used):
         """The open row set to what the ask has cost; one that cannot be set stays at its most."""
         try:
-            _money(used_usd([r for r in _rows() if str(r.get("run")) != run]), usd, self.ep)
+            _money(booked_usd(run), usd, self.ep)
             if store().update(TAB, "run", run, {"state": "closed", "used": used, "usd": round(usd, 4), "closed": iso()}): return
         except Exception: pass
         log("film: the ask's row was not closed; it stays at its most", "WARN", self.ep)
@@ -598,7 +605,7 @@ def _money(was, usd, ep):
 
 def book(ep, usd, asked=0, used=0):
     """An ask's dollars on the tab, one closed row: so that the month's count and the next film know of them. (A job that comes after the maker's may book what the maker told, when no row of it came home.)"""
-    _money(used_usd(), usd, ep)
+    _money(booked_usd(), usd, ep)
     store().append(TAB, [{"run": f"{ep} film {iso()} {os.urandom(2).hex()}", "month": month(), "ts": iso(), "ep": ep, "state": "closed", "asked": asked, "used": used, "usd_most": round(usd, 4), "usd": round(usd, 4), "freed_inr": 0, "why": "", "closed": iso()}])
 
 # ------------------------------------------------------------------ his one line
@@ -640,11 +647,11 @@ FELT_MOVE = "From the very first frame the storm hits him violently: his head je
 def proof_felt():
     """The felt film's machines once each, through the same road (`takes`), at most PROOF_FELT_USD inside the month's stop: two scenes, one edit of the first with our own man in it, a clip of that, and
     one that goes on from it. Pass = all five came home; it writes FREE_MOTION_PROOF and switches nothing on. The files are left in out/free_motion/."""
-    here = os.path.dirname(os.path.abspath(__file__)); out = os.path.join("out", "free_motion"); os.makedirs(out, exist_ok=True); ep = f"proof {iso()}"; own = os.path.join(here, "data", "story", "style", "people.jpg")
+    here = os.path.dirname(os.path.abspath(__file__)); out = os.path.join("out", "free_motion"); os.makedirs(out, exist_ok=True); ep = f"proof {iso()}"; own = os.path.join(here, "data", "story", "style", "flow.jpg")
     scene = lambda key, words: {"key": key, "make": "scene", "words": words + " A painted picture of an animated film, one man only, no lettering.", "refs": [], "seeds": 1, "w": 1152, "h": 2048}
     a = takes("scene", [scene("face", "Extreme close-up of a man's face, tilted, filling the frame, his eyes wide, his brows high, his jaw open, the cords of his neck tight, white frost on his brows, his hair flung one way by a snowstorm."),
                         scene("lake", "A tiny man stands alone on a vast frozen lake seen from high above, dark clear ice under him, a storm front of snow comes at him.")], ep, proof=True)
-    b = takes("edit", [{"key": "man", "words": "Picture 1 is the scene, picture 2 shows painted people. Put the postman of picture 2 into picture 1 in the place of the man there: his face, his hair, his build. Keep the pose, the framing, the light and the frost exactly as they are in picture 1.",
+    b = takes("edit", [{"key": "man", "words": "Picture 1 is the scene, picture 2 shows painted people. Put the man in the long dark coat of picture 2 into picture 1 in the place of the man there: his face, his hair, his build. Keep the pose, the framing, the light and the frost exactly as they are in picture 1.",
                         "refs": [a["face"][0], own], "seeds": 1, "w": 928, "h": 1664}], ep, proof=True) if a.get("face") else {}
     job = {"words": FELT_MOVE, "kind": {"id": "proof", "view": "extreme-close"}, "tries": 1, "w": 720, "h": 1280, "last": None}
     c = takes("clip", [dict(job, key="hit", first=b["man"][0], after=None, secs=97 / 24, seed=1), dict(job, key="on", first=None, after="hit", secs=57 / 24, seed=2)], ep, proof=True) if b.get("man") else {}

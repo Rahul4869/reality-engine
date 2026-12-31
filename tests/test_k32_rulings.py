@@ -22,9 +22,9 @@ def test_a_trial_obeys_the_3d_switch(setting):
         got = SR.run(**kw); assert got["ok"] is False and got["skipped"] == "no 3D", (kw, got)
 
 
-def test_painted_stays_off_as_shipped_because_more_than_forty_tests_hold_the_old_look():
-    """Ruling 5, its own way out: the default is left as it is, and the wording is true with painted on."""
-    assert core.DEFAULTS["PAINTED_ON"][0] == "FALSE" and "PAINTED_ON" not in CM.KEPT
+def test_painted_ships_on_and_the_older_tests_keep_the_old_look_in_their_own_sheet():
+    """K51 (31 Dec 2026): a painted film is what the channel makes, so it ships TRUE; a Sheet that holds the older standard is moved."""
+    assert core.DEFAULTS["PAINTED_ON"][0] == "TRUE" and "PAINTED_ON" not in CM.KEPT
 
 
 def test_the_idea_lock_saves_a_film_idea_first_in_the_queue(setting):

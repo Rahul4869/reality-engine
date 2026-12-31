@@ -35,6 +35,7 @@ CAST_VOICE = {"you": "HE", "hero": "HE", "nina": "SHE", "grubb": "MAN", "driver"
 CAST_MORE = {"MAN2": "Caleb", "MAN3": "Eddie", "MAN4": "Callum", "MAN5": "Baxter", "MAN6": "Warren", "WOMAN2": "Maisie", "WOMAN3": "Talia"}      # voices of the cast beyond storysound.CAST (a name of eleven.LASTING), laid in while the film is spoken
 SOUND_PEAK = 0.4                # a row's recording on the bed's scale (storysound.HIT_PEAK)
 TALK_DUCK_DB, TALK_ATTACK_S, TALK_RELEASE_S = 3.0, 0.08, 0.25      # the bed under somebody talking: so much lower, reached in so long, and back in so long
+VOICE_LIVES, BODY_SHARE = (150.0, 200.0, 4000.0, 5000.0), 1 / 3      # ... all of it where a voice lives (Hz, with soft edges), only this share of it (in dB) below and above, so the music keeps its body
 LOW_DB = 12.0                   # a line is missed when the finished sound is so much quieter than its voice there, or not heard at all
 COVERS = 2                      # two covers are laid; the first goes
 COVER_DRAWS = 2                  # so often a cover is drawn before frames of the film serve
@@ -75,7 +76,10 @@ AHEAD_STEPS = ("writing", "ordered", "ready", "speaking", "spoken")      # a pap
 def _keep(p, now=None):
     from whatifs import models as M, worse as WS
     if M.STOOD: WS.take(p)      # K37: what a text call did by a worse way stays on the paper, whatever becomes of this job
-    quiet(p.get("title"), p.get("next"), p.get("plan")); SPL._row(PAPER, p["id"], now, json=SPL._js(p))
+    quiet(p.get("title"), p.get("next"), p.get("plan")); SPL._row(PAPER, p["id"], now, json=SPL._js(_record(p)))
+def _record(p):
+    from whatifs import unwatched as UNW
+    return UNW.name_steps(p)      # 31 Dec 2026 (F2): the steps the stand-in writer did
 LOOK = "comiclook"      # a look's answer, kept the moment it comes: a job that starts again asks nothing it already has
 
 def look_kept(key):
@@ -98,7 +102,7 @@ def _kept_viewer(p, ask):
     return look
 
 def _close(p, how, now=None):
-    p["closed"] = iso(now or now_utc()); SPL._row(PAPER, p["id"], now, short_id=str(how)[:200], json=SPL._js(p))
+    p["closed"] = iso(now or now_utc()); SPL._row(PAPER, p["id"], now, short_id=str(how)[:200], json=SPL._js(_record(p)))
     try:
         from whatifs import firsttry as FT
         FT.record(p, now, ended=True)
@@ -226,6 +230,7 @@ def _paper(w, now, ahead=False):
          **({"first": True} if d.get("first") else {}),      # written ahead, a hit's sibling still goes before the older papers (_ready)
          **({"power_film": d["power"]} if "power" in d else {}),      # T1: what the idea step said, for the narrator's mark (breath.nature)
          **({"trial_lessons": trials} if trials else {}),
+         **({"standin": ["idea"]} if d.get("standin") else {}),
           "plan": {k: d.get(k) for k in ("title", "wish", "engine", "palette", "opening", "ending") + (("pitch",) if d.get("pitch") else ()) + (("promise",) if d.get("promise") else ()) + (("hit",) if d.get("hit") else ()) + tuple(k for k in ("own", "tell_kind", "deepen") if d.get(k)) + (("world", "form", "new_world") if d.get("world") else ()) + (("form",) if d.get("form") and not d.get("world") else ())}}
 
 
@@ -651,6 +656,14 @@ def _cut_words(flag, v):
     if flag == "sheets": return f"{v} painted sheets", f"a painted sheet ({v} sheets reckoned in all)"
     return str(flag), str(flag)
 
+def _usual_of(p, what, n):
+    """What a step that may not fall costs as a rule, where its gate asks its most (n); any other step: n."""
+    sec = float(p.get("seconds") or ORDER_S[1])
+    if what.startswith("a look of its check"): return min(n, look_inr(sec))
+    if what.startswith("the door"): return min(n, door_inr(sec))
+    if what.startswith("the viewer"): return min(n, viewer_usual())
+    return n
+
 def _pays(p, what, need, after):
     """THE MONEY STOP before EVERY paid call: what is spent + the open orders of this film + the most this call can cost + the steps still to come (rest_inr: the voices and the looks at their
     most, the writing ahead at half or due at once at full) <= the smaller of today's price of the whole film and COMIC_FILM_MAX_INR. No room: what is optional falls one at a time in its fixed
@@ -670,8 +683,10 @@ def _pays(p, what, need, after):
             now_rest = rest_inr(p, after); fell.append((long_, max(0.0, prev_rest - now_rest))); prev_rest = now_rest
         if _fits(p, need, after): break
     else:
-        n = need(p) if callable(need) else float(need); had, rest, top = _had(p["id"]), rest_inr(p, after), stop(p, after); p["flags"] = was
-        raise Held(f"money: Rs {had:.0f} are spent or out, {what} costs Rs {n:.0f} at most and Rs {rest:.0f} are still to come; Rs {top:.0f} is the most, short by Rs {had + n + rest - top:.0f}" + (f" (tried: {', '.join(tried)})" if tried else ""))
+        n = need(p) if callable(need) else float(need); had, rest, top = _had(p["id"]), rest_inr(p, after), stop(p, after)
+        if not (second_telling(p) and had + _usual_of(p, what, n) + rest <= top + 1e-9):      # a film told twice is finished: its two looks are not refused for their worst price (the cuts above stay made)
+            p["flags"] = was
+            raise Held(f"money: Rs {had:.0f} are spent or out, {what} costs Rs {n:.0f} at most and Rs {rest:.0f} are still to come; Rs {top:.0f} is the most, short by Rs {had + n + rest - top:.0f}" + (f" (tried: {', '.join(tried)})" if tried else ""))
     n = need(p) if callable(need) else float(need); rest = rest_inr(p, after)
     if f != was:
         for long_, rupees in fell: log(f"comic film {p['id']}: for its money {long_} falls (Rs {rupees:.0f} kept for what must come)", "INFO", p["id"])
@@ -1332,14 +1347,23 @@ def _talk_gain(voice, rate, n):
     fg = 10 ** (duck / 20); centres = (np.arange(m) + 0.5) * fs
     return np.interp(np.arange(len(g)) / rate, centres, fg, left=float(fg[0]), right=float(fg[-1]))
 
+def _voice_band(x, rate, size=1 << 16):
+    """What of x lies where a voice lives (VOICE_LIVES), without a shift in time: block by block, so a long film's bed needs no more memory than a short one's."""
+    import numpy as np
+    half = size // 2; win = np.hanning(size + 1)[:-1]; heard = np.interp(np.fft.rfftfreq(size, 1 / rate), VOICE_LIVES, (0.0, 1.0, 1.0, 0.0), left=0.0, right=0.0)
+    y = np.concatenate([np.zeros(half), x, np.zeros(size)]); out = np.zeros(len(y))
+    for i in range(0, len(x) + half, half): out[i:i + size] += np.fft.irfft(np.fft.rfft(y[i:i + size] * win) * heard, size)
+    return out[half:half + len(x)]
+
+
 def _duck_bed(path, voice_path):
     """The bed at path ducked under the talk in voice_path, in place (the mix then sets its steady level as before)."""
     import numpy as np, soundfile as sf
     bed, rb = sf.read(path, dtype="float64"); voice, rv = sf.read(voice_path, dtype="float64")
     n = int(round(len(bed) * rv / rb)) if rb else len(bed); g = _talk_gain(voice, rv, n)
     if rb != rv: g = np.interp(np.arange(len(bed)) / rb, np.arange(len(g)) / rv, g, left=float(g[0]) if len(g) else 1.0, right=float(g[-1]) if len(g) else 1.0)
-    if bed.ndim > 1: bed = bed * g[:, None]
-    else: bed = bed * g[:len(bed)]
+    g = g[:len(bed)]; rest = g ** BODY_SHARE; x = bed if bed.ndim > 1 else bed[:, None]
+    for c in range(x.shape[1]): band = _voice_band(x[:, c], rb); x[:, c] = x[:, c] * rest + band * (g - rest)
     sf.write(path, bed.astype(np.float32), rb)
 
 
@@ -1948,6 +1972,7 @@ def _write(p, wd, have, ep=None, ask=None, points=(), now=None, how=None, closed
     def keep_book(again=False):
         done = {n for n in os.listdir(wk) if n.endswith(".json")}      # comicwrite's Book writes each step's result once
         if "told_kind.json" in done - kept: _keep_kind(p, at(os.path.join("write", "told_kind.json")))
+        if any(n.endswith("retell_mend.json") for n in done): p["second_telling"] = True      # the readers lost the story and it was mended
         if done - kept or again: SF._store(p, "write", wd, [os.path.join("write", n) for n in sorted(done)]); kept.update(done)
     def spent(ep):      # before each of its paid calls: what it wrote so far is kept, then the call goes out
         if how and not how.get("may_spend", True): raise M.BatchLater("no money for its next step today: what was answered is kept")
@@ -2569,6 +2594,11 @@ def _quicker(p, v, wd, over):
     log(f"comic film {p['id']}: {sum(n for _a, n in cuts):.1f} s of its silences are left out, its voice was over the length", "INFO", p["id"])
     return dict(v, seconds=at(v["seconds"]))
 
+def second_telling(p):
+    """Did the story need a second telling (the readers lost it and it was mended, or its voices ran far off the length)? Such a film is FINISHED, never given up for money (the desk's ruling, 31 Dec 2026). What gives
+    way for it, in this order: the finer painter (paintbuy.fine_room), the bought great scenes (paintalive.order), the second loud thumbnail's extra tries (loudcover.make). Its painted shots and their movement never."""
+    return bool(isinstance(p, dict) and (p.get("second_telling") or p.get("retold")))
+
 def _retell_fits(p):
     """Would a new telling and its voices still fit under the film's stop? Asked as of a film that waits: its writing at half price, everything optional cut."""
     q = dict(p, ahead=True, flags=dict(p.get("flags") or {}))
@@ -2817,7 +2847,7 @@ def make(p, wd, now, have=None):
         if (have.get("rec") or {}).get("stranger") != digest: have.pop("rec", None)      # stored once: the row's note says which bytes it holds
     if "rec" not in have or p.get("again"): SF._store(p, "rec", wd, ["comic.json", "script.json"], {"stranger": rec["stranger"]["digest"]} if isinstance(rec, dict) and rec.get("stranger") else None)      # small, and never cleared: paper_of
     _click_noted(p, rec, script, now)
-    SPL._row(REC, p["id"], now, json=SPL._js(dict(short_rec(p, rec, script), **({"drawer": rec["drawer"]} if rec.get("drawer") else {}))))      # JOB K30 D: the sending side reads here whether it is painted (_first_painted), also when the door answers in a later job
+    SPL._row(REC, p["id"], now, json=SPL._js(dict(short_rec(p, rec, script), **{k: rec[k] for k in ("drawer", "painted") if rec.get(k)})))      # JOB K30 D: the sending side reads here whether it is painted (_first_painted), also when the door answers in a later job
     row = next((r for r in store().rows("Specials") if str(r.get("id")) == p["id"]), None)
     if not row:
         from whatifs.org import learning as LRN
@@ -4215,12 +4245,14 @@ def _film(now, private):
     from whatifs import governor as G, models as M, preflight as PRE
     full = not PRE.drive_room(now)
     if full and not current(): return {"ok": False, "skipped": "the Drive is full: no film is begun"}      # JOB K22: a film already begun is finished
-    began = time.monotonic(); by_hand = private; p = current() or (begin(now, private) if room(now) else None); private = private or any((p or {}).get(k) for k in ("private", "desk"))      # a paper of the desk goes up private, whichever job ends it: the desk makes it public
+    began = time.monotonic(); p = current() or (begin(now, private) if room(now) else None); private = private or any((p or {}).get(k) for k in ("private", "desk"))      # a paper of the desk goes up private, whichever job ends it: the desk makes it public
     if not p: return {"ok": False, "skipped": "no idea waits, or the week or the month began its films"}
     if private: p["private"] = True      # JOB K30 D: a film begun or gone on with by hand carries it; no later scheduled job sends it public
-    if by_hand: p["hand"] = True      # ... and so does one begun or gone on with by hand: the cells may be switched before it is finished
     p["jobs"] = int(p.get("jobs") or 0) + 1; p.pop("after", None)
     if isinstance(p.get("aside"), str): p.pop("aside")      # an older paper's rest mark stands where money is laid aside now
+    from whatifs import manage as MG
+    if SF._BY_HAND and MG.paused(): p["hand"] = True      # made by hand while everything is paused: its drawing machines may work, and they wake it as a practice (stagejob._film, _go_on)
+    else: p.pop("hand", None)      # that it goes up private is carried by p["private"] above (K30 D)
     if p.get("pic_since"):      # the hours this film waited for pictures, added up (sellers.PIC_WAIT_MOST_H)
         p["pic_waited_h"] = round(float(p.get("pic_waited_h") or 0) + max(0.0, (now - parse_iso(p.pop("pic_since"))).total_seconds() / 3600.0), 2)
     _keep(p, now)

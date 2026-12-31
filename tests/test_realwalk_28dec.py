@@ -307,6 +307,7 @@ def _film_walk(road, setting, monkeypatch, sec, first=False, at_most=False, dear
     if retell:
         asked_steps = _retell_walk(p, retell, spent, setting, monkeypatch, road.wd)
         assert asked_steps[:3] == ["retell_a", "retell_b", "retell_judge"] and (("retell_mend" in asked_steps) == (retell == "lost")), asked_steps
+        if "retell_mend" in asked_steps: p["second_telling"] = True; CF._keep(p, PT.NOW)      # as the writing marks it (comicfilm.make: the mend's answer is in its book)
     from whatifs import setfilm as SF
     wd = road.wd
     if paid is not None: SF._store(p, "script", wd, ["script.json"])      # as the writing keeps it: a job that restarts finds it
@@ -449,12 +450,24 @@ def test_in_2027_a_mended_film_keeps_two_loud_thumbnails(in_2027, road, setting,
 @pytest.mark.parametrize("day", BOTH_DAYS)
 @pytest.mark.parametrize("kind", ["clear", "lost"])
 def test_with_the_retell_two_loud_thumbnails_are_bought(road, setting, monkeypatch, kind, day):
-    with time_machine.travel(day, tick=True) as t:
-        if kind == "lost" and day.startswith("2027"):      # TODAY'S TRUTH, told to the desk 31 Dec: at the new prices the mended 525 s film cannot pay for its painted shots and gives way (RULES 12) - no thumbnail, no film
-            ended = _film_walk(road, setting, monkeypatch, 525.0, retell=kind, paid=[], each_wait=lambda: t.shift(dt.timedelta(days=1)))
-            assert str(ended).startswith("GiveWay: "), ended
-            return
-        _film_walk(road, setting, monkeypatch, 525.0, retell=kind)
+    with time_machine.travel(day, tick=True): _film_walk(road, setting, monkeypatch, 525.0, retell=kind)      # it asserts the film is done, under Rs 450
+
+
+@pytest.mark.parametrize("day", BOTH_DAYS)
+def test_a_film_whose_story_was_told_twice_is_finished_and_only_the_extras_give_way(road, setting, monkeypatch, day):
+    """The desk's ruling (31 Dec 2026): finished, not thrown away after Rs 340. First the finer painter gives way, then the bought great scenes, then the second thumbnail's extra tries; the painted shots never."""
+    from whatifs import comicfilm as CF, paintbuy as PB
+    _fine_on(monkeypatch, setting); got, films, real = [], [], PB.fine
+
+    def fine(p, slot, part, text, path, refs=(), cover=False):
+        films.append(p); return real(p, slot, part, text, path, refs, cover)
+    monkeypatch.setattr(PB, "fine", fine)
+    ended = []
+    with time_machine.travel(day, tick=True): ended = _film_walk(road, setting, monkeypatch, 525.0, retell="lost", fine=got, paid=ended)
+    assert str(ended).startswith("film done"), ended
+    assert got == [] and films and CF.second_telling(films[-1]) and not PB.fine_room(films[-1], "a new slot", True), (got, len(films))      # 1: no finer painting at all
+    assert not films[-1].get("loud_paid") or not [x for x in films[-1]["loud_paid"] if x == "loudcover2b"], films[-1].get("loud_paid")      # 3: no second try for the second thumbnail
+
 
 
 @pytest.mark.parametrize("kill", ["ideas", "loud1.jpg", "loud2.jpg", "loud3.jpg"])

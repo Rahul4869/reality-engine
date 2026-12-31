@@ -1184,7 +1184,8 @@ def _ring_fence(task):
     if not S("RING_FENCE_ON", bool): return
     from whatifs import costguard as CG
     if task not in CG.UNCAPPED: return
-    spent = CG.uncapped_month(); cap = S("BUDGET_MAINT_RESERVE_INR", float)
+    from whatifs import governor as G
+    spent = CG.uncapped_month(); cap = G.maint_inr()
     if spent >= cap: raise EnvelopeFull(f"the organisation's own money for this month is used: Rs {spent:,.0f} of Rs {cap:,.0f}")
 
 def batch_due(task, search=False, now=None):
@@ -1350,6 +1351,10 @@ def ask(role, system, prompt, want_json=True, max_tokens=6000, temperature=0.8, 
                 _stand_notes(episode, task, ecls, prov, r, first, eff, tight)
                 _drift_report(r)
                 if task in OPUS_ALONE and episode: _ONE_WRITER[str(episode)] = prov
+                if prov == "g" and not wide and CHAINS.get(chain_key, [("",)])[0][0] == "c":      # a step of Claude's that Google did: the film's record says so
+                    try:
+                        from whatifs import unwatched as UNW; UNW.stood(episode, str(fake_key or role).replace("comic_", "", 1))
+                    except Exception as x: log(f"the stand-in's step was not noted ({type(x).__name__})", "WARN", episode)
                 from whatifs import steward as STW; STW.account_ok("claude" if prov == "c" else "google")      # list R: its recharge card, if one stands, leaves by itself
                 return _rtap(task, res) if (REPLY_TAPS and want_json) else res
             except Declined as e:

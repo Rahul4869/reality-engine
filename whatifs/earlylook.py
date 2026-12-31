@@ -8,13 +8,16 @@ import base64, copy, json, os, textwrap
 from whatifs.core import S, log, scrub
 
 WEAK_MOST = 6
+WAITS_MOST = 2      # so often one film waits for its early look; at the next wait it goes on without it
 TILE, BAR, ACROSS, DOWN = (384, 216), 36, 5, 6      # thirty scenes a sheet
 PAIR = (640, 360)
 SYSTEM = "You are the one viewer of a story film that is not moving yet. You see its scenes as paintings, in their order. Answer with JSON only."
-ASK = ("The numbered pictures are the scenes of one film, in the order in which they will run, each with the second it begins; under SCENES are the words heard over each. "
-       "Name at most six weak scenes, the worst first: you do not understand it at once; the picture does not show what the words say, or shows it smaller than told; "
-       "the same person or place looks like another one; you would leave here. For each say in one plain sentence what its picture should show. Then name the strongest scene. "
-       'Answer ONLY with this JSON: {"weak": [{"n": <scene>, "why": "<a few words>", "shows": "<what it should show>"}], "strongest": <scene>}')
+ASK = ("The numbered pictures are the scenes of one film in their order, each with its second; under SCENES are the words heard over each. "
+       "First, picture 1 alone: what do you ask yourself? If nothing, it is weak. "
+       "Name at most six weak scenes, the worst first: not understood at once; the picture does not show what the words say, or smaller than told; a god, king, monster or wonder does not look like what its name promises; "
+       "the same person or place looks like another one; you would leave here. Say in one plain sentence what each should show. "
+       'Answer: {"asks": "<at picture 1, or empty>", "weak": [{"n": <scene>, "why": "<a few words>", "shows": "<what it should show>"}], "strongest": <scene>}')
+FIRST_SHOWS = "the impossible thing itself, in the very second it happens to somebody, so that anybody asks how this can be"      # what the first picture is painted anew for when it made the viewer ask nothing and he did not say what it should show
 COMPARE_SYSTEM = "You compare two paintings of one scene of a story film, painted twice. Answer with JSON only."
 COMPARE = ("Each row is one scene: picture A on the left, picture B on the right. Under SCENES are the words heard over it and what the picture should show. For each row say which picture "
            'tells those words better at one glance. Answer ONLY with this JSON: {"rows": [{"n": <scene>, "better": "A"}]}')
@@ -86,6 +89,7 @@ def read(a, scenes):
         n = _n(x.get("n")) if isinstance(x, dict) else None
         if n not in scenes or n in seen: continue
         seen.add(n); weak.append({"n": n, "why": scrub(str(x.get("why") or ""))[:80], "shows": " ".join(scrub(str(x.get("shows") or "")).split())[:220]})
+    if "asks" in a and scenes and min(scenes) not in seen and str(a["asks"] or "").strip().lower().strip(" .") in ("", "nothing", "none", "empty", "no"): weak.insert(0, {"n": min(scenes), "why": "alone it makes nobody ask anything", "shows": FIRST_SHOWS})
     strong = _n(a.get("strongest"))
     return weak[:WEAK_MOST], strong if strong in scenes else None
 
@@ -129,7 +133,7 @@ def _repaint(p, script, v, wd, painted, e, by):
 def _better(p, script, v, wd, painted, e, by, new):
     """The new painting beside the first, one question: the scenes whose new painting tells the words better. No readable answer = the first stays."""
     import cv2, numpy as np
-    from whatifs import comicfilm as CF, tellkind as TK
+    from whatifs import comicfilm as CF, models as M, tellkind as TK
     rows, told = [], []; w, h = PAIR
     for x in e["weak"]:
         if x["n"] not in new: continue
@@ -141,7 +145,10 @@ def _better(p, script, v, wd, painted, e, by, new):
     system = TK.eyes(COMPARE_SYSTEM, prompt, script.get("paper"))
     if not CF._fits(p, inr(system, prompt, 1), "pictures"): log(f"comic film {p['id']}: the early look: no room to compare: the first paintings stay", "INFO", p["id"]); return []
     CF._pays(p, "the early look's comparison", inr(system, prompt, 1), "pictures")
-    CF._sent(p, "eye-early2"); a = _ask(p, system, prompt, image); CF._back_in(p)
+    e["compared"] = True; CF._sent(p, "eye-early2")      # marked only when it goes out: a wait at the money door leaves it for the next visit
+    try: a = _ask(p, system, prompt, image)
+    except M.BatchLater: e.pop("compared"); CF._back_in(p); raise
+    CF._back_in(p)
     got = a.get("rows") if isinstance(a, dict) else None
     if not isinstance(got, list): log(f"comic film {p['id']}: the early look: the comparison cannot be read: the first paintings stay", "WARN", p["id"]); return []
     return [n for n in new if any(isinstance(x, dict) and _n(x.get("n")) == n and str(x.get("better") or "").strip().upper() == "B" for x in got)]
@@ -164,7 +171,7 @@ def _lay(p, script, v, wd, painted, e, by, new, take):
 
 
 def _look(p, script, v, wd, painted):
-    from whatifs import comicfilm as CF, eyemend as EYE, paintfilm as PF, tellkind as TK
+    from whatifs import comicfilm as CF, eyemend as EYE, models as M, paintfilm as PF, tellkind as TK
     e = p.setdefault("early", {}); by = {s["n"]: k for k, s in enumerate(painted["shots"]) if isinstance(s, dict) and s.get("flow")}
     PF.fetch_fields(script, wd, p)
     if "weak" not in e:
@@ -173,7 +180,10 @@ def _look(p, script, v, wd, painted):
         pictures = sheets(wd, painted); system = TK.eyes(SYSTEM, prompt, script.get("paper")); need = inr(system, prompt, len(pictures))
         if not CF._fits(p, need, "pictures"): CF._left_out(p, "early look"); return      # said in its one line; the money laid aside for the viewer's mend does not stand before it
         CF._pays(p, "the early look", need, "pictures")
-        e["asked"] = True; CF._sent(p, "eye-early"); got = read(_ask(p, system, prompt, pictures), by); CF._back_in(p)
+        e["asked"] = True; CF._sent(p, "eye-early")
+        try: got = read(_ask(p, system, prompt, pictures), by)
+        except M.BatchLater: e.pop("asked"); CF._back_in(p); raise      # its order is out and unread: the next visit asks for it again
+        CF._back_in(p)
         if got is None: log(f"comic film {p['id']}: the early look: no answer that can be read: the film goes on", "WARN", p["id"]); return
         e["weak"], e["strongest"] = got; CF._keep(p)
     painted["early"] = {"weak": [x["n"] for x in e["weak"]], "strongest": e["strongest"], "taken": []}
@@ -182,7 +192,7 @@ def _look(p, script, v, wd, painted):
     new = _repaint(p, script, v, wd, painted, e, by)
     PF._dump(p, script, wd)
     if not new or e.get("compared"): return
-    e["compared"] = True; take = _better(p, script, v, wd, painted, e, by, new)
+    take = _better(p, script, v, wd, painted, e, by, new)
     _lay(p, script, v, wd, painted, e, by, new, take)
     painted["early"]["taken"] = [n for n in take if painted["shots"][by[n]]["layers"][0]["place"] == new[n]]
     PF._dump(p, script, wd)
@@ -190,12 +200,22 @@ def _look(p, script, v, wd, painted):
 
 
 def step(p, script, v, wd):
-    """Once a film, after its scenes are painted and its voice recorded, before any movement is bought or made. Changes script["painted"] in place; never raises."""
+    """Once a film, after its scenes are painted and its voice recorded, before any movement is bought or made. Changes script["painted"] in place. A dead sign-in, a waiting batch and an unsettled
+    order go up; a wait goes up WAITS_MOST times for one film, then the film goes on without the look and its record says so. Whatever else fails is one log line."""
     painted = (script or {}).get("painted") if isinstance(script, dict) else None
     if not on() or p.get("early_done") or not isinstance(painted, dict) or not isinstance(painted.get("flow"), dict) or not painted.get("shots") or not painted.get("plans"): return
     if isinstance(painted.get("alive"), dict) or p.get("alive_asked"): return      # its movement is asked already: too late to paint
-    from whatifs import comicfilm as CF
+    from whatifs import comicfilm as CF, models as M, paintfilm as PF, sellers as SL
+    from whatifs.core import GoogleSignInDead
     try: _look(p, script, v, wd, painted)
+    except (GoogleSignInDead, M.BatchLater, SL.Unsettled): raise
+    except CF.Waits as x:
+        n = p["early_waits"] = int(p.get("early_waits") or 0) + 1; CF._keep(p)
+        if n <= WAITS_MOST: raise
+        painted.setdefault("early", {"weak": [], "strongest": None, "taken": []})["gave_up"] = f"it had to wait {n} times: the film went on without the early look"
+        log(f"comic film {p['id']}: the early look had to wait {n} times ({scrub(x)[:140]}): the film goes on without it", "WARN", p["id"])
+        try: PF._dump(p, script, wd)
+        except Exception as y: log(f"comic film {p['id']}: that was not written down yet ({scrub(y)[:100]})", "WARN", p["id"])
     except Exception as x: log(f"comic film {p['id']}: the early look was not finished ({scrub(x)[:140]}): the film goes on", "WARN", p["id"])
     if str(p.get("out") or "").startswith(("eye-early", "paint-early_")): p.pop("out", None)
     p["early_done"] = True; CF._keep(p)

@@ -81,7 +81,7 @@ def test_a_place_that_comes_back_is_told_to_the_director_with_its_light(monkeypa
 
 # 6 ------------------------------------------------------------------ two scenes that do not join
 def test_the_director_is_told_to_join_each_scene_to_the_one_before():
-    assert "takes up where the deed before it ended" in FP.asked() and "stays changed" in FP.asked()
+    assert "Scenes join mid-movement, same way and speed" in FP.asked() and "breaks stays so" in FP.asked()
 
 
 # 7 ------------------------------------------------------------------ the phone version
