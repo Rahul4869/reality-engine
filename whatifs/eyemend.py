@@ -300,7 +300,7 @@ def _tell(p, words, private=False):
 
 def _private(p, why):
     """A film that keeps a grave fault stays private (comicfilm sends a "still" record so)."""
-    p["still"] = True
+    p["still"], p["still_by"] = True, "grave"      # no moving clip opens it again (paintalive._open_again)
     _tell(p, f"The film '{p.get('title') or p['id']}' shows a grave fault ({why}) that could not be taken out. It goes up private and stays private.", private=True)
 
 
