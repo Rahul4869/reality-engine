@@ -11,6 +11,9 @@ on:
       repeat_suite:
         description: "v9.1: run the full unit-test suite this many times (repeatability evidence); 1 = normal"
         default: "1"
+concurrency:          # Job 98: a newer push to the SAME pull request stops its older run; a push to main and a start by hand each have a group of their own and are never stopped
+  group: ${{ github.event_name == 'pull_request' && format('checks-pr-{0}', github.event.pull_request.number) || format('checks-run-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 permissions:
   contents: read          # AF-L7d (audit M4): the workflow token reads only; the job that runs the pull request's code holds no secret
 jobs:

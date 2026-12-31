@@ -223,7 +223,7 @@ def begin(now, private=False):
         if mark: p.update(mark); _keep(p, now)
         _take(w, now, p["id"]); return p
     if why := method_off(): log(f"comic films: no new film is begun: {why}", "WARN"); return None
-    r = _next_of(_line()) or _turn(_far_first(_ready()))
+    r = _hit_next() or _next_of(_line()) or _turn(_far_first(_ready()))
     if r: r.update(step="voice", begun=iso(now), **mark); r.pop("line_no", None); _keep(r, now); return r
     r = _turn(_ordered())
     if r: r.update(step="script", begun=iso(now), stock=True, **mark); r.pop("picked", None); _keep(r, now); return r
@@ -258,6 +258,10 @@ def _open(step):
 def _ready():
     """The papers written ahead that wait for their film, the oldest first; one a running film put first (follow7) goes first."""
     return sorted(_open("ready"), key=lambda d: 0 if d.get("first") else 1)
+
+def _hit_next():
+    """A hit's next part whose paper stands goes before the other films of the line (Job 98): nothing of theirs is lost, they are next."""
+    return next((d for d in _line() + _ready() if d.get("first") and not old_paper(d)), None)
 
 # ------------------------------------------------------------------ 1 Jan 2027: THE LINE AHEAD. While one film moves, the next ones get their voice and their directing, by the film's own code (make), booked on their own film
 _LINED = {}      # {film: [the step it has reached, the step it is to reach]} while this job makes a part of a film of the line
@@ -325,7 +329,7 @@ ORDER_H, FILM_H = 24, 30      # the seller answers a half-price order within so 
 def _turn_far(p, now):
     """Is this film of the line more than ORDER_H hours from its turn? Counted from below: the film in the making and each one before it as quick as the quickest of the last three made; or the week takes no more before then."""
     made = sorted((t, (t - b).total_seconds() / 3600) for r, d in papers() if str(r.get("short_id") or "").startswith("made") and (b := parse_iso(d.get("begun"))) and (t := parse_iso(d.get("closed"))))[-3:]
-    one = min(h for _t, h in made) if len(made) == 3 else FILM_H; L = _line(); first = _next_of(L) or {}
+    one = min(h for _t, h in made) if len(made) == 3 else FILM_H; L = _line(); first = _hit_next() or _next_of(L) or {}
     k = 0 if first.get("id") == p["id"] else max(1, next((i for i, d in enumerate(L) if d["id"] == p["id"]), len(L))); cur = current(); at = parse_iso((cur or {}).get("begun"))
     left = max(0.0, one - (now - at).total_seconds() / 3600) if at else 0.0; then = now + dt.timedelta(hours=ORDER_H)
     if left + k * one >= ORDER_H: return True
@@ -1064,12 +1068,51 @@ def _back_in(p):
 
 OUR_WAIT = "a fault of our own code"
 OURS_MOST = 3                   # so many visits in a row may break by a fault of our own code before the film rests a day at a time
-def _ours(p, now):
-    """30 Dec 2026: a visit that our own code broke is no try of the film: it is given back, the film stays, and run() leaves the record that turns the job red for the Repair Bot."""
-    p["jobs"] = int(p.get("jobs") or 0) - 1; n = p["ours"] = int(p.get("ours") or 0) + 1; p["broke"] = [str(p.get("out") or ""), os.environ.get("GITHUB_SHA", "")]
+OURS_LAY_H = 24.0               # Job 98: a film whose voice is paid that breaks at the same place of our code for so long is laid aside with all it has, and the next film begins
+
+def where_broke(x):
+    """Job 98: the deepest function of our own code in the error (the innermost cause first): "module.function", "" = none of ours."""
+    import traceback
+    seen, c = [], x
+    while c is not None and c not in seen: seen.append(c); c = c.__cause__ or c.__context__
+    for e in reversed(seen):
+        ours = [f for f in traceback.extract_tb(e.__traceback__) if f"{os.sep}whatifs{os.sep}" in f.filename or "/whatifs/" in f.filename]
+        if ours: f = ours[-1]; return f"{os.path.splitext(os.path.basename(f.filename))[0]}.{f.name}"
+    return ""
+
+def _commit(): return os.environ.get("GITHUB_SHA", "")
+
+def _ours(p, now, x=None):
+    """30 Dec 2026: a visit that our own code broke is no try of the film: it is given back, the film stays, and run() leaves the record that turns the job red for the Repair Bot.
+    Job 98: the paper keeps WHERE it broke and under which commit (broke_at); a film whose voice is paid that breaks at the same place for OURS_LAY_H hours is laid aside with all it has,
+    so that the next film begins; when that next film breaks at the same place under the same commit, no third film is begun (_our_stop) until another commit runs or a new month begins."""
+    p["jobs"] = int(p.get("jobs") or 0) - 1; n = p["ours"] = int(p.get("ours") or 0) + 1; p["broke"] = [str(p.get("out") or ""), _commit()]
+    where = where_broke(x) if x is not None else ""; was = p.get("broke_at") or {}
+    since = was.get("since") if where and (was.get("where"), was.get("commit")) == (where, _commit()) and was.get("since") else iso(now)
+    p["broke_at"] = {"where": where, "commit": _commit(), "since": since, "at": iso(now)}      # a break elsewhere (or nowhere in our code) starts the clock again
+    if where and _laid_for(where, _commit(), p["id"]) and not p.get("ours_stop"):      # the film before broke here under this commit and was laid aside: the next start is stopped
+        p["ours_stop"] = {"where": where, "commit": _commit(), "month": iso(now)[:7]}; _say_stop(p, where)
     if _dry(p, now): return _gone(p, f"a fault in our own program stopped it and nothing new came for {WAIT_D} days", now)      # K30 G7
+    if where and p.get("seconds") and now - (parse_iso(since) or now) >= dt.timedelta(hours=OURS_LAY_H):
+        _keep(p, now); return _lay_aside(p, f"our own program broke it at {where} for {OURS_LAY_H:g} hours", now)
     if n >= OURS_MOST: _aside(p, now)
     _keep(p, now)
+
+def _laid_for(where, commit, but=""):
+    """Job 98: was another film laid aside because our own code broke it at `where` under `commit`?"""
+    return any(d.get("id") != but and (d.get("broke_at") or {}).get("where") == where and (d.get("broke_at") or {}).get("commit") == commit and str(r.get("short_id") or "").startswith("none: laid aside: our own program")
+               for r, d in papers())
+
+def _our_stop(now):
+    """Job 98: is the start of a new film stopped? Two films in a row broke at the same place of our code under the commit that runs now, in this month. Another commit or a new month opens it."""
+    return any((st := d.get("ours_stop")) and st.get("commit") == _commit() and st.get("month") == iso(now)[:7] for _r, d in papers())
+
+def _say_stop(p, where):
+    """One plain card, once for each place and commit."""
+    from whatifs import notify as NT
+    try: NT.send("pipeline_stop", f"No new long film is begun: two films in a row broke at the same place of our own program ({where}). What was paid for both is kept. The repair is asked for by itself; a new version of the program or the new month starts the films again. Nothing for you to do.",
+                 episode=p["id"], dedupe_key=f"pipeline_stop|ourfault|{where}|{_commit()[:12]}")
+    except Exception as e: log(f"the stop card was not sent: {scrub(e)[:120]}", "WARN", p["id"])
 
 def _aside(p, now):
     p["after"] = iso(now + dt.timedelta(hours=REST_H))      # not "aside": that is the money eyemend lays aside
@@ -2515,9 +2558,14 @@ def _no_paper(now):
     """"" = a paper may be written ahead now, as far as the cell, our channel, the stock and the ideas go; else why not."""
     if not S("COMIC_PAPERS_ON", bool) or S("CHANNEL_SHUT_AT"): return "off, or our channel is shut"
     if _owed(): return "a paid film waits for money: no new idea is bought"
-    if len(_line()) + len(_ready()) + len(_ordered()) >= stock_most(now): return "the stock is full"
+    if len(_line()) + len(_ready()) + len(_ordered()) >= stock_most(now) and not _first_over_full(now): return "the stock is full"
     if _refused_row(now): return "the last three papers were refused at the same step: one try a day until one holds"
     return "" if _unwritten() else "no idea waits"
+
+def _first_over_full(now=None):
+    """Job 98: may ONE paper be written over the full stock? Only when the first idea waiting to be written is marked "first" (a hit's next part) and no paper of the line, ready or ordered carries that mark."""
+    w = _unwritten(now)
+    return bool(w and w[0][1].get("first") and not any(d.get("first") for d in _line() + _ready() + _ordered()))
 
 def _refused_row(now):
     """Were the last three papers refused at one and the same step of the writing, the newest less than a day ago? Then the fault is not the idea's, and the next paper would be paid for nothing."""
@@ -4799,6 +4847,17 @@ def week_most(now):
     fast = len(done) >= 3 and all(ok for _t, ok in done[-3:]) and all(ok for t, ok in done if now - t < dt.timedelta(days=7))
     return S("COMIC_WEEK_THEN", int) if fast else S("COMIC_WEEK_FIRST", int)
 
+LAST_PLACE_DAY = 25      # Job 98: from this day of the month any film may take the month's last place
+
+def _first_next(now):
+    """Job 98: may what would be begun now (begin, in its order) take the month's last place before the 25th? A hit's next part, or a film that is paid for already and only waited."""
+    try:
+        if _owed() or _again_due(now) or _hit_next(): return True
+        if _line() or _ready(): return False
+        if P := _ordered(): return bool(P[0].get("first"))
+        w = [x for x in ideas(now) if not x[1].get("laid")]; return bool(w and w[0][1].get("first"))
+    except Exception as x: log(f"comic films: whether a hit's next part is next was not read: {scrub(x)[:120]}", "WARN"); return False
+
 def room(now):
     """May one more film be begun: inside the month's count and the week's pace, and not while the money used is ahead of the days (facts.held). One given up frees its place in the week; two given up in a row do not: whatever refuses them may refuse every film, and each is paid."""
     from whatifs import facts as FCT, governor as G
@@ -4807,7 +4866,8 @@ def room(now):
     week = sum(1 for r, d in P if (_alive(r) or row and str(r.get("short_id") or "").startswith("none")) and (t := parse_iso(d.get("begun") or r.get("ts"))) and now - t < dt.timedelta(days=7))
     from whatifs import paintalive as PA
     if _brake_row(P, now) and any(d.get("step") not in AHEAD_STEPS and not str(r.get("short_id") or "").startswith(("refused", "gaveway", "anew", "broken")) and (t := parse_iso(d.get("begun") or r.get("ts"))) and now - t < dt.timedelta(days=7) for r, d in P): return False
-    return begun(now) < G.comic_month() and week < week_most(now) and not FCT.held(now) and not _full_by_hand() and not _voice_rest(now) and (not S("PAINTED_ON", bool) or PA.affordable()) and (not G.long_first() or G.films_now(now) > 0)      # never one the money, fal's purse and the machine cannot carry whole
+    if begun(now) == G.comic_month() - 1 and now.day < LAST_PLACE_DAY and not _first_next(now): return False      # Job 98: until the 25th the month's last place is kept for a hit's next part
+    return begun(now) < G.comic_month() and week < week_most(now) and not FCT.held(now) and not _full_by_hand() and not _voice_rest(now) and (not S("PAINTED_ON", bool) or PA.affordable()) and (not G.long_first() or G.films_now(now) > 0) and not _our_stop(now)      # never one the money, fal's purse and the machine cannot carry whole
 
 def run(now=None, hand=False):
     """One job of the comic films. hand = started by hand (LONG_ALONE "comic..."): its film goes up private. Never raises."""
@@ -4930,7 +4990,7 @@ def _film(now, private):
             if gone := _waited_out(p, str(x), now): return gone
             p["jobs"] -= 1; _away(p, "drive", f"The comic film '{p['title']}' waits: Google Drive could not be reached ({scrub(x)[:120]}). Paid pieces are kept and it goes on by itself.", now); _keep(p, now)
             return {"ok": False, "waits": scrub(x)[:160], "id": p["id"]}
-        if our_fault(x): _ours(p, now)
+        if our_fault(x): _ours(p, now, x)
         raise
     finally: G.film_over()
     try:                                                                                               # 27 Dec 2026: the proof of the finished film, beside its own files in Drive, for at least 24 months; a proof that cannot be made never holds the film
