@@ -1201,6 +1201,9 @@ def speak(p, lines, wd, people=(), now=None, paper=None):
         x, rate = sf.read(wav, dtype="float32")
         if not v.get("own_words"):      # K30 J: a piece kept from before may hold speech that no word of it covers
             x, got, gone, _clock = SV.written_only(x, rate, got, [lines[i] for i in run]); v["seconds"] = round(v["seconds"] - gone, 3)
+        if BR.on():      # K43d: the narrator's breaths softer, on the voice that is paid
+            try: x = BR.quiet_breaths(x, rate, got, [lines[i] for i in run])
+            except Exception as e: log(f"comic film {p['id']}: the breaths of voice piece {k + 1} stay as they were spoken ({type(e).__name__}: {scrub(e)[:80]})", "WARN", p["id"])
         rest, laid = rests(lines, run, got, at, v["seconds"], quiet, zero); x, moved, put = hold_in(x, rate, got, rest); waves.append(x)
         for j, i in enumerate(run):
             u = got[j]; a = at + moved[j]
@@ -1211,9 +1214,16 @@ def speak(p, lines, wd, people=(), now=None, paper=None):
     if lead: waves.insert(0, np.zeros(int(round(lead * (rate or 48000))), np.float32))
     wave = np.concatenate(waves) if waves else np.zeros(1, np.float32)
     units = heard(units, wave, rate or 48000); wave = _level_join(wave, units, lines, rate or 48000)      # the words as heard, then one level a speaker: both before the clock (and the captions from it) is made
+    alone = []
+    if BR.on():      # K43d: one loudness and one nearness for the narrator, and room after his great deeds
+        try:
+            wave = BR.one_voice(wave, units, lines, rate or 48000); was = len(wave)
+            wave, units, alone = BR.room_for_the_blow(wave, units, lines, rate or 48000); at += (len(wave) - was) / (rate or 48000)
+        except Exception as e: log(f"comic film {p['id']}: its narrator's voice stays as it was joined ({type(e).__name__}: {scrub(e)[:80]})", "WARN", p["id"])
     wave, units, cut = trim_first(wave, units, rate or 48000)      # counted on 23 films, 27 Dec 2026: the first word starts within FIRST_WORD_MAX_S at its full level; the silence before it is cut and the clock moves with it
     sf.write(os.path.join(wd, "voice.wav"), wave, rate or 48000)
     clock = clock_of(units); tell_pace(p, lines, clock)
+    if alone: clock["alone"] = [[i, round(a - cut, 3), round(b - cut, 3)] for i, a, b in alone]
     return {"seconds": round(at - cut, 3), "units": units, "clock": clock}
 
 def clock_of(units):
@@ -1544,6 +1554,9 @@ def bed(script, clock, total, fid, path, rate):
         SO.sized(SO.LAST["blows"], PF2.huge(script, {"clock": clock, "seconds": total}))
         great = SO.great_blows(PF2.strikes(script, {"clock": clock, "seconds": total}), SO.LAST["blows"], _voice_gaps(clock, total))      # RULES 73: the picture strikes, and the sound is as large as what is hit
         if great: y = y * SO.before(great, len(y), SS._SR)
+        try:      # K43d: the blow alone: the music is gone
+            if windows := SO.alone(clock, SO.LAST["blows"]): y = y * SO.gone(windows, len(y), SS._SR)
+        except Exception as e: log(f"comic film {fid}: no blow is left alone ({type(e).__name__}: {scrub(e)[:80]})", "WARN", fid)
         room_wave = np.array(room_wave, dtype=np.float64)[:n]
         for a, b in holds:      # the sound holds with the picture: a breath's depth, the room's own sound less (stagesound.hush)
             i, j = max(0, int((a - 0.1) * SS._SR)), min(n, int((b + SO.BACK_S) * SS._SR) + 1); down = np.interp(np.arange(i, j) / SS._SR, [a - 0.1, a, b, b + SO.BACK_S], [0.0, 1.0, 1.0, 0.0])
@@ -1552,7 +1565,7 @@ def bed(script, clock, total, fid, path, rate):
         if SC.on(script, total) and (deep := SC._deep_of(script, clock, total)):      # K19: the silence before the greatest deed holds against every other painted sound too (the rooms stay, as on the stage)
             end = strike[0] if strike else deep[0]; a = end - (deep[0] - deep[1])
             for b in SO.LAST["blows"]:
-                if not b["deep"] and a < end and b["t"] < end - 1e-3: b.update(quiet=(a, end), great=False)      # not the deed itself
+                if not b["deep"] and not b.get("alone") and a < end and b["t"] < end - 1e-3: b.update(quiet=(a, end), great=False)      # not the deed itself
         marks = SO._power_orders(script, clock) if SO._mark_on() else []
         pz = SO.power_sound(SS._SR) if marks else None
         for mk in marks:
@@ -1615,13 +1628,14 @@ def sound(p, script, v, wd, under=0.0, reader=None):
     at = lambda n: os.path.join(wd, n); rate = sf.info(at("voice.wav")).samplerate
     extra, chk, laid, out = EYE.ducks(script, v) or 0.0, None, [], at("film.mp4"); SOUNDS_LACKED.pop(p["id"], None)
     for _try in range(2):
+        from whatifs import stagesound as SO; SO.LAST["alone"] = []
         laid = bed(script, v["clock"], v["seconds"], p["id"], at("bed.wav"), rate); _duck_bed(at("bed.wav"), at("voice.wav"))
         AB.mix(at("bed.wav"), at("voice.wav"), at("mix.wav"), under_db=S("SHORT_BED_UNDER_DB", float) + under, spans=v["units"], extra_db=extra,
                hits=[float(t) for t, n in laid if not str(n).startswith("music:")])
         SS.loud(at("mix.wav"))
         from whatifs import paintfilm as PF
-        if staged(script) or PF.is_painted(script): from whatifs import stagesound as SO; SO.lift(at("mix.wav"))      # what is done in it, against the voice, not as low as the music; after loud(), which presses the voice's peaks
-        VH.duck_file(at("mix.wav"), at("voice.wav"), v["units"], extra_db=extra, hits=[float(t) for t, n in laid if not str(n).startswith("music:")], local=True)      # the lifted deeds too: nothing over a word stands loud
+        if staged(script) or PF.is_painted(script): SO.lift(at("mix.wav"))      # what is done in it, against the voice, not as low as the music; after loud(), which presses the voice's peaks
+        VH.duck_file(at("mix.wav"), at("voice.wav"), v["units"], extra_db=extra, hits=[float(t) for t, n in laid if not str(n).startswith("music:")], local=True, alone=SO.LAST["alone"])      # the lifted deeds too: nothing over a word stands loud
         AB.master(at("mix.wav"), [])      # as loud as every film of ours (27 Dec 2026: the whole practice film came out at -19.4 LUFS and would have been held); no lines given: the hush at the end stays a hush
         from whatifs import shorts2 as SH      # the finished file carries no name of a tool (shorts2.CLEAN), as a Short's does
         subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", at("silent.mp4"), "-i", at("mix.wav"), "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-t", f"{v['seconds']:.3f}", *SH.CLEAN, "-movflags", "+faststart", out], check=True, timeout=900)
@@ -2649,7 +2663,8 @@ def _quicker(p, v, wd, over):
     """A voice over the film's length loses of its own silences (the pauses between its words, the silent lines down to QUIET_S) so much as is over, or all they have; the clock moves with the sound. No word is cut."""
     import numpy as np, soundfile as sf
     words = v["clock"]["words"]; edges = [0.0] + [x for w in words for x in (w["t0"], w["t1"])] + [v["seconds"]]
-    gaps = [(a, b, BETWEEN_S) for a, b in zip(edges[::2], edges[1::2])] + [(w["t0"], w["t1"], QUIET_S[0]) for w in words if not w["w"]]
+    blows = v["clock"].get("alone") or []      # K43d: the silence a great blow is heard in is not taken
+    gaps = [(a, b, BETWEEN_S) for a, b in zip(edges[::2], edges[1::2]) if not any(a < y and x < b for _i, x, y in blows)] + [(w["t0"], w["t1"], QUIET_S[0]) for w in words if not w["w"]]
     spare = [(a, b - a - keep) for a, b, keep in gaps if b - a > keep + 1e-3]; total = sum(n for _a, n in spare)
     if total <= 0: return v
     share = min(1.0, over / total); cuts = sorted((a + BETWEEN_S / 2, n * share) for a, n in spare)
@@ -2663,6 +2678,7 @@ def _quicker(p, v, wd, over):
         u.update(start=at(u["start"]), end=at(u["end"]))
         for w in u["words"]: w.update(s=at(w["s"]), e=at(w["e"]))
     for w in words: w.update(t0=at(w["t0"]), t1=at(w["t1"]))
+    if blows: v["clock"]["alone"] = [[i, at(a), at(b)] for i, a, b in blows]
     log(f"comic film {p['id']}: {sum(n for _a, n in cuts):.1f} s of its silences are left out, its voice was over the length", "INFO", p["id"])
     return dict(v, seconds=at(v["seconds"]))
 

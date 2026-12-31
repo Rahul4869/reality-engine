@@ -558,6 +558,39 @@ def before(times, n, r):
     for x in times: g = np.minimum(g, np.interp(t, [x - BEFORE_S - 0.06, x - BEFORE_S, x + HELD_S, x + HELD_S + AFTER_S], [0.0, -BEFORE_DB, -BEFORE_DB, 0.0]))
     return 10 ** (g / 20)
 
+ALONE_LATE_S, ALONE_BACK_S, ALONE_OVER_DB, PHONE = 0.35, 0.3, 1.0, (150.0, 4000.0)      # K43d: a great blow waits so long for the word to end; the music is back so long after; it stands so much over the narrator, as a phone hears both
+TEAR_AGAIN = 0.16      # a long tear made from our short one: again every so many seconds
+def alone(clock, blows):
+    """K43d: the ordered blow of each silence the voice left after a great deed (clock["alone"] = [[line, the word's end, the next word]]) is marked to stand alone: it waits for the word to end, ALONE_LATE_S at most,
+    is as large as a great blow, and nothing hushes it. Returns [(from, to)] in which the music is gone. A deed with no sound ordered gets none here."""
+    out = []
+    for _i, a, b in (clock or {}).get("alone") or []:
+        mouth = lambda x: bool(re.search(MOUTHS, str(x["name"])))
+        near = [x for x in blows if a - 0.6 <= x["t"] < b - 0.3 and not x.get("mark") and not x.get("build") and not x.get("alone") and (not mouth(x) or str(x["name"]).startswith("crowd"))]      # one mouth is no blow; a crowd's gasp is a deed
+        if not near: continue
+        x = min(near, key=lambda x: (not x.get("deep"), mouth(x), not re.search(BLOWS, str(x["name"])), abs(x["t"] - a)))
+        if 0 <= a + 0.02 - x["t"] <= ALONE_LATE_S: x["t"] = round(a + 0.02, 3)
+        x.update(alone=(a, b), great=not mouth(x), under=0.0, gain=1.0); x.pop("quiet", None); out.append((a, b))      # no boom under a gasp
+    LAST["alone"] = out; return out
+
+def gone(windows, n, r):
+    """The gain of the music, sample by sample: nothing in each window, back ALONE_BACK_S after it."""
+    t = np.arange(n) / r; g = np.ones(n)
+    for a, b in windows: g = np.minimum(g, np.interp(t, [a - 0.12, a, b - 0.05, b + ALONE_BACK_S], [1.0, 0.0, 0.0, 1.0]))
+    return g
+
+def _phone(x, r):
+    F = np.fft.rfft(x); f = np.fft.rfftfreq(len(x), 1 / r); F[(f < PHONE[0]) | (f > PHONE[1])] = 0
+    return np.fft.irfft(F, len(x))
+
+def as_loud_as(z, level, r, skip=0.0):
+    """A blow at least `level` (RMS, as a phone hears it) in its first 0.35 s after `skip` (what still lies on the word), pressed as far as it needs and never over LIFT_TOP."""
+    z = np.asarray(z, np.float64) / max(1e-9, float(np.max(np.abs(z), initial=0.0)))
+    for k in (1.0, 2.0, 3.5, 6.0, 10.0, 18.0):
+        c = np.tanh(k * z) / np.tanh(k); i = max(0, min(len(c) - int(.1 * r), int(skip * r))); head = _phone(c[i:i + int(.35 * r)], r); g = level * 10 ** (ALONE_OVER_DB / 20) / max(1e-9, float(np.sqrt(np.mean(head ** 2))))
+        if g <= LIFT_TOP: break
+    return c * min(g, LIFT_TOP)
+
 STRUCK_HARD = r"slap|slam|bang|crash|explosion"      # a hard blow that is a row's own sound: seen, so never left out as one time too many
 LIFT_OTHER_DB, LIFT_ROW_DB, LIFT_SAID_DB, LIFT_STILL_DB = 4.0, 8.0, 14.0, 5.0      # peaks under a voice's peaks (the greatest blow: 0): another big moment's blow; a deed where nobody speaks; a deed while somebody speaks; a deed in a stopped world, where it is all there is
 LIFT_TALK_DB, LIFT_TOP, LIFT_AHEAD_S = 6.0, 0.89, 0.003      # a blow on a spoken word is so much lower; the file's top (shortab.mix); so far ahead what is laid gives way to it
@@ -595,6 +628,10 @@ def lift(path):
     spans = []      # filled by the marks really laid, which therefore go first
     sv = sf.read(stem, dtype="float64", always_2d=True)[0].mean(1); sv = np.pad(sv, (0, max(0, n - len(sv))))[:n]
     turns = _turns(LAST["blows"])
+    said = None
+    if any(e.get("alone") for e in LAST["blows"]):      # the narrator's own level in this mix, as a phone hears it
+        mono, B = y.mean(1), 1 << 18      # block by block: a long film's sound is not transformed in one
+        said = float(np.sqrt(np.mean(np.concatenate([_phone(mono[i:i + B], r)[on[i:i + B]] for i in range(0, n, B) if on[i:i + B].any()]) ** 2)))
     for e in sorted(LAST["blows"], key=lambda e: not e.get("mark")):
         if e.get("mark"):
             z = np.asarray(power_mark(r), np.float64); pk = float(np.max(np.abs(z))) if len(z) else 0.0
@@ -612,6 +649,8 @@ def lift(path):
             z = np.zeros(4 * SS._SR); blow(z, 0.0, {"hit_sound": name}, deep=e["deep"], pitch=pitch, great=bool(e.get("great")), struck=True); rec = SS._rec(_eff_name(name))
             lead = from_stroke(rec, _eff_name(name), pitch)[1] if rec is not None else 0.0
         else: z, lead = (np.asarray(e["x"], np.float64), 0.0) if e["build"] else from_stroke(np.asarray(e["x"], np.float64), e["name"], pitch)
+        if name == "cloth_rip" and e.get("great") and (rec := SS._rec(name)) is not None:      # cloth that tears long, from our own short rip
+            for k in range(1, 7): SS._put(z, k * TEAR_AGAIN, _pitch_array(rec, -2 - k % 3), SS.HIT_PEAK * 0.8)
         pk, i = float(np.max(np.abs(z), initial=0.0)), int(round((e["t"] + (0.0 if e["build"] else PICTURE_LAG_S - lead)) * r))      # the stroke, not the file's start, one frame after the picture
         if pk <= 0 or i >= n: continue
         end = next((s1 for s0, s1 in spans if s0 <= i < s1), None)
@@ -620,6 +659,8 @@ def lift(path):
             i = end
         if r != SS._SR: z = np.interp(np.arange(int(len(z) * r / SS._SR)) * SS._SR / r, np.arange(len(z)), z)
         z = z[:n - i]; j = i + len(z); hit = e["x"] is None
+        if e.get("alone") and said:      # K43d: nobody speaks: it stands at the narrator's own level or above
+            struck[i:j] += as_loud_as(z, said, r, e["alone"][0] - i / r)[:j - i]; out.append([round(i / r, 2), e["name"], ALONE_OVER_DB]); continue
         if q := e.get("quiet"): z = z * np.interp(np.arange(i, j) / r, [q[0] - FALL_S, q[0], q[1], q[1] + BACK_S], [1.0, 10 ** (-HUSH_DB / 20), 10 ** (-HUSH_DB / 20), 1.0])      # also what began before and rings on
         db = -e["under"] - ((LIFT_TALK_DB / 4 if e.get("great") else LIFT_TALK_DB) * word[i:j] if hit else max(0.0, LIFT_SAID_DB - e["under"]) * line[i:j])
         (struck if hit or e["build"] else done)[i:j] += z / pk * top * e["gain"] * 10 ** (db / 20); out.append([round(i / r, 2), e["name"], -round(e["under"], 1)])
