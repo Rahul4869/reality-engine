@@ -189,7 +189,7 @@ def test_10_every_order_and_every_look_begins_with_the_one_viewer(painted, tmp_p
 
 def test_10_no_order_grows_by_more_than_an_eighth_and_the_other_roads_stay_as_they_were(painted, setting):
     from whatifs import direction as DIR
-    assert len(DIR.head(CI._idea_system())) - len(TK.hook()) <= 1.12 * len(DIR.head(CI._IDEA_SYSTEM_NEW))      # a short order grows by the viewer's one sentence and its craft's one line, and by nothing else
+    assert len(DIR.head(CI._idea_system())) - len(TK.hook()) - len(TK.OWN_ASK) <= 1.12 * len(DIR.head(CI._IDEA_SYSTEM_NEW))      # a short order grows by the viewer's one sentence and its craft's one line, and by nothing else
     for s in (CI._JUDGE_SYSTEM_NEW, CK.TITLE_ASK, SC.HOOKWORDS_SYS): assert len(TK.at_head(s, be=s is CI._JUDGE_SYSTEM_NEW, craft="title")) - len(s) <= 440, s[:40]
     from whatifs import viewer as VW
     was = " as a viewer would who has seen the biggest hits of this kind"; new = TK.at_head(VW.SYSTEM, be=True, was=was); assert was in VW.SYSTEM and was not in new

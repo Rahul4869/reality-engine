@@ -28,18 +28,20 @@ BUILD = "LEFT, big, from the waist up, cut by the edge: {HERO}. RIGHT, enormous,
 # only a power film (and one without a kind) is built by BUILD; every other kind has its own picture and its own rule c, from KINDS.md and HOOKS.md (K30)
 BUILDS = {"WISH": "BIG, from the chest up, delighted: {HERO}. AROUND him, in an everyday place: {OTHERS}, the second in which the rule goes too far. {TWO}",
           "DANGER": "BIG, from the waist up, cut by the edge, hand steady: {HERO}. BEHIND him: {OTHERS}, which WE see and he does not: the last safe second. {TWO}",
-          "NATURE": "BIG, from the chest up: {HERO}, his own hand held up, the change begun on it. BEYOND him, immense: {OTHERS}. {TWO}",
+          "NATURE": "BIG, from the chest up: {HERO}, his hand on it or changed by it. BEYOND him, immense: {OTHERS}. {TWO}",
           "ESCAPE": "BIG, from the chest up, meek outside: {HERO}. CLOSE BEHIND him: {OTHERS}, looking straight at him and missing what WE see. {TWO}",
           "DETECTIVE": "BIG, from the chest up: {HERO}. BESIDE him, with an innocent face: {OTHERS}. One thing in the light does not fit; only WE see it. {TWO}",
-          "MIND": "BIG, from the chest up, saying one quiet word: {HERO}. BEHIND him: {OTHERS}, all obeying, but one pair of eyes does not. {TWO}",
+          "MIND": "BIG, from the chest up, saying one quiet word: {HERO}. BEHIND him: {OTHERS}. {TWO}",
           "THRONE": "BIG, from the chest up, one hand on an order: {HERO}. BEHIND him: {OTHERS}; a window shows who will pay, a clock runs. {TWO}",
-          "RISE": "BIG, from the waist up, cut by the edge, arriving: {HERO}. BESIDE him: {OTHERS}, who once laughed and now holds the door for him. {TWO}",
+          "RISE": "BIG, from the waist up, cut by the edge, arriving: {HERO}. BESIDE him: {OTHERS}. {TWO}",
           "MYSTERY": "BIG, from the chest up: {HERO}. BESIDE him: {OTHERS}. One everyday thing with one impossible detail, sharp, that WE see first. {TWO}",
           "TIME": "BIG, from the chest up: {HERO}. FACING him: {OTHERS}. Only one side knows what comes; one thing tells which time this is. {TWO}",
           "UNCANNY": "BIG, from the chest up, calm: {HERO}. BEHIND him, half in the dark: {OTHERS}, which WE see first, in a safe, ordinary place. {TWO}"}
 LOVE = ("Two grown-ups, both of the same size where both faces are seen: {HERO}, big, from the chest up; {OTHERS}. IN THE MIDDLE, between them, one impossible, intimate thing that binds them or parts them, seen in half a second. A secret between two grown-ups, and one of them lets US in on it with a look. {TWO} "
         "Night, one warm thing in a cold dark room, everything else quiet. Closeness by hands and looks, both fully dressed and upright, nobody dying; never hearts, never sweet; a blush only as the sign that betrays a grown-up, never cute. {GROWN}")
 ALONE = "ONE of the two, nobody else, big, from the chest up: {HERO}, fully dressed and upright, a calm, knowing look straight at us, a secret about somebody who is not there. Night, one warm thing in a cold dark room. {GROWN}"
+OWN_BUILD = "BIG, from the chest up: {HERO}. BESIDE him: {OTHERS}. {TWO}"      # a kind of its own
+OWN_LIGHT = "one strong light against the dark"
 WHOLE = (("from the waist up, cut by the edge", "whole, head to foot, inside the frame"), ("from the chest up", "whole, head to foot"))      # JOB K21: the other framing, while longcold's other_cover stands (covers like ours were not clicked)
 NEON = "hot magenta neon from one side and electric cyan from the other along every edge"
 # each kind of story has its own light (his 1686); no kind, and POWER, = WISH
@@ -48,7 +50,7 @@ KINDS = {"WISH": "the gold of the power itself", "DANGER": "fire orange against 
          "TIME": "warm gold for then, cold blue for now", "MIND": "soft warm light with one cold reflection", "THRONE": "gold inside, fire outside", "RISE": "grey rain below, gold and glass above", "UNCANNY": "one small lamp and what it does not reach"}
 RULE_C = {"WISH": "c. the cheeky use and its bill side by side in an everyday place: he is delighted, somebody is not; never one person alone;\n",
           "DANGER": "c. one small man against something that does not know he exists; the last safe second: we see what he does not; never blood;\n",
-          "NATURE": "c. the change has begun on his own skin, small against the immense: delight and horror at his own hand;\n",
+          "NATURE": "c. small against the immense, the wild thing under his hand or in his skin: awe and terror;\n",
           "MIND": "c. a quiet word against a whole room: everybody obeys, one pair of eyes does not; never one person alone;\n",
           "THRONE": "c. one hand on an order against a million lives: the crowd cheers, he alone knows the price; never one person alone;\n",
           "RISE": "c. who threw him out now opens the door for him: he could crush them, everybody waits; never one person alone;\n",
@@ -79,7 +81,7 @@ _STOP = frozenset("the and over under with from into above behind around while w
 def kind_of(script):
     """The row of KINDS that a film's cover is built by."""
     from whatifs import tellkind as TK
-    k = TK.of((script or {}).get("paper")); return k if k in KINDS else "WISH"
+    k = TK.of((script or {}).get("paper")); return k if k in KINDS else "OWN" if k and k not in TK.blocks() else "WISH"      # OWN = a kind of its own (tellkind)
 
 
 def on():
@@ -116,7 +118,7 @@ def _look_of(person, changed=False):
     """The paper's words for how somebody looks; changed = no longer in the first outfit: what the paper had him wear is left out."""
     if not isinstance(person, dict): return _ascii(person, 200)
     parts = []
-    for k in ("looks", "look", "appearance", "words", "wears", "hair", "clothes", "habit", "want"):
+    for k in ("looks", "look", "appearance", "words", "wears", "hair", "clothes"):      # a habit and a want are no looks
         v = None if changed and k in ("wears", "clothes") else person.get(k)
         if isinstance(v, (list, tuple)): v = " ".join(str(x) for x in v)
         v = _ascii(v, 240)
@@ -143,7 +145,7 @@ def _for_her(text, script):
 
 def _looks(script, changed=False):
     hero = _hero_person(script)
-    return _look_of(hero, changed) or _ascii(hero.get("name") or "the hero", 120)
+    name = _ascii(hero.get("name"), 120); return _look_of(hero, changed) or ("the hero" if name.casefold() in ("", "hero") else name)
 
 
 def _same(a, b):
@@ -170,7 +172,7 @@ def _worn(script, idea, named):
 def _power_and_price(p, script, none="the power of this film"):
     paper = (script or {}).get("paper") or {}; plan = dict((p or {}).get("plan") or {}, **((script or {}).get("plan") or {}))
     bits = [paper.get("rule"), paper.get("bill"), (paper.get("gives_up") or {}).get("what") if isinstance(paper.get("gives_up"), dict) else "",
-            plan.get("wish"), plan.get("engine")]
+            plan.get("wish")]      # never the engine: a word of the code
     for l in (script or {}).get("lines") or []:
         if l.get("power"): bits.append(l["power"])
     out = []
@@ -202,6 +204,24 @@ def _new(x):
                 word=((said := _ascii(x.get("said"), 60)) or ("" if "said" in x else _ascii(x.get("word"), 60))).strip(" *\"'"), key=_ascii(x.get("key") if "key" in x or "said" not in x else x.get("word"), 30).strip(" *\"'"))
 
 
+_FILLER = frozenset(("a about above after again against all almost already also although always am among an and another any anybody anyone anything are around as at away back be because been before behind being below "
+    "beneath beside best better between beyond both but by came can come comes could did do does doing done down during each either else enough even ever every everybody everyone everything few for from get gets getting go goes "
+    "going gone got had has have having he her here hers him his how however i if in inside into is it its itself just least less let like made make makes many may maybe me might more most much must my myself near neither next "
+    "no nobody none nor not nothing now of off often on once only onto or other others our out outside over own past perhaps please quite rather really said same say says shall she should since so some somebody someone something "
+    "soon still such suddenly than that the their them themselves then there these they thing things this those though through till to too toward towards under until up upon us very was way we well were what whatever when where "
+    "whether which while who whoever whole whom whose why will with within without would yet you your yourself").split())
+
+
+def _said_early(clock, title, people):
+    """The words said by second 30 that a cover may letter, each once, none cut off: names first, then the deeds and things as they are said; no filler, no word of the title."""
+    from whatifs import clickrules as CK
+    raw = [str(x.get("w") or "") for x in clock.get("words") or [] if float(x.get("t0") or 0) <= 30.0]
+    names = {w for q in people for w in _words(q.get("name"))} | {w for i, r in enumerate(raw) if i and r[:1].isupper() and not raw[i - 1].rstrip("\"')").endswith((".", "!", "?", "\u2026")) for w in _words(r)}
+    drop = set(_words(title)) | CK.SMALL_WORDS | _FILLER
+    said = dict.fromkeys(w for r in raw for w in _words(r) if w not in drop and w.isalpha() and 1 < len(w) <= 10)
+    return sorted(said, key=lambda w: w not in names)
+
+
 def _call_failed(p):
     """The ideas call brought no answer that can be read (an answer without a usable idea is one)."""
     if isinstance(p, dict): p["loud_ideas_failed"] = True
@@ -217,12 +237,12 @@ def ideas(p, script, wd=None):
     seen_lines = "\n".join(f"{i}: " + (f"at {at[i]:.1f} s: " if kept and i < len(at) else "") + _ascii(l.get('seen') or l.get('say') or '', 220) + (" [click]" if kept and l.get("click") else "")
                             for i, l in enumerate(lines))
     cast = _cast_said(script); tag = lambda n: f" ({c['sex']}{', a child' if c['child'] else ''})" if (c := cast.get(" ".join(str(n or "").split())[:60])) and c["sex"] else ""
-    people = "\n".join(f"{_ascii(q.get('name'), 60)}{tag(q.get('name'))}: {_look_of(q) or _ascii(q.get('name'), 60)}" for q in _people(script))
+    people = "\n".join(f"{_ascii(q.get('name'), 60)}{tag(q.get('name'))}" + (f": {look}" if (look := _look_of(q)) else "") for q in _people(script))      # no look = the name alone, never twice
     from whatifs import tellkind as TK
-    k = TK.of(script.get("paper")); power = kind_of(script) == "WISH"; own = k == "LOVE" or k in BUILDS      # POWER and no kind read as WISH; own = no power layout
+    k = TK.of(script.get("paper")); power = kind_of(script) == "WISH"; mine = kind_of(script) == "OWN"; own = mine or k == "LOVE" or k in BUILDS      # POWER and no kind read as WISH; own = no power layout
     rules = (f"a. what {'the power DID' if power else 'happened'} is seen before any word is read;\n"
              "b. at least three ideas show different moments;\n"
-             + _for_her(RULE_C.get(k, "c. the hero is CALM, almost bored, while something enormous happens; the others feel the opposite towards him (awe, fear, love), or he alone sees a secret about them; never one person alone, no explosion for its own sake;\n"), script) +
+             + _for_her(f"c. {TK.line(script.get('paper'), 'PICTURE')}; never one person alone;\n" if mine else RULE_C.get(k, "c. the hero is CALM, almost bored, while something enormous happens; the others feel the opposite towards him (awe, fear, love), or he alone sees a secret about them; never one person alone, no explosion for its own sake;\n"), script) +
              "d. never what the film does not show (from_line must exist; code checks it);\n"
              f"e. breathtaking{'' if own and k != 'WISH' else ' or funny'}, never childish, never ugly, no wide-open grin, no blood, nobody ill;\n"
              "f. at least one idea without any word;\n"
@@ -234,13 +254,10 @@ def ideas(p, script, wd=None):
     if send is not None:
         rules += f"i. THE SEND-ON MOMENT is line {send}: one idea, the strongest, is built on it (from_line {send}).\n"
     if kept:
-        rules += "h. the first idea is the deed of the line marked click, or of a line that starts by second 10; at least three ideas start by second 30.\n"
+        rules += "h. the first idea is your strongest, of a line that starts by second 30 (of two as strong, one by second 10); at least three ideas start by second 30.\n"
     spoken = ""
     if kept:      # JOB K21: the code below letters only a word that is said by second 30: the writer is shown which those are
-        own = set(_words(title)) | CK.SMALL_WORDS
-        early = [w for x in _clock(wd, lines).get("words") or [] if float(x.get("t0") or 0) <= 30.0 for w in _words(x.get("w"))]
-        spoken = ", ".join(dict.fromkeys(w.upper() for w in early if w not in own and w.isalpha() and 1 < len(w) <= 10))
-        while len(spoken) > 100: spoken = spoken.rsplit(", ", 1)[0]
+        spoken = ", ".join(w.upper() for w in _said_early(_clock(wd, lines), title, _people(script)))
         if spoken: spoken = f'A "word" is one said by second 30: {spoken}.\n'
     prompt = (f"TITLE: {title}\n{'THE POWER AND ITS PRICE' if power else 'THE STORY'}: {_power_and_price(p, script, 'the power of this film' if power else 'what the title says')}\n"
               f"THE PEOPLE (name: how they look):\n{people}\nTHE FILM'S LINES (number: what is seen):\n{seen_lines}\n\n"
@@ -293,7 +310,7 @@ def ideas(p, script, wd=None):
             x["at_s"] = round(float(at[x["from_line"]]), 3) if x["from_line"] < len(at) else 0.0
             if x["word"] and not x.get("arrow") and any(w not in said for w in _words(x["word"])): x["word"] = ""      # the arrow's question is the viewer's own, nobody says it
             if any(w not in said for w in _words(x.get("bubble"))): x.pop("bubble")
-        out.sort(key=lambda x: 0 if x["at_s"] <= 10.0 + 1e-6 else (1 if x["at_s"] <= 30.0 + 1e-6 else 2))
+        out.sort(key=lambda x: x["at_s"] > 30.0 + 1e-6)      # the writer's strongest stays first (a stable sort); only an idea past second 30 goes behind
     if out and all(x["word"] or x.get("bubble") or x.get("sign") for x in out): out[-1] = _bare(out[-1])      # rule f, mended by code on the weakest
     if send is not None and out:
         got = next((x for x in out if x["from_line"] == send), None)
@@ -325,7 +342,7 @@ def _colour(idea, kind="WISH"):
 
 def _light(kind, word_colour):
     """The kind's light, without the hue that belongs to the word alone."""
-    said = f"{NEON}, {KINDS[kind]}"
+    said = f"{NEON}, {KINDS.get(kind, OWN_LIGHT)}"
     for hue, old, new in (("magenta", "hot magenta neon", "cold white light"), ("cyan", "electric cyan", "deep violet"), ("green", " and green", ""), ("orange", "fire orange", "white fire")):
         if hue in word_colour.lower(): said = said.replace(old, new)
     return said
@@ -350,7 +367,7 @@ def order(idea, script, fault=""):
     """The one order to the picture maker for one loud idea: TEMPLATE filled from the idea and the hero's look in the script."""
     from whatifs import tellkind as TK
     script = script or {}; idea = _new(idea or {}); kind = kind_of(script)
-    alone = kind == "LOVE" and bool(idea.get("alone")); build = ALONE if alone else LOVE if kind == "LOVE" else BUILDS.get(TK.of(script.get("paper")), BUILD)
+    alone = kind == "LOVE" and bool(idea.get("alone")); build = ALONE if alone else LOVE if kind == "LOVE" else OWN_BUILD if kind == "OWN" else BUILDS.get(TK.of(script.get("paper")), BUILD)
     named = [q for q in _people(script)[1:] if _ascii(q.get("name"), 60).lower() in f"{idea['others']} {idea['situation']}".lower() and _look_of(q)][:0 if alone else 2]      # the others of the picture look as in the film too
     try:
         from whatifs import longcold as LCO

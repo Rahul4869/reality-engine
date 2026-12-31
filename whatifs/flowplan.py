@@ -39,7 +39,7 @@ Each scene:
 "place": where it is, the hour, the weather, its one light and colour, and what stands near, in the middle and far away; a place seen again keeps the same words. It is the greatest place in which these words can happen, never a bare room where the story has a world.
 "who": the names of everybody in it, at most four; a crowd belongs to the place.
 "wears": only where somebody first looks different (a coat lost, torn, given away, soaked, a helmet put on): {"name": everything they wear and carry from this scene on}, complete, closed, in the same words later. What the story takes, gives or breaks stays so.
-"view": how near, and from which side; two scenes in a row in one place differ in it. Faces are seen: nobody from behind.
+"view": how near, and from which side; two scenes in a row in one place differ in it. Faces are seen: nobody from behind; before a turn, half turned, a face over the shoulder.
 "first": the painting, in three or four sentences: where everybody stands and how large, which way each faces, what each face shows, and what each body does at the very moment BEFORE the deed: the arm drawn back, the foot lifted, the rock already tilting. Nothing is held over a head. Whoever and whatever the scene needs is there already: nothing comes in later.
 "goes": ONE deed: one step, or two where the second is only what the first does to the others (a scene marked "long": up to three). A shout is one scene, the fall it causes is the next. Each step {"on": the one word of this scene's words on which it falls, exactly as it is spoken, "does": one or two sentences}; the first has "on": "" and starts with the first picture. It tells this scene's words with the sound off: a whole body does something large and clear, with weight: who moves which part of the body and which way, how a face changes when the feeling does, and what cloth, things and the ground do in answer. Nobody only stands, waits or looks. It ends in something that has visibly changed. Here people are named as in "called", never by name. Clothes stay on and closed.
 "close": true where two people are so near that they touch, hand or take something. Such a scene only where the story needs it: else the two act at a distance, or one after the other.
@@ -61,11 +61,19 @@ FAVOURED = '"view": distance, side (often %s); new each time in a place.'      #
 FIGHT = "An ordinary scene counts as much as the greatest: in it too a body fights, struggles or gives in."
 
 
+_STANDS = (" Nobody only stands, waits or looks.", "")      # its own lines ask for long looks
+OWN_WAY = {"LOVE": (_STANDS,), "UNCANNY": (_STANDS, ("It is the greatest place in which these words can happen, never a bare room where the story has a world.", "It is where these words happen, still and ordinary, as this kind shows it."),
+                                          ("something large and clear, with weight", "something small and clear, slowly"))}
+WINS = " Where this film's kind asks another way, the kind's way wins."
+
+
 def of_order(order, notes):
     """The director's order for a quiet kind (tellkind.MOVES) asks for its movement, not for a fight; every other film's stays word for word."""
     from whatifs import tellkind as TK
-    k = re.search(r"THIS FILM'S KIND: ([A-Z]+)", notes or ""); k = k and TK.MOVES.get(k[1])
-    return order.replace(FIGHT, f"An ordinary scene counts as much: bodies move {k[1]}.") if k else order
+    m = re.search(r"THIS FILM'S KIND: ([A-Z]+)", notes or ""); kind = m[1] if m else ""; k = TK.MOVES.get(kind)
+    if not k: return order
+    for old, new in OWN_WAY.get(kind, ()): order = order.replace(old, new)
+    return order.replace(FIGHT, f"An ordinary scene counts as much: bodies move {k[1]}.{WINS}")
 
 
 def of_kind(sheets, paper):

@@ -63,7 +63,7 @@ def test_the_promise_of_another_kind_asks_for_no_foe_and_reads_the_answer(settin
 def test_the_tellers_order_does_not_contradict_itself():
     from whatifs import direction as DIR, telling as TL
     plot, law, kinds, direction = CW.plot_law(), TL.law(), TK._text(), " ".join(DIR.text().split())
-    assert "\"You\" is a grown" not in TK.HE_IS_IN_IT["he_story"] and "\"you\" or \"I\"" in TK.HE_IS_IN_IT["he_story"] and 'first "I" says who' in law
+    assert "\"You\" is a grown" not in TK.HE_IS_IN_IT["he_story"] and "\"you\" or \"I\"" in TK.HE_IS_IN_IT["he_story"] and "known by what he does there" in law
     assert "exception" not in kinds and "it never bends" in plot
     assert "sure of every word" not in law and "does not know either" in kinds
     assert "without a word" not in plot and "as two words" in direction

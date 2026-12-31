@@ -2,7 +2,7 @@
 # The owner, 30 Dec: each type of film has its own best telling and voice, and the telling comes first, "as that will decide the type of scenes". The teller names the kind with the story (no call more); the kind's own
 # lines (crafts/KINDS.md) then go to everybody who works on that film. A film without a kind is made as before.
 from __future__ import annotations
-import os, re
+import json, os, re
 from whatifs.core import S
 
 FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "story", "crafts", "KINDS.md")
@@ -37,8 +37,9 @@ def hook(*ds):
         with open(HOOKS, encoding="utf-8") as f: parts = re.split(r"^## +([A-Z]+)\s*$", f.read().strip(), flags=re.M)
     except OSError: return ""
     have = {parts[i]: parts[i + 1].strip() for i in range(1, len(parts) - 1, 2)}; mine = []
-    for d in ds or ({},):
-        k = of(d) if of(d) in have else "OTHER"
+    kinds = [of(d) for d in ds or ({},)]; have.update({k: _said(k) for k in kinds if k in _OWN})
+    for kind in kinds:
+        k = kind if kind in have else "OTHER"
         if k not in mine: mine.append(k)
     return parts[0].strip() + "".join(f"\n{k}: {have[k]}" for k in mine if k in have)
 
@@ -46,15 +47,64 @@ HARD = {"THRONE": "Nobody looks like a living politician; no flag, party sign or
 
 def guide(): return re.sub(r" SOUND: [^\n]*", "", _text()) if on() else ""      # the teller writes words: each kind's sound goes to those who make it (note)
 
-def asked(): return ASK % ", ".join(blocks()) if on() and blocks() else ""
+def asked(d=None):
+    """The telling's own field: the thirteen, and the idea's own name where it brought one."""
+    mine = [k] if (k := of(d)) and k not in blocks() else []
+    return ASK % ", ".join([*blocks(), *mine]) if on() and blocks() else ""
+
+# ------------------------------------------------------------------ a kind of its own, where none of the thirteen fits (31 Dec 2026): its one-word name and its short block come with the idea
+NEW_KIND = "comickind"      # its row of tab Stories: a later job, and a paper that holds the name alone, find the block there
+FIELDS = (("secret", "SECRET"), ("feelings", "TWO FEELINGS"), ("contrast", "CONTRAST"), ("picture", "ONE PICTURE"), ("peak", "PEAK"), ("turn", "THE TURN"), ("hold", "HOLD"))
+FIELD_MOST = 80      # the letters of one line of the block: no order grows by more than it must
+_OWN, _SOUGHT = {}, set()
+OWN_ASK = (' Only where none of them fits, a new one-word name of your own, and with it "kind_block": {'      # the idea step's offer of such a kind
+           + ", ".join('"' + k + '"' for k, _label in FIELDS) + "}, one short line each.")
+
+def _word(v): return re.sub(r"[^A-Z]", "", str(v or "").upper())
+
+def own_block(d):
+    """{field: line} of the kind an idea brings itself; {} unless its name is none of the thirteen and all seven lines are there."""
+    b = d.get("kind_block") if isinstance(d, dict) else None
+    n = _word(d.get("tell_kind")) if isinstance(b, dict) else ""
+    if not 3 <= len(n) <= 16 or n in blocks() or n in ("OTHER", "NONE", "FREE"): return {}
+    got = {k: " ".join(str(b.get(k) or "").split())[:FIELD_MOST].rstrip(" .") for k, _label in FIELDS}
+    return got if all(got.values()) else {}
+
+def _own(n):
+    """The block of a kind of its own, as learnt here or read from its row (once a job); {} = no such kind."""
+    if n and n not in _OWN and n not in _SOUGHT and n not in blocks():
+        _SOUGHT.add(n)
+        try:
+            from whatifs import storyshort as ST
+            for r in ST.rows(NEW_KIND):
+                if str(r.get("id") or "") == n and (got := own_block({"tell_kind": n, "kind_block": json.loads(r.get("json") or "{}")})): _OWN[n] = got
+        except Exception: pass      # no store, or a row nobody can read: the film has no kind, as before
+    return _OWN.get(n, {})
+
+def learn(d):
+    if got := own_block(d): _OWN[_word(d.get("tell_kind"))] = got
+
+def keep(d, now=None):
+    """A filed idea's own kind on its row."""
+    if not (got := own_block(d)): return
+    learn(d)
+    from whatifs import setplan as SPL
+    SPL._row(NEW_KIND, _word(d.get("tell_kind")), now, json=json.dumps(got))
+
+def _said(k): return " ".join(f"{label}: {_OWN[k][key]}." for key, label in FIELDS)
 
 def name(word):
-    """The kind a word names; "" = none of ours."""
-    said = re.sub(r"[^A-Z]", "", str(word or "").upper()); return said if said in blocks() else ""
+    """The kind a word names: one of the thirteen, or one an idea brought with its block; "" = none."""
+    said = _word(word); return said if said in blocks() or _own(said) else ""
 
 def of(d):
     """The kind of a film: d is its idea, its spine or its paper. "" = none was named, or the cell is off."""
-    return name(d.get("tell_kind")) if on() and isinstance(d, dict) else ""
+    if not (on() and isinstance(d, dict)): return ""
+    learn(d); return name(d.get("tell_kind"))
+
+def takes_power_law(d):
+    """The law of a power film (a calm hero, foe after foe, never an everyday use) is a POWER film's, or one's with no kind: it forbids what the other kinds ask for."""
+    return of(d) in ("", "POWER")
 
 def forceful(d):
     """K19: does this film's greatest deed take the great piece and the heavy blow? A power or danger film, or one with no kind: a love story's climax is no boss battle."""
@@ -62,7 +112,10 @@ def forceful(d):
 
 def note(d):
     """What everybody who works on this film is told of its kind; "" without one."""
-    k = of(d); return f"THIS FILM'S KIND: {k}. Everything serves its one viewer.\n{blocks()[k]}" if k else ""
+    k = of(d)
+    if not k: return ""
+    lines = blocks().get(k) or f"{ANY}\n{_said(k)}"      # a kind of its own has no viewer of its own: the channel's
+    return f"THIS FILM'S KIND: {k}. Everything serves its one viewer.\n{lines}"
 
 def viewer(d):
     """Who reads or judges this film: its own viewer; "" without a kind."""
@@ -140,10 +193,12 @@ def plot_lines(d, scenes=True):
     k = own_plot(d)
     if not k: return ""
     hold = hook(d).partition(f"\n{k}: ")[2].partition("HOLD: ")[2]      # not headed "THIS FILM'S KIND: ": that mark says the viewer is named already
-    return f"FOR THIS KIND, {k}:\nFEELS: {line(d, 'FEELS')}" + (f"\nSCENES: {line(d, 'SCENES')}" if scenes else "") + (f"\nHOLD: {hold}" if hold else "")
+    seen = line(d, "SCENES") if scenes else ""
+    return f"FOR THIS KIND, {k}:\nFEELS: {line(d, 'FEELS')}" + (f"\nSCENES: {seen}" if seen else "") + (f"\nHOLD: {hold}" if hold else "")
 
 def line(d, word):
     """One line of the film's kind (FEELS, SCENES, LIGHT, SOUND ...); "" without a kind."""
+    if (k := of(d)) in _OWN: return _OWN[k].get({"FEELS": "feelings", "PICTURE": "picture"}.get(word, ""), "")
     m = re.search(rf"\b{word}:? (.+?)(?=\s+(?:TRUE TO THE|PEOPLE:|SCENES:|LIGHT:|SOUND:)|\Z)", blocks().get(of(d), ""), re.S); return m.group(1).strip() if m else ""
 
 def craft(d, word):
@@ -159,7 +214,7 @@ MOVES = {"LOVE": ("an animated romance film", "slowly and closely"), "MYSTERY": 
 
 def choose():
     """The idea step's own word for it: any kind, none forced."""
-    return f'"tell_kind": the kind of story, freely chosen: {", ".join({"ESCAPE": "ESCAPE (a plan against walls and guards)", "DETECTIVE": "DETECTIVE (a deed to be solved)"}.get(k, k) for k in blocks())}.\n'
+    return f'"tell_kind": the kind of story, freely chosen: {", ".join({"ESCAPE": "ESCAPE (a plan against walls and guards)", "DETECTIVE": "DETECTIVE (a deed to be solved)"}.get(k, k) for k in blocks())}.{OWN_ASK}\n'
 
 # ------------------------------------------------------------------ love is between grown-ups, seen at first glance: ordered, looked at, and refused without a way round it (30 Dec 2026, his 1687)
 GROWN = ("THE TWO WHO LOVE ARE GROWN-UPS AT FIRST GLANCE and both our own type of figure: the man has hair, a beard, thick brows and broad shoulders; the woman has long hair, heavy lids, lashes and dark lips; her head is as big as his. "

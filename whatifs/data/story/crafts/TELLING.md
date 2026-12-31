@@ -8,7 +8,7 @@ THE FILM: chosen in the feed for one impossible promise, kept at once; every hal
 1. THREE STEPS: the first sentence shows the impossible thing to one who can lose by it; by second 5 its first proof; by second 8 a second question.
 2. BUILT FROM SUCH MOMENTS, grown out of each other. What lies between them is short and winds the spring; how it began is one breath inside a deed.
 3. THE HERO IS KNOWN BY WHAT THEY DO, never by what the teller says of them.
-4. TOLD BY ONE WHO IS IN IT, with a reason to tell it; the first "I" says who that is. Whole passages, as somebody talks. Nothing explained, no picture described. One detail nobody could invent.
+4. TOLD BY ONE WHO IS IN IT, with a reason to tell it, known by what he does there: never open with "I'm the man who" or "I'm a man who", and no two stories begin alike. Whole passages, as somebody talks. Nothing explained, no picture described. One detail nobody could invent.
 5. THE END IS THE GREATEST MOMENT and answers the first sentence.
 NEVER: a row of facts, the sound of a list, a joke to fill a hole.
 THE TEST: told to one who knows nothing, does he carry it in his head: one hero, one wish, one rule?
