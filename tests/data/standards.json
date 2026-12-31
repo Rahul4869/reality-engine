@@ -1023,6 +1023,7 @@
   "PAINTED_ON":["s0ed2d7b5cd","sfddf1df7c3"],
   "PAINT_FINISH_ON": ["sfddf1df7c3"],
   "PAINT_FLOW_ON": ["sfddf1df7c3"],
+  "LOOK_FIRST_ON": ["sfddf1df7c3"],
   "PAINT_ALIVE_ON": ["sfddf1df7c3"],
   "PAINT_ALIVE_USD": ["s7e6471e5a9", "s5f66ffa0d7"],
   "PAINT_FIRST_PRIVATE": ["sfddf1df7c3"],

@@ -581,6 +581,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/longcold.py | The cold start of the drawn long films: the first shut door, worked on alone, one change at a time. |
 | whatifs/longlearn.py | What our long story films teach: a hit's next idea, and the plain lines the writer of the long films reads. |
 | whatifs/lookalike.py | The look guard: a fingerprint of a finished film's sampled pictures, compared with our last ten films of its kind. |
+| whatifs/lookfirst.py | THE LOOK BEFORE THE MOVEMENT (cell LOOK_FIRST_ON): what is really in a finished painting is read off first, and the machine's order is written from that. |
 | whatifs/looks.py | STAGE 1 D5, D7, D8: the look, the figure and the voice of a form-D Short - the sample card's own texts (looks.json), the figure's sheet, who makes which picture and clip, who speaks. |
 | whatifs/loudcover.py | THE LOUD COVER (27 Dec 2026): a long film's two covers are loud pictures bought once each from the story writer's ideas, measured and looked at together, the two that pass and differ most kept. |
 | whatifs/machine_time.py | Machine time: the month's GitHub machine minutes counted from job times, the warnings before the monthly limit and the room check before big jobs. |
