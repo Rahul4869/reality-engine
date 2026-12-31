@@ -1,0 +1,7 @@
+# Job 97: alarms that really ring, hand uploads finished by the program (branch duet/job97-ring-finish, from the branch of job 91, STOP USD 80)
+
+Rules: DUET/NIGHT_RULES.md. Three mends in one pull request; what is not whole at the last hour is taken out.
+
+1. A THIRD WAY THAT RINGS. Cards of the kinds recharge or empty balance, key or credit end, and pipeline stop also open, or extend, ONE GitHub issue assigned to the repository's owner (notify.by_github exists): at most once a day for each kind, no figure of money and no personal detail in it, because the repository is public for now. The issue is closed by the program when the cause is gone.
+2. THE META KEY WITHOUT AN END DATE. The card that explains how to renew the Page key (STEPS[PAGE]) teaches the way that lasts: Business Settings, System users, give the system user the Page and its Instagram account, Generate token, expiry Never, the same six permissions, then the Page's own key from /me/accounts. If a key without an end is found, the calendar row says so and no renewal card is sent. With its test.
+3. FILMS PUT UP BY HAND ARE FINISHED TOO. The command of job 91, mend 5, after writing its row, calls wholefilm.finish once with description, tags, category 24 and the playlist seo.LONG_LIST[0], and the caption file named on the command line. The caption file is read from the pipeline's Drive, never from the repository. Title and cover are not touched; a second run does nothing. Tests for all three.

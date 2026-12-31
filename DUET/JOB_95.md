@@ -9,3 +9,8 @@ Rules: DUET/NIGHT_RULES.md.
 5. publish.py old_channel_film() and release.py: a Short made before the channel was marked as ours, but after the cell JUDGE_FROM, passes. If JOB_91 already did it, leave this out and say so.
 
 Each with its own test, red before and green after.
+
+ADDED 1 Jan 01:25 IST, three more of the same small kind:
+6. IDEAS ON A DAY. New cell IDEAS_ROUND_DAY (a date, shipped empty): on that day comicidea.needed() says yes once, whatever the stock; the round's own stop in rupees and the pause stay as they are; the cell empties itself afterwards.
+7. FILMS PER MONTH. New cell COMIC_FILMS_BY_MONTH, shipped {"2027-01": 5}, read in governor.comic_month() with the helper push._by_month. A month without an entry follows COMIC_FILMS_MONTH. facts.py takes its top from comic_month(). Tests: January 5, February the standing cell, a broken cell counts as none.
+8. HANDS STILL WHILE THE PARTNER PROGRAMME READS. The card of item 1 gets one tap "I have applied", which writes the day into a new cell YPP_ASKED_AT. For 60 days from it, or until an answer is tapped, hourfilm.shut() is closed and daytwo and its wake list change no title and no cover. Empty = as today.
