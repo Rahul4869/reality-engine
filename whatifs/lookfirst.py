@@ -168,7 +168,8 @@ def words(seen, shot, why="", little=False):
     look = shot["flow"].get("power_look") if shot["flow"].get("power") == "great" else None
     if look and not (why and PA.THING.search(why)): out.append(f"The {PA.plain([look['colour']]).rstrip('.')} light painted there flares up with it.")
     bald = [bool(re.search(r"\b(?:bald|shaved)\b", x["looks"])) for x in all_ if re.search(r"\b(?:wo)?man\b|\b(?:boy|girl|child)\b", x["looks"])]
-    same = "the same shape" if not bald else f"the same face with {EYES}, {'bald head' if all(bald) else 'hair or bald head' if any(bald) else 'hair'} and closed clothes"
+    worn = "clothes" if any(re.search(r"\bopen\b", x["looks"], re.I) for x in all_) else "closed clothes"
+    same = "the same shape" if not bald else f"the same face with {EYES}, {'bald head' if all(bald) else 'hair or bald head' if any(bald) else 'hair'} and {worn}"
     out.append(f"{'Each one keeps' if len(all_) > 1 else 'All that is drawn keeps'} {same}, ink lines, colours and light from start to end, and the camera stands still in one single shot.")
     if why: out[-1:-1] = PA.seen_of(why, len(all_))[:max(0, SENTENCES_MOST - len(out))]
     return " ".join(out)

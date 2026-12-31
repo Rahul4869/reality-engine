@@ -98,6 +98,7 @@ def test_the_order_says_once_that_our_peoples_eyes_stay_solid_black():
     from whatifs import lookfirst as LF
     say = "the same face with solid black oval eyes that stay solid black"; seen = lambda *folk: LF.parse({"rows": [row(1, folk)]}, [{"key": "a"}], PEOPLE)["a"]
     for why, little in (("", False), ("his clothes changed", False), ("his clothes changed", True)): t = LF.words(seen(NORA, TIM), shot(1), why, little); assert t.count(say) == 1 == t.count(" eyes that stay") and "white" not in t and "eyeball" not in t
+    assert "hair and closed clothes" in LF.words(seen(NORA), shot(1)) and "hair and clothes," in LF.words(seen(dict(NORA, looks="tall woman with black hair, in an open green jacket")), shot(1))      # what stands open in the painting is not ordered closed
     assert "eyes" not in LF.words(seen(dict(who="told", looks="large grey dog, with a long tail", at="on the left", near=True)), shot(1))      # an animal keeps its own
 
 
