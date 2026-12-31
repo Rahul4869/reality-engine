@@ -210,13 +210,13 @@ def test_9_the_other_reader_is_asked_once(no_ffmpeg):
     def again(shot, q, fid):
         asked.append(os.path.splitext(shot)[1])
         return None if shot.endswith(".mp4") else {"broken": [{"second": 10, "what": "yes"}]}
-    assert CK.sure("film", _faults("the voice breaks off"), "F9", 100.0, again) == _faults("the voice breaks off")
+    assert CK.sure("film", _faults("an arm is broken"), "F9", 100.0, again) == _faults("an arm is broken")
     assert asked == [".mp4", ".mp4", ".jpg"]
 
 
 def test_9_the_faults_after_the_fourth_are_looked_at_when_none_of_the_four_was_seen(no_ffmpeg):
-    found = _faults("a", "b", "c", "d", "e", "f")
-    again = lambda shot, q, fid: {"broken": [{"second": 1, "what": "yes"}] if "'e'" in q else []}
+    found = _faults("a", "b", "c", "d", "an arm is broken", "f")
+    again = lambda shot, q, fid: {"broken": [{"second": 1, "what": "yes"}] if "an arm is broken" in q else []}
     assert CK.sure("film", found, "F9", 100.0, again) == found[4:]
 
 

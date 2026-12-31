@@ -301,8 +301,10 @@ def test_c_a_fault_the_look_only_believes_to_see_holds_nothing(clips, tmp_path, 
 def test_c_a_fault_seen_twice_holds_and_an_unreadable_second_look_is_asked_once_more(clips, tmp_path, monkeypatch):
     r = Roads(BROKEN, [{"broken": [{"second": 12, "what": "the arm"}]}]); s, ev = judged("SC9002", clips["clean"], tmp_path, monkeypatch, r)
     assert s == "fail" and len(ev["faults"]) == 1, ev
-    r = Roads(BROKEN, ["no", {"verdict": "?"}]); s, ev = judged("SC9003", clips["clean"], tmp_path, monkeypatch, r)
-    assert s == "pass" and len(r.again_asked) == 2, ev
+    r = Roads(BROKEN, ["no", {"verdict": "?"}, "no", "no"]); s, ev = judged("SC9003", clips["clean"], tmp_path, monkeypatch, r)
+    assert s == "fail" and len(r.again_asked) == 4, "an arm bent the wrong way and no answer from either reader: the film is held (766, 768)"
+    r = Roads(BROKEN, ["no", {"broken": []}]); s, ev = judged("SC9006", clips["clean"], tmp_path, monkeypatch, r)
+    assert s == "pass" and len(r.again_asked) == 2, ev      # asked once more, and that look says it is not there
 
 
 def test_c_a_count_a_little_off_holds_no_film_at_the_door(clips, tmp_path, monkeypatch):

@@ -120,7 +120,7 @@ def test_the_last_minute_is_ordered_before_the_middle(tmp_path):
     """First pass (and before): the back of the film was asked last, so a short room left the ending a row of still pictures."""
     s = flowing(tmp_path); names = [PA.name_of(x) for _i, _j, x in PA.views(s["painted"]["plans"])]
     got = [names.index(r[1]) for r in PA.wanted(s["painted"])]      # 4.4 s a scene: 14 begin in the first minute, 14 end in the last
-    assert got[:14] == list(range(14)) and got[14:28] == list(range(SCENES - 14, SCENES)) and got[28:] == list(range(14, SCENES - 14))
+    assert got[:14] == list(range(14)) and got[14:28] == list(range(SCENES - 14, SCENES)) and got[28:] == list(range(14, SCENES - 14))[::2] + list(range(14, SCENES - 14))[1::2]      # the middle: every second one first
 
 
 # ------------------------------------------------------------------ 5. a second Short only of a film strangers watch

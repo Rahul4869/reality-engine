@@ -351,7 +351,7 @@ def main():
     if g: main_failed("the repair did not pass its tests; it is not tried again by itself"); print("repair did not pass tests; discarded"); return 1
     subprocess.run(["git", "-c", "user.name=repair-bot", "-c", "user.email=bot@users.noreply.github.com", "commit", "-am", f"repair: {rel}"], check=True)
     subprocess.run(["git", "push", "origin", br], check=True)
-    if not _suite_green(br):                                                                    # PR10: the unit tests and the rehearsal run on Checks' machines (12 parts), which hold no key
+    if not _suite_green(br):                                                                    # PR10: the unit tests and the rehearsal run on Checks' machines (18 parts), which hold no key
         subprocess.run(["git", "push", "origin", "--delete", br], check=False); main_failed("the repair did not pass its tests; it is not tried again by itself"); print("repair did not pass tests; discarded"); return 1
     pr = subprocess.run(["gh", "pr", "create", "--title", f"Repair {rel}", "--body", "Automatic repair. Plan Guard + unit tests + rehearsal passed. " + sig + "\n\nLast error line: `" + (err.strip().splitlines() or [""])[-1][:160].replace("`", "'") + "`", "--head", br], check=True, stdout=subprocess.PIPE, text=True)
     url = ((pr.stdout or "").strip().splitlines() or [""])[-1]; print("pull request:", url)      # FINISHED BY FABLE (CA2-5, CA3-2): its own page, for his two screens (only stdout is taken: gh's errors stay in the job's log)

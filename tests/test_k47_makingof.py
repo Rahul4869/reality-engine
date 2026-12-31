@@ -176,13 +176,13 @@ def test_the_idea_is_one_sentence():
 # ------------------------------------------------------------------ what it never shows or says
 BAD = ["We asked Gemini to paint it.", "Claude wrote the story.", "It cost us 400 rupees.", "It costs very little.", "We have 90 subscribers.", "Our channel grew.", "It got many views.",
        "Here is the prompt we typed.", "The guide told it so.", "Our program does the rest.", "Look in our repository.", "Open comic.json to see.", "We saved it as paint_cast.png.",
-       "This is our YouTube account.", "Then Rahul checked it.", "Ask at www.example.com today.", "It ran on ffmpeg.", "We showed it to Elon first."]
+       "This is our YouTube account.", "Then Tom checked it.", "Ask at www.example.com today.", "It ran on ffmpeg.", "We showed it to Elon first."]
 
 
 @pytest.mark.parametrize("line", BAD)
 def test_a_forbidden_sentence_is_found(line, monkeypatch):
     from whatifs import makingof as MK
-    monkeypatch.setenv("OWNER_EMAIL", "rahul.x@example.com"); assert MK.faults(line, ["Nora", "Tim"])
+    monkeypatch.setenv("OWNER_EMAIL", "tom.x@example.com"); assert MK.faults(line, ["Nora", "Tim"])
 
 
 def test_our_own_words_pass_and_stay_inside_their_count():
