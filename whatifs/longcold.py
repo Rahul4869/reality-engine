@@ -57,6 +57,7 @@ def _films(now):
         got = [(r, parse_iso(r.get("ts"))) for r in store().rows("Specials")
                if r.get("kind") == "setfilm" and r.get("status") == "POSTED" and str(r.get("yt_id") or "").strip()]
         got = [(r, t) for r, t in got if t and t <= now and not LIFE.old(t)]
+    got = [x for x in got if x[0].get("format") not in ("joined", "alone", "hour")]      # a joined film is our own films again: no film the cold start learns from (longlearn.ends)
     seen, out = set(), []
     for r, t in sorted(got, key=lambda x: x[1]):
         if str(r.get("id")) not in seen: seen.add(str(r.get("id"))); out.append((r, t))

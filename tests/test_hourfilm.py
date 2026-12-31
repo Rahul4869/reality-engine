@@ -59,6 +59,7 @@ def made(tmp, n, **kw): return [make_film(tmp, k, minutes=1.0 + (n - k) * 0.1, *
 def road(monkeypatch, setting, tmp_path):
     from whatifs import comicfilm as CF, comicstage as CG, comicwrite as CW, hourfilm as HF, publicdoor as DOOR, release as REL, setjudge as SJ, shorts2 as SH, spinoff as SPO, storyvoice as SV, clickrules as CK
     R = Road(); setting("COMIC_ON", "TRUE")
+    for k, v in (("HOUR_NIGHT_ON", "FALSE"), ("HOUR_NOT_BEFORE", ""), ("HOUR_FILMS", "7")): setting(k, v)      # the hour of before, as these tests know it; the night film: test_nightfilm_1jan.py
     for m in (HF, CF): monkeypatch.setattr(m, "WORK", str(tmp_path / "work"))
     monkeypatch.setattr(REL, "WORK", str(tmp_path / "work")); monkeypatch.setattr(HF, "SIZE", (320, 180)); monkeypatch.setattr(SJ, "CHAPTER_S", 1.0); monkeypatch.setattr(SH, "time_left_min", lambda: None)
     def door(role, prompt, system="", max_tokens=6000, episode=None, step=""):
@@ -91,7 +92,7 @@ def road(monkeypatch, setting, tmp_path):
 # ------------------------------------------------------------------ 1. when
 def test_the_cells():
     D = core.DEFAULTS
-    assert (D["HOUR_ON"][0], D["HOUR_FILMS"][0], D["HOUR_MAX_INR"][0]) == ("TRUE", "7", "90") and all(len(D[k][1]) > 20 for k in ("HOUR_ON", "HOUR_FILMS", "HOUR_MAX_INR"))
+    assert (D["HOUR_ON"][0], D["HOUR_FILMS"][0], D["HOUR_MAX_INR"][0]) == ("TRUE", "5", "90") and all(len(D[k][1]) > 20 for k in ("HOUR_ON", "HOUR_FILMS", "HOUR_MAX_INR"))
 
 
 def test_six_films_start_nothing_and_the_seventh_starts_it(road, tmp_path, setting):

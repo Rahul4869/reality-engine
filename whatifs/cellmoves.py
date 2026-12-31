@@ -22,6 +22,7 @@ OLD_STANDARDS = {
     "FREE_MOTION_ON": ("TRUE",),
     "GEM_TIER_ALIASES": ("",),      # K36 (31 Dec 2026): the empty cell of before gets the family word of Google's new Flash
     "HD_GATE_ON": ("FALSE",),
+    "HOUR_FILMS": ("7",),      # 1 Jan 2027: five painted films make a night film
     "IG_TRIAL_REELS_ON": ("TRUE",),
     "JURY_COMMENT_ON": ("TRUE",),
     "MAKER_LINE_ON": ("TRUE",),

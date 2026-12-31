@@ -77,8 +77,9 @@ def openings(shots):
     if shots and re.fullmatch(r"\d+\.1", str(shots[0][2])): out.append(f"opening: the film opens on the opening of Short {firsts[0]}")
     return out + [f"opening: the opening of Short {k} is shown {firsts.count(k)} times" for k in sorted(set(firsts)) if firsts.count(k) > 1]
 
-def chapters(ch, seconds):
-    if len(ch) < S("SET_PARTS_MIN", int): return [f"chapters: {len(ch)}, at least {S('SET_PARTS_MIN', int)} are needed"]
+def chapters(ch, seconds, least=None):      # least = a film that may have fewer (the full story of two parts)
+    least = S("SET_PARTS_MIN", int) if least is None else least
+    if len(ch) < least: return [f"chapters: {len(ch)}, at least {least} are needed"]
     t = [float(c[0]) for c in ch]
     if t[0] != 0: return ["chapters: the first does not start at 0:00"]
     if min(b - a for a, b in zip(t, t[1:] + [seconds])) < CHAPTER_S: return [f"chapters: one is shorter than {CHAPTER_S:.0f} s"]
