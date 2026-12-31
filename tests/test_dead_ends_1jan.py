@@ -1,10 +1,12 @@
 """A FILM IS NEVER LOST AFTER ITS MONEY IS SPENT (1 Jan 2027): every wait of a paid film has an end that somebody sees. See docs/CURRENT/SYSTEM.md."""
+import datetime as dt, json
+
 import pytest
 
-from tests.test_alive_asks_1jan import Moved, drive, moving, visits      # noqa: F401 - moving is a fixture
+from tests.test_alive_asks_1jan import T0, Moved, drive, moving, visits      # noqa: F401 - moving is a fixture
 from tests.test_k30_still import quiet      # noqa: F401 - a fixture
 from tests.test_lookfirst_31dec import NORA, Desk, flowing, row, shot      # noqa: F401 - flowing is a fixture
-from whatifs import freemotion as FM, paintalive as PA
+from whatifs import comicfilm as CF, core, freemotion as FM, lookfirst as LF, paintalive as PA
 
 
 # ------------------------------------------------------------------ a painting that is not its scene's
@@ -35,3 +37,41 @@ def test_a_film_whose_own_machine_purse_is_empty_ends_at_that_visit(moving, quie
     monkeypatch.setattr(FM, "credit_left", lambda: 20.0); monkeypatch.setattr(FM, "spent_usd", lambda ep, rows=None: 5.45 if desk.lots else 0.0)      # its first go took all of PAINT_ALIVE_USD; the month has plenty left
     at, said = visits(monkeypatch, p, s, wd, desk.take, desk.ask, 6); assert at == [0, 2] and len(said) == 1      # no day and no month fills it: until 1 Jan 2027 it asked for a week, was laid aside and came back to the same
     assert bool(p.get("still")) is still and p["alive_asks"] == 3 and len(quiet) == still and (not still or "its own machine money is used up" in quiet[0][1])
+
+
+# ------------------------------------------------------------------ THE BRAKE lets a film that comes back go on, and holds the next films
+def braked(): return {"by": LF.sign(), "of": 12, "no": 7, "why": "7 of its first 12 moving scenes were refused, and no more are ordered"}
+
+
+@pytest.fixture
+def books(monkeypatch):
+    """The papers and the ideas of the comic films, as rows: papers([(short_id, json)]) and ideas([...]); cards = what the owner is told."""
+    P, I, cards = [], [], []
+    monkeypatch.setattr(CF.ST, "rows", lambda tab: P if tab == CF.PAPER else I)
+    def put(tab, id_, now=None, **k):
+        rows = P if tab == CF.PAPER else I; r = next((r for r in rows if r["id"] == id_), None)
+        if r is None: r = {"id": id_, "short_id": ""}; rows.append(r)
+        r.update(k)
+    monkeypatch.setattr(CF.SPL, "_row", put); monkeypatch.setattr(CF, "_book_orders", lambda fid: None)
+    from whatifs import notify as NT
+    monkeypatch.setattr(NT, "send", lambda kind, text, episode=None, dedupe_key=None, **k: cards.append((dedupe_key, text)))
+    return P, I, cards
+
+
+def test_a_braked_film_that_comes_back_is_asked_again_and_keeps_its_clips(books):
+    P, I, _cards = books; old = {"id": "SC1", "idea": "", "step": "alive", "alive_brake": braked(), "alive_silent": 3, "alive_days": 4, "alive_asks": 1, "alive_held": {"why": "x", "since": core.iso(T0)}}
+    P.append({"id": "SC1", "short_id": "none: laid aside: x", "json": json.dumps(old)}); p = CF._revive(({"id": "I1"}, {"kept": "SC1", "laid": core.iso(T0)}), T0)
+    assert PA._braked(p) == "" and "alive_held" not in p and "alive_silent" not in p and p["alive_days"] == 4 and p["brake_again"] == 1      # alive_days: without it the paid clips are asked for anew
+
+
+def test_a_film_braked_again_and_again_gives_its_turn_to_others(books):
+    P, I, cards = books; idea = {"id": "I1", "short_id": "", "json": json.dumps({"title": "A", "state": "waiting", "kept": "SC1", "laid": core.iso(T0)})}; I.append(idea)
+    paper = lambda again, by=None: P.__setitem__(slice(None), [{"id": "SC1", "short_id": "none: laid aside: x", "json": json.dumps({"id": "SC1", "brake_again": again, "alive_brake": {**braked(), **({"by": by} if by else {})}, "closed": core.iso(T0)})}])
+    month = T0 + dt.timedelta(days=40)
+    for again, by, comes in ((0, None, True), (1, None, True), (2, None, False), (2, "written otherwise", True)): paper(again, by); assert bool(CF._again_due(month)) is comes, (again, by)
+
+
+def test_the_card_of_a_braked_film_says_what_stopped_it(books, monkeypatch):
+    P, I, cards = books; monkeypatch.setattr(CF, "store", lambda: type("S", (), {"rows": lambda self, tab: []})()); monkeypatch.setattr(CF, "_close", lambda p, why, now: P.append({"id": p["id"], "short_id": why, "json": json.dumps(dict(p, closed=core.iso(now)))}))
+    CF._lay_aside({"id": "SC1", "idea": "", "title": "A", "alive_brake": braked()}, "the brake", T0); assert "the machine that moves its pictures" in cards[-1][1] and "7 of its first 12" in cards[-1][1] and "tried again" in cards[-1][1]
+    CF._lay_aside({"id": "SC1", "idea": "", "title": "A", "alive_brake": braked(), "brake_again": 2}, "the brake", T0); assert "tried again" not in cards[-1][1] and "in another way" in cards[-1][1] and cards[-1][0] != cards[-2][0]      # nothing is promised that does not come
