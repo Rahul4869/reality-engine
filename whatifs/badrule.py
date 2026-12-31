@@ -20,41 +20,7 @@ OUTSIDE = re.compile(r"Sheets busy after retries|credit is empty|images failed|q
 def _book():
     try: b = json.loads(S("BAD_RULE_BOOK") or "{}")
     except (ValueError, KeyError): b = {}
-    b = b if isinstance(b, dict) else {}; return {"run": dict(b.get("run") or {}), "told": dict(b.get("told") or {}), **({"judges": dict(b["judges"])} if b.get("judges") else {})}
-
-# JOB K17 D, the check is checked: every answer of a judge's question is counted, a no with what it refused. A question that said no to more than half of what it saw over its last LAST answers loses its
-# force: whoever asks it takes its no as advice (advice), and the weekly card names it (advice_line). It gets its force back by itself when its answers do.
-LAST = 12
-ASKED_OF = {"look:stills": "whether a picture of the film is broken", "look:watch": "whether something is broken in the finished film", "idea:friend": "whether a friend would be told of an idea",
-            "idea:loses": "whether it is plain who loses what", "idea:see": "whether an idea can be seen in pictures", "idea:stakes": "whether something high is at stake", "idea:wants": "whether an idea gives what it promises",
-            "idea:sense": "whether every deed of an idea has a reason", "idea:asks": "whether a title leaves a question open", "idea:rule": "whether an idea has one plain rule", "idea:catch": "whether the rule has a catch",
-            "listener:clear": "whether a listener understands the story", "listener:stay": "whether a listener stays", "strangers:same": "whether two strangers tell the same story"}
-
-def judged(question, no, what=""):
-    """One answer of one question: no = it refused `what`. Never raises."""
-    judged_all([(question, no, what)])
-
-def judged_all(answers):
-    """[(question, no, what)] counted in one write of the cell. Never raises."""
-    if not answers: return
-    try:
-        b = _book(); j = b.setdefault("judges", {})
-        for question, no, what in answers: j[question] = (list(j.get(question) or []) + [[1, hushed(scrub(" ".join(str(what).split())))[:80]] if no else [0, ""]])[-LAST:]
-        set_setting("BAD_RULE_BOOK", json.dumps(b, separators=(",", ":"), sort_keys=True))
-    except Exception as e: log(f"a judge's answer was not counted ({scrub(e)[:120]})", "WARN")
-
-def _most_no(answers): return len(answers) >= LAST and 2 * sum(bool(x[0]) for x in answers[-LAST:]) > LAST
-
-def advice(question):
-    """Has this question lost its force? Any doubt: no."""
-    try: return _most_no((_book().get("judges") or {}).get(question) or [])
-    except Exception: return False
-
-def advice_line():
-    """The weekly card's one plain line, "" = every question keeps its force."""
-    try: lost = [ASKED_OF.get(q, q) for q, a in sorted((_book().get("judges") or {}).items()) if _most_no(a)]
-    except Exception: return ""
-    return f"A judge now only advises, it said no to more than half of its last {LAST} answers: {'; '.join(lost)}." if lost else ""
+    b = b if isinstance(b, dict) else {}; return {"run": dict(b.get("run") or {}), "told": dict(b.get("told") or {})}
 
 def counted(line, what, bad, passed=(), through=False, where=None):
     # passed None = every check of this line it was told of

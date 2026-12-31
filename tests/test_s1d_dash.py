@@ -16,7 +16,7 @@ from whatifs import core, dash as DS
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 CHECKED = "Film judge: checked on {date}: beside our rejected films it chose the pro Short in {k} of {n} pairs, each pair seen in both orders, and it failed every film of ours you turned down."
 PICKING = " It also ranked {k} of {n} top Shorts above the weaker Shorts of their own channels."
-NOT_YET = "Film judge: not yet trusted ({why}). No new Short is made or posted until it is; Shorts not made are made up within the month."
+NOT_YET = "Film judge: not yet trusted ({why}). Nothing new is made or posted until it is; Shorts not made are made up within the month."
 MARKS = {"M1": "6/6", "M2": "3/3", "M3": "9/10 planted, 10/10 clean", "M4": "6/6 tops, 4/4 figure, 1/1 design", "M5": "7/8 (8 readable)", "M6": "11/12 pairs to the pro, 0 to ours, 10/12 orders agree", "M7": "0/48 tops above flops"}
 
 

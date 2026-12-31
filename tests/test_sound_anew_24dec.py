@@ -64,7 +64,7 @@ def test_by_hand_in_one_command_paused_or_not(tmp_path, mixed, monkeypatch, caps
 
 def test_the_hand_start_passes_the_films_name_to_it():
     import yaml
-    step = next(s for s in yaml.safe_load(open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), ".github", "workflows", "special.yml"), encoding="utf-8"))["jobs"]["special"]["steps"] if str(s.get("name")).startswith("Do the job of this kind"))
+    step = next(s for s in yaml.safe_load(open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), ".github", "workflows", "special.yml"), encoding="utf-8"))["jobs"]["special"]["steps"] if str(s.get("name")).startswith("Make and post the reel"))
     assert 'python -m whatifs.cli remix "${SPECIAL_REHEARSE#sound }"' in step["run"]
 
 def test_a_real_film_put_together_twice_has_the_same_picture_and_another_sound(tmp_path, monkeypatch):

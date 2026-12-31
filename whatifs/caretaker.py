@@ -1,6 +1,6 @@
 """Keeps the channel safe and the owner informed without noise (policy rescue and related watch duties). See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
-import base64, csv, datetime as dt, hashlib, html, io, json, os, re, zipfile
+import base64, csv, datetime as dt, hashlib, html, io, json, os, re, statistics, zipfile
 from whatifs import meta_keys as MK
 from whatifs.core import S, env, log, store, iso, now_utc, parse_iso, TABS, FAKE, scrub, set_setting
 
@@ -8,7 +8,7 @@ JIO, JIO_WAS = "Google AI Pro (Jio)", "Keep the Jio plan active; renew AI Pro or
 JIO_SAYS = ("renew the plan, or do nothing and Google's free credit leaves the count by itself (a number in your Sheet's Settings line GEMINI_CREDIT_USD_MONTH: set it to 0). "
             "If your Google Drive space came with this plan, it shrinks with it, and while Drive is full no new Short is made: then keep the plan or delete large files.")
 
-EXPIRY_SEED = [("Anthropic key balance check", "", "Check the pipeline's Anthropic key still has a prepaid balance"),      # item 630 (TOOLS I3): was a row named after a Claude plan
+EXPIRY_SEED = [("Anthropic key balance check", "2026-12-10", "Check the pipeline's Anthropic key still has a prepaid balance"),      # item 630 (TOOLS I3): was a row named after a Claude plan
                (JIO, "2028-03-13", JIO_SAYS),
                ("GitHub merge key (GH_MERGE_TOKEN)", "", "GitHub -> Settings -> Developer settings -> Fine-grained tokens -> Regenerate; paste as the secret"),
                ("Relay key (GH_DISPATCH_TOKEN, Cloudflare)", "", "Regenerate the fine-grained token; paste into the Cloudflare Worker secret"),
@@ -31,12 +31,12 @@ def policy_rescue(items):
     note = ""
     try:
         from whatifs.models import ask
-        note = str(ask("policy_rescue", "You protect an AI-assisted YouTube channel of painted story films with one narrator, honest AI labels and "
+        note = str(ask("policy_rescue", "You protect a faceless, AI-assisted science YouTube channel with original scripts, recurring characters, honest AI labels and "
                        + cadence_words() + ". In 4 short plain sentences: what this platform change means for it, what to change, and whether "
                        "to stay paused. No jargon.", json.dumps(items)[:4000], want_json=False, max_tokens=500, fake_key="policy_rescue") or "").strip()[:900]
     except Exception as e: log(f"policy impact note skipped: {scrub(e)[:100]}", "WARN")
     return NT.send("policy", "Platform policy change found (publishing paused 7 days): " + "; ".join(html.escape(str(i.get("change"))[:160], quote=False) for i in items) + (f"<br><b>What it means:</b> {html.escape(note, quote=False)}" if note else ""),      # AF-L7c (M9): the model's words are text, never markup
-                   [("Build fix", "BUILDFIX policy"), ("Resume now", "RESUME")], tier="now", urgent=True,
+                   [("Discuss", "DISCUSS policy"), ("Build fix", "BUILDFIX policy"), ("Resume now", "RESUME")], tier="now", urgent=True,
                    default="stays paused until the date in Settings", expires_h=24 * 7, dedupe_key="policy|" + now_utc().strftime("%Y-%m-%d"))
 
 def _policy_answer(row, choice):
@@ -306,39 +306,17 @@ def backup_proof(now=None):
     finally:
         for p in (path, again):
             if os.path.exists(p): os.remove(p)
-    told = S("BACKUP_PROVEN").endswith("|not whole")      # no second card until one was whole
     set_setting("BACKUP_PROVEN", f"{month}|{b['name']}|{'not whole' if why else 'whole'}")
     if not why: NT.close_key("backup_bad|", "a newer backup is whole", prefix=True); log(f"the backup {b['name']} was rebuilt and counted: whole"); return "whole"
-    if not told: NT.send("backup_bad", f"The weekly backup of your Google Sheet is not whole: {why}. Your Sheet itself is fine. Make a copy of it now by hand (File, then Make a copy); the next weekly backup is tested again.",
-            [("Done", "OK")], tier="week", default="the next weekly backup is tested", expires_h=24 * 8, dedupe_key="backup_bad|proof")
+    NT.send("backup_bad", f"The weekly backup of your Google Sheet is not whole: {why}. Your Sheet itself is fine. Make a copy of it now by hand (File, then Make a copy); the next weekly backup is tested again.",
+            [("Done", "OK")], tier="week", default="the next weekly backup is tested", expires_h=24 * 8, dedupe_key=f"backup_bad|{b['name']}")
     return "not whole"
-
-BACKUP_CARD = "pipeline_stop|backup"
-
-def _backup_told(err):
-    """A backup that fails is one card until one is saved again, also after "Seen"; a success closes it. Never raises."""
-    try:
-        from whatifs import notify as NT
-        if err is None:
-            if any(x.get("dedupe_key") == BACKUP_CARD for x in NT.open_rows()): NT.close_key(BACKUP_CARD, "a backup was saved again")
-            return
-        try: since = max((str(r.get("ts") or "") for r in store().rows("Backups")), default="")
-        except Exception: since = ""
-        if any(x.get("dedupe_key") == BACKUP_CARD and str(x.get("created") or "") > since for x in store().rows("Owner_Actions")): return
-        NT.send("pipeline_stop", f"The backup of your Sheet could not be saved ({scrub(err)[:120]}). Look at your Drive's free room and your Sheet; it is tried again by itself.", default="films go on without a new backup", dedupe_key=BACKUP_CARD)
-    except Exception as x: log(f"the failing backup was not told: {scrub(x)[:120]}", "WARN")
-
 
 def backup(now=None):
     """Every tab as CSV in one zip but the private chat and what holds other channels' figures (BACKUP_LEFT_OUT, _ours_only), uploaded privately to
     Drive; the newest BACKUP_KEEP kept (older ones deleted). Returns the file name or ''."""
     if not S("SHEET_BACKUP_ON", bool): return ""
-    try: return _backup(now or now_utc())
-    except Exception as e:
-        _backup_told(e); raise
-
-def _backup(now):
-    name = f"reality_engine_backup_{now:%G-W%V}.zip"; st = store()
+    now = now or now_utc(); name = f"reality_engine_backup_{now:%G-W%V}.zip"; st = store()
     if any(r.get("name") == name for r in st.rows("Backups")): return ""
     buf = io.BytesIO(); counts = {}
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
@@ -363,34 +341,25 @@ def _backup(now):
                 from whatifs import publish as PUB; PUB.drive_delete(old["file"])
             except Exception as e: log(f"old backup not deleted: {scrub(e)[:80]}", "WARN")
         st.update("Backups", "name", old["name"], {"file": "deleted"})
-    _backup_told(None); log(f"Sheet backup saved ({name})"); return name
+    log(f"Sheet backup saved ({name})"); return name
 
 RESTORE_WORD = "RESTORE"      # the explicit word that writes a restore: without it restore only shows its plan (27 Dec 2026)
 RESTORE_NEVER = ("Settings", "Revenue_Log", "Cost_Log", "Specials", "Stories", "Posts",      # never restored over rows, not even with --over-living: the named tabs, and every tab that says what was sent or spent
                  "Episodes", "Orders_Out", "WA_Outbox", "Owner_Actions", "Release_Sheet", "Upload_Hashes", "Org_Audit", "Sessions", "Cache_Stats")      # films published, orders and messages sent, uploads sent, paid runs and spends - a live record is evidence, never overwritten by an old backup
-
-def _found_backups():
-    """The Backups tab is empty or lost: the weekly files themselves, found by their name in Drive, newest first, as rows without counts."""
-    try:
-        from whatifs import storymask as MASK
-        return [{"name": str(i), "file": str(i), "counts": ""} for i in MASK._in_store("reality_engine_backup_", starts=True)]
-    except Exception as e: log(f"restore: the backup files were not looked for in Drive ({scrub(e)[:100]})", "WARN"); return []
 
 def _good_backup(st, work, PUB):
     """(backups row, rebuilt store, [tabs in the zip]) of the newest weekly backup that rebuilds whole against the
     counts on its Backups row, trying older ones when a newer one does not; (None, None, []) when none is whole.
     The rebuilt store is kept in memory; the downloaded file is removed."""
     from whatifs import core as C
-    try: listed = [b for b in reversed(st.rows("Backups")) if str(b.get("counts") or "").strip() and str(b.get("file") or "").strip() not in ("", "deleted")]
-    except Exception as e: log(f"restore: the Backups tab cannot be read ({scrub(e)[:100]})", "WARN"); listed = []
-    for b in listed or _found_backups():      # a found file has no counts: it is good when it opens and rebuilds
-        counts = str(b.get("counts") or "")
+    for b in reversed(st.rows("Backups")):
+        if not str(b.get("counts") or "").strip() or str(b.get("file") or "").strip() in ("", "deleted"): continue
         path = os.path.join(work, "restore_" + str(b.get("name") or "backup.zip")); again = os.path.join(work, "restore_store.json"); got_path = path
         try:
             if os.path.exists(again): os.remove(again)
-            got_path = os.path.join(work, b["name"]) if FAKE and counts else PUB.drive_download(b["file"], path)
-            tmp = C.LocalStore(again); got = rebuild(got_path, tmp)
-            if counts and got != json.loads(counts):
+            got_path = os.path.join(work, b["name"]) if FAKE else PUB.drive_download(b["file"], path)
+            tmp = C.LocalStore(again)
+            if rebuild(got_path, tmp) != json.loads(b["counts"]):
                 log(f"restore: backup {b.get('name')} did not rebuild whole; trying an older one", "WARN"); continue
             with zipfile.ZipFile(got_path) as z: present = [n[:-4] for n in z.namelist() if n.endswith(".csv") and n[:-4] in TABS]
             return b, tmp, present
@@ -938,7 +907,7 @@ def yearly_look(now=None):
     now = now or now_utc(); y = now.strftime("%Y")
     if S("YEARLY_LOOK_YEAR") == y or now.month > 9 or paused(): return ""
     text = ("Three things only you can look at, once a year. 1. YouTube Studio, Content, column Restrictions: a copyright claim that blocks nothing is shown only there, and it can take a film's money. "
-            "2. The bank card at Google, Anthropic and fal: its end date, before it ends. 3. The recovery phone and recovery e-mail of the Google account that owns the channel: whoever loses them loses the channel.")
+            "2. The bank card at Google, Anthropic, ElevenLabs and fal: its end date, before it ends. 3. The recovery phone and recovery e-mail of the Google account that owns the channel: whoever loses them loses the channel.")
     r = NT.mail("yearly_look", "Three things only you can look at", f"<p>{html.escape(text)}</p>", dedupe_key=f"yearly_look|{y}", text=text)
     set_setting("YEARLY_LOOK_YEAR", y); return r
 
@@ -950,20 +919,25 @@ def advisor(now=None):
     except Exception: spent = 0.0
     from whatifs.org import finance as FIN
     cover = FIN.cover() if FIN.on() else G.credit_cover_inr()                                # v12 V4: the Claude credit lane's cover with the CEO on, the older view without
-    from whatifs import shown as SHOWN
-    films = [t for _r, t in SHOWN.long_films(now) if t.strftime("%Y-%m") == now.strftime("%Y-%m")]      # the long films that went public this month
-    per_film = spent / len(films) if films else 0.0
+    eps = [e for e in store().rows("Episodes") if str(e.get("slot_et", "")).startswith(now.strftime("%Y-%m")) and e.get("yt_id")]
+    per_video = spent / len(eps) if eps else 0.0
     tips = []
+    sp = [r for r in store().rows("Specials") if r.get("views_7d") not in (None, "")]
+    if len(sp) >= 2:
+        last2 = [float(r["views_7d"]) for r in sp[-2:]]; med = statistics.median([float(r["views_7d"]) for r in sp]) if len(sp) >= 3 else None
+        if med and all(v < 0.5 * med for v in last2): tips.append("The last two specials did less than half their usual views: try a different format or occasion next.")
+    sl = store().rows("Slop_Scores")[-3:]
+    if sl and statistics.mean(float(r.get("slop") or 0) for r in sl) > S("SLOP_WARN", float): tips.append("The AI-slop risk stayed high for 3 videos: switch on one Visual Lab idea this week.")
     rules = 0
     try:
         from whatifs import microscope as MS; rules = len(MS.active_rules())
     except Exception: pass
-    if rules: tips.append(f"{rules} rule(s) learned from your own viewers are guiding the writers now.")
+    if rules: tips.append(f"{rules} retention rule(s) from your own data are guiding the writers now (see the Lab tab).")
     from whatifs import allin as AI                                                          # MONEY SCREEN (his item 1014): the figure is the MONTH's (it said "This week"), and the whole Rs 20,000 after it
     text = (f"This month so far: spend Rs {spent:,.0f} of Rs {G.cap_inr():,.0f} for AI and services ({G.budget_mode()} mode)"
             + (f", about Rs {cover:.0f} covered by free credits" if cover > 0 else "")
-            + (f"; about Rs {per_film:.0f} per long film" if per_film else "") + f". {AI.month_tile()} " + " ".join(tips[:2]))
-    return NT.send("advisor", text, [("OK", "OK")], tier="week", default="noted", expires_h=24 * 6, dedupe_key=f"advisor|{now:%G-W%V}")
+            + (f"; about Rs {per_video:.0f} per long video" if per_video else "") + f". {AI.month_tile()} " + " ".join(tips[:2]))
+    return NT.send("advisor", text, [("Discuss", "DISCUSS advisor"), ("OK", "OK")], tier="week", default="noted", expires_h=24 * 6, dedupe_key=f"advisor|{now:%G-W%V}")
 
 # ------------------------------------------------------------------ Health (dashboard)
 RUN_GAP_MIN = 20      # FACE2 F10: Run_Log has no run id - a job's lines more than this many minutes apart belong to different runs

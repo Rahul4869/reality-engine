@@ -190,12 +190,13 @@ def test_t6_the_workflows():
     assert g["needs"] == ["already_green", "bitten"] and g["if"] == "${{ !cancelled() && (inputs.road == 'full' || (needs.already_green.outputs.seen != 'yes' && !github.event.repository.private)) }}"      # M11: a private repository takes the bitten road
     reh = [s for s in g["steps"] if s.get("name") == "Free rehearsal (fake AI, fake images, full pipeline)"]
     assert len(reh) == 1 and reh[0].get("if") == "matrix.shard == 1"                                 # one rehearsal a run, in part 1
-    for f, heavy, look in (("preprod.yml", "preprod", "python -m whatifs.cli preprod --check | tail -n 1"),):
+    for f, heavy, look in (("preprod.yml", "preprod", "python -m whatifs.cli preprod --check | tail -n 1"),
+                           ("special.yml", "special", "python -m whatifs.cli special --kind special --if-due --check | tail -n 1")):
         w = _wf(f); d, h = w["jobs"]["due"], w["jobs"][heavy]
         assert d["runs-on"] == "ubuntu-slim" and d["timeout-minutes"] == 10 and d["env"] == h["env"] and d["outputs"] == {"due": "${{ steps.check.outputs.due }}"}, f
         assert h["needs"] == "due" and h["if"] == HEAVY_IF and h["runs-on"] == "ubuntu-latest", f
         st = next(s for s in d["steps"] if s.get("id") == "check"); assert look in st["run"] and "${{" not in st["run"], f
-    assert "if" not in _wf("preprod.yml")["jobs"]["due"] and list(_wf("special.yml")["jobs"]) == ["special"]      # K32_2: the reels' daily start left with the reels
+    assert "if" not in _wf("preprod.yml")["jobs"]["due"] and _wf("special.yml")["jobs"]["due"]["if"] == "github.event_name == 'schedule'"
     pl = _wf("pipeline.yml"); tick = pl["jobs"]["tick"]
     assert tick["outputs"]["inbox"] == "${{ steps.t.outputs.inbox }}" and {"CF_ACCOUNT_ID", "CF_KV_NAMESPACE_ID", "CF_KV_TOKEN", "GH_ACTIONS_TOKEN", "GH_REPO"} <= set(tick["env"])
     assert pl["jobs"]["owner_inbox"]["if"] == "always() && needs.tick.outputs.inbox != '0'"
@@ -547,7 +548,7 @@ def _masked(wf):
     return out
 
 def test_r7_a_look_that_crashes_fails_its_step():
-    for f, looks in (("preprod.yml", 2),):
+    for f, looks in (("special.yml", 1), ("preprod.yml", 2)):
         w = _wf(f); assert _masked(w) == [], (f, _masked(w))
         runs = [s["run"] for j in w["jobs"].values() for s in j.get("steps", []) if "--check | tail -n 1" in str(s.get("run"))]
         assert len(runs) == looks and all('echo "due=$d" >> "$GITHUB_OUTPUT"' in r for r in runs), f

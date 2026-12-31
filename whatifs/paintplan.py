@@ -1,7 +1,7 @@
 """FROM A FINISHED SCRIPT TO PAINTINGS AND SHOTS: painter sheets, painted shots and one plan a shot, all written by code and the shot writer's model, buying and drawing nothing. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
 
-import contextlib, copy, functools, hashlib, json, math, re
+import copy, functools, hashlib, json, math, re
 from collections import Counter
 
 from whatifs import comicwrite as CW
@@ -502,20 +502,9 @@ def on():
     return bool(S("PAINTED_ON", bool))
 
 
-_CARRIED = []      # while a film's sheets are asked: how many its own money carries (paintfilm), never more than the cell says
-
-
-@contextlib.contextmanager
-def carried(n):
-    _CARRIED.append(max(1, int(n)))
-    try: yield
-    finally: _CARRIED.pop()
-
-
 def _max():
-    try: most = max(0, int(S("PAINT_SHEETS_MAX", int)))
-    except Exception: most = 14
-    return min(most, _CARRIED[-1]) if _CARRIED else most
+    try: return max(0, int(S("PAINT_SHEETS_MAX", int)))
+    except Exception: return 14
 
 
 NOT_OFFERED = {"ripple": "bolts", "roar": "bolts", **dict.fromkeys(("tremble", "fist", "man", "knee", "mouth", "giant", "city", "earth", "sea", "sun", "ground", "veil", "meteor", "ranks", "saw", "wave"))}      # 28 Dec 2026: bodies are painted, code moves air, water, dust, light; rings and a drum skin lie on a painting like a second film
@@ -860,7 +849,7 @@ def _sheet_reader(paper, state=None):
     seen = [0]; state = {} if state is None else state
     def read(d):
         seen[0] += 1; return _read_sheets(d, paper, last=seen[0] > 1, state=state)
-    read.counts = True; return read
+    return read
 
 
 def _master_guides(names):
@@ -961,20 +950,16 @@ class _PaintPurse:
             else: p.n += 1
             return p.call(ask, step, system, prompt, role)
         amount = SHEETS_INR if step == SHEETS_STEP else SHOTS_INR
-        mt = CW.sized(PAINT_ROLE, amount, system, prompt); need = CW.most(role, system, prompt, mt)      # the answer's room is the same whoever is asked (scenedirector); the dearer mind's price is in `need`
+        mt = CW.sized(role, amount, system, prompt); need = CW.most(role, system, prompt, mt)
         spent = getattr(p, "spent", None); had = float(spent(p.ep) or 0) if callable(spent) else 0.0
         keep, stop = float(getattr(p, "keep", 0.0) or 0), float(getattr(p, "stop", float("inf")) or float("inf"))
-        usual = getattr(p, "usual_gate", None); gate = min(need, float(usual(step))) if usual else need      # a film told twice: its painted sheets and shots are gated at their usual price, never refused for their worst (comicfilm.second_telling)
-        if had + gate + keep > stop:
-            small = _room_tokens(role, system, prompt, mt, stop - had - keep) if role == PAINT_ROLE else None      # the strong director is never cut small: the second reader takes over
+        if had + need + keep > stop:
+            small = _room_tokens(role, system, prompt, mt, stop - had - keep)
             if small is None: raise CW.Held(f"money: Rs {had:.0f} spent + Rs {need:.0f} at most for {step} + Rs {keep:.0f} kept is over Rs {stop:.0f}")
             mt = small; need = CW.most(role, system, prompt, mt)
         try: p.usual += CW.price(role, (CW._in(system, prompt), mt)); p.top += need
         except Exception: pass
-        from whatifs import models as M
-        was = M.ROOM_GATE; M.ROOM_GATE = lambda out: had + need + CW.price(role, (CW._in(system, prompt), int(out))) + keep <= stop      # a cut answer gets more room only inside the film's stop
-        try: return ask(role, prompt, system=system, max_tokens=mt, episode=self.ep, step=step)
-        finally: M.ROOM_GATE = was
+        return ask(role, prompt, system=system, max_tokens=mt, episode=self.ep, step=step)
 
 
 def _purse(purse):
@@ -992,7 +977,7 @@ def sheets(paper, purse=None, ask=None, book=None, notes=None, power=False):
         except (CW.Held, CW.Away) as e:
             if "raw" not in state and (not money.answered or isinstance(e, CW.Away) or str(e).startswith("money:")): raise      # money, or a service that does not answer: the film waits
             log(f"painter sheets: the second try brought nothing ({scrub(e)[:140]}): what is there is put right by code", "WARN")
-            return [dict(s, by_code=True) for s in _read_sheets({"sheets": []}, rows, last=True, state=state)]      # K37: the film's record says it
+            return _read_sheets({"sheets": []}, rows, last=True, state=state)
     return book.get(SHEETS_STEP, purse, make) if book else make()
 
 
@@ -2611,7 +2596,7 @@ def _missing_part(rows, sheets_list, shots_list, missing, purse, ask, clock, not
 
 def unread_sheets(paper):
     """The painter's list code makes where the planner's answer cannot be had at all."""
-    return [dict(s, by_code=True) for s in _read_sheets({"sheets": []}, paper, last=True)]
+    return _read_sheets({"sheets": []}, paper, last=True)
 
 
 def prices(n_lines=150, paper=None, sheets_list=None):

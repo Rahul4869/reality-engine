@@ -6,7 +6,6 @@ from whatifs import core, eleven as EL, looks as LK, manage as MG, notify as NT,
 from tests.test_lasting_voices_22dec import ID, asked, buttons, cards, cell, seller      # noqa: F401 - fixture
 from tests.test_tools_v_eleven import rows, script, voice_of
 from tests.test_years_24dec import live, plain      # noqa: F401 - fixture
-from tests.channel_mark import mark_our_channel
 
 T0 = dt.datetime(2026, 12, 29, 6, tzinfo=dt.timezone.utc)
 H, D = dt.timedelta(hours=1), dt.timedelta(days=1)
@@ -202,7 +201,7 @@ def waits(n, t, i0=0):
 def stops(): return [r for r in core.store().rows("Owner_Actions") if str(r["dedupe_key"]).startswith("pipeline_stop|films_wait")]
 
 def test_4_two_films_that_wait_a_day_for_youtube_are_told_once_and_the_card_leaves_by_itself(live):
-    mark_our_channel(); waits(1, T0 - 3 * D); waits(1, T0, 1)
+    waits(1, T0 - 3 * D); waits(1, T0, 1)
     def tick(h):
         with at(T0 + h * H): MG.tick()
     tick(1); tick(23); assert REL.no_way_up(T0 + 23 * H) and not stops()                               # the second has waited for less than a day
@@ -211,7 +210,7 @@ def test_4_two_films_that_wait_a_day_for_youtube_are_told_once_and_the_card_leav
     waits(1, T0 + 62 * H, 2); tick(80); assert len(stops()) == 1; tick(87); assert len(stops()) == 2      # another stop, another day
 
 def test_4_a_card_he_has_seen_is_not_sent_again_and_one_that_already_says_why_is_enough(live):
-    mark_our_channel(); waits(2, T0)
+    waits(2, T0)
     with at(T0 + 25 * H):
         n = NT.send("pipeline_stop", "The YouTube sign-in opens another channel than ours.", dedupe_key="pipeline_stop|wrong_channel"); MG.tick(); assert not stops()
         NT.answer(n, "SEEN"); MG.tick(); c, = stops(); NT.answer(c["id"], "SEEN")
@@ -253,8 +252,7 @@ def test_6_a_third_channel_s_key_is_never_marked_as_ours_and_the_card_names_it(l
     assert PUB.mark_channel() and core.S(MARK) == "" and setup_row()["status"] == "\u274c"
     with pytest.raises(DR.QuotaHeld): _went_up(monkeypatch, _film(tmp_path))
     c, = [r for r in NT.open_rows() if r["kind"] == "pipeline_stop"]
-    for t in ([c["text"]] if ours else []) + [setup_row()["detail"]]: assert "'My cooking'" in t and "UC-three" in t; plain(t.replace(OURS, ""))
-    if not ours: assert c["text"] == PUB.UNMARKED["unnamed"]; plain(c["text"])      # no channel named: the hold is said, nothing is asked
+    for t in (c["text"], setup_row()["detail"]): assert "'My cooking'" in t and "UC-three" in t; plain(t.replace(OURS, ""))
     assert ("not our channel" in c["text"]) == bool(ours) and core.S(MARK) == ""
     setting(OURS, "UC-two"); opens(monkeypatch, "UC-two", "Our films"); assert _went_up(monkeypatch, _film(tmp_path)) == ["FAKE_film.mp4"] and core.S(MARK)      # the right key: marked by the first film itself, as before
     assert setup_row()["status"] == "\u2705" and "'Our films'" in setup_row()["detail"] and not [r for r in NT.open_rows() if r["kind"] == "pipeline_stop"]      # ... and the card leaves by itself
@@ -264,7 +262,7 @@ def test_6_a_third_channel_s_key_is_never_marked_as_ours_and_the_card_names_it(l
 
 def test_6_setup_itself_tells_him_which_channel_the_new_key_opens(live, monkeypatch):
     monkeypatch.setenv("G_REFRESH_YT", "new"); opens(monkeypatch, "UC-three", "My cooking"); MG.setup(); assert core.S(MARK) == ""
-    c, = [r for r in NT.open_rows() if r["dedupe_key"] == "pipeline_stop|channel_unnamed"]; assert c["text"] == PUB.UNMARKED["unnamed"] and "'My cooking'" in setup_row()["detail"]
+    c, = [r for r in NT.open_rows() if r["dedupe_key"] == "pipeline_stop|channel_unnamed"]; assert "'My cooking'" in c["text"]
 
 def test_6_the_name_is_read_from_youtube_and_never_logged(monkeypatch):
     from tests.test_second_channel_key import _A

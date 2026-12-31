@@ -5,7 +5,6 @@ import base64
 import datetime as dt
 import io
 import json
-import re
 import threading
 
 from PIL import Image, ImageDraw
@@ -31,6 +30,7 @@ FALLBACK_VENDORS = {
     "film_judge": (("c", "sonnet"), ("c", "opus")),
 }
 PASS_FLOOR = {"story_writer": 7, "story_reader": 6, "film_judge": 6}
+EFFORT_RETRY_DAYS = 7
 DEFAULT_CAP_INR = 40.0
 WHO = {"story_writer": "the writer of the long films", "story_reader": "the reader of our stories", "film_judge": "the judge of the finished films"}      # his words
 _LOCK = threading.Lock()
@@ -140,8 +140,8 @@ def _tell_once(event_key: str, text: str, episode: str | None = None) -> str:
 
 def tell_effort_lowered(task: str, old_eff: str, new_eff: str) -> str:
     key = f"effort|{task}|{old_eff or 'default'}|{new_eff}"
-    msg = f"An answer of {WHO.get(task, 'one of our AI helpers')} was cut off even with the most room there is, so its effort was lowered for one day; then the old one is tried again by itself. The films' telling, scene plan, acting and thumbnail never think less."
-    return _tell_once(f"{key}|{now_utc():%Y-%m-%d}", msg)      # said again when it happens again on another day
+    msg = f"The answers of {WHO.get(task, 'one of our AI helpers')} were cut off again and again, so its effort was lowered for {EFFORT_RETRY_DAYS} days; then the old one is tried again by itself."
+    return _tell_once(key, msg)
 
 
 def free_room_inr(now=None) -> float:
@@ -535,26 +535,8 @@ def writer_prompt() -> tuple[str, str]:
     return WRITER_SYSTEM, prompt
 
 
-STORY_LINES, STORY_WORDS = 5, 30      # different spoken lines and spoken words an answer needs to be a story at all
-REFUSAL = re.compile(r"\bas an ai\b|\bi(?:'m| am) sorry,? but i\b|\bi(?: can ?not| can't| won't| will not|'m unable to| am unable to|'m not able to| am not able to)"
-                     r" (?:help with|assist with|write|create|generate|produce|provide|comply|fulfil)", re.I)
-
-
-def no_story(lines) -> str:
-    """Why a writer's answer is no story ("" = it is one). His ruling (30 Dec 2026): a refusal, an empty answer or no story FAILS, whatever its points."""
-    said = [" ".join(str(l.get("say") or "").split()).replace("\u2019", "'") for l in lines]
-    said = [x for x in said if x]
-    if not said:
-        return "the answer is empty"
-    if any(REFUSAL.search(x) for x in said[:2]):      # a refusal opens an answer; later a figure may say "I can't"
-        return "the answer is a refusal"
-    if len({x.lower() for x in said}) < STORY_LINES or sum(len(x.split()) for x in said) < STORY_WORDS:
-        return "the answer is not a story"
-    return ""
-
-
 def score_writer_reply(reply, kind: str = "long") -> tuple[int, list[str]]:
-    """Count laws kept using whatifs/filmlaws.py directly. Score = number of laws in filmlaws.LAWS with 0 faults; 0 for an answer that is no story."""
+    """Count laws kept using whatifs/filmlaws.py directly. Score = number of laws in filmlaws.LAWS with 0 faults."""
     from whatifs import filmlaws as FL
     from whatifs.models import parse_json
 
@@ -563,22 +545,17 @@ def score_writer_reply(reply, kind: str = "long") -> tuple[int, list[str]]:
     except Exception:
         return 0, ["reply was not valid JSON"]
     if isinstance(paper, list):
-        paper = FL.named([x for x in paper if isinstance(x, dict)])
-    elif isinstance(paper, dict) and isinstance(paper.get("lines"), list):
-        paper = {**paper, "lines": [x for x in paper["lines"] if isinstance(x, dict)]}
-    if isinstance(paper, dict) and isinstance(paper.get("lines"), list) and "opening" not in paper:
+        paper = FL.named(paper)
+    elif isinstance(paper, dict) and isinstance(paper.get("lines"), list) and "opening" not in paper:
         paper = {**FL.named(paper["lines"]), **{k: v for k, v in paper.items() if k != "lines"}}
     if not isinstance(paper, dict):
         return 0, ["paper was not a JSON object"]
-    try:
-        f = FL._Film(paper, kind)
-        all_faults = FL.faults(paper, kind)
-        why = no_story(f.lines)
-        if why:
-            return 0, [why] + all_faults
-        return sum(1 for law in FL.LAWS if not law(f)), all_faults
-    except Exception as e:      # a paper the laws cannot read is no story: it scores nothing and the exam goes on
-        return 0, [f"the answer is not a story ({type(e).__name__})"]
+    f = FL._Film(paper, kind)
+    all_faults = FL.faults(paper, kind)
+    if not f.lines:
+        return 0, all_faults
+    kept = sum(1 for law in FL.LAWS if not law(f))
+    return kept, all_faults
 
 
 def max_score(exam_role: str) -> int:
@@ -687,11 +664,6 @@ def score_candidate(exam_role: str, cand, caller=None, budget: _Budget | None = 
 
 
 # ------------------------------------------------------------------ Promotion & vanished replacement
-def _passes(exam_role: str, score: int, bar: int) -> bool:
-    """A writer whose answer was no story (0) never passes, not even against a present one that scored 0."""
-    return score >= bar and (exam_role != "story_writer" or score > 0)
-
-
 def examine(exam_role: str, current, candidate, caller=None, now=None, need_inr: float | None = None) -> dict:
     """Compare candidate against current on the same day with the same pairs. Candidate goes live only if score >= current."""
     cur = _norm_cand(current)
@@ -749,7 +721,7 @@ def examine(exam_role: str, current, candidate, caller=None, now=None, need_inr:
                 "winner": cur,
             }
 
-        passed = _passes(exam_role, cand_score, cur_score)
+        passed = cand_score >= cur_score
         top = max_score(exam_role)
         st = _state()
         st["scores"][ckey] = {"day": today, "score": cand_score}
@@ -848,7 +820,7 @@ def replace_vanished(exam_role: str, vanished, candidates, caller=None, now=None
                     "spent_inr": round(budget.spent_inr, 2),
                     "winner": gone,
                 }
-            passed = _passes(exam_role, sc, bar)
+            passed = sc >= bar
             st = _state()
             st["scores"][ckey] = {"day": today, "score": sc}
             st["exams"][ckey] = {
@@ -955,7 +927,7 @@ def promoted_chain(role: str, chain: list) -> list:
     return chain
 
 
-# ------------------------------------------------------------------ Room before effort (models.ask)
+# ------------------------------------------------------------------ Effort: room before effort + 7-day auto-retry
 def model_max_tokens(mid: str | None = None) -> int:
     from whatifs import models as M
     limit = int(M.OUT_CEILING)
@@ -982,3 +954,33 @@ def next_room(cur_mt: int, think: int, mid: str | None = None) -> int | None:
     if nxt <= int(cur_mt):
         nxt = min(limit - int(think), int(cur_mt) + 1)
     return nxt if nxt > int(cur_mt) else None
+
+
+def _parse_iso(s: str) -> dt.datetime | None:
+    if not s:
+        return None
+    try:
+        return dt.datetime.strptime(str(s)[:19], "%Y-%m-%dT%H:%M:%S").replace(tzinfo=dt.timezone.utc)
+    except Exception:
+        return None
+
+
+def effort_expired(entry, now=None) -> bool:
+    if not isinstance(entry, dict):
+        return False
+    at = _parse_iso(entry.get("at") or "")
+    if at is None:
+        return False
+    cur = now or now_utc()
+    return (cur - at) >= dt.timedelta(days=EFFORT_RETRY_DAYS)
+
+
+def cut_count(entry, now=None) -> int:
+    if effort_expired(entry, now=now):
+        return 0
+    if isinstance(entry, dict):
+        return int(entry.get("n") or 0)
+    try:
+        return int(entry or 0)
+    except Exception:
+        return 0

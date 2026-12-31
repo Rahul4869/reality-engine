@@ -113,7 +113,6 @@ def test_a_list_that_cannot_be_read_asks_again_and_blocks_no_other_film(monkeypa
 
 
 def test_comic_retry_uses_the_title_and_length_sent_before_sheet_edit(monkeypatch, tmp_path):
-    """JOB K30 G3: its send is given an hour; with none it would wait, never go public at once."""
     row = {"id": "SC-lost", "title": "Original title", "sec": 520, "ts": core.iso(NOW - 2 * DAY),
            "status": DOOR.NO_VERDICT, "kind": CF.KIND, "format": CF.FORMAT}
     core.store().append("Specials", [row])
@@ -130,7 +129,7 @@ def test_comic_retry_uses_the_title_and_length_sent_before_sheet_edit(monkeypatc
 
     monkeypatch.setattr(SF, "_back", restore)
     monkeypatch.setattr(CF, "under_words", lambda rec: {"tags": []})
-    monkeypatch.setattr(CF, "publish_slot", lambda _: core.iso(NOW + 5 * DAY))
+    monkeypatch.setattr(CF, "publish_slot", lambda _: None)
     monkeypatch.setattr(CF, "_went", lambda row, got, *a: got)
     sends = []
 
@@ -224,11 +223,10 @@ def test_a_late_film_is_asked_for_every_six_hours_only(monkeypatch):
 
 
 def test_a_drawn_long_film_made_before_the_move_is_sent(monkeypatch, setting, tmp_path):
-    """JOB K30 G3: its send is given an hour; with none it would wait, never go public at once."""
     setting("YT_CHANNEL_MOVED_AT", core.iso(NOW)); (tmp_path / "film.mp4").write_bytes(b"film"); path = str(tmp_path / "film.mp4"); digest = REL.sha(path)
     row = {"id": "SC-first", "title": "Film one", "sec": 520, "ts": core.iso(NOW - 3 * DAY), "made": core.iso(NOW - 3 * DAY), "status": DOOR.NO_VERDICT, "kind": CF.KIND, "format": CF.FORMAT, "file": "drive:film", "sha": digest}
     core.store().append("Specials", [row]); DOOR.record(row["id"], "pass", digest=digest); assert PUB.old_channel_film(row)
-    monkeypatch.setattr(CF, "WORK", str(tmp_path)); monkeypatch.setattr(REL, "master", lambda *_: (path, digest)); monkeypatch.setattr(CF, "publish_slot", lambda _: core.iso(NOW + 5 * DAY))
+    monkeypatch.setattr(CF, "WORK", str(tmp_path)); monkeypatch.setattr(REL, "master", lambda *_: (path, digest)); monkeypatch.setattr(CF, "publish_slot", lambda _: None)
     monkeypatch.setattr(SF, "_back", lambda film, wd, part: open(f"{wd}/comic.json", "w").write(json.dumps({"desc": "D", "tags": ["film"]})))
     monkeypatch.setattr(CF, "under_words", lambda rec: {"tags": []})
     assert CF.send(row, False, NOW + DAY)["yt_id"] == "fakeSC-first" and core.store().rows("Specials")[0]["status"] == "POSTED"

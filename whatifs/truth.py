@@ -71,9 +71,9 @@ RETIRED = [
     {"id": "old_long_cadence", "pattern": r"\btwice a week\b|\b2 long videos\b|\b8 (?:long )?videos (?:a|per) month", "flags": I, "unless": None, "scopes": ("docs", "prompts"),
      "truth": "long films come first, 3 a week and 5 after three in a row pass at the first try; lines for viewers say 'every week'"},
     {"id": "no_kling_statement", "pattern": r"ffmpeg[- ]only|\bno[- ]Kling\b|without Kling", "flags": I, "unless": None, "scopes": ("docs",),
-     "truth": "long films are drawn by our own stage or painted, then joined by ffmpeg; only the older long videos, which rest, buy clips"},
+     "truth": "every long video has animated scenes of the hero clip model (ANIM_SHOTS) plus the ffmpeg/OpenCV render"},
     {"id": "daily_shorts_cadence", "pattern": r"SHORTS_PER_DAY|SHORTS_KLING_EVERY|REPLAN_MAX_SHORTS_PER_DAY|\bShorts ?(?:per|/) ?day\b|\bdaily Shorts\b|\b1\.5 (?:standalone )?Shorts\b", "flags": I, "unless": None, "scopes": ("docs", "prompts"),
-     "truth": "the Shorts cadence is set in weeks: SHORTS_PER_WEEK (3) and SHORTS_PER_MONTH (12); a Short is a scene of a long film drawn upright"},
+     "truth": "the Shorts cadence is set in weeks: SHORTS_PER_WEEK (3) and SHORTS_PER_MONTH (12); every topic starts as a Short (whatifs/ladder.py)"},
     {"id": "cutdown_reels", "pattern": r"REELS_PER_VIDEO|REEL_STYLE\b|REEL[234]_DELAY_MIN|REEL1_SHORTS_ON|(?i:\bbridge (?:Shorts?|reels?)\b|\b(?:Shorts?|reels?) cut from (?:each|every|the|a) long video|\b[24] (?:Shorts|reels) (?:per|a|from each) (?:long )?video)",
      "flags": 0, "unless": r"\bno\b|\bnot\b|never|retired|gone|removed|history", "scopes": ("docs", "prompts"),
      "truth": "a Short is an upright scene of a long film, drawn again for the upright picture and never cut out of the wide one, each sent through whatifs/release.py; the pull from a Short to its long video is the related-video link, set by hand"},
@@ -81,7 +81,7 @@ RETIRED = [
      "flags": 0, "unless": r"\bno\b|\bnot\b|never|retired|gone|removed|deleted|history", "scopes": ("docs", "prompts"),
      "truth": "a character is drawn or absent: it appears only as its approved character art (whatifs/living.py); without approved art nobody is shown and no shape is ever drawn in its place"},
     {"id": "shorts_cut_from_it", "pattern": r"\bShorts? cut from it\b", "flags": I, "unless": r"\bno\b|\bnot\b|never|retired|gone|removed|history", "scopes": ("docs", "prompts"),
-     "truth": "a Short is an upright scene of a long film, drawn again for the upright picture and never cut out of the wide one"},
+     "truth": "v12 V4: the next slot is a long video about the Short viewers picked; the Shorts are three a week, each a topic of its own (whatifs/ladder.py) - none is cut from a long video"},
 ]
 
 # Ratchet baseline for the "prompts" scope: strings in code that MUST name an old value (a one-time setting move has to say what it replaces).
@@ -241,7 +241,7 @@ OTHER_READERS = ("mission_control", ".github/workflows")          # the dashboar
 
 def _defaults_node(tree, name="DEFAULTS"):
     for n in getattr(tree, "body", []):
-        if isinstance(n, ast.Assign) and any(isinstance(t, ast.Name) and t.id == name for t in n.targets) and isinstance(n.value, (ast.Dict, ast.Tuple)): return n.value
+        if isinstance(n, ast.Assign) and any(isinstance(t, ast.Name) and t.id == name for t in n.targets) and isinstance(n.value, ast.Dict): return n.value
     return None
 
 def settings_cells(root=None):
@@ -332,7 +332,7 @@ UNWIRED_FUNCTIONS = {
 }
 UNUSED_TABS_MAX, UNWIRED_FUNCTIONS_MAX = 1, 1          # ratchets: lower them with every entry that is wired or removed, never raise them
 _IDENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
-_LISTS = {"whatifs/core.py": ("DEFAULTS", "TABS", "NEVER_READ", "OLDER_ROAD"), "whatifs/truth.py": ("UNREAD_SETTINGS", "UNUSED_TABS", "UNWIRED_FUNCTIONS", "OLD_DOORS", "NAMED_ONLY_SETTINGS", "NAMED_ONLY_FUNCTIONS")}      # tables that LIST names: being listed is not being used
+_LISTS = {"whatifs/core.py": ("DEFAULTS", "TABS"), "whatifs/truth.py": ("UNREAD_SETTINGS", "UNUSED_TABS", "UNWIRED_FUNCTIONS", "OLD_DOORS", "NAMED_ONLY_SETTINGS", "NAMED_ONLY_FUNCTIONS")}      # tables that LIST names: being listed is not being used
 
 def _production_text(root):
     """{rel: text} of everything that can USE a name: the code, the workflows, the dashboard. The listing tables are blanked out."""

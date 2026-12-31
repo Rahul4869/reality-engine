@@ -51,7 +51,7 @@ DEPTS = {
                        "SHORT_HOOK_WORDS_MAX", "SHORT_HOOK_BY_S", "SHORT_NUMBERS_MAX", "SHORT_EXPERT_MAX", "SHORT_PROMISE_WORDS_MAX", "SHORT_TELLS_MAX",
                        "INSIDE_MIN_PCT_F1", "INSIDE_MIN_PCT_F2", "INSIDE_MIN_PCT_F3", "LECTURE_MAX_F1", "LECTURE_MAX_F2", "LECTURE_MAX_F3", "ENDING_FREE_S",
                        "VIEW_FLOOR_WATCH_S", "VIEW_FLOOR_EYE_WAIT_H", "VIEW_FLOOR_REFS_MAX", "VIEW_FLOOR_DOWNS_MAX", "LOOK_BAR_PCT"), "takes": ()},      # v12 V1c: the judged floor's minute, the owner's eye, his references and down-canaries
-    "D14": {"scoreboard": "views", "mission": "the upright Shorts: each a scene of a long film, drawn again upright - built to win alone, never a cut-down of the wide picture", "cadence": "episode", "cap_inr": None, "inject": "brief",
+    "D14": {"scoreboard": "views", "mission": "the short video as a product of its own: its formats, its brief, three scripts judged blind, every second animated, the loop - built to win alone, never a cut-down", "cadence": "episode", "cap_inr": None, "inject": "brief",
             "wraps": ("whatifs/shorts2.py",),
             "levers": ("SHORT_SHARE_S1", "SHORT_SHARE_S2", "SHORT_SHARE_S3", "SHORT_SHARE_A", "SHORT_SHARE_B", "SHORT_SHARE_C", "SHORT_SHARE_D", "SHORT_MIN_S", "SHORT_MAX_S_S1", "SHORT_MAX_S_S2", "SHORT_MAX_S_S3",
                        "SHORTS_BREAKOUT_X", "FOLLOWUP_WITHIN_H", "CHALLENGER_SHARE_HOOK", "CHALLENGER_SHARE_TITLE", "CHALLENGER_SHARE_SHORT"), "takes": ()},      # v12 V2c-b: the cadence and the double-down line

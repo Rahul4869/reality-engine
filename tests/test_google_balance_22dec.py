@@ -115,7 +115,7 @@ def test_the_switch_off_is_the_old_road(world, setting):
 
 def test_no_card_says_that_a_stand_in_voice_speaks_when_nothing_is_made():
     from whatifs import steward as STW
-    assert "stand-in voice" not in STW.effect("google") and "Short" in STW.effect("google")
+    assert "stand-in voice" not in STW._EFFECT["google"] and "Short" in STW._EFFECT["google"]
 
 
 @pytest.mark.parametrize("cell", [SHORT, "20"])
@@ -131,6 +131,4 @@ def test_the_top_up_reminder_says_what_an_empty_google_balance_does():
     """The daily mail still said "the narration uses the free stand-in voice and the checks move to Claude": untrue since the film judge looks through Google alone."""
     import inspect
     from whatifs import manage as MG
-    src = inspect.getsource(MG); assert "the checks move to Claude" not in src and 'STW.what_stops("google")' in src
-    from whatifs import steward as STW
-    assert "no new film or Short is made" in STW.what_stops("google")
+    src = inspect.getsource(MG); assert "the checks move to Claude" not in src and "If it runs out, no new Short is started until you recharge" in src

@@ -84,13 +84,9 @@ OLD_ENDING_GUESS = {"ENDING_GUESS_ON": "FALSE"}      # 27 Dec 2026: the older te
 OLD_PROMISE = {"PROMISE_ON": "FALSE"}      # 27 Dec 2026: the older tests run without THE PROMISE step (their faked writers answer no promise calls and pin their orders unchanged); its own tests are tests/test_promise_27dec.py and switch it on
 OLD_FLOW = {"PAINT_FLOW_ON": "FALSE", "PAINT_FINISH_ON": "FALSE", "PAINT_GREAT_CLIPS": "0", "PAINT_SHEETS_MAX": "14", "PICTURE_HALF_PRICE_ON": "FALSE", "FREE_MOTION_LIMIT_USD": "1000", "COMIC_FILMS_MONTH": "20"}      # 30 Dec 2026: the older tests make their painted films of laid shots, as they were written; a flowing film has its own tests (tests/test_flowplan_30dec.py)
 OLD_LOUD = {"LOUD_COVER_ON": "FALSE"}      # the older tests run with the painted and drawn covers as before; tests/test_loudcover_27dec.py switches the loud cover on
-OLD_K45 = {"IDEA_JUDGE_CHECK_ON": "FALSE"}      # JOB K45: the older tests count the ideas' calls without the judge's own check; its tests are tests/test_k45_judge_proof.py and switch it on
 OLD_WORLDS = {"WORLDS_ON": "FALSE"}      # 27 Dec 2026: the older tests run with the idea step, the judge and the taking as they were written (one impossible thing, titles beginning What If You); worlds have their own tests (tests/test_worlds_27dec.py, which switches it on)
-OLD_OPENINGS = {"OPENINGS_ON": "FALSE"}      # K41b: the older tests count the telling's asks as they were; tests/test_k41b_laws_openings.py switches them on
 OLD_MASTERS = {"MASTERS_ON": "FALSE"}      # 28 Dec 2026: the older tests run without the craft masters (their orders and cost lines as they were); tests/test_masters_28dec.py switches them on
 OLD_CLICK = {"CLICK_KEPT_ON": "FALSE"}      # 29 Dec 2026: the older tests run without law 16 and the timed loud covers; tests/test_clickkept_29dec.py switches it on
-OLD_SUPERVISOR = {"SCRIPT_SUPERVISOR_ON": "FALSE"}      # K52 (31 Dec 2026): the older tests count a flowing film's asks as they were; the script supervisor's own tests are tests/test_k52_31dec.py and switch it on
-OLD_PAINTED = {"PAINTED_ON": "FALSE"}      # K51 (31 Dec 2026): the older tests make their films on the road they were written for; the painted road's tests switch it on themselves
 
 # 29 Dec 2026, the switch-on: the older tests' Sheets have had manage.standards_move, so the old values they plant above stay where they plant them; the move has its own tests (tests/test_standards_29dec.py)
 from whatifs import cellmoves as _CM
@@ -156,20 +152,6 @@ def _public_door_legacy(monkeypatch):
     from whatifs import publicdoor as DOOR
     monkeypatch.setattr(DOOR, "LEGACY", _test_file() in LEGACY_DOOR_FILES)
 
-# JOB K30 G2: with no channel marked nothing is uploaded. The older tests stand on an installation whose Setup marked its channel long ago: with no mark and the one old key their upload goes on as it did. The files
-# that test the mark itself meet the real guard (and test_k30_private.py: no mark, no upload).
-REAL_GUARD_FILES = ("test_k30_private.py", "test_second_channel_key.py", "test_posting_24dec.py", "test_steady2_24dec.py", "test_gravest_24dec.py", "test_alarms_24dec.py", "test_uploadcheck_26dec.py", "test_switch_on_audit.py", "test_years_24dec.py")
-
-@pytest.fixture(autouse=True)
-def marked_long_ago(monkeypatch):
-    if _test_file() in REAL_GUARD_FILES: return
-    from whatifs import publish as PUB
-    real = PUB._right_channel
-    def guard():
-        if not str(core.S("YT_CHANNEL_MARK") or "").strip() and not core.env("G_REFRESH_YT"): return
-        real()
-    monkeypatch.setattr(PUB, "_right_channel", guard)
-
 @pytest.fixture(autouse=True)
 def no_network(monkeypatch):
     """T0 (F51): no test reaches the internet - every connect to an address that is not loopback raises NetworkBlocked."""
@@ -183,13 +165,6 @@ def no_network(monkeypatch):
         return real_ex(self, address)
     monkeypatch.setattr(socket.socket, "connect", connect); monkeypatch.setattr(socket.socket, "connect_ex", connect_ex)
     yield
-
-@pytest.fixture(autouse=True)
-def old_home(monkeypatch):
-    """K31: no long film is sent while no channel is marked as ours. The older tests send theirs on a Sheet without the mark, as they were written: for them a home is marked. What ships: tests/test_k31_flow.py."""
-    if _test_file() != "test_k31_flow.py":
-        from whatifs import comicfilm as CF
-        monkeypatch.setattr(CF, "_home", lambda: True)
 
 @pytest.fixture(autouse=True)
 def old_stories(monkeypatch):
@@ -263,7 +238,7 @@ def fresh_store(tmp_path):
     core.set_setting("FORMAT_FORCE", "F2")                      # v12 V2a: the older tests are the trial's tests; formats are tested on their own (test_v12_formats)
     core.set_setting("STAGE_OUT_FPS", "25")                     # SMOOTH (27 Dec 2026): the older tests draw a stage film at 25 a second as they were written; the out rates have their own tests (test_smooth_27dec), which set the cell
     core.set_setting("LADDER_ON", "FALSE")                      # v12 V2c-b: the older tests make long videos straight from the premise bench; the ladder has its own tests (test_v12_ladder), the rehearsal and the sweep walk it
-    for _k, _v in list(OLD_ROADS.items()) + list(OLD_SHOW.items()) + list(OLD_STANDARD.items()) + list(OLD_GAP.items()) + list(OLD_RETELL.items()) + list(OLD_BILL.items()) + list(OLD_JANUARY.items()) + list(OLD_SHORTLEARN.items()) + list(OLD_ROLES_B.items()) + list(OLD_LEARN22.items()) + list(OLD_SLOW.items()) + list(OLD_CLIPS.items()) + list(OLD_MOTION.items()) + list(OLD_INSIDE.items()) + list(OLD_VIEW.items()) + list(OLD_STRATEGY.items()) + list(OLD_DRAWN.items()) + list(OLD_LOOK.items()) + list(OLD_V4C.items()) + list(OLD_LIVING.items()) + list(OLD_SCREENS.items()) + list(OLD_V4B.items()) + list(OLD_OBS.items()) + list(OLD_SAIDSEEN.items()) + list(OLD_COUNCIL.items()) + list(OLD_REPAIR.items()) + list(OLD_LEARN.items()) + list(OLD_TURN.items()) + list(OLD_DESK9.items()) + list(OLD_DRIFT.items()) + list(OLD_F314.items()) + list(OLD_SIGHTS.items()) + list(OLD_HOOK2.items()) + list(OLD_JOB2B.items()) + list(OLD_FACE.items()) + list(OLD_MEND2.items()) + list(OLD_ROLES_R.items()) + list(OLD_ROLES_O.items()) + list(OLD_UPDATE1.items()) + list(OLD_WHOLELOOK.items()) + list(OLD_LONGCOLD.items()) + list(OLD_NEXTFILM.items()) + list(OLD_ENDING_GUESS.items()) + list(OLD_PROMISE.items()) + list(OLD_LOUD.items()) + list(OLD_FLOW.items()) + list(OLD_MOVE.items()) + list(OLD_VIEWER.items()) + list(OLD_WORLDS.items()) + list(OLD_MASTERS.items()) + list(OLD_CLICK.items()) + list(OLD_K45.items()) + list(OLD_PAINTED.items()) + list(OLD_OPENINGS.items()) + list(OLD_SUPERVISOR.items()):
+    for _k, _v in list(OLD_ROADS.items()) + list(OLD_SHOW.items()) + list(OLD_STANDARD.items()) + list(OLD_GAP.items()) + list(OLD_RETELL.items()) + list(OLD_BILL.items()) + list(OLD_JANUARY.items()) + list(OLD_SHORTLEARN.items()) + list(OLD_ROLES_B.items()) + list(OLD_LEARN22.items()) + list(OLD_SLOW.items()) + list(OLD_CLIPS.items()) + list(OLD_MOTION.items()) + list(OLD_INSIDE.items()) + list(OLD_VIEW.items()) + list(OLD_STRATEGY.items()) + list(OLD_DRAWN.items()) + list(OLD_LOOK.items()) + list(OLD_V4C.items()) + list(OLD_LIVING.items()) + list(OLD_SCREENS.items()) + list(OLD_V4B.items()) + list(OLD_OBS.items()) + list(OLD_SAIDSEEN.items()) + list(OLD_COUNCIL.items()) + list(OLD_REPAIR.items()) + list(OLD_LEARN.items()) + list(OLD_TURN.items()) + list(OLD_DESK9.items()) + list(OLD_DRIFT.items()) + list(OLD_F314.items()) + list(OLD_SIGHTS.items()) + list(OLD_HOOK2.items()) + list(OLD_JOB2B.items()) + list(OLD_FACE.items()) + list(OLD_MEND2.items()) + list(OLD_ROLES_R.items()) + list(OLD_ROLES_O.items()) + list(OLD_UPDATE1.items()) + list(OLD_WHOLELOOK.items()) + list(OLD_LONGCOLD.items()) + list(OLD_NEXTFILM.items()) + list(OLD_ENDING_GUESS.items()) + list(OLD_PROMISE.items()) + list(OLD_LOUD.items()) + list(OLD_FLOW.items()) + list(OLD_MOVE.items()) + list(OLD_VIEWER.items()) + list(OLD_WORLDS.items()) + list(OLD_MASTERS.items()) + list(OLD_CLICK.items()):
         if _k == "CLICK_KEPT_ON" and "clickkept" in _test_file(): continue      # law 16 and the timed loud covers are proved in tests/test_clickkept_29dec.py
         if _k == "RETELL_ON" and _test_file() == "test_monthmoney_27dec.py": continue      # the month's one list and docs table ship today's retell cell
         core.set_setting(_k, _v)      # v12 V2d: the older tests buy 5-second clips of the model they were written for; the clip market and the month's split have their own tests (test_v12_money), the rehearsal and the sweep run them

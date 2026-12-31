@@ -3,13 +3,13 @@ from __future__ import annotations
 import json, re, statistics
 from whatifs.core import S, log, store, iso, now_utc, set_setting, scrub, FAKE, channel_text
 
-COACH = ("You are the Showrunner of '<<CHANNEL>>' (painted 2D story films for grown-ups, told by one narrator). "
-         "The OWNER proposes a "
+COACH = ("You are the Showrunner of '<<CHANNEL>>' (a courtroom science show: Inspector Vale, Dr. Grimm, Nana Rosa, the Archivist; trial grammar: "
+         "cold open with stakes, time ladder, sourced exhibits, Grimm's failed Prototype, Vale's twist, 'Here's what's true'). The OWNER proposes a "
          "topic. Work WITH him to make it the strongest possible episode: be honest (say plainly if it is weak or already overdone and why), improve "
          "the premise wording, propose an angle, 3 cold-open hooks and 3 titles, list what it must include and avoid, score it 0-10 on curiosity, "
-         "visual potential, story and fit with the channel, and ask ONE question that would most improve it. Keep the owner's intent. "
+         "visual potential, science depth and fit with the show, and ask ONE question that would most improve it. Keep the owner's intent. "
          "JSON only: {\"reply\": \"<= 90 words, conversational\", \"brief\": {\"premise\": \"\", \"angle\": \"\", \"hooks\": [], \"titles\": [], "
-         "\"must\": [], \"avoid\": []}, \"scores\": {\"curiosity\": 0, \"visual\": 0, \"story\": 0, \"fit\": 0}, \"question\": \"\"}")
+         "\"must\": [], \"avoid\": []}, \"scores\": {\"curiosity\": 0, \"visual\": 0, \"science\": 0, \"fit\": 0}, \"question\": \"\"}")
 START_RX = re.compile(r"^(brief|idea|topic|next video|next reel|reel idea|video idea)\s*[:\-]?\s*(.*)$", re.I | re.S)
 
 def state():
@@ -24,8 +24,7 @@ def _save(s):
 
 def card(s):
     b = s.get("brief") or {}; sc = s.get("scores") or {}
-    from whatifs import storyshort as STY
-    lines = [f"*Brief ({'film idea' if STY.on() else 'next reel' if s.get('target') == 'reel' else 'next video'})*", f"Premise: {b.get('premise') or s.get('idea')}"]
+    lines = [f"*Brief ({'next reel' if s.get('target') == 'reel' else 'next video'})*", f"Premise: {b.get('premise') or s.get('idea')}"]
     if b.get("angle"): lines.append(f"Angle: {b['angle']}")
     if b.get("hooks"): lines.append("Hooks: " + " | ".join(b["hooks"][:3]))
     if b.get("titles"): lines.append("Titles: " + " | ".join(b["titles"][:3]))
@@ -44,7 +43,7 @@ def _discuss(s, text):
     if FAKE and not r.get("brief"):
         r = {"reply": "Strong start. I tightened the premise and gave Grimm a doomed demo.", "brief": {"premise": s.get("idea"), "angle": "the first 8 minutes nobody notices",
              "hooks": ["At 12:00 the Sun died. Nobody noticed.", "Eight minutes of borrowed light.", "Grimm has a stopwatch."], "titles": ["What If the Sun Died at Noon?"] * 1,
-             "must": ["8 min 20 s light delay"], "avoid": ["panic cliches"]}, "scores": {"curiosity": 8, "visual": 8, "story": 7, "fit": 9}, "question": "Earth's view or the Moon's?"}
+             "must": ["8 min 20 s light delay"], "avoid": ["panic clichés"]}, "scores": {"curiosity": 8, "visual": 8, "science": 7, "fit": 9}, "question": "Earth's view or the Moon's?"}
     if r.get("brief"): s["brief"] = {**(s.get("brief") or {}), **{k: v for k, v in r["brief"].items() if v}}
     if r.get("scores"): s["scores"] = r["scores"]
     try:
@@ -74,16 +73,10 @@ def lock():
     if not s.get("active"): return "There is no open brief. Start one with: brief <your idea>", [("Menu", "MENU|menu")]
     b = s.get("brief") or {"premise": s.get("idea")}; bid = "OB" + now_utc().strftime("%Y%m%d%H%M")
     rec = {"premise": b.get("premise") or s.get("idea"), "headline": (b.get("titles") or [b.get("premise") or s.get("idea")])[0], "brief": b, "brief_id": bid, "set_at": iso()}
-    from whatifs import storyshort as STY
-    film = STY.on(); ok, told = True, ""
-    if film:      # K32: his idea goes to the one road that runs, the film ideas' list, first in it (the older long videos and reels rest)
-        from whatifs import comicidea as CI
-        ok, told = CI.owner_idea(rec["premise"])
-    else: set_setting("OWNER_NEXT_PREMISE" if s.get("target") != "reel" else "OWNER_SPECIAL_TOPIC", json.dumps(rec))
+    set_setting("OWNER_NEXT_PREMISE" if s.get("target") != "reel" else "OWNER_SPECIAL_TOPIC", json.dumps(rec))
     store().append("Owner_Briefs", [{"ts": iso(), "id": bid, "target": s.get("target"), "premise": rec["premise"][:300], "brief_json": json.dumps(b)[:4000],
-                                     "scores_json": json.dumps(s.get("scores") or {}), "demand": s.get("demand", ""), "status": ("SAVED" if ok else "NOT_KEPT") if film else "LOCKED", "episode_id": "", "outcome_json": ""}])
+                                     "scores_json": json.dumps(s.get("scores") or {}), "demand": s.get("demand", ""), "status": "LOCKED", "episode_id": "", "outcome_json": ""}])
     _save({})
-    if film: return (f"Done: your idea '{rec['premise']}' is saved as a film idea, and it is first in the queue." if ok else told), [("Menu", "MENU|menu")]
     if s.get("target") == "reel":
         return f"Locked for the next special reel: '{rec['premise']}'. It still waits for your Approve before posting.", [("Make it now", "BRIEF|reelnow"), ("Menu", "MENU|menu")]
     return (f"Locked: the next long video is '{rec['premise']}' (your brief goes to the whole writers' room). Want a Script Preview first?",
@@ -95,8 +88,6 @@ def button(payload):
     if act == "cancel": _save({}); return "Brief cancelled.", [("Menu", "MENU|menu")]
     if act == "show": return card(state()), [("Lock it", "BRIEF|lock"), ("Cancel", "BRIEF|cancel")]
     if act in ("preview", "reelnow"):
-        from whatifs import storyshort as STY
-        if STY.on(): return "That button belonged to the older videos, which rest. Nothing was started.", [("Menu", "MENU|menu")]      # an old message's button
         try:
             from whatifs import builds as BL
             BL.dispatch("preview.yml" if act == "preview" else "special.yml", {} if act == "preview" else {"kind": "special"})

@@ -233,7 +233,7 @@ def test_the_law_carries_said_is_seen_and_grows_by_no_more_than_the_list_and_300
                 "made of what we can show. At most five moments of a film may need something we do not own: "
                 "such a line carries \"make\": \"one sentence: what one sees, in which place, who does what\".")
     assert sentence in law
-    assert len(law) <= 12010, len(law)      # 11808 before 29 Dec 2026, when L15 was ordered its one exception (a line may say who the hero is before the first deed, +55 letters; L16 stands off here, CLICK_KEPT_ON FALSE); 10085 before this sentence (27 Dec 2026); since then the dare's L11 and L12 to L15 were ordered into the law (28 Dec): it grows by an order alone
+    assert len(law) <= 11863, len(law)      # 11808 before 29 Dec 2026, when L15 was ordered its one exception (a line may say who the hero is before the first deed, +55 letters; L16 stands off here, CLICK_KEPT_ON FALSE); 10085 before this sentence (27 Dec 2026); since then the dare's L11 and L12 to L15 were ordered into the law (28 Dec): it grows by an order alone
     assert len([x for x in law.splitlines() if x.startswith("- ")]) == 7
 
 

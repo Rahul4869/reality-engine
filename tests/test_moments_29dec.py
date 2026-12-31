@@ -160,10 +160,11 @@ def test_order_has_both_looks_full_style_and_no_two_states_line(setting):
     assert "two states as neighbouring fields" in plain and PP.PAINT_STYLE not in plain
 
 
-# ------------------------------------------------------------------ Part 3: buy_sheet refs and flow.jpg
+# ------------------------------------------------------------------ Part 3: buy_sheet refs and people.jpg
 def test_buy_sheet_moment_uses_people_style_and_available_being_refs(tmp_path):
     style_dir = tmp_path / "style"; style_dir.mkdir()
-    (style_dir / "flow.jpg").write_bytes(b"flow")
+    (style_dir / "people.jpg").write_bytes(b"people")
+    (style_dir / "place.jpg").write_bytes(b"place")
     old_dir = PB.STYLE_DIR
     PB.STYLE_DIR = str(style_dir)
     try:
@@ -188,17 +189,17 @@ def test_buy_sheet_moment_uses_people_style_and_available_being_refs(tmp_path):
         got = PB.buy_sheet("SCMOM1", mom_sheet, wd, buy=buy, pays=lambda n: True)
         assert got
         c = calls[-1]
-        assert os.path.basename(c["refs"][0]) == "flow.jpg"
+        assert os.path.basename(c["refs"][0]) == "people.jpg"
         assert c["refs"][1] == os.path.splitext(ana["fields"][0]["file"])[0] + ".shown.jpg"
         assert c["refs"][2] == os.path.splitext(ben["fields"][0]["file"])[0] + ".shown.jpg"
         assert len(c["refs"]) == 3
         assert "The second attached picture is ana: exactly this face, hair and clothes." in c["text"]
         assert "The third attached picture is ben: exactly this face, hair and clothes." in c["text"]
         assert "cara" not in c["text"]
-        # moment sheet with only a missing being still proceeds with flow.jpg alone
+        # moment sheet with only a missing being still proceeds with people.jpg alone
         mom2 = dict(_moment("mom_2", "yard", ["cara"], ["m2a", "m2b", "m2c", "m2d"]), text="THE MOMENT ORDER 2")
         assert PB.buy_sheet("SCMOM1", mom2, wd, buy=buy, pays=lambda n: True)
-        assert [os.path.basename(r) for r in calls[-1]["refs"]] == ["flow.jpg"]
+        assert [os.path.basename(r) for r in calls[-1]["refs"]] == ["people.jpg"]
     finally:
         PB.STYLE_DIR = old_dir
 

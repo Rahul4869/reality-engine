@@ -121,9 +121,8 @@ def test_two_scenes_in_a_row_in_one_place_are_seen_differently():
 
 
 def test_every_scene_has_a_field_and_the_people_have_a_sheet_of_their_own():
-    """K30 L: ruled, our style picture flow.jpg goes first with every flowing sheet (none went before)."""
     scenes = [{"n": n, "place": "hill", "view": "v", "who": ["Tim"], "first": "He leans back."} for n in range(1, 7)]; people = FP.people_of(PEOPLE); sheets = FP.cast_sheets(people) + FP.scene_sheets(scenes, people)
-    assert [s["flow"] for s in sheets] == ["cast", "wide", "wide"] and all(len(s["fields"]) == 4 and PB._is_moment(s) and PB.style_picture(s).endswith("flow.jpg") for s in sheets)
+    assert [s["flow"] for s in sheets] == ["cast", "wide", "wide"] and all(len(s["fields"]) == 4 and PB._is_moment(s) and PB.style_picture(s) is None for s in sheets)
     names = [f["name"] for s in sheets for f in s["fields"]]; assert len(set(names)) == 12 and all(FP.field(n) in names for n in range(1, 7))
     text = FP.order(sheets[1], [sheets[0]]); assert "top left Nora, top right Tim" in text and "two above and two below" in text and text.endswith(FP.NONE) and len(text) < 8000
     assert "four equal tall fields" in FP.order(FP.scene_sheets(scenes[:3], people, "up_", True)[0])
@@ -175,19 +174,18 @@ def film(tmp_path, monkeypatch, setting, ask, lines=LINES, looks=None):
 
 
 def test_a_film_flows_from_its_voice_to_its_plans(tmp_path, monkeypatch, setting):
-    """K30 L: ruled, flow.jpg is the first attached picture of every flowing sheet, so the people's sheet is the second."""
     asked = []
     def ask(role, prompt, step="", **k): asked.append(step); return answer(prompt)
     p, script, v, wd, bought = film(tmp_path, monkeypatch, setting, ask); got = PF.prepare(p, script, v, wd); painted = got["painted"]; n = len(painted["flow"]["scenes"])
     assert asked == ["paint_shots"] and len(painted["shots"]) == len(painted["plans"]) == n and [b["file"] for b in bought][0] == "paint_flowfilm_flow_cast_1.png"
-    assert all(b["refs"] == ["flow.jpg", "paint_flowfilm_flow_cast_1.png"] and "The second attached picture shows people of this film" in b["text"] for b in bought[1:]) and bought[0]["refs"] == ["flow.jpg"]
+    assert all(b["refs"] == ["paint_flowfilm_flow_cast_1.png"] and "The first attached picture shows people of this film" in b["text"] for b in bought[1:]) and bought[0]["refs"] == []
     for shot, plan in zip(painted["shots"], painted["plans"]):
         assert not shot.get("cuts") and [list(l) for l in shot["layers"]] == [["place"]] and len(plan["layers"]) == 1 and FP.flows(plan) and 2 <= shot["secs"] <= FP.LONG_MOST + .01 and plan["cam"] == {"push": [1, 1]}
     want = PA.wanted(painted); assert [w[0] for w in want] == ["view"] * n and all(s <= FP.MOST_S + PA.BREATH_S and s >= PA.LEAST_S for _k, _n, s, _x in want)
     assert len(PF.segments(got, v)) == n and not painted.get("safe") and PF.prepare(p, got, v, wd) and len(bought) == len(painted["sheets"])      # a second visit buys and asks nothing
 
 
-def test_an_answer_that_cannot_be_read_twice_waits_with_a_warning_and_never_takes_the_old_road(tmp_path, monkeypatch, setting, capsys):      # K31: until then the old road, for good
+def test_an_answer_that_cannot_be_read_twice_is_the_old_road_with_a_warning(tmp_path, monkeypatch, setting, capsys):
     asked = []
     def ask(role, prompt, step="", **k):
         asked.append(step)
@@ -195,10 +193,10 @@ def test_an_answer_that_cannot_be_read_twice_waits_with_a_warning_and_never_take
         return {"scenes": "none"}
     p, script, v, wd, bought = film(tmp_path, monkeypatch, setting, ask); from whatifs import comicfilm as CF
     with pytest.raises(CF.Waits): PF.prepare(p, script, v, wd)
-    out = capsys.readouterr().out; assert asked == ["paint_shots"] * 4 and "its flowing scenes wait" in out and "WARN" in out and not bought and "flow" not in script["painted"] and "flow_no" not in script["painted"]      # K38: the strong director twice, then the second reader twice
+    out = capsys.readouterr().out; assert asked == ["paint_shots", "paint_shots", "paint_sheets"] and "its flowing scenes could not be made" in out and "WARN" in out and not bought and "flow" not in script["painted"]
     asked.clear()
     with pytest.raises(CF.Waits): PF.prepare(p, script, v, wd)
-    assert asked == ["paint_shots", "paint_shots"]      # after its rest it is asked again, and still no old road
+    assert "paint_shots" not in asked      # the next visit does not pay for it again
 
 
 def test_off_is_the_road_of_before(tmp_path, monkeypatch, setting):
@@ -233,7 +231,7 @@ def test_the_clip_is_ordered_by_the_scene_and_looked_at_in_eight_pictures(tmp_pa
     monkeypatch.setattr(PA, "_large", lambda path: True); known = PA.order(p, script, wd, take, look, room=9.0); n = len(script["painted"]["shots"])
     assert len(jobs) == n and all("ONE unbroken" in j["words"] and "red felt coat" in j["words"] and "flow" not in j for j in jobs) and [f"scene {k + 1}." in j["words"] for k, j in enumerate(jobs)] == [True] * n
     assert len(seen) == 1 and seen[0][0] == PA.ASK_FLOW and "eight pictures" in PA.ASK_FLOW and "come open or off" in PA.ASK_FLOW and len(seen[0][1]) == -(-n // 4)      # nobody is asked how it moves; two rows a clip
-    assert len(known["views"]) == n and all(c["head"] <= PA.BREATH_S and 1.4 < c["moves"] < 1.9 for c in known["views"].values()); assert PA.lay(script["painted"]["plans"], known) == n and PA.share(script["painted"]["plans"], known) == 1
+    assert len(known["views"]) == n and all(c["head"] <= PA.BREATH_S for c in known["views"].values()); assert PA.lay(script["painted"]["plans"], known) == n and PA.share(script["painted"]["plans"], known) == 1
 
 
 def test_a_scene_the_viewer_named_is_told_again_and_its_painting_stays(tmp_path, monkeypatch, setting):
@@ -254,13 +252,12 @@ def test_a_scene_the_viewer_named_is_told_again_and_its_painting_stays(tmp_path,
 
 # ------------------------------------------------------------------ the Short
 def test_the_short_is_painted_anew_upright_with_the_same_people(tmp_path, monkeypatch, setting):
-    """K30 L: ruled, flow.jpg goes first with the upright sheet too."""
     def ask(role, prompt, step="", **k): return answer(prompt)
     p, script, v, wd, bought = film(tmp_path, monkeypatch, setting, ask); PF.prepare(p, script, v, wd); S_ = script["painted"]["shots"]; n = len(bought)
     mk = lambda at, secs, skip: {"w": 1080, "h": 1920, "fps": 30, "secs": secs, "at": at, "trim": {"skip": skip, "whole": S_[at]["secs"]}, "layers": [{"pic": "wide.png"}]}
     ups = [mk(1, S_[1]["secs"] - 2.5, 2.5), mk(2, S_[2]["secs"], 0.0)]; kept, sp = [], {"ep": "SHFLOW"}
     got, lost = FP.short("FLOWFILM", script, sp, ups, wd, ["shot 1: Tim is outside", "shot 2: Nora is outside"], lambda: kept.append(1), lambda inr: True)
-    new = bought[n:]; assert len(new) == 1 and "four equal tall fields" in new[0]["text"] and new[0]["refs"] == ["flow.jpg", "paint_flowfilm_flow_cast_1.png"] and new[0]["ep"] == "FLOWFILM" and lost == [] and kept
+    new = bought[n:]; assert len(new) == 1 and "four equal tall fields" in new[0]["text"] and new[0]["refs"] == ["paint_flowfilm_flow_cast_1.png"] and new[0]["ep"] == "FLOWFILM" and lost == [] and kept
     assert all(x["h"] == 1920 and len(x["layers"]) == 1 and FP.flows(x) and os.path.isfile(os.path.join(wd, x["layers"][0]["pic"])) for x in got) and got[0]["trim"]["skip"] == 2.5
     assert "wide.png" not in json.dumps(got) and "as this begins" in new[0]["text"]
     FP.short("FLOWFILM", script, sp, [mk(1, 3.0, 2.5), mk(2, 3.0, 0.0)], wd, [], lambda: 0, lambda inr: True); assert len(bought) == n + 1      # another try of the same Short pays for no painting twice
@@ -332,13 +329,13 @@ def test_the_films_stop_rules_the_bought_scenes_and_the_painter_sheets(tmp_path,
     S_ = [{"n": k, "place": "hill" if k % 4 else f"farm {k}", "t0": 4.0 * k} for k in range(40)]; own = [s["n"] for s in FP.painted_ones(S_, 28)]; assert len(own) == 28 and set(range(4)) <= set(own) and {4 * k for k in range(10)} <= set(own) and all(b - a <= 2 for a, b in zip(own, own[1:]))      # who goes without: every other one that stays in its place
 
 
-def test_a_film_whose_stop_carries_too_few_paintings_waits_before_anybody_is_asked(tmp_path, monkeypatch, setting, capsys):      # K31: until then the old road
+def test_a_film_whose_stop_carries_too_few_paintings_goes_the_old_road_before_anybody_is_asked(tmp_path, monkeypatch, setting, capsys):
     asked = []
     def ask(role, prompt, step="", **k): asked.append(step); raise CW.Held("the old road is asked")
     p, script, v, wd, bought = film(tmp_path, monkeypatch, setting, ask); from whatifs import comicfilm as CF
     monkeypatch.setattr(FP, "sheets_room", lambda p_, want, first=0: 1)
     with pytest.raises(CF.Waits): PF.prepare(p, script, v, wd)
-    assert asked == [] and "money: its stop carries 1 painter sheets" in capsys.readouterr().out and not bought and "flow_no" not in script["painted"]
+    assert asked == ["paint_sheets"] and "money: its stop carries 1 painter sheets" in capsys.readouterr().out and not bought
 
 
 def test_a_declined_scene_is_made_by_the_machine(tmp_path, monkeypatch, setting):
@@ -418,14 +415,14 @@ def test_the_machines_own_limit_stops_the_month(setting, monkeypatch):
     setting("FREE_MOTION_PAID_ON", "FALSE"); assert FM.stop_usd() == 28.0
 
 
-def test_a_short_machine_month_is_shared_evenly(tmp_path, monkeypatch, setting):
+def test_a_short_machine_month_is_shared_evenly(setting, monkeypatch):
     from whatifs import freemotion as FM, governor as G, paintalive as PA
-    p, script, wd, buys, jobs, take, look = _bought(tmp_path, monkeypatch, setting, 1e4)
-    monkeypatch.setattr(G, "long_first", lambda: True); monkeypatch.setattr(G, "long_kept", lambda *a, **k: 10); monkeypatch.setattr(PA, "extra_great", lambda n: 0)
-    monkeypatch.setattr(PA, "month_usd_left", lambda: (100.0, 100.0)); assert PA.share_usd(10) == PA.film_usd()      # it carries all ten: none is cut
-    monkeypatch.setattr(PA, "month_usd_left", lambda: (6.0, 6.0)); monkeypatch.setattr(FM, "credit_left", lambda: 100.0); assert PA.share_usd(10) == pytest.approx(0.6)      # K38d: a whole tenth, for a Short moves by its film's scenes and takes no part of it
-    known = PA.order(p, script, wd, take, look)      # K23's share and spill: the first film already keeps to its tenth, and what that does not carry is bought
-    assert len(buys) > 3 and p["beside_inr"] > 0 and known["great"] == 3
+    want = [(k, None, 4.4) for k in range(100)]; monkeypatch.setattr(G, "long_kept", lambda *a, **k: 10)
+    monkeypatch.setattr(FM, "credit_left", lambda: 100.0); assert PA.short_of_machine(want) == 0
+    from whatifs import cloud_motion as CM; one = CM.take_s({"n": CM.grid(4.4), "w": PA.CLIP_W, "h": PA.CLIP_H, "tries": 1, "sharp": True}) * CM.RATE * 1.25; need = 100 * one + 2 * CM.takes_s([], False) * CM.RATE
+    monkeypatch.setattr(FM, "credit_left", lambda: 10 * (need - 1.5 * one)); assert PA.short_of_machine(want) == 2
+    monkeypatch.setattr(FM, "credit_left", lambda: 20.0); assert PA.short_of_machine(want) == PA.SHORT_MOST
+    monkeypatch.setattr(FM, "credit_left", lambda: 1 / 0); assert PA.short_of_machine(want) == 0
 
 
 def test_until_three_films_ended_the_usual_price_is_kept(setting, monkeypatch):

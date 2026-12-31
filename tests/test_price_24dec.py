@@ -1,7 +1,6 @@
 """A story that costs more than its film may is known before a word of it is spoken (24 Dec 2026, a practice life: Rs 86 to 96 a try for words and voice, again and again). Offline only."""
 import copy
 import pytest
-import time_machine
 from whatifs import costguard as CG, governor as G, storyrun as STR, storyshort as ST
 from whatifs.storyshort import first_list as SHIPPED
 ON = ("STORY_ON", "STORY_VIEW_ON", "STORY_DRAW_ON", "STORY_UGLY_ON", "STORY_RETELL_ON", "STORY_MARKS_ON", "STORY_SECOND_WORDS_ON", "STORY_SECOND_READER_ON", "STORY_HOLD_HEAVY_ON", "STORY_FRAMES_ON")
@@ -23,10 +22,8 @@ def test_the_sum_is_the_one_the_run_makes(shipped):
         need = sum(x["inr"] for x in CG.lines("short", fmt=STR.FORM, shots=shots, seconds=45.0) if x["stage"] == "visuals")
         assert STR.dear(p, c) == pytest.approx(max(0.0, need - have), abs=0.02), (p, c)
 
-@pytest.mark.parametrize("day", ["2026-12-31T08:00:00Z", "2027-01-01T08:00:00Z"])      # Google's prices step on 1 January 2027: the full size then costs more than a film may; what the writer is told still fits
-def test_the_size_rule_itself_fits_and_what_is_told_to_the_writer_does_too(shipped, day):
-    with time_machine.travel(day, tick=True):
-        assert (STR.dear(ST.PICTURES, ST.most_clips()) == 0) == day.startswith("2026") and STR.dear(*ST.planned()) == 0 and STR.dear(16, 12) > 50
+def test_the_size_rule_itself_fits_and_what_is_told_to_the_writer_does_too(shipped):
+    assert STR.dear(ST.PICTURES, ST.most_clips()) == 0 == STR.dear(*ST.planned()) and STR.dear(16, 12) > 50
 
 def test_a_story_past_its_film_s_money_is_told_so_and_held(shipped):
     st = _dear(copy.deepcopy(SHIPPED()[1])); say = [t for c, t in ST.faults(st) if c == "price"]

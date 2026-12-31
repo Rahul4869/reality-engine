@@ -33,7 +33,7 @@ def main(backend=None):
             try: _, url = PUB.drive_upload(path, os.path.basename(path), public=True); html.append(f"<li><a href='{url}'>Voice {k}</a> ({vp})</li>")
             except Exception as e: html.append(f"<li>Voice {k}: see GitHub artifact ({e})</li>")
         html.append("</ul><p>E is voice C with the human pacing switched off, for comparison. If you don't choose within 72 hours, A is used.</p>")
-        NT.mail("voice_pick", "Sample voices of the older long videos (optional)", "".join(html), buttons=[("Noted", "NOTED")],      # v10.2 (#9)
+        NT.mail("voice_pick", "Fallback narrator voice (optional - your designed character voices are used)", "".join(html), buttons=[("Noted", "NOTED")],      # v10.2 (#9)
                 default="voice A is used", expires_h=S("VOICE_WAIT_HOURS", float),          # v12 B-OWNER: what the tick does at silence (manage: VOICE_WAIT_HOURS)
                 text="Voice samples are in your e-mail. To choose one, type A, B, C or D in the Sheet's VOICE cell. Noted closes this message.")      # JOINB J8 (W-b)
     return links

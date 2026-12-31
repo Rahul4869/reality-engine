@@ -82,7 +82,7 @@ TABLE = {
     "voice_pick": (OPEN, "Voice samples", "{labels}", FREE, "{default}"),
     "voice_trial": (DEADLINE, "Pick the Shorts' voice", "{labels}", FREE, "{default}"),
     "audit_p0": (DEADLINE, "A serious audit finding", "{labels}", FREE, "{default}"),
-    "wa_currency": (DEADLINE, "Your WhatsApp account is not in rupees", "say yes in your chat to a rupee account, then tap Done", FREE, "WhatsApp may not deliver from 1 January 2027; your dashboard and your e-mail carry everything"),
+    "wa_currency": (DEADLINE, "Your WhatsApp account is not in rupees", "say yes in your chat to a rupee account, then tap Done", FREE, "WhatsApp may stop on 1 January 2027; your dashboard and your e-mail carry everything"),
     "phone_lost": (STOPS, "If your phone is lost, stop WhatsApp", "{labels}", FREE, "WhatsApp answers stay on until you tap"),      # 27 Dec 2026
     "copyright_claim": (OPEN, "A film may carry a copyright claim", "look in YouTube Studio for a claim, then tap Seen", FREE, "{default}"),      # 27 Dec 2026
     "longcold_phone": (DEADLINE, "Put long films up from your phone", "tap it, and each long film comes to you to upload", FREE, "{default}"),      # 27 Dec 2026
@@ -129,7 +129,7 @@ TABLE = {
     # the dashboard's own cards (dash.py builds them, not a sender)
     "merge": (DEADLINE, "A change to the pipeline is ready", "Merge now puts it in; Reject drops it", FREE, "{default}"),
     "pick": (DEADLINE, "Pick the cover for {video}", "tap the title and picture you want", FREE, "A goes out"),
-    "sheets": (DEADLINE, "Lock a character's portraits", "Lock these keeps them; Redo makes new ones", "Redo makes new pictures from the month's money", "{default}"),
+    "sheets": (DEADLINE, "Lock a character's portraits", "Lock these keeps them; Redo makes new ones", "Redo makes new pictures from the month's money", "they lock by themselves after 72 hours"),
     "films_and_money": (APPROVE, "{n} decisions about your films and your money, together", "each one below has its own tap", "what each one says", "each one does what it says itself"),      # CARDS 7: a busy week's decisions in one row
     "balance_empty": (STOPS, "{name} has run out", "recharge it on its own page, then tell the dashboard", "what you add", "new videos wait until it is recharged"),
     "balance_low": (MONEY, "{name} runs low", "recharge it on its own page, then tell the dashboard", "what you add", "{until_line}"),

@@ -2,7 +2,7 @@
 from __future__ import annotations
 import json, re
 import datetime as dt
-from whatifs.core import S, log, store, iso, now_utc, parse_iso, env, FAKE, set_setting, scrub
+from whatifs.core import S, log, store, iso, now_utc, parse_iso, env, FAKE, set_setting
 from whatifs import notify as NT
 
 # Hook shapes adapted (ideas only, not installed) from the MIT-licensed open-source YouTube agent skill pack; credited in docs/ARCHIVE/CHANGES.md (history).
@@ -323,35 +323,11 @@ def rank_titles(titles):
 AB_READY_DAYS = 14        # K8 (MEND list): YouTube's Test & Compare is told only for a long video out in the last this many days
 AB_FIRST_TICK_MAX = 2     # K8: the first tick (no A/B row ever told) tells at most this many, the newest - never a flood of old videos
 
-def _films_due(now, told):
-    """JOB K45: (when public, id, YouTube's id) of each drawn long film of tab Specials, public in the last AB_READY_DAYS with its covers kept, whose test
-    was never offered. One whose end-screen card (hdgate.film_cards) is still to come waits for it: that card carries the offer, one visit for him."""
-    from whatifs import clickrules as CK, hdgate as HG, setfilm as SF, shown as SHOWN, storyshort as ST
-    kept = {str(r.get("id")) for r in ST.rows(SF.MADE)}
-    sent = {str(r.get("dedupe_key")) for r in store().rows("Owner_Actions") if r.get("kind") == "end_screen"}
-    cards_run = S("HD_GATE_ON", bool) or S("TWO_SCREENS_ON", bool)      # hdgate.long_tick sends them only then
-    due = []
-    for r, at in SHOWN.long_films(now):
-        fid = str(r.get("id")); made = parse_iso(str(r.get("ts")))
-        if fid in told or f"{fid}|covers" not in kept or (now - at).total_seconds() > AB_READY_DAYS * 86400: continue
-        if cards_run and f"end_screen|{fid}" not in sent and (not made or now - made <= dt.timedelta(days=HG.FILM_CARD_DAYS)): continue
-        if CK._test_offered(fid) or CK.row(fid).get("own_test"): continue
-        due.append((at, fid, str(r.get("yt_id"))))
-    return due
-
-def _film_card(fid, vid, now):
-    """The click rules' own test card (the Studio link, the titles, both thumbnails). 1 = sent. A film that cannot be offered is looked at once a day."""
-    from whatifs import clickrules as CK
-    if str(CK.row(fid).get("test_tried") or "")[:10] == iso(now)[:10]: return 0
-    CK.note(fid, now, test_tried=iso(now))
-    try: return 1 if CK._test_card(fid, vid, now) else 0
-    except Exception as x: log(f"long film {fid}: its A/B test card was not sent: {scrub(x)[:120]}", "WARN", fid); return 0
-
 def ab_ready(now=None):
     """Every tick: once a long video with two or more title and thumbnail pairs (Packaging_Tests) is out (its slot passed), ONE optional row tells
     him YouTube's own Test & Compare is ready (Studio on a computer; Shorts are not eligible): the Studio link, each title and its thumbnail in his
     Drive. His tap "I started it" marks the test (`native_test`), so code edits nothing of the video inside it (`may_edit`). Nothing waits for him.
-    JOB K45: a drawn long film of tab Specials gets the same one card (`_films_due`). Returns how many were told."""
+    Returns how many were told."""
     if not S("NATIVE_TEST_REMINDER_ON", bool): return 0
     from whatifs.dash import PUBLIC_LONG                                      # REVIEW1 A3: the one list of a long video's statuses once it is public
     now = now or now_utc(); st = store(); n = 0
@@ -364,11 +340,9 @@ def ab_ready(now=None):
         if str(e.get("status") or "").upper() not in PUBLIC_LONG: continue      # REVIEW1 A3: only a film that is really public (never killed, held, taken down or stuck private)
         if (now - rel).total_seconds() > AB_READY_DAYS * 86400: continue      # K8 (MEND list, review 10): a long video out in the last AB_READY_DAYS only
         due.append((rel, e, rows))
-    due += [(at, {"episode_id": fid, "yt_id": vid}, None) for at, fid, vid in _films_due(now, told)]
     due.sort(key=lambda x: x[0], reverse=True)
     for rel, e, rows in (due if told else due[:AB_FIRST_TICK_MAX]):           # K8: its first tick tells at most AB_FIRST_TICK_MAX, the newest
         ep = e.get("episode_id")
-        if rows is None: n += _film_card(ep, e["yt_id"], now); continue
         pairs = " ".join(f"{r.get('variant')}: {str(r.get('title') or '')[:100]}" + (f" (thumbnail https://drive.google.com/file/d/{str(r.get('thumb_file'))[6:]}/view)"
                          if str(r.get("thumb_file") or "").startswith("drive:") else "") + "." for r in rows)
         NT.send("ab_ready", f"Optional: YouTube's own A/B test is ready for \"{str(e.get('title') or ep)[:80]}\" - {len(rows)} titles and thumbnails. "

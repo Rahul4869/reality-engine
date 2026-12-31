@@ -263,7 +263,7 @@ def cover(now=None):
 GOOGLE_USD = 10                       # his Google AI Pro plan's Google Cloud credit a month
 GOOGLE_INR = 924                      # Google's own rupee figure for that credit, read 26 December 2026
 GOOGLE_UNTIL = "2028-03-13"           # the last day Google gives the monthly credit (from 14 March 2028 on it counts 0)
-GOOGLE_LINES = ("pictures", "start_frames", "stranger", "stranger_ear", "short_hook_score", "film_judge", "drawn_judge", "drawn_turn", "film_music")      # DUET/FIT_JOB_34A.md section 4 (A3): the plan's lines billed wholly by Google
+GOOGLE_LINES = ("pictures", "start_frames", "stranger", "stranger_ear", "short_hook_score", "film_judge", "drawn_judge", "drawn_turn")      # DUET/FIT_JOB_34A.md section 4 (A3): the plan's lines billed wholly by Google
 GOOGLE_CHOICE = "GCREDIT 10"
 GOOGLE_BILLING = ("billing", "exceeded your current quota", "prepay", "prepaid", "payment required", "insufficient")      # (b): Google's words for a billing or quota stop
 
@@ -346,7 +346,7 @@ def google_card(now=None):
     now = now or now_utc()
     if S("GOOGLE_CREDIT_MONTH_INR", float) > 0 or str(S("GOOGLE_CREDIT_CARD_AT") or "").strip(): return ""
     if now.strftime("%Y-%m-%d") < str(S("GOOGLE_CREDIT_CARD_FROM") or "9999"): return ""
-    aid = NT.send("google_credit", f"Google gives {GOOGLE_USD} dollars a month (about Rs {GOOGLE_INR}) of free Google credit for the pipeline's Google calls since 26 December. "
+    aid = NT.send("google_credit", "Google gives 10 dollars a month (about Rs 924) of free Google credit for the pipeline's Google calls since 26 December. "
                   "It is already switched on, and the credit is spent before the prepaid money: the prepaid balance there must stay above 0. "
                   "You claim nothing. Once: tap Google credit added - it counts once Google's bill shows it (you are asked 3 days later).",
                   [("Google credit added", GOOGLE_CHOICE)], tier="week", default="nothing changes: the plan counts no Google credit", dedupe_key="google_credit|10")
@@ -1007,12 +1007,12 @@ def morning(now=None, fuel=False):
     if text:
         NT.send("advice", text, tier="week", dedupe_key=f"advice|{mk}|{1 if first else 2}"); told.append(text)
         set_setting("ADVICE_MONTH" if first else "ADVICE_BREAKOUT_MONTH", mk)
-    from whatifs import governor as G, dash as D, manage as MG, steward as STW
+    from whatifs import governor as G, dash as D, manage as MG
     try: g_left = G.gemini_left_usd(); g_days = MG._pace_days("google", g_left)
     except Exception as e: g_left = g_days = None; log(f"finance: the Gemini line could not read the credit: {scrub(e)[:100]}", "WARN")
     if D.google_word(g_left, g_days) in ("LOW", "EMPTY"):              # MONEY SCREEN C2: the page's own word
         why = f"under ${S('GEMINI_LOW_USD', float):.2f}" if g_left < S("GEMINI_LOW_USD", float) else f"enough for about {g_days:.0f} days"
-        iw = now.isocalendar(); g = f"Gemini: about ${g_left:.2f} of prepaid credit left ({why}). If it runs out: {STW.what_stops('google')} Top it up, then tap I have recharged on your dashboard and {D.FUND_WORDS.format(whose='its')} ({D.google_rupees()})."
+        iw = now.isocalendar(); g = f"Gemini: about ${g_left:.2f} of prepaid credit left ({why}). If it runs out, narration falls back to the Kokoro voices and checks to Claude. Top it up, then tap I have recharged on your dashboard and {D.FUND_WORDS.format(whose='its')} ({D.google_rupees()})."
         NT.send("advice", g, tier="week", dedupe_key=f"gemini_low|{iw[0]}-W{iw[1]:02d}"); told.append(g)
     for e in expiring(now):
         NT.send("credit_expiry", e["text"], tier="week", dedupe_key=e["dedupe_key"]); told.append(e["text"])

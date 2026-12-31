@@ -490,8 +490,7 @@ def _scout(monkeypatch, setting, cats="image-to-video", ranks=None):
 
 def test_g3b_at_the_defaults_the_scout_and_the_model_roles_are_byte_for_byte_the_old_ones(monkeypatch, setting):
     from whatifs import drift as DR
-    assert (core.DEFAULTS["SCOUT_CATEGORIES"][0], core.DEFAULTS["GEM_TIER_ALIASES"][0]) == ("image-to-video", "helium:gem_flash")      # K36 (31 Dec 2026): the alias has a default now
-    setting("GEM_TIER_ALIASES", "")      # the cell emptied: the model roles are picked byte for byte as before
+    assert (core.DEFAULTS["SCOUT_CATEGORIES"][0], core.DEFAULTS["GEM_TIER_ALIASES"][0]) == ("image-to-video", "")
     SC, calls, said = _scout(monkeypatch, setting); cells = {k: core.S(k) for k in ("BAKEOFF_CLIP_MODELS", "BAKEOFF_CLIP_PRICES")}
     res = SC.weekly(WED); rows = core.store().rows("Tool_Scout"); new = (repr(res), repr(rows), list(said), list(calls))
     st = core.store(); st.d["Tool_Scout"] = []; st.save(); setting("SCOUT_LAST", ""); del said[:], calls[:]

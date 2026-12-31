@@ -95,8 +95,8 @@ def test_special_concept_falls_back_safely_and_respects_the_money(setting, monke
     assert SP.run(kind="special", publish=False)["ok"] is False
 
 def test_specials_days_and_off_switch(setting):
-    setting("SPECIALS_ON", "TRUE"); assert SP.due(dt.datetime(2027, 7, 16, 15, 0, tzinfo=dt.timezone.utc)) and not SP.due(dt.datetime(2027, 7, 17, 15, 0, tzinfo=dt.timezone.utc))      # July: no occasion, the regular days
-    setting("SPECIALS_ON", "FALSE"); assert SP.run(kind="special", publish=False)["ok"] is False and not SP.due(dt.datetime(2027, 7, 16, 15, 0, tzinfo=dt.timezone.utc))
+    assert SP.due(dt.datetime(2027, 7, 16, 15, 0, tzinfo=dt.timezone.utc)) and not SP.due(dt.datetime(2027, 7, 17, 15, 0, tzinfo=dt.timezone.utc))      # July: no occasion, the regular days
+    setting("SPECIALS_ON", "FALSE"); assert SP.run(kind="special", publish=False)["ok"] is False
 
 def test_cap_is_5000_with_both_earmarks_out_of_production(setting):
     assert core.DEFAULTS["BUDGET_CEILING_INR"][0] == "6370" and G.cap_inr() == 6370      # his item 379: cap 5200 (was 5000); 5350 by RULING_PR1C RED A; the tools join part B (h6): the seed is the standing need, 6370
@@ -110,7 +110,7 @@ def test_cap_is_5000_with_both_earmarks_out_of_production(setting):
 def test_special_workflow():
     import yaml
     wf = yaml.safe_load(open(".github/workflows/special.yml")); job = wf["jobs"]["special"]
-    assert job["concurrency"]["group"] == "special-${{ inputs.kind == 'compilation' && 'compilation' || inputs.kind == 'set' && 'film' || 'reel' }}" and any('"$SPECIAL_KIND" = "cast_intro"' in str(s.get("run", "")) for s in job["steps"])      # FX-D (CR_MG_D 7): the compilation's own queue; every reel run shares one (a test changed BY DESIGN)
+    assert job["concurrency"]["group"] == "special-${{ inputs.kind == 'compilation' && 'compilation' || inputs.kind == 'set' && 'film' || 'reel' }}" and any("--if-due" in str(s.get("run", "")) for s in job["steps"])      # FX-D (CR_MG_D 7): the compilation's own queue; every reel run shares one (a test changed BY DESIGN)
 
 # ---------------- Character Love Engine (formats, canon, asks, learning)
 def _special_rows(rows):
