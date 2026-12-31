@@ -1083,6 +1083,15 @@ def last_losses():
     return [d["loss"] for _r, d in CI.newest(CI.REC) if d.get("loss")][:2]
 
 
+def sub_ask_of(said):
+    """31 Dec 2026 (C1-1): the one small ask written over a film's last picture (and on the last second of one Short in three), in the story writer's words: 3 to 7 words and at most 44 letters, with the word
+    Subscribe and something of this story; never the stock plea (please, like, share) and nothing unsafe. "" = no such line: nothing is drawn."""
+    from whatifs import wordcheck as WC
+    s = " ".join(said.split()).strip(" \"'") if isinstance(said, str) else ""
+    if not (3 <= len(s.split()) <= 7 and len(s) <= 44 and s.isascii()) or not re.search(r"\bsubscribe\b", s, re.I) or re.search(r"\b(please|pls|likes?|share|smash|hit|bell|comment|follow)\b", s, re.I): return ""
+    return "" if WC.hard({"title": "", "beats": [{"line": s}]}) else s
+
+
 def desc_hook_of(d, title=""):
     """The writer's two sentences as the law holds them, None when the paper carries none: 60 to 150 letters each, one sentence each, the situation and what can be lost; never the title again, never the words of the last scene."""
     raw = d.get("desc_hook")
@@ -1707,6 +1716,9 @@ def kind_step(text):
     return text
 
 
+SUB_ASK = "sub_ask, at the end of the spine JSON: at most 7 words with Subscribe, about this story's own thing or person, to be written small over the last picture; never please, like or share."      # 31 Dec 2026 (C1-1): beside the spine, as desc_hook is
+
+
 def desc_ask(film=None):
     return re.sub(r"; the uses begin by .*?three scenes in a row without one", "", DESC_ASK) if TK.own_plot(film) else DESC_ASK
 
@@ -1798,7 +1810,7 @@ def spine_step(idea, purse, ask, book, lost=(), k=1, others=()):
     except Exception: card = ""
     heroes = [] if given else _hero_history(getattr(purse, "ep", ""))
     hero_prompt = HERO_SHAPE if given else _hero_ask(heroes)      # a told story's hero is written down too: the next films must differ from him
-    base_prompt = _prompt(f"THE IDEA\ntitle: {idea['title']}\nwish: {idea['wish']}{more}", promised, learned(idea.get("trial_lessons")), desc_ask(film) if painted_told() else DESC_ASK, hero_prompt)
+    base_prompt = _prompt(f"THE IDEA\ntitle: {idea['title']}\nwish: {idea['wish']}{more}", promised, learned(idea.get("trial_lessons")), desc_ask(film) if painted_told() else DESC_ASK, SUB_ASK, hero_prompt)
     system = _plot_system(step, power=said, card=card, film=film)
     def read(d):
         has_hk = isinstance(d, dict) and "hero_kind" in d
@@ -1924,6 +1936,7 @@ def mend_step(spine, notes, purse, ask, book, last="", key="mend", title=""):
     out = book.get(key, purse, lambda: ask_read(purse, ask, "mend", _plot_system(PLOT_MEND if painted_told() else MEND, power=_power_film(spine), film=film), _prompt("THE SPINE\n" + json.dumps(spine), "WHAT THE STRANGERS NAMED\n" + "\n".join(notes), desc_ask(film) if painted_told() else DESC_ASK), read))
     if isinstance(out, dict) and "hero_kind" not in out and spine.get("hero_kind"): out["hero_kind"] = spine["hero_kind"]
     if isinstance(out, dict) and not DIR.moment(out) and DIR.moment(spine): out["send_on"] = spine["send_on"]      # V1: a mend that forgets the moment does not lose it
+    if isinstance(out, dict) and not sub_ask_of(out.get("sub_ask")) and sub_ask_of(spine.get("sub_ask")): out["sub_ask"] = spine["sub_ask"]
     return out
 
 
@@ -2526,7 +2539,11 @@ def learned(trial_ids=None, titles=False):
     n = max(0, 12 - len(top) - min(4, len(held)))      # four places stay for what is proven: our newest figures never push it out, nor the other way round
     items = (top + got[:n] + held + list(yard) + got[n:])[:12]      # ... and what holds stands before the yardstick's two lines
     text = "\n".join(str(x) for x in items)
-    return "WHAT OUR FILMS HAVE TAUGHT\n" + text if text.strip() else ""
+    text = "WHAT OUR FILMS HAVE TAUGHT\n" + text if text.strip() else ""
+    if not titles:      # 31 Dec 2026 (C1-4): beside our own lessons and after them, never in their places
+        from whatifs import craft as CR
+        if seen := CR.hints(): text = "\n\n".join(x for x in (text, "HINTS FROM HITS OF OTHERS (try one where this story is the stronger for it; never a rule, never a copy):\n" + "\n".join("- " + h for h in seen)) if x)
+    return text
 
 
 def moments_at(paper, clock):

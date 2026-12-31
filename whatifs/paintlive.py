@@ -882,11 +882,12 @@ def draw(P, layers, n, _fine=False, _out=None):
     if P.get("cuts"):
         i = sum(c["t0"] <= t + 1e-6 for c in P["cuts"]) - 1; Q = dict(view(P, i))
         for k in ("held", "tremble"): Q.pop(k, None)
+        if Q.get("letters"): Q["letters"] = [x for x in Q["letters"] if not x.get("ask")]      # the small ask is written once, over the finished picture
         Q["layers"] = []; q = Q.get("look"); zl = _look_z(Q)
         out = (int(round(P["w"] * zl)), int(round(P["h"] * zl))) if q else (P["w"], P["h"])
         im = draw(Q, layers[i], round(t * P["fps"]), _fine=True, _out=out)
         im = closer(im, keyed(q, t) if isinstance(q[0], list) else q, P["w"], P["h"]) if q else im
-        return letters(_bridged(im, P, n) if not _fine else im, P.get("letters"))
+        return letters(_bridged(im, P, n) if not _fine else im, [x for x in P.get("letters") or [] if x.get("t0", 0) <= t - P.get("span", [0])[0] <= x.get("t1", 1e9)])
     w, h = P["w"], P["h"]; T = P.get("span", [0, P["secs"]]); u = (t - T[0]) / max(1e-6, T[1] - T[0]); C = P.get("cam", {}); keyed_cam = _cam_keys(C) is not None; e = 1 - (1 - u) ** 2 if C.get("ease") == "out" else float(smooth(u)) if C.get("ease") == "io" else u; z = C.get("push", [1.03, 1.12]); z = z[0] + (z[1] - z[0]) * e; sl = np.array(C.get("slide", [0, 0]), float) * e; at = C.get("at", [.5, .5])
     if keyed_cam:
         if not _fine: zf = cam_zf(C); w, h = int(round(w * zf)), int(round(h * zf)); out_w, out_h = P["w"], P["h"]
