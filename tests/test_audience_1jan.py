@@ -77,3 +77,31 @@ def test_a_film_without_a_deal_keeps_the_old_question():
 def test_the_listeners_score_stands_on_the_finished_paper(tmp_path, setting):
     got, _steps, book = DAYS.written(DAYS.IDEAS[0], tmp_path, setting); n = got["paper"].get("listener"); assert n == TL.listened(book) and (n is None or type(n) is int and 0 <= n <= 10)
     assert "listener" in got["paper"]
+
+
+# ------------------------------------------------------------------ what only the voice reads: "huge" and "ear" (comicfilm._story)
+def _people(more, i=1):
+    from tests.test_comicwrite import spine
+    d = spine(); d["people"][i].update(more); return d
+
+
+@pytest.mark.parametrize("read", [CW.read_spine, CW.read_plot])
+def test_a_sea_god_is_huge_and_an_ordinary_person_never_is(read, setting):
+    [setting(k, "TRUE") for k in ("PAINTED_ON", "TELLING_ON")]
+    assert read(_people({"name": "The god of the sea", "huge": True}))["people"][1]["huge"] is True
+    for no in (False, "", "no", None, 0): assert "huge" not in read(_people({"huge": no}))["people"][1], no
+    assert '"huge": true for a being far larger than a human' in CW.SPINE and "only where needed, else left out" in CW.SPINE and "huge" not in CW.SPINE_KEYS
+
+
+@pytest.mark.parametrize("read", [CW.read_spine, CW.read_plot])
+def test_a_hard_name_is_spelt_for_the_ear_and_mia_never_is(read, setting):
+    [setting(k, "TRUE") for k in ("PAINTED_ON", "TELLING_ON")]
+    got = read(_people({"name": "Oruzai", "ear": "Oh-ROO-zye"}))["people"][1]; assert got["ear"] == "Oh-ROO-zye" and got["name"] == "Oruzai"
+    for no in ("Mia", "MIA", "Mi-a", "", None, 5, "say it softly: Mee-a!"): assert "ear" not in read(_people({"name": "Mia", "ear": no}))["people"][1], no
+    assert '"ear": "the name as it is said aloud, where an English voice would say it wrong' in CW.SPINE
+
+
+def test_a_plot_without_them_is_read_as_before(setting):
+    [setting(k, "TRUE") for k in ("PAINTED_ON", "TELLING_ON")]
+    from tests.test_comicwrite import spine
+    assert not {"huge", "ear"} & {k for p in CW.read_spine(spine())["people"] for k in p} and CW.read_plot(spine())["people"] == CW.read_spine(spine())["people"]

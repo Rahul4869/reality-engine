@@ -25,6 +25,7 @@ OLD_STANDARDS = {
     "HOUR_FILMS": ("7",),      # 1 Jan 2027: five painted films make a night film
     "IG_TRIAL_REELS_ON": ("TRUE",),
     "JURY_COMMENT_ON": ("TRUE",),
+    "LINECUT_ON": ("FALSE",),      # 1 Jan 2027: our own code cuts a told story into its lines
     "MAKER_LINE_ON": ("TRUE",),
     "PAINTED_ON": ("FALSE",),      # K51 (31 Dec 2026): a painted film is what the channel makes
     "MODEL_AUTO_UPGRADE_ON": ("TRUE",),

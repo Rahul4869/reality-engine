@@ -145,8 +145,8 @@ def test_the_plan_counts_one_call_and_not_three(setting):
     setting("LINECUT_ON", "TRUE"); setting("TELLING_ON", "FALSE"); assert CW.usual("words") == pytest.approx(CW.STEP_INR["words"]), "a film that is not told is written act by act as before"
 
 
-def test_the_switch_ships_off_and_nothing_puts_it_on_by_itself(tmp_path, monkeypatch):
+def test_the_switch_is_on_and_the_weekly_check_asks_after_it(tmp_path, monkeypatch):
     from whatifs import decided as DEC
-    assert core.DEFAULTS["LINECUT_ON"][0] == "FALSE" and "LINECUT_ON" not in {e["id"] for e in DEC.load()}, "the weekly check sets a listed switch back to TRUE: its row comes with the desk's yes, after a real film"
+    assert core.DEFAULTS["LINECUT_ON"][0] == "TRUE" and "LINECUT_ON" in {e["id"] for e in DEC.load()}
     seen = []; monkeypatch.setattr(DEC, "mark", lambda i, film="", value=True, now=None: seen.append((i, film)))
     TL.paper(TOLD, SPINE, purse(), Ask(), CW.Book("LC7", str(tmp_path / "LC7"))); assert ("LINECUT_ON", "LC1") in seen

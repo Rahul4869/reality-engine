@@ -1211,10 +1211,20 @@ def _hero_history(ep=""):
     return out[-4:]
 
 
+def _said_aloud(people):
+    """1 Jan 2027: two things only the voice reads (comicfilm._story): "huge" (a being far larger than a human speaks deeper) and "ear" (a name as it is said aloud; the captions keep the name). Both are extras: what is not needed or not readable is left out, never refused."""
+    letters = lambda x: re.sub(r"[^a-z]", "", str(x or "").casefold())
+    for p in people if isinstance(people, list) else []:
+        if not isinstance(p, dict): continue
+        if p.get("huge") is not True: p.pop("huge", None)
+        if "ear" in p and (not isinstance(p["ear"], str) or not re.fullmatch(r"[A-Za-z][A-Za-z' -]{1,39}", p["ear"].strip()) or letters(p["ear"]) == letters(p.get("name"))): p.pop("ear")
+
+
 def read_spine(d, strict=False, last="", title="", power=None, counted=True):
     """The spine as code holds it: every field there, 9 to 20 scenes of 15 to 50 s joined by BUT or SO, each changing who has what, from the third on two things of the hero's in each other's way,
     every planted thing paid, 3 to 4 people with a want, a habit, a voice of storysound.CAST and the scene it moves us in, the first picture again, the choice, 2 to 3 ways out shut by 50 s,
     3 carries, 6 to 12 uses of the power (uses_faults). A field of Job 82 that is there must be right; one that is missing is a soft fault (soft_faults), refused only when strict (a paper the spine step or the mend just wrote)."""
+    _said_aloud(d.get("people"))
     miss = [k for k in SPINE_KEYS if k not in d]
     if miss: raise ValueError(f"the spine lacks {', '.join(miss)}")
     if strict and (F := soft_faults(d)):
@@ -1240,7 +1250,7 @@ def read_plot(d, last="", title="", power=None):
     for i, s in enumerate(sc): _text(s.get("what"), f"scene {i + 1} (what happens)")
     pp = [p for p in d.get("people") or [] if isinstance(p, dict) and str(p.get("name") or "").strip()] if isinstance(d.get("people"), list) else []
     if len(pp) < STORY_LEAST[1]: raise ValueError(f"{len(pp)} people with a name: name the hero first, then who is loved and who is against him")
-    d["scenes"], d["people"] = sc, pp
+    d["scenes"], d["people"] = sc, pp; _said_aloud(pp)
     for k in ("want", "secret", "bill", "first", "last"): d[k] = str(d.get(k) or "")
     if "gives_up" in d and not isinstance(d["gives_up"], dict): d["gives_up"] = {"what": " ".join(str(d["gives_up"] or "").split())}      # RULES 51: the loss as a plain sentence is the loss
     if not isinstance(d.get("planted"), list): d["planted"] = []
@@ -1614,7 +1624,8 @@ SPINE = """STEP: THE SPINE. Find in the idea below the ONE great moment nobody f
  "gives_up": {"what": "what he loses for good, at most 12 words, with its number", "kind": "%(losses)s", "scene": its scene, "gets": "the person he gets instead"},
  "choice": {"could": "what would give him everything", "instead": "what he does", "own": "why the loss is his own"},
  "ways_out": [{"way": "how a viewer gets round the rule", "shut": "the picture that shuts it", "at": its second, at most 50}],
- "people": [{"name": "the hero first", "want": "what he wants", "habit": "one funny habit", "voice": "%(voices)s", "sex": "he or she", "i": true if the I, "moves": scene where it comes back and moves us}],
+ "people": [{"name": "the hero first", "want": "what he wants", "habit": "one funny habit", "voice": "%(voices)s", "sex": "he or she", "i": true if the I, "moves": scene where it comes back and moves us,
+  only where needed, else left out: "huge": true for a being far larger than a human, "ear": "the name as it is said aloud, where an English voice would say it wrong (Oh-ROO-zye)"}],
  "carries": [{"bit": "what bit the hero in the first half", "bit_scene": its scene, "scene": one in the last quarter where it carries him}],
  "uses": [{"wish": "at most 12 words", "does": "what he does", "result": "SEEN at once", "scene": its scene, "place": "one word", "seen_by": "one|few|crowd|city"}],
  "send_on": {"line": "THE SEND-ON MOMENT: its one line, as said, at most 16 words", "who": "who does what then", "why": "why one sends it on", "answers": "what a friend types that this line answers, at most 12 words"},
