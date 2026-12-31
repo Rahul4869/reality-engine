@@ -227,3 +227,9 @@ def test_no_part_of_the_music_begins_after_the_piece_ends():
         assert s(a) < 300 and s(b) <= 300, (a, b)
     assert "At about" not in order and "one great moment" not in order
     small("music", order)
+
+
+def test_a_deed_says_who_stays_as_he_is():
+    from whatifs import flowplan as FP
+    text = open(FP.__file__, encoding="utf-8").read()
+    assert text.count("takes it in his own way, others keep standing") == 1
