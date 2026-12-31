@@ -357,7 +357,7 @@ def _most(read, k):
 
 def _ours(now):
     from whatifs import lifetime as LIFE
-    mine = films(); life = {str(r.get("video_key")): r for r in safe_rows(LIFE.TAB)}; out = []
+    mine = {k: r for k, r in films().items() if _mine(r.get("format"))}; life = {str(r.get("video_key")): r for r in safe_rows(LIFE.TAB)}; out = []      # a film joined of others teaches no story: its numbers are of films already read
     went = sorted(((str(pub), str(key)) for key, _y, pub, _kind in LIFE._public() if str(key) in mine and LIFE.judged(0, pub, "long") != "old"), reverse=True)
     worked = S("LEARN_WORKED_ON", bool)
     top = {k: _most([(key, curve_of(mine[key])) for _pub, key in went[:FILMS_N]], k) if worked else "" for k in ("shares", "subs")}      # among our own last films alone
