@@ -11,6 +11,7 @@ from whatifs.core import S, log, scrub
 
 MARK = "\nREFUSED\n"
 MOST = 48                    # so many refused scenes are written anew, what may not stand first
+EASY = 0.75                  # the slowest a neighbour's clip may play before its scene is asked for once more; it is let pass down to paintalive.SLOWEST
 WHOLE, NEAR, ACROSS = [1.0, 1.07], [1.42, 1.52], [1.26, 1.14]      # the three looks at a held painting: all of it, near to the one it is about, back over the other side
 
 SYSTEM = "You are the animation director of a hand-drawn film. A machine that makes a painting move has failed at some scenes, and you give each of them another deed it can do well. Answer with JSON only."
@@ -125,21 +126,20 @@ def _have(known): return {c["pic"]: c for g in ("pics", "views") for c in (known
 
 
 def verdict(painted, known, lines=(), wd=""):
-    """("" or why this film does not go out, {the views that are held: where to look and whether it rains}). It goes out when its share of scenes has clips of its own, everything in its first minute and every
-    great deed moves (its climax by its own clip, the others by their neighbour's at least), and no scene shows other people than its own."""
-    from whatifs import flowplan as FP, paintalive as PA
-    P = copy.deepcopy(painted.get("plans") or []); shots = painted.get("shots") or []; fields = {str(f["pic"]): f for f in (painted.get("fields") or {}).values() if isinstance(f, dict) and f.get("pic")}
+    """{"why": "" or why this film does not go out, "lack": the scenes of its first minute and its great deeds without a clip of their own, "held": {the views that are held: where to look, and whether it
+    rains}}. It goes out when its share of scenes has clips of its own, everything in its first minute and every great deed moves (its climax by its own clip, the others by their neighbour's at least), and no
+    scene shows other people than its own."""
+    from whatifs import paintalive as PA
+    P = copy.deepcopy(painted.get("plans") or []); fields = {str(f["pic"]): f for f in (painted.get("fields") or {}).values() if isinstance(f, dict) and f.get("pic")}
     for _i, _j, x in PA.views(P): x.pop("flow_was", None)
-    PA.lay(P, known); PA.cover(P, known); have = _have(known); s = PA.share(painted.get("plans"), known); t = 0.0; early, great, wrong, held = 0, 0, 0, {}
-    for i, _j, x in PA.views(P):
-        secs = float(x.get("secs") or 0); start, t = t, t + secs
-        if secs < PA.VIEW_LEAST_S or x.get("grave"): continue
-        shot = shots[i] if i < len(shots) and isinstance(shots[i], dict) else {}; L = [lines[n - 1] for n in shot.get("lines") or [] if isinstance(n, int) and 0 < n <= len(lines) and isinstance(lines[n - 1], dict)]
-        gap = _gap(x, have)[1]; name = PA.name_of(x)
-        if any(l.get("climax") for l in L) and not PA.moving(x): great += 1
+    PA.lay(P, known); PA.cover(P, known); have = _have(known); s = PA.share(painted.get("plans"), known); early, great, wrong, held, lack = 0, 0, 0, {}, []
+    for x, marks, early_ in _weighed(painted, P, lines):
+        gap, name, own = _gap(x, have)[1], PA.name_of(x), PA.moving(x)
+        if (early_ or marks) and not own: lack.append(name)
+        if "climax" in marks and not own: great += 1
         elif not gap: continue
-        elif start < PA.OPEN_S: early += 1
-        elif any(l.get(k) for l in L for k in ("climax", "strike", "moment")): great += 1
+        elif early_: early += 1
+        elif marks: great += 1
         elif name in (known.get("wrong") or {}): wrong += 1
         else:
             f = fields.get(str(((x.get("was") or x.get("layers") or [{}])[0] or {}).get("pic"))) or {}; a = f.get("face") or [.5, .42]; b = f.get("face2") or a
@@ -147,7 +147,34 @@ def verdict(painted, known, lines=(), wd=""):
     n = lambda k, one, many: f"{k} {one if k == 1 else many}"
     why = f"only {s:.0%} of its scenes move" if s < PA.MOVING_LEAST else n(early, "scene of its first minute does not move", "scenes of its first minute do not move") if early else \
           n(great, "of its great deeds does not move", "of its great deeds do not move") if great else n(wrong, "painting shows other people than its scene", "paintings show other people than their scenes") if wrong else ""
-    return why, held
+    return {"why": why, "lack": lack, "held": held}
+
+
+GREAT = ("climax", "strike", "moment")      # what a line carries where the story is at its height
+def _weighed(painted, plans, lines):
+    """Every view that can be seen moving: (the view, which great marks its lines carry, does it stand in the first minute)."""
+    from whatifs import paintalive as PA
+    shots = painted.get("shots") or []; t = 0.0
+    for i, _j, x in PA.views(plans):
+        secs = float(x.get("secs") or 0); start, t = t, t + secs
+        if secs < PA.VIEW_LEAST_S or x.get("grave"): continue
+        shot = shots[i] if i < len(shots) and isinstance(shots[i], dict) else {}; L = [lines[n - 1] for n in shot.get("lines") or [] if isinstance(n, int) and 0 < n <= len(lines) and isinstance(lines[n - 1], dict)]
+        yield x, {k for k in GREAT for l in L if l.get(k)}, start < PA.OPEN_S
+
+
+def small(painted, known, lines=()):
+    """What the one small order asks for once every scene has had its two tries (paintalive.order, p["alive_small"]): the scenes of the first minute and the great deeds without a clip of their own, then those no
+    neighbour can tell at a speed that is still easy to watch (EASY); of a film that is short of its share every scene without a clip. Not a painting that shows other people than its scene. Names, in that order."""
+    from whatifs import paintalive as PA
+    P = copy.deepcopy(painted.get("plans") or [])
+    for _i, _j, x in PA.views(P): x.pop("flow_was", None)
+    PA.lay(P, known); short = PA.share(painted.get("plans"), known) < PA.MOVING_LEAST; PA.cover(P, known, EASY); have = _have(known); first, then = [], []
+    for x, marks, early in _weighed(painted, P, lines):
+        name = PA.name_of(x)
+        if PA.moving(x) or name in (known.get("wrong") or {}): continue
+        if early or marks: first.append(name)
+        elif short or _gap(x, have)[1]: then.append(name)
+    return list(dict.fromkeys(first + then))
 
 
 def _rains(wd, name):
@@ -182,7 +209,46 @@ def hold(plans, known):
 
 
 class Way:
-    """The way out of one film at one visit, as paintalive._enough asks it: written anew, and the verdict."""
-    def __init__(self, p, script, wd, ask=None): self.p, self.script, self.wd, self.ask = p, script, wd, ask
+    """The way out of one film at one visit (paintalive._enough). Each of its steps is gone once: every scene twice (the first visit), the one small order (small), what is still missing as a nearer picture, its
+    deed written anew and asked for two visits more, and the verdict: it goes out, or it is given up with its reason (comicfilm.Unmoved)."""
+    def __init__(self, p, script, wd, ask=None):
+        self.p, self.script, self.wd, self.ask = p, script, wd, ask
+        from whatifs import decided as DEC
+        try: DEC.mark("way_out", p.get("id"))
+        except Exception as e: log(f"the trace of the way out was not kept ({type(e).__name__})", "WARN", p.get("id"))
     def anew(self, known): return anew(self.p, self.script, self.wd, known, self.ask)
     def verdict(self, known): return verdict(self.script["painted"], known, self.script.get("lines") or [], self.wd)
+    def open(self, known, mark="v"):
+        """Can one of the scenes the film still needs be asked for in a way it was not asked before?"""
+        from whatifs import paintalive as PA
+        return PA._left(self.script["painted"], known, mark, small(self.script["painted"], known, self.script.get("lines") or []))
+
+    def go(self, known, v):
+        from whatifs import comicfilm as CF, paintalive as PA
+        known["cut"] = True; known.pop("held", None)
+        if v["held"]: known["held"] = v["held"]
+        self.p.pop("alive_held", None); CF._keep(self.p); s = PA.share(self.script["painted"]["plans"], known)
+        log(f"comic film {self.p['id']}: {s:.0%} of its views have a clip; the rest is told by the moving view beside it" + (f", and {len(v['held'])} are held, the camera moving over their paintings" if v["held"] else ""), "INFO", self.p["id"])
+
+    def decide(self, known, asks, real, brake, spent, shut, late, wait, again, more):
+        """asks = its visits so far in which clips came home and were judged, real = this was one; brake, spent = nothing more can be ordered of the month's machine; late = this job has no hour left for another
+        ask. wait, again, more = paintalive's own: rest until the next visit, the same with its count, the ask for nearer pictures."""
+        from whatifs import comicfilm as CF, paintalive as PA
+        p, v = self.p, self.verdict(known); done = lambda v: not v["why"] and not v["lack"] and len(v["held"]) <= PA.UNTOLD_MOST
+        p.pop("alive_held", None); p["alive_small"] = bool(asks)      # from its second judged visit on only what it still needs is asked for
+        if done(v) and (not real or asks > 1 or not self.open(known)): return self.go(known, v)      # after two tries the small order still mends what a neighbour could tell only slowly
+        if brake or spent:
+            if brake and self.anew(known): wait(f"the brake: {brake}; its refused scenes are told anew")
+        else:
+            most = int(p.get("alive_until") or PA.DAYS_MOST)
+            if self.open(known) and (not asks or (asks < most if v["why"] else asks < min(most, 2) and p["alive_days"] <= PA.DAYS_MOST)): again()      # nothing judged yet is no ask: a silent or shut machine is waited for, but not by a film that could go out
+            if known.get("wrong") and not p.get("wrong_moved") and v["why"]:      # nobody paints them anew once the movement has begun: they are moved after all, by what is really seen in them
+                p["wrong_moved"] = True; n = len(known.pop("wrong")); log(f"comic film {p['id']}: {n} paintings with other people than their scenes are moved as what is seen in them: no neighbour can tell them", "WARN", p["id"]); again()
+            if not shut and not p.get("other_asked") and self.open(known, "o"):
+                if late: again()
+                p["other_asked"] = True; CF._keep(p); got = more(known) or {}
+                if got.pop("judged", 0) and not real: asks = p["alive_asks"] = asks + 1; p["alive_silent"] = 0
+                known.update(got); v = self.verdict(known)
+            if not done(v) and self.anew(known): p["alive_until"] = asks + 2; wait((v["why"] or f"{len(v['lack']) or len(v['held'])} of its scenes have no clip of their own") + ": its refused scenes are told anew")
+        if not v["why"]: return self.go(known, v)      # every way was gone: a neighbour's clip in the first minute, or a scene more that is held, loses no film
+        p.pop("alive_asked", None); CF._keep(p); raise CF.Unmoved(v["why"])
