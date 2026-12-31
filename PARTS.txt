@@ -13,6 +13,8 @@ Hand over K39e with these by about 08:50, even with named reds.
  desk/k41b-31dec  K41b (5a378009, on k41): all story laws reach the teller, four other openings
  desk/k44b-31dec  K44b (2ffe048f, on k44): refused scene asked another way, who acts
  desk/k43b-31dec  K43b (d0c640b6, on k43): short rare breath, no standing ends; K43c follows 08:55
+ desk/k40b-31dec  K40b (0953343e, on dafb1587, holds K40): dares, titles, best against worst
+ desk/k47-31dec  K47 (on 51467f61): the making-of film
 COMING, each WHOLE and on the newest join, each replaces its first form: K40b 08:25, K41b 08:20, K42b 08:20, K43b 08:20, K44b 08:20, K45b 08:30, K47 08:25, K46b 08:50, K38d 08:55, K42c 09:00 (the director's order by one hand: its orders win over every other part's).
 LATE SEAT 09:45: K34c (the six weak kinds, colours of each kind).
 LAST CALL 09:20: what is on a branch then is in the final join. FINAL JOIN K39f by 10:00 UTC with the walk of the first film's road (tests/test_whole_road_31dec.py), the rehearsal and the five walks green.
