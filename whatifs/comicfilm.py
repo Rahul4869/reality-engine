@@ -1593,6 +1593,10 @@ def bed(script, clock, total, fid, path, rate):
         for a, b in holds:      # the sound holds with the picture: a breath's depth, the room's own sound less (stagesound.hush)
             i, j = max(0, int((a - 0.1) * SS._SR)), min(n, int((b + SO.BACK_S) * SS._SR) + 1); down = np.interp(np.arange(i, j) / SS._SR, [a - 0.1, a, b, b + SO.BACK_S], [0.0, 1.0, 1.0, 0.0])
             y[i:j] *= 10 ** (-SO.BREATH_DB * down / 20); room_wave[i:j] *= 10 ** (-(SO.BREATH_DB - SO.ROOM_UP_DB) * down[:len(room_wave[i:j])] / 20)
+        if SO.grow_on():      # Job 93: the great moment is heard coming: it grows, narrows and stops dead where its silence begins; never under a word; nothing bought
+            for h, m in SO.grows(script, clock, total, fid):
+                z = np.zeros(n); SO.build(z, h, m); y = y + SO.clear_of_words(z, clock, SS._SR); g = m["build"][0]
+                laid.append([round(h + g["from"], 2), SO.RISER]); plan.append({"t": round(h + g["from"], 3), "name": SO.RISER, "whence": "build", "gain": SO.BUILD_PEAK * g["gain"]})
         y = y + room_wave
         if SC.on(script, total) and (deep := SC._deep_of(script, clock, total)):      # K19: the silence before the greatest deed holds against every other painted sound too (the rooms stay, as on the stage)
             end = strike[0] if strike else deep[0]; a = end - (deep[0] - deep[1])
