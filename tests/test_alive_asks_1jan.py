@@ -177,13 +177,6 @@ def test_what_waits_for_a_mend_is_laid_aside_after_a_day_and_never_locked(monkey
     assert CF._waited_out({"id": "F"}, "the brake: x", T0 + 24 * H) is None and CF._waited_out(p, "Drive 503", T0 + 24 * H) is None and len(done) == 1      # only for the reason it was held for
 
 
-def test_wrong_paintings_alone_lock_no_film(flowing, quiet, monkeypatch):      # noqa: F811
-    from whatifs import paintfilm as PF
-    monkeypatch.setattr(PF, "fetch_fields", lambda *a, **k: None); drive(monkeypatch); p, s, wd = flowing([shot(n) for n in range(1, 11)])
-    desk = Desk(wd, lambda rows: [row(r["n"], (dict(who="Nora", looks="tall woman with black hair, in a red coat", at="on the left", near=True),), missing=["Tim"]) if r["n"] in (3, 6, 9) else row(r["n"]) for r in rows])
-    at, said = visits(monkeypatch, p, s, wd, desk.take, desk.ask, 3, ends=False); assert at == [0, 2, 4] and "nothing more can be asked for them (3 paintings show other people than their scenes)" in said[0] and not p.get("still") and len(desk.jobs) == 7 and p["alive_held"]["since"] == core.iso(T0)
-
-
 # ------------------------------------------------------------------ the pretend walk
 def test_a_whole_painted_film_whose_first_clips_are_refused_is_a_finished_file_the_same_day(tmp_path, monkeypatch, setting):
     """From its voice to its joined file by the pipeline's own visits (comicfilm._film_due, _film): the director, the painter, the eyes and the machine are pretended, every painting, clip, plan and drawn second is real.

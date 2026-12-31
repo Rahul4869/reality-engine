@@ -84,9 +84,10 @@ def test_a_painting_with_the_wrong_people_is_named_and_neither_moved_nor_bought(
     assert len(desk.jobs) == 6 == len(known["views"]) and sorted(known["wrong"].values()) == ["somebody who is not in the story stands in it: thin man with a black beard, in a white shirt", "the small boy in the green jumper is missing"]
     assert "the painting of scene 1 of LOOKT is wrong and is not moved" in out and "the painting of scene 5 of LOOKT" in out and known["why"] == "2 paintings show other people than their scenes"
     names = {PA.name_of(x) for k, x in enumerate(script["painted"]["plans"]) if k in (0, 4)}; assert set(known["wrong"]) == names
-    # no ask of the machine mends a painting: the film waits with that reason and is not locked for it
-    with pytest.raises(CF.Waits, match="2 paintings show other people than their scenes.*it waits for a mend"): PA._enough(p, script["painted"], known, script["lines"], lambda k: {})
-    assert not CF.stays_private(p) and p["alive_held"]
+    # nobody paints them anew any more: where no neighbour tells them they are moved after all, at the next visit, by what is seen in them
+    kept = json.loads(json.dumps(known))
+    with pytest.raises(CF.Waits, match="at the next visit"): PA._enough(p, script["painted"], known, script["lines"], lambda k: {})
+    assert not CF.stays_private(p) and p["wrong_moved"] and "alive_held" not in p; known = kept
     at_first = PA.name_of(script["painted"]["plans"][0]); one = {**known, "wrong": {k: w for k, w in known["wrong"].items() if k != at_first}, "views": {**known["views"], at_first: dict(next(iter(known["views"].values())))}}
     q = {"id": "LOOKT"}; PA._enough(q, script["painted"], one, script["lines"], lambda k: {}); assert one["cut"] and "after" not in q and not q.get("still")      # one of eight: its two neighbours tell it, the film goes on
     assert PA._other_view(p, script, wd, desk.take, desk.ask, known) == {} and len(desk.jobs) == 6
@@ -170,9 +171,9 @@ def test_one_acts_the_others_stand_and_a_crowd_is_far():
     assert LF.parse({"rows": [row(1, (dict(NORA, looks="Nora in a coat"),))]}, [{"key": "a"}], PEOPLE) == {}      # an answer that cannot be told without a name is none
 
 
-def test_a_short_with_too_few_right_paintings_is_not_paid_for(flowing):
+def test_a_short_moves_its_paintings_by_what_is_seen_in_them(flowing):
     p, script, wd = flowing(); desk = Desk(wd, lambda rows: [row(r["n"], (NORA,), missing=["Tim"]) if r["n"] < 3 else row(r["n"]) for r in rows]); known = PA.order(p, script, wd, desk.take, desk.ask, room=9.0, up=True, film=("LONGT", 0, lambda inr: True))
-    assert not desk.jobs and known["why"] == "not enough of the Short could move: nothing is bought for it" and len(desk.asked) == 1
+    assert len(desk.jobs) == 8 == len(known["views"]) and len(desk.asked) == 1 and ["small boy" in j["words"] for j in desk.jobs].count(False) == 2      # one wrong of six cost a whole Short (1 Jan 2027)
     desk = Desk(wd); PA.order(p, script, wd, desk.take, desk.ask, room=9.0, up=True); assert not desk.asked and len(desk.jobs) == 8      # no film's stop to ask: nobody looks, and it moves as before
 
 
