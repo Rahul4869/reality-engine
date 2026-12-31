@@ -1,0 +1,37 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        cmd:
+          - "echo OLD28; python -m pytest tests/test_papermend_1jan.py -q --tb=short -k \"not (all_that_hangs or bad_word or by_hand or too_late_and)\" 2>&1 | tail -40;echo ALL44; python -m pytest tests/test_papermend_1jan.py -q --tb=short 2>&1 | tail -40;cp whatifs/papermend.py /tmp/c.py; sed -i 's/^def _words_row(asked): return .*/def _words_row(asked): return False/' whatifs/papermend.py; echo RED; python -m pytest tests/test_papermend_1jan.py -q --tb=no 2>&1 | tail -25; cp /tmp/c.py whatifs/papermend.py;echo TOUCHED; python -m pytest tests/test_standards_29dec.py tests/test_v12_drift.py tests/test_v111_enforce.py tests/test_docs_current.py tests/test_k27_reach.py tests/test_madegood_30dec.py -q --tb=short -n 4 2>&1 | tail -60; echo PLAN; python tools/plan_guard.py 2>&1 | tail -5"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/ffmpeg
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"
+      - env:
+          CMD: ${{ matrix.cmd }}
+          LIVESIM_SHORT: "1"
+          FILMSIZE: "1"
+        run: |
+          rm .github/workflows/try.yml; mkdir -p out
+          bash -c "$CMD" 2>&1 | tee out/log.txt; exit ${PIPESTATUS[0]}
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: part-${{ strategy.job-index }}
+          path: out
+          retention-days: 2
