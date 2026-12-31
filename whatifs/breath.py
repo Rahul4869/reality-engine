@@ -14,6 +14,7 @@ FEELINGS = (("awe", "awed"), ("dread", "with dread"), ("wonder", "wondering"), (
 LETTERS = 500
 PAUSE_OVER_S, PAUSE_S, STOP_MOST_S, QUIET_DB = 0.25, 0.2, 0.9, 40.0
 BETWEEN_S = 0.24      # between two takes, whose edges are trimmed to 0.03 s: 0.3 s are heard
+ROOMY, ROOMY_PAUSE_S, ROOMY_STOP_S, ROOMY_STOPS = ("LOVE", "UNCANNY", "MYSTERY"), 0.45, 1.4, 2      # 1 Jan 2027: a love, an uncanny and a mysterious story live in what is not said: their pauses may be so long, and so many stops of a passage may stand so long
 STOPS = ("...", "\u2026", "--", "\u2014", " -")
 
 def on(): return S("VOICE_BREATH_ON", bool)
@@ -127,9 +128,10 @@ def of_story(st):
             out.append({"who": l["who"], "say": l["say"], "goes_on": l.get("goes_on"), "before": bool(jump or spare or l.get("fresh")), "after": bool(spare or l.get("cut"))}); i += 1
     return out
 
-def tighten(x, sr, words, cuts):
+def tighten(x, sr, words, cuts, kind=""):
     """One passage's wave with its long pauses made short: (wave, [(word, start, end)], the cuts between its lines). Only silence is taken out, from its middle; breaths are sound and stay. One longer pause
-    stays where the telling marks a stop (STOPS after a word), STOP_MOST_S at most."""
+    stays where the telling marks a stop (STOPS after a word), STOP_MOST_S at most. kind = the story's kind: one of ROOMY keeps more."""
+    roomy = kind in ROOMY; over, most, stop_s = (ROOMY_PAUSE_S, ROOMY_PAUSE_S, ROOMY_STOP_S) if roomy else (PAUSE_OVER_S, PAUSE_S, STOP_MOST_S)
     step = max(1, int(0.01 * sr)); n = len(x) // step
     if n < 3: return x, words, cuts
     r = np.sqrt(np.mean(np.asarray(x[:n * step], np.float64).reshape(n, step) ** 2, 1)); top = float(np.mean(np.sort(r)[::-1][:max(1, n // 4)]))
@@ -140,14 +142,15 @@ def tighten(x, sr, words, cuts):
         while j < n and quiet[j]: j += 1
         if i and j < n: runs.append((i * step / sr, j * step / sr))
         i = j
-    marked = None
+    marked = []
     for k, (w, s, _e) in enumerate(words[:-1]):
         if str(w).rstrip("\"'\u201d\u2019").endswith(STOPS):
             near = [(b - a, (a, b)) for a, b in runs if b > s and a < words[k + 1][2]]
-            if near and max(near)[0] > PAUSE_OVER_S: marked = max(near)[1]; break
+            if near and max(near)[0] > over and max(near)[1] not in marked: marked.append(max(near)[1])
+            if len(marked) >= (ROOMY_STOPS if roomy else 1): break
     gone = []      # (from, to) seconds taken out
     for a, b in runs:
-        keep = min(b - a, STOP_MOST_S) if (a, b) == marked else (PAUSE_S if b - a > PAUSE_OVER_S + 1e-6 else b - a)
+        keep = min(b - a, stop_s) if (a, b) in marked else (most if b - a > over + 1e-6 else b - a)
         if b - a - keep > 1e-6: gone.append((a + keep / 2, b - keep / 2))
     if not gone: return x, words, cuts
     parts, at = [], 0
