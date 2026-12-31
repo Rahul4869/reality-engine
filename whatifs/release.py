@@ -1491,9 +1491,11 @@ def scenes_again(lid, now=None):
         if row.get("kind") != "short" or SHOWN.scene_mark(row)[0] != str(lid) or not t0 or (now - t0).days > max(1, S("LADDER_WINDOW_DAYS", int)): continue
         have = {r["platform"]: r for r in records(sid)}
         if not _out(have.get("youtube")) or _busy(have.values(), now): continue
+        from whatifs import reachhelps as RH
+        if RH._took_down(row.get("yt_id")): continue      # JOB K30: a Short he took down is posted nowhere again; a record that cannot be read raises, and nothing is sent
         for p in ("instagram", "facebook"):
             if _out(have.get(p)) or (have.get(p) or {}).get("state") not in (None, "", OFF, FAILED) or connected(p): continue
-            _save(sid, p, now, state=RETRY, tries=max(0, S("RELEASE_TRIES_MAX", int) - 1), note="one more try: its long film was hardly shown"); out.append((sid, p))
+            _save(sid, p, now, ts=iso(now), state=RETRY, tries=max(0, S("RELEASE_TRIES_MAX", int) - 1), note="one more try: its long film was hardly shown"); out.append((sid, p))
         if any(s == sid for s, _p in out):
             for r in records(sid): _save(sid, r["platform"], now, checked="")
     return out
