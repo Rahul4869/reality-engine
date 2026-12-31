@@ -3270,7 +3270,8 @@ def _words(row, rec):
     if not rec.get("desc"):      # the one name of the film is chosen here, where its words for the upload (ours or a person's) are made
         from whatifs import names as NM
         if name := NM.take(str(row.get("id") or "")): rec = dict(rec, next_name=name)
-    return rec.get("desc") or describe(rec, later[0]["yt_id"] if later else "", words), rec.get("tags") or words["tags"]
+    from whatifs import ladder as LAD
+    return LAD.with_wish_ask(row.get("id"), rec.get("desc") or describe(rec, later[0]["yt_id"] if later else "", words)), rec.get("tags") or words["tags"]      # K46c
 
 def _found(row, private, now, wd):
     """The film taken over from our list of uploads (the answer of its upload was lost): what it got, None = not there. Raises when the list cannot be read."""
@@ -3401,6 +3402,8 @@ def send(row, private, now=None):
     else:
         with open(os.path.join(wd, "comic.json"), encoding="utf-8") as f: rec = json.load(f)
         desc, tags = _words(row, rec)
+    if hf:
+        from whatifs import ladder as LADh; desc = LADh.with_wish_ask(fid, desc)      # K46c: under every long film, his handed one too
     cover_path = ""
     if hf and not private and str(row.get("cover") or "").startswith("drive:"):
         try:
