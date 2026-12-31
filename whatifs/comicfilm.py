@@ -35,6 +35,7 @@ CAST_VOICE = {"you": "HE", "hero": "HE", "nina": "SHE", "grubb": "MAN", "driver"
 CAST_MORE = {"MAN2": "Caleb", "MAN3": "Eddie", "MAN4": "Callum", "MAN5": "Baxter", "MAN6": "Warren", "WOMAN2": "Maisie", "WOMAN3": "Talia"}      # voices of the cast beyond storysound.CAST (a name of eleven.LASTING), laid in while the film is spoken
 SOUND_PEAK = 0.4                # a row's recording on the bed's scale (storysound.HIT_PEAK)
 TALK_DUCK_DB, TALK_ATTACK_S, TALK_RELEASE_S = 3.0, 0.08, 0.25      # the bed under somebody talking: so much lower, reached in so long, and back in so long
+VOICE_LIVES, BODY_SHARE = (150.0, 200.0, 4000.0, 5000.0), 1 / 3      # ... all of it where a voice lives (Hz, with soft edges), only this share of it (in dB) below and above, so the music keeps its body
 LOW_DB = 12.0                   # a line is missed when the finished sound is so much quieter than its voice there, or not heard at all
 COVERS = 2                      # two covers are laid; the first goes
 COVER_DRAWS = 2                  # so often a cover is drawn before frames of the film serve
@@ -1332,14 +1333,23 @@ def _talk_gain(voice, rate, n):
     fg = 10 ** (duck / 20); centres = (np.arange(m) + 0.5) * fs
     return np.interp(np.arange(len(g)) / rate, centres, fg, left=float(fg[0]), right=float(fg[-1]))
 
+def _voice_band(x, rate, size=1 << 16):
+    """What of x lies where a voice lives (VOICE_LIVES), without a shift in time: block by block, so a long film's bed needs no more memory than a short one's."""
+    import numpy as np
+    half = size // 2; win = np.hanning(size + 1)[:-1]; heard = np.interp(np.fft.rfftfreq(size, 1 / rate), VOICE_LIVES, (0.0, 1.0, 1.0, 0.0), left=0.0, right=0.0)
+    y = np.concatenate([np.zeros(half), x, np.zeros(size)]); out = np.zeros(len(y))
+    for i in range(0, len(x) + half, half): out[i:i + size] += np.fft.irfft(np.fft.rfft(y[i:i + size] * win) * heard, size)
+    return out[half:half + len(x)]
+
+
 def _duck_bed(path, voice_path):
     """The bed at path ducked under the talk in voice_path, in place (the mix then sets its steady level as before)."""
     import numpy as np, soundfile as sf
     bed, rb = sf.read(path, dtype="float64"); voice, rv = sf.read(voice_path, dtype="float64")
     n = int(round(len(bed) * rv / rb)) if rb else len(bed); g = _talk_gain(voice, rv, n)
     if rb != rv: g = np.interp(np.arange(len(bed)) / rb, np.arange(len(g)) / rv, g, left=float(g[0]) if len(g) else 1.0, right=float(g[-1]) if len(g) else 1.0)
-    if bed.ndim > 1: bed = bed * g[:, None]
-    else: bed = bed * g[:len(bed)]
+    g = g[:len(bed)]; rest = g ** BODY_SHARE; x = bed if bed.ndim > 1 else bed[:, None]
+    for c in range(x.shape[1]): band = _voice_band(x[:, c], rb); x[:, c] = x[:, c] * rest + band * (g - rest)
     sf.write(path, bed.astype(np.float32), rb)
 
 
