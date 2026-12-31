@@ -1473,12 +1473,19 @@ def _rest_h(known, shut, silent=0):
     except Exception: return SHUT_REST_H
 
 
+def _open_row(p):
+    """Does a row of this film stand open: an order whose job was killed, at its most until the meter tells (freemotion.settle_dead)?"""
+    from whatifs import freemotion as FM
+    try: return any(str(r.get("ep")) == str(p.get("id")) and r.get("state") == "open" for r in FM._rows())
+    except Exception: return False
+
+
 def _spent_out(p, known):
     """Is the film's OWN machine money used up (PAINT_ALIVE_USD, counted over every month), so that no day and no new month brings another clip?"""
     from whatifs import cloud_motion as CM, freemotion as FM
     if known.get("why") != NO_MONEY[0]: return False
     try:
-        if any(str(r.get("ep")) == str(p["id"]) and r.get("state") == "open" for r in FM._rows()): return False      # a killed job's row stands at its most until it is settled (freemotion.settle_dead)
+        if _open_row(p): return False      # a killed job's row stands at its most until it is settled (freemotion.settle_dead)
         return film_usd() - FM.spent_usd(p["id"]) < scene_usd() + CM.takes_s([], False) * CM.RATE * 1.15
     except Exception: return False      # what it has used could not be read: it asks again
 
@@ -1514,6 +1521,7 @@ def _enough(p, painted, known, lines=(), more=None):
     if brake: _hold(p, brake); wait(f"the brake: {brake}; it waits for a mend of its orders")
     def again():
         h = _rest_h(known, shut, p["alive_silent"])
+        if h > ASK_REST_H and _open_row(p): h = ASK_REST_H      # a killed job's row is settled after some hours: the film is there when it is, for each rest holds every film
         wait(f"{1 - s:.0%} of its views do not move yet ({why}): the rest is asked for again " + (f"in {h:.0f} hours, when the machine may be open again" if h > ASK_REST_H else "at the next visit") + (f", ask {asks} of {DAYS_MOST}" if real else f"; no clip came to be judged, {asks} asks were made"), h)
     if out_ := _spent_out(p, known): asks = p["alive_asks"] = max(asks, DAYS_MOST); why = known["why"] = "its own machine money is used up"      # this visit is its last: told by its neighbours where they can, else private with its card
     late = more and not p.get("other_asked") and SH.time_left_min() is not None and SH.time_left_min() < MINUTES      # its last ask needs an hour of its own

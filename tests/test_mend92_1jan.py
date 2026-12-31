@@ -44,6 +44,7 @@ def test_a_film_whose_job_was_killed_at_the_machine_is_never_locked(moving, cloc
     def killed(what, jobs, ep, film=None): put("r1", round(film, 4), "open"); raise Kill
     with pytest.raises(Kill): PA.step(p, s, {}, wd, take=killed, ask=desk.ask)
     at, said = visits(monkeypatch, p, s, wd, machine(desk, asked), desk.ask, 9, ends=False); r = tab()[0]
+    assert next(t for t in at if t >= FM.DEAD_H) < FM.DEAD_H + 2, at      # the next visit after its row can be settled, not twenty hours later: one film is made at a time
     assert asked and at[-1] >= 7 and (r["state"], r["why"], float(r["usd"])) == ("closed", FM.KILLED, used) and not p.get("still"), (at, said, asked, r)      # its row stood at its most: the film was locked at its second visit, with no clip made
     if whole: assert PA.share(s["painted"]["plans"], s["painted"]["alive"]) == 1.0 and "alive_held" not in p; return
     assert 0 < asked[-1][1] < 30 and p["alive_killed"] == 2.0 and p["alive_held"]["why"] in said[-1] and "killed job" in said[-1] and not quiet      # what the killed job used is truly gone: held with what it has, he is not told that it stays private
