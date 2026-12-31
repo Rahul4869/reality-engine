@@ -37,7 +37,7 @@ SAY = {
     "upload": "its {what} did not upload to YouTube",
     "short": "its Short: {what}",
 }
-STEP_WORDS = {"telling": "the telling", "telling_mend": "the mend of the telling", "telling_reader": "the listener", "telling_kind": "the kind of story", "spine": "the plot", "words": "the paper", "paint_sheets": "the picture list", "paint_shots": "the scene plan",
+STEP_WORDS = {"telling": "the telling", "telling_mend": "the mend of the telling", "telling_reader": "the listener", "telling_kind": "the kind of story", "openings": "the other openings", "openings_pick": "the listener of the openings", "spine": "the plot", "words": "the paper", "paint_sheets": "the picture list", "paint_shots": "the scene plan",
               "master_acting": "the acting", "master_light": "the light", "master_sound": "the sound plan", "alive": "the look at the moving pictures", "story_writer": "the writer", "story_reader": "the reader", "loud_cover": "the thumbnail's idea"}
 
 

@@ -158,6 +158,7 @@ def _claude_sources(content):
 def think_cap(task, eff):
     """v9.2: thinking room per role: THINK_CAPS (JSON {role: tokens}) first, else THINK_ROOM_BY_EFFORT capped by THINK_CAP_DEFAULT. Sized so one call
     can never cost more than its share of the writing allowance. A reply cut at its limit is asked again with more room on top (ask: _more_room), inside the call's money stop."""
+    if STEP_ROOM[0] and task == STEP_EFFORT[1]: return STEP_ROOM[0]
     if eff and eff == _step_effort(task): return THINK_ROOM_BY_EFFORT.get(eff, THINK_ROOM)      # RULES 84: the one step that is given more thought has that thought's own room; asked again lower, its role's
     try: caps = json.loads(S("THINK_CAPS") or "{}")
     except Exception: caps = {}
@@ -382,6 +383,7 @@ def _more_room(mt, think, role, paid, first):
         if want - cur <= 4000: return None
         want = cur + (want - cur) // 2
 
+STEP_ROOM = [0]      # K41b: the thinking room of the ONE call that is out now, for a step held to a sum of its own (comicwrite.ROOMS); such a call is never asked again with more; 0 = as ever
 STEP_EFFORT = ["", ""]      # RULES 84: [the effort, the role] of the ONE call that is out now, set by the writer around a step that needs more thought than its role (comicwrite.THINKS); "" = the role's own. Only that role is raised: a repair of its answer is not
 def _step_effort(task): return STEP_EFFORT[0] if STEP_EFFORT[0] and task == STEP_EFFORT[1] else ""
 def effort_for(task, cls, now=None):
@@ -1017,7 +1019,7 @@ def _gemini(role, system, prompt, max_tokens, temperature, search, want_json, im
             vparts.append({"fileData": {"fileUri": video[0]}, "videoMetadata": {"startOffset": f"{int(video[3][0])}s", "endOffset": f"{int(video[3][1])}s"}})
     body = {"systemInstruction": {"parts": [{"text": str(system)}]},      # v12 V1c: `parts` = the user turn's parts (inline clips and text) in place of the prompt; `think` = this call's thinking room
             "contents": [{"role": "user", "parts": parts if parts is not None else vparts + [{"text": prompt}] + [{"inlineData": {"mimeType": m, "data": b}} for m, b in (images or [])]}],
-            "generationConfig": {"temperature": temperature, "maxOutputTokens": min(OUT_CEILING, int(max_tokens) + (THINK_ROOM if think is None else int(think)))}}      # v8.9.3: thinking shares this limit
+            "generationConfig": {"temperature": temperature, "maxOutputTokens": min(OUT_CEILING, int(max_tokens) + ((STEP_ROOM[0] or THINK_ROOM) if think is None else int(think)))}}      # v8.9.3: thinking shares this limit
     if search: body["tools"] = [{"google_search": {}}]
     elif want_json: body["generationConfig"]["responseMimeType"] = "application/json"
     if video and len(video) > 2 and video[2] in MEDIA_ROADS: body["generationConfig"]["mediaResolution"] = MEDIA_ROADS[video[2]]      # v12 V5 (the Observatory): the blind watch asks for low resolution; JOB 51: the stills proof asks for high
@@ -1356,6 +1358,7 @@ def ask(role, system, prompt, want_json=True, max_tokens=6000, temperature=0.8, 
                 last = e; log(f"{task} via {r}: {e} - trying the next model", "WARN", episode); break
             except Truncated as e:
                 last = e; _drift_report(r, e)
+                if STEP_ROOM[0]: raise                 # K41b: a call held to its own sum is asked once
                 if not S("TRUNC_RETRY_LOWER_EFFORT", bool):             # v8.x behaviour (only when the owner switches v9.2 off)
                     if room_tries >= 1: break
                     room_tries += 1; log(f"{task} via {r}: {e} - retrying once with more room", "WARN", episode); mt = min(32000, int(mt * 1.7)); continue
