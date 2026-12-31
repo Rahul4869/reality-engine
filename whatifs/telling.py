@@ -286,12 +286,12 @@ def _counted(book, purse, key, read):
 def tell(idea, spine, purse, ask, book, more=""):
     """The story as prose, final. "" = no telling could be read: the paper is written as before. Each call is kept in the Book."""
     from whatifs import comicfilm as CF
-    head = _file(DIRECTION)
+    head = CW.DIR.for_kind(_file(DIRECTION), TK.of(spine) or TK.of(idea))
     film = spine if TK.of(spine) else idea; kind, guide = {}, TK.told_lines(film) if spine else TK.guide(film)      # a film whose kind is known reads its own lines; else the call that tells the story names it, out of all of them
     power = CW.power_law().strip() if not spine and CW.power_on() and (CW.is_power(idea) or str(idea.get("form") or "") == "power") and TK.takes_power_law(idea) else ""
     order = TELL % (shortest_words(), too_long_words())
     if guide and not TK.of(film): order = order.replace('{"telling"', "{" + TK.asked(idea) + '"telling"')
-    system = "\n\n".join(x for x in (head, law(), guide, TK.hook(film), "" if spine else CW.plot_law(bool(TK.own_plot(film))).strip(), power, order) if x)
+    system = "\n\n".join(x for x in (head, law(), guide, TK.hook(film), "" if spine else CW.plot_law(bool(TK.own_plot(film))).strip(), power, order, TK.first(film)) if x)
     brief = "\n\n".join(x for x in (_brief(idea, spine), _cards(idea), more, _before(getattr(purse, "ep", "")) if spine and not _happens(spine) else "", _our_ends(getattr(purse, "ep", ""))) if x)      # where a plot's deeds stand, no other place is asked for
     get = lambda key: book.get(key, purse, lambda: _ask(purse, ask, "telling", system, brief, lambda d: _read_tell(d, kind)))
     text = get("telling")

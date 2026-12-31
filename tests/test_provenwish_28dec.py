@@ -137,7 +137,7 @@ def test_under_worlds_the_from_field_is_asked_and_the_worlds_rule_stays_above():
     one_world = [_world_idea(f"What If You Were Stranded Alone In {p}", f"to live through the {p.lower()} alone", "survival", f, **{"from": 1})
                  for p, f in (("Desert", "survive"), ("Forest", "rise"), ("Snow", "known"), ("Island", "free"), ("Canyon", "plan"), ("Tundra", "survive"))]
     stand2, out2 = CI.make(WISHES, asker({"ideas": one_world}))
-    assert stand2 == [] and any("five worlds" in w for _t, w in out2), out2   # a proven wish does not buy its way past the worlds rule
+    assert len(stand2) >= 5 and not any("five worlds" in w for _t, w in out2), out2   # K34d: the worlds rule asks once more and throws nothing away
 
 
 # ------------------------------------------------------------------ 3: proven first among equals, never a stop

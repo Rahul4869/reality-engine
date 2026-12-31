@@ -121,6 +121,11 @@ def forceful(d):
     """K19: does this film's greatest deed take the great piece and the heavy blow? A power or danger film, or one with no kind: a love story's climax is no boss battle."""
     return of(d) in ("", "POWER", "DANGER")
 
+# 31 Dec 2026: what a kind demands before all else stands LAST in the teller's order, where it is obeyed (in the kind's lines it was read and passed by)
+FIRST = {"NATURE": "BEFORE ALL ELSE: by second 20 one wild thing with its own will is near enough to touch, or his own body is turning wild. It is stronger than every human there. Wonder first, then fear."}
+
+def first(d): return FIRST.get(of(d), "")
+
 def note(d):
     """What everybody who works on this film is told of its kind; "" without one."""
     k = of(d)
@@ -179,11 +184,12 @@ def grown(craft):
 def for_step(system, step, film=None, prompt=""):
     """THE ONE DOOR of the asks that go by a step's name: the viewer's sentence (his kind's where the film is known) and the lines of the step's crafts, behind the direction, each once."""
     from whatifs import direction as DIR
+    kind = of(film) if film else ""; system = DIR.for_kind(system, kind) if kind else system
     s = str(system or ""); crafts = STEPS.get(step, ("story",)); who = one(film, be="judge" in crafts)
     if not who: return system
     add = ([] if _NAMED.search(s) or _NAMED.search(str(prompt or "")) else [who]) + [LINES[c] for c in crafts if LINES[c] not in s]
     if not add: return system
-    d = DIR.text(); head, rest = (d + "\n\n", s[len(d):].lstrip("\n")) if d and s.startswith(d) else ("", s)
+    d = next((x for x in (DIR.text(), DIR._tasked(DIR.text())) if x and s.startswith(x)), ""); head, rest = (d + "\n\n", s[len(d):].lstrip("\n")) if d else ("", s)
     return head + " ".join(add) + "\n\n" + rest
 
 TOYS = ("toy_squeak", "squeak_up", "balloon_squeak", "plop", "fanfare")
