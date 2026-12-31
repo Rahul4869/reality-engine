@@ -1095,14 +1095,19 @@ def _hits(sid):
 
 def _others(sid): return [r for r in records() if r.get("platform") == "youtube" and r.get("id") != sid]
 
+FOLLOW_GAP_H = 20      # JOB K45b: the follow-up of a winning scene Short is never sent closer than this to any other post of ours, whatever PUBLIC_GAP_H says
+
+def _follow_up(sid): return "follow_up=" in str((_short_row(sid) or {}).get("turns") or "")
+
 def _near(sid, now):
     """Did another film of ours go public less than PUBLIC_GAP_H hours ago (gap_to: a hit's follow-up and the film of the day fewer), does one within them, or is one being sent right now? A tab that cannot be read holds nothing."""
-    h = S("PUBLIC_GAP_H", float)
+    h = S("PUBLIC_GAP_H", float); follow = _follow_up(sid)
+    if follow: h = max(h, FOLLOW_GAP_H)
     if h <= 0: return False
     try:
-        recs = _others(sid); gap = gap_to(_hits(sid))
+        recs = _others(sid); gap = (lambda _i: h) if follow else gap_to(_hits(sid))      # a follow-up: the same hours from a long film and from any Short
         return bool(_busy(recs, now)) or any(abs((now - t).total_seconds()) < gap(i) * 3600 for i, t in outs(sid, recs))
-    except Exception as e: log(f"release: {sid}: when our other films went public was not read ({scrub(e)[:120]}): it is not held up", "WARN", sid); return False
+    except Exception as e: log(f"release: {sid}: when our other films went public was not read ({scrub(e)[:120]}): it is {'kept back' if follow else 'not held up'}", "WARN", sid); return follow
 
 DAY_FILMS = 2
 DAY_H = 20      # a day between two stories: a little less, so that tomorrow's hour of the slot is free again
@@ -1163,8 +1168,10 @@ def _release(sid, path, cov, now):
     rests = COLD.resting(now)
     if rests and not any(map(_out, have.values())):
         why = f"posting rests until {rests:%d %b}"; st.update("Specials", "id", sid, {"status": f"UPLOAD_WAITING ({why})"}); return {"id": sid, "waiting": why, "states": {}}
-    if not any(map(_out, have.values())) and _near(sid, now):                       # it stays QUEUED, no try is counted: settle asks again at every tick
-        why = f"another film of ours went public less than {S('PUBLIC_GAP_H', float):g} h ago"; st.update("Specials", "id", sid, {"status": f"UPLOAD_WAITING ({why})"}); return {"id": sid, "waiting": why, "states": {}}
+    follow = _follow_up(sid)      # JOB K45b: a follow-up is kept back from YouTube even when another platform has it already
+    if (not any(map(_out, have.values())) or follow and not _out(have.get("youtube"))) and _near(sid, now):      # it stays QUEUED, no try is counted: settle asks again at every tick
+        why = (f"a follow-up keeps {max(FOLLOW_GAP_H, S('PUBLIC_GAP_H', float)):g} h from every other post of ours" if follow else f"another film of ours went public less than {S('PUBLIC_GAP_H', float):g} h ago")
+        st.update("Specials", "id", sid, {"status": f"UPLOAD_WAITING ({why})"}); return {"id": sid, "waiting": why, "states": {}}
     if not any(map(_out, have.values())) and _same_day(sid, now):
         why = "one film a day: it goes out on the next"; st.update("Specials", "id", sid, {"status": f"UPLOAD_WAITING ({why})"}); return {"id": sid, "waiting": why, "states": {}}
     from whatifs import scenecut as SC

@@ -700,10 +700,35 @@ def _test_card(fid, vid, now):
     links = _thumb_links(fid)
     if not links: return
     NT.send("ab_ready", f"Optional, about one minute: YouTube can show both thumbnails of '{_title(fid)}' to viewers and keep the one they watch more: https://studio.youtube.com/video/{vid}/edit , then A/B Testing (Chrome with Desktop site, or a computer). "
-            f"The two thumbnails: {links[0]} and {links[1]} . "
+            f"The two thumbnails: {links[0]} and {links[1]} .{titles_line(fid)} "
             "Tap 'I started it', else the pipeline may change the thumbnail later and that ends YouTube's test. Doing nothing is fine.",
             [("I started it", f"NATIVETEST {fid}"), ("Leave it", "OK")], episode=fid, dedupe_key=f"ab_ready|{fid}")
     note(fid, now, test_told=iso(now))
+    return True
+
+
+def titles_of(fid):
+    """The titles a long film has at hand, the one it wears first, three at most. JOB K45: another job adds a field "titles" (a list of strings); it is read where it is there: the film's row of tab Specials, its record row or its click row."""
+    from whatifs import comicfilm as CF, storyshort as ST
+    film = next((r for r in store().rows("Specials") if str(r.get("id")) == fid), {})
+    try: rec = json.loads(next((r.get("json") for r in ST.rows(CF.REC) if str(r.get("id")) == fid), "") or "{}")
+    except (TypeError, ValueError): rec = {}
+    out = [str(film.get("title") or "")]
+    for v in (film.get("titles"), rec.get("titles") if isinstance(rec, dict) else None, row(fid).get("titles"), row(fid).get("more_titles")):      # more_titles: K40b's field on the click row
+        if isinstance(v, str) and v.strip():
+            try: v = json.loads(v)
+            except ValueError: v = v.split("\n")
+        out += [x for x in v if isinstance(x, str)] if isinstance(v, list) else []
+    seen = {}
+    for t in (" ".join(x.split()) for x in out):
+        if t: seen.setdefault(t.lower(), t)
+    return list(seen.values())[:3]
+
+
+def titles_line(fid):
+    """The sentence of his test card that names them ("" while the film has one title: the card names it already)."""
+    ts = titles_of(fid)
+    return " Titles to try with them: " + " | ".join(f'"{t}"' for t in ts) + "." if len(ts) > 1 else ""
 
 
 def _set_cover(fid, vid, n):

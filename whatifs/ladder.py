@@ -471,13 +471,16 @@ def order_followup(key, yt_id, views, base, mark, now=None, kind="Short", line=N
         pays = ("a planned Short due that day tells it and costs nothing extra, else an extra one is " if short else "") + "paid from " + pot
         daily = "" if not short else ", then one a day while they pull, as far as the month's money pays the extra ones" if PU.on(now) else ", then the planned Shorts tell new subjects for these viewers too, while they pull"      # the hit join (22 Dec): his planned Shorts are the follow-ups, an extra one only on a day without
         name = str((r or {}).get("title") or "") if short else next((str(e.get("title") or "") for e in st.rows("Episodes") if e.get("episode_id") == key), "")      # TOOLS PART B W6: its title, never its id
-        NT.send("breakout", f"{'Your Short' if short else 'Your long video'}{f' {chr(39)}{name}{chr(39)}' if name else ''} is taking off{where}: it is at {rel} after {age}. ONE follow-up Short in the same format with a new subject is "
+        from whatifs import scenecut as SC
+        scene = SC.took_off(key, hours, now) if short else ""      # K45: a scene Short of a painted film is followed by its film's next scene
+        NT.send("breakout", f"{'Your Short' if short else 'Your long video'}{f' {chr(39)}{name}{chr(39)}' if name else ''} is taking off{where}: it is at {rel} after {age}. " + (f"{scene} https://youtu.be/{yt_id}" if scene else "ONE follow-up Short in the same format with a new subject is "
                 + ("ordered, but no Short is made before a joined ten-second scene made you feel it (then the cell SCENE_FELT_OK on your Sheet is TRUE). " if shut else f"being made within {int(hours)} hours ({pays}){daily}. Nothing to do; ")
                 + f"Stop it {'on any day ends them' if short else 'means no follow-up is made'}. "
-                + ("Optional, ten seconds in the YouTube app: pin the channel's question under it. " if short and key in own_done() else "") + f"https://youtu.be/{yt_id}", [("Stop it", f"BREAKOUT NO {key}")],
+                + ("Optional, ten seconds in the YouTube app: pin the channel's question under it. " if short and key in own_done() else "") + f"https://youtu.be/{yt_id}"), [("Stop it", f"BREAKOUT NO {key}")],
                 tier="now", urgent=True, default="it waits for that scene" if shut else "the follow-up is made", expires_h=max(hours, 24.0 * HIT_CARD_DAYS if short else 0), dedupe_key=f"breakout|{yt_id}")      # his Stop stays on the screen as long as follow-ups can still be made
     except Exception as e: log(f"winner not announced: {scrub(e)[:100]}", "WARN")
-    if short: _older_hits(key, now)
+    from whatifs import scenecut as SCN
+    if short and not SCN.scene_of(next((s for s in st.rows("Specials") if str(s.get("id")) == str(key)), None) or {}): _older_hits(key, now)      # its words are of daily follow-ups: not of a scene
     log(f"ladder: {kind} {key} is a winner ({rel}); one follow-up ordered, due {iso(due)}")
     return next((q for q in st.rows(QUEUE) if q.get("video_key") == key), None)
 
