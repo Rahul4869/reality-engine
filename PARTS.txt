@@ -44,3 +44,5 @@ Mend them in K39f if your tree still has them.
 
 ALL TWELVE PARTS OF b0757259 FINISHED: the three above and tests/test_k30_public.py::test_a_job_killed_right_after_a_hand_run_began_a_film_leaves_it_private, tests/test_k42_craft_31dec.py::test_no_director_order_grows_by_more_than_six_per_cent : Failed: DID NOT RAISE KeyboardInterrupt / AssertionError: {'ORDER': 4774, 'POWER': 697, 'sent': 4898, 'sent_power': 5595} / assert False / +  where False = all(<generator object test_no_director_order_grows_by_more_than_six_per_cent.<locals>.<genexpr> at 0x7fe4f464f060>)
 Nothing else is red on b0757259.
+
+RULING 09:20, one line for K39f: telling.first(): a telling that came WITH its idea (ready(idea)) is told_final as it stands, word for word; K41b's openings() is only for what the pipeline told itself. A tiny patch from K41's session may come as desk/k41given-31dec by 09:40; if it is not there, do it yourself, with one test (a given telling comes out word for word).
