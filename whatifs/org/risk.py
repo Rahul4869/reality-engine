@@ -688,11 +688,11 @@ def register_watch(now=None, st=None):
 
 def monthly_room(est, now=None):
     """True while the reserve, after the reading's own estimate, still holds what the daily roles need for the days left of the month."""
-    from whatifs import costguard as CG
+    from whatifs import costguard as CG, governor as G
     now = now or now_utc(); used = CG.uncapped_month(now)
     mine = sum(CG._inr(r) for r in CG._month_rows(now) if str(r.get("role") or "") in ("premortem", "auditor") and str(r.get("role") or "") in CG.UNCAPPED)
     daily = (used - mine) / max(1, now.day); days_left = calendar.monthrange(now.year, now.month)[1] - now.day
-    return used + est + max(S("ORG_KEEP_FOR_DAILY_INR", float), daily * days_left) <= S("BUDGET_MAINT_RESERVE_INR", float)
+    return used + est + max(S("ORG_KEEP_FOR_DAILY_INR", float), daily * days_left) <= G.maint_inr()
 
 def _score(r):
     try: return int(r.get("likelihood") or 0) * int(r.get("damage") or 0)
@@ -742,9 +742,9 @@ def premortem(now=None, st=None):
     if str(S("PREMORTEM_MONTH") or "") == mk and not again: return None
     if M.learn_paused("the month's pre-mortem"): return None
     ensure_register(st, now); est = S("PREMORTEM_EST_INR", float)
-    from whatifs import costguard as CG
+    from whatifs import costguard as CG, governor as G
     def kept(why):
-        line = f"the pre-mortem did not run: the organisation's own money for this month is kept for the daily brief (Rs {CG.uncapped_month(now):,.0f} of Rs {S('BUDGET_MAINT_RESERVE_INR', float):,.0f} used)"
+        line = f"the pre-mortem did not run: the organisation's own money for this month is kept for the daily brief (Rs {CG.uncapped_month(now):,.0f} of Rs {G.maint_inr():,.0f} used)"
         _said(st, now, mk, line, "watch"); return {"ran": False, "added": 0, "dropped": 0, "line": line}
     if not monthly_room(est, now): return kept("no room")
     facts = _premortem_facts(now, st)      # K3
@@ -781,8 +781,8 @@ def premortem(now=None, st=None):
 def money_guard(now=None, st=None):
     """The money guard's daily reading (V4c step 12, CR-D12 R1): fires while the maintenance reserve no longer holds what the daily roles need for the days left."""
     if not S("RING_FENCE_ON", bool): return []
-    from whatifs import costguard as CG
-    now = now or now_utc(); used, res = CG.uncapped_month(now), S("BUDGET_MAINT_RESERVE_INR", float); fires = not monthly_room(0, now)
+    from whatifs import costguard as CG, governor as G
+    now = now or now_utc(); used, res = CG.uncapped_month(now), G.maint_inr(); fires = not monthly_room(0, now)
     return [{"fires": fires, "point": _isoweek(now), "kind": "money_guard", "to": "D11", "numbers": {"used": used, "reserve": res},
              "why": f"the organisation's own money: Rs {used:,.0f} of Rs {res:,.0f} used this month" + (", too little is left for the daily brief" if fires else ", enough is left for the daily brief")}]
 

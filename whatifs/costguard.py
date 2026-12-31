@@ -41,7 +41,7 @@ def uncapped_month(now=None):
 def envelope():
     """What production already keeps back, plus the chat's cap: the caps of the wired capped departments + CHAT_MONTHLY_CAP_INR + the maintenance reserve."""
     from whatifs import governor as G
-    return round(G.org_caps_inr() + S("CHAT_MONTHLY_CAP_INR", float) + max(0.0, S("BUDGET_MAINT_RESERVE_INR", float)), 2)
+    return round(G.org_caps_inr() + S("CHAT_MONTHLY_CAP_INR", float) + G.maint_inr(), 2)
 
 def lines_daily(now=None):
     """BOTH LINES DAILY: "Videos Rs X; the organisation Rs A of Rs B." (A = overhead_month, B = envelope, X = the rest of the month's rows)."""
