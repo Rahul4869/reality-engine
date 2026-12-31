@@ -10,3 +10,4 @@ Each part is a branch of this repository with one commit; take git diff <its bas
    K53b on top of it comes about 12:40 UTC (a film nobody could watch is laid aside, never passed): take it when it stands here.
 8. K56 (words a person sees), K55 (at most 18 word changes): not ready yet, about 12:55 UTC.
 9. By the way: tests/test_k47_makingof.py lines 179 and 185 use the owner's first name as an example: make it "Tom" (two places).
+10. tests/test_free_film.py::test_no_machine_waits_past_the_films_stop is bound to the clock and fell on a slow machine (run 52957564411, part 3: two alive for a moment; here once KeyError 'scene': the stop was over before the next line ran). Make it hold on a slow machine without weakening what it proves: before each round wait until no machine is alive (_gone), give the film 12 seconds of its money instead of 6, take the machine's process before the second ask. Only the test changes, no code.
