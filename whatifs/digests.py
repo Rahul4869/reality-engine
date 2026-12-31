@@ -80,19 +80,45 @@ def _send_old(kind="daily", demo=False, now=None):
 POST_HEAD = "This week's community post, ready to paste:"      # UPDATE2 G11
 _LOWER_FIRST = ("the", "a", "an", "your", "you", "every", "all", "our", "its", "there", "no", "one")
 
+_OPENING = re.compile(r"^\s*what\s+(?:if|happens\s+(?:if|when)|would\s+happen\s+if)\s+", re.I)
+
+def _plain_case(title, told):
+    """A headline's capitals taken off: a word keeps its capital only where the idea's own sentence writes it so in mid-sentence (a name)."""
+    words = str(title or "").split()
+    if sum(w[:1].isupper() for w in words) * 2 <= len(words): return " ".join(words)
+    bare = lambda w: w.strip(".,!?'\":;"); ws = str(told or "").split()
+    names = {bare(w) for i, w in enumerate(ws) if i and w[:1].isupper() and not ws[i - 1].endswith((".", "!", "?", ":"))}
+    if len(names) * 2 > len(ws): names = set()      # the sentence is a headline itself: it says nothing about names
+    return " ".join(w if bare(w) in names or w == "I" or w.startswith(("I'", "I\u2019")) else w.lower() for w in words)
+
+def _next_of_ours(now):
+    """The what-if our own road makes next (tab Stories: the film in the making, those written ahead, else the ideas that wait), its opening taken off; "" = none."""
+    from whatifs import comicfilm as CF
+    waiting = CF.ideas(now)
+    papers = ([CF.current()] if CF.current() else []) + CF._ready()
+    told = {str(r.get("id")): CF._js(r) for r in CF.ST.rows(CF.IDEA)}
+    for title, idea in [(p.get("title"), told.get(str(p.get("idea"))) or {}) for p in papers] + [(d.get("title"), d) for _r, d in waiting]:
+        title = " ".join(str(title or "").split())
+        if _OPENING.match(title): return _plain_case(_OPENING.sub("", title), idea.get("pitch") or idea.get("wish")).rstrip(" ?.!")
+    return ""
+
 def community_post(now=None):
     """UPDATE2 G11: the weekly message's one block, text only - POST_HEAD and ONE question about the next what-if, built by code (the brief has no
     model call: none is added) from the next planned topic: the premise of the next long video not yet out (its slot ahead), else the bench's best
     ready premise. '' when nothing is planned or a read fails (the message goes as before). Never raises."""
     try:
         now = now or now_utc(); far = dt.datetime.max.replace(tzinfo=dt.timezone.utc)
+        from whatifs import storyshort as STY
+        if STY.on():      # the films we make now: never a resting tab
+            what = _next_of_ours(now)
+            return POST_HEAD + "\n" + f"What would you do first if {what}?" if what else ""
         eps = [r for r in store().rows("Episodes") if str(r.get("premise") or "").strip() and (parse_iso(r.get("slot_et")) or far) >= now
                and str(r.get("status") or "").upper() not in ("KILLED", "FAILED", "DROPPED", "SKIPPED")]
         prem = str(min(eps, key=lambda r: parse_iso(r.get("slot_et")) or far)["premise"]) if eps else ""
         if not prem.strip():
             from whatifs import premise as PRM
             prem = next((str(b["premise"]) for b in PRM.bench_rows(mark_stale=False) if str(b.get("premise") or "").strip()), "")
-        what = " ".join(re.sub(r"^\s*what\s+if\s+", "", prem.strip(), flags=re.I).split()).rstrip(" ?.!")
+        what = " ".join(_OPENING.sub("", prem.strip()).split()).rstrip(" ?.!")
         if not what: return ""
         if what.split()[0].lower() in _LOWER_FIRST: what = what[:1].lower() + what[1:]
         return POST_HEAD + "\n" + f"What would you do first if {what}?"

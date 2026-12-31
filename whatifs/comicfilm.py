@@ -1963,12 +1963,19 @@ def chapters(script, clock):
     while T and len(out) > 3 and float(T[-1]["t1"]) - out[-1][0] < CH_LEAST_S: del out[-1]      # the last one lasts so long too, else YouTube shows none
     return out
 
+def wish_line(wish):
+    """One English sentence about the film's wish, whatever its form: "to ..." is told as a wish, anything else (a thing, a sentence, a question) is quoted. "" = no wish."""
+    w = " ".join(str(wish or "").split()).rstrip(" .,:;")
+    if not w: return ""
+    if w.lower().startswith("to "): return f"It starts with a wish t{w[1:]}" + ("" if w.endswith(("?", "!")) else ".")
+    w = w.replace('"', "'")
+    return f'The wish behind it: "{w}"' + ("" if w.endswith(("?", "!")) else ".")
+
 def under_words(rec):
     """What seo.py offers a story, asked with this film's own what-if and wish: {"description", "tags", ...} of YouTube."""
     from whatifs import seo
-    title = str(rec.get("title") or ""); wish = str(rec.get("wish") or "").strip().rstrip(".")
-    end = "" if wish.endswith(("?", "!")) else "."
-    return seo.texts({"id": rec.get("id"), "title": title, "premise": title}, title, title if title.endswith("?") else title + "?", f"One wish starts it: {wish}{end}" if wish else "")["youtube"]
+    title = str(rec.get("title") or "")
+    return seo.texts({"id": rec.get("id"), "title": title, "premise": title}, title, title.rstrip(" .!?,:;\u2026") + "?", wish_line(rec.get("wish")))["youtube"]
 
 def _hook_lines(rec):
     """The two sentences that open the words under the film (cell NEXT_FILM_ON): the writer's desc_hook from its paper, judged by comicwrite's law, else nothing. [] = the old opening."""
@@ -3104,7 +3111,8 @@ def coming_ask(but="", now=None):
     """{"claim", "ask", "film"} of the nearest coming film whose story is closed: its dare, else its "A or B?" question (a question of another shape may tell the end); {} = none known."""
     import tempfile
     from whatifs import comicidea as CI, filmlaws as FL
-    got = coming(but, now)
+    now = now or now_utc(); at = hours()
+    got = [x for x in coming(but, now) if (t := parse_iso(at.get(x[0]))) and t > now]      # only a film whose public hour is set is promised: one held or not made yet is not
     if not got: return {}
     fid, _title, p = got[0]
     if p is None:
@@ -3264,8 +3272,9 @@ def _went(row, got, wd, public, cover_path=""):
     return got
 
 def _words(row, rec):
-    """(description, tags) of a film, as its upload gets them."""
-    later = [r for r in store().rows("Specials") if r.get("format") == FORMAT and str(r.get("ts") or "") > str(row.get("ts") or "") and str(r.get("yt_id") or "").strip()]
+    """(description, tags) of a film, as its upload gets them. "The next film" is the earliest one after this film that is public now: never a private, scheduled or held one; none = no line."""
+    from whatifs import shown as SHOWN
+    later = sorted((r for r, _t in SHOWN.long_films() if r.get("format") == FORMAT and str(r.get("ts") or "") > str(row.get("ts") or "")), key=lambda r: str(r.get("ts") or ""))
     words = under_words(rec)
     if not rec.get("desc"):      # the one name of the film is chosen here, where its words for the upload (ours or a person's) are made
         from whatifs import names as NM

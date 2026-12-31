@@ -1323,7 +1323,7 @@ Every figure here is worked out for one day, 2027-01-11, whatever day this paper
 | Waits for your review | special_review | hold | needs | nothing changes; it is reported in the morning message |
 | Video kept private | hd_blocked | hold | needs | nothing changes; it is reported in the morning message |
 | Video still on its clock | door_private | hold | needs | nothing changes; it is reported in the morning message |
-| Nothing made until the judge is ready | judge_void | inform | plan | nothing changes; it is reported in the morning message |
+| Judge not ready yet | judge_void | inform | plan | nothing changes; it is reported in the morning message |
 | Shorts wait for a scene | scene_wait | inform | plan | nothing changes; it is reported in the morning message |
 | A setting needs your OK | org_lever | hold | needs | what the card itself says will happen |
 | YouTube audit form | api_audit | hold | needs | nothing changes; it is reported in the morning message |

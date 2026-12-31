@@ -1,7 +1,7 @@
 """The making-of film: after the third public long film and every tenth, one wide film of 60 to 100 seconds on how our best film was made, posted once by itself. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
 import datetime as dt, json, os, re, shutil, subprocess, zipfile
-from whatifs.core import S, WORK, GoogleSignInDead, _swallowed, env, iso, log, now_utc, our_fault, parse_iso, safe_rows, scrub, store
+from whatifs.core import S, WORK, GoogleSignInDead, _swallowed, env, iso, log, now_utc, our_fault, parse_iso, safe_rows, scrub, store, whole_words
 
 KIND = FORMAT = "making"          # a kind of its own on tab Specials: no count of films, no slot and no lesson reads it
 MADE, WAITS = "MADE", "WAITS"      # made and kept, not up yet; could not be made: tried again after the next film
@@ -35,7 +35,7 @@ SAY = {"idea": ["Every film of ours begins as one sentence.", "This one began wi
        "move": ["And then it moves."],
        "quiet": ["Watch one moment with no voice, no music and no sound."],
        "sound": ["Now watch it again, with all of them."],
-       "honest": ["We use AI tools to paint, to move and to speak.", "People decide what stays and what goes."],
+       "honest": ["The story comes first.", "Then every scene is painted, moved and voiced with AI tools, and checked before it goes out."],
        "best": ["This is the moment the way we meant you to see it."]}
 SPARE = [("people", "It is slow and careful work, and we enjoy it."), ("paint", "We look for the face, the hands and the one thing that matters."),
          ("move", "A small turn of the head can change how it feels."), ("best", "Thank you for watching it with us."), ("story", "A story has to work before a single picture is painted.")]
@@ -67,7 +67,7 @@ def words_of(idea, ours=()):
     """{part: [sentences]} as they will be spoken: the never-list applied sentence by sentence, then held inside WORDS."""
     idea = re.split(r"(?<=[.!?])\s+", " ".join(str(idea or "").split()))[0].rstrip(" ,;:")      # one sentence
     if idea and idea[-1] not in ".!?": idea += "."
-    if idea: idea = idea[0].upper() + idea[1:]
+    if idea: idea = "to " + idea[3:] if idea.startswith(("To ", "to ")) else idea[0].upper() + idea[1:]      # a wish ("to ...") takes no capital after the colon
     ok = lambda s: not faults(s, ours)
     said = {}
     for part, lines in SAY.items():
@@ -566,12 +566,13 @@ def thumbnail(mat, wd):
 
 
 def title_of(film_title, ours):
-    t = f"How we made {' '.join(str(film_title or '').split())}"[:100].strip()
+    name = " ".join(str(film_title or "").split()).replace('"', "'")
+    t = f'How we made "{whole_words(name, 100 - len("How we made ") - 2)}"'
     return t if film_title and not faults(t, ours, names=False) else "How we made one of our films"
 
 
 def description(said):
-    return " ".join(said.get("honest") or []) or "We use AI tools. People decide what stays and what goes."
+    return " ".join(said.get("honest") or []) or " ".join(SAY["honest"])
 
 
 def build(mid, got, wd):

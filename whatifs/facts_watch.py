@@ -225,10 +225,10 @@ def run(fetch=None):
     if changed or blind:
         from whatifs import notify as NT
         for url in blind:                  # v12 DRIFT S9 (sweep W1): ONE card a page a blind run - the second unread look in a row (RULINGS_U3g 5)
-            NT.send("watch_blind", f"A watched page could not be read twice: it may have moved: <a href='{url}'>{url}</a>.", [("Discuss", "DISCUSS facts")], tier="week",
+            NT.send("watch_blind", f"A watched page could not be read twice: it may have moved: {url} . It is read again next week by itself.", [("OK", "OK")], tier="week",
                     default="it is tried again next week", expires_h=24 * 7, dedupe_key=f"facts_blind|{url}|{now_utc():%G-W%V}")
         for url in changed:
-            NT.send("platform_change", f"A platform page changed: <a href='{url}'>{url}</a>. Your feature watch is switched off, so nothing reads it now; switched on, R&D reads the page and files an action by itself.",      # JOB 38 (G12c, item 630): never a Claude chat
-                    [("Discuss", "DISCUSS facts"), ("Noted", "NOTED")], tier="week", default="noted", expires_h=24 * 7, dedupe_key=f"facts|{url}|{now_utc():%G-W%V}")
+            NT.send("platform_change", f"A platform page changed: {url} . Your feature watch is switched off, so nothing reads it now; switched on, R&D reads the page and files an action by itself.",      # JOB 38 (G12c, item 630): never a Claude chat
+                    [("Noted", "NOTED")], tier="week", default="noted", expires_h=24 * 7, dedupe_key=f"facts|{url}|{now_utc():%G-W%V}")
     if done is not None: return done      # FEATURE_WATCH_ON: the classed pages (the watch_blind cards, if any, went above)
     log(f"facts watch: {len(state)} page(s) checked, {len(changed)} changed"); return changed

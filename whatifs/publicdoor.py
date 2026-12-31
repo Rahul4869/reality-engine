@@ -464,10 +464,10 @@ def felt_lock():
 
 GOOGLE_KEY = "recharge|google"             # the ONE card about Google's money (steward.tell_account writes it too, when Google itself refuses)
 GOOGLE_WHY = "Google's balance"
-GOOGLE_LINE = ("Recharge Google: no new Short is started. The pipeline counts USD {left:.2f} left with Google, and one Short needs about USD {need:.2f} of it (its pictures, and the looks at the finished film: "
+GOOGLE_LINE = ("Recharge Google: no new Short is started. The pipeline counts USD {left:.2f} left with Google, and one Short needs about USD {need:.2f} of it (for the {what}: "
                "without them it could never go out). Nothing is paid for meanwhile. Recharge Google: {url} - then tap I have recharged on your dashboard's Money tab and type the "
                "balance Google's own page shows now, in US dollars. If that page shows more already, typing it is enough.")
-GOOGLE_UNTOLD = ("Recharge Google: no new Short is started. Google itself said that its balance ran out, and one Short needs about USD {need:.2f} of it (its pictures, and the looks at the finished film: "
+GOOGLE_UNTOLD = ("Recharge Google: no new Short is started. Google itself said that its balance ran out, and one Short needs about USD {need:.2f} of it (for the {what}: "
                  "without them it could never go out). Nothing is paid for meanwhile. Recharge Google: {url} - then tap I have recharged on your dashboard's Money tab and type the "
                  "balance that page shows now, in US dollars. It is tried again by itself every day.")
 GOOGLE_WAIT_H, GOOGLE_TRY_H = 48, 24       # row 27: how long his word about a short count is waited for; how long Google's own refusal holds before it is tried again
@@ -500,7 +500,8 @@ def google_short(form=None):
     if left is not None and left >= need: return ""
     by_him = left is None or S("GOOGLE_SHORT_SINCE") and not _since("GOOGLE_SHORT_SINCE", GOOGLE_WAIT_H)
     if by_him and not _since("GOOGLE_REFUSED_AT", GOOGLE_TRY_H): return ""
-    return (GOOGLE_UNTOLD if by_him else GOOGLE_LINE).format(left=max(0.0, left or 0.0), need=need, url=DS.recharge_urls()["google"])
+    from whatifs import steward as STW
+    return (GOOGLE_UNTOLD if by_him else GOOGLE_LINE).format(left=max(0.0, left or 0.0), need=need, url=DS.recharge_urls()["google"], what=STW.what_stops("google", names=True))
 
 
 YOUTUBE_KEY, YOUTUBE_WHY = "uploads_private|youtube_refuses", "YouTube refuses our channel"

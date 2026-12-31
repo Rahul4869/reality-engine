@@ -298,7 +298,8 @@ def audit_nudge(eps):
     and the audit is not approved, one email a week says exactly what to do. Never blocks anything."""
     st_ = audit_state()
     from whatifs import launch as LA
-    if LA.lock_state() != "on": return                               # v9.3.1: the audit form is only needed if the upload check found a lock
+    from whatifs import storyshort as STY
+    if LA.lock_state() != "on" or STY.on(): return                   # v9.3.1: the audit form is only needed if the upload check found a lock; K56: our films are public, the lock's own mail and card say what to do
     if st_ == "approved" or not any(e.get("yt_id") for e in eps): return
     last = parse_iso(S("AUDIT_NUDGE_AT"))
     if last and now_utc() - last < dt.timedelta(days=6): return
@@ -2760,8 +2761,9 @@ def money_check():
     try:                                                         # v8.10: prepaid Gemini credit (TTS + writing + checks) and the monthly headroom view
         left = G.gemini_left_usd()
         if low("google"):
-            due.append((_pace_days("google", left), RECHARGE["google"][0], RECHARGE["google"][1], urls["google"], f"about <b data-n='Google credit'>${left:.2f}</b> of prepaid credit left. "
-                        "If it runs out, no new Short is started until you recharge: only Google can look at the finished film."))
+            from whatifs import steward as STW
+            due.append((_pace_days("google", left), RECHARGE["google"][0], STW.what_stops("google", names=True), urls["google"], f"about <b data-n='Google credit'>${left:.2f}</b> of prepaid credit left. "
+                        + STW.what_stops("google")))
         prop = G.kling4_proposal(); mk = now_utc().strftime("%Y-%m")
         if prop and S("KLING4_MAIL_MONTH") != mk:
             h = G.headroom(); set_setting("KLING4_MAIL_MONTH", mk)
@@ -2778,10 +2780,12 @@ def money_check():
         if (msgs or due) and not advised: NT.mail("topup", "Top-up reminder", _recharge_html(due, msgs), dedupe_key="topup|" + NT._india_day())
         return
     for prov, k in (("fal", "fal"), ("anthropic", "claude")):
-        name, what, url = RECHARGE[k][0], RECHARGE[k][1], urls[k]; days = 0.0 if word.get(k) == "EMPTY" else G.runway_days(prov)
+        from whatifs import steward as STW
+        name, what, url = RECHARGE[k][0], STW.what_stops(k, names=True), urls[k]; days = 0.0 if word.get(k) == "EMPTY" else G.runway_days(prov)
         if low(k):
             due.append((days, name, what, url, f"about <b data-n='{name} credit'>{days:.0f} days</b> of credit left."))
-    if (msgs or due) and not advised: NT.mail("topup", "Top-up reminder", dedupe_key="topup|" + NT._india_day(), html=_recharge_html(due, msgs, "<p>If you do nothing: videos already scheduled still publish, but no new video can be made once the fal or Claude credit runs out (pictures have no free stand-in; without Claude no new story is written, only the stories that lie ready are filmed, and the checking moves to Gemini). If you switch on automatic recharge on a provider's own page, also switch on \"Automatic recharge\" in your dashboard's Money tab: these reminders then stop.</p>"))
+    from whatifs import steward as STW
+    if (msgs or due) and not advised: NT.mail("topup", "Top-up reminder", dedupe_key="topup|" + NT._india_day(), html=_recharge_html(due, msgs, f"<p>If you do nothing: videos already scheduled still publish. fal: {STW.what_stops('fal')} Claude: {STW.what_stops('claude')} If you switch on automatic recharge on a provider's own page, also switch on \"Automatic recharge\" in your dashboard's Money tab: these reminders then stop.</p>"))
 
 def monthly_jobs(now=None, fetch=None):
     """Once a month, on the tick (monthly_brief asks it first, before the brief's switch): the sellers' pages' end dates into the one table, the counted

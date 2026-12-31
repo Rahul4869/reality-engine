@@ -72,7 +72,6 @@ def title_features(title):
 HERO_FACES, OTHER_FACES = ("sly", "calm"), ("angry", "scared", "surprised", "love")
 A_BY_S, B_BY_S, B_ABOUT_S = 10.0, 40.0, 25.0
 MOVING = re.compile(r"\b(?:fly|flies|flying|flown|explod\w*|explosion|break\w*|broken|burst\w*|crash\w*|smash\w*|shatter\w*)\b", re.I)
-SPARE_WORDS = ("NOT AGAIN", "STOP IT", "ONLY ME", "TOO LATE", "NEVER AGAIN", "OH NO")
 COVER_ASK = """THE TWO COVERS. Add to the same JSON "covers": {"a": {...}, "b": {...}}, each:
 {"line": the number of a line of THE OPENING, "hero": "the hero", "hero_face": "calm|sly", "other": "a second person of the story", "other_face": "angry|scared|surprised|love", "thing": "one thing", "words": "1 to 4 words to letter on the thing"}
 Each cover is a picture of its own, made to be tapped. TWO living faces, large, a hand's breadth to an arm apart, with OPPOSITE feelings: the hero calm or slyly smiling, the other beside himself.
@@ -126,12 +125,12 @@ def order_faults(o, k, at, cast, title=""):
 
 
 def _words_of(lines, at, title, carrier, taken):
-    """Words for a cover out of the story: what stands on a thing in the first 40 s, the carrier, else a spare; never a word of the title."""
+    """Words for a cover out of the story: what stands on a thing in the first 40 s, else the carrier; never a word of the title. "" = the story gives none: the film's own title then does (comicfilm._title_words)."""
     bad = set(_words(title)) - SMALL_WORDS
-    for c in [l.get("shown") for i, l in enumerate(lines) if at[i] < B_BY_S] + [carrier, *SPARE_WORDS]:
+    for c in [l.get("shown") for i, l in enumerate(lines) if at[i] < B_BY_S] + [carrier]:
         c = " ".join(str(c or "").split()).strip(" .!").upper()
         if 1 <= len(c.split()) <= 4 and len(c) <= 24 and c not in taken and not bad & set(_words(c)): return c
-    return SPARE_WORDS[0]
+    return ""
 
 
 def mend_order(order, lines, clock, cast, title="", carrier=""):
@@ -150,7 +149,9 @@ def mend_order(order, lines, clock, cast, title="", carrier=""):
         if not o.get("power"): thing = " ".join(MOVING.sub("", thing).split())
         o["thing"] = thing or _low(carrier) or "note"
         w = " ".join(str(o.get("words") or "").split())
-        if not 1 <= len(w.split()) <= 4 or (set(_words(w)) & set(_words(title))) - SMALL_WORDS or w.upper() in used: w = _words_of(lines, at, title, carrier, used)
+        if not 1 <= len(w.split()) <= 4 or (set(_words(w)) & set(_words(title))) - SMALL_WORDS or w.upper() in used:
+            from whatifs import comicfilm as CF
+            w = _words_of(lines, at, title, carrier, used) or CF._title_words(title, re.search(r"\d[\d,]*", str(title or "")))
         o["words"] = w.upper(); used.append(o["words"])
         i = _int(o.get("line"))
         if not 0 <= i < len(at) or at[i] >= (A_BY_S if k == "a" else B_BY_S) or (k == "b" and i == out["a"]["line"]):

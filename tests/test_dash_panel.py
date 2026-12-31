@@ -260,7 +260,7 @@ def test_the_switches_the_mails_name_are_on_the_page_and_tap_their_cells(setting
                                   ("character_theater", "Characters on screen", "CHARACTER_THEATER_ON", "whatifs/sheets.py"), ("auto_reload", "Automatic recharge", "AUTO_RELOAD_ON", None)):
         assert DS.SETTINGS_MAP[key][0] == cell and cell in core.DEFAULTS and key not in DS.LATER
         assert f'data-toggle="{key}"' in page or f'tg("{key}", "{title}"' in page, key
-        if src: assert f'\\"{title}\\" in your dashboard (More, Controls)' in open(src, encoding="utf-8").read(), src
+        if src: assert f'\\"{title}\\" ' + ("on your dashboard, under Settled, Controls" if src.endswith("launch.py") else "in your dashboard (Settled, Controls)") in open(src, encoding="utf-8").read(), src
     assert DS.route("SET|upload_lock|false") == (True, "UPLOAD_LOCK = off") and LA.lock_state() == "off"
     assert DS.route("SET|upload_lock|true") == (True, "UPLOAD_LOCK = on") and LA.lock_state() == "on"
     assert DS.route("SET|skip_below_bar|true")[0] and core.S("SKIP_IF_BELOW_BAR", bool) is True
