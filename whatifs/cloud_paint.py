@@ -12,7 +12,7 @@ SHIPPED = 0.15                      # seconds one painted picture takes, as ship
 START_S = 40                        # a machine's start
 LIMIT_S, USD_MOST = 2700, 2.0       # the longest an order may take, and the most one may cost (cloud_stage's own)
 HERE = os.path.dirname(os.path.abspath(__file__))
-PAINT_MODULES = ("paintlive", "paintseat", "paintband", "paintmove", "poses", "paintshot", "skyfx", "skyfx2", "skyfx3", "skyfx4", "skyfx5", "finish", "truecolour", "wordplace")     # the drawing laid beside this file for the machine (stagejob._cloud_paint)
+PAINT_MODULES = ("paintlive", "paintseat", "paintband", "paintmove", "poses", "paintshot", "skyfx", "skyfx2", "skyfx3", "skyfx4", "skyfx5", "finish", "truecolour", "wordplace", "facewhole")     # the drawing laid beside this file for the machine (stagejob._cloud_paint)
 
 
 def frame_s():
@@ -65,7 +65,8 @@ def paint_segment(p):
         from whatifs import paintlive as PL
         plan, seg = p["plan"], p["seg"]; fps = int(p.get("fps") or seg.get("fps") or plan.get("fps") or 30)
         layers = PL.stage({**plan, "w": int(plan.get("w") or 1920), "h": int(plan.get("h") or 1080)}, d)      # the stage of a single picture (see paintfilm._draw_segment)
-        from whatifs import wordplace as WP
+        from whatifs import facewhole as FW, wordplace as WP
+        FW.settle(plan, layers)
         WP.settle(plan, lambda n: PL.draw(plan, layers, n))
         factors = p.get("mouth") or []; base = int(seg.get("from", 0)) - int(seg.get("shot_from", 0)); w, h = int(plan.get("w") or 1920), int(plan.get("h") or 1080); film, cube = os.path.join(d, "s.mp4"), ""
         if p.get("finish"):

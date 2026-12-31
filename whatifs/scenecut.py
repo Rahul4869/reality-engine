@@ -1732,8 +1732,8 @@ def _run(lid, now):
             more = copy.deepcopy(plain); got = PA.phone(p, more, script, src, lambda: _keep(lid, st, now), lambda inr: CF._had(lid) + inr <= _film_stop(lid) + 1e-9, film=lid, again=True)
             if got >= moved: ups, moved = more, got
         if PA.on() and moved < 1.0: _worse(lid, f"{1 - moved:.0%} of its views have no clip of their own")
-        from whatifs import finish as FIN
-        PC.draw(FIN.first_light(ups, [sum(q["secs"] for q in ups[:i]) for i in range(len(ups))], script), src, wd, silent)      # its first seconds readable in daylight (1 Jan 2027)
+        from whatifs import facewhole as FW, finish as FIN
+        PC.draw(FIN.first_light(FW.known(ups, [q.get("at") for q in ups], script), [sum(q["secs"] for q in ups[:i]) for i in range(len(ups))], script), src, wd, silent)      # its first seconds readable in daylight (1 Jan 2027)
         if PC.STOOD: _worse(lid, f"{len(set(PC.STOOD))} shot(s) drawn in their plainest form")
         SF._store(one, "silent", wd, ["silent.mp4"])
     else:

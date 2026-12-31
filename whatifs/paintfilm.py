@@ -1793,6 +1793,8 @@ def segments(script, v=None):
                         "shot_from": a, "fps": fps, "start_s": round((a + offs[j]) / fps, 3), "plan": plan if isinstance(plan, dict) else {}})
     out = _sub_ask(PP.loud_words(_held_for(out, breaths(script, v), fps), script, v), script)
     from whatifs import finish as FIN
+    from whatifs import facewhole as FW
+    out = [{**g, "plan": P} for g, P in zip(out, FW.known([g["plan"] for g in out], [g["shot"] for g in out], script))]
     return [{**g, "plan": P} for g, P in zip(out, FIN.first_light([g["plan"] for g in out], [g["from"] / fps for g in out], script))]
 
 
@@ -1832,7 +1834,7 @@ def _pics_of(plan):
 
 def _drawer_fp():
     h = hashlib.md5()
-    for name in ("paintlive", "paintseat", "paintband", "paintmove", "poses", "paintshot", "paintfilm", "skyfx", "skyfx2", "skyfx3", "skyfx4", "skyfx5", "eyelaws", "truecolour", "wordplace"):      # every module that draws
+    for name in ("paintlive", "paintseat", "paintband", "paintmove", "poses", "paintshot", "paintfilm", "skyfx", "skyfx2", "skyfx3", "skyfx4", "skyfx5", "eyelaws", "truecolour", "wordplace", "facewhole"):      # every module that draws
         try:
             with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), name + ".py"), "rb") as f:
                 h.update(name.encode() + b"\0" + f.read() + b"\0")
@@ -1847,7 +1849,7 @@ def segment_name(seg, idx):
     plan = seg.get("plan") or {}
     payload = {"plan": {k: plan.get(k) for k in ("layers", "cam", "sweep", "sparks", "shut", "rain", "shade", "w", "h", "secs", "bridge", "bridge_out", "letters", "sweep_under")},
                "fps": seg.get("fps"), "frames": seg.get("frames"), "at": seg.get("from", 0) - seg.get("shot_from", 0),
-               "pics": _pics_of(plan), "drawer": _drawer_fp(), **({"finish": FIN.version()} if FIN.on() else {}), **({"breath": plan["breath"]} if plan.get("breath") else {}), **({"light": plan["light"]} if plan.get("light") else {})}
+               "pics": _pics_of(plan), "drawer": _drawer_fp(), **({"finish": FIN.version()} if FIN.on() else {}), **({"breath": plan["breath"]} if plan.get("breath") else {}), **{k: plan[k] for k in ("light", "faces", "edge") if plan.get(k)}}
     return f"pscene{idx:03d}_" + hashlib.md5(json.dumps(payload, sort_keys=True, default=str).encode()).hexdigest()[:12] + ".mp4"
 
 
@@ -1976,7 +1978,8 @@ def _draw_raw(seg, dest, wd, voice=None, cube=""):
     plan["fps"] = int(seg.get("fps") or plan.get("fps") or 30)
     PS.check(plan)
     layers = PL.stage({**plan, "w": int(plan.get("w") or 1920), "h": int(plan.get("h") or 1080)}, wd)      # the same stage a single picture is drawn on: staged at the plain size, every being in poses stood too high and too small wherever the camera came near (29 Dec 2026)
-    from whatifs import wordplace as WP
+    from whatifs import facewhole as FW, wordplace as WP
+    FW.settle(plan, layers)      # every face whole or out of the picture
     WP.settle(plan, lambda n: PL.draw(plan, layers, n))      # a loud word finds the empty place of these pictures
     part = str(dest) + ".part.mp4"
     base = int(seg.get("from", 0)) - int(seg.get("shot_from", 0))
