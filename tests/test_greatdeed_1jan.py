@@ -57,7 +57,7 @@ def test_every_silence_holds_its_blow_because_the_deed_lands_on_the_last_word():
 
 
 def test_the_director_and_the_film_machine_are_told_where_it_lands():
-    assert FP.ORDER.count("lands") == 1 and "last of its line" in FP.ORDER
+    assert "lands" not in FP.ORDER and len(FP.asked()) <= 4900      # said beside the scene it is for (told, below), not in every order
     x, units, lines = _told(n=4, every=4); y, units, alone = BR.room_for_the_blow(x, units, lines, R); part, clock = _scenes(units, lines); rows = _paper(units, lines)
     assert FP.landing(part[3], rows, clock)["word"] == "down" and FP.landing(part[0], rows, clock) is None and FP.landing(part[3], rows, None) is None
     shot = {"secs": 5.0, "flow": {"goes": [{"at": 0.0, "does": "The stone falls on the wall.", "lands": 3.2}], "who": [], "place": "yard"}}

@@ -75,7 +75,7 @@ def _way(plan, L, times, w, h):
     return (float(at[0]), float(at[1]), 1 + (push[0] - 1) * g, 1 + (push[1] - 1) * g), screen, lambda q: {**C, "at": [round(float(v), 4) for v in q[:2]], "push": [round(float(1 + (v - 1) / g), 4) for v in q[2:]]}
 
 
-def judge(way, tracks, times, asp, rest=None, room=0.0):
+def weigh(way, tracks, times, asp, rest=None, room=0.0):
     """(seconds in which a standing face is cut, seconds in which two that nearly touch are shown nearer than at rest or for the first time, whole faces a moment) of a camera's way."""
     ux, vx, uy, vy = way; n = len(times); dt = (times[-1] - times[0]) / max(1, n - 1); cut = close = 0.0; seen = []
     H = np.array([[q if q else (np.nan,) * 3 for q in t] for t in tracks], float).reshape(len(tracks), n, 3); X, Y, r = ux + vx * H[..., 0], uy + vy * H[..., 1], vx * H[..., 2]; bad, out = _state(X, Y, r, asp, room); there = np.isfinite(X); bad &= there & (r >= LEAST_R); out |= ~there
@@ -94,15 +94,15 @@ def framed(plan, L, eyes=(), w=1920, h=1080):
     """(the camera that keeps every face whole or out, seconds cut before, after), or None: it is right as it is, or nothing better is found."""
     T0 = float((plan.get("span") or [0])[0]); times = np.linspace(T0, T0 + float(plan["secs"]), STEPS); tracks = _tracks(L, eyes, times); asp = w / h
     if not tracks: return None
-    own, screen, cam = _way(plan, L, times, w, h); base = screen(own); cut0, close0, whole0, rest = judge(base, tracks, times, asp)
+    own, screen, cam = _way(plan, L, times, w, h); base = screen(own); cut0, close0, whole0, rest = weigh(base, tracks, times, asp)
     if cut0 <= CUT_S and close0 <= CUT_S: return None
     kept = whole0.mean(axis=1) >= .6; mid = lambda W: ((.5 - W[0]) / W[1], (.5 - W[2]) / W[3]); m0 = mid(base)
-    def cost(q):
+    def hurt(q):
         W = screen(q)
         if min(np.min(-W[0]), np.min(W[0] + W[1] - 1), np.min(-W[2]), np.min(W[2] + W[3] - 1)) < min(0.0, np.min(-base[0]), np.min(base[0] + base[1] - 1), np.min(-base[2]), np.min(base[2] + base[3] - 1)) - 1e-6: return None      # beyond the painting's rim
-        cut, close, whole, _r = judge(W, tracks, times, asp, rest, ROOM); m = mid(W); lost = float((whole0[kept] & ~whole[kept]).mean()) if kept.any() else 0.0
+        cut, close, whole, _r = weigh(W, tracks, times, asp, rest, ROOM); m = mid(W); lost = float((whole0[kept] & ~whole[kept]).mean()) if kept.any() else 0.0
         far = np.mean(9 * ((m[0] - m0[0]) ** 2 + (m[1] - m0[1]) ** 2) + 2.6 * np.log(W[1] / base[1]) ** 2); still = abs((W[1][-1] - W[1][0]) - (base[1][-1] - base[1][0])); return cut * 3 + close * 3 + lost * 20 + far + .3 * still, cut, close, lost
-    best, got = own, cost(own); keyed = len(own) == 3
+    best, got = own, hurt(own); keyed = len(own) == 3
     if keyed: tries = [(x, y, z) for x in np.linspace(-.24, .24, 9) for y in np.linspace(-.24, .24, 9) for z in (1, 1.05, 1.1, 1.18, 1.27, 1.38)]
     else:
         flat = min(own[2:]); tries = [(x, y, a, b) for x in np.linspace(0, 1, 9) for y in np.linspace(0, 1, 9) for a, b in dict.fromkeys([(own[2] + i, own[3] + j) for i in OVER for j in OVER if abs(i - j) <= .1] + [(flat + i, flat + i) for i in OVER]) if 1 <= a <= max(K_MOST, own[2]) and 1 <= b <= max(K_MOST, own[3])]
@@ -110,7 +110,7 @@ def framed(plan, L, eyes=(), w=1920, h=1080):
         if fine: tries = [tuple(b + d * fine * (1 if i < 2 else .4) for i, (b, d) in enumerate(zip(best, D))) for D in np.array(np.meshgrid(*[(-1, 0, 1)] * len(own))).reshape(len(own), -1).T]
         if fine and not keyed: tries = [(min(1, max(0, q[0])), min(1, max(0, q[1])), max(1.0, q[2]), max(1.0, q[3])) for q in tries]
         for q in tries:
-            c = cost(q)
+            c = hurt(q)
             if c and c[0] < got[0]: best, got = q, c
     return (cam(best), round(float(cut0), 2), round(float(got[1]), 2)) if best is not own and got[1] + got[2] <= .5 * (cut0 + close0) and got[3] <= .1 else None
 

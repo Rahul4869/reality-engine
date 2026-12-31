@@ -26,7 +26,7 @@ def _rows(path):
 
 def test_golden_a_whole_short_read_with_the_sound_off(tmp_path):
     said = _said(LINES); before = repr(said); path = SC.captions(said, str(tmp_path / "a.ass"), hero=("hero", "mo")); R = _rows(path); text = [r[4] for r in R]
-    assert any(t.startswith("900 FEET") for t in text) and any("10,000 GODS" in t for t in text) and any(t.startswith("100 %") for t in text) and any(t.startswith("NINE") for t in text)      # 1 Jan 2027: "nine" alone stood 0.3 s; no caption flashes by any more
+    assert all(f" {w} " in f" {' '.join(text)} " for w in ("900 FEET", "10,000 GODS", "100 %", "NINE"))      # as one stream: how many words a group holds follows the font of the machine      # 1 Jan 2027: "nine" alone stood 0.3 s; no caption flashes by any more
     assert " / " not in open(path, encoding="utf-8").read() and all(len(t.split()) <= 5 for t in text)
     cap = int(re.search(r"Style: Cap,[^,]+,(\d+)", open(path, encoding="utf-8").read())[1]); big = {r[0]: r[2] and r[2] / cap == pytest.approx(160 / 88, abs=.02) for r in R}      # drawn, a caption's letters are 88 high and these 160
     of = lambda words: next(r for r in R if r[4].startswith(words)); assert all(big[of(w)[0]] for w in ("NO.", "SIT.", "YES!")) and not big[of("KNEEL")[0]]
