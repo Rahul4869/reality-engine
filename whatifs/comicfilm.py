@@ -3472,8 +3472,11 @@ def _cover_anew(row, rec, path, wd):
 def _first_painted(fid):
     """Is this a painted film while no other painted one is on YouTube (cell PAINT_FIRST_PRIVATE)? Then it goes up private: a person looks at it before anybody else does."""
     if not S("PAINT_FIRST_PRIVATE", bool): return False
-    painted = {str(r.get("id")) for r in ST.rows(REC) if '"painted"' in str(r.get("json") or "")}
-    return str(fid) in painted and not any(str(r.get("yt_id") or "").strip() and str(r.get("id")) in painted - {str(fid)} for r in store().rows("Specials"))
+    painted = {str(r.get("id")) for r in ST.rows(REC) if '"painted"' in str(r.get("json") or "")}; rows = store().rows("Specials")
+    mine = next((str(r.get("ts") or "") for r in rows if str(r.get("id")) == str(fid)), "")      # job 89: the first painted film is the one made first, also while its upload waits (a refused upload made two private for ever)
+    others = [r for r in rows if str(r.get("id")) in painted - {str(fid)}]
+    if mine and any(str(r.get("ts") or "") and str(r.get("ts")) < mine for r in others): return False
+    return str(fid) in painted and not any(str(r.get("yt_id") or "").strip() and not (mine and str(r.get("ts") or "") > mine) for r in others)
 
 def _kept_private(fid, private):
     """JOB K30 D: the film's own paper carries it (p["private"]): one once begun or sent as private, of the desk or standing still stays private, whichever job sends it and however often a send is put back."""
