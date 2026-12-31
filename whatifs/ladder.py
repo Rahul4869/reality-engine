@@ -694,7 +694,7 @@ def own_text(r, link="", word="Full story: "):
         find = FIND.ask(r.get("id")); more = (chr(10) + find if find else "") + (chr(10) + INVITE if S("STORY_3D_ON", bool) and '"from_comment"' in ST.form() else "") + more + _thanks(r.get("id")); q = ST.question_of(r.get("id"))
         if q: return q + more
         said = " ".join(str(r.get("hook_line") or "").split()).replace('"', "'")
-        if said: return f'"{said}" What would you do here?' + more      # a scene Short's premise is its long film's title: two Shorts would get one comment
+        if said: return f'"{said}" {_film_question(r) or "What would you do here?"}' + more      # a scene Short's premise is its long film's title: two Shorts would get one comment
     p = " ".join(str(r.get("premise") or r.get("title") or "").split()).strip().rstrip("?.!").strip()
     if p.lower().startswith("what if "): p = p[8:].strip()
     if not p: return ""
@@ -770,6 +770,14 @@ def _deal(d):
     """1 Jan 2027: the deal of a long film's short record, whole and ending on its question; "" = its dare has not two sides with a reason each (every paper written before)."""
     from whatifs import filmlaws as FL
     deal = FL.deal_of((d or {}).get("dare")); return FL.deal_words(deal) if FL.two_sided(deal) else ""
+
+def _film_question(r):
+    """1 Jan 2027: what the comment under a little story asks: its long film's own deal, as one question with its two answers; "" = no such film, or its paper has no deal."""
+    from whatifs import filmlaws as FL, scenecut as SC
+    try:
+        mine = r if SC.scene_of(r) else next((x for x in store().rows("Specials") if str(x.get("id")) == str(r.get("id"))), {}); deal = FL.deal_of(_rec_of(SC.scene_of(mine) or "-").get("dare"))
+        return FL.deal_question(deal) if deal.get("a") or FL.two_sided(deal) else ""
+    except Exception as e: log(f"ladder: the deal of the long film was not read ({scrub(e)[:80]})", "WARN"); return ""
 
 def _rec_of(fid):
     from whatifs import comicidea as CI

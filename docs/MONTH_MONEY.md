@@ -22,7 +22,7 @@ Written ahead, a paper's Claude steps go through Message Batches at half price; 
 | the writer's step master_sound: 1 call(s) | 1 | 8.07 | 4.04 | 27.09 | 13.54 |
 | the told road's step telling: 1 call, 3 at most | 1 | 42.36 | 21.18 | 127.08 | 63.54 |
 | the told road's step telling_reader: 1 call, 2 at most | 1 | 3.23 | 1.61 | 6.46 | 3.23 |
-| the told road's step telling_mend: 1 call, 2 at most | 1 | 6.05 | 3.02 | 12.10 | 6.05 |
+| the told road's step telling_mend: 1 call, 3 at most | 1 | 6.05 | 3.02 | 18.15 | 9.07 |
 | the told road's step openings: 1 call, 1 at most | 1 | 6.05 | 3.02 | 6.05 | 3.02 |
 | the told road's step openings_pick: 1 call, 1 at most | 1 | 1.51 | 0.76 | 1.51 | 0.76 |
 | one mend of the paper by the film's laws, usually; repairs at most | 0 | 0.00 | 0.00 | 0.00 | 0.00 |
@@ -36,7 +36,7 @@ Written ahead, a paper's Claude steps go through Message Batches at half price; 
 | two more titles for YouTube's own test: one small call of the title writer when a painted film's covers stand | 1 | 8.00 | 8.00 | 12.00 | 12.00 |
 | the two covers beside eight real ones, one look each; a new try after them is looked at alone and once on the shelf | 2 | 2.68 | 2.68 | 5.36 | 5.36 |
 | the looks at the finished film: its check and the door's judge; mend rounds and redraws asked again at most | 2 | 44.59 | 44.59 | 225.16 | 225.16 |
-| one long film, painted places apart | | 748.14 | 655.57 | 1,739.74 | 1,428.23 |
+| one long film, painted places apart | | 748.14 | 655.57 | 1,745.79 | 1,431.25 |
 | its stop (the most one film may cost) | | | | | 1,500 |
 
 ## One Short
@@ -49,7 +49,7 @@ Written ahead, a paper's Claude steps go through Message Batches at half price; 
 
 | line | count | usual (Rs) |
 |---|---|---|
-| 8 long films at what a painted, moving film costs (Rs 1,472 each) | 8 | 11,776.24 |
+| 8 long films at what a painted, moving film costs (Rs 1,472 each) | 8 | 11,776.56 |
 | their moving scenes past the machine's free dollars | 8 | 523.16 |
 | 8 Shorts, each staged anew from a scene of a film | 8 | 480.00 |
 | their moving pictures on the machine | 8 | 760.96 |
@@ -61,8 +61,8 @@ Written ahead, a paper's Claude steps go through Message Batches at half price; 
 | one repair: a build and its second reading | 1 | 235.03 |
 | kept free for what no estimate knows (not spent) | 1 | 300.00 |
 | the month's top | | 14,750 |
-| planned | | 14,520.24 |
-| left under the top | | 229.76 |
+| planned | | 14,520.56 |
+| left under the top | | 229.44 |
 
 ## What gives way first when it gets tight
 
