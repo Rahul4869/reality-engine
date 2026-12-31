@@ -102,6 +102,7 @@ def test_the_huge_voice_is_lower_as_long_and_as_loud():
     from whatifs import storyvoice as SV
     if not SV.has_rubberband(): pytest.skip("this machine's ffmpeg has no rubberband")
     sr = 24000; t = np.arange(sr) / sr; x = (.3 * np.sin(2 * np.pi * 200 * t)).astype(np.float32); y = SV._filter_piece(x, sr, SV.AGE_FILTERS["HUGE"]); top = np.argmax(np.abs(np.fft.rfft(y))) / (len(y) / sr)
+    loud = SV._filter_piece((np.sign(x) * .95).astype(np.float32), sr, SV.AGE_FILTERS["HUGE"]); assert np.abs(loud).max() <= 1.0      # never cut flat where it is written
     assert len(y) == len(x) and 158 <= top <= 166 and abs(np.sqrt(np.mean(y ** 2)) / np.sqrt(np.mean(x ** 2)) - 1) < .1
 
 

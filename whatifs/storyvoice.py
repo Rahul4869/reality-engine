@@ -235,6 +235,7 @@ def _filter_piece(seg, sr, af):
     r_in = float(np.sqrt(np.mean(np.asarray(seg, np.float64) ** 2)))
     r_out = float(np.sqrt(np.mean(np.asarray(y, np.float64) ** 2)))
     if r_in > 1e-9 and r_out > 1e-9: y = (y * (r_in / r_out)).astype(np.float32)
+    if (high := float(np.abs(y).max())) > 1.0: y = (y * (.97 / high)).astype(np.float32)      # it would be cut flat where it is written (_write_wav)
     edge = min(int(round(AGE_EDGE_S * sr)), n // 2)
     if edge > 0:
         w = (0.5 - 0.5 * np.cos(np.pi * np.linspace(0.0, 1.0, edge, dtype=np.float64))).astype(np.float32)
