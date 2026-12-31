@@ -1759,7 +1759,7 @@ def segments(script, v=None):
     for i, plan in enumerate(plans[:max(0, len(bounds) - 2)]):      # a cut that moved (paintalive._retime): this shot ends so much sooner, the next one begins then
         if isinstance(plan, dict) and plan.get("early"): bounds[i + 1] = max(bounds[i], bounds[i + 1] - int(round(float(plan["early"]) * fps)))
     out = []
-    from whatifs import paintalive as PA
+    from whatifs import paintalive as PA, paintplan as PP
     for i, plan in enumerate(plans):
         if i >= len(bounds) - 1:
             break
@@ -1790,7 +1790,7 @@ def segments(script, v=None):
                 continue
             out.append({"shot": i, "seg": j, "view": j, "from": a + offs[j], "to": a + offs[j + 1], "frames": offs[j + 1] - offs[j],
                         "shot_from": a, "fps": fps, "start_s": round((a + offs[j]) / fps, 3), "plan": plan if isinstance(plan, dict) else {}})
-    return _sub_ask(_held_for(out, breaths(script, v), fps), script)
+    return _sub_ask(PP.loud_words(_held_for(out, breaths(script, v), fps), script, v), script)
 
 
 SUB_ASK_S = 3.5                         # the seconds the one small ask stands over a long film's last picture
