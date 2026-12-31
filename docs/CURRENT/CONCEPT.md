@@ -1,24 +1,9 @@
 # CONCEPT - Reality Engine: one impossible power, one warm story, and it happens to you
 
-> Rewritten on 30 Dec 2026: the channel makes long painted, moving what-if films, and its Shorts are scenes of them. This page says what the CODE makes; the figures are in `SYSTEM.md`. The two older roads are described
-> below, under their own headings: the 3D story Shorts (no new one is made while `STORY_3D_ON` is FALSE) and the channel of November (it runs only where `STORY_ON` is FALSE).
+> Rewritten on 24 Dec 2026, when the story road (`STORY_ON`) became what the channel makes. This page says what the CODE makes. The older channel of November is described below, under its own heading:
+> it runs only where `STORY_ON` is FALSE.
 
-Brand: **Reality Engine**. The promise is the owner's own: it happens to YOU.
-
-## Today's film (`whatifs/comicfilm.py`)
-- **One kind only.** YOU meet one impossible thing; its one rule and its catch are told early. High stakes, never mundane, warm and funny, no gore.
-- **8 to 11 minutes, one narrator.** Each figure that speaks has its own voice.
-- **Painted and moving** (`whatifs/paintfilm.py`, `whatifs/flowplan.py`, `whatifs/paintalive.py`): every picture is painted for this film and shows the deed at its greatest; the figures act and the camera moves; unbroken scenes of a few seconds.
-- **The click is kept at once.** The title's promise is done in the picture by second 10 (cell `CLICK_KEPT_ON`).
-- **Shorts** (`whatifs/scenecut.py`): a scene of a public long film, drawn again for the upright picture, with its own hook words and title.
-- No sexual pictures, no false promise in a title or thumbnail, and the AI answer to each platform is the honest one (`whatifs/release.py`).
-
-# The 3D story Shorts (an older road: none is begun while `STORY_3D_ON` is FALSE)
-
-## What the code makes today
-- **Long films** (`whatifs/comicfilm.py`, cell `COMIC_ON`): drawn what-if story films of 8 to 11 minutes with one narrator, painted (`whatifs/paintplan.py`, cell `PAINTED_ON`, TRUE as shipped).
-- **Shorts** (`whatifs/scenecut.py`, cell `SCENE_ON`): upright scenes of a public long film, up to `SCENE_SHORTS` a film, drawn again for the upright picture.
-- The sections below about the story Short, its look, its one hero and the long film of a set describe the 3D road: no film of it is made while `STORY_3D_ON` and `SET_ON` are FALSE, as shipped.
+Brand: **Reality Engine**. The promise is the owner's own: it happens to YOU. Lane: short animated what-if stories about the people close to you.
 
 ## What a viewer gets (`whatifs/storyshort.py`)
 - **One film, one power, one day.** "What If You Turned Invisible, Except One Sock?" A person wakes up with one impossible thing, wants something from somebody close to him, gets it wrong, and the end is warm.

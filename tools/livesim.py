@@ -94,6 +94,7 @@ def CLOCK_time(): return CLOCK.now()
 
 # ------------------------------------------------------------------ the hours GitHub really gave (this repository's run history, read 22 Dec 2026: event "schedule")
 TICKS = """0011 0749 1716 2344|0657 1601 2235|0325 1139 1903 2344|0628 1449 2059|0131 0940 2158|0552 1727|0131 1021 2005|0245 1212 2151|0403 1343 2236|0411 1329 2113|0233 1054 1907|0134 1030 2337|1549|1345|1627|0859 1752|0050 0855 1753 2357|0711 1632 2253|0409 1603|0456 1630|0203 1439|0537 2223|1144|0544 2157|0932|0117 1617|1257|0626 1730 2331|0328 1025 1651 2105|0025 0549 1228 1750 2149|0109 0652 1304 1732 2028 2322|0215 0840 1510 1931 2242|0157 0842 1849""".split("|")
+SPECIALS = "2212 1847 1846 1914 1917 2219 1915 1948 1940 1840".split()      # cron 14:40
 LEARNS = "1923 1524 1508 1555 1600 1936 1530 1659 1717 1629".split()         # cron 09:41
 WEEKLY, MONTHLY = "1307", "1315"                                             # trends (Mondays), brief (the 1st)
 KEEPS, AHEAD = {1: "2012", 15: "2226"}, "0940"                                # Keep Alive (cron 03:00: its hours of 1 and 15 Dec 2026), Look Ahead (cron 02:40 on the 3rd: it has not run yet, the hour is a guess)
@@ -236,7 +237,7 @@ class Life:
             for x in TICKS[d % len(TICKS)].split(): self.put(hm(x), self.start_run, "pipeline.yml", "schedule", {})
             if self.backup:
                 for k in range(86400 // (BACKUP_MIN * 60)): self.put(t0 + 600 + k * BACKUP_MIN * 60, self.start_run, "pipeline.yml", "repository_dispatch", {})
-            self.put(hm(LEARNS[d % len(LEARNS)]), self.start_run, "learn.yml", "schedule", {})
+            self.put(hm(SPECIALS[d % len(SPECIALS)]), self.start_run, "special.yml", "schedule", {}); self.put(hm(LEARNS[d % len(LEARNS)]), self.start_run, "learn.yml", "schedule", {})
             if D.weekday() == 0: self.put(hm(WEEKLY), self.start_run, "trends.yml", "schedule", {})
             if D.day == 1: self.put(hm(MONTHLY), self.start_run, "brief.yml", "schedule", {})
             if D.day in KEEPS: self.put(hm(KEEPS[D.day]), self.start_run, "keepalive.yml", "schedule", {})
@@ -294,7 +295,11 @@ class Life:
         elif wf == "special.yml":
             kind = inputs.get("kind") or ""; g = "special-" + ("compilation" if kind == "compilation" else "film" if kind == "set" else "reel")
             h_ = inputs.get("rehearse") or ""; argv = ["special", "--kind", kind] + (["--rehearse"] if h_ == "true" else ["--rehearse", "--own", h_[4:]] if h_.startswith("own ") else ["--skip-wait"] if inputs.get("skip_wait") == "true" else []) if kind else ["special", "--kind", "special", "--if-due"]
-            add("special", argv, g, self.special.get("short_min", 60), False, 170)
+            if event == "schedule":
+                def due(job, code, out, text=""):
+                    if code != 0 or self.last_line(job) == "yes": T.queue(Job(r, "special", argv, g, 60, lead=170))
+                add("due", ["special", "--kind", "special", "--if-due", "--check"], "", 10, True, 25, due)
+            else: add("special", argv, g, self.special.get("short_min", 60), False, 170)
         elif wf == "preprod.yml":
             add("due", ["preprod", "--check"], "", 10, True, 25, lambda job, code, out: T.queue(Job(r, "preprod", ["preprod"], "preprod", 330, lead=150)) if code != 0 or self.last_line(job) == "yes" else None)
         elif wf in ("learn.yml", "trends.yml", "brief.yml"): add("run", [wf[:-4]], "sheet-heavy", 30 if wf == "trends.yml" else 60, False, 120)

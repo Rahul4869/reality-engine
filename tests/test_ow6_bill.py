@@ -58,21 +58,19 @@ def test_the_month_at_a_scripts_true_price_before_and_after_his_tap(setting, mon
     from tests.test_s1z_fit import _tap, _shipped, _fill, _clock, _forget, DEC, JAN, FEB
     from whatifs import governor as G
     _shipped(setting, monkeypatch); setting("SHORT_SCRIPT_INR", core.DEFAULTS["SHORT_SCRIPT_INR"][0]); setting("LOCALIZE_AFTER_HIT_ON", core.DEFAULTS["LOCALIZE_AFTER_HIT_ON"][0]); _fill(); _clock(monkeypatch, DEC); _forget()
-    # 1,589.77 (1,589.83 until 31 Dec 2026): the direction that heads every ask became shorter (data/story/DIRECTION.md, 135 -> 130 tokens), so a form-B stranger look is Rs 5.08, not 5.09
-    y = G.yields(DEC); assert G.cap_inr() == 6370 and G.month_need_inr() == 9280 and not y["fits"] and y["bridge"]["short_inr"] == pytest.approx(1589.77, abs=0.01) and G.split(DEC)["fit"] == 12, y
+    y = G.yields(DEC); assert G.cap_inr() == 6370 and G.month_need_inr() == 9280 and not y["fits"] and y["bridge"]["short_inr"] == pytest.approx(1589.83, abs=0.01) and G.split(DEC)["fit"] == 12, y
     _tap(monkeypatch, DEC)
     for w in (DEC, JAN, FEB):
         _clock(monkeypatch, w); _forget(); y = G.yields(w); assert G.month_need_inr() == 9280 and y["fits"] and y["bridge"] is None and G.split(w)["fit"] == 12, (w, y)
 
 
 def test_in_form_d_the_pushs_january_does_not_fit_after_his_tap(setting, monkeypatch):
-    """27 Shorts (January by its rate since 25 Dec 2026: the code no longer decides 23 or 27) need Rs 19,890; 23 at a script's true price needed Rs 17,930 (Rs 18,020 while every Short was translated, Rs 15,930 before row 6), over the cap: their clips shrink, none leaves the plan. December and February fit.
+    """27 Shorts (January by its rate since 25 Dec 2026: the code no longer decides 23 or 27) need Rs 19,830; 23 at a script's true price needed Rs 17,930 (Rs 18,020 while every Short was translated, Rs 15,930 before row 6), over the cap: their clips shrink, none leaves the plan. December and February fit.
     26 Dec 2026 (ruling 28): as shipped January has no count of the push. It is 12 Shorts and fits: need = the cap 11,500 + the hero's seconds (775.2 s at USD 0.035 and Rs 117 = 3,174.44) - what the month's room leaves them
     (10,590 - the reserve 300 - 4 long films x 665.84 x 1.1 - 12 Shorts x 373.17 = 2,882.26) = 11,792.18, up to the next ten. The push's January is held after that, for the month it was written with."""
     from tests.test_s1z_fit import _his, _tap, _clock, _forget, DEC, JAN, FEB
     from whatifs import governor as G
     _his(setting, monkeypatch); setting("SHORT_SCRIPT_INR", core.DEFAULTS["SHORT_SCRIPT_INR"][0]); setting("LOCALIZE_AFTER_HIT_ON", core.DEFAULTS["LOCALIZE_AFTER_HIT_ON"][0]); setting("SHORT_MOTION_ON", "TRUE"); _clock(monkeypatch, DEC); _forget(); _tap(monkeypatch, DEC)
-    # JAN 11,830 and FEB 11,520 (11,800 and 11,490 until 31 Dec 2026): a Short's two small Flash looks are now planned at the price of their day (costguard uses models._flash_cells), which doubles on 1 January
-    for w, need, fits in ((DEC, 12350, True), (JAN, 11830, True), (FEB, 11520, True)): _clock(monkeypatch, w); _forget(); assert (G.month_need_inr(), G.yields(w)["fits"]) == (need, fits), (w, G.month_need_inr())
+    for w, need, fits in ((DEC, 12350, True), (JAN, 11800, True), (FEB, 11490, True)): _clock(monkeypatch, w); _forget(); assert (G.month_need_inr(), G.yields(w)["fits"]) == (need, fits), (w, G.month_need_inr())
     from whatifs import push as PU
-    monkeypatch.setattr(PU, "LAST_MONTH", "2027-01"); _clock(monkeypatch, JAN); _forget(); assert (G.month_need_inr(), G.yields(JAN)["fits"]) == (19890, False), G.month_need_inr()      # 27 Shorts: the same two looks each (19,830 before)
+    monkeypatch.setattr(PU, "LAST_MONTH", "2027-01"); _clock(monkeypatch, JAN); _forget(); assert (G.month_need_inr(), G.yields(JAN)["fits"]) == (19830, False), G.month_need_inr()

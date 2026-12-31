@@ -188,7 +188,7 @@ def send_buttons(text, buttons, kind=None, now=None):
     return _go({"type": "interactive", "interactive": {"type": "button", "body": {"text": _body(text, 1024, [str(t) for t, _i in buttons[:3]])}, "action": {"buttons": bs}}}, kind, now)
 
 MENU_ROWS = [("today", "Today", "next slot, what's being made"), ("numbers", "Numbers", "views, retention, subs + chart"),
-             ("hot_topics", "Hot topics", "cited signals this week"), ("recommendations", "What to post", "next films + Shorts ideas"),
+             ("hot_topics", "Hot topics", "cited signals this week"), ("recommendations", "What to post", "next cases + Shorts ideas"),
              ("observations", "Observations", "what the engine noticed"), ("strategy", "Strategy", "the plan and why"),
              ("experiments", "Experiments", "tests running"), ("money", "Spend", "money vs cap + chart")]
 
@@ -784,7 +784,7 @@ def currency_watch(get=None):
     if cur == str(S("WA_CURRENCY_SEEN") or "").split(" ")[0]: return cur
     if cur != "INR":
         from whatifs import notify as NT
-        NT.send("wa_currency", f"WhatsApp may not deliver from 1 January 2027: its account at Meta is billed in {cur}, not in rupees. The way out is a rupee account under the same number: say yes in your chat with "
+        NT.send("wa_currency", f"WhatsApp may stop on 1 January 2027: its account at Meta is billed in {cur}, not in rupees. The way out is a rupee account under the same number: say yes in your chat with "
                 "Claude (it is there until 10 January) and it is made with you there; you add your card yourself. The way is not in this message's button: the pipeline cannot do it. Meta names the accounts of businesses in India; whether one paid by card is meant is not known. Nothing was changed: your dashboard "
                 "and your e-mail carry everything meanwhile.",
                 [("Done", "OK")], tier="now", default="nothing is changed; your dashboard and your e-mail carry everything", dedupe_key=f"wa_currency|{cur}")

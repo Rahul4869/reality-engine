@@ -22,8 +22,6 @@ def test_resume_from_the_policy_card(monkeypatch, setting):
 def test_expiry_reminders_14_then_3_days_once_each(monkeypatch):
     _quiet(monkeypatch); CT.ensure_expiry_seed(); CT.ensure_expiry_seed()
     assert len([r for r in core.store().rows("Expiry_Calendar") if r["item"].startswith("Anthropic key balance")]) == 1      # item 630 (TOOLS I3): the row once named after a Claude plan
-    assert [r["expires"] for r in core.store().rows("Expiry_Calendar") if r["item"].startswith("Anthropic key balance")] == [""]      # a new Sheet is seeded with no date: none is passed on day one
-    core.store().update("Expiry_Calendar", "item", "Anthropic key balance check", {"expires": "2026-12-10"})      # his date, typed
     assert CT.expiry_check(dt.datetime(2026, 11, 20, tzinfo=dt.timezone.utc)) == []
     assert CT.expiry_check(dt.datetime(2026, 11, 27, tzinfo=dt.timezone.utc)) == ["Anthropic key balance check:14"]
     assert CT.expiry_check(dt.datetime(2026, 11, 28, tzinfo=dt.timezone.utc)) == []
@@ -47,7 +45,6 @@ def test_advisor_weekly_card_mentions_money_and_once(monkeypatch):
 def test_dashboard_health_has_expiry_and_runs():
     from whatifs import dash as DS
     CT.ensure_expiry_seed(); core.store().append("Run_Log", [{"ts": core.iso(), "job": "tick", "level": "INFO", "message": "x"}])
-    core.store().update("Expiry_Calendar", "item", "Anthropic key balance check", {"expires": "2026-12-10"})      # his date, typed: a new Sheet seeds none
     h = DS.build_snapshot()["health"]; assert any(x["name"].startswith("Anthropic key balance") for x in h["expiring"]) and any(x["workflow"] == "tick" for x in h["last_runs"])
 
 # ---------------- pilots (K141), Outlier Lab (K142), bake-off (K143)

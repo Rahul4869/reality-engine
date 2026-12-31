@@ -9,7 +9,6 @@ import pytest
 from PIL import Image
 from tools import art_in as AI
 from whatifs import core
-from whatifs import ladder as LAD
 
 NOW = dt.datetime(2026, 12, 26, 9, 0, tzinfo=dt.timezone.utc)
 TITLE = "A Distinctive Handed Title"
@@ -183,7 +182,7 @@ def test_a_handed_film_without_an_hour_goes_up_private_once(handed, setting, cap
     assert r.get("ok"), r
     assert len(handed["ups"]) == 1 and handed["paid"] == [] and handed["door"] == []
     up = handed["ups"][0]; assert up["kw"].get("privacy") == "private" and not up["kw"].get("publish_at"), up
-    assert (up["title"], up["desc"], up["tags"]) == (TITLE, DESC + "\n\n" + LAD.WISH_ASK, TAGS), up      # K46c: his words word for word, and under every long film the one invitation
+    assert (up["title"], up["desc"], up["tags"]) == (TITLE, DESC, TAGS), up
     row = _row(r["id"]); assert row is not None, r
     assert (row["kind"], row["format"], row["title"]) == (CF.KIND, CF.FORMAT, TITLE)
     assert row["file"].startswith("drive:") and float(row["sec"]) == 612 and row["yt_id"] == "vidHAND1"

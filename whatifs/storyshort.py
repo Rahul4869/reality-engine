@@ -445,31 +445,6 @@ def slop(words):
     d = json.loads(_file("slop.json")); t = " ".join(str(words or "").lower().replace("\u2019", "'").split())
     return [w for w in d["words"] if re.search(rf"(?<![a-z]){re.escape(w)}(?:s|d|ed|ing)?(?![a-z])", t)] + [n for n, rx in d["patterns"] if re.search(rx, t)]
 
-OPENERS = frozenset(("you", "i", "he", "she", "it", "they"))      # so many sentences in a row that open with the same one of these sound like a list
-OPENERS_RUN = 4
-
-def told_slop(telling):
-    """K40: what sounds like a machine in a story told aloud and is not in slop(): [(what is heard, the sentence or sentences that hold it)], in their order. What stands in quotes is dialogue and is not read; a listed word that is a name
-    (written with a capital inside a sentence) is not read. Advice alone: nothing is refused by it."""
-    d = json.loads(_file("slop.json"))["told"]; text = str(telling or ""); plain = text.replace("\u2019", "'")
-    said = re.sub("\"[^\"]*\"|\u201c[^\u201d]*\u201d", lambda m: m.group(0)[0] + " " * (len(m.group(0)) - 2) + m.group(0)[-1], plain)      # dialogue blanked, every place kept
-    spans = [m.span() for m in re.finditer("[^.!?\u2026]+(?:[.!?\u2026]+[\"')\u201d]*|$)", said) if m.group(0).strip()]
-    names = {m.group(1).lower() for m in re.finditer(r"(?<=[a-z,;] )([A-Z][a-z]+)", said)}
-    hits = [(m.start(), m.end(), w) for w in d["words"] for m in re.finditer(rf"(?<![a-z]){re.escape(w)}(?:s|d|ed|ing)?(?![a-z])", said, re.I) if " " in w or m.group(0).lower() not in names]
-    hits += [(m.start(), m.end(), n) for n, rx in d["patterns"] for m in re.finditer(rx, said, re.I)]
-    run = []
-    for a, b in spans + [(len(said), len(said))]:
-        m = re.search(r"[A-Za-z]+", said[a:b]); first = m.group(0).lower() if m and m.group(0)[0].isupper() else ""      # a part that goes on after "..." is no new sentence
-        if run and first != run[0][2]:
-            if len(run) >= OPENERS_RUN: hits.append((run[0][0], run[-1][1], f"{len(run)} sentences in a row open with '{run[0][2]}'"))
-            run = []
-        if first in OPENERS: run.append((a, b, first))
-    out = []
-    for a, b, what in sorted(hits):
-        inside = [s for s in spans if s[1] > a and s[0] < b]
-        if inside: out.append((what, text[inside[0][0]:inside[-1][1]].strip()))
-    return out
-
 LAST_CORES = 8                  # so many told stories back, none may want, choose and end alike
 def _share(a, b): return len(own(a) & own(b)) / max(1, len(own(a) | own(b)))
 
@@ -1029,7 +1004,7 @@ def ask_words(order=None, now=None):
     try:
         from whatifs import comicwrite as CW
         if CW.is_power(order) is True and CW.power_on(): got += "\n\n" + CW.power_law().strip()      # 27 Dec 2026: a story Short whose order says power is written by POWER_LAW too; no order saying it = this prompt unchanged
-        if CW.promise_on() and (kept := CW.promise_text(CW.promise_fits((order or {}).get("promise"), order or {}))): got += "\n\n" + kept      # 27 Dec 2026: THE PROMISE in the writer's order, kept on the order in field promise; none or off = this prompt unchanged
+        if CW.promise_on() and isinstance((order or {}).get("promise"), dict): got += "\n\n" + CW.promise_text(order["promise"])      # 27 Dec 2026: THE PROMISE in the writer's order, kept on the order in field promise; none or off = this prompt unchanged
     except Exception as e: log(f"story road: the power law was not read for its writer ({scrub(e)[:100]})", "WARN")
     return got
 
@@ -1283,10 +1258,14 @@ def write(ep, order=None, now=None, draft=None, patient=False, judged=None):
     draft = one that was written at an earlier tick and waits for its judge; patient = a judge that does not answer raises Unjudged. judged = what a judge said of the draft already (judge's answer): it is not asked again (rejudge)."""
     from whatifs import storycold as COLD, storydraw as DRAW, storywords as SW
     if draft: from whatifs import models as M; M._ONE_WRITER[str(ep)] = draft.get("by") or "c"
-    if not draft and isinstance(order, dict):      # 27 Dec 2026: THE PROMISE before any plot, where the order gives the topic (title/wish); kept on the order, so a second run pays nothing; no topic, no money or no answer = written as before
+    if not draft and isinstance(order, dict) and not isinstance(order.get("promise"), dict):      # 27 Dec 2026: THE PROMISE before any plot, where the order gives the topic (title/wish); kept on the order, so a second run pays nothing; no topic, no money or no answer = written as before
         try:
             from whatifs import comicwrite as CW
-            if CW.promise_on(): CW.promise_short(order, ep)
+            if CW.promise_on():
+                _title = str(order.get("title") or ""); _wish = str(order.get("wish") or order.get("premise") or order.get("say") or "")
+                if _title or _wish:
+                    _p = CW.promise_for(_title or _wish, _wish or _title, ep, power=CW.is_power(order) is True)
+                    if _p: order["promise"] = _p
         except Exception as e: log(f"Short {ep}: the promise step was skipped ({scrub(e)[:100]}): written as before", "WARN", ep)
     told = [q for q in _kin(past(True), order) if not (draft or {}).get("id") or q.get("id") != draft["id"]]; cold = COLD.plan(order); shown, none = _shown(order, now); prompt = ask_words(order, now); st, found = (draft, []) if draft else _draft(prompt, ep); notes = []; k = 0; alone = []
     if not st:                                               # an answer that cannot be read is asked for once more, and then judged and mended like any other
@@ -1489,14 +1468,13 @@ def _room():
 
 STOCK_LEAST = 3                 # so many ready stories always wait (24 Dec 2026): what is filmed on a day the writer does not answer
 def ready_n(now=None):
-    """How many stories lie ready, are not told yet and can still be told: the first list's and the shelf's. All of them are 3D stories: while none is made (cell STORY_3D_ON) none counts."""
-    if not S("STORY_3D_ON", bool): return 0      # 31 Dec 2026 (F2): counted as ready, they kept the stand-in writer away for ever and no new long film came
+    """How many stories lie ready and are not told yet: the first list's and the shelf's."""
     told = _told_ids(); return sum(st["id"] not in told and not st.get("whole") for st in first_list() + shelf(now))
 
 def _stock_due(now=None):
     """Fewer than STOCK_LEAST stories lie ready and no credit writes one: the month's money may, one TRY a day whatever becomes of it (write_ahead notes it before it pays), never while paused. What is written now is not paid on the day it is filmed."""
     from whatifs import manage as MG, storyrun as STR
-    t = now or now_utc(); return on() and S("STORY_3D_ON", bool) and _room() > 0 and not MG.paused() and ready_n(t) < STOCK_LEAST and not any(str(r.get("ts"))[:10] == iso(t)[:10] for r in rows("ahead") + rows("tried")) and bool(STR._pays(f"SHA{t:%Y%m%d}", S("STORY_AHEAD_EST_INR", float), t)[0])
+    t = now or now_utc(); return on() and _room() > 0 and not MG.paused() and ready_n(t) < STOCK_LEAST and not any(str(r.get("ts"))[:10] == iso(t)[:10] for r in rows("ahead") + rows("tried")) and bool(STR._pays(f"SHA{t:%Y%m%d}", S("STORY_AHEAD_EST_INR", float), t)[0])
 
 def ahead_due(now=None):
     """Is there a story to write ahead: the shelf has room and the credit that would lapse has some today (finance.wide_run's own doors), or fewer than STOCK_LEAST wait? Or is a round of the shelf due (rejudge_due) and the credit has room? Asks nobody, pays nothing."""

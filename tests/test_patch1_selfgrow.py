@@ -193,7 +193,6 @@ def test_a_candidate_stuck_on_its_price_is_searched_again_after_28_days(monkeypa
     cand, now = C + "opus-5-5-20261001", dt.datetime(2026, 12, 6, 9, 0, tzinfo=UTC)
     setting("DRIFT_ON", "TRUE")
     core.store().replace("Models", [{"role": "opus", "provider": "anthropic", "model": "fake-opus-1", "chosen_at": "t"}])
-    core.set_setting("MODEL_PRICES", json.dumps({"fake-opus-1": {"in": 5, "out": 25}}))              # K36: the candidate costs what the model in use costs (a dearer one is not tested)
     core.set_setting("TEXT_MODEL_STATE", json.dumps({"opus": {"state": "price", "cand": cand, "cur": "fake-opus-1", "since": core.iso(now - 40 * D),
                                                               "price_tried": core.iso(now - 3 * D)}}))
     DR.price_missing("opus", cand); assert len(_keyed(f"drift|price|{cand}")) == 1

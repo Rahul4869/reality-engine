@@ -1,7 +1,7 @@
 """Hours engine: more watch hours without new videos (localised titles and descriptions, and related helpers). See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
 import datetime as dt, hashlib, json, re, statistics
-from whatifs.core import S, log, store, iso, FAKE, scrub, now_utc, parse_iso, set_setting, whole_text, whole_words
+from whatifs.core import S, log, store, iso, FAKE, scrub, now_utc, parse_iso, set_setting
 
 LANG_NAMES = {"es": "Spanish", "pt": "Portuguese (Brazil)", "hi": "Hindi", "de": "German", "fr": "French", "id": "Indonesian", "ja": "Japanese", "ar": "Arabic", "it": "Italian"}
 
@@ -200,24 +200,24 @@ def translate(title, description, langs=None):
     from whatifs.models import ask
     langs = _langs() if langs is None else [l for l in langs if l in LANG_NAMES]
     if not langs: return {}
-    sysm = ("You localize YouTube titles and descriptions for a 'what if' story channel. Keep the hook's punch and meaning (not word-for-word), "
+    sysm = ("You localize YouTube titles and descriptions for a science 'what if' channel. Keep the hook's punch and meaning (not word-for-word), "
             "keep numbers, keep links and chapter timestamps exactly, keep the AI-disclosure sentence. Return JSON only: {lang: {title, description}}."
             " Keep hashtags exactly; keep every number exactly as written, in Western digits (never lakh or crore). Hindi: everyday spoken Hindi in Devanagari, "
-            "as an Indian story channel titles a video; English words Indians say in English stay.")
+            "as an Indian science channel titles a video; English words Indians say in English stay.")
     from whatifs import maker as MAKER                      # v12 V1c: his line is NEVER translated - taken out before the model, put back as he typed it in every language
     par = MAKER.find(description)
     if par: description = description.replace("\n\n" + par, "", 1) if ("\n\n" + par) in description else description.replace(par, "", 1)
-    src = {"title": title, "description": whole_text(description, 4000)}      # exactly what the model is sent: `sound` judges the answer against this
+    src = {"title": title, "description": description[:4000]}      # exactly what the model is sent: `sound` judges the answer against this
     out = ask("localize", sysm, json.dumps({"langs": {l: LANG_NAMES[l] for l in langs}, **src}, ensure_ascii=False),
               want_json=True, max_tokens=6000, fake_key="localize")
     res = {}
     for l in langs:
         v = (out or {}).get(l) if isinstance(out, dict) else None
         if isinstance(v, dict) and str(v.get("title") or "").strip():
-            cand = {"title": whole_words(v["title"], 100), "description": whole_text(str(v.get("description") or "").strip(), 4500)}
+            cand = {"title": str(v["title"]).strip()[:100], "description": str(v.get("description") or "").strip()[:4500]}
             bad = sound(l, src, cand)                       # BEFORE his line is put back: his line is not in what was sent
             if bad: log(f"translation {l} dropped: {'; '.join(bad)}", "WARN"); continue
-            final = whole_text(cand["description"], 4500 - len(par) - 2) + "\n\n" + par if par else cand["description"]      # F302d (R4): the description that is really SENT - his line is back
+            final = cand["description"][:4500 - len(par) - 2] + "\n\n" + par if par else cand["description"]      # F302d (R4): the description that is really SENT - his line is back
             if DESC_MAX_BYTES < len(final.encode("utf-8")): log(f"translation {l} dropped: the description is too long for YouTube once his line is back", "WARN"); continue
             res[l] = {**cand, "description": final}
     return res

@@ -36,9 +36,6 @@ def run(mode="preview"):
     and nobody is emailed (the owner can still read it in Script_Previews / Mission Control)."""
     pre = mode == "preprod"
     JOB["name"] = "preprod" if pre else "preview"
-    from whatifs import publicdoor as DOOR, storyshort as STY
-    if not pre and STY.on():      # K32: the script preview is the old long video's writers' room, and that road rests
-        log(f"preview: nothing is written - {DOOR.OLD_LONGS_REST}", "INFO"); flush_log(); return {"ok": False, "why": DOOR.OLD_LONGS_REST}
     from whatifs.sampler import draw as DRAW
     from whatifs import governor as G, room as ROOM, premise as PR, craft as CR
     from whatifs.episode import _apply_tier, _strip_beats, est_cost_inr

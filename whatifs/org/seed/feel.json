@@ -22,7 +22,7 @@
    "summary": "300-700 milliseconds of silence come before every punchline: the pause is what makes the line land.",
    "departments": ["D4", "D7"], "stages": ["writing", "sound"], "topic_tags": ["humour", "timing", "silence"],
    "applied_in": ["whatifs/voice.py:_peel", "contract:impact_map"]},
-  {"key": "feel.laugh_density", "status": "retired", "title": "Laugh density, chosen by a joke tournament",
+  {"key": "feel.laugh_density", "title": "Laugh density, chosen by a joke tournament",
    "summary": "A real punchline at least every 15 seconds in long videos and every 6 seconds in Shorts. Jokes come from a tournament of 20-40 candidates that strong judges see in full; the punch word comes last.",
    "departments": ["D4"], "stages": ["writing"], "topic_tags": ["humour", "jokes", "density"],
    "applied_in": ["contract:joke_density", "whatifs/room2.py:jokes", "setting:JOKE_EVERY_SEC_LONG"]},

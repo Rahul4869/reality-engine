@@ -136,7 +136,7 @@ WAITS = [_order_out, _writer_away, _no_voice, _check_void, _door_void, _drive_ke
 @pytest.mark.parametrize("point", WAITS, ids=[f.__name__[1:] for f in WAITS])
 def test_a_film_that_gets_nothing_new_is_given_up_after_three_days(road, monkeypatch, told, setting, point):
     from whatifs import comicfilm as CF
-    setting("PAINTED_ON", "TRUE" if point is _no_money_for_the_script else "FALSE"); setting("TELLING_ON", "TRUE" if point is _no_money_for_the_script else "FALSE"); setting("COMIC_FILM_MAX_INR", "500"); point(monkeypatch)      # K37: painted needs the telling
+    setting("PAINTED_ON", "TRUE" if point is _no_money_for_the_script else "FALSE"); setting("COMIC_FILM_MAX_INR", "500"); point(monkeypatch)
     first = CF.run(NOW); fid = first["id"]; assert "waits" in first, first
     visits(NOW + H(6), 60)
     assert CF.current()["id"] == fid, "not before its third day"

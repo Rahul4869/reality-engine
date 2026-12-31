@@ -67,13 +67,11 @@ def test_a8_with_no_mark_and_no_key_of_its_own_a_story_waits_on_every_platform_w
 
 def test_a8_a_key_that_is_not_proven_sends_the_story_nowhere_too(road, monkeypatch):
     """Instagram and Facebook went out while YouTube waited for the proof."""
-    road("SHA8B"); monkeypatch.setenv("G_REFRESH_YT", "new"); _opens("UC-third"); REL.settle(road.T + H); assert set(road.n.values()) == {0} and len(cards("pipeline_stop")) == 1 and cards("pipeline_stop")[0]["text"] == PUB.UNMARKED["unnamed"]
-    assert "Our films" in next(r for r in core.store().rows("Setup_Status") if r["step"] == "youtube_channel")["detail"]      # no channel named: the card says the hold, the Sheet says what the key opens
+    road("SHA8B"); monkeypatch.setenv("G_REFRESH_YT", "new"); _opens("UC-third"); REL.settle(road.T + H); assert set(road.n.values()) == {0} and len(cards("pipeline_stop")) == 1 and "Our films" in cards("pipeline_stop")[0]["text"]
 
 @pytest.mark.parametrize("story, on", [(False, "TRUE"), (True, "FALSE")])
 def test_a8_a_film_of_the_older_kind_and_a_pipeline_without_stories_go_as_before(road, setting, story, on):
-    """JOB K30 G2: on a marked channel; with no mark nothing is uploaded."""
-    road("SHA8C", story); setting("STORY_ON", on); _opens("UC-old"); setting("YT_CHANNEL_MARK", PUB.channel_print()); REL.settle(road.T + H); assert road.row("SHA8C")["yt_id"] and road.n["youtube"] == 1 and not cards("pipeline_stop")
+    road("SHA8C", story); setting("STORY_ON", on); _opens("UC-old"); REL.settle(road.T + H); assert road.row("SHA8C")["yt_id"] and road.n["youtube"] == 1 and not cards("pipeline_stop")
 
 def test_a8_a_marked_channel_gets_its_story(road, setting): road("SHA8D"); _opens("UC-one"); setting("YT_CHANNEL_MARK", PUB.channel_print()); REL.settle(road.T + H); assert road.row("SHA8D")["yt_id"]
 

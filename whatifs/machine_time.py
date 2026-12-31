@@ -54,13 +54,11 @@ def _when(t):
     from whatifs.notify import his_time      # JOIN3 P3 (his item 638): his time, never a UTC clock
     return his_time(t)
 
-FILMS_WF = ("Films", "Special reel")      # special.yml's name, and the name its runs of before 31 Dec 2026 still carry
-
 def klass(wf, job):
     """Which share of the month a job's minutes belong to: "test" (a change's tests and builds), "prod" (a long video, a Short, a fix), "stage" (the drawing of a long film, its own share) or "base"."""
     if wf == "Stage": return "stage"
     if wf in TEST_WF: return "test"
-    if (wf == "Pipeline" and str(job).startswith("produce")) or (wf in FILMS_WF and job == "special") or wf == "Fix held video": return "prod"
+    if (wf == "Pipeline" and str(job).startswith("produce")) or (wf == "Special reel" and job == "special") or wf == "Fix held video": return "prod"
     return "base"
 
 def _minutes(job, since, now=None, first=None):
@@ -163,7 +161,7 @@ def _expect(wf, jobs, need):
     have started count (a produce job the tick may still skip is not a long video)."""
     ks = {klass(wf, str(j.get("name") or "")) for j in jobs if j.get("status") == "in_progress" or (j.get("status") == "completed" and j.get("conclusion") != "skipped")}
     if "stage" in ks: return need["stage"]
-    if "prod" in ks: return need["short"] if wf in FILMS_WF else need["produce"]
+    if "prod" in ks: return need["short"] if wf == "Special reel" else need["produce"]
     if "test" in ks and wf == "Checks" and _private() and any(str(j.get("name") or "").startswith("guard_and_rehearsal") and j.get("conclusion") != "skipped" for j in jobs): return need["suite"]
     if "test" in ks: return need["checks"] if wf == "Checks" else need["build"]
     return 0.0
@@ -209,7 +207,7 @@ def count(now=None):
                 jd = str(j.get("completed_at") or j.get("started_at") or d.isoformat())[:10]
                 row = days.setdefault(jd, {"base": 0.0, "prod": 0.0, "test": 0.0, "stage": 0.0}); row[k] = round(row.get(k, 0.0) + c, 4)
                 if c and j.get("conclusion") == "success" and wf == "Pipeline" and name.startswith("produce"): avg["produce"] = (avg.get("produce", []) + [round(c, 4)])[-3:]
-                if c and j.get("conclusion") == "success" and wf in FILMS_WF and name == "special": avg["short"] = (avg.get("short", []) + [round(c, 4)])[-3:]
+                if c and j.get("conclusion") == "success" and wf == "Special reel" and name == "special": avg["short"] = (avg.get("short", []) + [round(c, 4)])[-3:]
             if wf == "Checks" and run.get("conclusion") in ("success", "failure"):
                 key = "bitten" if any(str(j.get("name") or "") == "bitten" and j.get("conclusion") != "skipped" for j in jobs) else "checks"
                 if mins >= (5 if key == "bitten" else 60): avg[key] = (avg.get(key, []) + [round(total, 4)])[-3:]

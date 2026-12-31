@@ -363,7 +363,7 @@
     {
      "who": "YOU",
      "tone": "breaking",
-     "say": "Sorry, Grandpa.",
+     "say": "Sorry, grandpa.",
      "shot": 3
     }
    ],
@@ -699,7 +699,7 @@
     {
      "who": "NARRATOR",
      "tone": "rising",
-     "say": "And splinter by splinter, Grandpa's violin is back."
+     "say": "And splinter by splinter, grandpa's violin is back."
     }
    ],
    "shots": [

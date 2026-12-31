@@ -261,9 +261,9 @@ def test_2b_gemini_gone_in_check_tells_owner_once_after_day_and_resumes(road):
     ]
     r1 = CF.run(NOW)
     assert not r1["ok"] and "waits" in r1 and len(road.sent) == 0
-    r2 = CF.run(NOW + dt.timedelta(hours=25))      # K53: a judge without an answer is asked again after a day
+    r2 = CF.run(NOW + dt.timedelta(hours=21))
     assert not r2["ok"] and "waits" in r2 and len(road.sent) == 1
-    r3 = CF.run(NOW + dt.timedelta(hours=50))
+    r3 = CF.run(NOW + dt.timedelta(hours=22))
     assert r3["ok"]
     assert sum(1 for c in road.calls if c[0] == "scenes") == 1  # film restored from Drive, not redrawn
 

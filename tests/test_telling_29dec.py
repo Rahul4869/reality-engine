@@ -316,9 +316,3 @@ def test_the_long_film_keeps_the_breath_through_its_pieces_and_a_kept_piece_of_b
     monkeypatch.setattr(CF, "pieces", lambda ls, breath=None: seen.append(breath) or real(ls, breath))
     requests.clear(); CF.speak(p, lines, wd, [{"name": "Tom", "voice": "HE"}])
     assert seen[0] is False and requests == []
-
-
-def test_the_painted_teller_is_told_of_the_choice_in_the_middle_where_he_reads(tmp_path):
-    """K46b (3): he never reads LONG_LAW.md, so the line stands in his own law (TELLING.md). See docs/CURRENT/SYSTEM.md."""
-    ask = Ask(); told(tmp_path, ask)
-    assert "choice people would argue about" in next(c["system"] for c in ask.log if c["step"] == "telling")

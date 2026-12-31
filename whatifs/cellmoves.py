@@ -2,7 +2,7 @@
 # The open rows, row 15 (23 Dec 2026; NEXT_QUESTIONS H5): the moves ran in the daily job alone, and GitHub starts that one 5 to 10 hours late - until then new code worked on old cells.
 from __future__ import annotations
 import hashlib, json, os
-from whatifs.core import DEFAULTS, NEVER_PREFIX, NEVER_READ, OLDER_PREFIX, OLDER_ROAD, S, UNUSED_WORDS, log, scrub, set_setting, settings, store
+from whatifs.core import DEFAULTS, S, log, scrub, set_setting, settings, store
 
 # Every one-time move manage.learn calls, in its order (a test compares the two): each is stamped, so a second run of it changes nothing.
 MOVES = ("v810_upgrade", "v931_upgrade", "v94a_upgrade", "v10_upgrade", "v101_upgrade", "v102_upgrade", "v11_upgrade", "v12_upgrade", "v12b6a_upgrade", "v12b6b_upgrade", "v12v1_upgrade", "v12v2c_upgrade",
@@ -20,12 +20,10 @@ OLD_STANDARDS = {
     "EFFORT_OVERRIDES": ("",),
     "ELEVEN_STABILITY": ("0.5",),
     "FREE_MOTION_ON": ("TRUE",),
-    "GEM_TIER_ALIASES": ("",),      # K36 (31 Dec 2026): the empty cell of before gets the family word of Google's new Flash
     "HD_GATE_ON": ("FALSE",),
     "IG_TRIAL_REELS_ON": ("TRUE",),
     "JURY_COMMENT_ON": ("TRUE",),
     "MAKER_LINE_ON": ("TRUE",),
-    "PAINTED_ON": ("FALSE",),      # K51 (31 Dec 2026): a painted film is what the channel makes
     "MODEL_AUTO_UPGRADE_ON": ("TRUE",),
     "PAINT_SHEETS_MAX": ("14",),      # 30 Dec 2026: a flowing film (flowplan) has a painting for every scene of four seconds
     "PUBLIC_GAP_H": ("4",),
@@ -97,11 +95,10 @@ def new_rows(st):
 OLD_NOTES = {"PAUSED": "TRUE stops everything"}      # M9b: a note of his Sheet that was never true
 
 def true_notes(st):
-    """A cell whose note still is the untrue one gets today's; a cell no person needs any more says so before its note. Its value and the words of his own stay."""
+    """A cell whose note still is the untrue one gets today's; its value and any note of his own stay."""
     for r in st.rows("Settings"):
-        k, note = r.get("key"), str(r.get("note") or "")
-        if k in OLD_NOTES and note == OLD_NOTES[k]: st.update("Settings", "key", k, {"note": DEFAULTS[k][1]})
-        elif (k in NEVER_READ or k in OLDER_ROAD) and not note.startswith(UNUSED_WORDS): st.update("Settings", "key", k, {"note": (NEVER_PREFIX if k in NEVER_READ else OLDER_PREFIX) + note})
+        k = r.get("key")
+        if k in OLD_NOTES and str(r.get("note") or "") == OLD_NOTES[k]: st.update("Settings", "key", k, {"note": DEFAULTS[k][1]})
 
 def first_job(cmd):
     """Asked at the start of every job (cli.main), paused or not. Works once for one merged version of the code: CELLS_AT keeps "version|run", written before the work and read back, so two jobs that

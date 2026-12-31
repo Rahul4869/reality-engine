@@ -32,8 +32,7 @@ def _keep(fid, d, now):
 
 
 def _first_idea(fid, now):
-    """Day 1, once: the oldest waiting idea of the same world, else of the same form, as the film's own gets "first": true; the oldest paper written ahead of that world too.
-    Returns ("paper" or "idea", its title) of what goes first, None = nothing is near."""
+    """Day 1, once: the oldest waiting idea of the same world, else of the same form, as the film's own gets "first": true; the oldest paper written ahead of that world too."""
     from whatifs import comicfilm as CF
     plan = next((d.get("plan") for _r, d in CF.papers() if d.get("id") == str(fid)), None) or {}
     world, form = plan.get("world"), plan.get("form")
@@ -41,8 +40,7 @@ def _first_idea(fid, now):
     got = [x for x in waiting if world and x[1].get("world") == world] or [x for x in waiting if form and x[1].get("form") == form]
     if got: SPL._row(CF.IDEA, got[0][0]["id"], now, json=SPL._js(dict(got[0][1], first=True)))
     ahead = next((p for p in CF._ready() if world and (p.get("plan") or {}).get("world") == world), None)
-    if ahead: CF._keep(dict(ahead, first=True), now); return "paper", str(ahead.get("title") or "")
-    return ("idea", str(got[0][1].get("title") or "")) if got else None
+    if ahead: CF._keep(dict(ahead, first=True), now)
 
 
 def _gains(days):

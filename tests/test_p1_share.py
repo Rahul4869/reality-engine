@@ -169,16 +169,8 @@ JAN_DAYS = [1 + (i * 30) // 26 for i in range(27)]
 def test_a_walked_january_at_the_real_writing_bill_still_makes_all_27(month):
     """The open rows, row 6 (23 Dec 2026): the writing counted at its real bill (Rs 124 at three scripts, not 45) takes clips, never a Short and never the room."""
     month.setting("SHORT_SCRIPT_INR", core.DEFAULTS["SHORT_SCRIPT_INR"][0])                         # the real bill: the shared fixture keeps the older price (test_tools_partb_money._shipped)
-    month.setting("PRICE_GEM_FLASH_IN_2027", "0.75"); month.setting("PRICE_GEM_FLASH_OUT_2027", "3.75")      # K36: the writing's part alone - Flash at December's price
     ks, why = _walk(month, "2027-01", JAN_DAYS, cap=13250)
     assert len(ks) == 27 and not why and min(ks) == 3 and ks == sorted(ks) and G.production_room_inr() >= 0, (ks, why)
-
-
-def test_the_same_january_at_googles_new_flash_price_carries_one_short_over(month):
-    """K36 (31 Dec 2026): from 1 January every look is counted at 1.50 / 7.50 (by the day, as duties writes the cells on the 1st). Rs 51 short: 26 of 27."""
-    month.setting("SHORT_SCRIPT_INR", core.DEFAULTS["SHORT_SCRIPT_INR"][0])
-    ks, why = _walk(month, "2027-01", JAN_DAYS, cap=13250)
-    assert len(ks) == 26 and why.startswith("Rs -51 left after this") and G.production_room_inr() >= 0, (ks, why)
 
 
 def test_a_walked_january_never_passes_the_room(month):

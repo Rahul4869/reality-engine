@@ -156,7 +156,7 @@ def test_order_states_the_opposite_lights_that_make_the_hero_stand_out():
     from whatifs import loudcover as LC
     idea = {"situation": "a move", "hero": "calm", "others": "a crowd in awe", "place": "a quay", "word": "", "from_line": 0}
     text = LC.order(idea, {"title": "T", "paper": {"people": [{"name": "hero", "looks": "a red coat"}]}})
-    for must in ("a loud neon glow", "along every edge", "dark rich background so that everything lit pops", "Opposite feelings"): assert must in text, must
+    for must in ("hot magenta neon from one side and electric cyan from the other along every edge", "dark rich background so that everything lit pops", "Opposite feelings"): assert must in text, must
 
 
 def _boxed_picture(path, bg, fg):

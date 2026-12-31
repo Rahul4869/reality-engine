@@ -174,7 +174,7 @@ def _tokens_in(src):
 def _prices(role):
     from whatifs import models as M
     try: return [float(x) for x in M._gem_prices(role, M.model(role))[:2]]
-    except Exception: return [S("PRICE_GEM_PRO_IN", float), S("PRICE_GEM_PRO_OUT", float)] if role == "gem_pro" else list(M._flash_cells())
+    except Exception: return [S("PRICE_GEM_PRO_IN", float), S("PRICE_GEM_PRO_OUT", float)] if role == "gem_pro" else [S("PRICE_GEM_FLASH_IN", float), S("PRICE_GEM_FLASH_OUT", float)]
 
 
 def look_inr(src):

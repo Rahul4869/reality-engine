@@ -349,19 +349,19 @@ def test_a_failed_trial_does_not_hold_the_first_short_after_his_resume(monkeypat
 def test_only_a_hand_start_of_special_yml_can_ask_for_it():
     wf = yaml.safe_load(open(os.path.join(ROOT, ".github", "workflows", "special.yml"), encoding="utf-8")); on = wf.get("on", wf.get(True))
     i = on["workflow_dispatch"]["inputs"]["rehearse"]; assert (i["required"], i["default"], i["type"]) == (False, "false", "string")
-    assert wf["jobs"]["special"]["env"]["SPECIAL_REHEARSE"] == "${{ inputs.rehearse }}" and "schedule" not in on
+    for job in ("due", "special"): assert wf["jobs"][job]["env"]["SPECIAL_REHEARSE"] == "${{ inputs.rehearse }}"
     step = next(s for s in wf["jobs"]["special"]["steps"] if "whatifs.cli special" in str(s.get("run")))["run"]; assert "${{" not in step
     bash = next(p for p in (r"C:\Program Files\Git\bin\bash.exe", "/bin/bash", "/usr/bin/bash") if os.path.exists(p))
     for kind, re_, sw, want in (("short", "true", "false", "special --kind short --rehearse"), ("short", "true", "true", "special --kind short --rehearse"), ("short", "false", "false", "special --kind short"),
-                                ("short", "", "true", "special --kind short --skip-wait"), ("short", "TRUE", "", "special --kind short"), ("cast_intro", "true", "", ""),
-                                ("special", "true", "", ""), ("set", "true", "", "special --kind set --rehearse"), ("set", "", "", "special --kind set"), ("set", "false", "", "special --kind set"), ("", "", "", "special --kind set")):
+                                ("short", "", "true", "special --kind short --skip-wait"), ("short", "TRUE", "", "special --kind short"), ("cast_intro", "true", "", "special --kind cast_intro"),
+                                ("special", "true", "", "special --kind special"), ("set", "true", "", "special --kind set --rehearse"), ("set", "", "", "special --kind set"), ("set", "false", "", "special --kind set"), ("", "", "", "special --kind special --if-due")):
         out = subprocess.run([bash, "-c", "python() { echo \"$@\"; }\n" + step], env=dict(os.environ, SPECIAL_KIND=kind, SPECIAL_REHEARSE=re_, SPECIAL_SKIP_WAIT=sw), capture_output=True, text=True)
-        assert out.stdout.strip() == "-m whatifs.cli " + want if want else out.stdout.startswith("::notice::") and "whatifs" not in out.stdout, (kind, re_, sw, out.stdout, out.stderr)      # "" = a retired reel: nothing is started
+        assert out.stdout.strip() == "-m whatifs.cli " + want, (kind, re_, sw, out.stdout, out.stderr)
     files = [f for g in (".github/workflows/*.yml", ".github/actions/*/*.yml", "whatifs/**/*.py", "tools/**/*.py", "mission_control/*") for f in glob.glob(os.path.join(ROOT, *g.split("/")), recursive=True) if os.path.isfile(f)]
     names = {os.path.relpath(f, ROOT).replace(os.sep, "/") for f in files if "rehearse" in open(f, encoding="utf-8", errors="replace").read().lower()}
-    assert names <= {".github/workflows/special.yml", "whatifs/cli.py", "whatifs/judgejob.py", "whatifs/storyrun.py", "whatifs/shorts2.py", "whatifs/setfilm.py", "whatifs/stagejob.py", "whatifs/comicfilm.py", "tools/livesim.py"}, names      # setfilm: only the words that say what the hand start does (25 Dec 2026). No schedule, tick, repair, dashboard or message hands it on
+    assert names <= {".github/workflows/special.yml", "whatifs/cli.py", "whatifs/judgejob.py", "whatifs/storyrun.py", "whatifs/shorts2.py", "whatifs/setfilm.py", "whatifs/stagejob.py", "tools/livesim.py"}, names      # setfilm: only the words that say what the hand start does (25 Dec 2026). No schedule, tick, repair, dashboard or message hands it on
     # G2 (22 Dec 2026): tools/livesim.py plays special.yml against a pretend world, so it reads the same input: its one sender is replaced, a raw socket is refused - and nothing that runs live starts it
     world = open(os.path.join(ROOT, "tools", "livesim_world.py"), encoding="utf-8").read(); assert "requests.sessions.Session.send = send" in world and "socket.socket.connect = refuse" in world
     assert not [f for f in files if "livesim" in open(f, encoding="utf-8", errors="replace").read() and os.sep + "tools" + os.sep not in f]
     calls = [l for f in files if f.endswith(".py") for l in open(f, encoding="utf-8").read().splitlines() if "dispatch(" in l and "special.yml" in l]
-    assert calls and [l.strip()[:120] for l in calls if "rehearse" in l] == ['return bool(BLD.dispatch("special.yml", {"kind": "set", **({"rehearse": "true"} if _practice(p) else {})}))'], calls      # THE STAGE (26 Dec 2026): a film started by hand goes on by hand, never one of the clock
+    assert calls and [l.strip()[:120] for l in calls if "rehearse" in l] == ['return bool(BLD.dispatch("special.yml", {"kind": "set", **({"rehearse": "true"} if p.get("hand") else {})}))'], calls      # THE STAGE (26 Dec 2026): a film started by hand goes on by hand, never one of the clock

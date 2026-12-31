@@ -112,11 +112,9 @@ def test_the_oldest_idea_becomes_a_comic_film_step_by_step_and_goes_up(road):
     assert CF.due(NOW) == "film" and CF.run(NOW)["id"] != fid      # the next idea, a film of its own
 
 def test_a_voice_out_of_its_length_is_held_before_any_picture(road, monkeypatch):
-    """K30 G5: a paid voice far off the length has its telling mended once and the film stays open; still far off, it gives way. No picture is bought either way."""
     from whatifs import comicfilm as CF
-    monkeypatch.setattr(CF, "SECONDS", (100.0, 200.0)); r = CF.run(NOW); assert not r["ok"] and r["waits"].endswith("the telling is mended") and road.bought == []
-    r = CF.run(NOW + dt.timedelta(hours=1)); assert not r["ok"] and r["gave_way"] and "30 s long" in r["why"] and road.bought == []
-    assert next(x for x, d in paper() if d["id"] == r["id"])["short_id"].startswith("gaveway:")
+    monkeypatch.setattr(CF, "SECONDS", (100.0, 200.0)); r = CF.run(NOW); assert not r["ok"] and "30 s long" in r["why"] and road.bought == []
+    (pr, _), = paper(); assert pr["short_id"].startswith("none:") and CF.current() is None
 
 def test_never_more_pictures_than_the_cell_and_the_most_used_ones(road, setting):
     from whatifs import comicfilm as CF
@@ -274,9 +272,8 @@ def test_the_paper_is_closed_before_anything_after_it_can_fail(road, monkeypatch
         if tab == "Specials" and not k["n"]: k["n"] = 1; raise RuntimeError("the Sheet was away")
         return app(tab, rows)
     monkeypatch.setattr(core.store(), "append", once); assert not CF.run(NOW)["ok"]; assert CF.run(NOW)["ok"] and [c[0] for c in road.calls].count("check") == 1      # a judged film is not judged again
-    monkeypatch.setattr(NT, "send", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("no line"))); monkeypatch.setattr(CF, "SECONDS", (100.0, 200.0)); assert not CF.run(NOW + dt.timedelta(hours=1))["ok"]
-    r = CF.run(NOW + dt.timedelta(hours=2)); assert not r["ok"] and r["gave_way"]      # K30 G5: the first far-off voice mends the telling, the second closes the paper
-    assert next(x for x, d in paper() if d["id"] == r["id"])["short_id"].startswith("gaveway:")
+    monkeypatch.setattr(NT, "send", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("no line"))); monkeypatch.setattr(CF, "SECONDS", (100.0, 200.0)); r = CF.run(NOW + dt.timedelta(hours=1)); assert not r["ok"]
+    assert all(str(x.get("short_id") or "").strip() for x in ST.rows("comicfilm")) and CF.current() is None
 
 
 # ------------------------------------------------------------------ part 4: who starts it (setfilm's one branch and two lines)

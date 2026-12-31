@@ -319,11 +319,10 @@ def test_the_codes_safe_shot_changes_inside_and_stands_at_most_1_8_seconds(setti
 
 def test_the_idea_law_and_the_stakes_question_say_who_is_at_stake(setting):
     from whatifs import comicidea as CI
-    line = "What is at stake is somebody we can see and would miss, not a contract or a number, and only the hero can save them"
+    line = "What is at stake is somebody we can see and would miss, not a contract or a number, and only THIS power can save them."
     for worlds in ("TRUE", "FALSE"):
         setting("WORLDS_ON", worlds)
-        assert CI._idea_system().count(line.replace("the hero", 'the hero (if "power": true, only THIS power)') + ".") == 1 and CI._judge_system().count(line + ".") == 1, worlds
-        assert "THIS power" not in CI._judge_system() and CI._judge_system(True).count(line + " (of an idea marked [power], only THIS power can).") == 1, worlds
+        assert CI._idea_system().count(line) == 1 and CI._judge_system().count(line) == 1, worlds
 
 
 # ------------------------------------------------------------------ RULES 28: the swagger only where a field says yes

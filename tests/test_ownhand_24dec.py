@@ -7,7 +7,6 @@ from whatifs import core, hdgate as HG, ladder as LAD, notify as NT, publicdoor 
 from whatifs.storyshort import first_list as shipped
 from tests import test_story_run as TR
 from tests.test_story_run import quick, road      # noqa: F401 - fixtures
-from whatifs import reachhelps as REACH
 
 VID = "AbCdEfGh_-1"; UP = TR.NOW + TR.H(3); LATER = TR.NOW + TR.H(5)
 def row(sid): return next(r for r in core.store().rows("Specials") if r["id"] == sid)
@@ -52,7 +51,7 @@ def test_no_other_place_tells_him_to_post_the_film_whole():
 
 def test_the_card_is_short_and_the_file_bears_the_films_title(film, monkeypatch):
     sid, *_ = film; PD.sweep(TR.NOW, only=sid); named = []; monkeypatch.setattr(PUB, "drive_rename", lambda fid, name: named.append((fid, name)) or True); core.store().update("Specials", "id", sid, {"file": "drive:FILM1", "title": 'What If: "Your" Shoes?'}); SH.hand_cards(TR.NOW); t = cards(sid)[0]["text"]
-    assert "drive.google.com/file/d/FILM1/view" in t and "PRIVATE" in t and len(t) <= 640 and len(t.splitlines()) <= 4 and cards(sid)[0]["status"] == "OPEN"
+    assert "drive.google.com/file/d/FILM1/view" in t and "PRIVATE" in t and len(t) < 560 and len(t.splitlines()) <= 4 and cards(sid)[0]["status"] == "OPEN"
     assert len(named) == 1 and named[0][0] == "FILM1" and named[0][1].endswith(".mp4") and not re.search(r'[\\/:*?"<>|]', named[0][1]) and PUB.plain(named[0][1][:-4]) == PUB.plain(title(sid))
 
 def test_up_to_five_films_may_wait_before_no_other_is_started(film, quick):      # noqa: F811
@@ -114,7 +113,7 @@ def ready(film, monkeypatch, setting):
 
 def test_a_private_one_gets_its_words_its_cover_and_its_hour_from_the_pipeline(ready, tmp_path):
     sid, channel, sent = ready; Image.new("RGB", (1080, 1920), "red").save(tmp_path / "c.jpg"); core.store().update("Specials", "id", sid, {"cover": "drive:" + PUB.drive_upload(str(tmp_path / "c.jpg"), "c.jpg")[0]}); name = SH.file_name(title(sid))[:-4]; private(channel, name); assert SH.posted_by_hand(LATER) == 1 and cards(sid)[0]["status"] != "OPEN" and not rows_()
-    REL.settle(LATER); r = row(sid); got = PUB.yt_read(VID); sn = REL.want_youtube(REACH.held(REL.texts(r)), REL.ai_answer(r))[0]; assert "yt_upload" not in sent and (r["status"], r["yt_id"]) == ("POSTED", VID), (r["status"], sent)      # held: a Short goes up without its hashtags, they follow hours later (HASHTAGS_AFTER_H)
+    REL.settle(LATER); r = row(sid); got = PUB.yt_read(VID); sn = REL.want_youtube(REL.texts(r), REL.ai_answer(r))[0]; assert "yt_upload" not in sent and (r["status"], r["yt_id"]) == ("POSTED", VID), (r["status"], sent)
     assert (got["title"], got["description"], got["tags"], got["category"], got["ai"]) == (sn["snippet"]["title"], sn["snippet"]["description"], sn["snippet"]["tags"], sn["snippet"]["categoryId"], sn["status"]["containsSyntheticMedia"])
     assert got["privacy"] == "public" and got["cover"] and sorted(sent) == ["fb_reel", "ig_reel"] and r["ig"] and r["fb"]; SH.posted_by_hand(LATER); REL.settle(LATER + TR.H(1)); assert sorted(sent) == ["fb_reel", "ig_reel"] and row(sid)["status"] == "POSTED"
 
@@ -404,8 +403,7 @@ def test_a_follow_up_opens_before_an_older_film_that_is_ready_the_same_day(ready
     assert sorted(public(channel)) == sorted([VID, "Second_1234"])
 
 # ------------------------------------------------------------------ a film a person posted whole is never written to (help desk 4, 24 Dec 2026: film 1 is posted without any touch of the API, film 2 the new way, and their first days are laid side by side)
-WRITES = {"yt_set_paid": (True,), "yt_set_label": (True,), "yt_thumbnail": ("c.jpg",), "yt_captions": ("c.srt",), "yt_playlist": ("What if",), "yt_finish": ({"tags": ["a"]},), "yt_comment": ("Which door?",), "yt_set_title": ("Another title",), "yt_set_description": ("Another text",), "yt_add_hashtags": (["#whatif"],)}
-NOT_DONE = {"yt_add_hashtags": "person"}      # its word for "not done" (publish._hands_off); the others answer with nothing
+WRITES = {"yt_set_paid": (True,), "yt_set_label": (True,), "yt_thumbnail": ("c.jpg",), "yt_captions": ("c.srt",), "yt_playlist": ("What if",), "yt_finish": ({"tags": ["a"]},), "yt_comment": ("Which door?",), "yt_set_title": ("Another title",), "yt_set_description": ("Another text",)}
 
 @pytest.fixture
 def whole(film):
@@ -414,9 +412,8 @@ def whole(film):
 
 @pytest.mark.parametrize("name", sorted(WRITES))
 def test_nothing_writes_to_a_film_a_person_posted_whole(whole, monkeypatch, name):
-    put = []; monkeypatch.setattr(PUB, "_fake_put", lambda *a, **k: put.append(a)); not_done = lambda: (getattr(PUB, name)(VID, *WRITES[name]) or None) == NOT_DONE.get(name)
-    assert not_done() and put == []
-    core.store().replace("Release_Sheet", []); assert not_done() and put == []      # the trial film: posted by hand, no record of a release
+    put = []; monkeypatch.setattr(PUB, "_fake_put", lambda *a, **k: put.append(a)); assert not getattr(PUB, name)(VID, *WRITES[name]) and put == []
+    core.store().replace("Release_Sheet", []); assert not getattr(PUB, name)(VID, *WRITES[name]) and put == []      # the trial film: posted by hand, no record of a release
 
 def test_a_film_the_pipeline_opened_is_written_to_as_before(ready):
     sid, channel, _s = ready; private(channel, title(sid)); SH.posted_by_hand(LATER); REL.settle(LATER); assert row(sid)["status"] == "POSTED" and PUB.yt_set_label(VID, True) and PUB.yt_set_title(VID, "Another title") and PUB.yt_comment(VID, "Which door?")

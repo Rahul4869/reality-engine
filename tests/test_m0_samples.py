@@ -51,7 +51,7 @@ def test_every_kind_the_code_dispatches_is_known():
     assert {rel for rel, _ in sent} >= {"whatifs/manage.py", "whatifs/owner_brief.py"}, sent          # the callers manage.py:523, 532, 538, owner_brief.py:89
     named = [(os.path.basename(f), k) for f in glob.glob(os.path.join(ROOT, ".github", "workflows", "*.yml"))
              for k in re.findall(r'--kind "?(\w+)', open(f, encoding="utf-8").read())]          # "$SPECIAL_KIND" is not a word: it is skipped
-    assert ("special.yml", "set") in named and ("special.yml", "short") in named, named
+    assert ("special.yml", "special") in named and ("special.yml", "short") in named, named
     remake = []
     for rel, src in code.items():
         for n in ast.walk(ast.parse(src)):

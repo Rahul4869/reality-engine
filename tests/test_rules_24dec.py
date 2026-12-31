@@ -1,6 +1,5 @@
 """24 Dec 2026, items 1312 and 1313 of the orders: no rule of a film may rest on one remark, one film or a guess and hold films back. What still holds a story: it cannot be read, it is not safe, it was told before, it is longer than 59.5 seconds,
 or two viewers of the finished film do not know what happened. Everything else is a note, given once to the rewrite. Fake mode, no keys, no money."""
-import time_machine
 import json
 import pytest
 from whatifs import core, shorts2 as SH, storypics as SP, storyrun as RUN, storyshort as ST, storysound as SS, storyview as VIEW
@@ -77,31 +76,18 @@ def _fits(p, c):
     shots = [{"i": i, "src": "picture" if i < p else "same", "type": "kling" if i < c else "still", "start": i * 4, "end": i * 4 + 4} for i in range(max(p, c, 14))]; need = sum(x["inr"] for x in CG.lines("short", fmt=RUN.FORM, shots=shots, seconds=55) if x["stage"] == "visuals")
     return need <= core.S("STORY_FILM_MAX_INR", float) - G.TRIAL_END_INR - G.TRIAL_ORDER_INR - G._after_inr() - sum(x["inr"] for x in RUN.lines([]) if x["key"] in ("writing", "story_director", "second_words", "second_reader", "story_draw", "story_retell", "story_judge", "voice"))
 
-BOTH_DAYS = [("2026-12-31T08:00:00Z", (8, 7)), ("2027-01-01T08:00:00Z", (6, 7))]      # Google's prices step on 1 January 2027: the month then carries less a Short, so a story is planned with two pictures fewer
-
-@pytest.mark.parametrize("day, size", BOTH_DAYS)
-def test_the_form_tells_a_price_and_one_range_for_length_and_pace(setting, day, size):
-    with time_machine.travel(day, tick=True): _form_tells(setting, size)
-
-def _form_tells(setting, size):
+def test_the_form_tells_a_price_and_one_range_for_length_and_pace(setting):
     f = " ".join(ST.form().split()); assert "@@" not in f and "THE PRICE TO PLAN WITH: 8 NEW PICTURES AND 7 CLIPS" in f and "It is a price and no rule" in f and "AT MOST 8" not in f and "Rs " in ST.prices()
-    assert RUN.carried() is None and "together" not in ST.prices(); _ships(setting); m = RUN.carried(); assert f"all of them together may cost about Rs {m:.0f}, and a story past that is not filmed" in " ".join(ST.form().split()); assert _fits(*size) and _dear(*size) < m and not _fits(11, 9) and _dear(11, 9) > m and _fits(12, 5) and _dear(12, 5) < m      # the wall is money alone, and the writer knows where it stands
+    assert RUN.carried() is None and "together" not in ST.prices(); _ships(setting); m = RUN.carried(); assert f"all of them together may cost about Rs {m:.0f}, and a story past that is not filmed" in " ".join(ST.form().split()); assert _fits(8, 7) and _dear(8, 7) < m and not _fits(11, 9) and _dear(11, 9) > m and _fits(12, 5) and _dear(12, 5) < m      # the wall is money alone, and the writer knows where it stands
     assert "32 to 46 seconds in all" in f and "2.8 to 3.2 words a second while somebody speaks" in f and "ONE place in which something keeps changing" in f and "or as many as the story needs" in f and "There is no cut in time" not in f and "no flashback in the first 5 seconds" in f
     assert not any(w in f for w in ("100 to 110", "2.5 to 4 seconds", "TOO LARGE", "4 to 8 of them")) and "tells" not in ST.JUDGE and '"twice"' in ST.JUDGE
 
-@pytest.mark.parametrize("day, size", BOTH_DAYS)
-def test_a_room_that_grows_too_tight_takes_from_the_plan_the_writer_is_told_and_never_a_story_that_is_written(setting, monkeypatch, day, size):
-    with time_machine.travel(day, tick=True): _room_grows_tight(setting, monkeypatch, size)
-
-def _room_grows_tight(setting, monkeypatch, shipped):
-    assert ST.planned() == (8, 7); _ships(setting); assert ST.planned() == shipped; full = _dear(8, 7)      # no ceiling = the full plan; what ships, by the day
+def test_a_room_that_grows_too_tight_takes_from_the_plan_the_writer_is_told_and_never_a_story_that_is_written(setting, monkeypatch):
+    assert ST.planned() == (8, 7); _ships(setting); assert ST.planned() == (8, 7); full = _dear(8, 7)      # no ceiling, and today's prices
     for less, size in ((1, (7, 7)), (8, (6, 7)), (16, (8, 6)), (23, (7, 6))):
         monkeypatch.setattr(RUN, "carried", lambda *a: full - less); assert ST.planned() == size and _dear(*size) <= full - less, less
         assert f"THE PRICE TO PLAN WITH: {size[0]} NEW PICTURES AND {size[1]} CLIPS" in " ".join(ST.form().split())
-    st = ST.read(raw()); n = len(ST.pictures(st)); monkeypatch.setattr(ST, "planned", lambda: (n - 1, 7)); say = dict(ST.faults(st)); assert f"{n} new pictures; {n - 1} are planned for" in say["pictures"]
-    broke = ST.broken(ST.faults(st))
-    if shipped == (8, 7): assert broke == []      # one picture over the plan is told, and the written story stands
-    else: assert len(broke) == 1 and "more than one film may" in broke[0], broke      # at the prices of 2027 the same written story costs more than a film may: that alone refuses it
+    st = ST.read(raw()); n = len(ST.pictures(st)); monkeypatch.setattr(ST, "planned", lambda: (n - 1, 7)); say = dict(ST.faults(st)); assert f"{n} new pictures; {n - 1} are planned for" in say["pictures"] and ST.broken(ST.faults(st)) == []
 
 def test_every_cost_line_of_a_story_film_is_kept_back_somewhere_so_the_writers_number_is_true(setting):
     from whatifs import governor as G

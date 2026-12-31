@@ -100,6 +100,7 @@ def lock_detected(vid, issues):
         NT.mail("uploads_private", "URGENT: YouTube is keeping uploads private again", dedupe_key="uploads_private", html=
                   "<p>An upload came back <b>private</b> even though the pipeline asked for it to be visible. New videos are paused, so no money is spent on videos nobody can see.</p>"
                   f"<p>Video: <a href='https://studio.youtube.com/video/{vid}/edit'>open in Studio</a>.</p>"
-                  "<p>What happens next: new videos wait. You can publish a finished video yourself: open it in the YouTube Studio app and set it to Public (about 1 minute).</p>"
-                  "<p>When a video can be public again, switch off \"Upload lock\" on your dashboard, under Settled, Controls. Production then goes on.</p>")
+                  "<p>What happens next: the YouTube API audit form goes to Google (every answer is written out in your setup papers). Until Google approves it, "
+                  "you can still publish a finished video yourself: open it in the YouTube Studio app and set it to Public (about 1 minute).</p>"
+                  "<p>When the audit is approved, switch off \"Upload lock\" in your dashboard (More, Controls). Production restarts by itself.</p>")
     except Exception as e: log(f"lock alert email failed: {e}", "WARN")

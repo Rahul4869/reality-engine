@@ -2,7 +2,6 @@
 import datetime as dt, subprocess
 import pytest
 from whatifs import core, episode as EP, launch as LA, release as REL, shorts2 as SH, storypics as SP
-from tests.channel_mark import mark_our_channel
 
 NOW = dt.datetime(2026, 12, 27, 9, 0, tzinfo=dt.timezone.utc)
 
@@ -36,7 +35,7 @@ def _silent(sid, h): core.store().append("Specials", [{"id": sid, "kind": "short
 
 def test_films_his_silence_approved_while_youtube_is_shut_hold_the_next_purchase_and_he_is_told(setting, monkeypatch):
     from whatifs import notify as NT
-    mark_our_channel(); setting("UPLOAD_LOCK", "unknown"); _silent("SHCL1", 60); assert REL.no_way_up(NOW) == ""; _silent("SHCL2", 40)
+    setting("UPLOAD_LOCK", "unknown"); _silent("SHCL1", 60); assert REL.no_way_up(NOW) == ""; _silent("SHCL2", 40)
     core.store().append("Specials", [{"id": "SHCL3", "kind": "short", "status": "UPLOAD_WAITING (uploads are not confirmed open)", "checks": "pass", "made": core.iso(NOW - dt.timedelta(hours=30)), "ts": core.iso(NOW - dt.timedelta(hours=30))}])
     assert sorted(REL.shut_out(NOW)) == ["SHCL1", "SHCL2", "SHCL3"] and "3 finished Shorts wait" in REL.no_way_up(NOW)
     got = []; monkeypatch.setattr(NT, "send", lambda kind, text, *a, **k: got.append((kind, text))); REL.way_up_tell(NOW); assert len(got) == 1 and "3 finished Shorts have waited" in got[0][1]

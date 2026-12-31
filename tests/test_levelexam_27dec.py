@@ -254,23 +254,23 @@ def test_room_before_effort_when_answer_is_cut(monkeypatch, setting):
         return '{"ok": true}'
 
     monkeypatch.setattr(M, "_claude", always_cut_high)
-    setting("EFFORT_CUT", "")      # K37: the first part taught the role its room; this part begins without that lesson
     assert M.ask("story_writer", "sys", "prompt", max_tokens=16000) == {"ok": True}
     assert seen[0] == ("high", 32000) and any(e == "high" and r == 64000 for e, r in seen) and seen[-1][0] == "medium"
     assert M.ask("story_writer", "sys", "prompt", max_tokens=16000) == {"ok": True}
     assert M.effort_for("story_writer", "creative") == "medium"
 
 
-def test_effort_comes_back_after_one_day_by_itself(setting):
+def test_effort_comes_back_after_seven_days_by_itself(setting):
     setting("EFFORT_OVERRIDES", "")
     setting("EFFORT_CREATIVE", "high")
     setting("LEVEL_EXAM_ON", "TRUE")
     day0 = dt.datetime(2026, 12, 27, 10, 0, tzinfo=dt.timezone.utc)
 
-    M._cut("story_writer", "high", now=day0)      # K37: an answer was cut with the largest room: lower for one day, not seven
-    assert M.effort_for("story_writer", "creative", now=day0 + dt.timedelta(hours=1)) == "medium"
-    assert M.effort_for("story_writer", "creative", now=day0 + dt.timedelta(hours=23)) == "medium"
-    assert M.effort_for("story_writer", "creative", now=day0 + dt.timedelta(days=1)) == "high"
+    M._cut("story_writer", "high", True, now=day0)
+    M._cut("story_writer", "high", True, now=day0)
+    assert M.effort_for("story_writer", "creative", now=day0 + dt.timedelta(days=1)) == "medium"
+    assert M.effort_for("story_writer", "creative", now=day0 + dt.timedelta(days=6, hours=23)) == "medium"
+    assert M.effort_for("story_writer", "creative", now=day0 + dt.timedelta(days=7)) == "high"
 
 
 def test_owner_is_told_once_and_not_every_day(monkeypatch, setting):

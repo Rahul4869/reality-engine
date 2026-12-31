@@ -78,7 +78,7 @@ def test_a_safe_shot_in_the_opening_is_made_again_and_then_holds_the_film(painte
 
 def test_one_safe_shot_after_half_a_minute_passes(painted, tmp_path, monkeypatch):
     ends, asked, _script = _prepared(painted, tmp_path, monkeypatch, {8}, 1)
-    assert ends == ["ready"] and len(asked) == 2      # K37: the one stand-in shot is asked for once more before the film goes on
+    assert ends == ["ready"] and len(asked) == 1
 
 
 def test_two_stand_ins_side_by_side_are_not_a_finished_film(painted, tmp_path, monkeypatch):

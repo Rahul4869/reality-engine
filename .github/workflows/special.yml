@@ -1,13 +1,15 @@
-name: Films
-# Today's films are made here. The pipeline starts this job when a film is due, or the owner by hand: kind set = a long film or a Short cut as a scene of one, judge = the judge's look at a film that waits.
-# No clock starts it. The kinds short, casefiles and compilation are older roads that rest; special reels and the cast introduction are no longer made.
+name: Special reel
+# v10 (K134): ~15-s cast reels that are not episode cut-downs. Runs daily and acts only on SPECIALS_DAYS (twice a month); the one-time
+# cast intro (the channel's launch reel) is started by hand: Run workflow -> kind = cast_intro. Cost per reel <= SPECIAL_REEL_CAP_INR.
 on:
+  schedule:
+    - cron: "40 14 * * *"
   workflow_dispatch:
     inputs:
       kind:
-        description: "set (a long film or its scene Short) or judge; short, casefiles and compilation are older roads that rest"
+        description: "cast_intro (one time) or special"
         required: true
-        default: set
+        default: cast_intro
         type: string
       skip_wait:                        # SHORT_FIXES F4: kind short only - "true" leaves out the two time waits (the gap since the last Short, 24 h after a held one); every other door still asks
         description: "kind short only: true = no wait for the gap since the last Short or the 24 h after a held one (every other door still asks)"
@@ -15,14 +17,59 @@ on:
         default: "false"
         type: string
       rehearse:                         # THE TRIAL SHORT (his item 1021): kind short only, by hand only - no schedule, tick or repair sets it (tests/test_rehearse_22dec.py)
-        description: "kind set, true = the one long film the cell LONG_ALONE names, made while paused and put up private. Else kind short only: true = the one trial Short (needs STORY_3D_ON), made and judged WHILE PAUSED (it costs a Short; nothing is posted before Resume); refused when not paused. own 500 = the one trial Short the pipeline invents itself, for at most the rupees the owner said for it; own 500 <story id> = that story and no other (tab Stories, kind ahead, or kind proof: a text laid there by hand; or one of the first list once more, all its films inside the figure)"
+        description: "kind set, true = the one long film the cell LONG_ALONE names, made while paused and put up private. Else kind short only: true = the one trial Short, made and judged WHILE PAUSED (it costs a Short; nothing is posted before Resume); refused when not paused. own 500 = the one trial Short the pipeline invents itself, for at most the rupees the owner said for it; own 500 <story id> = that story and no other (tab Stories, kind ahead, or kind proof: a text laid there by hand; or one of the first list once more, all its films inside the figure)"
         required: false
         default: "false"
         type: string
 permissions:
   contents: read
 jobs:
+  due:                                  # PR10: the daily look runs on GitHub's 1-core machine (scheduled starts only); the reel's job starts only when it says yes (or could not say)
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-slim
+    timeout-minutes: 10
+    env:
+      WI_CRASH_FILE: last_error.txt
+      SHEET_ID: ${{ secrets.SHEET_ID }}
+      G_CLIENT_ID: ${{ secrets.G_CLIENT_ID }}
+      G_CLIENT_KEY: ${{ secrets.G_CLIENT_KEY }}
+      G_REFRESH: ${{ secrets.G_REFRESH }}
+      G_REFRESH_YT: ${{ secrets.G_REFRESH_YT }}
+      G_REFRESH_DRIVE: ${{ secrets.G_REFRESH_DRIVE }}
+      ANTHROPIC_KEY: ${{ secrets.ANTHROPIC_KEY }}
+      GEMINI_KEY: ${{ secrets.GEMINI_KEY }}
+      FAL_KEY: ${{ secrets.FAL_KEY }}
+      META_PAGE_KEY: ${{ secrets.META_PAGE_KEY }}
+      OWNER_EMAIL: ${{ secrets.OWNER_EMAIL }}
+      GH_REPO: ${{ github.repository }}
+      # v11 audit fix: owner cards go by WhatsApp; the tick can start Shorts / Case Files jobs; optional tool-scout key
+      WA_TOKEN: ${{ secrets.WA_TOKEN }}
+      WA_PHONE_ID: ${{ secrets.WA_PHONE_ID }}
+      WA_WABA_ID: ${{ secrets.WA_WABA_ID }}
+      OWNER_WA: ${{ secrets.OWNER_WA }}
+      GH_MERGE_TOKEN: ${{ secrets.GH_MERGE_TOKEN }}
+      GH_TOKEN: ${{ github.token }}
+      AA_API_KEY: ${{ secrets.AA_API_KEY }}
+      SPECIAL_KIND: ${{ inputs.kind }}
+      SPECIAL_SKIP_WAIT: ${{ inputs.skip_wait }}
+      SPECIAL_REHEARSE: ${{ inputs.rehearse }}
+    outputs:
+      due: ${{ steps.check.outputs.due }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - name: Is a reel due today? (no AI call; the 1-core machine)
+        id: check
+        run: |
+          pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "pillow>=10,<13"
+          set -o pipefail                                   # R7 (S2): a look that crashes fails the step (a $( ) inside echo hid its exit code)
+          d=$(python -m whatifs.cli special --kind special --if-due --check | tail -n 1)
+          echo "due=$d" >> "$GITHUB_OUTPUT"
   special:
+    needs: due
+    if: ${{ !cancelled() && (needs.due.result != 'success' || needs.due.outputs.due == 'yes') }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
     concurrency:                                  # FX-D (CR_MG_D 7): the month's compilation has its own queue - a newer pending reel run never cancels its one dispatch of the month
@@ -42,7 +89,7 @@ jobs:
       META_PAGE_KEY: ${{ secrets.META_PAGE_KEY }}
       OWNER_EMAIL: ${{ secrets.OWNER_EMAIL }}
       GH_REPO: ${{ github.repository }}
-      # v11 audit fix: owner cards go by WhatsApp; the tick can start this job; optional tool-scout key
+      # v11 audit fix: owner cards go by WhatsApp; the tick can start Shorts / Case Files jobs; optional tool-scout key
       WA_TOKEN: ${{ secrets.WA_TOKEN }}
       WA_PHONE_ID: ${{ secrets.WA_PHONE_ID }}
       WA_WABA_ID: ${{ secrets.WA_WABA_ID }}
@@ -54,7 +101,7 @@ jobs:
       SPECIAL_SKIP_WAIT: ${{ inputs.skip_wait }}
       SPECIAL_REHEARSE: ${{ inputs.rehearse }}
     steps:
-      - name: The job's clock (REVIEW1 S2 - no picture of a Short is bought that the 90-minute limit would cut off)
+      - name: The job's clock (REVIEW1 S2 - no picture of a Short is bought that the 60-minute limit would cut off)
         run: echo "SHORT_T0=$(date +%s)" >> "$GITHUB_ENV"
       - uses: actions/checkout@v6
       - uses: actions/setup-python@v6
@@ -102,7 +149,7 @@ jobs:
         continue-on-error: true
         timeout-minutes: 3
         run: cd whatifs/stage && npm ci --ignore-scripts --no-audit --no-fund
-      - name: Do the job of this kind
+      - name: Make and post the reel (only on SPECIALS_DAYS unless started by hand)
         env:                              # finish-7dec 11: a card this step writes is on his dashboard in the same run (notify.show)
           CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
           CF_KV_NAMESPACE_ID: ${{ secrets.CF_KV_NAMESPACE_ID }}
@@ -111,14 +158,13 @@ jobs:
           MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
           MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
         run: |
-          if [ "$SPECIAL_KIND" = "special" ] || [ "$SPECIAL_KIND" = "cast_intro" ]; then echo "::notice::special reels and the cast introduction are no longer made: nothing was started"
-          elif [ "$SPECIAL_KIND" = "short" ] && [ "$SPECIAL_REHEARSE" = "true" ]; then python -m whatifs.cli special --kind short --rehearse
+          if [ "$SPECIAL_KIND" = "short" ] && [ "$SPECIAL_REHEARSE" = "true" ]; then python -m whatifs.cli special --kind short --rehearse
           elif [ "$SPECIAL_KIND" = "short" ] && [ "${SPECIAL_REHEARSE#sound }" != "$SPECIAL_REHEARSE" ]; then python -m whatifs.cli remix "${SPECIAL_REHEARSE#sound }"
           elif [ "$SPECIAL_KIND" = "short" ] && [ "${SPECIAL_REHEARSE#free }" != "$SPECIAL_REHEARSE" ]; then python -m whatifs.cli freepics "${SPECIAL_REHEARSE#free }"
           elif [ "$SPECIAL_KIND" = "short" ] && [ "${SPECIAL_REHEARSE#own }" != "$SPECIAL_REHEARSE" ]; then python -m whatifs.cli special --kind short --rehearse --own "${SPECIAL_REHEARSE#own }"
           elif [ "$SPECIAL_KIND" = "short" ] && [ "$SPECIAL_SKIP_WAIT" = "true" ]; then python -m whatifs.cli special --kind short --skip-wait
           elif [ "$SPECIAL_KIND" = "set" ] && [ "$SPECIAL_REHEARSE" = "true" ]; then python -m whatifs.cli special --kind set --rehearse
-          else python -m whatifs.cli special --kind "${SPECIAL_KIND:-set}"; fi
+          elif [ -n "$SPECIAL_KIND" ]; then python -m whatifs.cli special --kind "$SPECIAL_KIND"; else python -m whatifs.cli special --kind special --if-due; fi
       - name: No film though one was due, or a crash of the code, makes this job red (row 4, desk I1 - the maker ends quietly; the Repair Bot hears only a red job and buys nothing for "NO FILM")
         if: hashFiles('last_error.txt') != ''
         run: |
