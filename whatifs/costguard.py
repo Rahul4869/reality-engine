@@ -636,6 +636,10 @@ def paid_steps(kind="long", most=False, now=None, two_plots=True, seconds=None, 
         L.append(_step_line("loud_covers", "the loud covers: the ideas, three pictures and one look; a fourth, a fifth and two second tries only while two have not passed", 1, usual, "visuals", "sellers.buy+models.ask_vision+models.ask", most_unit=top))
     if S("COVER_PAINTED_ON", bool):      # while the loud covers stand, a painted one is bought only where they fail: in the most alone
         L.append(_step_line("painted_covers", "the painted covers: one painting over each drawn cover and one look beside the drawing; one second try in all at most", 0 if loud else CF.COVERS, pic + look, "visuals", "sellers.buy+models.ask_vision", most_n=CF.COVERS + 1))
+    if S("FILM_MUSIC_MADE_ON", bool):      # the music made for this film (musicmade): two or three pieces usually, at most what its cell of the most pays
+        from whatifs import musicmade as MM
+        top = MM.most_pieces(); line = _step_line("film_music", "the music made for this film: two or three pieces, a bad one made once again, never over its cell of the most", min(MM.pieces_n(sec), top), MM.price_usd() * S("USD_INR", float), "sound", "sellers.buy", most_n=top)
+        line["calls"] = {"sell:music_made": line["n"]}; L.append(line)
     check_us, check_most, door = CF.look_inr(sec), CF.look_inr(sec, most=True), CF.door_inr(sec)
     door_top = CF.door_inr(sec, own=True)      # the most lines hold the door's whole room
     checks_n, doors_n = 1 + CF.ROUNDS + int(again or 0), 1 + int(again or 0)
@@ -855,7 +859,7 @@ def stage_of(item, provider=""):
     i = str(item or "")
     if i.startswith(("claude_", "gemini_pro", "gemini_flash")): return "ai_writing"
     if i in ("gemini_tts", "eleven_tts"): return "tts"                  # tools V1: ElevenLabs' voice is bought on fal, but it is a voice, never a picture
-    if i.startswith("eleven_sound"): return "sound"                     # tools V3: a Short's bed and moment sounds from ElevenLabs on fal
+    if i.startswith(("eleven_sound", "gemini_music")): return "sound"   # tools V3: a Short's bed and moment sounds from ElevenLabs on fal; a film's own music from Google
     if i.startswith(("comment_", "community")): return "community"
     if i.startswith(("kling", "fal", "image", "still", "living", "premium", "thumb", "hero_clip")) or provider == "fal": return "visuals"      # STAGE 1 D4: a clip is a clip whoever sells it (sellers.buy books a Google clip too)
     return "other"

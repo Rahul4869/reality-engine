@@ -263,7 +263,7 @@ def cover(now=None):
 GOOGLE_USD = 10                       # his Google AI Pro plan's Google Cloud credit a month
 GOOGLE_INR = 924                      # Google's own rupee figure for that credit, read 26 December 2026
 GOOGLE_UNTIL = "2028-03-13"           # the last day Google gives the monthly credit (from 14 March 2028 on it counts 0)
-GOOGLE_LINES = ("pictures", "start_frames", "stranger", "stranger_ear", "short_hook_score", "film_judge", "drawn_judge", "drawn_turn")      # DUET/FIT_JOB_34A.md section 4 (A3): the plan's lines billed wholly by Google
+GOOGLE_LINES = ("pictures", "start_frames", "stranger", "stranger_ear", "short_hook_score", "film_judge", "drawn_judge", "drawn_turn", "film_music")      # DUET/FIT_JOB_34A.md section 4 (A3): the plan's lines billed wholly by Google
 GOOGLE_CHOICE = "GCREDIT 10"
 GOOGLE_BILLING = ("billing", "exceeded your current quota", "prepay", "prepaid", "payment required", "insufficient")      # (b): Google's words for a billing or quota stop
 

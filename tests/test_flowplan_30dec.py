@@ -195,7 +195,7 @@ def test_an_answer_that_cannot_be_read_twice_waits_with_a_warning_and_never_take
         return {"scenes": "none"}
     p, script, v, wd, bought = film(tmp_path, monkeypatch, setting, ask); from whatifs import comicfilm as CF
     with pytest.raises(CF.Waits): PF.prepare(p, script, v, wd)
-    out = capsys.readouterr().out; assert asked == ["paint_shots", "paint_shots"] and "its flowing scenes wait" in out and "WARN" in out and not bought and "flow" not in script["painted"] and "flow_no" not in script["painted"]
+    out = capsys.readouterr().out; assert asked == ["paint_shots"] * 4 and "its flowing scenes wait" in out and "WARN" in out and not bought and "flow" not in script["painted"] and "flow_no" not in script["painted"]      # K38: the strong director twice, then the second reader twice
     asked.clear()
     with pytest.raises(CF.Waits): PF.prepare(p, script, v, wd)
     assert asked == ["paint_shots", "paint_shots"]      # after its rest it is asked again, and still no old road
