@@ -10,6 +10,7 @@ LAID, DONE, ASIDE = "handfilm", "handfilmdone", "handfilmundone"      # kinds of
 YT_ID = re.compile(r"[A-Za-z0-9_-]{11}")
 NAME = re.compile(r"[a-z0-9]{2,24}")
 BY_HAND = "by hand"
+LENGTH_OFF_S = 3      # YouTube gives whole seconds: a video further off the record's length is another one (a Short of ours is public and among our uploads too)
 
 
 def _one(v): return " ".join(str(v or "").split())
@@ -103,25 +104,30 @@ def _own_up(d, fid, vid, at):
     set_setting("OWN_COMMENT_STATE", json.dumps((LAD._own_state() + [{"short": fid, "yt": vid, "cid": BY_HAND, "at": at, "link": "", "long": fid, "turn": "dare"}])[-LAD.OWN_KEEP:]))
 
 
-def _ours_public(vid):
+def _ours_public(vid, seconds):
     from whatifs import publish as PUB
     if vid not in {str(u[0]) for u in PUB.uploads()}: raise SystemExit("refused: that id is not among the last 50 uploads of the channel the pipeline is signed in to")
     if PUB.yt_status(vid) != "public": raise SystemExit("refused: the film is not public on YouTube yet")
+    long = PUB.yt_duration_s(vid)
+    if long is None: raise SystemExit("refused: YouTube did not say the video's length: start it once more")
+    if abs(long - float(seconds)) > LENGTH_OFF_S: raise SystemExit(f"refused: that video is not as long as the film ({long:.0f} s, the record says {float(seconds):.0f} s): it is another video of ours")
 
 
 def enter(where, vid, now=None):
     """Writes the film's rows, each once. The same film again: nothing is written over; only files that lie in the Drive by now are taken in. A job cut off in the middle: the next one ends it."""
-    from whatifs import clickrules as CK, comicfilm as CF, flowplan as FP, setfilm as SF, setplan as SPL
+    from whatifs import clickrules as CK, comicfilm as CF, flowplan as FP, ladder as LAD, setfilm as SF, setplan as SPL
     from whatifs.org import learning as LRN
     now = now or now_utc(); d = load(where); vid = str(vid or "")
     if not YT_ID.fullmatch(vid): raise SystemExit("refused: a YouTube id has 11 letters, digits, - or _")
     if bad := faults(d): raise SystemExit("refused, the record is not whole:\n" + "\n".join(bad))
     fid, at, title = fid_of(d), parse_iso(d["public_at"]), _one(d["title"]); rows = store().rows("Specials"); had = _done(d["name"])
-    if had and (had["id"], had["yt"]) == (fid, vid) and any(str(r.get("id")) == fid for r in rows): return {"ok": True, "id": fid, "stood": True, "parts": _parts(d, fid)}
+    if had and (had["id"], had["yt"]) == (fid, vid) and any(str(r.get("id")) == fid for r in rows):
+        if not any(str(a.get("short")) == fid for a in LAD._own_state()): _own_up(d, fid, vid, iso(at))      # a job cut off after the last row: the pipeline would write a second first comment
+        return {"ok": True, "id": fid, "stood": True, "parts": _parts(d, fid)}
     if had and (had["id"], had["yt"]) != (fid, vid) or any(str(r.get("yt_id") or "") == vid or str(r.get("id")) == fid for r in rows): raise SystemExit("refused: a film of this name, id or YouTube id stands already: nothing was written")
     if any(_one(r.get("title")).lower() == title.lower() for r in rows if r.get("kind") == SF.KIND): raise SystemExit("refused: a film of this title is on record: nothing was written")
     if at > now: raise SystemExit("refused: it is not public before the hour its record names")
-    _ours_public(vid)
+    _ours_public(vid, d["seconds"])
     lines = [{**{k: v for k, v in l.items() if k not in ("t0", "t1")}, "say": _one(l["say"])} for l in d["lines"]]; clock = _clock(d["lines"]); sec = round(float(d["seconds"]), 1); hour = iso(at)
     plan = {"title": title, "wish": _one(d["wish"]), "tell_kind": d["tell_kind"], **{k: v for k, v in d["plan"].items() if v}}
     paper = {k: d[k] for k in ("telling", "people", "rule", "tell_kind", "dare", "mirror", "send_on", "gives_up") if d.get(k)}; covers = [_one(x) for x in d["covers"]]
@@ -150,7 +156,7 @@ def enter(where, vid, now=None):
 
 def undo(name, now=None):
     """Its rows are set aside (another kind, another id), none is deleted. Not once the pipeline has built on it."""
-    from whatifs import clickrules as CK, comicfilm as CF, ladder as LAD, scenecut as SC, setfilm as SF, storyshort as ST
+    from whatifs import clickrules as CK, comicfilm as CF, ladder as LAD, lifetime as LIFE, scenecut as SC, setfilm as SF, storyshort as ST
     now = now or now_utc(); name = str(name or ""); had = _done(name)
     if not had: raise SystemExit("refused: that film does not stand among those entered by hand")
     fid = had["id"]
@@ -159,6 +165,7 @@ def undo(name, now=None):
     if store().update("Specials", "id", fid, {"id": f"{fid} {stamp}", "kind": ASIDE, "status": "UNDONE", "yt_id": "", "slate": f"{stamp} {had['yt']}"}): n += 1      # first: from here on it is none of our films
     for kind, ids in ((SF.MADE, [f"{fid}|{w}" for w in SF._rows({"id": fid})]), (CF.REC, [fid]), (CF.PAPER, [fid]), (CF.SENDS, [f"{fid}|send"]), (CK.ROW, [fid]), (DONE, [name])):
         for i in ids: n += bool(store().update_where(ST.TAB, {"kind": kind, "id": i}, {"kind": ASIDE, "id": f"{kind} {i} {stamp}"}))
+    n += bool(store().update_where(LIFE.TAB, {"video_key": fid, "yt_id": had["yt"]}, {"video_key": f"{fid} {stamp}", "yt_id": f"{had['yt']} {stamp}", "kind": ASIDE, "closed": iso(now)}))      # else the views of a wrong video stand under the film for good
     keep = [a for a in LAD._own_state() if not (a.get("short") == fid and a.get("cid") == BY_HAND)]
     if len(keep) != len(LAD._own_state()): set_setting("OWN_COMMENT_STATE", json.dumps(keep))
     log(f"long film {fid}: entered by hand and taken back: {n} rows set aside", "INFO", fid); return {"ok": True, "id": fid, "rows": n}

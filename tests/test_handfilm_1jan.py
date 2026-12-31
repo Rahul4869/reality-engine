@@ -24,7 +24,7 @@ def record(**kw):
 @pytest.fixture(autouse=True)
 def world(tmp_path, monkeypatch, setting):
     monkeypatch.setattr(CF, "WORK", str(tmp_path / "w")); monkeypatch.setattr(HF, "WORK", str(tmp_path / "w")); monkeypatch.setattr(NT, "in_quiet_hours", lambda now=None: False); monkeypatch.setattr(PUB, "email", lambda *a, **k: True)
-    monkeypatch.setattr(PUB, "uploads", lambda: [(VID, "x", "2027-02-03T16:00:00Z")]); setting("JUDGE_FROM", "2027-01-01T00:00:00Z")
+    monkeypatch.setattr(PUB, "uploads", lambda: [(VID, "x", "2027-02-03T16:00:00Z")]); setting("JUDGE_FROM", "2027-01-01T00:00:00Z"); monkeypatch.setattr(PUB, "yt_duration_s", lambda v: 591)
 
 
 def laid(tmp_path, d=None, name="r.json"):
@@ -93,6 +93,14 @@ def test_only_a_public_film_of_our_own_channel_is_entered(tmp_path, monkeypatch)
     assert core.store().rows("Specials") == []
 
 
+@pytest.mark.parametrize("long", [35, 586, 594, None], ids=["a Short of ours", "too short", "too long", "not read"])
+def test_a_video_of_ours_that_is_not_as_long_as_the_film_is_refused(tmp_path, monkeypatch, long):
+    """The id of one of our own Shorts is public and among our uploads too: the film would be followed, linked and answered under it."""
+    monkeypatch.setattr(PUB, "yt_duration_s", lambda v: long)
+    with pytest.raises(SystemExit, match="length|as long"): enter(tmp_path)
+    assert core.store().rows("Specials") == [] and not ST.rows(HF.DONE)
+
+
 def test_a_record_inside_the_repository_is_refused():
     p = os.path.join(HF.HOME, "tests", "data", "standards.json")
     with pytest.raises(SystemExit, match="outside"): HF.load(p)
@@ -151,6 +159,15 @@ def test_no_second_first_comment_is_put_under_it(tmp_path, monkeypatch, setting)
     assert said == []; assert LAD.next_turn() in (None, "hidden")      # the turn goes on after it
 
 
+def test_a_job_cut_off_before_the_note_of_his_comment_makes_it_the_next_time(tmp_path, monkeypatch, setting):
+    real = HF._own_up; monkeypatch.setattr(HF, "_own_up", lambda *a: (_ for _ in ()).throw(RuntimeError("cut")))
+    with pytest.raises(RuntimeError): enter(tmp_path)
+    monkeypatch.setattr(HF, "_own_up", real); assert enter(tmp_path)["stood"] and enter(tmp_path)["stood"]; assert [a["short"] for a in LAD._own_state()] == [FID]      # once, however often it is started
+    setting("SHORT_OWN_COMMENT_ON", "TRUE"); said = []; monkeypatch.setattr(PUB, "yt_comment", lambda v, t: said.append(v) or "c1"); monkeypatch.setattr("whatifs.manage.paused", lambda *a: False)
+    with time_machine.travel(PUBLIC + 2 * H, tick=False): LAD.own_comment(PUBLIC + 2 * H)
+    assert said == []
+
+
 def test_marked_too_late_it_would_count_for_nothing(tmp_path, monkeypatch, setting, capsys):
     setting("JUDGE_FROM", "2027-02-04T00:00:00Z"); enter(tmp_path); tick(monkeypatch, PUBLIC + 73 * H, 6000); assert not CI.ideas()
     HF.main(["enter", laid(tmp_path), VID]); assert "JUDGE_FROM" in capsys.readouterr().out      # why the desk moves JUDGE_FROM back before its hour
@@ -186,6 +203,14 @@ def test_it_can_be_taken_back_and_entered_again(tmp_path, monkeypatch):
     assert json.loads(core.S("OWN_COMMENT_STATE")) == [{"short": "a", "cid": "b"}] and len(core.store().rows("Specials")) == 2 and not any(r.get("yt_id") == VID for r in core.store().rows("Specials"))      # set aside, not deleted
     with pytest.raises(SystemExit, match="does not stand"): HF.undo("bellone", PUBLIC + H)
     assert enter(tmp_path)["ok"] and FID in LL.films() and CF.paper_of(FID)["seconds"] == 590
+
+
+@pytest.mark.parametrize("wrong", ["SHORTclip_1", VID], ids=["a wrong id", "the same id"])
+def test_taken_back_the_numbers_of_the_other_video_do_not_stay_under_it(tmp_path, monkeypatch, setting, wrong):
+    setting("LIFE_ON", "TRUE"); monkeypatch.setattr(PUB, "uploads", lambda: [("SHORTclip_1", "x", ""), (VID, "y", "")]); n = [50_000]; monkeypatch.setattr(BRK, "_views", lambda ids: {i: n[0] for i in ids}); now = PUBLIC + 25 * H
+    with time_machine.travel(now, tick=False):
+        HF.enter(laid(tmp_path), wrong, now); LIFE.tick(now); HF.undo("bellone", now); assert LIFE.life(FID) is None and LIFE.life(wrong) is None and LIFE.shorts_at(20000, kinds=("short", "long")) == []
+        n[0] = 900; HF.enter(laid(tmp_path), VID, now); LIFE.tick(now); assert LIFE.life(FID)["yt_id"] == VID and LIFE.life(FID)["marks"][1]["views"] == 900 and len(core.store().rows("Lifetime")) == 2      # set aside, not deleted
 
 
 def test_what_the_pipeline_built_on_is_not_taken_back(tmp_path, monkeypatch):
