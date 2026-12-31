@@ -258,7 +258,8 @@ def not_shown(now=None):
 
 
 # ---------------------------------------------------------------- 23 Dec 2026, ships OFF: answers under our own Shorts
-ANSWER_H, ANSWER_MOST, ANSWER_GAP_H = 48, 5, 12      # a Short's first hours; the answers it gets in its life; the hours between two passes: at most four calls a Short
+ANSWER_H, ANSWER_MOST, ANSWER_GAP_H = 48, 5, 12      # a film's first hours; the answers it gets in its life; the hours between two passes: at most four calls a film
+RUNS_MOST = 20                                       # 1 Jan 2027: a film YouTube pushed on (lifetime.runs) gets up to ANSWER_MOST at EACH of its four passes: five in its life were gone before the crowd came
 ANSWER_TOK = (2500, 1500)                            # an ESTIMATE of one call: tokens in and out
 LEAVE = re.compile(r"\b(?:idiots?|stupid|dumb|moron\w*|talentless|useless|clowns?|garbage|trash|hate|hated|loser\w*|cringe|scam\w*|disgust\w*|shut up|racis\w*|nazi\w*|ugly|pathetic|worst|died|dead|death|dying|passed away|funeral|grief|griev\w*|miss (?:her|him|them|my)|"
                    r"cry|cried|crying|depress\w*|lonely|alone|suicid\w*|kill\w*|hurt\w*|abus\w*|divorc\w*|heartbr\w*|sad|doctors?|hospital\w*|cancer|disease\w*|illness\w*|sick|pills?|medic\w*|therap\w*|anxiety|adhd|autis\w*|diagnos\w*|pregnan\w*|"
@@ -317,7 +318,7 @@ def _answer_ok(text, said, comment="", forms=()):
     return _may_answer(text) and not PII.search(text) and not NO_ASK.search(text) and not any(flat(text) == flat(o) or _near(stems(text), stems(o)) for o in said)
 
 def answer_viewers(now=None):
-    """The tick, never in a pause: under each film (a Short, or a long film of either road) of the last ANSWER_H hours at most ANSWER_MOST answers in its life, each to a real viewer's own words. One model call a film
+    """The tick, never in a pause: under each film (a Short, or a long film of either road) of the last ANSWER_H hours at most ANSWER_MOST answers in its life (RUNS_MOST when it runs), each to a real viewer's own words. One model call a film
     and pass (every ANSWER_GAP_H hours, only with a new comment and extras room), and no comment is shown to it twice. A comment's row on Comment_Queue is written BEFORE its answer is sent, so a job that dies never
     answers it again. A plea for help is never answered and never joked with: it is skipped and the owner gets ONE card (kind viewer_distress, deduped by the comment). Returns how many went out."""
     if not S("SHORT_ANSWERS_ON", bool): return 0
@@ -330,7 +331,7 @@ def answer_viewers(now=None):
     for sid, vid, pub, kind in pub_all:
         t = parse_iso(pub); is_long = kind == "long" or str(sid) in films
         if kind not in ("short", "long") and not is_long or not t or not dt.timedelta(0) <= now - t <= dt.timedelta(hours=ANSWER_H): continue
-        q = [r for r in st.rows("Comment_Queue") if r.get("kind") == "answer"]; mine = [r for r in q if r.get("episode_id") == sid]; left = ANSWER_MOST - sum(1 for r in mine if r.get("status") in ("SENDING", "REPLIED"))
+        q = [r for r in st.rows("Comment_Queue") if r.get("kind") == "answer"]; mine = [r for r in q if r.get("episode_id") == sid]; left = min(ANSWER_MOST, (RUNS_MOST if LIFE.runs(vid, st) else ANSWER_MOST) - sum(1 for r in mine if r.get("status") in ("SENDING", "REPLIED")))
         last = max((parse_iso(r.get("ts")) for r in mine if parse_iso(r.get("ts"))), default=None)
         if left <= 0 or (last and now - last < dt.timedelta(hours=ANSWER_GAP_H)): continue
         try: kept, dropped = sift(fetch_comments(vid), stems(title.get(str(sid), "")))

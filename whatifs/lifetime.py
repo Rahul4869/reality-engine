@@ -138,14 +138,20 @@ def counted(r):
     """The public views of one film by its row: the highest public count at a mark, or the sum of the daily views when that is more (the marks are days apart)."""
     return max([_n(m[1]) for m in _js(r.get("marks")).values()] + [sum(_n(d[1]) for d in _js(r.get("days") or "[]"))])
 
-def shorts_at(line, st=None):
+def runs(yt_id, st=None):
+    """1 Jan 2027 (the breakout drill): did YouTube push this film of ours on - HIT_VIEWS public views or more by tab Lifetime? YouTube then shows it to everybody, so its click rate falls while it climbs,
+    and what works is not changed. False when the tab cannot be read."""
+    try: return any(str(r.get("yt_id") or "") == str(yt_id) and counted(r) >= (S("HIT_VIEWS", float) or 20000.0) for r in (st or store()).rows(TAB))
+    except Exception as e: log(f"lifetime: whether film {yt_id} runs was not read ({scrub(e)[:100]})", "WARN"); return False
+
+def shorts_at(line, st=None, kinds=("short",)):
     """[(video_key, yt_id)] of our Shorts with at least `line` public views, by what tab Lifetime holds: the highest public count at a mark, or the sum of the daily views when
     that is more (the marks are days apart). One that was public before JUDGE_FROM is left out (judged). [] when the tab cannot be read."""
     try: rows = (st or store()).rows(TAB)
     except Exception as e: log(f"lifetime: the views of our Shorts were not read ({scrub(e)[:100]})", "WARN"); return []
     out = []
     for r in rows:
-        if r.get("kind") != "short": continue
+        if r.get("kind") not in kinds: continue
         n = counted(r)
         if n >= line and judged(n, r.get("published")) != "old": out.append((str(r.get("video_key") or ""), str(r.get("yt_id") or "")))
     return out

@@ -13,9 +13,10 @@ def hits(st=None):
     return LIFE.shorts_at(S("HIT_VIEWS", float) or 20000.0, st)
 
 def waits():
-    """23 Dec 2026 (help desk 4; cell LOCALIZE_AFTER_HIT_ON): True while nothing is translated - no Short of ours has reached HIT_VIEWS yet. YouTube shows a translated title to people who do
+    """23 Dec 2026 (help desk 4; cell LOCALIZE_AFTER_HIT_ON): True while nothing is translated - no film of ours, Short or long (1 Jan 2027), has reached HIT_VIEWS yet. YouTube shows a translated title to people who do
     not follow the English film, and a new film's first viewers decide whether it is shown on."""
-    return S("LOCALIZE_AFTER_HIT_ON", bool) and not hits()
+    from whatifs import lifetime as LIFE
+    return S("LOCALIZE_AFTER_HIT_ON", bool) and not LIFE.shorts_at(S("HIT_VIEWS", float) or 20000.0, kinds=("short", "long"))
 
 def _read(v): return v is not None and str(v).strip() != ""
 
@@ -273,7 +274,7 @@ def hit_tick(now=None):
     return n
 
 def tick():
-    """One long video per run: the newest uploaded one without localizations. Never raises. None before the first hit (`waits`)."""
+    """One long video per run: the newest uploaded one without localizations, one that runs (lifetime.runs) before all others. Never raises. None before the first hit (`waits`)."""
     if not S("LOCALIZATIONS_ON", bool) or not _langs() or waits(): return None
     try:
         st = store(); done = {r.get("yt_id") for r in st.rows("Localizations")}
@@ -281,7 +282,8 @@ def tick():
         from whatifs import publish as PUB, shown as SHOWN      # 30 Dec 2026: the long story films are rows of Specials: each public one gets its languages too, never one a person posted
         eps += [{"episode_id": r["id"], "yt_id": r["yt_id"], "title": r.get("title"), "slot_et": iso(t)} for r, t in SHOWN.long_films() if r["yt_id"] not in done and not PUB.by_person(r["yt_id"])]
         if not eps: return None
-        e = sorted(eps, key=lambda x: str(x.get("slot_et", "")))[-1]
+        from whatifs import lifetime as LIFE
+        e = sorted(eps, key=lambda x: (LIFE.runs(x["yt_id"], st), str(x.get("slot_et", ""))))[-1]
         from whatifs.publish import yt_status_full
         title = str(e.get("title") or "")
         desc = ""

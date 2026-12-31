@@ -45,9 +45,14 @@ def _first_idea(fid, now):
     return ("idea", str(got[0][1].get("title") or "")) if got else None
 
 
-def _gains(days):
-    """The gain of each day after the first: that day's count less the one before (day 1 has no day before it)."""
-    return [int(b[1]) - int(a[1]) for a, b in zip(days, days[1:])]
+def _gains(days, at=None):
+    """The gain of each day after the first: that day's count less the one before (day 1 has no day before it). at = {day: hour its count was read}: a count that came late, as on a day YouTube did not answer,
+    makes that gain too long and the next too short, so both are put to 24 hours (1 Jan 2027: one lost day ended a follow that ran at 150,000 views a day). The first gain, of a few hours, stays as it is."""
+    out = []; hour = lambda x: dt.date.fromisoformat(str(x[0])).toordinal() * 24 + int((at or {})[x[0]])
+    for i, (a, b) in enumerate(zip(days, days[1:])):
+        g = int(b[1]) - int(a[1]); h = hour(b) - hour(a) if a[0] in (at or {}) and b[0] in (at or {}) else 24
+        out.append(int(g * 24 / h) if h > 30 or i and 0 < h < 18 else g)
+    return out
 
 
 def _day(fid, count, now):
@@ -58,8 +63,8 @@ def _day(fid, count, now):
     late = (today - dt.date.fromisoformat(d["began"])).days
     days = d.get("days") or []
     if late < DAYS and (count is None or any(x[0] == today.isoformat() for x in days)): return
-    if late < DAYS: days = days + [[today.isoformat(), int(count)]]
-    g = _gains(days)
+    if late < DAYS: days = days + [[today.isoformat(), int(count)]]; d["at"] = {**(d.get("at") or {}), today.isoformat(): now.hour}
+    g = _gains(days, d.get("at"))
     d.update(days=days, best=max(g) if g else None, ended=late >= DAYS - 1 or bool(g and (g[-1] <= 0 or g[-1] * 2 < max(g))))
     _keep(fid, d, now)
     if d["ended"] and not _tell(fid, d, now) and late < DAYS + 3: _keep(fid, dict(d, ended=False), now)      # YouTube gave no answer: asked again, at most three days more
@@ -119,7 +124,7 @@ def extra(fid):
     """How many upright Shorts MORE than limit() this film may have: one for each followed day after the first whose gain was at least half the best gain."""
     d = _state(fid) if on() else {}
     best = d.get("best") or 0
-    return sum(1 for g in _gains(d.get("days") or [])[:DAYS - 1] if g > 0 and g * 2 >= best)
+    return sum(1 for g in _gains(d.get("days") or [], d.get("at"))[:DAYS - 1] if g > 0 and g * 2 >= best)
 
 
 def shorts(fid):
