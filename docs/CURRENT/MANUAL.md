@@ -23,7 +23,7 @@ Run each as `python -m whatifs.cli <command>` in the package folder. Each ends o
 - `cli firstrun` - reads your Sheet and says what is still missing; last line -> FIRST RUN: GREEN
 - `cli setup --ask` - asks the settings you must give, one by one (or reads a file with --answers), then prepares the Sheet; last line -> SETUP ASK: GREEN
 - `cli tick` - one turn of the clock; the schedule runs it for you
-- `cli voices` - no longer used: it bought the voice samples of the older long videos, and makes none while `STORY_ON` is TRUE
+- `cli voices` - makes the voice samples you choose from
 - `cli restore` - brings back a lost or damaged tab of your Sheet from the newest weekly backup. On its own it only shows what it would do and changes nothing. To write, add `--write RESTORE` and, if you want one tab only, its name first: `cli restore Episodes --write RESTORE`, or `cli restore --write RESTORE` for every tab in the backup. A tab that today holds more rows than the backup is refused and left exactly as it is. Before anything is overwritten, the tab as it stands now is kept in your Drive under a new name starting with `damaged_`, so nothing is ever deleted.
 
 Two more checks live in `tools/`: `tools/guide_check.py` reads a guide and names every step without its CHECK or every name that does not exist, and `tools/package.py` builds a clean package and scans it for anything personal or secret.

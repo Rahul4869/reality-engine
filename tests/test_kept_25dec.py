@@ -240,8 +240,7 @@ def _waits(sid, h): core.store().append("Specials", [{"id": sid, "kind": "short"
 def _cards(key): return [r for r in core.store().rows("Owner_Actions") if str(r.get("dedupe_key")).startswith(key)]
 
 def test_one_film_that_waits_for_more_than_a_day_is_told_once_and_shuts_nothing(setting, monkeypatch):
-    from whatifs import launch as LA, publish as PUB
-    setting("YT_CHANNEL_OURS", "ours"); setting("YT_CHANNEL_MARK", PUB.channel_print())      # films wait for YouTube only on a marked channel: with none the wait is meant and gets no card (publish.meant_wait)
+    from whatifs import launch as LA
     monkeypatch.setattr(LA, "uploads_open", lambda *a, **k: True); _waits("SHW1", 23); REL.way_up_tell(NOW); assert _cards(REL.ONE_KEY) == []
     for h in (2, 3, 30): REL.way_up_tell(NOW + H(h))
     c, = _cards(REL.ONE_KEY); assert "new Shorts are still made" in c["text"] and REL.no_way_up(NOW + H(3)) == "" and _cards(REL.WAIT_KEY) == []

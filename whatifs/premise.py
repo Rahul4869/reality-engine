@@ -18,8 +18,8 @@ def below_bar_mail(episode, notes, title=""):
         li = "".join(f"<li>{n['kind']}: best score {n['best']} (bar {n['bar']})</li>" for n in notes)
         NT.mail("below_bar", "A video was made below the quality bar (best version used)", episode=episode, html=
                   f"<p>{repr(str(title)) if title else 'Your next long video'}: no slot was skipped, so the best-scoring version was made.</p><ul>{li}</ul>"      # TOOLS PART B W6: no id
-                  "<p>Every score is kept in your Sheet. To steer the next one, write what you want in your dashboard's box (Settled, Write to the pipeline). "
-                  "To skip such slots instead, switch on \"Skip a slot below the bar\" in your dashboard (Settled, Controls).</p>")
+                  "<p>Every score is kept in your Sheet. To steer the next one, write what you want in your dashboard's box (More, Write to the pipeline). "
+                  "To skip such slots instead, switch on \"Skip a slot below the bar\" in your dashboard (More, Controls).</p>")
         return True
     except Exception as e:
         log(f"below-the-bar email not sent: {scrub(e)[:120]}", "WARN", episode); return False
@@ -360,7 +360,7 @@ def skip_slot(why, episode=None, slot=None):
     NT.mail("slot_skipped", "A slot was skipped: nothing reached the quality bar", episode=episode, html=
               f"<p>The long video {('due on ' + when) if when else 'of this slot'} was <b>skipped</b>. Nothing was spent on pictures.</p><p>{why}</p>"
               "<p>Quality over quantity: no video was made below the bar. The next slot tries again with fresh ideas. To guide it, write what you want in "
-              "your dashboard's box (Settled, Write to the pipeline).</p>")
+              "your dashboard's box (More, Write to the pipeline).</p>")
     return {"ok": False, "skipped": "quality", "episode": episode, "why": str(why)[:300]}
 
 

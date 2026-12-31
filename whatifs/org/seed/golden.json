@@ -71,19 +71,6 @@
    "task": "probe_gemini",
    "temperature": 0.2,
    "want_json": true
-  },
-  {
-   "keys": [
-    "book",
-    "mends"
-   ],
-   "max_tokens": 1500,
-   "prompt": "PEOPLE\nIda: the round-headed woman in the green coat. Wears at first: a long closed green coat.\nPer: the round-headed man in the yellow cap. Wears at first: a yellow cap and a long closed grey coat.\n\"as before\" means the same place words as the scene above.\nSCENES\n{\"n\": 1, \"words\": \"Her rope snaps as he leans out.\", \"place\": \"a harbour wall at noon, nets near, a lighthouse far away\", \"who\": [\"Ida\", \"Per\"], \"first\": \"The woman holds the rope while the man looks down from the harbour wall.\", \"goes\": [\"The rope snaps in her hands.\"]}\n{\"n\": 2, \"words\": \"He is gone over the edge.\", \"place\": \"as before\", \"who\": [\"Ida\"], \"first\": \"The woman stands alone on the wall with a whole rope in both hands.\", \"goes\": [\"She throws the whole rope out.\"]}\n{\"n\": 3, \"words\": \"He climbs back up to her.\", \"place\": \"as before\", \"who\": [\"Ida\", \"Per\"], \"first\": \"The man climbs a ladder that the woman holds steady.\", \"goes\": [\"He waves from the deck of a ship.\"]}",
-   "search": false,
-   "system": "You are the script supervisor of an animated film. You stand beside the camera and keep the book. Each scene below is painted and filmed on its own, so only you see them as one story. Read them all in order, with the words the narrator speaks over each.\nFirst keep the book: for every scene one short line of what is true in it. Say who is there and who holds whom, what carries or stands under each of them, what is torn, lost, hurt, lit or open, and where the big thing is and how far gone. Write only what the words and the scenes before make true. Part the facts with semicolons.\nThen find these five faults and no others. Somebody is missing who must be there, or is in two places at once. A thing that is broken, lost or worn is whole again, or the other way round. The answer is shown before its words: what saves, betrays or surprises them already stands in an earlier picture. The place or the big thing jumps with no way there. The picture shows another deed than the words of its own scene tell. What the words call a memory or an imagined picture is no fault.\nMend each fault in its scene. Give only the fields you change, each one whole, in the director's way. \"who\" is a list of names. \"wears\" is {name: all they wear and carry from that scene on}, and {} takes a change out. \"place\" says where it is, its light, and what stands near and far. \"first\" is the painting, caught at the same moment of the deed as before. \"goes\" is [{\"on\": the word of that scene on which the step begins, \"does\": one or two sentences}], the first with \"on\": \"\". In \"first\" and \"goes\", name people by their \"called\" words. Say only what is seen, because whatever you name gets painted. Change no word of the narrator, and add or drop no scene.\nAnswer with JSON only: {\"book\": {\"1\": \"...\", \"2\": \"...\"}, \"mends\": [{\"n\": 2, \"fault\": \"...\", \"first\": \"...\"}]}. Leave \"mends\" empty where the story holds.",
-   "task": "flow_supervisor",
-   "temperature": 0.2,
-   "want_json": true
   }
  ],
  "gem_pro": [

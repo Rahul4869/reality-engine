@@ -118,8 +118,6 @@ def _one(role, room=None):
     DOOR._put(f"JUDGE-small-{role}", FEATURE, st, {"version": mod.version(), "model": mod._model(), "why": scrub(why)[:160], "rupees": round(spent[0], 2), "run": os.environ.get("GITHUB_RUN_ID", "")})
 
 
-_REAL_ONE = _one      # the real exam, so fake mode can tell it from a test's stand-in (judgenext.prove_first)
-
 def _tell(role):
     """One line when the new model passed; one card with one tap after its last miss."""
     from whatifs import drift as DR, notify as NT, publicdoor as DOOR

@@ -94,7 +94,8 @@ def test_the_weekly_look_at_the_search_tool_waits_for_his_resume_and_is_never_ca
     assert DR.run(row["when"]) == [] and asked == [] and DR._state() == was      # nothing asked, nothing written: it is still due
     setting("PAUSED", "FALSE"); DR.run(row["when"]); assert len(asked) == 1 and row["id"] in DR._state()
 
-CLOCKS = {"learn.yml": [["learn"]], "trends.yml": [["trends"]], "brief.yml": [["brief"]], "pipeline.yml": [["tick"]]}      # what each job with a clock of its own AND a key runs (a job without a key can pay nothing)
+CLOCKS = {"learn.yml": [["learn"]], "trends.yml": [["trends"]], "brief.yml": [["brief"]], "pipeline.yml": [["tick"]],
+          "special.yml": [["special", "--kind", "special", "--if-due", "--check"], ["special", "--kind", "special", "--if-due"]]}      # what each job with a clock of its own AND a key runs (a job without a key can pay nothing)
 
 def _paid(monkeypatch):
     """Everything paid that a job asks, whichever road it takes: the fakes' answers, the two wires, fal - and the rows booked for them (his own messages apart)."""

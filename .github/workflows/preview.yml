@@ -1,9 +1,8 @@
-name: Script Preview (no longer used)
+name: Script Preview
 # v8.10. Run it from Actions > Script Preview > Run workflow: the scout and the writers' room write ONE episode (no pictures, no voice, nothing published)
 # and you get an email with the title, the hook, the full script, the shot list with POV notes and the estimated cost. The draft waits in the
 # Script_Previews tab; the premise is NOT used up until you approve. The email has two links that open a pre-filled issue
 # "APPROVE DRAFT..." or "REJECT DRAFT...": pressing Submit records your decision (owner only). An approved draft is made by the next slot.
-# This is the older long videos' road: while STORY_ON is TRUE (as shipped) a run writes nothing and pays nothing.
 on:
   workflow_dispatch:
   issues:

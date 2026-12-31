@@ -47,7 +47,7 @@ def test_the_narrator_sounds_like_the_kind():
 
 
 def test_the_picture_planners_get_the_kinds_scenes():
-    note = TK.note({"tell_kind": "LOVE"}); assert "hands, long looks" in PP._master_notes({"kind": note}) and "hands, long looks" in PP.shots_system([], {"kind": note})
+    note = TK.note({"tell_kind": "LOVE"}); assert "hands, a kitchen, a door" in PP._master_notes({"kind": note}) and "hands, a kitchen, a door" in PP.shots_system([], {"kind": note})
     assert PP._master_notes(None) == "" and TK.note({}) == ""
 
 

@@ -195,8 +195,8 @@ def test_off_by_its_cell_nothing_is_looked_at_or_tried(setting):
 def test_one_line_tried_at_a_time_for_two_films_and_it_changes_the_next_writer_order():
     ME.weekly(world(2), NOW, ask_vision_fn=fake_vision(GOOD), fetch_fn=fake_fetch(), own=own_film(), spent=lambda: 0.0)
     first = ME.assign_trial("FILM1", now=NOW)
-    assert len(first) == 1 and ME.assign_trial("FILM2", now=NOW) == first and ME.assign_trial("FILM3", now=NOW) == first      # K26 item 5: three films, not two
-    assert ME.assign_trial("FILM4", now=NOW) == []                     # one at a time: a fourth film waits for the numbers
+    assert len(first) == 1 and ME.assign_trial("FILM2", now=NOW) == first
+    assert ME.assign_trial("FILM3", now=NOW) == []                     # one at a time: a third film waits for the numbers
     order = CW.learned(first)
     assert GOOD["lines"][0] in order and GOOD["lines"][1] not in order and GOOD["lines"][2] not in order
     assert all(x not in CW.learned([]) for x in GOOD["lines"][:3])     # an untrialled film's order is unchanged
@@ -206,9 +206,9 @@ def test_one_line_tried_at_a_time_for_two_films_and_it_changes_the_next_writer_o
 def test_kept_or_thrown_out_by_our_own_numbers(trial_views, baseline, state):
     ME.weekly(world(2), NOW, ask_vision_fn=fake_vision(GOOD), fetch_fn=fake_fetch(), own=own_film(), spent=lambda: 0.0)
     (lid,) = ME.assign_trial("TRIALA", now=NOW)
-    ME.assign_trial("TRIALB", now=NOW); ME.assign_trial("TRIALC", now=NOW)
-    life("BASEA", baseline, 40); life("BASEB", baseline, 35); life("BASEC", baseline, 30)
-    life("TRIALA", trial_views, 20); life("TRIALB", trial_views, 10); life("TRIALC", trial_views, 5)
+    ME.assign_trial("TRIALB", now=NOW)
+    life("BASEA", baseline, 40); life("BASEB", baseline, 35)
+    life("TRIALA", trial_views, 20); life("TRIALB", trial_views, 10)
     ME.review_trials(now=NOW)
     got = {l["id"]: l["state"] for l in ME.lines()}
     assert got[lid] == state
@@ -239,8 +239,8 @@ def test_the_daily_small_channel_read_hands_the_week_over(monkeypatch, setting):
 def test_a_line_whose_films_were_not_shown_in_thirty_days_is_dropped_and_the_next_gets_its_turn():
     ME.weekly(world(2), NOW, ask_vision_fn=fake_vision(GOOD), fetch_fn=fake_fetch(), own=own_film(), spent=lambda: 0.0)
     (lid,) = ME.assign_trial("TRIALA", now=NOW)
-    ME.assign_trial("TRIALB", now=NOW); ME.assign_trial("TRIALC", now=NOW)
-    life("TRIALA", 20, 40); life("TRIALB", 30, 33); life("TRIALC", 25, 32)
+    ME.assign_trial("TRIALB", now=NOW)
+    life("TRIALA", 20, 40); life("TRIALB", 30, 33)
     assert ME.review_trials(now=NOW)["dropped"] == [lid]
     assert any("not shown enough to judge" in m for m in ME._logs)
     assert ME.assign_trial("NEXT", now=NOW) not in ([], [lid])

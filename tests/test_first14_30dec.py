@@ -67,7 +67,7 @@ def _seed_idea(title="What If Gravity Paused?", wish="gravity stops for ten seco
 
 # ------------------------------------------------------------------ F1: painted film Rs 468 > Rs 450 stop -> silent ahead=True -> _write resets ahead=False
 def test_f1_painted_film_ahead_is_not_dropped_by_write(setting, monkeypatch, tmp_path):
-    _switch_resume(setting); setting("TELLING_ON", "TRUE")      # K37: a painted film is written only from a told story
+    _switch_resume(setting)
     _seed_idea()
     p = {"id": "SC20261230143000", "title": "What If Gravity Paused?", "step": "script", "jobs": 0, "rounds": 0, "ahead": True, "half_only": True, "flags": {},
          "plan": {"title": "What If Gravity Paused?", "wish": "gravity stops"}}

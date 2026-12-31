@@ -24,9 +24,9 @@ def claude(monkeypatch, setting):
 
 def _ask(): return M.ask("story_writer", "s", "p", max_tokens=16000)
 
-def test_a_role_that_was_cut_starts_with_the_room_that_was_enough(claude):
+def test_a_role_cut_twice_in_a_row_starts_with_the_room_that_was_enough(claude):
     for _ in range(4): assert _ask() == {"ok": True}
-    assert len(claude) == 5 and claude[1:] == [claude[1]] * 4      # K37: paid twice once, then once each: the role starts with the room that was enough
+    assert len(claude) == 6 and claude[4:] == [claude[1]] * 2      # paid twice, twice, then once each: before, every call was paid twice for good
 
 def test_more_room_at_the_start_too_only_when_the_films_stop_holds_it(claude, monkeypatch):
     _ask(); _ask(); small = claude[0]; monkeypatch.setattr(M, "ROOM_GATE", lambda out: False); del claude[:]

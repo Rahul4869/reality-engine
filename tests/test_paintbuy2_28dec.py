@@ -139,7 +139,6 @@ def test_paintbuy_buys_the_2k_kind_at_its_price_and_sellers_draw_it_wide_offline
 
 
 def test_the_way_back_to_1k_when_the_seller_refuses_the_size(tmp_path, setting):
-    """K30 M1 changed the way back: a seller that cannot gives way to the other painter at 2K, never to 1K. The 1K kind is bought only where the cell names it (below, unchanged)."""
     calls = []
 
     def refusing(kind, text, ep, path, refs=(), **kw):
@@ -150,7 +149,7 @@ def test_the_way_back_to_1k_when_the_seller_refuses_the_size(tmp_path, setting):
         return path
 
     got = PB.buy_sheet("SC2B", _sheet(sid="back"), str(tmp_path / "w"), buy=refusing, pays=lambda need: True)
-    assert got and [c["kind"] for c in calls] == ["pic_google_wide2k", PB.FINE_KIND]      # K30 M1: the other painter at 2K, never 1K as a way back
+    assert got and [c["kind"] for c in calls] == ["pic_google_wide2k", "pic_google_wide"]
     setting("PAINT_SHEET_KIND", "pic_google_wide")   # and the cell itself is the way back, taken directly
     calls.clear()
     got = PB.buy_sheet("SC2B", _sheet(sid="back1k"), str(tmp_path / "w"), buy=refusing, pays=lambda need: True)

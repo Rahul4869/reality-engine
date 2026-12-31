@@ -12,7 +12,6 @@
   },
   {
    "name": "snap",
-   "stroke": 0.004,
    "what": "a finger snap",
    "maker": "banan_",
    "from": "freesound.org sound 387082",
@@ -21,7 +20,6 @@
   },
   {
    "name": "cup",
-   "stroke": 0.0,
    "what": "a cup set down",
    "maker": "TheHiraHira",
    "from": "freesound.org sound 460241",
@@ -30,7 +28,6 @@
   },
   {
    "name": "bell",
-   "stroke": 0.0,
    "what": "the bell over a shop's door",
    "maker": "3bagbrew",
    "from": "freesound.org sound 57743",
@@ -39,7 +36,6 @@
   },
   {
    "name": "chair",
-   "stroke": 0.46,
    "what": "a wooden chair moved",
    "maker": "harrietniamh",
    "from": "freesound.org sound 219677",
@@ -48,7 +44,6 @@
   },
   {
    "name": "plop",
-   "stroke": 0.0,
    "what": "a plop",
    "maker": "Breviceps",
    "from": "freesound.org sound 447910",
@@ -57,7 +52,6 @@
   },
   {
    "name": "door",
-   "stroke": 0.08,
    "what": "a door opened",
    "maker": "skyumori",
    "from": "freesound.org sound 104533",
@@ -66,7 +60,6 @@
   },
   {
    "name": "knock",
-   "stroke": 0.0,
    "what": "knocks on a door",
    "maker": "SubwaySandwitch420",
    "from": "freesound.org sound 540770",
@@ -129,7 +122,6 @@
   },
   {
    "name": "brushing",
-   "stroke": 0.044,
    "what": "teeth brushing",
    "maker": "steviebones",
    "from": "freesound.org sound 144468",
@@ -138,7 +130,6 @@
   },
   {
    "name": "tap_drip",
-   "stroke": 0.004,
    "what": "one drop from a tap",
    "maker": "odilonmarcenaro",
    "from": "freesound.org sound 121546",
@@ -147,7 +138,6 @@
   },
   {
    "name": "sock_steps",
-   "stroke": 0.004,
    "what": "one socked step on a wood floor",
    "maker": "SpliceSound",
    "from": "freesound.org sound 369834",
@@ -156,7 +146,6 @@
   },
   {
    "name": "busdoor",
-   "stroke": 0.0,
    "what": "bus door at a stop",
    "maker": "13FPanska_Sychra_Petr",
    "from": "freesound.org sound 379373",
@@ -165,7 +154,6 @@
   },
   {
    "name": "shriek",
-   "stroke": 0.04,
    "what": "young woman's short scream",
    "maker": "Vidrik",
    "from": "freesound.org sound 384213",
@@ -174,7 +162,6 @@
   },
   {
    "name": "run_off",
-   "stroke": 0.0,
    "what": "someone runs a short way on a hard floor",
    "maker": "wibwob",
    "from": "freesound.org sound 277715",
@@ -183,7 +170,6 @@
   },
   {
    "name": "pigeons",
-   "stroke": 0.14,
    "what": "wood pigeon cooing",
    "maker": "squashy555",
    "from": "freesound.org sound 319512",
@@ -192,7 +178,6 @@
   },
   {
    "name": "wing_flap",
-   "stroke": 0.416,
    "what": "a pigeon flapping its wings",
    "maker": "Kamyarbb",
    "from": "freesound.org sound 146328",
@@ -201,7 +186,6 @@
   },
   {
    "name": "pencil",
-   "stroke": 0.052,
    "what": "pencil writing on a notepad",
    "maker": "ekfink",
    "from": "freesound.org sound 235503",
@@ -210,7 +194,6 @@
   },
   {
    "name": "wade",
-   "stroke": 0.0,
    "what": "wading in a shallow river",
    "maker": "macdaddyno1",
    "from": "freesound.org sound 321594",
@@ -219,7 +202,6 @@
   },
   {
    "name": "paper_drip",
-   "stroke": 0.176,
    "what": "water dripping onto a floor",
    "maker": "Iamgiorgio",
    "from": "freesound.org sound 371830",
@@ -228,7 +210,6 @@
   },
   {
    "name": "drip",
-   "stroke": 0.0,
    "what": "drops falling on stone",
    "maker": "Soundscape_Leuphana",
    "from": "freesound.org sound 210314",
@@ -237,7 +218,6 @@
   },
   {
    "name": "puddle_step",
-   "stroke": 0.0,
    "what": "one splash step in a puddle",
    "maker": "hintringer",
    "from": "freesound.org sound 249911",
@@ -282,7 +262,6 @@
   },
   {
    "name": "thud",
-   "stroke": 0.028,
    "what": "one hollow thud",
    "maker": "mickyman5000",
    "from": "freesound.org sound 340567",
@@ -291,7 +270,6 @@
   },
   {
    "name": "thud_soft",
-   "stroke": 0.0,
    "what": "dull hammer thump on a floor",
    "maker": "Mafon2",
    "from": "freesound.org sound 264879",
@@ -300,7 +278,6 @@
   },
   {
    "name": "car_horns",
-   "stroke": 0.012,
    "what": "car horns beeping",
    "maker": "toiletrolltube",
    "from": "freesound.org sound 175842",
@@ -309,7 +286,6 @@
   },
   {
    "name": "burner",
-   "stroke": 0.012,
    "what": "gas flame burst",
    "maker": "shastrocks",
    "from": "freesound.org sound 182121",
@@ -318,7 +294,6 @@
   },
   {
    "name": "burner_sputter",
-   "stroke": 0.012,
    "what": "a gas flame going unsteadily",
    "maker": "aglinder",
    "from": "freesound.org sound 265581",
@@ -327,7 +302,6 @@
   },
   {
    "name": "sniff",
-   "stroke": 0.096,
    "what": "long sniff in",
    "maker": "jrssandoval",
    "from": "freesound.org sound 67167",
@@ -336,7 +310,6 @@
   },
   {
    "name": "sneeze",
-   "stroke": 0.032,
    "what": "a huge sneeze",
    "maker": "robiso32",
    "from": "freesound.org sound 339414",
@@ -345,7 +318,6 @@
   },
   {
    "name": "rope_snap",
-   "stroke": 0.012,
    "what": "a rope tearing and parting",
    "maker": "simonjeffery13",
    "from": "freesound.org sound 349847",
@@ -354,7 +326,6 @@
   },
   {
    "name": "cars_clatter",
-   "stroke": 0.004,
    "what": "things crash, break and fall",
    "maker": "smmassuda",
    "from": "freesound.org sound 136629",
@@ -363,7 +334,6 @@
   },
   {
    "name": "wade_heavy",
-   "stroke": 0.0,
    "what": "heavy wading in a river",
    "maker": "macdaddyno1",
    "from": "freesound.org sound 321594",
@@ -372,7 +342,6 @@
   },
   {
    "name": "wicker",
-   "stroke": 0.512,
    "what": "creaking, as of a basket",
    "maker": "laura222",
    "from": "freesound.org sound 260219",
@@ -381,7 +350,6 @@
   },
   {
    "name": "cricket",
-   "stroke": 0.048,
    "what": "cricket chirps",
    "maker": "Sojan",
    "from": "freesound.org sound 400663",
@@ -390,7 +358,6 @@
   },
   {
    "name": "panting",
-   "stroke": 0.008,
    "what": "a dog panting",
    "maker": "keweldog",
    "from": "freesound.org sound 181767",
@@ -399,7 +366,6 @@
   },
   {
    "name": "letterbox",
-   "stroke": 0.024,
    "what": "door knocker built into a letterbox",
    "maker": "jmdh",
    "from": "freesound.org sound 136544",
@@ -408,7 +374,6 @@
   },
   {
    "name": "steps_back",
-   "stroke": 0.0,
    "what": "quick steps in dress shoes",
    "maker": "tlcolbe",
    "from": "freesound.org sound 406678",
@@ -417,7 +382,6 @@
   },
   {
    "name": "dress_step",
-   "stroke": 0.016,
    "what": "one step of a dress shoe (the third of steps_back)",
    "maker": "tlcolbe",
    "from": "freesound.org sound 406678",
@@ -426,7 +390,6 @@
   },
   {
    "name": "yap",
-   "stroke": 0.02,
    "what": "one small dog bark",
    "maker": "michorvath",
    "from": "freesound.org sound 270586",
@@ -435,7 +398,6 @@
   },
   {
    "name": "bus_brakes",
-   "stroke": 0.0,
    "what": "air hiss of a stopping bus",
    "maker": "lauramellis",
    "from": "freesound.org sound 263116",
@@ -444,7 +406,6 @@
   },
   {
    "name": "stop_bell",
-   "stroke": 0.004,
    "what": "single small bell ding",
    "maker": "Sojan",
    "from": "freesound.org sound 353233",
@@ -453,7 +414,6 @@
   },
   {
    "name": "water_pour",
-   "stroke": 0.212,
    "what": "water poured into a glass",
    "maker": "gloriaeffect",
    "from": "freesound.org sound 108429",
@@ -462,7 +422,6 @@
   },
   {
    "name": "glass_down",
-   "stroke": 0.0,
    "what": "a thick glass set down",
    "maker": "ToddBradley",
    "from": "freesound.org sound 32912",
@@ -471,7 +430,6 @@
   },
   {
    "name": "table_drip",
-   "stroke": 0.0,
    "what": "drops into a saucer",
    "maker": "Dalibor",
    "from": "freesound.org sound 34267",
@@ -480,7 +438,6 @@
   },
   {
    "name": "shoes_scuff",
-   "stroke": 0.0,
    "what": "sneakers shuffling on wood",
    "maker": "sturmankin",
    "from": "freesound.org sound 273384",
@@ -489,7 +446,6 @@
   },
   {
    "name": "laugh_short",
-   "stroke": 0.028,
    "what": "a young woman's short chuckle",
    "maker": "amoyssiadis",
    "from": "freesound.org sound 397673",
@@ -498,7 +454,6 @@
   },
   {
    "name": "laugh_nose",
-   "stroke": 0.0,
    "what": "a woman snickering",
    "maker": "rdneubauer",
    "from": "freesound.org sound 93775",
@@ -507,7 +462,6 @@
   },
   {
    "name": "cup_saucer",
-   "stroke": 0.0,
    "what": "one china clink",
    "maker": "tlcolbe",
    "from": "freesound.org sound 406716",
@@ -516,7 +470,6 @@
   },
   {
    "name": "chair_creak",
-   "stroke": 0.0,
    "what": "a chair squeaking as someone leans",
    "maker": "theshuggie",
    "from": "freesound.org sound 371023",
@@ -552,7 +505,6 @@
   },
   {
    "name": "keys",
-   "stroke": 0.368,
    "what": "keyboard typing",
    "maker": "joseph.larralde",
    "from": "freesound.org sound 352413",
@@ -561,7 +513,6 @@
   },
   {
    "name": "splash",
-   "stroke": 0.004,
    "what": "a big splash in a pool",
    "maker": "Bird_man",
    "from": "freesound.org sound 316744",
@@ -570,7 +521,6 @@
   },
   {
    "name": "whooping",
-   "stroke": 0.0,
    "what": "one person shouting yahoo",
    "maker": "UncleSigmund",
    "from": "freesound.org sound 31000",
@@ -579,7 +529,6 @@
   },
   {
    "name": "desk_phones",
-   "stroke": 0.052,
    "what": "a phone ringing in an office",
    "maker": "Iamgiorgio",
    "from": "freesound.org sound 371369",
@@ -588,7 +537,6 @@
   },
   {
    "name": "box_down",
-   "stroke": 0.004,
    "what": "cardboard box hitting the ground",
    "maker": "JoeNovice",
    "from": "freesound.org sound 215473",
@@ -597,7 +545,6 @@
   },
   {
    "name": "snore",
-   "stroke": 0.0,
    "what": "a man snoring",
    "maker": "hmsschoolwork2",
    "from": "freesound.org sound 376316",
@@ -606,7 +553,6 @@
   },
   {
    "name": "light_switch",
-   "stroke": 0.0,
    "what": "toggle light switch",
    "maker": "hintringer",
    "from": "freesound.org sound 249931",
@@ -615,7 +561,6 @@
   },
   {
    "name": "lift_motor",
-   "stroke": 0.028,
    "what": "old small lift starting and rising",
    "maker": "edhutschek",
    "from": "freesound.org sound 263829",
@@ -624,7 +569,6 @@
   },
   {
    "name": "lift_bell",
-   "stroke": 0.088,
    "what": "lift floor bell and doors",
    "maker": "fauxpress",
    "from": "freesound.org sound 42096",
@@ -633,7 +577,6 @@
   },
   {
    "name": "slippers",
-   "stroke": 0.424,
    "what": "moccasin slippers walking",
    "maker": "singingmonk02",
    "from": "freesound.org sound 388518",
@@ -642,7 +585,6 @@
   },
   {
    "name": "trucks_leave",
-   "stroke": 0.0,
    "what": "dump truck driving away",
    "maker": "jberkuta14",
    "from": "freesound.org sound 134898",
@@ -651,7 +593,6 @@
   },
   {
    "name": "cup_rattle",
-   "stroke": 0.0,
    "what": "china saucers clinking",
    "maker": "megashroom",
    "from": "freesound.org sound 391496",
@@ -660,7 +601,6 @@
   },
   {
    "name": "breathe_out",
-   "stroke": 0.032,
    "what": "a young man's sigh",
    "maker": "Drkvixn91",
    "from": "freesound.org sound 318081",
@@ -678,7 +618,6 @@
   },
   {
    "name": "road_steps",
-   "stroke": 0.02,
    "what": "footsteps on a wet road",
    "maker": "Ethanred1",
    "from": "freesound.org sound 404472",
@@ -687,7 +626,6 @@
   },
   {
    "name": "truck_by",
-   "stroke": 0.26,
    "what": "pickup truck passing close",
    "maker": "kyles",
    "from": "freesound.org sound 406498",
@@ -696,7 +634,6 @@
   },
   {
    "name": "breath_in",
-   "stroke": 0.084,
    "what": "a short gasp in",
    "maker": "ceoux",
    "from": "freesound.org sound 338197",
@@ -705,7 +642,6 @@
   },
   {
    "name": "breath_in_deep",
-   "stroke": 0.152,
    "what": "deep breath in through the nose",
    "maker": "Dvideoguy",
    "from": "freesound.org sound 207778",
@@ -714,7 +650,6 @@
   },
   {
    "name": "gasp_out",
-   "stroke": 0.048,
    "what": "a deep exhale",
    "maker": "Reitanna",
    "from": "freesound.org sound 351160",
@@ -723,7 +658,6 @@
   },
   {
    "name": "tyres",
-   "stroke": 0.18,
    "what": "tyres squealing",
    "maker": "RutgerMuller",
    "from": "freesound.org sound 104026",
@@ -732,7 +666,6 @@
   },
   {
    "name": "splat",
-   "stroke": 0.028,
    "what": "a heavy wet splat",
    "maker": "qubodup",
    "from": "freesound.org sound 166535",
@@ -741,7 +674,6 @@
   },
   {
    "name": "man_laugh",
-   "stroke": 0.0,
    "what": "a young man laughing",
    "maker": "Noscainum",
    "from": "freesound.org sound 127032",
@@ -750,7 +682,6 @@
   },
   {
    "name": "wood_break",
-   "stroke": 0.0,
    "what": "dry branch breaking",
    "maker": "SoundCollectah",
    "from": "freesound.org sound 109359",
@@ -759,7 +690,6 @@
   },
   {
    "name": "grass_steps",
-   "stroke": 0.052,
    "what": "walking on grass",
    "maker": "jorgepotter",
    "from": "freesound.org sound 335176",
@@ -768,7 +698,6 @@
   },
   {
    "name": "grass_steps_fast",
-   "stroke": 0.0,
    "what": "fast footsteps in grass",
    "maker": "DSOADigital",
    "from": "freesound.org sound 362249",
@@ -777,7 +706,6 @@
   },
   {
    "name": "grunt",
-   "stroke": 0.028,
    "what": "a man's grunt",
    "maker": "SoundsForHim",
    "from": "freesound.org sound 399626",
@@ -786,7 +714,6 @@
   },
   {
    "name": "boots_drag",
-   "stroke": 0.0,
    "what": "boots scraping over ground",
    "maker": "Vortichez",
    "from": "freesound.org sound 432686",
@@ -795,7 +722,6 @@
   },
   {
    "name": "splash_bus",
-   "stroke": 0.032,
    "what": "a person jumping into a pool",
    "maker": "NIkhill Kumar",
    "from": "freesound.org sound 320330",
@@ -804,7 +730,6 @@
   },
   {
    "name": "children_cheer",
-   "stroke": 0.02,
    "what": "children cheering at a parade",
    "maker": "SoundsAreGr8",
    "from": "freesound.org sound 340962",
@@ -813,7 +738,6 @@
   },
   {
    "name": "small_feet",
-   "stroke": 0.056,
    "what": "a small child running",
    "maker": "macdaddyno1",
    "from": "freesound.org sound 382589",
@@ -822,7 +746,6 @@
   },
   {
    "name": "window_break",
-   "stroke": 0.028,
    "what": "a small window pane broken",
    "maker": "MikaF",
    "from": "freesound.org sound 163364",
@@ -831,7 +754,6 @@
   },
   {
    "name": "ball_bounce",
-   "stroke": 0.0,
    "what": "a basketball bounce on wood",
    "maker": "adcbicycle",
    "from": "freesound.org sound 13959",
@@ -840,7 +762,6 @@
   },
   {
    "name": "ball_leaves",
-   "stroke": 0.128,
    "what": "a pile of leaves kicked",
    "maker": "j1987",
    "from": "freesound.org sound 106130",
@@ -849,7 +770,6 @@
   },
   {
    "name": "kids_scream",
-   "stroke": 0.0,
    "what": "a girl screaming at play",
    "maker": "rivercold",
    "from": "freesound.org sound 421832",
@@ -858,7 +778,6 @@
   },
   {
    "name": "icecream_fall",
-   "stroke": 0.012,
    "what": "small water splat on cement",
    "maker": "martinimeniscus",
    "from": "freesound.org sound 199452",
@@ -867,7 +786,6 @@
   },
   {
    "name": "doorbell",
-   "stroke": 0.02,
    "what": "two-note doorbell",
    "maker": "LanDub",
    "from": "freesound.org sound 182879",
@@ -876,7 +794,6 @@
   },
   {
    "name": "latch",
-   "stroke": 0.084,
    "what": "door unlocked and opened",
    "maker": "domrodrig",
    "from": "freesound.org sound 119077",
@@ -885,7 +802,6 @@
   },
   {
    "name": "throat",
-   "stroke": 0.0,
    "what": "a throat being cleared",
    "maker": "carroll27",
    "from": "freesound.org sound 151921",
@@ -894,7 +810,6 @@
   },
   {
    "name": "paper",
-   "stroke": 0.296,
    "what": "a newspaper opened",
    "maker": "rambler52",
    "from": "freesound.org sound 332112",
@@ -903,7 +818,6 @@
   },
   {
    "name": "spoons",
-   "stroke": 0.02,
    "what": "cutlery on a plate",
    "maker": "hinzebeat",
    "from": "freesound.org sound 275585",
@@ -912,7 +826,6 @@
   },
   {
    "name": "wings",
-   "stroke": 0.236,
    "what": "a flock of pigeons taking off",
    "maker": "AMTR",
    "from": "freesound.org sound 138029",
@@ -921,7 +834,6 @@
   },
   {
    "name": "run_gravel",
-   "stroke": 0.0,
    "what": "people running on gravel",
    "maker": "alegemaate",
    "from": "freesound.org sound 364702",
@@ -930,7 +842,6 @@
   },
   {
    "name": "bite",
-   "stroke": 0.056,
    "what": "a bite of crusty food",
    "maker": "squashy555",
    "from": "freesound.org sound 235905",
@@ -939,7 +850,6 @@
   },
   {
    "name": "umbrella_drop",
-   "stroke": 0.008,
    "level": 0.5,
    "what": "an umbrella falls (stand-in)",
    "maker": "Gear-Richie",
@@ -949,7 +859,6 @@
   },
   {
    "name": "bus_horn",
-   "stroke": 0.016,
    "what": "a bus horn",
    "maker": "Iamgiorgio",
    "from": "freesound.org sound 371833",
@@ -958,7 +867,6 @@
   },
   {
    "name": "ladder_hit",
-   "stroke": 0.012,
    "what": "a hard metal hit that rings",
    "maker": "petebuchwald",
    "from": "freesound.org sound 351312",
@@ -967,7 +875,6 @@
   },
   {
    "name": "trolley",
-   "stroke": 0.048,
    "what": "small wheels rolling over rough ground",
    "maker": "14FPanskaBubik_Lukas",
    "from": "freesound.org sound 418542",
@@ -976,7 +883,6 @@
   },
   {
    "name": "net",
-   "stroke": 0.012,
    "what": "a ball through a basketball net",
    "maker": "fattirewhitey",
    "from": "freesound.org sound 381410",
@@ -985,7 +891,6 @@
   },
   {
    "name": "panic",
-   "stroke": 0.0,
    "what": "a group screaming",
    "maker": "SAMAMM101",
    "from": "freesound.org sound 328813",
@@ -995,7 +900,6 @@
   },
   {
    "name": "gasp_man",
-   "stroke": 0.0,
    "what": "a man gasps",
    "off": "heard blind as a woman's gasp (24 Dec 2026): no script may place it",
    "maker": "ckvoiceover",
@@ -1005,7 +909,6 @@
   },
   {
    "name": "mum_laugh",
-   "stroke": 0.0,
    "what": "an old woman laughs long and warmly",
    "maker": "justiningo",
    "from": "freesound.org sound 570614",
@@ -1014,7 +917,6 @@
   },
   {
    "name": "chant",
-   "stroke": 0.0,
    "what": "a small group cheering",
    "maker": "neilraouf",
    "from": "freesound.org sound 484513",
@@ -1023,7 +925,6 @@
   },
   {
    "name": "chair_fall",
-   "stroke": 0.068,
    "what": "a wooden chair falls over",
    "maker": "craigsmith",
    "from": "freesound.org sound 438322",
@@ -1032,7 +933,6 @@
   },
   {
    "name": "mum_giggle",
-   "stroke": 0.476,
    "what": "an old woman laughs, short",
    "maker": "justiningo",
    "from": "freesound.org sound 570614",
@@ -1050,7 +950,6 @@
   },
   {
    "name": "shoe_squeak",
-   "stroke": 0.044,
    "what": "one short squeak of a rubber sole on a smooth floor",
    "maker": "Caboosey1186",
    "from": "freesound.org sound 218537",
@@ -1059,7 +958,6 @@
   },
   {
    "name": "shoe_squeak_low",
-   "stroke": 0.0,
    "what": "one slow deep squeak of a big heavy shoe on a smooth floor",
    "maker": "Caboosey1186",
    "from": "freesound.org sound 218537",
@@ -1068,7 +966,6 @@
   },
   {
    "name": "boots_squeak",
-   "stroke": 0.004,
    "what": "one short squeak of a boot that turns on a smooth floor",
    "maker": "Caboosey1186",
    "from": "freesound.org sound 218537",
@@ -1077,7 +974,6 @@
   },
   {
    "name": "boots_squeak_back",
-   "stroke": 0.02,
    "what": "a squeak that goes down and comes up again: a boot turns too far and back",
    "maker": "Caboosey1186",
    "from": "freesound.org sound 218537",
@@ -1086,7 +982,6 @@
   },
   {
    "name": "squeak_up",
-   "stroke": 0.036,
    "what": "one small squeak that goes up like a question",
    "maker": "cognito perceptu",
    "from": "freesound.org sound 103650",
@@ -1095,7 +990,6 @@
   },
   {
    "name": "ice_glass",
-   "stroke": 0.08,
    "what": "an ice cube clinks in a glass",
    "maker": "philberts",
    "from": "freesound.org sound 71510",
@@ -1104,7 +998,6 @@
   },
   {
    "name": "gulp",
-   "stroke": 0.06,
    "what": "somebody swallows once, near",
    "maker": "Wizage",
    "from": "freesound.org sound 418853",
@@ -1113,7 +1006,6 @@
   },
   {
    "name": "snort_laugh",
-   "stroke": 0.0,
    "what": "a laugh that bursts out through the nose",
    "maker": "rdneubauer",
    "from": "freesound.org sound 93775",
@@ -1122,7 +1014,6 @@
   },
   {
    "name": "boots_heavy",
-   "stroke": 0.04,
    "what": "five heavy steps in boots",
    "maker": "jcdecha",
    "from": "freesound.org sound 235470",
@@ -1131,7 +1022,6 @@
   },
   {
    "name": "boss_roar",
-   "stroke": 0.216,
    "what": "a man roars without a word and breaks off in the middle",
    "maker": "RutgerMuller",
    "from": "freesound.org sound 104038",
@@ -1141,7 +1031,6 @@
   },
   {
    "name": "lamp_chain",
-   "stroke": 0.056,
    "what": "a lamp swings and rattles on its chain",
    "maker": "Andreas.Mustola",
    "from": "freesound.org sound 84526",
@@ -1150,7 +1039,6 @@
   },
   {
    "name": "floor_creak",
-   "stroke": 0.512,
    "what": "an old floorboard creaks",
    "maker": "Adam_N",
    "from": "freesound.org sound 164494",
@@ -1159,7 +1047,6 @@
   },
   {
    "name": "hug_cloth",
-   "stroke": 0.02,
    "what": "clothes slide over each other",
    "maker": "adcbicycle",
    "from": "freesound.org sound 13849",
@@ -1195,7 +1082,6 @@
   },
   {
    "name": "throat_clear",
-   "stroke": 0.02,
    "what": "a man clearing his throat",
    "maker": "SoundsForHim",
    "from": "freesound.org sound 399619",
@@ -1204,7 +1090,6 @@
   },
   {
    "name": "steps_run",
-   "stroke": 0.012,
    "what": "a person running on a street",
    "maker": "worthahep88",
    "from": "freesound.org sound 319225",
@@ -1213,7 +1098,6 @@
   },
   {
    "name": "clock_alarm",
-   "stroke": 0.0,
    "what": "an alarm clock ringing",
    "maker": "PlayPauseAndRewind",
    "from": "freesound.org sound 132340",
@@ -1222,7 +1106,6 @@
   },
   {
    "name": "vacuum",
-   "stroke": 0.0,
    "what": "a vacuum cleaner",
    "maker": "jpkweli",
    "from": "freesound.org sound 154783",
@@ -1231,7 +1114,6 @@
   },
   {
    "name": "coffee_machine",
-   "stroke": 0.192,
    "what": "an espresso machine",
    "maker": "guitarguy1985",
    "from": "freesound.org sound 56563",
@@ -1240,7 +1122,6 @@
   },
   {
    "name": "cutlery",
-   "stroke": 0.176,
    "what": "cutlery on a plate",
    "maker": "Closetwalrus",
    "from": "freesound.org sound 370298",
@@ -1249,7 +1130,6 @@
   },
   {
    "name": "microwave",
-   "stroke": 0.0,
    "what": "a microwave beeping",
    "maker": "kayasavas87",
    "from": "freesound.org sound 70763",
@@ -1258,7 +1138,6 @@
   },
   {
    "name": "paper_tear",
-   "stroke": 0.3,
    "what": "tearing paper",
    "maker": "keweldog",
    "from": "freesound.org sound 181771",
@@ -1267,7 +1146,6 @@
   },
   {
    "name": "skateboard",
-   "stroke": 0.244,
    "what": "a skateboard rolling",
    "maker": "Bruno_Garcez",
    "from": "freesound.org sound 243765",
@@ -1276,7 +1154,6 @@
   },
   {
    "name": "metal_clang",
-   "stroke": 0.008,
    "what": "a metal clang",
    "maker": "Duasun",
    "from": "freesound.org sound 321889",
@@ -1285,7 +1162,6 @@
   },
   {
    "name": "explosion_far",
-   "stroke": 0.04,
    "what": "an explosion far away",
    "maker": "CaCtUs2003",
    "from": "freesound.org sound 147584",
@@ -1294,7 +1170,6 @@
   },
   {
    "name": "message_ping",
-   "stroke": 0.004,
    "what": "a message notification",
    "maker": "TheBuilder15",
    "from": "freesound.org sound 415763",
@@ -1303,7 +1178,6 @@
   },
   {
    "name": "car_fail",
-   "stroke": 0.58,
    "what": "a car engine that will not start",
    "maker": "soundman9826",
    "from": "freesound.org sound 410140",
@@ -1312,7 +1186,6 @@
   },
   {
    "name": "bell_shop",
-   "stroke": 0.1,
    "what": "a shop door bell",
    "maker": "Atkom",
    "from": "freesound.org sound 347677",
@@ -1321,7 +1194,6 @@
   },
   {
    "name": "dive",
-   "stroke": 0.044,
    "what": "someone diving into a pool",
    "maker": "audiosmedia",
    "from": "freesound.org sound 243519",
@@ -1330,7 +1202,6 @@
   },
   {
    "name": "dog_bark",
-   "stroke": 0.016,
    "what": "a dog barking",
    "maker": "Glitchedtones",
    "from": "freesound.org sound 372571",
@@ -1339,7 +1210,6 @@
   },
   {
    "name": "cat_meow",
-   "stroke": 0.0,
    "what": "a cat meowing",
    "maker": "lotrdinonerd",
    "from": "freesound.org sound 185439",
@@ -1366,7 +1236,6 @@
   },
   {
    "name": "steps_gravel",
-   "stroke": 0.0,
    "what": "footsteps on gravel",
    "maker": "14FPanskaSilovsky_Petr",
    "from": "freesound.org sound 419931",
@@ -1375,7 +1244,6 @@
   },
   {
    "name": "gate_creak",
-   "stroke": 0.0,
    "what": "an iron gate creaking",
    "maker": "celadon_noise",
    "from": "freesound.org sound 399449",
@@ -1384,7 +1252,6 @@
   },
   {
    "name": "clock_beep",
-   "stroke": 0.104,
    "what": "a digital alarm clock beeping",
    "maker": "bcginn",
    "from": "freesound.org sound 185708",
@@ -1393,7 +1260,6 @@
   },
   {
    "name": "coffee_pour",
-   "stroke": 0.0,
    "what": "coffee poured into a cup",
    "maker": "theneedle.tv",
    "from": "freesound.org sound 316687",
@@ -1402,7 +1268,6 @@
   },
   {
    "name": "paper_crumple",
-   "stroke": 0.316,
    "what": "crumpling paper",
    "maker": "DigPro120",
    "from": "freesound.org sound 394840",
@@ -1411,7 +1276,6 @@
   },
   {
    "name": "bicycle_bell",
-   "stroke": 0.06,
    "what": "a bicycle bell",
    "maker": "nikiforov5000",
    "from": "freesound.org sound 330956",
@@ -1420,7 +1284,6 @@
   },
   {
    "name": "metal_scrape",
-   "stroke": 0.308,
    "what": "metal scraping",
    "maker": "humanoide7000",
    "from": "freesound.org sound 328525",
@@ -1429,7 +1292,6 @@
   },
   {
    "name": "car_brake",
-   "stroke": 0.0,
    "what": "tyres squealing",
    "maker": "gladkiy",
    "from": "freesound.org sound 331520",
@@ -1439,7 +1301,6 @@
   },
   {
    "name": "bell_school",
-   "stroke": 0.0,
    "what": "a school bell",
    "maker": "WebbFilmsUK",
    "from": "freesound.org sound 200318",
@@ -1448,7 +1309,6 @@
   },
   {
    "name": "dog_bark_big",
-   "stroke": 0.012,
    "what": "a big dog barking",
    "maker": "ivolipa",
    "from": "freesound.org sound 332173",
@@ -1457,7 +1317,6 @@
   },
   {
    "name": "duck",
-   "stroke": 0.0,
    "what": "a duck quacking",
    "maker": "Zandtekenaar",
    "from": "freesound.org sound 416519",
@@ -1466,7 +1325,6 @@
   },
   {
    "name": "goat",
-   "stroke": 0.0,
    "what": "a goat bleating",
    "maker": "Garuda1982",
    "from": "freesound.org sound 428103",
@@ -1475,7 +1333,6 @@
   },
   {
    "name": "bee",
-   "stroke": 0.0,
    "what": "a bee buzzing",
    "maker": "reg7783",
    "from": "freesound.org sound 135646",
@@ -1502,7 +1359,6 @@
   },
   {
    "name": "applause_big",
-   "stroke": 0.0,
    "what": "a large audience applauding",
    "maker": "AlaskaRobotics",
    "from": "freesound.org sound 221568",
@@ -1511,7 +1367,6 @@
   },
   {
    "name": "steps_grass",
-   "stroke": 0.12,
    "what": "footsteps on grass",
    "maker": "Shadowedhunter",
    "from": "freesound.org sound 155920",
@@ -1520,7 +1375,6 @@
   },
   {
    "name": "fan",
-   "stroke": 0.0,
    "what": "an electric fan",
    "maker": "joe_anderson22",
    "from": "freesound.org sound 392983",
@@ -1530,7 +1384,6 @@
   },
   {
    "name": "fizz",
-   "stroke": 0.04,
    "what": "a fizzy drink opened and poured",
    "maker": "Sandermotions",
    "from": "freesound.org sound 343531",
@@ -1539,7 +1392,6 @@
   },
   {
    "name": "typewriter",
-   "stroke": 0.576,
    "what": "a typewriter",
    "maker": "fellwell5",
    "from": "freesound.org sound 170547",
@@ -1548,7 +1400,6 @@
   },
   {
    "name": "bicycle",
-   "stroke": 0.008,
    "what": "a bicycle freewheeling",
    "maker": "13gkopeckak",
    "from": "freesound.org sound 378907",
@@ -1557,7 +1408,6 @@
   },
   {
    "name": "magnet_hum",
-   "stroke": 0.0,
    "what": "a low electric hum",
    "maker": "cabled_mess",
    "from": "freesound.org sound 332438",
@@ -1567,7 +1417,6 @@
   },
   {
    "name": "car_crash",
-   "stroke": 0.0,
    "what": "a car crash",
    "maker": "PauliusI",
    "from": "freesound.org sound 346299",
@@ -1576,7 +1425,6 @@
   },
   {
    "name": "rocket",
-   "stroke": 0.008,
    "what": "a rocket launch",
    "maker": "Zovex",
    "from": "freesound.org sound 237974",
@@ -1585,7 +1433,6 @@
   },
   {
    "name": "bubbles",
-   "stroke": 0.056,
    "what": "bubbles under water",
    "maker": "Infernus2",
    "from": "freesound.org sound 423959",
@@ -1594,7 +1441,6 @@
   },
   {
    "name": "leaves_wind",
-   "stroke": 0.0,
    "what": "leaves rustling in the wind",
    "maker": "Moo_Wonders",
    "from": "freesound.org sound 353954",
@@ -1603,7 +1449,6 @@
   },
   {
    "name": "cat_hiss",
-   "stroke": 0.0,
    "what": "a cat hissing",
    "maker": "Zabuhailo",
    "from": "freesound.org sound 146963",
@@ -1612,7 +1457,6 @@
   },
   {
    "name": "goose",
-   "stroke": 0.276,
    "what": "geese honking",
    "maker": "EpicWizard",
    "from": "freesound.org sound 425488",
@@ -1621,7 +1465,6 @@
   },
   {
    "name": "fly",
-   "stroke": 0.0,
    "what": "a fly buzzing around",
    "maker": "cognito perceptu",
    "from": "freesound.org sound 278985",
@@ -1666,7 +1509,6 @@
   },
   {
    "name": "applause_small",
-   "stroke": 0.216,
    "what": "a few people clapping",
    "maker": "jaava73",
    "from": "freesound.org sound 40719",
@@ -1675,7 +1517,6 @@
   },
   {
    "name": "yawn",
-   "stroke": 0.04,
    "what": "a long yawn",
    "maker": "trullilulli",
    "from": "freesound.org sound 422653",
@@ -1684,7 +1525,6 @@
   },
   {
    "name": "steps_snow",
-   "stroke": 0.032,
    "what": "footsteps in snow",
    "maker": "Aurelon",
    "from": "freesound.org sound 422630",
@@ -1693,7 +1533,6 @@
   },
   {
    "name": "car_door",
-   "stroke": 0.016,
    "what": "a car door closing",
    "maker": "jacklmurr27",
    "from": "freesound.org sound 433591",
@@ -1702,7 +1541,6 @@
   },
   {
    "name": "pots_fall",
-   "stroke": 0.092,
    "what": "pots and pans falling",
    "maker": "tiagusilva37",
    "from": "freesound.org sound 321203",
@@ -1711,7 +1549,6 @@
   },
   {
    "name": "beep",
-   "stroke": 0.0,
    "what": "a single electronic beep",
    "maker": "AlaskaRobotics",
    "from": "freesound.org sound 221088",
@@ -1720,7 +1557,6 @@
   },
   {
    "name": "car_horn",
-   "stroke": 0.076,
    "what": "a car horn",
    "maker": "bsumusictech",
    "from": "freesound.org sound 83465",
@@ -1729,7 +1565,6 @@
   },
   {
    "name": "train_horn",
-   "stroke": 0.0,
    "what": "a train horn",
    "maker": "kangaroovindaloo",
    "from": "freesound.org sound 278176",
@@ -1738,7 +1573,6 @@
   },
   {
    "name": "stone_in_water",
-   "stroke": 0.06,
    "what": "a stone thrown into water",
    "maker": "13GPanska_Kubinova_Karolina",
    "from": "freesound.org sound 378262",
@@ -1774,7 +1608,6 @@
   },
   {
    "name": "clap_one",
-   "stroke": 0.008,
    "what": "one person clapping slowly",
    "maker": "anagar",
    "from": "freesound.org sound 267930",
@@ -1783,7 +1616,6 @@
   },
   {
    "name": "sigh",
-   "stroke": 0.0,
    "what": "a deep sigh",
    "maker": "morganveilleux",
    "from": "freesound.org sound 389992",
@@ -1792,7 +1624,6 @@
   },
   {
    "name": "grunt_effort",
-   "stroke": 0.0,
    "what": "a man grunting with effort",
    "maker": "jlaclare",
    "from": "freesound.org sound 329908",
@@ -1801,7 +1632,6 @@
   },
   {
    "name": "garage_door",
-   "stroke": 0.0,
    "what": "a garage door rolling up",
    "maker": "deleted_user_7146007",
    "from": "freesound.org sound 383828",
@@ -1810,7 +1640,6 @@
   },
   {
    "name": "shower",
-   "stroke": 0.208,
    "what": "a running shower",
    "maker": "Caitlin_100",
    "from": "freesound.org sound 365657",
@@ -1819,7 +1648,6 @@
   },
   {
    "name": "spray",
-   "stroke": 0.0,
    "what": "a spray can",
    "maker": "aglinder",
    "from": "freesound.org sound 265579",
@@ -1828,7 +1656,6 @@
   },
   {
    "name": "frying",
-   "stroke": 0.212,
    "what": "food frying in a pan",
    "maker": "Benagain",
    "from": "freesound.org sound 353124",
@@ -1837,7 +1664,6 @@
   },
   {
    "name": "error_beep",
-   "stroke": 0.024,
    "what": "an error buzzer",
    "maker": "SomeoneCool14",
    "from": "freesound.org sound 419086",
@@ -1846,7 +1672,6 @@
   },
   {
    "name": "car_horns_many",
-   "stroke": 0.064,
    "what": "many car horns in traffic",
    "maker": "sethlind",
    "from": "freesound.org sound 264993",
@@ -1855,7 +1680,6 @@
   },
   {
    "name": "steam_train",
-   "stroke": 0.0,
    "what": "a steam train",
    "maker": "Bidone",
    "from": "freesound.org sound 71778",
@@ -1864,7 +1688,6 @@
   },
   {
    "name": "bell_small",
-   "stroke": 0.14,
    "what": "a small hand bell",
    "maker": "Trancox",
    "from": "freesound.org sound 391905",
@@ -1873,7 +1696,6 @@
   },
   {
    "name": "rain_start",
-   "stroke": 0.496,
    "what": "rain starting to fall",
    "maker": "davenatale",
    "from": "freesound.org sound 328995",
@@ -1882,7 +1704,6 @@
   },
   {
    "name": "branch_snap",
-   "stroke": 0.0,
    "what": "a branch snapping",
    "maker": "shutup_outcast",
    "from": "freesound.org sound 367826",
@@ -1891,7 +1712,6 @@
   },
   {
    "name": "dog_whine",
-   "stroke": 0.0,
    "what": "a dog whining",
    "maker": "5deMayo",
    "from": "freesound.org sound 169142",
@@ -1900,7 +1720,6 @@
   },
   {
    "name": "rooster",
-   "stroke": 0.12,
    "what": "a rooster crowing",
    "maker": "cabled_mess",
    "from": "freesound.org sound 391313",
@@ -1909,7 +1728,6 @@
   },
   {
    "name": "lion",
-   "stroke": 0.212,
    "what": "a lion roaring",
    "maker": "stratcat322",
    "from": "freesound.org sound 270383",
@@ -1918,7 +1736,6 @@
   },
   {
    "name": "snake",
-   "stroke": 0.0,
    "what": "a snake hissing",
    "maker": "blukotek",
    "from": "freesound.org sound 246059",
@@ -1954,7 +1771,6 @@
   },
   {
    "name": "crowd_scream",
-   "stroke": 0.0,
    "what": "a crowd of people screaming",
    "maker": "felix.blume",
    "from": "freesound.org sound 214147",
@@ -1963,7 +1779,6 @@
   },
   {
    "name": "finger_snap",
-   "stroke": 0.064,
    "what": "finger snap",
    "maker": "Adam_N",
    "from": "freesound.org sound 325266",
@@ -1972,7 +1787,6 @@
   },
   {
    "name": "gasp",
-   "stroke": 0.044,
    "what": "a short gasp of surprise",
    "maker": "bacruz666",
    "from": "freesound.org sound 341908",
@@ -1981,7 +1795,6 @@
   },
   {
    "name": "snoring_old",
-   "stroke": 0.02,
    "what": "an old man snoring",
    "maker": "justinstroud",
    "from": "freesound.org sound 180148",
@@ -1990,7 +1803,6 @@
   },
   {
    "name": "steps_mud",
-   "stroke": 0.0,
    "what": "footsteps in mud",
    "maker": "jvidalmc90",
    "from": "freesound.org sound 430221",
@@ -1999,7 +1811,6 @@
   },
   {
    "name": "steps_barefoot",
-   "stroke": 0.124,
    "what": "bare feet on tiles",
    "maker": "sturmankin",
    "from": "freesound.org sound 273102",
@@ -2009,7 +1820,6 @@
   },
   {
    "name": "door_slam",
-   "stroke": 0.024,
    "what": "a door slamming",
    "maker": "Adam_N",
    "from": "freesound.org sound 324508",
@@ -2018,7 +1828,6 @@
   },
   {
    "name": "bath_fill",
-   "stroke": 0.0,
    "what": "a bathtub filling",
    "maker": "wrenshep098",
    "from": "freesound.org sound 132229",
@@ -2027,7 +1836,6 @@
   },
   {
    "name": "scissors",
-   "stroke": 0.14,
    "what": "scissors cutting paper",
    "maker": "13FPanska_Stranska_Michaela",
    "from": "freesound.org sound 378393",
@@ -2037,7 +1845,6 @@
   },
   {
    "name": "bottle_clink",
-   "stroke": 0.004,
    "what": "bottles clinking",
    "maker": "13GPanska_Jirova_Tereza",
    "from": "freesound.org sound 378275",
@@ -2046,7 +1853,6 @@
   },
   {
    "name": "coin_drop",
-   "stroke": 0.012,
    "what": "a coin dropped on stone",
    "maker": "VSokorelos",
    "from": "freesound.org sound 346168",
@@ -2055,7 +1861,6 @@
   },
   {
    "name": "balloon_squeak",
-   "stroke": 0.208,
    "what": "a balloon squeaking",
    "maker": "esperri",
    "from": "freesound.org sound 119153",
@@ -2064,7 +1869,6 @@
   },
   {
    "name": "hammer",
-   "stroke": 0.012,
    "what": "hammering a nail",
    "maker": "olliehahn12",
    "from": "freesound.org sound 262000",
@@ -2073,7 +1877,6 @@
   },
   {
    "name": "phone_ring_old",
-   "stroke": 0.0,
    "what": "an old telephone ringing",
    "maker": "_stubb",
    "from": "freesound.org sound 406235",
@@ -2082,7 +1885,6 @@
   },
   {
    "name": "motorbike",
-   "stroke": 0.0,
    "what": "a motorbike driving away",
    "maker": "lenznbua",
    "from": "freesound.org sound 412434",
@@ -2091,7 +1893,6 @@
   },
   {
    "name": "rowing",
-   "stroke": 0.24,
    "what": "rowing a boat",
    "maker": "hello_flowers",
    "from": "freesound.org sound 31006",
@@ -2100,7 +1901,6 @@
   },
   {
    "name": "gong",
-   "stroke": 0.0,
    "what": "a gong",
    "maker": "BOSS MUSIC",
    "from": "freesound.org sound 121800",
@@ -2109,7 +1909,6 @@
   },
   {
    "name": "thunder",
-   "stroke": 0.252,
    "what": "a thunderclap",
    "maker": "Martineerok",
    "from": "freesound.org sound 264826",
@@ -2118,7 +1917,6 @@
   },
   {
    "name": "dog_growl",
-   "stroke": 0.028,
    "what": "a dog growling",
    "maker": "strongbot",
    "from": "freesound.org sound 341090",
@@ -2145,7 +1943,6 @@
   },
   {
    "name": "old_man_laugh",
-   "stroke": 0.064,
    "what": "an old man chuckling",
    "maker": "sqeeeek",
    "from": "freesound.org sound 380101",
@@ -2154,7 +1951,6 @@
   },
   {
    "name": "breath_out",
-   "stroke": 0.456,
    "what": "breathing out heavily",
    "maker": "Under7dude",
    "from": "freesound.org sound 163383",
@@ -2163,7 +1959,6 @@
   },
   {
    "name": "steps_slippers",
-   "stroke": 0.0,
    "what": "slippers shuffling",
    "maker": "sturmankin",
    "from": "freesound.org sound 272543",
@@ -2172,7 +1967,6 @@
   },
   {
    "name": "door_creak",
-   "stroke": 0.044,
    "what": "a door creaking open slowly",
    "maker": "CastIronCarousel",
    "from": "freesound.org sound 216881",
@@ -2181,7 +1975,6 @@
   },
   {
    "name": "cupboard",
-   "stroke": 0.012,
    "what": "a cupboard door closing",
    "maker": "zehmx",
    "from": "freesound.org sound 322862",
@@ -2190,7 +1983,6 @@
   },
   {
    "name": "tap_run",
-   "stroke": 0.34,
    "what": "a running tap",
    "maker": "VSokorelos",
    "from": "freesound.org sound 344214",
@@ -2199,7 +1991,6 @@
   },
   {
    "name": "marker",
-   "stroke": 0.0,
    "what": "a marker on a whiteboard",
    "maker": "newagesoup",
    "from": "freesound.org sound 335936",
@@ -2208,7 +1999,6 @@
   },
   {
    "name": "basketball_net",
-   "stroke": 0.06,
    "what": "a basketball going through the net",
    "maker": "fattirewhitey",
    "from": "freesound.org sound 381410",
@@ -2217,7 +2007,6 @@
   },
   {
    "name": "toy_squeak",
-   "stroke": 0.008,
    "what": "a rubber toy squeaking",
    "maker": "propthis",
    "from": "freesound.org sound 24734",
@@ -2226,7 +2015,6 @@
   },
   {
    "name": "saw",
-   "stroke": 0.04,
    "what": "sawing wood",
    "maker": "Vehicle",
    "from": "freesound.org sound 319640",
@@ -2235,7 +2023,6 @@
   },
   {
    "name": "phone_ring_office",
-   "stroke": 0.0,
    "what": "an office phone ringing",
    "maker": "trip2000",
    "from": "freesound.org sound 52287",
@@ -2244,7 +2031,6 @@
   },
   {
    "name": "scooter",
-   "stroke": 0.0,
    "what": "a scooter engine",
    "maker": "MarlonHJ",
    "from": "freesound.org sound 242739",
@@ -2253,7 +2039,6 @@
   },
   {
    "name": "lift_ding",
-   "stroke": 0.0,
    "what": "a lift bell and doors",
    "maker": "RoooDyDoooDy",
    "from": "freesound.org sound 271442",
@@ -2262,7 +2047,6 @@
   },
   {
    "name": "thunder_far",
-   "stroke": 0.0,
    "what": "distant thunder",
    "maker": "mikala_oidua",
    "from": "freesound.org sound 347562",
@@ -2271,7 +2055,6 @@
   },
   {
    "name": "gas_burner",
-   "stroke": 0.0,
    "what": "a gas burner roaring",
    "maker": "derjuli",
    "from": "freesound.org sound 426225",
@@ -2280,7 +2063,6 @@
   },
   {
    "name": "birds_take_off",
-   "stroke": 0.016,
    "what": "a flock of birds taking off",
    "maker": "Douglas711",
    "from": "freesound.org sound 427369",
@@ -2316,7 +2098,6 @@
   },
   {
    "name": "child_laugh",
-   "stroke": 0.024,
    "what": "a small child laughing",
    "maker": "kim.headlee",
    "from": "freesound.org sound 184616",
@@ -2325,7 +2106,6 @@
   },
   {
    "name": "panting_man",
-   "stroke": 0.028,
    "what": "a man out of breath",
    "maker": "Walter_Odington",
    "from": "freesound.org sound 18631",
@@ -2335,7 +2115,6 @@
   },
   {
    "name": "door_knock",
-   "stroke": 0.008,
    "what": "knocking on a door",
    "maker": "OTBTechno",
    "from": "freesound.org sound 135428",
@@ -2344,7 +2123,6 @@
   },
   {
    "name": "toilet_flush",
-   "stroke": 0.024,
    "what": "a toilet flushing",
    "maker": "Jamitch2",
    "from": "freesound.org sound 344720",
@@ -2353,7 +2131,6 @@
   },
   {
    "name": "chop",
-   "stroke": 0.076,
    "what": "chopping vegetables",
    "maker": "SpliceSound",
    "from": "freesound.org sound 188192",
@@ -2362,7 +2139,6 @@
   },
   {
    "name": "keys_jingle",
-   "stroke": 0.576,
    "what": "keys jingling",
    "maker": "deleted_user_7146007",
    "from": "freesound.org sound 383765",
@@ -2371,7 +2147,6 @@
   },
   {
    "name": "phone_dial",
-   "stroke": 0.04,
    "what": "dialling an old telephone",
    "maker": "_stubb",
    "from": "freesound.org sound 406231",
@@ -2380,7 +2155,6 @@
   },
   {
    "name": "printer",
-   "stroke": 0.252,
    "what": "a printer printing",
    "maker": "LamaMakesMusic",
    "from": "freesound.org sound 403564",
@@ -2389,7 +2163,6 @@
   },
   {
    "name": "siren_police",
-   "stroke": 0.068,
    "what": "a police siren",
    "maker": "ikbenraar",
    "from": "freesound.org sound 135717",
@@ -2398,7 +2171,6 @@
   },
   {
    "name": "lift_ride",
-   "stroke": 0.0,
    "what": "a lift moving",
    "maker": "edhutschek",
    "from": "freesound.org sound 263829",
@@ -2407,7 +2179,6 @@
   },
   {
    "name": "dog_drink",
-   "stroke": 0.14,
    "what": "a dog drinking water",
    "maker": "cognito perceptu",
    "from": "freesound.org sound 323329",
@@ -2434,7 +2205,6 @@
   },
   {
    "name": "baby_laugh",
-   "stroke": 0.38,
    "what": "a baby giggling",
    "maker": "amccoy711",
    "from": "freesound.org sound 388407",
@@ -2443,7 +2213,6 @@
   },
   {
    "name": "door_knock_hard",
-   "stroke": 0.104,
    "what": "pounding on a door",
    "maker": "TeamKill3r",
    "from": "freesound.org sound 180147",
@@ -2452,7 +2221,6 @@
   },
   {
    "name": "table_bang",
-   "stroke": 0.04,
    "what": "a fist banging on a table",
    "maker": "zembacraftworks",
    "from": "freesound.org sound 427393",
@@ -2461,7 +2229,6 @@
   },
   {
    "name": "plate_break",
-   "stroke": 0.008,
    "what": "a plate breaking",
    "maker": "Agaxly",
    "from": "freesound.org sound 233606",
@@ -2470,7 +2237,6 @@
   },
   {
    "name": "lighter",
-   "stroke": 0.032,
    "what": "a cigarette lighter",
    "maker": "jadend2",
    "from": "freesound.org sound 205097",
@@ -2479,7 +2245,6 @@
   },
   {
    "name": "keys_drop",
-   "stroke": 0.008,
    "what": "keys dropped on a table",
    "maker": "MCYost",
    "from": "freesound.org sound 146335",
@@ -2488,7 +2253,6 @@
   },
   {
    "name": "wood_crack",
-   "stroke": 0.012,
    "what": "wood cracking and breaking",
    "maker": "corkscr3w",
    "from": "freesound.org sound 183453",
@@ -2497,7 +2261,6 @@
   },
   {
    "name": "car_pass",
-   "stroke": 0.0,
    "what": "a car driving past",
    "maker": "sengjinn",
    "from": "freesound.org sound 176215",
@@ -2506,7 +2269,6 @@
   },
   {
    "name": "truck_reverse",
-   "stroke": 0.0,
    "what": "a truck reversing with beeps",
    "maker": "UncleSigmund",
    "from": "freesound.org sound 32653",
@@ -2515,7 +2277,6 @@
   },
   {
    "name": "siren_ambulance",
-   "stroke": 0.0,
    "what": "an ambulance siren",
    "maker": "bwav",
    "from": "freesound.org sound 203720",
@@ -2524,7 +2285,6 @@
   },
   {
    "name": "wind_whistle",
-   "stroke": 0.0,
    "what": "wind whistling through a gap",
    "maker": "raremess",
    "from": "freesound.org sound 238039",
@@ -2569,7 +2329,6 @@
   },
   {
    "name": "group_laugh",
-   "stroke": 0.0,
    "what": "a group of people laughing",
    "maker": "FunWithSound",
    "from": "freesound.org sound 381375",
@@ -2578,7 +2337,6 @@
   },
   {
    "name": "cough",
-   "stroke": 0.212,
    "what": "a man coughing",
    "maker": "Eelke",
    "from": "freesound.org sound 184871",
@@ -2587,7 +2345,6 @@
   },
   {
    "name": "baby_cry",
-   "stroke": 0.0,
    "what": "a baby crying",
    "maker": "the_yura",
    "from": "freesound.org sound 211528",
@@ -2596,7 +2353,6 @@
   },
   {
    "name": "steps_wood",
-   "stroke": 0.008,
    "what": "footsteps on a wooden floor",
    "maker": "ftpalad",
    "from": "freesound.org sound 119914",
@@ -2605,7 +2361,6 @@
   },
   {
    "name": "steps_stairs_down",
-   "stroke": 0.36,
    "what": "running down stairs",
    "maker": "13FPanska_Kamm_Oliver",
    "from": "freesound.org sound 379297",
@@ -2614,7 +2369,6 @@
   },
   {
    "name": "door_lock",
-   "stroke": 0.164,
    "what": "a key turning in a lock",
    "maker": "seenms",
    "from": "freesound.org sound 422262",
@@ -2623,7 +2377,6 @@
   },
   {
    "name": "kettle_boil",
-   "stroke": 0.0,
    "what": "a kettle boiling and whistling",
    "maker": "sethlind",
    "from": "freesound.org sound 265017",
@@ -2632,7 +2385,6 @@
   },
   {
    "name": "cup_down",
-   "stroke": 0.008,
    "what": "a cup set down on a saucer",
    "maker": "tlcolbe",
    "from": "freesound.org sound 406720",
@@ -2641,7 +2393,6 @@
   },
   {
    "name": "bag_plastic",
-   "stroke": 0.108,
    "what": "a plastic bag rustling",
    "maker": "xenognosis",
    "from": "freesound.org sound 137247",
@@ -2650,7 +2401,6 @@
   },
   {
    "name": "firework",
-   "stroke": 0.42,
    "what": "fireworks exploding",
    "maker": "Rudmer_Rotteveel",
    "from": "freesound.org sound 336007",
@@ -2659,7 +2409,6 @@
   },
   {
    "name": "phone_busy",
-   "stroke": 0.008,
    "what": "a busy tone",
    "maker": "torn.rugged.audio.35",
    "from": "freesound.org sound 45720",
@@ -2668,7 +2417,6 @@
   },
   {
    "name": "bus_stop",
-   "stroke": 0.004,
    "what": "a bus stopping with an air hiss",
    "maker": "gladkiy",
    "from": "freesound.org sound 331520",
@@ -2678,7 +2426,6 @@
   },
   {
    "name": "helicopter",
-   "stroke": 0.0,
    "what": "a helicopter flying over",
    "maker": "ikbenraar",
    "from": "freesound.org sound 322179",
@@ -2687,7 +2434,6 @@
   },
   {
    "name": "splash_many",
-   "stroke": 0.044,
    "what": "children splashing in water",
    "maker": "audiosmedia",
    "from": "freesound.org sound 243519",
@@ -2696,7 +2442,6 @@
   },
   {
    "name": "hail",
-   "stroke": 0.036,
    "what": "hail falling",
    "maker": "zaem",
    "from": "freesound.org sound 232288",
@@ -2705,7 +2450,6 @@
   },
   {
    "name": "gulls",
-   "stroke": 0.0,
    "what": "seagulls calling",
    "maker": "toiletrolltube",
    "from": "freesound.org sound 174899",
@@ -2714,7 +2458,6 @@
   },
   {
    "name": "cow",
-   "stroke": 0.536,
    "what": "a cow mooing",
    "maker": "josephsardin",
    "from": "freesound.org sound 177253",
@@ -2723,7 +2466,6 @@
   },
   {
    "name": "keyboard",
-   "stroke": 0.008,
    "what": "typing on a keyboard",
    "maker": "osskr",
    "from": "freesound.org sound 345940",
@@ -2732,7 +2474,6 @@
   },
   {
    "name": "steam",
-   "stroke": 0.008,
    "what": "steam hissing",
    "maker": "Yin_Yang_Jake007",
    "from": "freesound.org sound 406089",
@@ -2741,7 +2482,6 @@
   },
   {
    "name": "gasp_2",
-   "stroke": 0.0,
    "of": "gasp",
    "what": "a shocked gasp",
    "maker": "GentlemanWalrus",
@@ -2751,7 +2491,6 @@
   },
   {
    "name": "gasp_3",
-   "stroke": 0.036,
    "of": "gasp",
    "what": "a surprised gasp",
    "maker": "Reitanna",
@@ -2761,7 +2500,6 @@
   },
   {
    "name": "gasp_4",
-   "stroke": 0.016,
    "of": "gasp",
    "what": "a gasp of surprise",
    "maker": "esperar",
@@ -2771,7 +2509,6 @@
   },
   {
    "name": "gasp_5",
-   "stroke": 0.0,
    "of": "gasp",
    "what": "a gasp of wonder",
    "maker": "Anaguilar",
@@ -2781,7 +2518,6 @@
   },
   {
    "name": "breath_in_2",
-   "stroke": 0.0,
    "of": "breath_in",
    "what": "breathing in",
    "maker": "carroll27",
@@ -2791,7 +2527,6 @@
   },
   {
    "name": "breath_in_3",
-   "stroke": 0.14,
    "of": "breath_in",
    "what": "a man who held his breath gasps for air",
    "maker": "morganveilleux",
@@ -2801,7 +2536,6 @@
   },
   {
    "name": "breath_in_4",
-   "stroke": 0.252,
    "of": "breath_in",
    "what": "a gasp for air",
    "maker": "Dvideoguy",
@@ -2811,7 +2545,6 @@
   },
   {
    "name": "breath_out_2",
-   "stroke": 0.088,
    "of": "breath_out",
    "what": "out of breath",
    "maker": "CarloVan19",
@@ -2821,7 +2554,6 @@
   },
   {
    "name": "breath_out_3",
-   "stroke": 0.0,
    "of": "breath_out",
    "what": "agitated breathing",
    "maker": "las98",
@@ -2831,7 +2563,6 @@
   },
   {
    "name": "sigh_2",
-   "stroke": 0.0,
    "of": "sigh",
    "what": "a sigh with a groan",
    "maker": "bernd666",
@@ -2841,7 +2572,6 @@
   },
   {
    "name": "sigh_3",
-   "stroke": 0.076,
    "of": "sigh",
    "what": "a sigh",
    "maker": "tgfcoder",
@@ -2851,7 +2581,6 @@
   },
   {
    "name": "sigh_4",
-   "stroke": 0.028,
    "of": "sigh",
    "what": "a short sigh",
    "maker": "manimato2",
@@ -2861,7 +2590,6 @@
   },
   {
    "name": "sigh_5",
-   "stroke": 0.196,
    "of": "sigh",
    "what": "a soft sigh",
    "maker": "lazemaze",
@@ -2871,7 +2599,6 @@
   },
   {
    "name": "blow",
-   "stroke": 0.0,
    "what": "blowing out a candle",
    "maker": "tlcolbe",
    "from": "freesound.org sound 406646",
@@ -2880,7 +2607,6 @@
   },
   {
    "name": "dog_lick",
-   "stroke": 0.024,
    "what": "a small dog licking",
    "maker": "kijjaz",
    "from": "freesound.org sound 393569",
@@ -2889,7 +2615,6 @@
   },
   {
    "name": "camera_shutter",
-   "stroke": 0.08,
    "what": "one click of a camera",
    "maker": "xef6",
    "from": "freesound.org sound 61059",
@@ -2898,7 +2623,6 @@
   },
   {
    "name": "hands_rub",
-   "stroke": 0.088,
    "what": "two hands rubbed together",
    "maker": "mr101986",
    "from": "freesound.org sound 94714",
@@ -2907,7 +2631,6 @@
   },
   {
    "name": "glass_chime",
-   "stroke": 0.0,
    "what": "glasses clinking on a string",
    "maker": "13GPanska_Novakova_Klara",
    "from": "freesound.org sound 379138",
@@ -2916,7 +2639,6 @@
   },
   {
    "name": "joint_crack",
-   "stroke": 0.06,
    "what": "knuckles cracking",
    "maker": "kemcdonald11",
    "from": "freesound.org sound 325316",
@@ -2925,7 +2647,6 @@
   },
   {
    "name": "cloth_rip",
-   "stroke": 0.0,
    "what": "cloth ripped, short",
    "maker": "sampson021",
    "from": "freesound.org sound 262583",
@@ -2934,7 +2655,6 @@
   },
   {
    "name": "cloth_flap",
-   "stroke": 0.108,
    "what": "cloth flapping",
    "maker": "Adam_N",
    "from": "freesound.org sound 330967",
@@ -2943,7 +2663,6 @@
   },
   {
    "name": "puppy_growl",
-   "stroke": 0.0,
    "what": "a dog growling in play",
    "maker": "salsaaqua",
    "from": "freesound.org sound 319392",
@@ -2952,7 +2671,6 @@
   },
   {
    "name": "humming",
-   "stroke": 0.08,
    "what": "somebody humming a lullaby",
    "maker": "AlucardsBride",
    "from": "freesound.org sound 179928",
@@ -2961,7 +2679,6 @@
   },
   {
    "name": "fanfare",
-   "stroke": 0.044,
    "what": "a short trumpet fanfare",
    "maker": "joepayne",
    "from": "freesound.org sound 413209",
@@ -2970,7 +2687,6 @@
   },
   {
    "name": "crowd_gasp",
-   "stroke": 0.152,
    "what": "a crowd gasps",
    "maker": "Adam_N",
    "from": "freesound.org sound 324895",
@@ -2979,7 +2695,6 @@
   },
   {
    "name": "kitten_mew",
-   "stroke": 0.0,
    "what": "a kitten mewing",
    "maker": "peridactyloptrix",
    "from": "freesound.org sound 214759",
@@ -2988,7 +2703,6 @@
   },
   {
    "name": "tune_iron_five",
-   "stroke": 0.0,
    "film": "the-photo",
    "what": "five notes struck on iron, made by code from our own recordings",
    "maker": "Duasun and BOSS MUSIC",
@@ -2998,7 +2712,6 @@
   },
   {
    "name": "tune_iron_two",
-   "stroke": 0.0,
    "film": "the-photo",
    "what": "the last two notes, struck on iron, made by code from our own recordings",
    "maker": "Duasun and BOSS MUSIC",
@@ -3009,7 +2722,6 @@
   },
   {
    "name": "tune_whistle_five",
-   "stroke": 0.004,
    "film": "the-photo",
    "what": "the five notes, whistled, made by code from our own recordings",
    "maker": "raremess",
@@ -3020,7 +2732,6 @@
   },
   {
    "name": "tune_whistle_two",
-   "stroke": 0.104,
    "film": "the-photo",
    "what": "the last two notes, whistled, made by code from our own recordings",
    "maker": "raremess",
@@ -3031,7 +2742,6 @@
   },
   {
    "name": "triangle_two",
-   "stroke": 0.0,
    "film": "the-photo",
    "what": "the last two notes on a small triangle, made by code from our own recordings",
    "maker": "Trancox",
@@ -3041,7 +2751,6 @@
   },
   {
    "name": "iron_breaks",
-   "stroke": 0.0,
    "film": "the-photo",
    "what": "iron tears and screams, made by code from our own recordings",
    "maker": "corkscr3w and humanoide7000 and Duasun and BOSS MUSIC",
@@ -3051,7 +2760,6 @@
   },
   {
    "name": "heart_calm",
-   "stroke": 0.028,
    "film": "obey",
    "what": "a slow heartbeat, made by our own code",
    "maker": "our own code",
@@ -3061,7 +2769,6 @@
   },
   {
    "name": "heart_race",
-   "stroke": 0.028,
    "film": "obey",
    "what": "a heartbeat that grows faster, made by our own code",
    "maker": "our own code",
