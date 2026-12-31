@@ -1,5 +1,6 @@
-"""Where a loud word of ours stands: where the picture is empty (1 Jan 2027). Never on a face or an eye: the face is what the viewer came for. Large where there is room, smaller where there is little, then low in the picture; and in a
-colour that is not the one behind it."""
+"""WHERE A LOUD WORD OF OURS STANDS: where the picture is empty, never on a face, in a colour that is not the one behind it. See docs/CURRENT/SYSTEM.md."""
+# Where a loud word of ours stands: where the picture is empty (1 Jan 2027). Never on a face or an eye: the face is what the viewer came for. Large where there is room, smaller where there is little, then low in the picture; and in a
+# colour that is not the one behind it.
 import cv2, numpy as np
 
 SIZES = (.40, .35, .30, .26, .22)      # the height of the word's own box, parts of the picture's: a letter is half of it
