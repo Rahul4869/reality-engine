@@ -793,10 +793,22 @@ def _fake_promise_pick(prompt):
     ns = [int(n) for n in re.findall(r"^(\d+)\.\s+\{", prompt, re.M)]
     return json.dumps({"picks": [{"n": n, "want": "yes", "pulse": 9} for n in ns]})
 
+def _fake_own_stories(prompt):
+    """31 Dec 2026: the offline writer of own Shorts: three mechanical stand-ins built from the prompt's topic words alone (no story, no name is typed here), each long enough and naming its power first."""
+    m = re.search(r"TOPIC: (.+)", prompt); topic = " ".join(re.findall(r"[A-Za-z]+", m.group(1) if m else "a power"))[:60] or "a power"
+    def one(k):
+        power = "the " + " ".join(topic.lower().split()[-3:]) + " power"; say = [f"Right now {power} works, line {n + 1}, and it changes everything." for n in range(6)]
+        return {"title": f"{topic} {k + 1}"[:60], "hook": "It works right now", "power": power, "want": "one wants it now", "risk": "it costs something real",
+                "people": [{"name": "Lead", "called": "the one in the red coat", "sex": "he"}], "lines": [{"who": "narrator", "say": s, "seen": "what is told", "place": "the hall", "hit": "now" if n == 3 else ""} for n, s in enumerate(say)]}
+    return json.dumps({"stories": [one(k) for k in range(3)]})
+
+
 def fake_reply(key, prompt):
     r = random.Random(len(prompt))
     if key == "comic_topics": return json.dumps({"top": ["danger_love", "known_disaster", "only_you"], "bottom": ["money_subject"], "new": [], "worlds_top": ["school", "crime"], "worlds_bottom": [], "new_worlds": []})      # JOB K14: a reading that says the start values; 27 Dec 2026: of the worlds too, the start ones
     if key == "comic_telling_kind": return json.dumps({"kind": "WISH"})
+    if key == "comic_own_story": return _fake_own_stories(prompt)
+    if key == "comic_own_pick": return json.dumps({"pick": 1, "why": "the first second carries it"})
     if key == "comic_paint_continuity": return json.dumps({"book": {}, "mends": []})      # K52: the offline script supervisor finds no fault
     if key == "comic_more_titles": return json.dumps({"titles": ["What If You Paid For It With Your Own Sleep", "What If Your Friend Held The Other End"]})      # K40: two more for YouTube's own test
     if key == "comic_openings": return json.dumps({"openings": []})

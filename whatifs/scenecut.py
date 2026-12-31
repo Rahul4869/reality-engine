@@ -1696,13 +1696,13 @@ def views(ep):
     except ValueError: pass
     return max(seen, default=0)
 
-def learn_rows(now=None):
+def learn_rows(now=None, kind=KIND, marked=None):
     """What came of our scene Shorts, from the numbers read anyway (no new request): one {"ep", "lid", "about", "views", "glance", "at3",
     "watched_pct", "at"} a scene Short at least 7 days public whose record and row stand, oldest first. Only our own Shorts, only ones really
     shown to strangers and tested by YouTube
     (lifetime.judged: tested or passed) (storycold._unshown, the measure turns.py uses; a row YouTube says nothing of falls back to that same feed line on
     its Lifetime row, or to views_7d alone). The share that stayed is lifetime.standin's (glance/at3) and the average watched from its days.
-    A lost or empty record, a deleted or private one (no address, no row): skipped, nothing stops."""
+    A lost or empty record, a deleted or private one (no address, no row): skipped, nothing stops. kind, marked = another road's rows and mark, read alike (ownshort)."""
     if not learn_on(): return []
     from whatifs import lifetime as LIFE
     now = now or now_utc(); out, seen = [], set()
@@ -1715,7 +1715,8 @@ def learn_rows(now=None):
         from whatifs import storycold as COLD
         unshown = {str(sid): bool(u) for sid, u in COLD._unshown()}
     except Exception: unshown = {}
-    try: story_rows = ST.rows(KIND)
+    marked = marked or (lambda sp: mark(sp)[0])
+    try: story_rows = ST.rows(kind)
     except Exception: return []
     for row in story_rows:
         try: d = json.loads(row.get("json") or "{}")
@@ -1727,7 +1728,7 @@ def learn_rows(now=None):
                 ep = str(m.get("ep") or ""); about = m.get("about")
                 if not ep or ep in seen or m.get("failed") or not isinstance(about, dict): continue
                 sp = specials.get(ep)
-                if not sp or not str(sp.get("yt_id") or "").strip() or not mark(sp)[0]: continue
+                if not sp or not str(sp.get("yt_id") or "").strip() or not marked(sp): continue
                 lr = life_rows.get(ep) or {}
                 pub = parse_iso(lr.get("published")) or parse_iso(sp.get("made")) or parse_iso(sp.get("ts")) or parse_iso(m.get("at"))
                 if not pub or LIFE.old(pub) or now - pub < dt.timedelta(days=7): continue
