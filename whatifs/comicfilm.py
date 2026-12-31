@@ -1910,11 +1910,16 @@ def _full_fits(p):
     had, full = _had(p["id"]), writing_inr((p.get("flags") or {}).get("no8"))
     return had + max(0.0, full - had / max(0.1, CW.batch_disc())) + rest_inr(p, "script") <= stop(p) + 1e-9
 
+def row_kind(row, d):
+    """The kind an idea's row names, for whom its story is told: its script's, else its column "note" ("kind LOVE"), else the one asked (_keep_kind); "" = none."""
+    from whatifs import tellkind as TK
+    said = re.fullmatch(r"\s*kind[\s:]+([a-z]+)[\s.]*", str(row.get("note") or ""), re.I)
+    return TK.of(d) or (TK.of({"tell_kind": said[1]}) if said else "") or TK.of({"tell_kind": d.get("asked_kind")})
+
 def told_of(p):
     """RULES 83: {"told": the story as a good writer told it before this film began}, read from the idea's own row (field "told") each time it is needed and never copied into the film's record; {} = the pipeline tells it itself."""
     row = next((r for r in ST.rows(IDEA) if p.get("idea") and r.get("id") == p.get("idea")), {}); d = _js(row); text = str(d.get("told") or "").strip()
-    from whatifs import tellkind as TK
-    said = re.fullmatch(r"\s*kind[\s:]+([a-z]+)[\s.]*", str(row.get("note") or ""), re.I); kind = TK.of(d) or (TK.of({"tell_kind": said[1]}) if said else "") or TK.of({"tell_kind": d.get("asked_kind")})      # the kind its script names, else its column "note" ("kind LOVE"), else the one asked (_keep_kind): for whom it is told
+    kind = row_kind(row, d)
     return {"told": text, **({"tell_kind": kind} if kind else {"kind_asked": True} if "asked_kind" in d else {})} if text else {}
 
 def _keep_kind(p, answer):
@@ -1943,9 +1948,11 @@ def _write(p, wd, have, ep=None, ask=None, points=(), now=None, how=None, closed
         if S("PAINTED_ON", bool) and not p.get("begun") and _old_words(p):
             shutil.rmtree(wk, ignore_errors=True); os.makedirs(wk); log(f"comic film {p['id']}: its words so far were written by the old method: it is written anew", "WARN", p["id"])
     kept = {n for n in os.listdir(wk) if n.endswith(".json")} if "write" in have else set()
+    from whatifs import tellexample as EX
     def keep_book(again=False):
         done = {n for n in os.listdir(wk) if n.endswith(".json")}      # comicwrite's Book writes each step's result once
         if "told_kind.json" in done - kept: _keep_kind(p, at(os.path.join("write", "told_kind.json")))
+        if "example.json" in done: EX.keep(p, at(os.path.join("write", "example.json")))      # K41c: the telling the teller was shown stands on the paper
         if done - kept or again: SF._store(p, "write", wd, [os.path.join("write", n) for n in sorted(done)]); kept.update(done)
     def spent(ep):      # before each of its paid calls: what it wrote so far is kept, then the call goes out
         if how and not how.get("may_spend", True): raise M.BatchLater("no money for its next step today: what was answered is kept")

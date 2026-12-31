@@ -257,7 +257,10 @@ def tell(idea, spine, purse, ask, book, more=""):
     if guide: order = order.replace('{"telling"', "{" + TK.asked() + '"telling"')
     system = "\n\n".join(x for x in (head, law(), guide, TK.hook(spine if TK.of(spine) else idea), "" if spine else CW.plot_law().strip(), power, order) if x)
     brief = "\n\n".join(x for x in (_brief(idea, spine), _cards(idea), more, _before(getattr(purse, "ep", "")) if spine and not _happens(spine) else "") if x)      # where a plot's deeds stand, no other place is asked for
-    get = lambda key: book.get(key, purse, lambda: _ask(purse, ask, "telling", system, brief, lambda d: _read_tell(d, kind)))
+    from whatifs import tellexample as EX
+    eid = "" if book.has("telling") and not book.has("example") else book.get("example", purse, lambda: EX.pick(idea, spine, purse.ep))      # K41c: a story told before this gets none afterwards
+    asked = "\n\n".join(x for x in (brief, EX.shown(eid)) if x)      # one telling of ours, after everything else; the telling call alone reads it
+    get = lambda key: book.get(key, purse, lambda: _ask(purse, ask, "telling", system, asked, lambda d: _read_tell(d, kind)))
     text = get("telling")
     if not text and spine and not book.has("told_act1"):      # the story told from its idea could not be read: once more with the plot in hand, else the film is written line by line
         try: text = get("telling_again")
@@ -284,11 +287,19 @@ def tell(idea, spine, purse, ask, book, more=""):
         try: again = book.get("telling_short", purse, lambda: _ask(purse, ask, "telling", system, f"{brief}\n\nYOUR TELLING BELOW IS GOOD AND TOO LONG. Tell the whole story again in {shortest_words()} to {too_long_words()} words. Keep its voice, its best moments and its last lines; leave out one or two whole deeds, and what only leads to them, instead of squeezing every sentence.\n\nTHE TELLING\n{text}", _read_tell))
         except CW.Held as e: again = ""; log(f"comic writing: no shorter telling ({scrub(e)[:80]}): the long one goes on", "WARN", purse.ep)      # this call is an extra: it stops no film
         if shortest_words() <= len(again.split()) < n: text = again
-    if bad := _bad(text):
-        FT.refused("telling", bad, purse.ep)
-        got = book.get("telling_safe", purse, lambda: _ask(purse, ask, "telling_mend", MEND, f"WHAT IS WRONG\n{bad}\n\nTHE STORY\n{text}", _read_mend))
-        text = _mended(text, got)
+    bad, took = _bad(text), EX.taken(text, eid, idea, spine) if eid else []
+    if bad or took:      # one new telling of the place, for a forbidden word, the length, or what was taken from the example; a copy alone never holds a film
+        FT.refused("telling", bad or "it took from the story shown as the measure", purse.ep)
+        names = [x for k, x in took if k == "name"]; parts = _stretches(text); where = EX.places(parts, took); wide = len(where) > 1 or bool(where and names); before = text
+        wrong = "\n".join([bad] * bool(bad) + EX.said(took) + [f"STRETCH {k}: {parts[int(k) - 1]}" for k in where] * wide)
+        try: got = book.get("telling_safe", purse, lambda: _ask(purse, ask, "telling_mend", MEND + MEND_STRETCHES if wide else MEND, f"WHAT IS WRONG\n{wrong}\n\nTHE STORY\n{text}", _read_anew if wide else _read_mend))
+        except CW.Held as e:
+            if bad: raise
+            got = ""; log(f"comic writing: what was taken from the example is not told anew ({scrub(e)[:80]}): the story stands", "WARN", purse.ep)
+        if got and wide: text = _anew(text, got, where)
+        if got and got.get("old"): text = EX.renamed(text, got, names) or _mended(text, got)
         still = WC.hard({"title": "", "beats": [{"line": x} for x in _sentences(text)]})
+        if still and not bad: text, still = before, []
         if still: FT.refused("telling", still[0][1], purse.ep, "fallback")
         if still: raise CW.Held(f"the telling still holds {still[0][0]} after one new telling of the place")
         if len(text.split()) > too_long_words(): log(f"comic writing: the telling is still long ({len(text.split())} words): a note, the film goes on", "WARN", purse.ep)
