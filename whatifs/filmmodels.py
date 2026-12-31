@@ -1,8 +1,8 @@
 """Every paid model a story film cannot be made without, and what the pipeline does the day its maker ends one. See docs/CURRENT/SYSTEM.md."""
 # JOB 66 (24 Dec 2026). Part 3: a clip maker whose address answers that its model is gone is remembered (cell CLIP_GONE), so the next film starts with the other maker
 # for all its clips; the weekly tool scout looks both makers up on fal's own list and empties the cell when one is back. Part 4: TABLE, below.
-import json, re
-from whatifs.core import S, log, now_utc, scrub, set_setting
+import datetime as dt, json, re
+from whatifs.core import S, iso, log, now_utc, parse_iso, scrub, set_setting
 
 ENDED = re.compile(r"\((?:404|410)\)|\bresult (?:404|410)\b|\b(?:model|endpoint|application) (?:was )?not found\b|no longer (?:available|served|supported)", re.I)      # the answer of a model that is gone
 
@@ -100,10 +100,10 @@ TABLE = (
     {"model": "clip makers", "what": "the moving clips, one maker a film (storypics.StandIn.CLIPS)", "names": "storypics.StandIn.CLIPS; cell CLIP_GONE",
      "lines": ("hero_clips", "first_clip"), "calls": tuple(f"sell:{k}" for k in ("clip_heygen_768_5s", "clip_h3turbo_768_3s")), "notices": "StandIn.clips: a 404 / 410 / 'not found' answer; scout.makers_week weekly",
      "day": "the next film is made by the other maker; both gone = the film waits with its pictures kept", "told": "one line; both gone = one card", "mend": "part 3"},
-    {"model": "voice", "what": "every line spoken (ElevenLabs on fal, pinned version; or Google's voice when his cell says so)", "names": "cell SHORT_VOICE_D (kind and voice), cell ELEVEN_MODEL -> eleven.TTS; gem_tts for voice_google",
-     "lines": ("voice",), "calls": ("voice_job",), "notices": "eleven.speak reads a 404 of a Short as a refusal of its voice; JOB 66: the weekly look at fal's list (scout.makers_week)",
-     "day": "the Short waits for its voice (three days, then the next of his three voices is asked, which a gone model refuses too); no picture is paid before the voice",
-     "told": "eleven.voice_card names the voices only; JOB 66: one card that names the model when fal no longer lists it", "mend": "part 4: the weekly look and its card (the voice is never changed by it)"},
+    {"model": "voice", "what": "every line spoken (ElevenLabs on fal, pinned version; or Google's voice when his cell says so)", "names": "cell SHORT_VOICE_D (kind and voice), cell ELEVEN_MODEL -> eleven.TTS; gem_tts for voice_google; cell VOICE_SECOND names the model that follows",
+     "lines": ("voice",), "calls": ("voice_job",), "notices": "eleven.speak: two 'gone' answers an hour apart (voice_refused); JOB 66: the weekly look at fal's list (scout.makers_week)",
+     "day": "VOICE_SECOND named: the next film is spoken whole by that model, the same narrator; empty: the Short waits for its voice (three days, then the next of his three voices is asked, which a gone model refuses too); no picture is paid before the voice",
+     "told": "eleven.voice_card names the voices only; JOB 66: one card that names the model when fal no longer lists it", "mend": "part 4: the weekly look and its card (the voice is never changed by it); 1 Jan 2027: the second model"},
     {"model": "sounds and music", "what": "the sound under a story film", "names": "storysound: our own recordings (data) and tune() by code; eleven.SFX / eleven.MUSIC are bought only for the older Short forms (shortab.short_bed)",
      "lines": (), "calls": (), "notices": "nothing to notice: no model is called for a story film's sound", "day": "unchanged", "told": "nobody", "mend": ""},
     {"model": "translator", "what": "a film's title and description in its first languages", "names": "models.ROUTES localize -> tab Models",
@@ -125,6 +125,58 @@ def unlisted(lines):
 
 def voice_ended(mid, status):
     """JOB 66 part 4: fal's list no longer has the pinned voice model as active. ONE card that names the model; the voice is never changed by it."""
-    from whatifs import notify as NT
+    from whatifs import eleven as EL, notify as NT
+    kind = next((k for k in VOICES if EL.TTS[k[9:]] == mid), "")
+    if voice_second(kind):      # 1 Jan 2027: a second model stands ready: it speaks by itself once this one refuses
+        return "" if voice_gone(kind) else NT.send("text_model_new", f"fal says the voice model of your films ({mid}) is {status}. The day it stops, a second model speaks for your films by itself, with the same narrator. Nothing for you to do.",
+                                                   default="the second model takes over by itself", dedupe_key=f"voice_ending|{mid}|{status}")
     return NT.send("model_dead", f"The voice model of your films ({mid}) is {status} on fal's list. No other voice speaks in its place by itself, so the films wait for it; "
                    "a new voice model is chosen only by ear: give this card to a coding assistant.", default="the films wait for their voice", dedupe_key=f"voice_model|{mid}")
+
+
+# ------------------------------------------------------------------ 1 Jan 2027: the second voice model (cell VOICE_SECOND), for the day fal ends the first one
+VOICES = ("voice_el_v4", "voice_el_turbo")      # the kinds the film road can speak with (storyvoice.speak); eleven.TTS holds each one's address
+VOICE_APART_H, VOICE_WINDOW_H = 1, 48           # two refusals so far apart are an end; one so long after the last begins anew
+_LOST = re.compile(r"\bsubmit (?:404|410)\b|\b(?:application|endpoint|model)\b[^\n]{0,60}?\bnot found\b", re.I)      # media.fal_run's own words: "fal submit 404: Application ... not found"
+_NO_END = re.compile(r"\bvoice\b|\b(?:401|402|403|429|5\d\d)\b|balance|quota|rate limit", re.I)      # a refused voice, a key, the money, a busy seller
+
+def _voices_out():
+    """{voice kind: [its first refusal, its last, the day it counted as ended or ""]} (cell VOICE_REFUSED); what cannot be read = nothing."""
+    try: v = json.loads(S("VOICE_REFUSED") or "{}")
+    except ValueError: v = {}
+    return {k: x for k, x in v.items() if k in VOICES and isinstance(x, list) and len(x) == 3 and parse_iso(x[0]) and parse_iso(x[1])} if isinstance(v, dict) else {}
+
+def _voices_put(d): set_setting("VOICE_REFUSED", json.dumps(d, sort_keys=True, separators=(",", ":")) if d else "")
+
+def voice_gone(kind): return bool((_voices_out().get(kind) or ["", "", ""])[2])
+
+def voice_second(kind):
+    """The model that speaks when `kind` has ended: cell VOICE_SECOND, another one of VOICES that is not gone itself; "" = none."""
+    k = str(S("VOICE_SECOND") or "").strip(); return k if k in VOICES and k != kind and kind in VOICES and not voice_gone(k) else ""
+
+def voice_kind(kind):
+    """The voice kind that speaks now: `kind`, or the second once it has ended."""
+    return voice_second(kind) or kind if voice_gone(kind) else kind
+
+def voice_refused(mid, why, now=None):
+    """eleven.speak heard `why` from the model `mid`: is it an end? Noted; the second one an hour or more after the first makes it one, and he is told once. True = a second model stands ready, so the narrator is not called refused."""
+    from whatifs import eleven as EL, notify as NT
+    kind = next((k for k in VOICES if EL.TTS[k[9:]] == mid), "")
+    if not kind or _NO_END.search(str(why)) or not (ended([why]) or _LOST.search(str(why))): return False
+    now = now or now_utc(); d = _voices_out(); was = d.get(kind); two = voice_second(kind)
+    if was and was[2]: return bool(two)
+    first = parse_iso(was[0]) if was and now - parse_iso(was[1]) <= dt.timedelta(hours=VOICE_WINDOW_H) else now
+    over = now - first >= dt.timedelta(hours=VOICE_APART_H); d[kind] = [iso(first), iso(now), f"{now:%Y-%m-%d}" if over else ""]; _voices_put(d)
+    log(f"the voice model {mid} answered that it is gone" + (": it counts as ended" if over else ": asked again later, a second such answer an hour on ends it"), "WARN")
+    if over and two:
+        NT.send("text_model_new", f"The seller has ended the voice model of your films ({mid}). From the next film on a second model ({EL.TTS[two[9:]]}) speaks, with the same narrator; a film whose voices were half spoken is spoken again whole. Nothing for you to do.",
+                default="the second model speaks", dedupe_key=f"voice_second|{kind}|{now:%Y-%m}")
+    return bool(two)
+
+def voice_back(kind):
+    """fal lists the model again, or it spoke: its refusals are forgotten, and the next film speaks with it."""
+    d = _voices_out(); was = d.pop(kind, None)
+    if not was: return False
+    _voices_put(d)
+    if was[2]: log(f"the voice model {kind} is there again: the next film speaks with it", "WARN")
+    return True

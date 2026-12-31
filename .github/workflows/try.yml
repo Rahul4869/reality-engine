@@ -1,0 +1,39 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        cmd:
+          - "WI_FAKE=1 python -m pytest -q -p no:cacheprovider tests/test_a3_clock.py tests/test_alonelong_25dec.py tests/test_asks_22dec.py tests/test_audit_15dec.py tests/test_batch2_join_22dec.py tests/test_beat_22dec.py tests/test_claude_end_24dec.py tests/test_codex1_24dec.py tests/test_cut_24dec.py tests/test_deskparts_27dec.py tests/test_docs_current.py tests/test_duet20_f18_short_revoice.py tests/test_duet20_f9_stall_money.py tests/test_duet_resil_account.py tests/test_filmkeep_25dec.py tests/test_flowplan_30dec.py tests/test_follow2_voices.py tests/test_format_c.py tests/test_halfprice_26dec.py tests/test_hourfilm.py tests/test_hunt_a3.py tests/test_hunt_money_24dec.py tests/test_job23_needs.py tests/test_job49_proof_prod.py tests/test_job61_doors.py tests/test_job66_switches.py tests/test_job89.py tests/test_jobk22_years.py tests/test_k18_second.py tests/test_k23_second_pass.py tests/test_k26_years.py tests/test_k30_public.py tests/test_k30_waits.py tests/test_k37_method.py tests/test_k41c_example.py tests/test_k56_31dec.py tests/test_kept_25dec.py tests/test_last_dot_29dec.py tests/test_lastday_27dec.py tests/test_learn_trial.py tests/test_long_road.py tests/test_longbyhand.py tests/test_longmoney_26dec.py tests/test_m0_kinds.py tests/test_m6_picture_stop.py tests/test_m_t1b_scene_mend.py tests/test_money_screen.py tests/test_monthcount_24dec.py tests/test_noultra_25dec.py tests/test_onedirection_29dec.py tests/test_onepr_g.py tests/test_ow16_drive.py tests/test_ow29_insert.py tests/test_ownplug_27dec.py tests/test_p1_share.py tests/test_paintcut_28dec.py tests/test_paintfilm_28dec.py tests/test_picture_mend_15dec.py tests/test_pr11_growth.py tests/test_private_minutes_29dec.py tests/test_qc_mend_15dec.py tests/test_reaches_him_23dec.py tests/test_realwalk_28dec.py tests/test_rehearse_22dec.py tests/test_review1_a.py tests/test_roles_o.py tests/test_s1d_money.py tests/test_s1d_voice.py tests/test_s1f_google_credit.py tests/test_sceneshort_27dec.py tests/test_set_film.py tests/test_sham_29dec.py tests/test_short_fixes.py tests/test_slate_22dec.py tests/test_stage1_heard.py tests/test_stage1b.py tests/test_stagefilm.py tests/test_standin_writer_25dec.py tests/test_steady_money_1jan.py tests/test_story_run.py tests/test_story_voice.py tests/test_t3_george.py tests/test_talksound_27dec.py tests/test_tendays_28dec.py tests/test_tools_partb_money.py tests/test_twojobs_27dec.py tests/test_usetake_27dec.py tests/test_v11_stage_e.py tests/test_v12_hdgate.py tests/test_v12_owner.py tests/test_v12_strategy.py tests/test_v12_v4c_15.py tests/test_v85.py tests/test_v94a.py tests/test_wa_price.py tests/test_weekbuttons_27dec.py tests/test_years_24dec.py 2>&1 | tail -60"
+          - "WI_FAKE=1 python -m pytest -q -p no:cacheprovider tests/test_alarms_24dec.py tests/test_ask_24dec.py tests/test_audit2_72.py tests/test_b_years_24dec.py tests/test_battle_a_22dec.py tests/test_c2_long_stop.py tests/test_clipwords_22dec.py tests/test_comicfilm.py tests/test_dash_panel.py tests/test_deskvoices_27dec.py tests/test_duet20_f14_budget_words.py tests/test_duet20_f2_outage_cap.py tests/test_duet20_pins.py tests/test_facts.py tests/test_firsttry_29dec.py tests/test_fm2_void_look.py tests/test_forever_silence.py tests/test_freecredit_26dec.py tests/test_hitjoin_22dec.py tests/test_hunt_a2.py tests/test_hunt_a4.py tests/test_hunt_watch_25dec.py tests/test_job42_rnd_topics.py tests/test_job54_short_mends.py tests/test_job65_hitstudio.py tests/test_job67_dollars.py tests/test_jobk22_second.py tests/test_joinb.py tests/test_k23_month_money.py tests/test_k26_waits.py tests/test_k30_mends.py tests/test_k30_still.py tests/test_k36_families.py tests/test_k38d_money.py tests/test_k53_31dec.py tests/test_k59_31dec.py tests/test_last86_29dec.py tests/test_last_sound_audit.py tests/test_lasting_voices_22dec.py tests/test_life6_28dec.py tests/test_longbegun_25dec.py tests/test_longfirst_25dec.py tests/test_loudcover_27dec.py tests/test_m5_decode.py tests/test_m_p1_owed.py tests/test_money_27dec.py tests/test_moneygates_28dec.py tests/test_monthmoney_27dec.py tests/test_nowait_29dec.py tests/test_onepr_d.py tests/test_orders_out_24dec.py tests/test_ow18_ear.py tests/test_own_times_27dec.py tests/test_ownvoices_27dec.py tests/test_paintbuy_27dec.py tests/test_paintedcover_27dec.py tests/test_patch1_money.py tests/test_pr10_machine_time.py tests/test_pr68_mends_24dec.py tests/test_proof_27dec.py tests/test_quietlong_27dec.py tests/test_read4_31dec.py tests/test_refusedrow_27dec.py tests/test_repair_money_24dec.py tests/test_rft1_22dec.py tests/test_rulings_22dec.py tests/test_s1d_picks.py tests/test_s1e_picks.py tests/test_scenecut_26dec.py tests/test_seams_26dec.py tests/test_setjoin_25dec.py tests/test_sheet_spoiled_26dec.py tests/test_skins_27dec.py tests/test_stage1_frame0.py tests/test_stage1_outages.py tests/test_stage1b_oldrests.py tests/test_standin_long_31dec.py tests/test_steady2_24dec.py tests/test_steady_voice_1jan.py tests/test_story_sound.py tests/test_studioids_27dec.py tests/test_taken_away_long_26dec.py tests/test_telling_29dec.py tests/test_tj_r_leaves.py tests/test_tools_v_eleven.py tests/test_unread_cost_26dec.py tests/test_v11_shorts.py tests/test_v12_drift.py tests/test_v12_money.py tests/test_v12_rnd.py tests/test_v12_v4c_1.py tests/test_v810.py tests/test_v86.py tests/test_voice_ages_27dec.py tests/test_watch_25dec.py tests/test_wholelook_27dec.py 2>&1 | tail -60"
+          - "python tools/plan_guard.py && mkdir -p fonts && curl -sfL -o fonts/Anton-Regular.ttf https://github.com/google/fonts/raw/main/ofl/anton/Anton-Regular.ttf && curl -sfL -o fonts/Inter-Bold.ttf 'https://github.com/google/fonts/raw/main/ofl/inter/Inter%5Bopsz,wght%5D.ttf' && (cd whatifs/stage && npm ci --ignore-scripts --no-audit --no-fund) && WI_FAKE=1 WI_SMALL=1 WI_WORK=rh python -m whatifs.cli rehearsal 2>&1 | tail -25 ; node --test mission_control/test_worker.mjs 2>&1 | tail -12"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/ffmpeg
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"
+      - env:
+          CMD: ${{ matrix.cmd }}
+          LIVESIM_SHORT: "1"
+          FILMSIZE: "1"
+        run: |
+          rm .github/workflows/try.yml; mkdir -p out
+          bash -c "$CMD" 2>&1 | tee out/log.txt; exit ${PIPESTATUS[0]}
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: part-${{ strategy.job-index }}
+          path: out
+          retention-days: 2

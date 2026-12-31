@@ -888,6 +888,7 @@ def _budget_ok(est, now=None):
     if G.long_first():      # 25 Dec 2026: a begun Short goes on before the long films still to begin; a new one leaves them and all that is begun their money
         try:
             if mine := G.begun_next(now): room = G.film_room_inr(but=mine[1], now=now); return room >= mine[2], f"Rs {room:.0f} left, the begun Short needs Rs {mine[2]:.0f} more"
+            if no := G.short_held(now): return False, no
             kept = G.long_kept(now); keep = G.long_keep_inr(kept); room = G.film_room_inr(now=now) - est; return room >= keep, f"Rs {room:.0f} left after this, Rs {keep:.0f} kept for {kept} long film(s)"
         except Exception as e: log(f"money door: what is begun was not read, no Short is started: {str(e)[:100]}", "WARN"); return False, "what is begun was not read"
     left = max(0, min(G.episodes_left_this_month(now), G.max_long_videos() - G.long_videos_this_month()))
@@ -1809,7 +1810,7 @@ def voice(sc, ep, wd, sub="voice", who=""):
     from whatifs import looks as LK
     force = LK.voice_force(SV.fmt_of(sc))                                # STAGE 1 D8: a form-D Short speaks with the engine, model and voice of its own cell (any other form: nothing is picked)
     if who:
-        from whatifs import eleven as EL; force = EL.forcing("eleven", (LK.VOICE_KINDS.get(LK.voice_pick()[0]) or ("", "v4"))[1] or "v4", who)
+        from whatifs import eleven as EL; force = EL.forcing("eleven", (LK.VOICE_KINDS.get(LK.voice_now()[0]) or ("", "v4"))[1] or "v4", who)
     elif SV.fmt_of(sc) == "D" and LK.voice_pick()[0] == "voice_google": fv = LK.voice_pick()[1]      # Google's voice of the cell's name
     gv = fv or getattr(d, "gvoice", "") or ("Gacrux" if FAKE else "")        # the rehearsal has no designed voices; live it must be the owner's designed voice
     if not gv and str(S("TTS_ENGINE") or "gemini").strip().lower() == "gemini": raise RuntimeError("no designed voice for the guide of a Short")
