@@ -40,7 +40,7 @@ def test_an_expired_github_key_never_stops_the_films_and_he_is_told_which(monkey
 # ------------------------------------------------------------------ 2. the film machine refuses: a revoked key, a free month that ended
 def test_a_film_machine_that_refuses_is_told_and_no_further_film_is_paid_for(tmp_path, monkeypatch, setting):
     from tests.test_paintalive_30dec import _film, _eye, FM, PA
-    from whatifs import comicfilm as CF, paintfilm as PF, setfilm as SF
+    from whatifs import comicfilm as CF, flowplan as FP, paintfilm as PF, setfilm as SF
     setting("PAINT_ALIVE_ON", "TRUE"); setting("COMIC_ON", "TRUE")
     monkeypatch.setattr(PF, "_dump", lambda *a: None); monkeypatch.setattr(PF, "fetch_fields", lambda *a: None)
     for name in ("_store", "_back", "_clock"): monkeypatch.setattr(SF, name, lambda *a, **k: None)
@@ -55,9 +55,11 @@ def test_a_film_machine_that_refuses_is_told_and_no_further_film_is_paid_for(tmp
     answers = []; monkeypatch.setattr(FM, "_meter", lambda: 0.0 if answers else None)
     s, p = _film(tmp_path), {"id": "FILM1", "title": "The Hook"}
     for job in range(8):
-        try: PA.step(p, s, {}, str(tmp_path), ask=_eye()); break
-        except CF.Waits: pass
-    assert p.get("still"), "the film must end its old road (finished, private): a wait without end is given up with all it paid for"
+        with pytest.raises(CF.Waits) as no: PA.step(p, s, {}, str(tmp_path), ask=_eye())
+    assert not p.get("still") and p["alive_asks"] == 0, "a machine that refuses us is no ask: the film is not locked for it (1 Jan 2027)"
+    done = []; monkeypatch.setattr(CF, "_voice_paid", lambda p: True); monkeypatch.setattr(CF, "_lay_aside", lambda p, why, now, unseen=False: done.append(why) or {"ok": False}); monkeypatch.setattr(FP, "tell_held", lambda *a, **k: None)
+    ends = [CF._waited_out(p, str(no.value), NOW + n * D) for n in range(2 * CF.WAIT_D + 1)]
+    assert ends[:-1] == [None] * (2 * CF.WAIT_D) and ends[-1] == {"ok": False} and len(done) == 1, "a wait without end is given up with all it paid for"
     assert len([t for t in told() if "Modal" in t and "MODAL_TOKEN" in t]) == 1, told()
     assert not PA.affordable(), "another film would be written, voiced and drawn for a machine that takes nothing"
     answers.append(1); assert PA.affordable()      # the new key: the next film is begun by itself

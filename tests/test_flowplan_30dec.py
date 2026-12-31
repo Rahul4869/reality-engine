@@ -232,7 +232,7 @@ def test_the_clip_is_ordered_by_the_scene_and_looked_at_in_eight_pictures(tmp_pa
         seen.append((prompt, images)); return {"rows": [{"row": k + 1, "ok": True} for k in range(60)]}
     monkeypatch.setattr(PA, "_large", lambda path: True); known = PA.order(p, script, wd, take, look, room=9.0); n = len(script["painted"]["shots"])
     assert len(jobs) == n and all("ONE unbroken" in j["words"] and "red felt coat" in j["words"] and "flow" not in j for j in jobs) and [f"scene {k + 1}." in j["words"] for k, j in enumerate(jobs)] == [True] * n
-    assert len(seen) == 1 and seen[0][0] == PA.ASK_FLOW and "eight pictures" in PA.ASK_FLOW and "come open or off" in PA.ASK_FLOW and len(seen[0][1]) == -(-n // 4)      # nobody is asked how it moves; two rows a clip
+    assert len(seen) == 2 and seen[0][0] == PA.ASK_FLOW and "eight pictures" in PA.ASK_FLOW and "come open or off" in PA.ASK_FLOW and [len(x[1]) for x in seen] == [PA.FIRST_LOT // 4, -(-(n - PA.FIRST_LOT) // 4)]      # nobody is asked how it moves; two rows a clip; the first twelve are judged alone (1 Jan 2027)
     assert len(known["views"]) == n and all(c["head"] <= PA.BREATH_S and 1.4 < c["moves"] < 1.9 for c in known["views"].values()); assert PA.lay(script["painted"]["plans"], known) == n and PA.share(script["painted"]["plans"], known) == 1
 
 
@@ -316,8 +316,8 @@ def test_what_the_machine_fails_at_comes_back_in_one_new_try_then_is_bought_then
     def twice(what, js, ep, film=None): asks.append([(j["key"], j["tries"]) for j in js]); one = take(what, js, ep, film); return {k: f * j["tries"] for (k, f), j in zip(one.items(), js)}
     looks = []
     def look(system, prompt, images, ep):
-        looks.append(1); return {"rows": [no(k, 6) if len(looks) == 1 and k in (4, 6) or len(looks) == 2 and k in (0, 1, 2, 3) else {"row": k + 1, "ok": True} for k in range(60)]}
-    known = PA.order(p, script, wd, twice, look, room=9.0); assert [len(a) for a in asks] == [n - 1 if known["great"] else n, 2] and all(t == 1 for _k, t in asks[1]) and len(buys) - known["great"] == 2 == known["great_more"] and len(known["views"]) == n      # two failed twice: bought beside the film's own
+        looks.append(1); return {"rows": [no(k, 6) if len(looks) == 1 and k in (4, 6) or len(looks) == 3 and k in (0, 1, 2, 3) else {"row": k + 1, "ok": True} for k in range(60)]}
+    known = PA.order(p, script, wd, twice, look, room=9.0); assert [len(a) for a in asks] == [PA.FIRST_LOT, *([n - PA.FIRST_LOT - known["great"]] if n - PA.FIRST_LOT > known["great"] else []), 2] and all(t == 1 for _k, t in asks[-1]) and len(buys) - known["great"] == 2 == known["great_more"] and len(known["views"]) == n      # two failed twice: bought beside the film's own
     p["purse"]["left"] = 0; buys.clear(); asks.clear(); looks.clear(); known = PA.order(p, script, wd, twice, look, room=9.0); assert not buys and len(known["views"]) == n and "2 refused scenes of FLOWFILM are shown for the seconds in which they are right" in capsys.readouterr().out      # no purse: its good seconds, played slower
     for x in ("gone without having walked", "hair grows", "melt into one", "turns into something else"): assert x in PA.ASK_FLOW
 
