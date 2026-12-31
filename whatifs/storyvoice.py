@@ -120,17 +120,24 @@ def lifts(parts, who):
         out.append(min(LIFT_DB, max(0.0, float(np.median(others)) - FLOOR_DB - d)) if others and d is not None else 0.0)
     return out
 
+HEARD_HZ = (200.0, 4000.0)      # 1 Jan 2027: a line's level is measured where a phone and an ear hear it: a deep voice, loud only in its lowest tones, counted as loud and came out too soft
+def _where_heard(a, sr):
+    """What of a line lies in HEARD_HZ."""
+    if len(a) < 64: return a
+    n = 1 << int(np.ceil(np.log2(2 * len(a)))); f = np.fft.rfftfreq(n, 1 / sr); lo, hi = HEARD_HZ; g = np.clip((f - lo * .85) / (lo * .15), 0, 1) * np.clip((hi * 1.15 - f) / (hi * .15), 0, 1); return np.fft.irfft(np.fft.rfft(a, n) * g, n)[:len(a)]
+
+
 def _speaking_db(x):
     """How loud a line is on its speaking steps (10 ms RMS steps over -30 dB under the line's own upper quarter: its pauses do not count). None = nothing is there."""
     from whatifs import voice as V
-    a = np.asarray(x, np.float64).ravel(); w = max(1, int(0.01 * V.SR)); m = len(a) // w
+    a = _where_heard(np.asarray(x, np.float64).ravel(), V.SR); w = max(1, int(0.01 * V.SR)); m = len(a) // w
     if not m: return 20 * float(np.log10(np.sqrt(np.mean(a ** 2)) + 1e-12)) if len(a) and np.max(np.abs(a)) > 1e-9 else None
     r = np.sqrt(np.mean(a[:m * w].reshape(m, w) ** 2, axis=1)); top = float(np.sqrt(np.mean(np.sort(r)[::-1][:max(1, int(np.ceil(m / 4)))] ** 2)))
     if top <= 1e-12: return None
     sp = r[r > top * 10 ** (-30 / 20)]
     return 20 * float(np.log10(np.sqrt(np.mean(sp ** 2)) + 1e-12)) if len(sp) else None
 
-LEVEL_DB, QUIET_DB, LOUD_DB = 1.5, 4.0, 3.0      # so far may a line lie from its speaker's median: an ordinary one, a quiet one under it, a loud one over it
+LEVEL_DB, QUIET_DB, LOUD_DB = 1.0, 1.0, 3.0      # so far may a line lie from its speaker's median: any calm one, a quiet one too (1 Jan 2027: a whisper is heard by its breath, not by being lost under the music), a loud one over it
 QUIET_TONES, LOUD_TONES = ("whisper", "quiet", "low", "soft", "close", "hush", "tender", "breath", "breaking", "murmur", "sad"), ("shout", "yell", "scream", "loud", "angry", "panic", "surprised", "laugh", "furious")
 
 def speaker_gains(parts, who, tones=()):

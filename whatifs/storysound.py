@@ -33,7 +33,7 @@ CAST = {      # a figure's own voice, by its kind (storyshort.VOICES): a name of
     "CHILD": "Jade",
     "NARRATOR": "",      # the voice that tells the Shorts, whichever it is (storyvoice.voices)
 }
-ROOMS = ((r"car park", "street"), (r"cafe|restaurant|party|bar\b|dinner|crowd|guests|school|class|market|square", "talk"), (r"rain|storm", "rain"), (r"\bpark\b|garden|pigeons?\b|birds?\b", "park"), (r"wind|sky|roof|cliff|sea\b|beach|mountain", "wind"), (r"fountain|water|river|pool|shower|\bbath\b", "water"),
+ROOMS = ((r"car park", "street"), (r"cafe|restaurant|party|bar\b|dinner|crowd|guests|school|class|market|square", "talk"), (r"rain|storm", "rain"), (r"\bpark\b|garden|pigeons?\b|birds?\b", "park"), (r"wind(?!ow)|sky|roof|cliff|sea\b|beach|mountain", "wind"), (r"fountain|water|river|pool|shower|\bbath\b", "water"),
          (r"street|traffic|city|crossing|road|car\b|train|bus\b|station", "street"), (r"hospital|clinic", "ward"), (r"office|shop|store|lift|kitchen", "hum"), (r"", "air"))
 ROOTS = {"PLAYFUL": 60, "EPIC": 50, "TENDER": 57, "MYSTERY": 52}
 

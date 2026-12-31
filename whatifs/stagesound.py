@@ -828,14 +828,48 @@ def _room_runs(rows, sp):
         elif w: runs.append([a, b, w])
     return runs
 
+MODERN = frozenset(("street", "night_street", "bus", "cafe", "office", "shop", "car", "metro", "motorway", "server_room", "plane", "train"))      # rooms with engines, tills or cups: never guessed for a place that only looks like none of ours
+OPEN_AIR = re.compile(r"\b(outside|field|hill|valley|cliff|gate|road|path|yard|courtyard|deck|roof|tower|plain|sky|clouds?|camp|bridge|walls?|ruins?|coast|shore|island|mountain|peak|ridge|garden|square|village|graveyard|quarry|crater|canyon|steppe|meadow|wood|wall)s?\b", re.I)
+NOWHERE = re.compile(r"\b(void|nothing|nowhere|space|dream|darkness|blackness|limbo)\b", re.I)
+QUIET_OUT_DB, QUIET_IN_DB, QUIET_IN_HZ = 4.0, 9.0, 500.0      # a place of no recording: leaves in the wind, so much lower; indoors the same air through a wall, lower still
+ROOM_LEAD_S, ROOM_CROSS_S = 0.4, 0.3      # a room is heard so long before it is seen, and two cross over in so long
+SILENT_PLACES = set()      # the places of the film being mixed that stay silent
+def _inside(words):
+    """The recorded place whose name stands inside a longer word ("riverside", "seashore", "farmhouse kitchen"), "" = none."""
+    from whatifs import storysound as SS
+    names = {n: n for n, x in SS.library().items() if x.get("place") and "_" not in n and len(n) >= 3}; names.update({k: v for k, v in {**ROOM, **PLACE_SOUNDS}.items() if len(k) >= 4 and k != "hall" and SS._rec(SS.place(v)) is not None})
+    for w in re.findall(r"[a-z]+", str(words).lower()):
+        got = max((n for n in names if (w.startswith(n) or w.endswith(n)) and (len(n) >= 4 or w in (n, n + "s") or w in ("seashore", "seaside", "seabed"))), key=len, default="")
+        if got: return names[got]
+    return ""
+
+def _recorded(word, room_set=""):
+    """(the recording of a place, dB lower, through a wall): its own; one whose name stands inside its words; its set's, where that holds no engine; else quiet air, outdoors or indoors. ("", 0, False) = it stays silent."""
+    from whatifs import storysound as SS
+    have = lambda w: w and SS._rec(SS.place(w)) is not None
+    if have(word): return word, 0.0, False
+    if NOWHERE.search(str(word)): return "", 0.0, False
+    if have(w := _inside(word)): return w, 0.0, False
+    w = ROOM.get(str(room_set or ""), str(room_set or ""))
+    if have(w) and SS.place(w) not in MODERN: return w, 0.0, False
+    if not have("wind_leaves"): return "", 0.0, False
+    return ("wind_leaves", QUIET_OUT_DB, False) if OPEN_AIR.search(str(word)) else ("wind_leaves", QUIET_IN_DB, True)
+
+def _through_a_wall(x, sr): X = np.fft.rfft(x, 2 * len(x)); f = np.fft.rfftfreq(2 * len(x), 1 / sr); return np.fft.irfft(X / (1 + (f / QUIET_IN_HZ) ** 2))[:len(x)]
+
 def rooms(rows, sp, n, rng, clock=None, at=(), still=None):
-    """The places as one hears them, each from its first shot to the next place; a card between two shots keeps the room it stands in. Bird rooms lie BIRD_DB lower under a voice or a close picture and a stopped world's room falls to STILL_G for its run (see _room_factor)."""
+    """The places as one hears them, each from just before its first shot (ROOM_LEAD_S) to the next place, crossing over; a card between two shots keeps the room it stands in; a place without a recording of its own gets the nearest true one, or quiet air (_recorded); one that stays silent is named in SILENT_PLACES. Bird rooms lie BIRD_DB lower under a voice or a close picture and a stopped world's room falls to STILL_G for its run (see _room_factor)."""
     from whatifs import storysound as SS
     from whatifs.comicfilm import FPS
-    out = np.zeros(n); runs = _room_runs(rows, sp)
-    for a, b, w in runs:
-        i, j = int(a / FPS * SS._SR), min(n, int(b / FPS * SS._SR)); x = SS.room(w, j - i, rng) if j - i > 100 else None
-        if x is not None: k = min(len(x) // 2, int(0.03 * SS._SR)); x[:k] *= np.linspace(0, 1, k); x[-k:] *= np.linspace(1, 0, k); out[i:j] += x * ROOM_G
+    out = np.zeros(n); runs = _room_runs(rows, sp); SILENT_PLACES.clear(); sets = {}; ahead, over = ROOM_LEAD_S, ROOM_CROSS_S
+    for r in rows: sets.setdefault(_room(r), r.get("set"))
+    for k, (a, b, w) in enumerate(runs):
+        name, less, wall = _recorded(w, sets.get(w))
+        if not name: SILENT_PLACES.add(w); continue
+        i, j = int(max(0.0, a / FPS - (ahead if k else 0)) * SS._SR), min(n, int((b / FPS + (over - ahead if k < len(runs) - 1 else 0)) * SS._SR)); x = SS.room(name, j - i, rng) if j - i > 100 else None
+        if x is None: continue
+        x = np.array(x, np.float64); x = _through_a_wall(x, SS._SR) if wall else x; e = lambda first: min(len(x) // 2, int((0.03 if first else over) * SS._SR)); p, q = e(not k), e(k == len(runs) - 1)
+        x[:p] *= np.sin(np.linspace(0, np.pi / 2, p)); x[-q:] *= np.cos(np.linspace(0, np.pi / 2, q)); out[i:j] += x * ROOM_G * 10 ** (-less / 20)
     factor = _room_factor(rows, sp, n, clock, at, still)
     if factor is not None: out *= factor
     return out
