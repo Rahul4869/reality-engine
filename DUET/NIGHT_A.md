@@ -8,3 +8,5 @@ DUET/JOB_96.md
 - then DUET/JOB_98.md (added 1 Jan 02:05 IST; its own last hour stands in it and goes above the list's)
 - then DUET/JOB_103.md (added 1 Jan 02:15 IST; before 99; its own last hour stands in it and goes above the list's)
 - then DUET/JOB_99.md (added 1 Jan 02:05 IST; its own last hour stands in it and goes above the list's)
+- then DUET/JOB_105.md (added 1 Jan 05:25 IST; faults a second reader found in this list; its own last hour stands in it)
+- then DUET/JOB_106.md (added 1 Jan 05:25 IST; for whoever finishes first)
