@@ -176,6 +176,12 @@ def test_a_title_taken_by_the_day_of_upload_gives_way_to_a_free_second_one(monke
     _titles(monkeypatch, {FIRST: 3, SECOND: 5}); assert CF._free_title(row) == THIRD and CK.row("SFT")["more_titles"] == [SECOND]
 
 
+def test_a_second_part_keeps_its_title_on_the_day_of_upload(monkeypatch, setting):
+    """1 Jan 2027: it is part 1's title with "Part 2" behind it, and part 1 sends its viewer to it: another title breaks the pair."""
+    setting("SHELF_ON", "TRUE"); part2 = f"{FIRST}, Part 2"; CK.note("SFV", more_titles=[SECOND])
+    asked = _titles(monkeypatch, {part2: 9}); assert CF._free_title({"id": "SFV", "title": part2}) == part2 and asked == []
+
+
 def test_nothing_free_no_search_left_or_switched_off_keeps_the_title(monkeypatch, setting):
     setting("SHELF_ON", "TRUE"); row = {"id": "SFU", "title": FIRST}; CK.note("SFU", more_titles=[SECOND])
     _titles(monkeypatch, {FIRST: 9, SECOND: 9}); assert CF._free_title(row) == FIRST

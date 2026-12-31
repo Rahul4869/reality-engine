@@ -3590,9 +3590,9 @@ def _no_flow(p, script):
 
 def _free_title(row):
     """1 Jan 2027: on the day of its upload a film's title is searched once more in double quotes; comicidea.TAKEN films or more = the first of its two more titles that keeps the rules and is free. No search left, nothing free, no answer = its title stays."""
-    from whatifs import besidehit as BH, clickrules as CK, comicidea as CI, demand as DM
+    from whatifs import besidehit as BH, clickrules as CK, comicidea as CI, demand as DM, longlearn as LL
     fid, title = row["id"], row["title"]
-    if not BH.shelf_on(): return title
+    if not BH.shelf_on() or title.rstrip().endswith(LL.PART2_END): return title      # a second part carries the title of its first: another one breaks the pair
     try:
         found = lambda t: len(DM._views_for(f'"{t}"') or [])
         if found(title) < CI.TAKEN: return title
