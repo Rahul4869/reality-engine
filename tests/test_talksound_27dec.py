@@ -130,7 +130,7 @@ def test_the_talk_duck_attacks_in_80_ms_releases_in_250_ms_and_does_not_pump():
     assert 20 * np.log10(g2[int(3.05 * SYN)]) <= -2.0                        # still ducked: no pumping in the hole
 
 
-def test_in_the_mix_the_bed_lies_3_db_lower_under_talk_and_speech_stays_over_it(tmp_path, monkeypatch, setting):
+def test_in_the_mix_the_bed_lies_7_db_lower_under_talk_and_speech_stays_over_it(tmp_path, monkeypatch, setting):
     setting("SHORT_BED_UNDER_DB", "14")
     def music(mood, n, name):                                                                             # a smooth bed: resampling white noise would swing its level by itself
         t = np.arange(n) / SR; y = 0.6 * np.sin(2 * np.pi * 220 * t) + 0.4 * np.sin(2 * np.pi * 331 * t) + 0.25 * np.sin(2 * np.pi * 554 * t)
@@ -142,7 +142,7 @@ def test_in_the_mix_the_bed_lies_3_db_lower_under_talk_and_speech_stays_over_it(
     out = CF.sound({"id": "SCDUCK"}, {"rows": [], "plan": {"palette": "warm"}}, {"seconds": 8.0, "clock": CF.clock_of(units), "units": units}, wd)
     stems = AB.stem_paths(os.path.join(wd, "mix.wav")); bed = sf.read(stems["bed"], dtype="float64")[0]
     bed = bed.mean(1) if bed.ndim > 1 else bed; rate = sf.info(stems["bed"]).samplerate
-    assert _db(bed, 2.5, 4.5, rate) - _db(bed, 0.8, 1.8, rate) == pytest.approx(-3.0, abs=0.5)
+    assert _db(bed, 2.5, 4.5, rate) - _db(bed, 0.8, 1.8, rate) == pytest.approx(-7.0, abs=0.5)      # 1 Jan 2027 (order 8.3): 3 dB of ducking as before, and in a gap of 0.6 s and more the music comes 4 dB forward
     voice = sf.read(stems["voice"], dtype="float64")[0]; voice = voice.mean(1) if voice.ndim > 1 else voice
     for a in (2.0, 3.0, 4.0):                                               # every spoken second: speech at least 14 dB over the bed
         assert _db(voice, a, a + 1.0, rate) - _db(bed, a, a + 1.0, rate) >= 14.0, a
@@ -163,15 +163,15 @@ def _level_of(x):
 def test_each_line_is_brought_to_its_speakers_median_and_a_whisper_or_shout_keeps_its_place():
     parts = [_hum(db) for db in (-20, -26, -14, -20, -20)]; who = ["ANN"] * 5
     gains = SV.speaker_gains(parts, who, [""] * 5)
-    assert [round(_level_of(p) + g, 1) for p, g in zip(parts, gains)] == pytest.approx([-20.0, -21.5, -18.5, -20.0, -20.0], abs=0.15)      # only what lies further than 1.5 dB is brought back, to that: the play inside stays
-    parts = [_hum(db) for db in (-20, -21.2, -19.1)]; assert SV.speaker_gains(parts, ['ANN'] * 3, [''] * 3) == pytest.approx([0.0] * 3, abs=0.02)
-    parts = [_hum(db) for db in (-20, -23, -20)]; assert SV.speaker_gains(parts, ['ANN'] * 3, ['', 'softly', ''])[1] == pytest.approx(0.0, abs=0.02)      # a soft line may stay soft
+    assert [round(_level_of(p) + g, 1) for p, g in zip(parts, gains)] == pytest.approx([-20.0, -21.0, -19.0, -20.0, -20.0], abs=0.15)      # only what lies further than 1 dB is brought back, to that: the play inside stays
+    parts = [_hum(db) for db in (-20, -20.9, -19.2)]; assert SV.speaker_gains(parts, ['ANN'] * 3, [''] * 3) == pytest.approx([0.0] * 3, abs=0.02)
+    parts = [_hum(db) for db in (-20, -23, -20)]; assert SV.speaker_gains(parts, ['ANN'] * 3, ['', 'softly', ''])[1] == pytest.approx(2.0, abs=0.05)      # 1 Jan 2027 (order 8.5): calm lines lie 2 dB apart at most, a soft one too; only a shout leaves that
     parts = [_hum(db) for db in (-20, -32, -20)]; gains = SV.speaker_gains(parts, ["ANN"] * 3, ["", "whisper", ""])
-    assert -24.15 <= _level_of(parts[1]) + gains[1] <= -19.85               # a whisper: at most 4 dB under the median
+    assert -21.15 <= _level_of(parts[1]) + gains[1] <= -19.85               # a whisper: at most 1 dB under the median, as every calm line
     parts = [_hum(db) for db in (-20, -8, -20)]; gains = SV.speaker_gains(parts, ["ANN"] * 3, ["", "shout", ""])
     assert -20.15 <= _level_of(parts[1]) + gains[1] <= -16.85               # a shout: at most 3 dB over it
     parts = [_hum(-10), _hum(-16), _hum(-26)]; gains = SV.speaker_gains(parts, ["BOB", "BOB", "ANN"], [""] * 3)
-    assert _level_of(parts[0]) + gains[0] == pytest.approx(-11.5, abs=0.15) and _level_of(parts[1]) + gains[1] == pytest.approx(-14.5, abs=0.15)
+    assert _level_of(parts[0]) + gains[0] == pytest.approx(-12.0, abs=0.15) and _level_of(parts[1]) + gains[1] == pytest.approx(-14.0, abs=0.15)
 
 
 def test_the_joined_voice_holds_each_speaker_to_one_level(tmp_path, monkeypatch):

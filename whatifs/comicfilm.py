@@ -1299,7 +1299,7 @@ def speak(p, lines, wd, people=(), now=None, paper=None):
     alone, great = [], set()
     if BR.on():      # K43d: one loudness and one nearness for the narrator, and room after his great deeds
         try:
-            wave = BR.one_voice(wave, units, lines, rate or 48000); was = len(wave)
+            wave = BR.other_voices(BR.one_voice(wave, units, lines, rate or 48000), units, lines, rate or 48000); was = len(wave)
             wave, units, alone = BR.room_for_the_blow(wave, units, lines, rate or 48000); at += (len(wave) - was) / (rate or 48000)
             great = _orders_of({"lines": lines, "paper": told}, clock_of(units)); wave = BR.great_words(wave, units, great, rate or 48000)
         except Exception as e: log(f"comic film {p['id']}: its narrator's voice stays as it was joined ({type(e).__name__}: {scrub(e)[:80]})", "WARN", p["id"])
@@ -1492,14 +1492,30 @@ def _voice_band(x, rate, size=1 << 16):
     return out[half:half + len(x)]
 
 
-def _duck_bed(path, voice_path):
-    """The bed at path ducked under the talk in voice_path, in place (the mix then sets its steady level as before)."""
+GAP_UP_DB, GAP_LEAST_S, GAP_IN_S, GAP_OUT_S, GAP_BLOW_S = 4.0, 0.6, 0.35, 0.2, 1.3      # 1 Jan 2027: where nobody speaks for so long the music comes forward by so much more (7 dB over its place under the words), in and out in so long; never so shortly before a blow
+def _gap_gain(clock, blows, n, rate):
+    """The bed's gain that lets the music be heard where the story breathes: only in gaps of GAP_LEAST_S and more, before the first word and after the last; 1 under every word and in the silence before a blow."""
+    import numpy as np
+    said = sorted((float(w["t0"]), float(w["t1"])) for w in (clock or {}).get("words") or [] if str(w.get("w") or "").strip()); end = n / rate; t = (np.arange(int(end * 100) + 1) + .5) / 100; g = np.zeros(len(t))
+    if not said: return np.ones(n)
+    gaps, last = [], 0.0
+    for a, b in said: gaps.append((last, a)); last = max(last, b)
+    for a, b in gaps + [(last, end)]:
+        if b - a < GAP_LEAST_S: continue
+        i, j = int(a * 100), int(b * 100) + 1; x = t[i:j]; g[i:j] = np.minimum(1.0 if a <= 0 else np.clip((x - a) / GAP_IN_S, 0, 1), 1.0 if b >= end else np.clip((b - x) / GAP_OUT_S, 0, 1))
+    for h in (float(b["t"]) for b in blows or () if b.get("great") or b.get("deep") or b.get("alone")): g *= np.interp(t, [h - GAP_BLOW_S - .3, h - GAP_BLOW_S, h, h + .4], [1.0, 0.0, 0.0, 1.0])
+    for _i, a, b in (clock or {}).get("alone") or []: g *= np.interp(t, [float(a) - .1, float(a), float(b), float(b) + .3], [1.0, 0.0, 0.0, 1.0])
+    return np.interp(np.arange(n) / rate, t, 10 ** (GAP_UP_DB * g / 20))
+
+def _duck_bed(path, voice_path, clock=None, blows=()):
+    """The bed at path ducked under the talk in voice_path, in place (the mix then sets its steady level as before); clock = its words: where nobody speaks for a while the music comes forward (_gap_gain)."""
     import numpy as np, soundfile as sf
     bed, rb = sf.read(path, dtype="float64"); voice, rv = sf.read(voice_path, dtype="float64")
     n = int(round(len(bed) * rv / rb)) if rb else len(bed); g = _talk_gain(voice, rv, n)
     if rb != rv: g = np.interp(np.arange(len(bed)) / rb, np.arange(len(g)) / rv, g, left=float(g[0]) if len(g) else 1.0, right=float(g[-1]) if len(g) else 1.0)
     g = g[:len(bed)]; rest = g ** BODY_SHARE; x = bed if bed.ndim > 1 else bed[:, None]
     for c in range(x.shape[1]): band = _voice_band(x[:, c], rb); x[:, c] = x[:, c] * rest + band * (g - rest)
+    if clock: x *= _gap_gain(clock, blows, len(x), rb)[:, None]
     sf.write(path, bed.astype(np.float32), rb)
 
 
@@ -1610,7 +1626,8 @@ def bed(script, clock, total, fid, path, rate):
         try:
             room_wave = SO.rooms(script["rows"], sp, n, SS._rng(fid, "stage"), clock, (), None) if sp else np.zeros(n)
         except Exception as e:
-            log(f"comic film {fid}: its rooms were not laid ({scrub(e)[:100]})", "WARN", fid); room_wave = np.zeros(n); SOUNDS_LACKED.setdefault(fid, set()).add("the places' own sound")
+            log(f"comic film {fid}: its rooms were not laid ({scrub(e)[:100]})", "WARN", fid); room_wave = np.zeros(n); SO.SILENT_PLACES.clear(); SOUNDS_LACKED.setdefault(fid, set()).add("the places' own sound")
+        if SO.SILENT_PLACES: SOUNDS_LACKED.setdefault(fid, set()).update(f"the place: {w[:40]}" for w in SO.SILENT_PLACES); SO.SILENT_PLACES.clear()
         holds = PF2.breaths(script, {"clock": clock, "seconds": total})      # where the picture holds, taken before the paper is mended below
         heard = EYE.effects(script, [{"t": float(t), "name": name, "gain": 1.0} for t, name in PF2.hits(script, {"clock": clock, "seconds": total})])      # the stranger's sound mends
         if SC.on(script, total) and not SO.moments(script) and (m := SO.told_moment(script, clock, heard)): script = dict(script, moments=[m])
@@ -1723,7 +1740,7 @@ def sound(p, script, v, wd, under=0.0, reader=None):
     extra, chk, laid, out = {**{k: -SO.GREAT_WORD_UP_DB for k in orders}, **(EYE.ducks(script, v) or {})} or 0.0, None, [], at("film.mp4"); SOUNDS_LACKED.pop(p["id"], None); more, before = {}, None
     for _try in range(2):
         SO.LAST["alone"] = []
-        laid = bed(script, v["clock"], v["seconds"], p["id"], at("bed.wav"), rate); _duck_bed(at("bed.wav"), at("voice.wav"))
+        laid = bed(script, v["clock"], v["seconds"], p["id"], at("bed.wav"), rate); _duck_bed(at("bed.wav"), at("voice.wav"), v["clock"], SO.LAST.get("blows") or ())
         if orders: SO.word_rooms(at("voice.wav"), v["units"], orders)
         for b in SO.LAST.get("blows") or (): b.update({"more": more[b["t"]]} if more.get(b["t"]) else {})
         AB.mix(at("bed.wav"), at("voice.wav"), at("mix.wav"), under_db=S("SHORT_BED_UNDER_DB", float) + under, spans=v["units"], extra_db=extra,

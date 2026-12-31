@@ -315,6 +315,39 @@ def one_voice(wave, units, lines, sr):
         i, j = span(q); z = out[i:j]; over = np.abs(z) > 0.9; z[over] = np.sign(z[over]) * (0.9 + 0.09 * np.tanh((np.abs(z[over]) - 0.9) / 0.09))
     return out.astype(np.asarray(wave).dtype)
 
+EVEN_DB, EVEN_MOST_DB, THIN_DB, LIFT_MOST_DB, WHOLE_DB = 1.0, 4.0, 6.0, 5.0, 1.0      # 1 Jan 2027: another speaker's calm lines lie so near the narrator's; a voice may lie so far under his over 350 Hz; its middle is lifted by so much at most, its whole level stays within so much
+def _over_350(x, sr): f = np.fft.rfftfreq(len(x), 1 / sr); p = np.abs(np.fft.rfft(x)) ** 2; return 10 * float(np.log10(p[f >= 350].sum() / max(1, len(x)) ** 2 * 2 + 1e-20))
+def other_voices(wave, units, lines, sr):
+    """Every voice beside the narrator's as clear as his, on a phone too: each speaker by one gain, so that his calm lines are heard as loud as the narrator's (measured from 200 to 4,000 Hz); then a line which is thin over
+    350 Hz beside the narrator's nearest one gets its middle (1 to 3 kHz) lifted until the gap is THIN_DB. No effect, no second voice, no word moved."""
+    from whatifs import storyvoice as SV
+    out = np.array(wave, np.float64); said = [(u, _said(u)) for u in units if _said(u)]; mine = [(u, q) for u, q in said if _narrator(u.get("who"))]; rest = [(u, q) for u, q in said if not _narrator(u.get("who"))]
+    if not mine or not rest: return wave
+    def tone(u): i = u.get("line"); return str((lines[i] or {}).get("tone") or "").lower() if isinstance(i, int) and 0 <= i < len(lines) else ""
+    def edges(q): return max(0, int((q[0]["s"] - .02) * sr)), min(len(out), int((q[-1]["e"] + .04) * sr))
+    def put(q, make):
+        i, j = edges(q); z = out[i:j]; k = min(int(.01 * sr), (j - i) // 2); t = np.ones(j - i)
+        if k: t[:k] = np.linspace(0, 1, k); t[-k:] = t[:k][::-1]
+        out[i:j] = z * (1 - t) + make(z) * t
+    db = lambda q: SV._speaking_db(_words_of(out, sr, q)); loud = lambda u, q: any(w in tone(u) for w in SV.LOUD_TONES) or str(q[-1]["w"]).rstrip("\"'").endswith("!")
+    his = [d for u, q in mine if not loud(u, q) and (d := db(q)) is not None] or [d for _u, q in mine if (d := db(q)) is not None]
+    if not his: return wave
+    level = float(np.median(his))
+    for sp in dict.fromkeys(str(u.get("who")) for u, _q in rest):
+        L = [(u, q) for u, q in rest if str(u.get("who")) == sp]; calm = [d for u, q in L if not loud(u, q) and (d := db(q)) is not None]
+        if not calm: continue
+        d = level - float(np.median(calm)); g = float(np.clip(np.sign(d) * max(0.0, abs(d) - EVEN_DB), -EVEN_MOST_DB, EVEN_MOST_DB))
+        if g:
+            for _u, q in L: put(q, lambda z: z * 10 ** (g / 20))
+    for u, q in rest:
+        near = min(mine, key=lambda x: min(abs(x[1][0]["s"] - q[-1]["e"]), abs(q[0]["s"] - x[1][-1]["e"])))[1]; want = _over_350(_words_of(out, sr, near), sr) - THIN_DB; x = _words_of(out, sr, q)
+        if _over_350(x, sr) >= want - .05: continue
+        def lifted(z, g):
+            pad = min(len(z) - 1, 2048); y = np.pad(z, pad, mode="reflect"); f = np.maximum(np.fft.rfftfreq(2 * len(y), 1 / sr), 20.0); b = np.interp(np.log(f), np.log([500, 1000, 3000, 5000]), [0, 1, 1, 0]); return np.fft.irfft(np.fft.rfft(y, 2 * len(y)) * 10 ** (g * b / 20))[pad:pad + len(z)]
+        g = next((g for g in np.arange(.5, LIFT_MOST_DB + .01, .5) if _over_350(lifted(x, g), sr) >= want), LIFT_MOST_DB); up = _db(lifted(x, g)) - _db(x); put(q, lambda z: lifted(z, g) * 10 ** (min(0.0, WHOLE_DB - up) / 20))
+    peak = np.abs(out).max(); return (out * min(1.0, .99 / max(peak, 1e-9))).astype(np.asarray(wave).dtype)
+
+
 PAUSED_S = 0.06      # a shorter gap between two sentences is no pause: the words run on, and nothing is laid there
 def _stillest(wave, sr, a, b):
     """The second of the quietest 20 ms between a and b."""
