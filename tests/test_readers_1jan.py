@@ -101,3 +101,49 @@ def test_a_row_of_words_whose_old_words_are_lost_is_still_not_laid_again():
                                       ('"Go home."', '"The note counts one more."'), ('"Go home,', '"The note counts one more.'), ("Go home.", "The note counts one more.")])
 def test_a_line_that_held_a_quotation_inside_leaves_no_lone_mark(old, want):
     assert PMD._quotes("The note counts one more.", old) == want
+
+
+# ------------------------------------------------------------------ alone-1, alone-2: what may block the next Part 2
+def idea(iid, **d): SPL._row(LL.IDEA, iid, NOW, json=json.dumps(d))
+
+
+@pytest.mark.parametrize("laid,free", [(120 * D, True), (None, False)])
+def test_a_part_2_laid_aside_for_good_does_not_block_every_later_one(laid, free):
+    idea("CIP1", title="x, Part 2", goes_on="SF1", state="waiting", kept="SCX", ordered=core.iso(NOW - 150 * D), **({"laid": core.iso(NOW - laid)} if laid else {}))
+    SPL._row("comicfilm", "SCX", NOW - 120 * D, short_id="none: laid aside: x", json=json.dumps({"id": "SCX", "idea": "", "brake_again": 2, "plan": {"goes_on": "SF1"}}))
+    assert LL.part2_free({}, [], NOW) is free
+
+
+def test_a_part_2_laid_aside_a_short_while_ago_still_blocks():
+    idea("CIP1", title="x, Part 2", goes_on="SF1", state="waiting", kept="SCX", ordered=core.iso(NOW - 30 * D), laid=core.iso(NOW - 20 * D))
+    assert LL.part2_free({}, [], NOW) is False
+
+
+@pytest.mark.parametrize("ordered,free", [(170 * D, True), (91 * D, True), (90 * D, False), (60 * D, False)])
+def test_one_weak_part_2_does_not_end_all_part_2s(ordered, free):
+    idea("CIP1", title="x, Part 2", goes_on="SF1", state="taken", ordered=core.iso(NOW - ordered))
+    SPL._row("comicfilm", "SFB", NOW - ordered, short_id="made: x", json=json.dumps({"id": "SFB", "idea": "CIP1", "plan": {"goes_on": "SF1"}}))
+    best = {"SFB": (3000, "ytB"), "A": (5000, "ytA"), "C": (500000, "ytC")}
+    assert LL.part2_free(best, ["C", "SFB", "A"], NOW) is free
+
+
+# ------------------------------------------------------------------ alone-3: one sister waits at a time
+def sisters_of(marks):
+    return {r["id"]: json.loads(r["json"]) for r in core.store().rows("Stories") if r["kind"] == LL.IDEA and json.loads(r["json"]).get("sister") and r["id"] not in marks}
+
+
+def test_a_grown_channel_orders_one_sister_and_no_next_while_it_waits(monkeypatch, sent, setting):
+    setting("FOLLOW_DAY_VIEWS", "2000"); monkeypatch.setattr(LL, "_day_views", lambda *a: (2020.0, 2000.0))
+    ids = [f"SF{k:02d}" for k in range(12)]; out = {k: core.iso(NOW - (5 + 5 * n) * D) for n, k in enumerate(ids)}
+    for k in ids: core.store().append("Specials", [{"ts": out[k], "id": k, "kind": "setfilm", "format": "comic", "status": "POSTED", "yt_id": "yt_" + k, "title": f"What If Film {k}", "premise": "to stop the wind"}])
+    best = {k: (2020, "yt_" + k) for k in ids}; tick = lambda: LL.sisters(best, ids, out, {}, NOW)
+    assert tick() == ["SF00"] and tick() == [] and len(sisters_of(())) == 1 and len(sent) == 1
+    (iid, d), = sisters_of(()).items(); idea(iid, **dict(d, state="waiting", kept="SCX", laid=core.iso(NOW)))      # its film was laid aside: it blocks nothing
+    assert tick() == ["SF01"] and len(sisters_of(())) == 2
+
+
+def test_no_third_sister_in_a_row_even_while_none_waits(monkeypatch, sent, setting):
+    monkeypatch.setattr(LL, "_twice_the_last", lambda *a: True)
+    for k, plan in (("SF0", {}), ("SF1", {"hit": "SF0", "sister": True}), ("SF2", {"hit": "SF1", "sister": True})): SPL._row("comicfilm", k, NOW, short_id="made: x", json=json.dumps({"id": k, "plan": plan}))
+    core.store().append("Specials", [{"ts": core.iso(NOW - 5 * D), "id": "SF2", "kind": "setfilm", "format": "comic", "status": "POSTED", "yt_id": "yt_SF2", "title": "What If Film"}])
+    assert LL.sisters({"SF2": (10, "yt_SF2")}, ["SF2"], {"SF2": core.iso(NOW - 5 * D)}, {}, NOW) == []
