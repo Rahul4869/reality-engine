@@ -767,8 +767,10 @@ def film_short_inr():
 
 def _begun_comic_had():
     """What is spent or out for the long film in the making: it is one of the films counted at its whole price."""
-    CF = road("comicfilm") if S("COMIC_ON", bool) else None; p = CF.current() if CF else None
-    return CF._had(p["id"]) if p else 0.0
+    CF = road("comicfilm") if S("COMIC_ON", bool) else None
+    if not CF: return 0.0
+    p = CF.current(); fid = p["id"] if p else (CF._owed() or (None, {}))[1].get("kept")      # a film that stopped for money is finished first: what it holds counts too
+    return CF._had(fid) if fid else 0.0
 
 def month_line(now=None):
     """The weekly card's one line: the long films made and still to come this month, and what the month has left; "" while long films are not made."""

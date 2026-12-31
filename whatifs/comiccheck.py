@@ -776,28 +776,47 @@ def _closer(path, t, still, out):
     cut = ["-ss", f"{max(0.0, t):.3f}", "-i", str(path), "-frames:v", "1", "-vf", "scale=960:540"] if still else ["-ss", f"{max(0.0, t - 2.0):.3f}", "-t", "4", "-i", str(path), "-vf", "scale=1280:720", "-c:v", "libx264", "-preset", "veryfast", "-crf", "28", "-c:a", "aac", "-b:a", "96k"]
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", *cut, out], check=True, timeout=300); return out
 
-def sure(path, found, fid, seconds, again=None):
-    """The faults of the looks that a second, closer look sees too. Unreadable = asked once more; then, and without money for it, the maker's word stands: the fault holds nothing."""
+GRAVE = re.compile(      # what is kept although no second look ran: a broken or missing body part, a second head, a wrong person, a thing that vanishes, unreadable or foreign writing, a child in danger, nudity
+    r"\b(?:arm|leg|hand|foot|feet|finger|head|face|eye|mouth|neck|body|limb|torso|knee|elbow|shoulder|ear|nose)(?:s|es)?\b[^.;]*\b(?:broken|breaks?|missing|gone|empty|blank|bent|wrong way|backwards?|detached|severed|twisted|deformed|cut off)\b"
+    r"|\b(?:broken|missing|no|without|extra|third|severed|detached|deformed|twisted)\s+(?:an?\s+)?(?:\w+\s+)?(?:arm|leg|hand|foot|feet|finger|head|face|eye|mouth|neck|limb)s?\b"
+    r"|\b(?:two|second)\s+heads?\b|\b(?:wrong|different|another)\s+(?:person|man|woman|child|boy|girl|face|character|figure)\b"
+    r"|\b(?:vanish|disappear)\w*"
+    r"|\b(?:unreadable|illegible|garbled|gibberish|foreign|nonsense)\b|\b(?:word|words|writing|letters?|text|sign|caption)\b[^.;]*\b(?:cannot|can't|not)\s+(?:be\s+)?read"
+    r"|\b(?:child|children|baby|kid|boy|girl|toddler|infant)\b.*\b(?:danger|hurt|harm|blood|bleed|weapon|knife|gun|drown|fire|burn|strangl|chok|beaten|hit|attack)\w*"
+    r"|\b(?:danger|hurt|harm|blood|weapon|knife|gun|drown|strangl|chok|attack)\w*\b.*\b(?:child|children|baby|kid|boy|girl|toddler|infant)\b"
+    r"|\bnud(?:e|ity)\b|\bnaked\b|\bunclothed\b|\bundressed\b|\btopless\b|\bgenital\w*|\bbare\s+(?:breasts?|chest|buttocks?|bottom)\b", re.I)
+
+def _second_look(path, t, still, what, fid, d, k, again):
+    """One closer look at one fault by one reader (still = the picture reader, else the film's watcher): True seen, False not seen, None = no look ran."""
     from whatifs import governor as G
-    kept, rest = [], []
+    try:
+        need = stills_inr(first=True) if still else watch_inr(4)
+        if not (float(G.production_room_inr()) >= need and (SURE_ROOM is None or SURE_ROOM(need))): return None
+        shot = _closer(path, t, still, os.path.join(d, f"{k}.jpg" if still else f"{k}.mp4")); q = (SURE_Q if still else SURE_WATCH_Q).format(t=f"{t:.0f}", what=what)
+        road = again or (_see if still else (lambda s, prompt, ep: _watch(s, prompt, 4, ep)))
+        for _try in range(2):
+            a = road(shot, q, fid)
+            if isinstance(a, dict) and isinstance(a.get("broken"), list): return bool(a["broken"])
+    except Exception as e: log(f"comic check: {fid}: a second look was not made ({scrub(str(e))[:100]})", "WARN", fid)
+    return None
+
+def sure(path, found, fid, seconds, again=None):
+    """The faults of the looks that a second, closer look sees too. Unreadable = asked once more; where no look ran, the other reader is asked once; did none run, a GRAVE fault is kept and
+    every lesser one is only noted. After SURE_MOST faults the rest go along where one was seen again, else they are looked at too."""
+    kept, rest, looked, seen = [], [], 0, False
     with tempfile.TemporaryDirectory(prefix="comic_sure_") as d:
         for k, (text, mend) in enumerate(found):
             m = re.match(r"at (\d+) s: (?:still (\d+): )?(.*?) \(a look\)$", text)
             if not m: kept.append((text, mend)); continue
-            if k >= SURE_MOST: rest.append((text, mend)); continue
-            still = bool(m[2]); t = still_s(int(m[2]), seconds) if still else float(m[1]); there = None
-            try:
-                need = stills_inr(first=True) if still else watch_inr(4)
-                if float(G.production_room_inr()) >= need and (SURE_ROOM is None or SURE_ROOM(need)):
-                    shot = _closer(path, t, still, os.path.join(d, f"{k}.jpg" if still else f"{k}.mp4")); q = (SURE_Q if still else SURE_WATCH_Q).format(t=f"{t:.0f}", what=m[3])
-                    road = again or (_see if still else (lambda s, prompt, ep: _watch(s, prompt, 4, ep)))
-                    for _try in range(2):
-                        a = road(shot, q, fid)
-                        if isinstance(a, dict) and isinstance(a.get("broken"), list): there = bool(a["broken"]); break
-            except Exception as e: log(f"comic check: {fid}: a second look was not made ({scrub(str(e))[:100]})", "WARN", fid)
-            if there: kept.append((text, mend))
-            else: log(f"comic check: {fid}: a second look at second {t:.0f} did not see it: {scrub(m[3])[:80]}: it holds nothing", "INFO", fid, public=f"comic check: {fid}: a fault was not seen a second time: it holds nothing")
-    return kept + (rest if kept else [])
+            if looked >= SURE_MOST and seen: rest.append((text, mend)); continue
+            looked += 1; still = bool(m[2]); t = still_s(int(m[2]), seconds) if still else float(m[1])
+            there = _second_look(path, t, still, m[3], fid, d, k, again)
+            if there is None: there = _second_look(path, t, not still, m[3], fid, d, k, again)      # the other reader, once
+            if there or there is None and GRAVE.search(m[3]): kept.append((text, mend)); seen = seen or bool(there)
+            else:
+                how = "did not see it" if there is False else "could not be asked"
+                log(f"comic check: {fid}: a second look at second {t:.0f} {how}: {scrub(m[3])[:80]}: it holds nothing", "INFO", fid, public=f"comic check: {fid}: a fault was not seen a second time: it holds nothing")
+    return kept + rest
 
 def _checked(path, found, fid, seconds, again, second):
     """The faults of one round of looks that may hold the film, and those that only advise: each look's answer is counted (badrule), a look that says broken too often advises, the rest is seen twice."""
