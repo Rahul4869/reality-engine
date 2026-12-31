@@ -818,6 +818,7 @@ def order(p, script, wd, take=None, ask=None, room=None, up=False, had=None, fil
     jobs, keep, line = [], {}, {}; rich = 0      # so many great moments the film's own purse carries: they need no free credit
     flowing = any(FP.flows(x) for _i, _j, x in views(painted["plans"])); first_lot = flowing and not up and not instead and not (had or {}).get("lot"); room_ = max(0.0, room - CM.takes_s([], False) * CM.RATE * 1.15) if first_lot and len(want) > FIRST_LOT else room      # the first lot is a start of its own
     if (had or {}).get("lot"): out["lot"] = True
+    if instead and (had or {}).get("wrong") and not p.get("wrong_moved"): out["wrong"] = dict(had["wrong"])      # the note of this ask is the film's last one: without them the next visit takes them for new
     before = int((had or {}).get("great") or 0); out.update({"great": before} if before else {}); payer, fits = ({"id": film[0]}, film[2]) if film else (p, None)
     if flowing and not up:
         from whatifs import comicfilm as CF, eyemend as EYE
@@ -1430,6 +1431,7 @@ def _enough(p, painted, known, lines=(), more=None):
     from whatifs import comicfilm as CF, shorts2 as SH
     from whatifs.core import iso, now_utc
     import datetime as dt
+    if p.get("wrong_moved"): known.pop("wrong", None)      # an old note of the archive: they are moved by now
     s = share(painted["plans"], known); must = standing(painted, known, lines); real = bool(known.pop("judged", 0))
     if p.get("still") or (s >= 1.0 and not must): known["cut"] = True; p.pop("alive_held", None); return
     if shut := _shut(p, known):      # JOB K22: only he or the 1st opens the machine; affordable() begins no other film meanwhile
@@ -1449,6 +1451,8 @@ def _enough(p, painted, known, lines=(), more=None):
         known.update(got); s = share(painted["plans"], known)
     known["cut"] = True; left = untold(painted, known)
     if s >= MOVING_LEAST and not left: p.pop("alive_held", None); CF._keep(p); log(f"comic film {p['id']}: {s:.0%} of its views have a clip; the rest is told by the moving view beside it", "INFO", p["id"]); return
+    if known.get("wrong") and not p.get("wrong_moved"):      # nobody paints them anew once the movement has begun, and no neighbour tells them: they are moved after all, by what is really seen in them. Before any hold and before the lock
+        p["wrong_moved"] = True; known.pop("cut"); n = len(known.pop("wrong")); p.pop("alive_held", None); log(f"comic film {p['id']}: {n} paintings with other people than their scenes are moved as what is seen in them: no neighbour can tell them", "WARN", p["id"]); again()
     if asks < DAYS_MOST:      # not enough was asked to lock it
         known.pop("cut")
         if more and _left(painted, known, "o"): p.pop("alive_held", None); again()

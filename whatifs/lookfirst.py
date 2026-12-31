@@ -232,7 +232,7 @@ def told_wrong(bad):
 
 def first(p, jobs, keep, own, painted, wd, fits, owed, ask, kind, up=False, instead=False, was=()):
     """Before anything of an order is bought or moved (paintalive.order): (the jobs that go on, {a view's name: why its painting is not its scene's}). A job whose painting was read has what was seen under
-    "seen" and its order written from that; every other one keeps its own. instead = nearer pictures of standing views: they are cut from the painting, so nobody is missed in them. was = the names of the views called wrong at an earlier visit."""
+    "seen" and its order written from that; every other one keeps its own. instead = nearer pictures of standing views: they are cut from the painting, so nobody is missed in them. A Short's own paintings (up), and a long film's that no neighbour can tell (p["wrong_moved"]), are moved by what is seen in them: nobody paints them anew. was = the names of the views called wrong at an earlier visit."""
     from whatifs import comicfilm as CF, packaging as PKG, paintalive as PA, tellkind as TK
     rows = [{"key": j["key"], "pic": j["first"], "shot": painted["shots"][i], "skip": float((x.get("trim") or {}).get("skip") or 0), "secs": float(x.get("secs") or 0)}
             for j in jobs if j.get("flow") and j["key"] not in own for i, _j, x in [keep[j["key"]][3]]]
@@ -241,7 +241,7 @@ def first(p, jobs, keep, own, painted, wd, fits, owed, ask, kind, up=False, inst
     folk = (painted.get("flow") or {}).get("people") if isinstance(painted.get("flow"), dict) else None
     people = list({x["name"]: x for x in [*(folk or []), *(x for r in rows for x in r["shot"]["flow"].get("who") or [])]}.values())
     seen = look(p, rows, people, wd, lambda inr: stop(owed + inr), ask, TK.MOVES[kind][1] if kind in TK.MOVES else "with full weight", up)
-    bad = {} if instead else judged(p, rows, seen, {k for k in seen if keep[k][1] in was}); by = {r["key"]: r["shot"] for r in rows}
+    bad = {} if instead or up or p.get("wrong_moved") else judged(p, rows, seen, {k for k in seen if keep[k][1] in was}); by = {r["key"]: r["shot"] for r in rows}
     for j in jobs:
         if j["key"] in seen and not PKG.ad_risk(t := words(seen[j["key"]], by[j["key"]])): j["seen"], j["words"] = seen[j["key"]], t
     if seen: log(f"{len(seen)} of {len(rows)} paintings of {p['id']} were looked at before they move: {len(bad)} are not their scene's", "INFO", p["id"])
