@@ -16,7 +16,7 @@ FINE_REF_PX, FINE_LEAVES_USD = 1024, 4.0      # a reference at most so long; so 
 FIGURE_KINDS = ("figure", "faces", "move", "back")   # the kinds whose fields carry a figure to measure (body, stand, points, same being)
 LAYOUTS = {"row": (4, 1), "grid": (2, 2), "six": (3, 2)}   # (columns, rows) of a sheet's fields, by its "layout"
 REF_SENTENCE = "exactly this character, same face, armour or clothes, colours and proportions"
-STYLE_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "story", "style")      # our own two pictures: how a being and how a place is drawn
+STYLE_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "story", "style")      # our own picture: how people and places are drawn
 STYLE_SENTENCE = ("The FIRST attached picture is the drawing style and nothing else: the same ink line, the same painted shading, the same hot and cold rim light, the same force in body, hair and cloth, the same open faces, the same strong colours. "
                   "Take over only how it is drawn: not its people, not their clothes, not its things, not its poses.")
 FLOW_SENTENCE = "The first attached picture shows only how we draw; nobody and nothing in it is in this film."      # K30 L: with flow.jpg, on every flowing sheet and its thumbnail
@@ -41,11 +41,11 @@ def _is_moment(sheet):
 
 
 def style_picture(sheet):
-    """Our own style picture for this sheet (flow.jpg for a flowing sheet, else people.jpg, or place.jpg for a place), or None while it is not there or its cell is off."""
+    """Our own style picture for this sheet (flow.jpg, the one look, for every sheet), or None while it is not there or its cell is off."""
     try:
         if not S("PAINT_STYLE_PICTURE_ON", bool): return None
     except Exception: return None
-    p = os.path.join(STYLE_DIR, "flow.jpg" if isinstance(sheet, dict) and sheet.get("flow") else "place.jpg" if (str((sheet or {}).get("kind") or "") == "place" and not _is_moment(sheet)) else "people.jpg")
+    p = os.path.join(STYLE_DIR, "flow.jpg")
     return p if os.path.exists(p) else None
 
 
@@ -352,7 +352,7 @@ def _mended(kind, sheet, text, refs, folder):
     from whatifs import samplekinds as SAMPLE
     refs = [r for r in refs if r][:SAMPLE.KINDS[kind]["max_refs"]]
     if kind == FINE_KIND and not refs:      # it works from a picture: our own goes, whatever the style cell says
-        how = os.path.join(STYLE_DIR, "flow.jpg" if sheet.get("flow") else "place.jpg" if sheet.get("kind") == "place" and not _is_moment(sheet) else "people.jpg")
+        how = os.path.join(STYLE_DIR, "flow.jpg")
         if os.path.exists(how): refs = [how]; text = text if FLOW_SENTENCE in text else f"{FLOW_SENTENCE}\n{text}"
     if not text.isascii(): text = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode()
     if kind == FINE_KIND: refs = [_small(r, folder, SHEET_REF_PX) for r in refs]      # K30 M2: billed by their size

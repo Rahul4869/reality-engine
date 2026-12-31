@@ -42,9 +42,9 @@ def test_the_kind_the_teller_named_reaches_the_plot_writer(tmp_path, setting):
 
 
 @pytest.mark.parametrize("kind", ["", "POWER", "WISH"])
-def test_a_power_film_and_a_film_without_a_kind_are_ordered_as_before(tmp_path, setting, kind):
+def test_a_power_film_and_a_film_without_a_kind_keep_the_power_plots_order(tmp_path, setting, kind):
     cells(setting); s = ordered(tmp_path, kind)
-    assert "6 to 12 uses" in s and "the ONE rule of the power" in s and "FOR THIS KIND" not in s and "crowd or a city" in s and CW.plot_law().strip() in s
+    assert "6 to 12 uses" in s and "the ONE rule of the power" in s and ("FOR THIS KIND" in s) is bool(kind) and "crowd or a city" in s and CW.plot_law().strip() in s
 
 
 @pytest.mark.parametrize("kind", ["LOVE", "POWER"])

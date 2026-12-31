@@ -227,11 +227,11 @@ def tell(idea, spine, purse, ask, book, more=""):
     """The story as prose, final. "" = no telling could be read: the paper is written as before. Each call is kept in the Book."""
     from whatifs import comicfilm as CF
     head = _file(DIRECTION)
-    kind, guide = {}, "" if spine else TK.guide()      # the kind is named by the one call that tells the story; the guide goes only to a story told from its bare idea
+    film = spine if TK.of(spine) else idea; kind, guide = {}, TK.told_lines(film) if spine else TK.guide(film)      # a film whose kind is known reads its own lines; else the call that tells the story names it, out of all of them
     power = CW.power_law().strip() if not spine and CW.power_on() and (CW.is_power(idea) or str(idea.get("form") or "") == "power") else ""
     order = TELL % (shortest_words(), too_long_words())
-    if guide: order = order.replace('{"telling"', "{" + TK.asked() + '"telling"')
-    system = "\n\n".join(x for x in (head, law(), guide, TK.hook(spine if TK.of(spine) else idea), "" if spine else CW.plot_law().strip(), power, order) if x)
+    if guide and not TK.of(film): order = order.replace('{"telling"', "{" + TK.asked() + '"telling"')
+    system = "\n\n".join(x for x in (head, law(), guide, TK.hook(film), "" if spine else CW.plot_law(bool(TK.own_plot(film))).strip(), power, order) if x)
     brief = "\n\n".join(x for x in (_brief(idea, spine), more, _before(getattr(purse, "ep", "")) if spine and not _happens(spine) else "") if x)      # where a plot's deeds stand, no other place is asked for
     get = lambda key: book.get(key, purse, lambda: _ask(purse, ask, "telling", system, brief, lambda d: _read_tell(d, kind)))
     text = get("telling")
@@ -239,7 +239,7 @@ def tell(idea, spine, purse, ask, book, more=""):
         try: text = get("telling_again")
         except CW.Held as e: log(f"comic writing: no second go at the telling ({scrub(e)[:80]})", "WARN", purse.ep)      # an extra: it stops no film
     if not text: return ""
-    if guide: idea = dict(idea, tell_kind=book.get("told_kind", purse, lambda: kind.get("kind") or TK.of(idea) or ("POWER" if power else "")))
+    if guide: idea = dict(idea, tell_kind=book.get("told_kind", purse, lambda: kind.get("kind") or TK.of(film) or ("POWER" if power else "")))
     if TK.of(idea): purse.film = {"tell_kind": TK.of(idea)}
     who = TK.one(idea, be=True); reader = CW._prompt(who, READER.replace('"know": "what', '"kids": "the ONE place that somebody of 25 would think is made for children, copied exactly; empty when there is none", "know": "what', 1).replace("Answer ONLY", ASK_STRETCHES + "Answer ONLY", 1).replace('of your own will}', 'of your own will, "stretches": [{"n": 1, "got": "at most six words", "want": "at most six words", "new": true or false}, one for each number]}', 1) if who else READER); heard = _marked if who else str
     if (n := len(text.split())) < shortest_words() and (book.has("telling_long") or not book.has("told_act1")):      # words already divided stay; the telling they were divided FROM is taken again too, else act 2 came out of another story (30 Dec 2026)
