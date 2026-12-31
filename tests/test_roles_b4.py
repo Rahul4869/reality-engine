@@ -9,6 +9,7 @@ NOW = dt.datetime(2026, 11, 16, 4, 0, tzinfo=dt.timezone.utc)
 def plant(*rows): core.store().append("Scoreboard", [dict({"src": "test"}, **r) for r in rows])
 def on():
     core.set_setting("STRATEGY_ON", "TRUE"); core.set_setting("YPP_FIRST_BARS", core.DEFAULTS["YPP_FIRST_BARS"][0])
+    core.set_setting("SMALL_STEP_FROM", "")      # job 95 (1): these days lie before the small step's day; empty = its card at once, as these tests were written
 def cards(): return [r for r in core.store().rows("Owner_Actions") if r.get("kind") == "ypp_tier"]
 
 def test_the_first_tier_ships_in_its_own_cell_beside_the_full_gate_and_its_rise():
@@ -31,9 +32,9 @@ def test_his_line_shows_both_gates_have_and_need_and_the_pace_in_weeks():
 def test_the_pace_is_said_as_it_is_never_a_promise():
     on()
     plant({"date": "2026-11-16", "subs": 40, "hours": 12.5, "shorts_90": 200000})
-    assert SB.line(NOW).count("no pace yet: 28 days of readings are needed") == 2
+    assert SB.line(NOW).count("no pace yet: 7 days of readings are needed") == 2
     core.store().append("Scoreboard", [{"date": "2026-10-19", "subs": 40, "hours": 12.5, "shorts_90": 200000, "src": "test"}])
-    assert SB.line(NOW).count("not at this pace") == 2                               # nothing moved in 28 days: no week count is invented
+    assert SB.line(NOW).count("not at this pace") == 2                               # nothing moved in a week or more: no week count is invented
     plant({"date": "2026-11-17", "subs": 600, "hours": 3100, "shorts_90": 200000})
     assert "Shorts views - met |" in SB.line(NOW + dt.timedelta(days=1))
 

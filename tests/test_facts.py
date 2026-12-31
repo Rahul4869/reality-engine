@@ -159,7 +159,7 @@ def test_11_a_second_run_on_the_same_day_writes_nothing(world):
 def test_over_the_line_only_begun_films_go_on_until_the_line_is_met(world):
     pay("", 4000.0, JAN5)                                            # the line of 5 January is Rs 2,137
     got = run(world)
-    assert "only begun films" in got[6]["done"] and not CF.room(JAN5) and "film" not in world.asked
+    assert "new films go by their date" in got[6]["done"] and CF.room(JAN5)      # job 95 (3): the month's cap has room for a film, so the day line stops none
     later = T("2027-01-11 09:41"); got = run(world, later)           # the line of the 11th is Rs 4,702: met
     assert got[6]["done"] == "nothing" and CF.room(later)
 
