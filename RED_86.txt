@@ -62,3 +62,13 @@ tests/test_s1z_fit.py::test_before_his_tap_the_month_is_planned_inside_the_old_c
 PART 11 (1 failed, 1662 passed); PART 5 all green; PARTS 6 and 9 still running
 tests/test_ow6_bill.py::test_the_month_at_a_scripts_true_price_before_and_after_his_tap
     E assert (6370.0 == 6370 and 9280 == 9280 and not False and 1589.77 == 1589.83 +- 0.01   (a price moved the month by 6 paise: find which price, then the number in the test)
+
+PART 6 (5 failed, 1599 passed)
+tests/test_judge_here.py::test_every_job_that_shells_out_to_ffmpeg_installs_it   (paintalive.order is reached from jobs without ffmpeg: ready_mail, check_road, build_ready, dash_action, firstrun ... through paintalive.phone/lay/share/stop_holds <- governor.films_carried/month_fit: asking how many films the money carries must never lead into the code that makes clips; cut that road)
+tests/test_kept_25dec.py::test_one_film_that_waits_for_more_than_a_day_is_told_once_and_shuts_nothing
+tests/test_k32_titles.py::test_a_new_name_for_a_film_is_cut_between_words
+tests/test_proof_27dec.py::test_the_appeal_film_is_moving_captions_from_the_proofs_with_the_rules_named
+tests/test_v12_b0b.py::test_every_settings_cell_is_read_by_code_or_marked_not_active
+PART 9 (1 failed, 1662 passed)
+tests/test_v12_floor.py::test_every_test_file_asks_only_for_what_the_proofs_serial_runner_gives   (test_k33_private_paid.py uses monkeypatch.context)
+ALL TWELVE PARTS OF RUN 51467f61 ARE HERE NOW: 26 red.
