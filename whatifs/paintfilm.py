@@ -1681,7 +1681,7 @@ def _goes_on(x, secs):
 def _seen_again(x, blow, secs):
     """The view with the end of its deed once more, from just before its blow and nearer; None where that would not be nearer or would be a stutter."""
     from whatifs import paintalive as PA
-    st = x["stands"]; film = x["layers"][0]["film"]; skip, speed = float(film.get("skip") or 0), float(film.get("speed") or 1)
+    st = x["stands"]; clip = x["layers"][0]["film"]; skip, speed = float(clip.get("skip") or 0), float(clip.get("speed") or 1)
     struck = skip + blow * speed      # the blow's second in the clip
     near = _zoom(x); closer = min(1.6, near * AGAIN_NEARER)
     begin = max(skip, struck - BEFORE_BLOW_S * PA.TAIL_SLOWEST)
