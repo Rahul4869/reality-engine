@@ -1572,6 +1572,40 @@ def _cuts_of(plan, shot, frames, fps):
     return sorted({int(round(v * fps)) for v in vals if 0 < v * fps < frames})
 
 
+BREATH_HOLD_S, BREATH_LEAST_S = 0.5, 0.33      # the picture stands so long before the film's greatest deed, inside the silence the sound makes there
+
+
+def breath(script, v=None):
+    """(from, to) in film seconds in which the picture holds before the film's greatest deed: it ends on the very second on which the painted sound breaks its silence (comicfilm.bed: the same moment, the
+    same window); None = the sound makes no silence there, or too short a one."""
+    from whatifs import eyemend as EYE, score as SC, stagesound as SO
+    try:
+        clock = _clock_of(v); total = _clock_end(clock)      # the clock's own end: each machine that names a segment holds another record of the voice
+        if not (isinstance(clock, dict) and SC.on(script, total)): return None
+        heard = EYE.effects(script, [{"t": float(t), "name": name, "gain": 1.0} for t, name in hits(script, {"clock": clock, "seconds": total})])
+        if not SO.moments(script) and (m := SO.told_moment(script, clock, heard)): script = dict(script, moments=[m])
+        deep = SC._deep_of(script, clock, total)
+        if not deep: return None
+        end, start, stop = deep
+        if strike := SO.deep_strike(script, clock, heard):
+            every = SO.moments(script); end = strike[0]; start, stop = SO.hush_window(end, every[SO.deep_index(every, SO._lines_of(script))], True)
+        hold = min(BREATH_HOLD_S, end - (start if stop > start else end - SO.DEEP_OUT_S[0]))
+        return (round(end - hold, 3), round(end, 3)) if hold >= BREATH_LEAST_S - 1e-9 else None
+    except Exception as e:
+        log(f"the picture takes no breath before its greatest deed ({type(e).__name__}: {scrub(e)[:100]})", "WARN"); return None
+
+
+def _held_for(out, hold, fps):
+    """The breath laid into the segments, each on its own shot's clock. A cut that falls inside it: it is taken before the cut, so no new picture appears frozen."""
+    if not hold: return out
+    a, b = hold; cut = max((s["from"] / fps for s in out if a < s["from"] / fps <= b), default=None)
+    if cut is not None: a, b = cut - (b - a), cut
+    for s in out:
+        t0 = s["shot_from"] / fps
+        if t0 < b and s["to"] / fps > a: s["plan"] = {**s["plan"], "breath": [round(a - t0, 3), round(b - t0, 3)]}
+    return out
+
+
 def segments(script, v=None):
     """One segment a shot (or a view in it): its plan, its frames in the film and in its shot. A shot whose plan is a LIST (paintplan.plan on a shot with cuts) gives one segment a view, each view its own plan and its own clock from 0 (shot_from is the view's first frame). The views partition the film's pictures, so nothing is gained or lost at a cut. Shot times come from shot_times alone."""
     painted = (script or {}).get("painted") or {}
@@ -1614,7 +1648,7 @@ def segments(script, v=None):
                 continue
             out.append({"shot": i, "seg": j, "view": j, "from": a + offs[j], "to": a + offs[j + 1], "frames": offs[j + 1] - offs[j],
                         "shot_from": a, "fps": fps, "start_s": round((a + offs[j]) / fps, 3), "plan": plan if isinstance(plan, dict) else {}})
-    return out
+    return _held_for(out, breath(script, v), fps)
 
 
 def _pics_of(plan):
@@ -1649,7 +1683,7 @@ def segment_name(seg, idx):
     plan = seg.get("plan") or {}
     payload = {"plan": {k: plan.get(k) for k in ("layers", "cam", "sweep", "sparks", "shut", "rain", "shade", "w", "h", "secs", "bridge", "bridge_out", "letters", "sweep_under")},
                "fps": seg.get("fps"), "frames": seg.get("frames"), "at": seg.get("from", 0) - seg.get("shot_from", 0),
-               "pics": _pics_of(plan), "drawer": _drawer_fp(), **({"finish": FIN.version()} if FIN.on() else {})}
+               "pics": _pics_of(plan), "drawer": _drawer_fp(), **({"finish": FIN.version()} if FIN.on() else {}), **({"breath": plan["breath"]} if plan.get("breath") else {})}
     return f"pscene{idx:03d}_" + hashlib.md5(json.dumps(payload, sort_keys=True, default=str).encode()).hexdigest()[:12] + ".mp4"
 
 

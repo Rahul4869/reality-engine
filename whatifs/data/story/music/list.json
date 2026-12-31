@@ -18,6 +18,7 @@
   },
   {
    "name": "light_dance",
+   "enter_at": 0.2,
    "file": "light_dance.ogg",
    "title": "Anitra's Dance (Grieg)",
    "maker": "Musopen Symphony Orchestra",
@@ -55,6 +56,7 @@
   },
   {
    "name": "vltava",
+   "enter_at": 1.4,
    "file": "vltava.ogg",
    "title": "Vltava (Smetana)",
    "maker": "Czech National Symphony Orchestra (Musopen)",
@@ -84,6 +86,7 @@
   },
   {
    "name": "epic_determined_pursuit",
+   "enter_at": 17.5,
    "file": "epic_determined_pursuit.ogg",
    "title": "Determined Pursuit (epic orchestra loop)",
    "maker": "Emma_MA",
@@ -118,6 +121,7 @@
   },
   {
    "name": "epic_cant_beat_machine",
+   "enter_at": 0.3,
    "file": "epic_cant_beat_machine.ogg",
    "title": "You can't beat the machine",
    "maker": "Loyalty Freak Music",
@@ -247,6 +251,7 @@
   },
   {
    "name": "playful_pacific_ocean",
+   "enter_at": 26.25,
    "file": "playful_pacific_ocean.ogg",
    "title": "Pacific Ocean",
    "maker": "josepharaoh99",

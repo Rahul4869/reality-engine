@@ -456,12 +456,36 @@ def hush(at, n, deep=None, short=False, room=False):
         if b - a > FALL_S: d = np.maximum(d, np.interp(t, [a, a + FALL_S, b, b + BACK_S], [0.0, db, db, 0.0]))
     return 10 ** (-d / 20)
 
+PICTURE_LAG_S = 1 / 30      # a sound's stroke is heard one frame after its picture and never before it: light comes first
+def from_stroke(x, name, pitch=0):
+    """(a recording as it is laid on a picture, the seconds from its start to its first hard stroke): of a soft run-up one frame at most is kept, faded in (storysound.stroke)."""
+    from whatifs import storysound as SS
+    s = SS.stroke(name, x, pitch); cut = int(round((s - PICTURE_LAG_S) * SS._SR))
+    if cut > 0 and float(np.max(np.abs(x[:cut]), initial=0.0)) >= 0.5 * float(np.max(np.abs(x), initial=0.0)): return x, 0.0      # only a soft run-up is ever cut: the kept second is not this recording's
+    if cut <= 0: return x, s
+    y = np.array(x[cut:], dtype=np.float64); k = min(len(y), int(0.005 * SS._SR)); y[:k] *= np.linspace(0.0, 1.0, k); return y, PICTURE_LAG_S
+
+def _grows(x):
+    """A recording that builds: its last third is at least twice as strong as its first."""
+    k = len(x) // 3; return k > 0 and float(np.mean(x[-k:] ** 2)) > 4 * float(np.mean(x[:k] ** 2))
+
+def _turns(blows):
+    """{id of a hit: (recording, pitch)} for every second hit of one name in the order they are heard: the same recording never twice in a row for the same thing (a sister recording, else two half tones off)."""
+    out, seen = {}, {}
+    for e in sorted((e for e in blows if e.get("x") is None and not e.get("mark") and not e.get("build")), key=lambda e: e["t"]):
+        k = seen[e["name"]] = seen.get(e["name"], -1) + 1
+        if k % 2 and not e.get("deep"):
+            sisters = _sisters_of(e["name"])
+            out[id(e)] = (sisters[k // 2 % len(sisters)], e.get("pitch", 0)) if sisters else (e["name"], e.get("pitch", 0) - 2.0)
+    return out
+
 def build(out, h, m):
     """What grows before a moment: the scene's own sound (a recording we have), from BUILD_LOW to BUILD_PEAK, cut dead at its end when its row says so."""
     from whatifs import storysound as SS
     for b in m.get("build") or []:
         a, e, x = h + float(b.get("from") or 0), h + float(b.get("to") or 0), SS._rec(_eff_name(str(b.get("sound") or ""))); n = int((e - a) * SS._SR)
         if x is None or n < SS._SR // 10 or a < 0: continue
+        if len(x) > n and _grows(x): x = x[-n:]      # its top lands on the moment, not somewhere past it
         y = np.resize(x, n) * BUILD_PEAK * (BUILD_LOW + (1 - BUILD_LOW) * np.linspace(0, 1, n) ** 1.6); k = min(n, int((0.006 if b.get("cut") else 0.15) * SS._SR)); y[-k:] *= np.linspace(1, 0, k); SS._put(out, a, y)
 
 def blow(out, h, m, deep=False, pitch=0, **kw):
@@ -473,7 +497,8 @@ def blow(out, h, m, deep=False, pitch=0, **kw):
     if x is None: return ""
     hard = re.search(BLOWS, eff); over = 10 ** (DEEP_BLOW_DB / 20) if deep else 1.0
     if kw.get("gain_db") is not None: over *= 10 ** (float(kw["gain_db"]) / 20)
-    SS._put(out, h, _pitch_array(x, pitch), SS.HIT_PEAK * (1 if hard else 10 ** (-TOUCH_DB / 20)) * over); w = SS._rec(WEIGHT) if hard else None
+    y = _pitch_array(x, pitch)
+    SS._put(out, h, from_stroke(y, eff, pitch)[0] if kw.get("struck") else y, SS.HIT_PEAK * (1 if hard else 10 ** (-TOUCH_DB / 20)) * over); w = SS._rec(WEIGHT) if hard else None
     if w is not None: SS._put(out, h + WEIGHT_S, _stretch(w, len(w) + int(DEEP_WEIGHT_S * SS._SR)) if deep else w, SS.HIT_PEAK * WEIGHT_G * over)
     if kw.get("great"):      # RULES 73: where the picture itself strikes, something huge is hit
         z = great_body(SS._SR); tail = SS._rec(GREAT_TAIL); k = int((h + WEIGHT_S) * SS._SR); m_ = min(len(z), len(out) - k); pk = max(float(np.max(np.abs(out))), 1e-9)
@@ -569,6 +594,7 @@ def lift(path):
     done, struck = np.zeros(n), np.zeros(n)
     spans = []      # filled by the marks really laid, which therefore go first
     sv = sf.read(stem, dtype="float64", always_2d=True)[0].mean(1); sv = np.pad(sv, (0, max(0, n - len(sv))))[:n]
+    turns = _turns(LAST["blows"])
     for e in sorted(LAST["blows"], key=lambda e: not e.get("mark")):
         if e.get("mark"):
             z = np.asarray(power_mark(r), np.float64); pk = float(np.max(np.abs(z))) if len(z) else 0.0
@@ -581,9 +607,12 @@ def lift(path):
             z = (z / pk * wp * 10 ** (-POWER_MARK_DB / 20.0))[:n - i]; j = i + len(z)
             if j <= i: continue
             done[i:j] += z; spans.append((i, j)); out.append([round(e["t"], 2), POWER_MARK, -POWER_MARK_DB]); continue
-        if e["x"] is None: z = np.zeros(4 * SS._SR); blow(z, 0.0, {"hit_sound": e["name"]}, deep=e["deep"], pitch=e["pitch"], great=bool(e.get("great")))
-        else: z = np.asarray(e["x"], np.float64)
-        pk, i = float(np.max(np.abs(z), initial=0.0)), int(round(e["t"] * r))
+        name, pitch = turns.get(id(e), (e["name"], e["pitch"]))
+        if e["x"] is None:
+            z = np.zeros(4 * SS._SR); blow(z, 0.0, {"hit_sound": name}, deep=e["deep"], pitch=pitch, great=bool(e.get("great")), struck=True); rec = SS._rec(_eff_name(name))
+            lead = from_stroke(rec, _eff_name(name), pitch)[1] if rec is not None else 0.0
+        else: z, lead = (np.asarray(e["x"], np.float64), 0.0) if e["build"] else from_stroke(np.asarray(e["x"], np.float64), e["name"], pitch)
+        pk, i = float(np.max(np.abs(z), initial=0.0)), int(round((e["t"] + (0.0 if e["build"] else PICTURE_LAG_S - lead)) * r))      # the stroke, not the file's start, one frame after the picture
         if pk <= 0 or i >= n: continue
         end = next((s1 for s0, s1 in spans if s0 <= i < s1), None)
         if end is not None and not e["build"]:      # inside a power sound: the greatest blow moves to its end, any other hit is left out

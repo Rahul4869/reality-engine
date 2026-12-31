@@ -876,12 +876,19 @@ def _wall_of(layers):
         if isinstance(L, Layer) and L.L.get("pinned"): L._wall = np.array(wall, float)
 
 
+def breathed(P, t):
+    """The second a picture shows at second t where it holds its breath (plan "breath" [from, to]): it stands from `from` to `to`, then catches up and is on its word again."""
+    a, b = P.get("breath") or (0.0, 0.0); a = max(0.0, a)
+    return t if b <= a or t < a or t >= 2 * b - a else a if t < b else a + 2 * (t - b)
+
+
 def draw(P, layers, n, _fine=False, _out=None):
     raw = n / P["fps"]; held = max(0.0, held_of(P))
     t = 0.0 if raw < held else 2 * (raw - held) if raw < 2 * held else raw      # the picture stands, catches up, and is on its word again
+    t = breathed(P, t)
     if P.get("cuts"):
         i = sum(c["t0"] <= t + 1e-6 for c in P["cuts"]) - 1; Q = dict(view(P, i))
-        for k in ("held", "tremble"): Q.pop(k, None)
+        for k in ("held", "tremble", "breath"): Q.pop(k, None)
         Q["layers"] = []; q = Q.get("look"); zl = _look_z(Q)
         out = (int(round(P["w"] * zl)), int(round(P["h"] * zl))) if q else (P["w"], P["h"])
         im = draw(Q, layers[i], round(t * P["fps"]), _fine=True, _out=out)
