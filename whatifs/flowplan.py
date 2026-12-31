@@ -8,7 +8,7 @@ import copy, datetime as dt, hashlib, json, math, os, re
 from whatifs.core import OUR_FAULTS, GoogleSignInDead, S, iso, log, now_utc, our_fault, parse_iso, scrub, store
 
 LEAST_S, BEST_S, MOST_S = 3.0, 4.7, 5.0      # a scene of the month's machine: past four seconds, and at a second event, its people vanish or change (forty clips looked at, 30 Dec 2026)
-LONG_LEAST, LONG_BEST, LONG_MOST, OPEN_S, OPEN_MOST = 6.0, 6.9, 7.6, 15.0, 3      # ... and one that opens the film and is bought (paintalive.GREAT_SCENE)
+LONG_LEAST, LONG_BEST, LONG_MOST, OPEN_S, OPEN_MOST = 6.0, 6.9, 7.6, 15.0, 2      # ... and one that opens the film and is bought (paintalive.GREAT_SCENE); two of them, so that each surely has its bought clip and none is stretched from the month's machine (order 9, 1 Jan 2027)
 WHOLE_S = 6.0             # words without a stop are one scene up to here: five seconds of the machine, played a little slower, and never a cut in the middle of what is said
 PART = 30                 # scenes a question: a longer answer is cut off
 PAINTED_LEAST = 0.4       # so many of the scenes have a painting of their own, or the film does not flow

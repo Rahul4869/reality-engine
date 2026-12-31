@@ -328,7 +328,7 @@ def test_the_films_stop_rules_the_bought_scenes_and_the_painter_sheets(tmp_path,
     assert 65 < PA.great_inr("clip_omni_wide_8s") < 75 and 41 < PA.great_inr("clip_omni_tall_5s") < 46 and SK.KINDS["clip_omni_wide_8s"]["bound"] >= 8 * 5792 * 12e-6 + 1120 * 1.5e-6 and SK.KINDS["clip_omni_wide_5s"]["bound"] >= 5 * 5792 * 12e-6 + 1120 * 1.5e-6
     p["purse"]["left"] = 5; buys.clear(); assert PA.order(p, script, wd, take, look, room=9.0)["great"] == 0 and not buys      # the Short's paintings come before a bought scene
     buys.clear(); jobs.clear(); again = PA.order(p, script, wd, take, look, room=9.0, had={"great": 3}); assert not buys and again["great"] == 3      # so many a film, on whatever day
-    assert FP.sheets_room(p, 20) == 0; p["purse"]["left"] = 1e4; assert FP.sheets_room(p, 20) == 20 and FP.long_most(p) == 3
+    assert FP.sheets_room(p, 20) == 0; p["purse"]["left"] = 1e4; assert FP.sheets_room(p, 20) == 20 and FP.long_most(p) == 2
     S_ = [{"n": k, "place": "hill" if k % 4 else f"farm {k}", "t0": 4.0 * k} for k in range(40)]; own = [s["n"] for s in FP.painted_ones(S_, 28)]; assert len(own) == 28 and set(range(4)) <= set(own) and {4 * k for k in range(10)} <= set(own) and all(b - a <= 2 for a, b in zip(own, own[1:]))      # who goes without: every other one that stays in its place
 
 

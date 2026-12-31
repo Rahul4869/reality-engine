@@ -31,7 +31,7 @@ def made(tmp_path, monkeypatch, setting):
             eye.page = re.sub(r"^paint_flowfilm_|\.png$", "", os.path.basename(path))
             if kind in down: raise RuntimeError("the seller is down")
             return draw(kind, text, ep, path, **k)
-        monkeypatch.setattr(SL, "buy", buy); got = PF.prepare(p, script, v, wd); return p, got["painted"], bought, eye
+        monkeypatch.setattr(SL, "buy", buy); go.again = lambda: PF.prepare(p, script, v, wd); got = PF.prepare(p, script, v, wd); return p, got["painted"], bought, eye
     return go
 
 
@@ -118,9 +118,19 @@ def test_without_its_cell_a_page_is_painted_again_as_before(made):
     p, _painted, bought, _eye = made({("flow_01", 0): "deed"}, said="6 yes SC1 2027-01-05", PAINT_MEND_PAGE="FALSE"); assert [b["file"] for b in bought].count("paint_flowfilm_flow_01.png") == 2 and p["painted_twice"]
 
 
+def test_a_film_begun_before_this_change_is_finished_as_it_was_laid(made, setting):
+    """Half of its pages are home, the rest was never asked: they stay pages of four and nothing that is paid is asked for again."""
+    p, painted, bought, _eye = made(PAINT_PAGE="4", PAINT_MEND_PAGE="FALSE", PAINT_LEVEL_FIRST="high"); P = pages(painted); left = [s["id"] for s in P[-2:]]; painted.pop("mended", None); p.pop("painted_twice", None)
+    for s in P[-2:]:
+        for f in s["fields"]: painted["fields"].pop(f["name"], None)
+        s.pop("ready")
+    del bought[:]; setting("PAINT_PAGE", "6"); setting("PAINT_PAGE_SAID", "6 yes SC1 2027-01-05"); setting("PAINT_MEND_PAGE", "TRUE"); setting("PAINT_LEVEL_FIRST", "xhigh"); painted = made.again()["painted"]
+    assert [s["id"] for s in pages(painted)] == [s["id"] for s in P] and all(s["ready"] and s["layout"] == "grid" for s in pages(painted)) and {b["kind"] for b in bought} <= {PB.FINE_KIND} and all(any(x in b["file"] for x in left) for b in bought)
+
+
 # ------------------------------------------------------------------ the money
 def test_a_film_of_six_costs_less_and_each_page_asks_its_own_price(setting):
-    setting("PAINT_SHEET_KIND", PB.FINE_KIND); setting("PAINT_PAGE_SAID", "6 yes SC1 2027-01-05"); six = FP.pages_inr(108)
+    setting("PAINT_SHEETS_MAX", core.DEFAULTS["PAINT_SHEETS_MAX"][0]); setting("PAINT_SHEET_KIND", PB.FINE_KIND); setting("PAINT_PAGE_SAID", "6 yes SC1 2027-01-05"); six = FP.pages_inr(108)
     setting("PAINT_PAGE", "4"); four = FP.pages_inr(108); setting("PAINT_MEND_PAGE", "FALSE"); setting("PAINT_LEVEL_FIRST", "high"); before = FP.pages_inr(108); assert before - six > 95 and six < four < before
     assert PB.kind_of({"layout": "page6"}) == "pic_gpt_wide_6" and PB.kind_of({"layout": "page6", "level": "xhigh"}) == "pic_gpt_wide_6x" and PB.kind_of({"layout": "grid", "level": "xhigh"}) == "pic_gpt_wide_4x" and PB.kind_of({"layout": "grid"}) == PB.FINE_KIND == PB.kind_of(None)
     for k in ("pic_gpt_wide_4x", "pic_gpt_wide_6", "pic_gpt_wide_6x", "pic_gpt_wide_9"):
