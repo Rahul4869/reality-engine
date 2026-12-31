@@ -392,8 +392,8 @@ FIRST_FULL = True       # the pipeline's first long film waits for no half-price
 
 
 def _first_film(p):
-    """No other long story film of ours has been made yet. A tab that cannot be read says no: then the half price stands."""
-    try: return not any(r.get("kind") == "setfilm" and r.get("format") == "comic" and str(r.get("id") or "") != str(p.get("id") or "") and not str(r.get("status") or "").upper().startswith(("HELD", "FILE_HELD", "FAILED")) for r in store().rows("Specials"))
+    """No other long story film of ours has been made yet (one made by hand, handfilm, is none of the pipeline's). A tab that cannot be read says no: then the half price stands."""
+    try: return not any(r.get("kind") == "setfilm" and r.get("format") == "comic" and str(r.get("id") or "") != str(p.get("id") or "") and not str(r.get("slate") or "").startswith("hand:") and not str(r.get("status") or "").upper().startswith(("HELD", "FILE_HELD", "FAILED")) for r in store().rows("Specials"))
     except Exception as e: log(f"whether this is the first long film could not be read ({type(e).__name__}): the half price stands", "WARN"); return False
 
 

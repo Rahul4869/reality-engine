@@ -306,7 +306,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | claude-build.yml | Claude build | - | workflow_dispatch | build_ready, build_used, check_road |
 | dash.yml | Dashboard action | - | repository_dispatch | dash_action |
 | fix.yml | Fix held video | - | workflow_dispatch, issues | fixheld |
-| floorkit.yml | Floor kit | - | workflow_dispatch | floorkit |
+| floorkit.yml | Floor kit | - | workflow_dispatch | floorkit, handfilm |
 | free_motion.yml | Free motion proof | - | workflow_dispatch | - |
 | google_signin.yml | Google Sign-in (one time) | - | workflow_dispatch | - |
 | keepalive.yml | Keep Alive | 0 3 1,15 * * | workflow_dispatch | - |
@@ -557,6 +557,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/governor.py | The money governor: hard monthly cap with a pre-flight gate, per-episode estimates, the extras guard and the breakout fund. |
 | whatifs/growth.py | The click-through and retention layer of the learning loop: routed lessons, title choice, cold-open and retention rules (no model calls). |
 | whatifs/handback.py | The way back to uploading by program: while the cell POST_BY_HAND_ON is TRUE a person puts each film up; this finds out by itself, from YouTube's views from the Shorts feed, when the pipeline may upload them again; the long films' cell LONG_BY_HAND is read and given back by the same rule. |
+| whatifs/handfilm.py | A long film a person made and put on YouTube by hand, entered in the pipeline's own memory: it is followed, linked, learned from and goes on in a second part like every other film of ours. |
 | whatifs/hdgate.py | The HD gate (Publishing, D9): an upload that would go public at once goes up private, and code makes it public when YouTube shows it processed and in HD, or at its cap - never past a policy read that failed; a long video's public time is moved in steps while YouTube does not show it in HD, and his window is one card on its day. |
 | whatifs/herostill.py | Hero-still reels, per-character cinematic grammar and the courtroom composition (code only). |
 | whatifs/hitshape.py | Hits teach shapes: the week's hits of the watched small channels become ONE shape (its opening, first turn, turns a minute, its end), set beside our last film's for the writer. |

@@ -1,11 +1,14 @@
 """The desk's own tool: a long film's script as the rows of tab Stories that storyshort.paper_of reads. See docs/CURRENT/SYSTEM.md."""
-# python tools/paper_rows.py <kind> <id> <file.json> [voice.json, for comicown: its real clock] writes <file.json>.rows.json beside it; nothing of the script is printed but a text that is too long for the loader, and then no rows are written.
+# python tools/paper_rows.py <kind> <id> <file.json> [voice.json, for comicown: its real clock] (kind handfilm: the record of a film put up by hand, whatifs/handfilm.py) writes <file.json>.rows.json beside it; nothing of the script is printed but a text that is too long for the loader, and then no rows are written.
 import json, os, sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from whatifs import setplan as SPL, storyshort as ST
 
 def too_long(kind, raw, clock=None):
     """What of this paper the pipeline would not take: every text longer than it keeps, with the words that would fall off, or why it cannot be read. [] = nothing. For the desk's own screen: it shows words of the script."""
+    if kind == "handfilm":
+        from whatifs import handfilm as HF
+        return HF.faults(raw)
     if kind == "comicown":      # a long comic film's paper: its own road reads it (comicfilm.own_paper)
         from whatifs import comicfilm as CF
         try: return [f"{part}: {f}" for part, f in CF.own_faults(CF.own_paper(raw), clock)]

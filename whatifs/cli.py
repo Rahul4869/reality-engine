@@ -444,6 +444,8 @@ def main():
             ep = sys.argv[2] if len(sys.argv) > 2 else ""
             if not (ep.startswith("SH") and ep.isalnum() and len(ep) <= 26): print("refused: remix needs the id of one made film (SH...)"); return
             from whatifs import storyrun as STR; r_ = STR.remix(ep); flush_log(); print(json.dumps({k: v for k, v in r_.items() if k != "path"}, default=str))
+        elif cmd == "handfilm":                                          # 1 Jan 2027: a long film made and put up by hand is entered in the pipeline's memory (floorkit.yml, tasks handfilm and handfilm_undo)
+            from whatifs import handfilm as HF; HF.main(sys.argv[2:])
         elif cmd == "freepics":                                          # 25 Dec 2026 (board L58): pictures drawn free outside, taken in as made ahead (special.yml: rehearse = "free place <story>" | "free take <story>")
             what, _, story = (sys.argv[2] if len(sys.argv) > 2 else "").partition(" ")
             if what not in ("place", "take") or not story.replace("-", "").isalnum() or len(story) > 60: print("refused: freepics needs place or take and one story id"); return
