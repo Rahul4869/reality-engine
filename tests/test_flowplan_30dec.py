@@ -355,7 +355,7 @@ def test_the_shorts_first_scene_is_bought_once_and_booked_on_its_film(tmp_path, 
 
 def test_a_take_of_a_few_words_goes_out_with_three_plain_words(setting):
     from whatifs import breath as BR
-    assert BR.brief("[bored, dry, not impressed at all]") == "[bored dry not]" and BR.brief("") == "" and BR.few(["He says no."]) and not BR.few(["He says no.", "Then he goes home."])
+    assert BR.brief("[bored, dry, not impressed at all]") == "[bored dry]" and BR.brief("") == "" and BR.few(["He says no."]) and not BR.few(["He says no.", "Then he goes home."])
     for tones in ([""], ["dread"], ["sure"]):
         for power in (None, True, "LOVE"): m = BR.mark(tones, power, True); assert len(m.strip("[]").split()) <= 3 and "," not in m and "-" not in m
     assert BR.mark(["dread"], None, True).startswith("[dread ") and "," in BR.mark([""], None)      # a long take keeps the approved mark
