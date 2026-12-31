@@ -55,7 +55,7 @@ def test_the_film_takes_the_desks_picture_order_before_its_voices(desk, monkeypa
     lay({"2": {"seen": NEW}}); got = film(desk, monkeypatch); want = script_of(); want["lines"][2]["seen"] = NEW
     assert got == want and kept(desk.dir) == want      # this one field, and nothing else
     r, = rows(); assert r["note"].startswith("done 2027-01-01: 1 picture order changed (line 2)") and "refused" not in r["note"]
-    done = json.loads(r["json"])["done"]; assert done["day"] == "2027-01-01" and done["changed"]["2"]["was"] == LINES[2]["seen"] and not done["refused"]
+    done = json.loads(r["json"])["done"]; assert done["day"] == "2027-01-01" and done["changed"]["2"]["was"] == {"seen": LINES[2]["seen"]} and not done["refused"]
 
 
 def test_the_waiting_paper_gets_it_at_the_hourly_visit_and_only_once(desk, monkeypatch):
@@ -68,7 +68,7 @@ def test_the_waiting_paper_gets_it_at_the_hourly_visit_and_only_once(desk, monke
 
 
 @pytest.mark.parametrize("bad, why", [
-    ({"say": "Another word."}, "only the picture order"), ({"seen": NEW, "say": "Another word."}, "only the picture order"), ({"seen": 7}, "no text"), ({"seen": ""}, "under 4 words"),
+    ({"felt": "sad"}, "may change"), ({"seen": NEW, "hold": "2"}, "may change"), ({"seen": 7}, "no text"), ({"seen": ""}, "under 4 words"),
     ({"seen": "The Goose runs and runs " * 7}, "over 30"), ({"seen": "The enormous Goose " + "x" * 190 + " runs away"}, "over 200"),
     ({"seen": "The Goose lies in its blood before the Baker."}, "blood"), ({"seen": "The Goose reads the words on the wall beside the Baker."}, "writ"),
     ({"seen": "The Goose does not look at the Baker."}, "'not'"), ({"seen": "The lane is empty and nobody walks there."}, "'nobody'"), ({"seen": "The Baker is shown from behind as he runs."}, "from behind"),
@@ -146,10 +146,66 @@ def test_switched_off_the_rows_wait_unread(desk, monkeypatch, setting):
 
 def test_the_log_is_public_and_says_no_word_of_the_story(desk, monkeypatch, capsys):
     lay({"0": {"seen": NEW}, "2": {"seen": "The Goose does not look at the Baker."}}); film(desk, monkeypatch); out = capsys.readouterr().out
-    assert "1 picture orders of its paper are mended" in out and "Goose" not in out and "Baker" not in out
+    assert "1 lines of its paper are mended" in out and "Goose" not in out and "Baker" not in out
 
 
 def test_the_painter_reads_the_new_order(desk, monkeypatch):
     from whatifs import paintfilm as PF
     lay({"2": {"seen": NEW}}); got = film(desk, monkeypatch); shots = PF.paper_shots(dict(got, rows_by_code=True, rows=[{"line": i, "word": 0, "place": "lane", "who": [], "camera": {"size": "whole"}, "beats": [], "wants": l["seen"]} for i, l in enumerate(LINES)]))
     assert [s["seen"] for s in shots][2] == NEW
+
+
+# ------------------------------------------------------------------ words, their speaker and their place
+SAID = [("The baker opens his door.", "", "lane"), ("Hello?", "hero", "lane"), ("A goose stands there and looks at him.", "", "lane"), ("Any bread left?", "Goose", "shop"), ("it says.", "", "shop"),
+        ("He gives it the last loaf,", "", "shop"), ("and it bows.", "", "shop")]
+TOLD = 'The baker opens his door.\n\n"Hello?" A goose stands there and looks at him. "Any bread left?" it says.\n\nHe gives it the last loaf, and it bows.'
+
+
+def told_script():
+    from whatifs import stagewrite as STW
+    lines = [{"say": s, "who": w, "place": p, "seen": f"The Baker and the Goose stand in the {p}, number {i}.", "felt": "calm", "in_picture": ["Baker", "Goose"]} for i, (s, w, p) in enumerate(SAID)]
+    lines[5].update(goes_on=True, plant="loaf", name=["loaf"]); lines[6]["pay"] = "loaf"; rooms = [{"place": p, "set": "square", "far": True} for p in ("lane", "shop")]; rows = [STW.stand_in(i, 0, lines, rooms) for i in range(len(lines))]
+    for r, l in zip(rows, lines):
+        r["wants"] = l["seen"]
+        if l["who"]: r["camera"]["size"] = "face"
+    return {"drawer": "stage", "rows_by_code": True, "rooms": rooms, "plan": {"title": "The Goose"}, "lines": lines, "rows": rows, "chapters": [{"name": "a", "line": 0}],
+            "paper": {"telling": TOLD, "people": [{"name": "Baker"}, {"name": "Goose"}], "send_on": {"line": "and it bows.", "who": "x", "why": "y"}, "moments": [{"line": 2, "word": "goose"}]}}
+
+
+@pytest.fixture
+def told(desk, monkeypatch, setting):
+    from whatifs import telling as TL
+    setting("PAINTED_ON", "TRUE"); setting("TELLING_ON", "TRUE")
+    monkeypatch.setattr(TL, "least_words", lambda: 5); monkeypatch.setattr(TL, "too_long_words", lambda: 32); desk.lay = lambda: json.dump(told_script(), open(os.path.join(desk.wd, "script.json"), "w", encoding="utf-8"))
+    desk.lay(); SF._store(desk.p, "script", desk.wd, ["script.json"]); return desk
+
+
+def test_a_line_changes_its_words_speaker_and_place_and_all_that_hangs_on_them(told, monkeypatch):
+    from whatifs import stagewrite as STW, telling as TL
+    lay({"3": {"who": ""}, "1": {"say": "Who is there?"}, "5": {"say": "He gives it one big loaf and laughs.", "place": "the lane", "seen": "The Goose takes the loaf into its beak."}}); got = film(told, monkeypatch); L = got["lines"]; was = told_script()
+    assert L[3]["who"] == "" and L[3]["say"] == SAID[3][0] and L[1]["say"] == "Who is there?" and L[5]["place"] == "lane" and "goes_on" not in L[5] and L[5]["in_picture"] == ["Goose"]
+    assert got["paper"]["telling"] == TOLD.replace("Hello?", "Who is there?").replace("the last loaf,", "one big loaf and laughs.") and not TL.faults(got["paper"]["telling"], L)
+    assert got["rows"][3]["camera"]["size"] == "waist" and got["rows"][5]["place"] == "lane" and got["rows"][5]["wants"] == L[5]["seen"] and [got["rows"][i] for i in (0, 2, 4, 6)] == [was["rows"][i] for i in (0, 2, 4, 6)]
+    assert [L[i] for i in (0, 2, 4, 6)] == [was["lines"][i] for i in (0, 2, 4, 6)] and got["chapters"] == was["chapters"] and kept(told.dir) == got and CF.speakers(L) == ["hero"]
+    r, = rows(); assert r["note"].startswith("done 2027-01-01: 3 lines changed (lines 1, 3, 5)") and json.loads(r["json"])["done"]["changed"]["3"]["was"] == {"who": "Goose"}
+    back = {k: x["was"] for k, x in json.loads(r["json"])["done"]["changed"].items()}; lay(back); assert film(told, monkeypatch)["paper"] == dict(was["paper"])      # the old text is laid back from the row itself
+
+
+@pytest.mark.parametrize("bad, why", [
+    ({"3": {"who": "Swan"}}, "nobody of this film"), ({"3": {"place": "moon"}}, "no such place"), ({"2": {"say": ""}}, "no words"), ({"2": {"say": "A goose stands there " + "and looks " * 9}}, "over 20"),
+    ({"0": {"say": "The old baker opens his door."}}, "first sentence"), ({"5": {"say": "He gives it the last bun,"}}, "is gone from it"), ({"6": {"say": "and it leaves."}}, "sent on for"), ({"2": {"say": "A swan stands there and looks at him."}}, "great moment"),
+    ({"4": {"say": "it says, and then it says it all again to the whole wide shop."}}, "too long"), ({"4": {"say": 'it "says".'}}, "quotation"), ({"4": {"say": "it says, covered in gore."}}, "its words"), ({"3": {"who": "", "felt": "sad"}}, "may change"), ({"9": {"who": ""}}, "no such line")])
+def test_a_bad_word_refuses_the_whole_row_and_changes_nothing(told, monkeypatch, bad, why):
+    lay({"1": {"say": "Who is there?"}, **bad}); monkeypatch.setattr(PUB, "drive_upload", lambda *a, **k: pytest.fail("nothing is stored"))
+    assert film(told, monkeypatch) == told_script(); note = rows()[0]["note"]; assert note.startswith("refused 2027-01-01, nothing was changed") and why in note, note
+
+
+def test_a_film_whose_shots_were_written_by_hand_keeps_its_words(desk, monkeypatch):
+    lay({"0": {"say": "The baker opens the door."}}); assert film(desk, monkeypatch) == script_of() and "made by code" in rows()[0]["note"]
+
+
+def test_words_after_the_voices_are_too_late_and_a_new_making_gets_them_again_whole(told, monkeypatch):
+    from whatifs import papermend as PMD
+    lay({"3": {"who": ""}, "1": {"say": "Who is there?"}}); first = film(told, monkeypatch); told.lay(); assert film(told, monkeypatch) == first
+    half = told_script(); half["lines"][3]["say"] = "Any cake left?"; half["paper"]["telling"] = TOLD.replace("bread", "cake"); json.dump(half, open(os.path.join(told.wd, "script.json"), "w", encoding="utf-8")); assert film(told, monkeypatch) == half
+    lay({"4": {"say": "it asks."}}); PMD.at_film(told.p, half, told.wd, {"script": {}, "voice": {}}, NOW); assert rows()[1]["note"].startswith("too late")
