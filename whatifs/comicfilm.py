@@ -1403,6 +1403,7 @@ def bed(script, clock, total, fid, path, rate):
             room_wave = SO.rooms(script["rows"], sp, n, SS._rng(fid, "stage"), clock, (), None) if sp else np.zeros(n)
         except Exception as e:
             log(f"comic film {fid}: its rooms were not laid ({scrub(e)[:100]})", "WARN", fid); room_wave = np.zeros(n)
+        holds = PF2.breaths(script, {"clock": clock, "seconds": total})      # where the picture holds, taken before the paper is mended below
         heard = EYE.effects(script, [{"t": float(t), "name": name, "gain": 1.0} for t, name in PF2.hits(script, {"clock": clock, "seconds": total})])      # the stranger's sound mends
         if SC.on(script, total) and not SO.moments(script) and (m := SO.told_moment(script, clock, heard)): script = dict(script, moments=[m])
         strike = SO.deep_strike(script, clock, heard) if SC.on(script, total) else None      # RULES 39: the biggest deed is struck, and the music breaks out on it
@@ -1433,7 +1434,11 @@ def bed(script, clock, total, fid, path, rate):
         SO.sized(SO.LAST["blows"], PF2.huge(script, {"clock": clock, "seconds": total}))
         great = SO.great_blows(PF2.strikes(script, {"clock": clock, "seconds": total}), SO.LAST["blows"], _voice_gaps(clock, total))      # RULES 73: the picture strikes, and the sound is as large as what is hit
         if great: y = y * SO.before(great, len(y), SS._SR)
-        y = y + np.asarray(room_wave, dtype=np.float64)[:n]
+        room_wave = np.array(room_wave, dtype=np.float64)[:n]
+        for a, b in holds:      # the sound holds with the picture: a breath's depth, the room's own sound less (stagesound.hush)
+            i, j = max(0, int((a - 0.1) * SS._SR)), min(n, int((b + SO.BACK_S) * SS._SR) + 1); down = np.interp(np.arange(i, j) / SS._SR, [a - 0.1, a, b, b + SO.BACK_S], [0.0, 1.0, 1.0, 0.0])
+            y[i:j] *= 10 ** (-SO.BREATH_DB * down / 20); room_wave[i:j] *= 10 ** (-(SO.BREATH_DB - SO.ROOM_UP_DB) * down[:len(room_wave[i:j])] / 20)
+        y = y + room_wave
         if SC.on(script, total) and (deep := SC._deep_of(script, clock, total)):      # K19: the silence before the greatest deed holds against every other painted sound too (the rooms stay, as on the stage)
             end = strike[0] if strike else deep[0]; a = end - (deep[0] - deep[1])
             for b in SO.LAST["blows"]:

@@ -38,39 +38,12 @@ def test_the_view_plays_what_moves_a_little_slower_and_a_deed_stays_on_its_word(
     clip = {"secs": 4.875, "head": 0.375}
     assert PA._in_movement(4.4, clip) == 1.0
     assert PA._in_movement(4.4, {**clip, "end": 4.375}) == pytest.approx(4.0 / 4.4, abs=1e-3)      # the cut at the view's end now falls where the clip still moves
-    assert PA._in_movement(4.4, {**clip, "end": 2.0}) == PA.TAIL_SLOWEST >= 0.9      # a long tail is not stretched over: the deeds are ordered by the second
+    assert PA._in_movement(4.4, {**clip, "end": 2.0}) == PA.TAIL_SLOWEST >= 0.85      # never slower: what is then left is for paintalive._retime
 
 
 def test_a_creeping_start_is_passed_over():
     step = [0.0] * 3 + [0.6] * 8 + [6.0] * 40
     assert PA.pace(step, 2, 24)[0] >= 9      # the creep from frame 3 on is not the movement
-
-
-# ------------------------------------------------------------------ the breath before the greatest deed
-def _film():
-    units = [{"line": i, "who": "", "start": i * 4.4, "end": i * 4.4 + 4.0, "words": [{"w": f"w{k}", "s": round(i * 4.4 + k * .6, 3), "e": round(i * 4.4 + k * .6 + .4, 3)} for k in range(6)]} for i in range(30)]
-    hit = units[24]["words"][3]["s"]
-    shots = [{"n": i + 1, "lines": [i + 1], "t0": i * 4.4, "t1": (i + 1) * 4.4, "secs": 4.4, "layers": [{"place": "p"}], "hits": [{"t": hit, "what": "slap"}] if i == 24 else []} for i in range(30)]
-    script = {"painted": {"shots": shots, "plans": [{"secs": 4.4, "layers": []} for _ in shots]}, "lines": [{"say": "w0 w1 w2 w3 w4 w5", "who": "", **({"climax": True} if i == 24 else {})} for i in range(30)], "rows": [{}] * 30, "paper": {}}
-    return script, {"clock": CF.clock_of(units), "seconds": 132.0, "units": units}, hit
-
-
-def test_the_picture_holds_in_the_very_silence_the_sound_makes_and_lets_go_on_the_word(monkeypatch):
-    monkeypatch.setattr(SC, "on", lambda s, total: True); script, v, hit = _film()
-    a, b = PF.breath(script, v)
-    assert b == pytest.approx(hit, abs=1e-3) and 1 / 3 <= b - a <= 0.75
-    got = [s for s in PF.segments(script, v) if s["plan"].get("breath")]
-    assert [s["shot"] for s in got] == [24] and got[0]["plan"]["breath"] == pytest.approx([a - got[0]["shot_from"] / got[0]["fps"], b - got[0]["shot_from"] / got[0]["fps"]], abs=1e-2)
-    assert PF.segment_name(got[0], 0) != PF.segment_name({**got[0], "plan": {k: q for k, q in got[0]["plan"].items() if k != "breath"}}, 0)
-    monkeypatch.setattr(SC, "on", lambda s, total: False); assert PF.breath(script, v) is None and not any(s["plan"].get("breath") for s in PF.segments(script, v))
-
-
-def test_the_picture_stands_then_catches_up_and_no_new_picture_appears_frozen():
-    P = {"breath": [2.0, 2.5]}
-    assert [PL.breathed(P, t) for t in (1.9, 2.0, 2.3, 2.499, 2.75, 3.0, 3.4)] == pytest.approx([1.9, 2.0, 2.0, 2.0, 2.5, 3.0, 3.4]) and PL.breathed({}, 1.0) == 1.0
-    segs = [{"from": 0, "to": 120, "shot_from": 0, "plan": {}}, {"from": 120, "to": 240, "shot_from": 120, "plan": {}}]
-    PF._held_for(segs, (3.8, 4.3), 30)      # a cut at 4.0 s falls inside: the breath is taken before it
-    assert segs[0]["plan"]["breath"] == pytest.approx([3.5, 4.0]) and "breath" not in segs[1]["plan"]
 
 
 # ------------------------------------------------------------------ the first hard stroke

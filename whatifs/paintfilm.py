@@ -1572,37 +1572,52 @@ def _cuts_of(plan, shot, frames, fps):
     return sorted({int(round(v * fps)) for v in vals if 0 < v * fps < frames})
 
 
-BREATH_HOLD_S, BREATH_LEAST_S = 0.5, 0.33      # the picture stands so long before the film's greatest deed, inside the silence the sound makes there
+BREATH_MOST_S, BREATH_LEAST_S, BREATHS_MOST = 0.2, 0.125, 4      # the breath before a great deed: three frames of 24 at least, a fifth of a second at most, four a film
+HEIGHTS = {"climax": 4, "strike": 3, "moment": 2, "big": 1, "send": 1}      # the marks that make a scene one of the film's heights (flowplan._facts), by their weight
 
 
-def breath(script, v=None):
-    """(from, to) in film seconds in which the picture holds before the film's greatest deed: it ends on the very second on which the painted sound breaks its silence (comicfilm.bed: the same moment, the
-    same window); None = the sound makes no silence there, or too short a one."""
-    from whatifs import eyemend as EYE, score as SC, stagesound as SO
+def breaths(script, v=None):
+    """[(from, to)] in film seconds in which the picture holds, and the sound with it: before the hit of a scene marked as a height, the greatest deed first, BREATHS_MOST at most. It is shorter or left
+    out where the scene has no room before the hit, or behind it to catch up in (paintlive.CATCH_UP)."""
+    from whatifs import eyemend as EYE, paintlive as PL, score as SC, stagesound as SO
     try:
         clock = _clock_of(v); total = _clock_end(clock)      # the clock's own end: each machine that names a segment holds another record of the voice
-        if not (isinstance(clock, dict) and SC.on(script, total)): return None
+        if not (isinstance(clock, dict) and SC.on(script, total)): return []
+        painted = script.get("painted") or {}; shots, plans, lines = painted.get("shots") or [], painted.get("plans") or [], script.get("lines") or []
         heard = EYE.effects(script, [{"t": float(t), "name": name, "gain": 1.0} for t, name in hits(script, {"clock": clock, "seconds": total})])
-        if not SO.moments(script) and (m := SO.told_moment(script, clock, heard)): script = dict(script, moments=[m])
-        deep = SC._deep_of(script, clock, total)
-        if not deep: return None
-        end, start, stop = deep
-        if strike := SO.deep_strike(script, clock, heard):
-            every = SO.moments(script); end = strike[0]; start, stop = SO.hush_window(end, every[SO.deep_index(every, SO._lines_of(script))], True)
-        hold = min(BREATH_HOLD_S, end - (start if stop > start else end - SO.DEEP_OUT_S[0]))
-        return (round(end - hold, 3), round(end, 3)) if hold >= BREATH_LEAST_S - 1e-9 else None
+        told = script if SO.moments(script) or not (m := SO.told_moment(script, clock, heard)) else dict(script, moments=[m])
+        deed, silent = None, 0.0
+        if deep := SC._deep_of(told, clock, total):
+            deed, start, stop = deep
+            if strike := SO.deep_strike(told, clock, heard):
+                every = SO.moments(told); deed = strike[0]; start, stop = SO.hush_window(deed, every[SO.deep_index(every, SO._lines_of(told))], True)
+            silent = deed - (start if stop > start else deed - SO.DEEP_OUT_S[0])      # the greatest deed holds only inside its own silence
+        found = []
+        for i, (a, b) in enumerate(shot_times(script, {"clock": clock, "seconds": total})):
+            if i >= len(shots): break
+            rows = [x for j in _shot_line_idxs(shots[i], i, len(lines)) for x in (lines[j], _row_for_line(script, j)) if isinstance(x, dict)]
+            weight = sum(w for k, w in HEIGHTS.items() if any(r.get(k) for r in rows))
+            if not weight: continue
+            plan = plans[i] if i < len(plans) and isinstance(plans[i], dict) else {}; first, last = a, b
+            a, b = a - float(plan.get("lead") or 0), b - float(plan.get("early") or 0) - float((plan.get("replay") or {}).get("secs") or 0)      # where the picture really is cut
+            great = deed is not None and first <= deed < last
+            own = sorted((h for h in heard if first <= h["t"] < last), key=lambda h: (not re.search(SO.BLOWS, str(h["name"])), h["t"]))
+            at = deed if great else own[0]["t"] if own else None
+            if at is None: continue
+            hold = min(BREATH_MOST_S, at - a, (b - at) * (PL.CATCH_UP - 1), silent if great else BREATH_MOST_S)
+            if hold >= BREATH_LEAST_S - 1e-9: found.append(((great, weight, -a), (round(at - hold, 3), round(at, 3))))
+        return sorted(w for _rank, w in sorted(found, reverse=True)[:BREATHS_MOST])
     except Exception as e:
-        log(f"the picture takes no breath before its greatest deed ({type(e).__name__}: {scrub(e)[:100]})", "WARN"); return None
+        log(f"the picture takes no breath before its great deeds ({type(e).__name__}: {scrub(e)[:100]})", "WARN"); return []
 
 
-def _held_for(out, hold, fps):
-    """The breath laid into the segments, each on its own shot's clock. A cut that falls inside it: it is taken before the cut, so no new picture appears frozen."""
-    if not hold: return out
-    a, b = hold; cut = max((s["from"] / fps for s in out if a < s["from"] / fps <= b), default=None)
-    if cut is not None: a, b = cut - (b - a), cut
-    for s in out:
-        t0 = s["shot_from"] / fps
-        if t0 < b and s["to"] / fps > a: s["plan"] = {**s["plan"], "breath": [round(a - t0, 3), round(b - t0, 3)]}
+def _held_for(out, holds, fps):
+    """Each breath laid into the segments of its own scene, on that shot's clock."""
+    from whatifs import paintlive as PL
+    for a, b in holds:
+        for s in out:
+            if s["shot_from"] / fps <= a + 1e-6 and s["to"] / fps > a and s["from"] / fps < b + (b - a) / (PL.CATCH_UP - 1):
+                s["plan"] = {**s["plan"], "breath": [round(a - s["shot_from"] / fps, 3), round(b - s["shot_from"] / fps, 3)]}
     return out
 
 
@@ -1618,6 +1633,8 @@ def segments(script, v=None):
     bounds = [int(round(times[i][0] * fps)) for i in range(len(times))] + [int(round(total * fps))]
     bounds = [max(bounds[i - 1], b) if i else b for i, b in enumerate(bounds)]
     bounds[-1] = int(round(total * fps))
+    for i, plan in enumerate(plans[:max(0, len(bounds) - 2)]):      # a cut that moved (paintalive._retime): this shot ends so much sooner, the next one begins then
+        if isinstance(plan, dict) and plan.get("early"): bounds[i + 1] = max(bounds[i], bounds[i + 1] - int(round(float(plan["early"]) * fps)))
     out = []
     from whatifs import paintalive as PA
     for i, plan in enumerate(plans):
@@ -1625,6 +1642,8 @@ def segments(script, v=None):
             break
         a, b = bounds[i], bounds[i + 1]
         shot = shots[i] if i < len(shots) and isinstance(shots[i], dict) else {}
+        lead = float(plan.get("lead") or 0) if isinstance(plan, dict) else 0.0
+        if isinstance(plan, dict) and (lead or plan.get("early")): plan = {**plan, "secs": round((b - a) / fps, 4)}
         plan = PA.covered(plan, (b - a) / fps)      # RULES 81: what stands after the last day is on screen 2 s at most
         if isinstance(plan, list) and plan:
             views = [p if isinstance(p, dict) else {"secs": 0, "layers": []} for p in plan]
@@ -1632,7 +1651,7 @@ def segments(script, v=None):
             edges, cum, prev = [a], 0.0, a
             for p in views[:-1]:
                 cum += float(p.get("secs") or 0)
-                edge = int(round((times[i][0] + cum) * fps)) if dur_s else prev
+                edge = int(round((times[i][0] - lead + cum) * fps)) if dur_s else prev
                 edge = min(b, max(prev, edge))
                 edges.append(edge); prev = edge
             edges.append(b)
@@ -1648,7 +1667,7 @@ def segments(script, v=None):
                 continue
             out.append({"shot": i, "seg": j, "view": j, "from": a + offs[j], "to": a + offs[j + 1], "frames": offs[j + 1] - offs[j],
                         "shot_from": a, "fps": fps, "start_s": round((a + offs[j]) / fps, 3), "plan": plan if isinstance(plan, dict) else {}})
-    return _held_for(out, breath(script, v), fps)
+    return _held_for(out, breaths(script, v), fps)
 
 
 def _pics_of(plan):
