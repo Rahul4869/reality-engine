@@ -127,7 +127,7 @@ def pictures(plan, folder, frames, first, count, w, h, ep=""):
     if not scene(plan, lambda n: cv2.imread(os.path.join(frames, f"f{first + n:05d}.jpg")), count, folder, to, ep): return False
     try:
         with tempfile.TemporaryDirectory(dir=frames) as got:
-            subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-start_number", str(first), "-i", os.path.join(frames, "f%05d.jpg"), "-frames:v", str(count), "-vf", graph(to, w, h) + ",scale=in_color_matrix=bt709:in_range=tv:out_color_matrix=bt470bg:out_range=pc,format=yuvj420p,setparams=range=pc:colorspace=bt470bg", "-start_number", str(first), "-q:v", "2",
+            subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-start_number", str(first), "-i", os.path.join(frames, "f%05d.jpg"), "-frames:v", str(count), "-vf", graph(to, w, h) + ",scale=in_color_matrix=bt709:in_range=tv:out_color_matrix=bt601:out_range=pc,format=yuvj420p,setparams=range=pc:colorspace=bt470bg", "-start_number", str(first), "-q:v", "2",
                             os.path.join(got, "f%05d.jpg")], check=True, timeout=600, capture_output=True)
             made = sorted(os.listdir(got))
             if len(made) != count: raise RuntimeError(f"{len(made)} of {count} pictures came back")

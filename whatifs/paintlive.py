@@ -162,7 +162,7 @@ class Clip:
     """A clip's pictures, read as they are asked for: one of 60 a second held whole took 2 GB, and a drawing machine holds several clips in each of its workers."""
     def __init__(self, path):
         self.path = path; self.cap = cv2.VideoCapture(path); self.rate = self.cap.get(cv2.CAP_PROP_FPS) or 24.0; self.n = max(0, int(self.cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0))
-        ok, self.pic = self.cap.read(); self.at = 0; self.old = TC.old(path)      # what it is painted beside is coded by the numbers of today
+        ok, self.pic = self.cap.read(); self.at = 0; self.old = not TC.shifted(path)      # what it is painted beside is coded by the numbers of today
         if ok and not self.old: self.pic = TC.seen(self.pic)
         if not ok: self.n = 0      # no first picture: no clip
 
