@@ -647,6 +647,9 @@ def paid_steps(kind="long", most=False, now=None, two_plots=True, seconds=None, 
                             most_unit=CI.MORE_TITLES_CEILING_INR, claude=CW.answers(CI.IDEA_ROLE)[0] == "c", role=CI.IDEA_ROLE))
     if S("SHELF_ON", bool):      # besidehit.shelf, once a film when its covers stand; a new picture is one of the loud covers' second tries above
         L.append(_step_line("shelf", "the two covers beside eight real ones, one look each; a new try after them is looked at alone and once on the shelf", 2, look, "visuals", "models.ask_vision", most_n=4))
+    if S("TOLD_LESSONS_ON", bool):      # nextpaper.lesson: one small call before a told film's voices, only where our viewers taught something since it was written
+        from whatifs import nextpaper as NP
+        L.append(_step_line("told_lessons", "the mend of a told story by what our own viewers taught: one small call before its voices", 1, NP.USUAL_INR, "ai_writing", "models.ask", most_unit=NP.MOST_INR, claude=True, role="story_writer"))
     check_us, check_most, door = CF.look_inr(sec), CF.look_inr(sec, most=True), CF.door_inr(sec)
     door_top = CF.door_inr(sec, own=True)      # the most lines hold the door's whole room
     checks_n, doors_n = 1 + CF.ROUNDS + int(again or 0), 1 + int(again or 0)
