@@ -2,7 +2,7 @@
 #   python tools/alone60.py <play> <folder> [days]      plays: alone (60 days), short (14 days, the ordinary checks), or one trouble of TROUBLES by its key (python tools/alone60.py list)
 # Nothing new is played here: the clock, the wire, the jobs and the world are livesim's, the painted film's stand-ins are m7_months'. What is this job's own: the first day, the cells,
 # the viewers (strangers only, as the world counts them) and the troubles of job 89 that livesim had not got. Written to <folder>: world.pkl, life.log, sheet.md and alone.json (what came out by itself).
-import collections, json, os, sys
+import collections, json, os, re, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.dirname(HERE))
 from tools import livesim as L
@@ -60,23 +60,23 @@ def machine_limit(life, on):
 
 
 T = lambda key, name, day, days=0, **k: dict(key=key, name=name, day=day, days=days, hour=0, **k)
-# job 89 part 3: one trouble a play of 8 days (16 where a film's numbers must be read), on day 3 (the first painted film is public by then); days = how long it holds
-TROUBLES = [T("maker500", "a maker (fal: pictures, clips, voice, music) answers 500 for two days", 3, 2, make=False, set={"fal500": 1}),
-            T("model404", "a model is gone (404)", 3, 0, do=L._retire("gem_pro", "pro")),
-            T("price2x", "a price doubles", 3, 0, set={"google_double": 1}),
-            T("empty", "a balance is empty", 3, 3, make=False, set={"fal_zero": 1}),
-            T("judge2", "a film fails its check twice", 3, 0, set={"check_no": {"n": 2}}),
-            T("nobody", "a film is seen by nobody", 0, 0, views=nth_long(1, 0), play_days=16),
-            T("hit", "a film gets 100,000 views", 0, 0, views=nth_long(1, 100000), play_days=16),
-            T("upload", "the YouTube sign-in is refused once at an upload", 3, 0, set={"yt_once": 1}),
-            T("machine", "the machine for moving scenes is at its limit", 4, 6, make=False, do=machine_limit),
-            T("igkey", "the Instagram key has run out", 3, 0, make=False, set={"ig_dead": 1}),
-            T("refused", "an upload is refused for a day", 3, 1, make=False, set={"upload_refused": 1}),
-            T("overlap", "two jobs overlap", 3, 2, make=False, set={"overlap": 1}),
-            T("twice", "the ledger row is written twice", 3, 1, make=False, set={"ledger_twice": 1}),
-            T("killed", "a job is killed in the middle", 3, 0, set={"arm": ("make", "kill")}),
-            T("noticks", "GitHub skips the schedule for a day", 3, 1, do=no_ticks),
-            T("private", "the repository is private with 2,000 free minutes a month", 0, 0, private=True)]
+# job 89 part 3: one trouble a play of 5 days (12 where a film's numbers must be read), on day 1 (3 January: three painted films are bought and made that day); days = how long it holds
+TROUBLES = [T("maker500", "a maker (fal: pictures, clips, voice, music) answers 500 for two days", 1, 2, make=False, set={"fal500": 1}),
+            T("model404", "a model is gone (404)", 1, 0, do=L._retire("gem_pro", "pro")),
+            T("price2x", "a price doubles", 1, 0, set={"google_double": 1}),
+            T("empty", "a balance is empty", 1, 3, make=False, set={"fal_zero": 1}),
+            T("judge2", "a film fails its check twice", 1, 0, set={"check_no": {"n": 2}}),
+            T("nobody", "a film is seen by nobody", 0, 0, views=nth_long(1, 0), play_days=12),
+            T("hit", "a film gets 100,000 views", 0, 0, views=nth_long(1, 100000), play_days=12),
+            T("upload", "the YouTube sign-in is refused once at an upload", 1, 0, set={"yt_once": 1}),
+            T("machine", "the machine for moving scenes is at its limit", 1, 3, make=False, do=machine_limit),
+            T("igkey", "the Instagram key has run out", 1, 0, make=False, set={"ig_dead": 1}),
+            T("refused", "an upload is refused for a day", 1, 1, make=False, set={"upload_refused": 1}),
+            T("overlap", "two jobs overlap", 1, 2, make=False, set={"overlap": 1}),
+            T("twice", "the ledger row is written twice", 1, 1, make=False, set={"ledger_twice": 1}),
+            T("killed", "a job is killed in the middle (its first voice has just come)", 1, 0, set={"arm": ("voice", "kill", 0)}),
+            T("noticks", "GitHub skips the schedule for a day", 1, 1, do=no_ticks),
+            T("private", "the repository is private with 2,000 free minutes a month", 0, 0, private=True, play_days=12)]
 BY_KEY = {t["key"]: t for t in TROUBLES}
 
 
@@ -115,7 +115,7 @@ def flowing():
         from whatifs import comiccheck as CC
         verdict = CC.verdict
         def verdict_(row, path=None, *a, **k):
-            fid = str((row or {}).get("id") or ""); no = life.world.f("check_no"); book = os.path.join(life.dir, "check_failed.txt")      # a job is a fork: what it fails is written where the next job reads it
+            fid = str((row or {}).get("id") or (re.findall(r"SC\d{12,}", str(path)) or [""])[0]); no = life.world.f("check_no"); book = os.path.join(life.dir, "check_failed.txt")      # a job is a fork: what it fails is written where the next job reads it
             done = open(book, encoding="ascii").read().split() if os.path.exists(book) else []
             if no is not None and fid and (not done or done[0] == fid) and len(done) < no.get("n", 0):      # one film fails its own check twice (the trouble judge2)
                 with open(book, "a", encoding="ascii") as f: f.write(fid + "\n")
@@ -191,7 +191,7 @@ def came_out(life):
 def main(argv):
     if not argv or argv[0] == "list":
         print("alone (60 days), short (14 days)"); [print(f"{t['key']}: {t['name']}") for t in TROUBLES]; return 0
-    play, keep = argv[0], os.path.abspath(argv[1]); days = int(argv[2]) if len(argv) > 2 else SHORT_DAYS if play == "short" else DAYS if play == "alone" else BY_KEY[play].get("play_days", 8)
+    play, keep = argv[0], os.path.abspath(argv[1]); days = int(argv[2]) if len(argv) > 2 else SHORT_DAYS if play == "short" else DAYS if play == "alone" else BY_KEY[play].get("play_days", 5)
     if play not in ("alone", "short") and play not in BY_KEY: raise SystemExit(f"no play {play}: python tools/alone60.py list")
     if os.environ.get("PYTHONHASHSEED") != "0": os.environ["PYTHONHASHSEED"] = "0"; os.execv(sys.executable, [sys.executable, os.path.abspath(__file__)] + argv)
     L.LIVES["N"] = life_of(play, days)
