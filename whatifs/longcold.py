@@ -6,7 +6,7 @@
 # taken back and the next change tried if not. A change applies only to films begun after it was set: the film being made is
 # never touched. ONE row (kind longcold on tab Stories) holds the door, the change in force, since which film, and what was tried.
 from __future__ import annotations
-import datetime as dt, json, statistics
+import datetime as dt, json, re, statistics
 from whatifs.core import DEFAULTS, S, iso, log, now_utc, parse_iso, safe_rows, scrub, set_setting, store
 from whatifs import lifetime as LIFE
 
@@ -140,7 +140,7 @@ def _metric(row, pub, now):
     return {"id": fid, "line": span_line or line, "yt": yt, "pub": pub, "age": (now - pub).total_seconds() / 86400, "impressions4": imp4,
             "impressions8": imp8, "ctr8": ctr8, "cover_turned": turned, "views": views, "views7": views7,
             "ret30": ret30, "drop15": drop15, "line15": line, "s15": at, "watched": watched,
-            "stopped": (str(life.get("state") or "") == "stopped") if life else None,
+            "stopped": (str(life.get("state") or "") == "stopped") if life else None, "made": str(row.get("ts") or ""),
             "title": " ".join(str(row.get("title") or "").split())}
 
 def _passes(f, door, mk):
@@ -196,7 +196,17 @@ def _winner(f, priors, mk):
     return bool(priors) and f["views7"] >= mk["takeoff_x"] * statistics.median(priors)
 
 # ------------------------------------------------------------------ the one question, replayed over the films in order
-def _judge(mets):
+PAPER_CHANGES = ("other_kind", "other_title_form", "search_title", "other_opening", "earlier_change", "sibling_next")      # made where the paper is begun, weeks before its film while papers wait ahead
+
+def _had_it(f, active, keys):
+    """Was this film made after the change was set? One made before never had it and says nothing of it (JOB K21); a time that is not known counts as before."""
+    at = parse_iso(keys.get(f"{active['door']}:{active['word']}:{active['baseline'][-1]['id']}") or "")
+    made = parse_iso(f.get("made") or "")
+    m = re.match(r"SC(\d{14})", f["id"])      # a drawn film's id is the second its paper was begun
+    if m and active["word"] in PAPER_CHANGES: made = dt.datetime.strptime(m.group(1), "%Y%m%d%H%M%S").replace(tzinfo=dt.timezone.utc)
+    return not at or not made or made >= at
+
+def _judge(mets, keys=None):
     """(state, events) of the whole run: the first shut door alone, one change held for two films at a time. Pure: writes nothing, sends nothing."""
     tried, standing, standing_step, standing_since = [], {}, {}, {}
     active = run_door = None; run = []; door0_run = []; steepest, middle, winners, events = [], [], [], []
@@ -216,7 +226,7 @@ def _judge(mets):
             if len(door0_run) >= 10 and len(door0_run) % 5 == 0: events.append(("halve", f["id"], len(door0_run)))
         else: door0_run = []
         if active:
-            if _passes(f, active["door"], _marks_with(f)) is not None: active["under"].append(f)      # until its door is read it is neither kept nor taken back
+            if _passes(f, active["door"], _marks_with(f)) is not None and _had_it(f, active, keys or {}): active["under"].append(f)      # until its door is read it is neither kept nor taken back
             if len(active["under"]) < 2: continue
             opened = all(_passes(x, active["door"], _marks_with(f)) for x in active["under"])
             tried.append({"door": active["door"], "step": active["step"], "change": active["word"],
@@ -292,14 +302,18 @@ def other_kinds(exclude=()):
 def pick_idea(waiting, word=None):
     """The waiting idea a new paper takes: first in the queue, a hit's sibling when sibling_next stands, when other_kind stands the first of a standing kind that none of our last three films had."""
     if not waiting: return None
+    w = word if word is not None else now()
     try:
         from whatifs import worlds as WORLDS
         if WORLDS.on():
             from whatifs import comicidea as CI2
+            d = lambda it: it[1] if isinstance(it, (list, tuple)) else it
+            kinds = other_kinds([str(x.get("kind") or "") for x in CI2.ideas("taken")[:3]]) if w == "other_kind" else []
+            asked = [it for it in waiting if (w == "sibling_next" and d(it).get("hit")) or d(it).get("kind") in kinds]      # JOB K21: the change in force narrows the choice; before, the worlds never heard of it
+            if asked: waiting = [it for it in waiting if it in asked or d(it).get("source") == "owner" or d(it).get("first")]
             return WORLDS.take(waiting, CI2.ideas("taken"))      # 27 Dec 2026: many worlds - his own first, then the best whose world is not among the last three taken
     except Exception:
         pass
-    w = word if word is not None else now()
     ours = [it for it in waiting if isinstance(it, (list, tuple)) and len(it) > 1 and isinstance(it[1], dict)]
     if w == "sibling_next":
         for it in ours:
@@ -399,7 +413,7 @@ def read(now=None):
     try:
         mets = measured(now)
         if not mets and not state(): return {}
-        st, events = _judge(mets)
+        st, events = _judge(mets, state().get("activated_keys"))
     except Exception as e:
         log(f"long films' cold start was not read: {scrub(e)[:140]}", "WARN"); return state()
     old = state(); fired = dict(old.get("fired") or {}); keys = dict(old.get("activated_keys") or {})

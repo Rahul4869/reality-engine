@@ -2109,7 +2109,7 @@ def test_no_viewer_or_writer_text_names_the_sellers_brand(setting):
     assert "for the channel Other Show:" in brief and core.CHANNEL_TOKEN not in brief, brief[:200]
     told = []
     CR.intake_technique({"id": "x1", "title": "t"}, ask_fn=lambda role, system, user, **k: told.append(system) or {}, episode="T")
-    assert told and "head of craft for Other Show, a faceless" in told[0] and core.CHANNEL_TOKEN not in told[0], told
+    assert told and "head of craft for Other Show, a channel of drawn what-if stories" in told[0] and core.CHANNEL_TOKEN not in told[0], told
 
 def test_an_empty_channel_name_falls_back_loudly_once(monkeypatch, setting):
     """RULING_B10D D12 (C-SF F6): an empty CHANNEL_NAME cell is no silent fallback - the shipped default name is used and the owner is told once per process."""

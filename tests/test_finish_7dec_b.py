@@ -101,7 +101,7 @@ def test_11_every_job_that_can_write_a_card_that_asks_carries_the_dashboards_thr
                         env = dict(job.get("env") or {}, **(s.get("env") or {}))
                         if cmd in ASKS and any(env.get(k) != "${{ secrets.%s }}" % k for k in CF): bad.append((f, jn, cmd))
     assert not unknown and not bad, (unknown, bad)
-    sp = _wf("special.yml")["jobs"]; assert not any(k in sp["due"]["env"] for k in CF)          # the look keeps the heavy job's env (tests/test_pr10_machine_time.py)
+    assert list(_wf("special.yml")["jobs"]) == ["special"]          # K32_2: the daily look left with the reels (tests/test_pr10_machine_time.py)
 
 
 # ------------------------------------------------------------------ item 12: the e-mail's subject says the thing

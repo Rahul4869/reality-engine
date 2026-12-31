@@ -850,7 +850,7 @@ def appeal(ids=None, wd=None, now=None, voice=False):
             if isinstance(u, dict) and u.get("text"): line = str(u["text"]); break
             if isinstance(u, dict) and u.get("words"): line = " ".join(str(w.get("w") or "") for w in u["words"] if isinstance(w, dict)); break
         if not line.strip(): continue
-        cap6 = "We record the voice line by line, then lay it over the picture."
+        cap6 = "We make the voice line by line, then lay it over the picture."
         wave_p = None
         if f["man"].get("waveform") and os.path.isfile(os.path.join(f["base"], str(f["man"]["waveform"]))): wave_p = os.path.join(f["base"], str(f["man"]["waveform"]))
         still_v = f["stills"][0] if f["stills"] else None

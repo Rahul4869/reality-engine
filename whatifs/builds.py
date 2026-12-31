@@ -6,8 +6,10 @@ from whatifs import machine_time as MT          # PR10 R5 (M3): outside the room
 
 API = "https://api.github.com"
 
-def _h(own=False):
-    tok = (not own and env("GH_MERGE_TOKEN")) or env("GH_ACTIONS_TOKEN") or env("GH_TOKEN")      # v11.1: the tick's own token (actions: write only)
+_EXPIRED = [False]      # JOB K22: GitHub refused his GH_MERGE_TOKEN as no key at all (_his_key): the run's own key serves
+
+def _h(tok="", own=False):
+    tok = tok or (not own and not _EXPIRED[0] and env("GH_MERGE_TOKEN")) or env("GH_ACTIONS_TOKEN") or env("GH_TOKEN")      # v11.1: the tick's own token (actions: write only)
     return {"Authorization": f"Bearer {tok}", "Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28"}
 
 def either(call):
@@ -29,6 +31,7 @@ def dispatch(workflow, inputs, ref="main"):
         go = _priced(inputs)
         if go is None: return False
         inputs, est = go
+    if not FAKE: _his_key()
     if FAKE: log(f"FAKE dispatch {workflow} {json.dumps(inputs)[:120]}"); ok = True
     else:
         import requests
@@ -40,6 +43,28 @@ def dispatch(workflow, inputs, ref="main"):
     if ok and est is not None: _book(inputs, est)
     return ok
 
+HIS_KEY = "pipeline_stop|hiskey"      # not under REFUSED_KEY: its headline would say a job was not started
+def his_key_expired():
+    """True = GitHub refuses GH_MERGE_TOKEN as no key at all (asked now)."""
+    if not FAKE: _his_key()
+    return _EXPIRED[0]
+
+def _his_key():
+    """His key expires (a year at most) and every start of a film went with it. Asked before a start: refused (401) = the run's own key starts the jobs and ONE line says which to renew; it leaves when his key works. Never raises."""
+    his, own = env("GH_MERGE_TOKEN"), env("GH_ACTIONS_TOKEN") or env("GH_TOKEN")
+    if not (his and own) or own == his: return      # as either(): there is a second key to start with
+    try:
+        import requests
+        from whatifs import notify as NT
+        code = requests.get(f"{API}/repos/{env('GH_REPO')}", headers=_h(his), timeout=15).status_code
+        if code not in (200, 401): return
+        _EXPIRED[0] = code == 401
+        if _EXPIRED[0]:
+            NT.send("pipeline_stop", "Your GitHub key GH_MERGE_TOKEN is refused (it has most likely expired): no new long film is begun and your Merge button does not work. Make a new key on GitHub "
+                    "(Settings, Developer settings) and save it as the secret GH_MERGE_TOKEN. Shorts and finished films go on.", tier="now", default="long films wait for the new key", dedupe_key=HIS_KEY)
+        elif any(x.get("dedupe_key") == HIS_KEY for x in NT.open_rows()): NT.close_key(HIS_KEY, "your GitHub key works again")
+    except Exception as x: log(f"the GitHub key was not asked about: {scrub(x)[:120]}", "WARN")
+
 def _machine_room(inputs):
     """M11: every build meets the machine's door here too (one that waited for the 1st, one a card starts): refused, it stays where it waits and he is told."""
     what = "repair" if str(inputs.get("kind")) == "repair" else "build"
@@ -49,7 +74,7 @@ def _machine_room(inputs):
     return ok
 
 # ------------------------------------------------------------------ TO2 (REVIEW1 area 3 #7, Duet job 15 F11 / job 16 M1): GitHub's refusals are never silent
-REFUSED_WHAT = {"special.yml": "the job that makes the Shorts and the specials", "claude-build.yml": "a build of a change or a repair",
+REFUSED_WHAT = {"special.yml": "the job that makes the films and the Shorts", "claude-build.yml": "a build of a change or a repair",
                 "fix.yml": "your fix request", "sheets.yml": "the character pictures job", "preview.yml": "the preview job", "preprod.yml": "pre-production (the writing of the next long video ahead of its slot)", "checks.yml": "the checks of a merged change",
                 "lookahead.yml": "the monthly look at a day still to come"}
 REFUSED_KEY = "pipeline_stop|github|"      # one alarm a workflow GitHub refuses to start; it closes by itself at the first start GitHub accepts
@@ -120,7 +145,7 @@ def _month_room(inputs):
     (governor.production_room_inr keeps the other pockets out). 0.0 for every other build, and after MONTH_REPAIRS of them this month."""
     from whatifs import governor as G
     if str(inputs.get("kind")) != "repair" or not str(inputs.get("spec") or "").startswith(STOPS_FILMS) or _month_repairs() >= MONTH_REPAIRS or G.monthly_cap_reached(maintenance=True): return 0.0
-    return max(0.0, G.production_room_inr() + max(0.0, S("BUDGET_MAINT_RESERVE_INR", float)) - G.build_reserve_used_inr())
+    return max(0.0, G.production_room_inr() + G.maint_inr() - G.build_reserve_used_inr())
 
 def _key(inputs):
     """A build's one key (its waiting entry, its card, the machine-time hold). JOINB J7 (TO-a): every repair of a FAILED RUN has one key - while one
@@ -198,7 +223,7 @@ def holds_at(est, room, repair=False):
         from whatifs import governor as G
         if not repair and est > S("BUILDS_MONTH_INR", float) - G.builds_spent_inr(): return None      # TO1 (g): the upper stop is never a repair's
         prod = G.production_room_inr()
-        maint = max(0.0, S("BUDGET_MAINT_RESERVE_INR", float)) - G.build_reserve_used_inr() + min(0.0, prod)
+        maint = G.maint_inr() - G.build_reserve_used_inr() + min(0.0, prod)
         free = G.build_free_inr(repair)      # THIRD PR T9 follow-up: as build_room_inr reads it, by the same function (a bridge's saving is never a build's); JOINB: M, never the reserve's part that bridges the month)
         now_b = G.cap_inr() - G.breakout_fund_inr(); most = G.cells_most_inr()
     except Exception as x: log(f"the budget that would hold a build was not read ({scrub(x)[:120]})", "WARN"); return None
@@ -337,7 +362,7 @@ def repair_shut(films=False):
     import datetime as dt
     from whatifs import governor as G, manage, unwatched as UNW
     most = int(S("MAX_REPAIRS_PER_WEEK", float)); since = iso(now_utc() - dt.timedelta(days=7))
-    if most < 1: return "repairs are switched off", "Open your Sheet, tab Settings, and set MAX_REPAIRS_PER_WEEK to 3", False
+    if most < 1: return "repairs are switched off", "Open your Sheet, tab Settings, and set MAX_REPAIRS_PER_WEEK to 1 or more", False
     if sum(str(r.get("message") or "").startswith("repair attempt ") and str(r.get("ts") or "") > since for r in store().rows("Run_Log")) >= most: return f"the week's {most} repairs are used", "Give this card to a coding assistant, or wait: it is asked for again when the week has a place", True
     if manage.paused(): return "the pipeline is paused", "Tap Resume, and the repair starts at the next stop", False
     if UNW.claude_empty(): return "Claude's credit is used up", "Recharge Claude on the page its card names; until then it waits and is tried again by itself", True
@@ -348,7 +373,7 @@ def repair_shut(films=False):
         if est > G.build_room_inr(repair=True) and est > _month_room({"kind": "repair", "spec": STOPS_FILMS if films else REPAIR_SPEC}): return "this month's money for repairs is used up", "Its own card lets you start it sooner", True
     return "", "", False
 
-SUITE_SHARDS = 12
+SUITE_SHARDS = 18
 SUITE_JOB = "guard_and_rehearsal"          # PR10: Checks begins with a one-minute job (already_green); a commit is green only once the suite's own check run exists (a skipped one counts: the tree rule skipped it)
 BITTEN_JOB = "bitten"          # M11: the private repository's road - the suite's job then shows "skipped", only after this one has ended (it needs it)
 
@@ -1105,7 +1130,7 @@ def _on_default(row):
         if held:
             log(f"#{n} is not merged by itself: it changes {', '.join(held[:3])}", "WARN")
             _keep_open(row, f"it changes {', '.join(held[:3])} (workflows, tools or a guarded file), so it never merges by itself - tap Merge when you want it live",
-                       hours=_left_h(row), default="waits; expires after 7 days")
+                       hours=_left_h(row), default=f"waits; expires after {MERGE_CARD_DAYS} days")
             return
         ok, msg = merge_pr(n, "auto-merge after 24 h green (decision 11)"); log(msg)
         from whatifs import notify as NT
@@ -1135,7 +1160,7 @@ def _merge_card(pr, kind, note=""):
     tweak = kind == "tweak" and S("AUTO_MERGE_TWEAKS_ON", bool) and not note
     text = f"Change #{pr} ({kind}) is built{'' if kind == 'repair' and note else ' and its checks are running'}. " + ("It merges by itself 24 h after every check is green unless you stop it." if tweak else "Tap Merge when you want it live.") + (f" {note}" if note else "")
     return NT.send("build_ready", text, [("Merge", f"MERGE #{pr}"), ("Reject", f"REJECT #{pr}")], tier="now", urgent=False,
-                   default="auto-merge after 24 h green" if tweak else "waits; expires after 7 days", expires_h=24 if tweak else 24 * 7, dedupe_key=f"build|{pr}")
+                   default="auto-merge after 24 h green" if tweak else f"waits; expires after {MERGE_CARD_DAYS} days", expires_h=24 if tweak else 24 * MERGE_CARD_DAYS, dedupe_key=f"build|{pr}")
 
 NT_REGISTERED = False
 def ensure_registered():

@@ -8,7 +8,7 @@
 <!--
   Mission Control, the owner's phone dashboard (rebuilt 6 Dec 2026, his item 570: "a compact dashboard which can make me see the world and
   control my business"). Served by the relay Worker at /app/<APP_PATH>/ (relative API paths; the Worker is unchanged). One scrolling page:
-  Home (status, Needs you, Your goal, Channel), Videos, Money (balances, reminders, recharge), More (health, controls, the box, and - each behind
+  Home (status, Needs you, Your goal, Channel), Videos, Money (balances, reminders, recharge), Growth, Settled (with NEEDS_LIST_ON FALSE: More - health, controls, the box, and - each behind
   one tap - decided, learning, the lab, the plan, his inputs). Data: GET api/snapshot (whatifs/dash.py build_snapshot), re-read every minute.
   Taps: POST api/action {verb} -> dash.route; POST api/input {text, card} -> his desk. 401 -> PIN screen (first login enrols the PIN).
   Opened as a file it shows the SAMPLE snapshot below (marked SAMPLE on the page); when served it never does.
@@ -643,7 +643,7 @@ const expanded = new Set(); // the rows of Needs you he opened: the full card sh
 /* ------------------------------------------------------------------ health and status */
 function healthState() {      // green ONLY when runs were read, the reading is fresh and every run is fine; a failed, empty, missing or old reading is said in words
   const h = S.health || {}, runs = Array.isArray(h.last_runs) ? h.last_runs : [], age = Date.now() - new Date(S.generated_at || "").getTime();
-  if (runs.some(x => !x.ok)) return { k: "bad", runs, head: "A run failed", line: "Health: a run failed - More shows which", note: "", tag: "Look", cls: "neg", light: "bad" };
+  if (runs.some(x => !x.ok)) return { k: "bad", runs, head: "A run failed", line: "Health: a run failed - see Health for which one", note: "", tag: "Look", cls: "neg", light: "bad" };
   if (!S.health || h.read === "failed") return { k: "unread", runs, head: "Health not read", line: "Health: the reading failed - this is not a green light", note: h.note || "The health check could not be read. It is read again on the next run.", tag: "Not read", cls: "low", light: "off" };
   if (!runs.length) return { k: "none", runs, head: "No runs read yet", line: "Health: no run has been read yet - nothing to judge", note: h.note || "This is not a green light.", tag: "Not read", cls: "low", light: "off" };
   if (!(age <= 3 * H)) return { k: "old", runs, head: "Reading is old", line: "Health: last read " + ago(S.generated_at) + " - too old to call fine", note: "No newer reading has arrived. This is not a green light.", tag: "Not read", cls: "low", light: "off" };
@@ -658,7 +658,7 @@ function status() {           // ONE word for the whole business: PROBLEM, PAUSE
   if (stands()) return { k: "bad", word: "PROBLEM", icon: "alert", line: stands() };
   if (al.length) return { k: "bad", word: "PROBLEM", icon: "alert", line: (al[0].name ? al[0].name + (al.length > 1 ? " and " + (al.length - 1) + " more" : "") : plural(al.length, "alarm") + " open") + " - read " + (al.length > 1 ? "them" : "it") + " below." };
   if (empty.length) return { k: "bad", word: "PROBLEM", icon: "alert", line: `${empty[0].name} has no money left: new videos wait until you recharge it.` };
-  if (hs.k === "bad") return { k: "bad", word: "PROBLEM", icon: "alert", line: "A run of the pipeline failed. Health, under More, says which." };
+  if (hs.k === "bad") return { k: "bad", word: "PROBLEM", icon: "alert", line: "A run of the pipeline failed. The Health part says which." };
   if (e.status === "paused") return { k: "paused", word: "PAUSED", icon: "pause", line: "Every film that is not public yet is held until you resume." };
   if (!S.engine) return { k: "none", word: "NO DATA", icon: "dash", line: "The pipeline has not sent its state yet." };
   if (needs && needs.length) return { k: "needs", word: "NEEDS YOU", icon: "bell", line: "First: " + needs[0].title + (needs.length > 1 ? " (and " + (needs.length - 1) + " more below)" : "") };      // the same list as below, its first card by name
@@ -1095,7 +1095,7 @@ function partMoney() {
     <div class="card"><p class="sub" style="margin:0 0 8px">Coming in</p><div class="list">
       <div class="li"><p>Affiliate sign-ups<br><small>Links in descriptions</small></p><b class="num">${inr(rev.affiliate || 0)}</b></div>
       <div class="li"><p>YouTube ads<br><small>${rev.ads == null ? "Start after the Partner Programme's bar" : "This month"}</small></p><b class="num">${rev.ads == null ? "Not yet" : inr(rev.ads)}</b></div>
-      <div class="li"><p>Client videos<br><small>If you switch them on</small></p><b class="num">${inr(rev.clients || 0)}</b></div></div></div></div><div class="blk">
+      <div class="li"><p>Client videos<br><small>From your revenue log</small></p><b class="num">${inr(rev.clients || 0)}</b></div></div></div></div><div class="blk">
     ${(m.modes || []).length ? fold("modes", "Spending mode", ((m.modes || []).find(x => x.id === mode) || {}).name || "", `<div class="modes" role="radiogroup" aria-label="Spending mode">
       ${(m.modes || []).map(x => `<button class="mode" role="radio" aria-checked="${x.id === mode}" data-mode="${esc(x.id)}"><b>${esc(x.name)}</b><em>${x.cost ? inr(x.cost) + " a month" : "Self-funding"}</em><span>${esc(x.text)}</span></button>`).join("")}</div>`) : ""}
     ${moneyMore(m)}</div>`;
@@ -1151,19 +1151,18 @@ function controlsCard() {
         <button class="btn ${on("wa_answers") ? "bad" : "good"}" data-waphone="${on("wa_answers") ? "WALOST" : "WABACK"}">${on("wa_answers") ? "My phone is lost: stop WhatsApp" : "Turn WhatsApp answers back on"}</button></div>
       <div class="switch-row"><p>Dashboard PIN<small>Lost a phone? A new PIN signs out every phone.</small></p>
         <button class="btn ghost" data-newpin="1">New PIN</button></div>
-      ${"localizations" in st ? tg("localizations", "Titles in 6 languages", "Spanish, Portuguese, Hindi, German, French, Indonesian.") : ""}
-      ${"visual_lab" in st ? tg("visual_lab", "Visual lab", "New picture styles are tried on a few videos and judged by the numbers.") : ""}
+      ${"localizations" in st ? tg("localizations", "Titles in other languages", "Long videos get their title and description in other languages too.") : ""}
+      ${"visual_lab" in st ? tg("visual_lab", "Visual lab", "Once a week the numbers of each picture treatment are compared; an idea comes as a card, never built by itself.") : ""}
       ${"facts_watch" in st ? tg("facts_watch", "Platform watch", "YouTube's and the providers' pages are read each week for changes.") : ""}
       ${"affiliate_block" in st || "affiliate_block" in sw ? tg("affiliate_block", "Affiliate links", "Disclosed links in descriptions and the pinned comment.") : ""}
-      ${"upload_lock" in st || "upload_lock" in sw ? tg("upload_lock", "Upload lock", "On while YouTube keeps uploads private: new videos wait. Switch it off once Google has approved the audit.") : ""}
+      ${"upload_lock" in st || "upload_lock" in sw ? tg("upload_lock", "Upload lock", "On while uploads are closed: new videos wait. After a video vanished or was rejected it switches off by itself. If YouTube kept an upload private, switch it off here once a video can be public.") : ""}
       ${"skip_below_bar" in st || "skip_below_bar" in sw ? tg("skip_below_bar", "Skip a slot below the bar", "Off: the best version is always made. On: a slot whose best idea is below the quality bar is skipped.") : ""}
       ${"character_theater" in st || "character_theater" in sw ? tg("character_theater", "Characters on screen", "Your approved character portraits appear in the videos.") : ""}
-      ${"clip_sound" in st || "clip_sound" in sw ? tg("clip_sound", "Real sound under every clip", "A sound model watches each moving clip and makes the sound of what it shows, under the voice. About Rs 2.5 a Short. Off: the sound made by code.") : ""}
+      ${"clip_sound" in st || "clip_sound" in sw ? tg("clip_sound", "Real sound under every clip", "A sound model watches each moving clip and makes the sound of what it shows, under the voice. Off: the sound made by code.") : ""}
       ${S.program && "shorts_series" in S.program ? tp("shorts_series", "Shorts Series - kept for the day you are in the Partner Program; nothing changes today") + tp("hype_ask", "Ask for Hype - kept for the day you are in the Partner Program; nothing changes today") : ""}
-      ${known(st.shorts_per_week) ? `<div class="switch-row"><p>Shorts a week<small>Every topic starts as a Short. A tap sets how many a week at once, from the next Short on${known(((S.videos || {}).cost || {}).short_inr) ? `; each Short costs about ${inr(S.videos.cost.short_inr)}` : ""}.</small></p>
+      ${known(st.shorts_per_week) ? `<div class="switch-row"><p>Shorts a week<small>A tap sets how many a week at once, from the next Short on${known(((S.videos || {}).cost || {}).short_inr) ? `; each Short costs about ${inr(S.videos.cost.short_inr)}` : ""}.</small></p>
         <div class="stepper"><button data-step="-1" aria-label="Fewer Shorts">−</button><output id="spd">${st.shorts_per_week}</output><button data-step="1" aria-label="More Shorts">+</button></div></div>` : ""}
-      <div class="actions"><button class="btn ghost wide" data-undo="1">Undo the last change</button>
-        <a class="btn wide" href="${S.whatsapp ? "https://wa.me/" + esc(S.whatsapp) : "#"}" ${S.whatsapp ? 'target="_blank" rel="noopener"' : 'aria-disabled="true"'} data-wa="1">Talk it through on WhatsApp</a></div>
+      <div class="actions"><a class="btn wide" href="${S.whatsapp ? "https://wa.me/" + esc(S.whatsapp) : "#"}" ${S.whatsapp ? 'target="_blank" rel="noopener"' : 'aria-disabled="true"'} data-wa="1">Talk it through on WhatsApp</a></div>
     </div>`;
 }
 function openRow(r) {         // an open row of his inputs with its taps ("Build it", "Take it back"), as on WhatsApp
@@ -1352,7 +1351,7 @@ async function tapVerb(caseId, verb, label) {
     return;
   }
   if (/reject|redo|take it down/i.test(label)) { const okc = await confirmSheet(label + "?", String(c.title || "") + ". You can change your mind later.", label); if (!okc) return; }
-  const done = { "Merge now": "Merged. The next run uses it; Undo is under More.", "Reject": "Rejected. Nothing changed.", "Lock these": "Locked. The portraits appear from the next video.",
+  const done = { "Merge now": "Merged. The next run uses it.", "Reject": "Rejected. Nothing changed.", "Lock these": "Locked. The portraits appear from the next video.",
                  "Redo": "New portraits are being drawn.", "Build it": "Build started. You get the result to merge.", "Park": "Parked for the weekly review.", "Mark as done": "Marked as linked." }[label] || "Sent.";
   return rule(c.id, label, verb, done);
 }
@@ -1444,11 +1443,6 @@ document.addEventListener("click", async ev => {
     const cur = (S.settings || {}).shorts_per_week, nv = Math.max(1, Math.min(5, cur + Number(t.dataset.step)));
     if (nv === cur) return;
     if (await send(`SET|shorts_per_week|${nv}`, nv + " Shorts a week")) { S.settings.shorts_per_week = nv; render(); }
-    return;
-  }
-  if (t.dataset.undo) {
-    const okc = await confirmSheet("Undo the last change?", "The last setting or merged change is reverted, with checks, then merged.", "Undo");
-    if (okc) await send("UNDO", "Undo queued");
     return;
   }
   if (t.dataset.wa && !S.whatsapp) { ev.preventDefault(); toast("WhatsApp is not connected yet."); }

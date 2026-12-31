@@ -57,6 +57,14 @@ def record(film_id, status, evidence=None, digest="", judge_version=""):
     _put(film_id, VERDICT, s, dict(evidence or {}, digest=str(digest or ""), judge_version=str(judge_version or "")))
 
 
+def judge_making(row, path=None):
+    """(status, evidence) of the making-of: its check is code alone (makingof.verdict), and the door writes what it says. No other row is judged here."""
+    from whatifs import makingof as MK
+    if str((row or {}).get("kind") or "") != MK.KIND: return "void", {"why": "not the making-of"}
+    st, ev = MK.verdict(row, path); record(row["id"], st, ev, ev.get("digest", ""), ev.get("version", ""))
+    return st, ev
+
+
 def record_stills(film_id, answer, evidence=None):
     """JOB 45 item 1: the stills look's same-figure / one-style answer of a Short's make: "pass", "fail" or "void" (anything else is refused)."""
     a = str(answer or "").strip().lower()
@@ -187,18 +195,21 @@ def record_taken(film_id, vid):
     _put(film_id, TAKEN, "confirmed", {"vid": str(vid or "")})
 
 
-def _status_of(film_id):
+def _status_of(film_id, strict=False):
+    """strict: a tab that cannot be read raises - for the one who must not take "not read" for "no refusal"."""
     fid = str(film_id or ""); st = store()
     for tab, key in (("Episodes", "episode_id"), ("Specials", "id")):
         try: r = next((x for x in st.rows(tab) if str(x.get(key) or "") == fid), None)
-        except Exception: r = None
+        except Exception:
+            if strict: raise
+            r = None
         if r: return str(r.get("status") or "")
     return ""
 
 
-def his_refusal(film_id, status=None):
+def his_refusal(film_id, status=None, strict=False):
     """True for a film HE refused: HELD_BY_OWNER, KILLED or a Short whose status starts "HELD (his word". Never renamed, never judged, never posted."""
-    s = str(_status_of(film_id) if status is None else status or "")
+    s = str(_status_of(film_id, strict) if status is None else status or "")
     if s.upper() == "HELD_BY_OWNER" and str(film_id or "") in _HIS_BACK: return False      # JOB 34 Z6: his own hold, taken back by his own tap (his_back)
     return s.upper() in REFUSALS or s.startswith(HIS_WORD)
 
@@ -453,10 +464,10 @@ def felt_lock():
 
 GOOGLE_KEY = "recharge|google"             # the ONE card about Google's money (steward.tell_account writes it too, when Google itself refuses)
 GOOGLE_WHY = "Google's balance"
-GOOGLE_LINE = ("Recharge Google: no new Short is started. The pipeline counts USD {left:.2f} left with Google, and one Short needs about USD {need:.2f} of it (its pictures, and the looks at the finished film: "
+GOOGLE_LINE = ("Recharge Google: no new Short is started. The pipeline counts USD {left:.2f} left with Google, and one Short needs about USD {need:.2f} of it (for the {what}: "
                "without them it could never go out). Nothing is paid for meanwhile. Recharge Google: {url} - then tap I have recharged on your dashboard's Money tab and type the "
                "balance Google's own page shows now, in US dollars. If that page shows more already, typing it is enough.")
-GOOGLE_UNTOLD = ("Recharge Google: no new Short is started. Google itself said that its balance ran out, and one Short needs about USD {need:.2f} of it (its pictures, and the looks at the finished film: "
+GOOGLE_UNTOLD = ("Recharge Google: no new Short is started. Google itself said that its balance ran out, and one Short needs about USD {need:.2f} of it (for the {what}: "
                  "without them it could never go out). Nothing is paid for meanwhile. Recharge Google: {url} - then tap I have recharged on your dashboard's Money tab and type the "
                  "balance that page shows now, in US dollars. It is tried again by itself every day.")
 GOOGLE_WAIT_H, GOOGLE_TRY_H = 48, 24       # row 27: how long his word about a short count is waited for; how long Google's own refusal holds before it is tried again
@@ -489,7 +500,8 @@ def google_short(form=None):
     if left is not None and left >= need: return ""
     by_him = left is None or S("GOOGLE_SHORT_SINCE") and not _since("GOOGLE_SHORT_SINCE", GOOGLE_WAIT_H)
     if by_him and not _since("GOOGLE_REFUSED_AT", GOOGLE_TRY_H): return ""
-    return (GOOGLE_UNTOLD if by_him else GOOGLE_LINE).format(left=max(0.0, left or 0.0), need=need, url=DS.recharge_urls()["google"])
+    from whatifs import steward as STW
+    return (GOOGLE_UNTOLD if by_him else GOOGLE_LINE).format(left=max(0.0, left or 0.0), need=need, url=DS.recharge_urls()["google"], what=STW.what_stops("google", names=True))
 
 
 YOUTUBE_KEY, YOUTUBE_WHY = "uploads_private|youtube_refuses", "YouTube refuses our channel"

@@ -149,7 +149,7 @@ def tell_unreadable():
         key = f"money_cell|{c}|{v}"[:200]
         if any(r.get("dedupe_key") == key for r in store().rows("Owner_Actions")): continue
         left = "Until then that month has no limit of its own." if c == "MONTH_CAP_OVERRIDES" else "Until then it counts as not typed." if c in MONTH_CELLS else f"Until then Rs {float(DEFAULTS[c][0]):,.0f} counts, the figure it came with."
-        NT.send("money_cell", f"I cannot read a sum of money in your Sheet: tab Settings, cell {c}, says '{v[:60]}'. Please type it as digits, for example {'2027-01=13250' if c in MONTH_CELLS else '13250'}. {left}", tier="now", default="the figure named here counts", dedupe_key=key); n += 1
+        NT.send("money_cell", f"I cannot read a sum of money in your Sheet: tab Settings, cell {c}, says '{v[:60]}'. Please type it as digits, for example {'2027-01=10000' if c in MONTH_CELLS else '10000'}. {left}", tier="now", default="the figure named here counts", dedupe_key=key); n += 1
     return n
 
 def breakout_fund_inr():
@@ -302,9 +302,9 @@ def _push_more_inr():
     over, free = _push_past_part()
     return max(0.0, free - over) + max(0.0, breakout_fund_left_inr() - max(0.0, over - free))
 
-def month_spend_of(prefixes):
-    """v9.4a: this month's spend on Cost_Log rows whose role or item starts with one of the prefixes (earmarked lines, growth extras)."""
-    mk = now_utc().strftime("%Y-%m"); tot = 0.0
+def month_spend_of(prefixes, mk=None):
+    """v9.4a: this month's spend (mk: another month's) on Cost_Log rows whose role or item starts with one of the prefixes (earmarked lines, growth extras)."""
+    mk = mk or now_utc().strftime("%Y-%m"); tot = 0.0
     for r in store().rows("Cost_Log"):
         if r.get("basis") == "summary" or not str(r.get("ts", "")).startswith(mk): continue
         key = f"{r.get('role') or ''} {r.get('item') or ''}".lower()
@@ -315,16 +315,57 @@ def month_spend_of(prefixes):
 
 def _prefixes(key): return [x.strip().lower() for x in str(S(key) or "").split(",") if x.strip()]
 
+# NO MONEY LIES ASLEEP: long films first, a pocket holds what it really used in the last month, never above its cell; what bought nothing is the films'
+def _pocket(cell_inr, used_last):
+    """What a pocket of `cell_inr` rupees holds this month; used_last() = what was really paid out of it last month."""
+    cell_inr = max(0.0, cell_inr)
+    return min(cell_inr, max(0.0, used_last())) if cell_inr and long_first() else cell_inr
+
+MAINT_FLOOR_INR = 100.0      # what the overhead roles could spend before K51 (the whole cell): the pocket never falls below it, or they are refused and the pipeline stands still
+
+def maint_inr():
+    """The maintenance part: its users are the month's builds and the overhead roles with no cap of their own (costguard.UNCAPPED). Never under MAINT_FLOOR_INR (or its cell, where that is lower)."""
+    def used():
+        from whatifs import costguard as CG
+        mk = _last_month_key(); return sum(float(r.get("inr") or 0) for r in store().rows("Cost_Log") if r.get("basis") != "summary" and str(r.get("ts", "")).startswith(mk)
+                                           and (str(r.get("item") or "") == BUILD_ITEM or str(r.get("role") or "") in CG.UNCAPPED))
+    cell = max(0.0, S("BUDGET_MAINT_RESERVE_INR", float)); return max(min(cell, MAINT_FLOOR_INR), _pocket(cell, used))
+
+def earmark_inr():
+    used = month_spend_of(_prefixes("BUDGET_EARMARK_ITEMS"), _last_month_key()) if long_first() else 0.0
+    return S("BUDGET_EARMARK_INR", float) - (max(0.0, S("BUDGET_EARMARK_INR", float) - used) if long_first() else 0.0)      # only ever subtracted: 0 means nothing kept back
+
+def specials_inr():
+    def used():
+        mk = _last_month_key(); return sum(float(r.get("inr") or 0) for r in store().rows("Cost_Log") if r.get("basis") != "summary" and str(r.get("ts", "")).startswith(mk)
+                                           and (str(r.get("episode_id") or "").startswith("SP") or str(r.get("role") or "") == "special"))
+    return _pocket(S("SPECIALS_EARMARK_INR", float), used)
+
+def org_held(caps):
+    """{department: what its thinking cap holds this month} of the wired departments `caps`."""
+    from whatifs.org import registry as REG
+    before = now_utc().replace(day=1) - dt.timedelta(days=1)
+    return {d: _pocket(c, lambda d=d: REG.spent(d, now=before)) for d, c in caps.items()}
+
+def pilot_held_inr():
+    """The floor's pilot (it judges the older long videos alone): long films first, what a pilot really cost last month, else nothing."""
+    from whatifs.org import floor as FLR
+    left = FLR.pilot_left_inr()
+    def used():
+        p = json.loads(S("VIEW_FLOOR_PILOT") or "{}"); return float(p.get("inr") or 0) if str(p.get("month") or "") == _last_month_key() else 0.0
+    try: return min(left, _pocket(left, used))
+    except (ValueError, TypeError, AttributeError): return 0.0 if long_first() else left
+
 def earmark_left_inr():
     """v9.4a: the owner's earmarked money (faces + dashboard) not yet spent this month; production can never use it (Standard and Growth)."""
     if budget_mode() == "runway": return 0.0
-    return max(0.0, S("BUDGET_EARMARK_INR", float) - month_spend_of(_prefixes("BUDGET_EARMARK_ITEMS")))
+    return max(0.0, earmark_inr() - month_spend_of(_prefixes("BUDGET_EARMARK_ITEMS")))
 
 def specials_left_inr():
     """v10 (K134): the owner's +₹300 for the twice-monthly special reels, kept out of production (0 in Runway or when specials are off)."""
     if budget_mode() == "runway" or not S("SPECIALS_ON", bool): return 0.0
     from whatifs.specials import spent_this_month
-    return max(0.0, S("SPECIALS_EARMARK_INR", float) - spent_this_month())
+    return max(0.0, specials_inr() - spent_this_month())
 
 def long_first():
     """THE LONG FILMS COME FIRST (25 Dec 2026): the story road makes long films by itself (STORY_ON and COMIC_ON): the month's money and count are theirs first, the Shorts take what is left."""
@@ -412,14 +453,15 @@ def extras_allowed(est_inr, kind="extra", ref=None, owed=True):
             log(f"money door: the judge's state was not read, the precondition is asked as an extra: {str(e)[:100]}", "WARN")
     if kind == "breakout":                                                                    # v11: breakout follow-ups first use the carried-in fund
         if est_inr <= breakout_fund_left_inr() - push_pocket_used_inr(): return True, "breakout fund"      # ruling 7.3: what a push Short drew from the pocket is not drawn again
-    if own_spend_inr() + est_inr > S("BUDGET_GUARD_PCT", float) / 100.0 * cap_inr():          # v11: the 90% guard pauses extras (never production); v12 V4: of his own money. P2-M2 (audit MONEY L7): `if`, not `elif` - a breakout extra its fund cannot pay meets the guard like every other extra
+    line = 100.0 if kind == "film" and long_first() else S("BUDGET_GUARD_PCT", float)      # the guard pauses EXTRAS, never production: a long film is production and is held by the whole cap
+    if own_spend_inr() + est_inr > line / 100.0 * cap_inr():          # v11: the 90% guard pauses extras (never production); v12 V4: of his own money. P2-M2 (audit MONEY L7): `if`, not `elif` - a breakout extra its fund cannot pay meets the guard like every other extra
         _guard_alert()
-        return False, f"paused: the month is at {100 * own_spend_inr() / max(1.0, cap_inr()):.0f}% of the cap (guard {S('BUDGET_GUARD_PCT', float):.0f}%)"
+        return False, f"paused: the month is at {100 * own_spend_inr() / max(1.0, cap_inr()):.0f}% of the cap (guard {line:.0f}%)"
     spent = month_spend_of(_prefixes("GROWTH_ITEMS"))
     if kind != "film" and spent + est_inr > S("GROWTH_ALLOWANCE_INR", float): return False, f"growth allowance used (Rs {spent:.0f} of Rs {S('GROWTH_ALLOWANCE_INR', float):.0f})"
     if pre: return True, "production's own precondition: nothing can publish until it passes"
     if kind == "film" and long_first():
-        try: kept = 0 if ref and owed else long_kept(); room = film_room_inr(ref, owed=owed) - kept * long_price()
+        try: kept = 0 if ref and owed else long_kept(); room = film_room_inr(ref, owed=owed) - long_keep_inr(kept)
         except Exception as e: log(f"money door: what is begun was not read, no film is started or gone on with: {str(e)[:100]}", "WARN"); return False, "what is begun was not read"
         return (True, "ok") if est_inr <= room else (False, f"Rs {room:,.0f} are left for films once what is begun{f' and {kept} film(s) still owed' if kept else ''} keeps its money, Rs {est_inr:,.0f} are needed")
     return _production_kept(est_inr)
@@ -481,7 +523,7 @@ def _production_kept(est_inr):
     """After this spend the remaining slots' production (the long videos and, with the Shorts guard, the Shorts the month still pays) still fits
     production's room: (ok, why). Ruling 7.3: the push's winner Shorts meet it too for what they draw past their own part."""
     left_slots = long_kept()
-    need = left_slots * long_price()
+    need = long_keep_inr(left_slots)
     sh_left = 0
     if S("SHORTS_GUARD_ON", bool) and S("SHORTS_TRACK_ON", bool) and S("SPLIT_ON", bool):              # PR11 G1: the Shorts the month's money still pays are kept as the long slots are
         from whatifs import shorts2 as SH
@@ -497,7 +539,7 @@ def _guard_alert():
     try:
         from whatifs import notify as NT
         NT.send("budget_guard", f"Budget guard: Rs {own_spend_inr():.0f} of Rs {cap_inr():.0f} for AI and services spent this month. Extras (spin-offs, tool tests, Shorts above 1 a day) "
-                "are paused; scheduled long episodes keep their money.", [("OK", "OK")], tier="now", default="ok", expires_h=48, dedupe_key=f"guard|{mk}")
+                "are paused; the long films keep their money.", [("OK", "OK")], tier="now", default="ok", expires_h=48, dedupe_key=f"guard|{mk}")
     except Exception: pass
     set_setting("BUDGET_GUARD_ALERTED", mk)
 
@@ -527,7 +569,7 @@ def org_left_inr():
     organisation off. Without this the month's plan would count the same rupees twice. V4b step 9: built on org_caps_inr's departments."""
     try:
         from whatifs.org import registry as REG
-        return round(sum(max(0.0, cap - REG.spent(d)) for d, cap in _org_wired_caps().items()), 2)
+        return round(sum(max(0.0, cap - REG.spent(d)) for d, cap in org_held(_org_wired_caps()).items()), 2)
     except Exception as e:
         log(f"organisation reserve not computed: {str(e)[:100]}", "WARN"); return 0.0
 
@@ -605,7 +647,7 @@ def build_reserve_used_inr(now=None):
     could not: min(reserve, builds, the free money's shortfall with the reserve whole). Inside that reading of the free money the reserve counts as
     whole (the guard below: split -> production_room_inr reads this function again). The free money unread = the reserve first, as before. No build
     row = 0.0: production's room is today's to the rupee."""
-    spent = builds_spent_inr(); whole = max(0.0, S("BUDGET_MAINT_RESERVE_INR", float))
+    spent = builds_spent_inr(); whole = maint_inr()
     if spent <= 0 or whole <= 0 or getattr(build_reserve_used_inr, "_busy", False): return 0.0
     build_reserve_used_inr._busy = True
     try:
@@ -625,7 +667,7 @@ def build_room_inr(repair=False, now=None):
     is mended in the month it broke; a repair the room cannot hold is put to him at once - builds.wait)."""
     if monthly_cap_reached(maintenance=True): return 0.0
     room = production_room_inr()
-    maint = max(0.0, max(0.0, S("BUDGET_MAINT_RESERVE_INR", float)) - build_reserve_used_inr() + min(0.0, room))      # production's overshoot into the reserve is not there to spend
+    maint = max(0.0, maint_inr() - build_reserve_used_inr() + min(0.0, room))      # production's overshoot into the reserve is not there to spend
     free = build_free_inr(repair, now)
     stop = float("inf") if repair else max(0.0, S("BUILDS_MONTH_INR", float) - builds_spent_inr())
     return round(max(0.0, min(stop, maint + max(0.0, free))), 2)
@@ -645,13 +687,12 @@ def build_free_inr(repair=False, now=None):
 def production_room_inr():
     """v8.7: what production may still spend this month. The maintenance reserve is kept INSIDE the cap (it was above it until v8.6, so a month could total
     the cap + Rs 100): production stops BUDGET_MAINT_RESERVE_INR below the cap; the last part is for maintenance jobs and an in-flight overshoot only."""
-    from whatifs.org import floor as FLR                                                                              # imported here: floor imports governor
-    return (remaining_inr() - (max(0.0, S("BUDGET_MAINT_RESERVE_INR", float)) - build_reserve_used_inr()) - earmark_left_inr() - specials_left_inr()      # v9.4a/v10: earmarks are never production money; item 630 (AMENDMENT 1): a build paid from the maintenance part leaves production's room as it was
+    return (remaining_inr() - (maint_inr() - build_reserve_used_inr()) - earmark_left_inr() - specials_left_inr()      # v9.4a/v10: earmarks are never production money; item 630 (AMENDMENT 1): a build paid from the maintenance part leaves production's room as it was
             - breakout_fund_left_inr()                                                                                     # v11: nor is the breakout fund
             - quality_fund_left_inr()                                                                                      # v12 V4c step 14: nor the quality pocket
             - org_left_inr()                                                                                               # v12 B5: nor the organisation's thinking caps
             - _push_winner_left()                                                                                          # ROLES B5 (item 639): nor the push's winner part
-            - FLR.pilot_left_inr())                                                                                        # code review C18 (8), RULINGS_U1c 4.2: nor what is left for a pilot still owed
+            - pilot_held_inr())                                                                                            # code review C18 (8), RULINGS_U1c 4.2: nor what is left for a pilot still owed
 
 def episodes_left_this_month(now=None):
     from zoneinfo import ZoneInfo
@@ -686,11 +727,14 @@ def long_kept(now=None, left=None, pace=True):
     before the next month, less what was made since. The publishing calendar itself (episodes_left_this_month) is not changed.
     STAGE 1b row 13: while the story road is on nothing is kept for one - the money goes to the Shorts.
     Long films first (long_first): every long story film still owed is kept, one a day left at most and no more than the week's pace can still make
-    (pace=False: without the pace, for a sum that asks what a count would cost), to the month's last day."""
+    (pace=False: without the pace, for a sum that asks what a count would cost), to the month's last day - and never more than the money carries (films_carried)."""
     from whatifs import storyshort as STY
     import calendar
     now = now or now_utc(); days_left = calendar.monthrange(now.year, now.month)[1] - now.day + 1
-    if long_first(): return max(0, min(max_long_videos() - long_videos_this_month(now), days_left, _pace_left(now, days_left) if pace else days_left))
+    if long_first():
+        n = max(0, min(max_long_videos() - long_videos_this_month(now), days_left, _pace_left(now, days_left) if pace else days_left))
+        from whatifs import paintalive as PA
+        return films_carried(now, n) if pace and PA.by_machine() else n      # painted films that move: the money and the machine bound the count
     if left is None: left = max(0, min(episodes_left_this_month(), max_long_videos() - long_videos_this_month()))
     shut = _long_shut()
     if not shut and str(S("LONG_SHUT_MONTH") or "").strip() != now.strftime("%Y-%m"): return left
@@ -706,6 +750,64 @@ def _usual_flow_inr():
     from whatifs import flowplan as FP
     try: return FP.usual_inr() if FP.on() and S("PAINTED_ON", bool) else float("inf")
     except Exception as e: log(f"the usual price of a flowing film could not be told ({type(e).__name__}): its stop is kept", "WARN"); return float("inf")
+
+def films_carried(now, most):
+    """THE COUNT OF FILMS: the largest number up to `most` that the month's rupees carry at full quality - each film at its price, its Short, and what its machine
+    takes (paintalive.month_inr: dollars past the free ones, and scenes bought where all the machine's dollars do not reach), each still under its own stop."""
+    if most <= 0: return 0
+    from whatifs import paintalive as PA
+    try:
+        price = long_price(); one = price + (film_short_inr() if S("SHORTS_TRACK_ON", bool) and shorts_plan(now) > 0 else 0.0)
+        import calendar
+        days = calendar.monthrange(now.year, now.month)[1]      # the month's reserve is kept free here as every other plan keeps it, so that the planner and the page count the same films
+        room = production_room_inr() + _begun_comic_had() - max(0.0, S("MONTH_RESERVE_INR", float)) * (days - now.day + 1) / days
+        return next((n for n in range(most, 0, -1) if n * one + PA.month_inr(n) <= room + 0.5 and PA.stop_holds(n, price)), 0)
+    except Exception as e:
+        log(f"how many films the money carries was not read ({str(e)[:100]}) - money is kept for every one owed", "WARN"); return most
+
+def shorts_carried(now, films, money):
+    """THE COUNT OF SHORTS, after the long films: one for each film first (its upright paintings are in the film's price), further ones only from what is left and only where the film's stop still holds
+    their own paintings. Every one is staged anew and moves by the machine (paintalive.SHORT_USD), so never more than the dollars no film needs can move. money = the rupees left once the films are counted.
+    -> (Shorts, their own rupees, their machine's rupees)."""
+    from whatifs import flowplan as FP, paintalive as PA, scenecut as SC
+    if films <= 0: return 0, 0.0, 0.0
+    most = min(shorts_plan(now), films * max(1, SC.limit())) if SC.on() else shorts_plan(now)
+    machine = lambda k: 0.0
+    if PA.by_machine():
+        free, all_ = PA.month_usd_left(); used = films * PA.FILM_USD; most = min(most, max(0, int((all_ - used) / PA.SHORT_USD + 1e-9)))
+        machine = lambda k: (max(0.0, min(all_, used + k * PA.SHORT_USD) - free) - max(0.0, min(all_, used) - free)) * S("USD_INR", float)
+        if S("COMIC_FILM_MAX_INR", float) - long_price() - PA.share_inr(films) < FP.short_inr(): most = min(most, films)      # a second Short's paintings do not fit its film's stop
+    own = lambda k: k * film_short_inr() + (max(0, k - films) * FP.short_inr() if PA.by_machine() else 0.0)
+    k = next((k for k in range(max(0, most), 0, -1) if own(k) + machine(k) <= money + 0.5), 0)
+    return k, round(own(k), 2), round(machine(k), 2)
+
+def film_short_inr():
+    """What the month counts for the Short of a long film."""
+    return redrawn_inr() if short_redrawn() else short_inr()
+
+def _begun_comic_had():
+    """What is spent or out for the long film in the making: it is one of the films counted at its whole price."""
+    CF = road("comicfilm") if S("COMIC_ON", bool) else None
+    if not CF: return 0.0
+    p = CF.current(); fid = p["id"] if p else (CF._owed() or (None, {}))[1].get("kept")      # a film that stopped for money is finished first: what it holds counts too
+    return CF._had(fid) if fid else 0.0
+
+def month_line(now=None):
+    """The weekly card's one line: the long films made and still to come this month, and what the month has left; "" while long films are not made."""
+    if not long_first(): return ""
+    now = now or now_utc()
+    left = "what is left cannot be read now" if costs_unread() else f"Rs {max(0.0, remaining_inr()):,.0f} of Rs {cap_inr():,.0f} left for AI and services"
+    return f"Long films this month: {long_videos_this_month(now)} made, {long_kept(now)} still to come; {left}."
+
+def long_keep_inr(n):
+    """What `n` long films still to come keep: their price each, and what their machine costs in rupees."""
+    if n <= 0: return 0.0
+    extra = 0.0
+    if long_first():
+        from whatifs import paintalive as PA
+        try: extra = PA.month_inr(n)
+        except Exception as e: log(f"what the machine costs the films still to come was not read: {str(e)[:100]}", "WARN")
+    return n * long_price() + extra
 
 def long_price(margin=False):
     """What one of long_kept's long films costs (long films first: COMIC_KEEP_INR, what the last ones really cost, never above COMIC_FILM_MAX_INR, its own stop): while the stories run the most a set's film may cost (its own stop, so no margin on top), else the old long video's estimate, with the safety margin when it is asked for."""
@@ -751,16 +853,41 @@ def redrawn_inr():
     """What the plan counts for one redrawn Short (SHORT_KEEP_INR), never above the Short's stop. The stop itself is not touched."""
     return _kept_inr("SHORT_KEEP_INR", _short_stop())
 
+def films_bare_inr():
+    """What the last three finished films cost without what is planned beside a film or gives way in it (the machine, every bought clip, the stronger director, its own music): the dearest,
+    with no tenth on top. None until three have ended. It is what a film asks of its own stop (paintalive.bare_film_inr): it rises when a film costs more and only then."""
+    if costs_unread(): return None
+    CF = road("comicfilm")
+    gave = {str(d.get("id")): float(d.get("director_more") or 0) + float((d.get("music") or {}).get("usd") or 0) * S("USD_INR", float) + float((d.get("music") or {}).get("ask_inr") or 0) for _r, d in (CF.papers() if CF else ())}
+    apart = {}
+    for x in store().rows("Cost_Log"):
+        item = str(x.get("item") or "")
+        if (item in ("rented_machine", "hero_clip") or item.startswith("clip_")) and x.get("basis") != "summary":
+            fid = str(x.get("episode_id") or "").split("|")[0]; apart[fid] = apart.get(fid, 0.0) + float(x.get("inr") or 0)
+    got = []
+    for r in sorted((r for r in store().rows("Specials") if r.get("kind") == "setfilm" and r.get("format") == "comic" and r.get("id")), key=lambda r: str(r.get("ts") or ""), reverse=True):
+        fid = str(r["id"]); cost = _paid_for({fid}) - apart.get(fid, 0.0) - gave.get(fid, 0.0)
+        if cost > 0: got.append(cost)
+        if len(got) == 3: return max(got)
+    return None
+
 def keeps_write():
     """THE ONE WRITER of the two keeps; the daily money step calls it (costguard.spend_monitor). A long film still owed keeps the dearest of the last three finished ones and a tenth, never above COMIC_FILM_MAX_INR; fewer than three: empty = that stop.
     A redrawn Short: the dearest of the last five and a tenth, never above STORY_FILM_MAX_INR; none yet: the cell stays. A film's cost is every row of Cost_Log with its id. Nothing is written while a cost cannot be read.
     Returns the cells written."""
     if costs_unread(): return {}
     from whatifs import shorts2 as SH
+    # the machine's rupees and the clips bought beside a film's price are planned on their own lines (long_keep_inr, paintalive): a keep holds neither,
+    # nor what gives way inside a film before it could cost one (flowplan.carries): the stronger director's extra and its made music
+    beside = {}
+    CF = road("comicfilm")
+    for _r, d in (CF.papers() if CF else ()):
+        beside[str(d.get("id"))] = float(d.get("beside_inr") or 0) + float(d.get("director_more") or 0) + float((d.get("music") or {}).get("usd") or 0) * S("USD_INR", float) + float((d.get("music") or {}).get("ask_inr") or 0)
+    machine = lambda i: sum(float(r.get("inr") or 0) for r in store().rows("Cost_Log") if r.get("item") == "rented_machine" and str(r.get("episode_id") or "").split("|")[0] == i and r.get("basis") != "summary")
     def dearest(rows, n):
         got = []
         for r in sorted(rows, key=lambda r: str(r.get("ts") or ""), reverse=True):
-            cost = _paid_for({str(r["id"])}) if r.get("id") else 0.0
+            cost = max(0.0, _paid_for({str(r["id"])}) - beside.get(str(r["id"]), 0.0) - machine(str(r["id"]))) if r.get("id") else 0.0
             if cost > 0: got.append(cost)
             if len(got) == n: break
         return got
@@ -1115,7 +1242,8 @@ def _org_caps_inr():
         from whatifs.org import runner as ORG, registry as REG
         if not ORG.on(): return 0.0
         caps = REG.caps(); res = S("RESEARCH_ON", bool)
-        return float(sum(float(caps[d]) for d in caps if _holds(REG, d) and (res or d not in ("D2", "D3"))))
+        held = {d: float(caps[d]) for d in caps if _holds(REG, d) and (res or d not in ("D2", "D3")) and not (long_first() and REG.rests(d))}
+        return float(sum(org_held(held).values()))
     except Exception: return 0.0
 
 def month_room_inr():
@@ -1127,8 +1255,8 @@ def month_room_inr():
         from whatifs import push as PU
         win = PU.winner_part()
     except Exception as e: log(f"push: its winner part could not be read ({str(e)[:100]})", "WARN"); win = 0.0
-    return (cap_inr() - breakout_fund_inr() - max(0.0, S("BUDGET_MAINT_RESERVE_INR", float)) - (0.0 if run else S("BUDGET_EARMARK_INR", float))
-            - (0.0 if run or not S("SPECIALS_ON", bool) else S("SPECIALS_EARMARK_INR", float)) - _org_caps_inr() - win)
+    return (cap_inr() - breakout_fund_inr() - maint_inr() - (0.0 if run else earmark_inr())
+            - (0.0 if run or not S("SPECIALS_ON", bool) else specials_inr()) - _org_caps_inr() - win)
 
 def plan_parts():
     """THE LINE TAKEN APART (v12 V2d; the tools join part B): the month's whole plan as the line prices it - room (month_room_inr), the reserve
@@ -1370,7 +1498,7 @@ def motion_share(now=None, count=None):
     def price(k):
         with assume((), None, float(k * LK.clip_s())): return CG.total(CG.lines("short", fmt="D"))
     with assume((), None):
-        kept = long_kept(now); long_ = kept * long_price(); held = kept * long_price(True); room = production_room_inr()
+        kept = long_kept(now); long_ = long_keep_inr(kept); held = kept * long_price(True) + long_ - kept * long_price(); room = production_room_inr()
         left_g = max(0.0, FIN.google_credit_inr(now) - FIN.google_cover(now)); ahead = 0.0
         if left_g > 0: gs, gl = google_parts(); ahead = min(left_g, owed * gs + kept * gl)
         free = room - held - max(0.0, S("MONTH_RESERVE_INR", float)) * left_days / days + ahead
@@ -1457,7 +1585,7 @@ def opening_tell(now=None):
     elif not AI.done():
         key = f"split|{mk}|tap"
         text = (f"{here}'s money as it stands (Rs {limit_inr():,.0f}) pays about {sh['made'] + sh['pays']} of its {sh['made'] + sh['owed']} Shorts with a moving opening; the rest are "
-                f"carried to {nxt}. Your Rs 20,000 for the month is not set yet.")
+                f"carried to {nxt}. Your Rs {AI.TOTAL:,} for the month is not set yet.")
     else: return ""
     if any(r.get("dedupe_key") == key for r in store().rows("Owner_Actions")): return ""
     left_h = max(1.0, (calendar.monthrange(now.year, now.month)[1] - now.day + 1) * 24.0)
@@ -1662,14 +1790,15 @@ def headroom():
 
 def kling4_proposal():
     """A 4th Kling clip is proposed ONLY when the headroom pays for it in every remaining video (with the safety margin). None otherwise."""
-    if not S("KLING_4TH_PROPOSE_ON", bool) or S("KLING_CLIPS", int) >= 4: return None
+    from whatifs import storyshort as STY
+    if not S("KLING_4TH_PROPOSE_ON", bool) or S("KLING_CLIPS", int) >= 4 or STY.on(): return None      # those clips are of the old long videos, which rest while STORY_ON stands
     h = headroom(); extra = S("PRICE_KLING_USD", float) * S("USD_INR", float) * S("BUDGET_SAFETY_MARGIN", float) * h["videos_left"]
     if h["headroom_inr"] < extra: return None
     return (f"Headroom this month: about Rs {h['headroom_inr']:.0f} after the {h['videos_left']} remaining video(s) at full quality. A 4th Kling clip in each "
             f"costs about Rs {extra:.0f} in total, so it fits: set KLING_CLIPS to 4 in Settings to use it (set it back to 3 any time).")
 
 def gemini_left_usd():
-    """Estimated prepaid Gemini credit left (GEMINI_FUNDED_USD minus everything logged for provider google, TTS included; what his Ultra credit paid is not taken from it:
+    """Estimated prepaid Gemini credit left (GEMINI_FUNDED_USD minus everything logged for provider google, TTS included; what his Google credit paid is not taken from it:
     finance.google_credit_paid_usd). None = not tracked."""
     from whatifs.org import finance as FIN
     f = S("GEMINI_FUNDED_USD", float)

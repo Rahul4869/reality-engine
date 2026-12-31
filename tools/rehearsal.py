@@ -7,6 +7,7 @@ from whatifs import checkpoint as CK
 # never read from strategy.text_of, so a text_of that drops or garbles the sentence fails the rehearsal and tests/test_v12_u1fix_256.py
 STRATEGY_TOLD_TAIL = ". It should move the Shorts views that count: the views a Short holds in its first days up. Nothing to do - tap Undo to take it back."
 
+PRETEND_CHANNEL = "ours"      # the offline stand-in's channel (publish.channel_print): every walk writes it into YT_CHANNEL_OURS before Setup, which marks it
 OLD_ROAD = {"STORY_ON": "FALSE", "STORY_NEW_TITLE_ON": "FALSE", "FREE_MOTION_ON": "TRUE", "MAKER_LINE_ON": "TRUE"}      # NAMED test settings (24 Dec 2026): the story road is what ships; the rehearsal, the demo, the sweep and the simulator's older lives walk the older road beside it (tests/test_ships_24dec.py)
 
 class ToneVoice:
@@ -222,6 +223,7 @@ def run(ep_id=None):
         from whatifs import manage as MG, episode as EP
         from whatifs.voice_lab import main as voices
         replay.enter_context(replaying(ep_id))                               # U1 J 202: a past id is judged as made on this Sheet (nothing for a new id)
+        store().ensure_tabs(); set_setting("YT_CHANNEL_OURS", PRETEND_CHANNEL)      # nothing is uploaded on an unmarked channel: written down before Setup, which marks it
         MG.setup(); print("setup ok")
         for k, v in OLD_ROAD.items(): set_setting(k, v)
         from whatifs import publicdoor as PD81; assert PD81.felt_lock(), "a new Sheet lets a Short be paid before he felt a scene"
@@ -274,7 +276,7 @@ def run(ep_id=None):
         assert not said12b or said12b.startswith("posted"), ("his Good did not post the second Short", said12b)
         set_setting("SHORT_LOCALIZE_HOLDOUT", "1")          # for the check after the release sheet below, which asks the lane again; put back as it was there
         assert rs12.get("ok") and os.path.exists(str(rs12.get("path") or "")) and rs12b.get("ok"), ("the rehearsal's Shorts were not made", {k: v for k, v in rs12.items() if k != "script"}, {k: v for k, v in rs12b.items() if k != "script"})
-        sl12 = {r["feature"]: r["status"] for r in st_rows("Feature_Ledger") if r.get("episode_id") == rs12["id"] and r.get("stage") != "public_door"}
+        sl12 = {r["feature"]: r["status"] for r in st_rows("Feature_Ledger") if r.get("episode_id") == rs12["id"] and r.get("stage") not in ("public_door", "reach")}
         door12 = {r["feature"]: r["status"] for r in st_rows("Feature_Ledger") if r.get("episode_id") == rs12["id"] and r.get("stage") == "public_door"}
         assert door12.get("film_verdict") == "pass" and door12.get("sent") == "sent", ("JOB 26 T11: the Short went out without the film judge's pass on record, or its cut was not recorded", door12)      # the door's own rows (the stand-in judge)
         from whatifs import shortab as AB12, contract as CON12; AB12_ROWS = ("short_story", "short_type", "short_open_move", "short_scenes", "short_bed")      # JOB 3: the checks of a scenes Short
@@ -404,7 +406,7 @@ def run(ep_id=None):
         from whatifs.org import floor as FL1c
         from whatifs import contract as CON1c
         ok1c, said1c = floor1c(core12, epid, climbed=True); assert ok1c, ("the floor, his line or one story did not hold", said1c)
-        led1c = {x["feature"]: (x["status"], str(x["evidence"])) for x in st_rows("Feature_Ledger") if x.get("episode_id") == epid and x.get("stage") != "public_door"}
+        led1c = {x["feature"]: (x["status"], str(x["evidence"])) for x in st_rows("Feature_Ledger") if x.get("episode_id") == epid and x.get("stage") not in ("public_door", "reach")}
         line1c = lines1c[used12[0]["id"]]; row1c = next(x for x in st.rows("Owner_Verdicts") if x["ref"] == used12[0]["id"])
         assert all(led1c.get(k, ("missing",))[0] == "PASS" for k in ("viewer_floor", "one_story", "makers_line")), {k: led1c.get(k) for k in ("viewer_floor", "one_story", "makers_line")}
         assert led1c["makers_line"][1].startswith(f'the film ends on his own line, word for word: "{line1c}"') and json.loads(row1c["line_used"]) == {"ep": epid, "line": line1c}, \
@@ -525,7 +527,7 @@ def run(ep_id=None):
         ep12 = e["episode_id"]; ses12 = {(s["dept"], s["trigger"]): s for s in st.rows("Sessions") if s.get("episode_id") == ep12}
         need12 = set(OREG.EPISODE_RUNS["final"]) | {("D8", "final_gate"), ("D9", "publish")}
         assert need12 <= set(ses12) and all(s["status"] == "ok" and not ORGR.verify(s) for s in ses12.values()), ("a department run is missing, broken or unproven", {k: v["status"] for k, v in ses12.items()})
-        led12 = {r["feature"]: r["status"] for r in st.rows("Feature_Ledger") if r.get("episode_id") == ep12 and r.get("stage") != "public_door"}
+        led12 = {r["feature"]: r["status"] for r in st.rows("Feature_Ledger") if r.get("episode_id") == ep12 and r.get("stage") not in ("public_door", "reach")}
         assert led12.get("dept_contract") == "PASS" and led12.get("takeaways_written") == "PASS", ("the organisation's checks did not pass", led12.get("dept_contract"), led12.get("takeaways_written"))
         seat12 = [led12.get(k) for k in ("viewer_promise", "viewer_breath", "viewer_numbers")]     # v12 V1: the viewer's seat judged this episode before pictures were paid
         assert ("D13", "seat") in ses12 and seat12 == ["PASS"] * 3, ("the viewer's seat did not run or did not pass", seat12)
@@ -772,7 +774,7 @@ def run(ep_id=None):
         PV.decide("APPROVE " + dr["draft_id"]); assert store().rows("Script_Previews")[-1]["status"] == "APPROVED"
         print("v8.10 checks ok")
         from whatifs.org import cite as CITE6, canon as CANON6           # v12 B6a: the Palace INSIDE the creative prompts, citations verified by quote, the show's canon
-        led6 = {r["feature"]: (r["status"], r.get("evidence")) for r in st810.rows("Feature_Ledger") if r.get("episode_id") == ep12 and r.get("stage") != "public_door"}
+        led6 = {r["feature"]: (r["status"], r.get("evidence")) for r in st810.rows("Feature_Ledger") if r.get("episode_id") == ep12 and r.get("stage") not in ("public_door", "reach")}
         assert all(led6.get(k, ("missing",))[0] == "PASS" for k in ("palace_injected", "palace_cited", "canon_in_brief")), ("creative checks", {k: led6.get(k) for k in ("palace_injected", "palace_cited", "canon_in_brief")})
         cr6 = CITE6.creative_runs(ep12, st810)
         assert all(r6 is not None and r6.get("inject") == "prompt" and CITE6._receipt(r6, "ACT").get("applied") for _d6, _t6, r6, _h6 in cr6), "a creative run did not put its playbook into the prompts or has no verified citation"
@@ -824,7 +826,7 @@ def run(ep_id=None):
         assert srt9 and not any(re.search(r"\[(METER|EXHIBIT|JURY|/?CLIPBAIT)", open(x).read()) for x in srt9), "a show tag reached the captions"
         pk9 = [r for r in st9.rows("Packaging_Tests") if r["episode_id"] == e["episode_id"]]
         assert 1 <= len(pk9) <= 3 and any(r["status"] in ("LIVE", "WINNER") for r in pk9) and (st9.rows("Season") or not trial9) and st9.rows("Experiments"), "packaging pairs / Season / Experiments missing"
-        led9 = {r["feature"]: r["status"] for r in st9.rows("Feature_Ledger") if r.get("episode_id") == e["episode_id"] and r.get("stage") != "public_door"}
+        led9 = {r["feature"]: r["status"] for r in st9.rows("Feature_Ledger") if r.get("episode_id") == e["episode_id"] and r.get("stage") not in ("public_door", "reach")}
         assert led9.get("format_kept") == "PASS" and (trial9 or (led9.get("exhibits") == "N/A" and not dj9.get("show_plan"))), ("the episode is not what its format says", fmt9, led9.get("format_kept"))
         print("v9 checks ok (format " + (fmt9 or "none") + ")")
         # v9.1 checks: the Atmosphere Pack ran inside its time budget with the pulse caps intact, render minutes were logged
@@ -882,7 +884,7 @@ def run(ep_id=None):
         saidc = eye_good(st, rsc.get("id") if rsc.get("ok") else "", when=t12 + dt.timedelta(hours=96))
         assert rsc.get("ok") and rsc.get("format") == "C" and os.path.exists(str(rsc.get("path") or "")), ("the whole-story Short was not made", {k: v for k, v in rsc.items() if k != "script"})
         assert not saidc or saidc.startswith("posted"), ("his Good did not post the whole-story Short", saidc)
-        slc = {r["feature"]: r["status"] for r in st_rows("Feature_Ledger") if r.get("episode_id") == rsc["id"] and r.get("stage") != "public_door"}
+        slc = {r["feature"]: r["status"] for r in st_rows("Feature_Ledger") if r.get("episode_id") == rsc["id"] and r.get("stage") not in ("public_door", "reach")}
         assert slc == {**{k: "PASS" for k in ("short_open", "short_plain", "short_shape", "short_kept", "short_contract", "short_psyche", "short_moving", "short_sound", "short_look", "release_sheet", "short_stranger")}, "short_variety": "N/A", "short_sights": "PASS" if SEAT12.sights_on("C") else "N/A", "short_first": "PASS" if SEAT12.sights_on() else "N/A",
                        **{k: "PASS" for k in AB12_ROWS if any(f[0] == k for f in CON12.FEATURES)}}, ("a check of the whole-story Short did not pass", slc)
         loc, hic = FMT12.short_len("C"); assert loc <= float(rsc["sec"]) <= hic, ("the whole-story Short has the wrong length", rsc["sec"])

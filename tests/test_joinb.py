@@ -289,7 +289,8 @@ def test_j7_guard_b_at_5800_in_january_a_repair_starts_from_the_free_part_and_th
     name still says, the whole reserve bridges and no part is free). The limit is this test's own Sheet: no cell is raised by code."""
     from tests.test_tools_partb_money import JAN
     BLD, started = _repair_door(setting, monkeypatch, JAN, 8200)
-    sp0 = G.split(); assert abs(sp0["reserve_bridge_inr"] - 62) <= 1 and sp0["fits"] and sp0["fit"] == 12, sp0      # measured at Rs 117 (it was Rs 61 + the 12 Shorts' first-line judge calls at Rs 99)
+    # from January a Short's two small Flash looks are planned at the 2027 price (K37: costguard uses models._flash_cells)
+    sp0 = G.split(); assert abs(sp0["reserve_bridge_inr"] - 69) <= 1 and sp0["fits"] and sp0["fit"] == 12, sp0      # measured at Rs 117 (it was Rs 61 + the 12 Shorts' first-line judge calls at Rs 99)
     assert G.build_room_inr() < BLD.est_inr() <= G.build_room_inr(repair=True), (G.build_room_inr(), G.build_room_inr(repair=True))
     assert BLD.request_build("REPAIR. a traceback", "repair") and len(started) == 1 and not _waits(), (started, _waits())
     sp1 = G.split()

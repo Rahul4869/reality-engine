@@ -26,6 +26,7 @@ THE ARC AND THE ENDS: the comic films of 8 to 11 minutes.
 13. No joke by the hero or the narrator while somebody can be lost; at most one dry line by somebody else.
 14. None to two true facts in the film, each with its source.
 15. Exactly one question asked, as a joke, between a third and a half of the time. The title's answer only in the last 120 s.
+TWICE IN THE MIDDLE a choice people would argue about, both sides costly, is shown before it is made, so the listener picks before the hero does; never asked aloud.
 16. No machine phrase, no unsafe word in the voice or on a picture.
 17. The first 30 seconds: sentence one = the power at work on a thing of yours, sentence two = a number or a second blow that makes one smile; by 12 s the rule in one sentence; by 25 s the first laugh; by 30 s one second of the worst moment to come; no greeting.
 18. 8 to 12 chapters, each named as a joke, none telling the end.

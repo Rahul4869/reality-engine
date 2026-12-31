@@ -8,7 +8,7 @@ import os
 import statistics
 
 from whatifs import clickrules as CK, longcold as LC
-from whatifs.core import S, iso, log, now_utc, parse_iso, safe_rows, scrub, store
+from whatifs.core import S, iso, log, now_utc, parse_iso, safe_rows, scrub, store, whole_words
 
 KIND = "daytwo"
 WINDOW_MIN_H, WINDOW_MAX_H = 48.0, 168.0      # YouTube's showings and clicks come about 48 hours late (org/seed/platform.json): the film is read on the first day its first full day is there
@@ -74,7 +74,7 @@ def _save(fid, data, now):
 
 
 def _ascii(t):
-    return "".join(c if 32 <= ord(c) < 127 else " " for c in str(t or ""))
+    return "".join(c if 32 <= ord(c) < 127 else " " for c in str(t or "").replace(chr(8217), "'").replace(chr(8216), "'"))
 
 
 def _reach_pair(yt, pub, min_off=0, max_off=2):
@@ -298,15 +298,30 @@ def _first_10s(row_s):
     return " ".join(str(row_s.get("script") or "").split()[:30])[:600]
 
 
+def _cover_text(cc):
+    """What is written on the second cover, the one day two puts up: the loud one's, else the drawn one's."""
+    loud = cc.get("loud_covers") or []
+    if len(loud) > 1:
+        idea = next((i for i in cc.get("loud_ideas") or [] if i.get("moment") == loud[1].get("moment")), {})
+        return " ".join(str(x) for x in (loud[1].get("word"), idea.get("bubble"), idea.get("sign")) if x)
+    return str(((cc.get("order") or {}).get("b") or {}).get("words") or "")
+
+
+def _lawful(t, words=""):
+    """The day-two title keeps the title rules (clickrules), as the first one had to."""
+    from whatifs import clickrules as CKR
+    return not CKR.on() or not CKR.title_faults(t, words, taken=[r.get("title") for r in store().rows("Specials")])
+
+
 def _second_title(row_s, cc, old_title):
     for cand in (cc.get("title_b"), cc.get("alt_title"), row_s.get("title_b")):
         t = " ".join(_ascii(cand).split())
-        if t and t.lower() != old_title.lower():
-            return t[:60]
+        if t and t.lower() != old_title.lower() and _lawful(whole_words(t, 60), _cover_text(cc)):
+            return whole_words(t, 60)
     return ""
 
 
-def _write_title(opening, old_title, fid):
+def _write_title(opening, old_title, fid, words=""):
     if not opening:
         return ""
     try:
@@ -326,8 +341,8 @@ def _write_title(opening, old_title, fid):
             ans = M.parse_json(ans)
         t = " ".join(_ascii((ans or {}).get("title") if isinstance(ans, dict) else "").split()).strip(" \"'")
         if len(t) > 60:
-            t = t[:60].rsplit(" ", 1)[0].strip()
-        if t and t.lower() != old_title.lower():
+            t = whole_words(t, 60)
+        if t and t.lower() != old_title.lower() and _lawful(t, words):
             return t
     except Exception as e:
         log(f"daytwo {fid}: writer gave no replacement title ({scrub(e)[:120]})", "WARN", fid)
@@ -366,12 +381,10 @@ def _apply_pair(fid, vid, new_title, cover_path, old_title):
 
 
 def _lesson_line(door, ch, verdict, metric, before_val, after_val):
-    return (
-        f"DAY-TWO PACKAGING (door {door}): '{ch['new_title']}' + {ch['new_cover']} "
-        f"({ch.get('title_source') or 'second'}) was {verdict} than '{ch['old_title']}' + {ch['old_cover']} "
-        f"({metric}: {before_val} -> {after_val}). "
-        + ("Keep this kind of title and cover." if verdict == "better" else "Prefer the earlier kind of title and cover." if verdict == "worse" else "No clear gain over the earlier pair.")
-    )
+    what, said = ("clicks", lambda v: f"{v * 100:.1f}%") if metric == "ctr" else ("showings a day", lambda v: f"{v:.0f}")      # JOB K21: words a writer can use, no file name
+    did = {"better": "did better than", "worse": "did worse than"}.get(verdict, "did about the same as")
+    return (f"DAY-TWO: '{ch['new_title']}' with a new thumbnail {did} '{ch['old_title']}' ({what} {said(before_val)} -> {said(after_val)})."
+            + {"better": " Write titles like the first.", "worse": " Write titles like the second."}.get(verdict, ""))
 
 
 def _evaluate(fid, row_s, rec, now):
@@ -520,7 +533,7 @@ def read(now=None):
             new_title = _second_title(row_s, cc, old_title)
             title_src = "second"
             if not new_title:
-                new_title = _write_title(_first_10s(row_s), old_title, fid)
+                new_title = _write_title(_first_10s(row_s), old_title, fid, _cover_text(cc))
                 title_src = "writer"
             if not new_title:
                 log(f"daytwo {fid}: no replacement title available, nothing changed", "WARN", fid)

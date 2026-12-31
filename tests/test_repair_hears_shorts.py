@@ -1,5 +1,5 @@
 """Desk I1 (22 Dec 2026): from January no session helps the pipeline, so the Repair Bot must hear the job that makes the Shorts, and its own road must
-work from end to end. BEFORE: repair.yml did not name "Special reel"; a crash inside a Short ended the job green (shorts2.run keeps it on the row) and
+work from end to end. BEFORE: repair.yml did not name the films' job; a crash inside a Short ended the job green (shorts2.run keeps it on the row) and
 left no traceback; the builder's workflow had never run once and refuses a start made by the bot's own token; the same error could be built again at
 every failed run; and a repair that failed, or a repair job that broke, told nobody. No keys, no network."""
 import json, os, types
@@ -18,7 +18,7 @@ def _told(): return [r for r in core.store().rows("Owner_Actions") if r.get("kin
 def test_the_repair_bot_hears_the_shorts_job_and_every_name_it_listens_to_exists():
     heard = _wf("repair.yml")[True]["workflow_run"]["workflows"]
     names = {_wf(f)["name"] for f in os.listdir(os.path.join(ROOT, ".github", "workflows")) if f.endswith(".yml")}
-    assert {"Pipeline", "Setup", "Learning Loop", "Trend Scout", "Monthly Brief", "Special reel", "Pre-production", "Fix held video", "Keep Alive", "Look Ahead"} == set(heard), heard
+    assert {"Pipeline", "Setup", "Learning Loop", "Trend Scout", "Monthly Brief", "Films", "Stage", "Pre-production", "Fix held video", "Keep Alive", "Look Ahead"} == set(heard), heard      # K45: + Stage
     assert set(heard) <= names, set(heard) - names                                                    # a renamed workflow is never unheard in silence
     assert not {"Repair Bot", "Claude build", "Checks", "Calibrate the film judge"} & set(heard)      # never itself (a loop), never a verdict that ends red
 
@@ -93,7 +93,7 @@ def _bench(monkeypatch, tmp_path, settings=None, prs="[]", runs="[]", plan_guard
     import tools.repair as RP
     from whatifs import models
     repo = tmp_path / "repo"; (repo / "whatifs").mkdir(parents=True); (repo / "whatifs" / "plainmod.py").write_text("def answer():\n    return 42\n", encoding="utf-8")
-    monkeypatch.chdir(repo); monkeypatch.setenv("RUN_ID", "777"); monkeypatch.setenv("WF_NAME", "Special reel"); monkeypatch.setenv("GH_REPO", "me/re")
+    monkeypatch.chdir(repo); monkeypatch.setenv("RUN_ID", "777"); monkeypatch.setenv("WF_NAME", "Films"); monkeypatch.setenv("GH_REPO", "me/re")
     cells = dict(settings or {}); monkeypatch.setattr(RP, "_setting", lambda key, default: cells.get(key, default)); monkeypatch.setattr(RP, "POLL_S", 0)
     calls, sent = [], []
     def run(cmd, *a, **k):
@@ -134,7 +134,7 @@ def test_a_change_of_the_desk_with_repair_in_its_title_takes_no_place_of_the_wee
 def test_a_repair_that_fails_its_tests_is_told_once(monkeypatch, tmp_path):
     RP, _calls, _sent = _bench(monkeypatch, tmp_path, {"REPAIR_ENGINE": "api"}, plan_guard_rc=1)
     _fail("boom"); assert RP.main() == 1
-    assert len(_told()) == 1 and "actions/runs/777" in _told()[0]["text"] and "Special reel" in _told()[0]["text"], _told()
+    assert len(_told()) == 1 and "actions/runs/777" in _told()[0]["text"] and "Films" in _told()[0]["text"], _told()
     RP.main_failed("the repair job itself stopped")                                                   # the job's last step, after the red main(): the same run, already told
     assert len(_told()) == 1
 

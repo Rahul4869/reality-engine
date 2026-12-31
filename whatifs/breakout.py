@@ -254,7 +254,7 @@ def monitor(now=None):
         from whatifs import ladder as LDR; LDR.hits_over(now)
     except Exception as e: log(f"the cards of hits that are over were not looked at: {type(e).__name__}: {scrub(str(e))[:160]}", "WARN")
     vids = _recent_videos(now); views = _views([v[1] for v in vids]) if vids else {}
-    try: from whatifs import longlearn as LL; LL.pushed(vids, views, now)      # a long film at 20,000 views, at any age
+    try: from whatifs import longlearn as LL; LL.pushed(vids, views, now)      # a long film at 20,000 views or far above our own, at any age
     except Exception as e: log(f"the long films were not looked at for a hit: {type(e).__name__}: {scrub(str(e))[:160]}", "WARN")
     try: from whatifs import follow7 as F7; F7.tick(vids, views, now)        # a long film that runs is followed for seven days, right after its push
     except Exception as e: log(f"the running films were not followed: {type(e).__name__}: {scrub(str(e))[:160]}", "WARN")
@@ -334,7 +334,7 @@ def _breakout_card(key, y, v, base, kind):
     from whatifs import ladder as LAD
     sequel = "the best of them can earn the sequel as a long video" if LAD.on() else "a sequel premise for the next long slot"
     NT.send("breakout", f"BREAKOUT: your {kind} {NT.title_of(key) if NT.title_of(key) != 'a video' else NT.title_of(y)} is at {rel}. Strike while it's hot: 2 follow-up Shorts on its topic; {sequel} "
-            f"(paid from the breakout fund / reserve). https://youtu.be/{y}",
+            f"(paid {'from the breakout fund' if S('BREAKOUT_FUND_ON', bool) else 'from the money of this month'}). https://youtu.be/{y}",
             [("Approve follow-ups", f"BREAKOUT GO {key}"), ("Not this one", f"BREAKOUT NO {key}")],
             tier="now", urgent=True, default="not approved", expires_h=36, dedupe_key=f"breakout|{y}")
 

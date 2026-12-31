@@ -27,7 +27,7 @@ def test_a_fault_that_was_not_repaired_and_the_monthly_look_reach_him(on, sent, 
     RP, _calls, _sent = _bench(monkeypatch, tmp_path)
     RP.main_failed("the repair did not pass its tests; it is not tried again by itself")
     monkeypatch.setenv("WF_NAME", "Look Ahead"); RP._ahead("LOOK AHEAD 2027-02-03\nFAILED tests/test_x.py::test_y\n")
-    rows = _kind("repair_waiting"); assert len(rows) == 2 and all(_asked(r["id"]) for r in rows) and [s for s, _h in sent["mails"]] == ["Not repaired: Special reel", "Not repaired: Look Ahead"]
+    rows = _kind("repair_waiting"); assert len(rows) == 2 and all(_asked(r["id"]) for r in rows) and [s for s, _h in sent["mails"]] == ["Not repaired: Films", "Not repaired: Look Ahead"]
     NT.answer(rows[0]["id"], "OK"); assert not _asked(rows[0]["id"])                                  # his Done takes it away
 
 @pytest.mark.parametrize("taken", (True, False))

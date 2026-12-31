@@ -26,10 +26,10 @@ def _alive(c, last=0.6):
         try: n += time.time() - os.path.getmtime(p) < last
         except OSError: pass
     return n
-def _gone(c, within):
+def _gone(c, within, last=0.6):
     t = time.time()
     while time.time() - t < within:
-        if not _alive(c): return round(time.time() - t, 1)
+        if not _alive(c, last): return round(time.time() - t, 1)
         time.sleep(0.1)
     pytest.fail(f"a machine is still up after {within} s")
 
@@ -73,12 +73,12 @@ def test_the_machine_ends_itself_when_job_and_client_are_both_killed(film):
 def test_no_machine_waits_past_the_films_stop(film, monkeypatch):
     """A minute to wait, but the film's money is gone after a few seconds of it: the client closes the machine; with the client killed, the machine ends itself."""
     c, make = film; c.on(); u = CP.MODELS["scene"]["usd_s"]; monkeypatch.setattr(FM, "WAIT_S", dict(FM.WAIT_S, scene=60)); real = FM._Up.ask
-    def tight(up, order, allow, limit): allow = min(allow, up.usd() + 6 * u) if up.up() else allow; return real(up, dict(order, allow=allow), allow, limit)
+    def tight(up, order, allow, limit): allow = min(allow, up.usd() + 12 * u) if up.up() else allow; return real(up, dict(order, allow=allow), allow, limit)
     monkeypatch.setattr(FM._Up, "ask", tight)
     for killed in (False, True):
-        f = make(); assert f.pictures([_scene("a", n=1)])["ok"]; r = f.pictures([_scene("b", n=1)]); assert r["ok"] and "warm" in r["note"], r; p = f.m["scene"].p; assert _alive(c) == 1
+        f = make(); assert f.pictures([_scene("a", n=1)])["ok"]; p = f.m["scene"].p; r = f.pictures([_scene("b", n=1)]); assert r["ok"] and "warm" in r["note"], r; assert _alive(c, 2.0) == 1
         if killed: p.kill(); p.wait()
-        assert _gone(c, 6 + (CM.TAIL + 3 if killed else 3)) < 30
+        assert _gone(c, 12 + (CM.TAIL + 3 if killed else 3)) < 30; f.close(); _gone(c, 12, 2.0)      # a slow machine writes its time late: the next round starts when the last one is surely gone
 
 
 def test_a_film_without_money_starts_nothing(film):

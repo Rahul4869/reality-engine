@@ -21,7 +21,7 @@ QUESTIONS = (
     ("F1", "feasibility", "Can it be done with the show's existing tools, models and settings (no new subscription or service)?"),
     ("F2", "feasibility", "Can it be done before our next video?"),
     ("R1", "risk", "Could it break YouTube policy (mass-produced or repetitive content, misleading titles or thumbnails, buying views, made-for-kids rules)?"),
-    ("R2", "risk", "Could it contradict the show's canon or rules (the show's courtroom, its four characters, accurate science)?"),
+    ("R2", "risk", "Could it contradict the channel's own rules?"),
     ("R3", "risk", "Could it make our videos more generic, repetitive or cheap-looking (AI slop)?"))
 RISK_Q = tuple(q for q, d, _ in QUESTIONS if d == "risk")
 COST_REF_INR = 500.0                  # a change that costs this much a month (10% of the budget) scores 0 on cost; free = 10

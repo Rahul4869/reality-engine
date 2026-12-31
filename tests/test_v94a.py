@@ -255,7 +255,7 @@ def test_visual_lab_waits_for_data_then_suggests_once_a_week(monkeypatch, settin
     _retention(5, "clip", 0.2)
     ids = VL.suggest(); assert ids and ids[0] == "motion_ramps"                         # MOTION_BOOST_ON exists and is off: a switch-on idea
     assert VL.suggest() == ids and len([r for r in core.store().rows("Owner_Actions") if r["kind"] == "visual_idea"]) == 1      # deduped this week
-    row = next(r for r in core.store().rows("Owner_Actions") if r["kind"] == "visual_idea"); assert row["tier"] == "week" and "₹0" in row["text"]
+    row = next(r for r in core.store().rows("Owner_Actions") if r["kind"] == "visual_idea"); assert row["tier"] == "week" and "Rs 0" in row["text"]
 
 def test_visual_lab_switch_on_and_build_paths(monkeypatch, setting):
     calls = []; import whatifs.builds as BD

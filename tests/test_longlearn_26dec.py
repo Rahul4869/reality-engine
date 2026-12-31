@@ -103,12 +103,13 @@ def _paper(fid):
 
 
 def test_a_long_hit_at_48_hours_writes_one_idea_that_stands_first_and_orders_nothing(monkeypatch):
+    """K30 4d changed the pinned title (it ended ", Part Two"): the follow-up is a new story, and whoever never saw the first reads its title alone."""
     _film("SF1", 50 * H); _paper("SF1")
     core.store().append("Stories", [{"ts": core.iso(NOW - 20 * D), "kind": "comicidea", "id": "CIold", "title": "What If You Kept Every Receipt", "json": '{"state":"waiting"}'}])
     _monitor(monkeypatch, {"yt_SF1": 4000}); _monitor(monkeypatch, {"yt_SF1": 30000})
     new, = [r for r in _ideas() if r["id"] != "CIold"]; d = json.loads(new["json"])
     assert new["ts"] < core.iso(NOW - 20 * D) and d["state"] == "waiting" and d["hit"] == "SF1" and d["wish"] == "to be noticed" and d["engine"] == "practice"
-    assert new["title"] == d["title"] == "What If You Waved At Every Bus For Ten Years, Part Two" and "BIGGER" in d["pitch"]
+    assert new["title"] == d["title"] == "What If You Waved At Every Bus For Ten Years Again" and "BIGGER" in d["pitch"]
     card, = _hit_cards(); assert "taking off" in card["text"] and "yt_SF1" in card["text"]
     assert _rows("Breakout_Queue") == [] and _rows("Cost_Log") == []
 

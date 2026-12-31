@@ -202,7 +202,7 @@ def test_t11_the_plan_counts_every_music_length_a_formats_band_reaches(setting, 
     need = G.month_need_inr(full_library=True); assert need == G.month_need_inr(), need                                        # the standing need: unmoved by the 120 s bed
     _cap(setting, need); y = G.yields(); assert y["off"] == frozenset() and y["bridge"] is None and y["fits"]                  # at it nothing gives way at all
     _cap(setting, 6375); y = G.yields()                                     # MOVED BY JOB 30 E3: at the true clip price (T24a) the need with 25 s of moving clip is above Rs 6,375 -
-    assert y["off"] == frozenset() and y["fits"] is False and y["bridge"]["clip_s_max"] == CL.buy(0.1)[1] and y["bridge"]["short_inr"] == pytest.approx(576.83, abs=0.01), (need, y)      # JOB 34 Z2: at Rs 117 even the floor is short there; everything he hears stays on      # RULES 15 (V1): the one direction heads every ask and is priced, a few paise a Short
+    assert y["off"] == frozenset() and y["fits"] is False and y["bridge"]["clip_s_max"] == CL.buy(0.1)[1] and y["bridge"]["short_inr"] == pytest.approx(576.77, abs=0.01), (need, y)      # JOB 34 Z2: at Rs 117 even the floor is short there; everything he hears stays on      # RULES 15 (V1): the one direction heads every ask and is priced, a few paise a Short
     _cap(setting, 6960); y = G.yields()
     assert y["off"] == frozenset() and y["fits"] and CL.buy(0.1)[1] <= y["bridge"]["clip_s_max"] < core.S("SHORT_CLIP_S_MAX", float), (need, y)      # where the floor fits everything he hears stays on and the moving seconds give way
 
@@ -216,7 +216,7 @@ def test_h7_the_variety_yields_only_as_far_as_the_hero_needs(setting, monkeypatc
     _shipped(setting, monkeypatch); _clock(monkeypatch, DEC); _cap(setting, 6375)                        # an EMPTY library: the month's need is Rs 8,440
     most = core.S("ELEVEN_SOUND_USD_MONTH", float); y = G.yields(); b = y["bridge"]
     assert y["off"] == frozenset() and y["variety_usd"] == most == 1.5 and G.variety_left_usd() == pytest.approx(most, abs=1e-4)
-    assert y["fits"] is False and b["clip_s_max"] == CL.buy(0.1)[1] and b["short_inr"] == pytest.approx(752.27, abs=0.01) and b["short_inr"] > most * core.S("USD_INR", float) and not _hero_paid()[0], y      # RULES 15 (V1): the one direction heads every ask and is priced, a few paise a Short
+    assert y["fits"] is False and b["clip_s_max"] == CL.buy(0.1)[1] and b["short_inr"] == pytest.approx(752.21, abs=0.01) and b["short_inr"] > most * core.S("USD_INR", float) and not _hero_paid()[0], y      # RULES 15 (V1): the one direction heads every ask and is priced, a few paise a Short
     _cap(setting, 7130); y = G.yields()                                                                  # more: the floor fits with the whole sound line in the plan
     assert y["variety_usd"] == most and y["fits"] and G.line_usd_s() == pytest.approx(CL.hero_usd_s(), abs=1e-9) and _hero_paid()[0], y
     _cap(setting, 7120); assert G.yields()["fits"] is False and G.yields()["variety_usd"] == most        # Rs 10 less: short again, and the sound line is whole
@@ -285,7 +285,8 @@ def test_h8_the_standing_need_is_the_seed_and_under_his_ceiling(setting, monkeyp
         assert seed == int(core.DEFAULTS["BUDGET_CEILING_INR"][0]) == 6370 <= G.cells_most_inr() == 6375, when
         need = G.month_need_inr(full_library=True); assert need == G.month_need_inr() == 8270 > G.cells_most_inr(), (when, need)
         _cap(setting, seed); y = G.yields()                                                              # the seed, not raised: at Rs 117 the floor is short at it
-        assert y["off"] == frozenset() and y["fits"] is False and y["bridge"]["clip_s_max"] == floor and y["bridge"]["short_inr"] == pytest.approx(581.83, abs=0.01) and not _hero_paid()[0], (when, y)      # RULES 15 (V1): the one direction heads every ask and is priced, a few paise a Short
+        # from January a Short's two small Flash looks are planned at the 2027 price (K37: costguard uses models._flash_cells)
+        assert y["off"] == frozenset() and y["fits"] is False and y["bridge"]["clip_s_max"] == floor and y["bridge"]["short_inr"] == pytest.approx(581.77 if when == DEC else 588.13, abs=0.01) and not _hero_paid()[0], (when, y)      # RULES 15 (V1): the one direction heads every ask and is priced, a few paise a Short
         assert seed < stand <= need <= int(dict(AI.cells(False))["BUDGET_FLOOR_INR"]) == 11500                 # the standing need and the plan's need: inside his tap's cells
         _cap(setting, stand); y = G.yields(); assert y["off"] == frozenset() and y["fits"] and y["bridge"]["clip_s_max"] == floor and _hero_paid()[0], (when, y)
         _cap(setting, stand - 10); y = G.yields()                                                        # the smallest: Rs 10 less and the floor itself is not paid
@@ -307,12 +308,13 @@ def test_h8_at_6375_with_an_empty_library_in_a_full_month_everything_is_paid(set
     from whatifs import clipsound as CS
     y = G.yields(); ok, p = _hero_paid(); b = y["bridge"]
     assert y["off"] == frozenset() and EL.picked() and EL.sound_on() and CS.on() and G.split()["fit"] == 12 == G.split()["plan"] and G.max_long_videos() == 4, (y, p["why"])
-    assert not ok and y["fits"] is False and b["clip_s_max"] == CL.buy(0.1)[1] and b["short_inr"] == pytest.approx(752.27, abs=0.01), (y, p["why"])      # RULES 15 (V1): the one direction heads every ask and is priced, a few paise a Short
+    # from January a Short's two small Flash looks are planned at the 2027 price (K37: costguard uses models._flash_cells)
+    assert not ok and y["fits"] is False and b["clip_s_max"] == CL.buy(0.1)[1] and b["short_inr"] == pytest.approx(758.57, abs=0.01), (y, p["why"])      # RULES 15 (V1): the one direction heads every ask and is priced, a few paise a Short
     got = _buys(monkeypatch); bk = EL._bucket("music", CG.short_shots("A")[3])
     assert EL.piece("music", "A", bk, "SHX5") is not None and got == [("music", "A", bk)]               # the first piece is bought (the reserve's room)
-    assert G.month_need_inr() == 8440 and G.budget_figure() == 6375                                       # the month's need; the card never offers more than Rs 6,375
+    assert G.month_need_inr() == 8450 and G.budget_figure() == 6375                                       # the month's need; the card never offers more than Rs 6,375
     _fill(); y = G.yields()                                                                               # the library full: Rs 576 short at the floor, nothing he hears yields, 12 Shorts planned
-    assert y["off"] == frozenset() and y["fits"] is False and y["bridge"]["short_inr"] == pytest.approx(576.83, abs=0.01) and not _hero_paid()[0] and G.split()["fit"] == 12, y      # RULES 15 (V1): the one direction heads every ask and is priced, a few paise a Short
+    assert y["off"] == frozenset() and y["fits"] is False and y["bridge"]["short_inr"] == pytest.approx(583.13, abs=0.01) and not _hero_paid()[0] and G.split()["fit"] == 12, y      # RULES 15 (V1): the one direction heads every ask and is priced, a few paise a Short
     _cap(setting, 10710); y = G.yields(); assert y["off"] == frozenset() and y["fits"] and y["bridge"] is None and _hero_paid()[0] and G.split()["fit"] == 12, y      # his tap's cells: paid
 
 
@@ -358,14 +360,15 @@ def test_h8_the_push_january_is_9000_all_in_and_its_shorts_are_priced(setting, m
     # January as shipped: the cap is his cells' 5,800, the count 12, no winner's part. Left for the hero's seconds: 5,800 - the maintenance 100 - the earmark 200 - the thinking caps 610 = 4,890, less the reserve 300,
     # 4 long films x 639.84 x 1.1 and 12 Shorts x 88.535 = 712.28. The seconds (4 x 108 x 1.1 + 12 x 25 = 775.2 at USD 0.035 and Rs 117) cost 3,174.44: need = 5,800 + 3,174.44 - 712.28 = 8,262.16, up to the next ten.
     # Uncovered: what the standing test reads at the seed 6,370 (581.28) and the 570 this cap is under it.
-    assert G.cap_inr() == 5800 and G.push_shorts(12) == 12 and PU.winner_part() == 0 and G.month_need_inr() == 8270 and y["off"] == frozenset() and y["bridge"]["short_inr"] == pytest.approx(581.83 + 570, abs=0.01), y      # RULES 15 (V1): the one direction heads every ask and is priced, a few paise a Short
+    # from January a Short's two small Flash looks are planned at the 2027 price (K37: costguard uses models._flash_cells)
+    assert G.cap_inr() == 5800 and G.push_shorts(12) == 12 and PU.winner_part() == 0 and G.month_need_inr() == 8270 and y["off"] == frozenset() and y["bridge"]["short_inr"] == pytest.approx(588.13 + 570, abs=0.01), y      # RULES 15 (V1): the one direction heads every ask and is priced, a few paise a Short
     PU.stop("the walk again", start); monkeypatch.setattr(PU, "LAST_MONTH", "2027-01"); _clock(monkeypatch, start); assert PU.start(start)
     _clock(monkeypatch, JAN)
     assert G.cap_inr() == 8875 and G.push_shorts(12) == 27 and PU.winner_part() == 900
     with G.assume((), None): p = G.plan_parts()
     y = G.yields(); b = y["bridge"]
     assert p["n_short"] == 27 and y["off"] == frozenset() and all(G.tool_on(i) for i in ALL5) and y["fits"] is False and not _hero_paid()[0], y
-    assert G.month_need_inr() == 12030 > G.cap_inr() and b["clip_s_max"] == CL.buy(0.1)[1] and b["short_inr"] == pytest.approx(577.41, abs=0.01) and b["reserve_inr"] == core.S("MONTH_RESERVE_INR", float), (G.month_need_inr(), b)      # MOVED BY JOB 53 item 2 (his item 873): January counts 23 until December's first tries earn 27 (nothing is measured here) - 23 Shorts, need Rs 11,270 (was 27, Rs 12,030), Rs 149.65 uncovered (was 577.41)
+    assert G.month_need_inr() == 12050 > G.cap_inr() and b["clip_s_max"] == CL.buy(0.1)[1] and b["short_inr"] == pytest.approx(591.58, abs=0.01) and b["reserve_inr"] == core.S("MONTH_RESERVE_INR", float), (G.month_need_inr(), b)      # MOVED BY JOB 53 item 2 (his item 873): January counts 23 until December's first tries earn 27 (nothing is measured here) - 23 Shorts, need Rs 11,270 (was 27, Rs 12,030), Rs 149.65 uncovered (was 577.41)
 
 
 # ------------------------------------------------------------------ the desk's ruling: THE COUNT IS NEVER REDUCED (on head governor.split made 11 of 12)

@@ -5,7 +5,7 @@ from whatifs.core import S, log, store, iso, now_utc, parse_iso, FAKE, scrub
 
 TAB = "HD_Wait"
 WAITING, PUBLIC, CAP, BLOCKED, LOCKED, KEPT = "WAITING", "PUBLIC", "CAP", "BLOCKED", "LOCKED", "KEPT"      # KEPT: the upload check's clip, private for good
-OLD_NOTE = "kept private: it went up more than CARD_OLD_DAYS days ago (a long pause), so it is not made public by itself"      # MEND3 M7: the mark, once
+OLD_NOTE = "kept private: it went up too long ago (a long pause), so it is not made public by itself"      # MEND3 M7: the mark, once
 UNREAD_MAX = 3          # R22 (4): an unread Short is blocked on its THIRD empty read in a row (and PRIVATE_ALERT_HOURS past its cap), never on one
 
 def ready(got):
@@ -111,7 +111,7 @@ def go_public(vid, now=None, why="public"):
     now = now or now_utc(); r = row(vid)
     from whatifs import publicdoor as DOOR
     fid, fkind = DOOR.film_of(vid)                                                  # T11 of job 26 (R4): THE door asks the film judge's door first
-    ok, held = DOOR.may_go_public(fid, "R4", None, fkind if fkind in ("long", "setfilm") else "short", now, vid=vid) if fid else (False, "no film holds this video")
+    ok, held = DOOR.may_go_public(fid, "R4", None, fkind if fkind in ("long", "setfilm", "making") else "short", now, vid=vid) if fid else (False, "no film holds this video")
     if not ok: return False, "held: " + held                                       # (job 26: its own name - `why` is the caller's reason, "cap" makes the state CAP)
     if fkind == "setfilm":                                                         # row 68: two long films keep the plan's distance - it stays private and is opened on a later day
         from whatifs import shown as SHOWN
@@ -132,6 +132,8 @@ def go_public(vid, now=None, why="public"):
                      tier="now", urgent=True, dedupe_key=f"kids|{vid}")
         except Exception as e: log(f"the made-for-kids alarm of {vid} was not sent: {scrub(e)[:120]}", "WARN")
         return False, "blocked: " + block(vid, "YouTube marked it made for kids", got, now)
+    if r and r.get("kind") == "short" and r.get("state") == WAITING and (got.get("privacy") == "unlisted" or got.get("publish_at")):      # JOB K33 c: we sent it up private with no time
+        return False, "blocked: " + block(vid, "somebody has changed it in Studio while it waited", got, now)
     if got.get("kids") is False: NT.close_key(f"kids|{vid}", "YouTube no longer marks it made for kids")      # FACE2 F5: the door's own read closes the made-for-kids alarm
     from whatifs import release as REL
     drawn = REL.drawn_id(fid); asked = not drawn and ((str(r.get("ai") or "").upper() == "TRUE") if r else S("AI_LABEL_DEFAULT", bool))
@@ -191,6 +193,7 @@ def finish(vid, wait_s=0, now=None):
             if _mins(up, t) >= cap + S("PRIVATE_ALERT_HOURS", float) * 60 and n >= UNREAD_MAX: block(vid, "YouTube could not be read", None, t); break
         else:
             n = None; _read_ok(vid); act, _m = short_step(up, got, t, cap)
+            if got.get("privacy") == "public": act = "public"      # JOB K33 c: opened by hand: written down now, so that a later private is never undone
             if act in ("public", "cap"): go_public(vid, t, act); break
         if left <= 0: break
         time.sleep(REL.POLL_S); left -= REL.POLL_S; t = t + dt.timedelta(seconds=REL.POLL_S)
@@ -207,7 +210,7 @@ def tick(now=None):
     from whatifs import notify as NT
     for r in rows:
         if NT.old_hold(r, r.get("vid"), now, keys=("made", "ts", "uploaded"), what="Short" if r.get("kind") == "short" else "video"):      # REST W4: asked once; MEND3 M7 (Duet R12): a Short waiting since before a long pause is passed over and kept
-            if not str(r.get("note") or "").startswith(OLD_NOTE):                   # private - marked once, never finished at the first tick after a Resume; nothing deleted
+            if not str(r.get("note") or "").startswith("kept private: it went up "):                   # private - marked once, never finished at the first tick after a Resume; nothing deleted
                 try: _set(r["vid"], note=OLD_NOTE); log(f"HD gate: {r.get('vid')} went up more than {S('CARD_OLD_DAYS', float):g} days ago - kept private, not made public by itself")
                 except Exception as e: log(f"HD gate: {r.get('vid')} is too old to finish; its mark was not written: {scrub(e)[:120]}", "WARN")
             continue
@@ -224,6 +227,20 @@ def tick(now=None):
 def film_card(now):
     """End screens of public long films now go into the single weekly Studio card (shortslab.link_pack), never as separate cards."""
     return None
+
+def give_back(film_id, vid, now=None):
+    """The way back of a Short this channel had public minutes ago and set private itself for a moment (whatifs/reachhelps.py, the wake). The door is
+    asked; HIS refusal and a film the judge failed stay private. Its other answers (the month's count, another cut's row) speak of a NEW film: this very
+    file was public, so it goes back. A record that cannot be read is not an answer: nothing is given back on it (False), the next run asks again. True
+    when YouTube took the change."""
+    from whatifs import publish as PUB, publicdoor as DOOR
+    try:
+        if DOOR.his_refusal(film_id, strict=True) or DOOR.verdict(film_id)[0] == "fail": return False
+        ok, why = DOOR.may_go_public(film_id, "the wake of a stuck Short", None, "short", now, vid=vid)
+        if not ok: log(f"HD gate: {film_id} goes back to public after its wake although the door says '{why}': it was public with this file", "WARN")
+    except Exception as e:
+        log(f"HD gate: the door could not be asked about {film_id} ({scrub(e)[:100]}): nothing is given back on that, the next run asks again", "WARN"); return False
+    return bool(PUB.yt_set_privacy(vid, "public"))
 
 # ------------------------------------------------------------------ the long video (step 10): its public time moves, it is never made public by code
 LONG_STATUSES = ("SCHEDULED", "AWAITING_APPROVAL")       # a video uploaded with its time; only a SCHEDULED one's time is ever moved
@@ -271,7 +288,7 @@ def window(e, slot, got, now):
     if ready(got):
         # RUL-U1d 3 (AFB-3): this covers a video YouTube kept on its schedule too (await_approval could not make it private) - it stays AWAITING_APPROVAL with only its urgent `unscheduled|` alarm, never this card beside it, and gets its ONE card at the first tick after it turns SCHEDULED
         if e.get("status") != "SCHEDULED": return                                 # AFB F1 (the B-OWNER audit): "before it goes public" only to a video that goes public - one awaiting his approval or refused his silence gets it at the first tick after his Approve or his silence (`_told` keeps it one)
-        NT.send("prepublic", f"'{title}' goes public on {at}. Optional before that: its end screen, about 30 seconds in Studio, then tap Done: "
+        NT.send("prepublic", f"'{title}' goes public on {at}. Optional before that: its end screen (the next film and the Subscribe button), about 30 seconds in Studio, then tap Done: "
                              f"https://studio.youtube.com/video/{vid}/edit", [("Done", "DONE")], episode=ep,
                 default="it goes out without an end screen", expires_h=max(0.25, (slot - now).total_seconds() / 3600), dedupe_key=f"prepublic|{ep}")
     elif now.astimezone(NT.IST).time() >= dt.time(8, 30) and not _told(f"hd_late|{ep}"):
@@ -301,14 +318,18 @@ def film_cards(now):
                 except Exception as x: log(f"long film {fid}: its covers could not be read for the Studio card: {scrub(x)[:120]}", "WARN", fid)
             if links:
                 text = (f"'{r.get('title') or fid}' is public. Optional, about two minutes in YouTube Studio: https://studio.youtube.com/video/{vid}/edit\n"
-                        "1. Add an end screen with the next film.\n"
+                        "1. Add an end screen with the next film and the Subscribe button.\n"
                         f"2. On a computer, under the thumbnail, open A/B Testing and add the two thumbnails: {links[0]} and {links[1]} ; if A/B Testing is not shown there yet, leave it out.\n"
+                        f"{CK.titles_lines(fid)}"
                         "3. Pin the channel's own comment if there is one.\n"
                         "Tap All done when finished so the end screen is marked done and the pipeline leaves the A/B test alone, or Only the end screen if you did only step 1. Doing nothing is fine.")
                 buttons, default = [("All done", f"NATIVETEST {fid}"), ("Only the end screen", "DONE")], "it stays without an end screen or a test"
             else:
-                text = f"'{r.get('title') or fid}' is public. Optional: its end screen with the next film, about 30 seconds in Studio, then tap Done: https://studio.youtube.com/video/{vid}/edit"
+                text = f"'{r.get('title') or fid}' is public. Optional: its end screen with the next film and the Subscribe button, about 30 seconds in Studio, then tap Done: https://studio.youtube.com/video/{vid}/edit"
                 buttons, default = [("Done", "DONE")], "it stays without an end screen"
+            from whatifs import longlearn as LL
+            if (hit := LL.answered(fid)) and (old := LL.films()[hit]).get("yt_id"):      # JOB K21: the end screen of the film that broke out leads here
+                text += f"\nMost of all: '{old.get('title') or hit}' broke out and this film follows it. Set that film's end screen to this one: https://studio.youtube.com/video/{old['yt_id']}/edit"
             NT.send("end_screen", text, buttons, episode=fid, default=default, expires_h=168, dedupe_key=key)
             if _told(key) and not any(x.get("stage") == SEO.LONG_STAGE and str(x.get("episode_id")) == fid and x.get("status") == "added" for x in store().rows("Feature_Ledger")):      # only once the card is on record
                 ok = PUB.yt_playlist(vid, *SEO.LONG_LIST)      # written where seo.long_list reads it: a film stands once in the list, and a refused one is asked again
@@ -343,6 +364,9 @@ def long_tick(now=None):
                     line = long_line(e, got, now); store().update("Episodes", "episode_id", e["episode_id"], {"hd_gate": line, "updated": iso()})
                     if not got.get("hd"): log(f"HD gate: {e['episode_id']} is public without HD (a miss): {line}", "WARN")
                 continue
+            shown, ours = parse_iso(got.get("publish_at")), [t for t in (parse_iso(e.get("public_at")), slot) if t]
+            if "publish_at" in got and not (shown and any(abs((shown - t).total_seconds()) <= 60 for t in ours)):      # he set another hour in Studio, or took ours off: his choice stands
+                log(f"HD gate: {e['episode_id']} does not show the hour we set: it was changed in Studio and is left as it is", "INFO", e["episode_id"]); continue
             act, target = long_step(slot, parse_iso(e.get("public_at")) or slot, got, now)
             from whatifs import publicdoor as DOOR
             if act in ("push", "pull") and not DOOR.may_go_public(e["episode_id"], "R8", None, "long", now, vid=e["yt_id"])[0]: continue      # T11 of job 26 (R8): no new time without the judge's pass

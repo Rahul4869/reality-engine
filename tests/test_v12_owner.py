@@ -346,7 +346,7 @@ ROAD = [
      {"buttons": [["Approve SET", "APPROVE SHEET SET"]], "default_action": "they lock by themselves"}, _r35),
     (36, "sheets.py auto_lock", "sheets_locked", "Character sheets locked by default", "row", None, {}, _r36),
     (37, "sheets.py style_samples", "style_pick", "Pick the look of your show", "copy", None, {"others": ["style_pick"]}, _r37),      # the card two lines above it
-    (38, "voice_lab.py main", "voice_pick", "Fallback narrator voice", "row", None,
+    (38, "voice_lab.py main", "voice_pick", "Sample voices of the older long videos", "row", None,
      {"text": VOICE_TEXT, "buttons": [["Noted", "NOTED"]], "default_action": "voice A is used"}, _r38),
     (39, "tools/repair.py _tell_owner", "repair_waiting", "A code repair is waiting for you", "row", None, {}, _r39),
 ]
@@ -1503,7 +1503,7 @@ def test_his_answer_holds_no_bookkeeping_and_one_full_stop(monkeypatch, setting)
     assert page[0]["answer"].endswith("is tried again at the next tick.") and "[tries" not in page[0]["answer"], page
     _labels(monkeypatch, kind="video_idea", department="none", raises_breakout=False)
     _n, line = DESK.take("What if the Moon was a mirror?", "dashboard", ref="act-u")
-    assert line.endswith("send it on WhatsApp as a brief.") and not line.endswith(".."), line
+    assert line.endswith("type it into My film idea on your dashboard.") and not line.endswith(".."), line
     assert all(".. " not in l and not l.endswith("..") for l in DESK.lines()), DESK.lines()
 
 def test_the_desks_answer_never_wakes_him(monkeypatch, setting):
@@ -1870,7 +1870,7 @@ def test_a_policy_pause_the_weekly_check_could_not_report_is_told_by_a_paused_ti
     crit["change"] = "Mass-produced AI videos are no longer monetised"                                  # the ordinary road: today's card, told once
     monkeypatch.setattr(CT, "policy_rescue", real_rescue); MG.trend_scout()
     card = [r for r in pol() if r["status"] == "OPEN"]
-    assert len(card) == 1 and [v for _l, v in json.loads(card[0]["buttons"])] == ["DISCUSS policy", "BUILDFIX policy", "RESUME"], card
+    assert len(card) == 1 and [v for _l, v in json.loads(card[0]["buttons"])] == ["BUILDFIX policy", "RESUME"], card
     assert len(cell()) == 3 and untold() == [] and len(_alarms_told()) == 3, (cell(), _alarms_told())
     MG.tick(); assert len(pol()) == 3 and len(_alarms_told()) == 3                                       # a paused tick on the ordinary road: nothing
     n = len(cell()); crit["change"] = "Reused AI clips are no longer monetised"; MG.trend_scout()       # 22 Dec 2026: a scout that meets a pause asks nothing paid and is owed (the first tick after it starts it)

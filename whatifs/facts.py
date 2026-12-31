@@ -194,8 +194,8 @@ def _modal_month(now):
     done = "nothing" if ok else _road("machines", "the drawing goes back to GitHub") if _github(now)[0] else _wait(now)
     try:
         from whatifs import flowplan as FP
-        films = G.long_kept(now, pace=False); need = films * FP.usual_usd() if FP.on() and S("PAINTED_ON", bool) and films else 0.0
-        if need > stop - used: _say(f"machine|{now:%Y-%m}", f"The film machine's month has USD {stop - used:.0f} left and {films} films still to move need about USD {need:.0f}: each of them buys a few more of its scenes, and what still does not fit waits for the 1st unless Modal raises its limit.")
+        films = G.long_kept(now); need = films * FP.usual_usd() if FP.on() and S("PAINTED_ON", bool) and films else 0.0
+        if need > stop - used: _say(f"machine|{now:%Y-%m}", f"The film machine's month has USD {stop - used:.0f} left and {films} films still to move need about USD {need:.0f}: the scenes it does not carry are bought instead, each film inside its own stop.")
     except Exception as e: log(f"the film machine's month could not be looked ahead ({type(e).__name__})", "WARN")
     return f"USD {stop:.0f} a month", f"USD {used:.2f} counted this month", done
 
@@ -238,9 +238,22 @@ def _stronger(got):
     if not all(clear(a, got[lose]) for a in one_out(got[win])) or not all(clear(got[win], b) for b in one_out(got[lose])): return "", "one film makes the difference"
     return win, ""
 
+STAY = "nothing moves: the long films stay, more long films than Shorts are ordered"      # K46: whatever the Shorts earn, nothing is taken from the long films
+
+def _tell(now, line):
+    """K46: whenever the mix moves by itself he gets one line."""
+    from whatifs import notify as NT
+    NT.send("strategy", line, tier="week", expires_h=NT.INFORM_KEEP_H, dedupe_key=f"strategy|mix|{now:%Y-%m}")
+
+def _back(was):
+    """Last month's cells given back, but never one that would take from the long films -> did any move."""
+    lowers = lambda c, v: c == "MIX_LONG" and (not str(S(c) or "").isdigit() and str(v).isdigit() or str(S(c) or "").isdigit() and str(v).isdigit() and int(v) < int(S(c)))
+    return [c for c, v in was.items() if str(S(c) or "") != v and not lowers(c, v) and _move(c, v)]
+
 def _step(now, win):
-    """Two films a month from the weaker kind to the stronger one -> (what was done, what to give back)."""
-    lose = "short" if win == "long" else "long"; cell = {"long": "MIX_LONG", "short": "MIX_SHORT"}; top = {"long": "COMIC_FILMS_MONTH", "short": "SHORTS_BESIDE_LONG"}
+    """Two films a month from the Shorts to the long films -> (what was done, what to give back). Never from the long films."""
+    if win != "long": return STAY, None
+    lose = "short"; cell = {"long": "MIX_LONG", "short": "MIX_SHORT"}; top = {"long": "COMIC_FILMS_MONTH", "short": "SHORTS_BESIDE_LONG"}
     plan = {"long": min(G.comic_month(), round(CF.week_most(now) * 30.4 / 7)), "short": G.shorts_plan(now)}
     if plan[lose] - 2 < MIX_LEAST: return f"nothing moves: never under {MIX_LEAST} of the {lose} kind", None
     was = {c: str(S(c) or "") for c in cell.values()}
@@ -256,14 +269,19 @@ def _mix(now):
     fact = "; ".join(f"{name}: {_median(got[k]):.2f} minutes a rupee (median of {len(got[k])}), {sum(v >= LIFE.STEP_PASSED for _x, v in got[k]) / len(got[k]):.0%} passed {LIFE.STEP_PASSED:,} views"
                      for k, name in (("long", "long films"), ("short", "Shorts")))
     win, why = _stronger(got); was = _state().get("mix") or {}; looks = int(was.get("looks") or 0) + 1; last = was.get("last"); new = {"looks": looks}
-    if hit: done = f"nothing moves: a film of the month is a hit (over {MIX_HIT:,} views)"
+    if last and last.get("to") == "short":      # an earlier month took from the long films: given back, whatever this month reads
+        if _back(last["was"]): done = "what an earlier month took from the long films is given back"; _tell(now, f"The long films get back what an earlier month moved to the Shorts. Nothing to do.")
+        else: done = STAY
+    elif hit: done = f"nothing moves: a film of the month is a hit (over {MIX_HIT:,} views)"
     elif not win: done = f"nothing moves: {why}"
     elif last and last["to"] != win:
-        done = "last month's move is given back" if [c for c, v in last["was"].items() if str(S(c) or "") != v and _move(c, v)] else "nothing moves: the cells of last month's move are his"
-    elif looks <= MIX_LOOKS: done = f"only written (month {looks} of {MIX_LOOKS}): would move two from {'Shorts' if win == 'long' else 'long films'} to {'long films' if win == 'long' else 'Shorts'}"
+        done = "last month's move is given back" if _back(last["was"]) else STAY if win == "short" else "nothing moves: the cells of last month's move are his"
+    elif looks <= MIX_LOOKS: done = f"only written (month {looks} of {MIX_LOOKS}): would move two from Shorts to long films" if win == "long" else STAY
     else:
         done, back = _step(now, win)
         if back is not None: new["last"] = {"to": win, "was": back}
+    if done.startswith("two fewer"): _tell(now, "The plan of the month changed by itself: two fewer Shorts a month, because the long films earn more minutes of watching for a rupee. The long films keep their number. Nothing to do.")
+    elif done == "last month's move is given back": _tell(now, "The plan of the month changed by itself: last month's change is taken back, and no long film is taken away. Nothing to do.")
     _note("mix", new)
     return plan, fact, done
 

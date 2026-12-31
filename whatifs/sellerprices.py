@@ -216,7 +216,8 @@ def read(now=None):
     if json.dumps(d, sort_keys=True) != was: _save(d)      # RULES 20: an idle tick writes nothing (it wrote the cell at every tick)
     if moved:
         parts = ", ".join(f"{abs(k) * 100:.0f} percent {'more' if k > 0 else 'less'} for {w}" for w, k in moved)
-        say = f"Our sellers' pages show {parts} than before. From now on every call is counted and booked at the new price, so this month's money may make fewer films. Nothing for you to do."
+        films = "fewer" if all(k > 0 for _w, k in moved) else "more" if all(k < 0 for _w, k in moved) else "fewer or more"
+        say = f"Our sellers' pages show {parts} than before. From now on every call is counted and booked at the new price, so this month's money may make {films} films. Nothing for you to do."
         NT.send("scout_price", say, [("OK", "OK")], tier="week", default="ok", expires_h=72, dedupe_key=f"price_sellers|{day}")
     if silent:
         NT.send("scout_price", f"For three days a seller's price page has given no price that can be right for {', '.join(dict.fromkeys(silent))}. Your films are counted at the price of before; if the seller asks more, its bill is higher than our count. "

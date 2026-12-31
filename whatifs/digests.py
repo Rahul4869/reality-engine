@@ -10,7 +10,7 @@ def _risks(view):
     m = view.get("money") or {}
     if m.get("cap"):
         pct = 100 * float(m.get("month_spend") or 0) / float(m["cap"])
-        if pct >= 70: out.append(f"Spend at {pct:.0f}% of the cap: the controller will use cheaper tiers (fewer stills), never fewer animated scenes [Cost_Log]")
+        if pct >= 70: out.append(f"Spend at {pct:.0f}% of the cap [Cost_Log]")
     eps = store().rows("Episodes")
     held = [e.get("episode_id") for e in eps if e.get("status") in ("HOLD_QC", "AWAITING_APPROVAL", "HELD_BY_OWNER")]
     if held: out.append(f"Waiting for you: {', '.join(held[-3:])} [Episodes]")
@@ -80,19 +80,45 @@ def _send_old(kind="daily", demo=False, now=None):
 POST_HEAD = "This week's community post, ready to paste:"      # UPDATE2 G11
 _LOWER_FIRST = ("the", "a", "an", "your", "you", "every", "all", "our", "its", "there", "no", "one")
 
+_OPENING = re.compile(r"^\s*what\s+(?:if|happens\s+(?:if|when)|would\s+happen\s+if)\s+", re.I)
+
+def _plain_case(title, told):
+    """A headline's capitals taken off: a word keeps its capital only where the idea's own sentence writes it so in mid-sentence (a name)."""
+    words = str(title or "").split()
+    if sum(w[:1].isupper() for w in words) * 2 <= len(words): return " ".join(words)
+    bare = lambda w: w.strip(".,!?'\":;"); ws = str(told or "").split()
+    names = {bare(w) for i, w in enumerate(ws) if i and w[:1].isupper() and not ws[i - 1].endswith((".", "!", "?", ":"))}
+    if len(names) * 2 > len(ws): names = set()      # the sentence is a headline itself: it says nothing about names
+    return " ".join(w if bare(w) in names or w == "I" or w.startswith(("I'", "I\u2019")) else w.lower() for w in words)
+
+def _next_of_ours(now):
+    """The what-if our own road makes next (tab Stories: the film in the making, those written ahead, else the ideas that wait), its opening taken off; "" = none."""
+    from whatifs import comicfilm as CF
+    waiting = CF.ideas(now)
+    papers = ([CF.current()] if CF.current() else []) + CF._ready()
+    told = {str(r.get("id")): CF._js(r) for r in CF.ST.rows(CF.IDEA)}
+    for title, idea in [(p.get("title"), told.get(str(p.get("idea"))) or {}) for p in papers] + [(d.get("title"), d) for _r, d in waiting]:
+        title = " ".join(str(title or "").split())
+        if _OPENING.match(title): return _plain_case(_OPENING.sub("", title), idea.get("pitch") or idea.get("wish")).rstrip(" ?.!")
+    return ""
+
 def community_post(now=None):
     """UPDATE2 G11: the weekly message's one block, text only - POST_HEAD and ONE question about the next what-if, built by code (the brief has no
     model call: none is added) from the next planned topic: the premise of the next long video not yet out (its slot ahead), else the bench's best
     ready premise. '' when nothing is planned or a read fails (the message goes as before). Never raises."""
     try:
         now = now or now_utc(); far = dt.datetime.max.replace(tzinfo=dt.timezone.utc)
+        from whatifs import storyshort as STY
+        if STY.on():      # the films we make now: never a resting tab
+            what = _next_of_ours(now)
+            return POST_HEAD + "\n" + f"What would you do first if {what}?" if what else ""
         eps = [r for r in store().rows("Episodes") if str(r.get("premise") or "").strip() and (parse_iso(r.get("slot_et")) or far) >= now
                and str(r.get("status") or "").upper() not in ("KILLED", "FAILED", "DROPPED", "SKIPPED")]
         prem = str(min(eps, key=lambda r: parse_iso(r.get("slot_et")) or far)["premise"]) if eps else ""
         if not prem.strip():
             from whatifs import premise as PRM
             prem = next((str(b["premise"]) for b in PRM.bench_rows(mark_stale=False) if str(b.get("premise") or "").strip()), "")
-        what = " ".join(re.sub(r"^\s*what\s+if\s+", "", prem.strip(), flags=re.I).split()).rstrip(" ?.!")
+        what = " ".join(_OPENING.sub("", prem.strip()).split()).rstrip(" ?.!")
         if not what: return ""
         if what.split()[0].lower() in _LOWER_FIRST: what = what[:1].lower() + what[1:]
         return POST_HEAD + "\n" + f"What would you do first if {what}?"
@@ -117,6 +143,16 @@ def head(kind="daily", now=None):
         from whatifs import remake as RMK
         if (hl := RMK.morning(now)): lines.append(hl)
     except Exception as e: log(f"the morning head's line about a held film was not built: {scrub(e)[:120]}", "WARN")
+    if kind == "weekly":                                                              # the month in one line: films made and still to come, and what is left
+        try:
+            from whatifs import governor as G
+            if (ml := G.month_line(now)): lines.append(ml)
+        except Exception as e: log(f"the weekly line of the month's films was not built: {scrub(e)[:120]}", "WARN")
+    if kind == "weekly":                                                              # K37: what of the week's films was made by a worse way than our best, in plain words
+        try:
+            from whatifs import worse as WS
+            if (wl := WS.week_line(now)): lines.append(wl)
+        except Exception as e: log(f"the weekly line of what was not at our best was not built: {scrub(e)[:120]}", "WARN")
     try: sb = SB.line(now)
     except Exception as e: sb = ""; log(f"the morning head's scoreboard line was not built: {scrub(e)[:120]}", "WARN")
     if sb: lines.append(sb)
@@ -150,6 +186,9 @@ def head(kind="daily", now=None):
             from whatifs import firsttry as FT
             if (ft := FT.line(now)): lines.append(ft)
         except Exception as e: log(f"the weekly line of the long films' first tries was not built: {scrub(e)[:120]}", "WARN")
+    if kind == "weekly":                                                              # JOB K17 D: a judge's question that lost its force, one plain line
+        from whatifs import badrule as BR
+        if (jl := BR.advice_line()): lines.append(jl)
     if kind == "weekly" and loc.day <= 7:                                             # the month's first weekly message: how much of what was ordered was right at once (24 Dec 2026)
         try:
             from whatifs import storytries as TRY
@@ -183,9 +222,9 @@ def whole(now=None):
 
 def own_lines(now=None):
     """The open rows (23 Dec 2026): what the engine settled alone this week and he only reads - a line of the weekly mail, never a card. [] for nothing."""
-    from whatifs import remake as RMK, topicroad as ROAD, makeup as MU, lifetime as LIFE, storycold as COLD, leavelook as LL, clickrules as CKR, longcold as LCOLD, marketeye as ME
+    from whatifs import remake as RMK, topicroad as ROAD, makeup as MU, lifetime as LIFE, storycold as COLD, leavelook as LL, clickrules as CKR, longcold as LCOLD, marketeye as ME, worse as WS
     out = []
-    for name, fn in (("the films refused twice", RMK.week), ("the things a viewer touches", ROAD.touch_line), ("what lapsed", MU.lapse_line), ("who stayed", LIFE.stayed_line), ("the ask", COLD.ask_said), ("where a stranger would leave", LL.week_line), ("the covers changed", CKR.week_lines), ("the long films' first shut door", LCOLD.week_lines), ("the market's new look", ME.week_line)):
+    for name, fn in (("what was not at our best", WS.week_lines), ("the films refused twice", RMK.week), ("the things a viewer touches", ROAD.touch_line), ("what lapsed", MU.lapse_line), ("who stayed", LIFE.stayed_line), ("the ask", COLD.ask_said), ("where a stranger would leave", LL.week_line), ("the covers changed", CKR.week_lines), ("the long films' first shut door", LCOLD.week_lines), ("the market's new look", ME.week_line)):
         try: out += fn(now)
         except Exception as e: log(f"the weekly mail's line of {name} was not built: {scrub(e)[:120]}", "WARN")
     return out

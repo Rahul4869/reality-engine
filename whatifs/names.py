@@ -161,7 +161,7 @@ def _wish(comments, fid, now):
 def _public_specials(now):
     out = []
     for r in store().rows("Specials"):
-        if not r.get("yt_id") or str(r.get("status") or "").upper() != "POSTED": continue
+        if r.get("kind") == "making" or not r.get("yt_id") or str(r.get("status") or "").upper() != "POSTED": continue      # the making-of has no follow-up
         t = parse_iso(r.get("posted") or r.get("public_at") or r.get("made") or r.get("ts"))
         if not t or t > now or now - t > dt.timedelta(days=WISH_DAYS): continue
         out.append((t, r))
@@ -173,11 +173,11 @@ def _fail(st, now):
 
 
 def tick(now=None):
-    if not on(): return 0
+    if not on() and not S("COMMENT_TURNS_ON", bool): return 0      # 31 Dec 2026: a film asks for the viewer's own what-if, so those wishes are read with names off as well
     now = now or now_utc(); got = 0; seen = set()
     from whatifs import community as COM, shown as SHOWN, publish as PUB
     longs = {str(r.get("id")): (r, t) for r, t in SHOWN.long_films(now)}
-    for fid, (r, when) in longs.items():
+    for fid, (r, when) in (longs.items() if on() else ()):
         st = _state(fid)
         if st.get("read_at") or st.get("off") or int(st.get("tries") or 0) >= TRIES: continue
         if now - when < dt.timedelta(days=DAYS): continue

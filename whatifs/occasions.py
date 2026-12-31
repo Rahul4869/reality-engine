@@ -61,7 +61,7 @@ def dates_for_year(y):
 def refresh_lunar_dates(now=None):
     """Early December: one web-searched Claude call adds next year's lunar festival dates (validated: inside next year) and tells the owner (FYI)."""
     now = now or now_utc()
-    if now.month != 12 or now.day > 14: return False
+    if now.month != 12 or now.day > 14 or S("STORY_ON", bool): return False      # the dates serve the specials alone, which rest while the stories are on: no call, no message
     y = now.year + 1
     try: cur = json.loads(S("OCCASION_DATES") or "{}")
     except Exception: cur = {}
@@ -162,6 +162,7 @@ def week_trends(now=None, n=4):
 def heads_up(now=None):
     """Three days before an occasion special: one 'This week' card with the idea ([OK] / [Change idea]); silence = it goes ahead. ROLES R2 (item 636):
     with OCCASION_HEADSUP_IF_MADE the card goes only when the special will really be made (SPECIALS_ON); FALSE = sent whatever it says (the old bytes)."""
+    if S("STORY_ON", bool): return None      # no special is made while the stories are on: nothing to announce, nothing to ask
     now = now or now_utc(); target = (now + dt.timedelta(days=3)).date()
     if S("OCCASION_HEADSUP_IF_MADE", bool) and not S("SPECIALS_ON", bool): return None
     k = slot_for(target)

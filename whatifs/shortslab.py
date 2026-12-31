@@ -13,7 +13,7 @@ def _shorts(days=7, now=None):
             v = str(e.get(k) or "")
             if v and not v.startswith("FAKE"): out.append((v, t, e.get("episode_id")))
     for r in store().rows("Specials"):
-        if r.get("kind") == "setfilm": continue      # a long film is no Short
+        if r.get("kind") in ("setfilm", "making"): continue      # a long film is no Short, nor is the making-of
         t = parse_iso(r.get("ts")); v = str(r.get("yt_id") or "")
         if v and t and (now - t).days <= days and not v.startswith("FAKE"): out.append((v, t, r.get("id")))
     return out
@@ -174,8 +174,8 @@ def link_pack(now=None, views=None):
     if not winners: return []
     from whatifs import notify as NT
     longs = _longs(now)
-    links = "<br>".join(f"<a href='https://studio.youtube.com/video/{s[0]}/edit'>Short of {s[2]}</a> ({v[s[0]]} views) -> Related video = {longs.get(str(s[2]), ('',))[0] or 'the full episode'}" for s in winners)
-    NT.send("linkpack", f"This week's winning Shorts: link each to its full episode (Studio, about 3 taps each):<br>{links}", [("Done", "LINKED")],
+    links = "<br>".join(f"<a href='https://studio.youtube.com/video/{s[0]}/edit'>Short of {s[2]}</a> ({v[s[0]]} views) -> Related video = {longs.get(str(s[2]), ('',))[0] or 'the long film'}" for s in winners)
+    NT.send("linkpack", f"This week's winning Shorts: link each to its long film (Studio, about 3 taps each):<br>{links}", [("Done", "LINKED")],
             tier="week", default="Shorts keep the description link and the comment", expires_h=24 * 6, dedupe_key=f"linkpack|{now:%G-W%V}")
     return [s[0] for s in winners]
 

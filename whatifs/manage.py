@@ -129,7 +129,8 @@ def pause_refused(title, vid, at, ref):
             f"tap Save: https://studio.youtube.com/video/{vid}/edit", episode=ref, dedupe_key=f"uploads_private|pause|{ref}")
 
 def light_pass():
-    """A quiet pass of the clock does only what may never wait: his KILL, and in a pause the films that still carry a date."""
+    """A quiet pass of the clock does only what may never wait: a woken Short, his KILL, and in a pause the films that still carry a date."""
+    from whatifs import reachhelps as REACH; REACH.restore()
     kill_check()
     if paused(): hold_scheduled("paused")
     return {"action": "quiet"}
@@ -297,7 +298,8 @@ def audit_nudge(eps):
     and the audit is not approved, one email a week says exactly what to do. Never blocks anything."""
     st_ = audit_state()
     from whatifs import launch as LA
-    if LA.lock_state() != "on": return                               # v9.3.1: the audit form is only needed if the upload check found a lock
+    from whatifs import storyshort as STY
+    if LA.lock_state() != "on" or STY.on(): return                   # v9.3.1: the audit form is only needed if the upload check found a lock; K56: our films are public, the lock's own mail and card say what to do
     if st_ == "approved" or not any(e.get("yt_id") for e in eps): return
     last = parse_iso(S("AUDIT_NUDGE_AT"))
     if last and now_utc() - last < dt.timedelta(days=6): return
@@ -457,6 +459,7 @@ def tick():
     JOB["name"] = "tick"; FAULTS.clear()
     try: store().hold(TICK_TABS + DASH_TABS + WORD_TABS + _exam_tab(), TICK_READ_KEEP_S)             # JOB 2B N1 (LIVE_AUDIT A2/A3): the tabs it reads in ONE request, kept for its first minute - a failed batch only means the reads as before
     except Exception as x: log(f"the tick's one batch read skipped: {scrub(x)}", "WARN")
+    from whatifs import reachhelps as REACH; REACH.restore()      # first of all, paused or not: a Short the wake set private is public again (never raises)
     kill_check()
     try:                                                               # T11 of job 26 (R10): YouTube's own clock never posts a film the judge did not pass (paused or not)
         from whatifs import publicdoor as DOOR, judgejob as JJ; DOOR.sweep_private(); JJ.tick()      # T12: the waiting films judged, their judged hours counted (not while paused; PR 0: nor on a machine without ffmpeg)
@@ -657,14 +660,16 @@ def tick():
             if (S("CASEFILES_ON", bool) and not made and now_utc().day >= S("CASEFILES_DAY", int) and len(SPO.eligible()) >= S("CASEFILES_CASES", int)
                     and str(S("CASEFILES_LAST_DISPATCH") or "")[:7] != mk and not CON_CF._channel_lock()):      # FX-D2 (RVD_D 3): the channel's two locks, as the compilation's due()
                 from whatifs import builds as BLD, publicdoor as DOOR
-                if not DOOR.may_start("casefiles")[0]: raise _NotStarted("the film judge is not ready")      # T12 of job 26
+                ok_c, why_c = DOOR.may_start("casefiles")
+                if not ok_c: raise _NotStarted(why_c)      # T12 of job 26; K32: the door's own reason
                 if BLD.dispatch("special.yml", {"kind": "casefiles"}): set_setting("CASEFILES_LAST_DISPATCH", iso())
         except Exception as x: log(f"Case Files dispatch skipped: {scrub(x)}", "WARN")
         try:                                                    # v12 F301: the month's compilation (last month's cases + a new commentary), once a month from the second month on; COMPILATION_ON ships TRUE since F301-b (the judges of the new words)
             from whatifs import spinoff as SPO
             if SPO.due():
                 from whatifs import builds as BLD, publicdoor as DOOR
-                if not DOOR.may_start("compilation")[0]: raise _NotStarted("the film judge is not ready")      # T12 of job 26
+                ok_m2, why_m2 = DOOR.may_start("compilation")
+                if not ok_m2: raise _NotStarted(why_m2)      # T12 of job 26; K32: the door's own reason
                 if BLD.dispatch("special.yml", {"kind": "compilation"}): set_setting("COMPILATION_LAST_DISPATCH", iso())
         except Exception as x: log(f"Compilation dispatch skipped: {scrub(x)}", "WARN")
         try:                                                    # PR 0: a Short that still waits for the film judge gets one job with ffmpeg (this machine has none)
@@ -705,6 +710,7 @@ def tick():
             from whatifs import digests as DGS; DGS.tick()
         except Exception as x: log(f"WhatsApp briefs skipped: {scrub(x)}", "WARN")
     except Exception as x: log(f"owner messages skipped: {scrub(x)}", "WARN")
+    REACH.tick()                                                # the helps for reach, after Publishing's own pass: hashtags, stories, second openings, one wake (never raises)
     try:                                                        # v12: the organisation's SLA watchdog (overdue memos climb the ladder) and the check for runs that never reported
         from whatifs.org import memos as MEMO, runner as ORGR, execute as EXE
         if ORGR.on(): MEMO.watchdog(); ORGR.audit(); EXE.engine_tick()          # the Execution Engine's pass: start, verify or roll back every change made by ticket
@@ -782,7 +788,8 @@ def tick():
         from whatifs import dash as DS
         DS.publish()
     except Exception as x: log(f"dashboard snapshot skipped: {scrub(x)}", "WARN")
-    if not S("VOICE") and not _designed_voices_ok():           # v10.2 (#9): with the four designed voices passing Voice_Check, no narrator pick is needed
+    from whatifs import storyshort as STY_V
+    if not STY_V.on() and not S("VOICE") and not _designed_voices_ok():           # the older long videos only; v10.2 (#9): with the four designed voices passing Voice_Check, no narrator pick is needed
         t = parse_iso(S("VOICE_SAMPLES_AT"))
         if not t: return {"action": "waiting_for_voice_samples"}
         if now_utc() - t > dt.timedelta(hours=S("VOICE_WAIT_HOURS", float)):
@@ -2754,8 +2761,9 @@ def money_check():
     try:                                                         # v8.10: prepaid Gemini credit (TTS + writing + checks) and the monthly headroom view
         left = G.gemini_left_usd()
         if low("google"):
-            due.append((_pace_days("google", left), RECHARGE["google"][0], RECHARGE["google"][1], urls["google"], f"about <b data-n='Google credit'>${left:.2f}</b> of prepaid credit left. "
-                        "If it runs out, no new Short is started until you recharge: only Google can look at the finished film."))
+            from whatifs import steward as STW
+            due.append((_pace_days("google", left), RECHARGE["google"][0], STW.what_stops("google", names=True), urls["google"], f"about <b data-n='Google credit'>${left:.2f}</b> of prepaid credit left. "
+                        + STW.what_stops("google")))
         prop = G.kling4_proposal(); mk = now_utc().strftime("%Y-%m")
         if prop and S("KLING4_MAIL_MONTH") != mk:
             h = G.headroom(); set_setting("KLING4_MAIL_MONTH", mk)
@@ -2772,10 +2780,12 @@ def money_check():
         if (msgs or due) and not advised: NT.mail("topup", "Top-up reminder", _recharge_html(due, msgs), dedupe_key="topup|" + NT._india_day())
         return
     for prov, k in (("fal", "fal"), ("anthropic", "claude")):
-        name, what, url = RECHARGE[k][0], RECHARGE[k][1], urls[k]; days = 0.0 if word.get(k) == "EMPTY" else G.runway_days(prov)
+        from whatifs import steward as STW
+        name, what, url = RECHARGE[k][0], STW.what_stops(k, names=True), urls[k]; days = 0.0 if word.get(k) == "EMPTY" else G.runway_days(prov)
         if low(k):
             due.append((days, name, what, url, f"about <b data-n='{name} credit'>{days:.0f} days</b> of credit left."))
-    if (msgs or due) and not advised: NT.mail("topup", "Top-up reminder", dedupe_key="topup|" + NT._india_day(), html=_recharge_html(due, msgs, "<p>If you do nothing: videos already scheduled still publish, but no new video can be made once the fal or Claude credit runs out (pictures have no free stand-in; without Claude no new story is written, only the stories that lie ready are filmed, and the checking moves to Gemini). If you switch on automatic recharge on a provider's own page, also switch on \"Automatic recharge\" in your dashboard's Money tab: these reminders then stop.</p>"))
+    from whatifs import steward as STW
+    if (msgs or due) and not advised: NT.mail("topup", "Top-up reminder", dedupe_key="topup|" + NT._india_day(), html=_recharge_html(due, msgs, f"<p>If you do nothing: videos already scheduled still publish. fal: {STW.what_stops('fal')} Claude: {STW.what_stops('claude')} If you switch on automatic recharge on a provider's own page, also switch on \"Automatic recharge\" in your dashboard's Money tab: these reminders then stop.</p>"))
 
 def monthly_jobs(now=None, fetch=None):
     """Once a month, on the tick (monthly_brief asks it first, before the brief's switch): the sellers' pages' end dates into the one table, the counted
@@ -3016,7 +3026,7 @@ def _meta_ids():
             app = requests.get(GV + "app", headers={"Authorization": "Bearer " + k}, timeout=30).json()
             live = requests.get(GV + str(app.get("id", "")), headers={"Authorization": "Bearer " + k}, params={"fields": "name,app_mode"}, timeout=30).json() if app.get("id") else {}
             mode = str(live.get("app_mode") or "").lower()
-            if mode: status("meta_app_live", mode == "live", mode + (" - switch the app to Live (SETUP_CHECKLIST Step 8.8)" if mode != "live" else ""))
+            if mode: status("meta_app_live", mode == "live", mode + (" - switch the app to Live" if mode != "live" else ""))
             else: status("meta_app_live", True, "informational: a Page token cannot read App Mode; check once in developers.facebook.com that the app is Published/Live")
         except Exception as e: status("meta_app_live", True, "informational: App Mode not readable with a Page token (" + str(e)[:120] + "); check the Meta dashboard once")
     except Exception as e: status("meta_connected", False, str(e)[:300])

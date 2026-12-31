@@ -145,8 +145,10 @@ def test_m2_5_the_stale_short_items_are_superseded_by_the_pipeline_and_the_trial
     setting("CORE_PIN_ON", "TRUE"); setting("PALACE_STALE_OUT_ON", "TRUE")                     # as shipped: his core and his concept pinned, the ruling on
     out = PAL.maintain(); rows = {r["id"]: r for r in PAL.rows()}
     stale = [PAL.item_id("seed:" + k) for k in PAL.STALE_KEYS]
-    assert len(stale) == 4 and out["supersede"]["superseded"] == stale, out.get("supersede")
-    for i in stale:
+    born_retired = {PAL.item_id("seed:" + it["seed_key"]) for it in PAL.seed_items()[0] if it.get("status") == "retired"}      # 31 Dec 2026: the old Shorts texts ship retired: never served, nothing to replace
+    assert len(stale) == 4 and out["supersede"]["superseded"] == [i for i in stale if i not in born_retired] != [], out.get("supersede")
+    assert all(rows[i]["status"] == "retired" and not rows[i]["superseded_by"] for i in stale if i in born_retired)
+    for i in out["supersede"]["superseded"]:
         new = rows[rows[i]["superseded_by"]]
         assert rows[i]["status"] == "superseded" and new["status"] == "accepted" and new["supersedes"] == i and new["kind"] == rows[i]["kind"], i
     d14 = PAL.playbook("D14", "writing", record=False)["text"].lower()

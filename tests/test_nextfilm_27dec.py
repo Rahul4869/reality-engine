@@ -49,8 +49,8 @@ def test_describe_opens_on_the_story_not_the_title(setting):
     assert ls[0] == HOOK[0] and ls[1] == HOOK[1]
     assert "The Kettle That Flew?" not in ls[0] + ls[1] and "One wish starts it" not in "\n".join(ls)
     assert "0:00 part 0" in ls and "Original story line." in ls
-    ls = CF.describe(rec(), "VIDX", WORDS).split("\n")                                     # a later film already up: its marked line first
-    assert ls[0].startswith("The next film:") and "VIDX" in ls[0] and ls[2:4] == HOOK
+    ls = CF.describe(rec(), "VIDX", WORDS).split("\n")                                     # a later film already up: its marked line after the story (his order, 31 Dec 2026; it stood first)
+    assert ls[:2] == HOOK and ls[3].startswith("The next film:") and "VIDX" in ls[3]
 
 def test_without_the_writers_sentences_the_old_opening_stands_as_with_the_switch_off(setting):
     on(setting); ls = CF.describe(rec(desc_hook=[]), "", WORDS).split("\n")
@@ -66,6 +66,9 @@ def plant(fid, vid, when, kind, title, premise, desc=None):
                                         "status": {"privacyStatus": "public"}})
 
 def desc_of(vid): return PUB.yt_read(vid)["description"]
+def link_of(vid):
+    """The marked line of a film's words; since 31 Dec 2026 it stands after the first sentences, never first."""
+    ls = desc_of(vid).split("\n"); i = next(i for i, l in enumerate(ls) if l.startswith("The next film:")); assert i > 0; return ls[i]
 
 def test_link_next_rewires_the_last_three_before_a_short_and_the_last_two_longs_before_a_long(setting):
     on(setting); setting("YT_QUOTA_ON", "TRUE")
@@ -76,9 +79,9 @@ def test_link_next_rewires_the_last_three_before_a_short_and_the_last_two_longs_
     plant("SHORT3", "VIDS3", T0 + 3 * DAY, "short", "Lying kettle", "kettle sings lies at home")
     before = DR.yt_count("main", T0 + 3 * DAY)
     assert SEO.link_next(T0 + 3 * DAY + H) == 3                                           # SHORT3 is newest: its three predecessors
-    assert desc_of("VIDS1").split("\n")[0] == "The next film: https://www.youtube.com/watch?v=VIDS3"   # same wish
-    assert desc_of("VIDL1").split("\n")[0] == "The next film: https://www.youtube.com/watch?v=VIDS3"   # newest of the same wish
-    assert desc_of("VIDS2").split("\n")[0].endswith("VIDS3") and "its own words" in desc_of("VIDS2")  # no same wish: newest film
+    assert link_of("VIDS1") == "The next film: https://www.youtube.com/watch?v=VIDS3"   # same wish
+    assert link_of("VIDL1") == "The next film: https://www.youtube.com/watch?v=VIDS3"   # newest of the same wish
+    assert link_of("VIDS2").endswith("VIDS3") and "its own words" in desc_of("VIDS2")  # no same wish: newest film
     assert "The next film:" not in desc_of("VIDS3")
     assert DR.yt_count("main", T0 + 3 * DAY) - before == 150                              # 3 updates at the update kind's 50 units
     state = json.loads(core.S("NEXT_FILM_STATE") or "{}")
@@ -86,19 +89,19 @@ def test_link_next_rewires_the_last_three_before_a_short_and_the_last_two_longs_
     assert SEO.link_next(T0 + 3 * DAY + 2 * H) == 0 and DR.yt_count("main", T0 + 3 * DAY) - before == 150   # already set: nothing sent
     plant("LONG2", "VIDL2", T0 + 5 * DAY, "long", "Kettle lies again", "kettle sings lies at home")
     assert SEO.link_next(T0 + 5 * DAY + H) == 1                                           # a long film: the two longs before it (LONG1 alone is public)
-    assert desc_of("VIDL1").split("\n")[0].endswith("VIDL2") and desc_of("VIDS1").split("\n")[0].endswith("VIDS3")
+    assert link_of("VIDL1").endswith("VIDL2") and link_of("VIDS1").endswith("VIDS3")
 
 def test_link_next_changes_a_film_at_most_once_a_day(setting):
     on(setting); setting("YT_QUOTA_ON", "TRUE")
     from whatifs import drift as DR
     plant("LONG1", "VIDL1", T0, "long", "Kettle one", "a kettle sings lies")
     plant("LONG2", "VIDL2", T0 + DAY, "long", "Kettle two", "a kettle sings lies")
-    assert SEO.link_next(T0 + DAY + H) == 1 and desc_of("VIDL1").split("\n")[0].endswith("VIDL2")
+    assert SEO.link_next(T0 + DAY + H) == 1 and link_of("VIDL1").endswith("VIDL2")
     plant("LONG3", "VIDL3", T0 + DAY + 12 * H, "long", "Kettle three", "a kettle sings lies")
     spent = DR.yt_count("main", T0 + DAY + 12 * H)
-    assert SEO.link_next(T0 + DAY + 12 * H) == 1 and desc_of("VIDL1").split("\n")[0].endswith("VIDL2")   # LONG1 inside its day: held; LONG2 (never changed) rewired
-    assert desc_of("VIDL2").split("\n")[0].endswith("VIDL3") and DR.yt_count("main", T0 + DAY + 12 * H) - spent == 50
-    assert SEO.link_next(T0 + DAY + 25 * H) == 1 and desc_of("VIDL1").split("\n")[0].endswith("VIDL3")   # a day on: LONG1 rewired, LONG2 inside its day
+    assert SEO.link_next(T0 + DAY + 12 * H) == 1 and link_of("VIDL1").endswith("VIDL2")   # LONG1 inside its day: held; LONG2 (never changed) rewired
+    assert link_of("VIDL2").endswith("VIDL3") and DR.yt_count("main", T0 + DAY + 12 * H) - spent == 50
+    assert SEO.link_next(T0 + DAY + 25 * H) == 1 and link_of("VIDL1").endswith("VIDL3")   # a day on: LONG1 rewired, LONG2 inside its day
 
 def test_link_next_refusal_is_kept_and_not_retried_inside_the_day(setting, monkeypatch):
     on(setting); setting("YT_QUOTA_ON", "TRUE")
@@ -111,10 +114,10 @@ def test_link_next_refusal_is_kept_and_not_retried_inside_the_day(setting, monke
     assert SEO.link_next(T0 + DAY + 2 * H) == 0 and DR.yt_count("main", T0 + DAY + H) == spent   # the try is on record: no second send today
     state = json.loads(core.S("NEXT_FILM_STATE") or "{}"); assert state["VIDL1"]["to"] == "VIDL2" and state["VIDL1"]["was"].startswith("Kettle one")
 
-def test_the_marked_line_is_replaced_in_place_or_put_first():
+def test_the_marked_line_is_replaced_in_place_or_put_after_the_first_sentences():
     old = "first line\nThe next film: https://www.youtube.com/watch?v=OLD\nrest"
     assert SEO.with_next_line(old, "NEW") == "first line\nThe next film: https://www.youtube.com/watch?v=NEW\nrest"
-    assert SEO.with_next_line("first line\nrest", "NEW") == "The next film: https://www.youtube.com/watch?v=NEW\nfirst line\nrest"
+    assert SEO.with_next_line("first line\n\nrest", "NEW") == "first line\n\nThe next film: https://www.youtube.com/watch?v=NEW\n\nrest"
     assert SEO.next_line("NEW") == "The next film: https://www.youtube.com/watch?v=NEW"
     assert "link_next" in open("whatifs/manage.py", encoding="utf-8").read()             # wired into the tick
 

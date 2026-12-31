@@ -26,6 +26,10 @@ WHOLE_USD_MOST = 5.50                       # one start's most for a painted fil
 SHARP_URL = "https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.5.0/realesr-animevideov3.pth"
 SHARP_SHA, SHARP_AT, SHARP_W, SHARP_H = "b8a8376811077954d82ca3fcf476f1ac3da3e8a68a4f4d71363008000a18b75d", "realesr-animevideov3.pth", 1920, 1080
 SHARP_S = 0.3                               # machine seconds counted for sharpening one second of clip (an estimate, high)
+# ---- THE PICTURES BETWEEN (cloud_smooth.py): a clip of 24 a second goes home with SMOOTH_FPS, so a film of 60 shows 60 pictures and a Short of 30 every second one of them: none twice
+SMOOTH_FPS = 60
+SMOOTH_S = 0.2                              # machine seconds counted for the pictures between of one second of clip (an estimate: a 5 s clip about 1 s, USD 0.0026)
+SLOW_X, SLOW_OF = 1.2, 3                    # from SLOW_OF clips on: should they together take so many times their counted seconds, the clips after them go home as they were made (USD 0.003 a clip)
 REMAKES, SHOT_REMAKES = 4, 2                 # takes made again in one start, all shots together; and of one shot: a hopeless one does not eat what the others need
 GOES_ON = 5                                 # a clip that goes on starts on the last five frames of the one before it
 # ---- the model (its licence, OpenMDW-1.1, allows this use), pinned to one commit; the weights are the one thing kept over there
@@ -40,7 +44,7 @@ def least_of(secs): return int(float(secs) * FPS)                               
 def clip_s(j): return GEN[(int(j["w"]), int(j["h"]))] * frames_of(j["secs"]) / FPS
 def need_s(jobs): return BOOT + LOAD_S + sum(clip_s(j) for j in jobs)              # machine seconds, when nothing goes wrong
 def grid(secs): return 4 * max(1, round((float(secs) * FPS - 1) / 4)) + 1           # 125/24 s asked = 125 frames (frames_of adds 0.2 s first: that is the old order's "5 s")
-def take_s(j): return (GEN[(int(j["w"]), int(j["h"]))] + (SHARP_S if j.get("sharp") else 0)) * int(j["n"]) / FPS
+def take_s(j): return (GEN[(int(j["w"]), int(j["h"]))] + (SHARP_S if j.get("sharp") else 0) + (SMOOTH_S if j.get("smooth", j.get("sharp")) else 0)) * int(j["n"]) / FPS      # a sharpened clip is counted with its in-betweens unless the order says no
 def takes_s(jobs, tries=True):
     """Machine seconds of an order of takes: one of every shot, or (tries) all that are asked and the ones that may be made again."""
     return BOOT + TAKES_LOAD_S + FIRST_S + sum(take_s(j) * (j["tries"] if tries else 1) for j in jobs) + (REMAKES * max((take_s(j) for j in jobs), default=0) if tries else 0)
@@ -119,12 +123,33 @@ def sharpen(net, v, w=SHARP_W, h=SHARP_H, lot=8):
     return out
 
 
-def _mp4(v, crf="12"):
+def _smooth_mod():
+    """cloud_smooth.py: beside this file on the machine and in the client's folder, inside the pipeline a module of the package."""
+    import importlib
+    return importlib.import_module(("whatifs." if __package__ else "") + "cloud_smooth")
+
+
+def smooth(v, big, secs_counted):
+    """A take's pictures at SMOOTH_FPS, or (None, why): then it goes home as it was made. What failed or was too slow once is not tried again on this machine."""
+    if HELD.get("rough"): return None, HELD["rough"]
+    try:
+        CS = _smooth_mod(); warm = "between" in HELD
+        if not warm: HELD["between"] = CS.load(AT)
+        t = time.time(); out = CS.smooth(HELD["between"], v, big, SMOOTH_FPS)[0]
+        if warm:      # the first one of a machine warms the card up and is not judged
+            was = HELD.get("took", (0.0, 0.0, 0)); took = HELD["took"] = (was[0] + time.time() - t, was[1] + secs_counted, was[2] + 1)
+            if took[2] >= SLOW_OF and took[0] > SLOW_X * took[1]: HELD["rough"] = "not smoothed (slow)"      # this one is made and goes home; the next ones are not
+        return out, ""
+    except Exception as e:
+        HELD["rough"] = f"not smoothed ({type(e).__name__})"[:40]; return None, HELD["rough"]
+
+
+def _mp4(v, crf="12", fps=FPS):
     import tempfile
     import imageio.v2 as imageio
     with tempfile.TemporaryDirectory() as d:
         p = os.path.join(d, "clip.mp4")
-        with imageio.get_writer(p, fps=FPS, codec="libx264", quality=None, macro_block_size=1, pixelformat="yuv420p", output_params=["-crf", crf, "-preset", "fast"]) as wr:
+        with imageio.get_writer(p, fps=fps, codec="libx264", quality=None, macro_block_size=1, pixelformat="yuv420p", output_params=["-crf", crf, "-preset", "fast"]) as wr:
             for f in v: wr.append_data(f)
         with open(p, "rb") as f: return f.read()
 
@@ -189,16 +214,21 @@ def film(p):
     yield {"end": ""}
 
 
-def _sift(v, still, j, drop, path, big=None):
-    """What code says of a take before the next one hangs on it, and the take as a file: cloud_motion's own faults first, then takepick.code (part P; not there = nothing is thrown out by it)."""
+def _sift(v, still, j, drop, path, big=None, between=None):
+    """What code says of a take before the next one hangs on it, and the take as a file: cloud_motion's own faults first, then takepick.code (part P; not there = nothing is thrown out by it).
+    between = the take with its pictures between: it is judged at 24 a second as ever, and a sound one goes home smooth."""
     if len(v) < 2: return {"fault": "none", "ok": False, "why": [], "mp4": b""}
     bad = fault(v, still, int(j["n"]) - 4, drop); mp4 = _mp4(big, "20") if big else _mp4(v)      # big = the same clip sharpened: it is judged as it was made and goes home as it is shown
     if bad: return {"fault": bad, "ok": False, "why": [bad], "mp4": mp4}
     try:
         with open(path, "wb") as f: f.write(mp4)
         import takepick
-        r = takepick.code(path, j["kind"]); return {"fault": "", "ok": bool(r["ok"]), "why": [str(x) for x in r["why"]], "mp4": mp4}
-    except Exception as e: return {"fault": "", "ok": True, "why": [f"not sifted ({type(e).__name__})"], "mp4": mp4}
+        r = takepick.code(path, j["kind"]); said = {"fault": "", "ok": bool(r["ok"]), "why": [str(x) for x in r["why"]], "mp4": mp4}
+    except Exception as e: said = {"fault": "", "ok": True, "why": [f"not sifted ({type(e).__name__})"], "mp4": mp4}
+    if between:
+        try: said["mp4"] = _mp4(between, "20", SMOOTH_FPS)
+        except Exception as e: said["why"] = said["why"] + [f"not smoothed ({type(e).__name__})"]
+    return said
 
 
 def takes(p):
@@ -232,8 +262,11 @@ def takes(p):
                 if "sharp" not in HELD: HELD["sharp"] = _sharpener()
                 big = sharpen(HELD["sharp"], v, *((SHARP_W, SHARP_H) if j["w"] > j["h"] else (SHARP_H, SHARP_W)))      # a phone's clip stands upright
             except Exception as e: err = f"not sharpened ({type(e).__name__})"[:40]
+        between = None
+        if v is not None and len(v) and j.get("smooth"):
+            between, why = smooth(v, big or v, SMOOTH_S * len(v) / FPS); err = err or why
         x = {"i": j["i"], "take": k, "seed": int(j["seed"]) + k, "from": go["take"] if go else None, "s": round(time.time() - t, 1), "err": err, "end": v[-GOES_ON:]}
-        x["said"] = hand.submit(_sift, v, first, j, p["drop"], os.path.join(d, f"{j['i']}_{k}.mp4"), big); made[j["i"]].append(x); line.append(x)
+        x["said"] = hand.submit(_sift, v, first, j, p["drop"], os.path.join(d, f"{j['i']}_{k}.mp4"), big, between); made[j["i"]].append(x); line.append(x)
     def home(wait=False):
         while line and (wait or line[0]["said"].done()):
             x = line.pop(0); x = {k: x[k] for k in ("i", "take", "seed", "from", "s", "err")} | x["said"].result(); shelve(p, next(j for j in jobs if j["i"] == x["i"]), x, "mp4"); yield x
@@ -272,6 +305,10 @@ def fetch():
         snapshot_download(MODEL, revision=COMMIT, local_dir=os.path.join(AT, "cosmos"), ignore_patterns=["assets/*", "*.mp4"])
         with open(os.path.join(AT, MARK), "w") as f: f.write(COMMIT)
     if not os.path.isfile(os.path.join(AT, SHARP_AT)): fetch_sharp()
+    try:
+        CS = _smooth_mod()
+        if not os.path.isfile(os.path.join(AT, CS.AT)): CS.fetch(AT)
+    except Exception: pass                                                          # without it the clips go home at 24 a second, each said so
     W.commit()
 
 
@@ -281,7 +318,8 @@ if modal:
     app = modal.App("free-motion")
     W = modal.Volume.from_name("still-to-clip-weights", create_if_missing=True, version=2)
     T = modal.Volume.from_name("felt-takes", create_if_missing=True, version=2)     # the shelf: a folder a film, every take in it
-    _get = modal.Image.debian_slim(python_version="3.12").pip_install("huggingface_hub==2.8.0")
+    _beside = lambda image, name: image.add_local_python_source(name) if os.path.isfile(os.path.join(os.path.dirname(os.path.abspath(__file__)), name + ".py")) else image      # a file of ours laid beside this one
+    _get = _beside(modal.Image.debian_slim(python_version="3.12").pip_install("huggingface_hub==2.8.0"), "cloud_smooth")
     _film = (modal.Image.debian_slim(python_version="3.12")
              .pip_install("torch==2.11.0", "torchvision==0.26.0", "diffusers==0.43.0", "transformers==5.27.1",
                           "accelerate==1.16.0", "safetensors==0.8.0", "imageio==2.39.0", "imageio-ffmpeg==0.8.2", "av")
@@ -295,7 +333,7 @@ if modal:
     def film_it(p): yield from film(p)
 
     _takes = _film.pip_install("opencv-python-headless==4.13.0.92")                 # the sift reads the takes with it (whatifs/takepick.py, laid beside this file by whatifs/freemotion.py `_child`)
-    if os.path.isfile(os.path.join(os.path.dirname(os.path.abspath(__file__)), "takepick.py")): _takes = _takes.add_local_python_source("takepick")
+    _takes = _beside(_beside(_takes, "takepick"), "cloud_smooth")                   # our own files last: the client refuses a build step after one of them
 
     @app.function(image=_takes, gpu="B200", cpu=(4, 8), memory=(192 * 512, 192 * 1024), volumes={"/w": W.with_mount_options(read_only=True), "/t": T},
                   timeout=max(1, int(ALLOW / RATE - START_S)), **_stay)
@@ -428,7 +466,8 @@ class Takes(Run):
     def need(self): return takes_s(self.p["jobs"], tries=False)
     def lacks(self):
         there = {e.path.strip("/") for e in W.listdir("/")}
-        return ([] if MARK in there else [MODEL]) + ([SHARP_AT] if SHARP_AT not in there and any(j.get("sharp") for j in self.p["jobs"]) else [])
+        ours = ([SHARP_AT] if any(j.get("sharp") for j in self.p["jobs"]) else []) + ([_smooth_mod().AT] if any(j.get("smooth") for j in self.p["jobs"]) else [])
+        return ([] if MARK in there else [MODEL]) + [x for x in ours if x not in there]
     def ask_it(self, told): return takes_it.remote_gen(told)
     def keep(self, x):
         if x["mp4"]:
@@ -451,7 +490,7 @@ class Warm:
         except OSError: pass
         self.left = True
 
-    def place(self): self.out = os.path.join(self.d, str(self.n)); os.makedirs(self.out, exist_ok=True); self.r.update(takes=[], why="", err="", load_s=0.0, laid=0)
+    def place(self): self.out = os.path.join(self.d, str(self.n)); os.makedirs(self.out, exist_ok=True); self.r.update(takes=[], why="", err="", load_s=0.0, laid=0, n=self.n)      # n: whose takes the report lists
 
     def usd(self):
         now = self.end or time.time(); u = self.gone + ((self.up or now) - self.t0) * FETCH_RATE

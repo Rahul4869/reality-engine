@@ -16,6 +16,7 @@ def _fresh(tmp_path, monkeypatch):
 
 def test_comicwrite_inr_scales_one_film_clamped_and_leaves_month_and_owner_cells(tmp_path, monkeypatch):
     _fresh(tmp_path, monkeypatch)
+    core.set_setting("PAINTED_ON", "FALSE")      # the old stage road
     base_cap = G.cap_inr()
     base_owner_max = core.S("COMIC_FILM_MAX_INR", float)
 

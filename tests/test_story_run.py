@@ -187,7 +187,9 @@ def test_without_readable_hours_a_story_waits_as_long_as_any_short(setting):
 def test_a_passed_story_goes_out_at_its_next_slot_and_every_other_short_waits_its_day(road, setting, monkeypatch, tmp_path, told):
     from whatifs import specials as SPE
     got = {}; monkeypatch.setattr(SPE, "_await_review", lambda *a, **k: got.update(k) or {"status": "AWAITING_REVIEW"}); row = {"id": "SHW1", "kind": "short", "format": "D", "slate": ST.MARK + "whole-day" if told else "s1", "status": "MADE"}
-    core.store().append("Specials", [row]); f = tmp_path / "x.mp4"; f.write_bytes(b"x"); SH._route(row, "t", ["a"], str(f), "", 99, NOW); assert got["wait_h"] == (4.5 if told else core.S("SHORT_EYE_WAIT_H", float))
+    core.store().append("Specials", [row]); f = tmp_path / "x.mp4"; f.write_bytes(b"x"); SH._route(row, "t", ["a"], str(f), "", 99, NOW)
+    if told: assert 4.5 + 2 / 60 - 0.01 <= got["wait_h"] <= 4.5 + 16 / 60 + 0.01, got["wait_h"]      # its slot, which the program chose, moved some minutes off the quarter mark (reachhelps.planned)
+    else: assert got["wait_h"] == core.S("SHORT_EYE_WAIT_H", float)
 
 
 # ------------------------------------------------------------------ the stranger and the film judge

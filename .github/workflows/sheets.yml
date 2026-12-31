@@ -1,4 +1,4 @@
-name: sheets
+name: Cast sheets (no longer used)
 # v9: the ONE-TIME character sheets (manual only; a hard lifetime image cap is enforced in code). Never scheduled.
 on:
   workflow_dispatch:

@@ -529,7 +529,8 @@ def daily(brief):
     brief.take(); done = Counter()
     try:
         from whatifs import research as RS, models as M
-        if S("RESEARCH_ON", bool) and not RS.latest_rows(S("RESEARCH_MAX_AGE_DAYS", int)) and not M.learn_paused("the research brief"): RS.save_brief(RS.run_research()); done["brief"] += 1
+        from whatifs import storyshort as STY      # the brief is read by the old writers alone: not bought while the story road makes the films
+        if not STY.on() and S("RESEARCH_ON", bool) and not RS.latest_rows(S("RESEARCH_MAX_AGE_DAYS", int)) and not M.learn_paused("the research brief"): RS.save_brief(RS.run_research()); done["brief"] += 1
     except Exception as x: log(f"research brief renewal skipped: {scrub(x)}", "WARN")
     try:
         from whatifs import outlier_lab as OLB, demand as DMD

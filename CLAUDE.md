@@ -43,7 +43,7 @@ Work on a branch; never push to `main`. Open a pull request with: plain-English 
 Settings cell) and the check results. The Checks workflow re-runs everything; when green the owner gets a one-click Merge. After the merge the next
 pipeline run uses the new code. Nothing restarts.
 ## Recipes (non-obvious rules of this codebase)
-- **Text models**: route a role by its job in `models.ROUTES`; pass system prompts as `prompts.Packed` so they are cached; never retry a cut reply with MORE tokens (lower the effort, `models.TIGHT_NOTE`).
+- **Text models**: route a role by its job in `models.ROUTES`; pass system prompts as `prompts.Packed` so they are cached; a cut reply gets more room at the SAME effort first (`models._more_room`, inside the caller's money stop `models.ROOM_GATE`); the effort goes down only when the largest room was cut too, for one day, and never for `models.NEVER_LESS`.
 - **Image and clip models** are Settings cells (`FAL_STILL_MODEL`, `FAL_PREMIUM_MODEL`, `FAL_LIVING_MODEL`, `FAL_HERO_MODEL`) with `PRICE_*` cells; the two clip models are rows of `CLIP_MODELS`.
   A new provider needs: a call with cost logging, a pre-flight check (`whatifs/preflight.py`), a switch, fake replies, tests, prices verified on the provider's page.
 - **The clip market** (`whatifs/clips.py`, department D6; cell `CLIP_MODELS`): the hero clip model is PICKED BY VALUE, never typed. A model = a ROW of the table, written from

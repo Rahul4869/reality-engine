@@ -10,7 +10,9 @@ def _iso(t): return t.strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 @pytest.fixture(autouse=True)
-def _on(setting):
+def _on(setting, monkeypatch):
+    from whatifs import daytwo as DT
+    monkeypatch.setattr(DT, "_lawful", lambda t, words="": True)      # the titles here stand in; the title rules have their own tests (test_k26_named, test_k26_titles)
     setting("DAY_TWO_ON", "TRUE")
     setting("CLICK_RULES_ON", "TRUE")
     setting("LONG_COLD_ON", "TRUE")

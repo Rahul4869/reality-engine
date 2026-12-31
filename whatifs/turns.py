@@ -39,6 +39,11 @@ def _well(now):
     _keep("well", r["ids"][-1])
     return _tell("well", "Ten Shorts in a row were shown to strangers and left. From now on the stories also begin with another wish or fear than those ten, in turn. You need do nothing.", r["ids"][-1])
 
+def _testing():
+    """Is the cold start trying a change just now? A kept one stands and is no test."""
+    from whatifs import longcold as LC
+    w = LC.now(); return bool(w) and not any(t.get("change") == w and t.get("result") == "kept" for t in LC.state().get("tried") or [])
+
 def _kind(now):
     """T6 (25 Dec 2026): the last KIND_N long story films, each LONG_DAYS days old or older, all under KIND_UNDER views: the writer of the next ones gets one line (longlearn.lines): another
     opening, another wish; he is told that. Their number never changes."""
@@ -47,7 +52,7 @@ def _kind(now):
           and (parse_iso(r.get("published")) or now) <= now - dt.timedelta(days=LONG_DAYS) and LIFE.judged(LIFE.counted(r), r.get("published"), "long") != "old"][-KIND_N:]
     best = max([n for _i, n in rs] or [0])
     if best >= KIND_UNDER and _said().get("long_line"): _keep("long_line", "")
-    if len(rs) < KIND_N or best >= KIND_UNDER or {i for i, _n in rs} & set(_said().get("kind") or []): return ""
+    if len(rs) < KIND_N or best >= KIND_UNDER or {i for i, _n in rs} & set(_said().get("kind") or []) or _testing(): return ""      # JOB K21: one change at a time
     if best < S("STORY_UNSHOWN_UNDER", float): return ""      # all five shown to almost nobody: that says nothing about their openings or wishes
     from whatifs import hitshape as HS
     k = (int(_said().get("long_open", -1)) + 1) % len(HS.OPENS)      # each turn takes the next opening form

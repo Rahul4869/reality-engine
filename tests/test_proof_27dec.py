@@ -159,7 +159,7 @@ def test_the_appeal_film_is_moving_captions_from_the_proofs_with_the_rules_named
     assert not any(("{" in c or "}" in c or '"' in c) for c in caps)
     for want in ("Inauthentic and repeated content", "Reused content", "AI tools to help us write, speak and paint",
                  "Every film tells one story of our own", "We write more than one version and keep the stronger one.",      # 29 Dec 2026 (pl147 caption 3, proof.CAP3): the choosing is said as it happens
-                 "First wording against last wording", "record the voice line by line", "check it ourselves"):
+                 "First wording against last wording", "make the voice line by line", "check it ourselves"):
         assert want in joined, want
     assert "no footage, picture or story of another channel" in joined
     assert not any("drawn by hand " in c or "no AI" in c for c in caps)
@@ -182,7 +182,7 @@ def test_every_point_is_left_out_when_its_proof_is_missing(tmp_path, setting):
     out = PRF.appeal(ids=["BARE1"], wd=str(tmp_path / "appeal"), now=T0)
     caps = " ".join(s["caption"] for s in out["segments"]); kinds = [s["kind"] for s in out["segments"]]
     for gone in ("Every film tells one story of our own", "without knowing which is which", "First wording against last wording",
-                 "designed by us and drawn by our own drawing program", "record the voice line by line", "check it ourselves",
+                 "designed by us and drawn by our own drawing program", "make the voice line by line", "check it ourselves",
                  "Inauthentic and repeated content", "Reused content"):
         assert gone not in caps, gone
     assert kinds == ["open", "close"], kinds

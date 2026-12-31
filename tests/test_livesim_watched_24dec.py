@@ -314,7 +314,7 @@ def test_an_unknown_host_is_answered_404_and_stands_on_the_sheet(tmp_path):
     assert w.unknown == {"GET api.nobody-wrote.example/v1/x": 1} and "UNKNOWN ADDRESS (answered 404): GET api.nobody-wrote.example/v1/x, 1 times" in O.sheet(_memory(tmp_path, w))
 
 def _ran(w, wf, name, t, sec, slim=False, concl="success"):
-    r = {"id": 5000000 + len(w.runs), "wf": wf, "title": {"pipeline.yml": "Pipeline", "special.yml": "Special reel"}[wf], "event": "schedule", "inputs": {}, "at": t, "start": t, "end": t + sec, "concl": concl, "open": 0}; w.runs.append(r)
+    r = {"id": 5000000 + len(w.runs), "wf": wf, "title": {"pipeline.yml": "Pipeline", "special.yml": "Films"}[wf], "event": "schedule", "inputs": {}, "at": t, "start": t, "end": t + sec, "concl": concl, "open": 0}; w.runs.append(r)
     j = w.machine_on(r, name, t, slim); w.machine_off(j, t + sec, concl)
 
 def test_private_code_pays_for_each_begun_minute_and_public_code_does_not(tmp_path):

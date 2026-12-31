@@ -3,6 +3,7 @@ import copy, datetime as dt, json, os, re, subprocess, sys
 import pytest, requests
 from whatifs import cli, core, governor as G, notify as NT, publish as PUB, release as REL, shorts2 as SH, storypics as SP, storyrun as STR, storyshort as ST, storyvoice as SV
 from tests.test_story_run import NOW, go, quick, road      # noqa: F401 - fixtures
+from tests.channel_mark import mark_our_channel
 
 H = lambda n: dt.timedelta(hours=n)
 REAL_NOW = dt.datetime.now(dt.timezone.utc).isoformat()      # the page is drawn by the real clock: a stamp of 25 December turned this test red three hours later (25 Dec 2026)
@@ -333,7 +334,7 @@ def sent(monkeypatch, setting):
     """What really leaves for a platform, counted. The offline platforms keep it, as the real ones do; the Sheet forgets."""
     from tests.test_v12_release import _count, _shipped_cells
     from whatifs import filmjudge as FJ, formats as FMT, publicdoor as DOOR, stillsproof as SPF
-    PUB.FAKE_FAULTS.clear(); setting("ANTI_MYTH_ON", "TRUE"); _shipped_cells(setting); monkeypatch.setattr(DOOR, "LEGACY", False)
+    PUB.FAKE_FAULTS.clear(); setting("ANTI_MYTH_ON", "TRUE"); _shipped_cells(setting); monkeypatch.setattr(DOOR, "LEGACY", False); mark_our_channel()
     for f in [x for x in FMT.SHORTS if x != "D"] + ["D"]:      # the judge is proven, as tests/test_m9_public_door.py proves it
         DOOR._put("JUDGE-" + f, DOOR.CALIBRATED, "pass", {"form": "test", "version": DOOR._judge_version(), "mark": 1, "marks": [], "rupees": 0, "run": "t"})
         DOOR._put(f"JUDGE-{f}-design", FJ.DESIGN_FEATURE, "pass", {"form": f, "door_version": DOOR._judge_version(), "design_version": FJ.design_version(), "marks": "test", "rupees": 0, "run": "t"})

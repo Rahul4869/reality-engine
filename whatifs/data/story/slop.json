@@ -11,5 +11,20 @@
   ["a colon reveal", "\\bthe (?:best|worst|strangest|craziest) part:"],
   ["a rhetorical set-up", "\\b(?:what if i told you|plot twist:|think about it:|spoiler)"],
   ["a closing sermon", "\\b(?:the lesson|the moral|and that'?s when (?:you|he|she) (?:realised|realized|knew)|remember, )"]
- ]
+ ],
+ "told": {
+  "source": "Chosen from the humanizer skill 3.1.0 (MIT licence; its patterns come from Wikipedia's page Signs of AI writing): what is heard in a story told aloud and was missing above. Advice to a told story's one mend only (storyshort.told_slop); no refusal reads it.",
+  "words": ["delve", "delving", "crucial", "additionally", "enhance", "garner", "interplay", "intricate", "vibrant", "pivotal", "indelible", "underscores", "breathtaking", "nestled", "renowned", "tapestry of", "a testament to", "lasting legacy", "setting the stage", "diverse array", "deep dive",
+            "without further ado", "let's be honest", "let's dive", "real talk", "here's what you need to know", "let that sink in", "that changes everything", "the real question", "what really matters", "the heart of the matter", "i hope this helps", "the message was clear", "some might say"],
+  "patterns": [
+   ["you do not just X, you Y", "\\b(?:do|does|did)(?:n't| not) (?:just|only|merely) [^.!?,;]{2,50}[,.;] ?(?:and )?(?:you|it|he|she|they)\\b"],
+   ["it was not just X, it was Y", "\\b(?:it|this|that) (?:isn't|wasn't) (?:just|only|merely|about) [^.!?,;]{2,50}[,.;] ?(?:it|this|that)(?:'s| is| was)\\b"],
+   ["here is the thing", "\\bhere(?:'s| is) the thing ?[:,.]"],
+   ["no this, no that, just", "(?:^|(?<=[.!?] ))no [^.!?,]{2,24}\\. no [^.!?,]{2,24}\\. (?:just|only) "],
+   ["every. single.", "\\bevery\\. single\\. "],
+   ["could potentially", "\\b(?:could|might|may) (?:potentially|arguably)\\b"],
+   ["serves as a reminder", "\\b(?:serves?|served|stands?|stood) as (?:a|an) (?:stark )?(?:reminder|symbol|testament)\\b"],
+   ["a meaning hung on the end", ", (?:highlighting|underscoring|emphasi[sz]ing|symboli[sz]ing|showcasing|fostering)\\b"]
+  ]
+ }
 }

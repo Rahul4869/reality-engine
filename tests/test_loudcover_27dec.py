@@ -239,7 +239,7 @@ def test_the_order_is_the_one_template_filled_from_the_idea(rig):
     text = LC.order(valid_ideas()[0], script())
     slots = ["The attached picture shows how OUR CARTOON PEOPLE are drawn", "NOBODY realistic", "green cardigan", "Create one new image, 16:9 landscape: the thumbnail of our own animated film " + TITLE + ", which every grown-up of 18 to 34 has to click.",
              "THE SITUATION:", "LEFT, big, from the waist up, cut by the edge:", "slamming the kettle down as the steam bursts out", "RIGHT, enormous", "a bald boss in a red tie recoiling", "Opposite feelings",
-             "PLACE: electric blue sky, hot orange burst, small and out of focus.", "premium cartoon key visual", "five fingers on every hand", LC.NEON, LC.KINDS["WISH"], "dark rich background", "NOT childish, not ugly, no wide-open grin",
+             "PLACE: electric blue sky, hot orange burst, small and out of focus.", "premium cartoon key visual", "five fingers on every hand", "a loud neon glow, molten gold from one side", LC.KINDS["WISH"], "dark rich background", "NOT childish, not ugly, no wide-open grin",
              'TEXT: only this, across the top, huge, thick black outline, in quotation marks: "FREEZE", all of it in ', "No other text, no logo, no border.", "Nothing important in the lower right corner."]
     idx = [text.index(s) for s in slots]
     assert idx == sorted(idx), list(zip(slots, idx))

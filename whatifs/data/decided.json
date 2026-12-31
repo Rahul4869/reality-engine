@@ -23,6 +23,7 @@
   },
   {
     "id": "NO_DEAD_SECOND_ON",
+    "not_when": ["TELLING_ON"],
     "said": "The readers name the dull seconds and the writer mends them.",
     "kind": "switch",
     "read": "Settings NO_DEAD_SECOND_ON and the last five films' dead-second numbers",
@@ -34,6 +35,7 @@
   },
   {
     "id": "YARDSTICK_ON",
+    "not_when": ["TELLING_ON"],
     "said": "Each new script is read beside our best film.",
     "kind": "switch",
     "read": "Settings YARDSTICK_ON and the yardstick marks of the last five films",
@@ -45,6 +47,7 @@
   },
   {
     "id": "PROMISE_ON",
+    "not_when": ["PAINTED_ON", "TELLING_ON"],
     "said": "Before a plot is written, the film names what a viewer hopes to feel.",
     "kind": "switch",
     "read": "Settings PROMISE_ON and the last five films' promise marks",
@@ -89,6 +92,7 @@
   },
   {
     "id": "ACT_LAYER_ON",
+    "not_when": ["PAINTED_ON"],
     "said": "Nobody in a drawn picture stands still without a reason.",
     "kind": "switch",
     "read": "Settings ACT_LAYER_ON and the act marks of the last five films",
@@ -133,6 +137,7 @@
   },
   {
     "id": "INSIDE_ON",
+    "not_when": ["PAINTED_ON"],
     "said": "The voice speaks to you, from inside the story, and shows before it tells.",
     "kind": "switch",
     "read": "Settings INSIDE_ON and the inside marks of the last five films",
@@ -144,6 +149,7 @@
   },
   {
     "id": "COVER_PAINTED_ON",
+    "not_when": ["PAINTED_ON"],
     "said": "Our own drawn cover is painted over before it is used.",
     "kind": "switch",
     "read": "Settings COVER_PAINTED_ON and the painted cover marks",
@@ -166,6 +172,7 @@
   },
   {
     "id": "SOUND_WORLDS_ON",
+    "not_when": ["PAINTED_ON"],
     "said": "The sound bed follows the place and the story's own events.",
     "kind": "switch",
     "read": "Settings SOUND_WORLDS_ON and the sound-world marks of the last five films",
@@ -291,6 +298,7 @@
   },
   {
     "id": "FILM_ACT_EVERY_SHOT",
+    "not_when": ["PAINTED_ON"],
     "said": "Every shot has an act in it.",
     "kind": "film",
     "read": "the finished film's record act_every_shot",
@@ -320,6 +328,17 @@
     "function": "teach_readers"
   },
   {"id": "FILM_DARE", "said": "A long film's first comment opens with its dare.", "kind": "film", "read": "the finished film's record dare", "must": "a claim and a question are there", "field": "dare", "file": "whatifs/ladder.py", "function": "_long_question"},
-  {"id": "BESIDE_HIT_ON", "said": "Our opening and highest moment are looked at beside one known long hit.", "kind": "switch", "trace": "beside_hit", "read": "the finished film's record beside_hit", "must": "a look is recorded", "file": "whatifs/besidehit.py", "function": "run", "left_out": "beside-hit look"},
-  {"id": "FILM_CLICK_KEPT_10S", "said": "The title's promise is done in the picture by second 10.", "kind": "film", "read": "Settings CLICK_KEPT_ON and the finished film's record click_s", "must": "CLICK_KEPT_ON is on and click_s is a number from 0 to 10", "field": "click_s", "limit": 10, "when": "CLICK_KEPT_ON", "file": "whatifs/comicfilm.py", "function": "record"}
+  {"id": "EARLY_LOOK_ON", "said": "Before any movement the one viewer sees the whole story and its weak scenes are painted again.", "kind": "switch", "trace": "early_look", "read": "the finished film's record early_look", "must": "on, and the early look was asked at the last five flowing films", "cell": "EARLY_LOOK_ON", "file": "whatifs/earlylook.py", "function": "step", "when": "PAINTED_ON", "left_out": "early look"},
+  {"id": "BESIDE_HIT_ON", "needs": ["REPEAT_JUDGES_ON"], "said": "Our opening and highest moment are looked at beside one known long hit.", "kind": "switch", "trace": "beside_hit", "read": "the finished film's record beside_hit", "must": "a look is recorded", "file": "whatifs/besidehit.py", "function": "run", "left_out": "beside-hit look"},
+  {"id": "FILM_CLICK_KEPT_10S", "said": "The title's promise is done in the picture by second 10.", "kind": "film", "read": "Settings CLICK_KEPT_ON and the finished film's record click_s", "must": "CLICK_KEPT_ON is on and click_s is a number from 0 to 10", "field": "click_s", "limit": 10, "when": "CLICK_KEPT_ON", "file": "whatifs/comicfilm.py", "function": "record"},
+  {"id": "OWN_STORY_ON", "said": "A live Reel gets a story of it, cut to end before the answer.", "kind": "switch", "read": "Settings OWN_STORY_ON and the own_story_did marks of the runs", "must": "on, and the story pass left its mark", "cell": "OWN_STORY_ON", "trace": "own_story", "file": "whatifs/reachhelps.py", "function": "work"},
+  {"id": "SHORT_WAKE_ON", "said": "A Short that nobody was shown is set private for a few minutes and public again, once.", "kind": "switch", "read": "Settings SHORT_WAKE_ON and the short_wake_did marks of the runs", "must": "on, and the wake's look left its mark", "cell": "SHORT_WAKE_ON", "trace": "short_wake", "file": "whatifs/reachhelps.py", "function": "wake"},
+  {"id": "SECOND_OPENING_ON", "said": "A day after a Reel one second opening goes out as a Trial Reel.", "kind": "switch", "read": "Settings SECOND_OPENING_ON and the second_opening_did marks of the runs", "must": "on, and the second-opening pass left its mark", "cell": "SECOND_OPENING_ON", "trace": "second_opening", "file": "whatifs/reachhelps.py", "function": "work"},
+  {"id": "SMOOTH_CLIPS_ON", "said": "Every moving picture of the free machine plays at 60 a second, with its pictures between really made.", "kind": "switch", "read": "Settings SMOOTH_CLIPS_ON and the mark a film leaves when its clips came home smooth", "must": "on, and a smooth clip is marked in the last five films", "cell": "SMOOTH_CLIPS_ON", "trace": "smooth_clips", "file": "whatifs/paintalive.py", "function": "_said_smooth"},
+  {"id": "MORE_TITLES_ON", "said": "A painted film gets two more titles for YouTube's own test.", "kind": "switch", "read": "Settings MORE_TITLES_ON and the last five films' more_titles", "must": "on, and two more titles stand on a film of the last five", "cell": "MORE_TITLES_ON", "trace": "more_titles", "needs": ["PAINTED_ON"], "left_out": "two more titles", "file": "whatifs/comicfilm.py", "function": "_more_titles"},
+  {"id": "BEST_WORST_ON", "said": "Our writers read which of our own films were opened most and least.", "kind": "switch", "read": "Settings BEST_WORST_ON and the marks of the writers' looks", "must": "on, and the look left its mark", "cell": "BEST_WORST_ON", "trace": "best_worst", "file": "whatifs/longlearn.py", "function": "ends_line"},
+  {"id": "SPOKEN_SLOP_ON", "said": "Words that sound like a machine are named to a told story's one mend.", "kind": "switch", "read": "Settings SPOKEN_SLOP_ON and the marks of the tellings", "must": "on, and a telling left its mark", "cell": "SPOKEN_SLOP_ON", "trace": "spoken_slop", "needs": ["TELLING_ON"], "file": "whatifs/telling.py", "function": "tell"},
+  {"id": "DARE_KEPT_ON", "said": "A told film always has its dare for the first comment.", "kind": "switch", "read": "Settings DARE_KEPT_ON and the marks of the writings", "must": "on, and a told writing left its mark", "cell": "DARE_KEPT_ON", "trace": "dare_kept", "needs": ["TELLING_ON"], "file": "whatifs/comicwrite.py", "function": "write"},
+  {"id": "MAKING_OF_ON", "said": "After the third long film, and every tenth, we show how the best one was made.", "kind": "switch", "read": "Settings MAKING_OF_ON and MAKING_OF_AFTER and the making_of marks of the runs", "must": "on, and once so many long films are public a making-of was tried", "cell": "MAKING_OF_ON", "trace": "making_of", "after_films": "MAKING_OF_AFTER", "file": "whatifs/makingof.py", "function": "make"},
+  {"id": "SCRIPT_SUPERVISOR_ON", "said": "Somebody reads all scenes of a film one after the other before they are painted.", "kind": "switch", "read": "Settings SCRIPT_SUPERVISOR_ON and the supervised marks", "must": "on, and a flowing film was read in the last five films", "cell": "SCRIPT_SUPERVISOR_ON", "trace": "supervised", "needs": ["PAINTED_ON", "PAINT_FLOW_ON"], "file": "whatifs/supervisor.py", "function": "supervise"}
 ]

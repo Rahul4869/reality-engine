@@ -291,17 +291,25 @@ def _render():
     A("")
     A("## 1. Facts (read from the code)")
     A(f"- Channel: its name is the cell `CHANNEL_NAME` (brand Reality Engine). Concept: `docs/CURRENT/CONCEPT.md`. Owner requirements: `docs/CURRENT/OWNER_REQUIREMENTS_LEDGER.md`.")
+    from whatifs import comicfilm as CF
+    road = ", ".join(f"`{k}` {val(k)}" for k in ("PAINTED_ON", "PAINT_FLOW_ON", "PAINT_ALIVE_ON", "COMIC_ON", "FREE_MOTION_ON", "SCENE_ON"))
+    A(f"- TODAY'S FILM (`whatifs/comicfilm.py`): a long painted, moving what-if film with one narrator, {CF.SECONDS[0] / 60:g} to {CF.SECONDS[1] / 60:g} minutes by its voices; at most {val('COMIC_FILMS_MONTH')} begun a month, "
+      f"{val('COMIC_WEEK_FIRST')} in 7 days ({val('COMIC_WEEK_THEN')} while the last three passed every look at once). Its Shorts are upright scenes of public long films (`whatifs/scenecut.py`): at most {val('SCENE_SHORTS')} a film, "
+      f"{val('SCENE_SHORTS_MONTH')} a month. Its switches, as shipped (the live Sheet wins): {road}.")
+    A(f"- The older roads (the court-room and clip long videos, the 3D story Shorts) rest while `STORY_ON` is {val('STORY_ON')}; what the lines below say of episodes, clips and the Writers' room is theirs.")
     A(f"- Money: The ceiling stands in the Sheet, cell `BUDGET_CEILING_INR` (AI and services in a month). Rs 20,000 a month for everything (his items 814 and 830, 18 Dec 2026), Rs 13,500 of it the pipeline's from January 2027 and the rest his (item 1414); every screen says it part by part "
       f"from `whatifs/allin.py` `month_parts`. Until his tap Set Rs 20,000/month the cap cells for AI and services (`BUDGET_CEILING_INR`) stand lower (a new Sheet is seeded with Rs {int(float(val('BUDGET_CEILING_INR'))):,}); extras pause at {val('BUDGET_GUARD_PCT')}% of the cap; "
-      f"breakout fund carries over at most Rs {int(float(val('BREAKOUT_FUND_CAP_INR'))):,}. One month can be overridden in `MONTH_CAP_OVERRIDES`.")
+      f"breakout fund carries over at most Rs {int(float(val('BREAKOUT_FUND_CAP_INR'))):,}. One month can be overridden in `MONTH_CAP_OVERRIDES`; from 2027-01 an entry you type there may name a month higher than the pipeline's part, up to Rs 15,000 less that month's GitHub most, for that month alone.")
     short = [f for f in CON.FEATURES if f[1] == "short"]; rel = [f for f in CON.FEATURES if f[1] == "release"]
     A(f"- Quality: {len(CON.FEATURES)} HARD contract checks ({len(script)} at the script stage and {len(final)} on the final video of an episode, {len(short)} at the short gate of a "
       f"standalone Short and {len(rel)} at its release gate, after the uploads). A FAIL holds the episode and asks the owner (Rewrite / Approve anyway); a held Short is simply not made; "
       f"a release row a platform did not keep is a problem memo to Publishing (the Short is public by then). No upload below Breakout Score {val('BREAKOUT_HARD_BAR')}.")
+    A(f"- Today's films (`STORY_ON` TRUE as shipped): long drawn what-if story films (`whatifs/comicfilm.py`, cell `COMIC_ON`), at most {val('COMIC_FILMS_MONTH')} a month, {val('COMIC_WEEK_FIRST')} a week and {val('COMIC_WEEK_THEN')} after three in a row pass; upright scene Shorts of them "
+      f"(`whatifs/scenecut.py`, cell `SCENE_ON`), up to {val('SCENE_SHORTS')} a film and {val('SHORTS_BESIDE_LONG')} a month. The lines below about the writers' room, the animated scenes and the long videos' cadence are the older road, which rests.")
     A(f"- Writers' room: mode `{val('ROOM_MODE')}` ({val('ROOM_V2_DRAFTS')} drafts, blind cross-family jury, one checklist revision, joke tournament). Room v1 is an optional fallback.")
     A(f"- Animated scenes: {val('ANIM_SHOTS')} per long video on `{val('FAL_HERO_MODEL')}`; stills on `{val('FAL_STILL_MODEL')}`; look `{val('ART_STYLE')}`; voice: the pick `{val('VOICE_ENGINE_PICK')}` (eleven = ElevenLabs `{val('ELEVEN_MODEL')}` on fal while fal's key is set "
       f"and the month's ElevenLabs money is under USD {val('ELEVEN_MONTH_USD')}; Google's voice, engine `{val('TTS_ENGINE')}`, is the long videos' whole stand-by; a Short waits for its own voice, `{val('SHORT_VOICE_D')}`).")
-    A(f"- Cadence: at most {val('STANDARD_MAX_LONG_PER_MONTH')} long videos a month, on {val('PUBLISH_DAYS')} (US Eastern); "
+    A(f"- Older road's cadence: at most {val('STANDARD_MAX_LONG_PER_MONTH')} long videos a month, on {val('PUBLISH_DAYS')} (US Eastern); "
       f"{val('SHORTS_PER_WEEK')} standalone Shorts a week, {val('SHORTS_PER_MONTH')} a month at most - every topic starts as a Short and the promote rule picks the long video's topic "
       f"(`whatifs/ladder.py`); spin-offs: the Case Files countdown and the monthly Deep Trial.")
     A("")
@@ -310,7 +318,9 @@ def _render():
     A("  append-only), media in Google Drive. A Cloudflare Worker (`mission_control/worker.js`) relays WhatsApp, serves the phone dashboard and is the watchdog clock.")
     A("- Providers: fal (clips and stills), Gemini (text, images, designed voices), Claude (showrunner, writer, jury member, chores), ffmpeg + OpenCV (render).")
     A("  Model names are never typed in code: they are discovered live (`whatifs/models.py`) or held in Settings cells.")
-    A("- One long episode: tick (`whatifs/manage.py`) -> writers' room (`whatifs/room2.py`, early through `whatifs/preprod.py`) -> script-stage contract ->")
+    A("- One long painted film: tick (`whatifs/manage.py`, which asks `whatifs/setfilm.py`) -> job `special.yml` -> idea (`whatifs/comicidea.py`) -> script (`whatifs/comicwrite.py`) -> voices -> paintings (`whatifs/paintfilm.py`) -> scenes, sound -> check and covers")
+    A("  -> the film judge's door (`whatifs/publicdoor.py`) -> upload at its hour. Every step is kept in Drive before the next is paid.")
+    A("- One long episode (older road): tick (`whatifs/manage.py`) -> writers' room (`whatifs/room2.py`, early through `whatifs/preprod.py`) -> script-stage contract ->")
     A("  voice -> shot plan -> paid pictures and clips -> render (`whatifs/render.py`) -> final-stage contract -> held for the owner or scheduled ->")
     A("  release step (the channel comment, status LIVE) -> 48-hour breakout monitor (`whatifs/breakout.py`) -> learning (`whatifs/brain.py`). Every paid step is checkpointed.")
     A("- Money: every paid call is logged (`core.cost`), estimated before it runs and stopped by the governor (`whatifs/governor.py`).")
@@ -423,7 +433,9 @@ def drift():
 
 MONTH_OUT = os.path.join(ROOT, "docs", "MONTH_MONEY.md")
 
-MONTH_START_CELLS = {"COMIC_ON": "TRUE", "SCENE_ON": "TRUE", "STORY_3D_ON": "FALSE"}      # the cells of the Resume day, so the page tells the month that will really run
+MONTH_START_CELLS = {"COMIC_ON": "TRUE", "SCENE_ON": "TRUE", "STORY_3D_ON": "FALSE", "PAINT_SHEET_KIND": "pic_gpt_wide", "COMIC_FILM_MAX_INR": "1500", "MONTH_CAP_OVERRIDES": "2027-01=14750",
+                     "FREE_MOTION_PAID_ON": "TRUE", "FREE_MOTION_USD_MONTH": "30", "FREE_MOTION_LIMIT_USD": "42.5", "USD_INR": "118.9", "PICTURE_HALF_PRICE_ON": "FALSE",
+                     "BUDGET_ALL_IN_INR": "13500", "GITHUB_MONTH_MOST_INR": "250", "BUDGET_FLOOR_INR": "13250", "BUDGET_CEILING_INR": "13250"}      # January as the desk set it; full price: what half-price orders save is not counted      # the cells of the Resume day, so the page tells the month that will really run
 
 def render_month_money():
     """The January table (docs/MONTH_MONEY.md), made by whatifs/costguard.month_money_text from the shipped cells with the start day's laid over them, on the paper's day, whatever day it is made."""
@@ -435,9 +447,11 @@ def render_month_money():
             real = realprice.usual
             realprice.usual = lambda s, g: float(g or 0)
             CG._WSYS.clear()      # the law's text is kept by module and not by cell (29 Dec 2026, law 16's cell): the page is made with the paper's cells, never with an earlier caller's
+            import tempfile
+            kept = core._store; core._store = core.LocalStore(os.path.join(tempfile.mkdtemp(), "page.json")); core._store.ensure_tabs(); core._base["v"] = None      # the month's books are empty on its first day
             try:
                 return CG.month_money_text()
-            finally: realprice.usual = real; CG._WSYS.clear()
+            finally: realprice.usual = real; CG._WSYS.clear(); core._store = kept; core._base["v"] = None
         finally: core._settings_cache, core.settings = old, read14
 
 def main():

@@ -1,4 +1,4 @@
-"""The jury outside the video: the in-character jury comment, the keyword-parsed jury tally and viewer finds fed to the next episode. See docs/CURRENT/SYSTEM.md."""
+"""Viewers' comments: sorted, answered and mined for finds; the old show's jury comment and tally rest behind JURY_COMMENT_ON. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
 import json, math, re, unicodedata, datetime as dt
 from whatifs.core import S, log, store, iso, now_utc, parse_iso, FAKE, set_setting, scrub
@@ -218,12 +218,52 @@ def viewers_said(now=None, kinds=("short",)):
     return [x for _l, _o, x in sorted(got, key=lambda g: g[:2])[:n]]
 
 
+# ---------------------------------------------------------------- 31 Dec 2026: a viewer who has to ask was not shown
+_ASK = re.compile(r"(?:^|[.!?,;:]\s*|\b(?:wait|so|but|ok|okay|and|understand|get|know)\s+)(what(?:'s| is| was| are| were| happened| did| does)|who(?:'s| is| was| are| were)|why(?:'s| is| was| are| were| did| does| do| would| didn'?t| doesn'?t| wasn'?t| couldn'?t))\b([^.?!]*)", re.I)
+_OF_US = re.compile(r"\b(?:channel|videos?|film|movie|story|music|songs?|voice|narrator|ai|youtube|views?|subs\w*|comments?|animation|artist|program|software|made|making|algorithm|underrated|so (?:good|sad|cute))\b", re.I)
+_FILLER = frozenset(("happen thing end part time even after before then again last scene did does was were guy bit whole exact actual mean suppose doing going happening back onto away off "
+                     "him who he she they them it its at of is be").split())
+
+def _question(text):
+    """(what|who|why, the words of the thing asked about, "m"|"f"|"") of a comment that asks about something in the film, or None."""
+    m = _ASK.search(str(text or ""))
+    if not m or _OF_US.search(m[0]): return None
+    thing = stems(m[2]) - _FILLER
+    if not thing: return None
+    sex = "m" if re.search(r"\b(?:he|him|his)\b", m[2], re.I) else "f" if re.search(r"\b(?:she|her)\b", m[2], re.I) else ""
+    return m[1][:3].lower(), thing, sex
+
+def not_shown(now=None):
+    """[{n, text, title}] of the questions that two or more different viewers asked under one of our long films of the last SAID_DAYS days, the most asked first: the same question word about the same thing
+    (half of the fewer words or more). `text` = the most liked of them. Code only; no name is handed on; a film that cannot be read is left out."""
+    from whatifs import lifetime as LIFE
+    from whatifs.insights import PII
+    now = now or now_utc(); sp = {str(r.get("id")): r for r in store().rows("Specials")}; out = []
+    for key, y, pub, _kind in LIFE._public():
+        r = sp.get(str(key)) or {}; t = parse_iso(pub)
+        if r.get("kind") != "setfilm" or not t or not dt.timedelta(0) <= now - t <= dt.timedelta(days=SAID_DAYS): continue
+        try: cs = fetch_comments(y)
+        except Exception as e: log(f"comments under film {key} were not read: {scrub(e)[:100]}", "WARN"); continue
+        groups = []
+        for c in sorted(cs, key=lambda c: -int(c.get("likes") or 0)):
+            text = " ".join(str(c.get("text") or "").split())
+            if c.get("mine") or unfit(text) or PII.search(text) or ORDER.search(text) or BAD.search(text) or LINK.search(text): continue
+            q = _question(text)
+            if not q: continue
+            g = next((g for g in groups if g["word"] == q[0] and (not q[2] or not g["sex"] or q[2] == g["sex"]) and 2 * len(q[1] & g["thing"]) >= min(len(q[1]), len(g["thing"]))), None)
+            if g is None: groups.append(g := {"word": q[0], "thing": q[1], "sex": q[2], "who": set(), "text": text, "title": " ".join(str(r.get("title") or "").split())})
+            g["who"].add(str(c.get("author") or c.get("id")))
+        out += [{"n": len(g["who"]), "text": g["text"], "title": g["title"]} for g in groups if len(g["who"]) > 1]
+    return sorted(out, key=lambda g: -g["n"])
+
+
 # ---------------------------------------------------------------- 23 Dec 2026, ships OFF: answers under our own Shorts
 ANSWER_H, ANSWER_MOST, ANSWER_GAP_H = 48, 5, 12      # a Short's first hours; the answers it gets in its life; the hours between two passes: at most four calls a Short
 ANSWER_TOK = (2500, 1500)                            # an ESTIMATE of one call: tokens in and out
 LEAVE = re.compile(r"\b(?:idiots?|stupid|dumb|moron\w*|talentless|useless|clowns?|garbage|trash|hate|hated|loser\w*|cringe|scam\w*|disgust\w*|shut up|racis\w*|nazi\w*|ugly|pathetic|worst|died|dead|death|dying|passed away|funeral|grief|griev\w*|miss (?:her|him|them|my)|"
                    r"cry|cried|crying|depress\w*|lonely|alone|suicid\w*|kill\w*|hurt\w*|abus\w*|divorc\w*|heartbr\w*|sad|doctors?|hospital\w*|cancer|disease\w*|illness\w*|sick|pills?|medic\w*|therap\w*|anxiety|adhd|autis\w*|diagnos\w*|pregnan\w*|"
                    r"surgery|drugs?|religio\w*|jesus|allah|god|trump|biden|war|sex\w*|porn\w*)\b", re.I)      # hostile, sad, sick or sensitive: nothing is said to it
+WISH_LEAVE = re.compile(LEAVE.pattern.replace("died|dead|death|", "").replace(r"passed away|funeral|grief|griev\w*|miss (?:her|him|them|my)|", ""), re.I)      # 31 Dec 2026: LEAVE without the words of a loss: a wish about one is a story, and nothing is said to it
 _YOUNG = "[4-9]|1[0-7]|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen"
 CHILD = re.compile(rf"\b(?:i'?m|i am)\s+(?:only |just |like )?(?:{_YOUNG})\b|\b(?:{_YOUNG})\s*-?\s*(?:yo|y/o|yrs?|years?)[ -]*(?:old)?\b|\bmy (?:mom|mum|mommy|mummy|dad|daddy|parents|teacher)\b|\bhomework\b|\b(?:grade|middle school|elementary|primary school|roblox)\b", re.I)
 DISTRESS = re.compile(r"\b(?:kill myself|killing myself|suicid\w*|end (?:my life|it all)|(?:want|wants) to die|hurt myself|harm myself|cut myself|no reason to live|can(?:not|'t) go on|don'?t want to (?:live|be here))\b", re.I)      # a plea for help: never answered, never joked with; the owner gets one card (answer_viewers)

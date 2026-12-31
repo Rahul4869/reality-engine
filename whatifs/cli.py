@@ -204,6 +204,9 @@ def main():
         if "--own" in sys.argv:
             from whatifs.governor import STORY_TRIAL_MOST_INR as MOST
             if not (trial and 0 < own <= MOST): _refuse(f"--own goes with --rehearse and needs the rupees the owner said for this film, at most {MOST:.0f}"); return
+        from whatifs import storyshort as STY_T
+        from whatifs.core import S as _S3
+        if trial and STY_T.on() and not _S3("STORY_3D_ON", bool): _refuse("a trial Short is made in 3D pictures, and the cell STORY_3D_ON is FALSE"); return
         if trial:                                              # his rule (item 1081): a scene he feels comes before the next whole paid film - said here, before the maker and the judge's looks after it
             from whatifs.publicdoor import felt_lock; why_t = felt_lock()
             if why_t: _refuse(why_t); return
@@ -230,7 +233,9 @@ def main():
                 env["WI_FAKE"] = "1"
                 sys.exit(subprocess.call([sys.executable, "-m", "whatifs.cli", "demo", "--out", out], env=env, cwd=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
         elif cmd == "voices":
-            from whatifs.voice_lab import main as vl; vl()
+            from whatifs import storyshort as STY
+            if STY.on(): print("no voice sample is bought: the voice pick belonged to the older long videos (STORY_ON)")
+            else: from whatifs.voice_lab import main as vl; vl()
         elif cmd == "tick":
             from whatifs.manage import tick
             from whatifs import core as _core, notify as _NT
@@ -334,7 +339,9 @@ def main():
             from whatifs.preview import run as pv; print(json.dumps(pv(), default=str)[:300])
         elif cmd == "sheets":                                             # v9: the one-time character sheets (manual workflow only, lifetime image cap)
             from whatifs.core import S as _S
-            if str(_S("STYLE_SAMPLES_REQUEST") or "").upper() == "TRUE":      # v10.2: the first run shows the cast in 3 looks; the owner taps one
+            from whatifs import storyshort as STY
+            if STY.on(): print("refused: the old cast's portraits belong to the older long videos and reels, which rest (STORY_ON)")
+            elif str(_S("STYLE_SAMPLES_REQUEST") or "").upper() == "TRUE":      # v10.2: the first run shows the cast in 3 looks; the owner taps one
                 from whatifs.sheets import style_samples as ss; print(json.dumps({k: v for k, v in (ss() or {}).items() if k not in PRIVATE}, default=str))
             else:
                 from whatifs.sheets import run as sh; print(json.dumps(sh(), default=str))
@@ -370,7 +377,7 @@ def main():
                 from whatifs import spinoff as SPO
                 out10 = SPO.compile_month(force="--force" in sys.argv) or {}; print(json.dumps({k: v for k, v in out10.items() if k != "path"}, default=str)); flush_log(); return      # FX-D (SILENTFAIL_MG_D 1): the run's Run_Log lines and last cost rows reach the Sheet (the return skips main's own flush)
             if kind == "judge":                                          # PR 0: the films that wait for the judge, on this job's machine (it has ffmpeg); nothing is made
-                from whatifs import judgejob as JJ, smallproof as SMP, judgenext as JN; SMP.run(); JN.run(); print(json.dumps(JJ.here())); flush_log(); return      # row 25: first the small proof of a judge whose model was retired; JOB 66: then its next model's, never beside a film
+                from whatifs import judgejob as JJ, smallproof as SMP, judgenext as JN, reachhelps as REACH; SMP.run(); JN.run(); print(json.dumps(JJ.here())); REACH.work(); flush_log(); return      # row 25: first the small proof of a judge whose model was retired; JOB 66: then its next model's, never beside a film; then the stories and second openings that are due (this machine has ffmpeg)
             if kind == "set":                                            # the sets (23 Dec 2026): one job for the long film of a set or for the next plan; a film that is finished is judged where it was made
                 from whatifs import judgejob as JJ, setfilm as SF
                 out_f = SF.run(**({"by_hand": True} if lone else {})); JJ.here(); print(json.dumps({k: out_f[k] for k in ("ok", "did", "id", "skipped") if k in out_f})); flush_log(); return
@@ -380,6 +387,7 @@ def main():
                 from whatifs import silence as SIL; none_ = SIL.no_film(out_s, asked=trial or "--force" in sys.argv or "--skip-wait" in sys.argv)      # row 4 (24 Dec 2026): a job that made no film though one was due ends red
                 if not trial: SIL.note_stop(out_s)      # FOREVER 1: what stopped it is kept for the card of the silence
                 from whatifs import judgejob as JJ; JJ.here(str(out_s.get("id") or "") if trial and out_s.get("made") else "")            # PR 0: judged where it was made - the tick's machine has no ffmpeg to measure it with
+                from whatifs import reachhelps as REACH; REACH.work()      # the stories and second openings that are due (never raises)
                 if not FAKE:                                             # JOB 4B: the owner's optional taps on a new Short (the rehearsal's Shorts ask him nothing)
                     try: from whatifs import packaging as PK; PK.short_title_ready()      # F3: one of three titles, never waiting
                     except Exception as x: log(f"the Short's title row was not written: {str(x)[:160]}", "WARN")
@@ -392,7 +400,7 @@ def main():
                         except Exception as x: log(f"the budget card was not made: {str(x)[:160]}", "WARN")
                 print(json.dumps(_shown(out_s), default=str)); flush_log(); SIL.leave(none_); return      # PR 0: the looks' cost rows and lines reach the Sheet. SHORT_FIXES F4: --skip-wait (kind short only) leaves out the cadence's two time waits
             if "--if-due" in sys.argv and not SP.due(): print("not due")
-            else: from whatifs.org import runner as ORG10; res10 = []; ORG10.work("D14", "special", "", lambda b: (res10.append(SP.run(kind=kind, force=kind == "cast_intro")), res10[-1])[1], measure=SP.m_reel); print(_shown(res10[-1]))
+            else: from whatifs.org import runner as ORG10; res10 = []; ORG10.work("D14", "special", "", lambda b: (res10.append(SP.run(kind=kind)), res10[-1])[1], measure=SP.m_reel); print(_shown(res10[-1]))
         elif cmd == "wa_inbound":                                        # v9.4b: WhatsApp messages / button taps / delivery statuses (encrypted)
             import os as _os
             from whatifs.wa import handle_inbound; from whatifs.dash import drain; drain(); print(handle_inbound(_os.environ.get("WA_PAYLOAD", "{}")))   # CH-1: the kept ones first, oldest first
@@ -439,6 +447,8 @@ def main():
         elif cmd == "freepics":                                          # 25 Dec 2026 (board L58): pictures drawn free outside, taken in as made ahead (special.yml: rehearse = "free place <story>" | "free take <story>")
             what, _, story = (sys.argv[2] if len(sys.argv) > 2 else "").partition(" ")
             if what not in ("place", "take") or not story.replace("-", "").isalnum() or len(story) > 60: print("refused: freepics needs place or take and one story id"); return
+            from whatifs.core import S as _S
+            if not _S("STORY_3D_ON", bool): print("refused: no story is made in 3D pictures any more (cell STORY_3D_ON)"); return
             from whatifs import freepics as FP; r_ = (FP.place if what == "place" else FP.take)(story); flush_log(); print(json.dumps(r_, default=str))
         elif cmd == "stage":                                             # 26 Dec 2026: a film's scenes drawn on Modal ("cloud"), or "done" after the last scene (stage.yml)
             from whatifs import stagejob as SJ; what = sys.argv[3] if len(sys.argv) > 3 else ""

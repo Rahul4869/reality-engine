@@ -27,7 +27,7 @@ def nature(p, paper=None):
     """Decided ONCE per painted film and kept with it (p["swagger"]): the idea's own "power", else the paper's (the spine says it for an idea that did not), else its form. No model is asked."""
     from whatifs import comicwrite as CW
     from whatifs import tellkind as TK
-    if "swagger" not in p and TK.of(paper) not in ("", "POWER"): p["swagger"] = TK.of(paper)      # the story's own kind says how its narrator sounds
+    if "swagger" not in p and TK.of(paper): p["swagger"] = True if TK.of(paper) == "POWER" else TK.of(paper)      # the story's own kind says how its narrator sounds
     if "swagger" not in p:
         said = next((v for v in (CW._bool_value(p.get("power_film")), CW.is_power(paper)) if v is not None), None)
         p["swagger"] = str((p.get("plan") or {}).get("form") or "") == "power" if said is None else said
@@ -52,17 +52,23 @@ def felt(tone):
     """The feeling a line's tone asks the narrator for; "" = none of the ones he has."""
     said = re.findall(r"[a-z]+", str(tone or "").lower()); return next((word for stem, word in FEELINGS if any(x.startswith(stem) for x in said)), "")
 
-TURN_LETTERS = 60      # a feeling is given room before the next one: a turn at every sentence is no telling
+TURN_LETTERS, TURNS_MOST = 60, 2      # a feeling is given room before the next one, and a passage turns twice at most: each turn is heard as a performance begun anew (31 Dec 2026)
+SIDES = ({"awed", "wondering", "amused", "delighted", "triumphant", "sure of every word"}, {"with dread", "afraid", "troubled"}, {"urgent", "defiant"})      # a turn inside one side is the same feeling growing; being stunned is always a turn
+TURNING = {"climax": 8, "strike": 7, "moment": 6, "big": 5, "send": 5, "stunned": 3, "triumphant": 3, "with dread": 3, "afraid": 2, "urgent": 2, "defiant": 2}
 def turns(items):
-    """RULES 72: ["" or "[feeling]"] for the lines of ONE narrator passage [{"say", "tone"}]: he was there and lives it again, so his feeling turns inside the take, at the start of a sentence. The first line's feeling stands in the mark at the
-    passage's head. One mark for thirty seconds was heard as a pleasant voice reading: nobody afraid at the fall, nobody stunned when the impossible held (30 Dec 2026)."""
-    out, now, room = [], felt(items[0].get("tone")) if items else "", 0
+    """RULES 72: ["" or "[feeling]"] for the lines of ONE narrator passage [{"say", "tone"}]: he was there and lives it again, so his feeling turns inside the take, at the start of a sentence, only where the story really
+    turns (to another side of feeling), TURNS_MOST at most and never on two neighbouring sentences; else one feeling grows. The first line's feeling stands in the mark at the passage's head."""
+    now, room, found = felt(items[0].get("tone")) if items else "", 0, []
     for i, x in enumerate(items):
         w = felt(x.get("tone")) if i else ""
-        if w and w != now and room >= TURN_LETTERS and _ends(items[i - 1]): out.append(f"[{w}]"); now, room = w, 0
-        else: out.append("")
+        if w and w != now and room >= TURN_LETTERS and _ends(items[i - 1]) and not any(w in side and now in side for side in SIDES):
+            found.append((max([TURNING.get(w, 1)] + [v for k, v in TURNING.items() if x.get(k)]), i, w)); now, room = w, 0
         room += len(str(x["say"])) + 1
-    return out
+    kept = {}
+    for _v, i, w in sorted(found, key=lambda t: (-t[0], t[1])):
+        said = lambda j, k: sum(max(1, len(re.findall(r"[.!?]+", str(y["say"])))) for y in items[min(j, k):max(j, k)])
+        if len(kept) < TURNS_MOST and all(said(i, j) >= 2 for j in kept): kept[i] = f"[{w}]"
+    return [kept.get(i, "") for i in range(len(items))]
 
 def _ends(x): return str(x["say"]).rstrip(" \"')\u201d\u2019").endswith((".", "!", "?", "\u2026")) and not x.get("goes_on")
 
@@ -159,3 +165,177 @@ def lay(st, rows, left_out=(), share=1.0):
         if g + 1 < len(flat) and flat[g + 1][2] and said is not None: end = max(end, said + SS.SILENCE_S + 0.03)
         clock.append({"beat": beat, "start": SS.frame(t), "end": SS.frame(end)}); t = clock[-1]["end"]
     return starts, clock, t
+
+
+# ------------------------------------------------------------------ K43d: one man in one breath (31 Dec 2026: "a succession of individually performed sentences"). Code only, on the voice that is paid.
+BREATH_DOWN_DB, BREATH_SOFT_S, BREATH_LEAST_S = 10.5, 0.03, 0.08
+TOLD_BREATH = re.compile(r"\b(gasp\w*|breath\w*|sigh\w*|pant(s|ed|ing)?|sob\w*|inhal\w*|exhal\w*|wheez\w*)\b", re.I)      # a breath the words tell of stays as loud as it was spoken
+JUMP_DB, TONE_AIM_DB, TONE_MOST_DB = 3.0, 1.0, 9.0
+BANDS = ((60, 350), (350, 2000), (2000, 9000))      # low, middle, high
+TONE_LEAST_S = 2.5      # a take with fewer seconds of words keeps its own tone: in "he says." the two s are heard as brightness and it would be bent dull (measured on a real film's takes, 31 Dec 2026)
+ALONE_S, ALONE_MOST, PART_S = 0.8, 3, 60.0      # the narrator waits so long after a great deed; so many deeds a part, a part so long
+
+def _narrator(who): return str(who or "").strip().upper() in ("", "NARRATOR")
+
+def _said(u): return [w for w in u.get("words") or [] if str(w.get("w") or "").strip() and w["e"] > w["s"]]
+
+def breaths_in(x, sr, words):
+    """[(from, to)] seconds of the breaths of one speaker's wave: between two of his words, without voice, above the room. words = [(word, start, end)]."""
+    x = np.asarray(x, np.float64); n, hop, half = int(.02 * sr), int(.01 * sr), int(.02 * sr)
+    if len(words) < 2 or len(x) < 4 * n: return []
+    r = np.sqrt(np.mean(np.lib.stride_tricks.sliding_window_view(x, n)[::hop] ** 2, 1)); top = float(np.sqrt(np.mean(np.sort(r)[-max(1, len(r) // 4):] ** 2)))
+    low, high = max(2.0 * float(np.percentile(r, 5)), top * 10 ** (-50 / 20)), top * 10 ** (-6 / 20)
+    freq = np.fft.rfftfreq(4 * half, 1 / sr); lags = slice(int(sr / 400), int(sr / 60))
+    def is_breath(k):
+        if not low < r[k] < high: return False
+        c = k * hop + n // 2; v = x[max(0, c - half):c + half]; v = v - v.mean(); P = np.abs(np.fft.rfft(v, 4 * half)) ** 2
+        ac = np.fft.irfft(P)[:len(v)]; ac = ac / max(ac[0], 1e-20) * len(v) / (len(v) - np.arange(len(v)))
+        return float(ac[lags].max(initial=0.0)) < 0.5 and float(P[freq > 4500].sum()) < 0.6 * float(P.sum())      # no voice; and no hissed letter
+    told = {j + d for j, (w, _s, _e) in enumerate(words) if TOLD_BREATH.search(str(w)) for d in (-1, 0, 1)}; out = []
+    for k, ((_w, _s, e), (_w2, s, _e2)) in enumerate(zip(words, words[1:])):
+        a, b = e + .02, s - .02
+        if k in told or b - a < BREATH_LEAST_S: continue
+        ids = [j for j in range(max(0, int((a - .01) * sr / hop)), min(len(r), int(b * sr / hop) + 1)) if a <= (j * hop + n // 2) / sr <= b and is_breath(j)]
+        runs = []
+        for j in ids:
+            if runs and j - runs[-1][1] <= 2: runs[-1][1] = j
+            else: runs.append([j, j])
+        for i, j in runs:
+            p, q = max(a, i * hop / sr), min(b, (j * hop + n) / sr)
+            if q - p >= BREATH_LEAST_S: out.append((p, q))
+    return out
+
+def lower(x, sr, spans, db=BREATH_DOWN_DB):
+    """x with each span so much softer, its edges soft and inside it: outside the spans every sample is as it was."""
+    y = np.array(x, copy=True); g0 = 10 ** (-db / 20)
+    for a, b in spans:
+        i, j = int(round(a * sr)), min(len(y), int(round(b * sr))); k = min(int(BREATH_SOFT_S * sr), (j - i) // 2)
+        if k < 1: continue
+        g = np.full(j - i, g0); ramp = 1 + (g0 - 1) * 0.5 * (1 - np.cos(np.pi * np.arange(k) / k)); g[:k] = ramp; g[-k:] = ramp[::-1]
+        y[i:j] = y[i:j] * g
+    return y
+
+def quiet_breaths(x, sr, units, lines):
+    """One take's wave with the narrator's breaths brought down; units = its lines' word times on this wave, lines = the paper's, in the same order. A take's first and last breath stand between two words of the film too."""
+    runs = [[("", 0.0, 0.0)]]
+    for u, l in zip(units, lines):
+        if _narrator(l.get("who")): runs[-1] += [(w["w"] + (" gasp" if TOLD_BREATH.search(str(l.get("tone") or "")) else ""), float(w["s"]), float(w["e"])) for w in _said(u)]
+        else: runs.append([])
+    if runs[-1]: runs[-1].append(("", len(x) / sr, len(x) / sr))
+    return lower(x, sr, [s for words in runs for s in breaths_in(x, sr, words)])
+
+def passages_heard(units):
+    """[[units]] of the narrator's takes as they lie on the clock; another speaker or a silent line ends one."""
+    out, last = [], None
+    for u in units:
+        if not _said(u) or not _narrator(u.get("who")): last = None; continue
+        key = u.get("take") or "run"
+        if out and last == key: out[-1].append(u)
+        else: out.append([u]); last = key
+    return out
+
+def _db(x): return 10 * np.log10(float(np.mean(np.square(x))) + 1e-20) if len(x) else -200.0
+
+def _words_of(x, sr, words, at=0.0):
+    got = [x[int((float(w["s"]) - at) * sr):int((float(w["e"]) - at) * sr)] for w in words]
+    return np.concatenate(got) if got else np.zeros(0)
+
+def tone_of(x, sr):
+    """[low, middle, high] dB of x, each against the three together."""
+    n = 2048; x = np.pad(np.asarray(x, np.float64), (0, max(0, n - len(x))))
+    F = np.lib.stride_tricks.sliding_window_view(x, n)[::n // 2] * np.hanning(n); P = (np.abs(np.fft.rfft(F, axis=1)) ** 2).mean(0); f = np.fft.rfftfreq(n, 1 / sr)
+    b = np.array([P[(f >= lo) & (f < hi)].sum() for lo, hi in BANDS]) + 1e-20
+    return 10 * np.log10(b / b.sum())
+
+def _shaped(x, sr, gains):
+    pad = min(len(x) - 1, 4096); y = np.pad(x, pad, mode="reflect"); n = len(y); f = np.maximum(np.fft.rfftfreq(2 * n, 1 / sr), 20.0)
+    g = np.interp(np.log(f), np.log([20, 300, 420, 1800, 2300, sr]), [gains[0], gains[0], gains[1], gains[1], gains[2], gains[2]])
+    return np.fft.irfft(np.fft.rfft(y, 2 * n) * 10 ** (g / 20))[pad:pad + len(x)]
+
+def one_voice(wave, units, lines, sr):
+    """Every take of the narrator at one speech loudness (measured on its words alone) and near the film's own average tone; inside a take a slow hand evens a jump of over JUMP_DB from sentence to sentence, and takes at
+    most half of a jump the text marks (a "!" or a loud or quiet tone). Other voices stay as they are."""
+    from whatifs import storyvoice as SV
+    P = passages_heard(units)
+    if not P: return wave
+    out = np.array(wave, np.float64); words = [[w for u in g for w in _said(u)] for g in P]
+    tones = [tone_of(_words_of(out, sr, w), sr) for w in words]; secs = [sum(w["e"] - w["s"] for w in q) for q in words]
+    avg = 10 * np.log10(np.average(10 ** (np.array(tones) / 10), axis=0, weights=secs))
+    other = sorted((float(w["s"]), float(w["e"])) for u in units if not _narrator(u.get("who")) for w in _said(u))
+    def span(q):
+        a, b = float(q[0]["s"]) - .08, float(q[-1]["e"]) + .12
+        a = max([a, 0.0] + [e for s, e in other if e <= q[0]["s"]]); b = min([b, len(out) / sr] + [s for s, _e in other if s >= q[-1]["e"]])
+        return int(a * sr), int(b * sr)
+    def put(i, j, y):
+        k = min(int(.01 * sr), (j - i) // 2); t = np.ones(j - i)
+        if k: t[:k] = np.linspace(0, 1, k); t[-k:] = t[:k][::-1]
+        out[i:j] = out[i:j] * (1 - t) + y * t
+    for g, q in zip(P, words):
+        i, j = span(q); y = out[i:j].copy(); at = i / sr
+        for _ in range(3 if sum(w["e"] - w["s"] for w in q) >= TONE_LEAST_S else 0):
+            d = avg - tone_of(_words_of(y, sr, q, at), sr); gains = np.where(np.abs(d) > TONE_AIM_DB, np.clip(d, -TONE_MOST_DB, TONE_MOST_DB), 0.0)
+            if not gains.any(): break
+            y = _shaped(y, sr, gains)
+        said = []
+        for u in g:
+            tone = str((lines[u["line"]] or {}).get("tone") or "").lower() if isinstance(u.get("line"), int) and 0 <= u["line"] < len(lines) else ""
+            cur = []
+            for w in _said(u):
+                cur.append(w)
+                if str(w["w"]).rstrip("\"')\u201d\u2019").endswith((".", "!", "?", "\u2026")): said.append((cur, tone)); cur = []
+            if cur: said.append((cur, tone))
+        whole = []
+        for ws, tone in said:      # a sentence too short to be measured goes with the one before it
+            if whole and sum(w["e"] - w["s"] for w in ws) < 0.4: whole[-1] = (whole[-1][0] + ws, whole[-1][1])
+            else: whole.append((ws, tone))
+        lev = [_db(_words_of(y, sr, ws, at)) for ws, _t in whole]; mid = float(np.median(lev)); move = []
+        for (ws, tone), lv in zip(whole, lev):
+            d = lv - mid; most = JUMP_DB / 2
+            marked = str(ws[-1]["w"]).rstrip("\"')\u201d\u2019").endswith("!") or any(w in tone for w in SV.LOUD_TONES + SV.QUIET_TONES)
+            keep = max(min(abs(d), most), abs(d) / 2 if marked else 0.0)
+            move.append(np.sign(d) * min(abs(d), keep) - d)
+        if any(abs(m) > .05 for m in move):
+            t, v = [], []
+            for (ws, _t), m in zip(whole, move): t += [ws[0]["s"] - at, ws[-1]["e"] - at]; v += [m, m]
+            y = y * 10 ** (np.interp(np.arange(len(y)) / sr, t, v) / 20)
+        put(i, j, y)
+    level = [_db(_words_of(out, sr, q)) for q in words]; target = float(np.median(level))
+    for q, lv in zip(words, level):
+        i, j = span(q); put(i, j, out[i:j] * 10 ** ((target - lv) / 20))
+    for q in words:      # a peak the narrator's gain lifted is pressed softly, his alone
+        i, j = span(q); z = out[i:j]; over = np.abs(z) > 0.9; z[over] = np.sign(z[over]) * (0.9 + 0.09 * np.tanh((np.abs(z[over]) - 0.9) / 0.09))
+    return out.astype(np.asarray(wave).dtype)
+
+def room_for_the_blow(wave, units, lines, sr):
+    """After a great deed (a line marked climax, strike, moment, big or send: ALONE_MOST a part) the narrator's next take waits ALONE_S, so that its blow is heard alone. Silence is laid only between takes, never inside
+    one; the next pause gives back what it can, so that the film keeps its length. (wave, units, [[line, from, to]])."""
+    from whatifs import paintfilm as PF
+    units = [dict(u, words=[dict(w) for w in u.get("words") or []]) for u in units]; spoken = [u for u in units if _said(u)]
+    def ends(k): a, b = spoken[k], spoken[k + 1]; return not a.get("take") or a.get("take") != b.get("take") or a.get("who") != b.get("who")
+    parts = {}
+    for k, u in enumerate(spoken[:-1]):
+        l = lines[u["line"]] if isinstance(u.get("line"), int) and 0 <= u["line"] < len(lines) else {}
+        weight = sum(v for m, v in PF.HEIGHTS.items() if l.get(m))
+        if weight and ends(k): parts.setdefault(int(u["start"] // PART_S), []).append((-weight, k))
+    chosen = sorted(k for got in parts.values() for _w, k in sorted(got)[:ALONE_MOST]); wave = np.asarray(wave); alone = []
+    def edit(at, secs):
+        """`secs` of silence laid in at second `at` (secs < 0: taken out there)."""
+        nonlocal wave
+        at, secs = round(at, 3), round(secs, 3); i = int(round(at * sr)); n = int(round(abs(secs) * sr))
+        head, tail = wave[:i].copy(), wave[i if secs > 0 else i + n:].copy(); k = min(int(.005 * sr), len(head), len(tail)); ramp = np.linspace(1, 0, k, dtype=wave.dtype)
+        if k: head[-k:] *= ramp; tail[:k] *= ramp[::-1]      # no click where the silence is laid or taken
+        wave = np.concatenate([head, np.zeros(n if secs > 0 else 0, wave.dtype), tail])
+        move = lambda t: round(t + secs, 3) if t >= at - 1e-6 else t
+        for u in units:
+            u["start"], u["end"] = move(u["start"]), move(u["end"])
+            for w in u["words"]: w["s"], w["e"] = move(w["s"]), move(w["e"])
+        for x in alone: x[1], x[2] = move(x[1]), move(x[2])
+    for k in chosen:
+        end, nxt = _said(spoken[k])[-1]["e"], _said(spoken[k + 1])[0]["s"]; need = ALONE_S - (nxt - end)
+        if need > .02:
+            edit((end + nxt) / 2, need)
+            for m in range(k + 1, len(spoken) - 1):      # the next pause between two takes gives it back
+                a, b = _said(spoken[m])[-1]["e"], _said(spoken[m + 1])[0]["s"]
+                if ends(m) and m not in chosen and b - a > 0.32: edit(a + 0.15, -min(need, b - a - 0.3)); break
+        alone.append([spoken[k]["line"], round(end, 3), round(_said(spoken[k + 1])[0]["s"], 3)])
+    return wave, units, alone

@@ -12,7 +12,7 @@ jobs:
     runs-on: ubuntu-slim
     permissions:
       contents: read
-      actions: write    # v11.1: ONLY the tick may start the Shorts / Case Files jobs (least privilege)
+      actions: write    # v11.1: ONLY the tick may start the Films job (least privilege)
       issues: write     # C1 (24 Dec 2026): the alarm that needs neither Google nor WhatsApp (notify.by_github). PR11 G6: the tick reads his open FIX requests (manage.fix_sweep) when builds._h() falls back to this job's own token
       pull-requests: read   # TOOLS PART B TO2 (Duet M2): builds.pr_state - GET /repos/{repo}/pulls/{n} - when builds._h() falls back to this job's own token
       checks: read      # TOOLS PART B TO2 (Duet M2): builds.commit_state - GET /repos/{repo}/commits/{sha}/check-runs (GitHub's permission table: Checks, read)
@@ -41,7 +41,7 @@ jobs:
       CF_KV_NAMESPACE_ID: ${{ secrets.CF_KV_NAMESPACE_ID }}
       CF_KV_TOKEN: ${{ secrets.CF_KV_TOKEN }}
       GH_REPO: ${{ github.repository }}
-      # v11 audit fix: owner cards go by WhatsApp; the tick can start Shorts / Case Files jobs; optional tool-scout key
+      # v11 audit fix: owner cards go by WhatsApp; the tick can start the Films job; optional tool-scout key
       WA_TOKEN: ${{ secrets.WA_TOKEN }}
       WA_PHONE_ID: ${{ secrets.WA_PHONE_ID }}
       WA_WABA_ID: ${{ secrets.WA_WABA_ID }}
@@ -143,7 +143,7 @@ jobs:
       META_PAGE_KEY: ${{ secrets.META_PAGE_KEY }}
       OWNER_EMAIL: ${{ secrets.OWNER_EMAIL }}
       GH_REPO: ${{ github.repository }}
-      # v11 audit fix: owner cards go by WhatsApp; the tick can start Shorts / Case Files jobs; optional tool-scout key
+      # v11 audit fix: owner cards go by WhatsApp; the tick can start the Films job; optional tool-scout key
       WA_TOKEN: ${{ secrets.WA_TOKEN }}
       WA_PHONE_ID: ${{ secrets.WA_PHONE_ID }}
       WA_WABA_ID: ${{ secrets.WA_WABA_ID }}
@@ -219,7 +219,7 @@ jobs:
       META_PAGE_KEY: ${{ secrets.META_PAGE_KEY }}
       OWNER_EMAIL: ${{ secrets.OWNER_EMAIL }}
       GH_REPO: ${{ github.repository }}
-      # v11 audit fix: owner cards go by WhatsApp; the tick can start Shorts / Case Files jobs; optional tool-scout key
+      # v11 audit fix: owner cards go by WhatsApp; the tick can start the Films job; optional tool-scout key
       WA_TOKEN: ${{ secrets.WA_TOKEN }}
       WA_PHONE_ID: ${{ secrets.WA_PHONE_ID }}
       WA_WABA_ID: ${{ secrets.WA_WABA_ID }}
@@ -233,7 +233,7 @@ jobs:
           python-version: "3.11"
           cache: pip
       - run: pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "cryptography>=42,<46" "pillow>=10,<13"        # LONG L7 (G4): only what the release step runs - no ffmpeg, fonts, models or torch (tests/test_job_imports.py runs it under this line)
-      - name: Release the reel
+      - name: Release the long video
         env:
           RELEASE_ACTION: ${{ needs.tick.outputs.action }}
           RELEASE_EPISODE: ${{ needs.tick.outputs.episode }}

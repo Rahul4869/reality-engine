@@ -224,7 +224,7 @@ def voice_card(out, alt, short, episode=None, listed=True):
     voice, also = out[0], " and ".join(out[1:])
     try:
         from whatifs import notify as NT
-        whose = "a figure in your story Shorts" if short == "figure" else "your Shorts" if short else "your long videos"; why = " ElevenLabs ends its old voices on 31 December 2026." if voice in ENDS else ""
+        whose = "a figure in your story Shorts" if short == "figure" else "your Shorts" if short else "your long videos"; why = " ElevenLabs set 31 December 2026 as the last day of its old voices." if voice in ENDS else ""
         what = f"ElevenLabs did not take {voice}, the voice of {whose}" + (f", for {REFUSED_H} hours." if short else ".") if listed else f"{voice}, the voice of {whose}, is no longer on the seller's list."
         did = ("from now on " if short else "") + f"{alt} speaks for {whose} instead" + (f" ({also} was refused too)" if also else "") if alt else (f"{also} {'were' if len(out) > 2 else 'was'} refused too" if also else "no other voice is left") \
             + f", so {'the Short waits and is tried again' if short else 'the video keeps the stand-by voice'}"
@@ -728,6 +728,7 @@ class ElevenBackend:
         if not self.spk: raise ElevenFailed("no ElevenLabs voice for any speaker")
         self.mid = model or model_id(); self.seed = int(hashlib.md5(f"{episode}|eleven".encode()).hexdigest()[:8], 16)      # ONE seed for every chunk of the narration
         self.parts, self.words, self.align, self.notes = {}, {}, {}, []
+        self.guessed = set()      # K30 J: lines of a take whose end the seller did not time: nothing is cut there
         self.stats = {"requests": 0, "chunks": 0, "line_by_line": 0, "seconds": 0.0, "model": self.mid, "characters": 0, "voices": dict(self.spk)}
         self._lock = threading.Lock(); self.purse = None; self.whole = False; self.figures = set()      # a story's figures: each keeps its own voice, and a refused one's place is taken by the closest, never by the narrator
     def _voice(self, sp): return self.spk.get(str(sp).upper()) or self.spk.get("DIRECTOR") or self.spk.get("NARRATOR") or next(iter(self.spk.values()))
@@ -740,7 +741,7 @@ class ElevenBackend:
         except BaseException:
             if self.purse is not None: self.purse.stop.set()               # Duet job 11 T-2: the first failed request cuts the queue - a request waiting in the pool sends nothing
             raise
-    def _take(self, g, units):
+    def _take(self, g, units, again=False):
         from whatifs.tts_gemini import _clean, split_turns, _weight
         if self.purse is not None and self.purse.stop.is_set(): raise ElevenFailed("an earlier request of this narration failed: nothing more is sent")
         text = " ".join(say(units[i]) for i in g)
@@ -749,7 +750,10 @@ class ElevenBackend:
             self.stats["requests"] += 0 if cached else 1; self.stats["characters"] += 0 if cached else len(text); self.stats["seconds"] += len(audio) / SR
             if cached: self.stats["cache_hits"] = self.stats.get("cache_hits", 0) + 1
         per = map_units(wts, [_clean(units[i].text).split() for i in g])
+        if per is None and again: raise ElevenFailed("a second take without its word times")      # ... and it is never bought line by line
         if per is not None:
+            last = next((n for i in reversed(g) for w in reversed(_clean(units[i].text).split()) if (n := _norm(w))), "")
+            if _norm(wts[-1][0]) != last: self.guessed.update(g)      # the end of the take was placed by a guess
             cut = [0.0]
             for k in range(len(g) - 1): lo = max(cut[-1], per[k][-1][1]); cut.append(_quiet_at(audio, lo, max(lo, per[k + 1][0][1])))      # not at the seller's times: they are off, and nearly always late (76 real takes, 25 Dec 2026: a start by 0.05 s, 0.23 at most in 19 of 20; an end by 0.24, up to 0.6): the pause lies between the START of a word and the start of the next
             cut.append(len(audio) / SR)
@@ -789,6 +793,16 @@ class ElevenBackend:
         self.spk = {k: spoken(v) for k, v in self.spk.items()}      # LASTING VOICES: the timeline names who really spoke
         missing = [i for i in range(len(units)) if i not in self.parts]
         if missing: raise ElevenFailed(f"{len(missing)} line(s) without audio")
+    def again(self, g, units):
+        """The lines `g` (one passage) asked for once more, from another seed: {line: (audio, words)}; None = no room or no answer. The first take stays in place."""
+        old = {i: (self.parts.get(i), self.words.pop(i, None)) for i in g}; seed, self.seed = self.seed, self.seed + 1; was, self.guessed = self.guessed, set()
+        try: self._take(g, units, again=True); return {i: (self.parts[i], None if i in self.guessed else self.words.get(i)) for i in g}
+        except Exception as e: log(f"a passage could not be spoken once more ({scrub(e)[:100]}): the first one stays", "WARN", self.ep); return None
+        finally:
+            self.seed, self.guessed = seed, was
+            for i, (a, w) in old.items():
+                self.parts[i] = a; self.words.pop(i, None)
+                if w is not None: self.words[i] = w
     def take(self, i, unit):
         a = self.parts.get(i)
         if a is None: raise ElevenFailed(f"line {i} has no audio")

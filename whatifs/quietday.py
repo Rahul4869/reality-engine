@@ -22,8 +22,9 @@ def light(now=None):
 
 def _alive(now):
     """Why every pass must be a full one now, or ""."""
-    from whatifs import hdgate as HG, publicdoor as DOOR, release as REL, shorts2 as SH2
+    from whatifs import hdgate as HG, publicdoor as DOOR, release as REL, shorts2 as SH2, reachhelps as REACH
     from whatifs.manage import _makeup_slots, next_slots
+    if REACH.waking(): return "a woken Short is to be made public again"
     st = store(); old = lambda t, h: t is None or (now - t).total_seconds() > h * 3600
     eps = st.rows("Episodes"); live = [e for e in eps if e.get("status") not in OVER]
     for e in live:

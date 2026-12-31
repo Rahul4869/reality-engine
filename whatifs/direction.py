@@ -4,8 +4,10 @@ import os, re
 from whatifs.core import iso, log, safe_rows, scrub, store
 
 PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "story", "DIRECTION.md")
-BLIND = ("strangers", "guess", "retell_a", "retell_b", "retell_c", "retell_judge", "retell_judge2", "telling_reader")      # readers who must not know what the film is meant to be, and checks of what is true
+BLIND = ("strangers", "guess", "retell_a", "retell_b", "retell_c", "retell_judge", "retell_judge2", "telling_reader", "telling_kind", "openings_pick")      # readers who must not know what the film is meant to be, and checks of what is true
 NAMELESS = "the biggest hit of its kind that you know"
+TASK = ("MIND", "DETECTIVE", "ESCAPE", "THRONE", "RISE")      # their impossible thing is the task, not a gift: they do not receive the line that gives one (31 Dec 2026)
+_GIFT = "You suddenly have"
 
 
 def text():
@@ -16,10 +18,19 @@ def text():
         log(f"the direction could not be read ({scrub(e)[:80]}): the questions go without it", "WARN"); return ""
 
 
+def _tasked(d): return "\n".join(line for line in d.split("\n") if not line.startswith(_GIFT))
+
+
+def for_kind(system, kind):
+    """The text with the direction as a film of this kind hears it: a task kind without the line of the gift."""
+    d, s = text(), str(system or "")
+    return s.replace(d, _tasked(d), 1) if d and kind in TASK else s
+
+
 def head(system):
     """A question's system text with the direction at its head, once."""
     d, s = text(), str(system or "")
-    return s if not d or d in s else (f"{d}\n\n{s}" if s else d)
+    return s if not d or d in s or _tasked(d) in s else (f"{d}\n\n{s}" if s else d)
 
 
 def tokens():

@@ -224,10 +224,12 @@ def test_last_dot_money_block_outlives_the_next_days_dollar_rate(comic_road, mon
         return speak(st, ep, wd)
     monkeypatch.setattr(SV, "speak", dear)
     r = CF.run(COMIC_NOW); assert not r["ok"] and r["why"].startswith("money"), r
-    assert CF.due(COMIC_NOW + dt.timedelta(hours=2)) == ""     # blocked, as the card says
+    for h in (1, 2): assert CF.run(COMIC_NOW + dt.timedelta(hours=h))["id"] == r["id"]      # K22-12: the paid film is kept and tried the cheaper ways, no other is begun
+    assert CF.due(COMIC_NOW + dt.timedelta(hours=3)) == ""     # blocked, as the card says
     monkeypatch.setattr(DOL, "bank", lambda last: 92.4)  # next morning the bank says 0.2 rupees more
     DOL.daily(COMIC_NOW + dt.timedelta(days=1))
     assert CF.due(COMIC_NOW + dt.timedelta(days=1)) == "", "the next idea is paid for again, on the same budget"
+    assert CF.current()["id"] == r["id"] and len(list(CF.papers())) == 1
 
 
 # ---- last_story: the mend of the spine can hold a paid film over a description sentence

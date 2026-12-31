@@ -87,7 +87,7 @@ def test_the_last_ten_films_dares_may_not_be_used_again(monkeypatch):
 def test_the_row_keeps_the_dare_and_the_first_comment_leads_with_it(monkeypatch):
     from whatifs import comicfilm as CF, comicidea as CI, ladder as LAD
     script = {"lines": good(), "paper": {"find": {"what": "spoon", "first_comment": "Did you see the spoon?"}, "dare": DARE}}
-    rec = CF.short_rec({"title": "t"}, dict.fromkeys(("engine", "palette", "opening", "ending"), "x"), script)
+    rec = CF.short_rec({"title": "t", "find_seen": True}, dict.fromkeys(("engine", "palette", "opening", "ending"), "x"), script)
     assert rec["dare"] == DARE and rec["hidden"] == "Did you see the spoon?"
     monkeypatch.setattr(CI, "newest", lambda kind: [({"id": "SC1"}, rec)])
     text = LAD._long_question({"id": "SC1", "title": "t"})
@@ -98,7 +98,7 @@ def test_the_row_keeps_the_dare_and_the_first_comment_leads_with_it(monkeypatch)
 def test_a_film_without_a_dare_keeps_todays_comment(monkeypatch):
     from whatifs import comicfilm as CF, comicidea as CI, ladder as LAD
     script = {"lines": good(), "paper": {"find": {"what": "spoon", "first_comment": "Did you see the spoon?"}}}
-    rec = CF.short_rec({"title": "t"}, dict.fromkeys(("engine", "palette", "opening", "ending"), "x"), script)
+    rec = CF.short_rec({"title": "t", "find_seen": True}, dict.fromkeys(("engine", "palette", "opening", "ending"), "x"), script)
     assert "dare" not in rec
     monkeypatch.setattr(CI, "newest", lambda kind: [({"id": "SC1"}, rec)])
     assert LAD._long_question({"id": "SC1", "title": "t"}) == "is it the kettle or the window?\nDid you see the spoon?"

@@ -122,7 +122,7 @@ def test_public_no_upload_one_card_one_mail(road, waiting, channel):
     assert c["episode_id"] == fid and c["status"] == "OPEN" and len(t) <= 1500
     assert 1 <= len(steps(t)) <= 7 and [s[0] for s in steps(t)] == [str(i + 1) for i in range(len(steps(t)))]
     assert f"https://drive.google.com/file/d/{r['file'][6:]}/view" in t and core.channel_name() in t and "+" in t
-    assert "Public" in t and f"{NT.his_time(at)} (India time)" in t and "ot made for kids" in t and "Altered or synthetic content: No" in t and "Done" in t
+    assert "Public" in t and f"{NT.his_time(at)} (India time)" in t and "ot made for kids" in t and "(older apps: Altered content): No" in t and "change nothing in it" in t and "Done" in t
     assert TITLE in t.split("\n")      # alone on its line, to be copied
     assert [v for _l, v in json.loads(c["buttons"])] == ["OK"]
     mail, = channel.mails; body = mail[1]

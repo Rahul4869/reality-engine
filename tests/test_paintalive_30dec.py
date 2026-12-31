@@ -226,6 +226,19 @@ def test_a_painted_films_share_needs_no_other_switch_and_leaves_no_note(monkeypa
     assert FM.takes("clip", [{"key": "a"}], "F") == {} and FM.takes("clip", [{"key": "a"}], "F", film=1.85) == {"a": ["f"]} and seen["room"] == 1.85 and seen["limit"] == FM.FILM_MIN * 60 and seen["top"] == CM.WHOLE_USD_MOST
 
 
+@pytest.mark.parametrize("left,first", [(3.21, 2.92), (1.10, 1.10)])
+def test_what_a_film_spent_yesterday_is_taken_off_once(tmp_path, monkeypatch, left, first):
+    """31 Dec 2026: a film's second day was given what the month had left, less its own first day once more: nothing was left and no machine was asked."""
+    from whatifs import comicfilm as CF, setfilm as SF
+    rows = [{"run": "F clip 1", "month": "2026-12", "ep": "F", "usd": 2.49}, {"run": "F clip 2", "month": "2026-12", "ep": "F", "usd": 2.09}, {"run": "G clip 1", "month": "2026-12", "ep": "G", "usd": 1.0}]
+    for k in FM.KEYS: monkeypatch.setenv(k, "x")
+    monkeypatch.setattr(PA, "film_usd", lambda: 7.5); monkeypatch.setattr(PA, "_purse", lambda room, fits: room); monkeypatch.setattr(PA, "great_most", lambda: 0); monkeypatch.setattr(SF, "_store", lambda *a, **k: None)
+    monkeypatch.setattr(FM, "_rows", lambda: list(rows)); monkeypatch.setattr(FM, "month", lambda: "2026-12"); monkeypatch.setattr(FM, "stop_usd", lambda: 5.58 + left); monkeypatch.setattr(FM, "credit_left", lambda: left); monkeypatch.setattr(FM, "_py", lambda: "python"); monkeypatch.setattr(FM, "_money", lambda *a: None)
+    seen = []; monkeypatch.setattr(FM, "_order", lambda what, jobs, ep: (jobs, {}, [j["key"] for j in jobs])); monkeypatch.setattr(FM, "_takes_run", lambda what, send, files, keys, ep, run, room, limit, top=None: seen.append((len(send), round(room, 2))) or ({}, "", {}))
+    PA.order({"id": "F"}, _film(tmp_path), str(tmp_path), ask=lambda *a: {"rows": []}); assert seen[0] == (5, first)
+    rows[1]["usd"] = 5.01; seen.clear(); PA.order({"id": "F"}, _film(tmp_path), str(tmp_path), ask=lambda *a: {"rows": []}); assert seen == []      # a film that has used its own share asks for nothing more
+
+
 def test_the_free_gigabytes_are_not_counted_as_used_credit(monkeypatch):
     import types
     bill = types.SimpleNamespace(metered_cost=36.88, adjustments={"Plan Cost": 0.0, "Free Storage": -7.297, "Credits": -29.54, "Network Egress Allowance": -.044})
@@ -300,6 +313,7 @@ def test_a_film_that_would_stand_still_waits_for_its_clips_and_is_never_public_a
     kept, told = {}, []; monkeypatch.setattr(PF, "_dump", lambda p, s, wd: None); monkeypatch.setattr(SF, "_store", lambda p, what, wd, names, note=None: kept.update(json=json.dumps(note), names=names)); monkeypatch.setattr(SF, "_rows", lambda p: {"alive": kept} if kept else {}); monkeypatch.setattr(SF, "_back", lambda *a: None)
     monkeypatch.setattr(SF, "_clock", lambda m: None); monkeypatch.setattr(CF, "_pays", lambda *a, **k: None); monkeypatch.setattr(CF, "_keep", lambda p, now=None: None); monkeypatch.setattr(FM, "credit_left", lambda: 20.0); monkeypatch.setattr(NT, "send", lambda kind, text, **k: told.append((kind, text)))
     s, p = _film(tmp_path), {"id": "F", "title": "The hook"}
+    monkeypatch.setattr(PA, "_again_standing", lambda p, script, wd, take, ask, known: known)      # K46b join: without K37's second ask of the same day (test_k37_record), which would bring the rest here
     half = lambda what, jobs, ep, film=None: {k: v for k, v in _took(tmp_path)(what, jobs, ep, film=film).items() if k in [j["key"] for j in jobs[:2] if not j.get("seed")]}
     with pytest.raises(CF.Waits, match="day 1 of 3"): PA.step(p, s, {}, str(tmp_path), take=half, ask=_eye())
     assert "alive" not in s["painted"] and p["after"] and "alive_asked" not in p and not told and len(kept["names"]) == 2
@@ -308,7 +322,7 @@ def test_a_film_that_would_stand_still_waits_for_its_clips_and_is_never_public_a
     for day in (1, 2, 3):
         with pytest.raises(CF.Waits, match=f"day {day} of 3"): PA.step(p, s, {}, str(tmp_path), take=lambda *a, **k: {}, ask=_eye())
     assert PA.step(p, s, {}, str(tmp_path), take=lambda *a, **k: {}, ask=_eye()) is True and p["still"] is True and told[0][0] == "uploads_private" and "stays private" in told[0][1]
-    src = open(CF.__file__, encoding="utf-8").read(); assert 'send(row, private or bool(p.get("still")), now)' in src and 'd.get("desk") or d.get("still")' in src
+    src = open(CF.__file__, encoding="utf-8").read(); assert 'send(row, private or bool(p.get("still")), now)' in src and 'for k in ("private", "desk", "still")' in src and "_kept_private(fid, " in src      # K30 D: asked in send, for every job that sends
 
 
 def test_no_painted_film_is_begun_that_the_month_could_not_make_move(monkeypatch, setting):

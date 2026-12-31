@@ -43,7 +43,7 @@ def test_b11_b17_tick_reads_dare_then_choose_once_at_upload(setting, monkeypatch
     assert NM.tick(NOW + D) == 0                         # read once, persisted in the row
     assert NM.for_film("F33") == ""                      # a read chooses nothing (a comment, a preview)
     words = lambda fid: CF._words({"id": fid, "ts": core.iso(NOW)}, {"id": fid, "chapters": [], "title": "T", "wish": "w", "lines": []})[0]
-    assert words("F33").startswith(NM.name_line("Ana"))   # chosen at the film's upload, first in the words under it
+    assert NM.name_line("Ana") in words("F33") and not words("F33").startswith(NM.name_line("Ana"))   # chosen at the film's upload, in the words under it, after the story (his order, 31 Dec 2026)
     assert NM.for_film("F33") == "Ana"
     importlib.reload(NM)
     assert NM.for_film("F33") == "Ana"                   # reloaded: same choice

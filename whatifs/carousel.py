@@ -66,9 +66,9 @@ def _public_url(fid, ep):
     return url, fid2
 
 def resume():
-    from whatifs import release as REL
+    from whatifs import release as REL, storyshort as STY
     from whatifs.manage import paused
-    if not S("CAROUSEL_ON", bool) or paused():
+    if not S("CAROUSEL_ON", bool) or STY.on() or paused():      # the "Case Files" carousels are of the old show
         return
     for row in store().rows("Carousels"):
         if row.get("status") == REL.CAROUSEL_WAIT:
@@ -77,7 +77,8 @@ def resume():
 
 def post(ep, resuming=False):
     """Release job: publish the READY carousel of this episode (at most CAROUSEL_PER_WEEK). Never raises."""
-    if not S("CAROUSEL_ON", bool): return None
+    from whatifs import storyshort as STY
+    if not S("CAROUSEL_ON", bool) or STY.on(): return None      # STY.on: no old "Case Files" row goes out beside the stories
     from whatifs import meta_keys as MK, publish as PUB, release as REL
     if not PUB.meta_ready(): return None
     st = store()

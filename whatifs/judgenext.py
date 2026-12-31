@@ -111,10 +111,10 @@ def month_inr(now=None):
 
 
 def candidates(role, get=None):
-    """The finished models of the judge's tier on Google's list (drift.gemini_roles "ranked", newest first), no preview, not the one in use."""
+    """The finished models of the judge's role on Google's list (drift.tiers "ranked": its tier and the families that serve it, newest first), no preview, not the one in use."""
     from whatifs import core as C, drift as DR, smallproof as SMP
     if C.FAKE and get is None: return []                                     # fake mode never reads Google's list
-    cur = SMP._mod(role)._model(); ranked = DR.gemini_roles(DR.list_gemini(get or DR._get), (), DR._current()).get("ranked", {}).get(role) or []
+    cur = SMP._mod(role)._model(); ranked = DR.tiers(DR.list_gemini(get or DR._get), DR._current()).get("ranked", {}).get(role) or []
     gone = set((DR._tstate().get(role) or {}).get("not_found") or ())
     return [m for m in ranked if m != cur and DR.preview_ok(m) and m not in gone]
 
@@ -133,6 +133,36 @@ def sit(role, mid, room):
     else: st = "void"
     DOOR._put(f"JUDGE-next-{role}", FEATURE, st, {"model": mid, "version": version_on(role, mid), "rupees": round(spent, 2)})
     return st
+
+
+def stands_on(role, mid):
+    """K36: would the proof of this judge still stand the day its role moves to `mid`: a paid exam made on `mid`, or the small proof `mid` has passed at
+    its present questions (smallproof.counts then reads that row)."""
+    from whatifs import publicdoor as DOOR, smallproof as SMP
+    if _state_of(role, mid) == "pass": return True
+    v = version_on(role, mid)
+    return any(str(DOOR._ev(r).get("version") or "") == v for r in SMP._exams(role))
+
+
+def prove_first(role, mid, now=None, may=None):
+    """K36, from drift.advance: BEFORE a proven role moves to `mid`, while the old model still answers: "pass" (a proof stands on it), "fail" (it
+    missed a planted fault: never taken) or "" (not yet: asked again at a later run). One exam a day at most, inside the Rs 60 of the exam, the month's
+    cap of these proofs and the month's cap for tests; `may` is asked before a rupee is spent. Never a card."""
+    from whatifs import core as C, drift as DR, governor as G, publicdoor as DOOR, smallproof as SMP
+    if stands_on(role, mid): return "pass"
+    if _state_of(role, mid) == "fail": return "fail"
+    if C.FAKE and SMP._one is SMP._REAL_ONE: return ""      # fake mode sits no exam without a stand-in
+    now = now or now_utc()
+    for r in DOOR._rows(f"JUDGE-next-{role}", FEATURE):      # an exam that gave no answer (void) is asked again a day later, not at every run
+        at = parse_iso(r.get("ts")) if DOOR._ev(r).get("model") == mid else None
+        if at and now - at < dt.timedelta(hours=START_GAP_H): return ""
+    if may and not may(): return ""
+    room = min(MOST_MONTH_INR - month_inr(now), S("TEXT_CANARY_MONTH_INR", float) - G.month_spend_of(list(DR.CANARY_ITEMS)))
+    ok, why = G.extras_allowed(SMP.MOST_INR, kind="precondition")
+    if room < SMP.MOST_INR or not ok:
+        log(f"the small proof of {mid} waits for money ({'Rs %.0f of the month is left' % max(0.0, room) if room < SMP.MOST_INR else scrub(why)[:100]})", "INFO"); return ""
+    st = sit(role, mid, SMP.MOST_INR)
+    return st if st in ("pass", "fail") else ""
 
 
 def _own(role, cur):

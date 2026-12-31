@@ -157,6 +157,24 @@ def _edge_free(a):
     return a
 
 
+class Clip:
+    """A clip's pictures, read as they are asked for: one of 60 a second held whole took 2 GB, and a drawing machine holds several clips in each of its workers."""
+    def __init__(self, path):
+        self.path = path; self.cap = cv2.VideoCapture(path); self.rate = self.cap.get(cv2.CAP_PROP_FPS) or 24.0; self.n = max(0, int(self.cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0))
+        ok, self.pic = self.cap.read(); self.at = 0
+        if not ok: self.n = 0      # no first picture: no clip
+
+    def __len__(self): return self.n
+
+    def __getitem__(self, i):
+        if i == self.at: return self.pic
+        if i < self.at: self.cap = cv2.VideoCapture(self.path); self.at = -1
+        while self.at < i - 1: self.cap.grab(); self.at += 1
+        ok, f = self.cap.read(); self.at += 1
+        if ok: self.pic = f      # a picture that does not come: the one before stands
+        return self.pic
+
+
 class Layer:
     def __init__(self, L, folder):
         self.L = L; im = cv2.imread(os.path.join(folder, L["pic"]), cv2.IMREAD_UNCHANGED); assert im is not None, f"no picture {L['pic']}"
@@ -175,20 +193,16 @@ class Layer:
     def _comes_alive(self, q, folder):
         """RULES 81: the painting moves. q = {"pic": its clip, "t0": the second of the view it starts at, "skip": seconds of it already seen, "speed"}: the clip's pictures stand in the painting's place, the
         camera, the beings laid in, the effects and the words stay as planned. A clip that cannot be read costs the movement, never the shot."""
-        cap = cv2.VideoCapture(os.path.join(folder, str(q["pic"]))); rate = cap.get(cv2.CAP_PROP_FPS) or 24.0; v = []
-        while True:
-            ok, f = cap.read()
-            if not ok: break
-            v.append(f)
-        cap.release()
+        v = Clip(os.path.join(folder, str(q["pic"]))); rate = v.rate
         if len(v) < 2: print(f"[WARN] the clip {q['pic']} could not be read: the painting stands still", flush=True); return
         self.film = {"v": v, "rate": rate * float(q.get("speed") or 1), "t0": float(q.get("t0") or 0), "skip": float(q.get("skip") or 0), "at": -1}
         self.h, self.w = v[0].shape[:2]; self.a = np.ones((self.h, self.w), np.float32); self.aone, self.F, self.lids = True, [], []; self.abox = (slice(0, self.h), slice(0, self.w)); self.dbound = 0.0; self.seen_static = True; self.turn_to(0.0)
 
     def turn_to(self, t):
         """The clip's picture of second t of its view: the last one stands when it is over."""
-        q = self.film; n = min(len(q["v"]) - 1, max(0, int((max(0.0, t - q["t0"]) * q["rate"]) + q["skip"] * q["rate"] + 1e-6)))
-        if n != q["at"]: q["at"] = n; self.rgb = q["v"][n].astype(np.float32); self._cache = None
+        q = self.film; at = lambda s: min(len(q["v"]) - 1, max(0, int((max(0.0, s - q["t0"]) * q["rate"]) + q["skip"] * q["rate"] + 1e-6)))
+        n = at(t); m = at(t + q["ahead"]) if q.get("ahead") else n      # in a held breath the camera and the light stay on the film's second
+        if (n, m) != q["at"]: q["at"] = (n, m); self.rgb = (goes_on(q["v"][n], q["v"][m]) if m != n else q["v"][n]).astype(np.float32); self._cache = None
 
     def _dbound(self):
         """A safe bound, in this painting's pixels, on how far its fields can move a point (the mouth may scale its pull by up to about one and a half: bounded twice)."""
@@ -876,17 +890,46 @@ def _wall_of(layers):
         if isinstance(L, Layer) and L.L.get("pinned"): L._wall = np.array(wall, float)
 
 
+CATCH_UP = 1.35      # after a held breath the picture runs at most so much faster until it is with its sound again
+def breathed(P, t):
+    """The second a picture shows at second t where it holds its breath (plan "breath" [from, to]): it stands from `from` to `to`, then runs CATCH_UP times as fast until it is on its word again."""
+    a, b = P.get("breath") or (0.0, 0.0); a = max(0.0, a)
+    return t if b <= a or t < a else a if t < b else min(t, a + CATCH_UP * (t - b))
+
+
+def goes_on(held, now):
+    """A held picture with what the clip's camera and light have done since (`now` = the clip's own picture of this second); the held picture itself where only figures have moved."""
+    h, w = held.shape[:2]; k = min(1.0, 416 / w); small = lambda f: cv2.cvtColor(cv2.resize(f, None, fx=k, fy=k, interpolation=cv2.INTER_AREA), cv2.COLOR_BGR2GRAY)
+    a, b = small(held), small(now); out = held; even = np.clip(b * (float(a.mean()) / max(1.0, float(b.mean()))), 0, 255).astype(np.uint8)
+    pts = cv2.goodFeaturesToTrack(a, 200, 0.01, 8)
+    if pts is not None:
+        to, ok, _err = cv2.calcOpticalFlowPyrLK(a, even, pts, None, winSize=(21, 21), maxLevel=3); good = ok.ravel() == 1
+        M, inl = cv2.estimateAffinePartial2D(pts[good], to[good], ransacReprojThreshold=1.0) if good.sum() >= 12 else (None, None)
+        spread = np.ptp(pts[good][inl.ravel() == 1].reshape(-1, 2), axis=0) / (a.shape[1], a.shape[0]) if M is not None and inl.any() else (0, 0)      # a camera moves all the picture, a figure only its own part
+        if M is not None and inl.mean() >= 0.6 and min(spread) >= 0.6:
+            c = np.float32([[0, 0], [a.shape[1], 0], [0, a.shape[0]], [a.shape[1], a.shape[0]]])
+            if float(np.abs(cv2.transform(c[None], M)[0] - c).max()) >= 0.5:
+                M = M.copy(); M[:, 2] /= k; out = cv2.warpAffine(held, M, (w, h), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
+    cells = lambda f: cv2.resize(f, (16, 9), interpolation=cv2.INTER_AREA).astype(np.float32).mean(2) + 1
+    light = float(np.median(cells(now) / cells(out)))
+    return np.clip(out.astype(np.float32) * light, 0, 255).astype(np.uint8) if abs(light - 1) >= 0.03 else out
+
+
 def draw(P, layers, n, _fine=False, _out=None):
     raw = n / P["fps"]; held = max(0.0, held_of(P))
     t = 0.0 if raw < held else 2 * (raw - held) if raw < 2 * held else raw      # the picture stands, catches up, and is on its word again
+    was, t = t, breathed(P, t)
+    for L in layers:
+        if isinstance(L, Layer) and L.film: L.film["ahead"] = was - t
     if P.get("cuts"):
         i = sum(c["t0"] <= t + 1e-6 for c in P["cuts"]) - 1; Q = dict(view(P, i))
-        for k in ("held", "tremble"): Q.pop(k, None)
+        for k in ("held", "tremble", "breath"): Q.pop(k, None)
+        if Q.get("letters"): Q["letters"] = [x for x in Q["letters"] if not x.get("ask")]      # the small ask is written once, over the finished picture
         Q["layers"] = []; q = Q.get("look"); zl = _look_z(Q)
         out = (int(round(P["w"] * zl)), int(round(P["h"] * zl))) if q else (P["w"], P["h"])
         im = draw(Q, layers[i], round(t * P["fps"]), _fine=True, _out=out)
         im = closer(im, keyed(q, t) if isinstance(q[0], list) else q, P["w"], P["h"]) if q else im
-        return letters(_bridged(im, P, n) if not _fine else im, P.get("letters"))
+        return letters(_bridged(im, P, n) if not _fine else im, [x for x in P.get("letters") or [] if x.get("t0", 0) <= t - P.get("span", [0])[0] <= x.get("t1", 1e9)])
     w, h = P["w"], P["h"]; T = P.get("span", [0, P["secs"]]); u = (t - T[0]) / max(1e-6, T[1] - T[0]); C = P.get("cam", {}); keyed_cam = _cam_keys(C) is not None; e = 1 - (1 - u) ** 2 if C.get("ease") == "out" else float(smooth(u)) if C.get("ease") == "io" else u; z = C.get("push", [1.03, 1.12]); z = z[0] + (z[1] - z[0]) * e; sl = np.array(C.get("slide", [0, 0]), float) * e; at = C.get("at", [.5, .5])
     if keyed_cam:
         if not _fine: zf = cam_zf(C); w, h = int(round(w * zf)), int(round(h * zf)); out_w, out_h = P["w"], P["h"]

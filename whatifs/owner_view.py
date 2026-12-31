@@ -27,7 +27,12 @@ def next_story(now=None):
     if not STY.on(): return ""
     st = STY.first(now); return st["title"] if st else "a new story, written when it is its turn"
 
-PLAN_LINE = "The plan: up to 20 long films and 20 Shorts a month as the money allows; 3 long films a week, 5 a week after three in a row pass at the first try."
+PLAN_LINE = "The plan: up to {films} long films and {shorts} Shorts a month as the money allows; {first} long films a week, {then} a week after three in a row pass at the first try."
+
+def plan_line():
+    """The plan in one line, its four counts read from the cells that hold them."""
+    from whatifs import governor as G
+    return PLAN_LINE.format(films=G.max_long_videos(), shorts=G.shorts_plan(), first=S("COMIC_WEEK_FIRST", int), then=S("COMIC_WEEK_THEN", int))
 
 def films_line(now=None):
     """Row 74: the long films of this month: how many are public and the best one with its views."""
@@ -207,7 +212,7 @@ def strategy():
     except Exception: pass
     from whatifs import storyshort as STY
     lf = G.long_first(); plan = [f"Next Short: {t['next_story']}. One {'Short' if lf else 'film'} a day at most, spread evenly over the month."] if t.get("next_story") else []
-    if lf: plan[:0] = [f"This month: long films first, {G.max_long_videos()} at most, then {G.shorts_plan()} Shorts at most.", films_line(), PLAN_LINE]
+    if lf: plan[:0] = [f"This month: long films first, {G.max_long_videos()} at most, then {G.shorts_plan()} Shorts at most.", films_line(), plan_line()]
     if t.get("next_slot"): plan.append(f"Next slot {t['next_slot']['ist']}: a long video about the Short viewers picked ({'long films first' if lf else f'up to {G.shorts_plan()} Shorts a month, each a topic of its own' if STY.on() else (_per_week() if _tidy() else 'three') + ' Shorts a week, each a topic of its own'}).")      # DASH1 C: the cadence in force, never typed
     if rec.get("next_cases"): plan.append(("Next long video's strongest idea: " if _tidy() else "Strongest idea on the bench: ") + rec["next_cases"][0]["premise"])
     if _tidy() and rec.get("shorts") and not rec.get("stories"): plan.append("Next Short's topic: " + str(rec["shorts"][0].get("topic") or ""))      # DASH1 D: what will really be made next
@@ -258,7 +263,7 @@ def demo_view():
             ("What if Earth stopped spinning?", 6310, 44.0, 58.0, 6.2, 47), ("What if you fell into Jupiter?", 15200, 53.9, 70.0, 8.4, 140)]
     v = [{"title": t, "views": a, "avg_view_pct": b, "ret30": c, "ctr": d, "subs": e, "yt_id": "DEMO", "pulled": "DEMO", "src": "DEMO"} for t, a, b, c, d, e in vids]
     return {"demo": True, "note": DEMO_NOTE, "generated_at": iso(),
-            "today": {"next_slot": {"ist": "Sat 14 Nov, 8:30 pm", "in_hours": 41.5}, "in_progress": [{"episode": "DEMO-5", "title": "What if oxygen doubled?", "status": "WRITING"}], "released_today": []},
+            "today": {"next_slot": {"ist": "Sat 9 Jan, 8:30 pm", "in_hours": 41.5}, "in_progress": [{"episode": "DEMO-5", "title": "What if oxygen doubled?", "status": "WRITING"}], "released_today": []},
             "numbers": {"videos": v, "totals": {"views": sum(x["views"] for x in v), "subs": sum(x["subs"] for x in v), "avg_view_pct": 48.9, "src": "DEMO"}, "specials": [], "pilots": []},
             "hot_topics": {"topics": [{"topic": "Comet sighting this week", "why": "search interest up 4x in 7 days (DEMO)", "src": "Google Trends (DEMO)", "date": "DEMO"},
                                       {"topic": "Mars at opposition (19 Feb 2027)", "why": "sky event: searches peak the week before (DEMO)", "src": "calendar (DEMO)", "date": "DEMO"},
@@ -266,10 +271,10 @@ def demo_view():
                            "outliers": [{"title": "What if the Sun disappeared?", "url": "https://youtu.be/DEMO", "views": 2400000, "src": "DEMO"}]},
             "recommendations": {"next_cases": [{"premise": "What if gravity switched off for 5 seconds?", "score": 8.7, "search_demand": 0.81, "src": "DEMO"},
                                                {"premise": "What if you lived on a neutron star?", "score": 8.2, "search_demand": 0.64, "src": "DEMO"}],
-                                "shorts": [{"idea": "Grimm's Lab Log: the 3-second verdict on 'Moon cheese'", "src": "DEMO"}], "watch_for_craft": []},
+                                "shorts": [{"idea": "What if the Moon were cheese?", "src": "DEMO"}], "watch_for_craft": []},
             "observations": {"items": [{"text": "Average viewed 53.9% on the latest video vs 44.0% before (+10 points).", "kind": "observed", "src": "DEMO", "date": "DEMO"},
                                        {"text": "The newer opening is holding viewers better; keep it.", "kind": "interpretation", "src": "from the line above", "date": "DEMO"}]},
-            "strategy": {"plan": ["Next slot Sat 20:30 IST: long video + 3 Shorts.", "Strongest idea: gravity off for 5 seconds.", "Budget mode: standard (cap Rs 5000)."],
+            "strategy": {"plan": ["Next: one long film, then its Shorts.", "Strongest idea: gravity off for 5 seconds.", "Budget mode: standard (cap Rs 5000)."],
                          "why": "DEMO", "kind": "interpretation"},
             "experiments": {"running": [{"episode": "DEMO-4", "hypothesis": "A question title beats a statement title", "variant": "B", "ctr_48h": 8.4, "src": "DEMO"}]},
             "money": {"month_spend": 2140, "cap": 5000, "by_provider": {"fal": 1210, "anthropic": 690, "gemini": 240}, "src": "DEMO"}}
@@ -299,7 +304,7 @@ def render(name, view):
                 [f"Watch: {o['title']} ({_n(o.get('views'))} views) {o.get('url')}" for o in (s.get("outliers") or [])[:2]]
         src = "weekly research (Trend_Brief) + daily outlier scan"
     elif name == "recommendations":
-        lines = [f"Next case: {c['premise']} (score {_n(c.get('score'))}" + (f", search demand {c['search_demand']:.2f}" if c.get("search_demand") is not None else "") + ")"
+        lines = [f"Next film: {c['premise']} (score {_n(c.get('score'))}" + (f", search demand {c['search_demand']:.2f}" if c.get("search_demand") is not None else "") + ")"
                  for c in (s.get("next_cases") or [])[:3]] + [f"Short: {x['idea']}" for x in (s.get("shorts") or [])[:2]]
         src = "Stories tab" if s.get("stories") else "Premise_Bench (writers' + Gemini scores, YouTube search) + Pilots"
     elif name == "observations":

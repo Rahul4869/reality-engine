@@ -89,6 +89,8 @@ def refused(sid, state):
 
 
 def test_a_refused_scene_short_goes_the_way_of_his_phone(setting, monkeypatch):
+    """A channel is marked, as after Setup: with none marked nothing is handed to his phone (JOB K30 G2, a meant wait)."""
+    setting("YT_CHANNEL_MARK", "x" * 16)
     setting("PAUSED", "FALSE"); setting("POST_BY_HAND_ON", "TRUE")
     long("SF1", ago=48); monkeypatch.setattr(PUB, "yt_status", lambda v: "public")      # 29 Dec 2026: a Short's card waits for its long film, public since a day
     scene("SC1", status="UPLOAD_FAILED", yt_id="", file="drive:abc", ago=30); add("PL1", status="UPLOAD_FAILED", yt_id="", file="drive:def", ago=30)
@@ -100,6 +102,8 @@ def test_a_refused_scene_short_goes_the_way_of_his_phone(setting, monkeypatch):
 
 
 def test_a_held_long_film_gets_the_card_and_is_found_on_the_channel(monkeypatch, setting):
+    """A channel is marked, as after Setup: with none marked nothing is handed to his phone (JOB K30 G2, a meant wait)."""
+    setting("YT_CHANNEL_MARK", "x" * 16)
     setting("PAUSED", "FALSE"); setting("POST_BY_HAND_ON", "TRUE")
     long("SF1", status="HELD", yt_id="", file="drive:abc", cover="drive:cov", premise="A boy wakes up tall."); long("SF2", status="HELD", yt_id="", file="drive:x")
     DOOR.record("SF1", "pass", {}, "d1"); up = {}
@@ -176,8 +180,9 @@ def test_a_scene_short_is_not_joined_into_a_film_again():
 def test_his_view_and_the_weeks_mail_count_the_long_films_name_the_best_and_say_the_plan(setting):
     for k, v in (("STORY_ON", "TRUE"), ("COMIC_ON", "TRUE"), ("SHORTS_TRACK_ON", "TRUE")): setting(k, v)
     long("SF1", ago=0, views_7d="40"); long("SF2", ago=0, views_7d="900")
-    plan = OV.strategy()["plan"]; assert "Long films this month: 2 public; best: 'What if SF2', 900 views." in plan and OV.PLAN_LINE in plan
-    assert "up to 20 long films and 20 Shorts" in OV.PLAN_LINE and "5 a week after three in a row" in OV.PLAN_LINE
+    plan = OV.strategy()["plan"]; assert "Long films this month: 2 public; best: 'What if SF2', 900 views." in plan and OV.plan_line() in plan
+    setting("COMIC_FILMS_MONTH", "9"); setting("COMIC_WEEK_THEN", "7")      # no count of the plan is typed: each is read from its cell
+    assert "up to 9 long films" in OV.plan_line() and "7 a week after three in a row" in OV.plan_line()
 
 
 def test_his_film_idea_is_one_waiting_row_first_in_the_queue_and_never_twice():
@@ -194,8 +199,11 @@ def test_the_page_has_the_field_and_sends_it_the_way_it_sends_his_words():
     assert 'id="ideaBox"' in page and '"filmidea"' in page and "My film idea" in page
 
 
-def test_a_long_film_that_only_waits_goes_the_way_of_his_phone_after_a_day_not_before(monkeypatch, setting):
+def test_a_long_film_that_only_waits_stays_on_its_road_and_its_card_goes_out_after_three_days(monkeypatch, setting):
+    """A channel is marked, as after Setup: with none marked nothing is handed to his phone (JOB K30 G2, a meant wait)."""
+    setting("YT_CHANNEL_MARK", "x" * 16)
     setting("PAUSED", "FALSE"); setting("POST_BY_HAND_ON", "TRUE"); long("SF1", status=DOOR.NO_VERDICT, yt_id="", file="drive:abc"); DOOR.record("SF1", "pass", {}, "d1")
     monkeypatch.setattr(PUB, "on_channel", lambda title, since=None: "")
     assert REL.by_phone(core.now_utc()) == 0 and spec("SF1")["status"] == DOOR.NO_VERDICT      # it is only waiting for its job
-    assert REL.by_phone(core.now_utc() + H(25)) == 1 and spec("SF1")["status"] == SH.HAND_WAITS
+    assert REL.by_phone(core.now_utc() + H(25)) == 0 and spec("SF1")["status"] == DOOR.NO_VERDICT      # K53: only late, so no card takes it after a day
+    assert REL.by_phone(core.now_utc() + H(73)) == 1 and spec("SF1")["status"] == DOOR.NO_VERDICT and len(cards("special|SF1")) == 1      # K53: the card goes out beside its road
