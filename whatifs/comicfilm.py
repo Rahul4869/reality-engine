@@ -3118,10 +3118,10 @@ def short_rec(p, rec, script):
     loss = ((script.get("paper") or {}).get("gives_up") or {}).get("kind")
     raw = (script.get("paper") or {}).get("dare")
     if not isinstance(raw, dict): raw = next((l.get("dare") for l in L if isinstance(l, dict) and isinstance(l.get("dare"), dict)), None)
-    dare = {"claim": " ".join(str(raw.get("claim") or "").split()), "ask": " ".join(str(raw.get("ask") or "").split())} if isinstance(raw, dict) and str(raw.get("claim") or "").strip() and str(raw.get("ask") or "").strip() else None
+    dare = FL.deal_of(raw, FL.people_names(script.get("paper")))
     plan = p.get("plan") if isinstance(p.get("plan"), dict) else {}
     hit = str(plan.get("hit") or p.get("hit") or "").strip()
-    return {"title": p["title"], **{k: rec[k] for k in ("engine", "palette", "opening", "ending")}, **({"loss": loss} if loss else {}), **({"hit": hit} if re.fullmatch(r"[A-Za-z0-9_-]{1,64}", hit) else {}), **({"ask": L[q]["say"]} if q is not None else {}), **({"hidden": hid} if hid else {}), **({"dare": dare} if dare else {})}
+    return {"title": p["title"], **{k: rec[k] for k in ("engine", "palette", "opening", "ending")}, **({"loss": loss} if loss else {}), **({"hit": hit} if re.fullmatch(r"[A-Za-z0-9_-]{1,64}", hit) else {}), **({"ask": L[q]["say"]} if q is not None else {}), **({"hidden": hid} if hid else {}), **({"dare": dare} if dare else {}), **FL.travel(script.get("paper"))}
 
 def quiet_windows(script, clock):
     """[[from, to]] film seconds in which the paper orders silence (a silent line, a line's hold, the hush of a moment): the check calls no silence there a fault (JOB K17 C)."""
