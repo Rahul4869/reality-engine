@@ -9,7 +9,7 @@ from whatifs import samplekinds as SK, tts_gemini as TG
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 KIND_NAMES = {"pic_google", "pic_google_wide", "pic_google_wide2k", "pic_gpt_wide", "pic_plain", "clip_heygen_768_5s", "clip_h3max_768_3s", "clip_h3turbo_768_3s", "clip_h3turbo_768_2s",
               "clip_omni_720_3s", "clip_omni_wide_3s", "clip_omni_wide_5s", "clip_omni_tall_5s", "clip_omni_wide_8s", "clip_omni_tall_8s", "voice_el_v4", "voice_el_turbo", "voice_google", "music_1min", "music_made"}
-NEXT = ("clip_mischief1_wide_5s", "clip_longcat_wide_5s", "clip_longcat_tall_5s", "clip_mischief2_wide_5s", "clip_mischief2_tall_5s", "clip_heygen480_wide_5s", "clip_heygen480_tall_5s")      # the next makers of a painted film's scenes (movers.py, 1 Jan 2027)
+NEXT = ("clip_mischief480_wide_5s", "clip_longcat480_wide_5s", "clip_longcat480_tall_5s", "clip_mischief1_wide_5s", "clip_longcat_wide_5s", "clip_longcat_tall_5s", "clip_mischief2_wide_5s", "clip_mischief2_tall_5s", "clip_heygen480_wide_5s", "clip_heygen480_tall_5s")      # the next makers of a painted film's scenes (movers.py, 1 Jan 2027)
 KIND_NAMES |= set(NEXT)
 FIELDS = {"bound", "provider", "model", "max_refs", "start", "voice", "ext"}
 FAL_KEY, GEM_KEY = "falkeyTESTONLY123", "gemkeyTESTONLY456"
@@ -121,7 +121,7 @@ def test_the_table_has_exactly_the_kinds_and_fields_of_r14():
     assert {k: v["bound"] for k, v in SK.KINDS.items()} == {
         "pic_google": 0.06, "pic_google_wide": 0.06, "pic_google_wide2k": 0.09, "pic_gpt_wide": 0.11, "pic_plain": 0.003, "clip_heygen_768_5s": 0.175, "clip_h3max_768_3s": 0.35, "clip_h3turbo_768_3s": 0.15,
         "clip_h3turbo_768_2s": 0.09, "clip_omni_720_3s": 0.25, "clip_omni_wide_3s": 0.25, "clip_omni_wide_5s": 0.38, "clip_omni_tall_5s": 0.38, "clip_omni_wide_8s": 0.6, "clip_omni_tall_8s": 0.6, "voice_el_v4": 0.04, "voice_el_turbo": 0.02, "voice_google": 0.05, "music_1min": 0.6, "music_made": 0.10,
-        "clip_mischief1_wide_5s": 0.05, "clip_longcat_wide_5s": 0.055, "clip_longcat_tall_5s": 0.055, "clip_mischief2_wide_5s": 0.10, "clip_mischief2_tall_5s": 0.10, "clip_heygen480_wide_5s": 0.10, "clip_heygen480_tall_5s": 0.10}
+        "clip_mischief480_wide_5s": 0.025, "clip_longcat480_wide_5s": 0.0275, "clip_longcat480_tall_5s": 0.0275, "clip_mischief1_wide_5s": 0.05, "clip_longcat_wide_5s": 0.055, "clip_longcat_tall_5s": 0.055, "clip_mischief2_wide_5s": 0.10, "clip_mischief2_tall_5s": 0.10, "clip_heygen480_wide_5s": 0.10, "clip_heygen480_tall_5s": 0.10}
 
 
 def test_every_kind_has_one_call_and_one_bound():
@@ -159,7 +159,9 @@ WANT["pic_google_wide"] = dict(WANT["pic_google"], response_format={"type": "ima
 WANT["clip_omni_wide_3s"] = {"model": "gemini-omni-1.2-flash", "input": [{"type": "image", "mime_type": "image/png", "data": base64.b64encode(PNG).decode("ascii")}, {"type": "text", "text": "TEST WORDS"}],
                              **{k: v for k, v in WANT["clip_omni_720_3s"].items() if k not in ("model", "input")}, "response_format": {"type": "video", "aspect_ratio": "16:9", "resolution": "720p", "duration": "3s"}}
 WANT["clip_mischief1_wide_5s"] = {"prompt": "TEST WORDS", "image_url": _uri(START), "resolution": "720p", "duration": 5, "prompt_processing": "original", "seed": SK.SEED}
+WANT["clip_mischief480_wide_5s"] = dict(WANT["clip_mischief1_wide_5s"], resolution="480p")
 for _k, _shape in (("wide", "16:9"), ("tall", "9:16")):
+    WANT[f"clip_longcat480_{_k}_5s"] = {"prompt": "TEST WORDS", "image_url": _uri(START), "num_frames": 75, "fps": 15, "enable_prompt_expansion": False, "seed": SK.SEED}
     WANT[f"clip_mischief2_{_k}_5s"] = {"prompt": "TEST WORDS", "image_url": _uri(START), "duration": 5, "aspect_ratio": _shape, "audio": False, "prompt_processing": "original", "seed": SK.SEED}
     WANT[f"clip_longcat_{_k}_5s"] = {"prompt": "TEST WORDS", "image_url": _uri(START), "num_frames": 150, "fps": 30, "enable_prompt_expansion": False, "seed": SK.SEED}
     WANT[f"clip_heygen480_{_k}_5s"] = {"prompt": "TEST WORDS", "image_url": _uri(START), "duration": 5, "resolution": "480p", "prompt_enhancement": "disabled", "seed": SK.SEED}
@@ -409,3 +411,21 @@ def test_each_kinds_file_goes_up_typed_right(ext, monkeypatch, tmp_path):
     p = tmp_path / ("take." + ext); p.write_bytes(PNG)
     publish.drive_upload(str(p), "take." + ext)
     assert seen["type"] == DRIVE_TYPE[ext]
+
+
+def test_the_next_makers_prices_and_addresses():
+    """fal's own pages, read 1 Jan 2027: what five seconds cost, and the address each price stands on. No maker is asked for the name that is only an older one of the same model."""
+    want = {"clip_mischief480_wide_5s": (0.025, "tbc/mischief/mischief-1/image-to-video"), "clip_mischief1_wide_5s": (0.05, "tbc/mischief/mischief-1/image-to-video"),
+            **{f"clip_longcat480_{s}_5s": (0.025, "fal-ai/longcat-video/distilled/image-to-video/480p") for s in ("wide", "tall")}, **{f"clip_longcat_{s}_5s": (0.05, "fal-ai/longcat-video/distilled/image-to-video/720p") for s in ("wide", "tall")},
+            **{f"clip_mischief2_{s}_5s": (0.10, "tbc/mischief/mischief-2/image-to-video") for s in ("wide", "tall")}, **{f"clip_heygen480_{s}_5s": (0.10, "heygen/heygen-video/image-to-video") for s in ("wide", "tall")}}
+    assert set(want) == set(NEXT) == set(SK.NEXT_MAKERS)
+    for k, (usd, model) in want.items():
+        fk = _ok(k); out = SK.call(k, "TEST WORDS", http=fk, **ARGS[k]); assert (out["state"], out["usd"], out["model"]) == ("paid", usd, model), (k, out["usd"], out["model"])
+        assert usd <= SK.KINDS[k]["bound"] and SK.text_most(k) >= 900, k
+
+
+def test_a_seed_mischief_takes():
+    """Its page: 0 to 2,147,483,647. A seed above that would be refused, and the scene with it."""
+    for k in NEXT:
+        fk = _ok(k); SK.call(k, "TEST WORDS", http=fk, seed=2 ** 32 - 1, **ARGS[k]); sent = [c for c in fk.calls if c[0] == "POST"][0][2]["seed"]
+        assert sent == (2 ** 31 - 1 if "mischief" in k else 2 ** 32 - 1), k

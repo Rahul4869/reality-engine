@@ -7,6 +7,7 @@ from whatifs import samplekinds as SK
 
 # The seconds a clip kind is asked for (samplekinds.BODY sends them; tests/test_s1d_sellers.py holds the two together): a clip's Cost_Log units.
 SECONDS = {"clip_heygen_768_5s": 5, "clip_h3max_768_3s": 3, "clip_h3turbo_768_3s": 3, "clip_h3turbo_768_2s": 1.5, "clip_omni_720_3s": 3, "clip_omni_wide_3s": 3, "clip_omni_wide_5s": 5, "clip_omni_tall_5s": 5, "clip_omni_wide_8s": 8, "clip_omni_tall_8s": 8,
+           "clip_mischief480_wide_5s": 5, "clip_longcat480_wide_5s": 5, "clip_longcat480_tall_5s": 5,
            "clip_mischief1_wide_5s": 5, "clip_longcat_wide_5s": 5, "clip_longcat_tall_5s": 5, "clip_mischief2_wide_5s": 5, "clip_mischief2_tall_5s": 5, "clip_heygen480_wide_5s": 5, "clip_heygen480_tall_5s": 5}
 ITEMS = {"png": "image", "mp4": "hero_clip"}      # the Cost_Log items costguard.reconcile reads as a Short's pictures and clips
 FAKE_SIZE = (720, 1280)                           # the offline stand-in of a picture: upright, the size the plain kind is asked for
@@ -207,7 +208,6 @@ def _ended(kind, model, why):
     try:
         from whatifs import filmmodels as FM, notify as NT, storypics as PICS
         if kind in PICS.StandIn.CLIPS or not FM.ended([why]): return      # the story films' clip makers have their own record and line (filmmodels.clip_ended)
-        if name := FM.mover_of(kind): FM.mover_ended(name); return      # one of the makers in MOVERS: the next one on that list goes on
         what = "moves your films' biggest moments" if "omni" in kind else "draws your pictures" if kind.startswith("pic_") else "speaks or plays in your films"
         NT.send("model_dead", f"{'Google' if SK.KINDS[kind]['provider'] == 'google' else 'fal'} no longer serves {model}, which {what}: films are weaker or wait until the pipeline is given its successor. "
                 "Give this card to a coding assistant.", tier="now", default="every film asks it again", dedupe_key=f"seller_gone|{model}")

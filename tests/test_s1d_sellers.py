@@ -91,7 +91,7 @@ def test_fake_mode_never_calls_out(monkeypatch, tmp_path):
 def test_seconds_match_the_request_bodies():
     """The seconds a clip is booked with are the seconds its request body asks the seller for (samplekinds.BODY), kind for kind."""
     clips = sorted(k for k, v in SK.KINDS.items() if v["ext"] == "mp4")
-    assert sorted(SL.SECONDS) == clips and len(clips) == 17, (sorted(SL.SECONDS), clips)
+    assert sorted(SL.SECONDS) == clips and len(clips) == 20, (sorted(SL.SECONDS), clips)
     pair = (_png(), "image/png")
     for kind in clips:
         body = SK.BODY[kind]("the wind turns", pair, (), None, 1, SK.KINDS[kind]["model"])

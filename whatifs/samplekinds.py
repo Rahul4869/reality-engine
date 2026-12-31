@@ -24,7 +24,10 @@ KINDS = {
     "clip_omni_tall_5s":   {"bound": 0.38,  "provider": "google", "model": "gemini-omni-1.2-flash",               "max_refs": 0, "start": True,  "voice": False, "ext": "mp4"},
     "clip_omni_wide_8s":   {"bound": 0.60,  "provider": "google", "model": "gemini-omni-1.2-flash",               "max_refs": 0, "start": True,  "voice": False, "ext": "mp4"},      # a flowing film's greatest scenes (30 Dec 2026): Google's page, $0.07 a second at 720p
     "clip_omni_tall_8s":   {"bound": 0.60,  "provider": "google", "model": "gemini-omni-1.2-flash",               "max_refs": 0, "start": True,  "voice": False, "ext": "mp4"},      # ... and its Short's first one
-    # THE NEXT MAKERS of a painted film's scenes (cell MOVERS, whatifs/movers.py), five seconds each: fal's own pages, read 1 Jan 2027. Mischief 1 is made in one shape only, wide
+    # THE NEXT MAKERS of a painted scene, five seconds each: fal's own pages, read 1 Jan 2027. Mischief 1 is made in one shape only, wide: an upright painting would be cut to a strip
+    "clip_mischief480_wide_5s": {"bound": 0.025, "provider": "fal", "model": "tbc/mischief/mischief-1/image-to-video",          "max_refs": 0, "start": True, "voice": False, "ext": "mp4"},      # 832x480, $0.005 a second asked for
+    "clip_longcat480_wide_5s":  {"bound": 0.0275, "provider": "fal", "model": "fal-ai/longcat-video/distilled/image-to-video/480p", "max_refs": 0, "start": True, "voice": False, "ext": "mp4"},    # $0.005 a made second of 15 pictures, 75 of them
+    "clip_longcat480_tall_5s":  {"bound": 0.0275, "provider": "fal", "model": "fal-ai/longcat-video/distilled/image-to-video/480p", "max_refs": 0, "start": True, "voice": False, "ext": "mp4"},
     "clip_mischief1_wide_5s": {"bound": 0.05,  "provider": "fal", "model": "tbc/mischief/mischief-1/image-to-video",            "max_refs": 0, "start": True, "voice": False, "ext": "mp4"},      # 720p, $0.01 a second asked for, 16 pictures a second
     "clip_longcat_wide_5s":   {"bound": 0.055, "provider": "fal", "model": "fal-ai/longcat-video/distilled/image-to-video/720p", "max_refs": 0, "start": True, "voice": False, "ext": "mp4"},      # $0.01 a made second of 30 pictures, 150 of them; the bound holds a grid that rounds them up
     "clip_longcat_tall_5s":   {"bound": 0.055, "provider": "fal", "model": "fal-ai/longcat-video/distilled/image-to-video/720p", "max_refs": 0, "start": True, "voice": False, "ext": "mp4"},
@@ -134,6 +137,9 @@ BODY = {
     "clip_omni_tall_8s": lambda t, s, r, v, n, m: _gem_body(m, [_img(s), {"type": "text", "text": t}], {"type": "video", "aspect_ratio": "9:16", "resolution": "720p", "duration": "8s"}),
     # the next makers: our words as they stand (each one's own rewriting off), the sound off where there is a field for it; Mischief takes a seed below 2 to the 31st
     "clip_mischief1_wide_5s": lambda t, s, r, v, n, m: {"prompt": t, "image_url": _uri(s), "resolution": "720p", "duration": 5, "prompt_processing": "original", "seed": n & 0x7FFFFFFF},
+    "clip_mischief480_wide_5s": lambda t, s, r, v, n, m: {"prompt": t, "image_url": _uri(s), "resolution": "480p", "duration": 5, "prompt_processing": "original", "seed": n & 0x7FFFFFFF},
+    "clip_longcat480_wide_5s": lambda t, s, r, v, n, m: {"prompt": t, "image_url": _uri(s), "num_frames": 75, "fps": 15, "enable_prompt_expansion": False, "seed": n},
+    "clip_longcat480_tall_5s": lambda t, s, r, v, n, m: {"prompt": t, "image_url": _uri(s), "num_frames": 75, "fps": 15, "enable_prompt_expansion": False, "seed": n},
     "clip_longcat_wide_5s": lambda t, s, r, v, n, m: {"prompt": t, "image_url": _uri(s), "num_frames": 150, "fps": 30, "enable_prompt_expansion": False, "seed": n},
     "clip_longcat_tall_5s": lambda t, s, r, v, n, m: {"prompt": t, "image_url": _uri(s), "num_frames": 150, "fps": 30, "enable_prompt_expansion": False, "seed": n},
     "clip_mischief2_wide_5s": lambda t, s, r, v, n, m: {"prompt": t, "image_url": _uri(s), "duration": 5, "aspect_ratio": "16:9", "audio": False, "prompt_processing": "original", "seed": n & 0x7FFFFFFF},
@@ -148,7 +154,7 @@ OMNI = ("clip_omni_720_3s", "clip_omni_wide_3s", "clip_omni_wide_5s", "clip_omni
 NEXT_MAKERS = tuple(k for k in KINDS if k.startswith(("clip_mischief", "clip_longcat", "clip_heygen480")))
 UNKEPT = {"X-Fal-Store-IO": "0"}      # sent with their orders: fal keeps no copy of our words and paintings in its request history (else 90 days)
 RATE = {"voice_el_v4": 0.08, "voice_el_turbo": 0.04}      # USD per 1,000 characters (eleven.py:480, the price cells)
-FIXED_USD = {"pic_plain": 0.003, "clip_heygen_768_5s": 0.175, "music_1min": 0.6, "music_made": 0.10, "clip_mischief1_wide_5s": 0.05, "clip_longcat_wide_5s": 0.05, "clip_longcat_tall_5s": 0.05,
+FIXED_USD = {"pic_plain": 0.003, "clip_heygen_768_5s": 0.175, "music_1min": 0.6, "music_made": 0.10, "clip_mischief480_wide_5s": 0.025, "clip_longcat480_wide_5s": 0.025, "clip_longcat480_tall_5s": 0.025, "clip_mischief1_wide_5s": 0.05, "clip_longcat_wide_5s": 0.05, "clip_longcat_tall_5s": 0.05,
              "clip_mischief2_wide_5s": 0.10, "clip_mischief2_tall_5s": 0.10, "clip_heygen480_wide_5s": 0.10, "clip_heygen480_tall_5s": 0.10}      # still_usd(720, 1280); 5 s x 0.035; one started minute; one song whatever its length
 
 
