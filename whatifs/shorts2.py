@@ -315,7 +315,7 @@ def hand_cards(now=None):
     n = 0; _hand_again(now)
     for r in _rows():
         key = f"special|{r.get('id')}"
-        if r.get("status") != HAND_WAITS or DOOR.verdict(r["id"])[0] != "pass" or _hand_card(r) or SC.post_wait(r, now): continue
+        if r.get("status") != HAND_WAITS or DOOR.verdict(r["id"])[0] != "pass" or _hand_card(r) or SC.post_wait(r, now) or str(r.get("yt_id") or "").strip() and _may_be(r, _its_id(str(r["yt_id"]).strip())): continue      # on the channel already, scheduled in Studio: nothing is asked
         PUB.drive_rename(str(r.get("file")).replace("drive:", ""), file_name(_hand_title(r)))
         NT.send("post_film", hand_text(r), [("Done", "OK")], tier="now", episode=r["id"], default=hand_words(r, now), dedupe_key=key); n += 1
     return n
@@ -428,7 +428,7 @@ def _may_be(r, m):
 
 def posted_by_hand(now=None):
     """A made film of the story road was posted by hand (the trial film; row B2, 24 Dec 2026: any other one too): its address stands in the yt_id cell of its row. Once YouTube shows it public it is a posted Short, counted from the minute
-    YouTube names, and nothing sends it again (release.rule); its card closes. A film a person posts (HAND_WAITS, row B22) is also found by its title, and goes on to Instagram and Facebook. Put up as PRIVATE (row L36), it goes to the release queue, which
+    YouTube names, and nothing sends it again (release.rule); its card closes. A film a person posts (HAND_WAITS, row B22) is also found by its title, and goes on to Instagram and Facebook. Scheduled in Studio, it keeps its hour. Put up as PRIVATE (row L36), it goes to the release queue, which
     writes its words and opens it at its hour; not put up in time, the queue uploads the oldest one (_too_late). One the pipeline sent itself has its line in the upload ledger. Returns how many. Asked by the tick, paused or not."""
     from whatifs import ladder as LAD, notify as NT, publicdoor as DOOR, publish as PUB, shown as SHOWN, storyshort as STY
     from whatifs.core import set_setting
@@ -444,7 +444,11 @@ def posted_by_hand(now=None):
         vid = m.group(1)
         if any(str(x.get("yt_id")) == vid for x in store().rows(PUB.LEDGER)): continue
         x = (SHOWN._ask([vid]) or {}).get(vid) or {}; seen = (x.get("status") or {}).get("privacyStatus")
-        if s == HAND_WAITS and seen in HIDDEN and DOOR.verdict(r["id"])[0] == "pass" and _fits(r, vid): _hand_in(r, vid, now); n += 1; continue
+        if s == HAND_WAITS and seen in HIDDEN and DOOR.verdict(r["id"])[0] == "pass" and _fits(r, vid):
+            if (due_ := parse_iso((x.get("status") or {}).get("publishAt"))) and due_ > now:      # 1 Jan 2027: scheduled in Studio: that hour stands, YouTube opens it itself; once it is public it is found below
+                if str(r.get("yt_id") or "") != vid: store().update("Specials", "id", r["id"], {"yt_id": vid}); NT.close_key(f"special|{r['id']}", "it is scheduled in Studio"); log(f"Short {r['id']}: scheduled in Studio for {iso(due_)}: the pipeline leaves it alone until it is public", "INFO", r["id"]); n += 1
+                continue
+            _hand_in(r, vid, now); n += 1; continue
         if seen != "public": log(f"Short {r['id']}: the address in its row is not public yet, or YouTube did not answer: asked again at the next tick", "INFO", r["id"]); continue
         at = parse_iso((x.get("snippet") or {}).get("publishedAt")); t = min(at, now) if at else now
         # queued before the row says POSTED: a write that fails here is tried again at the next tick

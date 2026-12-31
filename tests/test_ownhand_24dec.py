@@ -430,3 +430,24 @@ def test_every_function_that_changes_a_video_asks_first():
     """A new one must ask too. Not asked: what takes a film back, and the first words of a private one."""
     free = {"yt_upload", "yt_dress", "yt_set_privacy", "yt_schedule", "yt_reply"}; found = {n for n, f in vars(PUB).items() if n.startswith("yt_") and callable(f) and re.search(r"requests\.(put|post|delete)\(", inspect.getsource(f))}
     assert found - free == set(WRITES) and all(hasattr(getattr(PUB, n), "__wrapped__") for n in WRITES)
+
+# ------------------------------------------------------------------ put up AND scheduled in Studio (1 Jan 2027): the hour a person set there stands
+def _scheduled(monkeypatch, channel, sid, hours):
+    at = core.iso(LATER + TR.H(hours)); private(channel, title(sid))
+    rec = PUB._fake_get("youtube", VID); PUB._fake_put("youtube", VID, sent={**rec["sent"], "status": {**rec["sent"]["status"], "publishAt": at}}); ask = SHOWN._ask
+    monkeypatch.setattr(SHOWN, "_ask", lambda ids: {v: {**x, "status": {**x["status"], **({"publishAt": p} if (p := (PUB._fake_get("youtube", v).get("sent") or {}).get("status", {}).get("publishAt")) else {})}} for v, x in ask(ids).items()}); return at
+
+def test_a_short_scheduled_in_studio_keeps_its_hour_and_is_ours_once_it_is_public(ready, monkeypatch):
+    """It was taken for a plain private file: its schedule was removed and it was public at once, twenty days early."""
+    sid, channel, sent = ready; at = _scheduled(monkeypatch, channel, sid, 24 * 20)
+    for h in (0, 1, 24 * 9): SH.posted_by_hand(LATER + TR.H(h)); REL.settle(LATER + TR.H(h)); SH.hand_cards(LATER + TR.H(h)); got = PUB.yt_read(VID); assert got["privacy"] == "private" and got["publish_at"] == at and sent == []
+    assert (row(sid)["status"], row(sid)["yt_id"]) == (SH.HAND_WAITS, VID) and [c["status"] != "OPEN" for c in cards(sid)] == [True] and SH.on_way(rows_(), LATER) == []      # nobody is reminded, and it stands in no other film's way
+    PUB._fake_put("youtube", VID, sent={**PUB._fake_get("youtube", VID)["sent"], "status": {"privacyStatus": "public", "selfDeclaredMadeForKids": False}}); then = LATER + TR.H(24 * 20 + 1)
+    assert SH.posted_by_hand(then) == 1 and row(sid)["status"] == "POSTED"; REL.settle(then); assert sorted(sent) == ["fb_reel", "ig_reel"]
+
+def test_one_whose_hour_in_studio_passed_and_that_is_still_private_goes_on_as_before(ready, monkeypatch):
+    sid, channel, sent = ready; _scheduled(monkeypatch, channel, sid, 1); assert SH.posted_by_hand(LATER) == 1 and row(sid)["yt_id"] == VID
+    assert SH.posted_by_hand(LATER + TR.H(2)) == 1; REL.settle(LATER + TR.H(2)); assert row(sid)["status"] == "POSTED" and "yt_upload" not in sent
+
+def test_scheduled_before_its_card_was_sent_it_gets_no_card(film, monkeypatch):
+    sid, channel, _s = film; PD.sweep(TR.NOW, only=sid); _scheduled(monkeypatch, channel, sid, 24 * 20); assert SH.posted_by_hand(LATER) == 1 and SH.hand_cards(LATER) == 0 and cards(sid) == [] and row(sid)["status"] == SH.HAND_WAITS
