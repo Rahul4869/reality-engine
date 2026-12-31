@@ -24,8 +24,8 @@ For each number write down, from the painting alone:
 "people": one entry for each person or animal that can be told apart, from left to right, at most six. "who": the name from PEOPLE this is, by body, hair, face and clothes; "told" for one without a name of whom the plan speaks; "stranger" for anybody else. "looks": body first, then the hair or the bald head or the hat, then the clothes that can be seen, with their colours, as in "broad man with a short grey beard, in a closed dark green coat"; a grown-up is a man or a woman, a child is a boy or a girl. "at": the place in the picture and the pose, as in "on the right, kneeling at the well". "near": false for one who is small and far off.
 "crowd": the small people far behind and where they are, or "".
 "missing": the names of those who should be there and of whom nothing at all can be seen.
-"acts": which entry of your list acts, counted from 1.
-"deed": the one thing this one does next, beginning with the verb and going on from the painted pose, as in "swings the left arm back and throws the rope over the wall". Of what was planned take the strongest thing this one can do from this pose within five seconds; first the cause, then what it does to a thing or a person that is in the painting. One movement of the whole body, with weight, clear from far. Left and right are the person's own.
+"acts": which entry of your list acts, counted from 1; 0 when the plan's strongest deed is a thing's (a door, the sea) and the people only stand.
+"deed": the one thing this one does next, beginning with the verb and going on from the painted pose, as in "swings the left arm back and throws the rope over the wall". Of what was planned take the strongest thing this one can do from this pose within five seconds; first the cause, then what it does to a thing or a person that is in the painting. One movement of the whole body, with weight, clear from far. Left and right are the person's own. With "acts" 0 a whole sentence of that thing, as in "the iron door bends outward and its hinges tear open".
 Speak only of what is in the painting. Say what is there, not what is not. One person is he, she or it. No seconds, no camera, and no names in "looks", "at" and "deed".
 Answer: {"rows": [{"n": 1, "light": "...", "people": [{"who": "...", "looks": "...", "at": "...", "near": true}], "crowd": "", "missing": [], "acts": 1, "deed": "..."}]}, one entry for every number."""
 
@@ -89,7 +89,7 @@ def parse(got, rows, people):
     names = [x["name"] for x in people]; out = {}
     for r in (got.get("rows") if isinstance(got, dict) and isinstance(got.get("rows"), list) else []):
         try:
-            n = int(r["n"]); row = rows[n - 1] if n > 0 else None; seen = []; acts = int(r.get("acts") or 1) - 1; actor = None
+            n = int(r["n"]); row = rows[n - 1] if n > 0 else None; seen = []; acts = int(1 if r.get("acts") is None else r["acts"]) - 1; actor = None
             for k, x in enumerate(r.get("people") or []):
                 looks = re.sub(r"^(?:an?|the) ", "", _say(x.get("looks"), 170, names), flags=re.I)
                 if len(looks.split()) < 2: raise ValueError("somebody without a look")
@@ -100,9 +100,9 @@ def parse(got, rows, people):
                 if x["who"] in names: deed = re.sub(rf"(?:\bthe )?(?<![-\w]){re.escape(x['who'])}(?![-\w])", lambda _m, h=_head(x["looks"]): "the " + h, deed)
             deed = _say(deed, 240, names)
             if actor is not None: deed = re.sub(rf"^(?:the {re.escape(_head(seen[actor]['looks']))}|he|she|it) ", "", deed, flags=re.I)      # who does it is said by the order itself
-            if row and seen and (actor is None or len(deed.split()) < 3): raise ValueError("nobody acts")
+            if row and seen and (actor is None and acts >= 0 or len(deed.split()) < 3): raise ValueError("nobody acts")
         except (TypeError, ValueError, KeyError, IndexError, AttributeError): continue
-        if row: out[row["key"]] = {"light": _say(r.get("light"), 110, names), "people": seen, "crowd": _say(r.get("crowd"), 90, names), "missing": [str(m) for m in r.get("missing") or [] if isinstance(m, str)], "acts": actor or 0, "deed": deed[:1].lower() + deed[1:]}
+        if row: out[row["key"]] = {"light": _say(r.get("light"), 110, names), "people": seen, "crowd": _say(r.get("crowd"), 90, names), "missing": [str(m) for m in r.get("missing") or [] if isinstance(m, str)], "acts": actor, "deed": deed[:1].lower() + deed[1:]}
     return out
 
 
@@ -132,21 +132,34 @@ def _body(looks):
     t = FP.BEAST.sub("", looks); h = _head(t); return FP.TRADE.sub("woman" if re.search(r"\b(?:she|her|woman)\b", t, re.I) else "man", h) + t[len(h):]
 
 
-def words(seen, shot, why=""):
+LEAST = "leans slowly into it, breathes and turns the eyes to it"      # the least that still lives: what a scene is told after its deed and its first movement were refused
+def least(shot):
+    """The same for a scene whose painting nobody has looked at (flowplan.other_way's telling of it)."""
+    f = shot["flow"]; who, goes = f.get("who") or [], f.get("goes") or []
+    if not who or not goes: return shot
+    return dict(shot, flow=dict(f, goes=[dict(goes[0], does=re.sub(r"^[^.!?]*[.!?]", lambda _m: f"{who[0]['name']} {LEAST}.", str(goes[0].get("does") or "."), count=1))]))
+
+
+def sign():
+    """The mark of how the orders are written now: this file and its switch. Another mark opens again what was refused, and lifts the brake (paintalive)."""
+    with open(__file__, "rb") as f: return hashlib.sha256(f.read().replace(b"\r\n", b"\n") + str(on()).encode()).hexdigest()[:10]
+
+
+def words(seen, shot, why="", little=False):
     """The order for the machine, from what was seen: the painting first, each one with looks and place, who stands still, then the one deed. why = what a first try was refused for: the deed is then its
-    first movement alone, and of what failed only what is seen is said."""
+    first movement alone, and of what failed only what is seen is said; little = that was refused too: the one who acts only leans into it."""
     from whatifs import paintalive as PA
-    all_ = [dict(x, looks=_body(x["looks"])) for x in seen["people"]]; one = all_[seen["acts"]] if all_ else None; rest = [x for x in all_ if x is not one]
+    all_ = [dict(x, looks=_body(x["looks"])) for x in seen["people"]]; one = all_[seen["acts"]] if all_ and seen["acts"] is not None else None; rest = [x for x in all_ if x is not one]
     near = sorted((x for x in rest if x["near"]), key=lambda x: x["who"] in ("told", "stranger", "")); far = [x for x in rest if not x["near"]]
     a = lambda t: ("an " if t[:1] in "aeiou" else "a ") + t; at = lambda x: ("," if "," in x["looks"] else "") + f" is {x['at'] or 'there'}"
     label = lambda x: "the " + (_head(x["looks"]) if sum(_head(y["looks"]) == _head(x["looks"]) for y in all_) == 1 else x["looks"]); up = lambda t: t[:1].upper() + t[1:]
     deed = seen["deed"]
-    if why: deed = re.split(r",| and (?=\w+s\b)", deed)[0]
+    if why: deed = LEAST if little and one else re.split(r",| and (?=\w+s\b)", deed)[0]
     air = "" if PA.WET.search(" ".join([seen["light"], deed, *(x["looks"] + " " + x["at"] for x in all_)])) else ", in clear air"
     out = [f"A hand-drawn comic painting with bold ink outlines and flat colours is alive as full feature animation: {seen['light'] or 'one place'}{air}."]
     if one: out.append(f"{up(a(one['looks']))}{at(one)}.")
-    out += [f"{up(a(x['looks']))}{at(x)}, and stands still there, breathing." for x in near[:NEAR_MOST - 1]]
-    back = [f"{a(x['looks'])}{' ' + x['at'] if x['at'] else ''}" for x in near[NEAR_MOST - 1:]] + [f"{a(x['looks'])}, small and far off{', ' + x['at'] if x['at'] else ''}" for x in far] + ([f"{seen['crowd']}, small and far behind"] if seen["crowd"] else [])
+    out += [f"{up(a(x['looks']))}{at(x)}, and stands still there, breathing." for x in near[:NEAR_MOST - bool(one)]]
+    back = [f"{a(x['looks'])}{' ' + x['at'] if x['at'] else ''}" for x in near[NEAR_MOST - bool(one):]] + [f"{a(x['looks'])}, small and far off{', ' + x['at'] if x['at'] else ''}" for x in far] + ([f"{seen['crowd']}, small and far behind"] if seen["crowd"] else [])
     if back: out.append(up("; ".join(back)) + ": all of them stand still.")
     out.append(f"{up(label(one))} {deed}." if one else up(deed) + ".")
     look = shot["flow"].get("power_look") if shot["flow"].get("power") == "great" else None
@@ -221,10 +234,9 @@ def first(p, jobs, keep, own, painted, wd, fits, owed, ask, kind, up=False, inst
             for j in jobs if j.get("flow") and j["key"] not in own for i, _j, x in [keep[j["key"]][3]]]
     stop = fits if up else lambda inr: CF._fits(p, inr, "pictures")      # the film's own stop, before any scene is bought: without this look a bought scene may start from the wrong painting too
     if not rows or not stop: return jobs, {}      # a Short whose film's stop nobody can ask about is not looked at
-    later = owed + PA.looks_inr(-(-len(jobs) // PA.LOT), True)      # the machine's rupees and the look at the clips come after this one
     folk = (painted.get("flow") or {}).get("people") if isinstance(painted.get("flow"), dict) else None
     people = list({x["name"]: x for x in [*(folk or []), *(x for r in rows for x in r["shot"]["flow"].get("who") or [])]}.values())
-    seen = look(p, rows, people, wd, lambda inr: stop(later + inr), ask, TK.MOVES[kind][1] if kind in TK.MOVES else "with full weight", up)
+    seen = look(p, rows, people, wd, lambda inr: stop(owed + inr), ask, TK.MOVES[kind][1] if kind in TK.MOVES else "with full weight", up)
     bad = {} if instead else judged(p, rows, seen); by = {r["key"]: r["shot"] for r in rows}
     for j in jobs:
         if j["key"] in seen and not PKG.ad_risk(t := words(seen[j["key"]], by[j["key"]])): j["seen"], j["words"] = seen[j["key"]], t
