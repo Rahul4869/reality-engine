@@ -1,4 +1,4 @@
-THE THIRD UPDATE (goes live tonight; link to the owner 15:00 UTC). Base: branch desk/evening-31dec, commit 44f9b550 (your K39g plus nine test lines and the mend of the first film's walk).
+THE THIRD UPDATE (goes live tonight; link to the owner 15:00 UTC). Base: branch desk/evening-31dec, commit be731a19 (44f9b550 plus one renamed variable in paintfilm._seen_again).
 Each part is a branch of this repository with one commit; take git diff <its base> <the branch>:
 1. desk/k34d-31dec   base 7f67f5f8   nature and mind made to hold; a thin idea answer throws nothing away
 2. desk/k41c-31dec   base f634f1d2   the teller reads one of our best told stories
