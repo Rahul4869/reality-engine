@@ -1,10 +1,10 @@
 """A FILM IS NEVER LOST AFTER ITS MONEY IS SPENT (1 Jan 2027): every wait of a paid film has an end that somebody sees. See docs/CURRENT/SYSTEM.md."""
 import pytest
 
-from tests.test_alive_asks_1jan import drive, visits
+from tests.test_alive_asks_1jan import Moved, drive, moving, visits      # noqa: F401 - moving is a fixture
 from tests.test_k30_still import quiet      # noqa: F401 - a fixture
 from tests.test_lookfirst_31dec import NORA, Desk, flowing, row, shot      # noqa: F401 - flowing is a fixture
-from whatifs import paintalive as PA
+from whatifs import freemotion as FM, paintalive as PA
 
 
 # ------------------------------------------------------------------ a painting that is not its scene's
@@ -26,3 +26,12 @@ def test_the_note_of_a_nearer_ask_keeps_the_paintings_called_wrong(flowing, monk
 def test_one_wrong_upright_painting_does_not_cost_a_short_its_movement(flowing):      # noqa: F811
     p, s, wd = flowing([shot(k) for k in range(1, 7)]); desk = Desk(wd, lambda rows: [row(r["n"], (NORA,), missing=["Tim"]) if r["n"] == 3 else row(r["n"]) for r in rows])
     known = PA.order(p, s, wd, desk.take, desk.ask, room=9.0, up=True, film=("LONGT", 0, lambda inr: True)); assert len(desk.jobs) == 6 == len(known["views"]) and "wrong" not in known
+
+
+# ------------------------------------------------------------------ the film's own machine purse is empty
+@pytest.mark.parametrize("refused, still", [((2, 4, 6, 8), True), ((5,), False)])
+def test_a_film_whose_own_machine_purse_is_empty_ends_at_that_visit(moving, quiet, monkeypatch, refused, still):      # noqa: F811
+    p, s, wd = moving([shot(k) for k in range(1, 11)]); desk = Moved(wd, s["painted"], lambda n, go: n in refused)
+    monkeypatch.setattr(FM, "credit_left", lambda: 20.0); monkeypatch.setattr(FM, "spent_usd", lambda ep, rows=None: 5.45 if desk.lots else 0.0)      # its first go took all of PAINT_ALIVE_USD; the month has plenty left
+    at, said = visits(monkeypatch, p, s, wd, desk.take, desk.ask, 6); assert at == [0, 2] and len(said) == 1      # no day and no month fills it: until 1 Jan 2027 it asked for a week, was laid aside and came back to the same
+    assert bool(p.get("still")) is still and p["alive_asks"] == 3 and len(quiet) == still and (not still or "its own machine money is used up" in quiet[0][1])

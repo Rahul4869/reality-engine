@@ -1416,6 +1416,14 @@ def _rest_h(known, shut, silent=0):
     except Exception: return SHUT_REST_H
 
 
+def _spent_out(p, known):
+    """Is the film's OWN machine money used up (PAINT_ALIVE_USD, counted over every month), so that no day and no new month brings another clip?"""
+    from whatifs import cloud_motion as CM, freemotion as FM
+    if known.get("why") != NO_MONEY[0]: return False
+    try: return film_usd() - FM.spent_usd(p["id"]) < scene_usd() + CM.takes_s([], False) * CM.RATE * 1.15
+    except Exception: return False      # what it has used could not be read: it asks again
+
+
 def _hold(p, why):
     """The film cannot go on until somebody mends its orders or its paintings: it waits with that reason, asks nothing and is not locked. After HELD_MOST_H it is laid aside, everything kept (comicfilm._waited_out)."""
     from whatifs.core import iso, now_utc
@@ -1441,15 +1449,16 @@ def _enough(p, painted, known, lines=(), more=None):
     def again():
         h = _rest_h(known, shut, p["alive_silent"])
         wait(f"{1 - s:.0%} of its views do not move yet ({why}): the rest is asked for again " + (f"in {h:.0f} hours, when the machine may be open again" if h > ASK_REST_H else "at the next visit") + (f", ask {asks} of {DAYS_MOST}" if real else f"; no clip came to be judged, {asks} asks were made"), h)
+    if out_ := _spent_out(p, known): asks = p["alive_asks"] = max(asks, DAYS_MOST); why = known["why"] = "its own machine money is used up"      # this visit is its last: told by its neighbours where they can, else private with its card
     late = more and not p.get("other_asked") and SH.time_left_min() is not None and SH.time_left_min() < MINUTES      # its last ask needs an hour of its own
-    if (asks if s < MOVING_LEAST else p["alive_days"]) <= DAYS_MOST and (late or _left(painted, known)): p.pop("alive_held", None); again()      # a film that moves enough waits for no more real asks: a shut machine holds it only so many visits
+    if not out_ and (asks if s < MOVING_LEAST else p["alive_days"]) <= DAYS_MOST and (late or _left(painted, known)): p.pop("alive_held", None); again()      # a film that moves enough waits for no more real asks: a shut machine holds it only so many visits
     if more and not shut and (not p.get("other_asked") or asks < DAYS_MOST):
         p["other_asked"] = True; CF._keep(p); got = more(known) or {}
         if got.pop("judged", 0) and not real: real = True; asks = p["alive_asks"] = asks + 1; p["alive_silent"] = 0
         known.update(got); s = share(painted["plans"], known)
     known["cut"] = True; left = untold(painted, known)
     if s >= MOVING_LEAST and not left: p.pop("alive_held", None); CF._keep(p); log(f"comic film {p['id']}: {s:.0%} of its views have a clip; the rest is told by the moving view beside it", "INFO", p["id"]); return
-    if known.get("wrong") and not p.get("wrong_moved"):      # nobody paints them anew once the movement has begun, and no neighbour tells them: they are moved after all, by what is really seen in them. Before any hold and before the lock
+    if known.get("wrong") and not p.get("wrong_moved") and not out_:      # nobody paints them anew once the movement has begun, and no neighbour tells them: they are moved after all, by what is really seen in them. Before any hold and before the lock
         p["wrong_moved"] = True; known.pop("cut"); n = len(known.pop("wrong")); p.pop("alive_held", None); log(f"comic film {p['id']}: {n} paintings with other people than their scenes are moved as what is seen in them: no neighbour can tell them", "WARN", p["id"]); again()
     if asks < DAYS_MOST:      # not enough was asked to lock it
         known.pop("cut")
