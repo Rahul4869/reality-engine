@@ -495,6 +495,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/cloud_motion.py | FREE MOTION, the machine's side: an open model turns a Short's pictures into clips on one rented machine that counts its own money. It stands alone. |
 | whatifs/cloud_paint.py | PAINTED SEGMENTS ON MODAL'S ORDINARY PROCESSORS, the machine's side: a segment's plan and pictures go over, its film comes back; it counts its own money and stands alone beside cloud_stage.py. |
 | whatifs/cloud_pictures.py | FREE MOTION, the pictures' side: open models draw a felt Short's scenes and put the same man into them, each order on one rented machine that counts its own money. It stands alone beside cloud_motion.py. |
+| whatifs/cloud_smooth.py | SMOOTH CLIPS, on the machine: a small open net makes the pictures between a clip's 24 a second, so that a film of 60 shows 60 of them. |
 | whatifs/cloud_stage.py | THE STAGE ON MODAL'S ORDINARY PROCESSORS, the machine's side: a scene's paper goes over, its film comes back; it counts its own money and stands alone beside cloud_motion.py. |
 | whatifs/coldstart.py | Cold start: the newest Shorts all under the line at 48 hours - topics, title form and opening change by themselves; he is told once a week. |
 | whatifs/comebacks.py | Faults that come back: a fault seen on several days, counted once a month for the monthly look. |
