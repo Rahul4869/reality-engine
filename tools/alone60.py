@@ -76,7 +76,8 @@ TROUBLES = [T("maker500", "a maker (fal: pictures, clips, voice, music) answers 
             T("twice", "the ledger row is written twice", 1, 1, make=False, set={"ledger_twice": 1}),
             T("killed", "a job is killed in the middle (its first voice has just come)", 1, 0, set={"arm": ("voice", "kill", 0)}),
             T("noticks", "GitHub skips the schedule for a day", 1, 1, do=no_ticks),
-            T("private", "the repository is private with 2,000 free minutes a month", 0, 0, private=True, play_days=12)]
+            T("private", "the repository is private with 2,000 free minutes a month", 0, 0, private=True, play_days=12),
+            T("privatefull", "the repository is private and checks have used 1,500 of January's 2,000 free minutes", 0, 0, private=True, used_min=1500, play_days=10)]
 BY_KEY = {t["key"]: t for t in TROUBLES}
 
 
@@ -201,13 +202,16 @@ def main(argv):
     t0 = L.REAL["time"](); L.load(L.ROOT, wd); M7.writer(); flowing(); M7.quick(); quicker()
     life = L.Life("N" + play, L.ROOT, days, "after", "", False, keep, "1"); life.code = "job89"
     tr = BY_KEY.get(play) or {}
-    if tr.get("private"): life.world.private_from = L.START; life.world.gh_budget = 0.0
+    if tr.get("private"):
+        life.world.private_from = L.START; life.world.gh_budget = 0.0
+        if tr.get("used_min"): m = life.world.month(L.START); m["min"] += tr["used_min"]; m["usd"] = round(tr["used_min"] * 0.006, 4)      # what the pull requests' checks had used of the month (one check run: 681 minutes on 30 Dec 2026)
     L.begin(life); M7.listed(life); watch_ticks(life); wire(life)
     life.run(); print(f"{play}: {L.REAL['time']() - t0:.0f} s real; {keep}", flush=True); life.save()
     from tools import livesim_sheet as O
     with open(os.path.join(keep, "sheet.md"), "w", encoding="ascii", errors="replace", newline="\n") as f: f.write(O.sheet(keep))
     out = came_out(life); out["real_s"] = round(L.REAL["time"]() - t0)
-    with open(os.path.join(keep, "alone.json"), "w", encoding="ascii", newline="\n") as f: json.dump(out, f, indent=1, default=str, ensure_ascii=True)
+    plain = lambda x: {str(k): plain(v) for k, v in x.items()} if isinstance(x, dict) else [plain(v) for v in x] if isinstance(x, (list, tuple, set)) else x
+    with open(os.path.join(keep, "alone.json"), "w", encoding="ascii", newline="\n") as f: json.dump(plain(out), f, indent=1, default=str, ensure_ascii=True)
     L.show(life); M7.report(life)
     return 0
 
