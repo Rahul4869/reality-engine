@@ -3,7 +3,7 @@
 # is kept in his Drive at once (rows of kind "setmade" on tab Stories), so the next job on an empty disk goes on from there. Every picture is drawn wide, also one whose moment a Short shows: a Short's picture is upright and
 # never goes into this film, and a Short is never cut out of a wide one (that needs a picture of 3414 x 1920, and no maker of the road draws one). Nothing is bought before the whole rest of the film fits the money.
 from __future__ import annotations
-import datetime as dt, hashlib, json, math, os, re, subprocess, zipfile
+import datetime as dt, hashlib, json, math, os, re, subprocess, tempfile, zipfile
 
 from whatifs.core import GoogleSignInDead, S, WORK, _swallowed, iso, log, now_utc, our_fault, parse_iso, quiet, scrub, set_setting, store
 from whatifs import setjudge as SJ, setplan as SPL, storypics as PICS, storyrun as STR, storyshort as ST, storysound as SS, storytake as TAKE
@@ -140,13 +140,55 @@ def _store(p, what, wd, names, note=None):
     z = os.path.join(wd, f"{p['id']}_{what}.zip")
     with zipfile.ZipFile(z, "w", zipfile.ZIP_DEFLATED) as f:
         for n in names: f.write(os.path.join(wd, n), n)
-    SPL._row(MADE, f"{p['id']}|{what}", short_id=str(PUB.drive_upload(z, os.path.basename(z))[0]), json=SPL._js(note or {})); os.remove(z)
+    try: fid = str(PUB.drive_upload(z, os.path.basename(z))[0])
+    except Exception:
+        if p.get("out") == what: p.pop("out"); p["unkept"] = True      # JOB K22: this job lives and knows it was not kept: it is bought again, never drawn flat (a killed job's mark stays)
+        raise
+    p.pop("unkept", None); SPL._row(MADE, f"{p['id']}|{what}", short_id=fid, json=SPL._js(note or {})); os.remove(z)
 
 THROWN = re.compile(r"scene\d+|silent|voice\d+|pic\d+|eyefirst")      # steps of a film that is public: its scenes without sound, its voice in pieces; the film, its words, voice, record and covers (clickrules swaps one later) stay for ever
 def clean(fid):
     """A film is out: the big steps on its way leave the Drive (a year of them fills it); how many went."""
     from whatifs import publish as PUB
     return sum(bool(r.get("short_id") and PUB.drive_delete(r["short_id"])) for what, r in _rows({"id": fid}).items() if THROWN.fullmatch(what))
+
+OLD_D, SWEPT_MOST = 60, 30      # so many days after a film is public its raw pictures leave the Drive, about so many files a job
+def sweep_old(now=None):
+    """The raw pictures of films POSTED and public for more than OLD_D days leave his Drive (scenes being drawn, the drawn road's pictures, painted sheets); how many files went. What a later job reads stays: the film, words, voice, record, covers, cut fields, the people's sheets and the moving clips."""
+    from whatifs import publish as PUB, shown as SHOWN
+    now = now or now_utc(); rows = [r for r in store().rows("Specials") if r.get("status") == "POSTED" and str(r.get("yt_id") or "").strip()]
+    hours = SHOWN.public_hours(rows, now); public = {str(r.get("id")) for r in rows if (t := hours.get(str(r.get("id")))) and t < now - dt.timedelta(days=OLD_D)}; gone = 0
+    for r in ST.rows(MADE):
+        if gone >= SWEPT_MOST: break
+        fid, _, what = str(r.get("id") or "").partition("|")
+        if fid not in public or not r.get("short_id") or not what.startswith(("paint-", "pscene", "pic-")): continue
+        try:
+            if what.startswith("paint-"): gone += _sheet_apart(fid, what[len("paint-"):], r["short_id"])
+            if PUB.drive_delete(r["short_id"]): SPL._row(MADE, r["id"], short_id=""); gone += 1
+        except Exception as x: log(f"old picture files of {fid} were not cleaned up this time: {type(x).__name__}: {scrub(x)[:100]}", "WARN", fid)
+    return gone
+
+def _sheet_apart(fid, sid, archive):
+    """Before a painted sheet's archive goes: every cut field in it is kept under its own name (a Short reads it so), and so is the people's sheet; any other raw sheet under its own name goes too. How many went."""
+    from whatifs import flowplan as FP, paintbuy as PB, publish as PUB, storymask as MASK
+    cast = sid.startswith(FP.CAST); raw = [] if cast else [PB.sheet_name(fid, sid), PB.sheet_name(fid, f"{sid}_first")]; n = 0
+    with tempfile.TemporaryDirectory() as d:
+        z = os.path.join(d, "sheet.zip")
+        try: PUB.drive_download(archive, z)
+        except PUB.DriveGone: z = ""      # nothing is left in it to lose
+        if z:
+            with zipfile.ZipFile(z) as f:
+                for m in f.namelist():      # K30 M3: the order written beside a sheet names its copies in the store
+                    if not cast and m.endswith(".order"): key = f.read(m).decode("ascii", "ignore").strip(); raw += [PB.kept_name(fid, sid, key), PB.kept_name(fid, f"{sid}_first", key)]
+                for m in f.namelist():
+                    name = os.path.basename(m)
+                    if name not in raw and not name.endswith(".order") and not MASK._in_store(name): PUB.drive_upload(f.extract(m, d), name)
+    for name in raw:
+        for x in MASK._in_store(name):
+            if not PUB.drive_delete(x): raise RuntimeError("Drive did not delete a raw sheet")
+            n += 1
+    return n
+
 
 def _rescued(p, ep, wd, what, had):
     """The job stops in the middle of a batch: the whole pictures or clips it had got are paid, so they are kept before the error goes on its way (25 Dec 2026). had = {shot: its file}."""
@@ -165,7 +207,7 @@ def _back(p, wd, only=""):
     from whatifs import publish as PUB
     out = {}
     for what, r in sorted(_rows(p).items(), key=lambda x: x[0] != "rec"):      # the small record first: it holds a second copy of the paper and of comic.json, older than the ones a mend kept since (26 Dec 2026)
-        if only and what != only: continue
+        if only and what != only or not r.get("short_id"): continue      # swept (sweep_old)
         z = os.path.join(wd, "back.zip"); PUB.drive_download(r["short_id"], z)
         with zipfile.ZipFile(z) as f: f.extractall(wd)
         os.remove(z); out[what] = json.loads(r.get("json") or "{}")
@@ -737,5 +779,11 @@ def start(now=None):
         NT.send("uploads_private", DOOR.YOUTUBE_LINE.format(said=said), tier="now", urgent=True, default="no new film is started; the pipeline asks YouTube again at every check", dedupe_key=DOOR.YOUTUBE_KEY)
     if MG.paused() or (last and (now - last).total_seconds() < GAP_H * 3600): return False
     work = (S("SET_ON", bool) or S("COMIC_ON", bool) or S("SCENE_ON", bool) or str(S("LONG_ALONE") or "").strip()) and due(now)
+    from whatifs import comicfilm as CF, machine_time as MT
+    if work in ("film", "write") or work == "comic" and CF.due(now) == "film":      # JOB K22: only the making of a long film is held, never the sending of a finished one
+        if BLD.his_key_expired(): work = ""      # its job could not start the drawing machines: everything paid for it would be lost (the key's own card tells him)
+        elif MT._private():      # a long film's job never takes the minutes the releases and the clock need
+            ok, why = MT.room("produce")
+            if not ok: MT.held("produce", why); work = ""
     if not (work or BC.due(now)) or not BLD.dispatch("special.yml", {"kind": "set"}): return False
     set_setting("SET_LAST_DISPATCH", iso(now)); return True

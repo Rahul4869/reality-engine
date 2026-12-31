@@ -27,7 +27,7 @@ def nature(p, paper=None):
     """Decided ONCE per painted film and kept with it (p["swagger"]): the idea's own "power", else the paper's (the spine says it for an idea that did not), else its form. No model is asked."""
     from whatifs import comicwrite as CW
     from whatifs import tellkind as TK
-    if "swagger" not in p and TK.of(paper) not in ("", "POWER"): p["swagger"] = TK.of(paper)      # the story's own kind says how its narrator sounds
+    if "swagger" not in p and TK.of(paper): p["swagger"] = True if TK.of(paper) == "POWER" else TK.of(paper)      # the story's own kind says how its narrator sounds
     if "swagger" not in p:
         said = next((v for v in (CW._bool_value(p.get("power_film")), CW.is_power(paper)) if v is not None), None)
         p["swagger"] = str((p.get("plan") or {}).get("form") or "") == "power" if said is None else said

@@ -412,8 +412,10 @@ def _ultra_left(now):
     from whatifs.org import finance as FIN
     have = FIN.google_credit_inr(now); used = FIN.google_cover(now)
     if have <= used: return 0.0
-    short, long_ = G.google_parts(); made = SH.made_this_month(now)
-    return have - used - G._shorts_owed(now, made) * max(short, used / made if made else 0.0) - G.long_kept(now) * long_
+    short, long_ = G.google_parts(); made = SH.made_this_month(now); kept = G.long_kept(now)
+    from whatifs import paintalive as PA      # the scenes the machine's month does not carry are bought from Google
+    bought = PA.bought_inr(kept * (PA.FILM_USD + PA.SHORT_USD) - PA.month_usd_left()[1]) if G.long_first() and PA.by_machine() else 0.0
+    return have - used - G._shorts_owed(now, made) * max(short, used / made if made else 0.0) - kept * long_ - bought
 
 def _to_draw(now):
     """The first story that lies ready, was never begun and has no paid pictures - not the very next one: its own film may be in the making this hour."""

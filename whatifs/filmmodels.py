@@ -127,4 +127,4 @@ def voice_ended(mid, status):
     """JOB 66 part 4: fal's list no longer has the pinned voice model as active. ONE card that names the model; the voice is never changed by it."""
     from whatifs import notify as NT
     return NT.send("model_dead", f"The voice model of your films ({mid}) is {status} on fal's list. No other voice speaks in its place by itself, so the films wait for it; "
-                   "a new voice model is chosen only by ear. Nothing is paid meanwhile.", default="the films wait for their voice", dedupe_key=f"voice_model|{mid}")
+                   "a new voice model is chosen only by ear: give this card to a coding assistant.", default="the films wait for their voice", dedupe_key=f"voice_model|{mid}")

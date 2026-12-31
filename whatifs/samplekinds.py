@@ -12,7 +12,7 @@ KINDS = {
     "pic_google":          {"bound": 0.06,  "provider": "google", "model": "gemini-nano-banana-3",                "max_refs": 6, "start": False, "voice": False, "ext": "png"},
     "pic_google_wide":     {"bound": 0.06,  "provider": "google", "model": "gemini-nano-banana-3",                "max_refs": 6, "start": False, "voice": False, "ext": "png"},      # a wide picture of a set's long film (23 Dec 2026)
     "pic_google_wide2k":   {"bound": 0.09,  "provider": "google", "model": "gemini-nano-banana-3",                "max_refs": 6, "start": False, "voice": False, "ext": "png"},      # the wide picture at 2K (28 Dec 2026): Google's page, $0.0504 a 2K picture against $0.0336 a 1K one, so the 1K kind's bound scaled by the same 3:2 stands at $0.09
-    "pic_gpt_wide":        {"bound": 0.06,  "provider": "fal",    "model": "openai/gpt-image-2.6/flare/edit",     "max_refs": 3, "start": False, "voice": False, "ext": "png"},      # the finer painter (30 Dec 2026): fal's page, 1920x1072 medium $0.0314, words $5 and $10 and references $8 a million
+    "pic_gpt_wide":        {"bound": 0.10,  "provider": "fal",    "model": "openai/gpt-image-2.6/flare/edit",     "max_refs": 3, "start": False, "voice": False, "ext": "png"},      # the finer painter (30 Dec 2026): fal's page, 1920x1072 medium $0.0314, words $5 and $10 and references $8 a million
     "pic_plain":           {"bound": 0.003, "provider": "fal",    "model": "fal-ai/flux/schnell",                 "max_refs": 0, "start": False, "voice": False, "ext": "png"},
     "clip_heygen_768_5s":  {"bound": 0.175, "provider": "fal",    "model": "heygen/heygen-video/image-to-video",  "max_refs": 0, "start": True,  "voice": False, "ext": "mp4"},
     "clip_h3max_768_3s":   {"bound": 0.35,  "provider": "fal",    "model": "minimax/h3-max/reference-to-video",   "max_refs": 2, "start": True,  "voice": False, "ext": "mp4"},
@@ -102,7 +102,7 @@ BODY = {
     "voice_el_v4": lambda t, s, r, v, n, m: {"text": t, "voice": v, "stability": 0.5, "seed": n, "output_format": "pcm_24000", "timestamps": True},      # eleven.py:483
     "voice_el_turbo": lambda t, s, r, v, n, m: {"text": t, "voice": v, "stability": 0.5, "seed": n, "output_format": "pcm_24000", "timestamps": True},
     "music_1min": lambda t, s, r, v, n, m: {"prompt": t, "music_length_ms": 60000, "force_instrumental": True, "output_format": "pcm_48000"},      # eleven.py:649
-    "pic_gpt_wide": lambda t, s, r, v, n, m: {"prompt": t, "image_urls": [_uri(x) for x in r], "image_size": {"width": 1920, "height": 1072}, "quality": "medium", "reasoning_effort": "low",
+    "pic_gpt_wide": lambda t, s, r, v, n, m: {"prompt": t, "image_urls": [_uri(x) for x in r], "image_size": {"width": 1920, "height": 1072}, "quality": "medium", "reasoning_effort": "high",      # part N: with "low" a man ordered to hang from a hook stood beside it
                                         "num_images": 1, "output_format": "png", "background": "opaque", "enable_safety_checker": True},      # fal's schema (read 30 Dec 2026)
     # NOT SHOWN on Google's page (read to 200k of 357k characters): "9:16" for Nano Banana 3 - a refusal (4xx) is "failed", 0 (R2)
     "pic_google": lambda t, s, r, v, n, m: _gem_body(m, [_img(x) for x in r] + [{"type": "text", "text": t}],
@@ -267,7 +267,52 @@ def _link(j, typ):
     return uri
 
 
-def _fetch_google(url, http):
+# A PAID ANSWER IN A NEW FORMAT IS READ, NOT BOUGHT AGAIN (RULINGS K22-13): only where the documented place is empty
+ECHO = ("input", "inputs", "input_config", "inputconfig", "request", "requests", "arguments", "args", "prompt", "thought", "thoughts", "summary",
+        "image_url", "image_urls", "reference_image_urls", "thumbnail", "preview", "status_url", "response_url", "cancel_url")
+
+
+def dicts(x, deep=0):
+    """Every dict in a reply, but not what echoes our request and not the maker's thoughts."""
+    if deep > 12: return
+    if isinstance(x, list):
+        for v in x: yield from dicts(v, deep + 1)
+    elif isinstance(x, dict) and x.get("type") not in ("user_input", "thought") and x.get("role") != "user" and x.get("thought") is not True:
+        yield x
+        for k, v in x.items():
+            if str(k).lower() not in ECHO: yield from dicts(v, deep + 1)
+
+
+def _is(ext, raw, hint=""):
+    """Is this a file of the kind asked for? Sound without a header only where the reply or the address says it is raw sound."""
+    if ext == "png": return raw[:8] == b"\x89PNG\r\n\x1a\n" or raw[:3] == b"\xff\xd8\xff" or (raw[:4] == b"RIFF" and raw[8:12] == b"WEBP")
+    if ext == "mp4": return raw[4:8] == b"ftyp"
+    return (raw[:4] == b"RIFF" and raw[8:12] == b"WAVE") or hint.lower().startswith(("audio/l16", "audio/pcm")) or hint.lower().split("?")[0].endswith(".pcm")
+
+
+def found(j, ext, sent=(), get=None):
+    """The file of kind `ext` anywhere in a reply: inline base64, a data: address, or an https address that get() fetches under the normal
+    path's own checks. Never one of the pictures we sent (`sent`), never a job address of fal, at most six addresses. None = there is none."""
+    tried = 0
+    for d in dicts(j):
+        hint = str(d.get("content_type") or d.get("mime_type") or d.get("mimeType") or "")
+        for k, v in d.items():
+            if str(k).lower() in ECHO: continue
+            for s in v if isinstance(v, list) else [v]:
+                if not isinstance(s, str): continue
+                raw, about = None, hint
+                try:
+                    if s.startswith("data:"):
+                        head, _, body = s.partition(","); about = head[5:].split(";")[0]; raw = base64.b64decode(body, validate=True)
+                    elif s.startswith("https://") and get and not s.startswith(FAL) and tried < 6:
+                        tried += 1; about = hint or s; raw = get(s)
+                    elif k in ("data", "b64_json", "base64", "bytesBase64Encoded") and len(s) > 20: raw = base64.b64decode(s, validate=True)
+                except Exception: raw = None
+                if raw and raw not in sent and _is(ext, raw, about): return raw
+    return None
+
+
+def _fetch_google(url, http, ext="mp4"):
     """Omni's clip given as a link: fetched ONCE, only over https from Google's own API host (no other host, port or user part), with the key
     in x-goog-api-key, no redirect followed, at most LINK_MOST bytes read. None = not fetched (the call stays unsettled at the bound)."""
     u = urlsplit(url) if isinstance(url, str) else None
@@ -279,7 +324,7 @@ def _fetch_google(url, http):
         for c in r.iter_content(1 << 20):
             got += c
             if len(got) > LINK_MOST: return None
-        return bytes(got) if got[4:8] == b"ftyp" else None      # an mp4 - never a file's description or an error page
+        return bytes(got) if _is(ext, bytes(got[:16])) else None      # the file asked for - never a file's description or an error page
     finally:
         if callable(getattr(r, "close", None)): r.close()
 
@@ -342,16 +387,21 @@ def call(kind, text, start=None, refs=(), voice=None, http=None, seed=None, stab
     try:
         state, j, why = _fal(k["model"], body, http or requests) if k["provider"] == "fal" else _gem(body, http or requests)
         if state != "paid": return _out(kind, state, why, model=mid)
+        sent = [p[0] for p in ([start] if start is not None else []) + list(refs)]
         if k["provider"] == "fal":
-            node = (j.get("images") or [{}])[0] if k["ext"] == "png" else j.get("video" if k["ext"] == "mp4" else "audio")
-            raw = _fetch((node or {}).get("url") if isinstance(node, dict) else None, http or requests)
+            images = j.get("images")
+            node = (images[0] if isinstance(images, list) and images else None) if k["ext"] == "png" else j.get("video" if k["ext"] == "mp4" else "audio")
+            url = node.get("url") if isinstance(node, dict) else None
+            raw = _fetch(url, http or requests) if url else found(j, k["ext"], sent, lambda u: _fetch(u, http or requests))
         else:
             raw = _part(j, {"png": "image", "mp4": "video", "wav": "audio"}[k["ext"]])
-            if not raw and kind in OMNI: raw = _fetch_google(_link(j, "video"), http or requests)
+            link = _link(j, "video") if not raw and kind in OMNI else None
+            if link: raw = _fetch_google(link, http or requests)      # the documented link is asked once, as before
+            elif not raw: raw = found(j, k["ext"], sent, (lambda u: _fetch_google(u, http or requests)) if kind in OMNI else None)
         if not raw and k["provider"] == "google" and (no := _declines(_says(j))): _SAID.why = no; return _out(kind, "unsettled", "declined: " + no, model=mid)      # it may be billed, but it is no lost answer
         if not raw: return _out(kind, "unsettled", "the answer holds no file that could be fetched", model=mid)
         data = _png(raw) if k["ext"] == "png" else _wav(raw, 48000 if kind == "music_1min" else 24000) if k["ext"] == "wav" else raw
-        extra = {"timestamps": j.get("timestamps")} if kind in RATE else None
+        extra = {"timestamps": j.get("timestamps") or next((d["timestamps"] for d in dicts(j) if d.get("timestamps")), None)} if kind in RATE else None
         return _out(kind, "paid", "", None if mid in NEXT.values() else _usd(kind, text, j), data, extra, model=mid)
     except Exception as e:
         return _out(kind, "unsettled", "an error after the request (%s)" % type(e).__name__, model=mid)

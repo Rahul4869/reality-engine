@@ -451,7 +451,7 @@ class Warm:
         except OSError: pass
         self.left = True
 
-    def place(self): self.out = os.path.join(self.d, str(self.n)); os.makedirs(self.out, exist_ok=True); self.r.update(takes=[], why="", err="", load_s=0.0, laid=0)
+    def place(self): self.out = os.path.join(self.d, str(self.n)); os.makedirs(self.out, exist_ok=True); self.r.update(takes=[], why="", err="", load_s=0.0, laid=0, n=self.n)      # n: whose takes the report lists
 
     def usd(self):
         now = self.end or time.time(); u = self.gone + ((self.up or now) - self.t0) * FETCH_RATE

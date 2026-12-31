@@ -57,7 +57,7 @@ def _marked(kind, said):
     "unfinished" (Google's voice: an Interactions answer whose status is not completed - the Interactions API page names no finish reason; a
     generateContent-shaped one whose finishReason is not STOP), else ""."""
     k = SK.KINDS[kind]
-    if k["provider"] == "fal" and k["ext"] == "png" and any(flagged(j) for j in said): return "refused"
+    if k["provider"] == "fal" and k["ext"] == "png" and any(flagged(j) or any(flagged({"has_nsfw_concepts": d.get("has_nsfw_concepts")}) for d in SK.dicts(j)) for j in said): return "refused"      # nested too: a new format
     if kind == "voice_google":
         for j in said:
             if "status" in j and str(j.get("status")).lower() != "completed": return "unfinished"
@@ -159,6 +159,7 @@ def buy(kind, text, ep, path, start=None, refs=(), voice=None, seed=None, _half=
         if r["state"] == "failed":
             from whatifs import steward as STW
             STW.tell_account("google" if k["provider"] == "google" else "fal", r.get("why"))
+            _ended(kind, r.get("model") or k["model"], r.get("why"))
         if r["state"] == "failed" and SK.declined(r.get("why")): raise Declined(f"{kind}: {scrub(r['why'])[:200]} - nothing billed")
         if r["state"] == "failed": raise RuntimeError(f"{kind}: {scrub(r.get('why') or 'the seller refused')[:200]} - nothing billed")
         if heard[0].ended: r = dict(r, state="unsettled", why=f"fal: the job said COMPLETED with an error inside ({heard[0].ended}): a failed job, its result not fetched")
@@ -194,6 +195,16 @@ def buy(kind, text, ep, path, start=None, refs=(), voice=None, seed=None, _half=
             if last: raise Unsettled(f"{kind}: paid, but its file could not be written ({scrub(e)[:120]})")
     if kind.startswith("pic_google") and r.get("model") not in (None, "", k["model"]): _new_maker(k["model"], r["model"])
     return path
+
+def _ended(kind, model, why):
+    """JOB K22: a seller answered that the model is gone: one line that names it, never only a WARN line while every later film is weaker. Never raises."""
+    try:
+        from whatifs import filmmodels as FM, notify as NT, storypics as PICS
+        if kind in PICS.StandIn.CLIPS or not FM.ended([why]): return      # the story films' clip makers have their own record and line (filmmodels.clip_ended)
+        what = "moves your films' biggest moments" if "omni" in kind else "draws your pictures" if kind.startswith("pic_") else "speaks or plays in your films"
+        NT.send("model_dead", f"{'Google' if SK.KINDS[kind]['provider'] == 'google' else 'fal'} no longer serves {model}, which {what}: films are weaker or wait until the pipeline is given its successor. "
+                "Give this card to a coding assistant.", tier="now", default="every film asks it again", dedupe_key=f"seller_gone|{model}")
+    except Exception as e: log(f"the ended model {model} was not told: {scrub(e)[:120]}", "WARN")
 
 def _next_picture(gone):
     """The newest finished picture model on Google's list beside `gone`, which answered 'not found' (the pick of role gem_image: no preview, no lite); None = none. The one maker of a story's pictures is a fixed name: its end must not end the films."""
@@ -244,6 +255,20 @@ def _pic_row(key):
 def pic_known(slot):
     """Did a half-price picture order of this slot ever leave and not get marked never?"""
     return bool(slot) and _pic_row(PIC_LATER + slot) is not None
+
+
+def pic_declined(slot):
+    """Did the maker refuse this slot's picture? Its words are then never sent again."""
+    row = _pic_row(PIC_LATER + slot) if slot else None
+    return bool(row) and row.get("state") == "declined"
+
+
+def _pic_declines(item, resp):
+    """Does this batch answer say that the maker does not want these words or pictures (a block code or refusing words, never a mere lack of a picture)?"""
+    err = (item or {}).get("error") or {}; cands = [c for c in resp.get("candidates") or [] if isinstance(c, dict)]
+    codes = [(resp.get("promptFeedback") or {}).get("blockReason"), err.get("status"), *(c.get("finishReason") for c in cands)]
+    said = [err.get("message"), *(x.get("text") for c in cands for x in (c.get("content") or {}).get("parts") or [] if isinstance(x, dict))]
+    return bool((resp.get("promptFeedback") or {}).get("blockReason")) or any(str(c or "").lower() in SK.BLOCKED for c in codes) or bool(SK._declines(" ".join(str(t) for t in said if t)))
 
 
 def _pic_mark(row, **cells):
@@ -526,6 +551,7 @@ def picture_later(kind, text, ep, path, name="", refs=(), slot="", pays=None, p=
     t_now = parse_iso(now) if isinstance(now, str) else (now or now_utc())
     headers = {"x-goog-api-key": SK._key("google"), "content-type": "application/json"}
     row = _pic_row(key)
+    sheet_slot = "|sheet|" in str(slot)      # a painted sheet: a refused one is ordered in other words by its caller, never at full price in the same
 
     def _lost(why):      # paid and gone: the kept copy first (free), else one line for him and no further buy
         if slot and slot.endswith("|0") and pic_known(slot[:-1] + "1"):
@@ -550,9 +576,9 @@ def picture_later(kind, text, ep, path, name="", refs=(), slot="", pays=None, p=
             raise PictureLater(f"{label}: the full buy could not be written down: not sent")
         try:
             out = buy(kind, text, ep, path, refs=refs)
-        except (Declined, Unsettled, Refused):
+        except (Declined, Unsettled, Refused) as e:
             if row is not None:
-                _pic_mark(row, state="fulled" if booked_inr() is not None else "none")
+                _pic_mark(row, state="declined" if sheet_slot and not isinstance(e, Unsettled) else "fulled" if booked_inr() is not None else "none")
             raise
         except Exception:
             if row is not None:
@@ -602,27 +628,33 @@ def picture_later(kind, text, ep, path, name="", refs=(), slot="", pays=None, p=
         }
         with G.holding_usd(full_usd, item(kind), k["provider"], ep, says=True):
             store().append("Text_Batches", [row])
+        no_batch = False
         try:
             body = _pic_body(kind, text, ref_pairs, custom)
             r = requests.post(GEM_BASE + f"models/{mid}:batchGenerateContent", headers=headers, json=body, timeout=(10, 60))
             if 300 <= r.status_code < 500:
                 log(f"picture batch create {r.status_code} for {label}: {scrub(r.text)[:160]} - bought at full price", "WARN", ep)
                 _pic_mark(row, state="dead")
-                return _full()
-            if r.status_code >= 500:
+                no_batch = True      # bought outside this try: what the direct buy raises is its own, never a "lost answer"
+            elif r.status_code >= 500:
                 raise ValueError(f"picture batch create {r.status_code}")
-            bid = str((r.json() or {})["name"])
+            else:
+                bid = str((r.json() or {})["name"])
         except Exception as e:
             if isinstance(e, requests.exceptions.ConnectTimeout) or (isinstance(e, requests.exceptions.ConnectionError) and not isinstance(e, requests.exceptions.ReadTimeout)):
                 _pic_mark(row, state="never", batch_id="-")
                 raise PictureLater(f"{label}: the seller was not reached: nothing left, a later visit orders") from None
             raise PictureLater(f"{label}: the picture order was sent and its answer lost ({type(e).__name__}): a later visit looks for it") from None
+        if no_batch:
+            return _full()
         _pic_mark(row, batch_id=bid, state="open")
         raise PictureLater(f"{label}: picture batch {bid} ordered", bid)
 
     state = str(row.get("state") or "")
     if state in ("done", "fulled", "none") and os.path.exists(path):
         return path
+    if state == "declined":
+        raise Declined(f"{label}: the maker refused these words before: they are not sent again")
     if state == "dead":
         return _full()
     if state == "full":
@@ -697,13 +729,21 @@ def picture_later(kind, text, ep, path, name="", refs=(), slot="", pays=None, p=
             return _full()
 
     it = _pic_item(j, custom)
-    if it.get("error"):
+    raw, resp = _pic_bytes(it)
+    if not raw:      # RULINGS K22-13: the paid answer in a new format is read, under the same checks, never one of our own reference pictures
+        raw = SK.found(it or j, "png", [_pair(x)[0] for x in refs], lambda u: SK._fetch_google(u, requests, "png"))
+    if sheet_slot and not paid_image and not raw and _pic_declines(it, resp):
+        said = resp; base = SK._usd(kind, text, said)
+        if base is not None:      # the answer shows what it cost: booked as any batch answer is
+            _BOOKED.inr = _pic_book_once(row, kind, round(float(base) * S("PRICE_BATCH_DISCOUNT", float), 6), ep, row.get("model") or mid)
+        _pic_mark(row, state="declined")
+        raise Declined(f"{label}: the maker refused the order in picture batch {bid}: the same words are not sent again")
+    if it.get("error") and not raw:
         if paid_image:
             return _stuck("its paid picture could not be recovered")
         log(f"picture batch {bid} for {label}: item error - bought at full price", "WARN", ep)
         _pic_mark(row, state="dead")
         return _full()
-    raw, resp = _pic_bytes(it)
     if not raw:
         if paid_image:
             return _stuck("its paid picture has no image in the answer")

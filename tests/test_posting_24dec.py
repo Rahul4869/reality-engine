@@ -71,7 +71,8 @@ def test_a8_a_key_that_is_not_proven_sends_the_story_nowhere_too(road, monkeypat
 
 @pytest.mark.parametrize("story, on", [(False, "TRUE"), (True, "FALSE")])
 def test_a8_a_film_of_the_older_kind_and_a_pipeline_without_stories_go_as_before(road, setting, story, on):
-    road("SHA8C", story); setting("STORY_ON", on); _opens("UC-old"); REL.settle(road.T + H); assert road.row("SHA8C")["yt_id"] and road.n["youtube"] == 1 and not cards("pipeline_stop")
+    """JOB K30 G2: on a marked channel; with no mark nothing is uploaded."""
+    road("SHA8C", story); setting("STORY_ON", on); _opens("UC-old"); setting("YT_CHANNEL_MARK", PUB.channel_print()); REL.settle(road.T + H); assert road.row("SHA8C")["yt_id"] and road.n["youtube"] == 1 and not cards("pipeline_stop")
 
 def test_a8_a_marked_channel_gets_its_story(road, setting): road("SHA8D"); _opens("UC-one"); setting("YT_CHANNEL_MARK", PUB.channel_print()); REL.settle(road.T + H); assert road.row("SHA8D")["yt_id"]
 

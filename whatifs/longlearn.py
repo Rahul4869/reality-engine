@@ -7,7 +7,7 @@ from whatifs.core import S, iso, log, now_utc, parse_iso, safe_rows, scrub, stor
 IDEA = "comicidea"                  # the kind of an idea's row on tab Stories: the comic film takes the waiting one with the oldest ts first
 PUSHED = 20_000                     # the third of the three lines (lifetime.STEP_TESTED, STEP_PASSED): YouTube pushed it on
 FILMS_N, HITS_N = 3, 5              # our last films the writer hears of; the niche's long hits
-PARTS = ("Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine")      # in words: the cover takes the first number of a title
+AGAIN = (" Again", ", Once More", ", One Last Time", ", For Real", ", Bigger Still")      # a follow-up's title says it without "Part Two": whoever never saw the first reads it alone
 
 
 def films():
@@ -29,10 +29,37 @@ def _load(r, col="json"):
 
 
 # ------------------------------------------------------------------ a hit: the same kind, bigger
-def _next_title(t):
-    m = re.match(r"^(.*?), Part (%s)$" % "|".join(PARTS), t)
-    base, k = (m.group(1), PARTS.index(m.group(2)) + 1) if m else (t, 0)
-    return f"{base[:85].rstrip(' ,')}, Part {PARTS[min(k, len(PARTS) - 1)]}"
+def _ends():
+    yield from AGAIN
+    for n in range(6, 100): yield f", For The {n}{'th' if 10 < n % 100 < 14 else {1: 'st', 2: 'nd', 3: 'rd'}.get(n % 10, 'th')} Time"
+
+
+def _cut(t, room):
+    """t in at most `room` characters, cut at a word and not left hanging on a small one."""
+    if len(t) <= room: return t
+    words = t[:room + 1].split(" ")[:-1]
+    while words and words[-1].lower().strip(",") in ("a", "an", "the", "and", "or", "of", "to", "in", "on", "at", "by", "for", "with", "from", "your", "his", "her", "their", "is", "that", "who", "when", "if", "than"): words.pop()
+    return " ".join(words).rstrip(" ,;:-")
+
+
+def _next_title(t, used=()):
+    """A follow-up's title: the first ending no title of ours carries yet, the rest cut at a word so it keeps the click's rules. "Again" goes off the old title only where that shows it was our ending."""
+    from whatifs import clickrules as CK
+    t = " ".join(t.split()); part = CK.no_part(t) != t; t = CK.no_part(t)      # an older title of ours
+    have = [CK._words(x) for x in (*used, t + AGAIN[0] if part else t) if x]
+    base = re.sub(r", (?:Once More|One Last Time|For Real|Bigger Still|For The \d+\w\w Time)$", "", t)
+    if base == t and not part and t.endswith(AGAIN[0]):
+        short = t[:-len(AGAIN[0])]; b, own = CK._words(short), CK._words(t)      # "Live It All Again" says it itself
+        if any(CK._words(u) == b or (len(str(u)) + len(AGAIN[0]) > CK.TITLE_MOST and CK._words(u)[:len(b)] == b and CK._words(u) != own) for u in used): base = short
+    got = []
+    for end in _ends():
+        if end == AGAIN[0] and CK._words(base)[-1:] == ["again"]: continue
+        name = _cut(base, CK.TITLE_MOST - len(end)) + end
+        if CK._words(name) in have: continue
+        bad = len(CK.title_faults(name))
+        if not bad: return name
+        got.append((bad, len(got), name))
+    return min(got)[2]      # the old title breaks a rule no ending mends
 
 
 def hit(fid, yt, views, now=None):
@@ -44,7 +71,7 @@ def hit(fid, yt, views, now=None):
     if any(r.get("id") == iid for r in ideas): return None
     paper = next((r for r in ST.rows("comicfilm") if r.get("id") == str(fid)), {}); plan = _load(paper).get("plan") or {}
     title = " ".join(str(row.get("title") or "").split()) or "What If You Did It Again"; wish = str(plan.get("wish") or row.get("premise") or title)[:300]
-    idea = {**{k: plan[k] for k in ("engine", "palette", "opening", "ending", "world", "form", "new_world") if plan.get(k)}, "title": _next_title(title), "wish": wish, "state": "waiting", "hit": str(fid), "first": True,
+    idea = {**{k: plan[k] for k in ("engine", "palette", "opening", "ending", "world", "form", "new_world") if plan.get(k)}, "title": _next_title(title, [r.get("title") for r in (*store().rows("Specials"), *ideas)]), "wish": wish, "state": "waiting", "hit": str(fid), "first": True,
             "pitch": (f"THE SAME KIND, BIGGER. Viewers took to our film '{title}'. Keep its kind: the same wish ('{wish}') and the same sort of power. Make what it costs and what can be lost bigger. "
                       "Nothing that happened in it happens again, and whoever never saw it understands this one alone.")}
     waiting = [t for t in (parse_iso(r.get("ts")) for r in ideas if _load(r).get("state") == "waiting") if t]
@@ -71,6 +98,13 @@ def pushed(vids, views, now=None):
     for key, y, _pub, _kind in vids:
         if mine.get(str(key)) == y and views.get(y, 0) > best.get(str(key), (0, ""))[0]: best[str(key)] = (views[y], y)
     return [k for k, (v, y) in best.items() if v >= PUSHED and hit(k, y, v, now)]
+
+
+def answered(fid):
+    """The film of ours whose hit this film was made to follow (its paper's plan says "hit"), "" = none. JOB K21: the hit leads to it, whenever it comes."""
+    from whatifs import storyshort as ST
+    paper = next((r for r in ST.rows("comicfilm") if r.get("id") == str(fid)), {}); hit = str((_load(paper).get("plan") or {}).get("hit") or "")
+    return hit if hit and hit != str(fid) and hit in films() else ""
 
 
 # ------------------------------------------------------------------ what the writer reads
@@ -164,11 +198,10 @@ def lines(n=8):
         from whatifs import longcold as LC
         out += LC.writer_lines()      # JOB K15: the first shut door's lesson, word for word where the door is the opening or the middle
     except Exception as e: log(f"long films: the cold start's line was not read: {scrub(e)[:100]}", "WARN")
-    try:
+    def two(now):
         from whatifs import daytwo as DT2
-        out += DT2.writer_lines()
-    except Exception as e: log(f"long films: the day-two lessons were not read: {scrub(e)[:100]}", "WARN")
-    for fn in (_ours, _turn, _asked, _outside):
+        return DT2.writer_lines()
+    for fn in (_ours, _turn, two, _asked, _outside):      # JOB K21: where viewers left before the title-and-cover lessons, which filled the writer's places
         try: out += fn(now)
         except Exception as e: log(f"long films: a line for the writer was not read ({fn.__name__.strip('_')}): {scrub(e)[:100]}", "WARN")
     return out[:max(0, n)]

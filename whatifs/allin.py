@@ -33,13 +33,25 @@ def cells(public="read", now=None):
 OVERRIDES = {"2026-12": "15203"}                        # the month the tap names stands at its own figure (the other keys of the cell are his and kept). JOB 34A A1: December = Rs 20,000 less GitHub's December most at Rs 117 (USD 41 x 117 = Rs 4,797), no cover held out (it was 13,140)
 DROPPED = ("2027-01",)                                  # JOB 34A A1: no January entry - the tap takes the push's own January figure out, so January reads the cells like every later month (it was 8,340)
 TOTAL = 20000                                           # his Rs 20,000 a month for everything (his item 830)
-MINE_LINE = f"Rs {int(ALL_IN):,} of your Rs {TOTAL:,} are the pipeline's; the rest is yours."      # item 1414: Google AI Ultra is dropped, its Rs 6,500 are his to place, never the pipeline's
+OWNER_MOST, NAMED_FROM = 15000, "2027-01"               # a month he names himself in MONTH_CAP_OVERRIDES (from that month on) may hold AI, services and GitHub up to so much; no entry = ALL_IN
+def named_most(mk):
+    """The most his entry of month `mk` may make the AI-and-services cap: OWNER_MOST (never past TOTAL less a plan he buys) less that month's GitHub most."""
+    return min(OWNER_MOST, TOTAL - own_plans(mk)) - _github_most(mk)
+def part(mk):
+    """The pipeline's real part of month `mk`, GitHub's machines included: ALL_IN, or more in a month he named higher. A month the tap names has the whole TOTAL."""
+    if mk in OVERRIDES: return TOTAL - own_plans(mk)
+    from whatifs import governor as G
+    ov = G.month_override_inr(mk)
+    if ov is None or mk < NAMED_FROM: return int(ALL_IN)
+    return max(int(ALL_IN), int(round(min(ov, named_most(mk)))) + _github_most(mk))
+def mine_line(mk): return f"Rs {int(ALL_IN) if mk in OVERRIDES else part(mk):,} of your Rs {TOTAL:,} are the pipeline's; the rest is yours."      # item 1414: Google AI Ultra is dropped, its Rs 6,500 are his to place, never the pipeline's
 def _text(head):
     """The card's words: every part of his Rs 20,000, the month the tap names first, then every month from January (his item 1014)."""
     c = dict(cells()); gh = int(c["GITHUB_MONTH_MOST_INR"]); mk = _clock().strftime("%Y-%m")
     dec = "".join(f" {_month_name(m)}: AI and services Rs {int(v):,}, GitHub's machines at most Rs {TOTAL - int(v):,}." for m, v in OVERRIDES.items() if m >= mk)
+    if mk >= NAMED_FROM and part(mk) > int(ALL_IN): dec += f" {_month_name(mk)}, as you named it: AI and services Rs {part(mk) - _github_most(mk):,}."
     return (f"{head}.{dec} {'From January' if dec else 'Every month'}: AI and services Rs {int(c['BUDGET_FLOOR_INR']):,}, GitHub's machines at most Rs {gh:,}. "
-            f"{MINE_LINE}")
+            f"{mine_line(mk)}")
 
 def card_text(): return _text("Set Rs 20,000 a month for everything")              # help desk 3 (07:29 UTC 19 Dec): the words follow the cells
 def done_text(): return _text("Rs 20,000 a month for everything is set")
@@ -64,8 +76,14 @@ def _join(d): return ",".join(f"{k}={v}" for k, v in d.items())
 def _overrides_after(cur):
     d = _parse(cur)
     for k, v in OVERRIDES.items(): d[k] = v
-    for k in DROPPED: d.pop(k, None)
+    for k in DROPPED:
+        if not _names_higher(k, d.get(k)): d.pop(k, None)
     return _join(d)
+
+def _names_higher(mk, v):
+    """Is his entry a month he named higher than the standing part (never the push's figure)? The tap leaves such an entry alone."""
+    try: return mk >= NAMED_FROM and float(v) > int(ALL_IN) - _github_most(mk)
+    except (TypeError, ValueError): return False
 
 def waits():
     """T28 of job 26: his Rs 20,000 card is open and not yet tapped."""
@@ -132,8 +150,8 @@ def _plan_part(mk):
     return {"id": "own", "label": "Your own plan", "spent": x, "most": x, "note": note, "show": "" if x else f"from {_month_name(later[0])}"}
 
 def _yours(mk, free):
-    """The part of the month's money nothing holds (`free`) that is his and not the pipeline's: all of it above ALL_IN, less a plan he buys himself (in a month the tap names the pipeline has the whole TOTAL)."""
-    y = 0 if mk in OVERRIDES else TOTAL - int(ALL_IN) - own_plans(mk)
+    """The part of the month's money nothing holds (`free`) that is his and not the pipeline's: all of it above the month's part, less a plan he buys himself (in a month the tap names the pipeline has the whole TOTAL)."""
+    y = 0 if mk in OVERRIDES else TOTAL - part(mk) - own_plans(mk)
     return y if 0 < y <= free else 0
 
 def month_parts(now=None):
@@ -147,7 +165,7 @@ def month_parts(now=None):
     if TOTAL - most - yours > 0:
         parts.append({"id": "rest", "label": "Not set for anything" if done() else "Waits for your tap", "spent": 0, "most": TOTAL - most - yours,
                       "note": "No part of the pipeline may use it." if done() else f"Not in use until you tap {BUTTON[0]}."})
-    if yours: parts.append({"id": "yours", "label": "Yours", "spent": 0, "most": yours, "note": MINE_LINE, "show": "not the pipeline's"})
+    if yours: parts.append({"id": "yours", "label": "Yours", "spent": 0, "most": yours, "note": mine_line(mk), "show": "not the pipeline's"})
     for p in parts:                                       # the figure as a screen or a mail shows it
         p["show"] = p.get("show") or (f"Rs {p['most']:,}" if p["id"] == "rest" else f"Rs {p['spent']:,} of Rs {p['most']:,}" if p["spent"] is not None else f"at most Rs {p['most']:,}")
     spent = sum(p["spent"] or 0 for p in parts); unread = [p["label"] for p in parts if p["spent"] is None]
@@ -176,12 +194,14 @@ def month_sum(now=None, ai=None):
             + (f", your own plan Rs {own:,}" if own else "")
             + (f", {'not set for anything' if done() else 'kept for your Rs 20,000 tap'} Rs {rest:,}" if rest > 0 else "")
             + (f". That is Rs {-rest:,} above your Rs {TOTAL:,}." if rest < 0 else ".")
-            + (f" {MINE_LINE}" if yours else ""))
+            + (f" {mine_line(mk)}" if yours else ""))
 
 @_told
 def most_line():
     """What a money line says when the month already holds the most the cells allow: his open card, or whose limit it is."""
     if waits(): return WAIT_LINE
+    mk = _clock().strftime("%Y-%m")
+    if done() and mk not in OVERRIDES and part(mk) > int(ALL_IN): return f"It is the Rs {part(mk):,} you named for {_month_name(mk)}, GitHub's machines included."
     return f"It is the most your Rs {TOTAL:,} a month leaves for AI and services." if done() else f"It is the most until your Rs {TOTAL:,} a month is set."
 
 def month_lines(now=None):
@@ -197,19 +217,23 @@ def says_it():
     """The cells already hold what the tap would write."""
     if any(str(S(k) or "").strip() != v for k, v in cells()): return False
     ov = _parse(S("MONTH_CAP_OVERRIDES"))
-    return all(ov.get(k) == v for k, v in OVERRIDES.items()) and not any(k in ov for k in DROPPED)
+    return all(ov.get(k) == v for k, v in OVERRIDES.items()) and not any(k in ov and not _names_higher(k, ov[k]) for k in DROPPED)
 
 def limit(mk, ov):
     """The month's all-in limit on the cap, or None (no limit). Before his tap: his own override for that month (D-PRE: all-in, the fund inside it).
     After it: a month the tap names stands at its override; any other month at min(his override, cells_most_inr()), or cells_most_inr() - and P1
-    (D-P1): min(his override, max(cells_most_inr(), what he tapped on the owed money card))."""
+    (D-P1): min(his override, max(cells_most_inr(), what he tapped on the owed money card)). From NAMED_FROM his entry is a month he names himself: it counts
+    above the standing part too, up to named_most(mk) and not one rupee above."""
     if not done(): return ov
+    named = mk >= NAMED_FROM and ov is not None
+    if named: ov = min(ov, named_most(mk))
     from whatifs import governor as G
     most = G.cells_most_inr()
     if mk in OVERRIDES: return most if ov is None else ov
     from whatifs import makeup as MU                    # P1 (D-P1): the limit yields to an override he tapped above it on the owed money card
     t = MU.tapped(mk); top = most if t is None else max(most, t)
-    return top if ov is None else min(ov, top)
+    if mk >= NAMED_FROM: top = min(top, max(most, named_most(mk)))
+    return top if ov is None else ov if named else min(ov, top)
 
 
 def fresh():

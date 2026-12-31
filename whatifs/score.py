@@ -11,15 +11,16 @@ PART_MIN_S, PART_MAX_S, CUT_S, TARGET_S = 30.0, 75.0, 80.0, 52.5
 FADE_OUT_S, JOIN_RAMP_S, RESET_BLEND_S, QUIET_EDGE_S, SILENCE_EDGE_S, MOMENT_EDGE_S = 0.6, 0.025, 0.25, 0.05, 0.3, 0.2
 RISE_DB, RESET_DB, QUIET_DB = 2.5, 2.0, 2.0
 MOODS = ("EPIC", "MYSTERY", "TENDER", "PLAYFUL")          # in this order, ties and second choices fall this way
-EPIC_TOKENS = {"run", "running", "run2", "panic", "fall", "falling", "jump_back", "chase", "chasing", "chased"}
-MYSTERY_TOKENS = {"scared", "surprised", "stiff", "freeze", "frozen", "low"}
-PLAYFUL_TOKENS = {"happy", "laugh", "laughing", "sly", "amused", "smile", "wicked", "quick", "friend", "celebrate", "sly_look", "clap"}
+EPIC_TOKENS = {"run", "running", "run2", "panic", "fall", "falling", "jump_back", "chase", "chasing", "chased", "urgent", "defiant", "triumphant", "awed"}      # K19: and the narrator's own words (telling.DIVIDE)
+MYSTERY_TOKENS = {"scared", "surprised", "stiff", "freeze", "frozen", "low", "afraid", "stunned", "dread"}
+PLAYFUL_TOKENS = {"happy", "laugh", "laughing", "sly", "amused", "smile", "wicked", "quick", "friend", "celebrate", "sly_look", "clap", "delighted"}
 CHASES = ("run", "tow", "strap", "stop")          # the hand-made scenes in which somebody is chased or swept along (whatifs/stage/own_NAME.js)
-TENDER_TOKENS = {"sad", "comfort", "hug", "warm", "warmly", "soft", "softly", "breaking", "break", "cry", "tender"}
+TENDER_TOKENS = {"sad", "comfort", "hug", "warm", "warmly", "soft", "softly", "breaking", "break", "cry", "tender", "troubled"}
 RUN_TOKENS = {"run", "running", "run2"}
 GOING = ("run", "walk_rec", "walk", "sneak", "dive", "push")
 QUIET_TONES = {"quiet", "soft", "low", "whisper"}
 HAPPY_FACES = {"happy", "laugh"}
+END_FADE_S = 0.6       # K19: the film's last music is let go, not chopped at its last frame
 
 
 def _tok(v):
@@ -232,6 +233,7 @@ def _weights(a, b, rows_spans, line_spans):
                 said = ""
             if re.search(r"\bchas(?:e|es|ed|ing)\b", f"{r.get('wants') or ''} {said}".lower()):
                 add("EPIC", dur)
+    from whatifs import stagesound as SO      # K19: what the writer marked on a line is the story's turn; a tone stands only where the narrator's feeling turns
     for la, lb, ld in line_spans:
         dur = min(b, lb) - max(a, la)
         if dur <= 0:
@@ -240,6 +242,8 @@ def _weights(a, b, rows_spans, line_spans):
             faces.append((_tok(ld.get("face")), dur)); add(_token_mood(_tok(ld.get("face"))), dur)
         for tok in _words_of(ld.get("tone")):
             add(_token_mood(tok), dur)
+        if SO._truthy(ld.get("danger")) or ld.get("felt") == "suspense": add("MYSTERY", dur)
+        if SO._truthy(ld.get("sad")) or ld.get("felt") == "warm": add("TENDER", dur)
         if ld.get("strike") and la >= a + 2 * (b - a) / 3 - 1e-9:
             add("MYSTERY", dur)
     return w, faces
@@ -420,7 +424,7 @@ def _break_offset(piece, delta):
     return (breaks - delta) % (dur - min(1.5, dur / 3))
 
 
-def _pick_piece(mood, name, prev, used, moments=(), part_start=0.0, part_end=0.0):
+def _pick_piece(mood, name, prev, used, moments=(), part_start=0.0, part_end=0.0, calm=False):
     """(its piece dict or None, its name, where in it this part begins): no piece twice in one film unless the mood has no other;
     a piece used again begins at another place of it; an EPIC piece's breaks_at lands on the part's marked big moment where known;
     unreadable files are skipped; none we have = tune() ("tune")."""
@@ -428,6 +432,7 @@ def _pick_piece(mood, name, prev, used, moments=(), part_start=0.0, part_end=0.0
         choices = [x for x in SS._choices(mood, name) if _piece_readable(x)]
     except Exception:
         choices = []
+    if calm: choices = [x for x in choices if x.get("name") not in SS.GREAT] or choices      # K19: a quiet kind is no boss battle, also not by chance
     # Prefer a piece not yet used anywhere in this film; fall back to != prev, then choices[0].
     picked = next((x for x in choices if not used.get(str(x.get("name") or ""))), None)
     if picked is None:
@@ -560,6 +565,7 @@ def wave(script, clock, total, name="film", blow=None):
     """The scored music of the whole film at storysound's rate: (wave, [[second, "music: MOOD piece"], ...])."""
     from whatifs.shortab import BED_RMS
     pl = plan(script, clock, total)
+    from whatifs import tellkind as TK
     sr = SS._SR
     n_total = max(0, int(float(total) * sr))
     out = np.zeros(n_total)
@@ -574,7 +580,7 @@ def wave(script, clock, total, name="film", blow=None):
     deep, great, held = blow or pl.get("deep"), None, None      # RULES 39: the part that holds the biggest deed takes a great piece (blow: where the mixer really strikes it)
     if deep:
         held = next((i for i, (a, b, _m, _l) in enumerate(parts) if a - 1e-9 <= deep[0] < b - 1e-9), len(parts) - 1 if parts else None)
-        great = SS.deed_piece(name, _piece_readable) if held is not None else None
+        great = SS.deed_piece(name, _piece_readable) if held is not None and TK.forceful((script or {}).get("paper")) else None
         if great:
             used[great["name"]] = 1; SS.remember(name, "EPIC", great["name"], deed=True)
     top = max((float(lv) for *_x, lv in parts), default=0.0)
@@ -587,7 +593,7 @@ def wave(script, clock, total, name="film", blow=None):
             piece, pname, mood, level = great, great["name"], "EPIC", top
             offset = _break_offset(great, deep[0] - a) if isinstance(great.get("breaks_at"), (int, float)) else 0.0
         else:
-            piece, pname, offset = _pick_piece(mood, name, prev, used, moments=pl.get("moments") or (), part_start=a, part_end=b)
+            piece, pname, offset = _pick_piece(mood, name, prev, used, moments=pl.get("moments") or (), part_start=a, part_end=b, calm=not TK.forceful((script or {}).get("paper")))
             if piece is not None and pname != "tune":
                 SS.remember(name, mood, pname)
         seg = np.asarray(fetch_piece(piece, mood, i1 - i0, offset, name), dtype=np.float64)
@@ -603,6 +609,7 @@ def wave(script, clock, total, name="film", blow=None):
             fo = min(len(g), int(round(FADE_OUT_S * sr)))
             if fo > 1:
                 g[-fo:] *= np.linspace(1.0, 0.0, fo)
+        if idx == len(parts) - 1 and (fo := min(len(g), int(round(END_FADE_S * sr)))) > 1: g[-fo:] *= np.linspace(1.0, 0.0, fo)
         out[i0:i1] += seg * g
         laid.append([round(float(a), 2), f"music: {mood} {pname}"])
         used[pname] = used.get(pname, 0) + 1; prev = pname

@@ -38,6 +38,12 @@ def _vague_title_word(w):
 
 NEGATIVES = frozenset("no not never nobody nothing none without".split())
 SERMON = re.compile(r"\b(?:obey|pray|prayer|faith|bless|blessed|lord)\b|\btrust\s+god\b")
+PART_END = re.compile(r"(?:\s*[,:;|(\[\u2013\u2014-]+)?\s*\b(?:part|pt\.?)\s*(?:\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|i{1,3}|iv|vi{0,3}|ix|x)\b\s*[)\]]?\s*$", re.I)
+
+
+def no_part(title):
+    """The title without a part number at its end ("Part Two", "Pt. 2"): whoever never saw the first film reads it alone (K30)."""
+    return PART_END.sub("", " ".join(str(title or "").split()))
 
 
 def title_faults(title, words="", taken=()):

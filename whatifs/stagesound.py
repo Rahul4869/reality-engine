@@ -411,6 +411,23 @@ def deep_index(ms, lines=()):
     except Exception: return len(ms) - 1 if ms else None
 
 
+def told_moment(script, clock, hits):
+    """K19: a told film's paper marks its greatest deed "strike" (telling.DIVIDE) and nobody mends a missing "moment": that deed had no silence and no blow. The moment made of the last "climax", else "strike", line of the second half;
+    it lands on the first hard painted hit in that line (hits = [{"t", "name"}]), else its first, else on its first word; a quiet kind's deed (tellkind.forceful) is not made heavier. None = no such line."""
+    lines, spans, words = _lines_of(script), (clock or {}).get("lines") or [], (clock or {}).get("words") or []
+    if not words: return None
+    end = float(words[-1]["t1"])
+    for mark in ("climax", "strike"):
+        for i in range(min(len(lines), len(spans)) - 1, -1, -1):
+            if not (isinstance(lines[i], dict) and _truthy(lines[i].get(mark))): continue
+            a, b = float(words[spans[i]["first"]]["t0"]), float(words[spans[i]["last"]]["t1"])
+            if not 0.5 * end <= a <= 0.96 * end: continue      # a turn of the first half or the closing question is not it
+            near = [h for h in hits if a - 0.3 <= h["t"] <= b + 0.5 and not re.search(MOUTHS, str(h.get("name") or ""))]
+            h = min(near, key=lambda h: (not re.search(BLOWS, str(h.get("name") or "")), h["t"]), default=None)      # a chair before the deed is not the deed
+            from whatifs import tellkind as TK
+            return {"line": i, "word": 0, "at": round((h["t"] if h else a) - a, 3), "out_from": -DEEP_OUT_S[0], "out_to": 0.0, "hit_sound": str(h["name"]) if h and TK.forceful((script or {}).get("paper")) else ""}
+    return None
+
 def deep_strike(script, clock, hits):
     """RULES 39, for a road that lays the shots' own hits: (the second, the sound, which hit is that blow or None) of the one deep moment; None = none or it names no sound."""
     every = moments(script); k = deep_index(every, _lines_of(script))
@@ -573,7 +590,9 @@ def lift(path):
             if not e["deep"] or end >= n: continue
             i = end
         if r != SS._SR: z = np.interp(np.arange(int(len(z) * r / SS._SR)) * SS._SR / r, np.arange(len(z)), z)
-        z = z[:n - i]; j = i + len(z); hit = e["x"] is None; db = -e["under"] - ((LIFT_TALK_DB / 4 if e.get("great") else LIFT_TALK_DB) * word[i:j] if hit else max(0.0, LIFT_SAID_DB - e["under"]) * line[i:j])
+        z = z[:n - i]; j = i + len(z); hit = e["x"] is None
+        if q := e.get("quiet"): z = z * np.interp(np.arange(i, j) / r, [q[0] - FALL_S, q[0], q[1], q[1] + BACK_S], [1.0, 10 ** (-HUSH_DB / 20), 10 ** (-HUSH_DB / 20), 1.0])      # also what began before and rings on
+        db = -e["under"] - ((LIFT_TALK_DB / 4 if e.get("great") else LIFT_TALK_DB) * word[i:j] if hit else max(0.0, LIFT_SAID_DB - e["under"]) * line[i:j])
         (struck if hit or e["build"] else done)[i:j] += z / pk * top * e["gain"] * 10 ** (db / 20); out.append([round(i / r, 2), e["name"], -round(e["under"], 1)])
     if LAST.get("hush"): done *= np.interp(np.arange(n) / r, np.arange(int(n * SS._SR / r) + 1) / SS._SR, hush(LAST["hush"][0], int(n * SS._SR / r) + 1, *LAST["hush"][1:]))      # a big moment's hush falls on what is done, not on its own blow
     for e in LAST["blows"]:      # RULES 73: at a great blow all else steps back for a quarter of a second: beside a voice as loud as ours there was no room for it, and nobody heard it
@@ -606,10 +625,12 @@ def _opening(out):
     if w is not None: SS._put(out, OPENING_BODY_S, w, SS.HIT_PEAK * OPENING_BODY_G)
     return OPENING
 
+PLACE_SOUNDS = {"desert": "desert_wind", "forest": "wind_leaves", "woods": "wind_leaves", "harbour": "sea", "harbor": "sea", "ship": "sea", "snow": "winter_wind", "ice": "winter_wind", "window": "air"}
 def _room(r):
-    """The room's words of a shot, "" = a card or a place without one."""
+    """The room's words of a shot, "" = a card or a shot without a place."""
     p = str(r.get("place") or ""); light = r.get("light")
-    if r.get("kind") != "scene" or p not in ROOM: return ""
+    if r.get("kind") != "scene" or not p: return ""
+    if p not in ROOM: return PLACE_SOUNDS.get(p.lower(), p)      # K19: a told film's places are the writer's own words: each was heard as the last known room (a kitchen on a beach); without a recording it is quiet
     return "rain" if p in OUTSIDE and light == "rain" else "night_street" if p in ("street", "square") and light == "night" else ROOM[p]
 
 def _room_runs(rows, sp):

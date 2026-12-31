@@ -178,7 +178,8 @@ def file_demand(vids):
 
 def research_techniques():
     """Weekly: fetch, extract technique observations (one cheap Gemini call), file them in Technique_Library. Never raises."""
-    if not S("TECHNIQUE_RESEARCH_ON", bool): return 0
+    from whatifs import storyshort as STY
+    if not S("TECHNIQUE_RESEARCH_ON", bool) or STY.on(): return 0      # its cards are read by the old writers alone (room, shorts2)
     try:
         vids = fetch_videos()
         if not vids: return 0

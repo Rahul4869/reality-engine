@@ -62,6 +62,7 @@ def _seen_public(st):
 def platform_flag(now=None, st=None):
     """REJECTED (uploadStatus rejected, with its reason), GONE (absent from an answer that holds other ids, or deleted), LIMITED (age-restricted or
     blocked somewhere), PRIVATE (row 11: it had viewers and is private now). One finding a video; the fixed point is the video's id."""
+    from whatifs import reachhelps as REACH
     st = st or store(); ups = _uploads(st, FILMS_N if S("OWN_FILMS_LOOK_ON", bool) else S("RISK_UPLOADS_N", int)); states = _video_states([u[0] for u in ups])
     if states is None: return []
     out = []; public = _seen_public(st); first = S("OWN_FILMS_LOOK_ON", bool) and not S("OWN_FILMS_FIRST"); old = _old(st)
@@ -79,7 +80,7 @@ def platform_flag(now=None, st=None):
             how = "age-restricted" if s.get("rating") == "ytAgeRestricted" else f"blocked in {len(s.get('blocked'))} countries"
             out.append({"fires": True, "point": vid, "kind": "limited", "title": title, "why": f"YouTube {how} {title}. Nothing was closed", "numbers": {"vid": vid}, "say": "YouTube shows it only to signed-in adults now, so almost nobody is offered it"
                         if s.get("rating") == "ytAgeRestricted" else f"YouTube blocks it in {len(s['blocked'])} countr{'y' if len(s['blocked']) == 1 else 'ies'} now"})
-        elif s.get("privacy") == "private" and vid in public:
+        elif s.get("privacy") == "private" and vid in public and not REACH.waking(vid):      # the wake holds it for a few minutes and brings it back itself
             out.append({"fires": True, "point": vid, "kind": "private", "title": title, "why": f"{title} was public and is private now", "numbers": {"vid": vid}, "say": "it was public and is private now"})
     return _first_look(out, ups, states, st, now or now_utc()) if first else out
 

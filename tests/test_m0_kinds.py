@@ -116,7 +116,7 @@ def test_the_table_has_exactly_the_kinds_and_fields_of_r14():
         assert v["start"] is k.startswith("clip_") and v["voice"] is k.startswith("voice_"), k
     assert SK.KINDS["clip_h3max_768_3s"]["max_refs"] == 2                       # R14 (1): H3 Max at most 2 references
     assert {k: v["bound"] for k, v in SK.KINDS.items()} == {
-        "pic_google": 0.06, "pic_google_wide": 0.06, "pic_google_wide2k": 0.09, "pic_gpt_wide": 0.06, "pic_plain": 0.003, "clip_heygen_768_5s": 0.175, "clip_h3max_768_3s": 0.35, "clip_h3turbo_768_3s": 0.15,
+        "pic_google": 0.06, "pic_google_wide": 0.06, "pic_google_wide2k": 0.09, "pic_gpt_wide": 0.10, "pic_plain": 0.003, "clip_heygen_768_5s": 0.175, "clip_h3max_768_3s": 0.35, "clip_h3turbo_768_3s": 0.15,
         "clip_h3turbo_768_2s": 0.09, "clip_omni_720_3s": 0.25, "clip_omni_wide_3s": 0.25, "clip_omni_wide_5s": 0.38, "clip_omni_tall_5s": 0.38, "clip_omni_wide_8s": 0.6, "clip_omni_tall_8s": 0.6, "voice_el_v4": 0.04, "voice_el_turbo": 0.02, "voice_google": 0.05, "music_1min": 0.6}
 
 
@@ -155,7 +155,7 @@ WANT["pic_google_wide"] = dict(WANT["pic_google"], response_format={"type": "ima
 WANT["clip_omni_wide_3s"] = {"model": "gemini-omni-1.2-flash", "input": [{"type": "image", "mime_type": "image/png", "data": base64.b64encode(PNG).decode("ascii")}, {"type": "text", "text": "TEST WORDS"}],
                              **{k: v for k, v in WANT["clip_omni_720_3s"].items() if k not in ("model", "input")}, "response_format": {"type": "video", "aspect_ratio": "16:9", "resolution": "720p", "duration": "3s"}}
 for _k, _shape in (("clip_omni_wide_5s", "16:9"), ("clip_omni_tall_5s", "9:16"), ("clip_omni_wide_8s", "16:9"), ("clip_omni_tall_8s", "9:16")): WANT[_k] = dict(WANT["clip_omni_wide_3s"], response_format={"type": "video", "aspect_ratio": _shape, "resolution": "720p", "duration": _k[-2:]})      # a whole scene of a flowing film and of its Short (30 Dec 2026)
-WANT["pic_gpt_wide"] = {"prompt": "TEST WORDS", "image_urls": [_uri(REF1), _uri(REF2)], "image_size": {"width": 1920, "height": 1072}, "quality": "medium", "reasoning_effort": "low", "num_images": 1,
+WANT["pic_gpt_wide"] = {"prompt": "TEST WORDS", "image_urls": [_uri(REF1), _uri(REF2)], "image_size": {"width": 1920, "height": 1072}, "quality": "medium", "reasoning_effort": "high", "num_images": 1,
                         "output_format": "png", "background": "opaque", "enable_safety_checker": True}      # the finer painter (30 Dec 2026)
 WANT["pic_google_wide2k"] = dict(WANT["pic_google_wide"], response_format={"type": "image", "aspect_ratio": "16:9", "image_size": "2K"})      # the painted sheet at 2K (28 Dec 2026): the same order, twice as fine
 

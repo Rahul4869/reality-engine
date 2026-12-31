@@ -238,10 +238,13 @@ def link_next(now=None):
     if not films: return 0
     newest, before = films[-1], films[:-1]
     targets = [f for f in before if f["kind"] == "long"][-2:] if newest["kind"] == "long" else before[-3:]
+    from whatifs import longlearn as LL      # JOB K21: the film that broke out is where the viewers are: its sibling is linked from it first, however many films came between
+    sib = next((f for f in reversed(films) if f["kind"] == "long"), None); hit = LL.answered(sib["id"]) if sib else ""
+    targets = [f for f in films if hit and f["id"] == hit] + [f for f in targets if not hit or f["id"] != hit]
     from whatifs import publish as PUB, drift as DR
     st, n = _next_state(), 0
     for t in targets:
-        best = best_next(t, [f for f in films if f["when"] > t["when"]])
+        best = sib if hit and t["id"] == hit else best_next(t, [f for f in films if f["when"] > t["when"]])
         if not best: continue
         got = PUB.yt_read(t["yt"])
         if not got: continue

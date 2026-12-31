@@ -100,7 +100,10 @@ def test_1d_inner_budget_refusal_does_not_buy_next_paper_on_same_budget(setting,
         SPL._row(CI.IDEA, f"IDEA{i}", NOW, json=json.dumps({"id": f"IDEA{i}", "title": f"What If You Counted Door {i}", "wish": f"wish {i}", "state": "waiting", "ts": core.iso(NOW)}))
     res1 = CF._film(NOW, False)
     assert res1["ok"] is False and "why" in res1
-    assert CF._due(NOW + dt.timedelta(hours=30)) == "", "a second paper must not be started on the exact same refused budget"
+    # K22-12: a film with money paid is not given up for money; it stays the one film and goes on, so no second paper is bought on the refused budget
+    for h in (1, 2): assert CF._film(NOW + dt.timedelta(hours=h), False)["id"] == res1["id"]
+    assert CF.current()["id"] == res1["id"] and len(list(CF.papers())) == 1, "a second paper must not be started on the exact same refused budget"
+    assert CF._due(NOW + dt.timedelta(hours=3)) == ""      # and it rests: it is tried again a day later, not at once
 
 
 # ------------------------------------------------------------------ 2. Confirmed YouTube 401 alerts within a day even with no film waiting

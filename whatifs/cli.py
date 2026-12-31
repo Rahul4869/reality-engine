@@ -370,7 +370,7 @@ def main():
                 from whatifs import spinoff as SPO
                 out10 = SPO.compile_month(force="--force" in sys.argv) or {}; print(json.dumps({k: v for k, v in out10.items() if k != "path"}, default=str)); flush_log(); return      # FX-D (SILENTFAIL_MG_D 1): the run's Run_Log lines and last cost rows reach the Sheet (the return skips main's own flush)
             if kind == "judge":                                          # PR 0: the films that wait for the judge, on this job's machine (it has ffmpeg); nothing is made
-                from whatifs import judgejob as JJ, smallproof as SMP, judgenext as JN; SMP.run(); JN.run(); print(json.dumps(JJ.here())); flush_log(); return      # row 25: first the small proof of a judge whose model was retired; JOB 66: then its next model's, never beside a film
+                from whatifs import judgejob as JJ, smallproof as SMP, judgenext as JN, reachhelps as REACH; SMP.run(); JN.run(); print(json.dumps(JJ.here())); REACH.work(); flush_log(); return      # row 25: first the small proof of a judge whose model was retired; JOB 66: then its next model's, never beside a film; then the stories and second openings that are due (this machine has ffmpeg)
             if kind == "set":                                            # the sets (23 Dec 2026): one job for the long film of a set or for the next plan; a film that is finished is judged where it was made
                 from whatifs import judgejob as JJ, setfilm as SF
                 out_f = SF.run(**({"by_hand": True} if lone else {})); JJ.here(); print(json.dumps({k: out_f[k] for k in ("ok", "did", "id", "skipped") if k in out_f})); flush_log(); return
@@ -380,6 +380,7 @@ def main():
                 from whatifs import silence as SIL; none_ = SIL.no_film(out_s, asked=trial or "--force" in sys.argv or "--skip-wait" in sys.argv)      # row 4 (24 Dec 2026): a job that made no film though one was due ends red
                 if not trial: SIL.note_stop(out_s)      # FOREVER 1: what stopped it is kept for the card of the silence
                 from whatifs import judgejob as JJ; JJ.here(str(out_s.get("id") or "") if trial and out_s.get("made") else "")            # PR 0: judged where it was made - the tick's machine has no ffmpeg to measure it with
+                from whatifs import reachhelps as REACH; REACH.work()      # the stories and second openings that are due (never raises)
                 if not FAKE:                                             # JOB 4B: the owner's optional taps on a new Short (the rehearsal's Shorts ask him nothing)
                     try: from whatifs import packaging as PK; PK.short_title_ready()      # F3: one of three titles, never waiting
                     except Exception as x: log(f"the Short's title row was not written: {str(x)[:160]}", "WARN")

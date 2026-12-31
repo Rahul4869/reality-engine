@@ -152,6 +152,20 @@ def _public_door_legacy(monkeypatch):
     from whatifs import publicdoor as DOOR
     monkeypatch.setattr(DOOR, "LEGACY", _test_file() in LEGACY_DOOR_FILES)
 
+# JOB K30 G2: with no channel marked nothing is uploaded. The older tests stand on an installation whose Setup marked its channel long ago: with no mark and the one old key their upload goes on as it did. The files
+# that test the mark itself meet the real guard (and test_k30_private.py: no mark, no upload).
+REAL_GUARD_FILES = ("test_k30_private.py", "test_second_channel_key.py", "test_posting_24dec.py", "test_steady2_24dec.py", "test_gravest_24dec.py", "test_alarms_24dec.py", "test_uploadcheck_26dec.py", "test_switch_on_audit.py", "test_years_24dec.py")
+
+@pytest.fixture(autouse=True)
+def marked_long_ago(monkeypatch):
+    if _test_file() in REAL_GUARD_FILES: return
+    from whatifs import publish as PUB
+    real = PUB._right_channel
+    def guard():
+        if not str(core.S("YT_CHANNEL_MARK") or "").strip() and not core.env("G_REFRESH_YT"): return
+        real()
+    monkeypatch.setattr(PUB, "_right_channel", guard)
+
 @pytest.fixture(autouse=True)
 def no_network(monkeypatch):
     """T0 (F51): no test reaches the internet - every connect to an address that is not loopback raises NetworkBlocked."""

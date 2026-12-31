@@ -36,13 +36,14 @@ def film(monkeypatch, setting, tmp_path):
     monkeypatch.setattr(CF, "rest_inr", lambda *a: 0.0); monkeypatch.setattr(G, "film_holds", lambda *a: True); monkeypatch.setattr(G, "film_over", lambda: None)
 
 def test_1_a_fault_of_our_code_leaves_the_record_at_once_and_costs_the_film_nothing(film, monkeypatch, crash):
+    """K30 G7: one film at a time also while ours rests (no second film beside it), and the rest mark is "after" ("aside" is the money eyemend lays aside)."""
     monkeypatch.setattr(CF, "make", _broken)
     for k in range(3): assert not CF.run(NOW)["ok"]
     assert "KeyError" in crash.read_text(encoding="utf-8") and "test_walk" in crash.read_text(encoding="utf-8")
-    p = _kept(); assert p["jobs"] == 4 and p["ours"] == 3 and core.parse_iso(p["aside"]) == NOW + D
-    assert CF.current() is None, "it rests a day, and the next film is not held up"
+    p = _kept(); assert p["jobs"] == 4 and p["ours"] == 3 and core.parse_iso(p["after"]) == NOW + D
+    assert CF.current()["id"] == FID, "it rests a day, and no second film is begun beside it"
     assert len(_rows("Owner_Actions", episode_id=FID)) == 1
-    _paper(**dict(p, aside=core.iso(NOW - H))); assert CF.current()["id"] == FID, "never given up: it is taken up again"
+    _paper(**dict(p, after=core.iso(NOW - H))); assert CF.current()["id"] == FID, "it is taken up again"
 
 @pytest.mark.parametrize("x", [CF.Waits("the job's time is used: goes on from here"), ConnectionError("reset"), TimeoutError("slow"), OSError(28, "No space left on device")])
 def test_1_a_wait_or_the_weather_is_no_fault(film, monkeypatch, crash, x):
@@ -53,7 +54,7 @@ def test_1_a_paid_call_our_code_broke_waits_for_other_code_and_is_never_paid_thr
     p = {"id": FID, "title": "Title One", "asked_again": [f"check@{CF._of({'id': FID})}"], "out": "check", "broke": ["check", "aaa"]}; monkeypatch.setattr(CF, "_keep", lambda *a: None)
     monkeypatch.setenv("GITHUB_SHA", "aaa")
     with pytest.raises(CF.Waits): CF._once_more(p, "check")
-    assert p["aside"]; monkeypatch.setenv("GITHUB_SHA", "bbb"); assert CF._once_more(p, "check") is True and CF._once_more(p, "check") is False
+    assert p["after"]; monkeypatch.setenv("GITHUB_SHA", "bbb"); assert CF._once_more(p, "check") is True and CF._once_more(p, "check") is False
     assert CF._once_more({"id": FID, "asked_again": [f"check@{CF._of({'id': FID})}"]}, "check") is False, "two killed jobs: as before"
 
 def test_1_the_sets_the_joined_film_and_the_covers_say_it_too(monkeypatch, crash, setting):
@@ -200,16 +201,18 @@ IDEA = {"situation": "a moment", "hero": "calm, holding on", "others": "a crowd 
 def _film(kind): return {"title": "Title One", "lines": [{"say": "a b", "seen": "c"}], "paper": {"tell_kind": kind, "people": [{"name": "Ann", "looks": "a green coat"}]}}
 
 def test_k_each_kind_orders_its_own_light_and_no_kind_is_the_wish(painted):
+    """K30 4c: only the power film (and one without a kind) is built the power film's way; DANGER and WISH have their own layout now."""
     from whatifs import samplekinds as SK
     said = {k: LC.order(IDEA, _film(k)) for k in LC.KINDS}; assert set(LC.KINDS) | {"POWER"} == set(TK.blocks())
     for k, t in said.items(): assert LC.NEON in t and [x for x in LC.KINDS if LC.KINDS[x] + "," in t] == [k] and "{" not in t and len(t) <= SK.text_most(LC.WIDE_KIND) and t.isascii() and "no logo, no border" in t and t.startswith("The attached picture shows how OUR CARTOON PEOPLE are drawn") and "NOBODY realistic" in t and "cinematic" not in t
-    love = said["LOVE"]; assert "explod" not in love.lower() and TK.GROWN in love and "of the same size" in love and LC.TWO in love and all(LC.TWO in t for t in said.values()) and "never blushing" not in love and "A secret between two grown-ups" in love and "one impossible, intimate thing" in love and not any(x in love for x in ("butterflies", "every hand above")) and "RIGHT, enormous" not in love and "nobody dying" in love and "RIGHT, enormous" in said["DANGER"]
-    assert LC.order(IDEA, _film("")) == LC.order(IDEA, _film("WISH")) == LC.order(IDEA, _film("POWER")) and "never in bare skin" in LC.FEELING.lower() and "grown-ups only" in LC.FEELING
+    love = said["LOVE"]; assert "explod" not in love.lower() and TK.GROWN in love and "of the same size" in love and LC.TWO in love and all(LC.TWO in t for t in said.values()) and "never blushing" not in love and "A secret between two grown-ups" in love and "one impossible, intimate thing" in love and not any(x in love for x in ("butterflies", "every hand above")) and "RIGHT, enormous" not in love and "nobody dying" in love and "RIGHT, enormous" not in said["DANGER"] and "RIGHT, enormous" in LC.order(IDEA, _film("POWER"))
+    assert LC.order(IDEA, _film("")) == LC.order(IDEA, _film("POWER")) and "never in bare skin" in LC.FEELING.lower() and "grown-ups only" in LC.FEELING
     two = _film("WISH"); two["paper"]["people"].append({"name": "Bo", "looks": "a red hat"}); assert "a red hat" not in LC.order(IDEA, two) and "Bo: a red hat" in LC.order(dict(IDEA, others="Bo, in awe"), two)
 
 def test_k_the_ideas_are_asked_for_the_situation_and_kept_ones_of_before_still_paint(painted, monkeypatch):
+    """K30 4c: the calm-hero rule c is the power film's alone, so the ideas are asked for a power film."""
     from whatifs import models as M
-    asked = []; new = {"feeling": "f", "situation": "s one", "hero": "h", "others": "o", "place": "p", "said": "oh, fine.", "from_line": 0}; monkeypatch.setattr(M, "ask", lambda role, system, prompt, **k: asked.append(prompt) or {"ideas": [new, dict(new, said=""), dict(new, hero="")]}); got = LC.ideas({"id": "x"}, _film("WISH"))
+    asked = []; new = {"feeling": "f", "situation": "s one", "hero": "h", "others": "o", "place": "p", "said": "oh, fine.", "from_line": 0}; monkeypatch.setattr(M, "ask", lambda role, system, prompt, **k: asked.append(prompt) or {"ideas": [new, dict(new, said=""), dict(new, hero="")]}); got = LC.ideas({"id": "x"}, _film("POWER"))
     assert len(got) == 2 and got[0]["word"] == "oh, fine." and got[0]["moment"] == "s one" and '"oh, fine."' in LC.order(got[0], _film("WISH")) and all(f'"{k}"' in asked[0] for k in ("situation", "hero", "others", "place", "said", "feeling", "from_line")) and "CALM" in asked[0] and "thing_giant" not in asked[0]
     old = {"moment": "m", "hero_does": "does", "hero_face": "calm", "thing_giant": "a ring", "other": "", "sky_and_colours": "a street", "word": "3,000", "from_line": 0}; t = LC.order(old, _film("WISH")); assert "THE SITUATION: m." in t and "does, calm" in t and "a ring" in t and "outline: 3,000, all of it in white-hot into blood red" in t
 
@@ -252,9 +255,10 @@ def test_k_the_second_try_of_such_a_cover_shows_one_of_the_two_alone(painted, mo
 def _sheet(**kw): return {"id": "s1", "kind": "place", "moment": True, "flow": "wide", "of": "a room", "layout": "grid", "ground": "none", "beings": ["Ann", "Tim"], "people": [{"name": "Ann", "called": "the woman", "look": "a face", "clothes": "a coat"}, {"name": "Tim", "called": "the boy", "look": "small", "clothes": "a coat", "child": True}], "fields": [{"name": f"f{k}", "text": "t"} for k in range(4)], **kw}
 
 def test_k_the_painter_and_his_eye_know_that_lovers_are_grown_ups(painted, monkeypatch, tmp_path):
+    """K30 L: one look for all kinds (LOOK_GROWN and its half-closed lids are gone, ruled); the lovers' words come from tellkind alone."""
     from whatifs import flowplan as FP, paintbuy as PB
-    s = TK.on_sheets([_sheet()], {"tell_kind": "LOVE"})[0]; assert s["grown"] == ["Ann"] and TK.GROWN in FP.order(s) and FP.LOOK_GROWN in FP.order(s) and "under heavy half-closed lids" in FP.LOOK_GROWN and "evening gold" in FP.order(s) and TK.GROWN in FP.order(dict(s, flow="cast"))
-    plain = _sheet(); assert TK.on_sheets([plain], {}) == [_sheet()] and FP.LOOK_GROWN in FP.order(plain); assert "grown" not in TK.on_sheets([_sheet()], {"tell_kind": "WISH"})[0]
+    s = TK.on_sheets([_sheet()], {"tell_kind": "LOVE"})[0]; assert s["grown"] == ["Ann"] and TK.GROWN in FP.order(s) and FP.LOOK in FP.order(s) and "half-closed" not in FP.LOOK and "evening gold" in FP.order(s) and TK.GROWN in FP.order(dict(s, flow="cast"))
+    plain = _sheet(); assert TK.on_sheets([plain], {}) == [_sheet()] and FP.LOOK in FP.order(plain); assert "grown" not in TK.on_sheets([_sheet()], {"tell_kind": "WISH"})[0]
     pics = [str(tmp_path / f"{k}.png") for k in range(4)]; monkeypatch.setattr(PB, "_images", lambda f: []); asked = []; ok = {"ok": True, "fault": "", "faces": [], "wrong": [False] * 4}
     def eye(**kw): monkeypatch.setattr(PB, "_ask", lambda look, system, prompt, images, ep: asked.append(prompt) or json.dumps({**ok, **kw})); t = dict(s, fields=[dict(f) for f in s["fields"]]); return PB._check_moment(pics, t, None, "x"), t.get("_wrong")
     assert eye(child=[False] * 4) == ((True, ""), None) and "grown-ups" in asked[0] and "Ann" in asked[0]
@@ -326,7 +330,7 @@ def test_v_every_other_order_and_every_eye_has_him_too(painted, monkeypatch, tmp
 def test_v_no_call_to_a_model_stands_on_the_painted_road_unread():
     """The doors of the painted road, counted: a new one turns this red until it has its viewer (tellkind) and its number here."""
     import re
-    root = os.path.dirname(os.path.abspath(CW.__file__)); known = {"comicidea": 0, "telling": 0, "comicwrite": 3, "flowplan": 1, "paintplan": 0, "paintfilm": 0, "paintbuy": 4, "paintalive": 2, "masters": 0, "scenecut": 1, "loudcover": 4, "viewer": 2, "comiccheck": 2, "eyemend": 0, "besidehit": 1, "comicfilm": 3, "hourfilm": 0, "names": 1, "seo": 0, "breath": 0, "score": 0}
+    root = os.path.dirname(os.path.abspath(CW.__file__)); known = {"comicidea": 0, "telling": 0, "comicwrite": 3, "flowplan": 1, "paintplan": 0, "paintfilm": 0, "paintbuy": 4, "paintalive": 2, "masters": 0, "scenecut": 1, "loudcover": 4, "viewer": 2, "comiccheck": 2, "eyemend": 0, "besidehit": 1, "comicfilm": 3, "hourfilm": 0, "names": 1, "seo": 0, "breath": 0, "score": 0, "earlylook": 2}
     for f, n in known.items(): assert len(re.findall(r"\bM\.(?:ask|ask_batch|ask_vision|ask_video|_gemini)\(|\bSL\.(?:buy|picture_later)\(", open(os.path.join(root, f + ".py"), encoding="utf-8").read())) == n, f
 
 def test_v_what_looks_or_sounds_made_for_children_is_made_again(painted, monkeypatch, tmp_path):

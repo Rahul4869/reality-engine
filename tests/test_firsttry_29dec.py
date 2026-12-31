@@ -26,8 +26,9 @@ def test_paper_kind_sets_the_hero_voice_and_no_clue_is_he():
 
 
 def test_the_look_says_it_when_the_paper_has_no_kind():
+    """K30 4h: a look's words still tell the age; he or she comes only from the cast's own field "sex"."""
     assert CF.hero_voice({"people": [{"name": "hero", "look": "a small girl of nine"}]}) == "CHILD"
-    assert CF.hero_voice({"painted": {"sheets": [{"kind": "figure", "of": "hero", "look": "an old woman with grey hair"}]}}) == "OLDWOMAN"
+    assert CF.hero_voice({"people": [{"name": "hero", "sex": "she"}], "painted": {"sheets": [{"kind": "figure", "of": "hero", "look": "an old woman with grey hair"}]}}) == "OLDWOMAN"
     assert CF.hero_voice({"people": [{"name": "hero", "look": "a man of forty"}]}) == "HE"
 
 
@@ -39,12 +40,15 @@ def test_two_speakers_get_different_voices_and_hero_kind_beats_a_written_one():
 
 
 def test_a_named_heroine_gets_the_voice_of_a_woman():
-    people = [{"name": "Mira", "look": "a woman of thirty"}]
+    """K30 4h: by the cast's own field "sex", never by the word "woman" in her look."""
+    people = [{"name": "Mira", "look": "a woman of thirty", "sex": "she"}]
     assert CF.cast_voices(["Mira"], people, {"people": people})["Mira"] == "SHE"
 
 
 def test_the_hero_want_says_her_when_no_look_does():
-    assert CF.hero_voice({"people": [{"name": "Mira", "want": "save her child"}]}) == "SHE"
+    """K30 4h: the words of a want say nothing of who she is; the cast's own field "sex" does."""
+    assert CF.hero_voice({"people": [{"name": "Mira", "want": "save her child"}]}) == "HE"
+    assert CF.hero_voice({"people": [{"name": "Mira", "want": "save her child", "sex": "she"}]}) == "SHE"
 
 
 def test_years_old_is_not_an_old_man():

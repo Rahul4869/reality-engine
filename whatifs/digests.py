@@ -117,6 +117,11 @@ def head(kind="daily", now=None):
         from whatifs import remake as RMK
         if (hl := RMK.morning(now)): lines.append(hl)
     except Exception as e: log(f"the morning head's line about a held film was not built: {scrub(e)[:120]}", "WARN")
+    if kind == "weekly":                                                              # the month in one line: films made and still to come, and what is left
+        try:
+            from whatifs import governor as G
+            if (ml := G.month_line(now)): lines.append(ml)
+        except Exception as e: log(f"the weekly line of the month's films was not built: {scrub(e)[:120]}", "WARN")
     try: sb = SB.line(now)
     except Exception as e: sb = ""; log(f"the morning head's scoreboard line was not built: {scrub(e)[:120]}", "WARN")
     if sb: lines.append(sb)
@@ -150,6 +155,9 @@ def head(kind="daily", now=None):
             from whatifs import firsttry as FT
             if (ft := FT.line(now)): lines.append(ft)
         except Exception as e: log(f"the weekly line of the long films' first tries was not built: {scrub(e)[:120]}", "WARN")
+    if kind == "weekly":                                                              # JOB K17 D: a judge's question that lost its force, one plain line
+        from whatifs import badrule as BR
+        if (jl := BR.advice_line()): lines.append(jl)
     if kind == "weekly" and loc.day <= 7:                                             # the month's first weekly message: how much of what was ordered was right at once (24 Dec 2026)
         try:
             from whatifs import storytries as TRY

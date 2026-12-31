@@ -55,7 +55,7 @@ def test_before_his_tap_the_month_is_planned_inside_the_old_cells_and_nothing_is
     assert G.month_need_inr(full_library=True) == G.month_need_inr() == 8270 > G.cells_most_inr()
     y = G.yields(); b = y["bridge"]; sp = G.split(when)
     assert y["off"] == frozenset() and all(G.tool_on(i) for i in ALL5), sorted(y["off"])                 # what he hears: on
-    assert y["fits"] is False and b["clip_s_max"] == floor == G.short_clip_s_max() and b["reserve_inr"] == 300 and b["short_inr"] == pytest.approx(581.83, abs=0.01), y      # RULES 15 (V1): the one direction heads every ask and is priced, a few paise a Short
+    assert y["fits"] is False and b["clip_s_max"] == floor == G.short_clip_s_max() and b["reserve_inr"] == 300 and b["short_inr"] == pytest.approx(581.77, abs=0.01), y      # RULES 15 (V1): the one direction heads every ask and is priced, a few paise a Short
     assert sp["fit"] == sp["plan"] == 12 and G.max_long_videos() == 4, sp                                  # the count: never fewer
     assert G.can_start_episode()[0], G.can_start_episode()                                                 # what fits is made: nothing is held while the cap has room
     core.set_setting("BUDGET_FLOOR_INR", "6960"); core.set_setting("BUDGET_CEILING_INR", "6960"); _forget()      # a limit, in this test's own Sheet, at which the floor would fit: Rs 590 above the old seed

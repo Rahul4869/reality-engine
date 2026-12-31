@@ -885,7 +885,7 @@ def _budget_ok(est, now=None):
     if G.long_first():      # 25 Dec 2026: a begun Short goes on before the long films still to begin; a new one leaves them and all that is begun their money
         try:
             if mine := G.begun_next(now): room = G.film_room_inr(but=mine[1], now=now); return room >= mine[2], f"Rs {room:.0f} left, the begun Short needs Rs {mine[2]:.0f} more"
-            kept = G.long_kept(now); room = G.film_room_inr(now=now) - est; return room >= kept * G.long_price(), f"Rs {room:.0f} left after this, Rs {kept * G.long_price():.0f} kept for {kept} long film(s)"
+            kept = G.long_kept(now); keep = G.long_keep_inr(kept); room = G.film_room_inr(now=now) - est; return room >= keep, f"Rs {room:.0f} left after this, Rs {keep:.0f} kept for {kept} long film(s)"
         except Exception as e: log(f"money door: what is begun was not read, no Short is started: {str(e)[:100]}", "WARN"); return False, "what is begun was not read"
     left = max(0, min(G.episodes_left_this_month(now), G.max_long_videos() - G.long_videos_this_month()))
     room = G.production_room_inr() - est
@@ -3955,7 +3955,8 @@ def _route(rec, title, lines, out, cov, reviewed, now, seen=""):
             wait = min(S("SHORT_EYE_FOLLOW_H", float), wait or S("CREATIVE_REVIEW_WAIT_H", float))
         from whatifs import storyshort as STY
         if STY.told(rec) and wait is not None:                  # a story that passed goes out at its next posting slot, not a day later; until then his two buttons work as ever
-            from whatifs import storyrun as STR; to = STR.slot_h(now, tells(rec)); wait = wait if to is None else min(wait, to)
+            from whatifs import storyrun as STR, reachhelps as REACH; to = STR.slot_h(now, tells(rec), ep); wait = wait if to is None else min(wait, to)
+            wait = REACH.card_h(wait, ep)      # the card is sent later than `now`: the hour his silence posts it is no quarter mark either
         st.update("Specials", "id", ep, {"checks": "pass"})      # HANGS 1 (22 Dec): on record BEFORE the card goes out, as on the road below - a tick that ran while it was sent closed the card and kept the Short (specials._close_unchecked)
         upd = SP._await_review(out, {"title": title, "format": str(rec.get("format") or "")}, "short", ep, [{"who": "GUIDE", "line": l} for l in lines], checks=ck, seen=seen, wait_h=wait, fid=fid)
         upd["checks"] = "pass"                      # K13 (MEND list): the release rule's record on every fully checked Short - asked again at the moment of release (release.approved)

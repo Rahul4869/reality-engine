@@ -79,12 +79,19 @@ def recording(what, sid):
     d = json.loads(ST._file("first.json")); told = d["stories"]; k = told.index(f"{sid}.json") + d.get("breaths_from", 0) if f"{sid}.json" in told else int(hashlib.md5(f"{sid}|{what}".encode()).hexdigest()[:8], 16)
     return kin[k % len(kin)]
 
+LEAD_MOST_S, LEAD_KEPT_S = 0.2, 0.06      # K19: a sigh began 1.46 s into its file, a meow 1.32: each was heard so long after the frame of its cause
+def _from_onset(x):
+    """The recording from just before it sounds (its first sample within 20 dB of its peak); a lead of LEAD_MOST_S or less stays."""
+    on = int(np.argmax(np.abs(x) >= 0.1 * np.max(np.abs(x))))
+    if on <= LEAD_MOST_S * _SR: return x
+    y = np.array(x[on - int(LEAD_KEPT_S * _SR):]); k = int(0.005 * _SR); y[:k] *= np.linspace(0.0, 1.0, k); return y
+
 @functools.lru_cache(maxsize=None)
 def _rec(name):
     """One of our recordings, its samples at _SR, peak 1; None = it is not there or cannot be read: that sound is left out (track says so)."""
     try:
         import soundfile as sf
-        x, r = sf.read(os.path.join(RECORDED, f"{name}.ogg"), dtype="float64"); x = x if x.ndim == 1 else x.mean(1); return _peak(x) if r == _SR and len(x) else None
+        x, r = sf.read(os.path.join(RECORDED, f"{name}.ogg"), dtype="float64"); x = x if x.ndim == 1 else x.mean(1); return _peak(x if (library().get(name) or {}).get("place") else _from_onset(x)) if r == _SR and len(x) else None
     except Exception: return None
 
 def _put(out, at, x, g=1.0):

@@ -103,6 +103,8 @@ def _public(f, x, now):
     from whatifs.manage import paused
     st = x.get("status") or {}; pv = st.get("privacyStatus"); vid = f[1]
     if pv == "public": return None
+    from whatifs import reachhelps as REACH
+    if REACH.waking(vid): return ("later",)      # private for a few minutes by the wake, which brings it back itself
     if (parse_iso(st.get("publishAt")) or now) > now or HG.row(vid) and HG.row(vid).get("state") == HG.WAITING: return ("timed",)      # its own hour is still to come, or the HD gate has it in hand
     if _held(vid): return ("held",)
     if _views(x) > 0: return "closed", "film_changed", f"film_changed|{vid}|private", f"it was public and is {pv} now. Look at it in Studio: {STUDIO.format(vid)}"

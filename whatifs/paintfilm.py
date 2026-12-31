@@ -1031,18 +1031,42 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
                 rel = os.path.relpath(str(f["file"]), wd)
                 fields[str(f["name"])] = {"pic": rel.replace(os.sep, "/"), "points": pts[j] if isinstance(pts, list) and j < len(pts) and isinstance(pts[j], dict) else {},
                                           "ground": sh.get("ground") or "green"}
-            try:
-                from whatifs import setfilm as SF
-                names_list = [os.path.relpath(str(rec["sheet_file"]), wd)] if rec.get("sheet_file") else []
-                names_list += [os.path.relpath(str(f["file"]), wd) for f in rec.get("fields") or () if isinstance(f, dict) and f.get("file")]
-                if names_list:
-                    SF._store(p, f"paint-{sid}", wd, names_list, {"sheet": sid})
-            except Exception as e:
-                log(f"comic film {p['id']}: the painted sheet {sid} was not kept as an archive ({scrub(e)[:100]})", "WARN", p["id"])
+            from whatifs import setfilm as SF      # a sheet the Drive did not keep stops the job (_store): a later machine would have no picture of it
+            names_list = [os.path.relpath(str(rec["sheet_file"]), wd)] if rec.get("sheet_file") else []
+            names_list += [os.path.relpath(str(f["file"]), wd) for f in rec.get("fields") or () if isinstance(f, dict) and f.get("file")]
+            if rec.get("sheet_file") and os.path.isfile(str(rec["sheet_file"]) + ".order"): names_list.append(names_list[0] + ".order")
+            if rec.get("kept"): sh["kept"] = rec["kept"]
+            made = {str(f["name"]): fields[str(f["name"])] for f in rec.get("fields") or () if isinstance(f, dict) and str(f.get("name")) in fields}
+            if names_list:      # K30 M3/M4: the row carries the order it was painted from and what was made of it
+                SF._store(p, f"paint-{sid}", wd, names_list, {"sheet": sid, "order": rec.get("order"), "kept": rec.get("kept"), "made": made, "list": sh.get("fields")})
         else:
             sh["ready"] = False
             sh["fault"] = str(rec.get("fault") or "not usable")[:200]
         _dump(p, script, wd)
+
+    def _kept_before(sh, trial):
+        """K30 M4: an archive made from this very order makes the sheet ready: nothing is bought or judged again because the script is older than the archive."""
+        from whatifs import setfilm as SF
+        sid = str(sh.get("id") or ""); row = SF._rows(p).get(f"paint-{sid}")
+        try: note = json.loads(row.get("json") or "{}") if row and row.get("short_id") else {}
+        except ValueError: note = {}
+        if not note.get("made") or note.get("order") != PB.order_key(trial): return False
+        SF._back(p, wd, f"paint-{sid}")
+        fields.update(note["made"]); sh.update({"ready": True, **({"fields": note["list"]} if note.get("list") else {}), **({"kept": note["kept"]} if note.get("kept") else {})})
+        sh.pop("fault", None); lost.discard(sid)
+        if sid in (p.get("painted_lost") or []): p["painted_lost"].remove(sid)
+        if str(p.get("out") or "") == f"paint-{sid}": CF._back_in(p)
+        _dump(p, script, wd)
+        return True
+
+    def _order_of(sh):
+        """Is this sheet ready by an archive of the order it would be bought with now? (a sheet not yet due, its first sheet missing: no)"""
+        trial = with_reference(sh, dict(sh, text=PP.order(sh)))
+        return trial is not None and _kept_before(sh, trial)
+
+    def _bought(sid):
+        """K30 M5: the sheet is paid and in the store: a job stopped from here on has lost nothing."""
+        if str(p.get("out") or "") == f"paint-{sid}": CF._back_in(p)
 
     batch_SL = None
     if buy is None and S("PICTURE_HALF_PRICE_ON", bool):
@@ -1059,7 +1083,7 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
             if not isinstance(sh, dict):
                 continue
             sid = str(sh.get("id") or "")
-            if not sid or sid in lost or sh.get("ready") or sid == p.get("cause_sheet_left"):
+            if not sid or sh.get("ready") or sid == p.get("cause_sheet_left") or _order_of(sh) or sid in lost:
                 continue
             names = [str(f.get("name") or "") for f in sh.get("fields") or () if isinstance(f, dict)]
             if names and all(n in fields for n in names):
@@ -1076,7 +1100,7 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
             bf = lambda s=sid: CF._sent(p, f"paint-{s}")
             if SL.pic_known(s1):
                 try:
-                    rec = PB.sheet_ready(p["id"], trial, wd, buy=buy, pays=lambda need: _sheet_pays(p, need), look=look, paper=p, skip_pays=True, before_full=bf)
+                    rec = PB.sheet_ready(p["id"], trial, wd, buy=buy, pays=lambda need: _sheet_pays(p, need), look=look, paper=p, skip_pays=True, before_full=bf, kept=lambda s=sid: _bought(s))
                 except SL.PictureLater as x:
                     waiting.append(x); continue
                 if rec is not None:
@@ -1085,7 +1109,7 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
                     CF._back_in(p)
             elif SL.pic_known(s0):
                 try:
-                    rec = PB.sheet_ready(p["id"], trial, wd, buy=buy, pays=lambda need: _sheet_pays(p, need), look=look, paper=p, skip_pays=True, before_full=bf, defer_retry=to_order)
+                    rec = PB.sheet_ready(p["id"], trial, wd, buy=buy, pays=lambda need: _sheet_pays(p, need), look=look, paper=p, skip_pays=True, before_full=bf, kept=lambda s=sid: _bought(s), defer_retry=to_order)
                 except SL.PictureLater as x:
                     waiting.append(x); continue
                 if rec is not None:
@@ -1134,7 +1158,7 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
                 sh = by_sid.get(sid, item_sh)
                 bf = lambda s=sid: CF._sent(p, f"paint-{s}")
                 try:
-                    path = PB.buy_sheet(p["id"], trial, wd, buy=buy, pays=None, force=attempt > 0, paper=p, skip_pays=True, before_full=bf)
+                    path = PB.buy_sheet(p["id"], trial, wd, buy=buy, pays=None, force=attempt > 0, paper=p, skip_pays=True, before_full=bf, kept=lambda s=sid: _bought(s))
                 except SL.PictureLater as x:
                     waiting.append(x); continue
                 except SL.Unsettled as x:
@@ -1146,7 +1170,7 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
                     continue
                 if path:
                     try:
-                        rec = PB.sheet_ready(p["id"], trial, wd, buy=buy, pays=lambda need: _sheet_pays(p, need), look=look, paper=p, skip_pays=True, before_full=bf)
+                        rec = PB.sheet_ready(p["id"], trial, wd, buy=buy, pays=lambda need: _sheet_pays(p, need), look=look, paper=p, skip_pays=True, before_full=bf, kept=lambda s=sid: _bought(s), **({"second": True} if attempt else {}))
                     except SL.PictureLater as x:
                         if str(p.get("out") or "") == f"paint-{sid}":
                             CF._back_in(p)      # the first picture is here and kept by its order's name: not lost
@@ -1156,6 +1180,8 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
                     if str(p.get("out") or "") == f"paint-{sid}":
                         CF._back_in(p)
                 else:
+                    if PB.refused_now(p["id"], trial) and attempt == 0 and _sheet_pays(p, PB.sheet_inr() * (0.5 if CF.half_picture_on(p) else 1.0)):
+                        to_order.append((item_sh, PB.second_order(trial), 1, PB.REFUSED_SAY))      # refused: once more in other words, its own gate asked
                     sh["ready"] = False
                     sh["fault"] = f"the painted sheet {sid} was not bought: the seller or the money stop said no."
                     _dump(p, script, wd)
@@ -1170,7 +1196,7 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
             if not isinstance(sh, dict):
                 continue
             sid = str(sh.get("id") or "")
-            if not sid or sid in lost or sh.get("ready") or sid == p.get("cause_sheet_left"):
+            if not sid or sh.get("ready") or sid == p.get("cause_sheet_left") or _order_of(sh) or sid in lost:
                 continue
             names = [str(f.get("name") or "") for f in sh.get("fields") or () if isinstance(f, dict)]
             if names and all(n in fields for n in names):
@@ -1194,29 +1220,8 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
                 if sid == cause: _leave_sheet(p, sh); continue
                 log(f"comic film {p['id']}: no room for painted sheet {sid} ({scrub(e)[:120]}): stopping sheet buys", "WARN", p["id"])
                 break
-            CF._sent(p, f"paint-{sid}")
-            rec = PB.sheet_ready(p["id"], trial, wd, buy=buy, pays=lambda need: _sheet_pays(p, need), look=look)
-            if rec.get("ready"):
-                sh["ready"] = True
-                pts = rec.get("points") or []
-                for j, f in enumerate(rec.get("fields") or ()):
-                    if not isinstance(f, dict) or not f.get("ok"):
-                        continue
-                    rel = os.path.relpath(str(f["file"]), wd)
-                    fields[str(f["name"])] = {"pic": rel.replace(os.sep, "/"), "points": pts[j] if isinstance(pts, list) and j < len(pts) and isinstance(pts[j], dict) else {},
-                                              "ground": sh.get("ground") or "green"}
-                try:
-                    from whatifs import setfilm as SF
-                    names_list = [os.path.relpath(str(rec["sheet_file"]), wd)] if rec.get("sheet_file") else []
-                    names_list += [os.path.relpath(str(f["file"]), wd) for f in rec.get("fields") or () if isinstance(f, dict) and f.get("file")]
-                    if names_list:
-                        SF._store(p, f"paint-{sid}", wd, names_list, {"sheet": sid})
-                except Exception as e:
-                    log(f"comic film {p['id']}: the painted sheet {sid} was not kept as an archive ({scrub(e)[:100]})", "WARN", p["id"])
-            else:
-                sh["ready"] = False
-                sh["fault"] = str(rec.get("fault") or "not usable")[:200]
-            _dump(p, script, wd)
+            rec = PB.sheet_ready(p["id"], trial, wd, buy=buy, pays=lambda need: _sheet_pays(p, need), look=look, paper=p, before_full=lambda s=sid: CF._sent(p, f"paint-{s}"), kept=lambda s=sid: _bought(s))
+            _keep_sheet(sh, rec)
             CF._back_in(p)
     ready = [s for s in sheets if isinstance(s, dict) and s.get("ready")]
     main = _main_being(paper)
@@ -1299,7 +1304,7 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
     return script
 
 
-def replan(p, script, idxs, words=(), v=None, wd=None, ask=None, keep=0.0):
+def replan(p, script, idxs, words=(), v=None, wd=None, ask=None, keep=0.0, only=None):
     """New shots for the named lines (paintplan asked once more, with their words), planned again; only the changed lines come back. No room: nothing asked, nothing changed. Lines are named, shots are replaced: a shot covering a named line (one line, part of a long line, or two short ones) is asked again over the whole clock and replaced only where the new shot covers exactly its lines, so the film's times never move. Shots without clock times (the old way) are asked a line at a time as before."""
     if not is_painted(script) or not idxs:
         return []
@@ -1325,7 +1330,7 @@ def replan(p, script, idxs, words=(), v=None, wd=None, ask=None, keep=0.0):
     extra = " ".join(str(w or "").strip() for w in (words or ()) if str(w or "").strip())
     if isinstance(painted.get("flow"), dict):
         from whatifs import flowplan as FP
-        return FP.again(p, script, todo, extra, v, wd, ask, keep)
+        return FP.again(p, script, todo, extra, v, wd, ask, keep, only)
     files = _files(painted.get("fields") or {}, painted.get("sheets") or (), wd)
     fps = _fps(script)
     old_shots = painted.get("shots") or []
@@ -1524,11 +1529,13 @@ def segments(script, v=None):
     bounds = [max(bounds[i - 1], b) if i else b for i, b in enumerate(bounds)]
     bounds[-1] = int(round(total * fps))
     out = []
+    from whatifs import paintalive as PA
     for i, plan in enumerate(plans):
         if i >= len(bounds) - 1:
             break
         a, b = bounds[i], bounds[i + 1]
         shot = shots[i] if i < len(shots) and isinstance(shots[i], dict) else {}
+        plan = PA.covered(plan, (b - a) / fps)      # RULES 81: what stands after the last day is on screen 2 s at most
         if isinstance(plan, list) and plan:
             views = [p if isinstance(p, dict) else {"secs": 0, "layers": []} for p in plan]
             dur_s = float(times[i][1] - times[i][0])
@@ -2136,6 +2143,8 @@ def covers(p, script, wd):
             ref = _main_face_ref(script, wd)
             cands = LC.make(p, script, wd, ref)
             chosen = LC.pick(cands, wd, p.get("id")) if cands else []
+        except LC.Again:
+            raise
         except M.BatchLater:
             raise
         except Exception as e:

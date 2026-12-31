@@ -225,6 +225,18 @@ def film_card(now):
     """End screens of public long films now go into the single weekly Studio card (shortslab.link_pack), never as separate cards."""
     return None
 
+def give_back(film_id, vid, now=None):
+    """The way back of a Short this channel had public minutes ago and set private itself for a moment (whatifs/reachhelps.py, the wake). The door is
+    asked; HIS refusal and a film the judge failed stay private. Its other answers (the month's count, another cut's row) speak of a NEW film: this very
+    file was public, so it goes back. A record that cannot be read holds nothing. True when YouTube took the change."""
+    from whatifs import publish as PUB, publicdoor as DOOR
+    try:
+        ok, why = DOOR.may_go_public(film_id, "the wake of a stuck Short", None, "short", now, vid=vid)
+        if not ok and (DOOR.his_refusal(film_id) or DOOR.verdict(film_id)[0] == "fail"): return False
+        if not ok: log(f"HD gate: {film_id} goes back to public after its wake although the door says '{why}': it was public with this file", "WARN")
+    except Exception as e: log(f"HD gate: the door could not be asked about {film_id} ({scrub(e)[:100]}): it was public minutes ago, so it goes back", "WARN")
+    return bool(PUB.yt_set_privacy(vid, "public"))
+
 # ------------------------------------------------------------------ the long video (step 10): its public time moves, it is never made public by code
 LONG_STATUSES = ("SCHEDULED", "AWAITING_APPROVAL")       # a video uploaded with its time; only a SCHEDULED one's time is ever moved
 
@@ -309,6 +321,9 @@ def film_cards(now):
             else:
                 text = f"'{r.get('title') or fid}' is public. Optional: its end screen with the next film, about 30 seconds in Studio, then tap Done: https://studio.youtube.com/video/{vid}/edit"
                 buttons, default = [("Done", "DONE")], "it stays without an end screen"
+            from whatifs import longlearn as LL
+            if (hit := LL.answered(fid)) and (old := LL.films()[hit]).get("yt_id"):      # JOB K21: the end screen of the film that broke out leads here
+                text += f"\nMost of all: '{old.get('title') or hit}' broke out and this film follows it. Set that film's end screen to this one: https://studio.youtube.com/video/{old['yt_id']}/edit"
             NT.send("end_screen", text, buttons, episode=fid, default=default, expires_h=168, dedupe_key=key)
             if _told(key) and not any(x.get("stage") == SEO.LONG_STAGE and str(x.get("episode_id")) == fid and x.get("status") == "added" for x in store().rows("Feature_Ledger")):      # only once the card is on record
                 ok = PUB.yt_playlist(vid, *SEO.LONG_LIST)      # written where seo.long_list reads it: a film stands once in the list, and a refused one is asked again

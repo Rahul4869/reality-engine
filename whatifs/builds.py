@@ -6,8 +6,10 @@ from whatifs import machine_time as MT          # PR10 R5 (M3): outside the room
 
 API = "https://api.github.com"
 
-def _h(own=False):
-    tok = (not own and env("GH_MERGE_TOKEN")) or env("GH_ACTIONS_TOKEN") or env("GH_TOKEN")      # v11.1: the tick's own token (actions: write only)
+_EXPIRED = [False]      # JOB K22: GitHub refused his GH_MERGE_TOKEN as no key at all (_his_key): the run's own key serves
+
+def _h(tok="", own=False):
+    tok = tok or (not own and not _EXPIRED[0] and env("GH_MERGE_TOKEN")) or env("GH_ACTIONS_TOKEN") or env("GH_TOKEN")      # v11.1: the tick's own token (actions: write only)
     return {"Authorization": f"Bearer {tok}", "Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28"}
 
 def either(call):
@@ -29,6 +31,7 @@ def dispatch(workflow, inputs, ref="main"):
         go = _priced(inputs)
         if go is None: return False
         inputs, est = go
+    if not FAKE: _his_key()
     if FAKE: log(f"FAKE dispatch {workflow} {json.dumps(inputs)[:120]}"); ok = True
     else:
         import requests
@@ -39,6 +42,28 @@ def dispatch(workflow, inputs, ref="main"):
     if ok: _accepted(workflow)
     if ok and est is not None: _book(inputs, est)
     return ok
+
+HIS_KEY = "pipeline_stop|hiskey"      # not under REFUSED_KEY: its headline would say a job was not started
+def his_key_expired():
+    """True = GitHub refuses GH_MERGE_TOKEN as no key at all (asked now)."""
+    if not FAKE: _his_key()
+    return _EXPIRED[0]
+
+def _his_key():
+    """His key expires (a year at most) and every start of a film went with it. Asked before a start: refused (401) = the run's own key starts the jobs and ONE line says which to renew; it leaves when his key works. Never raises."""
+    his, own = env("GH_MERGE_TOKEN"), env("GH_ACTIONS_TOKEN") or env("GH_TOKEN")
+    if not (his and own) or own == his: return      # as either(): there is a second key to start with
+    try:
+        import requests
+        from whatifs import notify as NT
+        code = requests.get(f"{API}/repos/{env('GH_REPO')}", headers=_h(his), timeout=15).status_code
+        if code not in (200, 401): return
+        _EXPIRED[0] = code == 401
+        if _EXPIRED[0]:
+            NT.send("pipeline_stop", "Your GitHub key GH_MERGE_TOKEN is refused (it has most likely expired): no new long film is begun and your Merge button does not work. Make a new key on GitHub "
+                    "(Settings, Developer settings) and save it as the secret GH_MERGE_TOKEN. Shorts and finished films go on.", tier="now", default="long films wait for the new key", dedupe_key=HIS_KEY)
+        elif any(x.get("dedupe_key") == HIS_KEY for x in NT.open_rows()): NT.close_key(HIS_KEY, "your GitHub key works again")
+    except Exception as x: log(f"the GitHub key was not asked about: {scrub(x)[:120]}", "WARN")
 
 def _machine_room(inputs):
     """M11: every build meets the machine's door here too (one that waited for the 1st, one a card starts): refused, it stays where it waits and he is told."""
@@ -120,7 +145,7 @@ def _month_room(inputs):
     (governor.production_room_inr keeps the other pockets out). 0.0 for every other build, and after MONTH_REPAIRS of them this month."""
     from whatifs import governor as G
     if str(inputs.get("kind")) != "repair" or not str(inputs.get("spec") or "").startswith(STOPS_FILMS) or _month_repairs() >= MONTH_REPAIRS or G.monthly_cap_reached(maintenance=True): return 0.0
-    return max(0.0, G.production_room_inr() + max(0.0, S("BUDGET_MAINT_RESERVE_INR", float)) - G.build_reserve_used_inr())
+    return max(0.0, G.production_room_inr() + G.maint_inr() - G.build_reserve_used_inr())
 
 def _key(inputs):
     """A build's one key (its waiting entry, its card, the machine-time hold). JOINB J7 (TO-a): every repair of a FAILED RUN has one key - while one
@@ -198,7 +223,7 @@ def holds_at(est, room, repair=False):
         from whatifs import governor as G
         if not repair and est > S("BUILDS_MONTH_INR", float) - G.builds_spent_inr(): return None      # TO1 (g): the upper stop is never a repair's
         prod = G.production_room_inr()
-        maint = max(0.0, S("BUDGET_MAINT_RESERVE_INR", float)) - G.build_reserve_used_inr() + min(0.0, prod)
+        maint = G.maint_inr() - G.build_reserve_used_inr() + min(0.0, prod)
         free = G.build_free_inr(repair)      # THIRD PR T9 follow-up: as build_room_inr reads it, by the same function (a bridge's saving is never a build's); JOINB: M, never the reserve's part that bridges the month)
         now_b = G.cap_inr() - G.breakout_fund_inr(); most = G.cells_most_inr()
     except Exception as x: log(f"the budget that would hold a build was not read ({scrub(x)[:120]})", "WARN"); return None

@@ -129,7 +129,8 @@ def pause_refused(title, vid, at, ref):
             f"tap Save: https://studio.youtube.com/video/{vid}/edit", episode=ref, dedupe_key=f"uploads_private|pause|{ref}")
 
 def light_pass():
-    """A quiet pass of the clock does only what may never wait: his KILL, and in a pause the films that still carry a date."""
+    """A quiet pass of the clock does only what may never wait: a woken Short, his KILL, and in a pause the films that still carry a date."""
+    from whatifs import reachhelps as REACH; REACH.restore()
     kill_check()
     if paused(): hold_scheduled("paused")
     return {"action": "quiet"}
@@ -457,6 +458,7 @@ def tick():
     JOB["name"] = "tick"; FAULTS.clear()
     try: store().hold(TICK_TABS + DASH_TABS + WORD_TABS + _exam_tab(), TICK_READ_KEEP_S)             # JOB 2B N1 (LIVE_AUDIT A2/A3): the tabs it reads in ONE request, kept for its first minute - a failed batch only means the reads as before
     except Exception as x: log(f"the tick's one batch read skipped: {scrub(x)}", "WARN")
+    from whatifs import reachhelps as REACH; REACH.restore()      # first of all, paused or not: a Short the wake set private is public again (never raises)
     kill_check()
     try:                                                               # T11 of job 26 (R10): YouTube's own clock never posts a film the judge did not pass (paused or not)
         from whatifs import publicdoor as DOOR, judgejob as JJ; DOOR.sweep_private(); JJ.tick()      # T12: the waiting films judged, their judged hours counted (not while paused; PR 0: nor on a machine without ffmpeg)
@@ -705,6 +707,7 @@ def tick():
             from whatifs import digests as DGS; DGS.tick()
         except Exception as x: log(f"WhatsApp briefs skipped: {scrub(x)}", "WARN")
     except Exception as x: log(f"owner messages skipped: {scrub(x)}", "WARN")
+    REACH.tick()                                                # the helps for reach, after Publishing's own pass: hashtags, stories, second openings, one wake (never raises)
     try:                                                        # v12: the organisation's SLA watchdog (overdue memos climb the ladder) and the check for runs that never reported
         from whatifs.org import memos as MEMO, runner as ORGR, execute as EXE
         if ORGR.on(): MEMO.watchdog(); ORGR.audit(); EXE.engine_tick()          # the Execution Engine's pass: start, verify or roll back every change made by ticket

@@ -338,29 +338,89 @@ def _ours():
     return [t for t in films + [d.get("title") for d in kept] if t], [w for w in (d.get("wish") for d in late) if w]
 
 
-def screen(got, theirs=(), recs=None, later=None):
-    """(the ideas that stand, [(title, why)] thrown out): every field of the closed words, none of the last films' words, a title that begins START, nothing too like
-    ours (or one of the batch before it), nothing of their titles (`theirs`, the long hits read, or a title studied on the tabs), nothing unsafe.
-    With the click's rules on, a title over them too (clickrules.title_faults); `later` then takes [(idea, [why])] of the ideas that fail by their title alone."""
-    from whatifs import storyshort as SS, topickinds as TK, wordcheck as WC
-    on = W.on(); start = "What If " if on else _START_OLD
+MISNAMED = {"stake": "stakes", "rules": "rule", "catches": "catch", "wishes": "wish", "titles": "title", "endings": "ending", "openings": "opening", "engines": "engine", "palettes": "palette", "worlds": "world", "forms": "form"}
+
+def named(d):
+    """An idea's fields under their own names: a capital, a space or a plural throws no idea away. A field that stands under its own name wins."""
+    out = {}
+    for k, v in sorted(d.items(), key=lambda x: str(x[0]) != MISNAMED.get(str(x[0]).strip().lower().replace(" ", "_"), str(x[0]).strip().lower().replace(" ", "_"))):
+        n = str(k).strip().lower().replace(" ", "_"); out.setdefault(MISNAMED.get(n, n), v)
+    return out
+
+FIELD_FAULT = re.compile(r"(says no |empty$|does not begin|form '|world '|new_world |(engine|palette|opening|ending) ')")      # screen's reasons a field can mend
+
+
+def _starts():
+    start = "What If " if W.on() else _START_OLD
     try:
         from whatifs import longcold as LC
-        starts = (start,) + LC.title_starts()      # JOB K15 door 1, third change: another form of title stands while it is in force
-    except Exception: starts = (start,)
+        return (start,) + LC.title_starts()      # JOB K15 door 1, third change: another form of title stands while it is in force
+    except Exception: return (start,)
+
+
+def _new_world(nw): return bool(nw and len(nw.split()) <= 12 and re.fullmatch(r"[A-Za-z][A-Za-z ,'-]*", nw) and not unsafe(line=nw))
+
+
+def _lacking(d, ok):
+    """{field: the words it may hold, "" = free} for every field of an idea that is missing or not allowed."""
+    on = W.on(); said = lambda k: " ".join(str(d.get(k) or "").split()); out = {}; req = CORE; t = said("title")
+    if not (t.startswith(_starts()) and (not on or {"you", "your"} & set(_words(t)))): out["title"] = 'begins "What If", holds You or Your' if on else f'begins "{_START_OLD.strip()}"'
+    if not said("wish"): out["wish"] = ""
+    out.update({k: ", ".join(v) for k, v in ok.items() if said(k) not in v})
+    if on:
+        form, world = said("form").lower(), said("world")
+        if form in W.FORMS: req = W.required_fields(form)
+        else: out["form"] = ", ".join(W.FORMS); req = ("rule", "catch", "force", "price", "stakes")      # the form is not known yet
+        if world == "new" and not _new_world(said("new_world")): out["new_world"] = "at most twelve words"
+        elif world != "new" and world not in W.names(): out["world"] = ", ".join(W.names()) + ', or "new" with "new_world"'
+    out.update({k: "" for k in req if not said(k)})
+    return out
+
+
+def mended(got, why, ask, episode=None):
+    """The ideas thrown out for a field, asked ONCE for every field they lack or hold wrongly: those given an answer. A call that fails gives none."""
+    from whatifs import comicwrite as CW
+    from whatifs.core import log, scrub
+    failed = [t for t, bad in why if FIELD_FAULT.match(bad)]; ok = allowed(); rows = []
+    for d in got:
+        t = " ".join(str(d.get("title") or "").split()) if isinstance(d, dict) else None
+        if t not in failed: continue
+        failed.remove(t)
+        if lack := _lacking(d, ok): rows.append((d, lack))
+    if not rows: return []
+    prompt = ("GIVE EACH FIELD, one short sentence.\n" + "\n".join(f"{n}. {d.get('title')}: {d.get('wish')} GIVE: " + "; ".join(f"{k} (one of: {v})" if v else k for k, v in lack.items()) for n, (d, lack) in enumerate(rows, 1))
+              + '\nAnswer ONLY with this JSON: {"ideas": [{"n": 1, "<field>": "..."}]}')
+    room = min(IDEA_TOKENS, max(RETITLE_TOKENS, 30 * sum(len(lack) for _d, lack in rows)))
+    try: new = {int(x["n"]): named(x) for x in CW._json(ask(IDEA_ROLE, prompt, system="You complete film ideas. Answer with JSON only.", max_tokens=room, episode=episode, step="titles"))["ideas"]}
+    except Exception as e: log(f"comic ideas: the missing fields were not given ({scrub(e)[:80]})"); return []
+    out = []
+    for n, (d, lack) in enumerate(rows, 1):
+        keys = [*lack, *(["new_world"] if "world" in lack else [])]
+        if fill := {k: new[n][k] for k in keys if n in new and str(new[n].get(k) or "").strip()}: out.append(dict(d, **fill))
+    return out
+
+
+def screen(got, theirs=(), recs=None, later=None, beside=()):
+    """(the ideas that stand, [(title, why)] thrown out): every field of the closed words, none of the last films' words, a title that begins START, nothing too like
+    ours (or one of the batch before it, or of `beside`, the ideas already standing), nothing of their titles (`theirs`, the long hits read, or a title studied on the tabs), nothing unsafe.
+    With the click's rules on, a title over them too (clickrules.title_faults); `later` then takes [(idea, [why])] of the ideas that fail by their title alone."""
+    from whatifs import storyshort as SS, topickinds as TK, wordcheck as WC
+    from whatifs.clickrules import no_part
+    on = W.on(); start = "What If " if on else _START_OLD
+    starts = _starts()
     ok = allowed(recs); titles, wishes = _ours(); kinds = TK.kind_names(); out, why = [], []
     wnames = set(W.names()) if on else set()
     for d in got if isinstance(got, list) else []:
         if not isinstance(d, dict): continue
         fields = KEYS + CORE + (("force", "price") if on else ())
-        i = {k: " ".join(str(d.get(k) or "").split()) for k in fields}; t = i["title"]
+        i = {k: " ".join(str(d.get(k) or "").split()) for k in fields}; t = i["title"] = no_part(i["title"])      # K30: never a "Part Two"
         form = str(d.get("form") or "").strip().lower() if on else ""
         req = W.required_fields(form) if on and form in W.FORMS else CORE
         if on:
             i["form"] = form
             wraw = str(d.get("world") or "").strip()
             nw = " ".join(str(d.get("new_world") or "").split())
-            if wraw == "new" and nw and len(nw.split()) <= 12 and re.fullmatch(r"[A-Za-z][A-Za-z ,'-]*", nw) and not unsafe(line=nw):
+            if wraw == "new" and _new_world(nw):
                 i["world"] = "new"; i["new_world"] = nw
             elif wraw in wnames: i["world"] = wraw
         if str(d.get("kind") or "").strip() in kinds: i["kind"] = str(d["kind"]).strip()      # JOB K14: it goes with the idea, also through a new title
@@ -379,8 +439,8 @@ def screen(got, theirs=(), recs=None, later=None):
             bad = bad or ("new_world is not one plain line of at most twelve words" if str(d.get("world") or "").strip() == "new" else f"world '{str(d.get('world') or '').strip()}' is not allowed")
         title_ok = t.startswith(starts) and (not on or bool(set(_words(t)) & {"you", "your"}))
         bad = bad or ("empty" if not i["wish"] else "") or next((f"says no {k}" for k in req if not i.get(k, "")), "") or ("" if title_ok else f"does not begin '{start.strip()}' with You or Your") if on else bad or ("empty" if not i["wish"] else "") or next((f"says no {k}" for k in CORE if not i[k]), "") or ("" if t.startswith(starts) else f"does not begin '{_START_OLD.strip()}'")
-        bad = bad or next((f"too like '{x}'" for x in titles + [o["title"] for o in out] if SS._share(t, x) >= ALIKE), "")
-        bad = bad or next((f"its wish is too like '{x}'" for x in wishes + [o["wish"] for o in out] if SS._share(i["wish"], x) >= ALIKE), "")
+        bad = bad or next((f"too like '{x}'" for x in titles + [o["title"] for o in (*beside, *out)] if SS._share(t, x) >= ALIKE), "")
+        bad = bad or next((f"its wish is too like '{x}'" for x in wishes + [o["wish"] for o in (*beside, *out)] if SS._share(i["wish"], x) >= ALIKE), "")
         bad = bad or ("too like a title of others" if any(echoes(t[len(start):], x) or SS._share(t, x) >= ALIKE for x in theirs) or WC.studied(t) else "")
         said = unsafe(t, " ".join([i["wish"]] + [i.get(k, "") for k in req])); bad = bad or ("unsafe: " + "; ".join(said) if said else "")
         if not bad:
@@ -427,14 +487,28 @@ def _title_rules(t):
         log(f"comic ideas: the title rules were not asked: {scrub(e)[:100]}", "WARN"); return []
 
 
-def retitle(later, ask, theirs=(), episode=None):
+def retitle(later, ask, theirs=(), episode=None, beside=()):
     """The ideas that failed by their title alone, sent back to the writer ONCE with the reason: those whose new title stands. A call that fails gives none."""
     from whatifs import clickrules as CK, comicwrite as CW
     from whatifs.core import log, scrub
     prompt = "THE TITLES:\n" + "\n".join(f"{n}. {i['title']} (because {'; '.join(f)})" + (f" {KIND.one(i)}" if KIND.of(i) else "") for n, (i, f) in enumerate(later, 1))
     try: new = CW._json(ask(IDEA_ROLE, prompt, system=KIND.at_head(CK.TITLE_ASK.replace("A twelve-year-old understands it", "It is understood", 1) if KIND.one() else CK.TITLE_ASK, craft="title"), max_tokens=RETITLE_TOKENS, episode=episode, step="titles"))["titles"]
     except Exception as e: log(f"comic ideas: no new titles ({scrub(e)[:80]})"); return []
-    return screen([dict(i, title=t) for (i, _f), t in zip(later, new if isinstance(new, list) else [])], theirs)[0]
+    return screen([dict(i, title=t) for (i, _f), t in zip(later, new if isinstance(new, list) else [])], theirs, beside=beside)[0]
+
+
+SHOWN_MOST = 300      # the letters of our last titles the idea writer is shown
+
+
+def _made():
+    """The newest of our own films' titles, without their common opening: the writer is told to be unlike them and must see them."""
+    from whatifs import telling as TL
+    said = []
+    for _r, d in newest(REC):
+        t = TL.short(d.get("title"))
+        if t and len("; ".join(said + [t])) > SHOWN_MOST - 40: break
+        if t: said.append(t)
+    return "OUR PAST TITLES, the newest first: " + "; ".join(said) if said else ""
 
 
 def make(wishes, ask, theirs=(), episode=None):
@@ -465,7 +539,7 @@ def make(wishes, ask, theirs=(), episode=None):
         hungry = W.line(ideas("taken"), ideas("waiting"))[:6]
         if hungry: prompt += "\n\nTHE WORLDS:\n" + "\n\n".join(W.card_text(h) for h in hungry) + "\nJoin every world with an engine: a bare world flops."
     from whatifs import firsttry as FT
-    prompt = CW._prompt(prompt, TK.lines(), CW.learned(), FT.taught("idea"))
+    prompt = CW._prompt(prompt, _made(), TK.lines(), CW.learned(None, True), FT.taught("idea"))
     n = MAKE
     if isinstance(ask, Purse) and not ask.fits(IDEA_ROLE, prompt, _idea_system(), IDEA_TOKENS)[2]: n = MAKE // 2      # a dearer writer: half the ideas inside the same Rs 20, never none for ever
     try: d = CW._json(ask(IDEA_ROLE, prompt, system=_idea_system().replace("@@N@@", str(n)), max_tokens=IDEA_TOKENS * n // MAKE, episode=episode, step="ideas"))
@@ -485,9 +559,12 @@ def make(wishes, ask, theirs=(), episode=None):
             try: n = int(raw) if not isinstance(raw, bool) and not (isinstance(raw, float) and raw != int(raw)) else 0
             except (TypeError, ValueError, OverflowError): n = 0
             if 1 <= n <= len(tlines): x["typed"] = tlines[n - 1]
+    if isinstance(reply, list): reply = [named(x) if isinstance(x, dict) else x for x in reply]
     later = []; stand, out = screen(reply, theirs, later=later)
+    if more := mended(reply if isinstance(reply, list) else [], out, ask, episode):
+        got_, _why = screen(more, theirs, later=later, beside=stand); stand += got_; out = [(t, w) for t, w in out if t not in {i["title"] for i in got_}]
     if later:
-        stand = TK.forward(stand + retitle(later, ask, theirs, episode), reply if isinstance(reply, list) else [])
+        stand = TK.forward(stand + retitle(later, ask, theirs, episode, stand), reply if isinstance(reply, list) else [])
         if not stand: stand = [min(later, key=lambda x: len(x[1]))[0]]      # never a stop for a title's form: the best of them goes on to the judge
     if W.on() and len(stand) >= 5 and (len({W.of(i) for i in stand}) < 5 or len({str(i.get("form") or "") for i in stand}) < 3):
         return [], out + [(i["title"], "one call's ideas stand in at least five worlds and three forms") for i in stand]      # a bare season of one world is no season: the call is thrown away whole, never filed in pieces
@@ -556,15 +633,18 @@ def judge(got, ask, episode=None, views=None, market=None):
         if not W.on(): return _ASKED_OLD
         return _ASKED_NEW + (("rule", "catch") if str(i.get("form") or "") in W.RULE_FORMS else ())
     def yes(v, q): return _yes(v.get(q)) if not one else not (v.get(q) is False or re.match(r"\W*(no|false)\b", str(v.get(q) or ""), re.I))      # painted: a field left out or worded otherwise is no "no"
+    from whatifs import badrule as BR
+    BR.judged_all([(f"idea:{q}", not yes(v, q), str(got[n - 1].get("title") or "")) for n, v in said.items() for q in asked(got[n - 1]) if q in v])      # JOB K17 D: every answer counted, a no with the idea it refused
+    advises = {q for q in (*_ASKED_NEW, *_ASKED_OLD, "rule", "catch") if BR.advice(f"idea:{q}")}      # a question that mostly says no refuses nothing
     def stands(n, v, asks=True):
-        return all(yes(v, q) for q in asked(got[n - 1]) if q != "asks" or (asks and q in v))      # no "asks" answer = not asked
-    weak = {n: [] for n in said}
+        return all(yes(v, q) for q in asked(got[n - 1]) if q not in advises and (q != "asks" or (asks and q in v)))      # no "asks" answer = not asked
+    weak = {n: [] for n in said}; copies = set()      # another's film never stands: not by advice, not as the best of a refused round
     if one:      # ADVICE, never a refusal (1703 and what he said after it): what is weak puts an idea behind one that has it all, and goes with it to the storyteller, who makes it strong first
         for n, v in said.items():
             own = " ".join(str(v.get("own") or "").split())[:200]; five = v.get("holds") if isinstance(v.get("holds"), dict) else {}
             if re.match(r"\W*(no|none)\s*([:;,.(-]|$)", own, re.I):      # "No one ..." may be the wish itself
                 weak[n].append(["his own wish in it", re.sub(r"^\W*(no|none)\b\W*", "", own, flags=re.I)[:120] or "it is somebody else's story"])
-                if re.search(r"\bcop(y|ied)\b", own, re.I): v["friend"] = "no"      # another's film is no weakness: it is not ours to tell
+                if re.search(r"\bcop(y|ies|ied)\b", own, re.I): copies.add(n)      # another's film is no weakness: it is not ours to tell
             elif len(own.split()) >= 3: got[n - 1]["own"] = own
             weak[n] += [[q, re.sub(r"^\W*(no|false)\b\W*", "", " ".join(str(five.get(q)).split()), flags=re.I)[:120] or "weak"] for q in KIND.HOLDS if five.get(q) is False or re.match(r"\W*(no|false)\b", str(five.get(q) or ""), re.I)]
             if weak[n]: got[n - 1]["deepen"] = weak[n][:3]
@@ -574,14 +654,19 @@ def judge(got, ask, episode=None, views=None, market=None):
         if all_ := [q for x in weak.values() for q, _why in x]:
             from whatifs import firsttry as FT
             FT.refused("idea", f"what was weak most often in the last ideas: {max(all_, key=all_.count)}")      # nothing was refused: the next ideas' maker reads it
-    stand = [(n, v) for n, v in said.items() if stands(n, v)]
+    ours = {n: v for n, v in said.items() if n not in copies}
+    stand = [(n, v) for n, v in ours.items() if stands(n, v)]
     if no := [q for n, v in said.items() for q in asked(got[n - 1]) if q in v and not yes(v, q)]:
         from whatifs import firsttry as FT
         FT.refused("idea", f"the judge's most frequent no was to: {max(no, key=no.count)}")
     if not stand:      # 29 Dec 2026: the curiosity question alone never empties a round
-        stand = [(n, v) for n, v in said.items() if stands(n, v, asks=False)]
+        stand = [(n, v) for n, v in ours.items() if stands(n, v, asks=False)]
         from whatifs.core import log
         if stand: log(f"no title of this round left an open question; {len(stand)} stand on the judge's other answers", "WARN")
+    if not stand and ours and len(got) > 1:      # JOB K17 C: several candidates and every one refused: the best of them goes, never none
+        stand = [min(ours.items(), key=lambda x: (sum(not yes(x[1], q) for q in asked(got[x[0] - 1]) if q in x[1]), -best(x[1]), x[0]))]
+        from whatifs.core import log
+        log("the judge refused every idea of this round: the best of them goes on", "WARN")
     return [got[n - 1] for n, v in sorted(stand, key=lambda x: (not x[1], len(weak[x[0]]), -best(x[1]), 0 if str(got[x[0] - 1].get("hit") or "").strip() else 1, x[0]))]      # among equals in the judge's "best" (the worlds rule has already stood or fallen in make()), a proven idea before one without one; none is dropped for having no hit
 
 

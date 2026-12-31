@@ -40,9 +40,8 @@ EXPLAIN_RX = re.compile(r"(?i)\b(because|that'?s why|that is why|the reason|this
 BAN_RX = re.compile(r"(?i)\bwatch\s+the\s+full\s+(video|story|film)\b")
 
 LOOK_SYS = (
-    "You pick the best up to two standalone upright Shorts from three candidate scenes of a story film. "
-    'Answer ONLY with JSON: {"picks": [{"index": 0}]}. '
-    "The words on each Short are written later, per Short, by the film's writer; you only choose which scenes."
+    "From three candidate story-film scenes pick up to two upright Shorts: the best is one strong deed anybody understands without the film. "
+    'Answer ONLY with JSON: {"picks": [{"index": 0}]}.'
 )
 
 HOOKWORDS_SYS = (
@@ -67,6 +66,8 @@ def room(now):
     try:
         from whatifs import comicfilm as CF
         if CF.week_most(now) >= S("COMIC_WEEK_THEN", int) > S("COMIC_WEEK_FIRST", int): return 1
+        from whatifs import governor as G, paintalive as PA      # a second Short only out of machine money the films still to come do not need
+        if PA.by_machine() and G.long_first() and PA.month_usd_left()[1] < G.long_kept(now) * (PA.FILM_USD + PA.SHORT_USD) + PA.SHORT_USD: return 1
         m = iso(now)[:7]
         if sum(1 for i in {str(r.get("id")) for r in ST.rows(KIND)} for x in _state(i)["made"] if not x.get("failed") and str(x.get("at") or "").startswith(m)) >= S("SCENE_SHORTS_MONTH", int): return 1
     except Exception as x: log(f"scene Shorts: the month could not be counted ({type(x).__name__}), one a film", "WARN"); return 1
@@ -887,10 +888,22 @@ def pick_scenes(script, voice, taken=(), n=3, learned=None, now=None):
     if not out and short_runs: log(f"scene picker: no scene is long enough whole (at least {SHORT_S[0]:g} seconds from the voices' clock): none chosen, nothing drawn")
     return out
 
+_STILL = frozenset(_stem(w) for w in "sit stand look watch see hear wait stay sleep read come go put set make take give happen".split())
+
+
+def _seen(script, c): return " / ".join(t for k in range(c["i"], c["j"] + 1) if (t := " ".join(str(script["lines"][k].get("seen") or "").split())))
+
+
+def _deed(script, c):
+    """How much is done in a candidate: the deeds of its rows (a row made by code tells none), then the deed words of what is seen."""
+    rows = [] if script.get("rows_by_code") else script.get("rows") or []
+    return deeds(rows[c["i"]:c["j"] + 1]), sum(_stem(w) in _DEED_STEMS - _STILL for w in _norm_words(_seen(script, c)))
+
+
 def _code_pick(script, cands, n=2, long_title=""):
     """Deterministic code-only provisional picks when the small story look fails or money is short: the wish shortened by code, replaced per Short by hook_words before anything is finished."""
     out = []
-    for c in cands[:n]:
+    for c in sorted(cands, key=lambda c: (bool(c.get("send")), _deed(script, c)), reverse=True)[:n]:      # one strong deed before talk; equals keep their order
         hook = _clean_hook(c.get("hook") or "", 6) or _premise_hook(script, script["lines"], c["i"], c["j"], -1)
         title = _clean_title(c.get("title") or c.get("question") or _said(script["lines"][c["j"]]), long_title=long_title, fallback=_said(script["lines"][c["i"]]))
         out.append(dict(c, hook=hook, title=title, picked_by="code"))
@@ -914,8 +927,9 @@ def look_pick(script, voice, cands, lid, limit=2, ask=None, long_title=""):
     from whatifs import comicfilm as CF, comicwrite as CW, governor as G, models as M
     items = []
     for idx, c in enumerate(top):
-        excerpt = " / ".join(_said(script["lines"][k]) for k in range(c["i"], c["j"] + 1))[:500]
-        items.append(f"[{idx}] places={','.join(c.get('places') or [])} sec={c['seconds']}s: {excerpt}")
+        excerpt = " / ".join(_said(script["lines"][k]) for k in range(c["i"], c["j"] + 1))
+        seen = _seen(script, c)[:293]      # the deed is judged by what is seen; the two together are no longer than the words alone were
+        items.append(f"[{idx}] places={','.join(c.get('places') or [])} sec={c['seconds']}s: " + (f"{excerpt[:200]} SEEN: {seen}" if seen else excerpt[:500]))
     prompt = f"Long film title: {long_title or 'untitled'}\nPick up to {limit} scenes:\n" + "\n".join(items)
     from whatifs import tellkind as TK
     system = DIR.head(TK.at_head(LOOK_SYS, script.get("paper"), be=True))

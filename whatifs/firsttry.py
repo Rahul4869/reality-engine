@@ -254,6 +254,7 @@ def taught(maker):
     if not maker or not S("FIRST_GO_ON", bool): return ""
     who = (maker, *ALSO_READS.get(maker, ())); n, most = (1, 110) if maker in SMALL else (3, 110); got = {}
     for m, _how, _fid, why in reversed(_refusals()):
+        if m == "telling": why = re.sub(r"^((?:still )?too (?:short|long))\b.*", r"\1", why)      # K26: the teller hears one length, his order's own
         if m in who and why and not why.startswith("a listener"): got.setdefault(re.sub(r"\d+", "#", why.lower()), why[:most])
         if len(got) >= n: break
     return "LAST TIME THIS CAME BACK, get it right at once: " + " | ".join(got.values()) if got else ""

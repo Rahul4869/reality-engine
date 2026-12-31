@@ -14,9 +14,9 @@ LIMIT_MIN = 20                      # the longest a Short ever waits for its fre
 BUSY_S = 300                        # no machine by then: today's maker
 PROOF_USD, PROOF_MIN = 1.50, 40     # the proof's own stop, and its own time (the weights may have to be brought first)
 PROOF_FELT_USD = 0.95               # the stop of the felt film's proof: two scenes, one edit, one clip and one that goes on from it
-PROOF_STILLS = (("data/stills_bases/own3_plain.jpg", "He walks slowly forward out of the underpass toward the camera, his coat moves in the wind. The camera stands still."),
-                ("data/stills_bases/own4_run.jpg", "He runs fast toward the camera while the tornado behind him turns and comes closer, dust and leaves fly past. The camera moves back with him."),
-                ("data/stills_bases/own5_car.jpg", "The tornado turns behind the car, dust streams across the road, the car's door shakes in the wind. The camera moves slowly closer."))
+PROOF_STILLS = (("data/story/style/people.jpg", "The postman leaps and his letters fly, the stone giant steps forward and reaches out its hand. The camera stands still."),
+                ("data/story/style/place.jpg", "Water pours under the old stone bridge, the river rushes over the rocks, leaves stir. The camera moves slowly closer."),
+                ("data/story/style/postman.jpg", "The postman runs and leaps in fright, his red scarf flies and letters spill from his bag. The camera moves back with him."))
 
 
 def month(): return now_utc().strftime("%Y-%m")            # Modal's billing month is the calendar month in UTC
@@ -26,7 +26,11 @@ def stop_usd():
     """The month's stop. FREE_MOTION_PAID_ON (off as it ships; it needs a spend limit above 0 at Modal, which only the owner sets): past the free credit the machines are paid for, as far as this month's budget goes."""
     if not S("FREE_MOTION_PAID_ON", bool): return free_usd()
     from whatifs import governor as G
-    return min(max(free_usd(), limit_usd()), max(free_usd(), used_usd()) + max(0.0, G.production_room_inr()) / S("USD_INR", float))
+    return min(most_usd(), max(free_usd(), used_usd()) + max(0.0, G.production_room_inr()) / S("USD_INR", float))
+
+def most_usd():
+    """The most dollars of the machine's use in a month, free and paid together: what Modal lets the account use (limit_usd), never under the free credit."""
+    return max(free_usd(), limit_usd())
 
 def limit_usd():
     """What Modal itself lets this account use in a month, its free credit in it (cell FREE_MOTION_LIMIT_USD), less a margin: past it every machine is refused, so no film may count with it."""
@@ -44,6 +48,8 @@ def _rows():
     except Exception: store().ensure_tabs(); return store().rows(TAB)
 
 def used_usd(rows=None): return sum(_n(r.get("usd"), CM.USD_RUN_MOST) for r in (_rows() if rows is None else rows) if str(r.get("month")) == month())
+
+def spent_usd(ep, rows=None): return sum(_n(r.get("usd"), CM.TAKES_USD_MOST) for r in (_rows() if rows is None else rows) if str(r.get("ep")) == str(ep))      # of every month
 
 def _meter():
     """What the account's own meter says this month has cost, in US dollars: it knows the runs made by hand too. The client is asked, no machine. None = it cannot be read."""
@@ -100,11 +106,14 @@ def _lay(d):
     for f in (CM.__file__, CP.__file__, SIFT):                                      # the sift (part P) runs inside the clip machine; not in this tree = nothing is thrown out there
         if os.path.isfile(f): shutil.copy(f, os.path.join(d, os.path.basename(f)))
 
-def _child(d, limit, allow, script="cloud_motion.py"):
+def _child(d, limit, allow, script="cloud_motion.py", tick=None):
     """The client in a process of its own: alone in its folder, with the two keys only, and all it prints goes nowhere (its lines hold the name of his
-    workspace, and this repository's logs are public). True = it ended by itself in its time; else it was interrupted, then ended."""
+    workspace, and this repository's logs are public). True = it ended by itself in its time; else it was interrupted, then ended. tick = called while it works."""
     _lay(d); no = subprocess.DEVNULL; p = subprocess.Popen([_py(), script, d], cwd=d, env=dict(_env(), FREE_MOTION_ALLOW=f"{allow:.4f}"), stdin=no, stdout=no, stderr=no, start_new_session=True)
-    try: p.wait(limit); return True
+    try:
+        end = time.time() + limit
+        while tick and p.poll() is None and time.time() < end: tick(); time.sleep(0.1)
+        p.wait(max(0.0, end - time.time())); return True
     except subprocess.TimeoutExpired: return False
     finally:
         if p.poll() is None:
@@ -302,18 +311,30 @@ def _shape(path, what):
     while cap.grab(): n += 1
     cap.release(); return (w, h, n) if n else (0, 0, 0)
 
-def _bring(what, jobs, keys, came, d, to, name):
+def _bring(what, jobs, keys, came, d, to, name, home=None):
     """The takes that lie in `d` as the machine sent them, looked at and moved to `to` as <name>__<key>_s<take>: ({key: [whole files, lowest seed first]}, ["key:fault"]). A faulty one is kept beside the
-    others under its fault's name and not handed on."""
-    got, bad, ext = {}, [], "mp4" if what == "clip" else "jpg"
+    others under its fault's name and not handed on. home = {(shot, take): (its file in `to` or "", fault)} of those already brought: each is brought once."""
+    home = {} if home is None else home; got, bad, ext = {}, [], "mp4" if what == "clip" else "jpg"
     for x in sorted(came, key=lambda x: (x["i"], x["take"])):
-        j, key = jobs[x["i"]], keys[x["i"]]; src = os.path.join(d, f"t{x['i']}_{x['take']}.{ext}"); fault = x["fault"]
-        if os.path.isfile(src):
-            w, h, n = _shape(src, what); fault = fault or ("" if (w, h) in ((j["w"], j["h"]), *([(CM.SHARP_W, CM.SHARP_H) if j["w"] > j["h"] else (CM.SHARP_H, CM.SHARP_W)] if j.get("sharp") else [])) and (what != "clip" or n >= j["n"] - 4) else "shape")
-            at = os.path.join(to, f"{name}__{_safe(key)}_s{x['take'] + 1}" + (f"_from{x['from'] + 1}" if x.get("from") is not None else "") + (f"_{fault}" if fault else "") + f".{ext}"); shutil.move(src, at)
-            if not fault: got.setdefault(key, []).append(at)
+        j, key, m = jobs[x["i"]], keys[x["i"]], (x["i"], x["take"])
+        if m not in home:
+            src = os.path.join(d, f"t{x['i']}_{x['take']}.{ext}"); fault, at = x["fault"], ""
+            if os.path.isfile(src):
+                w, h, n = _shape(src, what); fault = fault or ("" if (w, h) in ((j["w"], j["h"]), *([(CM.SHARP_W, CM.SHARP_H) if j["w"] > j["h"] else (CM.SHARP_H, CM.SHARP_W)] if j.get("sharp") else [])) and (what != "clip" or n >= j["n"] - 4) else "shape")
+                at = os.path.join(to, f"{name}__{_safe(key)}_s{x['take'] + 1}" + (f"_from{x['from'] + 1}" if x.get("from") is not None else "") + (f"_{fault}" if fault else "") + f".{ext}"); shutil.move(src, at)
+            home[m] = (at, fault)
+        at, fault = home[m]
+        if at and not fault: got.setdefault(key, []).append(at)
         if fault: bad.append(f"{key}:{fault}")
     return got, bad
+
+def _early(what, jobs, keys, report, d, to, name, home, order=None):
+    """K30 E2: one look into the client's report while the machine works. A take it lists lies whole in `d` and is moved to its place now: a job that dies later loses nothing of it. order = a warm machine's
+    order number (the report of the order before is not this one's). What cannot be moved now is brought at the end."""
+    try:
+        with open(report) as f: r = json.load(f)
+        if r.get("n") == order: _bring(what, jobs, keys, r.get("takes") or [], d, to, name, home)
+    except Exception: pass
 
 def _takes_run(what, jobs, files, keys, ep, run, room, limit, top=None):
     """One start: its row at its MOST before a machine is asked for, the client's process, the takes that came home whole, the row at the count. ({key: [files]}, why, the row)."""
@@ -328,11 +349,12 @@ def _takes_run(what, jobs, files, keys, ep, run, room, limit, top=None):
         store().append(TAB, [{"run": run, "month": month(), "ts": iso(), "ep": ep, "state": "open", "asked": len(jobs), "used": 0, "usd_most": most, "usd": most, "freed_inr": 0}])
         if not any(str(r.get("run")) == run for r in _rows()): raise RuntimeError("the run's row is not in the Sheet")
         log(f"free takes: {len(jobs)} {WHAT[what]}, {sum(j['tries'] for j in jobs)} tries, asked of one machine, at most USD {most:.2f} (this month's stop: USD {stop_usd():g})", "INFO", ep)
-        t0 = time.time(); whole = _child(d, limit, most, os.path.basename(M.__file__)); r = {"closed": True, "usd": 0.0, "why": "crash"}
+        t0, home = time.time(), {}; look = lambda: _early(what, jobs, keys, os.path.join(d, "report.json"), d, to, _safe(run), home)
+        whole = _child(d, limit, most, os.path.basename(M.__file__), look); r = {"closed": True, "usd": 0.0, "why": "crash"}
         try:
             with open(os.path.join(d, "report.json")) as f: r = json.load(f)
         except (OSError, ValueError): pass
-        came = r.get("takes") or []; got, bad = _bring(what, jobs, keys, came, d, to, _safe(run))
+        came = r.get("takes") or []; got, bad = _bring(what, jobs, keys, came, d, to, _safe(run), home)
         why = str(r.get("why") or ("" if whole else "time")) or " ".join(bad)[:120]; usd = round(float(r["usd"]), 4) if r.get("closed") else most
         row = {"state": "closed", "used": len(got), "usd": usd, "freed_inr": round(len(got) * _clip_inr(), 2) if what == "clip" else 0, "why": why, "closed": iso()}
         try: done = store().update(TAB, "run", run, row)
@@ -350,7 +372,7 @@ def takes(what, jobs, ep, proof=False, film=None):
     if not jobs or not (on() or proof or film): return {}
     try:
         rows = _rows(); mine = [r for r in rows if str(r.get("ep")) == str(ep)]
-        room = min(stop_usd() - used_usd(rows), (_film_usd() if film is None else float(film)) - sum(_n(r.get("usd"), CM.TAKES_USD_MOST) for r in mine), *([PROOF_FELT_USD - sum(_n(r.get("usd"), 1.0) for r in mine)] if proof else []))
+        room = min(stop_usd() - used_usd(rows), (_film_usd() if film is None else float(film)) - spent_usd(ep, mine), *([PROOF_FELT_USD - sum(_n(r.get("usd"), 1.0) for r in mine)] if proof else []))
         if not (all(os.environ.get(k) for k in KEYS) and _py()): got, why, row = {}, "key", {}
         else:
             send, files, keys = _order(what, jobs, ep)
@@ -390,6 +412,7 @@ class _Up:
     """One machine of a film, seen from the job: the client's process (it holds the machine only as long as we hold the other end of its standard input), its folder and what it costs."""
     def __init__(self, what, wait):
         self.what, self.wait, self.rate = what, wait, CP.MODELS[what]["usd_s"] if what != "clip" else CM.RATE; self.d = tempfile.mkdtemp(prefix="ff_"); self.n, self.count, self.free, self.told, self.p, self.over = 0, 0.0, 0.0, 0.0, None, False
+        self.early = None      # early(report, folder of the takes, order number): called while an order is worked on
 
     def up(self): return self.p is not None and self.p.poll() is None
     def usd(self):
@@ -417,7 +440,9 @@ class _Up:
             _lay(self.d); no = subprocess.DEVNULL; script = os.path.basename((CP if self.what != "clip" else CM).__file__)
             self.p = subprocess.Popen([_py(), script, self.d], cwd=self.d, env=dict(_env(), FREE_MOTION_ALLOW=f"{allow:.4f}", FREE_MOTION_WAIT=str(self.wait)), stdin=subprocess.PIPE, stdout=no, stderr=no, start_new_session=True)
         done, at, t = os.path.join(self.d, f"done_{self.n}.json"), os.path.join(self.d, str(self.n)), time.time()
-        while self.up() and not os.path.isfile(done) and time.time() < t + limit + 30: time.sleep(0.05)
+        while self.up() and not os.path.isfile(done) and time.time() < t + limit + 30:
+            if self.early: self.early(os.path.join(self.d, "report.json"), at, self.n)
+            time.sleep(0.05)
         if os.path.isfile(done): r = self._r(os.path.basename(done)); self.count, self.free = float(r["usd"]), time.time(); self.n += 1; return r, warm, at
         self.close(); self.over = True; r = self._r("report.json"); self.count = float(r.get("usd", 0.0)) if r.get("closed") else max(allow, float(r.get("usd", 0.0))); return dict(r, why=r.get("why") or "crash"), warm, at      # it did not end in order: what cannot be counted is counted at its most
 
@@ -438,8 +463,8 @@ class Film:
     close() returns the same shape with what is still owed (the last waits): with it the asks' dollars are the film's whole count.
     left = the dollars the film's stop still has, asked anew at every ask (a function or a number that the maker lowers by what we told). THE STOP: all machines that are up, each counted to the end of its
     wait, and the new order at its most never come to more than that; each machine ends itself at its share.
-    THE MONTH: where the tab Free_Motion can be read and has rows (the Sheet, or the rows a job was given), its count stands and every ask is booked there; where it cannot, only the account's own meter
-    is the stop, and a meter that cannot be read starts nothing. It logs codes and numbers only."""
+    THE MONTH: where the tab Free_Motion can be read and has rows (the Sheet, or the rows a job was given), its count stands and every ask is booked there, at its most BEFORE its machine is asked and at
+    its count after; where it cannot, only the account's own meter is the stop, and a meter that cannot be read starts nothing. It logs codes and numbers only."""
     def __init__(self, ep, wd, left):
         self.ep, self.wd, self.left, self.m, self.owed, self.told, self.n = str(ep), str(wd), left, {}, 0.0, 0.0, 0; self.run = f"{_safe(ep)[:40]}-{now_utc():%m%d-%H%M%S}"; atexit.register(self.close)
     def __enter__(self): return self
@@ -475,6 +500,22 @@ class Film:
         try: book(self.ep, usd, asked, used)
         except Exception as e: log(f"film: its dollars are not on the tab ({type(e).__name__}); its answers and the account's meter have them", "WARN")
 
+    def _open(self, run, usd, asked, there):
+        """K30 E1: an ask's HIGHEST price as an open row BEFORE its machine is asked, as _takes_run does: a job killed in between leaves it high. there = its row is on the tab already. True = it stands."""
+        row = {"state": "open", "asked": asked, "used": 0, "usd_most": round(usd, 4), "usd": round(usd, 4), "closed": ""}
+        try:
+            if there: return bool(store().update(TAB, "run", run, row))
+            store().append(TAB, [dict(row, run=run, month=month(), ts=iso(), ep=self.ep, freed_inr=0, why="")]); return any(str(r.get("run")) == run for r in _rows())
+        except Exception: return False
+
+    def _shut(self, run, usd, used):
+        """The open row set to what the ask has cost; one that cannot be set stays at its most."""
+        try:
+            _money(used_usd([r for r in _rows() if str(r.get("run")) != run]), usd, self.ep)
+            if store().update(TAB, "run", run, {"state": "closed", "used": used, "usd": round(usd, 4), "closed": iso()}): return
+        except Exception: pass
+        log("film: the ask's row was not closed; it stays at its most", "WARN", self.ep)
+
     def _left(self):
         m = self._month(); left = float(self.left() if callable(self.left) else self.left) - self.owed; return left if m is None else min(left, m - self.owed)
 
@@ -493,18 +534,27 @@ class Film:
         for x, k in zip(send, keys): x["key"] = k
         self._gather(); left = self._left()
         others = sum(u.most() - u.told for w, u in self.m.items() if w != what)
+        run, row, alone = f"{self.ep} film {iso()} {os.urandom(2).hex()}", False, self._month() is None      # alone is read before this ask's own row stands on the tab
+        to = os.path.join(self.wd, "takes"); os.makedirs(to, exist_ok=True); home = {}
         for _try in (0, 1):
             u = self.m.get(what) or self.m.setdefault(what, _Up(what, _wait_s(what))); room = left - others + u.told                                                                  # what this machine may come to in all, the part that was told before with it
             secs = (lambda t: CP.pictures_s(what, send, t)) if what != "clip" else (lambda t: CM.takes_s(send, t)); load = CP.MODELS[what]["load_s"] + CP.MODELS[what]["first_s"] if what != "clip" else CM.TAKES_LOAD_S + CM.FIRST_S      # what a machine that is up has behind it
             least, spent = (secs(False) - (load + CM.BOOT - CM.SPARE if u.up() else 0)) * u.rate, u.usd(); most = min(secs(True) * 1.2 * u.rate, CP.MODELS[what]["most"] if what != "clip" else CM.TAKES_USD_MOST)
             if spent + least * 1.1 > room: self._gather(); return self._no(f"the film's money: USD {max(0.0, room - spent):.2f} is left for it, one try of each needs {least * 1.1:.2f}")
             allow = min(room, spent + most); limit = min(ASK_S, secs(True) * 1.5 + BUSY_S); self.n += not _try; name = f"{what}{self.n}"
+            row = self._open(run, allow - u.told + self.owed + sum(o.most() - o.told for o in self.m.values() if o is not u), len(keys), row) or row      # every wait that is not booked yet, too
+            if not row and not alone: return self._no("the ask's row is not in the Sheet: nothing was asked")
+            u.early = lambda report, d, order: _early(what, send, keys, report, d, to, name, home, order)
             r, warm, at = u.ask({"what": what, "make": what, "jobs": send, "files": files, "remakes": CM.REMAKES, "allow": allow, "spent": spent, "limit": limit, "busy": BUSY_S, "ahead": max(0.0, secs(False) - CM.BOOT), "load": load,
-                             "drop": float(_margin()), "stop": stop_usd(), "alone": self._month() is None, "wait": u.wait, "shelf": self.run, "name": name}, allow, limit)
+                             "drop": float(_margin()), "stop": stop_usd(), "alone": alone, "wait": u.wait, "shelf": self.run, "name": name}, allow, limit)
             if r is not None: break
+            if row: self._shut(run, 0.0, 0)                                    # nothing was asked of it: its wait is owed and booked with what comes
             self._gather(); left = self._left()      # it had just left: its last wait is owed, a new one is asked once
-        to = os.path.join(self.wd, "takes"); os.makedirs(to, exist_ok=True); got, bad = _bring(what, send, keys, r.get("takes") or [], at, to, name)
-        own = max(0.0, u.count - u.told); u.told = u.count; self._gather(); usd, owed, self.owed = own + self.owed, self.owed, 0.0; self.told += usd; self._book(usd, len(keys), len(got)); fs = [f for k in keys for f in got.get(k, [])]; why = r.get("why") or ""
+        got, bad = _bring(what, send, keys, r.get("takes") or [], at, to, name, home)
+        own = max(0.0, u.count - u.told); u.told = u.count; self._gather(); usd, owed, self.owed = own + self.owed, self.owed, 0.0; self.told += usd
+        if row: self._shut(run, usd, len(got))
+        else: self._book(usd, len(keys), len(got))
+        fs = [f for k in keys for f in got.get(k, [])]; why = r.get("why") or ""
         lack = [k for k in keys if k not in got]; note = [f"{len(fs)} takes for {len(got)} of {len(keys)} orders", "warm" if warm and not r.get("load_s") else f"loaded in {r.get('load_s') or 0:.0f} s"]
         if why: note.append(WHY.get(why, "it broke"))
         if lack: note.append("nothing for " + ", ".join(lack[:8]))
@@ -586,12 +636,12 @@ def proof():
     ok = len(got) == len(jobs); set_setting("FREE_MOTION_PROOF", f"{iso()} {'pass' if ok else 'fail'} USD {usd:.2f}" + ("" if ok else f" {why or 'crash'}"))
     log(f"free motion: the proof {'passed' if ok else 'FAILED (' + (why or 'crash') + ')'}: {len(got)} of {len(jobs)} clips, USD {usd:.2f} counted", "INFO" if ok else "WARN"); return ok
 
-FELT_MOVE = "From the very first frame the storm hits him violently: his head jerks aside, his eyes squeeze shut and tear open again, his cheeks shake, his mouth gasps, his hair whips. The camera shakes. One continuous shot, no cut, realistic physics."
+FELT_MOVE = "From the very first frame the storm hits him violently: his head jerks aside, his eyes squeeze shut and tear open again, his cheeks shake, his mouth gasps, his hair whips. The camera shakes. One continuous shot, no cut, same drawn style."
 def proof_felt():
     """The felt film's machines once each, through the same road (`takes`), at most PROOF_FELT_USD inside the month's stop: two scenes, one edit of the first with our own man in it, a clip of that, and
     one that goes on from it. Pass = all five came home; it writes FREE_MOTION_PROOF and switches nothing on. The files are left in out/free_motion/."""
-    here = os.path.dirname(os.path.abspath(__file__)); out = os.path.join("out", "free_motion"); os.makedirs(out, exist_ok=True); ep = f"proof {iso()}"; own = os.path.join(here, "data", "stills_bases", "own2_face.jpg")
-    scene = lambda key, words: {"key": key, "make": "scene", "words": words + " A photograph, one man only, no lettering.", "refs": [], "seeds": 1, "w": 1152, "h": 2048}
+    here = os.path.dirname(os.path.abspath(__file__)); out = os.path.join("out", "free_motion"); os.makedirs(out, exist_ok=True); ep = f"proof {iso()}"; own = os.path.join(here, "data", "story", "style", "postman.jpg")
+    scene = lambda key, words: {"key": key, "make": "scene", "words": words + " A drawing, one man only, no lettering.", "refs": [], "seeds": 1, "w": 1152, "h": 2048}
     a = takes("scene", [scene("face", "Extreme close-up of a man's face, tilted, filling the frame, his eyes wide, his brows high, his jaw open, the cords of his neck tight, white frost on his brows, his hair flung one way by a snowstorm."),
                         scene("lake", "A tiny man stands alone on a vast frozen lake seen from high above, dark clear ice under him, a storm front of snow comes at him.")], ep, proof=True)
     b = takes("edit", [{"key": "man", "words": "Picture 1 is the scene, picture 2 is the man. Put the man of picture 2 into picture 1 in the place of the man there: his face, his hair, his build. Keep the pose, the framing, the light and the frost exactly as they are in picture 1.",

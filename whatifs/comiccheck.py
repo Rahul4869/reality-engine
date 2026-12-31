@@ -6,7 +6,7 @@ import json, os, re, subprocess, tempfile
 
 import numpy as np
 
-from whatifs.comicfilm import SECONDS
+from whatifs.comicfilm import SECONDS, only_advice
 from whatifs.core import S, iso, log, quiet, scrub, store
 from whatifs import direction as DIR
 
@@ -339,6 +339,12 @@ def _pace(rows, clock):
     return {"pushes": round(part, 2), "shots_a_minute": round(len(rows) / mins, 1) if mins else 0.0}
 
 
+QUIET_SLACK_S = 0.75      # the voice's own lead and tail round a silence the paper orders
+
+def ordered(rec, a, d):
+    """Is the silence of d seconds from a one the paper ordered (rec["quiet"], comicfilm.quiet_windows)?"""
+    return any(x - QUIET_SLACK_S <= a and a + d <= y + QUIET_SLACK_S for x, y in rec.get("quiet") or [])
+
 def length_of(rec):
     """LENGTH_S, from the shortest a paid voice may make it (comicfilm.length_of: a paper of the desk has its own)."""
     from whatifs import comicfilm as CF
@@ -353,7 +359,9 @@ def code_faults(path, rec):
     ok, q = QC.check_video(str(path), float(rec.get("seconds") or CS.end(clock))); sec = float(q["duration"][1])
     if sec <= 0: raise RuntimeError("the film has no length")
     lo, hi = length_of(rec)
-    if not lo <= sec <= hi: add(0, f"length: {sec:.0f} s, a comic film runs {lo:.0f} to {hi:.0f} s", None)
+    from whatifs import comicfilm as CF
+    floor = lo if not rec.get("desk") and lo == CF.VOICE_LEAST_S - 2.0 else CF.least_of(lo)      # a paid voice counts from VOICE_LEAST_S, no share under it (length_of's 2 s are the film's frames against its voice)
+    if not floor <= sec <= hi * (1 + CF.LENGTH_OFF): add(0, f"length: {sec:.0f} s, a comic film runs {lo:.0f} to {hi:.0f} s", None)
     if q["has_video"][1] != SIZE: add(0, f"size: {q['has_video'][1]}, not {SIZE}", None)
     nb = SJ.bars(path)
     if nb >= 2: add(0, f"bars: {nb} s of the film stand between black bars", None)
@@ -363,13 +371,16 @@ def code_faults(path, rec):
     else:
         if not q["loudness"][0]: add(0, f"loudness: {q['loudness'][1]} LUFS", None)
         if not q["true_peak"][0]: add(0, f"loudness: its peak is {q['true_peak'][1]} dB", None)
-        for a, d in silences(path): add(a, f"silent: nothing is heard for {d:.1f} s" if d is not None else "silent: nothing is heard from here to the end", {"line": line_at(clock, a)})
+        for a, d in silences(path):
+            if d is not None and ordered(rec, a, d): continue
+            add(a, f"silent: nothing is heard for {d:.1f} s" if d is not None else "silent: nothing is heard from here to the end", {"line": line_at(clock, a)})
     soft = []
     if stage:
         found, soft, fr = stage_faults(path, rec)
         for t, what, mend in found: add(t, what, mend)
     else:
         fr = frames(path)
+        if painted: fr = dict(fr, runs=[r for r in unheld(fr["runs"], clock) if r[1] > 1e-6])      # JOB K17 C: a held breath is no frozen picture, as in a film of the stage
         for t, what in picture_faults(fr, sec): add(t, what, mend_of_row(rows, _row_at(rows, clock, t)))
     out += lack_faults(rec)
     lines = clock.get("lines") or []; ws = clock.get("words") or []
@@ -619,8 +630,8 @@ class Void(Exception): pass
 
 class _Looked(list):
     """The broken faults, as looks always returned, and the moments that do not fit beside them."""
-    def __init__(self, faults=(), misfits=(), watched=True):
-        super().__init__(faults); self.misfits = list(misfits); self.watched = watched
+    def __init__(self, faults=(), misfits=(), watched=True, stills=True):
+        super().__init__(faults); self.misfits = list(misfits); self.watched = watched; self.stills = stills
 
 
 def _misfit_rows(rec, rows, clock, key, found, seconds):
@@ -664,7 +675,7 @@ def looks(p, rec, fid, seconds, see=None, watch=None, only=""):
         if broken is None: raise Void("the look at the whole film could not be read")
         for t, what in broken: out.append((_at(t, f"{what} (a look)"), _mend(rec, rows, _row_at(rows, clock, t))))
         misfits += _misfit_rows(rec, rows, clock, "second", read_misfit(a, "second", seconds) or [], seconds)
-    return _Looked(out, misfits)
+    return _Looked(out, misfits, stills=only != "watch")
 
 
 def read_moments(rows, seconds):
@@ -752,6 +763,55 @@ def told(s):
     return "a stranger: " + "; ".join([s["about"]] + [f"would leave at {x['second']} s: {x['why']}" for x in s["leave"]] + [f"lost at {x['second']} s: {x['why']}" for x in s["lost"]]
                                       + [f"at {x['second']:g} s {x['wrong']}" for x in s.get("moments") or []] + ([f"would leave for good at {s['gone']:g} s"] if s.get("gone") is not None else []) + viral + [x for x in (DIR.not_his(s),) if x])
 
+# ------------------------------------------------------------------ JOB K17 C: a fault a look only believes to see is looked at once more, at that very second, larger
+SURE_MOST = 4
+SURE_ROOM = None      # set by the film's maker round its check and the door: SURE_ROOM(rupees) = does the film's own money hold a second look
+SURE_Q = ("This is the picture at second {t} of one drawn comic film, large. A look from far said of it: '{what}'. Is that really broken here? Name ONLY what is broken. "
+          'Answer ONLY with this JSON: {{"broken": [{{"second": {t}, "what": "<a few words>"}}]}}; an empty list when it is not broken.')
+SURE_WATCH_Q = ("These are the four seconds round second {t} of one drawn comic film, with their sound. A look at the whole film said of it: '{what}'. Is that really broken here? Name ONLY what is broken. "
+                'Answer ONLY with this JSON: {{"broken": [{{"second": {t}, "what": "<a few words>"}}]}}; an empty list when it is not broken.')
+
+def _closer(path, t, still, out):
+    """That very second, larger: one picture for a fault of the stills, four seconds with their sound for a fault of the watch."""
+    cut = ["-ss", f"{max(0.0, t):.3f}", "-i", str(path), "-frames:v", "1", "-vf", "scale=960:540"] if still else ["-ss", f"{max(0.0, t - 2.0):.3f}", "-t", "4", "-i", str(path), "-vf", "scale=1280:720", "-c:v", "libx264", "-preset", "veryfast", "-crf", "28", "-c:a", "aac", "-b:a", "96k"]
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", *cut, out], check=True, timeout=300); return out
+
+def sure(path, found, fid, seconds, again=None):
+    """The faults of the looks that a second, closer look sees too. Unreadable = asked once more; then, and without money for it, the maker's word stands: the fault holds nothing."""
+    from whatifs import governor as G
+    kept, rest = [], []
+    with tempfile.TemporaryDirectory(prefix="comic_sure_") as d:
+        for k, (text, mend) in enumerate(found):
+            m = re.match(r"at (\d+) s: (?:still (\d+): )?(.*?) \(a look\)$", text)
+            if not m: kept.append((text, mend)); continue
+            if k >= SURE_MOST: rest.append((text, mend)); continue
+            still = bool(m[2]); t = still_s(int(m[2]), seconds) if still else float(m[1]); there = None
+            try:
+                need = stills_inr(first=True) if still else watch_inr(4)
+                if float(G.production_room_inr()) >= need and (SURE_ROOM is None or SURE_ROOM(need)):
+                    shot = _closer(path, t, still, os.path.join(d, f"{k}.jpg" if still else f"{k}.mp4")); q = (SURE_Q if still else SURE_WATCH_Q).format(t=f"{t:.0f}", what=m[3])
+                    road = again or (_see if still else (lambda s, prompt, ep: _watch(s, prompt, 4, ep)))
+                    for _try in range(2):
+                        a = road(shot, q, fid)
+                        if isinstance(a, dict) and isinstance(a.get("broken"), list): there = bool(a["broken"]); break
+            except Exception as e: log(f"comic check: {fid}: a second look was not made ({scrub(str(e))[:100]})", "WARN", fid)
+            if there: kept.append((text, mend))
+            else: log(f"comic check: {fid}: a second look at second {t:.0f} did not see it: {scrub(m[3])[:80]}: it holds nothing", "INFO", fid, public=f"comic check: {fid}: a fault was not seen a second time: it holds nothing")
+    return kept + (rest if kept else [])
+
+def _checked(path, found, fid, seconds, again, second):
+    """The faults of one round of looks that may hold the film, and those that only advise: each look's answer is counted (badrule), a look that says broken too often advises, the rest is seen twice."""
+    from whatifs import badrule as BR
+    faults_of = {"look:stills": [], "look:watch": []}
+    for f in found: faults_of["look:stills" if re.match(r"at \d+ s: still \d+: ", f[0]) else "look:watch"].append(f)
+    asked = (["look:stills"] if getattr(found, "stills", True) else []) + (["look:watch"] if getattr(found, "watched", True) else [])
+    holds, advice = [], []
+    for q in asked:
+        BR.judged(q, bool(faults_of[q]), f"{fid}: {faults_of[q][0][0]}" if faults_of[q] else "")
+        if BR.advice(q): advice += faults_of[q]
+        else: holds += faults_of[q]
+    return (sure(path, holds, fid, seconds, again) if holds and second else holds), advice
+
 # ------------------------------------------------------------------ the verdict
 def _mends(found):
     out = []
@@ -790,9 +850,10 @@ def _ruled(fid, row, status, ev, found, nc):
         _mark(fid, row, f"final: {len(found)} faults" + (after if k >= ROUNDS else f", one of them {FINAL}") + (f" (mend {k})" if k else ""), nc); return status, dict(ev, mend=[], final=True)
     _mark(fid, row, f"mend {k + 1}: {len(ev['mend'])} to mend", nc); return status, dict(ev, final=False)
 
-def verdict(row, path=None, see=None, watch=None):
+def verdict(row, path=None, see=None, watch=None, again=None):
     """(status, {"why", "faults", "mend", "not_checked"}) of ONE comic film: "pass", "fail" or "void" (not judged: a film or a record that cannot be read, a look without money or not read, is never a pass).
-    Code first; the two looks only when it finds no fault (see, watch: the looks' callables, default the roads models.ask_vision and models.ask_video). Never raises."""
+    Code first; the two looks only when it finds no fault (see, watch: the looks' callables, default the roads models.ask_vision and models.ask_video). A fault of a look is seen twice (sure) on the
+    default roads, or by `again` where the caller brings its own. Never raises."""
     from whatifs import release as REL
     fid = str((row or {}).get("id") or ""); nc = list(NOT_CHECKED)
     def void(why, **ev): log(f"comic check: {fid} is not judged - {scrub(str(why))[:160]}", "WARN", fid, public=f"comic check: {fid} is not judged (the reason is in the run log)"); return "void", dict(ev, why=scrub(str(why))[:200], faults=[], mend=[], not_checked=nc)
@@ -811,6 +872,9 @@ def verdict(row, path=None, see=None, watch=None):
     except Exception as e: return void(f"the film could not be measured: {type(e).__name__}: {e}", digest=digest)
     nc = not_checked(rec); ev = {"digest": digest, "measures": m, "faults": [f for f, _m in found], "mend": _mends(found), "not_checked": nc}
     if m.get("soft"): log(f"comic check: {fid} notes: {'; '.join(m['soft'])[:300]}", "INFO", fid)
+    if not given(row) and only_advice(ev["faults"]):      # the maker had its mends for them: at the door a count of the picture only advises, and the looks go on
+        log(f"comic check: {fid} advice: {'; '.join(ev['faults'])[:300]}", "INFO", fid, public=f"comic check: {fid}: {len(ev['faults'])} note(s) on its counts (named in the run log)")
+        ev.update(advice=ev["faults"], faults=[], mend=[]); found = []
     def say(status, what):
         try: return _ruled(fid, row, status, dict(ev, why=what), found, nc)
         except Exception as e: return void(f"its row could not be written: {type(e).__name__}: {e}", digest=digest, measures=m)      # a round that is not on record would be asked again and again
@@ -829,11 +893,18 @@ def verdict(row, path=None, see=None, watch=None):
         nc = nc if s else nc + ["what a stranger says of it"]; ev.update(not_checked=nc, **({"stranger": s} if s else {})); return say("pass", f"code and its maker's two looks found no fault ({SAYS})")
     only = "watch" if door_watch else ("stills" if given(row) and rec.get("mended") else "")
     if door_watch and not ev.get("stranger"): nc = nc + ["what a stranger says of it"]; ev.update(not_checked=nc)
-    try: found = looks(p, rec, fid, m["seconds"], see, watch, only=only)
+    second = again is not None or (see is None and watch is None)
+    try:
+        got = looks(p, rec, fid, m["seconds"], see, watch, only=only)
+        mis = list(getattr(got, "misfits", None) or [])
+        found, advice = _checked(p, got, fid, m["seconds"], again, second)
+        if got and not found and not getattr(got, "watched", True) and only != "stills":      # nothing of its stills holds: the whole film is watched as for clean stills
+            got = looks(p, rec, fid, m["seconds"], see, watch, only="watch"); mis += list(getattr(got, "misfits", None) or [])
+            found, more = _checked(p, got, fid, m["seconds"], again, second); advice += more
     except Void as e: return void(str(e), digest=digest, measures=m)
     except Exception as e: return void(f"the looks could not be made: {type(e).__name__}: {e}", digest=digest, measures=m)
-    mis = list(getattr(found, "misfits", None) or [])
-    ev.update(faults=[f for f, _m in found], mend=_mends(found))
+    ev.update(faults=[f for f, _m in found], mend=_mends(found), **({"advice": list(ev.get("advice") or []) + [f for f, _m in advice]} if advice else {}))
+    if given(row) and _mends(advice): ev["advice_mend"] = _mends(advice)      # a look that lost its force holds nothing, and its maker still redraws what it names
     if only == "stills": ev["watched"] = False
     if mis: ev.update(misfits=mis, mends=mis)
     if found: log(f"comic check: {fid} fails its looks: {'; '.join(ev['faults'])[:300]}", "WARN", fid, public=f"comic check: {fid} fails its looks: {len(ev['faults'])} fault(s) (named in the run log)"); return say("fail", ("; ".join(ev["faults"]))[:300] + f" ({SAYS})")

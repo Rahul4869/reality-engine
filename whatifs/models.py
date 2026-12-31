@@ -1008,11 +1008,21 @@ MAINTENANCE_JOBS = ("trends", "learn", "brief", "research", "money", "setup", "v
 CHAINS = {"opus": [("c", "opus"), ("c", "sonnet"), ("g", "gem_pro"), ("g", "gem_flash")],
           "sonnet": [("c", "sonnet"), ("c", "opus"), ("g", "gem_pro"), ("g", "gem_flash")],
           "fable": [("c", "fable"), ("c", "opus"), ("c", "sonnet"), ("g", "gem_pro"), ("g", "gem_flash")],      # v8.11: a Fable refusal moves to Opus by itself
-          "haiku": [("c", "haiku")],                                                                         # v8.11: chores only; no fallback (the caller has its own)
+          "haiku": [("c", "haiku")],                                                                         # v8.11: chores only; a stumble has no fallback (the caller has its own), a retired Haiku has HELPER_NEXT
           "critic": [("g", "gem_pro"), ("g", "gem_flash"), ("c", "sonnet")],
           "flash": [("g", "gem_flash"), ("g", "gem_pro"), ("c", "sonnet")],
           "research": [("g", "gem_pro"), ("g", "gem_flash"), ("c", "sonnet")],
           "board_g": [("g", "gem_pro")], "board_c": [("c", "sonnet"), ("c", "opus")]}      # v12 B5: Review Board judges - strong models of ONE family each, never a cheap fallback
+
+HELPER_NEXT = (("c", "sonnet"), ("g", "gem_flash"))      # his ruling (30 Dec 2026): a small helper that is retired is replaced by the next living one of its role; no check falls away
+
+def _retired(e): return bool(re.search(r"\b404\b|not[_ ]found|no haiku model", str(e), re.I))
+
+def helpers_after_haiku(task="", episode=None):
+    """Who is asked, in order, in a retired Haiku's place. The chat past its cap takes Google's quick model first (Sonnet is what the cap turns away from); a credit-only call stays with Claude."""
+    nxt = HELPER_NEXT[::-1] if task == "owner_chat_cheap" else HELPER_NEXT
+    from whatifs.org import finance as FIN
+    return tuple(x for x in nxt if x[0] == "c") if str(episode or "").startswith(FIN.WIDE_PREFIX) else nxt
 
 # ---------------------------------------------------------------- v8.11: Haiku JSON repair, accepted only when provably identical (K90)
 def _words_of_text(t):
@@ -1054,7 +1064,14 @@ def haiku_repair(text, episode=None):
             from whatifs.fakes import fake_reply
             out = fake_reply("json_repair", str(text))
         else:
-            out = _claude("haiku", REPAIR_SYSTEM, str(text)[:60000], min(32000, est_tokens(text) * 2 + 500), 0, False, episode, effort_for("json_repair", "chore"), task="json_repair")
+            body, mt = str(text)[:60000], min(32000, est_tokens(text) * 2 + 500); walk = (("c", "haiku"),) + helpers_after_haiku("json_repair", episode)
+            for prov, r in walk:
+                try:
+                    out = (_claude(r, REPAIR_SYSTEM, body, mt, 0, False, episode, effort_for("json_repair", "chore"), task="json_repair") if prov == "c"
+                           else _gemini(r, REPAIR_SYSTEM, body, mt, 0, False, True, episode=episode))
+                    break
+                except Exception as e:
+                    if not _retired(e) or (prov, r) == walk[-1]: raise
         fixed = parse_json(out)
     except Exception as e:
         log(f"JSON repair by the chore model failed: {str(e)[:120]}", "WARN", episode); return None
@@ -1268,7 +1285,7 @@ def ask(role, system, prompt, want_json=True, max_tokens=6000, temperature=0.8, 
                         res = haiku_repair(txt, episode) if r != "haiku" else None       # v8.11: a cheap, verified syntax repair before paying for a re-ask
                         if res is None: raise
                 else: res = txt
-                if (prov, r) != first and chain_key in ("opus", "sonnet", "fable", "critic"): note_degraded(f"{task} answered by backup model {r}")
+                if (prov, r) != first and chain_key in ("opus", "sonnet", "fable", "critic", "haiku"): note_degraded(f"{task} answered by backup model {r}")
                 _drift_report(r)
                 if task in OPUS_ALONE and episode: _ONE_WRITER[str(episode)] = prov
                 from whatifs import steward as STW; STW.account_ok("claude" if prov == "c" else "google")      # list R: its recharge card, if one stands, leaves by itself
@@ -1317,6 +1334,13 @@ def ask(role, system, prompt, want_json=True, max_tokens=6000, temperature=0.8, 
                 time.sleep(3 + 5 * (err_tries - 1))
                 if not refreshed and re.search(r"\b404\b|not[_ ]found", str(e), re.I):
                     refreshed = True; _refresh_models(r)
+        if r == "haiku" and task in ROUTES and last is not None and _retired(last):      # no Haiku lives: the next of its role are walked in this same call (a chain asked by its name, an exam's, is never answered by another)
+            chain += sorted((x for x in helpers_after_haiku(task, episode) if x not in chain), key=lambda x: x[0] == "c" and not claude_allowed())
+    if chain_key == "haiku" and len(chain) > 1 and not isinstance(last, (Declined, Truncated)):      # a refusal or a cut answer is a living helper
+        try:
+            from whatifs import drift as DR
+            DR.no_helper(task)
+        except Exception as x: log(f"the card of the missing helper was not sent ({type(x).__name__})", "WARN", episode)
     if task in OPUS_ALONE and not wide and chain[0][0] == "c" and _held("c") and _ONE_WRITER.get(str(episode or "")) != "c" and UNW.standin():      # Claude itself said that its money is gone
         return ask(role, system, prompt, want_json, max_tokens, temperature, search, episode, fake_key, fanout, _direct)
     if wide: raise LaneClosed("no Claude model answered a credit-only call")        # v12 V4c (step 2): it never moves to another provider

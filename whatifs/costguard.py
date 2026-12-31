@@ -665,7 +665,7 @@ _SHORT_DOOR = {"voice": "storyvoice.speak", "stranger": "models.ask_video", "fil
 def month_top(now=None):
     """The month's top in rupees: his Rs 20,000 tap's figure for AI and services with GitHub's machines at their public most (whatifs/allin.py)."""
     from whatifs import allin as AI
-    return int(dict(AI.cells(True))["BUDGET_CEILING_INR"])
+    return max(int(dict(AI.cells(True))["BUDGET_CEILING_INR"]), AI.part((now or now_utc()).strftime("%Y-%m")) - int(AI.GH_MOST[True]))
 
 def _mline(key, what, n, usual_inr, most_inr=None):
     return {"key": key, "what": what, "n": n, "usual_inr": round(float(usual_inr), 2), "most_inr": round(float(usual_inr if most_inr is None else most_inr), 2)}

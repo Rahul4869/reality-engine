@@ -849,7 +849,7 @@ def _sheet_reader(paper, state=None):
     seen = [0]; state = {} if state is None else state
     def read(d):
         seen[0] += 1; return _read_sheets(d, paper, last=seen[0] > 1, state=state)
-    return read
+    read.counts = True; return read
 
 
 def _master_guides(names):

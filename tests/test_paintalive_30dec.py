@@ -308,7 +308,7 @@ def test_a_film_that_would_stand_still_waits_for_its_clips_and_is_never_public_a
     for day in (1, 2, 3):
         with pytest.raises(CF.Waits, match=f"day {day} of 3"): PA.step(p, s, {}, str(tmp_path), take=lambda *a, **k: {}, ask=_eye())
     assert PA.step(p, s, {}, str(tmp_path), take=lambda *a, **k: {}, ask=_eye()) is True and p["still"] is True and told[0][0] == "uploads_private" and "stays private" in told[0][1]
-    src = open(CF.__file__, encoding="utf-8").read(); assert 'send(row, private or bool(p.get("still")), now)' in src and 'd.get("desk") or d.get("still")' in src
+    src = open(CF.__file__, encoding="utf-8").read(); assert 'send(row, private or bool(p.get("still")), now)' in src and 'for k in ("private", "desk", "still")' in src and "_kept_private(fid, " in src      # K30 D: asked in send, for every job that sends
 
 
 def test_no_painted_film_is_begun_that_the_month_could_not_make_move(monkeypatch, setting):

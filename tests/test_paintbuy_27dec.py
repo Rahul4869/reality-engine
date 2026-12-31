@@ -253,7 +253,7 @@ def test_a_seller_failure_gives_up_at_once_and_never_raises(tmp_path):
     calls = []
     def buy(*a, **k): calls.append(a); raise RuntimeError("the seller is away")
     rec = PB.sheet_ready("SCPB6", _sheet(sid="down"), str(tmp_path / "w"), buy=buy, pays=lambda need: True)
-    assert not rec["ready"] and [c[0] for c in calls] == ["pic_google_wide2k", "pic_google_wide"] and "seller" in rec["fault"]   # 28 Dec: the 2K refusal tries the 1K kind once, then gives up
+    assert not rec["ready"] and [c[0] for c in calls] == ["pic_google_wide2k", "pic_gpt_wide"] and "seller" in rec["fault"]   # K30 M1 (ruled): the other painter at 2K, never the 1K kind, then it gives up
 
 
 def test_a_ready_sheets_files_travel_the_painted_road(tmp_path):

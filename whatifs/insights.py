@@ -125,7 +125,8 @@ def mine_candidates(rows=None, known=()):
 def mine_comments():
     """Daily learning job: one classifier call (Batch API) for at most COMMENT_MINING_DAILY_CAP candidates; kept premises become bench CANDIDATES (src=comment).
     Returns the number added."""
-    if not V91.on("COMMENT_MINING_ON"): return 0
+    from whatifs import storyshort as STY
+    if not V91.on("COMMENT_MINING_ON") or STY.on(): return 0      # it fills the old science bench, which no film of today reads (viewers' what-ifs become wishes: names.tick)
     day = now_utc().strftime("%Y-%m-%d")
     if S("COMMENT_MINING_DAY") == day: return 0
     from whatifs.models import learn_paused

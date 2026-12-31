@@ -5,18 +5,22 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 
 ## 1. Facts (read from the code)
 - Channel: its name is the cell `CHANNEL_NAME` (brand Reality Engine). Concept: `docs/CURRENT/CONCEPT.md`. Owner requirements: `docs/CURRENT/OWNER_REQUIREMENTS_LEDGER.md`.
-- Money: The ceiling stands in the Sheet, cell `BUDGET_CEILING_INR` (AI and services in a month). Rs 20,000 a month for everything (his items 814 and 830, 18 Dec 2026), Rs 13,500 of it the pipeline's from January 2027 and the rest his (item 1414); every screen says it part by part from `whatifs/allin.py` `month_parts`. Until his tap Set Rs 20,000/month the cap cells for AI and services (`BUDGET_CEILING_INR`) stand lower (a new Sheet is seeded with Rs 6,370); extras pause at 90% of the cap; breakout fund carries over at most Rs 1,000. One month can be overridden in `MONTH_CAP_OVERRIDES`.
+- TODAY'S FILM (`whatifs/comicfilm.py`): a long painted, moving what-if film with one narrator, 8 to 11 minutes by its voices; at most 14 begun a month, 3 in 7 days (5 while the last three passed every look at once). Its Shorts are upright scenes of public long films (`whatifs/scenecut.py`): at most 2 a film, 20 a month. Its switches, as shipped (the live Sheet wins): `PAINTED_ON` FALSE, `PAINT_FLOW_ON` TRUE, `PAINT_ALIVE_ON` TRUE, `COMIC_ON` FALSE, `FREE_MOTION_ON` FALSE, `SCENE_ON` FALSE.
+- The older roads (the court-room and clip long videos, the 3D story Shorts) rest while `STORY_ON` is TRUE; what the lines below say of episodes, clips and the Writers' room is theirs.
+- Money: The ceiling stands in the Sheet, cell `BUDGET_CEILING_INR` (AI and services in a month). Rs 20,000 a month for everything (his items 814 and 830, 18 Dec 2026), Rs 13,500 of it the pipeline's from January 2027 and the rest his (item 1414); every screen says it part by part from `whatifs/allin.py` `month_parts`. Until his tap Set Rs 20,000/month the cap cells for AI and services (`BUDGET_CEILING_INR`) stand lower (a new Sheet is seeded with Rs 6,370); extras pause at 90% of the cap; breakout fund carries over at most Rs 1,000. One month can be overridden in `MONTH_CAP_OVERRIDES`; from 2027-01 an entry you type there may name a month higher than the pipeline's part, up to Rs 15,000 less that month's GitHub most, for that month alone.
 - Quality: 104 HARD contract checks (53 at the script stage and 29 on the final video of an episode, 8 at the short gate of a standalone Short and 1 at its release gate, after the uploads). A FAIL holds the episode and asks the owner (Rewrite / Approve anyway); a held Short is simply not made; a release row a platform did not keep is a problem memo to Publishing (the Short is public by then). No upload below Breakout Score 80.
 - Writers' room: mode `v2` (3 drafts, blind cross-family jury, one checklist revision, joke tournament). Room v1 is an optional fallback.
 - Animated scenes: 4 per long video on `heygen/heygen-video/image-to-video`; stills on `fal-ai/flux/schnell`; look `toybox_noir`; voice: the pick `eleven` (eleven = ElevenLabs `v4` on fal while fal's key is set and the month's ElevenLabs money is under USD 10; Google's voice, engine `gemini`, is the long videos' whole stand-by; a Short waits for its own voice, `voice_el_v4|Darian`).
-- Cadence: at most 4 long videos a month, on Sat (US Eastern); 3 standalone Shorts a week, 12 a month at most - every topic starts as a Short and the promote rule picks the long video's topic (`whatifs/ladder.py`); spin-offs: the Case Files countdown and the monthly Deep Trial.
+- Older road's cadence: at most 4 long videos a month, on Sat (US Eastern); 3 standalone Shorts a week, 12 a month at most - every topic starts as a Short and the promote rule picks the long video's topic (`whatifs/ladder.py`); spin-offs: the Case Files countdown and the monthly Deep Trial.
 
 ## 2. How it runs
 - Code: the Python package `whatifs/` runs on GitHub Actions (`python -m whatifs.cli <command>`). State lives in one Google Sheet (tabs and columns are
   append-only), media in Google Drive. A Cloudflare Worker (`mission_control/worker.js`) relays WhatsApp, serves the phone dashboard and is the watchdog clock.
 - Providers: fal (clips and stills), Gemini (text, images, designed voices), Claude (showrunner, writer, jury member, chores), ffmpeg + OpenCV (render).
   Model names are never typed in code: they are discovered live (`whatifs/models.py`) or held in Settings cells.
-- One long episode: tick (`whatifs/manage.py`) -> writers' room (`whatifs/room2.py`, early through `whatifs/preprod.py`) -> script-stage contract ->
+- One long painted film: tick (`whatifs/manage.py`, which asks `whatifs/setfilm.py`) -> job `special.yml` -> idea (`whatifs/comicidea.py`) -> script (`whatifs/comicwrite.py`) -> voices -> paintings (`whatifs/paintfilm.py`) -> scenes, sound -> check and covers
+  -> the film judge's door (`whatifs/publicdoor.py`) -> upload at its hour. Every step is kept in Drive before the next is paid.
+- One long episode (older road): tick (`whatifs/manage.py`) -> writers' room (`whatifs/room2.py`, early through `whatifs/preprod.py`) -> script-stage contract ->
   voice -> shot plan -> paid pictures and clips -> render (`whatifs/render.py`) -> final-stage contract -> held for the owner or scheduled ->
   release step (the channel comment, status LIVE) -> 48-hour breakout monitor (`whatifs/breakout.py`) -> learning (`whatifs/brain.py`). Every paid step is checkpointed.
 - Money: every paid call is logged (`core.cost`), estimated before it runs and stopped by the governor (`whatifs/governor.py`).
@@ -422,7 +426,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | Board_Log | 12 | ts, session_id, memo_ref, label, canary, judge ... |  |
 | Council_Log | 16 | ts, session_id, kind, item_ref, label, form ... |  |
 | Search_Terms | 5 | ts, since, term, views, engaged |  |
-| Release_Sheet | 14 | ts, id, platform, kind, native_id, state ... |  |
+| Release_Sheet | 15 | ts, id, platform, kind, native_id, state ... |  |
 | Ladder | 29 | id, topic, premise, title, format, hook ... |  |
 | Stories | 12 | ts, kind, id, short_id, title, well ... |  |
 | Orders_Out | 9 | cid, ts, episode_id, item, provider, inr ... |  |
@@ -520,6 +524,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/dollar.py | What a dollar costs him in rupees, read once a day from the European Central Bank's free file. |
 | whatifs/drawn.py | Drawn by code (D6): the house kit and its closed scene language - a scene is DATA (a template, its slots, its cue words), checked, expanded, laid out and timed here alone. |
 | whatifs/drift.py | Outside-provider drift: the book of live checks, text-model candidates, prices by model id, the canary and the roll-back. |
+| whatifs/earlylook.py | THE EARLY LOOK (cell EARLY_LOOK_ON): before any movement of a flowing film its one viewer sees the whole story, the weak scenes are painted once more and the better painting stays. |
 | whatifs/eleven.py | ElevenLabs bought through fal (no account of its own): the voice on Eleven v4 with the service's own word timings, a Short's music bed and its two moment sounds; Google's voice is the long videos' whole stand-by. |
 | whatifs/enddates.py | End dates of the sellers' pages: the monthly table and at most one repair build a month, bought only for a thing in use that ends or an error that keeps stopping. It sends no card of its own (a price and an ending key have theirs: whatifs/googleprices.py, whatifs/caretaker.py). |
 | whatifs/enforce.py | Hard enforcement of the researched breakout rules: writer instruction, one automatic fix, then the Feature Contract check. |
@@ -606,6 +611,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/paintcut.py | UPRIGHT SHORTS FROM A PAINTED FILM: the wide painted shots recomposed at 1080 x 1920 by code, never cropped. |
 | whatifs/paintfilm.py | A LONG FILM MADE OF PAINTINGS: a finished script and its clock become painter sheets, painted shots and silent.mp4 by paintshot, shared over the machines like the stage's scenes. |
 | whatifs/paintform.py | The painted road's answers put right by code: a wrong form never stops a film, a wrong sheet or shot costs that one alone. |
+| whatifs/paintletters.py | FALSE LETTERS OUT: where the paid look at a painted sheet says writing stands in a field, the box is filled from the picture around it, free, before anything uses the field; a box over a face is left alone and told. |
 | whatifs/paintlive.py | A PAINTING THAT LIVES: layers in depth, each bent by fields of its own (hair, cloth, breath, eyelids, a drink that sinks), with rain, light and camera. |
 | whatifs/paintmove.py | PAINTED PICTURES BROUGHT INTO MOTION: depth out of the picture itself, a hard camera, blows, drawn effects, words lettered by us. |
 | whatifs/paintplan.py | FROM A FINISHED SCRIPT TO PAINTINGS AND SHOTS: painter sheets, painted shots and one plan a shot, all written by code and the shot writer's model, buying and drawing nothing. |
@@ -628,6 +634,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/qc.py | Quality checks before anything goes public; any FAIL stops the upload of that file. |
 | whatifs/quietday.py | The quiet hours of the clock: a pass with nothing due is a light one, and pre-production's hourly look is part of the full one. |
 | whatifs/reach.py | Impressions and thumbnail click-through per video per day from the YouTube Reporting API. |
+| whatifs/reachhelps.py | Five helps for reach (a story of a live Reel, an odd planned minute, one wake for a stuck Short, hashtags later, a second opening); none holds up, repeats, hides or loses a post. |
 | whatifs/reactions.py | Reaction moments: a short voiced reaction plus original code-drawn effects that amplify the feeling. |
 | whatifs/realbill.py | The real bill: on day 3 the month before's Cost_Log is laid beside a seller's own meter, and its plan factor is kept in a cell. |
 | whatifs/realprice.py | The pipeline corrects its own prices from the real bills (the Cost_Log rows of the real calls). |
@@ -1216,36 +1223,36 @@ Every figure here is worked out for one day, 2027-01-11, whatever day this paper
 |---|---|---|---|
 | the clips of the shots in which a person is seen, bought where the free machine's month does not reach | 45.0 s | 4.095 | 184.27 |
 | the picture of each shot and the sheet of each new person, bought where the free machine's month does not reach | 13.0 | 5.8851 | 76.51 |
-| the story found and written, and one rewrite | 1 | 66.5824 | 66.58 |
-| a second version of the story's weakest lines, and a reader who picks old or new side by side | 1 | 10.8588 | 10.86 |
-| a second reader of another maker reads the rewrite before a picture is paid | 1 | 5.8816 | 5.88 |
-| can each new picture be drawn at the first try, and a simpler one where not | 1 | 2.161 | 2.16 |
+| the story found and written, and one rewrite | 1 | 66.5777 | 66.58 |
+| a second version of the story's weakest lines, and a reader who picks old or new side by side | 1 | 10.8553 | 10.86 |
+| a second reader of another maker reads the rewrite before a picture is paid | 1 | 5.8804 | 5.88 |
+| can each new picture be drawn at the first try, and a simpler one where not | 1 | 2.1598 | 2.16 |
 | is the finished film understood: a stranger's answer set beside the story's own four lines | 1 | 0.4212 | 0.42 |
-| a new story as coloured shapes, looked at once before a picture is paid, and one or two pictures told anew where it was not understood | 1 | 3.9022 | 3.9 |
+| a new story as coloured shapes, looked at once before a picture is paid, and one or two pictures told anew where it was not understood | 1 | 3.901 | 3.9 |
 | a stranger tells the new story back from its pictures alone, before one is paid | 1 | 0.1228 | 0.12 |
-| two questions about a new story's bare idea, before anything else of it is paid | 1 | 0.6166 | 0.62 |
-| one judge reads the story and its five openings | 1 | 7.543 | 7.54 |
+| two questions about a new story's bare idea, before anything else of it is paid | 1 | 0.6154 | 0.62 |
+| one judge reads the story and its five openings | 1 | 7.5418 | 7.54 |
 | the guide's voice, by the second | 1 | 4.1214 | 4.12 |
 | did a stranger see in the first picture what is odd there, in other words than the story's: asked where code finds no match, for at most two pictures | 2 | 0.3042 | 0.61 |
 | one look at every picture and at every clip before it goes into the film, and a stranger's at the first picture, at most two; what their second tries leave of it finds where the thing of each shot lies | 24 | 1.32 | 31.68 |
 | the film's own cover, after it passed its check: the pictures bought for it, a look at each | 1 | 7.2051 | 7.21 |
-| a stranger who sees only the finished film, with its sound: one call (his item 623) | 1 | 4.4 | 4.4 |
+| a stranger who sees only the finished film, with its sound: one call (his item 623) | 1 | 4.39 | 4.39 |
 | the film judge before the finished Short may go public: at most 3 looks at it, none beside other films | 3 | 2.6813 | 8.04 |
-| one video | | | 414.92 |
+| one video | | | 414.91 |
 ### short S2
 | line | count | price (Rs) | Rs |
 |---|---|---|---|
 | the clips of the shots in which a person is seen, bought where the free machine's month does not reach | 45.0 s | 4.095 | 184.27 |
 | the picture of each shot and the sheet of each new person, bought where the free machine's month does not reach | 13.0 | 5.8851 | 76.51 |
-| the story found and written, and one rewrite | 1 | 66.5824 | 66.58 |
-| a second version of the story's weakest lines, and a reader who picks old or new side by side | 1 | 10.8588 | 10.86 |
-| a second reader of another maker reads the rewrite before a picture is paid | 1 | 5.8816 | 5.88 |
-| can each new picture be drawn at the first try, and a simpler one where not | 1 | 2.161 | 2.16 |
+| the story found and written, and one rewrite | 1 | 66.5777 | 66.58 |
+| a second version of the story's weakest lines, and a reader who picks old or new side by side | 1 | 10.8553 | 10.86 |
+| a second reader of another maker reads the rewrite before a picture is paid | 1 | 5.8804 | 5.88 |
+| can each new picture be drawn at the first try, and a simpler one where not | 1 | 2.1598 | 2.16 |
 | is the finished film understood: a stranger's answer set beside the story's own four lines | 1 | 0.4212 | 0.42 |
-| a new story as coloured shapes, looked at once before a picture is paid, and one or two pictures told anew where it was not understood | 1 | 3.9022 | 3.9 |
+| a new story as coloured shapes, looked at once before a picture is paid, and one or two pictures told anew where it was not understood | 1 | 3.901 | 3.9 |
 | a stranger tells the new story back from its pictures alone, before one is paid | 1 | 0.1228 | 0.12 |
-| two questions about a new story's bare idea, before anything else of it is paid | 1 | 0.6166 | 0.62 |
-| one judge reads the story and its five openings | 1 | 7.543 | 7.54 |
+| two questions about a new story's bare idea, before anything else of it is paid | 1 | 0.6154 | 0.62 |
+| one judge reads the story and its five openings | 1 | 7.5418 | 7.54 |
 | the guide's voice, by the second | 1 | 4.1214 | 4.12 |
 | did a stranger see in the first picture what is odd there, in other words than the story's: asked where code finds no match, for at most two pictures | 2 | 0.3042 | 0.61 |
 | one look at every picture and at every clip before it goes into the film, and a stranger's at the first picture, at most two; what their second tries leave of it finds where the thing of each shot lies | 24 | 1.32 | 31.68 |
@@ -1258,22 +1265,22 @@ Every figure here is worked out for one day, 2027-01-11, whatever day this paper
 |---|---|---|---|
 | the clips of the shots in which a person is seen, bought where the free machine's month does not reach | 45.0 s | 4.095 | 184.27 |
 | the picture of each shot and the sheet of each new person, bought where the free machine's month does not reach | 13.0 | 5.8851 | 76.51 |
-| the story found and written, and one rewrite | 1 | 66.5824 | 66.58 |
-| a second version of the story's weakest lines, and a reader who picks old or new side by side | 1 | 10.8588 | 10.86 |
-| a second reader of another maker reads the rewrite before a picture is paid | 1 | 5.8816 | 5.88 |
-| can each new picture be drawn at the first try, and a simpler one where not | 1 | 2.161 | 2.16 |
+| the story found and written, and one rewrite | 1 | 66.5777 | 66.58 |
+| a second version of the story's weakest lines, and a reader who picks old or new side by side | 1 | 10.8553 | 10.86 |
+| a second reader of another maker reads the rewrite before a picture is paid | 1 | 5.8804 | 5.88 |
+| can each new picture be drawn at the first try, and a simpler one where not | 1 | 2.1598 | 2.16 |
 | is the finished film understood: a stranger's answer set beside the story's own four lines | 1 | 0.4212 | 0.42 |
-| a new story as coloured shapes, looked at once before a picture is paid, and one or two pictures told anew where it was not understood | 1 | 3.9022 | 3.9 |
+| a new story as coloured shapes, looked at once before a picture is paid, and one or two pictures told anew where it was not understood | 1 | 3.901 | 3.9 |
 | a stranger tells the new story back from its pictures alone, before one is paid | 1 | 0.1228 | 0.12 |
-| two questions about a new story's bare idea, before anything else of it is paid | 1 | 0.6166 | 0.62 |
-| one judge reads the story and its five openings | 1 | 7.543 | 7.54 |
+| two questions about a new story's bare idea, before anything else of it is paid | 1 | 0.6154 | 0.62 |
+| one judge reads the story and its five openings | 1 | 7.5418 | 7.54 |
 | the guide's voice, by the second | 1 | 4.1214 | 4.12 |
 | did a stranger see in the first picture what is odd there, in other words than the story's: asked where code finds no match, for at most two pictures | 2 | 0.3042 | 0.61 |
 | one look at every picture and at every clip before it goes into the film, and a stranger's at the first picture, at most two; what their second tries leave of it finds where the thing of each shot lies | 24 | 1.32 | 31.68 |
 | the film's own cover, after it passed its check: the pictures bought for it, a look at each | 1 | 7.2051 | 7.21 |
-| a stranger who sees only the finished film, with its sound: one call (his item 623) | 1 | 4.4 | 4.4 |
+| a stranger who sees only the finished film, with its sound: one call (his item 623) | 1 | 4.39 | 4.39 |
 | the film judge before the finished Short may go public: at most 3 looks at it, none beside other films | 3 | 2.6813 | 8.04 |
-| one video | | | 414.92 |
+| one video | | | 414.91 |
 ### the month at the shipped settings
 | line | count | price (Rs) | Rs |
 |---|---|---|---|

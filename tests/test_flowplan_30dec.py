@@ -120,8 +120,9 @@ def test_two_scenes_in_a_row_in_one_place_are_seen_differently():
 
 
 def test_every_scene_has_a_field_and_the_people_have_a_sheet_of_their_own():
+    """K30 L: ruled, our style picture flow.jpg goes first with every flowing sheet (none went before)."""
     scenes = [{"n": n, "place": "hill", "view": "v", "who": ["Tim"], "first": "He leans back."} for n in range(1, 7)]; people = FP.people_of(PEOPLE); sheets = FP.cast_sheets(people) + FP.scene_sheets(scenes, people)
-    assert [s["flow"] for s in sheets] == ["cast", "wide", "wide"] and all(len(s["fields"]) == 4 and PB._is_moment(s) and PB.style_picture(s) is None for s in sheets)
+    assert [s["flow"] for s in sheets] == ["cast", "wide", "wide"] and all(len(s["fields"]) == 4 and PB._is_moment(s) and PB.style_picture(s).endswith("flow.jpg") for s in sheets)
     names = [f["name"] for s in sheets for f in s["fields"]]; assert len(set(names)) == 12 and all(FP.field(n) in names for n in range(1, 7))
     text = FP.order(sheets[1], [sheets[0]]); assert "top left Nora, top right Tim" in text and "two above and two below" in text and text.endswith(FP.NONE) and len(text) < 8000
     assert "four equal tall fields" in FP.order(FP.scene_sheets(scenes[:3], people, "up_", True)[0])
@@ -173,11 +174,12 @@ def film(tmp_path, monkeypatch, setting, ask, lines=LINES, looks=None):
 
 
 def test_a_film_flows_from_its_voice_to_its_plans(tmp_path, monkeypatch, setting):
+    """K30 L: ruled, flow.jpg is the first attached picture of every flowing sheet, so the people's sheet is the second."""
     asked = []
     def ask(role, prompt, step="", **k): asked.append(step); return answer(prompt)
     p, script, v, wd, bought = film(tmp_path, monkeypatch, setting, ask); got = PF.prepare(p, script, v, wd); painted = got["painted"]; n = len(painted["flow"]["scenes"])
     assert asked == ["paint_shots"] and len(painted["shots"]) == len(painted["plans"]) == n and [b["file"] for b in bought][0] == "paint_flowfilm_flow_cast_1.png"
-    assert all(b["refs"] == ["paint_flowfilm_flow_cast_1.png"] and "The first attached picture shows people of this film" in b["text"] for b in bought[1:]) and bought[0]["refs"] == []
+    assert all(b["refs"] == ["flow.jpg", "paint_flowfilm_flow_cast_1.png"] and "The second attached picture shows people of this film" in b["text"] for b in bought[1:]) and bought[0]["refs"] == ["flow.jpg"]
     for shot, plan in zip(painted["shots"], painted["plans"]):
         assert not shot.get("cuts") and [list(l) for l in shot["layers"]] == [["place"]] and len(plan["layers"]) == 1 and FP.flows(plan) and 2 <= shot["secs"] <= FP.LONG_MOST + .01 and plan["cam"] == {"push": [1, 1]}
     want = PA.wanted(painted); assert [w[0] for w in want] == ["view"] * n and all(s <= FP.MOST_S + PA.BREATH_S and s >= PA.LEAST_S for _k, _n, s, _x in want)
@@ -251,12 +253,13 @@ def test_a_scene_the_viewer_named_is_told_again_and_its_painting_stays(tmp_path,
 
 # ------------------------------------------------------------------ the Short
 def test_the_short_is_painted_anew_upright_with_the_same_people(tmp_path, monkeypatch, setting):
+    """K30 L: ruled, flow.jpg goes first with the upright sheet too."""
     def ask(role, prompt, step="", **k): return answer(prompt)
     p, script, v, wd, bought = film(tmp_path, monkeypatch, setting, ask); PF.prepare(p, script, v, wd); S_ = script["painted"]["shots"]; n = len(bought)
     mk = lambda at, secs, skip: {"w": 1080, "h": 1920, "fps": 30, "secs": secs, "at": at, "trim": {"skip": skip, "whole": S_[at]["secs"]}, "layers": [{"pic": "wide.png"}]}
     ups = [mk(1, S_[1]["secs"] - 2.5, 2.5), mk(2, S_[2]["secs"], 0.0)]; kept, sp = [], {"ep": "SHFLOW"}
     got, lost = FP.short("FLOWFILM", script, sp, ups, wd, ["shot 1: Tim is outside", "shot 2: Nora is outside"], lambda: kept.append(1), lambda inr: True)
-    new = bought[n:]; assert len(new) == 1 and "four equal tall fields" in new[0]["text"] and new[0]["refs"] == ["paint_flowfilm_flow_cast_1.png"] and new[0]["ep"] == "FLOWFILM" and lost == [] and kept
+    new = bought[n:]; assert len(new) == 1 and "four equal tall fields" in new[0]["text"] and new[0]["refs"] == ["flow.jpg", "paint_flowfilm_flow_cast_1.png"] and new[0]["ep"] == "FLOWFILM" and lost == [] and kept
     assert all(x["h"] == 1920 and len(x["layers"]) == 1 and FP.flows(x) and os.path.isfile(os.path.join(wd, x["layers"][0]["pic"])) for x in got) and got[0]["trim"]["skip"] == 2.5
     assert "wide.png" not in json.dumps(got) and "as this begins" in new[0]["text"]
     FP.short("FLOWFILM", script, sp, [mk(1, 3.0, 2.5), mk(2, 3.0, 0.0)], wd, [], lambda: 0, lambda inr: True); assert len(bought) == n + 1      # another try of the same Short pays for no painting twice
@@ -414,14 +417,14 @@ def test_the_machines_own_limit_stops_the_month(setting, monkeypatch):
     setting("FREE_MOTION_PAID_ON", "FALSE"); assert FM.stop_usd() == 28.0
 
 
-def test_a_short_machine_month_is_shared_evenly(setting, monkeypatch):
+def test_a_short_machine_month_is_shared_evenly(tmp_path, monkeypatch, setting):
     from whatifs import freemotion as FM, governor as G, paintalive as PA
-    want = [(k, None, 4.4) for k in range(100)]; monkeypatch.setattr(G, "long_kept", lambda *a, **k: 10)
-    monkeypatch.setattr(FM, "credit_left", lambda: 100.0); assert PA.short_of_machine(want) == 0
-    from whatifs import cloud_motion as CM; one = CM.take_s({"n": CM.grid(4.4), "w": PA.CLIP_W, "h": PA.CLIP_H, "tries": 1, "sharp": True}) * CM.RATE * 1.25; need = 100 * one + 2 * CM.takes_s([], False) * CM.RATE
-    monkeypatch.setattr(FM, "credit_left", lambda: 10 * (need - 1.5 * one)); assert PA.short_of_machine(want) == 2
-    monkeypatch.setattr(FM, "credit_left", lambda: 20.0); assert PA.short_of_machine(want) == PA.SHORT_MOST
-    monkeypatch.setattr(FM, "credit_left", lambda: 1 / 0); assert PA.short_of_machine(want) == 0
+    p, script, wd, buys, jobs, take, look = _bought(tmp_path, monkeypatch, setting, 1e4); usual = PA.FILM_USD + PA.SHORT_USD
+    monkeypatch.setattr(G, "long_first", lambda: True); monkeypatch.setattr(G, "long_kept", lambda *a, **k: 10); monkeypatch.setattr(PA, "extra_great", lambda n: 0)
+    monkeypatch.setattr(PA, "month_usd_left", lambda: (100.0, 100.0)); assert PA.share_usd(10) == PA.film_usd()      # it carries all ten: none is cut
+    monkeypatch.setattr(PA, "month_usd_left", lambda: (6.0, 6.0)); monkeypatch.setattr(FM, "credit_left", lambda: 100.0); assert PA.share_usd(10) == pytest.approx(0.6 * PA.FILM_USD / usual)
+    known = PA.order(p, script, wd, take, look)      # K23's share and spill: the first film already keeps to its tenth, and what that does not carry is bought
+    assert len(buys) > 3 and p["beside_inr"] > 0 and known["great"] == 3
 
 
 def test_until_three_films_ended_the_usual_price_is_kept(setting, monkeypatch):

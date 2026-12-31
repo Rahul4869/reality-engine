@@ -289,7 +289,8 @@ def short_daily(now=None, st=None):
 
 def research(ask_fn=None):
     """The weekly research call (maintenance budget, inside the cap). Never raises: a failed search simply means no new rules this week."""
-    if not S("PLAYBOOK_ON", bool): return {"status": "off"}
+    from whatifs import storyshort as STY
+    if not S("PLAYBOOK_ON", bool) or STY.on(): return {"status": "off"}      # its rules are tried on the old writers' videos alone
     try:
         from whatifs import prompts as P
         ask_fn = ask_fn or __import__("whatifs.models", fromlist=["ask"]).ask

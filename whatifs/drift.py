@@ -564,7 +564,7 @@ GONE_WHO = {"gem_pro": ("The judge that checks your videos", "Its backup model s
             "opus": ("The model that writes your scripts (Claude Opus)", "Scripts are still written."),
             "fable": ("The script writer (Claude Fable)", "Scripts are still written."),
             "sonnet": ("The model that edits your scripts (Claude Sonnet)", "That work still goes on."),
-            "haiku": ("The small helper model (Claude Haiku)", "That work still goes on.")}
+            "haiku": ("The small helper model (Claude Haiku)", "Its small checks are made by Claude Sonnet or Google's quick model in its place.")}
 GONE_FLOOR = ("The first-minute viewer check needs this judge: until it is back each long video comes to you to watch first, and if you do nothing "
               "it goes public on its slot.")      # finish-7dec 4: the floor's Gemini viewer (chain board_g) is gem_pro alone - void floor = episode.py's floor_eye card
 _REVIVED = {}             # (role, failed id) -> the id that answered, or "" (none did): the canary walk runs once per job, a later 404 of the same id only tells
@@ -613,7 +613,7 @@ def revive(role, failed, found=None, probe=None, now=None):
         log(f"drift: {role} now runs on {mid} ({failed} answers 'not found'){price}", "WARN")
         return mid
     _REVIVED[(role, failed)] = ""
-    gone(role, failed, now)
+    gone(role, failed, now, ((((found or {}).get(key) or {}).get("preview_only")) or {}).get(role) or "")
     return None
 
 def not_found(role, mid):
@@ -625,7 +625,7 @@ def mark_not_found(role, mid):
     have = (_tstate().get(role) or {}).get("not_found") or []
     if mid and str(mid) not in have: _put(role, not_found=sorted(set(have) | {str(mid)}))
 
-def gone(role, failed, now=None):
+def gone(role, failed, now=None, preview=""):
     """F1 (c): no id of the role's tier answered - the backup model carries on as before and he is told ONCE a day (the drift alarms' road, alarm_kind:
     a row of tier "now" - mail, WhatsApp, the dashboard; one key a day for the role). `gone_since` = when it was first told, kept until an id answers."""
     from whatifs.notify import IST
@@ -640,9 +640,22 @@ def gone(role, failed, now=None):
         from whatifs.org import floor as FLOOR
         if FLOOR.on(): still += " " + GONE_FLOOR; asks = True               # each long video comes to him to watch: told at once
     maker = "Google" if role.startswith("gem_") else "Anthropic"
+    if preview and role == "gem_pro":      # JOB K22: its backup never watches a long film: they stop until his one tap ("Nothing to do" was false)
+        return NT.send("model_preview_only", f"{maker} ended {failed}, which checks your long films, and offers only a preview ({preview}) in its place. Long films stop until a new judge is in: tap 'Use the preview' to let the pipeline take this one.",
+                       buttons=(("Use the preview", f"PREVIEW {role}"), ("Wait", "WAIT")), tier="now", default="no long film is finished until a model is there", expires_h=24, dedupe_key=key)
     return NT.send("model_dead", f"{who} is running on its backup model since {NT.his_time(since)}: {maker} no longer serves {failed}. "      # TOOLS PART B W7: his India clock words
                    f"{still} Nothing to do; the pipeline looks for the replacement at every run.", tier="now" if asks or not S("OWNER_ACT_ONLY_ON", bool) else "week",      # the backup carries it: on his list, no ping
                    default="the backup model answers; the replacement is looked for at every run", expires_h=24, dedupe_key=key)
+
+def no_helper(task, now=None):
+    """Haiku is retired and no model after it (models.HELPER_NEXT) answered: a check was not made, and he hears it once a day."""
+    from whatifs.notify import IST
+    now = now or now_utc(); key = f"drift|nohelper|{now.astimezone(IST):%Y-%m-%d}"
+    if any(r.get("dedupe_key") == key for r in store().rows("Owner_Actions")): return None
+    log(f"drift: no small helper model answered ({task})", "WARN")
+    return NT.send("model_dead", "No small helper model answers: Claude Haiku is retired and neither Claude Sonnet nor Google's quick model answered in its place. "
+                   "Small checks (a new story retold from its pictures, the cheap reader of a title) are not made until one answers. Nothing to tap; every run asks again.",
+                   tier="now", default="it is asked again at every run", expires_h=24, dedupe_key=key)
 
 def tier_high(pro, cells):
     """F1 (b): (USD a million in, out) of a Gemini text id with no MODEL_PRICES row - the HIGHER of its tier's known prices: the tier's Settings cells

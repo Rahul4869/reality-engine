@@ -500,26 +500,31 @@ def channel_check():
         elif REL.shut_out(): NT.send("pipeline_stop", f"A finished film waits because {scrub(e)[:140]}. It is tried again by itself.", dedupe_key="pipeline_stop|channel_mute")
     except Exception as e: log(f"the channel of our YouTube key was not checked today: {scrub(e)[:120]}", "WARN")
 
+def meant_wait():
+    """JOB K30 G2: the one old key and no channel marked: nothing is uploaded and that is meant: no clock, no card, no film handed to his phone."""
+    return not str(S("YT_CHANNEL_MARK") or "").strip() and not env("G_REFRESH_YT")
+
 def _right_channel():
-    """THE GUARD before every upload. No mark: with the one old key the film goes and it is said once (Setup_Status); with a channel's own key the channel is marked now, and what cannot be proven to be the new one gets no film.
-    Another channel = WrongChannel, he is told. YouTube does not say: with the one old key the film goes as before; with a channel's own key it waits (QuotaHeld: no try is counted)."""
+    """THE GUARD before every upload. No mark of our channel: NOTHING is uploaded, it waits (QuotaHeld: no try is counted; .meant: a wait that is meant raises no alarm). With a channel's own key the channel is marked now
+    where it can be proven, else he is told what to do. Another channel = WrongChannel, he is told. YouTube does not say which: it waits too."""
     from whatifs import drift as DR, notify as NT
     want = str(S("YT_CHANNEL_MARK") or "").strip()
-    if not want and env("G_REFRESH_YT"):
-        why = mark_channel()
-        if not why: return
-        tell_channel(why)
-        raise DR.QuotaHeld("it is not proven yet that our YouTube key opens the new channel - the upload waits, nothing is sent")
     if not want:
-        if not any(r.get("step") == "youtube_channel" for r in store().rows("Setup_Status")):
-            from whatifs.core import status
-            status("youtube_channel", False, "no channel is marked yet: run Setup once"); log("no YouTube channel is marked yet, films go up unchecked: run Setup once", "WARN")
-        return
+        meant = True
+        if env("G_REFRESH_YT"):
+            why = mark_channel()
+            if not why: return
+            tell_channel(why); meant = why != "mute"      # a silent YouTube is a fault: its clock runs
+            held = DR.QuotaHeld("it is not proven yet that our YouTube key opens the new channel - the upload waits, nothing is sent")
+        else:
+            if not any(r.get("step") == "youtube_channel" for r in store().rows("Setup_Status")):
+                from whatifs.core import status
+                status("youtube_channel", False, "no channel is marked yet, so no film is sent: " + ITS_ID); log("no YouTube channel is marked yet: nothing is uploaded until Setup has marked it", "WARN")
+            held = DR.QuotaHeld("no YouTube channel is marked yet - the upload waits, nothing is sent")
+        held.meant = meant; raise held
     got = channel_print()
     if got == want: _key_is_good(); return
-    if got is None:
-        if not env("G_REFRESH_YT"): return
-        raise DR.QuotaHeld("YouTube did not say which channel our key opens - the upload waits, nothing is sent")
+    if got is None: raise DR.QuotaHeld("YouTube did not say which channel our key opens - the upload waits, nothing is sent")
     NT.send("pipeline_stop", f"The YouTube sign-in opens {channel_who()}, not ours, so no film is sent. If that was not meant: make the YouTube key again - that run mails you its links whole by e-mail - and pick our channel at its sign-in. If the channel was changed on purpose: empty the cell YT_CHANNEL_MARK, then " + ITS_ID + ".", dedupe_key="pipeline_stop|wrong_channel")
     raise WrongChannel("our YouTube key opens another channel than the one Setup marked - nothing is sent")
 
@@ -1189,6 +1194,68 @@ def yt_set_description(vid, text):
     if rr.status_code >= 400: log(f"description change failed {rr.status_code}: {rr.text[:300]}", "WARN"); return False
     return True
 
+def yt_look(ids):
+    """What YouTube itself shows of our videos in one videos.list call (at most 50, 1 quota unit): {id: {...}}; a video it does not know is left out.
+    None = no answer, which is never read as "gone". Offline the stand-in's record answers; FAKE_FAULTS["youtube"]["video"][id] lays fields over it."""
+    want = [str(i) for i in ids if i][:50]
+    if not want: return {}
+    if FAKE:
+        if _fault("youtube", "look_fail"): return None
+        out = {}
+        for v in want:
+            got = yt_read(v)
+            if not got: continue
+            rec = _fake_get("youtube", v); stt = (rec.get("sent") or {}).get("status") or {}; fx = rec.get("fixed") or {}
+            out[v] = {"privacy": got["privacy"], "publish_at": fx.get("publish_at") or ("" if "privacy" in fx else stt.get("publishAt") or ""), "published": rec.get("at") or "",
+                      "upload": "processed" if got["processed"] else "uploaded", "rejected": "", "blocked": False, "adult": False, "licensed": False, "kids": got["kids"], "ai": got["ai"],
+                      "views": (yt_stats([v]).get(v) or {}).get("views"), "title": got["title"], **(_fault("youtube", "video", {}).get(v) or {})}
+        return out
+    try:
+        r = requests.get(YT + "videos", params={"part": "snippet,status,contentDetails,statistics", "id": ",".join(want)}, headers=gheaders(), timeout=30)
+        if r.status_code >= 300: _yt_seen(r); log(f"YouTube did not show our videos ({r.status_code})", "WARN"); return None
+        items = r.json()["items"]
+    except Exception as e: log(f"YouTube did not show our videos: {scrub(e)[:120]}", "WARN"); return None
+    out = {}
+    for it in items:
+        sn, stt, cd = it.get("snippet") or {}, it.get("status") or {}, it.get("contentDetails") or {}; reg = cd.get("regionRestriction") or {}; n = (it.get("statistics") or {}).get("viewCount")
+        out[str(it.get("id"))] = {"privacy": stt.get("privacyStatus"), "publish_at": stt.get("publishAt") or "", "published": sn.get("publishedAt") or "", "upload": stt.get("uploadStatus"),
+                                  "rejected": stt.get("rejectionReason") or stt.get("failureReason") or "", "blocked": bool(reg.get("blocked")) or "allowed" in reg,
+                                  "adult": (cd.get("contentRating") or {}).get("ytRating") == "ytAgeRestricted", "licensed": bool(cd.get("licensedContent")),
+                                  "kids": bool(stt.get("madeForKids") or stt.get("selfDeclaredMadeForKids")), "ai": stt.get("containsSyntheticMedia"),
+                                  "views": int(n) if str(n if n is not None else "").isdigit() else None, "title": sn.get("title")}
+    return out
+
+@_hands_off("person")
+def yt_add_hashtags(vid, tags):
+    """Add `tags` at the end of a video's description; everything else of its snippet goes back exactly as YouTube returned it, the words of the
+    description untouched. "added" | "there" (they stand there already) | "gone" | "full" | "person" (a person posted it) | "" (not read or refused)."""
+    if FAKE:
+        got = yt_read(vid)
+        if not got: return "gone"
+        desc = str(got.get("description") or "")
+    else:
+        r = requests.get(YT + f"videos?part=snippet&id={vid}", headers=gheaders(), timeout=30)
+        if r.status_code >= 300: _yt_seen(r); return ""
+        items = r.json().get("items")
+        if items is None: return ""
+        if not items: return "gone"
+        sn = items[0]["snippet"]; desc = str(sn.get("description") or "")
+    have = {t.lower() for t in re.findall(r"#\w+", desc)}
+    add = [t for t in tags if t.lower() not in have][:max(0, 5 - len(have))]
+    if not add: return "there"
+    new = desc + ("" if not desc or desc.endswith("\n") else "\n") + " ".join(add)
+    if len(new.encode("utf-8")) > YT_DESC_MAX_BYTES: return "full"
+    if FAKE:
+        if "description" in (_fault("youtube", "refuse") or ()): return ""
+        _yt_count("main", "update")
+        _fake_put("youtube", vid, fixed={**(_fake_get("youtube", vid).get("fixed") or {}), "description": new}); return "added"
+    body = {"id": vid, "snippet": {k: sn[k] for k in ("title", "description", "tags", "categoryId", "defaultLanguage", "defaultAudioLanguage") if k in sn}}
+    body["snippet"]["description"] = new
+    _yt_count("main", "update")
+    rr = _yt_seen(requests.put(YT + "videos?part=snippet", headers=gheaders(), json=body, timeout=30))
+    if rr.status_code >= 300: log(f"hashtags not added {rr.status_code}: {rr.text[:300]}", "WARN"); return ""
+    return "added"
+
 def yt_channel():
     r = requests.get(YT + "channels?part=snippet,status,statistics&mine=true", headers=gheaders(), timeout=30).json()
     return (r.get("items") or [{}])[0]
@@ -1618,6 +1685,97 @@ def _fb_wait(vid, tries=60):
         if "error" in (vs, ph, up): raise RuntimeError(f"FB processing: {s}")
         time.sleep(10)
     log("FB reel still processing after 10 min - continuing", "WARN"); return False
+
+# ---------------- helps for reach (whatifs/reachhelps.py): a story of a live Reel and a second opening ----------------
+class Processing(RuntimeError):
+    """The file is in an Instagram container that is still being worked on: nothing was published. The container is asked again, never made twice."""
+    def __init__(self, container):
+        super().__init__("Instagram is still working on the file: asked again later"); self.container = str(container)
+
+IG_POLLS, IG_POLL_S = 30, 5      # how often and how far apart a new container is asked before the run lets it be (at most 150 s of a 15-minute tick)
+
+def _digest(path):
+    with open(path, "rb") as f: return hashlib.sha1(f.read()).hexdigest()[:10]
+
+def ig_container(cid):
+    """Instagram's status_code of a container (FINISHED, IN_PROGRESS, PUBLISHED, ERROR, EXPIRED); "" = no answer. Never raises."""
+    if FAKE: return str(_fake_get("igcontainer", cid).get("status") or "")
+    try: return str(requests.get(gv() + str(cid), headers=MH(), params={"fields": "status_code"}, timeout=30).json().get("status_code") or "")
+    except Exception: return ""
+
+def ig_make(params, path):
+    """An Instagram container of `params` with the file's bytes in it (the resumable upload ig_reel uses), once Instagram has worked through it.
+    Nothing is published here. Processing = not through yet. Everything else raises, in Instagram's own words."""
+    from whatifs import meta_keys as MK
+    if FAKE:
+        if _fault("instagram", "make_fail"): raise RuntimeError("IG container: offline fault")
+        if params.get("trial_params") and _fault("instagram", "refuse_trial"):
+            raise RuntimeError("IG container: {'error': {'message': 'Trial reels are not available for this account', 'code': 10}} (offline stand-in)")
+        cid = "FAKEC_" + _digest(path); slow = _fault("instagram", "processing")
+        _fake_put("igcontainer", cid, status="IN_PROGRESS" if slow else "FINISHED", sent=params, file=os.path.basename(str(path)))
+        if slow: raise Processing(cid)
+        return cid
+    ig = S("IG_USER_ID")
+    if not ig: raise RuntimeError("IG_USER_ID missing")
+    c = requests.post(gv() + f"{ig}/media", headers=MH(), data=dict(params, upload_type="resumable"), timeout=60).json()
+    MK.check_reply(c)
+    if "id" not in c: raise RuntimeError(f"IG container: {c}")
+    cid = c["id"]
+    _rupload(c.get("uri") or f"https://rupload.facebook.com/ig-api-upload/{graph_version()}/{cid}", path)
+    for _ in range(IG_POLLS):
+        said = ig_container(cid)
+        if said == "FINISHED": return cid
+        if said in ("ERROR", "EXPIRED"): raise RuntimeError(f"IG processing ({said})")
+        time.sleep(IG_POLL_S)
+    raise Processing(cid)
+
+def ig_publish(cid):
+    """media_publish of a container that is on record. Returns the post's id; Unsure = Instagram did not say that it is out: asked later, never sent again."""
+    if FAKE:
+        mid = "FAKE_IGP_" + str(cid).rsplit("_", 1)[-1]
+        if _fault("instagram", "publish_refused"): raise Unsure("Instagram has not said the post is out: {'error': {'message': 'offline refusal'}}")
+        _fake_put("igpost", mid, sent=_fake_get("igcontainer", cid).get("sent")); _fake_put("igcontainer", cid, status="PUBLISHED")
+        if _fault("instagram", "publish_lost"): raise Unsure("Instagram did not answer the publishing (offline fault)")
+        return mid
+    try: p = requests.post(gv() + f"{S('IG_USER_ID')}/media_publish", headers=MH(), data={"creation_id": cid}, timeout=60).json()
+    except Exception as e: raise Unsure(f"Instagram did not answer the publishing ({type(e).__name__})")
+    if p.get("id"): return str(p["id"])
+    if ig_container(cid) == "PUBLISHED": return f"container {cid}"
+    raise Unsure(f"Instagram has not said the post is out: {scrub(p)[:200]}")
+
+def fb_story(path, ai, before):
+    """A story on the Facebook Page: POST /{page}/video_stories upload_phase=start, the bytes to its upload_url, then upload_phase=finish. before(box)
+    puts the video on record right before the call that publishes it (a raise there publishes nothing). Unsure = sent, and not said to be out."""
+    if FAKE:
+        if _fault("facebook", "make_fail"): raise RuntimeError("FB story start: offline fault")
+        vid = "FAKE_FBS_" + _digest(path)
+        before({"container": vid, "at": iso(now_utc())})
+        _fake_put("fbstory", vid, sent={"upload_phase": "finish", "video_id": vid, **({"is_ai_generated": "true"} if ai else {})}, published=True, file=os.path.basename(str(path)))
+        if _fault("facebook", "publish_lost"): raise Unsure("Facebook did not answer the publishing (offline fault)")
+        return vid
+    from whatifs import meta_keys as MK
+    page = S("FB_PAGE_ID")
+    s = requests.post(gv() + f"{page}/video_stories", headers=MH(), data={"upload_phase": "start"}, timeout=60).json()
+    MK.check_reply(s)
+    vid, up = s.get("video_id"), s.get("upload_url")
+    if not vid or not up: raise RuntimeError(f"FB story start: {s}")
+    _rupload(up, path)
+    before({"container": str(vid), "at": iso(now_utc())})
+    try: f = requests.post(gv() + f"{page}/video_stories", headers=MH(), data={"upload_phase": "finish", "video_id": vid, **({"is_ai_generated": "true"} if ai else {})}, timeout=60).json()
+    except Exception as e: f = {"lost": type(e).__name__}
+    if f.get("success"): return str(f.get("post_id") or vid)
+    if fb_story_out(vid): return str(vid)
+    raise Unsure(f"Facebook has not said the story is out: {scrub(f)[:200]}")
+
+def fb_story_out(vid):
+    """True only when Facebook itself shows the story of this video as published (the Page's stories, else the video's status). Never raises."""
+    if FAKE: return bool(_fake_get("fbstory", vid).get("published"))
+    try:
+        got = requests.get(gv() + f"{S('FB_PAGE_ID')}/stories", headers=MH(), params={"fields": "media_id,status", "limit": 50}, timeout=30).json().get("data") or []
+        if any(str(x.get("media_id")) == str(vid) for x in got): return True
+        st = requests.get(gv() + str(vid), headers=MH(), params={"fields": "status"}, timeout=30).json().get("status") or {}
+        return (st.get("publishing_phase") or {}).get("publish_status") == "published"
+    except Exception: return False
 
 # ---------------- email (Gmail API, from your own account) ----------------
 def email(subject, html, kind="essential"):

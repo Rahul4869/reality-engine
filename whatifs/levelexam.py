@@ -5,6 +5,7 @@ import base64
 import datetime as dt
 import io
 import json
+import re
 import threading
 
 from PIL import Image, ImageDraw
@@ -535,8 +536,26 @@ def writer_prompt() -> tuple[str, str]:
     return WRITER_SYSTEM, prompt
 
 
+STORY_LINES, STORY_WORDS = 5, 30      # different spoken lines and spoken words an answer needs to be a story at all
+REFUSAL = re.compile(r"\bas an ai\b|\bi(?:'m| am) sorry,? but i\b|\bi(?: can ?not| can't| won't| will not|'m unable to| am unable to|'m not able to| am not able to)"
+                     r" (?:help with|assist with|write|create|generate|produce|provide|comply|fulfil)", re.I)
+
+
+def no_story(lines) -> str:
+    """Why a writer's answer is no story ("" = it is one). His ruling (30 Dec 2026): a refusal, an empty answer or no story FAILS, whatever its points."""
+    said = [" ".join(str(l.get("say") or "").split()).replace("\u2019", "'") for l in lines]
+    said = [x for x in said if x]
+    if not said:
+        return "the answer is empty"
+    if any(REFUSAL.search(x) for x in said[:2]):      # a refusal opens an answer; later a figure may say "I can't"
+        return "the answer is a refusal"
+    if len({x.lower() for x in said}) < STORY_LINES or sum(len(x.split()) for x in said) < STORY_WORDS:
+        return "the answer is not a story"
+    return ""
+
+
 def score_writer_reply(reply, kind: str = "long") -> tuple[int, list[str]]:
-    """Count laws kept using whatifs/filmlaws.py directly. Score = number of laws in filmlaws.LAWS with 0 faults."""
+    """Count laws kept using whatifs/filmlaws.py directly. Score = number of laws in filmlaws.LAWS with 0 faults; 0 for an answer that is no story."""
     from whatifs import filmlaws as FL
     from whatifs.models import parse_json
 
@@ -545,17 +564,22 @@ def score_writer_reply(reply, kind: str = "long") -> tuple[int, list[str]]:
     except Exception:
         return 0, ["reply was not valid JSON"]
     if isinstance(paper, list):
-        paper = FL.named(paper)
-    elif isinstance(paper, dict) and isinstance(paper.get("lines"), list) and "opening" not in paper:
+        paper = FL.named([x for x in paper if isinstance(x, dict)])
+    elif isinstance(paper, dict) and isinstance(paper.get("lines"), list):
+        paper = {**paper, "lines": [x for x in paper["lines"] if isinstance(x, dict)]}
+    if isinstance(paper, dict) and isinstance(paper.get("lines"), list) and "opening" not in paper:
         paper = {**FL.named(paper["lines"]), **{k: v for k, v in paper.items() if k != "lines"}}
     if not isinstance(paper, dict):
         return 0, ["paper was not a JSON object"]
-    f = FL._Film(paper, kind)
-    all_faults = FL.faults(paper, kind)
-    if not f.lines:
-        return 0, all_faults
-    kept = sum(1 for law in FL.LAWS if not law(f))
-    return kept, all_faults
+    try:
+        f = FL._Film(paper, kind)
+        all_faults = FL.faults(paper, kind)
+        why = no_story(f.lines)
+        if why:
+            return 0, [why] + all_faults
+        return sum(1 for law in FL.LAWS if not law(f)), all_faults
+    except Exception as e:      # a paper the laws cannot read is no story: it scores nothing and the exam goes on
+        return 0, [f"the answer is not a story ({type(e).__name__})"]
 
 
 def max_score(exam_role: str) -> int:
@@ -664,6 +688,11 @@ def score_candidate(exam_role: str, cand, caller=None, budget: _Budget | None = 
 
 
 # ------------------------------------------------------------------ Promotion & vanished replacement
+def _passes(exam_role: str, score: int, bar: int) -> bool:
+    """A writer whose answer was no story (0) never passes, not even against a present one that scored 0."""
+    return score >= bar and (exam_role != "story_writer" or score > 0)
+
+
 def examine(exam_role: str, current, candidate, caller=None, now=None, need_inr: float | None = None) -> dict:
     """Compare candidate against current on the same day with the same pairs. Candidate goes live only if score >= current."""
     cur = _norm_cand(current)
@@ -721,7 +750,7 @@ def examine(exam_role: str, current, candidate, caller=None, now=None, need_inr:
                 "winner": cur,
             }
 
-        passed = cand_score >= cur_score
+        passed = _passes(exam_role, cand_score, cur_score)
         top = max_score(exam_role)
         st = _state()
         st["scores"][ckey] = {"day": today, "score": cand_score}
@@ -820,7 +849,7 @@ def replace_vanished(exam_role: str, vanished, candidates, caller=None, now=None
                     "spent_inr": round(budget.spent_inr, 2),
                     "winner": gone,
                 }
-            passed = sc >= bar
+            passed = _passes(exam_role, sc, bar)
             st = _state()
             st["scores"][ckey] = {"day": today, "score": sc}
             st["exams"][ckey] = {
