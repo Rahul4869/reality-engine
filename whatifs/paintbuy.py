@@ -1293,7 +1293,7 @@ def _check_moment(field_files, sheet, look, episode):
             'to be held)? And "missing": for each picture "", or in a few plain words what of it is not seen.') if meant and sheet.get("flow") in ("wide", "tall") else ""      # part N, in the same paid look
     prompt = (f"MOMENT SHEET CHECK. The {n} pictures are the fields of one painted moment sheet, in order. "
               f"The beings ARE painted in the place (do not ask that nobody is in it). "
-              f"Check each field: are the named beings ({who}) present in their fields, with whole faces and five fingers on visible hands? "
+              f"Check each field: are the named beings ({who}) present in their fields, with whole faces, and hands whole at a glance: four or five fingers are both right, six or a hand that melts is wrong? "
               "Say also for each picture where the middle of the face is that matters most in it, the one a viewer must see (no face in it: the thing it is about), and, only if a second one plays a part there, where that one is, "
               "each as [x, y] in parts of 1 from the left and the top. "
               + (("How they look: " + " | ".join(marks) + ". ") if marks else "") + (("What each picture is meant to show (a being it does not speak of need not be in it): " + " ".join(meant) + ". ") if meant else "") +
