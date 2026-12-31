@@ -58,9 +58,28 @@ def test_a_number_left_out_is_asked_once_more_and_never_costs_a_paid_picture(mon
     cands = _covers(tmp_path)
     assert LC._vision(cands, str(tmp_path), {"id": "K62"}, "sheet.jpg", _sheet_film(tmp_path)) is True
     assert len(asked) == 2 and "\n1: word: (none); moment: m2" in asked[1] and "\n2: word:" not in asked[1]      # only cover 2, as number 1 of its own sheet
-    assert [c["faults"] for c in cands] == [[], [], []]
+    assert [[code for code, _ in c["faults"]] for c in cands] == [[], ["look"], []]      # asked twice and still unseen: nobody saw it, so it does not go up
     monkeypatch.setattr(M, "ask_vision", lambda *a, **k: None); cands = _covers(tmp_path)      # nobody answered at all: as before
     assert LC._vision(cands, str(tmp_path), {"id": "K62"}, "sheet.jpg", _sheet_film(tmp_path)) is False and all(c["faults"][0][0] == "look" for c in cands)
+
+
+def _leaves_out_2(asked):
+    def ask(system, prompt, images, episode=None, **kw):
+        asked.append(prompt); return {"covers": [_answer(1), _answer(3)]} if len(asked) == 1 else {"covers": []}
+    return ask
+
+
+def test_a_cover_nobody_saw_never_goes_up(monkeypatch, tmp_path):
+    monkeypatch.setattr(M, "ask_vision", _leaves_out_2([])); cands = _covers(tmp_path, 2)
+    LC._vision(cands, str(tmp_path), {"id": "K62"}, "sheet.jpg", _sheet_film(tmp_path)); from whatifs import clickrules as CK
+    out = LC.pick(cands, str(tmp_path), "K62"); assert len(out) == 1 and CK.row("K62")["loud_chosen"] == [1]
+
+
+def test_the_second_look_asks_the_films_money_first_and_without_it_the_cover_stays_unseen(monkeypatch, tmp_path):
+    asked = []; gate = []; monkeypatch.setattr(M, "ask_vision", _leaves_out_2(asked))
+    monkeypatch.setattr(CF, "_optional", lambda p, name, need, after, reserve=0.0: gate.append((name, need, after)) or False)
+    cands = _covers(tmp_path); assert LC._vision(cands, str(tmp_path), {"id": "K62"}, "sheet.jpg", _sheet_film(tmp_path)) is True
+    assert len(asked) == 1 and [g[2] for g in gate] == ["check"] and gate[0][1] > 0 and [[code for code, _ in c["faults"]] for c in cands] == [[], ["look"], []]
 
 
 # ------------------------------------------------------------------ 3 a great moment outside the piece is no moment for lay either
