@@ -432,9 +432,11 @@ def main():
             if "--write" in rargs:
                 i = rargs.index("--write"); word = rargs[i + 1] if i + 1 < len(rargs) else ""; rargs = rargs[:i] + rargs[i + 2:]
             from whatifs.core import set_setting, iso
-            set_setting("RESTORE_RUNNING", iso())
+            if word == CTK.RESTORE_WORD: CTK.guard_settings()      # 1 Jan 2027: a Sheet without Settings gets it (and, when all is gone, every page) from the copy FIRST - the lock below was its first row and the copy's Settings was then refused
+            if word: set_setting("RESTORE_RUNNING", iso())      # a dry run writes nothing
             try: res = CTK.restore(tab=rargs[0] if rargs else "", word=word, over_living=tuple(over))
-            finally: set_setting("RESTORE_RUNNING", "")
+            finally:
+                if word: set_setting("RESTORE_RUNNING", "")
             for ln in res["lines"]: print(ln)
             if word and word != CTK.RESTORE_WORD: sys.exit(2)
         elif cmd == "preprod":                                           # v9.4a (WP2): the writers' room early, at half price

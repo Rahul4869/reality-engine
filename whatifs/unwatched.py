@@ -330,6 +330,9 @@ HIT_KIND = "hit_lead"           # JOB 65 part 5: the hit's own card (it was a "l
 # ------------------------------------------------------------------ JOB 65 part 6: once a week, a look into Studio
 STUDIO_KIND = "studio_week"
 STUDIO_TEXT = "Open https://studio.youtube.com and look at the bell and at Content, Restrictions: any warning, claim or message? Nothing there? Tap All clear. Something there? Tap it below. A claim is disputed within 5 days."
+STUDIO_MONTH = ("Two minutes, once a month, on your phone. Open the YouTube Studio app.\n1. Tap your picture at the top right, then Account status: is everything green? Yellow or red is a strike, a warning or a stop of your earnings.\n"
+                "2. Go back, tap Content and look down the list: does a film say Restrictions or Claims? That is a copyright claim; it can take the film's money.\n"
+                "3. In your mail look for a letter from YouTube you have not read.\nNothing there? Tap All clear. Something there? Tap it below. A claim is disputed within 5 days.")      # 1 Jan 2027: the month's first look, with every tap named (YouTube Help 17014654 and 6013276, read that day)
 STUDIO_BUTTONS = (("All clear", "DONE"), ("A claim on a film", "STUDIO CLAIM"), ("The programme said no", "STUDIO REFUSED"),
                   ("A warning about earnings", "STUDIO INCOME"), ("A strike", "STUDIO STRIKE"))      # 27 Dec 2026: All clear keeps the old Done verb, so a card sent before still answers the same way
 STUDIO_DAYS = 9             # the day question offers today and the eight days before it: a message seen at this week's look is no older
@@ -447,7 +450,7 @@ def register():
 def studio_week(now=None):
     """ONE card a week, on the weekday of the first one: open Studio and look for a warning, a claim or a message (no program can read them). All clear closes it; one
     not answered closes itself when the next one comes - never two at once; none while the pipeline is paused, none before a film is public, and a missed weekday is
-    not made up. Its key is duties' own (STUDIO_KEY): the older weekly card of the duties sees this one and stays silent. Returns 1 when one was sent."""
+    not made up. The month's first look names every tap in the phone app (STUDIO_MONTH, cell STUDIO_LOOK_MONTH): it IS that week's card, never a second one. Its key is duties' own (STUDIO_KEY): the older weekly card of the duties sees this one and stays silent. Returns 1 when one was sent."""
     from whatifs import manage as MG, notify as NT, silence as SIL
     from whatifs.org import duties as DUT
     now = now or now_utc()
@@ -458,7 +461,10 @@ def studio_week(now=None):
     if last and (last.date() == now.date() or now - last < dt.timedelta(days=6)): return 0
     if first and now.weekday() != first.weekday(): return 0
     NT.close_key(DUT.STUDIO_KEY, "the next week's look took its place")
-    NT.send(STUDIO_KIND, STUDIO_TEXT, studio_buttons(), tier="week", default="it closes itself when next week's look comes", dedupe_key=DUT.STUDIO_KEY); return 1
+    month = f"{_today(now):%Y-%m}"; first_of = S("STUDIO_LOOK_MONTH") != month
+    NT.send(STUDIO_KIND, STUDIO_MONTH if first_of else STUDIO_TEXT, studio_buttons(), tier="week", default="it closes itself when next week's look comes", dedupe_key=DUT.STUDIO_KEY)
+    if first_of: set_setting("STUDIO_LOOK_MONTH", month)
+    return 1
 
 
 # ------------------------------------------------------------------ A16: Google's monthly credit, used in full (it was Google AI Ultra's USD 40; that plan was dropped, item 1414)

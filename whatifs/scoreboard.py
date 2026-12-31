@@ -7,7 +7,7 @@ from whatifs.core import S, log, store, iso, now_utc, FAKE, scrub, DEFAULTS
 SRC = "YouTube Analytics (ypp.progress, ypp.views_28) + YouTube Data channels.statistics"
 PACE_DAYS = 28                                   # a subscriber pace needs a reading at least this many days old
 TEN_YEARS = 3650
-LOOK_FIRST = " Before you tap it, look once through our newest 15 films as YouTube's reviewer will: is each one a story of its own?"      # row 29 (the plan's T7)
+LOOK_FIRST = " Before you tap it, look once through our newest 15 films as YouTube's reviewer will: is each one a story of its own? Every step after that, from the terms to your bank: the page docs/OWNER_MONEY_DAY.md on your GitHub."      # row 29 (the plan's T7)
 
 def on():
     """The scoreboard is part of the CEO (STRATEGY_ON); FALSE = exactly the code V4 is built on (no row, no line)."""
