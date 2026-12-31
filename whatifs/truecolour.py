@@ -27,27 +27,26 @@ def lead(path):
     return CODED if old(path) else SAYS
 
 
-@functools.lru_cache(2)
-def _reads_old(says):
-    """Does the OpenCV of this machine read a BT.709 film (one that says so, or one that says nothing) by the old numbers? Measured once on a small red film (1 Jan 2027: this PC's does, the pipeline's machines' does not for a film that says so)."""
+@functools.lru_cache(1)
+def _reads_old():
+    """Does the OpenCV of this machine read a film that says it is BT.709 by the old numbers? Measured once on a small red film (1 Jan 2027: this PC's does, the pipeline's machines' does not)."""
     import os, tempfile
     import cv2, numpy as np
-    red = np.full((64, 64, 3), (30, 40, 200), np.uint8); mute = "setparams=range=tv:color_primaries=unknown:color_trc=unknown:colorspace=unknown"
+    red = np.full((64, 64, 3), (30, 40, 200), np.uint8)
     try:
         with tempfile.TemporaryDirectory(prefix="tc_") as d:
-            f = os.path.join(d, "r.mp4"); subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", "64x64", "-r", "10", "-i", "-", "-vf", CODED if says else CODED.replace(SAYS, mute), "-c:v", "libx264", "-crf", "4", *(TAGS if says else ()), f], input=red.tobytes() * 3, check=True, timeout=60)
+            f = os.path.join(d, "r.mp4"); subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", "64x64", "-r", "10", "-i", "-", "-vf", CODED, "-c:v", "libx264", "-crf", "4", *TAGS, f], input=red.tobytes() * 3, check=True, timeout=60)
             cap = cv2.VideoCapture(f); ok, got = cap.read(); cap.release()
-        off = lambda x: float(np.abs(x[32, 32].astype(float) - red[0, 0]).max()); return off(seen(got)) < off(got) if ok else not says
-    except Exception: return not says
+        off = lambda x: float(np.abs(x[32, 32].astype(float) - red[0, 0]).max()); return off(seen(got)) < off(got) if ok else False
+    except Exception: return False
 
 
 def shifted(path):
-    """Does a picture OpenCV takes out of this film need seen()? A film coded by the old numbers never does."""
-    if old(path): return False
+    """Does a picture OpenCV takes out of this film need seen()? Only one that says it is BT.709 can. A clip that says nothing was made of pictures by the old numbers (our own moving-picture machine's until 1 Jan 2027, some sellers'), and every OpenCV reads it so."""
     import os
     try: stamp = os.path.getmtime(path)
     except OSError: stamp = 0
-    return _reads_old("bt709" in _space(str(path), stamp))
+    return "bt709" in _space(str(path), stamp) and _reads_old()
 
 
 def seen(bgr):

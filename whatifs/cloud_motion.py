@@ -144,12 +144,14 @@ def smooth(v, big, secs_counted):
         HELD["rough"] = f"not smoothed ({type(e).__name__})"[:40]; return None, HELD["rough"]
 
 
+# coded by the numbers of high definition, and it says so (whatifs/truecolour.py, which does not lie on this machine): silent and coded the old way, a scene changed its colours where its painting began to move
+COLOURS = ["-vf", "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p,setparams=range=tv:color_primaries=bt709:color_trc=bt709:colorspace=bt709", "-color_range", "tv", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709"]
 def _mp4(v, crf="12", fps=FPS):
     import tempfile
     import imageio.v2 as imageio
     with tempfile.TemporaryDirectory() as d:
         p = os.path.join(d, "clip.mp4")
-        with imageio.get_writer(p, fps=fps, codec="libx264", quality=None, macro_block_size=1, pixelformat="yuv420p", output_params=["-crf", crf, "-preset", "fast"]) as wr:
+        with imageio.get_writer(p, fps=fps, codec="libx264", quality=None, macro_block_size=1, pixelformat="yuv420p", output_params=[*COLOURS, "-crf", crf, "-preset", "fast"]) as wr:
             for f in v: wr.append_data(f)
         with open(p, "rb") as f: return f.read()
 
