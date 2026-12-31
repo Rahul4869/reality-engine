@@ -107,6 +107,17 @@ def test_switched_off_the_story_is_told_as_before(tmp_path, setting):
     assert core.DEFAULTS["OPENINGS_ON"][0] == "TRUE"
 
 
+GIVEN = ("I am the girl who asked the kettle in our kitchen to wait, and it waited there without one sound for nine long years. "
+         "My mother grew grey beside it and asked me every single evening why the water never boiled for her when she wanted tea. "
+         "Tonight she is ill and wants one cup, and I have forgotten the word that I once said to make it stop.")
+
+
+def test_a_telling_that_came_with_its_idea_stands_word_for_word_and_gets_no_other_openings(tmp_path):
+    ask = Ask(); p = CW.Purse("G1", spent=lambda ep: 0.0, keep=0, stop=1e9)
+    got = TL.first(dict(IDEA, told=GIVEN), [], p, ask, CW.Book("G1", str(tmp_path / "G1")))
+    assert got == GIVEN and ask.steps() == []
+
+
 # ------------------------------------------------------------------ 1. the laws that never arrived
 def test_the_teller_now_hears_the_laws_only_the_older_writers_heard(tmp_path):
     ask = Ask(); told(tmp_path, ask); order = ask.of("telling")["system"]

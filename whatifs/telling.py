@@ -216,7 +216,7 @@ def first(idea, lost, purse, ask, book):
     """RULES 84, TOLD FIRST (30 Dec 2026: the same story, plotted, guessed at, read and mended before it was told, lost its viewer at second 30; told whole from the bare idea by one writer with room to think, it kept him).
     The telling of a painted film from its idea alone; "" = not such a film, begun before this rule, or no telling could be read: the plot is written first, as before."""
     if book.has("told_final"): return book.get("told_final", purse, str)      # the words the plot was read off: a later job takes them as they stand, whatever the idea's row or the purse says by then
-    if given := ready(idea): book.get("telling", purse, lambda: given); return book.get("told_final", purse, lambda: openings(idea, {}, given, purse, ask, book))
+    if given := ready(idea): book.get("telling", purse, lambda: given); return book.get("told_final", purse, lambda: given)      # it stands as it is: a good writer chose its first sentence and the owner saw it, so no other opening is asked
     if not CW.painted_told() or not book.get("told_first", purse, lambda: not (book.has("spine") or book.has("act1"))): return ""
     heroes = CW._hero_history(getattr(purse, "ep", "")); pitch = " ".join(str(idea.get("pitch") or "").split()) if isinstance(idea.get("pitch"), str) else ""
     more = "\n\n".join(x for x in ("WHAT IT IS ABOUT (its power, its catch and what is lost stay; all else is yours to make better)\n" + pitch if pitch else "",
