@@ -27,7 +27,7 @@ commits. Nothing merged, no paid run, no workflow started by hand. No new call, 
     a stage-road Short keeps its captions;
   - the longest allowed two-line question stays inside the band, clear of the apps' column, under the search words, above row 614;
   - _finish makes the file with the standing line and the words file.
-- Older scene tests: see the pull request. Plan guard GREEN. Workspace: no opencv or time-machine; soundfile an ffmpeg stand-in outside the repo.
+- Older scene tests: 116 files on the base and here, no new failure (WI_FAKE). Its pull request #94 was closed: the desk opens it. Plan guard GREEN. Workspace: no opencv or time-machine; soundfile an ffmpeg stand-in outside the repo.
 
 ## What it costs a film
 - Nothing: no call, no picture, no money cell.
