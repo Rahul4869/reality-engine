@@ -201,7 +201,7 @@ def test_what_he_reads_names_the_long_films_first(money, setting, monkeypatch):
     setting("COMIC_ON", "TRUE"); monkeypatch.undo(); setting("STORY_ON", "TRUE"); setting("COMIC_ON", "TRUE"); setting("SHORTS_TRACK_ON", "TRUE")
     longs(1, mk=core.iso()[:7])
     assert any("1 of 12 long films and 0 of 10 Shorts made" in l for l in DS._plain_plan()), DS._plain_plan()
-    setting("DASH_TIDY_ON", "TRUE"); assert all("12 long videos and 10 Shorts" in m["text"] or "up to 12 long videos" in m["text"] for m in DS._modes())
+    setting("DASH_TIDY_ON", "TRUE"); assert all("12 long films and 10 Shorts" in m["text"] or "up to 12 long films" in m["text"] for m in DS._modes())
     assert "12 long films" in CT.cadence_words() and "10 Shorts a month" in CT.cadence_words()
     told = []; monkeypatch.setattr(NT, "send", lambda k, t, *a, **kw: told.append(t))
     with pytest.raises(SF.Waits): SF._no_money({"title": "T", "id": "x", "alone": True}, "SF1", 100.0, "why")

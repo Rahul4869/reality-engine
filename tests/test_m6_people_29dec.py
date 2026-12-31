@@ -15,9 +15,10 @@ def _long(fid, days, dare=DARE, ask="", title=None):
     SPL._row(CI.REC, fid, NOW - days * D, title=title, json=json.dumps({"id": fid, "title": title, **({"dare": dare} if dare else {}), **({"ask": ask} if ask else {})}))
 
 
-def _paper(fid, step, tmp_path, lines=None, dare=None, title=None, stored=True):
+def _paper(fid, step, tmp_path, lines=None, dare=None, title=None, stored=True, hour=True):
     p = {"id": fid, "step": step, "title": title or "Coming " + fid, "plan": {}}
     SPL._row(CF.PAPER, fid, NOW - D, json=json.dumps(p))
+    if hour: CF._try(fid, {"at": core.iso(NOW + D)}, NOW)      # only a film whose public hour is set is promised
     if stored:
         wd = tmp_path / fid; wd.mkdir(exist_ok=True)
         (wd / "script.json").write_text(json.dumps({"lines": lines or [{"say": "A shadow walks out."}], "paper": {"dare": dare} if dare else {}}), encoding="utf-8")
@@ -188,6 +189,7 @@ def test_a_film_already_made_and_waiting_is_the_coming_film(said, tmp_path):
     _long("F1", 1)
     core.store().append("Specials", [{"id": "F2", "kind": "setfilm", "format": "comic", "status": DOOR.NO_VERDICT, "title": "n", "ts": core.iso(NOW)}])
     SPL._row(CI.REC, "F2", NOW, title="n", json=json.dumps({"id": "F2", "dare": NEXT}))
+    CF._try("F2", {"at": core.iso(NOW + D)}, NOW)
     _paper("F3", "ready", tmp_path, dare={"claim": "Third claim.", "ask": "Third ask?"})
     LAD.own_comment(NOW)
     assert NEXT["ask"] in said[0][1]
@@ -221,6 +223,6 @@ def test_the_judge_reads_the_answers_against_what_the_comment_asked(said, tmp_pa
 
 
 def test_a_public_film_whose_paper_is_still_open_is_not_the_coming_film(said, tmp_path):
-    _long("F0", 5); _long("F1", 1); _paper("F0", "check", tmp_path, dare=NEXT)
+    _long("F0", 5); _long("F1", 1); _paper("F0", "check", tmp_path, dare=NEXT, hour=False)
     LAD.own_comment(NOW)
     assert dict(said)["yF1"] == f'{DARE["claim"]} {DARE["ask"]}'
