@@ -1491,12 +1491,36 @@ def _ig_finish(ig, cid, base=None, before=None):
     if not mid: raise RuntimeError(f"IG publish: {p}")
     return mid
 
-def ig_reel_params(caption, cover_url=None, thumb_offset_ms=None, audio_name="", trial="", ai=None):
+class Asked(str):
+    """A caption that is the question of a poll, with its two answers: it goes every road a caption goes."""
+    poll = None
+    def __new__(cls, text, poll): s = super().__new__(cls, text); s.poll = tuple(poll); return s
+
+def poll_json(poll):
+    """The two answers as Instagram takes them, "" = they do not fit: 1 to 25 letters each, the whole at most 200 (Meta: Instagram Platform, Content Publishing, "Caption Add-ons",
+    developers.facebook.com/documentation/instagram-platform/content-publishing/caption-add-ons, read 1 Jan 2027: photos, carousels and reels of an account with Facebook Login; a caption is needed and is the question; nothing can be changed after)."""
+    got = [" ".join(str(x or "").split()) for x in poll or ()]
+    if len(got) != 2 or not all(1 <= len(x) <= 25 for x in got) or got[0].lower() == got[1].lower(): return ""
+    out = json.dumps({"option_a": got[0], "option_b": got[1]}, ensure_ascii=False, separators=(",", ":")); return out if len(out) <= 200 else ""
+
+def ig_poll(mid):
+    """What the poll under one Reel of ours says: ({"option_a", "option_b", "option_a_votes_percentage" 0.0 to 1.0, ..., "total_votes", "expiration_timestamp"}, ""), ({}, "") = the post has no poll, (None, why) = not known. One call of its own (Meta: IG Media,
+    "Poll Attachment", developers.facebook.com/documentation/instagram-platform/instagram-graph-api/reference/ig-media/poll_attachment, read 1 Jan 2027: null = no poll on it; right instagram_basic)."""
+    if FAKE or not mid:
+        p = _fault("instagram", "poll"); sent = (_fake_get("instagram", mid).get("sent") or {}).get("poll_attachment") if mid else ""
+        return (None, p) if isinstance(p, str) else (p, "") if p is not None else (dict(json.loads(sent), total_votes=0), "") if sent else ({}, "")
+    try: r = requests.get(gv() + f"{mid}/poll_attachment", headers=MH(), timeout=30).json()
+    except Exception as e: return None, f"Instagram did not answer: {scrub(e)[:120]}"
+    if not isinstance(r, dict) or r.get("error") or "poll_attachment" not in r: return None, f"Instagram did not say: {scrub((r.get('error') or {}).get('message') if isinstance(r, dict) else '')[:120]}"
+    return (r["poll_attachment"] if isinstance(r["poll_attachment"], dict) else {}), ""
+
+def ig_reel_params(caption, cover_url=None, thumb_offset_ms=None, audio_name="", trial="", ai=None, poll=None):
     """v12 V2c-b2: the parameters of an Instagram Reel container, built WITHOUT a network call (the upload sends exactly these). cover_url wins over
     thumb_offset_ms (Instagram's own rule); audio_name names the Reel's audio (it can be named once); trial = a graduation strategy ('SS_PERFORMANCE'
     or 'MANUAL') makes it a Trial Reel - shown to non-followers only, so share_to_feed is not sent with it; ai = Meta's AI self-disclosure
-    (None = the Settings cell META_AI_LABEL_ON)."""
+    (None = the Settings cell META_AI_LABEL_ON); poll = the two answers of a poll whose question is the caption (or an Asked caption brings them)."""
     base = {"media_type": "REELS", "caption": whole_text(caption, 2100)}
+    if base["caption"] and (two := poll_json(poll or getattr(caption, "poll", None))): base["poll_attachment"] = two
     if trial: base["trial_params"] = json.dumps({"graduation_strategy": str(trial)})
     else: base["share_to_feed"] = "true"
     if (S("META_AI_LABEL_ON", bool) if ai is None else ai): base["is_ai_generated"] = "true"              # v10.1: Meta AI self-disclosure (verified 8 Nov 2026)

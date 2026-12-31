@@ -741,7 +741,7 @@ def turn_of_film(fid):
     from whatifs import comicidea as CI
     from whatifs.core import set_setting
     d = next((d for x, d in CI.newest(CI.REC) if x.get("id") == str(fid)), None) or {}
-    kind = _turn_of({"dare": True, "hidden": str(d.get("hidden") or "").strip(), "wish": True}, turn)[0]
+    kind = "dare" if _deal(d) else _turn_of({"dare": True, "hidden": str(d.get("hidden") or "").strip(), "wish": True}, turn)[0]
     set_setting("OWN_COMMENT_STATE", json.dumps((state + [{"long": str(fid), "turn": kind}])[-OWN_KEEP:])); return kind
 
 DESC_MOST = 4900      # bytes: publish.clean_meta cuts the words under a film there, from their end
@@ -766,12 +766,24 @@ def _turn_of(parts, turn):
         if parts.get(k): return k, parts[k]
     return "", ""
 
+def _deal(d):
+    """1 Jan 2027: the deal of a long film's short record, whole and ending on its question; "" = its dare has not two sides with a reason each (every paper written before)."""
+    from whatifs import filmlaws as FL
+    deal = FL.deal_of((d or {}).get("dare")); return FL.deal_words(deal) if FL.two_sided(deal) else ""
+
+def _rec_of(fid):
+    from whatifs import comicidea as CI
+    return next((d for x, d in CI.newest(CI.REC) if str(x.get("id")) == str(fid)), None) or {}
+
 def _long_question(r, nxt=None, turn=None, told=None):
-    """31 Dec 2026: with `turn` one thing alone is asked (_turn_of), and `told` (a list) hears which. Without it: A long film's first comment: the best answer line when one waits, then, while the coming film is known (coming_ask), one sentence that asks for its dare or question; else its dare's claim and ask first, then the line that asks for the hidden thing; else the question the film itself ends on and the hidden thing (comicfilm.short_rec keeps all); else its row's own first_comment, else one question made of its title; no model, no call."""
+    """1 Jan 2027: a film whose paper holds a deal with two sides asks that and nothing else, whoever's turn it is. 31 Dec 2026: with `turn` one thing alone is asked (_turn_of), and `told` (a list) hears which. Without it: A long film's first comment: the best answer line when one waits, then, while the coming film is known (coming_ask), one sentence that asks for its dare or question; else its dare's claim and ask first, then the line that asks for the hidden thing; else the question the film itself ends on and the hidden thing (comicfilm.short_rec keeps all); else its row's own first_comment, else one question made of its title; no model, no call."""
     from whatifs import comicidea as CI, comicfilm as CF, names as NM
     d = next((d for x, d in CI.newest(CI.REC) if x.get("id") == r.get("id")), None) or {}
     lead = NM.name_line(NM.for_film(r.get("id"), d))
     def out(text): return "\n".join(x for x in (lead, text) if x)
+    if deal := _deal(d):
+        if told is not None: told.append("dare")
+        return out(deal)
     nxt = _coming(r) if nxt is None else nxt
     hidden = str(d.get("hidden") or "").strip()
     def asked():      # the dare's place: the coming film's ask, else this film's dare, else the question it ends on; "" = none
@@ -821,11 +833,11 @@ def own_comment(now=None):
     for r, film in [(r, False) for r in rows()] + [(dict(f, posted=iso(t)), True) for f, t in SHOWN.long_films(now)]:
         t = parse_iso(r.get("posted")); sid = str(r.get("id") or "")
         if not sid or not r.get("yt_id") or not t or sid in done or (now - t).total_seconds() > OWN_HOURS * 3600: continue
-        nxt = _coming(r, now) if film else {}
+        deal = film and _deal(_rec_of(sid)); nxt = _coming(r, now) if film and not deal else {}
         link, word = ("", "") if film else _long_link(r, st, now); told = []
         if film: turn = turn_of_film(sid); state = _own_state()      # settled where its words were made (with_wish_ask), else here
         text = _long_question(r, nxt, turn, told) if film else own_text(r, link, word)
-        if text: text += _older_tail(r, t, now)          # 27 Dec 2026: the comment ends on an older film to watch next
+        if text and not deal: text += _older_tail(r, t, now)          # (a deal ends on its question, so that the next line is a viewer's) 27 Dec 2026: the comment ends on an older film to watch next
         if not text: continue
         if film and NM.on() and (nxt or NM._state(sid).get("asked")): NM._keep(sid, dict(NM._state(sid), asked=nxt), now)      # the judge reads the answers against what is asked here
         tr = next((a for a in state if str(a.get("short")) == sid and not a.get("cid")), None)

@@ -567,7 +567,7 @@ def _cast_names(paper, lines):
             for x in vals:
                 n = str(x).strip().lower()
                 if n and n not in ("hero", "narrator"): out.add(n)
-    return out
+    return out - {"you", "i"}      # 1 Jan 2027: a hero called "You" made every dare that speaks to the viewer one that names the cast
 
 
 def _dare(f):
@@ -663,16 +663,87 @@ def _unnamed(text, pronouns):
     return text
 
 
+# ------------------------------------------------------------------ 1 Jan 2027: words that travel (the person, the reply, the deal). Never a law: a field that is missing or does not keep its form is left out by code, and no paper is asked for or refused because of it.
+MIRROR_WORDS, ANSWERS_WORDS, SEND_LINE_WORDS, SIDE_LETTERS = 14, 12, 16, 25      # 25 letters: Instagram's own limit for one answer of a poll
+TRAVEL_NEVER = re.compile(r"\btag(?:s|ged|ging)?\b|\bsend (?:this|it to)\b|\bshare (?:this|it)\b|\bsubscrib\w*|https?:|www\.|\.com\b|[#@<>]", re.I)
+
+
+def people_names(paper):
+    """The names of the film's own people: nobody who has not seen it knows them."""
+    names = {str(p.get("name") or "").strip().lower() for p in _rows((paper or {}).get("people")) if isinstance(p, dict)}
+    return names - {"", "you", "i", "hero", "narrator"}
+
+
+def _fit(text, words, names=()):
+    """The text in one line, "" when it is none, is too long, names one of the film's people, or asks for anything."""
+    t = " ".join(text.split()) if isinstance(text, str) else ""
+    if not t or len(t.split()) > words or TRAVEL_NEVER.search(t) or DARE_NEVER.search(t): return ""
+    return "" if any(re.search(r"(?<![a-z0-9])" + re.escape(n) + r"(?![a-z0-9])", t.lower()) for n in names) else t
+
+
+def deal_of(dare, names=()):
+    """The dare with what of its two sides keeps its form: {"claim", "ask"} always, "for" and "against" only as a pair, "a" and "b" (the two answers) only as a pair. {} = no dare."""
+    d = dare if isinstance(dare, dict) else {}
+    out = {k: " ".join(str(d.get(k) or "").split()) for k in ("claim", "ask")}
+    if not all(out.values()): return {}
+    f, g = (_fit(d.get(k), DARE_WORDS, names) for k in ("for", "against"))
+    if f and g and _dare_norm(f) != _dare_norm(g): out.update({"for": f, "against": g})
+    a, b = (_fit(d.get(k), DARE_WORDS, names).strip(" .!,;:\"'") for k in ("a", "b"))
+    if a and b and max(len(a), len(b)) <= SIDE_LETTERS and _dare_norm(a) != _dare_norm(b): out.update({"a": a, "b": b})
+    return out
+
+
+def two_sided(dare):
+    """Is it a deal: a reason seen in the film for each of its two sides?"""
+    return bool(isinstance(dare, dict) and dare.get("claim") and dare.get("ask") and dare.get("for") and dare.get("against"))
+
+
+def _sentence(t): return t[:1].upper() + t[1:] + ("" if t[-1:] in ".?!" else ".")
+
+
+def deal_question(d):
+    """The ask with its two answers in it: "Which goes first in your house: the kettle or the lies?"."""
+    q = d["ask"].rstrip("?. ")
+    if not d.get("a") or all(_dare_norm(d[k]) in _dare_norm(q) for k in ("a", "b")): return q + "?"
+    return f"{q}: {d['a']} or {d['b']}?"
+
+
+def deal_words(d):
+    """The whole deal for a first comment: what is claimed, a reason for each side, and its question last."""
+    return "\n".join((_sentence(d["claim"]), _sentence(d["for"]), _sentence(d["against"]), deal_question(d)))
+
+
+def travel(paper):
+    """What of a film's paper stands beside its little stories: {"mirror": the person everybody knows, "reply": {"to": a friend's message, "line": the line that answers it}}, each only where it is there and keeps its form."""
+    p = paper if isinstance(paper, dict) else {}; names = people_names(p); s = p.get("send_on") if isinstance(p.get("send_on"), dict) else {}
+    m, to, line = _fit(p.get("mirror"), MIRROR_WORDS, names), _fit(s.get("answers"), ANSWERS_WORDS, names), _fit(s.get("line"), SEND_LINE_WORDS, names)
+    return {**({"mirror": m} if m else {}), **({"reply": {"to": to, "line": line}} if to and line else {})}
+
+
+def side_of(said):
+    """Which side a reader took ("A: ..." or "B, because ..."): "a", "b", or "" when he did not say it plainly."""
+    m = re.match(r"\W*([ab])\W*(?:$|[:,.;)-]|because\b)", str(said or ""), re.I); return m.group(1).lower() if m else ""
+
+
+def side_note(dare, two):
+    """[one line for the mend] when both readers took the same side of the deal, else []."""
+    took = [side_of(s.get("side")) for s in two or [] if isinstance(s, dict)]
+    if len(took) != 2 or not took[0] or took[0] != took[1] or not (isinstance(dare, dict) and dare.get("a") and dare.get("b")): return []
+    weak, why = ("b", "against") if took[0] == "a" else ("a", "for")
+    return [f'the dare splits nobody: both strangers take "{dare[took[0]]}". Make the side of "{dare[weak]}" stronger: let one scene show a better reason for it, and write that reason in the dare\'s "{why}". The other side stays as strong as it is.']
+
+
 def dare_kept(dares, paper, kind):
-    """The dare a film leaves its writing with, never nothing: the first of the writer's that keeps law 11; else the first that keeps it once code has taken its names out; else the plain question of the kind."""
-    def clean(d): return {k: " ".join(str(d.get(k) or "").split()) for k in ("claim", "ask")}
+    """The dare a film leaves its writing with, never nothing: the first of the writer's that keeps law 11 (one with two answers before one without); else the first that keeps it once code has taken its names out; else the plain question of the kind."""
+    names = people_names(paper)
+    def clean(d): return deal_of(d, names) or {k: " ".join(str(d.get(k) or "").split()) for k in ("claim", "ask")}
     def lawful(d): return d["claim"] and d["ask"] and not dare_faults(dict(paper or {}, dare=d), "long")
-    given = [clean(d) for d in dares if isinstance(d, dict)]
+    given = sorted((clean(d) for d in dares if isinstance(d, dict)), key=lambda d: "a" not in d)
     if got := next((d for d in given if lawful(d)), None): return got
     sexes = {str(p.get("name") or "").strip().lower(): str(p.get("sex") or "").strip().lower() for p in _rows((paper or {}).get("people")) if isinstance(p, dict)}
     pronouns = {n: sexes.get(n) if sexes.get(n) in ("he", "she") else "they" for n in _cast_names(paper, _rows((paper or {}).get("lines")))}
     for d in given:
-        mended = {k: _unnamed(v, pronouns) for k, v in d.items()}
+        mended = {k: _unnamed(v, pronouns) if k in ("claim", "ask") else v for k, v in d.items()}
         if all(mended.values()) and lawful(mended): return mended
     return plain_dare(kind)
 

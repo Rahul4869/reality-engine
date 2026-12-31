@@ -1378,7 +1378,8 @@ def _nums(v, most=None):
 def read_stranger(d):
     for k in ("retell", "rule", "loss"): _text(d.get(k), k)
     return {"retell": " ".join(d["retell"].split()), "rule": " ".join(d["rule"].split()), "loss": " ".join(d["loss"].split()), "leave": _int(d.get("leave")), "next": " ".join(str(d.get("next") or "").split()), "back": str(d.get("back")).strip().lower() in ("true", "yes", "1"),
-            "pulse": _nums(d.get("pulse"), 10), "him": _nums(d.get("him")), "want": _nums(d.get("want")), "nonsense": _nums(d.get("nonsense")), "aura": _nums(d.get("aura"))}      # 27 Dec 2026: the test viewer's fields; an older answer reads as before (empty lists); him is read only for those older answers, never asked any more
+            "pulse": _nums(d.get("pulse"), 10), "him": _nums(d.get("him")), "want": _nums(d.get("want")), "nonsense": _nums(d.get("nonsense")), "aura": _nums(d.get("aura")),
+            **({"side": " ".join(str(d["side"]).split())[:120]} if d.get("side") else {})}      # 27 Dec 2026: the test viewer's fields; an older answer reads as before (empty lists); him is read only for those older answers, never asked any more
 
 
 def alike(a, b):
@@ -1618,11 +1619,16 @@ SPINE = """STEP: THE SPINE. Out of the idea below, build the story's spine. Answ
  "people": [{"name": "the hero first", "want": "what he wants", "habit": "one funny habit", "voice": "%(voices)s", "sex": "he or she", "i": true if the I, "moves": scene number where the habit comes back and moves us}],
  "carries": [{"bit": "a step that bit the hero in the first half", "bit_scene": its scene, "scene": the scene in the last quarter where the same thing carries him}],
  "uses": [{"wish": "at most 12 words", "does": "what he does", "result": "SEEN at once", "scene": its scene, "place": "one word", "seen_by": "one|few|crowd|city"}],
-  "send_on": {"line": "THE SEND-ON MOMENT: the one line of it, as it will be said, at most 16 words", "who": "who does what at that moment", "why": "why somebody would send it to a friend"},
+  "send_on": {"line": "THE SEND-ON MOMENT: the one line of it, as it will be said, at most 16 words", "who": "who does what at that moment", "why": "why somebody would send it to a friend", "answers": "the message a friend writes to which this line is the perfect reply, at most 12 words"},
+  "mirror": "the person of this film whom everybody has in his own life, said to the viewer, at most 14 words, no name",
   "carrier": "ONE plain word: the object that carries the idea and that a picture can show (a note with the rule on it, a number, a list, the thing wished for)",
-  "dare": {"claim": "at most 14 words, bold, true in the film, a viewer would argue", "ask": "at most 14 words, asks the viewer about himself, one name or trick answers; it names nobody of the film, nor does the claim"},
+  "dare": {"claim": "at most 14 words, bold, true in the film, a viewer would argue", "ask": "at most 14 words, asks the viewer about himself, one name or trick answers; it names nobody of the film, nor does the claim", "a": "one answer to the ask, at most 25 letters", "b": "the other answer, at most 25 letters", "for": "a true reason for a, seen in the film, at most 14 words", "against": "a true reason for b, seen in the film, at most 14 words"},
   "desc_hook": ["60 to 150 letters", "60 to 150 letters"]}
 9 to 20 scenes; every scene changes who has what; 3 to 4 people, everyone who speaks among them; everything planted is paid; 2 or 3 ways out; at least 3 carries.
+WORDS THAT TRAVEL: "mirror", "answers" and "dare" are not told in the story. You write them for the one who watches it, as one friend types to another; an advert is never passed on. No names in them.
+"mirror": one certain face comes to his mind and he grins. Name a habit one can see, never a quality. Made up, for a kettle that sings at every lie: "You know somebody who says 'on my way' with wet hair and no shoes."
+"answers": a message people really write; the line alone is the best reply to it. Made up: the line is "The kettle heard that."; the message is "I only had one beer, I swear".
+"dare": a deal over which a table of good friends would split in half. Both answers cost something, a sensible person can take either, and the film never says who is right. The ask can be answered only with a or b. Made up: claim "You would throw out a kettle that sings at every lie."; ask "Which goes first in your house?"; a "the kettle"; b "the lies"; for "It ended a happy marriage over one breakfast."; against "It is why his daughter believes him again."
 A way out, made up: the kettle sings at every lie; "then lie in writing"; at 40 s it sings at a written note.
 6 to 12 uses: each grants an everyday wish the viewer has had, seen within five seconds, bigger than the last, before more people, the first by second 5; never a thing a phone call could settle.
 The first deed of the power, or the first impossible event without a power, is done by second 5; no line before it may explain (what the rule is, what happened before), except who he is: a line may say who he is before the first deed. Right (two lines): "the god's eyes are open in the first picture", "the god's first deed is done by second 5". Wrong (two lines): "the rule is ...", "what happened before ...".
@@ -1637,6 +1643,8 @@ STRANGER = """You are a stranger. You know nothing of this story but the scenes 
  "leave": the number of the scene where you would stop listening (0 = nowhere), "next": "what you must know next to stay", "back": true if at the end the hero has back what he gave up}"""
 STRANGER_POWER = TEST_VIEWER + "\n" + STRANGER + """
 Four more fields in that same JSON: "pulse": one number 0 to 10 for every scene, in scene order, "want": [the scene numbers in which you would want to do exactly that yourself], "nonsense": [the scene numbers that make no sense by the film's own rule or in which nobody is beaten], "aura": [the scene numbers in which he begs, strains, jokes or explains without need]."""      # 27 Dec 2026: for a power film the strangers answer as the test viewer, in the same calls
+SIDE_ASK = """
+One more field in that same JSON, about THE DEAL below the scenes: "side": "A or B, whichever you would really take, then a colon and why, at most 8 words"."""      # 1 Jan 2027: asked only where the plot's dare has its two answers, in the same two calls
 MEND = """STEP: THE MEND. Two strangers read only the scenes of the spine below. Mend ONLY what they named; change nothing else. Answer ONLY with the whole mended spine, the same JSON."""
 PLOT_MEND = """STEP: THE MEND. Two strangers read only the scenes of the plot below. Mend what they named, there where it stands, as great as the best scenes around it; everything else stays as it is.
 Answer ONLY with this JSON: {"scenes": [ONLY the scenes you change, each one whole and with its number "n"], and beside it, whole, every other field of the plot that changes with them}. Never write out a scene or a field that stays."""      # RULES 45: the whole plot written out again was longer than the reply may be (6,500 tokens of 6,100): it would have been cut off and the film held
@@ -1965,7 +1973,21 @@ def send_on_asked(purse, book):
 def strangers_step(spine, purse, ask, book, key):
     from whatifs import tellkind as TK
     system = TK.at_head(STRANGER_POWER if _power_film(spine) else STRANGER, spine, _power_film(spine), be=True, was=TEST_VIEWER if _power_film(spine) else "You are a stranger. ")      # 27 Dec 2026: a power film's strangers are the test viewer, in the same two calls
-    return book.get(key, purse, lambda: [ask_read(purse, ask, "strangers", system, "THE SCENES\n" + tell(spine), read_stranger, role=r) for r in ROLE["strangers"]])
+    deal = _deal(spine); scenes = "THE SCENES\n" + tell(spine)
+    if deal.get("a"): system += SIDE_ASK; scenes += f"\n\nTHE DEAL\n{deal['claim']} {deal['ask']}\nA: {deal['a']}\nB: {deal['b']}"
+    return book.get(key, purse, lambda: [ask_read(purse, ask, "strangers", system, scenes, read_stranger, role=r) for r in ROLE["strangers"]])
+
+
+def _deal(spine): return FL.deal_of(spine.get("dare"), FL.people_names(spine))
+
+
+def _keep_travel(out, spine):
+    """A mend that forgets the words that travel does not lose them: each goes along while what it belongs to stands."""
+    if spine.get("mirror") and not out.get("mirror"): out["mirror"] = spine["mirror"]
+    for key, same, more in (("send_on", ("line",), ("answers",)), ("dare", ("claim", "ask"), ("a", "b", "for", "against"))):
+        old, new = spine.get(key), out.get(key)
+        if isinstance(old, dict) and isinstance(new, dict) and all(old.get(k) == new.get(k) for k in same): out[key] = dict({k: old[k] for k in more if old.get(k)}, **new)
+    return out
 
 
 def _laid_on(spine, d):
@@ -1995,7 +2017,7 @@ def mend_step(spine, notes, purse, ask, book, last="", key="mend", title=""):
     if isinstance(out, dict) and "hero_kind" not in out and spine.get("hero_kind"): out["hero_kind"] = spine["hero_kind"]
     if isinstance(out, dict) and not DIR.moment(out) and DIR.moment(spine): out["send_on"] = spine["send_on"]      # V1: a mend that forgets the moment does not lose it
     if isinstance(out, dict) and not sub_ask_of(out.get("sub_ask")) and sub_ask_of(spine.get("sub_ask")): out["sub_ask"] = spine["sub_ask"]
-    return out
+    return _keep_travel(out, spine) if isinstance(out, dict) else out
 
 
 def second_plot(idea, purse, ask, book, lost=()):
@@ -2006,7 +2028,7 @@ def second_plot(idea, purse, ask, book, lost=()):
     two = strangers_step(spine, purse, ask, book, "strangers_second")
     spine = dict(spine); counted = list(spine.pop("count_notes", None) or []); notes = named(spine, two)
     if notes:
-        notes += counted
+        notes += counted + FL.side_note(_deal(spine), two)
         spine = mend_step(spine, notes, purse, ask, book, (list(lost) + [""])[0], key="mend_second", title=idea.get("title") or ""); two = strangers_step(spine, purse, ask, book, "strangers_second2")
     if agree(spine, two) or not power_gate(two, len(spine["scenes"]))[0]: return None
     return spine, two
@@ -2432,7 +2454,7 @@ def write(idea, ep, ask=None, spent=None, keep=None, stop=None, work=None, next_
         stands, why = power_gate(two, len(spine["scenes"]))
         if not stands and not any("pulse" in x or '"want"' in x or "nonsense" in x or "aura" in x for x in notes): notes.append(why)      # the gate's reason goes to the one mend even where no mend order named it
     if notes:
-        FT.refused("spine", "two readers: " + str(notes[0]), ep); notes += counted
+        FT.refused("spine", "two readers: " + str(notes[0]), ep); notes += counted + FL.side_note(_deal(spine), two)      # 1 Jan 2027: both on one side of the deal: the mend that runs anyway hears it too; it asks for no mend of its own and refuses nothing
         try: spine = mend_step(spine, notes, purse, ask, book, (lost + [""])[0], title=idea.get("title") or ""); two = strangers_step(spine, purse, ask, book, "strangers2")
         except Held as e:
             if not (painted_told() or STANDS and _unread(e)) or str(e).startswith("money:"): raise
@@ -2514,6 +2536,7 @@ def write(idea, ep, ask=None, spent=None, keep=None, stop=None, work=None, next_
                     RT.save_result(book, got["retell"])
     dare = FL.named(lines).get("dare")
     if dare is None and "dare" in spine: dare = spine.get("dare")
+    if _deal(spine).get("a") and not FL.dare_faults(dict(FL.named(lines), dare=spine["dare"], people=spine.get("people") or []), "long"): dare = spine["dare"]      # the one with its two sides, before a line's bare one
     from whatifs.core import S as _S
     if told and _S("DARE_KEPT_ON", bool):      # K40b: a told film's dare never vanishes: nothing repairs its paper, so code mends a name or asks the plain question of the kind
         from whatifs import tellkind as TKD
@@ -2530,7 +2553,7 @@ def write(idea, ep, ask=None, spent=None, keep=None, stop=None, work=None, next_
             for l in lines: l.pop("dare", None)
             spine.pop("dare", None)
         elif isinstance(dare, dict):
-            spine["dare"] = {"claim": " ".join(str(dare.get("claim") or "").split()), "ask": " ".join(str(dare.get("ask") or "").split())}
+            spine["dare"] = FL.deal_of(dare, FL.people_names(spine))
     lines = one_place(lines); E = ends(lines, chapters, idea["title"])
     from whatifs import lessons as LS
     from whatifs.core import log
