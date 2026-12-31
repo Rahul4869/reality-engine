@@ -392,7 +392,7 @@ def _ordered():
 
 def _paper(w, now, ahead=False):
     """A new paper of the oldest waiting idea (w = ideas())."""
-    from whatifs import comicidea as CI
+    from whatifs import comicidea as CI, monday as MON
     try:
         from whatifs import longcold as LC
         picked = LC.pick_idea(w, LC.now(begun=now))      # JOB K15: a sibling's place (door 4), another kind (door 1) - or the oldest waiting idea, as before
@@ -405,7 +405,7 @@ def _paper(w, now, ahead=False):
     except Exception: pass
     try:
         from whatifs import longcold as LC
-        if LC.now(begun=now) == "other_opening" and free.get("opening"): d = dict(d, opening=free["opening"][-1])      # door 2, second change: another kind of opening
+        if (LC.now(begun=now) == "other_opening" or MON.turn()) and free.get("opening"): d = dict(d, opening=free["opening"][-1])      # door 2, second change: another kind of opening
     except Exception: pass
     nxt = w[1][1]["title"] if len(w) > 1 else ""; had = {r.get("id") for r, _d in papers()}; stem = fid = f"{MARK}{now:%Y%m%d%H%M%S}" + "9" * ahead; n = 0      # 9: a paper written ahead never bears the name of a film begun by another job in the same second
     while fid in had: n += 1; fid = f"{stem}{n}"      # two films begun in one second are two films
@@ -418,7 +418,7 @@ def _paper(w, now, ahead=False):
         from whatifs import marketeye as ME
         trials = list(trials) + ME.assign_trial(fid, now=now)
     except Exception as e: log(f"comic film {fid}: the market look trial was not assigned: {scrub(e)[:100]}", "WARN")
-    return {"id": fid, "idea": row["id"], "title": d["title"], "next": nxt, "step": "script", "jobs": 0, "rounds": 0,
+    return {"id": fid, "idea": row["id"], "title": d["title"], "next": nxt, "step": "script", "jobs": 0, "rounds": 0, "wish_label": MON.label(d),      # Monday's choice orders the shelf by it
          **({"ahead": True} if ahead else {}),
          **({"first": True} if d.get("first") else {}),      # written ahead, a hit's sibling still goes before the older papers (_ready)
          **({"power_film": d["power"]} if "power" in d else {}),      # T1: what the idea step said, for the narrator's mark (breath.nature)

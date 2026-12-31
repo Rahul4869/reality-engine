@@ -1281,7 +1281,7 @@ def _release(sid, path, cov, now):
     cov = cover(row, cov); pr = probe(path); tx = REACH.held(texts(row))          # HASHTAGS LATER: a Short goes up without its hashtags while HASHTAGS_AFTER_H > 0
     mark, have = _claim(sid, digest, now)                                           # SENDING on record before the first upload: the other job (his tap, the tick) leaves it alone
     if mark is None: return _left_alone(sid, row)
-    from whatifs import lastday as LD
+    from whatifs import lastday as LD, monday as MON
     from whatifs.org import risk as RISK
     from whatifs import scenecut as SC
     no_yt = SC.no_youtube(row)      # Job 88: a film's third piece goes to Instagram and Facebook only; YouTube has the best two
@@ -1299,11 +1299,13 @@ def _release(sid, path, cov, now):
             states[p] = _wait_for_meta(sid, p, rec, now)
             continue
         if p in wait: _save(sid, p, now, state=RETRY, note=wait[p]); states[p] = RETRY; continue
+        if p == "youtube" and not _out(rec) and (rec or {}).get("state") not in FINAL and (off := MON.off_youtube(row)):      # 1 Jan 2027: a film's second Short while YouTube shows ours to nobody
+            _save(sid, p, now, state=SKIPPED, note=off); states[p] = SKIPPED; continue
         states[p] = rec["state"] if rec and rec.get("state") in FINAL else _one(p, row, path, digest, cov, pr, tx, rec, now)
     recs = {r["platform"]: r for r in records(sid)}; yt = str((recs.get("youtube") or {}).get("native_id") or "")
     was = str(row.get("yt_id") or "")
     st.update("Specials", "id", sid, {"yt_id": yt, "ig": str((recs.get("instagram") or {}).get("native_id") or ""), "fb": str((recs.get("facebook") or {}).get("native_id") or ""),
-                                      "status": "POSTED" if yt or no_yt and any(_out(recs.get(p)) for p in PLATFORMS) else f"UPLOAD_WAITING ({str((recs.get('youtube') or {}).get('note') or 'YouTube')[:80]})"})
+                                      "status": "POSTED" if yt or no_yt and any(_out(recs.get(p)) for p in PLATFORMS) or (recs.get("youtube") or {}).get("note") == MON.NOT_HERE and any(map(_out, recs.values())) and all((recs.get(p) or {}).get("state") in FINAL + (OPEN,) for p in PLATFORMS) else f"UPLOAD_WAITING ({str((recs.get('youtube') or {}).get('note') or 'YouTube')[:80]})"})
     if yt and not was:
         gated_wait = True
         try:

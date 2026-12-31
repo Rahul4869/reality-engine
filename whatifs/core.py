@@ -2566,6 +2566,7 @@ DEFAULTS = {
   "SEND_HOT_REACH": ("500", "1 Jan 2027: a Reel is judged by how often it is sent on once Instagram showed it to this many people"),
   "SEND_HOT_MIN": ("5", "1 Jan 2027: ... and it was shared or reposted at least this many times"),
   "SEND_HOT_SHARE": ("0.01", "1 Jan 2027: ... and that is at least this share of the people reached (0.01 = 1 in 100)"),
+  "MONDAY_ON": ("TRUE", "1 Jan 2027: TRUE = once a week the pipeline itself orders the papers that lie ready: two of the wishes strangers stayed for longest, one of another kind, one never tried; a film that runs gets its sister from the shelf; five films in a row under 1,000 views change opening, cover and kind; and a film's second Short leaves YouTube out while YouTube shows our Shorts to nobody. FALSE = the oldest paper first, every Short everywhere"),
   "DESC_STORY_FIRST_ON": ("TRUE", "31 Dec 2026: TRUE = the words under a film open on its story and the link to the next film comes after those sentences; FALSE = the link first"),
   "NOT_SHOWN_ON": ("TRUE", "31 Dec 2026: TRUE = what two or more viewers of a long film asked because it did not show it (what a thing was, who somebody is, why somebody did it) reaches the next film's writer as one line; FALSE = not counted"),
 }

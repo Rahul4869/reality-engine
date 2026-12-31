@@ -471,3 +471,12 @@ def test_a_youtube_upload_held_by_the_quota_waits_without_counting_a_try_and_goe
     assert not _led(sid) and not _row(sid)["yt_id"]                                          # nothing judged, nothing up, while YouTube's day is spent
     held["on"] = False; assert REL.settle(NOW + 5 * H) == [sid]                              # YouTube's day starts again: the same Short goes out
     assert _recs(sid)["youtube"]["state"] == REL.DONE and _row(sid)["status"] == "POSTED" and _row(sid)["yt_id"]
+
+# ------------------------------------------------------------------ 1 Jan 2027: a film's second Short while YouTube shows ours to nobody (whatifs/monday.py)
+def test_a_second_short_leaves_youtube_out_alone_counts_as_sent_and_is_never_sent_there_later(monkeypatch, setting):
+    from whatifs import monday as MON
+    _short(monkeypatch, setting, "SHMON1", closed=True); n = _count(monkeypatch); setting("UPLOAD_CHECK_AT", ""); LA.free_check(); monkeypatch.setattr(REL, "connected", lambda p: "")
+    monkeypatch.setattr(MON, "off_youtube", lambda row: MON.NOT_HERE); REL.short("SHMON1", now=NOW); recs = _recs("SHMON1")
+    assert recs["youtube"]["state"] == REL.SKIPPED and recs["youtube"]["note"] == MON.NOT_HERE and n == {"youtube": 0, "instagram": 1, "facebook": 1}
+    assert _row("SHMON1")["status"] == "POSTED" and not _row("SHMON1")["yt_id"]
+    monkeypatch.setattr(MON, "off_youtube", lambda row: ""); REL.settle(NOW + dt.timedelta(hours=1)); assert n["youtube"] == 0

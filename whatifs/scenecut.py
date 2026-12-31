@@ -1733,7 +1733,8 @@ def due(now=None, but=()):
     for lid in got:
         st = _state(lid)
         if not st["no"] and not any(not x.get("failed") for x in st["made"]) and sum(1 for x in st["made"] if not str(x.get("failed") or "").startswith("upright")) < max(2, cap): return lid      # a scene put aside for the phone picture is no try
-    if cap >= 2:
+    from whatifs import monday as MON
+    if cap >= 2 and MON.second_ok():      # YouTube shows our Shorts to nobody and no other place is connected: no second one is made
         for lid in got:
             st = _state(lid); good = [x for x in st["made"] if not x.get("failed")]
             if st["no"] or not 1 <= len(good) < cap: continue
