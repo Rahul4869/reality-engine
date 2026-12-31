@@ -312,9 +312,9 @@ def test_c_a_count_a_little_off_holds_no_film_at_the_door(clips, tmp_path, monke
     monkeypatch.setattr(CC, "LENGTH_S", (60.0, 70.0)); r = Roads({"broken": []}, [])
     monkeypatch.setattr(CC, "picture_faults", lambda fr, sec, **k: [(0.0, "14 picture changes in the minute from here, under 17")])
     s, ev = judged("SC9004", clips["clean"], tmp_path, monkeypatch, r, drawer="painted")
-    assert s == "pass" and ev["faults"] == [] and ev["advice"], ev
+    assert s == "pass" and ev["faults"] == [], ev
     mine = rec(id="SC9005", drawer="painted"); s, ev = CC.verdict(mine, str(clips["clean"]), see=r.see, watch=r.watch)
-    assert s == "fail" and ev["mend"], "the maker's own check still tries its mend first"
+    assert s == "pass" and ev["faults"] == [] and ev["mend"] == [], "1 Jan 2027: a painted film's scenes run about 4.7 s on purpose: no scene is painted anew for the count"
     assert CC.only_advice(ev["faults"]) and not CC.only_advice(ev["faults"] + ["at 3 s: line 2 is not heard"]) and not CC.only_advice([])
 
 
