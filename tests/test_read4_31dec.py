@@ -33,7 +33,7 @@ def test_1_an_open_row_takes_from_what_is_left_and_never_raises_the_stop(paid_ma
     assert FM.stop_usd() == pytest.approx(40) and FM.credit_left() == pytest.approx(10)
     _run("open", 6, "open")
     assert FM.stop_usd() == pytest.approx(40) and FM.credit_left() == pytest.approx(4)
-    monkeypatch.setattr(PA, "on", lambda: True); monkeypatch.setattr(PA, "ready", lambda: True); monkeypatch.setattr(PA, "_closed", lambda: False); monkeypatch.setattr(PA, "FILM_LEAST_USD", 5.0)
+    monkeypatch.setattr(PA, "on", lambda: True); monkeypatch.setattr(PA, "ready", lambda: True); monkeypatch.setattr(PA, "_closed", lambda: False); monkeypatch.setattr(PA, "_price", lambda name: 5.0)
     assert PA.affordable() is False
 
 
