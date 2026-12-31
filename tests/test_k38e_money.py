@@ -71,7 +71,7 @@ def test_little_machine_money_gives_fewer_shorts_never_still_ones(jan, setting, 
         k, _own, moving = G.shorts_carried(JAN1, 8, 100000.0)
         assert moving == pytest.approx(k * PA.SHORT_USD * core.S("USD_INR", float), abs=0.01)      # every Short counted has its machine money
         return k
-    assert [carried(x) for x in (0.0, 0.5, 2.5, 6.6)] == [0, 0, 3, 8]
+    assert [carried(x) for x in (0.0, 0.5, 2.5, 6.6)] == [0, 0, 2, 7]      # a Short is reckoned at USD 0.9 since 1 Jan 2027
     monkeypatch.setattr(PA, "spare_usd", lambda: 0.5); monkeypatch.setattr(PA, "order", lambda *a, **k: pytest.fail("a still Short was ordered"))
     assert PA.phone({"ep": "S1"}, [], {"painted": {}}, ".", lambda: None, lambda inr: True, take=lambda *a, **k: {}) == 0.0
 
@@ -96,7 +96,7 @@ def test_a_short_with_one_failed_clip_borrows_the_wide_scene_only_where_nobody_c
     assert ups[0]["layers"][0]["film"]["pic"] == "fields/own.mp4" and ups[1]["layers"][0].get("film", {}).get("pic") == second
 
 
-def test_the_plan_and_the_page_count_the_same_films_and_then_the_shorts():
+def test_the_plan_and_the_page_count_the_same_films_and_then_the_shorts():      # 1 Jan 2027: a ninth film fits (one mending page a film); the long films come first, and Shorts that borrow their film's clips cost the plan nothing
     from tools import gen_docs as GEN
     month = GEN.render_month_money().split("## A month: ")[1].split("## What gives way")[0]
-    assert month.startswith("8 long films and 8 Shorts") and "their moving pictures on the machine" in month and "| left under the top | | -" not in month, month
+    assert month.startswith("9 long films and 0 Shorts") and "their moving pictures on the machine" in month and "| left under the top | | -" not in month, month

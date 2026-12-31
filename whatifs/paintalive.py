@@ -18,15 +18,39 @@ _CELLS = {
     "REFUSED_MOST": (lambda: S("PAINT_LATE_CLIPS", int), 2, 0, 12),              # scenes of the first minute and great deeds the month's machine failed at twice, bought beside the film's own number
     "FILM_USD": (lambda: S("PAINT_FILM_USD", float), 4.3, 1.0, 12.0),            # what an 8.5-minute film with every view moving is reckoned at
     "SHORT_USD": (lambda: S("PAINT_SHORT_USD", float), 0.9, 0.2, 5.0),           # and its phone Short (one start, eight upright clips of five seconds)
-    "FILM_LEAST_USD": (lambda: S("PAINT_BEGIN_USD", float), 4.0, 1.0, 12.0),     # what the month must still have before a film is begun
+    "FILM_LEAST_USD": (lambda: S("PAINT_FILM_LEAST_USD", float), 4.0, 1.0, 12.0),     # what the month must still have before a film is begun
 }
 
 
 def _n(name):
     read, tried, least, most = _CELLS[name]
     try: got = read()
-    except Exception: return tried
-    return got if isinstance(got, (int, float)) and least <= got <= most else tried
+    except Exception: got = None
+    got = got if isinstance(got, (int, float)) and least <= got <= most else tried
+    if name in REAL and (real := _took(name)) is not None: got = min(max(real, REAL[name][0]), REAL[name][1] or max(got, film_usd()))
+    return got
+
+
+_price = _n      # the same numbers under the name desk/movers-1jan gave them
+REAL = {"FILM_USD": (2.0, None), "SHORT_USD": (0.5, 1.2)}      # once three have ended the month is planned with what they really took of the machine, inside these bounds (None: a film's own most, film_usd)
+
+
+def _took(name):
+    """The dollars of the machine the last three finished films (the dearest of them, as governor.films_bare_inr reckons) or Shorts (their mean) really took. None until three have ended, or when it cannot be read."""
+    try:
+        from whatifs import freemotion as FM
+        from whatifs.core import store
+        rows = FM._rows()
+        if len(rows) < 3: return None
+        if name == "FILM_USD": done = [str(r["id"]) for r in sorted((r for r in store().rows("Specials") if r.get("kind") == "setfilm" and r.get("format") == "comic" and r.get("id")), key=lambda r: str(r.get("ts") or ""), reverse=True)]
+        else:
+            from whatifs import scenecut as SC
+            done = SC.made_eps()[::-1]
+        from whatifs import comicfilm as CF
+        asked = {str(d.get("id")): float(d.get("machine_need_usd") or 0) for _r, d in CF.papers()} if name == "FILM_USD" else {}      # what all its scenes asked for: a film that got less of a short month is no cheaper film
+        got = [max(u, asked.get(i, 0.0)) for i in dict.fromkeys(done) if (u := FM.spent_usd(i, rows)) > .05][:3]
+        return None if len(got) < 3 else max(got) if name == "FILM_USD" else sum(got) / 3
+    except Exception as e: log(f"what the last ones took of the machine was not read ({type(e).__name__})", "WARN"); return None
 
 
 def __getattr__(name):
@@ -261,10 +285,12 @@ def extra_great(n):
 
 
 def affordable():
-    """May a painted film be begun? Not while the month's machine money could not make it move: it would end as stills, and everything paid for it would lie there. True where no machine is set up (a rehearsal)."""
+    """May a painted film be begun? Not while the month's machine money could not make it move: it would end as stills, and everything paid for it would lie there: what is left of it carries the film to its end, the scenes with it that the film's own stop can buy. True where no machine is set up (a rehearsal)."""
     if not on() or not ready(): return True
     from whatifs import freemotion as FM
-    try: return FM.stop_usd() - FM.used_usd() >= _n("FILM_LEAST_USD") and not _closed()
+    try:
+        from whatifs import governor as G
+        return FM.stop_usd() - FM.used_usd() >= _n("FILM_LEAST_USD") and not _closed() and (month_usd_left()[1] >= _n("FILM_USD") or stop_holds(1, G.long_price()))
     except Exception as e: log(f"the machine's month could not be read ({type(e).__name__}): no painted film is begun now", "WARN"); return False
 
 
@@ -817,12 +843,18 @@ def _purse(room, fits):
     return room
 
 
+def _need_usd(want):
+    """What the machine takes for these scenes, each once."""
+    from whatifs import cloud_motion as CM
+    return CM.takes_s([{"w": CLIP_W, "h": CLIP_H, "n": CM.grid(r[2]), "sharp": True} for r in want], False) * CM.RATE * 1.15 if want else 0.0
+
+
 def _machine_inr(p, want, room, fits):
     """Past the month's free dollars the machine is the film's money: what its scenes will cost, and its Short's where the stop holds both (fits = a clip buyer's question; None: the film's own).
     p = None: a Short asks for its own views, out of what its film's stop has left."""
-    from whatifs import cloud_motion as CM, comicfilm as CF
+    from whatifs import comicfilm as CF
     if not by_machine() or not S("FREE_MOTION_PAID_ON", bool) or not want: return 0.0
-    need = min(room, CM.takes_s([{"w": CLIP_W, "h": CLIP_H, "n": CM.grid(r[2]), "sharp": True} for r in want], False) * CM.RATE * 1.15)
+    need = min(room, _need_usd(want))
     free, inr = month_usd_left()[0], S("USD_INR", float)
     if p is None: return max(0.0, need - free) * inr
     film, both = max(0.0, need - free) * inr, max(0.0, need + _n("SHORT_USD") - free) * inr
@@ -885,6 +917,9 @@ def order(p, script, wd, take=None, ask=None, room=None, up=False, had=None, fil
         room = _purse(max(0.0, min(film_usd() - spent, share_usd(n), FM.credit_left())), lambda inr: CF._fits(p, (inr if cap is None else min(inr, cap)) + last + FP.short_inr(), "pictures"))      # past the free credit a clip is this film's rupees, its even share at most: never those of its own check, which asks its most, and of its Short
     jobs, keep, line = [], {}, {}; rich = 0      # so many great moments the film's own purse carries: they need no free credit
     flowing = any(FP.flows(x) for _i, _j, x in views(painted["plans"])); first_lot = flowing and not up and not instead and not (had or {}).get("lot"); room_ = max(0.0, room - CM.takes_s([], False) * CM.RATE * 1.15) if first_lot and len(want) > FIRST_LOT else room      # the first lot is a start of its own
+    if flowing and not up and not had: p["machine_need_usd"] = round(_need_usd(want) + room - room_, 2)
+    if flowing and not up and not instead and not short and by_machine() and room_ < (need := _need_usd(want)):      # its part of the month carries fewer scenes than it has: what lacks is bought, where that makes it move
+        short = great_room(p, 0, sold(5.0), None, bought_inr(max(0.0, _n("MOVING_LEAST") * need - room_)))
     if (had or {}).get("lot"): out["lot"] = True
     if instead and (had or {}).get("wrong") and not p.get("wrong_moved"): out["wrong"] = dict(had["wrong"])      # the note of this ask is the film's last one: without them the next visit takes them for new
     before = int((had or {}).get("great") or 0); out.update({"great": before} if before else {}); payer, fits = ({"id": film[0]}, film[2]) if film else (p, None)

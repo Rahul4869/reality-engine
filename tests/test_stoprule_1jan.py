@@ -72,9 +72,34 @@ def test_a_flowing_scene_is_not_needed_only_because_it_is_long():
 
 # ------------------------------------------------------------------ the numbers are cells
 @pytest.mark.parametrize("cell, name, tried, good, bad", [("PAINT_MOVE_SHARE", "MOVING_LEAST", .85, "0.9", "0.1"), ("PAINT_HELD_MOST", "UNTOLD_MOST", 3, "5", "99"), ("PAINT_LATE_CLIPS", "REFUSED_MOST", 2, "4", "-1"),
-                                                            ("PAINT_FILM_USD", "FILM_USD", 4.3, "3.9", "0"), ("PAINT_SHORT_USD", "SHORT_USD", .9, "0.7", "50"), ("PAINT_BEGIN_USD", "FILM_LEAST_USD", 4.0, "5", "x")])
+                                                            ("PAINT_FILM_USD", "FILM_USD", 4.3, "3.9", "0"), ("PAINT_SHORT_USD", "SHORT_USD", .9, "0.7", "50"), ("PAINT_FILM_LEAST_USD", "FILM_LEAST_USD", 4.0, "5", "x")])
 def test_the_numbers_stand_in_settings_and_a_senseless_one_changes_nothing(setting, cell, name, tried, good, bad):
     from whatifs import core
     assert float(core.DEFAULTS[cell][0]) == tried == getattr(PA, name)
     setting(cell, good); assert getattr(PA, name) == float(good)
     setting(cell, bad); assert getattr(PA, name) == tried
+
+
+# ------------------------------------------------------------------ the month is planned with what films and Shorts really take, and no film is begun that the machine cannot carry to its end
+def _took(monkeypatch, *usd, film=True):
+    from whatifs import comicfilm as CF, core, freemotion as FM, scenecut as SC
+    ids = [f"SC{k}" for k in range(len(usd))]; monkeypatch.setattr(FM, "_rows", lambda: [{"ep": i, "usd": u, "month": FM.month()} for i, u in zip(ids, usd)])
+    if film: [core.store().append("Specials", [{"id": i, "kind": "setfilm", "format": "comic", "ts": f"2027-01-0{k + 1}T06:00:00Z"}]) for k, i in enumerate(ids)]; monkeypatch.setattr(CF, "papers", lambda: [({}, {"id": ids[-1], "machine_need_usd": 5.2})])
+    else: monkeypatch.setattr(SC, "made_eps", lambda: ids)
+
+
+def test_two_films_change_nothing_three_say_what_a_film_takes(monkeypatch):
+    _took(monkeypatch, 4.9, 4.7); assert PA.FILM_USD == 4.3
+    _took(monkeypatch, 4.9, 4.7, 3.1); assert PA.FILM_USD == 5.2      # the last one got only a part of what its scenes asked for: it is no cheaper film
+
+
+@pytest.mark.parametrize("usd, one", [((.6, .7, .8), .7), ((.1, .2, .3), .5), ((2.0, 3.0, 2.5), 1.2), ((.6, .7), .9)])
+def test_a_short_is_reckoned_at_the_mean_of_the_last_three_inside_its_bounds(monkeypatch, usd, one):
+    _took(monkeypatch, *usd, film=False); assert PA.SHORT_USD == pytest.approx(one)
+
+
+@pytest.mark.parametrize("left, holds, begins", [(5.0, False, True), (4.2, True, True), (4.2, False, False), (3.9, True, False)])
+def test_no_film_is_begun_that_the_machines_rest_does_not_carry_to_its_end(monkeypatch, left, holds, begins):
+    from whatifs import freemotion as FM
+    for k, x in (("on", True), ("ready", True), ("_closed", False), ("month_usd_left", (0.0, left))): monkeypatch.setattr(PA, k, lambda x=x: x)
+    monkeypatch.setattr(PA, "stop_holds", lambda n, price: holds); monkeypatch.setattr(FM, "stop_usd", lambda: 42.5); monkeypatch.setattr(FM, "used_usd", lambda rows=None: 42.5 - left); assert PA.affordable() is begins

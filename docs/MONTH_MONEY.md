@@ -45,14 +45,14 @@ Written ahead, a paper's Claude steps go through Message Batches at half price; 
 |---|---|---|---|
 | a Short that is a scene of a long film drawn again | 1 | 60.00 | 450.00 |
 
-## A month: 8 long films and 8 Shorts, and all else
+## A month: 9 long films and 0 Shorts, and all else
 
 | line | count | usual (Rs) |
 |---|---|---|
-| 8 long films at what a painted, moving film costs (Rs 1,472 each) | 8 | 11,776.24 |
-| their moving scenes past the machine's free dollars | 8 | 523.16 |
-| 8 Shorts, each staged anew from a scene of a film | 8 | 480.00 |
-| their moving pictures on the machine | 8 | 760.96 |
+| 9 long films at what a painted, moving film costs (Rs 1,410 each) | 9 | 12,691.71 |
+| their moving scenes past the machine's free dollars | 9 | 1,034.43 |
+| 0 Shorts, each staged anew from a scene of a film | 0 | 0.00 |
+| their moving pictures on the machine | 0 | 0.00 |
 | new painted places this month, bought once and kept for ever | 1 | 0.00 |
 | WhatsApp to him, at the most a month can cost | 1 | 100.00 |
 | the kinds of topic, read once a month | 1 | 6.00 |
@@ -61,12 +61,12 @@ Written ahead, a paper's Claude steps go through Message Batches at half price; 
 | one repair: a build and its second reading | 1 | 235.03 |
 | kept free for what no estimate knows (not spent) | 1 | 300.00 |
 | the month's top | | 14,750 |
-| planned | | 14,520.24 |
-| left under the top | | 229.76 |
+| planned | | 14,706.02 |
+| left under the top | | 43.98 |
 
 ## What gives way first when it gets tight
 
-At the top the plan stands with 8 long films and 8 Shorts; what gave way: shorts.
+At the top the plan stands with 9 long films and 0 Shorts; what gave way: shorts.
 The long films have the month's money and the machine's free dollars first. Then one Short for each long film, staged anew with its own upright paintings and moved by the machine; further Shorts only from what is left, and never a still one.
 
 ## The tenth of January

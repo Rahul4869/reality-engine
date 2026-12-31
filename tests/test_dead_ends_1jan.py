@@ -9,6 +9,10 @@ from tests.test_lookfirst_31dec import NORA, PEOPLE, Desk, flowing, row, shot   
 from whatifs import comicfilm as CF, core, freemotion as FM, lookfirst as LF, paintalive as PA
 
 
+@pytest.fixture(autouse=True)
+def as_before(setting): setting("WAY_OUT_ON", "FALSE")      # 1 Jan 2027: these tests pin the end by a hold, a lock or a person; the way out of every wait has its own (tests/test_wayout_1jan.py, tests/test_stoprule_1jan.py)
+
+
 # ------------------------------------------------------------------ a painting that is not its scene's
 @pytest.mark.parametrize("n, wrong", [(24, (9, 10)), (20, (4, 5, 11, 12)), (10, (3, 6, 9))])
 def test_paintings_that_no_neighbour_can_tell_are_moved_by_what_is_seen_in_them(flowing, quiet, monkeypatch, n, wrong):      # noqa: F811

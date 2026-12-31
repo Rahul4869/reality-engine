@@ -1,6 +1,6 @@
-"""HOW MANY PICTURES STAND ON ONE PAINTED PAGE (1 Jan 2027). Six in place of four, each as large as before, and the pictures that came out wrong are painted once more together on ONE mending page a film,
-where until now a whole page was painted again for one of them. The first film tries it by itself: its first page after the first minute holds six; is it right, the film and all later ones go on with six,
-else with four. See docs/CURRENT/SYSTEM.md."""
+"""HOW MANY PICTURES STAND ON ONE PAINTED PAGE: six in place of four, tried once inside a film, and the wrong ones mended together on one page a film. See docs/CURRENT/SYSTEM.md."""
+# 1 Jan 2027. Each picture is as large as before. The pictures that came out wrong are painted once more together on ONE mending page a film, where until now a whole page was painted again for one of them. The first film
+# tries it by itself: its first page after the first minute holds six; is it right, the film and all later ones go on with six, else with four.
 from __future__ import annotations
 import math
 
@@ -26,7 +26,7 @@ def want():
 
 def said(n):
     """What the trial said of a page of n: True, False, or None = not tried yet."""
-    w = str(S(SAID, str) or "").split()
+    w = str(S("PAINT_PAGE_SAID", str) or "").split()
     return None if len(w) < 2 or w[0] != str(n) else w[1] == "yes"
 
 

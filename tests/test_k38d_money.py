@@ -63,7 +63,7 @@ def test_the_january_page_counts_the_films_the_plan_really_runs(setting):
     text = GEN.render_month_money(); month = text.split("## A month: ")[1].split("## What gives way")[0]
     n = int(month.split(" long films")[0]); price = float(re.search(r"moving film costs \(Rs ([0-9,]+) each\)", month)[1].replace(",", ""))
     left = float(re.search(r"\| left under the top \| \| (-?[0-9,.]+) \|", month)[1].replace(",", ""))
-    assert 1300 <= price <= 1480 and left >= 0 and n == 8 and "| 14,750 |" in month, month      # K38e: 8 with the stranger's look in the price; 1,480 with the script supervisor (his rule of 31 Dec), the stop of 1,500 unchanged
+    assert 1300 <= price <= 1480 and left >= 0 and n == 9 and "| 14,750 |" in month, month      # 9 since one mending page a film took the place of whole pages painted twice (1 Jan 2027); K38e: 8 with the stranger's look in the price; 1,480 with the script supervisor (his rule of 31 Dec), the stop of 1,500 unchanged
 
 
 def test_a_film_told_twice_with_everything_on_still_fits_its_stop_and_is_finished(setting, monkeypatch):
