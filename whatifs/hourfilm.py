@@ -524,14 +524,14 @@ def _wide(path, w, h):
     from PIL import Image, ImageOps
     with Image.open(path) as im: return ImageOps.fit(im.convert("RGB"), (w, h), Image.LANCZOS)
 
-def lettered(size, words, *, tall=0.46, wide=0.84, at=(0.5, 0.5), ink=(255, 244, 214)):
-    """The words in the films' own lettering (drawn.font) on nothing: as large as they fit into the share `tall` and `wide` of the picture, in one to four lines round `at`."""
+def lettered(size, words, *, tall=0.46, wide=0.84, at=(0.5, 0.5), ink=(255, 244, 214), most=0.17):
+    """The words in the films' own lettering (drawn.font) on nothing: as large as they fit into the share `tall` and `wide` of the picture, in one to four lines round `at`, no letter taller than `most` of it."""
     from PIL import Image, ImageDraw
     from whatifs import drawn as DR
     w, h = size; im = Image.new("RGBA", size, (0, 0, 0, 0)); d = ImageDraw.Draw(im); ws = words.split(); best = (0, [words])
     for n in range(1, min(4, len(ws)) + 1):
         for cuts in itertools.combinations(range(1, len(ws)), n - 1):
-            ls = [" ".join(ws[a:b]) for a, b in zip((0, *cuts), (*cuts, len(ws)))]; f = DR.font(100); px = int(100 * min(wide * w / max(d.textlength(x, font=f) for x in ls), tall * h / (1.25 * 100 * n), 0.17 * h / 100))
+            ls = [" ".join(ws[a:b]) for a, b in zip((0, *cuts), (*cuts, len(ws)))]; f = DR.font(100); px = int(100 * min(wide * w / max(d.textlength(x, font=f) for x in ls), tall * h / (1.25 * 100 * n), most * h / 100))
             if px > best[0]: best = (px, ls)
     px, ls = best; f = DR.font(max(8, px)); step = 1.25 * px; x, y = at[0] * w, at[1] * h - step * (len(ls) - 1) / 2
     for i, t in enumerate(ls): d.text((x, y + i * step), t, font=f, fill=(*ink, 255), anchor="mm", stroke_width=max(1, px // 14), stroke_fill=(23, 15, 28, 255))
@@ -574,7 +574,7 @@ def night_covers(p, pics, sec, wd, night=True):
     for k, pic in enumerate(pics[:2], 1):
         im = np.asarray(_wide(pic, w, h), np.float32); grey = im.mean(2, keepdims=True); im = (0.6 * im + 0.4 * grey) * np.float32([0.42, 0.50, 0.72]) * edge if night else im * edge
         im = Image.fromarray(im.clip(0, 255).astype(np.uint8)).convert("RGBA")
-        im.alpha_composite(lettered((w, h), span(sec).upper(), tall=0.3, wide=0.86, at=(0.5, 0.36), ink=(255, 210, 63))); im.alpha_composite(lettered((w, h), "TO FALL ASLEEP" if night else "WHAT IF STORIES", tall=0.18, wide=0.62, at=(0.5, 0.66)))
+        im.alpha_composite(lettered((w, h), span(sec).upper(), tall=0.42, wide=0.9, at=(0.5, 0.34), ink=(255, 210, 63), most=0.32)); im.alpha_composite(lettered((w, h), "TO FALL ASLEEP" if night else "WHAT IF STORIES", tall=0.25, wide=0.8, at=(0.5, 0.71), most=0.2))
         out.append(os.path.join(wd, f"cover{k}.jpg")); im.convert("RGB").save(out[-1], quality=93)
     return out
 

@@ -46,7 +46,7 @@ def painted_film(tmp, k, *, days=10, watched=5.0, gain=0.2, hit=False, goes_on="
 @pytest.fixture
 def night(road, setting):
     """Today's cells, and a day after the one before which no joined film goes out."""
-    for k in ("HOUR_NIGHT_ON", "HOUR_FILMS", "FULL_STORY_ON"): setting(k, core.DEFAULTS[k][0])
+    for k in ("HOUR_NIGHT_ON", "HOUR_FILMS", "FULL_STORY_ON", "SHORT_LUFS"): setting(k, core.DEFAULTS[k][0])
     return road
 
 
