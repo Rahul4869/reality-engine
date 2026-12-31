@@ -465,9 +465,10 @@ def filled(out, lost, rows, people, before):
         near = next((q for q in reversed([*before, *out]) if q["n"] < s["n"]), None) or next((q for q in out if q["n"] > s["n"]), None)
         if not near: still.append(str(s["n"])); continue
         seen = " ".join(_t(rows[i - 1].get("seen"), 200) for i in s["lines"] if i <= len(rows))
+        here = [x["name"] for x in people if re.search(r"(?<![-\w])" + re.escape(x["name"]) + r"(?![-\w])", seen)]; who = [*(w for w in near["who"] if w not in here), *here][-4:] if set(here) - set(near["who"]) else list(near["who"])      # whoever the paper names here stands in it too, not the neighbour's people alone
         for x in people: seen = re.sub(r"\b" + re.escape(x["name"]) + r"\b", lambda _m, c=x["called"]: c, seen)
         does = _t(seen, 420) or near["goes"][-1]["does"]
-        out.append({**s, "place": near["place"] if _where(s, rows) in ("", _where(near, rows)) else _where(s, rows), "who": list(near["who"]), **({"now": near["now"]} if near.get("now") and _where(s, rows) in ("", _where(near, rows)) else {}), "view": "", "first": _t(f"{near['first']} A moment later: {does}", 900), "goes": [{"at": 0.0, "does": does}], "hits": []})
+        out.append({**s, "place": near["place"] if _where(s, rows) in ("", _where(near, rows)) else _where(s, rows), "who": who, **({"now": near["now"]} if near.get("now") and _where(s, rows) in ("", _where(near, rows)) else {}), "view": "", "first": _t(f"{near['first']} A moment later: {does}", 900), "goes": [{"at": 0.0, "does": does}], "hits": []})
         log(f"a flowing film: scene {s['n']} was not told: it goes on from its neighbour", "WARN")
     return sorted(out, key=lambda q: q["n"]), still
 

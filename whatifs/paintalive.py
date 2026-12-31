@@ -550,19 +550,25 @@ def _ask_one(system, prompt, images, episode):
     with M.cost_as("alive"): return M.ask_vision(system, prompt, images, episode=episode, roles=M.VISION_ROLES[:2], think=M.THINK_ROOM_BY_EFFORT["low"])
 
 
-def moves(rows, ep, ask=None):
-    """What each picture does in its two seconds, asked once for all of them: {key: a sentence}. rows = [(key, its picture's file, the words spoken over it)]. No answer = the painter's own words serve."""
+def pages(paths, size, each):
+    """The pictures on numbered sheets, three side by side, `each` to a sheet."""
     import base64, cv2, numpy as np
-    from whatifs import tellkind as TK
-    W, H = DIRECT_THUMB; images = []
-    for a in range(0, len(rows), DIRECT_PICS):
-        part = rows[a:a + DIRECT_PICS]; sheet = np.full((-(-len(part) // 3) * H, 3 * W, 3), 255, np.uint8)
-        for k, (_key, path, _say) in enumerate(part):
+    W, H = size; images = []
+    for a in range(0, len(paths), each):
+        part = paths[a:a + each]; sheet = np.full((-(-len(part) // 3) * H, 3 * W, 3), 255, np.uint8)
+        for k, path in enumerate(part):
             im = cv2.imread(path); y, x = k // 3 * H, k % 3 * W
             if im is not None: sheet[y:y + H, x:x + W] = _within(im, W, H)
             for c, b in ((0, 7), (255, 2)): cv2.putText(sheet, str(a + k + 1), (x + 8, y + 40), cv2.FONT_HERSHEY_SIMPLEX, 1.2, (c, c, c), b, cv2.LINE_AA)
         ok, buf = cv2.imencode(".jpg", sheet, [cv2.IMWRITE_JPEG_QUALITY, 88])
         if ok: images.append(("image/jpeg", base64.b64encode(buf.tobytes()).decode()))
+    return images
+
+
+def moves(rows, ep, ask=None):
+    """What each picture does in its two seconds, asked once for all of them: {key: a sentence}. rows = [(key, its picture's file, the words spoken over it)]. No answer = the painter's own words serve."""
+    from whatifs import tellkind as TK
+    images = pages([path for _key, path, _say in rows], DIRECT_THUMB, DIRECT_PICS)
     got = (ask or _ask_one)(TK.at_head(DIRECT, craft="movement"), MOVES + "\n".join(f"{k + 1}: {' '.join(str(say).split())[:240]}" for k, (_a, _b, say) in enumerate(rows)), images, ep); out = {}
     for r in (got.get("rows") if isinstance(got, dict) and isinstance(got.get("rows"), list) else []):
         try: n, t = int(r["row"]), " ".join(str(r["moves"]).split())
@@ -766,7 +772,7 @@ def order(p, script, wd, take=None, ask=None, room=None, up=False, had=None, fil
     film = (the long film's id, how many great scenes it has left, a question with an amount) where a Short asks: what is bought for it is booked on its film."""
     from whatifs import tellkind as TKD
     import subprocess
-    from whatifs import cloud_motion as CM, flowplan as FP, freemotion as FM, packaging as PKG
+    from whatifs import cloud_motion as CM, flowplan as FP, freemotion as FM, lookfirst as LF, packaging as PKG
     painted = {**script["painted"], "plans": bared(script["painted"].get("plans"))}; texts = _texts(painted); out = {"pics": {}, "views": {}, "asked": 0, "why": ""}; want = wanted_up(painted["plans"]) if up else wanted(painted)
     if instead: want = list({name_of(x): ("view", name_of(x), span(x, float(x.get("secs") or 0)), (i, j, x)) for i, j, x in views(painted["plans"]) if name_of(x) in instead}.values())      # K46: each standing view, to be made of its simpler picture
     for g in ("pics", "views"): out[g].update((had or {}).get(g) or {})      # what an earlier day brought home stays, only the rest is asked for
@@ -854,6 +860,9 @@ def order(p, script, wd, take=None, ask=None, room=None, up=False, had=None, fil
             if (flowing and not j.get("buy")) or not great_room(payer, 0, kind, fits, held): break
             held += great_inr(kind)
         jobs.append(j); keep[key] = row
+    if LF.on():      # who is really in each flowing scene's painting: its order is written from that, and a painting that is not its scene's is neither moved nor bought
+        jobs, bad = LF.first(p, jobs, keep, own, painted, wd, fits, owed, ask, TKD.of(script.get("paper")), up, bool(instead))
+        if bad: out["wrong"], out["why"] = bad, LF.told_wrong(bad)
     if up and by_machine() and len(jobs) < MOVING_LEAST * len(want): return {**out, "why": "not enough of the Short could move: nothing is bought for it"}
     does = {}; mute = [j for j in jobs if not j.get("flow") and j["key"] not in own]
     for a in range(0, len(mute), LOT):
@@ -861,18 +870,18 @@ def order(p, script, wd, take=None, ask=None, room=None, up=False, had=None, fil
         except Exception as e: log(f"nobody said how {len(mute[a:a + LOT])} pictures of {p['id']} move ({type(e).__name__}): the painter's own words serve", "INFO", p["id"])
     for j in jobs:      # the first words nobody can call harm: what it does, what was painted, or only that it goes on
         j["words"] = next((t for t in ([words([does[j["key"]]])] if j["key"] in does else []) + [j["words"]] if not PKG.ad_risk(t)), words([])); j["said"] = j["words"][len(HEAD):-len(TAIL)]
-    if not jobs: return {**out, "why": "no room in this month's machine money" if want else ""}
+    if not jobs: return {**out, "why": out["why"] or ("no room in this month's machine money" if want else "")}
     def another(j, why):      # a refused scene is asked for in another way, never with the same words and another chance
         if j.get("flow"):
             i, _j, x = keep[j["key"]][3]; skip = float((x.get("trim") or {}).get("skip") or 0); secs_ = float(x.get("secs") or 0); told = FP.other_way(painted["shots"][i], why); kind = TKD.of(script.get("paper"))
-            new = {"words": FP.words(told, skip, secs_, kind=kind), "buy": FP.words(told, skip, secs_, 5.0 if j["kind"].endswith("_5s") else 8.0, kind)}
+            new = {"words": LF.words(j["seen"], painted["shots"][i], why or "again") if j.get("seen") else FP.words(told, skip, secs_, kind=kind), "buy": FP.words(told, skip, secs_, 5.0 if j["kind"].endswith("_5s") else 8.0, kind)}
         else: new = {"words": other_words(j["words"], why)}
         new = {k: v for k, v in new.items() if not PKG.ad_risk(v)}
         return {**j, **new, **({"said": new["words"][len(HEAD):-len(TAIL)]} if "words" in new and not j.get("flow") else {})}
     was = dict((had or {}).get("refused") or {}); whys = {}      # {a refused clip: why}: a later run asks it the other way from the start
     jobs = [another(j, was.get(j["key"], "")) if j["key"] in was or (j["key"] in sales and j["key"] not in own) else j for j in jobs]      # K53: bought before = other words
     out["asked"] = len(jobs)
-    there = lambda: [z for z in named() if os.path.isfile(os.path.join(wd, z))]
+    there = lambda: [z for z in [*named(), LF.FILE] if os.path.isfile(os.path.join(wd, z))]
     def keep_up():      # K30 G4: what is paid for lies in the store at once, so that a killed job never pays it again
         try: SF._store(p, "alive", wd, there() + list((out.get("bought") or {}).values()), {"alive": out})
         except Exception as e: log(f"the clips of {p['id']} could not be kept yet ({type(e).__name__})", "WARN", p["id"])
@@ -908,7 +917,7 @@ def order(p, script, wd, take=None, ask=None, room=None, up=False, had=None, fil
     for j in [x for x in jobs if x["key"] not in best and not x.get("great")] + [x for x in jobs if x["key"] not in best and x.get("great")]:      # a great one that was not bought asks the free machine where it still has room
         if _room(free + [j], room): free.append(j)
     free.sort(key=lambda j: jobs.index(j)); rows, clips, good = [], {}, {}
-    def ask_for(lot, seed=0): return ((take or FM.takes)("clip", [dict({k: v for k, v in j.items() if k not in ("great", "said", "flow", "kind", "buy", "for", "spill", "surplus")}, **({"seed": seed + n} if seed else {})) for n, j in enumerate(lot)], p["id"], film=spent + room) or {}) if lot else {}
+    def ask_for(lot, seed=0): return ((take or FM.takes)("clip", [dict({k: v for k, v in j.items() if k not in ("great", "said", "flow", "kind", "buy", "for", "spill", "surplus", "seen")}, **({"words": LF.flat(j["words"])} if LF.on() and not j.get("seen") else {}), **({"seed": seed + n} if seed else {})) for n, j in enumerate(lot)], p["id"], film=spent + room) or {}) if lot else {}
     tried = {}      # {a scene: (the seconds for which its best refused clip is right, the clip)}
     def see(got):
         rows, of = [], {}
@@ -1322,7 +1331,7 @@ def _other_view(p, script, wd, take, ask, known):
     """K46 (a): what still has no good clip is asked for ONCE more as another view of the same deed, nearer and with fewer people, inside the same money stops; nothing is bought for it."""
     from whatifs import comicfilm as CF
     painted = script["painted"]; P = copy.deepcopy(painted.get("plans") or [])
-    lay(P, known); names = {name_of(x) for _i, _j, x in views(P) if not moving(x)}
+    lay(P, known); names = {name_of(x) for _i, _j, x in views(P) if not moving(x)} - set(known.get("wrong") or {})      # a painting that shows other people than its scene is not moved in a nearer view either
     if not names: return {}
     try:
         CF._pays(p, "the look at the other views of its standing pictures", looks_inr(1, isinstance(painted.get("flow"), dict)), "pictures")
@@ -1332,6 +1341,12 @@ def _other_view(p, script, wd, take, ask, known):
         return {k: v for k, v in got.items() if k in ("pics", "views")}
     except Exception as e:
         log(f"the other views of {p['id']} were not asked for ({type(e).__name__}: {scrub(e)[:80]})", "WARN", p["id"]); return {}
+
+
+def _only_wrong(painted, known):
+    """Does nothing stand any more but paintings that are not their scenes' (lookfirst)? No other day changes a painting: the film does not wait for them."""
+    P = copy.deepcopy(painted.get("plans") or []); lay(P, known); left = {name_of(x) for _i, _j, x in views(P) if not moving(x)}
+    return bool(left) and left <= set(known.get("wrong") or {})
 
 
 def _enough(p, painted, known, lines=(), more=None):
@@ -1345,7 +1360,7 @@ def _enough(p, painted, known, lines=(), more=None):
     if shut := _shut(p, known):      # JOB K22: only he or the 1st opens the machine; this film goes its old road (finished, private), and affordable() begins no other
         CF._away(p, "machine", shut_line(shut), at_once=True)
     n = p["alive_days"] = int(p.get("alive_days") or 0) + 1; why = known.get("why") or "too many clips were refused"
-    if n <= DAYS_MOST:
+    if n <= DAYS_MOST and not _only_wrong(painted, known):
         p.pop("alive_asked", None); p["after"] = iso(now_utc() + dt.timedelta(hours=20)); CF._keep(p); raise CF.Waits(f"{1 - s:.0%} of its views do not move yet ({why}): the rest is asked for again tomorrow, day {n} of {DAYS_MOST}")
     if more and not shut and not p.get("other_asked"):
         p["other_asked"] = True; CF._keep(p); known.update(more(known) or {}); s = share(painted["plans"], known)
@@ -1386,7 +1401,7 @@ def told_again(p, script, v, wd):
     else: p.pop("alive_mended", None)      # the check's own mend keeps its one order of new clips
 
 
-HOMES = ("pics", "views", "great", "great_more", "refused", "sold")
+HOMES = ("pics", "views", "great", "great_more", "refused", "sold", "wrong")
 
 
 def _paid(p, had):
@@ -1412,7 +1427,7 @@ def _again_standing(p, script, wd, take, ask, known):
         CF._pays(p, "the second try at its standing pictures", looks_inr(1, isinstance(script["painted"].get("flow"), dict)), "pictures")
         p["alive_again"] = True; CF._keep(p)
         got = order(p, script, wd, take, ask, had=known)
-        return {**{k: v for k, v in known.items() if k != "bought"}, **{k: v for k, v in got.items() if k in HOMES}}      # what was bought has had its look
+        return {**{k: v for k, v in known.items() if k not in ("bought", "wrong")}, **{k: v for k, v in got.items() if k in HOMES}}      # what was bought has had its look
     except Exception as e:
         log(f"the standing pictures of {p['id']} could not be asked for again ({type(e).__name__}: {scrub(e)[:80]})", "WARN", p["id"]); return _paid(p, known) if p.get("alive_again") else known
 
