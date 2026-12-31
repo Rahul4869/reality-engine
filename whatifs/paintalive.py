@@ -328,12 +328,14 @@ def _within(im, w, h):
 def read(path, pics=PICS):
     """(why it is no clip or '', its seconds, the second its movement begins, its few pictures for the look)."""
     import cv2, numpy as np
-    cap = cv2.VideoCapture(path); rate = cap.get(cv2.CAP_PROP_FPS) or FPS; small, whole = [], []
+    cap = cv2.VideoCapture(path); rate = cap.get(cv2.CAP_PROP_FPS) or FPS; small, whole = [], []; every, k = max(1.0, rate / FPS), 0      # a smooth clip (60 a second) is judged at 24 a second, like any other
     while True:
         ok, f = cap.read()
         if not ok: break
+        k += 1
+        if k - 1 < len(small) * every - 1e-6: continue
         small.append(cv2.resize(f, (96, 54), interpolation=cv2.INTER_AREA).astype(np.float32)); whole.append(_within(f, *THUMB))
-    cap.release(); n = len(small)
+    cap.release(); n = len(small); rate /= every
     if n < int(LEAST_S * rate) - 4: return "short", 0.0, 0.0, []
     step = [float(np.abs(small[k + 1] - small[k]).mean()) for k in range(n - 1)]; off = [float(np.abs(s - small[0]).mean()) for s in small]
     if max(off) < STILL * 4: return "still", 0.0, 0.0, []
@@ -718,7 +720,7 @@ def order(p, script, wd, take=None, ask=None, room=None, up=False, had=None, fil
             except Exception: done = False
             if key in cut_at and not done: continue
             if not done or (key not in cut_at and read(dest)[0]): shutil.copyfile(src, dest)      # a third of its weight, where that is possible: every drawing machine brings it down
-            c = {"pic": rel, "secs": round(secs, 3), "head": head}; row = keep[key]
+            c = {"pic": rel, "secs": round(secs, 3), "head": head, **({"smooth": True} if _smooth(dest) else {})}; row = keep[key]
             if row[0] == "pic": out["pics"][row[1]] = c
             else: c["still"] = f"fields/alive_{key}.png"; out["views"][row[1]] = c
             placed.add(key); (out.get("bought") or {}).pop(key, None); n += 1
@@ -735,8 +737,28 @@ def order(p, script, wd, take=None, ask=None, room=None, up=False, had=None, fil
         if j.get("flow") and not good.get(k) and k in tried and tried[k][0] >= max(GOOD_LEAST_S, SLOWEST * j["for"]): cut_at[k] = tried[k][0]; path, _s, head = tried[k][1]; clips[k] = (path, cut_at[k], min(head, max(0.0, cut_at[k] - SLOWEST * j["for"]))); good[k] = True
     if cut_at: log(f"{len(cut_at)} refused scenes of {p['id']} are shown for the seconds in which they are right", "INFO", p["id"])
     home(); out.pop("bought", None)
+    _said_smooth(p, out, placed)
     if len(there()) > had_files: SF._store(p, "alive", wd, there(), {"alive": out})
     return out
+
+
+def _smooth(path):
+    """Has this clip its pictures between (more than 30 a second)? What cannot be read has not."""
+    import cv2
+    try: cap = cv2.VideoCapture(path); rate = cap.get(cv2.CAP_PROP_FPS) or 0; cap.release(); return rate > 30.5
+    except Exception: return False
+
+
+def _said_smooth(p, out, placed):
+    """The film's record: how many of the pictures that came home now move at 60 a second, and how many stayed at 24 (SMOOTH_CLIPS_ON)."""
+    if not (placed and S("SMOOTH_CLIPS_ON", bool)): return
+    rows = [c for g in ("pics", "views") for c in out[g].values() if os.path.basename(c["pic"])[len("alive_"):-len(".mp4")] in placed]
+    n = sum(1 for c in rows if c.get("smooth")); out["smooth"] = {"made": n, "rough": len(rows) - n}
+    log(f"{n} of {len(rows)} moving pictures of {p['id']} have their pictures between", "INFO" if n == len(rows) else "WARN", p["id"])
+    try:
+        from whatifs import decided as DEC
+        if n: DEC.mark("SMOOTH_CLIPS_ON", p["id"], n)
+    except Exception as e: log(f"the smooth pictures of {p['id']} were not noted ({type(e).__name__})", "WARN", p["id"])
 
 
 def _large(path):
