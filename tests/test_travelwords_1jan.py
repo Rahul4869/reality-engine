@@ -219,7 +219,7 @@ def test_the_deal_is_the_films_first_comment_and_ends_on_its_question(monkeypatc
     monkeypatch.setattr(CF, "coming_ask", lambda *a, **k: {"claim": "Next one", "ask": "Who comes?", "film": "X"})
     core.set_setting("OWN_COMMENT_STATE", json.dumps([{"long": "BEFORE", "turn": "dare"}]))      # the hidden thing's turn: the deal goes first all the same
     film(days=0.2); assert LAD.own_comment(NOW) == 1
-    assert said[0] == f"{DEAL['claim']}\n{DEAL['for']}\n{DEAL['against']}\n{QUESTION}" and not NEVER.search(said[0])
+    assert said[0] == f"THE KETTLE or THE LIES: {DEAL['claim']}" and not NEVER.search(said[0])
     assert LAD.turn_of_film(LID) == "dare" and LAD.WISH_ASK in LAD.with_wish_ask(LID, "The story.")
 
 

@@ -715,6 +715,14 @@ def _long_link(r, st, now=None):
     if longs and (film or r.get("hook") == "story"): return f"https://youtu.be/{longs[0][0]['yt_id']}", "A long one: "
     return "", ""
 
+def _named(r, link, word, now=None):
+    """(what stands in the comment under a Short, the words before it): the long film by its name, for YouTube makes no link of an address under a Short. A film whose name is not known: no line."""
+    if not link: return "", word
+    from whatifs import seo as SEO
+    vid = link.rsplit("/", 1)[-1]; title = next((str(e.get("title") or e.get("topic") or "") for e in store().rows("Episodes") if str(e.get("yt_id")) == vid), "")
+    words = "Full film" if word.startswith("Full") else "A long film"; line = SEO.long_named(vid, words, now) or SEO.named_line(title, words)
+    return (line.split(": ", 1)[1], line.split(": ", 1)[0] + ": ") if line else ("", word)
+
 def _coming(r, now=None):
     from whatifs import comicfilm as CF
     try: return CF.coming_ask(r.get("id"), now)
@@ -806,7 +814,7 @@ def _long_question(r, nxt=None, turn=None, told=None):
     text = asked()
     return out("\n".join(x for x in (text, hidden) if x)) if text else out(last)
 
-def _older_tail(r, when, now):
+def _older_tail(r, when, now, film=False):
     """The tail of a new film's first comment (cell NEXT_FILM_ON): an older public film to watch next, the newest sharing this film's wish else the newest long one before it. "" when there is none."""
     if not S("NEXT_FILM_ON", bool): return ""
     from whatifs import seo as SEO
@@ -815,6 +823,7 @@ def _older_tail(r, when, now):
     try: inside = set(map(str, json.loads(r.get("line_map") or "{}").get("films") or []))      # a film joined of others never sends its viewer to one he has just seen in it
     except (TypeError, ValueError, AttributeError): inside = set()
     best = SEO.best_next(target, [f for f in SEO.public_films(now) if f["when"] < when and f["id"] not in inside])
+    if best and not film: return f"\n\nWatch this one next, {SEO.at_channel()}: {best['title']}" if best.get("title") else ""      # under a Short an address is dead: by its name
     return f"\n\nWatch this one next: https://youtu.be/{best['yt']}" if best else ""
 
 def own_comment(now=None):
@@ -838,8 +847,8 @@ def own_comment(now=None):
         deal = film and _deal(_rec_of(sid)); nxt = _coming(r, now) if film and not deal else {}
         link, word = ("", "") if film else _long_link(r, st, now); told = []
         if film: turn = turn_of_film(sid); state = _own_state()      # settled where its words were made (with_wish_ask), else here
-        text = _long_question(r, nxt, turn, told) if film else own_text(r, link, word)
-        if text and not deal: text += _older_tail(r, t, now)          # (a deal ends on its question, so that the next line is a viewer's) 27 Dec 2026: the comment ends on an older film to watch next
+        text = _long_question(r, nxt, turn, told) if film else own_text(r, *_named(r, link, word, now))
+        if text and not deal: text += _older_tail(r, t, now, film)          # (a deal ends on its question, so that the next line is a viewer's) 27 Dec 2026: the comment ends on an older film to watch next
         if not text: continue
         if film and NM.on() and (nxt or NM._state(sid).get("asked")): NM._keep(sid, dict(NM._state(sid), asked=nxt), now)      # the judge reads the answers against what is asked here
         tr = next((a for a in state if str(a.get("short")) == sid and not a.get("cid")), None)

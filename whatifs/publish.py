@@ -933,8 +933,27 @@ def yt_captions(vid, srt_path):
     if r.status_code >= 400: log(f"captions failed {r.status_code}: {r.text[:300]}", "WARN"); return False
     return True
 
+LISTS = {}      # {the name of a playlist: its id}, as YouTube last told it in this run
+
+def yt_list_id(name):
+    """The id of our playlist of this name, "" where there is none or YouTube did not say (one read, 1 unit, kept for the run)."""
+    name = whole_words(name, 150)
+    if name in LISTS or FAKE: return LISTS.get(name, "")
+    try: LISTS[name] = next((p["id"] for p in requests.get(YT + "playlists?part=snippet&mine=true&maxResults=50", headers=gheaders(), timeout=30).json().get("items", []) if p["snippet"]["title"] == name), "")
+    except Exception as e: log(f"the id of the list '{name}' was not read: {scrub(e)[:100]}", "WARN")
+    return LISTS.get(name, "")
+
+def _place_after(pl, vid):
+    """The place right behind the film `vid` in the list `pl`, or 0 (first) where it does not stand in it or could not be read."""
+    if not vid: return 0
+    try:
+        got = requests.get(YT + f"playlistItems?part=snippet&playlistId={pl}&videoId={vid}&maxResults=5", headers=gheaders(), timeout=30).json()
+        return int(got["items"][0]["snippet"]["position"]) + 1
+    except Exception as e: log(f"the place of {vid} in its list was not read: {scrub(e)[:100]}: the new film goes first", "WARN"); return 0
+
 @_hands_off(False)
-def yt_playlist(vid, name, description=""):
+def yt_playlist(vid, name, description="", behind=""):
+    """The film put into our list of this name, at its head (a list plays from the top, and the newest film leads), a Part 2 right behind its Part 1 (`behind`). A list that YouTube sorts itself takes no place: then without one."""
     name, description = whole_words(name, 150), whole_text(description, 4900, lambda x: len(x.encode("utf-8")))      # RULES 37: cut by code to what YouTube takes, never found out by a refusal
     if FAKE:
         ok = "playlist" not in (_fault("youtube", "refuse") or ())
@@ -946,8 +965,10 @@ def yt_playlist(vid, name, description=""):
         if not pl:
             _yt_count("main", "playlist")
             pl = _yt_seen(requests.post(YT + "playlists?part=snippet,status", headers=gheaders(), json={"snippet": {"title": name, **({"description": description} if description else {})}, "status": {"privacyStatus": "public"}}, timeout=30).json())["id"]
-        _yt_count("main", "playlist")
-        rr = _yt_seen(requests.post(YT + "playlistItems?part=snippet", headers=gheaders(), json={"snippet": {"playlistId": pl, "resourceId": {"kind": "youtube#video", "videoId": vid}}}, timeout=30))
+        LISTS[name] = pl; item = {"playlistId": pl, "resourceId": {"kind": "youtube#video", "videoId": vid}}
+        put = lambda snippet: (_yt_count("main", "playlist"), _yt_seen(requests.post(YT + "playlistItems?part=snippet", headers=gheaders(), json={"snippet": snippet}, timeout=30)))[1]
+        rr = put({**item, "position": _place_after(pl, behind)})
+        if rr.status_code == 400: rr = put(item)      # manualSortRequired, or a place it does not know
         if not 200 <= rr.status_code < 300: log(f"playlist insert failed {rr.status_code}: {rr.text[:200]}", "WARN"); return False      # v12 V4b step 5: True only on a 2xx of the insert
         return True
     except Exception as e: log(f"playlist failed: {e}", "WARN"); return False

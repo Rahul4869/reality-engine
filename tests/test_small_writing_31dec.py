@@ -24,11 +24,11 @@ def film(sub_ask=ASK):
     return {"paper": {"sub_ask": sub_ask}, "painted": {"plans": [plan(), plan(), plan()], "shots": [{"t0": 0, "t1": 5}, {"t0": 5, "t1": 10}, {"t0": 10, "t1": 12}]}}
 
 
-def test_the_ask_is_drawn_over_the_last_seconds_of_the_long_film_alone(setting):
+def test_the_ask_is_drawn_over_the_last_seconds_of_the_long_film_alone(setting):      # a film begun before the tail of 1 Jan 2027; with it: test_ending_1jan
     s = film(); got = PF.segments(s); fps = got[0]["fps"]; texts = [[q["text"] for q in g["plan"].get("letters") or []] for g in got]
     assert texts[0] == [] and ASK in texts[1] and ASK in texts[-1] and "letters" not in s["painted"]["plans"][2], texts
     for g, t in zip(got[1:], texts[1:]):
-        q = g["plan"]["letters"][-1]; assert (g["shot_from"] / fps) + q["t0"] >= 12 - PF.SUB_ASK_S - 0.05 and all(0.2 < x < 0.8 and 0.75 < y < 0.9 for x, y in q["quad"])
+        q = g["plan"]["letters"][-1]; assert (g["shot_from"] / fps) + q["t0"] >= 12 - PF.SUB_OLD[0] - 0.05 and all(0.2 < x < 0.8 and 0.75 < y < 0.9 for x, y in q["quad"])
     assert PF.segment_name(got[-1], 2) != PF.segment_name(PF.segments(film(""))[-1], 2)
     setting("SMALL_WRITING_ON", "FALSE"); assert not any(g["plan"].get("letters") for g in PF.segments(film()))
     assert not any(g["plan"].get("letters") for g in PF.segments(film("Please like and subscribe")))
@@ -122,4 +122,4 @@ def test_in_a_view_that_cuts_the_ask_is_written_once_and_in_its_time(monkeypatch
     PL.draw(P, [[]], 0); assert got == []
     PL.draw(P, [[]], 10); assert got == [ASK]
     s = {"paper": {"sub_ask": ASK}, "painted": {"plans": [{"layers": [], "secs": 6, "span": [2, 8]}], "shots": [{"t0": 0, "t1": 6}]}}
-    q = PF.segments(s)[0]["plan"]["letters"][-1]; assert q["t0"] == pytest.approx(6 - PF.SUB_ASK_S - 2, abs=0.05) and q["ask"]
+    q = PF.segments(s)[0]["plan"]["letters"][-1]; assert q["t0"] == pytest.approx(6 - PF.SUB_OLD[0] - 2, abs=0.05) and q["ask"]
