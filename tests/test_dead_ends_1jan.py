@@ -73,5 +73,25 @@ def test_a_film_braked_again_and_again_gives_its_turn_to_others(books):
 
 def test_the_card_of_a_braked_film_says_what_stopped_it(books, monkeypatch):
     P, I, cards = books; monkeypatch.setattr(CF, "store", lambda: type("S", (), {"rows": lambda self, tab: []})()); monkeypatch.setattr(CF, "_close", lambda p, why, now: P.append({"id": p["id"], "short_id": why, "json": json.dumps(dict(p, closed=core.iso(now)))}))
-    CF._lay_aside({"id": "SC1", "idea": "", "title": "A", "alive_brake": braked()}, "the brake", T0); assert "the machine that moves its pictures" in cards[-1][1] and "7 of its first 12" in cards[-1][1] and "tried again" in cards[-1][1]
+    CF._lay_aside({"id": "SC1", "idea": "", "title": "A", "alive_brake": braked()}, "the brake", T0); assert "the machine that moves its pictures" in cards[-1][1] and "7 of its first 12" in cards[-1][1] and "tried again" in cards[-1][1]; P.clear()
     CF._lay_aside({"id": "SC1", "idea": "", "title": "A", "alive_brake": braked(), "brake_again": 2}, "the brake", T0); assert "tried again" not in cards[-1][1] and "in another way" in cards[-1][1] and cards[-1][0] != cards[-2][0]      # nothing is promised that does not come
+
+
+def test_two_braked_films_in_a_row_let_only_one_film_a_week_begin(books, monkeypatch, setting):
+    from whatifs import facts as FCT, governor as G
+    P, I, cards = books; setting("PAINTED_ON", "FALSE"); setting("COMIC_WEEK_FIRST", "3")
+    monkeypatch.setattr(G, "comic_month", lambda *a: 15); monkeypatch.setattr(G, "long_first", lambda *a: False); monkeypatch.setattr(FCT, "held", lambda now: False); monkeypatch.setattr(CF, "_full_by_hand", lambda: False); monkeypatch.setattr(CF, "_voice_rest", lambda now: False)
+    monkeypatch.setattr(CF, "store", lambda: type("S", (), {"rows": lambda self, tab: [{"dedupe_key": k} for k, _t in cards]})())
+    def january(brake, made=()):
+        P.clear(); cards.clear(); now = T0; begins = []
+        for n in range(30):
+            for h in (0, 12):
+                now = T0 + dt.timedelta(days=n, hours=h)
+                if not CF.room(now): continue
+                p = {"id": f"SC{len(begins)}", "idea": "", "title": "A", "begun": core.iso(now), **({"alive_brake": brake} if brake else {})}; begins.append(n)
+                if len(begins) in made: P.append({"id": p["id"], "short_id": "made: x", "json": json.dumps(dict(p, alive_brake=None, closed=core.iso(now + dt.timedelta(hours=1))))})
+                else: monkeypatch.setattr(CF, "_close", lambda q, why, t: P.append({"id": q["id"], "short_id": why, "json": json.dumps(dict(q, closed=core.iso(t)))})); CF._lay_aside(p, "the brake", now + dt.timedelta(hours=1))
+        return begins
+    got = january(braked()); assert 5 <= len(got) <= 6 and all(b - a >= 7 for a, b in zip(got[2:], got[3:])), got      # the pipeline never stops for good: one film a week tries whether it goes again
+    assert len([k for k, _t in cards if k.startswith("comic_brake_row")]) == 1 and "one new film a week" in next(t for k, t in cards if k.startswith("comic_brake_row"))
+    assert len(january({**braked(), "by": "written otherwise"})) >= 12 and len(january(braked(), made=(3, 4, 5, 6, 7, 8, 9, 10, 11, 12))) > 8      # written otherwise since, or a film made since: as before

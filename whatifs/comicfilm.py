@@ -74,6 +74,11 @@ def _brake_stands(x):
     from whatifs import lookfirst as LF
     b = x.get("alive_brake"); return isinstance(b, dict) and b.get("by") == LF.sign()
 
+def _brake_row(P=None, now=None):
+    """Were the last two films that ended both stopped by the brake over their moving scenes? Then every next film would be written, voiced and painted for the same end: one a week tries whether it goes again (room). A film made since, or orders written otherwise, ends it."""
+    done = sorted(((parse_iso(d.get("closed")) or parse_iso(r.get("ts")) or now or now_utc(), str(r.get("short_id")), d) for r, d in (papers() if P is None else P) if str(r.get("short_id") or "").split(":")[0] in ("made", "none")), key=lambda x: x[0])[-2:]
+    return len(done) == 2 and all(s.startswith("none") and _brake_stands(d) for _t, s, d in done)
+
 def _its_turn_again(d, now):
     """K53: may the idea of a film laid aside (_lay_aside) be taken again: a film was made since, or a new month began? Not one the brake stopped each time it came back: it would hold the one place for a day and ask nothing new."""
     if any(int(x.get("brake_again") or 0) >= BRAKE_AGAIN_MOST and _brake_stands(x) for _r, x in papers() if d.get("kept") and x.get("id") == d["kept"]): return False
@@ -4162,6 +4167,9 @@ def _lay_aside(p, why, now, unseen=False):
     try:
         if not any(r.get("dedupe_key") == key for r in store().rows("Owner_Actions")):
             NT.send("slot_skipped", line, episode=p["id"], dedupe_key=key)
+        if brake and _brake_row() and not any(r.get("dedupe_key") == f"comic_brake_row|{brake['by']}" for r in store().rows("Owner_Actions")):
+            NT.send("slot_skipped", "Two films in a row were set aside because the machine that moves their pictures did not make them well enough. So that no money goes into films nobody sees, only one new film a week is begun until one of them comes good. It ends by itself.",
+                    episode=p["id"], dedupe_key=f"comic_brake_row|{brake['by']}")
     except Exception as x: log(f"the line about the film laid aside was not sent: {scrub(x)[:120]}", "WARN")
     return {"ok": False, "why": "laid aside, what is paid is kept", "id": p["id"]}
 
@@ -4582,6 +4590,7 @@ def room(now):
     row = len(done) > 1 and all(no for _t, no in done[-2:])
     week = sum(1 for r, d in P if (_alive(r) or row and str(r.get("short_id") or "").startswith("none")) and (t := parse_iso(d.get("begun") or r.get("ts"))) and now - t < dt.timedelta(days=7))
     from whatifs import paintalive as PA
+    if _brake_row(P, now) and any(d.get("step") not in AHEAD_STEPS and (t := parse_iso(d.get("begun") or r.get("ts"))) and now - t < dt.timedelta(days=7) for r, d in P): return False
     return begun(now) < G.comic_month() and week < week_most(now) and not FCT.held(now) and not _full_by_hand() and not _voice_rest(now) and (not S("PAINTED_ON", bool) or PA.affordable()) and (not G.long_first() or G.films_now(now) > 0)      # never one the money, fal's purse and the machine cannot carry whole
 
 def run(now=None, hand=False):
