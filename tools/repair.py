@@ -90,6 +90,34 @@ def guards(rel, src=None):
         except OSError: return False
     return bool(src and rel.startswith("whatifs/") and pays(src))
 
+# Job 99 (1 Jan 2027): the names on PROTECTED in two lists. LIST B: the files that write, paint, move, sound and cut a film, each with its reason. With cell REPAIR_FILM_FILES_H above 0, a green, clean repair of one
+# of them may go in by itself after so many hours (whatifs/builds.py _film_look). LIST A: every other name on PROTECTED, and any file nobody sorted; it waits for his Merge for ever. No file that learns stands on
+# list B: each of them asks a judge or reads a price. A file of list B whose own source buys, holds a price, publishes, reads a key or judges a film counts as list A (film_file).
+LIST_B = {
+    "whatifs/comicfig.py": "paints: a comic figure put together from drawn pieces and moved by code",
+    "whatifs/comicshots.py": "cuts: the rows of shots on the voice's clock become the silent film",
+    "whatifs/drawn.py": "paints: a scene drawn by code, laid out and timed",
+    "whatifs/finish.py": "paints: the finishing light, colour and lines of a painted scene",
+    "whatifs/motion.py": "moves: where a film's moving seconds stand (seconds, not money)",
+    "whatifs/paintcut.py": "cuts: a painted film's upright Shorts, recomposed by code",
+    "whatifs/path.py": "moves: the camera's path through an act",
+    "whatifs/render.py": "cuts: the segments joined against the narration clock",
+    "whatifs/stagerows.py": "writes: the one form of a shot row of our stage",
+    "whatifs/storyvoice.py": "sounds: a story film's voices and its clock (the voice it buys is bought elsewhere)",
+    "whatifs/opening.py": "cuts: a long film opens on its Short's kept footage",
+}
+LIST_A = tuple(p for p in PROTECTED if p not in LIST_B)
+A_KINDS = ("buys", "a price or a ceiling", "writes to the public", "reads a key", "judges a film")
+
+def film_file(rel, src=None):
+    """Job 99: is rel a file of list B whose own source (src, else the file on disk) buys nothing, holds no price, publishes nothing, reads no key and judges no film? Every other file counts as list A."""
+    rel = os.path.normpath(str(rel or "")).replace("\\", "/")
+    if rel not in LIST_B: return False
+    if src is None:
+        try: src = open(os.path.join(ROOT, rel), encoding="utf-8").read()
+        except OSError: return False
+    return not set(pays(src)) & set(A_KINDS)
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 POLL_S = 60          # PR10: seconds between two looks at the repair branch's Checks run (_suite_green)
 # PR10 R8 (S3): the files this job itself runs after the model's file is written - Plan Guard, the truth registry it runs by path, and every repo file
@@ -284,6 +312,9 @@ def main():
     err = open("last_error.txt").read() if os.path.exists("last_error.txt") else sys.stdin.read()
     from whatifs.core import scrub, machine_fault
     err = scrub(err)
+    try:
+        from whatifs import takeback as TB; TB.broke(err)      # Job 99: a job that breaks twice in a function the bot's own last merge changed takes it back (only while REPAIR_FILM_FILES_H is above 0)
+    except Exception as e: print("the break was not counted:", str(e)[:120])
     if os.environ.get("WF_NAME") == "Look Ahead": _ahead(err); return 0
     from whatifs.silence import NO_FILM
     if err.startswith(NO_FILM): print("no repair is bought, and he has his line:", err[:300]); return 0          # row 4 (24 Dec 2026): no film was made, and no fault of the code made it so
