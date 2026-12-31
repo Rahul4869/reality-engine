@@ -105,7 +105,7 @@ def _cover_ideas(monkeypatch, lines_of_ideas):
 def test_the_writers_strongest_stays_first_within_thirty_seconds(monkeypatch):
     prompt, order = _cover_ideas(monkeypatch, [5, 0, 2])      # about 23 s, 0 s, 9 s: all inside 30
     assert order == [5, 0, 2]
-    assert _cover_ideas(monkeypatch, [12, 5, 0])[1] == [5, 0, 12]      # past second 30 goes behind, the rest keep their order
+    assert _cover_ideas(monkeypatch, [12, 5, 0])[1] == [12, 5, 0]      # K61: the strongest may be of any line and stays first; one of the first seconds is beside it
     assert "h. the first idea is your strongest" in prompt and "starts by second 10" not in prompt
 
 

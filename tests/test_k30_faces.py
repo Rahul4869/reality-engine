@@ -95,7 +95,7 @@ def test_every_cast_sheet_says_each_persons_own_feeling_and_skin(tmp_path, monke
     cast, rest = bought[0]["text"], [b["text"] for b in bought[1:]]
     nora, tim = (next(x for x in cast.splitlines() if x.startswith(f"{n}:")) for n in ("Nora", "Tim"))
     assert "hot anger" in nora and "to touch the clouds" in tim and "hot anger" not in tim, (nora, tim)
-    assert "nobody looks bored, sleepy or empty" in cast and "one skin tone per person, the same in every sheet" in cast
+    assert "nobody looks bored or empty" in cast and "one skin tone per person, the same in every sheet" in cast
     assert "skin" in nora and "skin" in tim and rest and all(nora.split(" Wears ")[0] in t for t in rest if "\nNora:" in t), rest[0][:900]
     assert "skin tone" in FP.ORDER and len(cast) <= FP.ORDER_MOST
 

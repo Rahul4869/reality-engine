@@ -343,17 +343,18 @@ def _words(paper, kind, k, n, a, b, m, secs):
              + (", the greatest of the whole film, the theme at its fullest." if m["great"] else "."))
     events, told = [], False
     for f in paper["stretches"]:
-        x, y = max(f[0], a), min(f[1], b)
+        x, y = max(f[0], a), min(f[1], b, a + secs)      # nothing is listed past the length ordered
         if not told and x <= m["at"] < y: events += line(x, m["at"], f) + [great] + line(m["at"], y, f); told = True
         else: events += line(x, y, f)
-    if not told: events.append(great)
+    late = m["at"] - a >= secs      # a great moment after the piece's end is not ordered of it
+    if not told and not late: events.append(great)
     theme = ("One clear main theme that a viewer could hum: state it early and keep coming back to it." if k == 0 else "The main theme of the attached recording returns, the same tune, developed.")
     end = ("End: left open on a held, unresolved note, because the story ends on a question." if paper["open"] else "End: the theme resolves under the last line and comes to rest on a finished note.") if k == n - 1 else "End on a quiet held note from which the next part can grow."
     return "\n".join(x for x in (
         "Instrumental only: film score for one part of an animated story film for grown-ups of 18 to 34. There is no singing, no choir, no humming voice, no spoken words, no lyrics and no sound effects. Do not imitate any artist or song.",
         f"The story is {kind}.", f"The one feeling the theme must leave behind: {paper['theme']}." if paper["theme"] else "", f"Instruments: {', '.join(paper['instruments'])}.", f"Pace: {paper['pace']}.", theme,
         "The first five seconds: already inside the action, never a slow fade in." + (f" {paper['opening'].capitalize()}." if paper["opening"] else "") if k == 0 else "",
-        f"Length: {_mm(secs)}.", "In this order:", *events, "Only this one great moment; the rest is colour under a narrator's voice: leave room for speech, no other loud peaks.", end) if x)
+        f"Length: {_mm(secs)}.", "In this order:", *events, "All of it is colour under a narrator's voice: leave room for speech, no loud peaks." if late else "Only this one great moment; the rest is colour under a narrator's voice: leave room for speech, no other loud peaks.", end) if x)
 
 
 def orders(script, clock, total, n=None, paper=None):
