@@ -175,7 +175,7 @@ def _look(p, film, sec, which):
     elif answer:
         if grave(answer.get("moments")):      # one look alone never mends or holds (31 Dec 2026): that second is looked at once more, out of the film's own money
             was = CC.SURE_ROOM; CC.SURE_ROOM = lambda inr: CF._fits(p, inr + _reserve(p, sec), "check")
-            try: answer = {**answer, "moments": CC.confirmed(film, answer["moments"], p["id"], None, CF._painted_counting(p))}
+            try: answer = {**answer, "moments": CC.confirmed(film, answer["moments"], p["id"])}
             finally: CC.SURE_ROOM = was
         seen[digest] = answer
     CF._back_in(p)

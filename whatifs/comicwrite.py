@@ -1791,24 +1791,10 @@ def _in_cast(name):
     if name and stage() and not painted_told() and not SR.in_cast(name): raise ValueError(f"'{name}' is not of the cast: {', '.join(SR.CAST_TEXT)}")
 
 
-# what only our small stage can or cannot show, and what a painted film's order says instead: the stage is not there
-STAGE_LIMITS = ((', made of what we can show. At most five moments of a film may need something we do not own: such a line carries "make": "one sentence: what one sees, in which place, who does what".', ', at its greatest, in any place and at any size.'),
-                (', made of what we can show", ', ', at its greatest, in any place and at any size", '),
-                ('\n  "make": "one sentence: what one sees, in which place, who does what (only where we cannot show it; at most five in a film)", ', '\n  '),
-                (", and only places that can be drawn.", ", and may play in any place and at any size."))
-
-
-def as_painted(text):
-    """An order of a painted film loses every limit of the small stage; a stage film's order is unchanged."""
-    if not painted_told(): return text
-    for old, new in STAGE_LIMITS: text = text.replace(old, new)
-    return text
-
-
 def _system(step_text, power=False, card=""):
     from whatifs import filmlaws as FL, saidseen as SSD
     if not FL.click_kept_on(): step_text = str(step_text).replace(', "click", "more"', "")
-    return as_painted(_prompt(room(), law_for(power), card, SSD.showable_text() if SSD.on() and stage() and not painted_told() else "", step_text, ONLY_JSON))      # SAID IS SEEN: a stage film's writer is told what the stage can show, by code from the stage itself; 27 Dec 2026: a power film's writer gets POWER_LAW (law_for), a plain film's order is unchanged; the world's card stands after the law while WORLDS_ON
+    return _prompt(room(), law_for(power), card, SSD.showable_text() if SSD.on() and stage() and not painted_told() else "", step_text, ONLY_JSON)      # SAID IS SEEN: a stage film's writer is told what the stage can show, by code from the stage itself; 27 Dec 2026: a power film's writer gets POWER_LAW (law_for), a plain film's order is unchanged; the world's card stands after the law while WORLDS_ON
 
 
 def _heard_seen(l):

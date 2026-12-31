@@ -34,16 +34,9 @@ def nature(p, paper=None):
     return p["swagger"]
 
 SHORT_WORDS, BRIEF_WORDS = 4, 3      # a take of so few words had its long direction read aloud (4 of 11 takes, 30 Dec 2026): there it is so many plain words
-_LINKS = frozenset("of and or with in on to the a an by for from".split())
 def brief(mark):
-    """A direction in at most three plain words, without a comma or a hyphen; its parts between commas are taken whole or left out; "" stays ""."""
-    kept = []
-    for part in str(mark or "").split(","):
-        said = re.findall(r"[A-Za-z]+", part)
-        if not kept and len(said) > BRIEF_WORDS:      # the first part alone is too long: it ends before its first linking word
-            said = said[:next((i for i, w in enumerate(said) if i and w.lower() in _LINKS), BRIEF_WORDS)][:BRIEF_WORDS]
-        if len(kept) + len(said) <= BRIEF_WORDS: kept += said
-    return "[" + " ".join(kept) + "]" if kept else ""
+    """A direction in at most three plain words, without a comma or a hyphen; "" stays ""."""
+    said = re.findall(r"[A-Za-z]+", str(mark or "")); return "[" + " ".join(said[:BRIEF_WORDS]) + "]" if said else ""
 
 def few(texts): return sum(len(str(t).split()) for t in texts) <= SHORT_WORDS
 

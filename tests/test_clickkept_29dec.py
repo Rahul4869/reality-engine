@@ -68,8 +68,8 @@ def test_ideas_carry_seconds_and_prefer_the_opening(tmp_path, monkeypatch):
     monkeypatch.setattr(M, "ask", ask)
     got = LC.ideas({"id": "CK1", "title": script["title"]}, script, str(tmp_path))
     assert seen and "at 6.0 s" in seen[0] and "at 200.0 s" in seen[0] and "by second 10" in seen[0] and "by second 30" in seen[0]
-    assert [x["from_line"] for x in got] == [1, 0] and got[0]["at_s"] == 200.0 and got[1]["at_s"] == 6.0      # K61: the writer's strongest stays first, the one for the first seconds beside it
-    assert got[0]["word"] == "" and got[1]["word"] == "BOOM"
+    assert [x["from_line"] for x in got] == [0, 1] and got[0]["at_s"] == 6.0 and got[1]["at_s"] == 200.0
+    assert got[0]["word"] == "BOOM" and got[1]["word"] == ""
 
 
 def _image(path, color):
@@ -155,7 +155,7 @@ def test_ideas_order_keeps_second30_before_later(tmp_path, monkeypatch):
         return {"ideas": [idea(0, ""), idea(1, "")]}
     monkeypatch.setattr(M, "ask", ask)
     got = LC.ideas({"id": "CK2", "title": script["title"]}, script, str(tmp_path))
-    assert [x["from_line"] for x in got] == [0, 1]      # K61: the writer's strongest may be of any line and stays first
+    assert [x["from_line"] for x in got] == [1, 0]
 
 
 def test_paper_of_hands_click_s(monkeypatch, tmp_path):

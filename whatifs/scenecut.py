@@ -40,7 +40,7 @@ EXPLAIN_RX = re.compile(r"(?i)\b(because|that'?s why|that is why|the reason|this
 BAN_RX = re.compile(r"(?i)\bwatch\s+the\s+full\s+(video|story|film)\b")
 
 LOOK_SYS = (
-    "From three candidate story-film scenes pick up to two upright Shorts: the best is one strong deed anybody understands without the film, with its own end. "
+    "From three candidate story-film scenes pick up to two upright Shorts: the best is one strong deed anybody understands without the film. "
     'Answer ONLY with JSON: {"picks": [{"index": 0}]}.'
 )
 
@@ -557,16 +557,6 @@ def _clean_title(text, long_title="", fallback=""):
     if not s: s = "A strange scene"
     return s[0].upper() + s[1:]
 
-def _does(script, lines):
-    """[the first deed of the painted scene that shows one of these lines (counted from 1), cut at a word], else []."""
-    painted = script.get("painted") if isinstance(script.get("painted"), dict) else {}
-    for s in painted.get("shots") or []:
-        if not isinstance(s, dict) or not set(s.get("lines") or ()) & lines: continue
-        goes = (s.get("flow") or {}).get("goes") or []
-        said = " ".join(str((goes[0] if goes and isinstance(goes[0], dict) else {}).get("does") or "").split())
-        if said: return [said if len(said) <= 100 else said[:101].rsplit(" ", 1)[0].rstrip(" ,;:.")]
-    return []
-
 def _seen_people(script, voice, c):
     """(what is seen in the Short's first two seconds, its people, its deeds): the paper's own first shots - who stands there doing what, the lines' seen/shown words and the things held."""
     rows = script.get("rows") or []; lines = script.get("lines") or []
@@ -578,27 +568,26 @@ def _seen_people(script, voice, c):
     if not shots:
         first_lines = ([int(c["w"])] if c.get("pre") and str(c.get("w") or "").lstrip("-").isdigit() else []) + [i]
         shots = [{"row": k} for k, r in enumerate(rows) if int(r.get("line", k)) in first_lines]
-    parts, persons, actions = [], set(), set(); made = bool(script.get("rows_by_code")); first = set()      # a row made by code names a person and shows no deed
+    parts, persons, actions = [], set(), set()
     def take(r, keep):
         for p in r.get("who") or []:
             if p.get("person"): persons.add(str(p["person"]).lower())
             if p.get("action"): actions.add(str(p["action"]).lower())
-            if keep and not made and p.get("person") and str(p.get("action") or "idle") != "idle": parts.append(f"{p['person']} {p['action']}")
+            if keep and p.get("person"): parts.append(f"{p['person']} {p.get('action') or 'is there'}")
         for b in r.get("beats") or []:
             if b.get("person"): persons.add(str(b["person"]).lower())
             if b.get("action"): actions.add(str(b["action"]).lower())
-        if keep and not made:
+        if keep:
             for t in r.get("things") or []:
                 name = str(t.get("name") or "") if isinstance(t, dict) else str(t or "")
                 if name.strip(): parts.append(name.strip())
     for sh in shots:
         k = int(sh.get("row") or 0); r = rows[k] if 0 <= k < len(rows) else {}
         ln = int(r.get("line", k)) if r else k
-        line = lines[ln] if 0 <= ln < len(lines) else {}; first.add(ln + 1)
+        line = lines[ln] if 0 <= ln < len(lines) else {}
         for fld in ("seen", "shown"):
             if str(line.get(fld) or "").strip(): parts.append(str(line[fld]).strip())
         take(r, True)
-    if not parts: parts = _does(script, first)      # nothing written on the lines: what the director had the painted scene do
     for r in rows:      # the people and deeds of the whole Short stand beside the first picture
         if i <= int(r.get("line", 0)) <= j: take(r, False)
     return "; ".join(dict.fromkeys(parts)), persons, actions
@@ -660,7 +649,7 @@ def hook_words(script, voice, c, lid, long_title="", ask=None, recent=None):
     if not on or not fb_hook and not wish: return fallback()
     rec = list(recent) if recent is not None else recent_hooks()
     prompt = ("THE FILM'S WISH (one line): " + wish + "\nTHE SHORT'S LINES:\n" + "\n".join(_said(lines[k]) for k in short_idx)
-              + (f"\nSEEN IN ITS FIRST TWO SECONDS: {seen}" if seen else "") + f"\nLong film title: {long_title or script.get('title') or ''}"
+              + f"\nSEEN IN ITS FIRST TWO SECONDS: {seen}\nLong film title: {long_title or script.get('title') or ''}"
               + "\nHooks already used by our last ten Shorts (do not repeat): " + "; ".join(rec))
     from whatifs import firsttry as FT
     if said := FT.taught("hook"): prompt = f"{prompt}\n{said}"
