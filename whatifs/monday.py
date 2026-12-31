@@ -1,5 +1,5 @@
-"""Monday's choice (1 Jan 2027; cell MONDAY_ON). Every paper carries a WISH LABEL; once a week the pipeline alone chooses the next four films out of what lies ready: two of the wishes strangers stayed for longest, one of another kind,
-one never tried. It only ORDERS (order): no paper is written, bought or dropped here, and nothing it writes is public. See docs/CURRENT/SYSTEM.md."""
+"""Monday's choice: every paper carries a wish label and once a week the next four films are chosen out of what lies ready. See docs/CURRENT/SYSTEM.md."""
+# 1 Jan 2027; cell MONDAY_ON. Two of the wishes strangers stayed for longest, one of another kind, one never tried. It only ORDERS (order): no paper is written, bought or dropped here, and nothing it writes is public.
 import datetime as dt
 import json
 import re

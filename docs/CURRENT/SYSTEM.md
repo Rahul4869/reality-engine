@@ -595,7 +595,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/meta_keys.py | Meta renewal instructions and the last known state of the two publishing keys. |
 | whatifs/microscope.py | Retention Microscope: second-by-second retention turns shot types into boosters or killers for the writer's brief. |
 | whatifs/models.py | Model discovery (names never typed in code), Claude and Gemini calls with prompt caching and routing, JSON repair, fallback and fake mode. |
-| whatifs/monday.py | Monday's choice (1 Jan 2027; cell MONDAY_ON). Every paper carries a WISH LABEL; once a week the pipeline alone chooses the next four films out of what lies ready: two of the wishes strangers stayed for longest, one of another kind, |
+| whatifs/monday.py | Monday's choice: every paper carries a wish label and once a week the next four films are chosen out of what lies ready. |
 | whatifs/motion.py | The motion ladder (Visual Production, D6): the moving seconds of a video as a budget - placed by code on lines that can show a whole clip, cut by one rule the renderer and the checks share, and found again on the finished file. |
 | whatifs/moves.py | THE MOVE LAW's measure (27 Dec 2026): the share of the picture that moves by itself in a finished silent film, the camera taken out - oc/motion_beside.py as a function, per row and for the film. |
 | whatifs/musicmade.py | MUSIC MADE FOR THIS FILM: a composer's paper from the told story, one instrumental piece a great moment, heard once and cut so that its rise meets the moment; the library where that fails. |
