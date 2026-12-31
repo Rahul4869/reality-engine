@@ -894,10 +894,10 @@ def price_missing(role, mid, found=None, used=None, tier="week"):
             if used else "")
     if mid and (_tstate().get(role) or {}).get("revived") == mid:       # SHORT_FIXES F1: revive switched to it - the model before it is no longer served
         return NT.send("text_model_price", f"The price of {mid} ({role}) is not known: {seen}. It answers all the same: the model before it is no longer "
-                       f"served and {mid} answered.{paid.replace('A reply it already gave is', 'Every reply it gives is')}", buttons=(("Discuss", "DISCUSS"),),
+                       f"served and {mid} answered.{paid.replace('A reply it already gave is', 'Every reply it gives is')}", buttons=(("OK", "OK"),),
                        default="it keeps answering at the dearest price known", expires_h=168, tier=tier, dedupe_key=f"drift|price|{mid}")
     return NT.send("text_model_price", f"The price of {mid} ({role}) is not known: {seen}. So it is NOT used; the current model stays.{paid}",
-                   buttons=(("Discuss", "DISCUSS"),), default="the current model stays", expires_h=168, tier=tier, dedupe_key=f"drift|price|{mid}")
+                   buttons=(("OK", "OK"),), default="the current model stays", expires_h=168, tier=tier, dedupe_key=f"drift|price|{mid}")
 
 def _price_card(role, mid, row, walk=False):
     """The card of a verified price: the two numbers and the address; dearer than TEXT_MAX_PRICE_RATIO x the current output price = the per cent
@@ -2014,7 +2014,8 @@ def probe_voices(listed=None):
     gone = [c for c, v in cast_voices().items() if v not in live]
     rev = kokoro_revision(); seen = str(S("KOKORO_SEEN") or "")
     if rev and rev != seen:
-        if seen and not str(S("KOKORO_REVISION") or "").strip():      # RULINGS_U3g 3: a revision he set himself is never told back to him as a change
+        from whatifs import storyshort as STY
+        if seen and not STY.on() and not str(S("KOKORO_REVISION") or "").strip():      # RULINGS_U3g 3: a revision he set himself is never told back to him as a change; no story or painted film uses the free stand-in voice
             NT.send("api_drift", f"The Kokoro voice weights changed upload ({seen[:12]} -> {rev[:12]}); the free stand-in voices may sound different. To keep the old sound, put the old version back on the line KOKORO_REVISION in your Sheet's Settings tab.",
                     [("Noted", "NOTED")], tier="week", default="noted", expires_h=24 * 7, dedupe_key=f"drift|T2|{rev}")
         set_setting("KOKORO_SEEN", rev)                                # RULINGS_U3g 3: recorded only after the card is written - a failed send is tried again next week

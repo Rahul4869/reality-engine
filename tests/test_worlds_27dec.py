@@ -229,12 +229,12 @@ def test_a_new_world_may_be_named_judged_and_filed_and_of_keeps_its_line():
     assert bad == []
 
 
-def test_a_call_of_one_world_only_is_thrown_away_whole():
+def test_a_call_of_one_world_only_keeps_its_ideas_and_asks_once_more():      # K34d, 31 Dec 2026: a counting rule never throws good ideas away
     from whatifs import comicidea as CI
     one_world = [idea(f"What If You Were Stranded Alone In {p}", f"to live through the {p.lower()} alone", "survival", f)
                  for p, f in (("Desert", "survive"), ("Forest", "rise"), ("Snow", "known"), ("Island", "free"), ("Canyon", "plan"), ("Tundra", "survive"))]
-    stand, out = CI.make(["to make it out alive"], asker({"ideas": one_world}))
-    assert stand == [] and any("five worlds" in w for _t, w in out), out
+    ask = asker({"ideas": one_world}); stand, out = CI.make(["to make it out alive"], ask)
+    assert len(stand) >= 5 and len(ask.calls) == 2 and not any("five worlds" in w for _t, w in out), out
 
 
 def test_the_offline_writer_spans_five_worlds_and_three_forms():

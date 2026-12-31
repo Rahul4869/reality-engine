@@ -67,7 +67,7 @@ def test_24_the_tick_s_job_turns_red_on_the_record_and_the_repair_bot_hears_it()
     red = next(s for s in y("pipeline.yml")["jobs"]["tick"]["steps"] if s.get("if") == "hashFiles('last_error.txt') != ''"); assert "exit 1" in red["run"] and "nothing went public" in red["run"]
     assert "Pipeline" in (y("repair.yml").get("on") or y("repair.yml")[True])["workflow_run"]["workflows"]
 
-@pytest.mark.parametrize("door,said,word,do", [("google_short", lambda *a: DOOR.GOOGLE_LINE.format(left=0, need=1, url="-"), "Google", "Recharge Google"), ("youtube_refuses", lambda *a: "account suspended", "YouTube refuses our channel", "YouTube Studio")])
+@pytest.mark.parametrize("door,said,word,do", [("google_short", lambda *a: DOOR.GOOGLE_LINE.format(left=0, need=1, url="-", what="-"), "Google", "Recharge Google"), ("youtube_refuses", lambda *a: "account suspended", "YouTube refuses our channel", "YouTube Studio")])
 def test_24_the_card_names_the_door_the_tick_met_and_never_an_empty_list_of_topics(live, monkeypatch, record, door, said, word, do):
     """The stories need no topic from the older road's list; the doors shut the tick before the Short's job runs, so that job can note nothing."""
     from whatifs import silence as SIL

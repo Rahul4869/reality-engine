@@ -10,7 +10,7 @@ CATEGORY = "24"                 # Entertainment: a story is not Science & Techno
 NO_TOPIC = ("everything", "anything", "something", "nothing", "everyone", "someone", "anyone", "could", "would", "without",
             "nobody", "another", "except", "while", "until", "woke", "wake", "waking", "turn", "turned", "got", "get", "gets", "showed", "shows", "saw", "sees", "see", "allowed", "tell", "told", "read", "held", "made", "make", "went", "had", "has", "have", "only", "think", "thinks", "thoughts", "feet tall")      # and the helper verbs of a title: "woke" is a word of politics (24 Dec 2026)
 PLAYLISTS = (                   # first fit wins, the last takes the rest: (name, the title words that put a story there, its two sentences)
-    ("What if your girlfriend ...", r"\b(girlfriend|wife)\b", "What if stories about you and your girlfriend. One impossible thing happens, and you live it with her."),
+    ("What if your girlfriend ...", r"\bgirlfriend\b", "What if stories about you and your girlfriend. One impossible thing happens, and you live it with her."),
     ("What if your crush ...", r"\bcrush\b", "What if stories about the one you cannot stop thinking about. One impossible thing happens between you."),
     ("What if you could bend time", r"\b(stop|freeze|rewind|pause)\w*\b.*\btime\b|\btime\b.*\b(stopped|froze)\b|\bback in time\b|\b(yesterday|tomorrow|future)\b", "What if stories where time does not behave. You get one moment the way nobody else can."),
     ("What if you could read minds", r"\b(minds?|thoughts?)\b", "What if stories where nothing stays hidden in a head. You hear what was never said."),
@@ -34,7 +34,7 @@ We show you what happens if you do.
 
 Subscribe if you would."""
 KEYWORD_PHRASES = ("what if", "what if you", "what if animation", "what if stories", "what if stories animated", "what if you had powers", "what if you were a god", "what if you could stop time",
-                   "what if love story", "superpower animation", "survival story animated", "hypothetical scenarios")
+                   "what if love story", "superpower animation", "hypothetical scenarios")
 KEYWORDS_MAX = 500
 
 
@@ -145,9 +145,10 @@ def texts(row, title, hook, two):
             add = len(t) + (2 if " " in t else 0) + (1 if yt_tags else 0)
             if len(t) <= REL.TAG_MAX and t.lower() not in seen and cost + add <= TAGS_MAX:
                 yt_tags.append(t); seen.add(t.lower()); cost += add
+    again = None if _plain(title) == _plain(hook) else title      # with no hook of its own the hook IS the title: said once
     return {"youtube": {"title": core.whole_words(title, 100), "description": desc, "tags": yt_tags, "category": CATEGORY},
-            "instagram": {"caption": under(row, "\n".join(x for x in (hook, said, ig_line, "", title, how, " ".join(marks(REL.LIMITS["instagram"]))) if x is not None).strip())},
-            "facebook": {"description": under(row, "\n".join(x for x in (title, hook, full, how, " ".join(marks(REL.LIMITS["facebook"]))) if x is not None).strip())}}
+            "instagram": {"caption": under(row, "\n".join(x for x in (hook, said, ig_line, "", again, how, " ".join(marks(REL.LIMITS["instagram"]))) if x is not None).strip())},
+            "facebook": {"description": under(row, "\n".join(x for x in (title, hook if again else None, full, how, " ".join(marks(REL.LIMITS["facebook"]))) if x is not None).strip())}}
 
 def line_verdict(rows, now=None):
     """The Instagram search line's verdict (scenecut.line_verdict): True = it stops."""

@@ -354,14 +354,19 @@ def test_githubs_word_follows_its_day_too_and_an_automatic_recharge_has_none(his
     f = _bals()["fal"]; assert f["state"] == "LOW" and f["until"]
     core.set_setting("AUTO_RELOAD_ON", "TRUE"); f = _bals()["fal"]; assert (f["state"], f["until"], f["auto"]) == ("OK", "", True)      # the provider tops it up: no day to name
 
+def _sold_by(seller):
+    from whatifs import steward as STW
+    return STW.what_stops(seller, names=True)      # K56: made from the live settings, never typed by hand
+
+
 def test_the_reminder_names_every_low_service_soonest_first_and_a_count_is_called_a_count(his, tmp_path, monkeypatch, setting):
     from whatifs import dash as DS
     core.set_setting("FAL_FUNDED_USD", "10"); core.set_setting("ANTHROPIC_FUNDED_USD", "25"); _google(his, 3.55, 0.5)
     monkeypatch.setattr(G, "_balance", lambda p: {"fal": 5.0, "anthropic": 9.0}[p]); monkeypatch.setattr(G, "runway_days", lambda p: {"fal": 13.0, "anthropic": 200.0}[p])
-    b = DS._balances(); assert [(x["id"], x["text"]) for x in b["reminders"]] == [("google", "Google (voice): recharge by 29 Dec"), ("fal", "fal (pictures and clips): recharge by 4 Jan")], b["reminders"]
+    b = DS._balances(); assert [(x["id"], x["text"]) for x in b["reminders"]] == [("google", f"Google ({_sold_by('google')}): recharge by 29 Dec"), ("fal", f"fal ({_sold_by('fal')}): recharge by 4 Jan")], b["reminders"]
     assert b["reminder"]["id"] == "google" and all(f"Counted by the pipeline, not {n}'s own figure." == _bals()[i]["note"] for i, n in (("google", "Google"), ("fal", "fal"), ("claude", "Claude")))
     page = _page(None, tmp_path, "low", monkeypatch, setting)[1]["money"]; top = page[page.index("Recharge reminder"):]; top = top[:top.index("</div>")]
-    assert top.index("Google (voice): recharge by 29 Dec") < top.index("<br>", top.index("Google (voice)")) < top.index("fal (pictures and clips): recharge by 4 Jan"), top
+    assert top.index(f"Google ({_sold_by('google')}): recharge by 29 Dec") < top.index("<br>", top.index("Google (")) < top.index(f"fal ({_sold_by('fal')}): recharge by 4 Jan"), top
     assert "Claude" not in top and page.count("Counted by the pipeline, not Google&#39;s own figure.") == page.count('id="money-google"') > 0
 
 def test_every_figure_of_the_parts_stays_on_one_line(his, tmp_path, monkeypatch, setting):

@@ -36,20 +36,21 @@ DIRECTOR = "You are the director of the most watched animated films. You see a s
 ORDER = """THE SCENES OF A FLOWING FILM. Each scene of the story is ONE painting that comes alive as ONE unbroken shot. Say what is painted and what happens as its words are spoken.
 PEOPLE. "people": all who are seen, each {"name": as the lines call them, "called": how a stranger would point them out (the round-headed tall woman in the long blue coat), "look": age, build, skin tone, head, hair only if they have it, what they carry, "clothes": of their first scene, neck to shoes, each with its colour, all closed, "child": true or false, "creature": true for an animal or being that is no round-headed person}. A stranger tells any two of them apart at a glance by colour and shape. Whoever does the same work in another place is another person: the captain of a second ship, the guard of the next gate has his own name, face and clothes. A god, king, monster, legend or machine of wonder is made of and dressed in what its name promises, at its greatest: a storm king is cloud and lightning. Grown-ups look grown up, attractive, well dressed; in a love story one wants to look at both. A child is warmly dressed, long sleeves, long trousers.
 Each scene:
-"place": where, hour, weather, its one light and colour (warm while all is well, cold in danger), and what stands near and far; a place seen again keeps its words, but for the light. The greatest place these words can happen in, never a bare room where the story has a world.
+"place": where, hour, weather, its one light and colour (warm while all is well, cold in danger), and what stands near and far; a place seen again keeps its words; each scene there puts in "now" its new light, what broke or was left. The greatest place these words can happen in, never a bare room where the story has a world.
 "who": all in it by name, at most four; a crowd belongs to the place.
 "wears": only where somebody first looks different (a coat torn, a helmet put on): {"name": all they wear and carry from now on}, complete, same words later. What the story takes, gives or breaks stays changed.
 "view": how near, which side; nearer or farther than the scene before; in one place, a new side too. Faces are seen: nobody from behind; before a turn, half turned, a face over the shoulder. Close when an eye or a hand decides; wide when the size is the news, with a person or a door beside it; the mighty from below.
 "first": the painting, in three or four sentences: where each stands, how large and which way turned, what each face shows and looks at, and each body just BEFORE the deed: arm drawn back, foot lifted, rock already tilting. But in Scene 1, where a stranger stays or leaves, and in a great moment (marked "height"), the first picture stands IN the deed as it breaks loose; a great moment's quiet run-up is the scene before. Nothing is held over a head. All the scene needs is there already. An ending back where it began repaints the first picture, visibly changed.
-"goes": ONE deed: one step, or a second that is only what the first does to others (a scene marked "long": up to three). A shout is one scene, the fall it causes the next. Each step {"on": the scene's word it falls on, exactly as spoken, "does": one or two sentences}; the first has "on": "" and starts from "first". It tells the words with the sound off: a whole body does something large and clear, with weight: who moves which part which way, how a face changes when the feeling does, how whoever it happens to takes it in his own way, and what hair and cloth (a moment late), things and the ground do in answer. First a short pull the other way, the deed, a little too far, settled; what is heavy starts slowly and cannot stop; what is struck gives way at once. Nobody only stands, waits or looks. Yet the strongest is the quietest: one finger, a set jaw, the fear is in the others; a mighty foe, losing, loses that face step by step: smile, doubt, rage, fear, begging. And many never move as one: one sees it first, it runs through the rest; eyes lead, head follows, hands last. Light changes on the deed: a shadow falls over them, a blow lights every face. Name only what is seen: the film model paints whatever you name, even after "no" or "not". It ends in something visibly changed. Name people here as in "called", never by name. Clothes stay on and closed.
+"goes": ONE deed: one step, or a second that is only what the first does to others (a scene marked "long": up to three). A shout is one scene, the fall it causes the next. Each step {"on": the scene's word it falls on, exactly as spoken, "does": one or two sentences}; the first has "on": "" and starts from "first". It tells the words with the sound off: a whole body does something large and clear, with weight: who moves which part which way, how a face changes when the feeling does, and that feeling by its name, how whoever it happens to takes it in his own way, and what hair and cloth (a moment late), things and the ground do in answer. First a short pull the other way, the deed, a little too far, settled; what is heavy starts slowly and cannot stop; what is struck gives way at once. Nobody only stands, waits or looks. Yet the strongest is the quietest: one finger, a set jaw, the fear is in the others; a mighty foe, losing, loses that face step by step: smile, doubt, rage, fear, begging. And many never move as one: one sees it first, it runs through the rest; eyes lead, head follows, hands last. Light changes on the deed: a shadow falls over them, a blow lights every face. Name only what is seen: the film model paints whatever you name, even after "no", "not" or "like". It ends in something visibly changed. Name people here as in "called", never by name. Clothes stay on and closed.
 "close": true where two are so near they touch, hand or take something; only if the story needs it: else apart, or one after the other.
 An ordinary scene counts as much: in it too a body fights, struggles or gives in.
 "hits": the one to three loudest sounds, each {"on": the word it is heard on, "what": one of SOUNDS}.
 Show a thought, a feeling or a rule in a deed; where words hide one, the body betrays it. Scenes join mid-movement, same way and speed till something seen turns it, each on his own side. A seen hand, door or fall opens new places. No lettering anywhere.
-%sAnswer: {"people": [...], "scenes": [{"n": 1, "place": "...", "who": ["..."], "wears": {}, "view": "...", "first": "...", "goes": [{"on": "", "does": "..."}], "close": false, "hits": [{"on": "...", "what": "..."}]}]}, every scene below, in order."""
+%sAnswer: {"people": [...], "scenes": [{"n": 1, "place": "...", "now": "", "who": ["..."], "wears": {}, "view": "...", "first": "...", "goes": [{"on": "", "does": "..."}], "close": false, "hits": [{"on": "...", "what": "..."}]}]}, every scene below, in order."""
 
+OPENING = "the film's first picture: who sees it stays or swipes away"      # marked "height": painted inside its deed, not before it
 
-POWER = """THE POWER IS SEEN. In this film somebody has a power. Beside "people" and "scenes" the answer has "power_look": {"what": the one form in which the eye sees it every time (what comes out of whom, how it travels, what it leaves on whoever it hits), "colour": one colour that nothing else in the film has}. Every scene in which the power works also has "power": "great", "small" or "fails", and shows it in its first picture and in its steps: where it comes from, its way, the moment it hits, and what it does to the body of whoever is hit. It is huge in a great moment, small and quiet on an ordinary day, and when it fails it is seen to break, miss or go out.
+POWER = """THE POWER IS SEEN. In this film somebody has a power. Beside "people" and "scenes" the answer has "power_look": {"what": the one form in which the eye sees it every time (what comes out of whom, how it travels, what it leaves on whoever it hits), "colour": one colour that nothing else in the film has}. Every scene in which the power works also has "power": "great", "small" or "fails", and shows it in its first picture and in its steps: where it comes from, its way, the moment it hits, and what it does to the body of whoever is hit. It is huge in a great moment, small and quiet on an ordinary day, and when it fails it is seen to break, miss or go out. A moment before it breaks loose, cloth, hair and dust are drawn toward it.
 """
 
 
@@ -64,6 +65,9 @@ _STANDS = (" Nobody only stands, waits or looks.", "")      # its own lines ask 
 OWN_WAY = {"LOVE": (_STANDS,), "UNCANNY": (_STANDS, ("The greatest place these words can happen in, never a bare room where the story has a world.", "It is where these words happen, still and ordinary, as this kind shows it."),
                                           ("something large and clear, with weight", "something small and clear, slowly"))}
 WINS = " Where they differ, the kind's way wins."
+NOW, NOW_MOST = " Now: ", 160      # a place seen again: its first words, then what is different there this time (K57)
+PLACE_AGAIN = 'a place seen again keeps its words; each scene there puts in "now" its new light, what broke or was left.'
+OWN_WAY["TIME"] = ((PLACE_AGAIN, 'a place seen again keeps its words, but for the light.'), ('"now": "", ', ""))      # a time film's then and now differ: every scene says its place whole, as before
 
 
 def of_order(order, notes):
@@ -104,6 +108,15 @@ def of(script): return ((script or {}).get("painted") or {}).get("flow") if isin
 
 def _t(x, most=0):
     t = " ".join(str(x or "").split()); return t if not most or len(t) <= most else t[:most].rsplit(" ", 1)[0]
+
+
+def as_first(place):
+    """A place without what is different there this time: two visits are one place (sides, borrowed paintings)."""
+    return str(place or "").partition(NOW)[0]
+
+
+def _now(x):
+    t = _t(x, NOW_MOST) if isinstance(x, str) else ""; return "" if t.casefold().rstrip(".") in ("none", "no change", "nothing", "unchanged", "as before", "same") else t
 
 
 # ------------------------------------------------------------------ the scenes, cut by code
@@ -410,7 +423,7 @@ def read(d, part, rows, clock, had=(), ask_again=False, spare=None, cast=()):
         if isinstance(x, dict) and str(x.get("n") or "").strip().isdigit(): got.setdefault(int(x["n"]), x)
     out, bad = [], []
     for s in part:
-        x = got.get(s["n"]) or {}; first, place = _t(x.get("first"), 900), _t(x.get("place"), 260); steps, last = [], 0.0; spoken = said(s, rows, clock); raw = [g for g in x.get("goes") or [] if isinstance(g, dict) and len(_t(g.get("does"))) > 12] if isinstance(x.get("goes"), list) else []
+        x = got.get(s["n"]) or {}; first = _t(x.get("first"), 900); base, _mark, tail = str(x.get("place") or "").partition(NOW); place = _t(base, 260); steps, last = [], 0.0; spoken = said(s, rows, clock); raw = [g for g in x.get("goes") or [] if isinstance(g, dict) and len(_t(g.get("does"))) > 12] if isinstance(x.get("goes"), list) else []
         if len(first) < 20 or not place or not raw: bad.append(str(s["n"])); continue
         raw = raw[:STEPS_LONG if s.get("long") else STEPS_MOST]
         for k, g in enumerate(raw):
@@ -426,9 +439,11 @@ def read(d, part, rows, clock, had=(), ask_again=False, spare=None, cast=()):
         said_ = [_t(w, 120) for w in x.get("who") or [] if _t(w)] if isinstance(x.get("who"), list) else []
         who = list(dict.fromkeys(n for w in said_ for n in names.get(w.casefold(), []))); unknown = [w for w in said_ if w.casefold() not in names]; strange += [w for w in unknown if not CROWD.search(w)]
         also = list(dict.fromkeys([by[n]["called"] for n in who[4:]] + unknown))      # a clip holds four: whoever more is there stands in the scene's words
+        if place and tail: place += NOW + _t(tail, NOW_MOST)      # whoever hands back a scene that stands keeps what is different there
         out.append({**s, "place": place, "who": who[:4], **({"also": also} if also else {}),
                     "view": _t(x.get("view"), 120), "first": first, "goes": steps, "hits": sorted(hits, key=lambda h: h["t"])[:HITS_MOST]})
         if x.get("close") is True: out[-1]["close"] = True
+        if now := _now(x.get("now")) or _now(tail): out[-1]["now"] = now
         if w := _wears(x.get("wears"), out[-1]["who"], names, people): out[-1]["wears"] = w
         if _t(x.get("power")).casefold() in ("great", "small", "fails"): out[-1]["power"] = _t(x["power"]).casefold()
     if bad and spare is not None and len(bad) <= max(1, len(part) // 10): out, bad = filled(out, [s for s in part if str(s["n"]) in bad], rows, people, spare)
@@ -452,7 +467,7 @@ def filled(out, lost, rows, people, before):
         seen = " ".join(_t(rows[i - 1].get("seen"), 200) for i in s["lines"] if i <= len(rows))
         for x in people: seen = re.sub(r"\b" + re.escape(x["name"]) + r"\b", lambda _m, c=x["called"]: c, seen)
         does = _t(seen, 420) or near["goes"][-1]["does"]
-        out.append({**s, "place": near["place"] if _where(s, rows) in ("", _where(near, rows)) else _where(s, rows), "who": list(near["who"]), "view": "", "first": _t(f"{near['first']} A moment later: {does}", 900), "goes": [{"at": 0.0, "does": does}], "hits": []})
+        out.append({**s, "place": near["place"] if _where(s, rows) in ("", _where(near, rows)) else _where(s, rows), "who": list(near["who"]), **({"now": near["now"]} if near.get("now") and _where(s, rows) in ("", _where(near, rows)) else {}), "view": "", "first": _t(f"{near['first']} A moment later: {does}", 900), "goes": [{"at": 0.0, "does": does}], "hits": []})
         log(f"a flowing film: scene {s['n']} was not told: it goes on from its neighbour", "WARN")
     return sorted(out, key=lambda q: q["n"]), still
 
@@ -464,7 +479,7 @@ def sides(scenes, turn=0):
     """Two scenes in a row in one place are never seen alike: the second takes another distance and another side."""
     for k, s in enumerate(scenes):
         was = scenes[k - 1] if k else None
-        if not s.get("view") or (was and was["place"].casefold() == s["place"].casefold() and was["view"].casefold() == s["view"].casefold()):
+        if not s.get("view") or (was and as_first(was["place"]).casefold() == as_first(s["place"]).casefold() and was["view"].casefold() == s["view"].casefold()):
             s["view"] = next(v for v in (f"{SIZES[(k + a) % 3]}, {SIDES[(k + a) % 6]}" for a in (b + turn for b in range(6))) if not was or v.casefold() != was["view"].casefold())
     return scenes
 
@@ -493,9 +508,10 @@ def direct(rows, times, clock, money, ask, notes="", keep=None, power=False, lon
     system = DIRECTOR + "\n\n" + of_order(asked(power).replace(VIEW, FAVOURED % SIDES[turn % 6]), notes) + (f"\n{notes}" if notes else "") + "\nSOUNDS: " + ", ".join(PP.hit_names())
     strong = SD.strong_asks(len(scenes), PART) if money is not None else 0      # so many of the first asks are the strong director's
     for i, a in enumerate(range(0, len(scenes), PART)):
-        part = scenes[a:a + PART]; told = [{"n": s["n"], "secs": s["secs"], "words": " ".join(w for w, _t0 in said(s, rows, clock)), **({"long": True} if s.get("long") else {}), **_facts(s, rows)} for s in part]
-        seen = {_where(s, rows): s["place"] for s in done[::-1]}; back = list(dict.fromkeys(seen[w] for w in (_where(s, rows) for s in part) if w and w in seen and seen[w] != done[-1]["place"]))[:8]      # as first seen: the last picture returns to the first
-        prompt = cast_head(cast) + f"THE STORY SO FAR AND TO COME\n{_story(rows)}\n" + (f"PEOPLE (they stand; name only somebody new)\n{json.dumps([{k: x[k] for k in x if k != 'full'} for x in people])}\n" + (f"WORN NOW (since a change)\n{json.dumps(worn_now)}\n" if (worn_now := {n: c for q in done for n, c in (q.get("wears") or {}).items()}) else "") + (f"{power_seen(look)} It stands.\n" if look else "") + (f"THE FILM'S FIRST PICTURE\n{json.dumps({k: done[0][k] for k in ('place', 'view', 'first')})}\n" if a + PART >= len(scenes) else "") + (f"PLACES SO FAR (back in one of them, keep its words, the light as the story now stands)\n{json.dumps(back)}\n" if back else "") + f"THE LAST SCENE BEFORE\n{json.dumps({k: done[-1][k] for k in ('place', 'who', 'view', 'first', 'goes')})}\n" if done else "") + "SCENES\n" + "\n".join(json.dumps(x) for x in told)
+        part = scenes[a:a + PART]; told = [{"n": s["n"], "secs": s["secs"], "words": " ".join(w for w, _t0 in said(s, rows, clock)), **({"long": True} if s.get("long") else {}), **_facts(s, rows), **({"height": OPENING} if s["n"] == 1 else {})} for s in part]
+        seen = {_where(s, rows): as_first(s["place"]) for s in done[::-1]}; last_ = {_where(s, rows): NOW + s["now"] if s.get("now") else "" for k, s in enumerate(done) if any(_where(q, rows) == _where(s, rows) for q in done[:k])}; back = list(dict.fromkeys(seen[w] + last_.get(w, "") for w in (_where(s, rows) for s in part) if w and w in seen and seen[w] != as_first(done[-1]["place"])))[:8]      # as first seen (the last picture returns to the first), with how it looked the last time
+        again = "the light as the story now stands" if "KIND: TIME." in notes else 'a new look in "now"'
+        prompt = cast_head(cast) + f"THE STORY SO FAR AND TO COME\n{_story(rows)}\n" + (f"PEOPLE (they stand; name only somebody new)\n{json.dumps([{k: x[k] for k in x if k != 'full'} for x in people])}\n" + (f"WORN NOW (since a change)\n{json.dumps(worn_now)}\n" if (worn_now := {n: c for q in done for n, c in (q.get("wears") or {}).items()}) else "") + (f"{power_seen(look)} It stands.\n" if look else "") + (f"THE FILM'S FIRST PICTURE\n{json.dumps({k: done[0][k] for k in ('place', 'view', 'first')})}\n" if a + PART >= len(scenes) else "") + (f"PLACES SO FAR (back in one of them, keep its words; {again})\n{json.dumps(back)}\n" if back else "") + f"THE LAST SCENE BEFORE\n{json.dumps({k: done[-1][k] for k in ('place', 'now', 'who', 'view', 'first', 'goes') if k in done[-1]})}\n" if done else "") + "SCENES\n" + "\n".join(json.dumps(x) for x in told)
         if hasattr(money, "keep_for"): money.keep_for(max(0, math.ceil((len(scenes) - a) / PART) - 1))
         first_of = f"{keep.tag}first|{part[0]['n']}" if keep is not None else ""      # the first answer as it would be settled: it is paid, and it stands when nobody brings better
         nothing = f"{keep.tag}strong|{part[0]['n']}" if keep is not None else ""      # the strong director was paid for this part and brought nothing readable: it is not paid for it again
@@ -529,12 +545,17 @@ def direct(rows, times, clock, money, ask, notes="", keep=None, power=False, lon
                 raise
         had_ = next((v for v in _answered(keep) if _cut_of(v[1]) == _cut_of(part)), None)      # paid already, under an older key too
         people, got, look = had_ or (keep.ask(f"flow{part[0]['n']}-{part[-1]['n']}", part, go) if keep is not None else go()); done += got
+        if "KIND: TIME." in notes:
+            for s in got: s.pop("now", None)
     if power and not any(s.get("power") for s in done): log("a film with a power shows it in no scene: its look goes into the orders all the same", "WARN")
     if "KIND: TIME." not in notes:      # a place seen again looks the same: its first words stand (a time film's then and now may differ)
         first = {}
         for s in done:
             at = _t(rows[s["lines"][0] - 1].get("place")).casefold() if s["lines"] and s["lines"][0] <= len(rows) else ""
-            if at: s["place"] = first.setdefault(at, s["place"])
+            again = not at or at in first      # the first visit has no "now"; a scene the paper gives no place keeps its own words
+            s["place"] = first.setdefault(at, as_first(s["place"])) if at else as_first(s["place"])
+            if again and s.get("now"): s["place"] += NOW + s["now"]
+            else: s.pop("now", None)
     return {"people": people, "scenes": dress(sides(done, turn), people), **({"power_look": look} if look else {})}
 
 
@@ -589,7 +610,7 @@ def scene_sheets(scenes, people, pre="flow_", tall=False, power=None):
     todo = [(s, field(s["n"], pre)) for s in todo] + [(s, field(s["n"], pre) + "_" + "bcd"[i // len(scenes)]) for i, s in enumerate((list(scenes)[::-1] * 4)[:short])]      # one scene alone fills a sheet with four names, never one name twice
     for a in range(0, len(todo), 4):
         four = todo[a:a + 4]; who = list(dict.fromkeys(w for s, _f in four for w in s["who"] if w in by))
-        out.append({"id": f"{pre}{a // 4 + 1:02d}", "kind": "place", "moment": True, "flow": "tall" if tall else "wide", "of": four[0][0]["place"][:60], "layout": "row" if tall else "grid", "ground": "none", "look": LOOK, "beings": who,
+        out.append({"id": f"{pre}{a // 4 + 1:02d}", "kind": "place", "moment": True, "flow": "tall" if tall else "wide", "of": as_first(four[0][0]["place"])[:60], "layout": "row" if tall else "grid", "ground": "none", "look": LOOK, "beings": who,
                     "looks": {w: f"{by[w]['called']}; {by[w]['look']}; wears at first {by[w]['clothes']}" for w in who}, "people": [by[w] for w in who], **({"power_seen": power_seen(power)} if power and any(s.get("power") for s, _f in four) else {}),
                     "fields": [{**({"worn": " ".join(worn(s, w) for w in s["worn"])} if s.get("worn") else {}), "name": name, "deed": s["first"], "in": " ".join(x for x in (f"In it: {', '.join(s['who'])}." if s["who"] else "", f"Also in it: {', '.join(s['also'])}." if s.get("also") else "") if x), "text": f"{s['place']}. Seen {seen_from(s)}. {s['first']}" + ({"great": " THE POWER is at work here, huge, filling the picture.", "small": " THE POWER is at work here, small and quiet.", "fails": " THE POWER fails here and is seen to fail."}.get(s.get("power") if power else "", ""))} for s, name in four]})
     return out
@@ -612,7 +633,7 @@ def hide(paper, scenes, sheets):
     at = next((s for s in scenes if line + 1 in (s.get("lines") or [])), None)
     named = {f.get("name"): f for sh in sheets for f in sh.get("fields") or []}; have = [s for s in scenes if field(s["n"]) in named]
     if at is None or not have: return None
-    lender = min(have, key=lambda s: (str(s.get("place")).casefold() != str(at.get("place")).casefold(), abs(s["n"] - at["n"]), s["n"]))      # itself where it has a painting; else as shots() borrows
+    lender = min(have, key=lambda s: (as_first(s.get("place")).casefold() != as_first(at.get("place")).casefold(), str(s.get("place")).casefold() != str(at.get("place")).casefold(), abs(s["n"] - at["n"]), s["n"]))      # itself where it has a painting; else as shots() borrows
     named[field(lender["n"])]["hidden"] = what; return at["n"]
 
 
@@ -692,10 +713,10 @@ def refs(ep, wd, sheet, sheets, get=None):
 # ------------------------------------------------------------------ into the painted road
 def usual_inr(sec=None):
     """The usual rupees of one flowing film with its Short: its writing, voice, director, paintings (one sheet in five made again), looks, covers and bought scenes at what they are held at. The machine's dollars are counted apart."""
-    from whatifs import comicfilm as CF, costguard as CG, eyemend as EYE, paintalive as PA, paintbuy as PB, paintfilm as PF, paintplan as PP, storyrun as STR
+    from whatifs import comicfilm as CF, costguard as CG, eyemend as EYE, paintalive as PA, paintbuy as PB, paintfilm as PF, paintplan as PP, storyrun as STR, supervisor as SUP
     sec = float(sec or CF.ORDER_S[1]); half = bool(CF.half_picture_on({"ahead": True, "step": "ready"})); by = {x["key"]: float(x["usual_inr"]) for x in CG.paid_steps("long", seconds=sec, half=half)}; n = math.ceil(sec / BEST_S)
     sheets = min(int(1.5 * PP._max()), math.ceil(n / 4) + 1); k = PA.great_most(); long = min(3, k); own = ("writing_shots", "writing_moments", "painted_sheets", "paint_sheets", "paint_shots", "pictures")
-    return round(sum(v for x, v in by.items() if x not in own) + math.ceil(n / PART) * PF.ask_usual(PP.SHOTS_STEP) + 1.2 * sheets * (PB.sheet_inr() * (.5 if half else 1) + float(STR.look_inr())) + PA.looks_inr(math.ceil(n / PA.LOT), True)
+    return round(sum(v for x, v in by.items() if x not in own) + math.ceil(n / PART) * PF.ask_usual(PP.SHOTS_STEP) + SUP.usual_inr() + 1.2 * sheets * (PB.sheet_inr() * (.5 if half else 1) + float(STR.look_inr())) + PA.looks_inr(math.ceil(n / PA.LOT), True)
                  + short_inr() + long * PA.great_inr(PA.sold(LONG_BEST)) + (k - long) * PA.great_inr(PA.sold(BEST_S)) + EYE.usual_inr({}, sec), 2)      # K38e: and the stranger who watches the finished film
 
 
@@ -733,7 +754,7 @@ def sheets_room(p, want, first=0.0):
 
 def painted_ones(scenes, most):
     """The scenes that get a painting of their own when not all can: first a scene that goes on in the place of the one before it does without, every other one, from the film's end; never what opens the film, a great or a close one."""
-    keep = list(range(len(scenes))); same = lambda k: k and scenes[k - 1]["place"].casefold() == scenes[k]["place"].casefold(); dear = lambda k: scenes[k]["t0"] < OPEN_S or scenes[k].get("close") or scenes[k].get("power") == "great"
+    keep = list(range(len(scenes))); same = lambda k: k and as_first(scenes[k - 1]["place"]).casefold() == as_first(scenes[k]["place"]).casefold(); changed = lambda k: same(k) and scenes[k - 1]["place"].casefold() != scenes[k]["place"].casefold(); dear = lambda k: changed(k) or scenes[k]["t0"] < OPEN_S or scenes[k].get("close") or scenes[k].get("power") == "great"
     for may in (lambda k: same(k) and not dear(k), lambda k: not dear(k), lambda k: True):
         for k in range(len(scenes) - 1, 0, -1):
             if len(keep) <= max(0, most): break
@@ -759,14 +780,14 @@ def begin(p, script, v, wd, paper, ask=None):
     comicfilm keeps such a film private). Everything else that stops it WAITS (comicfilm.Waits), with what is paid kept."""
     painted = script["painted"]
     if not on() or painted.get("sheets") or painted.get("flow_no"): return False
-    from whatifs import comicfilm as CF, comicwrite as CW, models as M, paintfilm as PF, paintplan as PP, scenedirector as SD, tellkind as TK
+    from whatifs import comicfilm as CF, comicwrite as CW, models as M, paintfilm as PF, paintplan as PP, scenedirector as SD, supervisor as SUP, tellkind as TK
     try:
         clock = PF._clock_of(v); T = PF.line_times(script, v); kept = painted.get("flow_cut") if isinstance(painted.get("flow_cut"), dict) else None
         scenes = kept["scenes"] if kept else cut(paper, T, clock)
         if clock is None or not scenes:      # what can never come right
             painted["flow_no"] = "its voice has no lines or no times"; p.pop("aside", None); PF._dump(p, script, wd)
             log(f"comic film {p['id']}: it cannot flow: {painted['flow_no']}", "WARN", p["id"]); return False
-        n = len(scenes); room = lambda k, c, first=0.0: min(max(1, int(1.5 * PP._max())), sheets_room(p, c + math.ceil(k / 4), first)); ahead = lambda: math.ceil(n / PART) * PF.ask_usual(PP.SHOTS_STEP) - SD.back_inr(p)
+        n = len(scenes); room = lambda k, c, first=0.0: min(max(1, int(1.5 * PP._max())), sheets_room(p, c + math.ceil(k / 4), first)); ahead = lambda: math.ceil(n / PART) * PF.ask_usual(PP.SHOTS_STEP) - SD.back_inr(p) + SUP.usual_inr()
         if SD.usual_more_inr(p) > 0 and not carries(p, n, ahead()):      # before any wait for money: the stronger director gives way first, then the made music (bought last, out of what is left), never a moving scene
             p["director_back"] = True; CF._keep(p)
             log(f"comic film {p['id']}: its stop does not carry the whole film with the stronger director: the second reader directs", "INFO", p["id"])
@@ -790,6 +811,7 @@ def begin(p, script, v, wd, paper, ask=None):
             with PP.carried(PF.sheets_carried(p)): purse = PF._sheet_purse(p)      # gated on the sheets its money carries, not on all the cell allows: has and most below fit them
             with PF._booked_as(PP.SHOTS_STEP): made = direct(paper, T, clock, purse, ask or CW._door, told(script), PF._answers(p, script, wd, "flow|"), CW.is_power(script.get("paper")) is True, turn=turn_of(p["id"]), cast=cast_of, scenes=scenes)
         finally: CF._back_in(p)
+        made = SUP.supervise(p, script, wd, made, paper, clock, ask or CW._door, turn_of(p["id"]))      # K52: all scenes read one after the other, before any sheet is ordered
         cast = cast_sheets(felt(made["people"], paper, cast_of, script.get("paper"))); most = room(len(made["scenes"]), len(cast)); own = painted_ones(made["scenes"], 4 * (most - len(cast)))
         if len(own) < PAINTED_LEAST * len(made["scenes"]): raise CF.Held(f"money: {most} painter sheets, room for the first pictures of {len(own)} of its {len(made['scenes'])} scenes")
         if len(own) < len(made["scenes"]): log(f"comic film {p['id']}: {most} painter sheets at most: {len(made['scenes']) - len(own)} of its {len(made['scenes'])} scenes begin from the painting of a neighbour", "WARN", p["id"])
@@ -854,11 +876,11 @@ def shots(flow, fields):
     if not have: return []
     out = []
     for s in scenes:
-        near = min(have, key=lambda n: (next(x for x in scenes if x["n"] == n)["place"].casefold() != s["place"].casefold(), abs(n - s["n"]), n)); own = s["n"] in have
+        near = min(have, key=lambda n: (lambda q: (as_first(q).casefold() != as_first(s["place"]).casefold(), q.casefold() != s["place"].casefold(), abs(n - s["n"]), n))(next(x for x in scenes if x["n"] == n)["place"])); own = s["n"] in have
         pic = have.get(s["n"]) or have[near]; was = out[-1] if out else None
         close = None if own or (was and was["layers"][0]["place"] == pic and was["flow"].get("closer")) else _closer(fields.get(pic) or {})      # two borrowers in a row: near, then whole
         out.append({"n": s["n"], "lines": list(s["lines"]), "t0": s["t0"], "t1": s["t1"], "secs": s["secs"], "layers": [{"place": pic}], "camera": "still", "size": "whole", "words": (s["who"] or [""])[0], "hits": copy.deepcopy(s["hits"]),
-                    "flow": {**{k: copy.deepcopy(s[k]) for k in ("place", "view", "first", "goes", "worn", "also") if k in s}, "who": [by[w] for w in s["who"] if w in by], **({"close": True} if s.get("close") else {}), **({"power": s["power"], "power_look": flow["power_look"]} if s.get("power") and flow.get("power_look") else {}), **({} if own else {"lent": near}), **({"closer": close} if close else {})}})
+                    "flow": {**{k: copy.deepcopy(s[k]) for k in ("place", "view", "first", "goes", "worn", "also", "book") if k in s}, "who": [by[w] for w in s["who"] if w in by], **({"away": [w for w in by if w not in s["who"]]} if s.get("book") else {}), **({"close": True} if s.get("close") else {}), **({"power": s["power"], "power_look": flow["power_look"]} if s.get("power") and flow.get("power_look") else {}), **({} if own else {"lent": near}), **({"closer": close} if close else {})}})
     return out
 
 
@@ -967,12 +989,12 @@ def bought(shot, S_, secs, who, clip, film, how, kind):
     look = f.get("power_look") if f.get("power") == "great" else None      # a small one stands in the picture: named, it grew a glowing sign (31 Dec 2026)
     light = f" The {PA.plain([look['colour']]).rstrip('.')} light drawn in the picture flares up as it works." if look else "" if PA.WET.search(act) else PA.CLEAR
     one = actor(str(S_[0]["does"]), who) if S_ else None; lead = PA.plain([_label(one, who)]).rstrip(".") if one else "The one whose moment it is"; quick = "clearly and fast enough" if kind not in TK.MOVES else "clearly"
-    acts = f"{lead} acts with the whole body, {quick}" + (", the others answer with their bodies, smaller, and everybody stays in motion" if len(who) > 1 else ", and stays in motion")
+    acts = f"{lead} acts with the whole body, {quick}" + (", the others answer with their bodies, smaller, each a moment later, and everybody stays in motion" if len(who) > 1 else ", and stays in motion")
     once = f", and each of these {NUMBER[len(here)]} is there exactly once" if len(here) > 1 and not COPIED.search(goes) else ""
     return ("Make a video from this picture. The picture is the first frame of a hand-drawn anime film with bold ink lines. "
             + (f"In it: {'; '.join(PA.plain([shown(x)]).rstrip('.') for x in here)}. " if here else "") + f"Everybody keeps the very same face, hair and closed clothes{once}. "
             + "".join(PA.plain([f"{_label(x, who)} looks so: {x.get('look')}; wears {x.get('clothes')}"]).rstrip(".") + ". " for x in later)
-            + f"Make ONE unbroken {_n(clip)}-second scene of {film}: no cut. " + acts + ". One thing leads to the next, and the camera moves with them like a film camera. " + act
+            + f"Make ONE unbroken {_n(clip)}-second scene of {film}: no cut. " + acts + ". The camera moves with them like a film camera. " + act
             + (" Heavy, fast and full of life," if kind not in TK.MOVES else f" Bodies move {how},") + " clear poses, every movement goes on into the next. Whatever changes stays changed." + light
             + (" Only what is in the picture or told here is ever seen" if later else " Only what is in the picture is ever seen") + ", no text, no music, no speech.")
 
@@ -992,6 +1014,17 @@ def _label(x, who):
     return head[:1].upper() + head[1:]
 
 
+_UNSEEN = re.compile(r"\b(?:no|not|nobody|nothing|none|never|without|lost|gone|missing)\b|n't\b", re.I)
+
+
+def as_it_is(book, who, away=()):
+    """What the script supervisor's line of a scene says is in the picture, people by how they are pointed out; what is not there, and whoever is not (away), is left out, for a word for it brings it in."""
+    gone = [re.compile(r"(?<![-\w])" + re.escape(n) + r"(?![-\w])") for n in away]
+    said_ = "; ".join(c.strip(" .") for c in str(book or "").split(";") if c.strip(" .") and not _UNSEEN.search(c) and not any(n.search(c) for n in gone))
+    for x in sorted(who, key=lambda q: -len(q["name"])): said_ = re.sub(r"(?<![-\w])" + re.escape(x["name"]) + r"(?![-\w])", lambda _m, c=plainly(x["called"]): c, said_)
+    return f"Kept as it is: {said_}." if said_ else ""
+
+
 def other_way(shot, why):
     """The same scene for a second try after `why` it was refused: its first deed only, of one person; of the thing that failed only what is seen; the others smaller (paintalive.order)."""
     from whatifs import paintalive as PA
@@ -1003,7 +1036,7 @@ def other_way(shot, why):
     if both: does = f"{both[1]}, alone, moves to {both[2]}"
     does = re.split(rf";|,? (?:while|until|as) |, and | and their | and (?=(?:{heads})(?![-\w]))", does, flags=re.I)[0].rstrip(" .,!?")
     seen = PA.seen_of(why, len(who))
-    flow = dict(f, left_out=" ".join(str(g.get("does")) for g in goes), goes=[{"at": 0.0, "does": " ".join([does + "."] + ["The others answer smaller."] * (len(who) > 1) + ["Every movement runs one way, on to the last picture."] + seen)}])      # one short deed ends early, and the model played it backwards to fill the clip
+    flow = dict(f, left_out=" ".join(str(g.get("does")) for g in goes), goes=[{"at": 0.0, "does": " ".join([does + "."] + ["The others answer smaller."] * (len(who) > 1) + ["Every movement runs one way, on to the last picture."] + seen + [k for k in [as_it_is(f.get("book"), who, f.get("away") or ())] if k])}])      # one short deed ends early, and the model played it backwards to fill the clip
     if PA.THING.search(why or ""): flow.pop("power_look", None)      # the power's light is what may have grown into the thing that was not there
     return dict(shot, flow=flow)
 
@@ -1039,8 +1072,8 @@ def words(shot, skip=0.0, secs=None, clip=0.0, kind=""):
     if not clip: return head + f"ONE unbroken {_n(secs)}-second scene of {film}. " + act + clear + fixed.replace("fast, with weight and force", how)
     one = actor(str(S_[0]["does"]), who) if S_ else None; lead = PA.plain([_label(one, who)]).rstrip(".") if one else "The one whose moment it is"; quick = "clearly and fast enough" if kind not in TK.MOVES else "clearly"
     drag = ("hair and " if any(HAIR.search(re.sub(r"\b(?:no|without|hair only)\b[^,;.]*", "", str(x.get("look")))) for x in who) else "") + "cloth a moment behind, " if who else ""      # no hair is named where nobody has any: the model paints what it is told of
-    acts = f"{lead} acts with the whole body, {quick}" + (", the others answer with their bodies, smaller, and everybody stays in motion" if len(who) > 1 else ", and stays in motion")
-    return (head + f"Make ONE unbroken {_n(clip)}-second scene of {film}: no cut. " + (acts if who else "Everything in it moves the whole time") + ". One thing leads to the next, and the camera moves with them like a film camera. " + act +
+    acts = f"{lead} acts with the whole body, {quick}" + (", the others answer with their bodies, smaller, each a moment later, and everybody stays in motion" if len(who) > 1 else ", and stays in motion")
+    return (head + f"Make ONE unbroken {_n(clip)}-second scene of {film}: no cut. " + (acts if who else "Everything in it moves the whole time") + ". The camera moves with them like a film camera. " + act +
             (" Heavy, fast and full of life," if kind not in TK.MOVES else f" Bodies move {how},") + " clear poses, " + drag + "every movement goes on into the next." + clear + " Only what is in the picture is ever seen, no text, no music, no speech.")
 
 
@@ -1056,8 +1089,8 @@ def again(p, script, idxs, extra, v, wd, ask=None, keep=0.0, only=None):
     if not todo: return []
     try:
         rows = PF.paper_shots(script, v); clock = PF._clock_of(v); old = [painted["shots"][k] for k in todo]; part = [again_part(s) for s in old]
-        prompt = (f"PEOPLE (they stand)\n{json.dumps(flow['people'])}\n{power_seen(flow.get('power_look'))}\nA viewer has seen the finished film and says: {_t(extra, 1200)}\nThe paintings stand as they are. Answer for each scene with its n, goes, close and hits alone: not the old deed reworded but a bigger, simpler one from the painted pose, that mends what was said and tells the words.\nSCENES\n"
-                  + "\n".join(json.dumps({"n": s["n"], "secs": s["secs"], "words": " ".join(w for w, _a in said(s, rows, clock)), **({"long": True} if again_part(s).get("long") else {}), **{k: s["flow"][k] for k in ("place", "view", "first", "goes", "power", "worn") if k in s["flow"]}, "who": [x["name"] for x in s["flow"]["who"]]}) for s in old))
+        prompt = (f"PEOPLE (they stand)\n{json.dumps(flow['people'])}\n{power_seen(flow.get('power_look'))}\nA viewer has seen the finished film and says: {_t(extra, 1200)}\nThe paintings stand as they are. Answer for each scene with its n, goes, close and hits alone: not the old deed reworded but a bigger, simpler one from the painted pose, that mends what was said and tells the words." + (' Each scene\'s "book" says what is true in it (who holds whom, what is torn or lost): the new deed keeps it.' if any(s["flow"].get("book") for s in old) else "") + "\nSCENES\n"
+                  + "\n".join(json.dumps({"n": s["n"], "secs": s["secs"], "words": " ".join(w for w, _a in said(s, rows, clock)), **({"long": True} if again_part(s).get("long") else {}), **{k: s["flow"][k] for k in ("place", "view", "first", "goes", "power", "worn", "book") if k in s["flow"]}, "who": [x["name"] for x in s["flow"]["who"]]}) for s in old))
         brief = re.sub(r"\nPEOPLE\. .*?(?=\nEach scene:)", "", asked(), flags=re.S)      # the people stand: nobody is described anew, and the power's one look stands above
         brief = re.sub(r'\n"(?:place|who|wears|view|first)":[^\n]*', "", brief)      # only what is read back is asked for
         brief = re.sub(r"Answer: \{.*\Z", lambda _m: 'Answer: {"scenes": [{"n": 1, "goes": [{"on": "", "does": "..."}], "close": false, "hits": [{"on": "...", "what": "..."}]}]}, every scene below, in order.', brief, flags=re.S)

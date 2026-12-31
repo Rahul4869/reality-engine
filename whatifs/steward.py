@@ -40,19 +40,51 @@ def usable(mid, today=None):
 _MONEY_WORDS = ("credit balance", "exhausted balance", "insufficient balance", "insufficient credit", "insufficient funds", "top up your balance",
                 "payment required", "out of credit", "balance is too low", "balance too low", "balance or quota")
 _KEY_WORDS = ("invalid api key", "invalid x-api-key", "api key not valid", "authentication_error", "unauthorized", "permission_denied")
-_EFFECT = {"fal": "New pictures and clips cannot be bought until it is topped up.",
-           "claude": "No new story is written until it is topped up; the stories that lie ready are filmed, and what Claude checks goes to Google's models.",
-           "google": "No new Short is made until it is topped up: its pictures and the looks at the finished film are Google's."}
+def _sold():
+    """{seller: what it sells for the films we make now}, read from the live settings and the sellers' price kinds."""
+    from whatifs import eleven as EL, loudcover as LC, looks as LK, paintalive as PA, samplekinds as SK, storyshort as STY
+    seller = lambda kind: str((SK.KINDS.get(kind) or {}).get("provider") or "google")
+    painted = bool(S("PAINTED_ON", bool)); out = {"fal": [], "google": [], "modal": []}
+    def add(who, what):
+        if what not in out.setdefault(who, []): out[who].append(what)
+    if painted:
+        add(seller(str(S("PAINT_SHEET_KIND")).strip()), "painted pages")
+        add("fal" if (LK.VOICE_KINDS.get(LK.voice_pick()[0]) or ("",))[0] == "eleven" else "google", "voice")
+        if PA.great_most(): add(seller(PA.sold(5.0)), "moving scenes")
+        if PA.on(): add("modal", "moving scenes")
+        if LC.on(): add(seller(LC.WIDE_KIND), "covers")
+        add("google", "film checks")      # the judge that looks is Google's alone (models.ask_vision)
+    else:
+        add("fal", "pictures"); add("fal", "clips"); add("fal" if EL.picked() else "google", "voice")
+    if STY.on() and not painted and str(S("FAL_HERO_MODEL") or "").strip(): add("fal", "clips")
+    return out
+
+
+def what_stops(provider, names=False):
+    """What an empty balance of this seller means for his films, in plain words: the ONE place that says it, made from the live settings. names = only what this seller sells us."""
+    fixed = {"claude": "writing and checking", "github": "the online machines"}
+    got = fixed.get(provider) or _listed(_sold().get(provider) or [])
+    if names: return got
+    if provider == "claude":
+        if str(S("STORY_STANDIN") or "").strip() in ("gem_pro", "gem_flash"):
+            from whatifs import governor as G, storyshort as STY
+            if STY.on() and G.production_room_inr() > 150 and STY.ready_n() < STY.STOCK_LEAST:
+                first = " the stories that lie ready are filmed first, and" if S("STORY_3D_ON", bool) else ""
+                return f"Google's model writes the stories of the new films until it is topped up;{first} what Claude checks goes to Google's models, and the pipeline cannot repair itself."
+        if not S("STORY_3D_ON", bool): return "No new story is written until it is topped up, so no new long film is begun; Shorts are cut from the films already made, and what Claude checks goes to Google's models."
+        return "No new story is written until it is topped up; the stories that lie ready are filmed, and what Claude checks goes to Google's models."
+    if provider == "github": return "Nothing runs until it is topped up."
+    return f"No new {got} can be bought until it is topped up, so no new film or Short is made." if got else ""
+
+
+def _listed(words):
+    return "" if not words else words[0] if len(words) == 1 else ", ".join(words[:-1]) + " and " + words[-1]
+
 
 def effect(provider):
     """What an empty balance of this seller means for his films."""
-    if provider == "claude" and str(S("STORY_STANDIN") or "").strip() in ("gem_pro", "gem_flash"):
-        from whatifs import governor as G, storyshort as STY
-        if STY.on() and G.production_room_inr() > 150 and STY.ready_n() < STY.STOCK_LEAST:
-            first = " the stories that lie ready are filmed first, and" if S("STORY_3D_ON", bool) else ""
-            return f"Google's model writes the stories of the new films until it is topped up;{first} what Claude checks goes to Google's models, and the pipeline cannot repair itself."
-    if provider == "claude" and not S("STORY_3D_ON", bool): return "No new story is written until it is topped up, so no new long film is begun; Shorts are cut from the films already made, and what Claude checks goes to Google's models."
-    return _EFFECT.get(provider, "")
+    return what_stops(provider)
+
 
 def account_fault(err):
     """"money" (the provider says the balance or credit ran out, or HTTP 402), "key" (HTTP 401 or 403, or a refused key) or None (anything else:
@@ -160,7 +192,7 @@ def switch(role, to_entry, why, tier="now"):
     try:
         from whatifs import notify as NT
         NT.send("model_switch", f"The {role} picture/video model was switched from {frm} to {to_entry['id']} ({why}). Price per clip: ${to_entry.get('usd', '?')}. "
-                "Quality checks and the budget cap still apply. Reply Discuss if you want a different choice.", [("OK", "OK"), ("Discuss", f"DISCUSS model {role}")],
+                "Quality checks and the budget cap still apply. The new model stays.", [("OK", "OK")],
                 tier=tier, default="the new model stays", expires_h=72, dedupe_key=f"switch|{role}|{to_entry['id']}")
     except Exception: pass
     return to_entry["id"]
@@ -227,8 +259,8 @@ def report_failure(role, mid, err):
         if nxt: return switch(role, nxt, f"{mid}: {str(err)[:100]}")
         try:
             from whatifs import notify as NT
-            NT.send("model_dead", f"The {role} model {mid} stopped working and no approved replacement fits the price rule. Videos continue with what still works; please choose a model (Discuss).",
-                    [("Discuss", f"DISCUSS model {role}")], tier="now", urgent=True, dedupe_key=f"dead|{mid}",
+            NT.send("model_dead", f"The {role} model {mid} stopped working and no approved replacement fits the price rule. Videos continue with what still works.",
+                    [("OK", "OK")], tier="now", urgent=True, dedupe_key=f"dead|{mid}",
                     default="videos continue with what still works" if S("TWO_SCREENS_ON", bool) else None,      # v12 B-OWNER (PART 7): a card says what his silence does, and when
                     expires_h=72 if S("TWO_SCREENS_ON", bool) else None)
         except Exception: pass
@@ -328,10 +360,10 @@ def watch(fetch=None, now=None):
             if not nxt:                                         # AF-L4 (audit e): a model with no next rung is said once, never silently kept
                 said = str(r or "dead")                         # PATCH1 C2 (E3): said once per death or per retirement date (notify dedupes OPEN rows only)
                 if e.get("noreplace") != said:
-                    txt = f"{mid} ({role}) retires on {r or 'fal now (it no longer works)'} and no replacement is listed. Please choose a model (Discuss)."
+                    txt = f"{mid} ({role}) retires on {r or 'fal now (it no longer works)'} and no replacement is listed. The current model stays until it stops."
                     held = {x.get("id"): x.get("text") for x in NT.open_rows()}      # PATCH2 S2: an OPEN older card of this key swallows the send (notify returns its id, writes nothing)
-                    aid = NT.send("model_plan", f"{mid} ({role}) retires on {r or 'fal now (it no longer works)'} and no replacement is listed. Please choose a model (Discuss).",      # = txt, written out (a planted fault of the proof finds this call by these words)
-                                  [("Discuss", f"DISCUSS model {role}")], tier="week", default="the current model stays until it stops", expires_h=24 * 6,
+                    aid = NT.send("model_plan", f"{mid} ({role}) retires on {r or 'fal now (it no longer works)'} and no replacement is listed. The current model stays until it stops.",      # = txt, written out (a planted fault of the proof finds this call by these words)
+                                  [("OK", "OK")], tier="week", default="the current model stays until it stops", expires_h=24 * 6,
                                   dedupe_key=f"noreplace|{mid}")
                     if held.get(aid, txt) == txt: e["noreplace"] = said; changed = True      # said only when the card that stands holds THESE words; else the next watch says them once the old card is closed
                 continue
@@ -339,7 +371,7 @@ def watch(fetch=None, now=None):
             on = now.date() if e.get("status") == "dead" or not r else max(now.date(), dt.date.fromisoformat(r) - dt.timedelta(days=7))
             planned[role] = {"to": nxt["id"], "usd": nxt.get("usd"), "on": on.isoformat(), "why": f"{mid} retires {r or 'now'}"}
             NT.send("model_plan", f"{mid} ({role}) will be retired on fal {('on ' + r) if r else 'now'}. Plan: switch to {nxt['id']} (${nxt.get('usd')}/clip) on {on.isoformat()}.",
-                    [("OK", "OK"), ("Keep until it stops", f"KEEP {role}"), ("Discuss", f"DISCUSS model {role}")], tier="week",
+                    [("OK", "OK"), ("Keep until it stops", f"KEEP {role}")], tier="week",
                     default=f"switch on {on.isoformat()}", expires_h=24 * 6, dedupe_key=f"plan|{role}|{nxt['id']}")
     if changed: _save(h)
     if planned:
@@ -385,7 +417,7 @@ def discover(fetch, now=None):
         word = family_word(mid); key = f"clip_family|{word}"
         if any(r.get("dedupe_key") == key for r in store().rows("Owner_Actions")): continue                 # once per family word, answered or not
         NT.send("clip_family_new", f"A clip model family the build does not know appeared: {mid}; it is not used.",
-                [("Discuss", "DISCUSS clip family"), ("Noted", "NOTED")], tier="week", default="noted", expires_h=24 * 7, dedupe_key=key)
+                [("Noted", "NOTED")], tier="week", default="noted", expires_h=24 * 7, dedupe_key=key)
     from whatifs import clips as CL
     for mid in sorted(best):
         try: row, why = PROVIDERS["fal"]["read"](mid, fetch, now)       # AF-L4 (audit f): a family version is read by the scout's own reader and keeps its table row
@@ -400,11 +432,11 @@ def discover(fetch, now=None):
             NT.send("model_new", f"A newer video model appeared: {mid} (${usd}/5 s clip vs ${cur} now). It will be tested automatically (capped) and only adopted if it looks clearly better.",
                     [("OK", "OK"), ("Skip it", f"SKIPMODEL {mid}")], tier="week", default="tested automatically", expires_h=24 * 6, dedupe_key=f"new|{mid}")
         elif usd and _price_ok("hero", current("hero"), usd):      # 25 Dec 2026: the price was read; the trial of newer clip models is switched off (MODEL_AUTO_UPGRADE_ON)
-            NT.send("model_new", f"A newer video model appeared: {mid} (${usd}/5 s clip vs ${cur} now). Newer clip models are not tested by themselves (that switch is off), so nothing changes. Want it tested? (Discuss)",
-                    [("Discuss", f"DISCUSS model {mid}")], tier="week", default="ignored for now", expires_h=24 * 6, dedupe_key=f"new|{mid}")
+            NT.send("model_new", f"A newer video model appeared: {mid} (${usd}/5 s clip vs ${cur} now). Newer clip models are not tested by themselves (that switch is off), so nothing changes and nothing is bought.",
+                    [("OK", "OK")], tier="week", default="ignored for now", expires_h=24 * 6, dedupe_key=f"new|{mid}")
         else:
-            NT.send("model_new", f"A newer video model appeared: {mid}, but its price or inputs could not be read safely. Want it tested? (Discuss)",
-                    [("Discuss", f"DISCUSS model {mid}")], tier="week", default="ignored for now", expires_h=24 * 6, dedupe_key=f"new|{mid}")
+            NT.send("model_new", f"A newer video model appeared: {mid}, but its price or inputs could not be read safely. It is not used.",
+                    [("OK", "OK")], tier="week", default="ignored for now", expires_h=24 * 6, dedupe_key=f"new|{mid}")
         out.append(mid)
     if S("MODEL_SCOUT_ON", bool):                                   # v12 MS1 (R2): after the family path, in its own try; what discover returns is unchanged
         try: scout_new(fetch, page, now)
@@ -619,7 +651,7 @@ def test_candidates(now=None):
             CL.add_row(c["row"])
         from whatifs import notify as NT
         NT.send("model_upgrade", f"Test result: {c['id']} scored {res['new_score']:.1f}/10 vs {res['cur_score']:.1f} for the current model, at ${c['usd']}/clip. Switching on {on}.",
-                [("Keep current", "KEEP hero"), ("Switch now", "SWITCHNOW hero"), ("Discuss", "DISCUSS model hero")], tier="week", default=f"switch on {on}", expires_h=24 * 4, dedupe_key=f"upg|{c['id']}")
+                [("Keep current", "KEEP hero"), ("Switch now", "SWITCHNOW hero")], tier="week", default=f"switch on {on}", expires_h=24 * 4, dedupe_key=f"upg|{c['id']}")
     return res
 
 def sanitize():

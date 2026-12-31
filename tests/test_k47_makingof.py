@@ -199,7 +199,7 @@ def test_a_hit_leaves_the_sentence_out_and_nothing_else():
     rec = {"lines": [{"say": "Nora opens the window of the mill."}, {"say": "She pays 5 dollars to the baker today."}, {"say": "Tim runs after the red kite."}], "clock": None}
     rec["clock"] = clock_of([l["say"] for l in rec["lines"]])
     assert [s for s, _a, _b in MK.story_lines(rec, ["Nora", "Tim"])] == ["Nora opens the window of the mill.", "Tim runs after the red kite."]
-    assert MK.title_of("The Mill That Turned", []) == "How we made The Mill That Turned" and MK.title_of("The YouTube Mill", []) == "How we made one of our films"
+    assert MK.title_of("The Mill That Turned", []) == 'How we made "The Mill That Turned"' and MK.title_of("The YouTube Mill", []) == "How we made one of our films"
 
 
 def test_the_rough_plan_stands_people_where_the_words_put_them():

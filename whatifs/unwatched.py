@@ -210,7 +210,7 @@ def claude_card(now=None):
     need = month_need_usd(); day = f"{end.day} {end:%B}"; n = long_planned(); parts = (f"{n} long films' writing, {month_films()} Shorts" if n else f"{month_films()} films")
     return NT.send("recharge", f"Recharge Claude: USD {need} (about Rs {need * (S('USD_INR', float) or 117.0):,.0f}) for a month. The free credit {'ends on' if left >= 0 else 'ended on'} {day}; then Claude, who writes your stories and repairs the pipeline, works only on "
                    f"credit you bought, and of that USD {max(0.0, bought_usd()):.0f} is left. {f'The next free credit starts on {later.day} {later:%B}. ' if later else ''}The sum is {parts} and one repair, a part of the month's money and not on top. Page: {D.recharge_urls()['claude']} . Then on your dashboard, tab Money, tap I have recharged and "
-                   "type only what you bought.", [("Seen", "SEEN")], tier="now", default="Google's model writes the stories until Claude can; nothing is repaired by itself" if S("STORY_STANDIN") else "the films whose story is written go on; then no film is started until Claude can write", expires_h=24 * 30, dedupe_key=f"recharge|{CLAUDE_KEY}|{end}")
+                   "type the paid balance the page shows, without the free credit.", [("Seen", "SEEN")], tier="now", default="Google's model writes the stories until Claude can; nothing is repaired by itself" if S("STORY_STANDIN") else "the films whose story is written go on; then no film is started until Claude can write", expires_h=24 * 30, dedupe_key=f"recharge|{CLAUDE_KEY}|{end}")
 
 def claude_empty(now=None):
     """Claude's free line is over and no credit is bought: nothing that asks Claude can start."""

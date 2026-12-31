@@ -282,7 +282,7 @@ def ideas(p, script, wd=None):
     from whatifs import firsttry as FT
     if said := FT.taught("cover"): prompt = f"{prompt}\n{said}"
     if who := TK.one(script.get("paper")): prompt = f"{who}\nHis thumb stops only for what he came for.\n" + prompt.replace("a stranger flicks past", "he flicks past", 1).replace("what the stranger feels", "what he feels", 1)      # the cover is for the film's own viewer
-    system = DIR.head(IDEAS_SYSTEM); was, M.ROOM_GATE = M.ROOM_GATE, _room_holds(p, system, prompt)
+    system = DIR.for_kind(DIR.head(IDEAS_SYSTEM), TK.of(script.get("paper"))); was, M.ROOM_GATE = M.ROOM_GATE, _room_holds(p, system, prompt)
     try:
         with M.full_effort(): raw = M.ask("story_writer", system, prompt, want_json=True, max_tokens=4000, temperature=1.0, episode=(p or {}).get("id"), fake_key="loud_cover")
     except Exception as e:

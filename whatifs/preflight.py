@@ -106,7 +106,7 @@ def run(need_voice=True):
         try:                                           # v8.10: the Gemini TTS model (a warning only: Kokoro is the automatic fallback)
             from whatifs.core import S
             if str(S("TTS_ENGINE") or "").strip().lower() == "gemini":
-                from whatifs.tts_gemini import tts_model; m = tts_model(); add("gemini tts", bool(m), m or "no TTS model found - Kokoro will voice the episodes", critical=False)
+                from whatifs.tts_gemini import tts_model; m = tts_model(); add("gemini tts", bool(m), m or "no Google voice model was found", critical=False)
         except Exception as e: add("gemini tts", False, scrub(e)[:120], critical=False)
         try:                                           # tools V1: which voice speaks (ElevenLabs on fal, or Google's) and the month's ElevenLabs money as Cost_Log counts it; a warning, never a block
             from whatifs import eleven as EL; eok, ewhy = EL.doctor(); add("voice pick", eok, ewhy, critical=False)

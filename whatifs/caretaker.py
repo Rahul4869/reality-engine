@@ -1,6 +1,6 @@
 """Keeps the channel safe and the owner informed without noise (policy rescue and related watch duties). See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
-import base64, csv, datetime as dt, hashlib, html, io, json, os, re, statistics, zipfile
+import base64, csv, datetime as dt, hashlib, html, io, json, os, re, zipfile
 from whatifs import meta_keys as MK
 from whatifs.core import S, env, log, store, iso, now_utc, parse_iso, TABS, FAKE, scrub, set_setting
 
@@ -36,7 +36,7 @@ def policy_rescue(items):
                        "to stay paused. No jargon.", json.dumps(items)[:4000], want_json=False, max_tokens=500, fake_key="policy_rescue") or "").strip()[:900]
     except Exception as e: log(f"policy impact note skipped: {scrub(e)[:100]}", "WARN")
     return NT.send("policy", "Platform policy change found (publishing paused 7 days): " + "; ".join(html.escape(str(i.get("change"))[:160], quote=False) for i in items) + (f"<br><b>What it means:</b> {html.escape(note, quote=False)}" if note else ""),      # AF-L7c (M9): the model's words are text, never markup
-                   [("Discuss", "DISCUSS policy"), ("Build fix", "BUILDFIX policy"), ("Resume now", "RESUME")], tier="now", urgent=True,
+                   [("Build fix", "BUILDFIX policy"), ("Resume now", "RESUME")], tier="now", urgent=True,
                    default="stays paused until the date in Settings", expires_h=24 * 7, dedupe_key="policy|" + now_utc().strftime("%Y-%m-%d"))
 
 def _policy_answer(row, choice):
@@ -950,25 +950,20 @@ def advisor(now=None):
     except Exception: spent = 0.0
     from whatifs.org import finance as FIN
     cover = FIN.cover() if FIN.on() else G.credit_cover_inr()                                # v12 V4: the Claude credit lane's cover with the CEO on, the older view without
-    eps = [e for e in store().rows("Episodes") if str(e.get("slot_et", "")).startswith(now.strftime("%Y-%m")) and e.get("yt_id")]
-    per_video = spent / len(eps) if eps else 0.0
+    from whatifs import shown as SHOWN
+    films = [t for _r, t in SHOWN.long_films(now) if t.strftime("%Y-%m") == now.strftime("%Y-%m")]      # the long films that went public this month
+    per_film = spent / len(films) if films else 0.0
     tips = []
-    sp = [r for r in store().rows("Specials") if r.get("views_7d") not in (None, "")]
-    if len(sp) >= 2:
-        last2 = [float(r["views_7d"]) for r in sp[-2:]]; med = statistics.median([float(r["views_7d"]) for r in sp]) if len(sp) >= 3 else None
-        if med and all(v < 0.5 * med for v in last2): tips.append("The last two specials did less than half their usual views: try a different format or occasion next.")
-    sl = store().rows("Slop_Scores")[-3:]
-    if sl and statistics.mean(float(r.get("slop") or 0) for r in sl) > S("SLOP_WARN", float): tips.append("The AI-slop risk stayed high for 3 videos: switch on one Visual Lab idea this week.")
     rules = 0
     try:
         from whatifs import microscope as MS; rules = len(MS.active_rules())
     except Exception: pass
-    if rules: tips.append(f"{rules} retention rule(s) from your own data are guiding the writers now (see the Lab tab).")
+    if rules: tips.append(f"{rules} rule(s) learned from your own viewers are guiding the writers now.")
     from whatifs import allin as AI                                                          # MONEY SCREEN (his item 1014): the figure is the MONTH's (it said "This week"), and the whole Rs 20,000 after it
     text = (f"This month so far: spend Rs {spent:,.0f} of Rs {G.cap_inr():,.0f} for AI and services ({G.budget_mode()} mode)"
             + (f", about Rs {cover:.0f} covered by free credits" if cover > 0 else "")
-            + (f"; about Rs {per_video:.0f} per long video" if per_video else "") + f". {AI.month_tile()} " + " ".join(tips[:2]))
-    return NT.send("advisor", text, [("Discuss", "DISCUSS advisor"), ("OK", "OK")], tier="week", default="noted", expires_h=24 * 6, dedupe_key=f"advisor|{now:%G-W%V}")
+            + (f"; about Rs {per_film:.0f} per long film" if per_film else "") + f". {AI.month_tile()} " + " ".join(tips[:2]))
+    return NT.send("advisor", text, [("OK", "OK")], tier="week", default="noted", expires_h=24 * 6, dedupe_key=f"advisor|{now:%G-W%V}")
 
 # ------------------------------------------------------------------ Health (dashboard)
 RUN_GAP_MIN = 20      # FACE2 F10: Run_Log has no run id - a job's lines more than this many minutes apart belong to different runs

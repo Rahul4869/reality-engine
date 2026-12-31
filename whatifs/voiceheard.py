@@ -147,7 +147,7 @@ def _apply(gain_db, sr, points):
     gain_db[i0:i1] = np.minimum(gain_db[i0:i1], np.interp(t, ts, [p[1] for p in points]))
 
 
-def gain_for(voice, other, sr, spans, extra_db=0.0, hits=None, keep=None, local=False):
+def gain_for(voice, other, sr, spans, extra_db=0.0, hits=None, keep=None, local=False, alone=()):
     """The gain (one per sample of `other`) that puts everything else at least VOICE_OVER_DB under the voice while anybody speaks:
     reached ATTACK_S before the word, held through the whole line (no pumping between its words), let go RELEASE_S after it, back at
     its level in a pause; a loud hit on a word (or one within HIT_S of it) is lowered where it stands. keep = the seconds of the scene
@@ -198,6 +198,11 @@ def gain_for(voice, other, sr, spans, extra_db=0.0, hits=None, keep=None, local=
         open_[said] = 0.0; k = max(1, int(0.02 * sr))
         soft = np.minimum(np.convolve(open_, np.ones(k) / k, mode="same"), 1.0); soft[open_ > 0] = 1.0; soft[said] = 0.0      # 10 ms in and out, never into a word
         gain_db = gain_db * (1.0 - soft)
+    for a, b in alone:      # K43d: in the silence a great blow is heard in nobody speaks: nothing is held down there, up to the reach for the next word
+        i, j = max(0, int(a * sr)), min(n, int((b - ATTACK_S) * sr))
+        quiet = np.ones(max(0, j - i), bool)
+        for s in sp: quiet[max(0, int(s["a"] * sr) - i):max(0, int(s["b"] * sr) - i)] = False
+        gain_db[i:j][quiet] = 0.0
     return 10 ** (gain_db / 20.0), before
 
 
@@ -259,7 +264,7 @@ def _voice_gain(media, voice, spans, sr):
     return num / den if den > 1e-12 else 0.0
 
 
-def duck_file(path, voice, spans, extra_db=0.0, hits=None, local=False):
+def duck_file(path, voice, spans, extra_db=0.0, hits=None, local=False, alone=()):
     """A finished mix file (wav) with everything but the voice ducked under the voice in place; the file is untouched when it already stands under. Returns the measure after, or None when the voice cannot be found in it."""
     import soundfile as sf
     info = sf.info(path); x, sr = sf.read(path, dtype="float64", always_2d=True)
@@ -267,7 +272,7 @@ def duck_file(path, voice, spans, extra_db=0.0, hits=None, local=False):
     sp = spans_of(spans); a = _voice_gain(_mono(x), v, sp, sr)
     if a <= 0: return None
     other = x - (a * v)[:, None]
-    g, _before = gain_for(a * v, _mono(other), sr, sp, extra_db, hits, local=local)
+    g, _before = gain_for(a * v, _mono(other), sr, sp, extra_db, hits, local=local, alone=alone)
     if len(g) and float(g.min()) > 0.994: return measure(a * v, _mono(other), sr, sp)
     sf.write(path, ((a * v)[:, None] + other * g[:, None]).astype(np.float32), sr, subtype=info.subtype)
     return measure(a * v, _mono(other * g[:, None]), sr, sp)

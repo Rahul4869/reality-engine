@@ -629,6 +629,7 @@ def send(row, now=None):
         try: NT.send("slot_skipped", f"The long film '{SPL.OLD_NAME.sub('...', row['title'])}' is finished and stays private: its words still name the old show. Nothing for you to do.", episode=row["id"], dedupe_key=f"set_old|{row['id']}")
         except Exception as x: log(f"the line about the held long film was not sent: {scrub(x)[:120]}", "WARN")
         log(f"set film {row['id']}: not sent: its texts say {', '.join(bad)}", "WARN", row["id"]); return {"status": "FILE_HELD (old show)"}
+    from whatifs import ladder as LAD; desc = LAD.with_wish_ask(row["id"], desc)      # K46c: under every long film
     CF._try(row["id"], {"first": iso(now), "after": iso(now + dt.timedelta(hours=CF.RESEND_H)), "title": row["title"], "sec": row.get("sec"), "sha": _sha}, now)      # what is sent, written before it leaves: the look for it needs these
     if not store().update_where("Specials", {"id": row["id"], "status": row["status"]}, {"status": SENDING}):
         return {"status": "the film's row changed before sending"}

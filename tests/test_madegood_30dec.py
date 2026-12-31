@@ -343,11 +343,11 @@ def test_c_the_maker_still_holds_a_line_that_is_not_heard(tmp_path, monkeypatch,
     with pytest.raises(CF.Held, match="its check said no"): make()
 
 
-def test_c_a_look_that_cannot_be_read_is_asked_once_more_then_the_makers_word_stands(tmp_path, monkeypatch, setting):
+def test_c_a_look_that_cannot_be_read_is_asked_again_and_is_never_the_makers_word(tmp_path, monkeypatch, setting):
     unread = ("void", {"why": "the look at its stills could not be read", "faults": [], "mend": []})
     make = checked(tmp_path, monkeypatch, setting, [unread, unread])
     with pytest.raises(CF.Waits): make()
-    with pytest.raises(Kill): make()
+    with pytest.raises(CF.Waits): make()      # K53b, the owner's law: no film goes public that nobody watched
 
 
 # ------------------------------------------------------------------ C: the writing

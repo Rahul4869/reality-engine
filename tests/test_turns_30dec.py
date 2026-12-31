@@ -14,7 +14,7 @@ def test_feelings_turn_inside_the_take_and_its_head_carries_the_first(setting):
     setting("VOICE_BREATH_ON", "TRUE")
     L = [_line("The boy falls from the roof of the tallest house in the whole old city.", "urgent"), _line("And the air under him turns as hard as a table made of stone.", "stunned"), _line("He sits up and asks for his hat.", "amused")]
     us = [u for u, _s in SV._units(_story(L))]
-    assert us[0].mark == f"[{BR.MARK}, urgent]" and us[1].mark == "[stunned]" and us[2].mark == "[amused]" and len({u.take for u in us}) == 1      # one take, three feelings
+    assert us[0].mark == f"[{BR.MARK}, urgent]" and us[1].mark == "[stunned]" and us[2].mark == "" and len({u.take for u in us}) == 1      # one take; never a turn on two neighbouring sentences (31 Dec 2026)
     us = [u for u, _s in SV._units(_story(L, power=True))]; assert us[0].mark == f"[{BR.SWAGGER}, urgent]" and us[1].mark == "[stunned]"
 
 

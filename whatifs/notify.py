@@ -97,7 +97,7 @@ NAMES = {      # v12 B-OWNER: the plain name of every kind that can ask him or a
     "cold_start": "Shorts not shown yet",      # UPDATE 1 U5
     "kids_flag": "Marked made for kids", "policy": "Policy watch", "risk_lock": "Uploads locked", "risk_gone": "A video is gone",
     "uploads_private": "Uploads kept private", "money_stop": "Monthly budget reached", "pipeline_stop": "A part stands still", "org_watchdog": "The watchdog stopped", "input_unread": "A message was not read",
-    "contract_hold": "Video held: a check", "floor_hold": "Video held: first view", "look_hold": "Video held: its look", "special_review": "Waits for your review", "hd_blocked": "Video kept private", "door_private": "Video still on its clock", "judge_void": "Nothing made until the judge is ready", "scene_wait": "Shorts wait for a scene",
+    "contract_hold": "Video held: a check", "floor_hold": "Video held: first view", "look_hold": "Video held: its look", "special_review": "Waits for your review", "hd_blocked": "Video kept private", "door_private": "Video still on its clock", "judge_void": "Judge not ready yet", "scene_wait": "Shorts wait for a scene",
     "org_lever": "A setting needs your OK", "api_audit": "YouTube audit form", "api_audit_wait": "Google's audit answer", "repair_waiting": "A repair needs you", "ypp_tier": "Apply for monetisation",
     "bakeoff": "Pick the better model", "breakout": "A video is taking off", "expiry": "Something expires soon", "meta_key_renewal": "Replace a Meta key", "build_ready": "A change is ready",
     "ladder": "The next long video", "occasion": "An occasion special", "replan": "The week's plan", "linkpack": "Link Shorts to videos", "hit_lead": "A hit: link a 2nd film", "studio_week": "Look into Studio", "copyright_claim": "A copyright claim?",
@@ -245,8 +245,8 @@ NOBODY = {      # CARDS 3: jobs nobody does by itself today - said here and in t
 }
 REASONS.update({k: OWN for k in [*OWN_BY, *NOBODY]})
 ROW_REASONS = {      # CARDS 2: a kind sent for two matters - (what is looked for in the row's text, key and taps; the reason then; words that must stand in the sender's code)
-    "model_dead": ((r"please choose a model", STOPPED, "please choose a model (Discuss)"), (r"No Short or video is made until", STOPPED, "")),      # nobody picks one: the card stays. The second words: the proof of a new judge, joined later
-    "model_plan": ((r"please choose a model", STOPPED, "Please choose a model (Discuss)"), (r"no new Short can be made until", STOPPED, "")),
+    "model_dead": ((r"please choose a model|no approved replacement fits", STOPPED, "no approved replacement fits the price rule"), (r"No Short or video is made until", STOPPED, "")),      # nobody picks one: the card stays. The second words: the proof of a new judge, joined later
+    "model_plan": ((r"please choose a model|no replacement is listed", STOPPED, "and no replacement is listed"), (r"no new Short can be made until", STOPPED, "")),
     "model_new": ((r"without your tap", ONLY_HE, "'Use the new one' switches it on probation"),),                    # a newer voice or picture model: only his tap switches it
     "api_drift": ((r"\|(label|paid)\||^(label|paid)\|", ONLY_HE, "In YouTube Studio open"), (r"drift\|move\|", ONLY_HE, "Build the move")),
     "build_ready": ((r"^(?!.*It merges by itself 24 h)", ONLY_HE, "It merges by itself 24 h after every check is green"),),      # his only where the change may not go in by itself

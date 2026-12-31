@@ -1155,15 +1155,14 @@ function controlsCard() {
       ${"visual_lab" in st ? tg("visual_lab", "Visual lab", "Once a week the numbers of each picture treatment are compared; an idea comes as a card, never built by itself.") : ""}
       ${"facts_watch" in st ? tg("facts_watch", "Platform watch", "YouTube's and the providers' pages are read each week for changes.") : ""}
       ${"affiliate_block" in st || "affiliate_block" in sw ? tg("affiliate_block", "Affiliate links", "Disclosed links in descriptions and the pinned comment.") : ""}
-      ${"upload_lock" in st || "upload_lock" in sw ? tg("upload_lock", "Upload lock", "On while YouTube keeps uploads private: new videos wait. Switch it off once Google has approved the audit.") : ""}
+      ${"upload_lock" in st || "upload_lock" in sw ? tg("upload_lock", "Upload lock", "On while uploads are closed: new videos wait. After a video vanished or was rejected it switches off by itself. If YouTube kept an upload private, switch it off here once a video can be public.") : ""}
       ${"skip_below_bar" in st || "skip_below_bar" in sw ? tg("skip_below_bar", "Skip a slot below the bar", "Off: the best version is always made. On: a slot whose best idea is below the quality bar is skipped.") : ""}
       ${"character_theater" in st || "character_theater" in sw ? tg("character_theater", "Characters on screen", "Your approved character portraits appear in the videos.") : ""}
       ${"clip_sound" in st || "clip_sound" in sw ? tg("clip_sound", "Real sound under every clip", "A sound model watches each moving clip and makes the sound of what it shows, under the voice. Off: the sound made by code.") : ""}
       ${S.program && "shorts_series" in S.program ? tp("shorts_series", "Shorts Series - kept for the day you are in the Partner Program; nothing changes today") + tp("hype_ask", "Ask for Hype - kept for the day you are in the Partner Program; nothing changes today") : ""}
       ${known(st.shorts_per_week) ? `<div class="switch-row"><p>Shorts a week<small>A tap sets how many a week at once, from the next Short on${known(((S.videos || {}).cost || {}).short_inr) ? `; each Short costs about ${inr(S.videos.cost.short_inr)}` : ""}.</small></p>
         <div class="stepper"><button data-step="-1" aria-label="Fewer Shorts">−</button><output id="spd">${st.shorts_per_week}</output><button data-step="1" aria-label="More Shorts">+</button></div></div>` : ""}
-      <div class="actions"><button class="btn ghost wide" data-undo="1">Undo the last change</button>
-        <a class="btn wide" href="${S.whatsapp ? "https://wa.me/" + esc(S.whatsapp) : "#"}" ${S.whatsapp ? 'target="_blank" rel="noopener"' : 'aria-disabled="true"'} data-wa="1">Talk it through on WhatsApp</a></div>
+      <div class="actions"><a class="btn wide" href="${S.whatsapp ? "https://wa.me/" + esc(S.whatsapp) : "#"}" ${S.whatsapp ? 'target="_blank" rel="noopener"' : 'aria-disabled="true"'} data-wa="1">Talk it through on WhatsApp</a></div>
     </div>`;
 }
 function openRow(r) {         // an open row of his inputs with its taps ("Build it", "Take it back"), as on WhatsApp
@@ -1352,7 +1351,7 @@ async function tapVerb(caseId, verb, label) {
     return;
   }
   if (/reject|redo|take it down/i.test(label)) { const okc = await confirmSheet(label + "?", String(c.title || "") + ". You can change your mind later.", label); if (!okc) return; }
-  const done = { "Merge now": "Merged. The next run uses it; Undo is under Controls.", "Reject": "Rejected. Nothing changed.", "Lock these": "Locked. The portraits appear from the next video.",
+  const done = { "Merge now": "Merged. The next run uses it.", "Reject": "Rejected. Nothing changed.", "Lock these": "Locked. The portraits appear from the next video.",
                  "Redo": "New portraits are being drawn.", "Build it": "Build started. You get the result to merge.", "Park": "Parked for the weekly review.", "Mark as done": "Marked as linked." }[label] || "Sent.";
   return rule(c.id, label, verb, done);
 }
@@ -1444,11 +1443,6 @@ document.addEventListener("click", async ev => {
     const cur = (S.settings || {}).shorts_per_week, nv = Math.max(1, Math.min(5, cur + Number(t.dataset.step)));
     if (nv === cur) return;
     if (await send(`SET|shorts_per_week|${nv}`, nv + " Shorts a week")) { S.settings.shorts_per_week = nv; render(); }
-    return;
-  }
-  if (t.dataset.undo) {
-    const okc = await confirmSheet("Undo the last change?", "The last setting or merged change is reverted, with checks, then merged.", "Undo");
-    if (okc) await send("UNDO", "Undo queued");
     return;
   }
   if (t.dataset.wa && !S.whatsapp) { ev.preventDefault(); toast("WhatsApp is not connected yet."); }

@@ -1870,7 +1870,7 @@ def test_a_policy_pause_the_weekly_check_could_not_report_is_told_by_a_paused_ti
     crit["change"] = "Mass-produced AI videos are no longer monetised"                                  # the ordinary road: today's card, told once
     monkeypatch.setattr(CT, "policy_rescue", real_rescue); MG.trend_scout()
     card = [r for r in pol() if r["status"] == "OPEN"]
-    assert len(card) == 1 and [v for _l, v in json.loads(card[0]["buttons"])] == ["DISCUSS policy", "BUILDFIX policy", "RESUME"], card
+    assert len(card) == 1 and [v for _l, v in json.loads(card[0]["buttons"])] == ["BUILDFIX policy", "RESUME"], card
     assert len(cell()) == 3 and untold() == [] and len(_alarms_told()) == 3, (cell(), _alarms_told())
     MG.tick(); assert len(pol()) == 3 and len(_alarms_told()) == 3                                       # a paused tick on the ordinary road: nothing
     n = len(cell()); crit["change"] = "Reused AI clips are no longer monetised"; MG.trend_scout()       # 22 Dec 2026: a scout that meets a pause asks nothing paid and is owed (the first tick after it starts it)

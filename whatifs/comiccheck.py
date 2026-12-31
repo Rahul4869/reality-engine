@@ -491,6 +491,22 @@ def _see(page_path, prompt, episode=None):
     a = M.ask_vision(TK.eyes(LOOK_SYSTEM, prompt), prompt, [("image/jpeg", img)], episode, think=FJ.THINK_TOK, **kw)
     return dict(STANDIN) if M.FAKE else a
 
+OTHER_ROLE = "look_claude"      # the look bar's judge: a model of another maker than the looks', which sees pictures (no film with its sound)
+
+def _see_other(page_path, prompt, episode=None):
+    """K53b: the page of stills asked of the second judge's model of another maker (models.chain_for), in place of the usual road, at that judge's own price (cell LOOK_EST_INR) and inside the film's money.
+    No such model, no room or a call that booked nothing = the usual road; one that was paid and brought nothing is not bought again of the other."""
+    from whatifs import core, models as M, tellkind as TK
+    had = core.month_spend()
+    try:
+        if any(maker != "g" for maker, _model in M.chain_for(OTHER_ROLE, episode)) and (SURE_ROOM is None or SURE_ROOM(S("LOOK_EST_INR", float))):
+            a = M.ask_watch(OTHER_ROLE, TK.eyes(LOOK_SYSTEM, prompt), prompt, [{"label": "A", "clip": "", "frames": [str(page_path)]}], max_tokens=900, think=4000, waits=(), episode=episode, caption="THE PAGE:")
+            return dict(STANDIN) if M.FAKE else a
+    except Exception as e:
+        log(f"comic check: {episode}: the other maker's look was not made ({scrub(str(e))[:100]})", "WARN", episode)
+        if core.month_spend() != had: return None
+    return _see(page_path, prompt, episode)
+
 def _watch(small, prompt, seconds, episode=None, room=None):
     """The default road of the whole film: models.ask_video, sent inline. room = the room (max output tokens) the call may be asked with."""
     from whatifs import models as M, tellkind as TK
@@ -501,6 +517,7 @@ def _watch(small, prompt, seconds, episode=None, room=None):
     with cost_as("watch"):
         return M.ask_video(TK.eyes(LOOK_SYSTEM, prompt), prompt, str(small), seconds=int(seconds), episode=episode, role=WATCH_ROLE, fake=dict(STANDIN), max_tokens=WATCH_TOK if room is None else int(room) - think, think=think)
 
+OTHER = False      # set by the film's maker for one of its looks: the page is asked of another maker's model (_see_other)
 ROOM = None      # set by the film's maker round its own check: ROOM(rupees) = may a backup road of the stills be bought
 WATCH_CAP = None      # set by the film's maker: the most out room (answer and thinking) the watch may be asked with
 
@@ -659,7 +676,7 @@ def looks(p, rec, fid, seconds, see=None, watch=None, only=""):
     with tempfile.TemporaryDirectory(prefix="comic_look_") as d:
         if only != "watch":
             room(stills_inr(first=only == "stills"), "the look at its stills")
-            a = (see or _see)(page(p, seconds, os.path.join(d, "page.jpg")), _still_prompt(rec, seconds), fid)
+            a = (see or (_see_other if OTHER else _see))(page(p, seconds, os.path.join(d, "page.jpg")), _still_prompt(rec, seconds), fid)
             broken = read_look(a, "still", STILLS)
             if broken is None: raise Void("the look at its stills could not be read")
             for k, what in broken: t = still_s(int(k), seconds); out.append((_at(t, f"still {int(k)}: {what} (a look)"), _mend(rec, rows, _row_at(rows, clock, t))))
@@ -826,6 +843,23 @@ def sure(path, found, fid, seconds, again=None):
         except Exception as e: log(f"comic check: {fid}: its lesson was not written ({scrub(str(e))[:80]})", "WARN", fid)
     return kept + (lesser if held else []) + rest
 
+def confirmed(path, moments, fid, again=None):
+    """The moments of a stranger's answer as they may count (31 Dec 2026: one wrong look never throws a good film away). A grave one that he alone saw is looked at once more, that second only, by the second
+    look above: seen again = it stays, marked "sure"; not seen, or no answer that can be read twice = it is taken out and goes into the lesson book; where nobody could look again it stays (orders 766 and 768,
+    as in sure). Every other moment stays as it was."""
+    got = []
+    with tempfile.TemporaryDirectory(prefix="comic_sure_") as d:
+        for k, x in enumerate(moments or []):
+            if x.get("wrong") not in GRAVE_WRONG or x.get("sure"): got.append(x); continue
+            t = float(x.get("second") or 0); what = x["wrong"] + (f" (it should show: {x['instead']})" if x.get("instead") else "")
+            there = _second_look(path, t, False, what, fid, d, f"g{k}", again)
+            if there is None: there = _second_look(path, t, True, what, fid, d, f"g{k}", again)      # the other reader, once
+            if there is True or there is None: got.append(dict(x, sure=True)); continue
+            log(f"comic check: {fid}: what a stranger saw at second {t:.0f} was not seen a second time: {scrub(what)[:80]}", "INFO", fid, public=f"comic check: {fid}: a fault does not hold the film")
+            try: store().append("Lessons", [{"ts": iso(), "lesson": f"seen by one look alone and not held: at {t:.0f} s: {scrub(what)[:160]}", "evidence": str(fid or "")[:80], "applies_to": "drawer"}])
+            except Exception as e: log(f"comic check: {fid}: its lesson was not written ({scrub(str(e))[:80]})", "WARN", fid)
+    return got
+
 def _checked(path, found, fid, seconds, again, second):
     """The faults of one round of looks that may hold the film, and those that only advise: each look's answer is counted (badrule), a look that says broken too often advises, the rest is seen twice."""
     from whatifs import badrule as BR
@@ -903,8 +937,8 @@ def verdict(row, path=None, see=None, watch=None, again=None):
         log(f"comic check: {fid} advice: {'; '.join(ev['faults'])[:300]}", "INFO", fid, public=f"comic check: {fid}: {len(ev['faults'])} note(s) on its counts (named in the run log)")
         ev.update(advice=ev["faults"], faults=[], mend=[]); found = []
     def say(status, what):
-        seen = ((ev.get("stranger") or {}).get("moments") or []) if status == "pass" and not given(row) else []      # K46: at the door what its stranger saw counts too, not the judge alone
-        if bad := next((m for m in seen if m.get("wrong") in GRAVE_WRONG), None): status, what = "fail", f"a stranger saw a grave fault at {float(bad.get('second') or 0):g} s: {bad['wrong']} ({SAYS})"
+        seen = ((ev.get("stranger") or {}).get("moments") or []) if status == "pass" and not given(row) else []      # K46: at the door what its stranger saw counts too, not the judge alone; a grave one only when a second look sees it too
+        if bad := next((m for m in confirmed(p, seen, fid, again) if m.get("wrong") in GRAVE_WRONG), None): status, what = "fail", f"a stranger saw a grave fault at {float(bad.get('second') or 0):g} s: {bad['wrong']} ({SAYS})"
         try: return _ruled(fid, row, status, dict(ev, why=what), found, nc)
         except Exception as e: return void(f"its row could not be written: {type(e).__name__}: {e}", digest=digest, measures=m)      # a round that is not on record would be asked again and again
     if found: log(f"comic check: {fid} fails: {'; '.join(ev['faults'])[:300]}", "WARN", fid, public=f"comic check: {fid} fails: {len(ev['faults'])} fault(s) (named in the run log)"); return say("fail", ("; ".join(ev["faults"]))[:300] + f" ({SAYS})")

@@ -1305,7 +1305,7 @@ COVER_OPEN = frozenset(w.lower() for w in DANGLE) | frozenset("can could will wo
 def cover_words(title):
     """Two or three words of the film's title, without its "What if you could"; where its first three end in mid-phrase, its last two words."""
     from whatifs import growth as GR
-    core = re.sub(r"(?i)^\s*(what\s+(if|happens\s+if|would\s+happen\s+if)\s+((you|your)\s+)?((could|can|were|was|woke\s+up\s+and)\s+)?|(wait|well|so|because|it\s+is|he|she|they)\b[,\s]+)+", "", str(title or "")).strip(" ?!.") or str(title or "")
+    core = re.sub(r"(?i)^\s*(what\s+(if|happens\s+(if|when)|would\s+happen\s+if)\s+((you|your)\s+)?((could|can|were|was|woke\s+up\s+and)\s+)?)+", "", str(title or "")).strip(" ?!.") or str(title or "")
     w = GR.thumb_words(core, 3).split()
     if len(w) < len(core.split()) and w and (w[-1].lower().strip(",") in COVER_OPEN or w[-1].lower().endswith(("'s", "\u2019s"))): w = []
     return " ".join(w if len(w) >= 2 else str(title or "").strip(" ?!.").split()[-2:]).upper()
