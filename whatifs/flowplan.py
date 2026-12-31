@@ -158,7 +158,7 @@ def _long(clothes):
 
 
 CREATURE = re.compile(r"\b(creature|animal|monster|dragon|dog|cat|horse|bird|fish|whale|bear|wolf|lion|robot|ghost)\b", re.I)
-HAIR = re.compile(r"\b(hair\w*|beard\w*|braids?|curls?|ponytail|moustache|mane|fringe)\b", re.I)
+HAIR = re.compile(r"\b(hair\w*|beard\w*|braids?|curls?|ponytail|pigtails?|moustache|mane|fringe)\b", re.I)
 
 
 def plainly(called): return re.sub(r"\bround-headed ", "", called)
@@ -449,6 +449,50 @@ FIXED = (" One fixed shot from one place: what fills the picture at the start st
          "Only the round-headed characters drawn here are ever in the picture, each with the same smooth round head, the same ink lines, colours and light as drawn, and every coat, sweater and shirt stays on and closed as drawn. No cut, no text.")      # word for word what kept heads, people and clothes in the ten clips of 30 Dec 2026
 
 
+BEAST = re.compile(r"\b(?:bull|ox|bear|lion|wolf|hawk|eagle|bird|pig|rat|fox|horse|goose|swan|dog|cat|fish|frog|snake)-\w+ ", re.I)      # "bull-necked" grew horns (31 Dec 2026)
+TRADE = re.compile(r"\b(?:sailor|seaman|officer|captain|steward|soldier|guard|policeman|fireman|doctor|nurse|waiter|knight|judge|priest|pilot|butcher|baker|cook|worker)$", re.I)      # a trade brings its uniform along: a sailor in an oilskin got a collar and a cap
+KEEPS = (" The camera is locked and the framing never changes: a close-up stays a close-up, and everybody is seen exactly as far as in the first picture, to the last frame. Everybody keeps the very same face, hair and closed clothes. "
+         "Bodies, faces and cloth move fast, with weight and force. Nobody else comes in. No cut, no text.")      # 31 Dec 2026: of 116 scenes ordered with whole outfits, "smooth round head" and the power's whole story 94 broke (bald heads, open coats, boots under a close-up, a second man to do the deed); these words keep them
+
+
+HAT = re.compile(r"\b(?:hat|cap|helmet|crown|turban|bonnet|hood\w*)\b", re.I)
+
+
+def haired(who): return any(HAT.search(str(x.get("clothes"))) or HAIR.search(re.sub(r"\b(?:no|without|hair only)\b[^,;.]*", "", str(x.get("look")))) for x in who)
+
+
+OUTER = [re.compile(r"\b(?:" + w + r")\b", re.I) for w in ("\\w*coat|jacket|oilskin|uniform|cloak|cape|gown|dress|robe|armou?r|suit|kimono|sari", "sweater|hoodie|jersey|jumper|cardigan|pullover", "\\w*-?shirt|blouse|tunic")]
+
+
+def shown(x, all_=True):
+    """How the month's machine is told of somebody: body, hair, hat and the one thing worn on top. A word for what the picture does not show (a shirt under a coat, boots under a close-up) brings it in."""
+    called = plainly(x["called"])
+    if x.get("creature"): return called
+    head = TRADE.sub("woman" if re.search(r"\b(?:she|her|woman)\b", f"{called} {x.get('look')}", re.I) else "man", BEAST.sub("", re.split(r",|\s(?:in|with|wearing)\s", called, maxsplit=1)[0]).strip())
+    if not all_: return head
+    has = [b.strip() for b in str(x.get("look")).split(",") if HAIR.search(b) or re.search(r"\b(?:bald|shaved)\b", b, re.I)]; c = str(x.get("clothes")); wears = [re.sub(r"^(?:an?|the) ", "", b.strip(" .")) for b in re.split(r"[,;]", c)]
+    on = [] if re.search(r"\b(?:until|over (?:the|it|his|her)|later|then|underneath|under)\b", c, re.I) else [b for b in wears if HAT.search(b)][:1]
+    top = next((b for o in OUTER for b in wears if o.search(b)), "") if not re.search(r"\b(?:until|over (?:the|it|his|her)|later|then|underneath|under)\b", c, re.I) else ""      # an outfit that changes in the film is left to the picture
+    on += [top] if top and top not in on else []
+    return head + (f" with {' and '.join(has)}" if has else "") + (f" in the {' and the '.join(on)}" if on else "")
+
+
+def kept(shot, S_, secs, who, film="a big animated action film", how="fast, with weight and force"):
+    """The order of a scene whose people have hair, for the month's machine: the picture says what is there, the words only what is done."""
+    from whatifs import packaging as PKG, paintalive as PA
+    f = shot.get("flow") or {}; said_ = []
+    for k, g in enumerate(S_):
+        does = " ".join(x for x in re.split(r"(?<=[.!?])\s+", PA.plain([g["does"]])) if not PKG.ad_risk(x)); left = secs - g["at"]
+        does = plainly(BEAST.sub("", does))
+        for n, x in sorted(enumerate(who), key=lambda q: -len(q[1]["name"])):      # the longest name first, and each through a mark of its own: nobody's look is taken for another one's name
+            if not x.get("creature"): does = re.sub(r"(?:\bthe\s+)?(?<![-\w])" + re.escape(PA.plain([re.sub(r"^the ", "", x["name"], flags=re.I)]).rstrip(".")) + r"(?![-\w])", lambda m, n=n: f"\x01{n}\x02" if m[0][0].isupper() else f"\x03{n}\x02", does, flags=re.I)
+        does = re.sub("([\x01\x03])(\\d+)\x02", lambda m: (lambda c: c[0].upper() + c[1:] if m[1] == "\x01" and (not m.start() or does[:m.start()].rstrip()[-1:] in ".!?") else c)(PA.plain([shown(who[int(m[2])], False)]).rstrip(".")), does)
+        if does: said_.append((f"For the first {_n(S_[1]['at'])} seconds: " if not k and len(S_) > 1 and S_[1]["at"] >= 1.5 else "At once: " if not k else f"For the last {_n(left)} seconds: " if k == len(S_) - 1 and 1.5 <= left <= 3.4 else "Then: " if g["at"] < 1 else f"At second {_n(g['at'])}: ") + does)
+    act = " ".join(said_) or "Everybody in the picture goes on from this very moment."; look = f.get("power_look") if f.get("power") == "great" else None      # a small one stands in the picture: named, it lit glasses that were none of it
+    light = f" The {look['colour']} light drawn in the picture flares up as it works." if look else "" if PA.WET.search(act) else PA.CLEAR
+    return ("The picture is the first frame of a hand-drawn anime film with bold ink lines. In it: " + "; ".join(PA.plain([shown(x)]) for x in who) + f". ONE unbroken {_n(secs)}-second shot of {film}. " + act + light + KEEPS.replace("fast, with weight and force", how))
+
+
 def words(shot, skip=0.0, secs=None, clip=0.0):
     """The order for a scene: what is drawn stays, who does what, everybody's clothes by name. For the month's machine: one deed and its tail (FIXED). clip = the seconds of a bought clip, which carries more:
     the deeds in their order and at their seconds, a camera that goes along; what comes after the scene is never seen."""
@@ -456,6 +500,7 @@ def words(shot, skip=0.0, secs=None, clip=0.0):
     secs = float(secs or shot.get("secs") or MOST_S); S_ = steps(shot, skip, secs); who = (shot.get("flow") or {}).get("who") or []; power = (shot.get("flow") or {}).get("power_look"); said_ = []
     made = float(clip or MOST_S)
     if secs > made: S_ = [dict(g, at=round(g["at"] * made / secs, 2)) for g in S_]; secs = made      # a long scene that was not bought: the machine's five seconds, played slower (paintalive._speed)
+    if not clip and haired(who): return kept(shot, S_, secs, who)
     for k, g in enumerate(S_):
         does = " ".join(x for x in re.split(r"(?<=[.!?])\s+", hairless(PA.plain([g["does"]]), who)) if not PKG.ad_risk(x)); left = secs - g["at"]
         for x in who:
