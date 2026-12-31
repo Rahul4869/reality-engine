@@ -1075,7 +1075,7 @@ LONG_CARD = "A long film "      # JOB K16: a card that begins so holds numbered 
 def long_card(row):
     t = str(row.get("text") or "")
     from whatifs.clickrules import TITLES_HEAD      # K40: the test reminder that holds titles to copy is shown whole too
-    return (row.get("kind") in ("post_film", "film_changed") and t.startswith(LONG_CARD)) or (row.get("kind") == "end_screen" and "\n1. " in t) or (row.get("kind") == "ab_ready" and TITLES_HEAD in t)
+    return (row.get("kind") in ("post_film", "film_changed") and t.startswith(LONG_CARD)) or (row.get("kind") in ("end_screen", "studio_week") and "\n1. " in t) or (row.get("kind") == "ab_ready" and TITLES_HEAD in t)
 
 def quiet_kinds():
     """ROLES B2 (item 636): the organisation's notice kinds that need no act of his (cell ORG_QUIET_KINDS); empty = every one is sent as before."""
@@ -1594,7 +1594,7 @@ GH_SAYS = {      # matter -> (title, words). The repository can be public: the c
               "The pipeline has an alarm for you, and neither WhatsApp nor e-mail took it. Open your dashboard: it stands at the top there, with what to do."),
     SHEET: ("Your pipeline stands still: it cannot read its Google Sheet",
             "For more than six hours the pipeline could not read its Google Sheet. Until it can, no film is made or posted. Its Google sign-in works.\n\n"
-            "1. Open the Sheet on your phone. If it is not there, look into the bin of Google Drive and restore it.\n"
+            "1. Open the Sheet on your phone. If it is not there, look into the bin of Google Drive and restore it. Gone for good? The page docs/OWNER_IF_SOMETHING_IS_GONE.md here says how it comes back from the weekly copy.\n"
             "2. If it opens, Google itself may be down: wait a day, it goes on by itself.\n"
             "3. If this still stands tomorrow: here on GitHub open the tab Actions, then the last red run named after the tick: its last lines say what Google answered.")}
 GH_SETTLES = "You need not close this: once it is settled, its title says so."

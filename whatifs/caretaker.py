@@ -371,10 +371,15 @@ RESTORE_NEVER = ("Settings", "Revenue_Log", "Cost_Log", "Specials", "Stories", "
 
 def _found_backups():
     """The Backups tab is empty or lost: the weekly files themselves, found by their name in Drive, newest first, as rows without counts."""
+    from whatifs import core as C
+    try: C.settings(); blind = False
+    except Exception: C._settings_cache = {k: v[0] for k, v in C.DEFAULTS.items()}; blind = True      # 1 Jan 2027: a new Sheet has no Settings page to ask for the folder: all of the pipeline's own Drive is looked through
     try:
         from whatifs import storymask as MASK
         return [{"name": str(i), "file": str(i), "counts": ""} for i in MASK._in_store("reality_engine_backup_", starts=True)]
     except Exception as e: log(f"restore: the backup files were not looked for in Drive ({scrub(e)[:100]})", "WARN"); return []
+    finally:
+        if blind: C._settings_cache = None
 
 def _good_backup(st, work, PUB):
     """(backups row, rebuilt store, [tabs in the zip]) of the newest weekly backup that rebuilds whole against the
@@ -411,7 +416,7 @@ def _rows_or_none(st, tab):
         if "Unable to parse range" in str(e): return None
         raise
 
-def restore(tab="", word="", now=None, st=None, over_living=()):
+def restore(tab="", word="", now=None, st=None, over_living=(), skip=(), tell=True):
     """Bring ONE lost or damaged tab, or every tab in the backup, back from the newest good weekly backup (27 Dec 2026).
     Without the word RESTORE it is a dry run: it only shows what it would do and changes nothing. With the word: a tab with
     ANY row is alive and is refused ("refused: this tab is alive (N rows)"), unless over_living names the tab twice
@@ -420,7 +425,7 @@ def restore(tab="", word="", now=None, st=None, over_living=()):
     row, or a tab that is missing from the Sheet, is restored (missing tabs are recreated first) and reported once. The tabs
     of RESTORE_NEVER (Settings, the money and publication records and every tab that says what was sent or spent) are never
     restored over their rows, not even with --over-living. The Backups tab itself is never restored (it holds the addresses
-    of the backups). Returns {ok, mode, backup, kept, tabs, lines} in plain words."""
+    of the backups). `skip` = tabs left to the caller, `tell` False = the caller tells him (guard_settings, a whole Sheet that is gone). Returns {ok, mode, backup, kept, tabs, lines} in plain words."""
     from whatifs import publish as PUB
     now = now or now_utc(); st = st or store(); work = os.environ.get("WI_WORK", "work"); os.makedirs(work, exist_ok=True)
     want = str(tab or "").strip(); lines = []
@@ -435,7 +440,7 @@ def restore(tab="", word="", now=None, st=None, over_living=()):
             return {"ok": False, "mode": "refused", "backup": b["name"], "kept": "", "tabs": {}, "lines": lines}
         targets = [want]
     else:
-        targets = [t for t in present if t != "Backups"]
+        targets = [t for t in present if t != "Backups" and t not in skip]
         lines.append("Backups: left alone (it holds the addresses of the backups themselves).")
         absent = [t for t in TABS if t not in present and t != "Backups"]
         if absent: lines.append(f"{len(absent)} tab(s) are not in this backup (among them the private chat) and are left alone.")
@@ -498,7 +503,7 @@ def restore(tab="", word="", now=None, st=None, over_living=()):
         else:
             ok = False; tabs[t]["action"] = "written but read back DIFFERENT"; lines.append(f"{t}: written, but what was read back is DIFFERENT - see the kept copy {kept_name or '(none)'} in Drive.")
             log(f"restore: {t} read back different after writing", "WARN")
-    if restored:
+    if restored and tell:
         try:
             from whatifs import notify as NT
             what = ", ".join(sorted(restored)); day_w = _day_word(b.get("ts") or "")
@@ -730,6 +735,14 @@ def _kept_after(st, since, rows):
     out = [dict(r, value=new.pop(r.get("key"))) if r.get("key") in new else r for r in rows]
     return out + [{"key": k, "value": v, "note": ""} for k, v in new.items()], stopped
 
+def _records_gone(st, tmp, present):
+    """1 Jan 2027: is more gone than Settings? Pages of the record (RESTORE_NEVER) that hold rows in the copy and none in this Sheet: a new, empty Sheet has them all. Asked only once Settings is lost."""
+    return [t for t in RESTORE_NEVER if t != "Settings" and t in present and tmp.rows(t) and not _rows_or_none(st, t)]
+
+def _copy_day(b, tmp):
+    """When the copy was made: its row says so; a file found in Drive has no row, then the newest line of its own run log does."""
+    return str(b.get("ts") or "") or max((str(r.get("ts") or "") for r in tmp.rows("Run_Log")), default="")
+
 def guard_settings(st=None, now=None, wait_s=60):
     """Stop every job if Settings is missing or has no rows. Look twice (wait_s seconds apart); restore from the newest good
     backup if still lost and tell the owner once in plain mail. If no good backup can restore it, stop with RuntimeError."""
@@ -748,6 +761,13 @@ def guard_settings(st=None, now=None, wait_s=60):
     work = os.environ.get("WI_WORK", "work"); os.makedirs(work, exist_ok=True)
     b, tmp, present = _good_backup(st, work, PUB)
     bak_rows = tmp.rows("Settings") if (b and "Settings" in present) else []
+    whole = _records_gone(st, tmp, present) if bak_rows else []
+    if whole:      # 1 Jan 2027: the whole Sheet is gone (he put a new, empty one in its place): every page comes back, Settings LAST - a job cut off on the way finds Settings still lost and goes on from there
+        b = dict(b, ts=_copy_day(b, tmp)); got = restore("all", RESTORE_WORD, now=now, st=st, skip=("Settings",), tell=False)
+        for ln in got["lines"]:
+            if "DIFFERENT" in ln: log(ln, "WARN")
+        if left := _records_gone(st, tmp, present): raise RuntimeError(f"Your Sheet is empty and not every page of its record came back ({', '.join(left[:5])}). Work is stopped so nothing is made twice; the next job tries again.")
+        state = "missing" if _rows_or_none(st, "Settings") is None else "empty"
     if not b or not bak_rows:
         line = "Your Sheet lost the page Settings and no good backup could bring it back. Work is stopped so nothing is made, bought, or posted."
         try: NT.out_of_band("settings_lost", line)
@@ -770,6 +790,14 @@ def guard_settings(st=None, now=None, wait_s=60):
             raise RuntimeError(line)
     C._settings_cache = None
     day_w = _day_word(b.get("ts") or "")
+    if whole:
+        try: _cost_floor(tmp.rows("Cost_Log"), parse_iso(b["ts"]), now)      # what was spent since the copy counts against the month's stop
+        except Exception as e: log(f"the month's spending since the copy was not estimated: {scrub(e)[:120]}", "WARN")
+        t = parse_iso(b["ts"]); line = (f"Your Google Sheet was empty. All its pages are back from the copy of {f'{t:%A %d %B}' if t else 'last week'}. What was written after that day is missing: a film made since then can be made a second time, so look at the next one before it is public. "
+                                        + ("It stays paused as you left it." if stopped or C.S("PAUSED", bool) else "Work goes on now."))
+        try: NT.mail("backup_bad", "Your Google Sheet is back", f"<p>{html.escape(line)}</p>", buttons=(), dedupe_key=f"sheet_back|{now:%Y-%m-%d}", text=line)
+        except Exception as e: log(f"the notice of the Sheet that is back was not sent: {scrub(e)[:120]}", "WARN")
+        return {"ok": True, "state": state, "restored": True, "backup": b["name"], "whole": True}
     line = f"Your Sheet lost the page Settings. Work paused before making, buying, or posting anything. It is back from {day_w}'s copy ({b['name']}); any setting changed after that is missing. " + ("It stays paused as you left it." if stopped else "Work goes on now.")
     try: NT.mail("backup_bad", line, f"<p>{line}</p>", buttons=(), dedupe_key=f"tab_restored|{b['name']}|Settings")
     except Exception as e: log(f"settings restore notice was not sent: {scrub(e)[:120]}", "WARN")
@@ -932,13 +960,15 @@ def sheet_room(now=None):
     return n
 
 def yearly_look(now=None):
-    """Once a year ONE mail: the three things only he can look at, because no free read shows them to us. Never in a pause: it then waits for the first day after it. Nor in a year's last quarter: January's comes soon enough."""
+    """Once a year ONE mail: the three things only he can look at, because no free read shows them to us. Never in a pause: it then waits for the first day after it. Nor in a year's last quarter: January's comes soon enough.
+    1 Jan 2027: the look for a claim, a strike and the earnings is asked every month now (unwatched.studio_week); the copy of the backup in a second place took its line here (docs/OWNER_IF_SOMETHING_IS_GONE.md)."""
     from whatifs import notify as NT
     from whatifs.manage import paused
     now = now or now_utc(); y = now.strftime("%Y")
     if S("YEARLY_LOOK_YEAR") == y or now.month > 9 or paused(): return ""
-    text = ("Three things only you can look at, once a year. 1. YouTube Studio, Content, column Restrictions: a copyright claim that blocks nothing is shown only there, and it can take a film's money. "
-            "2. The bank card at Google, Anthropic and fal: its end date, before it ends. 3. The recovery phone and recovery e-mail of the Google account that owns the channel: whoever loses them loses the channel.")
+    text = ("Three things only you can look at, once a year. 1. The bank card at Google, Anthropic and fal: its end date, before it ends. "
+            "2. The recovery phone and recovery e-mail of the Google account that owns the channel: whoever loses them loses the channel. "
+            "3. A copy outside Google: in the Google Drive app look for reality_engine_backup, download the newest file and put it into your OneDrive. If the Google account is ever locked, it is all that is left of your Sheet.")
     r = NT.mail("yearly_look", "Three things only you can look at", f"<p>{html.escape(text)}</p>", dedupe_key=f"yearly_look|{y}", text=text)
     set_setting("YEARLY_LOOK_YEAR", y); return r
 

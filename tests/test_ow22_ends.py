@@ -37,7 +37,7 @@ def test_one_mail_a_year_names_exactly_three_things_and_never_in_a_pause(setting
     setting("PAUSED", "TRUE"); CT.yearly_look(T("2027-01-05 05:00")); assert not rows("yearly_look")
     setting("PAUSED", "FALSE")
     for d in ("2027-01-06 05:00", "2027-06-01 05:00"): CT.yearly_look(T(d))
-    (r,) = rows("yearly_look"); assert all(x in r["text"] for x in ("1.", "2.", "3.")) and "4." not in r["text"] and "claim" in r["text"] and "bank card" in r["text"] and "recovery" in r["text"]
+    (r,) = rows("yearly_look"); assert all(x in r["text"] for x in ("1.", "2.", "3.")) and "4." not in r["text"] and "reality_engine_backup" in r["text"] and "OneDrive" in r["text"] and "bank card" in r["text"] and "recovery" in r["text"]
     CT.yearly_look(T("2028-01-02 05:00")); assert len(rows("yearly_look")) == 2
 
 

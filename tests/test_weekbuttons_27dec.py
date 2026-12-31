@@ -83,7 +83,7 @@ def _nothing(calls):
 
 # ------------------------------------------------------------------ the weekly card itself
 def test_the_weekly_card_has_the_five_buttons_and_all_clear_records_nothing(setting, monkeypatch):
-    _setup(setting, monkeypatch); calls = _stubs(monkeypatch); card = _weekly()
+    _setup(setting, monkeypatch); setting("STUDIO_LOOK_MONTH", T0.strftime("%Y-%m")); calls = _stubs(monkeypatch); card = _weekly()
     labels = [l for l, _v in json.loads(card["buttons"])]
     assert labels == BUTTONS, labels
     assert len(card["text"]) <= 220 and "https://studio.youtube.com" in card["text"] and NT.asks_him(card)
