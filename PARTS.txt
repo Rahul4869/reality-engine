@@ -1,17 +1,14 @@
-PARTS FOR THE JOINER, all beside or on dafb1587 (desk/parts2-31dec). Lay on what is here, in this order; more follow under the same pattern desk/k*-31dec.
-desk/k34-31dec   26c8ce1a  K34 + K34b (base 0d22d3e7)
-desk/k38b-31dec  96378cbf  K38b (base dafb1587, lies clean on it). Its last form, K38c (music from the story, seven reds, the number of films), comes about 08:08 and takes its place: lay K38b now, K38c as the difference then.
-RED_86.txt beside this file: the red tests of the last whole run on GitHub (19 of eight parts; the other four parts follow here).
-desk/k41-31dec   53b68419  K41 (on dafb1587, lies clean)
-desk/k44-31dec   6f45e757  K44 (on dafb1587, lies clean; touches flowplan.py like K38b: keep both meanings)
-desk/k42-31dec   K42 (on dafb1587)
-RULING on flowplan.py: its ORDERS (ORDER, POWER, VIEW, FAVOURED, last part, repair, bought clip) get ONE hand: K42c, about 09:00, writes them whole from all parts. Until then settle a clash there any way that keeps the tests green; lose no time on it. Everything else in flowplan.py (code) you join as always.
-desk/k43-31dec   f82331d0  K43 (its base is 51467f61: take its difference; one clash in paintalive.py). K43b follows (shorter hold): its limits win.
-desk/kroad-31dec 80d14b04  THE WHOLE ROAD OF THE FIRST FILM (base: live main + the small mend; take its difference; paintalive.py, comicfilm.py, tests/test_whole_road_31dec.py). MUST be in the big Merge: the first real film is made with it at 00:05 UTC on 1 January. Walk that road once more on the joined whole.
-(desk/kwalk-31dec is empty: ignore it. K40 comes as K40b, whole, about 08:25.)
-desk/k50-31dec   K50 (its base is 51467f61: take its difference; one clash in comicfilm.py)
-THE JOIN SO FAR (K39c + K39d) runs in the pull request's own tests since 07:49 UTC, commit b0757259. Its red tests come into RED_86.txt.
-desk/k45-31dec   572858cc  K45 (base 51467f61: take its difference). K45b, whole and on the join, follows 08:30 and takes its place.
-desk/k49-31dec   K49 (base 51467f61: take its difference; its new director's order goes to K42c for the one-hand version)
-desk/k51-31dec   K51 (on dafb1587; mends tests/test_judge_here and other reds of RED_86 perhaps too). Two things in it are settled by the money owner (K38d, about 08:50): the January page that counts 20 long films when PAINTED_ON ships TRUE, and the pocket that falls to Rs 0 after a quiet month. Lay it on, leave those two red.
-Coming: K46, K48, K38c about 08:15; K40b, K41b, K42b, K43b, K44b, K45b, K47 about 08:25; K42c 09:00.
+PARTS FOR THE JOINER, state 08:02 UTC. Newest join on GitHub: desk/evening-31dec b0757259 (your K39c + K39d), its own 70 minutes of tests run since 07:49.
+ALREADY IN: K34, K34b, K38b, K41, K42, K44.
+LAY ON NOW, in this order (where the base is another commit, take the difference of the branch's last commit):
+ desk/kroad-31dec 80d14b04  THE WHOLE ROAD OF THE FIRST FILM. Must be in.
+ desk/k43-31dec   f82331d0  K43 (base 51467f61)
+ desk/k49-31dec   d4037e1a  K49 (base 51467f61)
+ desk/k50-31dec   457d6c3e  K50 (base 51467f61)
+ desk/k51-31dec   e774ea3e  K51 (base dafb1587). Two reds in it belong to K38d: leave them.
+ desk/k38c-31dec  533bde8d  K38c (base dafb1587, holds K38b): takes K38b's place.
+Hand over K39e with these by about 08:50, even with named reds.
+COMING, each WHOLE and on the newest join, each replaces its first form: K40b 08:25, K41b 08:20, K42b 08:20, K43b 08:20, K44b 08:20, K45b 08:30, K47 08:25, K48 08:15, K46b 08:50, K38d 08:55, K42c 09:00 (the director's order by one hand: its orders win over every other part's).
+LAST CALL 09:20: what is on a branch then is in the final join. FINAL JOIN K39f by 10:00 UTC with the walk of the first film's road (tests/test_whole_road_31dec.py), the rehearsal and the five walks green.
+RULING on flowplan.py's ORDERS: any settlement that keeps the tests green; K42c replaces them.
+RED_86.txt beside this file: all 26 red tests of the run on 51467f61 with their reasons. Which of them b0757259 still has: read it from its own run, about 09:00.
