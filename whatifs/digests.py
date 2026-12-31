@@ -95,7 +95,7 @@ def _next_of_ours(now):
     """The what-if our own road makes next (tab Stories: the film in the making, those written ahead, else the ideas that wait), its opening taken off; "" = none."""
     from whatifs import comicfilm as CF
     waiting = CF.ideas(now)
-    papers = ([CF.current()] if CF.current() else []) + CF._ready()
+    papers = ([CF.current()] if CF.current() else []) + CF._line() + CF._ready()
     told = {str(r.get("id")): CF._js(r) for r in CF.ST.rows(CF.IDEA)}
     for title, idea in [(p.get("title"), told.get(str(p.get("idea"))) or {}) for p in papers] + [(d.get("title"), d) for _r, d in waiting]:
         title = " ".join(str(title or "").split())

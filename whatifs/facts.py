@@ -56,7 +56,9 @@ def _paid():
 def _comics(): return [r for r in store().rows("Specials") if r.get("kind") == "setfilm" and r.get("format") == "comic"]
 
 # ------------------------------------------------------------------ pair 6 first: pairs 4, 5 and 7 and comicfilm.room go by what it says
-def _line(now): return max(G.cap_inr() * now.day / _month_days(now), 2 * G.long_price() if S("COMIC_ON", bool) else 0.0)
+def _line(now):
+    """The money of the days so far and of two films ahead, never more than the month's: a film is paid days before its evening, and the voice and the directing of the next ones while one still moves (1 Jan 2027)."""
+    return min(G.cap_inr(), G.cap_inr() * now.day / _month_days(now) + (2 * G.long_price() if S("COMIC_ON", bool) else 0.0))
 
 def held(now):
     """Is the money used ahead of the days, so that only begun films go on? Asked by comicfilm.room; it ends the moment the line is met."""
@@ -101,7 +103,7 @@ def _why_not(now):
     if p: return f"a film is in the making or held: {p.get('title')}"
     if held(now): return "the money used is ahead of the days"
     if G.remaining_inr() < G.long_price(): return "the month's money has no room for one more"
-    if not (CF.ideas() or CF._ready()): return "no idea and no paper waits"
+    if not (CF.ideas() or CF._line() or CF._ready()): return "no idea and no paper waits"
     return "" if CF.room(now) else "the week's pace or the month's top is full"
 
 def _films(now):
@@ -127,7 +129,7 @@ def _shorts(now):
 # ------------------------------------------------------------------ pairs 7 to 10
 def _stock(now):
     if not G.long_first(): return OFF
-    need, ideas, papers = 2 * CF.week_most(now), len(CI.ideas("waiting")), len(CF._ready()); done = "nothing"
+    need, ideas, papers = 2 * CF.week_most(now), len(CI.ideas("waiting")), len(CF._line() + CF._ready()); done = "nothing"
     if not ideas + papers: _say(f"stock|{now:%Y-%m}", "No idea and no finished paper waits for a long film.")
     if ideas + papers < need:
         if held(now): done = "the money used is ahead of the days"

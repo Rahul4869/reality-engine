@@ -710,9 +710,9 @@ def send_private(row):
 
 def due(now=None):
     """What a job would do now: the sets' own work first, then "scene", an upright Short out of a public film (cell SCENE_ON), "" = nothing. Reading only."""
-    from whatifs import scenecut as SC
+    from whatifs import comicfilm as CF, scenecut as SC
     from whatifs import makingof as MK
-    now = now or now_utc(); return _due(now) or ("scene" if SC.due(now) else "") or ("making" if MK.due(now) else "")      # the making-of is asked last: it delays nothing
+    now = now or now_utc(); return _due(now) or ("scene" if SC.due(now) else "") or ("making" if MK.due(now) else "") or ("line" if CF.line_due(now) else "")      # the making-of and the films ahead are asked last: they delay nothing
 
 def _due(now=None):
     """What a job of the sets would do now, "" = nothing: send a passed film, plan a set, prove the looks of its judge, write or make the long film, or end a set that has too few Shorts. Reading only."""
@@ -763,6 +763,7 @@ def run(now=None, by_hand=False):
         if what == "scene": from whatifs import scenecut as SC; return SC.run(SC.due(now), now)
         if what == "hour": from whatifs import hourfilm as HF; return HF.run(now)
         if what == "making": from whatifs import makingof as MK; return MK.run(now)
+        if what == "line": return CF.line_ahead(now)
         if what == "alone": return _film(SPL.alone(), now)
         if what == "up": r = send_private(_alone_up()); return {"ok": bool(r.get("yt_id")), "did": what, "id": r.get("yt_id") or ""}
         if what == "send": return {"ok": True, "did": what, "sent": [send(r, now).get("status") for r in unsent(now)[:1]]}
@@ -786,7 +787,7 @@ def start(now=None):
     if MG.paused() or (last and (now - last).total_seconds() < GAP_H * 3600): return False
     work = (S("SET_ON", bool) or S("COMIC_ON", bool) or S("SCENE_ON", bool) or str(S("LONG_ALONE") or "").strip()) and due(now)
     from whatifs import comicfilm as CF, machine_time as MT
-    if work in ("film", "write") or work == "comic" and CF.due(now) == "film":      # JOB K22: only the making of a long film is held, never the sending of a finished one
+    if work in ("film", "write", "line") or work == "comic" and CF.due(now) == "film":      # JOB K22: only the making of a long film is held, never the sending of a finished one
         if BLD.his_key_expired(): work = ""      # its job could not start the drawing machines: everything paid for it would be lost (the key's own card tells him)
         elif MT._private():      # a long film's job never takes the minutes the releases and the clock need
             ok, why = MT.room("produce")

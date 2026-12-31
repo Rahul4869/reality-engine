@@ -45,7 +45,7 @@ def _alive(now):
     if any(r.get("state") == HG.WAITING and not old(parse_iso(r.get("uploaded")), 24) for r in st.rows("HD_Wait")): return "a video waits for its sharp picture"
     if SH2.due(now): return "a Short is due"
     from whatifs import comicfilm as CF, scenecut as SC
-    if S("COMIC_ON", bool) and CF.due(now): return "a comic film is due"
+    if S("COMIC_ON", bool) and (CF.due(now) or CF.line_due(now)): return "a comic film is due"
     if S("SCENE_ON", bool) and SC.due(now): return "a scene Short is due"
     return ""
 
