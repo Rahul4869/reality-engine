@@ -231,7 +231,7 @@ def purse_card(now=None):
     if paused(): return ""
     due = _claude_due(now); sellers = ["fal"] + (["claude"] if isinstance(due, dict) else [])
     if set(sellers) <= purse_asks(now): return ""
-    fx = S("USD_INR", float) or 117.0; most, n = G.long_kept(now), G.films_now(now); one, over = G.fal_film_usd(); need = most * one + over - G._begun_fal() - left
+    fx = S("USD_INR", float) or 117.0; most, n = G.long_kept(now), G.films_now(now); one, over = G.fal_film_usd(); need = most * one + over - G._begun_fal(most) - left
     fal = int(5 * -(-need // 5)); fal = fal if fal * fx <= G.remaining_inr() else int(-(-need // 1)); claude = month_need_usd() if len(sellers) > 1 else 0; url = D.recharge_urls()
     NT.close_key(PURSE_KEY, "a newer card asks for all of it", prefix=True); NT.close_key(f"recharge|{CLAUDE_KEY}|", "one card asks for all of it", prefix=True)
     parts = f"fal USD {fal} ({url['fal']})" + (f" and Claude USD {claude} ({url['claude']})" if claude else "")

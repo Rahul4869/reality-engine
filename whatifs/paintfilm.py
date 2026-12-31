@@ -986,6 +986,7 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
     lost = set(str(x) for x in (p.get("painted_lost") or ()))
     from whatifs import flowplan as FP, masters as MA, tellkind as TK
     FP.begin(p, script, v, wd, paper, ask)      # one painting a scene, played on in one go; whatever cannot be read of it: the road below, as before
+    CF._enough(p, "directed")      # a film of the line ahead waits here for its turn
     flow = isinstance(painted.get("flow"), dict)
     cache = painted.get("masters") if isinstance(painted.get("masters"), dict) else {}
     painted["masters"] = cache

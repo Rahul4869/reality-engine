@@ -760,8 +760,8 @@ def films_carried(now, most):
         price = long_price(); one = price + (film_short_inr() if S("SHORTS_TRACK_ON", bool) and shorts_plan(now) > 0 else 0.0)
         import calendar
         days = calendar.monthrange(now.year, now.month)[1]      # the month's reserve is kept free here as every other plan keeps it, so that the planner and the page count the same films
-        room = production_room_inr() + _begun_comic_had() - max(0.0, S("MONTH_RESERVE_INR", float)) * (days - now.day + 1) / days
-        return next((n for n in range(most, 0, -1) if n * one + PA.month_inr(n) <= room + 0.5 and PA.stop_holds(n, price)), 0)
+        had = _had_ahead(); room = production_room_inr() - max(0.0, S("MONTH_RESERVE_INR", float)) * (days - now.day + 1) / days
+        return next((n for n in range(most, 0, -1) if n * one + PA.month_inr(n) <= room + sum(had[:n]) + 0.5 and PA.stop_holds(n, price)), 0)
     except Exception as e:
         log(f"how many films the money carries was not read ({str(e)[:100]}) - money is kept for every one owed", "WARN"); return most
 
@@ -795,6 +795,14 @@ def _begun_comic_had():
     """What is spent or out for the long film in the making: it is one of the films counted at its whole price."""
     fid = _begun_fid(); return road("comicfilm")._had(fid) if fid else 0.0
 
+def _line_ids():
+    """The films of the line ahead (comicfilm._line), in their order: a part of each is paid before its turn."""
+    CF = road("comicfilm") if S("COMIC_ON", bool) else None; return [str(d["id"]) for d in CF._line()] if CF else []
+
+def _had_ahead():
+    """What the films still to come have paid already, in their order, the begun one first: each is counted at its whole price, so this counts for it."""
+    CF = road("comicfilm"); return [_begun_comic_had()] * bool(_begun_fid()) + [CF._had(i) for i in _line_ids()]
+
 # ------------------------------------------------------------------ 1 Jan 2027: WHEN MONEY GETS SHORT. fal is the one shop a film pays from a purse filled by hand: where it carries fewer whole films than the month plans, fewer are begun
 PURSE_FRESH_D = 3      # so long our own books count on from fal's last figure; older, it is a balance nobody could read, and that changes nothing
 PURSE_FEW = 5          # no film, and fewer Shorts than this left in the purse: one a week
@@ -823,17 +831,22 @@ def purse_left(now=None):
     if not at or now - at > dt.timedelta(days=PURSE_FRESH_D) or S("AUTO_RELOAD_ON", bool) or not long_first() or costs_unread(): return None
     return _balance("fal")
 
-def _begun_fal():
-    """What the begun film has paid at fal already, in dollars, never more than one film's usual part."""
-    fid = _begun_fid()
-    return min(fal_film_usd()[0], sum(row_usd(r) for r in store().rows("Cost_Log") if r.get("provider") == "fal" and r.get("basis") != "summary" and str(r.get("episode_id") or "") == fid)) if fid else 0.0
+def _begun_fal(n=1):
+    """What the next n films, the begun one first, have paid at fal already, in dollars, each never more than one film's usual part."""
+    fid = _begun_fid(); ids = ([fid] if fid else []) + _line_ids() if n > 1 or not fid else [fid]; one = fal_film_usd()[0] if ids else 0.0
+    paid = lambda i: min(one, sum(row_usd(r) for r in store().rows("Cost_Log") if r.get("provider") == "fal" and r.get("basis") != "summary" and str(r.get("episode_id") or "") == i))
+    return sum(paid(i) for i in ids[:max(0, n)])
 
 def purse_films(now=None):
     """So many whole long films the purse at fal carries, the begun one first and counted with what it has paid; None = it bounds nothing."""
     try:
         left = purse_left(now)
         if left is None: return None
-        one, over = fal_film_usd(); return max(0, int((left + _begun_fal() - over) / one + 1e-9)) if one > 0 else None
+        one, over = fal_film_usd()
+        if one <= 0: return None
+        n = max(0, int((left + _begun_fal() - over) / one + 1e-9))
+        while n < 31 and left + _begun_fal(n + 1) - over + 1e-9 * one >= (n + 1) * one: n += 1      # what the films ahead have paid already counts for them
+        return n
     except Exception as e: log(f"how many films fal's purse carries was not read ({scrub(e)[:100]}): it holds nothing back", "WARN"); return None
 
 def films_now(now=None):
@@ -847,7 +860,7 @@ def shorts_now(now=None):
     try:
         left, one = purse_left(now), fal_short_usd()
         if left is None or one <= 0 or not purse_holds(now): return None
-        n = max(films_now(now), 1 if _begun_fid() else 0); film, over = fal_film_usd(); return max(0, int((left - (n * film + over - _begun_fal() if n else 0.0)) / one + 1e-9))
+        n = max(films_now(now), 1 if _begun_fid() else 0); film, over = fal_film_usd(); return max(0, int((left - (n * film + over - _begun_fal(n) if n else 0.0)) / one + 1e-9))
     except Exception as e: log(f"how many Shorts fal's purse carries was not read ({scrub(e)[:100]}): it holds nothing back", "WARN"); return None
 
 def short_held(now=None):
@@ -875,7 +888,7 @@ def long_keep_inr(n):
         from whatifs import paintalive as PA
         try: extra = PA.month_inr(n)
         except Exception as e: log(f"what the machine costs the films still to come was not read: {str(e)[:100]}", "WARN")
-    return n * long_price() + extra
+    price = long_price(); return n * price + extra - sum(min(price, road("comicfilm")._had(i)) for i in _line_ids()[:max(0, n - bool(_begun_fid()))])      # what a film of the line has paid is not kept for it a second time
 
 def long_price(margin=False):
     """What one of long_kept's long films costs (long films first: COMIC_KEEP_INR, what the last ones really cost, never above COMIC_FILM_MAX_INR, its own stop): while the stories run the most a set's film may cost (its own stop, so no margin on top), else the old long video's estimate, with the safety margin when it is asked for."""
