@@ -744,7 +744,7 @@ def _room(jobs, room):
     return CM.takes_s([{**x, "n": CM.grid(x["secs"])} for x in jobs], False) * CM.RATE * 1.15 <= room
 
 
-def _within(ask, end):
+def _in_time(ask, end):
     """The question `ask`, for which nobody waits longer than until `end` (time.monotonic): a judge who hangs may take ten minutes a road (models), and a machine that is paid by the second goes on meanwhile."""
     import queue, threading
     def asked(*a):
@@ -1002,7 +1002,7 @@ def order(p, script, wd, take=None, ask=None, room=None, up=False, had=None, fil
             try:
                 end = time.monotonic() + LOOK_MOST_S
                 for _once_more in (0, 1):      # a judge who does not answer is asked twice in the time there is, then the order ends: no whole film is made that nobody looks at
-                    no = tell(lot, {k: v for k, v in made.items() if k in firsts}, _within(ask or _ask_one, end))
+                    no = tell(lot, {k: v for k, v in made.items() if k in firsts}, _in_time(ask or _ask_one, end))
                     if firsts & judged or not any(made.get(k) for k in firsts) or time.monotonic() >= end: break
                 cut = bad_lot()
             except Exception as e: log(f"the first moving pictures of {p['id']} could not be looked at while the machine works ({type(e).__name__}): its order is ended", "WARN", p["id"]); cut = True
