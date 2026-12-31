@@ -88,7 +88,7 @@ def test_1c_badrule_does_not_call_inner_budget_stop_external(setting):
 
 
 def test_1d_inner_budget_refusal_does_not_buy_next_paper_on_same_budget(setting, monkeypatch):
-    _resume(setting)
+    _resume(setting); setting("TELLING_ON", "TRUE")      # K37: a painted film is begun only where its story is told
     from whatifs import comicfilm as CF, comicidea as CI, governor as G, setplan as SPL
     monkeypatch.setattr(CF, "room", lambda now: True)
     monkeypatch.setattr(G, "film_holds", lambda *a, **k: True)

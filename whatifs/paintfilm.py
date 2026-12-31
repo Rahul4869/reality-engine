@@ -852,6 +852,46 @@ def _leave_sheet(p, sh):
     CF._left_out(p, "cause law's extra sheet")
 
 
+def _sheets_again(p, sheets, wd, keep, lost=(), cause="", ref=None, buy=None, look=None):
+    """K37: before the shots are asked, a page the painter never delivered is ordered ONCE more, inside the film's money stop. A page that was painted and refused has had its second painting (K33 e) and is not bought again;
+    nor is one that was paid and lost, or whose maker refused it."""
+    from whatifs import comicfilm as CF, paintbuy as PB, paintplan as PP, sellers as SL
+    if p.get("sheets_again"): return
+    twice = {str(k).split("|")[0] for k in p.get("painted_twice") or ()}
+    may = lambda sh: isinstance(sh, dict) and str(sh.get("id") or "") not in {cause, str(p.get("cause_sheet_left") or ""), *lost, *twice} and not PB.refused_now(p["id"], sh)
+    missed = lambda sh: sh.get("ready") is False and "was not bought" in str(sh.get("fault"))
+    if not any(may(sh) and missed(sh) for sh in sheets): return
+    again = [sh for sh in sheets if may(sh) and (missed(sh) or "ready" not in sh)]      # and the pages that waited for one of them (no reference yet); sheets stand in their order of buying
+    p["sheets_again"] = True; CF._keep(p)
+    got = False
+    for sh in again:
+        if "ready" not in sh and not got: continue      # nothing it waited for came
+        sid = str(sh.get("id") or ""); trial = dict(sh, text=PP.order(sh)) if sh.get("fields") else dict(sh)
+        if ref: trial = ref(sh, trial)
+        if trial is None: continue
+        try:
+            rec = PB.sheet_ready(p["id"], trial, wd, buy=buy, pays=lambda need: _sheet_pays(p, need), look=look, paper=p, before_full=lambda s=sid: CF._sent(p, f"paint-{s}"))      # by the sheet's own road: no door of its own
+            if rec and rec.get("ready"): keep(sh, rec); sh.pop("fault", None); got = True
+        except SL.PictureLater: raise      # ordered at half price: the film waits for it, and the next visit reads it
+        except Exception as e: log(f"comic film {p['id']}: the second order of page {sid} failed ({scrub(e)[:100]})", "WARN", p["id"])
+        CF._back_in(p)
+
+
+def _safe_again(p, script, wd, paper, ready, clock, ask, notes):
+    """K37: the shots code stands in for are asked for once more before the film is drawn, only they, inside the film's money stop; what is good stays."""
+    from whatifs import comicfilm as CF, paintplan as PP
+    painted = script["painted"]; bad = list(painted.get("safe") or ())
+    if not bad or p.get("safe_again") or isinstance(painted.get("flow"), dict): return
+    p["safe_again"] = True; CF._keep(p); CF._sent(p, "paint-ask-safe")
+    try:
+        with _booked_as(PP.SHOTS_STEP): got = PP.shots_missing(paper, ready, painted["shots"], bad, _ask_purse(p), ask, clock=clock, notes=notes)
+    except Exception as e: log(f"comic film {p['id']}: its stand-in shots could not be asked again ({scrub(e)[:100]})", "WARN", p["id"]); got = {}
+    CF._back_in(p)
+    for i, shot in got.items(): painted["shots"][i] = shot
+    painted["safe"] = [i for i in bad if i not in got]
+    _dump(p, script, wd)
+
+
 def _safe_clock_shots(paper, sheets, clock):
     """The safe shots over the clock when the shots ask fails: paintplan's own safe clock shot a group (one line, part of a long line, or two short lines), numbered in order."""
     from whatifs import paintplan as PP
@@ -1064,6 +1104,7 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
             if rec.get("sheet_file") and os.path.isfile(str(rec["sheet_file"]) + ".order"): names_list.append(names_list[0] + ".order")
             if rec.get("kept"): sh["kept"] = rec["kept"]
             made = {str(f["name"]): fields[str(f["name"])] for f in rec.get("fields") or () if isinstance(f, dict) and str(f.get("name")) in fields}
+            if rec.get("unlooked"): sh["unlooked"] = True      # K37: the film's record says nobody looked at it
             if names_list:      # K30 M3/M4: the row carries the order it was painted from and what was made of it
                 SF._store(p, f"paint-{sid}", wd, names_list, {"sheet": sid, "order": rec.get("order"), "kept": rec.get("kept"), "made": made, "list": sh.get("fields")})
         else:
@@ -1275,7 +1316,10 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
             rec = PB.sheet_ready(p["id"], trial, wd, buy=buy, pays=lambda need: _sheet_pays(p, need), look=look, paper=p, before_full=lambda s=sid: CF._sent(p, f"paint-{s}"), kept=lambda s=sid: _bought(s))
             _keep_sheet(sh, rec)
             CF._back_in(p)
+    _sheets_again(p, ordered, wd, _keep_sheet, lost=lost, cause=cause, ref=with_reference, buy=buy, look=look)      # K37: a page that could not be painted is ordered once more
     ready = [s for s in sheets if isinstance(s, dict) and s.get("ready")]
+    from whatifs import paintbuy as PB2
+    if PB2.SMALL.get(p["id"]): p["small_paintings"] = sorted(set(p.get("small_paintings") or []) | PB2.SMALL[p["id"]])
     main = _main_being(paper)
     if short and any(isinstance(s, dict) and s.get("fault") and not s.get("ready") for s in sheets): short = ""      # K33: a seller or a look refused one too: that can pass, so it is no wait for the film's stop
     if flow and not all(c.get("ready") for c in cast):
@@ -1326,6 +1370,8 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
     elif painted.get("safe") and not flow:      # the next working day: the missing shots alone are asked once more
         _ask_missing(p, script, wd, paper, ready, clock, ask, master_notes)
     _mark_safe(painted)
+    if not _safe_unfinished(script, v, painted.get("safe") or []):      # too many have their own road (_safe_gate): the next working day
+        _safe_again(p, script, wd, paper, ready, clock, ask, master_notes)      # K37: a shot code would stand in for is asked for once more
     _stand_ins(script, v)
     _safe_gate(p, script, v, wd)
     if MA.on():
@@ -2195,16 +2241,21 @@ def covers(p, script, wd):
     from whatifs import comicfilm as CF, drawn as DR, growth as GR, loudcover as LC, models as M
     loud_one, why = None, ""
     if on() and LC.on():
-        try:
+        def loud():
             ref = _main_face_ref(script, wd)
             cands = LC.make(p, script, wd, ref)
-            chosen = LC.pick(cands, wd, p.get("id")) if cands else []
-        except LC.Again:
-            raise
-        except M.BatchLater:
-            raise
-        except Exception as e:
-            why, chosen = f"the loud cover road failed ({scrub(e)[:120]})", []
+            return LC.pick(cands, wd, p.get("id")) if cands else []
+        for first in (True, False):
+            try:
+                chosen, why = loud(), ""
+            except LC.Again:
+                raise
+            except M.BatchLater:
+                raise
+            except Exception as e:
+                why, chosen = f"the loud cover road failed ({scrub(e)[:120]})", []
+            if len(chosen) >= 2 or p.get("covers_again") or not first: break
+            p["covers_again"] = True; log(f"comic film {p.get('id')}: its loud covers are tried once more", "INFO", p.get("id"))      # K37: before the worse cover, the better way once more (what is bought is kept)
         if len(chosen) >= 2:
             return chosen[:2]
         if chosen:
@@ -2215,6 +2266,7 @@ def covers(p, script, wd):
     elif on():
         why = "the loud cover road is off (LOUD_COVER_ON)"
     if on():
+        p["cover_stills"] = True
         log(f"comic film {p.get('id')}: a painted film's covers fall back to stills, the way back: {why}", "WARN", p.get("id"))
     try:
         with open(os.path.join(wd, "voice.json"), encoding="utf-8") as f:

@@ -1533,6 +1533,7 @@ def _run(lid, now):
     if p["tries"] >= TRIES: return _closed(lid, st, p, now, {"ok": False, "id": ep, "why": f"{TRIES} tries did not finish it"}, failed=True, wd=wd)
     p["tries"] += 1; _keep(lid, st, now)
     ups = None
+    from whatifs import paintcut as PC0; PC0.STOOD.clear()
     if _painted(script) and "silent" not in SF._rows({"id": ep}):      # composed and measured before a word is paid for or a frame is drawn
         ups, lost = _upright_views(lid, script, voice, p, src)
         from whatifs import comicfilm as CF, flowplan as FP
@@ -1545,6 +1546,7 @@ def _run(lid, now):
             return _no_upright(lid, st, long_, now) if _refused(st) >= SCENES_TRIED else _run(lid, now)
     if not p.get("words_done"):      # once per Short, kept before anything is drawn: its hook words and title by the film's writer, or the wish shortened
         p.update(hook_words(script, voice, p, lid, long_title=str(long_.get("title") or ""))); p["words_done"] = True
+        if p.get("words_by") == "wish" and S("SCENE_HOOKWORDS_ON", bool): _worse(lid, "its title and first words are the film's wish, shortened by code")
         if isinstance(p.get("about"), dict): p["about"]["hook"] = p["hook"]
         _keep(lid, st, now)
     one = {"id": ep}; silent = os.path.join(wd, "silent.mp4")
@@ -1554,13 +1556,24 @@ def _run(lid, now):
         moved = PA.phone(p, ups, script, src, lambda: _keep(lid, st, now), lambda inr: CF._had(lid) + inr <= _film_stop(lid) + 1e-9, film=lid)      # every view moves here too, staged for the phone and not cut out of the wide film
         if PA.on() and PA.ready() and moved < PA.MOVING_LEAST:
             p.pop("alive_asked", None); _keep(lid, st, now); return {"ok": False, "waits": f"only {moved:.0%} of the phone version really moves", "id": ep}      # no slideshow goes out as a Short: the next job asks again, TRIES times
+        if PA.on() and PA.ready() and moved < 1.0 and not p.get("alive_again"):      # K37: before the worse views go out, the better way once more
+            p["alive_again"] = True; _keep(lid, st, now)
+            moved = max(moved, PA.phone(p, ups, script, src, lambda: _keep(lid, st, now), lambda inr: CF._had(lid) + inr <= _film_stop(lid) + 1e-9, film=lid, again=True))
+        if PA.on() and moved < 1.0: _worse(lid, f"{1 - moved:.0%} of its views are only a camera move")
         PC.draw(ups, src, wd, silent)
+        if PC.STOOD: _worse(lid, f"{len(set(PC.STOOD))} shot(s) drawn in their plainest form")
         SF._store(one, "silent", wd, ["silent.mp4"])
     else:
         with CG.laid_own(script):      # the film's written own scenes, laid for this drawing and taken away after: an upright cut of a moment draws it as the film drew it
             draw(paper(script, voice, p), wd, silent)
         SF._store(one, "silent", wd, ["silent.mp4"])
     return _finish(lid, st, p, long_, script, voice, wd, src, silent, now)
+
+def _worse(lid, what):
+    """K37: what the Short of this long film has from a worse way, in one line on the film's record."""
+    from whatifs import worse as WS
+    WS.add_to_film(lid, "short", what)
+
 
 def _upright_views(lid, script, voice, p, src):
     """The scene's painted shots composed upright, and who they would lose (paintcut.report), [] = nobody."""

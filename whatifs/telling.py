@@ -2,7 +2,7 @@
 # The owner heard the finished film: "sentences stitched", no story teller, and pictures made to match weak words. No count and no law book touches the telling: only a film too long for its length, a forbidden
 # word of the platform (and, by its order, a real person) asks it anew. One reader names one place at most; the writer tells that place anew once. Then the words are final.
 from __future__ import annotations
-import difflib, json, os, re
+import difflib, hashlib, json, os, re
 from whatifs import badrule as BR, comicwrite as CW, firsttry as FT, tellkind as TK, wordcheck as WC
 from whatifs.core import S, log, scrub
 
@@ -42,6 +42,10 @@ def _file(path):
     except OSError: return ""
 
 def law(): return _file(LAW)
+
+def mark():
+    """The present law of telling as a short mark kept on a paper: a paper without it was written by the old method or by an older law."""
+    return hashlib.sha1(law().encode()).hexdigest()[:8]
 
 def _n(t): return re.sub(r"[^a-z0-9]", "", str(t).lower())
 def _tokens(text): return [t for t in re.sub("[\"\u201c\u201d]", "", str(text)).split()]

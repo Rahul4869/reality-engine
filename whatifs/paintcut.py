@@ -1617,6 +1617,8 @@ def _entries(plans, idx):
     return [entry if isinstance(entry, dict) else None]
 
 
+STOOD = []      # the shots of the Short at hand drawn in their plainest form or as their place alone (K37: the film's record says so); emptied by its maker (scenecut)
+
 def upright(plans, shots, fields, first, last, folder=None, dry=False):
     """The same shots composed anew for 1080 x 1920 (never a cropped wide picture): shot indices first..last-1 of a painted film.
 
@@ -1650,6 +1652,7 @@ def upright(plans, shots, fields, first, last, folder=None, dry=False):
                     except Exception as e2:
                         _warn(f"upright shot {idx + 1} could not be built either ({type(e2).__name__}: {str(e2)[:120]}): its plainest form is taken")
                         made = _safe_plan(shot, fields, folder)
+                        if not dry: STOOD.append(idx + 1)
                 made = _everybody(made, entry, shot, fields, folder); made["at"] = idx
                 out.append(made)
         cut_off(out)
@@ -1702,7 +1705,7 @@ def draw(plans, folder, wd, out):
         except Exception as e:      # one broken shot costs that shot's motion, not the Short
             from whatifs.core import log, scrub
             log(f"painted Short: shot at frame {n} could not be drawn ({type(e).__name__}: {scrub(e)[:160]}); its place alone stands in", "WARN")
-            lost.append(e); ground = [L for L in P.get("layers") or [] if isinstance(L, dict) and isinstance(L.get("pic"), str) and not L.get("near")]
+            lost.append(e); STOOD.append(n); ground = [L for L in P.get("layers") or [] if isinstance(L, dict) and isinstance(L.get("pic"), str) and not L.get("near")]
             try: lay(PS.film([PS.place(ground[0]["pic"]) if ground else PS.piece("sky")], secs=P["secs"], camera={"push": [1.02, 1.08]}, w=P["w"], h=P["h"], fps=P["fps"]), base)
             except Exception: raise e
         if FIN.on(): FIN.pictures(P, folder, frames, n, count, int(P["w"]), int(P["h"]))      # one light for this scene, before the next is drawn

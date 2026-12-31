@@ -31,7 +31,6 @@ FALLBACK_VENDORS = {
     "film_judge": (("c", "sonnet"), ("c", "opus")),
 }
 PASS_FLOOR = {"story_writer": 7, "story_reader": 6, "film_judge": 6}
-EFFORT_RETRY_DAYS = 7
 DEFAULT_CAP_INR = 40.0
 WHO = {"story_writer": "the writer of the long films", "story_reader": "the reader of our stories", "film_judge": "the judge of the finished films"}      # his words
 _LOCK = threading.Lock()
@@ -141,8 +140,8 @@ def _tell_once(event_key: str, text: str, episode: str | None = None) -> str:
 
 def tell_effort_lowered(task: str, old_eff: str, new_eff: str) -> str:
     key = f"effort|{task}|{old_eff or 'default'}|{new_eff}"
-    msg = f"The answers of {WHO.get(task, 'one of our AI helpers')} were cut off again and again, so its effort was lowered for {EFFORT_RETRY_DAYS} days; then the old one is tried again by itself."
-    return _tell_once(key, msg)
+    msg = f"An answer of {WHO.get(task, 'one of our AI helpers')} was cut off even with the most room there is, so its effort was lowered for one day; then the old one is tried again by itself. The films' telling, scene plan, acting and thumbnail never think less."
+    return _tell_once(f"{key}|{now_utc():%Y-%m-%d}", msg)      # said again when it happens again on another day
 
 
 def free_room_inr(now=None) -> float:
@@ -956,7 +955,7 @@ def promoted_chain(role: str, chain: list) -> list:
     return chain
 
 
-# ------------------------------------------------------------------ Effort: room before effort + 7-day auto-retry
+# ------------------------------------------------------------------ Room before effort (models.ask)
 def model_max_tokens(mid: str | None = None) -> int:
     from whatifs import models as M
     limit = int(M.OUT_CEILING)
@@ -983,33 +982,3 @@ def next_room(cur_mt: int, think: int, mid: str | None = None) -> int | None:
     if nxt <= int(cur_mt):
         nxt = min(limit - int(think), int(cur_mt) + 1)
     return nxt if nxt > int(cur_mt) else None
-
-
-def _parse_iso(s: str) -> dt.datetime | None:
-    if not s:
-        return None
-    try:
-        return dt.datetime.strptime(str(s)[:19], "%Y-%m-%dT%H:%M:%S").replace(tzinfo=dt.timezone.utc)
-    except Exception:
-        return None
-
-
-def effort_expired(entry, now=None) -> bool:
-    if not isinstance(entry, dict):
-        return False
-    at = _parse_iso(entry.get("at") or "")
-    if at is None:
-        return False
-    cur = now or now_utc()
-    return (cur - at) >= dt.timedelta(days=EFFORT_RETRY_DAYS)
-
-
-def cut_count(entry, now=None) -> int:
-    if effort_expired(entry, now=now):
-        return 0
-    if isinstance(entry, dict):
-        return int(entry.get("n") or 0)
-    try:
-        return int(entry or 0)
-    except Exception:
-        return 0

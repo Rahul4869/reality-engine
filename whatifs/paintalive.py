@@ -718,7 +718,7 @@ def order(p, script, wd, take=None, ask=None, room=None, up=False, had=None, fil
             except Exception: done = False
             if key in cut_at and not done: continue
             if not done or (key not in cut_at and read(dest)[0]): shutil.copyfile(src, dest)      # a third of its weight, where that is possible: every drawing machine brings it down
-            c = {"pic": rel, "secs": round(secs, 3), "head": head}; row = keep[key]
+            c = {"pic": rel, "secs": round(secs, 3), "head": head, **({"part": True} if key in cut_at else {}), **({"soft": True} if not os.path.basename(src).startswith("great_") and not _large(src) else {})}; row = keep[key]      # K37: the film's record says both
             if row[0] == "pic": out["pics"][row[1]] = c
             else: c["still"] = f"fields/alive_{key}.png"; out["views"][row[1]] = c
             placed.add(key); (out.get("bought") or {}).pop(key, None); n += 1
@@ -769,11 +769,14 @@ def there(plan, wd):
 PHONE_USD, PHONE_MIN = 1.2, 25      # one phone Short's share of the machine, and the minutes its job must still have
 
 
-def phone(p, ups, script, wd, keep, fits, take=None, ask=None, film=None):
+def phone(p, ups, script, wd, keep, fits, take=None, ask=None, film=None, again=False):
     """A phone Short's own views really move, each as it is staged for the phone: asked once a Short (p = its record: its mark is kept before the machine is asked). Every no is a view as it was. The answer: how much of the Short really moves."""
     from whatifs import freemotion as FM, setfilm as SF, shorts2 as SH
-    one, known = {"id": p["ep"]}, None
-    if p.get("alive_asked"):
+    one, known, had = {"id": p["ep"]}, None, None
+    if again:      # K37: the second try asks only for what still stands; what came home stays
+        try: had = json.loads((SF._rows(one).get("alive") or {}).get("json") or "{}").get("alive"); had and SF._back(one, wd, "alive")
+        except Exception as e: log(f"the moving pictures of {p['ep']} did not come down ({type(e).__name__})", "WARN", p["ep"])
+    if p.get("alive_asked") and not again:
         try: known = json.loads((SF._rows(one).get("alive") or {}).get("json") or "{}").get("alive"); known and SF._back(one, wd, "alive")
         except Exception as e: log(f"the moving pictures of {p['ep']} did not come down ({type(e).__name__})", "WARN", p["ep"])
     elif on() and (take is not None or (all(os.environ.get(k) for k in FM.KEYS) and FM._py())) and (SH.time_left_min() is None or SH.time_left_min() >= PHONE_MIN):
@@ -783,8 +786,9 @@ def phone(p, ups, script, wd, keep, fits, take=None, ask=None, film=None):
             if fits(looks):
                 painted = script.get("painted") or {}; shots = painted.get("shots") or []; left = 0 if p.get("great_asked") else great_most() - int((painted.get("alive") or {}).get("great") or 0)
                 p["alive_asked"] = p["great_asked"] = True; keep()      # its one bought scene is asked for once, however often the machine is
-                known = order(one, {**script, "painted": {**painted, "plans": [[x] for x in ups], "shots": [shots[x["at"]] if isinstance(x.get("at"), int) and 0 <= x["at"] < len(shots) else {} for x in ups]}}, wd, take, ask, room, up=True, film=(film, left, lambda inr: fits(inr + looks)) if film else None)
+                known = order(one, {**script, "painted": {**painted, "plans": [[x] for x in ups], "shots": [shots[x["at"]] if isinstance(x.get("at"), int) and 0 <= x["at"] < len(shots) else {} for x in ups]}}, wd, take, ask, room, up=True, had=had, film=(film, left, lambda inr: fits(inr + looks)) if film else None)
         except Exception as e: log(f"the phone version of {p['ep']} is drawn without clips of its own ({type(e).__name__}: {scrub(e)[:80]})", "WARN", p["ep"])
+    if had: known = {**had, **(known or {}), "views": {**(had.get("views") or {}), **((known or {}).get("views") or {})}}
     if not known or not known.get("views"): return 0.0
     ones = {n: c for n, c in known["views"].items() if all(os.path.isfile(os.path.join(wd, c[k])) for k in ("pic", "still"))}
     n = lay(ups, {"pics": ((script.get("painted") or {}).get("alive") or {}).get("pics") or {}, "views": ones}); log(f"phone version {p['ep']}: {n} of its {len(ups)} views really move", "INFO", p["ep"]); return n / max(1, len(ups))
@@ -937,6 +941,21 @@ def told_again(p, script, v, wd):
     else: p.pop("alive_mended", None)      # the check's own mend keeps its one order of new clips
 
 
+def _again_standing(p, script, wd, take, ask, known):
+    """K37: before the film is drawn the views that still stand are asked for once more, only they (what came home stays), inside the film's money stop."""
+    from whatifs import comicfilm as CF, freemotion as FM, shorts2 as SH
+    if p.get("alive_again") or share(script["painted"]["plans"], known) >= 1.0: return known
+    if take is None and not (ready() and FM._py()): return known
+    if SH.time_left_min() is not None and SH.time_left_min() < MINUTES: log(f"comic film {p['id']}: no time for a second try at its standing pictures", "WARN", p["id"]); return known
+    try:
+        CF._pays(p, "the second try at its standing pictures", looks_inr(1, isinstance(script["painted"].get("flow"), dict)), "pictures")
+        p["alive_again"] = True; CF._keep(p)
+        got = order(p, script, wd, take, ask, had=known)
+        return {**known, **{k: v for k, v in got.items() if k in ("pics", "views", "great", "great_more")}}
+    except Exception as e:
+        log(f"the standing pictures of {p['id']} could not be asked for again ({type(e).__name__}: {scrub(e)[:80]})", "WARN", p["id"]); return known
+
+
 def step(p, script, v, wd, take=None, ask=None):
     """Once a film, before its first segment is drawn: its paintings come alive. After that the clips it has are laid into its plans again (a mended shot has a new plan). True = the plans were changed."""
     from whatifs import comicfilm as CF, freemotion as FM, paintfilm as PF, setfilm as SF
@@ -967,7 +986,9 @@ def step(p, script, v, wd, take=None, ask=None):
                 if not p.get("alive_asked"): raise      # the month's own door, before anything was asked
                 known = {"why": "it had to wait after it had asked"}
             except Exception as e: known = {"why": f"{type(e).__name__}: {scrub(e)[:80]}"}
-        if take is not None or not FAKE: _enough(p, painted, known, script.get("lines") or [])
+        if take is not None or not FAKE:
+            _enough(p, painted, known, script.get("lines") or [])
+            known = _again_standing(p, script, wd, take, ask, known)
         painted["alive"] = known
     elif not p.get("alive_mended") and (take is not None or (on() and ready() and FM._py())) and share(painted["plans"], known) < float(known.get("share") or 0) - 1e-9:
         _bring(p, wd, known)      # before the one mend is marked: a passing outage leaves it for the next run

@@ -1,4 +1,4 @@
-"""v9.2 item 1: the writer's cost and time - per-role thinking caps, a cut reply retried ONCE at lower effort (never with more room), effort aligned
+"""v9.2 item 1: the writer's cost and time - per-role thinking caps, a cut reply asked again with more room at the same effort (K37), effort aligned
 across calls that share a cached prefix, the monthly bank and the research brief kept out of Script Preview / production, Setup fills an empty bench."""
 import json
 import pytest
@@ -11,8 +11,8 @@ def _cut_then_ok(seen):
         return F._Resp(200, {"content": [{"type": "text", "text": '{"script": "ok"}'}], "stop_reason": "end_turn", "usage": {"output_tokens": 900}})
     return post
 
-def test_cut_reply_retries_once_at_lower_effort_same_room(monkeypatch, setting):
-    setting("LEVEL_EXAM_ON", "FALSE")          # 27 Dec 2026: with LEVEL_EXAM_ON TRUE, a cut reply gets more room first (test_levelexam_27dec); this pins the v9.2 rule
+def test_a_cut_reply_gets_more_room_at_the_same_effort(monkeypatch, setting):
+    setting("LEVEL_EXAM_ON", "FALSE")          # K37: room before effort holds with the exam switch off too
     seen = []; monkeypatch.setattr(M, "_post", _cut_then_ok(seen)); monkeypatch.setattr(M, "FAKE", False)
     monkeypatch.setattr(M, "model", lambda r: "fake-" + r)
     monkeypatch.setattr(M, "_gemini", lambda *a, **k: (_ for _ in ()).throw(AssertionError("must not fall through to Gemini")))
@@ -20,9 +20,9 @@ def test_cut_reply_retries_once_at_lower_effort_same_room(monkeypatch, setting):
     monkeypatch.setattr(G, "monthly_cap_reached", lambda **k: False); monkeypatch.setattr(G, "claude_allowed", lambda: True); monkeypatch.setattr(G, "opus_allowed", lambda: True)
     out = M.ask("writer", "sys", "Write the narration.", max_tokens=16000)
     assert out == {"script": "ok"} and len(seen) == 2
-    assert seen[1]["max_tokens"] <= seen[0]["max_tokens"]                                          # never more room
-    assert seen[0]["output_config"]["effort"] == "high" and seen[1]["output_config"]["effort"] == "medium"
-    assert "keep your private reasoning short" in json.dumps(seen[1]["messages"])
+    assert seen[1]["max_tokens"] > seen[0]["max_tokens"]                                          # K37: more room
+    assert seen[0]["output_config"]["effort"] == "high" and seen[1]["output_config"]["effort"] == "high"
+    assert "keep your private reasoning short" not in json.dumps(seen[1]["messages"])
 
 def test_writer_room_is_capped_by_role(setting):
     assert M.think_cap("writer", "high") == 14000 and M.think_cap("memo", "high") == 16000 and M.think_cap("x", "low") == 6000

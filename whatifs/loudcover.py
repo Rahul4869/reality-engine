@@ -202,6 +202,16 @@ def _new(x):
                 word=((said := _ascii(x.get("said"), 60)) or ("" if "said" in x else _ascii(x.get("word"), 60))).strip(" *\"'"), key=_ascii(x.get("key") if "key" in x or "said" not in x else x.get("word"), 30).strip(" *\"'"))
 
 
+def _room_holds(p, system, prompt):
+    """The ideas call's money stop (models.ROOM_GATE): may a cut answer be asked again with so much room? The film's own gate answers; a film it cannot reckon gets no more."""
+    def holds(out):
+        try:
+            from whatifs import comicfilm as CF, comicwrite as CW
+            return CF._fits(p, CW.price("story_writer", (CW._in(system, prompt), int(out))), "check")
+        except Exception: return False
+    return holds
+
+
 def _call_failed(p):
     """The ideas call brought no answer that can be read (an answer without a usable idea is one)."""
     if isinstance(p, dict): p["loud_ideas_failed"] = True
@@ -250,10 +260,13 @@ def ideas(p, script, wd=None):
     from whatifs import firsttry as FT
     if said := FT.taught("cover"): prompt = f"{prompt}\n{said}"
     if who := TK.one(script.get("paper")): prompt = f"{who}\nHis thumb stops only for what he came for.\n" + prompt.replace("a stranger flicks past", "he flicks past", 1).replace("what the stranger feels", "what he feels", 1)      # the cover is for the film's own viewer
-    try: raw = M.ask("story_writer", DIR.head(IDEAS_SYSTEM), prompt, want_json=True, max_tokens=4000, temperature=1.0, episode=(p or {}).get("id"), fake_key="loud_cover")
+    system = DIR.head(IDEAS_SYSTEM); was, M.ROOM_GATE = M.ROOM_GATE, _room_holds(p, system, prompt)
+    try:
+        with M.full_effort(): raw = M.ask("story_writer", system, prompt, want_json=True, max_tokens=4000, temperature=1.0, episode=(p or {}).get("id"), fake_key="loud_cover")
     except Exception as e:
         _call_failed(p)
         log(f"loud cover ideas for {(p or {}).get('id')}: the story writer gave nothing ({scrub(e)[:140]})", "WARN", (p or {}).get("id")); return []
+    finally: M.ROOM_GATE = was
     if isinstance(raw, str):
         try: raw = M.parse_json(raw)
         except Exception: _call_failed(p); return []

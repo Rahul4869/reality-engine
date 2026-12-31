@@ -671,19 +671,24 @@ def _checks(rgb, name, kind, ground):
     return faults, info
 
 
+SMALL = {}      # {film: {file}}: the fields that stayed as fine as they were cut, though the enlarger runs (the film's record says so)
+
 def _enlarge(path, ep="", do=True):
     """A field made fine by storylarge where cut says it must be (only where it runs: offline nothing
     is enlarged by itself), as a kept skin is made finer; the enlarger keeps the field's own shape,
     never stretching it; a broken enlarger stops nothing."""
     if not do:
         return path
-    try:
-        from whatifs import storylarge as LG
-        if not LG.on():
-            return path
-        out = path + ".big.png"; LG.larger(path, out); os.replace(out, path); return path
-    except Exception as e:
-        log(f"a painted field stays as fine as it was cut ({scrub(e)[:100]})", "WARN", ep); return path
+    why = None
+    for _try in range(2):      # K37: once more before the field stays small
+        try:
+            from whatifs import storylarge as LG
+            if not LG.on():
+                return path
+            out = path + ".big.png"; LG.larger(path, out); os.replace(out, path); return path
+        except Exception as e: why = e
+    SMALL.setdefault(str(ep), set()).add(os.path.basename(path))
+    log(f"a painted field stays as fine as it was cut ({scrub(why)[:100]})", "WARN", ep); return path
 
 
 def _breath(rgba, bgr, ground):
@@ -1648,6 +1653,7 @@ def sheet_ready(fid, sheet, wd=None, buy=None, pays=None, look=None, vision=None
                 from whatifs import tellkind as TK
                 fault = TK.NOT_LOOKED; last.update(points=None, same=False); break
             if ok_m is None:
+                sheet["unlooked"] = True
                 log(f"painted sheet {sid}: its beings were NOT CHECKED ({fault_m}): the bought sheet is kept", "WARN", ep)
             elif not ok_m:
                 fault = fault_m
@@ -1677,7 +1683,7 @@ def sheet_ready(fid, sheet, wd=None, buy=None, pays=None, look=None, vision=None
                 pass
         _remember(folder, ep, sheet, last["fields"]); keep_clean(path, last["fields"], filled)
         return {**in_store, "ready": True, "fault": "", "sheet_file": path, "fields": last["fields"], "points": points_list,
-                "same": same, "used": used, "inr": round(spent, 2), "layout": layout, "ground_line": last.get("ground_line")}
+                "same": same, "used": used, "inr": round(spent, 2), "layout": layout, "ground_line": last.get("ground_line"), **({"unlooked": True} if sheet.pop("unlooked", None) else {})}
     return first_again() or {"ready": False, "fault": fault, "sheet_file": last.get("pic"), "fields": last.get("fields") or [],
             "points": last.get("points"), "same": last.get("same"), "used": [], "inr": round(spent, 2),
             "layout": layout, "ground_line": last.get("ground_line")}

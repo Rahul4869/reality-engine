@@ -970,7 +970,10 @@ class _PaintPurse:
             mt = small; need = CW.most(role, system, prompt, mt)
         try: p.usual += CW.price(role, (CW._in(system, prompt), mt)); p.top += need
         except Exception: pass
-        return ask(role, prompt, system=system, max_tokens=mt, episode=self.ep, step=step)
+        from whatifs import models as M
+        was = M.ROOM_GATE; M.ROOM_GATE = lambda out: had + need + CW.price(role, (CW._in(system, prompt), int(out))) + keep <= stop      # a cut answer gets more room only inside the film's stop
+        try: return ask(role, prompt, system=system, max_tokens=mt, episode=self.ep, step=step)
+        finally: M.ROOM_GATE = was
 
 
 def _purse(purse):
@@ -988,7 +991,7 @@ def sheets(paper, purse=None, ask=None, book=None, notes=None, power=False):
         except (CW.Held, CW.Away) as e:
             if "raw" not in state and (not money.answered or isinstance(e, CW.Away) or str(e).startswith("money:")): raise      # money, or a service that does not answer: the film waits
             log(f"painter sheets: the second try brought nothing ({scrub(e)[:140]}): what is there is put right by code", "WARN")
-            return _read_sheets({"sheets": []}, rows, last=True, state=state)
+            return [dict(s, by_code=True) for s in _read_sheets({"sheets": []}, rows, last=True, state=state)]      # K37: the film's record says it
     return book.get(SHEETS_STEP, purse, make) if book else make()
 
 
@@ -2607,7 +2610,7 @@ def _missing_part(rows, sheets_list, shots_list, missing, purse, ask, clock, not
 
 def unread_sheets(paper):
     """The painter's list code makes where the planner's answer cannot be had at all."""
-    return _read_sheets({"sheets": []}, paper, last=True)
+    return [dict(s, by_code=True) for s in _read_sheets({"sheets": []}, paper, last=True)]
 
 
 def prices(n_lines=150, paper=None, sheets_list=None):

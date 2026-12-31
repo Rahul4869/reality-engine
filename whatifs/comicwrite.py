@@ -304,6 +304,10 @@ class _NoRoom(Held):
     """The money stop of an order or of its way back."""
 
 
+class NotTold(Held):
+    """A painted film's story could not be told: no paper is written line by line in its place, its idea waits."""
+
+
 class NotReady(Held):
     """A paper still faulty after its repairs: it goes back to the shelf as not ready, its faults written, and the next idea is taken."""
     def __init__(self, faults, paper, lines):
@@ -547,6 +551,10 @@ class Purse:
             room(); self.usual += usual; self.top += need; self.direct = True; paid.append(1)
             return self._asked(ask, role, prompt, system, mt, step, float(self.spent(self.ep) or 0) + need)
 
+        def holds(out):      # more room for an order (a role whose answers were cut): inside the stop, at the order's price
+            return float(self.spent(self.ep) or 0) + L["held"] + price(role, (_in(system, prompt), int(out))) * disc + self.keep <= self.stop
+
+        was, M.ROOM_GATE = M.ROOM_GATE, holds
         try:
             with M.cost_as(step):      # the order is booked under its step, as a direct call is: realprice reads it there
                 out = M.ask_batch(role, system, prompt, want_json=True, max_tokens=mt, episode=L["paper"].split("|")[0] if self._credit() else self.ep, temperature=1.0 if role == "story_writer" else 0.2, later=True, may_order=not self._credit(),      # an order is the month's, also when the credit reads it
@@ -560,6 +568,7 @@ class Purse:
         except _NoRoom as x:
             if _may_fall(step): self.left.append(f"{step} left out: {x}"); return None
             raise
+        finally: M.ROOM_GATE = was
         if not paid: self.usual += half_usual; self.top += half_need      # an order that was read: what was paid for it, at the batch price
         return out
 
@@ -807,16 +816,37 @@ def _keep_promise_row(idea, p):
         log(f"comic writing: the promise was not kept on the idea's row ({scrub(e)[:100]})", "WARN")
 
 
+PROMISE_ANYBODY = "man men woman women boy girl people person everyone everybody somebody nobody crowd world town city whole thing day night time life first last make makes take takes see sees gets one"      # words that name nobody and no deed
+
+def _stands(idea):
+    """The pitch and the told story that stand for an idea, "" = neither."""
+    return " ".join(x for x in (idea.get("pitch"), idea.get("told_now") or idea.get("told")) if isinstance(x, str) and x.strip())
+
+
+def promise_fits(p, idea):
+    """A kept promise as this idea may use it. The step saw title and wish only, so where a pitch or a told story stands it may hold another story's people and scenes: only its moments that share a person or a deed with that story stand. None = it is not used."""
+    story = _stands(idea)
+    if not isinstance(p, dict) or not str(p.get("promise") or "").strip(): return None
+    if not story: return p
+    from whatifs import storyshort as SS
+    theirs = SS.own(story) - SS.own(f"{idea.get('title') or ''} {idea.get('wish') or ''}") - SS.own(PROMISE_ANYBODY)
+    kept = [m for m in p.get("moments") or [] if isinstance(m, dict) and theirs & SS.own(" ".join(str(m.get(k) or "") for k in ("foe", "against", "act", "seen_by")))]
+    return dict(p, moments=kept) if kept else None
+
+
 def promise_step(idea, purse, ask, book):
-    """THE PROMISE, THEN WIDE, for one long film: through the film's own purse and Book (kept, so a second run pays nothing), and on the idea (field "promise"). No money or no answer = None, one line in the log, never a stop: the film is written as before."""
+    """THE PROMISE, THEN WIDE, for one long film: through the film's own purse and Book (kept, so a second run pays nothing), and on the idea (field "promise"). Where a pitch or a told story stands it is not asked: that is the promise, and a step that sees only title and wish invents another story.
+    No money or no answer = None, one line in the log, never a stop: the film is written as before."""
     from whatifs.core import log, scrub
     if not promise_on() or not isinstance(idea, dict): return None
     preset = idea.get("promise")
     if isinstance(preset, dict) and str(preset.get("promise") or "").strip():
         texts = lambda v: [" ".join(str(x).split()) for x in (v if isinstance(v, list) else []) if str(x or "").strip()]
-        return {"promise": " ".join(str(preset["promise"]).split()), "too_small": texts(preset.get("too_small")), "nonsense": texts(preset.get("nonsense")),
-                "moments": [dict(m) for m in (preset.get("moments") or []) if isinstance(m, dict)]}
-    if not (str(idea.get("title") or "").strip() or str(idea.get("wish") or "").strip()): return None
+        got = promise_fits({"promise": " ".join(str(preset["promise"]).split()), "too_small": texts(preset.get("too_small")), "nonsense": texts(preset.get("nonsense")),
+                            "moments": [dict(m) for m in (preset.get("moments") or []) if isinstance(m, dict)]}, idea)
+        if got is None: log("comic writing: the promise kept from before shares no person or deed with the pitch: it is not used", "INFO", getattr(purse, "ep", None))
+        return got
+    if _stands(idea) or not (str(idea.get("title") or "").strip() or str(idea.get("wish") or "").strip()): return None
     def make():
         card = ""
         try:
@@ -1757,6 +1787,17 @@ def _heard_seen(l):
     return l["say"] + (f" [seen: {l['seen']}]" if l.get("seen") else "") + (f" [on it: {l['shown']}]" if l.get("shown") else "")
 
 
+def promise_short(d, ep):
+    """A story Short's promise as its writer may read it, "" = none. d = the order or the topic (title or premise, wish, pitch or told): asked once and kept on d, and never where a pitch or a told story stands."""
+    if not isinstance(d, dict): return ""
+    if not isinstance(d.get("promise"), dict) and not _stands(d):
+        title, wish = str(d.get("title") or d.get("premise") or ""), str(d.get("wish") or d.get("premise") or d.get("say") or "")
+        if title or wish:
+            got = promise_for(title or wish, wish or title, ep, power=is_power(d) is True)
+            if got: d["promise"] = got
+    return promise_text(promise_fits(d.get("promise"), d))
+
+
 def _shown_windows(lines, W, ks):
     return "WINDOWS:\n" + json.dumps([{"i": k, "lines": [lines[i] for i in W[k]]} for k in ks])
 
@@ -2386,6 +2427,9 @@ def write(idea, ep, ask=None, spent=None, keep=None, stop=None, work=None, next_
                 else: spine, two = got2
     from whatifs import telling as TL
     told = given or TL.tell(idea, spine, purse, ask, book) if given or TL.on() and (book.has("telling") or not book.has("act1")) else ""      # words written before the telling stay as they are
+    from whatifs.core import S as _S
+    if not told and _S("PAINTED_ON", bool) and not book.has("act1"):      # NO OLD METHOD WHILE PAINTED: words already written stand (comicfilm drops them from a paper no film has begun)
+        raise NotTold("telling: the reply could not be read twice (no story was told): while films are painted no paper is written line by line")
     if told:      # T1: the words are final; the paper divides them and nothing after rewrites them
         spine = dict(spine, telling=told); lines, chapters = TL.paper(told, spine, purse, ask, book); lines = one_place(lines); said, found, yard = [], {}, None
     else:

@@ -951,7 +951,7 @@ DEFAULTS = {
  "VARIETY_LOOKBACK": ("6", "episodes the variety guard compares the Show Plan with"),
  # v9.1 (K103): every v9.1 feature has its own flag; V91_SAFE_MODE switches them ALL off at once (= exactly v9)
  # v9.2 (from the first real Script Preview)
- "TRUNC_RETRY_LOWER_EFFORT": ("TRUE", "v9.2: a reply cut at its limit is retried ONCE at LOWER effort with the same limit and a tighter instruction (never with more room); then the next model [FALSE = v8 behaviour: more room]"),
+ "TRUNC_RETRY_LOWER_EFFORT": ("TRUE", "31 Dec 2026 (K37): TRUE = a reply cut at its limit is asked again with more room at the SAME effort, up to the largest there is and inside the call's money stop; the effort goes down only when the largest room was cut too, for one day, never for the telling, its mend, the scene director, the acting or the thumbnail's idea (the name is from v9.2) [FALSE = v8 behaviour: 1.7 times the room once]"),
  "THINK_CAPS": ('{"writer": 14000, "rewrite": 14000, "premise_bank": 12000, "bench": 16000, "gold": 6000, "doctor": 8000}', "v9.2: thinking room (tokens) per role on top of the answer; caps one call's cost (Opus writer: 16k answer + 14k thinking = at most about Rs 59); gold 6000 = the bound of GOLD_PAIR_EST_INR 22 (RULINGS_U3j 6.4); doctor 8000 = the worst read inside DOCTOR_EST_INR 60 (RULINGS_U3l 2)"),
  "THINK_CAP_DEFAULT": ("16000", "v9.2: the thinking room for any role not in THINK_CAPS is at most this"),
  "CACHE_ALIGN_EFFORT": ("TRUE", "NOT ACTIVE (no code reads this cell): each call keeps the effort its task is routed with; two efforts on one cached prefix cost one extra cache write, logged on every run. Was meant as: calls that share a cached prefix use the first call's effort"),
@@ -2448,7 +2448,7 @@ DEFAULTS = {
  "SILENCE_TOLD_AT": ("", "auto - FOREVER 1: when the card of the silence was last sent (again after 7 days)"),
  "SILENCE_STOP": ("", "auto - FOREVER 1: time|code|why - what last stopped the job that makes the Shorts before it began; empty after a Short was made"),
  "MAIL_KEY_KEPT": ("", "auto - JOB 77 part 2: <ok|refused|failed> <day> - the last weekly refresh of the mail-only key G_REFRESH_MAIL (caretaker.mail_key_alive); the day only, never the key"),
- "LEVEL_EXAM_ON": ("TRUE", "27 Dec 2026: TRUE = new models, vendor fallbacks and effort drops are gated by the level exam (whatifs/levelexam.py); FALSE = off"),
+ "LEVEL_EXAM_ON": ("TRUE", "27 Dec 2026: TRUE = new models and vendor fallbacks are gated by the level exam (whatifs/levelexam.py); FALSE = off"),
  "LEVEL_EXAM_INR": ("40", "27 Dec 2026: upper stop in rupees for one level exam run (whatifs/levelexam.py); never takes money a begun film needs"),
  "LEVEL_EXAM_STATE": ("", "auto - 27 Dec 2026: examined candidates, scores, live replacements and notices sent (whatifs/levelexam.py)"),
  "LESSON_BOOK_ON": ("TRUE", "27 Dec 2026: TRUE = the lesson book (whatifs/lessons.py) learns from our films, market pairs and blind readers; FALSE = off"),
@@ -2505,7 +2505,7 @@ DEFAULTS = {
  "NEWEST_STARTED": ('', "auto - YYYY-MM|name of the one monthly repair build last started, written before it was asked so a killed job never starts it twice (whatifs/enddates.py)"),
  "NEWEST_NOTES": ('[]', "lines for the monthly mail - new models that need nothing of him and pages that did not answer (rows: text, month, mailed), written by whatifs/enddates.py and whatifs/scout.py"),
  "ENDDATE_MISS": ('{}', "auto - a sellers' page that did not answer: its address, the days it was tried and whether the monthly mail said it (whatifs/enddates.py)"),
- "EFFORT_CUT": ("", "auto - 26 Dec 2026: per room role, at which effort its answers were cut at their limit, and how often in a row: twice = it starts one effort lower from then on (models._cut). Empty it to try the old effort again"),
+ "EFFORT_CUT": ("", "auto - per room role: how much room its cut answers needed (wide) and at which effort an answer was cut even with the largest room (low, one day). Empty it to start over"),
   "FILM_VOICES_FOR": ("", "28 Dec 2026: the short name of the one film whose voices may be bought by locked sample cards (voice-film-<name>), at most Rs 140 for that film; empty = shut"),
   "OWN_STORY_ON": ("TRUE", "Help for reach 1: when a Short's Reel is live, Instagram and the Facebook page each get one story of it: a cut of its own, 15 to 30 seconds from the start, ending before the answer. FALSE = no story"),
   "ODD_MINUTE_ON": ("TRUE", "Help for reach 2: a planned public time never sits on :00, :15, :30 or :45: it moves 2 to 8 minutes later, always the same for the same film. FALSE = as planned"),

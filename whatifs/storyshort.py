@@ -1004,7 +1004,7 @@ def ask_words(order=None, now=None):
     try:
         from whatifs import comicwrite as CW
         if CW.is_power(order) is True and CW.power_on(): got += "\n\n" + CW.power_law().strip()      # 27 Dec 2026: a story Short whose order says power is written by POWER_LAW too; no order saying it = this prompt unchanged
-        if CW.promise_on() and isinstance((order or {}).get("promise"), dict): got += "\n\n" + CW.promise_text(order["promise"])      # 27 Dec 2026: THE PROMISE in the writer's order, kept on the order in field promise; none or off = this prompt unchanged
+        if CW.promise_on() and (kept := CW.promise_text(CW.promise_fits((order or {}).get("promise"), order or {}))): got += "\n\n" + kept      # 27 Dec 2026: THE PROMISE in the writer's order, kept on the order in field promise; none or off = this prompt unchanged
     except Exception as e: log(f"story road: the power law was not read for its writer ({scrub(e)[:100]})", "WARN")
     return got
 
@@ -1258,14 +1258,10 @@ def write(ep, order=None, now=None, draft=None, patient=False, judged=None):
     draft = one that was written at an earlier tick and waits for its judge; patient = a judge that does not answer raises Unjudged. judged = what a judge said of the draft already (judge's answer): it is not asked again (rejudge)."""
     from whatifs import storycold as COLD, storydraw as DRAW, storywords as SW
     if draft: from whatifs import models as M; M._ONE_WRITER[str(ep)] = draft.get("by") or "c"
-    if not draft and isinstance(order, dict) and not isinstance(order.get("promise"), dict):      # 27 Dec 2026: THE PROMISE before any plot, where the order gives the topic (title/wish); kept on the order, so a second run pays nothing; no topic, no money or no answer = written as before
+    if not draft and isinstance(order, dict):      # 27 Dec 2026: THE PROMISE before any plot, where the order gives the topic (title/wish); kept on the order, so a second run pays nothing; no topic, no money or no answer = written as before
         try:
             from whatifs import comicwrite as CW
-            if CW.promise_on():
-                _title = str(order.get("title") or ""); _wish = str(order.get("wish") or order.get("premise") or order.get("say") or "")
-                if _title or _wish:
-                    _p = CW.promise_for(_title or _wish, _wish or _title, ep, power=CW.is_power(order) is True)
-                    if _p: order["promise"] = _p
+            if CW.promise_on(): CW.promise_short(order, ep)
         except Exception as e: log(f"Short {ep}: the promise step was skipped ({scrub(e)[:100]}): written as before", "WARN", ep)
     told = [q for q in _kin(past(True), order) if not (draft or {}).get("id") or q.get("id") != draft["id"]]; cold = COLD.plan(order); shown, none = _shown(order, now); prompt = ask_words(order, now); st, found = (draft, []) if draft else _draft(prompt, ep); notes = []; k = 0; alone = []
     if not st:                                               # an answer that cannot be read is asked for once more, and then judged and mended like any other
