@@ -1,0 +1,37 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        cmd:
+          - "mkdir -p out && echo H4sIAL7ANmsC/41V227jNhB991cM+CRlVSEXFNjGdYEg3aRB4jhIskUBwxBoibK0kkiBpOMGhv+9M6Tky8YB6geLnPsMz8yUTau0BWUi+GGUHJT+3r5bYewg16qBVcFtmRvoWKlqyjQv6wa4geubCAlaRJBrIRplSyWJfjOOYKHehJZK0/02gpaX0vK6fBNEeLpClVqt2pp7hSfvjNyamP6T6vwiaZS0Bf2L997/Dy6PihqRKpklLTfbUDOltNkT7ulHdTCI+8EgE7lnt1rNReAsRGCEtaVcRICRVOK95TYtIrBNi6q2CC8HgL/G1wErY2BEyXEbKBML+VZqJadsPHn+xmZhBFiHA8bN3cP4BTnD3k/Arifju+vEMZLx5PH1L4ZBWB0462EIZd45+h1+A1EbAY9YIxcGsnbG44WwARvf/cPCy511vCcPk8fbQ6NeW0qhI6iVqiiL+xjNJiQQ4bnmWBjHGoJUVqDAejOEZ/xOZ06dyqdFGlRYCHzyMq1GNW/mGQcegb4E3dWql10EJ8g4OalWewz6aSrhjun9xZgBavFlbcnDdBbGvG2FzALyFJCLEEW1sEstQW8NdoRF90zbJyR73GIFCI0saXhalJhuKTVWhtJgaiUyPD9dxftcrM9+UoFWS4yBT89nEZzjA/s7xtIVlTLFOgaZwwxhBE8Fz/ZydumlteA6oGRPMf3buFZykVSitUEWS7WanhJGlkZkyL0Zx3RKliYjjTmSaiFRcK6Wi8IiqdVlKnZ23JVEqbTumT/EA18ciMNtVMgzBPo351IPgdf4NVPmmhlLM/MAc23NQsBmX28Oc1q2GbcikCN5GrnYT0e+PHT25cIUOtpBUvAL7GTSumzN6CBD5M8jn2Wn7s5hF3BHc+cILpC8Kt5HvPYR45l9wAq9E2E8aPdeRlVUWgI9koeQ462dshJzHzpy5MYMUq9vYroTQIJfzzBbtZKjV72kiJBHUkd4Wz/PPZYD7BxVhf4FcVS4+cBcQ7HJPXMNXgGXmSvwlLkM2Qz+GBFOx5O/7x5vk4dvVy+vfjKwh8nLK+pnZWoDUsF4mEFXlvVQxfASRwnykLgd1vf5e/DvhEzBNYm0vqK9gCO7HiIhleeHXoibdRYQcgdMvCMngrMwOhgGACwtRFqBFCIzWxVf/TOy9MXYsq73jWka4hQsYthrs7ATppfYitLl/xlxar0NY1W7L0l3xEfPLWjNzN+PZEc9xv91sePx00Adpj7yfQwE/UOfOySr6tMpd0/v0Y1zjAyPqPaZ4G7Ws8g1hUdqwzNB68FYHA2UJc6HFXKpx2qRW7cz/NZWufNk+iV6dHf+vA27hTV5RK/sjBFMLs6O7rStCIxG9PVgP//q4+xa5+W76xzml+Waot/48GFN/5s+C1j776ZPB9b+u+nyekYROuC9Qzp8f/kT1gcj6zI+z1FgjhiH9W3svCbzrh+CkLzhmyU5TgLsWtzFsKbV8hOR7JzmGxYO/gPFnaYTngkAAA== | base64 -d | gunzip > out/lost2_probe.py && echo H4sIAL7ANmsC/51X+0/jSBL+PX9Fn1crbMY44TEMGyYrwRAO5hiCwKPTKBNFxm5jE9vt6e4QEOR/36+682SY3dNFit2Pqup69VflvKyF1EyNb2spYq6UzwT+6gkPyTHIxjovGqkUJYtFFY+l5JUO0rEeS65YbtnDTPIouRKi6D7yeKyFbGRcctaBsOCO63iSuN4hC7HgNHVZN7VzSFtlNOJJLpUb+ow/5koPxagTyjH3GglPcbi7Gflsc3PktaENjqxWNA3kuHKxHUc1KTMUY12PtWH3meaP8yGxN2qZV9qFQOcu147PnBRaZTTY+mGeWwmvtVnY3mnRK9O6Vu1mE/TZ+DaIRdl02DvSmlcPuRRV3/n3eXj29Xh43b3q3ZyHvetvzgCMCVejZlQUW9v3UeV4gdIJl9KDR6IEDljRQfKHrTqSitPktBt+OhuedY9OLA/MwUvmNXmujPKKnBcd7H5I9vZ3nMYFpv0iUHWRa9dhkLDtsVRIVjCQrhxSiDtrIDbLSHd+z9jvyq5oUYstIaEe5uaId8wJgiSKdg8+xOmKHnRKkVdcud5g5kuH7AEfvSAN/ilzTYILXrkXntc4Ig1dhwI5LKM4A/swr6Rb+2wSVRr5JUTpsxRcXtsxjvtnSnpKpTunUaE42Dy/wejnOmS7JNuJBXGwFGyTffoSXB+FXYy2g+333veK6FPJkRo4xOTC/8YK77hY0UhaNVRu/28o89TqyTj2WStoeT+du9RcTDglxprpl6LiJGVcWxFvOY1U/z95Z24cFkKzqEpMzIjGY3+y0/Prm3B40Qs9B8E+tlE8Pb/4Mvx6c+Kzm7PedUhDbOwFuz6sOzD5+wuKA0sBUSdWlMoIMjqsFJXOhmOVDAueatfrbw/YR1bBhXNRJPbvqcvo0V3loLNaq7aneVESl+sZayjFNELgVlHJCeFSAE8Ch3RA0DYBIXemznM4bT4T0RRIJdev7UTIEQmhcZQk5i6lcxDRkYGVxAj3jESoIwMLX7FIeJvZCzRTYYYP/a2dVqs9sBwWdYE59ZNrgBT3somL2CyE0jtDAOAtD+onOsdsaa60Ms/hKwpgRwrtLdkki3SeqmaNq66jIn8wJIeM/CtqpAB5g3TMq7uOM9bpFuIWELS7Vi+6KEDcW7orxm3WZTMjI1YhnbCl5yY6l72Qnfa+XlIorb1Rv73fmplJPzpb44y6iGJOcH5r9+b6OBPnZ6UgjE8IjzrOd4LYicw1d7XlnBWKpKE0rxXEuy2AI/47+O/u+Wzvvc/2MT5owTufKSkHDYqnsvlJQDjDQ58hLfBw7gUOW6LdbPVosXBk5seL+bGZnyzmJ3Z/uXCMgNjFo5XVI6zaHaQqLigUMknY/jlpLdivrhjPkxnTxmf2jkyxuySoT8OBNf+PVdahxH/JOmiM+BO5ITM0GTYVbV5QfFeuAG7lxGa80pFeqy9kjJmbq/Jmxq1soGzkMV3SV+t34oHLSsifyJW+G0cyebWeFmKCDKrekh5nPB69pseJJe5iocwleVVvFyWOnLEsbJh5c9c68ZC6AVhqIrOcZt6alzPyHhgHv44JILmyxDQi+r5bLgSUppybTEYISvavDsQPcJYh2n9NNFjElpZWEtcko83AWcrNE92kLXIZZs/aOZ2XHKjQoquJYUAP17Zkd8K9nwEl1FnZZVvE8CfbPQAc77cW/dq9zzbUKK9rnrQZfMyEZdswMmbesE7AcfeH7MerYw9x+x8IwvJYu8vuy2dfetfdDiLmlnA5FYAbM6swu/oWnvUuT3qX4X+vz8Pu8bew+6l30u04247FCC2f2hbW19vJPhrfgJseNrotOOVxSd6pnwhcV9pF20HV9KxEOwboc8h5yG0v5fwakBFwdMOdhEDtoYP/Pzew5Afsdf5oEWAt/SpnaYtkWFaR91RFsJJufK/CXu8/7Hk9SD9a7aCVTq37+WOMrpd1zSsXFYsU46uhAy5LF924QWOHKhAa20A/2jqIixPDPMqNCbrkNz4D3D2PZF61F+XDXQs5YiUoUa/wKVC7d8Jnn71lTTHgLXmQ5lWCc13p3Hz9woJNHC48BmF9FBhGa6Yz72/tk/EDr98aHM4qECq5AdDtnSl791y2P+5OTU+gPnaeqyl7VlMIWztjw3gt2NxYHLKxYUT6NgUvTMP0POrvtAdt9mCMGvkY0H1bxQVvDqGmJl54U48+hYz9xAsHOl6//YEEp8VYZbMPn7nxb7o8WhS7FJXvN/rZCmGsWzUNdZFqPl4BYYBbLD8OxFo/b9oTHigeyTiDi+kmsZtPL+TWF/LFS1dKIV/qSCmevKRRXhhAKTz0+H8BN5ecwD8OAAA= | base64 -d | gunzip > /tmp/run.py && python /tmp/run.py"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/ffmpeg
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"
+      - env:
+          CMD: ${{ matrix.cmd }}
+          LIVESIM_SHORT: "1"
+          FILMSIZE: "1"
+        run: |
+          rm .github/workflows/try.yml; mkdir -p out
+          bash -c "$CMD" 2>&1 | tee out/log.txt; exit ${PIPESTATUS[0]}
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: part-${{ strategy.job-index }}
+          path: out
+          retention-days: 2
