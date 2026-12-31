@@ -201,7 +201,7 @@ async function waInbound(req, env) {
   for (const entry of body.entry || []) for (const ch of entry.changes || []) {
     const v = ch.value || {};
     for (const m of v.messages || []) if (String(m.from) === String(env.OWNER_WA)) messages.push(normaliseMessage(m));
-    for (const s of v.statuses || []) if (String(s.recipient_id) === String(env.OWNER_WA)) statuses.push({ id: s.id, status: s.status, ts: s.timestamp });
+    for (const s of v.statuses || []) if (String(s.recipient_id) === String(env.OWNER_WA)) statuses.push({ id: s.id, status: s.status, ts: s.timestamp, ...((s.errors || [])[0] ? { code: s.errors[0].code, title: s.errors[0].title } : {}) });      // job 91 (1): why Meta refused it, its code and title only
   }
   const failed = statuses.filter(s => String(s.status) === "failed");   // U1 fix 235 (J19-1; CA5-3): a status alone starts a run only when it is failed - kept first, as his messages are
   if (messages.length || failed.length) {                       // CE-1b (R1-144 (b)): a status-only webhook starts no run; each message of his is kept first

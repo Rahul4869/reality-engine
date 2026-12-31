@@ -209,6 +209,15 @@ test("CE-1b: the key is in KV when the dispatch leaves; a failed put answers 503
     assert.equal(r.status, 503); assert.equal(calls, 0);
   } finally { globalThis.fetch = real; }
 });
+test("JOB91-1: a failed status keeps Meta's error code and title, nothing else of it", async () => {
+  const e = env(); sent.length = 0;
+  const raw = JSON.stringify({ entry: [{ changes: [{ value: { statuses: [{ id: "wamid.E1", status: "failed", timestamp: "4", recipient_id: e.OWNER_WA,
+    errors: [{ code: 131047, title: "Re-engagement message", message: "more words", error_data: { details: "kept out" } }] }] } }] }] });
+  const r = await worker.fetch(new Request("https://re.test/webhook", { method: "POST", headers: { "x-hub-signature-256": "sha256=" + await hmacHex(e.WA_APP_SECRET, raw) }, body: raw }), e);
+  assert.equal(r.status, 200);
+  const kept = await decrypt(e.WA_RELAY_KEY, JSON.parse(e.RE_KV.m.get("inbox:wa:status:wamid.E1")));
+  assert.deepEqual(kept.statuses, [{ id: "wamid.E1", status: "failed", ts: "4", code: 131047, title: "Re-engagement message" }]);
+});
 test("CA5-3: a failed status of an alarm reaches a run, kept first (U1 fix 235, J19-1)", async () => {
   const e = env(); sent.length = 0;
   const hook = async (value) => { const raw = JSON.stringify({ entry: [{ changes: [{ value }] }] });
