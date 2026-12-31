@@ -159,7 +159,7 @@ def words(seen, shot, why="", little=False):
     deed = seen["deed"]
     if why: deed = LEAST if little and one else re.split(r",| and (?=\w+s\b)", deed)[0]
     air = "" if PA.WET.search(" ".join([seen["light"], deed, *(x["looks"] + " " + x["at"] for x in all_)])) else ", in clear air"
-    out = [f"A hand-drawn comic painting with bold ink outlines and flat colours is alive as full feature animation: {seen['light'] or 'one place'}{air}."]
+    out = [f"A hand-drawn comic painting with bold ink outlines and rich painted colours is alive as full feature animation: {seen['light'] or 'one place'}{air}."]
     if one: out.append(f"{up(a(one['looks']))}{at(one)}.")
     out += [f"{up(a(x['looks']))}{at(x)}, and stands still there, breathing." for x in near[:NEAR_MOST - bool(one)]]
     back = [f"{a(x['looks'])}{' ' + x['at'] if x['at'] else ''}" for x in near[NEAR_MOST - bool(one):]] + [f"{a(x['looks'])}, small and far off{', ' + x['at'] if x['at'] else ''}" for x in far] + ([f"{seen['crowd']}, small and far behind"] if seen["crowd"] else [])
