@@ -821,9 +821,9 @@ def test_each_act_is_read_back_from_the_stand_in(monkeypatch, setting):
     assert PUB.yt_set_description(vid, "Part 2: <https://youtu.be/x>") is True; g = PUB.yt_read(vid)
     assert g["description"] == "Part 2: https://youtu.be/x" and g["title"] == "T" and g["publish_at"] == "2099-01-08T10:00:00Z", g
     assert PUB.yt_playlist(vid, "Trials") is True and PUB._fake_get("youtube", vid)["playlist"] == "Trials"
-    assert PUB.yt_set_privacy(vid, "public") and PUB.yt_read(vid)["privacy"] == "public" and not PUB.yt_read(vid)["publish_at"]      # K33: the hour is always a field, "" when there is none
-    assert PUB.yt_schedule(vid, "2099-02-01T10:00:00Z") is False and PUB.yt_read(vid)["privacy"] == "public" and not PUB.yt_read(vid)["publish_at"]
-    assert PUB.yt_set_privacy(vid, "private") and PUB.yt_schedule(vid, "2099-02-01T10:00:00Z") is False and not PUB.yt_read(vid)["publish_at"]
+    assert PUB.yt_set_privacy(vid, "public") and PUB.yt_read(vid)["privacy"] == "public" and "publish_at" not in PUB.yt_read(vid)
+    assert PUB.yt_schedule(vid, "2099-02-01T10:00:00Z") is False and PUB.yt_read(vid)["privacy"] == "public" and "publish_at" not in PUB.yt_read(vid)
+    assert PUB.yt_set_privacy(vid, "private") and PUB.yt_schedule(vid, "2099-02-01T10:00:00Z") is False and "publish_at" not in PUB.yt_read(vid)
     sent_public = PUB.yt_upload(_readable("V4B5B.mp4"), "T", "D", ["t"], hd_gate=False)                      # uploaded public: it read public from its first minute
     assert PUB.yt_set_privacy(sent_public, "private") and PUB.yt_schedule(sent_public, "2099-02-01T10:00:00Z") is False
     one = PUB.yt_stats([vid, "OTHER1", vid, ""]); assert set(one) == {vid, "OTHER1"} and one == PUB.yt_stats(["OTHER1", vid]), one

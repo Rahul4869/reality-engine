@@ -10,7 +10,7 @@ def _risks(view):
     m = view.get("money") or {}
     if m.get("cap"):
         pct = 100 * float(m.get("month_spend") or 0) / float(m["cap"])
-        if pct >= 70: out.append(f"Spend at {pct:.0f}% of the cap [Cost_Log]")
+        if pct >= 70: out.append(f"Spend at {pct:.0f}% of the cap: the controller will use cheaper tiers (fewer stills), never fewer animated scenes [Cost_Log]")
     eps = store().rows("Episodes")
     held = [e.get("episode_id") for e in eps if e.get("status") in ("HOLD_QC", "AWAITING_APPROVAL", "HELD_BY_OWNER")]
     if held: out.append(f"Waiting for you: {', '.join(held[-3:])} [Episodes]")
@@ -117,16 +117,6 @@ def head(kind="daily", now=None):
         from whatifs import remake as RMK
         if (hl := RMK.morning(now)): lines.append(hl)
     except Exception as e: log(f"the morning head's line about a held film was not built: {scrub(e)[:120]}", "WARN")
-    if kind == "weekly":                                                              # the month in one line: films made and still to come, and what is left
-        try:
-            from whatifs import governor as G
-            if (ml := G.month_line(now)): lines.append(ml)
-        except Exception as e: log(f"the weekly line of the month's films was not built: {scrub(e)[:120]}", "WARN")
-    if kind == "weekly":                                                              # K37: what of the week's films was made by a worse way than our best, in plain words
-        try:
-            from whatifs import worse as WS
-            if (wl := WS.week_line(now)): lines.append(wl)
-        except Exception as e: log(f"the weekly line of what was not at our best was not built: {scrub(e)[:120]}", "WARN")
     try: sb = SB.line(now)
     except Exception as e: sb = ""; log(f"the morning head's scoreboard line was not built: {scrub(e)[:120]}", "WARN")
     if sb: lines.append(sb)
@@ -160,9 +150,6 @@ def head(kind="daily", now=None):
             from whatifs import firsttry as FT
             if (ft := FT.line(now)): lines.append(ft)
         except Exception as e: log(f"the weekly line of the long films' first tries was not built: {scrub(e)[:120]}", "WARN")
-    if kind == "weekly":                                                              # JOB K17 D: a judge's question that lost its force, one plain line
-        from whatifs import badrule as BR
-        if (jl := BR.advice_line()): lines.append(jl)
     if kind == "weekly" and loc.day <= 7:                                             # the month's first weekly message: how much of what was ordered was right at once (24 Dec 2026)
         try:
             from whatifs import storytries as TRY
@@ -196,9 +183,9 @@ def whole(now=None):
 
 def own_lines(now=None):
     """The open rows (23 Dec 2026): what the engine settled alone this week and he only reads - a line of the weekly mail, never a card. [] for nothing."""
-    from whatifs import remake as RMK, topicroad as ROAD, makeup as MU, lifetime as LIFE, storycold as COLD, leavelook as LL, clickrules as CKR, longcold as LCOLD, marketeye as ME, worse as WS
+    from whatifs import remake as RMK, topicroad as ROAD, makeup as MU, lifetime as LIFE, storycold as COLD, leavelook as LL, clickrules as CKR, longcold as LCOLD, marketeye as ME
     out = []
-    for name, fn in (("what was not at our best", WS.week_lines), ("the films refused twice", RMK.week), ("the things a viewer touches", ROAD.touch_line), ("what lapsed", MU.lapse_line), ("who stayed", LIFE.stayed_line), ("the ask", COLD.ask_said), ("where a stranger would leave", LL.week_line), ("the covers changed", CKR.week_lines), ("the long films' first shut door", LCOLD.week_lines), ("the market's new look", ME.week_line)):
+    for name, fn in (("the films refused twice", RMK.week), ("the things a viewer touches", ROAD.touch_line), ("what lapsed", MU.lapse_line), ("who stayed", LIFE.stayed_line), ("the ask", COLD.ask_said), ("where a stranger would leave", LL.week_line), ("the covers changed", CKR.week_lines), ("the long films' first shut door", LCOLD.week_lines), ("the market's new look", ME.week_line)):
         try: out += fn(now)
         except Exception as e: log(f"the weekly mail's line of {name} was not built: {scrub(e)[:120]}", "WARN")
     return out

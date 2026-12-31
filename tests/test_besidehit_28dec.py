@@ -1,5 +1,4 @@
 """THE BESIDE HIT (28 Dec 2026): one known long hit beside our opening and our highest moment, one look a film, mends in the viewer's own rounds, a note and a lesson, never a hold."""
-import time_machine
 import copy, json, os
 import pytest
 from whatifs import core, models as M, comicfilm as CF, comicwrite as CW, paintfilm as PF, viewer as VW
@@ -32,21 +31,13 @@ def _watch(channel, vid, title, views, published, length_s=480):
             "purged": "", "mark": ""}
 
 
-EVE, NEW = "2026-12-31T08:00:00Z", "2027-01-01T08:00:00Z"      # Google's prices step on 1 January 2027 (googleprices.STEP): each test below proves both days
-
-
-@pytest.mark.parametrize("day, most", [(EVE, 4.0), (NEW, 7.0)])      # the same look is Rs 3.4 in 2026 and Rs 6.76 from 1 January: Flash doubles
-def test_the_cell_ships_true_and_the_dearest_look_has_its_most_on_both_days(setting, day, most):
-    with time_machine.travel(day, tick=True): _cell_and_price(setting, most)
-
-
-def _cell_and_price(setting, most):
+def test_the_cell_ships_true_and_the_dearest_look_is_under_four_rupees(setting):
     assert core.DEFAULTS["BESIDE_HIT_ON"][0] == "TRUE" and BH.on()
     setting("BESIDE_HIT_ON", "FALSE"); assert not BH.on()
     setting("BESIDE_HIT_ON", "TRUE"); assert BH.on()
     i, o = M._flash_cells()
     usd = (BH.TOK_IN * i + BH.MAX_TOKENS * o) / 1e6
-    assert BH.inr() < most and abs(BH.inr() - round(usd * core.S("USD_INR", float), 2)) < 0.011
+    assert BH.inr() < 4.0 and abs(BH.inr() - round(usd * core.S("USD_INR", float), 2)) < 0.011
 
 
 def test_the_hit_is_the_freshest_long_hit_inside_its_own_channels_usual_not_raw_views(setting):

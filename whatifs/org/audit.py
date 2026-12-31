@@ -137,7 +137,7 @@ def run(now=None, st=None):
         line = "the audit waits: only the CEO's own model family may be used now"; _said(st, now, line); return {"ran": False, "void": False, "kept": 0, "line": line}
     if not RK.monthly_room(S("AUDIT_EST_INR", float), now):
         line = (f"the audit did not run: the organisation's own money for this month is kept for the daily brief "
-                f"(Rs {CG.uncapped_month(now):,.0f} of Rs {G.maint_inr():,.0f} used)"); _said(st, now, line); return {"ran": False, "void": False, "kept": 0, "line": line}
+                f"(Rs {CG.uncapped_month(now):,.0f} of Rs {S('BUDGET_MAINT_RESERVE_INR', float):,.0f} used)"); _said(st, now, line); return {"ran": False, "void": False, "kept": 0, "line": line}
     prompt = QUESTION + "\nFACTS:\n" + json.dumps(facts(now, st), default=str)
     try: rep = M.ask("auditor", SYSTEM, prompt, want_json=True, max_tokens=3000, temperature=0.2, fake_key="auditor")
     except M.EnvelopeFull:

@@ -35,7 +35,7 @@ def last_public(now=None, long=False, short=False):
     for e in ([] if long or short else safe_rows("Episodes")):
         if str(e.get("yt_id") or "").strip() and str(e.get("status") or "").upper() in DS.PUBLIC_LONG: at.append(gate(e["yt_id"], e.get("slot_et")))
     for r in safe_rows("Specials"):
-        if long and r.get("kind") != "setfilm" or short and r.get("kind") != "short" or r.get("kind") == "making": continue
+        if long and r.get("kind") != "setfilm" or short and r.get("kind") != "short": continue
         if not str(r.get("yt_id") or "").strip() or not str(r.get("status") or "").upper().startswith("POSTED"): continue
         if r.get("kind") == "setfilm":      # 27 Dec 2026: up days before its hour, it is public from its hour on (the learning's own reader)
             try: at.append(iso(t) if (t := SHOWN.public_hour(r, now)) else ""); continue
@@ -247,8 +247,7 @@ def long_tick(now, quiet=False):
     film may start (COMIC_ON not TRUE, or the story road off). Counted from when it was first seen running, his Resume or the last public long film."""
     from whatifs import notify as NT, storyshort as STY, turns as TURN
     seen = TURN._said().get("long_clock") or {}
-    from whatifs import comicfilm as CF
-    if quiet or not S("COMIC_ON", bool) or not STY.on() or CF.newest_held(now):      # one held back on purpose is no fault
+    if quiet or not S("COMIC_ON", bool) or not STY.on():
         if seen: TURN._keep("long_clock", {}); NT.close_key(LONG_KEY, "no long film is due now")
         return "quiet"
     since = parse_iso(seen.get("since"))
@@ -307,10 +306,6 @@ def tick(now=None, paused=False):
     (SILENCE_SINCE), his Resume, the last public film. Over limit_days = one alarm; weekly again while it lasts; closed when a film goes out."""
     from whatifs import notify as NT, storycold as COLD
     now = now or now_utc(); rests = COLD.resting(now)      # row 26: posting rests by its own card
-    try:
-        from whatifs import comicfilm as CF
-        rests = rests or CF.held_for_home()      # a finished film waits for the channel's mark: nothing is wrong
-    except Exception as x: log(f"whether a film waits for the channel's mark was not read: {scrub(x)[:120]}", "WARN")
     if S("SILENCE_DAYS", float) <= 0: return "off"
     try: long_tick(now, paused or bool(rests))
     except Exception as x: log(f"the long films' own clock was not read: {scrub(x)[:120]}", "WARN")

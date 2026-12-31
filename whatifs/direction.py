@@ -4,7 +4,7 @@ import os, re
 from whatifs.core import iso, log, safe_rows, scrub, store
 
 PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "story", "DIRECTION.md")
-BLIND = ("strangers", "guess", "retell_a", "retell_b", "retell_c", "retell_judge", "retell_judge2", "telling_reader", "telling_kind", "openings_pick")      # readers who must not know what the film is meant to be, and checks of what is true
+BLIND = ("strangers", "guess", "retell_a", "retell_b", "retell_c", "retell_judge", "retell_judge2", "telling_reader")      # readers who must not know what the film is meant to be, and checks of what is true
 NAMELESS = "the biggest hit of its kind that you know"
 
 

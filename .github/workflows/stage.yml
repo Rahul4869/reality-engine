@@ -20,7 +20,6 @@ concurrency:
   group: stage
   cancel-in-progress: false
 env:
-  WI_CRASH_FILE: last_error.txt       # K45: a crash is written where the Repair Bot reads it
   FILM: ${{ inputs.film }}
   SHEET_ID: ${{ secrets.SHEET_ID }}
   G_CLIENT_ID: ${{ secrets.G_CLIENT_ID }}
@@ -33,8 +32,6 @@ jobs:
     if: ${{ inputs.road == 'modal' }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    env:
-      WI_CRASH_FILE: last_error.txt
     steps:
       - uses: actions/checkout@v6
         with:
@@ -56,19 +53,10 @@ jobs:
           MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
           MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
         run: python -m whatifs.cli stage "$FILM" cloud
-      - name: The error, where the Repair Bot fetches it
-        if: failure()
-        uses: actions/upload-artifact@v6
-        with:
-          name: error-${{ github.run_id }}-cloud
-          path: last_error.txt
-          retention-days: 3
   draw:
     if: ${{ inputs.road != 'modal' }}
     runs-on: ubuntu-latest
     timeout-minutes: 150
-    env:
-      WI_CRASH_FILE: last_error.txt
     strategy:
       fail-fast: false
       matrix:
@@ -98,20 +86,12 @@ jobs:
         env:
           PART: ${{ matrix.part }}
         run: python -m whatifs.cli stagepart "$FILM" "$PART"
-      - name: The error, where the Repair Bot fetches it
-        if: failure()
-        uses: actions/upload-artifact@v6
-        with:
-          name: error-${{ github.run_id }}-draw-${{ matrix.part }}
-          path: last_error.txt
-          retention-days: 3
   done:
     needs: [cloud, draw]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
-      WI_CRASH_FILE: last_error.txt
       GH_MERGE_TOKEN: ${{ secrets.GH_MERGE_TOKEN }}
     steps:
       - uses: actions/checkout@v6
@@ -123,10 +103,3 @@ jobs:
       - run: pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "pillow>=10,<13" "opencv-python-headless>=4.13.0.92,<=4.13.0.92"
       - name: All scenes there - the film goes on at once
         run: python -m whatifs.cli stage "$FILM" done
-      - name: The error, where the Repair Bot fetches it
-        if: failure()
-        uses: actions/upload-artifact@v6
-        with:
-          name: error-${{ github.run_id }}-done
-          path: last_error.txt
-          retention-days: 3

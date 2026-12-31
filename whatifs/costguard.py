@@ -41,7 +41,7 @@ def uncapped_month(now=None):
 def envelope():
     """What production already keeps back, plus the chat's cap: the caps of the wired capped departments + CHAT_MONTHLY_CAP_INR + the maintenance reserve."""
     from whatifs import governor as G
-    return round(G.org_caps_inr() + S("CHAT_MONTHLY_CAP_INR", float) + G.maint_inr(), 2)
+    return round(G.org_caps_inr() + S("CHAT_MONTHLY_CAP_INR", float) + max(0.0, S("BUDGET_MAINT_RESERVE_INR", float)), 2)
 
 def lines_daily(now=None):
     """BOTH LINES DAILY: "Videos Rs X; the organisation Rs A of Rs B." (A = overhead_month, B = envelope, X = the rest of the month's rows)."""
@@ -125,9 +125,7 @@ FIRST_LOOK_TOK = (1600, 700)       # THE BEAT SHEET (22 Dec 2026): one look at a
 def hook_call_inr(kind="judge"):
     """THE ONE PR: the TRUE price of one call of a Short's first-line score (kind judge: Gemini Flash's price cells, its thinking counted) or of its rewrite (kind rewrite: Sonnet's
     price row, models.prices), at its tokens in and out - from the model table, never a flat estimate."""
-    if kind in ("judge", "look"):
-        from whatifs import models as MDL
-        pin, pout = MDL._flash_cells(); t = HOOK_JUDGE_TOK if kind == "judge" else FIRST_LOOK_TOK      # look: the beat sheet's look at the first picture, on Flash too
+    if kind in ("judge", "look"): pin, pout = S("PRICE_GEM_FLASH_IN", float), S("PRICE_GEM_FLASH_OUT", float); t = HOOK_JUDGE_TOK if kind == "judge" else FIRST_LOOK_TOK      # look: the beat sheet's look at the first picture, on Flash too
     else:
         from whatifs import models as MDL
         p = MDL.prices("sonnet"); pin, pout = float(p["in"]), float(p["out"]); t = HOOK_REWRITE_TOK
@@ -580,7 +578,7 @@ def paid_steps(kind="long", most=False, now=None, two_plots=True, seconds=None, 
                             most_unit=CW.most(role, system, "", CW.sized(role, unit, system, "")), claude=CW.answers(role)[0] == "c", role=role, ahead=_factor(k, role)))
     from whatifs import realprice
     if told:      # the told road's own steps (telling.tell): one telling, told again once at most for its length and once for its gate; a listener, twice at most; one place told anew
-        for k, n, most_n in (("telling", 1, 3), ("telling_reader", 1, 2), ("telling_mend", 1, 2)) + ((("openings", 1, 1), ("openings_pick", 1, 1)) if S("OPENINGS_ON", bool) else ()):
+        for k, n, most_n in (("telling", 1, 3), ("telling_reader", 1, 2), ("telling_mend", 1, 2)):
             role = CW.ROLE[k][0]; unit = CW.inr(realprice.usual(k, CW.MORE_INR[k]))
             L.append(_step_line(f"writing_{k}", f"the told road's step {k}: {n} call, {most_n} at most", n, unit, "ai_writing", "models.ask", most_n=most_n,
                                 claude=CW.answers(role)[0] == "c", role=role, ahead=_factor(k, role)))
@@ -615,8 +613,7 @@ def paid_steps(kind="long", most=False, now=None, two_plots=True, seconds=None, 
         from whatifs import paintbuy as PB
         if "PAINT_SHEETS_MAX" in _core.DEFAULTS:
             try:
-                from whatifs import paintplan as PP
-                n_sheets = max(0, PP._max() if PP._CARRIED else int(S("PAINT_SHEETS_MAX", int)))      # while a film's sheets are asked: the ones its money carries
+                n_sheets = max(0, int(S("PAINT_SHEETS_MAX", int)))
             except Exception:
                 n_sheets = 0
         else:
@@ -636,15 +633,6 @@ def paid_steps(kind="long", most=False, now=None, two_plots=True, seconds=None, 
         L.append(_step_line("loud_covers", "the loud covers: the ideas, three pictures and one look; a fourth, a fifth and two second tries only while two have not passed", 1, usual, "visuals", "sellers.buy+models.ask_vision+models.ask", most_unit=top))
     if S("COVER_PAINTED_ON", bool):      # while the loud covers stand, a painted one is bought only where they fail: in the most alone
         L.append(_step_line("painted_covers", "the painted covers: one painting over each drawn cover and one look beside the drawing; one second try in all at most", 0 if loud else CF.COVERS, pic + look, "visuals", "sellers.buy+models.ask_vision", most_n=CF.COVERS + 1))
-    if S("FILM_MUSIC_MADE_ON", bool):      # the music made for this film (musicmade): three or four pieces usually, at most what its cell of the most pays
-        from whatifs import musicmade as MM
-        top = MM.most_pieces(); line = _step_line("film_music", "the music made for this film: three or four pieces, a bad one made once again, never over its cell of the most", min(MM.pieces_n(sec), top), MM.price_usd() * S("USD_INR", float), "sound", "sellers.buy", most_n=top)
-        line["calls"] = {"sell:music_made": line["n"]}; L.append(line)
-        L.append(_step_line("film_composer", "the composer's paper for that music: one short ask of our own reader, once more where it cannot be read", 1, 2.5, "sound", "models.ask", most_unit=MM.ASK_MOST_INR, role="composer"))
-    if S("MORE_TITLES_ON", bool):      # K40: comicfilm._more_titles, a painted film's one small call when its covers stand
-        from whatifs import comicidea as CI
-        L.append(_step_line("more_titles", "two more titles for YouTube's own test: one small call of the title writer when a painted film's covers stand", 1, CI.MORE_TITLES_INR, "ai_writing", "models.ask",
-                            most_unit=CI.MORE_TITLES_CEILING_INR, claude=CW.answers(CI.IDEA_ROLE)[0] == "c", role=CI.IDEA_ROLE))
     check_us, check_most, door = CF.look_inr(sec), CF.look_inr(sec, most=True), CF.door_inr(sec)
     door_top = CF.door_inr(sec, own=True)      # the most lines hold the door's whole room
     checks_n, doors_n = 1 + CF.ROUNDS + int(again or 0), 1 + int(again or 0)
@@ -677,7 +665,7 @@ _SHORT_DOOR = {"voice": "storyvoice.speak", "stranger": "models.ask_video", "fil
 def month_top(now=None):
     """The month's top in rupees: his Rs 20,000 tap's figure for AI and services with GitHub's machines at their public most (whatifs/allin.py)."""
     from whatifs import allin as AI
-    return max(int(dict(AI.cells(True))["BUDGET_CEILING_INR"]), AI.part((now or now_utc()).strftime("%Y-%m")) - int(AI.GH_MOST[True]))
+    return int(dict(AI.cells(True))["BUDGET_CEILING_INR"])
 
 def _mline(key, what, n, usual_inr, most_inr=None):
     return {"key": key, "what": what, "n": n, "usual_inr": round(float(usual_inr), 2), "most_inr": round(float(usual_inr if most_inr is None else most_inr), 2)}
@@ -745,38 +733,17 @@ def month_plan(n_long=20, n_short=20, top=None, now=None):
             "n_long": int(n_long), "n_short": shorts, "cuts": cuts, "market_inr": round(market, 2), "retry_inr": round(retry, 2),
             "short_usual_inr": round(short_one, 2), "long_usual_inr": round(by["long_films"]["usual_inr"] / max(1, n_long), 2)}
 
-def month_counted(top=None, now=None):
-    """The month the plan really runs, for the page: the count of long films is the planner's own (governor.long_kept) at its price of a painted, moving film (governor.long_price), their paid machine
-    as it sums it (paintalive.month_inr), the Shorts from the films' scenes, and the month's other lines. Never over the top: the Shorts give way first, then a film."""
-    import datetime as _dt
-    from whatifs import governor as G, paintalive as PA, scenecut as SC
-    now = (now or now_utc()).replace(day=1, hour=12, minute=0, second=0, microsecond=0); top = month_top(now) if top is None else int(top)
-    n = G.long_kept(now); price = G.long_price()
-    other = [x for x in month_plan(1, 1, top=top, now=now)["lines"] if x["key"] not in ("long_films", "shorts")]; rest = sum(x["usual_inr"] for x in other)
-    films = lambda k: k * price + PA.month_inr(k) + rest
-    planned_n = n
-    while n > 0 and films(n) > top: n -= 1
-    want = min(G.shorts_plan(now), n * max(1, SC.limit()) if SC.on() else G.shorts_plan(now))
-    shorts, own, moving = G.shorts_carried(now, n, top - films(n))
-    cuts = (["shorts"] if shorts < want else []) + (["long films"] if n < planned_n else [])
-    lines = [_mline("long_films", f"{n} long films at what a painted, moving film costs (Rs {price:,.0f} each)", n, n * price),
-             _mline("machine", "their moving scenes past the machine's free dollars", n, PA.month_inr(n)),
-             _mline("shorts", f"{shorts} Shorts, each staged anew from a scene of a film", shorts, own),
-             _mline("shorts_machine", "their moving pictures on the machine", shorts, moving)] + other
-    planned = round(sum(x["usual_inr"] for x in lines), 2)
-    return {"lines": lines, "top_inr": top, "planned_inr": planned, "left_inr": round(top - planned, 2), "n_long": n, "n_short": shorts, "long_inr": round(price, 2), "short_inr": round(own / shorts, 2) if shorts else 0.0, "cuts": cuts}
-
 def month_money_text(top=None, now=None):
     """The January table in docs/MONTH_MONEY.md, made by this code from the one list: one long film usual and at most,
     one Short, a month of 20 long films and 20 Shorts with all else, against the month's top, and what gives way first."""
     import datetime as _dt
     from whatifs import allin as AI
-    plan = month_counted(top=top, now=now); top = plan["top_inr"]
+    plan = month_plan(top=top, now=now); top = plan["top_inr"]
     end = _dt.date.fromisoformat(AI.CREDIT_LANE_END); end_words = f"{end.day} {end:%B}"
     _out = []; A = _out.append
     A("# January counted whole - what a month costs")
     A("")
-    A("Made by the code, with the cells of the start day (`whatifs/costguard.py`, `paid_steps` and `month_counted`, which asks the planner itself; written by `python tools/gen_docs.py`). "
+    A("Made by the code, with the cells of the start day (`whatifs/costguard.py`, `paid_steps` and `month_plan`; written by `python tools/gen_docs.py`). "
       "Every figure is read from the step's own price at today's prices, never typed twice. Painted places are bought "
       "once and kept, so they stand once below, not in every film.")
     A("")
@@ -789,7 +756,8 @@ def month_money_text(top=None, now=None):
     _long = paid_steps("long")
     for x in _long:
         A(f"| {x['what']} | {x['n']} | {x['usual_inr']:,.2f} | {x.get('ahead_usual_inr', x['usual_inr']):,.2f} | {x['most_inr']:,.2f} | {x.get('ahead_most_inr', x['most_inr']):,.2f} |")
-    lu = sum(x["usual_inr"] for x in _long if x["key"] != "skins"); lm = sum(x["most_inr"] for x in paid_steps("long", most=True) if x["key"] != "skins")
+    lu = next(x["usual_inr"] for x in plan["lines"] if x["key"] == "long_films") / plan["n_long"]
+    lm = next(x["most_inr"] for x in plan["lines"] if x["key"] == "long_films") / plan["n_long"]
     _skins_ahead_u = next((x.get("ahead_usual_inr", x["usual_inr"]) for x in _long if x["key"] == "skins"), 0.0)
     _skins_ahead_m = next((x.get("ahead_most_inr", x["most_inr"]) for x in _long if x["key"] == "skins"), 0.0)
     lau = sum(x.get("ahead_usual_inr", x["usual_inr"]) for x in _long) - _skins_ahead_u
@@ -804,21 +772,22 @@ def month_money_text(top=None, now=None):
     for x in short_steps():
         A(f"| {x['what']} | {x['n']} | {x['usual_inr']:,.2f} | {x['most_inr']:,.2f} |")
     A("")
-    A(f"## A month: {plan['n_long']} long films and {plan['n_short']} Shorts, and all else")
+    A("## A month: 20 long films and 20 Shorts, and all else")
     A("")
-    A("| line | count | usual (Rs) |")
-    A("|---|---|---|")
+    A("| line | count | usual (Rs) | at most (Rs) |")
+    A("|---|---|---|---|")
     for x in plan["lines"]:
-        A(f"| {x['what']} | {x['n']} | {x['usual_inr']:,.2f} |")
-    A(f"| the month's top | | {top:,.0f} |")
-    A(f"| planned | | {plan['planned_inr']:,.2f} |")
-    A(f"| left under the top | | {plan['left_inr']:,.2f} |")
+        A(f"| {x['what']} | {x['n']} | {x['usual_inr']:,.2f} | {x['most_inr']:,.2f} |")
+    A(f"| the month's top | | {top:,.0f} | |")
+    A(f"| planned (usual, with the painted covers' second tries held) | | {plan['planned_inr']:,.2f} | |")
+    A(f"| left under the top | | {top - plan['planned_inr']:,.2f} | |")
     A("")
     A("## What gives way first when it gets tight")
     A("")
     A(f"At the top the plan stands with {plan['n_long']} long films and {plan['n_short']} Shorts"
       + (f"; what gave way: {', '.join(plan['cuts'])}." if plan["cuts"] else "; nothing had to give way."))
-    A("The long films have the month's money and the machine's free dollars first. Then one Short for each long film, staged anew with its own upright paintings and moved by the machine; further Shorts only from what is left, and never a still one.")
+    A("In this order, and no other: first the Shorts, then the market look, then the second tries of the painted "
+      "covers. Never given way: the story, the voices, the count of long films before the Shorts, or a check of money.")
     A("")
     A("## The tenth of January")
     A("")
@@ -883,7 +852,7 @@ def stage_of(item, provider=""):
     i = str(item or "")
     if i.startswith(("claude_", "gemini_pro", "gemini_flash")): return "ai_writing"
     if i in ("gemini_tts", "eleven_tts"): return "tts"                  # tools V1: ElevenLabs' voice is bought on fal, but it is a voice, never a picture
-    if i.startswith(("eleven_sound", "gemini_music")): return "sound"   # tools V3: a Short's bed and moment sounds from ElevenLabs on fal; a film's own music from Google
+    if i.startswith("eleven_sound"): return "sound"                     # tools V3: a Short's bed and moment sounds from ElevenLabs on fal
     if i.startswith(("comment_", "community")): return "community"
     if i.startswith(("kling", "fal", "image", "still", "living", "premium", "thumb", "hero_clip")) or provider == "fal": return "visuals"      # STAGE 1 D4: a clip is a clip whoever sells it (sellers.buy books a Google clip too)
     return "other"
@@ -946,7 +915,7 @@ def ladder_mail(episode):
              "only cached / already-made assets were reused"][:lvl]
     try:
         NT.mail("cost_overrun", "Video finished with AI-side savings (cost overrun)", dedupe_key=f"overrun|{episode}", html=f"<p>{NT.title_of(episode, start=True)}: the AI writing cost ran above {S('OVERRUN_FACTOR')}x its estimate, so: "
-                  + "; ".join(steps) + ". Pictures, living stills and clips were NOT reduced. Your dashboard's Money tab shows the month's spending.</p>")
+                  + "; ".join(steps) + ". Pictures, living stills and Kling clips were NOT reduced. Your dashboard's Money tab shows the month's spending.</p>")
         return True
     except Exception as e:
         log(f"overrun email not sent: {str(e)[:120]}", "WARN", episode); return False

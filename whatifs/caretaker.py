@@ -8,7 +8,7 @@ JIO, JIO_WAS = "Google AI Pro (Jio)", "Keep the Jio plan active; renew AI Pro or
 JIO_SAYS = ("renew the plan, or do nothing and Google's free credit leaves the count by itself (a number in your Sheet's Settings line GEMINI_CREDIT_USD_MONTH: set it to 0). "
             "If your Google Drive space came with this plan, it shrinks with it, and while Drive is full no new Short is made: then keep the plan or delete large files.")
 
-EXPIRY_SEED = [("Anthropic key balance check", "", "Check the pipeline's Anthropic key still has a prepaid balance"),      # item 630 (TOOLS I3): was a row named after a Claude plan
+EXPIRY_SEED = [("Anthropic key balance check", "2026-12-10", "Check the pipeline's Anthropic key still has a prepaid balance"),      # item 630 (TOOLS I3): was a row named after a Claude plan
                (JIO, "2028-03-13", JIO_SAYS),
                ("GitHub merge key (GH_MERGE_TOKEN)", "", "GitHub -> Settings -> Developer settings -> Fine-grained tokens -> Regenerate; paste as the secret"),
                ("Relay key (GH_DISPATCH_TOKEN, Cloudflare)", "", "Regenerate the fine-grained token; paste into the Cloudflare Worker secret"),
@@ -31,7 +31,7 @@ def policy_rescue(items):
     note = ""
     try:
         from whatifs.models import ask
-        note = str(ask("policy_rescue", "You protect an AI-assisted YouTube channel of painted story films with one narrator, honest AI labels and "
+        note = str(ask("policy_rescue", "You protect a faceless, AI-assisted science YouTube channel with original scripts, recurring characters, honest AI labels and "
                        + cadence_words() + ". In 4 short plain sentences: what this platform change means for it, what to change, and whether "
                        "to stay paused. No jargon.", json.dumps(items)[:4000], want_json=False, max_tokens=500, fake_key="policy_rescue") or "").strip()[:900]
     except Exception as e: log(f"policy impact note skipped: {scrub(e)[:100]}", "WARN")
@@ -306,39 +306,17 @@ def backup_proof(now=None):
     finally:
         for p in (path, again):
             if os.path.exists(p): os.remove(p)
-    told = S("BACKUP_PROVEN").endswith("|not whole")      # no second card until one was whole
     set_setting("BACKUP_PROVEN", f"{month}|{b['name']}|{'not whole' if why else 'whole'}")
     if not why: NT.close_key("backup_bad|", "a newer backup is whole", prefix=True); log(f"the backup {b['name']} was rebuilt and counted: whole"); return "whole"
-    if not told: NT.send("backup_bad", f"The weekly backup of your Google Sheet is not whole: {why}. Your Sheet itself is fine. Make a copy of it now by hand (File, then Make a copy); the next weekly backup is tested again.",
-            [("Done", "OK")], tier="week", default="the next weekly backup is tested", expires_h=24 * 8, dedupe_key="backup_bad|proof")
+    NT.send("backup_bad", f"The weekly backup of your Google Sheet is not whole: {why}. Your Sheet itself is fine. Make a copy of it now by hand (File, then Make a copy); the next weekly backup is tested again.",
+            [("Done", "OK")], tier="week", default="the next weekly backup is tested", expires_h=24 * 8, dedupe_key=f"backup_bad|{b['name']}")
     return "not whole"
-
-BACKUP_CARD = "pipeline_stop|backup"
-
-def _backup_told(err):
-    """A backup that fails is one card until one is saved again, also after "Seen"; a success closes it. Never raises."""
-    try:
-        from whatifs import notify as NT
-        if err is None:
-            if any(x.get("dedupe_key") == BACKUP_CARD for x in NT.open_rows()): NT.close_key(BACKUP_CARD, "a backup was saved again")
-            return
-        try: since = max((str(r.get("ts") or "") for r in store().rows("Backups")), default="")
-        except Exception: since = ""
-        if any(x.get("dedupe_key") == BACKUP_CARD and str(x.get("created") or "") > since for x in store().rows("Owner_Actions")): return
-        NT.send("pipeline_stop", f"The backup of your Sheet could not be saved ({scrub(err)[:120]}). Look at your Drive's free room and your Sheet; it is tried again by itself.", default="films go on without a new backup", dedupe_key=BACKUP_CARD)
-    except Exception as x: log(f"the failing backup was not told: {scrub(x)[:120]}", "WARN")
-
 
 def backup(now=None):
     """Every tab as CSV in one zip but the private chat and what holds other channels' figures (BACKUP_LEFT_OUT, _ours_only), uploaded privately to
     Drive; the newest BACKUP_KEEP kept (older ones deleted). Returns the file name or ''."""
     if not S("SHEET_BACKUP_ON", bool): return ""
-    try: return _backup(now or now_utc())
-    except Exception as e:
-        _backup_told(e); raise
-
-def _backup(now):
-    name = f"reality_engine_backup_{now:%G-W%V}.zip"; st = store()
+    now = now or now_utc(); name = f"reality_engine_backup_{now:%G-W%V}.zip"; st = store()
     if any(r.get("name") == name for r in st.rows("Backups")): return ""
     buf = io.BytesIO(); counts = {}
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
@@ -363,34 +341,25 @@ def _backup(now):
                 from whatifs import publish as PUB; PUB.drive_delete(old["file"])
             except Exception as e: log(f"old backup not deleted: {scrub(e)[:80]}", "WARN")
         st.update("Backups", "name", old["name"], {"file": "deleted"})
-    _backup_told(None); log(f"Sheet backup saved ({name})"); return name
+    log(f"Sheet backup saved ({name})"); return name
 
 RESTORE_WORD = "RESTORE"      # the explicit word that writes a restore: without it restore only shows its plan (27 Dec 2026)
 RESTORE_NEVER = ("Settings", "Revenue_Log", "Cost_Log", "Specials", "Stories", "Posts",      # never restored over rows, not even with --over-living: the named tabs, and every tab that says what was sent or spent
                  "Episodes", "Orders_Out", "WA_Outbox", "Owner_Actions", "Release_Sheet", "Upload_Hashes", "Org_Audit", "Sessions", "Cache_Stats")      # films published, orders and messages sent, uploads sent, paid runs and spends - a live record is evidence, never overwritten by an old backup
-
-def _found_backups():
-    """The Backups tab is empty or lost: the weekly files themselves, found by their name in Drive, newest first, as rows without counts."""
-    try:
-        from whatifs import storymask as MASK
-        return [{"name": str(i), "file": str(i), "counts": ""} for i in MASK._in_store("reality_engine_backup_", starts=True)]
-    except Exception as e: log(f"restore: the backup files were not looked for in Drive ({scrub(e)[:100]})", "WARN"); return []
 
 def _good_backup(st, work, PUB):
     """(backups row, rebuilt store, [tabs in the zip]) of the newest weekly backup that rebuilds whole against the
     counts on its Backups row, trying older ones when a newer one does not; (None, None, []) when none is whole.
     The rebuilt store is kept in memory; the downloaded file is removed."""
     from whatifs import core as C
-    try: listed = [b for b in reversed(st.rows("Backups")) if str(b.get("counts") or "").strip() and str(b.get("file") or "").strip() not in ("", "deleted")]
-    except Exception as e: log(f"restore: the Backups tab cannot be read ({scrub(e)[:100]})", "WARN"); listed = []
-    for b in listed or _found_backups():      # a found file has no counts: it is good when it opens and rebuilds
-        counts = str(b.get("counts") or "")
+    for b in reversed(st.rows("Backups")):
+        if not str(b.get("counts") or "").strip() or str(b.get("file") or "").strip() in ("", "deleted"): continue
         path = os.path.join(work, "restore_" + str(b.get("name") or "backup.zip")); again = os.path.join(work, "restore_store.json"); got_path = path
         try:
             if os.path.exists(again): os.remove(again)
-            got_path = os.path.join(work, b["name"]) if FAKE and counts else PUB.drive_download(b["file"], path)
-            tmp = C.LocalStore(again); got = rebuild(got_path, tmp)
-            if counts and got != json.loads(counts):
+            got_path = os.path.join(work, b["name"]) if FAKE else PUB.drive_download(b["file"], path)
+            tmp = C.LocalStore(again)
+            if rebuild(got_path, tmp) != json.loads(b["counts"]):
                 log(f"restore: backup {b.get('name')} did not rebuild whole; trying an older one", "WARN"); continue
             with zipfile.ZipFile(got_path) as z: present = [n[:-4] for n in z.namelist() if n.endswith(".csv") and n[:-4] in TABS]
             return b, tmp, present
@@ -938,7 +907,7 @@ def yearly_look(now=None):
     now = now or now_utc(); y = now.strftime("%Y")
     if S("YEARLY_LOOK_YEAR") == y or now.month > 9 or paused(): return ""
     text = ("Three things only you can look at, once a year. 1. YouTube Studio, Content, column Restrictions: a copyright claim that blocks nothing is shown only there, and it can take a film's money. "
-            "2. The bank card at Google, Anthropic and fal: its end date, before it ends. 3. The recovery phone and recovery e-mail of the Google account that owns the channel: whoever loses them loses the channel.")
+            "2. The bank card at Google, Anthropic, ElevenLabs and fal: its end date, before it ends. 3. The recovery phone and recovery e-mail of the Google account that owns the channel: whoever loses them loses the channel.")
     r = NT.mail("yearly_look", "Three things only you can look at", f"<p>{html.escape(text)}</p>", dedupe_key=f"yearly_look|{y}", text=text)
     set_setting("YEARLY_LOOK_YEAR", y); return r
 

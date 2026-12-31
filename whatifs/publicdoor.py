@@ -57,14 +57,6 @@ def record(film_id, status, evidence=None, digest="", judge_version=""):
     _put(film_id, VERDICT, s, dict(evidence or {}, digest=str(digest or ""), judge_version=str(judge_version or "")))
 
 
-def judge_making(row, path=None):
-    """(status, evidence) of the making-of: its check is code alone (makingof.verdict), and the door writes what it says. No other row is judged here."""
-    from whatifs import makingof as MK
-    if str((row or {}).get("kind") or "") != MK.KIND: return "void", {"why": "not the making-of"}
-    st, ev = MK.verdict(row, path); record(row["id"], st, ev, ev.get("digest", ""), ev.get("version", ""))
-    return st, ev
-
-
 def record_stills(film_id, answer, evidence=None):
     """JOB 45 item 1: the stills look's same-figure / one-style answer of a Short's make: "pass", "fail" or "void" (anything else is refused)."""
     a = str(answer or "").strip().lower()
@@ -195,21 +187,18 @@ def record_taken(film_id, vid):
     _put(film_id, TAKEN, "confirmed", {"vid": str(vid or "")})
 
 
-def _status_of(film_id, strict=False):
-    """strict: a tab that cannot be read raises - for the one who must not take "not read" for "no refusal"."""
+def _status_of(film_id):
     fid = str(film_id or ""); st = store()
     for tab, key in (("Episodes", "episode_id"), ("Specials", "id")):
         try: r = next((x for x in st.rows(tab) if str(x.get(key) or "") == fid), None)
-        except Exception:
-            if strict: raise
-            r = None
+        except Exception: r = None
         if r: return str(r.get("status") or "")
     return ""
 
 
-def his_refusal(film_id, status=None, strict=False):
+def his_refusal(film_id, status=None):
     """True for a film HE refused: HELD_BY_OWNER, KILLED or a Short whose status starts "HELD (his word". Never renamed, never judged, never posted."""
-    s = str(_status_of(film_id, strict) if status is None else status or "")
+    s = str(_status_of(film_id) if status is None else status or "")
     if s.upper() == "HELD_BY_OWNER" and str(film_id or "") in _HIS_BACK: return False      # JOB 34 Z6: his own hold, taken back by his own tap (his_back)
     return s.upper() in REFUSALS or s.startswith(HIS_WORD)
 

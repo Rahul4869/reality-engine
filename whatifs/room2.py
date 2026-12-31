@@ -7,15 +7,15 @@ JURY = (("jury", "Gemini Pro"), ("jury_flash", "Gemini Flash"), ("jury_claude", 
 JOKE_JURY = (("jury", "Gemini Pro"), ("jury_claude", "Claude Sonnet"))
 LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 
-DRAFT_RUBRIC = ("Rank these narrations of a what-if story, best first. Judge ONLY what a viewer would feel: (1) would a "
+DRAFT_RUBRIC = ("Rank these narrations for an animated courtroom-comedy science show, best first. Judge ONLY what a viewer would feel: (1) would a "
                 "stranger keep watching after the first 10 seconds; (2) clear stakes and a curiosity gap that pays off; (3) escalation with 'but/therefore', "
-                "no 'and then'; (4) genuinely funny character moments; (5) an ending that lands. Ignore length differences. The "
+                "no 'and then'; (4) genuinely funny character moments; (5) accurate science; (6) a verdict that lands. Ignore length differences. The "
                 "narrations are anonymous; never guess who wrote them.")
-JOKE_RUBRIC = ("Rank these alternative lines for ONE moment of a what-if story, funniest first. A great line is surprising, "
+JOKE_RUBRIC = ("Rank these alternative lines for ONE moment of an animated courtroom-comedy science show, funniest first. A great line is surprising, "
                "clear on one listen, true to the speaking character, and lands its punch word last. Lines are anonymous.")
 
 def _rubric(kind):
-    """v12 V2a: the jury ranks by the episode's format ('drafts' | 'jokes'); a film without one gets the plain rubrics above."""
+    """v12 V2a: the jury ranks by the episode's format ('drafts' | 'jokes'); the trial keeps the rubrics above."""
     from whatifs import formats as FMT
     return FMT.rubric(kind) or (DRAFT_RUBRIC if kind == "drafts" else JOKE_RUBRIC)
 

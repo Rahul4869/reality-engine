@@ -556,14 +556,7 @@ def back(ep, now=None):
     if r is None or not e.get("yt_id"): return f"{ep}: nothing to bring back"
     from whatifs import publicdoor as DOOR
     now = now or now_utc()
-    from whatifs import publish as PUB
-    got = (PUB.yt_look([e["yt_id"]]) or {}).get(e["yt_id"])      # what YouTube shows NOW is compared before anything is opened
-    if not got: return "YouTube could not be read, so nothing was changed - tap Bring it back again."
-    if got.get("publish_at") or got.get("privacy") == "unlisted":
-        return f"Part 2 was changed in YouTube Studio (it is {'set to a time' if got.get('publish_at') else 'unlisted'}), so it is left as you set it. If it should be public, set it there."
-    if got.get("privacy") == "public": ok, note = True, "it was public already"
-    else:
-        with DOOR.his_back(ep): ok, note = HG.go_public(e["yt_id"], now, "appetite back")      # JOB 34 Z6: his Undo's hold is "not yet", no judgement of the film - his own way back is not refused for it (the door's other questions stand)
+    with DOOR.his_back(ep): ok, note = HG.go_public(e["yt_id"], now, "appetite back")      # JOB 34 Z6: his Undo's hold is "not yet", no judgement of the film - his own way back is not refused for it (the door's other questions stand)
     if not ok: return f"Part 2 could not be made public again ({note}); it stays private - tap Bring it back again."
     was = (re.findall(r"was (LIVE|SCHEDULED)", str(r.get("note") or "")) or ["SCHEDULED"])[-1]
     st.update("Episodes", "episode_id", ep, {"status": was, "updated": iso(), **({} if was == "LIVE" else {"slot_et": iso(now)})})

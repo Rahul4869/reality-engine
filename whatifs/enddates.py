@@ -531,8 +531,8 @@ def start_monthly(now=None, request=None):
         what = (f"The monthly look found that the same error stopped a job or held a film on {len(days)} of the last {ERR_WINDOW} days (last on "
                 f"{', '.join(days[-3:])}), with no repair of it under way or merged since. The error, as it stands in the Run_Log: {scrub(g['line'])[:600]}. "
                 f"Put this tag in the pull request body so that this fault is known again: {item['tag']}.")
-    spec = ("REPAIR. " + what + " Mend the cause" + (" before that date with what replaces it," if item["end"] else ",") + " never by leaving out or shrinking what failed. "
-            "A new model only by the usual exam and two days' rule; no price and no limit is raised.")
+    spec = ("REPAIR. " + what + " Fix it the usual way: the exam and the two days' rule, no price and no limit is raised. "
+            "Change nothing by itself: no model, price or limit moves without the usual exam and the two days' rule.")
     hist.append({"name": item["name"], "where": item["where"], "end": item["end"], "source": item["source"],
                  "at": now.strftime("%Y-%m-%d"), "line": line, **({"tag": item["tag"]} if item.get("tag") else {})})
     set_setting("END_DATE_REPAIRS", json.dumps(hist[-60:], separators=(",", ":")))

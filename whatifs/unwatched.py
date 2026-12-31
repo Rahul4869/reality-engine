@@ -224,19 +224,6 @@ def standin(now=None, begun=False):
     if m not in ("gem_pro", "gem_flash") or not STY.on() or G.production_room_inr() <= 150: return []
     return [("g", m)] if begun or ((claude_empty(now) or MDL._held("c")) and STY.ready_n(now) < STY.STOCK_LEAST) else []
 
-STOOD = {}      # film id (or the idea round's) -> the steps Google answered in Claude's place, in this job
-
-def stood(episode, step):
-    """31 Dec 2026 (F2): models.ask says that a step meant for Claude was answered by Google. Noted while Claude has no money."""
-    from whatifs import models as MDL
-    if not episode or not (claude_empty() or MDL._held("c")): return
-    if step not in STOOD.setdefault(str(episode), []): STOOD[str(episode)].append(step); log(f"the stand-in did the step {step}: Claude has no money", "INFO", str(episode))
-
-def name_steps(p):
-    """The film's record p names every step the stand-in did, the steps of earlier jobs kept."""
-    if got := [s for s in STOOD.get(str(p.get("id")), []) if s not in (p.get("standin") or [])]: p["standin"] = list(p.get("standin") or []) + got
-    return p
-
 def claude_waits(now=None):
     """The reason why no Short may start, or "": the free line is over, no credit is bought and no written story lies ready, so the film would stop at its writer. A story that lies ready is filmed: the others' work has a stand-in."""
     from whatifs import storyshort as STY
@@ -416,7 +403,7 @@ def studio_week(now=None):
     NT.send(STUDIO_KIND, STUDIO_TEXT, studio_buttons(), tier="week", default="it closes itself when next week's look comes", dedupe_key=DUT.STUDIO_KEY); return 1
 
 
-# ------------------------------------------------------------------ A16: Google's monthly credit, used in full (it was Google AI Ultra's USD 40; that plan was dropped, item 1414)
+# ------------------------------------------------------------------ A16: the USD 40 a month of Google AI Ultra, used in full
 ULTRA_LAST_D = 4                # the days of a month in which what is left of the credit is known well enough
 
 def _ultra_left(now):
@@ -425,10 +412,8 @@ def _ultra_left(now):
     from whatifs.org import finance as FIN
     have = FIN.google_credit_inr(now); used = FIN.google_cover(now)
     if have <= used: return 0.0
-    short, long_ = G.google_parts(); made = SH.made_this_month(now); kept = G.long_kept(now)
-    from whatifs import paintalive as PA      # the scenes the machine's month does not carry are bought from Google
-    bought = PA.bought_inr(kept * (PA.FILM_USD + PA.SHORT_USD) - PA.month_usd_left()[1]) if G.long_first() and PA.by_machine() else 0.0
-    return have - used - G._shorts_owed(now, made) * max(short, used / made if made else 0.0) - kept * long_ - bought
+    short, long_ = G.google_parts(); made = SH.made_this_month(now)
+    return have - used - G._shorts_owed(now, made) * max(short, used / made if made else 0.0) - G.long_kept(now) * long_
 
 def _to_draw(now):
     """The first story that lies ready, was never begun and has no paid pictures - not the very next one: its own film may be in the making this hour."""
@@ -442,7 +427,7 @@ def pictures_due(now=None):
     import calendar
     from whatifs import sellers as SL, storypics as PICS, storyshort as ST
     now = now or now_utc()
-    if not S("ULTRA_AHEAD_ON", bool) or calendar.monthrange(now.year, now.month)[1] - now.day >= ULTRA_LAST_D or str(S("ULTRA_AHEAD_SHUT") or "") == f"{now:%Y-%m-%d}" or not ST.on() or not S("STORY_3D_ON", bool): return False      # pictures for a 3D story only while that road is on
+    if not S("ULTRA_AHEAD_ON", bool) or calendar.monthrange(now.year, now.month)[1] - now.day >= ULTRA_LAST_D or str(S("ULTRA_AHEAD_SHUT") or "") == f"{now:%Y-%m-%d}" or not ST.on(): return False
     room = _ultra_left(now)
     if room <= 0 or not SL.door("pic_google")[0]: return False
     st = _to_draw(now); return st is not None and room >= PICS.ahead_inr(st)

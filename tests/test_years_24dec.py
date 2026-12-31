@@ -2,7 +2,6 @@
 import datetime as dt, json, os, re, sys
 import pytest, time_machine, yaml
 from whatifs import core, manage as MG, notify as NT, publicdoor as DOOR, shorts2 as SH2
-from tests.channel_mark import mark_our_channel
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 D, H = dt.timedelta(days=1), dt.timedelta(hours=1)
@@ -282,7 +281,7 @@ def test_26_not_in_his_pause_and_nought_days_is_off(live, setting):
 def test_26_a_finished_short_waits_out_the_rest_and_his_tap_ends_it(live, monkeypatch, setting):
     from whatifs import launch as LA, release as REL, storycold as COLD
     from tests.test_v12_release import NOW, _count, _row, _shipped_cells, _short
-    monkeypatch.setattr(DOOR, "LEGACY", True); _shipped_cells(setting); setting("STORY_ON", "FALSE"); monkeypatch.setattr(LA, "uploads_open", lambda *a, **k: True); n = _count(monkeypatch); mark_our_channel()
+    monkeypatch.setattr(DOOR, "LEGACY", True); _shipped_cells(setting); setting("STORY_ON", "FALSE"); monkeypatch.setattr(LA, "uploads_open", lambda *a, **k: True); n = _count(monkeypatch)
     with _at(NOW):
         setting("POSTING_RESTS_UNTIL", _z(NOW + 3 * D)); _short(monkeypatch, setting, "SHREST"); r = _row("SHREST"); assert not r["yt_id"] and n["youtube"] == 0 and r["status"].startswith("UPLOAD_WAITING (posting rests until"), r["status"]
         REL.settle(NOW + 2 * D); assert n["youtube"] == 0

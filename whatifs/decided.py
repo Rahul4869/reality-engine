@@ -156,7 +156,6 @@ TRACE_KEYS = {
     "sound_worlds": ("sound_worlds", "world_sounds", "sound_world", "sound_did", "sounds"),
     "painted": ("painted", "painted_did"),
     "beside_hit": ("beside_hit",),
-    "early_look": ("early_look",),
     "comic_film": ("comic_film",),
     "joined": ("joined", "join", "joined_film"),
     "scene_cut": ("scene_cut", "scenecut", "scene_made"),
@@ -294,21 +293,6 @@ def _answer_switch(e, snap, restored=False):
     return IN_NAME_ONLY, {}
 
 
-def _switch_now(e, snap, restored=False):
-    """_answer_switch, and a law the code leaves out today (_not_run) that left no mark is off, not in name only: no strike, no case for the Repair Bot."""
-    ans, meta = _answer_switch(e, snap, restored=restored)
-    return (NOT_THERE, {"off": True}) if ans == IN_NAME_ONLY and _not_run(e) else (ans, meta)
-
-
-def _not_run(e):
-    """Does the code leave this law out today, by another cell? "needs": cells that must all be TRUE for it; "not_when": cells that, all TRUE, leave it out. A mark that is there still counts."""
-    if e.get("after_films"):      # it has nothing to do before so many long films are public (the making-of)
-        from whatifs import makingof as MK
-        if len(MK.films()) < S(e["after_films"], int): return True
-    off = e.get("not_when") or ()
-    return any(not S(c, bool) for c in e.get("needs") or ()) or bool(off) and all(S(c, bool) for c in off)
-
-
 def _answer_film(e, film):
     if not isinstance(film, dict) or not film.get("_has_record"): return NOT_READ
     fid = e.get("id")
@@ -342,8 +326,6 @@ def _answer_film(e, film):
     if fid == "FILM_CAPTIONS":
         for k in ("captions", "captions_made", "srt", "caption"):
             if _truth(film.get(k)): return THERE
-        # a drawn film's own captions go up with it (comicfilm._went), which writes on its row when YouTube did not take them
-        if str(film.get("format") or "") == "comic" and str(film.get("yt_id") or "").strip() and "captions did not upload" not in str(film.get("checks") or ""): return THERE
         return THERE if _walk(film, ("captions", "captions_made", "srt", "caption")) is not None else NOT_THERE
     if fid == "FILM_DESC_CHAPTERS":
         if _truth(film.get("desc_chapters")) and not isinstance(film.get("desc_chapters"), dict): return THERE
@@ -449,13 +431,12 @@ def weekly(now=None):
                 acc_restore = _restore(e, snap)
                 if acc_restore: restored.append(eid)
         if early: continue
-        if kind == "switch": ans, meta = _switch_now(e, snap, restored=acc_restore)
+        if kind == "switch": ans, meta = _answer_switch(e, snap, restored=acc_restore)
         elif kind == "learn": ans = _answer_learn(e, snap)
         else:
             if e.get("when") and not S(str(e["when"]), bool): continue
             f = snap["by_id"].get(snap["films"][-1]["id"]) if snap["films"] else None
             ans = _answer_film(e, f) if f else NOT_READ
-            if ans != THERE and _not_run(e): continue
         out[eid] = ans
         old = ids.get(eid) if isinstance(ids.get(eid), dict) else {}
         strikes, faulted = int(old.get("strikes") or 0), bool(old.get("faulted"))
@@ -488,13 +469,12 @@ def answers(now=None):
     snap = _snapshot(); out = {}
     for e in load():
         kind = str(e.get("kind") or "")
-        if kind == "switch": out[e["id"]] = _switch_now(e, snap)[0]
+        if kind == "switch": out[e["id"]] = _answer_switch(e, snap)[0]
         elif kind == "learn": out[e["id"]] = _answer_learn(e, snap)
         else:
             if e.get("when") and not S(str(e["when"]), bool): continue
             f = snap["by_id"].get(snap["films"][-1]["id"]) if snap["films"] else None
-            ans = _answer_film(e, f) if f else NOT_READ
-            if ans == THERE or not _not_run(e): out[e["id"]] = ans
+            out[e["id"]] = _answer_film(e, f) if f else NOT_READ
     return out
 
 
@@ -512,9 +492,7 @@ def after_film(fid, record=None, now=None):
     out = {}
     for e in entries("film"):
         if e.get("when") and not S(str(e["when"]), bool): continue
-        ans = _answer_film(e, film)
-        if ans != THERE and _not_run(e): continue
-        out[e["id"]] = ans
+        out[e["id"]] = _answer_film(e, film)
     state = dict(_state()); state["film"] = {"film": str(fid), "at": core.iso(now), "answers": out}; _put_state(state)
     return out
 

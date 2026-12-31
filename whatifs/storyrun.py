@@ -315,7 +315,7 @@ def judged(made, st, v, pl, rec, ep, wd):
 
 
 # ------------------------------------------------------------------ the next posting slot
-def slot(now=None, hit=False, whose=""):
+def slot(now=None, hit=False):
     """The next hour of the cell STORY_SLOTS_ET (hours of the day in New York, where most of our viewers are) that is at least SLOT_AHEAD_H away and PUBLIC_GAP_H from every other film of ours (release.gap_to; hit = it follows a hit and stands beside the film of the day), out or promised on an open card (release keeps them
     apart at the door: a second film of the same hour went out in the night). None = the cell is empty or unreadable, or no hour is free: his card waits as long as any Short's."""
     from zoneinfo import ZoneInfo
@@ -323,18 +323,14 @@ def slot(now=None, hit=False, whose=""):
     now = now or now_utc(); ny = ZoneInfo("America/New_York")
     try: hours = sorted({int(x) % 24 for x in str(S("STORY_SLOTS_ET") or "").split(",") if x.strip()})
     except ValueError: return None
-    from whatifs import reachhelps as REACH      # whose = the Short the hour is for: its minute is moved off the quarter mark BEFORE the hour is held against the other films
-    here = now.astimezone(ny); all_ = [REACH.planned(dt.datetime(d.year, d.month, d.day, h, tzinfo=ny), whose) for k in (0, 1, 2) for d in [here.date() + dt.timedelta(days=k)] for h in hours]
+    here = now.astimezone(ny); all_ = [dt.datetime(d.year, d.month, d.day, h, tzinfo=ny) for k in (0, 1, 2) for d in [here.date() + dt.timedelta(days=k)] for h in hours]
     try: gap = REL.gap_to(hit); taken = [(t, gap(i)) for i, t in [*REL.outs(), *((str(r.get("episode_id") or ""), parse_iso(r.get("expires_at"))) for r in store().rows("Owner_Actions") if r.get("kind") == "special_ready" and r.get("status") == "OPEN")] if t]
     except Exception as e: log(f"the hours of our other films were not read ({scrub(e)[:120]}): the next hour is taken", "WARN"); taken = []
     return next((t.astimezone(dt.timezone.utc) for t in all_ if t >= now + dt.timedelta(hours=SLOT_AHEAD_H) and all(abs((t - x).total_seconds()) >= apart * 3600 for x, apart in taken)), None)
 
-def slot_h(now=None, hit=False, whose=""):
+def slot_h(now=None, hit=False):
     """Hours until the next slot, or None."""
-    from whatifs import reachhelps as REACH
-    now = now or now_utc(); t = slot(now, hit, whose)
-    if t is not None and whose: REACH.noted(whose, t, now)
-    return None if t is None else round((t - now).total_seconds() / 3600, 2)
+    now = now or now_utc(); t = slot(now, hit); return None if t is None else round((t - now).total_seconds() / 3600, 2)
 
 
 # ------------------------------------------------------------------ one story, from the question what is due to his card
@@ -417,7 +413,7 @@ def rest(ep, need):
 def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False, rehearse=False, own=0.0):
     """shorts2.run for a story, under its own ceiling (governor.film_starts). Returns its record, or {"ok": False, "skipped" or "held" ...}."""
     from whatifs import governor as G
-    if not S("STORY_3D_ON", bool): return {"ok": False, "skipped": "no 3D", "why": "no story is made in 3D pictures any more: a Short is a scene of a long film of the stage (cell STORY_3D_ON)"}
+    if not S("STORY_3D_ON", bool) and not rehearse and not own: return {"ok": False, "skipped": "no 3D", "why": "no story is made in 3D pictures any more: a Short is a scene of a long film of the stage (cell STORY_3D_ON)"}
     try: return _run(force, publish, now, episode_id, skip_wait, rehearse, own)
     finally: G.film_over()
 

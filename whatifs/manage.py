@@ -129,8 +129,7 @@ def pause_refused(title, vid, at, ref):
             f"tap Save: https://studio.youtube.com/video/{vid}/edit", episode=ref, dedupe_key=f"uploads_private|pause|{ref}")
 
 def light_pass():
-    """A quiet pass of the clock does only what may never wait: a woken Short, his KILL, and in a pause the films that still carry a date."""
-    from whatifs import reachhelps as REACH; REACH.restore()
+    """A quiet pass of the clock does only what may never wait: his KILL, and in a pause the films that still carry a date."""
     kill_check()
     if paused(): hold_scheduled("paused")
     return {"action": "quiet"}
@@ -458,7 +457,6 @@ def tick():
     JOB["name"] = "tick"; FAULTS.clear()
     try: store().hold(TICK_TABS + DASH_TABS + WORD_TABS + _exam_tab(), TICK_READ_KEEP_S)             # JOB 2B N1 (LIVE_AUDIT A2/A3): the tabs it reads in ONE request, kept for its first minute - a failed batch only means the reads as before
     except Exception as x: log(f"the tick's one batch read skipped: {scrub(x)}", "WARN")
-    from whatifs import reachhelps as REACH; REACH.restore()      # first of all, paused or not: a Short the wake set private is public again (never raises)
     kill_check()
     try:                                                               # T11 of job 26 (R10): YouTube's own clock never posts a film the judge did not pass (paused or not)
         from whatifs import publicdoor as DOOR, judgejob as JJ; DOOR.sweep_private(); JJ.tick()      # T12: the waiting films judged, their judged hours counted (not while paused; PR 0: nor on a machine without ffmpeg)
@@ -659,16 +657,14 @@ def tick():
             if (S("CASEFILES_ON", bool) and not made and now_utc().day >= S("CASEFILES_DAY", int) and len(SPO.eligible()) >= S("CASEFILES_CASES", int)
                     and str(S("CASEFILES_LAST_DISPATCH") or "")[:7] != mk and not CON_CF._channel_lock()):      # FX-D2 (RVD_D 3): the channel's two locks, as the compilation's due()
                 from whatifs import builds as BLD, publicdoor as DOOR
-                ok_c, why_c = DOOR.may_start("casefiles")
-                if not ok_c: raise _NotStarted(why_c)      # T12 of job 26; K32: the door's own reason
+                if not DOOR.may_start("casefiles")[0]: raise _NotStarted("the film judge is not ready")      # T12 of job 26
                 if BLD.dispatch("special.yml", {"kind": "casefiles"}): set_setting("CASEFILES_LAST_DISPATCH", iso())
         except Exception as x: log(f"Case Files dispatch skipped: {scrub(x)}", "WARN")
         try:                                                    # v12 F301: the month's compilation (last month's cases + a new commentary), once a month from the second month on; COMPILATION_ON ships TRUE since F301-b (the judges of the new words)
             from whatifs import spinoff as SPO
             if SPO.due():
                 from whatifs import builds as BLD, publicdoor as DOOR
-                ok_m2, why_m2 = DOOR.may_start("compilation")
-                if not ok_m2: raise _NotStarted(why_m2)      # T12 of job 26; K32: the door's own reason
+                if not DOOR.may_start("compilation")[0]: raise _NotStarted("the film judge is not ready")      # T12 of job 26
                 if BLD.dispatch("special.yml", {"kind": "compilation"}): set_setting("COMPILATION_LAST_DISPATCH", iso())
         except Exception as x: log(f"Compilation dispatch skipped: {scrub(x)}", "WARN")
         try:                                                    # PR 0: a Short that still waits for the film judge gets one job with ffmpeg (this machine has none)
@@ -709,7 +705,6 @@ def tick():
             from whatifs import digests as DGS; DGS.tick()
         except Exception as x: log(f"WhatsApp briefs skipped: {scrub(x)}", "WARN")
     except Exception as x: log(f"owner messages skipped: {scrub(x)}", "WARN")
-    REACH.tick()                                                # the helps for reach, after Publishing's own pass: hashtags, stories, second openings, one wake (never raises)
     try:                                                        # v12: the organisation's SLA watchdog (overdue memos climb the ladder) and the check for runs that never reported
         from whatifs.org import memos as MEMO, runner as ORGR, execute as EXE
         if ORGR.on(): MEMO.watchdog(); ORGR.audit(); EXE.engine_tick()          # the Execution Engine's pass: start, verify or roll back every change made by ticket
@@ -787,8 +782,7 @@ def tick():
         from whatifs import dash as DS
         DS.publish()
     except Exception as x: log(f"dashboard snapshot skipped: {scrub(x)}", "WARN")
-    from whatifs import storyshort as STY_V
-    if not STY_V.on() and not S("VOICE") and not _designed_voices_ok():           # the older long videos only; v10.2 (#9): with the four designed voices passing Voice_Check, no narrator pick is needed
+    if not S("VOICE") and not _designed_voices_ok():           # v10.2 (#9): with the four designed voices passing Voice_Check, no narrator pick is needed
         t = parse_iso(S("VOICE_SAMPLES_AT"))
         if not t: return {"action": "waiting_for_voice_samples"}
         if now_utc() - t > dt.timedelta(hours=S("VOICE_WAIT_HOURS", float)):
@@ -3022,7 +3016,7 @@ def _meta_ids():
             app = requests.get(GV + "app", headers={"Authorization": "Bearer " + k}, timeout=30).json()
             live = requests.get(GV + str(app.get("id", "")), headers={"Authorization": "Bearer " + k}, params={"fields": "name,app_mode"}, timeout=30).json() if app.get("id") else {}
             mode = str(live.get("app_mode") or "").lower()
-            if mode: status("meta_app_live", mode == "live", mode + (" - switch the app to Live" if mode != "live" else ""))
+            if mode: status("meta_app_live", mode == "live", mode + (" - switch the app to Live (SETUP_CHECKLIST Step 8.8)" if mode != "live" else ""))
             else: status("meta_app_live", True, "informational: a Page token cannot read App Mode; check once in developers.facebook.com that the app is Published/Live")
         except Exception as e: status("meta_app_live", True, "informational: App Mode not readable with a Page token (" + str(e)[:120] + "); check the Meta dashboard once")
     except Exception as e: status("meta_connected", False, str(e)[:300])

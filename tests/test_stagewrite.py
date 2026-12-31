@@ -170,14 +170,14 @@ def test_c_an_answer_cut_in_the_middle_is_asked_again_and_comes_out_without_a_ha
     assert w.steps() == ["rooms", "rooms", "shots", "shots", "shots", "shots"] and "COULD NOT BE USED" in w.log[3][2] and hard(got) == []
 
 
-def cell(monkeypatch, value, **more):
+def cell(monkeypatch, value):
     had = {k: v[0] for k, v in core.DEFAULTS.items()}
-    monkeypatch.setattr(core, "settings", lambda refresh=False: dict(had, COMIC_DRAWER=value, **more))
+    monkeypatch.setattr(core, "settings", lambda refresh=False: dict(had, COMIC_DRAWER=value))
 
 
 def test_c_comicwrite_calls_the_stage_when_the_cell_says_so_and_a_film_keeps_its_drawer(tmp_path, monkeypatch):
     for k in ("MOVE_LAW_ON", "PROMISE_ON"): monkeypatch.setitem(core.DEFAULTS, k, ("FALSE", ""))      # steps of 27 Dec 2026 with tests of their own: this writer can neither move nor promise
-    cell(monkeypatch, "stage", PAINTED_ON="FALSE")      # the old stage road
+    cell(monkeypatch, "stage")
     class Both(T.Writer):
         def __init__(self):
             super().__init__()
@@ -191,9 +191,9 @@ def test_c_comicwrite_calls_the_stage_when_the_cell_says_so_and_a_film_keeps_its
             return super().__call__(role, prompt, **kw)
     w = Both(); got = CW.run(T.IDEA, "K1", ask=w, work=str(tmp_path), **QUIET)
     assert T.steps(w)[-5:] == ["rooms", "shots", "shots", "shots", "reshoot"] and got["drawer"] == "stage" and got["rooms"] and sorted(got) == ["chapters", "drawer", "guessed", "left", "lines", "paper", "rooms", "rows", "rupees", "soft"]      # "guessed": the ending guesses, empty with the cell off
-    cell(monkeypatch, "cutout", PAINTED_ON="FALSE")
+    cell(monkeypatch, "cutout")
     w2 = Both(); again = CW.run(T.IDEA, "K1", ask=w2, work=str(tmp_path), **QUIET); assert w2.log == [] and again["drawer"] == "stage" and again["rows"] == got["rows"], "written for the stage, it stays"
-    old = CW.run(T.IDEA, "K2", ask=T.Writer(), work=str(tmp_path / "old"), **QUIET); cell(monkeypatch, "stage", PAINTED_ON="FALSE")
+    old = CW.run(T.IDEA, "K2", ask=T.Writer(), work=str(tmp_path / "old"), **QUIET); cell(monkeypatch, "stage")
     w3 = Both(); kept = CW.run(T.IDEA, "K2", ask=w3, work=str(tmp_path / "old"), **QUIET); assert w3.log == [] and "drawer" not in kept and kept["rows"] == old["rows"], "written for drawings, it stays"
 
 

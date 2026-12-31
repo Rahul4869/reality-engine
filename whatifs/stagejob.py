@@ -11,7 +11,6 @@ from whatifs import cloud_stage as CD, comicstage as CG, setfilm as SF, setplan 
 
 MACHINES = 4                    # stage.yml's machines
 WAIT_H, STARTS, LAST_H = 1.0, 3, 2.75         # a run that brought no end for so long is asked again (one more waits behind it, and draws only what is missing); so many starts for one round of a film
-LAST_START = "stage: the last start left scenes missing"      # Run_Log, K45: the film is held for it now - the Repair Bot reads it (tools/repair.py)
 JOB_USD = {"modal": 0.15, "machines": 0.60}      # GitHub's own minutes of a road once the code is private (an estimate: one machine that waits; four that draw at 1280 x 720)
 SMALL = (1280, 720)
 WHAT = "scene{:03d}"
@@ -179,14 +178,12 @@ def again(p, k):
     """The check found scene k broken: what is kept of it no longer counts, so the machines draw it anew (the archive itself stays in Drive)."""
     SPL._row(SF.MADE, f"{p['id']}|{WHAT.format(k)}", json="{}")
 
-def _practice(p): return bool(p.get("hand")) and not p.get("no_practice")      # a film made by hand in a pause: comicfilm._film says when that is over
-
 def _film(film, now):
     """The film in the making when it is this one and may be worked on, else the reason why not."""
     from whatifs import comicfilm as CF, manage as MG
     p = CF.current() if re.fullmatch(r"[A-Z0-9]{3,30}", str(film or "")) else None
     if not p or p["id"] != film: return None, "this film is not in the making"
-    if MG.paused() and not _practice(p): return None, "the engine is paused"
+    if MG.paused() and not p.get("hand"): return None, "the engine is paused"
     return p, ""
 
 def _load(p, wd):
@@ -354,7 +351,7 @@ def part(film, k, now=None):
 def _go_on(p):
     """The pictures are all home: the maker is started again (a film started by hand stays a practice). The one place this is asked, painted film or stage film."""
     from whatifs import builds as BLD
-    return bool(BLD.dispatch("special.yml", {"kind": "set", **({"rehearse": "true"} if _practice(p) else {})}))
+    return bool(BLD.dispatch("special.yml", {"kind": "set", **({"rehearse": "true"} if p.get("hand") else {})}))
 
 def done(film, now=None):
     """After the last machine: when every scene is there the film's own job is started at once; what is missing is asked for again at once, as long as the round has a start left."""
@@ -370,7 +367,6 @@ def done(film, now=None):
             if int(p.get("draws") or 0) < STARTS:
                 try: _ask(p, left, now, script, wd)
                 except SF.Waits as x: log(f"stage: {p['id']}: {x}", "INFO", p["id"])
-            else: log(f"{LAST_START} of {p['id']}: {len(left)} segments", "WARN", p["id"])
             return False
         return _go_on(p)
     _rate(p, script, wd, rows, clock)
@@ -381,6 +377,5 @@ def done(film, now=None):
             if int(p.get("draws") or 0) < STARTS:
                 try: _ask(p, left, now, script, wd)
                 except SF.Waits as x: log(f"stage: {p['id']}: {x}", "INFO", p["id"])
-            else: log(f"{LAST_START} of {p['id']}: {len(left)} scenes", "WARN", p["id"])
             return False
         return _go_on(p)

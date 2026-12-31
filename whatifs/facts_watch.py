@@ -132,7 +132,7 @@ def _action(c):
     if c["class"] == "A":
         return (f"research question to R&D (rnd.gaps; an adoption is an experiment with a holdout): {c['lever']}" if c["lever"] in LV.LEVERS      # AF-L5: the words say what is done - rnd.gaps opens the question
                 else "research question to R&D (rnd.gaps; no lever of ours: a build waits while ORG_BUILDS_ON is FALSE)")
-    if c["class"] == "B": return f"{S('NEEDS_HOUR_IST', int)}:00 list: leave it (default), expires in 7 days; it holds no post" + ("; a per-post click is offered (claim confirmed)" if c["confirmed"] and c["claim"] else "")
+    if c["class"] == "B": return "18:00 list: leave it (default), expires in 7 days; it holds no post" + ("; a per-post click is offered (claim confirmed)" if c["confirmed"] and c["claim"] else "")
     if c["class"] == "C": return "research question to R&D (rnd.gaps; a format or look, for D14)"
     return "nothing"
 
