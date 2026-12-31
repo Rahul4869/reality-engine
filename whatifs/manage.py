@@ -566,6 +566,9 @@ def tick():
     try:                                                        # job 91 (2): the first painted film that nobody opened takes its day after PAINT_FIRST_WAIT_H hours
         from whatifs import comicfilm as CFW; CFW.first_wait()
     except Exception as x: log(f"the first painted film was not looked at: {scrub(x)[:120]}", "WARN")
+    try:                                                        # job 102: who watches our films (age and sex) and which wish a long film touched
+        from whatifs import whowatches as WHOW; WHOW.read()
+    except Exception as x: log(f"who watches was not read: {scrub(x)[:120]}", "WARN")
     try:                                                        # job 91 (6): a film sent private that a person opened on YouTube counts as posted
         from whatifs import comicfilm as CFS; CFS.seen_public()
     except Exception as x: log(f"the private films were not looked at on YouTube: {scrub(x)[:120]}", "WARN")

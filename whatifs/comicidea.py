@@ -610,7 +610,8 @@ def make(wishes, ask, theirs=(), episode=None, why=""):
         hungry = W.line(ideas("taken"), ideas("waiting"))[:6]
         if hungry: prompt += "\n\nTHE WORLDS:\n" + "\n\n".join(W.card_text(h) for h in hungry) + "\nJoin every world with an engine: a bare world flops."
     from whatifs import firsttry as FT
-    prompt = CW._prompt(prompt, _made(), _ends(), TK.lines(), CW.learned(None, True), FT.taught("idea"), why)
+    from whatifs import whowatches as WHO
+    prompt = CW._prompt(prompt, _made(), _ends(), TK.lines(), CW.learned(None, True), FT.taught("idea"), WHO.idea_line(), why)      # job 102: who watches, one line
     n = MAKE
     if isinstance(ask, Purse) and not ask.fits(IDEA_ROLE, prompt, _idea_system(), IDEA_TOKENS)[2]: n = MAKE // 2      # a dearer writer: half the ideas inside the same Rs 20, never none for ever
     try: d = CW._json(ask(IDEA_ROLE, prompt, system=_idea_system().replace("@@N@@", str(n)), max_tokens=IDEA_TOKENS * n // MAKE, episode=episode, step="ideas"))
