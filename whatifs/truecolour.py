@@ -1,0 +1,31 @@
+"""The colours a viewer sees are the painted ones (1 Jan 2027). A picture was coded by the numbers of old television (BT.601) with no word about it, and every player reads a film of this size by those of high definition (BT.709): a red of
+200, 40, 30 was seen as 213, 54, 27, a green as 30, 143, 58, while a filmed clip beside it kept its own colours. Every piece is now coded by BT.709 and says so. OpenCV reads every film by the old numbers whatever it says: seen() sets that right."""
+import functools, subprocess
+
+TAGS = ("-color_range", "tv", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709")      # an encoder's own words
+SAYS = "setparams=range=tv:color_primaries=bt709:color_trc=bt709:colorspace=bt709"      # a film that is coded already: its numbers stay, and say what they are
+CODED = "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p," + SAYS      # pictures, whatever they come as
+
+
+@functools.lru_cache(512)
+def _space(path, _stamp):
+    try: return subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=color_space", "-of", "csv=p=0", path], capture_output=True, text=True, timeout=60).stdout.strip().strip(",")
+    except Exception: return ""
+
+
+def old(path):
+    """Does this film say that its numbers are BT.601? (Made of JPEG pictures, mostly.) One that says nothing is read as every player reads it."""
+    import os
+    try: stamp = os.path.getmtime(path)
+    except OSError: stamp = 0
+    return _space(str(path), stamp) in ("smpte170m", "bt470bg", "smpte240m")
+
+
+def seen(bgr):
+    """A picture OpenCV took out of a BT.709 film, in the colours a viewer sees."""
+    import cv2, numpy as np
+    if seen.M is None:
+        def rgb(kr, kb): kg = 1 - kr - kb; return np.array([[1, 0, 2 * (1 - kr)], [1, -2 * kb * (1 - kb) / kg, -2 * kr * (1 - kr) / kg], [1, 2 * (1 - kb), 0]])
+        m = rgb(.2126, .0722) @ np.linalg.inv(rgb(.299, .114)); seen.M = m[::-1, ::-1].astype(np.float32)
+    return cv2.transform(bgr, seen.M)
+seen.M = None

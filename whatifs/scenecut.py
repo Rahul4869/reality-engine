@@ -7,7 +7,7 @@ import copy, datetime as dt, json, os, re, shutil, statistics, subprocess
 import requests
 
 from whatifs.core import S, WAIT_D, WORK, _swallowed, cap_words, iso, log, now_utc, our_fault, parse_iso, scrub, store, whole_words
-from whatifs import comicshots as CS, comicstage as CG, direction as DIR, setfilm as SF, setplan as SPL, stagerows as SR, storyshort as ST
+from whatifs import comicshots as CS, comicstage as CG, direction as DIR, setfilm as SF, setplan as SPL, stagerows as SR, storyshort as ST, truecolour as TC
 
 KIND = "scenecut"                      # its rows on tab Stories, one a long film (id = the film's): {"made": [its scenes], "now": the scene in the making, "plan": [queued picks], "no": why none can be cut of it}
 FPS = SR.FPS
@@ -1275,7 +1275,7 @@ def join(silent, sound, ass, out, seconds, hook_png=None, back=False):
         num, den = (int(x) for x in r.stdout.strip().split("/")); rate = num / den if den else 0.0
     except Exception: pass
     hook = bool(hook_png and os.path.isfile(hook_png)); from whatifs import shortread as RD
-    push = RD.first_push(silent, rate); lead = push + "," if push else ""      # a first moment in which nothing moves is moved in on
+    push = RD.first_push(silent, rate); push = TC.SAYS + ("," + push if push else ""); lead = push + ","      # a first moment in which nothing moves is moved in on
     if hook: cmd += ["-i", hook_png]
     turn = min(LOOP_BACK_S, S("SHORT_LOOP_S", float)) if back and rate and seconds > 3 else 0.0
     if turn > 0:      # the first frame, held, comes up over the last moment; it is whole two frames before the end
@@ -1288,7 +1288,7 @@ def join(silent, sound, ass, out, seconds, hook_png=None, back=False):
     else:
         cmd += (["-vf", f"{lead}ass={ass}:fontsdir={fd}"] if ass else ["-vf", push] if push else []) + ["-map", "0:v", "-map", "1:a"]
     coding = ["-b:v", "16M", "-maxrate", "16M", "-bufsize", "32M", "-level", "4.2"] if rate >= 50 else ["-crf", "19"]      # at 50 or 60 a second: held to what 1080p60 asks, as comicstage.code_words
-    cmd += ["-t", f"{seconds:.3f}", "-c:v", "libx264", "-preset", "veryfast", *coding, "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", *SH.CLEAN, "-movflags", "+faststart", out]
+    cmd += ["-t", f"{seconds:.3f}", "-c:v", "libx264", "-preset", "veryfast", *coding, *TC.TAGS, "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", *SH.CLEAN, "-movflags", "+faststart", out]
     subprocess.run(cmd, check=True, timeout=900)
     from whatifs import shortab as AB
     AB.level(out, (*SH.CLEAN, "-movflags", "+faststart"))      # RULES 7
