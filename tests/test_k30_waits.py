@@ -133,7 +133,7 @@ def test_a_fault_of_ours_is_told_again_and_ends_and_no_second_film_begins_beside
     assert EYE.aside_inr(p) == 0.0, "the rest mark is not the money laid aside"
     assert CF.due(now + D + dt.timedelta(hours=1)) == "film"
     for k in range(1, CF.WAIT_D + 1): CF.run(now + k * D + dt.timedelta(hours=k))
-    assert len(cards) == 2 and "given up" in cards[1], cards
+    assert "set aside" in cards[1] and "given up" not in cards[1], cards      # Job 98: a paid film that our own code broke at the same place for a day is laid aside with all it has, not given up
     assert CF.papers()[0][0]["short_id"].startswith("none:") and idea("idea-kettle")["kept"] == fid
 
 
