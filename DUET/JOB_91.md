@@ -1,5 +1,8 @@
 # Job 91: it goes on alone, learns, and calls for help in time (branch duet/job91-alone-mends, from origin/main, STOP USD 120)
 
+CHANGED 1 Jan 2027, 03:00 IST, this comes before everything below: Leave out item 5; handfilm.py does it. If you have already built the part that is left out, keep it in a commit of its own and say so.
+
+
 Rules: DUET/NIGHT_RULES.md. Five small mends in ONE pull request, in this order. What is not whole at the last hour is taken out. No money stop, no limit and no key is touched.
 
 1. WARNINGS THAT ARRIVE. mission_control/worker.js keeps only id, status and time of a message status: pass errors[0].code and errors[0].title on too, nothing else; whatifs/wa.py writes them on the message's row and logs one line. In the paused branch of whatifs/manage.py, after quiet hours, deliver queued cards of these kinds only: recharge or empty balance, key or credit end, pipeline stop. wa.send_action may start a message for these kinds too, at most one a day for all together.

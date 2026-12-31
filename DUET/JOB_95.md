@@ -1,5 +1,8 @@
 # Job 95: small things that decide January (branch duet/job95-bar, from origin/main. STOP USD 60)
 
+CHANGED 1 Jan 2027, 03:00 IST, this comes before everything below: Leave out item 4 (loudcover.py is built elsewhere). Item 7: ship the month's number EMPTY, not 5. Item 8: build no second rest; ypp.in_review already holds it. If you have already built the part that is left out, keep it in a commit of its own and say so.
+
+
 Rules: DUET/NIGHT_RULES.md.
 
 1. scoreboard.py: PACE_DAYS 28 becomes 7. The card for applying to the Partner Programme names the whole list in plain words: 2-Step on, terms, AdSense made or linked inside Studio only, wait for 'In Progress', delete, hide or rename nothing afterwards. No card for the small step (500 subscribers) before a date in a new cell SMALL_STEP_FROM, default 2027-02-01.
