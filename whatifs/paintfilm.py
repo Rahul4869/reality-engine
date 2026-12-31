@@ -2176,8 +2176,9 @@ def _part_task(task):
         return idx, False, scrub(e)[:140]
 
 
-def part(p, script, v, wd, k):
-    """Machine k's share (stage.yml's four take theirs in turn, as stagejob.part does for the stage): its missing segments, longest first, drawn one per processor and kept at once as each comes home."""
+def part(p, script, v, wd, k, left=None):
+    """Machine k's share (stage.yml's four take theirs in turn, as stagejob.part does for the stage): its missing segments, longest first, drawn one per processor and kept at once as each comes home.
+    left = the segments that are not kept yet (stagejob._missing): on a fresh machine nothing lies here, and what is kept is neither drawn nor uploaded again."""
     global _PART_VOICE
     fetch_fields(script, wd, p)
     segs, names = segments(script, v), files(script, v)
@@ -2188,6 +2189,7 @@ def part(p, script, v, wd, k):
     parts = os.path.join(wd, "silent.mp4.scenes")
     os.makedirs(parts, exist_ok=True)
     voice = _voice_data(wd, v); _PART_VOICE = voice
+    if left is not None: mine &= set(left)
     missing = [i for i in sorted(mine, key=lambda i: (-segs[i]["frames"], i)) if not os.path.isfile(os.path.join(parts, names[i]))]
     made, failed = 0, []
 

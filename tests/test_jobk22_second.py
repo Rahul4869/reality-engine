@@ -200,7 +200,7 @@ def test_no_second_resend_is_promised(road):
     r = tick(CF, 0); fid = r["id"]; core.store().update("Specials", "id", fid, {"yt_id": "", "status": "x"})
     CF._try(fid, {"yt_no": True, "again": True}, NOW); CF._held_up({"id": fid, "title": "T"}, "its upload broke 4 times")
     line = [t for t in told() if "did not reach YouTube" in t][-1]
-    assert "not sent again by itself" in line, line
+    assert "tries it again by itself" in line, line      # K53: a film YouTube refused comes back at a later visit, so no line says it is over
 
 
 def test_a_film_already_waiting_when_a_strike_begins_is_not_handed_to_his_phone(road, monkeypatch, setting):

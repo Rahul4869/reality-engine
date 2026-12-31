@@ -336,7 +336,7 @@ def part(film, k, now=None):
     wd = os.path.join(WORK, f"{p['id']}_{k}"); rows, clock, script = _load(p, wd)
     from whatifs import comicshots as CS, paintfilm as PF
     if PF.is_painted(script):      # this machine's painted segments (paintfilm.part: its fields fetched, its share drawn and kept at once)
-        got = PF.part(p, script, {"clock": clock, "seconds": CS.end(clock)}, wd, k)
+        got = PF.part(p, script, {"clock": clock, "seconds": CS.end(clock)}, wd, k, left=_missing(p, rows, clock, script))
         log(f"stage: {p['id']} machine {k}: {got['made']} painted segments drawn, {len(got['failed'])} failed", "INFO", p["id"]); return got
     _rate(p, script, wd, rows, clock)
     with CG.laid_own(script):
