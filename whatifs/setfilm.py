@@ -751,7 +751,10 @@ def run(now=None, by_hand=False):
                 if left is None or left >= BAIT_MIN: BC.tick(now)
                 else: log(f"the bait clip waits: {left:.0f} minutes are left of this job, under {BAIT_MIN:.0f}", "INFO")
         except Exception as x: _swallowed(our_fault(x)); log(f"the bait clip in the sets' job broke: {type(x).__name__}: {scrub(x)[:160]}", "WARN")
-    from whatifs import comicfilm as CF
+    from whatifs import comicfilm as CF, scenecut as SCN
+    try: owed = not by_hand and SCN.hurried(now)      # K45: a follow-up has a clock: its scene is drawn before the next step of a long film
+    except Exception as x: _swallowed(our_fault(x)); owed = False; log(f"whether a follow-up is owed was not read: {type(x).__name__}: {scrub(x)[:160]}", "WARN")
+    if owed: return SCN.run(SCN.due(now), now)
     if (by_hand and CF.by_hand()) or (not by_hand and not paused() and CF.due(now)): return CF.run(now, hand=by_hand)      # Job 74: the comic film's own road (by hand: LONG_ALONE "comic", up private)
     what = _alone_due(now, paused=True) if by_hand else "" if paused() else due(now); p = SPL.current() if what else None; ep = f"SF{now:%Y%m%d%H%M}"
     try:

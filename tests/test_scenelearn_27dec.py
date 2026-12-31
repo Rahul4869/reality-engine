@@ -102,7 +102,7 @@ def _plant(ep, views, about, days=12, feed=None, yt=True, special=True, lifetime
 def _plant_lean_history():
     low = _about("consequence", "answer", 40, first_face=True, first_deed=True)
     high = _about("deed", "question", 27, first_face=False, first_deed=True)
-    for n, ep in enumerate(("LB1", "LB2", "LB3")): _plant(ep, 200, dict(low), days=14 - n)
+    for n, ep in enumerate(("LB1", "LB2", "LB3")): _plant(ep, 1000, dict(low), days=14 - n)
     for n, ep in enumerate(("HB1", "HB2", "HB3")): _plant(ep, 5000 + 100 * n, dict(high), days=11 - n)
 
 
@@ -155,7 +155,7 @@ def test_learned_rows_carry_views_and_who_stayed_after_seven_days():
 def test_unshown_lost_private_and_recordless_teach_nothing():
     low = _about("consequence", "answer", 40, first_face=True, first_deed=True)
     high = _about("deed", "question", 27, first_deed=True)
-    for n, ep in enumerate(("UL1", "UL2", "UL3")): _plant(ep, 200, dict(low), days=14 - n)
+    for n, ep in enumerate(("UL1", "UL2", "UL3")): _plant(ep, 1000, dict(low), days=14 - n)
     for n, ep in enumerate(("UH1", "UH2", "UH3")): _plant(ep, 5000, dict(high), days=11 - n, feed=40)      # shown to almost nobody
     _plant("LOST1", 99999, dict(high), days=10, special=False, lifetime=False)                            # its Specials row is gone
     _plant("PRIV1", 99999, dict(high), days=10, yt=False, lifetime=False)                                 # private: no address
@@ -170,7 +170,7 @@ def test_unshown_lost_private_and_recordless_teach_nothing():
 def test_no_lean_before_six_shown():
     low = _about("consequence", "answer", 40, first_face=True, first_deed=True)
     high = _about("deed", "question", 27, first_deed=True)
-    _plant("NL1", 200, dict(low), days=14); _plant("NL2", 200, dict(low), days=13)
+    _plant("NL1", 1000, dict(low), days=14); _plant("NL2", 1000, dict(low), days=13)
     for n, ep in enumerate(("NH1", "NH2", "NH3")): _plant(ep, 5000, dict(high), days=12 - n)
     _plant("NRECENT", 99999, dict(high), days=2)      # made, but its seven days are not in
     assert len(SC.learn_rows(NOW)) == 5
@@ -208,7 +208,7 @@ def test_learn_off_is_the_plain_choice_but_the_record_stays(setting):
 
 
 # ------------------------------------------------------------------ 4. five shown and none passed
-def _plant_five(about, views=(400, 400, 400, 400, 400)):
+def _plant_five(about, views=(1000, 1000, 1000, 1000, 1000)):
     for n, (ep, v) in enumerate(zip(("TF1", "TF2", "TF3", "TF4", "TF5"), views)):
         _plant(ep, v, dict(about), days=12 - n)
 
@@ -244,7 +244,7 @@ def test_five_failed_cut_the_opposite_way_when_they_were_cut_that_way_already():
 
 
 def test_one_of_the_five_passed_and_nothing_turns():
-    _plant_five(_about("deed", "question", 40, first_deed=True), views=(400, 400, 400, 400, 2000))
+    _plant_five(_about("deed", "question", 40, first_deed=True), views=(1000, 1000, 1000, 1000, 2000))
     script, voice = _film(a_dur=3.6, b_dur=4.4, sparse_a=True)
     picks = SC.pick_scenes(script, voice, n=3)
     assert picks and all(c["about"]["turned"] == "" for c in picks)
@@ -284,3 +284,17 @@ def test_the_gates_of_today_still_hold_every_pick():
         assert len(c["places"]) <= 2 and SC.SHORT_S[0] <= c["seconds"] <= SC.SHORT_S[1]
         assert not any(script["lines"][k].get("answer") or script["lines"][k].get("story_end") for k in range(c["i"], c["j"] + 1))
         assert not SC._is_explain(script["lines"][c["j"]]) and SC._good_end(script["lines"], c["i"], c["j"], SC.moments(script))
+
+
+# ------------------------------------------------------------------ K45: only a Short YouTube has tested teaches (lifetime.judged, the owner's line)
+def test_a_short_under_the_owners_line_teaches_nothing_and_the_choice_stays_free(setting):
+    low = _about("consequence", "answer", 40, first_face=True, first_deed=True)
+    high = _about("deed", "question", 27, first_deed=True)
+    for n, ep in enumerate(("KL1", "KL2", "KL3")): _plant(ep, 400, dict(low), days=14 - n)      # over 100 feed views, under 900: never tested
+    for n, ep in enumerate(("KH1", "KH2", "KH3")): _plant(ep, 5000, dict(high), days=11 - n)
+    _plant("KE1", 899, dict(low), days=10); _plant("KE2", 900, dict(low), days=9)
+    assert sorted(r["ep"] for r in SC.learn_rows(NOW)) == ["KE2", "KH1", "KH2", "KH3"]
+    script, voice = _film()
+    picks = SC.pick_scenes(script, voice, n=3)
+    assert picks[0]["i"] == 1 and all(c["lean_bonus"] == 0 and c["lean"] == "free" for c in picks)
+    setting("JUDGED_ON", "FALSE"); assert len(SC.learn_rows(NOW)) == 8      # the owner's switch off: every shown number counts, as before

@@ -27,7 +27,7 @@ PROTECTED = ("whatifs/qc.py", "whatifs/reachhelps.py", "whatifs/storyclear.py", 
              "whatifs/anim.py", "whatifs/badrule.py", "whatifs/bakeoff.py", "whatifs/beat.py", "whatifs/breakout.py", "whatifs/caretaker.py", "whatifs/carousel.py", "whatifs/cli.py", "whatifs/clickrules.py", "whatifs/clipsound.py",
              "whatifs/cloud_motion.py", "whatifs/cloud_pictures.py", "whatifs/cloud_stage.py",
              # the long film of the stage (26 Dec 2026): who writes, draws, checks and sends it; every file of the drawer (whatifs/stage/) is one of them too: guards() below
-             "whatifs/comiccheck.py", "whatifs/comicfig.py", "whatifs/comicfilm.py", "whatifs/hourfilm.py", "whatifs/comicidea.py", "whatifs/comicshots.py", "whatifs/comicstage.py", "whatifs/comicwrite.py", "whatifs/ownscene.py", "whatifs/storylife.py", "whatifs/stagejob.py", "whatifs/stagerows.py", "whatifs/stagewrite.py",
+             "whatifs/comiccheck.py", "whatifs/comicfig.py", "whatifs/comicfilm.py", "whatifs/hourfilm.py", "whatifs/comicidea.py", "whatifs/ideaproof.py", "whatifs/comicshots.py", "whatifs/comicstage.py", "whatifs/comicwrite.py", "whatifs/ownscene.py", "whatifs/storylife.py", "whatifs/stagejob.py", "whatifs/stagerows.py", "whatifs/stagewrite.py",
              "whatifs/coldstart.py", "whatifs/community.py", "whatifs/dash.py", "whatifs/doctor.py", "whatifs/enforce.py",
              "whatifs/engage.py", "whatifs/facts_watch.py", "whatifs/fakes.py", "whatifs/feeling.py", "whatifs/firstrun.py", "whatifs/format_engine.py", "whatifs/freemotion.py", "whatifs/googleprices.py",
              "whatifs/hooks.py", "whatifs/hours.py", "whatifs/joinfilm.py", "whatifs/judgejob.py", "whatifs/leavelook.py", "whatifs/lifetime.py", "whatifs/living.py", "whatifs/looks.py", "whatifs/media.py", "whatifs/notdone.py",
@@ -187,7 +187,38 @@ def _shown(e):
     out[1:1] = [f"A SECOND READER FOUND HARM in its repair #{n}, so that repair was not let in: {why[:300]}. Do not do that again." for n, why in (e.get("harm") or [])[-2:]]      # K1: what the second reader found, before the cut
     return "\n".join(out)[:1900] + "\n"
 
-FILM_JOBS = ("Pipeline", "Films")      # 24 Dec 2026: the tick, which starts and posts every film, and the job that makes the Shorts: a crash of one of them stops the films (builds.STOPS_FILMS)
+FILM_JOBS = ("Pipeline", "Films", "Stage")      # 24 Dec 2026: the tick, which starts and posts every film, the job that makes the Shorts, and (K45) the machines that draw them: a crash of one of them stops the films (builds.STOPS_FILMS)
+
+# every other workflow, and why the bot does not hear it (repair.yml's list and this one hold all of them: tests/test_k45_stage_repair.py)
+_BY_HAND = "a person starts it by hand and watches it; no film waits for it"
+_TAP = "his tap's own job: what he tapped is kept and done again by the Pipeline's owner_inbox, which is heard"
+_UNUSED = "no longer used; a person alone starts it"
+NOT_HEARD = {
+    "Repair Bot": "itself: a loop; its own last step tells him when it stops",
+    "Claude build": "the builder the repair starts: a loop; its report job tells him",
+    "Checks": "a red run is a verdict on a change, never a fault of the pipeline",
+    "Calibrate the film judge": "a red run is the exam's verdict on a judge, which the pipeline tells him",
+    "Dashboard action": _TAP, "WhatsApp": _TAP,
+    "Merge change": "his own tap to merge: he sees its answer on the page he tapped",
+    "Restore code": "runs on a person's own upload of code, who watches it",
+    "Art in": _BY_HAND, "Model bake-off": _BY_HAND, "Floor kit": _BY_HAND, "Free motion proof": _BY_HAND, "Google Sign-in (one time)": _BY_HAND,
+    "Research Brief": _BY_HAND, "Sample": _BY_HAND, "Upload check": _BY_HAND, "WhatsApp setup": _BY_HAND,
+    "Script Preview (no longer used)": _UNUSED, "Cast sheets (no longer used)": _UNUSED, "Voice Lab (no longer used)": _UNUSED}
+
+STAGE_SEEN = "stage fault seen "      # Run_Log: a fault of the drawing job met once
+
+def _stage_calls(sig):
+    """The drawing job is started again by the film itself (stagejob.STARTS), so a repair is asked only when this fault was met before in 7 days, or the
+    last start left the film without its scenes (stagejob.LAST_START, 3 hours) and it is held for it. An unread log = asked, as for any job."""
+    import datetime as dt
+    try:
+        from whatifs import core, stagejob as SJ
+        now = core.now_utc(); rows = [(str(r.get("ts", "")), str(r.get("message", ""))) for r in core.store().rows("Run_Log")]
+        seen = any(t > core.iso(now - dt.timedelta(days=7)) and m.startswith(STAGE_SEEN + sig) for t, m in rows)
+        held = any(t > core.iso(now - dt.timedelta(hours=3)) and m.startswith(SJ.LAST_START) for t, m in rows)
+        if not seen: core.log(STAGE_SEEN + sig); core.flush_log()
+    except Exception as e: print("the drawing job's earlier faults were not read:", str(e)[:120]); return True
+    return seen or held
 
 DONE, LEFT = [("Done", "OK")], "nothing is changed"      # his card's one button and what his silence does (23 Dec 2026)
 
@@ -257,6 +288,7 @@ def main():
         print("no repair is bought:", ff); return 0
     import hashlib
     sig = "sig" + hashlib.md5(re.sub(r"\d+", "", err[-600:]).encode()).hexdigest()[:10]
+    if os.environ.get("WF_NAME") == "Stage" and not _stage_calls(sig): print("the film starts its drawing again by itself: a repair is asked when this fault comes again or the film is held for it"); return 0
     try: cap = int(float(_setting("MAX_REPAIRS_PER_WEEK", os.environ.get("MAX_REPAIRS", "3"))))
     except Exception: cap = 3
     if _same_error_recently(sig):

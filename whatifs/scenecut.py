@@ -67,13 +67,22 @@ def room(now):
         from whatifs import comicfilm as CF
         if CF.week_most(now) >= S("COMIC_WEEK_THEN", int) > S("COMIC_WEEK_FIRST", int): return 1
         from whatifs import governor as G, paintalive as PA      # a second Short only out of machine money the films still to come do not need
-        if PA.by_machine() and G.long_first() and PA.month_usd_left()[1] < G.long_kept(now) * (PA.FILM_USD + PA.SHORT_USD) + PA.SHORT_USD: return 1
-        m = iso(now)[:7]
-        if sum(1 for i in {str(r.get("id")) for r in ST.rows(KIND)} for x in _state(i)["made"] if not x.get("failed") and str(x.get("at") or "").startswith(m)) >= S("SCENE_SHORTS_MONTH", int): return 1
+        if _machine_short(now): return 1
+        if _month_made(now) >= S("SCENE_SHORTS_MONTH", int): return 1
     except Exception as x: log(f"scene Shorts: the month could not be counted ({type(x).__name__}), one a film", "WARN"); return 1
     return n
 
 def on(): return S("SCENE_ON", bool) and limit() > 0
+
+def _month_made(now):
+    """How many scene Shorts this month (UTC) has."""
+    m = iso(now)[:7]
+    return sum(1 for i in {str(r.get("id")) for r in ST.rows(KIND)} for x in _state(i)["made"] if not x.get("failed") and str(x.get("at") or "").startswith(m))
+
+def _machine_short(now):
+    """Is the month's machine money all needed by the films still to come?"""
+    from whatifs import governor as G, paintalive as PA
+    return bool(PA.by_machine() and G.long_first() and PA.month_usd_left()[1] < G.long_kept(now) * (PA.FILM_USD + PA.SHORT_USD) + PA.SHORT_USD)
 
 def _shared_machine():
     """Do long films and their Shorts share the month's machine? Then a second Short is only for a film strangers are watching: its dollars are another film's."""
@@ -1291,7 +1300,7 @@ def _state(lid):
     r = next((r for r in ST.rows(KIND) if r.get("id") == lid), None)
     try: d = json.loads((r or {}).get("json") or "{}")
     except ValueError: d = {}
-    return {"made": d.get("made") or [], "now": d.get("now"), "plan": d.get("plan") or [], "no": d.get("no") or "", **{k: d[k] for k in ("picks", "rest") if d.get(k)}}      # picks: visits that broke while its scene was chosen; rest: put aside until then by a fault of our own
+    return {"made": d.get("made") or [], "now": d.get("now"), "plan": d.get("plan") or [], "no": d.get("no") or "", **{k: d[k] for k in ("picks", "rest", "said") if d.get(k)}}      # picks: visits that broke while its scene was chosen; rest: put aside until then by a fault of our own
 
 def _rests(st, now): return bool((t := parse_iso(st.get("rest"))) and now < t)
 
@@ -1323,7 +1332,8 @@ def views(ep):
 def learn_rows(now=None):
     """What came of our scene Shorts, from the numbers read anyway (no new request): one {"ep", "lid", "about", "views", "glance", "at3",
     "watched_pct", "at"} a scene Short at least 7 days public whose record and row stand, oldest first. Only our own Shorts, only ones really
-    shown to strangers (storycold._unshown, the measure turns.py uses; a row YouTube says nothing of falls back to that same feed line on
+    shown to strangers and tested by YouTube
+    (lifetime.judged: tested or passed) (storycold._unshown, the measure turns.py uses; a row YouTube says nothing of falls back to that same feed line on
     its Lifetime row, or to views_7d alone). The share that stayed is lifetime.standin's (glance/at3) and the average watched from its days.
     A lost or empty record, a deleted or private one (no address, no row): skipped, nothing stops."""
     if not learn_on(): return []
@@ -1365,6 +1375,7 @@ def learn_rows(now=None):
                     except Exception: pass
                     if v < S("STORY_UNSHOWN_UNDER", float): continue
                 elif v < S("STORY_UNSHOWN_UNDER", float): continue
+                if LIFE.judged(v, pub) not in LIFE.COUNTS: continue      # K45: under the owner's line (900 views) YouTube has not tested it: it teaches nothing
                 seen.add(ep); glance = at3 = watched = ""
                 if lr:
                     try:
@@ -1393,6 +1404,7 @@ def post_wait(row, now=None):
         return "its long film is not public"
     pub = SHOWN.public_hour(long_, now)
     if pub is None: return "its long film is not public"
+    if "follow_up=" in str(row.get("turns") or ""): return ""      # an ordered follow-up does not wait the days of an ordinary scene
     sibs = sorted([r for r in store().rows("Specials") if scene_of(r) == lid], key=lambda r: (str(r.get("ts") or ""), str(r.get("id") or "")))
     nth = next((idx + 1 for idx, r in enumerate(sibs) if str(r.get("id")) == str(row.get("id"))), 1)
     need_d = FIRST_AFTER_D if nth <= 1 else SECOND_AFTER_D
@@ -1420,6 +1432,7 @@ def due(now=None, but=()):
     got = [str(r["id"]) for r in rows]; by_id = {str(r["id"]): r for r in rows}
     begun = next((i for i in all_ if i not in but and (st := _state(i))["now"] and not _rests(st, now)), "")
     if begun: return begun
+    if (lid := follow_due(now)) and lid not in but: return lid      # a scene that took off: its film's next scene before the standing order
     for lid in got:
         st = _state(lid)
         if not st["no"] and not any(not x.get("failed") for x in st["made"]) and sum(1 for x in st["made"] if not str(x.get("failed") or "").startswith("upright")) < max(2, cap): return lid      # a scene put aside for the phone picture is no try
@@ -1440,6 +1453,79 @@ def due(now=None, but=()):
     return ""
 
 
+# ------------------------------------------------------------------ a scene that takes off gets its follow-up (K45)
+def _special(key): return next((r for r in store().rows("Specials") if str(r.get("id")) == str(key)), None) or {}
+
+def follow_order(now=None, lid=""):
+    """The follow-up that is served now (tab Breakout_Queue, written by ladder.order_followup): the oldest open order of a scene Short whose film is
+    public - one hit at a time; with `lid`, only if it is that film's. None = none."""
+    from whatifs import ladder as LAD, shorts2 as SH
+    public = None
+    for q in LAD.open_orders():
+        of = scene_of(_special(q.get("video_key")))
+        if not of or SH.given_up(q): continue
+        public = {str(r["id"]) for r in films(now)} if public is None else public
+        if of in public: return q if not lid or of == lid else None
+    return None
+
+def follow_due(now):
+    """The film whose next scene an order waits for, "" = none. A follow-up is one Short more: a full month (SCENE_SHORTS_MONTH) or machine money the
+    films still need holds it, as the pause and every door hold every Short."""
+    q = follow_order(now)
+    if not q or _month_made(now) >= S("SCENE_SHORTS_MONTH", int) or _machine_short(now): return ""
+    lid = scene_of(_special(q.get("video_key")))
+    return "" if _rests(_state(lid), now) else lid
+
+def hurried(now=None):
+    """Is a follow-up's scene owed and not tried lately? Then the sets' job draws it before the next step of a long film: its order has a clock."""
+    from whatifs import manage as MG, shorts2 as SH
+    now = now or now_utc()
+    if not on() or MG.paused(): return False
+    lid = due(now); q = follow_order(now, lid) if lid and lid == follow_due(now) else None
+    if not q: return False
+    plan = str(q.get("plan") or ""); tried = parse_iso(plan.split("last try ", 1)[1][:20]) if "last try " in plan else None
+    return not tried or (now - tried).total_seconds() >= SH.ORDER_WAIT_H * 3600
+
+def took_off(key, hours, now):
+    """A scene Short took off: the waiting idea nearest to its film goes first (follow7). Returns the plain words of what happens, for his card;
+    "" = `key` is no scene Short (the order is then not of this road)."""
+    lid = scene_of(_special(key))
+    if not lid: return ""
+    from whatifs import follow7 as F7, publicdoor as DOOR
+    first = F7._first_idea(lid, now)
+    idea = ("No waiting idea is near it, so the long films keep their order." if not first else
+            f"The written story '{first[1]}' now goes first." if first[0] == "paper" else f"The waiting idea '{first[1]}' now goes first for a long film.")
+    st = _state(lid); st["said"] = dict(st.get("said") or {}, **{str(key): idea}); _keep(lid, st, now)
+    if not on() or st["no"] and not st["now"]:
+        why = "No unused scene is left in its film" if on() else "Scene Shorts are switched off"
+        _close_order(key, "", now)
+        return f"{why}, so no follow-up Short is made. {idea} Nothing to do."
+    shut = "No Short is made before a joined ten-second scene made you feel it, this one too. " if DOOR.felt_lock() else ""
+    return (f"The next unused scene of the same film is to be cut as your next Short within {int(hours)} hours, from the same money and in the same slots as every "
+            f"Short; a pause, a full month or a shut door holds it as they hold every Short, and if no unused scene is left, none is made. {shut}{idea} "
+            "Nothing to do; Stop it means no follow-up Short is cut.")
+
+def _close_order(key, ep, now):
+    from whatifs import ladder as LAD
+    LAD.order_done(key, ep, now)
+    if not ep: store().update(LAD.QUEUE, "video_key", key, {"plan": "1 follow-up Short; no unused scene: only the waiting idea goes first"})
+
+def _say_done(key, lid, words):
+    """His open card of this hit says what was done, in its own place: no second message."""
+    from whatifs import notify as NT
+    row = _special(key); yt = str(row.get("yt_id") or "")
+    card = next((c for c in NT.open_rows() if c.get("dedupe_key") == f"breakout|{yt}"), None)
+    if card: store().update("Owner_Actions", "id", card["id"], {"text": f"Your Short '{row.get('title') or key}' took off. {words} {(_state(lid).get('said') or {}).get(str(key), '')} Nothing to do. https://youtu.be/{yt}",
+                                                                  "buttons": json.dumps([["OK", "OK"]])})
+
+def _no_follow(q, lid, now):
+    """The film has no unused scene: the order is closed with the idea alone."""
+    key = q["video_key"]; _close_order(key, "", now)
+    _say_done(key, lid, "No unused scene is left in its film, so no follow-up Short is made.")
+    log(f"scene of {lid}: no unused scene for the follow-up of {key}: only the waiting idea goes first", "INFO", lid)
+    return {"ok": False, "why": "no unused scene is left for the follow-up", "id": lid}
+
+
 # ------------------------------------------------------------------ one scene, step by step
 def clean_work(wd, keep=()):
     """Remove intermediate work files/folders in wd so nothing piles up across months."""
@@ -1458,7 +1544,14 @@ def run(lid, now=None, but=()):
     now = now or now_utc()
     if not on(): return {"ok": False, "skipped": "off"}
     try:
+        from whatifs import ladder as LAD
+        q = follow_order(now, lid)
+        if q and _state(lid)["no"] and not _state(lid)["now"]: return _no_follow(q, lid, now)
         out = _run(lid, now)
+        if q and follow_order(now, lid):      # still owed: nothing left to cut closes it, a try that made nothing is written down with its reason
+            st = _state(lid)
+            if st["no"] and not st["now"]: _no_follow(q, lid, now)
+            elif not out.get("ok") and (out.get("why") or out.get("waits")): LAD.order_tried(q["video_key"], str(out.get("why") or out.get("waits")), now)
         if out.get("skipped") == NOT_PUBLIC and (other := due(now, (*but, lid))): return run(other, now, (*but, lid))      # one that is private or taken away keeps no other from its Short
         return out
     except Exception as x:
@@ -1486,8 +1579,14 @@ def _run(lid, now):
     if PUB.yt_status(long_["yt_id"]) != "public": return {"ok": False, "skipped": NOT_PUBLIC, "id": lid}
     st = _state(lid); cap = room(now)
     good = [x for x in st["made"] if not x.get("failed")]
-    from whatifs import follow7 as F7
-    if not st["now"] and len(good) >= cap + F7.extra(lid): return {"ok": False, "skipped": "limit reached", "id": lid}
+    from whatifs import follow7 as F7, ladder as LAD
+    p = st["now"]
+    if p and p.get("follow_up") and not any(o.get("video_key") == p["follow_up"] for o in LAD.open_orders()):      # his Stop, or its clock ran out
+        if p.pop("for_order", None):      # begun for that order alone: left; the ordinary rules may cut it in their own time
+            st["now"] = None; _keep(lid, st, now); return {"ok": False, "skipped": "its follow-up was stopped", "id": lid}
+        p.pop("follow_up"); _keep(lid, st, now)
+    owed = follow_order(now, lid) if follow_due(now) == lid else None
+    if not st["now"] and not owed and len(good) >= cap + F7.extra(lid): return {"ok": False, "skipped": "limit reached", "id": lid}
     film = {"id": lid}; wd = os.path.join(WORK, f"{lid}_scene"); src = os.path.join(wd, "film"); os.makedirs(src, exist_ok=True)
     have = SF._back(film, src, "script"); have.update(SF._back(film, src, "voice"))
     if not {"script", "voice"} <= set(have): st.update(no="its script and voices are not kept", now=None); _keep(lid, st, now); return {"ok": False, "why": st["no"], "id": lid}
@@ -1521,9 +1620,10 @@ def _run(lid, now):
                 if not isinstance(c.get("about"), dict):
                     try: c["about"] = scene_about(script, voice, c)
                     except Exception: pass
-                p = st["now"] = dict(c, ep=f"SH{now:%Y%m%d%H%M%S}", tries=0, since=iso(now))
+                p = st["now"] = dict(c, ep=f"SH{now:%Y%m%d%H%M%S}", tries=0, since=iso(now), **({"follow_up": owed["video_key"], "for_order": True} if owed else {}))
         _keep(lid, st, now)
         if not p: log(f"scene of {lid}: no Short can be cut of this film: {st['no']}", "INFO", lid); return {"ok": False, "why": st["no"] or "no second scene can be cut of it", "id": lid}
+    if owed and not p.get("follow_up"): p["follow_up"] = owed["video_key"]; _keep(lid, st, now)
     ep = p["ep"]
     made_row = next((r for r in store().rows("Specials") if str(r.get("id")) == ep), None)
     if made_row and made_row.get("made"): return _closed(lid, st, p, now, {"ok": True, "id": ep, "did": "was made"}, wd=wd)      # its row stands: Publishing and shorts2.hand_again have it from here
@@ -1607,6 +1707,12 @@ def _closed(lid, st, p, now, out, failed=False, wd=None):
     if wd:
         clean_work(wd, keep={os.path.basename(out["path"])} if out.get("path") else ())
     log(f"scene of {lid}: {out.get('why') or out.get('did') or 'made'} ({p['ep']})", "WARN" if failed else "INFO", p["ep"])
+    if key := p.get("follow_up"):
+        from whatifs import ladder as LAD
+        if failed: LAD.order_tried(key, ("held: " if out.get("path") else "") + str(out.get("why")), now)      # a file our checks stopped counts as a held try
+        else:
+            _close_order(key, p["ep"], now)
+            _say_done(key, lid, f"The next unused scene of the same film was cut as a Short: '{_special(p['ep']).get('title') or p['ep']}'; it goes the way of every Short.")
     return out
 
 def title_of(long_title, p):
@@ -1674,7 +1780,7 @@ def _finish(lid, st, p, long_, script, voice, wd, src, silent, now):
     cov = cover(shot, p.get("hook") or long_["title"], os.path.join(wd, "cover.jpg"))
     text = "\n".join(u["text"] for u in said)
     rec = {"ts": iso(now), "id": ep, "kind": "short", "title": title, "format": STR.FORM, "ask": "", "yt_id": "", "ig": "", "fb": "", "status": "MADE", "views_7d": "", "file": "", "premise": str(long_["title"])[:300], "hook": "story",
-           "script": text, "sec": round(total, 2), "slate": f"{ST.MARK}{lid}.{p['scene']}", "turns": f"story_scene_of={lid};story_scene={p['scene']}",
+           "script": text, "sec": round(total, 2), "slate": f"{ST.MARK}{lid}.{p['scene']}", "turns": f"story_scene_of={lid};story_scene={p['scene']}" + (f";follow_up={p['follow_up']}" if p.get("follow_up") else ""),
            "line_map": json.dumps([[round(u["start"], 2), round(u["end"], 2), u["line"], "", False, u["text"][:40]] for u in said], separators=(",", ":"))}
     g = STR.gate(ep, "short", [("story_script", "", f"a scene of the public film {lid}, lines {p['i']} to {p['j']}, in the words its voices spoke", "a scene of ours that is whole and cut once")])
     from whatifs import handback as HB
