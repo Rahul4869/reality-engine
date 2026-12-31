@@ -243,7 +243,7 @@ def _short_ids():
         if s.get("yt_id") and s.get("kind") == "setfilm":      # its age counts from the public hour, which may be days after it is made
             t = hours.get(str(s.get("id")))
             if t: out.append((s.get("id"), s.get("yt_id"), iso(t), s.get("title", ""), s.get("format", "")))
-        elif s.get("yt_id"):
+        elif s.get("yt_id") and s.get("kind") != "making":      # the making-of is in no lesson
             open_states = (HG.PUBLIC, HG.CAP) if HG else ()
             w = waits.get(str(s["yt_id"])) or {}
             if w and w.get("state") not in open_states: continue      # the HD gate still holds it private: no public hour yet, so no age counts for it

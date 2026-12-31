@@ -57,6 +57,14 @@ def record(film_id, status, evidence=None, digest="", judge_version=""):
     _put(film_id, VERDICT, s, dict(evidence or {}, digest=str(digest or ""), judge_version=str(judge_version or "")))
 
 
+def judge_making(row, path=None):
+    """(status, evidence) of the making-of: its check is code alone (makingof.verdict), and the door writes what it says. No other row is judged here."""
+    from whatifs import makingof as MK
+    if str((row or {}).get("kind") or "") != MK.KIND: return "void", {"why": "not the making-of"}
+    st, ev = MK.verdict(row, path); record(row["id"], st, ev, ev.get("digest", ""), ev.get("version", ""))
+    return st, ev
+
+
 def record_stills(film_id, answer, evidence=None):
     """JOB 45 item 1: the stills look's same-figure / one-style answer of a Short's make: "pass", "fail" or "void" (anything else is refused)."""
     a = str(answer or "").strip().lower()

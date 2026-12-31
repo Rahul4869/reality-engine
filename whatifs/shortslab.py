@@ -13,7 +13,7 @@ def _shorts(days=7, now=None):
             v = str(e.get(k) or "")
             if v and not v.startswith("FAKE"): out.append((v, t, e.get("episode_id")))
     for r in store().rows("Specials"):
-        if r.get("kind") == "setfilm": continue      # a long film is no Short
+        if r.get("kind") in ("setfilm", "making"): continue      # a long film is no Short, nor is the making-of
         t = parse_iso(r.get("ts")); v = str(r.get("yt_id") or "")
         if v and t and (now - t).days <= days and not v.startswith("FAKE"): out.append((v, t, r.get("id")))
     return out

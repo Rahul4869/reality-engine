@@ -351,7 +351,7 @@ def record_views(now=None):
     now = now or now_utc(); st = store(); n = 0
     for r in st.rows("Specials"):
         t = parse_iso(r.get("ts"))
-        if not r.get("yt_id") or r.get("views_7d") not in (None, "") or not t or (now - t).days < 7: continue
+        if r.get("kind") == "making" or not r.get("yt_id") or r.get("views_7d") not in (None, "") or not t or (now - t).days < 7: continue
         try:
             v = PUB.yt_engaged_views(r["yt_id"], t.strftime("%Y-%m-%d"))
             if v is None: v = PUB.yt_views(r["yt_id"])

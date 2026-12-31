@@ -1429,7 +1429,7 @@ def _week_public(now=None):
     for e in st.rows("Episodes"):
         if str(e.get("yt_id") or "").strip() and str(e.get("status") or "").upper() in DS.PUBLIC_LONG: add(gate(e["yt_id"], e.get("slot_et")), e.get("title") or e.get("episode_id"), ana.get(e.get("episode_id")), mon.get(e["yt_id"]))
     for r in st.rows("Specials"):
-        if str(r.get("yt_id") or "").strip() and str(r.get("status") or "").upper().startswith("POSTED"):
+        if r.get("kind") != "making" and str(r.get("yt_id") or "").strip() and str(r.get("status") or "").upper().startswith("POSTED"):
             add(SHOWN.public_hour(r, now) if r.get("kind") == "setfilm" else gate(r["yt_id"], posted.get(r.get("id")) or r.get("made") or r.get("ts")), r.get("title") or r.get("id"), lad.get(r.get("id")), mon.get(r["yt_id"]), _views_read([(1, r.get("views_7d"))]).get(1))
     return sorted(out, key=lambda x: x[0], reverse=True)
 

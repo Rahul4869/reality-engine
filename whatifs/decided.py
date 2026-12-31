@@ -302,6 +302,9 @@ def _switch_now(e, snap, restored=False):
 
 def _not_run(e):
     """Does the code leave this law out today, by another cell? "needs": cells that must all be TRUE for it; "not_when": cells that, all TRUE, leave it out. A mark that is there still counts."""
+    if e.get("after_films"):      # it has nothing to do before so many long films are public (the making-of)
+        from whatifs import makingof as MK
+        if len(MK.films()) < S(e["after_films"], int): return True
     off = e.get("not_when") or ()
     return any(not S(c, bool) for c in e.get("needs") or ()) or bool(off) and all(S(c, bool) for c in off)
 
