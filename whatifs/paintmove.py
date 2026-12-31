@@ -122,7 +122,7 @@ class Film:
             ok, g = c.read()
             if not ok: break
             got, at = g, at + 1
-        if got is not None and not TC.old(f): got = TC.seen(got)
+        if got is not None and TC.shifted(f): got = TC.seen(got)
         s.cap = (n, c, at if got is not None else -1 if at < 0 else at)
         return None if got is None else cv2.resize(got, (s.W, s.H))
 

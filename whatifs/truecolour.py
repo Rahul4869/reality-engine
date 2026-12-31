@@ -1,6 +1,6 @@
 """THE COLOURS A VIEWER SEES ARE THE PAINTED ONES: every piece is coded by the numbers of high definition and says so. See docs/CURRENT/SYSTEM.md."""
 # The colours a viewer sees are the painted ones (1 Jan 2027). A picture was coded by the numbers of old television (BT.601) with no word about it, and every player reads a film of this size by those of high definition (BT.709): a red of
-# 200, 40, 30 was seen as 213, 54, 27, a green as 30, 143, 58, while a filmed clip beside it kept its own colours. Every piece is now coded by BT.709 and says so. OpenCV reads every film by the old numbers whatever it says: seen() sets that right.
+# 200, 40, 30 was seen as 213, 54, 27, a green as 30, 143, 58, while a filmed clip beside it kept its own colours. Every piece is now coded by BT.709 and says so. Some OpenCV read every film by the old numbers whatever it says, some read what a film says: shifted() measures the one that is here, seen() sets it right.
 import functools, subprocess
 
 TAGS = ("-color_range", "tv", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709")      # an encoder's own words
@@ -27,8 +27,31 @@ def lead(path):
     return CODED if old(path) else SAYS
 
 
+@functools.lru_cache(2)
+def _reads_old(says):
+    """Does the OpenCV of this machine read a BT.709 film (one that says so, or one that says nothing) by the old numbers? Measured once on a small red film (1 Jan 2027: this PC's does, the pipeline's machines' does not for a film that says so)."""
+    import os, tempfile
+    import cv2, numpy as np
+    red = np.full((64, 64, 3), (30, 40, 200), np.uint8); mute = "setparams=range=tv:color_primaries=unknown:color_trc=unknown:colorspace=unknown"
+    try:
+        with tempfile.TemporaryDirectory(prefix="tc_") as d:
+            f = os.path.join(d, "r.mp4"); subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", "64x64", "-r", "10", "-i", "-", "-vf", CODED if says else CODED.replace(SAYS, mute), "-c:v", "libx264", "-crf", "4", *(TAGS if says else ()), f], input=red.tobytes() * 3, check=True, timeout=60)
+            cap = cv2.VideoCapture(f); ok, got = cap.read(); cap.release()
+        off = lambda x: float(np.abs(x[32, 32].astype(float) - red[0, 0]).max()); return off(seen(got)) < off(got) if ok else not says
+    except Exception: return not says
+
+
+def shifted(path):
+    """Does a picture OpenCV takes out of this film need seen()? A film coded by the old numbers never does."""
+    if old(path): return False
+    import os
+    try: stamp = os.path.getmtime(path)
+    except OSError: stamp = 0
+    return _reads_old("bt709" in _space(str(path), stamp))
+
+
 def seen(bgr):
-    """A picture OpenCV took out of a BT.709 film, in the colours a viewer sees."""
+    """A picture OpenCV took out of a BT.709 film, in the colours a viewer sees (only where shifted() says so)."""
     import cv2, numpy as np
     if seen.M is None:
         def rgb(kr, kb): kg = 1 - kr - kb; return np.array([[1, 0, 2 * (1 - kr)], [1, -2 * kb * (1 - kb) / kg, -2 * kr * (1 - kr) / kg], [1, 2 * (1 - kb), 0]])
