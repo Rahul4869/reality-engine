@@ -140,3 +140,15 @@ def test_a_clean_sheet_or_an_answer_without_it_is_painted_once(tmp_path, monkeyp
 def test_all_four_pictures_named_the_second_painting_is_kept_whole(tmp_path, monkeypatch, painted):
     from tests.test_k30_faces import deed_run
     rec, orders, _a, pictures = deed_run(tmp_path, monkeypatch, painted, [{"shape": ["a limb"] * 4}] * 2, name="SHAPEALL"); assert rec["ready"] and len(orders) == 2 and len(rec["fields"]) == 4 and open(rec["sheet_file"], "rb").read() == pictures[1]
+
+
+def test_a_voice_paid_under_the_older_code_is_taken_as_it_lies_and_never_bought_again(tmp_path, setting, monkeypatch):
+    """A film begun before the update: its voice is there, its paper says neither huge nor ear."""
+    from whatifs import breath as BR, comicfilm as CF, storyvoice as SV
+    from tests.test_story_voice import seller
+    if not hasattr(seller, "__wrapped__"): pytest.skip("the stand-in seller cannot be called here")
+    asked = seller.__wrapped__(monkeypatch, setting); lines = [{"say": "The lamp went out... and nobody had touched it.", "who": ""}, {"say": "Who is there?", "who": "Ann"}]; people = [{"name": "Hero"}, {"name": "Ann", "voice": "SHE"}]
+    st = dict(CF._story(lines, people), power="UNCANNY"); new, pace = BR.tighten, SV._pace_of
+    monkeypatch.setattr(BR, "tighten", lambda x, sr, ws, cuts, kind="": new(x, sr, ws, cuts)); monkeypatch.setattr(SV, "_pace_of", lambda *a: 1.0); one = SV.speak(st, "HALF1", str(tmp_path)); n = len(asked); wav = open(one["wav"], "rb").read(); assert n and SV.keep(one, str(tmp_path))      # laid beside the film's pieces, as the film does
+    monkeypatch.setattr(BR, "tighten", new); monkeypatch.setattr(SV, "_pace_of", pace)
+    two = SV.speak(st, "HALF1", str(tmp_path)); assert len(asked) == n and open(two["wav"], "rb").read() == wav and two["timeline"]["units"] == one["timeline"]["units"]
