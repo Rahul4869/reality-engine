@@ -775,6 +775,7 @@ def send(kind, text, buttons=(), episode=None, tier="week", default=None, expire
     elif held: log(f"not sent: {kind} about {cause.replace('_', ' ')}: {held}", "WARN"); return ""
     if kind in READY_KINDS and episode and gone({"kind": kind, "episode_id": episode}) == "the video is public":      # Job 64 part 2: a public film is never announced as ready
         log(f"not sent: {kind} for {episode}, which is public already", "WARN"); return ""
+    if kind in PAUSE_TELLS: by_github(kind)      # job 97 (1): a balance, a key or a credit that ends and a stopped pipeline also ring through GitHub (once a day a kind)
     if _on() and klass(kind) == ALARM: return _alarm(kind, text, buttons, episode, default, expires_h, dedupe_key, mailed=mailed)
     if _on(): buttons, default, expires_h, dedupe_key = _shape(kind, episode, buttons, default, expires_h, dedupe_key)
     st = store(); key = dedupe_key or f"{kind}|{episode or ''}"; text = no_hour(text)
@@ -1607,6 +1608,14 @@ GH_SAYS = {      # matter -> (title, words). The repository can be public: the c
             "1. Open the Sheet on your phone. If it is not there, look into the bin of Google Drive and restore it.\n"
             "2. If it opens, Google itself may be down: wait a day, it goes on by itself.\n"
             "3. If this still stands tomorrow: here on GitHub open the tab Actions, then the last red run named after the tick: its last lines say what Google answered.")}
+_OPEN_IT = "Open your dashboard: it stands at the top there, with what to do. This issue closes by itself once it is settled."
+GH_SAYS.update({      # job 97 (1): the cards that must ring. The code's own words only: no figure of money, no name, nothing of the card's own text
+    "recharge": ("Your pipeline needs money on one of its accounts", "One of the paid services the pipeline uses says its balance has run out or is about to. " + _OPEN_IT),
+    "expiry": ("A key or a credit of your pipeline ends", "A key, a sign-in or a credit the pipeline needs ends soon or has ended. " + _OPEN_IT),
+    "meta_key_renewal": ("The Facebook and Instagram key of your pipeline ends", "The key the pipeline posts to Facebook and Instagram with ends soon or has ended. " + _OPEN_IT),
+    "credit_expiry": ("A free credit of your pipeline ends", "A free credit the pipeline works on ends soon or has ended. " + _OPEN_IT),
+    "pipeline_stop": ("Your pipeline has stopped a step", "A step of the pipeline has stopped and waits for you. " + _OPEN_IT)})
+WARN_ROADS = ("recharge", "expiry", "meta_key_renewal", "credit_expiry", "pipeline_stop")      # = PAUSE_TELLS: their issue is reopened when it comes back, and closed when no card of its kind is open
 GH_SETTLES = "You need not close this: once it is settled, its title says so."
 
 def _gh_call(method, path, body=None):
@@ -1633,11 +1642,11 @@ def by_github(what, now=None):
     try:
         now = now or now_utc(); all_ = _gh_mine(); mine = [x for x in all_ if x[1] == what]
         if any(now - (parse_iso(told or i.get("updated_at")) or now) < dt.timedelta(hours=GH_AGAIN_H) for i, _w, told in (all_ if what == SHEET else mine)): return False
-        title, words = GH_SAYS[what]; body = f"{words}\n\n{GH_SETTLES}\n\n{_gh_mark(what)}"; was = next((x for x in mine if x[0].get("state") == "open"), None)
+        title, words = GH_SAYS[what]; body = f"{words}\n\n{GH_SETTLES}\n\n{_gh_mark(what)}"; was = next((x for x in mine if x[0].get("state") == "open"), None) or (mine[0] if what in WARN_ROADS and mine else None)      # job 97 (1): ONE issue a kind, a closed one is opened again
         if not was: _gh_call("POST", "/issues", {"title": title, "body": body, "assignees": [env("GH_REPO").split("/")[0]]})
         else:
-            n = int(was[0]["number"]); _gh_call("POST", f"/issues/{n}/comments", {"body": ("It is back. " if was[2] else "It still stands. ") + words})
-            if was[2]: _gh_call("PATCH", f"/issues/{n}", {"title": title, "body": body})
+            n = int(was[0]["number"]); back = bool(was[2]) or was[0].get("state") != "open"; _gh_call("POST", f"/issues/{n}/comments", {"body": ("It is back. " if back else "It still stands. ") + words})
+            if back: _gh_call("PATCH", f"/issues/{n}", {"title": title, "body": body, **({"state": "open"} if was[0].get("state") != "open" else {})})
         log(f"the alarm {what} was told through GitHub", "WARN"); return True
     except Exception as e: log(f"the alarm {what} was not told through GitHub: {scrub(e)[:120]}", "WARN"); return False
 
@@ -1672,7 +1681,7 @@ def third_road(now=None):
     no reason for a mail there. Never raises."""
     if FAKE: return
     try:
-        lost = bool(unheard())
+        lost = any(r.get("kind") not in WARN_ROADS for r in unheard())      # job 97 (1): those kinds ring through their own issue, whatever road took them
         from whatifs import dash as D
         kv = D._kv()
         if kv is not None and kv.get(SHEET_KEY): kv.put(SHEET_KEY, "")
@@ -1680,6 +1689,10 @@ def third_road(now=None):
         if lost: by_github(NO_ROAD, now)
         for i, what, settled in _gh_mine():
             if i.get("state") != "open" or settled or what not in GH_SAYS or what == NO_ROAD and (lost or S("CHANNEL_SHUT_AT")): continue
+            if what in WARN_ROADS:      # job 97 (1): closed by the program once no card of its kind stands open
+                if any(r.get("kind") == what for r in open_rows()): continue
+                _gh_call("PATCH", f"/issues/{int(i['number'])}", {"state": "closed", "title": f"Settled, nothing to do. It was: {GH_SAYS[what][0]}", "body": f"This is settled, you need do nothing. If it comes back, this issue opens again.\n\n{_gh_mark(what, i['updated_at'])}"})
+                log("an alarm at GitHub was closed: its cause is gone"); continue
             _gh_call("PATCH", f"/issues/{int(i['number'])}", {"title": f"Settled, nothing to do. It was: {GH_SAYS[what][0]}", "body": f"This is settled, you need do nothing. If it comes back, it is told here again.\n\n{_gh_mark(what, i['updated_at'])}"})
             log("an alarm at GitHub was marked settled: it is healthy again")
     except Exception as e: log(f"the alarms at GitHub were not looked at: {scrub(e)[:120]}", "WARN")
