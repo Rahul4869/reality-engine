@@ -1,0 +1,45 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        cmd:
+          - "pip install -q pytest-xdist 'opencv-python-headless>=4.13.0.92,<=4.13.0.92'; pip install -q --only-binary :all: 'skia-python>=144,<145'; python tools/plan_guard.py > out/guard.txt 2>&1; echo GUARD $?; tail -3 out/guard.txt; RE_SHARD=1/3 WI_NO_SKIPS=1 python -m pytest tests/test_blows_27dec.py tests/test_causeseen_29dec.py tests/test_countedrules_27dec.py tests/test_covers_24dec.py tests/test_coverstep_25dec.py tests/test_decided_28dec.py tests/test_eyelaws_29dec.py tests/test_flowplan_30dec.py tests/test_gap_a2_24dec.py tests/test_greatblow_30dec.py tests/test_guards_29dec.py tests/test_j91_a.py tests/test_job90.py tests/test_k18_story.py tests/test_k19_voice_sound.py tests/test_k19b_voice_sound.py tests/test_k26_named_30dec.py tests/test_k26_titles.py tests/test_k26_words.py tests/test_k30_covers.py tests/test_k34_orders.py tests/test_k34b_orders.py tests/test_k38c_music.py tests/test_k41b_laws_openings.py tests/test_k42_craft_31dec.py tests/test_k43_flow_31dec.py tests/test_k43d_31dec.py tests/test_k44b_31dec.py tests/test_k52_31dec.py tests/test_last86_29dec.py tests/test_last_dot_29dec.py tests/test_last_sound_audit.py tests/test_life6_28dec.py tests/test_minute_31dec.py tests/test_oneslap_27dec.py tests/test_paidtwice_29dec.py tests/test_paintfilm_28dec.py tests/test_paintmove_27dec.py tests/test_paintplan2_28dec.py tests/test_paintplan_27dec.py tests/test_plotbig_29dec.py tests/test_power_mark_28dec.py tests/test_powerlaw_27dec.py tests/test_promise_27dec.py tests/test_remix_24dec.py tests/test_row20_24dec.py tests/test_rule39_29dec.py tests/test_sceneshort_27dec.py tests/test_score_27dec.py tests/test_soundonce_27dec.py tests/test_stage1_frame0.py tests/test_stagesound.py tests/test_standards_29dec.py tests/test_stillsound_27dec.py tests/test_story_voice.py tests/test_storyrules_27dec.py tests/test_talksound_27dec.py tests/test_telling_29dec.py tests/test_upright_27dec.py tests/test_voiceheard_27dec.py tests/test_walk_30dec.py tests/test_wholefilm_27dec.py tests/test_wordlevel_29dec.py tests/test_worlds_27dec.py  -q -n 4 --dist loadfile 2>&1 | grep -v 'moov atom' | tee out/unit.txt; U=${PIPESTATUS[0]}; exit $U"
+          - "pip install -q pytest-xdist 'opencv-python-headless>=4.13.0.92,<=4.13.0.92'; pip install -q --only-binary :all: 'skia-python>=144,<145'; RE_SHARD=2/3 WI_NO_SKIPS=1 python -m pytest tests/test_blows_27dec.py tests/test_causeseen_29dec.py tests/test_countedrules_27dec.py tests/test_covers_24dec.py tests/test_coverstep_25dec.py tests/test_decided_28dec.py tests/test_eyelaws_29dec.py tests/test_flowplan_30dec.py tests/test_gap_a2_24dec.py tests/test_greatblow_30dec.py tests/test_guards_29dec.py tests/test_j91_a.py tests/test_job90.py tests/test_k18_story.py tests/test_k19_voice_sound.py tests/test_k19b_voice_sound.py tests/test_k26_named_30dec.py tests/test_k26_titles.py tests/test_k26_words.py tests/test_k30_covers.py tests/test_k34_orders.py tests/test_k34b_orders.py tests/test_k38c_music.py tests/test_k41b_laws_openings.py tests/test_k42_craft_31dec.py tests/test_k43_flow_31dec.py tests/test_k43d_31dec.py tests/test_k44b_31dec.py tests/test_k52_31dec.py tests/test_last86_29dec.py tests/test_last_dot_29dec.py tests/test_last_sound_audit.py tests/test_life6_28dec.py tests/test_minute_31dec.py tests/test_oneslap_27dec.py tests/test_paidtwice_29dec.py tests/test_paintfilm_28dec.py tests/test_paintmove_27dec.py tests/test_paintplan2_28dec.py tests/test_paintplan_27dec.py tests/test_plotbig_29dec.py tests/test_power_mark_28dec.py tests/test_powerlaw_27dec.py tests/test_promise_27dec.py tests/test_remix_24dec.py tests/test_row20_24dec.py tests/test_rule39_29dec.py tests/test_sceneshort_27dec.py tests/test_score_27dec.py tests/test_soundonce_27dec.py tests/test_stage1_frame0.py tests/test_stagesound.py tests/test_standards_29dec.py tests/test_stillsound_27dec.py tests/test_story_voice.py tests/test_storyrules_27dec.py tests/test_talksound_27dec.py tests/test_telling_29dec.py tests/test_upright_27dec.py tests/test_voiceheard_27dec.py tests/test_walk_30dec.py tests/test_wholefilm_27dec.py tests/test_wordlevel_29dec.py tests/test_worlds_27dec.py  -q -n 4 --dist loadfile 2>&1 | grep -v 'moov atom' | tee out/unit.txt; U=${PIPESTATUS[0]}; exit $U"
+          - "pip install -q pytest-xdist 'opencv-python-headless>=4.13.0.92,<=4.13.0.92'; pip install -q --only-binary :all: 'skia-python>=144,<145'; RE_SHARD=3/3 WI_NO_SKIPS=1 python -m pytest tests/test_blows_27dec.py tests/test_causeseen_29dec.py tests/test_countedrules_27dec.py tests/test_covers_24dec.py tests/test_coverstep_25dec.py tests/test_decided_28dec.py tests/test_eyelaws_29dec.py tests/test_flowplan_30dec.py tests/test_gap_a2_24dec.py tests/test_greatblow_30dec.py tests/test_guards_29dec.py tests/test_j91_a.py tests/test_job90.py tests/test_k18_story.py tests/test_k19_voice_sound.py tests/test_k19b_voice_sound.py tests/test_k26_named_30dec.py tests/test_k26_titles.py tests/test_k26_words.py tests/test_k30_covers.py tests/test_k34_orders.py tests/test_k34b_orders.py tests/test_k38c_music.py tests/test_k41b_laws_openings.py tests/test_k42_craft_31dec.py tests/test_k43_flow_31dec.py tests/test_k43d_31dec.py tests/test_k44b_31dec.py tests/test_k52_31dec.py tests/test_last86_29dec.py tests/test_last_dot_29dec.py tests/test_last_sound_audit.py tests/test_life6_28dec.py tests/test_minute_31dec.py tests/test_oneslap_27dec.py tests/test_paidtwice_29dec.py tests/test_paintfilm_28dec.py tests/test_paintmove_27dec.py tests/test_paintplan2_28dec.py tests/test_paintplan_27dec.py tests/test_plotbig_29dec.py tests/test_power_mark_28dec.py tests/test_powerlaw_27dec.py tests/test_promise_27dec.py tests/test_remix_24dec.py tests/test_row20_24dec.py tests/test_rule39_29dec.py tests/test_sceneshort_27dec.py tests/test_score_27dec.py tests/test_soundonce_27dec.py tests/test_stage1_frame0.py tests/test_stagesound.py tests/test_standards_29dec.py tests/test_stillsound_27dec.py tests/test_story_voice.py tests/test_storyrules_27dec.py tests/test_talksound_27dec.py tests/test_telling_29dec.py tests/test_upright_27dec.py tests/test_voiceheard_27dec.py tests/test_walk_30dec.py tests/test_wholefilm_27dec.py tests/test_wordlevel_29dec.py tests/test_worlds_27dec.py  -q -n 4 --dist loadfile 2>&1 | grep -v 'moov atom' | tee out/unit.txt; U=${PIPESTATUS[0]}; exit $U"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/ffmpeg
+        with:
+          extra: mesa-vulkan-drivers
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"
+      - run: |
+          mkdir -p fonts; get() { curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o "$1" "https://github.com/google/fonts/raw/main/ofl/$2" || curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o "$1" "https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/$2"; }
+          get fonts/Anton-Regular.ttf anton/Anton-Regular.ttf; get fonts/Inter-Bold.ttf inter/Inter%5Bopsz,wght%5D.ttf
+          cd whatifs/stage && npm ci --ignore-scripts --no-audit --no-fund
+      - env:
+          CMD: ${{ matrix.cmd }}
+          LIVESIM_SHORT: "1"
+          FILMSIZE: "1"
+        run: |
+          rm .github/workflows/try.yml; mkdir -p out
+          bash -c "$CMD" 2>&1 | tee out/log.txt; exit ${PIPESTATUS[0]}
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: part-${{ strategy.job-index }}
+          path: out
+          retention-days: 2
