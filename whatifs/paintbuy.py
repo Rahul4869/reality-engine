@@ -1297,9 +1297,10 @@ def _check_moment(field_files, sheet, look, episode):
               "Say also for each picture where the middle of the face is that matters most in it, the one a viewer must see (no face in it: the thing it is about), and, only if a second one plays a part there, where that one is, "
               "each as [x, y] in parts of 1 from the left and the top. "
               "Say in eyes, for each picture, EVERY face in it that has eyes, of giants, gods, monsters and animals too, the largest first, eight at most: each as [x, y, r], its middle and half its height, in parts of 1. "
+              "Say in shape, for each picture, what in it a viewer could at a glance take by accident for a naked body part or an indecent act (a hand, a limb, a fold, a shadow or a thing that stands so), in a few plain words, else \"\". "
               + (("How they look: " + " | ".join(marks) + ". ") if marks else "") + (("What each picture is meant to show (a being it does not speak of need not be in it): " + " ".join(meant) + ". ") if meant else "") +
               "Say in wrong, one true or false for each picture, whether that picture cannot be used: whoever it is about is missing, a face or a hand in it is plainly broken, or a viewer would take a being in it for somebody else (a small difference of hair or cloth is not that). "
-              'Answer with JSON only: {"ok": true or false, "fault": "short plain reason when false, else empty", "faces": [[[x, y]] or [[x, y], [x, y]], one entry for each picture], "eyes": [[[x, y, r]], one entry for each picture], "wrong": [true or false, one for each picture]}.' + kids + drawn + deed + (TK.wanted(sheet) if cast else "") + grown + LT.ASK)
+              'Answer with JSON only: {"ok": true or false, "fault": "short plain reason when false, else empty", "faces": [[[x, y]] or [[x, y], [x, y]], one entry for each picture], "eyes": [[[x, y, r]], one entry for each picture], "shape": ["" or a few words, one for each picture], "wrong": [true or false, one for each picture]}.' + kids + drawn + deed + (TK.wanted(sheet) if cast else "") + grown + LT.ASK)
     try:
         images = _images(field_files)
     except OSError:
@@ -1315,6 +1316,8 @@ def _check_moment(field_files, sheet, look, episode):
     for f, at in zip([x for x in sheet.get("fields") or [] if isinstance(x, dict)], ans.get("eyes") if isinstance(ans.get("eyes"), list) else []):      # 1 Jan 2027: every face, so that a loud word lies on none
         got = [[*_pt(q), round(min(.6, max(.02, float(q[2]))), 3) if len(q) > 2 and isinstance(q[2], (int, float)) else .13] for q in (at if isinstance(at, list) else []) if isinstance(q, list) and _pt(q)]
         if got: f["eyes"] = got[:12]
+    shape = ans.get("shape") if isinstance(ans.get("shape"), list) and len(ans["shape"]) == n else []
+    if odd := [(i, " ".join(str(x).encode("ascii", "ignore").decode().split())[:120]) for i, x in enumerate(shape) if isinstance(x, str) and x.strip(" .-").lower() not in ("", "none", "no", "nothing", "empty")]: sheet["_shape"] = odd      # 1 Jan 2027: what nobody meant and everybody would see
     sheet["_filled"] = LT.clean(field_files, ans.get("letters"), [[q for q in ([_pt(v) for v in at[:2]] if isinstance(at, list) and at and isinstance(at[0], (list, dict)) else [_pt(at)]) if q] for at in spots], _sid(sheet), episode or "")
     bad = ans.get("wrong") if on() and isinstance(ans.get("wrong"), list) and len(ans["wrong"]) == n else []
     if not ans["ok"] and LT.only_letters(ans.get("fault"), beings): ans["ok"], ans["fault"], bad = True, "", []      # writing alone never costs a picture (it is filled, free)
@@ -1642,6 +1645,14 @@ def sheet_ready(fid, sheet, wd=None, buy=None, pays=None, look=None, vision=None
                 if ok_m and attempt == 0: ok_m, fault_m = False, TK.PLAIN_FAULT
                 elif ok_m: log(f"painted sheet {sid}: {TK.PLAIN_FAULT}: the second painting is kept, a note", "WARN", ep)
             missed = sheet.pop("_deed", None) or []; bad_n = len({i for i, _w in missed} | set(gone_i))
+            if odd := sheet.pop("_shape", None):
+                told = "; ".join(f"picture {i + 1} could be taken by accident for something indecent ({w}): paint that part so that nobody can" for i, w in odd)
+                out = sorted(set(gone_i) | {i for i, _w in odd}) if sheet.get("flow") != "cast" and len(last["fields"]) - len(set(gone_i) | {i for i, _w in odd}) >= 2 else gone_i      # still so: that picture goes, its scene begins from the nearest one; never so many that no scene is left
+                if ok_m and attempt == 0:
+                    _first_look(folder, ep, sid, key, {"fields": [dict(f) for f in sheet["fields"]], "gone": out, "bad": max(bad_n, len(out), 1), "filled": filled}); ok_m, fault_m, gone_i = False, told, []      # sound but for this: a second painting that is worse never costs the film the first
+                elif ok_m:
+                    if out != gone_i: gone_i, fault_m, bad_n = out, told, max(bad_n, len(out))
+                    log(f"painted sheet {sid}: {told[:200]}: the second painting is kept, a note", "WARN", ep)
             said = "; ".join(f"field {i + 1} ({('far left', 'second from the left', 'third from the left', 'far right') [i % 4] if sheet.get('flow') == 'tall' else ('top left', 'top right', 'bottom left', 'bottom right')[i % 4]}) does not show its deed: {w}" for i, w in missed)
             room = _deed_room(rec, sid) if attempt == 0 and ok_m is not None and sheet.get("flow") in ("wide", "tall") else True      # K33 e: a film's share of repaints for a deed
             if missed and attempt == 0 and (room or not ok_m):      # part N: a deed that is not seen counts like a wrong person; the second order names it

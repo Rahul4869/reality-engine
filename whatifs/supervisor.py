@@ -16,7 +16,8 @@ ORDER = """You are the script supervisor of an animated film. You stand beside t
 First keep the book: for every scene one short line of what is true in it. Say who is there and who holds whom, what carries or stands under each of them, what is torn, lost, hurt, lit or open, and where the big thing is and how far gone. Write only what the words and the scenes before make true. Part the facts with semicolons.
 Then find these five faults and no others. Somebody is missing who must be there, or is in two places at once. A thing that is broken, lost or worn is whole again, or the other way round. The answer is shown before its words: what saves, betrays or surprises them already stands in an earlier picture. The place or the big thing jumps with no way there. The picture shows another deed than the words of its own scene tell. What the words call a memory or an imagined picture is no fault.
 Mend each fault in its scene. Give only the fields you change, each one whole, in the director's way. "who" is a list of names. "wears" is {name: all they wear and carry from that scene on}, and {} takes a change out. "place" says where it is, its light, and what stands near and far. "first" is the painting, caught at the same moment of the deed as before. "goes" is [{"on": the word of that scene on which the step begins, "does": one or two sentences}], the first with "on": "". In "first" and "goes", name people by their "called" words. Say only what is seen, because whatever you name gets painted. Change no word of the narrator, and add or drop no scene.
-Answer with JSON only: {"book": {"1": "...", "2": "..."}, "mends": [{"n": 2, "fault": "...", "first": "..."}]}. Leave "mends" empty where the story holds."""
+Answer with JSON only: {"book": {"1": "...", "2": "..."}, "mends": [{"n": 2, "fault": "...", "first": "..."}]}. Leave "mends" empty where the story holds.
+Beside them, only where it is so: "alike": [[4, 5, 6]], three or more scenes in a row that would look alike on the screen, the same place from the same distance with the same people doing much the same. You do not mend these."""
 
 
 def on():
@@ -74,7 +75,8 @@ def parse(d):
     if not isinstance(d, dict) or not isinstance(d.get("mends"), list): raise ValueError('the answer has no "mends"')
     book = d.get("book")
     if isinstance(book, list): book = {x.get("n"): x.get("line") for x in book if isinstance(x, dict)}
-    return {"book": {str(k).strip(): " ".join(v.split())[:240] for k, v in (book if isinstance(book, dict) else {}).items() if isinstance(v, str) and v.strip()}, "mends": [m for m in d["mends"] if isinstance(m, dict)]}
+    alike = [sorted({int(n) for n in run if str(n).strip().isdigit()}) for run in (d.get("alike") if isinstance(d.get("alike"), list) else []) if isinstance(run, (list, tuple))]; alike = [r for r in alike if len(r) >= 3 and r[-1] - r[0] == len(r) - 1][:12]
+    return {**({"alike": alike} if alike else {}), "book": {str(k).strip(): " ".join(v.split())[:240] for k, v in (book if isinstance(book, dict) else {}).items() if isinstance(v, str) and v.strip()}, "mends": [m for m in d["mends"] if isinstance(m, dict)]}
 
 
 def mend(scene, change, people, rows, clock):
@@ -135,6 +137,9 @@ def supervise(p, script, wd, made, rows, clock, ask, turn=0):
         got, done, refused = apply(made, kept["answer"], rows, clock, turn); done = list(dict.fromkeys(done))
         say(f"read {len(made['scenes'])} scenes: {len(done)} mended" + (f" (scenes {', '.join(map(str, done))})" if done else "")
             + (f", {len(refused)} refused and left as they were (scenes {', '.join(map(str, refused))})" if refused else ""), "INFO")
+        at = {s["n"]: s.get("t0") for s in made["scenes"]}
+        for run in kept["answer"].get("alike") or []:      # order 10 of 1 Jan 2027: a note, nothing is held or mended for it
+            if all(n in at for n in run): say(f"finds {len(run)} scenes in a row that look alike: scenes {run[0]} to {run[-1]}" + (f", from second {float(at[run[0]]):.0f} on" if isinstance(at[run[0]], (int, float)) else ""))
         return got
     except GoogleSignInDead: raise
     except Exception as e:      # the film never waits or dies for this reading
