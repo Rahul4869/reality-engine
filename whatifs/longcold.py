@@ -282,7 +282,8 @@ def scene_for():
 
 def cover_fix(word=None):
     """The cover built the other way: face close (the standing way) against the whole scene."""
-    return {"zoom": 0.6} if (word if word is not None else now()) == "other_cover" else {}
+    from whatifs import monday as MON
+    return {"zoom": 0.6} if (word if word is not None else now()) == "other_cover" or word is None and MON.other_cover() else {}      # five films under the line: the other cover until they are answered
 
 def title_starts():
     """The other form of title allowed while other_title_form stands."""
@@ -303,7 +304,8 @@ def other_kinds(exclude=()):
 def pick_idea(waiting, word=None):
     """The waiting idea a new paper takes: first in the queue, a hit's sibling when sibling_next stands, when other_kind stands the first of a standing kind that none of our last three films had."""
     if not waiting: return None
-    w = word if word is not None else now()
+    from whatifs import monday as MON
+    w = (word if word is not None else now()) or ("other_kind" if MON.turn() else "")      # five films under the line: another kind first
     try:
         from whatifs import worlds as WORLDS
         if WORLDS.on():
