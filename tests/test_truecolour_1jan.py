@@ -69,3 +69,34 @@ def test_an_upright_painted_film_is_coded_so_as_well(bars, monkeypatch):
 
 def test_a_short_says_it_too(bars):
     c = _clip(bars); w = str(bars / "s.wav"); subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", "sine=300:d=1", w], check=True); out = str(bars / "short.mp4"); ass = SC.captions([{"start": .1, "end": .5, "who": "", "words": [{"w": "so", "s": .1, "e": .5}]}], str(bars / "c.ass")); SC.join(c, w, ass, out, 1.0); assert _tags(out) == WHOLE and _near(_seen(out), by=8)
+
+
+# ------------------------------------------------------------------ the long film's own road: the clip a painting comes alive with
+SILENT = "scale=out_color_matrix=bt601:out_range=tv,format=yuv420p,setparams=range=unknown:color_primaries=unknown:color_trc=unknown:colorspace=unknown"
+def _silent(d, name="silent.mp4"):
+    """A clip as our moving-picture machine sent it until 1 Jan 2027, and as some sellers send theirs: coded by the old numbers, without a word about it."""
+    subprocess.run(["ffmpeg", "-y", "-v", "error", "-loop", "1", "-t", "1", "-i", str(d / "a.png"), "-vf", SILENT, "-c:v", "libx264", "-preset", "ultrafast", "-crf", "12", "-r", "24", str(d / name)], check=True); assert "bt709" not in _tags(d / name); return str(d / name)
+
+
+def test_a_silent_clip_goes_on_from_its_painting_without_a_jump_of_colour(bars):
+    """Fourteen real clips of ours lay nearer to their paintings by the old numbers, all of them silent. A film half made keeps such clips."""
+    got = PL.Clip(_silent(bars)); at = lambda x: [tuple(int(v) for v in x[540, 240 + 480 * i][::-1]) for i in range(4)]; assert _near(at(got[0])) and _near(at(got[3])), at(got[0])
+
+
+def test_our_moving_picture_machine_says_how_its_clips_are_coded(bars, monkeypatch):
+    import sys, types
+    from whatifs import cloud_motion as CM
+    class Writer:      # imageio's own, as far as this file uses it: raw pictures into ffmpeg, its words behind them
+        def __init__(s, p, fps, codec, quality, macro_block_size, pixelformat, output_params): s.p = p; s.words = ["-r", str(fps), "-i", "-", "-an", "-vcodec", codec, "-pix_fmt", pixelformat, *output_params, p]; s.v = []
+        def __enter__(s): return s
+        def append_data(s, f): s.v.append(f)
+        def __exit__(s, *a): h, w = s.v[0].shape[:2]; subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{w}x{h}", *s.words], input=b"".join(f.tobytes() for f in s.v), check=True)
+    v2 = types.ModuleType("imageio.v2"); v2.get_writer = lambda p, **k: Writer(p, **k); top = types.ModuleType("imageio"); top.v2 = v2; monkeypatch.setitem(sys.modules, "imageio", top); monkeypatch.setitem(sys.modules, "imageio.v2", v2)
+    f = str(bars / "m.mp4"); open(f, "wb").write(CM._mp4([_bars()[..., ::-1].copy()] * 6)); assert _tags(f) == WHOLE and _near(_seen(f)), (_tags(f), _seen(f))
+
+
+def test_the_film_about_the_making_shows_the_films_own_colours(bars):
+    from whatifs import makingof as MO
+    got = MO.Reel(_clip(bars)).at(.1); h, w = got.shape[:2]; assert _near([tuple(int(v) for v in got[h // 2, w // 8 + i * w // 4]) for i in range(4)])
+    f = str(bars / "k.mp4"); p = subprocess.Popen(MO.coder(f), stdin=subprocess.PIPE); im = cv2.resize(_bars(), (MO.W, MO.H), interpolation=cv2.INTER_NEAREST)[..., ::-1]; [p.stdin.write(im.tobytes()) for _ in range(6)]; p.stdin.close(); assert p.wait() == 0
+    assert _tags(f) == WHOLE and _near(_seen(f)), _seen(f)
