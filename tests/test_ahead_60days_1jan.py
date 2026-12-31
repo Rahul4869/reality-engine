@@ -2,7 +2,7 @@
 The figures are the plan's own: a film about Rs 700 with its two Shorts, the first two dearer, a lost one Rs 300, 3 dollars of movement a film of which 30 a month are free, about 30 hours a film."""
 import datetime as dt, json
 import pytest
-from whatifs import comicfilm as CF, comicidea as CI, comicwrite as CW, core, costguard as CG, facts as F, governor as G, manage as MG, paintalive as PA, proof as PRF, publicdoor as DOOR, quietday as QD, setfilm as SF, shorts2 as SH, storyshort as ST, telling as TL, unwatched as UNW
+from whatifs import comicfilm as CF, comicidea as CI, core, costguard as CG, facts as F, governor as G, manage as MG, paintalive as PA, proof as PRF, publicdoor as DOOR, quietday as QD, setfilm as SF, shorts2 as SH, storyshort as ST, telling as TL, unwatched as UNW
 from whatifs.org import finance as FIN
 from tests.test_k23_month_money import ON
 from tests.test_longmoney_26dec import T, at, pay
@@ -27,7 +27,7 @@ class Play:
         M(FIN, "wide_open", lambda now, lane="": now < CREDIT_END); M(SF, "start", lambda *a: True); M(CI, "weekly", lambda *a, **k: 0); M(QD, "_preprod", lambda *a: True); M(SH, "time_left_min", lambda: None)
         M(PA, "affordable", lambda: True); M(PA, "by_machine", lambda: True); M(PA, "stop_holds", lambda n, price: True); M(PA, "month_inr", lambda n: self.over(3.0 * n)); M(CF, "rest_inr", lambda p, after: 0.0)
         for k in range(45):
-            d = {"id": f"P{k:02d}", "idea": f"i{k}", "title": f"Film {k}", "step": "ready", "jobs": 0, "rounds": 0, "plan": {"world": WORLDS[k % len(WORLDS)]}, "told_by": TL.mark(), "law": CW.law_marks(), "own_mend": True}
+            d = {"id": f"P{k:02d}", "idea": f"i{k}", "title": f"Film {k}", "step": "ready", "jobs": 0, "rounds": 0, "plan": {"world": WORLDS[k % len(WORLDS)]}, "told_by": TL.mark(), "own_mend": True}
             core.store().append(ST.TAB, [{"ts": core.iso(START - 9 * D + k * H), "kind": CF.PAPER, "id": d["id"], "short_id": "", "json": json.dumps(d)}])
         self.posted("ONE", T("2027-01-01 15:00")); pay("ONE", 500.0, START - H); self.month_usd(3.5)      # film one, built and put up by the desk
 
@@ -113,14 +113,15 @@ def laws(p):
         mine = [r for r in core.store().rows("Cost_Log") if r["episode_id"] == fid]; assert sum(1 for r in mine if r["provider"] == "fal") == 1 and sum(1 for r in mine if r["provider"] == "anthropic") == 1 and sum(float(r["inr"]) for r in mine) <= 1500
 
 
+def free(): return sum(1 for r in core.store().rows("Cost_Log") if r["provider"] == "anthropic" and not float(r["inr"]))
+
 def test_january_fifteen_february_sixteen_with_one_lost_film(monkeypatch, setting):
-    p = Play(monkeypatch, setting, lost=("P06",), february=515.0).run(); print("PLAY key", p.told(), round(p.line_h, 1)); laws(p)      # 515 + two Shorts = the plan's Rs 575 a film in February
+    p = Play(monkeypatch, setting, lost=("P06",), february=515.0).run(); laws(p)      # 515 + two Shorts = the plan's Rs 575 a film in February
+    assert p.out(1) == (15, 27) and p.out(2) == (16, 27), p.told(); assert 13000 <= p.rupees(1) <= 13900 and 11000 <= p.rupees(2) <= 12100, p.told()
+    assert [f"{t:%a}" for t, _f in p.films(2)] == ["Tue", "Thu", "Sat", "Sun"] * 4 and free() >= 10 and p.line_h > 20      # directed on the free credit: 6 without the line
 
-def test_february_without_the_new_key(monkeypatch, setting):
-    p = Play(monkeypatch, setting, lost=("P06",)).run(); print("PLAY nokey", p.told()); laws(p)
+def test_a_dead_machine_week_and_a_lost_film(monkeypatch, setting):
+    p = Play(monkeypatch, setting, lost=("P06",), dead=(T("2027-01-13 00:00"), T("2027-01-20 00:00")), february=515.0).run(); laws(p); assert p.out(1)[0] == 14 and p.out(2)[0] == 16, p.told()
 
-def test_a_dead_machine_week(monkeypatch, setting):
-    p = Play(monkeypatch, setting, lost=("P06",), dead=(T("2027-01-13 00:00"), T("2027-01-20 00:00")), february=515.0).run(); print("PLAY dead", p.told()); laws(p)
-
-def test_a_dead_machine_week_in_february(monkeypatch, setting):
-    p = Play(monkeypatch, setting, lost=("P06",), dead=(T("2027-02-08 00:00"), T("2027-02-15 00:00")), february=515.0).run(); print("PLAY deadfeb", p.told()); laws(p)
+def test_a_february_film_as_dear_as_in_january_leaves_fourteen(monkeypatch, setting):
+    p = Play(monkeypatch, setting, lost=("P06",)).run(); laws(p); assert p.out(2)[0] == 14, p.told()      # the month's money ends it, never the other way round
