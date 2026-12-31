@@ -373,7 +373,7 @@ def repair_shut(films=False):
         if est > G.build_room_inr(repair=True) and est > _month_room({"kind": "repair", "spec": STOPS_FILMS if films else REPAIR_SPEC}): return "this month's money for repairs is used up", "Its own card lets you start it sooner", True
     return "", "", False
 
-SUITE_SHARDS = 12
+SUITE_SHARDS = 18
 SUITE_JOB = "guard_and_rehearsal"          # PR10: Checks begins with a one-minute job (already_green); a commit is green only once the suite's own check run exists (a skipped one counts: the tree rule skipped it)
 BITTEN_JOB = "bitten"          # M11: the private repository's road - the suite's job then shows "skipped", only after this one has ended (it needs it)
 

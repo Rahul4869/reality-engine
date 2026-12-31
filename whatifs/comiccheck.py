@@ -845,7 +845,7 @@ def sure(path, found, fid, seconds, again=None):
 
 def confirmed(path, moments, fid, again=None):
     """The moments of a stranger's answer as they may count (31 Dec 2026: one wrong look never throws a good film away). A grave one that he alone saw is looked at once more, that second only, by the second
-    look above: seen again = it stays, marked "sure"; not seen, or no answer that can be read twice = it is taken out and goes into the lesson book; where nobody could look again it stays (orders 766 and 768,
+    look above: seen again = it stays, marked "sure"; not seen = it is taken out and goes into the lesson book; where nobody could look again, or no answer could be read, it stays (orders 766 and 768,
     as in sure). Every other moment stays as it was."""
     got = []
     with tempfile.TemporaryDirectory(prefix="comic_sure_") as d:
@@ -853,8 +853,8 @@ def confirmed(path, moments, fid, again=None):
             if x.get("wrong") not in GRAVE_WRONG or x.get("sure"): got.append(x); continue
             t = float(x.get("second") or 0); what = x["wrong"] + (f" (it should show: {x['instead']})" if x.get("instead") else "")
             there = _second_look(path, t, False, what, fid, d, f"g{k}", again)
-            if there is None: there = _second_look(path, t, True, what, fid, d, f"g{k}", again)      # the other reader, once
-            if there is True or there is None: got.append(dict(x, sure=True)); continue
+            if not isinstance(there, bool): there = _second_look(path, t, True, what, fid, d, f"g{k}", again)      # the other reader, once
+            if there is not False: got.append(dict(x, sure=True)); continue
             log(f"comic check: {fid}: what a stranger saw at second {t:.0f} was not seen a second time: {scrub(what)[:80]}", "INFO", fid, public=f"comic check: {fid}: a fault does not hold the film")
             try: store().append("Lessons", [{"ts": iso(), "lesson": f"seen by one look alone and not held: at {t:.0f} s: {scrub(what)[:160]}", "evidence": str(fid or "")[:80], "applies_to": "drawer"}])
             except Exception as e: log(f"comic check: {fid}: its lesson was not written ({scrub(str(e))[:80]})", "WARN", fid)
