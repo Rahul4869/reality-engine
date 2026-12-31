@@ -33,3 +33,10 @@ def test_a_garment_that_came_in_is_never_named_to_stay(why, garment):
 
 @pytest.mark.parametrize("why, garment", [("clothing disappears from the man", "clothing"), ("the coat suddenly vanishes", "coat"), ("his hat is gone", "hat"), ("the jacket changes colour", "jacket")])
 def test_a_garment_that_vanishes_is_still_named(why, garment): assert f"The {garment} stays on, closed, the same to the last picture." in PA.seen_of(why, 1)
+
+
+# ------------------------------------------------------------------ (c) and (d) the look's deed and the machine's first words
+def test_the_look_is_asked_for_a_deed_the_machine_can_show():
+    deed = next(l for l in LF.ASK.split("\n") if l.startswith('"deed"'))
+    for said in ("only bodies, things and lights that are painted", "whoever falls or sinks is still seen at its end", "nobody speaks and no clothes change hands", "take the grip or the pull just before it"): assert said in deed
+    assert "seconds" in deed and LF.most_inr(24) < 12.5
