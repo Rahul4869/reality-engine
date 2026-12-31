@@ -68,3 +68,34 @@ def test_the_day_line_lets_a_planned_film_of_the_16th_go_while_the_cap_has_room(
     assert FCT.held(d16) is False                                                             # the film's own date rule decides
     monkeypatch.setattr(G, "own_spend_inr", lambda now=None: 12500.0); monkeypatch.setattr(G, "remaining_inr", lambda: 750.0)
     assert FCT.held(d16) is True                                                              # the month's cap still stops the one too many
+
+
+# ------------------------------------------------------------------ 5. a Short made before the marking but after JUDGE_FROM passes
+def test_a_short_made_after_judge_from_but_before_the_marking_is_ours(setting):
+    setting("YT_CHANNEL_MOVED_AT", "2027-01-05T00:00:00Z"); setting("JUDGE_FROM", "2027-01-02T00:00:00Z")
+    assert PUB.old_channel_film({"id": "SH1", "kind": "short", "made": "2027-01-01T12:00:00Z"})           # before JUDGE_FROM: the old channel's
+    assert not PUB.old_channel_film({"id": "SH2", "kind": "short", "made": "2027-01-03T12:00:00Z"})       # after it: ours, it passes
+    setting("JUDGE_FROM", ""); assert PUB.old_channel_film({"id": "SH2", "kind": "short", "made": "2027-01-03T12:00:00Z"})      # no JUDGE_FROM: as before
+
+
+# ------------------------------------------------------------------ 6. ideas on a day
+def test_the_ideas_round_runs_on_its_day_whatever_the_stock_and_the_cell_empties_after(monkeypatch, setting):
+    from whatifs import comicidea as CI
+    monkeypatch.setattr(CI, "stock", lambda: 0); monkeypatch.setattr(CI.W, "on", lambda: False)      # the stock is full: no round of its own
+    assert core.DEFAULTS["IDEAS_ROUND_DAY"][0] == "" and CI.needed() is False
+    setting("IDEAS_ROUND_DAY", "2027-01-20"); real = CI.round_day
+    monkeypatch.setattr(CI, "round_day", lambda now=None: real(dt.datetime(2027, 1, 19, 20, 0, tzinfo=dt.timezone.utc)))      # 20 Jan, 01:30 in India
+    assert CI.needed() is True and CI.needed() is True and core.S("IDEAS_ROUND_DAY") == "2027-01-20"      # yes all that day: weekly runs one round a day
+    assert real(dt.datetime(2027, 1, 21, 9, 0, tzinfo=dt.timezone.utc)) is False and core.S("IDEAS_ROUND_DAY") == ""      # the day passed: the cell is empty again
+    monkeypatch.setattr(CI, "round_day", real); assert CI.needed() is False
+
+
+# ------------------------------------------------------------------ 7. films per month
+def test_films_per_month_by_its_own_cell(setting):
+    from whatifs import governor as G
+    assert core.DEFAULTS["COMIC_FILMS_BY_MONTH"][0] == ""                                     # shipped empty (CHANGED 03:00 IST)
+    setting("COMIC_FILMS_MONTH", "14"); setting("MIX_LONG", "")
+    setting("COMIC_FILMS_BY_MONTH", '{"2027-01": 5}')
+    assert G.comic_month(dt.datetime(2027, 1, 9, tzinfo=dt.timezone.utc)) == 5
+    assert G.comic_month(dt.datetime(2027, 2, 9, tzinfo=dt.timezone.utc)) == 14               # February: the standing cell
+    setting("COMIC_FILMS_BY_MONTH", "{broken"); assert G.comic_month(dt.datetime(2027, 1, 9, tzinfo=dt.timezone.utc)) == 14

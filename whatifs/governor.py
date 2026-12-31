@@ -385,9 +385,12 @@ def _mix(cell, top):
     """A month's count as the mix moved it (cell MIX_LONG / MIX_SHORT, whatifs/facts.py): never above its top, which stands where the cell holds no number."""
     v = str(S(cell) or "").strip(); return min(top, int(v)) if v.isdigit() else top
 
-def comic_month():
-    """So many long story films may be begun this month."""
-    return _mix("MIX_LONG", max(0, S("COMIC_FILMS_MONTH", int)))
+def comic_month(now=None):
+    """So many long story films may be begun this month. Job 95 (7): a month named in cell COMIC_FILMS_BY_MONTH ({"2027-01": 5}) takes its own number;
+    a month without an entry, or a broken cell, follows COMIC_FILMS_MONTH."""
+    from whatifs import push as PSH
+    own = PSH._by_month("COMIC_FILMS_BY_MONTH", last="9999-12").get((now or now_utc()).strftime("%Y-%m"))
+    return _mix("MIX_LONG", max(0, own if own is not None else S("COMIC_FILMS_MONTH", int)))
 
 def max_long_videos():
     if long_first(): return comic_month()
