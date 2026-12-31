@@ -230,6 +230,12 @@ def _door(nums, med_imp, med_ctr):
     return "ok"
 
 
+def _last_day(r):
+    """The views of the last day tab Lifetime counted of a film; None = it holds none."""
+    try: return max((int(_n(d[0])), _n(d[1])) for d in json.loads(r.get("days") or "[]") if isinstance(d, list) and len(d) > 1 and _n(d[0]) is not None and _n(d[1]) is not None)[1]
+    except (TypeError, ValueError): return None
+
+
 def _climbing(life):
     try:
         days = json.loads(life.get("days") or "[]") if life else []
@@ -242,7 +248,9 @@ def _climbing(life):
     )
     big = S("FOLLOW_DAY_VIEWS", float)
     if big > 0 and pairs and pairs[-1][1] >= big:      # a film YouTube is showing at this rate runs, however few of so many showings are clicked: nothing on it is touched
-        return True
+        from whatifs import lifetime as LIFE
+        others = {str(r.get("video_key")): v for r in safe_rows(LIFE.TAB) if r.get("kind") == "long" and str(r.get("video_key")) != str(life.get("video_key")) and (v := _last_day(r)) is not None}
+        if len(others) < 5 or pairs[-1][1] >= 2 * statistics.median(others.values()): return True      # on a grown channel the rate is twice our own usual day
     if len(pairs) >= 2 and pairs[-1][0] - pairs[-2][0] == 1:
         prev_v, cur_v = pairs[-2][1], pairs[-1][1]
         if prev_v > 0 and cur_v >= 2.0 * prev_v:
@@ -402,7 +410,7 @@ def _in_two_parts(fid, vid):
 
 def _change(fid, vid, row_s, cc, rec, what, door, nums, days, now):
     """ONE change, the title or the cover: put on YouTube, then written down. (what was done, or None; the film's record)."""
-    old_title = " ".join(str(row_s.get("title") or "").split()); ch = {"at": iso(now), "door": door, "what": what, "old_title": old_title, "numbers": nums, "days": days}
+    old_title = " ".join(str(row_s.get("title") or "").split()); ch = {"at": iso(now), "door": door, "what": what, "old_title": old_title, "new_title": old_title, "numbers": nums, "days": days}      # new_title on a cover change too: the code before this update reads it
     if what == "title":
         if _in_two_parts(fid, vid): log(f"daytwo {fid}: it is a part of a story in two parts, its title stays", "INFO", fid); return None, rec
         tried = {str(x["change"].get(k) or "").lower() for x in _steps(rec) for k in ("old_title", "new_title")} | {old_title.lower()}      # a title that was on the film is never its next one
