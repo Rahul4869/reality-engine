@@ -1622,7 +1622,7 @@ SPINE = """STEP: THE SPINE. Find in the idea below the ONE great moment nobody f
  "send_on": {"line": "THE SEND-ON MOMENT: its one line, as said, at most 16 words", "who": "who does what then", "why": "why one sends it on", "answers": "what a friend types that this line answers, at most 12 words"},
  "mirror": "whom we all know, by a habit one sees, at most 14 words, no name",
  "carrier": "ONE plain word: a thing one can draw that carries the idea (a note, a number)",
- "dare": {"claim": "at most 14 words, bold, true in the film, a viewer would argue", "ask": "at most 14 words, asks the viewer about himself; it names nobody of the film, nor does the claim", "a": "one answer, at most 25 letters", "b": "the other", "for": "why a, as seen", "against": "why b"},
+ "dare": {"claim": "at most 14 words, bold, true in the film, a viewer would argue", "ask": "at most 14 words, asks the viewer about himself; it names nobody of the film, nor does the claim", "a": "one answer, at most 25 letters", "b": "the other", "for": "why a, as seen in the first half, never how it ends", "against": "why b, the same way"},
  "desc_hook": ["one", "two"]}
 9 to 20 scenes; each changes who has what; 3 to 4 people, everyone who speaks among them; 2 or 3 ways out; at least 3 carries.
 The first deed of the power, or the first impossible event without a power, is done by second 5; no line before it may explain, except who he is. Right (two lines): "the god's eyes are open", "the god's first deed is done". Wrong (two lines): "the rule is ...", "what happened before ...".

@@ -67,3 +67,37 @@ def test_a_second_opening_known_only_by_its_container_is_known_by_its_words(hand
 def test_the_card_of_a_reel_people_send_on_is_a_sentence(sent, said, has, has_not):
     LAD.order_followup("SHW", "yt_SHW", 900, 300, 40, NOW, where=" on Instagram", said=said)
     card, = [a[1] for a in sent if "taking off" in a[1]]; assert has in card and has_not not in card
+
+
+# ------------------------------------------------------------------ story-1, story-2, story-3
+def test_the_two_reasons_of_the_deal_never_tell_how_the_film_ends():
+    assert '"for": "why a, as seen in the first half, never how it ends", "against": "why b, the same way"' in CW.SPINE
+
+
+LINES = [{"say": "The baker opens his door.", "who": "", "place": "lane", "seen": "The Baker pushes his blue door open with one shoulder.", "felt": "calm"},
+         {"say": "A goose stands there.", "who": "", "place": "lane", "seen": "A goose stands there and looks up at him.", "felt": "surprised"}]
+ORDER = "The Goose marches past the Baker's boots into the warm shop, its white wings wide."
+def script_of(): return {"drawer": "stage", "plan": {"title": "The Goose"}, "paper": {"people": []}, "rows": [{"line": i, "wants": x["seen"]} for i, x in enumerate(LINES)], "lines": [dict(x) for x in LINES]}
+
+
+def test_an_order_whose_row_was_marked_late_is_laid_again_into_a_paper_made_anew():
+    asked = {"1": {"seen": ORDER}}
+    first, changed, refused = PMD.mended(script_of(), asked); assert not refused and "was" in changed["1"]
+    _same, late, refused = PMD.mended(first, asked); assert not refused and "was" not in late["1"]      # the job was killed before it marked the row
+    got, n = PMD.again(script_of(), {"lines": asked, "done": {"changed": late}})
+    assert n == 1 and got["lines"][1]["seen"] == ORDER
+    assert PMD.again(first, {"lines": asked, "done": {"changed": late}}) == (first, 0)      # it stands already
+    other = script_of(); other["lines"][1]["say"] = "A heron stands there."
+    assert PMD.again(other, {"lines": asked, "done": {"changed": late}}) == (other, 0)      # not the very same line
+
+
+def test_a_row_of_words_whose_old_words_are_lost_is_still_not_laid_again():
+    asked = {"1": {"seen": ORDER, "felt": "calm"}}
+    late = {"1": {"say": PMD._say(LINES[1])}}
+    assert PMD.again(script_of(), {"lines": asked, "done": {"changed": late}})[1] == 0
+
+
+@pytest.mark.parametrize("old,want", [('The note says "one more."', "The note counts one more."), ('"Go home," says the goose.', "The note counts one more."),
+                                      ('"Go home."', '"The note counts one more."'), ('"Go home,', '"The note counts one more.'), ("Go home.", "The note counts one more.")])
+def test_a_line_that_held_a_quotation_inside_leaves_no_lone_mark(old, want):
+    assert PMD._quotes("The note counts one more.", old) == want
