@@ -60,7 +60,7 @@ def machine_limit(life, on):
 
 
 T = lambda key, name, day, days=0, **k: dict(key=key, name=name, day=day, days=days, hour=0, **k)
-# job 89 part 3: one trouble a play of 10 days (16 where a film's numbers must be read), on day 3 (the first painted film is public by then); days = how long it holds
+# job 89 part 3: one trouble a play of 8 days (16 where a film's numbers must be read), on day 3 (the first painted film is public by then); days = how long it holds
 TROUBLES = [T("maker500", "a maker (fal: pictures, clips, voice, music) answers 500 for two days", 3, 2, make=False, set={"fal500": 1}),
             T("model404", "a model is gone (404)", 3, 0, do=L._retire("gem_pro", "pro")),
             T("price2x", "a price doubles", 3, 0, set={"google_double": 1}),
@@ -191,7 +191,7 @@ def came_out(life):
 def main(argv):
     if not argv or argv[0] == "list":
         print("alone (60 days), short (14 days)"); [print(f"{t['key']}: {t['name']}") for t in TROUBLES]; return 0
-    play, keep = argv[0], os.path.abspath(argv[1]); days = int(argv[2]) if len(argv) > 2 else SHORT_DAYS if play == "short" else DAYS if play == "alone" else BY_KEY[play].get("play_days", 10)
+    play, keep = argv[0], os.path.abspath(argv[1]); days = int(argv[2]) if len(argv) > 2 else SHORT_DAYS if play == "short" else DAYS if play == "alone" else BY_KEY[play].get("play_days", 8)
     if play not in ("alone", "short") and play not in BY_KEY: raise SystemExit(f"no play {play}: python tools/alone60.py list")
     if os.environ.get("PYTHONHASHSEED") != "0": os.environ["PYTHONHASHSEED"] = "0"; os.execv(sys.executable, [sys.executable, os.path.abspath(__file__)] + argv)
     L.LIVES["N"] = life_of(play, days)
