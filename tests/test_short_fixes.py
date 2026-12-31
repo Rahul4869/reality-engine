@@ -377,16 +377,17 @@ def test_f4_the_cli_and_special_yml_pass_skip_wait_only_for_kind_short_and_only_
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     wf = yaml.safe_load(open(os.path.join(root, ".github", "workflows", "special.yml"), encoding="utf-8")); on = wf.get("on", wf.get(True))
     assert on["workflow_dispatch"]["inputs"]["skip_wait"] == {"description": on["workflow_dispatch"]["inputs"]["skip_wait"]["description"], "required": False, "default": "false", "type": "string"}
-    for job in ("due", "special"): assert wf["jobs"][job]["env"]["SPECIAL_SKIP_WAIT"] == "${{ inputs.skip_wait }}"
+    assert wf["jobs"]["special"]["env"]["SPECIAL_SKIP_WAIT"] == "${{ inputs.skip_wait }}"      # K32_2: the one job there is (the daily look left with the reels)
     step = next(s for s in wf["jobs"]["special"]["steps"] if "whatifs.cli special" in str(s.get("run")))["run"]
     assert "${{" not in step
     bash = next((p for p in (r"C:\Program Files\Git\bin\bash.exe", "/bin/bash", "/usr/bin/bash") if os.path.exists(p)), None); assert bash, "no bash to run the step with"
     if bash:
+        gone = "::notice::special reels and the cast introduction are no longer made: nothing was started"      # K32_2
         for kind, sw, want in (("short", "true", "special --kind short --skip-wait"), ("short", "false", "special --kind short"), ("short", "", "special --kind short"),
-                               ("short", "TRUE", "special --kind short"), ("special", "true", "special --kind special"), ("cast_intro", "true", "special --kind cast_intro"),
-                               ("", "true", "special --kind special --if-due")):
+                               ("short", "TRUE", "special --kind short"), ("special", "true", gone), ("cast_intro", "true", gone),
+                               ("", "true", "special --kind set")):
             out = subprocess.run([bash, "-c", "python() { echo \"$@\"; }\n" + step], env=dict(os.environ, SPECIAL_KIND=kind, SPECIAL_SKIP_WAIT=sw), capture_output=True, text=True)
-            assert out.stdout.strip() == "-m whatifs.cli " + want, (kind, sw, out.stdout, out.stderr)
+            assert out.stdout.strip() == (want if want == gone else "-m whatifs.cli " + want), (kind, sw, out.stdout, out.stderr)
     man = open(os.path.join(root, "whatifs", "manage.py"), encoding="utf-8").read()
     assert 'BLD.dispatch("special.yml", {"kind": "short"})' in man and "skip_wait" not in man
     got = []

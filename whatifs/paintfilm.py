@@ -56,11 +56,11 @@ def shot_parts(lines=None):
 
 
 def ask_usual(step):
-    """One painter ask at its usual price: the shots' real bill is a film's sum over its parts, so it is shared out over them."""
-    from whatifs import comicwrite as CW, paintplan as PP, realprice
+    """One painter ask at its usual price: the shots' real bill is a film's sum over its parts, so it is shared out over them. A flowing film's shots are its scene director's (scenedirector)."""
+    from whatifs import comicwrite as CW, paintplan as PP, realprice, scenedirector as SD
     n = shot_parts() if step == PP.SHOTS_STEP else 1
     guess = CW.inr(PART_USUAL_INR if step == PP.SHOTS_STEP else SHEETS_USUAL_INR)
-    return realprice.usual(step, guess * n) / n
+    return realprice.usual(step, guess * n + (SD.usual_more_inr() if step == PP.SHOTS_STEP else 0.0)) / n
 
 
 def _paid_before(step):
@@ -97,7 +97,8 @@ def paint_asks_inr(most=False, lines=None):
     if not most:
         sheets, shots = _paid_before(PP.SHEETS_STEP), _paid_before(PP.SHOTS_STEP)
         return round((sheets if sheets is not None else ask_usual(PP.SHEETS_STEP)) + (shots if shots is not None else parts * ask_usual(PP.SHOTS_STEP)), 2)
-    return round(_ask_most(PP.SHEETS_STEP) + parts * _ask_most(PP.SHOTS_STEP), 2)
+    from whatifs import scenedirector as SD
+    return round(_ask_most(PP.SHEETS_STEP) + parts * _ask_most(PP.SHOTS_STEP) + SD.most_more_inr(parts), 2)
 
 
 def sheets_carried(p):
@@ -352,7 +353,8 @@ def _ask_purse(p):
     other parts at usual and the later steps that may never fall (keep)."""
     from whatifs import comicfilm as CF, eyemend as EYE, paintplan as PP
     sec = float(p.get("seconds") or CF.ORDER_S[1])
-    never, later, part = _never_falls(p, sec), CF.drawn_later_inr(p, sec) - EYE.usual_inr(p, sec), ask_usual(PP.SHOTS_STEP)      # the stranger's second look yields first: no gate of the painter counts it
+    from whatifs import scenedirector as SD
+    never, later, part = _never_falls(p, sec), CF.drawn_later_inr(p, sec) - EYE.usual_inr(p, sec), ask_usual(PP.SHOTS_STEP) - SD.back_inr(p) / shot_parts()      # the stranger's second look yields first: no gate of the painter counts it
     purse = _purse(p, "pictures")
 
     def keep_for(parts_left):
@@ -369,7 +371,8 @@ def _sheet_purse(p):
     from whatifs import comicfilm as CF, costguard as CG, eyemend as EYE, paintplan as PP
     sec = float(p.get("seconds") or CF.ORDER_S[1])
     lines = CG.paid_steps("long", pictures=CF.pictures_most(p), half=CF.half_picture_on(p))
-    after = next((float(x["inr"]) for x in lines if x["key"] == "painted_sheets"), 0.0) + shot_parts() * ask_usual(PP.SHOTS_STEP)
+    from whatifs import scenedirector as SD
+    after = next((float(x["inr"]) for x in lines if x["key"] == "painted_sheets"), 0.0) + shot_parts() * ask_usual(PP.SHOTS_STEP) - SD.back_inr(p)
     purse = _purse(p, "voice")
     purse.keep = after + _never_falls(p, sec)
     if not CF._out(p["id"]): purse.all_usual = after + CF.drawn_later_inr(p, sec) - EYE.usual_inr(p, sec) + ask_usual(PP.SHEETS_STEP)

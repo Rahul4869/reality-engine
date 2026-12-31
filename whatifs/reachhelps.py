@@ -37,10 +37,12 @@ def _near(t, now, span):
     return bool(t) and abs(now - t) < span
 
 # ------------------------------------------------------------------ the record
-def _read():
-    """Every row of the helps: out of the tick's one batch while that stands (no request of its own); after a write of this job the store has forgotten the tab and reads it fresh, so a claim is judged on
-    what the Sheet holds now. A read that fails raises."""
-    return [r for r in store().rows(TAB) if r.get("stage") == STAGE]
+def _read(fresh=False):
+    """Every row of the helps: out of the tick's one batch while that stands (no request of its own, and this tab only grows); after a write of this job the store has forgotten the tab and reads it fresh, so a
+    claim is judged on what the Sheet holds now. fresh=True, asked wherever it decides who sends: as the Sheet holds it now, however long ago this job last read it. A read that fails raises."""
+    st = store()
+    if fresh: st.header(TAB)
+    return [r for r in st.rows(TAB) if r.get("stage") == STAGE]
 
 def _of(rows, sid, feature): return [r for r in rows if str(r.get("episode_id")) == str(sid) and r.get("feature") == feature]
 
@@ -199,7 +201,7 @@ def _claim(sid, feature, now):
     _put(sid, feature, "claim", now, mark=mark)
     if not FAKE: time.sleep(REL.CLAIM_WAIT_S)
     tail = []
-    for r in _of(_read(), sid, feature): tail = tail + [r] if r.get("status") == "claim" else []
+    for r in _of(_read(fresh=True), sid, feature): tail = tail + [r] if r.get("status") == "claim" else []
     first = next((r for r in tail if _fresh(r, now)), None)
     return mark if first and _ev(first).get("mark") == mark else ""
 
@@ -207,7 +209,7 @@ def _before(sid, feature, mark, now):
     """What the sender calls right before the call that publishes: this run still holds it and nothing was ever sent, and "sending" goes on record.
     A raise here publishes nothing."""
     def note(box):
-        mine = _of(_read(), sid, feature)
+        mine = _of(_read(fresh=True), sid, feature)
         owner = next((_ev(r).get("mark") for r in reversed(mine) if r.get("status") in ("try", "resume")), "")
         if owner != mark or any(r.get("status") in ("sending", "out") for r in mine): raise RuntimeError("another run has it: nothing is published by this one")
         _put(sid, feature, "sending", now, **box)
@@ -362,7 +364,7 @@ def _make(sid, platform, kind, rec, now):
     feature = f"{kind}|{platform}"; row = REL._short_row(sid)
     if not row or DOOR.his_refusal(sid) or _took_down(row.get("yt_id")): return False      # JOB K30: a Short he took down is posted nowhere again
     mark = _claim(sid, feature, now)
-    if not mark or _state(_of(_read(), sid, feature), now) != "open": return False
+    if not mark or _state(_of(_read(fresh=True), sid, feature), now) != "open": return False
     _put(sid, feature, "try", now, mark=mark)
     cut = os.path.join(WORK, sid, f"{sid}_{kind}_{platform}.mp4")
     try:
@@ -396,7 +398,7 @@ def _publish_waiting(sid, platform, kind, cid, now):
     feature = f"{kind}|{platform}"; row = REL._short_row(sid)
     if not row or not _on(kind) or not _meta(platform) or DOOR.his_refusal(sid) or _took_down(row.get("yt_id")): return
     mark = _claim(sid, feature, now)
-    if not mark or _state(_of(_read(), sid, feature), now) != "waiting": return
+    if not mark or _state(_of(_read(fresh=True), sid, feature), now) != "waiting": return
     _put(sid, feature, "resume", now, mark=mark)
     try:
         nid = REL.publish_made(row, cid, _before(sid, feature, mark, now))

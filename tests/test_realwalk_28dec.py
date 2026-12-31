@@ -387,13 +387,18 @@ def _fine_on(monkeypatch, setting, left=20.0):
     monkeypatch.setattr(SL, "door", lambda kind: (True, ""))
 
 
+BOTH_DAYS = ["2026-12-31T06:00:00Z", "2027-01-04T06:00:00Z"]      # Google's prices step on 1 January 2027 (googleprices.STEP): each walk below is proven on both sides of it
+
+
+@pytest.mark.parametrize("day", BOTH_DAYS)
 @pytest.mark.parametrize("sec, how", [(500.0, {}), (525.0, {}), (525.0, {"first": True}), (525.0, {"mended": True})])
-def test_the_finer_painter_paints_out_of_the_leftover_and_the_film_is_finished_under_the_stop(road, setting, monkeypatch, sec, how):
+def test_the_finer_painter_paints_out_of_the_leftover_and_the_film_is_finished_under_the_stop(road, setting, monkeypatch, sec, how, day):
     """One finer painting is counted at USD 0.10 (K30 N1, a ruled price): Rs 11.70. The walk booked the loud thumbnails at their one common gate, so at the finer painter's own gate they stood twice,
     as spent and as still to come; the program books a picture only when it is bought. Counted so, the 525 s first film has Rs 48 left before its thumbnails and one of them is painted finer."""
     _fine_on(monkeypatch, setting); got = []
-    _film_walk(road, setting, monkeypatch, sec, fine=got, **how)
-    assert how.get("mended") or any(x.startswith("loud") for x in got), got      # a film that needed its mend has no leftover: Google paints it
+    with time_machine.travel(day, tick=True): _film_walk(road, setting, monkeypatch, sec, fine=got, **how)
+    room = day.startswith("2026") or bool(how.get("first"))      # from 1 January a paid-for film has no leftover at all: only the first after Resume (its paper written on the credit) keeps one
+    assert how.get("mended") or any(x.startswith("loud") for x in got) == room, got      # a film that needed its mend has no leftover: Google paints it
 
 
 def test_the_first_film_after_resume_is_finished_under_the_stop(road, setting, monkeypatch):
@@ -441,9 +446,15 @@ def test_in_2027_a_mended_film_keeps_two_loud_thumbnails(in_2027, road, setting,
     _film_walk(road, setting, monkeypatch, sec, mended=True)
 
 
+@pytest.mark.parametrize("day", BOTH_DAYS)
 @pytest.mark.parametrize("kind", ["clear", "lost"])
-def test_with_the_retell_two_loud_thumbnails_are_bought(road, setting, monkeypatch, kind):
-    _film_walk(road, setting, monkeypatch, 525.0, retell=kind)
+def test_with_the_retell_two_loud_thumbnails_are_bought(road, setting, monkeypatch, kind, day):
+    with time_machine.travel(day, tick=True) as t:
+        if kind == "lost" and day.startswith("2027"):      # TODAY'S TRUTH, told to the desk 31 Dec: at the new prices the mended 525 s film cannot pay for its painted shots and gives way (RULES 12) - no thumbnail, no film
+            ended = _film_walk(road, setting, monkeypatch, 525.0, retell=kind, paid=[], each_wait=lambda: t.shift(dt.timedelta(days=1)))
+            assert str(ended).startswith("GiveWay: "), ended
+            return
+        _film_walk(road, setting, monkeypatch, 525.0, retell=kind)
 
 
 @pytest.mark.parametrize("kill", ["ideas", "loud1.jpg", "loud2.jpg", "loud3.jpg"])

@@ -667,7 +667,7 @@ def _long_law_for_power(text):
         if line.startswith("- He fails before he can") or line.startswith("2. 0 to 15 s:") or line.startswith("12. At least four joke kinds") or line.startswith("17. The first 30 seconds:"): continue
         if line.startswith("3. To 3:30:"):
             rest = line.split("; ", 1)[1] if "; " in line else ""
-            if rest: out.append("3. " + rest)
+            if rest: out.append("3. Each step is " + rest)
             continue
         if line.startswith("9. At most 9 s between two new things"): out.append("9. At most 9 s between two new things (aim 4 to 8 s)."); continue
         out.append(line)
@@ -682,7 +682,7 @@ def law_for(power=False):
 
 def _power_film(d):
     """True only where the cell is on and this idea/spine says power: the one place that decides it for every step below."""
-    return bool(power_on() and is_power(d) is True)
+    return bool(power_on() and is_power(d) is True and TK.takes_power_law(d))
 
 
 def promise_on():
@@ -1752,7 +1752,7 @@ def _plot_system(step_text, power=None, card="", film=None):
     power None = not said yet: the law of a power film is read all the same, for the case that it is one."""
     if not painted_told(): return _system(step_text, power=power is True, card=card)
     from whatifs import telling as TL
-    a, b = seconds(); own = TK.plot_lines(film, not step_text.startswith("STEP: THE MEND")); pw = power_law().strip() if power_on() and power is not False and not own else ""
+    a, b = seconds(); own = TK.plot_lines(film, not step_text.startswith("STEP: THE MEND")); pw = power_law().strip() if power_on() and power is not False and not own and TK.takes_power_law(film) else ""
     if pw and power is None: pw = "IF THE WISH IS A POWER over people, things, time, nature or luck, this holds too, and two readers judge the plot by it:\n" + pw
     return _prompt(PLOT_ROOM % (f"{a / 60:g}", f"{b / 60:g}"), TL.law(), plot_law(bool(own)).strip(), own or pw, card, kind_step(step_text) if own else plot_step(step_text), ONLY_JSON)
 

@@ -1,6 +1,7 @@
 """JOB 68 part 2 (26 Dec 2026): long comic films use the half-price look road, story reads stay normal, one film's
 waits stop at 15 minutes, and the bill of one long film at FALSE and TRUE is shown beside estimates that never move.
 A scripted stand-in for Google (tests/duet_outage_kit.py); no keys, no network."""
+import time_machine
 import threading, time
 import pytest
 from whatifs import core, models as M, governor as G, filmjudge as FJ, comiccheck as CC, stagefilm as SF
@@ -106,7 +107,12 @@ def _figures():
             "stills": CC.stills_inr(), "watch": CC.watch_inr(600.0), "worst": FJ._worst_inr(600.0), "long": CG.total(CG.lines("long"))}
 
 
-def test_the_bill_of_one_long_film_false_and_true_beside_figures_that_never_move(google):
+@pytest.mark.parametrize("day", ["2026-12-31T08:00:00Z", "2027-01-01T08:00:00Z"])      # Google's prices step on 1 January 2027
+def test_the_bill_of_one_long_film_false_and_true_beside_figures_that_never_move(google, day):
+    with time_machine.travel(day, tick=True): _bill_both_ways(google)
+
+
+def _bill_both_ways(google):
     figures = {}
     bill = {}
     for cell in ("FALSE", "TRUE"):
@@ -119,6 +125,6 @@ def test_the_bill_of_one_long_film_false_and_true_beside_figures_that_never_move
     assert figures["TRUE"] == figures["FALSE"]      # estimates, stops and plans keep reckoning at the full price
     assert {r["basis"] for r in bill["FALSE"]} == {"measured"} and {r["basis"] for r in bill["TRUE"]} == {"measured_flex"}
     for f, t in zip(bill["FALSE"], bill["TRUE"]):
-        assert float(t["inr"]) == round(float(f["inr"]) * M.FLEX_DISCOUNT, 2)      # the made-up seller's bill: half price a row
+        assert abs(float(t["inr"]) - float(f["inr"]) * M.FLEX_DISCOUNT) <= 0.0051      # the made-up seller's bill: half price a row, to the paisa (the row is half the unrounded price: 0.351 -> 0.18, not half of 0.35)
     full = sum(float(r["inr"]) for r in bill["FALSE"]); half = sum(float(r["inr"]) for r in bill["TRUE"])
     assert full > half > 0

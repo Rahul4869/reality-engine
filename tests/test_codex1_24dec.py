@@ -1,5 +1,6 @@
 """An outside reader's 13 faults of 24 Dec 2026 (NOTES/HELP_DESK/CODEX_HUNT_1_24DEC.md), each seen red here first: one film public twice, a film that is not
 ours passed, an order paid twice, a clock that stops without a word. No keys, no network."""
+import time_machine
 import base64, datetime as dt, json, time
 import pytest
 from whatifs import core, publish as PUB, publicdoor as DOOR, release as REL
@@ -300,8 +301,13 @@ def purse(monkeypatch):
     def left(inr): was = core.month_spend(); monkeypatch.setattr(G, "remaining_inr", lambda: inr - (core.month_spend() - was)); monkeypatch.setattr(G, "production_room_inr", lambda: G.remaining_inr())
     return left
 
-def test_a_text_order_that_could_cross_the_month_does_not_leave_and_a_cheaper_model_that_fits_answers(brain, monkeypatch, purse):
-    net = K.install(monkeypatch, lambda m, u, kw: GEM_OK); K.waits(monkeypatch); dear = M.claude_usd("opus", {"input_tokens": 0, "output_tokens": 12000}, "m-opus")[0] * RATE(); purse(dear / 2)
+@pytest.mark.parametrize("day, share", [("2026-12-31T08:00:00Z", 0.5), ("2027-01-01T08:00:00Z", 0.95)])      # Google's prices step on 1 January 2027: the cheaper model's order doubles, Opus does not
+def test_a_text_order_that_could_cross_the_month_does_not_leave_and_a_cheaper_model_that_fits_answers(brain, monkeypatch, purse, day, share):
+    with time_machine.travel(day, tick=True): _cheaper_model_answers(monkeypatch, purse, share)
+
+
+def _cheaper_model_answers(monkeypatch, purse, share):
+    net = K.install(monkeypatch, lambda m, u, kw: GEM_OK); K.waits(monkeypatch); dear = M.claude_usd("opus", {"input_tokens": 0, "output_tokens": 12000}, "m-opus")[0] * RATE(); purse(dear * share)
     monkeypatch.setattr(G, "opus_allowed", lambda: True)
     assert M.ask("opus", "You are a test.", "Say ok.", want_json=True, max_tokens=12000, episode="EPM1") == {"ok": 1} and not net.count("anthropic") and net.count("google")
     net.calls.clear(); purse(0.02)

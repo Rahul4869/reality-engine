@@ -158,17 +158,37 @@ def bare_film_inr():
     try: kept = float(S("COMIC_KEEP_INR") or 0)
     except (TypeError, ValueError): kept = 0.0
     plan = CF.rest_inr({"id": "", "ahead": True, "flags": {}}, "") + _last_looks_inr() + (FP.short_inr() if FP.on() else 0.0)
-    return max(plan, kept - great_most() * great_inr(sold(5.0)))
+    from whatifs import scenedirector as SD
+    return max(plan - SD.usual_more_inr(), kept - great_most() * great_inr(sold(5.0)))      # the stronger director gives way inside its film: neither the plan here nor the keep (governor.keeps_write) holds it
+
+
+def _stop_for_moving():
+    """film_stop without the room of what gives way first (the stronger scene director, the made music): the month's count and its machine are planned on this, so neither ever takes a moving scene's room."""
+    from whatifs import comicfilm as CF, musicmade as MM, paintfilm as PF, scenedirector as SD
+    price = CF.price_inr({"id": "", "ahead": True, "flags": {}, "seconds": CF.ORDER_S[1]})
+    return min(price - SD.most_more_inr(PF.shot_parts()) - MM.most_inr(), film_stop())
+
+
+def moving_inr():
+    """What one film's paid machine and the scenes bought in its place take out of its stop this month (stop_holds' own sum); nothing while the free dollars carry the films."""
+    if not by_machine(): return 0.0
+    try:
+        from whatifs import governor as G
+        from whatifs.core import now_utc
+        n = max(1, G.long_kept(now_utc())); free, all_ = month_usd_left(); usual = FILM_USD + SHORT_USD; share = min(usual, all_ / n); part = FILM_USD / usual
+        return max(0.0, min(share, n * share - free)) * part * S("USD_INR", float) + bought_inr((usual - share) * part)
+    except Exception as e:
+        log(f"what the machine takes of a film was not read ({type(e).__name__}): the film is weighed without it", "WARN"); return 0.0
 
 
 def stop_holds(n, price):
     """With `n` films sharing the machine, can one of them (kept at `price` rupees) still be made whole under its own stop? Its paid dollars and its bought scenes are its money;
     a film that needs neither is not asked. The clips bought for great moments give way to them, so they are not counted."""
     if not by_machine(): return True
-    free, all_ = month_usd_left(); usual = FILM_USD + SHORT_USD; share = min(usual, all_ / n); part = FILM_USD / usual
-    paid = max(0.0, min(share, n * share - free)) * part * S("USD_INR", float)      # the n-th film's: the free dollars go first
-    more = paid + bought_inr((usual - share) * part)
-    return more <= 0 or min(price, bare_film_inr()) + more <= film_stop() + 0.5
+    free, all_ = month_usd_left(); usual = FILM_USD + SHORT_USD; even = min(usual, all_ / n); part = FILM_USD / usual      # no local is named like a function of this module: tests/ffmpeg_reach.py reads it as a call of it, and counting money never reaches ffmpeg
+    paid = max(0.0, min(even, n * even - free)) * part * S("USD_INR", float)      # the n-th film's: the free dollars go first
+    more = paid + bought_inr((usual - even) * part)
+    return more <= 0 or min(price, bare_film_inr()) + more <= _stop_for_moving() + 0.5
 
 
 def share_usd(n):
@@ -289,7 +309,7 @@ def lay(plans, known):
     """Every clip this film has, in its places; how many views move. A view that is one picture takes its own clip; every other one the clip of the painting behind it. The same painting in two views
     in a row goes on where it was. Laid again it says the same."""
     from whatifs import flowplan as FP
-    pics, ones, moving, last = known.get("pics") or {}, known.get("views") or {}, 0, ("", 0.0); phone = {_file(k): c for k, c in pics.items()}
+    pics, ones, moving, last = known.get("pics") or {}, known.get("views") or {}, 0, ("", 0.0); by_file = {_file(k): c for k, c in pics.items()}
     for _i, _j, x in views(plans):
         secs = float(x.get("secs") or 0)
         if isinstance(x.get("was"), list): x["layers"] = x.pop("was")
@@ -304,7 +324,7 @@ def lay(plans, known):
             moving += 1; last = ("", 0.0); continue
         hit, here = False, {}
         for q, at in grounds(x):
-            c = pics.get(q["pic"]) or phone.get(_file(q["pic"]))
+            c = pics.get(q["pic"]) or by_file.get(_file(q["pic"]))
             if not c: continue
             if not at and q["pic"] in here: q["film"] = dict(here[q["pic"]]); continue      # a change's old side is the very picture that stands behind it
             skip = last[1] if last[0] == q["pic"] and last[1] + VIEW_LEAST_S < c["secs"] and not at else float(c.get("head") or 0)

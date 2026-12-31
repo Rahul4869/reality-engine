@@ -16,14 +16,14 @@ MOST_SHARE = 0.9      # of the film's longest voice (comicwrite.seconds) the wor
 
 TELL = """STEP: THE STORY TOLD. Tell the whole story from its first word to its last, exactly as the narrator will say it aloud, with the figures' few spoken lines inside it in quotes. So that the film can be made: it runs %d to %d words, is told without blood or gore and with nothing a viewer could copy to get hurt, holds no real person or brand, and only places that can be drawn.
 It is one telling, not a list of sentences. Where the teller would stop for the listener, write "...".
-Told as "I": the first time the I is seen, one word shows who the I is (boy, girl, man, woman).
+Told as "I": one word inside a deed shows who the I is (man, woman), never "I'm the man who" or "I'm a man who".
 Answer ONLY with this JSON: {"telling": "the whole story as one text"}"""
 READER = """You know nothing of this story. Somebody tells it to you; read it once, as heard. Where did you want to stop? What do you have to know now? Could you tell it on to a friend? Would you have stayed to the end if nobody had asked you to?
 Answer ONLY with this JSON: {"stop": "the words of the ONE place where you wanted to stop, copied exactly; empty when you did not", "why": "why there, else empty", "know": "what you have to know now", "clear": true or false, true when you could tell a friend who wanted what, what was possible and what was not, and why it ended so, "stay": true or false, true when you would have stayed to its end of your own will}"""
-MEND = """STEP: ONE PLACE TOLD ANEW. A story told aloud, and one thing about one place in it. Tell that one place anew by your own judgement, in the same voice; change nothing else.
+MEND = """STEP: ONE PLACE TOLD ANEW. A story told aloud, and one thing about one place in it. Tell that one place anew, better than a listener would guess, in the same voice; change nothing else.
 Answer ONLY with this JSON: {"old": "the passage to replace, copied exactly from the story", "new": "that passage told anew"}"""
 MEND_STRETCHES = """
-THIS TIME every stretch named is told anew too, each about as long as it was: at its end he has got something new (a deed, a laugh, a shock, an answer) and wants the next thing more than before, and what stands before and after it still fits. "old" and "new" stay empty when only stretches are named.
+THIS TIME every stretch named is told anew too, each about as long as it was: at its end he has got something new (a deed, a laugh, a shock, an answer) and, unless it is the last, a new worry or want is open, and what stands before and after it still fits. "old" and "new" stay empty when only stretches are named.
 So the JSON is: {"old": "...", "new": "...", "stretches": [{"n": the number of the stretch, "new": "that whole stretch told anew"}]}"""
 DIVIDE = """STEP: THE PAPER, act %d of 3. The story is already told: THE WORDS OF THIS ACT are the film's words and they are final. Divide them into lines in their order: every word once, none changed, none added,
 none left out; no law and no list above asks for other words, only for pictures. A line is one shot: a sentence may run over two or three shots, and a line that ends inside its sentence says "goes_on": true.
@@ -50,7 +50,13 @@ def mark():
 def _n(t): return re.sub(r"[^a-z0-9]", "", str(t).lower())
 def _tokens(text): return [t for t in re.sub("[\"\u201c\u201d]", "", str(text)).split()]
 def _ends(t): return str(t).rstrip("')\u2019").endswith((".", "!", "?", "\u2026"))
-def _sentences(text): return [s.strip() for s in re.findall(r"[^.!?\u2026]*[.!?\u2026]+[\"')\u201d\u2019]*\s*|[^.!?\u2026]+$", str(text)) if s.strip()]
+_TITLED = re.compile(r"(?<![A-Za-z])(?:Mr|Mrs|Ms|Mx|Dr|Prof|St|Mt|Sgt|Capt|Lt|Col|Gen)\.\s*$")      # the dot of a title before a name ends nothing
+def _sentences(text):
+    out = []
+    for s in re.findall(r"[^.!?\u2026]*[.!?\u2026]+[\"')\u201d\u2019]*\s*|[^.!?\u2026]+$", str(text)):
+        if out and _TITLED.search(out[-1]): out[-1] += s
+        else: out.append(s)
+    return [s.strip() for s in out if s.strip()]
 
 def _read_tell(d, kind=None):
     if kind is not None and TK.name(d.get("kind")): kind["kind"] = TK.name(d["kind"])
@@ -232,9 +238,9 @@ def tell(idea, spine, purse, ask, book, more=""):
     from whatifs import comicfilm as CF
     head = _file(DIRECTION)
     kind, guide = {}, "" if spine else TK.guide()      # the kind is named by the one call that tells the story; the guide goes only to a story told from its bare idea
-    power = CW.power_law().strip() if not spine and CW.power_on() and (CW.is_power(idea) or str(idea.get("form") or "") == "power") else ""
+    power = CW.power_law().strip() if not spine and CW.power_on() and (CW.is_power(idea) or str(idea.get("form") or "") == "power") and TK.takes_power_law(idea) else ""
     order = TELL % (shortest_words(), too_long_words())
-    if guide: order = order.replace('{"telling"', "{" + TK.asked() + '"telling"')
+    if guide: order = order.replace('{"telling"', "{" + TK.asked(idea) + '"telling"')
     system = "\n\n".join(x for x in (head, law(), guide, TK.hook(spine if TK.of(spine) else idea), "" if spine else CW.plot_law().strip(), power, order) if x)
     brief = "\n\n".join(x for x in (_brief(idea, spine), more, _before(getattr(purse, "ep", "")) if spine and not _happens(spine) else "") if x)      # where a plot's deeds stand, no other place is asked for
     get = lambda key: book.get(key, purse, lambda: _ask(purse, ask, "telling", system, brief, lambda d: _read_tell(d, kind)))

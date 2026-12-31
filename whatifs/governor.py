@@ -837,10 +837,12 @@ def keeps_write():
     Returns the cells written."""
     if costs_unread(): return {}
     from whatifs import shorts2 as SH
-    # the machine's rupees and the clips bought beside a film's price are planned on their own lines (long_keep_inr, paintalive): a keep holds neither
+    # the machine's rupees and the clips bought beside a film's price are planned on their own lines (long_keep_inr, paintalive): a keep holds neither,
+    # nor what gives way inside a film before it could cost one (flowplan.carries): the stronger director's extra and its made music
     beside = {}
     CF = road("comicfilm")
-    for _r, d in (CF.papers() if CF else ()): beside[str(d.get("id"))] = float(d.get("beside_inr") or 0)
+    for _r, d in (CF.papers() if CF else ()):
+        beside[str(d.get("id"))] = float(d.get("beside_inr") or 0) + float(d.get("director_more") or 0) + float((d.get("music") or {}).get("usd") or 0) * S("USD_INR", float)
     machine = lambda i: sum(float(r.get("inr") or 0) for r in store().rows("Cost_Log") if r.get("item") == "rented_machine" and str(r.get("episode_id") or "").split("|")[0] == i and r.get("basis") != "summary")
     def dearest(rows, n):
         got = []

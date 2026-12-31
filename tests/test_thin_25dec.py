@@ -1,6 +1,7 @@
 """A story refused for its price is never thrown away (help desk 4, 25 Dec 2026): in a practice life on the live settings 79 of 92 written stories were lost to a number. The code thins it, or it waits on the shelf for a month with room."""
 import collections, copy, json, os
 import pytest
+import time_machine
 from whatifs import core, storyrun as RUN, storyshort as ST, storytake as TK
 from whatifs.storyshort import first_list as shipped, cast as shipped_cast      # the conftest swaps both for the older ones
 from tests.test_story_write import asked, raw      # noqa: F401 (a fixture)
@@ -89,8 +90,12 @@ def test_a_story_told_already_is_refused_and_the_next_order_names_it(wide):
     with pytest.raises(ST.Held, match="again"): ST.write("SHX4")
     assert len(ST.rows("refused")) == 1 and ST.rows("ahead") == [] and paper("boss")["title"] in ST.ask_words().split("REFUSED LATELY")[1]
 
-def test_a_story_of_the_shelf_is_moved_by_the_camera_when_the_month_carries_a_clip_less(setting, monkeypatch):
-    monkeypatch.setattr(ST, "first_list", lambda: []); st = dict(paper("boss"), title="What If Your Aunt Could Weigh Lies?"); st.pop("id"); ST.keep(st, "SHA1", (), None, "ahead"); setting("STORY_FILM_MAX_INR", less("470")); assert size(ST.first()) == size(st)
+@pytest.mark.parametrize("day, clips_less", [("2026-12-31T08:00:00Z", 0), ("2027-01-01T08:00:00Z", 1)])      # Google's prices step on 1 January 2027: the same ceiling then carries one clip less
+def test_a_story_of_the_shelf_is_moved_by_the_camera_when_the_month_carries_a_clip_less(setting, monkeypatch, day, clips_less):
+    with time_machine.travel(day, tick=True): _moved_by_the_camera(setting, monkeypatch, clips_less)
+
+def _moved_by_the_camera(setting, monkeypatch, clips_less):
+    monkeypatch.setattr(ST, "first_list", lambda: []); st = dict(paper("boss"), title="What If Your Aunt Could Weigh Lies?"); st.pop("id"); ST.keep(st, "SHA1", (), None, "ahead"); setting("STORY_FILM_MAX_INR", less("470")); assert size(ST.first()) == (size(st)[0], size(st)[1] - clips_less)
     setting("STORY_FILM_MAX_INR", less("435")); got = ST.first(); assert over(dict(st, id="x")) > 0 and got and over(got) == 0 and size(got)[0] == size(st)[0] and size(got)[1] < size(st)[1]
     core.store().append(ST.TAB, [{"ts": "2026-12-25T00:00:00Z", "kind": "paid", "id": f"{got['id']}|paid", "short_id": "SH1", "json": "{}"}]); assert ST.shots(ST.first()) == ST.shots(got), "begun with a clip fewer, it goes on with a clip fewer"
     assert [x["start"] for x in ST.shots(got)] == [x["start"] for x in ST.shots(st)]      # no word of it is new: nobody has to read it again

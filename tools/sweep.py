@@ -557,7 +557,7 @@ def one(ep, work, repo=ROOT, org=True, mode="produce", slot_h=10, drawn=False, t
             if drawn: drawn_moments()                                             # v12 DRAWN (DQ-3): the flag --drawn-moments - after the setup, before the long video
             if drawn and template: plant_template(template)                          # open issue 261: the flag --drawn-template
             if salvo:                                                              # v12 V4b (step 12 (2)): the flag --salvo - the Sheet is armed (`cli salvo`) before the long video is planned
-                from whatifs.org import salvo as SAL12; res["salvo_armed"] = SAL12.arm()
+                from whatifs.org import salvo as SAL12; core.set_setting("JUDGE_FROM", "2026-01-01T00:00:00Z"); res["salvo_armed"] = SAL12.arm()      # the pair is launched after his first Resume wrote that date: with a marked channel and none, the watch counts every film as the old channel's (org/risk._old)
             slot = (core.now_utc() + dt.timedelta(hours=slot_h)).strftime("%Y-%m-%dT%H:%M:%SZ")
             if climb(core, ep): res["ladder"] = "climbed"                          # v12 V2c-b: every topic starts as a Short - the long video of this id is about its promoted Short
             from whatifs.org import craftbook as CARDS; CARDS.seed(core.store())    # FX-RS (as FX-G2 in tools/demo.py): the production job's late daily pass lays the craft cards' seed before the gate (DESIGN_F309 step 1 point 6); the sweep goes to EP.produce directly, on its fresh Sheet (Part 2 of the salvo walk is on the same Sheet)

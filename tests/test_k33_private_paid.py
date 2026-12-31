@@ -26,8 +26,7 @@ def test_a_refused_closing_never_opens_what_he_closes_later(film):
 def test_a_closing_youtube_never_confirmed_stays_closed_with_one_line(film, monkeypatch):
     wake_short(film)
     def boom(*a): raise RuntimeError("planted")
-    with monkeypatch.context() as m:
-        m.setattr(PUB, "yt_set_privacy", boom); RH.wake(T0 + 25 * H)
+    real = PUB.yt_set_privacy; monkeypatch.setattr(PUB, "yt_set_privacy", boom); RH.wake(T0 + 25 * H); monkeypatch.setattr(PUB, "yt_set_privacy", real)
     PUB.yt_set_privacy(VID, "private")
     for k in (26, 28, 30): RH.restore(T0 + k * H)
     closed_stays()
@@ -50,8 +49,7 @@ def test_private_again_a_minute_after_it_was_seen_public_is_somebodys_hand(film)
 
 def test_a_change_youtube_took_and_somebody_undid_is_not_made_again(film, monkeypatch):
     wake_short(film); RH.wake(T0 + 25 * H); real = PUB.yt_look; late = []
-    with monkeypatch.context() as m:
-        m.setattr(PUB, "yt_look", lambda ids: {VID: dict(real(ids)[VID], privacy="private")}); RH.restore(T0 + 26 * H)      # the read behind it lags
+    monkeypatch.setattr(PUB, "yt_look", lambda ids: {VID: dict(real(ids)[VID], privacy="private")}); RH.restore(T0 + 26 * H); monkeypatch.setattr(PUB, "yt_look", real)      # the read behind it lags
     PUB.yt_set_privacy(VID, "private"); RH.restore(T0 + 27 * H)
     closed_stays()
 

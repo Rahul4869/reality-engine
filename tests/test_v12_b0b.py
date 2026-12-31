@@ -235,7 +235,7 @@ def test_every_settings_cell_is_read_by_code_or_marked_not_active():
     T.reset(); assert T.settings_issues() == []
     unread = set(T.unread_settings()); assert unread == set(T.UNREAD_SETTINGS) and len(unread) <= T.UNREAD_SETTINGS_MAX <= 8          # the list only shrinks
     assert set(T.settings_cells()) == set(core.DEFAULTS)                                                                # the source reader sees every cell of the table
-    for k in unread: assert core.DEFAULTS[k][1].startswith(T.NOT_ACTIVE), k                                             # the Sheet and SYSTEM.md tell the truth meanwhile
+    for k in unread: assert core.DEFAULTS[k][1].startswith(core.NEVER_PREFIX + T.NOT_ACTIVE), k                                             # the Sheet and SYSTEM.md tell the truth meanwhile
     assert not [k for k, v in core.DEFAULTS.items() if v[1].startswith(T.NOT_ACTIVE) and k not in unread]
     for k in ("PRICE_OPUS_IN", "ATMOS_FOG_ON", "EFFORT_JUDGE", "SHORT_MAX_S_S3", "FPS", "VOICE", "ORG_ON"): assert k in core.DEFAULTS and k not in unread      # names the code BUILDS count as read
     doc = open(os.path.join(ROOT, "docs", "CURRENT", "SYSTEM.md"), encoding="utf-8").read()

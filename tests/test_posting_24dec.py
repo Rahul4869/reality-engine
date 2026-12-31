@@ -67,7 +67,8 @@ def test_a8_with_no_mark_and_no_key_of_its_own_a_story_waits_on_every_platform_w
 
 def test_a8_a_key_that_is_not_proven_sends_the_story_nowhere_too(road, monkeypatch):
     """Instagram and Facebook went out while YouTube waited for the proof."""
-    road("SHA8B"); monkeypatch.setenv("G_REFRESH_YT", "new"); _opens("UC-third"); REL.settle(road.T + H); assert set(road.n.values()) == {0} and len(cards("pipeline_stop")) == 1 and "Our films" in cards("pipeline_stop")[0]["text"]
+    road("SHA8B"); monkeypatch.setenv("G_REFRESH_YT", "new"); _opens("UC-third"); REL.settle(road.T + H); assert set(road.n.values()) == {0} and len(cards("pipeline_stop")) == 1 and cards("pipeline_stop")[0]["text"] == PUB.UNMARKED["unnamed"]
+    assert "Our films" in next(r for r in core.store().rows("Setup_Status") if r["step"] == "youtube_channel")["detail"]      # no channel named: the card says the hold, the Sheet says what the key opens
 
 @pytest.mark.parametrize("story, on", [(False, "TRUE"), (True, "FALSE")])
 def test_a8_a_film_of_the_older_kind_and_a_pipeline_without_stories_go_as_before(road, setting, story, on):

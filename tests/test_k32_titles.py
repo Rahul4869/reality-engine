@@ -4,7 +4,7 @@ import json, re
 
 import pytest
 
-from whatifs import core, comicfilm as CF, daytwo as DT, longlearn as LL, publish as PUB, release as REL, scenecut as SC, seo as SEO
+from whatifs import clickrules as CK, core, comicfilm as CF, daytwo as DT, longlearn as LL, publish as PUB, release as REL, scenecut as SC, seo as SEO
 
 TITLES = """What If You Could Read Minds On A First Date?
 What If Your Girlfriend Could Feel Everything You Feel?
@@ -179,8 +179,9 @@ def test_a_cover_and_a_hook_stand_as_whole_words(setting):
 
 def test_a_new_name_for_a_film_is_cut_between_words():
     for t in TITLES + LONG:
-        nxt = LL._next_title(t); assert re.search(r", Part [A-Z][a-z]+$", nxt) and whole_start(nxt.rsplit(", Part ", 1)[0], t), nxt
-        second = DT._second_title({}, {"title_b": t}, "An Old Name"); assert len(second) <= 60 and whole_start(second, t), second
+        nxt = LL._next_title(t); end = next((e for e in LL._ends() if nxt.rstrip("?!").endswith(e)), None)      # K26: a follow-up says "Again" and the like, never "Part Two" (tests/test_k26_named_30dec.py)
+        assert end and len(nxt) <= 60 and "Part Two" not in nxt and "?," not in nxt and "? " not in nxt[-20:] and whole_start(nxt.rstrip("?!")[:-len(end)], t), nxt
+        second = DT._second_title({}, {"title_b": t}, "An Old Name"); assert len(second) <= 60 and (whole_start(second, t) if second else CK.title_faults(core.whole_words(t, 60))), (t, second)      # the day-two title keeps the title rules (daytwo._lawful): none, or whole words
         for most in (60, 100):
             cut = core.whole_words(t, most); assert len(cut) <= most and whole_start(cut, t) and (cut == t or words(cut)[-1] not in JOINING), cut
 

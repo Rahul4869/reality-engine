@@ -569,6 +569,8 @@ def wave(script, clock, total, name="film", blow=None):
     sr = SS._SR
     n_total = max(0, int(float(total) * sr))
     out = np.zeros(n_total)
+    from whatifs import musicmade as MM
+    made, last_db = MM.track(name, n_total), None      # this film's own music, already cut to its moments: its parts play it in place of the library's pieces, one theme straight through
     parts = pl["parts"]
     joins = {}                                                     # part index -> the moment silences that join it to the next part
     for idx in range(len(parts) - 1):
@@ -578,7 +580,7 @@ def wave(script, clock, total, name="film", blow=None):
                 joins.setdefault(idx, []).append((s, e))
     laid, prev, used = [], None, {}
     deep, great, held = blow or pl.get("deep"), None, None      # RULES 39: the part that holds the biggest deed takes a great piece (blow: where the mixer really strikes it)
-    if deep:
+    if deep and made is None:
         held = next((i for i, (a, b, _m, _l) in enumerate(parts) if a - 1e-9 <= deep[0] < b - 1e-9), len(parts) - 1 if parts else None)
         great = SS.deed_piece(name, _piece_readable) if held is not None and TK.forceful((script or {}).get("paper")) else None
         if great:
@@ -589,23 +591,28 @@ def wave(script, clock, total, name="film", blow=None):
         i0, i1 = max(0, min(i0, n_total)), max(i0, min(i1, n_total))
         if i1 <= i0:
             continue
-        if great and idx == held:
+        if made is not None:
+            piece, pname, offset = None, "made", 0.0
+        elif great and idx == held:
             piece, pname, mood, level = great, great["name"], "EPIC", top
             offset = _break_offset(great, deep[0] - a) if isinstance(great.get("breaks_at"), (int, float)) else 0.0
         else:
             piece, pname, offset = _pick_piece(mood, name, prev, used, moments=pl.get("moments") or (), part_start=a, part_end=b, calm=not TK.forceful((script or {}).get("paper")))
             if piece is not None and pname != "tune":
                 SS.remember(name, mood, pname)
-        seg = np.asarray(fetch_piece(piece, mood, i1 - i0, offset, name), dtype=np.float64)
+        seg = np.asarray(made[i0:i1] if made is not None else fetch_piece(piece, mood, i1 - i0, offset, name), dtype=np.float64)
         seg = np.pad(seg[:i1 - i0], (0, max(0, (i1 - i0) - len(seg))))
         db = _part_gain_db(a, b, level, i0, i1, pl)
         if great and idx == held:      # from the blow on it is as loud as any part of this film gets
             db = np.where(np.arange(i0, i1) >= int(round(deep[0] * sr)), np.maximum(db, top + RISE_DB), db)
+        if made is not None and last_db is not None and (k := min(len(db), int(RESET_BLEND_S * sr))) > 1:      # one piece goes on over a border: its level slides there, it never steps
+            db[:k] = np.linspace(last_db, db[k - 1], k)
+        last_db = float(db[-1]) if len(db) else last_db
         g = 10 ** (db / 20.0)
-        fi = min(len(g), int(round(JOIN_RAMP_S * sr)))
+        fi = min(len(g), int(round(JOIN_RAMP_S * sr))) if made is None or not idx else 0
         if fi > 1:
             u = np.linspace(0.0, 1.0, fi); g[:fi] *= 0.5 - 0.5 * np.cos(np.pi * u)
-        if idx < len(parts) - 1 and idx not in joins:
+        if idx < len(parts) - 1 and idx not in joins and made is None:
             fo = min(len(g), int(round(FADE_OUT_S * sr)))
             if fo > 1:
                 g[-fo:] *= np.linspace(1.0, 0.0, fo)

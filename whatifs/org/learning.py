@@ -766,6 +766,7 @@ def _short_teach(v, days, st, now):
 
 # ------------------------------------------------------------------ 26 Dec: where viewers left a long film
 LONG_CURVE_DAYS = (3, 7)
+BACK_LEAST = 3.0      # of 100 who began: a rise of the curve this high is a moment viewers replayed or shared, not the wobble of the graph
 
 
 def _left(curve, dur, lm):
@@ -782,6 +783,8 @@ def _left(curve, dur, lm):
     if not spans: return None
     a, b, text = max(spans, key=lambda x: at(x[0]) - at(x[1]))
     got = {"s": round(a), "lost": round(100 * (at(a) - at(b)), 1), "line": text}
+    up, s_up, t_up = max((100 * (max([v for x, v in pts if a0 <= x * dur <= b0], default=at(a0)) - at(a0)), a0, t) for a0, b0, t in spans)      # YouTube: it climbs where a part is watched again or shared
+    if up >= BACK_LEAST: got["back"] = {"s": round(s_up), "line": t_up}
     if dur > 30:      # JOB K15: the same pull also keeps the door figures (still at 0:30, the worst fall in any 15 s and its line) for longcold, no new request
         got["ret30"] = round(100 * at(30.0), 1)
         s15, d15 = max(((x * dur, 100 * (at(x * dur) - at(x * dur + 15))) for x, _v in pts if x * dur <= dur - 15), key=lambda x: x[1], default=(0, 0.0))
@@ -813,7 +816,9 @@ def long_curves(st=None, now=None):
                     got = {"few": int(a["views"])}
                     agg = _left(a.get("curve"), dur, lm)      # aggregates only (no line named) beside the few views, for the long films' cold start
                     if agg: got.update({k: agg[k] for k in ("ret30", "drop15", "s15") if k in agg})
-                else: got = _left(a.get("curve"), dur, lm)
+                else:
+                    got = _left(a.get("curve"), dur, lm)
+                    if got: got.update({k: int(_num(a.get(k), 0.0)) for k in ("views", "shares", "subs")})      # our own film's own counts: longlearn says which of ours was passed on
                 if not got: log(f"long film {key} not taught: its curve was not pulled", "WARN"); continue
                 rec.setdefault("curve", {})[str(days)] = dict(got, at=iso(now))
                 st.update("Specials", "id", key, {"stranger": json.dumps(rec, separators=(",", ":"), ensure_ascii=True)}); n += 1

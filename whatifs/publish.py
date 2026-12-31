@@ -849,7 +849,9 @@ def yt_read(vid):
                "language": sn.get("defaultLanguage"), "audio_language": sn.get("defaultAudioLanguage"), "privacy": stt.get("privacyStatus"),
                "kids": bool(stt.get("selfDeclaredMadeForKids")), "ai": stt.get("containsSyntheticMedia"), "processed": not _fault("youtube", "processing"),
                "hd": not _fault("youtube", "sd"), "paid": (body.get("paidProductPlacementDetails") or {}).get("hasPaidProductPlacement"), "cover": bool(rec.get("thumbnail")), "publish_at": stt.get("publishAt") or ""}
-        out.update(_fault("youtube", "drift") or {}); out.update(rec.get("fixed") or {})      # a repair made after the upload wins over what the platform dropped
+        fixed = rec.get("fixed") or {}
+        if "privacy" in fixed: out["publish_at"] = ""      # a privacy set after the upload takes its hour with it, as yt_look says
+        out.update(_fault("youtube", "drift") or {}); out.update(fixed)      # a repair made after the upload wins over what the platform dropped
         return out
     try:
         r = requests.get(YT + f"videos?part=snippet,status,processingDetails,contentDetails,paidProductPlacementDetails,localizations&id={vid}", headers=gheaders(), timeout=30).json()

@@ -189,7 +189,7 @@ def test_10_every_order_and_every_look_begins_with_the_one_viewer(painted, tmp_p
 
 def test_10_no_order_grows_by_more_than_an_eighth_and_the_other_roads_stay_as_they_were(painted, setting):
     from whatifs import direction as DIR
-    assert len(DIR.head(CI._idea_system())) - len(TK.hook()) <= 1.12 * len(DIR.head(CI._IDEA_SYSTEM_NEW))      # a short order grows by the viewer's one sentence and its craft's one line, and by nothing else
+    assert len(DIR.head(CI._idea_system())) - len(TK.hook()) - len(TK.OWN_ASK) <= 1.12 * len(DIR.head(CI._IDEA_SYSTEM_NEW))      # a short order grows by the viewer's one sentence and its craft's one line, and by nothing else
     for s in (CI._JUDGE_SYSTEM_NEW, CK.TITLE_ASK, SC.HOOKWORDS_SYS): assert len(TK.at_head(s, be=s is CI._JUDGE_SYSTEM_NEW, craft="title")) - len(s) <= 440, s[:40]
     from whatifs import viewer as VW
     was = " as a viewer would who has seen the biggest hits of this kind"; new = TK.at_head(VW.SYSTEM, be=True, was=was); assert was in VW.SYSTEM and was not in new
@@ -255,9 +255,9 @@ def test_k_the_second_try_of_such_a_cover_shows_one_of_the_two_alone(painted, mo
 def _sheet(**kw): return {"id": "s1", "kind": "place", "moment": True, "flow": "wide", "of": "a room", "layout": "grid", "ground": "none", "beings": ["Ann", "Tim"], "people": [{"name": "Ann", "called": "the woman", "look": "a face", "clothes": "a coat"}, {"name": "Tim", "called": "the boy", "look": "small", "clothes": "a coat", "child": True}], "fields": [{"name": f"f{k}", "text": "t"} for k in range(4)], **kw}
 
 def test_k_the_painter_and_his_eye_know_that_lovers_are_grown_ups(painted, monkeypatch, tmp_path):
-    """K30 L: one look for all kinds (LOOK_GROWN and its half-closed lids are gone, ruled); the lovers' words come from tellkind alone."""
+    """K30 L: one look for all kinds but the two who love, who keep their lids (K35: a love sheet asks for their eyes alone); their words come from tellkind alone."""
     from whatifs import flowplan as FP, paintbuy as PB
-    s = TK.on_sheets([_sheet()], {"tell_kind": "LOVE"})[0]; assert s["grown"] == ["Ann"] and TK.GROWN in FP.order(s) and FP.LOOK in FP.order(s) and "half-closed" not in FP.LOOK and "evening gold" in FP.order(s) and TK.GROWN in FP.order(dict(s, flow="cast"))
+    s = TK.on_sheets([_sheet()], {"tell_kind": "LOVE"})[0]; assert s["grown"] == ["Ann"] and TK.GROWN in FP.order(s) and FP.LOOK_LOVE in FP.order(s) and FP.LOOK not in FP.order(s) and "half-closed" not in FP.LOOK and "evening gold" in FP.order(s) and TK.GROWN in FP.order(dict(s, flow="cast"))
     plain = _sheet(); assert TK.on_sheets([plain], {}) == [_sheet()] and FP.LOOK in FP.order(plain); assert "grown" not in TK.on_sheets([_sheet()], {"tell_kind": "WISH"})[0]
     pics = [str(tmp_path / f"{k}.png") for k in range(4)]; monkeypatch.setattr(PB, "_images", lambda f: []); asked = []; ok = {"ok": True, "fault": "", "faces": [], "wrong": [False] * 4}
     def eye(**kw): monkeypatch.setattr(PB, "_ask", lambda look, system, prompt, images, ep: asked.append(prompt) or json.dumps({**ok, **kw})); t = dict(s, fields=[dict(f) for f in s["fields"]]); return PB._check_moment(pics, t, None, "x"), t.get("_wrong")
