@@ -737,6 +737,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/storyvoice.py | THE STORY ROAD, its voices: the narrator and each figure in its own voice, each line in its tone, and the film's clock made from the words as they were really spoken. |
 | whatifs/storywords.py | The story road: a second version of a new story's weakest lines, and a reader who picks old or new side by side before a picture is paid; one round, it holds nothing. |
 | whatifs/stranger.py | The stranger's eye and ear: one judge that sees only the finished film (or hears only the voice take); code decides. |
+| whatifs/supervisor.py | THE SCRIPT SUPERVISOR OF A FLOWING FILM: one reading of all its scenes before any is painted, and the mends of what does not hold together. |
 | whatifs/tableread.py | The optional table read of writers' room v1 (off by default; room v2 does not use it) and its with/without comparison. |
 | whatifs/takeback.py | A merged change that turns the tests of main red is taken back by a pull request; a repair of the Repair Bot is merged back by the machine, any other merge waits for his Merge, and he reads one line. |
 | whatifs/talk.py | THE TALK LAW: in a talk the two who speak most stand together, face each other and are mostly seen together from one side, and no walk outruns its seconds. |

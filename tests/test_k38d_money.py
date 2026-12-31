@@ -59,10 +59,11 @@ def test_a_short_moves_by_the_scenes_its_film_already_moves(jan, tmp_path):
 
 def test_the_january_page_counts_the_films_the_plan_really_runs(setting):
     from tools import gen_docs as GEN
+    setting("SCRIPT_SUPERVISOR_ON", "TRUE")      # K52: the page as it ships, the script supervisor in the film's price (up to Rs 1,475, his order)
     text = GEN.render_month_money(); month = text.split("## A month: ")[1].split("## What gives way")[0]
     n = int(month.split(" long films")[0]); price = float(re.search(r"moving film costs \(Rs ([0-9,]+) each\)", month)[1].replace(",", ""))
     left = float(re.search(r"\| left under the top \| \| (-?[0-9,.]+) \|", month)[1].replace(",", ""))
-    assert 1300 <= price <= 1450 and left >= 0 and n == 8 and "| 14,750 |" in month, month      # K38e: 8 with the stranger's look in the price
+    assert 1300 <= price <= 1475 and left >= 0 and n == 8 and "| 14,750 |" in month, month      # K38e: 8 with the stranger's look in the price
 
 
 def test_a_film_told_twice_with_everything_on_still_fits_its_stop_and_is_finished(setting, monkeypatch):

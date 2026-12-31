@@ -665,8 +665,8 @@ def _painter_rest(p, sec, eye=True, gate=False):
     from whatifs import costguard as CG, paintfilm as PF, paintplan as PP
     wait = 0.5 if _masters_wait(p) else 1.0
     sheets = next((float(x["inr"]) for x in CG.paid_steps("long", seconds=sec, pictures=pictures_most(p), half=half_picture_on(p)) if x["key"] == "painted_sheets"), 0.0)
-    from whatifs import scenedirector as SD
-    body = sheets + PF.shot_parts() * PF.ask_usual(PP.SHOTS_STEP) - SD.back_inr(p)
+    from whatifs import scenedirector as SD, supervisor as SUP
+    body = sheets + PF.shot_parts() * PF.ask_usual(PP.SHOTS_STEP) - SD.back_inr(p) + SUP.usual_inr()
     most = PF._ask_most(PP.SHEETS_STEP) * wait + PF._never_falls(p, sec) + door_least_inr(sec) - door_inr(sec)
     if gate:      # the masters (S1 14): the sum the sheet ask's own gate (paintfilm._sheet_purse) will really ask, the cause law's extra sheet yielding there
         from whatifs import paintbuy as PB, storyrun as STR

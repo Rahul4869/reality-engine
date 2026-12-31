@@ -1,7 +1,7 @@
 """The comic films' ideas (JOB 75): the wish behind each long hit of the small channels, never their title, and the ideas made from it. See docs/CURRENT/SYSTEM.md."""
 import hashlib, json, re, sys
 
-from whatifs import direction as DIR, tellkind as KIND, worlds as W
+from whatifs import direction as DIR, supervisor as SUP, tellkind as KIND, worlds as W
 
 WISH, IDEA, REC, ROUND = "comicwish", "comicidea", "comicrec", "comicround"      # the kinds of row on tab Stories
 WISH_WORDS = 8                  # a wish is at most so many words of the model's own
@@ -509,7 +509,7 @@ def retitle(later, ask, theirs=(), episode=None, beside=()):
 MORE_TITLES_N, MORE_TITLES_TOKENS = 2, 400      # the answer alone; the thought gets what the ceiling leaves (models.room_within)
 MORE_TITLES_INR = 8.0           # the one call usually: about 2,500 tokens in and a short answer with its thought (the cost model's line "more_titles")
 MORE_TITLES_CEILING_INR = 12.0      # K40b: and never more than this: one request, its room cut to that price, at medium thinking
-BOUNDS = {"more_titles": {"most_inr": MORE_TITLES_CEILING_INR, "effort": "medium"}}      # the writer's door (comicwrite._door) asks these steps so
+BOUNDS = {"more_titles": {"most_inr": MORE_TITLES_CEILING_INR, "effort": "medium"}, SUP.STEP: {"most_inr": SUP.MOST_INR, "letters": SUP.LETTERS}}      # the writer's door (comicwrite._door) asks these steps so
 STORY_LETTERS = 8000            # the most letters of the told story the call reads
 MORE_TITLES_SYSTEM = ('Our story film is finished. Write two more titles for it, for YouTube\'s own test of titles: each another way in than its title and than each other, by what it costs, by the one impossible detail or by another person\'s side. '
                       'Each is true to this story, begins "What If", says "You" or "Your", has at most 60 characters, is plain at once, names a thing one can picture and never tells the end. None says a word that stands on its covers. '
