@@ -1,6 +1,6 @@
 """The money governor: hard monthly cap with a pre-flight gate, per-episode estimates, the extras guard and the breakout fund. See docs/CURRENT/SYSTEM.md."""
 import contextlib, datetime as dt, json, re, threading
-from whatifs.core import DEFAULTS, S, store, month_spend, unread_costs, lifetime_spend_usd, now_utc, set_setting, log, month_key, scrub
+from whatifs.core import DEFAULTS, S, store, month_spend, unread_costs, lifetime_spend_usd, now_utc, set_setting, log, month_key, parse_iso, row_usd, scrub
 
 
 def money_num(s):
@@ -785,19 +785,87 @@ def film_short_inr():
     """What the month counts for the Short of a long film."""
     return redrawn_inr() if short_redrawn() else short_inr()
 
+def _begun_fid():
+    """The long film in the making, else the one that stopped for money: it is finished first. "" = none."""
+    CF = road("comicfilm") if S("COMIC_ON", bool) else None
+    if not CF: return ""
+    p = CF.current(); return str((p["id"] if p else (CF._owed() or (None, {}))[1].get("kept")) or "")
+
 def _begun_comic_had():
     """What is spent or out for the long film in the making: it is one of the films counted at its whole price."""
-    CF = road("comicfilm") if S("COMIC_ON", bool) else None
-    if not CF: return 0.0
-    p = CF.current(); fid = p["id"] if p else (CF._owed() or (None, {}))[1].get("kept")      # a film that stopped for money is finished first: what it holds counts too
-    return CF._had(fid) if fid else 0.0
+    fid = _begun_fid(); return road("comicfilm")._had(fid) if fid else 0.0
+
+# ------------------------------------------------------------------ 1 Jan 2027: WHEN MONEY GETS SHORT. fal is the one shop a film pays from a purse filled by hand: where it carries fewer whole films than the month plans, fewer are begun
+PURSE_FRESH_D = 3      # so long our own books count on from fal's last figure; older, it is a balance nobody could read, and that changes nothing
+PURSE_FEW = 5          # no film, and fewer Shorts than this left in the purse: one a week
+
+def _fal_usd(lines, most=False):
+    """The dollars these lines of the one price list pay at fal: the voice, and what is bought in a kind fal sells."""
+    from whatifs import samplekinds as SK
+    sold = lambda k: SK.KINDS.get(str(k), {}).get("provider") == "fal"
+    mine = lambda x: x["key"] in ("voice", "voices") or x["key"] == "painted_sheets" and sold(S("PAINT_SHEET_KIND").strip()) or any(k.startswith("sell:") and sold(k[5:]) for k in x.get("calls") or {})
+    return sum(float(x["most_inr" if most else "usual_inr"]) for x in lines if mine(x)) / (S("USD_INR", float) or 117.0)
+
+def fal_short_usd():
+    """What a Short pays at fal; 0 for a scene of a long film drawn again: it speaks with the film's own voice."""
+    from whatifs import costguard as CG
+    return 0.0 if short_redrawn() else _fal_usd(CG.paid_steps("short"))
+
+def fal_film_usd():
+    """(what one long film with its Short pays at fal at its usual price, what its price may go over that)."""
+    from whatifs import costguard as CG
+    L = CG.paid_steps("long"); usual = _fal_usd(L); beside = fal_short_usd() if S("SHORTS_TRACK_ON", bool) and shorts_plan() > 0 else 0.0
+    return usual + beside, max(0.0, _fal_usd(L, most=True) - usual)
+
+def purse_left(now=None):
+    """The dollars left at fal by fal's own figure (unwatched.balances) less what was paid since; None = it holds nothing back: it tops itself up (AUTO_RELOAD_ON), or nobody could read it lately."""
+    at = parse_iso(S("FAL_SEEN_AT")); now = now or now_utc()
+    if not at or now - at > dt.timedelta(days=PURSE_FRESH_D) or S("AUTO_RELOAD_ON", bool) or not long_first() or costs_unread(): return None
+    return _balance("fal")
+
+def _begun_fal():
+    """What the begun film has paid at fal already, in dollars, never more than one film's usual part."""
+    fid = _begun_fid()
+    return min(fal_film_usd()[0], sum(row_usd(r) for r in store().rows("Cost_Log") if r.get("provider") == "fal" and r.get("basis") != "summary" and str(r.get("episode_id") or "") == fid)) if fid else 0.0
+
+def purse_films(now=None):
+    """So many whole long films the purse at fal carries, the begun one first and counted with what it has paid; None = it bounds nothing."""
+    try:
+        left = purse_left(now)
+        if left is None: return None
+        one, over = fal_film_usd(); return max(0, int((left + _begun_fal() - over) / one + 1e-9)) if one > 0 else None
+    except Exception as e: log(f"how many films fal's purse carries was not read ({scrub(e)[:100]}): it holds nothing back", "WARN"); return None
+
+def films_now(now=None):
+    """The long films that may still be begun: long_kept, or fewer where the purse carries fewer. What the month KEEPS for its films stays long_kept: freed, that money would buy other things, and nothing would be left for the films after a recharge."""
+    n = long_kept(now); purse = purse_films(now) if n > 0 else None; return n if purse is None else min(n, purse)
+
+def purse_holds(now=None): return films_now(now) < long_kept(now)
+
+def shorts_now(now=None):
+    """While the purse holds films back: so many Shorts with a part at fal it carries beside the films still planned and the begun one; None = it bounds none."""
+    try:
+        left, one = purse_left(now), fal_short_usd()
+        if left is None or one <= 0 or not purse_holds(now): return None
+        n = max(films_now(now), 1 if _begun_fid() else 0); film, over = fal_film_usd(); return max(0, int((left - (n * film + over - _begun_fal() if n else 0.0)) / one + 1e-9))
+    except Exception as e: log(f"how many Shorts fal's purse carries was not read ({scrub(e)[:100]}): it holds nothing back", "WARN"); return None
+
+def short_held(now=None):
+    """Why the purse lets no new Short begin now, or "": films first, then Shorts alone, then one a week, then none."""
+    now = now or now_utc(); k = shorts_now(now)
+    if k is None or k >= PURSE_FEW: return ""
+    if k == 0: return "fal's prepaid money carries no Short"
+    from whatifs import shorts2 as SH
+    last = max((t for r in SH._rows() if SH._made(r) and (t := parse_iso(r.get("ts")))), default=None)
+    return f"fal's prepaid money carries {k} more: one Short a week" if films_now(now) == 0 and last and now - last < dt.timedelta(days=7) else ""
 
 def month_line(now=None):
     """The weekly card's one line: the long films made and still to come this month, and what the month has left; "" while long films are not made."""
     if not long_first(): return ""
     now = now or now_utc()
     left = "what is left cannot be read now" if costs_unread() else f"Rs {max(0.0, remaining_inr()):,.0f} of Rs {cap_inr():,.0f} left for AI and services"
-    return f"Long films this month: {long_videos_this_month(now)} made, {long_kept(now)} still to come; {left}."
+    n, most = films_now(now), long_kept(now); short = f"; fal's prepaid money carries no more, the other {most - n} come back by themselves after a recharge" if n < most else ""
+    return f"Long films this month: {long_videos_this_month(now)} made, {n} still to come{short}; {left}."
 
 def long_keep_inr(n):
     """What `n` long films still to come keep: their price each, and what their machine costs in rupees."""
