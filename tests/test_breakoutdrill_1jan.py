@@ -1,7 +1,7 @@
 """THE BREAKOUT DRILL (1 Jan 2027): a long film at 100,000 views after 40 hours. What the pipeline must leave alone and what it must add in those days. Fake store, no keys, invented words."""
 import datetime as dt, json, os
-import pytest
-from whatifs import clickrules as CK, community as COM, core, follow7 as F7, governor as GOV, hours as HR, lifetime as LIFE, models as M, publish as PUB, reach as RCH, setfilm as SF, shown as SHOWN, worlds as WORLDS
+import pytest, time_machine
+from whatifs import clickrules as CK, community as COM, core, follow7 as F7, governor as GOV, hours as HR, lifetime as LIFE, models as M, publish as PUB, reach as RCH, seo as SEO, setfilm as SF, shown as SHOWN, worlds as WORLDS
 
 NOW = dt.datetime(2027, 1, 20, 18, 0, tzinfo=dt.timezone.utc)
 H = dt.timedelta(hours=1)
@@ -44,14 +44,24 @@ def test_a_film_that_took_off_with_its_second_cover_keeps_it(cover, monkeypatch)
     assert CK.after_posting(NOW) == [] and cover == []
 
 
-def test_a_long_film_that_took_off_opens_the_other_languages_and_gets_them_first(monkeypatch, setting):
+def test_a_long_film_that_took_off_opens_the_other_languages_and_gets_them_after_its_first_week(monkeypatch, setting):
     setting("LOCALIZE_AFTER_HIT_ON", "TRUE"); setting("LOCALIZE_LANGS", "es,pt,de"); setting("LOCALIZATIONS_ON", "TRUE"); setting("JUDGE_FROM", "2027-01-01T00:00:00Z")
     done = []; monkeypatch.setattr(HR, "translate", lambda t, d, langs=None: {"es": {"title": t, "description": d}}); monkeypatch.setattr(HR, "apply", lambda vid, loc: done.append(vid) or True)
     monkeypatch.setattr(PUB, "by_person", lambda vid: False); monkeypatch.setattr(SHOWN, "long_films", lambda now=None: [(r, core.parse_iso(r["ts"])) for r in core.store().rows("Specials")])
     _film("SMALL", "vid0", 200, 1_100); assert HR.waits() and HR.tick() is None and done == []
     _film("HIT", "vid1", 60, 120_000); _film("NEW", "vid2", 5, 0)
     assert not HR.waits() and HR.hits() == []      # hits() stays the Shorts' own list
-    HR.tick(); HR.tick(); assert done == ["vid1", "vid2"]
+    with time_machine.travel(NOW, tick=False): HR.tick(); HR.tick(); assert HR.tick() is None and done == ["vid2", "vid0"]      # the one that runs is left alone while YouTube still tries it on people
+    _film("NEW2", "vid3", 1, 0)
+    with time_machine.travel(NOW + (7 * 24 - 60) * H, tick=False): HR.tick(); HR.tick(); assert done[2:] == ["vid1", "vid3"]      # a week old: before all others
+
+
+def test_the_line_that_leads_to_the_next_film_is_not_translated(monkeypatch, setting):
+    """link_next changes the English words only: a translated line would lead to an old film for good."""
+    setting("LOCALIZE_LANGS", "es"); asked = []; monkeypatch.setattr(M, "ask", lambda role, sysm, text, **k: asked.append(json.loads(text)) or {"es": {"title": "El hombre que lo para todo", "description": "Una historia que todo el mundo quiere ver.\n\n#whatif"}})
+    for desc in (SEO.with_next_line("The story of a man.\n\n#whatif", "OLDFILM___1"), SEO.with_next_line("The story of a man.\n\n#whatif", "OLDFILM___1", part2=True), "The story of a man.\n\n#whatif"):
+        got = HR.translate("The Man Who Stops It All", desc); assert asked[-1]["description"] == "The story of a man.\n\n#whatif" and "OLDFILM" not in json.dumps(got) and got["es"]["title"]
+    assert HR.translate("The Man Who Stops It All", SEO.next_line("OLDFILM___1")) is not None and asked[-1]["description"] == ""
 
 
 def test_a_long_hit_from_before_our_first_hour_opens_nothing(setting):

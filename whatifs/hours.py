@@ -3,6 +3,7 @@ from __future__ import annotations
 import datetime as dt, hashlib, json, re, statistics
 from whatifs.core import S, log, store, iso, FAKE, scrub, now_utc, parse_iso, set_setting, whole_text, whole_words
 
+RUNS_ALONE_D = 7      # a film YouTube pushes on is not translated in its first days: a translated title is shown to people who do not follow the English film
 LANG_NAMES = {"es": "Spanish", "pt": "Portuguese (Brazil)", "hi": "Hindi", "de": "German", "fr": "French", "id": "Indonesian", "ja": "Japanese", "ar": "Arabic", "it": "Italian"}
 
 def _langs(): return [x.strip() for x in str(S("LOCALIZE_LANGS") or "").split(",") if x.strip() in LANG_NAMES]
@@ -206,7 +207,8 @@ def translate(title, description, langs=None):
             " Keep hashtags exactly; keep every number exactly as written, in Western digits (never lakh or crore). Hindi: everyday spoken Hindi in Devanagari, "
             "as an Indian story channel titles a video; English words Indians say in English stay.")
     from whatifs import maker as MAKER                      # v12 V1c: his line is NEVER translated - taken out before the model, put back as he typed it in every language
-    par = MAKER.find(description)
+    from whatifs import seo as SEO
+    description = SEO.without_next_line(description); par = MAKER.find(description)
     if par: description = description.replace("\n\n" + par, "", 1) if ("\n\n" + par) in description else description.replace(par, "", 1)
     src = {"title": title, "description": whole_text(description, 4000)}      # exactly what the model is sent: `sound` judges the answer against this
     out = ask("localize", sysm, json.dumps({"langs": {l: LANG_NAMES[l] for l in langs}, **src}, ensure_ascii=False),
@@ -274,16 +276,18 @@ def hit_tick(now=None):
     return n
 
 def tick():
-    """One long video per run: the newest uploaded one without localizations, one that runs (lifetime.runs) before all others. Never raises. None before the first hit (`waits`)."""
+    """One long video per run: the newest uploaded one without localizations, one that ran (lifetime.runs) before all others once it is RUNS_ALONE_D days old, not before. Never raises. None before the first hit (`waits`)."""
     if not S("LOCALIZATIONS_ON", bool) or not _langs() or waits(): return None
     try:
         st = store(); done = {r.get("yt_id") for r in st.rows("Localizations")}
         eps = [e for e in st.rows("Episodes") if e.get("yt_id") and e.get("yt_id") not in done and str(e.get("status", "")).upper() not in ("KILLED", "FAILED")]
         from whatifs import publish as PUB, shown as SHOWN      # 30 Dec 2026: the long story films are rows of Specials: each public one gets its languages too, never one a person posted
         eps += [{"episode_id": r["id"], "yt_id": r["yt_id"], "title": r.get("title"), "slot_et": iso(t)} for r, t in SHOWN.long_films() if r["yt_id"] not in done and not PUB.by_person(r["yt_id"])]
-        if not eps: return None
         from whatifs import lifetime as LIFE
-        e = sorted(eps, key=lambda x: (LIFE.runs(x["yt_id"], st), str(x.get("slot_et", ""))))[-1]
+        run = {e["yt_id"] for e in eps if LIFE.runs(e["yt_id"], st)}; week = now_utc() - dt.timedelta(days=RUNS_ALONE_D)
+        eps = [e for e in eps if not (e["yt_id"] in run and (t := parse_iso(e.get("slot_et"))) and t > week)]      # 1 Jan 2027: nothing is changed on a film while it climbs
+        if not eps: return None
+        e = sorted(eps, key=lambda x: (x["yt_id"] in run, str(x.get("slot_et", ""))))[-1]
         from whatifs.publish import yt_status_full
         title = str(e.get("title") or "")
         desc = ""
