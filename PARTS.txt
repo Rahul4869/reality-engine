@@ -54,3 +54,8 @@ STATE 09:25 UTC:
  K34c_mends_only.patch  beside this file (K34c, the late seat): lay it on AFTER K41b and K44b (git apply --3way). The glow of a cover in its kind's own colour; one idea in three with a lover at stake; a cover word a stranger understands.
  K42c against K44b in flowplan.py: K42c's ORDER text wins whole; K44b keeps its asking a refused scene another way.
 Still to come: K38e 09:45, K44c 09:55 (only if it is there before you close; else the third update).
+
+STATE 09:48 UTC, THE LAST TWO:
+ desk/k38e-31dec  ef5a374b  (one commit on K38d 58b01156): MUST be in this join, it closes the month's money. It also settles your red test_k38_month and test_monthmoney: the month now plans 8 films and 8 Shorts in January, 8 films and 1 Short in February.
+ desk/k44c-31dec  f87d254f  (one commit on K44b 2ffe048f): lay it on only if it goes on without a fight in flowplan.py; otherwise leave it out, it goes into the third update.
+ Nothing more comes into THIS join. Close it now: K39f, with its list of what is red.
