@@ -212,7 +212,7 @@ def test_i_under_it_two_sentences_of_the_story_then_chapters_then_the_search_wor
     from whatifs import spinoff as SPO
     tags = []; monkeypatch.setattr(SPO, "_publish_long", lambda path, title, desc, ep, **k: tags.append((desc, list(k["tags"]))) or {"yt_id": "v", "status": "POSTED"})
     assert CF.run(NOW)["ok"]; desc, t = tags[0]; ls = desc.split("\n")
-    assert ls[0] == "The Kettle That Flew?" and ls[1] == "One wish starts it: a kettle that flies." and ls[3] == "0:00 part 0" and "#" in desc.split("part 7")[1]
+    assert ls[0] == "The Kettle That Flew?" and ls[1] == 'The wish behind it: "a kettle that flies".' and ls[3] == "0:00 part 0" and "#" in desc.split("part 7")[1]
     assert "comic" not in t and "story" not in t and "kettle" in " ".join(t).lower()
 
 # ------------------------------------------------------------------ J: its row has what a Short's row has

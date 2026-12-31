@@ -106,17 +106,17 @@ def test_the_door_does_not_pass_a_film_its_stranger_saw_a_grave_fault_in(monkeyp
     assert CC.verdict({"id": "S46"}, again=lambda path, prompt, ep: {"broken": [{"second": 9, "what": "the head"}]})[0] == status
 
 
-@pytest.mark.parametrize("answers", [[{"broken": []}], ["no", {"verdict": "?"}]], ids=["not seen", "unreadable twice"])
-def test_a_grave_fault_the_stranger_alone_saw_holds_no_film_at_the_door(monkeypatch, tmp_path, answers):
-    """One wrong look must never throw a good film away: that second is looked at once more, and what is not seen again goes into the lesson book."""
+@pytest.mark.parametrize("answers,status", [([{"broken": []}], "pass"), (["no", {"verdict": "?"}], "fail")], ids=["not seen", "unreadable twice"])
+def test_a_grave_fault_the_stranger_alone_saw_holds_no_film_at_the_door(monkeypatch, tmp_path, answers, status):
+    """One wrong look must never throw a good film away: that second is looked at once more, and what is not seen again goes into the lesson book. What nobody could look at again holds."""
     film = tmp_path / "f.mp4"; film.write_bytes(b"x" * 100); digest = REL.sha(str(film))
     rec = {"looked": digest, "stranger": {"digest": digest, "said": {**said([{**GRAVE, "kind": "picture"}]), "leave": [], "lost": []}}, "title": "t", "rows": [], "lines": []}
     monkeypatch.setattr(REL, "master", lambda row, path=None: (str(film), digest)); monkeypatch.setattr(CC, "record", lambda row, wd: rec); monkeypatch.setattr(CC, "code_faults", lambda p, r: ([], {"seconds": 60}))
     monkeypatch.setattr(CC, "_closer", lambda path, t, still, out: path); monkeypatch.setattr(G, "production_room_inr", lambda *a, **k: 5000.0)
     left, asked = list(answers), []
     def again(path, prompt, ep): asked.append(prompt); return left.pop(0)
-    assert CC.verdict({"id": "S46"}, again=again)[0] == "pass" and len(asked) == len(answers) and "extra head or arm" in asked[0] and "second 9" in asked[0]
-    assert any("extra head or arm" in str(r.get("lesson")) for r in core.store().rows("Lessons"))
+    assert CC.verdict({"id": "S46"}, again=again)[0] == status and len(asked) == len(answers) + (status == "fail") and "extra head or arm" in asked[0] and "second 9" in asked[0]
+    assert status == "fail" or any("extra head or arm" in str(r.get("lesson")) for r in core.store().rows("Lessons"))
 
 
 def test_a_grave_fault_nobody_could_look_at_again_holds_the_film_at_the_door(monkeypatch, tmp_path):

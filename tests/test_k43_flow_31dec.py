@@ -98,6 +98,7 @@ def test_lively_music_comes_in_at_its_strong_entry_and_a_quiet_scene_keeps_the_r
 
 
 def test_the_pieces_with_a_quiet_run_up_carry_their_entry():
+    SS.pieces.cache_clear()      # another test's own shelf may still lie in it
     got = {p["name"]: p["enter_at"] for p in SS.pieces() if p.get("enter_at")}
     assert got and all(0 < at <= 30 and set(next(p for p in SS.pieces() if p["name"] == n)["moods"]) & set(SC.LIVELY) for n, at in got.items())
 

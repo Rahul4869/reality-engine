@@ -145,7 +145,7 @@
     {
      "filename": "whatifs/digests.py",
      "status": "modified",
-     "patch": "@@ -94,7 +94,7 @@\n             prem = next((str(b[\"premise\"]) for b in PRM.bench_rows(mark_stale=False) if str(b.get(\"premise\") or \"\").strip()), \"\")\n         what = \" \".join(re.sub(r\"^\\s*what\\s+if\\s+\", \"\", prem.strip(), flags=re.I).split()).rstrip(\" ?.!\")\n         if not what: return \"\"\n-        if what.split()[0].lower() in _LOWER_FIRST: what = what[:1].lower() + what[1:]\n+        if what.split() and what.split()[0].lower() in _LOWER_FIRST: what = what[:1].lower() + what[1:]\n         return POST_HEAD + \"\\n\" + f\"What would you do first if {what}?\"\n     except Exception as e: log(f\"the weekly community post was not built: {scrub(e)[:120]}\", \"WARN\"); return \"\"\n ",
+     "patch": "@@ -94,7 +94,7 @@\n             prem = next((str(b[\"premise\"]) for b in PRM.bench_rows(mark_stale=False) if str(b.get(\"premise\") or \"\").strip()), \"\")\n         what = \" \".join(_OPENING.sub(\"\", prem.strip()).split()).rstrip(\" ?.!\")\n         if not what: return \"\"\n-        if what.split()[0].lower() in _LOWER_FIRST: what = what[:1].lower() + what[1:]\n+        if what.split() and what.split()[0].lower() in _LOWER_FIRST: what = what[:1].lower() + what[1:]\n         return POST_HEAD + \"\\n\" + f\"What would you do first if {what}?\"\n     except Exception as e: log(f\"the weekly community post was not built: {scrub(e)[:120]}\", \"WARN\"); return \"\"\n ",
      "additions": 1,
      "deletions": 1
     }
