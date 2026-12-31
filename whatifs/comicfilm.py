@@ -282,9 +282,15 @@ def _revive(w, now):
 
 # ------------------------------------------------------------------ the money
 def _spent(fid):
-    """Rupees on the books for this film (every row of its id, also those its makers wrote as "<id>|...")."""
+    """Rupees on the books for this film (every row of its id, also those its makers wrote as "<id>|..."). A row written twice (the same cid: its answer was lost and it went again) counts once, as in core._spend_base (job 89)."""
     from whatifs.core import flush_costs
-    flush_costs(); return sum(float(r.get("inr") or 0) for r in store().rows("Cost_Log") if str(r.get("episode_id") or "").split("|")[0] == fid and r.get("basis") != "summary")
+    flush_costs(); seen, n = set(), 0.0
+    for r in store().rows("Cost_Log"):
+        if str(r.get("episode_id") or "").split("|")[0] != fid or r.get("basis") == "summary": continue
+        cid = str(r.get("cid") or "").strip()
+        if cid and cid in seen: continue
+        seen.add(cid) if cid else None; n += float(r.get("inr") or 0)
+    return n
 
 def picture_inr():
     """One picture of the wide seller at its most, at today's price (sellers.usd: the bound its money door keeps)."""
