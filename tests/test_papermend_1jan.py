@@ -68,7 +68,7 @@ def test_the_waiting_paper_gets_it_at_the_hourly_visit_and_only_once(desk, monke
 
 
 @pytest.mark.parametrize("bad, why", [
-    ({"felt": "sad"}, "may change"), ({"seen": NEW, "hold": "2"}, "may change"), ({"seen": 7}, "no text"), ({"seen": ""}, "under 4 words"),
+    ({"face": "sad"}, "may change"), ({"seen": NEW, "hold": "2"}, "may change"), ({"seen": 7}, "no text"), ({"seen": ""}, "under 4 words"),
     ({"seen": "The Goose runs and runs " * 7}, "over 30"), ({"seen": "The enormous Goose " + "x" * 190 + " runs away"}, "over 200"),
     ({"seen": "The Goose lies in its blood before the Baker."}, "blood"), ({"seen": "The Goose reads the words on the wall beside the Baker."}, "writ"),
     ({"seen": "The Goose does not look at the Baker."}, "'not'"), ({"seen": "The lane is empty and nobody walks there."}, "'nobody'"), ({"seen": "The Baker is shown from behind as he runs."}, "from behind"),
@@ -194,7 +194,7 @@ def test_a_line_changes_its_words_speaker_and_place_and_all_that_hangs_on_them(t
 @pytest.mark.parametrize("bad, why", [
     ({"3": {"who": "Swan"}}, "nobody of this film"), ({"3": {"place": "moon"}}, "no such place"), ({"2": {"say": ""}}, "no words"), ({"2": {"say": "A goose stands there " + "and looks " * 9}}, "over 20"),
     ({"0": {"say": "The old baker opens his door."}}, "first sentence"), ({"5": {"say": "He gives it the last bun,"}}, "is gone from it"), ({"6": {"say": "and it leaves."}}, "sent on for"), ({"2": {"say": "A swan stands there and looks at him."}}, "great moment"),
-    ({"4": {"say": "it says, and then it says it all again to the whole wide shop."}}, "too long"), ({"4": {"say": 'it "says".'}}, "quotation"), ({"4": {"say": "it says, covered in gore."}}, "its words"), ({"3": {"who": "", "felt": "sad"}}, "may change"), ({"9": {"who": ""}}, "no such line")])
+    ({"4": {"say": "it says, and then it says it all again to the whole wide shop."}}, "too long"), ({"4": {"say": 'it "says".'}}, "quotation"), ({"4": {"say": "it says, covered in gore."}}, "its words"), ({"3": {"who": "", "hold": "2"}}, "may change"), ({"3": {"tone": "purple"}}, "no such tone"), ({"3": {"felt": "sad"}}, "no such feeling"), ({"9": {"who": ""}}, "no such line")])
 def test_a_bad_word_refuses_the_whole_row_and_changes_nothing(told, monkeypatch, bad, why):
     lay({"1": {"say": "Who is there?"}, **bad}); monkeypatch.setattr(PUB, "drive_upload", lambda *a, **k: pytest.fail("nothing is stored"))
     assert film(told, monkeypatch) == told_script(); note = rows()[0]["note"]; assert note.startswith("refused 2027-01-01, nothing was changed") and why in note, note
@@ -209,3 +209,22 @@ def test_words_after_the_voices_are_too_late_and_a_new_making_gets_them_again_wh
     lay({"3": {"who": ""}, "1": {"say": "Who is there?"}}); first = film(told, monkeypatch); told.lay(); assert film(told, monkeypatch) == first
     half = told_script(); half["lines"][3]["say"] = "Any cake left?"; half["paper"]["telling"] = TOLD.replace("bread", "cake"); json.dump(half, open(os.path.join(told.wd, "script.json"), "w", encoding="utf-8")); assert film(told, monkeypatch) == half
     lay({"4": {"say": "it asks."}}); PMD.at_film(told.p, half, told.wd, {"script": {}, "voice": {}}, NOW); assert rows()[1]["note"].startswith("too late")
+
+
+def test_a_moment_told_elsewhere_takes_another_place_tone_and_feeling_and_names_who_it_names(told, monkeypatch):
+    s = told_script(); s["paper"]["people"].append({"name": "Miller"}); s["lines"][4].update(name=["Miller"], tone="amused", say="Miller says.", felt="warm"); s["paper"]["telling"] = TOLD.replace("it says.", "Miller says."); s["rooms"][0]["also"] = ["gate"]
+    json.dump(s, open(os.path.join(told.wd, "script.json"), "w", encoding="utf-8")); lay({"4": {"say": "it says.", "place": "gate", "tone": "troubled", "felt": "suspense"}, "2": {"say": "A goose stands there and looks at Miller."}})
+    s["lines"][2]["name"] = []; json.dump(s, open(os.path.join(told.wd, "script.json"), "w", encoding="utf-8")); L = film(told, monkeypatch)["lines"]
+    assert {k: L[4][k] for k in ("say", "place", "tone", "felt", "name")} == {"say": "it says.", "place": "gate", "tone": "troubled", "felt": "suspense", "name": []} and L[2]["name"] == ["Miller"]
+
+
+def test_a_person_gets_another_voice_and_the_old_one_stays_on_the_row(told, monkeypatch):
+    raw = json.dumps({"people": {"goose": {"voice": "man2"}}}); lay(None, raw=raw); got = film(told, monkeypatch); assert got["paper"]["people"][1] == {"name": "Goose", "voice": "MAN2"} and got["lines"] == told_script()["lines"] and kept(told.dir) == got
+    assert CF._cast(got["lines"], got["paper"]["people"], got["paper"])["Goose"] == "MAN2"
+    r, = rows(); assert r["note"].startswith("done") and json.loads(r["json"])["done"]["changed"]["voice of Goose"]["was"] == {"voice": ""}
+    told.lay(); assert film(told, monkeypatch) == got      # a paper made anew gets it again
+
+
+@pytest.mark.parametrize("people", [{"Swan": {"voice": "MAN2"}}, {"Goose": {"voice": "ROBOT"}}, {"Goose": {"name": "Duck"}}, ["Goose"]])
+def test_a_voice_nobody_has_refuses_the_whole_row(told, monkeypatch, people):
+    lay(None, raw=json.dumps({"lines": {"3": {"who": ""}}, "people": people})); assert film(told, monkeypatch) == told_script() and rows()[0]["note"].startswith("refused 2027-01-01, nothing was changed")
