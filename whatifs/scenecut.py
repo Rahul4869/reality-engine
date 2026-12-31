@@ -1186,55 +1186,32 @@ def cut_sound(src, parts, out, loud=False, slap=False):
     if raw != out and os.path.exists(raw): os.remove(raw)
     return out
 
-ASK_S, FIND_AT, FIND_S = 1.2, 3.0, 4.0      # the small ask stands on the last second; the search words from the third second on, after the hook
-FIND_TOP, FIND_SIZE, FIND_WIDE, BUSY = 264, 34, 520, 9.0      # the search words: the highest row the apps leave free, above a staged head (paintcut puts eyes at .32 of the height); a corner with more edges than BUSY may hold somebody
-
-def search_words(long_title):
-    """Two or three words of the film's own title that somebody would search for, "" = none."""
-    from whatifs import growth as GR
-    skip = STOP_WORDS | {"you", "your", "yours", "the", "and", "every", "each", "whole", "became", "becomes", "got", "get", "gets", "happens", "happen", "his", "her", "its", "their", "for", "not"}
-    got = [w for w in _norm_words(long_title) if len(w) >= 3 and w not in skip and not BAN_RX.search(w)]
-    return " / ".join(list(dict.fromkeys(got))[:3]) if len(got) >= 2 else ""
-
-def _quiet_corner(silent, a, b):
-    """(x, y, anchor) of the upper corner of the upright picture that stays quiet from second a to b, None when both are busy: nothing is ever written over a face."""
-    import io as _io
-    import numpy as np
-    from PIL import Image
-    worst = {(EDGE, FIND_TOP, 7): 0.0, (SIZE[0] - EDGE, FIND_TOP, 9): 0.0}
-    for k in range(3):
-        r = subprocess.run(["ffmpeg", "-loglevel", "error", "-ss", f"{a + (b - a) * (k + .5) / 3:.3f}", "-i", silent, "-frames:v", "1", "-vf", f"scale={SIZE[0]}:{SIZE[1]}", "-f", "image2pipe", "-c:v", "png", "-"], capture_output=True, timeout=120)
-        if not r.stdout: return None
-        g = np.asarray(Image.open(_io.BytesIO(r.stdout)).convert("L"), float)
-        for x, y, an in worst:
-            x0 = x if an == 7 else x - FIND_WIDE; box = g[y - 10:y + FIND_SIZE + 20, x0:x0 + FIND_WIDE]
-            worst[(x, y, an)] = max(worst[(x, y, an)], float(np.abs(np.diff(box, axis=0)).mean() + np.abs(np.diff(box, axis=1)).mean()))
-    best = min(worst, key=worst.get)
-    return best if worst[best] <= BUSY else None
+ASK_S = 1.2                            # the small ask stands on the last second
+FIND_TOP, FIND_SIZE = 264, 34          # its row, the highest the apps leave free, and its letters
 
 def small_writing(script, ep, long_title, silent, total):
-    """31 Dec 2026 (C1-1, C1-5): what else stands small on a Short, [(from, to, words, x, y, anchor)]: two or three search words at a quiet upper corner for a few seconds, and on the last second of at most
-    every third Short the story writer's own ask. Cell SMALL_WRITING_ON off: nothing."""
+    """31 Dec 2026 (C1-5): what else stands small on a Short, [(from, to, words, x, y, anchor)]: on the last second of at most every third Short the story writer's own ask. Cell SMALL_WRITING_ON off: nothing.
+    1 Jan 2027: no search words any more; beside the hook and the captions they were a third thing to read."""
     from whatifs import comicwrite as CW, shorts2 as SH
     if not S("SMALL_WRITING_ON", bool): return []
     out = []
     try:
-        words = search_words(long_title); a, b = FIND_AT, min(FIND_AT + FIND_S, total - ASK_S)
-        at = _quiet_corner(silent, a, b) if words and b - a >= 1 else None
-        if at: out.append((a, b, words, *at))
         ask = CW.sub_ask_of(((script or {}).get("paper") or {}).get("sub_ask"))
         if ask and sum(1 for r in SH._rows() if str(r.get("id")) != ep and mark(r)[0] and not SH._unmade(r)) % 3 == 2: out.append((round(total - ASK_S, 3), total, ask, SIZE[0] // 2, FIND_TOP, 8))
     except Exception as x: log(f"Short {ep}: its small writing was left out ({type(x).__name__}: {scrub(x)[:100]})", "WARN", ep)
     return out
 
-def captions(said, path, small=()):
-    """The spoken words as today's story Shorts carry them (two or three, large, the spoken one lit), between the free column and its mirror, low: just above the apps' own rows, under a face."""
-    from whatifs import shortab as AB
+def hero_names(script):
+    """The names the hero of this film speaks under."""
+    people = [q for q in ((script or {}).get("paper") or {}).get("people") or [] if isinstance(q, dict) and str(q.get("name") or "").strip()]; first = str(people[0]["name"]).strip() if people else ""
+    who = {str(l.get("who") or "").strip().lower() for l in (script or {}).get("lines") or []}; return ("hero",) if {"hero", first.lower()} <= who else ("hero", first)      # both speak: the one listed first is somebody else (as the voices are cast)
+
+def captions(said, path, small=(), hero=(), hook=""):
+    """The spoken words (two or three, large, in their speaker's colour: shortread), between the free column and its mirror, low: just above the apps' own rows, under a face. hero = the names the hero speaks under; hook = what
+    already stands on the picture for its first HOOK_S."""
+    from whatifs import shortab as AB, shortread as RD
     W, H = SIZE; m = AB.measure(H); cap = AB.sizes(H, m)["Cap"]; edge = max(3, cap // 9); room = W - 2 * EDGE; least = AB.least_size(H, m)
-    foot = LOW + 40; lit = AB.lit_colour() if S("SHORT_CAPTION_LIT_ON", bool) else ""; ev = []
-    for a, e, words, starts in AB.caption_groups(said, 2, lambda t: AB._width(t, least, W, H, m) / room, times=True):
-        s = AB._fit(words, cap, room, W, H, m)
-        ev.append(f"Dialogue: 1,{AB._ts(a)},{AB._ts(e)},Cap,,0,0,0,,{AB._fs(s, cap)}{AB.lit_words(words, starts, a, e, lit) if lit else words}")
+    foot = LOW + 40; ev = RD.events(said, lambda t: AB._width(t, least, W, H, m) / room, lambda t, most: AB._fit(t, most, room, W, H, m), cap, hero, hook, HOOK_S, S("SHORT_CAPTION_LIT_ON", bool))
     ev += [f"Dialogue: 0,{AB._ts(a)},{AB._ts(e)},Small,,0,0,0,,{{\\an{an}\\pos({x},{y})}}{words}" for a, e, words, x, y, an in small]
     head = (f"[Script Info]\nScriptType: v4.00+\nWrapStyle: 2\nPlayResX: {W}\nPlayResY: {H}\n\n[V4+ Styles]\n" + AB._STYLE_FMT
             + f"Style: Cap,{AB.FONT},{cap},&H00FFFFFF,&H00FFFFFF,&H00000000,&H64000000,1,0,0,0,100,100,1,0,1,{edge},3,2,{EDGE},{EDGE},{foot},1\n"
@@ -1281,6 +1258,11 @@ def hook_overlay(text, path):
 
 LOOP_BACK_S = 0.6      # the last part of a Short turns into its first picture (never longer than cell SHORT_LOOP_S)
 
+def hook_on(text, silent, path):
+    """The hook high and free (shortread.hook); where a face stands in those rows, in its old place under it."""
+    from whatifs import shortread as RD
+    return hook_overlay(text, path) if RD.face_up_there(silent, HOOK_S) else RD.hook(text, path)
+
 def join(silent, sound, ass, out, seconds, hook_png=None, back=False):
     """The drawn picture, the opening hook, the words on it and the sound: the Short's file. back = its words do not lead into its start: its last moment turns into its first picture (31 Dec 2026, C1-2), so that it comes round without a jump; nothing runs backwards."""
     from whatifs import shortab as AB, shorts2 as SH
@@ -1292,18 +1274,19 @@ def join(silent, sound, ass, out, seconds, hook_png=None, back=False):
         r = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=avg_frame_rate", "-of", "csv=p=0", silent], capture_output=True, text=True, timeout=60)
         num, den = (int(x) for x in r.stdout.strip().split("/")); rate = num / den if den else 0.0
     except Exception: pass
-    hook = bool(hook_png and os.path.isfile(hook_png))
+    hook = bool(hook_png and os.path.isfile(hook_png)); from whatifs import shortread as RD
+    push = RD.first_push(silent, rate); lead = push + "," if push else ""      # a first moment in which nothing moves is moved in on
     if hook: cmd += ["-i", hook_png]
     turn = min(LOOP_BACK_S, S("SHORT_LOOP_S", float)) if back and rate and seconds > 3 else 0.0
     if turn > 0:      # the first frame, held, comes up over the last moment; it is whole two frames before the end
-        chain = (f"[0:v]split[m][f];[f]trim=end_frame=1,loop=loop=-1:size=1:start=0,setpts=N/({rate:g}*TB),format=yuva420p,fade=t=in:st={seconds - turn:.3f}:d={max(.05, turn - 2 / rate):.3f}:alpha=1[first];"
+        chain = (f"[0:v]{lead}split[m][f];[f]trim=end_frame=1,loop=loop=-1:size=1:start=0,setpts=N/({rate:g}*TB),format=yuva420p,fade=t=in:st={seconds - turn:.3f}:d={max(.05, turn - 2 / rate):.3f}:alpha=1[first];"
                  f"[m][first]overlay=0:0:shortest=1" + (f"[b];[b][2:v]overlay=0:0:enable='between(t,0,{HOOK_S:g})'" if hook else "") + (f",ass={ass}:fontsdir={fd}" if ass else "") + "[v]")
         cmd += ["-filter_complex", chain, "-map", "[v]", "-map", "1:a"]
     elif hook:
-        vf = f"[0:v][2:v]overlay=0:0:enable='between(t,0,{HOOK_S:g})'" + (f",ass={ass}:fontsdir={fd}" if ass else "") + "[v]"
+        vf = (f"[0:v]{push}[p];[p]" if push else "[0:v]") + f"[2:v]overlay=0:0:enable='between(t,0,{HOOK_S:g})'" + (f",ass={ass}:fontsdir={fd}" if ass else "") + "[v]"
         cmd += ["-filter_complex", vf, "-map", "[v]", "-map", "1:a"]
     else:
-        cmd += (["-vf", f"ass={ass}:fontsdir={fd}"] if ass else []) + ["-map", "0:v", "-map", "1:a"]
+        cmd += (["-vf", f"{lead}ass={ass}:fontsdir={fd}"] if ass else ["-vf", push] if push else []) + ["-map", "0:v", "-map", "1:a"]
     coding = ["-b:v", "16M", "-maxrate", "16M", "-bufsize", "32M", "-level", "4.2"] if rate >= 50 else ["-crf", "19"]      # at 50 or 60 a second: held to what 1080p60 asks, as comicstage.code_words
     cmd += ["-t", f"{seconds:.3f}", "-c:v", "libx264", "-preset", "veryfast", *coding, "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", *SH.CLEAN, "-movflags", "+faststart", out]
     subprocess.run(cmd, check=True, timeout=900)
@@ -1841,21 +1824,10 @@ def _shape(path):
     r = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height", "-of", "csv=p=0", path], capture_output=True, text=True, timeout=60)
     return r.stdout.strip()
 
-def cover_second(silent, total, wd):
-    """The strongest moment of the first two seconds of a drawn file: the frame with the most edges and colour. Always inside the file."""
-    import numpy as np
-    from PIL import Image
-    best, at, f = -1.0, 0.0, os.path.join(wd, "cover_try.png")
-    for k in range(8):
-        t = 0.1 + 0.25 * k
-        if t >= float(total) - 0.1: break
-        if os.path.exists(f): os.remove(f)
-        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{t:.3f}", "-i", silent, "-frames:v", "1", f], timeout=120)
-        if not os.path.exists(f): continue
-        with Image.open(f) as im: a = np.array(im.convert("RGB").resize((180, 320)), float)
-        v = np.abs(np.diff(a.mean(2), axis=0)).mean() + np.abs(np.diff(a.mean(2), axis=1)).mean() + 0.1 * a.std(2).mean()
-        if v > best: best, at = v, t
-    return at
+def cover_second(silent, total, wd=None):
+    """The clearest strong moment of a drawn file for its cover, never out of its last third (shortread.cover_seconds gives the best three for whoever looks). Always inside the file."""
+    from whatifs import shortread as RD
+    return RD.cover_seconds(silent, total)[0]
 
 def _finish(lid, st, p, long_, script, voice, wd, src, silent, now):
     """The sound, the words, the opening hook, the cover, the checks of the file, its row, the door."""
@@ -1874,8 +1846,8 @@ def _finish(lid, st, p, long_, script, voice, wd, src, silent, now):
     hook_png = None
     if p.get("hook"):
         hook_png = os.path.join(wd, "hook.png")
-        hook_overlay(p["hook"], hook_png)
-    ass = captions(said, os.path.join(wd, "captions.ass"), small=small_writing(script, ep, str(long_.get("title") or ""), silent, total))
+        hook_on(p["hook"], silent, hook_png)
+    ass = captions(said, os.path.join(wd, "captions.ass"), small=small_writing(script, ep, str(long_.get("title") or ""), silent, total), hero=hero_names(script), hook=p.get("hook") or "")
     out = join(silent, mix, ass, os.path.join(wd, f"{ep}.mp4"), total, hook_png=hook_png, back=not p.get("loops"))
     title = own_title(title_of(long_["title"], p), lid, ep); shot = os.path.join(wd, "cover.png")
     if not _painted(script): sheet = paper(script, voice, p); k = next((k for k, r in enumerate(sheet["shots"]) if r["row"] == p["s"]), 0); mid = (sheet["shots"][k]["from"] + sheet["shots"][k]["to"]) / 2 / FPS      # the middle of the strongest shot
