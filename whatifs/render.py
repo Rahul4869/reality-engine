@@ -608,15 +608,71 @@ def mux(video, audio, path):
 def _ts(t, comma=True):
     h, m = int(t // 3600), int(t % 3600 // 60); s = t % 60
     return f"{h:02d}:{m:02d}:{s:06.3f}".replace(".", "," if comma else ".")
-def srt(timeline, path, max_words=7):
-    out, k = [], 1
+CAP_LINE, CAP_LEAST_S, CAP_MOST_S, CAP_GAP_S = 42, 1.0, 6.0, 0.1      # 1 Jan 2027: a caption is two lines of so many letters at most, stands so long, and no gap between two is shorter
+CAP_OPENS = ("before", "and", "but", "that", "who")      # a caption, or its second line, may begin with these
+_NOBODY = ("", "narrator", "you", "hero", "i")
+
+def _turns(ws, k):
+    """How well the words part before word k: 0 behind a sentence's end, more behind a comma or a dash, more before a joining word, the most anywhere else."""
+    end = ws[k - 1].rstrip("\"')\u201d\u2019")[-1:]
+    return 0.0 if end in ".!?\u2026" else 0.6 if end in ",;:" or ws[k - 1] in ("-", "\u2013", "\u2014") else 1.6 if ws[k].lower().strip("\"'(") in CAP_OPENS else 6.0
+
+def _two_lines(ws):
+    """The words of one caption on one line or on two, or None where they do not fit."""
+    whole = " ".join(ws)
+    if len(whole) <= CAP_LINE: return whole
+    ways = [(_turns(ws, k) + abs(len(a) - len(b)) / 12 + (4 if k in (1, len(ws) - 1) else 0), a, b) for k in range(1, len(ws)) if max(len(a := " ".join(ws[:k])), len(b := " ".join(ws[k:]))) <= CAP_LINE]
+    if not ways: return None
+    return "\n".join(min(ways)[1:])
+
+def _caption_words(u):
+    ws = [x for x in u.get("words") or [] if str(x.get("w") or "").strip()]
+    if ws: return ws
+    said = str(u.get("text") or "").split(); a, b = float(u["start"]), float(u["end"]); step = (b - a) / max(1, len(said))
+    return [{"w": x, "s": a + i * step, "e": a + (i + 1) * step} for i, x in enumerate(said)]
+
+def _cut_unit(ws, name=""):
+    """One spoken line in captions [(from, to, [words])]: the parting that costs least, from its end backwards."""
+    said = [str(x["w"]).strip() for x in ws]; n = len(ws); best = {n: (0.0, n)}
+    for a in range(n - 1, -1, -1):
+        found = []
+        for b in range(a + 1, n + 1):
+            if b not in best: continue
+            text = _two_lines(([name] if name and a == 0 else []) + said[a:b]); secs = float(ws[b - 1]["e"]) - float(ws[a]["s"])
+            if text is None and b > a + 1: break
+            cost = 1.2 + (_turns(said, b) if b < n else 0.0) + (40.0 if b == a + 1 and n > 1 else 0.0) + 15 * max(0.0, CAP_LEAST_S - secs) + 30 * max(0.0, secs - CAP_MOST_S)
+            found.append((cost + best[b][0], b))
+        best[a] = min(found)
+    out, a = [], 0
+    while a < n: b = best[a][1]; out.append((float(ws[a]["s"]), float(ws[b - 1]["e"]), ([name] if name and a == 0 else []) + said[a:b])); a = b
+    return out
+
+def captions(timeline):
+    """[[from, to, text]]: what is spoken in captions a person can read (CAP_LINE, CAP_LEAST_S, CAP_MOST_S), parted where the voice parts; "NAME: " where one of the story's people begins to speak, the narrator never named (a unit's "who")."""
+    cues, was = [], ""
     for u in timeline["units"]:
-        ws = u.get("words") or []
-        if not ws:
-            ws = [{"w": x, "s": u["start"] + i * (u["end"] - u["start"]) / max(1, len(u["text"].split())), "e": 0} for i, x in enumerate(u["text"].split())]
-            for i in range(len(ws)): ws[i]["e"] = ws[i + 1]["s"] if i + 1 < len(ws) else u["end"]
-        for i in range(0, len(ws), max_words):
-            g = ws[i:i + max_words]
-            out.append(f"{k}\n{_ts(g[0]['s'])} --> {_ts(g[-1]['e'])}\n{' '.join(x['w'] for x in g)}\n"); k += 1
-    open(path, "w").write("\n".join(out)); return path
+        who = " ".join(str(u.get("who") or "").split()); who = "" if who.lower() in _NOBODY else who; ws = _caption_words(u)
+        if ws: cues += [[a, b, w] for a, b, w in _cut_unit(ws, f"{who.upper()}:" if who and who != was else "")]
+        was = who
+    k = 0
+    while k < len(cues):      # one that is over too soon: it stands into the quiet behind it, else shares a caption with its neighbour
+        a, b, w = cues[k]; nxt = cues[k + 1][0] if k + 1 < len(cues) else 1e9
+        if b - a < CAP_LEAST_S - 1e-6:
+            b = cues[k][1] = max(b, min(a + CAP_LEAST_S, nxt)); before = cues[k - 1] if k else None; behind = cues[k + 1] if k + 1 < len(cues) else None
+            line = lambda x: " ".join(x) if isinstance(x, list) else x
+            fits = lambda p, q: q[1] - p[0] <= CAP_MOST_S and "\n" not in line(p[2]) + line(q[2]) and max(len(line(p[2])), len(line(q[2]))) <= CAP_LINE
+            if b - a < CAP_LEAST_S - 1e-6:
+                if behind and fits(cues[k], behind): cues[k] = [a, behind[1], line(w) + "\n" + line(behind[2])]; del cues[k + 1]; continue
+                if before and fits(before, cues[k]): cues[k - 1] = [before[0], b, line(before[2]) + "\n" + line(w)]; del cues[k]; continue
+                if before and a - (CAP_LEAST_S - (b - a)) >= before[0] + CAP_LEAST_S: cues[k][0] = before[1] = round(b - CAP_LEAST_S, 3) if before[1] > b - CAP_LEAST_S else before[1]; cues[k][0] = min(a, max(before[1], b - CAP_LEAST_S))
+        k += 1
+    for p, q in zip(cues, cues[1:]):
+        if p[1] > q[0] or q[0] - p[1] < CAP_GAP_S: p[1] = q[0]
+    return [[a, b, w if isinstance(w, str) else _two_lines(w) or " ".join(w)] for a, b, w in cues]
+
+def srt(timeline, path, max_words=None):
+    """The caption file of what is spoken (captions). max_words: no longer asked."""
+    out = [f"{k}\n{_ts(a)} --> {_ts(b)}\n{text}\n" for k, (a, b, text) in enumerate(captions(timeline), 1)]
+    with open(path, "w", encoding="utf-8", newline="\n") as f: f.write("\n".join(out))
+    return path
 

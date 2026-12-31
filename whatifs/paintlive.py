@@ -195,14 +195,25 @@ class Layer:
         camera, the beings laid in, the effects and the words stay as planned. A clip that cannot be read costs the movement, never the shot."""
         v = Clip(os.path.join(folder, str(q["pic"]))); rate = v.rate
         if len(v) < 2: print(f"[WARN] the clip {q['pic']} could not be read: the painting stands still", flush=True); return
-        self.film = {"v": v, "rate": rate * float(q.get("speed") or 1), "t0": float(q.get("t0") or 0), "skip": float(q.get("skip") or 0), "at": -1}
+        self.film = {"v": v, "rate": rate * float(q.get("speed") or 1), "t0": float(q.get("t0") or 0), "skip": float(q.get("skip") or 0), "at": -1, "sway": q.get("sway")}
         self.h, self.w = v[0].shape[:2]; self.a = np.ones((self.h, self.w), np.float32); self.aone, self.F, self.lids = True, [], []; self.abox = (slice(0, self.h), slice(0, self.w)); self.dbound = 0.0; self.seen_static = True; self.turn_to(0.0)
 
     def turn_to(self, t):
         """The clip's picture of second t of its view: the last one stands when it is over."""
         q = self.film; at = lambda s: min(len(q["v"]) - 1, max(0, int((max(0.0, s - q["t0"]) * q["rate"]) + q["skip"] * q["rate"] + 1e-6)))
+        if q.get("sway") and t > float(q["sway"]["from"]): return self._sways(t)
         n = at(t); m = at(t + q["ahead"]) if q.get("ahead") else n      # in a held breath the camera and the light stay on the film's second
         if (n, m) != q["at"]: q["at"] = (n, m); self.rgb = (goes_on(q["v"][n], q["v"][m]) if m != n else q["v"][n]).astype(np.float32); self._cache = None
+
+    def _sways(self, t):
+        """The film's last picture after the last word ("sway" = {"from": that second, "a": seconds, "per": seconds}): its clip is played out slowly, then drifts back over its last moment and forth again, softly from picture to picture: water, hair and breath go on, nothing new happens."""
+        q = self.film; s = q["sway"]; last = len(q["v"]) - 1; rate = q["v"].rate; came = min(last, (max(0.0, float(s["from"]) - q["t0"]) + 0.0) * q["rate"] + q["skip"] * q["rate"])
+        slow = q["rate"] * SWAY_SLOW; out_s = (last - came) / slow; since = t - float(s["from"]); back = min(float(last), float(s["a"]) * rate)
+        x = came + since * slow if since < out_s else last - back * (0.5 - 0.5 * math.cos(2 * math.pi * (since - out_s) / float(s["per"])))
+        if "roll" not in q:      # the few pictures it drifts over, held: a clip is read forward only
+            low = max(0, int(min(came, last - back))); q["low"], q["roll"] = low, [np.array(q["v"][i]) for i in range(low, last + 1)]
+        i = min(len(q["roll"]) - 1, max(0, int(x - q["low"]))); j = min(len(q["roll"]) - 1, i + 1); u = min(1.0, max(0.0, x - q["low"] - i))
+        self.rgb = cv2.addWeighted(q["roll"][i], 1 - u, q["roll"][j], u, 0).astype(np.float32); q["at"] = -1; self._cache = None
 
     def _dbound(self):
         """A safe bound, in this painting's pixels, on how far its fields can move a point (the mouth may scale its pull by up to about one and a half: bounded twice)."""
@@ -890,6 +901,7 @@ def _wall_of(layers):
         if isinstance(L, Layer) and L.L.get("pinned"): L._wall = np.array(wall, float)
 
 
+SWAY_SLOW = 0.6      # the last picture's clip runs so much slower once the last word is said
 CATCH_UP = 1.35      # after a held breath the picture runs at most so much faster until it is with its sound again
 def breathed(P, t):
     """The second a picture shows at second t where it holds its breath (plan "breath" [from, to]): it stands from `from` to `to`, then runs CATCH_UP times as fast until it is on its word again."""
