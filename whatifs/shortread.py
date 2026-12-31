@@ -1,5 +1,6 @@
-"""A story Short read with the sound off (1 Jan 2027): whose words these are is seen by their colour, a number is a figure, a shout is large, the hook stands high and free, the cover is a clear strong picture and something
-moves at once. Only what is SHOWN is made here: the voice's own words are never touched."""
+"""A STORY SHORT READ WITH THE SOUND OFF: who speaks by colour, numbers as figures, a high free hook, a clear cover, movement at once. See docs/CURRENT/SYSTEM.md."""
+# A story Short read with the sound off (1 Jan 2027): whose words these are is seen by their colour, a number is a figure, a shout is large, the hook stands high and free, the cover is a clear strong picture and something
+# moves at once. Only what is SHOWN is made here: the voice's own words are never touched.
 import re, subprocess
 import numpy as np
 

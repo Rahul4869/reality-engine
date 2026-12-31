@@ -1,5 +1,6 @@
-"""A face is whole in the picture or not in it (1 Jan 2027): no camera of ours stands with the picture's edge between somebody's brow and chin. In film one 72 of 268 shots did, and a viewer sees at once that nobody framed them.
-The camera moves as little as it can until every face is whole or out; and it never brings two faces that nearly touch nearer. Free: read from the painting itself, no look."""
+"""A FACE IS WHOLE IN THE PICTURE OR NOT IN IT: the camera over a painting moves as little as it can until no edge stands between brow and chin. See docs/CURRENT/SYSTEM.md."""
+# A face is whole in the picture or not in it (1 Jan 2027): no camera of ours stands with the picture's edge between somebody's brow and chin. In film one 72 of 268 shots did, and a viewer sees at once that nobody framed them.
+# The camera moves as little as it can until every face is whole or out; and it never brings two faces that nearly touch nearer. Free: read from the painting itself, no look.
 import os, re
 import cv2, numpy as np
 
