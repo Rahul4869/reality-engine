@@ -40,3 +40,4 @@ TESTS OF b0757259 (run 52926143473), 9 of 12 parts finished: only THREE reds, al
  tests/test_k30_public.py::test_the_film_begun_after_a_hand_film_gave_way_stays_private : TypeError 'NoneType' object is not subscriptable
  tests/test_k30_public.py::test_a_film_a_scheduled_job_begins_is_not_marked : the same TypeError
 Mend them in K39f if your tree still has them.
+ The two test_k30_public reds are NOT a matter of the test: a paper that lies "ready" is no longer begun (CF.begin(NOW) and CF._film(NOW, True) give None). The first film's start tonight hangs on exactly that. Find which part closed that door, mend the code, and prove it with the first film's own paper (step ready, "hand": true, COMIC_ON FALSE) in tests/test_whole_road_31dec.py.
