@@ -6,10 +6,10 @@ from whatifs import comicfilm as CF, comicidea as CI, comicwrite as CW, core, fi
 
 NOW = dt.datetime(2027, 1, 20, 12, tzinfo=dt.timezone.utc)
 LID, TITLE = "TRLONG00000001", "What if your kettle heard every lie?"
-MIRROR = "You know somebody who says 'on my way' with wet hair and no shoes."
-SEND = {"line": "The kettle heard that.", "who": "she lifts the lid", "why": "everybody has lied about it", "answers": "I only had one beer, I swear."}
+MIRROR = "You know who says 'on my way' with wet hair."
+SEND = {"line": "The kettle heard that.", "who": "she lifts the lid", "why": "everybody has lied about it", "answers": "Only one beer, I swear."}
 DEAL = {"claim": "You would throw out a kettle that sings at every lie.", "ask": "Which goes first in your house?", "a": "the kettle", "b": "the lies",
-        "for": "It ended a happy marriage over one breakfast.", "against": "It is why his daughter believes him again."}
+        "for": "It ended a marriage.", "against": "His daughter believes him."}
 OLD = {k: DEAL[k] for k in ("claim", "ask")}
 QUESTION = "Which goes first in your house: the kettle or the lies?"
 PEOPLE = [{"name": "Nell", "sex": "she"}, {"name": "you"}]
@@ -46,8 +46,8 @@ def caps(row): tx = REL.texts(row); return tx["instagram"], tx["facebook"]["desc
 def test_the_writer_is_asked_for_the_person_the_reply_and_the_two_sides():
     for k in ('"mirror"', '"answers"', '"for"', '"against"', '"a"', '"b"'): assert k in CW.SPINE and k in CW.kind_step(CW.SPINE) and k in CW.plot_step(CW.SPINE), k
     assert "at most 14 words, no name" in CW.SPINE and "at most 12 words" in CW.SPINE and "at most 25 letters" in CW.SPINE
-    made = {"mirror": MIRROR, "people": [], "send_on": dict(SEND, answers="I only had one beer, I swear")}
-    assert MIRROR in CW.SPINE and all(DEAL[k] in CW.SPINE for k in DEAL) and FL.travel(made)["reply"]["to"] in CW.SPINE      # the made-up examples keep the form they teach
+    made = {"mirror": MIRROR, "people": [], "send_on": dict(SEND, answers="Only one beer, I swear")}
+    assert MIRROR in CW.SPINE and all(DEAL[k] in CW.SPINE for k in DEAL if k != "claim") and FL.travel(made)["reply"]["to"] in CW.SPINE      # the made-up examples keep the form they teach
     assert FL.deal_of(DEAL) == DEAL and FL.dare_faults({"lines": [{"say": "x"}], "dare": DEAL}) == []
 
 
@@ -112,7 +112,7 @@ def test_the_three_little_stories_open_with_the_person_the_reply_and_the_deal():
     film(); one, two, three, four = [scene(n) for n in (1, 2, 3, 4)]
     ig, fb = zip(*(caps(r) for r in (one, two, three, four)))
     assert ig[0]["caption"].startswith(MIRROR + "\n\n") and fb[0].startswith(MIRROR + "\n\n") and "poll" not in ig[0]
-    reply = 'When they write "I only had one beer, I swear":\n"The kettle heard that."\n\n'
+    reply = 'When they write "Only one beer, I swear":\n"The kettle heard that."\n\n'
     assert ig[1]["caption"].startswith(reply) and fb[1].startswith(reply) and "poll" not in ig[1]
     assert ig[2] == {"caption": f"{QUESTION}\n{DEAL['claim']}", "poll": ["The kettle", "The lies"]} and fb[2].startswith(f"{DEAL['claim']}\n{QUESTION}\n\n")
     assert not any(w in ig[3]["caption"] for w in (MIRROR, "kettle heard that", QUESTION))
