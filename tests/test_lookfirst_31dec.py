@@ -93,6 +93,14 @@ def test_a_painting_with_the_wrong_people_is_named_and_neither_moved_nor_bought(
     with pytest.raises(CF.Waits): PA._enough({"id": "LOOKT"}, script["painted"], {**known, "wrong": {}}, script["lines"])      # what the machine failed at is asked for again tomorrow, as before
 
 
+def test_the_order_says_once_that_our_peoples_eyes_stay_solid_black():
+    # 1 Jan 2027: at the small size the model gave a man whose eyes are hidden in his painting white eyeballs
+    from whatifs import lookfirst as LF
+    say = "the same face with solid black oval eyes that stay solid black"; seen = lambda *folk: LF.parse({"rows": [row(1, folk)]}, [{"key": "a"}], PEOPLE)["a"]
+    for why, little in (("", False), ("his clothes changed", False), ("his clothes changed", True)): t = LF.words(seen(NORA, TIM), shot(1), why, little); assert t.count(say) == 1 == t.count(" eyes that stay") and "white" not in t and "eyeball" not in t
+    assert "eyes" not in LF.words(seen(dict(who="told", looks="large grey dog, with a long tail", at="on the left", near=True)), shot(1))      # an animal keeps its own
+
+
 def test_who_comes_later_is_not_missed_and_a_borrowed_painting_is_never_wrong():
     from whatifs import lookfirst as LF
     seen = LF.parse({"rows": [row(1, (NORA,), missing=["Tim"])]}, [{"key": "a"}], PEOPLE)["a"]; W = lambda **f: LF.wrong(seen, shot(1, **f))
@@ -155,7 +163,7 @@ def test_one_acts_the_others_stand_and_a_crowd_is_far():
     assert t.index("A tall woman") < t.index("A small boy") and "The tall woman pulls the small boy away from the wheel." in t and "runs" not in t and "lets go" not in t      # who acts is told first; one deed, and a name that slipped in is said by its look
     assert t.count("stands still there") == 2 and "man with a shaved head, in a grey uniform" in t and "bull" not in t and "guard" not in t and "small and far off, on the stairs" in t and "villagers on the hill, small and far behind: all of them stand still." in t
     assert "hair or bald head" in t and "in clear air" in t and len(re.findall(r"\.(?:\s|$)", t)) <= 8
-    assert "clear air" not in say((NORA,), light="a harbour in heavy rain") and "All that is drawn keeps the same face, hair" in say((NORA,))
+    assert "clear air" not in say((NORA,), light="a harbour in heavy rain") and "All that is drawn keeps the same face with solid black oval eyes that stay solid black, hair and closed clothes" in say((NORA,))
     t = say((TIM, dict(NORA)), acts=0, deed="the iron door bends outward and its hinges tear open"); assert t.count("stands still there") == 2 and " The iron door bends outward and its hinges tear open. " in t and "The tall woman" not in t      # a thing acts: everybody stands
     look = {"what": "a ring of light", "colour": "mint green"}; assert "The mint green light painted there flares up with it." in say((NORA,), flow={"power": "great", "power_look": look}) and "mint" not in say((NORA,), flow={"power": "small", "power_look": look})
     assert LF.parse({"rows": [row(1, (dict(NORA, looks="Nora in a coat"),))]}, [{"key": "a"}], PEOPLE) == {}      # an answer that cannot be told without a name is none

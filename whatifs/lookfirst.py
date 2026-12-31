@@ -140,6 +140,9 @@ def least(shot):
     return dict(shot, flow=dict(f, goes=[dict(goes[0], does=re.sub(r"^[^.!?]*[.!?]", lambda _m: f"{who[0]['name']} {LEAST}.", str(goes[0].get("does") or "."), count=1))]))
 
 
+EYES = "solid black oval eyes that stay solid black"      # as the painter is told to draw our people (flowplan.LOOK): where they are hidden in the painting the model gave a man white eyeballs (1 Jan 2027)
+
+
 def sign():
     """The mark of how the orders are written now: this file and its switch. Another mark opens again what was refused, and lifts the brake (paintalive)."""
     with open(__file__, "rb") as f: return hashlib.sha256(f.read().replace(b"\r\n", b"\n") + str(on()).encode()).hexdigest()[:10]
@@ -165,7 +168,7 @@ def words(seen, shot, why="", little=False):
     look = shot["flow"].get("power_look") if shot["flow"].get("power") == "great" else None
     if look and not (why and PA.THING.search(why)): out.append(f"The {PA.plain([look['colour']]).rstrip('.')} light painted there flares up with it.")
     bald = [bool(re.search(r"\b(?:bald|shaved)\b", x["looks"])) for x in all_ if re.search(r"\b(?:wo)?man\b|\b(?:boy|girl|child)\b", x["looks"])]
-    same = "the same shape" if not bald else f"the same face, {'bald head' if all(bald) else 'hair or bald head' if any(bald) else 'hair'} and closed clothes"
+    same = "the same shape" if not bald else f"the same face with {EYES}, {'bald head' if all(bald) else 'hair or bald head' if any(bald) else 'hair'} and closed clothes"
     out.append(f"{'Each one keeps' if len(all_) > 1 else 'All that is drawn keeps'} {same}, ink lines, colours and light from start to end, and the camera stands still in one single shot.")
     if why: out[-1:-1] = PA.seen_of(why, len(all_))[:max(0, SENTENCES_MOST - len(out))]
     return " ".join(out)
