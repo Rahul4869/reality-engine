@@ -1,0 +1,37 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        cmd:
+          - "mkdir -p out && echo H4sIAH7FNmsC/41WX2/iOBB/76cY+SnZzUVAddJdOU6qetteRSlV2z2dhFBkEgeyBDuyTTmE+O43YydAWiptHhJ7/s/455kUq0ppC8pE8MMoeVH4fbW1wtiLXKsVbBbcFrmBmpWqVZHmRbkCbuDmNkKCFhHkWoiVsoWSRL8dRTBXb0JLpWl/F0HFC2l5WbwJIjxdo0qpNlXJvcKTd0ZuTUzvZNm7TFZK2gW9xbbx/4PLs6JGpEpmScXNIdRMKW1OhBv6WR0MYnhxkYncsyutZiJwFiIwwtpCziPASJZiW3GbLiKwqwpV7SK8ugB8Vr4OWBkDA0qO20CZWMi3Qis5YaPx8zc2DSPAOrQYt/cPoxfk9Bs/AbsZj+5vEsdIRuPH178ZBmF14KyHIRR57egP+B1EaQQ8Yo1cGMg6Go/nwgZsdP8vC6+O1nGfPIwf79pGG+33kXsbTxh8BKzDQrQ0jFc8XRRSBB/TfHJZ1takFDqCUqkl1WQYY5AJuYtwXXIss2P1QSorUGC378MzfidTp06HoUUaLLGsCKAiXQ5KvpplHHgE+gp0XflGdh58QcaXL8vNCYMeTQdyZHp/MdYDtfi6tORhMg1jXlVCZgF5CshFiKJa2LWWoA8Ga8K8PvQDIMget1hPwjZL6golhdRYOEqDqY3IcP10HZ9ysT6nSQVarTEGPulNI+ghXPweY6mLSpliHYPMIZAQh6sFz05ydumlpeA6oGQ7mP5dXCo5T5aiskEWS7WZdAhxayMy5N6OYlola5ORxgxJpZAoOFPr+cIiqdJFKo523JZEqbTumD/EA1/dlQgPUSHP0BV6cy51H3iJXzNhrjVgaaYeaq5JsBCwdez27ZzWVcatCORAdiIXe2fgy0NrXy5Moaa1koJf4CiTlkVlBq0MkT+LfJa1uluHdcA1za0juETyZrEd8NJHjGv2ASt0ToTxoDo5GbWk0hLokdyHHHfVhBWYe9+RI9e0kHpzG9OeABL82sVs1UYOXvWaIkIeSZ3hHfw8N1gO8OaoZehPEBuP6zbMXSg2HjLXLpbAZeYKPGEuQzaFPweE09H4n/vHu+Th2/XLq+8z7GH88or6WZHagFQwHmbQlWUNVDG8xFGCPCRujfVT/gn8ayGz4JpEKl/RRsCR3R0iIZXnbS/EzWoLCLkWE/fIiaAbRq1mAMDShUiXIIXIzEHFV79Llr4aW5TlqTFNI4GCRQx7bRbWwnQSB1Ha/JwRp9bYMFZVp5K0R3w03AUNrdn2THZ0x/h/LnZcfhqow9RHvo+BoN/2eUSyWn7a5YZ0HnU7x8hwiWqfCR57PYvcpfBIXfFM0HgwFlsDZYn9YYNcumOlyK2bGf4fQOXOk2lG8tlJ/H621uNv/Eijq8sIJpfdsxPyIAKDAX092Hu/+Tjrq/Py3d0c5kfvjqLf+/BhR+99kwXs/HffpAM7/93XeT2jCC1wXyMdvr/8BbtWy7qKezkKzBDjsLuLnddkVt+HICRveGZJjp0Aby1OdtjRaHlHJDudfM/Ck58bGeBf1OG3pm5PP///teZ6m6SiLI1TbFGCxijOnXdjB+X80DmWE4a9S5BYVEl9wjnz8xITOWwDeWgQVBjPPWwdt0XodnBS/g+HcvSK2QoAAA== | base64 -d | gunzip > out/lost2_probe2.py && echo H4sIAH7FNmsC/41T227UMBB9z1eMwgMJjaLtsqjtoiKWstDSC1V3gYeqstzNpDHr2MHjbVQQ/87Yu70I8UAeLHvmzOXMmSTJ2+7OI/mylW5ZdtLJFr1TPzFLW+swLeByUA4KGMZzl8+rPKmwhhAkpKiVboVvpBeKxDXerEy41MooarASbPcNCsuHE9RKrQV57Eh4a7PKWkcFtNYs8a6TftEU4NtO8LUJZof5OAH+0jTdhk/ScBfDnTH0yjfAGeHaySU+J7C9AfLSeciu9/Z2dkaDKgeUiwZCe8C1lvBl9h4G5Wg35gVbxwQtY5RBvnPyYOg0XxZ2ZTxW42hBddNwOWkqMMrwrUeOj0wL6KSqiugjLhJOpTXU1oGEHytuCN2mlHJwq7CnkrlETpv5aeW9RlGhdDyh9TSZFAljhe9ttPA8nW3Fd2k45d3/jC1JHjUK8w+0RKTFIrEYIk6LhK3vJWQOXNLgo4xRVI7RweFFa28x2+gR2oGe/aomUG1nefILbVcVo7yyBiTBwekjNPTxAIxNLYcvBeHCctVOEoWA44inBbIe+xxehjkIyn6lfTqG80l5cHJ0Lr4VkDZP3of8Nvxm/I1TVTYqR7AVvO8uppP5oZjlDKBGuo5Bc7fC3zm8COiLyXz6erM1D+WI611eFfBBasInQIjfs7gQtXLkQVsPivveZGCRlV8vYsZLYbzU6hZL6yp0eSTGLJGB3NmHo5NTEdbxzT4MucY6wxYcl7OD6dl0FkxhCv8KO5lOZvP74O1y+xWDs6dJGHj6+evR2cc1lD1/p83vyYTwcZQRYp+wRP4zWTEM+02qwrVT+fUfQZAJZ22bJ38ACcL0DzYEAAA= | base64 -d | gunzip > out/lost2_newtest.py && echo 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 | base64 -d | gunzip > /tmp/run.py && python /tmp/run.py"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/ffmpeg
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"
+      - env:
+          CMD: ${{ matrix.cmd }}
+          LIVESIM_SHORT: "1"
+          FILMSIZE: "1"
+        run: |
+          rm .github/workflows/try.yml; mkdir -p out
+          bash -c "$CMD" 2>&1 | tee out/log.txt; exit ${PIPESTATUS[0]}
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: part-${{ strategy.job-index }}
+          path: out
+          retention-days: 2
