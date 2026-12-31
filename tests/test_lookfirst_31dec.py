@@ -149,6 +149,7 @@ def test_one_acts_the_others_stand_and_a_crowd_is_far():
     assert t.count("stands still there") == 2 and "man with a shaved head, in a grey uniform" in t and "bull" not in t and "guard" not in t and "small and far off, on the stairs" in t and "villagers on the hill, small and far behind: all of them stand still." in t
     assert "hair or bald head" in t and "in clear air" in t and len(re.findall(r"\.(?:\s|$)", t)) <= 8
     assert "clear air" not in say((NORA,), light="a harbour in heavy rain") and "All that is drawn keeps the same face, hair" in say((NORA,))
+    t = say((TIM, dict(NORA)), acts=0, deed="the iron door bends outward and its hinges tear open"); assert t.count("stands still there") == 2 and " The iron door bends outward and its hinges tear open. " in t and "The tall woman" not in t      # a thing acts: everybody stands
     look = {"what": "a ring of light", "colour": "mint green"}; assert "The mint green light painted there flares up with it." in say((NORA,), flow={"power": "great", "power_look": look}) and "mint" not in say((NORA,), flow={"power": "small", "power_look": look})
     assert LF.parse({"rows": [row(1, (dict(NORA, looks="Nora in a coat"),))]}, [{"key": "a"}], PEOPLE) == {}      # an answer that cannot be told without a name is none
 
