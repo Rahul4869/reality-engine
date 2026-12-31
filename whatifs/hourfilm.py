@@ -357,8 +357,9 @@ def _picture_piece(src, out, frames, fps=FPS, fade=0.0):
     """So many frames of a film or a new picture, in the one shape every piece of the joined film has."""
     from whatifs import comicshots as CS
     w, h = SIZE
-    _ff("-i", src, "-an", "-vf", f"scale={w}:{h}:force_original_aspect_ratio=decrease,pad={w}:{h}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps={fps},tpad=stop_mode=clone:stop_duration=10,"
-        + (f"fade=t=out:st={frames / fps - fade:.3f}:d={fade:.3f}," if fade else "") + "format=yuv420p", "-frames:v", str(frames), *CS._code(fps), out)
+    from whatifs import truecolour as TC
+    _ff("-i", src, "-an", "-vf", f"{TC.lead(src)},scale={w}:{h}:force_original_aspect_ratio=decrease,pad={w}:{h}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps={fps},tpad=stop_mode=clone:stop_duration=10,"
+        + (f"fade=t=out:st={frames / fps - fade:.3f}:d={fade:.3f}," if fade else "") + TC.CODED, "-frames:v", str(frames), *CS._code(fps), out)
 
 def _sound_piece(src, out, frames, fast=1.0, *, pad=False, fps=FPS, fade=0.0, night=False):
     """Its sound to the sample, at the loudness the films have (storysound.loud, then shortab.master); for the night film by _soft."""
@@ -543,8 +544,9 @@ def _card(pic, words, out, frames, fps, light=1.0, close=False):
     from whatifs import comicshots as CS
     w, h = SIZE; W, H_ = round(w * 1.2), round(h * 1.2); base = np.ascontiguousarray(np.asarray(_wide(pic, W, H_)))
     let = np.asarray(lettered((w, h), words), np.float32); ink, a = let[..., :3], let[..., 3:] / 255
+    from whatifs import truecolour as TC
     err = open(out + ".log", "w+b")
-    pr = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{w}x{h}", "-r", str(fps), "-i", "-", *CS._code(fps), out], stdin=subprocess.PIPE, stderr=err)
+    pr = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{w}x{h}", "-r", str(fps), "-i", "-", "-vf", TC.CODED, *CS._code(fps), out], stdin=subprocess.PIPE, stderr=err)
     try:
         for n in range(frames):
             u = n / max(1, frames - 1); t, left = n / fps, (frames - 1 - n) / fps; s = (1.0 + 0.10 * u) / 1.2; cx, cy = W * (0.5 + 0.03 * (u - 0.5) * u), H_ / 2      # it begins with the whole painting and goes slowly in

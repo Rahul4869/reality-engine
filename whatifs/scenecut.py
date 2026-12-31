@@ -1275,7 +1275,7 @@ def join(silent, sound, ass, out, seconds, hook_png=None, back=False):
         num, den = (int(x) for x in r.stdout.strip().split("/")); rate = num / den if den else 0.0
     except Exception: pass
     hook = bool(hook_png and os.path.isfile(hook_png)); from whatifs import shortread as RD
-    push = RD.first_push(silent, rate); push = TC.SAYS + ("," + push if push else ""); lead = push + ","      # a first moment in which nothing moves is moved in on
+    push = RD.first_push(silent, rate); push = TC.lead(silent) + ("," + push if push else ""); lead = push + ","      # a first moment in which nothing moves is moved in on
     if hook: cmd += ["-i", hook_png]
     turn = min(LOOP_BACK_S, S("SHORT_LOOP_S", float)) if back and rate and seconds > 3 else 0.0
     if turn > 0:      # the first frame, held, comes up over the last moment; it is whole two frames before the end

@@ -9,16 +9,21 @@ CODED = "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p," + SAYS      
 
 @functools.lru_cache(512)
 def _space(path, _stamp):
-    try: return subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=color_space", "-of", "csv=p=0", path], capture_output=True, text=True, timeout=60).stdout.strip().strip(",")
+    try: return subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=pix_fmt,color_space", "-of", "csv=p=0", path], capture_output=True, text=True, timeout=60).stdout.strip()
     except Exception: return ""
 
 
 def old(path):
-    """Does this film say that its numbers are BT.601? (Made of JPEG pictures, mostly.) One that says nothing is read as every player reads it."""
+    """Does this film say that its numbers are BT.601 (made of JPEG pictures, mostly), or is it a plain picture? One that says nothing is read as every player reads it."""
     import os
     try: stamp = os.path.getmtime(path)
     except OSError: stamp = 0
-    return _space(str(path), stamp) in ("smpte170m", "bt470bg", "smpte240m")
+    return any(w in _space(str(path), stamp) for w in ("smpte170m", "bt470bg", "smpte240m", "rgb", "bgr", "gbr", "pal8"))
+
+
+def lead(path):
+    """The first filter of a film or picture that is coded once more: what it is stays, what is not BT.709 yet becomes it."""
+    return CODED if old(path) else SAYS
 
 
 def seen(bgr):
