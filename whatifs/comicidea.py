@@ -328,8 +328,24 @@ def ideas_on():
     return S("COMIC_IDEAS_ON", bool) if str(S("COMIC_IDEAS_ON")).strip() else S("COMIC_ON", bool)
 
 
+def round_day(now=None):
+    """Job 95 (6): is today (India's day) the day in cell IDEAS_ROUND_DAY? Then a round is needed whatever the stock (one round: weekly runs at most one a day).
+    A day that has passed empties the cell; an unreadable one is left for him and counts as none."""
+    import datetime as dt
+    from zoneinfo import ZoneInfo
+    from whatifs.core import S, now_utc, set_setting, log
+    v = str(S("IDEAS_ROUND_DAY") or "").strip()
+    if not v: return False
+    try: d = dt.date.fromisoformat(v)
+    except ValueError: return False
+    today = (now or now_utc()).astimezone(ZoneInfo("Asia/Kolkata")).date()
+    if today > d: set_setting("IDEAS_ROUND_DAY", ""); log(f"comic ideas: the day of the ideas round ({v}) has passed: the cell is empty again"); return False
+    return today == d
+
 def needed():
-    """Fewer than stock() ideas wait; while WORLDS_ON, also while the waiting ideas stand in fewer than five worlds (stock() itself does not move)."""
+    """Fewer than stock() ideas wait; while WORLDS_ON, also while the waiting ideas stand in fewer than five worlds (stock() itself does not move).
+    Job 95 (6): on the day of cell IDEAS_ROUND_DAY, yes whatever the stock (the round's own rupee stop and the pause stay)."""
+    if round_day(): return True
     w = [d for d in ideas("waiting") if not d.get("laid")]      # a film laid aside is no idea in stock
     return len(w) < stock() or (W.on() and len({W.of(i) for i in w}) < 5)
 

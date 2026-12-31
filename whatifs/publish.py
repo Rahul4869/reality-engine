@@ -482,7 +482,8 @@ def old_channel_film(row):
     from whatifs import storyshort as ST
     moved = parse_iso(S("YT_CHANNEL_REPLACED_AT" if ST.told(row) else "YT_CHANNEL_MOVED_AT"))      # a story is made for our own channel only (story_waits): one that waited for its first mark goes
     made = parse_iso(row.get("made")) or parse_iso(row.get("ts"))
-    return bool(moved and made and made < moved)
+    since = parse_iso(S("JUDGE_FROM"))      # job 95 (5): made after the hour our films count from (the new channel's own first films: job 91 (7)) = one of ours
+    return bool(moved and made and made < moved and not (since and made >= since))
 
 def _key_is_good():
     """24 Dec 2026: YouTube named our channel, so every open card about its key is over (the ended sign-in's and the other channel's stood for ever)."""

@@ -110,7 +110,7 @@ def _why_not(now):
 
 def _films(now):
     if not G.long_first(): return OFF
-    top, pace = G.comic_month(), CF.week_most(now); due, have = min(top, pace * now.day // 7), CF.begun(now); done = "nothing"
+    top, pace = G.comic_month(now), CF.week_most(now); due, have = min(top, pace * now.day // 7), CF.begun(now); done = "nothing"
     if now.day <= 7: have += sum(1 for r, d in CF.papers() if CF._alive(r) and (t := parse_iso(d.get("begun") or r.get("ts"))) and dt.timedelta(0) < now.replace(day=1, hour=0, minute=0, second=0, microsecond=0) - t <= dt.timedelta(days=7))      # 30 Dec 2026: films begun in the last week of the month before are this week's films; without them the first days of a month cried "behind"
     dropped = sum(1 for r, d in CF.papers() if str(r.get("short_id") or "").startswith("none") and (t := parse_iso(d.get("begun") or r.get("ts"))) and (t.year, t.month) == (now.year, now.month))
     if due - have > 1:
@@ -258,7 +258,7 @@ def _step(now, win):
     """Two films a month from the Shorts to the long films -> (what was done, what to give back). Never from the long films."""
     if win != "long": return STAY, None
     lose = "short"; cell = {"long": "MIX_LONG", "short": "MIX_SHORT"}; top = {"long": "COMIC_FILMS_MONTH", "short": "SHORTS_BESIDE_LONG"}
-    plan = {"long": min(G.comic_month(), round(CF.week_most(now) * 30.4 / 7)), "short": G.shorts_plan(now)}
+    plan = {"long": min(G.comic_month(now), round(CF.week_most(now) * 30.4 / 7)), "short": G.shorts_plan(now)}
     if plan[lose] - 2 < MIX_LEAST: return f"nothing moves: never under {MIX_LEAST} of the {lose} kind", None
     was = {c: str(S(c) or "") for c in cell.values()}
     if not _move(cell[lose], str(plan[lose] - 2)): return f"nothing moves: {cell[lose]} is his", None
