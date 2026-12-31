@@ -2460,6 +2460,7 @@ def pkg_rescue(now=None):
     Packager's runner-up (2nd title + the B thumbnail made with the video). No history, a missing runner-up or an unreadable count = no swap, never a guess.
     Results go to the Episodes 'pkg_check' cell and, for a swap, to Lessons (private), so the Packager learns which promise failed."""
     if not S("PKG_RESCUE_ON", bool): return []
+    from whatifs import ypp as YPPR
     st = store(); eps = st.rows("Episodes"); now = now or now_utc(); done = []
     if eps and "pkg_check" not in eps[0]: log("packaging rescue waits: the Sheet does not have the v8.5 columns yet (the daily learning job adds them by itself)", "WARN"); return []
     hrs = S("PKG_RESCUE_HOURS", float); doors = S("ANTI_MYTH_ON", bool)
@@ -2487,7 +2488,7 @@ def pkg_rescue(now=None):
             if ratio >= S("PKG_RESCUE_RATIO", float): rec["action"] = "kept: on pace"
             elif S("PKG_DIP_GUARD_ON", bool) and len(recent) == 3 and all(p < S("PKG_RESCUE_RATIO", float) * med for p in recent):
                 rec["action"] = "kept: channel-wide dip (the last 3 videos were all behind too), not a packaging problem"
-            elif paused(): continue                                # 24 Dec 2026: nothing on YouTube is changed in a pause, and the one check is not used up: asked again tomorrow, inside its window
+            elif paused() or YPPR.in_review(now): continue         # (1 Jan 2027: nor while YouTube may be reading the channel) 24 Dec 2026: nothing on YouTube is changed in a pause, and the one check is not used up: asked again tomorrow, inside its window
             else: rec["action"] = _swap(st, e, rec)
         allhist.append((pace, src, rec["age_h"]))
         st.update("Episodes", "episode_id", e["episode_id"], {"pkg_check": rec, "updated": iso()}); done.append((e["episode_id"], rec["action"]))
@@ -2519,8 +2520,8 @@ def _judge_swaps(st, now):
         hrs = (now - t).total_seconds() / 3600; after = max(0.0, (v - float(rec.get("views") or 0)) / max(1.0, hrs))
         rec["after"] = {"views": v, "pace": round(after, 3), "hours": round(hrs, 1), "verdict": "helped" if after > float(rec.get("pace") or 0) else "unclear"}
         if S("ANTI_MYTH_ON", bool) and rec["after"]["verdict"] == "unclear" and rec.get("var") == "title" and "second" not in rec:      # v12 V4b step 2: THE SECOND MOVE, once
-            from whatifs import packaging as PK
-            if paused(): continue                                  # ... nor a picture: judged after the pause
+            from whatifs import packaging as PK, ypp as YPPR
+            if paused() or YPPR.in_review(now): continue           # ... nor a picture: judged after the pause
             ok, _why = PK.may_edit(e, now); thumb_b = _runner_up(e)[1] if ok else None
             if thumb_b and PUB.yt_thumbnail(e["yt_id"], thumb_b): rec["second"] = {"var": "thumbnail", "at": iso(now)}
             else: log(f"{e['episode_id']}: the new title's effect is unclear and the second move (its runner-up thumbnail) is not made: "      # JOINB J8 (D-e): one plain line, never a silent skip

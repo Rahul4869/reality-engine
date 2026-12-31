@@ -745,7 +745,8 @@ def _title(fid): return next((str(r.get("title") or "") for r in store().rows("S
 def after_posting(now=None):
     """Once a day: each posted comic film's cover is judged by YouTube's own numbers and changed at most once (and back once). -> [(film, what)]."""
     from whatifs import publish as PUB, reach as RCH
-    if not on(): return []
+    from whatifs import ypp as YPP
+    if not on() or YPP.in_review(now): return []      # 1 Jan 2027: no cover is changed while YouTube may be reading the channel
     now = now or now_utc(); done = []
     for fid, d in list(_rows()):
         vid, swap = d.get("vid"), d.get("swap") or {}
