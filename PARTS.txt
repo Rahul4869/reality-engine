@@ -41,3 +41,6 @@ TESTS OF b0757259 (run 52926143473), 9 of 12 parts finished: only THREE reds, al
  tests/test_k30_public.py::test_a_film_a_scheduled_job_begins_is_not_marked : the same TypeError
 Mend them in K39f if your tree still has them.
  The two test_k30_public reds are NOT a matter of the test: a paper that lies "ready" is no longer begun (CF.begin(NOW) and CF._film(NOW, True) give None). The first film's start tonight hangs on exactly that. Find which part closed that door, mend the code, and prove it with the first film's own paper (step ready, "hand": true, COMIC_ON FALSE) in tests/test_whole_road_31dec.py.
+
+ALL TWELVE PARTS OF b0757259 FINISHED: the three above and tests/test_k30_public.py::test_a_job_killed_right_after_a_hand_run_began_a_film_leaves_it_private, tests/test_k42_craft_31dec.py::test_no_director_order_grows_by_more_than_six_per_cent : Failed: DID NOT RAISE KeyboardInterrupt / AssertionError: {'ORDER': 4774, 'POWER': 697, 'sent': 4898, 'sent_power': 5595} / assert False / +  where False = all(<generator object test_no_director_order_grows_by_more_than_six_per_cent.<locals>.<genexpr> at 0x7fe4f464f060>)
+Nothing else is red on b0757259.
