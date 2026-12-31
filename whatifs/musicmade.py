@@ -1,7 +1,9 @@
-"""MUSIC MADE FOR THIS FILM: two or three instrumental pieces ordered from the film's own told story, each heard once by our own ear and cut so that its rise meets the film's moment; the library where that fails. See docs/CURRENT/SYSTEM.md."""
+"""MUSIC MADE FOR THIS FILM: a composer's paper from the told story, one instrumental piece a great moment, heard once and cut so that its rise meets the moment; the library where that fails. See docs/CURRENT/SYSTEM.md."""
 # Google's Lyria 4 through the Gemini API (pages "Pricing" and "Generate and edit music with Lyria", read 31 Dec 2026): $0.10 a request, about 45 s to 5 min, 48 kHz stereo MP3, "instrumental only" asked in the words.
 # Its terms (Gemini API Additional Terms, effective 23 March 2026): Google claims no ownership of what is generated, forbids no commercial use, and may make similar music for others; every file carries a SynthID mark.
-# The order holds the story's kind, moods and seconds and not one of its words. NO FILM WAITS FOR MUSIC: nothing here raises into a film.
+# The composer (one short ask of our own reader) reads the story; the order to the maker holds plain musical words and seconds, never a name or a sentence of it.
+# Heard 31 Dec 2026: the maker follows the ORDER of events, not the seconds (25 to 45 s beside them), so each piece has one great moment, found by its loudness.
+# NO FILM WAITS FOR MUSIC: nothing here raises into a film.
 from __future__ import annotations
 import hashlib, math, os, re, subprocess, tempfile
 
@@ -12,7 +14,9 @@ from whatifs.core import FAKE, S, iso, log, scrub, store
 KIND = "music_made"              # the sellers' kind (samplekinds)
 FIT_S = 285.0                    # one piece covers at most so much of a film: the maker gives 300 s, the rest is room to cut it onto its moment
 SPARE_S, SONG_MOST_S = 12.0, 300.0
-SHIFT_MOST_S = 30.0              # the rise is looked for so far from where it was ordered
+FLAT_DB = 2.0                    # a piece whose ordered stretches differ by less than this, where the paper asked for changes, is flat
+ASK_MOST_INR, ASK_OUT = 4.0, 800      # the composer's asks of one film at most, in rupees; its answer with its thought, in tokens
+READERS = ("story_reader", "gem_pro")      # the scene director's reader or Gemini Pro at medium: whichever is cheaper today
 JOIN_S, REF_S = 2.0, 30          # two pieces cross over in so long; so much of the first one is the next one's reference (Google: a style window of about 30 s)
 TRIES = 2                        # a bad piece is made once again, then the library
 NEED_MIN = 12                    # no piece is begun with fewer minutes left of the job
@@ -33,7 +37,7 @@ def on(total):
     return bool(S("FILM_MUSIC_MADE_ON", bool)) and float(total or 0) > SC.LONG_S and bool(SK._key("google"))
 
 
-def pieces_n(total): return min(3, max(2, math.ceil(float(total) / FIT_S)))
+def pieces_n(total): return 4 if float(total) >= 360 else 3      # one great moment a piece: three or four
 
 
 def price_usd():
@@ -67,11 +71,11 @@ def left_inr(p):
     room; only the stronger scene director gives way for it (flowplan.carries)."""
     from whatifs import comicfilm as CF
     total = float(p.get("seconds") or CF.ORDER_S[1])
-    if p.get("music") is not None or not on(total): return 0.0
-    return planned(total) * price_usd() * S("USD_INR", float)
+    if p.get("music") is not None or not on(total) or not planned(total): return 0.0
+    return planned(total) * price_usd() * S("USD_INR", float) + ASK_MOST_INR
 
 
-# ------------------------------------------------------------------ the order: the story's kind, moods and seconds, never its words
+# ------------------------------------------------------------------ the composer's paper: written by one who has read the story, checked and mended by code
 def _mm(t): return f"{int(round(t)) // 60}:{int(round(t)) % 60:02d}"
 
 
@@ -95,42 +99,267 @@ def strongest(script, clock):
     return out
 
 
-def _bounds(total, n, parts, moments):
-    """Where one piece gives way to the next: at a border of the score's parts near an even share, never beside a great moment."""
-    out = [0.0]
-    for k in range(1, n):
-        want = total * k / n
-        clear = lambda c: all(abs(c - h) > 12 for h, _q in moments)
-        fits = lambda c: c - out[-1] <= FIT_S and total - c <= FIT_S * (n - k)
-        near = [a for a, *_x in parts if abs(a - want) <= 40 and clear(a) and fits(a)]
-        cut = min(near, key=lambda a: abs(a - want)) if near else next((want + d for d in (0, -14, 14, -26, 26) if clear(want + d) and fits(want + d)), want)
-        out.append(round(float(cut), 2))
+COMPOSER = (
+    "You are the composer of an animated story film for grown-ups. Read the story as it is told, line by line with the second each line begins, and write your paper for the music under the narrator's voice. "
+    "Plain musical words only: no name of a person or a place, no sentence or phrase of the story, no artist, no song.\n"
+    "Give: theme = the one feeling the main theme must leave behind; instruments = 4 to 6 that fit this kind of story AND this world (a film of another kind must not sound like this one); "
+    "pace; first_five_seconds = how it begins, already inside the action, never a slow fade in; "
+    "stretches = 8 to 14, covering second 0 to the last second without a hole, each change on the second of a line where the story turns, each with feeling, full (sparse, medium or full) and speed (slow, moving or fast); "
+    "moments = the 3 or 4 great moments, spread over the film: one in the first 40 seconds, one near the middle, the greatest with at least 10 seconds of film after it; never on a joke or in a tender talk; "
+    "each with at (the second it lands), quiet (1.5 to 3 seconds of near silence before it) and greatest (true for one); "
+    "ending = resolved (under the last line) or open (only when the story ends on a question).\n"
+    'Answer with JSON only: {"theme": "", "instruments": [""], "pace": "", "first_five_seconds": "", "stretches": [{"from": 0, "to": 40, "feeling": "", "full": "", "speed": ""}], "moments": [{"at": 0, "quiet": 2, "greatest": false}], "ending": ""}')
+INSTRUMENTS = ("french horn", "alto flute", "bamboo flute", "bass clarinet", "cor anglais", "double bass", "felt piano", "music box", "hammered dulcimer", "frame drum", "hand drum", "bass drum", "tubular bells", "church bells",
+               "acoustic guitar", "nylon guitar", "electric guitar", "bass guitar", "synth pad", "synth bass", "analog synth", "hang drum", "string section", "strings", "violin", "viola", "cello", "harp", "piano", "celesta",
+               "glockenspiel", "vibraphone", "marimba", "xylophone", "flute", "piccolo", "oboe", "clarinet", "bassoon", "horns", "horn", "trumpet", "trombone", "tuba", "brass", "woodwinds", "timpani", "taiko", "snare", "cymbals",
+               "percussion", "drums", "shaker", "tabla", "sitar", "oud", "erhu", "guzheng", "koto", "shakuhachi", "duduk", "accordion", "harmonium", "mandolin", "banjo", "fiddle", "bagpipes", "kalimba", "theremin", "waterphone",
+               "organ", "bells", "dulcimer", "drone")
+TOUCH = frozenset("low soft muted solo warm distant bowed plucked deep small big dark bright hushed tremolo pizzicato slow rolling brushed quiet heavy light high wooden".split())
+FEELINGS = frozenset((
+    "dread fear fearful unease uneasy tension tense suspense wonder wonderful awe chase urgency urgent danger dangerous loss grief sorrow sorrowful mourning hope hopeful triumph triumphant joy joyful relief tender tenderness warm warmth "
+    "love longing loneliness lonely mystery mysterious curiosity curious playful mischief calm peace peaceful stillness still resolve resolute courage brave defiance defiant anger angry menace menacing horror despair desperate desperation "
+    "anticipation excitement excited wistful nostalgia melancholy bittersweet pride proud determination determined shock surprise confusion doubt guilt regret gratitude release exhaustion cold isolation vast vastness majesty majestic serene "
+    "serenity foreboding alarm panic struggle fight flight escape discovery homecoming farewell victory defeat sacrifice faith rising falling comedy comic irony secrecy stealth waiting anxious heroic ominous eerie gentle fragile soaring solemn "
+    "restless driving epic light dark grave quiet growing building fading slowly sudden breathless relentless dreamlike intimate grand bold sharp heavy soft bright strange uncanny trembling swelling open bare lost found held "
+    "stubborn fierce cautious tentative searching racing surging mounting lingering aching yearning reverent ancient vivid stark raw deep distant near weight patient hard hard-won won bitter sweet dawn night morning storm water fire air earth iron glass").split())
+PACE = frozenset("slow very fast steady moderate moving driving lilting flowing pulse heartbeat march waltz free about beats beat minute bpm quicker slower unhurried relentless walking rolling three four time even then quickening".split())
+ACTION = frozenset("begins begin already motion once hit pulse strike strikes surging racing inside action full first beat ostinato pattern rising figure running urgent stab swell sweep".split())
+LINKS = frozenset("and with then to of into but a an the more less still from in on at no not against over under through after before toward beneath without by for that its is as than".split())
+KIND_SOUND = {"POWER": (("french horn", "low strings", "timpani", "trombone", "taiko"), "steady and heavy"), "WISH": (("clarinet", "pizzicato strings", "marimba", "accordion", "celesta"), "light and moving"),
+              "DANGER": (("low strings", "taiko", "french horn", "bass clarinet", "frame drum"), "driving"), "LOVE": (("felt piano", "solo cello", "harp", "warm strings", "clarinet"), "slow and flowing"),
+              "MYSTERY": (("vibraphone", "bass clarinet", "bowed double bass", "celesta", "muted trumpet"), "slow and even"), "NATURE": (("alto flute", "harp", "warm strings", "french horn", "marimba"), "unhurried"),
+              "ESCAPE": (("pizzicato strings", "snare", "cello", "french horn", "hand drum"), "fast"), "DETECTIVE": (("muted trumpet", "double bass", "vibraphone", "brushed snare", "clarinet"), "walking"),
+              "TIME": (("music box", "felt piano", "cello", "glockenspiel", "synth pad"), "even, like a clock"), "MIND": (("marimba", "analog synth", "pizzicato strings", "bass clarinet", "piano"), "measured and even"),
+              "THRONE": (("brass", "church bells", "low strings", "frame drum", "oboe"), "slow march"), "RISE": (("piano", "violin", "acoustic guitar", "bass drum", "strings"), "quickening"),
+              "UNCANNY": (("waterphone", "bowed vibraphone", "low drone", "harp", "bass clarinet"), "slow and free")}
+ANY_SOUND = (("piano", "strings", "clarinet", "harp", "hand drum"), "moving")
+ARC = (("urgent and uneasy", "medium", "fast"), ("curious wonder", "sparse", "moving"), ("rising unease", "medium", "moving"), ("tense searching", "medium", "moving"), ("struggle and danger", "full", "fast"),
+       ("quiet loss", "sparse", "slow"), ("fragile hope", "sparse", "slow"), ("driving chase", "full", "fast"), ("soaring triumph", "full", "moving"), ("warm release", "medium", "slow"))      # where a stretch's own lines say nothing
+MARKS = {"sorrow": ("tender sorrow", "sparse", "slow"), "warm": ("tender and warm", "sparse", "slow"), "fear": ("tense and mysterious", "medium", "moving"), "anger": ("angry and driving", "full", "fast"),
+         "joy": ("light and playful", "medium", "moving"), "wonder": ("wonder and awe", "medium", "slow")}
+FACES = {"sad": "sorrow", "crying": "sorrow", "scared": "fear", "afraid": "fear", "angry": "anger", "happy": "joy", "laughing": "joy", "surprised": "wonder", "awed": "wonder"}
+
+
+def _times(clock):
+    """[(second it starts, second it ends)] of every line."""
+    words = (clock or {}).get("words") or []
+    return [(float(words[x["first"]]["t0"]), float(words[x["last"]]["t1"])) for x in (clock or {}).get("lines") or []]
+
+
+def _plain(text, vocab, names):
+    """Only the plain musical words of a text, in its order: never a name, never a sentence of the story."""
+    got = [w for w in re.findall(r"[a-z]+(?:-[a-z]+)?|\d{2,3}", str(text or "").lower()) if w not in names and (w in vocab or w in LINKS or (w.isdigit() and vocab is PACE))]
+    while got and got[-1] in LINKS: got.pop()
+    while got and got[0] in LINKS: got.pop(0)
+    return " ".join(got[:12]) if any(w not in LINKS for w in got) else ""
+
+
+def _instrument(text):
+    low = " " + " ".join(re.findall(r"[a-z]+", str(text or "").lower())) + " "
+    for name in INSTRUMENTS:
+        if f" {name} " in low:
+            before = low.split(f" {name} ")[0].split()[-2:]
+            return " ".join([w for w in before if w in TOUCH] + [name])
+    return ""
+
+
+def _soft(script, times, t):
+    """Is the second `t` in a joke or a tender talk? A line marked as a turn, a strike or a danger never is."""
+    from whatifs import score as SC, stagesound as SO
+    lines = SO._lines_of(script); i = max([k for k, (a, _b) in enumerate(times) if a <= t + 0.05] or [0])
+    l = lines[i] if i < len(lines) and isinstance(lines[i], dict) else {}
+    if l.get("climax") or l.get("strike") or SO._truthy(l.get("danger")): return False
+    return l.get("felt") == "warm" or any(SC._token_mood(x) in ("PLAYFUL", "TENDER") for x in [SC._tok(l.get("face"))] + SC._words_of(l.get("tone")) if x)
+
+
+def _moments(got, total, script, times, hushes):
+    """The great moments, mended: on their lines and on the film's own hushes, the greatest with 10 s after it, none in the last 8 s, none on a joke or a tender talk, 20 s apart, one in the first 40 s, one near the middle."""
+    starts = [a for a, _b in times]; soft = lambda t: _soft(script, times, t)
+    near = lambda t, lo=0.0, hi=None: min((x for x in starts if lo <= x <= (total - 10 if hi is None else hi)), key=lambda x: (soft(x), abs(x - t)), default=None)
+    m = []
+    for x in got:
+        try: at = float(x["at"]); quiet = min(3.0, max(1.5, float(x.get("quiet") or 2)))
+        except (TypeError, ValueError, KeyError): continue
+        if not 0 <= at <= total: continue
+        line = min(starts, key=lambda y: abs(y - at), default=at); m.append({"at": line if abs(line - at) <= 4 else at, "quiet": quiet, "rank": 0 if x.get("greatest") is True else 2})
+    if m and not any(x["rank"] == 0 for x in m): m[-1]["rank"] = 0
+    for x in m:
+        h = next((h for h, _q in hushes if abs(h - x["at"]) <= 10), None)
+        if h is not None: x["at"], x["hush"] = h, True
+    if hushes and hushes[0][0] <= total - 10:      # the film's deepest hush IS the greatest moment: the hush and the rise fall on one second
+        h = hushes[0][0]; m = [x for x in m if x["rank"] and abs(x["at"] - h) >= 20] + [{"at": h, "quiet": 3.0 if not m else max(x["quiet"] for x in m), "rank": 0, "hush": True}]
+    for x in m:
+        if x["rank"] == 0 and x["at"] > total - 10: x["at"] = near(total - 10, 0, total - 10) or max(0.0, total - 12); x.pop("hush", None)
+        if not x.get("hush") and soft(x["at"]):
+            other = near(x["at"], x["at"] - 20, min(total - 10, x["at"] + 20))
+            if other is not None and not soft(other): x["at"] = other
+            elif x["rank"]: x["rank"] = 9
+    keep = []
+    for x in sorted((x for x in m if x["rank"] < 9 and x["at"] <= total - 8), key=lambda x: (x["rank"], x["at"])):
+        if all(abs(x["at"] - y["at"]) >= 20 for y in keep): keep.append(x)
+    for lo, hi, want in ((6.0, 40.0, 25.0), (0.35 * total, 0.65 * total, 0.5 * total)):
+        held = [x for x in keep if (x["at"] <= hi if lo == 6.0 else lo <= x["at"] <= hi)]
+        if held: held[0]["slot"] = True; continue
+        at = near(want, lo, hi)
+        if at is None or any(x["rank"] == 0 and abs(x["at"] - at) < 20 for x in keep): continue
+        keep = [x for x in keep if abs(x["at"] - at) >= 20] + [{"at": at, "quiet": 2.0, "rank": 1, "slot": True}]
+    while len(keep) < 3:
+        room = [x for x in starts if 6 <= x <= total - 10 and all(abs(x - y["at"]) >= 20 for y in keep)]
+        if not room: break
+        keep.append({"at": max(room, key=lambda x: (not soft(x), min([abs(x - y["at"]) for y in keep] or [x]))), "quiet": 2.0, "rank": 2})
+    order = sorted(keep, key=lambda x: (x["rank"] != 0, not x.get("slot"), x["rank"], x["at"]))      # which are kept where fewer pieces are bought: the greatest, the first 40 s, the middle
+    return [{"at": round(x["at"], 2), "quiet": x["quiet"], "great": x["rank"] == 0, "keep": k} for k, x in sorted(enumerate(order[:4]), key=lambda kx: kx[1]["at"])]
+
+
+def _stretches(got, total, times):
+    """[(from, to, feeling, full, speed)] without a hole, each change on a line; None = a hole or too few: not a paper."""
+    rows = []
+    for x in got or []:
+        try: a, b = max(0.0, float(x["from"])), min(total, float(x["to"]))
+        except (TypeError, ValueError, KeyError): continue
+        if b > a: rows.append((a, b, x))
+    out, cur = [], 0.0
+    for a, b, x in sorted(rows, key=lambda r: r[0]):
+        if a - cur > 8: return None
+        if b - cur >= 3: out.append([cur, b, x]); cur = b
+    if not out or cur < total - 8: return None
+    out[-1][1] = total
+    for k in range(1, len(out)):
+        t = min((a for a, _b in times), key=lambda y: abs(y - out[k][0]), default=out[k][0])
+        if abs(t - out[k][0]) <= 5 and out[k - 1][0] + 3 <= t <= out[k][1] - 3: out[k - 1][1] = out[k][0] = t
+    while len(out) > 14:
+        k = min(range(1, len(out)), key=lambda k: out[k][1] - out[k][0]); out[k - 1][1] = out[k][1]; del out[k]
+    if len(out) < 5: return None
+    full = {"sparse": "sparse", "thin": "sparse", "medium": "medium", "full": "full", "big": "full", "dense": "full"}; speed = {"slow": "slow", "moving": "moving", "medium": "moving", "fast": "fast", "quick": "fast"}
+    return [[round(a, 2), round(b, 2), str(x.get("feeling") or ""), full.get(str(x.get("full") or "").strip().lower(), "medium"), speed.get(str(x.get("speed") or "").strip().lower(), "moving")] for a, b, x in out]
+
+
+def read_paper(raw, script, clock, total):
+    """The composer's answer checked and mended (small faults by code); None = no readable paper."""
+    if not isinstance(raw, dict) or not isinstance(raw.get("moments"), list) or not isinstance(raw.get("instruments"), list): return None
+    from whatifs import tellkind as TK
+    times = _times(clock); total = float(total); parts = _stretches(raw.get("stretches") if isinstance(raw.get("stretches"), list) else [], total, times)
+    if not parts: return None
+    names = {w for who in ((script.get("paper") or {}).get("people") or []) if isinstance(who, dict) for w in re.findall(r"[a-z]+", str(who.get("name") or "").lower())}
+    sound, pace = KIND_SOUND.get(TK.of(script.get("paper")), ANY_SOUND)
+    said = list(dict.fromkeys(filter(None, (_instrument(x) for x in raw["instruments"] if not names & set(re.findall(r"[a-z]+", str(x).lower()))))))[:6]
+    said += [x for x in sound if x not in said][:max(0, 4 - len(said))]
+    for k, x in enumerate(parts): x[2] = _plain(x[2], FEELINGS | TOUCH, names) or (parts[k - 1][2] if k else "tense")
+    moments = _moments(raw["moments"], total, script, times, strongest(script, clock))
+    last = str((_lines(script) or [""])[-1]).strip()
+    return {"theme": _plain(raw.get("theme"), FEELINGS | TOUCH, names), "instruments": said, "pace": _plain(raw.get("pace"), PACE, names) or pace, "opening": _plain(raw.get("first_five_seconds"), FEELINGS | ACTION | PACE | TOUCH | {w for name in INSTRUMENTS for w in name.split()}, names),
+            "stretches": parts, "moments": moments, "open": last.endswith("?")}      # open only, and always, when the story ends on a question
+
+
+def _lines(script):
+    from whatifs import stagesound as SO
+    return [str(x.get("say") or x.get("text") or "") if isinstance(x, dict) else str(x) for x in SO._lines_of(script)]
+
+
+def _mark(line):
+    """What a line's own marks say of its feeling; "" = nothing."""
+    from whatifs import stagesound as SO
+    if not isinstance(line, dict): return ""
+    if line.get("felt") == "warm": return "warm"
+    if SO._truthy(line.get("sad")): return "sorrow"
+    if SO._truthy(line.get("danger")) or line.get("felt") == "suspense": return "fear"
+    return next((FACES[w] for w in re.findall(r"[a-z]+", f"{line.get('face') or ''} {line.get('tone') or ''}".lower()) if w in FACES), "")
+
+
+def code_paper(script, clock, total):
+    """Today's way, mended, where no readable paper came: ten stretches on the film's own lines, each with the feeling its lines are marked with (else the place in the story), the kind's own instruments, the moments spread and none at the end."""
+    from whatifs import stagesound as SO, tellkind as TK
+    total = float(total); times = _times(clock); lines = SO._lines_of(script); sound, pace = KIND_SOUND.get(TK.of(script.get("paper")), ANY_SOUND)
+    cuts = [0.0]
+    for k in range(1, len(ARC)):
+        t = min((a for a, _b in times), key=lambda x: abs(x - total * k / len(ARC)), default=total * k / len(ARC))
+        if t - cuts[-1] >= 5 and total - t >= 5: cuts.append(round(t, 2))
+    parts = []
+    for k, (a, b) in enumerate(zip(cuts, cuts[1:] + [total])):
+        marks = [_mark(line) for line, (t, _e) in zip(lines, times) if a - 0.05 <= t < b - 0.05]; top = max(set(marks) - {""}, key=lambda m: (marks.count(m), m), default="")
+        feeling, full, speed = MARKS[top] if top and marks.count(top) >= 0.4 * len(marks) else ARC[round(k * (len(ARC) - 1) / max(1, len(cuts) - 1))]
+        if parts and parts[-1][2] == feeling: parts[-1][1] = round(b, 2)
+        else: parts.append([round(a, 2), round(b, 2), feeling, full, speed])
+    hushes = strongest(script, clock)
+    return {"theme": "", "instruments": list(sound), "pace": pace, "opening": "", "stretches": parts,
+            "moments": _moments([{"at": h, "quiet": q, "greatest": k == 0} for k, (h, q) in enumerate(hushes)], total, script, times, hushes), "open": str((_lines(script) or [""])[-1]).strip().endswith("?")}
+
+
+def _ask(role, prompt, system, episode):
+    from whatifs import comicwrite as CW, models as M
+    was = list(M.STEP_EFFORT); M.STEP_EFFORT[:] = ["medium", role]
+    try: return CW._door(role, prompt, system, max_tokens=1600, episode=episode, step="composer")
+    finally: M.STEP_EFFORT[:] = was
+
+
+def compose(p, script, clock, total, ask=None):
+    """The film's composer's paper: asked at most twice, never over ASK_MOST_INR, inside the film's stop, every paid answer kept; code_paper where no readable one came."""
+    from whatifs import comicfilm as CF, comicwrite as CW, governor as G, models as M, tellkind as TK, worse as WS
+    kept = p["music"]
+    if kept.get("paper"): return kept["paper"]
+    prompt = (f"KIND: {KIND_WORDS.get(TK.of(script.get('paper')), 'a drama')}\nTHE FILM LASTS {total:.0f} SECONDS.\nTHE STORY AS IT IS TOLD (the second each line begins | the line):\n"
+              + "\n".join(f"{a:.0f}|{line}" for (a, _b), line in zip(_times(clock), _lines(script))))
+    tokens = (len(COMPOSER) + len(prompt)) // 4; role = min(READERS, key=lambda r: CW.price(r, (tokens, ASK_OUT))); est = CW.price(role, (tokens, ASK_OUT))
+    for k in range(2):
+        key = f"{p['id']}|composer|{hashlib.sha256(prompt.encode()).hexdigest()[:16]}|{k}"; got = CF.look_kept(key)
+        if got is None:
+            if kept.get("ask_inr", 0.0) + est > ASK_MOST_INR + 1e-9 or not CF._fits(p, est, "pictures") or not G.extras_allowed(est, kind="film", ref=p["id"])[0]: break
+            M.forget_call()
+            try: got = (ask or _ask)(role, prompt, COMPOSER, p["id"])
+            except Exception as e: log(f"comic film {p['id']}: the composer's paper could not be read ({type(e).__name__}: {scrub(e)[:80]})", "WARN", p["id"])
+            cost = float(M.last_call().get("usd") or 0) * S("USD_INR", float)
+            kept["ask_inr"] = round(kept.get("ask_inr", 0.0) + cost, 2); CF._keep(p)
+            if got is None and cost <= 0: continue      # nothing was paid: nothing is kept, the second ask follows
+            CF.keep_look(key, got if got is not None else {"unreadable": True})
+        paper = read_paper(got, script, clock, total)
+        if paper: kept.update(paper=paper, by="composer"); CF._keep(p); return paper
+    log(f"comic film {p['id']}: no readable composer's paper: its music is ordered by code", "WARN", p["id"])
+    WS.note(p, "code_music")
+    kept.update(paper=code_paper(script, clock, total), by="code"); CF._keep(p); return kept["paper"]
+
+
+# ------------------------------------------------------------------ the orders: one piece a great moment, built by code from the paper
+def _seams(moments, parts, times, total):
+    """Where one piece gives way to the next: on a line of the quietest stretch between their two moments."""
+    rank = {"sparse": 0, "medium": 1, "full": 2}; out = [0.0]
+    for x, y in zip(moments, moments[1:]):
+        lo, hi = x["at"] + 10, y["at"] - 6; mid = (x["at"] + y["at"]) / 2
+        cands = [(a, a - times[k - 1][1] if k else 0.0) for k, (a, _b) in enumerate(times) if lo <= a <= hi] or [(mid, 0.0)]
+        full = lambda t: next((rank[f] for a, b, _fe, f, _s in parts if a <= t < b), 1)
+        out.append(round(min(cands, key=lambda c: (full(c[0]), -round(c[1], 1), abs(c[0] - mid)))[0], 2))
     return out + [round(float(total), 2)]
 
 
-def orders(script, clock, total, n=None):
-    """The film's music orders, one a piece: {"a", "b" (film seconds it covers), "secs" (ordered), "at" (its strongest moment or None), "moments", "words"}."""
-    from whatifs import score as SC, tellkind as TK
-    total = float(total); n = n or pieces_n(total); plan = SC.plan(script, clock, total); moments = strongest(script, clock); bounds = _bounds(total, n, plan["parts"], moments)
-    thirds = []
-    for k in range(3):
-        a, b = total * k / 3, total * (k + 1) / 3
-        thirds.append((a, b, MOOD_WORDS[SC._raw(SC._weights(a, b, plan["rows_spans"], plan["line_spans"])[0])]))
-    kind = KIND_WORDS.get(TK.of(script.get("paper")), "a drama")
-    out = []
+def _words(paper, kind, k, n, a, b, m, secs):
+    """One piece's order, in the ORDER of its events (the maker follows the order, not the seconds): the stretches with the one great moment where it falls."""
+    line = lambda x, y, f: [f"{_mm(x - a)} to {_mm(y - a)}: {f[2]}, {f[3]}, {f[4]}."] if y - x > 2 else []
+    great = (f"At about {_mm(m['at'] - a)}: near silence for {m['quiet']:g} seconds, then the music rises at once and hard: the one great moment of this part"
+             + (", the greatest of the whole film, the theme at its fullest." if m["great"] else "."))
+    events, told = [], False
+    for f in paper["stretches"]:
+        x, y = max(f[0], a), min(f[1], b)
+        if not told and x <= m["at"] < y: events += line(x, m["at"], f) + [great] + line(m["at"], y, f); told = True
+        else: events += line(x, y, f)
+    if not told: events.append(great)
+    theme = ("One clear main theme that a viewer could hum: state it early and keep coming back to it." if k == 0 else "The main theme of the attached recording returns, the same tune, developed.")
+    end = ("End: left open on a held, unresolved note, because the story ends on a question." if paper["open"] else "End: the theme resolves under the last line and comes to rest on a finished note.") if k == n - 1 else "End on a quiet held note from which the next part can grow."
+    return "\n".join(x for x in (
+        "Instrumental only: film score for one part of an animated story film for grown-ups of 18 to 34. There is no singing, no choir, no humming voice, no spoken words, no lyrics and no sound effects. Do not imitate any artist or song.",
+        f"The story is {kind}.", f"The one feeling the theme must leave behind: {paper['theme']}." if paper["theme"] else "", f"Instruments: {', '.join(paper['instruments'])}.", f"Pace: {paper['pace']}.", theme,
+        "The first five seconds: already inside the action, never a slow fade in." + (f" {paper['opening'].capitalize()}." if paper["opening"] else "") if k == 0 else "",
+        f"Length: {_mm(secs)}.", "In this order:", *events, "Only this one great moment; the rest is colour under a narrator's voice: leave room for speech, no other loud peaks.", end) if x)
+
+
+def orders(script, clock, total, n=None, paper=None):
+    """The film's music orders, one a great moment: {"a", "b" (film seconds it covers), "secs" (ordered), "at" (its moment), "moments", "spans" [(from, to, how full) as shares of the piece], "words"}."""
+    from whatifs import tellkind as TK
+    total = float(total); paper = paper or code_paper(script, clock, total); n = max(1, min(n or pieces_n(total), len(paper["moments"])))
+    mine = sorted(sorted(paper["moments"], key=lambda x: x["keep"])[:n], key=lambda x: x["at"]); bounds = _seams(mine, paper["stretches"], _times(clock), total)
+    kind = KIND_WORDS.get(TK.of(script.get("paper")), "a drama"); out = []
     for k, (a, b) in enumerate(zip(bounds, bounds[1:])):
-        secs = min(SONG_MOST_S, b - a + SPARE_S); mine = [(h, q) for h, q in moments if a <= h < b]
-        theme = ("One clear main theme that a viewer could hum: state it in the first 20 seconds and keep coming back to it." if k == 0 else
-                 "The main theme of the attached recording returns, the same tune; " + ("at the end of this piece it comes back changed, slower, wider and resolved: this is the end of the film." if k == n - 1 else "let it grow."))
-        moods = " ".join(f"[{_mm(max(x, a) - a)} - {_mm(min(y, b) - a)}] {mood}." for x, y, mood in thirds if min(y, b) - max(x, a) > 3)
-        hits = " ".join(f"At {_mm(h - a)}: after {q:.0f} s of near silence the music rises at once" + (" to the fullest statement of the theme, the greatest moment of the whole film." if moments and h == moments[0][0] else " and hits.")
-                        for h, q in sorted(mine))
-        words = "\n".join(x for x in (
-            "Instrumental only: film score for one part of an animated story film for grown-ups of 18 to 34. There is no singing, no choir, no humming voice, no spoken words, no lyrics and no sound effects. Do not imitate any artist or song.",
-            f"The story is {kind}.", theme, f"Length: {_mm(secs)}.", "Mood: " + moods, hits,
-            "It plays under a narrator's voice: leave room for speech, no loud peaks anywhere else, and end on a finished last note, not cut off.") if x)
-        first = next((h for h, _q in moments if a <= h < b), None)
-        out.append({"a": a, "b": b, "secs": secs, "at": first, "moments": sorted(mine), "words": words})
+        m = mine[k]; secs = min(SONG_MOST_S, b - a + SPARE_S)
+        spans = [((max(x, a) - a) / (b - a), (min(y, b) - a) / (b - a), full) for x, y, _f, full, _s in paper["stretches"] if min(y, b) - max(x, a) > 3]
+        out.append({"a": a, "b": b, "secs": secs, "at": m["at"], "moments": [(m["at"], m["quiet"])], "spans": spans, "words": _words(paper, kind, k, len(mine), a, b, m, secs)})
     return out
 
 
@@ -158,7 +387,7 @@ def voiced(words):
     return len(real) >= VOICE_WORDS
 
 
-def listen(path, want_s, reader=None):
+def listen(path, want_s, reader=None, spans=()):
     """What is wrong with a piece ("" = nothing): too loud, a voice in it, or cut off. The ear is the free speech reader that hears every finished film (voiceheard); no model is paid."""
     from whatifs import voiceheard as VH
     x, sr = _load(path); dur = len(x) / sr if sr else 0.0; level = _rms(x); db = 20 * math.log10(level + 1e-9)
@@ -166,19 +395,22 @@ def listen(path, want_s, reader=None):
     if db < SILENT_DB: return "cut off: silent"
     if db > LOUD_DB or float(np.mean(np.abs(x) >= 0.999)) > CLIPPED: return "too loud"
     if _rms(x[-int(0.15 * sr):]) > END_SHARE * level: return "cut off: it stops at full level"
+    if len({f for *_x, f in spans}) > 1:      # the paper asked for changes: measured on the ordered stretches (laid on the piece's own length)
+        heard_db = [20 * math.log10(_rms(x[int(a * len(x)):int(b * len(x))]) + 1e-9) for a, b, _f in spans if int(b * len(x)) > int(a * len(x))]
+        if heard_db and max(heard_db) - min(heard_db) < FLAT_DB: return "flat: its loudness hardly moves"
     heard = reader(path) if reader else (None if FAKE or not VH.on() else VH._whisper_words(path))
     return "a voice in it" if voiced(heard) else ""
 
 
 # ------------------------------------------------------------------ cut so that the rise meets the moment
-def rise_s(x, sr, target, window=SHIFT_MOST_S, span=3.0):
-    """The second near `target` at which the music rises most (the loudness of the next 3 s over that of the last 3 s); no clear rise = `target`."""
-    hop = sr // 10; e = np.array([float(np.mean(np.square(x[i:i + hop], dtype=np.float64))) for i in range(0, len(x) - hop + 1, hop)]); k = int(span * 10)
-    total = np.concatenate([[0.0], np.cumsum(e)]); lo, hi = max(k, int((target - window) * 10)), min(len(e) - k, int((target + window) * 10))
-    if hi < lo: return target
-    t = np.arange(lo, hi + 1); gain = np.log((total[t + k] - total[t] + 1e-8) / (total[t] - total[t - k] + 1e-8))
-    best = int(t[np.lexsort((np.abs(t - target * 10), -np.round(gain, 3)))[0]])
-    return best / 10.0 if float(gain[best - lo]) > math.log(2.0) else target
+def rise_s(x, sr, target):
+    """The second of the piece's great moment, wherever the maker put it: the quiet before (2 s), then the loudest rise (the next 3 s); no clear rise = `target`."""
+    hop = sr // 10; e = np.array([float(np.mean(np.square(x[i:i + hop], dtype=np.float64))) for i in range(0, len(x) - hop + 1, hop)])
+    total = np.concatenate([[0.0], np.cumsum(e)]); t = np.arange(20, len(e) - 30 + 1)
+    if not len(t): return target
+    after = (total[t + 30] - total[t]) / 30; gain = np.log((after + 1e-8) / ((total[t] - total[t - 20]) / 20 + 1e-8)); score = gain + np.log((after + 1e-8) / (float(np.median(e)) + 1e-8))
+    k = int(np.lexsort((np.abs(t - target * 10), -np.round(score, 2)))[0])
+    return int(t[k]) / 10.0 if float(gain[k]) > math.log(2.0) else target
 
 
 def _cross(a, b, k):
@@ -194,7 +426,7 @@ def cut_to(x, sr, rise, target, n):
     k = int(JOIN_S * sr); shift = int(round((rise - target) * sr))
     if shift >= 0: y = x[shift:]
     else:
-        run = x[:max(int(4 * sr), int((rise - 2.0) * sr))]; head = run
+        run = x[:max(int(1.0 * sr), int((rise - 2.0) * sr))]; head = run      # never what comes after the rise
         while len(head) < k - shift: head = _cross(head, run, min(k, len(run) // 2))
         y = _cross(head[:k - shift], x, k)
     while len(y) < n and len(x): y = _cross(y, x[-min(len(x), n - len(y) + k):], min(k, len(y) // 2, len(x) // 2))
@@ -257,7 +489,7 @@ def _buy(p, k, order, wd, ref, reader):
         except SL.Declined as e:
             if SL.booked_inr() is None: kept["usd"] = round(kept["usd"] - one, 4)      # blocked requests are not billed (Google's page)
             ref = None; kept["faults"].append(f"declined: {scrub(e)[:80]}"); continue
-        fault = listen(path, want, reader)
+        fault = listen(path, want, reader, order.get("spans") or ())
         if not fault:
             with open(path, "rb") as f: sha = hashlib.sha256(f.read()).hexdigest()
             if _heard_before(sha, fid): fault = "heard before: it is another film's piece"
@@ -272,7 +504,7 @@ def ready(p, script, v, wd, reader=None):
     """Before the film's mix: its own music ordered (once), kept with the film and laid for the mix (LAID). The kept pieces, or None = the library as before. Never raises, never makes a film wait."""
     fid = str(p.get("id") or ""); LAID.pop(fid, None)
     try:
-        from whatifs import comicfilm as CF, score as SC, setfilm as SF
+        from whatifs import comicfilm as CF, score as SC, setfilm as SF, worse as WS
         total = float(v["seconds"]); kept = p.get("music")
         if kept is None:
             if not on(total) or not planned(total): return None
@@ -282,11 +514,11 @@ def ready(p, script, v, wd, reader=None):
         if not all(map(have, kept["pieces"])) and "music" in SF._rows(p): SF._back(p, wd, "music")
         if not all(map(have, kept["pieces"])): raise RuntimeError("a kept piece of its music is gone")
         if len(kept["pieces"]) < kept["n"]:
-            got = orders(script, v["clock"], total, kept["n"]); ref = None
+            got = orders(script, v["clock"], total, kept["n"], compose(p, script, v["clock"], total)); kept["n"] = len(got); ref = None
             for k in range(len(kept["pieces"]), kept["n"]):
                 if k and ref is None: ref = _reference(os.path.join(wd, kept["pieces"][0]["file"]), wd)
                 if not _buy(p, k, got[k], wd, ref, reader):
-                    kept["off"] = True; CF._keep(p)
+                    kept["off"] = True; WS.note(p, "library_music"); CF._keep(p)
                     log(f"comic film {fid}: its own music was not made ({(kept['faults'] or ['?'])[-1]}): the library serves as before", "WARN", fid); return None
                 SF._store(p, "music", wd, [x["file"] for x in kept["pieces"]]); CF._keep(p)
         LAID[fid] = lay([dict(x, path=os.path.join(wd, x["file"])) for x in kept["pieces"]], total, _rate())

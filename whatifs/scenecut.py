@@ -66,8 +66,6 @@ def room(now):
     try:
         from whatifs import comicfilm as CF
         if CF.week_most(now) >= S("COMIC_WEEK_THEN", int) > S("COMIC_WEEK_FIRST", int): return 1
-        from whatifs import governor as G, paintalive as PA      # a second Short only out of machine money the films still to come do not need
-        if PA.by_machine() and G.long_first() and PA.month_usd_left()[1] < G.long_kept(now) * (PA.FILM_USD + PA.SHORT_USD) + PA.SHORT_USD: return 1
         m = iso(now)[:7]
         if sum(1 for i in {str(r.get("id")) for r in ST.rows(KIND)} for x in _state(i)["made"] if not x.get("failed") and str(x.get("at") or "").startswith(m)) >= S("SCENE_SHORTS_MONTH", int): return 1
     except Exception as x: log(f"scene Shorts: the month could not be counted ({type(x).__name__}), one a film", "WARN"); return 1

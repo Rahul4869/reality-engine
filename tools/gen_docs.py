@@ -433,7 +433,9 @@ def drift():
 
 MONTH_OUT = os.path.join(ROOT, "docs", "MONTH_MONEY.md")
 
-MONTH_START_CELLS = {"COMIC_ON": "TRUE", "SCENE_ON": "TRUE", "STORY_3D_ON": "FALSE"}      # the cells of the Resume day, so the page tells the month that will really run
+MONTH_START_CELLS = {"COMIC_ON": "TRUE", "SCENE_ON": "TRUE", "STORY_3D_ON": "FALSE", "PAINT_SHEET_KIND": "pic_gpt_wide", "COMIC_FILM_MAX_INR": "1500", "MONTH_CAP_OVERRIDES": "2027-01=14750",
+                     "FREE_MOTION_PAID_ON": "TRUE", "FREE_MOTION_USD_MONTH": "30", "FREE_MOTION_LIMIT_USD": "42.5", "USD_INR": "118.9", "PICTURE_HALF_PRICE_ON": "FALSE",
+                     "BUDGET_ALL_IN_INR": "13500", "GITHUB_MONTH_MOST_INR": "250", "BUDGET_FLOOR_INR": "13250", "BUDGET_CEILING_INR": "13250"}      # January as the desk set it; full price: what half-price orders save is not counted      # the cells of the Resume day, so the page tells the month that will really run
 
 def render_month_money():
     """The January table (docs/MONTH_MONEY.md), made by whatifs/costguard.month_money_text from the shipped cells with the start day's laid over them, on the paper's day, whatever day it is made."""
@@ -445,9 +447,11 @@ def render_month_money():
             real = realprice.usual
             realprice.usual = lambda s, g: float(g or 0)
             CG._WSYS.clear()      # the law's text is kept by module and not by cell (29 Dec 2026, law 16's cell): the page is made with the paper's cells, never with an earlier caller's
+            import tempfile
+            kept = core._store; core._store = core.LocalStore(os.path.join(tempfile.mkdtemp(), "page.json")); core._store.ensure_tabs(); core._base["v"] = None      # the month's books are empty on its first day
             try:
                 return CG.month_money_text()
-            finally: realprice.usual = real; CG._WSYS.clear()
+            finally: realprice.usual = real; CG._WSYS.clear(); core._store = kept; core._base["v"] = None
         finally: core._settings_cache, core.settings = old, read14
 
 def main():

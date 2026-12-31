@@ -232,7 +232,7 @@ def limit(mk, ov):
     if mk in OVERRIDES: return most if ov is None else ov
     from whatifs import makeup as MU                    # P1 (D-P1): the limit yields to an override he tapped above it on the owed money card
     t = MU.tapped(mk); top = most if t is None else max(most, t)
-    if mk >= NAMED_FROM: top = min(top, max(most, named_most(mk)))
+    if mk >= NAMED_FROM: top = min(top, max(0, named_most(mk)))      # with a plan he buys, never past his whole (TOTAL), named or not
     return top if ov is None else ov if named else min(ov, top)
 
 

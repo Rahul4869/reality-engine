@@ -39,7 +39,7 @@ WAIT_S = 900                    # the longest a fal job is waited on (media.fal_
 TEXT_MOST, VOICE_TEXT_MOST = 900, 500
 PICTURE_TEXT_MOST = 2400         # Google's picture maker reads whole pages: a story's picture goes out with its light and its whole look (up to 1,480 letters; 24 Dec 2026). The other makers and the sample cards keep the 900
 WIDE_TEXT_MOST = 8000            # the wide kinds: a painted sheet's order has 3,200 to 4,500 letters and was refused at 2,400 on both roads (30 Dec 2026)
-SONG_TEXT_MOST = 3000            # a piece of music: its story in moods and seconds
+SONG_TEXT_MOST = 4000            # a piece of music: the composer's paper for its part, in plain musical words and seconds
 
 def text_most(kind): return SONG_TEXT_MOST if kind == "music_made" else VOICE_TEXT_MOST if KINDS[kind]["voice"] else WIDE_TEXT_MOST if kind.startswith(("pic_google_wide", "pic_gpt_wide")) else PICTURE_TEXT_MOST if kind.startswith("pic_google") or kind.endswith(("_wide_5s", "_tall_5s", "_8s")) else TEXT_MOST
 VOICE_CHARS = set("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 ._-")

@@ -528,7 +528,13 @@ def _out(fid):
     return (sum(OB._inr(r) for r in OB._open() if r.get("item") != OB.FILM and str(r.get("episode_id") or "").split("|")[0] == fid)
             + sum(OB._inr(r) for r in OB.open_pics() if str(r.get("episode_id") or "").split("|")[0] == fid))
 
-def _had(fid): return _spent(fid) + _out(fid)
+def _had(fid): return _spent(fid) + _out(fid) - _shared(fid)
+
+def _shared(fid):
+    """The paid machine booked on a film past its even share of the month's (paintalive.share_inr, kept on its paper): the shared purse's, not this film's stop's."""
+    share = next((d.get("machine_share_inr") for _r, d in papers() if str(d.get("id")) == str(fid)), None)
+    if share is None: return 0.0
+    return max(0.0, sum(float(r.get("inr") or 0) for r in store().rows("Cost_Log") if r.get("item") == "rented_machine" and r.get("basis") != "summary" and str(r.get("episode_id") or "").split("|")[0] == str(fid)) - float(share))
 
 def stop(p, after=""): return min(price_inr(p), S("COMIC_FILM_MAX_INR", float))
 
@@ -2817,7 +2823,7 @@ def make(p, wd, now, have=None):
         if (have.get("rec") or {}).get("stranger") != digest: have.pop("rec", None)      # stored once: the row's note says which bytes it holds
     if "rec" not in have or p.get("again"): SF._store(p, "rec", wd, ["comic.json", "script.json"], {"stranger": rec["stranger"]["digest"]} if isinstance(rec, dict) and rec.get("stranger") else None)      # small, and never cleared: paper_of
     _click_noted(p, rec, script, now)
-    SPL._row(REC, p["id"], now, json=SPL._js(dict(short_rec(p, rec, script), **({"drawer": rec["drawer"]} if rec.get("drawer") else {}))))      # JOB K30 D: the sending side reads here whether it is painted (_first_painted), also when the door answers in a later job
+    SPL._row(REC, p["id"], now, json=SPL._js(dict(short_rec(p, rec, script), **{k: rec[k] for k in ("drawer", "painted") if rec.get(k)})))      # JOB K30 D: the sending side reads here whether it is painted (_first_painted), also when the door answers in a later job
     row = next((r for r in store().rows("Specials") if str(r.get("id")) == p["id"]), None)
     if not row:
         from whatifs.org import learning as LRN

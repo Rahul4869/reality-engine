@@ -31,6 +31,8 @@ SAY = {
     "cheap_voice": "spoken by the cheaper voice",
     "other_voice": "another voice speaks in place of one the seller refused ({what})",
     "music": "{n} stretch{es} of music made by code, not a played piece",
+    "code_music": "its music was ordered by code, not from a composer's paper",
+    "library_music": "no music of its own was made: the library's pieces serve",
     "sound": "{n} sound{s} missing",
     "unwatched": "nobody of ours looked at the finished film",
     "cover": "the thumbnail is a still of the film with words, not a painted cover",

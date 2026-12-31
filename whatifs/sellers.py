@@ -142,12 +142,13 @@ def buy(kind, text, ep, path, start=None, refs=(), voice=None, seed=None, _half=
     ok, why = door(kind)
     if not ok: raise RuntimeError(why)
     from whatifs import governor as G, outbook as OB
-    heard = []
+    heard, tries = [], []
     def ask():
         heard[:] = [_Heard(OB.Numbered())]
         return SK.call(kind, text, http=heard[0], start=_pair(start) if start is not None else None, refs=[_pair(x) for x in refs], voice=voice, seed=_seed(seed))
     def again(r, price, basis):      # a try that may be billed is BOOKED before the next one is asked, and the money door is asked again before that one
-        _BOOKED.inr = cost(item(kind), k["provider"], units(kind), price, ep, model=r.get("model") or k["model"], basis=basis, cid=OB.mine())
+        c = OB.mine(); tries.append(1)      # an earlier try has its own number (<order>:1); the order's own number stays for its last one, so a job that dies in that one is booked (outbook.settle)
+        _BOOKED.inr = cost(item(kind), k["provider"], units(kind), price, ep, model=r.get("model") or k["model"], basis=basis, cid=f"{c}:{len(tries)}" if c else None)
         ok, why = door(kind)
         if not ok: raise RuntimeError(why)
         return ask()
@@ -668,7 +669,7 @@ def picture_later(kind, text, ep, path, name="", refs=(), slot="", pays=None, p=
     cid = _pic_cid(row)
     paid_image = any(r.get("cid") == cid for r in store().rows("Cost_Log"))
     if state == "none":
-        return path      # asked once, declined, nothing billed: not asked again
+        raise Declined(f"{label}: the maker declined these words before (nothing billed): they are not sent again")
     if state in ("done", "fulled") and not paid_image:
         return _lost("paid, but its file is gone")      # bought at full price once: no third buy
     # a batch-paid row is read again below: the seller keeps the answer and reading it is free
