@@ -4497,6 +4497,7 @@ def _film_due(now):
     if p: return "" if after and now < after else "film"
     if _owed(): return "film" if room(now) else ""
     if _budget_blocked(now): return ""
+    if S("PREFLIGHT_MAIL_DAY") == now.strftime("%Y-%m-%d"): return ""      # today's check before a film failed (_unsound): no machine is started for it again before tomorrow
     return "film" if (_again_due(now) or _ready() or _ordered() or ([x for x in ideas(now) if not x[1].get("laid")] and not _refused_row(now))) and room(now) else ""
 
 def _alive(r):
@@ -4554,10 +4555,26 @@ def _shut_card():
     if any(r.get("dedupe_key") == key for r in store().rows("Owner_Actions")) or not PA._closed(): return      # answered or not: said this month
     NT.send("slot_skipped", PA.shut_line((FM._rows() or [{}])[-1].get("why")), dedupe_key=key)
 
+def _unsound(now):
+    """Why no NEW film may be begun, else "" (JOB K59, order 1738): before the first rupee of it every key and sign-in it needs is there and answers, as on the older road. A no is told once a day and asked again
+    the next day (_film_due); a film already begun goes on."""
+    from whatifs import core as C, notify as NT, preflight as PRE
+    if C.FAKE or not S("PREFLIGHT_ON", bool): return ""
+    ok, why = PRE.check(need_voice=False)
+    if ok: return ""
+    day = now.strftime("%Y-%m-%d")
+    if S("PREFLIGHT_MAIL_DAY") != day:
+        C.set_setting("PREFLIGHT_MAIL_DAY", day)
+        NT.mail("pipeline_stop", "No new film was begun: a health check failed", dedupe_key="pipeline_stop|preflight|open", html=f"<p>Nothing was spent. A free check before the film found: {why}.</p><p>It is checked again once a day and the film is begun by itself once it "
+                "is green. If it says a key is missing, add it under Settings > Secrets and variables > Actions on GitHub.</p>")
+    return why
+
+
 def _film(now, private):
     from whatifs import governor as G, models as M, preflight as PRE
     full = not PRE.drive_room(now)
     if full and not current(): return {"ok": False, "skipped": "the Drive is full: no film is begun"}      # JOB K22: a film already begun is finished
+    if not current() and room(now) and (why := _unsound(now)): return {"ok": False, "skipped": f"a check before the film failed: {why}"}
     began = time.monotonic(); p = current() or (begin(now, private) if room(now) else None); private = private or any((p or {}).get(k) for k in ("private", "desk"))      # a paper of the desk goes up private, whichever job ends it: the desk makes it public
     if not p: return {"ok": False, "skipped": "no idea waits, or the week or the month began its films"}
     if private: p["private"] = True      # JOB K30 D: a film begun or gone on with by hand carries it; no later scheduled job sends it public
