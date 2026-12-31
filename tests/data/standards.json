@@ -149,6 +149,7 @@
   "BUDGET_SAFETY_MARGIN":["s22a585885b"],
   "BUILDS_MONTH_INR":["s9f9af02958"],
   "BUILDS_ON":["sfddf1df7c3"],
+  "BUILDUP_ON":["sfddf1df7c3"],
   "BUILD_CAPS":["s5de15fcbb7"],
   "BUILD_CAPS_ON":["sfddf1df7c3"],
   "BUILD_EST_USD":["saa8f289ebe"],
