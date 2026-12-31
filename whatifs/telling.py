@@ -160,13 +160,24 @@ def _cut(text, n):
 
 def short(title): return re.sub(r"^What If (?:You )?", "", " ".join(str(title or "").split()))
 
-def _before(ep):
+def _part1(fid, book, purse):
+    """The whole of part 1 for the one who tells Part 2 (1 Jan 2027), read once a paper and kept; "" = no Part 2, or it cannot be read now: the pitch holds its people and its end."""
+    if not fid: return ""
+    def find():
+        try:
+            from whatifs import longlearn
+            return _cut(longlearn.part1_told(fid), PART1_MOST)
+        except Exception as e: log(f"comic writing: part 1 could not be read ({scrub(e)[:80]}): its people and its end stand in the pitch", "WARN", getattr(purse, "ep", None)); return ""
+    text = book.get("part1", purse, find)
+    return f"PART 1 AS IT WAS TOLD. The new story is true to it and tells none of it again, but for the one sentence that says what happened before.\n{text}" if text else ""
+
+def _before(ep, but=""):
     """Our last films, the newest first: what the next story must be unlike; "" = none is on record."""
     try:
         from whatifs import comicfilm as CF, comicidea as CI
         papers = CF.papers(); began = {str(r.get("id")): d.get("opened") for r, d in papers}
         stock = [(r, d) for r, d in reversed(papers) if d.get("opened") and not str(r.get("short_id") or "").strip()]      # told and not yet filmed (COMIC_PAPERS_ON writes many ahead)
-        got = list({i: dict(d, id=i) for r, d in stock + CI.newest(CI.REC) if d.get("title") and (i := str(r.get("id"))) != str(ep)}.values())[:BEFORE_N]
+        got = list({i: dict(d, id=i) for r, d in stock + CI.newest(CI.REC) if d.get("title") and (i := str(r.get("id"))) not in (str(ep), but or str(ep))}.values())[:BEFORE_N]
     except Exception as e: log(f"comic writing: our last films could not be read ({scrub(e)[:80]})", "WARN", ep); return ""
     out = "OUR LAST FILMS, the newest first. Tell one unlike every one of them: another first sentence, place and greatest moment."
     for n, d in enumerate(got):
@@ -229,6 +240,7 @@ def ready(idea):
 def _hero(h): return f"{h.get('age')} {h.get('sex')}, {h.get('day')}, {h.get('home')}" if isinstance(h, dict) else str(h)
 
 DRIVES = {"grows": "something that keeps growing", "visitor": "a visitor", "practice": "what is learned by trying", "rule": "a rule that keeps biting", "hunt": "a hunt", "trade": "a bargain"}
+PART1_MOST = 12_000      # letters of part 1 the teller of Part 2 reads: a whole film
 STALE_FILMS, SAID_MOST = 3, 150      # a viewer's verdict is heard until so many films were made after it, in at most so many letters
 
 def _unlike(idea):
@@ -254,12 +266,12 @@ def first(idea, lost, purse, ask, book):
     if book.has("told_final"): return book.get("told_final", purse, str)      # the words the plot was read off: a later job takes them as they stand, whatever the idea's row or the purse says by then
     if given := ready(idea): book.get("telling", purse, lambda: given); return book.get("told_final", purse, lambda: given)      # it stands as it is: a good writer chose its first sentence and the owner saw it, so no other opening is asked
     if not CW.painted_told() or not book.get("told_first", purse, lambda: not (book.has("spine") or book.has("act1"))): return ""
-    heroes = CW._hero_history(getattr(purse, "ep", "")); pitch = " ".join(str(idea.get("pitch") or "").split()) if isinstance(idea.get("pitch"), str) else ""
-    more = "\n\n".join(x for x in ("WHAT IT IS ABOUT (its power, its catch and what is lost stay; all else is yours to make better)\n" + pitch if pitch else "",
+    on_ = str(idea.get("goes_on") or ""); heroes = [] if on_ else CW._hero_history(getattr(purse, "ep", "")); pitch = " ".join(str(idea.get("pitch") or "").split()) if isinstance(idea.get("pitch"), str) else ""
+    more = "\n\n".join(x for x in ("WHAT IT IS ABOUT (its power, its catch and what is lost stay; all else is yours to make better)\n" + pitch if pitch else "", _part1(on_, book, purse),
                                    f"What our last films lost, the newest first: {', '.join(lost)}. Never the kind of the first one." if lost else "",
                                    f"The heroes of our last films: {'; '.join(_hero(h) for h in heroes)}. Choose another kind." if heroes else "",
                                    CW._hit_teaches(idea) or "", CW.learned(idea.get("trial_lessons")) or "",
-                                   _viewer_said(), _before(getattr(purse, "ep", "")), _unlike(idea)) if x)
+                                   _viewer_said(), _before(getattr(purse, "ep", ""), on_), _unlike(idea)) if x)
     text = tell(idea, {}, purse, ask, book, more)
     return book.get("told_final", purse, lambda: text) if text else ""
 

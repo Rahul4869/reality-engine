@@ -235,11 +235,11 @@ def long_list(now=None):
 NEXT_PREFIX = "The next film:"              # 27 Dec 2026: the marked first link line of a description: code finds it by this prefix and replaces it, never a second one
 NEXT_KEEP = 20                              # films whose last link-line change the state cell keeps (its old text with it)
 
-def next_line(vid): return f"{NEXT_PREFIX} https://www.youtube.com/watch?v={vid}"
+def next_line(vid, part2=False): return f"{NEXT_PREFIX}{' Part 2 of this story,' if part2 else ''} https://www.youtube.com/watch?v={vid}"
 
-def with_next_line(desc, vid):
+def with_next_line(desc, vid, part2=False):
     """`desc` with its next-film line set to `vid`: the marked line replaced where it stands, else put after the first sentences (cell DESC_STORY_FIRST_ON FALSE: put first). The rest of the text is untouched."""
-    line = next_line(vid); text = str(desc or "")
+    line = next_line(vid, part2); text = str(desc or "")
     if not text.strip(): return line
     ls = text.split("\n")
     for i, l in enumerate(ls):
@@ -308,19 +308,23 @@ def link_next(now=None):
     targets = [f for f in films if hit and f["id"] == hit] + [f for f in targets if not hit or f["id"] != hit]
     from whatifs import publish as PUB, drift as DR
     st, n = _next_state(), 0
+    by = {f["id"]: f for f in films}; part2 = {a: by[b] for a, b in LL.second_parts().items() if a in by and b in by and by[b]["when"] > by[a]["when"]}      # 1 Jan 2027: part 1 leads to its Part 2 for good: one change, and no later film takes the line
+    targets = [by[a] for a, b in part2.items() if (st.get(by[a]["yt"]) or {}).get("to") != b["yt"] or not (st.get(by[a]["yt"]) or {}).get("ok", True)] + [f for f in targets if f["id"] not in part2]
     for t in targets:
-        best = sib if hit and t["id"] == hit else best_next(t, [f for f in films if f["when"] > t["when"]])
+        best = part2.get(t["id"]) or (sib if hit and t["id"] == hit else best_next(t, [f for f in films if f["when"] > t["when"]]))
         if not best: continue
         got = PUB.yt_read(t["yt"])
         if not got: continue
-        desc = str(got.get("description") or ""); want = with_next_line(desc, best["yt"])
-        if want == desc: continue
+        desc = str(got.get("description") or ""); want = with_next_line(desc, best["yt"], t["id"] in part2)
+        if want == desc:
+            if t["id"] in part2: st[t["yt"]] = {**(st.get(t["yt"]) or {}), "at": iso(now), "to": best["yt"], "ok": True}; _keep_next_state(st)      # it stands: not read again
+            continue
         at = parse_iso((st.get(t["yt"]) or {}).get("at"))
         if at and (now - at).total_seconds() < 86400: continue                           # one change a film in 24 hours
         if not DR.yt_allowed("update", now): log("seo: YouTube's day is spent for the main bucket: the next-film lines wait", "WARN"); break
         DR.yt_spend("main", None, "update", now)                                         # counted before the request, as yt_finish counts its update
         ok = PUB.yt_set_description(t["yt"], want)
-        st[t["yt"]] = {"at": iso(now), "to": best["yt"], "was": desc}; _keep_next_state(st)
+        st[t["yt"]] = {"at": iso(now), "to": best["yt"], "was": desc, **({"ok": bool(ok)} if t["id"] in part2 else {})}; _keep_next_state(st)
         if ok: n += 1
         else: log(f"seo: the next-film line of {t['id']} was not taken: tried again after a day", "WARN", t["id"])
     return n
