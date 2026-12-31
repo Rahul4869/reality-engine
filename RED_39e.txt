@@ -7,6 +7,11 @@ RULINGS (the desk, 31 Dec 09:50 UTC), so that nothing waits for a question:
  F. The list of decisions may hold 40. The card may be 640 letters. The size of the director's order: K42c's own limit is the only one (4,900); the older limits of K42, K43 and K49 go.
 
 RED ON K39e (86e135c4), run 52933894917, first four parts of twelve, read 09:46 UTC. Mend each in K39f; the cause, not the test, unless a ruling of today changed what is right.
+ G. THE OTHER FIVE PARTS (below). Money tests that want 9 films (k23_second_pass, k38_month 0/34/60): 8, by K38e. Tests that pin "PAINTED_ON is FALSE by default" (paintcut, paintbuy, paintplan): TRUE now. Tests of the old stage road (stagemends m1, job90 a and g, stagewrite c, watch_25dec "flat stage", rupee_rate): each sets PAINTED_ON FALSE itself; the road stays tested. k30_public "after a hand film gave way": same cause as A.
+ H. stage.yml: the three jobs cloud, draw, done get WI_CRASH_FILE: last_error.txt in their env. A real gap: mend the workflow.
+ I. test_k20_second: A REAL FAULT for the viewer: a scene that borrows its neighbour's painting is shown exactly like it (difference 0): the same picture twice in a row. Mend the code: closer in, on the face, as it was.
+ J. test_onevisit: the card must still name the end screen as a step of its own and the A/B test as another; mend whichever of card and test is wrong.
+
 
 == guard_and_rehearsal (1)
 ____________________ test_cells_default_off_and_sheets_max _____________________
@@ -64,3 +69,102 @@ E       assert (8 >= 9)
 _______________ test_a_film_a_scheduled_job_begins_is_not_marked _______________
 >       assert CF.begin(NOW)["id"] == "SC2" and not _private_of("SC2")
 E       TypeError: 'NoneType' object is not subscriptable
+
+THE OTHER PARTS, read 10:02 UTC (part 11 still runs)
+
+== guard_and_rehearsal (2)
+>       assert "reshoot" in w.steps()
+E       AssertionError: assert 'reshoot' in []
+E        +  where [] = steps()
+E        +    where steps = <tests.test_stagewrite.Planted object at 0x7f52af5de250>.steps
+[WARN] job S1: comic writing: the places were not named (money: Rs 90 spent + Rs 23 at most for rooms + Rs 342 kept is over Rs 450): code names them
+
+== guard_and_rehearsal (5)
+>       assert all(f"{n}: {t}" in CW._system(CW.SPINE) for n, t in SR.CAST_TEXT.items())
+E       assert False
+E        +  where False = all(<generator object test_g_the_cast_is_the_people_the_stage_draws_and_only_they_have_a_voice.<locals>.<genexpr> at 0x7fe489820220>)
+_____ test_the_directors_order_carries_the_crafts_once_and_has_not_swollen _____
+>       said = FP.asked(); assert said.isascii() and len(said) <= 4270 * 1.12
+E       assert (True and 4994 <= (4270 * 1.12))
+E        +  where True = <built-in method isascii of str object at 0x564e0327d7e0>()
+E        +    where <built-in method isascii of str object at 0x564e0327d7e0> = 'THE SCENES OF A FLOWING FILM. A narrator tells the story; the voice is recorded. Each scene below is ONE painting wit...: [{"on": "", "does": "..."}], "close": false, "hits": [{"on": "...", "what": "..."}]}]}, every scene below, in order.'.isascii
+E        +  and   4994 = len('THE SCENES OF A FLOWING FILM. A narrator tells the story; the voice is recorded. Each scene below is ONE painting wit...: [{"on": "", "does": "..."}], "close": false, "hits": [{"on": "...", "what": "..."}]}]}, every scene below, in order.')
+_________________ test_a_month_through_the_real_doors[2-28-9] __________________
+>       assert made >= films and not lost and not wasted and left >= 0 and FM.used_usd() <= 42.5
+E       assert (8 >= 9)
+_____________ test_painted_cell_default_off_and_no_road_while_off ______________
+>       assert core.DEFAULTS["PAINTED_ON"][0] == "FALSE" and PC.on() is False
+E       AssertionError: assert ('TRUE' == 'FALSE'
+E         - FALSE
+E         + TRUE)
+
+== guard_and_rehearsal (9)
+>       assert STY.on() and F.short_shares() == {"D": 100} and core.channel_name() == core.DEFAULTS["CHANNEL_NAME"][0] and "flat stage" in core.channel_is()
+E       AssertionError: assert (True and {'D': 100} == {'D': 100}
+E        +  where True = <function on at 0x7fc2db937c40>()
+E        +    where <function on at 0x7fc2db937c40> = <module 'whatifs.storyshort' from '/home/runner/work/reality-engine/reality-engine/whatifs/storyshort.py'>.on
+E         Omitting 1 identical items, use -vv to show
+E         Full diff: (-: missing in left side, +: extra in left side)
+E           {
+E               'D': 100,
+E           } and 'What If One Day' == 'What If One Day')
+E           What If One Day and 'flat stage' in 'a YouTube channel of long drawn what-if stories painted in flat 2D pictures, in which you meet one impossible thing whose one rule and its catch are told early'
+E        +  and   'a YouTube channel of long drawn what-if stories painted in flat 2D pictures, in which you meet one impossible thing whose one rule and its catch are told early' = <function channel_is at 0x7fc2f817b600>()
+E        +    where <function channel_is at 0x7fc2f817b600> = core.channel_is
+[WARN] setup : T24a: the heygen/heygen-video/image-to-video row of CLIP_MODELS holds other figures than the old ones ({"480p": 0.02, "768p": 0.035, "1080p": 0.075, "2k": 0.075}): left as it is - read its page
+[WARN] setup : form D: the figure's sheet is not filed yet - no sample run's record holds the sheet
+>       assert PB.on() is False and core.DEFAULTS["PAINTED_ON"][0] == "FALSE"
+E       AssertionError: assert (False is False and 'TRUE' == 'FALSE'
+E        +  where False = <function on at 0x7fc2bec3ac00>()
+E        +    where <function on at 0x7fc2bec3ac00> = PB.on
+E         - FALSE
+E         + TRUE)
+_________ test_the_film_begun_after_a_hand_film_gave_way_stays_private _________
+>       assert CF._film(NOW, True)["gave_way"] and CF.current()["id"] == "SC2"      # by hand, COMIC_ON FALSE: the next one is begun at once
+E       TypeError: 'NoneType' object is not subscriptable
+[WARN] job SC1: comic film SC1: it gives way: its pictures could not be finished
+[WARN] job : comic films: no new film is begun: PAINTED_ON is TRUE and TELLING_ON is FALSE: a painted film is written only from a story told by the present law
+
+== guard_and_rehearsal (10)
+>       w = Both(); got = CW.run(T.IDEA, "K1", ask=w, work=str(tmp_path), **QUIET)
+>           raise NotTold("telling: the reply could not be read twice (no story was told): while films are painted no paper is written line by line")
+E           whatifs.comicwrite.NotTold: telling: the reply could not be read twice (no story was told): while films are painted no paper is written line by line
+[WARN] job K1: comic writing: telling held after one more try: 'telling'
+[WARN] job K1: comic writing: telling could not be read: the film goes on without it (telling: the reply could not be read twice ('telling'))
+[WARN] job K1: comic writing: guess held after one more try: guess is empty
+[WARN] job K1: comic writing: ending guess skipped, nobody guessed (guess: the reply could not be read twice (guess is empty))
+[WARN] job K1: comic writing: telling held after one more try: 'telling'
+[WARN] job K1: comic writing: telling could not be read: the film goes on without it (telling: the reply could not be read twice ('telling'))
+_______ test_a_little_dearer_film_takes_no_two_films_from_january[34.0] ________
+>       assert made >= 9 and not lost and left >= 0
+E       assert (8 >= 9)
+
+== guard_and_rehearsal (7)
+________ test_every_job_that_uploads_the_crash_record_names_where_it_is ________
+>       assert not bad, f"these jobs upload last_error.txt but do not set WI_CRASH_FILE: last_error.txt in their env: {bad}"
+E       AssertionError: these jobs upload last_error.txt but do not set WI_CRASH_FILE: last_error.txt in their env: ['stage.yml job cloud', 'stage.yml job draw', 'stage.yml job done']
+E       assert not ['stage.yml job cloud', 'stage.yml job draw', 'stage.yml job done']
+_______ test_a_little_dearer_film_takes_no_two_films_from_january[60.0] ________
+>       assert made >= 9 and not lost and left >= 0
+E       assert (8 >= 9)
+________ test_a_a_stage_film_is_told_it_is_jointed_people_who_do_things ________
+>       assert "jointed people who DO things" in s and "camera stands still" in s and "drawn comic:" not in s
+E       AssertionError: assert ('jointed people who DO things' in 'You write the words of a story film of 8 to 11 minutes, painted: every picture is painted for this film and shows the... whose drawings come true; he draws a boat, it floats.\n\nAnswer ONLY with the JSON asked, nothing before or after it.')
+_____ test_a_borrowed_painting_is_never_shown_twice_in_a_row_the_same_way ______
+>       for k in lent: assert np.abs(first(plans[k]) - first(plans[k - 1])).mean() > 8 and plans[k]["cam"]["at"] == [.5, .4]      # closer in, on the face the look found
+E       AssertionError: assert (np.float64(0.0) > 8)
+E        +  where np.float64(0.0) = <built-in method mean of numpy.ndarray object at 0x7f35094d83f0>()
+E        +    where <built-in method mean of numpy.ndarray object at 0x7f35094d83f0> = array([[[0., 0., 0.],\n        [0., 0., 0.],\n        [0., 0., 0.],\n        ...,\n        [0., 0., 0.],\n        [0., 0., ...   [0., 0., 0.],\n        [0., 0., 0.],\n        ...,\n        [0., 0., 0.],\n        [0., 0., 0.],\n        [0., 0., 0.]]]).mean
+E        +      where array([[[0., 0., 0.],\n        [0., 0., 0.],\n        [0., 0., 0.],\n        ...,\n        [0., 0., 0.],\n        [0., 0., ...   [0., 0., 0.],\n        [0., 0., 0.],\n        ...,\n        [0., 0., 0.],\n        [0., 0., 0.],\n        [0., 0., 0.]]]) = <ufunc 'absolute'>((array([[[223.,  49.,  71.],\n        [224.,  52.,  74.],\n        [221.,  54.,  75.],\n        ...,\n        [203., 104., ... [154., 10
+E        +        where <ufunc 'absolute'> = np.abs
+E        +        and   array([[[223.,  49.,  71.],\n        [224.,  52.,  74.],\n        [221.,  54.,  75.],\n        ...,\n        [203., 104., ... [154., 101., 133.],\n        ...,\n        [138., 142., 190.],\n        [136., 146., 190.],\n        [136., 151., 194.]]]) = <function test_a_borrowed_painting_is_never_shown_twice_in_a_row_the_same_way.<locals>.first at 0x7f3509461800>({'w': 1920, 'h': 1080, 'fps': 30, 'secs': 3
+E        +        and   array([[[223.,  49.,  71.],\n        [224.,  52.,  74.],\n        [221.,  54.,  75.],\n        ...,\n        [203., 104., ... [154., 101., 133.],\n        ...,\n        [138., 142., 190.],\n        [136., 146., 190.],\n        [136., 151., 194.]]]) = <function test_a_borrowed_painting_is_never_shown_twice_in_a_row_the_same_way.<locals>.first at 0x7f3509461800>({'w': 1920, 'h': 1080, 'fps': 30, 'secs': 4
+[WARN] job FLOWFILM: comic film FLOWFILM: 5 painter sheets at most: 3 of its 14 scenes begin from the painting of a neighbour
+______ test_a_public_film_with_both_covers_gets_one_optional_studio_card _______
+>       assert "1. Add an end screen with the next film." in t
+E       assert '1. Add an end screen with the next film.' in "'What If You Could Stop The Kettle' is public. Optional, about two minutes in YouTube Studio: https://studio.youtube....done and the pipeline leaves the A/B test alone, or Only the end screen if you did only step 1. Doing nothing is fine."
+>           assert CW.more_inr(CW.OWN_TRIES) == pytest.approx(40.0)
+E           assert 0.0 == 40.0 ± 4.0e-05
+E             comparison failed
+E             Obtained: 0.0
+E             Expected: 40.0 ± 4.0e-05

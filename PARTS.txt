@@ -61,3 +61,5 @@ STATE 09:48 UTC, THE LAST TWO:
  Nothing more comes into THIS join. Close it now: K39f, with its list of what is red.
 
 RED_39e.txt beside this file: what the full online run of your K39e found so far, with a ruling for each. Mend them inside K39f. Point A: its cause is found and written there: only the test cells, the real road is open.
+
+STATE 10:06 UTC: RED_39e.txt now holds all parts of the run but one, each with a ruling (A to J). Nothing new comes into this join any more. Order of your last steps: K38e in, the reds A to J, then plan_guard, rehearsal, five walks, HAND OVER K39f (patch against 86e135c4, sha256). Do not wait for long local tests: GitHub runs all of them in 75 minutes and I send you what is red. K39f is needed by 10:30 UTC.
