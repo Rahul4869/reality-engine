@@ -1,0 +1,37 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        cmd:
+          - "bash -c 'mkdir -p out; pip install -q pytest-xdist; python tools/plan_guard.py > out/guard.txt 2>&1; echo guard $? >> out/sum.txt; WI_FAKE=1 WI_SMALL=1 python -m whatifs.cli rehearsal > out/reh.txt 2>&1; echo rehearsal $? >> out/sum.txt; git checkout -q -- . ; WI_FAKE=1 python -m pytest tests/test_ahead_1jan.py tests/test_ahead_60days_1jan.py tests/test_docs_current.py tests/test_standards_29dec.py tests/test_decided_28dec.py tests/test_quiet*.py tests/test_setjoin_25dec.py tests/test_stagejob.py tests/test_paintedcover_27dec.py tests/test_paused_learn_22dec.py tests/test_steady_24dec.py -q --tb=short -n 4 > out/t.txt 2>&1; tail -30 out/t.txt; tail -5 out/reh.txt; cat out/sum.txt'"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/ffmpeg
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"
+      - env:
+          CMD: ${{ matrix.cmd }}
+          LIVESIM_SHORT: "1"
+          FILMSIZE: "1"
+        run: |
+          rm .github/workflows/try.yml; mkdir -p out
+          bash -c "$CMD" 2>&1 | tee out/log.txt; exit ${PIPESTATUS[0]}
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: part-${{ strategy.job-index }}
+          path: out
+          retention-days: 2
