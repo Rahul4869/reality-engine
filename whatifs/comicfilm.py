@@ -1984,6 +1984,12 @@ def covers(p, script, wd):
     return out
 
 
+def _third(wd):
+    """A third cover that passed and fell out is kept beside the two (1 Jan 2027: loudcover.pick; day two may show it)."""
+    from whatifs import loudcover as LC3
+    return LC3.third(wd)
+
+
 def _cover_said(p, script, wd):
     """Every word that stands on the film's covers, as one text: what the chosen loud pictures were ordered with; where fewer than COVERS of them are the covers, also what code letters on a still or a drawn cover."""
     from whatifs import clickrules as CK
@@ -3051,7 +3057,7 @@ def make(p, wd, now, have=None):
         try: SF._store(p, "rec", wd, ["comic.json", "script.json"])
         except Exception: pass
     if "covers" in have: cv = [at(f"cover{k + 1}.jpg") for k in range(COVERS)]
-    else: SF._clock(MINUTES["cover"]); cv = covers(p, script, wd); SF._store(p, "covers", wd, [os.path.basename(c) for c in cv])
+    else: SF._clock(MINUTES["cover"]); cv = covers(p, script, wd); SF._store(p, "covers", wd, [os.path.basename(c) for c in cv + _third(wd)])
     p["covers_done"] = True; _keep(p)      # no thumbnail is ordered after this: nothing is held for one any more
     titles = _more_titles(p, script, wd)      # K40: two more, for YouTube's own test, told the words the covers carry
     try: _note_click_s(p, script, wd)

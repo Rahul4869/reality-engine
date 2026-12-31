@@ -109,6 +109,7 @@ def test_neither_tapped_is_one_new_try_told_why_and_it_goes_up_when_it_does_bett
     assert len(bought) == 1 and "one person calm and one person shocked" in bought[0] and "BEFORE it is decided" in bought[0]
     assert seen == ["red", "blue", "green"] and _colour(cv[0]) == "green" and _colour(cv[1]) == "red"
     assert p["loud_paid"][-1] == "loudcover1b" and CK.row(p["id"])["shelf"]["new"] is True and CK.row(p["id"])["loud_chosen"] == [1, 1]
+    assert _colour(LC.third(str(tmp_path))[0]) == "blue" and CK.row(p["id"])["cover3"]["moment"] == "two"      # the one that gave way is kept for day two
 
 
 def test_the_new_try_is_looked_at_with_the_films_own_hero_and_another_face_does_not_go_up(rig, board, tmp_path, monkeypatch):
