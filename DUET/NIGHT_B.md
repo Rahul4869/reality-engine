@@ -3,3 +3,4 @@
 DUET/JOB_89.md
 DUET/JOB_91.md
 DUET/JOB_92.md
+DUET/JOB_95.md
