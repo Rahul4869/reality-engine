@@ -315,7 +315,7 @@ def test_c_a_count_a_little_off_holds_no_film_at_the_door(clips, tmp_path, monke
     assert s == "pass" and ev["faults"] == [], ev
     mine = rec(id="SC9005", drawer="painted"); s, ev = CC.verdict(mine, str(clips["clean"]), see=r.see, watch=r.watch)
     assert s == "pass" and ev["faults"] == [] and ev["mend"] == [], "1 Jan 2027: a painted film's scenes run about 4.7 s on purpose: no scene is painted anew for the count"
-    assert CC.only_advice(ev["faults"]) and not CC.only_advice(ev["faults"] + ["at 3 s: line 2 is not heard"]) and not CC.only_advice([])
+    count = ["at 0 s: 14 picture changes in the minute from here, under 17"]; assert CC.only_advice(count) and not CC.only_advice(count + ["at 3 s: line 2 is not heard"]) and not CC.only_advice([])
 
 
 def checked(tmp_path, monkeypatch, setting, verdicts, rounds=9):
