@@ -1,4 +1,7 @@
 RULES FOR EVERY DUET QUEUE JOB (20 Dec 2026, owner desk). Each job file says: its MODEL, its STOP (USD, by the task's own counter),
+
+**1 JANUARY 2027, IN FORCE UNTIL THIS LINE IS GONE: EVERY PUSH TO A BRANCH WITH AN OPEN PULL REQUEST TAKES 18 MACHINES FOR AN HOUR FROM THE MAIN UPDATE. Commit locally as often as you like, test on your own machine, and push ONCE, when the whole job is finished. Open the pull request with that push, not before. A check run of yours that is stopped is no fault of yours and is started again by the desk; do not push again because of it.**
+
 its START CONDITION, its BRANCH and its FILES. If the start condition is not met, stop at once and say so (cost ~0).
 - Repo github.com/Rahul4869/reality-engine is PUBLIC: no key, password, personal detail, e-mail or Google Sheet id in any commit,
   log, test or report.
