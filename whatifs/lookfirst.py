@@ -222,7 +222,7 @@ def judged(p, rows, seen, old=()):
     if len(new) >= DOUBT_LEAST and len(new & set(bad)) > DOUBT * len(new):
         log(f"{len(bad)} of {len(seen)} paintings of {p['id']} were called wrong: so many are not believed, each is moved by what is seen in it", "WARN", p["id"]); return {}
     for r in rows:
-        if r["key"] in bad: log(f"the painting of scene {r['shot'].get('n')} of {p['id']} is wrong and is not moved: {scrub(bad[r['key']])[:140]}", "WARN", p["id"], public=f"the painting of scene {r['shot'].get('n')} of {p['id']} is not its scene's and is not moved")
+        if r["key"] in bad: log(f"the painting of scene {r['shot'].get('n')} of {p['id']} is wrong and is not moved: {scrub(bad[r['key']])[:140]}", "WARN", p["id"], public=f"the painting of scene {r['shot'].get('n')} of {p['id']} is wrong and is not moved")
     return bad
 
 
