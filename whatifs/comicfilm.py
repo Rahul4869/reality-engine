@@ -1757,7 +1757,7 @@ def sound(p, script, v, wd, under=0.0, reader=None):
         if before:      # the mix made again for a soft blow alone: the better of the two stays, and no word is lost for it
             if (chk and chk["fail"]) or sum(soft.values()) >= sum(before[2].values()): os.replace(before[0], out); chk, soft = before[1:]
             else: os.remove(before[0])
-        if not (chk and chk["fail"]) and soft and _try == 0:
+        if not (chk and chk["fail"]) and soft and _try == 0 and any(not b.get("at_most") for b in SO.LAST.get("blows") or () if b["t"] in soft):
             more = soft; before = (out + ".first.mp4", chk, soft); os.replace(out, before[0]); log(f"comic film {p['id']}: {len(soft)} great blow(s) too soft for a phone: its sound is mixed once more", "WARN", p["id"]); continue
         if soft: log(f"comic film {p['id']}: on a phone {len(soft)} great blow(s) stay under the narrator (at most {max(soft.values()):g} dB lacking); the film goes on", "WARN", p["id"])
         p.pop("blows_soft", None); p.update({"blows_soft": soft} if soft else {})
