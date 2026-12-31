@@ -1852,8 +1852,9 @@ def spine_step(idea, purse, ask, book, lost=(), k=1, others=()):
         from whatifs import worlds as _W
         if _W.on(): card = _W.card_text_of(idea)
     except Exception: card = ""
-    heroes = [] if given else _hero_history(getattr(purse, "ep", ""))
-    hero_prompt = HERO_SHAPE if given else _hero_ask(heroes)      # a told story's hero is written down too: the next films must differ from him
+    same = bool(given or idea.get("goes_on"))      # a Part 2 keeps its hero: he is written down, no other one is asked for
+    heroes = [] if same else _hero_history(getattr(purse, "ep", ""))
+    hero_prompt = HERO_SHAPE if same else _hero_ask(heroes)      # a told story's hero is written down too: the next films must differ from him
     base_prompt = _prompt(f"THE IDEA\ntitle: {idea['title']}\nwish: {idea['wish']}{more}", promised, learned(idea.get("trial_lessons")), desc_ask(film) if painted_told() else DESC_ASK, SUB_ASK, hero_prompt)
     system = _plot_system(step, power=said, card=card, film=film)
     def read(d):

@@ -61,7 +61,7 @@ def ideas(now=None):
     """[(row, its json)] of the ideas that wait, the oldest first; one that a paper names already is taken. One whose film gave way today waits for tomorrow."""
     named = {d.get("idea") for r, d in papers() if not str(r.get("short_id") or "").startswith(("broken", "gaveway", "anew"))}      # anew = a paper of the old method gave its idea back (K37)
     out = [(r, _js(r)) for r in ST.rows(IDEA)]; today = iso(now or now_utc())[:10]
-    return sorted([(r, d) for r, d in out if d.get("state") == "waiting" and r.get("id") not in named and str(d.get("title") or "").strip() and d.get("gave_way") != today and (not d.get("laid") or _its_turn_again(d, now or now_utc()))],
+    return sorted([(r, d) for r, d in out if d.get("state") == "waiting" and r.get("id") not in named and str(d.get("title") or "").strip() and d.get("gave_way") != today and not (str(d.get("not_before") or "") > iso(now or now_utc())) and (not d.get("laid") or _its_turn_again(d, now or now_utc()))],
                   key=lambda x: (0 if x[1].get("first") else 1, str(x[0].get("ts") or "")))
 
 def _unwritten(now=None):
@@ -262,7 +262,7 @@ def _paper(w, now, ahead=False):
          **({"power_film": d["power"]} if "power" in d else {}),      # T1: what the idea step said, for the narrator's mark (breath.nature)
          **({"trial_lessons": trials} if trials else {}),
          **({"standin": ["idea"]} if d.get("standin") else {}),
-          "plan": {k: d.get(k) for k in ("title", "wish", "engine", "palette", "opening", "ending") + (("pitch",) if d.get("pitch") else ()) + (("promise",) if d.get("promise") else ()) + (("hit",) if d.get("hit") else ()) + tuple(k for k in ("own", "tell_kind", "deepen") if d.get(k)) + (("world", "form", "new_world") if d.get("world") else ()) + (("form",) if d.get("form") and not d.get("world") else ())}}
+          "plan": {k: d.get(k) for k in ("title", "wish", "engine", "palette", "opening", "ending") + (("pitch",) if d.get("pitch") else ()) + (("promise",) if d.get("promise") else ()) + (("hit",) if d.get("hit") else ()) + tuple(k for k in ("goes_on", "sister") if d.get(k)) + tuple(k for k in ("own", "tell_kind", "deepen") if d.get(k)) + (("world", "form", "new_world") if d.get("world") else ()) + (("form",) if d.get("form") and not d.get("world") else ())}}
 
 
 def _revive(w, now):
@@ -1988,6 +1988,9 @@ def _more_titles(p, script, wd):
         paper = script.get("paper") or {}; told = paper.get("telling") or " ".join(str(l.get("say") or "") for l in script.get("lines") or [])
         got = CI.more_titles(p["title"], told, _cover_said(p, script, wd), CW._door, bill=paper.get("bill") or (paper.get("gives_up") or {}).get("what") or "",
                              taken=[r.get("title") for r in store().rows("Specials")], episode=p["id"])
+        if (p.get("plan") or {}).get("goes_on"):
+            from whatifs import longlearn as LL
+            got = [LL._part2_title(t) for t in got]      # every title of a Part 2 says so
         p["more_titles"] = got; _keep(p)
         if got: CK.note(p["id"], more_titles=got); DEC.mark("MORE_TITLES_ON", p["id"])
         return got
@@ -1995,7 +1998,8 @@ def _more_titles(p, script, wd):
 
 def _title_words(title, num=None):
     """A cover's words when the story gives none: the title's number, else two or three whole words of it, never its "What if you" alone."""
-    from whatifs import scenecut as SC
+    from whatifs import clickrules as CK, scenecut as SC
+    title = CK.no_part(title); num = num and re.search(r"\d[\d,]*", title)      # the 2 of "Part 2" is no number of the story
     return num.group(0) if num else SC.cover_words(title)
 
 def _cover_words(p, script, wd):
@@ -2069,6 +2073,10 @@ def _hook_lines(rec):
     if got: return got
     return []      # no standard sentence stands under our films (the same words under every one look mass-made): the old opening stands
 
+def _films_yt():
+    from whatifs import longlearn as LL
+    return {k: r.get("yt_id") for k, r in LL.films().items()}
+
 def describe(rec, nxt="", words=None):
     """The words under the film: its story in plain words first; then the next film, when there is one, and the best answer line when one waits; its chapters; the search words. Cell DESC_STORY_FIRST_ON FALSE = the link and the line first."""
     from whatifs import names as NM
@@ -2076,6 +2084,7 @@ def describe(rec, nxt="", words=None):
     head, _, tail = (words or under_words(rec))["description"].partition("\n\n")
     hook = _hook_lines(rec); named = NM.name_line(NM.for_film(rec.get("id"), rec)); lead = [named, ""] if named else []
     link = [f"The next film: https://www.youtube.com/watch?v={nxt}", ""] if nxt else []; story = (hook or [head]) + [""]
+    if part1 := str((_films_yt().get(str(rec.get("goes_on"))) if rec.get("goes_on") else "") or ""): link = [f"Part 1, where this story began: https://www.youtube.com/watch?v={part1}", ""] + link
     top = story + link + lead if S("DESC_STORY_FIRST_ON", bool) else lead + link + story      # what is seen above "more" is the story
     return "\n".join(top + [f"{int(t // 60)}:{int(t % 60):02d} {n}" for t, n in rec["chapters"]] + (["", tail] if tail else []))
 
@@ -2105,6 +2114,11 @@ def told_of(p):
     row = next((r for r in ST.rows(IDEA) if p.get("idea") and r.get("id") == p.get("idea")), {}); d = _js(row); text = str(d.get("told") or "").strip()
     kind = row_kind(row, d)
     return {"told": text, **({"tell_kind": kind} if kind else {"kind_asked": True} if "asked_kind" in d else {})} if text else {}
+
+def _no_part(p):
+    """The writer of a Part 2 reads its title without the part: what it is stands in its pitch, and the 2 is no number of the story."""
+    from whatifs import clickrules as CK
+    return {"title": CK.no_part(p["plan"].get("title"))} if p["plan"].get("goes_on") else {}
 
 def _keep_kind(p, answer):
     """K30 K: the kind asked for a story told before its film is kept in the idea's own row (field "asked_kind", "" = none could be named), so it is asked once; what the row names itself is never touched."""
@@ -2149,7 +2163,7 @@ def _write(p, wd, have, ep=None, ask=None, points=(), now=None, how=None, closed
     was_stands = CW.STANDS; CW.STANDS = not points      # JOB K17 C: a film's paper is not thrown away for opinion or form (a mend by new points that does not hold keeps the old paper, as before)
     try:
         from whatifs import firsttry as FT
-        with FT.of_film(p["id"]), _no8((p.get("flags") or {}).get("no8")), CW.half_price(p["id"] + ("|retold" if p.get("retold") else ""), **(how or {"urgent": not (p.get("half_only") and p["ahead"])})): w = CW.finish(closed, ep, ask=ask, spent=spent, keep=rest_inr(p, "voice"), stop=stop(p, ""), work=wk) if closed else CW.run(dict(p["plan"], **told_of(p), next=p.get("next") or "", **({"trial_lessons": p["trial_lessons"]} if "trial_lessons" in p else {})), ep, ask=ask, spent=spent, keep=rest_inr(p, "script"), stop=stop(p, "") + (0.0 if own else CW.more_inr(tries)), work=wk, tries=tries, points=points)
+        with FT.of_film(p["id"]), _no8((p.get("flags") or {}).get("no8")), CW.half_price(p["id"] + ("|retold" if p.get("retold") else ""), **(how or {"urgent": not (p.get("half_only") and p["ahead"])})): w = CW.finish(closed, ep, ask=ask, spent=spent, keep=rest_inr(p, "voice"), stop=stop(p, ""), work=wk) if closed else CW.run(dict(p["plan"], **told_of(p), **_no_part(p), next=p.get("next") or "", **({"trial_lessons": p["trial_lessons"]} if "trial_lessons" in p else {})), ep, ask=ask, spent=spent, keep=rest_inr(p, "script"), stop=stop(p, "") + (0.0 if own else CW.more_inr(tries)), work=wk, tries=tries, points=points)
     except M.BatchLater: keep_book(True); _back_in(p); raise      # an order is out: nothing of this job went unkept
     except CW.Away as x:
         keep_book(); _back_in(p); why = scrub(x)[:160]
@@ -3089,7 +3103,7 @@ def make(p, wd, now, have=None):
         if _again(p, script, wd, DOOR._ev(DOOR._rows(p["id"], DOOR.VERDICT)[-1])): return make(p, wd, now, _notes(p))
         raise DoorNo("the door's judge said no")
     try:
-        marks = {k: rec.get(k) for k in ("promise", "world", "form", "new_world", "hit", "power", "lame", "tells", "yardstick", "viewer", "viewer_done", "inside", "act_layer", "alive", "sound_worlds", "hit_teaches", "cover_painted", "captions", "thumbnails", "desc_chapters", "first_deed_s", "act_every_shot", "dead_seconds", "no_dead_second", "drawer", "painted", "early_look", "more_titles") if rec.get(k) not in (None, "", False, [], {})}
+        marks = {k: rec.get(k) for k in ("promise", "world", "form", "new_world", "hit", "goes_on", "power", "lame", "tells", "yardstick", "viewer", "viewer_done", "inside", "act_layer", "alive", "sound_worlds", "hit_teaches", "cover_painted", "captions", "thumbnails", "desc_chapters", "first_deed_s", "act_every_shot", "dead_seconds", "no_dead_second", "drawer", "painted", "early_look", "more_titles") if rec.get(k) not in (None, "", False, [], {})}
         if rec.get("click_s") is not None and not isinstance(rec.get("click_s"), bool): marks["click_s"] = rec["click_s"]
         if marks: SPL._row(REC, p["id"], now, json=SPL._js({**short_rec(p, rec, script), **marks}))
     except Exception as x: log(f"comic film {p['id']}: its marks were not kept on its record row: {scrub(x)[:120]}", "WARN", p["id"])
@@ -3168,7 +3182,7 @@ def record(p, script, v, made):
     if p.get("move_still"): more["move"] = {**(p.get("move") or {}), "still": p["move_still"]}      # the move law: what could not be made to move still stands in the film's record (27 Dec 2026)
     elif p.get("move"): more["move"] = p["move"]
     paper = script.get("paper") if isinstance(script.get("paper"), dict) else {}
-    for k in ("promise", "world", "form", "new_world", "hit", "power", "lame", "tells", "yardstick", "viewer", "inside", "sound_worlds", "dead_seconds", "no_dead_second"):
+    for k in ("promise", "world", "form", "new_world", "hit", "goes_on", "power", "lame", "tells", "yardstick", "viewer", "inside", "sound_worlds", "dead_seconds", "no_dead_second"):
         val = pl.get(k) or paper.get(k) or script.get(k) or p.get(k)
         if val not in (None, "", False, [], {}): more[k] = val
     for k in ("first_deed_s", "act_every_shot", "act_layer", "viewer_done", "sound_worlds", "hit_teaches", "cover_painted", "captions", "thumbnails", "desc_chapters"):

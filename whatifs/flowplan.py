@@ -499,11 +499,11 @@ def _answered(keep):
 def _cut_of(scenes): return [(s["n"], s["t0"], s["t1"]) for s in scenes]
 
 
-def direct(rows, times, clock, money, ask, notes="", keep=None, power=False, long=0, turn=0, cast=(), scenes=None):
+def direct(rows, times, clock, money, ask, notes="", keep=None, power=False, long=0, turn=0, cast=(), scenes=None, had=()):
     """Every scene of the film: {"people", "scenes"}, asked in parts, each told who and what came before. What cannot be read twice raises (comicwrite.Held): the film waits (begin). scenes = the cut kept
-    with the film: each part's answer is kept under it, so nothing that changes between two jobs asks a paid part again."""
+    with the film: each part's answer is kept under it, so nothing that changes between two jobs asks a paid part again. had = the people of part 1, who stand from the first scene on."""
     from whatifs import comicwrite as CW, paintplan as PP, scenedirector as SD
-    scenes = copy.deepcopy(scenes) if scenes else cut(rows, times, clock, long); people, done, look = [], [], None
+    scenes = copy.deepcopy(scenes) if scenes else cut(rows, times, clock, long); people, done, look = [copy.deepcopy(x) for x in had], [], None; they = lambda: f"PEOPLE (they stand; name only somebody new)\n{json.dumps([{k: x[k] for k in x if k != 'full'} for x in people])}\n"
     if not scenes: raise ValueError("the voice has no seconds")
     system = DIRECTOR + "\n\n" + of_order(asked(power).replace(VIEW, FAVOURED % SIDES[turn % 6]), notes) + (f"\n{notes}" if notes else "") + "\nSOUNDS: " + ", ".join(PP.hit_names())
     strong = SD.strong_asks(len(scenes), PART) if money is not None else 0      # so many of the first asks are the strong director's
@@ -511,7 +511,7 @@ def direct(rows, times, clock, money, ask, notes="", keep=None, power=False, lon
         part = scenes[a:a + PART]; told = [{"n": s["n"], "secs": s["secs"], "words": " ".join(w for w, _t0 in said(s, rows, clock)), **({"long": True} if s.get("long") else {}), **_facts(s, rows), **({"height": OPENING} if s["n"] == 1 else {})} for s in part]
         seen = {_where(s, rows): as_first(s["place"]) for s in done[::-1]}; last_ = {_where(s, rows): NOW + s["now"] if s.get("now") else "" for k, s in enumerate(done) if any(_where(q, rows) == _where(s, rows) for q in done[:k])}; back = list(dict.fromkeys(seen[w] + last_.get(w, "") for w in (_where(s, rows) for s in part) if w and w in seen and seen[w] != as_first(done[-1]["place"])))[:8]      # as first seen (the last picture returns to the first), with how it looked the last time
         again = "the light as the story now stands" if "KIND: TIME." in notes else 'a new look in "now"'
-        prompt = cast_head(cast) + f"THE STORY SO FAR AND TO COME\n{_story(rows)}\n" + (f"PEOPLE (they stand; name only somebody new)\n{json.dumps([{k: x[k] for k in x if k != 'full'} for x in people])}\n" + (f"WORN NOW (since a change)\n{json.dumps(worn_now)}\n" if (worn_now := {n: c for q in done for n, c in (q.get("wears") or {}).items()}) else "") + (f"{power_seen(look)} It stands.\n" if look else "") + (f"THE FILM'S FIRST PICTURE\n{json.dumps({k: done[0][k] for k in ('place', 'view', 'first')})}\n" if a + PART >= len(scenes) else "") + (f"PLACES SO FAR (back in one of them, keep its words; {again})\n{json.dumps(back)}\n" if back else "") + f"THE LAST SCENE BEFORE\n{json.dumps({k: done[-1][k] for k in ('place', 'now', 'who', 'view', 'first', 'goes') if k in done[-1]})}\n" if done else "") + "SCENES\n" + "\n".join(json.dumps(x) for x in told)
+        prompt = cast_head(cast) + f"THE STORY SO FAR AND TO COME\n{_story(rows)}\n" + (they() + (f"WORN NOW (since a change)\n{json.dumps(worn_now)}\n" if (worn_now := {n: c for q in done for n, c in (q.get("wears") or {}).items()}) else "") + (f"{power_seen(look)} It stands.\n" if look else "") + (f"THE FILM'S FIRST PICTURE\n{json.dumps({k: done[0][k] for k in ('place', 'view', 'first')})}\n" if a + PART >= len(scenes) else "") + (f"PLACES SO FAR (back in one of them, keep its words; {again})\n{json.dumps(back)}\n" if back else "") + f"THE LAST SCENE BEFORE\n{json.dumps({k: done[-1][k] for k in ('place', 'now', 'who', 'view', 'first', 'goes') if k in done[-1]})}\n" if done else they() if people else "") + "SCENES\n" + "\n".join(json.dumps(x) for x in told)
         if hasattr(money, "keep_for"): money.keep_for(max(0, math.ceil((len(scenes) - a) / PART) - 1))
         first_of = f"{keep.tag}first|{part[0]['n']}" if keep is not None else ""      # the first answer as it would be settled: it is paid, and it stands when nobody brings better
         nothing = f"{keep.tag}strong|{part[0]['n']}" if keep is not None else ""      # the strong director was paid for this part and brought nothing readable: it is not paid for it again
@@ -593,13 +593,49 @@ def felt(people, rows, cast, paper):
 
 
 # ------------------------------------------------------------------ the painter's sheets
-def cast_sheets(people):
-    """Everybody whole, four a sheet; a place that is left over shows one of them half from the side."""
-    out = []
+def part1_pages(p, script, wd):
+    """The people of part 1 and the painted sheets of them that still exist, for a film that goes on with it (its plan's "goes_on"): {"people", "sheets", "fields"}, kept with the film the first time, so a later job reads the same.
+    {} = no Part 2, or nothing of part 1 can be read: its people are painted as in any film. A sheet the store no longer holds is left out: whoever was on it is painted again."""
+    fid = str((p.get("plan") or {}).get("goes_on") or ""); painted = script["painted"]
+    if not fid: return {}
+    if isinstance(painted.get("part1"), dict): return painted["part1"]
+    import tempfile
+    from whatifs import paintbuy as PB, paintfilm as PF, setfilm as SF, skins as SK
+    try:
+        have = SF._rows({"id": fid}); old = {}
+        with tempfile.TemporaryDirectory() as d:
+            for what in ("script", "rec"):      # the record holds a second copy
+                if what in have and not of(old): SF._back({"id": fid}, d, what); f = os.path.join(d, "script.json"); old = json.load(open(f, encoding="utf-8")) if os.path.isfile(f) else old
+        if not of(old): return {}
+        took = {"people": copy.deepcopy(of(old)["people"]), "sheets": [], "fields": {}}
+        for sh in [s for s in old["painted"].get("sheets") or [] if s.get("flow") == "cast" and s.get("ready")]:
+            sid = str(sh["id"]); dest = os.path.join(wd, PB.sheet_name(p["id"], sid)); kept = next((n for n in (sh.get("kept"), PB.sheet_name(fid, sid)) if n and SK._fetch(n, dest)), "")
+            if not kept: log(f"comic film {p['id']}: the picture of the people {sid} of part 1 is gone: they are painted again", "WARN", p["id"]); continue
+            took["sheets"].append(dict(copy.deepcopy(sh), kept=kept, part1=True))
+            mine = {f["name"]: old["painted"]["fields"][f["name"]] for f in sh.get("fields") or [] if f.get("name") in (old["painted"].get("fields") or {})}; took["fields"].update(copy.deepcopy(mine))
+            if mine and (have.get(f"paint-{sid}") or {}).get("short_id"): SF._back({"id": fid}, wd, f"paint-{sid}")      # their cut pictures; later out of the store by name (setfilm.sweep_old)
+            PF.fetch_fields({"painted": {"fields": mine}}, wd); names = [f["pic"] for f in mine.values() if os.path.isfile(os.path.join(wd, str(f["pic"])))]
+            if names: SF._store(p, f"paint-{sid}", wd, names, {"part1": fid})      # a later machine finds them as this film's own
+        painted["part1"] = took; PF._dump(p, script, wd)
+        log(f"comic film {p['id']}: it goes on with {fid}: {len(took['people'])} people known, {len(took['sheets'])} painted sheets of them used again", "INFO", p["id"]); return took
+    except Exception as e: log(f"comic film {p['id']}: the people of part 1 could not be read ({type(e).__name__}: {scrub(e)[:100]}): they are painted as in any film", "WARN", p["id"]); return {}
+
+
+def cast_with(people, scenes, part1):
+    """(all sheets of the people, how many of them are to be bought): part 1's that hold somebody of this film, then new ones for whoever stands on none; one of part 1 who is not in this film gets none."""
+    if not part1: got = cast_sheets(people); return got, len(got)
+    here = {w for s in scenes for w in s.get("who") or []}; old = [copy.deepcopy(s) for s in part1["sheets"] if set(s.get("beings") or []) & here]; on_ = {w for s in old for w in s["beings"]}; was = {x["name"] for x in part1["people"]}
+    new = cast_sheets([x for x in people if x["name"] not in on_ and (x["name"] in here or x["name"] not in was)], after=max([int(m[1]) for s in part1["sheets"] if (m := re.search(r"(\d+)$", str(s.get("id"))))], default=0))
+    return old + new, len(new)
+
+
+def cast_sheets(people, after=0):
+    """Everybody whole, four a sheet; a place that is left over shows one of them half from the side. after = so many sheets of part 1 stand before them: their names go on from there."""
+    out = []; b = 4 * after
     for a in range(0, min(len(people), 4 * CASTS_MOST), 4):
-        four = people[a:a + 4]; fields = [{"name": f"cast_{a + k + 1}", "of": x["name"], "corner": k, "text": f"{x['called']}, alone"} for k, x in enumerate(four)]      # "corner": its place in the picture, for good
-        fields += [{"name": f"cast_{a + k + 1}_back", "of": four[k % len(four)]["name"], "corner": len(four) + k, "text": f"{four[k % len(four)]['called']}, alone, seen half from the side"} for k in range(4 - len(four))]
-        out.append({"id": f"{CAST}{a // 4 + 1}", "kind": "place", "moment": True, "flow": "cast", "of": "the people", "layout": "grid", "ground": "none", "look": LOOK, "beings": [x["name"] for x in four], "looks": {x["name"]: f"{x['called']}; {x['look']}; wears at first {x['clothes']}" for x in four}, "people": four, "fields": fields})
+        four = people[a:a + 4]; fields = [{"name": f"cast_{b + a + k + 1}", "of": x["name"], "corner": k, "text": f"{x['called']}, alone"} for k, x in enumerate(four)]      # "corner": its place in the picture, for good
+        fields += [{"name": f"cast_{b + a + k + 1}_back", "of": four[k % len(four)]["name"], "corner": len(four) + k, "text": f"{four[k % len(four)]['called']}, alone, seen half from the side"} for k in range(4 - len(four))]
+        out.append({"id": f"{CAST}{after + a // 4 + 1}", "kind": "place", "moment": True, "flow": "cast", "of": "the people", "layout": "grid", "ground": "none", "look": LOOK, "beings": [x["name"] for x in four], "looks": {x["name"]: f"{x['called']}; {x['look']}; wears at first {x['clothes']}" for x in four}, "people": four, "fields": fields})
     return out
 
 
@@ -807,12 +843,14 @@ def begin(p, script, v, wd, paper, ask=None):
         paper = [dict(r, face=feel[r.get("line")]) if feel.get(r.get("line")) else r for r in paper]
         from whatifs import eleven as EL
         cast_of = CF.paper_people(script.get("paper"), script.get("lines"), EL.short_voice() or EL.DEFAULT_VOICE)
+        part1 = part1_pages(p, script, wd)
         try:
             with PP.carried(PF.sheets_carried(p)): purse = PF._sheet_purse(p)      # gated on the sheets its money carries, not on all the cell allows: has and most below fit them
-            with PF._booked_as(PP.SHOTS_STEP): made = direct(paper, T, clock, purse, ask or CW._door, told(script), PF._answers(p, script, wd, "flow|"), CW.is_power(script.get("paper")) is True, turn=turn_of(p["id"]), cast=cast_of, scenes=scenes)
+            with PF._booked_as(PP.SHOTS_STEP): made = direct(paper, T, clock, purse, ask or CW._door, told(script), PF._answers(p, script, wd, "flow|"), CW.is_power(script.get("paper")) is True, turn=turn_of(p["id"]), cast=cast_of, scenes=scenes, **({"had": part1["people"]} if part1 else {}))
         finally: CF._back_in(p)
         made = SUP.supervise(p, script, wd, made, paper, clock, ask or CW._door, turn_of(p["id"]))      # K52: all scenes read one after the other, before any sheet is ordered
-        cast = cast_sheets(felt(made["people"], paper, cast_of, script.get("paper"))); most = room(len(made["scenes"]), len(cast)); own = painted_ones(made["scenes"], 4 * (most - len(cast)))
+        cast, buys = cast_with(felt(made["people"], paper, cast_of, script.get("paper")), made["scenes"], part1); most = room(len(made["scenes"]), buys); own = painted_ones(made["scenes"], 4 * (most - buys))
+        if part1: painted.setdefault("fields", {}).update({f["name"]: part1["fields"][f["name"]] for s in cast if s.get("part1") for f in s["fields"] if f["name"] in part1["fields"]})
         if len(own) < PAINTED_LEAST * len(made["scenes"]): raise CF.Held(f"money: {most} painter sheets, room for the first pictures of {len(own)} of its {len(made['scenes'])} scenes")
         if len(own) < len(made["scenes"]): log(f"comic film {p['id']}: {most} painter sheets at most: {len(made['scenes']) - len(own)} of its {len(made['scenes'])} scenes begin from the painting of a neighbour", "WARN", p["id"])
         if len(made["people"]) > 4 * CASTS_MOST: log(f"comic film {p['id']}: {len(made['people'])} people: {4 * CASTS_MOST} have a picture of their own, the others are painted from their words", "INFO", p["id"])
