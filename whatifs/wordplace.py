@@ -36,19 +36,20 @@ def heads(im):
     return out
 
 
-def find(frames, text, faces=(), font=None, width=text_width):
-    """(four corners, does it stand in an empty place) for a word over these pictures, all of one view. faces = [[x, y]] or [[x, y, radius]] as the look named them, or whole boxes [x0, y0, x1, y1]."""
+LOW, LOW_SIZES = .64, (.22, .18, .15, .12)      # where not every face is known: small, in the picture's lower third
+def find(frames, text, faces=(), font=None, width=text_width, low=False):
+    """(four corners, does it stand in an empty place) for a word over these pictures, all of one view. faces = [[x, y]] or [[x, y, radius]] as the look named them, or whole boxes [x0, y0, x1, y1]. low = somebody's face is not known: the lower third alone."""
     h, w = frames[0].shape[:2]; a = w / h; busy = np.max([_busy(f) for f in frames], axis=0); keep = [b for f in frames for b in heads(f)]
     for f in faces or ():
         f = [float(v) for v in f]
         if len(f) >= 4: keep.append(f[:4])
         else: r = max(FACE_R, f[2] if len(f) > 2 else 0); keep.append([f[0] - r / a, f[1] - r, f[0] + r / a, f[1] + r])
     I = cv2.integral(busy.astype(np.float64)); gw, gh = GRID; best = None
-    for high in (*SIZES, *SMALL):
-        if high in SMALL and best is not None and best[2] <= 0: break
+    for high in LOW_SIZES if low else (*SIZES, *SMALL):
+        if not low and high in SMALL and best is not None and best[2] <= 0: break
         wide = width(text, high, font, a) + .012
         if wide > 1 - 2 * EDGE_X: continue
-        for y0 in np.arange(TOP, FOOT - high + 1e-6, .02):
+        for y0 in np.arange(LOW if low else TOP, FOOT - high + 1e-6, .02):
             for x0 in np.linspace(EDGE_X, 1 - EDGE_X - wide, max(2, int((1 - 2 * EDGE_X - wide) / .02) + 1)):
                 x1, y1 = x0 + wide, y0 + high; over = sum(max(0.0, min(x1, q[2] + GAP) - max(x0, q[0] - GAP)) * max(0.0, min(y1, q[3] + GAP) - max(y0, q[1] - GAP)) for q in keep)
                 i0, i1, j0, j1 = int(x0 * gw), max(int(x0 * gw) + 1, int(np.ceil(x1 * gw))), int(y0 * gh), max(int(y0 * gh) + 1, int(np.ceil(y1 * gh))); mean = (I[j1, i1] - I[j0, i1] - I[j1, i0] + I[j0, i0]) / ((i1 - i0) * (j1 - j0))
@@ -77,6 +78,6 @@ def settle(plan, draw):
         got = [[np.clip(draw(min(last, max(0, int((at + t) * fps)))), 0, 255).astype(np.uint8).copy() for t in (q["t0"] + .02, (q["t0"] + q["t1"]) / 2, q["t1"] - .02)] for q in words]
     finally: plan["letters"] = held
     for q, F in zip(words, got):
-        q["quad"], _empty = find(F, q["text"], q.get("faces") or ()); h, w = F[0].shape[:2]; (x0, y0), (x1, y1) = q["quad"][0], q["quad"][2]
+        q["quad"], _empty = find(F, q["text"], q.get("faces") or (), low=q["free"] == "low"); h, w = F[0].shape[:2]; (x0, y0), (x1, y1) = q["quad"][0], q["quad"][2]
         q["fill"] = ink(q.get("ink") or [40, 40, 220], np.concatenate([f[int(y0 * h):int(y1 * h), int(x0 * w):int(x1 * w)].reshape(-1, 3) for f in F])); q.pop("free")
     return plan

@@ -59,3 +59,22 @@ def test_a_drawn_scene_shows_it_beside_the_face(tmp_path, monkeypatch):
     from whatifs import finish as FIN
     monkeypatch.setattr(FIN, "on", lambda: False); out = str(tmp_path / "s.mp4"); PF._draw_segment({"plan": plan, "fps": 24, "frames": 12, "from": 0, "shot_from": 0, "to": 12}, out, str(tmp_path)); im = PL.Clip(out)[6]
     gold = (np.abs(im.astype(int) - [63, 210, 255]).sum(2) < 60); ys, xs = np.nonzero(gold); assert len(xs) > 5000 and not _on([[xs.min() / 1920, ys.min() / 1080], [xs.max() / 1920, 0], [0, ys.max() / 1080]], .5, .25, .2)
+
+
+# ------------------------------------------------------------------ every face, and what is done where one is not known
+def test_the_look_is_asked_for_every_face_with_eyes_and_the_film_keeps_them(tmp_path, monkeypatch):
+    from whatifs import paintbuy as PB
+    asked = []; files = [str(tmp_path / f"{i}.png") for i in range(2)]; [cv2.imwrite(f, _sky()) for f in files]
+    monkeypatch.setattr(PB, "_ask", lambda look, system, prompt, images, ep: asked.append(prompt) or '{"ok": true, "fault": "", "faces": [[[0.2, 0.5]], [[0.5, 0.4]]], "eyes": [[[0.2, 0.5, 0.1], [0.7, 0.3, 0.35], ["x"]], []], "wrong": [false, false]}')
+    sheet = {"id": "s", "kind": "move", "flow": "wide", "beings": ["Hero"], "fields": [{"name": "a", "pic": files[0]}, {"name": "b", "pic": files[1]}]}; ok, _f = PB._check_moment(files, sheet, None, "E"); assert ok
+    assert "EVERY face" in asked[0] and "giants, gods, monsters and animals" in asked[0] and "eight at most" in asked[0] and sheet["fields"][0]["eyes"] == [[.2, .5, .1], [.7, .3, .35]] and "eyes" not in sheet["fields"][1]
+
+
+def test_a_giant_the_look_did_not_name_sends_the_word_low_and_small(monkeypatch):
+    from tests.test_powerword_1jan import _flow_film
+    from whatifs import stagesound as SO
+    s, v = _flow_film(); shots = s["painted"]["shots"]; shots[0]["flow"]["who"] = ["Hero", "Giant"]; s["painted"]["fields"].update({"f2": {"pic": "f2.png", "eyes": [[.2, .5, .1], [.7, .3, .35]]}}); shots[2]["flow"]["who"] = ["Hero", "Giant"]
+    orders = [{"line": i, "t": 0, "t0": v["clock"]["words"][c["first"]]["t0"], "t1": v["clock"]["words"][c["last"]]["t1"], "word": (0, 0)} for i, c in enumerate(v["clock"]["lines"]) if i % 2]; monkeypatch.setattr(SO, "_power_orders", lambda script, clock: orders)
+    free = {g["shot"]: q["free"] for g in PF.segments(s, v) for q in g["plan"].get("letters") or [] if q.get("by") == "code"}; assert free[0] == "low" and all(x is True for k, x in free.items() if k)      # one face known of two; where both are, or nobody is named, it is free
+    q, _e = WP.find([_sky()], "STOP", [[.3, .3]], low=True); assert q[0][1] >= .64 and q[2][1] - q[0][1] <= .22 < WP.SIZES[0]
+    P = _plan(); P["letters"][0]["free"] = "low"; WP.settle(P, lambda n: _sky()); assert P["letters"][0]["quad"][0][1] >= .64

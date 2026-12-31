@@ -1296,9 +1296,10 @@ def _check_moment(field_files, sheet, look, episode):
               f"Check each field: are the named beings ({who}) present in their fields, with whole faces, and hands whole at a glance: four or five fingers are both right, six or a hand that melts is wrong? "
               "Say also for each picture where the middle of the face is that matters most in it, the one a viewer must see (no face in it: the thing it is about), and, only if a second one plays a part there, where that one is, "
               "each as [x, y] in parts of 1 from the left and the top. "
+              "Say in eyes, for each picture, EVERY face in it that has eyes, of giants, gods, monsters and animals too, the largest first, eight at most: each as [x, y, r], its middle and half its height, in parts of 1. "
               + (("How they look: " + " | ".join(marks) + ". ") if marks else "") + (("What each picture is meant to show (a being it does not speak of need not be in it): " + " ".join(meant) + ". ") if meant else "") +
               "Say in wrong, one true or false for each picture, whether that picture cannot be used: whoever it is about is missing, a face or a hand in it is plainly broken, or a viewer would take a being in it for somebody else (a small difference of hair or cloth is not that). "
-              'Answer with JSON only: {"ok": true or false, "fault": "short plain reason when false, else empty", "faces": [[[x, y]] or [[x, y], [x, y]], one entry for each picture], "wrong": [true or false, one for each picture]}.' + kids + drawn + deed + (TK.wanted(sheet) if cast else "") + grown + LT.ASK)
+              'Answer with JSON only: {"ok": true or false, "fault": "short plain reason when false, else empty", "faces": [[[x, y]] or [[x, y], [x, y]], one entry for each picture], "eyes": [[[x, y, r]], one entry for each picture], "wrong": [true or false, one for each picture]}.' + kids + drawn + deed + (TK.wanted(sheet) if cast else "") + grown + LT.ASK)
     try:
         images = _images(field_files)
     except OSError:
@@ -1311,6 +1312,9 @@ def _check_moment(field_files, sheet, look, episode):
         both = [_pt(q) for q in at[:2]] if isinstance(at, list) and at and isinstance(at[0], (list, dict)) else [_pt(at)]
         if both[0]: f["face"] = both[0]
         if both[0] and len(both) > 1 and both[1]: f["face2"] = both[1]
+    for f, at in zip([x for x in sheet.get("fields") or [] if isinstance(x, dict)], ans.get("eyes") if isinstance(ans.get("eyes"), list) else []):      # 1 Jan 2027: every face, so that a loud word lies on none
+        got = [[*_pt(q), round(min(.6, max(.02, float(q[2]))), 3) if len(q) > 2 and isinstance(q[2], (int, float)) else .13] for q in (at if isinstance(at, list) else []) if isinstance(q, list) and _pt(q)]
+        if got: f["eyes"] = got[:12]
     sheet["_filled"] = LT.clean(field_files, ans.get("letters"), [[q for q in ([_pt(v) for v in at[:2]] if isinstance(at, list) and at and isinstance(at[0], (list, dict)) else [_pt(at)]) if q] for at in spots], _sid(sheet), episode or "")
     bad = ans.get("wrong") if on() and isinstance(ans.get("wrong"), list) and len(ans["wrong"]) == n else []
     if not ans["ok"] and LT.only_letters(ans.get("fault"), beings): ans["ok"], ans["fault"], bad = True, "", []      # writing alone never costs a picture (it is filled, free)
