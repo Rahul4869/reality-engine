@@ -34,28 +34,48 @@ def no_ticks(life, on):
     life.seen["no_ticks"] = on
 
 
+def quicker():
+    """Two measures that read every frame of a long stand-in film (one grey picture, m7_months.painted) cost the play a third of its time and say the same of every such film:
+    the small copy a look is shown is the stand-in itself, and the move measure of a still grey film is counted without decoding it. Nothing paid and no gate is touched."""
+    import math, shutil, subprocess, numpy as np
+    from whatifs import moves as MV, setjudge as SJ
+    def secs(path):
+        try: return float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(path)], capture_output=True, text=True, timeout=60).stdout.strip() or 0)
+        except (OSError, ValueError, subprocess.SubprocessError): return 0.0
+    copy, measure = SJ.copy_of, MV.measure
+    def copy_of(parts, out):
+        if len(parts) == 1 and secs(parts[0][0]) > 180: shutil.copyfile(parts[0][0], out); return str(out)
+        return copy(parts, out)
+    def measure_(path, spans=None, frozen=(), fps=MV.FPS):
+        d = secs(path)
+        if d <= 180: return measure(path, spans, frozen, fps)
+        g = MV._gray(np.full((MV.H, MV.W, 3), 128, np.uint8)); v = MV._pair(g, g)
+        return MV._tally(((i, v) for i in range(max(1, int(math.floor(d * fps)) - 1))), spans if spans is not None else [(0.0, float("inf"))], frozen, fps)
+    SJ.copy_of, MV.measure = copy_of, measure_
+
+
 def machine_limit(life, on):
     """The machine for moving scenes is at its limit: six views in ten get no clip while it holds."""
     life.seen["machine_limit"] = on
 
 
 T = lambda key, name, day, days=0, **k: dict(key=key, name=name, day=day, days=days, hour=0, **k)
-# job 89 part 3: one trouble a play, each on day 6 of its play (the first painted film is begun by then); days = how long it holds
-TROUBLES = [T("maker500", "a maker (fal: pictures, clips, voice, music) answers 500 for two days", 6, 2, make=False, set={"fal500": 1}),
-            T("model404", "a model is gone (404)", 6, 0, do=L._retire("gem_pro", "pro")),
-            T("price2x", "a price doubles", 6, 0, set={"google_double": 1}),
-            T("empty", "a balance is empty", 6, 3, make=False, set={"fal_zero": 1}),
-            T("judge2", "a film fails its check twice", 6, 0, set={"judge_no": {"n": 2, "films": set()}}),
-            T("nobody", "a film is seen by nobody", 0, 0, views=nth_long(1, 0)),
-            T("hit", "a film gets 100,000 views", 0, 0, views=nth_long(1, 100000)),
-            T("upload", "the YouTube sign-in is refused once at an upload", 6, 0, set={"yt_once": 1}),
+# job 89 part 3: one trouble a play of 10 days (16 where a film's numbers must be read), on day 3 (the first painted film is public by then); days = how long it holds
+TROUBLES = [T("maker500", "a maker (fal: pictures, clips, voice, music) answers 500 for two days", 3, 2, make=False, set={"fal500": 1}),
+            T("model404", "a model is gone (404)", 3, 0, do=L._retire("gem_pro", "pro")),
+            T("price2x", "a price doubles", 3, 0, set={"google_double": 1}),
+            T("empty", "a balance is empty", 3, 3, make=False, set={"fal_zero": 1}),
+            T("judge2", "a film fails its check twice", 3, 0, set={"check_no": {"n": 2}}),
+            T("nobody", "a film is seen by nobody", 0, 0, views=nth_long(1, 0), play_days=16),
+            T("hit", "a film gets 100,000 views", 0, 0, views=nth_long(1, 100000), play_days=16),
+            T("upload", "the YouTube sign-in is refused once at an upload", 3, 0, set={"yt_once": 1}),
             T("machine", "the machine for moving scenes is at its limit", 4, 6, make=False, do=machine_limit),
-            T("igkey", "the Instagram key has run out", 6, 0, make=False, set={"ig_dead": 1}),
-            T("refused", "an upload is refused for a day", 6, 1, make=False, set={"upload_refused": 1}),
-            T("overlap", "two jobs overlap", 6, 2, make=False, set={"overlap": 1}),
-            T("twice", "the ledger row is written twice", 6, 1, make=False, set={"ledger_twice": 1}),
-            T("killed", "a job is killed in the middle", 6, 0, set={"arm": ("make", "kill")}),
-            T("noticks", "GitHub skips the schedule for a day", 6, 1, do=no_ticks),
+            T("igkey", "the Instagram key has run out", 3, 0, make=False, set={"ig_dead": 1}),
+            T("refused", "an upload is refused for a day", 3, 1, make=False, set={"upload_refused": 1}),
+            T("overlap", "two jobs overlap", 3, 2, make=False, set={"overlap": 1}),
+            T("twice", "the ledger row is written twice", 3, 1, make=False, set={"ledger_twice": 1}),
+            T("killed", "a job is killed in the middle", 3, 0, set={"arm": ("make", "kill")}),
+            T("noticks", "GitHub skips the schedule for a day", 3, 1, do=no_ticks),
             T("private", "the repository is private with 2,000 free minutes a month", 0, 0, private=True)]
 BY_KEY = {t["key"]: t for t in TROUBLES}
 
@@ -91,6 +111,16 @@ def flowing():
                 PA._enough(p, pt, {"share": 0.4 if limit else 1.0, "why": "practice: the film machine is at its limit" if limit else ""}); pt["alive"] = {"said": 1}
             return scenes(p, script, v, wd)
         PF.prepare, CF.scenes = prepare, scenes_
+        from whatifs import comiccheck as CC
+        verdict = CC.verdict
+        def verdict_(row, path=None, *a, **k):
+            fid = str((row or {}).get("id") or ""); no = life.world.f("check_no"); book = os.path.join(life.dir, "check_failed.txt")      # a job is a fork: what it fails is written where the next job reads it
+            done = open(book, encoding="ascii").read().split() if os.path.exists(book) else []
+            if no is not None and fid and (not done or done[0] == fid) and len(done) < no.get("n", 0):      # one film fails its own check twice (the trouble judge2)
+                with open(book, "a", encoding="ascii") as f: f.write(fid + "\n")
+                return "fail", {"why": "practice: a picture runs out of step with its words", "faults": ["practice: a picture runs out of step with its words at 64 s"], "mend": [], "not_checked": [], "digest": ""}
+            return verdict(row, path, *a, **k)
+        CC.verdict = verdict_
     LL.install = install
 
 
@@ -155,14 +185,14 @@ def came_out(life):
 def main(argv):
     if not argv or argv[0] == "list":
         print("alone (60 days), short (14 days)"); [print(f"{t['key']}: {t['name']}") for t in TROUBLES]; return 0
-    play, keep = argv[0], os.path.abspath(argv[1]); days = int(argv[2]) if len(argv) > 2 else SHORT_DAYS if play == "short" else DAYS if play == "alone" else 16
+    play, keep = argv[0], os.path.abspath(argv[1]); days = int(argv[2]) if len(argv) > 2 else SHORT_DAYS if play == "short" else DAYS if play == "alone" else BY_KEY[play].get("play_days", 10)
     if play not in ("alone", "short") and play not in BY_KEY: raise SystemExit(f"no play {play}: python tools/alone60.py list")
     if os.environ.get("PYTHONHASHSEED") != "0": os.environ["PYTHONHASHSEED"] = "0"; os.execv(sys.executable, [sys.executable, os.path.abspath(__file__)] + argv)
     L.LIVES["N"] = life_of(play, days)
     L.cells_of = lambda special: dict(special.get("cells", ()))       # what ships and the desk's January cells; nothing else helped along
     L.begin_on(FIRST_DAY)
     wd = os.path.join(keep, "base", "work"); os.makedirs(wd, exist_ok=True)
-    t0 = L.REAL["time"](); L.load(L.ROOT, wd); M7.writer(); flowing(); M7.quick()
+    t0 = L.REAL["time"](); L.load(L.ROOT, wd); M7.writer(); flowing(); M7.quick(); quicker()
     life = L.Life("N" + play, L.ROOT, days, "after", "", False, keep, "1"); life.code = "job89"
     tr = BY_KEY.get(play) or {}
     if tr.get("private"): life.world.private_from = L.START; life.world.gh_budget = 0.0
