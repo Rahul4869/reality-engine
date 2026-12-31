@@ -175,24 +175,24 @@ def _clean(lines):
     t = "\n".join(lines); return [] if not t or COM.BAD.search(t) or REL.text_issues("instagram", t) or WC.hard({"beats": [{"line": x} for x in lines]}) else lines
 
 def travels(row):
-    """1 Jan 2027, WORDS THAT TRAVEL: the lines that open the caption of a long film's little story: the first has the person everybody knows, the second the message its line answers, the third the deal. [] = no such story, or its paper has no such words."""
+    """1 Jan 2027, WORDS THAT TRAVEL: the lines that open the caption of a long film's little story: the first has the person everybody knows, the second the deal (two little stories a film are made: the side to take is one of them), the third the message its line answers. [] = no such story, or its paper has no such words."""
     from whatifs import filmlaws as FL
     try:
         lid, n = _story_no(row)
         if not 1 <= n <= 3: return []
         d = _paper_words(lid); r, deal = d.get("reply") or {}, FL.deal_of(d.get("dare"))
         if n == 1: return _clean([d["mirror"]] if d.get("mirror") else [])
-        if n == 2: return _clean([f"When they write \"{r['to'].replace(chr(34), chr(39)).rstrip('. ')}\":", '"' + r["line"].replace('"', "'") + '"'] if r.get("to") and r.get("line") else [])
+        if n == 3: return _clean([f"When they write \"{r['to'].replace(chr(34), chr(39)).rstrip('. ')}\":", '"' + r["line"].replace('"', "'") + '"'] if r.get("to") and r.get("line") else [])
         return _clean([deal["claim"], FL.deal_question(deal)] if deal.get("a") or FL.two_sided(deal) else [])
     except Exception as e: log(f"the words of the long film for its little story were not read: {scrub(e)[:100]}", "WARN", str(row.get("id") or "")); return []
 
 def with_poll(row, tx):
-    """The texts of a Short; those of a long film's third little story with a poll on Instagram (cell IG_POLL_ON). Instagram takes the WHOLE caption as the poll's question, so it is the question and at most one plain line: where to find the film
+    """The texts of a Short; those of a long film's second little story with a poll on Instagram (cell IG_POLL_ON). Instagram takes the WHOLE caption as the poll's question, so it is the question and at most one plain line: where to find the film
     when that line is due, else what the deal claims. Its two answers go along as "poll"."""
     from whatifs import filmlaws as FL, release as REL
     if not S("IG_POLL_ON", bool): return tx
     lines = travels(row)
-    if len(lines) != 2 or _story_no(row)[1] != 3: return tx
+    if len(lines) != 2 or _story_no(row)[1] != 2: return tx
     deal = FL.deal_of(_paper_words(_story_no(row)[0]).get("dare"))
     if not deal.get("a"): return tx
     found = REL.IG_LINE.search(tx["instagram"]["caption"])

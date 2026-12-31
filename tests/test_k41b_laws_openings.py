@@ -50,7 +50,7 @@ def _all(text): return " ".join(text.split())
 # ------------------------------------------------------------------ 2. several openings, the best one stays
 def test_four_other_openings_are_told_and_the_one_the_listener_stays_at_opens_the_film(tmp_path):
     ask = Ask(); got = told(tmp_path, ask)
-    assert ask.steps() == ["telling", "telling_reader", "openings", "openings_pick", "openings_pick"]      # heard in both orders
+    assert ask.steps() == ["telling", "openings", "openings_pick", "openings_pick", "telling_reader"]      # the openings weighed in both orders; 1 Jan 2027: the listener hears the opening that stands
     assert _all(got) == _all(FOUR[1] + " " + REST)      # the chosen way in, then the same second passage, word for word
     writer = ask.of("openings")
     assert FIRST.strip() in writer["prompt"] and "Then he came for me" in writer["prompt"] and IDEA["title"] in writer["prompt"]
@@ -136,6 +136,7 @@ def test_the_films_own_stop_leaves_them_out_and_holds_nothing(tmp_path):
         def __call__(self, role, prompt, system="", max_tokens=0, episode=None, step="", **kw):
             if step == "telling_reader": gone["rs"] = 10 ** 6
             return super().__call__(role, prompt, system, max_tokens, episode, step, **kw)
+    CW.Book("O3", str(tmp_path / "O3")).get("openings_first", CW.Purse("O3", lambda ep: 0.0, 0, 1e9), lambda: False)      # a story begun before 1 Jan 2027: its listener comes first
     ask = Spent(); got = told(tmp_path, ask, "O3", spent=lambda ep: gone["rs"], stop=1000)
     assert _all(got) == _all(STORY) and "openings" not in ask.steps() and any("openings" in x for x in ask.purse.left)
 

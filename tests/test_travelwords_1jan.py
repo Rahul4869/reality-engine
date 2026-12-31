@@ -47,7 +47,9 @@ def test_the_writer_is_asked_for_the_person_the_reply_and_the_two_sides():
     for k in ('"mirror"', '"answers"', '"for"', '"against"', '"a"', '"b"'): assert k in CW.SPINE and k in CW.kind_step(CW.SPINE) and k in CW.plot_step(CW.SPINE), k
     assert "at most 14 words, no name" in CW.SPINE and "at most 12 words" in CW.SPINE and "at most 25 letters" in CW.SPINE
     made = {"mirror": MIRROR, "people": [], "send_on": dict(SEND, answers="Only one beer, I swear")}
-    assert MIRROR in CW.SPINE and all(DEAL[k] in CW.SPINE for k in DEAL if k != "claim") and FL.travel(made)["reply"]["to"] in CW.SPINE      # the made-up examples keep the form they teach
+    shown = {"mirror": "You know who says 'I'm fine' with both fists shut.", "send_on": {"line": "Third time today.", "who": "x", "why": "y", "answers": "All good, don't worry"}}; deal = {"claim": "He was happier not knowing.", "ask": "Would you switch it off again?", "a": "leave it on", "b": "switch it off", "for": "One of them meant every kind word.", "against": "Only one did."}
+    assert FL.travel(shown) == {"mirror": shown["mirror"], "reply": {"to": "All good, don't worry", "line": "Third time today."}} and FL.deal_of(deal) == deal and all(x in CW.SPINE for x in (shown["mirror"], "All good, don't worry", "Third time today.", *[v for k, v in deal.items() if k != "claim"]))      # the made-up example keeps the form it teaches
+    assert "kettle" not in CW.SPINE and FL.travel(made)["reply"]["to"]
     assert FL.deal_of(DEAL) == DEAL and FL.dare_faults({"lines": [{"say": "x"}], "dare": DEAL}) == []
 
 
@@ -113,16 +115,16 @@ def test_the_three_little_stories_open_with_the_person_the_reply_and_the_deal():
     ig, fb = zip(*(caps(r) for r in (one, two, three, four)))
     assert ig[0]["caption"].startswith(MIRROR + "\n\n") and fb[0].startswith(MIRROR + "\n\n") and "poll" not in ig[0]
     reply = 'When they write "Only one beer, I swear":\n"The kettle heard that."\n\n'
-    assert ig[1]["caption"].startswith(reply) and fb[1].startswith(reply) and "poll" not in ig[1]
-    assert ig[2] == {"caption": f"{QUESTION}\n{DEAL['claim']}", "poll": ["The kettle", "The lies"]} and fb[2].startswith(f"{DEAL['claim']}\n{QUESTION}\n\n")
+    assert ig[2]["caption"].startswith(reply) and fb[2].startswith(reply) and "poll" not in ig[2]
+    assert ig[1] == {"caption": f"{QUESTION}\n{DEAL['claim']}", "poll": ["The kettle", "The lies"]} and fb[1].startswith(f"{DEAL['claim']}\n{QUESTION}\n\n")
     assert not any(w in ig[3]["caption"] for w in (MIRROR, "kettle heard that", QUESTION))
     for c in [x["caption"] for x in ig] + [f.split("\n\n")[0] for f in fb[:3]]: assert not NEVER.search(c) and REL.text_issues("instagram", c) == [], c
 
 
 def test_the_plain_line_under_the_question_names_the_film_when_that_line_is_due(monkeypatch):
     from whatifs import scenecut as SC
-    film(); scene(1); scene(2); monkeypatch.setattr(SC, "ig_search_line", lambda row, now=None: SC.IG_LINE_PREFIX + "What if your kettle heard every lie")
-    assert caps(scene(3))[0]["caption"] == f"{QUESTION}\nWhole story on YouTube, search: What if your kettle heard every lie"
+    film(); scene(1); monkeypatch.setattr(SC, "ig_search_line", lambda row, now=None: SC.IG_LINE_PREFIX + "What if your kettle heard every lie")
+    assert caps(scene(2))[0]["caption"] == f"{QUESTION}\nWhole story on YouTube, search: What if your kettle heard every lie"
 
 
 def test_an_old_film_and_a_story_of_its_own_keep_their_captions():
@@ -132,7 +134,7 @@ def test_an_old_film_and_a_story_of_its_own_keep_their_captions():
 
 
 def test_the_cell_off_keeps_the_deal_in_the_caption_alone(setting):
-    assert core.DEFAULTS["IG_POLL_ON"][0] == "TRUE"; setting("IG_POLL_ON", "FALSE"); film(); scene(1); scene(2); ig, _fb = caps(scene(3))
+    assert core.DEFAULTS["IG_POLL_ON"][0] == "TRUE"; setting("IG_POLL_ON", "FALSE"); film(); scene(1); ig, _fb = caps(scene(2))
     assert "poll" not in ig and ig["caption"].startswith(f"{DEAL['claim']}\n{QUESTION}\n\n")
 
 
@@ -149,16 +151,16 @@ def test_the_poll_goes_as_meta_takes_it_and_an_answer_of_26_letters_never_reache
 def post(monkeypatch, tmp_path):
     monkeypatch.setattr(DOOR, "ask", lambda *a, **k: None); monkeypatch.setattr(DOOR, "record_sent", lambda *a, **k: None); f = tmp_path / "m.mp4"; f.write_bytes(b"x")
     def go(rec=None):
-        if not getattr(go, "row", None): film(); scene(1); scene(2); go.row = scene(3)
+        if not getattr(go, "row", None): film(); scene(1); go.row = scene(2)
         mid, sent, got, rc = REL._instagram(go.row, str(f), "digest", "", REL.texts(go.row), rec or {}, NOW)
         REL._save(go.row["id"], "instagram", NOW, native_id=mid, state=REL.state_of(rc), sent=sent, got=got, receipts=rc); return mid, sent, rc
     return go
 
 
-def _rec(): return next(r for r in REL.records("SHTR03") if r["platform"] == "instagram")
+def _rec(): return next(r for r in REL.records("SHTR02") if r["platform"] == "instagram")
 
 
-def test_the_third_story_goes_out_with_its_poll(post):
+def test_the_second_story_goes_out_with_its_poll(post):
     mid, sent, rc = post(); assert mid and json.loads(sent["poll_attachment"])["option_b"] == "The lies" and rc["poll"] == [REL.KEPT, "The kettle / The lies"] and rc["caption"][0] == REL.KEPT
 
 
@@ -185,7 +187,7 @@ def votes(n, a, **more): return {"option_a": "The kettle", "option_b": "The lies
 
 def test_on_day_three_the_votes_stand_on_the_reels_row_and_a_hundred_make_a_wish(post):
     post(); ask = {"poll": votes(240, 0.3)}; PUB.FAKE_FAULTS["instagram"] = ask
-    assert REL.polls(NOW + dt.timedelta(hours=71)) == [] and REL.polls(NOW + dt.timedelta(hours=73)) == ["SHTR03"]
+    assert REL.polls(NOW + dt.timedelta(hours=71)) == [] and REL.polls(NOW + dt.timedelta(hours=73)) == ["SHTR02"]
     assert _rec()["receipts"]["poll"] == [REL.KEPT, "240 votes: The kettle 30%, The lies 70%"]
     wish = [d["wish"] for _r, d in CI.newest(CI.WISH)]; assert len(wish) == 1 and 'choose "The lies" over "The kettle"' in wish[0] and QUESTION in wish[0]
     ask["poll"] = votes(900, 0.9); assert REL.polls(NOW + dt.timedelta(hours=80)) == [] and len(CI.newest(CI.WISH)) == 1      # read once
@@ -194,7 +196,7 @@ def test_on_day_three_the_votes_stand_on_the_reels_row_and_a_hundred_make_a_wish
 
 @pytest.mark.parametrize("n, a", [(99, 0.2), (400, 0.5)])
 def test_few_votes_or_a_draw_make_no_wish(post, n, a):
-    post(); PUB.FAKE_FAULTS["instagram"] = {"poll": votes(n, a)}; assert REL.polls(NOW + dt.timedelta(hours=73)) == ["SHTR03"] and CI.newest(CI.WISH) == []
+    post(); PUB.FAKE_FAULTS["instagram"] = {"poll": votes(n, a)}; assert REL.polls(NOW + dt.timedelta(hours=73)) == ["SHTR02"] and CI.newest(CI.WISH) == []
 
 
 def test_a_poll_still_open_or_not_answered_is_asked_again_later_and_not_at_every_tick(post, monkeypatch):

@@ -1177,7 +1177,7 @@ def desc_hook_of(d, title=""):
     return out
 
 
-HERO_AGES, HERO_SEXES = ("child", "teen", "adult", "old"), ("her", "him")
+HERO_AGES, HERO_SEXES = ("child", "teen", "adult", "old"), ("her", "him")      # an older film's hero may be young; a new one is asked for as "adult" or "old" (HERO_SHAPE, 1 Jan 2027)
 
 
 def _hero_kind_read(kind):
@@ -1201,9 +1201,6 @@ def _hero_kind_faults(kind, heroes=()):
     except ValueError as e: return [str(e)]
     F = []; hs = [h for h in heroes or () if isinstance(h, dict)]
     if hs:
-        last = hs[-1]
-        if k["age"] == str(last.get("age") or "").strip().lower() and k["sex"] == str(last.get("sex") or "").strip().lower():
-            F.append("hero_kind age and sex are the same as the last hero: another person must differ in age or sex from the last one")
         for h in hs[-4:]:
             diff = sum(1 for key in ("age", "sex", "day", "home") if str(k.get(key) or "").strip().lower() != str(h.get(key) or "").strip().lower())
             if diff < 2:
@@ -1212,11 +1209,11 @@ def _hero_kind_faults(kind, heroes=()):
     return F
 
 
-HERO_SHAPE = '\nIn the spine JSON also "hero_kind": {"age": "child|teen|adult|old", "sex": "her|him", "day": "what they do for a living or all day", "home": "the kind of place they live in"} - who the hero is.'
+HERO_SHAPE = '\nIn the spine JSON also "hero_kind": {"age": "adult|old", "sex": "her|him", "day": "what they do for a living or all day", "home": "the kind of place they live in"} - who the hero is.'
 
 
 def _hero_ask(heroes=()):
-    order = "another person: at least two of the four differ from each of these, and age or sex from the last one; who he is must belong to THIS story"
+    order = "another person, always a grown-up: at least two of the four differ from each of these, first of all his day and his home; who he is must belong to THIS story"
     return HERO_SHAPE + "\nTHE LAST FOUR HEROES, oldest first:\n" + json.dumps(list(heroes or ()), ensure_ascii=False) + "\n" + order
 
 
@@ -1658,7 +1655,7 @@ SPINE = """STEP: THE SPINE. Find in the idea below the ONE great moment nobody f
 The first deed of the power, or the first impossible event without a power, is done by second 5; no line before it may explain, except who he is. Right (two lines): "the god's eyes are open", "the god's first deed is done". Wrong (two lines): "the rule is ...", "what happened before ...".
 6 to 12 uses: each grants an everyday wish the viewer has had, seen within five seconds, bigger than the last, before more people, the first by second 5; never a thing a phone call could settle.
 A use, made up: a pencil draws a boat, it floats.
-FRIEND TO FRIEND, never an advert. A kettle sings at every lie: mirror "You know who says 'on my way' with wet hair."; answers "Only one beer, I swear" (line "The kettle heard that."); dare, splits friends, both sides cost: ask "Which goes first in your house?", a "the kettle", b "the lies", for "It ended a marriage.", against "His daughter believes him." Its way out: "then lie in writing"; at 40 s it sings at a note.
+FRIEND TO FRIEND, never an advert. For one day he hears what people think: mirror "You know who says 'I'm fine' with both fists shut."; answers "All good, don't worry" (line "Third time today."); dare, splits friends, both sides cost: ask "Would you switch it off again?", a "leave it on", b "switch it off", for "One of them meant every kind word.", against "Only one did." / A way out, made up: "I'll wear headphones"; at 40 s he hears his own name.
 Only if the idea shuts all into one place: "one_place": true, "one_place_why": "the reason"; else neither.""" % {"voices": "|".join(VOICE_KEYS), "losses": "|".join(LOSSES)}
 PLOT_WORDS = (("6 to 12 uses: each grants an everyday wish the viewer has had, seen within five seconds, bigger than the last, before more people, the first by second 5; never a thing a phone call could settle.",
                "6 to 12 uses: each grants a wish the viewer really has, at a size nobody has ever seen, against something that should win; its result is seen at once, each is bigger than the last and before more people, the first is done by second 5; never a household chore, never a thing a phone call could settle."),
@@ -1885,7 +1882,8 @@ def spine_step(idea, purse, ask, book, lost=(), k=1, others=()):
         if not STANDS: raise Held(f"the idea's pitch has {len(pitch)} letters, over {PITCH_MOST}")
         from whatifs.core import log
         log(f"comic writing: the idea's pitch has {len(pitch)} letters: cut to {PITCH_MOST}", "WARN", getattr(purse, "ep", None)); pitch = pitch[:PITCH_MOST].rsplit(" ", 1)[0]      # JOB K17 C: a length is mended in code
-    more = (f"\npitch (THE PITCH: its power, its catch, its price and what sticks stay as they are; all else is yours): {pitch}" if pitch else "") + (f"\nwhat our last films lost, the newest first: {', '.join(lost)}. Never the kind of the first one." if lost else "")
+    own = " ".join(str(idea.get("own") or "").split()) if TK.one() else ""
+    more = (f"\nwhat he says to himself (the dare and the send-on moment touch THIS): {own}" if own else "") + (f"\npitch (THE PITCH: its power, its catch, its price and what sticks stay as they are; all else is yours): {pitch}" if pitch else "") + (f"\nwhat our last films lost, the newest first: {', '.join(lost)}. Never the kind of the first one." if lost else "")
     bt = _hit_teaches(idea)
     if bt:
         more = (more + "\n\n" + bt) if more else "\n\n" + bt
@@ -2522,6 +2520,7 @@ def write(idea, ep, ask=None, spent=None, keep=None, stop=None, work=None, next_
         raise NotTold("telling: the reply could not be read twice (no story was told): while films are painted no paper is written line by line")
     if told:      # T1: the words are final; the paper divides them and nothing after rewrites them
         spine = dict(spine, telling=told); lines, chapters = TL.paper(told, spine, purse, ask, book); lines = one_place(lines); said, found, yard = [], {}, None
+        if (heard := TL.listened(book)) is not None: spine["listener"] = heard      # 1 Jan 2027: his score of the telling that was kept, 0 to 10, whole: which waiting story is filmed next; missing where nobody listened, never a 0
     else:
         lines, chapters = best("words", tries[1], lambda k, made: words_step(spine, purse, ask, book, k), lambda v: "\n".join((f"{l['who']}: " if l.get("who") else "") + _heard_seen(l) for l in v[0]), purse, ask, book, lambda v: broken_n(v, spine))
         lines = _opinion(lambda: weak_step(lines, purse, ask, book, spine), lines, ep)
