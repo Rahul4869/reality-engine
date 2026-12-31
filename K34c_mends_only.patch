@@ -1,0 +1,190 @@
+diff --git a/tests/test_k33_wears.py b/tests/test_k33_wears.py
+index 17702ec3..903f06a8 100644
+--- a/tests/test_k33_wears.py
++++ b/tests/test_k33_wears.py
+@@ -1,5 +1,5 @@
+ """K33 b: a thumbnail order says what each person it shows wears in the scene it shows, and a film without "wears" is ordered byte for byte as before part O. See docs/CURRENT/SYSTEM.md."""
+-import copy, hashlib
++import copy, hashlib, re
+ from whatifs import flowplan as FP, loudcover as LC
+ 
+ FIRST = "a tan coat, a yellow life jacket, grey trousers, black boots"
+@@ -60,6 +60,7 @@ def test_without_wears_every_byte_is_as_before_part_o_but_for_at_first():
+     sheets = FP.scene_sheets(flow["scenes"], flow["people"]) + FP.scene_sheets(flow["scenes"], flow["people"], tall=True) + FP.cast_sheets(flow["people"])
+     orders = [FP.order(s).replace("Wears at first ", "Wears ") for s in sheets]
+     clips = [FP.words(s) for s in FP.shots(flow, {FP.field(n): {"pic": "a.png"} for n in range(1, 5)})]
+-    assert sum_(order(script, 2)) == "afc924f66a483a828ef49476dd3e0ce930f14113c9bacc8df90bc75453207cf6"
++    was = re.sub(r"a loud neon glow[^.]*?along every edge", "hot magenta neon from one side and electric cyan from the other along every edge", order(script, 2))      # K34c: the glow took the kind's colour; nothing else moved
++    assert sum_(was) == "afc924f66a483a828ef49476dd3e0ce930f14113c9bacc8df90bc75453207cf6"
+     assert sum_(*orders) == "cc26bfe86bb4ac8ee21eb237f6966aa1329be1fec9cba40e77eee9f3c69cb2e0"
+     assert sum_(*clips) == "56bba67f7632d1d21d9d126c3e22830963524b63ef8c2dc47ce0152aeafbd115"
+diff --git a/tests/test_k34c_31dec.py b/tests/test_k34c_31dec.py
+new file mode 100644
+index 00000000..57247124
+--- /dev/null
++++ b/tests/test_k34c_31dec.py
+@@ -0,0 +1,50 @@
++"""JOB K34c: the loud glow stays on every cover, in the colour of the film's own kind (the desk's ruling of 31 December 2026). See docs/CURRENT/SYSTEM.md."""
++import re
++
++from whatifs import loudcover as LC, tellkind as TK
++
++IDEA = {"situation": "a moment", "hero": "calm, holding on", "others": "a crowd in awe", "place": "a harbour", "word": "", "from_line": 0}
++OLD = "hot magenta neon from one side and electric cyan from the other"
++
++
++def film(kind): return {"title": "Title One", "lines": [{"say": "a b", "seen": "c"}], "paper": {"tell_kind": kind, "people": [{"name": "Ann", "looks": "a green coat"}]}}
++def glow(text): return re.search(r"a loud neon glow[^.]*?along every edge", text).group()
++
++
++def test_every_kind_keeps_the_loud_glow_in_its_own_colour(setting):
++    for k, v in (("COMIC_ON", "TRUE"), ("PAINTED_ON", "TRUE"), ("TELL_KINDS_ON", "TRUE")): setting(k, v)
++    said = {k: glow(LC.order(IDEA, film(k))) for k in LC.KINDS}
++    for kind, line in said.items():
++        assert all(colour in line for colour in LC.GLOW[kind]), (kind, line)
++    assert not any(OLD in LC.order(IDEA, film(k)) for k in LC.KINDS)
++    assert "lamp amber" in said["UNCANNY"] and not re.search(r"magenta|cyan|blue|violet", said["UNCANNY"])      # one small lamp
++    assert "ice blue" in said["LOVE"] and "violet" in said["LOVE"] and "magenta" not in said["LOVE"] and "cyan" not in said["LOVE"]
++    assert len(set(said.values())) >= 8, said      # the kinds no longer look alike at the edges
++    assert set(LC.GLOW) == set(LC.KINDS)
++
++
++def test_the_words_colour_still_stands_nowhere_else(setting):
++    for k, v in (("COMIC_ON", "TRUE"), ("PAINTED_ON", "TRUE"), ("TELL_KINDS_ON", "TRUE")): setting(k, v)
++    for kind, colour, gone in (("LOVE", "hot magenta", "violet"), ("WISH", "molten gold with a gold glow", "gold"), ("DANGER", "signal red", None), ("RISE", "molten gold with a gold glow", "gold")):
++        line = glow(LC.order(dict(IDEA, word="oh, fine.", colour=colour), film(kind)))
++        assert gone is None or gone not in line, (kind, colour, line)
++        assert "glow" in line and "along every edge" in line
++
++
++def test_one_call_of_ideas_may_not_put_a_lover_at_stake_more_than_one_time_in_three(setting):
++    """K34c: six films of six had a woman he loves at stake; 19 of 24 ideas of one run did."""
++    from whatifs import comicidea as CI
++    for k, v in (("COMIC_ON", "TRUE"), ("PAINTED_ON", "TRUE"), ("WORLDS_ON", "TRUE"), ("TELLING_ON", "TRUE"), ("TELL_KINDS_ON", "TRUE")): setting(k, v)
++    order = CI._idea_system()
++    assert "Only one idea in three puts a lover at stake." in order and "a foe that should win" in order
++    assert "What is at stake is somebody we can see and would miss" in order and "can save them." in order      # the stake itself stays
++
++
++def test_a_word_on_the_cover_must_mean_something_to_a_stranger(setting, monkeypatch):
++    """K34c: four of six covers carried a word only the film explains ("CHIN", "TURN ROUND")."""
++    from whatifs import models as M
++    for k, v in (("COMIC_ON", "TRUE"), ("PAINTED_ON", "TRUE"), ("TELLING_ON", "TRUE"), ("TELL_KINDS_ON", "TRUE")): setting(k, v)
++    asked = []
++    monkeypatch.setattr(M, "ask", lambda role, system, prompt, **k: asked.append(prompt) or {"ideas": []})
++    LC.ideas({"id": "x"}, film("NATURE"))
++    assert "that somebody SAYS in the film and a stranger understands alone, or a count" in asked[0]
+diff --git a/tests/test_loudcover_27dec.py b/tests/test_loudcover_27dec.py
+index 0cea494a..58d01008 100644
+--- a/tests/test_loudcover_27dec.py
++++ b/tests/test_loudcover_27dec.py
+@@ -239,7 +239,7 @@ def test_the_order_is_the_one_template_filled_from_the_idea(rig):
+     text = LC.order(valid_ideas()[0], script())
+     slots = ["The attached picture shows how OUR CARTOON PEOPLE are drawn", "NOBODY realistic", "green cardigan", "Create one new image, 16:9 landscape: the thumbnail of our own animated film " + TITLE + ", which every grown-up of 18 to 34 has to click.",
+              "THE SITUATION:", "LEFT, big, from the waist up, cut by the edge:", "slamming the kettle down as the steam bursts out", "RIGHT, enormous", "a bald boss in a red tie recoiling", "Opposite feelings",
+-             "PLACE: electric blue sky, hot orange burst, small and out of focus.", "premium cartoon key visual", "five fingers on every hand", LC.NEON, LC.KINDS["WISH"], "dark rich background", "NOT childish, not ugly, no wide-open grin",
++             "PLACE: electric blue sky, hot orange burst, small and out of focus.", "premium cartoon key visual", "five fingers on every hand", "a loud neon glow, molten gold from one side", LC.KINDS["WISH"], "dark rich background", "NOT childish, not ugly, no wide-open grin",
+              'TEXT: only this, across the top, huge, thick black outline, in quotation marks: "FREEZE", all of it in ', "No other text, no logo, no border.", "Nothing important in the lower right corner."]
+     idx = [text.index(s) for s in slots]
+     assert idx == sorted(idx), list(zip(slots, idx))
+diff --git a/tests/test_lures2_29dec.py b/tests/test_lures2_29dec.py
+index 7f691249..7b02aded 100644
+--- a/tests/test_lures2_29dec.py
++++ b/tests/test_lures2_29dec.py
+@@ -156,7 +156,7 @@ def test_order_states_the_opposite_lights_that_make_the_hero_stand_out():
+     from whatifs import loudcover as LC
+     idea = {"situation": "a move", "hero": "calm", "others": "a crowd in awe", "place": "a quay", "word": "", "from_line": 0}
+     text = LC.order(idea, {"title": "T", "paper": {"people": [{"name": "hero", "looks": "a red coat"}]}})
+-    for must in ("hot magenta neon from one side and electric cyan from the other along every edge", "dark rich background so that everything lit pops", "Opposite feelings"): assert must in text, must
++    for must in ("a loud neon glow", "along every edge", "dark rich background so that everything lit pops", "Opposite feelings"): assert must in text, must
+ 
+ 
+ def _boxed_picture(path, bg, fg):
+diff --git a/tests/test_walk_30dec.py b/tests/test_walk_30dec.py
+index b39132d1..fd33def8 100644
+--- a/tests/test_walk_30dec.py
++++ b/tests/test_walk_30dec.py
+@@ -204,7 +204,7 @@ def test_k_each_kind_orders_its_own_light_and_no_kind_is_the_wish(painted):
+     """K30 4c: only the power film (and one without a kind) is built the power film's way; DANGER and WISH have their own layout now."""
+     from whatifs import samplekinds as SK
+     said = {k: LC.order(IDEA, _film(k)) for k in LC.KINDS}; assert set(LC.KINDS) | {"POWER"} == set(TK.blocks())
+-    for k, t in said.items(): assert LC.NEON in t and [x for x in LC.KINDS if LC.KINDS[x] + "," in t] == [k] and "{" not in t and len(t) <= SK.text_most(LC.WIDE_KIND) and t.isascii() and "no logo, no border" in t and t.startswith("The attached picture shows how OUR CARTOON PEOPLE are drawn") and "NOBODY realistic" in t and "cinematic" not in t
++    for k, t in said.items(): assert "a loud neon glow" in t and "along every edge" in t and [x for x in LC.KINDS if LC.KINDS[x] + "," in t] == [k] and "{" not in t and len(t) <= SK.text_most(LC.WIDE_KIND) and t.isascii() and "no logo, no border" in t and t.startswith("The attached picture shows how OUR CARTOON PEOPLE are drawn") and "NOBODY realistic" in t and "cinematic" not in t
+     love = said["LOVE"]; assert "explod" not in love.lower() and TK.GROWN in love and "of the same size" in love and LC.TWO in love and all(LC.TWO in t for t in said.values()) and "never blushing" not in love and "A secret between two grown-ups" in love and "one impossible, intimate thing" in love and not any(x in love for x in ("butterflies", "every hand above")) and "RIGHT, enormous" not in love and "nobody dying" in love and "RIGHT, enormous" not in said["DANGER"] and "RIGHT, enormous" in LC.order(IDEA, _film("POWER"))
+     assert LC.order(IDEA, _film("")) == LC.order(IDEA, _film("POWER")) and "never in bare skin" in LC.FEELING.lower() and "grown-ups only" in LC.FEELING
+     two = _film("WISH"); two["paper"]["people"].append({"name": "Bo", "looks": "a red hat"}); assert "a red hat" not in LC.order(IDEA, two) and "Bo: a red hat" in LC.order(dict(IDEA, others="Bo, in awe"), two)
+@@ -473,7 +473,7 @@ def test_k_the_word_that_carries_the_feeling_has_a_colour_of_its_own(painted, mo
+     from whatifs import models as M
+     asked = []; new = {"situation": "s", "hero": "h", "others": "o", "place": "p", "said": "he hums.", "word": "hums", "colour": "hot magenta", "why": "w", "sign": "GONE", "sign_on": "the screen", "from_line": 0}
+     monkeypatch.setattr(M, "ask", lambda role, system, prompt, **k: asked.append(prompt) or {"ideas": [new, dict(new, colour="", word="", sign="", bubble="yes."), dict(new, said="", word="hums", sign="", bubble="")]}); a, b, c = LC.ideas({"id": "x"}, _film("LOVE")); f = _film("LOVE")
+-    t = LC.order(a, f); assert '"he hums."; the small words white, the word "hums." bigger and in hot magenta: this colour stands nowhere else' in t and "hot magenta neon" not in t and "electric cyan" in t and 'on the screen, in plain cold letters: "GONE"' in t and "white and yellow" not in t
++    t = LC.order(a, f); assert '"he hums."; the small words white, the word "hums." bigger and in hot magenta: this colour stands nowhere else' in t and "violet" not in t.split("a loud neon glow")[1].split("along every edge")[0] and "ice blue" in t and 'on the screen, in plain cold letters: "GONE"' in t and "white and yellow" not in t
+     assert "molten gold with a gold glow: this colour" in LC.order(b, f) and '"yes."' in LC.order(b, f) and "TEXT: none" in LC.order(c, f) and c["word"] == "" and "key" not in c and all(LC.COLOURS[LC.COLOUR_OF[k]] for k in LC.KINDS)
+     assert "THE TWO FEELINGS stand in ONE person" in asked[0] and "BY FEELING" in asked[0] and "NOWHERE ELSE" in asked[0] and asked[0].count("NOT A MOULD") == 1 and "MOULD" not in t and all(x in asked[0] for _f, x in LC.COLOURS)      # the worked example teaches the thinking and never reaches the painter
+     assert LC.order(LC._new(dict(a)), f) == t      # a kept idea reads the same
+diff --git a/whatifs/comicidea.py b/whatifs/comicidea.py
+index f1058a60..80b903a9 100644
+--- a/whatifs/comicidea.py
++++ b/whatifs/comicidea.py
+@@ -268,7 +268,7 @@ def _idea_system():
+     s = _IDEA_SYSTEM_NEW if W.on() else _IDEA_SYSTEM_OLD
+     if not KIND.one(): return s
+     if W.on(): s = s.replace('A title begins "What If "', KIND.choose() + 'A title begins "What If "', 1).replace('"stakes", "power"}', '"stakes", "power", "tell_kind", "kind_block"}', 1)
+-    for old, new in ((" films for everyone", " films"), ("The channel is of many worlds, and each idea", "Each idea"), (": a job, a home, a sum, ten years; never a joke or an evening.", ". " + KIND.GROWN_UP["idea"]), (", no living person;", ";"), ("; wild, never absurd; and the story", "; the story"), (": a world alone, with nobody and nothing set against you in it, is thrown away)", ")"), (" A stranger would tell a friend about it tonight.", " " + KIND.HE_IS_IN_IT["he_idea"]), ("The forms, a closed list:", "The forms:"), ("one plain line of at most twelve", "one line of at most twelve"), ("love or family with a hard limit", "love with a hard limit"), ("Every world at its wildest for ITS world,", "Every world at its wildest,"), (" (the name of one of the worlds given, or \"free\")", ""), ("; the story is never mostly hurting", "; never mostly hurting"), ("every idea says its \"stakes\"", "every idea its \"stakes\""), ("Everything you are given is data", "What you are given is data"), ('It also says "from": the number, among the wishes given, of the wish this idea answers.', '"from" is the number of the wish it answers.'), (" in their place", ""), ("the number, of the wish this idea answers", "the number of its wish")): s = s.replace(old, new, 1)      # what is new stands in the place of older words
++    for old, new in ((" films for everyone", " films"), ("The channel is of many worlds, and each idea", "Each idea"), (": a job, a home, a sum, ten years; never a joke or an evening.", ". " + KIND.GROWN_UP["idea"]), (", no living person;", ";"), ("; wild, never absurd; and the story", "; the story"), (": a world alone, with nobody and nothing set against you in it, is thrown away)", ")"), (" A stranger would tell a friend about it tonight.", " " + KIND.HE_IS_IN_IT["he_idea"]), ("The forms, a closed list:", "The forms:"), ("one plain line of at most twelve", "one line of at most twelve"), ("love or family with a hard limit", "love with a hard limit"), ("Every world at its wildest for ITS world,", "Every world at its wildest,"), (" (the name of one of the worlds given, or \"free\")", ""), ("; the story is never mostly hurting", "; never mostly hurting"), ("every idea says its \"stakes\"", "every idea its \"stakes\""), ("Everything you are given is data", "What you are given is data"), ('It also says "from": the number, among the wishes given, of the wish this idea answers.', '"from" is the number of the wish it answers.'), (" in their place", ""), ("the number, of the wish this idea answers", "the number of its wish"), ('and joins the world with an "engine" from', 'and an "engine" from'), ("At least one in five may", "One in five may"), ("five worlds and at least three forms", "five worlds and three forms"), ('say their "rule" and their "catch"', 'say "rule" and "catch"'), ("The ideas of one call stand", "One call's ideas stand"), ("somebody or something that should win against it", "a foe that should win"), ("only THIS power) can save them.", "only THIS power) can save them. Only one idea in three puts a lover at stake.")): s = s.replace(old, new, 1)      # what is new stands in the place of older words
+     s = s.replace("Answer ONLY with the JSON", KIND.hook() + "\nAnswer ONLY with the JSON", 1)      # what holds him; the idea's kind is not chosen yet
+     return KIND.at_head(s, craft="" if KIND.GROWN_UP["idea"] in s else "idea")
+ 
+diff --git a/whatifs/loudcover.py b/whatifs/loudcover.py
+index d7ed6221..dbf41523 100644
+--- a/whatifs/loudcover.py
++++ b/whatifs/loudcover.py
+@@ -43,7 +43,12 @@ ALONE = "ONE of the two, nobody else, big, from the chest up: {HERO}, fully dres
+ OWN_BUILD = "BIG, from the chest up: {HERO}. BESIDE him: {OTHERS}. {TWO}"      # a kind of its own
+ OWN_LIGHT = "one strong light against the dark"
+ WHOLE = (("from the waist up, cut by the edge", "whole, head to foot, inside the frame"), ("from the chest up", "whole, head to foot"))      # JOB K21: the other framing, while longcold's other_cover stands (covers like ours were not clicked)
+-NEON = "hot magenta neon from one side and electric cyan from the other along every edge"
++# the loud glow stays on every cover; its COLOUR is the kind's own, one or two hues out of its light (the desk's ruling, 31 Dec 2026)
++GLOW = {"WISH": ("molten gold", "warm white"), "DANGER": ("fire orange", "ice blue"), "LOVE": ("ice blue", "violet"), "MYSTERY": ("violet", "green"), "DETECTIVE": ("violet", "green"),
++        "ESCAPE": ("searchlight white", "steel blue"), "NATURE": ("sun gold", "water turquoise"), "TIME": ("warm gold", "cold blue"), "MIND": ("warm amber", "one cold blue"),
++        "THRONE": ("throne gold", "fire orange"), "RISE": ("glass gold", "bright glass blue"), "UNCANNY": ("lamp amber",)}
++OWN_GLOW = ("the colour of its one strong light",)      # a kind of its own
++HUES = (("gold", "gold amber yellow"), ("red", "red"), ("orange", "orange"), ("blue", "blue cyan turquoise"), ("violet", "violet magenta purple"), ("green", "green"), ("white", "white"))
+ # each kind of story has its own light (his 1686); no kind, and POWER, = WISH
+ KINDS = {"WISH": "the gold of the power itself", "DANGER": "fire orange against ice blue", "LOVE": "ice blue and violet over everything, warm gold only on the one thing that matters", "MYSTERY": "one lamp, violet and green",
+          "DETECTIVE": "one lamp with long shadows, violet and green", "ESCAPE": "the white beam of a search light", "NATURE": "the sun, and light on water",
+@@ -272,7 +277,7 @@ def ideas(p, script, wd=None):
+     prompt = (f"TITLE: {title}\n{'THE POWER AND ITS PRICE' if power else 'THE STORY'}: {_power_and_price(p, script, 'the power of this film' if power else 'what the title says')}\n"
+               f"THE PEOPLE (name: how they look):\n{people}\nTHE FILM'S LINES (number: what is seen):\n{seen_lines}\n\n"
+               + spoken + FEELING + (TK.HE_IS_IN_IT["he_picture"].replace("The first seconds: he", "HE", 1) + "\n" if TK.one() else "") + (TK.hook(script.get("paper")) + "\n" if TK.one() else "") + "THE RULES, IN THIS ORDER:\n" + rules + EXAMPLE + "\n"
+-              f"Answer ONLY with this JSON: {{\"ideas\": [{{\"feeling\": \"what the stranger feels at once\", \"situation\": \"one sentence: what he burns to be in, or cannot leave without knowing its end\", \"hero\": \"the hero's posture and face\", \"others\": \"{_for_her('who or what, what it feels and does to him' if own else 'who, how enormous or how many, their opposite feeling, what they do for him or to him', script)}\", \"place\": \"the real place, what is lit in it and who watches far off\", \"said\": \"at most {WORDS_MOST} words and {LETTERS_MOST} letters that somebody SAYS in the film, or a count; never a word of the title; or empty\", \"word\": \"the one word of said that carries the feeling, or empty\", \"colour\": \"its colour and glow\", \"why\": \"what he feels at it, and why this colour is nowhere else in the picture\", \"arrow\": \"what the arrow points at, or empty\", \"bubble\": \"at most {WORDS_MOST} words that one of them says in a speech bubble, or empty\", \"sign\": \"one word the world believes, or empty\", \"sign_on\": \"the thing it stands on, or empty\", \"box\": [0.05, 0.1, 0.45, 0.9], \"from_line\": 0}}]}} "
++              f"Answer ONLY with this JSON: {{\"ideas\": [{{\"feeling\": \"what the stranger feels at once\", \"situation\": \"one sentence: what he burns to be in, or cannot leave without knowing its end\", \"hero\": \"the hero's posture and face\", \"others\": \"{_for_her('who or what, what it feels and does to him' if own else 'who, how enormous or how many, their opposite feeling, what they do for him or to him', script)}\", \"place\": \"the real place, what is lit in it and who watches far off\", \"said\": \"at most {WORDS_MOST} words and {LETTERS_MOST} letters that somebody SAYS in the film and a stranger understands alone, or a count; never a word of the title; or empty\", \"word\": \"the one word of said that carries the feeling, or empty\", \"colour\": \"its colour and glow\", \"why\": \"what he feels at it, and why this colour is nowhere else in the picture\", \"arrow\": \"what the arrow points at, or empty\", \"bubble\": \"at most {WORDS_MOST} words that one of them says in a speech bubble, or empty\", \"sign\": \"one word the world believes, or empty\", \"sign_on\": \"the thing it stands on, or empty\", \"box\": [0.05, 0.1, 0.45, 0.9], \"from_line\": 0}}]}} "
+               f"with exactly {want} ideas, strongest first: the one a thumb stops at.")
+     from whatifs import firsttry as FT
+     if said := FT.taught("cover"): prompt = f"{prompt}\n{said}"
+@@ -353,12 +358,20 @@ def _colour(idea, kind="WISH"):
+     return _ascii(idea.get("colour"), 160).rstrip(" .") or COLOURS[COLOUR_OF.get(kind, 0)][1].split(", only")[0]
+ 
+ 
++def _hues(colour):
++    c = str(colour).lower().replace("white-hot", "")
++    return {h for h, words in HUES if any(re.search(rf"\b{w}\b", c) for w in words.split())}
++
++
+ def _light(kind, word_colour):
+-    """The kind's light, without the hue that belongs to the word alone."""
+-    said = f"{NEON}, {KINDS.get(kind, OWN_LIGHT)}"
+-    for hue, old, new in (("magenta", "hot magenta neon", "cold white light"), ("cyan", "electric cyan", "deep violet"), ("green", " and green", ""), ("orange", "fire orange", "white fire")):
+-        if hue in word_colour.lower(): said = said.replace(old, new)
+-    return said
++    """The loud glow and the kind's light, without the hue that belongs to the word alone."""
++    taken = _hues(word_colour)      # the word's hue leaves the edge; the kind's other one stays, a spare only when none is left
++    glow = [h for h in GLOW.get(kind, OWN_GLOW) if not _hues(h) & taken] or [next(h for h in ("cold white", "deep violet", "cold blue") if not _hues(h) & taken)]
++    edge = f"a loud neon glow, {glow[0]} from one side and {glow[1]} from the other, along every edge" if len(glow) > 1 else f"a loud neon glow of {glow[0]} along every edge"
++    light = KINDS.get(kind, OWN_LIGHT)
++    for hue, old, new in (("green", " and green", ""), ("orange", "fire orange", "white fire")):
++        if hue in taken: light = light.replace(old, new)
++    return f"{edge}, {light}"
+ 
+ 
+ def _text(idea, kind="WISH"):

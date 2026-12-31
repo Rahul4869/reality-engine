@@ -48,3 +48,9 @@ Nothing else is red on b0757259.
 RULING 09:20, one line for K39f: telling.first(): a telling that came WITH its idea (ready(idea)) is told_final as it stands, word for word; K41b's openings() is only for what the pipeline told itself. A tiny patch from K41's session may come as desk/k41given-31dec by 09:40; if it is not there, do it yourself, with one test (a given telling comes out word for word).
 
 STATE 09:17 UTC: desk/k46b2-31dec 5fdafdb7  K46b: take the difference of its ONE last commit (d16f5b92..5fdafdb7); the commit below it is only its base (b0757259 with kroad and k50, which you have). Forget desk/k46b-31dec, it is empty. A grave fault a stranger saw is never posted; "hand" is set when a film is made by hand while paused (look there too for the paper that is no longer begun).
+
+STATE 09:25 UTC:
+ desk/k41given-31dec  f634f1d2  (base 5a378009): a telling that came with its idea stands word for word. Lay it on after K41b; that settles the ruling of 09:20.
+ K34c_mends_only.patch  beside this file (K34c, the late seat): lay it on AFTER K41b and K44b (git apply --3way). The glow of a cover in its kind's own colour; one idea in three with a lover at stake; a cover word a stranger understands.
+ K42c against K44b in flowplan.py: K42c's ORDER text wins whole; K44b keeps its asking a refused scene another way.
+Still to come: K38e 09:45, K44c 09:55 (only if it is there before you close; else the third update).
