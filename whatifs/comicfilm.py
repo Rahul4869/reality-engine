@@ -3845,9 +3845,9 @@ def card_words(row, h):
                       "2. Tap the download arrow and save it on your phone.",
                       f"3. Open the YouTube app and switch to the channel {channel_name()}.",
                       "4. Tap +, choose to upload a video and pick the film.",
-                      "5. Title: copy the line below.",
+                      "5. Title: copy the line below and change nothing in it: the pipeline finds the film by its title.",
                       SH._hand_title(row),
-                      f"6. {see}. Not made for kids. Altered or synthetic content: {'Yes' if REL.ai_answer({'kind': KIND}) else 'No'}.",
+                      f"6. {see}. Not made for kids. Under Show more, Attributes, AI use (older apps: Altered content): {'Yes' if REL.ai_answer({'kind': KIND}) else 'No'}.",
                       "7. Upload it, then tap Done."])
 
 def _send_card(row, h):
