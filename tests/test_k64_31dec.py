@@ -5,7 +5,7 @@ from whatifs import comicfilm as CF, comicwrite as CW, core, fakes as FK, flowpl
 
 NOW = dt.datetime(2026, 12, 31, 9, tzinfo=dt.timezone.utc)
 PEOPLE = [{"name": "Lead", "called": "the tall one in the red coat", "look": "about thirty, tall, short black hair", "clothes": "a long closed red coat, grey trousers, black boots", "child": False}]
-LIVE = {"PAINT_SHEET_KIND": "pic_gpt_wide", "USD_INR": "118.9"}
+LIVE = {"PAINT_SHEET_KIND": "pic_gpt_wide", "USD_INR": "118.9", "OWN_SHORTS_MOVER": "machine", "OWN_SHORTS_INR_MONTH": "100000"}      # job 92: these tests keep the patch's machine road and a money line that holds one
 
 
 def director(prompt):
@@ -53,6 +53,7 @@ def setup(tmp_path, monkeypatch, setting, twice=False):
     for k, x in {"OWN_SHORTS_ON": "TRUE", "PAINTED_ON": "TRUE", "PAINT_FLOW_ON": "TRUE", "PAINT_ALIVE_ON": "TRUE", "STAGE_OUT_FPS": "30", "PICTURE_HALF_PRICE_ON": "FALSE", "MASTERS_ON": "FALSE",
                  "LEARNING_ON": "FALSE", "PAUSED": "FALSE", **LIVE}.items(): setting(k, x)
     monkeypatch.setattr(OWN, "WORK", str(tmp_path / "work")); monkeypatch.setattr(core, "now_utc", lambda: NOW)
+    monkeypatch.setattr(OWN, "shelf_next", lambda now=None: "")      # job 92: the shelf's stories come first; these tests keep the patch's road from a waiting idea (tests/test_job92_own.py has the shelf)
     SPL._row(CF.IDEA, "IDEA1", NOW, json=SPL._js({"state": "waiting", "title": "What if your shadow could fight for you", "tell_kind": ""}))
     bought, sheets = [], {}
     def buy(kind, text, ep, path, refs=(), **k):
@@ -149,12 +150,17 @@ def test_never_on_a_day_another_short_of_ours_has_never_paused_and_spread_over_t
     setting("OWN_SHORTS_MONTH", "1"); setting("PAUSED", "FALSE"); assert "has its 1" in OWN.due(NOW.replace(day=29))
 
 
-def test_the_first_three_wait_for_his_ok(tmp_path, monkeypatch, setting):
-    from whatifs import shorts2 as SH
-    setup(tmp_path, monkeypatch, setting); seen = []
+def test_only_the_very_first_waits_for_a_look_48_hours_at_most(tmp_path, monkeypatch, setting):
+    """Job 92 (ADDED 01:28 IST): FIRST_OK goes. The very first own Short, all its checks passed, waits FIRST_WAIT_H hours for a look and his silence posts it; a later one waits for nobody."""
+    from whatifs import shorts2 as SH, specials as SP
+    setup(tmp_path, monkeypatch, setting); seen, waits = [], []
     monkeypatch.setattr(SH, "_hand_over", lambda rec, sc, out, cov, reviewed, now, gates=None: (seen.append(reviewed), {})[1])
+    monkeypatch.setattr(SH, "_not_checked", lambda gates: "")
+    monkeypatch.setattr(SP, "_await_review", lambda path, c, kind, ep, beats, checks="", seen="", wait_h=None, fid=None: (waits.append((kind, checks, wait_h)), {"status": "AWAITING"})[1])
     OWN.run(NOW, rehearse=True, take=take_of([]), vision=lambda *a, **k: {})
-    assert seen == [0] and core.S("SHORTS_REVIEW_FIRST_N", int) >= 1      # reviewed 0: under SHORTS_REVIEW_FIRST_N it waits for his Approve
+    assert waits == [("short", "pass", OWN.FIRST_WAIT_H)] and seen == [] and OWN.FIRST_WAIT_H == 48
+    OWN.run(NOW + dt.timedelta(hours=1), rehearse=True, take=take_of([]), vision=lambda *a, **k: {})
+    assert len(waits) == 1 and seen and seen[0] >= core.S("SHORTS_REVIEW_FIRST_N", int)      # the second goes the ordinary road of a checked Short
 
 
 # ------------------------------------------------------------------ FALSE changes nothing
