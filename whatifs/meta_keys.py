@@ -11,8 +11,8 @@ ITEMS = {PAGE: "Meta Page key (META_PAGE_KEY)", WA: "Meta WhatsApp token (WA_TOK
 EXPLORER = "https://developers.facebook.com/tools/explorer/"
 DEBUGGER = "https://developers.facebook.com/tools/debug/accesstoken/"
 BUSINESS = "https://business.facebook.com/latest/settings"
-STEPS = {
-    PAGE: f"The way that lasts (job 97 (2)): open Meta Business Settings ({BUSINESS}). Tap Users > System users and choose your system user (or tap Add and make one with the Admin role). "
+STEPS = {      # job 97 (2): the Page key is taught the way that never ends
+    PAGE: f"The way that lasts: open Meta Business Settings ({BUSINESS}). Tap Users > System users and choose your system user (or tap Add and make one with the Admin role). "
           "Tap Assign assets and give it your Page and its Instagram account, with full control. "
           "Tap Generate token, pick your app, and set the token's expiry to Never. "
           "Select pages_show_list, pages_read_engagement, pages_manage_posts, instagram_basic, instagram_content_publish and instagram_manage_insights, tap Generate token and copy it. "
