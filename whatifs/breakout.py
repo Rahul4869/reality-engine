@@ -215,25 +215,129 @@ def late_hits(now):
         if y in far and t and S("BREAKOUT_WINDOW_H", float) + 26 < (now - t).total_seconds() / 3600 <= LATE_DAYS * 24: vids.append((str(r.get("video_key") or ""), y, r["published"], "short")); views[y] = LIFE.counted(r)
     return hits(vids, views, now)
 
+REELS_LEAST, REELS_DAYS, REELS_X = 3, 60, 5      # 1 Jan 2027: our own middle speaks from so many Reels with a count at 48 hours, of the last so many days; a hit stands so many times over it
+REEL_NAMES = {"instagram": "Instagram", "facebook": "Facebook"}
+HAND = "reelhand"      # tab Stories, one row: what was read of the account's Reels that a person posted
+
+def _plays(r):
+    try: d = json.loads(r.get("plays") or "{}")
+    except (TypeError, ValueError): return {}
+    return d if isinstance(d, dict) else {}
+
+def reel_hit(n, others, sig=None):
+    """THE ONE JUDGEMENT of a Reel: (why it is a hit, the middle it stands over or None, the line), ("", None, 0) = none. n = its plays, None = not known. HIT_VIEWS plays; or REEL_HIT_FLOOR plays and REELS_X times the middle of `others`
+    (our other Reels' counts at 48 hours on the same platform, REELS_LEAST at least); or it is SENT ON: SEND_HOT_REACH people reached, SEND_HOT_MIN shares and reposts, and SEND_HOT_SHARE of the people reached. A figure that is not there is no verdict."""
+    line, floor = S("HIT_VIEWS", float), S("REEL_HIT_FLOOR", float); sig = sig or {}
+    if n is not None and 0 < line <= n: return "plays", None, line
+    if n is not None and floor > 0 and len(others) >= REELS_LEAST and n >= max(floor, REELS_X * (mid := statistics.median(others))): return "own", mid or None, floor
+    if S("SEND_HOT_ON", bool) and sig.get("reach") is not None and (sig.get("shares") is not None or sig.get("reposts") is not None):
+        reach, sent = float(sig["reach"]), float(sig.get("shares") or 0) + float(sig.get("reposts") or 0)
+        if reach >= max(1.0, S("SEND_HOT_REACH", float)) and sent >= S("SEND_HOT_MIN", float) and sent >= S("SEND_HOT_SHARE", float) * reach: return "sent", None, line
+    return "", None, 0
+
+def _has_place(key, now):
+    """May this Reel's Short have a follow-up INSIDE the month? Only a scene Short: its follow-up is its film's next scene and takes one of the month's places (scenecut.follow_due), never one on top; not in a full month nor past the month's money."""
+    from whatifs import governor as G, scenecut as SC
+    if not SC.scene_of(SC._special(key)) or SC._month_made(now) >= S("SCENE_SHORTS_MONTH", int) or SC._machine_short(now): return False
+    return not G.costs_unread() and G.own_spend_inr() < G.cap_inr()
+
+def _about(key):
+    """What a Reel's count at 48 hours is kept beside: its first words and the kind of its film."""
+    from whatifs import ladder as LAD, scenecut as SC
+    lid = SC.scene_of(SC._special(key)); m = next((m for m in (SC._state(lid)["made"] if lid else []) if m.get("ep") == key), {}); row = LAD.row(key) or {}
+    return {k: v for k, v in {"hook": " ".join(str(row.get("hook") or row.get("title") or "").split())[:120], "film": str((m.get("about") or {}).get("kind") or "")[:60]}.items() if v}
+
+def _mark(was, n, age, now):
+    """What is kept of one count: the first after hour 24 and after hour 48, the newest and when."""
+    mark = {} if age < 24 else {"24": n} if age < 48 and "24" not in was else {"48": n} if 48 <= age <= S("BREAKOUT_WINDOW_H", float) + 26 and "48" not in was else {}
+    return {k: v for k, v in was.items() if k != "why"} | mark | {"now": n, "at": iso(now)}
+
+def _middles(rs, now):
+    """{platform: {a Reel's id: its count at 48 hours}} of the last REELS_DAYS days, those a person posted among them."""
+    out = {p: {} for p in REEL_NAMES}
+    for r in rs:
+        t, v = parse_iso(r.get("ts")), _plays(r).get("48")
+        if r.get("platform") in out and v is not None and t and 0 <= (now - t).days <= REELS_DAYS: out[r["platform"]][str(r.get("id"))] = float(v)
+    for i, d in _by_hand().items():
+        t = parse_iso(d.get("ts"))
+        if d.get("48") is not None and t and 0 <= (now - t).days <= REELS_DAYS: out["instagram"][i] = float(d["48"])
+    return out
+
+def _by_hand():
+    row = next((r for r in store().rows("Stories") if r.get("kind") == HAND), None)
+    try: return dict(json.loads((row or {}).get("json") or "{}").get("reels") or {})
+    except (TypeError, ValueError): return {}
+
+def hand_reels(now, rs=None):
+    """1 Jan 2027: the account's newest ten Reels, once a day, so that one a person posted counts: its plays stand in our middle, and one that is a hit (reel_hit) becomes a wish the next ideas are made of, told in one mail line. It orders nothing."""
+    from whatifs import comicidea as CI, publish as PUB, setplan as SPL
+    if not PUB.meta_ready(): return []
+    st = store(); rs = st.rows("Release_Sheet") if rs is None else rs; row = next((r for r in st.rows("Stories") if r.get("kind") == HAND), None)
+    if row and str(row.get("ts") or "")[:10] == iso(now)[:10]: return []
+    ours = {str(r.get("native_id")) for r in rs} | {str(r.get("ig")) for r in st.rows("Specials") if r.get("ig")}; got = PUB.ig_newest(10)
+    if got is None: return []
+    kept, told = _by_hand(), []
+    for x in got:
+        t = parse_iso(x.get("ts"))
+        if not t or x["id"] in ours or not 0 <= (now - t).days <= REELS_DAYS: continue
+        sig, _why = PUB.ig_signals(x["id"]); d = kept.get(x["id"]) or {"ts": iso(t)}; n = sig.get("views")
+        if n is not None: d = _mark(d, int(n), (now - t).total_seconds() / 3600, now)
+        kept[x["id"]] = d; others = [v for i, v in _middles(rs, now)["instagram"].items() if i != x["id"]]
+        if d.get("told") or not reel_hit(n, others, sig)[0]: continue
+        d["told"] = iso(now); told.append(x["id"]); wish = CI.wish_from_caption(x.get("caption")); CI.file_wishes([{"wish": wish, "own_reel": True}] if wish else [], now)
+        try:
+            from whatifs import notify as NT
+            NT.send("breakout", f"A Reel that was posted by hand is taking off on Instagram{f': {int(n):,} plays' if n is not None else ''}. " + ("Its wish now stands among those the next long films are made of. " if wish else "Its text names no wish we could use, so it only counts in our figures. ") + "Nothing to do; nothing is ordered and no money is added.",
+                    tier="now", default="nothing changes", expires_h=72, dedupe_key=f"reelhand|{x['id']}")
+        except Exception as e: log(f"a Reel posted by hand took off and was not told: {scrub(str(e))[:100]}", "WARN")
+    keep = dict(sorted(kept.items(), key=lambda k: str(k[1].get("ts")), reverse=True)[:40]); SPL._row(HAND, "instagram", now, ts=iso(now), json=json.dumps({"reels": keep}, separators=(",", ":")))
+    return told
+
+def reels_line():
+    """ONE line for who makes the ideas and the first seconds: our Reel that did best and the one that did worst at 48 hours against the middle of its own platform, each with its first words and the kind of its film. "" under REELS_LEAST Reels."""
+    try:
+        if not S("BEST_WORST_ON", bool): return ""
+        now = now_utc(); rs = store().rows("Release_Sheet"); mids = _middles(rs, now); got = []
+        for r in rs:
+            p, d = r.get("platform"), _plays(r); vals = list((mids.get(p) or {}).values()); v = (mids.get(p) or {}).get(str(r.get("id")))
+            if v is None or len(vals) < REELS_LEAST or not d.get("hook"): continue
+            got.append((v / max(1.0, statistics.median(vals)), f"began '{d['hook']}'" + (f", from a film of the kind {d['film']}" if d.get("film") else "") + f" ({int(v):,} plays on {REEL_NAMES[p]})"))
+        if len(got) < REELS_LEAST: return ""
+        got.sort(key=lambda x: (-x[0], x[1])); best, worst = got[0], got[-1]
+        return f"OF OUR SHORTS strangers played this one most: it {best[1]}; and this one least: it {worst[1]}." if best[0] > worst[0] else ""
+    except Exception as e: log(f"our best and worst Reels were not read: {scrub(str(e))[:100]}", "WARN"); return ""
+
 def reels(now):
-    """Row 49 (24 Dec 2026): the plays of our Reels on Instagram, kept on their row of tab Release_Sheet (the first count after hour 24 and after hour 48, and the newest); one at HIT_VIEWS starts its
-    Short's follow-ups as a hit on YouTube does (`hits`). A Reel is asked at every tick of its first three days, then once a day to LATE_DAYS; one that Instagram refuses, once a day. Returns the ids ordered."""
-    from whatifs import ladder as LAD, publish as PUB
-    st = store(); line = S("HIT_VIEWS", float); out = []; own = {str(r.get("id")): str(r.get("yt_id") or "") for r in LAD.rows()}; had = {q.get("video_key") for q in st.rows(LAD.QUEUE)}; told = False
-    for r in [r for r in st.rows("Release_Sheet") if r.get("platform") == "instagram" and r.get("native_id") and parse_iso(r.get("ts"))]:
-        key = str(r.get("id") or ""); age = (now - parse_iso(r["ts"])).total_seconds() / 3600
-        try: was = json.loads(r.get("plays") or "{}")
-        except ValueError: was = {}
+    """Row 49 (24 Dec 2026), 1 Jan 2027 Facebook too: the plays of our Reels, kept on their row of tab Release_Sheet (the first count after hour 24 and after hour 48, and the newest; for Instagram also "sig": reach, shares, reposts, saved,
+    skip rate). One that reel_hit calls a hit starts its Short's follow-up, one a Short whatever the platform: at HIT_VIEWS as a hit on YouTube does (`hits`), at the two lower lines only inside the month (_has_place); none in a pause.
+    A Reel is asked at every tick of its first three days, then once a day to LATE_DAYS; one that is refused, once a day. Returns the ids ordered."""
+    from whatifs import ladder as LAD, manage as MG, publish as PUB
+    st = store(); out = []; own = {str(r.get("id")): str(r.get("yt_id") or "") for r in LAD.rows()}; had = {q.get("video_key") for q in st.rows(LAD.QUEUE)}; told = set(); rs = st.rows("Release_Sheet"); mids = _middles(rs, now); held = None
+    for r in [r for r in rs if r.get("platform") in REEL_NAMES and r.get("native_id") and parse_iso(r.get("ts"))]:
+        key = str(r.get("id") or ""); p = r["platform"]; age = (now - parse_iso(r["ts"])).total_seconds() / 3600; was = _plays(r); sig = {}
         if not 0 <= age <= LATE_DAYS * 24 or ((age > S("BREAKOUT_WINDOW_H", float) + 26 or was.get("why")) and str(was.get("at") or "")[:10] == iso(now)[:10]): continue
-        n, why = PUB.ig_plays(r["native_id"])
-        if n is None:
+        if p == "instagram": sig, why = PUB.ig_signals(r["native_id"]); n = sig.get("views")
+        else: n, why = PUB.fb_plays(r["native_id"])
+        if n is None and not sig:
             if why != PUB.NOT_YET:
-                st.update_where("Release_Sheet", {"id": key, "platform": "instagram"}, {"plays": json.dumps(was | {"at": iso(now), "why": why})})
-                if not told: told = True; log(f"the plays on Instagram are not known: {why}", "WARN")
+                st.update_where("Release_Sheet", {"id": key, "platform": p}, {"plays": json.dumps(was | {"at": iso(now), "why": why})})
+                if p not in told: told.add(p); log(f"the plays on {REEL_NAMES[p]} are not known: {why}", "WARN")
             continue
-        mark = {} if age < 24 else {"24": n} if age < 48 and "24" not in was else {"48": n} if 48 <= age <= S("BREAKOUT_WINDOW_H", float) + 26 and "48" not in was else {}
-        st.update_where("Release_Sheet", {"id": key, "platform": "instagram"}, {"plays": json.dumps({k: v for k, v in was.items() if k != "why"} | mark | {"now": n, "at": iso(now)})})
-        if 0 < line <= n and key in own and key not in had and LAD.order_followup(key, own[key], float(n), None, max(1, int(age)), now, line=line, where=" on Instagram"): out.append(key)
+        d = _mark(was, int(n), age, now) if n is not None else was | {"at": iso(now)}
+        if len(sig) > 1: d["sig"] = {k: v for k, v in sig.items() if k != "views"}
+        if "48" in d and "48" not in was:
+            mids[p][key] = float(d["48"])
+            try: d.update(_about(key))
+            except Exception as e: log(f"what Reel {key} began with was not read: {scrub(str(e))[:100]}", "WARN")
+        st.update_where("Release_Sheet", {"id": key, "platform": p}, {"plays": json.dumps(d)})
+        if key not in own or key in had: continue
+        how, mid, line = reel_hit(n, [v for k, v in mids[p].items() if k != key], sig)
+        if how and held is None: held = MG.paused()
+        if not how or held or how != "plays" and not _has_place(key, now): continue
+        said = f"{int(sig['reach']):,} people reached and {int(sig.get('shares') or 0) + int(sig.get('reposts') or 0)} of them sent it on" if how == "sent" else ""
+        if LAD.order_followup(key, own[key], float(n or 0), mid, max(1, int(age)), now, line=line, where=f" on {REEL_NAMES[p]}", said=said): out.append(key); had.add(key)
+    try: hand_reels(now)
+    except Exception as e: log(f"the Reels posted by hand were not read: {type(e).__name__}: {scrub(str(e))[:160]}", "WARN")
     try: from whatifs import scenecut as SC; SC.ig_line_watch(now)      # 28 Dec 2026: the Instagram search line's verdict, read here once a week at most, where Instagram's plays are read anyway
     except Exception as e: log(f"the Instagram search line was not judged: {type(e).__name__}: {scrub(str(e))[:160]}", "WARN")
     return out

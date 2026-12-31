@@ -189,9 +189,13 @@ def _before(ep, but=""):
 def _our_ends(ep):
     """K40: the one line of our best and our worst films (longlearn.ends_line), "" while it cannot be had."""
     try:
-        from whatifs import longlearn
-        return longlearn.ends_line("story", ep)
+        from whatifs import breakout, longlearn
+        return "\n\n".join(x for x in (longlearn.ends_line("story", ep), breakout.reels_line()) if x)
     except Exception as e: log(f"comic writing: our best and worst were not read ({scrub(e)[:80]})", "WARN", ep); return ""
+
+def _reels_said():
+    from whatifs import breakout
+    return breakout.reels_line()
 
 def too_long_words(): return int(CW.seconds()[1] * CW.WPS * MOST_SHARE)
 
@@ -424,7 +428,7 @@ def openings(idea, spine, text, purse, ask, book):
     if not rest: return text
     title = " ".join(str(idea.get("title") or "").split()); picture = " ".join(str(spine.get("first") or "").split())
     system = "\n\n".join(x for x in (law(), TK.note(idea), OPENINGS) if x)
-    prompt = "\n\n".join(x for x in (f"TITLE\n{title}", f"THE FILM'S FIRST PICTURE\n{picture}" if picture else "", f"THE FIRST PASSAGE\n{first}", f"THE PASSAGE THAT FOLLOWS (stays word for word)\n{_cut_passage(rest)[0]}") if x)
+    prompt = "\n\n".join(x for x in (f"TITLE\n{title}", f"THE FILM'S FIRST PICTURE\n{picture}" if picture else "", f"THE FIRST PASSAGE\n{first}", f"THE PASSAGE THAT FOLLOWS (stays word for word)\n{_cut_passage(rest)[0]}", _reels_said()) if x)
 
     def write():
         from whatifs import governor as G

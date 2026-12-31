@@ -1626,11 +1626,46 @@ def ig_plays(mid):
     """Row 49 (24 Dec 2026): (how often one Reel of ours was played on Instagram, "") or (None, why). Meta's media insights, metric `views` (up to 48 hours behind; an empty answer = not there yet).
     Its Page key needs the right instagram_manage_insights; without it Meta answers with an error, and that is the why."""
     if FAKE or not mid: n = _fault("instagram", "plays"); return (n, "") if n is not None else (None, NOT_YET)
-    try: r = requests.get(gv() + f"{mid}/insights", headers=MH(), params={"metric": "views"}, timeout=30).json()
-    except Exception as e: return None, f"Instagram did not answer: {scrub(e)[:120]}"
-    if r.get("error"): return None, f"Instagram refused it (code {r['error'].get('code')}): {scrub(r['error'].get('message'))[:160]}"
-    try: return int(next(x for x in r.get("data") or [] if x.get("name") == "views")["values"][0]["value"]), ""
-    except (StopIteration, KeyError, IndexError, TypeError, ValueError): return None, NOT_YET
+    got, why, _code = _insights("Instagram", f"{mid}/insights", ("views",)); n = got.get("views")
+    return (int(n), "") if n is not None else (None, why or NOT_YET)
+
+IG_SIGNALS = ("views", "reach", "shares", "reposts", "saved", "ig_reels_avg_watch_time", "reels_skip_rate")      # Meta's page "Instagram Media Insights", 17 Dec 2026
+IG_IN_DEVELOPMENT = ("reels_skip_rate",)      # the page marks it so (views too, which has answered since 2025 and is what everything here is read by)
+def _insights(who, path, names):
+    """({metric: number}, why not, Meta's error code or None): one insights call. A metric Meta leaves out of its answer is not there yet, never 0."""
+    try: r = requests.get(gv() + path, headers=MH(), params={"metric": ",".join(names)}, timeout=30).json()
+    except Exception as e: return {}, f"{who} did not answer: {scrub(e)[:120]}", None
+    if r.get("error"): return {}, f"{who} refused it (code {r['error'].get('code')}): {scrub(r['error'].get('message'))[:160]}", r["error"].get("code")
+    out = {}
+    for x in r.get("data") or []:
+        try: out[str(x["name"])] = float(x["values"][0]["value"])
+        except (KeyError, IndexError, TypeError, ValueError): continue
+    return out, "", None
+
+def ig_signals(mid):
+    """1 Jan 2027: ({"views", "reach", "shares", "reposts", "saved", "ig_reels_avg_watch_time" (ms), "reels_skip_rate"}: what Instagram says of one Reel, "") or ({}, why). One call; when Meta refuses the list it is asked once more
+    without the metrics still in development, and then for the plays alone, so that one refused word never loses the others. A key without the right is not asked again."""
+    if FAKE or not mid:
+        n, why = ig_plays(mid); got = {**({"views": n} if n is not None else {}), **(_fault("instagram", "signals") or {})}; return got, "" if got else why
+    got, why, code = _insights("Instagram", f"{mid}/insights", IG_SIGNALS)
+    for names in ([m for m in IG_SIGNALS if m not in IG_IN_DEVELOPMENT], ["views"]):
+        if code in (None, 10, 190, 200): break
+        got, why, code = _insights("Instagram", f"{mid}/insights", names)
+    return got, why or ("" if got else NOT_YET)
+
+def ig_newest(n=10):
+    """The newest n Reels of the account, however they were posted: [{"id", "ts", "caption"}]; None = Instagram did not say."""
+    if FAKE: return _fault("instagram", "newest", [])
+    try: r = requests.get(gv() + f"{S('IG_USER_ID')}/media", headers=MH(), params={"fields": "id,timestamp,caption,media_product_type", "limit": 2 * n}, timeout=30).json()
+    except Exception: return None
+    if r.get("error") or not isinstance(r.get("data"), list): return None
+    return [{"id": str(x["id"]), "ts": str(x.get("timestamp") or ""), "caption": str(x.get("caption") or "")} for x in r["data"] if x.get("id") and x.get("media_product_type") == "REELS"][:n]
+
+def fb_plays(vid):
+    """1 Jan 2027: (how often one Reel of ours was played on Facebook, replays too, "") or (None, why), as ig_plays. Meta's page "Video Insights", Reels metrics: fb_reels_total_plays; its Page key needs the right read_insights."""
+    if FAKE or not vid: n = _fault("facebook", "plays"); return (n, "") if n is not None else (None, NOT_YET)
+    got, why, _code = _insights("Facebook", f"{vid}/video_insights", ("fb_reels_total_plays",)); n = got.get("fb_reels_total_plays")
+    return (int(n), "") if n is not None else (None, why or NOT_YET)
 
 def fb_reel_finish(description, vid, ai=None):
     """v12 V2c-b2: the parameters of the call that publishes a Facebook Reel, built WITHOUT a network call (ai = Meta's AI self-disclosure; None = the

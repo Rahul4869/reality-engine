@@ -2541,6 +2541,11 @@ DEFAULTS = {
   "PART2_VIEWS": ("5000", "1 Jan 2027: a long film that is our best so far and has this many YouTube views 72 hours after it went public gets a true Part 2 (the same hero against a bigger enemy), one at a time and the next only when the last one beat our middle; 0 = never"),
   "SISTER_VIEWS": ("1000", "1 Jan 2027: a long film with this many YouTube views at 48 hours, and at least twice our film before it, gets a sister: the next free film takes the same wish against another opponent in another place, unless the film gets a Part 2; 0 = never by this line"),
   "FOLLOW_DAY_VIEWS": ("2000", "1 Jan 2027: a long film with this many YouTube views in one day, and more than the day before, gets such a sister too, one a film; 0 = never by this line"),
+  "REEL_HIT_FLOOR": ("1500", "1 Jan 2027: a Reel of ours on Instagram or Facebook with at least this many plays, and five times the middle of our other Reels there, gets one follow-up inside the month's places; 0 = only at HIT_VIEWS"),
+  "SEND_HOT_ON": ("TRUE", "1 Jan 2027: TRUE = a Reel that people send on to others is a hit too, however few plays it has (the three cells below)"),
+  "SEND_HOT_REACH": ("500", "1 Jan 2027: a Reel is judged by how often it is sent on once Instagram showed it to this many people"),
+  "SEND_HOT_MIN": ("5", "1 Jan 2027: ... and it was shared or reposted at least this many times"),
+  "SEND_HOT_SHARE": ("0.01", "1 Jan 2027: ... and that is at least this share of the people reached (0.01 = 1 in 100)"),
   "DESC_STORY_FIRST_ON": ("TRUE", "31 Dec 2026: TRUE = the words under a film open on its story and the link to the next film comes after those sentences; FALSE = the link first"),
   "NOT_SHOWN_ON": ("TRUE", "31 Dec 2026: TRUE = what two or more viewers of a long film asked because it did not show it (what a thing was, who somebody is, why somebody did it) reaches the next film's writer as one line; FALSE = not counted"),
 }

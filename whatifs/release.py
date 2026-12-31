@@ -1481,6 +1481,23 @@ def again(sid, now=None):
     for r in records(sid): _save(sid, r["platform"], now, checked="")
     return f"kept: {sid} is sent once more to {', '.join(NAMES[p] for p in ps)} at the next pass; you are told again if it still does not go up"
 
+def scenes_again(lid, now=None):
+    """1 Jan 2027 (longcold, a long film hardly shown to anybody): the finished scene Shorts of film `lid` that are up on YouTube and never went up on Instagram or Facebook get one more try there at the next pass (settle), through every
+    door as before. Only a platform that is connected, and only a record that ended without an upload; what does not fit there or is there already stays. No money. Returns [(the Short, the platform)]."""
+    from whatifs import shown as SHOWN
+    now = now or now_utc(); out = []
+    for row in store().rows("Specials"):
+        sid = str(row.get("id") or ""); t0 = parse_iso(row.get("made"))
+        if row.get("kind") != "short" or SHOWN.scene_mark(row)[0] != str(lid) or not t0 or (now - t0).days > max(1, S("LADDER_WINDOW_DAYS", int)): continue
+        have = {r["platform"]: r for r in records(sid)}
+        if not _out(have.get("youtube")) or _busy(have.values(), now): continue
+        for p in ("instagram", "facebook"):
+            if _out(have.get(p)) or (have.get(p) or {}).get("state") not in (None, "", OFF, FAILED) or connected(p): continue
+            _save(sid, p, now, state=RETRY, tries=max(0, S("RELEASE_TRIES_MAX", int) - 1), note="one more try: its long film was hardly shown"); out.append((sid, p))
+        if any(s == sid for s, _p in out):
+            for r in records(sid): _save(sid, r["platform"], now, checked="")
+    return out
+
 def _missing_past(made, now):
     """v12 B7c (issue 115): past the sending window nothing can be sent any more - a Short's own memo closes itself; one whose named platforms all
     have an id by then is closed as repaired; the sheet keeps FAILED and his card is cleared at the next watchdog pass. `made` = the Specials rows
