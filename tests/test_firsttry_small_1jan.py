@@ -44,3 +44,9 @@ def test_the_look_is_asked_for_a_deed_the_machine_can_show():
 
 def test_an_order_speaks_of_rich_colours_as_our_look_is():
     seen = LF.parse({"rows": [row(1, (NORA,))]}, [{"key": "a"}], PEOPLE)["a"]; said = LF.words(seen, shot(1)); assert "rich painted colours" in said and "flat colours" not in said
+
+
+# ------------------------------------------------------------------ (e) hands on a moment sheet
+def test_a_moment_sheets_hands_may_have_four_fingers():
+    import inspect
+    asked = inspect.getsource(PB); assert "four or five fingers are both right, six or a hand that melts is wrong" in asked and "five fingers on visible hands" not in asked
