@@ -101,13 +101,13 @@ def test_the_look_says_why_and_the_order_takes_the_other_way(tmp_path, monkeypat
             wr.release(); out[j["key"]] = [path]
         return out
     def look(system, prompt, images, ep):
-        looks.append(1); no = {1: 1, 3: 0}.get(len(looks)) if bad else None      # the second scene at first, then its second try too (the look between is at the rest of the film: THE BRAKE, 1 January 2027, asks the first twelve alone)
+        looks.append(1); no = {1: 1, 3: 0}.get(len(looks)) if bad else None      # the second scene at first, then its second try too (the look between is at the rest of the film: THE BRAKE, 1 January 2027, looks at the first twelve alone)
         return {"rows": [{"row": k + 1, "ok": k != no, "why": "the red coat vanishes" if k == no else "fine"} for k in range(60)]}
     asked_to_buy = []; monkeypatch.setattr(PA, "great", lambda p, jobs, wd, fits=None, kept=None, *a: asked_to_buy.append(copy.deepcopy(jobs)) or {})
     monkeypatch.setattr(PA, "_large", lambda path: True); monkeypatch.setattr(PA, "great_most", lambda: 4); monkeypatch.setattr(PA, "great_room", lambda *a, **k: False); bad = True
     known = PA.order(p, script, wd, take, look, room=9.0)
-    first = asks[0] + asks[1]; assert len(asks) == 3 and len(asks[0]) == PA.FIRST_LOT and len(asks[2]) == 1 and len(first) == len({j["key"] for j in first}) == len(script["painted"]["shots"])      # the first lot, the rest, and only the refused one again
-    old, new = first[1], asks[2][0]
+    first = asks[0]; assert len(asks) == 2 and len(asks[1]) == 1 and len(first) == len({j["key"] for j in first}) == len(script["painted"]["shots"])      # the whole film in one start, and only the refused one again
+    old, new = first[1], asks[1][0]
     assert new["key"] == old["key"] and new["words"] != old["words"] and new["seed"] == 7001
     assert "The coat stays on, closed" in new["words"] and "vanish" not in new["words"] and "pulls the lever" not in new["words"] and "throws her whole weight" in new["words"]
     assert known["refused"] == {old["key"]: "the red coat vanishes"} and len(known["views"]) == len(first) - 1

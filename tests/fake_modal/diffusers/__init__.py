@@ -18,7 +18,10 @@ class Cosmos3DistilledModularPipeline:
         import numpy as np
         from PIL import Image
         if video is not None: return self._held(json.loads(prompt)["temporal_caption"], video, num_frames, (width, height), generator, **k)
-        words = json.loads(prompt)["temporal_caption"]; n = self.tried[words] = self.tried.get(words, 0) + 1
+        words = json.loads(prompt)["temporal_caption"]
+        if CFG.get("begun"):      # every clip this machine begins
+            with open(CFG["begun"], "a") as f: f.write(words[:40].replace("\n", " ") + "\n")
+        n = self.tried[words] = self.tried.get(words, 0) + 1
         assert image.size == (width, height) and self.free
         if "CRASHCLIP" in words: raise RuntimeError("CUDA error")
         if "SLOWCLIP" in words: time.sleep(3)

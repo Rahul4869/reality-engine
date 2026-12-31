@@ -317,7 +317,7 @@ def test_what_the_machine_fails_at_comes_back_in_one_new_try_then_is_bought_then
     looks = []
     def look(system, prompt, images, ep):
         looks.append(1); return {"rows": [no(k, 6) if len(looks) == 1 and k in (4, 6) or len(looks) == 3 and k in (0, 1, 2, 3) else {"row": k + 1, "ok": True} for k in range(60)]}
-    known = PA.order(p, script, wd, twice, look, room=9.0); assert [len(a) for a in asks] == [PA.FIRST_LOT, *([n - PA.FIRST_LOT - known["great"]] if n - PA.FIRST_LOT > known["great"] else []), 2] and all(t == 1 for _k, t in asks[-1]) and len(buys) - known["great"] == 2 == known["great_more"] and len(known["views"]) == n      # two failed twice: bought beside the film's own
+    known = PA.order(p, script, wd, twice, look, room=9.0); assert [len(a) for a in asks] == [n - known["great"], 2] and all(t == 1 for _k, t in asks[-1]) and len(buys) - known["great"] == 2 == known["great_more"] and len(known["views"]) == n      # two failed twice: bought beside the film's own
     p["purse"]["left"] = 0; buys.clear(); asks.clear(); looks.clear(); known = PA.order(p, script, wd, twice, look, room=9.0); assert not buys and len(known["views"]) == n and "2 refused scenes of FLOWFILM are shown for the seconds in which they are right" in capsys.readouterr().out      # no purse: its good seconds, played slower
     for x in ("gone without having walked", "hair grows", "melt into one", "turns into something else"): assert x in PA.ASK_FLOW
 
