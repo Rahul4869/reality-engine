@@ -13,4 +13,5 @@ desk/k50-31dec   K50 (its base is 51467f61: take its difference; one clash in co
 THE JOIN SO FAR (K39c + K39d) runs in the pull request's own tests since 07:49 UTC, commit b0757259. Its red tests come into RED_86.txt.
 desk/k45-31dec   572858cc  K45 (base 51467f61: take its difference). K45b, whole and on the join, follows 08:30 and takes its place.
 desk/k49-31dec   K49 (base 51467f61: take its difference; its new director's order goes to K42c for the one-hand version)
-Coming: K51 about 08:05; K46, K48, K38c about 08:15; K40b, K41b, K42b, K43b, K44b, K45b, K47 about 08:25; K42c 09:00.
+desk/k51-31dec   K51 (on dafb1587; mends tests/test_judge_here and other reds of RED_86 perhaps too). Two things in it are settled by the money owner (K38d, about 08:50): the January page that counts 20 long films when PAINTED_ON ships TRUE, and the pocket that falls to Rs 0 after a quiet month. Lay it on, leave those two red.
+Coming: K46, K48, K38c about 08:15; K40b, K41b, K42b, K43b, K44b, K45b, K47 about 08:25; K42c 09:00.
