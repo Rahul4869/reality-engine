@@ -1,6 +1,7 @@
 """JOB K53, the pipeline alone for a month: one film stops no other, a passed film stays on its road, nothing kept is drawn or bought again, no two jobs write one paper. No key, no network."""
 import datetime as dt, json, os, sys
 from collections import Counter
+import pytest
 from whatifs import comicfilm as CF, core, publicdoor as DOOR, publish as PUB, release as REL, setfilm as SF, setplan as SPL, shorts2 as SH, storyshort as ST
 from tests.test_comicfilm import NOW, bought_drawings, paper, road, row, script      # road, bought_drawings: fixtures
 from tests.test_great_30dec import purse                                             # a fixture
@@ -28,27 +29,63 @@ def told(): return [str(r.get("text") or "") for r in core.store().rows("Owner_A
 
 
 # ------------------------------------------------------------------ 1. one film stops no other
-def test_three_void_verdicts_at_the_check_and_the_makers_word_stands(road, monkeypatch):
-    measured(monkeypatch); road.verdicts += [VOID] * 3
-    a = CF.run(NOW); assert a["waits"].startswith("its check gave no verdict"), a
-    assert CF.due(NOW + H(2)) == "" and CF.due(NOW + H(25)) == "film"      # a paid look is not asked every two hours
+CARD = "Nobody could watch the film 'The Kettle That Flew' yet, so it is not put up. It is asked again by itself."
+
+
+def _nobody_watched(road, monkeypatch, where):
+    """Three voids in a row at `where` ("check" or "door") and code's measures find nothing: -> (the film's id, which maker each of the three was asked of)."""
+    measured(monkeypatch); cc = sys.modules["whatifs.comiccheck"]; asked = []
+    if where == "check":
+        usual = cc.verdict
+        monkeypatch.setattr(cc, "verdict", lambda rec, path=None: asked.append(bool(getattr(cc, "OTHER", False))) or usual(rec, path)); road.verdicts += [VOID] * 3
+    else:
+        usual = DOOR._judge()
+        monkeypatch.setattr(DOOR, "_judge", lambda: lambda *a: asked.append(bool(getattr(cc, "OTHER", False))) or usual(*a)); road.door += [("void", {"why": "x"})] * 3
+    a = CF.run(NOW); assert a.get("waits") and CF.due(NOW + H(2)) == "", a      # a paid look is not asked every two hours
     CF.run(NOW + H(25)); c = CF.run(NOW + H(50))
-    assert c["ok"] and c["id"] == a["id"] and checks(road) == 3 and DOOR.verdict(c["id"])[0] == "pass", c
+    assert not c["ok"] and c["id"] == a["id"] and not road.up, c      # not public
+    assert DOOR.verdict(c["id"])[0] == "void" and CF.current() is None and idea("idea-kettle")["kept"] == c["id"] and told().count(CARD) == 1
+    return c["id"], asked[:3]
 
 
-def test_three_void_verdicts_at_the_door_and_the_makers_word_stands(road, monkeypatch):
-    measured(monkeypatch); road.door += [("void", {"why": "x"})] * 3
-    a = CF.run(NOW); assert a["waits"].startswith("the door's judge gave no verdict") and CF.due(NOW + H(2)) == "", a
-    CF.run(NOW + H(25)); c = CF.run(NOW + H(50))
-    assert c["ok"] and c["id"] == a["id"] and DOOR.verdict(c["id"])[0] == "pass" and road.up, c      # passed on the very master that is sent
+@pytest.mark.parametrize("where", ["check", "door"])
+def test_three_voids_and_clean_measures_no_film_goes_public_that_nobody_watched(road, monkeypatch, where):
+    fid, asked = _nobody_watched(road, monkeypatch, where)
+    assert asked == [False, False, True], asked      # one of the three, the last, is asked of another maker's model
+    n = CF.run(NOW + H(75)); assert n["ok"] and n["id"] != fid and len(road.up) == 1, n      # the next film begins
+    if where == "check": road.verdicts += [VOID]
+    else: road.door += [("void", {"why": "x"})]
+    r = CF.run(NOW + H(100)); assert r["id"] == fid and r.get("waits"), r      # its turn again: asked anew, its voids count from 0: one void only waits
+    assert CF.current()["id"] == fid and the_paper(fid)["void_looks" if where == "check" else "void_doors"] == 1
+    r = CF.run(NOW + H(125)); assert r["ok"] and r["id"] == fid and len(road.up) == 2 and DOOR.verdict(fid)[0] == "pass", r      # a pass then goes public
+    assert told().count(CARD) == 1
 
 
-def test_a_grave_fault_of_codes_own_measures_is_no_pass(road, monkeypatch, tmp_path):
-    (tmp_path / "f.mp4").write_bytes(b"x")
-    measured(monkeypatch, found=[("at 3 s: black: the picture is black", None)])
-    assert CF._no_judge({"id": "SC1"}, {}, str(tmp_path / "f.mp4"), {})[0] == "fail"
-    measured(monkeypatch, found=[("at 3 s: still: 40 s stand still", None)])
-    assert CF._no_judge({"id": "SC1"}, {}, str(tmp_path / "f.mp4"), {})[0] == "pass"
+@pytest.mark.parametrize("where", ["check", "door"])
+def test_three_voids_and_a_grave_fault_are_mended_as_before(road, monkeypatch, where):
+    measured(monkeypatch, found=[("at 3 s: black: the picture is black", {"scene": 0})])
+    (road.verdicts if where == "check" else road.door).extend([VOID if where == "check" else ("void", {"why": "x"})] * 3)
+    CF.run(NOW); CF.run(NOW + H(25)); c = CF.run(NOW + H(50))
+    assert c["ok"] and road.drawn.count(0) == 2 and road.up and told().count(CARD) == 0, c      # the named scene drawn again, then judged and passed
+
+
+def test_codes_own_measures_may_say_no_and_never_yes(road, monkeypatch, tmp_path):
+    (tmp_path / "f.mp4").write_bytes(b"x"); said = lambda: CF._no_judge({"id": "SC1"}, {}, str(tmp_path / "f.mp4"), {})[0]
+    measured(monkeypatch, found=[("at 3 s: black: the picture is black", None)]); assert said() == "fail"
+    measured(monkeypatch, found=[("at 3 s: still: 40 s stand still", None)]); assert said() == "unseen"
+    measured(monkeypatch); assert said() == "unseen"
+    measured(monkeypatch, fails=1); assert said() == "void"
+
+
+def test_the_page_is_asked_of_another_makers_model_in_place_of_the_usual_road(monkeypatch):
+    from whatifs import comiccheck as CC, models as M
+    asked, usual = [], []; monkeypatch.setattr(CC, "_see", lambda *a: usual.append(1) or {"broken": []})
+    monkeypatch.setattr(M, "ask_watch", lambda role, system, prompt, views, **k: asked.append(role) or {"broken": []})
+    assert M.chain_for(CC.OTHER_ROLE)[0][0] != "g" and CC._see_other("page.jpg", "p", "SC1") and asked == ["look_claude"] and not usual
+    monkeypatch.setattr(CC, "SURE_ROOM", lambda inr: False); assert CC._see_other("page.jpg", "p", "SC1") and len(asked) == 1 and usual == [1]      # no room in the film's money
+    monkeypatch.setattr(CC, "SURE_ROOM", None); monkeypatch.setattr(M, "ask_watch", lambda *a, **k: 1 / 0); assert CC._see_other("page.jpg", "p", "SC1") and usual == [1, 1]      # nothing booked
+    spent = iter([0.0, 6.0]); monkeypatch.setattr(core, "month_spend", lambda provider=None: next(spent))
+    assert CC._see_other("page.jpg", "p", "SC1") is None and usual == [1, 1]      # paid and useless: not bought twice
 
 
 def test_a_file_that_cannot_be_measured_is_joined_once_from_its_kept_parts(road, monkeypatch):

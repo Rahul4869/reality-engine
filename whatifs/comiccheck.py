@@ -491,6 +491,22 @@ def _see(page_path, prompt, episode=None):
     a = M.ask_vision(TK.eyes(LOOK_SYSTEM, prompt), prompt, [("image/jpeg", img)], episode, think=FJ.THINK_TOK, **kw)
     return dict(STANDIN) if M.FAKE else a
 
+OTHER_ROLE = "look_claude"      # the look bar's judge: a model of another maker than the looks', which sees pictures (no film with its sound)
+
+def _see_other(page_path, prompt, episode=None):
+    """K53b: the page of stills asked of the second judge's model of another maker (models.chain_for), in place of the usual road, at that judge's own price (cell LOOK_EST_INR) and inside the film's money.
+    No such model, no room or a call that booked nothing = the usual road; one that was paid and brought nothing is not bought again of the other."""
+    from whatifs import core, models as M, tellkind as TK
+    had = core.month_spend()
+    try:
+        if any(maker != "g" for maker, _model in M.chain_for(OTHER_ROLE, episode)) and (SURE_ROOM is None or SURE_ROOM(S("LOOK_EST_INR", float))):
+            a = M.ask_watch(OTHER_ROLE, TK.eyes(LOOK_SYSTEM, prompt), prompt, [{"label": "A", "clip": "", "frames": [str(page_path)]}], max_tokens=900, think=4000, waits=(), episode=episode, caption="THE PAGE:")
+            return dict(STANDIN) if M.FAKE else a
+    except Exception as e:
+        log(f"comic check: {episode}: the other maker's look was not made ({scrub(str(e))[:100]})", "WARN", episode)
+        if core.month_spend() != had: return None
+    return _see(page_path, prompt, episode)
+
 def _watch(small, prompt, seconds, episode=None, room=None):
     """The default road of the whole film: models.ask_video, sent inline. room = the room (max output tokens) the call may be asked with."""
     from whatifs import models as M, tellkind as TK
@@ -501,6 +517,7 @@ def _watch(small, prompt, seconds, episode=None, room=None):
     with cost_as("watch"):
         return M.ask_video(TK.eyes(LOOK_SYSTEM, prompt), prompt, str(small), seconds=int(seconds), episode=episode, role=WATCH_ROLE, fake=dict(STANDIN), max_tokens=WATCH_TOK if room is None else int(room) - think, think=think)
 
+OTHER = False      # set by the film's maker for one of its looks: the page is asked of another maker's model (_see_other)
 ROOM = None      # set by the film's maker round its own check: ROOM(rupees) = may a backup road of the stills be bought
 WATCH_CAP = None      # set by the film's maker: the most out room (answer and thinking) the watch may be asked with
 
@@ -659,7 +676,7 @@ def looks(p, rec, fid, seconds, see=None, watch=None, only=""):
     with tempfile.TemporaryDirectory(prefix="comic_look_") as d:
         if only != "watch":
             room(stills_inr(first=only == "stills"), "the look at its stills")
-            a = (see or _see)(page(p, seconds, os.path.join(d, "page.jpg")), _still_prompt(rec, seconds), fid)
+            a = (see or (_see_other if OTHER else _see))(page(p, seconds, os.path.join(d, "page.jpg")), _still_prompt(rec, seconds), fid)
             broken = read_look(a, "still", STILLS)
             if broken is None: raise Void("the look at its stills could not be read")
             for k, what in broken: t = still_s(int(k), seconds); out.append((_at(t, f"still {int(k)}: {what} (a look)"), _mend(rec, rows, _row_at(rows, clock, t))))

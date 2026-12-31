@@ -25,7 +25,7 @@ VOICE_S = 50.0                  # so much is spoken in one piece (storyvoice.spe
 FPS, AT_ONCE = 30, 4            # frames a second; scenes drawn at a time (comicshots.film)
 ROUNDS = 2                      # the check's mends: so many rounds at most, then its no stands
 AGAINS = 2                      # after a no that stands (the check's or the door's): the shots are drawn again and both looks asked once more, so often a film at most
-VOID_MOST = 3                   # K53: so often in a row a judge (the check or the door) may give no verdict; then the measures of the code decide (_no_judge)
+VOID_MOST = 3                   # K53: so often in a row a judge (the check or the door) may give no verdict; then code may still say no (_no_judge), and a film nobody watched is laid aside (K53b)
 JOBS_MOST = 12                  # the jobs one film gets
 ORDER_REST_H = 3.0              # after a job whose order is out: the next visit reads it
 REST_H = 24.0                   # after a job that found no money for it
@@ -47,6 +47,7 @@ class NotReady(DoorNo): """A paper that breaks the film's laws after its repairs
 class WriterNo(Held): """The writer refuses this film for good after its voice was paid: it is set aside and the next one goes on."""
 class GiveWay(Held): """A painted film whose pictures cannot be finished: its idea goes back on the list, the next one starts, he hears one line."""
 class SafeWait(Waits): """Too many safe shots: the film waits, and nothing is bought for it meanwhile."""
+class Unseen(Exception): """K53b: no judge could watch the finished film: it is laid aside (_lay_aside), never put up."""
 class Dear(Waits): """The film's own stop is in the way (a price rose, too few sheets fit): no month's money ever lifts it, so it is never held for money (_dear)."""
 class Stuck(Held): """Given up for waiting or for killed jobs, not judged bad: its idea goes back on the list."""
 
@@ -1741,15 +1742,15 @@ def judge(rec, path):
     return CC.verdict(rec, path)
 
 def _no_judge(p, rec, path, ev):
-    """K53: VOID_MOST times in a row no verdict, for any reason: code's own measures decide. ("pass", ev) = they find no grave fault: the maker's word stands; ("fail", ev) = they find one;
-    ("void", ev) = the file itself cannot be measured."""
+    """K53b, the owner's law: no film goes public that nobody watched. So after VOID_MOST times without a verdict code's own measures alone may say no, never yes: ("fail", ev) = they find a grave fault;
+    ("unseen", ev) = they find none, and still nobody has seen the film; ("void", ev) = the file itself cannot be measured."""
     from whatifs import comiccheck as CC
     try: found, _m = CC.code_faults(path, rec)
     except Exception as x: log(f"comic film {p['id']}: its file cannot be measured: {type(x).__name__}: {scrub(x)[:160]}", "WARN", p["id"]); return "void", ev
     grave = [(f, m) for f, m in found if not ADVICE.match(f)]      # a count of the picture holds no film (JOB K17 C)
     if grave: return "fail", dict(ev, why=("; ".join(f for f, _m in grave))[:200], faults=[f for f, _m in grave], mend=CC._mends(grave), digest="")
-    log(f"comic film {p['id']}: no verdict {VOID_MOST} times in a row and code finds no grave fault: the maker's word stands", "WARN", p["id"])
-    return "pass", dict(ev, why="no judge gave a verdict and code's own measures find no grave fault: the maker's word stands", faults=[], mend=[], digest="")
+    log(f"comic film {p['id']}: no verdict {VOID_MOST} times in a row, code finds no grave fault: nobody has watched it, it is not put up", "WARN", p["id"])
+    return "unseen", ev
 
 def _rejoin(p, wd):
     """K53: a finished file that cannot be measured is joined again from its kept parts, once a film (make() builds it where film.mp4 is gone). False = it was done already."""
@@ -1760,7 +1761,7 @@ def _rejoin(p, wd):
     log(f"comic film {p['id']}: its file is joined again from its kept parts", "WARN", p["id"]); return True
 
 def _door_without_a_judge(p, rec, wd):
-    """The door's VOID_MOST-th verdict of void in a row (_no_judge), on the very master that would be sent: "pass" / "fail" as recorded, "rejoin" = the file is joined again first, "void" = still nothing."""
+    """The door's VOID_MOST-th verdict of void in a row (_no_judge), on the very master that would be sent: "fail" as recorded, "unseen" = laid aside, "rejoin" = the file is joined again first, "void" = still nothing."""
     from whatifs import publicdoor as DOOR, release as REL
     row = next((r for r in store().rows("Specials") if str(r.get("id")) == p["id"]), None); here = os.path.join(wd, "film.mp4")
     if not row or DOOR.his_refusal(p["id"]): return "void"      # his no is no missing verdict
@@ -1770,9 +1771,7 @@ def _door_without_a_judge(p, rec, wd):
     if status == "void":
         if not _rejoin(p, wd): return "void"
         p.pop("void_doors", None); p["mastered"], p["door"] = -1, False; _keep(p); return "rejoin"      # the joined file is kept as the master anew, then judged
-    p.pop("void_doors", None); DOOR.record(p["id"], status, ev, digest)
-    if status == "fail": DOOR._set_failed(p["id"])      # as the sweep does after a no
-    elif str(row.get("status") or "").startswith("FILE_HELD (no film verdict"): store().update("Specials", "id", p["id"], {"status": DOOR.NO_VERDICT})
+    if status == "fail": p.pop("void_doors", None); DOOR.record(p["id"], status, ev, digest); DOOR._set_failed(p["id"])      # as the sweep does after a no
     return status
 
 def mend(p, script, ev, wd):
@@ -2924,17 +2923,16 @@ def make(p, wd, now, have=None):
         CC.WATCH_CAP = cap      # set only once the look is paid for, and taken back below: another film never inherits it
         CC.ROOM = lambda inr: _had(p["id"]) + inr + rest_inr(p, "check") <= stop(p, "check") + 1e-9
         CC.SURE_ROOM = CC.ROOM
+        CC.OTHER = int(p.get("void_looks") or 0) == VOID_MOST - 1      # K53b: the last of the looks: its page goes to another maker's model
         try: _sent(p, "check"); status, ev = judge(rec, made["path"])      # 7. the check
-        finally: CC.ROOM = None; CC.WATCH_CAP = None; CC.SURE_ROOM = None
+        finally: CC.ROOM = None; CC.WATCH_CAP = None; CC.SURE_ROOM = None; CC.OTHER = False
         ev = dict(ev or {}); p["out"] = None
-        if status == "void" and str(ev.get("why")).startswith("the look at") and "could not be read" in str(ev.get("why")):      # JOB K17 C: asked once more by the next job, then the maker's word stands (code found no fault)
-            p["unread_looks"] = int(p.get("unread_looks") or 0) + 1
-            if p["unread_looks"] >= 2: status = "pass"; log(f"comic film {p['id']}: its look could not be read twice: the maker's word stands", "WARN", p["id"])
         if status != "void": p.pop("void_looks", None)
         else:      # K53: no verdict, for any reason, VOID_MOST times in a row
             p["void_looks"] = int(p.get("void_looks") or 0) + 1
             if p["void_looks"] >= VOID_MOST:
                 status, ev = _no_judge(p, rec, made["path"], ev)
+                if status == "unseen": raise Unseen(f"its check gave no verdict {VOID_MOST} times")
                 if status != "void": p.pop("void_looks")
                 elif _rejoin(p, wd): p.pop("void_looks"); continue      # joined again: judged again
         if status == "pass" and ev.get("advice_mend") and int(p.get("rounds") or 0) < mend_rounds(p, v["seconds"]):      # a look that only advises still has its moments redrawn, where the money holds the mend and the look after it
@@ -3041,9 +3039,10 @@ def make(p, wd, now, have=None):
                          or (not rec.get("mended") and (p.get("viewer_said") or {}).get("digest") == REL.sha(at("film.mp4"))))      # the door has its one viewer's answer and no film to watch: it asks nothing
         try:
             CC.WATCH_CAP = cap; p["step"] = "door"; CC.SURE_ROOM = lambda inr: _had(p["id"]) + inr + rest_inr(p, "door") <= stop(p, "door") + 1e-9
+            CC.OTHER = int(p.get("void_doors") or 0) == VOID_MOST - 1      # K53b
             if not free: _pays(p, "the door's look", st + need, "door")
             _sent(p, "door"); DOOR.sweep(now, only=p["id"]); p["door"] = True; _back_in(p)
-        finally: CC.WATCH_CAP = None; CC.SURE_ROOM = None
+        finally: CC.WATCH_CAP = None; CC.SURE_ROOM = None; CC.OTHER = False
     said = DOOR.verdict(p["id"])[0]
     if said != "void": p.pop("void_doors", None)
     else:
@@ -3051,6 +3050,7 @@ def make(p, wd, now, have=None):
         if p["void_doors"] >= VOID_MOST:      # K53
             said = _door_without_a_judge(p, rec, wd)
             if said == "rejoin": return make(p, wd, now, _notes(p))
+            if said == "unseen": raise Unseen(f"the door's judge gave no verdict {VOID_MOST} times")
     if said == "void": p["door"] = False; p["after"] = iso(now + dt.timedelta(hours=REST_H)); _keep(p); raise Waits("the door's judge gave no verdict yet: the next job asks again")
     if said != "pass":
         if _again(p, script, wd, DOOR._ev(DOOR._rows(p["id"], DOOR.VERDICT)[-1])): return make(p, wd, now, _notes(p))
@@ -4045,7 +4045,7 @@ def _months_money(why):
     from whatifs import steward as STW
     return why.startswith(("money", "no machine time")) or "money:" in why or STW.account_fault(why) == "money"
 
-def _lay_aside(p, why, now):
+def _lay_aside(p, why, now, unseen=False):
     """K53: a paid film that still waits WAIT_D days after it was held, not for the month's money: put aside with everything paid for kept - its idea keeps its paper ("kept", _revive) - so that the
     next film begins. It is tried again after the next film is made and at each new month (_its_turn_again), and nothing of it is bought again. One plain card."""
     from whatifs import notify as NT
@@ -4055,12 +4055,17 @@ def _lay_aside(p, why, now):
     row = next((r for r in ST.rows(IDEA) if r.get("id") == idea), None); d = _js(row) if row else {"title": str(p.get("title") or p["id"])}
     SPL._row(IDEA, idea, now, ts=iso(now), json=SPL._js(dict({k: v for k, v in d.items() if k != "first"}, state="waiting", kept=p["id"], laid=iso(now))))
     p["idea_back"], p["idea"] = idea, ""; p.pop("held_since", None); p.pop("after", None)
+    if unseen:      # K53b: when its turn comes again the check is asked anew (_revive puts its voids at 0); a row the door counted lost waits for its judge again
+        from whatifs import publicdoor as DOOR
+        p.pop("verdict", None); p["door"] = False
+        if str(next((r.get("status") for r in store().rows("Specials") if str(r.get("id")) == p["id"]), "")).startswith("FILE_HELD (no film verdict"): store().update("Specials", "id", p["id"], {"status": DOOR.NO_VERDICT})
     _close(p, f"none: laid aside: {why}", now); log(f"comic film {p['id']}: laid aside, what is paid is kept, the last wait: {scrub(why)[:200]}", "WARN", p["id"])
-    key = f"comic_aside|{p['id']}"
+    title = p.get("title") or p["id"]; key = f"comic_{'unseen' if unseen else 'aside'}|{p['id']}"
+    line = (f"Nobody could watch the film '{title}' yet, so it is not put up. It is asked again by itself." if unseen else
+            f"The film '{title}' is set aside for now: it could not go on. Everything paid for it is kept. The next film goes on by itself, and this one is tried again after that and at each new month. Nothing for you to do.")
     try:
         if not any(r.get("dedupe_key") == key for r in store().rows("Owner_Actions")):
-            NT.send("slot_skipped", f"The film '{p.get('title') or p['id']}' is set aside for now: it could not go on. Everything paid for it is kept. The next film goes on by itself, and this one is tried again after that and at each new month. Nothing for you to do.",
-                    episode=p["id"], dedupe_key=key)
+            NT.send("slot_skipped", line, episode=p["id"], dedupe_key=key)
     except Exception as x: log(f"the line about the film laid aside was not sent: {scrub(x)[:120]}", "WARN")
     return {"ok": False, "why": "laid aside, what is paid is kept", "id": p["id"]}
 
@@ -4547,6 +4552,7 @@ def _film(now, private):
             if isinstance(x, SL.PictureLater): p["pic_since"] = iso(now)
         if gone := _waited_out(p, str(x), now): return gone      # K30 G7: a wait for a repair ends too
         _keep(p, now); return {"ok": False, "waits": str(x), "id": p["id"]}
+    except Unseen as x: return _lay_aside(p, str(x), now, unseen=True)
     except GiveWay as x: return _give_way(p, scrub(x)[:160], now)
     except DoorNo as x: _close(p, f"none: {x}", now); return {"ok": False, "why": str(x), "id": p["id"]}
     except WriterNo as x: return _set_aside(p, scrub(x), now)
