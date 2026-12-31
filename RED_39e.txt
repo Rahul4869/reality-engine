@@ -1,0 +1,66 @@
+RULINGS (the desk, 31 Dec 09:50 UTC), so that nothing waits for a question:
+ A. test_k30_public "a scheduled job begins": THE FIRST TO MEND, a real fault. After Resume every film is begun this way; begin() giving None means no film is ever made. Find the part that closed the door, mend the code, keep the test.
+ B. test_walk_30dec test_5 (404, merge key refused): a real fault as long as dispatch says "started" when every key was refused. A start that did not happen is never called one. Keep the test.
+ C. January is 8 long films and 8 Shorts with everything in it (K38e, NUMBERS.md). Tests that want 9, or 20 and 20, are changed to what the plan counts now; the month's top and every stop stay as they are.
+ D. test_madegood test_c: a fault the second look does NOT confirm passes, as before; a grave one that both looks see is held. If the arm at 12 s was seen by one look only, the code is wrong; if by both, the test.
+ E. The painted cells are TRUE by default now (the live ones, K50): change that test. The matrix names a function that is gone: point it to the one that does the work now.
+ F. The list of decisions may hold 40. The card may be 640 letters. The size of the director's order: K42c's own limit is the only one (4,900); the older limits of K42, K43 and K49 go.
+
+RED ON K39e (86e135c4), run 52933894917, first four parts of twelve, read 09:46 UTC. Mend each in K39f; the cause, not the test, unless a ruling of today changed what is right.
+
+== guard_and_rehearsal (1)
+____________________ test_cells_default_off_and_sheets_max _____________________
+>       assert core.DEFAULTS["PAINTED_ON"][0] == "FALSE" and core.DEFAULTS["PAINT_SHEETS_MAX"][0] == "20"
+E       AssertionError: assert ('TRUE' == 'FALSE'
+E         
+E         - FALSE
+E         + TRUE)
+_____ test_every_owner_requirement_in_the_matrix_is_wired_to_a_real_check ______
+>       assert len(rows) >= 25 and not missing, missing
+E       AssertionError: ['fn:whatifs.scenedirector.strong_scenes']
+E       assert (587 >= 25 and not ['fn:whatifs.scenedirector.strong_scenes'])
+E        +  where 587 = len(['| Hook lab ran and scored the cold open | `contract:hook_lab` | hard gate |', "| Owner's Cut bar (best script at the...orce.brain_block` | hard gate + brief |", '| Retired techniques never used | `contract:no_retired` | hard gate |', ...])
+
+== guard_and_rehearsal (12)
+__________ test_the_card_is_short_and_the_file_bears_the_films_title ___________
+>       assert "drive.google.com/file/d/FILM1/view" in t and "PRIVATE" in t and len(t) < 560 and len(t.splitlines()) <= 4 and cards(sid)[0]["status"] == "OPEN"
+E       assert ('drive.google.com/file/d/FILM1/view' in 'Put this film on the channel as PRIVATE, with the YouTube app or Studio: \'What If: "Your" Shoes?\'. The pipeline the...ng would you try to hide from her? Or tell me your own what-if: the best one becomes a film. Then post it and tap Pin.' and 'PRIVATE' in 'Put this film on the channel as PRIVATE, with the YouTube app or Studio: \'What If: "Your" Shoes?\'. The 
+E        +  where 613 = len('Put this film on the channel as PRIVATE, with the YouTube app or Studio: \'What If: "Your" Shoes?\'. The pipeline the...ng would you try to hide from her? Or tell me your own what-if: the best one becomes a film. Then post it and tap Pin.')
+>       monkeypatch.setattr(requests, "post", post); monkeypatch.setattr(BLD, "_refused", lambda *a: stops.append(a)); assert BLD.dispatch("special.yml", {"kind": "set"}) is starts
+E       AssertionError: assert True is False
+E        +  where True = <function dispatch at 0x7f762e7f9ee0>('special.yml', {'kind': 'set'})
+E        +    where <function dispatch at 0x7f762e7f9ee0> = BLD.dispatch
+_________________ test_a_month_through_the_real_doors[1-31-9] __________________
+>       assert made >= films and not lost and not wasted and left >= 0 and FM.used_usd() <= 42.5
+E       assert (8 >= 9)
+_______ test_the_page_counts_the_shorts_that_really_run_on_the_start_day _______
+>       assert "20 long films and 20 Shorts; nothing had to give way" in text
+E       AssertionError: assert '20 long films and 20 Shorts; nothing had to give way' in '# January counted whole - what a month costs\n\nMade by the code, with the cells of the start day (`whatifs/costguard... on the Claude card. Nothing stops: papers already written are filmed, and the shelf stands at its own number again.\n'
+
+== guard_and_rehearsal (8)
+>       assert s == "pass" and len(r.again_asked) == 2, ev
+E       AssertionError: {'digest': 'f5357b89599c1e724ea9a4f0309a1a6cb9d6ec4215612ef25c154a0cc19b188a', 'measures': {'seconds': 64.0, 'size': '....8, 'bars_s': 0, ...}, 'faults': ['at 12 s: still 5: an arm bent the wrong way (a look)'], 'mend': [{'scene': 4}], ...}
+E       assert ('fail' == 'pass'
+E         
+E         - pass
+E         + fail)
+
+== guard_and_rehearsal (3)
+>       assert len(said.split()) <= 26 and len(said) <= 141 and len(FP.ORDER) <= 4272 * 1.06
+E       assert (26 <= 26 and 140 <= 141 and 4996 <= (4272 * 1.06))
+E        +  where 26 = len(['Scenes', 'join', 'mid-movement,', 'same', 'way', 'and', ...])
+E        +    where ['Scenes', 'join', 'mid-movement,', 'same', 'way', 'and', ...] = <built-in method split of str object at 0x7f6894741470>()
+E        +      where <built-in method split of str object at 0x7f6894741470> = 'Scenes join mid-movement, same way and speed till something seen turns it, each on his own side. A seen hand, door or fall opens new places.'.split
+E        +  and   140 = len('Scenes join mid-movement, same way and speed till something seen turns it, each on his own side. A seen hand, door or fall opens new places.')
+E        +  and   4996 = len('THE SCENES OF A FLOWING FILM. A narrator tells the story; the voice is recorded. Each scene below is ONE painting wit...: [{"on": "", "does": "..."}], "close": false, "hits": [{"on": "...", "what": "..."}]}]}, every scene below, in order.')
+E        +    where 'THE SCENES OF A FLOWING FILM. A narrator tells the story; the voice is recorded. Each scene below is ONE painting wit...: [{"on": "", "does": "..."}], "close": false, "hits": [{"on": "...", "what": "..."}]}]}, every scene below, in order.' = FP.ORDER
+__________________________ test_list_shape_and_guard ___________________________
+>       assert 20 <= len(rows) <= 36      # 36 since the second opening joined (31 Dec 2026); none of them says what another says
+E       assert 37 <= 36
+E        +  where 37 = len([{'id': 'LESSON_BOOK_ON', 'said': 'Each new film tries the lessons our own films taught.', 'kind': 'switch', 'read': "... and its words are checked.', 'kind': 'switch', 'read': "Settings MIX_LISTEN_ON and each film's heard line", ...}, ...])
+________ test_a_little_dearer_film_takes_no_two_films_from_january[0.0] ________
+>       assert made >= 9 and not lost and left >= 0
+E       assert (8 >= 9)
+_______________ test_a_film_a_scheduled_job_begins_is_not_marked _______________
+>       assert CF.begin(NOW)["id"] == "SC2" and not _private_of("SC2")
+E       TypeError: 'NoneType' object is not subscriptable

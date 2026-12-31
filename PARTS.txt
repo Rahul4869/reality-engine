@@ -59,3 +59,5 @@ STATE 09:48 UTC, THE LAST TWO:
  desk/k38e-31dec  ef5a374b  (one commit on K38d 58b01156): MUST be in this join, it closes the month's money. It also settles your red test_k38_month and test_monthmoney: the month now plans 8 films and 8 Shorts in January, 8 films and 1 Short in February.
  desk/k44c-31dec  f87d254f  (one commit on K44b 2ffe048f): lay it on only if it goes on without a fight in flowplan.py; otherwise leave it out, it goes into the third update.
  Nothing more comes into THIS join. Close it now: K39f, with its list of what is red.
+
+RED_39e.txt beside this file: what the full online run of your K39e found so far, with a ruling for each. Mend them inside K39f. Point A first: the first film hangs on it.
