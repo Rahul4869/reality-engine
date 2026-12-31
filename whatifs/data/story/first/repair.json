@@ -1,0 +1,888 @@
+{
+ "id": "repair",
+ "set": "set-two",
+ "title": "What If You Sat On Your Sister's Violin?",
+ "other_title": "What If Breaking Your Own Things Could Fix Anything?",
+ "moment": "I broke something she loves, and only the thing I love most can put it right.",
+ "well": "SAVING",
+ "power": "When he breaks a thing of his own, a broken thing before him mends: the damage moves over.",
+ "rule": "The more one loves what one breaks, the more it mends; a cheap thing mends one dent or one splinter; and anybody may give.",
+ "sign": "the break that moves from one thing to the other",
+ "why_twice": "What he gave for good comes back from the one he gave it for.",
+ "never": "",
+ "one_question": {
+  "question": "What must he give up so that Lily can play tonight?",
+  "asked": 2,
+  "answered": 8
+ },
+ "mood": {
+  "main": "TENDER",
+  "second": "",
+  "turn_beat": 0,
+  "back_beat": 0
+ },
+ "plant": {
+  "what": "",
+  "first": "",
+  "pays": 9
+ },
+ "core": {
+  "want": "To undo what he did to Lily's violin before her first concert.",
+  "choice": "He breaks his grandfather's violin over his knee.",
+  "cost": "The one thing he had sworn never to break.",
+  "ending": "Lily breaks her own bow for him, grandfather's violin is whole again, and he plays it, badly, beside her."
+ },
+ "built": "rule",
+ "topic_words": [
+  "break",
+  "violin",
+  "fix"
+ ],
+ "send_to": "a sister to her brother: you would have broken it for me",
+ "own_question": "What would you break to fix one thing?",
+ "openings": [
+  {
+   "say": "You break the toaster you love. Your neighbor's dent pops out.",
+   "screen": "",
+   "picture": "A sunny street. Large in front, waist up: the young man in his MOSS-GREEN cardigan brings a silver toaster down over his knee, it bursts in two, springs fly. Behind him a red car with a crumpled hood and a fallen branch across it; beside it the neighbor, hands on his bald head."
+  },
+  {
+   "say": "You break the toaster you love. Your neighbor's dent pops out.",
+   "screen": "",
+   "picture": "A sunny street seen from the side, very large and near: a silver toaster bursts in two over the young man's knee, springs flying, his MOSS-GREEN sleeves round it; behind, a red car with a crumpled hood and a fallen branch, and the neighbor with his hands on his bald head."
+  }
+ ],
+ "find": {
+  "shot": 5,
+  "where": "floor middle",
+  "size": "small"
+ },
+ "figures": [
+  {
+   "id": "YOU",
+   "who": "the young man",
+   "voice": "HE",
+   "words": "The young man: a grown man of about twenty-seven, slim, a mop of black curls, round thin-rimmed glasses, big dark-brown eyes, thick black eyebrows, warm light-brown skin, clean shaven, a soft chunky-knit MOSS-GREEN cardigan over a cream T-shirt, dark-grey trousers that end above the ankles. On his right foot one BROWN leather shoe; on his left foot no shoe at all, only a thick bright ORANGE knitted sock."
+  },
+  {
+   "id": "NEIGHBOR",
+   "who": "the neighbor",
+   "voice": "",
+   "words": "The neighbor: a man of about fifty, round and broad, bald on top with a ring of gray hair, a thick gray moustache, pink cheeks, a bright SKY-BLUE knitted waistcoat over a white shirt, brown trousers, black shoes."
+  },
+  {
+   "id": "LILY",
+   "who": "the little sister",
+   "voice": "SHE",
+   "words": "The little sister: a cheerful girl of nine, small, a mop of black curls, big dark-brown eyes, warm light-brown skin, a big open grin that shows her upper teeth: ONE upper front tooth is MISSING, a clear dark gap in the middle of the row of teeth, a yellow raincoat over a striped long-sleeved shirt, thick grey tights, shiny RED rubber boots, a crescent moon cut out of SILVER cardboard hanging on a string in front of her chest."
+  }
+ ],
+ "places": [
+  {
+   "id": "STREET",
+   "words": "a friendly sunny street of small houses, green trees, a parked red car"
+  },
+  {
+   "id": "SOFA",
+   "words": "a small cozy living room, a soft sofa, a doorway, warm afternoon light"
+  },
+  {
+   "id": "CASE",
+   "words": "an old violin case open on a dark table, one warm lamp, plain dark behind"
+  },
+  {
+   "id": "DARK",
+   "words": "plain deep dark behind, one soft warm light from one side"
+  },
+  {
+   "id": "HALL",
+   "words": "a small concert hall seen from the side of the stage, one cone of light on the stage, rows of dark seats"
+  }
+ ],
+ "seeds": [],
+ "beats": [
+  {
+   "feeling": "shock",
+   "place": "STREET",
+   "figures": [
+    "YOU",
+    "NEIGHBOR"
+   ],
+   "lines": [
+    {
+     "who": "NARRATOR",
+     "tone": "surprised",
+     "say": "You break the toaster you love. Your neighbor's dent pops out."
+    },
+    {
+     "who": "NARRATOR",
+     "tone": "amused",
+     "say": "He gives you his button.",
+     "shot": 2
+    }
+   ],
+   "shots": [
+    {
+     "seconds": 3.0,
+     "start": "A sunny street. Large in front, waist up: the young man in his MOSS-GREEN cardigan brings a silver toaster down over his knee, it bursts in two, springs fly. Behind him a red car with a crumpled hood and a fallen branch across it; beside it the neighbor, hands on his bald head.",
+     "end": "The toaster is in two halves in his hands, the hood of the red car is smooth again under the branch, and the neighbor's hands have dropped from his head.",
+     "act": "He tears his own toaster apart over his knee, so his two fists fly wide, and between them the big dent in the hood of the red car pops out with a bang; the branch hops on it and the neighbor's hands drop from his head.",
+     "camera": "from the front, near",
+     "hero": true,
+     "figures": [
+      "YOU",
+      "NEIGHBOR"
+     ]
+    },
+    {
+     "seconds": 2.4,
+     "start": "Closer: the neighbor behind him, laughing with joy, two fingers on a button of his blue vest, and in front the two halves of the toaster.",
+     "end": "The button is off in the neighbor's fingers, one spring sits in the toaster again, and a finger's width is still open between its two halves.",
+     "act": "The neighbor wants to give something back, so he rips a button off his blue vest, and one spring jumps back into the toaster; its two halves slide together until they are a finger apart, and there they stop.",
+     "camera": "near, from the front",
+     "hero": false,
+     "figures": [
+      "YOU",
+      "NEIGHBOR"
+     ],
+     "same": 1,
+     "take": "on",
+     "near": "the neighbor's vest and the toaster"
+    }
+   ],
+   "sound": {
+    "room": "the street",
+    "inside_of": "",
+    "heart": [],
+    "event": "",
+    "breath": "",
+    "music": "out",
+    "silence": 0,
+    "hits": [
+     {
+      "what": "metal_clang",
+      "shot": 1,
+      "at": 0.3
+     },
+     {
+      "what": "plop",
+      "shot": 1,
+      "at": 0.7
+     },
+     {
+      "what": "branch_snap",
+      "shot": 1,
+      "at": 1.0
+     },
+     {
+      "what": "cloth_rip",
+      "shot": 2,
+      "at": 0.5
+     },
+     {
+      "what": "toy_squeak",
+      "shot": 2,
+      "at": 0.8
+     },
+     {
+      "what": "metal_clang",
+      "shot": 2,
+      "at": 1.2
+     }
+    ]
+   },
+   "question": "What else can he mend like that?",
+   "because": "",
+   "carry": {
+    "kind": "",
+    "what": ""
+   }
+  },
+  {
+   "feeling": "horror",
+   "place": "SOFA",
+   "figures": [
+    "YOU",
+    "LILY"
+   ],
+   "lines": [
+    {
+     "who": "NARRATOR",
+     "tone": "low",
+     "say": "Then you sit on Lily's violin."
+    },
+    {
+     "who": "NARRATOR",
+     "tone": "quiet",
+     "say": "An hour before her concert.",
+     "shot": 2
+    }
+   ],
+   "shots": [
+    {
+     "seconds": 1.9,
+     "start": "His sofa: the young man, half risen, looks down behind him, frozen; on the cushion a small violin lies flat, its neck broken, strings curled. In the doorway the little sister Lily in a white concert dress, a bow in her hand, her mouth open.",
+     "end": "He is still half risen, frozen, and the broken neck of the little violin lies beside him.",
+     "act": "He has sat on it, so the picture jolts once, and then nothing moves: he stays as he is, half risen, and stares at the broken neck.",
+     "camera": "shake, one jolt, then still",
+     "hero": false,
+     "figures": [
+      "YOU",
+      "LILY"
+     ],
+     "take": "picture",
+     "wears": "a white concert dress",
+     "near": "the broken violin beside him on the cushion"
+    },
+    {
+     "seconds": 1.8,
+     "start": "Closer on the little sister Lily in the doorway: a white concert dress, the bow in her hand, her mouth open.",
+     "end": "The picture has come close to Lily and the bow in her hand.",
+     "act": "She has come to fetch it, so she stands there dressed for the stage, the bow ready in her hand, and the picture moves slowly closer to her.",
+     "camera": "slow push",
+     "hero": false,
+     "same": 3,
+     "take": "picture",
+     "near": "the little sister in the doorway",
+     "figures": [
+      "LILY"
+     ]
+    }
+   ],
+   "sound": {
+    "room": "the living room",
+    "inside_of": "",
+    "heart": [],
+    "event": "",
+    "breath": "",
+    "music": "out",
+    "silence": 0,
+    "hits": [
+     {
+      "what": "wood_crack",
+      "shot": 1,
+      "at": 0.1
+     },
+     {
+      "what": "rope_snap",
+      "shot": 1,
+      "at": 0.5
+     },
+     {
+      "what": "breath_in",
+      "shot": 2,
+      "at": 0.3
+     }
+    ]
+   },
+   "question": "Can he mend it in time?",
+   "because": "BECAUSE he sat down without looking",
+   "carry": {
+    "kind": "figure",
+    "what": "young man"
+   }
+  },
+  {
+   "feeling": "searching",
+   "place": "SOFA",
+   "figures": [],
+   "lines": [
+    {
+     "who": "NARRATOR",
+     "tone": "quick",
+     "say": "Your watch? One splinter. You never loved it."
+    }
+   ],
+   "shots": [
+    {
+     "seconds": 3.0,
+     "start": "The floor before the sofa: the young man's things lie broken in a row: a smashed watch, a cracked phone, a bicycle wheel bent double; behind them on the cushion the little violin, still flat.",
+     "end": "The picture has travelled along the broken things and rests on the little violin, whose neck is still off.",
+     "act": "He breaks one thing after the other, and only the watch he loved brings back one splinter, so the picture travels past the phone and the wheel and stops on the little violin, whose neck is still off.",
+     "camera": "slide right along the things",
+     "hero": false,
+     "figures": [],
+     "take": "picture"
+    }
+   ],
+   "sound": {
+    "room": "the living room",
+    "inside_of": "",
+    "heart": [],
+    "event": "",
+    "breath": "",
+    "music": "out",
+    "silence": 0,
+    "hits": [
+     {
+      "what": "snap",
+      "shot": 1,
+      "at": 0.1
+     },
+     {
+      "what": "wood_crack",
+      "shot": 1,
+      "at": 0.6
+     },
+     {
+      "what": "window_break",
+      "shot": 1,
+      "at": 1.2
+     },
+     {
+      "what": "metal_clang",
+      "shot": 1,
+      "at": 1.8
+     },
+     {
+      "what": "latch",
+      "shot": 1,
+      "at": 2.8
+     }
+    ]
+   },
+   "question": "What does he have that is worth more?",
+   "because": "BECAUSE these are only things to him",
+   "carry": {
+    "kind": "object",
+    "what": "violin"
+   }
+  },
+  {
+   "feeling": "torn",
+   "place": "CASE",
+   "figures": [
+    "YOU"
+   ],
+   "lines": [
+    {
+     "who": "NARRATOR",
+     "tone": "soft",
+     "say": "One thing you'd never break. Grandpa's violin."
+    },
+    {
+     "who": "YOU",
+     "tone": "breaking",
+     "say": "Sorry, Grandpa.",
+     "shot": 3
+    }
+   ],
+   "shots": [
+    {
+     "seconds": 2.6,
+     "start": "Seen over an open old violin case with dark red velvet: in it a big old honey-brown violin, far too big for Lily; in the lid a photo of an old man with a white moustache playing it; above the lid the young man's face looks down, lips parted, eyes wet, both hands on the rim of the case; plain dark behind.",
+     "end": "The picture has come up from the old violin, past the photo in the lid, to his wet eyes.",
+     "act": "This is the one thing he would never break, so both his hands lie still on the rim of the case, and the picture rises from the old violin to the old man in the photo and to his own wet eyes.",
+     "camera": "rises slowly from the violin to his face",
+     "hero": false,
+     "figures": [
+      "YOU"
+     ],
+     "take": "picture"
+    },
+    {
+     "seconds": 1.2,
+     "start": "Very near, plain dark behind: the young man's two hands hold the old violin high over his knee, knuckles white, in his MOSS-GREEN sleeves.",
+     "end": "The picture has come down from the old violin to the knee, and the violin is still whole.",
+     "act": "He knows what it takes, so the old violin hangs over the same knee that broke the toaster, and the picture sinks from the wood to the knee and stops there.",
+     "camera": "sinks slowly to the knee",
+     "hero": false,
+     "take": "picture",
+     "figures": [
+      "YOU"
+     ],
+     "place": "DARK"
+    },
+    {
+     "seconds": 1.3,
+     "start": "Closer on the photo in the lid of the open case: the old man with the white moustache plays and smiles.",
+     "end": "The picture has come a little closer to the old man's smile.",
+     "act": "He cannot do it without a word to him, so we look the old man in the photo in the face while the young man says it.",
+     "camera": "still",
+     "hero": false,
+     "same": 6,
+     "take": "picture",
+     "near": "the old man in the photo",
+     "figures": []
+    }
+   ],
+   "sound": {
+    "room": "a quiet hall, a clock on its wall",
+    "inside_of": "",
+    "heart": [
+     70,
+     95
+    ],
+    "event": "",
+    "breath": "",
+    "music": "out",
+    "silence": 0,
+    "hits": [
+     {
+      "what": "breath_in",
+      "shot": 1,
+      "at": 2.0
+     },
+     {
+      "what": "wood_crack",
+      "shot": 2,
+      "at": 0.8
+     }
+    ]
+   },
+   "question": "Will he really break it?",
+   "because": "BECAUSE nothing smaller can mend her violin",
+   "carry": {
+    "kind": "object",
+    "what": "violin"
+   }
+  },
+  {
+   "feeling": "sorrow",
+   "place": "DARK",
+   "figures": [
+    "YOU"
+   ],
+   "lines": [
+    {
+     "who": "NARRATOR",
+     "tone": "soft",
+     "say": "Hers is whole.",
+     "shot": 3
+    }
+   ],
+   "shots": [
+    {
+     "seconds": 1.3,
+     "start": "Very near, plain dark behind: the young man's two hands hold the old violin high over his knee, knuckles white, in his MOSS-GREEN sleeves.",
+     "end": "The old violin is broken in two over his knee.",
+     "act": "He has said it, so he does it: he lifts the old violin once more, brings it down on his knee, and it breaks in two.",
+     "camera": "very close, from the front",
+     "hero": false,
+     "same": 7,
+     "take": "clip",
+     "figures": [
+      "YOU"
+     ]
+    },
+    {
+     "seconds": 0.7,
+     "start": "Very near, plain dark behind: the old violin is broken in two over his knee.",
+     "end": "The two halves hang far apart in his hands, the last splinters have flown, and the strings hang loose.",
+     "act": "It is broken, so his two hands stay apart in the air, small splinters fly from the wood, and the strings hang down and tremble.",
+     "camera": "very close, from the front",
+     "hero": false,
+     "same": 9,
+     "take": "on",
+     "figures": [
+      "YOU"
+     ]
+    },
+    {
+     "seconds": 2.0,
+     "start": "Closer on the little violin lying flat on the sofa cushion, its neck broken, its strings curled.",
+     "end": "The little violin lies whole, its neck straight and its strings pulled tight.",
+     "act": "His violin is broken, so on the sofa the neck of the little violin tilts back into line, clicks home, and its strings pull tight.",
+     "camera": "close, from above",
+     "hero": true,
+     "figures": [],
+     "place": "SOFA",
+     "same": 3,
+     "take": "clip",
+     "near": "the little violin on the cushion"
+    }
+   ],
+   "sound": {
+    "room": "the living room",
+    "inside_of": "",
+    "heart": [],
+    "event": "",
+    "breath": "",
+    "music": "out",
+    "silence": 1,
+    "hits": [
+     {
+      "what": "wood_break",
+      "shot": 1,
+      "at": 0.8
+     },
+     {
+      "what": "wood_crack",
+      "shot": 1,
+      "at": 0.8
+     },
+     {
+      "what": "rope_snap",
+      "shot": 2,
+      "at": 0.1
+     },
+     {
+      "what": "wood_crack",
+      "shot": 3,
+      "at": 0.3
+     },
+     {
+      "what": "latch",
+      "shot": 3,
+      "at": 0.6
+     }
+    ]
+   },
+   "question": "Was it worth the price?",
+   "because": "BECAUSE it is the one thing he loves more than all the others",
+   "carry": {
+    "kind": "object",
+    "what": "violin"
+   }
+  },
+  {
+   "feeling": "proud",
+   "place": "HALL",
+   "figures": [
+    "LILY",
+    "YOU"
+   ],
+   "lines": [
+    {
+     "who": "NARRATOR",
+     "tone": "warm",
+     "say": "She plays. Not one wrong note."
+    },
+    {
+     "who": "LILY",
+     "tone": "rising",
+     "say": "My brother broke his, so I could play.",
+     "shot": 2
+    }
+   ],
+   "shots": [
+    {
+     "seconds": 2.4,
+     "start": "A small concert hall from the side of the stage: Lily in her white dress plays in a cone of light; before her rows of dark heads; at the near end of the front row the young man, the open case on his knees with the broken halves in the velvet. Very small, at the far edge of the stage, one ORANGE sock hangs on an empty music stand.",
+     "end": "Lily's bow has left the strings and floats beside her.",
+     "act": "Her violin is whole, so Lily plays to the very last note, her bow glides to its end, lifts off the strings and floats beside her.",
+     "camera": "from the side of the stage, a slow push in",
+     "hero": false,
+     "figures": [
+      "LILY",
+      "YOU"
+     ],
+     "crowd": "rows of dark heads",
+     "wears": "Lily in a white concert dress"
+    },
+    {
+     "seconds": 0.9,
+     "start": "Closer on Lily in the cone of light, the violin under her chin, her bow in the air.",
+     "end": "Lily's bow points down at her brother in the front row.",
+     "act": "The last note is gone, so Lily takes a breath and points her bow down at her brother.",
+     "camera": "from the side of the stage",
+     "hero": false,
+     "same": 12,
+     "take": "on",
+     "near": "Lily with her violin",
+     "figures": [
+      "LILY"
+     ]
+    },
+    {
+     "seconds": 2.0,
+     "start": "Closer on the young man with the open case on his knees, the broken halves in the red velvet.",
+     "end": "The picture has moved in on the two broken halves in the red velvet.",
+     "act": "She has said it to the whole hall, so he looks down into the case, and the picture moves slowly in on the two broken halves.",
+     "camera": "slow push",
+     "hero": false,
+     "figures": [
+      "YOU"
+     ],
+     "same": 12,
+     "take": "picture",
+     "near": "the open case with the broken halves"
+    }
+   ],
+   "sound": {
+    "room": "",
+    "inside_of": "",
+    "heart": [],
+    "event": "",
+    "breath": "",
+    "music": "bed",
+    "silence": 0,
+    "hits": [
+     {
+      "what": "breath_in",
+      "shot": 2,
+      "at": 0.1
+     },
+     {
+      "what": "crowd_gasp",
+      "shot": 3,
+      "at": 0.7
+     }
+    ]
+   },
+   "question": "Who can give him his back?",
+   "because": "BECAUSE her violin is whole and his lies broken on his knees",
+   "carry": {
+    "kind": "object",
+    "what": "violin"
+   }
+  },
+  {
+   "feeling": "moved",
+   "place": "HALL",
+   "figures": [
+    "LILY"
+   ],
+   "lines": [
+    {
+     "who": "NARRATOR",
+     "tone": "quiet",
+     "say": "She loves that bow. More than anything."
+    }
+   ],
+   "shots": [
+    {
+     "seconds": 2.8,
+     "start": "Closer on Lily in the cone of light, the violin under her chin, the bow in her hand.",
+     "end": "Her bow is broken in two over her knee, and she looks at her brother and smiles.",
+     "act": "She sees the two halves on his knees, so she takes the violin from her chin, lays her bow across her knee with both hands, and it snaps in two.",
+     "camera": "from the side of the stage, one jolt at the snap",
+     "hero": true,
+     "same": 12,
+     "take": "clip",
+     "near": "Lily with her violin",
+     "figures": [
+      "LILY"
+     ]
+    }
+   ],
+   "sound": {
+    "room": "",
+    "inside_of": "",
+    "heart": [],
+    "event": "",
+    "breath": "",
+    "music": "bed",
+    "silence": 0,
+    "hits": [
+     {
+      "what": "breath_in",
+      "shot": 1,
+      "at": 0.4
+     },
+     {
+      "what": "wood_crack",
+      "shot": 1,
+      "at": 1.7
+     },
+     {
+      "what": "crowd_gasp",
+      "shot": 1,
+      "at": 2.0
+     }
+    ]
+   },
+   "question": "What can a small bow pay for?",
+   "because": "BECAUSE he broke what he loved most for her, she breaks what she loves most for him",
+   "carry": {
+    "kind": "object",
+    "what": "violin"
+   }
+  },
+  {
+   "feeling": "wonder",
+   "place": "DARK",
+   "figures": [
+    "YOU"
+   ],
+   "lines": [
+    {
+     "who": "NARRATOR",
+     "tone": "rising",
+     "say": "And splinter by splinter, Grandpa's violin is back."
+    }
+   ],
+   "shots": [
+    {
+     "seconds": 1.1,
+     "start": "Very near, plain dark behind: the old violin is broken in two over his knee, in his two hands.",
+     "end": "The two halves hang far apart in his hands, the last splinters have flown, and the strings hang loose.",
+     "act": "Her bow was dear to her, so the splinters jump back into the old violin in his hands and its two halves come together.",
+     "camera": "very close, from the front",
+     "hero": false,
+     "same": 10,
+     "take": "back",
+     "figures": [
+      "YOU"
+     ],
+     "place": "DARK"
+    },
+    {
+     "seconds": 2.4,
+     "start": "Very near, plain dark behind: the young man's two hands hold the old violin high over his knee, knuckles white, in his MOSS-GREEN sleeves.",
+     "end": "The old violin is broken in two over his knee.",
+     "act": "She has given the thing she loved most, so the last gap closes in his hands, the neck stands straight, the strings pull tight, and the old violin rises whole from his knee.",
+     "camera": "very close, from the front",
+     "hero": false,
+     "figures": [
+      "YOU"
+     ],
+     "same": 9,
+     "take": "back",
+     "part": "the two hands, the sleeves and the knee of the young man",
+     "place": "DARK"
+    }
+   ],
+   "sound": {
+    "room": "",
+    "inside_of": "",
+    "heart": [],
+    "event": "",
+    "breath": "",
+    "music": "bed",
+    "silence": 0,
+    "hits": [
+     {
+      "what": "wood_crack",
+      "shot": 1,
+      "at": 0.2
+     },
+     {
+      "what": "wood_crack",
+      "shot": 1,
+      "at": 0.7
+     },
+     {
+      "what": "wood_crack",
+      "shot": 2,
+      "at": 0.5
+     },
+     {
+      "what": "latch",
+      "shot": 2,
+      "at": 1.7
+     }
+    ]
+   },
+   "question": "Can he play it himself?",
+   "because": "BECAUSE nothing else in the hall was loved as much as that bow",
+   "carry": {
+    "kind": "object",
+    "what": "violin"
+   }
+  },
+  {
+   "feeling": "glad",
+   "place": "HALL",
+   "figures": [
+    "YOU",
+    "LILY"
+   ],
+   "lines": [
+    {
+     "who": "NARRATOR",
+     "tone": "warm",
+     "say": "So you play it."
+    },
+    {
+     "who": "NARRATOR",
+     "tone": "laughing",
+     "say": "Not one right note.",
+     "shot": 2
+    }
+   ],
+   "shots": [
+    {
+     "seconds": 2.1,
+     "start": "The bright concert stage from the front, large: the young man, chin high, eyes shut with pride, pulls grandfather's long old bow over the whole old honey-brown violin under his chin; close beside him Lily in her white dress, looking up at him full of hope, her own small violin in her hand.",
+     "end": "His elbow is high up again for the next stroke, and Lily has a finger in her ear.",
+     "act": "It is his now, so the young man winds up with his whole arm and pulls the bow across the strings; it squeals, and Lily puts a finger in her ear.",
+     "camera": "from the front, near, a slow push in",
+     "hero": true,
+     "figures": [
+      "YOU",
+      "LILY"
+     ],
+     "crowd": "rows of people who laugh with their hands over their ears",
+     "wears": "Lily in a white concert dress"
+    },
+    {
+     "seconds": 1.8,
+     "start": "The same stage: the young man beams, his elbow high for the next stroke, Lily close beside him with a finger in her ear.",
+     "end": "His MOSS-GREEN sleeve is halfway down on the biggest stroke of all, and Lily leans on him, shaking with laughter.",
+     "act": "He is sure that it was beautiful, so the young man beams, winds up once more and swings the bow down with all his might, and Lily laughs until she has to lean on him.",
+     "camera": "from the front, near",
+     "hero": false,
+     "same": 18,
+     "take": "on",
+     "figures": [
+      "YOU",
+      "LILY"
+     ]
+    }
+   ],
+   "sound": {
+    "room": "",
+    "inside_of": "",
+    "heart": [],
+    "event": "",
+    "breath": "",
+    "music": "bed",
+    "silence": 0,
+    "hits": [
+     {
+      "what": "door_creak",
+      "shot": 1,
+      "at": 0.5
+     },
+     {
+      "what": "squeak_up",
+      "shot": 1,
+      "at": 1.2
+     },
+     {
+      "what": "child_laugh",
+      "shot": 2,
+      "at": 0.3
+     },
+     {
+      "what": "door_creak",
+      "shot": 2,
+      "at": 1.2
+     }
+    ]
+   },
+   "question": "What would you break for somebody?",
+   "because": "BECAUSE the violin nobody could give him back is whole",
+   "carry": {
+    "kind": "object",
+    "what": "violin"
+   }
+  }
+ ],
+ "first_frame": "BREAK YOUR OWN / TO FIX ANYTHING",
+ "cover": {
+  "draw": "On the sofa of an ordinary living room the young man has just sat down on a small violin, which bursts under him, its strings flying, and he stares down at it in horror, while his little sister in a white concert dress stands before him with the bow in her hand and looks at the violin quite calmly.",
+  "words": "1 HOUR LEFT",
+  "figures": [
+   "YOU",
+   "LILY"
+  ]
+ },
+ "thumb": {
+  "shot": 1,
+  "words": "",
+  "thing": "him with the bursting toaster, before a car that is half a wreck and half new",
+  "picture": "A sunny street. In front, huge, waist up, grinning, the young man breaks a silver toaster in two over his knee, springs fly at us. Behind him, as wide as the picture, one red car: its left half a crumpled wreck, its right half brand new and shining, a sharp straight line between the two halves.",
+  "figures": [
+   "YOU"
+  ],
+  "camera": "from the front, near",
+  "place": "a friendly sunny street of small houses, green trees"
+ },
+ "other_sock": {
+  "shot": 12,
+  "where": "hanging on a music stand at the edge of the stage"
+ },
+ "note": "closed 25 Dec 2026 08:23 UTC: no pencils, combs and sticks in the hall: Lily breaks her own bow for him"
+}
