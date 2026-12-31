@@ -106,7 +106,7 @@ def test_a_late_line_the_writer_left_out_is_not_bought_with_another_ideas_faces(
     assert "THE SEND-ON MOMENT is line 14" in asked[0]
     assert [x["from_line"] for x in got] == [3, 1] and not any(x.get("send") for x in got) and [x["hero"] for x in got] == ["face of 3", "face of 1"]
     _asked, got = ideas(monkeypatch, tmp_path, [idea(1), idea(14)], send=14)
-    assert got[0]["from_line"] == 14 and got[0]["send"] and got[0]["hero"] == "face of 14"
+    assert got[1]["from_line"] == 14 and got[1]["send"] and got[1]["hero"] == "face of 14"      # K62: the send-on moment comes third, here after the one other idea
 
 
 # ------------------------------------------------------------------ 4 the Short's hook writer

@@ -557,13 +557,13 @@ def _clean_title(text, long_title="", fallback=""):
     if not s: s = "A strange scene"
     return s[0].upper() + s[1:]
 
-def _does(script, lines):
-    """[the first deed of the painted scene that shows one of these lines (counted from 1), cut at a word], else []."""
+def _does(script, lines, start=0.0):
+    """[the first deed of the painted scenes that show one of these lines (counted from 1) that happens at or after the film's second `start` (the Short's beginning), cut at a word], else []."""
     painted = script.get("painted") if isinstance(script.get("painted"), dict) else {}
     for s in painted.get("shots") or []:
         if not isinstance(s, dict) or not set(s.get("lines") or ()) & lines: continue
-        goes = (s.get("flow") or {}).get("goes") or []
-        said = " ".join(str((goes[0] if goes and isinstance(goes[0], dict) else {}).get("does") or "").split())
+        goes = [g for g in (s.get("flow") or {}).get("goes") or [] if isinstance(g, dict)]
+        said = " ".join(str(next((g for g in goes if float(s.get("t0") or 0) + float(g.get("at") or 0) >= start - 1e-6), {}).get("does") or "").split())      # a deed's "at" counts on its scene's clock
         if said: return [said if len(said) <= 100 else said[:101].rsplit(" ", 1)[0].rstrip(" ,;:.")]
     return []
 
@@ -598,7 +598,7 @@ def _seen_people(script, voice, c):
         for fld in ("seen", "shown"):
             if str(line.get(fld) or "").strip(): parts.append(str(line[fld]).strip())
         take(r, True)
-    if not parts: parts = _does(script, first)      # nothing written on the lines: what the director had the painted scene do
+    if not parts: parts = _does(script, first, float(c.get("t0") or 0))      # nothing written on the lines: what the director had the painted scene do
     for r in rows:      # the people and deeds of the whole Short stand beside the first picture
         if i <= int(r.get("line", 0)) <= j: take(r, False)
     return "; ".join(dict.fromkeys(parts)), persons, actions

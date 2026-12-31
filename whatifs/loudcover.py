@@ -337,8 +337,8 @@ def ideas(p, script, wd=None):
             if opener is not out[0]: out.remove(opener); out.insert(1, opener)
     if out and all(x["word"] or x.get("bubble") or x.get("sign") for x in out): out[-1] = _bare(out[-1])      # rule f, mended by code on the weakest
     if send is not None and (got := next((x for x in out if x["from_line"] == send), None)):      # left out by the writer: not bought, never another idea's faces on it
-        out.remove(got)
-        out.insert(0, dict(got, send=True))      # bought first
+        k = out.index(got); out.remove(got)
+        out.insert(k if k < 2 else 2, dict(got, send=True))      # third: the two bought first stay the strongest and the one of the first 30 seconds
     return out
 
 
@@ -642,7 +642,7 @@ def _hero_sheet(script, wd):
         log(f"loud covers: the hero's sheet was not attached ({type(e).__name__})", "WARN"); return None
 
 
-def _vision(candidates, wd, p, name, script=None):
+def _vision(candidates, wd, p, name, script=None, again=True):
     """The faults one look adds: one contact sheet (320 pixels wide each, numbered) judged together, never asked which one wins."""
     if not candidates: return
     from whatifs import models as M, tellkind as TK
@@ -655,7 +655,7 @@ def _vision(candidates, wd, p, name, script=None):
     face = _hero_sheet(script, wd) if painted and kind_of(script) != "LOVE" else None
     ask_hero = bool(looks or face)      # nothing known of him: not asked, and counts nothing
     hero_q = ("hero (yes or no: is it our hero, or in a love story one of the two?" + (f" Our hero, whose clothes may change: {looks}." if looks else "")
-              + (" The second picture is no cover: it is our hero's own face." if face else "") + "), ") if ask_hero else ""
+              + (" The separate small portrait sent after the sheet is no cover: it is our hero's own face." if face else "") + "), ") if ask_hero else ""
     prompt = ("LOUD COVER LOOK. The pictures are on one contact sheet, numbered from the left, each 320 pixels wide.\n" + "\n".join(lines) + "\n"
               + (TK.one(p, be=True) or "You are the film's viewer.") + " First say of each: childish (yes or no: would somebody of 25 think this is made for children, or is it flat like clip-art?), childish_at (the place, or empty), calm (yes or no: is the hero calm, or is his feeling true?), reacts (yes or no: does somebody react to him?), click (0 to 10: how hard must you click? under 5 = you would not), realistic (yes or no: is anybody drawn like a real human being, with a realistic nose, lips or skin? gods, giants and animals do not count).\n"
               "Then, for each picture: " + hero_q + "fingers (yes or no: five fingers on every hand seen), "
@@ -679,10 +679,12 @@ def _vision(candidates, wd, p, name, script=None):
                 except (TypeError, ValueError): pass
     yes = lambda v: v is True or str(v or "").strip().lower().startswith(("yes", "y", "true"))
     if not by_n: log(f"loud covers for {(p or {}).get('id')}: nobody answered the look", "WARN", (p or {}).get("id"))
+    elif again and (left := [c for i, c in enumerate(candidates, 1) if not isinstance(by_n.get(i), dict)]): _vision(left, wd, p, f"again_{name}", script, again=False)      # a number left out is asked once more on its own sheet; still left out, it costs no paid picture
     for i, c in enumerate(candidates, 1):
         x = by_n.get(i)
         if not isinstance(x, dict):
-            c["faults"].append(("look", "nobody looked at the loud covers together")); continue
+            if not by_n and again: c["faults"].append(("look", "nobody looked at the loud covers together"))
+            continue
         idea = c.get("idea") or {}
         if yes(x.get("childish")): c["faults"].append(("childish", "it looks made for children or flat" + (f" ({_ascii(x.get('childish_at'), 120)})" if x.get("childish_at") else "") + ": paint it as a premium cartoon key visual with deep space, real materials and grown bodies"))
         if str(x.get("realistic") if x.get("realistic") is not None else "").strip().lower() not in ("no", "n", "false"): c["faults"].append(("realistic", "somebody is drawn like a real human being: draw everybody as our simple cartoon people of the attached picture"))      # yes, or not said: never let through
@@ -708,7 +710,7 @@ def _vision(candidates, wd, p, name, script=None):
         c.setdefault("facts", {})["seen"] = str(x.get("seen") or "")[:200]
         if x.get("feel"): c["facts"]["feel"] = str(x["feel"])[:120]
         if not yes(x.get("tells")): c["faults"].append(("seen", f"in half a second one sees '{x.get('seen') or ''}', not the moment '{idea.get('moment') or ''}'"))
-    if bad := [why for c in candidates for code, why in c["faults"] if code not in ("seller", "lost", "look")]:
+    if again and (bad := [why for c in candidates for code, why in c["faults"] if code not in ("seller", "lost", "look")]):
         from whatifs import firsttry as FT
         FT.refused("cover", bad[0], (p or {}).get("id"))
     return bool(by_n)

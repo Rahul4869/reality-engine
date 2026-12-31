@@ -366,7 +366,8 @@ def orders(script, clock, total, n=None, paper=None):
     for k, (a, b) in enumerate(zip(bounds, bounds[1:])):
         m = mine[k]; secs = min(SONG_MOST_S, b - a + SPARE_S)
         spans = [((max(x, a) - a) / (b - a), (min(y, b) - a) / (b - a), full) for x, y, _f, full, _s in paper["stretches"] if min(y, b) - max(x, a) > 3]
-        out.append({"a": a, "b": b, "secs": secs, "at": m["at"], "moments": [(m["at"], m["quiet"])], "spans": spans, "words": _words(paper, kind, k, len(mine), a, b, m, secs)})
+        inside = m["at"] - a < secs      # a great moment after the piece's end is no moment of it, for lay either
+        out.append({"a": a, "b": b, "secs": secs, "at": m["at"] if inside else None, "moments": [(m["at"], m["quiet"])] if inside else [], "spans": spans, "words": _words(paper, kind, k, len(mine), a, b, m, secs)})
     return out
 
 
@@ -448,6 +449,7 @@ def lay(pieces, total, sr):
         x, _r = _load(P["path"], sr); x = x * (BED_RMS / (_rms(x) + 1e-9))
         i0 = max(0, int((P["a"] - (JOIN_S / 2 if i else 0)) * sr)); i1 = n if i == len(pieces) - 1 else min(n, int((P["b"] + JOIN_S / 2) * sr))
         at = P.get("at"); target = (at - i0 / sr) if at is not None else 0.0
+        if at is not None and not 0.0 <= target < len(x) / sr: at, target = None, 0.0      # a moment outside the piece (a piece kept before this rule): played from its start, no run-up looped
         rise = rise_s(x, sr, target) if at is not None else 0.0
         y = np.array(cut_to(x, sr, rise, target, i1 - i0), dtype=np.float32); k = min(int(JOIN_S * sr), len(y))
         u = np.linspace(0, np.pi / 2, k, dtype=np.float32)

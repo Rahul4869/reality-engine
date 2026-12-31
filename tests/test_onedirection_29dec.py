@@ -214,7 +214,7 @@ def test_one_of_the_two_thumbnails_is_built_on_it(asked, rig, monkeypatch, tmp_p
     monkeypatch.setattr(CK, "note", lambda fid, **kw: noted.update(kw))
     s = cover_script(); s["lines"][6]["send"] = True
     w = []; monkeypatch.setattr(M, "ask", writer_stub(w)); ideas = LC.ideas(cover_paper(), s, rig["dir"])
-    assert "THE SEND-ON MOMENT is line 6" in w[0]["prompt"] and [x["from_line"] for x in ideas if x.get("send")] == [6] and ideas[0]["from_line"] == 6
+    assert "THE SEND-ON MOMENT is line 6" in w[0]["prompt"] and [x["from_line"] for x in ideas if x.get("send")] == [6] and ideas[2]["from_line"] == 6      # K62: the send-on moment comes third
     cands = []
     for n, idea in enumerate(ideas, 1):
         path = str(tmp_path / f"c{n}.jpg")
