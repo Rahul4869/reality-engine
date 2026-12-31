@@ -184,9 +184,17 @@ def _avg_view_pct(fid, yt, pub, life=None):
     return None
 
 
+def _shown_to_nobody(fid, yt, pub):
+    """YouTube's report has all its first days, for other films, and no row of this one; and it was hardly watched (hundreds of views without a showing are a gap in the report, not a film nobody saw)."""
+    from whatifs import lifetime as LIFE
+    days = {(pub.date() + dt.timedelta(days=i)).isoformat() for i in range(FIRST_DAYS + 1)}; life = _life_row(fid, yt)
+    return days <= set(_tab_days("")) and not any(str(r.get("video_id") or "") == yt and str(r.get("date") or "")[:10] in days for r in store().rows("Reach")) and not (life and LIFE.counted(life) >= IMP_FLOOR)
+
+
 def _numbers(row_s, pub):
     fid, yt = str(row_s.get("id")), str(row_s.get("yt_id") or "")
     imp, ctr = _reach_pair(yt, pub, 0, FIRST_DAYS)
+    if imp is None and _shown_to_nobody(fid, yt, pub): imp = 0.0
     avp = _avg_view_pct(fid, yt, pub)
     ret30 = None
     try:
@@ -218,10 +226,12 @@ def _prior_medians(films, cur_pub):
 
 def _door(nums, med_imp, med_ctr):
     imp, ctr, ret30 = nums.get("impressions"), nums.get("ctr"), nums.get("ret30")
-    if imp is None or ctr is None:
+    if imp is None:
         return None
     if imp < IMP_FLOOR or (med_imp is not None and med_imp > 0 and imp < IMP_MEDIAN_SHARE * med_imp):
         return "a"
+    if ctr is None:
+        return None
     if ctr < CTR_FLOOR or (med_ctr is not None and med_ctr > 0 and ctr < CTR_MEDIAN_SHARE * med_ctr):
         return "b"
     ret_mark = LC._marks().get("ret30", 55.0)
@@ -230,7 +240,14 @@ def _door(nums, med_imp, med_ctr):
     return "ok"
 
 
+def _runs(life):
+    """Did YouTube push this film on (HIT_VIEWS public views or more, as lifetime.runs)? It is shown to everybody then and its click rate falls while it climbs: nothing is changed on it, nothing put back."""
+    from whatifs import lifetime as LIFE
+    return bool(life) and LIFE.counted(life) >= (S("HIT_VIEWS", float) or 20000.0)
+
+
 def _climbing(life):
+    if _runs(life): return True
     try:
         days = json.loads(life.get("days") or "[]") if life else []
     except (TypeError, ValueError):
@@ -474,7 +491,7 @@ def _evaluate(fid, row_s, rec, step, now):
     elif after_imp < SHOWN_LEAST:
         verdict = "same"
     elif before_val > 0 and after_val < before_val * WORSE_KEEP_SHARE:
-        verdict = "worse"
+        verdict = "same" if _runs(_life_row(fid, vid)) else "worse"
     elif after_val > before_val:
         verdict = "better"
     else:
@@ -600,7 +617,7 @@ def read(now=None):
             if age_h < FULL_BY_H and not _days_there(vid, pub.strftime("%Y-%m-%d")):
                 continue
             nums = _numbers(row_s, pub)
-            if nums["impressions"] is None or nums["ctr"] is None:
+            if nums["impressions"] is None or nums["ctr"] is None and nums["impressions"] >= IMP_FLOOR:
                 log(f"daytwo {fid}: missing numbers at {age_h:.1f}h, nothing changed", "WARN", fid)
                 continue
             med_imp, med_ctr = _prior_medians(films, pub)
