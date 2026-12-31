@@ -31,7 +31,7 @@ Answer: {"rows": [{"n": 1, "light": "...", "people": [{"who": "...", "looks": ".
 
 
 def on():
-    try: return bool(S(CELL, bool))
+    try: return bool(S("LOOK_FIRST_ON", bool))      # named here by its word: the plan guard looks for a caller
     except Exception: return False
 
 
