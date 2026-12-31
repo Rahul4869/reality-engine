@@ -108,7 +108,7 @@ def deep_lines(path, units, narrator=""):
             if str(u.get("who") or "") == narrator or not nar: continue
             near = min(nar, key=lambda v: abs(float(v["start"]) - float(u["start"]))); i, j = _at(sr, u); a, b = _at(sr, near)
             if j <= i or b <= a: continue
-            mine, his = _db(band(mono[i:j], sr, PHONE_HZ)), _db(band(mono[a:b], sr, PHONE_HZ)); gap = round(his - mine, 1); row = {"line": u.get("line"), "who": u.get("who"), "gap_db": gap, "lift_db": 0.0, "after_gap_db": gap}
+            mine, his = _db(band(mono[i:j], sr, PHONE_HZ)), _db(band(mono[a:b], sr, PHONE_HZ)); gap = float(round(his - mine, 1)); row = {"line": u.get("line"), "who": u.get("who"), "gap_db": gap, "lift_db": 0.0, "after_gap_db": gap}
             out.append(row)
             if gap <= DEEP_GAP_DB: continue
             seg = y[i:j]; whole = _db(seg.mean(1)); best = None
