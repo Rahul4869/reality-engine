@@ -116,7 +116,7 @@ def own_film():
     """Our newest public long film, normalized as pick() normalizes theirs; {} while none is public."""
     try:
         from whatifs import lifetime as LIFE, longlearn as LL
-        mine = LL.films(); went = []
+        mine = {k: r for k, r in LL.films().items() if r.get("format") not in ("joined", "alone", "hour")}; went = []      # never a joined film: it is our own films again
         for key, yt, pub, _kind in LIFE._public():
             if str(key) in mine and yt and str(_kind) == "long":
                 went.append((parse_iso(pub) or dt.datetime.min.replace(tzinfo=dt.timezone.utc), str(key), str(yt), str(pub)))
@@ -302,9 +302,10 @@ def review_trials(now=None):
         return {"held": [], "dropped": [], "waiting": []}
     now = now or now_utc(); state = load()
     from whatifs import lifetime as LIFE
-    by = {}
+    from whatifs import longlearn as LL
+    by = {}; joined = {k for k, r in LL.films().items() if r.get("format") in ("joined", "alone", "hour")}
     for r in safe_rows(LIFE.TAB):
-        if r.get("kind") == "long" and r.get("video_key"):
+        if r.get("kind") == "long" and r.get("video_key") and str(r["video_key"]) not in joined:
             by[str(r["video_key"])] = (LIFE.counted(r), parse_iso(r.get("published")))
     res = {"held": [], "dropped": [], "waiting": []}
     lapsed = False

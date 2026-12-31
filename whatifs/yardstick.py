@@ -114,6 +114,7 @@ def _staying(st, ep, now):
     try:
         from whatifs import shown as SHOWN
         for r, t in SHOWN.long_films(now):
+            if r.get("format") in ("joined", "alone", "hour"): continue      # a joined film has no telling of its own to measure by
             pub[str(r.get("id"))] = (str(r.get("yt_id") or ""), t)
     except Exception:
         pass
