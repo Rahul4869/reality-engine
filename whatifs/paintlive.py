@@ -157,6 +157,24 @@ def _edge_free(a):
     return a
 
 
+class Clip:
+    """A clip's pictures, read as they are asked for: one of 60 a second held whole took 2 GB, and a drawing machine holds several clips in each of its workers."""
+    def __init__(self, path):
+        self.path = path; self.cap = cv2.VideoCapture(path); self.rate = self.cap.get(cv2.CAP_PROP_FPS) or 24.0; self.n = max(0, int(self.cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0))
+        ok, self.pic = self.cap.read(); self.at = 0
+        if not ok: self.n = 0      # no first picture: no clip
+
+    def __len__(self): return self.n
+
+    def __getitem__(self, i):
+        if i == self.at: return self.pic
+        if i < self.at: self.cap = cv2.VideoCapture(self.path); self.at = -1
+        while self.at < i - 1: self.cap.grab(); self.at += 1
+        ok, f = self.cap.read(); self.at += 1
+        if ok: self.pic = f      # a picture that does not come: the one before stands
+        return self.pic
+
+
 class Layer:
     def __init__(self, L, folder):
         self.L = L; im = cv2.imread(os.path.join(folder, L["pic"]), cv2.IMREAD_UNCHANGED); assert im is not None, f"no picture {L['pic']}"
@@ -175,12 +193,7 @@ class Layer:
     def _comes_alive(self, q, folder):
         """RULES 81: the painting moves. q = {"pic": its clip, "t0": the second of the view it starts at, "skip": seconds of it already seen, "speed"}: the clip's pictures stand in the painting's place, the
         camera, the beings laid in, the effects and the words stay as planned. A clip that cannot be read costs the movement, never the shot."""
-        cap = cv2.VideoCapture(os.path.join(folder, str(q["pic"]))); rate = cap.get(cv2.CAP_PROP_FPS) or 24.0; v = []
-        while True:
-            ok, f = cap.read()
-            if not ok: break
-            v.append(f)
-        cap.release()
+        v = Clip(os.path.join(folder, str(q["pic"]))); rate = v.rate
         if len(v) < 2: print(f"[WARN] the clip {q['pic']} could not be read: the painting stands still", flush=True); return
         self.film = {"v": v, "rate": rate * float(q.get("speed") or 1), "t0": float(q.get("t0") or 0), "skip": float(q.get("skip") or 0), "at": -1}
         self.h, self.w = v[0].shape[:2]; self.a = np.ones((self.h, self.w), np.float32); self.aone, self.F, self.lids = True, [], []; self.abox = (slice(0, self.h), slice(0, self.w)); self.dbound = 0.0; self.seen_static = True; self.turn_to(0.0)

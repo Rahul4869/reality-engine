@@ -1582,6 +1582,7 @@
   "STAGE1_D_DONE":["sda39a3ee5e"],
   "STAGE1_D_WAIT":["sda39a3ee5e"],
   "STAGE1_FORM_D_ON":["sfddf1df7c3"],
+  "SMOOTH_CLIPS_ON":["sfddf1df7c3"],
   "STAGE_EFFECTS_ON":["sfddf1df7c3"],
   "STAGE_FRAME_S":["sda39a3ee5e"],
   "STAGE_OUT_FPS":["se6c3dd6304"],

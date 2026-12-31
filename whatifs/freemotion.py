@@ -8,6 +8,7 @@ TAB = "Free_Motion"
 CLIENT = "1.7.1"                    # Modal's client, in a folder of its own (special.yml, free_motion.yml): nothing of it touches the pipeline's packages
 KEYS = ("MODAL_TOKEN_ID", "MODAL_TOKEN_SECRET")
 SIFT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "takepick.py")
+SMOOTH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "cloud_smooth.py")      # the pictures between, made on the clip machine (SMOOTH_CLIPS_ON)
 LIMIT_MARGIN_USD = 1.5             # so far under Modal's own limit the program stops: what runs is counted a little later than it is used
 CREDIT_USD = 30.0                   # Modal's credit a month (modal.com/pricing, 22 Dec 2026): no cell can lift the stop above it
 LIMIT_MIN = 20                      # the longest a Short ever waits for its free clips
@@ -103,7 +104,7 @@ def _env(): return {k: os.environ[k] for k in ("PATH", "HOME", "LANG") + KEYS if
 def _interrupt(p): p.terminate() if os.name == "nt" else p.send_signal(signal.SIGINT)      # Windows knows no such signal: there it is ended
 
 def _lay(d):
-    for f in (CM.__file__, CP.__file__, SIFT):                                      # the sift (part P) runs inside the clip machine; not in this tree = nothing is thrown out there
+    for f in (CM.__file__, CP.__file__, SIFT, SMOOTH):                                      # the sift (part P) runs inside the clip machine; not in this tree = nothing is thrown out there
         if os.path.isfile(f): shutil.copy(f, os.path.join(d, os.path.basename(f)))
 
 def _child(d, limit, allow, script="cloud_motion.py", tick=None):
@@ -278,7 +279,7 @@ def _order(what, jobs, ep, no=None, wd=None):
             if what == "clip":
                 a = str(j["after"]) if j.get("after") is not None else None
                 if a is None and not j.get("first"): raise ValueError("it has no first picture and no clip to go on from")
-                x.update(n=CM.grid(j["secs"]), kind=dict(j.get("kind") or {}), after=a, first=pic(j["first"], w, h, bool(j.get("sharp"))) if a is None else None, last=pic(j["last"], w, h, bool(j.get("sharp"))) if j.get("last") else None, **({"sharp": True} if j.get("sharp") else {}))
+                x.update(n=CM.grid(j["secs"]), kind=dict(j.get("kind") or {}), after=a, first=pic(j["first"], w, h, bool(j.get("sharp"))) if a is None else None, last=pic(j["last"], w, h, bool(j.get("sharp"))) if j.get("last") else None, **({"sharp": True, "smooth": S("SMOOTH_CLIPS_ON", bool)} if j.get("sharp") else {}))
             else: x.update(refs=[pic(p) for p in j.get("refs") or []], no=str(j.get("no") or ""))      # no = this order's own words for what must not be seen (a story's)
             if what == "edit" and not x["refs"]: raise ValueError("an edit without a picture")
             ok[key] = x
@@ -362,6 +363,8 @@ def _takes_run(what, jobs, files, keys, ep, run, room, limit, top=None):
         if not done: log("free takes: the run's row was not closed; it stays at its most", "WARN", ep)
         n = sum(len(v) for v in got.values()); log(f"free takes: {n} {WHAT[what]} for {len(got)} of {len(jobs)} orders came home in {time.time() - t0:.0f} s, USD {usd:.2f} counted, the model in after {r.get('load_s', 0):.0f} s, "
             f"{sum(x['s'] for x in came) / max(1, len(came)):.1f} s a take" + (f" ({why}{', ' + str(r.get('err')) if r.get('err') else ''})" if why else ""), "INFO", ep)
+        rough = [str(x["err"]) for x in came if "smooth" in str(x.get("err"))]
+        if rough: log(f"free takes: {len(rough)} of {len(came)} clips have no pictures between and go on at 24 a second: {rough[0]}", "WARN", ep)
         return got, why, row
     finally: shutil.rmtree(d, ignore_errors=True)
 
