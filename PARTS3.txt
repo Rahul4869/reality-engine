@@ -9,3 +9,4 @@ Each part is a branch of this repository with one commit; take git diff <its bas
 7. desk/k53-31dec    base 61472541   the pipeline alone for a month: a held film no longer blocks the others, a passed film stays on its road, only missing parts are drawn again, no refused clip twice, one writer a paper
    K53b on top of it comes about 12:40 UTC (a film nobody could watch is laid aside, never passed): take it when it stands here.
 8. K56 (words a person sees), K55 (at most 18 word changes): not ready yet, about 12:55 UTC.
+9. By the way: tests/test_k47_makingof.py lines 179 and 185 use the owner's first name as an example: make it "Tom" (two places).
