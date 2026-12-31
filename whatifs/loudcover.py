@@ -679,11 +679,14 @@ def _vision(candidates, wd, p, name, script=None, again=True):
                 except (TypeError, ValueError): pass
     yes = lambda v: v is True or str(v or "").strip().lower().startswith(("yes", "y", "true"))
     if not by_n: log(f"loud covers for {(p or {}).get('id')}: nobody answered the look", "WARN", (p or {}).get("id"))
-    elif again and (left := [c for i, c in enumerate(candidates, 1) if not isinstance(by_n.get(i), dict)]): _vision(left, wd, p, f"again_{name}", script, again=False)      # a number left out is asked once more on its own sheet; still left out, it costs no paid picture
+    asked = False
+    if by_n and again and (left := [c for i, c in enumerate(candidates, 1) if not isinstance(by_n.get(i), dict)]):      # a number left out is asked once more on its own sheet, if the film's money has room for the look; still left out, it costs no paid picture and does not go up
+        from whatifs import comicfilm as CF, storyrun as STR
+        if asked := not (p or {}).get("id") or CF._optional(p, "a second look at a cover", STR.look_inr(), "check"): _vision(left, wd, p, f"again_{name}", script, again=False)
     for i, c in enumerate(candidates, 1):
         x = by_n.get(i)
         if not isinstance(x, dict):
-            if not by_n and again: c["faults"].append(("look", "nobody looked at the loud covers together"))
+            if not asked: c["faults"].append(("look", "nobody looked at the loud covers together" if not by_n and again else "nobody saw it"))      # asked = the second look wrote it down itself
             continue
         idea = c.get("idea") or {}
         if yes(x.get("childish")): c["faults"].append(("childish", "it looks made for children or flat" + (f" ({_ascii(x.get('childish_at'), 120)})" if x.get("childish_at") else "") + ": paint it as a premium cartoon key visual with deep space, real materials and grown bodies"))
@@ -1130,7 +1133,7 @@ def _again_once(p, script, wd, numbers):
         c, _stop = _buy_one(p, script, wd, ref, n, idea, part, fname, SHELF_FAULT, now=True)
     if c is None or c["faults"] and not _colour_only(c): return None
     if k := TK.of(script.get("paper")): p["tell_kind"] = k
-    _vision([c], wd, p, f"loud_sheet{n}b.jpg")
+    _vision([c], wd, p, f"loud_sheet{n}b.jpg", script)
     return c if not c["faults"] or _colour_only(c) else None
 
 

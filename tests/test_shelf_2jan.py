@@ -99,7 +99,7 @@ def _painter(monkeypatch, rig, colour=GREEN):
     from whatifs import sellers as SL
     bought = []
     def buy(kind, text, ep, path, **k): bought.append(text); Image.new("RGB", (1280, 720), colour).save(path); return path
-    monkeypatch.setattr(SL, "buy", buy); monkeypatch.setattr(LC, "measure", lambda path, **k: ([], {})); monkeypatch.setattr(LC, "_vision", lambda c, wd, p, name: True)
+    monkeypatch.setattr(SL, "buy", buy); monkeypatch.setattr(LC, "measure", lambda path, **k: ([], {})); monkeypatch.setattr(LC, "_vision", lambda c, wd, p, name, script=None: True)
     monkeypatch.setattr(LC, "_ref", lambda *a, **k: rig["ref"]); return bought
 
 
@@ -109,6 +109,16 @@ def test_neither_tapped_is_one_new_try_told_why_and_it_goes_up_when_it_does_bett
     assert len(bought) == 1 and "one person calm and one person shocked" in bought[0] and "BEFORE it is decided" in bought[0]
     assert seen == ["red", "blue", "green"] and _colour(cv[0]) == "green" and _colour(cv[1]) == "red"
     assert p["loud_paid"][-1] == "loudcover1b" and CK.row(p["id"])["shelf"]["new"] is True and CK.row(p["id"])["loud_chosen"] == [1, 1]
+
+
+def test_the_new_try_is_looked_at_with_the_films_own_hero_and_another_face_does_not_go_up(rig, board, tmp_path, monkeypatch):
+    p = paper(); cv = _loud(p, tmp_path); bought = _painter(monkeypatch, rig); monkeypatch.setattr(M, "ask_vision", _eye({"green": 0}, [])); given = []
+    def look(c, wd, p, name, script=None):      # as loudcover._vision: without the film's script nobody is asked whether it is our hero
+        given.append(script)
+        if script: c[0]["faults"].append(("hero", "it is not our hero"))
+        return True
+    monkeypatch.setattr(LC, "_vision", look); LC.shelved(p, script(), str(tmp_path), cv)
+    assert len(bought) == 1 and given and given[0].get("lines") and _colour(cv[0]) == "red"
 
 
 def test_a_new_try_that_does_no_better_is_not_used_and_there_is_no_third(rig, board, tmp_path, monkeypatch):
