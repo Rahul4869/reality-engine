@@ -104,6 +104,11 @@ def _reach_pair(yt, pub, min_off=0, max_off=2):
     return total, sum(i * c for i, c in rows) / total
 
 
+def _any_row(yt):
+    """Job 91 (4): does YouTube report any day of this film at all (tab Reach)?"""
+    return any(str(r.get("video_id") or "") == yt for r in store().rows("Reach"))
+
+
 def _days_there(yt, after_day):
     """How many days YouTube reports of this film after after_day (YYYY-MM-DD)."""
     return len({str(r.get("date") or "")[:10] for r in store().rows("Reach") if str(r.get("video_id") or "") == yt and str(r.get("date") or "")[:10] > after_day})
@@ -508,11 +513,15 @@ def read(now=None):
             continue
         try:
             nums = _numbers(row_s, pub)
-            if nums["impressions"] is None or nums["ctr"] is None:
+            nobody = nums["impressions"] == 0 or (nums["impressions"] is None and age_h >= FULL_BY_H and not _any_row(vid))      # job 91 (4): shown to nobody
+            if nobody:
+                nums = dict(nums, impressions=0.0); door = "a"      # ... counts like "under 200": YouTube showed it to nobody, or reports no day of it after FULL_BY_H hours
+            elif nums["impressions"] is None or nums["ctr"] is None:
                 log(f"daytwo {fid}: missing numbers at {age_h:.1f}h, nothing changed", "WARN", fid)
                 continue
-            med_imp, med_ctr = _prior_medians(films, pub)
-            door = _door(nums, med_imp, med_ctr)
+            else:
+                med_imp, med_ctr = _prior_medians(films, pub)
+                door = _door(nums, med_imp, med_ctr)
             if door in ("c", "ok"):
                 _save(fid, {"vid": vid, "pub": iso(pub), "read_at": iso(now), "door": door, "numbers": nums}, now)
                 done.append((fid, door))

@@ -322,11 +322,22 @@ def test_dead_or_missing_numbers_log_one_line_and_never_stop(monkeypatch):
     calls = _fake_media(monkeypatch)
     logged = []
     monkeypatch.setattr(DT, "log", lambda msg, *a, **k: logged.append(msg))
-    _plant_film("D1", NOW - dt.timedelta(hours=100), reach_days=[], title_b="What If Missing")
     _plant_film("D2", NOW - dt.timedelta(hours=48), reach_days=[(0, 50, float("nan")), (1, 50, 0.01)], title_b="What If Nan")
     assert DT.read(NOW) == []
     assert calls["titles"] == [] and calls["thumbs"] == []
-    assert len(logged) == 2
+    assert len(logged) == 1      # job 91 (4): a film with no row at all after 96 hours is no missing number any more - it was shown to nobody
+
+
+def test_shown_to_nobody_counts_like_under_200(monkeypatch):
+    """Job 91 (4): 0 showings, or no row at all after FULL_BY_H hours, is door a - the second title and cover go on; before 96 hours a film with no row waits."""
+    from whatifs import daytwo as DT
+    calls = _fake_media(monkeypatch)
+    _plant_film("N0", NOW - dt.timedelta(hours=50), reach_days=[(0, 0, 0.0), (1, 0, 0.0)], title_b="What If Nobody Saw")
+    _plant_film("N1", NOW - dt.timedelta(hours=100), reach_days=[], title_b="What If Missing")
+    _plant_film("N2", NOW - dt.timedelta(hours=60), reach_days=[], title_b="What If Too Soon")
+    assert sorted(DT.read(NOW)) == [("N0", "a"), ("N1", "a")]
+    assert sorted(calls["titles"]) == [("yt_N0", "What If Nobody Saw"), ("yt_N1", "What If Missing")]
+    assert _dt_row("N1")["change"]["numbers"]["impressions"] == 0 and not DT.row("N2")
 
 
 # ------------------------------------------------------------------ mended by the reader: late numbers, a day against a day, the other thumbnail rule
