@@ -764,6 +764,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/voiceheard.py | Every word heard in the finished film: while anybody speaks everything else together stands at least VOICE_OVER_DB under the voice in the voice band, and the finished file is listened to against the script. |
 | whatifs/voiceq.py | Designed character voices (by voice ID) and voice loudness. |
 | whatifs/wa.py | The WhatsApp control room: interactive buttons inside the 24-hour window, the approved template outside it, and inbound owner messages. |
+| whatifs/wayout.py | THE WAY OUT OF EVERY WAIT (cell WAY_OUT_ON): a painted film whose scenes are refused helps itself, in a fixed number of visits, and nobody has to. |
 | whatifs/wholefilm.py | A film that is up already is finished without a hand, and counts as whole only when YouTube shows every part of it (his items 1195, 1200). |
 | whatifs/wholelook.py | THE WHOLE LOOK: every film counted in all its parts at once, what it never uses, and the floors that hold it. |
 | whatifs/wordcheck.py | One free word check of a form D Short before its voice: words that hurt us, and a title we studied. |

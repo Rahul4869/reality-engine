@@ -1336,6 +1336,9 @@ def _place(plans, known, shots=()):
     """The clips into the plans, and after the last day what stands told by its neighbours; how many views move."""
     n = lay(plans, known, shots=shots)
     if known.get("cut"): cover(plans, known)
+    if known.get("held"):      # what then still stands and was let pass (wayout.verdict): its own painting in hard cuts
+        from whatifs import wayout as WO
+        WO.hold(plans, known)
     return n
 
 
@@ -1407,6 +1410,12 @@ def _braked(p):
     p.pop("alive_brake", None); return ""
 
 
+def _stopped(p):
+    """The brake's word, or "" while another maker on the list can still be asked for what the machine left (wayout.makers)."""
+    from whatifs import wayout as WO
+    return "" if WO.makers(p) else _braked(p)
+
+
 NO_MONEY = ("no room in this month's machine money", "it had to wait after it had asked")      # order's and step's words for a purse that is empty now
 def _rest_h(known, shut, silent=0):
     """The hours until a film's next ask. Long only where waiting brings something: the machine is shut to us, brought nothing home so many visits in a row (silent), or the month's money for it has no room now. A refused clip is asked for again at the next visit."""
@@ -1431,10 +1440,11 @@ def _hold(p, why):
     if (p.get("alive_held") or {}).get("why") != why: p["alive_held"] = {"why": why, "since": iso(now_utc())}
 
 
-def _enough(p, painted, known, lines=(), more=None):
+def _enough(p, painted, known, lines=(), more=None, way=None):
     """Nothing in a finished film stands still (K46). While a view lacks its clip it is asked for again, visit by visit (_rest_h); after the last ask once more as another view of the same deed (more = that ask);
     what still stands is told by the moving view beside it (cover). A film with too few good clips for that stays private, and he is told: but only after DAYS_MOST real asks, visits in which clips came home and were judged.
-    A silent or shut machine is no ask, the brake is none, and neither locks a film."""
+    A silent or shut machine is no ask, the brake is none, and neither locks a film. way = the way out (wayout.Way): the refused scenes are told anew once, what then still stands is held, and the film goes
+    out or is given up with its reason (comicfilm.Unmoved): it waits for nobody and is never made for nobody to see."""
     from whatifs import comicfilm as CF, shorts2 as SH
     from whatifs.core import iso, now_utc
     import datetime as dt
@@ -1443,24 +1453,34 @@ def _enough(p, painted, known, lines=(), more=None):
     if p.get("still") or (s >= 1.0 and not must): known["cut"] = True; p.pop("alive_held", None); return
     if shut := _shut(p, known):      # JOB K22: only he or the 1st opens the machine; affordable() begins no other film meanwhile
         CF._away(p, "machine", shut_line(shut), at_once=True)
-    brake = _braked(p); why = brake or known.get("why") or "too many clips were refused"
+    brake = _stopped(p); why = brake or known.get("why") or "too many clips were refused"
     p["alive_days"] = int(p.get("alive_days") or 0) + 1; asks = p["alive_asks"] = int(p.get("alive_asks") or 0) + real; p["alive_silent"] = 0 if real or brake else int(p.get("alive_silent") or 0) + 1
     def wait(text, h=ASK_REST_H): p.pop("alive_asked", None); p["after"] = iso(now_utc() + dt.timedelta(hours=h)); CF._keep(p); raise CF.Waits(text)
-    if brake: _hold(p, brake); wait(f"the brake: {brake}; it waits for a mend of its orders")
+    if brake and way and way.anew(known): p.pop("alive_held", None); wait(f"the brake: {brake}; its refused scenes are told anew")
+    if brake and not way: _hold(p, brake); wait(f"the brake: {brake}; it waits for a mend of its orders")
     def again():
         h = _rest_h(known, shut, p["alive_silent"])
         wait(f"{1 - s:.0%} of its views do not move yet ({why}): the rest is asked for again " + (f"in {h:.0f} hours, when the machine may be open again" if h > ASK_REST_H else "at the next visit") + (f", ask {asks} of {DAYS_MOST}" if real else f"; no clip came to be judged, {asks} asks were made"), h)
-    if out_ := _spent_out(p, known): asks = p["alive_asks"] = max(asks, DAYS_MOST); why = known["why"] = "its own machine money is used up"      # this visit is its last: told by its neighbours where they can, else private with its card
+    if out_ := not brake and _spent_out(p, known): asks = p["alive_asks"] = max(asks, DAYS_MOST); why = known["why"] = "its own machine money is used up"      # this visit is its last: told by its neighbours where they can, else private with its card
     late = more and not p.get("other_asked") and SH.time_left_min() is not None and SH.time_left_min() < MINUTES      # its last ask needs an hour of its own
-    if not out_ and (asks if s < MOVING_LEAST else p["alive_days"]) <= DAYS_MOST and (late or _left(painted, known)): p.pop("alive_held", None); again()      # a film that moves enough waits for no more real asks: a shut machine holds it only so many visits
-    if more and not shut and (not p.get("other_asked") or asks < DAYS_MOST):
+    if not brake and not out_ and (asks if s < MOVING_LEAST else p["alive_days"]) <= DAYS_MOST and (late or _left(painted, known)): p.pop("alive_held", None); again()      # a film that moves enough waits for no more real asks: a shut machine holds it only so many visits
+    if more and not brake and not shut and (not p.get("other_asked") or asks < DAYS_MOST):
         p["other_asked"] = True; CF._keep(p); got = more(known) or {}
         if got.pop("judged", 0) and not real: real = True; asks = p["alive_asks"] = asks + 1; p["alive_silent"] = 0
         known.update(got); s = share(painted["plans"], known)
-    known["cut"] = True; left = untold(painted, known)
-    if s >= MOVING_LEAST and not left: p.pop("alive_held", None); CF._keep(p); log(f"comic film {p['id']}: {s:.0%} of its views have a clip; the rest is told by the moving view beside it", "INFO", p["id"]); return
-    if known.get("wrong") and not p.get("wrong_moved") and not out_:      # nobody paints them anew once the movement has begun, and no neighbour tells them: they are moved after all, by what is really seen in them. Before any hold and before the lock
+    known["cut"] = True; left = untold(painted, known); no, held = way.verdict(known) if way else ("", {})
+    if way and not no:
+        if held: known["held"] = held
+        p.pop("alive_held", None); CF._keep(p); log(f"comic film {p['id']}: {s:.0%} of its views have a clip; the rest is told by the moving view beside it" + (f", and {len(held)} are held, the camera moving over their paintings" if held else ""), "INFO", p["id"]); return
+    if not way and s >= MOVING_LEAST and not left: p.pop("alive_held", None); CF._keep(p); log(f"comic film {p['id']}: {s:.0%} of its views have a clip; the rest is told by the moving view beside it", "INFO", p["id"]); return
+    if known.get("wrong") and not p.get("wrong_moved") and not out_ and not brake:      # nobody paints them anew once the movement has begun, and no neighbour tells them: they are moved after all, by what is really seen in them. Before any hold and before the lock
         p["wrong_moved"] = True; known.pop("cut"); n = len(known.pop("wrong")); p.pop("alive_held", None); log(f"comic film {p['id']}: {n} paintings with other people than their scenes are moved as what is seen in them: no neighbour can tell them", "WARN", p["id"]); again()
+    if way:
+        known.pop("cut")
+        if not brake and not out_ and way.anew(known):      # one more round for what is told anew: twice in one visit, and once more in its last way
+            p["alive_asks"], p["alive_days"] = min(asks, DAYS_MOST - 1), min(p["alive_days"], DAYS_MOST - 1); p.pop("alive_held", None); wait(f"{no}: its refused scenes are told anew")
+        if not brake and not out_ and asks < DAYS_MOST and more and _left(painted, known, "o"): p.pop("alive_held", None); again()
+        p.pop("alive_asked", None); p.pop("alive_held", None); CF._keep(p); raise CF.Unmoved(no)
     if asks < DAYS_MOST:      # not enough was asked to lock it
         known.pop("cut")
         if more and _left(painted, known, "o"): p.pop("alive_held", None); again()
@@ -1562,7 +1582,7 @@ def step(p, script, v, wd, take=None, ask=None):
                 try: had = json.loads((SF._rows(p).get("alive") or {}).get("json") or "{}").get("alive"); had and _bring(p, wd, had)
                 except Exception as e:      # a passing outage: nothing is asked or bought anew over what is paid
                     raise CF.Waits(f"the clips of its last ask did not come down ({type(e).__name__}): the next run fetches them")
-            brake = _braked(p)
+            brake = _stopped(p)
             try:
                 if brake: raise CF.Held(brake)      # nothing is asked, nothing is paid
                 CF._pays(p, "the look at its moving pictures", looks_inr(_lots(painted, had), isinstance(painted.get("flow"), dict)), "pictures")
@@ -1575,9 +1595,10 @@ def step(p, script, v, wd, take=None, ask=None):
             except Exception as e: known = {**(_paid(p, had) if p.get("alive_asked") else had or {}), "why": f"{type(e).__name__}: {scrub(e)[:80]}"}
         if take is not None or not FAKE:
             known = _again_standing(p, script, wd, take, ask, known)      # K37: the same views once more the same day; then K46 counts its days and asks for another view
-            _enough(p, painted, known, script.get("lines") or [], lambda k: _other_view(p, script, wd, take, ask, k))
+            from whatifs import wayout as WO
+            _enough(p, painted, known, script.get("lines") or [], lambda k: _other_view(p, script, wd, take, ask, k), WO.Way(p, script, wd, ask) if WO.of(painted) else None)
         painted["alive"] = known
-    elif not p.get("alive_mended") and not _braked(p) and (take is not None or (on() and ready() and FM._py())) and share(painted["plans"], known) < float(known.get("share") or 0) - 1e-9:
+    elif not p.get("alive_mended") and not _stopped(p) and (take is not None or (on() and ready() and FM._py())) and share(painted["plans"], known) < float(known.get("share") or 0) - 1e-9:
         _bring(p, wd, known)      # before the one mend is marked: a passing outage leaves it for the next run
         try:      # a mend drew a shot anew and its old clip is not of that picture: once a film such shots get clips of their own
             SF._clock(MINUTES); PF.fetch_fields(script, wd, p); p["alive_mended"] = True; CF._keep(p)
