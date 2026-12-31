@@ -7,4 +7,5 @@ Each part is a branch of this repository with one commit; take git diff <its bas
 5. desk/k44d-31dec   base f87d254f   the film opens inside its first deed; a feeling by its name; the others answer a moment later (three small places in flowplan.py)
 6. desk/k52-31dec    base 7f67f5f8   the script supervisor (new module whatifs/supervisor.py; the list of decisions may hold 43, the January price 1,480)
 7. desk/k53-31dec    base 61472541   the pipeline alone for a month: a held film no longer blocks the others, a passed film stays on its road, only missing parts are drawn again, no refused clip twice, one writer a paper
+   K53b on top of it comes about 12:40 UTC (a film nobody could watch is laid aside, never passed): take it when it stands here.
 8. K56 (words a person sees), K55 (at most 18 word changes): not ready yet, about 12:55 UTC.
