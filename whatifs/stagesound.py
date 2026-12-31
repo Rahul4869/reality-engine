@@ -479,14 +479,70 @@ def _turns(blows):
             out[id(e)] = (sisters[k // 2 % len(sisters)], e.get("pitch", 0)) if sisters else (e["name"], e.get("pitch", 0) - 2.0)
     return out
 
+RISER = "our_rise"                                 # Job 93: the build our own code makes (riser), never bought and never a recording
+GROW_S, GROWS_MOST, GROW_PEAKS = (3.0, 6.0), 3, (0.55, 0.75, 1.0)      # a painted film's build before its great moment: so long, at most so many a film, their peaks (share of BUILD_PEAK), the last the largest
+GROW_LONG = (3.0, 4.5, 6.0)                        # their seconds, the last the longest
+GROW_CLEAR_S = 0.06                                # a build steps out of the way so long around every spoken word: it never covers one
+
+def grow_on():
+    """Is the great moment of a painted film heard coming (cell BUILDUP_ON, shipped TRUE)? Off = its bed as before."""
+    from whatifs.core import S
+    try: return bool(S("BUILDUP_ON", bool))
+    except Exception: return True
+
+def riser(n, sr, seed=""):
+    """Job 93: a build made by our own code, level from end to end (build() makes it grow): a tone that climbs from 90 to 360 Hz under noise that thins as it goes (it narrows). Peak 1."""
+    from whatifs import storysound as SS
+    if n <= 0: return np.zeros(0)
+    t = np.arange(n) / sr; s = np.linspace(0.0, 1.0, n)
+    f = 90.0 * (4.0 ** s); tone = np.sin(2 * np.pi * np.cumsum(f) / sr) + 0.35 * np.sin(4 * np.pi * np.cumsum(f) / sr)
+    w = SS._rng(seed, "rise").standard_normal(n); thin = np.diff(w, prepend=0.0) / 2.0      # the difference of the noise is its upper half: the sound gets narrower
+    x = 0.6 * tone + 0.4 * ((1 - s) * w + s * thin) * 0.5
+    pk = float(np.max(np.abs(x))) if len(x) else 0.0
+    return x / pk if pk > 0 else x
+
 def build(out, h, m):
-    """What grows before a moment: the scene's own sound (a recording we have), from BUILD_LOW to BUILD_PEAK, cut dead at its end when its row says so."""
+    """What grows before a moment: the scene's own sound (a recording we have) or our own riser (RISER), from BUILD_LOW to BUILD_PEAK (times its "gain"), cut dead at its end when its row says so."""
     from whatifs import storysound as SS
     for b in m.get("build") or []:
-        a, e, x = h + float(b.get("from") or 0), h + float(b.get("to") or 0), SS._rec(_eff_name(str(b.get("sound") or ""))); n = int((e - a) * SS._SR)
+        name = _eff_name(str(b.get("sound") or "")) if str(b.get("sound") or "") != RISER else RISER
+        a, e = h + float(b.get("from") or 0), h + float(b.get("to") or 0); n = int((e - a) * SS._SR)
+        x = riser(n, SS._SR, b.get("seed", "")) if name == RISER else SS._rec(name)
         if x is None or n < SS._SR // 10 or a < 0: continue
         if len(x) > n and _grows(x): x = x[-n:]      # its top lands on the moment, not somewhere past it
-        y = np.resize(x, n) * BUILD_PEAK * (BUILD_LOW + (1 - BUILD_LOW) * np.linspace(0, 1, n) ** 1.6); k = min(n, int((0.006 if b.get("cut") else 0.15) * SS._SR)); y[-k:] *= np.linspace(1, 0, k); SS._put(out, a, y)
+        y = np.resize(x, n) * BUILD_PEAK * float(b.get("gain") or 1.0) * (BUILD_LOW + (1 - BUILD_LOW) * np.linspace(0, 1, n) ** 1.6); k = min(n, int((0.006 if b.get("cut") else 0.15) * SS._SR)); y[-k:] *= np.linspace(1, 0, k); SS._put(out, a, y)
+
+def grows(script, clock, total=None, fid=""):
+    """Job 93: the builds of a painted film: [(second it lands, its moment with "build")] for at most GROWS_MOST of its moments, the one deep moment last and largest
+    (GROW_PEAKS, GROW_LONG), each growing in the seconds before its silence (hush_window) and stopping dead where the silence begins. A build that would start before
+    the film or before the moment ahead of it is shortened; under GROW_S[0] seconds it is left out. [] = the film has no great moment."""
+    every = moments(script)
+    if not every: return []
+    k = deep_index(every, _lines_of(script)); short = (total is not None and total < SHORT_S) or str((script or {}).get("kind") or "").strip().lower() == "short"
+    at = [(lands(m, clock), i) for i, m in enumerate(every)]
+    if k is None or not 0 <= k < len(every) or at[k][0] is None: return []
+    before = sorted([(h, i) for h, i in at if h is not None and i != k and h < at[k][0]], reverse=True)[:GROWS_MOST - 1]
+    chosen = sorted(before) + [(at[k][0], k)]; out = []; floor = 0.0
+    for rank, (h, i) in enumerate(chosen):
+        r = len(GROW_LONG) - len(chosen) + rank      # the last (the deep one) takes the last, largest row
+        a, _b = hush_window(h, every[i], i == k, short)
+        start = max(floor, a - GROW_LONG[r])
+        if a - start >= GROW_S[0] - 1e-9:
+            out.append((h, dict(every[i], build=[{"from": round(start - h, 3), "to": round(a - h, 3), "sound": RISER, "cut": True, "gain": GROW_PEAKS[r], "seed": f"{fid}|{i}"}])))
+        floor = h + 0.5
+    return out
+
+def clear_of_words(z, clock, sr):
+    """A build's samples with every spoken word (and GROW_CLEAR_S around it) taken out, faded: it never covers a word."""
+    words = (clock or {}).get("words") or []
+    if not len(z) or not words: return z
+    t = np.arange(len(z)) / sr; g = np.ones(len(z))
+    for w in words:
+        if not str(w.get("w") or "").strip(): continue
+        a, b = float(w["t0"]) - GROW_CLEAR_S, float(w["t1"]) + GROW_CLEAR_S
+        if b < 0 or a > t[-1]: continue
+        g = np.minimum(g, np.interp(t, [a - 0.05, a, b, b + 0.05], [1.0, 0.0, 0.0, 1.0]))
+    return z * g
 
 def blow(out, h, m, deep=False, pitch=0, **kw):
     """The sound on which a moment lands: a blow with its weight, or a touch. Returns its name, "" = none. The greatest blow (deep=True) is DEEP_BLOW_DB over the others, its weight DEEP_WEIGHT_S longer, and pitched `pitch` semitones."""
