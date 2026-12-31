@@ -21,3 +21,10 @@ LATE SEAT 09:45: K34c (the six weak kinds, colours of each kind).
 LAST CALL 09:20: what is on a branch then is in the final join. FINAL JOIN K39f by 10:00 UTC with the walk of the first film's road (tests/test_whole_road_31dec.py), the rehearsal and the five walks green.
 RULING on flowplan.py's ORDERS: any settlement that keeps the tests green; K42c replaces them.
 RED_86.txt beside this file: all 26 red tests of the run on 51467f61 with their reasons. Which of them b0757259 still has: read it from its own run, about 09:00.
+
+STATE 09:05 UTC. K39e taken: desk/join39e-31dec 86e135c4, its own full tests run since 08:47.
+NEW, lay on now:
+ desk/k38d-31dec  58b01156  K38d (base b0757259, holds K38c and K51): the money and the number of films. Its month_counted replaces the count that let all twenty Shorts fall out: that was your first question.
+ desk/k43c-31dec  91ac55d5  K43c (base d0c640b6): second view only in great moments, a deed at most 0.3 s before its word.
+YOUR TWO QUESTIONS, ruled: (1) the month over its top: K38d settles it. (2) a retold film past the writing part by about Rs 100: allowed as long as the whole film stays inside COMIC_FILM_MAX_INR and is finished.
+COMING: K38e 09:45 (small, on k38d: a bound on the shared machine money, a Short staged anew). K42b, K42c, K46b, K34c as named. What is not on a branch at 09:50 goes into the third update, not into K39f.
