@@ -147,3 +147,28 @@ def test_no_third_sister_in_a_row_even_while_none_waits(monkeypatch, sent, setti
     for k, plan in (("SF0", {}), ("SF1", {"hit": "SF0", "sister": True}), ("SF2", {"hit": "SF1", "sister": True})): SPL._row("comicfilm", k, NOW, short_id="made: x", json=json.dumps({"id": k, "plan": plan}))
     core.store().append("Specials", [{"ts": core.iso(NOW - 5 * D), "id": "SF2", "kind": "setfilm", "format": "comic", "status": "POSTED", "yt_id": "yt_SF2", "title": "What If Film"}])
     assert LL.sisters({"SF2": (10, "yt_SF2")}, ["SF2"], {"SF2": core.iso(NOW - 5 * D)}, {}, NOW) == []
+
+
+# ------------------------------------------------------------------ upgrade-3: a change of the cover alone, read by the code before this update
+def test_the_record_of_a_cover_change_carries_a_new_title_too(monkeypatch, setting):
+    monkeypatch.setattr(DT, "_lawful", lambda t, words="": True); _fake_media(monkeypatch)
+    for k in ("DAY_TWO_ON", "CLICK_RULES_ON", "LONG_COLD_ON"): setting(k, "TRUE")
+    _plant_film("SLOW", DAY - 2 * D, reach_days=[(0, 4000, 0.01), (1, 4000, 0.01)], life_days=[[0, 90, 0, 40, 0, 0], [1, 80, 0, 40, 0, 0]])
+    assert DT.read(DAY) == [("SLOW", "b")]
+    ch = DT.row("SLOW")["change"]; assert ch["what"] == "cover" and ch["new_title"] == ch["old_title"] == "What If You Never Slept"
+
+
+# ------------------------------------------------------------------ alone-4: the rate at which a film runs grows with the channel
+def life(fid, last): return {"yt_id": "yt_" + fid, "video_key": fid, "kind": "long", "days": json.dumps([[0, last], [1, last], [2, last]]), "marks": "{}"}
+
+
+@pytest.mark.parametrize("others,mine,climbs", [(5, 2200, False), (5, 5999, False), (5, 6000, True), (4, 2200, True), (4, 1999, False), (0, 2200, True)])
+def test_a_film_runs_at_twice_our_usual_day_once_five_films_tell_it(setting, others, mine, climbs):
+    setting("FOLLOW_DAY_VIEWS", "2000")
+    core.store().append(LIFE.TAB, [life(f"O{k}", 3000) for k in range(others)] + [life("ME", mine)])
+    assert DT._climbing(life("ME", mine)) is climbs
+
+
+def test_our_small_films_never_lower_the_rate_under_the_cell(setting):
+    setting("FOLLOW_DAY_VIEWS", "2000"); core.store().append(LIFE.TAB, [life(f"O{k}", 100) for k in range(6)])
+    assert DT._climbing(life("ME", 1900)) is False and DT._climbing(life("ME", 2000)) is True
