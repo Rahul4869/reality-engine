@@ -200,8 +200,9 @@ class Layer:
 
     def turn_to(self, t):
         """The clip's picture of second t of its view: the last one stands when it is over."""
-        q = self.film; n = min(len(q["v"]) - 1, max(0, int((max(0.0, t - q["t0"]) * q["rate"]) + q["skip"] * q["rate"] + 1e-6)))
-        if n != q["at"]: q["at"] = n; self.rgb = q["v"][n].astype(np.float32); self._cache = None
+        q = self.film; at = lambda s: min(len(q["v"]) - 1, max(0, int((max(0.0, s - q["t0"]) * q["rate"]) + q["skip"] * q["rate"] + 1e-6)))
+        n = at(t); m = at(t + q["ahead"]) if q.get("ahead") else n      # in a held breath the camera and the light stay on the film's second
+        if (n, m) != q["at"]: q["at"] = (n, m); self.rgb = (goes_on(q["v"][n], q["v"][m]) if m != n else q["v"][n]).astype(np.float32); self._cache = None
 
     def _dbound(self):
         """A safe bound, in this painting's pixels, on how far its fields can move a point (the mouth may scale its pull by up to about one and a half: bounded twice)."""
@@ -889,16 +890,37 @@ def _wall_of(layers):
         if isinstance(L, Layer) and L.L.get("pinned"): L._wall = np.array(wall, float)
 
 
+CATCH_UP = 1.35      # after a held breath the picture runs at most so much faster until it is with its sound again
 def breathed(P, t):
-    """The second a picture shows at second t where it holds its breath (plan "breath" [from, to]): it stands from `from` to `to`, then catches up and is on its word again."""
+    """The second a picture shows at second t where it holds its breath (plan "breath" [from, to]): it stands from `from` to `to`, then runs CATCH_UP times as fast until it is on its word again."""
     a, b = P.get("breath") or (0.0, 0.0); a = max(0.0, a)
-    return t if b <= a or t < a or t >= 2 * b - a else a if t < b else a + 2 * (t - b)
+    return t if b <= a or t < a else a if t < b else min(t, a + CATCH_UP * (t - b))
+
+
+def goes_on(held, now):
+    """A held picture with what the clip's camera and light have done since (`now` = the clip's own picture of this second); the held picture itself where only figures have moved."""
+    h, w = held.shape[:2]; k = min(1.0, 416 / w); small = lambda f: cv2.cvtColor(cv2.resize(f, None, fx=k, fy=k, interpolation=cv2.INTER_AREA), cv2.COLOR_BGR2GRAY)
+    a, b = small(held), small(now); out = held; even = np.clip(b * (float(a.mean()) / max(1.0, float(b.mean()))), 0, 255).astype(np.uint8)
+    pts = cv2.goodFeaturesToTrack(a, 200, 0.01, 8)
+    if pts is not None:
+        to, ok, _err = cv2.calcOpticalFlowPyrLK(a, even, pts, None, winSize=(21, 21), maxLevel=3); good = ok.ravel() == 1
+        M, inl = cv2.estimateAffinePartial2D(pts[good], to[good], ransacReprojThreshold=1.0) if good.sum() >= 12 else (None, None)
+        spread = np.ptp(pts[good][inl.ravel() == 1].reshape(-1, 2), axis=0) / (a.shape[1], a.shape[0]) if M is not None and inl.any() else (0, 0)      # a camera moves all the picture, a figure only its own part
+        if M is not None and inl.mean() >= 0.6 and min(spread) >= 0.6:
+            c = np.float32([[0, 0], [a.shape[1], 0], [0, a.shape[0]], [a.shape[1], a.shape[0]]])
+            if float(np.abs(cv2.transform(c[None], M)[0] - c).max()) >= 0.5:
+                M = M.copy(); M[:, 2] /= k; out = cv2.warpAffine(held, M, (w, h), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
+    cells = lambda f: cv2.resize(f, (16, 9), interpolation=cv2.INTER_AREA).astype(np.float32).mean(2) + 1
+    light = float(np.median(cells(now) / cells(out)))
+    return np.clip(out.astype(np.float32) * light, 0, 255).astype(np.uint8) if abs(light - 1) >= 0.03 else out
 
 
 def draw(P, layers, n, _fine=False, _out=None):
     raw = n / P["fps"]; held = max(0.0, held_of(P))
     t = 0.0 if raw < held else 2 * (raw - held) if raw < 2 * held else raw      # the picture stands, catches up, and is on its word again
-    t = breathed(P, t)
+    was, t = t, breathed(P, t)
+    for L in layers:
+        if isinstance(L, Layer) and L.film: L.film["ahead"] = was - t
     if P.get("cuts"):
         i = sum(c["t0"] <= t + 1e-6 for c in P["cuts"]) - 1; Q = dict(view(P, i))
         for k in ("held", "tremble", "breath"): Q.pop(k, None)

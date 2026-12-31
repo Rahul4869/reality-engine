@@ -218,8 +218,10 @@ def inr(rs):
 
 # RULES 84, TOLD FIRST: a painted film's story is told whole by one writer who has room to think, before any plot; the plot is read off it. So these steps are never asked of it, and their rupees are the telling's.
 TOLD_OUT = ("promise", "promise_pick", "guess", "strangers", "mend", "weak", "readers", "bored", "thumb_check", "shots", "reshoot")
-THINKS = {"telling": "high"}      # the effort of this step, whatever its role's cell says; its thinking room is that effort's own (models.think_cap)
-ANSWER_MOST = {"telling": 6000}      # the tokens of the answer alone: the longest telling is about 2,600; its rupees pay the thought, not a longer answer
+THINKS = {"telling": "high", "openings": "low", "openings_pick": "low"}      # the effort of this step, whatever its role's cell says; its thinking room is that effort's own (models.think_cap)
+ANSWER_MOST = {"telling": 6000, "openings": 700, "openings_pick": 200}      # the tokens of the answer alone: the longest telling is about 2,600; its rupees pay the thought, not a longer answer
+ROOMS = {"openings": 1600, "openings_pick": 1000}      # K41b: extras asked once: their own small thinking room, no second try with more, left out (never a hold) where the money has no room
+OPENINGS_MOST_INR = 8.0      # the most the two calls of one film's openings can cost (telling.openings)
 
 def _tokens(step, role, system, prompt):
     """The max_tokens of a step's answer: what its usual rupees buy, never over ANSWER_MOST."""
@@ -233,9 +235,9 @@ def usual(step):
 STEP_INR = {"spine": 28, "guess": 7, "strangers": 7, "retell_a": 0.5, "retell_b": 0.5, "retell_c": 0.5, "retell_judge": 1.7, "retell_judge2": 1.7, "retell_mend": 4, "retell_mend2": 4, "mend": 18, "words": 60, "weak": 14, "readers": 12, "bored": 14, "thumb_check": 4, "shots": 31, "reshoot": 7, "moments": 40, "promise": 12, "promise_pick": 4, "master_acting": 6, "master_light": 6, "master_sound": 8}      # the usual rupees of each step (steps 2 to 10, and the moments step after the voices: comicfilm._own_moments, not part of the writing); the guess (27 Dec 2026) is the strangers' road: two guesses from two thirds of the spine and one judge; the promise (27 Dec 2026) is before the spine: the writer's wide moments and a stranger model's pick among them; NO_DEAD_SECOND (27 Dec 2026): the readers' longer answers Rs 2 more, and one cheap old-or-new check (thumb_check) Rs 4, only after a mend the new fields named
 ROLE = {"spine": ("story_writer",), "guess": ("gem_pro", "story_reader"), "strangers": ("gem_pro", "story_reader"), "retell_a": ("story_retell",), "retell_b": ("story_retell",), "retell_c": ("story_retell",), "retell_judge": ("story_reader",), "retell_judge2": ("story_reader",), "retell_mend": ("story_writer",), "retell_mend2": ("story_writer",), "mend": ("story_writer",), "words": ("story_writer",), "weak": ("story_writer",),
         "readers": ("gem_pro", "story_reader"), "bored": ("story_writer",), "thumb_check": ("story_reader",), "shots": ("story_reader",), "reshoot": ("story_reader",), "laws": ("story_writer",), "choose": ("gem_pro", "story_reader"), "moments": ("story_writer",),
-        "telling": ("story_writer",), "telling_kind": ("story_reader",), "telling_reader": ("story_reader",), "telling_mend": ("story_writer",), "promise": ("story_writer",), "promise_pick": ("gem_pro",), "master_acting": ("story_reader",), "master_light": ("story_reader",), "master_sound": ("story_reader",),
+        "telling": ("story_writer",), "telling_kind": ("story_reader",), "telling_reader": ("story_reader",), "telling_mend": ("story_writer",), "openings": ("story_writer",), "openings_pick": ("story_reader",), "promise": ("story_writer",), "promise_pick": ("gem_pro",), "master_acting": ("story_reader",), "master_light": ("story_reader",), "master_sound": ("story_reader",),
         "paint_sheets": ("story_reader",)}
-MORE_INR = {"choose": 12, "paint_sheets": 18, "telling": 42, "telling_kind": 0.5, "telling_reader": 3.2, "telling_mend": 6}       # paint_sheets: paintplan.SHEETS_INR, here so it can be ordered at half price; the telling (T1): one call, one cheap reader, one place told anew
+MORE_INR = {"choose": 12, "paint_sheets": 18, "telling": 42, "telling_kind": 0.5, "telling_reader": 3.2, "telling_mend": 6, "openings": 6, "openings_pick": 1.5}       # paint_sheets: paintplan.SHEETS_INR, here so it can be ordered at half price; the telling (T1): one call, one cheap reader, one place told anew
 # a step beside the one plain road (L203, item 1471): two readers choose, blind, between the versions of a spine or of the words
 CREDIT_REPAIRS = 2              # so many repairs more while the free credit pays: ten laws are many for two tries
 CREDIT_TRIES = (3, 2)           # so many spines and so many wordings while the free credit pays the paper; else OWN_TRIES
@@ -260,7 +262,7 @@ SEND_WORDS = 'THE SEND-ON MOMENT (the spine\'s "send_on") is played out in its a
 
 def _may_fall(step):
     """A call with no room that is left out, not held: a step of _left_out(), and the one mend of the refused shot rows (code stands in for them, and no price of a film leaves it out)."""
-    return step == "reshoot" or step in _left_out()
+    return step == "reshoot" or step in ROOMS or step in _left_out()
 REPAIRS = 2                     # the tries to mend a paper that breaks the film's laws (filmlaws); then it is not ready
 LAWS_TOKENS = (14000, 4900)     # one repair: the lines it reads and the lines it writes again
 MIN_TOKENS = 1000                       # no step is asked for a shorter answer than this, whatever its rupees say
@@ -491,9 +493,9 @@ class Purse:
 
     def call(self, ask, step, system, prompt, role=None):
         from whatifs import models as M
-        was = list(M.STEP_EFFORT); M.STEP_EFFORT[:] = [THINKS.get(step, ""), role or ROLE[step][0]]
+        was = list(M.STEP_EFFORT), M.STEP_ROOM[0]; M.STEP_EFFORT[:] = [THINKS.get(step, ""), role or ROLE[step][0]]; M.STEP_ROOM[0] = ROOMS.get(step, 0)
         try: return self._call(ask, step, system, prompt, role)
-        finally: M.STEP_EFFORT[:] = was
+        finally: M.STEP_EFFORT[:], M.STEP_ROOM[0] = was
 
     def _call(self, ask, step, system, prompt, role=None):
         if step not in DIR.BLIND: system = DIR.head(system)      # V1: the one direction, before the price is reckoned
@@ -514,7 +516,7 @@ class Purse:
     def _asked(self, ask, role, prompt, system, mt, step, gone):
         """The direct call. gone = what the film has cost with this answer at its most: an answer that was cut is asked again with more room only when the stop holds both."""
         from whatifs import models as M
-        was = M.ROOM_GATE; M.ROOM_GATE = lambda out: gone + price(role, (_in(system, prompt), int(out))) + self.keep <= self.stop
+        was = M.ROOM_GATE; M.ROOM_GATE = lambda out: step not in ROOMS and gone + price(role, (_in(system, prompt), int(out))) + self.keep <= self.stop
         try: return ask(role, prompt, system=system, max_tokens=mt, episode=self.ep, step=step)
         finally: M.ROOM_GATE = was
 
@@ -553,7 +555,7 @@ class Purse:
             return self._asked(ask, role, prompt, system, mt, step, float(self.spent(self.ep) or 0) + need)
 
         def holds(out):      # more room for an order (a role whose answers were cut): inside the stop, at the order's price
-            return float(self.spent(self.ep) or 0) + L["held"] + price(role, (_in(system, prompt), int(out))) * disc + self.keep <= self.stop
+            return step not in ROOMS and float(self.spent(self.ep) or 0) + L["held"] + price(role, (_in(system, prompt), int(out))) * disc + self.keep <= self.stop
 
         was, M.ROOM_GATE = M.ROOM_GATE, holds
         try:
@@ -911,12 +913,12 @@ SOFTENED = {"16. No machine phrase, no unsafe word in the voice or on a picture.
 
 def _door(role, prompt, system="", max_tokens=6000, episode=None, step=""):
     """The writer's ask when none is given: models.ask (it routes, falls back and writes the cost on the ledger)."""
-    from whatifs import models as M
+    from whatifs import comicidea as CI, models as M
     with M.normal_looks():      # JOB 68: the writer's reads by Gemini Pro stay at the normal price
         if step:
             from whatifs.models import cost_as
-            with cost_as(step):
-                return M.ask(DOOR.get(role, role), system, prompt, want_json=True, max_tokens=max_tokens, temperature=1.0 if role == "story_writer" else 0.2, episode=episode, fake_key=f"comic_{step}")
+            with cost_as(step):      # K40b: a step of CI.BOUNDS carries its highest price and its effort
+                return M.ask(DOOR.get(role, role), system, prompt, want_json=True, max_tokens=max_tokens, temperature=1.0 if role == "story_writer" else 0.2, episode=episode, fake_key=f"comic_{step}", **CI.BOUNDS.get(step, {}))
         return M.ask(DOOR.get(role, role), system, prompt, want_json=True, max_tokens=max_tokens, temperature=1.0 if role == "story_writer" else 0.2, episode=episode, fake_key=f"comic_{step}")
 
 
@@ -1618,7 +1620,7 @@ SPINE = """STEP: THE SPINE. Out of the idea below, build the story's spine. Answ
  "uses": [{"wish": "at most 12 words", "does": "what he does", "result": "SEEN at once", "scene": its scene, "place": "one word", "seen_by": "one|few|crowd|city"}],
   "send_on": {"line": "THE SEND-ON MOMENT: the one line of it, as it will be said, at most 16 words", "who": "who does what at that moment", "why": "why somebody would send it to a friend"},
   "carrier": "ONE plain word: the object that carries the idea and that a picture can show (a note with the rule on it, a number, a list, the thing wished for)",
-  "dare": {"claim": "one sentence of at most 14 words, bold, true inside the film, that a viewer would argue with", "ask": "one question of at most 14 words, answerable with one name or one trick"},
+  "dare": {"claim": "at most 14 words, bold, true in the film, a viewer would argue", "ask": "at most 14 words, asks the viewer about himself, one name or trick answers; it names nobody of the film, nor does the claim"},
   "desc_hook": ["60 to 150 letters", "60 to 150 letters"]}
 9 to 20 scenes; every scene changes who has what; 3 to 4 people, everyone who speaks among them; everything planted is paid; 2 or 3 ways out; at least 3 carries.
 A way out, made up: the kettle sings at every lie; "then lie in writing"; at 40 s it sings at a written note.
@@ -2498,7 +2500,18 @@ def write(idea, ep, ask=None, spent=None, keep=None, stop=None, work=None, next_
                     RT.save_result(book, got["retell"])
     dare = FL.named(lines).get("dare")
     if dare is None and "dare" in spine: dare = spine.get("dare")
-    if dare is not None:
+    from whatifs.core import S as _S
+    if told and _S("DARE_KEPT_ON", bool):      # K40b: a told film's dare never vanishes: nothing repairs its paper, so code mends a name or asks the plain question of the kind
+        from whatifs import tellkind as TKD
+        kept = FL.dare_kept([dare, spine.get("dare")], dict(FL.named(lines), people=spine.get("people") or []), TKD.of(spine) or kind)
+        if kept != spine.get("dare"):
+            from whatifs.core import log
+            log("comic writing: the dare as written could not stand: code mended it or put the plain question of the kind", "INFO", ep)
+        for l in lines: l.pop("dare", None)
+        spine["dare"] = kept
+        from whatifs import decided as DEC
+        DEC.mark("DARE_KEPT_ON", ep)
+    elif dare is not None:
         if FL.dare_faults(dict(FL.named(lines), dare=dare, people=spine.get("people") or []), "long"):
             for l in lines: l.pop("dare", None)
             spine.pop("dare", None)

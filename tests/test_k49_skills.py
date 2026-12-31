@@ -55,8 +55,8 @@ def test_a_film_without_a_kind_is_ordered_as_before(tmp_path):
 # ------------------------------------------------------------------ F3, F4: the one who plans every scene of a flowing film has the crafts in his order
 def test_the_directors_order_carries_the_crafts_once_and_has_not_swollen():
     from whatifs import flowplan as FP
-    said = FP.asked(); assert said.isascii() and len(said) <= 4270 * 1.12
-    for craft in ("the strongest is the quietest", "a short pull the other way", "a little too far", "what is heavy starts slowly", "Light changes on the deed", "Close when an eye or a hand decides", "wide when the size is the news", "many single people", "the eyes first, to what matters", "what is struck gives way at once"): assert said.count(craft) == 1, craft
+    said = FP.asked(); assert said.isascii() and len(said) <= 4900
+    for craft in ("the strongest is the quietest", "a short pull the other way", "a little too far", "what is heavy starts slowly", "Light changes on the deed", "Close when an eye or a hand decides", "wide when the size is the news", "many never move as one", "eyes lead, head follows, hands last", "what is struck gives way at once"): assert said.count(craft) == 1, craft
     assert FP.VIEW in said and FP.FIGHT in said      # what direct and of_order put their own words for
 
 

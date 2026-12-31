@@ -161,7 +161,7 @@ def _wish(comments, fid, now):
 def _public_specials(now):
     out = []
     for r in store().rows("Specials"):
-        if not r.get("yt_id") or str(r.get("status") or "").upper() != "POSTED": continue
+        if r.get("kind") == "making" or not r.get("yt_id") or str(r.get("status") or "").upper() != "POSTED": continue      # the making-of has no follow-up
         t = parse_iso(r.get("posted") or r.get("public_at") or r.get("made") or r.get("ts"))
         if not t or t > now or now - t > dt.timedelta(days=WISH_DAYS): continue
         out.append((t, r))

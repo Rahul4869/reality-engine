@@ -185,7 +185,9 @@ def test_the_judge_asks_wants_and_sense_and_rule_and_catch_only_where_the_form_a
     assert "wants" in ask.calls[0]["system"] and "sense" in ask.calls[0]["system"]
     for q in ("wants", "sense"):
         no = asker({"ideas": [dict(yes_all, n=1, **{q: "no"}), dict(yes_all, n=2)]})
-        assert CI.judge([SURV, ESC], no) == [ESC], q                            # K17: a refused round is never emptied, so another stands beside
+        assert CI.judge([SURV, ESC], no) == [ESC, SURV], q                      # K46b: one no puts an idea behind the clean one, to be mended
+        two = asker({"ideas": [dict(yes_all, n=1, wants="no", sense="no"), dict(yes_all, n=2)]})
+        assert CI.judge([SURV, ESC], two) == [ESC], q                           # K17: a refused round is never emptied, so another stands beside
     ask_p = asker({"ideas": [dict(yes_all, n=1), dict(yes_all, n=2)]})          # no rule/catch answers at all
     assert CI.judge([SCHOOL, SURV], ask_p) == [SURV]
     ask_p2 = asker({"ideas": [dict(yes_all, n=1, rule="yes", catch="yes")]})

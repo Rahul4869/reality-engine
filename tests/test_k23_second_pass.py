@@ -48,7 +48,7 @@ def one_film(doors, tmp, fid, had):
     """A film whose writing, voices and paintings are paid (`had` rupees) comes to life. -> (its paper, its script, the share of it that moves)."""
     book(had, fid, "writing, voices, paintings")
     p = {"id": fid, "seconds": 510.0, "flags": {}, "step": "pictures", "ahead": True, "begun": core.iso(doors.now[0])}; CF._keep(p, doors.now[0])
-    s = flowing(tmp); known = PA.order(p, s, str(tmp), take=doors.take, ask=lambda *a, **k: {})
+    s = flowing(tmp); known = PA.order(p, s, str(tmp), take=doors.take, ask=lambda *a, **k: {}); s["painted"]["alive"] = known      # as paintalive.step keeps it: its Short borrows these scenes
     return p, s, PA.share(s["painted"]["plans"], known)
 
 
@@ -59,7 +59,7 @@ def its_short(doors, tmp, p, s):
     """The film's Short through paintalive.phone and the film's own stop, as scenecut asks it. -> the share of it that moves."""
     fid = p["id"]; fits = lambda inr: CF._had(fid) + inr <= CF.stop(p) + 1e-9
     ups = [dict(s["painted"]["plans"][k], w=1080, h=1920, secs=5.0, layers=[{"pic": "fields/a.png", "flow": f"u{k}", "fields": []}], at=k) for k in range(8)]
-    (tmp / "up" / "fields").mkdir(parents=True, exist_ok=True); shutil.copyfile(tmp / "fields" / "a.png", tmp / "up" / "fields" / "a.png")
+    shutil.copytree(tmp / "fields", tmp / "up" / "fields", dirs_exist_ok=True)      # the Short's folder holds its film's pictures and clips
     return PA.phone({"ep": "s" + fid}, ups, s, str(tmp / "up"), lambda: None, fits, take=doors.take, ask=lambda *a, **k: {}, film=fid)
 
 
@@ -72,9 +72,9 @@ def test_a_film_made_on_paid_machine_dollars_still_passes_its_check_and_its_door
 
 # ------------------------------------------------------------------ 2. the count of films
 def test_the_next_film_is_begun_while_free_dollars_remain_though_a_later_one_could_not_be(doors, setting):
-    """First pass: every film was charged the whole paid machine, so with USD 2 free and 14.5 paid none was begun at all."""
+    """First pass: every film was charged the whole paid machine, so with USD 2 free and 14.5 paid none was begun at all. K38d: each film is weighed with its even share, so they leave one at a time."""
     machine(26.0); setting("COMIC_KEEP_INR", "984")
-    assert G.long_kept(doors.now[0]) == 1 and CF.room(doors.now[0])
+    assert G.long_kept(doors.now[0]) >= 1 and CF.room(doors.now[0])
 
 
 def month_of_films(doors, monkeypatch, tmp_path, mon, days):
@@ -104,11 +104,14 @@ def test_a_month_through_the_real_doors(doors, monkeypatch, tmp_path, mon, days,
 
 
 # ------------------------------------------------------------------ 3. the film's Short
-@pytest.mark.parametrize("left_inr, made", [(130.0, True), (92.0, False)])
-def test_no_clip_is_bought_for_a_short_that_cannot_go_out(doors, tmp_path, left_inr, made):
-    """The Short's machine is its film's money. First pass: the Short's clip was bought first, the machine then found no room, and the Short was never made."""
-    machine(28.0); p = {"id": "SC1", "seconds": 510.0, "flags": {}, "step": "done", "ahead": True, "begun": core.iso(doors.now[0])}; CF._keep(p, doors.now[0])
+@pytest.mark.parametrize("left_inr, made, lent", [(130.0, True, True), (92.0, False, False)])
+def test_no_clip_is_bought_for_a_short_that_cannot_go_out(doors, tmp_path, left_inr, made, lent):
+    """First pass: the Short's clip was bought first, the machine then found no room, and the Short was never made. K38e: a Short's machine is the month plan's line; with none left nothing is ordered."""
+    machine(28.0 if made else 42.2); p = {"id": "SC1", "seconds": 510.0, "flags": {}, "step": "done", "ahead": True, "begun": core.iso(doors.now[0])}; CF._keep(p, doors.now[0])
     book(CF.stop(p) - left_inr, "SC1", "the film"); s = flowing(tmp_path, 8)
+    if lent:      # K38d: the free dollars are the long films'; the Short moves by the scenes its film already moves
+        (tmp_path / "fields" / "c.mp4").write_bytes(b"x")
+        s["painted"]["alive"] = {"views": {PA.name_of(x): {"pic": "fields/c.mp4", "still": "fields/a.png", "secs": 4.4, "head": 0.0} for x in s["painted"]["plans"]}}
     assert (its_short(doors, tmp_path, p, s) >= PA.MOVING_LEAST) is made and not doors.bought and CF._had("SC1") <= CF.stop(p)
 
 
@@ -121,8 +124,8 @@ def test_the_last_minute_is_ordered_before_the_middle(tmp_path):
 
 
 # ------------------------------------------------------------------ 5. a second Short only of a film strangers watch
-def test_a_second_short_takes_the_months_machine_only_for_a_film_strangers_watch(jan, setting, monkeypatch):
-    january_cells(setting); setting("SCENE_ON", "TRUE"); now = jan[0] = T("2027-01-09 06:00"); lid = "SC20270102000001"
+def test_a_second_short_takes_the_months_machine_only_for_a_film_strangers_watch(jan, setting, monkeypatch):      # K38e: and only where machine is left once every film to come has its first Short
+    january_cells(setting); setting("FREE_MOTION_LIMIT_USD", "200"); setting("SCENE_ON", "TRUE"); now = jan[0] = T("2027-01-09 06:00"); lid = "SC20270102000001"
     core.store().append("Specials", [{"ts": core.iso(now - dt.timedelta(days=5)), "id": lid, "kind": "setfilm", "format": "comic", "title": "What if", "yt_id": "vidfilm0001", "status": "POSTED", "views_7d": "40"},
                                      {"ts": core.iso(now), "id": "SHa", "kind": "short", "yt_id": "vidshort111", "views_7d": "30", "status": "POSTED"}])
     SC._keep(lid, {"made": [{"ep": "SHa", "scene": 2}], "now": None, "no": ""}, now)

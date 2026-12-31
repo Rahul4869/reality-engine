@@ -233,7 +233,7 @@ def test_the_clip_is_ordered_by_the_scene_and_looked_at_in_eight_pictures(tmp_pa
     monkeypatch.setattr(PA, "_large", lambda path: True); known = PA.order(p, script, wd, take, look, room=9.0); n = len(script["painted"]["shots"])
     assert len(jobs) == n and all("ONE unbroken" in j["words"] and "red felt coat" in j["words"] and "flow" not in j for j in jobs) and [f"scene {k + 1}." in j["words"] for k, j in enumerate(jobs)] == [True] * n
     assert len(seen) == 1 and seen[0][0] == PA.ASK_FLOW and "eight pictures" in PA.ASK_FLOW and "come open or off" in PA.ASK_FLOW and len(seen[0][1]) == -(-n // 4)      # nobody is asked how it moves; two rows a clip
-    assert len(known["views"]) == n and all(c["head"] <= PA.BREATH_S for c in known["views"].values()); assert PA.lay(script["painted"]["plans"], known) == n and PA.share(script["painted"]["plans"], known) == 1
+    assert len(known["views"]) == n and all(c["head"] <= PA.BREATH_S and 1.4 < c["moves"] < 1.9 for c in known["views"].values()); assert PA.lay(script["painted"]["plans"], known) == n and PA.share(script["painted"]["plans"], known) == 1
 
 
 def test_a_scene_the_viewer_named_is_told_again_and_its_painting_stays(tmp_path, monkeypatch, setting):
@@ -420,10 +420,10 @@ def test_the_machines_own_limit_stops_the_month(setting, monkeypatch):
 
 def test_a_short_machine_month_is_shared_evenly(tmp_path, monkeypatch, setting):
     from whatifs import freemotion as FM, governor as G, paintalive as PA
-    p, script, wd, buys, jobs, take, look = _bought(tmp_path, monkeypatch, setting, 1e4); usual = PA.FILM_USD + PA.SHORT_USD
+    p, script, wd, buys, jobs, take, look = _bought(tmp_path, monkeypatch, setting, 1e4)
     monkeypatch.setattr(G, "long_first", lambda: True); monkeypatch.setattr(G, "long_kept", lambda *a, **k: 10); monkeypatch.setattr(PA, "extra_great", lambda n: 0)
     monkeypatch.setattr(PA, "month_usd_left", lambda: (100.0, 100.0)); assert PA.share_usd(10) == PA.film_usd()      # it carries all ten: none is cut
-    monkeypatch.setattr(PA, "month_usd_left", lambda: (6.0, 6.0)); monkeypatch.setattr(FM, "credit_left", lambda: 100.0); assert PA.share_usd(10) == pytest.approx(0.6 * PA.FILM_USD / usual)
+    monkeypatch.setattr(PA, "month_usd_left", lambda: (6.0, 6.0)); monkeypatch.setattr(FM, "credit_left", lambda: 100.0); assert PA.share_usd(10) == pytest.approx(0.6)      # K38d: a whole tenth, for a Short moves by its film's scenes and takes no part of it
     known = PA.order(p, script, wd, take, look)      # K23's share and spill: the first film already keeps to its tenth, and what that does not carry is bought
     assert len(buys) > 3 and p["beside_inr"] > 0 and known["great"] == 3
 

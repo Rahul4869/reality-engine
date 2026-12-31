@@ -17,7 +17,7 @@ def test_a_painted_round_of_one_no_each_still_gives_its_best(painted, no):
     assert KIND.one(), "this is the painted road"
     ideas = [{"title": f"What If You {k}", "wish": "w", "form": "survive"} for k in range(3)]
     said = [{**{q: "yes" for q in CI._ASKED_NEW}, "n": n, "best": best, "own": "I want it now", q: no} for n, q, best in ((1, "see", 5), (2, "wants", 9), (3, "friend", 7))]
-    assert [i["title"] for i in CI.judge(ideas, lambda *a, **k: json.dumps({"ideas": said}))] == ["What If You 1"]
+    assert [i["title"] for i in CI.judge(ideas, lambda *a, **k: json.dumps({"ideas": said}))] == ["What If You 1", "What If You 2", "What If You 0"]      # K46b: one no throws no idea away; the best stands first
 
 
 # 4e ------------------------------------------------------------- the judge's strongest at phone size goes out; brightness only between equals

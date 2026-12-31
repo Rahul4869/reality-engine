@@ -9,6 +9,7 @@ WIN_S, HOP_S = 0.4, 0.1               # the measuring windows
 ATTACK_S, RELEASE_S = 0.08, 0.3       # reached this long before the word, let go in this long after it
 HIT_S = 0.15                          # a hit this near a word is lowered under it
 MARGIN_DB = 0.4                       # the guard aims a hair over, so rounding or coding cannot take it under
+LOCAL_S = 0.6                         # local=True: so long a struck sound is held down by itself (31 Dec 2026)
 DIP_CAP_DB = 4.0                      # a hit dip goes at most this far past the line's own ducking (see gain_for)
 LISTEN_MIN = 92.0                     # of 100 script words, at least this many must be heard
 LISTEN_DOWN_DB = 4.0                  # a failed listen: the bed under those lines goes this much lower, once
@@ -146,12 +147,13 @@ def _apply(gain_db, sr, points):
     gain_db[i0:i1] = np.minimum(gain_db[i0:i1], np.interp(t, ts, [p[1] for p in points]))
 
 
-def gain_for(voice, other, sr, spans, extra_db=0.0, hits=None, keep=None):
+def gain_for(voice, other, sr, spans, extra_db=0.0, hits=None, keep=None, local=False):
     """The gain (one per sample of `other`) that puts everything else at least VOICE_OVER_DB under the voice while anybody speaks:
     reached ATTACK_S before the word, held through the whole line (no pumping between its words), let go RELEASE_S after it, back at
     its level in a pause; a loud hit on a word (or one within HIT_S of it) is lowered where it stands. keep = the seconds of the scene
     changes: the accent of one that falls in a pause is left at its level (the ramp down to the next line, or up from the last, does
-    not reach into it: nobody speaks there). Returns (gain, before-measure)."""
+    not reach into it: nobody speaks there). local = a struck sound is lowered where it stands and the rest of its line only by what
+    the rest needs (one blow on a soft syllable took the music of its whole line 8 dB down). Returns (gain, before-measure)."""
     sp = spans_of(spans); o = _mono(other); n = len(o); before = measure(voice, o, sr, sp)
     g = np.ones(n); need = need_db()
     if not sp or need <= 0 or n == 0 or sr <= 0: return g, before
@@ -160,9 +162,13 @@ def gain_for(voice, other, sr, spans, extra_db=0.0, hits=None, keep=None):
     for idx, s in enumerate(sp):
         target = need + _extra_for(s, idx, extra_db)
         span_need = 0.0
+        v_span = _levels(_seg(v, sr, s["a"], s["b"]), _seg(v, sr, s["a"], s["b"]), sr)[0]; own = []
         for a, b in _active_windows(v, sr, s):
+            if local and any(a < float(t) + LOCAL_S and b > float(t) - 0.02 for t in hits or []):
+                need_w = target - _dist_db(_seg(v, sr, a, b), _seg(o, sr, a, b), sr)
+                if need_w > 0: own.append((a, b, need_w))
+                continue
             span_need = max(span_need, target - _dist_db(_seg(v, sr, a, b), _seg(o, sr, a, b), sr))
-        v_span = _levels(_seg(v, sr, s["a"], s["b"]), _seg(v, sr, s["a"], s["b"]), sr)[0]
         dips = []
         for a, b in _windows(s["a"], s["b"], 0.1, 0.05):
             v10, o10 = _levels(_seg(v, sr, a, b), _seg(o, sr, a, b), sr)
@@ -178,6 +184,7 @@ def gain_for(voice, other, sr, spans, extra_db=0.0, hits=None, keep=None):
         span_db = -min(60.0, span_need + MARGIN_DB) if span_need > 0 else 0.0
         if span_need > 0:
             _apply(gain_db, sr, [(s["a"] - ATTACK_S - 0.12, 0.0), (s["a"] - ATTACK_S, span_db), (s["b"], span_db), (s["b"] + RELEASE_S, 0.0)])
+        for a, b, dip in own: _apply(gain_db, sr, [(a - 0.06, 0.0), (a, -dip - MARGIN_DB), (b, -dip - MARGIN_DB), (b + 0.12, 0.0)])
         for a, b, dip in dips:
             db = max(span_db - DIP_CAP_DB, -min(60.0, float(dip) + MARGIN_DB))      # a hit on a word is lowered toward the line's ducked level, at most this much further: an accent on a scene change still stands above its bed
             _apply(gain_db, sr, [(a - 0.06, 0.0), (a, db), (b, db), (b + 0.08, 0.0)])
@@ -252,7 +259,7 @@ def _voice_gain(media, voice, spans, sr):
     return num / den if den > 1e-12 else 0.0
 
 
-def duck_file(path, voice, spans, extra_db=0.0, hits=None):
+def duck_file(path, voice, spans, extra_db=0.0, hits=None, local=False):
     """A finished mix file (wav) with everything but the voice ducked under the voice in place; the file is untouched when it already stands under. Returns the measure after, or None when the voice cannot be found in it."""
     import soundfile as sf
     info = sf.info(path); x, sr = sf.read(path, dtype="float64", always_2d=True)
@@ -260,7 +267,7 @@ def duck_file(path, voice, spans, extra_db=0.0, hits=None):
     sp = spans_of(spans); a = _voice_gain(_mono(x), v, sp, sr)
     if a <= 0: return None
     other = x - (a * v)[:, None]
-    g, _before = gain_for(a * v, _mono(other), sr, sp, extra_db, hits)
+    g, _before = gain_for(a * v, _mono(other), sr, sp, extra_db, hits, local=local)
     if len(g) and float(g.min()) > 0.994: return measure(a * v, _mono(other), sr, sp)
     sf.write(path, ((a * v)[:, None] + other * g[:, None]).astype(np.float32), sr, subtype=info.subtype)
     return measure(a * v, _mono(other * g[:, None]), sr, sp)

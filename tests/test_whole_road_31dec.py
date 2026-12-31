@@ -31,7 +31,9 @@ def test_a_film_started_by_hand_in_a_pause_may_be_drawn_by_the_machines(monkeypa
     def make(q, wd, now, *a): seen.append(bool(q.get("hand"))); raise CF.Waits("its pictures are being drawn")
     monkeypatch.setattr(CF, "make", make); monkeypatch.setattr(SF, "_BY_HAND", {1})
     CF._film(core.now_utc(), True)
-    assert seen == [paused]      # once the pause is lifted it is no practice any more: such a start would be refused
+    assert seen == [True]      # K46b join: begun by hand it stays so (JOB K30 D: no later job sends it public)
+    from whatifs import stagejob as SJ
+    assert SJ._practice(p) is paused      # once the pause is lifted it is no practice any more: such a start would be refused
 
 
 def test_the_clips_of_yesterday_are_shown_when_there_is_no_money_for_a_new_look(tmp_path, monkeypatch):
@@ -40,6 +42,7 @@ def test_the_clips_of_yesterday_are_shown_when_there_is_no_money_for_a_new_look(
     monkeypatch.setattr(SF, "_back", lambda *a: None); monkeypatch.setattr(SF, "_clock", lambda m: None); monkeypatch.setattr(CF, "_pays", lambda *a, **k: None); monkeypatch.setattr(CF, "_keep", lambda p, now=None: None); monkeypatch.setattr(FM, "credit_left", lambda: 20.0)
     s, p = _film(tmp_path), {"id": "F", "title": "t"}
     half = lambda what, jobs, ep, film=None: {k: v for k, v in _took(tmp_path)(what, jobs, ep, film=film).items() if k in [j["key"] for j in jobs[:2] if not j.get("seed")]}
+    monkeypatch.setattr(PA, "_again_standing", lambda p, script, wd, take, ask, known: known)      # K46b join: without K37's second ask of the same day, which would bring the rest here
     with pytest.raises(CF.Waits): PA.step(p, s, {}, str(tmp_path), take=half, ask=_eye())
     def no(*a, **k): raise CF.Held("money: no room")
     monkeypatch.setattr(CF, "_pays", no); p["still"] = True
@@ -52,3 +55,17 @@ def test_past_the_free_credit_the_machine_leaves_the_films_check_and_its_short_t
     s = _flow(_film(tmp_path)); asked = []
     monkeypatch.setattr(PA, "_purse", lambda room, fits: (fits(100.0), 0.0)[1]); monkeypatch.setattr(CF, "_fits", lambda p, inr, after: asked.append(inr) or False); monkeypatch.setattr(FM, "credit_left", lambda: 20.0); monkeypatch.setattr(FP, "short_inr", lambda *a: 39.0)
     PA.order({"id": "F"}, s, str(tmp_path), take=lambda *a, **k: {}, ask=_eye()); assert asked[0] == pytest.approx(139.0 + PA._last_looks_inr(None))      # ... and K37 keeps what the check and the door may ask past their usual price
+
+
+def test_the_first_films_own_paper_is_begun_by_a_hand_start(monkeypatch, setting):
+    """Its paper lies ready, told by the present law, and was started by hand before ("hand"); COMIC_ON is FALSE: a hand start films it."""
+    from whatifs import setplan as SPL, telling as TL
+    for k in ("PAINTED_ON", "TELLING_ON", "TELL_KINDS_ON"): setting(k, "TRUE")
+    setting("COMIC_ON", "FALSE"); now = core.now_utc()
+    paper = {"id": "SCFIRST", "idea": "", "title": "The First Film", "step": "ready", "jobs": 0, "plan": {"title": "The First Film"}, "hand": True, "told_by": TL.mark()}
+    SPL._row(CF.PAPER, "SCFIRST", now, short_id="", json=SPL._js(paper))
+    monkeypatch.setattr(CF, "room", lambda at: True); seen = []
+    def make(p, wd, at): seen.append((p["id"], p["step"], p.get("private"))); raise CF.Waits("its voices are being spoken: goes on from here")
+    monkeypatch.setattr(CF, "make", make)
+    got = CF._film(now, True)
+    assert seen == [("SCFIRST", "voice", True)] and got.get("waits") and CF.current()["id"] == "SCFIRST"

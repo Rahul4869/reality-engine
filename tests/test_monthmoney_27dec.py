@@ -88,7 +88,7 @@ DOOR_MAP = {
     ("clickrules", "paint_cover"): "painted_covers", ("clickrules", "painted_look"): "painted_covers",
     ("comiccheck", "_see"): "looks", ("comiccheck", "_watch"): "looks",
     ("comicfilm", "_own_voices"): "voices", ("comicfilm", "ask"): "writing_moments", ("comicfilm", "buy"): "pictures",
-    ("comicfilm", "look"): "writing_moments", ("comicfilm", "make"): "voices", ("comicfilm", "mend"): "pictures",
+    ("comicfilm", "look"): "writing_moments", ("comicfilm", "_more_titles"): "more_titles", ("comicfilm", "make"): "voices", ("comicfilm", "mend"): "pictures",
     ("comicfilm", "speak"): "voices", ("comicfilm", "write_ahead"): "writing_spine", ("comicfilm", "_viewer_back"): "writing_reshoot",
     ("comicwrite", "_asked"): "writing_spine", ("comicwrite", "_door"): "writing_spine", ("comicwrite", "_later"): "writing_spine",
     ("comicwrite", "guarded"): "writing_spine", ("comicwrite", "ring"): "writing_promise",
@@ -207,7 +207,7 @@ def test_the_table_in_docs_is_made_by_the_code(setting, monkeypatch):
     assert os.path.exists(path)
     text = open(path, encoding="utf-8").read()
     assert text == GEN.render_month_money()                                                         # stale by one rupee in code = red here
-    for must in ("13,250", "20 long films", "20 Shorts", "painted", "WhatsApp"):
+    for must in ("14,750", "8 long films", "Shorts, each staged anew", "painted", "WhatsApp"):      # K38d: the page counts the plan that runs
         assert must in text, must
 
 
@@ -257,7 +257,7 @@ def test_the_page_counts_the_shorts_that_really_run_on_the_start_day():
     text = GEN.render_month_money()
     assert "with the cells of the start day" in text
     assert "a Short that is a scene of a long film drawn again" in text
-    assert "20 long films and 20 Shorts; nothing had to give way" in text
+    assert "At the top the plan stands with 8 long films and 8 Shorts" in text and "| left under the top | | -" not in text      # K38d: the planner's own count, never over the top
 
 
 def test_no_line_of_a_three_d_short_is_on_the_page_then(setting):

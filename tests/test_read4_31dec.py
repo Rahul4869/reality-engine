@@ -268,17 +268,17 @@ def test_12_painted_ships_true_and_a_sheet_with_the_older_standard_is_moved(sett
 # ------------------------------------------------------------------ 13. the overhead pocket is the one the month counts
 @pytest.fixture
 def pocket_of_40(setting, monkeypatch):
-    core.store().ensure_tabs(); setting("BUDGET_MAINT_RESERVE_INR", "100"); setting("RING_FENCE_ON", "TRUE"); setting("ORG_KEEP_FOR_DAILY_INR", "0")
-    monkeypatch.setattr(G, "long_first", lambda: True); monkeypatch.setattr(CG, "uncapped_month", lambda *a, **k: 50.0)
+    core.store().ensure_tabs(); setting("BUDGET_MAINT_RESERVE_INR", "300"); setting("RING_FENCE_ON", "TRUE"); setting("ORG_KEEP_FOR_DAILY_INR", "0")
+    monkeypatch.setattr(G, "long_first", lambda: True); monkeypatch.setattr(CG, "uncapped_month", lambda *a, **k: 150.0)
     last = (core.now_utc().replace(day=1) - dt.timedelta(days=1)).strftime("%Y-%m")
-    core.store().append("Cost_Log", [{"ts": last + "-15T00:00:00Z", "item": "llm", "role": "brief", "provider": "anthropic", "inr": 40, "basis": "logged"}])
-    assert G.maint_inr() == pytest.approx(40)
+    core.store().append("Cost_Log", [{"ts": last + "-15T00:00:00Z", "item": "llm", "role": "brief", "provider": "anthropic", "inr": 140, "basis": "logged"}])
+    assert G.maint_inr() == pytest.approx(140)      # above K38d's floor of Rs 100, under the cell
 
 
 def test_13_the_door_the_envelope_and_the_readings_use_that_pocket(pocket_of_40, setting):
-    assert CG.envelope() == pytest.approx(round(G.org_caps_inr() + core.S("CHAT_MONTHLY_CAP_INR", float) + 40, 2))
+    assert CG.envelope() == pytest.approx(round(G.org_caps_inr() + core.S("CHAT_MONTHLY_CAP_INR", float) + 140, 2))
     with pytest.raises(M.EnvelopeFull): M._ring_fence("brief")
-    assert RK.money_guard()[0]["numbers"]["reserve"] == pytest.approx(40)
+    assert RK.money_guard()[0]["numbers"]["reserve"] == pytest.approx(140)
     assert RK.monthly_room(0) is False
 
 

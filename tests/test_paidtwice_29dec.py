@@ -16,7 +16,7 @@ from tests.test_painted_audit_3 import painted      # noqa: F401 (fixture)
 CLEAN = {"voice": 8, "order master_acting": 1, "order master_light": 1, "order paint_sheets": 1, "order master_sound": 1,
          "picture fig_ana": 1, "picture fig_ben": 1, "picture faces_ana": 1, "picture place_yard": 1, "sheet points look": 3,
          "paint_shots": 5, "viewer strips": 1, "viewer tired": 2, "beside-hit": 1, "check": 1,
-         "ask loud_cover": 1, "picture loud": 3, "loud cover look": 1, "door": 1}
+         "ask loud_cover": 1, "picture loud": 3, "loud cover look": 1, "door": 1, "more_titles": 1}      # more_titles: K40, two more titles for YouTube's own test, once a film
 
 
 def _bought(road, setting, monkeypatch, die_at=0, mended=False):

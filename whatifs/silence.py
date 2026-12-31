@@ -35,7 +35,7 @@ def last_public(now=None, long=False, short=False):
     for e in ([] if long or short else safe_rows("Episodes")):
         if str(e.get("yt_id") or "").strip() and str(e.get("status") or "").upper() in DS.PUBLIC_LONG: at.append(gate(e["yt_id"], e.get("slot_et")))
     for r in safe_rows("Specials"):
-        if long and r.get("kind") != "setfilm" or short and r.get("kind") != "short": continue
+        if long and r.get("kind") != "setfilm" or short and r.get("kind") != "short" or r.get("kind") == "making": continue
         if not str(r.get("yt_id") or "").strip() or not str(r.get("status") or "").upper().startswith("POSTED"): continue
         if r.get("kind") == "setfilm":      # 27 Dec 2026: up days before its hour, it is public from its hour on (the learning's own reader)
             try: at.append(iso(t) if (t := SHOWN.public_hour(r, now)) else ""); continue

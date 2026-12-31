@@ -682,6 +682,16 @@ def _thumb_links(fid):
         log(f"long film {fid}: its two thumbnails could not be put into the Drive for the card: {scrub(x)[:120]}", "WARN", fid)
 
 
+TITLES_HEAD = "To test titles too, choose title and thumbnail there and add these beside the film's own title:"
+
+
+def titles_lines(fid):
+    """K40: the film's two more titles for YouTube's own test, one on each line under TITLES_HEAD, for a card; "" = none on record or it cannot be read."""
+    try: got = [" ".join(str(t).split()) for t in row(fid).get("more_titles") or () if str(t or "").strip()]
+    except Exception as x: log(f"long film {fid}: its titles for the test could not be read: {scrub(x)[:120]}", "WARN", fid); return ""
+    return "".join(f"{x}\n" for x in (TITLES_HEAD, *got)) if got else ""
+
+
 def _test_offered(fid):
     """The film's end_screen card already offers YouTube's own test (it carries a NATIVETEST tap)."""
     for r in store().rows("Owner_Actions"):
@@ -700,35 +710,11 @@ def _test_card(fid, vid, now):
     links = _thumb_links(fid)
     if not links: return
     NT.send("ab_ready", f"Optional, about one minute: YouTube can show both thumbnails of '{_title(fid)}' to viewers and keep the one they watch more: https://studio.youtube.com/video/{vid}/edit , then A/B Testing (Chrome with Desktop site, or a computer). "
-            f"The two thumbnails: {links[0]} and {links[1]} .{titles_line(fid)} "
+            f"The two thumbnails: {links[0]} and {links[1]} . " + (f"\n{more}" if (more := titles_lines(fid)) else "") +
             "Tap 'I started it', else the pipeline may change the thumbnail later and that ends YouTube's test. Doing nothing is fine.",
             [("I started it", f"NATIVETEST {fid}"), ("Leave it", "OK")], episode=fid, dedupe_key=f"ab_ready|{fid}")
     note(fid, now, test_told=iso(now))
     return True
-
-
-def titles_of(fid):
-    """The titles a long film has at hand, the one it wears first, three at most. JOB K45: another job adds a field "titles" (a list of strings); it is read where it is there: the film's row of tab Specials, its record row or its click row."""
-    from whatifs import comicfilm as CF, storyshort as ST
-    film = next((r for r in store().rows("Specials") if str(r.get("id")) == fid), {})
-    try: rec = json.loads(next((r.get("json") for r in ST.rows(CF.REC) if str(r.get("id")) == fid), "") or "{}")
-    except (TypeError, ValueError): rec = {}
-    out = [str(film.get("title") or "")]
-    for v in (film.get("titles"), rec.get("titles") if isinstance(rec, dict) else None, row(fid).get("titles")):
-        if isinstance(v, str) and v.strip():
-            try: v = json.loads(v)
-            except ValueError: v = v.split("\n")
-        out += [x for x in v if isinstance(x, str)] if isinstance(v, list) else []
-    seen = {}
-    for t in (" ".join(x.split()) for x in out):
-        if t: seen.setdefault(t.lower(), t)
-    return list(seen.values())[:3]
-
-
-def titles_line(fid):
-    """The sentence of his test card that names them ("" while the film has one title: the card names it already)."""
-    ts = titles_of(fid)
-    return " Titles to try with them: " + " | ".join(f'"{t}"' for t in ts) + "." if len(ts) > 1 else ""
 
 
 def _set_cover(fid, vid, n):

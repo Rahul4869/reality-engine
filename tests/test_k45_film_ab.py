@@ -69,24 +69,13 @@ def test_a_public_drawn_film_that_was_never_offered_the_test_gets_one_card(world
     assert PK._ab_answer(c, f"NATIVETEST {FID}").startswith("noted") and CK.row(FID)["own_test"] is True
 
 
-@pytest.mark.parametrize("where", ["record", "row"])
-def test_three_titles_are_read_where_the_film_has_them(world, where, monkeypatch):
-    if where == "row": monkeypatch.setitem(core.TABS, "Specials", core.TABS["Specials"] + ["titles"])      # as the other job would add it
-    film(**({"titles": json.dumps(THREE)} if where == "row" else {}))
-    if where == "record": SPL._row(CF.REC, FID, NOW, json=json.dumps({"titles": THREE}))
-    end_screen_went_without_the_test(world)
-    assert PK.ab_ready(NOW) == 1
-    c, = cards()
-    assert all(f'"{t}"' in c["text"] for t in THREE)
-
-
-def test_the_one_visit_card_names_the_three_titles_and_no_second_card_follows(world):
+def test_the_one_visit_card_holds_the_two_more_titles_and_no_second_card_follows(world):
     film(age_h=2)
-    SPL._row(CF.REC, FID, NOW, json=json.dumps({"titles": THREE}))
+    CK.note(FID, more_titles=THREE[1:])
     assert PK.ab_ready(NOW) == 0 and cards() == []      # its end-screen card is still to come: that card carries the offer
     HG.film_cards(NOW)
     c, = cards("end_screen")
-    assert all(f'"{t}"' in c["text"] for t in THREE) and f"NATIVETEST {FID}" in c["buttons"]
+    assert f"\n{CK.TITLES_HEAD}\n{THREE[1]}\n{THREE[2]}\n" in c["text"] and TITLE in c["text"] and f"NATIVETEST {FID}" in c["buttons"]
     assert PK.ab_ready(NOW + H(1)) == 0 and CK.after_posting(NOW + H(1)) == [] and cards() == []
 
 
@@ -110,3 +99,22 @@ def test_nothing_for_an_old_a_private_or_a_one_cover_film(world, setting, monkey
     assert PK.ab_ready(NOW + H(1)) == 0 and downloads == []      # a film that cannot be offered is looked at once a day, not at every tick
     setting("NATIVE_TEST_REMINDER_ON", "FALSE")
     assert PK.ab_ready(NOW + H(30)) == 0 and cards() == []
+
+
+def test_the_two_more_titles_of_k40_reach_the_card(world, monkeypatch, tmp_path):
+    """From K40b's title writer to the card: the writer's answer is kept on the click row and the test card shows it, once, in K40b's lines."""
+    from whatifs import comicwrite as CW
+    asked, more = [], ["What If You Had To Pay A Night For Every Wish", "What If Your Sister Kept The Only Key To The Sun"]      # no word of them stands on the covers
+    def ask(role, prompt, system="", max_tokens=0, episode=None, step=""):
+        asked.append(step)
+        return {"titles": more}
+    monkeypatch.setattr(CW, "_door", ask)
+    film()
+    paper = {"id": FID, "title": TITLE, "flags": {}, "seconds": 500.0}
+    CF._keep(paper, NOW)
+    script = {"drawer": "stage", "painted": {}, "lines": [{"say": "You speak, and the kettle stands still."}], "paper": {"bill": "a morning of tea"}}
+    assert CF._more_titles(paper, script, str(tmp_path)) == more and asked == ["more_titles"]
+    end_screen_went_without_the_test(world)
+    assert PK.ab_ready(NOW) == 1
+    c, = cards()
+    assert f"\n{CK.TITLES_HEAD}\n{more[0]}\n{more[1]}\n" in c["text"] and c["text"].count(more[0]) == 1 and "Titles to try with them" not in c["text"]

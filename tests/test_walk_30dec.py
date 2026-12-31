@@ -204,7 +204,7 @@ def test_k_each_kind_orders_its_own_light_and_no_kind_is_the_wish(painted):
     """K30 4c: only the power film (and one without a kind) is built the power film's way; DANGER and WISH have their own layout now."""
     from whatifs import samplekinds as SK
     said = {k: LC.order(IDEA, _film(k)) for k in LC.KINDS}; assert set(LC.KINDS) | {"POWER"} == set(TK.blocks())
-    for k, t in said.items(): assert LC.NEON in t and [x for x in LC.KINDS if LC.KINDS[x] + "," in t] == [k] and "{" not in t and len(t) <= SK.text_most(LC.WIDE_KIND) and t.isascii() and "no logo, no border" in t and t.startswith("The attached picture shows how OUR CARTOON PEOPLE are drawn") and "NOBODY realistic" in t and "cinematic" not in t
+    for k, t in said.items(): assert "a loud neon glow" in t and "along every edge" in t and [x for x in LC.KINDS if LC.KINDS[x] + "," in t] == [k] and "{" not in t and len(t) <= SK.text_most(LC.WIDE_KIND) and t.isascii() and "no logo, no border" in t and t.startswith("The attached picture shows how OUR CARTOON PEOPLE are drawn") and "NOBODY realistic" in t and "cinematic" not in t
     love = said["LOVE"]; assert "explod" not in love.lower() and TK.GROWN in love and "of the same size" in love and LC.TWO in love and all(LC.TWO in t for t in said.values()) and "never blushing" not in love and "A secret between two grown-ups" in love and "one impossible, intimate thing" in love and not any(x in love for x in ("butterflies", "every hand above")) and "RIGHT, enormous" not in love and "nobody dying" in love and "RIGHT, enormous" not in said["DANGER"] and "RIGHT, enormous" in LC.order(IDEA, _film("POWER"))
     assert LC.order(IDEA, _film("")) == LC.order(IDEA, _film("POWER")) and "never in bare skin" in LC.FEELING.lower() and "grown-ups only" in LC.FEELING
     two = _film("WISH"); two["paper"]["people"].append({"name": "Bo", "looks": "a red hat"}); assert "a red hat" not in LC.order(IDEA, two) and "Bo: a red hat" in LC.order(dict(IDEA, others="Bo, in awe"), two)
@@ -400,7 +400,8 @@ def test_h_no_reply_of_the_ideas_judge_throws_an_idea_away_by_its_form(painted, 
             return x if isinstance(x, str) else json.dumps(x)
         return [i["title"][-1] for i in CI.judge(ideas(), ask)]
     row = lambda n, **k: dict(yes, n=n, best=5, **k)
-    lost = {k: v for k, v in row(1).items() if k != "stakes"}; assert judge({"ideas": [lost, row(2, sense="Yes, it does"), row(3, wants="no")]}) == ["0", "1"] and len(asked) == 1      # a field left out, a longer word; a plain no still is one
+    lost = {k: v for k, v in row(1).items() if k != "stakes"}; assert judge({"ideas": [lost, row(2, sense="Yes, it does"), row(3, wants="no")]}) == ["0", "1", "2"] and len(asked) == 1      # a field left out, a longer word; K46b: one plain no puts it behind
+    assert judge({"ideas": [row(1), row(2), row(3, wants="no", sense="no")]}) == ["0", "1"]      # two and it is not filed
     assert judge({"ideas": [row(2)]}) == ["1", "0", "2"] and judge([row(1), row(2), row(3)]) == ["0", "1", "2"]      # ideas he left out stand behind; a bare list is read
     assert judge("no json", {"ideas": [row(3), row(1), row(2)]}) == ["0", "1", "2"] and len(asked) == 2
     for x in ("no json", M.Truncated("cut"), CI.Held("no room")): assert judge("no json", x) == ["0", "1", "2"] and len(asked) == 2      # asked once more, then the maker's word
@@ -473,7 +474,7 @@ def test_k_the_word_that_carries_the_feeling_has_a_colour_of_its_own(painted, mo
     from whatifs import models as M
     asked = []; new = {"situation": "s", "hero": "h", "others": "o", "place": "p", "said": "he hums.", "word": "hums", "colour": "hot magenta", "why": "w", "sign": "GONE", "sign_on": "the screen", "from_line": 0}
     monkeypatch.setattr(M, "ask", lambda role, system, prompt, **k: asked.append(prompt) or {"ideas": [new, dict(new, colour="", word="", sign="", bubble="yes."), dict(new, said="", word="hums", sign="", bubble="")]}); a, b, c = LC.ideas({"id": "x"}, _film("LOVE")); f = _film("LOVE")
-    t = LC.order(a, f); assert '"he hums."; the small words white, the word "hums." bigger and in hot magenta: this colour stands nowhere else' in t and "hot magenta neon" not in t and "electric cyan" in t and 'on the screen, in plain cold letters: "GONE"' in t and "white and yellow" not in t
+    t = LC.order(a, f); assert '"he hums."; the small words white, the word "hums." bigger and in hot magenta: this colour stands nowhere else' in t and "violet" not in t.split("a loud neon glow")[1].split("along every edge")[0] and "ice blue" in t and 'on the screen, in plain cold letters: "GONE"' in t and "white and yellow" not in t
     assert "molten gold with a gold glow: this colour" in LC.order(b, f) and '"yes."' in LC.order(b, f) and "TEXT: none" in LC.order(c, f) and c["word"] == "" and "key" not in c and all(LC.COLOURS[LC.COLOUR_OF[k]] for k in LC.KINDS)
     assert "THE TWO FEELINGS stand in ONE person" in asked[0] and "BY FEELING" in asked[0] and "NOWHERE ELSE" in asked[0] and asked[0].count("NOT A MOULD") == 1 and "MOULD" not in t and all(x in asked[0] for _f, x in LC.COLOURS)      # the worked example teaches the thinking and never reaches the painter
     assert LC.order(LC._new(dict(a)), f) == t      # a kept idea reads the same

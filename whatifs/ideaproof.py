@@ -1,4 +1,4 @@
-"""The judge of ideas proves itself: the topic gate's hits, flops and refused lines, asked blind once for each model and wording; under the line a stronger model judges. See docs/CURRENT/SYSTEM.md."""
+"""The judge of ideas proves itself: the topic gate's hits, flops and refused lines, asked blind once for each model and wording, for Rs 15 at most; under the line a stronger model judges. See docs/CURRENT/SYSTEM.md."""
 import hashlib, json, re
 
 from whatifs import comicidea as CI, direction as DIR, setplan as SPL, tellkind as KIND, topicgate as TG, worlds as W
@@ -7,8 +7,10 @@ from whatifs.core import S, log, now_utc, scrub
 ROW = "idea_judge_check"      # one row a version of the judge on tab Stories (its name is also the mark the decided list reads)
 STRONG_ROLE = "premise_judge"      # the stronger judge: a role whose chain starts on the strongest model; no model is named here
 LINE = TG.BAR["pairs"] / len(TG.PAIRS)      # the topic gate's own line: the hit above its flop in 26 of 40
-BATCH, TOKENS, SIZE = 12, 4500, 2500      # cards a call; its longest answer; the input tokens a call is counted at for its price
-TRIES = 3      # a check that cannot be read through is tried on so many days, then left: the judge stays as it is
+PAIRS = TG.PAIRS[::2]      # every second pair of the gate's forty: the whole set cannot be asked under the ceiling
+BATCH, TOKENS = 15, 4500      # cards a call; its longest answer
+CEIL_INR = 15.0      # the most the check may ever cost for one model and wording, on Google's free credit or the month's money
+TRIES = 3      # a check for which nothing was paid is tried on so many days; one that was paid is never bought again
 
 
 def version():
@@ -16,8 +18,9 @@ def version():
     from whatifs import models as M
     try: model = str(M.model(CI.JUDGE_ROLE) or "")
     except Exception: model = ""
-    words = [CI._JUDGE_SYSTEM_NEW if W.on() else CI._JUDGE_SYSTEM_OLD, KIND.HE_IS_IN_IT["he_judge"] if KIND.one() else ""]
-    return hashlib.sha256(json.dumps([CI.JUDGE_ROLE, model, words, TG.PAIRS, TG.REJECTED]).encode()).hexdigest()[:12]
+    words = [CI._JUDGE_SYSTEM_NEW if W.on() else CI._JUDGE_SYSTEM_OLD, KIND.HE_IS_IN_IT["he_judge"] if KIND.one() else "",
+             [c for c in CI._judge_head.__code__.co_consts if isinstance(c, str)]]      # and what is written into it when it is put together
+    return hashlib.sha256(json.dumps([CI.JUDGE_ROLE, model, words, PAIRS, TG.REJECTED]).encode()).hexdigest()[:12]
 
 
 def _kept(v): return next((d for r, d in CI.newest(ROW) if str(r.get("id")) == v), {})
@@ -62,18 +65,28 @@ def _rank(v):
 
 def _cards(titles):
     """(the pairs whose two titles read, [(key, words)]): their titles and his refused lines, blind, in an order each one's own hash decides."""
-    have = [(h, f) for h, f in TG.PAIRS if str(titles.get(h) or "").strip() and str(titles.get(f) or "").strip()]
+    have = [(h, f) for h, f in PAIRS if str(titles.get(h) or "").strip() and str(titles.get(f) or "").strip()]
     got = [(i, " ".join(str(titles[i]).split())) for p in have for i in p] + [(f"R{k}", r) for k, r in enumerate(TG.REJECTED, 1)]
     return have, sorted(got, key=lambda c: hashlib.sha1(c[1].encode()).hexdigest())
 
 
-def _batch(part, ask):
-    """One call in the judge's own words: {key: its answer}; ValueError when a card got none."""
+def _plan(cards, system, left):
+    """[(cards, prompt, longest answer)] of the calls, each with an equal part of what is left under the ceiling; ValueError when that holds no readable answer."""
     from whatifs import comicwrite as CW
-    prompt = "THE IDEAS:\n" + "\n".join(f"{n}. {t}" for n, (_k, t) in enumerate(part, 1))
-    if KIND.one(): prompt += "\n\n" + KIND.hook(*[{"title": t} for _k, t in part])
-    d = CW._json(ask(CI.JUDGE_ROLE, prompt, system=CI._judge_system(), max_tokens=TOKENS, step="judgecheck"))
-    out = {}
+    parts = [cards[k:k + BATCH] for k in range(0, len(cards), BATCH)]; per = CW.price(CI.JUDGE_ROLE, (0, 1000)) / 1000; plan = []
+    for part in parts:
+        prompt = "THE IDEAS:\n" + "\n".join(f"{n}. {t}" for n, (_k, t) in enumerate(part, 1))
+        if KIND.one(): prompt += "\n\n" + KIND.hook(*[{"title": t} for _k, t in part])
+        out = min(TOKENS, int((left / len(parts) - CW.price(CI.JUDGE_ROLE, (CW._in(DIR.head(system), prompt), 0))) / per))
+        if out < CI.JUDGE_LEAST: raise ValueError(f"Rs {left:.0f} does not hold the check's {len(parts)} calls")
+        plan.append((part, prompt, out))
+    return plan
+
+
+def _read(reply, part):
+    """{key: its answer} of one call's reply; ValueError when a card got none."""
+    from whatifs import comicwrite as CW
+    d = CW._json(reply); out = {}
     for v in (d.get("ideas") if isinstance(d, dict) else d) or []:
         try: n = int(v.get("n"))
         except (TypeError, ValueError, AttributeError): continue
@@ -83,24 +96,29 @@ def _batch(part, ask):
 
 
 def prove(now=None, ask=None, fetch=None):
-    """From comicidea.weekly: the judge as it stands is checked once, on Google's free credit, at most one try a day. It decides only who judges: no idea and no film is
-    taken or dropped by it. Titles are read at run time and never kept. Returns what was found, or None. Never raises."""
+    """From comicidea.weekly: the judge as it stands is checked once, on Google's free credit where that holds it, else on the month's money through its door, never over
+    CEIL_INR in all. It decides only who judges: no idea and no film is taken or dropped by it. Titles are read at run time and never kept. Returns what was found, or None. Never raises."""
     try:
         if not S("IDEA_JUDGE_CHECK_ON", bool): return None
         from whatifs import comicwrite as CW
-        now = now or now_utc(); v = version(); old = _kept(v)
-        if "share" in old or int(old.get("tries") or 0) >= TRIES or old.get("at") == now.strftime("%Y-%m-%d"): return None
-        calls = -(-(2 * len(TG.PAIRS) + len(TG.REJECTED)) // BATCH)
-        need = calls * CW.price(CI.JUDGE_ROLE, (SIZE, TOKENS)); free = _free_inr(now)
-        if free < need:
-            _keep(v, now, dict(old, waits=f"Google's free credit holds Rs {free:.0f}, the check may need Rs {need:.0f}")); return None
+        now = now or now_utc(); v = version(); old = _kept(v); ep = f"CIR-judge-{v}"
+        if "share" in old or old.get("done") or int(old.get("tries") or 0) >= TRIES or old.get("at") == now.strftime("%Y-%m-%d"): return None
+        if _free_inr(now) < CEIL_INR:
+            from whatifs import governor as G
+            ok, why = G.extras_allowed(CEIL_INR, kind="extra")
+            if not ok: _keep(v, now, dict(old, waits=f"the month's money: {why}"[:160])); return None
+        answered = 0
         try:
-            have, cards = _cards((fetch or TG.titles)([i for p in TG.PAIRS for i in p]))
-            if len(have) < TG.BAR["pairs"]: raise ValueError(f"only {len(have)} of {len(TG.PAIRS)} pairs have both titles to read")
-            purse = CI.Purse(ask or CW._door, f"CIR-judge-{v}", stop=min(free, need)); got = {}
-            for k in range(0, len(cards), BATCH): got.update(_batch(cards[k:k + BATCH], purse))
+            have, cards = _cards((fetch or TG.titles)([i for p in PAIRS for i in p]))
+            if len(have) < len(PAIRS) * LINE: raise ValueError(f"only {len(have)} of {len(PAIRS)} pairs have both titles to read")
+            system = CI._judge_system(); plan = _plan(cards, system, CEIL_INR - float(CI._spent(ep) or 0))
+            purse = CI.Purse(ask or CW._door, ep, stop=CEIL_INR); got = {}
+            for part, prompt, out in plan:
+                reply = purse(CI.JUDGE_ROLE, prompt, system=system, max_tokens=out, step="judgecheck"); answered += 1
+                got.update(_read(reply, part))
         except Exception as x:
-            _keep(v, now, {"tries": int(old.get("tries") or 0) + 1, "why": scrub(x)[:160]})
+            paid = answered > 0 or float(CI._spent(ep) or 0) > 0      # what was paid is never bought again
+            _keep(v, now, {"tries": int(old.get("tries") or 0) + 1, "done": paid, "why": scrub(x)[:160]})
             log(f"idea judge: its check did not run through ({scrub(x)[:160]}): the same judge stays", "WARN"); return None
         right = sum(_rank(got[h]) > _rank(got[f]) for h, f in have)      # a tie is against, as in the topic gate
         through = sum(all(_yes(got[f"R{k}"], q) for q in _asked()) for k in range(1, len(TG.REJECTED) + 1))

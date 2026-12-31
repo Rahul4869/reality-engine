@@ -313,6 +313,7 @@ def test_a_film_that_would_stand_still_waits_for_its_clips_and_is_never_public_a
     kept, told = {}, []; monkeypatch.setattr(PF, "_dump", lambda p, s, wd: None); monkeypatch.setattr(SF, "_store", lambda p, what, wd, names, note=None: kept.update(json=json.dumps(note), names=names)); monkeypatch.setattr(SF, "_rows", lambda p: {"alive": kept} if kept else {}); monkeypatch.setattr(SF, "_back", lambda *a: None)
     monkeypatch.setattr(SF, "_clock", lambda m: None); monkeypatch.setattr(CF, "_pays", lambda *a, **k: None); monkeypatch.setattr(CF, "_keep", lambda p, now=None: None); monkeypatch.setattr(FM, "credit_left", lambda: 20.0); monkeypatch.setattr(NT, "send", lambda kind, text, **k: told.append((kind, text)))
     s, p = _film(tmp_path), {"id": "F", "title": "The hook"}
+    monkeypatch.setattr(PA, "_again_standing", lambda p, script, wd, take, ask, known: known)      # K46b join: without K37's second ask of the same day (test_k37_record), which would bring the rest here
     half = lambda what, jobs, ep, film=None: {k: v for k, v in _took(tmp_path)(what, jobs, ep, film=film).items() if k in [j["key"] for j in jobs[:2] if not j.get("seed")]}
     with pytest.raises(CF.Waits, match="day 1 of 3"): PA.step(p, s, {}, str(tmp_path), take=half, ask=_eye())
     assert "alive" not in s["painted"] and p["after"] and "alive_asked" not in p and not told and len(kept["names"]) == 2

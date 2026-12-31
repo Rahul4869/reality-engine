@@ -1,5 +1,5 @@
 """K33 b: a thumbnail order says what each person it shows wears in the scene it shows, and a film without "wears" is ordered byte for byte as before part O. See docs/CURRENT/SYSTEM.md."""
-import copy, hashlib
+import copy, hashlib, re
 from whatifs import flowplan as FP, loudcover as LC
 
 FIRST = "a tan coat, a yellow life jacket, grey trousers, black boots"
@@ -60,6 +60,7 @@ def test_without_wears_every_byte_is_as_before_part_o_but_for_at_first():
     sheets = FP.scene_sheets(flow["scenes"], flow["people"]) + FP.scene_sheets(flow["scenes"], flow["people"], tall=True) + FP.cast_sheets(flow["people"])
     orders = [FP.order(s).replace("Wears at first ", "Wears ") for s in sheets]
     clips = [FP.words(s) for s in FP.shots(flow, {FP.field(n): {"pic": "a.png"} for n in range(1, 5)})]
-    assert sum_(order(script, 2)) == "afc924f66a483a828ef49476dd3e0ce930f14113c9bacc8df90bc75453207cf6"
+    was = re.sub(r"a loud neon glow[^.]*?along every edge", "hot magenta neon from one side and electric cyan from the other along every edge", order(script, 2))      # K34c: the glow took the kind's colour; nothing else moved
+    assert sum_(was) == "afc924f66a483a828ef49476dd3e0ce930f14113c9bacc8df90bc75453207cf6"
     assert sum_(*orders) == "cc26bfe86bb4ac8ee21eb237f6966aa1329be1fec9cba40e77eee9f3c69cb2e0"
     assert sum_(*clips) == "56bba67f7632d1d21d9d126c3e22830963524b63ef8c2dc47ce0152aeafbd115"

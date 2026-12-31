@@ -2,7 +2,7 @@
 import datetime as dt, json, os
 
 import pytest
-from whatifs import comicfilm as CF, core, publicdoor as DOOR, publish as PUB, release as REL, setfilm as SF, setplan as SPL, spinoff as SPO
+from whatifs import comicfilm as CF, core, publicdoor as DOOR, publish as PUB, release as REL, setfilm as SF, setplan as SPL, spinoff as SPO, telling as TL
 
 NOW = dt.datetime(2027, 1, 1, 5, 7, tzinfo=dt.timezone.utc)
 LATER = NOW + dt.timedelta(days=2)
@@ -12,7 +12,7 @@ LATER = NOW + dt.timedelta(days=2)
 def roads(monkeypatch, setting, tmp_path):
     """Every upload is noted, none leaves; a begun film's job can be told to wait or to finish."""
     from whatifs import governor as G
-    setting("PAINTED_ON", "TRUE"); setting("COMIC_ON", "FALSE"); setting("PAINT_FIRST_PRIVATE", "FALSE"); went = []
+    setting("PAINTED_ON", "TRUE"); setting("TELLING_ON", "TRUE"); setting("TELL_KINDS_ON", "TRUE"); setting("COMIC_ON", "FALSE"); setting("PAINT_FIRST_PRIVATE", "FALSE"); went = []
     monkeypatch.setattr(CF, "WORK", str(tmp_path / "w"))
     monkeypatch.setattr(REL, "master", lambda row: ("film.mp4", "sha-" + row["id"]))
     def back(p, wd, what="rec"):
@@ -28,8 +28,8 @@ def roads(monkeypatch, setting, tmp_path):
     return went
 
 
-def _paper(fid="SC1", **kw):
-    SPL._row(CF.PAPER, fid, NOW, json=json.dumps(dict({"id": fid, "title": "Title One", "idea": "", "step": "voice", "jobs": 0, "begun": core.iso(NOW), "plan": {}}, **kw)))
+def _paper(fid="SC1", **kw):      # told by the present law: since K37 no other paper of a painted film is begun or filmed
+    SPL._row(CF.PAPER, fid, NOW, json=json.dumps(dict({"id": fid, "title": "Title One", "idea": "", "step": "voice", "jobs": 0, "begun": core.iso(NOW), "plan": {}, "told_by": TL.mark()}, **kw)))
 
 
 def _made(fid="SC1"): SPL._row(CF.PAPER, fid, NOW, short_id=f"made: {fid}")

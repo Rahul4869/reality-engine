@@ -15,7 +15,7 @@ def film(fid, rec, when=None):
 
 def test_list_shape_and_guard(monkeypatch):
     rows = D.load()
-    assert 20 <= len(rows) <= 36      # 36 since the second opening joined (31 Dec 2026); none of them says what another says
+    assert 20 <= len(rows) <= 42      # 42 since K40's, K40b's four, K48's and the making-of joined (31 Dec 2026); none of them says what another says
     assert {e["kind"] for e in rows} == {"switch", "film", "learn"}
     for e in rows:
         assert all(str(e.get(k) or "").strip() for k in ("id", "said", "kind"))

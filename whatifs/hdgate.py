@@ -111,7 +111,7 @@ def go_public(vid, now=None, why="public"):
     now = now or now_utc(); r = row(vid)
     from whatifs import publicdoor as DOOR
     fid, fkind = DOOR.film_of(vid)                                                  # T11 of job 26 (R4): THE door asks the film judge's door first
-    ok, held = DOOR.may_go_public(fid, "R4", None, fkind if fkind in ("long", "setfilm") else "short", now, vid=vid) if fid else (False, "no film holds this video")
+    ok, held = DOOR.may_go_public(fid, "R4", None, fkind if fkind in ("long", "setfilm", "making") else "short", now, vid=vid) if fid else (False, "no film holds this video")
     if not ok: return False, "held: " + held                                       # (job 26: its own name - `why` is the caller's reason, "cap" makes the state CAP)
     if fkind == "setfilm":                                                         # row 68: two long films keep the plan's distance - it stays private and is opened on a later day
         from whatifs import shown as SHOWN
@@ -319,7 +319,8 @@ def film_cards(now):
             if links:
                 text = (f"'{r.get('title') or fid}' is public. Optional, about two minutes in YouTube Studio: https://studio.youtube.com/video/{vid}/edit\n"
                         "1. Add an end screen with the next film and the Subscribe button.\n"
-                        f"2. On a computer, under the thumbnail, open A/B Testing and add the two thumbnails: {links[0]} and {links[1]} ; if A/B Testing is not shown there yet, leave it out.{CK.titles_line(fid)}\n"
+                        f"2. On a computer, under the thumbnail, open A/B Testing and add the two thumbnails: {links[0]} and {links[1]} ; if A/B Testing is not shown there yet, leave it out.\n"
+                        f"{CK.titles_lines(fid)}"
                         "3. Pin the channel's own comment if there is one.\n"
                         "Tap All done when finished so the end screen is marked done and the pipeline leaves the A/B test alone, or Only the end screen if you did only step 1. Doing nothing is fine.")
                 buttons, default = [("All done", f"NATIVETEST {fid}"), ("Only the end screen", "DONE")], "it stays without an end screen or a test"

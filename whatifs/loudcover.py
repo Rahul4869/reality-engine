@@ -43,7 +43,12 @@ ALONE = "ONE of the two, nobody else, big, from the chest up: {HERO}, fully dres
 OWN_BUILD = "BIG, from the chest up: {HERO}. BESIDE him: {OTHERS}. {TWO}"      # a kind of its own
 OWN_LIGHT = "one strong light against the dark"
 WHOLE = (("from the waist up, cut by the edge", "whole, head to foot, inside the frame"), ("from the chest up", "whole, head to foot"))      # JOB K21: the other framing, while longcold's other_cover stands (covers like ours were not clicked)
-NEON = "hot magenta neon from one side and electric cyan from the other along every edge"
+# the loud glow stays on every cover; its COLOUR is the kind's own, one or two hues out of its light (the desk's ruling, 31 Dec 2026)
+GLOW = {"WISH": ("molten gold", "warm white"), "DANGER": ("fire orange", "ice blue"), "LOVE": ("ice blue", "violet"), "MYSTERY": ("violet", "green"), "DETECTIVE": ("violet", "green"),
+        "ESCAPE": ("searchlight white", "steel blue"), "NATURE": ("sun gold", "water turquoise"), "TIME": ("warm gold", "cold blue"), "MIND": ("warm amber", "one cold blue"),
+        "THRONE": ("throne gold", "fire orange"), "RISE": ("glass gold", "bright glass blue"), "UNCANNY": ("lamp amber",)}
+OWN_GLOW = ("the colour of its one strong light",)      # a kind of its own
+HUES = (("gold", "gold amber yellow"), ("red", "red"), ("orange", "orange"), ("blue", "blue cyan turquoise"), ("violet", "violet magenta purple"), ("green", "green"), ("white", "white"))
 # each kind of story has its own light (his 1686); no kind, and POWER, = WISH
 KINDS = {"WISH": "the gold of the power itself", "DANGER": "fire orange against ice blue", "LOVE": "ice blue and violet over everything, warm gold only on the one thing that matters", "MYSTERY": "one lamp, violet and green",
          "DETECTIVE": "one lamp with long shadows, violet and green", "ESCAPE": "the white beam of a search light", "NATURE": "the sun, and light on water",
@@ -272,7 +277,7 @@ def ideas(p, script, wd=None):
     prompt = (f"TITLE: {title}\n{'THE POWER AND ITS PRICE' if power else 'THE STORY'}: {_power_and_price(p, script, 'the power of this film' if power else 'what the title says')}\n"
               f"THE PEOPLE (name: how they look):\n{people}\nTHE FILM'S LINES (number: what is seen):\n{seen_lines}\n\n"
               + spoken + FEELING + (TK.HE_IS_IN_IT["he_picture"].replace("The first seconds: he", "HE", 1) + "\n" if TK.one() else "") + (TK.hook(script.get("paper")) + "\n" if TK.one() else "") + "THE RULES, IN THIS ORDER:\n" + rules + EXAMPLE + "\n"
-              f"Answer ONLY with this JSON: {{\"ideas\": [{{\"feeling\": \"what the stranger feels at once\", \"situation\": \"one sentence: what he burns to be in, or cannot leave without knowing its end\", \"hero\": \"the hero's posture and face\", \"others\": \"{_for_her('who or what, what it feels and does to him' if own else 'who, how enormous or how many, their opposite feeling, what they do for him or to him', script)}\", \"place\": \"the real place, what is lit in it and who watches far off\", \"said\": \"at most {WORDS_MOST} words and {LETTERS_MOST} letters that somebody SAYS in the film, or a count; never a word of the title; or empty\", \"word\": \"the one word of said that carries the feeling, or empty\", \"colour\": \"its colour and glow\", \"why\": \"what he feels at it, and why this colour is nowhere else in the picture\", \"arrow\": \"what the arrow points at, or empty\", \"bubble\": \"at most {WORDS_MOST} words that one of them says in a speech bubble, or empty\", \"sign\": \"one word the world believes, or empty\", \"sign_on\": \"the thing it stands on, or empty\", \"box\": [0.05, 0.1, 0.45, 0.9], \"from_line\": 0}}]}} "
+              f"Answer ONLY with this JSON: {{\"ideas\": [{{\"feeling\": \"what the stranger feels at once\", \"situation\": \"one sentence: what he burns to be in, or cannot leave without knowing its end\", \"hero\": \"the hero's posture and face\", \"others\": \"{_for_her('who or what, what it feels and does to him' if own else 'who, how enormous or how many, their opposite feeling, what they do for him or to him', script)}\", \"place\": \"the real place, what is lit in it and who watches far off\", \"said\": \"at most {WORDS_MOST} words and {LETTERS_MOST} letters that somebody SAYS in the film and a stranger understands alone, or a count; never a word of the title; or empty\", \"word\": \"the one word of said that carries the feeling, or empty\", \"colour\": \"its colour and glow\", \"why\": \"what he feels at it, and why this colour is nowhere else in the picture\", \"arrow\": \"what the arrow points at, or empty\", \"bubble\": \"at most {WORDS_MOST} words that one of them says in a speech bubble, or empty\", \"sign\": \"one word the world believes, or empty\", \"sign_on\": \"the thing it stands on, or empty\", \"box\": [0.05, 0.1, 0.45, 0.9], \"from_line\": 0}}]}} "
               f"with exactly {want} ideas, strongest first: the one a thumb stops at.")
     from whatifs import firsttry as FT
     if said := FT.taught("cover"): prompt = f"{prompt}\n{said}"
@@ -353,12 +358,20 @@ def _colour(idea, kind="WISH"):
     return _ascii(idea.get("colour"), 160).rstrip(" .") or COLOURS[COLOUR_OF.get(kind, 0)][1].split(", only")[0]
 
 
+def _hues(colour):
+    c = str(colour).lower().replace("white-hot", "")
+    return {h for h, words in HUES if any(re.search(rf"\b{w}\b", c) for w in words.split())}
+
+
 def _light(kind, word_colour):
-    """The kind's light, without the hue that belongs to the word alone."""
-    said = f"{NEON}, {KINDS.get(kind, OWN_LIGHT)}"
-    for hue, old, new in (("magenta", "hot magenta neon", "cold white light"), ("cyan", "electric cyan", "deep violet"), ("green", " and green", ""), ("orange", "fire orange", "white fire")):
-        if hue in word_colour.lower(): said = said.replace(old, new)
-    return said
+    """The loud glow and the kind's light, without the hue that belongs to the word alone."""
+    taken = _hues(word_colour)      # the word's hue leaves the edge; the kind's other one stays, a spare only when none is left
+    glow = [h for h in GLOW.get(kind, OWN_GLOW) if not _hues(h) & taken] or [next(h for h in ("cold white", "deep violet", "cold blue") if not _hues(h) & taken)]
+    edge = f"a loud neon glow, {glow[0]} from one side and {glow[1]} from the other, along every edge" if len(glow) > 1 else f"a loud neon glow of {glow[0]} along every edge"
+    light = KINDS.get(kind, OWN_LIGHT)
+    for hue, old, new in (("green", " and green", ""), ("orange", "fire orange", "white fire")):
+        if hue in taken: light = light.replace(old, new)
+    return f"{edge}, {light}"
 
 
 def _text(idea, kind="WISH"):

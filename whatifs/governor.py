@@ -321,13 +321,15 @@ def _pocket(cell_inr, used_last):
     cell_inr = max(0.0, cell_inr)
     return min(cell_inr, max(0.0, used_last())) if cell_inr and long_first() else cell_inr
 
+MAINT_FLOOR_INR = 100.0      # what the overhead roles could spend before K51 (the whole cell): the pocket never falls below it, or they are refused and the pipeline stands still
+
 def maint_inr():
-    """The maintenance part: its users are the month's builds and the overhead roles with no cap of their own (costguard.UNCAPPED)."""
+    """The maintenance part: its users are the month's builds and the overhead roles with no cap of their own (costguard.UNCAPPED). Never under MAINT_FLOOR_INR (or its cell, where that is lower)."""
     def used():
         from whatifs import costguard as CG
         mk = _last_month_key(); return sum(float(r.get("inr") or 0) for r in store().rows("Cost_Log") if r.get("basis") != "summary" and str(r.get("ts", "")).startswith(mk)
                                            and (str(r.get("item") or "") == BUILD_ITEM or str(r.get("role") or "") in CG.UNCAPPED))
-    return _pocket(S("BUDGET_MAINT_RESERVE_INR", float), used)
+    cell = max(0.0, S("BUDGET_MAINT_RESERVE_INR", float)); return max(min(cell, MAINT_FLOOR_INR), _pocket(cell, used))
 
 def earmark_inr():
     used = month_spend_of(_prefixes("BUDGET_EARMARK_ITEMS"), _last_month_key()) if long_first() else 0.0
@@ -756,10 +758,28 @@ def films_carried(now, most):
     from whatifs import paintalive as PA
     try:
         price = long_price(); one = price + (film_short_inr() if S("SHORTS_TRACK_ON", bool) and shorts_plan(now) > 0 else 0.0)
-        room = production_room_inr() + _begun_comic_had()
+        import calendar
+        days = calendar.monthrange(now.year, now.month)[1]      # the month's reserve is kept free here as every other plan keeps it, so that the planner and the page count the same films
+        room = production_room_inr() + _begun_comic_had() - max(0.0, S("MONTH_RESERVE_INR", float)) * (days - now.day + 1) / days
         return next((n for n in range(most, 0, -1) if n * one + PA.month_inr(n) <= room + 0.5 and PA.stop_holds(n, price)), 0)
     except Exception as e:
         log(f"how many films the money carries was not read ({str(e)[:100]}) - money is kept for every one owed", "WARN"); return most
+
+def shorts_carried(now, films, money):
+    """THE COUNT OF SHORTS, after the long films: one for each film first (its upright paintings are in the film's price), further ones only from what is left and only where the film's stop still holds
+    their own paintings. Every one is staged anew and moves by the machine (paintalive.SHORT_USD), so never more than the dollars no film needs can move. money = the rupees left once the films are counted.
+    -> (Shorts, their own rupees, their machine's rupees)."""
+    from whatifs import flowplan as FP, paintalive as PA, scenecut as SC
+    if films <= 0: return 0, 0.0, 0.0
+    most = min(shorts_plan(now), films * max(1, SC.limit())) if SC.on() else shorts_plan(now)
+    machine = lambda k: 0.0
+    if PA.by_machine():
+        free, all_ = PA.month_usd_left(); used = films * PA.FILM_USD; most = min(most, max(0, int((all_ - used) / PA.SHORT_USD + 1e-9)))
+        machine = lambda k: (max(0.0, min(all_, used + k * PA.SHORT_USD) - free) - max(0.0, min(all_, used) - free)) * S("USD_INR", float)
+        if S("COMIC_FILM_MAX_INR", float) - long_price() - PA.share_inr(films) < FP.short_inr(): most = min(most, films)      # a second Short's paintings do not fit its film's stop
+    own = lambda k: k * film_short_inr() + (max(0, k - films) * FP.short_inr() if PA.by_machine() else 0.0)
+    k = next((k for k in range(max(0, most), 0, -1) if own(k) + machine(k) <= money + 0.5), 0)
+    return k, round(own(k), 2), round(machine(k), 2)
 
 def film_short_inr():
     """What the month counts for the Short of a long film."""

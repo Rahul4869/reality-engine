@@ -66,8 +66,8 @@ def room(now):
     try:
         from whatifs import comicfilm as CF
         if CF.week_most(now) >= S("COMIC_WEEK_THEN", int) > S("COMIC_WEEK_FIRST", int): return 1
-        from whatifs import governor as G, paintalive as PA      # a second Short only out of machine money the films still to come do not need
-        if _machine_short(now): return 1
+        from whatifs import governor as G, paintalive as PA      # a second Short only from the machine left once every film to come has its own first Short
+        if PA.by_machine() and G.long_first() and PA.spare_usd() < (1 + G.long_kept(now)) * PA.SHORT_USD: return 1
         if _month_made(now) >= S("SCENE_SHORTS_MONTH", int): return 1
     except Exception as x: log(f"scene Shorts: the month could not be counted ({type(x).__name__}), one a film", "WARN"); return 1
     return n
@@ -83,6 +83,10 @@ def _machine_short(now):
     """Is the month's machine money all needed by the films still to come?"""
     from whatifs import governor as G, paintalive as PA
     return bool(PA.by_machine() and G.long_first() and PA.month_usd_left()[1] < G.long_kept(now) * (PA.FILM_USD + PA.SHORT_USD) + PA.SHORT_USD)
+def short_eps():
+    """The Shorts made or in the making (their records' ids): what they took of the month's machine is theirs, never the long films'."""
+    try: return {str(x.get("ep")) for i in {str(r.get("id")) for r in ST.rows(KIND)} for st in [_state(i)] for x in st["made"] + [st.get("now") or {}] if x.get("ep")}
+    except Exception as x: log(f"the Shorts of the month were not read ({type(x).__name__})", "WARN"); return set()
 
 def _shared_machine():
     """Do long films and their Shorts share the month's machine? Then a second Short is only for a film strangers are watching: its dollars are another film's."""
@@ -1698,6 +1702,9 @@ def _run(lid, now):
     if made_row and made_row.get("made"): return _closed(lid, st, p, now, {"ok": True, "id": ep, "did": "was made"}, wd=wd)      # its row stands: Publishing and shorts2.hand_again have it from here
     ok, why = DOOR.may_start("short", now, form=STR.FORM, scene=True)
     if ok: ok, why = SH._budget_ok(0.0, now)      # a scene costs no rupee of its own; the month's room for a Short is asked as for every Short
+    if ok and not p.get("alive_asked"):      # fewer Shorts, never still ones: none is begun whose pictures the machine could not move
+        from whatifs import governor as G, paintalive as PA
+        if PA.by_machine() and G.long_first() and PA.spare_usd() < PA.SHORT_USD - 1e-9: ok, why = False, "the month's machine money is the long films': no moving Short today"
     if not ok: log(f"scene of {lid}: no room for a Short now: {scrub(why)[:200]}", "INFO", lid); return {"ok": False, "skipped": "no room", "why": str(why)[:200], "id": ep}
     if p["tries"] >= TRIES: return _closed(lid, st, p, now, {"ok": False, "id": ep, "why": f"{TRIES} tries did not finish it"}, failed=True, wd=wd)
     p["tries"] += 1; _keep(lid, st, now)
@@ -1722,13 +1729,15 @@ def _run(lid, now):
     if "silent" in SF._rows(one): SF._back(one, wd, "silent")
     elif _painted(script):
         from whatifs import comicfilm as CF, paintalive as PA, paintcut as PC
+        plain = copy.deepcopy(ups)      # phone() tells a view without a clip by the one beside it: a second try starts from the views as they were staged
         moved = PA.phone(p, ups, script, src, lambda: _keep(lid, st, now), lambda inr: CF._had(lid) + inr <= _film_stop(lid) + 1e-9, film=lid)      # every view moves here too, staged for the phone and not cut out of the wide film
         if PA.on() and PA.ready() and moved < PA.MOVING_LEAST:
             p.pop("alive_asked", None); _keep(lid, st, now); return {"ok": False, "waits": f"only {moved:.0%} of the phone version really moves", "id": ep}      # no slideshow goes out as a Short: the next job asks again, TRIES times
         if PA.on() and PA.ready() and moved < 1.0 and not p.get("alive_again"):      # K37: before the worse views go out, the better way once more
             p["alive_again"] = True; _keep(lid, st, now)
-            moved = max(moved, PA.phone(p, ups, script, src, lambda: _keep(lid, st, now), lambda inr: CF._had(lid) + inr <= _film_stop(lid) + 1e-9, film=lid, again=True))
-        if PA.on() and moved < 1.0: _worse(lid, f"{1 - moved:.0%} of its views are only a camera move")
+            more = copy.deepcopy(plain); got = PA.phone(p, more, script, src, lambda: _keep(lid, st, now), lambda inr: CF._had(lid) + inr <= _film_stop(lid) + 1e-9, film=lid, again=True)
+            if got >= moved: ups, moved = more, got
+        if PA.on() and moved < 1.0: _worse(lid, f"{1 - moved:.0%} of its views have no clip of their own")
         PC.draw(ups, src, wd, silent)
         if PC.STOOD: _worse(lid, f"{len(set(PC.STOOD))} shot(s) drawn in their plainest form")
         SF._store(one, "silent", wd, ["silent.mp4"])

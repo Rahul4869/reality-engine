@@ -710,7 +710,8 @@ def send_private(row):
 def due(now=None):
     """What a job would do now: the sets' own work first, then "scene", an upright Short out of a public film (cell SCENE_ON), "" = nothing. Reading only."""
     from whatifs import scenecut as SC
-    now = now or now_utc(); return _due(now) or ("scene" if SC.due(now) else "")
+    from whatifs import makingof as MK
+    now = now or now_utc(); return _due(now) or ("scene" if SC.due(now) else "") or ("making" if MK.due(now) else "")      # the making-of is asked last: it delays nothing
 
 def _due(now=None):
     """What a job of the sets would do now, "" = nothing: send a passed film, plan a set, prove the looks of its judge, write or make the long film, or end a set that has too few Shorts. Reading only."""
@@ -760,6 +761,7 @@ def run(now=None, by_hand=False):
     try:
         if what == "scene": from whatifs import scenecut as SC; return SC.run(SC.due(now), now)
         if what == "hour": from whatifs import hourfilm as HF; return HF.run(now)
+        if what == "making": from whatifs import makingof as MK; return MK.run(now)
         if what == "alone": return _film(SPL.alone(), now)
         if what == "up": r = send_private(_alone_up()); return {"ok": bool(r.get("yt_id")), "did": what, "id": r.get("yt_id") or ""}
         if what == "send": return {"ok": True, "did": what, "sent": [send(r, now).get("status") for r in unsent(now)[:1]]}

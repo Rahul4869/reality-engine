@@ -53,8 +53,8 @@ def test_the_tap_keeps_a_month_he_named_higher_and_still_drops_the_pushs_figure(
 
 # ------------------------------------------------------------------ 2. no money lies asleep
 def test_a_pocket_that_bought_nothing_last_month_is_the_films(jan):
-    assert (G.maint_inr(), G.earmark_left_inr(), G.org_left_inr(), G.pilot_held_inr()) == (0, 0, 0, 0)
-    assert G.production_room_inr() == G.month_room_inr() == 13250
+    assert (G.maint_inr(), G.earmark_left_inr(), G.org_left_inr(), G.pilot_held_inr()) == (100, 0, 0, 0)      # K38d: the overhead pocket never falls under Rs 100
+    assert G.production_room_inr() == G.month_room_inr() == 13150
 
 def test_a_pocket_keeps_what_it_really_used_last_month_and_no_more_than_its_cell(jan):
     december(35.0, role="owner_chat"); december(60.0, item="build_claude"); december(90.0, role="strategy")
@@ -86,8 +86,8 @@ def january_cells(setting):
 def test_the_films_kept_for_are_the_films_the_money_carries(jan, setting, monkeypatch):
     setting("COMIC_KEEP_INR", "760"); setting("COMIC_FILM_MAX_INR", "900"); monkeypatch.setattr(PA, "by_machine", lambda: True); monkeypatch.setattr(PA, "month_inr", lambda n: 0.0); monkeypatch.setattr(PA, "stop_holds", lambda n, price: True)      # the rupees alone here
     assert G.long_kept(JAN1) == 14      # 3 a week: the money carries every one of them
-    pay("", 13250 - 2000, JAN1)
-    assert G.long_kept(JAN1) == 2 and G.long_kept(JAN1, pace=False) == 20      # 2 x (760 + its Short) fit in 2000
+    pay("", 13250 - 2300, JAN1)      # K38e: the month's reserve of Rs 300 stays free
+    assert G.long_kept(JAN1) == 2 and G.long_kept(JAN1, pace=False) == 20      # 2 x (760 + its Short) fit in what is left of 2300
 
 def test_the_machines_ceiling_is_known_from_the_first_day(jan, setting):
     january_cells(setting)
@@ -97,9 +97,9 @@ def test_the_machines_ceiling_is_known_from_the_first_day(jan, setting):
 
 def test_the_machines_dollars_are_spread_over_the_films_the_money_carries(jan, setting):
     january_cells(setting); n = G.long_kept(JAN1)
-    assert n == 8 and PA.month_inr(n) == pytest.approx((8 * 5.1 - 28) * 117.9)      # 42.5 dollars carry 8 films and their Shorts; a 9th's scenes do not fit its stop
-    assert PA.share_usd(n) == PA.film_usd()
-    machine(12.0); assert PA.month_usd_left() == (16.0, pytest.approx(30.5)) and PA.share_usd(8) == pytest.approx(30.5 / 8 * 4.3 / 5.1)
+    assert n == 10 and PA.month_inr(n) == pytest.approx((42.5 - 28) * 117.9 + PA.bought_inr(n * 4.3 - 42.5))      # K38d: the films have the machine, their Shorts move by the films' scenes
+    assert PA.share_usd(n) == pytest.approx(42.5 / 10)      # each film the same share
+    machine(12.0); assert PA.month_usd_left() == (16.0, pytest.approx(30.5)) and PA.share_usd(8) == pytest.approx(30.5 / 8)
 
 def test_a_films_stop_is_read_and_never_raised(jan, setting):
     january_cells(setting); setting("COMIC_FILM_MAX_INR", "900"); assert PA.film_stop() == 900

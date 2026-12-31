@@ -120,7 +120,7 @@ from tests.test_k23_month_money import jan      # noqa: F401,E402 - fixture
 def test_januarys_14750_holds_one_minute_into_the_year_with_decembers_entry_beside_it(jan, setting):      # noqa: F811
     from whatifs import allin as AI, costguard as CG, governor as G
     jan[0] = dt.datetime(2027, 1, 1, 0, 1, tzinfo=dt.timezone.utc); setting("MONTH_CAP_OVERRIDES", "2026-12=15203,2027-01=14750"); setting("REPO_VISIBILITY", "public")      # an unread visibility counts as private: GitHub's share would come out of it
-    assert G.cap_inr() == 14750 == CG.month_top(jan[0]) == G.production_room_inr() == G.month_room_inr()
+    assert G.cap_inr() == 14750 == CG.month_top(jan[0]) and G.production_room_inr() == 14750 - G.MAINT_FLOOR_INR == G.month_room_inr()      # K38d: the maintenance pocket keeps its floor inside the cap
     assert {p["id"]: p["most"] for p in AI.month_parts(jan[0])["parts"]}["ai"] == 14750 and AI.follow(jan[0]) == () and G.cap_inr() == 14750
     assert AI._overrides_after(core.S("MONTH_CAP_OVERRIDES")) == "2026-12=15203,2027-01=14750"
 

@@ -380,7 +380,7 @@ def code_faults(path, rec):
         for t, what, mend in found: add(t, what, mend)
     else:
         fr = frames(path)
-        if painted: fr = dict(fr, runs=[r for r in unheld(fr["runs"], clock) if r[1] > 1e-6])      # JOB K17 C: a held breath is no frozen picture, as in a film of the stage
+        if painted: fr = dict(fr, runs=[r if r[1] > FROZEN_S else u for r, u in zip(fr["runs"], unheld(fr["runs"], clock)) if r[1] > FROZEN_S or u[1] > 1e-6])      # JOB K17 C: a held breath is no frozen picture; K46b: none lasts over FROZEN_S
         for t, what in picture_faults(fr, sec): add(t, what, mend_of_row(rows, _row_at(rows, clock, t)))
     out += lack_faults(rec)
     lines = clock.get("lines") or []; ws = clock.get("words") or []
@@ -453,11 +453,12 @@ STILLS_Q = ("These are 24 numbered stills of ONE drawn comic film, in its order.
 WATCH_Q = ("This is ONE drawn comic film with its sound, from its first second to its last. Say ONLY what is broken in it, and at which second: a drawing that breaks, a word on the picture that cannot be read, "
            "a voice or a sound that breaks off or jumps. Name nothing else. Beside that, in a second list \"misfit\", name at most five moments where a face, a gesture, a movement, the light or a sound contradicts what is said or done at that moment: a sound of the wrong kind, a sound too early or too late; say what it should be in a few words. "
            "Answer ONLY with this JSON: {\"broken\": [{\"second\": <the second>, \"what\": \"<a few words>\"}], \"misfit\": [{\"second\": <the second>, \"is\": \"<what contradicts>\", \"should\": \"<what it should be>\"}]}; empty lists when none.")
-PICTURE_WRONG = ("slides like a cutout", "hangs in the air", "still picture", "looks cheap", "wrong face or gesture", "cannot tell what happens", "looks made for children")
+GRAVE_WRONG = ("extra head or arm", "wrong person", "adult as child", "suddenly bare", "torn face", "wrong letters", "deed not as told")      # orders 766 and 768: one laughs at it, is disgusted or does not know who is who; never posted
+PICTURE_WRONG = GRAVE_WRONG + ("slides like a cutout", "hangs in the air", "still picture", "looks cheap", "wrong face or gesture", "cannot tell what happens", "looks made for children")
 SOUND_WRONG = ("silent blow", "too quiet", "too loud", "wrong mood", "words not understood", "sound at the wrong moment", "sounds made for children")
 MOMENTS_MOST = 4
 STRANGER_Q = ("You are a stranger who found this video by chance; you watch it once, with its sound. Retell its story in one plain sentence. Then name at most four moments that would make you leave: "
-              "the second, what looks or sounds wrong, and what you should see or hear instead in a few words. For the picture say one of: " + ", ".join(PICTURE_WRONG) + ". For the sound say one of: "
+              "the second, what looks or sounds wrong, and what you should see or hear instead in a few words. For the picture say one of (the first seven before all others): " + ", ".join(PICTURE_WRONG) + ". For the sound say one of: "
               + ", ".join(SOUND_WRONG) + ". Then the second at which you would leave for good, null when you would watch to the end. Do not praise and do not rate it. Answer ONLY with this JSON: "
               "{\"about\": \"<one sentence>\", \"moments\": [{\"second\": <the second>, \"wrong\": \"<one of the words>\", \"instead\": \"<a few words>\"}], \"gone\": <the second or null>}")
 WATCH_ROLE, WATCH_TOK = "gem_pro", 2000      # the whole film is watched by the strongest model that takes a film with its sound (models.ask_video), its answer room
@@ -686,7 +687,7 @@ def read_moments(rows, seconds):
         except (TypeError, KeyError, ValueError, AttributeError): continue
         kind = "picture" if wrong in PICTURE_WRONG else "sound" if wrong in SOUND_WRONG else ""
         if kind and 0 <= t <= seconds: out.append({"second": t, "kind": kind, "wrong": wrong, "instead": scrub(str(x.get("instead") or "")).strip()[:80]})
-    return out[:MOMENTS_MOST]
+    return sorted(out, key=lambda m: m["wrong"] not in GRAVE_WRONG)[:MOMENTS_MOST]      # a grave fault is never the one that falls off the end
 
 
 def viewer_question(hit="", who=""):
@@ -895,6 +896,8 @@ def verdict(row, path=None, see=None, watch=None, again=None):
         log(f"comic check: {fid} advice: {'; '.join(ev['faults'])[:300]}", "INFO", fid, public=f"comic check: {fid}: {len(ev['faults'])} note(s) on its counts (named in the run log)")
         ev.update(advice=ev["faults"], faults=[], mend=[]); found = []
     def say(status, what):
+        seen = ((ev.get("stranger") or {}).get("moments") or []) if status == "pass" and not given(row) else []      # K46: at the door what its stranger saw counts too, not the judge alone
+        if bad := next((m for m in seen if m.get("wrong") in GRAVE_WRONG), None): status, what = "fail", f"a stranger saw a grave fault at {float(bad.get('second') or 0):g} s: {bad['wrong']} ({SAYS})"
         try: return _ruled(fid, row, status, dict(ev, why=what), found, nc)
         except Exception as e: return void(f"its row could not be written: {type(e).__name__}: {e}", digest=digest, measures=m)      # a round that is not on record would be asked again and again
     if found: log(f"comic check: {fid} fails: {'; '.join(ev['faults'])[:300]}", "WARN", fid, public=f"comic check: {fid} fails: {len(ev['faults'])} fault(s) (named in the run log)"); return say("fail", ("; ".join(ev["faults"]))[:300] + f" ({SAYS})")
