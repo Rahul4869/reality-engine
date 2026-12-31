@@ -189,7 +189,7 @@ def painted():
         from whatifs import paintalive as PA
         kind = int(hashlib.sha256(str(p["id"]).encode()).hexdigest(), 16) % 3
         PA.share = lambda plans, known: known["share"]
-        PA._enough(p, painted, {"share": 1.0 if kind == 0 or (kind == 1 and p.get("alive_days")) else 0.4, "why": "practice: the machine was silent"}); painted["alive"] = {"said": 1}
+        PA._enough(p, painted, {"share": 1.0 if kind == 0 or (kind == 1 and p.get("alive_days")) else 0.4, "judged": 1, "why": "practice: its clips were refused"}); painted["alive"] = {"said": 1}
     def scenes(p, script, v, wd):
         if isinstance(script.get("painted"), dict) and "alive" not in script["painted"]: clips(p, script["painted"])
         out = os.path.join(wd, "silent.mp4"); shutil.copyfile(standing(v["seconds"]), out); return out

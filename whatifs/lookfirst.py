@@ -212,10 +212,10 @@ def look(p, rows, people, wd, fits, ask=None, how="", up=False):
     return out
 
 
-def judged(p, rows, seen):
-    """{key: why} of the paintings that are not their scene's, each said once. Too many at once = the look is not believed."""
-    bad = {r["key"]: w for r in rows if r["key"] in seen and (w := wrong(seen[r["key"]], r["shot"]))}
-    if len(seen) >= DOUBT_LEAST and len(bad) > DOUBT * len(seen):
+def judged(p, rows, seen, old=()):
+    """{key: why} of the paintings that are not their scene's, each said once. Too many at once = the look is not believed. old = those called wrong at an earlier visit: what stands then is mostly they, and proves nothing against the look."""
+    bad = {r["key"]: w for r in rows if r["key"] in seen and (w := wrong(seen[r["key"]], r["shot"]))}; new = set(seen) - set(old)
+    if len(new) >= DOUBT_LEAST and len(new & set(bad)) > DOUBT * len(new):
         log(f"{len(bad)} of {len(seen)} paintings of {p['id']} were called wrong: so many are not believed, each is moved by what is seen in it", "WARN", p["id"]); return {}
     for r in rows:
         if r["key"] in bad: log(f"the painting of scene {r['shot'].get('n')} of {p['id']} is wrong and is not moved: {scrub(bad[r['key']])[:140]}", "WARN", p["id"])
@@ -226,9 +226,9 @@ def told_wrong(bad):
     n = len(bad); return f"{n} painting{'s show' if n > 1 else ' shows'} other people than {'their scenes' if n > 1 else 'its scene'}"
 
 
-def first(p, jobs, keep, own, painted, wd, fits, owed, ask, kind, up=False, instead=False):
+def first(p, jobs, keep, own, painted, wd, fits, owed, ask, kind, up=False, instead=False, was=()):
     """Before anything of an order is bought or moved (paintalive.order): (the jobs that go on, {a view's name: why its painting is not its scene's}). A job whose painting was read has what was seen under
-    "seen" and its order written from that; every other one keeps its own. instead = nearer pictures of standing views: they are cut from the painting, so nobody is missed in them."""
+    "seen" and its order written from that; every other one keeps its own. instead = nearer pictures of standing views: they are cut from the painting, so nobody is missed in them. was = the names of the views called wrong at an earlier visit."""
     from whatifs import comicfilm as CF, packaging as PKG, paintalive as PA, tellkind as TK
     rows = [{"key": j["key"], "pic": j["first"], "shot": painted["shots"][i], "skip": float((x.get("trim") or {}).get("skip") or 0), "secs": float(x.get("secs") or 0)}
             for j in jobs if j.get("flow") and j["key"] not in own for i, _j, x in [keep[j["key"]][3]]]
@@ -237,7 +237,7 @@ def first(p, jobs, keep, own, painted, wd, fits, owed, ask, kind, up=False, inst
     folk = (painted.get("flow") or {}).get("people") if isinstance(painted.get("flow"), dict) else None
     people = list({x["name"]: x for x in [*(folk or []), *(x for r in rows for x in r["shot"]["flow"].get("who") or [])]}.values())
     seen = look(p, rows, people, wd, lambda inr: stop(owed + inr), ask, TK.MOVES[kind][1] if kind in TK.MOVES else "with full weight", up)
-    bad = {} if instead else judged(p, rows, seen); by = {r["key"]: r["shot"] for r in rows}
+    bad = {} if instead else judged(p, rows, seen, {k for k in seen if keep[k][1] in was}); by = {r["key"]: r["shot"] for r in rows}
     for j in jobs:
         if j["key"] in seen and not PKG.ad_risk(t := words(seen[j["key"]], by[j["key"]])): j["seen"], j["words"] = seen[j["key"]], t
     if seen: log(f"{len(seen)} of {len(rows)} paintings of {p['id']} were looked at before they move: {len(bad)} are not their scene's", "INFO", p["id"])

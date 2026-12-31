@@ -103,6 +103,10 @@ def test_who_comes_later_is_not_missed_and_a_borrowed_painting_is_never_wrong():
 def test_so_many_wrong_paintings_are_not_believed(flowing, capsys):
     p, script, wd = flowing(); desk = Desk(wd, lambda rows: [row(r["n"], (NORA,), missing=["Tim"]) for r in rows]); known = PA.order(p, script, wd, desk.take, desk.ask, room=9.0)
     assert len(desk.jobs) == 8 and "wrong" not in known and "8 of 8 paintings of LOOKT were called wrong" in capsys.readouterr().out and all("small boy" not in j["words"] for j in desk.jobs)
+    # at a later visit little stands but what was called wrong before: that is no proof against the look
+    from whatifs import lookfirst as LF
+    seen = LF.parse({"rows": [row(n, (NORA,), missing=["Tim"]) for n in range(1, 7)]}, [{"key": n} for n in range(1, 7)], PEOPLE); rows = [{"key": n, "shot": shot(n)} for n in range(1, 7)]
+    assert LF.judged(p, rows, seen) == {} and len(LF.judged(p, rows, seen, (1, 2, 3))) == 6
 
 
 # ------------------------------------------------------------------ a look that fails stops nothing

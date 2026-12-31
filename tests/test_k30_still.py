@@ -44,7 +44,7 @@ def test_nothing_may_stand_neither_a_peak_nor_a_short_late_shot(tmp_path, quiet)
 
 
 def test_after_the_last_day_a_shot_without_its_clip_is_told_by_its_neighbours(tmp_path, quiet):
-    s, p = _ten(tmp_path, {2: 2.5}), {"id": "F", "alive_days": PA.DAYS_MOST, "other_asked": True}      # K46: the one more ask was made and brought nothing; these clips of 2 s carry 1.4 s more each
+    s, p = _ten(tmp_path, {2: 2.5}), {"id": "F", "alive_days": PA.DAYS_MOST, "alive_asks": PA.DAYS_MOST, "other_asked": True}      # K46: the one more ask was made and brought nothing; these clips of 2 s carry 1.4 s more each
     assert PA.step(p, s, {}, str(tmp_path), take=_without(tmp_path, "q2"), ask=_eye()) is True and not p.get("still")
     segs = PF.segments(s); fps = segs[0]["fps"]; third = [g for g in segs if g["shot"] == 2]; moving = lambda g: "film" in g["plan"]["layers"][0]
     assert abs(sum(g["frames"] for g in third) - 2.5 * fps) <= 1 and all(moving(g) for g in segs)      # nothing stands anywhere
