@@ -9,6 +9,7 @@ LAY ON NOW, in this order (where the base is another commit, take the difference
  desk/k38c-31dec  533bde8d  K38c (base dafb1587, holds K38b): takes K38b's place.
 Hand over K39e with these by about 08:50, even with named reds.
  desk/k48-31dec  K48 (base 0d22d3e7: take its difference): sixty real pictures a second
+ desk/kmin-31dec  KMIN (base b0757259): blows stay audible under the voice
 COMING, each WHOLE and on the newest join, each replaces its first form: K40b 08:25, K41b 08:20, K42b 08:20, K43b 08:20, K44b 08:20, K45b 08:30, K47 08:25, K46b 08:50, K38d 08:55, K42c 09:00 (the director's order by one hand: its orders win over every other part's).
 LATE SEAT 09:45: K34c (the six weak kinds, colours of each kind).
 LAST CALL 09:20: what is on a branch then is in the final join. FINAL JOIN K39f by 10:00 UTC with the walk of the first film's road (tests/test_whole_road_31dec.py), the rehearsal and the five walks green.
