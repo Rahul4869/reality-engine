@@ -230,12 +230,6 @@ def _door(nums, med_imp, med_ctr):
     return "ok"
 
 
-def _last_day(r):
-    """The views of the last day tab Lifetime counted of a film; None = it holds none."""
-    try: return max((int(_n(d[0])), _n(d[1])) for d in json.loads(r.get("days") or "[]") if isinstance(d, list) and len(d) > 1 and _n(d[0]) is not None and _n(d[1]) is not None)[1]
-    except (TypeError, ValueError): return None
-
-
 def _climbing(life):
     try:
         days = json.loads(life.get("days") or "[]") if life else []
@@ -262,6 +256,12 @@ def _climbing(life):
         if v1 and v1 > 0 and v2 is not None and (v2 - v1) >= 2.0 * v1:
             return True
     return False
+
+
+def _last_day(r):
+    """The views of the last day tab Lifetime counted of a film; None = it holds none."""
+    try: return max((int(_n(d[0])), _n(d[1])) for d in json.loads(r.get("days") or "[]") if isinstance(d, list) and len(d) > 1 and _n(d[0]) is not None and _n(d[1]) is not None)[1]
+    except (TypeError, ValueError): return None
 
 
 def _recent(ts_val, now):
