@@ -32,3 +32,23 @@ def test_a_stopped_pipeline_rings_its_own_issue_and_no_second_for_the_same_fault
 def test_an_ordinary_card_rings_nothing(roads):
     with _at(T0): NT.send("title_pick", "Pick a title", tier="now", dedupe_key="t|1"); NT.third_road()
     assert roads.hub.issues == []
+
+
+# ------------------------------------------------------------------ 2. the Meta key without an end date
+def test_the_page_key_card_teaches_the_way_that_lasts():
+    from whatifs import meta_keys as MK
+    t = MK.instructions(MK.PAGE)
+    for words in ("Business Settings", "System users", "Assign assets", "its Instagram account", "Generate token", "Never", "/me/accounts",
+                  "pages_show_list", "pages_read_engagement", "pages_manage_posts", "instagram_basic", "instagram_content_publish", "instagram_manage_insights"):
+        assert words in t, words
+    assert "Extend Access Token" not in t                                                     # the 60-day road is not taught any more
+
+
+def test_a_key_without_an_end_is_written_on_its_row_and_no_renewal_card_goes(monkeypatch, setting):
+    from tests.test_metakeys_27dec import NOW as KNOW, _probe, _setup
+    from whatifs import caretaker as CT, meta_keys as MK
+    setting("DRIFT_ON", "TRUE"); _setup(monkeypatch); _probe(MK.PAGE, until=0)
+    row = MK.row_for(MK.PAGE)
+    assert "noend" in MK.tags(row) and str(row["renew"]).startswith("no end date") and not row.get("expires")
+    assert MK.remind(MK.PAGE, row, KNOW) == [] and CT.expiry_check() is not False
+    assert [r for r in core.store().rows("Owner_Actions") if r.get("kind") in ("meta_key_renewal", "expiry") and "Facebook" in str(r.get("text"))] == []

@@ -217,7 +217,7 @@ def begin(now, private=False):
     writes it on at the full price); else the oldest waiting idea is taken: its paper is written first, then the idea says "taken". None = neither waits.
     private = a job that may send nothing public begins it: the paper says so from its first write (JOB K30 D: a job killed here leaves no film a later one would send public)."""
     from whatifs import governor as G
-    mark = {**({"private": True} if private else {}), **({"above": True} if begun(now) >= G.comic_month() > 0 else {})}      # above the month's number (room): written with the first line of its paper
+    mark = {**({"private": True} if private else {}), **({"above": True} if begun(now) >= G.comic_month(now) > 0 else {})}      # above the month's number (room): written with the first line of its paper
     if w := _owed() or _again_due(now):      # K53: a film laid aside, its turn come again: taken before anything new is bought
         p = _revive(w, now)
         if not _first(p, now): return None
