@@ -1468,13 +1468,14 @@ def _room():
 
 STOCK_LEAST = 3                 # so many ready stories always wait (24 Dec 2026): what is filmed on a day the writer does not answer
 def ready_n(now=None):
-    """How many stories lie ready and are not told yet: the first list's and the shelf's."""
+    """How many stories lie ready, are not told yet and can still be told: the first list's and the shelf's. All of them are 3D stories: while none is made (cell STORY_3D_ON) none counts."""
+    if not S("STORY_3D_ON", bool): return 0      # 31 Dec 2026 (F2): counted as ready, they kept the stand-in writer away for ever and no new long film came
     told = _told_ids(); return sum(st["id"] not in told and not st.get("whole") for st in first_list() + shelf(now))
 
 def _stock_due(now=None):
     """Fewer than STOCK_LEAST stories lie ready and no credit writes one: the month's money may, one TRY a day whatever becomes of it (write_ahead notes it before it pays), never while paused. What is written now is not paid on the day it is filmed."""
     from whatifs import manage as MG, storyrun as STR
-    t = now or now_utc(); return on() and _room() > 0 and not MG.paused() and ready_n(t) < STOCK_LEAST and not any(str(r.get("ts"))[:10] == iso(t)[:10] for r in rows("ahead") + rows("tried")) and bool(STR._pays(f"SHA{t:%Y%m%d}", S("STORY_AHEAD_EST_INR", float), t)[0])
+    t = now or now_utc(); return on() and S("STORY_3D_ON", bool) and _room() > 0 and not MG.paused() and ready_n(t) < STOCK_LEAST and not any(str(r.get("ts"))[:10] == iso(t)[:10] for r in rows("ahead") + rows("tried")) and bool(STR._pays(f"SHA{t:%Y%m%d}", S("STORY_AHEAD_EST_INR", float), t)[0])
 
 def ahead_due(now=None):
     """Is there a story to write ahead: the shelf has room and the credit that would lapse has some today (finance.wide_run's own doors), or fewer than STOCK_LEAST wait? Or is a round of the shelf due (rejudge_due) and the credit has room? Asks nobody, pays nothing."""

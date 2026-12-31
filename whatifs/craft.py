@@ -176,6 +176,36 @@ def file_demand(vids):
     if rows: safe_append("Demand_Signals", rows)
     return len(rows)
 
+CARDS_ONCE_IN = 8      # a card is offered to one film and then rests for so many films
+_QUOTED = re.compile(r"[\"\u201c][^\"\u201d]*[\"\u201d]|(?<!\w)'[^']*'(?!\w)")      # nobody's words are handed on
+
+def hints(most=3):
+    """31 Dec 2026 (C1-4): the newest useful technique cards of the weekly look at others' hits, one short line each, for the story's writer and the Short's hook: hints, never rules. One film reads the same
+    cards at every step (the film's number = films recorded); then they rest for CARDS_ONCE_IN films. Only what a device does: nothing quoted, no title, channel, footage or music. [] = none, or the cell is off."""
+    if not S("CARDS_TO_WRITER_ON", bool): return []
+    try:
+        from whatifs import comicidea as CI
+        from whatifs.core import set_setting
+        def line(r):
+            got = []
+            for label, key in (("opening", "hook_device"), ("first seconds", "first_3s_visual"), ("pay-off", "payoff_structure")):
+                v = " ".join(_QUOTED.sub("", str(r.get(key) or "")).split()).strip(" ;,.")[:90]
+                if v and v.lower() != "unknown" and not CI.unsafe(line=v): got.append(f"{label}: {v}")
+            return "; ".join(got) if got and got[0].startswith("opening") else ""
+        rows = [r for r in safe_rows("Technique_Library") if str(r.get("status") or "library").lower() not in ("rejected", "parked")]
+        cards = {str(r.get("video_id") or r.get("ts")): line(r) for r in sorted(rows, key=lambda r: str(r.get("ts") or ""))}
+        cards = [(k, v) for k, v in reversed(list(cards.items())) if v]
+        n = len(CI.newest(CI.REC))
+        try: used = {k: int(v) for k, v in json.loads(S("CARDS_SHOWN") or "{}").items()}
+        except (ValueError, TypeError, AttributeError): used = {}
+        got = [(k, v) for k, v in cards if used.get(k) == n][:most]
+        if not got:
+            got = [(k, v) for k, v in cards if n - used.get(k, -CARDS_ONCE_IN) >= CARDS_ONCE_IN][:most]
+            if got: set_setting("CARDS_SHOWN", json.dumps({k: v for k, v in {**used, **{k: n for k, _v in got}}.items() if n - v < CARDS_ONCE_IN}))
+        return [v for _k, v in got]
+    except Exception as e:
+        log(f"craft: the technique cards could not be read ({scrub(e)[:100]})", "WARN"); return []
+
 def research_techniques():
     """Weekly: fetch, extract technique observations (one cheap Gemini call), file them in Technique_Library. Never raises."""
     if not S("TECHNIQUE_RESEARCH_ON", bool): return 0
@@ -187,8 +217,8 @@ def research_techniques():
             vids = sorted(vids, key=lambda v: -float(v.get("views") or 0))
             try: log(f"demand signals: {file_demand(vids)} new film(s) of {DEMAND_VIEWS:,} views or more filed")
             except Exception as e: log(f"demand signals not filed: {scrub(e)[:120]}", "WARN")
-        from whatifs import storyshort as STY      # the hits filed above are the long films' writer's too (longlearn._outside); the cards below are read by the old writers alone
-        if STY.on(): return 0
+        from whatifs import storyshort as STY      # the hits filed above are the long films' writer's too (longlearn._outside); the cards below are read by the old writers and, as hints, by the films' writer (hints)
+        if STY.on() and not S("CARDS_TO_WRITER_ON", bool): return 0
         vids = [x for pair in zip(vids, shorts) for x in pair] + vids[len(shorts):] + shorts[len(vids):]      # long and short side by side: the cap never drops one kind
         from whatifs.models import ask
         rep = ask("flash", P.fill(P.TECHNIQUES, videos=json.dumps(vids, ensure_ascii=False)[:EXTRACT_CHARS]), "Extract now.", fake_key="techniques", temperature=0.2, max_tokens=4000)

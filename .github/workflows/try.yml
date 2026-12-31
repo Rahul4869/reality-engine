@@ -1,0 +1,44 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        cmd:
+          - "python tools/plan_guard.py > out/guard.log 2>&1; echo guard $?; python tools/gen_docs.py > /dev/null 2>&1; git status --short -- docs; git diff -- docs > out/docs.diff; WI_FAKE=1 WI_SMALL=1 WI_WORK=rh python -m whatifs.cli rehearsal > out/rehearsal.log 2>&1; echo rehearsal $?; pip install -q pytest-xdist; python -m pytest tests/test_cards_to_writer_31dec.py tests/test_claude_end_24dec.py tests/test_comicfilm.py tests/test_comicidea.py tests/test_comicwrite.py tests/test_comment_turns_31dec.py tests/test_company_short.py tests/test_dare_28dec.py tests/test_docs_current.py tests/test_hour_clean_31dec.py tests/test_hourfilm.py tests/test_job63_repairs.py tests/test_k24_switchon_30dec.py tests/test_k24b_second_30dec.py tests/test_l75_three_jobs.py tests/test_longposted_26dec.py tests/test_names_29dec.py tests/test_paintfilm_28dec.py tests/test_q1_29dec.py tests/test_rule40_29dec.py tests/test_scenecut_26dec.py tests/test_scenelearn_27dec.py tests/test_sceneshort_27dec.py tests/test_sham_29dec.py tests/test_small_writing_31dec.py tests/test_standards_29dec.py tests/test_standin_long_31dec.py tests/test_standin_writer_25dec.py tests/test_update_comment.py tests/test_update_notdone.py -q -n $(nproc) --dist loadfile -p no:cacheprovider > out/tests.log 2>&1; a=$?; tail -40 out/tests.log; exit $a"
+          - "pip install -q pytest-xdist; python -m pytest tests/test_af_L4.py tests/test_alone_25dec.py tests/test_alonelong_25dec.py tests/test_asks_22dec.py tests/test_audit2_72.py tests/test_b_years2_24dec.py tests/test_b_years_24dec.py tests/test_batch2_join_22dec.py tests/test_besidehit_28dec.py tests/test_blows_27dec.py tests/test_checker4_29dec.py tests/test_checker7b_30dec.py tests/test_click_k21.py tests/test_click_k21_second.py tests/test_codex1_24dec.py tests/test_comicshots.py tests/test_cover_middle_27dec.py tests/test_day_25dec.py tests/test_duet_outage_fal.py tests/test_duet_resil_account.py tests/test_duet_resil_slot.py tests/test_facts.py tests/test_first14_30dec.py tests/test_first_ten_days_27dec.py tests/test_first_year_27dec.py tests/test_firstviewers_29dec.py tests/test_flowplan_30dec.py tests/test_follow1_answers.py tests/test_follow1_question.py tests/test_follow7_29dec.py tests/test_gapmends_27dec.py tests/test_google_balance_22dec.py tests/test_hookwords_27dec.py tests/test_hunt_money_24dec.py tests/test_hunt_watch_25dec.py tests/test_igsearch_28dec.py tests/test_job4_face.py tests/test_job62_badrule.py tests/test_job64_ready.py tests/test_job65_answers.py tests/test_job65_hitstudio.py tests/test_job67_dollars.py tests/test_job67_handback.py tests/test_job67_nobody.py tests/test_job67_sunday.py tests/test_job90.py tests/test_joined_24dec.py tests/test_k18_second.py tests/test_k18_story.py tests/test_k23_second_pass.py tests/test_k26_named_30dec.py tests/test_k26_titles.py tests/test_k26_words.py tests/test_k26_years.py tests/test_k2_reading.py tests/test_k30_machine.py tests/test_k30_still.py tests/test_k32_nothing_stale.py tests/test_k32_retired_week.py tests/test_k32_titles.py tests/test_last86_29dec.py tests/test_last_dot_29dec.py tests/test_lastday_27dec.py tests/test_lessons_27dec.py tests/test_life6_28dec.py tests/test_long_road.py tests/test_longbyhand.py tests/test_longcold.py tests/test_longfirst_25dec.py tests/test_longlife_26dec.py tests/test_longmoney_26dec.py tests/test_lures2_29dec.py tests/test_m0_kinds.py tests/test_m14_stranger_mends.py tests/test_m6_people_29dec.py tests/test_marketeye_27dec.py tests/test_masters_28dec.py tests/test_moments_29dec.py tests/test_monthmoney_27dec.py tests/test_movelaw_27dec.py tests/test_newworld_26dec.py tests/test_nextfilm_27dec.py tests/test_nowait_29dec.py tests/test_onecount_29dec.py tests/test_onedirection_29dec.py tests/test_onepr_g.py tests/test_onevisit_28dec.py tests/test_outside_27dec.py tests/test_ownhand_24dec.py tests/test_ownplug_27dec.py tests/test_p1_credit.py tests/test_paidtwice_29dec.py tests/test_paintact_28dec.py tests/test_paintalive_30dec.py tests/test_paintbuy2_28dec.py tests/test_paintbuy_27dec.py tests/test_paintcam_28dec.py tests/test_paintcut_28dec.py tests/test_paintdeeds_28dec.py tests/test_painted85_28dec.py tests/test_painted_27dec.py tests/test_painted_add_28dec.py tests/test_painted_attack_28dec.py tests/test_painted_audit_3.py tests/test_paintedcover_27dec.py tests/test_paintfast_28dec.py tests/test_paintmend_28dec.py tests/test_paintmove_27dec.py tests/test_paintonly_28dec.py tests/test_paintpair_28dec.py tests/test_paintplan2_28dec.py tests/test_paintplan_27dec.py tests/test_paintrim_30dec.py tests/test_paintseat_29dec.py tests/test_paintstride_28dec.py tests/test_patch1_selfgrow.py tests/test_patch2_publish.py tests/test_patch2_selfgrow.py tests/test_pr11_growth.py tests/test_private_minutes_29dec.py tests/test_rate_27dec.py tests/test_refused_24dec.py tests/test_retell_29dec.py tests/test_rupee_rate_27dec.py tests/test_s1d_joins.py tests/test_s1f_google_credit.py tests/test_setjoin_25dec.py tests/test_sevenopen_27dec.py tests/test_sheet_spoiled_26dec.py tests/test_silentmonth_27dec.py tests/test_smooth_27dec.py tests/test_stage1_outages.py tests/test_steady_24dec.py tests/test_storygate_30dec.py tests/test_studioids_27dec.py tests/test_switch_on_audit.py tests/test_taken_away_long_26dec.py tests/test_tells_27dec.py tests/test_tendays_28dec.py tests/test_the_end_27dec.py tests/test_thin_25dec.py tests/test_threefinds_27dec.py tests/test_tj_r_leaves.py tests/test_unread_cost_26dec.py tests/test_update_scout.py tests/test_upright_27dec.py tests/test_v101_steward.py tests/test_v11_stage_e.py tests/test_v12_afb_bowner.py tests/test_v12_cutdowns.py tests/test_v12_drift.py tests/test_v12_fx_e.py tests/test_v12_hdgate.py tests/test_v12_learn_10.py tests/test_v12_learn_11.py tests/test_v12_learn_14.py tests/test_v12_learn_6.py tests/test_v12_learn_b8b_notes.py tests/test_v12_money.py tests/test_v12_motion.py tests/test_v12_ms1.py tests/test_v12_owner.py tests/test_v12_pk.py tests/test_v12_v4c_2.py tests/test_v12_v5_6.py tests/test_v810.py tests/test_v89.py tests/test_viewerstep_27dec.py tests/test_walk_30dec.py tests/test_watch_25dec.py tests/test_weekbuttons_27dec.py tests/test_wordlevel_29dec.py tests/test_yardstick_28dec.py tests/test_years_24dec.py -q -n $(nproc) --dist loadfile -p no:cacheprovider > out/tests.log 2>&1; a=$?; tail -40 out/tests.log; exit $a"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/ffmpeg
+        with:
+          extra: mesa-vulkan-drivers
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"
+      - run: |
+          mkdir -p fonts; get() { curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o "$1" "https://github.com/google/fonts/raw/main/ofl/$2" || curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o "$1" "https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/$2"; }
+          get fonts/Anton-Regular.ttf anton/Anton-Regular.ttf; get fonts/Inter-Bold.ttf inter/Inter%5Bopsz,wght%5D.ttf
+          cd whatifs/stage && npm ci --ignore-scripts --no-audit --no-fund
+      - env:
+          CMD: ${{ matrix.cmd }}
+          LIVESIM_SHORT: "1"
+          FILMSIZE: "1"
+        run: |
+          rm .github/workflows/try.yml; mkdir -p out
+          bash -c "$CMD" 2>&1 | tee out/log.txt; exit ${PIPESTATUS[0]}
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: part-${{ strategy.job-index }}
+          path: out
+          retention-days: 2

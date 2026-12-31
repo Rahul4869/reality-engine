@@ -513,6 +513,21 @@ def _premise_hook(script, lines, i, j, w_idx):
     """The provisional hook of a candidate: the film's wish shortened by code (hook_words writes the standing one per Short)."""
     return wish_hook(script, lines, i, j, w_idx)
 
+SONG_BY_FACE = {"angry": "intense action drums", "scared": "suspense tension", "sad": "sad piano", "surprised": "mystery reveal", "laugh": "funny comedy", "sly": "sneaky funny", "happy": "upbeat happy"}      # in this order where two faces stand alike often
+
+def song_words(lines, i, j):
+    """31 Dec 2026 (C1-3): two or three words that find a song of the scene's own mood (the face its lines i..j wear most), for the hand card."""
+    faces = [str(l.get("face") or "").strip().lower() for l in lines[i:j + 1]]
+    best = max(SONG_BY_FACE, key=faces.count)
+    return SONG_BY_FACE[best] if best in faces else "cinematic tension"
+
+
+def loops_into(lines, i, j):
+    """31 Dec 2026 (C1-2): how the last words of the run lines[i..j] lead into its first ones, so that a viewer who sees it come round again hears the start answer or double the end: the words both hold, and an open close. 0 = they do not."""
+    end = _said(lines[j])
+    return len(_content_stems(_said(lines[i])) & _content_stems(end)) + bool(re.search(r"(\?|\.\.\.|\b(and|but|so|because|until|then)\W*)$", str(lines[j].get("say") or "").strip(), re.I))
+
+
 def _turn_end(lines, i, j, big):
     """True when line j ends on a genuine turn, payoff, climax, or laugh (stronger than a mid-scene strike)."""
     l = lines[j]; face = str(l.get("face") or "").strip().lower()
@@ -625,6 +640,8 @@ def hook_words(script, voice, c, lid, long_title="", ask=None, recent=None):
               + "\nHooks already used by our last ten Shorts (do not repeat): " + "; ".join(rec))
     from whatifs import firsttry as FT
     if said := FT.taught("hook"): prompt = f"{prompt}\n{said}"
+    from whatifs import craft as CR
+    if seen_there := CR.hints(1): prompt = f"{prompt}\nAn opening device from others' hits (a hint, never their words): " + seen_there[0].split("; ")[0].split(": ", 1)[1]
     from whatifs import comicwrite as CW, governor as G
     from whatifs import tellkind as TK
     words_sys = TK.at_head(HOOKWORDS_SYS, script.get("paper"), craft="title")
@@ -881,12 +898,12 @@ def pick_scenes(script, voice, taken=(), n=3, learned=None, now=None):
                 "i": i, "j": j, "scene": scene[i], "scenes": sc_set, "places": list(dict.fromkeys(pl)),
                 "t0": round(t0, 3), "t1": round(t1, 3), "pre": pre, "flash": False, "w": w_idx if pre else 0, "s": s,
                 "seconds": round(total, 2), "question": _answer(lines, i, j), "hook": hook, "title": title, "score": score,
-                "price_early": early_price, "send": any(lines[k].get("send") for k in range(i, j + 1)),
+                "price_early": early_price, "send": any(lines[k].get("send") for k in range(i, j + 1)), "loops": loops_into(lines, w_idx if pre else i, j),
             }
             cand["about"] = scene_about(script, voice, cand); cands.append(cand)
     weights, free, turn = _learn_plan(_history(learned, now), _made_count() if learned is None else len(_history(learned, now)))
     cands = _apply_learn(cands, weights, free, turn, now)
-    cands.sort(key=lambda c: (c["send"], c["score"][:3], c["lean_bonus"], c["score"][3:], -c["i"], -c["j"]), reverse=True)      # V1: a scene that holds the send-on moment comes first
+    cands.sort(key=lambda c: (c["send"], c["score"][:3], c["lean_bonus"], c["loops"] > 0, c["score"][3:], -c["i"], -c["j"]), reverse=True)      # V1: a scene that holds the send-on moment comes first
     out = []
     for c in cands:
         if any(not (c["j"] < x["i"] or c["i"] > x["j"]) for x in out): continue
@@ -999,7 +1016,7 @@ def candidates(script, voice, taken=()):
             if (len(set().union(*[_people(r) for r in early])) < 2 and not script.get("rows_by_code")) or rows[s].get("kind") != "scene": continue
             big_one = any(i <= k <= j for k in big)
             cand = {"i": i, "j": j, "scene": scene[i], "t0": round(t0, 3), "t1": round(t1, 3), "pre": pre, "w": w, "s": s, "seconds": round(total, 2), "question": ask,
-                    "places": [lines[i].get("place")], "hook": "", "price_early": price_early(lines, at, i),
+                    "places": [lines[i].get("place")], "hook": "", "price_early": price_early(lines, at, i), "loops": loops_into(lines, w if pre else i, j),
                     "score": (big_one, deeds([rows[k] for k in ks]), price_early(lines, at, i), -abs(total - 35.0))}
             cand["about"] = scene_about(script, voice, cand); out.append(cand)
     return out
@@ -1011,7 +1028,7 @@ def choose(script, voice, taken=(), learned=None, now=None):
     hist = _history(learned, now)
     weights, free, turn = _learn_plan(hist, _made_count() if learned is None else len(hist))
     got = _apply_learn(got, weights, free, turn, now)
-    best = max(got, key=lambda c: (c["score"][:1], c["lean_bonus"], c["score"][1:], -c["i"], -c["j"]))
+    best = max(got, key=lambda c: (c["score"][:1], c["lean_bonus"], c["loops"] > 0, c["score"][1:], -c["i"], -c["j"]))
     best["about"]["rank"] = 0; return best
 
 
@@ -1145,7 +1162,48 @@ def cut_sound(src, parts, out, loud=False, slap=False):
     if raw != out and os.path.exists(raw): os.remove(raw)
     return out
 
-def captions(said, path):
+ASK_S, FIND_AT, FIND_S = 1.2, 3.0, 4.0      # the small ask stands on the last second; the search words from the third second on, after the hook
+FIND_TOP, FIND_SIZE, FIND_WIDE, BUSY = 264, 34, 520, 9.0      # the search words: the highest row the apps leave free, above a staged head (paintcut puts eyes at .32 of the height); a corner with more edges than BUSY may hold somebody
+
+def search_words(long_title):
+    """Two or three words of the film's own title that somebody would search for, "" = none."""
+    from whatifs import growth as GR
+    skip = STOP_WORDS | {"you", "your", "yours", "the", "and", "every", "each", "whole", "became", "becomes", "got", "get", "gets", "happens", "happen", "his", "her", "its", "their", "for", "not"}
+    got = [w for w in _norm_words(long_title) if len(w) >= 3 and w not in skip and not BAN_RX.search(w)]
+    return " / ".join(list(dict.fromkeys(got))[:3]) if len(got) >= 2 else ""
+
+def _quiet_corner(silent, a, b):
+    """(x, y, anchor) of the upper corner of the upright picture that stays quiet from second a to b, None when both are busy: nothing is ever written over a face."""
+    import io as _io
+    import numpy as np
+    from PIL import Image
+    worst = {(EDGE, FIND_TOP, 7): 0.0, (SIZE[0] - EDGE, FIND_TOP, 9): 0.0}
+    for k in range(3):
+        r = subprocess.run(["ffmpeg", "-loglevel", "error", "-ss", f"{a + (b - a) * (k + .5) / 3:.3f}", "-i", silent, "-frames:v", "1", "-vf", f"scale={SIZE[0]}:{SIZE[1]}", "-f", "image2pipe", "-c:v", "png", "-"], capture_output=True, timeout=120)
+        if not r.stdout: return None
+        g = np.asarray(Image.open(_io.BytesIO(r.stdout)).convert("L"), float)
+        for x, y, an in worst:
+            x0 = x if an == 7 else x - FIND_WIDE; box = g[y - 10:y + FIND_SIZE + 20, x0:x0 + FIND_WIDE]
+            worst[(x, y, an)] = max(worst[(x, y, an)], float(np.abs(np.diff(box, axis=0)).mean() + np.abs(np.diff(box, axis=1)).mean()))
+    best = min(worst, key=worst.get)
+    return best if worst[best] <= BUSY else None
+
+def small_writing(script, ep, long_title, silent, total):
+    """31 Dec 2026 (C1-1, C1-5): what else stands small on a Short, [(from, to, words, x, y, anchor)]: two or three search words at a quiet upper corner for a few seconds, and on the last second of at most
+    every third Short the story writer's own ask. Cell SMALL_WRITING_ON off: nothing."""
+    from whatifs import comicwrite as CW, shorts2 as SH
+    if not S("SMALL_WRITING_ON", bool): return []
+    out = []
+    try:
+        words = search_words(long_title); a, b = FIND_AT, min(FIND_AT + FIND_S, total - ASK_S)
+        at = _quiet_corner(silent, a, b) if words and b - a >= 1 else None
+        if at: out.append((a, b, words, *at))
+        ask = CW.sub_ask_of(((script or {}).get("paper") or {}).get("sub_ask"))
+        if ask and sum(1 for r in SH._rows() if str(r.get("id")) != ep and mark(r)[0] and not SH._unmade(r)) % 3 == 2: out.append((round(total - ASK_S, 3), total, ask, SIZE[0] // 2, FIND_TOP, 8))
+    except Exception as x: log(f"Short {ep}: its small writing was left out ({type(x).__name__}: {scrub(x)[:100]})", "WARN", ep)
+    return out
+
+def captions(said, path, small=()):
     """The spoken words as today's story Shorts carry them (two or three, large, the spoken one lit), between the free column and its mirror, low: just above the apps' own rows, under a face."""
     from whatifs import shortab as AB
     W, H = SIZE; m = AB.measure(H); cap = AB.sizes(H, m)["Cap"]; edge = max(3, cap // 9); room = W - 2 * EDGE; least = AB.least_size(H, m)
@@ -1153,8 +1211,10 @@ def captions(said, path):
     for a, e, words, starts in AB.caption_groups(said, 2, lambda t: AB._width(t, least, W, H, m) / room, times=True):
         s = AB._fit(words, cap, room, W, H, m)
         ev.append(f"Dialogue: 1,{AB._ts(a)},{AB._ts(e)},Cap,,0,0,0,,{AB._fs(s, cap)}{AB.lit_words(words, starts, a, e, lit) if lit else words}")
+    ev += [f"Dialogue: 0,{AB._ts(a)},{AB._ts(e)},Small,,0,0,0,,{{\\an{an}\\pos({x},{y})}}{words}" for a, e, words, x, y, an in small]
     head = (f"[Script Info]\nScriptType: v4.00+\nWrapStyle: 2\nPlayResX: {W}\nPlayResY: {H}\n\n[V4+ Styles]\n" + AB._STYLE_FMT
-            + f"Style: Cap,{AB.FONT},{cap},&H00FFFFFF,&H00FFFFFF,&H00000000,&H64000000,1,0,0,0,100,100,1,0,1,{edge},3,2,{EDGE},{EDGE},{foot},1\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n")
+            + f"Style: Cap,{AB.FONT},{cap},&H00FFFFFF,&H00FFFFFF,&H00000000,&H64000000,1,0,0,0,100,100,1,0,1,{edge},3,2,{EDGE},{EDGE},{foot},1\n"
+            + f"Style: Small,{AB.FONT},{FIND_SIZE},&H30FFFFFF,&H30FFFFFF,&H40000000,&H64000000,1,0,0,0,100,100,1,0,1,3,0,7,0,0,0,1\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n")
     with open(path, "w", encoding="utf-8", newline="\n") as f: f.write(head + "\n".join(ev) + "\n")
     return path
 
@@ -1195,23 +1255,31 @@ def hook_overlay(text, path):
     im.save(path)
     return clean, [float(bg[0]), float(bg[1]), float(bg[2]), float(bg[3])]
 
-def join(silent, sound, ass, out, seconds, hook_png=None):
-    """The drawn picture, the opening hook, the words on it and the sound: the Short's file."""
+LOOP_BACK_S = 0.6      # the last part of a Short turns into its first picture (never longer than cell SHORT_LOOP_S)
+
+def join(silent, sound, ass, out, seconds, hook_png=None, back=False):
+    """The drawn picture, the opening hook, the words on it and the sound: the Short's file. back = its words do not lead into its start: its last moment turns into its first picture (31 Dec 2026, C1-2), so that it comes round without a jump; nothing runs backwards."""
     from whatifs import shortab as AB, shorts2 as SH
     fd = AB.fonts_dir()
     if os.name == "nt": ass, fd = ("'" + x.replace("\\", "/").replace(":", "\\:") + "'" for x in (ass, fd))
     cmd = ["ffmpeg", "-y", "-loglevel", "error", "-i", silent, "-i", sound]
-    if hook_png and os.path.isfile(hook_png):
-        cmd += ["-i", hook_png]
-        vf = f"[0:v][2:v]overlay=0:0:enable='between(t,0,{HOOK_S:g})'" + (f",ass={ass}:fontsdir={fd}" if ass else "") + "[v]"
-        cmd += ["-filter_complex", vf, "-map", "[v]", "-map", "1:a"]
-    else:
-        cmd += (["-vf", f"ass={ass}:fontsdir={fd}"] if ass else []) + ["-map", "0:v", "-map", "1:a"]
     rate = 0.0
     try:
         r = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=avg_frame_rate", "-of", "csv=p=0", silent], capture_output=True, text=True, timeout=60)
         num, den = (int(x) for x in r.stdout.strip().split("/")); rate = num / den if den else 0.0
     except Exception: pass
+    hook = bool(hook_png and os.path.isfile(hook_png))
+    if hook: cmd += ["-i", hook_png]
+    turn = min(LOOP_BACK_S, S("SHORT_LOOP_S", float)) if back and rate and seconds > 3 else 0.0
+    if turn > 0:      # the first frame, held, comes up over the last moment; it is whole two frames before the end
+        chain = (f"[0:v]split[m][f];[f]trim=end_frame=1,loop=loop=-1:size=1:start=0,setpts=N/({rate:g}*TB),format=yuva420p,fade=t=in:st={seconds - turn:.3f}:d={max(.05, turn - 2 / rate):.3f}:alpha=1[first];"
+                 f"[m][first]overlay=0:0:shortest=1" + (f"[b];[b][2:v]overlay=0:0:enable='between(t,0,{HOOK_S:g})'" if hook else "") + (f",ass={ass}:fontsdir={fd}" if ass else "") + "[v]")
+        cmd += ["-filter_complex", chain, "-map", "[v]", "-map", "1:a"]
+    elif hook:
+        vf = f"[0:v][2:v]overlay=0:0:enable='between(t,0,{HOOK_S:g})'" + (f",ass={ass}:fontsdir={fd}" if ass else "") + "[v]"
+        cmd += ["-filter_complex", vf, "-map", "[v]", "-map", "1:a"]
+    else:
+        cmd += (["-vf", f"ass={ass}:fontsdir={fd}"] if ass else []) + ["-map", "0:v", "-map", "1:a"]
     coding = ["-b:v", "16M", "-maxrate", "16M", "-bufsize", "32M", "-level", "4.2"] if rate >= 50 else ["-crf", "19"]      # at 50 or 60 a second: held to what 1080p60 asks, as comicstage.code_words
     cmd += ["-t", f"{seconds:.3f}", "-c:v", "libx264", "-preset", "veryfast", *coding, "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", *SH.CLEAN, "-movflags", "+faststart", out]
     subprocess.run(cmd, check=True, timeout=900)
@@ -1662,11 +1730,13 @@ def _finish(lid, st, p, long_, script, voice, wd, src, silent, now):
         VH.duck_file(mix, voices, said, extra_db={ln: VH.LISTEN_DOWN_DB for ln in chk["bad_lines"]})
         chk = VH.check_file(mix, voices, said) or chk
     if chk: SH._STEPS_SEEN.setdefault(ep, {})["heard"] = chk["line"]
+    SH._STEPS_SEEN.setdefault(ep, {})["song"] = song_words(script.get("lines") or [], p["i"], p["j"])
     hook_png = None
     if p.get("hook"):
         hook_png = os.path.join(wd, "hook.png")
         hook_overlay(p["hook"], hook_png)
-    out = join(silent, mix, captions(said, os.path.join(wd, "captions.ass")), os.path.join(wd, f"{ep}.mp4"), total, hook_png=hook_png)
+    ass = captions(said, os.path.join(wd, "captions.ass"), small=small_writing(script, ep, str(long_.get("title") or ""), silent, total))
+    out = join(silent, mix, ass, os.path.join(wd, f"{ep}.mp4"), total, hook_png=hook_png, back=not p.get("loops"))
     title = own_title(title_of(long_["title"], p), lid, ep); shot = os.path.join(wd, "cover.png")
     if not _painted(script): sheet = paper(script, voice, p); k = next((k for k, r in enumerate(sheet["shots"]) if r["row"] == p["s"]), 0); mid = (sheet["shots"][k]["from"] + sheet["shots"][k]["to"]) / 2 / FPS      # the middle of the strongest shot
     else: mid = cover_second(silent, total, wd)      # the painted file is not timed by the stage paper

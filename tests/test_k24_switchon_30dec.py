@@ -55,6 +55,7 @@ def test_no_mail_proposes_a_clip_for_a_film_that_is_not_made(setting, monkeypatc
 def test_nothing_is_studied_for_the_older_writers_while_the_stories_run(setting, monkeypatch):
     from whatifs import research as RS
     for k in ("STORY_ON", "COMMENT_MINING_ON", "TECHNIQUE_RESEARCH_ON", "PLAYBOOK_ON"): setting(k, "TRUE")
+    setting("CARDS_TO_WRITER_ON", "FALSE")      # pin moved BY DESIGN, 31 Dec (C1-4): with the cell on the cards are filed for the films' writer
     from whatifs import models as M
     monkeypatch.setattr(INS, "mine_candidates", never); monkeypatch.setattr(M, "ask", never); monkeypatch.setattr(PB, "rows", never)      # the free filing of other films' hits goes on (test_k24b)
     assert INS.mine_comments() == 0

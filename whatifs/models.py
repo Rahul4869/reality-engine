@@ -1293,6 +1293,10 @@ def ask(role, system, prompt, want_json=True, max_tokens=6000, temperature=0.8, 
                 if (prov, r) != first and chain_key in ("opus", "sonnet", "fable", "critic", "haiku"): note_degraded(f"{task} answered by backup model {r}")
                 _drift_report(r)
                 if task in OPUS_ALONE and episode: _ONE_WRITER[str(episode)] = prov
+                if prov == "g" and not wide and CHAINS.get(chain_key, [("",)])[0][0] == "c":      # a step of Claude's that Google did: the film's record says so
+                    try:
+                        from whatifs import unwatched as UNW; UNW.stood(episode, str(fake_key or role).replace("comic_", "", 1))
+                    except Exception as x: log(f"the stand-in's step was not noted ({type(x).__name__})", "WARN", episode)
                 from whatifs import steward as STW; STW.account_ok("claude" if prov == "c" else "google")      # list R: its recharge card, if one stands, leaves by itself
                 return _rtap(task, res) if (REPLY_TAPS and want_json) else res
             except Declined as e:

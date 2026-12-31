@@ -224,6 +224,19 @@ def standin(now=None, begun=False):
     if m not in ("gem_pro", "gem_flash") or not STY.on() or G.production_room_inr() <= 150: return []
     return [("g", m)] if begun or ((claude_empty(now) or MDL._held("c")) and STY.ready_n(now) < STY.STOCK_LEAST) else []
 
+STOOD = {}      # film id (or the idea round's) -> the steps Google answered in Claude's place, in this job
+
+def stood(episode, step):
+    """31 Dec 2026 (F2): models.ask says that a step meant for Claude was answered by Google. Noted while Claude has no money."""
+    from whatifs import models as MDL
+    if not episode or not (claude_empty() or MDL._held("c")): return
+    if step not in STOOD.setdefault(str(episode), []): STOOD[str(episode)].append(step); log(f"the stand-in did the step {step}: Claude has no money", "INFO", str(episode))
+
+def name_steps(p):
+    """The film's record p names every step the stand-in did, the steps of earlier jobs kept."""
+    if got := [s for s in STOOD.get(str(p.get("id")), []) if s not in (p.get("standin") or [])]: p["standin"] = list(p.get("standin") or []) + got
+    return p
+
 def claude_waits(now=None):
     """The reason why no Short may start, or "": the free line is over, no credit is bought and no written story lies ready, so the film would stop at its writer. A story that lies ready is filmed: the others' work has a stand-in."""
     from whatifs import storyshort as STY

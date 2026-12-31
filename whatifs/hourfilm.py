@@ -320,13 +320,14 @@ def _black(wd):
 def join(seq, out):
     """The pieces in their order: the pictures joined without coding again, the sound laid under them as one, so that nothing drifts over an hour."""
     import soundfile as sf
+    from whatifs import shorts2 as SH
     lst, whole = out + ".list.txt", out + ".wav"
     with open(lst, "w", encoding="utf-8", newline="\n") as f: f.write("".join(f"file '{os.path.abspath(x['video'])}'\n".replace("\\", "/") for x in seq))
     with sf.SoundFile(whole, "w", RATE, 2) as f:
         for x in seq: f.write(sf.read(x["sound"], dtype="float32", always_2d=True)[0])
-    _ff("-f", "concat", "-safe", "0", "-i", lst, "-i", whole, "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", out); os.remove(whole)
+    _ff("-f", "concat", "-safe", "0", "-i", lst, "-i", whole, "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", *SH.CLEAN, "-movflags", "+faststart", out); os.remove(whole)
     from whatifs import shortab as AB
-    AB.level(out, ("-movflags", "+faststart"))      # RULES 7: the hour is measured on its own file, not on its films
+    AB.level(out, (*SH.CLEAN, "-movflags", "+faststart"))      # RULES 7: the hour is measured on its own file, not on its films
 
 
 # ------------------------------------------------------------------ the title, the words under it, the cover

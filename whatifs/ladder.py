@@ -717,26 +717,50 @@ def _coming(r, now=None):
     try: return CF.coming_ask(r.get("id"), now)
     except Exception as e: log(f"ladder: the coming film's question was not read ({scrub(e)[:100]}): the film asks its own", "WARN"); return {}
 
-def _long_question(r, nxt=None):
-    """A long film's first comment: the best answer line when one waits, then, while the coming film is known (coming_ask), one sentence that asks for its dare or question; else its dare's claim and ask first, then the line that asks for the hidden thing; else the question the film itself ends on and the hidden thing (comicfilm.short_rec keeps all); else its row's own first_comment, else one question made of its title; no model, no call."""
+TURNS = ("dare", "hidden", "wish")      # what a long film's first comment asks, by turns (cell COMMENT_TURNS_ON)
+WISH_ASK = 'Your turn: give me a "What if ..." of your own. One of them may become a film.'      # comicidea.wish_from_comment keeps a comment that starts with "What if"
+
+def next_turn():
+    """The kind whose turn it is: the one after the last long film's comment. None = cell COMMENT_TURNS_ON off: a film asks all it has."""
+    if not S("COMMENT_TURNS_ON", bool): return None
+    try: last = [a["turn"] for a in json.loads(S("OWN_COMMENT_STATE") or "[]") if isinstance(a, dict) and a.get("turn") in TURNS]
+    except (TypeError, ValueError): last = []
+    return TURNS[(TURNS.index(last[-1]) + 1) % len(TURNS)] if last else TURNS[0]
+
+def _turn_of(parts, turn):
+    """(kind, its words) of one comment: the kind whose turn it is, else the third one; never the kind the film before asked."""
+    before = TURNS[TURNS.index(turn) - 1]
+    for k in (turn, *[x for x in TURNS if x not in (turn, before)], before):
+        if parts.get(k): return k, parts[k]
+    return "", ""
+
+def _long_question(r, nxt=None, turn=None, told=None):
+    """31 Dec 2026: with `turn` one thing alone is asked (_turn_of), and `told` (a list) hears which. Without it: A long film's first comment: the best answer line when one waits, then, while the coming film is known (coming_ask), one sentence that asks for its dare or question; else its dare's claim and ask first, then the line that asks for the hidden thing; else the question the film itself ends on and the hidden thing (comicfilm.short_rec keeps all); else its row's own first_comment, else one question made of its title; no model, no call."""
     from whatifs import comicidea as CI, comicfilm as CF, names as NM
     d = next((d for x, d in CI.newest(CI.REC) if x.get("id") == r.get("id")), None) or {}
     lead = NM.name_line(NM.for_film(r.get("id"), d))
     def out(text): return "\n".join(x for x in (lead, text) if x)
     nxt = _coming(r) if nxt is None else nxt
-    if nxt:
-        ask = nxt["ask"] if nxt["ask"][-1] in ".?!" else nxt["ask"] + "?"
-        claim = nxt.get("claim", "").rstrip(".!? ")
-        return out(f"Answer our next film's dare before it comes, \"{claim}\": {ask}" if claim else f"Answer our next film's question before it comes: {ask}")
-    dare = d.get("dare") if isinstance(d.get("dare"), dict) else (CF.dare_of(r.get("id")) or {})
-    claim, ask = " ".join(str(dare.get("claim") or "").split()), " ".join(str(dare.get("ask") or "").split())
-    if claim and ask:
-        text = (claim if claim[-1] in ".?!" else claim + ".") + " " + (ask if ask[-1] in ".?!" else ask + "?")
-        return out("\n".join(x for x in (text, str(d.get("hidden") or "").strip()) if x))
-    q = str(d.get("ask") or "").strip()
-    if q: return out("\n".join(x for x in (q if q[-1] in ".?!" else q + "?", str(d.get("hidden") or "").strip()) if x))
+    hidden = str(d.get("hidden") or "").strip()
+    def asked():      # the dare's place: the coming film's ask, else this film's dare, else the question it ends on; "" = none
+        if nxt:
+            ask = nxt["ask"] if nxt["ask"][-1] in ".?!" else nxt["ask"] + "?"
+            claim = nxt.get("claim", "").rstrip(".!? ")
+            return f"Answer our next film's dare before it comes, \"{claim}\": {ask}" if claim else f"Answer our next film's question before it comes: {ask}"
+        dare = d.get("dare") if isinstance(d.get("dare"), dict) else (CF.dare_of(r.get("id")) or {})
+        claim, ask = " ".join(str(dare.get("claim") or "").split()), " ".join(str(dare.get("ask") or "").split())
+        if claim and ask: return (claim if claim[-1] in ".?!" else claim + ".") + " " + (ask if ask[-1] in ".?!" else ask + "?")
+        q = str(d.get("ask") or "").strip()
+        return (q if q[-1] in ".?!" else q + "?") if q else ""
     title = " ".join(str(r.get("title") or "").split()).rstrip("?.! ")
-    return out(str(r.get("first_comment") or "").strip() or (f'"{title}": what would you have done first?' if title else ""))
+    last = str(r.get("first_comment") or "").strip() or (f'"{title}": what would you have done first?' if title else "")
+    if turn:
+        kind, text = _turn_of({"dare": asked() or last, "hidden": hidden, "wish": WISH_ASK}, turn)
+        if told is not None: told.append(kind)
+        return out(text)
+    if nxt: return out(asked())
+    text = asked()
+    return out("\n".join(x for x in (text, hidden) if x)) if text else out(last)
 
 def _older_tail(r, when, now):
     """The tail of a new film's first comment (cell NEXT_FILM_ON): an older public film to watch next, the newest sharing this film's wish else the newest long one before it. "" when there is none."""
@@ -766,7 +790,8 @@ def own_comment(now=None):
         t = parse_iso(r.get("posted")); sid = str(r.get("id") or "")
         if not sid or not r.get("yt_id") or not t or sid in done or (now - t).total_seconds() > OWN_HOURS * 3600: continue
         nxt = _coming(r, now) if film else {}
-        link, word = ("", "") if film else _long_link(r, st, now); text = _long_question(r, nxt) if film else own_text(r, link, word)
+        link, word = ("", "") if film else _long_link(r, st, now); told = []
+        text = _long_question(r, nxt, next_turn(), told) if film else own_text(r, link, word)
         if text: text += _older_tail(r, t, now)          # 27 Dec 2026: the comment ends on an older film to watch next
         if not text: continue
         if film and NM.on() and (nxt or NM._state(sid).get("asked")): NM._keep(sid, dict(NM._state(sid), asked=nxt), now)      # the judge reads the answers against what is asked here
@@ -781,7 +806,7 @@ def own_comment(now=None):
             else: log(f"ladder: YouTube kept no first comment under Short {sid} - tried again at the next pass", "WARN")
             set_setting("OWN_COMMENT_STATE", json.dumps(state[-OWN_KEEP:])); continue
         state = [a for a in state if not (str(a.get("short")) == sid and not a.get("cid"))]
-        state.append({"short": sid, "yt": r["yt_id"], "cid": cid, "at": iso(now), "link": link}); done.add(sid); n += 1
+        state.append({"short": sid, "yt": r["yt_id"], "cid": cid, "at": iso(now), "link": link, **({"turn": told[0]} if told else {})}); done.add(sid); n += 1
         set_setting("OWN_COMMENT_STATE", json.dumps(state[-OWN_KEEP:]))      # R11: saved after EACH comment - a later raise or a cut job never posts it twice
     return n
 

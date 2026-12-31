@@ -53,7 +53,7 @@ def test_the_painter_is_asked_for_as_many_sheets_as_the_film_carries(tmp_path, m
 
 def test_the_long_films_writer_still_hears_of_the_newest_long_hits(setting):
     from whatifs import craft as CR, longlearn as LL
-    setting("STORY_ON", "TRUE"); setting("TECHNIQUE_RESEARCH_ON", "TRUE")
+    setting("STORY_ON", "TRUE"); setting("TECHNIQUE_RESEARCH_ON", "TRUE"); setting("CARDS_TO_WRITER_ON", "FALSE")      # pin moved BY DESIGN, 31 Dec (C1-4): with the cell on the cards are filed for the films' writer
     CR.research_techniques()      # the first pass stopped all of it, and with it the free filing of other channels' long hits
     said = " ".join(LL._outside(None))
     assert "THE NEWEST LONG HITS OF OTHERS" in said and "Jupiter" in said

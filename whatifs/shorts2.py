@@ -202,17 +202,20 @@ def _past(r, now=None):
     from whatifs import release as REL
     m = parse_iso(r.get("made")); return not m or REL._past(m, None, now or now_utc())      # one rule: what release.settle sends (a film of the present channel however old it is)
 
-_MOOD_WORDS = {
-    "PLAYFUL": "light, playful, bouncy",
-    "EPIC": "big, cinematic, rising",
-    "TENDER": "warm, soft piano, gentle",
-    "MYSTERY": "quiet, tense, curious",
+_MOOD_WORDS = {      # two or three words that find something in the app's "Add sound" search
+    "PLAYFUL": "funny playful",
+    "EPIC": "epic cinematic",
+    "TENDER": "soft piano",
+    "MYSTERY": "suspense mystery",
 }
 
 def _ascii_line(text):
     return " ".join(str(text or "").replace(chr(8217), "'").encode("ascii", "ignore").decode("ascii").split())
 
 def _hand_mood(rec):
+    try: song = str(json.loads(rec.get("steps") or "{}").get("song") or "")      # a scene Short: its scene's own mood (scenecut.song_words)
+    except (ValueError, AttributeError): song = ""
+    if song: return _ascii_line(song)
     m = str(rec.get("mood") or "").strip().upper()
     if not m:
         try:
@@ -222,14 +225,14 @@ def _hand_mood(rec):
             m = str((raw.get("mood") or {}).get("main") or "").strip().upper()
         except Exception:
             m = ""
-    return _MOOD_WORDS.get(m, "calm, warm, matching the film")
+    return _MOOD_WORDS.get(m, "cinematic tension")
 
 def _hand_comment(rec):
     from whatifs import ladder as LAD
     txt = ""
     try:
         if rec.get("kind") == "setfilm":
-            txt = LAD._long_question(rec)
+            txt = LAD._long_question(rec, turn=LAD.next_turn())
         else:
             r = dict(rec, hook="story") if str(rec.get("slate") or "").startswith("story:") and not rec.get("hook") else rec
             from whatifs import scenecut as SC
@@ -248,7 +251,7 @@ def hand_taps(rec, text):
     low = str(text or "").lower(); lines = [str(text or "").rstrip()]
     long = str(rec.get("kind") or "") == "setfilm" or float(rec.get("sec") or 0) > 180      # the app has no "Add sound" for a long film: the song line is an upright Short's alone
     if not long and "add sound" not in low and "add a song" not in low:
-        lines.append(f"Add a song: https://www.youtube.com/upload - in the app tap Add sound, search for {_hand_mood(rec)}, set volume low.")
+        lines.append(f"Add a song only if you like (the Short is complete without one, with its own music and voice): https://www.youtube.com/upload - in the app tap Add sound, search for {_hand_mood(rec)}, set its volume very low.")
     if "first comment" not in low and not re.search(r"\b(tap|and|then|to) pin\b", low):
         yt = str(rec.get("yt_id") or "").strip()
         url = f"https://studio.youtube.com/video/{yt}/comments" if re.fullmatch(r"[\w-]{11}", yt) else "https://studio.youtube.com"
