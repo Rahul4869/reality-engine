@@ -92,6 +92,7 @@ OLD_CLICK = {"CLICK_KEPT_ON": "FALSE"}      # 29 Dec 2026: the older tests run w
 OLD_SUPERVISOR = {"SCRIPT_SUPERVISOR_ON": "FALSE"}      # K52 (31 Dec 2026): the older tests count a flowing film's asks as they were; the script supervisor's own tests are tests/test_k52_31dec.py and switch it on
 OLD_SUPERVISOR["PIECE_MARKS_ON"] = OLD_SUPERVISOR["PIECE_LOOK_ON"] = "FALSE"
 OLD_SUPERVISOR["SCENE_QUESTION_ON"], OLD_SUPERVISOR["SCENE_CAPTIONS_ON"] = "FALSE", "TRUE"      # JOB 96 (31 Dec 2026): the older tests see a scene Short as it was (no standing line, its captions); the job's own tests are tests/test_job96_question.py      # JOB 88 (31 Dec 2026): the older tests cut a film's upright scenes by the present search; the little stories' own tests are tests/test_job88_pieces.py and switch it on
+OLD_SUPERVISOR["BUILDUP_ON"] = "FALSE"      # JOB 93 (31 Dec 2026): the older tests hear a painted film's bed as it was; the build's own tests are tests/test_job93_buildup.py and switch it on
 OLD_PAINTED = {"PAINTED_ON": "FALSE"}      # K51 (31 Dec 2026): the older tests make their films on the road they were written for; the painted road's tests switch it on themselves
 
 # 29 Dec 2026, the switch-on: the older tests' Sheets have had manage.standards_move, so the old values they plant above stay where they plant them; the move has its own tests (tests/test_standards_29dec.py)
