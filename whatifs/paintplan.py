@@ -3625,10 +3625,11 @@ def loud_words(out, script, v):
                 if seg["to"] <= a * fps or seg["from"] >= b * fps: continue
                 shot = shots[seg["shot"]] if seg["shot"] < len(shots) and isinstance(shots[seg["shot"]], dict) else {}
                 view = ((shot.get("cuts") or [])[seg["view"]:] or [shot])[0]; at = [(painted.get("fields") or {}).get(str(l.get("place"))) or {} for l in view.get("layers") or [] if isinstance(l, dict) and l.get("place")]
-                near = [[float(v) for v in q[:2]] for f in at for q in (f.get("faces") or [f.get("face"), f.get("face2")]) if isinstance(q, (list, tuple)) and len(q) >= 2]      # each view has faces of its own; the drawer finds the empty place (wordplace.settle)
+                near = [[float(v) for v in q[:3]] for f in at for q in (f.get("eyes") or f.get("faces") or [f.get("face"), f.get("face2")]) if isinstance(q, (list, tuple)) and len(q) >= 2]      # each view has faces of its own; the drawer finds the empty place (wordplace.settle)
+                flow = shot.get("flow") or {}; low = len(near) < len(flow.get("who") or []) + len(flow.get("also") or [])      # somebody of this scene has a face the look did not name: the word keeps to the low third
                 if ink is None: ink = _power_ink(((shot.get("flow") or {}).get("power_look") or film_look).get("colour"))
                 off = seg["shot_from"] / fps + (seg["plan"].get("span") or [0])[0]      # the drawer counts from where a plan's span begins
-                out[i] = seg = dict(seg, plan=dict(seg["plan"], letters=list(seg["plan"].get("letters") or []) + [{"text": word, "quad": loud_quad(near), "free": True, "faces": near, "t0": round(a - off, 3), "t1": round(b - off, 3), "ink": ink, "by": "code"}]))
+                out[i] = seg = dict(seg, plan=dict(seg["plan"], letters=list(seg["plan"].get("letters") or []) + [{"text": word, "quad": loud_quad(near), "free": "low" if low else True, "faces": near, "t0": round(a - off, 3), "t1": round(b - off, 3), "ink": ink, "by": "code"}]))
     except Exception as e: log(f"the hero's order was not written on the picture ({type(e).__name__}: {scrub(e)[:100]})", "WARN")
     return out
 

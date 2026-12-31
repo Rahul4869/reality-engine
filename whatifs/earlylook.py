@@ -122,7 +122,7 @@ def _repaint(p, script, v, wd, painted, e, by):
                 painted["fields"][str(f["name"])] = {"pic": os.path.relpath(str(f["file"]), wd).replace(os.sep, "/"), "points": points[j] if isinstance(points, list) and j < len(points) and isinstance(points[j], dict) else {},
                                                      "ground": sh.get("ground") or "green", "moment": True}
             for f in sh.get("fields") or ():
-                if f.get("face") and f.get("name") in painted["fields"]: painted["fields"][f["name"]].update({k: f[k] for k in ("face", "face2") if f.get(k)})
+                if f.get("face") and f.get("name") in painted["fields"]: painted["fields"][f["name"]].update({k: f[k] for k in ("face", "face2", "eyes") if f.get(k)})
             painted["sheets"].append(sh)
             SF._store(p, f"paint-{sid}", wd, [os.path.relpath(str(f["file"]), wd) for f in rec["fields"] if f.get("file")], {"sheet": sid})
         else: log(f"comic film {p['id']}: the early look: a new painting is not usable ({scrub(str(rec.get('fault')))[:100]}): the first stays", "WARN", p["id"])

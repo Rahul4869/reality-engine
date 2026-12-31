@@ -492,6 +492,7 @@ def _files(fields, sheets=(), wd=None):
             if box:
                 info["box"] = box; info["wh"] = list(PP._pic_wh(os.path.join(wd, str(f["pic"]))))      # RULES 57: how tall its field is
             if isinstance(f.get("face"), (list, tuple)):      # RULES 64: the faces of a painted moment, named by its one look: the camera may come close, never through a head
+                if f.get("eyes"): info["eyes"] = f["eyes"]
                 info["faces"] = [list(q)[:2] for q in (f.get("face"), f.get("face2")) if isinstance(q, (list, tuple)) and len(q) >= 2]
                 wh = PP._pic_wh(os.path.join(wd, str(f["pic"]))); info["wh"] = list(wh) if wh else None
         out[name] = info
@@ -1341,7 +1342,7 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
     for name in PP._moment_fields(ready):
         if name in fields: fields[name]["moment"] = True      # the upright cut reads it (paintcut): never swapped for another field, never under a cutout
     for f in [f for s in ready for f in s.get("fields") or [] if isinstance(f, dict) and f.get("face")]:
-        if str(f.get("name")) in fields: fields[str(f["name"])].update({k: f[k] for k in ("face", "face2") if f.get(k)})      # RULES 58
+        if str(f.get("name")) in fields: fields[str(f["name"])].update({k: f[k] for k in ("face", "face2", "eyes") if f.get(k)})      # RULES 58
     fps = _fps(script)
     script["out_fps"] = fps
     files = _files(fields, sheets, wd)
