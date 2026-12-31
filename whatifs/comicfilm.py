@@ -623,7 +623,8 @@ def _painter_rest(p, sec, eye=True, gate=False):
     from whatifs import costguard as CG, paintfilm as PF, paintplan as PP
     wait = 0.5 if _masters_wait(p) else 1.0
     sheets = next((float(x["inr"]) for x in CG.paid_steps("long", seconds=sec, pictures=pictures_most(p), half=half_picture_on(p)) if x["key"] == "painted_sheets"), 0.0)
-    body = sheets + PF.shot_parts() * PF.ask_usual(PP.SHOTS_STEP)
+    from whatifs import scenedirector as SD
+    body = sheets + PF.shot_parts() * PF.ask_usual(PP.SHOTS_STEP) - SD.back_inr(p)
     most = PF._ask_most(PP.SHEETS_STEP) * wait + PF._never_falls(p, sec) + door_least_inr(sec) - door_inr(sec)
     if gate:      # the masters (S1 14): the sum the sheet ask's own gate (paintfilm._sheet_purse) will really ask, the cause law's extra sheet yielding there
         from whatifs import paintbuy as PB, storyrun as STR
@@ -1421,8 +1422,9 @@ def places(script, wd):
 
 # ------------------------------------------------------------------ the sound
 def music(mood, n, name):
-    """n samples of the mood's music at storysound's rate: a piece we have, else made by code."""
-    from whatifs import storysound as SS
+    """n samples of the mood's music at storysound's rate: the film's own (musicmade), else a piece we have, else made by code."""
+    from whatifs import musicmade as MM, storysound as SS
+    if (made := MM.track(name, n)) is not None: return made
     y = SS.piece(mood, n, name)
     return y if y is not None else SS.tune(mood, n, SS._rng(name, "comic"))
 
@@ -1542,7 +1544,8 @@ def sound(p, script, v, wd, under=0.0, reader=None):
     {"path", "sounds", "missed", "heard"}: heard is the one line for the film's record."""
     import soundfile as sf
     from whatifs import shortab as AB, storysound as SS, voiceheard as VH
-    from whatifs import eyemend as EYE
+    from whatifs import eyemend as EYE, musicmade as MM
+    MM.ready(p, script, v, wd)      # the music made for this film, ordered once and kept; where there is none, the library as before
     at = lambda n: os.path.join(wd, n); rate = sf.info(at("voice.wav")).samplerate
     extra, chk, laid, out = EYE.ducks(script, v) or 0.0, None, [], at("film.mp4"); SOUNDS_LACKED.pop(p["id"], None)
     for _try in range(2):

@@ -72,6 +72,7 @@ class Declined(RuntimeError):
 def item(kind):
     """The Cost_Log item a kind is booked under (a picture: image; a clip: hero_clip, in seconds; a voice or music: its seller's own item)."""
     k = SK.KINDS[kind]
+    if kind == "music_made": return "gemini_music"      # Google's bill: its monthly credit covers it (org/finance.google_cover)
     return ITEMS.get(k["ext"]) or ("eleven_sound" if kind == "music_1min" else "gemini_tts" if k["provider"] == "google" else "eleven_tts")
 
 def units(kind): return SECONDS.get(kind, 1)
@@ -114,6 +115,9 @@ def _stand_in(kind, text, path, start, seed):
         return SF.fake_drawing(path, w, h, text)
     if SK.KINDS[kind]["ext"] == "png":
         MD.fake_image(path, w, h, sd, text, fine=True); MD._fake_apart(path, w, h, sd, text, True); return path
+    if kind == "music_made":
+        from whatifs import musicmade
+        return musicmade.stand_in(path, seed if seed is not None else path)
     if SK.KINDS[kind]["ext"] != "mp4": raise ValueError(f"{kind} has no offline stand-in: a form-D Short's voice is spoken by the voice job")
     first = MD._fake_start(start if isinstance(start, str) else MD.fake_image(path + ".src.jpg", w, h, sd), w, h, path + ".start.jpg")
     try: return MD._fake_push(path, w, h, first, SECONDS[kind])

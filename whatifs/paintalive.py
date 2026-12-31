@@ -153,12 +153,35 @@ def _last_looks_inr(sec=None):
 
 
 def bare_film_inr():
-    """What a film asks of its own stop before any clip is bought: the plan's usual price with its Short's paintings, or what the last films really cost less the clips they bought."""
-    from whatifs import comicfilm as CF, flowplan as FP
+    """What a film asks of its own stop before any clip is bought: the plan's usual price with its Short's paintings, or what the last films really cost without their bought clips (governor.films_bare_inr)
+    with the last two looks' reserve. Until three films have ended: COMIC_KEEP_INR less its great clips."""
+    from whatifs import comicfilm as CF, flowplan as FP, governor as G
     try: kept = float(S("COMIC_KEEP_INR") or 0)
     except (TypeError, ValueError): kept = 0.0
+    real = G.films_bare_inr()
+    real = kept - great_most() * great_inr(sold(5.0)) if real is None else real + _last_looks_inr()
     plan = CF.rest_inr({"id": "", "ahead": True, "flags": {}}, "") + _last_looks_inr() + (FP.short_inr() if FP.on() else 0.0)
-    return max(plan, kept - great_most() * great_inr(sold(5.0)))
+    from whatifs import scenedirector as SD
+    return max(plan - SD.usual_more_inr(), real)      # the stronger director gives way inside its film: neither the plan here nor what the films cost holds it
+
+
+def _stop_for_moving():
+    """film_stop without the room of what gives way first (the stronger scene director, the made music): the month's count and its machine are planned on this, so neither ever takes a moving scene's room."""
+    from whatifs import comicfilm as CF, musicmade as MM, paintfilm as PF, scenedirector as SD
+    price = CF.price_inr({"id": "", "ahead": True, "flags": {}, "seconds": CF.ORDER_S[1]})
+    return min(price - SD.most_more_inr(PF.shot_parts()) - MM.most_inr(), film_stop())
+
+
+def moving_inr():
+    """What one film's paid machine and the scenes bought in its place take out of its stop this month (stop_holds' own sum); nothing while the free dollars carry the films."""
+    if not by_machine(): return 0.0
+    try:
+        from whatifs import governor as G
+        from whatifs.core import now_utc
+        n = max(1, G.long_kept(now_utc())); free, all_ = month_usd_left(); usual = FILM_USD + SHORT_USD; share = min(usual, all_ / n); part = FILM_USD / usual
+        return max(0.0, min(share, n * share - free)) * part * S("USD_INR", float) + bought_inr((usual - share) * part)
+    except Exception as e:
+        log(f"what the machine takes of a film was not read ({type(e).__name__}): the film is weighed without it", "WARN"); return 0.0
 
 
 def stop_holds(n, price):
@@ -168,7 +191,7 @@ def stop_holds(n, price):
     free, all_ = month_usd_left(); usual = FILM_USD + SHORT_USD; share = min(usual, all_ / n); part = FILM_USD / usual
     paid = max(0.0, min(share, n * share - free)) * part * S("USD_INR", float)      # the n-th film's: the free dollars go first
     more = paid + bought_inr((usual - share) * part)
-    return more <= 0 or min(price, bare_film_inr()) + more <= film_stop() + 0.5
+    return more <= 0 or min(price, bare_film_inr()) + more <= _stop_for_moving() + 0.5
 
 
 def share_usd(n):

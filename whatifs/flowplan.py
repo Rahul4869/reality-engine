@@ -480,34 +480,45 @@ def _cut_of(scenes): return [(s["n"], s["t0"], s["t1"]) for s in scenes]
 def direct(rows, times, clock, money, ask, notes="", keep=None, power=False, long=0, turn=0, cast=(), scenes=None):
     """Every scene of the film: {"people", "scenes"}, asked in parts, each told who and what came before. What cannot be read twice raises (comicwrite.Held): the film waits (begin). scenes = the cut kept
     with the film: each part's answer is kept under it, so nothing that changes between two jobs asks a paid part again."""
-    from whatifs import comicwrite as CW, paintplan as PP
+    from whatifs import comicwrite as CW, paintplan as PP, scenedirector as SD
     scenes = copy.deepcopy(scenes) if scenes else cut(rows, times, clock, long); people, done, look = [], [], None
     if not scenes: raise ValueError("the voice has no seconds")
     system = DIRECTOR + "\n\n" + of_order(asked(power).replace(VIEW, FAVOURED % SIDES[turn % 6]), notes) + (f"\n{notes}" if notes else "") + "\nSOUNDS: " + ", ".join(PP.hit_names())
-    for a in range(0, len(scenes), PART):
+    strong = SD.strong_asks(len(scenes), PART) if money is not None else 0      # so many of the first asks are the strong director's
+    for i, a in enumerate(range(0, len(scenes), PART)):
         part = scenes[a:a + PART]; told = [{"n": s["n"], "secs": s["secs"], "words": " ".join(w for w, _t0 in said(s, rows, clock)), **({"long": True} if s.get("long") else {}), **_facts(s, rows)} for s in part]
         seen = {_where(s, rows): s["place"] for s in done[::-1]}; back = list(dict.fromkeys(seen[w] for w in (_where(s, rows) for s in part) if w and w in seen and seen[w] != done[-1]["place"]))[:8]      # as first seen: the last picture returns to the first
         prompt = cast_head(cast) + f"THE STORY SO FAR AND TO COME\n{_story(rows)}\n" + (f"PEOPLE (they stand; name only somebody new)\n{json.dumps([{k: x[k] for k in x if k != 'full'} for x in people])}\n" + (f"WORN NOW (since a change)\n{json.dumps(worn_now)}\n" if (worn_now := {n: c for q in done for n, c in (q.get("wears") or {}).items()}) else "") + (f"{power_seen(look)} It stands.\n" if look else "") + (f"PLACES SO FAR (back in one of them, keep its words)\n{json.dumps(back)}\n" if back else "") + f"THE LAST SCENE BEFORE\n{json.dumps({k: done[-1][k] for k in ('place', 'who', 'view', 'first', 'goes')})}\n" if done else "") + "SCENES\n" + "\n".join(json.dumps(x) for x in told)
         if hasattr(money, "keep_for"): money.keep_for(max(0, math.ceil((len(scenes) - a) / PART) - 1))
-        purse = PP._PaintPurse(money); asks = []; counted = lambda *a, **k: (asks.append(1), ask(*a, **k))[1]
-        first = []; spare = f"{keep.tag}first|{part[0]['n']}" if keep is not None else ""      # the first answer as it would be settled: it is paid, and it stands when the second ask brings nothing
-        def take(d):
-            later = len(asks) >= 2      # the second answer: a he or she is mended by code, a scene or two may be told from the neighbour
-            def one(again, mend):
-                kw = dict(spare=done if mend else None, cast=cast)
-                return with_power(d, part, rows, clock, people, look, again, **kw) if power else (*read(d, part, rows, clock, people, again, **kw), None)
-            try: return one(not later, later)
-            except (Doubt, _OtherSex):
-                if not later:
-                    first.append(one(False, True))
-                    if spare: keep.store[spare] = {"first": list(first[0]), "cut": _cut_of(part)}; keep.save()      # a job killed in the second ask finds it here
-                raise
+        first_of = f"{keep.tag}first|{part[0]['n']}" if keep is not None else ""      # the first answer as it would be settled: it is paid, and it stands when nobody brings better
+        nothing = f"{keep.tag}strong|{part[0]['n']}" if keep is not None else ""      # the strong director was paid for this part and brought nothing readable: it is not paid for it again
+        stands = []
+        def attempt(who):      # one director's two asks
+            purse = PP._PaintPurse(money); asks, first = [], []; asker = SD.counting(money, len(part), ask) if who else ask
+            counted = lambda *a, **k: (asks.append(1), asker(*a, **k))[1]
+            def take(d):
+                later = len(asks) >= 2      # the second answer: a he or she is mended by code, a scene or two may be told from the neighbour
+                def one(again, mend):
+                    kw = dict(spare=done if mend else None, cast=cast)
+                    return with_power(d, part, rows, clock, people, look, again, **kw) if power else (*read(d, part, rows, clock, people, again, **kw), None)
+                try: return one(not later, later)
+                except (Doubt, _OtherSex):
+                    if not later:
+                        first.append(one(False, True))
+                        if first_of and not stands: keep.store[first_of] = {"first": list(first[0]), "cut": _cut_of(part)}; keep.save()      # a job killed in the second ask finds it here
+                    raise
+            try: return list(CW.ask_read(purse, counted, PP.SHOTS_STEP, system, prompt, take, **({"role": who} if who else {})))
+            finally: stands.extend(first[:1])
+        def gave_up():
+            if nothing: keep.store[nothing] = {"cut": _cut_of(part)}; keep.save()
         def go():
-            was = keep.store.get(spare) if keep is not None else None
+            was = keep.store.get(first_of) if keep is not None else None
             if was and [tuple(x) for x in was.get("cut") or []] == _cut_of(part): return was["first"]
-            try: return list(CW.ask_read(purse, counted, PP.SHOTS_STEP, system, prompt, take))
+            no = keep.store.get(nothing) if keep is not None else None
+            strong_here = i < strong and not (no and [tuple(x) for x in no.get("cut") or []] == _cut_of(part))
+            try: return SD.directed(money, len(part), attempt, gave_up, lambda: bool(stands)) if strong_here else attempt(None)
             except Exception as e:
-                if first and not isinstance(e, GoogleSignInDead): return list(first[0])
+                if stands and not isinstance(e, GoogleSignInDead): return list(stands[0])      # nobody brought better: the first answer that was paid and can be read stands
                 raise
         had_ = next((v for v in _answered(keep) if _cut_of(v[1]) == _cut_of(part)), None)      # paid already, under an older key too
         people, got, look = had_ or (keep.ask(f"flow{part[0]['n']}-{part[-1]['n']}", part, go) if keep is not None else go()); done += got
@@ -655,6 +666,15 @@ def long_most(p):
     return k
 
 
+def carries(p, n, asks_inr):
+    """Does the film's stop hold this flowing film whole: its director's asks, every painting (one in five made again), its Short, its bought scenes, its paid machine, what the viewer's no may cost and its own music?"""
+    from whatifs import comicfilm as CF, eyemend as EYE, musicmade as MM, paintalive as PA, paintbuy as PB, paintplan as PP, storyrun as STR
+    one = PB.sheet_inr() * (0.5 if CF.half_picture_on(p) else 1.0) + float(STR.look_inr())
+    sheets = min(max(1, int(1.5 * PP._max())), math.ceil(n / 4) + 1); k = PA.great_most(); long = min(OPEN_MOST, k)
+    great = long * PA.great_inr(PA.sold(LONG_BEST)) + (k - long) * PA.great_inr(PA.sold(BEST_S))
+    return CF._fits(p, asks_inr + 1.2 * sheets * one + short_inr() + great + PA.moving_inr() + EYE.aside_inr(p) + MM.left_inr(p), "pictures")
+
+
 def sheets_room(p, want, first=0.0):
     """How many painter sheets the film's own stop still carries, its Short's two or three kept free, and what is asked before them (first); never more than are wanted."""
     from whatifs import comicfilm as CF, paintbuy as PB, storyrun as STR
@@ -691,14 +711,18 @@ def begin(p, script, v, wd, paper, ask=None):
     comicfilm keeps such a film private). Everything else that stops it WAITS (comicfilm.Waits), with what is paid kept."""
     painted = script["painted"]
     if not on() or painted.get("sheets") or painted.get("flow_no"): return False
-    from whatifs import comicfilm as CF, comicwrite as CW, models as M, paintfilm as PF, paintplan as PP, tellkind as TK
+    from whatifs import comicfilm as CF, comicwrite as CW, models as M, paintfilm as PF, paintplan as PP, scenedirector as SD, tellkind as TK
     try:
         clock = PF._clock_of(v); T = PF.line_times(script, v); kept = painted.get("flow_cut") if isinstance(painted.get("flow_cut"), dict) else None
         scenes = kept["scenes"] if kept else cut(paper, T, clock)
         if clock is None or not scenes:      # what can never come right
             painted["flow_no"] = "its voice has no lines or no times"; p.pop("aside", None); PF._dump(p, script, wd)
             log(f"comic film {p['id']}: it cannot flow: {painted['flow_no']}", "WARN", p["id"]); return False
-        n = len(scenes); room = lambda k, c, first=0.0: min(max(1, int(1.5 * PP._max())), sheets_room(p, c + math.ceil(k / 4), first)); has = room(n, 1, math.ceil(n / PART) * PF.ask_usual(PP.SHOTS_STEP))
+        n = len(scenes); room = lambda k, c, first=0.0: min(max(1, int(1.5 * PP._max())), sheets_room(p, c + math.ceil(k / 4), first)); ahead = lambda: math.ceil(n / PART) * PF.ask_usual(PP.SHOTS_STEP) - SD.back_inr(p)
+        if SD.usual_more_inr(p) > 0 and not carries(p, n, ahead()):      # before any wait for money: the stronger director gives way first, then the made music (bought last, out of what is left), never a moving scene
+            p["director_back"] = True; CF._keep(p)
+            log(f"comic film {p['id']}: its stop does not carry the whole film with the stronger director: the second reader directs", "INFO", p["id"])
+        has = room(n, 1, ahead())
         if 4 * (has - 1) < PAINTED_LEAST * n: raise CF.Held(f"money: its stop carries {has} painter sheets for {n} scenes")      # known before anybody is asked
         p["flowing"] = True
         if not kept:      # the number of long scenes and the cut are kept before the first part is asked: they are never asked or cut again for this film
@@ -905,7 +929,7 @@ def again_part(s):
 
 def again(p, script, idxs, extra, v, wd, ask=None, keep=0.0, only=None):
     """What the viewer or the check named: those scenes alone are told anew over the paintings they have (nothing is painted again), and get new clips. The changed lines come back; none = the scenes stand."""
-    from whatifs import comicwrite as CW, paintalive as PA, paintfilm as PF, paintplan as PP
+    from whatifs import comicwrite as CW, paintalive as PA, paintfilm as PF, paintplan as PP, scenedirector as SD
     painted = script["painted"]; flow = painted["flow"]; todo = [k for k, s in enumerate(painted.get("shots") or []) if (only is None or k in only) and isinstance(s, dict) and isinstance(s.get("flow"), dict) and {n - 1 for n in s.get("lines") or []} & set(idxs)]
     if not todo: return []
     try:
@@ -920,7 +944,9 @@ def again(p, script, idxs, extra, v, wd, ask=None, keep=0.0, only=None):
             if not isinstance(d, dict) or not isinstance(d.get("scenes"), list): return d
             return dict(d, scenes=[dict(x, **stands[int(x["n"])]) if isinstance(x, dict) and str(x.get("n") or "").strip().isdigit() and int(x["n"]) in stands else x for x in d["scenes"]])
         hears = told(script); system = DIRECTOR + "\n\n" + of_order(brief, hears) + f"\n{hears}\nSOUNDS: " + ", ".join(PP.hit_names())
-        with PF._booked_as(PP.SHOTS_STEP): _people, new = CW.ask_read(PP._PaintPurse(PF._purse(p, "check", keep)), ask or CW._door, PP.SHOTS_STEP, system, prompt, lambda d: read(whole(d), part, rows, clock, flow["people"]))      # who is who stands: only the deeds are taken
+        money = PF._purse(p, "check", keep)
+        go = lambda who: CW.ask_read(PP._PaintPurse(money), SD.counting(money, len(part), ask or CW._door) if who else ask or CW._door, PP.SHOTS_STEP, system, prompt, lambda d: read(whole(d), part, rows, clock, flow["people"]), **({"role": who} if who else {}))      # who is who stands: only the deeds are taken
+        with PF._booked_as(PP.SHOTS_STEP): _people, new = SD.directed(money, len(part), go)      # the mend is the scene director's too
     except Exception as e: log(f"comic film {p['id']}: its scenes were not told again ({type(e).__name__}: {scrub(e)[:120]})", "WARN", p["id"]); return []
     changed = set()
     for k, s in zip(todo, new):

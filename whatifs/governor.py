@@ -831,16 +831,36 @@ def redrawn_inr():
     """What the plan counts for one redrawn Short (SHORT_KEEP_INR), never above the Short's stop. The stop itself is not touched."""
     return _kept_inr("SHORT_KEEP_INR", _short_stop())
 
+def films_bare_inr():
+    """What the last three finished films cost without what is planned beside a film or gives way in it (the machine, every bought clip, the stronger director, its own music): the dearest,
+    with no tenth on top. None until three have ended. It is what a film asks of its own stop (paintalive.bare_film_inr): it rises when a film costs more and only then."""
+    if costs_unread(): return None
+    CF = road("comicfilm")
+    gave = {str(d.get("id")): float(d.get("director_more") or 0) + float((d.get("music") or {}).get("usd") or 0) * S("USD_INR", float) + float((d.get("music") or {}).get("ask_inr") or 0) for _r, d in (CF.papers() if CF else ())}
+    apart = {}
+    for x in store().rows("Cost_Log"):
+        item = str(x.get("item") or "")
+        if (item in ("rented_machine", "hero_clip") or item.startswith("clip_")) and x.get("basis") != "summary":
+            fid = str(x.get("episode_id") or "").split("|")[0]; apart[fid] = apart.get(fid, 0.0) + float(x.get("inr") or 0)
+    got = []
+    for r in sorted((r for r in store().rows("Specials") if r.get("kind") == "setfilm" and r.get("format") == "comic" and r.get("id")), key=lambda r: str(r.get("ts") or ""), reverse=True):
+        fid = str(r["id"]); cost = _paid_for({fid}) - apart.get(fid, 0.0) - gave.get(fid, 0.0)
+        if cost > 0: got.append(cost)
+        if len(got) == 3: return max(got)
+    return None
+
 def keeps_write():
     """THE ONE WRITER of the two keeps; the daily money step calls it (costguard.spend_monitor). A long film still owed keeps the dearest of the last three finished ones and a tenth, never above COMIC_FILM_MAX_INR; fewer than three: empty = that stop.
     A redrawn Short: the dearest of the last five and a tenth, never above STORY_FILM_MAX_INR; none yet: the cell stays. A film's cost is every row of Cost_Log with its id. Nothing is written while a cost cannot be read.
     Returns the cells written."""
     if costs_unread(): return {}
     from whatifs import shorts2 as SH
-    # the machine's rupees and the clips bought beside a film's price are planned on their own lines (long_keep_inr, paintalive): a keep holds neither
+    # the machine's rupees and the clips bought beside a film's price are planned on their own lines (long_keep_inr, paintalive): a keep holds neither,
+    # nor what gives way inside a film before it could cost one (flowplan.carries): the stronger director's extra and its made music
     beside = {}
     CF = road("comicfilm")
-    for _r, d in (CF.papers() if CF else ()): beside[str(d.get("id"))] = float(d.get("beside_inr") or 0)
+    for _r, d in (CF.papers() if CF else ()):
+        beside[str(d.get("id"))] = float(d.get("beside_inr") or 0) + float(d.get("director_more") or 0) + float((d.get("music") or {}).get("usd") or 0) * S("USD_INR", float) + float((d.get("music") or {}).get("ask_inr") or 0)
     machine = lambda i: sum(float(r.get("inr") or 0) for r in store().rows("Cost_Log") if r.get("item") == "rented_machine" and str(r.get("episode_id") or "").split("|")[0] == i and r.get("basis") != "summary")
     def dearest(rows, n):
         got = []

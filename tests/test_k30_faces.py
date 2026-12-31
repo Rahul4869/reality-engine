@@ -308,7 +308,7 @@ def test_the_finer_painter_thinks_hard_is_counted_at_ten_cents_and_may_be_slow(m
         def get(self, url, **k): return R(200, {"status": "COMPLETED" if clock[0] >= 600 else "IN_PROGRESS"} if url.endswith("s") else {"images": []})
     monkeypatch.setattr(SK, "_key", lambda provider: "k"); monkeypatch.setattr(SK, "_clock", lambda: clock[0]); monkeypatch.setattr(SK, "_sleep", lambda s: clock.__setitem__(0, clock[0] + s))
     SK.call("pic_gpt_wide", "a hook", refs=[(b"x", "image/png")], http=Refuses())
-    assert sent[0]["reasoning_effort"] == "high" and SK.KINDS["pic_gpt_wide"]["bound"] == 0.10
+    assert sent[0]["reasoning_effort"] == "high" and SK.KINDS["pic_gpt_wide"]["bound"] == 0.11      # K38: quality high, USD 0.03945 a picture
     assert SK._fal("m", {}, Slow())[0] == "paid" and clock[0] >= 600
 
 

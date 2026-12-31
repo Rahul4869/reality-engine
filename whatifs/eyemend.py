@@ -53,8 +53,8 @@ def _faults(a, flows):
 def usual_inr(p, sec):
     """What the step adds to the walk of a film's cost: the second look and, on a painted film, the shots asked again. The first look is the door's look, counted there already."""
     if not on() or (p.get("eye") or {}).get("done"): return 0.0
-    from whatifs import comiccheck as CC, comicfilm as CF, paintfilm as PF, paintplan as PP
-    return CC.watch_inr(sec, usual=True) + (PF.shot_parts() * PF.ask_usual(PP.SHOTS_STEP) if CF._painted_counting(p) else 0.0)      # the painter is asked for every part again
+    from whatifs import comiccheck as CC, comicfilm as CF, paintfilm as PF, paintplan as PP, scenedirector as SD
+    return CC.watch_inr(sec, usual=True) + (PF.shot_parts() * PF.ask_usual(PP.SHOTS_STEP) - SD.usual_more_inr() if CF._painted_counting(p) else 0.0)      # the painter is asked for every part again (a scene director's dearer mend is asked for at its own call: scenedirector)
 
 
 # ------------------------------------------------------------------ the sound mends, read by comicfilm.bed and comicfilm.sound
