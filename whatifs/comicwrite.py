@@ -967,6 +967,15 @@ class Book:
         self.usual += d["usual"]; self.top += d["most"]; _quiet(d["result"]); return d["result"]
 
 
+def _reader_said(e):
+    """Job 100 (c): True only when the reader itself refused the reply in its own words (a ValueError), not a JSON error, not a failed ask, not a program error."""
+    import json as _j
+    from whatifs import firsttry as FT
+    w = str(e or "").strip()
+    return type(e) is not _Failed and isinstance(e, ValueError) and not isinstance(e, _j.JSONDecodeError) and bool(w) and w != "no answer" \
+        and not w.startswith("model did not return valid JSON") and not FT.program_error(w)
+
+
 class _Failed(Exception):
     """The ask itself raised (every model failed, a reply was cut): one more try, as for a reply that cannot be read."""
 
@@ -1016,6 +1025,7 @@ def ask_read(purse, ask, step, system, prompt, read, role=None):
     if at: purse.direct = False
     from whatifs import firsttry as FT
     maker = FT.MAKER_OF_STEP.get(step); prompt = _prompt(prompt, FT.taught(maker))      # Q1: what came back to this maker before
+    own = False
     for n in range(2):
         try:
             if at: purse.n = n
@@ -1023,10 +1033,10 @@ def ask_read(purse, ask, step, system, prompt, read, role=None):
             if r is None and _may_fall(step): return None
             if r is None: raise ValueError("no answer")
             _quiet(r); d = _json(r); _quiet(d); out = _unwrapped(read, d); keep({"result": out})      # the job's log is public and the film is not out: neither is a reply that is refused
-            if n: FT.refused(maker, why, FT.film_of(purse))
+            if n and own: FT.refused(maker, why, FT.film_of(purse))      # job 100 (c): only a reader's own no teaches the next maker
             return out
-        except (_Failed, ValueError, KeyError, TypeError, AttributeError, IndexError) as e: why = str(e)[:1200] or type(e).__name__; more = str(getattr(e, "again", ""))      # RULES 53: what is to be mended goes along where its reader names it. 27 Dec 2026: the second try hears every fault (200 letters held one of nine)
-    FT.refused(maker, why, FT.film_of(purse), "fallback")
+        except (_Failed, ValueError, KeyError, TypeError, AttributeError, IndexError) as e: why = str(e)[:1200] or type(e).__name__; more = str(getattr(e, "again", "")); own = _reader_said(e)      # RULES 53: what is to be mended goes along where its reader names it. 27 Dec 2026: the second try hears every fault (200 letters held one of nine)
+    if own: FT.refused(maker, why, FT.film_of(purse), "fallback")
     from whatifs.core import log; no = _NO in why; why = why[:200] + (f"; the writer {_NO}" if no and _NO not in why[:200] else "")
     log(f"comic writing: {step} held after one more try: {why[:160]}", "WARN", purse.ep if hasattr(purse, "ep") else purse.p.ep)
     keep({"held": f"{step}: the reply could not be read twice ({why})"})
