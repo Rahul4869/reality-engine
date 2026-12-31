@@ -757,12 +757,12 @@ def _kept(p, wd, n, idea, part, fname, path, fault=""):
     return {"n": n, "idea": idea, "path": path, "part": part, "faults": faults, "facts": facts}
 
 
-def _buy_one(p, script, wd, ref, n, idea, part, fname, fault="", skip_pays=False):
+def _buy_one(p, script, wd, ref, n, idea, part, fname, fault="", skip_pays=False, now=False):
     """One loud picture bought through the sellers' door inside the film's purse and kept at once: (candidate or None, money stopped)."""
     from whatifs import comicfilm as CF, sellers as SL, setfilm as SF
     path = os.path.join(wd, fname)
     slot = f"{p.get('id') or ''}|loud|{part}"
-    use_later = SL.pic_later_active(slot, p)
+    use_later = not now and SL.pic_later_active(slot, p)      # now: nobody waits for a half-price order
     try: fine = not (use_later and SL.pic_known(slot)) and part not in (p.get("loud_paid") or []) and _fine(p, slot, part, order(idea, script, fault), path, _refs(script, ref))
     except SL.Unsettled as e:
         _lose(p, part); return {"n": n, "idea": idea, "path": path, "part": part, "faults": [("lost", f"paid for, but no file came: not bought again ({scrub(e)[:100]})")], "facts": {}}, False
@@ -1080,3 +1080,82 @@ def pick(candidates, wd=None, fid=None, p=None):
                      loud_ideas=[c.get("idea") for c in candidates if isinstance(c.get("idea"), dict)])
         except Exception as e: log(f"loud covers for {fid}: their row was not noted ({scrub(e)[:120]})", "WARN", fid)
     return out
+
+
+# ------------------------------------------------------------------ the shelf (1 Jan 2027): the better of the two goes up (besidehit.shelf)
+SHELF_FAULT = "nobody taps it beside real thumbnails: show one person calm and one person shocked, both faces plain at phone size, at the moment BEFORE it is decided"
+
+
+def _may_lead(row, said):
+    """May the second cover go up first? Not where its scene comes after second 30 while the first's comes before; one that comes after second 10 while the first's does not only by a clear win: he taps it and not the first (the promise is seen early, law 16)."""
+    from whatifs import filmlaws as FL
+    if not FL.click_kept_on(): return True
+    got = row.get("loud_covers") or []; at = [c.get("at_s") if isinstance(c, dict) else None for c in got]
+    if len(at) != 2 or not all(isinstance(t, (int, float)) and not isinstance(t, bool) for t in at): return True
+    if at[1] <= max(10.0, at[0]) + 1e-6: return True
+    return at[1] <= 30.0 + 1e-6 and (at[0] > 10.0 + 1e-6 or said[1]["place"] is not None and said[0]["place"] is None)
+
+
+def _put(covers, fid, files, feats, chosen, order=None):
+    """The two files as cover one and two, and the film's row told what each is made of."""
+    from whatifs import clickrules as CK
+    held = []
+    for f in files:
+        with open(f, "rb") as h: held.append(h.read())
+    CK.note(fid, **({"loud_covers": feats, "loud_chosen": chosen} if feats else {}), **({"order": order} if order else {}))
+    for f, data in zip(covers, held):
+        with open(f, "wb") as h: h.write(data)
+
+
+def _again_once(p, script, wd, numbers):
+    """The cover step told once what the shelf showed: one second try of the first of these ideas that had none, inside RETRY_MOST and the film's own money, bought at once (no film waits for it). Its candidate when it passes its look, else None."""
+    from whatifs import comicfilm as CF, paintfilm as PF, storyrun as STR, tellkind as TK
+    ideas_list = p.get("loud_ideas") or []; paid, lost = list(p.get("loud_paid") or []), list(p.get("loud_lost") or [])
+    part = str(p.get("shelf_again") or ""); bought = bool(part)      # a job that died after this buy finds its picture
+    if not bought:
+        tried = {x for x in paid + lost if str(x).endswith("b")}
+        part = next((f"loudcover{n}b" for n in numbers if isinstance(n, int) and 0 < n <= len(ideas_list) and f"loudcover{n}b" not in tried), "")
+        if not part or len(tried) >= RETRY_MOST or CF.second_telling(p) or not CF._optional(p, "a new cover after the shelf", CF.picture_inr() + 2 * STR.look_inr(), "check"): return None
+    n = int(part[len("loudcover"):-1]); fname = f"loud{n}b.jpg"; path = os.path.join(wd, fname); idea = ideas_list[n - 1]
+    if part in lost: return None
+    script = dict(script or {}, title=p.get("title") or (script or {}).get("title") or "")
+    if kind_of(script) == "LOVE": idea = dict(idea, lovers=True)
+    if bought:
+        if not os.path.isfile(path): return None
+        faults, facts = measure(path, idea=idea); c = {"n": n, "idea": idea, "path": path, "part": part, "faults": faults, "facts": facts}
+    else:
+        ref = _ref(p, script, wd, PF._main_face_ref(script, wd) if PF.is_painted(script) else None)
+        if not ref and PF.on(): return None
+        p["shelf_again"] = part; CF._keep(p)
+        c, _stop = _buy_one(p, script, wd, ref, n, idea, part, fname, SHELF_FAULT, now=True)
+    if c is None or c["faults"] and not _colour_only(c): return None
+    if k := TK.of(script.get("paper")): p["tell_kind"] = k
+    _vision([c], wd, p, f"loud_sheet{n}b.jpg")
+    return c if not c["faults"] or _colour_only(c) else None
+
+
+def shelved(p, script, wd, covers):
+    """The film's two covers as they go up: looked at among eight real ones (besidehit.shelf), the better one first. Neither tapped = one new try told why, and it goes up only if it does better there. It never holds a film back: whatever fails, the covers stay as they were."""
+    from whatifs import besidehit as BH, clickrules as CK
+    fid = p.get("id")
+    try:
+        got = BH.shelf(p, covers)
+        if not got: return covers
+        row = CK.row(fid); said = got["said"]; best = got["best"] if got["best"] == 0 or _may_lead(row, said) else 0
+        feats, chosen, order = list(row.get("loud_covers") or []), list(row.get("loud_chosen") or []), row.get("order") or {}
+        if best == 1:
+            if len(feats) == 1: feats.append({})      # one loud picture and one that is not
+            _put(covers, fid, covers[::-1], feats[::-1], chosen[::-1], {**order, "a": order["b"], "b": order["a"]} if order.get("a") and order.get("b") else None)
+            feats, chosen, said = feats[::-1], chosen[::-1], said[::-1]
+        new = None
+        if all(x["place"] is None for x in said) and (c := _again_once(p, script, wd, chosen)):
+            f = _resize_under(c["path"], os.path.join(wd, "cover_new.jpg")); seen = BH.shelf_look(p, f, got["others"])
+            if seen and BH.shelf_score(seen) > BH.shelf_score(said[0]):
+                i = c["idea"]; new = {"n": c["n"], **{k: i.get(k) for k in ("moment", "thing_giant", "from_line")}, "word": i.get("word") or "", **({"at_s": i["at_s"]} if "at_s" in i else {})}
+                if _may_lead({"loud_covers": [(feats or [{}])[0], new]}, [said[0], seen]):
+                    _put(covers, fid, [f, covers[0]], [new, (feats or [{}])[0]], [c["n"], *chosen[:1]]); said = [seen, said[0]]
+                else: new = None
+        CK.note(fid, shelf={"swapped": best == 1, "new": bool(new), "said": said})
+        log(f"comic film {fid}: on the shelf {'its new cover' if new else 'its second cover' if best else 'its first cover'} goes up ({'tapped' if said[0]['place'] is not None else 'not among the three tapped'})", "INFO", fid)
+    except Exception as x: log(f"comic film {fid}: its covers were not looked at on the shelf ({scrub(x)[:160]}): the first goes up", "WARN", fid)
+    return covers

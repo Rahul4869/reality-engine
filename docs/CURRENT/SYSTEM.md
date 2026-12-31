@@ -476,7 +476,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/baitclip.py | Bait clips: one 3:4 teaser cut from a finished long film and posted once to Instagram and Facebook. |
 | whatifs/bakeoff.py | One-time, hand-started clip-model bake-off: the same scenes animated by the current hero model and each candidate, capped by BAKEOFF_CAP_INR. |
 | whatifs/beat.py | The beat sheet: a Short's plan is made to the numbers of the top Shorts, a miss is mended for free or put on record, never a hold. |
-| whatifs/besidehit.py | THE BESIDE HIT (28 Dec 2026): one known long hit beside our opening and our highest moment, one look a film, its mends through the viewer's own rows, a note and a lesson. |
+| whatifs/besidehit.py | THE BESIDE HIT (28 Dec 2026): one known long hit beside our opening and our highest moment, one look a film, its mends through the viewer's own rows, a note and a lesson; and our two covers on a shelf of real ones. |
 | whatifs/brain.py | Channel Brain, the learning core: video features, engaged-view outcomes, Technique_Evidence (Beta-binomial), Thompson sampling with a holdout, forecasts and the weekly 'what we learned'. |
 | whatifs/breakout.py | Breakout Protocol checks and tools: promise-paid, the aliveness (still-photo) detector, the Breakout Score and the 48-hour breakout monitor. |
 | whatifs/breath.py | THE BREATH (T1, 29 Dec 2026): a passage is one take and is laid as one piece, only its silence is touched, and the shots take their length from it. |
@@ -516,7 +516,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/cutout.py | THE STORY ROAD, a drawing cut from the plain ground it was drawn on: any plain ground (cut), and the green, blue or magenta one of a loose piece, with thin hair and no coloured rim (matte, parts). |
 | whatifs/dash.py | The phone dashboard's data snapshot and its taps (never contains secrets, scripts or unreleased premises). |
 | whatifs/data.py | Seed data loaded into the Sheet at setup: topic grids, banned list, strategy pools, director lessons. |
-| whatifs/daytwo.py | Day-two title and cover rescue for drawn long films. |
+| whatifs/daytwo.py | Day-two rescue for drawn long films: one change at a time, title or cover, a second one three days later, and the wake list for old films. |
 | whatifs/decided.py | The pipeline checks itself against what was decided: one list, three answers, and the mends that need no hand. |
 | whatifs/deeptrial.py | The monthly Deep Trial: one long slot a month becomes a ~20-minute episode. |
 | whatifs/demand.py | Search demand for bench premises from the YouTube search API (no scraping): did one film on this idea get there. |

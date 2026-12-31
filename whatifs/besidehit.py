@@ -1,6 +1,6 @@
-"""THE BESIDE HIT (28 Dec 2026): one known long hit beside our opening and our highest moment, one look a film, its mends through the viewer's own rows, a note and a lesson. See docs/CURRENT/SYSTEM.md."""
+"""THE BESIDE HIT (28 Dec 2026): one known long hit beside our opening and our highest moment, one look a film, its mends through the viewer's own rows, a note and a lesson; and our two covers on a shelf of real ones. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
-import json, math, os, re, statistics
+import hashlib, json, math, os, re, statistics
 
 from whatifs.core import S, iso, log, now_utc, parse_iso, safe_rows, scrub, store
 from whatifs import direction as DIR
@@ -478,6 +478,140 @@ def run(p, script, v, wd, film=None, ask=None, pay=None, keep=False):
     script["beside_hit"] = rec
     _lesson(p, script, h, words)
     return {"hit": h, "mend": ms, "record": rec}
+
+
+# ------------------------------------------------------------------ the shelf (1 Jan 2027): our cover among eight real ones, as a phone shows them
+SHELF_N, SHELF_FIRST = 8, 3      # so many covers of others beside ours; ours wins its place when it is among the first so many he taps
+SHELF_TILE, SHELF_BAR, SHELF_GAP = (352, 198), 30, 12      # three tiles and the white between them are a phone's width (1080); the number stands under its picture, never on it
+SHELF_SYSTEM = "You look at your phone and tap what you cannot leave alone. You say only what you see. Answer with JSON only."
+SHELF_ASK = ("THE SHELF. This is your phone now: nine thumbnails, each with its number under it. "
+             "FIRST, before you study anything: which three do you tap first, the strongest pull first? "
+             "THEN say of each of the nine what you see at this size: happens (what happens in it, one short phrase, or empty when you cannot tell), strong (who is strong or calm in it, or empty), shocked (who is shocked or afraid in it, or empty). "
+             "Answer ONLY with this JSON: {\"tap\": [<number>, <number>, <number>], \"seen\": [{\"n\": 1, \"happens\": \"\", \"strong\": \"\", \"shocked\": \"\"}, ...]}, in number order.")
+WAVE_FILMS, WAVE_CHANNELS, WAVE_D = 3, 3, 8      # a wave: so many films of so many channels on one wish, public in the last so many days
+
+
+def shelf_on():
+    """The switch SHELF_ON: TRUE = a finished long film's two covers are looked at among eight real ones before the upload, and its title is searched once more on the day it goes up."""
+    try: return bool(S("SHELF_ON", bool))
+    except Exception: return False
+
+
+def wave_rows(now=None):
+    """The films of the wave board (whatifs/wave.py, rows(now)): [{video_id, title, channel, published, wish}]; [] while that file is missing or it gives nothing. The one door to it."""
+    try:
+        from whatifs import wave as WV
+        return [r for r in WV.rows(now or now_utc()) or [] if isinstance(r, dict) and str(r.get("video_id") or "").strip()]
+    except ImportError: return []
+    except Exception as x: log(f"the wave board was not read ({scrub(x)[:100]})", "WARN"); return []
+
+
+def waves(now=None):
+    """[(wish, its films)] of this week: WAVE_FILMS different films from WAVE_CHANNELS different channels on one wish."""
+    now = now or now_utc(); by = {}
+    for r in wave_rows(now):
+        wish, age = " ".join(str(r.get("wish") or "").split()), _age(r.get("published"), now)
+        if wish and age is not None and 0 <= age <= WAVE_D: by.setdefault(wish.lower(), (wish, {}))[1][str(r["video_id"])] = r
+    return [(wish, list(got.values())) for wish, got in by.values()
+            if len(got) >= WAVE_FILMS and len({str(r.get("channel_id") or r.get("channel") or r["video_id"]).strip().lower() for r in got.values()}) >= WAVE_CHANNELS]
+
+
+def shelf_ids(now=None):
+    """The films whose covers may stand beside ours, best first: the wave's freshest, then the freshest long hits on record. Never one of ours."""
+    from whatifs import smallwatch as SW
+    now = now or now_utc(); ours = {str(r.get("yt_id") or "") for r in safe_rows("Specials")} - {""}
+    fresh = lambda rows: sorted(rows, key=lambda r: _when(r.get("published")), reverse=True)
+    def long_hit(c):
+        age = _age(c.get("published"), now)
+        return c.get("length_s", 0) > 180 and _num(c.get("views")) >= SW.LONG_VIEWS and age is not None and 0 <= age <= SW.LONG_DAYS and not 0 < _num(c.get("multiple")) < SW.LONG_TIMES
+    out = [str(r["video_id"]) for r in fresh(wave_rows(now))] + [str(c["video_id"]) for c in fresh([c for c in _candidates(now) if long_hit(c)])]
+    return [v for v in dict.fromkeys(out) if v not in ours]
+
+
+def _shelf_thumb(vid):
+    """One public thumbnail as a tile, looked at in memory and never kept; None = it could not be had."""
+    import base64, io
+    from PIL import Image
+    from whatifs import core, marketeye as ME
+    if core.FAKE: return None
+    got = ME._fetch(f"https://i.ytimg.com/vi/{vid}/mqdefault.jpg")
+    if not got: return None
+    try: return Image.open(io.BytesIO(base64.b64decode(got[1]))).convert("RGB").resize(SHELF_TILE)
+    except Exception: return None
+
+
+def shelf_others(now=None):
+    """SHELF_N tiles of real films, or [] when so many cannot be had: a shelf with empty places judges nothing."""
+    out = []
+    for vid in shelf_ids(now)[:2 * SHELF_N]:
+        if (tile := _shelf_thumb(vid)) is not None: out.append(tile)
+        if len(out) == SHELF_N: return out
+    return []
+
+
+def shelf_place(fid):
+    """The place of our cover on the board, 0 to 8: another for each film, the same for the covers of one film."""
+    return int(hashlib.sha256(str(fid).encode()).hexdigest(), 16) % (SHELF_N + 1)
+
+
+def _shelf_board(cover, others, place):
+    """The board as a small picture in memory: (mime, base64)."""
+    import base64, io
+    from PIL import Image, ImageDraw, ImageFont
+    with Image.open(cover) as im: ours = im.convert("RGB").resize(SHELF_TILE)
+    tiles = list(others[:place]) + [ours] + list(others[place:]); w, h = SHELF_TILE[0] + SHELF_GAP, SHELF_TILE[1] + SHELF_BAR
+    board = Image.new("RGB", (3 * w - SHELF_GAP, 3 * h), (255, 255, 255)); dr = ImageDraw.Draw(board); font = ImageFont.load_default(size=24)
+    for k, tile in enumerate(tiles):
+        x, y = k % 3 * w, k // 3 * h; board.paste(tile, (x, y)); dr.text((x + SHELF_TILE[0] // 2 - 7, y + SHELF_TILE[1]), str(k + 1), fill=(0, 0, 0), font=font)
+    buf = io.BytesIO(); board.save(buf, "JPEG", quality=88); return "image/jpeg", base64.b64encode(buf.getvalue()).decode()
+
+
+def _shelf_read(ans, place):
+    """What the look says of our cover: {place: 0 to 2 among his taps or None, happens, strong, shocked}; None = the answer cannot be read."""
+    if not isinstance(ans, dict) or not isinstance(ans.get("tap"), list): return None
+    try: taps = [int(x) for x in ans["tap"][:SHELF_FIRST]]
+    except (TypeError, ValueError): return None
+    if len(set(taps)) != SHELF_FIRST or not all(1 <= t <= SHELF_N + 1 for t in taps): return None
+    mine = {}
+    for x in ans.get("seen") if isinstance(ans.get("seen"), list) else ():
+        try:
+            if isinstance(x, dict) and int(x.get("n")) == place + 1: mine = x
+        except (TypeError, ValueError): pass
+    said = lambda k: "" if (t := " ".join(str(mine.get(k) or "").split())[:120]).lower().strip(".") in ("empty", "none", "nobody", "no one", "nothing", "n/a", "-") else t
+    return {"place": taps.index(place + 1) if place + 1 in taps else None, **{k: said(k) for k in ("happens", "strong", "shocked")}}
+
+
+def shelf_score(r):
+    """How well a cover did: first its place among his three taps, then how much of it is plain at this size."""
+    return (SHELF_FIRST - r["place"] if r["place"] is not None else 0, sum(bool(r[k]) for k in ("happens", "strong", "shocked")))
+
+
+def shelf_look(p, cover, others, ask=None):
+    """One cheap look at one cover on the board, kept by the cover's own bytes: a later job never pays it again, also when this one is killed in it. None = no answer."""
+    from whatifs import comicfilm as CF, models as M, tellkind as TK
+    fid = str(p.get("id") or ""); place = shelf_place(fid)
+    with open(cover, "rb") as f: key = f"{fid}|shelf|{hashlib.sha256(f.read()).hexdigest()[:16]}"
+    ans = CF.look_kept(key)
+    if ans is None:
+        if key in (p.get("shelf_asked") or ()): return None
+        p.setdefault("shelf_asked", []).append(key); CF._keep(p)
+        ans = (ask or M.ask_vision)(DIR.head(SHELF_SYSTEM), (TK.one(p, be=True) or "You are the film's viewer.") + " " + SHELF_ASK, [_shelf_board(cover, others, place)], episode=fid)
+        CF.keep_look(key, ans)
+    return _shelf_read(ans, place)
+
+
+def shelf(p, covers, ask=None, now=None, others=None):
+    """Both covers of a finished film among eight real ones, one look each, blind: he is never told which is ours. {best: the index of the better one, said: [what he saw of each], others}; None = there is no
+    shelf, no money or no answer that can be read, and the first cover stays the first."""
+    from whatifs import comicfilm as CF, governor as G, storyrun as STR
+    if not shelf_on() or len(covers) != 2 or not all(os.path.isfile(str(c)) for c in covers): return None
+    others = shelf_others(now) if others is None else others
+    if len(others) != SHELF_N: log(f"the shelf: fewer than {SHELF_N} real covers can be had - {p.get('id')} keeps its first cover", "INFO", p.get("id")); return None
+    need = 2 * STR.look_inr()
+    if not CF._optional(p, "its covers beside real ones", need, "check") or not G.extras_allowed(need, kind="film", ref=p.get("id"))[0]: return None
+    said = [shelf_look(p, c, others, ask) for c in covers]
+    if None in said: log(f"the shelf: no answer that can be read - {p.get('id')} keeps its first cover", "WARN", p.get("id")); return None
+    return {"best": 1 if shelf_score(said[1]) > shelf_score(said[0]) else 0, "said": said, "others": others}
 
 
 # short aliases for callers that name the same two verbs differently
