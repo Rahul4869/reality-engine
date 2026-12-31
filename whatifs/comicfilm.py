@@ -1959,7 +1959,8 @@ def _note_click_s(p, script, wd):
 
 def covers(p, script, wd):
     """The film's covers, with the start second of thumbnail one's scene kept on the film's record when law 16 is on."""
-    out = _covers(p, script, wd)
+    from whatifs import loudcover as LC
+    out = LC.shelved(p, script, wd, _covers(p, script, wd))      # 1 Jan 2027: the better of the two beside real ones goes up
     try: _note_click_s(p, script, wd)
     except Exception as x: log(f"comic film {p.get('id')}: click_s was not noted ({scrub(x)[:120]})", "WARN", p.get("id"))
     return out
@@ -3521,6 +3522,21 @@ def _no_flow(p, script):
     p["no_flow"] = True; _keep(p)
     NT.send("uploads_private", f"The film '{p.get('title') or p['id']}' cannot be made of moving scenes. It is finished the older way, goes up private and stays private.", episode=p["id"], dedupe_key=f"uploads_private|noflow|{p['id']}")
 
+def _free_title(row):
+    """1 Jan 2027: on the day of its upload a film's title is searched once more in double quotes; comicidea.TAKEN films or more = the first of its two more titles that keeps the rules and is free. No search left, nothing free, no answer = its title stays."""
+    from whatifs import besidehit as BH, clickrules as CK, comicidea as CI, demand as DM
+    fid, title = row["id"], row["title"]
+    if not BH.shelf_on(): return title
+    try:
+        found = lambda t: len(DM._views_for(f'"{t}"') or [])
+        if found(title) < CI.TAKEN: return title
+        more = list(CK.row(fid).get("more_titles") or []); ours = [r.get("title") for r in store().rows("Specials")]
+        for t in more:
+            if CK.title_faults(t, taken=ours) or found(t) >= CI.TAKEN: continue
+            CK.note(fid, more_titles=[x for x in more if x != t], title_was=title); log(f"comic film {fid}: its title is taken by now, it goes up under its second one", "INFO", fid); return t
+    except Exception as x: log(f"comic film {fid}: its title was not searched again ({scrub(x)[:100]}): it stays", "WARN", fid)
+    return title
+
 def send(row, private, now=None):
     """The passed film goes to YouTube: public by the door every long film goes (COMIC_ON TRUE), else PRIVATE; its cover. The row says SENDING before the upload is asked. A broken upload is no end: our own list
     of uploads is asked first (the film may be up, its answer lost); only a readable list without it sends it again, RESENDS times, RESEND_H apart, and then it is held with one card. A list that cannot be
@@ -3604,9 +3620,10 @@ def send(row, private, now=None):
             if not at:      # JOB K30 G3: no free hour: never public at once: it waits
                 log(f"comic film {fid}: no free hour for it, it waits", "INFO", fid); _try(fid, dict(old, after=later_at, noslot=later_at), now); return {"status": was}
     title = (old.get("title") if was == SENDING else None) or row["title"]
+    if was != SENDING and not hf and (free := _free_title(row)) != title: title = free; desc, tags = _words(dict(row, title=title), dict(rec, title=title))
     sec = (old.get("sec") if was == SENDING else None) or row.get("sec")
     _try(fid, {"n": n, "after": later_at, "first": first, "title": title, "sec": sec, "sha": _sha, "private": private, **({"at": at} if at else {}), **{k: old[k] for k in ("again", "yt_no", "struck") if old.get(k)}}, now)
-    store().update("Specials", "id", fid, {"status": SENDING})
+    store().update("Specials", "id", fid, {"status": SENDING, **({"title": title} if title != row["title"] else {})}); row = dict(row, title=title)
     try:
         if private: got = {"yt_id": PUB.yt_upload(path, title, desc, tags, privacy="private", ai_label=REL.ai_answer({"kind": KIND}), category="24"), "status": "PRIVATE (the desk looks at it and opens it)"}
         elif hf: got = {"yt_id": PUB.yt_upload(path, title, desc, tags, publish_at=at, privacy="private", ai_label=REL.ai_answer({"kind": KIND}), category="24"), "status": "POSTED"}      # its hour, and no door of our own films: it was handed in finished

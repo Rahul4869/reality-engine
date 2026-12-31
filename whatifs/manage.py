@@ -1273,6 +1273,10 @@ def learn():
     try:
         from whatifs import daytwo as DT2; DT2.read()
     except Exception as x: log(f"the day-two check was not read: {scrub(x)}", "WARN")
+    try:                                                         # 1 Jan 2027: the wake list, never in a pause
+        from whatifs import daytwo as DT3
+        if not paused(): DT3.wake()
+    except Exception as x: log(f"the wake list was not read: {scrub(x)}", "WARN")
     try:                                                         # 26 Dec 2026: the plan against the facts, one row a day a pair (tab Plan_Facts), never in a pause, Rs 0 of its own
         from whatifs import facts as FCT; FCT.daily()
     except Exception as x: log(f"the plan was not compared with the facts: {scrub(x)}", "WARN")

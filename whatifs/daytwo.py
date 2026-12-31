@@ -1,4 +1,4 @@
-"""Day-two title and cover rescue for drawn long films. See docs/CURRENT/SYSTEM.md."""
+"""Day-two rescue for drawn long films: one change at a time, title or cover, a second one three days later, and the wake list for old films. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
 
 import datetime as dt
@@ -23,6 +23,10 @@ CTR_FLOOR, CTR_MEDIAN_SHARE = 0.025, 0.6
 WORSE_KEEP_SHARE = 2.0 / 3.0
 PRIOR_N = 5
 MAX_LESSON_LINES = 3
+SECOND_AFTER_H, SECOND_LAST_D = 72.0, 14      # still hardly shown or not clicked so long after the first change: the other of the two, once; after so many days the film is the wake list's
+WAKE_AGE_D, WAKE_VIEWS, WAKE_DAYS = 14, 50, 7      # an old film nobody watches any more: older than so many days, under so many views in its last so many days
+WAKE_GAP_D, WAKE_FILM_D, WAKE_LAST_D = 7, 60, 12      # one film in so many days, one film once in so many days; judged after WAKE_DAYS days of figures, at the latest after so many days
+WAKE_ALIKE = 0.6      # so much of a wave's wish is said by the film's title and wish
 TITLE_SYSTEM = (
     "You write one replacement YouTube title for a cartoon what-if film. "
     "From its first ten seconds, state the impossible thing in other words. "
@@ -130,6 +134,20 @@ def _reach_after(yt, change_day):
     if total <= 0:
         return 0.0, None
     return total, sum(i * c for i, c in rows) / total
+
+
+def _tab_days(after_day, most=None):
+    """The days YouTube's reach report has at all after after_day, oldest first: a film without a row on them was shown to nobody."""
+    days = sorted({str(r.get("date") or "")[:10] for r in store().rows("Reach") if str(r.get("date") or "")[:10] > after_day})
+    return days[:most] if most else days
+
+
+def _after(yt, change_day):
+    """(impressions, ctr 0..1, days) since change_day; a film with no row while the report goes on was shown to nobody: (0.0, 0.0, days). (None, None, n) = a figure cannot be read."""
+    n = _days_there(yt, change_day)
+    if not n: return (0.0, 0.0, n) if (n := len(_tab_days(change_day))) else (None, None, 0)
+    imp, ctr = _reach_after(yt, change_day)
+    return imp, (0.0 if imp == 0 else ctr), n
 
 
 def _life_row(fid, yt):
@@ -313,10 +331,10 @@ def _lawful(t, words=""):
     return not CKR.on() or not CKR.title_faults(t, words, taken=[r.get("title") for r in store().rows("Specials")])
 
 
-def _second_title(row_s, cc, old_title):
-    for cand in (cc.get("title_b"), cc.get("alt_title"), row_s.get("title_b")):
+def _second_title(row_s, cc, old_title, tried=()):
+    for cand in (cc.get("title_b"), cc.get("alt_title"), row_s.get("title_b"), *(cc.get("more_titles") or ())):
         t = " ".join(_ascii(cand).split())
-        if t and t.lower() != old_title.lower() and _lawful(whole_words(t, 60), _cover_text(cc)):
+        if t and t.lower() != old_title.lower() and whole_words(t, 60).lower() not in tried and _lawful(whole_words(t, 60), _cover_text(cc)):
             return whole_words(t, 60)
     return ""
 
@@ -349,55 +367,93 @@ def _write_title(opening, old_title, fid, words=""):
     return ""
 
 
-def _cover_paths(fid, cc, need_b=True):
-    if need_b and (cc.get("swap") or {}).get("step") in ("B", "done"):
-        return None, None
-    try:
-        wd = CK._covers(fid)
+def _cover_file(fid, name):
+    """One of the film's kept covers on this disk, or None."""
+    try: path = os.path.join(CK._covers(fid), os.path.basename(str(name)))
     except Exception as e:
-        log(f"daytwo {fid}: covers could not be fetched ({scrub(e)[:120]})", "WARN", fid)
-        return None, None
-    c1, c2 = os.path.join(wd, "cover1.jpg"), os.path.join(wd, "cover2.jpg")
-    return (c1 if os.path.isfile(c1) else None), (c2 if os.path.isfile(c2) else None)
+        log(f"daytwo {fid}: covers could not be fetched ({scrub(e)[:120]})", "WARN", fid); return None
+    return path if os.path.isfile(path) else None
 
 
-def _apply_pair(fid, vid, new_title, cover_path, old_title):
+def _cover_used(cc):
+    """Has the second cover been on the film, or did YouTube's own test choose between the two?"""
+    swap = cc.get("swap") or {}
+    return swap.get("step") in ("B", "card") or swap.get("kept") in ("B", "YouTube's own test") or any(isinstance(c, dict) and c.get("to") == "B" for c in cc.get("changes") or [])
+
+
+def _apply(fid, vid, title="", cover=""):
+    """The one thing given is put on the public film. False = it was refused, or the film is not public, and nothing was changed."""
     from whatifs import publish as PUB
     try:
-        if PUB.yt_status(vid) != "public":
-            return False
-        if not PUB.yt_set_title(vid, new_title):
-            return False
-        if not PUB.yt_thumbnail(vid, cover_path):
-            try:
-                PUB.yt_set_title(vid, old_title)
-            except Exception:
-                pass
-            return False
-        return True
+        if PUB.yt_status(vid) != "public": return False
+        return bool(PUB.yt_set_title(vid, title)) if title else PUB.yt_thumbnail(vid, cover) is True
     except Exception as e:
-        log(f"daytwo {fid}: title/cover swap failed ({scrub(e)[:120]})", "WARN", fid)
-        return False
+        log(f"daytwo {fid}: its {'title' if title else 'cover'} was not changed ({scrub(e)[:120]})", "WARN", fid); return False
 
 
-def _lesson_line(door, ch, verdict, metric, before_val, after_val):
+def _change(fid, vid, row_s, cc, rec, what, door, nums, days, now):
+    """ONE change, the title or the cover: put on YouTube, then written down. (what was done, or None; the film's record)."""
+    old_title = " ".join(str(row_s.get("title") or "").split()); ch = {"at": iso(now), "door": door, "what": what, "old_title": old_title, "numbers": nums, "days": days}
+    if what == "title":
+        tried = {str(x["change"].get(k) or "").lower() for x in _steps(rec) for k in ("old_title", "new_title")} | {old_title.lower()}      # a title that was on the film is never its next one
+        fresh = lambda t: t if t and t.lower() not in tried else ""; new = _second_title(row_s, cc, old_title, tried); src = "second"
+        if not new: new = fresh(str(rec.get("wrote") or "")); src = "writer"
+        if not new and not ((t := parse_iso(rec.get("wrote_at"))) and (now - t).total_seconds() < WAKE_FILM_D * 86400.0):
+            new = fresh(_write_title(_first_10s(row_s), old_title, fid, _cover_text(cc)))
+            rec = dict(rec, wrote=new, wrote_at=iso(now)); _save(fid, rec, now)      # paid once: a refusal of today finds it tomorrow, and a poor answer is not bought again each day
+        if not new: log(f"daytwo {fid}: no replacement title available, nothing changed", "WARN", fid); return None, rec
+        if not _apply(fid, vid, title=new): log(f"daytwo {fid}: its new title was refused, everything stays as it was", "WARN", fid); return None, rec
+        store().update("Specials", "id", fid, {"title": new}); ch.update(new_title=new, title_source=src)
+    else:
+        path = None if _cover_used(cc) else _cover_file(fid, "cover2.jpg")
+        if not path: log(f"daytwo {fid}: no unused second cover left, nothing changed", "WARN", fid); return None, rec
+        if not _apply(fid, vid, cover=path): log(f"daytwo {fid}: its second cover was refused, everything stays as it was", "WARN", fid); return None, rec
+        ch.update(old_cover="cover1.jpg", new_cover="cover2.jpg")
+    try:      # the daily rule of the two thumbnails (clickrules.after_posting) leaves this film alone from now on
+        seen = {"shown": int(nums.get("impressions") or 0), "clicks": round(nums.get("ctr") or 0.0, 4)}
+        CK.note(fid, now, swap={"step": "done", "kept": "day two"}, **({"changes": (cc.get("changes") or []) + [{"at": iso(now), "to": "B", "why": "day two", **seen}]} if what == "cover" else {}))
+    except Exception as e: log(f"daytwo {fid}: the thumbnail rule was not told ({scrub(e)[:100]})", "WARN", fid)
+    log(f"daytwo {fid}: door {door}, only its {what} was changed", "INFO", fid)
+    return ch, {k: v for k, v in rec.items() if k != "wrote"}
+
+
+def _put_back(fid, vid, ch):
+    """The one thing a change touched goes back to what it was (an older record changed both)."""
+    what = ch.get("what") or "both"; path = _cover_file(fid, ch.get("old_cover") or "cover1.jpg") if what != "title" else ""
+    if path is None or what != "title" and not _apply(fid, vid, cover=path): return False
+    if what != "cover":
+        if not _apply(fid, vid, title=ch["old_title"]): return False
+        store().update("Specials", "id", fid, {"title": ch["old_title"]})
+    return True
+
+
+def _lesson_line(door, ch, verdict, metric, before_val, after_val, moments=("", "")):
     what, said = ("clicks", lambda v: f"{v * 100:.1f}%") if metric == "ctr" else ("showings a day", lambda v: f"{v:.0f}")      # JOB K21: words a writer can use, no file name
-    did = {"better": "did better than", "worse": "did worse than"}.get(verdict, "did about the same as")
-    return (f"DAY-TWO: '{ch['new_title']}' with a new thumbnail {did} '{ch['old_title']}' ({what} {said(before_val)} -> {said(after_val)})."
+    did = {"better": "did better than", "worse": "did worse than"}.get(verdict, "did about the same as"); figures = f"({what} {said(before_val)} -> {said(after_val)})"
+    if ch.get("what") == "cover":      # moments: what each of the two thumbnails shows
+        new, old = (f" ({str(m)[:90]})" if m else "" for m in moments[::-1])
+        return f"DAY-TWO: only the thumbnail was changed on '{ch['old_title']}': the new one{new} {did} the old one{old} {figures}."
+    return (f"DAY-TWO: '{ch['new_title']}' {'as the only change' if ch.get('what') == 'title' else 'with a new thumbnail'} {did} '{ch['old_title']}' {figures}."
             + {"better": " Write titles like the first.", "worse": " Write titles like the second."}.get(verdict, ""))
 
 
-def _evaluate(fid, row_s, rec, now):
-    ch = rec.get("change") or {}
-    if not ch or rec.get("result"):
+def _moments(cc):
+    got = [str(c.get("moment") or "") if isinstance(c, dict) else "" for c in cc.get("loud_covers") or []]
+    return tuple(got) if len(got) == 2 else ("", "")
+
+
+def _evaluate(fid, row_s, rec, step, now):
+    """One change held against the days before it: (the step with its result, verdict), or None while its days are not there. The worse one goes back."""
+    ch = step.get("change") or {}
+    if not ch or step.get("result"):
         return None
     at = parse_iso(ch.get("at"))
     if not at or (now - at).total_seconds() < EVAL_AFTER_H * 3600.0:
         return None
     vid = str(row_s.get("yt_id") or rec.get("vid") or "")
     pub = parse_iso(rec.get("pub")) or parse_iso(row_s.get("ts")) or at
-    late = (now - at).total_seconds() >= EVAL_LAST_D * 86400.0; n_after = _days_there(vid, str(ch["at"])[:10])
-    after_imp, after_ctr = _reach_after(vid, str(ch["at"])[:10])
+    late = (now - at).total_seconds() >= EVAL_LAST_D * 86400.0
+    after_imp, after_ctr, n_after = _after(vid, str(ch["at"])[:10])
     if not late and (n_after < EVAL_DAYS or (ch.get("door") == "b" and (after_imp or 0) < SHOWN_LEAST)):
         return None      # its days are not reported yet, or too few people saw it: read again tomorrow
     if after_imp is None or after_ctr is None:
@@ -409,7 +465,7 @@ def _evaluate(fid, row_s, rec, now):
     before_val = _n((ch.get("numbers") or {}).get(metric))
     after_val = after_imp if metric == "impressions" else after_ctr
     if metric == "impressions" and before_val is not None:      # a day against a day
-        before_val, after_val = round(before_val / (FIRST_DAYS + 1), 1), round(after_val / max(1, n_after), 1)
+        before_val, after_val = round(before_val / max(1, int(_n(ch.get("days")) or FIRST_DAYS + 1)), 1), round(after_val / max(1, n_after), 1)
     if before_val is None or after_val is None:
         log(f"daytwo {fid}: missing {metric} comparison numbers at 48h, nothing changed", "WARN", fid)
         return None
@@ -424,23 +480,17 @@ def _evaluate(fid, row_s, rec, now):
     else:
         verdict = "same"
     reverted = False
-    if verdict == "worse" and not rec.get("reverted"):
-        c1, _c2 = _cover_paths(fid, {}, need_b=False)
-        if c1 and _apply_pair(fid, vid, ch["old_title"], c1, ch["new_title"]):
-            store().update("Specials", "id", fid, {"title": ch["old_title"]})
-            reverted = True
-            log(f"daytwo {fid}: reverted to old title and cover ({metric} {before_val} -> {after_val})", "INFO", fid)
-        else:
-            log(f"daytwo {fid}: could not revert to old title and cover", "WARN", fid)
+    if verdict == "worse" and not step.get("reverted"):
+        reverted = _put_back(fid, vid, ch); what = ch.get("what") or "title and cover"
+        log(f"daytwo {fid}: " + (f"the old {what} is back ({metric} {before_val} -> {after_val})" if reverted else f"the old {what} could not be put back"), "INFO" if reverted else "WARN", fid)
     after_nums = {
         "impressions": round(after_imp, 1),
         "ctr": round(after_ctr, 5),
         "avg_view_pct": None if after_avp is None else round(after_avp, 2),
     }
-    lesson = _lesson_line(door, ch, verdict, metric, before_val, after_val)
-    rec = dict(
-        rec,
-        reverted=bool(rec.get("reverted") or reverted),
+    return dict(
+        step,
+        reverted=bool(step.get("reverted") or reverted),
         result={
             "at": iso(now),
             "verdict": verdict,
@@ -450,10 +500,32 @@ def _evaluate(fid, row_s, rec, now):
             "numbers": after_nums,
             "reverted": reverted,
         },
-        lesson=lesson,
-    )
-    _save(fid, rec, now)
-    return fid, verdict
+        lesson=_lesson_line(door, ch, verdict, metric, before_val, after_val, _moments(CK.row(fid))),
+    ), verdict
+
+
+def _steps(rec):
+    """Every change of a film's record: the first, the second, the wakes."""
+    return [x for x in (rec, rec.get("second"), *(rec.get("wakes") or ())) if isinstance(x, dict) and x.get("change")]
+
+
+def _second_due(fid, vid, rec, cc, now, med_ctr):
+    """(what, door, numbers, days) of the second step, or None: three days after the first change, judged, the film is still hardly shown or not clicked, and the other of the two has not been tried."""
+    if rec.get("second"): return None
+    ch = rec.get("change") or {}
+    if ch:
+        if not ch.get("what") or not rec.get("result"): return None      # an older record changed both at once
+        first, since = ch["what"], (rec["result"].get("at") if rec.get("reverted") else ch.get("at"))
+    else:      # the daily rule of the two thumbnails made the first step (clickrules.after_posting), and is through with it
+        swaps = [c for c in cc.get("changes") or [] if isinstance(c, dict) and c.get("at")]
+        if not swaps or (cc.get("swap") or {}).get("step") != "done": return None
+        first, since = "cover", swaps[-1]["at"]
+    t = parse_iso(since)
+    if not t or (now - t).total_seconds() < SECOND_AFTER_H * 3600.0: return None
+    imp, ctr, n = _after(vid, str(since)[:10])
+    if imp is None or ctr is None or n < EVAL_DAYS: return None
+    door = _door({"impressions": imp / n * (FIRST_DAYS + 1), "ctr": ctr}, None, med_ctr)      # showings fall by themselves: only the fixed floor counts here
+    return None if door not in ("a", "b") else ("title" if first == "cover" else "cover", door, {"impressions": round(imp, 1), "ctr": round(ctr, 5)}, n)
 
 
 def writer_lines(limit=MAX_LESSON_LINES):
@@ -462,9 +534,9 @@ def writer_lines(limit=MAX_LESSON_LINES):
         return []
     try:
         items = [
-            (str((d.get("result") or {}).get("at") or ""), str(d.get("lesson") or ""))
-            for _fid, d in _rows()
-            if d.get("lesson")
+            (str((x.get("result") or {}).get("at") or ""), str(x.get("lesson") or ""))
+            for _fid, d in _rows() for x in _steps(d)
+            if x.get("lesson")
         ]
         items.sort(key=lambda x: x[0], reverse=True)
         return [txt for _at, txt in items[:max(0, limit)]]
@@ -474,7 +546,7 @@ def writer_lines(limit=MAX_LESSON_LINES):
 
 
 def read(now=None):
-    """Judge the changes made and read each young long film once, on the first day its first full day is reported. Never raises."""
+    """Judge the changes made, read each young long film once, on the first day its first full day is reported, and give a film that is still not shown or not clicked its second step. Never raises."""
     if not on():
         return []
     now = now or now_utc()
@@ -486,27 +558,39 @@ def read(now=None):
         return []
     by_id = {str(r.get("id")): (r, t) for r, t in films}
     existing = dict(_rows())
-    for fid, rec in existing.items():
-        if rec.get("change") and not rec.get("result") and fid in by_id:
+    for fid, rec in list(existing.items()):
+        if fid not in by_id: continue
+        for key in ("", "second"):
+            step = rec.get(key) if key else rec
+            if not isinstance(step, dict) or not step.get("change") or step.get("result"): continue
             try:
-                ev = _evaluate(fid, by_id[fid][0], rec, now)
-                if ev:
-                    done.append(ev)
+                if ev := _evaluate(fid, by_id[fid][0], rec, step, now):
+                    rec = existing[fid] = dict(rec, second=ev[0]) if key else ev[0]
+                    _save(fid, rec, now); done.append((fid, ev[1]))
             except Exception as e:
                 log(f"daytwo {fid}: 48h check failed ({scrub(e)[:120]})", "WARN", fid)
+    judged = {fid for fid, _v in done}
     for row_s, pub in films:
         fid, vid = str(row_s.get("id")), str(row_s.get("yt_id") or "")
-        if not fid or not vid:
+        if not fid or not vid or fid in judged:      # its row may have changed a moment ago: tomorrow
             continue
         rec = existing.get(fid) or {}
-        if rec.get("read_at") or rec.get("change"):
-            continue
         age_h = (now - pub).total_seconds() / 3600.0
-        if not WINDOW_MIN_H <= age_h <= WINDOW_MAX_H:
-            continue
-        if age_h < FULL_BY_H and not _days_there(vid, pub.strftime("%Y-%m-%d")):
-            continue
         try:
+            cc = CK.row(fid)
+            if rec.get("change") or _cover_used(cc):
+                if age_h > SECOND_LAST_D * 24.0: continue
+                due = _second_due(fid, vid, rec, cc, now, _prior_medians(films, pub)[1])
+                if not due or _climbing(_life_row(fid, vid)) or _cooling(fid, vid, cc, now)[0]: continue
+                what, door, nums, days = due; ch, rec = _change(fid, vid, row_s, cc, rec, what, door, nums, days, now)
+                if ch: _save(fid, {"vid": vid, "pub": iso(pub), **rec, "second": {"change": ch}}, now); done.append((fid, f"second {what}"))
+                continue
+            if rec.get("read_at"):
+                continue
+            if not WINDOW_MIN_H <= age_h <= WINDOW_MAX_H:
+                continue
+            if age_h < FULL_BY_H and not _days_there(vid, pub.strftime("%Y-%m-%d")):
+                continue
             nums = _numbers(row_s, pub)
             if nums["impressions"] is None or nums["ctr"] is None:
                 log(f"daytwo {fid}: missing numbers at {age_h:.1f}h, nothing changed", "WARN", fid)
@@ -520,45 +604,96 @@ def read(now=None):
             if _climbing(_life_row(fid, vid)):
                 log(f"daytwo {fid}: film is climbing (2x yesterday), not touched", "INFO", fid)
                 continue
-            cc = CK.row(fid)
             cool, why = _cooling(fid, vid, cc, now)
             if cool:
                 log(f"daytwo {fid}: skipped ({why})", "INFO", fid)
                 continue
-            old_title = " ".join(str(row_s.get("title") or "").split())
-            _c1, c2 = _cover_paths(fid, cc, need_b=True)
-            if not c2:
-                log(f"daytwo {fid}: no unused second cover left, nothing changed", "WARN", fid)
-                continue
-            new_title = _second_title(row_s, cc, old_title)
-            title_src = "second"
-            if not new_title:
-                new_title = _write_title(_first_10s(row_s), old_title, fid, _cover_text(cc))
-                title_src = "writer"
-            if not new_title:
-                log(f"daytwo {fid}: no replacement title available, nothing changed", "WARN", fid)
-                continue
-            if not _apply_pair(fid, vid, new_title, c2, old_title):
-                log(f"daytwo {fid}: title and cover could not be swapped together", "WARN", fid)
-                continue
-            store().update("Specials", "id", fid, {"title": new_title})
-            try:      # the daily rule of the two thumbnails (clickrules.after_posting) leaves this film alone from now on
-                CK.note(fid, now, swap={"step": "done", "kept": "day two"}, changes=(cc.get("changes") or []) + [{"at": iso(now), "to": "B", "why": "day two"}])
-            except Exception as e:
-                log(f"daytwo {fid}: the thumbnail rule was not told ({scrub(e)[:100]})", "WARN", fid)
-            change = {
-                "at": iso(now),
-                "door": door,
-                "old_title": old_title,
-                "old_cover": "cover1.jpg",
-                "new_title": new_title,
-                "new_cover": "cover2.jpg",
-                "title_source": title_src,
-                "numbers": nums,
-            }
-            _save(fid, {"vid": vid, "pub": iso(pub), "read_at": iso(now), "door": door, "numbers": nums, "change": change}, now)
-            log(f"daytwo {fid}: door {door} swapped title+cover ({title_src})", "INFO", fid)
+            ch, rec = _change(fid, vid, row_s, cc, rec, "title" if door == "a" else "cover", door, nums, FIRST_DAYS + 1, now)      # hardly shown = the title; shown and not clicked = the cover
+            if not ch: continue
+            _save(fid, dict(rec, vid=vid, pub=iso(pub), read_at=iso(now), door=door, numbers=nums, change=ch), now)
             done.append((fid, door))
         except Exception as e:
             log(f"daytwo {fid}: day-two check failed ({scrub(e)[:120]})", "WARN", fid)
     return done
+
+
+# ------------------------------------------------------------------ the wake list (1 Jan 2027): an old film whose wish is wanted again
+def wake_on():
+    try: return on() and bool(S("WAKE_ON", bool))
+    except Exception: return False
+
+
+def _wanted(row_s, waves):
+    """How much of a wave's wish this film's title and wish say, 0 to 1, the best of this week's waves."""
+    from whatifs import storyshort as ST
+    mine = ST.own(f"{row_s.get('title') or ''} {row_s.get('premise') or ''}")
+    return max((len(w & mine) / len(w) for w in (ST.own(wish) for wish, _films in waves) if w), default=0.0)
+
+
+def _views_week(vid, pub, now):
+    """The film's views in the last WAKE_DAYS days YouTube has counted; None = it gives no answer."""
+    from whatifs import brain as BR
+    days = BR._short_days(vid, pub, now)
+    if not days: return None
+    last = int((now - pub).total_seconds() // 86400) - BR.LATENCY_DAYS
+    return sum(_n(d.get("views")) or 0.0 for d in days if int(d["i"]) > last - WAKE_DAYS)
+
+
+def _shown_on(vid, days):
+    """(showings, clicks 0..1) of a film on these days."""
+    got = [(_n(r.get("impressions")) or 0.0, _n(r.get("ctr")) or 0.0) for r in store().rows("Reach") if str(r.get("video_id") or "") == vid and str(r.get("date") or "")[:10] in days]
+    imp = sum(i for i, _c in got); return imp, (sum(i * (c / 100.0 if c > 1 else c) for i, c in got) / imp if imp else 0.0)
+
+
+def _judge_wake(fid, vid, rec, now):
+    """The last wake after WAKE_DAYS days: shown to more people a day than before = it stays, else what was changed goes back. (record, verdict) or None."""
+    wakes = list(rec.get("wakes") or []); step = wakes[-1]; ch = step["change"]; day = str(ch["at"])[:10]; age = (now - parse_iso(ch["at"])).total_seconds() / 86400.0
+    days = _tab_days(day, WAKE_DAYS)
+    if age < WAKE_DAYS or len(days) < WAKE_DAYS and age < WAKE_LAST_D or not days: return None
+    after = round(_shown_on(vid, days)[0] / len(days), 1); before = round((_n((ch.get("numbers") or {}).get("impressions")) or 0.0) / max(1, int(ch.get("days") or WAKE_DAYS)), 1)
+    rose = after > before
+    if not rose and not _put_back(fid, vid, ch): log(f"wake {fid}: its old {ch['what']} could not be put back, tried again tomorrow", "WARN", fid); return None
+    verdict = "better" if rose else "same" if after == before else "worse"
+    wakes[-1] = dict(step, reverted=not rose, result={"at": iso(now), "verdict": verdict, "metric": "impressions", "before": before, "after": after, "reverted": not rose},
+                     lesson=_lesson_line("a", ch, verdict, "impressions", before, after, _moments(CK.row(fid))).replace("DAY-TWO:", "AN OLD FILM:", 1) if rose else "")      # a film that slept on teaches nobody
+    log(f"wake {fid}: {before} -> {after} showings a day, its new {ch['what']} {'stays' if rose else 'went back'}", "INFO", fid)
+    return dict(rec, wakes=wakes), verdict
+
+
+def wake(now=None):
+    """The wake list: a film older than WAKE_AGE_D days, under WAKE_VIEWS views in its last WAKE_DAYS days, whose wish is among this week's waves, gets ONE new thing: its title when it is hardly shown, else its
+    unused cover. One film a week, a film once in WAKE_FILM_D days, judged after WAKE_DAYS days and put back when it was not shown more. The film itself never goes up a second time. Never raises."""
+    if not wake_on(): return []
+    now = now or now_utc(); done = []
+    try:
+        from whatifs import besidehit as BH
+        films = LC._films(now); recs = dict(_rows()); ago = lambda x, d: (t := parse_iso((x.get("change") or {}).get("at"))) and (now - t).total_seconds() < d * 86400.0
+        for row_s, _pub in films:
+            fid, rec = str(row_s.get("id")), recs.get(str(row_s.get("id"))) or {}
+            if not rec.get("wakes") or rec["wakes"][-1].get("result"): continue
+            try:
+                if got := _judge_wake(fid, str(row_s.get("yt_id") or ""), rec, now): recs[fid] = got[0]; _save(fid, got[0], now); done.append((fid, got[1]))
+            except Exception as e: log(f"wake {fid}: it was not judged ({scrub(e)[:120]})", "WARN", fid)
+        if any(ago(x, WAKE_GAP_D if x.get("result") else 2 * WAKE_LAST_D) for rec in recs.values() for x in rec.get("wakes") or ()): return done      # one at a time, and a film that left the channel unjudged does not close the list for ever
+        days = _tab_days((now - dt.timedelta(days=WAKE_DAYS + 7)).strftime("%Y-%m-%d"))[-WAKE_DAYS:]; waves = BH.waves(now)
+        if not waves or not days: return done
+        old = [(w, r, t) for r, t in films if (now - t).total_seconds() > WAKE_AGE_D * 86400.0 and (w := _wanted(r, waves)) >= WAKE_ALIKE]
+        for _w, row_s, pub in sorted(old, key=lambda x: (-x[0], x[2])):
+            fid, vid = str(row_s.get("id")), str(row_s.get("yt_id") or ""); rec = recs.get(fid) or {}
+            try:
+                if any(not x.get("result") and ago(x, 2 * SECOND_LAST_D) for x in _steps(rec)) or any(ago(x, WAKE_FILM_D) for x in rec.get("wakes") or ()): continue
+                views = _views_week(vid, pub, now)
+                if views is None or views >= WAKE_VIEWS: continue
+                cc = CK.row(fid)
+                if _cooling(fid, vid, cc, now)[0]: continue
+                imp, ctr = _shown_on(vid, days); door = "a" if imp / len(days) * (FIRST_DAYS + 1) < IMP_FLOOR or _cover_used(cc) else "b"
+                ch, rec = _change(fid, vid, dict(row_s, title=_title_now(fid, row_s)), cc, rec, "title" if door == "a" else "cover", door, {"impressions": round(imp, 1), "ctr": round(ctr, 5)}, len(days), now)
+                if ch: _save(fid, {"vid": vid, "pub": iso(pub), **rec, "wakes": [*(rec.get("wakes") or []), {"change": ch}]}, now); done.append((fid, f"wake {ch['what']}")); break
+            except Exception as e: log(f"wake {fid}: it was not touched ({scrub(e)[:120]})", "WARN", fid)
+    except Exception as e: log(f"the wake list was not read ({scrub(e)[:120]})", "WARN")
+    return done
+
+
+def _title_now(fid, row_s):
+    """The film's title as it stands now: a wake put back a moment ago changed it."""
+    return next((r.get("title") for r in store().rows("Specials") if str(r.get("id")) == fid), None) or row_s.get("title")
