@@ -45,6 +45,8 @@ def _rows():
 
 def used_usd(rows=None): return sum(_n(r.get("usd"), CM.USD_RUN_MOST) for r in (_rows() if rows is None else rows) if str(r.get("month")) == month())
 
+def spent_usd(ep, rows=None): return sum(_n(r.get("usd"), CM.TAKES_USD_MOST) for r in (_rows() if rows is None else rows) if str(r.get("ep")) == str(ep))      # of every month
+
 def _meter():
     """What the account's own meter says this month has cost, in US dollars: it knows the runs made by hand too. The client is asked, no machine. None = it cannot be read."""
     if not (all(os.environ.get(k) for k in KEYS) and _py()): return None
@@ -350,7 +352,7 @@ def takes(what, jobs, ep, proof=False, film=None):
     if not jobs or not (on() or proof or film): return {}
     try:
         rows = _rows(); mine = [r for r in rows if str(r.get("ep")) == str(ep)]
-        room = min(stop_usd() - used_usd(rows), (_film_usd() if film is None else float(film)) - sum(_n(r.get("usd"), CM.TAKES_USD_MOST) for r in mine), *([PROOF_FELT_USD - sum(_n(r.get("usd"), 1.0) for r in mine)] if proof else []))
+        room = min(stop_usd() - used_usd(rows), (_film_usd() if film is None else float(film)) - spent_usd(ep, mine), *([PROOF_FELT_USD - sum(_n(r.get("usd"), 1.0) for r in mine)] if proof else []))
         if not (all(os.environ.get(k) for k in KEYS) and _py()): got, why, row = {}, "key", {}
         else:
             send, files, keys = _order(what, jobs, ep)

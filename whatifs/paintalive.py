@@ -456,9 +456,11 @@ def order(p, script, wd, take=None, ask=None, room=None, up=False, had=None, fil
     painted = {**script["painted"], "plans": bared(script["painted"].get("plans"))}; texts = _texts(painted); out = {"pics": {}, "views": {}, "asked": 0, "why": ""}; want = wanted_up(painted["plans"]) if up else wanted(painted)
     for g in ("pics", "views"): out[g].update((had or {}).get(g) or {})      # what an earlier day brought home stays, only the rest is asked for
     want = [r for r in want if r[1] not in out["pics" if r[0] == "pic" else "views"]]
+    try: spent = FM.spent_usd(p["id"])      # the room below is what the film may still use; FM.takes counts a film's whole, so it gets both
+    except Exception as e: log(f"what {p['id']} has used of the machine was not read ({type(e).__name__})", "WARN", p["id"]); spent = 0.0
     if room is None:
         from whatifs import comicfilm as CF
-        room = _purse(min(film_usd(), FM.credit_left()), lambda inr: CF._fits(p, inr, "pictures"))
+        room = _purse(max(0.0, min(film_usd() - spent, FM.credit_left())), lambda inr: CF._fits(p, inr, "pictures"))
     jobs, keep, line = [], {}, {}; rich = 0      # so many great moments the film's own purse carries: they need no free credit
     flowing = any(FP.flows(x) for _i, _j, x in views(painted["plans"])); before = int((had or {}).get("great") or 0); payer, fits = ({"id": film[0]}, film[2]) if film else (p, None)
     if flowing and not up:
@@ -508,7 +510,7 @@ def order(p, script, wd, take=None, ask=None, room=None, up=False, had=None, fil
     for j in [x for x in jobs if x["key"] not in best and not x.get("great")] + [x for x in jobs if x["key"] not in best and x.get("great")]:      # a great one that was not bought asks the free machine where it still has room
         if _room(free + [j], room): free.append(j)
     free.sort(key=lambda j: jobs.index(j)); rows, clips, good = [], {}, {}
-    def ask_for(lot, seed=0): return ((take or FM.takes)("clip", [dict({k: v for k, v in j.items() if k not in ("great", "said", "flow", "kind", "buy", "for")}, **({"seed": seed + n} if seed else {})) for n, j in enumerate(lot)], p["id"], film=room) or {}) if lot else {}
+    def ask_for(lot, seed=0): return ((take or FM.takes)("clip", [dict({k: v for k, v in j.items() if k not in ("great", "said", "flow", "kind", "buy", "for")}, **({"seed": seed + n} if seed else {})) for n, j in enumerate(lot)], p["id"], film=spent + room) or {}) if lot else {}
     tried = {}      # {a scene: (the seconds for which its best refused clip is right, the clip)}
     def see(got):
         rows, of = [], {}
@@ -594,7 +596,7 @@ def phone(p, ups, script, wd, keep, fits, take=None, ask=None, film=None):
     elif on() and (take is not None or (all(os.environ.get(k) for k in FM.KEYS) and FM._py())) and (SH.time_left_min() is None or SH.time_left_min() >= PHONE_MIN):
         try:
             from whatifs import flowplan as FP
-            looks = looks_inr(1, all(FP.flows(x) for _i, _j, x in views(ups))); room = _purse(min(PHONE_USD * max(1, int(p.get("tries") or 1)), FM.credit_left()), lambda inr: fits(inr + looks))
+            looks = looks_inr(1, all(FP.flows(x) for _i, _j, x in views(ups))); room = _purse(max(0.0, min(PHONE_USD * max(1, int(p.get("tries") or 1)) - FM.spent_usd(p["ep"]), FM.credit_left())), lambda inr: fits(inr + looks))
             if fits(looks):
                 painted = script.get("painted") or {}; shots = painted.get("shots") or []; left = 0 if p.get("great_asked") else great_most() - int((painted.get("alive") or {}).get("great") or 0)
                 p["alive_asked"] = p["great_asked"] = True; keep()      # its one bought scene is asked for once, however often the machine is

@@ -226,6 +226,19 @@ def test_a_painted_films_share_needs_no_other_switch_and_leaves_no_note(monkeypa
     assert FM.takes("clip", [{"key": "a"}], "F") == {} and FM.takes("clip", [{"key": "a"}], "F", film=1.85) == {"a": ["f"]} and seen["room"] == 1.85 and seen["limit"] == FM.FILM_MIN * 60 and seen["top"] == CM.WHOLE_USD_MOST
 
 
+@pytest.mark.parametrize("left,first", [(3.21, 2.92), (1.10, 1.10)])
+def test_what_a_film_spent_yesterday_is_taken_off_once(tmp_path, monkeypatch, left, first):
+    """31 Dec 2026: a film's second day was given what the month had left, less its own first day once more: nothing was left and no machine was asked."""
+    from whatifs import comicfilm as CF, setfilm as SF
+    rows = [{"run": "F clip 1", "month": "2026-12", "ep": "F", "usd": 2.49}, {"run": "F clip 2", "month": "2026-12", "ep": "F", "usd": 2.09}, {"run": "G clip 1", "month": "2026-12", "ep": "G", "usd": 1.0}]
+    for k in FM.KEYS: monkeypatch.setenv(k, "x")
+    monkeypatch.setattr(PA, "film_usd", lambda: 7.5); monkeypatch.setattr(PA, "_purse", lambda room, fits: room); monkeypatch.setattr(PA, "great_most", lambda: 0); monkeypatch.setattr(SF, "_store", lambda *a, **k: None)
+    monkeypatch.setattr(FM, "_rows", lambda: list(rows)); monkeypatch.setattr(FM, "month", lambda: "2026-12"); monkeypatch.setattr(FM, "stop_usd", lambda: 5.58 + left); monkeypatch.setattr(FM, "credit_left", lambda: left); monkeypatch.setattr(FM, "_py", lambda: "python"); monkeypatch.setattr(FM, "_money", lambda *a: None)
+    seen = []; monkeypatch.setattr(FM, "_order", lambda what, jobs, ep: (jobs, {}, [j["key"] for j in jobs])); monkeypatch.setattr(FM, "_takes_run", lambda what, send, files, keys, ep, run, room, limit, top=None: seen.append((len(send), round(room, 2))) or ({}, "", {}))
+    PA.order({"id": "F"}, _film(tmp_path), str(tmp_path), ask=lambda *a: {"rows": []}); assert seen[0] == (5, first)
+    rows[1]["usd"] = 5.01; seen.clear(); PA.order({"id": "F"}, _film(tmp_path), str(tmp_path), ask=lambda *a: {"rows": []}); assert seen == []      # a film that has used its own share asks for nothing more
+
+
 def test_the_free_gigabytes_are_not_counted_as_used_credit(monkeypatch):
     import types
     bill = types.SimpleNamespace(metered_cost=36.88, adjustments={"Plan Cost": 0.0, "Free Storage": -7.297, "Credits": -29.54, "Network Egress Allowance": -.044})
