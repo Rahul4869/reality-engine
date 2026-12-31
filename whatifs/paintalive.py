@@ -443,7 +443,8 @@ def seen_of(why, n=0):
     if extra: out.append(f"{many} there once each, with one head.")
     if re.search(r"\b(?:hand|finger|arm)s?\b", w, re.I): out.append("Each hand keeps the shape it has in the first picture.")
     elif not extra and not THING.search(w) and re.search(r"\b(?:face|head|hair|eyes?|mouth)s?\b", w, re.I): out.append("Each face and head keeps its painted shape.")
-    if worn: out.append(f"The {worn[1].lower()} stays on, closed, the same to the last picture.")
+    came = re.search(r"\bappears?\b|\bnew\b|\badded\b|\bextra\b|\bsudden(?:ly)?\b|out of nowhere", w, re.I) and not re.search(r"vanish|disappear|\bgone\b|missing", w, re.I)
+    if worn: out.append("Each one wears to the last picture what is painted on him." if came else f"The {worn[1].lower()} stays on, closed, the same to the last picture.")      # what came in from nowhere is not named: a thing named is drawn
     if THING.search(w) and not extra: out.append("Above and around them is only what is painted there.")
     if re.search(r"vanish|disappear|\bgone\b|missing", w, re.I) and not worn: out.append(f"{many} in the picture to its last moment.")
     if re.search(r"into one|merg|swap|melt\w* into|overlap", w, re.I): out.append("A clear space stays between them.")

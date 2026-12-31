@@ -23,3 +23,13 @@ def test_a_painted_film_of_13_changes_a_minute_is_not_sent_back(measured):
     out, m = measured("painted"); assert out == [] and m["changes"] == 12 and m["soft"] == ["at 0 s: 12 picture changes in the minute from here, under 17"]      # flowplan orders scenes of about 4.7 s: this sent every film back to paint scene 1 anew
     out, _m = measured("painted", runs=((20.0, 1.6),)); assert any("frozen" in f for (f, _mend) in out) and not any("changes" in f for f, _mend in out)
     out, m = measured("", every=4.7); assert any("picture changes" in f for f, _mend in out) and "soft" not in m      # any other film: as before
+
+
+# ------------------------------------------------------------------ (b) a garment that came in from nowhere
+@pytest.mark.parametrize("why, garment", [("a life vest appears suddenly on the man", "vest"), ("an extra coat is added", "coat"), ("a new hat comes out of nowhere", "hat"), ("the scarf is suddenly there", "scarf")])
+def test_a_garment_that_came_in_is_never_named_to_stay(why, garment):
+    said = " ".join(PA.seen_of(why, 1)); assert garment not in said.lower().split() and "Each one wears to the last picture what is painted on him." in said      # a thing named is drawn
+
+
+@pytest.mark.parametrize("why, garment", [("clothing disappears from the man", "clothing"), ("the coat suddenly vanishes", "coat"), ("his hat is gone", "hat"), ("the jacket changes colour", "jacket")])
+def test_a_garment_that_vanishes_is_still_named(why, garment): assert f"The {garment} stays on, closed, the same to the last picture." in PA.seen_of(why, 1)
