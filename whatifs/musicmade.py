@@ -66,6 +66,12 @@ def planned(total):
     return n if n * SONG_MOST_S >= float(total) else 0
 
 
+def _looks_most_inr(p):
+    """What the film's last looks may cost over their usual price: its music never takes the room of the check (31 Dec 2026: bought first, it left the check Rs 18 short, and a finished film was given up)."""
+    from whatifs import paintalive as PA
+    return PA._last_looks_inr(p.get("seconds"))
+
+
 def left_inr(p):
     """What this film's music would still cost at today's price, nothing once it is ordered. It is kept free by no gate: it is bought last, out of what the stop has left, so it never takes a scene's
     room; only the stronger scene director gives way for it (flowplan.carries)."""
@@ -303,7 +309,7 @@ def compose(p, script, clock, total, ask=None):
     for k in range(2):
         key = f"{p['id']}|composer|{hashlib.sha256(prompt.encode()).hexdigest()[:16]}|{k}"; got = CF.look_kept(key)
         if got is None:
-            if kept.get("ask_inr", 0.0) + est > ASK_MOST_INR + 1e-9 or not CF._fits(p, est, "pictures") or not G.extras_allowed(est, kind="film", ref=p["id"])[0]: break
+            if kept.get("ask_inr", 0.0) + est > ASK_MOST_INR + 1e-9 or not CF._fits(p, est + _looks_most_inr(p), "pictures") or not G.extras_allowed(est, kind="film", ref=p["id"])[0]: break
             M.forget_call()
             try: got = (ask or _ask)(role, prompt, COMPOSER, p["id"])
             except Exception as e: log(f"comic film {p['id']}: the composer's paper could not be read ({type(e).__name__}: {scrub(e)[:80]})", "WARN", p["id"])
@@ -482,7 +488,7 @@ def _buy(p, k, order, wd, ref, reader):
         inr = one * S("USD_INR", float) * (kept["n"] - k); left = SH.time_left_min()
         if kept["usd"] + one > float(S("FILM_MUSIC_MAX_USD") or 0) + 1e-9: kept["faults"].append("the most its music may cost is reached"); return ""
         if left is not None and left < NEED_MIN: kept["faults"].append("no time left in this job"); return ""
-        if not CF._fits(p, inr, "pictures") or not G.extras_allowed(inr, kind="film", ref=fid)[0]: kept["faults"].append("no room for it under the film's stop or the month"); return ""
+        if not CF._fits(p, inr + _looks_most_inr(p), "pictures") or not G.extras_allowed(inr, kind="film", ref=fid)[0]: kept["faults"].append("no room for it under the film's stop or the month"); return ""
         kept["asked"][str(k)] = kept["asked"].get(str(k), 0) + 1; kept["usd"] = round(kept["usd"] + one, 4); CF._keep(p)      # written down before the money goes: a killed job does not ask for ever
         if os.path.exists(path): os.remove(path)
         try: SL.buy(KIND, order["words"], fid, path, refs=[ref] if ref else ())

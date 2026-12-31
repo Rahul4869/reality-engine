@@ -663,6 +663,7 @@ def wanted(painted):
     from whatifs import flowplan as FP
     behind, seen, first, open_, late, t = {}, set(), [], [], [], 0.0
     V = list(views(painted.get("plans")))
+    if sum(any(z in great for q in [g for g, _ in grounds(x)] + beings(x) for z in faces(q)) for _i, _j, x in V) > len(V) / 2: great = set()      # a flowing film calls every painting a moment: then none goes before another, and the end is not what is left out
     for i, j, x in V:
         if stands(x) or FP.flows(x): continue
         for q, at in grounds(x): behind[q["pic"]] = max(behind.get(q["pic"], 0), float(x.get("secs") or 0) - at)
@@ -674,10 +675,13 @@ def wanted(painted):
         if big or start < OPEN_S: (first if big else open_).extend(rows)
         else: late.append((t, rows))
     ending = [r for end, rows in late if end > t - OPEN_S for r in rows]; middle = [r for end, rows in late if end <= t - OPEN_S for r in rows]
+    if any(FP.flows(x) for _i, _j, x in V): middle = middle[::2] + middle[1::2]      # every second one first: what the room leaves out stands alone between two that move, and those can tell it (cover)
     return [r for r in first + open_ + ending + middle if not (r[:2] in seen or seen.add(r[:2]))]
 
 
-def _lots(painted): return max(1, -(-min(FILM_MOST, len(wanted(painted))) // LOT))      # questions of each kind for this film
+def _lots(painted, had=None):
+    """Questions of each kind for this film; had = what an earlier day brought home and was looked at then: it is not looked at, and not paid, again."""
+    home = {n for g in ("pics", "views") for n in (had or {}).get(g) or {}}; return max(1, -(-min(FILM_MOST, sum(1 for r in wanted(painted) if r[1] not in home)) // LOT))
 
 
 def picture(x, folder, to):
@@ -1289,6 +1293,8 @@ def _other_view(p, script, wd, take, ask, known):
     if not names: return {}
     try:
         CF._pays(p, "the look at the other views of its standing pictures", looks_inr(1, isinstance(painted.get("flow"), dict)), "pictures")
+        from whatifs import paintfilm as PF
+        PF.fetch_fields(script, wd, p)      # a day that had no room for its look brought no painting down
         got = order(p, script, wd, take, ask, had=known, instead=names)
         return {k: v for k, v in got.items() if k in ("pics", "views")}
     except Exception as e:
@@ -1383,7 +1389,7 @@ def step(p, script, v, wd, take=None, ask=None):
                 except Exception as e:      # a passing outage: nothing is asked or bought anew over what is paid
                     raise CF.Waits(f"yesterday's clips did not come down ({type(e).__name__}): the next run fetches them")
             try:
-                CF._pays(p, "the look at its moving pictures", looks_inr(_lots(painted), isinstance(painted.get("flow"), dict)), "pictures")
+                CF._pays(p, "the look at its moving pictures", looks_inr(_lots(painted, had), isinstance(painted.get("flow"), dict)), "pictures")
                 PF.fetch_fields(script, wd, p); p["alive_asked"] = True; CF._keep(p)      # its own mark and not CF._sent: a call that went out is asked twice there and then holds its film, this one may do neither
                 known = order(p, script, wd, take, ask, had=had)
             except CF.Held: known = {**(had or {}), "why": "no room for the one look at them"}

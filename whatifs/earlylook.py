@@ -204,7 +204,7 @@ def step(p, script, v, wd):
     order go up; a wait goes up WAITS_MOST times for one film, then the film goes on without the look and its record says so. Whatever else fails is one log line."""
     painted = (script or {}).get("painted") if isinstance(script, dict) else None
     if not on() or p.get("early_done") or not isinstance(painted, dict) or not isinstance(painted.get("flow"), dict) or not painted.get("shots") or not painted.get("plans"): return
-    if isinstance(painted.get("alive"), dict) or p.get("alive_asked"): return      # its movement is asked already: too late to paint
+    if isinstance(painted.get("alive"), dict) or p.get("alive_asked") or p.get("alive_days"): return      # its movement is asked already, today or on an earlier day (its clips lie at home): too late to paint
     from whatifs import comicfilm as CF, models as M, paintfilm as PF, sellers as SL
     from whatifs.core import GoogleSignInDead
     try: _look(p, script, v, wd, painted)

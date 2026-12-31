@@ -39,7 +39,7 @@ def test_the_teller_hears_the_opening_steps_before_he_tells():
     order = TL.law() + TL.TELL
     assert "second 5" in order and "second 8" in order
     assert "one enemy" not in TL.law() and "Nothing is counted" not in TL.law()      # a love film has no enemy; the words are counted
-    assert len(TL.law()) + len(TL.TELL) <= 2465      # the branch's two together: shorter, never longer
+    assert len(TL.law()) + len(TL.TELL) <= 2630      # 31 Dec 2026: six per cent more, for what the winners of our own twelve films taught (K41b); the rule is twelve
 
 
 # 3 -------------------------------------------------------------- the picture

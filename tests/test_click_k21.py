@@ -64,7 +64,7 @@ def test_the_hit_film_leads_to_its_sibling_though_two_other_films_came_between(s
     core.store().append("Specials", [{"ts": core.iso(t0 + 3 * DAY + dt.timedelta(minutes=30)), "id": "SH1", "kind": "story", "title": "A kettle", "yt_id": "VIDSHORT", "status": "POSTED", "premise": "a kettle"}])      # a Short went out before the next look
     PUB._fake_put("youtube", "VIDSHORT", sent={"snippet": {"title": "A kettle", "description": "d", "tags": []}, "status": {"privacyStatus": "public"}})
     SEO.link_next(t0 + 3 * DAY + dt.timedelta(hours=1))
-    assert PUB.yt_read("VIDHIT")["description"].split("\n")[0].endswith("VIDSIB")
+    assert any(x.endswith("VIDSIB") for x in PUB.yt_read("VIDHIT")["description"].split("\n"))      # after the story's first sentences (DESC_STORY_FIRST_ON), no longer before them
     HD.film_cards(t0 + 3 * DAY + dt.timedelta(hours=1))
     cards = {str(r.get("dedupe_key")): json.dumps(r) for r in core.store().rows("Owner_Actions")}
     assert "https://studio.youtube.com/video/VIDHIT/edit" in cards["end_screen|SCSIB"] and "VIDHIT" not in cards["end_screen|SCTWO"]

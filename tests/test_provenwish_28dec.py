@@ -155,7 +155,7 @@ def test_the_judge_puts_a_proven_idea_first_only_among_equals_and_keeps_the_rest
     ask = asker({"ideas": [dict(yes, n=1, best=7), dict(yes, n=2, best=7), dict(yes, n=3, best=9), dict(yes, n=4, best=7),
                              dict(yes, n=5, best=10, friend="no")]})
     order = [i["title"] for i in CI.judge(got, ask)]
-    assert order == [got[2]["title"], got[1]["title"], got[3]["title"], got[0]["title"]], order
+    assert order == [got[2]["title"], got[1]["title"], got[3]["title"], got[0]["title"], got[4]["title"]], order      # K46b: an idea with one no is kept, behind every other
     # best still rules: the unproven 9 stands before every proven 7; the unproven 7 is kept, last among equals, not thrown away
 
 

@@ -14,10 +14,10 @@ def judge(*answers):
     return [i["title"] for i in CI.judge(got, ask)], seen
 
 
-def test_a_no_on_asks_rejects_like_any_other_no(setting):
+def test_a_no_on_asks_puts_an_idea_behind_like_any_other_no(setting):
     setting("WORLDS_ON", "TRUE")
     stood, seen = judge(dict(YES, asks="no", best=9), YES)
-    assert stood == ["T2"] and len(seen) == 1 and "asks = " in seen[0] and "seven questions" in seen[0]
+    assert stood == ["T2", "T1"] and len(seen) == 1 and "asks = " in seen[0] and "seven questions" in seen[0]
 
 
 def test_an_answer_without_asks_keeps_its_verdict_and_asks_alone_never_empties_a_round(setting):

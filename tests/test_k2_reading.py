@@ -180,7 +180,7 @@ def test_h_no_line_speaks_of_the_hidden_thing_and_the_first_comment_asks_for_it(
     for w in ("two thirds", "No line ever says the word or speaks of a hidden thing", "the first comment alone asks for it"): assert w in l7, w
     ls = good(); assert FL.faults(FL.named(ls), "long") == []
     ls[40]["say"] = "leave a comment if you see it"; assert any("subscribe, comment or share" in f for f in FL.faults(FL.named(ls), "long"))      # the line of the hidden thing too
-    rec = CF.short_rec({"title": "t"}, dict.fromkeys(("engine", "palette", "opening", "ending"), "x"), {"lines": good(), "paper": {"find": {"what": "spoon", "first_comment": "Did you see the spoon?"}}})
+    rec = CF.short_rec({"title": "t", "find_seen": True}, dict.fromkeys(("engine", "palette", "opening", "ending"), "x"), {"lines": good(), "paper": {"find": {"what": "spoon", "first_comment": "Did you see the spoon?"}}})
     assert rec["ask"] == "is it the kettle or the window" and rec["hidden"] == "Did you see the spoon?"
     monkeypatch.setattr(CI, "newest", lambda kind: [({"id": "SC1"}, rec)]); assert LAD._long_question({"id": "SC1", "title": "t"}) == "is it the kettle or the window?\nDid you see the spoon?"
 
