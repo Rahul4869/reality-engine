@@ -13,6 +13,11 @@ KINDS = {
     "pic_google_wide":     {"bound": 0.06,  "provider": "google", "model": "gemini-nano-banana-3",                "max_refs": 6, "start": False, "voice": False, "ext": "png"},      # a wide picture of a set's long film (23 Dec 2026); thinking at medium from 31 Dec 2026: the bound holds about 2,400 tokens of thought at $7.50 a million beside the picture and its input
     "pic_google_wide2k":   {"bound": 0.09,  "provider": "google", "model": "gemini-nano-banana-3",                "max_refs": 6, "start": False, "voice": False, "ext": "png"},      # the wide picture at 2K (28 Dec 2026): Google's page, $0.0504 a 2K picture against $0.0336 a 1K one, so the 1K kind's bound scaled by the same 3:2 stands at $0.09 (with thinking at medium it holds about 4,000 tokens of thought)
     "pic_gpt_wide":        {"bound": 0.11,  "provider": "fal",    "model": "openai/gpt-image-2.6/flare/edit",     "max_refs": 3, "start": False, "voice": False, "ext": "png"},      # the finer painter (30 Dec 2026): fal's page read 31 Dec, 1920x1072 high $0.03945 (medium $0.03138), words $5 and $10 and references $8 a million
+    # its larger page and its finer level (1 Jan 2027): fal's page read the same day, 1920x1072 high $0.03945 and xhigh $0.07014, 2560x1440 $0.05529 and $0.09828. 2880x1072 has no line there: held at the price of 2560x1440, which is larger
+    "pic_gpt_wide_4x":     {"bound": 0.141, "provider": "fal",    "model": "openai/gpt-image-2.6/flare/edit",     "max_refs": 3, "start": False, "voice": False, "ext": "png"},      # four pictures, finer
+    "pic_gpt_wide_6":      {"bound": 0.126, "provider": "fal",    "model": "openai/gpt-image-2.6/flare/edit",     "max_refs": 3, "start": False, "voice": False, "ext": "png"},      # six pictures, each as large as on the page of four
+    "pic_gpt_wide_6x":     {"bound": 0.169, "provider": "fal",    "model": "openai/gpt-image-2.6/flare/edit",     "max_refs": 3, "start": False, "voice": False, "ext": "png"},
+    "pic_gpt_wide_9":      {"bound": 0.126, "provider": "fal",    "model": "openai/gpt-image-2.6/flare/edit",     "max_refs": 3, "start": False, "voice": False, "ext": "png"},      # nine smaller ones, only by its cell
     "pic_plain":           {"bound": 0.003, "provider": "fal",    "model": "fal-ai/flux/schnell",                 "max_refs": 0, "start": False, "voice": False, "ext": "png"},
     "clip_heygen_768_5s":  {"bound": 0.175, "provider": "fal",    "model": "heygen/heygen-video/image-to-video",  "max_refs": 0, "start": True,  "voice": False, "ext": "mp4"},
     "clip_h3max_768_3s":   {"bound": 0.35,  "provider": "fal",    "model": "minimax/h3-max/reference-to-video",   "max_refs": 2, "start": True,  "voice": False, "ext": "mp4"},
@@ -92,6 +97,11 @@ def _voice_model(http):
     return None if ms is None else TG.pick_tts([str(m.get("name", "")).split("/")[-1] for m in ms])
 
 
+def _page(t, r, w, h, quality):
+    """The finer painter's order for a page of another size or level (fal's schema: sides in steps of 16, at most 3,840 long and three times as wide as high)."""
+    return {"prompt": t, "image_urls": [_uri(x) for x in r], "image_size": {"width": w, "height": h}, "quality": quality, "reasoning_effort": "high", "num_images": 1, "output_format": "png", "background": "opaque", "enable_safety_checker": True}
+
+
 # THE FIXED REQUEST BODY OF EACH KIND: size and seconds are main's, whatever a card says (a card cannot even name them).
 BODY = {
     "pic_plain": lambda t, s, r, v, n, m: {"prompt": t, "image_size": {"width": 720, "height": 1280}, "num_images": 1, "enable_safety_checker": True,
@@ -106,6 +116,10 @@ BODY = {
     "music_1min": lambda t, s, r, v, n, m: {"prompt": t, "music_length_ms": 60000, "force_instrumental": True, "output_format": "pcm_48000"},      # eleven.py:649
     "pic_gpt_wide": lambda t, s, r, v, n, m: {"prompt": t, "image_urls": [_uri(x) for x in r], "image_size": {"width": 1920, "height": 1072}, "quality": "high", "reasoning_effort": "high",      # part N: with "low" a man ordered to hang from a hook stood beside it
                                         "num_images": 1, "output_format": "png", "background": "opaque", "enable_safety_checker": True},      # fal's schema (read 30 Dec 2026)
+    "pic_gpt_wide_4x": lambda t, s, r, v, n, m: _page(t, r, 1920, 1072, "xhigh"),
+    "pic_gpt_wide_6": lambda t, s, r, v, n, m: _page(t, r, 2880, 1072, "high"),
+    "pic_gpt_wide_6x": lambda t, s, r, v, n, m: _page(t, r, 2880, 1072, "xhigh"),
+    "pic_gpt_wide_9": lambda t, s, r, v, n, m: _page(t, r, 2560, 1440, "high"),
     # NOT SHOWN on Google's page (read to 200k of 357k characters): "9:16" for Nano Banana 3 - a refusal (4xx) is "failed", 0 (R2)
     "pic_google": lambda t, s, r, v, n, m: _gem_body(m, [_img(x) for x in r] + [{"type": "text", "text": t}],
                                                {"type": "image", "aspect_ratio": "9:16", "image_size": "1K"}, {"generation_config": {"thinking_level": "minimal"}}),
