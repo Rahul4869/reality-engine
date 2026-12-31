@@ -636,6 +636,10 @@ def paid_steps(kind="long", most=False, now=None, two_plots=True, seconds=None, 
         L.append(_step_line("loud_covers", "the loud covers: the ideas, three pictures and one look; a fourth, a fifth and two second tries only while two have not passed", 1, usual, "visuals", "sellers.buy+models.ask_vision+models.ask", most_unit=top))
     if S("COVER_PAINTED_ON", bool):      # while the loud covers stand, a painted one is bought only where they fail: in the most alone
         L.append(_step_line("painted_covers", "the painted covers: one painting over each drawn cover and one look beside the drawing; one second try in all at most", 0 if loud else CF.COVERS, pic + look, "visuals", "sellers.buy+models.ask_vision", most_n=CF.COVERS + 1))
+    if S("MORE_TITLES_ON", bool):      # K40: comicfilm._more_titles, a painted film's one small call when its covers stand
+        from whatifs import comicidea as CI
+        L.append(_step_line("more_titles", "two more titles for YouTube's own test: one small call of the title writer when a painted film's covers stand", 1, CI.MORE_TITLES_INR, "ai_writing", "models.ask",
+                            most_unit=CI.MORE_TITLES_CEILING_INR, claude=CW.answers(CI.IDEA_ROLE)[0] == "c", role=CI.IDEA_ROLE))
     check_us, check_most, door = CF.look_inr(sec), CF.look_inr(sec, most=True), CF.door_inr(sec)
     door_top = CF.door_inr(sec, own=True)      # the most lines hold the door's whole room
     checks_n, doors_n = 1 + CF.ROUNDS + int(again or 0), 1 + int(again or 0)

@@ -1071,7 +1071,8 @@ def phone_on(): return _on() and S("PHONE_SHAPE_ON", bool)
 LONG_CARD = "A long film "      # JOB K16: a card that begins so holds numbered steps and a title to copy: every screen shows it whole
 def long_card(row):
     t = str(row.get("text") or "")
-    return (row.get("kind") in ("post_film", "film_changed") and t.startswith(LONG_CARD)) or (row.get("kind") == "end_screen" and "\n1. " in t)
+    from whatifs.clickrules import TITLES_HEAD      # K40: the test reminder that holds titles to copy is shown whole too
+    return (row.get("kind") in ("post_film", "film_changed") and t.startswith(LONG_CARD)) or (row.get("kind") == "end_screen" and "\n1. " in t) or (row.get("kind") == "ab_ready" and TITLES_HEAD in t)
 
 def quiet_kinds():
     """ROLES B2 (item 636): the organisation's notice kinds that need no act of his (cell ORG_QUIET_KINDS); empty = every one is sent as before."""

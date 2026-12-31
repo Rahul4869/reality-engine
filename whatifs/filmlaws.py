@@ -614,6 +614,69 @@ def dare_faults(paper, kind="long"):
     return _dare(_Film(paper or {}, kind))
 
 
+# ------------------------------------------------------------------ K40b (31 Dec 2026): the dare never vanishes
+# The plain question of each kind, for a film whose writer's dare cannot stand: it asks the viewer about himself and names nobody.
+PLAIN_DARES = {
+    "POWER": ("You would not stay this calm with such a power.", "What would you do with it first?"),
+    "WISH": ("You would wish for this and regret it by morning.", "What would you use it for first?"),
+    "DANGER": ("You think you would live through this night.", "What would you save first?"),
+    "LOVE": ("You would have said it far too late.", "What would you have said first?"),
+    "MYSTERY": ("You think you saw the answer coming.", "What did you notice first?"),
+    "NATURE": ("You would not last a week with this gift.", "What would you try first?"),
+    "ESCAPE": ("You think your own plan would have worked.", "How would you have got out?"),
+    "DETECTIVE": ("You think you solved it before the end.", "What gave it away for you?"),
+    "TIME": ("You would change the one thing you should leave.", "Which day would you live again?"),
+    "MIND": ("You think this would never work on you.", "What would make you say yes?"),
+    "THRONE": ("You think you would have ruled it better.", "What would your first order be?"),
+    "RISE": ("You would forget who stood by you at the top.", "What would you buy first?"),
+    "UNCANNY": ("You think you would have stayed in that room.", "What would you do when it knocks?"),
+    "OTHER": ("You think you would have chosen better.", "What would you have done first?"),
+}
+# A name is changed for a pronoun only where it is the doer of its sentence: at its start, right after the word that asks ("Why did ..."), or after a word that opens a new doer ("that", "when" ...) - and a verb follows it.
+_ASKS = re.compile(r"(?:why|how|when|what|where|which \w+)\s+(did|does|do|should|would|could|will|can|was|were|is|are|had|has|have)\s+", re.I)
+_OPENS = re.compile(r"\b(?:that|when|if|because|whether|while|after|before|until|once|than)\s+$", re.I)
+_DOES = frozenset("was were is are had has have did does do would should could will can might must never always really only just also".split())
+_PAST = frozenset("sold told left lied kept took gave made ran saw knew lost paid chose broke went said let put cut stole threw hid fought won found forgot came got sat stood slept sent built held meant".split())
+_ONE = frozenset("was is has does".split())        # not after "they"
+_MANY = frozenset("were are have do".split())      # not after "he" or "she"
+
+
+def plain_dare(kind):
+    """The plain question of a film's kind, as a dare: {"claim", "ask"}."""
+    claim, ask = PLAIN_DARES.get(str(kind or "").upper(), PLAIN_DARES["OTHER"]); return {"claim": claim, "ask": ask}
+
+
+def _unnamed(text, pronouns):
+    """The text with every name of the film changed for "he", "she" or "they", or None where one of them cannot go and leave a sentence that stands."""
+    for name in sorted(pronouns, key=len, reverse=True):
+        while m := re.search(rf"(?<![A-Za-z0-9])(?:(the)\s+)?({re.escape(name)})(?![A-Za-z0-9])", text, re.I):
+            before, after, p = text[:m.start()], text[m.end():], pronouns[name]
+            asks = _ASKS.fullmatch(before.rsplit(". ", 1)[-1])
+            if not (not before.strip() or before.rstrip().endswith((".", "!", "?")) or asks or _OPENS.search(before)): return None
+            if not m.group(1) and not m.group(2)[0].isupper(): return None      # a bare common word is not the doer
+            follows = re.match(r"\s+([A-Za-z]+)(?![A-Za-z'\u2019])", after)
+            if not follows: return None
+            verb = follows.group(1).lower(); helper = asks.group(1).lower() if asks else ""
+            if not (asks or verb in _DOES or verb in _PAST or verb.endswith("ed")): return None
+            if (p == "they" and (verb in _ONE or helper in _ONE)) or (p != "they" and (verb in _MANY or helper in _MANY)): return None
+            text = before + (p.capitalize() if not before.strip() or before.rstrip().endswith((".", "!", "?")) else p) + after
+    return text
+
+
+def dare_kept(dares, paper, kind):
+    """The dare a film leaves its writing with, never nothing: the first of the writer's that keeps law 11; else the first that keeps it once code has taken its names out; else the plain question of the kind."""
+    def clean(d): return {k: " ".join(str(d.get(k) or "").split()) for k in ("claim", "ask")}
+    def lawful(d): return d["claim"] and d["ask"] and not dare_faults(dict(paper or {}, dare=d), "long")
+    given = [clean(d) for d in dares if isinstance(d, dict)]
+    if got := next((d for d in given if lawful(d)), None): return got
+    sexes = {str(p.get("name") or "").strip().lower(): str(p.get("sex") or "").strip().lower() for p in _rows((paper or {}).get("people")) if isinstance(p, dict)}
+    pronouns = {n: sexes.get(n) if sexes.get(n) in ("he", "she") else "they" for n in _cast_names(paper, _rows((paper or {}).get("lines")))}
+    for d in given:
+        mended = {k: _unnamed(v, pronouns) for k, v in d.items()}
+        if all(mended.values()) and lawful(mended): return mended
+    return plain_dare(kind)
+
+
 LAWS = (_first_deed, _second_by_2, _three_steps, _end, _place, _sad_beat, _moments, _hidden_thing, _one_ask, _numbers, _tension, _dare, _touch, _calm_in_fight, _click_kept)
 
 

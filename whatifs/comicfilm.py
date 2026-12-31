@@ -75,7 +75,7 @@ AHEAD_STEPS = ("writing", "ordered", "ready", "speaking", "spoken")      # a pap
 def _keep(p, now=None):
     from whatifs import models as M, worse as WS
     if M.STOOD: WS.take(p)      # K37: what a text call did by a worse way stays on the paper, whatever becomes of this job
-    quiet(p.get("title"), p.get("next"), p.get("plan")); SPL._row(PAPER, p["id"], now, json=SPL._js(p))
+    quiet(p.get("title"), p.get("next"), p.get("plan"), p.get("more_titles")); SPL._row(PAPER, p["id"], now, json=SPL._js(p))
 LOOK = "comiclook"      # a look's answer, kept the moment it comes: a job that starts again asks nothing it already has
 
 def look_kept(key):
@@ -1817,6 +1817,34 @@ def covers(p, script, wd):
     return out
 
 
+def _cover_said(p, script, wd):
+    """Every word that stands on the film's covers, as one text: what the chosen loud pictures were ordered with; where fewer than COVERS of them are the covers, also what code letters on a still or a drawn cover."""
+    from whatifs import clickrules as CK
+    row = CK.row(p.get("id")); ideas = p.get("loud_ideas") or []
+    chosen = [n for n in row.get("loud_chosen") or () if isinstance(n, int) and 0 < n <= len(ideas) and isinstance(ideas[n - 1], dict)]
+    said = [str(ideas[n - 1].get(k) or "") for n in chosen for k in ("word", "bubble", "sign")]
+    if len(chosen) < COVERS:
+        said += [_cover_words(p, script, wd) or _title_words(p["title"], re.search(r"\d[\d,]*", p["title"]))] + [str(o.get("words") or "") for o in (row.get("order") or {}).values() if isinstance(o, dict)]
+    return " ".join(x for x in said if x)
+
+def _more_titles(p, script, wd):
+    """K40: two more titles for YouTube's own test, asked once a film when its covers stand and kept on its paper; [] = it goes on with its one title. An addition on top: it yields to the film's money and never holds or fails a film. No public title is ever set by it."""
+    from whatifs import paintfilm as PF
+    try:
+        if "more_titles" in p: return list(p["more_titles"])
+        if not S("MORE_TITLES_ON", bool) or p.get("titles_asked") or not PF.is_painted(script): return []
+        from whatifs import clickrules as CK, comicidea as CI, comicwrite as CW, decided as DEC, governor as G
+        most = CI.MORE_TITLES_CEILING_INR
+        if not _optional(p, "two more titles", most, "check") or not G.extras_allowed(most, kind="film", ref=p["id"])[0]: return []
+        p["titles_asked"] = True; _keep(p)      # said first: a job killed in the call never pays it twice
+        paper = script.get("paper") or {}; told = paper.get("telling") or " ".join(str(l.get("say") or "") for l in script.get("lines") or [])
+        got = CI.more_titles(p["title"], told, _cover_said(p, script, wd), CW._door, bill=paper.get("bill") or (paper.get("gives_up") or {}).get("what") or "",
+                             taken=[r.get("title") for r in store().rows("Specials")], episode=p["id"])
+        p["more_titles"] = got; _keep(p)
+        if got: CK.note(p["id"], more_titles=got); DEC.mark("MORE_TITLES_ON", p["id"])
+        return got
+    except Exception as x: log(f"comic film {p.get('id')}: no more titles, it goes on with its one ({scrub(x)[:120]})", "WARN", p.get("id")); return []
+
 def _title_words(title, num=None):
     """A cover's words when the story gives none: the title's number, else two or three whole words of it, never its "What if you" alone."""
     from whatifs import scenecut as SC
@@ -2790,10 +2818,12 @@ def make(p, wd, now, have=None):
     if "covers" in have: cv = [at(f"cover{k + 1}.jpg") for k in range(COVERS)]
     else: SF._clock(MINUTES["cover"]); cv = covers(p, script, wd); SF._store(p, "covers", wd, [os.path.basename(c) for c in cv])
     p["covers_done"] = True; _keep(p)      # no thumbnail is ordered after this: nothing is held for one any more
+    titles = _more_titles(p, script, wd)      # K40: two more, for YouTube's own test, told the words the covers carry
     try: _note_click_s(p, script, wd)
     except Exception as x: log(f"comic film {p['id']}: click_s was not noted ({scrub(x)[:120]})", "WARN", p.get("id"))
     if isinstance(rec, dict):
         rec["thumbnails"] = [os.path.basename(c) for c in cv]
+        if titles: rec["more_titles"] = titles
         if p.get("viewer_said"): rec["viewer_said"] = p["viewer_said"]      # V1: the door does not pay him twice for the same bytes
         if p.get("click_s") is not None: rec["click_s"] = p["click_s"]
         if rec.get("chapters"): rec["desc_chapters"] = True
@@ -2848,7 +2878,7 @@ def make(p, wd, now, have=None):
         if _again(p, script, wd, DOOR._ev(DOOR._rows(p["id"], DOOR.VERDICT)[-1])): return make(p, wd, now, _notes(p))
         raise DoorNo("the door's judge said no")
     try:
-        marks = {k: rec.get(k) for k in ("promise", "world", "form", "new_world", "hit", "power", "lame", "tells", "yardstick", "viewer", "viewer_done", "inside", "act_layer", "alive", "sound_worlds", "hit_teaches", "cover_painted", "captions", "thumbnails", "desc_chapters", "first_deed_s", "act_every_shot", "dead_seconds", "no_dead_second", "drawer", "painted", "early_look") if rec.get(k) not in (None, "", False, [], {})}
+        marks = {k: rec.get(k) for k in ("promise", "world", "form", "new_world", "hit", "power", "lame", "tells", "yardstick", "viewer", "viewer_done", "inside", "act_layer", "alive", "sound_worlds", "hit_teaches", "cover_painted", "captions", "thumbnails", "desc_chapters", "first_deed_s", "act_every_shot", "dead_seconds", "no_dead_second", "drawer", "painted", "early_look", "more_titles") if rec.get(k) not in (None, "", False, [], {})}
         if rec.get("click_s") is not None and not isinstance(rec.get("click_s"), bool): marks["click_s"] = rec["click_s"]
         if marks: SPL._row(REC, p["id"], now, json=SPL._js({**short_rec(p, rec, script), **marks}))
     except Exception as x: log(f"comic film {p['id']}: its marks were not kept on its record row: {scrub(x)[:120]}", "WARN", p["id"])

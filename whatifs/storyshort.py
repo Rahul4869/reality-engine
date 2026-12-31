@@ -445,6 +445,31 @@ def slop(words):
     d = json.loads(_file("slop.json")); t = " ".join(str(words or "").lower().replace("\u2019", "'").split())
     return [w for w in d["words"] if re.search(rf"(?<![a-z]){re.escape(w)}(?:s|d|ed|ing)?(?![a-z])", t)] + [n for n, rx in d["patterns"] if re.search(rx, t)]
 
+OPENERS = frozenset(("you", "i", "he", "she", "it", "they"))      # so many sentences in a row that open with the same one of these sound like a list
+OPENERS_RUN = 4
+
+def told_slop(telling):
+    """K40: what sounds like a machine in a story told aloud and is not in slop(): [(what is heard, the sentence or sentences that hold it)], in their order. What stands in quotes is dialogue and is not read; a listed word that is a name
+    (written with a capital inside a sentence) is not read. Advice alone: nothing is refused by it."""
+    d = json.loads(_file("slop.json"))["told"]; text = str(telling or ""); plain = text.replace("\u2019", "'")
+    said = re.sub("\"[^\"]*\"|\u201c[^\u201d]*\u201d", lambda m: m.group(0)[0] + " " * (len(m.group(0)) - 2) + m.group(0)[-1], plain)      # dialogue blanked, every place kept
+    spans = [m.span() for m in re.finditer("[^.!?\u2026]+(?:[.!?\u2026]+[\"')\u201d]*|$)", said) if m.group(0).strip()]
+    names = {m.group(1).lower() for m in re.finditer(r"(?<=[a-z,;] )([A-Z][a-z]+)", said)}
+    hits = [(m.start(), m.end(), w) for w in d["words"] for m in re.finditer(rf"(?<![a-z]){re.escape(w)}(?:s|d|ed|ing)?(?![a-z])", said, re.I) if " " in w or m.group(0).lower() not in names]
+    hits += [(m.start(), m.end(), n) for n, rx in d["patterns"] for m in re.finditer(rx, said, re.I)]
+    run = []
+    for a, b in spans + [(len(said), len(said))]:
+        m = re.search(r"[A-Za-z]+", said[a:b]); first = m.group(0).lower() if m and m.group(0)[0].isupper() else ""      # a part that goes on after "..." is no new sentence
+        if run and first != run[0][2]:
+            if len(run) >= OPENERS_RUN: hits.append((run[0][0], run[-1][1], f"{len(run)} sentences in a row open with '{run[0][2]}'"))
+            run = []
+        if first in OPENERS: run.append((a, b, first))
+    out = []
+    for a, b, what in sorted(hits):
+        inside = [s for s in spans if s[1] > a and s[0] < b]
+        if inside: out.append((what, text[inside[0][0]:inside[-1][1]].strip()))
+    return out
+
 LAST_CORES = 8                  # so many told stories back, none may want, choose and end alike
 def _share(a, b): return len(own(a) & own(b)) / max(1, len(own(a) | own(b)))
 

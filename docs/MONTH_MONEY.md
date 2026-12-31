@@ -39,8 +39,9 @@ Written ahead, a paper's Claude steps go through Message Batches at half price; 
 | painted places: a new skin a place and light, looked at once, one more try on a no; kept skins are never bought again | 14 | 116.76 | 116.76 | 270.48 | 270.48 |
 | the loud covers: the ideas, three pictures and one look; a fourth, a fifth and two second tries only while two have not passed | 1 | 36.38 | 36.38 | 69.74 | 69.74 |
 | the painted covers: one painting over each drawn cover and one look beside the drawing; one second try in all at most | 0 | 0.00 | 0.00 | 25.02 | 25.02 |
+| two more titles for YouTube's own test: one small call of the title writer when a painted film's covers stand | 1 | 8.00 | 8.00 | 12.00 | 12.00 |
 | the looks at the finished film: its check and the door's judge; mend rounds and redraws asked again at most | 2 | 43.88 | 43.88 | 221.59 | 221.59 |
-| one long film, painted places apart | | 446.89 | 312.51 | 1,480.01 | 1,040.11 |
+| one long film, painted places apart | | 454.89 | 320.51 | 1,492.01 | 1,052.11 |
 | its stop (the most one film may cost) | | | | | 450 |
 
 ## One Short
@@ -53,7 +54,7 @@ Written ahead, a paper's Claude steps go through Message Batches at half price; 
 
 | line | count | usual (Rs) | at most (Rs) |
 |---|---|---|---|
-| 20 long films at their usual price, painted places apart | 20 | 8,937.80 | 29,600.20 |
+| 20 long films at their usual price, painted places apart | 20 | 9,097.80 | 29,840.20 |
 | 20 Shorts at their usual price | 20 | 1,200.00 | 9,000.00 |
 | new painted places this month, bought once and kept for ever | 1 | 116.76 | 270.48 |
 | WhatsApp to him, at the most a month can cost | 1 | 100.00 | 100.00 |
@@ -63,8 +64,8 @@ Written ahead, a paper's Claude steps go through Message Batches at half price; 
 | one repair: a build and its second reading | 1 | 231.28 | 289.78 |
 | kept free for what no estimate knows (not spent) | 1 | 300.00 | 300.00 |
 | the month's top | | 13,250 | |
-| planned (usual, with the painted covers' second tries held) | | 11,731.09 | |
-| left under the top | | 1,518.91 | |
+| planned (usual, with the painted covers' second tries held) | | 11,891.09 | |
+| left under the top | | 1,358.91 | |
 
 ## What gives way first when it gets tight
 

@@ -25,6 +25,9 @@ Answer ONLY with this JSON: {"old": "the passage to replace, copied exactly from
 MEND_STRETCHES = """
 THIS TIME every stretch named is told anew too, each about as long as it was: at its end he has got something new (a deed, a laugh, a shock, an answer) and wants the next thing more than before, and what stands before and after it still fits. "old" and "new" stay empty when only stretches are named.
 So the JSON is: {"old": "...", "new": "...", "stretches": [{"n": the number of the stretch, "new": "that whole stretch told anew"}]}"""
+MACHINE_SAID = """THESE SOUND LIKE A MACHINE WHEN SPOKEN (advice only). Say none of them in the place you tell anew. A sentence named below you may also give back said as a person would say it, in the same JSON as
+"plain": [{"old": "the sentence, copied exactly", "new": "it said plainly"}]:"""
+MACHINE_MOST = 6      # so many of them are named to the one mend
 DIVIDE = """STEP: THE PAPER, act %d of 3. The story is already told: THE WORDS OF THIS ACT are the film's words and they are final. Divide them into lines in their order: every word once, none changed, none added,
 none left out; no law and no list above asks for other words, only for pictures. A line is one shot: a sentence may run over two or three shots, and a line that ends inside its sentence says "goes_on": true.
 The cut falls on the word that names the new thing. A figure's quoted words stand as lines of their own, with "who". On each line "seen" shows the words it speaks and the deed at its height; the pictures serve the words.
@@ -79,7 +82,7 @@ def _read_stretches(rows):
 def _read_anew(d):
     """The one mend's answer when stretches are told anew too: a place, and each stretch by its number."""
     new = {str(x["n"]).strip(): " ".join(str(x.get("new") or "").split()) for x in d.get("stretches") or [] if isinstance(x, dict) and str(x.get("n") or "").strip().isdigit()}
-    return dict({"old": " ".join(str(d.get("old") or "").split()), "new": " ".join(str(d.get("new") or "").split())}, stretches={k: v for k, v in new.items() if v}) if new else _read_mend(d)
+    return dict({"old": " ".join(str(d.get("old") or "").split()), "new": " ".join(str(d.get("new") or "").split())}, stretches={k: v for k, v in new.items() if v}, **_read_plain(d)) if new else _read_mend(d)
 def _anew(text, got, empty):
     """The story with its empty stretches told anew; the old one where a stretch did not come back or the whole would no longer fit the film."""
     parts = _stretches(text); new = " ".join((got.get("stretches") or {}).get(str(k), s) if str(k) in empty else s for k, s in enumerate(parts, 1))
@@ -89,7 +92,12 @@ def _anew(text, got, empty):
 def _read_reader(d): return dict({k: _unmarked(d.get(k)) for k in ("stop", "why", "know")}, **{k: str(d[k]).strip().lower() not in ("false", "no") for k in ("clear", "stay") if k in d}, **({"kids": _unmarked(d["kids"])} if "kids" in d else {}), **({"stretches": _read_stretches(d["stretches"])} if isinstance(d.get("stretches"), list) else {}))
 def _noes(read): return [k for k in ("clear", "stay") if isinstance(read, dict) and read.get(k) is False]
 NOES = {"clear": "could not tell it on: who wants what, what is possible, why it ends so", "stay": "would not have stayed to its end"}
-def _read_mend(d): return {"old": CW._text(d["old"], "the passage"), "new": " ".join(str(d["new"] or "").split())}
+def _read_plain(d):
+    """{"plain": [(sentence, said plainly)]} of a mend that gave any, else {}: a row of another shape is left out."""
+    rows = d.get("plain") if isinstance(d.get("plain"), list) else []
+    got = [(" ".join(str(x.get("old") or "").split()), " ".join(str(x.get("new") or "").split())) for x in rows if isinstance(x, dict)]
+    return {"plain": got} if got else {}
+def _read_mend(d): return dict({"old": CW._text(d["old"], "the passage"), "new": " ".join(str(d["new"] or "").split())}, **_read_plain(d))
 
 def _ask(purse, ask, step, system, prompt, read):
     """One step, read; "" when it cannot be read twice (the film goes on). Money still stops."""
@@ -141,6 +149,13 @@ def _before(ep):
         out += line
     return out if got else ""
 
+def _our_ends(ep):
+    """K40: the one line of our best and our worst films (longlearn.ends_line), "" while it cannot be had."""
+    try:
+        from whatifs import longlearn
+        return longlearn.ends_line("story", ep)
+    except Exception as e: log(f"comic writing: our best and worst were not read ({scrub(e)[:80]})", "WARN", ep); return ""
+
 def too_long_words(): return int(CW.seconds()[1] * CW.WPS * MOST_SHARE)
 
 def shortest_words(): return int(CW.seconds()[0] * CW.WPS * LEAST_SHARE)      # Q1: a shorter telling held the film only after its voices were paid
@@ -161,6 +176,21 @@ def _mended(telling, got):
     if not got or got["old"] not in telling: return telling
     new = " ".join(telling.replace(got["old"], got["new"], 1).split())
     return new or telling
+
+def _machine(text):
+    """K40: the machine-like turns of a told story that are not in our older list: [(what is heard, its sentence)]; [] when the cell is off or the list cannot be read. Advice only."""
+    try:
+        if not S("SPOKEN_SLOP_ON", bool): return []
+        from whatifs import storyshort as SS
+        return [(what, " ".join(sentence.split())) for what, sentence in SS.told_slop(text)[:MACHINE_MOST]]
+    except Exception as e: log(f"comic writing: the machine words of the telling were not looked for ({scrub(e)[:80]})", "WARN"); return []
+
+def _plainer(text, got, heard_):
+    """The story with the sentences the mend said plainly: only a sentence that was named to it, said in not many more words and with no forbidden word; anything else is left as it was."""
+    named = {sentence for _what, sentence in heard_}
+    for old, new in (got or {}).get("plain") or ():
+        if old in named and old in " ".join(text.split()) and new and len(new.split()) <= len(old.split()) + 5 and not WC.hard({"title": "", "beats": [{"line": x} for x in _sentences(new)]}): text = " ".join(text.split()).replace(old, new, 1)
+    return text
 
 def ready(idea):
     """RULES 83: a telling that came WITH its idea (a good writer told it before the film began), when it may stand as it is: it holds the film and no forbidden word is in it. "" = the pipeline tells the story itself."""
@@ -236,7 +266,7 @@ def tell(idea, spine, purse, ask, book, more=""):
     order = TELL % (shortest_words(), too_long_words())
     if guide: order = order.replace('{"telling"', "{" + TK.asked() + '"telling"')
     system = "\n\n".join(x for x in (head, law(), guide, TK.hook(spine if TK.of(spine) else idea), "" if spine else CW.plot_law().strip(), power, order) if x)
-    brief = "\n\n".join(x for x in (_brief(idea, spine), more, _before(getattr(purse, "ep", "")) if spine and not _happens(spine) else "") if x)      # where a plot's deeds stand, no other place is asked for
+    brief = "\n\n".join(x for x in (_brief(idea, spine), more, _before(getattr(purse, "ep", "")) if spine and not _happens(spine) else "", _our_ends(getattr(purse, "ep", ""))) if x)      # where a plot's deeds stand, no other place is asked for
     get = lambda key: book.get(key, purse, lambda: _ask(purse, ask, "telling", system, brief, lambda d: _read_tell(d, kind)))
     text = get("telling")
     if not text and spine and not book.has("told_act1"):      # the story told from its idea could not be read: once more with the plot in hand, else the film is written line by line
@@ -279,11 +309,17 @@ def tell(idea, spine, purse, ask, book, more=""):
     empty = (read or {}).get("stretches") or {}; parts = _stretches(text) if empty else []; empty = {k: v for k, v in empty.items() if int(k) <= len(parts)}
     if who and read and "stretches" not in read: log("comic writing: the listener said nothing of the stretches of the story: his other answers decide", "WARN", purse.ep)
     kids, before = (read or {}).get("kids") or "", ""
+    heard_ = _machine(text)      # K40: named to the one mend below where the story gets one anyway; never a call of their own, never a refusal
+    if S("SPOKEN_SLOP_ON", bool):
+        from whatifs import decided as DEC
+        DEC.mark("SPOKEN_SLOP_ON", getattr(purse, "ep", ""))
+    if heard_: log(f"comic writing: {len(heard_)} turn(s) of the told story sound like a machine", "INFO", purse.ep)
     if read and (read["stop"] or no or kids or empty):
         FT.refused("telling", f"a listener wanted to stop there: {read['why']}" if read["stop"] else "a listener " + NOES[no[0]] if no else "a listener of 25 found it made for children" if kids else f"{len(empty)} stretch(es) of half a minute gave a listener nothing new", purse.ep)
         said = "\n".join([f"A listener who knows nothing wanted to stop at: {read['stop']}"] * bool(read["stop"]) + [f"A listener who knows nothing {NOES[k]}." for k in no] + [f"A listener of 25 finds this made for children: {kids}"] * bool(kids) + [f"STRETCH {k} gave the listener nothing new (he got: {v}): {parts[int(k) - 1]}" for k, v in empty.items()]) + f"\nBecause: {read['why']}\nWhat he has to know now: {read['know']}"
+        if heard_: said += "\n\n" + "\n".join([MACHINE_SAID, *(f"- '{what}' in: {sentence}" for what, sentence in heard_)])
         got = book.get("telling_anew", purse, lambda: _ask(purse, ask, "telling_mend", MEND + MEND_STRETCHES if empty else MEND, f"{said}\n\nTHE STORY\n{text}", _read_anew if empty else _read_mend))
-        new = _mended(_anew(text, got, empty) if empty and got else text, got if got and got.get("old") else None)
+        new = _plainer(_mended(_anew(text, got, empty) if empty and got else text, got if got and got.get("old") else None), got, heard_)
         if WC.hard({"title": "", "beats": [{"line": x} for x in _sentences(new)]}): log("comic writing: the place told anew holds a forbidden word: the telling stays as it was", "WARN", purse.ep)
         else: before, text = text, new
     if (no or empty) and not book.has("told_act1"):      # RULES 49, THE GATE OF THE STORY: a second listener, who knows nothing of the first. The same no twice = no voice and no picture is bought for it, the next idea is taken

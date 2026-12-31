@@ -910,12 +910,12 @@ SOFTENED = {"16. No machine phrase, no unsafe word in the voice or on a picture.
 
 def _door(role, prompt, system="", max_tokens=6000, episode=None, step=""):
     """The writer's ask when none is given: models.ask (it routes, falls back and writes the cost on the ledger)."""
-    from whatifs import models as M
+    from whatifs import comicidea as CI, models as M
     with M.normal_looks():      # JOB 68: the writer's reads by Gemini Pro stay at the normal price
         if step:
             from whatifs.models import cost_as
-            with cost_as(step):
-                return M.ask(DOOR.get(role, role), system, prompt, want_json=True, max_tokens=max_tokens, temperature=1.0 if role == "story_writer" else 0.2, episode=episode, fake_key=f"comic_{step}")
+            with cost_as(step):      # K40b: a step of CI.BOUNDS carries its highest price and its effort
+                return M.ask(DOOR.get(role, role), system, prompt, want_json=True, max_tokens=max_tokens, temperature=1.0 if role == "story_writer" else 0.2, episode=episode, fake_key=f"comic_{step}", **CI.BOUNDS.get(step, {}))
         return M.ask(DOOR.get(role, role), system, prompt, want_json=True, max_tokens=max_tokens, temperature=1.0 if role == "story_writer" else 0.2, episode=episode, fake_key=f"comic_{step}")
 
 
@@ -1608,7 +1608,7 @@ SPINE = """STEP: THE SPINE. Out of the idea below, build the story's spine. Answ
  "uses": [{"wish": "at most 12 words", "does": "what he does", "result": "SEEN at once", "scene": its scene, "place": "one word", "seen_by": "one|few|crowd|city"}],
   "send_on": {"line": "THE SEND-ON MOMENT: the one line of it, as it will be said, at most 16 words", "who": "who does what at that moment", "why": "why somebody would send it to a friend"},
   "carrier": "ONE plain word: the object that carries the idea and that a picture can show (a note with the rule on it, a number, a list, the thing wished for)",
-  "dare": {"claim": "one sentence of at most 14 words, bold, true inside the film, that a viewer would argue with", "ask": "one question of at most 14 words, answerable with one name or one trick"},
+  "dare": {"claim": "at most 14 words, bold, true in the film, a viewer would argue", "ask": "at most 14 words, asks the viewer about himself, one name or trick answers; it names nobody of the film, nor does the claim"},
   "desc_hook": ["60 to 150 letters", "60 to 150 letters"]}
 9 to 20 scenes; every scene changes who has what; 3 to 4 people, everyone who speaks among them; everything planted is paid; 2 or 3 ways out; at least 3 carries.
 A way out, made up: the kettle sings at every lie; "then lie in writing"; at 40 s it sings at a written note.
@@ -2484,7 +2484,18 @@ def write(idea, ep, ask=None, spent=None, keep=None, stop=None, work=None, next_
                     RT.save_result(book, got["retell"])
     dare = FL.named(lines).get("dare")
     if dare is None and "dare" in spine: dare = spine.get("dare")
-    if dare is not None:
+    from whatifs.core import S as _S
+    if told and _S("DARE_KEPT_ON", bool):      # K40b: a told film's dare never vanishes: nothing repairs its paper, so code mends a name or asks the plain question of the kind
+        from whatifs import tellkind as TKD
+        kept = FL.dare_kept([dare, spine.get("dare")], dict(FL.named(lines), people=spine.get("people") or []), TKD.of(spine) or kind)
+        if kept != spine.get("dare"):
+            from whatifs.core import log
+            log("comic writing: the dare as written could not stand: code mended it or put the plain question of the kind", "INFO", ep)
+        for l in lines: l.pop("dare", None)
+        spine["dare"] = kept
+        from whatifs import decided as DEC
+        DEC.mark("DARE_KEPT_ON", ep)
+    elif dare is not None:
         if FL.dare_faults(dict(FL.named(lines), dare=dare, people=spine.get("people") or []), "long"):
             for l in lines: l.pop("dare", None)
             spine.pop("dare", None)
