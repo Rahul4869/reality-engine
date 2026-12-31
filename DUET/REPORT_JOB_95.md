@@ -42,4 +42,10 @@ Nothing. post_wait reads tab Specials once more; no new call to YouTube.
 - The ideas round on its day was only reached through needed(); no paid round was run.
 
 ## Neighbours and whole suite
-(filled in when the runs end)
+Neighbours (107 files, 2,547 tests): 10 failed. 3 fail the same on main (named below); 1 (test_job67_sunday) passes alone. The other 6 were this job's:
+a fault of mine, push._by_month read LAST_MONTH once when loaded, so a test that moves it was not heard (push.py:94, mended in 0e87b9e), and three old
+tests now give the 500 step no date (SMALL_STEP_FROM ""). After the mend all 10 run: 7 green, the same 3 red as on main. test_job95_small: 7 green.
+Whole suite: started on this machine (WI_FAKE=1) and stopped at 5% after 38 minutes, every test that ran green. At this pace it needs about 12 hours,
+past the night's last hour, so the rest is NOT proven here.
+Three tests fail on this machine and fail the same on main (the drawn letters, this machine's fonts): test_clickrules_26dec (2), test_proof_27dec (1).
+Free rehearsal: GREEN on job 92's branch (0d3d8ad, which holds jobs 89 to 92). Plan Guard: GREEN. gen_docs: no change left.
