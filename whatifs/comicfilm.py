@@ -531,10 +531,40 @@ def _out(fid):
 def _had(fid): return _spent(fid) + _out(fid) - _shared(fid)
 
 def _shared(fid):
-    """The paid machine booked on a film past its even share of the month's (paintalive.share_inr, kept on its paper): the shared purse's, not this film's stop's."""
-    share = next((d.get("machine_share_inr") for _r, d in papers() if str(d.get("id")) == str(fid)), None)
-    if share is None: return 0.0
-    return max(0.0, sum(float(r.get("inr") or 0) for r in store().rows("Cost_Log") if r.get("item") == "rented_machine" and r.get("basis") != "summary" and str(r.get("episode_id") or "").split("|")[0] == str(fid)) - float(share))
+    """What is taken off this film's spend before its stop is asked: its paid machine past its even share of the month's (paintalive.share_inr, kept on its paper), but never more than the earlier films
+    of the SAME month left unused, both of their own shares (they had the free dollars) and of their own stops; past that it is this film's own money, as are its scenes asked a second time.
+    What later films took of that is added back to the earlier ones, so all the month's films together never cost more than their count times their stop. Unread books: nothing is taken off."""
+    from whatifs import governor as G
+    try:
+        all_ = [(str(d.get("id")), str(d.get("begun") or r.get("ts") or ""), d) for r, d in papers()]
+        mine = next((x for x in all_ if x[0] == str(fid)), None)
+        if not mine: return 0.0
+        month = sorted((x for x in all_ if x[1][:7] == mine[1][:7]), key=lambda x: (x[1], x[0]))
+        if not any(d.get("machine_share_inr") is not None for _i, _t, d in month) or G.costs_unread(): return 0.0
+        cap = S("COMIC_FILM_MAX_INR", float); spare_share = spare_stop = 0.0; rows = []      # [(id, spent, taken off)]
+        for i, _t, d in month:
+            spent = _spent(i) + _out(i); booked = machine_inr(i); share = d.get("machine_share_inr"); off = 0.0
+            if share is not None:
+                first = d.get("machine_first_inr"); asked = min(booked, float(first) if first is not None else _one_asking_inr())      # the second asking of its scenes is its own money
+                if asked > float(share): off = max(0.0, min(asked - float(share), spare_share, spare_stop)); spare_share -= off
+                else: spare_share += max(0.0, float(share) - booked)
+            spare_stop += cap - spent      # what it left under its own stop (less than nothing: what it took of the earlier ones')
+            rows.append((i, spent, off))
+        k = next(n for n, x in enumerate(rows) if x[0] == str(fid))
+        last = max((n for n, x in enumerate(rows) if x[2] > 0), default=-1)      # up to the last film that took anything
+        over = sum(x[1] - cap for x in rows[:last + 1] if x[0] != str(fid)) if k < last else 0.0
+        return rows[k][2] - max(0.0, over)
+    except Exception as e:
+        log(f"what the month's earlier films left of the machine was not read ({type(e).__name__}): nothing is taken off this film", "WARN", fid); return 0.0
+
+def machine_inr(fid):
+    """The paid machine on the books for this film, in rupees."""
+    return sum(float(r.get("inr") or 0) for r in store().rows("Cost_Log") if r.get("item") == "rented_machine" and r.get("basis") != "summary" and str(r.get("episode_id") or "").split("|")[0] == fid)
+
+def _one_asking_inr():
+    """The most one asking of a flowing film's scenes costs of the machine, in rupees."""
+    from whatifs import paintalive as PA
+    return PA.FILM_USD * S("USD_INR", float)
 
 def stop(p, after=""): return min(price_inr(p), S("COMIC_FILM_MAX_INR", float))
 

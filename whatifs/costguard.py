@@ -747,19 +747,20 @@ def month_counted(top=None, now=None):
     import datetime as _dt
     from whatifs import governor as G, paintalive as PA, scenecut as SC
     now = (now or now_utc()).replace(day=1, hour=12, minute=0, second=0, microsecond=0); top = month_top(now) if top is None else int(top)
-    n = G.long_kept(now); price = G.long_price(); short = G.film_short_inr()
+    n = G.long_kept(now); price = G.long_price()
     other = [x for x in month_plan(1, 1, top=top, now=now)["lines"] if x["key"] not in ("long_films", "shorts")]; rest = sum(x["usual_inr"] for x in other)
-    total = lambda k, s: k * price + PA.month_inr(k) + s * short + rest
+    films = lambda k: k * price + PA.month_inr(k) + rest
     planned_n = n
-    while n > 0 and total(n, 0) > top: n -= 1
-    want = min(G.shorts_plan(now), n * max(1, SC.room(now)) if SC.on() else G.shorts_plan(now)); shorts = want
-    while shorts > 0 and total(n, shorts) > top: shorts -= 1
+    while n > 0 and films(n) > top: n -= 1
+    want = min(G.shorts_plan(now), n * max(1, SC.limit()) if SC.on() else G.shorts_plan(now))
+    shorts, own, moving = G.shorts_carried(now, n, top - films(n))
     cuts = (["shorts"] if shorts < want else []) + (["long films"] if n < planned_n else [])
     lines = [_mline("long_films", f"{n} long films at what a painted, moving film costs (Rs {price:,.0f} each)", n, n * price),
              _mline("machine", "their moving scenes past the machine's free dollars", n, PA.month_inr(n)),
-             _mline("shorts", f"{shorts} Shorts from the films' scenes", shorts, shorts * short)] + other
+             _mline("shorts", f"{shorts} Shorts, each staged anew from a scene of a film", shorts, own),
+             _mline("shorts_machine", "their moving pictures on the machine", shorts, moving)] + other
     planned = round(sum(x["usual_inr"] for x in lines), 2)
-    return {"lines": lines, "top_inr": top, "planned_inr": planned, "left_inr": round(top - planned, 2), "n_long": n, "n_short": shorts, "long_inr": round(price, 2), "short_inr": round(short, 2), "cuts": cuts}
+    return {"lines": lines, "top_inr": top, "planned_inr": planned, "left_inr": round(top - planned, 2), "n_long": n, "n_short": shorts, "long_inr": round(price, 2), "short_inr": round(own / shorts, 2) if shorts else 0.0, "cuts": cuts}
 
 def month_money_text(top=None, now=None):
     """The January table in docs/MONTH_MONEY.md, made by this code from the one list: one long film usual and at most,
@@ -813,7 +814,7 @@ def month_money_text(top=None, now=None):
     A("")
     A(f"At the top the plan stands with {plan['n_long']} long films and {plan['n_short']} Shorts"
       + (f"; what gave way: {', '.join(plan['cuts'])}." if plan["cuts"] else "; nothing had to give way."))
-    A("The long films have the month's money and the machine's free dollars first: a Short moves by the scenes of its film and asks clips of its own only of what no film needs.")
+    A("The long films have the month's money and the machine's free dollars first. Then one Short for each long film, staged anew with its own upright paintings and moved by the machine; further Shorts only from what is left, and never a still one.")
     A("")
     A("## The tenth of January")
     A("")

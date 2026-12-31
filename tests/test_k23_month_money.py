@@ -86,8 +86,8 @@ def january_cells(setting):
 def test_the_films_kept_for_are_the_films_the_money_carries(jan, setting, monkeypatch):
     setting("COMIC_KEEP_INR", "760"); setting("COMIC_FILM_MAX_INR", "900"); monkeypatch.setattr(PA, "by_machine", lambda: True); monkeypatch.setattr(PA, "month_inr", lambda n: 0.0); monkeypatch.setattr(PA, "stop_holds", lambda n, price: True)      # the rupees alone here
     assert G.long_kept(JAN1) == 14      # 3 a week: the money carries every one of them
-    pay("", 13250 - 2000, JAN1)
-    assert G.long_kept(JAN1) == 2 and G.long_kept(JAN1, pace=False) == 20      # 2 x (760 + its Short) fit in 2000
+    pay("", 13250 - 2300, JAN1)      # K38e: the month's reserve of Rs 300 stays free
+    assert G.long_kept(JAN1) == 2 and G.long_kept(JAN1, pace=False) == 20      # 2 x (760 + its Short) fit in what is left of 2300
 
 def test_the_machines_ceiling_is_known_from_the_first_day(jan, setting):
     january_cells(setting)

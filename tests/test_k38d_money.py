@@ -20,9 +20,11 @@ def paid_for(k, usd, inr=0.0):
 
 
 def test_a_films_stop_counts_its_even_share_of_the_paid_machine_whatever_its_place_in_the_month(jan):
-    fid = paid_for(8, 4.3, 511.0); pay(fid, 1000.0, JAN1)
-    assert CF._had(fid) == pytest.approx(1000.0 + 115.0)      # the rest is the shared purse's: the books still hold all of it
-    assert sum(float(r["inr"]) for r in core.store().rows("Cost_Log") if r.get("episode_id") == fid) == pytest.approx(1511.0)
+    core.set_setting("COMIC_FILM_MAX_INR", "1500")
+    for k in range(1, 5): paid_for(k, 0.0); pay(f"SC{k}", 1000.0, JAN1)      # K38e: earlier films had the free dollars and left their shares and room
+    fid = paid_for(8, 4.3, 506.0); pay(fid, 1000.0, JAN1)
+    assert CF._had(fid) == pytest.approx(1000.0 + 115.0)      # the rest is what the earlier ones left: the books still hold all of it
+    assert sum(float(r["inr"]) for r in core.store().rows("Cost_Log") if r.get("episode_id") == fid) == pytest.approx(1506.0)
     assert CF._had(paid_for(9, 0.0)) == 0
 
 
@@ -41,7 +43,7 @@ def test_a_short_asks_no_clip_of_its_own_while_a_long_film_needs_the_free_dollar
     january_cells(setting); setting("FREE_MOTION_USD_MONTH", "30")
     assert G.long_kept(JAN1) >= 7 and PA.spare_usd() == 0
     machine(0.0); monkeypatch.setattr(G, "long_kept", lambda now=None, **k: 2)
-    assert PA.spare_usd() == pytest.approx(30.0 - 2 * PA.FILM_USD)      # what no film of the month needs
+    assert PA.spare_usd() == pytest.approx(PA.month_usd_left()[1] - 2 * PA.FILM_USD)      # what no film of the month needs, paid dollars too (K38e: Shorts move by the machine)
 
 
 def test_a_short_moves_by_the_scenes_its_film_already_moves(jan, tmp_path):
@@ -49,7 +51,7 @@ def test_a_short_moves_by_the_scenes_its_film_already_moves(jan, tmp_path):
     for name in ("clip.mp4", "still.png"): (tmp_path / "fields" / name).write_bytes(b"x")
     wide = {"w": 1920, "h": 1080, "fps": 30, "secs": 4.0, "layers": [{"pic": "fields/a.png", "flow": "s1", "fields": []}], "cam": {"push": [1, 1]}}
     up = dict(wide, w=1080, h=1920, layers=[{"pic": "fields/u.png", "flow": "u1", "fields": []}], at=0)
-    script = {"painted": {"plans": [wide], "alive": {"views": {PA.name_of(wide): {"pic": "fields/clip.mp4", "still": "fields/still.png", "secs": 4.0, "head": 0.0}}}}}
+    script = {"painted": {"plans": [wide], "shots": [{"flow": {"who": []}}], "alive": {"views": {PA.name_of(wide): {"pic": "fields/clip.mp4", "still": "fields/still.png", "secs": 4.0, "head": 0.0}}}}}
     got = PA.lent([up], script, str(tmp_path))
     assert list(got) == [PA.name_of(up)] and got[PA.name_of(up)]["lent"]
     ups = [up]; assert PA.lay(ups, {"pics": {}, "views": got}) == 1 and ups[0]["layers"][0]["film"]["pic"] == "fields/clip.mp4"
@@ -60,7 +62,7 @@ def test_the_january_page_counts_the_films_the_plan_really_runs(setting):
     text = GEN.render_month_money(); month = text.split("## A month: ")[1].split("## What gives way")[0]
     n = int(month.split(" long films")[0]); price = float(re.search(r"moving film costs \(Rs ([0-9,]+) each\)", month)[1].replace(",", ""))
     left = float(re.search(r"\| left under the top \| \| (-?[0-9,.]+) \|", month)[1].replace(",", ""))
-    assert 1300 <= price <= 1450 and left >= 0 and n >= 9 and "| 14,750 |" in month, month
+    assert 1300 <= price <= 1450 and left >= 0 and n == 8 and "| 14,750 |" in month, month      # K38e: 8 with the stranger's look in the price
 
 
 def test_a_film_told_twice_with_everything_on_still_fits_its_stop_and_is_finished(setting, monkeypatch):

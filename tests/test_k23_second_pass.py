@@ -106,8 +106,8 @@ def test_a_month_through_the_real_doors(doors, monkeypatch, tmp_path, mon, days,
 # ------------------------------------------------------------------ 3. the film's Short
 @pytest.mark.parametrize("left_inr, made, lent", [(130.0, True, True), (92.0, False, False)])
 def test_no_clip_is_bought_for_a_short_that_cannot_go_out(doors, tmp_path, left_inr, made, lent):
-    """The Short's machine is its film's money. First pass: the Short's clip was bought first, the machine then found no room, and the Short was never made."""
-    machine(28.0); p = {"id": "SC1", "seconds": 510.0, "flags": {}, "step": "done", "ahead": True, "begun": core.iso(doors.now[0])}; CF._keep(p, doors.now[0])
+    """First pass: the Short's clip was bought first, the machine then found no room, and the Short was never made. K38e: a Short's machine is the month plan's line; with none left nothing is ordered."""
+    machine(28.0 if made else 42.2); p = {"id": "SC1", "seconds": 510.0, "flags": {}, "step": "done", "ahead": True, "begun": core.iso(doors.now[0])}; CF._keep(p, doors.now[0])
     book(CF.stop(p) - left_inr, "SC1", "the film"); s = flowing(tmp_path, 8)
     if lent:      # K38d: the free dollars are the long films'; the Short moves by the scenes its film already moves
         (tmp_path / "fields" / "c.mp4").write_bytes(b"x")
@@ -124,8 +124,8 @@ def test_the_last_minute_is_ordered_before_the_middle(tmp_path):
 
 
 # ------------------------------------------------------------------ 5. a second Short only of a film strangers watch
-def test_a_second_short_takes_the_months_machine_only_for_a_film_strangers_watch(jan, setting, monkeypatch):
-    january_cells(setting); setting("SCENE_ON", "TRUE"); now = jan[0] = T("2027-01-09 06:00"); lid = "SC20270102000001"
+def test_a_second_short_takes_the_months_machine_only_for_a_film_strangers_watch(jan, setting, monkeypatch):      # K38e: and only where machine is left once every film to come has its first Short
+    january_cells(setting); setting("FREE_MOTION_LIMIT_USD", "200"); setting("SCENE_ON", "TRUE"); now = jan[0] = T("2027-01-09 06:00"); lid = "SC20270102000001"
     core.store().append("Specials", [{"ts": core.iso(now - dt.timedelta(days=5)), "id": lid, "kind": "setfilm", "format": "comic", "title": "What if", "yt_id": "vidfilm0001", "status": "POSTED", "views_7d": "40"},
                                      {"ts": core.iso(now), "id": "SHa", "kind": "short", "yt_id": "vidshort111", "views_7d": "30", "status": "POSTED"}])
     SC._keep(lid, {"made": [{"ep": "SHa", "scene": 2}], "now": None, "no": ""}, now)

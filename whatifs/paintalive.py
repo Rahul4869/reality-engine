@@ -139,16 +139,18 @@ def share_inr(n):
     from whatifs import freemotion as FM, governor as G
     from whatifs.core import now_utc
     left, all_ = month_usd_left(); made = G.long_videos_this_month(now_utc()); films = made + max(1, n)
-    free = min(FM.free_usd(), left + made * FILM_USD)
+    from whatifs import scenecut as SC
+    shorts = SC.short_eps(); theirs = FM.used_usd([r for r in FM._rows() if str(r.get("ep")) in shorts]) if shorts else 0.0
+    free = min(FM.free_usd(), left + made * FILM_USD + theirs)
     return max(0.0, min(films * FILM_USD, free + max(0.0, all_ - left)) - free) / films * S("USD_INR", float)
 
 
 def spare_usd():
-    """The free machine dollars no long film still to come needs: all a Short may ask clips of its own with."""
+    """The machine dollars, free or paid, that no long film still to come needs: what Shorts move by. Under SHORT_USD there is no moving Short to be had."""
     from whatifs import governor as G
     from whatifs.core import now_utc
     if not by_machine() or not G.long_first(): return PHONE_USD
-    return max(0.0, month_usd_left()[0] - G.long_kept(now_utc()) * FILM_USD)
+    return max(0.0, month_usd_left()[1] - G.long_kept(now_utc()) * FILM_USD)
 
 
 def month_inr(n):
@@ -639,7 +641,11 @@ def order(p, script, wd, take=None, ask=None, room=None, up=False, had=None, fil
         from whatifs.core import now_utc
         try:
             n = max(1, G.long_kept(now_utc())) if G.long_first() else 1; short = month_usd_left()[1] < n * FILM_USD
-            if G.long_first() and not up: p["machine_share_inr"] = round(share_inr(n), 2)      # its stop counts this much of the paid machine, whatever its place in the month (comicfilm._had)
+            if G.long_first() and not up:
+                if p.get("machine_share_inr") is not None and p.get("machine_first_inr") is None and FM.spent_usd(p["id"]) > 0:      # what the first asking was booked at: a second one is its own money
+                    from whatifs import comicfilm as CF_
+                    p["machine_first_inr"] = round(CF_.machine_inr(p["id"]), 2)
+                p["machine_share_inr"] = round(share_inr(n), 2)      # its stop counts this much of the paid machine, whatever its place in the month (comicfilm._shared)
         except Exception as e: log(f"the machine's month was not shared ({type(e).__name__})", "WARN", p["id"])
     try: spent = FM.spent_usd(p["id"])      # K30 G6: the room below is what the film may still use; FM.takes counts a film's whole, so it gets both
     except Exception as e: log(f"what {p['id']} has used of the machine was not read ({type(e).__name__})", "WARN", p["id"]); spent = 0.0
@@ -824,32 +830,41 @@ def phone(p, ups, script, wd, keep, fits, take=None, ask=None, film=None, again=
     if p.get("alive_asked") and not again:
         try: known = json.loads((SF._rows(one).get("alive") or {}).get("json") or "{}").get("alive"); known and SF._back(one, wd, "alive")
         except Exception as e: log(f"the moving pictures of {p['ep']} did not come down ({type(e).__name__})", "WARN", p["ep"])
-    elif on() and (take is not None or (all(os.environ.get(k) for k in FM.KEYS) and FM._py())) and (SH.time_left_min() is None or SH.time_left_min() >= PHONE_MIN) and spare_usd() > 0:      # the long films have the free dollars first
+    elif on() and (take is not None or (all(os.environ.get(k) for k in FM.KEYS) and FM._py())) and (SH.time_left_min() is None or SH.time_left_min() >= PHONE_MIN) and spare_usd() >= SHORT_USD - 1e-9:      # the long films first; a Short moves whole or is not made
         try:
             from whatifs import flowplan as FP
-            looks = looks_inr(1, all(FP.flows(x) for _i, _j, x in views(ups))); room = _purse(max(0.0, min(PHONE_USD * max(1, int(p.get("tries") or 1)) - FM.spent_usd(p["ep"]), FM.credit_left(), spare_usd())), lambda inr: fits(inr + looks))
+            looks = looks_inr(1, all(FP.flows(x) for _i, _j, x in views(ups))); room = max(0.0, min(PHONE_USD * max(1, int(p.get("tries") or 1)) - FM.spent_usd(p["ep"]), FM.credit_left(), spare_usd()))      # its machine is the month plan's own line (governor.shorts_carried), not its film's stop
             if fits(looks):
                 painted = script.get("painted") or {}; shots = painted.get("shots") or []; left = 0 if p.get("great_asked") else great_most() - int((painted.get("alive") or {}).get("great") or 0)
                 p["alive_asked"] = p["great_asked"] = True; keep()      # its one bought scene is asked for once, however often the machine is
                 known = order(one, {**script, "painted": {**painted, "plans": [[x] for x in ups], "shots": [shots[x["at"]] if isinstance(x.get("at"), int) and 0 <= x["at"] < len(shots) else {} for x in ups]}}, wd, take, ask, room, up=True, had=had, film=(film, left, lambda inr: fits(inr + looks)) if film else None)
         except Exception as e: log(f"the phone version of {p['ep']} is drawn without clips of its own ({type(e).__name__}: {scrub(e)[:80]})", "WARN", p["ep"])
     if had: known = {**had, **(known or {}), "views": {**(had.get("views") or {}), **((known or {}).get("views") or {})}}
-    borrowed = lent(ups, script, wd, film)      # what the film already moves costs nothing; the Short's own clips stand over it
-    if borrowed: known = {**(known or {}), "views": {**borrowed, **((known or {}).get("views") or {})}}
+    own = (known or {}).get("views") or {}      # only a view whose own clip was asked for and failed may borrow the film's wide scene
+    borrowed = lent(ups, script, wd, film, {name_of(x) for _i, _j, x in views(ups)} - set(own)) if p.get("alive_asked") else {}
+    if borrowed: known = {**(known or {}), "views": {**borrowed, **own}}
     if not known or not known.get("views"): return 0.0
     ones = {n: c for n, c in known["views"].items() if all(os.path.isfile(os.path.join(wd, c[k])) for k in ("pic", "still"))}
     n = lay(ups, {"pics": ((script.get("painted") or {}).get("alive") or {}).get("pics") or {}, "views": ones}); log(f"phone version {p['ep']}: {n} of its {len(ups)} views really move", "INFO", p["ep"]); return n / max(1, len(ups))
 
 
-def lent(ups, script, wd, film=None):
-    """The long film's own moving scenes for the Short's views (they cost nothing): {an upright view's name: the clip of the wide view of the same shot}. Their files are fetched once from the film's store."""
+def inside_cut(x, shot):
+    """Does the code KNOW from the shot's plan that everybody who acts stands inside the phone's cut of this wide view? A plan says nowhere where its people stand (a flowing scene is one painting
+    of all of them), so it is known only where the plan has nobody who acts."""
+    shot = shot or {}; flow = shot.get("flow")
+    return not beings(x) and not shot.get("who") and isinstance(flow, dict) and not flow.get("who")
+
+
+def lent(ups, script, wd, film=None, only=None):
+    """The long film's wide scene standing in for the Short's views in `only` (their own clips failed), where inside_cut knows nobody is lost: {an upright view's name: the wide view's clip}. Files are fetched once from the film's store."""
     from whatifs import setfilm as SF
-    painted = (script or {}).get("painted") or {}; ones = (painted.get("alive") or {}).get("views") or {}; plans = painted.get("plans") or []; got, fetched = {}, False
+    painted = (script or {}).get("painted") or {}; ones = (painted.get("alive") or {}).get("views") or {}; plans = painted.get("plans") or []; shots = painted.get("shots") or []; got, fetched = {}, False
     for _i, _j, x in views(ups):
         k = x.get("at"); q = plans[k] if isinstance(k, int) and 0 <= k < len(plans) else None
+        if only is not None and name_of(x) not in only: continue
         for _a, _b, wide in views([q] if q is not None else []):
             c = ones.get(name_of(wide)) or ones.get(wide.get("flow_was"))
-            if not c: continue
+            if not c or not inside_cut(wide, shots[k] if k < len(shots) else {}): continue
             have = lambda: all(os.path.isfile(os.path.join(wd, c[z])) for z in ("pic", "still"))
             if not have() and film and not fetched:
                 fetched = True

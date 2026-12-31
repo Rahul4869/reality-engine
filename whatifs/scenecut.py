@@ -66,12 +66,19 @@ def room(now):
     try:
         from whatifs import comicfilm as CF
         if CF.week_most(now) >= S("COMIC_WEEK_THEN", int) > S("COMIC_WEEK_FIRST", int): return 1
+        from whatifs import governor as G, paintalive as PA      # a second Short only from the machine left once every film to come has its own first Short
+        if PA.by_machine() and G.long_first() and PA.spare_usd() < (1 + G.long_kept(now)) * PA.SHORT_USD: return 1
         m = iso(now)[:7]
         if sum(1 for i in {str(r.get("id")) for r in ST.rows(KIND)} for x in _state(i)["made"] if not x.get("failed") and str(x.get("at") or "").startswith(m)) >= S("SCENE_SHORTS_MONTH", int): return 1
     except Exception as x: log(f"scene Shorts: the month could not be counted ({type(x).__name__}), one a film", "WARN"); return 1
     return n
 
 def on(): return S("SCENE_ON", bool) and limit() > 0
+
+def short_eps():
+    """The Shorts made or in the making (their records' ids): what they took of the month's machine is theirs, never the long films'."""
+    try: return {str(x.get("ep")) for i in {str(r.get("id")) for r in ST.rows(KIND)} for st in [_state(i)] for x in st["made"] + [st.get("now") or {}] if x.get("ep")}
+    except Exception as x: log(f"the Shorts of the month were not read ({type(x).__name__})", "WARN"); return set()
 
 def _shared_machine():
     """Do long films and their Shorts share the month's machine? Then a second Short is only for a film strangers are watching: its dollars are another film's."""
@@ -1527,6 +1534,9 @@ def _run(lid, now):
     if made_row and made_row.get("made"): return _closed(lid, st, p, now, {"ok": True, "id": ep, "did": "was made"}, wd=wd)      # its row stands: Publishing and shorts2.hand_again have it from here
     ok, why = DOOR.may_start("short", now, form=STR.FORM, scene=True)
     if ok: ok, why = SH._budget_ok(0.0, now)      # a scene costs no rupee of its own; the month's room for a Short is asked as for every Short
+    if ok and not p.get("alive_asked"):      # fewer Shorts, never still ones: none is begun whose pictures the machine could not move
+        from whatifs import governor as G, paintalive as PA
+        if PA.by_machine() and G.long_first() and PA.spare_usd() < PA.SHORT_USD - 1e-9: ok, why = False, "the month's machine money is the long films': no moving Short today"
     if not ok: log(f"scene of {lid}: no room for a Short now: {scrub(why)[:200]}", "INFO", lid); return {"ok": False, "skipped": "no room", "why": str(why)[:200], "id": ep}
     if p["tries"] >= TRIES: return _closed(lid, st, p, now, {"ok": False, "id": ep, "why": f"{TRIES} tries did not finish it"}, failed=True, wd=wd)
     p["tries"] += 1; _keep(lid, st, now)
