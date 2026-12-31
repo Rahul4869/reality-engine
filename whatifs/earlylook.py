@@ -11,10 +11,12 @@ WEAK_MOST = 6
 TILE, BAR, ACROSS, DOWN = (384, 216), 36, 5, 6      # thirty scenes a sheet
 PAIR = (640, 360)
 SYSTEM = "You are the one viewer of a story film that is not moving yet. You see its scenes as paintings, in their order. Answer with JSON only."
-ASK = ("The numbered pictures are the scenes of one film, in the order in which they will run, each with the second it begins; under SCENES are the words heard over each. "
-       "Name at most six weak scenes, the worst first: you do not understand it at once; the picture does not show what the words say, or shows it smaller than told; "
-       "the same person or place looks like another one; you would leave here. For each say in one plain sentence what its picture should show. Then name the strongest scene. "
-       'Answer ONLY with this JSON: {"weak": [{"n": <scene>, "why": "<a few words>", "shows": "<what it should show>"}], "strongest": <scene>}')
+ASK = ("The numbered pictures are the scenes of one film in their order, each with its second; under SCENES are the words heard over each. "
+       "First, picture 1 alone: what do you ask yourself? If nothing, it is weak. "
+       "Name at most six weak scenes, the worst first: not understood at once; the picture does not show what the words say, or smaller than told; a god, king, monster or wonder does not look like what its name promises; "
+       "the same person or place looks like another one; you would leave here. Say in one plain sentence what each should show. "
+       'Answer: {"asks": "<at picture 1, or empty>", "weak": [{"n": <scene>, "why": "<a few words>", "shows": "<what it should show>"}], "strongest": <scene>}')
+FIRST_SHOWS = "the impossible thing itself, in the very second it happens to somebody, so that anybody asks how this can be"      # what the first picture is painted anew for when it made the viewer ask nothing and he did not say what it should show
 COMPARE_SYSTEM = "You compare two paintings of one scene of a story film, painted twice. Answer with JSON only."
 COMPARE = ("Each row is one scene: picture A on the left, picture B on the right. Under SCENES are the words heard over it and what the picture should show. For each row say which picture "
            'tells those words better at one glance. Answer ONLY with this JSON: {"rows": [{"n": <scene>, "better": "A"}]}')
@@ -86,6 +88,7 @@ def read(a, scenes):
         n = _n(x.get("n")) if isinstance(x, dict) else None
         if n not in scenes or n in seen: continue
         seen.add(n); weak.append({"n": n, "why": scrub(str(x.get("why") or ""))[:80], "shows": " ".join(scrub(str(x.get("shows") or "")).split())[:220]})
+    if "asks" in a and scenes and min(scenes) not in seen and str(a["asks"] or "").strip().lower().strip(" .") in ("", "nothing", "none", "empty", "no"): weak.insert(0, {"n": min(scenes), "why": "alone it makes nobody ask anything", "shows": FIRST_SHOWS})
     strong = _n(a.get("strongest"))
     return weak[:WEAK_MOST], strong if strong in scenes else None
 

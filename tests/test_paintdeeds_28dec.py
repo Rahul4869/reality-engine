@@ -35,10 +35,10 @@ def test_the_order_asks_for_deeds_and_the_planner_is_told():
     assert "NO CATALOGUE POSES" in asked and "AT ITS VERY PEAK" in asked and "three-quarter front view" not in asked
 
 
-@pytest.mark.parametrize("kind,want", [("figure", "people.jpg"), ("place", "place.jpg")])
+@pytest.mark.parametrize("kind,want", [("figure", "flow.jpg"), ("place", "flow.jpg")])
 def test_our_style_picture_goes_first(monkeypatch, tmp_path, kind, want):
     style = tmp_path / "style"; style.mkdir()
-    for n in ("people.jpg", "place.jpg"): (style / n).write_bytes(b"x" * 10)
+    (style / "flow.jpg").write_bytes(b"x" * 10)
     monkeypatch.setattr(PB, "STYLE_DIR", str(style)); own = tmp_path / "own.png"; own.write_bytes(b"y" * 10); got = []
 
     def buy(k, text, ep, path, refs=()):

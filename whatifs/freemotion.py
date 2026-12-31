@@ -14,9 +14,9 @@ LIMIT_MIN = 20                      # the longest a Short ever waits for its fre
 BUSY_S = 300                        # no machine by then: today's maker
 PROOF_USD, PROOF_MIN = 1.50, 40     # the proof's own stop, and its own time (the weights may have to be brought first)
 PROOF_FELT_USD = 0.95               # the stop of the felt film's proof: two scenes, one edit, one clip and one that goes on from it
-PROOF_STILLS = (("data/story/style/people.jpg", "The old woman laughs and swings her bread shovel, the postman leaps and his letters fly, the stone robot reaches forward. The camera stands still."),
-                ("data/story/style/place.jpg", "The waterfall pours and the river runs under the stone bridge, leaves stir in the wind, clouds drift by. The camera moves slowly closer."),
-                ("data/story/style/people.jpg", "The girl in orange jumps with her arms wide, her braid swings, drops of water fly past. The camera moves slowly closer."))
+PROOF_STILLS = (("data/story/style/flow.jpg", "The bearded man throws his head back and laughs, the old woman stabs her finger forward and shouts. The camera stands still."),      # the machine gets the upright middle of it: these are the people who stand there
+                ("data/story/style/flow.jpg", "The paper lanterns swing in the wind, his beard and her silver hair stir, the wet street glitters. The camera moves slowly closer."),
+                ("data/story/style/flow.jpg", "The old woman lowers her arm and turns her head; behind her the man in the long dark coat raises one eyebrow. The camera moves slowly closer."))
 
 
 def month(): return now_utc().strftime("%Y-%m")            # Modal's billing month is the calendar month in UTC
@@ -640,11 +640,11 @@ FELT_MOVE = "From the very first frame the storm hits him violently: his head je
 def proof_felt():
     """The felt film's machines once each, through the same road (`takes`), at most PROOF_FELT_USD inside the month's stop: two scenes, one edit of the first with our own man in it, a clip of that, and
     one that goes on from it. Pass = all five came home; it writes FREE_MOTION_PROOF and switches nothing on. The files are left in out/free_motion/."""
-    here = os.path.dirname(os.path.abspath(__file__)); out = os.path.join("out", "free_motion"); os.makedirs(out, exist_ok=True); ep = f"proof {iso()}"; own = os.path.join(here, "data", "story", "style", "people.jpg")
+    here = os.path.dirname(os.path.abspath(__file__)); out = os.path.join("out", "free_motion"); os.makedirs(out, exist_ok=True); ep = f"proof {iso()}"; own = os.path.join(here, "data", "story", "style", "flow.jpg")
     scene = lambda key, words: {"key": key, "make": "scene", "words": words + " A painted picture of an animated film, one man only, no lettering.", "refs": [], "seeds": 1, "w": 1152, "h": 2048}
     a = takes("scene", [scene("face", "Extreme close-up of a man's face, tilted, filling the frame, his eyes wide, his brows high, his jaw open, the cords of his neck tight, white frost on his brows, his hair flung one way by a snowstorm."),
                         scene("lake", "A tiny man stands alone on a vast frozen lake seen from high above, dark clear ice under him, a storm front of snow comes at him.")], ep, proof=True)
-    b = takes("edit", [{"key": "man", "words": "Picture 1 is the scene, picture 2 shows painted people. Put the postman of picture 2 into picture 1 in the place of the man there: his face, his hair, his build. Keep the pose, the framing, the light and the frost exactly as they are in picture 1.",
+    b = takes("edit", [{"key": "man", "words": "Picture 1 is the scene, picture 2 shows painted people. Put the man in the long dark coat of picture 2 into picture 1 in the place of the man there: his face, his hair, his build. Keep the pose, the framing, the light and the frost exactly as they are in picture 1.",
                         "refs": [a["face"][0], own], "seeds": 1, "w": 928, "h": 1664}], ep, proof=True) if a.get("face") else {}
     job = {"words": FELT_MOVE, "kind": {"id": "proof", "view": "extreme-close"}, "tries": 1, "w": 720, "h": 1280, "last": None}
     c = takes("clip", [dict(job, key="hit", first=b["man"][0], after=None, secs=97 / 24, seed=1), dict(job, key="on", first=None, after="hit", secs=57 / 24, seed=2)], ep, proof=True) if b.get("man") else {}

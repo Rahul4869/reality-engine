@@ -1722,9 +1722,9 @@ def _plot_system(step_text, power=None, card="", film=None):
     power None = not said yet: the law of a power film is read all the same, for the case that it is one."""
     if not painted_told(): return _system(step_text, power=power is True, card=card)
     from whatifs import telling as TL
-    a, b = seconds(); own = TK.plot_lines(film, not step_text.startswith("STEP: THE MEND")); pw = power_law().strip() if power_on() and power is not False and not own else ""
+    a, b = seconds(); own = TK.own_plot(film); mine = TK.plot_lines(film, not step_text.startswith("STEP: THE MEND")); pw = power_law().strip() if power_on() and power is not False and not own else ""
     if pw and power is None: pw = "IF THE WISH IS A POWER over people, things, time, nature or luck, this holds too, and two readers judge the plot by it:\n" + pw
-    return _prompt(PLOT_ROOM % (f"{a / 60:g}", f"{b / 60:g}"), TL.law(), plot_law(bool(own)).strip(), own or pw, card, kind_step(step_text) if own else plot_step(step_text), ONLY_JSON)
+    return _prompt(PLOT_ROOM % (f"{a / 60:g}", f"{b / 60:g}"), TL.law(), plot_law(bool(own)).strip(), pw, mine, card, kind_step(step_text) if own else plot_step(step_text), ONLY_JSON)
 
 
 def room():
