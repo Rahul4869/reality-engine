@@ -1176,11 +1176,27 @@ def _voiced_again(v, say, count):
     return two if better else v
 
 
+def _one_model(p, lines, wd):
+    """1 Jan 2027: ONE FILM, ONE VOICE MODEL (p["voice_model"]). A film with paid pieces stays with the model they were spoken by; where that one was ended before its last piece, all of it is spoken anew by the one that speaks now."""
+    from whatifs import filmmodels as FMD, looks as LK
+    first = os.path.join(wd, "voice0.json"); had, now_ = p.get("voice_model") or LK.voice_pick()[0], LK.voice_now()[0]
+    if os.path.exists(first) and had != now_:
+        with open(first, encoding="utf-8") as f: n = len(pieces(lines, bool(json.load(f).get("breath"))))
+        if FMD.voice_gone(had) and not all(os.path.exists(os.path.join(wd, f"voice{k}.json")) for k in range(n)):
+            log(f"comic film {p['id']}: the model that spoke its first pieces was ended: it is spoken anew, whole, by the second", "WARN", p["id"])
+            for what in SF._rows(p):
+                if re.fullmatch(r"voice\d+", what): SPL._row(SF.MADE, f"{p['id']}|{what}", short_id="")
+            for name in os.listdir(wd):
+                if re.fullmatch(r"voice\d+\.(json|wav)", name): os.remove(os.path.join(wd, name))
+        else: now_ = had
+    p["voice_model"] = now_
+
 def speak(p, lines, wd, people=(), now=None, paper=None):
     """Every line spoken by the story road's voices, a piece at a time (pieces), each piece kept at once (voice<k>) and asked for at the money stop; then joined (as setfilm.speak): {"seconds", "units", "clock"}
     and voice.wav. The clock: {"words": [{"w","t0","t1"}], "lines": [{"first","last","who"}]}. A silent line is bought from nobody: so many seconds of silence, and one wordless entry of its own in the clock."""
-    import contextlib, numpy as np, soundfile as sf
-    from whatifs import steward as STW, storyvoice as SV, voice as V
+    import numpy as np, soundfile as sf
+    from whatifs import looks as LK, steward as STW, storyvoice as SV, voice as V
+    _one_model(p, lines, wd)
     if not os.path.exists(os.path.join(wd, "voice0.json")): p["hero_new"] = 1
     breath = None
     if os.path.exists(os.path.join(wd, "voice0.json")):      # the pieces already paid stay as they were cut
@@ -1208,7 +1224,7 @@ def speak(p, lines, wd, people=(), now=None, paper=None):
                 _pays(p, f"the voices from piece {k + 1}", lambda q: voice_inr(cur, (q.get("flags") or {}).get("cheap"), most=True) + voice_inr(later, (q.get("flags") or {}).get("cheap")), "voice")
             _sent(p, f"voice{k}")
             try:
-                with _more_voices(), (_cheap() if (p.get("flags") or {}).get("cheap") else contextlib.nullcontext()):
+                with _more_voices(), (_cheap() if (p.get("flags") or {}).get("cheap") else LK.voice_pinned(p["voice_model"])):
                     say = lambda to: SV.speak(dict(_story([dict(lines[i], cut=True) if i + 1 in quiet else lines[i] for i in run], people, cast, paper), power=swag), p["id"], os.path.join(wd, to))
                     v = say(f"voice_{k}")
                     if v["timeline"].get("eleven_notes"): v = _voiced_again(v, lambda: say(f"voice_{k}_again"), len(run))
@@ -1216,9 +1232,9 @@ def speak(p, lines, wd, people=(), now=None, paper=None):
                     raise V.NewVoiceOnce("the voice piece lacks a spoken line or its word times")
             except V.NewVoiceOnce as e:
                 _back_in(p); fault = STW.account_fault(e)
-                if VOICE_GONE.search(str(e)):      # JOB K22: no wait mends this one
-                    p["voice_gone"] = True; _keep(p)
-                    from whatifs import eleven as EL, filmmodels as FMD; FMD.voice_ended(EL.TTS["v4"], "gone")
+                from whatifs import eleven as EL, filmmodels as FMD
+                if VOICE_GONE.search(str(e)) and not FMD.voice_second(p["voice_model"]):      # JOB K22: no wait mends this one, and no second model stands ready
+                    p["voice_gone"] = True; _keep(p); FMD.voice_ended(EL.TTS["v4"], "gone")
                 elif fault != "money": _away(p, "voice", f"The comic film '{p['title']}' waits at voice piece {k + 1}: the voice seller did not answer ({scrub(e)[:120]}). Paid pieces are kept and it goes on by itself.", now, at_once=fault == "key")
                 raise Waits(f"the voice seller did not answer ({scrub(e)[:120]}): next job resumes from piece {k + 1}")
             from whatifs import worse as WS
@@ -4285,7 +4301,8 @@ def _own_voices(q, p, now):
         for n, xs, after, of in (("takes", twice, many, [i for i, l in enumerate(lines) if any(l is x for x in twice)]), ("chorus", many, [], [i for i, l in enumerate(lines) for _x in chorus([l])])):
             if not xs or n in have: continue
             _voices_hold(p, xs, after, people); _sent(p, n)
-            with _more_voices(): t = SV.speak(dict(_story(xs, people, cast, q.get("paper") or {}), power=p.get("swagger")), p["id"], at(f"{n}_wd"))
+            from whatifs import looks as LK
+            with _more_voices(), LK.voice_pinned(p.get("voice_model")): t = SV.speak(dict(_story(xs, people, cast, q.get("paper") or {}), power=p.get("swagger")), p["id"], at(f"{n}_wd"))
             os.replace(t["wav"], at(f"{n}.wav"))
             with open(at(f"{n}.json"), "w", encoding="utf-8", newline="\n") as f: json.dump({"lines": of, "seconds": t["seconds"], "units": t["timeline"]["units"]}, f)
             SF._store(p, n, wd, [f"{n}.wav", f"{n}.json"]); _back_in(p)
@@ -4524,7 +4541,7 @@ def room(now):
     row = len(done) > 1 and all(no for _t, no in done[-2:])
     week = sum(1 for r, d in P if (_alive(r) or row and str(r.get("short_id") or "").startswith("none")) and (t := parse_iso(d.get("begun") or r.get("ts"))) and now - t < dt.timedelta(days=7))
     from whatifs import paintalive as PA
-    return begun(now) < G.comic_month() and week < week_most(now) and not FCT.held(now) and not _full_by_hand() and not _voice_rest(now) and (not S("PAINTED_ON", bool) or PA.affordable()) and (not G.long_first() or G.long_kept(now) > 0)      # never one the money and the machine cannot carry whole
+    return begun(now) < G.comic_month() and week < week_most(now) and not FCT.held(now) and not _full_by_hand() and not _voice_rest(now) and (not S("PAINTED_ON", bool) or PA.affordable()) and (not G.long_first() or G.films_now(now) > 0)      # never one the money, fal's purse and the machine cannot carry whole
 
 def run(now=None, hand=False):
     """One job of the comic films. hand = started by hand (LONG_ALONE "comic..."): its film goes up private. Never raises."""

@@ -2780,9 +2780,9 @@ def money_check():
         if (msgs or due) and not advised: NT.mail("topup", "Top-up reminder", _recharge_html(due, msgs), dedupe_key="topup|" + NT._india_day())
         return
     for prov, k in (("fal", "fal"), ("anthropic", "claude")):
-        from whatifs import steward as STW
+        from whatifs import steward as STW, unwatched as UNWP
         name, what, url = RECHARGE[k][0], STW.what_stops(k, names=True), urls[k]; days = 0.0 if word.get(k) == "EMPTY" else G.runway_days(prov)
-        if low(k):
+        if low(k) and k not in UNWP.purse_asks():                 # 1 Jan 2027: the one card of a short month asks for it already
             due.append((days, name, what, url, f"about <b data-n='{name} credit'>{days:.0f} days</b> of credit left."))
     from whatifs import steward as STW
     if (msgs or due) and not advised: NT.mail("topup", "Top-up reminder", dedupe_key="topup|" + NT._india_day(), html=_recharge_html(due, msgs, f"<p>If you do nothing: videos already scheduled still publish. fal: {STW.what_stops('fal')} Claude: {STW.what_stops('claude')} If you switch on automatic recharge on a provider's own page, also switch on \"Automatic recharge\" in your dashboard's Money tab: these reminders then stop.</p>"))

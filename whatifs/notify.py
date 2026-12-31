@@ -351,7 +351,9 @@ def waiting(now=None):
     if not cards_on(): return needs()
     from whatifs import dash as D
     rows, low = needs(), D.low_rows(); end = any(str(r.get("dedupe_key") or "").startswith("recharge|claude_end|") for r in rows)      # the card of the free credit's end asks for the same money, and says how much and why
-    low = [r for r in low if not (end and r["dedupe_key"] == "bal:claude")]; said = {r["dedupe_key"] for r in low}
+    from whatifs import unwatched as UNW
+    asked = {"bal:" + s for s in UNW.purse_names(rows)}      # 1 Jan 2027: the one card of a short month names its sellers
+    low = [r for r in low if not (end and r["dedupe_key"] == "bal:claude") and r["dedupe_key"] not in asked]; said = {r["dedupe_key"] for r in low}
     return joined([r for r in rows if not (r.get("kind") == "recharge" and D.recharge_key(r) in said)] + low, now)
 
 def said_once(r, now=None):
