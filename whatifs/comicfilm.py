@@ -3492,15 +3492,19 @@ def _went(row, got, wd, public, cover_path=""):
     return got
 
 def _words(row, rec):
-    """(description, tags) of a film, as its upload gets them. "The next film" is the earliest one after this film that is public now: never a private, scheduled or held one; none = no line."""
-    from whatifs import shown as SHOWN
+    """(description, tags) of a film, as its upload gets them. "The next film" is the earliest one after this film that is public now; on its first day, when there is none, the one of our long films that is public already and suits it best (seo.best_next), until link_next
+    leads on to a later one. Never a private, scheduled or held one, nor one joined of others; none = no line."""
+    from whatifs import seo as SEO, shown as SHOWN
     later = sorted((r for r, _t in SHOWN.long_films() if r.get("format") == FORMAT and str(r.get("ts") or "") > str(row.get("ts") or "")), key=lambda r: str(r.get("ts") or ""))
-    words = under_words(rec)
+    words = under_words(rec); nxt = later[0]["yt_id"] if later else ""
+    if not nxt and not rec.get("desc"):
+        me = {"yt": str(row.get("yt_id") or ""), "title": row.get("title") or rec.get("title"), "premise": row.get("premise") or rec.get("wish")}
+        nxt = (SEO.best_next(me, [f for f in SEO.public_films() if f["kind"] == "long" and f["id"] not in (str(row.get("id")), str(rec.get("goes_on") or ""))]) or {}).get("yt") or ""
     if not rec.get("desc"):      # the one name of the film is chosen here, where its words for the upload (ours or a person's) are made
         from whatifs import names as NM
         if name := NM.take(str(row.get("id") or "")): rec = dict(rec, next_name=name)
     from whatifs import ladder as LAD
-    return LAD.with_wish_ask(row.get("id"), rec.get("desc") or describe(rec, later[0]["yt_id"] if later else "", words)), rec.get("tags") or words["tags"]      # K46c
+    return LAD.with_wish_ask(row.get("id"), rec.get("desc") or describe(rec, nxt, words)), rec.get("tags") or words["tags"]      # K46c
 
 def _found(row, private, now, wd):
     """The film taken over from our list of uploads (the answer of its upload was lost): what it got, None = not there. Raises when the list cannot be read."""
