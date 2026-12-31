@@ -13,7 +13,7 @@ Built whole. Nothing merged, no paid run, no workflow started by hand. Nothing i
 - whatifs/comicfilm.py:1596, the painted road of `bed()`: after the rooms' breaths and before the rooms are added, each build is laid into the bed,
   and named in its laid list and in stagesound.LAST["plan"] (whence "build"). told_moment's moment (the strike or climax of the second half) gets its
   build there too. The silence, the blow, the music's break-out and the blow-alone windows are as before.
-- whatifs/core.py:2499 cell BUILDUP_ON (TRUE). whatifs/data/decided_no_trace.json: its reason. tests/conftest.py: older tests run with it FALSE.
+- whatifs/core.py:2499 cell BUILDUP_ON (TRUE). whatifs/data/decided_no_trace.json: its reason; tests/data/standards.json: its signature. tests/conftest.py: older tests run with it FALSE.
   docs/CURRENT/ENFORCEMENT_MATRIX.md: one row.
 - A film's Shorts are cut from the film's own sound (scenecut.cut_sound of film.mp4), so a piece that holds the moment takes the build over.
 
