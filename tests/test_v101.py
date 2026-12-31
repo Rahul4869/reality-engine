@@ -59,7 +59,8 @@ def test_viewer_questions_collected_once_and_given_to_the_scout_as_data():
     assert VW.collect() == 1 and VW.collect() == 0
     assert "VIEWER QUESTIONS" in VW.scout_block() and "Moon had rings" in VW.scout_block()
 
-def test_ypp_card_only_when_the_proxy_passes(monkeypatch):
+def test_ypp_card_only_when_the_proxy_passes(monkeypatch, setting):
+    setting("SMALL_STEP_FROM", "")      # job 95 (3): the 500 step's card waits for its date; here it has none
     monkeypatch.setattr(PUB, "email", lambda *a, **k: True); monkeypatch.setattr(NT, "in_quiet_hours", lambda now=None: False)
     monkeypatch.setattr(YPPM, "progress", lambda now=None: {"subs": 420, "hours": 3100, "shorts_views_90d": 0, "uploads_90d": 8, "at": "t"})
     YPPM.check(); assert not any(r["kind"] == "ypp_tier" for r in core.store().rows("Owner_Actions"))
