@@ -599,6 +599,46 @@ def scene_sheets(scenes, people, pre="flow_", tall=False, power=None):
 def field(n, pre="flow_"): return f"{pre}s{int(n):03d}"
 
 
+# ------------------------------------------------------------------ K46: the hidden thing the first comment asks the viewers to find
+HIDE = " Small at the very edge of this picture, easy to miss: {}."
+FIND_Q = 'Is this anywhere in this picture, even small or at an edge: {}? Answer ONLY with this JSON: {{"there": true or false}}.'
+
+
+def hide(paper, scenes, sheets):
+    """The paper's hidden thing goes into the painting the scene of its line shows (its own, else the one it borrows: shots), and into no other. -> that scene's n; None = nothing to hide."""
+    from whatifs import packaging as PKG
+    x = (paper or {}).get("find"); x = x if isinstance(x, dict) else {}
+    what = _t(x.get("what"), 120).rstrip("."); line = x.get("where_line", x.get("told"))      # the line counted from 0, a scene's lines from 1
+    if not what or not isinstance(line, int) or PKG.ad_risk(what): return None
+    at = next((s for s in scenes if line + 1 in (s.get("lines") or [])), None)
+    named = {f.get("name"): f for sh in sheets for f in sh.get("fields") or []}; have = [s for s in scenes if field(s["n"]) in named]
+    if at is None or not have: return None
+    lender = min(have, key=lambda s: (str(s.get("place")).casefold() != str(at.get("place")).casefold(), abs(s["n"] - at["n"]), s["n"]))      # itself where it has a painting; else as shots() borrows
+    named[field(lender["n"])]["hidden"] = what; return at["n"]
+
+
+def find_seen(p, script, v, film):
+    """One cheap look at the finished view, one question: is the hidden thing really there? Nothing painted, no room, no answer or anything but yes = False, and then nobody is asked to find it."""
+    import base64, subprocess
+    from whatifs import comicfilm as CF, paintalive as PA, paintfilm as PF, release as REL, viewer as VW
+    painted = (script or {}).get("painted") or {}; n = painted.get("find_in")
+    k = next((k for k, s in enumerate(painted.get("shots") or []) if isinstance(s, dict) and s.get("n") == n), None)
+    what = next((f["hidden"] for sh in painted.get("sheets") or [] for f in sh.get("fields") or [] if f.get("hidden")), "")
+    if n is None or k is None or not what: return False
+    try:
+        digest = REL.sha(film); was = p.get("find_look") or ["", False]
+        if was[0] == digest: return was[1]
+        need = VW.look_inr(1, len(FIND_Q) + len(what))
+        if not CF._fits(p, need, "check"): return False
+        CF._pays(p, "the look for its hidden thing", need, "check")
+        a, b = PF.shot_times(script, v)[k]
+        frame = subprocess.run(["ffmpeg", "-v", "error", "-ss", f"{(a + b) / 2:.3f}", "-i", film, "-frames:v", "1", "-f", "image2pipe", "-c:v", "mjpeg", "-"], capture_output=True, check=True, timeout=120).stdout
+        got = PA._ask_one("You answer one question about one picture.", FIND_Q.format(what), [("image/jpeg", base64.b64encode(frame).decode())], p["id"])
+        yes = isinstance(got, dict) and got.get("there") is True
+        p["find_look"] = [digest, yes]; CF._keep(p); return yes
+    except Exception as e: log(f"comic film {p['id']}: its hidden thing was not looked for ({type(e).__name__}: {scrub(e)[:80]})", "WARN", p["id"]); return False
+
+
 def great_sheets(sheets, scenes, rows):
     """The ids of the sheets that hold a great scene: the power at its greatest, or where the paper (rows = paintfilm.paper_shots) strikes or has its climax."""
     big = {s.get("n") for s in scenes if s.get("power") == "great" or any(rows[i - 1].get(k) for i in s.get("lines") or () if 0 < i <= len(rows) for k in ("climax", "strike"))}
@@ -631,7 +671,8 @@ def order(sheet, cast=()):
         if sheet.get("power_seen"): L.append(sheet["power_seen"] + " It is seen only in the fields that name it.")
     if how: L.insert(0, PB.FLOW_SENTENCE)
     fields = [f for f in sheet.get("fields") or []][:4]; room = max(300, (ORDER_MOST - len("\n".join(L))) // max(1, len(fields)) - 40)      # a long order shortens every picture alike: none of the four is ever cut away
-    L += [f"field {k + 1} ({spots[k]}): {_t(f['text'], max(120, room - len(f.get('in') or '') - len(f.get('worn') or '') - 2))} {f.get('in') or ''}".rstrip() + (f" {f['worn']}" if f.get("worn") else "") for k, f in enumerate(fields)]      # the names and what has changed are never what is shortened
+    hidden = lambda f: HIDE.format(f["hidden"]) if f.get("hidden") else ""
+    L += [f"field {k + 1} ({spots[k]}): {_t(f['text'], max(120, room - len(f.get('in') or '') - len(f.get('worn') or '') - len(hidden(f)) - 2))} {f.get('in') or ''}".rstrip() + (f" {f['worn']}" if f.get("worn") else "") + hidden(f) for k, f in enumerate(fields)]      # the names and what has changed are never what is shortened
     return "\n".join(L) + "\n" + NONE
 
 
@@ -756,6 +797,8 @@ def begin(p, script, v, wd, paper, ask=None):
         if len(made["people"]) > 4 * CASTS_MOST: log(f"comic film {p['id']}: {len(made['people'])} people: {4 * CASTS_MOST} have a picture of their own, the others are painted from their words", "INFO", p["id"])
         sheets = cast + scene_sheets(own, made["people"], power=made.get("power_look"))
         of_kind(sheets, script.get("paper"))
+        painted.pop("find_in", None)
+        if (at := hide(script.get("paper"), made["scenes"], sheets)) is not None: painted["find_in"] = at
         painted["flow"], painted["sheets"] = made, sheets; painted.pop("asked", None); PF._dump(p, script, wd)
         log(f"comic film {p['id']}: it flows: {len(made['scenes'])} unbroken scenes of {min(s['secs'] for s in made['scenes']):.1f} to {max(s['secs'] for s in made['scenes']):.1f} s, {len(made['people'])} people, {len(sheets)} painter sheets", "INFO", p["id"])
         return True

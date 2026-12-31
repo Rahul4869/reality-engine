@@ -14,12 +14,12 @@ Written ahead, a paper's Claude steps go through Message Batches at half price; 
 | the writer's step retell_a: 1 call(s) | 1 | 0.50 | 0.25 | 0.85 | 0.42 |
 | the writer's step retell_b: 1 call(s) | 1 | 0.50 | 0.25 | 0.85 | 0.42 |
 | the writer's step retell_c: 1 call(s) | 1 | 0.50 | 0.25 | 0.85 | 0.42 |
-| the writer's step retell_judge: 1 call(s) | 1 | 1.70 | 0.85 | 20.61 | 10.30 |
-| the writer's step retell_judge2: 1 call(s) | 1 | 1.70 | 0.85 | 20.61 | 10.30 |
+| the writer's step retell_judge: 1 call(s) | 1 | 1.70 | 0.85 | 20.62 | 10.31 |
+| the writer's step retell_judge2: 1 call(s) | 1 | 1.70 | 0.85 | 20.62 | 10.31 |
 | the writer's step retell_mend: 1 call(s) | 1 | 4.00 | 2.00 | 41.44 | 20.72 |
 | the writer's step retell_mend2: 1 call(s) | 1 | 4.00 | 2.00 | 41.44 | 20.72 |
 | the writer's step mend: 1 call(s) | 1 | 18.00 | 9.00 | 55.44 | 27.72 |
-| the writer's step words: 3 call(s) | 3 | 60.00 | 30.00 | 172.32 | 86.16 |
+| the writer's step words: 3 call(s) | 3 | 60.00 | 30.00 | 172.31 | 86.16 |
 | the writer's step weak: 1 call(s) | 1 | 14.00 | 7.00 | 51.44 | 25.72 |
 | the writer's step readers: 2 call(s) | 2 | 12.00 | 9.00 | 56.93 | 42.70 |
 | the writer's step bored: 1 call(s) | 1 | 14.00 | 7.00 | 51.44 | 25.72 |
@@ -41,7 +41,7 @@ Written ahead, a paper's Claude steps go through Message Batches at half price; 
 | the painted covers: one painting over each drawn cover and one look beside the drawing; one second try in all at most | 0 | 0.00 | 0.00 | 25.02 | 25.02 |
 | the music made for this film: two or three pieces, a bad one made once again, never over its cell of the most | 2 | 23.40 | 23.40 | 46.80 | 46.80 |
 | the looks at the finished film: its check and the door's judge; mend rounds and redraws asked again at most | 2 | 43.88 | 43.88 | 221.59 | 221.59 |
-| one long film, painted places apart | | 470.29 | 335.91 | 1,526.81 | 1,086.91 |
+| one long film, painted places apart | | 470.29 | 335.91 | 1,526.82 | 1,086.93 |
 | its stop (the most one film may cost) | | | | | 450 |
 
 ## One Short
@@ -54,7 +54,7 @@ Written ahead, a paper's Claude steps go through Message Batches at half price; 
 
 | line | count | usual (Rs) | at most (Rs) |
 |---|---|---|---|
-| 20 long films at their usual price, painted places apart | 20 | 9,405.80 | 30,536.20 |
+| 20 long films at their usual price, painted places apart | 20 | 9,405.80 | 30,536.40 |
 | 20 Shorts at their usual price | 20 | 1,200.00 | 9,000.00 |
 | new painted places this month, bought once and kept for ever | 1 | 116.76 | 270.48 |
 | WhatsApp to him, at the most a month can cost | 1 | 100.00 | 100.00 |

@@ -1451,7 +1451,8 @@ def replan(p, script, idxs, words=(), v=None, wd=None, ask=None, keep=0.0, only=
                 r["seen"] = f"{r.get('seen') or ''} [viewer: {extra}]".strip()
             sub.append(r)
         named = {k for si in todo_shots for k in _shot_line_idxs(old_shots[si], si, len(paper_all))} | set(todo)      # only the parts that hold them are asked
-        asking = f"mend{p.get('rounds') or 0}.{p.get('again') or 0}.{p.get('viewer_rounds') or 0}.{int(bool(p.get('misfit_redrawn')))}|"
+        g = (p.get("eye") or {}).get("grave_days")      # K46: another day of making a grave fault again is another ask, never yesterday's kept answer
+        asking = f"mend{p.get('rounds') or 0}.{p.get('again') or 0}.{p.get('viewer_rounds') or 0}.{int(bool(p.get('misfit_redrawn')))}" + (f".g{g}" if g else "") + "|"
         try:
             new = PP.shots(sub, sheets, _purse(p, "check", keep), ask, clock=clock, answers=_answers(p, script, wd, asking), only=named, stands=old_shots)
         except Exception as e:

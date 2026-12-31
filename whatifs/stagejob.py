@@ -178,12 +178,14 @@ def again(p, k):
     """The check found scene k broken: what is kept of it no longer counts, so the machines draw it anew (the archive itself stays in Drive)."""
     SPL._row(SF.MADE, f"{p['id']}|{WHAT.format(k)}", json="{}")
 
+def _practice(p): return bool(p.get("hand")) and not p.get("no_practice")      # a film made by hand in a pause: comicfilm._film says when that is over
+
 def _film(film, now):
     """The film in the making when it is this one and may be worked on, else the reason why not."""
     from whatifs import comicfilm as CF, manage as MG
     p = CF.current() if re.fullmatch(r"[A-Z0-9]{3,30}", str(film or "")) else None
     if not p or p["id"] != film: return None, "this film is not in the making"
-    if MG.paused() and not p.get("hand"): return None, "the engine is paused"
+    if MG.paused() and not _practice(p): return None, "the engine is paused"
     return p, ""
 
 def _load(p, wd):
@@ -350,8 +352,8 @@ def part(film, k, now=None):
 
 def _go_on(p):
     """The pictures are all home: the maker is started again (a film started by hand stays a practice). The one place this is asked, painted film or stage film."""
-    from whatifs import builds as BLD, manage as MG
-    return bool(BLD.dispatch("special.yml", {"kind": "set", **({"rehearse": "true"} if p.get("hand") and MG.paused() else {})}))
+    from whatifs import builds as BLD
+    return bool(BLD.dispatch("special.yml", {"kind": "set", **({"rehearse": "true"} if _practice(p) else {})}))
 
 def done(film, now=None):
     """After the last machine: when every scene is there the film's own job is started at once; what is missing is asked for again at once, as long as the round has a start left."""

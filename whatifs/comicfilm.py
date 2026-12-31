@@ -2821,6 +2821,8 @@ def make(p, wd, now, have=None):
         if (have.get("rec") or {}).get("stranger") != digest: have.pop("rec", None)      # stored once: the row's note says which bytes it holds
     if "rec" not in have or p.get("again"): SF._store(p, "rec", wd, ["comic.json", "script.json"], {"stranger": rec["stranger"]["digest"]} if isinstance(rec, dict) and rec.get("stranger") else None)      # small, and never cleared: paper_of
     _click_noted(p, rec, script, now)
+    from whatifs import flowplan as FPh
+    p["find_seen"] = PFm2.is_painted(script) and FPh.find_seen(p, script, v, at("film.mp4"))      # K46: never a promise that is false
     SPL._row(REC, p["id"], now, json=SPL._js(dict(short_rec(p, rec, script), **({"drawer": rec["drawer"]} if rec.get("drawer") else {}))))      # JOB K30 D: the sending side reads here whether it is painted (_first_painted), also when the door answers in a later job
     row = next((r for r in store().rows("Specials") if str(r.get("id")) == p["id"]), None)
     if not row:
@@ -2880,7 +2882,7 @@ def _click_noted(p, rec, script, now):
 def short_rec(p, rec, script):
     """The short record on tab Stories: what the next films may not take again (their closed words, the kind of loss: comicwrite.last_losses), the question the film ends on, the hidden thing's line and the dare, all for its first comment."""
     from whatifs import filmlaws as FL
-    L = script.get("lines") or []; q = FL.asking(L); hid = (script.get("paper") or {}).get("find"); hid = str(hid.get("first_comment") or "").strip() if isinstance(hid, dict) else ""
+    L = script.get("lines") or []; q = FL.asking(L); hid = (script.get("paper") or {}).get("find"); hid = str(hid.get("first_comment") or "").strip() if isinstance(hid, dict) and p.get("find_seen") else ""      # asked only where a look saw it (flowplan.find_seen)
     loss = ((script.get("paper") or {}).get("gives_up") or {}).get("kind")
     raw = (script.get("paper") or {}).get("dare")
     if not isinstance(raw, dict): raw = next((l.get("dare") for l in L if isinstance(l, dict) and isinstance(l.get("dare"), dict)), None)
@@ -3754,7 +3756,7 @@ def _set_aside(p, why, now):
 def _dry(p, now):
     """Asked after a visit that ended waiting: have WAIT_D days passed since this paper last got something new (a kept step, a step or round first reached, an answer of its writing)? Keeps its count on the paper."""
     had = set(p.get("marks") or ())
-    got = set(SF._rows(p)) | {f"step:{p.get('step')}", f"round:{_of(p)}", f"written:{_book_n(os.path.join(WORK, p['id'], 'write'))}", *([f"flow:{p['flow_parts']}"] if p.get("flow_parts") else [])}
+    got = set(SF._rows(p)) | {f"step:{p.get('step')}", f"round:{_of(p)}", f"written:{_book_n(os.path.join(WORK, p['id'], 'write'))}", *([f"flow:{p['flow_parts']}"] if p.get("flow_parts") else []), *([f"alive:{p['alive_days']}"] if p.get("alive_days") else []), *([f"grave:{p['eye']['grave_days']}"] if (p.get("eye") or {}).get("grave_days") else [])}      # a day of asking for clips again, or of making a grave fault again, is something new
     since = parse_iso(p.get("stuck"))
     if got - had or not since: p.update(marks=sorted(had | got), stuck=iso(now)); return False
     return now - since >= dt.timedelta(days=WAIT_D)
@@ -4225,6 +4227,9 @@ def _film(now, private):
     if by_hand: p["hand"] = True      # ... and so does one begun or gone on with by hand: the cells may be switched before it is finished
     p["jobs"] = int(p.get("jobs") or 0) + 1; p.pop("after", None)
     if isinstance(p.get("aside"), str): p.pop("aside")      # an older paper's rest mark stands where money is laid aside now
+    from whatifs import manage as MG
+    if SF._BY_HAND and MG.paused(): p["hand"] = True; p.pop("no_practice", None)      # made by hand while everything is paused: its drawing machines may work, and they wake it as a practice (stagejob._practice)
+    elif p.get("hand"): p["no_practice"] = True      # gone on with while not paused: no practice any more (a --rehearse start would be refused); the never-public mark stays
     if p.get("pic_since"):      # the hours this film waited for pictures, added up (sellers.PIC_WAIT_MOST_H)
         p["pic_waited_h"] = round(float(p.get("pic_waited_h") or 0) + max(0.0, (now - parse_iso(p.pop("pic_since"))).total_seconds() / 3600.0), 2)
     _keep(p, now)

@@ -519,7 +519,7 @@ def _made():
     return "OUR PAST TITLES, the newest first: " + "; ".join(said) if said else ""
 
 
-def make(wishes, ask, theirs=(), episode=None):
+def make(wishes, ask, theirs=(), episode=None, why=""):
     """(ideas that stand by code, thrown out): MAKE ideas from up to FROM_WISHES wishes, one call of IDEA_ROLE; an unreadable reply = none. The wishes go numbered and each idea says "from": its wish's number; code alone turns that number into the wish row's "hit" on the idea (a number out of the list, or a wish with no proven film, leaves no hit; the views and every title stay unseen)."""
     from whatifs import comicwrite as CW, topickinds as TK
     ok = allowed(); ws, seen = [], {}
@@ -547,7 +547,7 @@ def make(wishes, ask, theirs=(), episode=None):
         hungry = W.line(ideas("taken"), ideas("waiting"))[:6]
         if hungry: prompt += "\n\nTHE WORLDS:\n" + "\n\n".join(W.card_text(h) for h in hungry) + "\nJoin every world with an engine: a bare world flops."
     from whatifs import firsttry as FT
-    prompt = CW._prompt(prompt, _made(), TK.lines(), CW.learned(None, True), FT.taught("idea"))
+    prompt = CW._prompt(prompt, _made(), TK.lines(), CW.learned(None, True), FT.taught("idea"), why)
     n = MAKE
     if isinstance(ask, Purse) and not ask.fits(IDEA_ROLE, prompt, _idea_system(), IDEA_TOKENS)[2]: n = MAKE // 2      # a dearer writer: half the ideas inside the same Rs 20, never none for ever
     try: d = CW._json(ask(IDEA_ROLE, prompt, system=_idea_system().replace("@@N@@", str(n)), max_tokens=IDEA_TOKENS * n // MAKE, episode=episode, step="ideas"))
@@ -605,8 +605,8 @@ def _judge_room(ask, prompt, system):
     return next((n for n in (JUDGE_TOKENS, 3000) if ask.fits(JUDGE_ROLE, prompt, system, n)[2]), JUDGE_LEAST)
 
 
-def judge(got, ask, episode=None, views=None, market=None):
-    """The ideas that stand, best first: the judge (JUDGE_ROLE, by comicwrite's door) says yes to every question of ASKED; a no on friend sends the idea back before anything is written (it is never filed).
+def judge(got, ask, episode=None, views=None, market=None, refused=None):
+    """The ideas that stand, best first: the judge (JUDGE_ROLE, by comicwrite's door) says yes to every question of ASKED; one no puts an idea behind the clean ones, to be mended with the reason; two or more and it is not filed.
     27 Dec 2026: while POWER_LAW_ON the judge is also told the field evidence for the same promise in other words where it is known (views/market above); no evidence, no line."""
     from whatifs import comicwrite as CW
     if not got: return []
@@ -665,6 +665,11 @@ def judge(got, ask, episode=None, views=None, market=None):
             FT.refused("idea", f"what was weak most often in the last ideas: {max(all_, key=all_.count)}")      # nothing was refused: the next ideas' maker reads it
     ours = {n: v for n, v in said.items() if n not in copies}
     stand = [(n, v) for n, v in ours.items() if stands(n, v)]
+    for n, v in ours.items():      # K46b: ONE no to ONE question never throws an idea away: it goes on behind the clean ones, with the reason, to be mended by the storyteller
+        said_no = [q for q in asked(got[n - 1]) if q not in advises and q in v and not yes(v, q)]
+        if len(said_no) == 1 and (n, v) not in stand:
+            why = re.sub(r"^\W*(no|false)\b\W*", "", " ".join(str(v.get(said_no[0])).split()), flags=re.I)[:120] or "the judge said no"
+            weak[n] = [[said_no[0], why], *weak[n]]; got[n - 1]["deepen"] = weak[n][:3]; stand.append((n, v))
     if no := [q for n, v in said.items() for q in asked(got[n - 1]) if q in v and not yes(v, q)]:
         from whatifs import firsttry as FT
         FT.refused("idea", f"the judge's most frequent no was to: {max(no, key=no.count)}")
@@ -672,10 +677,14 @@ def judge(got, ask, episode=None, views=None, market=None):
         stand = [(n, v) for n, v in ours.items() if stands(n, v, asks=False)]
         from whatifs.core import log
         if stand: log(f"no title of this round left an open question; {len(stand)} stand on the judge's other answers", "WARN")
-    if not stand and ours and len(got) > 1:      # JOB K17 C: several candidates and every one refused: the best of them goes, never none
+    if not stand and ours and len(got) > 1 and not refused:      # JOB K17 C: several candidates and every one refused: the best of them goes, never none (K46: after a second ask _once_more takes the best of all)
         stand = [min(ours.items(), key=lambda x: (sum(not yes(x[1], q) for q in asked(got[x[0] - 1]) if q in x[1]), -best(x[1]), x[0]))]
         from whatifs.core import log
         log("the judge refused every idea of this round: the best of them goes on", "WARN")
+    if refused is not None and not stand:      # K46: what was refused, for the one more ask (_once_more); another's film is never among it
+        for n, v in ours.items():
+            said_no = [q for q in asked(got[n - 1]) if q in v and not yes(v, q)]
+            refused.append((len(said_no), -best(v), got[n - 1], said_no))
     return [got[n - 1] for n, v in sorted(stand, key=lambda x: (not x[1], len(weak[x[0]]), -best(x[1]), 0 if str(got[x[0] - 1].get("hit") or "").strip() else 1, x[0]))]      # among equals in the judge's "best" (the worlds rule has already stood or fallen in make()), a proven idea before one without one; none is dropped for having no hit
 
 
@@ -743,6 +752,27 @@ def file_ideas(got, now=None):
 
 # ------------------------------------------------------------------ part 5: the round, at most one a day
 ROUND_INR = 20.0                # the most one round may cost: before each call, what it spent + this call's price (comicwrite.price: its input and a full answer) + the room kept
+REFUSED_SAID = 3                # so many refused ideas are named to the writer when it is asked once more
+
+
+def _once_more(ws, purse, titles, longs, no):
+    """K46: one refused idea is never a day without a film. The writer is asked ONCE more for others, told why the judge said no; this one time the round may spend the two calls on top, where the month's
+    extras have room. Refused too, or nothing came: the best of all that was refused goes."""
+    from whatifs import comicwrite as CW, governor as G
+    from whatifs.core import log, scrub
+    said = "; ".join(f"'{i['title']}' was refused, the judge said no to: {', '.join(q) or 'it'}" for _f, _b, i, q in no[:REFUSED_SAID])
+    others = []
+    try:
+        more = _room()
+        ok, why = G.extras_allowed(more, kind="extra")
+        if not ok: raise Held(why)
+        purse.stop += more; purse.keep = CW.price(JUDGE_ROLE, (SIZE, JUDGE_LEAST))
+        got, _out = make(ws, purse, theirs=[*titles, *(x[2]["title"] for x in no)], why=f"YOUR LAST IDEA: {said}. Give other ideas that answer this.")
+        purse.keep = 0.0; others = judge(got, purse, market=longs, refused=no)
+    except Exception as e: log(f"comic ideas: the writer was not asked for others ({scrub(e)[:100]})", "WARN")
+    if others: return others
+    log("comic ideas: no other idea stands: the best of the refused ones goes on", "WARN")
+    return [min(no, key=lambda x: (x[0], x[1]))[2]]
 TITLES_MOST = 8                 # the long hits whose title is asked a round, most viewed first
 SIZE = 1500                     # the input tokens an ideas or judge call is counted at when the room for it is kept
 
@@ -811,7 +841,8 @@ def _round(longs, now, purse, views):
     ws = round_wishes(wishes + [d for _r, d in newest(WISH)], now)
     try:
         purse.keep = CW.price(JUDGE_ROLE, (SIZE, JUDGE_LEAST)); stand, _out = make(ws, purse, theirs=titles)
-        purse.keep = 0.0; stand = judge(stand, purse, market=longs)      # 27 Dec 2026: the judge is told what the field already read this round shows for the same promise; no search of its own
+        no = []; purse.keep = 0.0; stand = judge(stand, purse, market=longs, refused=no)      # 27 Dec 2026: the judge is told what the field already read this round shows for the same promise; no search of its own
+        if not stand and no: stand = _once_more(ws, purse, titles, longs, no)
     except Held as e: log(f"comic ideas: no ideas this round ({e})"); return wishes, []
     kept = untaken(stand, views)
     if kept: _taken_comment_wishes(ws, getattr(purse, "ep", "") or f"CIR-{now:%Y-%m-%d}", now)

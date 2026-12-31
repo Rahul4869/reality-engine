@@ -10,5 +10,6 @@ THE FILM: chosen in the feed for one impossible promise, kept at once; every hal
 3. THE HERO IS KNOWN BY WHAT THEY DO, never by what the teller says of them.
 4. TOLD BY ONE WHO IS IN IT, with a reason to tell it, known by what he does there: never open with "I'm the man who" or "I'm a man who", and no two stories begin alike. Whole passages, as somebody talks. Nothing explained, no picture described. One detail nobody could invent.
 5. THE END IS THE GREATEST MOMENT and answers the first sentence.
+TWICE IN THE MIDDLE a choice people would argue about, both sides costly, is shown before it is made, so the listener picks before the hero does; never asked aloud.
 NEVER: a row of facts, the sound of a list, a joke to fill a hole.
 THE TEST: told to one who knows nothing, does he carry it in his head: one hero, one wish, one rule?

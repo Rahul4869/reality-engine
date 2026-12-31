@@ -36,18 +36,18 @@ def test_ninety_of_a_hundred_is_not_enough_while_the_third_shot_stands(tmp_path,
     with pytest.raises(CF.Waits, match="day 1 of 3"): PA.step(p, s, {}, str(tmp_path), take=_without(tmp_path, "q2"), ask=_eye())
 
 
-def test_a_peak_may_not_stand_and_a_short_late_shot_may(tmp_path, quiet):
+def test_nothing_may_stand_neither_a_peak_nor_a_short_late_shot(tmp_path, quiet):
     s, p = _ten(tmp_path, {0: 62.0}, climax=(7,)), {"id": "F"}
     with pytest.raises(CF.Waits, match="day 1 of 3"): PA.step(p, s, {}, str(tmp_path), take=_without(tmp_path, "q7"), ask=_eye())
     s, p = _ten(tmp_path, {0: 62.0}), {"id": "G"}
-    assert PA.step(p, s, {}, str(tmp_path), take=_without(tmp_path, "q7"), ask=_eye()) is True and not p.get("alive_days") and not p.get("still")
+    with pytest.raises(CF.Waits, match="day 1 of 3"): PA.step(p, s, {}, str(tmp_path), take=_without(tmp_path, "q7"), ask=_eye())      # K46: the aim is every view
 
 
-def test_after_the_last_day_a_standing_shot_is_two_seconds_and_its_neighbour_carries_its_words(tmp_path, quiet):
-    s, p = _ten(tmp_path, {2: 6.0}), {"id": "F", "alive_days": PA.DAYS_MOST}
+def test_after_the_last_day_a_shot_without_its_clip_is_told_by_its_neighbours(tmp_path, quiet):
+    s, p = _ten(tmp_path, {2: 2.5}), {"id": "F", "alive_days": PA.DAYS_MOST, "other_asked": True}      # K46: the one more ask was made and brought nothing; these clips of 2 s carry 1.4 s more each
     assert PA.step(p, s, {}, str(tmp_path), take=_without(tmp_path, "q2"), ask=_eye()) is True and not p.get("still")
     segs = PF.segments(s); fps = segs[0]["fps"]; third = [g for g in segs if g["shot"] == 2]; moving = lambda g: "film" in g["plan"]["layers"][0]
-    assert sum(g["frames"] for g in third) == 6 * fps and all(g["frames"] <= 2 * fps + 1 for g in third if not moving(g)) and sum(g["frames"] for g in third if moving(g)) >= 4 * fps - 1
+    assert abs(sum(g["frames"] for g in third) - 2.5 * fps) <= 1 and all(moving(g) for g in segs)      # nothing stands anywhere
     assert sum(g["frames"] for g in segs) == int(round(s["painted"]["shots"][-1]["t1"] * fps)) and len(PF.files(s)) == len(segs)
     assert isinstance(s["painted"]["plans"][2], dict) and "cover" not in PA.bare(s["painted"]["plans"][2])      # a scene told again finds the one plan it knows
 
