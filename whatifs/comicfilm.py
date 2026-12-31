@@ -1235,7 +1235,7 @@ def speak(p, lines, wd, people=(), now=None, paper=None):
     breath = None
     if os.path.exists(os.path.join(wd, "voice0.json")):      # the pieces already paid stay as they were cut
         with open(os.path.join(wd, "voice0.json"), encoding="utf-8") as f: breath = bool(json.load(f).get("breath"))
-    swag = BR.nature(p, paper); paper = paper if p.get("hero_new") else None
+    swag = BR.nature(p, paper); told = paper; paper = paper if p.get("hero_new") else None
     runs = pieces(lines) if breath is None else pieces(lines, breath); cast = _cast(lines, people, paper); units, waves, at, rate, zero = [], [], 0.0, 0, {}; words = lambda k: sum(len(lines[i]["say"].split()) for r in runs[k:] for i in r) / ST.WPS
     def piece_words(k): return sum(len(lines[i]["say"].split()) for i in runs[k]) / ST.WPS
     quiet = {i: s for i, l in enumerate(lines) if (s := silence(l)) is not None}
@@ -1296,17 +1296,24 @@ def speak(p, lines, wd, people=(), now=None, paper=None):
     if lead: waves.insert(0, np.zeros(int(round(lead * (rate or 48000))), np.float32))
     wave = np.concatenate(waves) if waves else np.zeros(1, np.float32)
     units = heard(units, wave, rate or 48000); wave = _level_join(wave, units, lines, rate or 48000)      # the words as heard, then one level a speaker: both before the clock (and the captions from it) is made
-    alone = []
+    alone, great = [], set()
     if BR.on():      # K43d: one loudness and one nearness for the narrator, and room after his great deeds
         try:
             wave = BR.one_voice(wave, units, lines, rate or 48000); was = len(wave)
             wave, units, alone = BR.room_for_the_blow(wave, units, lines, rate or 48000); at += (len(wave) - was) / (rate or 48000)
+            great = _orders_of({"lines": lines, "paper": told}, clock_of(units)); wave = BR.great_words(wave, units, great, rate or 48000)
         except Exception as e: log(f"comic film {p['id']}: its narrator's voice stays as it was joined ({type(e).__name__}: {scrub(e)[:80]})", "WARN", p["id"])
     wave, units, cut = trim_first(wave, units, rate or 48000)      # counted on 23 films, 27 Dec 2026: the first word starts within FIRST_WORD_MAX_S at its full level; the silence before it is cut and the clock moves with it
     sf.write(os.path.join(wd, "voice.wav"), wave, rate or 48000)
     clock = clock_of(units); tell_pace(p, lines, clock)
+    if great: clock["great_words"] = sorted(great)      # what the mix may trust: a voice made before 1 Jan 2027 has no louder word
     if alone: clock["alone"] = [[i, round(a - cut, 3), round(b - cut, 3)] for i, a, b in alone]
     return {"seconds": round(at - cut, 3), "units": units, "clock": clock}
+
+def _orders_of(script, clock):
+    """The lines (their numbers) in which the hero's own word does the deed, the loudest few of the film: they are spoken louder than all else, stand on the picture and are not talked down by the music."""
+    from whatifs import eyelaws as EY, stagesound as SO
+    lines = script.get("lines") or []; return {o["line"] for _t, _c, o in EY.loudest([(o["t0"], bool(o["climax"]), o) for o in SO._power_orders(script, clock)])} if lines else set()
 
 def clock_of(units):
     words, out = [], []
@@ -1712,10 +1719,12 @@ def sound(p, script, v, wd, under=0.0, reader=None):
     from whatifs import eyemend as EYE, musicmade as MM
     MM.ready(p, script, v, wd)      # the music made for this film, ordered once and kept; where there is none, the library as before
     at = lambda n: os.path.join(wd, n); rate = sf.info(at("voice.wav")).samplerate
-    extra, chk, laid, out = EYE.ducks(script, v) or 0.0, None, [], at("film.mp4"); SOUNDS_LACKED.pop(p["id"], None); more, before = {}, None
+    from whatifs import stagesound as SO; orders = set((v.get("clock") or {}).get("great_words") or ())
+    extra, chk, laid, out = {**{k: -SO.GREAT_WORD_UP_DB for k in orders}, **(EYE.ducks(script, v) or {})} or 0.0, None, [], at("film.mp4"); SOUNDS_LACKED.pop(p["id"], None); more, before = {}, None
     for _try in range(2):
-        from whatifs import stagesound as SO; SO.LAST["alone"] = []
+        SO.LAST["alone"] = []
         laid = bed(script, v["clock"], v["seconds"], p["id"], at("bed.wav"), rate); _duck_bed(at("bed.wav"), at("voice.wav"))
+        if orders: SO.word_rooms(at("voice.wav"), v["units"], orders)
         for b in SO.LAST.get("blows") or (): b.update({"more": more[b["t"]]} if more.get(b["t"]) else {})
         AB.mix(at("bed.wav"), at("voice.wav"), at("mix.wav"), under_db=S("SHORT_BED_UNDER_DB", float) + under, spans=v["units"], extra_db=extra,
                hits=[float(t) for t, n in laid if not str(n).startswith("music:")])
@@ -1736,6 +1745,7 @@ def sound(p, script, v, wd, under=0.0, reader=None):
         if not (chk and chk["fail"]) and soft and _try == 0:
             more = soft; before = (out + ".first.mp4", chk, soft); os.replace(out, before[0]); log(f"comic film {p['id']}: {len(soft)} great blow(s) too soft for a phone: its sound is mixed once more", "WARN", p["id"]); continue
         if soft: log(f"comic film {p['id']}: on a phone {len(soft)} great blow(s) stay under the narrator (at most {max(soft.values()):g} dB lacking); the film goes on", "WARN", p["id"])
+        p.pop("blows_soft", None); p.update({"blows_soft": soft} if soft else {})
         if not (chk and chk["fail"] and _try == 0): break
         more = soft; extra = {**(extra or {}), **{ln: VH.LISTEN_DOWN_DB for ln in chk["bad_lines"]}}; log(f"comic film {p['id']}: {chk['line']}: its sound is mixed once more, the bed under those lines {VH.LISTEN_DOWN_DB:g} dB lower", "WARN", p["id"])
     lost = list(chk["bad_lines"]) if chk and chk["fail"] else []
