@@ -208,6 +208,7 @@ def _ended(kind, model, why):
     try:
         from whatifs import filmmodels as FM, notify as NT, storypics as PICS
         if kind in PICS.StandIn.CLIPS or not FM.ended([why]): return      # the story films' clip makers have their own record and line (filmmodels.clip_ended)
+        if name := FM.mover_of(kind): FM.mover_ended(name); return      # one of the makers in MOVERS: the next one on that list goes on
         what = "moves your films' biggest moments" if "omni" in kind else "draws your pictures" if kind.startswith("pic_") else "speaks or plays in your films"
         NT.send("model_dead", f"{'Google' if SK.KINDS[kind]['provider'] == 'google' else 'fal'} no longer serves {model}, which {what}: films are weaker or wait until the pipeline is given its successor. "
                 "Give this card to a coding assistant.", tier="now", default="every film asks it again", dedupe_key=f"seller_gone|{model}")
