@@ -1,0 +1,645 @@
+{
+ "id": "read-minds",
+ "set": "set-one",
+ "title": "What If You Could Read Minds On A First Date?",
+ "other_title": "What If You Could Read Minds For One Day?",
+ "moment": "I'd know what she really thinks of me.",
+ "well": "LOVE",
+ "power": "He sees what everybody thinks, as a silent picture in a gold bubble over the head.",
+ "rule": "Every head has one and he can read them all; the only one he cannot see is his own.",
+ "sign": "a gold thought bubble over every head",
+ "why_twice": "From the first picture on she looks a little above his head: she reads him, too.",
+ "never": "No readable word in a bubble.",
+ "one_question": {
+  "question": "Will she stay?",
+  "asked": 3,
+  "answered": 8
+ },
+ "mood": {
+  "main": "PLAYFUL",
+  "second": "TENDER",
+  "turn_beat": 7,
+  "back_beat": 0
+ },
+ "plant": {
+  "what": "her eyes, a little above his head",
+  "first": "she looks there in the first picture, unmentioned",
+  "pays": 7
+ },
+ "core": {
+  "want": "That she likes him.",
+  "choice": "He says out loud the one thing he really thinks, though it may lose her.",
+  "cost": "The perfect evening he has built from her thoughts.",
+  "ending": "She has read his mind all evening and has only waited for him to say something true."
+ },
+ "built": "rule",
+ "topic_words": [
+  "read minds",
+  "first date"
+ ],
+ "send_to": "my date tonight: this is how I will look at you",
+ "own_question": "What would hang over your head right now?",
+ "openings": [
+  {
+   "say": "You can read minds. And your date thinks of pizza.",
+   "screen": "",
+   "picture": "A small cafe at a window in warm evening light, seen from the side, near: at the right, at a round table, sits the young woman, her chin in her hand, and smiles, her eyes a little above the young man's head. Over her own head floats one large gold thought bubble. At the left, across the table, the young man in his MOSS-GREEN cardigan, an open menu in his hands, stares up at her bubble with round eyes."
+  },
+  {
+   "say": "You can read minds. And your date thinks of pizza.",
+   "screen": "",
+   "picture": "Very near, from the front, in a warm evening cafe: the young woman's smiling face, her chin in her hand, her eyes a little above us, and right over her head one large gold thought bubble with one slice of pizza; at the lower edge the black curls of the young man, from behind."
+  }
+ ],
+ "figures": [
+  {
+   "id": "YOU",
+   "who": "the young man",
+   "voice": "HE",
+   "words": "The young man: a grown man of about twenty-seven, slim, a mop of black curls, round thin-rimmed glasses, big dark-brown eyes, thick black eyebrows, warm light-brown skin, clean shaven, a soft chunky-knit MOSS-GREEN cardigan over a cream T-shirt, dark-grey trousers that end above the ankles. On his right foot one BROWN leather shoe; on his left foot no shoe at all, only a thick bright ORANGE knitted sock."
+  },
+  {
+   "id": "MAYA",
+   "who": "the young woman",
+   "voice": "SHE",
+   "words": "The young woman: a woman in her late twenties with a short dark pixie cut, brown skin, dark eyes, clear eyebrows, small gold ear studs, a yellow pencil behind her ear, a knee-length COBALT-BLUE coat worn open over a black turtleneck, slim black trousers, black ankle boots. She is unmistakably a grown woman, not a child and not a teenager: tall and slender, long legs, long neck, her head small against her body (she is seven heads tall), an adult face with cheekbones and a defined jaw, full lips, calm confident eyes of normal adult size."
+  },
+  {
+   "id": "BISCUIT",
+   "who": "Biscuit",
+   "voice": "",
+   "words": "Biscuit: a small round sandy-coloured dog, thick soft fur, one ear standing up and the other ear hanging down, big shiny dark eyes, a dark button nose, short legs, a curled tail, no collar.",
+   "animal": true
+  }
+ ],
+ "places": [
+  {
+   "id": "CAFE",
+   "words": "a small warm cafe in the evening, round wooden tables, a big window, a blue wooden door"
+  }
+ ],
+ "seeds": [],
+ "beats": [
+  {
+   "feeling": "amazed",
+   "place": "CAFE",
+   "figures": [
+    "MAYA",
+    "YOU"
+   ],
+   "lines": [
+    {
+     "who": "NARRATOR",
+     "tone": "close",
+     "say": "You can read minds. And your date thinks of pizza."
+    },
+    {
+     "who": "YOU",
+     "tone": "quick",
+     "say": "Pizza?",
+     "shot": 2
+    },
+    {
+     "who": "MAYA",
+     "tone": "laughing",
+     "say": "How did you know?!",
+     "shot": 2
+    }
+   ],
+   "shots": [
+    {
+     "seconds": 3.4,
+     "start": "A small cafe at a window in warm evening light, seen from the side, near: at the right, at a round table, sits the young woman, her chin in her hand, and smiles, her eyes a little above the young man's head. Over her own head floats one large gold thought bubble. At the left, across the table, the young man in his MOSS-GREEN cardigan, an open menu in his hands, stares up at her bubble with round eyes.",
+     "end": "The gold bubble has bobbed a little higher, and the young man looks from it to her face.",
+     "act": "She dreams of her supper, so the bubble bobs over her head while he looks from the bubble to her face and back again.",
+     "camera": "from the side, near, still",
+     "hero": true,
+     "figures": [
+      "MAYA",
+      "YOU"
+     ],
+     "bubble": "one slice of pizza with long strings of cheese"
+    },
+    {
+     "seconds": 2.1,
+     "start": "The same table: the young man over his menu, the young woman under her gold bubble.",
+     "end": "She has clapped both hands on the table and laughs, and he sits up very straight.",
+     "act": "He says what he sees in her bubble, so she claps both hands on the table and laughs, and he sits up as proud as a king.",
+     "camera": "from the side, near, still",
+     "hero": false,
+     "figures": [
+      "MAYA",
+      "YOU"
+     ],
+     "same": 1,
+     "take": "on",
+     "bubble": "one slice of pizza with long strings of cheese"
+    }
+   ],
+   "sound": {
+    "room": "a cafe in the evening",
+    "inside_of": "",
+    "heart": [],
+    "event": "",
+    "breath": "",
+    "music": "out",
+    "silence": 0,
+    "hits": [
+     {
+      "what": "bell_small",
+      "shot": 1,
+      "at": 0.6
+     },
+     {
+      "what": "table_bang",
+      "shot": 2,
+      "at": 1.2
+     },
+     {
+      "what": "laugh_short",
+      "shot": 2,
+      "at": 1.4
+     }
+    ]
+   },
+   "question": "What will he do with it?",
+   "because": "",
+   "carry": {
+    "kind": "",
+    "what": ""
+   }
+  },
+  {
+   "feeling": "triumphant",
+   "place": "CAFE",
+   "figures": [
+    "YOU",
+    "MAYA",
+    "BISCUIT"
+   ],
+   "lines": [
+    {
+     "who": "NARRATOR",
+     "tone": "quick",
+     "say": "So she gets everything she thinks of."
+    },
+    {
+     "who": "NARRATOR",
+     "tone": "wicked",
+     "say": "It works. A bit too well.",
+     "shot": 2
+    }
+   ],
+   "shots": [
+    {
+     "seconds": 2.7,
+     "start": "The same round table, now heaped with a huge pizza, a tall bunch of sunflowers and a red balloon tied to a chair: the young man, standing, beaming, lifts Biscuit with a big red bow round his neck out of a round white cake box. The young woman holds both cheeks with her hands. Over her head floats the gold bubble.",
+     "end": "Biscuit licks her across the nose, and the young man takes a deep bow.",
+     "act": "She has thought of a puppy, so he lifts one out of the cake box; Biscuit licks her across the nose, and the young man bows like a magician.",
+     "camera": "from the front, near, still",
+     "hero": false,
+     "figures": [
+      "YOU",
+      "MAYA",
+      "BISCUIT"
+     ],
+     "bubble": "a small fluffy puppy with a red bow"
+    },
+    {
+     "seconds": 1.9,
+     "start": "The same heaped table: the young man in his bow, the young woman with Biscuit before her.",
+     "end": "Her smile has gone thin, and he has not seen it.",
+     "act": "It is one gift too many, so her smile goes thin above the dog while he still bows.",
+     "camera": "from the front, near, still",
+     "hero": false,
+     "figures": [
+      "YOU",
+      "MAYA",
+      "BISCUIT"
+     ],
+     "same": 3,
+     "take": "on",
+     "near": "her face and Biscuit",
+     "bubble": "a small fluffy puppy with a red bow"
+    }
+   ],
+   "sound": {
+    "room": "a cafe in the evening",
+    "inside_of": "",
+    "heart": [],
+    "event": "",
+    "breath": "",
+    "music": "out",
+    "silence": 0,
+    "hits": [
+     {
+      "what": "fanfare",
+      "shot": 1,
+      "at": 0.2
+     },
+     {
+      "what": "yap",
+      "shot": 1,
+      "at": 1.3
+     },
+     {
+      "what": "dog_lick",
+      "shot": 1,
+      "at": 2.0
+     },
+     {
+      "what": "balloon_squeak",
+      "shot": 2,
+      "at": 0.6
+     }
+    ]
+   },
+   "question": "Why does she not laugh any more?",
+   "because": "BECAUSE he can see each wish of hers, he makes it come true",
+   "carry": {
+    "kind": "figure",
+    "what": "young woman"
+   }
+  },
+  {
+   "feeling": "alarmed",
+   "place": "CAFE",
+   "figures": [
+    "MAYA"
+   ],
+   "lines": [
+    {
+     "who": "NARRATOR",
+     "tone": "low",
+     "say": "Then she thinks this."
+    },
+    {
+     "who": "MAYA",
+     "tone": "quiet",
+     "say": "It's like dating myself."
+    }
+   ],
+   "shots": [
+    {
+     "seconds": 3.0,
+     "start": "The same table, near, from the front: the young woman alone behind the sunflowers, her chin on her fist, her eyelids heavy. Over her head, as wide as the picture, the gold thought bubble.",
+     "end": "Her head has sunk a little deeper on her fist, and the two in the bubble yawn.",
+     "act": "He agrees with everything she thinks, so in her bubble she sits opposite herself, and both of them yawn at the same time.",
+     "camera": "from the front, near, a slow push in",
+     "hero": false,
+     "figures": [
+      "MAYA"
+     ],
+     "bubble": "the young woman sits at a small table opposite herself, two times the same, and both yawn"
+    }
+   ],
+   "sound": {
+    "room": "a cafe in the evening",
+    "inside_of": "",
+    "heart": [],
+    "event": "",
+    "breath": "",
+    "music": "out",
+    "silence": 0,
+    "hits": [
+     {
+      "what": "yawn",
+      "shot": 1,
+      "at": 0.9
+     }
+    ]
+   },
+   "question": "Will she stay?",
+   "because": "BECAUSE he has given her nothing but her own thoughts",
+   "carry": {
+    "kind": "figure",
+    "what": "young woman"
+   }
+  },
+  {
+   "feeling": "lost",
+   "place": "CAFE",
+   "figures": [
+    "YOU",
+    "MAYA"
+   ],
+   "lines": [
+    {
+     "who": "NARRATOR",
+     "tone": "quiet",
+     "say": "She gets up. Her bubble's empty. Nothing left to read."
+    }
+   ],
+   "shots": [
+    {
+     "seconds": 3.4,
+     "start": "The cafe from beside the table: large in front the young man, half risen from his chair, both hands in his black curls, looks over to the blue wooden door. There, with her back to us, stands the young woman, her hand on the handle, and over her head floats one gold bubble with nothing in it. Very small, on the coat stand by the door, hangs one ORANGE sock.",
+     "end": "The picture is close on the empty gold bubble over the blue door.",
+     "act": "She wants to go, so her hand lies on the handle; he looks for a thought to help him, and the picture goes in on the empty bubble.",
+     "camera": "from beside the table, a slow push in to the door",
+     "hero": false,
+     "figures": [
+      "YOU",
+      "MAYA"
+     ],
+     "take": "picture"
+    }
+   ],
+   "sound": {
+    "room": "a cafe in the evening",
+    "inside_of": "",
+    "heart": [],
+    "event": "",
+    "breath": "",
+    "music": "out",
+    "silence": 1,
+    "hits": [
+     {
+      "what": "chair",
+      "shot": 1,
+      "at": 0.3
+     },
+     {
+      "what": "steps_wood",
+      "shot": 1,
+      "at": 0.8
+     },
+     {
+      "what": "latch",
+      "shot": 1,
+      "at": 2.5
+     }
+    ]
+   },
+   "question": "What can he say, when nobody tells him what?",
+   "because": "BECAUSE she is bored with herself, she goes",
+   "carry": {
+    "kind": "figure",
+    "what": "young woman"
+   }
+  },
+  {
+   "feeling": "desperate",
+   "place": "CAFE",
+   "figures": [
+    "YOU"
+   ],
+   "lines": [
+    {
+     "who": "YOU",
+     "tone": "breaking",
+     "say": "I HATE PIZZA!"
+    },
+    {
+     "who": "NARRATOR",
+     "tone": "amused",
+     "say": "Now the whole cafe thinks one thing."
+    }
+   ],
+   "shots": [
+    {
+     "seconds": 3.3,
+     "start": "The whole cafe seen from a little above, bright: in the middle, large, the young man stands on his chair, both arms flung out, his mouth wide open, his face red. At all the tables round him people have turned to him with a fork in the air and their mouths open, and over every single head floats a gold thought bubble.",
+     "end": "All the forks have sunk at once, and all the bubbles have bobbed up at once.",
+     "act": "There is nothing left to read, so out of him comes the truth; every head turns, every fork stops in the air, and the same thought jumps up over all of them at once.",
+     "camera": "from a little above, one jolt",
+     "hero": false,
+     "figures": [
+      "YOU"
+     ],
+     "crowd": "people at small tables who have turned to him, forks in the air",
+     "bubble": "in every one of the many bubbles the same thing, one round pizza torn in two like a broken heart"
+    }
+   ],
+   "sound": {
+    "room": "a cafe in the evening",
+    "inside_of": "",
+    "heart": [],
+    "event": "",
+    "breath": "",
+    "music": "out",
+    "silence": 0,
+    "hits": [
+     {
+      "what": "breath_in_deep",
+      "shot": 1,
+      "at": 0.0
+     },
+     {
+      "what": "spoons",
+      "shot": 1,
+      "at": 1.4
+     },
+     {
+      "what": "crowd_gasp",
+      "shot": 1,
+      "at": 1.6
+     }
+    ]
+   },
+   "question": "What does she say to that?",
+   "because": "BECAUSE her empty bubble leaves him nothing but his own thoughts",
+   "carry": {
+    "kind": "figure",
+    "what": "young man"
+   }
+  },
+  {
+   "feeling": "caught",
+   "place": "CAFE",
+   "figures": [
+    "MAYA"
+   ],
+   "lines": [
+    {
+     "who": "MAYA",
+     "tone": "smile",
+     "say": "I know. I've been reading you all evening."
+    }
+   ],
+   "shots": [
+    {
+     "seconds": 3.2,
+     "start": "At the blue wooden door, very near, warm light: the young woman has turned round, her hand still on the handle, one eyebrow up, the corner of her mouth up, and her eyes look at something a little above us.",
+     "end": "Her hand has let go of the handle, and she smiles with her whole face, her eyes still a little above us.",
+     "act": "She has waited for one true word, so she turns round, lets go of the handle, and her eyes go up to something over his head.",
+     "camera": "from the front, very near, still",
+     "hero": false,
+     "figures": [
+      "MAYA"
+     ]
+    }
+   ],
+   "sound": {
+    "room": "a cafe in the evening",
+    "inside_of": "",
+    "heart": [],
+    "event": "",
+    "breath": "",
+    "music": "out",
+    "silence": 0,
+    "hits": [
+     {
+      "what": "latch",
+      "shot": 1,
+      "at": 0.3
+     },
+     {
+      "what": "laugh_nose",
+      "shot": 1,
+      "at": 2.4
+     }
+    ]
+   },
+   "question": "What is she looking at?",
+   "because": "BECAUSE he has said the first true word of the evening",
+   "carry": {
+    "kind": "figure",
+    "what": "young woman"
+   }
+  },
+  {
+   "feeling": "struck",
+   "place": "CAFE",
+   "figures": [
+    "YOU",
+    "MAYA"
+   ],
+   "lines": [
+    {
+     "who": "NARRATOR",
+     "tone": "soft",
+     "say": "There's one over your head, too. There always was."
+    }
+   ],
+   "shots": [
+    {
+     "seconds": 3.4,
+     "start": "The round table from the other side, over the young woman's COBALT-BLUE shoulder at the right edge: large in the middle sits the young man behind the huge pizza, his glasses crooked, and over HIS head, as wide as the picture, floats one large gold thought bubble.",
+     "end": "His eyes have gone all the way up to the bubble over his own head, and his mouth has fallen open.",
+     "act": "She points over his head with one finger, so his eyes go up, slowly, higher and higher, to the bubble that hangs over him.",
+     "camera": "over her shoulder, near, a slow tilt up to the bubble",
+     "hero": true,
+     "figures": [
+      "YOU",
+      "MAYA"
+     ],
+     "bubble": "the young man, green in the face, buried up to his neck in slices of pizza"
+    }
+   ],
+   "sound": {
+    "room": "a cafe in the evening",
+    "inside_of": "",
+    "heart": [],
+    "event": "",
+    "breath": "",
+    "music": "bed",
+    "silence": 0,
+    "hits": [
+     {
+      "what": "bell_small",
+      "shot": 1,
+      "at": 0.5
+     },
+     {
+      "what": "gulp",
+      "shot": 1,
+      "at": 2.5
+     }
+    ]
+   },
+   "question": "What else has she read there?",
+   "because": "BECAUSE every head has a bubble, his has one, too",
+   "carry": {
+    "kind": "figure",
+    "what": "young woman"
+   }
+  },
+  {
+   "feeling": "happy",
+   "place": "CAFE",
+   "figures": [
+    "YOU",
+    "MAYA"
+   ],
+   "lines": [
+    {
+     "who": "NARRATOR",
+     "tone": "smile",
+     "say": "And right now, it shows her..."
+    },
+    {
+     "who": "MAYA",
+     "tone": "warm",
+     "say": "Okay."
+    }
+   ],
+   "shots": [
+    {
+     "seconds": 3.6,
+     "start": "The same table from the side, near, the big window dark blue behind it: at the left the young man, his ears red, holds his menu up over his head with both hands to hide the large gold bubble there, but it is far too big. At the right the young woman leans over the table towards him, laughing.",
+     "end": "Their noses touch, just as in the bubble, and the bubble has burst into gold dust over the two.",
+     "act": "He cannot hide what he thinks, so she reads it, leans over the pizza and does it: their noses touch, and the bubble bursts into gold dust.",
+     "camera": "from the side, near, a slow push in",
+     "hero": false,
+     "figures": [
+      "YOU",
+      "MAYA"
+     ],
+     "bubble": "the young man and the young woman, nose to nose, their eyes shut"
+    }
+   ],
+   "sound": {
+    "room": "a cafe in the evening",
+    "inside_of": "",
+    "heart": [],
+    "event": "",
+    "breath": "",
+    "music": "bed",
+    "silence": 0,
+    "hits": [
+     {
+      "what": "paper",
+      "shot": 1,
+      "at": 0.4
+     },
+     {
+      "what": "laugh_short",
+      "shot": 1,
+      "at": 1.5
+     },
+     {
+      "what": "plop",
+      "shot": 1,
+      "at": 3.0
+     }
+    ]
+   },
+   "question": "What does he think of now?",
+   "because": "BECAUSE she can see it, he need not say it",
+   "carry": {
+    "kind": "figure",
+    "what": "young woman"
+   }
+  }
+ ],
+ "first_frame": "FIRST DATE / YOU CAN READ HER MIND",
+ "cover": {
+  "draw": "At a table by the window of a small cafe the young woman, her chin in her hand, looks calmly at the young man, and over her head floats a huge GOLD thought bubble with one steaming pizza in it, larger than both of them, while he stares up into the bubble with his mouth wide open, the menu flying out of his hands.",
+  "words": "0 SECRETS",
+  "figures": [
+   "YOU",
+   "MAYA"
+  ]
+ },
+ "thumb": {
+  "shot": 1,
+  "words": "",
+  "thing": "the young man who stares at the gold bubble with the pizza over her head"
+ },
+ "other_sock": {
+  "shot": 6,
+  "where": "on the coat stand beside the blue door"
+ },
+ "note": "written anew 25 Dec 2026 08:31 UTC: one person he wants something from (his date, second 0), what he can lose by second 10 (she gets bored and goes), and the last pictures show the first table from her side: she has read him all evening. Not on the list until it is ruled."
+}

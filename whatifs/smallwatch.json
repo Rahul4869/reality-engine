@@ -1,0 +1,506 @@
+{
+ "_note": "UPDATE 1 (13 Dec 2026) U2: the small channels watch of whatifs/smallwatch.py. channels = the 51 channels of the hit-rate count of 12 Dec (47 core what-if channels and 4 of other fields; key = the channel id where the count has it, else its @handle, looked up once by the pipeline). growers = the fastest growing channels of the desk six-month study, on their own ring. A channel of either list is read daily; the word seed in cell SMALL_WATCH_LIST stands for both lists. The growers (13 Dec, the 6-month study's list: the biggest AI-made, the fastest growers, the small fast ones) are watched on ring grower; the four references (not AI-made) on ring reference, for technique only: their hits reach the weekly scout, never the idea bench, the writers or cold start.",
+ "channels": [
+  {
+   "key": "@worldsupclose",
+   "handle": "@worldsupclose",
+   "name": "Worlds up Close",
+   "size": "small",
+   "field": "core"
+  },
+  {
+   "key": "@TheHiddenComet",
+   "handle": "@TheHiddenComet",
+   "name": "The Hidden Comet",
+   "size": "small",
+   "field": "core"
+  },
+  {
+   "key": "@Kilonaut",
+   "handle": "@Kilonaut",
+   "name": "Kilonaut",
+   "size": "small",
+   "field": "core"
+  },
+  {
+   "key": "@BrixShorts67",
+   "handle": "@BrixShorts67",
+   "name": "BrixShorts",
+   "size": "small",
+   "field": "core"
+  },
+  {
+   "key": "@WatchSpaceGlitch",
+   "handle": "@WatchSpaceGlitch",
+   "name": "SpaceGlitch",
+   "size": "small",
+   "field": "core"
+  },
+  {
+   "key": "@OMEGAIF",
+   "handle": "@OMEGAIF",
+   "name": "OmegaIF",
+   "size": "small",
+   "field": "core"
+  },
+  {
+   "key": "@KekLolFilms",
+   "handle": "@KekLolFilms",
+   "name": "KekLol Films",
+   "size": "small",
+   "field": "core"
+  },
+  {
+   "key": "@sixequalsthree",
+   "handle": "@sixequalsthree",
+   "name": "SixEqualsThree",
+   "size": "mid",
+   "field": "core"
+  },
+  {
+   "key": "@WeightlessDaily",
+   "handle": "@WeightlessDaily",
+   "name": "Weightless Daily",
+   "size": "small",
+   "field": "core"
+  },
+  {
+   "key": "@stickadoxy",
+   "handle": "@stickadoxy",
+   "name": "Stickadox",
+   "size": "small",
+   "field": "core"
+  },
+  {
+   "key": "@whatifscienceshow",
+   "handle": "@whatifscienceshow",
+   "name": "What If",
+   "size": "large",
+   "field": "core"
+  },
+  {
+   "key": "@IfverseTales",
+   "handle": "@IfverseTales",
+   "name": "Ifverse",
+   "size": "mid",
+   "field": "core"
+  },
+  {
+   "key": "@whatiflevels",
+   "handle": "@WhatIfLevels",
+   "name": "What If Levels",
+   "size": "small",
+   "field": "core"
+  },
+  {
+   "key": "@CuriousWhatWouldHappen",
+   "handle": "@CuriousWhatWouldHappen",
+   "name": "What IF this happened?",
+   "size": "small",
+   "field": "core"
+  },
+  {
+   "key": "@sciencephiletheai",
+   "handle": "@SciencephiletheAI",
+   "name": "Sciencephile the AI",
+   "size": "large",
+   "field": "core"
+  },
+  {
+   "key": "@blipstory",
+   "handle": "@blipstory",
+   "name": "Blipstory",
+   "size": "small",
+   "field": "other"
+  },
+  {
+   "key": "@MapKahanii",
+   "handle": "@MapKahanii",
+   "name": "Map Kahani",
+   "size": "small",
+   "field": "other"
+  },
+  {
+   "key": "@sanjeevk0066",
+   "handle": "@sanjeevk0066",
+   "name": "World Unlocked",
+   "size": "small",
+   "field": "other"
+  },
+  {
+   "key": "UCS_SDs_CE5-Z2cJjiasP1Cw",
+   "handle": "@CrazyKnowledge-n",
+   "name": "Crazy Knowledge",
+   "size": "small",
+   "field": "other"
+  },
+  {
+   "key": "UCAYKhJG8kZOA4XxsqMdXrRw",
+   "handle": "@WonderSafariKids",
+   "name": "Wonder Safari Kids",
+   "size": "small",
+   "field": "core"
+  },
+  {
+   "key": "UC4IL6w5UpKp1YKrkqIOB6oA",
+   "handle": "@IF_Thinkable",
+   "name": "If Thinkable",
+   "size": "small",
+   "field": "core"
+  },
+  {
+   "key": "UC63KneSeB7YjCLVx0-Jzang",
+   "handle": "@MolliKroni3D",
+   "name": "Molli Kroni",
+   "size": "mid",
+   "field": "core"
+  },
+  {
+   "key": "UChaXRIr4oVDcYONKGUbamfw",
+   "handle": "@OuterSpacejourney",
+   "name": "Space Journey",
+   "size": "small",
+   "field": "core"
+  },
+  {
+   "key": "UClxklhQ87dpMnFe1ywP2tgQ",
+   "handle": "@thenewwspace",
+   "name": "The New Space",
+   "size": "small",
+   "field": "core"
+  },
+  {
+   "key": "UCyaNDubgScTYEC36Ng4hZow",
+   "handle": "@SciNovaOfficial-i5m",
+   "name": "SciNova",
+   "size": "small",
+   "field": "core"
+  },
+  {
+   "key": "UC_Ez0vFUPhBhJmL47D_z4Fw",
+   "handle": "@MAXXVERSEOFFICIAL",
+   "name": "Max Verse",
+   "size": "small",
+   "field": "core"
+  },
+  {
+   "key": "UC_SWUUhLZDeGgJpJIydeSuw",
+   "handle": "@WhatIfYou-l8h",
+   "name": "What If You?",
+   "size": "small",
+   "field": "core"
+  },
+  {
+   "key": "UC0EibcZPOauLzg0NXDaMxsg",
+   "handle": "@WhatIfYouStories7",
+   "name": "WHAT IF YOU...",
+   "size": "small",
+   "field": "core"
+  },
+  {
+   "key": "UCEdOi-bQnZBfvQXEF2Y7m8A",
+   "handle": "@TheDailyWhat1f",
+   "name": "WhatIf",
+   "size": "small",
+   "field": "core"
+  },
+  {
+   "key": "UCtV5H1gKlfQkchwWDkaIUqQ",
+   "handle": "@WhatIfFiles-g9w",
+   "name": "What If Files",
+   "size": "small",
+   "field": "core"
+  },
+  {
+   "key": "UC2EuFLgAfPEPDgmGLyN5CTA",
+   "handle": "@WHATiffOnly",
+   "name": "WHATiff??",
+   "size": "small",
+   "field": "core"
+  },
+  {
+   "key": "UC3D6WRumqqeCV-iyYOeKulw",
+   "handle": "@OrbitIFS",
+   "name": "Orbit of Ifs",
+   "size": "small",
+   "field": "core"
+  },
+  {
+   "key": "UCHdJ3uXDcPTSCGge8TEULJA",
+   "handle": "@WhatIfUniverse-m6v",
+   "name": "What If Universe",
+   "size": "small",
+   "field": "core"
+  },
+  {
+   "key": "UCcrEEsc1AwmNnj2_fV8yaFQ",
+   "handle": "@ifyou5246",
+   "name": "If You",
+   "size": "small",
+   "field": "core"
+  },
+  {
+   "key": "UCTcOYWFwwWJKozMFXDo119Q",
+   "handle": "@WhatIfAnimatedSeries",
+   "name": "What If, Animated",
+   "size": "small",
+   "field": "core"
+  },
+  {
+   "key": "UCtLGfdo5AxzOB6LIb8Tz3ZA",
+   "handle": "@WhatiF-e7l",
+   "name": "WhatiF",
+   "size": "small",
+   "field": "core"
+  },
+  {
+   "key": "UCETPD2zdX6CWE2Ha9cN9q2A",
+   "handle": "@WhatIf-fytc",
+   "name": "WhatIf",
+   "size": "small",
+   "field": "core"
+  },
+  {
+   "key": "UC7f-5Kqh7Wy-u95j0sLWHgg",
+   "handle": "@When1It1Happens",
+   "name": "WhatIf",
+   "size": "small",
+   "field": "core"
+  },
+  {
+   "key": "UCtwMWD8YlMbSRXc40QKWlmg",
+   "handle": "@whatifdaily.videos",
+   "name": "What If Daily",
+   "size": "small",
+   "field": "core"
+  },
+  {
+   "key": "UCsKMuwS4hQmh_iI579blKGg",
+   "handle": "@thewhatifitgetsworse",
+   "name": "What If It Gets Worse",
+   "size": "small",
+   "field": "core"
+  },
+  {
+   "key": "UCsjIccfdNnaVSAAGCQmtmnw",
+   "handle": "@Whatt_iff_youuu",
+   "name": "What if you",
+   "size": "small",
+   "field": "core"
+  },
+  {
+   "key": "UCpeUEChZqwL7gcJa73fzGsg",
+   "handle": "@Whatiflife-k1z",
+   "name": "What If Life",
+   "size": "small",
+   "field": "core"
+  },
+  {
+   "key": "UC7a030PbvXkEb0HPQ1kuuvA",
+   "handle": "@sowhatifmind",
+   "name": "What If Mind",
+   "size": "small",
+   "field": "core"
+  },
+  {
+   "key": "UC30CeArFGw0U0H7repDKL7Q",
+   "handle": "@WhatIfD-o3c",
+   "name": "WhatIfIt",
+   "size": "small",
+   "field": "core"
+  },
+  {
+   "key": "UCz9vJShJtOggy3IEswQeRVg",
+   "handle": "@MichaelExplainsShorts",
+   "name": "Michael Explains",
+   "size": "large",
+   "field": "core"
+  },
+  {
+   "key": "UCSEMqo6YXfiod_b3AGhY7Tg",
+   "handle": "@OuranosSky",
+   "name": "Ouranos",
+   "size": "small",
+   "field": "core"
+  },
+  {
+   "key": "UCfY_tjAYYem8AQJ3M3dRIPg",
+   "handle": "@rivet.studios",
+   "name": "Rivet Studios",
+   "size": "small",
+   "field": "core"
+  },
+  {
+   "key": "UCCS6bCCIqf9w_h6tG0mGGdQ",
+   "handle": "@Solarscience190",
+   "name": "Solar science",
+   "size": "mid",
+   "field": "core"
+  },
+  {
+   "key": "UCxbkssR8aPcfOEDyTu7bAQA",
+   "handle": "@nerlfield",
+   "name": "nerlfield",
+   "size": "mid",
+   "field": "core"
+  },
+  {
+   "key": "UCl73-ChwedRnJ1PM7udd96w",
+   "handle": "@Garo-v4g",
+   "name": "WHY",
+   "size": "small",
+   "field": "core"
+  },
+  {
+   "key": "UCDPHKzS2zectXZt7IdSIqvg",
+   "handle": "@WhatIfAI4Life",
+   "name": "WhatIfAI",
+   "size": "small",
+   "field": "core"
+  }
+ ],
+ "growers": [
+  {
+   "key": "UCpA0V0RxVbFR1Vy-3sDm2gA",
+   "handle": "@sixequalsthree",
+   "kind": "biggest"
+  },
+  {
+   "key": "UC63KneSeB7YjCLVx0-Jzang",
+   "handle": "@MolliKroni3D",
+   "kind": "biggest"
+  },
+  {
+   "key": "UCAC8vUH_ApYDppT_bEP-gcw",
+   "handle": "@SkyloxStory",
+   "kind": "biggest"
+  },
+  {
+   "key": "UCLmAP-8njftvQtWJKDuBAkw",
+   "handle": "@WhatHappensIf-h4u",
+   "kind": "biggest"
+  },
+  {
+   "key": "UC5q902RpdLkzhzmm8kGvQXg",
+   "handle": "@AbismoCosmos",
+   "kind": "biggest"
+  },
+  {
+   "key": "UCG4Du2Vw0Tj-T8_Pt90qJwg",
+   "handle": "@thehypotheticalroom",
+   "kind": "fastest"
+  },
+  {
+   "key": "UCBV6H_ZzQHW8O1h7NoiaW_w",
+   "handle": "@Borninlore",
+   "kind": "fastest"
+  },
+  {
+   "key": "UCyzmf8dcggFrtsMEjbqbCxw",
+   "handle": "@TheHiddenComet",
+   "kind": "fastest"
+  },
+  {
+   "key": "UCHyBPUGGDkdjZp2UuDAyo0Q",
+   "handle": "@StickManiaw",
+   "kind": "fastest"
+  },
+  {
+   "key": "UCR0BKELTHuNC8AyExwtP-gQ",
+   "handle": "@TheWhatIfAnimator",
+   "kind": "fastest"
+  },
+  {
+   "key": "UCSEMqo6YXfiod_b3AGhY7Tg",
+   "handle": "@OuranosSky",
+   "kind": "small fast"
+  },
+  {
+   "key": "UCUK7e3Qja5d-muR6b-jiZCw",
+   "handle": "@Questionverse1",
+   "kind": "small fast"
+  },
+  {
+   "key": "UCDbn64mgMnk3ZtQAk3m-7fg",
+   "handle": "@ObservableZoom",
+   "kind": "small fast"
+  },
+  {
+   "key": "UCS1wU6D2QcveLA9XFOfevfA",
+   "handle": "@TimeboundWorld",
+   "kind": "small fast"
+  },
+  {
+   "key": "UCx-xygr-IXaa0qlgKUWAknw",
+   "handle": "@Iron-Clock",
+   "kind": "small fast"
+  },
+  {
+   "key": "UC3Olvz2Nh5VwDaFdjCKPlDg",
+   "handle": "@Buzzly-6",
+   "kind": "small fast"
+  },
+  {
+   "key": "UC-ZVcvVfP5ueoaKqfnpKr9Q",
+   "handle": "@WatchSpaceGlitch",
+   "kind": "small fast"
+  },
+  {
+   "key": "UChaXRIr4oVDcYONKGUbamfw",
+   "handle": "@OuterSpacejourney",
+   "kind": "small fast"
+  },
+  {
+   "key": "UCtX6WRgyBP46-awyM4stgIw",
+   "handle": "@WhatIfMarcel",
+   "kind": "small fast"
+  },
+  {
+   "key": "UCQphF-LvookdEXYs54Vogsg",
+   "handle": "@stickadoxy",
+   "kind": "small fast"
+  },
+  {
+   "key": "UCo3Zyc47NHGA22_ce0y8E9w",
+   "handle": "@ArloWhimsy",
+   "kind": "small fast"
+  },
+  {
+   "key": "UCxbkssR8aPcfOEDyTu7bAQA",
+   "handle": "@nerlfield",
+   "kind": "small fast"
+  },
+  {
+   "key": "UCVxZBn217NIJPX3PRf9MbFw",
+   "handle": "@MapKahanii",
+   "kind": "small fast"
+  },
+  {
+   "key": "UCbf5GfoEG3MrLEvHhSsBUUg",
+   "handle": "@OMEGAIF",
+   "kind": "small fast"
+  }
+ ],
+ "references": [
+  {
+   "key": "UCvz84_Q0BbvZThy75mbd-Dg",
+   "handle": "@zackdfilms",
+   "kind": "reference"
+  },
+  {
+   "key": "UCY0VMCLKF6FiYFYGSQmUuNw",
+   "handle": "@KekLolFilms",
+   "kind": "reference"
+  },
+  {
+   "key": "UCphTF9wHwhCt-BzIq-s4V-g",
+   "handle": "@whatifscienceshow",
+   "kind": "reference"
+  },
+  {
+   "key": "UCj5LSbbMjczTInjlL-e42fQ",
+   "handle": "@AumSumswhatif",
+   "kind": "reference"
+  }
+ ]
+}
