@@ -63,3 +63,5 @@ STATE 09:48 UTC, THE LAST TWO:
 RED_39e.txt beside this file: what the full online run of your K39e found so far, with a ruling for each. Mend them inside K39f. Point A: its cause is found and written there: only the test cells, the real road is open.
 
 STATE 10:06 UTC: RED_39e.txt now holds all parts of the run but one, each with a ruling (A to J). Nothing new comes into this join any more. Order of your last steps: K38e in, the reds A to J, then plan_guard, rehearsal, five walks, HAND OVER K39f (patch against 86e135c4, sha256). Do not wait for long local tests: GitHub runs all of them in 75 minutes and I send you what is red. K39f is needed by 10:30 UTC.
+
+STATE 10:20 UTC: I have fetched K39f from your handover folder, it is on branch desk/join39f-31dec (7f67f5f8) and the whole suite runs on it now. Good work. WHAT IS LEFT FOR YOU: K39g, small, against 7f67f5f8: the reds A to K of RED_39e.txt that are not in K39f already, and what your last walk shows. By 10:45 UTC. Nothing else.

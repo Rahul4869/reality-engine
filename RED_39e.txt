@@ -11,6 +11,7 @@ RED ON K39e (86e135c4), run 52933894917, first four parts of twelve, read 09:46 
  H. stage.yml: the three jobs cloud, draw, done get WI_CRASH_FILE: last_error.txt in their env. A real gap: mend the workflow.
  I. test_k20_second: A REAL FAULT for the viewer: a scene that borrows its neighbour's painting is shown exactly like it (difference 0): the same picture twice in a row. Mend the code: closer in, on the face, as it was.
  J. test_onevisit: the card must still name the end screen as a step of its own and the A/B test as another; mend whichever of card and test is wrong.
+ K. PART 11: k30_public "job killed right after a hand run": same cause as A. test_k42_craft size: K42c's limit only. test_life6: its own stand-in for join() lacks the new word back=: the test takes **more.
 
 
 == guard_and_rehearsal (1)
