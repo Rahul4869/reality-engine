@@ -123,12 +123,12 @@ def test_the_last_minute_is_ordered_before_the_middle(tmp_path):
     assert got[:14] == list(range(14)) and got[14:28] == list(range(SCENES - 14, SCENES)) and got[28:] == list(range(14, SCENES - 14))[::2] + list(range(14, SCENES - 14))[1::2]      # the middle: every second one first
 
 
-# ------------------------------------------------------------------ 5. a second Short only of a film strangers watch
-def test_a_second_short_takes_the_months_machine_only_for_a_film_strangers_watch(jan, setting, monkeypatch):      # K38e: and only where machine is left once every film to come has its first Short
+# ------------------------------------------------------------------ 5. a second Short on its day (Job 88, 31 Dec 2026: no longer only of a film strangers watch)
+def test_a_second_short_takes_the_months_machine_on_its_day_without_waiting_for_views(jan, setting, monkeypatch):      # K38e: only where machine is left once every film to come has its first Short (room)
     january_cells(setting); setting("FREE_MOTION_LIMIT_USD", "200"); setting("SCENE_ON", "TRUE"); now = jan[0] = T("2027-01-09 06:00"); lid = "SC20270102000001"
     core.store().append("Specials", [{"ts": core.iso(now - dt.timedelta(days=5)), "id": lid, "kind": "setfilm", "format": "comic", "title": "What if", "yt_id": "vidfilm0001", "status": "POSTED", "views_7d": "40"},
                                      {"ts": core.iso(now), "id": "SHa", "kind": "short", "yt_id": "vidshort111", "views_7d": "30", "status": "POSTED"}])
     SC._keep(lid, {"made": [{"ep": "SHa", "scene": 2}], "now": None, "no": ""}, now)
-    assert SC.room(now) == 2 and SC.due(now) == ""      # four days public and nobody watches: its dollars are the next film's
+    assert SC.room(now) == 2 and SC.due(now) == lid      # Job 88: four days public and nobody watches: the second piece goes on its day all the same (before: its dollars were the next film's)
     core.store().update("Specials", "id", lid, {"views_7d": "1600"}); assert SC.due(now) == lid
     setting("PAINTED_ON", "FALSE"); core.store().update("Specials", "id", lid, {"views_7d": "40"}); assert SC.due(now) == lid      # no shared machine: the second Short after three days, as before

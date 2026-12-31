@@ -1,5 +1,5 @@
 """THE UPRIGHT SCENE: a Short, an Instagram reel and a Facebook reel are one scene of a public film of our stage, drawn again by an upright camera, never cut out of the wide picture. See docs/CURRENT/SYSTEM.md."""
-# Up to two scenes a public film (setting SCENE_SHORTS, 0 to 2, default 2; first posted 1 day after the film, second 3 days after). Its words, voices and sound are the film's own; at most one small story look picks two of the best three
+# Up to three scenes a public film (setting SCENE_SHORTS, 0 to 3, default 2; posted 1, 3 and 5 days after the film, never waiting for views; YouTube gets the best two, Instagram and Facebook all). Its words, voices and sound are the film's own; at most one small story look picks two of the best three
 # (booked in the film's own stop; code picks alone if it fails or money is short). Its hook words and title are written per Short by one small call of the film's writer (hook_words, booked in the same stop), picked by code law, else the film's wish shortened by code.
 # The road of one scene, each step kept before the next: chosen (tab Stories, kind "scenecut") -> drawn (1080 x 1920, kept in Drive) -> sound + hook + captions -> Specials -> Publishing.
 from __future__ import annotations
@@ -27,7 +27,11 @@ SECOND_BY_S = 2.0                      # a second person or creature is in the p
 AGAIN_VIEWS = 1500                     # the first scene of a film passed: a second one may be cut early (lifetime.STEP_PASSED)
 LEARN_MIN, LEARN_SIDE, FREE_EVERY = 6, 3, 4      # shown scene Shorts before the choice leans, Shorts a side a lean needs, every fourth pick stays free
 TURN_N, TURN_MAX_S = 5, 32.0                     # five shown and none passed: the next five cut the other way, the consequence way at most so many seconds
-FIRST_AFTER_D, SECOND_AFTER_D = 1, 3   # posting schedule after the long film goes public: first +1 day, second +3 days
+FIRST_AFTER_D, SECOND_AFTER_D, THIRD_AFTER_D = 1, 3, 5   # posting schedule after the long film goes public: first +1 day, second +3 days, third +5 days (Job 88)
+AFTER_D = (FIRST_AFTER_D, SECOND_AFTER_D, THIRD_AFTER_D)
+MOST = 3                               # Job 88: so many pieces a film at most (SCENE_SHORTS 0 to 3)
+YT_PIECES = 2                          # Job 88: YouTube gets the best so many of a film's pieces, Instagram and Facebook all of them
+NO_YT = "no_youtube=1"                 # the mark in a piece's turns cell: it goes to Instagram and Facebook only
 NOT_PUBLIC = "its film is not public yet"
 TRIES = 3                              # so many tries to draw and finish one scene
 LOOK_ROLE, LOOK_TOKENS = "flash", 400      # the cheap reading's own role: models.chain "flash" (its first model is the cheap Gemini); a model name is no role a call can name
@@ -40,7 +44,7 @@ EXPLAIN_RX = re.compile(r"(?i)\b(because|that'?s why|that is why|the reason|this
 BAN_RX = re.compile(r"(?i)\bwatch\s+the\s+full\s+(video|story|film)\b")
 
 LOOK_SYS = (
-    "From three candidate story-film scenes pick up to two upright Shorts: the best is one strong deed anybody understands without the film, with its own end. "
+    "From three candidate story-film scenes pick up to three upright Shorts, best first: the best is one strong deed anybody understands without the film, with its own end. "
     'Answer ONLY with JSON: {"picks": [{"index": 0}]}.'
 )
 
@@ -54,10 +58,10 @@ HOOKWORDS_SYS = (
 
 
 def limit():
-    """How many scene Shorts (0 to 2) may be cut per public long film, read from Sheet setting SCENE_SHORTS."""
+    """How many scene Shorts (0 to 3) may be cut per public long film, read from Sheet setting SCENE_SHORTS."""
     try: n = S("SCENE_SHORTS", int)
     except Exception: n = 2
-    return max(0, min(2, n))
+    return max(0, min(MOST, n))
 
 def room(now):
     """limit(), and one alone while five long films a week are made or once the month has SCENE_SHORTS_MONTH scene Shorts (K21, 29 Dec 2026: 20 films gave up to 40 Shorts, planned and paid for were 20). Every film keeps its first."""
@@ -121,6 +125,19 @@ def mark(row):
     return got.get("story_scene_of", "").strip(), got.get("story_scene", "").strip()
 
 def scene_of(row): return mark(row)[0]
+
+def no_youtube(row):
+    """Job 88: is this piece of a film one beyond its best YT_PIECES (Instagram and Facebook only)? Its turns cell says so."""
+    return NO_YT in str((row or {}).get("turns") or "").split(";")
+
+def turns_of(lid, p):
+    """The turns cell of a piece's row: its film and scene, an ordered follow-up, and Job 88's mark when it goes to Instagram and Facebook only."""
+    return f"story_scene_of={lid};story_scene={p['scene']}" + (f";follow_up={p['follow_up']}" if p.get("follow_up") else "") + (f";{NO_YT}" if p.get("yt") is False else "")
+
+def with_yt(picked, good_n=0):
+    """Job 88: the picks in the look's order (best first) with "yt": the best YT_PIECES of the film (counting the good_n made already) go to YouTube too; those first."""
+    out = [dict(c, yt=(good_n + k) < YT_PIECES) for k, c in enumerate(picked or [])]
+    return sorted(out, key=lambda x: not x["yt"])
 
 def long_of(row):
     """The video id of a scene Short's long film (its related video and its first comment lead there), "" = no scene, or the film is not on record."""
@@ -626,11 +643,12 @@ def recent_hooks(n=10):
 
 class _HookPurse:
     """The film's money stop for the hook-words step, which comicwrite's price table does not hold (stagewrite._Small's way): sized at HOOK_INR, refused before the ask when the film's own stop has no room."""
+    INR = HOOK_INR
     def __init__(self, lid): self.ep = str(lid); self.usual = self.top = 0.0; self.keep = 0.0
 
     def call(self, ask, step, system, prompt, role=None):
         from whatifs import comicfilm as CF, comicwrite as CW
-        role = role or HOOK_ROLE; mt = CW.sized(role, HOOK_INR, system, prompt); need = CW.most(role, system, prompt, mt)
+        role = role or HOOK_ROLE; mt = CW.sized(role, self.INR, system, prompt); need = CW.most(role, system, prompt, mt)
         had = float(CF._had(self.ep) or 0); stop = _film_stop(self.ep)
         if had + need + self.keep > stop: raise CW.Held(f"money: Rs {had:.0f} spent + Rs {need:.0f} at most for {step} is over Rs {stop:.0f}")
         self.usual += CW.price(role, (CW._in(system, prompt), mt)); self.top += need
@@ -706,6 +724,100 @@ def hook_words(script, voice, c, lid, long_title="", ask=None, recent=None):
     log(f"scene of {lid}: every written hook broke the law; the film's wish shortened stands", "INFO", lid)
     return fallback()
 
+# ------------------------------------------------------------------ Job 88: the little stories a long film's paper marks
+PIECE_S = (25.0, 45.0)                 # a little story: whole lines, so long by the voice's clock
+MARKS_MOST = 4                         # so many little stories a film's paper holds at most
+MARK_SHARE = 1 / 3                     # two marks of one film never share more than this part of their lines
+MARK_KEYS = ("who", "can", "deed", "turn", "ends")      # who it is about, what he can do, the deed, the turn, how it ends
+MARK_ENDS = ("laugh", "shock", "reversal")              # the kind of its end
+MARK_STEP, MARK_ROLE, MARK_INR = "piecemarks", "story_writer", 4.0      # the film's writer, at a small step's rupees, through the film's own stop
+JOIN_RX = re.compile(r"(?i)^\W*(and|but|so|then|because|which|or|also|too|still|anyway)\b")      # a line that opens so goes on from the line before it
+HANG_RX = re.compile(r"(\.\.\.|[,;:\u2014-])\W*$")      # a line that stops so is cut in the middle
+
+MARKS_SYS = (
+    "You mark the LITTLE STORIES of a finished long film: up to four runs of its whole lines, each a story a stranger understands alone. "
+    "Each starts where an event starts (never on an answer, never in the middle of what happens) and ends where it ends, on a laugh, a shock or a reversal of its own. "
+    "Two little stories never share more than a third of their lines; none holds the film's own end. Answer ONLY with JSON: "
+    '{"marks": [{"first": 0, "last": 0, "who": "who it is about", "can": "what he can do", "deed": "what he does", "turn": "what turns", "ends": "how it ends", "end_kind": "laugh|shock|reversal"}]}.'
+)
+
+def marks_on():
+    """Are the little stories marked and cut whole (cell PIECE_MARKS_ON, shipped TRUE)? Off = the present search of the film's lines."""
+    try: return bool(S("PIECE_MARKS_ON", bool))
+    except Exception: return True
+
+def _film_end(lines): return {k for k, l in enumerate(lines) if l.get("answer") or l.get("story_end")} | ({len(lines) - 1} if lines else set())
+
+def mark_faults(script, voice, m, kept=()):
+    """Why a little story's mark is refused, [] = it stands: its lines, its length by the voice's clock (PIECE_S), a start in the middle of an event,
+    an end that is no end, the film's own end, its words (MARK_KEYS, MARK_ENDS), and more than MARK_SHARE of its lines shared with a mark kept before it."""
+    lines = script.get("lines") or []; at = times(voice); out = []
+    if not isinstance(m, dict): return ["it is not a mark"]
+    i, j = m.get("first"), m.get("last")
+    if not all(isinstance(v, int) and not isinstance(v, bool) for v in (i, j)) or not 0 <= i <= j < len(lines): return ["its first and last lines are not lines of the film"]
+    for k in MARK_KEYS:
+        v = " ".join(str(m.get(k) or "").split())
+        if not v or len(v) > 160: out.append(f"it says nothing of {k}" if not v else f"its {k} is longer than 160 letters")
+    if str(m.get("end_kind") or "").strip().lower() not in MARK_ENDS: out.append(f"its end is none of {', '.join(MARK_ENDS)}")
+    if i not in at or j not in at: out.append("its first or last line is not spoken")
+    else:
+        dur = at[j][1] - at[i][0]
+        if not PIECE_S[0] <= dur <= PIECE_S[1]: out.append(f"it lasts {dur:.1f} s, not {PIECE_S[0]:g} to {PIECE_S[1]:g}")
+    before = lines[i - 1] if i > 0 else None; same = lambda a, b: str(a.get("place") or "") == str(b.get("place") or "")
+    if JOIN_RX.match(_said(lines[i])): out.append("it starts in the middle of an event: its first line goes on from the one before")
+    elif before is not None and same(before, lines[i]) and (_asks(before) or HANG_RX.search(_said(before))): out.append("it starts in the middle of an event: the line before it asks or breaks off")
+    if _asks(lines[j]) or HANG_RX.search(_said(lines[j])): out.append("its end is no end: its last line asks or breaks off")
+    elif j + 1 < len(lines) and same(lines[j], lines[j + 1]) and JOIN_RX.match(_said(lines[j + 1])): out.append("its end is no end: the next line goes on with it")
+    if any(i <= k <= j for k in _film_end(lines)): out.append("it holds the film's own end")
+    for o in kept:
+        a, b = max(i, o["first"]), min(j, o["last"])
+        if b >= a and (b - a + 1) > MARK_SHARE * min(j - i + 1, o["last"] - o["first"] + 1) + 1e-9: out.append(f"it shares more than a third of its lines with lines {o['first']} to {o['last']}")
+    return out
+
+def lawful_marks(script, voice, marks):
+    """(the marks that stand, in their order, at most MARKS_MOST; [(mark, its faults)] refused)."""
+    kept, refused = [], []
+    for m in list(marks or [])[:MARKS_MOST * 2]:
+        why = mark_faults(script, voice, m, kept)
+        if why or len(kept) >= MARKS_MOST: refused.append((m, why or [f"the film holds {MARKS_MOST} already"])); continue
+        kept.append({**{k: " ".join(str(m.get(k) or "").split()) for k in MARK_KEYS}, "first": m["first"], "last": m["last"], "end_kind": str(m["end_kind"]).strip().lower()})
+    return kept, refused
+
+def _paper_marks(script):
+    got = script.get("pieces") if isinstance(script.get("pieces"), list) else (script.get("paper") or {}).get("pieces")
+    return got if isinstance(got, list) else None
+
+class _MarkPurse(_HookPurse):
+    """The film's money stop for the marking step: sized at MARK_INR, refused before the ask when the film's own stop has no room."""
+    INR = MARK_INR
+
+def marks_of(script, voice, lid, long_title="", ask=None):
+    """The film's lawful little stories: those its paper holds (the writer's), else ONE small call of the same writer marks them (booked in the film's own stop, one more try
+    on an unreadable reply, its fake); each refused mark is logged with its reason. [] = none stand, or the switch is off, or the call could not be made: the present search cuts."""
+    if not marks_on(): return []
+    lines = script.get("lines") or []; at = times(voice)
+    have = _paper_marks(script); by = "paper"
+    if have is None:
+        by = "writer"
+        listing = "\n".join(f"[{k}] ({l.get('place') or ''}, {at[k][0]:.1f}-{at[k][1]:.1f} s) {_said(l)}" + (" (THE FILM'S END)" if k in _film_end(lines) else "") for k, l in enumerate(lines) if k in at)
+        prompt = f"Long film title: {long_title or script.get('title') or ''}\nITS LINES (number, place, seconds by the voice, words):\n{listing}"
+        from whatifs import comicwrite as CW, governor as G
+        try: need = CW.most(MARK_ROLE, MARKS_SYS, prompt, CW.sized(MARK_ROLE, MARK_INR, MARKS_SYS, prompt))
+        except Exception: need = 0.0
+        if need:
+            try: ok, why = G.extras_allowed(need, kind="film", ref=str(lid))
+            except Exception as e: ok, why = False, f"{type(e).__name__}: {scrub(e)}"
+            if not ok: log(f"scene of {lid}: its little stories were not marked ({scrub(why)[:120]}); the present search cuts", "INFO", lid); return []
+        def read(d):
+            if not isinstance(d, dict) or not isinstance(d.get("marks"), list): raise ValueError("the reply holds no list of marks")
+            return d["marks"]
+        try: have = CW.ask_read(_MarkPurse(lid), ask or CW._door, MARK_STEP, MARKS_SYS, prompt, read, role=MARK_ROLE)
+        except Exception as e: log(f"scene of {lid}: its little stories were not marked ({type(e).__name__}: {scrub(e)[:120]}); the present search cuts", "INFO", lid); return []
+    kept, refused = lawful_marks(script, voice, have)
+    for m, why in refused: log(f"scene of {lid}: a little story is refused ({'; '.join(why)[:200]})", "INFO", lid)
+    return [dict(m, by=by) for m in kept]
+
+
 def _kind_of(script):
     """The film's kind in plain words: whatifs/topickinds.py when it exists (another job builds it), else the paper's own word, else "not known"."""
     try:
@@ -746,7 +858,15 @@ def scene_about(script, voice, c):
             "length": "short" if sec <= TURN_MAX_S else "long", "people": len(people),
             "place": pl[0] if pl else "", "places": pl, "ends": ends, "hook": hook, "hook_words": hook.split(),
             "kind": _kind_of(script), "rank": int(c.get("rank") or 0), "first_face": first_face, "first_deed": bool(deed),
-            "tail_s": tail, "turned": str(c.get("turned") or ""), "lean": str(c.get("lean") or "free")}
+            "tail_s": tail, "turned": str(c.get("turned") or ""), "lean": str(c.get("lean") or "free"),
+            **piece_kinds(c)}
+
+LEARN_DIMS = ("opens", "length", "ends", "opener", "end_kind")      # Job 88: what the learning reads of a piece; a value a row does not have ("") is no side
+
+def piece_kinds(c):
+    """Job 88: what a piece's row keeps for the learning: "piece" (a writer's little story, "mark", or the search's run), "opener" (the film's What-if line before it, or its own first line), "end_kind" (the mark's laugh, shock or reversal; "" = not marked)."""
+    mk = c.get("mark") if isinstance(c.get("mark"), dict) else {}
+    return {"piece": "mark" if mk else "search", "opener": "whatif" if c.get("pre") else "own_line", "end_kind": str(mk.get("end_kind") or "")}
 
 def _dim(about, dim):
     if dim == "length": return str((about or {}).get("length") or ("short" if float((about or {}).get("seconds") or 0) <= TURN_MAX_S else "long"))
@@ -760,7 +880,7 @@ def lean_weights(history):
     try: med = statistics.median([float(h["views"]) for h in hs])
     except Exception: return {}
     out = {}
-    for dim in ("opens", "length", "ends"):
+    for dim in LEARN_DIMS:
         for v in {_dim(h["about"], dim) for h in hs} - {""}:
             grp = [float(h["views"]) for h in hs if _dim(h["about"], dim) == v]
             if len(grp) < LEARN_SIDE or len(hs) - len(grp) < LEARN_SIDE: continue
@@ -770,8 +890,8 @@ def lean_weights(history):
     return out
 
 def _lean_tier(about, weights):
-    """-3..3: the small bonus/malus of one scene's opening, length and ending together (0 = no lean)."""
-    return sum(weights.get((d, _dim(about, d)), 0) for d in ("opens", "length", "ends")) if weights else 0
+    """-5..5: the small bonus/malus of one scene's opening, length and ending together, and Job 88's opener and kind of end (0 = no lean)."""
+    return sum(weights.get((d, _dim(about, d)), 0) for d in LEARN_DIMS) if weights else 0
 
 def _consequence_way(about):
     """The consequence way of cutting: opens on the trouble already there, at most TURN_MAX_S seconds, a face or a deed at its opening, ends on the answer."""
@@ -860,12 +980,14 @@ def _apply_learn(cands, weights, free, turn, now=None):
         if isinstance(c.get("about"), dict): c["about"]["lean"] = c["lean"]
     return cands
 
-def pick_scenes(script, voice, taken=(), n=3, learned=None, now=None):
+def pick_scenes(script, voice, taken=(), n=3, learned=None, now=None, marks=None):
     """Pure scene picker: whole lines, 20 to 45 s, one place or two, starts on an impossible act or threat, rising tension, stops on a turn or laugh, never an explanation, never the film's final answer.
     Returns up to n non-overlapping best candidates using the paper's own marks (strike, face, tone, pushes, places).
     Each carries its record ("about", scene_about) and its lean: from six shown scene Shorts of ours the choice leans a little (lean_bonus tier
     after the first three marks, marks move only among scenes already passing), every fourth pick free; after five shown with none passing the
-    next five are cut the other way when a scene that way passes. `learned` = the shown history ([] = the plain choice, as before)."""
+    next five are cut the other way when a scene that way passes. `learned` = the shown history ([] = the plain choice, as before).
+    Job 88: `marks` = the film's lawful little stories (mark_faults): then only they are candidates, each whole as its writer marked it (no start, end or rise law of the
+    search; the drawing's laws stand), and each carries its mark."""
     from whatifs import viewer as VW
     lines, rows = script["lines"], script["rows"]
     at = times(voice); sp = _spans(script, voice); big = moments(script); scene = places(lines)
@@ -881,56 +1003,71 @@ def pick_scenes(script, voice, taken=(), n=3, learned=None, now=None):
     by_line = {}
     for k, r in enumerate(rows): by_line.setdefault(int(r.get("line", k)), []).append(k)
     cands = []; short_runs = 0      # runs that passed every other law but are too short whole: the door would hold them, so they are never chosen
-    for i in range(len(lines)):
-        if i not in at or i in kept or scene[i] in taken_scenes: continue
-        if not _strong_start(lines[i], [rows[k] for k in by_line.get(i, ())]): continue
-        for j in range(i + 1, len(lines)):
-            if j in kept: break
-            if j not in at: continue
-            if any(not (j < a or i > b) for a, b in taken_ranges): break
-            pl = [str(lines[k].get("place") or "") for k in range(i, j + 1) if lines[k].get("place")]
-            if len(set(pl)) > 2: break
-            sc_set = sorted({scene[k] for k in range(i, j + 1)})
-            if any(sc in taken_scenes for sc in sc_set): continue
-            t0, end = at[i][0], at[j][1]
-            after = min((v[0] for k, v in at.items() if k > j), default=end + TAIL_S)
-            t1 = end + min(TAIL_S, max(0.0, after - 0.05 - end))
-            dur = t1 - t0
-            if dur > RUN_S[1]: break
-            if dur < RUN_S[0]: continue
-            if not _good_end(lines, i, j, big): continue
-            ts = [_line_tension(lines[k], [rows[r] for r in by_line.get(k, ())], any(r in push_rows for r in by_line.get(k, ())), k in big) for k in range(i, j + 1)]
-            mid = max(1, len(ts) // 2)
-            first_avg, second_avg = sum(ts[:mid]) / mid, sum(ts[mid:]) / max(1, len(ts) - mid)
-            rise = round(second_avg - first_avg, 3)
-            if rise <= 0 and not (max(ts[mid:]) > max(ts[:mid]) and ts[-1] >= ts[0]) and not (lines[i].get("strike") and _turn_end(lines, i, j, big)): continue
-            a, b = round(t0 * FPS), round(t1 * FPS); ks = _within(sp, a, b)
-            if not ks: continue
-            s = strongest(rows, ks)
-            if rows[s].get("kind") != "scene": continue
-            if not _all_tell(rows, ks, script): continue
-            push_n = sum(1 for k in ks if k in push_rows)
-            marks_n = sum(1 for k in range(i, j + 1) if lines[k].get("strike") or lines[k].get("danger") or lines[k].get("joke") or str(lines[k].get("face") or "") in STRONG or str(lines[k].get("tone") or "").lower() in HOT_TONES)
-            big_one = any(i <= k <= j for k in big)
-            ends_big = j in big
-            ends_turn = _turn_end(lines, i, j, big)
-            clean_start = (i == 0 or scene[i] != scene[i - 1] or bool(lines[i].get("strike") or lines[i].get("danger")))
-            pre = bool(has_whatif and i != w_idx and (wlen + dur) <= SHORT_S[1])
-            total = (wlen + dur) if pre else dur
-            if total > SHORT_S[1]: continue
-            if total < SHORT_S[0]: short_runs += 1; continue      # the WHOLE Short (scene, hook line, end) by the voice's clock: under the door's line it takes the next whole line (j grows) or another scene, never this run
-            if VW.on() and (VW.begins_in(t0, script.get("lame") or []) or (pre and VW.begins_in(at[w_idx][0], script.get("lame") or []))): continue      # 27 Dec 2026 (the viewer): a Short never begins in a stretch the viewer named lame
-            hook = _premise_hook(script, lines, i, j, w_idx if has_whatif else -1)
-            title = _clean_title(_said(lines[j]) if (j in big or lines[j].get("joke") or lines[j].get("pay") or lines[j].get("climax")) else (_answer(lines, i, j) or _said(lines[j])), long_title=script.get("title") or "", fallback=_said(lines[i]))
-            early_price = price_early(lines, at, i)
-            score = (i != w_idx, ends_big, ends_turn, big_one, len(set(pl)) == 1, clean_start, marks_n + push_n, round(min(rise, 2.0), 2), deeds([rows[k] for k in ks]), early_price, round(-abs(dur - 32.0), 2))
-            cand = {
-                "i": i, "j": j, "scene": scene[i], "scenes": sc_set, "places": list(dict.fromkeys(pl)),
-                "t0": round(t0, 3), "t1": round(t1, 3), "pre": pre, "flash": False, "w": w_idx if pre else 0, "s": s,
-                "seconds": round(total, 2), "question": _answer(lines, i, j), "hook": hook, "title": title, "score": score,
-                "price_early": early_price, "send": any(lines[k].get("send") for k in range(i, j + 1)), "loops": loops_into(lines, w_idx if pre else i, j),
-            }
-            cand["about"] = scene_about(script, voice, cand); cands.append(cand)
+    def judge(i, j, mk=None):
+        """A candidate of lines i to j, or why not: "break" (no longer j can pass), "short", None. mk = a little story's mark: its own length law, no search law."""
+        nonlocal short_runs
+        if any(not (j < a or i > b) for a, b in taken_ranges): return "break"
+        pl = [str(lines[k].get("place") or "") for k in range(i, j + 1) if lines[k].get("place")]
+        if len(set(pl)) > 2: return "break"
+        sc_set = sorted({scene[k] for k in range(i, j + 1)})
+        if any(sc in taken_scenes for sc in sc_set): return None
+        t0, end = at[i][0], at[j][1]
+        after = min((v[0] for k, v in at.items() if k > j), default=end + TAIL_S)
+        t1 = end + min(TAIL_S, max(0.0, after - 0.05 - end))
+        dur = t1 - t0
+        ts = [_line_tension(lines[k], [rows[r] for r in by_line.get(k, ())], any(r in push_rows for r in by_line.get(k, ())), k in big) for k in range(i, j + 1)]
+        mid = max(1, len(ts) // 2)
+        first_avg, second_avg = sum(ts[:mid]) / mid, sum(ts[mid:]) / max(1, len(ts) - mid)
+        rise = round(second_avg - first_avg, 3)
+        if mk is None:
+            if dur > RUN_S[1]: return "break"
+            if dur < RUN_S[0]: return None
+            if not _good_end(lines, i, j, big): return None
+            if rise <= 0 and not (max(ts[mid:]) > max(ts[:mid]) and ts[-1] >= ts[0]) and not (lines[i].get("strike") and _turn_end(lines, i, j, big)): return None
+        a, b = round(t0 * FPS), round(t1 * FPS); ks = _within(sp, a, b)
+        if not ks: return None
+        s = strongest(rows, ks)
+        if rows[s].get("kind") != "scene": return None
+        if not _all_tell(rows, ks, script): return None
+        push_n = sum(1 for k in ks if k in push_rows)
+        marks_n = sum(1 for k in range(i, j + 1) if lines[k].get("strike") or lines[k].get("danger") or lines[k].get("joke") or str(lines[k].get("face") or "") in STRONG or str(lines[k].get("tone") or "").lower() in HOT_TONES)
+        big_one = any(i <= k <= j for k in big)
+        ends_big = j in big
+        ends_turn = _turn_end(lines, i, j, big)
+        clean_start = (i == 0 or scene[i] != scene[i - 1] or bool(lines[i].get("strike") or lines[i].get("danger")))
+        pre = bool(has_whatif and i != w_idx and (wlen + dur) <= SHORT_S[1])
+        total = (wlen + dur) if pre else dur
+        if total > SHORT_S[1]: return None
+        if total < SHORT_S[0]: short_runs += 1; return "short"      # the WHOLE Short (scene, hook line, end) by the voice's clock: under the door's line it takes the next whole line (j grows) or another scene, never this run
+        if VW.on() and (VW.begins_in(t0, script.get("lame") or []) or (pre and VW.begins_in(at[w_idx][0], script.get("lame") or []))): return None      # 27 Dec 2026 (the viewer): a Short never begins in a stretch the viewer named lame
+        hook = _premise_hook(script, lines, i, j, w_idx if has_whatif else -1)
+        title = _clean_title(_said(lines[j]) if (j in big or lines[j].get("joke") or lines[j].get("pay") or lines[j].get("climax")) else (_answer(lines, i, j) or _said(lines[j])), long_title=script.get("title") or "", fallback=_said(lines[i]))
+        early_price = price_early(lines, at, i)
+        score = (i != w_idx, ends_big, ends_turn, big_one, len(set(pl)) == 1, clean_start, marks_n + push_n, round(min(rise, 2.0), 2), deeds([rows[k] for k in ks]), early_price, round(-abs(dur - 32.0), 2))
+        cand = {
+            "i": i, "j": j, "scene": scene[i], "scenes": sc_set, "places": list(dict.fromkeys(pl)),
+            "t0": round(t0, 3), "t1": round(t1, 3), "pre": pre, "flash": False, "w": w_idx if pre else 0, "s": s,
+            "seconds": round(total, 2), "question": _answer(lines, i, j), "hook": hook, "title": title, "score": score,
+            "price_early": early_price, "send": any(lines[k].get("send") for k in range(i, j + 1)), "loops": loops_into(lines, w_idx if pre else i, j),
+        }
+        if mk is not None: cand["mark"] = dict(mk)
+        cand["about"] = scene_about(script, voice, cand); return cand
+    if marks:
+        for mk in marks:
+            i, j = int(mk["first"]), int(mk["last"])
+            got = judge(i, j, mk) if i in at and j in at and not any(k in kept for k in range(i, j + 1)) and scene[i] not in taken_scenes else None
+            if isinstance(got, dict): cands.append(got)
+            else: log(f"scene picker: the little story of lines {i} to {j} cannot be drawn upright as it stands ({got or 'its drawing laws'}): left out")
+    else:
+        for i in range(len(lines)):
+            if i not in at or i in kept or scene[i] in taken_scenes: continue
+            if not _strong_start(lines[i], [rows[k] for k in by_line.get(i, ())]): continue
+            for j in range(i + 1, len(lines)):
+                if j in kept: break
+                if j not in at: continue
+                got = judge(i, j)
+                if got == "break": break
+                if isinstance(got, dict): cands.append(got)
     weights, free, turn = _learn_plan(_history(learned, now), _made_count() if learned is None else len(_history(learned, now)))
     cands = _apply_learn(cands, weights, free, turn, now)
     cands.sort(key=lambda c: (c["send"], c["score"][:3], c["lean_bonus"], c["score"][3:], c["loops"] > 0, -c["i"], -c["j"]), reverse=True)      # V1: a scene that holds the send-on moment comes first
@@ -975,7 +1112,7 @@ def _film_stop(lid):
     return cap
 
 def look_pick(script, voice, cands, lid, limit=2, ask=None, long_title=""):
-    """ONE small existing story look over up to 3 best candidates: picks up to limit (<=2) by index only. The hook and title of each Short are written later, per Short, by hook_words.
+    """ONE small existing story look over up to 3 best candidates: picks up to limit (<=3) by index only, best first (Job 88: the first two go to YouTube too). The hook and title of each Short are written later, per Short, by hook_words.
     Its price is booked in the film's own stop (episode=lid); if it fails or money is short, code picks alone."""
     if not cands or limit <= 0: return []
     top = list(cands[:3]); fb = _code_pick(script, top, limit, long_title)
@@ -1016,6 +1153,52 @@ def look_pick(script, voice, cands, lid, limit=2, ask=None, long_title=""):
     except Exception as e:
         log(f"scene of {lid}: story look failed ({type(e).__name__}: {scrub(e)[:120]}); code picks alone", "WARN", lid)
         return fb
+
+# ------------------------------------------------------------------ Job 88: the last look, by somebody who does not know the film
+STRANGER_TOKENS = 300
+STRANGER_SYS = (
+    "You have never seen the film this short video comes from. Read only its words and say, each in a few words: who it is about, what happens, how it ends. "
+    'Where you cannot say, write "". Answer ONLY with JSON: {"who": "", "what": "", "ends": ""}.'
+)
+STRANGER_LOST = "a stranger could not say who it is about, what happens or how it ends"
+_UNSURE = re.compile(r"(?i)^\W*(|unknown|unclear|not sure|no idea|cannot say|can't say|n/?a|none|\?+)\W*$")
+
+def look_on():
+    """Is every piece read by a stranger before it is made (cell PIECE_LOOK_ON, shipped TRUE)? Off = it goes on as today."""
+    try: return bool(S("PIECE_LOOK_ON", bool))
+    except Exception: return True
+
+def piece_words(script, c):
+    """The words a stranger hears of this piece: the film's What-if line when it opens on it, then its own lines."""
+    lines = script.get("lines") or []; idx = ([int(c["w"])] if c.get("pre") and 0 <= int(c.get("w") or 0) < len(lines) else []) + list(range(int(c["i"]), int(c["j"]) + 1))
+    return [_said(lines[k]) for k in idx if 0 <= k < len(lines) and _said(lines[k])]
+
+def stranger_look(script, c, lid, ask=None):
+    """Job 88: ONE cheap look (LOOK_ROLE) by a reader given only this piece's words: who is it, what happens, how does it end. ("told" | "lost" | "unasked", why).
+    Booked in the film's own stop like the story look; no room or a failed call = "unasked": the piece goes on as today and the reason is logged."""
+    from whatifs import comicfilm as CF, comicwrite as CW, governor as G, models as M, tellkind as TK
+    prompt = "THE SHORT VIDEO'S WORDS:\n" + "\n".join(piece_words(script, c))
+    system = TK.at_head(STRANGER_SYS, script.get("paper"), be=True)      # he is the viewer the film is for, and is told nothing of the film (no direction)
+    try: need = CW.most(LOOK_ROLE, system, prompt, STRANGER_TOKENS)
+    except Exception: need = CW.price(LOOK_ROLE, STRANGER_TOKENS)
+    if CF._had(lid) + need > _film_stop(lid) + 1e-9: return "unasked", "the film's own stop has no room for the stranger's look"
+    ok, why = G.extras_allowed(need, kind="film", ref=lid)
+    if not ok: return "unasked", f"the stranger's look was not allowed ({scrub(why)[:120]})"
+    try:
+        raw = ask(LOOK_ROLE, system, prompt, episode=lid) if ask else M.ask(LOOK_ROLE, system, prompt, want_json=True, max_tokens=STRANGER_TOKENS, temperature=0.2, episode=lid, fake_key="sceneshort_stranger")
+        d = M.parse_json(raw) if isinstance(raw, str) else raw
+    except Exception as e: return "unasked", f"the stranger's look failed ({type(e).__name__}: {scrub(e)[:120]})"
+    if not isinstance(d, dict): return "unasked", "the stranger's look gave no answer"
+    lost = [k for k in ("who", "what", "ends") if _UNSURE.match(" ".join(str(d.get(k) or "").split()))]
+    return ("lost", f"{STRANGER_LOST} (no {', no '.join(lost)})") if lost else ("told", "")
+
+def mend_for_stranger(script, voice, c):
+    """The one mend of a piece a stranger could not follow: the film's What-if line before it, when the whole still fits SHORT_S. None = no mend there is."""
+    lines = script.get("lines") or []; at = times(voice); w = what_if(lines, at)
+    if c.get("pre") or w not in at or not re.match(r"\W*what if\b", _said(lines[w]), re.I) or int(c["i"]) <= w <= int(c["j"]): return None
+    total = float(c.get("seconds") or 0) + at[w][1] - at[w][0] + WHATIF_PAUSE
+    return dict(c, pre=True, w=w, seconds=round(total, 2)) if total <= SHORT_S[1] else None
+
 
 def candidates(script, voice, taken=()):
     """Every run of lines that may be a Short, each {"i", "j", "scene", "t0", "t1", "pre", "s", "seconds", "question", "score"}. taken = the numbers of the film's scenes a Short was cut from already (places)."""
@@ -1413,7 +1596,7 @@ def _state(lid):
     r = next((r for r in ST.rows(KIND) if r.get("id") == lid), None)
     try: d = json.loads((r or {}).get("json") or "{}")
     except ValueError: d = {}
-    return {"made": d.get("made") or [], "now": d.get("now"), "plan": d.get("plan") or [], "no": d.get("no") or "", **{k: d[k] for k in ("picks", "rest", "said") if d.get(k)}}      # picks: visits that broke while its scene was chosen; rest: put aside until then by a fault of our own
+    return {"made": d.get("made") or [], "now": d.get("now"), "plan": d.get("plan") or [], "no": d.get("no") or "", **{k: d[k] for k in ("picks", "rest", "said") if d.get(k)}, **({"marks": d["marks"]} if isinstance(d.get("marks"), list) else {})}      # marks: Job 88's little stories, asked once a film ([] = none stood)      # picks: visits that broke while its scene was chosen; rest: put aside until then by a fault of our own
 
 def _rests(st, now): return bool((t := parse_iso(st.get("rest"))) and now < t)
 
@@ -1505,7 +1688,7 @@ def learn_rows(now=None):
     out.sort(key=lambda r: (r["at"], r["ep"])); return out
 
 def post_wait(row, now=None):
-    """'' when a scene Short may post now, else why it waits: long film must be public on YouTube; 1st Short waits 1 day after the film, 2nd waits 3 days after."""
+    """'' when a scene Short may post now, else why it waits: long film must be public on YouTube; 1st Short waits 1 day after the film, 2nd 3 days, 3rd 5 days (AFTER_D); never views."""
     lid = scene_of(row)
     if not lid: return ""
     from whatifs import publish as PUB, shown as SHOWN
@@ -1520,15 +1703,16 @@ def post_wait(row, now=None):
     if "follow_up=" in str(row.get("turns") or ""): return ""      # an ordered follow-up does not wait the days of an ordinary scene
     sibs = sorted([r for r in store().rows("Specials") if scene_of(r) == lid], key=lambda r: (str(r.get("ts") or ""), str(r.get("id") or "")))
     nth = next((idx + 1 for idx, r in enumerate(sibs) if str(r.get("id")) == str(row.get("id"))), 1)
-    need_d = FIRST_AFTER_D if nth <= 1 else SECOND_AFTER_D
+    need_d = AFTER_D[min(max(nth, 1), len(AFTER_D)) - 1]
     ready_at = pub + dt.timedelta(days=need_d)
     if now < ready_at:
         return f"scene Short #{nth} waits until {ready_at:%d %b %H:%M} UTC ({need_d}d after long film)"
     return ""
 
 def due(now=None, but=()):
-    """The long film a scene job would work on now, "" = none. Respects SCENE_SHORTS (0..2).
-    1st Short when public; 2nd Short when SCENE_SHORTS>=2 and (3 days after the film went public OR 1st passed AGAIN_VIEWS)."""
+    """The long film a scene job would work on now, "" = none. Respects SCENE_SHORTS (0..3).
+    1st Short when public; the 2nd and 3rd when SCENE_SHORTS allows them and their posting day has come (AFTER_D: 3 and 5 days after the film went public), never waiting for views
+    (Job 88); a 1st that passed AGAIN_VIEWS lets the next be made early (it still posts on its day)."""
     if not on(): return ""
     from whatifs import manage as MG, shown as SHOWN
     if MG.paused(): return ""
@@ -1552,9 +1736,9 @@ def due(now=None, but=()):
     if cap >= 2:
         for lid in got:
             st = _state(lid); good = [x for x in st["made"] if not x.get("failed")]
-            if st["no"] or len(good) != 1: continue
+            if st["no"] or not 1 <= len(good) < cap: continue
             pub = SHOWN.public_hour(by_id[lid], now)
-            if (pub is not None and now >= pub + dt.timedelta(days=SECOND_AFTER_D) and (not _shared_machine() or views(lid) >= AGAIN_VIEWS)) or views(good[0]["ep"]) >= AGAIN_VIEWS:
+            if (pub is not None and now >= pub + dt.timedelta(days=AFTER_D[len(good)])) or views(good[0]["ep"]) >= AGAIN_VIEWS:
                 return lid
     from whatifs import follow7 as F7
     for lid in got:      # 29 Dec 2026: the Shorts beyond the limit that a film that runs has earned, never more than one a day
@@ -1720,10 +1904,13 @@ def _run(lid, now):
             if queued:
                 c = queued[0]; st["plan"] = queued[1:]
             else:
-                cands = pick_scenes(script, voice, taken=taken, n=3, now=now)
+                if "marks" not in st and marks_on():      # Job 88: the film's little stories, from its paper or ONE small call of its writer, kept so it is asked once
+                    st["marks"] = marks_of(script, voice, lid, long_title=str(long_.get("title") or "")); _keep(lid, st, now)
+                cands = pick_scenes(script, voice, taken=taken, n=3, now=now, marks=st.get("marks") or None) if marks_on() else []
+                if not cands: cands = pick_scenes(script, voice, taken=taken, n=3, now=now)      # no little story can be drawn upright: the present search
                 if cands:
                     picked = cands if _refused(st) else look_pick(script, voice, cands, lid, limit=max(1, cap - len(good)), long_title=str(long_.get("title") or ""))      # after a scene that lost somebody nothing is asked again
-                    picked = sorted(picked or [], key=lambda x: not x.get("loops"))      # 31 Dec 2026 (C1-2): of the cuts chosen, one whose last words lead into its first ones goes first; the others follow
+                    picked = sorted(with_yt(picked, len(good)), key=lambda x: (not x["yt"], not x.get("loops")))      # Job 88: the best two (the look's order) go to YouTube too and come first; 31 Dec 2026 (C1-2): of those, one whose last words lead into its first ones goes first
                     if picked: c, st["plan"] = picked[0], picked[1:]
                 if c is None:
                     c = choose(script, voice, taken, now=now)
@@ -1734,6 +1921,7 @@ def _run(lid, now):
                 if not isinstance(c.get("about"), dict):
                     try: c["about"] = scene_about(script, voice, c)
                     except Exception: pass
+                if "yt" not in c: c["yt"] = len(good) < YT_PIECES      # Job 88: a piece chosen without the look's order: the film's first two go to YouTube too
                 p = st["now"] = dict(c, ep=f"SH{now:%Y%m%d%H%M%S}", tries=0, since=iso(now), **({"follow_up": owed["video_key"], "for_order": True} if owed else {}))
         _keep(lid, st, now)
         if not p: log(f"scene of {lid}: no Short can be cut of this film: {st['no']}", "INFO", lid); return {"ok": False, "why": st["no"] or "no second scene can be cut of it", "id": lid}
@@ -1749,6 +1937,13 @@ def _run(lid, now):
     if not ok: log(f"scene of {lid}: no room for a Short now: {scrub(why)[:200]}", "INFO", lid); return {"ok": False, "skipped": "no room", "why": str(why)[:200], "id": ep}
     if p["tries"] >= TRIES: return _closed(lid, st, p, now, {"ok": False, "id": ep, "why": f"{TRIES} tries did not finish it"}, failed=True, wd=wd)
     p["tries"] += 1; _keep(lid, st, now)
+    if look_on() and not p.get("told"):      # Job 88: before anything is drawn, a stranger reads it; one mend, then it is left out and the next piece goes on
+        said, why = stranger_look(script, p, lid)
+        if said == "lost" and not p.get("mended") and (m := mend_for_stranger(script, voice, p)):
+            p.update(m, mended=True); _keep(lid, st, now); said, why = stranger_look(script, p, lid)
+        if said == "lost": return _closed(lid, st, p, now, {"ok": False, "id": ep, "why": why}, failed=True, wd=wd)
+        if said == "unasked": log(f"scene of {lid}: {why}; the piece goes on as today", "INFO", ep)
+        p["told"] = said; _keep(lid, st, now)
     ups = None
     from whatifs import paintcut as PC0; PC0.STOOD.clear()
     if _painted(script) and "silent" not in SF._rows({"id": ep}):      # composed and measured before a word is paid for or a frame is drawn
@@ -1932,7 +2127,7 @@ def _finish(lid, st, p, long_, script, voice, wd, src, silent, now):
     cov = cover(shot, p.get("hook") or long_["title"], os.path.join(wd, "cover.jpg"))
     text = "\n".join(u["text"] for u in said)
     rec = {"ts": iso(now), "id": ep, "kind": "short", "title": title, "format": STR.FORM, "ask": "", "yt_id": "", "ig": "", "fb": "", "status": "MADE", "views_7d": "", "file": "", "premise": str(long_["title"])[:300], "hook": "story",
-           "script": text, "sec": round(total, 2), "slate": f"{ST.MARK}{lid}.{p['scene']}", "turns": f"story_scene_of={lid};story_scene={p['scene']}" + (f";follow_up={p['follow_up']}" if p.get("follow_up") else ""),
+           "script": text, "sec": round(total, 2), "slate": f"{ST.MARK}{lid}.{p['scene']}", "turns": turns_of(lid, p),
            "line_map": json.dumps([[round(u["start"], 2), round(u["end"], 2), u["line"], "", False, u["text"][:40]] for u in said], separators=(",", ":"))}
     g = STR.gate(ep, "short", [("story_script", "", f"a scene of the public film {lid}, lines {p['i']} to {p['j']}, in the words its voices spoke", "a scene of ours that is whole and cut once")])
     from whatifs import handback as HB
