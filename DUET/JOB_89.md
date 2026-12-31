@@ -1,0 +1,15 @@
+# Job 89: sixty days alone (branch duet/job89-alone, STOP USD 150)
+
+Rules: DUET/NIGHT_RULES.md.
+
+WHY. The pipeline must run for years without anybody: no person, no laptop, no coding assistant. It has never been seen to do that for the painted long films. We want to find what stops it now, and not in March.
+
+WHAT.
+1. THE PLAY. Build a free test that plays the real jobs of .github/workflows (their own hours, their own entry points) through 60 days from 2 January 2027 with every outside service faked (WI_FAKE=1 and the fakes that exist; look first at the free rehearsal, tools/ and tests/ for a play of a month and build on it, do not write a second one). Settings as shipped, with the owner's January and February ceilings, painted long films on. The clock is moved, nothing sleeps. It must run on GitHub's free machine in under 20 minutes; a shorter one of 14 days goes into the ordinary checks.
+2. WHAT MUST COME OUT BY ITSELF: ideas are chosen, long films are begun, finished, checked and made public at the planned pace; each gives its upright Shorts, reels and Facebook posts; numbers are read after each post; the next idea and story really receive what was learned; the month turns and the new month's money is taken; the pause and Resume work.
+3. NOW BREAK IT, one trouble at a time, each its own small play: a maker answers 500 for two days; a model is gone (404); a price doubles; a balance is empty; the machine for moving scenes is at its limit; a film fails its check twice; a film is seen by nobody; a film gets 100,000 views; an upload is refused; the Instagram key has run out; a job is killed in the middle; two jobs overlap; the ledger row is written twice; GitHub skips the schedule for a day; the repository has become private and has 2,000 free minutes a month (count what the jobs really use: this is a finding of its own).
+   For each: does the pipeline go on by itself, does it lose money, does it post anything broken, does it stand still for ever, does the owner get ONE plain card that he can understand, or silence?
+4. MEND what stands still for ever, wastes money or posts broken things, smallest change first, each its own commit with red and green. What needs a bigger change is written in the report as an order of at most ten lines.
+5. LEARNING, looked at closely: follow one lesson from the numbers of a public painted film to the line in the next story paper, title or thumbnail that it changed. If no such line exists for painted films, say so plainly: that is the most important finding of this job. Then build the shortest honest road: strangers' numbers only (the owner's own views do not count), nothing learned from fewer than 100 strangers' views, one lesson a film at most, kept with its proof, taken back when later films speak against it.
+
+DO NOT TOUCH: whatifs/scenecut.py and the writer's marks (job 88), whatifs/paintalive.py, whatifs/freemotion.py, whatifs/cloud_motion.py (another builder), whatifs/filmjudge.py. A fault you find there goes into the report.

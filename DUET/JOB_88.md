@@ -1,0 +1,18 @@
+# Job 88: three whole little stories out of every long film (branch duet/job88-pieces, STOP USD 150)
+
+Rules: DUET/NIGHT_RULES.md.
+
+WHY. A long film of 8 to 9 minutes gives ONE upright Short today; a second only after 1,500 views (whatifs/scenecut.py: limit(), room(), AGAIN_VIEWS, SECOND_AFTER_D). Script, people, voice, music and sound are already paid; one more upright piece costs about Rs 64 and about 0.45 dollars of machine, a new Short of its own twice that. And today's Shorts feel like cut-outs: no clear start, no end of their own. A stranger must understand each piece alone, gasp or laugh at its end, and know where the whole story is.
+
+WHAT.
+1. THE MARKS. A long film's paper holds up to four LITTLE STORIES: first line, last line (whole lines, 25 to 45 seconds by the voice's clock), who it is about, what he can do, the deed, the turn, how it ends. The film's writer marks them while writing. For a paper already written without marks, one small call of the same writer marks them (the road of hook_words in scenecut.py shows how such a call is asked, booked and faked). A mark that starts in the middle of an event, or whose end is no end, is refused by code or by that call, with its reason. Two marks of one film never share more than a third of their lines.
+2. OWN FIRST AND LAST SENTENCE. Each little story gets one opening sentence (who, and what he can do or what is about to happen; said in under four seconds; all openings of one film differ) and one closing sentence (a laugh, a shock or a reversal of this little story; never "watch the film"). Both are spoken by the film's own narrator in the same voice session as the film, so that they sound like one take; for a film whose voice is already bought, one small extra take with the same voice and settings. The present pointer to the whole story stays where it stands today.
+3. PICTURES. Staged anew for the upright phone, as now (never cropped from the wide picture, never blurred sides). Do not change how a scene's movement order is written.
+4. NUMBER. Up to three pieces a film (SCENE_SHORTS 0 to 3). They go out one, three and five days after the film; the second and third no longer wait for views. YouTube gets the best two, Instagram and Facebook all three; "best" by the same small look that picks today, asked once for all.
+5. MONEY AND MACHINE. A film and its three pieces are ONE unit in the month's plan (governor.py, costguard.py, flowplan.py, paintalive.SHORT_USD, long_kept): a film is only begun when its pieces fit as well, and a piece never eats the machine or the money of a film already begun. The month's cap SCENE_SHORTS_MONTH stays. All pieces of one film go to our machine in ONE start instead of one start each (paintalive.phone()).
+6. LAST LOOK. Before a piece is posted, one cheap look by somebody who does not know the film: who is it, what happens, how does it end? If he cannot say, the piece is mended once, then left out. It is never posted broken, and never holds up the others.
+7. LEARNING. The piece's row keeps which kind of opening, which kind of ending and which length it had, so that the present learning (SCENE_LEARN_ON) can read it.
+
+DO NOT TOUCH: paintalive.order() and paintalive.moves() (another builder works there tonight), whatifs/freemotion.py, whatifs/cloud_motion.py, whatifs/filmjudge.py. In paintalive.py only phone() and what it alone uses.
+
+PROVE. A fake film with four marks plays through to three posts on their days, two on YouTube and three on each of the other two; a film without marks gets them; a bad mark is refused; one start for all pieces; the month's plan with the shipped cells names the same number of films as before or says by how many it falls, and why; the money stop holds when a try fails twice.
