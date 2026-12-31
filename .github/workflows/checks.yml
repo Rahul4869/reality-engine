@@ -11,6 +11,9 @@ on:
       repeat_suite:
         description: "v9.1: run the full unit-test suite this many times (repeatability evidence); 1 = normal"
         default: "1"
+concurrency:          # Job 98: a newer push to the SAME pull request stops its older run; a push to main and a start by hand each have a group of their own and are never stopped
+  group: ${{ github.event_name == 'pull_request' && format('checks-pr-{0}', github.event.pull_request.number) || format('checks-run-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 permissions:
   contents: read          # AF-L7d (audit M4): the workflow token reads only; the job that runs the pull request's code holds no secret
 jobs:
@@ -47,7 +50,7 @@ jobs:
     needs: already_green
     if: ${{ !cancelled() && github.event.repository.private && inputs.road != 'full' && needs.already_green.outputs.seen != 'yes' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 120          # Job 98: one short check needs about 65 minutes by sum
     steps:
       - uses: actions/checkout@v6
         with:

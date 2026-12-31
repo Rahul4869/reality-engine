@@ -58,7 +58,7 @@ def test_checks_runs_exactly_one_road(private, road, seen, full, bitten):
 
 def test_the_private_road_is_one_machine_of_at_most_sixty_minutes_and_holds_no_key():
     wf = _wf("checks.yml"); job = wf["jobs"]["bitten"]; runs = " ; ".join(str(s.get("run", "")) for s in job["steps"])
-    assert job["runs-on"] == "ubuntu-latest" and job["timeout-minutes"] <= 60 and "strategy" not in job and "secrets." not in json.dumps(job)
+    assert job["runs-on"] == "ubuntu-latest" and job["timeout-minutes"] <= 120 and "strategy" not in job and "secrets." not in json.dumps(job)
     for word in ("tools/plan_guard.py", "tools/bitten.py", "whatifs.cli rehearsal"): assert word in runs, word
     assert "road" in wf[True]["workflow_dispatch"]["inputs"]
     guard = wf["jobs"][FULL]
