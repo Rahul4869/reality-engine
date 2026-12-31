@@ -3,6 +3,7 @@
 # plan: w h fps end model font enc, words {pic: [{text, quad: 4 corners 0..1 from top left clockwise, ink}]}, shots [{pic, t0, t1, cam [[u, x, y, zoom, turn, ease]], hits [[t, strength]], rumble, whip, dir, lines, flash, at, par, drift, stage}]
 import bisect, itertools, json, math, os, random, subprocess, sys
 import cv2, numpy as np
+from whatifs import truecolour as TC
 
 SHEAR, SOFT = .15, 26      # how much the shift may change from pixel to pixel; how soft the depth is, in pixels at 1920
 FLASH_LEAST, FLASH_APART_S = 0.8, 1.0      # a blow under this only shakes; two flashes never stand in one second (three in one second can hurt people with epilepsy)
@@ -102,6 +103,7 @@ class Film:
             ok, g = c.read()
             if not ok: break
             got, at = g, at + 1
+        if got is not None and not TC.old(f): got = TC.seen(got)
         s.cap = (n, c, at if got is not None else -1 if at < 0 else at)
         return None if got is None else cv2.resize(got, (s.W, s.H))
 
@@ -142,7 +144,7 @@ class Film:
 def film(folder, plan, out, part=None):
     """The film, or its part (i, n), written to out. A shot's "pic" may be None or a picture that never came: its ready clip "stage" (a file of the folder or a whole path) stands in; without one the shot is named in "lacks"."""
     F = Film(folder, plan); a, b = F.part(*part) if part else (0, F.end); cv2.setNumThreads(4)
-    pr = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{F.W}x{F.H}", "-r", str(F.fps), "-i", "-", *plan.get("enc", ["-c:v", "libx264", "-preset", "veryfast", "-crf", "17"]), "-pix_fmt", "yuv420p", out], stdin=subprocess.PIPE)
+    pr = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{F.W}x{F.H}", "-r", str(F.fps), "-i", "-", "-vf", TC.CODED, *plan.get("enc", ["-c:v", "libx264", "-preset", "veryfast", "-crf", "17"]), *TC.TAGS, "-pix_fmt", "yuv420p", out], stdin=subprocess.PIPE)
     for n in range(a, b): pr.stdin.write(F.frame(n).tobytes())
     pr.stdin.close(); return {"code": pr.wait(), "frames": [a, b], "lacks": F.lacks, "flat": sorted(set(F.flat)), "flashes": sorted(F.flash)}
 

@@ -7,7 +7,7 @@ from __future__ import annotations
 import contextlib, hashlib, json, math, os, re, subprocess
 
 from whatifs.core import S, WORK, iso, log, now_utc, scrub, store
-from whatifs import setjudge as SJ, setplan as SPL, storyshort as ST
+from whatifs import setjudge as SJ, setplan as SPL, storyshort as ST, truecolour as TC
 
 KIND, FORMAT = SJ.KIND, "joined"
 UNUSABLE = "join_unusable"
@@ -120,10 +120,10 @@ def price(spoken_s):
 # ------------------------------------------------------------------ the film
 def _probe_s(path): return float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", path], capture_output=True, text=True, timeout=60).stdout.strip() or 0)
 
-WIDE = (f"[0:v]split=2[a][b];[a]scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},boxblur=28:2,eq=brightness=-0.12:saturation=0.8[bg];[b]scale=-2:{H}:flags=lanczos[fg];"
+WIDE = (f"[0:v]{TC.SAYS},split=2[a][b];[a]scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},boxblur=28:2,eq=brightness=-0.12:saturation=0.8[bg];[b]scale=-2:{H}:flags=lanczos[fg];"
         f"[bg][fg]overlay=(W-w)/2:0,setsar=1,fps={FPS},format=yuv420p[v]")      # the upright Short in the middle of the wide frame, over a soft darker copy of itself: no bars
 AUDIO = ("-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2")
-VIDEO = ("-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p", "-r", str(FPS), "-video_track_timescale", "15360")
+VIDEO = ("-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p", "-r", str(FPS), "-video_track_timescale", "15360", *TC.TAGS)
 
 def _run(*a, timeout=900): subprocess.run(["ffmpeg", "-y", "-loglevel", "error", *a], check=True, timeout=timeout)
 
