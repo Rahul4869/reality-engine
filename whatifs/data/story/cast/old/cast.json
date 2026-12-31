@@ -1,0 +1,21 @@
+{
+ "note": "The two people who are kept for all films: their fixed words and the sheet each is drawn from (made with Ming-Image, MIT, on 23 Dec 2026).",
+ "figures": [
+  {
+   "id": "YOU",
+   "who": "the young man",
+   "voice": "HE",
+   "words": "The young man: a grown man of about twenty-eight, slim, light stubble, short messy wavy dark-brown hair, big dark-brown eyes, thick dark eyebrows, warm tan skin, a soft chunky-knit ORANGE sweater with ONE broad cream stripe across the chest, dark-blue jeans, white sneakers.",
+   "file": "you.jpg",
+   "sha256": "2a543c37f94f383e98714185df2bdb4e6e903778c82d2a7a76beee95a7fa1e74"
+  },
+  {
+   "id": "SHE",
+   "who": "the young woman",
+   "voice": "SHE",
+   "words": "The young woman: a grown woman of about twenty-eight, long wavy dark-brown hair, large warm brown eyes, freckles, thick clear eyebrows, small gold hoop earrings, a long mustard-YELLOW coat over a teal knitted sweater, dark-blue jeans, brown ankle boots.",
+   "file": "she.jpg",
+   "sha256": "7c07e2603cd99bdcc20c1b4c9f8705a2a9606550a14e5e1fbcf8a54c69dd424f"
+  }
+ ]
+}

@@ -1,0 +1,827 @@
+{
+ "id": "three-wishes",
+ "idea": "three-wishes",
+ "set": "set-two",
+ "title": "What If The Next Three Wishes Said Near You Came True?",
+ "other_title": "What If You Had Three Wishes To Give Away?",
+ "moment": "What I wish for most, I am not allowed to ask.",
+ "well": "BELONGING",
+ "power": "Three gold sparks float over his hand: the next three wishes said aloud near him come true.",
+ "rule": "Never his own; a wish counts only when the sentence is finished; a spark goes out with each.",
+ "sign": "the gold sparks over his hand",
+ "why_twice": "He gave the last wish away, and it comes back to him as a snowball in the ear.",
+ "never": "",
+ "one_question": {
+  "question": "Who will use up the wishes?",
+  "asked": 2,
+  "answered": 7
+ },
+ "mood": {
+  "main": "PLAYFUL",
+  "second": "TENDER",
+  "turn_beat": 8,
+  "back_beat": 0
+ },
+ "plant": {
+  "what": "the small glass snow globe",
+  "first": "it is in his fist in the first picture",
+  "pays": 9
+ },
+ "core": {
+  "want": "A snowball fight in July, which he may not wish for himself.",
+  "choice": "He has his hands up to stop the old woman, and lets her finish.",
+  "cost": "The last wish, which he had saved for himself.",
+  "ending": "She wishes for snow, and the first snowball hits him in the ear."
+ },
+ "built": "chain",
+ "topic_words": [
+  "wishes",
+  "wish"
+ ],
+ "send_to": "one friend to another: I would give you my last wish",
+ "own_question": "Who would you give your last wish to?",
+ "openings": [
+  {
+   "say": "The next three wishes said near you come true. Never your own.",
+   "screen": "",
+   "picture": "A sunny street seen from low down: very large in the middle the little sister Lily, arms up, rides Biscuit, who is as big as a horse, at a gallop towards us, both mouths wide open; a small parked red car beside them reaches only to his chest; behind them the young man runs, two gold sparks over his open hand, a third bursting into stars; in his other fist a small glass snow globe."
+  },
+  {
+   "say": "The next three wishes said near you come true. Never your own.",
+   "screen": "",
+   "picture": "A sunny street seen from the side, very large and near: Biscuit as big as a horse gallops past with the little sister Lily on his back, both mouths wide open; behind, the young man runs with two gold sparks over his open hand and a small glass snow globe in his other fist."
+  }
+ ],
+ "figures": [
+  {
+   "id": "YOU",
+   "who": "the young man",
+   "voice": "HE",
+   "words": "The young man: a grown man of about twenty-seven, slim, a mop of black curls, round thin-rimmed glasses, big dark-brown eyes, thick black eyebrows, warm light-brown skin, clean shaven, a soft chunky-knit MOSS-GREEN cardigan over a cream T-shirt, dark-grey trousers that end above the ankles. On his right foot one BROWN leather shoe; on his left foot no shoe at all, only a thick bright ORANGE knitted sock."
+  },
+  {
+   "id": "LILY",
+   "who": "the little sister",
+   "voice": "SHE",
+   "words": "The little sister: a cheerful girl of nine, small, a mop of black curls, big dark-brown eyes, warm light-brown skin, a big open grin that shows her upper teeth: ONE upper front tooth is MISSING, a clear dark gap in the middle of the row of teeth, a yellow raincoat over a striped long-sleeved shirt, thick grey tights, shiny RED rubber boots, a crescent moon cut out of SILVER cardboard hanging on a string in front of her chest."
+  },
+  {
+   "id": "BISCUIT",
+   "who": "Biscuit",
+   "voice": "",
+   "words": "Biscuit: a small round sandy-coloured dog, thick soft fur, one ear standing up and the other ear hanging down, big shiny dark eyes, a dark button nose, short legs, a curled tail, no collar.",
+   "animal": true
+  },
+  {
+   "id": "GRUBB",
+   "who": "the boss",
+   "voice": "MAN",
+   "words": "The boss: a man of fifty-eight, very tall and as thin as a pole, a long thin neck, a small head, a long pointed chin, side-parted black hair so flat that it looks painted on, tiny round GOLD glasses, thick black eyebrows, pink cheeks, clean shaven, a MUSTARD-YELLOW waistcoat over a light-green shirt with rolled-up sleeves, a RED bow tie with white dots, black trousers, black shoes."
+  },
+  {
+   "id": "OLDWOMAN",
+   "who": "the old woman",
+   "voice": "WOMAN",
+   "words": "The old woman: a small woman of about eighty, round and soft, white curls, kind blue eyes with laughter lines, a LILAC cardigan over a pale summer dress, a small brown handbag, flat tan shoes."
+  }
+ ],
+ "places": [
+  {
+   "id": "STREET",
+   "words": "a sunny city street with a bakery, a small red car parked, warm summer light"
+  },
+  {
+   "id": "CAR",
+   "words": "a small red car parked at the curb before a bakery on a sunny city street, warm summer light"
+  },
+  {
+   "id": "BENCH",
+   "words": "a park bench on a gravel path among roses in full summer sun"
+  },
+  {
+   "id": "SNOW",
+   "words": "a summer park with roses, deck chairs and a sun umbrella under thick falling snow"
+  }
+ ],
+ "seeds": [],
+ "beats": [
+  {
+   "feeling": "wild",
+   "place": "STREET",
+   "figures": [
+    "YOU",
+    "LILY",
+    "BISCUIT"
+   ],
+   "lines": [
+    {
+     "who": "NARRATOR",
+     "tone": "calm",
+     "say": "The next three wishes said near you come true. Never your own."
+    },
+    {
+     "who": "NARRATOR",
+     "tone": "laughing",
+     "say": "Lily wished Biscuit HUGE!",
+     "shot": 2
+    }
+   ],
+   "shots": [
+    {
+     "seconds": 4.0,
+     "start": "A sunny street seen from low down: very large in the middle the little sister Lily, arms up, rides Biscuit, who is as big as a horse, at a gallop towards us, both mouths wide open; a small parked red car beside them reaches only to his chest; behind them the young man runs, two gold sparks over his open hand, a third bursting into stars; in his other fist a small glass snow globe.",
+     "end": "The giant dog is nearer and larger and the young man still runs behind.",
+     "act": "Because she wished it, the dog is as big as a horse, so it gallops and the young man runs after them.",
+     "camera": "low, from the front, a slow push in",
+     "hero": true,
+     "figures": [
+      "YOU",
+      "LILY",
+      "BISCUIT"
+     ]
+    },
+    {
+     "seconds": 1.6,
+     "start": "Closer on Lily and the giant dog's face, both mouths wide open.",
+     "end": "The dog's huge nose is right before us and his breath blows the picture back.",
+     "act": "The dog gallops on, so his huge nose comes right up to us.",
+     "camera": "low, from the front",
+     "hero": false,
+     "figures": [
+      "LILY",
+      "BISCUIT"
+     ],
+     "same": 1,
+     "take": "on",
+     "near": "the giant dog's face and Lily"
+    }
+   ],
+   "sound": {
+    "room": "the street",
+    "inside_of": "",
+    "heart": [],
+    "event": "",
+    "breath": "",
+    "music": "out",
+    "silence": 0,
+    "hits": [
+     {
+      "what": "steps_run",
+      "shot": 1,
+      "at": 0.2
+     },
+     {
+      "what": "dog_bark_big",
+      "shot": 1,
+      "at": 0.8
+     },
+     {
+      "what": "whooping",
+      "shot": 2,
+      "at": 0.4
+     },
+     {
+      "what": "dog_bark_big",
+      "shot": 2,
+      "at": 1.0
+     }
+    ]
+   },
+   "question": "What will the other two be?",
+   "because": "",
+   "carry": {
+    "kind": "",
+    "what": ""
+   }
+  },
+  {
+   "feeling": "trouble",
+   "place": "CAR",
+   "figures": [
+    "YOU",
+    "BISCUIT",
+    "GRUBB"
+   ],
+   "lines": [
+    {
+     "who": "NARRATOR",
+     "tone": "amused",
+     "say": "Biscuit still thinks he's small. That's your boss's car."
+    },
+    {
+     "who": "NARRATOR",
+     "tone": "quick",
+     "say": "Your boss breathes in.",
+     "shot": 2
+    }
+   ],
+   "shots": [
+    {
+     "seconds": 3.4,
+     "start": "The giant Biscuit sits on a small red car like on a cushion, tongue out; in front of it the boss, thin as a pole in his red bow tie, both arms up, face going purple. Large at the left edge the young man, waist up, pulls his cardigan straight with both hands, elbows out, chin up, eyes on the sky; two gold sparks at his shoulder.",
+     "end": "The car has sunk on its springs and the dog's tail sweeps the street.",
+     "act": "The dog sits down, so the little car sinks and its springs give; the young man pulls his cardigan straight with both hands, elbows out, chin up, and looks at the sky.",
+     "camera": "from the front, near",
+     "hero": false,
+     "figures": [
+      "YOU",
+      "BISCUIT",
+      "GRUBB"
+     ]
+    },
+    {
+     "seconds": 1.8,
+     "start": "Closer on the boss's purple face, his mouth opening.",
+     "end": "His mouth is wide open and his cheeks are full of air.",
+     "act": "He is about to speak, so he draws a long breath and the picture moves closer.",
+     "camera": "slow push",
+     "hero": false,
+     "figures": [
+      "GRUBB"
+     ],
+     "same": 3,
+     "take": "picture",
+     "near": "the boss's face"
+    }
+   ],
+   "sound": {
+    "room": "the street",
+    "inside_of": "",
+    "heart": [],
+    "event": "",
+    "breath": "",
+    "music": "out",
+    "silence": 0,
+    "hits": [
+     {
+      "what": "metal_scrape",
+      "shot": 1,
+      "at": 0.8
+     },
+     {
+      "what": "breath_in_deep",
+      "shot": 2,
+      "at": 0.2
+     }
+    ]
+   },
+   "question": "What will he wish?",
+   "because": "BECAUSE the car is squashed under the giant dog",
+   "carry": {
+    "kind": "figure",
+    "what": "Biscuit"
+   }
+  },
+  {
+   "feeling": "quick",
+   "place": "CAR",
+   "figures": [
+    "YOU",
+    "GRUBB"
+   ],
+   "lines": [
+    {
+     "who": "GRUBB",
+     "tone": "rising",
+     "say": "I wish that dog would..."
+    },
+    {
+     "who": "NARRATOR",
+     "tone": "quick",
+     "say": "Tie! Quick! Before he finishes!"
+    }
+   ],
+   "shots": [
+    {
+     "seconds": 3.8,
+     "start": "The young man, on tiptoe, pulls the big red bow tie of his very tall boss by its rubber band up over the long pointed chin with both hands; the boss's eyes bulge; one gold spark hangs a finger from the bow tie, waiting.",
+     "end": "The red bow tie sits right across the boss's mouth like a plaster, his eyes have gone round behind the tiny gold glasses, and the gold spark drifts back from his face.",
+     "act": "The wish is half out, so the young man yanks the boss's own bow tie up over the chin and lets it snap across the mouth; the spark waits and does not burst.",
+     "camera": "close, from the front",
+     "hero": false,
+     "figures": [
+      "YOU",
+      "GRUBB"
+     ]
+    }
+   ],
+   "sound": {
+    "room": "the street",
+    "inside_of": "",
+    "heart": [],
+    "event": "",
+    "breath": "",
+    "music": "out",
+    "silence": 0,
+    "hits": [
+     {
+      "what": "grunt",
+      "shot": 1,
+      "at": 0.2
+     },
+     {
+      "what": "cloth_flap",
+      "shot": 1,
+      "at": 1.4
+     },
+     {
+      "what": "panting_man",
+      "shot": 1,
+      "at": 2.1
+     }
+    ]
+   },
+   "question": "Will he be quick enough?",
+   "because": "BECAUSE an angry man's wish would come true",
+   "carry": {
+    "kind": "figure",
+    "what": "boss"
+   }
+  },
+  {
+   "feeling": "relief",
+   "place": "STREET",
+   "figures": [
+    "LILY",
+    "BISCUIT",
+    "YOU"
+   ],
+   "lines": [
+    {
+     "who": "LILY",
+     "tone": "breaking",
+     "say": "I wish he was little again!"
+    },
+    {
+     "who": "NARRATOR",
+     "tone": "close",
+     "say": "One left. And you want a snowball fight.",
+     "shot": 2
+    }
+   ],
+   "shots": [
+    {
+     "seconds": 2.3,
+     "start": "The little sister Lily kneels in the street and hugs Biscuit, puppy size again, to her chest; above them over the young man's open hand one gold spark is left and a second bursts into stars; in his other fist the small glass snow globe.",
+     "end": "The puppy licks her chin and the stars have fallen.",
+     "act": "She wishes it, so the dog is small again and licks her chin while the second spark bursts into falling stars.",
+     "camera": "close, from the front",
+     "hero": false,
+     "figures": [
+      "LILY",
+      "BISCUIT",
+      "YOU"
+     ]
+    },
+    {
+     "seconds": 2.7,
+     "start": "Closer on the young man's two hands: the last gold spark over one, the small glass snow globe in the other.",
+     "end": "The flakes in the globe whirl and the spark's light plays on the glass.",
+     "act": "He looks from the last spark to the little globe, so the picture moves close to the snow that whirls in it.",
+     "camera": "quick push",
+     "hero": false,
+     "figures": [
+      "YOU"
+     ],
+     "same": 6,
+     "take": "picture",
+     "near": "the snow globe and the last spark",
+     "part": "the young man's two hands"
+    }
+   ],
+   "sound": {
+    "room": "the street",
+    "inside_of": "",
+    "heart": [],
+    "event": "",
+    "breath": "",
+    "music": "out",
+    "silence": 0,
+    "hits": [
+     {
+      "what": "yap",
+      "shot": 1,
+      "at": 0.4
+     },
+     {
+      "what": "dog_lick",
+      "shot": 1,
+      "at": 0.6
+     },
+     {
+      "what": "fizz",
+      "shot": 1,
+      "at": 1.4
+     },
+     {
+      "what": "sniff",
+      "shot": 1,
+      "at": 2.0
+     }
+    ]
+   },
+   "question": "Who gets the last one?",
+   "because": "BECAUSE she wished the dog small",
+   "carry": {
+    "kind": "object",
+    "what": "spark"
+   }
+  },
+  {
+   "feeling": "chased",
+   "place": "BENCH",
+   "figures": [
+    "YOU"
+   ],
+   "lines": [
+    {
+     "who": "NARRATOR",
+     "tone": "quick",
+     "say": "But the whole park is about to waste it!"
+    }
+   ],
+   "shots": [
+    {
+     "seconds": 3.4,
+     "start": "A hot summer park path, seen from low in front: the young man runs straight at us, both hands clapped round the last gold spark so that light shoots out between his fingers, the small glass snow globe sticking out of his cardigan pocket; on both sides mouths are just opening: a fat ice-cream man wiping his brow, a small girl with a burst balloon on a string, a man under a broken sun umbrella.",
+     "end": "He has ducked under the ice-cream man's arm, jumped over the girl's string and is so near that his glowing hands fill the picture.",
+     "act": "Every mouth he passes is just opening for a wish, so he ducks under one arm, jumps over a balloon string and presses the spark to his chest.",
+     "camera": "low, from the front",
+     "hero": false,
+     "figures": [
+      "YOU"
+     ],
+     "crowd": "a fat ice-cream man, a small girl with a burst balloon and a man under a broken sun umbrella, their mouths just opening"
+    }
+   ],
+   "sound": {
+    "room": "the park",
+    "inside_of": "",
+    "heart": [],
+    "event": "",
+    "breath": "",
+    "music": "out",
+    "silence": 0,
+    "hits": [
+     {
+      "what": "run_gravel",
+      "shot": 1,
+      "at": 0.0
+     },
+     {
+      "what": "panting",
+      "shot": 1,
+      "at": 1.0
+     },
+     {
+      "what": "fizz",
+      "shot": 1,
+      "at": 1.8
+     },
+     {
+      "what": "ice_glass",
+      "shot": 1,
+      "at": 2.4
+     }
+    ]
+   },
+   "question": "Can he save it?",
+   "because": "BECAUSE on a hot day everybody wishes for something",
+   "carry": {
+    "kind": "object",
+    "what": "spark"
+   }
+  },
+  {
+   "feeling": "tempted",
+   "place": "BENCH",
+   "figures": [
+    "OLDWOMAN",
+    "YOU"
+   ],
+   "lines": [
+    {
+     "who": "OLDWOMAN",
+     "tone": "breaking",
+     "say": "Oh, I wish..."
+    },
+    {
+     "who": "NARRATOR",
+     "tone": "whisper",
+     "say": "You could stop her. You don't.",
+     "shot": 2
+    }
+   ],
+   "shots": [
+    {
+     "seconds": 2.8,
+     "start": "A park bench among roses in the sun: the young man has dropped onto it, out of breath, the last gold spark over his knee; beside him, large, a small old woman, handbag on her knees, fans her red face and has just opened her mouth; his two hands have shot up and stop a finger before her lips.",
+     "end": "Both his hands hang in the air before her open mouth and the spark hangs between them.",
+     "act": "He sits down where nobody seems to be, she sighs and begins to wish, so his hands shoot up to stop her, just as he stopped his boss.",
+     "camera": "from the front, near",
+     "hero": false,
+     "figures": [
+      "OLDWOMAN",
+      "YOU"
+     ]
+    },
+    {
+     "seconds": 2.3,
+     "start": "Closer: his two hands before her tired face, the gold spark between them.",
+     "end": "His hands have sunk into his lap and she looks up at the hot sky.",
+     "act": "He sees how tired her eyes are, so his hands sink into his lap and he lets her finish.",
+     "camera": "close, from the front",
+     "hero": false,
+     "figures": [
+      "OLDWOMAN",
+      "YOU"
+     ],
+     "same": 9,
+     "take": "on",
+     "near": "her face and his hands"
+    }
+   ],
+   "sound": {
+    "room": "the park",
+    "inside_of": "",
+    "heart": [
+     100,
+     120
+    ],
+    "event": "",
+    "breath": "",
+    "music": "out",
+    "silence": 0,
+    "hits": [
+     {
+      "what": "steps_gravel",
+      "shot": 1,
+      "at": 0.0
+     },
+     {
+      "what": "panting",
+      "shot": 1,
+      "at": 0.3
+     },
+     {
+      "what": "breath_in",
+      "shot": 1,
+      "at": 2.4
+     },
+     {
+      "what": "fizz",
+      "shot": 2,
+      "at": 0.4
+     },
+     {
+      "what": "breath_out",
+      "shot": 2,
+      "at": 1.4
+     }
+    ]
+   },
+   "question": "Will he stop her?",
+   "because": "BECAUSE the one quiet bench has somebody on it",
+   "carry": {
+    "kind": "object",
+    "what": "spark"
+   }
+  },
+  {
+   "feeling": "hope",
+   "place": "BENCH",
+   "figures": [
+    "OLDWOMAN"
+   ],
+   "lines": [
+    {
+     "who": "OLDWOMAN",
+     "tone": "soft",
+     "say": "...that it would snow. Like when I was a girl."
+    }
+   ],
+   "shots": [
+    {
+     "seconds": 3.4,
+     "start": "Her face, close, turned up to the hot sky, her eyes shut.",
+     "end": "The first white flake has landed on the tip of her nose and her eyes are wide open.",
+     "act": "She says it to the hot blue sky, and a single white flake comes down and lands on the tip of her nose.",
+     "camera": "close, from the front",
+     "hero": false,
+     "figures": [
+      "OLDWOMAN"
+     ],
+     "same": 9,
+     "take": "picture",
+     "near": "her face turned up",
+     "by_code": "one white flake sinks onto her nose"
+    }
+   ],
+   "sound": {
+    "room": "the park",
+    "inside_of": "",
+    "heart": [],
+    "event": "",
+    "breath": "",
+    "music": "out",
+    "silence": 1,
+    "hits": [
+     {
+      "what": "fizz",
+      "shot": 1,
+      "at": 2.5
+     },
+     {
+      "what": "gasp",
+      "shot": 1,
+      "at": 2.9
+     }
+    ]
+   },
+   "question": "Did she just say snow?",
+   "because": "BECAUSE he let her finish the sentence",
+   "carry": {
+    "kind": "figure",
+    "what": "old woman"
+   }
+  },
+  {
+   "feeling": "magic",
+   "place": "SNOW",
+   "figures": [
+    "OLDWOMAN",
+    "YOU"
+   ],
+   "lines": [
+    {
+     "who": "NARRATOR",
+     "tone": "surprised",
+     "say": "In July!"
+    }
+   ],
+   "shots": [
+    {
+     "seconds": 3.0,
+     "start": "The whole summer park, wide: thick snow falls on roses, deck chairs and a sun umbrella; the old woman stands, arms out, face up, her tongue out for a flake. Very small, at the edge, one ORANGE sock on the umbrella's tip fills with snow.",
+     "end": "The snow lies thicker and she has turned slowly round.",
+     "act": "Her wish comes true, so the snow falls on the roses and she turns slowly with her arms out.",
+     "camera": "wide, from the front, a slow push in",
+     "hero": false,
+     "figures": [
+      "OLDWOMAN"
+     ],
+     "take": "picture",
+     "effect": "snow"
+    }
+   ],
+   "sound": {
+    "room": "the park",
+    "inside_of": "",
+    "heart": [],
+    "event": "",
+    "breath": "",
+    "music": "bed",
+    "silence": 0,
+    "hits": [
+     {
+      "what": "children_cheer",
+      "shot": 1,
+      "at": 0.5
+     },
+     {
+      "what": "laugh_short",
+      "shot": 1,
+      "at": 1.4
+     }
+    ]
+   },
+   "question": "And his own wish?",
+   "because": "BECAUSE she wished for snow",
+   "carry": {
+    "kind": "figure",
+    "what": "old woman"
+   }
+  },
+  {
+   "feeling": "joy",
+   "place": "SNOW",
+   "figures": [
+    "YOU",
+    "OLDWOMAN",
+    "LILY",
+    "BISCUIT"
+   ],
+   "lines": [
+    {
+     "who": "NARRATOR",
+     "tone": "amused",
+     "say": "And then your ear goes cold."
+    },
+    {
+     "who": "NARRATOR",
+     "tone": "warm",
+     "say": "You gave the last wish away. And still got yours.",
+     "shot": 2
+    }
+   ],
+   "shots": [
+    {
+     "seconds": 2.4,
+     "start": "The bench in the snow: snow bursts on the side of the young man's head, his glasses crooked, the small glass snow globe in his fist; behind him the old woman, bent with laughing, a second snowball ready; Lily and Biscuit run in from the side.",
+     "end": "Snow has sprayed everywhere and the picture has jolted.",
+     "act": "She throws the first snowball, so it bursts on his head and the picture jolts once.",
+     "camera": "shake, one hard jolt",
+     "hero": false,
+     "figures": [
+      "YOU",
+      "OLDWOMAN",
+      "LILY",
+      "BISCUIT"
+     ],
+     "take": "picture",
+     "near": "his head",
+     "by_code": "snow sprays",
+     "effect": "snow"
+    },
+    {
+     "seconds": 3.4,
+     "start": "The same snowy bench with all four of them, snow falling on the little glass snow globe in his fist.",
+     "end": "Snowballs fly both ways and Biscuit jumps for one in the air.",
+     "act": "The young man gets the fight he never asked for, so the old woman throws the second snowball, Lily throws one back and Biscuit jumps for it.",
+     "camera": "from the front, near, a slow push in",
+     "hero": false,
+     "figures": [
+      "YOU",
+      "OLDWOMAN",
+      "LILY",
+      "BISCUIT"
+     ],
+     "same": 13,
+     "take": "clip"
+    }
+   ],
+   "sound": {
+    "room": "the park",
+    "inside_of": "",
+    "heart": [],
+    "event": "",
+    "breath": "",
+    "music": "bed",
+    "silence": 0,
+    "hits": [
+     {
+      "what": "thud_soft",
+      "shot": 1,
+      "at": 0.2
+     },
+     {
+      "what": "thud_soft",
+      "shot": 2,
+      "at": 0.4
+     },
+     {
+      "what": "group_laugh",
+      "shot": 2,
+      "at": 1.2
+     },
+     {
+      "what": "dog_bark",
+      "shot": 2,
+      "at": 2.2
+     }
+    ]
+   },
+   "question": "Who will you give one to?",
+   "because": "BECAUSE her own wish gave him his",
+   "carry": {
+    "kind": "object",
+    "what": "snow"
+   }
+  }
+ ],
+ "first_frame": "3 WISHES TO GIVE / NONE FOR YOU",
+ "cover": {
+  "draw": "In a street of small family houses a sandy puppy as big as a horse sits on a small red car like on a cushion, tongue out, one wheel flying off, and between his ears sits the little sister, calm as a queen, and looks down at the very tall, thin boss, who stands before his car with both arms up and stares at it with his mouth wide open.",
+  "words": "2 WISHES LEFT",
+  "figures": [
+   "LILY",
+   "BISCUIT",
+   "GRUBB"
+  ]
+ },
+ "thumb": {
+  "shot": 1,
+  "words": "",
+  "thing": "the giant puppy with the small girl between his ears",
+  "crop": {
+   "x": 0.5,
+   "y": 0.45,
+   "w": 0.82
+  }
+ },
+ "other_sock": {
+  "shot": 12,
+  "where": "on the tip of the sun umbrella, filling with snow"
+ },
+ "note": "closed 25 Dec 2026 08:23 UTC: the last line is plain; the half wish is one shot"
+}

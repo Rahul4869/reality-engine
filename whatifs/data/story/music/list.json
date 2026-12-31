@@ -1,0 +1,265 @@
+{
+ "what": "pieces of music in the public domain (CC0 1.0 or author public-domain release), 80 to 150 s for added pieces (original five 78.7 to 80 s), 48 kHz mono ogg at about -20 LUFS; measured by machine, the added ones listened to and chosen as music for these films (29 Dec 2026)",
+ "pieces": [
+  {
+   "name": "parlor_guitar",
+   "file": "parlor_guitar.ogg",
+   "title": "St Louis Waltz",
+   "maker": "Lucas Gonze",
+   "from": "https://archive.org/details/StLouisWaltz",
+   "licence": "CC0 1.0 Universal (public domain): free for any use, no credit asked",
+   "moods": [
+    "PLAYFUL"
+   ],
+   "stories": [
+    "shoes"
+   ],
+   "sha256": "28e0f2e4a150ae17a543d27858c6b42e8365ee4d517dfd43541971b81f591149"
+  },
+  {
+   "name": "light_dance",
+   "file": "light_dance.ogg",
+   "title": "Anitra's Dance (Grieg)",
+   "maker": "Musopen Symphony Orchestra",
+   "from": "https://commons.wikimedia.org/wiki/File:Grieg,_Peer_Gynt_Suite_No._1,_Op._46_-_III._Anitra%27s_Dance.ogg",
+   "licence": "CC0 1.0 Universal (public domain): free for any use, no credit asked",
+   "moods": [
+    "PLAYFUL"
+   ],
+   "sha256": "78fc48043432593954e90b71da9a3cf050ff4bc9f79156d9c50527a9678a5353"
+  },
+  {
+   "name": "warm_guitar",
+   "file": "warm_guitar.ogg",
+   "title": "People are spinning",
+   "maker": "Loyalty Freak Music",
+   "from": "https://archive.org/details/LoyaltyFreakMusicTOCHILLANDSTAYAWAKE20170923132621469",
+   "licence": "CC0 1.0 Universal (public domain): free for any use, no credit asked",
+   "moods": [
+    "TENDER",
+    "MYSTERY"
+   ],
+   "sha256": "e171e4a4cb191ac1b96ddc95f84722187d935101df87fa72a6b7a0dfb8f05bc0"
+  },
+  {
+   "name": "morning_mood",
+   "file": "morning_mood.ogg",
+   "title": "Morning Mood (Grieg)",
+   "maker": "Czech National Symphony Orchestra (Musopen)",
+   "from": "https://commons.wikimedia.org/wiki/File:Musopen_-_Morning.ogg",
+   "licence": "public domain: released into the public domain by its author, Musopen, worldwide; free for any use, no credit asked",
+   "moods": [
+    "TENDER"
+   ],
+   "sha256": "9fc87b4876c0f3d7efd463458dd563e9425f912b1213b74bedf6f66f5f912fb4"
+  },
+  {
+   "name": "vltava",
+   "file": "vltava.ogg",
+   "title": "Vltava (Smetana)",
+   "maker": "Czech National Symphony Orchestra (Musopen)",
+   "from": "https://archive.org/details/MusopenCollectionAsFlac",
+   "licence": "Public Domain Mark 1.0 (public domain): free for any use, no credit asked",
+   "moods": [
+    "EPIC"
+   ],
+   "sha256": "1e98f8b1da1f579ed0a435c7ca2b109e1837600f63c11caaace971f57a12b866"
+  },
+  {
+   "name": "epic_boss_battle",
+   "file": "epic_boss_battle.ogg",
+   "title": "Boss Battle Music",
+   "maker": "SubspaceAudio",
+   "from": "https://opengameart.org/content/boss-battle-music",
+   "licence": "CC0 1.0 Universal (public domain): free for any use, no credit asked",
+   "licence_quote": "License(s): CC0 (http://creativecommons.org/publicdomain/zero/1.0/)",
+   "read_date": "2026-12-29",
+   "moods": [
+    "EPIC"
+   ],
+   "feel": "driving",
+   "duration": 108.0,
+   "sha256": "241621ce9abf206af16ed040722861115c897de996581bfdcf6df086cd390fd7",
+   "breaks_at": 17.0
+  },
+  {
+   "name": "epic_determined_pursuit",
+   "file": "epic_determined_pursuit.ogg",
+   "title": "Determined Pursuit (epic orchestra loop)",
+   "maker": "Emma_MA",
+   "from": "https://opengameart.org/content/determined-pursuit-epic-orchestra-loop",
+   "licence": "CC0 1.0 Universal (public domain): free for any use, no credit asked",
+   "licence_quote": "License(s): CC0 (http://creativecommons.org/publicdomain/zero/1.0/) | Copyright/Attribution Notice: This track is in the public domain as of January 2017. No attribution necessary.",
+   "read_date": "2026-12-29",
+   "moods": [
+    "EPIC"
+   ],
+   "feel": "climb",
+   "duration": 108.0,
+   "sha256": "276b7b2f67dab531596eff98652eedbfb1d99ef89a3637374a630f53d53c0129",
+   "breaks_at": 18.0
+  },
+  {
+   "name": "epic_endgame_choir",
+   "file": "epic_endgame_choir.ogg",
+   "title": "Epic Endgame Cinematic",
+   "maker": "cynicmusic",
+   "from": "https://opengameart.org/content/epic-endgame-cinematic",
+   "licence": "CC0 1.0 Universal (public domain): free for any use, no credit asked",
+   "licence_quote": "License(s): CC0 (http://creativecommons.org/publicdomain/zero/1.0/) | Copyright/Attribution Notice: http://cynicmusic.com http://pixelsphere.org",
+   "read_date": "2026-12-29",
+   "moods": [
+    "EPIC"
+   ],
+   "feel": "choir",
+   "duration": 91.21,
+   "sha256": "59aa3d5f45f90d897e59fa40aa9c279fbb39ecbbba3b40cbe671d5e5d195c2d7",
+   "breaks_at": 44.0
+  },
+  {
+   "name": "epic_cant_beat_machine",
+   "file": "epic_cant_beat_machine.ogg",
+   "title": "You can't beat the machine",
+   "maker": "Loyalty Freak Music",
+   "from": "https://opengameart.org/content/you-cant-beat-the-machine",
+   "licence": "CC0 1.0 Universal (public domain): free for any use, no credit asked",
+   "licence_quote": "License(s): CC0 (http://creativecommons.org/publicdomain/zero/1.0/)",
+   "read_date": "2026-12-29",
+   "moods": [
+    "EPIC"
+   ],
+   "feel": "climb",
+   "duration": 108.0,
+   "sha256": "1450b4020edac86322fe01ad4563def9066bf35f93f082ce60a0b9e4a3788cbd",
+   "breaks_at": 20.0
+  },
+  {
+   "name": "mystery_night_of_streets",
+   "file": "mystery_night_of_streets.ogg",
+   "title": "Night of the Streets [Horror/Suspense]",
+   "maker": "nene",
+   "from": "https://opengameart.org/content/night-of-the-streets-horrorsuspense",
+   "licence": "CC0 1.0 Universal (public domain): free for any use, no credit asked",
+   "licence_quote": "License(s): CC0 (http://creativecommons.org/publicdomain/zero/1.0/)",
+   "read_date": "2026-12-29",
+   "moods": [
+    "MYSTERY"
+   ],
+   "feel": "dread",
+   "duration": 108.0,
+   "sha256": "73e98421f6a82d67376d4de661f1aef6db001ba8ec5e1cc915ec9fab2e6f85fd"
+  },
+  {
+   "name": "mystery_opening_suspense",
+   "file": "mystery_opening_suspense.ogg",
+   "title": "Opening Theme [Action/Suspense]",
+   "maker": "nene",
+   "from": "https://opengameart.org/content/opening-theme-actionsuspense",
+   "licence": "CC0 1.0 Universal (public domain): free for any use, no credit asked",
+   "licence_quote": "License(s): CC0 (http://creativecommons.org/publicdomain/zero/1.0/)",
+   "read_date": "2026-12-29",
+   "moods": [
+    "MYSTERY"
+   ],
+   "feel": "danger",
+   "duration": 90.0,
+   "sha256": "bc00829b3c3c5e7505b69e2ab6e3567eaaee51b93811f5f32f26af11ece051fb"
+  },
+  {
+   "name": "mystery_goodbye_aftermath",
+   "file": "mystery_goodbye_aftermath.ogg",
+   "title": "Goodbye to Friends",
+   "maker": "\u00c9crivain",
+   "from": "https://opengameart.org/content/goodbye-to-friends",
+   "licence": "CC0 1.0 Universal (public domain): free for any use, no credit asked",
+   "licence_quote": "License(s): CC0 (http://creativecommons.org/publicdomain/zero/1.0/)",
+   "read_date": "2026-12-29",
+   "moods": [
+    "MYSTERY"
+   ],
+   "feel": "held_breath",
+   "duration": 108.0,
+   "sha256": "2abd2f3aa8d278adfe15374ead1dafe2769b6c96d87288335637ecab373d8ff6"
+  },
+  {
+   "name": "mystery_deep_space_array",
+   "file": "mystery_deep_space_array.ogg",
+   "title": "Deep Space Array",
+   "maker": "Tozan",
+   "from": "https://opengameart.org/content/deep-space-array",
+   "licence": "CC0 1.0 Universal (public domain): free for any use, no credit asked",
+   "licence_quote": "License(s): CC0 (http://creativecommons.org/publicdomain/zero/1.0/) | Copyright/Attribution Notice: CC0",
+   "read_date": "2026-12-29",
+   "moods": [
+    "MYSTERY"
+   ],
+   "feel": "dread",
+   "duration": 103.8,
+   "sha256": "ad7c79364998fc5182d2f1d899015f0a01df0b6cd2392b7d3b4bda51607cbbc4"
+  },
+  {
+   "name": "tender_the_hope",
+   "file": "tender_the_hope.ogg",
+   "title": "The Hope",
+   "maker": "TAD",
+   "from": "https://opengameart.org/content/the-hope",
+   "licence": "CC0 1.0 Universal (public domain): free for any use, no credit asked",
+   "licence_quote": "License(s): CC0 (http://creativecommons.org/publicdomain/zero/1.0/)",
+   "read_date": "2026-12-29",
+   "moods": [
+    "TENDER"
+   ],
+   "feel": "warm",
+   "duration": 108.0,
+   "sha256": "3f968ddfa5efcbefd75674d16712b36ec64164af5473264d19796912447d7b7c"
+  },
+  {
+   "name": "tender_catmint",
+   "file": "tender_catmint.ogg",
+   "title": "Catmint",
+   "maker": "Kistol",
+   "from": "https://opengameart.org/content/catmint",
+   "licence": "CC0 1.0 Universal (public domain): free for any use, no credit asked",
+   "licence_quote": "License(s): CC0 (http://creativecommons.org/publicdomain/zero/1.0/) | Copyright/Attribution Notice: Music by Kistol.",
+   "read_date": "2026-12-29",
+   "moods": [
+    "TENDER"
+   ],
+   "feel": "gentle",
+   "duration": 108.0,
+   "sha256": "632216323ebd42f4be68d97d3a09a465bacd48f230581dc11f293cbb9c893307"
+  },
+  {
+   "name": "tender_ending_scene",
+   "file": "tender_ending_scene.ogg",
+   "title": "Ending Scene",
+   "maker": "nene",
+   "from": "https://opengameart.org/content/ending-scene",
+   "licence": "CC0 1.0 Universal (public domain): free for any use, no credit asked",
+   "licence_quote": "License(s): CC0 (http://creativecommons.org/publicdomain/zero/1.0/)",
+   "read_date": "2026-12-29",
+   "moods": [
+    "TENDER"
+   ],
+   "feel": "emotional",
+   "duration": 108.0,
+   "sha256": "ca7f764c93610d63a80b29b89ad30188d409aedba4b7f21745afacb7a661b3d5"
+  },
+  {
+   "name": "playful_pacific_ocean",
+   "file": "playful_pacific_ocean.ogg",
+   "title": "Pacific Ocean",
+   "maker": "josepharaoh99",
+   "from": "https://opengameart.org/content/pacific-ocean",
+   "licence": "CC0 1.0 Universal (public domain): free for any use, no credit asked",
+   "licence_quote": "License(s): CC0 (http://creativecommons.org/publicdomain/zero/1.0/) | Copyright/Attribution Notice: No credit required. If you want to credit, credit to Dan Alan.",
+   "read_date": "2026-12-29",
+   "moods": [
+    "PLAYFUL"
+   ],
+   "feel": "lighthearted",
+   "duration": 108.0,
+   "sha256": "a80898b776fbd4b03ef1d1e74ddfa78c11d1437a9478b346c725a6b8478323ab"
+  }
+ ]
+}

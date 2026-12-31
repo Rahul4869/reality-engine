@@ -1,0 +1,127 @@
+diff --git a/whatifs/formats.py b/whatifs/formats.py
+index 74d4788a..356472c5 100644
+--- a/whatifs/formats.py
++++ b/whatifs/formats.py
+@@ -738,6 +738,27 @@ def likeness(a, b):
+     x, y = sh(a), sh(b)
+     return round(len(x & y) / len(x | y), 3) if x and y else 0.0
+ 
++_NOT_A_SUBJECT = {"the", "and", "for", "was", "were", "are", "with", "into", "from", "that", "this", "its", "then", "than", "you", "your", "what", "again"}
++
++def _subject_words(title, frame):
++    """F9: the words of a follow-up's title that its winner's title frame does not have - the follow-up's own SUBJECT."""
++    w = lambda t: set(re.findall(r"[a-z]{3,}", str(t or "").lower())) - _NOT_A_SUBJECT
++    return w(title) - w(frame)
++
++def subject_repeat(sc):
++    """F9 (19 Dec 2026; the top channels: under one fixed title frame the SUBJECT differs in every Short, 30 of 30 on three channels; YouTube's
++    reused-content rule: never the same situation again): a winner's follow-up (the code's field `subjects_used`: the winner's title first, then
++    the titles its frame already carried) needs a title with a subject of its own - a word beyond the winner's frame, and not the subject of an
++    earlier follow-up. '' = a new subject (or not a follow-up)."""
++    used = [str(u) for u in ((sc or {}).get("subjects_used") or []) if str(u).strip()]
++    if not used: return ""
++    t = str((sc or {}).get("title") or "").strip(); frame = used[0]; mine = _subject_words(t, frame)
++    if not mine: return f"a follow-up keeps its winner's title frame with a NEW SUBJECT: the title '{t}' names no subject beyond the winner's own ('{frame}')"
++    for u in used[1:]:
++        theirs = _subject_words(u, frame)
++        if theirs and (mine <= theirs or theirs <= mine): return f"a follow-up keeps its winner's title frame with a NEW SUBJECT: the title '{t}' repeats the subject of '{u}', already used in this frame"
++    return ""
++
+ def short_kept_report(sc, fmt, hook="", last=()):
+     """{format, roles, trial_words, alike, problems}: is the Short what its format says, and is it unlike the Shorts before it? The beats are the
+     format's, in order; the ending is the format's (S1 a question, S2 a choice with 'or'); it does not sound like a trial and only the guide speaks;
+@@ -779,6 +800,8 @@ def short_kept_report(sc, fmt, hook="", last=()):
+     taken = [(str(r.get("format") or ""), str(r.get("hook") or "")) for r in rows[:2]]
+     if hook and len(short_hooks(fmt)) > 1 and (fmt, str(hook)) in taken and [h for h in short_hooks(fmt) if (fmt, h) not in taken]:      # COMPANY C3: a format of ONE hook kind cannot rotate it; UPDATE 1 U6: nor one whose kinds were BOTH the last two
+         p.append(f"format {fmt} with the hook '{hook}' was one of the last two Shorts: the pick must rotate")
++    rep = subject_repeat(sc)                                                # F9: a winner's follow-up never carries a subject already used in its frame
++    if rep: p.append(rep)
+     return {"format": fmt, "roles": roles, "trial_words": words, "alike": alike, "problems": p}
+ 
+ def short_kept_issues(sc, fmt, last=()):
+diff --git a/whatifs/shorts2.py b/whatifs/shorts2.py
+index 83cbe540..a4eec7d1 100644
+--- a/whatifs/shorts2.py
++++ b/whatifs/shorts2.py
+@@ -756,6 +756,7 @@ def write(topic, fmt, hook, ep, hist, title="", brk=False):
+     for o in outs:
+         if day and isinstance(o, dict): o["day"] = day                # the day is the code's, never the writer's
+         if title and isinstance(o, dict): o["title_form"] = title     # UPDATE 1 U7: so is the title arm (shortab.story_report judges it)
++        if topic.get("origin") == "breakout" and topic.get("frame") and not day and isinstance(o, dict): o["subjects_used"] = [topic["frame"]] + [u for u in (topic.get("used") or []) if u != topic["frame"]]      # F9: the code's own field - formats.subject_repeat refuses a used subject
+     good = [o for o in outs if not valid(o, fmt)]
+     if not good: raise RuntimeError("no Short script had the shape asked for: " + "; ".join(", ".join(valid(o, fmt)) for o in outs)[:200])
+     clean = [g for g in good if not SEAT.script_issues(g, fmt, hist)]; pool = clean or good
+@@ -848,7 +849,9 @@ def _shown(sc):
+ def _carried(old, fx):
+     """K4: a rewrite that leaves out a field it was shown keeps the old one (its subject, verdict, series, bar) - a fix of a line never drops them."""
+     if not isinstance(fx, dict): return fx
+-    return dict(fx, **{k: old[k] for k in SHOWN[3:] if k in old and k not in fx})
++    out = dict(fx, **{k: old[k] for k in SHOWN[3:] if k in old and k not in fx})
++    if "subjects_used" in old: out["subjects_used"] = old["subjects_used"]      # F9: the code's own field rides every rewrite, never the writer's
++    return out
+ 
+ # ------------------------------------------------------------------ RUL-GJ J12-2: the Short's site of the optimizer (learning.OPT_SITES["short"], registered by learning._sites)
+ def opt_briefs(n):
+diff --git a/tests/test_s1f_f9_subject.py b/tests/test_s1f_f9_subject.py
+new file mode 100644
+index 00000000..073f9588
+--- /dev/null
++++ b/tests/test_s1f_f9_subject.py
+@@ -0,0 +1,57 @@
++"""STAGE 1 F9 (19 Dec 2026; F9_TOP_CHANNELS: under one fixed title frame the SUBJECT differs in every Short, 30 of 30 on three channels; YouTube's
++reused-content rule: never the same situation again). What already refused a repeat: the bench (premise.similar at intake, premise.py:283), the
++pick (an exact premise already made, shorts2.pick_topic) and the likeness gate (wording, formats.short_kept_report). What did not: a winner's
++follow-up was ASKED for a new subject (shorts2.write's brief) but nothing measured it. Now formats.subject_repeat does, the writer's fix repairs
++it before the voice, and the short_kept gate holds what is still a repeat."""
++import pytest
++
++from tests.test_onepr_g import _quiet, _short, NOW
++from whatifs import core, formats as FMT
++from whatifs import ladder as LAD
++from whatifs import shorts2 as SH
++
++USED = ["Your bath is BOILING", "Your pillow is BOILING"]          # the winner's title first, then the subjects its frame already carried
++
++
++@pytest.mark.parametrize("title,bad", [("Your bed is BOILING", False), ("Your pillow is BOILING again", True), ("Your PILLOW is boiling", True),
++                                       ("Your bath is BOILING", True), ("", True), ("Your pillow and bed are BOILING", True)])
++def test_a_follow_ups_title_needs_a_subject_of_its_own(title, bad):
++    why = FMT.subject_repeat({"title": title, "subjects_used": USED})
++    assert bool(why) == bad, (title, why)
++    if bad: assert "NEW SUBJECT" in why
++
++
++def test_not_a_follow_up_is_never_measured_and_the_kept_report_carries_the_repeat():
++    assert FMT.subject_repeat({"title": "Your pillow is BOILING"}) == "" and FMT.subject_repeat({}) == "" and FMT.subject_repeat(None) == ""
++    fmt = next(iter(FMT.SHORTS))
++    sc = {"title": "Your pillow is BOILING again", "beats": [], "subjects_used": USED}
++    assert any("repeats the subject of 'Your pillow is BOILING'" in p for p in FMT.short_kept_report(sc, fmt)["problems"])
++    assert not any("NEW SUBJECT" in p for p in FMT.short_kept_report(dict(sc, title="Your bed is BOILING"), fmt)["problems"])
++    assert any("NEW SUBJECT" in i for i in FMT.short_kept_issues(sc, fmt))                                # the writer's one fix is told
++
++
++def test_the_code_field_rides_every_rewrite():
++    old = {"title": "a", "beats": [], "subjects_used": USED}
++    assert SH._carried(old, {"title": "b", "beats": []})["subjects_used"] == USED
++    assert SH._carried(old, {"title": "b", "subjects_used": ["forged"]})["subjects_used"] == USED          # the writer never sets it
++
++
++def test_a_follow_up_written_with_a_used_subject_is_rewritten_before_the_voice(monkeypatch, setting):
++    import whatifs.models as M
++    _quiet(monkeypatch)
++    _short("SHW", "What if your bath boiled?", 1, now=NOW, script="Your bath is boiling.\nThe tiles crack.")
++    core.store().update("Specials", "id", "SHW", {"title": "Your bath is BOILING"})
++    core.store().append("Specials", [{"ts": core.iso(NOW), "id": "BRK1", "kind": "short", "premise": "What if your bath boiled?", "title": "Your pillow is BOILING", "made": core.iso(NOW)}])
++    LAD.order_followup("SHW", "yt_SHW", 9000, 1000, 24, NOW)
++    import datetime as dt
++    t = SH.pick_topic(LAD.open_orders()[0], NOW + dt.timedelta(hours=1)); assert t["frame"] == USED[0], t
++    many, one, fixes = M.ask_many, M.ask, []
++    monkeypatch.setattr(M, "ask_many", lambda calls, **k: [dict(o, title="Your pillow is BOILING again") if isinstance(o, dict) else o for o in many(calls, **k)])
++    def ask(role, system, prompt, **k):
++        out = one(role, system, prompt, **k)
++        if k.get("fake_key") == "short_fix": fixes.append(prompt); out = dict(out, title="Your bed is BOILING")
++        return out
++    monkeypatch.setattr(M, "ask", ask)
++    sc = SH.write(t, "A", "shock", "BRKF9", [])
++    assert fixes and "repeats the subject of 'Your pillow is BOILING'" in fixes[0], fixes[:1]
++    assert sc["title"] == "Your bed is BOILING" and sc["subjects_used"] == USED and FMT.subject_repeat(sc) == "", sc.get("title")
