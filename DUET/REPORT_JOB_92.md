@@ -44,4 +44,7 @@ OWN_SHORTS_MOVER heygen, OWN_SHORTS_INR_MONTH 0 (set a rupee line to let any be 
 - That a 30-40 s retelling of each shelf story keeps it whole in 8 scenes: only the length is checked by code.
 
 ## Neighbours and whole suite
-(filled in when the runs end)
+Whole suite: started on this machine (WI_FAKE=1) and stopped at 5% after 38 minutes, every test that ran green. At this pace it needs about 12 hours,
+past the night's last hour, so the rest is NOT proven here.
+Three tests fail on this machine and fail the same on main (the drawn letters, this machine's fonts): test_clickrules_26dec (2), test_proof_27dec (1).
+Free rehearsal: GREEN on job 92's branch (0d3d8ad, which holds jobs 89 to 92). Plan Guard: GREEN. gen_docs: no change left.
