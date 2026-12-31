@@ -4609,7 +4609,7 @@ def room(now):
     row = len(done) > 1 and all(no for _t, no in done[-2:])
     week = sum(1 for r, d in P if (_alive(r) or row and str(r.get("short_id") or "").startswith("none")) and (t := parse_iso(d.get("begun") or r.get("ts"))) and now - t < dt.timedelta(days=7))
     from whatifs import paintalive as PA
-    if _brake_row(P, now) and any(d.get("step") not in AHEAD_STEPS and (t := parse_iso(d.get("begun") or r.get("ts"))) and now - t < dt.timedelta(days=7) for r, d in P): return False
+    if _brake_row(P, now) and any(d.get("step") not in AHEAD_STEPS and not str(r.get("short_id") or "").startswith(("refused", "gaveway", "anew", "broken")) and (t := parse_iso(d.get("begun") or r.get("ts"))) and now - t < dt.timedelta(days=7) for r, d in P): return False
     return begun(now) < G.comic_month() and week < week_most(now) and not FCT.held(now) and not _full_by_hand() and not _voice_rest(now) and (not S("PAINTED_ON", bool) or PA.affordable()) and (not G.long_first() or G.films_now(now) > 0)      # never one the money, fal's purse and the machine cannot carry whole
 
 def run(now=None, hand=False):

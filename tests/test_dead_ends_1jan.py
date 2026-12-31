@@ -111,6 +111,7 @@ def test_two_finished_films_kept_private_for_their_movement_hold_the_next_too(bo
         p = {"id": f"SC{n}", "begun": core.iso(T0 + dt.timedelta(days=day)), "closed": core.iso(T0 + dt.timedelta(days=day, hours=5)), **k}; P.append({"id": p["id"], "short_id": f"made: SC{n}", "json": json.dumps(p)}); CF._row_told(p)
     room = lambda day: CF.room(T0 + dt.timedelta(days=day))
     made(1, 0, **private); assert room(1) and not cards.rang; made(2, 1, **private)
+    P.append({"id": "SCw", "short_id": "gaveway: its words were refused", "json": json.dumps({"id": "SCw", "step": "script", "begun": core.iso(T0 + dt.timedelta(days=3))})})      # one that never came to its pictures tried nothing
     assert [room(d) for d in (2, 5, 7.9)] == [False] * 3 and room(8.1) and cards.rang == [CF.ROW_CARD]      # nobody sees such a film: until 1 Jan 2027 it counted as made and even ended the row
     made(3, 8.1, **private); assert not room(9) and room(15.2) and cards.rang == [CF.ROW_CARD]
     P.append({"id": "SCx", "short_id": "none: nothing new came", "json": json.dumps({"id": "SCx", "closed": core.iso(T0 + dt.timedelta(days=15))})}); made(4, 15.2, still=True, still_by="grave"); assert not room(16)      # these say nothing of how pictures move
