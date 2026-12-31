@@ -440,7 +440,7 @@ def register():
 # ------------------------------------------------------------------ the winner: one follow-up, ordered with a clock
 FOLLOWUP_MOST_H = 24.0      # desk P2, 22 Dec: the first follow-up is due within a day of the hit, whatever longer clock the cell holds
 
-def order_followup(key, yt_id, views, base, mark, now=None, kind="Short", line=None, where=""):
+def order_followup(key, yt_id, views, base, mark, now=None, kind="Short", line=None, where="", said=""):
     """The fast clock found a WINNER (`breakout.monitor`): its ladder row says so, ONE follow-up Short is ordered with a clock, the departments get a
     performance memo and the owner one line he can stop with a tap. Nothing waits for his approval. Returns the order row, or None when this
     winner already has one."""
@@ -454,7 +454,7 @@ def order_followup(key, yt_id, views, base, mark, now=None, kind="Short", line=N
     hours = max(1.0, min(FOLLOWUP_MOST_H, S("FOLLOWUP_WITHIN_H", float))); due = now + dt.timedelta(hours=hours)
     st.append(QUEUE, [{"ts": iso(now), "video_key": key, "status": "ORDERED", "plan": "1 follow-up Short", "left": 1, "due": iso(due), "done": ""}])
     age = f"{int(mark)} hours" if mark <= 74 else f"{round(mark / 24)} days"      # row 21 (24 Dec 2026): a late hit is told in days
-    rel = f"{views / base:.1f} times the usual {int(base)}" if base else f"{int(views)} views (no history yet; the line is {int(line)})"
+    rel = said or (f"{views / base:.1f} times the usual {int(base)}" if base else f"{int(views)} views (no history yet; the line is {int(line)})")
     try:
         from whatifs.org import runner as ORG, memos as MEM
         if ORG.on():
