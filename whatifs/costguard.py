@@ -645,6 +645,9 @@ def paid_steps(kind="long", most=False, now=None, two_plots=True, seconds=None, 
         from whatifs import comicidea as CI
         L.append(_step_line("more_titles", "two more titles for YouTube's own test: one small call of the title writer when a painted film's covers stand", 1, CI.MORE_TITLES_INR, "ai_writing", "models.ask",
                             most_unit=CI.MORE_TITLES_CEILING_INR, claude=CW.answers(CI.IDEA_ROLE)[0] == "c", role=CI.IDEA_ROLE))
+    if S("TOLD_LESSONS_ON", bool):      # nextpaper.lesson: one small call before a told film's voices, only where our viewers taught something since it was written
+        from whatifs import nextpaper as NP
+        L.append(_step_line("told_lessons", "the mend of a told story by what our own viewers taught: one small call before its voices", 1, NP.USUAL_INR, "ai_writing", "models.ask", most_unit=NP.MOST_INR, claude=True, role="story_writer"))
     check_us, check_most, door = CF.look_inr(sec), CF.look_inr(sec, most=True), CF.door_inr(sec)
     door_top = CF.door_inr(sec, own=True)      # the most lines hold the door's whole room
     checks_n, doors_n = 1 + CF.ROUNDS + int(again or 0), 1 + int(again or 0)

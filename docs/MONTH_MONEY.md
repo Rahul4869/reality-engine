@@ -34,8 +34,9 @@ Written ahead, a paper's Claude steps go through Message Batches at half price; 
 | the music made for this film: three or four pieces, a bad one made once again, never over its cell of the most | 4 | 47.56 | 47.56 | 47.56 | 47.56 |
 | the composer's paper for that music: one short ask of our own reader, once more where it cannot be read | 1 | 2.50 | 2.50 | 4.00 | 4.00 |
 | two more titles for YouTube's own test: one small call of the title writer when a painted film's covers stand | 1 | 8.00 | 8.00 | 12.00 | 12.00 |
+| the mend of a told story by what our own viewers taught: one small call before its voices | 1 | 8.00 | 8.00 | 15.00 | 15.00 |
 | the looks at the finished film: its check and the door's judge; mend rounds and redraws asked again at most | 2 | 44.60 | 44.60 | 225.19 | 225.19 |
-| one long film, painted places apart | | 745.47 | 652.90 | 1,734.41 | 1,422.90 |
+| one long film, painted places apart | | 753.47 | 660.90 | 1,749.41 | 1,437.90 |
 | its stop (the most one film may cost) | | | | | 1,500 |
 
 ## One Short
@@ -48,7 +49,7 @@ Written ahead, a paper's Claude steps go through Message Batches at half price; 
 
 | line | count | usual (Rs) |
 |---|---|---|
-| 8 long films at what a painted, moving film costs (Rs 1,469 each) | 8 | 11,754.88 |
+| 8 long films at what a painted, moving film costs (Rs 1,477 each) | 8 | 11,818.88 |
 | their moving scenes past the machine's free dollars | 8 | 523.16 |
 | 8 Shorts, each staged anew from a scene of a film | 8 | 480.00 |
 | their moving pictures on the machine | 8 | 760.96 |
@@ -60,8 +61,8 @@ Written ahead, a paper's Claude steps go through Message Batches at half price; 
 | one repair: a build and its second reading | 1 | 235.03 |
 | kept free for what no estimate knows (not spent) | 1 | 300.00 |
 | the month's top | | 14,750 |
-| planned | | 14,498.88 |
-| left under the top | | 251.12 |
+| planned | | 14,562.88 |
+| left under the top | | 187.12 |
 
 ## What gives way first when it gets tight
 

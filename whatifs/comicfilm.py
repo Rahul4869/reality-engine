@@ -156,9 +156,9 @@ def _old_words(p):
 
 def old_paper(p):
     """Why a paper written ahead is not filmed while films are painted; "" = it may be. A film that is being made, the desk's paper and a stage film are never asked."""
-    from whatifs import telling as TL
+    from whatifs import nextpaper as NP
     if not S("PAINTED_ON", bool) or p.get("desk") or p.get("step") not in ("ready", "ordered", "writing"): return ""
-    if p["step"] == "ready": return "" if p.get("told_by") == TL.mark() else "it was written by an older method or before the present law of telling"
+    if p["step"] == "ready": return "" if NP.good(p.get("told_by")) else "it was written by an older method or before the present law of telling"
     return "its words so far were written by the old method" if _old_words(p) else ""
 
 def _give_back(p, why, now):
@@ -221,8 +221,9 @@ def _open(step):
     return [d for r, d in sorted(papers(), key=lambda x: str(x[0].get("ts") or "")) if not str(r.get("short_id") or "").strip() and d.get("step") == step]
 
 def _ready():
-    """The papers written ahead that wait for their film, the oldest first; one a running film put first (follow7) goes first."""
-    return sorted(_open("ready"), key=lambda d: 0 if d.get("first") else 1)
+    """The papers written ahead that wait for their film, the best first (nextpaper.order, 1 Jan 2027); one a running film or the desk put first goes first."""
+    from whatifs import nextpaper as NP
+    return NP.order(papers(), [(r, _js(r)) for r in ST.rows(IDEA)])
 
 def _ordered():
     """The papers that wait for a half-price order, the oldest first."""
@@ -2114,6 +2115,16 @@ def _keep_kind(p, answer):
     with open(answer, encoding="utf-8") as f: kind = TK.name(json.load(f).get("result"))
     SPL._row(IDEA, row["id"], None, json=SPL._js(dict(d, asked_kind=kind)))
 
+def _told_by_its_own(f):
+    """The film whose row names its own narrator (nextpaper.narrator_of) is written and spoken with it; every other film as ever."""
+    import functools
+    @functools.wraps(f)
+    def held(p, wd, *a, **kw):
+        from whatifs import nextpaper as NP
+        with NP.telling_voice(NP.narrator_of(p)): return f(p, wd, *a, **kw)
+    return held
+
+@_told_by_its_own
 def _write(p, wd, have, ep=None, ask=None, points=(), now=None, how=None, closed=None):
     """Step 1: the script, each step of it kept as it comes. ep = the id its calls are booked on (the film's own; a paper ahead on the free credit: a credit id, and then it gets its further tries: comicwrite.CREDIT_TRIES).
     points = the new points of the law a finished paper is mended by, once.
@@ -2184,6 +2195,7 @@ def _write(p, wd, have, ep=None, ask=None, points=(), now=None, how=None, closed
         from whatifs import eleven as EL
         settle_people(w.get("paper"), w.get("lines") or [], EL.short_voice() or EL.DEFAULT_VOICE)
     except Exception as e: log(f"comic film {p['id']}: its people could not be settled ({scrub(e)[:100]})", "WARN", p["id"])
+    if type(heard_ := (w.get("paper") or {}).get("listener")) is int: p["listener"] = heard_      # the listener's score of its telling: which waiting paper is filmed next (nextpaper.order)
     if not points and not closed: p["written"] = iso(now or now_utc()); _told(p)
     try:
         from whatifs import lessons as LS
@@ -2225,7 +2237,10 @@ def _relaw(p, wd, have, now, ep=None, ask=None, how=None):
             log(f"comic film {p['id']}: a film began it while it was mended: nothing is written on it", "INFO", p["id"])
 
 def _relaw_now(p, wd, have, now, ep, ask, how):
-    from whatifs import comicwrite as CW
+    from whatifs import comicwrite as CW, nextpaper as NP
+    if NP.told(p):      # 1 Jan 2027: no point of the law mends a told story (comicwrite.write), so none is marked as met; our viewers' lessons reach it right before its voices (nextpaper.lesson)
+        if p.pop("mending", None): _keep(p, now)
+        return
     mends, was = p.get("mending"), p.get("law")      # a mend whose order is out goes on as it was ordered
     if not mends:
         points = CW.new_points(p.get("law"))
@@ -2273,8 +2288,8 @@ def _let_go(p, mend, now):
 
 def _old_law(now=None):
     """The first waiting paper that new points of the law or new lessons of our films have not met: of the next three only (the later ones meet all of it together when their turn comes), of all in the free credit's last days."""
-    from whatifs import comicwrite as CW
-    w = _ready(); return next((d for d in (w if S("COMIC_STOCK_WAS") else w[:3]) if not d.get("mending") and not old_paper(d) and CW.new_points(d.get("law")) and not (now and _film_due_next(d, now))), None)      # a paper of the old method is not mended: it is written anew
+    from whatifs import comicwrite as CW, nextpaper as NP
+    w = _ready(); return next((d for d in (w if S("COMIC_STOCK_WAS") else w[:3]) if not d.get("mending") and not NP.told(d) and not old_paper(d) and CW.new_points(d.get("law")) and not (now and _film_due_next(d, now))), None)      # a paper of the old method is not mended: it is written anew
 
 def stock_most(now):
     """So many papers may wait: COMIC_STOCK_CREDIT while a free credit is open (it lapses on its last day), else COMIC_STOCK."""
@@ -2821,9 +2836,10 @@ def _of(p):
     """Which film of this paper: the check's mends and the door's. It stands on the kept film itself, so a job killed between saying and keeping never leaves the film before the mend as the mended one."""
     return f"{int(p.get('rounds') or 0)}.{int(p.get('again') or 0)}"
 
+@_told_by_its_own
 def make(p, wd, now, have=None):
     """The film as far as this job carries it. Each step is kept before the next is paid. Returns the finished row; raises Waits (the next job goes on) or Held (there will be none)."""
-    from whatifs import comicwrite as CW, publicdoor as DOOR, release as REL, shorts2 as SH
+    from whatifs import comicwrite as CW, nextpaper as NP, publicdoor as DOOR, release as REL, shorts2 as SH
     os.makedirs(wd, exist_ok=True); at = lambda n: os.path.join(wd, n); have = SF._back(p, wd) if have is None else have      # given = drawn again after a no: what lies here is kept
     def load(n):
         with open(at(n), encoding="utf-8") as f: d = json.load(f)
@@ -2858,12 +2874,14 @@ def make(p, wd, now, have=None):
             if isinstance(x.__context__, CW.Declined): raise WriterNo(f"its missing parts: {x}") from x      # refused for good: never asked for ever
             p.update(step="spoken"); raise Waits(f"what the desk's paper lacks ({', '.join(p['unwritten'])}) was not written, its voices are kept: {x}")
         p.pop("unwritten")
-    elif "voice" not in have and (p.get("mending") or (not p.get("own_mend") and CW.new_points(p.get("law")))):      # a paper that waited meets what the law and our films learned meanwhile; on the month's money once a film
+    elif "voice" not in have and not NP.told(p) and (p.get("mending") or (not p.get("own_mend") and CW.new_points(p.get("law")))):      # a paper that waited meets what the law and our films learned meanwhile; on the month's money once a film
         SF._clock(MINUTES["script"]); from whatifs import governor as G; ok, why = G.extras_allowed(relaw_inr(), kind="film", ref=p["id"])
         if not ok: raise Waits(f"money: {why}")
         p["own_mend"] = True; _relaw(p, wd, have, now)
     from whatifs import papermend as PMD
     script = PMD.at_film(p, load("script.json"), wd, have, now)      # 1 Jan 2027: the picture orders the desk laid on tab Stories (kind papermend), before a voice is ordered; it never stops a film
+    script = NP.own_words(p, NP.lesson(p, script, wd, have, now), wd, have)      # ... then what our viewers taught, once, and the teller's own lines in his own voice; neither stops a film
+    if (name := NP.narrator_of(p, have)) and "voice" not in have: p["narrator"] = name      # settled with its first voice piece
     if "voice" not in have: _whole_look(p, script)                        # 27 Dec 2026: counted and logged before a voice or a picture is bought; a floor missed by over half is told here
     if fresh := "voice" not in have:                                      # 2. the voices, 3. the clock
         if script.get("rows_by_code") and not S("PAINTED_ON", bool): raise Waits("its paper was made to be painted, and the cell PAINTED_ON is off: it waits for it, before its voices are bought")      # RULES 48
