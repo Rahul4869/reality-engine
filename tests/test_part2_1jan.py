@@ -45,7 +45,7 @@ def test_one_public_film_with_the_views_after_three_days_gets_its_part_2(monkeyp
     assert d["goes_on"] == d["hit"] == "SF1" and d["state"] == "waiting" and d["first"] and d["title"] == "What If You Could Stop The Wind, Part 2" and d["world"] == "nature" and d["tell_kind"] == "POWER"
     assert "same hero" in p and "BIGGER ENEMY" in p and "ONE sentence" in p and "WHOLE ENDING" in p and "Nora (she), wanted a quiet valley" in p and "the valley is saved" in p and "Nothing that happened" not in p
     assert CF.ideas(NOW)[0][1]["goes_on"] == "SF1"      # it stands before the older idea
-    card, = [r for r in core.store().rows("Owner_Actions") if r["kind"] == "breakout"]; assert "Part 2" in card["text"] and "5,200" in card["text"]
+    card, = [r for r in core.store().rows("Owner_Actions") if r["kind"] == "breakout"]; assert "Part 2" in card["text"] and "5,200" in card["text"] and "Look once today in the Studio app, Content: does this film say Restrictions or Claims?" in card["text"]
     assert core.store().rows("Cost_Log") == [] and core.store().rows("Breakout_Queue") == []
 
 

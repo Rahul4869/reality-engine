@@ -259,7 +259,7 @@ def not_shown(now=None):
 
 # ---------------------------------------------------------------- 23 Dec 2026, ships OFF: answers under our own Shorts
 ANSWER_H, ANSWER_MOST, ANSWER_GAP_H = 48, 5, 12      # a film's first hours; the answers it gets in its life; the hours between two passes: at most four calls a film
-RUNS_MOST = 20                                       # 1 Jan 2027: a film YouTube pushed on (lifetime.runs) gets up to ANSWER_MOST at EACH of its four passes: five in its life were gone before the crowd came
+RUNS_MOST = 20                                       # 1 Jan 2027: a film YouTube pushed on (lifetime.runs) gets up to ANSWER_MOST at a pass, up to 15 in practice (it runs only from its first day on; this is the lid): five in its life were gone before the crowd came
 ANSWER_TOK = (2500, 1500)                            # an ESTIMATE of one call: tokens in and out
 LEAVE = re.compile(r"\b(?:idiots?|stupid|dumb|moron\w*|talentless|useless|clowns?|garbage|trash|hate|hated|loser\w*|cringe|scam\w*|disgust\w*|shut up|racis\w*|nazi\w*|ugly|pathetic|worst|died|dead|death|dying|passed away|funeral|grief|griev\w*|miss (?:her|him|them|my)|"
                    r"cry|cried|crying|depress\w*|lonely|alone|suicid\w*|kill\w*|hurt\w*|abus\w*|divorc\w*|heartbr\w*|sad|doctors?|hospital\w*|cancer|disease\w*|illness\w*|sick|pills?|medic\w*|therap\w*|anxiety|adhd|autis\w*|diagnos\w*|pregnan\w*|"

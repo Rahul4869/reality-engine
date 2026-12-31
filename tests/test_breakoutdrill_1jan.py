@@ -70,7 +70,8 @@ def test_a_long_hit_from_before_our_first_hour_opens_nothing(setting):
 
 @pytest.mark.parametrize("views, sent", [(1_100, [5, 0, 0, 0]), (120_000, [5, 5, 5, 5])], ids=["a small film", "a film that runs"])
 def test_a_film_that_runs_goes_on_answering_its_viewers(monkeypatch, setting, views, sent):
-    """Five answers in its life are gone in the first pass, before the crowd comes: a film YouTube pushed on gets up to five at each of its four passes."""
+    """Five answers in its life are gone in the first pass, before the crowd comes: a film YouTube pushed on gets up to five at each pass, up to 15 in all (it counts as pushed on only from its first day on)."""
+    assert "up to 15" in core.DEFAULTS["SHORT_ANSWERS_ON"][1] and "four passes" not in core.DEFAULTS["SHORT_ANSWERS_ON"][1]
     setting("SHORT_ANSWERS_ON", "TRUE"); _film("F1", "vid1", 1, views); start = NOW - H; said, asked = [], []
     monkeypatch.setattr(LIFE, "_public", lambda: [("F1", "vid1", core.iso(start), "long")])
     monkeypatch.setattr(COM, "fetch_comments", lambda vid, n=100: [{"id": f"c{p}{i}", "author": f"@v{p}{i}", "text": f"The {w} {VERBS[p + i % 17]} everyone in the bell scene, minute {p + 1}, so clever", "likes": 1} for p in range(len(asked) + 1) for i, w in enumerate(WORDS)])
