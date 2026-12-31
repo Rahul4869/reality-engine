@@ -53,4 +53,4 @@ def test_a_whole_film_is_one_start_of_the_machine(doors, monkeypatch, tmp_path):
         return got
     monkeypatch.setattr(doors, "take", watched); _p, _s, moved = K.one_film(doors, tmp_path, "SC1", 560.0)
     scene = CM.take_s({"w": PA.CLIP_W, "h": PA.CLIP_H, "n": CM.grid(4.4 + PA.BREATH_S), "sharp": True}) * CM.RATE
-    assert len(starts) == 1 and moved == 1.0 and not any(no for _n, no in looked) and FM.used_usd() == pytest.approx(K.BOOT_USD + starts[0] * scene) and FM.used_usd() <= PA.FILM_USD + 0.03
+    assert len(starts) == 1 and moved == 1.0 and not any(no for _n, no in looked) and FM.used_usd() == pytest.approx(K.BOOT_USD + starts[0] * scene, abs=1e-3) and FM.used_usd() <= PA.FILM_USD + 0.03

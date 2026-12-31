@@ -76,7 +76,7 @@ def test_a_no_ends_the_machine_at_once_and_no_further_scene_is_begun(free, tmp_p
     def watch(made): time.sleep(look_s); at_no.append(count()); return True
     got = FM.takes("clip", jobs, "SHEND", film=4.0, watch=watch); after = count(); time.sleep(5); r = [x for x in _rows() if x["ep"] == "SHEND"]
     assert len(at_no) == 1 and at_no[0] <= after <= at_no[0] + 1 and after <= 2 + look_s / 3 + 1 < len(jobs) and count() == after, (at_no, after, count())      # five seconds later it has begun nothing more: the machine is gone
-    assert list(got)[0] == "a" and len(_starts(free)) == 1 and len(r) == 1 and r[0]["state"] == "closed" and r[0]["why"] == "look" and 0 < float(r[0]["usd"]) < float(r[0]["usd_most"]), (got, r)
+    assert list(got)[0] == "a" and len(_starts(free)) == 1 and len(r) == 1 and r[0]["state"] == "closed" and r[0]["why"] == "look" and (3 + look_s) * CM.RATE <= float(r[0]["usd"]) < float(r[0]["usd_most"]), (got, r)      # the first clip's three seconds and the look's are in the count
 
 
 @pytest.fixture

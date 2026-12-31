@@ -75,12 +75,17 @@ class Moved(Desk):
     numbers = property(lambda self: [[self.of.get(j["key"], 0) for j in lot] for lot in self.lots])
 
 
+def on_table(monkeypatch):
+    """The judge knows which clips lie before it (Moved.table), whichever order they came in."""
+    real = PA.look
+    def look(rows, *a, **k): Moved.table = [key for (key, _n), _pics in rows]; return real(rows, *a, **k)
+    monkeypatch.setattr(PA, "look", look)
+
+
 @pytest.fixture
 def moving(flowing, quiet, setting, monkeypatch):      # noqa: F811
     setting("LOOK_FIRST_ON", "FALSE"); from whatifs import paintfilm as PF
-    monkeypatch.setattr(PF, "fetch_fields", lambda *a, **k: None); monkeypatch.setattr(PA, "_nearer", lambda *a: None); drive(monkeypatch); real = PA.look
-    def look(rows, *a, **k): Moved.table = [key for (key, _n), _pics in rows]; return real(rows, *a, **k)
-    monkeypatch.setattr(PA, "look", look)
+    monkeypatch.setattr(PF, "fetch_fields", lambda *a, **k: None); monkeypatch.setattr(PA, "_nearer", lambda *a: None); drive(monkeypatch); on_table(monkeypatch)
     return flowing
 
 
@@ -137,7 +142,7 @@ def test_silence_is_no_refusal(moving, monkeypatch):
 def test_a_look_that_fails_or_hangs_never_loses_the_film_and_starts_no_second_machine(moving, monkeypatch, how):
     """1 Jan 2027 (the desk): the machine is not kept waiting at its price for a judge who does not come; the film waits as it did, with no way used up and no brake, and the next visit makes it whole."""
     import time
-    p, s, wd = moving([shot(n) for n in range(1, 31)]); desk = Moved(wd, s["painted"], None); monkeypatch.setattr(PA, "LOOK_MOST_S", 0.4); real, asks = desk.ask, []
+    p, s, wd = moving([shot(n) for n in range(1, 31)]); desk = Moved(wd, s["painted"], lambda n, go: False); monkeypatch.setattr(PA, "LOOK_MOST_S", 0.4); real, asks = desk.ask, []
     def ask(system, prompt, images, ep):
         if system == PA.DIRECT: return real(system, prompt, images, ep)
         asks.append(1)
@@ -215,7 +220,7 @@ def test_a_whole_painted_film_whose_first_clips_are_refused_is_a_finished_file_t
     p, script, v, wd, _bought = film(tmp_path, monkeypatch, setting, lambda role, prompt, step="", **k: answer(prompt)); setting("LOOK_FIRST_ON", "TRUE"); setting("PAINT_GREAT_CLIPS", "0")
     PF.prepare(p, script, v, wd); painted = script["painted"]; n = len(painted["shots"]); assert n >= 6
     def see(rows): return [row(r["n"], [{"who": x, "looks": "tall figure in a long red coat" if k == 0 else "small figure in a green jumper", "at": "in the middle", "near": True} for k, x in enumerate(r.get("who") or ["told"])][:2]) for r in rows]
-    visit, first = [0], []
+    visit, first = [0], []; on_table(monkeypatch)
     desk = Moved(str(tmp_path), painted, lambda k, go: k == 3 or (visit[0] == 1 and k in (1, 2)), brings=lambda k, go: not (visit[0] == 1 and k in (4, 5)), see=see); plain = desk.take
     def take(what, jobs, ep, film=None): return {k: [_clip(tmp_path / f"home_{k}_{len(desk.lots)}.mp4", n=130, w=640, h=360)] for k in plain(what, jobs, ep, film)}
     step = PA.step; monkeypatch.setattr(PA, "step", lambda p, s, v, wd: step(p, s, v, wd, take=take, ask=desk.ask)); monkeypatch.setattr(PA, "again", lambda *a: None)
