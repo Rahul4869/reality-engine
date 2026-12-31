@@ -172,6 +172,7 @@ BREATH_DOWN_DB, BREATH_SOFT_S, BREATH_LEAST_S = 10.5, 0.03, 0.08
 TOLD_BREATH = re.compile(r"\b(gasp\w*|breath\w*|sigh\w*|pant(s|ed|ing)?|sob\w*|inhal\w*|exhal\w*|wheez\w*)\b", re.I)      # a breath the words tell of stays as loud as it was spoken
 JUMP_DB, TONE_AIM_DB, TONE_MOST_DB = 3.0, 1.0, 9.0
 BANDS = ((60, 350), (350, 2000), (2000, 9000))      # low, middle, high
+TONE_LEAST_S = 2.5      # a take with fewer seconds of words keeps its own tone: in "he says." the two s are heard as brightness and it would be bent dull (measured on a real film's takes, 31 Dec 2026)
 ALONE_S, ALONE_MOST, PART_S = 0.8, 3, 60.0      # the narrator waits so long after a great deed; so many deeds a part, a part so long
 
 def _narrator(who): return str(who or "").strip().upper() in ("", "NARRATOR")
@@ -271,7 +272,7 @@ def one_voice(wave, units, lines, sr):
         out[i:j] = out[i:j] * (1 - t) + y * t
     for g, q in zip(P, words):
         i, j = span(q); y = out[i:j].copy(); at = i / sr
-        for _ in range(3):
+        for _ in range(3 if sum(w["e"] - w["s"] for w in q) >= TONE_LEAST_S else 0):
             d = avg - tone_of(_words_of(y, sr, q, at), sr); gains = np.where(np.abs(d) > TONE_AIM_DB, np.clip(d, -TONE_MOST_DB, TONE_MOST_DB), 0.0)
             if not gains.any(): break
             y = _shaped(y, sr, gains)

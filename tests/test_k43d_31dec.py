@@ -67,11 +67,16 @@ def _spoken(x, units): return np.concatenate([_cut(x, w["s"] + .02, w["e"] - .02
 
 
 def test_every_take_of_the_narrator_is_one_loudness_and_one_tone_and_others_stay():
-    x, units, lines = _takes(levels=(.3, .1, .18), tilts=(1.0, 1.0, 2.0)); y = BR.one_voice(x, units, lines, R)
+    x, units, lines = _takes(levels=((.3,) * 3, (.1,) * 3, (.18,) * 3), tilts=(1.0, 1.0, 2.0)); y = BR.one_voice(x, units, lines, R)
     got = [[u for u in units if u["take"] == f"0.{k}"] for k in range(3)]; loud = [_db(_spoken(y, g)) for g in got]
     assert max(loud) - min(loud) <= 1.0
     tones = np.array([BR.tone_of(_spoken(y, g), R) for g in got]); avg = 10 * np.log10((10 ** (tones / 10)).mean(0)); assert np.abs(tones - avg)[:, :2].max() <= 2.0
     w = units[-1]["words"][0]; assert np.allclose(_cut(x, w["s"], w["e"]), _cut(y, w["s"], w["e"]), atol=1e-7)
+
+
+def test_a_take_too_short_to_be_measured_keeps_its_own_tone():
+    x, units, lines = _takes(levels=((.2,) * 3, .2, (.2,) * 3), tilts=(1.0, 3.0, 1.0)); y = BR.one_voice(x, units, lines, R); short = [u for u in units if u["take"] == "0.1"]
+    assert np.abs(BR.tone_of(_spoken(y, short), R) - BR.tone_of(_spoken(x, short), R)).max() < .2      # "he says.": the two s are no brightness that needs bending
 
 
 def test_a_jump_over_3_db_is_evened_and_a_marked_shout_keeps_half_of_it():
