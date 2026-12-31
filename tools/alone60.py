@@ -93,7 +93,8 @@ def life_of(play, days):
 
 def flowing():
     """m7_months' painted stand-in was written before the moving road (PAINT_FLOW_ON ships TRUE): its films had no flow plan, so each was finished the older way and kept private.
-    Here each painted film gets the empty flow plan the tests give one (tests/test_k31_flow.py), and the film machine gives every clip, but on the days of the play's own trouble."""
+    Here each painted film gets the empty flow plan the tests give one (tests/test_k31_flow.py), and the film machine gives every clip, but on the days of the play's own trouble.
+    Its upright Short is drawn by livesim's stage drawer, as m7_months meant (paintcut off); the painted Short's own pictures and clips are therefore not lived here."""
     from tools import livesim_long as LL
     real_install = LL.install
     def install(life, job, clock):
@@ -121,6 +122,11 @@ def flowing():
                 return "fail", {"why": "practice: a picture runs out of step with its words", "faults": ["practice: a picture runs out of step with its words at 64 s"], "mend": [], "not_checked": [], "digest": ""}
             return verdict(row, path, *a, **k)
         CC.verdict = verdict_
+        from whatifs import scenecut as SCN
+        if not getattr(SCN.S, "alone60", False):      # m7_months draws a long film's upright scene by livesim's stage drawer (paintcut off): scenecut is told the same, else every Short is "of an older look"
+            real_S = SCN.S
+            def S_(key, *a, **k): return False if key == "PAINTED_ON" else real_S(key, *a, **k)
+            S_.alone60 = True; SCN.S = S_
     LL.install = install
 
 
