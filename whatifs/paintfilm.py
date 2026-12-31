@@ -1574,38 +1574,109 @@ def _cuts_of(plan, shot, frames, fps):
 
 BREATH_MOST_S, BREATH_LEAST_S, BREATHS_MOST = 0.2, 0.125, 4      # the breath before a great deed: three frames of 24 at least, a fifth of a second at most, four a film
 HEIGHTS = {"climax": 4, "strike": 3, "moment": 2, "big": 1, "send": 1}      # the marks that make a scene one of the film's heights (flowplan._facts), by their weight
+AGAINS_MOST, AGAIN_NEARER, AGAIN_NEAR_LEAST, BEFORE_BLOW_S, AFTER_BLOW_S = 2, 1.35, 1.25, 0.2, 0.3      # a deed seen once more: twice a film at most, so much nearer (never under the second figure), so long before the blow; the first view goes on so long after it
+GOES_ON_A_S, GOES_ON_MOST, GOES_EARLY_S, GOES_TO = 0.08, 0.10, 0.15, 0.6      # else the camera goes on: so much nearer a second and at most, begun so long before the deed is done, so far of the way to the face
+
+
+def _heights(script, v=None):
+    """{shot: (is it the film's greatest deed, its weight, its start, its end, the second of its blow or None, is that a blow, the greatest deed's silence)} of the scenes marked as a height."""
+    from whatifs import eyemend as EYE, score as SC, stagesound as SO
+    clock = _clock_of(v); total = _clock_end(clock)      # the clock's own end: each machine that names a segment holds another record of the voice
+    if not isinstance(clock, dict): return {}
+    painted = script.get("painted") or {}; shots, lines = painted.get("shots") or [], script.get("lines") or []
+    heard = EYE.effects(script, [{"t": float(t), "name": name, "gain": 1.0} for t, name in hits(script, {"clock": clock, "seconds": total})])
+    told = script if SO.moments(script) or not (m := SO.told_moment(script, clock, heard)) else dict(script, moments=[m])
+    deed, silent, out = None, 0.0, {}
+    if deep := SC._deep_of(told, clock, total):
+        deed, start, stop = deep
+        if strike := SO.deep_strike(told, clock, heard):
+            every = SO.moments(told); deed = strike[0]; start, stop = SO.hush_window(deed, every[SO.deep_index(every, SO._lines_of(told))], True)
+        silent = deed - (start if stop > start else deed - SO.DEEP_OUT_S[0])      # the greatest deed holds only inside its own silence
+    for i, (a, b) in enumerate(shot_times(script, {"clock": clock, "seconds": total})):
+        if i >= len(shots): break
+        rows = [x for j in _shot_line_idxs(shots[i], i, len(lines)) for x in (lines[j], _row_for_line(script, j)) if isinstance(x, dict)]
+        weight = sum(w for k, w in HEIGHTS.items() if any(r.get(k) for r in rows))
+        if not weight: continue
+        great = deed is not None and a <= deed < b
+        own = sorted((h for h in heard if a <= h["t"] < b), key=lambda h: (not re.search(SO.BLOWS, str(h["name"])), h["t"]))
+        out[i] = (great, weight, a, b, deed if great else own[0]["t"] if own else None, great or bool(own and re.search(SO.BLOWS, str(own[0]["name"]))), silent)
+    return out
+
+
+def _zoom(x):
+    """How near a view's camera stands at its end, as it is seen: a painting at the back moves by 45 of 100 of the push (paintlive)."""
+    C = x.get("cam") or {}
+    return float(C["keys"][-1][3]) if C.get("keys") else 1 + .45 * (float(C.get("push", [1.03, 1.12])[-1]) - 1)
+
+
+def _face(x):
+    """Where the camera goes: what the view looks at, else where a figure was placed, else a little above the middle."""
+    from whatifs import paintplan as PP
+    p = PP._target_of({**x, "layers": x.get("was") or x.get("layers")})
+    return [.5, .42] if list(p) == [.5, .5] else [min(1.0, max(0.0, float(q))) for q in p]
+
+
+def _goes_on(x, secs):
+    """A view that stands after its deed: its camera goes on to the face that reacts. One whose camera moves already stays as it is."""
+    from whatifs import paintalive as PA
+    C = x.get("cam") or {}; push = C.get("push", [1.03, 1.12]); done = float(x["stands"]["done"])
+    if secs - done <= PA.STAND_DONE_S or C.get("keys") or abs(push[-1] - push[0]) > .01 or C.get("slide"): return x
+    z = _zoom(x); at = C.get("at", [.5, .5]); mid = [round(float(q) + (.5 - float(q)) / z, 4) for q in at]; face = _face(x)
+    to = [round(a + (b - a) * GOES_TO, 4) for a, b in zip(mid, face)]; near = round(z * (1 + min(GOES_ON_MOST, GOES_ON_A_S * (secs - done + GOES_EARLY_S))), 4)
+    return {**x, "cam": {"keys": [[0.0, *mid, round(z, 4), 0], [round(max(0.0, done - GOES_EARLY_S), 3), *mid, round(z, 4), 0, "io"], [round(secs, 3), *to, near, 0]]}}
+
+
+def _seen_again(x, blow, secs):
+    """The view with the end of its deed once more, from just before its blow and nearer; None where that would not be nearer or would be a stutter."""
+    from whatifs import paintalive as PA
+    st = x["stands"]; film = x["layers"][0]["film"]; skip, speed = float(film.get("skip") or 0), float(film.get("speed") or 1)
+    struck = skip + blow * speed      # the blow's second in the clip
+    near = _zoom(x); closer = min(1.6, near * AGAIN_NEARER)
+    begin = max(skip, struck - BEFORE_BLOW_S * PA.TAIL_SLOWEST)
+    rest = min(max(float(st["secs"]), PA.VIEW_LEAST_S), (st["end"] - begin) / PA.TAIL_SLOWEST + PA.STAND_DONE_S)
+    first = secs - rest
+    if not (blow > 0 and struck < st["end"] and closer >= near * AGAIN_NEAR_LEAST and rest >= PA.VIEW_LEAST_S - 1e-6 and first - blow >= AFTER_BLOW_S): return None
+    view = {k: copy.deepcopy(z) for k, z in x.items() if k not in ("early", "lead", "replay", "stands", "cover", "bridge", "bridge_out", "letters", "hits", "trim", "span")}
+    view["secs"] = round(rest, 3); view["layers"][0]["film"].update(t0=0.0, skip=round(begin, 3), speed=PA.TAIL_SLOWEST)
+    for q in view["layers"][1:]:      # what is drawn over the blow comes with it
+        for k in ("t0", "t1"):
+            if isinstance(q.get(k), (int, float)): q[k] = round(max(0.0, (skip + q[k] * speed - begin) / PA.TAIL_SLOWEST), 3)
+    face = _face(x); view["cam"] = {"keys": [[0.0, *face, round(closer, 3), 0], [view["secs"], *face, round(min(1.6, closer * 1.03), 3), 0]]}
+    return {**_goes_on(x, first), "replay": {"secs": view["secs"], "view": view}}
+
+
+def as_cut(script, v=None):
+    """The plans as they are cut. Where a view still stands after its deed (paintalive._retime, "stands"): the two greatest heights with a blow see its end once more, from just before the blow and nearer
+    ("replay"); in every other view the camera goes on to the face that reacts."""
+    plans = list(((script or {}).get("painted") or {}).get("plans") or [])
+    standing = [i for i, x in enumerate(plans) if isinstance(x, dict) and x.get("stands")]
+    if not standing: return plans
+    try: found = _heights(script, v)
+    except Exception as e:
+        log(f"no deed is seen twice ({type(e).__name__}: {scrub(e)[:100]})", "WARN"); found = {}
+    times = shot_times(script, v); taken = 0
+    for i in sorted(standing, key=lambda i: (*found[i][:2], -i) if i in found else (False, 0, -i), reverse=True):
+        if i >= len(times): continue
+        x = plans[i]; start = times[i][0] - float(x.get("lead") or 0); secs = times[i][1] - float(x.get("early") or 0) - start
+        got = _seen_again(x, found[i][4] - start, secs) if taken < AGAINS_MOST and i in found and found[i][5] and found[i][4] is not None else None
+        taken += bool(got); plans[i] = got or _goes_on(x, secs)
+    return plans
 
 
 def breaths(script, v=None):
     """[(from, to)] in film seconds in which the picture holds, and the sound with it: before the hit of a scene marked as a height, the greatest deed first, BREATHS_MOST at most. It is shorter or left
     out where the scene has no room before the hit, or behind it to catch up in (paintlive.CATCH_UP)."""
-    from whatifs import eyemend as EYE, paintlive as PL, score as SC, stagesound as SO
+    from whatifs import paintlive as PL, score as SC
     try:
-        clock = _clock_of(v); total = _clock_end(clock)      # the clock's own end: each machine that names a segment holds another record of the voice
-        if not (isinstance(clock, dict) and SC.on(script, total)): return []
-        painted = script.get("painted") or {}; shots, plans, lines = painted.get("shots") or [], painted.get("plans") or [], script.get("lines") or []
-        heard = EYE.effects(script, [{"t": float(t), "name": name, "gain": 1.0} for t, name in hits(script, {"clock": clock, "seconds": total})])
-        told = script if SO.moments(script) or not (m := SO.told_moment(script, clock, heard)) else dict(script, moments=[m])
-        deed, silent = None, 0.0
-        if deep := SC._deep_of(told, clock, total):
-            deed, start, stop = deep
-            if strike := SO.deep_strike(told, clock, heard):
-                every = SO.moments(told); deed = strike[0]; start, stop = SO.hush_window(deed, every[SO.deep_index(every, SO._lines_of(told))], True)
-            silent = deed - (start if stop > start else deed - SO.DEEP_OUT_S[0])      # the greatest deed holds only inside its own silence
-        found = []
-        for i, (a, b) in enumerate(shot_times(script, {"clock": clock, "seconds": total})):
-            if i >= len(shots): break
-            rows = [x for j in _shot_line_idxs(shots[i], i, len(lines)) for x in (lines[j], _row_for_line(script, j)) if isinstance(x, dict)]
-            weight = sum(w for k, w in HEIGHTS.items() if any(r.get(k) for r in rows))
-            if not weight: continue
-            plan = plans[i] if i < len(plans) and isinstance(plans[i], dict) else {}; first, last = a, b
-            a, b = a - float(plan.get("lead") or 0), b - float(plan.get("early") or 0) - float((plan.get("replay") or {}).get("secs") or 0)      # where the picture really is cut
-            great = deed is not None and first <= deed < last
-            own = sorted((h for h in heard if first <= h["t"] < last), key=lambda h: (not re.search(SO.BLOWS, str(h["name"])), h["t"]))
-            at = deed if great else own[0]["t"] if own else None
+        clock = _clock_of(v)
+        if not (isinstance(clock, dict) and SC.on(script, _clock_end(clock))): return []
+        plans, found = as_cut(script, v), []
+        for i, (great, weight, first, b, at, _blow, silent) in _heights(script, v).items():
             if at is None: continue
+            plan = plans[i] if i < len(plans) and isinstance(plans[i], dict) else {}
+            a, b = first - float(plan.get("lead") or 0), b - float(plan.get("early") or 0) - float((plan.get("replay") or {}).get("secs") or 0)      # where the picture really is cut
             hold = min(BREATH_MOST_S, at - a, (b - at) * (PL.CATCH_UP - 1), silent if great else BREATH_MOST_S)
-            if hold >= BREATH_LEAST_S - 1e-9: found.append(((great, weight, -a), (round(at - hold, 3), round(at, 3))))
+            if hold >= BREATH_LEAST_S - 1e-9: found.append(((great, weight, -first), (round(at - hold, 3), round(at, 3))))
         return sorted(w for _rank, w in sorted(found, reverse=True)[:BREATHS_MOST])
     except Exception as e:
         log(f"the picture takes no breath before its great deeds ({type(e).__name__}: {scrub(e)[:100]})", "WARN"); return []
@@ -1624,7 +1695,7 @@ def _held_for(out, holds, fps):
 def segments(script, v=None):
     """One segment a shot (or a view in it): its plan, its frames in the film and in its shot. A shot whose plan is a LIST (paintplan.plan on a shot with cuts) gives one segment a view, each view its own plan and its own clock from 0 (shot_from is the view's first frame). The views partition the film's pictures, so nothing is gained or lost at a cut. Shot times come from shot_times alone."""
     painted = (script or {}).get("painted") or {}
-    plans, shots = painted.get("plans") or [], painted.get("shots") or []
+    plans, shots = as_cut(script, v), painted.get("shots") or []
     times = shot_times(script, v)
     fps = _fps(script)
     if not times:

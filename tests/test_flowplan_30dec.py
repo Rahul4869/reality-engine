@@ -233,7 +233,7 @@ def test_the_clip_is_ordered_by_the_scene_and_looked_at_in_eight_pictures(tmp_pa
     monkeypatch.setattr(PA, "_large", lambda path: True); known = PA.order(p, script, wd, take, look, room=9.0); n = len(script["painted"]["shots"])
     assert len(jobs) == n and all("ONE unbroken" in j["words"] and "red felt coat" in j["words"] and "flow" not in j for j in jobs) and [f"scene {k + 1}." in j["words"] for k, j in enumerate(jobs)] == [True] * n
     assert len(seen) == 1 and seen[0][0] == PA.ASK_FLOW and "eight pictures" in PA.ASK_FLOW and "come open or off" in PA.ASK_FLOW and len(seen[0][1]) == -(-n // 4)      # nobody is asked how it moves; two rows a clip
-    assert len(known["views"]) == n and all(1.4 < c["head"] < 1.9 for c in known["views"].values()); assert PA.lay(script["painted"]["plans"], known) == n and PA.share(script["painted"]["plans"], known) == 1
+    assert len(known["views"]) == n and all(c["head"] <= PA.BREATH_S and 1.4 < c["moves"] < 1.9 for c in known["views"].values()); assert PA.lay(script["painted"]["plans"], known) == n and PA.share(script["painted"]["plans"], known) == 1
 
 
 def test_a_scene_the_viewer_named_is_told_again_and_its_painting_stays(tmp_path, monkeypatch, setting):

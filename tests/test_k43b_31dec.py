@@ -99,18 +99,11 @@ def _clip(path, starts):
     wr.release(); return path
 
 
-def test_a_start_in_which_nothing_moves_for_04_s_is_cut_away_whole(tmp_path):
+def test_a_start_in_which_nothing_moves_for_04_s_is_found_and_cut(tmp_path):
     a = _clip(str(tmp_path / "a.mp4"), 1.0); head = PA.read(a, PA.FLOW_PICS)[2]
-    assert 0.9 <= PA._head(a, head, scene=True) <= 1.05
-    b = _clip(str(tmp_path / "b.mp4"), 0.2); head = PA.read(b, PA.FLOW_PICS)[2]
-    assert PA._head(b, head, scene=True) <= PA.BREATH_S
-
-
-def test_what_neither_way_reaches_is_the_deeds_end_seen_again_closer_and_nobody_stands_done():
-    plans, known = _two(end=2.6); PA.lay(plans, known); a = plans[0]; first, again = PA.covered(a, S - a["early"])
-    done = (2.6 - 0.4) / a["layers"][0]["film"]["speed"]; f = again["layers"][0]["film"]
-    assert first["secs"] - done <= PA.STAND_DONE_S + 0.01 and again["cam"] == PA.CLOSER and f["speed"] >= 0.85
-    assert again["secs"] - (2.6 - f["skip"]) / f["speed"] <= PA.STAND_DONE_S and first["secs"] + again["secs"] == pytest.approx(S - a["early"], abs=0.01)
+    assert 0.9 <= PA.STARTS[a] <= 1.05 and PA._head(a, head, scene=True) <= PA.BREATH_S and PA._from({"head": 0.4, "moves": PA.STARTS[a]}) == PA.STARTS[a]
+    b = _clip(str(tmp_path / "b.mp4"), 0.2); PA.read(b, PA.FLOW_PICS)
+    assert b not in PA.STARTS
 
 
 def test_a_figure_before_an_even_wall_is_no_camera_and_holds():

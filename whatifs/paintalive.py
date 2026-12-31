@@ -15,7 +15,8 @@ BREATH_S = 0.4                                # a clip is made so much longer th
 VIEW_LEAST_S = 0.6                            # a shorter view is over before anything has moved
 SLOWEST = 0.6                                 # a view longer than its clip plays it slower, never slower than this; then its last picture stands
 UNDER_WAY, TAIL_LEAST_S, TAIL_SLOWEST = 0.35, 0.25, 0.85      # a clip moves when its step is this share of its own brisk step; a settled tail this long is cut away, first by playing what moves this much slower at most
-STAND_DONE_S, EARLY_MOST, STILL_START_S = 0.5, 0.5, 0.4      # nobody who has finished acting is seen longer than this; the next view may begin so much sooner; a start in which nothing moves for so long is cut away whole
+STAND_DONE_S, EARLY_MOST, STILL_START_S = 0.5, 0.5, 0.4      # nobody who has finished acting is seen longer than this; the next view may begin so much sooner; a start in which nothing moves for so long is cut away
+DEED_LEADS_S = 0.3                              # ... but the deed comes so long before its own word at most; what must stay of the still start is played
 FILM_MOST = 420                               # clips a film may order: every view of an eight and a half minute film
 MINUTES = 50                                  # what the job must still have
 LOT = 48                                      # so many pictures or clips are asked about in one question
@@ -293,30 +294,53 @@ def _in_movement(secs, clip):
 def _file(pic): return re.sub(r"\.up\d+(?=\.[a-z]+$)", "", os.path.basename(str(pic).replace("\\", "/")))      # the phone version shows a finer copy of the same painting (paintcut: quay.up160.png)
 
 
-def lay(plans, known, retime=True):
+def _word(shot):
+    """The second of a scene on which its deed is named: the word of its first sound, else of its first later step; None = no word is known."""
+    shot = shot if isinstance(shot, dict) else {}; t0 = float(shot.get("t0") or 0)
+    got = [float(h["t"]) - t0 for h in shot.get("hits") or [] if isinstance(h, dict) and isinstance(h.get("t"), (int, float)) and h["t"] >= t0]
+    got = got or [float(g["at"]) for g in (shot.get("flow") or {}).get("goes") or [] if isinstance(g, dict) and g.get("at")]
+    return round(min(got), 3) if got else None
+
+
+def _from(clip, word=None, speed=1.0):
+    """The second of its clip a view begins at: a motionless start ("moves" = the second the clip starts to move) is cut away, so far that the deed comes DEED_LEADS_S before its word at most."""
+    head, moves = float(clip.get("head") or 0), float(clip.get("moves") or 0)
+    if not moves: return head
+    return max(0.0, moves - (max(0.0, word - DEED_LEADS_S) * speed if word is not None else 0.0))      # the still start is played as far as the word asks, from its first picture if need be
+
+
+def _begun(clip, secs, lead=0.0):
+    """A whole view's clip as this view shows it: its "head" is where the showing begins."""
+    word = clip.get("word"); word = None if word is None else word + lead
+    speed = _in_movement(secs, {**clip, "head": _from(clip, word)})
+    return {**clip, "head": round(_from(clip, word, speed), 3)}
+
+
+def lay(plans, known, retime=True, shots=()):
     """Every clip this film has, in its places; how many views move. A view that is one picture takes its own clip; every other one the clip of the painting behind it. The same painting in two views
     in a row goes on where it was. Laid again it says the same."""
     from whatifs import flowplan as FP
     pics, ones, moving, last = known.get("pics") or {}, known.get("views") or {}, 0, ("", 0.0); phone = {_file(k): c for k, c in pics.items()}; owned = {}
     for k, (_i, _j, x) in enumerate(views(plans)):
         secs = float(x.get("secs") or 0)
-        for z in ("early", "lead", "replay"): x.pop(z, None)
+        for z in ("early", "lead", "replay", "stands"): x.pop(z, None)
         if isinstance(x.get("was"), list): x["layers"] = x.pop("was")
         for q, _ in grounds(x): q.pop("film", None)
         held = FP.flows(x)
         if held: x["cam"] = framed(x, True)      # its clip carries the movement
         own = (ones.get(name_of(x)) or ones.get(x.get("flow_was"))) if whole(x) else None      # a scene that was told anew plays its old clip until its new one is home (flowplan.again)
         if own:
+            own = {**own, "word": _word(shots[_i]) if _i < len(shots) else None}; shown = _begun(own, secs)
             begin = float((x.get("trim") or {}).get("skip") or 0)      # a view cut to its sound is drawn from the middle of its own clock: its clip begins there too
             x["was"] = x["layers"]
-            x["layers"] = [{"pic": own["still"], "near": 0, "fields": [], "size": 1.0, "film": {"pic": own["pic"], "t0": round(begin, 4), "skip": float(own.get("head") or 0), "speed": round(_in_movement(secs, own), 3)}}] + [copy.deepcopy(q) for q in x["was"] if isinstance(q, dict) and "piece" in q and not any(q is g for g in drawn_ground({"layers": x["was"]}))]
+            x["layers"] = [{"pic": own["still"], "near": 0, "fields": [], "size": 1.0, "film": {"pic": own["pic"], "t0": round(begin, 4), "skip": shown["head"], "speed": round(_in_movement(secs, shown), 3)}}] + [copy.deepcopy(q) for q in x["was"] if isinstance(q, dict) and "piece" in q and not any(q is g for g in drawn_ground({"layers": x["was"]}))]
             owned[k] = own; moving += 1; last = ("", 0.0); continue
         hit, here = False, {}
         for q, at in grounds(x):
             c = pics.get(q["pic"]) or phone.get(_file(q["pic"]))
             if not c: continue
             if not at and q["pic"] in here: q["film"] = dict(here[q["pic"]]); continue      # a change's old side is the very picture that stands behind it
-            skip = last[1] if last[0] == q["pic"] and last[1] + VIEW_LEAST_S < c["secs"] and not at else float(c.get("head") or 0)
+            skip = last[1] if last[0] == q["pic"] and last[1] + VIEW_LEAST_S < c["secs"] and not at else _from(c)
             q["film"] = {"pic": c["pic"], "t0": round(at, 3), "skip": round(skip, 3), "speed": round(_speed(secs - at, c["secs"] - skip), 3)}; hit = True; here.setdefault(q["pic"], q["film"])
             last = (q["pic"], skip + (secs - at) * q["film"]["speed"])
         moving += hit
@@ -328,24 +352,22 @@ def lay(plans, known, retime=True):
 
 def _retime(plans, V, owned):
     """Nobody who has finished acting stands on screen longer than STAND_DONE_S. The view plays slower (TAIL_SLOWEST at least), then the next view begins sooner (the cut moves, the voice does not), and only for
-    what is then still left, the end of the deed is seen once more, closer."""
+    what is then still left, the view keeps the facts ("stands") for the cut to settle (paintfilm.as_cut)."""
     top = {id(q) for q in plans if isinstance(q, dict)}
     for k, x in enumerate(V):
         clip = owned.get(k)
         if not clip: continue
-        film = x["layers"][0]["film"]; head = float(clip.get("head") or 0); done = float(clip.get("end") or clip["secs"]); secs = float(x.get("secs") or 0) + float(x.get("lead") or 0)
+        secs = float(x.get("secs") or 0) + float(x.get("lead") or 0); clip = _begun(clip, secs, float(x.get("lead") or 0))
+        film = x["layers"][0]["film"]; head = film["skip"] = clip["head"]; done = float(clip.get("end") or clip["secs"])
         words = max(TAIL_SLOWEST, float(x.get("secs") or 0) / secs) if x.get("lead") else 1.0      # begun sooner, it plays that much slower: its deeds stay near their words
         film["speed"] = round(min(_in_movement(secs, clip), words), 3); stands = secs - (done - head) / film["speed"]
         if stands <= STAND_DONE_S: continue
         nxt = owned.get(k + 1)
         if nxt and id(x) in top and id(V[k + 1]) in top:
-            room = (nxt["secs"] - float(nxt.get("head") or 0)) / TAIL_SLOWEST - float(V[k + 1].get("secs") or 0)
+            room = (nxt["secs"] - _from(nxt, nxt.get("word"), TAIL_SLOWEST)) / TAIL_SLOWEST - float(V[k + 1].get("secs") or 0)
             early = round(max(0.0, min(stands, EARLY_MOST, room, float(V[k + 1].get("secs") or 0) * (1 / TAIL_SLOWEST - 1), float(x.get("secs") or 0) - VIEW_LEAST_S)), 3)
             if early: x["early"] = V[k + 1]["lead"] = early; stands -= early
-        if stands <= STAND_DONE_S or id(x) not in top: continue
-        rest = round(stands, 3); skip = max(head, done - rest); speed = round(max(TAIL_SLOWEST, min(1.0, (done - skip) / rest)), 3)
-        view = {q: copy.deepcopy(z) for q, z in x.items() if q not in ("early", "lead", "replay", "cover", "bridge", "bridge_out", "letters", "hits", "trim", "span")}
-        view.update(secs=rest, cam=copy.deepcopy(CLOSER)); view["layers"][0]["film"].update(t0=0.0, skip=round(skip, 3), speed=speed); x["replay"] = {"secs": rest, "view": view}
+        if stands > STAND_DONE_S and id(x) in top: x["stands"] = {"secs": round(stands, 3), "done": round((done - head) / film["speed"], 3), "end": round(done, 3)}
 
 
 # ------------------------------------------------------------------ a clip as it came home
@@ -372,8 +394,8 @@ STARTS = {}      # {a clip's file: the second its movement starts}, only where n
 
 
 def _head(path, head, scene):
-    """Where a clip's showing begins: a still start is cut away whole; else a flowing scene loses no more than the breath, for its deeds are ordered by the second."""
-    return max(head, STARTS[path]) if path in STARTS else min(head, BREATH_S) if scene else head
+    """Where a clip's showing begins at the earliest: a flowing scene loses no more than the breath, for its deeds are ordered by the second. A still start is cut where the clip is laid (_from)."""
+    return min(head, BREATH_S) if scene else head
 
 
 def read(path, pics=PICS):
@@ -773,7 +795,7 @@ def order(p, script, wd, take=None, ask=None, room=None, up=False, had=None, fil
             except Exception: done = False
             if key in cut_at and not done: continue
             if not done or (key not in cut_at and read(dest)[0]): shutil.copyfile(src, dest)      # a third of its weight, where that is possible: every drawing machine brings it down
-            c = {"pic": rel, "secs": round(secs, 3), "head": head, **({"end": e} if (e := SETTLES.get(src)) and e < secs else {})}; row = keep[key]
+            c = {"pic": rel, "secs": round(secs, 3), "head": head, **({"end": e} if (e := SETTLES.get(src)) and e < secs else {}), **({"moves": m} if (m := STARTS.get(src, 0)) > head else {})}; row = keep[key]
             if row[0] == "pic": out["pics"][row[1]] = c
             else: c["still"] = f"fields/alive_{key}.png"; out["views"][row[1]] = c
             placed.add(key); (out.get("bought") or {}).pop(key, None); n += 1
@@ -853,7 +875,7 @@ def upright(ups, script):
 def again(p, script, wd):
     """A shot was mended and has a new plan: the clips this film has are laid into it, nothing is asked."""
     known = ((script or {}).get("painted") or {}).get("alive")
-    if isinstance(known, dict) and (known.get("pics") or known.get("views")): _place(script["painted"]["plans"], known)
+    if isinstance(known, dict) and (known.get("pics") or known.get("views")): _place(script["painted"]["plans"], known, script["painted"].get("shots") or [])
 
 
 def share(plans, known):
@@ -892,7 +914,7 @@ def standing(painted, known, lines=()):
 
 def _beside(x, secs, have, before):
     """The moving view beside, for `secs` more seconds: the one before goes on where its clip has enough left; else its clip runs from its head again, seen closer."""
-    c = {k: copy.deepcopy(v) for k, v in x.items() if k not in ("trim", "hits", "letters", "bridge", "bridge_out", "cover", "rain", "span", "early", "lead", "replay")}
+    c = {k: copy.deepcopy(v) for k, v in x.items() if k not in ("trim", "hits", "letters", "bridge", "bridge_out", "cover", "rain", "span", "early", "lead", "replay", "stands")}
     for q in list(c.get("layers") or []):      # a change of the painting is not played twice: the side that stands next to the still view
         side = q["change"].get("to" if before else "from") if isinstance(q, dict) and isinstance(q.get("change"), dict) else None
         if isinstance(side, dict) and side.get("pic"): c["layers"] = [side] + [z for z in c["layers"][1:] if z is not q]
@@ -938,9 +960,9 @@ def covered(plan, secs=0.0):
     return two
 
 
-def _place(plans, known):
+def _place(plans, known, shots=()):
     """The clips into the plans, and after the last day the standing views covered; how many views move."""
-    n = lay(plans, known)
+    n = lay(plans, known, shots=shots)
     if known.get("cut"): cover(plans, known)
     return n
 
@@ -1034,7 +1056,7 @@ def step(p, script, v, wd, take=None, ask=None):
             CF._pays(p, "the look at its mended moving pictures", looks_inr(1, isinstance(painted.get("flow"), dict)), "pictures")
             painted["alive"] = known = {**known, **{k: v for k, v in order(p, script, wd, take, ask, had=known).items() if k in ("pics", "views", "great", "great_more")}}
         except Exception as e: log(f"the mended shots of {p['id']} got no clip of their own ({type(e).__name__}): the painting is shown", "WARN", p["id"])
-    before = json.dumps(painted["plans"], sort_keys=True, default=str); n = _place(painted["plans"], known); all_ = sum(1 for _ in views(painted["plans"]))
+    before = json.dumps(painted["plans"], sort_keys=True, default=str); n = _place(painted["plans"], known, painted.get("shots") or []); all_ = sum(1 for _ in views(painted["plans"]))
     if known.get("said") is None:
         known["said"], known["share"] = n, share(painted["plans"], known); log(f"comic film {p['id']}: {n} of its {all_} views really move ({len(known.get('pics') or {})} paintings and {len(known.get('views') or {})} whole views came alive of {known.get('asked') or 0} asked" + (f"; {known['why']}" if known.get("why") else "") + ")", "INFO", p["id"])
     elif before == json.dumps(painted["plans"], sort_keys=True, default=str): return False
