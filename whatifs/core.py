@@ -2514,6 +2514,11 @@ DEFAULTS = {
   "SHORT_WAKE_OPEN": ("", "auto - help for reach 3: the one Short that is private for a few minutes right now (empty = none); it is made public again from here even when the log tab cannot be read"),
   "HASHTAGS_AFTER_H": ("72", "Help for reach 4: a Short goes up on YouTube without its hashtags and gets them at the end of its description after so many hours; meanwhile Instagram and Facebook captions carry none. 0 = at once"),
   "SECOND_OPENING_ON": ("TRUE", "Help for reach 5: a day after a normal Reel on Instagram one second version goes out as a Trial Reel (only people who do not follow see it): another moment in the first second, the same sound. FALSE = none"),
+  "FLOW_CRAFT_ON": ("TRUE", "31 Dec 2026: TRUE = the director of a flowing film hears that the first picture stands in the deed, that whoever it happens to takes it his own way, what stands close or far, that the body betrays what words hide and that the wielder of a power is calm; FALSE = his order as before"),
+  "LEARN_WORKED_ON": ("TRUE", "31 Dec 2026: TRUE = the writer of a long film hears which moment of our films viewers replayed or shared, which film was passed on most and which won subscribers, and a hit's follow-up hears the replayed moment, and a fall back from such a moment is not counted as viewers leaving; FALSE = only where viewers left"),
+  "FOLLOWUP_OWN_ON": ("TRUE", "31 Dec 2026: TRUE = a long film also gets its follow-up idea when it has five times the middle views of our last ten other films and 2,000 views or more; FALSE = only at 20,000 views. One follow-up a film either way"),
+  "DESC_STORY_FIRST_ON": ("TRUE", "31 Dec 2026: TRUE = the words under a film open on its story and the link to the next film comes after those sentences; FALSE = the link first"),
+  "NOT_SHOWN_ON": ("TRUE", "31 Dec 2026: TRUE = what two or more viewers of a long film asked because it did not show it (what a thing was, who somebody is, why somebody did it) reaches the next film's writer as one line; FALSE = not counted"),
 }
 
 # Cells no person needs any more (31 Dec 2026): their note says so first, on a new Sheet and, by cellmoves.true_notes, on a live one. NEVER_READ: no code reads them. OLDER_ROAD: only the older videos' code

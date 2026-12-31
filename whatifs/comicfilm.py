@@ -1887,12 +1887,14 @@ def _hook_lines(rec):
     return []      # no standard sentence stands under our films (the same words under every one look mass-made): the old opening stands
 
 def describe(rec, nxt="", words=None):
-    """The words under the film: the next film first, when there is one; the best answer line when one waits; two sentences of its story; its chapters; the search words."""
+    """The words under the film: its story in plain words first; then the next film, when there is one, and the best answer line when one waits; its chapters; the search words. Cell DESC_STORY_FIRST_ON FALSE = the link and the line first."""
     from whatifs import names as NM
+    from whatifs.core import S
     head, _, tail = (words or under_words(rec))["description"].partition("\n\n")
     hook = _hook_lines(rec); named = NM.name_line(NM.for_film(rec.get("id"), rec)); lead = [named, ""] if named else []
-    if hook: return "\n".join(lead + ([f"The next film: https://www.youtube.com/watch?v={nxt}", ""] if nxt else []) + hook + [""] + [f"{int(t // 60)}:{int(t % 60):02d} {n}" for t, n in rec["chapters"]] + (["", tail] if tail else []))
-    return "\n".join(lead + ([f"The next film: https://www.youtube.com/watch?v={nxt}", ""] if nxt else []) + [head, ""] + [f"{int(t // 60)}:{int(t % 60):02d} {n}" for t, n in rec["chapters"]] + (["", tail] if tail else []))
+    link = [f"The next film: https://www.youtube.com/watch?v={nxt}", ""] if nxt else []; story = (hook or [head]) + [""]
+    top = story + link + lead if S("DESC_STORY_FIRST_ON", bool) else lead + link + story      # what is seen above "more" is the story
+    return "\n".join(top + [f"{int(t // 60)}:{int(t % 60):02d} {n}" for t, n in rec["chapters"]] + (["", tail] if tail else []))
 
 def line_units(lines, clock):
     """The spoken lines with their seconds on the finished voice, from the clock: [{"i","start","end","text","words"}]; a silent line has no word and is left out."""

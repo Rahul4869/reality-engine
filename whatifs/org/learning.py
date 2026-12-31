@@ -767,6 +767,7 @@ def _short_teach(v, days, st, now):
 # ------------------------------------------------------------------ 26 Dec: where viewers left a long film
 LONG_CURVE_DAYS = (3, 7)
 BACK_LEAST = 3.0      # of 100 who began: a rise of the curve this high is a moment viewers replayed or shared, not the wobble of the graph
+BACK_LOOK = 15      # seconds looked back for the level the curve stood at before such a moment
 
 
 def _left(curve, dur, lm):
@@ -781,8 +782,9 @@ def _left(curve, dur, lm):
     spans = spans or [(pts[i][0] * dur, pts[i + 1][0] * dur, "") for i in range(len(pts) - 1)]
     all_spans = spans; spans = [x for x in spans if x[0] >= lead and x[1] <= end]
     if not spans: return None
-    a, b, text = max(spans, key=lambda x: at(x[0]) - at(x[1]))
-    got = {"s": round(a), "lost": round(100 * (at(a) - at(b)), 1), "line": text}
+    was = (lambda a: min(at(max(0.0, a - k)) for k in range(BACK_LOOK + 1))) if S("LEARN_WORKED_ON", bool) else at      # a fall back from a replayed moment to the old level is nobody leaving
+    a, b, text = max(spans, key=lambda x: was(x[0]) - at(x[1]))
+    got = {"s": round(a), "lost": round(100 * (was(a) - at(b)), 1), "line": text}
     up, s_up, t_up = max((100 * (max([v for x, v in pts if a0 <= x * dur <= b0], default=at(a0)) - at(a0)), a0, t) for a0, b0, t in spans)      # YouTube: it climbs where a part is watched again or shared
     if up >= BACK_LEAST: got["back"] = {"s": round(s_up), "line": t_up}
     if dur > 30:      # JOB K15: the same pull also keeps the door figures (still at 0:30, the worst fall in any 15 s and its line) for longcold, no new request

@@ -194,13 +194,17 @@ NEXT_KEEP = 20                              # films whose last link-line change 
 def next_line(vid): return f"{NEXT_PREFIX} https://www.youtube.com/watch?v={vid}"
 
 def with_next_line(desc, vid):
-    """`desc` with its first link line set to `vid`: the marked line replaced where it stands, else put first. Pure: the rest of the text is untouched."""
+    """`desc` with its next-film line set to `vid`: the marked line replaced where it stands, else put after the first sentences (cell DESC_STORY_FIRST_ON FALSE: put first). The rest of the text is untouched."""
     line = next_line(vid); text = str(desc or "")
     if not text.strip(): return line
     ls = text.split("\n")
     for i, l in enumerate(ls):
         if l.startswith(NEXT_PREFIX): ls[i] = line; return "\n".join(ls)
-    return "\n".join([line] + ls)
+    if not S("DESC_STORY_FIRST_ON", bool): return "\n".join([line] + ls)
+    i = 0
+    while i < len(ls) and (not ls[i].strip() or ls[i].startswith("Best answer last time:")): i += 1      # a line that thanks a viewer is not the story
+    while i < len(ls) and ls[i].strip(): i += 1
+    return "\n".join(ls[:i] + ["", line] + ls[i:])
 
 def _wish_words(f):
     from whatifs import storyshort as SS

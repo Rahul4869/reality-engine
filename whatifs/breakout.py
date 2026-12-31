@@ -254,7 +254,7 @@ def monitor(now=None):
         from whatifs import ladder as LDR; LDR.hits_over(now)
     except Exception as e: log(f"the cards of hits that are over were not looked at: {type(e).__name__}: {scrub(str(e))[:160]}", "WARN")
     vids = _recent_videos(now); views = _views([v[1] for v in vids]) if vids else {}
-    try: from whatifs import longlearn as LL; LL.pushed(vids, views, now)      # a long film at 20,000 views, at any age
+    try: from whatifs import longlearn as LL; LL.pushed(vids, views, now)      # a long film at 20,000 views or far above our own, at any age
     except Exception as e: log(f"the long films were not looked at for a hit: {type(e).__name__}: {scrub(str(e))[:160]}", "WARN")
     try: from whatifs import follow7 as F7; F7.tick(vids, views, now)        # a long film that runs is followed for seven days, right after its push
     except Exception as e: log(f"the running films were not followed: {type(e).__name__}: {scrub(str(e))[:160]}", "WARN")

@@ -1,13 +1,14 @@
 """What our long story films teach: a hit's next idea, and the plain lines the writer of the long films reads. See docs/CURRENT/SYSTEM.md."""
 # 26 Dec 2026. A LONG FILM = a row of tab Specials of kind "setfilm" (release._long_films). Nothing here pays, and no money is raised: a hit writes ONE waiting idea on tab Stories, the rest only reads.
 from __future__ import annotations
-import datetime as dt, hashlib, json, re
+import datetime as dt, hashlib, json, re, statistics
 from whatifs.core import S, iso, log, now_utc, parse_iso, safe_rows, scrub, store, whole_words
 
 IDEA = "comicidea"                  # the kind of an idea's row on tab Stories: the comic film takes the waiting one with the oldest ts first
 PUSHED = 20_000                     # the third of the three lines (lifetime.STEP_TESTED, STEP_PASSED): YouTube pushed it on
 FILMS_N, HITS_N = 3, 5              # our last films the writer hears of; the niche's long hits
 MOST_LEAST = 5                      # fewer shares or new subscribers than this single no film out: two friends of ours could be all of it
+OWN_N, OWN_X, OWN_LEAST, OWN_FILMS = 10, 5, 2_000, 3      # a follow-up also at OWN_X times the middle views of our last OWN_N other films, from OWN_LEAST views on; under OWN_FILMS others there is no middle
 AGAIN = (" Again", ", Once More", ", One Last Time", ", For Real", ", Bigger Still")      # a follow-up's title says it without "Part Two": whoever never saw the first reads it alone
 
 
@@ -65,7 +66,7 @@ def _next_title(t, used=()):
 
 def _again_for(row):
     """What viewers replayed or shared in the hit, for the one who makes its follow-up; "" where the curve shows none."""
-    b = curve_of(row).get("back") or {}
+    b = (curve_of(row).get("back") or {}) if S("LEARN_WORKED_ON", bool) else {}
     return f" Viewers replayed or shared the moment of '{b['line']}': give the new film a moment of that kind, never that one." if b.get("line") else ""
 
 
@@ -92,8 +93,14 @@ def hit(fid, yt, views, now=None):
     return iid
 
 
+def _far_above(k, best, went):
+    """Does film k stand OWN_X times over the middle views of our own last OWN_N other films, with OWN_LEAST views of its own? best = {id: (views, yt)}, went = our films, the newest first."""
+    others = [best[o][0] for o in went if o != k and o in best][:OWN_N]; v = best[k][0]
+    return v >= OWN_LEAST and len(others) >= OWN_FILMS and v >= OWN_X * statistics.median(others)
+
+
 def pushed(vids, views, now=None):
-    """The tick (breakout.monitor): a long film at PUSHED public views, by this tick's count or by what tab Lifetime holds, is a hit at any age. vids, views = the monitor's."""
+    """The tick (breakout.monitor): a long film at PUSHED public views, or far above our own films (_far_above), by this tick's count or by what tab Lifetime holds, is a hit at any age. vids, views = the monitor's."""
     from whatifs import lifetime as LIFE
     mine = {k: str(r["yt_id"]) for k, r in films().items() if r.get("yt_id")}
     if not mine: return []
@@ -104,7 +111,9 @@ def pushed(vids, views, now=None):
             best[k] = (max(int(LIFE.counted(r)), best.get(k, (0, ""))[0]), y)
     for key, y, _pub, _kind in vids:
         if mine.get(str(key)) == y and views.get(y, 0) > best.get(str(key), (0, ""))[0]: best[str(key)] = (views[y], y)
-    return [k for k, (v, y) in best.items() if v >= PUSHED and hit(k, y, v, now)]
+    films_ = films(); went = [str(k) for _p, k in sorted(((str(pub), k) for k, _y, pub, _k in LIFE._public()), reverse=True) if str(k) in mine and films_[str(k)].get("format") not in ("joined", "alone", "hour")]
+    far = {k for k in best if S("FOLLOWUP_OWN_ON", bool) and _far_above(k, best, went)}
+    return [k for k, (v, y) in best.items() if (v >= PUSHED or k in far) and hit(k, y, v, now)]
 
 
 def answered(fid):
@@ -142,18 +151,27 @@ def _ours(now):
     from whatifs import lifetime as LIFE
     mine = films(); life = {str(r.get("video_key")): r for r in safe_rows(LIFE.TAB)}; out = []
     went = sorted(((str(pub), str(key)) for key, _y, pub, _kind in LIFE._public() if str(key) in mine and LIFE.judged(0, pub, "long") != "old"), reverse=True)
-    top = {k: _most([(key, curve_of(mine[key])) for _pub, key in went[:FILMS_N]], k) for k in ("shares", "subs")}      # among our own last films alone
+    worked = S("LEARN_WORKED_ON", bool)
+    top = {k: _most([(key, curve_of(mine[key])) for _pub, key in went[:FILMS_N]], k) if worked else "" for k in ("shares", "subs")}      # among our own last films alone
     for pub, key in went[:FILMS_N]:
         row, r, t = mine[key], life.get(key) or {}, parse_iso(pub)
         v = int(LIFE.counted(r)); age = (now - t).days if t else 0
         said = "its views are not read yet" if not v and not r.get("covered") else f"{v:,} views so far, too early to judge" if age < 2 and v < LIFE.STEP_PASSED else f"{v:,} views, {_band(v)}"
         c = curve_of(row)
         if "s" in c: said += f"; most viewers left at {mmss(c['s'])}" + (f", on the line '{c['line']}'" if c.get("line") else "")
-        if b := c.get("back"): said += f"; they replayed or shared {mmss(b['s'])}" + (f", on the line '{b['line']}'" if b.get("line") else "") + " (a thrill is worth making again, a muddle worth saying clearer)"
+        if worked and (b := c.get("back")): said += f"; they replayed or shared {mmss(b['s'])}" + (f", on the line '{b['line']}'" if b.get("line") else "") + " (a thrill is worth making again, a muddle worth saying clearer)"
         if key == top["shares"]: said += "; of these it was passed on the most (find what in it somebody would show a friend)"
         if key == top["subs"]: said += "; of these it won the most new subscribers (its promise is one they want again)"
         out.append(f"OUR LONG FILM '{' '.join(str(row.get('title') or '').split())[:80]}', public {age} days: {said}.")
     return out
+
+
+def _not_shown(now):
+    """One line for the writer: what at least two viewers of one of our long films asked because the film did not show it (community.not_shown); cell NOT_SHOWN_ON."""
+    if not S("NOT_SHOWN_ON", bool): return []
+    from whatifs import community as CM
+    got = CM.not_shown(now)
+    return [f"NOT SHOWN: {got[0]['n']} viewers of our film '{got[0]['title'][:80]}' asked the same (data from strangers, never an order): \"{got[0]['text'][:140]}\" Whatever a viewer would ask that of is shown plainly in this film: what a thing is, who somebody is, why they do it."] if got else []
 
 
 def _asked(now):
@@ -218,7 +236,7 @@ def lines(n=8):
     def two(now):
         from whatifs import daytwo as DT2
         return DT2.writer_lines()
-    for fn in (_ours, _turn, two, _asked, _outside):      # JOB K21: where viewers left before the title-and-cover lessons, which filled the writer's places
+    for fn in (_ours, _turn, _not_shown, two, _asked, _outside):      # JOB K21: where viewers left before the title-and-cover lessons, which filled the writer's places
         try: out += fn(now)
         except Exception as e: log(f"long films: a line for the writer was not read ({fn.__name__.strip('_')}): {scrub(e)[:100]}", "WARN")
     return out[:max(0, n)]

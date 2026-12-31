@@ -76,7 +76,23 @@ def of_kind(sheets, paper):
     return sheets
 
 
-def asked(power=False): return ORDER % (POWER if power else "")
+# K42's lines in the director's order, each with the words that stood before it: cell FLOW_CRAFT_ON FALSE gives the director those
+CRAFT_WAS = (
+    (" A deciding face or hand close, a huge thing far with a person, the stronger from below.", ""),
+    ("what each face shows and looks at, and what each body does", "what each face shows, and what each body does"),
+    (" how whoever it happens to takes it in his own way,", ""),
+    ("Scene 1, where a stranger stays or leaves, and a great moment (marked \"height\"): the first picture stands IN the deed", "A scene marked \"height\" is a great moment: its first picture stands IN the deed"),
+    ("; a great moment's quiet run-up is the scene before.", ", for its quiet run-up is the scene before."),
+    ("Where words tell a thought, a feeling or a rule, show it in a deed; where they hide one, the body betrays it and we catch it.", "Where the words tell a thought, a feeling or a rule, show the deed in which it can be seen."),
+    (" The calmer the wielder, the mightier.", ""))
+
+
+def crafted(text):
+    for new, old in () if S("FLOW_CRAFT_ON", bool) else CRAFT_WAS: text = text.replace(new, old)
+    return text
+
+
+def asked(power=False): return crafted(ORDER % (POWER if power else ""))
 
 
 def power_seen(look):
