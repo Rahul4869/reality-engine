@@ -46,7 +46,8 @@ PICTURE_TEXT_MOST = 2400         # Google's picture maker reads whole pages: a s
 WIDE_TEXT_MOST = 8000            # the wide kinds: a painted sheet's order has 3,200 to 4,500 letters and was refused at 2,400 on both roads (30 Dec 2026)
 SONG_TEXT_MOST = 4000            # a piece of music: the composer's paper for its part, in plain musical words and seconds
 
-def text_most(kind): return SONG_TEXT_MOST if kind == "music_made" else VOICE_TEXT_MOST if KINDS[kind]["voice"] else WIDE_TEXT_MOST if kind.startswith(("pic_google_wide", "pic_gpt_wide")) else PICTURE_TEXT_MOST if kind.startswith("pic_google") or kind.endswith(("_wide_5s", "_tall_5s", "_8s")) else TEXT_MOST
+WIDE_TEXT_PAGE = {"6": 12000, "6x": 12000, "9": 18000}      # a page with more pictures has more to say (the maker takes 32,000 letters, read 1 Jan 2027): each picture keeps the words it had on a page of four
+def text_most(kind): return WIDE_TEXT_PAGE[kind.rsplit("_", 1)[-1]] if kind.startswith("pic_gpt_wide_") and kind.rsplit("_", 1)[-1] in WIDE_TEXT_PAGE else SONG_TEXT_MOST if kind == "music_made" else VOICE_TEXT_MOST if KINDS[kind]["voice"] else WIDE_TEXT_MOST if kind.startswith(("pic_google_wide", "pic_gpt_wide")) else PICTURE_TEXT_MOST if kind.startswith("pic_google") or kind.endswith(("_wide_5s", "_tall_5s", "_8s")) else TEXT_MOST
 VOICE_CHARS = set("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 ._-")
 GOOGLE_HOST = "generativelanguage.googleapis.com"      # the only host a link from a Google answer is fetched from: the key already goes there
 LINK_MOST = 60 * 1024 * 1024    # the most read from such a link (Omni answers with a link instead of the clip above 4 MB)

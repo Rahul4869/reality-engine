@@ -1302,6 +1302,8 @@ def _check_moment(field_files, sheet, look, episode):
              + (" (the two who love may keep their lids)" if isinstance(sheet.get("grown"), list) else "") + "; true where no person's face shows.") if sheet.get("flow") else ""
     deed = (' Also answer "deed": one true or false for each picture, in order: is what it is meant to show really done in it, seen at one look, whole and unmistakable (whoever hangs has nothing under the feet and is seen '
             'to be held)? And "missing": for each picture "", or in a few plain words what of it is not seen.') if meant and sheet.get("flow") in ("wide", "tall") else ""      # part N, in the same paid look
+    from whatifs import scenerules as SR
+    odd = SR.on() and sheet.get("flow") in ("wide", "tall"); deed += SR.LOOK if odd else ""
     prompt = (f"MOMENT SHEET CHECK. The {n} pictures are the fields of one painted moment sheet, in order. "
               f"The beings ARE painted in the place (do not ask that nobody is in it). "
               f"Check each field: are the named beings ({who}) present in their fields, with whole faces, and hands whole at a glance: four or five fingers are both right, six or a hand that melts is wrong? "
@@ -1331,6 +1333,9 @@ def _check_moment(field_files, sheet, look, episode):
     if deed and isinstance(ans.get("deed"), list) and len(ans["deed"]) == n:
         why = ans.get("missing") if isinstance(ans.get("missing"), list) else []
         sheet["_deed"] = [(i, " ".join(str(why[i] if i < len(why) else "").encode("ascii", "ignore").decode().split())[:160] or "the deed is not seen") for i, x in enumerate(ans["deed"]) if x is False]
+    if odd and (false := SR.misread(ans.get("misread"), n)):      # 1 Jan 2027: what a viewer sees in a second and nobody painted: such a picture is painted once more like one without its deed; a child's face at a grown-up's never stays
+        had = dict(sheet.get("_deed") or []); had.update({i: "; ".join(x for x in (had.get(i), SR.MISREAD[k]) if x) for i, k in false}); sheet["_deed"] = sorted(had.items()); near = {i for i, k in false if k == "child"}
+        if near: bad = [i in near or (bool(bad) and bad[i] is True) for i in range(n)]; ans["ok"] = False; ans["fault"] = "; ".join(x for x in (str(ans.get("fault") or "").strip(), SR.MISREAD["child"]) if x)
     if drawn and isinstance(ans.get("drawn"), list) and any(x is False for x in ans["drawn"]):
         if cast: ans["ok"] = False; ans["fault"] = "; ".join(x for x in (str(ans.get("fault") or "").strip(), FACE_FAULT) if x)      # every scene copies this sheet: painted once more before any scene is bought
         else: log(f"painted sheet {_sid(sheet)}: a head with a nose or eyes that are not solid black and awake, a note", "WARN", episode or "")
@@ -1652,7 +1657,7 @@ def sheet_ready(fid, sheet, wd=None, buy=None, pays=None, look=None, vision=None
                 elif ok_m: log(f"painted sheet {sid}: {TK.PLAIN_FAULT}: the second painting is kept, a note", "WARN", ep)
             missed = sheet.pop("_deed", None) or []
             if ok_m and PG.mends(sheet):      # one wrong picture never has its whole page painted again: it is named, and painted once more with the film's others
-                named_ = [str(f.get("name")) for f in last["fields"]]; say = dict(missed); mend += [{"name": named_[i], "why": fault_m or say.get(i, "")[:200], "lost": i in gone_i} for i in sorted({*say, *gone_i}) if i < len(named_)]; missed = []
+                named_ = [str(f.get("name")) for f in last["fields"]]; say = dict(missed); mend += [{"name": named_[i], "why": "; ".join(x for x in (say.get(i, ""), fault_m if i in gone_i or i not in say else "") if x)[:260], "lost": i in gone_i} for i in sorted({*say, *gone_i}) if i < len(named_)]; missed = []
             elif ok_m and sheet.get("mends"):      # on the mending page: where the first picture can be used, only a better one takes its place
                 gone_i = sorted({*gone_i, *(i for i, _w in missed if i < len(sheet["fields"]) and sheet["fields"][i].get("stands"))}); missed = []
             bad_n = len({i for i, _w in missed} | set(gone_i))

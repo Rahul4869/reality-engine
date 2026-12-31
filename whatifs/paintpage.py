@@ -121,7 +121,7 @@ def settle(p, script):
 def mend(p, script, great=()):
     """Every page of the scenes is home or lost: what came out wrong is painted once more, together, on one page, each with what was wrong said beside it. What opens the film first, then its great scenes (great =
     their pages' ids), then a picture that is gone before one that only lacks its deed. True = that page stands in the list."""
-    from whatifs import flowplan as FP
+    from whatifs import flowplan as FP, scenerules as SR
     from whatifs.core import set_setting
     painted = script["painted"]; sheets = painted["sheets"]
     if "mended" in painted or not S("PAINT_MEND_PAGE", bool) or any(s.get("waits") for s in sheets): return False
@@ -147,5 +147,5 @@ def mend(p, script, great=()):
         f["again"] = f" In the last painting this was wrong and must be right now: {str(m.get('why') or 'it did not show what it says')[:200].rstrip('. ')}."
         if not m.get("lost"): f["stands"] = True      # its first picture can be used: only a better one takes its place
         if f["name"] in hidden: f["hidden"] = hidden[f["name"]]
-    page["mends"] = True; FP.of_kind([page], script.get("paper")); sheets.append(page)
+    page["mends"] = True; SR.apart([page], painted["flow"]); FP.of_kind([page], script.get("paper")); sheets.append(page)
     log(f"comic film {p['id']}: {len(rows)} of its pictures came out wrong: {len(pick)} are painted once more on one page", "INFO", p["id"]); return True

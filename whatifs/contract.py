@@ -1528,7 +1528,8 @@ def run(stage, ctx, ep, write=True, only=None):
         + (f"; NOT PASSED: {', '.join(f'{f} ({str(e)[:80]})' for f, e in unjudged)}" if unjudged else "") + "".join(f"; {w}" for w in offs), "INFO" if not held else "WARN", ep)
     for f_, ev_ in held: log(f"contract {stage} {f_}: {str(ev_)[:240]}", "WARN", ep)          # v11.1: the reason, not just the name
     for r in rows:
-        if r["feature"] in noted and r["feature"] in HOUSE_ROWS: log(f"contract {stage} {r['feature']}: a paper or record of ours is not in order, no film is held for it: {str(r['evidence']).split('): ', 1)[-1][:240]}", "WARN", ep)
+        if r["feature"] in noted and r["feature"] in HOUSE_ROWS: log(f"contract {stage} {r['feature']}: a paper or record of ours is not in order, no film is held for it: {str(r['evidence']).split('): ', 1)[-1][:240]}", "WARN", ep,
+                                                                                    **({"public": f"contract {stage} {r['feature']}: a record of ours is not in order, no film is held for it"} if r["feature"] == "owner_memos_honoured" else {}))      # his words stay in the private log
     if noted: log(f"contract {stage}: behind on record row(s) {', '.join(noted)} - held nothing; the pipeline does the duty at this or the next run (nothing sent)", "WARN", ep)      # ROLES B1
     return {"ok": ok, "failed": held, "rows": rows}
 
