@@ -74,21 +74,43 @@ def lit(tokens):
     return -best[2] if best[0] else None
 
 
+MINT, LILAC = "7DE8A6", "D0A8FF"      # only where two others speak one after the other and both would be red
 def voices(said, hero=()):
-    """{speaker: colour} of a whole Short: the narrator white, the hero gold, the first other blue, everybody after red. hero = the names the hero speaks under."""
+    """{speaker: colour} of a whole Short: the narrator white, the hero gold, the first other blue, everybody after red; two speakers in a row never have the same colour. hero = the names the hero speaks under."""
     from whatifs.breath import _narrator
-    out, mine = {}, {str(h).strip().lower() for h in ("hero", "you", *hero) if str(h or "").strip()}
-    for u in said or []:
-        w = str(u.get("who") or "").strip().lower()
-        if w not in out: out[w] = WHITE if _narrator(w) else GOLD if w in mine else CORAL if SKY in out.values() else SKY
+    out, mine, row = {}, {str(h).strip().lower() for h in ("hero", "you", *hero) if str(h or "").strip()}, [str(u.get("who") or "").strip().lower() for u in said or []]
+    for w in row:
+        if w in out: continue
+        near = {out.get(q) for a, b in zip(row, row[1:]) if a != b and w in (a, b) for q in (a, b) if q != w}
+        out[w] = WHITE if _narrator(w) else GOLD if w in mine else next((c for c in ((CORAL, SKY, MINT, LILAC) if SKY in out.values() else (SKY, CORAL, MINT, LILAC)) if c not in near), LILAC)
     return out
+
+
+LEAST_S, BORROW_S, JOIN_CH = 0.6, 0.25, 24      # no caption stands shorter; so much it may take of its neighbour's time; a joined one has so many letters at most
+def _long_enough(gs):
+    """No caption flashes by: one under LEAST_S is joined with its neighbour in the same line of speech, or stands on into the pause, or takes a moment of the captions beside it."""
+    gs = [dict(g) for g in gs]; ch = lambda *q: sum(len(t["w"]) + 1 for g in q for t in g["tokens"]); secs = lambda g: g["e"] - g["a"]
+    while True:
+        best = None
+        for k, g in enumerate(gs):
+            free = (gs[k + 1]["a"] if k + 1 < len(gs) else 1e9) - g["a"]
+            if secs(g) >= LEAST_S - .01 or free >= LEAST_S: continue
+            for i in (k - 1, k):
+                if 0 <= i < len(gs) - 1 and gs[i]["unit"] == gs[i + 1]["unit"] and (n := ch(gs[i], gs[i + 1])) <= JOIN_CH and (best is None or (gs[i]["tokens"][-1]["end"], n) < best[:2]): best = (gs[i]["tokens"][-1]["end"], n, i)      # two sentences are joined last
+        if best is None: break
+        i = best[2]; a, b = gs[i], gs[i + 1]; ts = a["tokens"] + b["tokens"]; gs[i:i + 2] = [dict(a, e=b["e"], tokens=ts, lit=lit(ts) if a["lit"] is not None or b["lit"] is not None else None, alone=False)]
+    for k, g in enumerate(gs):
+        nxt = gs[k + 1] if k + 1 < len(gs) else None; g["e"] = max(g["e"], min(g["a"] + LEAST_S, nxt["a"] if nxt else 1e9)); need = LEAST_S - secs(g)
+        if need > .01 and k and gs[k - 1]["e"] > g["a"] - .02: d = max(0.0, min(need, BORROW_S, secs(gs[k - 1]) - LEAST_S)); g["a"] -= d; gs[k - 1]["e"] = min(gs[k - 1]["e"], g["a"]); need -= d
+        if need > .01 and nxt: d = min(need, BORROW_S); g["e"] += d; nxt["a"] = max(nxt["a"], g["e"]); nxt["e"] = max(nxt["e"], nxt["a"] + .08)
+    return gs
 
 
 def groups(said, fits=None, hero=()):
     """[{"a", "e", "tokens", "rgb", "lit", "alone"}]: two or three words of one breath, in their speaker's colour. One voice alone: white, and the word that carries the group in gold."""
     from whatifs import shortab as AB
     who = voices(said, hero); one = len(who) < 2; out = []
-    for u in said or []:
+    for n, u in enumerate(said or []):
         ws = shown(u.get("words") or []); gs, cur = [], []
         for w in ws:
             cur.append(w)
@@ -96,10 +118,10 @@ def groups(said, fits=None, hero=()):
         if cur: gs += AB._sentence_groups(cur, 2, fits)
         for j, g in enumerate(gs):
             out.append({"a": g[0]["s"], "e": max(g[0]["s"] + .08, gs[j + 1][0]["s"] if j + 1 < len(gs) else g[-1]["e"] + .12), "tokens": g, "rgb": WHITE if one else who[str(u.get("who") or "").strip().lower()],
-                        "lit": lit(g) if one else None, "alone": len(ws) == 1 and " " not in ws[0]["w"]})
+                        "lit": lit(g) if one else None, "alone": len(ws) == 1 and " " not in ws[0]["w"], "unit": n})
     for a, b in zip(out, out[1:]):      # one caption at a time (RULES 59)
         if a["a"] < b["a"] < a["e"]: a["e"] = b["a"]
-    return out
+    return _long_enough(out)
 
 
 def without_hook(gs, hook, until):

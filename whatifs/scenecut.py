@@ -1835,6 +1835,29 @@ def cover_second(silent, total, wd=None):
     from whatifs import shortread as RD
     return RD.cover_seconds(silent, total)[0]
 
+END_BED_S, END_BED_DB, END_LEAST_DB, END_STEP_S, END_OVER_S = 1.5, -31.0, -38.0, 0.25, 0.6      # 1 Jan 2027 (clip one of film one): a Short comes round; where its end falls silent the turn is heard as a hole
+def _ordered_hush(script, voice, p):
+    """Does the story itself order silence at this Short's end (the hush before a blow, a world that stands still)?"""
+    cut = pieces(voice, p)[-1]; b = cut[1]; a = b - END_BED_S; clock = voice.get("clock") or {}
+    if any(float(x) < b and float(y) > a for _i, x, y in clock.get("alone") or []): return True
+    rows = script.get("rows") or []
+    try: return any(isinstance(r, dict) and r.get("still_world") is True and x / FPS < b and y / FPS > a for r, (x, y) in zip(rows, _spans(script, voice)))
+    except Exception: return False
+
+def end_bed(path, said, script, voice, p, seed="end"):
+    """The place goes on under a Short's last second and a half to its very last sample: where a quarter of a second there lies under END_LEAST_DB, the place's own recording is laid under it from the last word on, unfaded at
+    its end, and the same recording goes on over the first END_OVER_S, so that end and beginning are one place. The story's own hush stays. "" = it is there, or was laid; else why not (a note, never a hold)."""
+    import numpy as np, soundfile as sf
+    from whatifs import stagesound as SO, storysound as SS
+    x, r = sf.read(path, dtype="float64", always_2d=True); n = len(x); step = int(END_STEP_S * r); first = max(0, n - int(END_BED_S * r))
+    quiet = lambda y: [i for i in range(first, max(first + 1, n - step + 1), step) if 10 * np.log10(np.mean(y[i:min(n, i + step)] ** 2) + 1e-12) < END_LEAST_DB]
+    if n < step or not quiet(x) or _ordered_hush(script, voice, p): return ""
+    rows = script.get("rows") or []; k = p.get("s"); row = rows[k] if isinstance(k, int) and 0 <= k < len(rows) and isinstance(rows[k], dict) else {}
+    place, _less, wall = SO._recorded(SO._room(dict(row, kind="scene")) or "outside", row.get("set")); m = n - max(0, min(first, int((max([float(u["end"]) for u in said] + [0.0])) * r))); z = SS.room(place or "wind_leaves", int((m + (o := min(first, int(END_OVER_S * r)))) * SS._SR / r) + 2, SS._rng(seed, "end")) if m > 1 else None
+    if z is None: return "no recording of its place"
+    z = np.asarray(z, np.float64); z = SO._through_a_wall(z, SS._SR) if wall else z; z = np.interp(np.arange(m + o) * SS._SR / r, np.arange(len(z)), z); h = max(1, step // 2); e = np.sqrt(np.convolve(z ** 2, np.ones(h) / h, "same") + 1e-12); z = z / np.maximum(e, np.median(e) * .3) * 10 ** (END_BED_DB / 20)      # held even: a gap between two waves is no hole
+    up = min(m, int(.4 * r)); z[:up] *= np.linspace(0, 1, up); x[n - m:] += z[:m, None]; x[:o] += (z[m:] * np.linspace(1, 0, o))[:, None]; peak = np.abs(x).max(); sf.write(path, x / max(1.0, peak / .98), r); return "it stayed quiet" if quiet(x) else ""
+
 def _finish(lid, st, p, long_, script, voice, wd, src, silent, now):
     """The sound, the words, the opening hook, the cover, the checks of the file, its row, the door."""
     from whatifs import comicfilm as CF, ladder as LAD, publicdoor as DOOR, shorts2 as SH, storyrun as STR
@@ -1849,6 +1872,9 @@ def _finish(lid, st, p, long_, script, voice, wd, src, silent, now):
         chk = VH.check_file(mix, voices, said) or chk
     if chk: SH._STEPS_SEEN.setdefault(ep, {})["heard"] = chk["line"]
     SH._STEPS_SEEN.setdefault(ep, {})["song"] = song_words(script.get("lines") or [], p["i"], p["j"])
+    try: why = end_bed(mix, said, script, voice, p, ep)
+    except Exception as x: why = f"{type(x).__name__}: {scrub(x)[:80]}"
+    if why: log(f"Short {ep}: the bed of its place does not reach its last moment ({why}): it goes on as it is", "WARN", ep)
     hook_png = None
     if p.get("hook"):
         hook_png = os.path.join(wd, "hook.png")

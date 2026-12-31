@@ -26,7 +26,7 @@ def _rows(path):
 
 def test_golden_a_whole_short_read_with_the_sound_off(tmp_path):
     said = _said(LINES); before = repr(said); path = SC.captions(said, str(tmp_path / "a.ass"), hero=("hero", "mo")); R = _rows(path); text = [r[4] for r in R]
-    assert any(t.startswith("900 FEET") for t in text) and any("10,000 GODS" in t for t in text) and any(t.startswith("100 %") for t in text) and "NINE, AND" not in text and "NINE" in text
+    assert any(t.startswith("900 FEET") for t in text) and any("10,000 GODS" in t for t in text) and any(t.startswith("100 %") for t in text) and any(t.startswith("NINE") for t in text)      # 1 Jan 2027: "nine" alone stood 0.3 s; no caption flashes by any more
     assert " / " not in open(path, encoding="utf-8").read() and all(len(t.split()) <= 5 for t in text)
     cap = int(re.search(r"Style: Cap,[^,]+,(\d+)", open(path, encoding="utf-8").read())[1]); big = {r[0]: r[2] and r[2] / cap == pytest.approx(160 / 88, abs=.02) for r in R}      # drawn, a caption's letters are 88 high and these 160
     of = lambda words: next(r for r in R if r[4].startswith(words)); assert all(big[of(w)[0]] for w in ("NO.", "SIT.", "YES!")) and not big[of("KNEEL")[0]]
@@ -99,3 +99,35 @@ def test_a_first_moment_in_which_nothing_moves_is_moved_in_on_and_no_other(tmp_p
     out = SC.join(still, a, SC.captions([], str(tmp_path / "c.ass")), str(tmp_path / "o.mp4"), 6.0); F = RD._frames(out, 180, 320, 0, 2.0); disc = lambda im: (im[..., 0] > 128).sum()
     assert np.mean([np.abs(p.astype(float) - q).mean() for p, q in zip(F, F[1:])]) >= .3
     G = RD._frames(out, 180, 320, 4, 6.0); area = [disc(g) for g in G]; assert area[2] / disc(F[0]) == pytest.approx(1.08 ** 2, rel=.04) and area[-1] == pytest.approx(disc(F[0]), rel=.02)
+
+
+# ------------------------------------------------------------------ the end that comes round
+def _end(tmp_path, tail, clock=None, rows=None):
+    import soundfile as sf
+    r = 48000; x = np.random.default_rng(2).standard_normal(6 * r) * .1; x[4 * r:] *= 10 ** ((tail + 20) / 20) if tail else 0.0; f = str(tmp_path / "m.wav"); sf.write(f, x, r)
+    voice = {"clock": clock or {}, "units": [{"line": 0, "words": [{"w": "so", "s": 10.0, "e": 14.0}]}]}; p = {"i": 0, "j": 0, "s": 0, "t0": 10.0, "t1": 16.0}; said = [{"end": 4.0}]
+    why = SC.end_bed(f, said, {"rows": rows or [{"kind": "scene", "place": "beach", "light": "day"}]}, voice, p); y = sf.read(f, always_2d=True)[0]; q = r // 4; return why, x, y[:, 0], [10 * np.log10(np.mean(y[i:i + q] ** 2) + 1e-12) for i in range(len(y) - 6 * q, len(y) - q + 1, q)]
+
+
+def test_the_place_goes_on_under_the_end_of_a_short(tmp_path):
+    why, x, y, db = _end(tmp_path, None); assert why == "" and min(db) >= -38 and max(db) < -27 and np.allclose(x[48000:3 * 48000], y[48000:3 * 48000], atol=1e-4)      # to the very last quarter; the words before it are untouched
+    assert not np.allclose(x[:4800], y[:4800], atol=1e-3)      # the same recording goes on over the first moment of the next round
+    assert np.sqrt(np.mean(y[-480:] ** 2)) > 10 ** (-40 / 20)      # no fade
+    for places in ("a tower no recording knows", "the void"): assert min(_end(tmp_path, None, rows=[{"kind": "scene", "place": places, "light": "day"}])[3]) >= -38
+
+
+def test_an_end_that_sounds_or_is_silent_by_the_storys_order_is_left_alone(tmp_path):
+    _w, x, y, _db = _end(tmp_path, -34); assert np.allclose(x, y, atol=1e-4)
+    _w, x, y, db = _end(tmp_path, None, clock={"alone": [[0, 14.9, 15.7]]}); assert np.allclose(x, y, atol=1e-4) and min(db) < -60
+
+
+def test_two_speakers_in_a_row_never_have_the_same_colour():
+    said = [{"who": w} for w in ("NARRATOR", "GUARD", "KING", "QUEEN", "KING", "COOK", "QUEEN", "HERO", "NARRATOR", "COOK", "GUARD")]; c = RD.voices(said, ())
+    assert all(c[a["who"].lower()] != c[b["who"].lower()] for a, b in zip(said, said[1:])) and c["narrator"] == RD.WHITE and c["hero"] == RD.GOLD and c["guard"] == RD.SKY
+
+
+def test_no_caption_flashes_by():
+    def unit(who, t, text, per): ws = text.split(); return {"who": who, "words": [{"w": w, "s": t + i * per, "e": t + (i + 1) * per - .01} for i, w in enumerate(ws)]}
+    said = [unit("NARRATOR", 0.0, "The whole wall came down on him at last.", .2), unit("GUARD", 1.82, "Run!", .3), unit("NARRATOR", 2.14, "He ran out into the cold rain.", .22), unit("GUARD", 5.0, "Now.", .2)]; gs = RD.groups(said, None, ())
+    assert min(g["e"] - g["a"] for g in gs) >= .55 and all(a["e"] <= b["a"] + 1e-6 for a, b in zip(gs, gs[1:])) and " ".join(t["w"] for g in gs for t in g["tokens"]).split()[:4] == ["The", "whole", "wall", "came"]
+    assert sum(len(g["tokens"]) for g in gs) == 9 + 1 + 7 + 1      # no word is lost
