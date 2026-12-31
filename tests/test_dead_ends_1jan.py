@@ -5,7 +5,7 @@ import pytest
 
 from tests.test_alive_asks_1jan import T0, Moved, drive, moving, visits      # noqa: F401 - moving is a fixture
 from tests.test_k30_still import quiet      # noqa: F401 - a fixture
-from tests.test_lookfirst_31dec import NORA, Desk, flowing, row, shot      # noqa: F401 - flowing is a fixture
+from tests.test_lookfirst_31dec import NORA, PEOPLE, Desk, flowing, row, shot      # noqa: F401 - flowing is a fixture
 from whatifs import comicfilm as CF, core, freemotion as FM, lookfirst as LF, paintalive as PA
 
 
@@ -95,3 +95,29 @@ def test_two_braked_films_in_a_row_let_only_one_film_a_week_begin(books, monkeyp
     got = january(braked()); assert 5 <= len(got) <= 6 and all(b - a >= 7 for a, b in zip(got[2:], got[3:])), got      # the pipeline never stops for good: one film a week tries whether it goes again
     assert len([k for k, _t in cards if k.startswith("comic_brake_row")]) == 1 and "one new film a week" in next(t for k, t in cards if k.startswith("comic_brake_row"))
     assert len(january({**braked(), "by": "written otherwise"})) >= 12 and len(january(braked(), made=(3, 4, 5, 6, 7, 8, 9, 10, 11, 12))) > 8      # written otherwise since, or a film made since: as before
+
+
+# ------------------------------------------------------------------ small ends
+def test_a_scene_without_people_and_without_a_deed_keeps_its_order_of_before():
+    seen = lambda **more: LF.parse({"rows": [row(1, (), **more)]}, [{"key": "a"}], PEOPLE)
+    assert seen(deed="") == {} == seen(deed="It moves") and seen(acts=0, deed="The wave climbs over the wall of the harbour")["a"]["people"] == []      # an order without any event cost a clip
+
+
+def test_the_public_log_says_nothing_of_what_stands_in_a_painting(capsys, monkeypatch):
+    kept = []; monkeypatch.setattr(core, "_logbuf", kept); looks = "tall woman with long black hair"
+    seen = LF.parse({"rows": [row(1, (NORA, dict(NORA, who="stranger")))]}, [{"key": "a"}], PEOPLE); assert LF.judged({"id": "SC1"}, [{"key": "a", "shot": shot(1)}], seen)
+    PA._brake({"id": "SC1"}, [{"key": f"k{n}"} for n in range(12)], [{"key": f"k{n}"} for n in range(5)], {f"k{n}": f"the {looks} is bald" for n in range(5)})
+    import numpy as np
+    PA.look([("k", [np.zeros((144, 256, 3), np.uint8)] * 6)], "SC1", ask=lambda *a: {"rows": [{"row": 1, "ok": False, "why": f"the {looks} is bald"}]}, good={})
+    said = capsys.readouterr().out; assert "black hair" not in said and "bald" not in said and said.count("[WARN]") + said.count("[INFO]") >= 3
+    assert sum("black hair" in r["message"] for r in kept) == 3      # the private log keeps the whole reason
+
+
+def test_a_desk_films_extra_voices_do_not_hold_it_when_their_model_has_ended(monkeypatch, tmp_path):
+    from whatifs import filmmodels as FMD, governor as G, setfilm as SF, storyvoice as SV
+    monkeypatch.setattr(CF, "WORK", str(tmp_path)); monkeypatch.setattr(CF, "asked", lambda: ("desk", 100.0)); monkeypatch.setattr(CF, "speak", lambda *a, **k: {"seconds": 0.5}); monkeypatch.setattr(CF, "_cast", lambda *a, **k: {})
+    for n in ("_keep", "_sent", "_spent", "_had", "_voices_hold", "_back_in"): monkeypatch.setattr(CF, n, lambda *a, **k: 0.0)
+    monkeypatch.setattr(SF, "_back", lambda *a, **k: {}); monkeypatch.setattr(SF, "_store", lambda *a, **k: None); monkeypatch.setattr(G, "film_holds", lambda *a, **k: True); monkeypatch.setattr(G, "film_over", lambda *a, **k: None)
+    monkeypatch.setattr(SV, "speak", lambda *a, **k: (_ for _ in ()).throw(CF.Waits("submit 404: not found"))); q = {"title": "t", "lines": [{"who": "hero", "say": "One.", "takes": 2}], "paper": {"people": [{"name": "hero"}]}}
+    for gone in (False, True):
+        monkeypatch.setattr(FMD, "voice_gone", lambda kind: gone); p = {"id": "SCOWN", "step": "speaking", "jobs": 0, "rounds": 0, "voice_model": "v4"}; got = CF._own_voices(q, p, T0); assert bool(got.get("ok")) is gone and (p["step"] == "spoken") is gone

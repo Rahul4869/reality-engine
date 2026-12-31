@@ -100,7 +100,7 @@ def parse(got, rows, people):
                 if x["who"] in names: deed = re.sub(rf"(?:\bthe )?(?<![-\w]){re.escape(x['who'])}(?![-\w])", lambda _m, h=_head(x["looks"]): "the " + h, deed)
             deed = _say(deed, 240, names)
             if actor is not None: deed = re.sub(rf"^(?:the {re.escape(_head(seen[actor]['looks']))}|he|she|it) ", "", deed, flags=re.I)      # who does it is said by the order itself
-            if row and seen and (actor is None and acts >= 0 or len(deed.split()) < 3): raise ValueError("nobody acts")
+            if row and (len(deed.split()) < 3 or seen and actor is None and acts >= 0): raise ValueError("nobody acts")
         except (TypeError, ValueError, KeyError, IndexError, AttributeError): continue
         if row: out[row["key"]] = {"light": _say(r.get("light"), 110, names), "people": seen, "crowd": _say(r.get("crowd"), 90, names), "missing": [str(m) for m in r.get("missing") or [] if isinstance(m, str)], "acts": actor, "deed": deed[:1].lower() + deed[1:]}
     return out
@@ -222,7 +222,7 @@ def judged(p, rows, seen, old=()):
     if len(new) >= DOUBT_LEAST and len(new & set(bad)) > DOUBT * len(new):
         log(f"{len(bad)} of {len(seen)} paintings of {p['id']} were called wrong: so many are not believed, each is moved by what is seen in it", "WARN", p["id"]); return {}
     for r in rows:
-        if r["key"] in bad: log(f"the painting of scene {r['shot'].get('n')} of {p['id']} is wrong and is not moved: {scrub(bad[r['key']])[:140]}", "WARN", p["id"])
+        if r["key"] in bad: log(f"the painting of scene {r['shot'].get('n')} of {p['id']} is wrong and is not moved: {scrub(bad[r['key']])[:140]}", "WARN", p["id"], public=f"the painting of scene {r['shot'].get('n')} of {p['id']} is not its scene's and is not moved")
     return bad
 
 

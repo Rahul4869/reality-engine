@@ -537,7 +537,7 @@ def look(rows, ep, ask=None, good=None):
             try: good[rows[n - 1][0]] = max(0, min(len(rows[n - 1][1]), int(r.get("good") or 0)))
             except (TypeError, ValueError): pass
         if not said[n]:
-            log(f"the moving picture {n} of {len(rows)} is not shown: {scrub(why)}", "INFO", ep)
+            log(f"the moving picture {n} of {len(rows)} is not shown: {scrub(why)}", "INFO", ep, public=f"the moving picture {n} of {len(rows)} is not shown")
             if good is not None and 0 < n <= len(rows): good.setdefault("why", {})[rows[n - 1][0]] = why
     return {key: said.get(k + 1) is True for k, (key, _p) in enumerate(rows)}
 
@@ -1397,7 +1397,7 @@ def _brake(p, lot, no, whys):
     from whatifs import comicfilm as CF, lookfirst as LF
     why = f"{len(no)} of its first {len(lot)} moving scenes were refused, and no more are ordered"
     p["alive_brake"] = {"by": LF.sign(), "of": len(lot), "no": len(no), "why": why}; CF._keep(p)
-    log(f"THE BRAKE: comic film {p['id']}: {why}: " + "; ".join(scrub(whys.get(j["key"], "no reason given"))[:60] for j in no), "WARN", p["id"]); return why
+    log(f"THE BRAKE: comic film {p['id']}: {why}: " + "; ".join(scrub(whys.get(j["key"], "no reason given"))[:60] for j in no), "WARN", p["id"], public=f"THE BRAKE: comic film {p['id']}: {why}"); return why
 
 
 def _braked(p):
