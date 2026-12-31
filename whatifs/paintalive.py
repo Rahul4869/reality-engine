@@ -14,6 +14,7 @@ LEAST_S, MOST_S, OPEN_S = 1.8, 5.0, 60.0      # a clip's length; and the first m
 BREATH_S = 0.4                                # a clip is made so much longer than its view: the model takes a breath before anything happens
 VIEW_LEAST_S = 0.6                            # a shorter view is over before anything has moved
 SLOWEST = 0.6                                 # a view longer than its clip plays it slower, never slower than this; then its last picture stands
+UNDER_WAY, TAIL_LEAST_S, TAIL_SLOWEST = 0.35, 0.25, 0.9      # a clip moves when its step is this share of its own brisk step; a settled tail this long is cut away by playing what moves this much slower at most (a deed stays on its word)
 FILM_MOST = 420                               # clips a film may order: every view of an eight and a half minute film
 MINUTES = 50                                  # what the job must still have
 LOT = 48                                      # so many pictures or clips are asked about in one question
@@ -302,6 +303,12 @@ def name_of(x):
 def _speed(secs, have): return 1.0 if secs <= have else max(SLOWEST, have / secs)
 
 
+def _in_movement(secs, clip):
+    """The speed of a whole view's clip: as before, and a little slower where its tail has settled, so that the cut at the view's end lies in the movement."""
+    head = float(clip.get("head") or 0); speed = _speed(secs, clip["secs"] - head)
+    return min(speed, max(TAIL_SLOWEST, _speed(secs, float(clip["end"]) - head))) if clip.get("end") else speed
+
+
 def _file(pic): return re.sub(r"\.up\d+(?=\.[a-z]+$)", "", os.path.basename(str(pic).replace("\\", "/")))      # the phone version shows a finer copy of the same painting (paintcut: quay.up160.png)
 
 
@@ -320,7 +327,7 @@ def lay(plans, known):
         if own:
             begin = float((x.get("trim") or {}).get("skip") or 0)      # a view cut to its sound is drawn from the middle of its own clock: its clip begins there too
             x["was"] = x["layers"]
-            x["layers"] = [{"pic": own["still"], "near": 0, "fields": [], "size": 1.0, "film": {"pic": own["pic"], "t0": round(begin, 4), "skip": float(own.get("head") or 0), "speed": round(_speed(secs, own["secs"] - float(own.get("head") or 0)), 3)}}] + [copy.deepcopy(q) for q in x["was"] if isinstance(q, dict) and "piece" in q and not any(q is g for g in drawn_ground({"layers": x["was"]}))]
+            x["layers"] = [{"pic": own["still"], "near": 0, "fields": [], "size": 1.0, "film": {"pic": own["pic"], "t0": round(begin, 4), "skip": float(own.get("head") or 0), "speed": round(_in_movement(secs, own), 3)}}] + [copy.deepcopy(q) for q in x["was"] if isinstance(q, dict) and "piece" in q and not any(q is g for g in drawn_ground({"layers": x["was"]}))]
             moving += 1; last = ("", 0.0); continue
         hit, here = False, {}
         for q, at in grounds(x):
@@ -345,6 +352,17 @@ def _within(im, w, h):
     n = max(1, round(W * h / H)); out = np.full((h, w, 3), 255, np.uint8); a = (w - n) // 2; out[:, a:a + n] = cv2.resize(im, (n, h), interpolation=cv2.INTER_AREA); return out
 
 
+def pace(step, begin, rate):
+    """(the frame by which a clip is really moving, from `begin` on; the second its movement settles): a slow start creeps and a settled tail stands, and a cut at either is felt as a stop."""
+    import numpy as np
+    low = UNDER_WAY * float(np.percentile(step, 75)); run = [float(np.mean(step[k:k + 4])) >= low for k in range(max(1, len(step) - 3))]
+    last = max((k for k, moving in enumerate(run) if moving), default=len(run) - 1)
+    return next((k for k in range(begin, len(run)) if run[k]), begin), (min(len(step), last + 4) + 1) / rate
+
+
+SETTLES = {}      # {a clip's file: the second its movement settles}, as read() last saw it, only where a standing tail follows
+
+
 def read(path, pics=PICS):
     """(why it is no clip or '', its seconds, the second its movement begins, its few pictures for the look)."""
     import cv2, numpy as np
@@ -359,6 +377,9 @@ def read(path, pics=PICS):
     if max(off) < STILL * 4: return "still", 0.0, 0.0, []
     if max(step) > CUT: return "cut", 0.0, 0.0, []
     begin = next((k for k, o in enumerate(off) if o > 0.12 * max(off)), 0)      # the machine starts from the still painting and takes a breath before anything happens: a shot has no time for it
+    begin, end = pace(step, begin, rate)
+    SETTLES.pop(path, None)
+    if n / rate - end >= TAIL_LEAST_S: SETTLES[path] = round(end, 3)
     return "", n / rate, round(min(max(0.5, n / rate - LEAST_S), max(0, begin - 1) / rate), 3), [whole[round(k * (n - 1) / (pics - 1))] for k in range(pics)]
 
 
@@ -738,7 +759,7 @@ def order(p, script, wd, take=None, ask=None, room=None, up=False, had=None, fil
             except Exception: done = False
             if key in cut_at and not done: continue
             if not done or (key not in cut_at and read(dest)[0]): shutil.copyfile(src, dest)      # a third of its weight, where that is possible: every drawing machine brings it down
-            c = {"pic": rel, "secs": round(secs, 3), "head": head, **({"part": True} if key in cut_at else {}), **({"soft": True} if not os.path.basename(src).startswith("great_") and not _large(src) else {})}; row = keep[key]      # K37: the film's record says both
+            c = {"pic": rel, "secs": round(secs, 3), "head": head, **({"end": e} if (e := SETTLES.get(src)) and e < secs else {}), **({"part": True} if key in cut_at else {}), **({"soft": True} if not os.path.basename(src).startswith("great_") and not _large(src) else {})}; row = keep[key]      # K37: the film's record says both
             if row[0] == "pic": out["pics"][row[1]] = c
             else: c["still"] = f"fields/alive_{key}.png"; out["views"][row[1]] = c
             placed.add(key); (out.get("bought") or {}).pop(key, None); n += 1

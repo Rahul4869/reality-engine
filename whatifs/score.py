@@ -324,6 +324,7 @@ def _silent(script, clock, total, rows_spans, line_spans, landings):
     return None
 
 
+LIVELY = ("EPIC", "PLAYFUL")      # these come in at their strongest clean entry ("enter_at", measured, on the piece's line); a quiet scene keeps the quiet run-up
 LEAN = 0.25      # of a part's seconds: the share its story's kind has in the choice of its music
 
 
@@ -438,7 +439,8 @@ def _pick_piece(mood, name, prev, used, moments=(), part_start=0.0, part_end=0.0
     if picked is None:
         picked = next((x for x in choices if str(x.get("name") or "") != prev), choices[0] if choices else None)
     pname = str((picked or {}).get("name") or "tune")
-    offset = 0.0 if not used.get(pname) else float(SS._rng(name, pname, used[pname]).uniform(8.0, 24.0))
+    offset = float((picked or {}).get("enter_at") or 0) if mood in LIVELY and not calm else 0.0
+    if used.get(pname): offset = float(SS._rng(name, pname, used[pname]).uniform(8.0, 24.0))
     breaks_at = (picked or {}).get("breaks_at") if mood == "EPIC" else None
     if isinstance(breaks_at, (int, float)) and breaks_at >= 0 and moments:
         inside = [float(h) for h in moments if float(part_start) < float(h) <= float(part_end)]
