@@ -1,0 +1,38 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        cmd:
+          - "pip install -q pytest-xdist && python -m pytest tests/test_alive_asks_1jan.py tests/test_audit2_72.py tests/test_click_k21.py tests/test_click_k21_second.py tests/test_clickkept_29dec.py tests/test_comicwrite.py tests/test_countedrules_27dec.py tests/test_dare_28dec.py tests/test_daytwo_27dec.py tests/test_dead_ends_1jan.py tests/test_filmlaws_26dec.py tests/test_first_year_27dec.py tests/test_firstdeed_28dec.py tests/test_firstviewers_29dec.py tests/test_freecredit_26dec.py tests/test_hit_22dec.py tests/test_hitjoin_22dec.py tests/test_job90.py tests/test_k18_second.py tests/test_k18_story.py tests/test_k24b_second_30dec.py tests/test_k26_named_30dec.py tests/test_k26_picture.py tests/test_k26_titles.py tests/test_k26_words.py tests/test_k30_covers.py tests/test_k30_mends.py tests/test_k30_still.py tests/test_k32_nothing_stale.py tests/test_k32_titles.py tests/test_k34_orders.py tests/test_k40_31dec.py tests/test_k40b_31dec.py tests/test_k42_craft_31dec.py tests/test_k42b_31dec.py tests/test_k44_31dec.py tests/test_k44b_31dec.py tests/test_k44c_31dec.py tests/test_k45_followup.py tests/test_k49_skills.py tests/test_lessons_27dec.py tests/test_longage_30dec.py tests/test_longcold.py tests/test_longlearn_26dec.py tests/test_lookfirst_31dec.py tests/test_loss_sticks_26dec.py tests/test_madegood_30dec.py tests/test_nextfilm_27dec.py tests/test_nightfilm_1jan.py tests/test_onepr_g.py tests/test_ow13_follow.py tests/test_papermend_1jan.py tests/test_part2_1jan.py tests/test_partb_d_reorder.py tests/test_partb_words.py tests/test_plotbig_29dec.py tests/test_powerlaw_27dec.py tests/test_public_side_1jan.py tests/test_q1_29dec.py tests/test_readers_1jan.py tests/test_retell_29dec.py tests/test_review_hold_1jan.py tests/test_s1f_f9_subject.py tests/test_sends_2jan.py tests/test_shelf_2jan.py tests/test_storyrules_27dec.py tests/test_t3_winner_seven.py tests/test_third_t8.py tests/test_travelwords_1jan.py tests/test_uses_27dec.py tests/test_v12_ladder.py tests/test_v12_launch.py  -q -n \"$(nproc)\" --dist loadfile -p no:cacheprovider"
+          - "python tools/plan_guard.py"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/ffmpeg
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"
+      - env:
+          CMD: ${{ matrix.cmd }}
+          LIVESIM_SHORT: "1"
+          FILMSIZE: "1"
+        run: |
+          rm .github/workflows/try.yml; mkdir -p out
+          bash -c "$CMD" 2>&1 | tee out/log.txt; exit ${PIPESTATUS[0]}
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: part-${{ strategy.job-index }}
+          path: out
+          retention-days: 2
