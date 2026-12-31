@@ -112,11 +112,12 @@ def _people(script):
     return out or [{"name": "hero"}]
 
 
-def _look_of(person):
+def _look_of(person, changed=False):
+    """The paper's words for how somebody looks; changed = no longer in the first outfit: what the paper had him wear is left out."""
     if not isinstance(person, dict): return _ascii(person, 200)
     parts = []
     for k in ("looks", "look", "appearance", "words", "wears", "hair", "clothes", "habit", "want"):
-        v = person.get(k)
+        v = None if changed and k in ("wears", "clothes") else person.get(k)
         if isinstance(v, (list, tuple)): v = " ".join(str(x) for x in v)
         v = _ascii(v, 240)
         if v and v not in parts: parts.append(v)
@@ -140,9 +141,30 @@ def _for_her(text, script):
     return re.sub(r"\b(he|him|his|himself)\b", lambda m: {"he": "she", "him": "her", "his": "her", "himself": "herself"}[m.group(1)], text.replace("one small man", "one small woman"))
 
 
-def _looks(script):
+def _looks(script, changed=False):
     hero = _hero_person(script)
-    return _look_of(hero) or _ascii(hero.get("name") or "the hero", 120)
+    return _look_of(hero, changed) or _ascii(hero.get("name") or "the hero", 120)
+
+
+def _same(a, b):
+    """Two names of one person: equal, or one stands whole inside the other (Bo, Bo Larsen)."""
+    a, b = (f" {_ascii(x, 60).casefold()} " for x in (a, b))
+    return a.strip() != "" and b.strip() != "" and (a in b or b in a)
+
+
+def _worn(script, idea, named):
+    """{name in a flowing film: the words for what that person wears} of those the thumbnail shows who no longer wear the first outfit (flowplan.worn). The scene shown is the one of the idea's moment (from_line);
+    an idea without such a scene claims nothing: the attached people's picture stands. Shown: the hero; unless he is alone, whoever the idea names, and the second of a love picture's two."""
+    from whatifs import flowplan as FP
+    painted = (script or {}).get("painted"); flow = painted.get("flow") if isinstance(painted, dict) else None; i = idea.get("from_line")
+    if not isinstance(flow, dict) or not isinstance(i, int): return {}
+    at = FP.worn_at(flow, i + 1); changed = at.get("worn") or {}
+    if not changed: return {}
+    everybody = [x["name"] for x in flow.get("people") or []]; first = _hero_person(script).get("name")
+    hero = next((n for n in everybody if n.casefold() == str(first or "").casefold()), next((n for n in everybody if _same(n, first)), None))
+    love = kind_of(script) == "LOVE"; two = love and len(at["who"]) == 2 and hero in at["who"]; text = f"{idea['hero']} {idea['others']} {idea['situation']}"
+    shown = lambda n: n == hero or not (love and idea.get("alone")) and (two and n in at["who"] or any(_same(n, q.get("name")) for q in named) or re.search(r"(?<!\w)" + re.escape(n) + r"(?!\w)", text, re.I))
+    return {n: _ascii(FP.worn(at, n).replace(n, f"{n} (the hero)" if n == hero else n, 1), 500).rstrip(".") for n in changed if shown(n)}
 
 
 def _power_and_price(p, script, none="the power of this film"):
@@ -337,8 +359,9 @@ def order(idea, script, fault=""):
     except Exception as e: log(f"loud cover: the cold start's change was not read ({scrub(e)[:100]})", "WARN")
     build = _for_her(build, script)
     young = TK.has_child(idea["hero"], idea["others"], idea["situation"], _hero_person(script), named)
+    worn = _worn(script, idea, named); new = lambda q: any(_same(n, q.get("name")) for n in worn)      # K33 b: what is worn in the scene it shows
     love = kind == "LOVE"; vals = {"OURS": OURS_LOVE if love else OURS, "PEOPLE": (f"{TK.PEOPLE} {TK.LOVERS}" if love else TK.PEOPLE) if TK.one() and not young else "", "BUILD": build, "TWO": " ".join(x for x in (TWO, TK.HARD.get(kind)) if x), "GROWN": TK.GROWN, "LIGHT": _light(kind, _colour(idea, kind) if idea["word"] else ""), "TITLE": _title(idea, script),
-            "LOOKS": "; ".join([_ascii(idea.get("looks") or _looks(script), 300)] + [f"{_ascii(q.get('name'), 60)}: {_look_of(q)[:200]}" for q in named]),
+            "LOOKS": "; ".join([_ascii(idea.get("looks") or _looks(script, new(_hero_person(script))), 300)] + [f"{_ascii(q.get('name'), 60)}: {_look_of(q, new(q))[:200]}" for q in named] + list(worn.values())),
             "SITUATION": idea["situation"] + (f". WHOEVER SEES IT FEELS AT ONCE: {_ascii(idea.get('feeling'), 160).rstrip(' .')}" if idea.get("feeling") else ""),
             "HERO": idea["hero"], "OTHERS": idea["others"], "PLACE": idea["place"] or "the real place of this scene, with lights and people far off",
             "TEXT": _text(idea, kind)}
@@ -624,11 +647,26 @@ def _kept_rows(p):
 
 
 def _fine(p, slot, part, words, path, refs):
-    """This loud picture by the finer painter, out of the film's leftover; None = Google's road."""
-    from whatifs import paintbuy as PB
+    """This loud picture by the finer painter, out of the film's leftover; None = Google's road. The paper says first that it went out, as for Google's buy: a job killed in it pays it never twice."""
+    from whatifs import comicfilm as CF, paintbuy as PB
     p["loud_buying"] = True      # the sum counts the pictures still planned after this one
-    try: return PB.fine(p, slot, part, words, path, refs, cover=True)
+    try:
+        sent = bool(refs) and PB.fine_room(p, slot, True)
+        if sent: CF._sent(p, part)
+        try: got = PB.fine(p, slot, part, words, path, refs, cover=True)
+        except Exception:
+            if sent: CF._back_in(p)
+            raise
+        if sent and not got: CF._back_in(p)      # got: _kept says so once the picture is in the store
+        return got
     finally: p.pop("loud_buying", None)
+
+
+def _lose(p, part):
+    """Billed and no file: never bought again, by anybody."""
+    from whatifs import comicfilm as CF
+    if part not in (p.get("loud_lost") or []): p.setdefault("loud_lost", []).append(part)
+    CF._keep(p)
 
 
 def _kept(p, wd, n, idea, part, fname, path, fault=""):
@@ -648,7 +686,10 @@ def _buy_one(p, script, wd, ref, n, idea, part, fname, fault="", skip_pays=False
     path = os.path.join(wd, fname)
     slot = f"{p.get('id') or ''}|loud|{part}"
     use_later = SL.pic_later_active(slot, p)
-    if not (use_later and SL.pic_known(slot)) and part not in (p.get("loud_paid") or []) and _fine(p, slot, part, order(idea, script, fault), path, _refs(script, ref)):
+    try: fine = not (use_later and SL.pic_known(slot)) and part not in (p.get("loud_paid") or []) and _fine(p, slot, part, order(idea, script, fault), path, _refs(script, ref))
+    except SL.Unsettled as e:
+        _lose(p, part); return {"n": n, "idea": idea, "path": path, "part": part, "faults": [("lost", f"paid for, but no file came: not bought again ({scrub(e)[:100]})")], "facts": {}}, False
+    if fine:
         p.setdefault("loud_paid", []).append(part); return _kept(p, wd, n, idea, part, fname, path, fault), False
     if not skip_pays and not (use_later and SL.pic_known(slot)):
         p["loud_buying"] = True      # its gate counts the pictures still planned after this one, not this one twice
@@ -679,6 +720,7 @@ def _buy_one(p, script, wd, ref, n, idea, part, fname, fault="", skip_pays=False
         except Exception as e:
             try: CF._back_in(p)
             except Exception: pass
+            if isinstance(e, (SL.Unsettled, SL.Refused)): _lose(p, part)      # billed: a later visit does not order it again
             return {"n": n, "idea": idea, "path": path, "part": part, "faults": [("seller", f"the picture maker gave no loud cover ({scrub(e)[:140]})")], "facts": {}}, False
     return _kept(p, wd, n, idea, part, fname, path, fault), False
 

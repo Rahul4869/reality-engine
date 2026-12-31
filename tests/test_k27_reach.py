@@ -1,5 +1,6 @@
 """JOB K27, five helps for reach (whatifs/reachhelps.py). Each works; each breaks at every step and the post stays as it was; twice is once; a woken
 Short always comes back. All offline: the stand-in platforms, a small film made by ffmpeg here."""
+import contextlib
 import datetime as dt, glob, inspect, json, os, shutil, subprocess
 import pytest
 from whatifs import core, publish as PUB, release as REL, publicdoor as DOOR, reachhelps as RH
@@ -15,11 +16,21 @@ LINES = [[0.2, 5.0, 0, "kling", False, "Your moon just changed its mind."], [6.0
 def _ff(*a): subprocess.run(["ffmpeg", "-y", "-loglevel", "error", *a], check=True, timeout=300)
 
 
+@contextlib.contextmanager
+def _patched():
+    """What is set in here is undone at its end (the proof's serial runner gives `monkeypatch` no `context`: tests/test_v12_floor.py)."""
+    m = pytest.MonkeyPatch()
+    try: yield m
+    finally: m.undo()
+
 @pytest.fixture(scope="module")
-def film(tmp_path_factory):
-    p = str(tmp_path_factory.mktemp("k27") / "master.mp4")
-    _ff("-f", "lavfi", "-i", "testsrc2=size=360x640:rate=30:duration=40", "-f", "lavfi", "-i", "sine=frequency=330:duration=40", "-c:v", "libx264", "-preset", "ultrafast",
-        "-pix_fmt", "yuv420p", "-c:a", "aac", "-ar", "48000", "-shortest", p)
+def film():
+    """Made once a process: a test file asks for no `tmp_path_factory` (tests/test_v12_floor.py)."""
+    from tests.conftest import _TMP
+    p = os.path.join(_TMP, "k27_master.mp4")
+    if not os.path.exists(p):
+        _ff("-f", "lavfi", "-i", "testsrc2=size=360x640:rate=30:duration=40", "-f", "lavfi", "-i", "sine=frequency=330:duration=40", "-c:v", "libx264", "-preset", "ultrafast",
+            "-pix_fmt", "yuv420p", "-c:a", "aac", "-ar", "48000", "-shortest", p)
     return p
 
 
@@ -161,7 +172,7 @@ def RH_row(sid=SID): return REL._short_row(sid)
 def test_hashtags_that_break_leave_the_post_as_it_was_and_come_once_later(film, monkeypatch, step, setting):
     short(film, platforms=("youtube",)); vid = f"FAKE_{SID}.mp4"; before = PUB.yt_read(vid); was = post_of(); due = T0 + 73 * H
     undo = None
-    with monkeypatch.context() as m:
+    with _patched() as m:
         if step == "records_unreadable": m.setattr(RH, "_read", boom)
         elif step == "look_silent": PUB.FAKE_FAULTS["youtube"] = {"look_fail": True}
         elif step == "add_raises": m.setattr(PUB, "yt_add_hashtags", boom)
@@ -265,7 +276,7 @@ def test_each_live_reel_gets_one_story_and_a_second_run_adds_none(film):
                                   "answer_lost", "out_not_written", "door"])
 def test_a_story_that_breaks_at_any_step_leaves_the_post_and_never_goes_twice(film, monkeypatch, step):
     short(film); was = post_of(); undo = None
-    with monkeypatch.context() as m:
+    with _patched() as m:
         if step == "records_unreadable": m.setattr(RH, "_read", boom)
         elif step == "claim_not_written": undo = break_write(m, "Feature_Ledger", feature="story|", status="claim")
         elif step == "try_not_written": undo = break_write(m, "Feature_Ledger", feature="story|", status="try")
@@ -386,7 +397,7 @@ def test_instagram_refusing_trial_reels_is_noted_and_left_for_thirty_days(film):
 @pytest.mark.parametrize("step", ["try_not_written", "ffmpeg", "container", "sending_not_written", "answer_lost", "out_not_written"])
 def test_a_second_opening_that_breaks_leaves_the_post_and_never_goes_twice(film, monkeypatch, step, setting):
     setting("OWN_STORY_ON", "FALSE"); short(film, platforms=("instagram",)); was = post_of(); undo = None
-    with monkeypatch.context() as m:
+    with _patched() as m:
         if step == "try_not_written": undo = break_write(m, "Feature_Ledger", feature="second|", status="try")
         elif step == "ffmpeg": m.setattr(RH, "second_cut", boom)
         elif step == "container": PUB.FAKE_FAULTS["instagram"] = {"make_fail": True}
@@ -456,7 +467,7 @@ def test_a_crash_right_after_private_comes_back_public_also_while_paused(film, m
     def dies(vid, p):
         real(vid, p)
         raise Died()                                                     # the machine is gone: nothing after the call was written
-    with monkeypatch.context() as m:
+    with _patched() as m:
         m.setattr(PUB, "yt_set_privacy", dies)
         with pytest.raises(Died): RH.wake(T0 + 25 * H)
     assert privacy() == "private" and led("wake|youtube") == ["taking"]
@@ -473,7 +484,7 @@ def test_a_wake_that_breaks_on_the_way_down_never_leaves_a_private_short(film, m
     def lost(vid, p):
         real(vid, p)
         raise RuntimeError("planted: the answer was lost")
-    with monkeypatch.context() as m:
+    with _patched() as m:
         if step == "records_unreadable": m.setattr(REL, "records", boom)
         elif step == "look_silent": PUB.FAKE_FAULTS["youtube"]["look_fail"] = True
         elif step == "taking_not_written": undo = break_write(m, "Feature_Ledger", feature="wake|youtube", status="taking")
@@ -499,7 +510,7 @@ def test_a_wake_that_breaks_on_the_way_back_ends_public(film, monkeypatch, step)
     def lost(vid, p):
         real(vid, p)
         raise RuntimeError("planted: the answer was lost")
-    with monkeypatch.context() as m:
+    with _patched() as m:
         if step == "records_unreadable": m.setattr(RH, "_read", boom)
         elif step == "record_tab_gone_for_good": m.setattr(RH, "_read", boom); m.setattr(RH, "_put", boom)
         elif step == "look_silent": PUB.FAKE_FAULTS["youtube"]["look_fail"] = True
@@ -531,7 +542,7 @@ def test_a_short_that_stays_private_is_told_once(film):
 def test_the_quota_being_used_up_waits_and_then_brings_it_back(film, monkeypatch):
     from whatifs import drift as DR
     wake_short(film); RH.wake(T0 + 25 * H)
-    with monkeypatch.context() as m:
+    with _patched() as m:
         m.setattr(DR, "yt_exceeded", lambda b, now=None: True); calls = []; m.setattr(PUB, "yt_set_privacy", lambda *a: calls.append(a))
         RH.restore(T0 + 26 * H); assert not calls and privacy() == "private"
     RH.restore(T0 + 27 * H); assert privacy() == "public"
@@ -549,7 +560,7 @@ def test_a_release_pass_never_takes_a_woken_short_for_the_lock(film, monkeypatch
 
 def test_an_old_record_never_opens_a_short_a_person_closed_weeks_later(film, monkeypatch):
     wake_short(film); RH.wake(T0 + 25 * H)
-    with monkeypatch.context() as m:
+    with _patched() as m:
         break_write(m, "Feature_Ledger", feature="wake|youtube", status="back")          # the closing row never gets written
         RH.restore(T0 + 26 * H); RH.restore(T0 + 27 * H)
     assert privacy() == "public"

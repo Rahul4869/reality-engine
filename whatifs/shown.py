@@ -96,6 +96,11 @@ def _held(vid):
     from whatifs import hdgate as HG
     return (HG.row(vid) or {}).get("state") == HG.BLOCKED
 
+def _was_public(vid):
+    """JOB K33 c: did this channel already have it public (the HD gate's row, the upload ledger)? Then somebody closed it since, and it stays closed."""
+    from whatifs import hdgate as HG, publish as PUB
+    return (HG.row(vid) or {}).get("state") in (HG.PUBLIC, HG.CAP) or any(str(r.get("yt_id")) == vid and r.get("public_at") for r in safe_rows(PUB.LEDGER))
+
 # ------------------------------------------------------------------ the ordered list: each point returns (word, card kind, card key, what he reads); a word alone = nothing of his
 def _public(f, x, now):
     """1. Public? A film nobody ever saw is opened by the one door (hdgate.go_public: the film judge's pass for this cut, nothing of his against it), never in a pause. One that had viewers was closed by somebody: it stays."""
@@ -107,7 +112,7 @@ def _public(f, x, now):
     if REACH.waking(vid): return ("later",)      # private for a few minutes by the wake, which brings it back itself
     if (parse_iso(st.get("publishAt")) or now) > now or HG.row(vid) and HG.row(vid).get("state") == HG.WAITING: return ("timed",)      # its own hour is still to come, or the HD gate has it in hand
     if _held(vid): return ("held",)
-    if _views(x) > 0: return "closed", "film_changed", f"film_changed|{vid}|private", f"it was public and is {pv} now. Look at it in Studio: {STUDIO.format(vid)}"
+    if _views(x) > 0 or _was_public(vid): return "closed", "film_changed", f"film_changed|{vid}|private", f"it was public and is {pv} now. Look at it in Studio: {STUDIO.format(vid)}"
     if paused(): return ("later",)
     ok, note = HG.go_public(vid, now)
     if ok: log(f"shown: {f[0]} stood {pv} on YouTube {(now - f[2]).total_seconds() / 3600:.0f} h after it was sent: it is public now", "WARN", f[0]); return ("opened",)

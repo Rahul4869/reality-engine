@@ -181,6 +181,13 @@ def no_network(monkeypatch):
     yield
 
 @pytest.fixture(autouse=True)
+def old_home(monkeypatch):
+    """K31: no long film is sent while no channel is marked as ours. The older tests send theirs on a Sheet without the mark, as they were written: for them a home is marked. What ships: tests/test_k31_flow.py."""
+    if _test_file() != "test_k31_flow.py":
+        from whatifs import comicfilm as CF
+        monkeypatch.setattr(CF, "_home", lambda: True)
+
+@pytest.fixture(autouse=True)
 def old_stories(monkeypatch):
     """STAGE 1 (24 Dec 2026): the older tests know the five stories and the two people they were written for (data/story/cast/old); as they ship: tests/test_stage1_cast.py, tests/test_stage1_first.py"""
     import json; from whatifs import storyshort as ST

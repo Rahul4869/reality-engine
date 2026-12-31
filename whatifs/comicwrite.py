@@ -4,7 +4,6 @@ import re
 
 # ------------------------------------------------------------------ part 1: the counts (Rs 0, before any picture)
 WPS = 2.8                       # words a second of the voice, for the clock that stands in before there is a voice
-ORDER_SPAN_S = 30               # the words are ordered at the middle of the film's seconds, so many seconds either way
 NEW_GAP_S = 9.0                 # the most seconds between two "new" lines (aim 4 to 8)
 BEAT_GAP_S = 12.0               # the most seconds without a joke, a hurt or a fact
 # PLACE_MOST_S is filmlaws.PLACE_MOST_S (set where FL is imported below): ONE number for a stay in one place, counted on 23 films, 27 Dec 2026; no ceiling on the number of places
@@ -1581,7 +1580,7 @@ Only where the idea itself shuts its people into one place: "one_place": true, a
 A use, made up: a pencil whose drawings come true; he draws a boat, it floats.""" % {"voices": "|".join(VOICE_KEYS), "losses": "|".join(LOSSES)}
 PLOT_WORDS = (("6 to 12 uses: each grants an everyday wish the viewer has had, seen within five seconds, bigger than the last, before more people, the first by second 5; never a thing a phone call could settle.",
                "6 to 12 uses: each grants a wish the viewer really has, at a size nobody has ever seen, against something that should win; its result is seen at once, each is bigger than the last and before more people, the first is done by second 5; never a household chore, never a thing a phone call could settle."),
-              ("A use, made up: a pencil whose drawings come true; he draws a boat, it floats.", "A use, made up: a pencil whose drawings come true; the flood stands at the last street, and he draws a mountain under the whole town."),
+              ("A use, made up: a pencil whose drawings come true; he draws a boat, it floats.", "A use, made up: the flood stands at the last street; he says one word, and a mountain rises under the whole town."),
               ('"seen": "what its picture shows"', '"seen": "what its picture shows, at its greatest"'))      # RULES 42
 STRANGER = """You are a stranger. You know nothing of this story but the scenes below. Answer ONLY with this JSON:
 {"retell": "the story told back in five sentences", "rule": "the one rule of the power, as you understood it", "loss": "what the hero loses, as you understood it",

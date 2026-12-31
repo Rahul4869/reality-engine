@@ -8,7 +8,7 @@ JIO, JIO_WAS = "Google AI Pro (Jio)", "Keep the Jio plan active; renew AI Pro or
 JIO_SAYS = ("renew the plan, or do nothing and Google's free credit leaves the count by itself (a number in your Sheet's Settings line GEMINI_CREDIT_USD_MONTH: set it to 0). "
             "If your Google Drive space came with this plan, it shrinks with it, and while Drive is full no new Short is made: then keep the plan or delete large files.")
 
-EXPIRY_SEED = [("Anthropic key balance check", "2026-12-10", "Check the pipeline's Anthropic key still has a prepaid balance"),      # item 630 (TOOLS I3): was a row named after a Claude plan
+EXPIRY_SEED = [("Anthropic key balance check", "", "Check the pipeline's Anthropic key still has a prepaid balance"),      # item 630 (TOOLS I3): was a row named after a Claude plan
                (JIO, "2028-03-13", JIO_SAYS),
                ("GitHub merge key (GH_MERGE_TOKEN)", "", "GitHub -> Settings -> Developer settings -> Fine-grained tokens -> Regenerate; paste as the secret"),
                ("Relay key (GH_DISPATCH_TOKEN, Cloudflare)", "", "Regenerate the fine-grained token; paste into the Cloudflare Worker secret"),
@@ -31,7 +31,7 @@ def policy_rescue(items):
     note = ""
     try:
         from whatifs.models import ask
-        note = str(ask("policy_rescue", "You protect a faceless, AI-assisted science YouTube channel with original scripts, recurring characters, honest AI labels and "
+        note = str(ask("policy_rescue", "You protect an AI-assisted YouTube channel of painted story films with one narrator, honest AI labels and "
                        + cadence_words() + ". In 4 short plain sentences: what this platform change means for it, what to change, and whether "
                        "to stay paused. No jargon.", json.dumps(items)[:4000], want_json=False, max_tokens=500, fake_key="policy_rescue") or "").strip()[:900]
     except Exception as e: log(f"policy impact note skipped: {scrub(e)[:100]}", "WARN")
@@ -938,7 +938,7 @@ def yearly_look(now=None):
     now = now or now_utc(); y = now.strftime("%Y")
     if S("YEARLY_LOOK_YEAR") == y or now.month > 9 or paused(): return ""
     text = ("Three things only you can look at, once a year. 1. YouTube Studio, Content, column Restrictions: a copyright claim that blocks nothing is shown only there, and it can take a film's money. "
-            "2. The bank card at Google, Anthropic, ElevenLabs and fal: its end date, before it ends. 3. The recovery phone and recovery e-mail of the Google account that owns the channel: whoever loses them loses the channel.")
+            "2. The bank card at Google, Anthropic and fal: its end date, before it ends. 3. The recovery phone and recovery e-mail of the Google account that owns the channel: whoever loses them loses the channel.")
     r = NT.mail("yearly_look", "Three things only you can look at", f"<p>{html.escape(text)}</p>", dedupe_key=f"yearly_look|{y}", text=text)
     set_setting("YEARLY_LOOK_YEAR", y); return r
 

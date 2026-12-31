@@ -172,6 +172,7 @@
   },
   {
     "id": "SOUND_WORLDS_ON",
+    "not_when": ["PAINTED_ON"],
     "said": "The sound bed follows the place and the story's own events.",
     "kind": "switch",
     "read": "Settings SOUND_WORLDS_ON and the sound-world marks of the last five films",

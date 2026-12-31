@@ -74,7 +74,7 @@ def _machine_room(inputs):
     return ok
 
 # ------------------------------------------------------------------ TO2 (REVIEW1 area 3 #7, Duet job 15 F11 / job 16 M1): GitHub's refusals are never silent
-REFUSED_WHAT = {"special.yml": "the job that makes the Shorts and the specials", "claude-build.yml": "a build of a change or a repair",
+REFUSED_WHAT = {"special.yml": "the job that makes the films and the Shorts", "claude-build.yml": "a build of a change or a repair",
                 "fix.yml": "your fix request", "sheets.yml": "the character pictures job", "preview.yml": "the preview job", "preprod.yml": "pre-production (the writing of the next long video ahead of its slot)", "checks.yml": "the checks of a merged change",
                 "lookahead.yml": "the monthly look at a day still to come"}
 REFUSED_KEY = "pipeline_stop|github|"      # one alarm a workflow GitHub refuses to start; it closes by itself at the first start GitHub accepts
@@ -362,7 +362,7 @@ def repair_shut(films=False):
     import datetime as dt
     from whatifs import governor as G, manage, unwatched as UNW
     most = int(S("MAX_REPAIRS_PER_WEEK", float)); since = iso(now_utc() - dt.timedelta(days=7))
-    if most < 1: return "repairs are switched off", "Open your Sheet, tab Settings, and set MAX_REPAIRS_PER_WEEK to 3", False
+    if most < 1: return "repairs are switched off", "Open your Sheet, tab Settings, and set MAX_REPAIRS_PER_WEEK to 1 or more", False
     if sum(str(r.get("message") or "").startswith("repair attempt ") and str(r.get("ts") or "") > since for r in store().rows("Run_Log")) >= most: return f"the week's {most} repairs are used", "Give this card to a coding assistant, or wait: it is asked for again when the week has a place", True
     if manage.paused(): return "the pipeline is paused", "Tap Resume, and the repair starts at the next stop", False
     if UNW.claude_empty(): return "Claude's credit is used up", "Recharge Claude on the page its card names; until then it waits and is tried again by itself", True
@@ -1130,7 +1130,7 @@ def _on_default(row):
         if held:
             log(f"#{n} is not merged by itself: it changes {', '.join(held[:3])}", "WARN")
             _keep_open(row, f"it changes {', '.join(held[:3])} (workflows, tools or a guarded file), so it never merges by itself - tap Merge when you want it live",
-                       hours=_left_h(row), default="waits; expires after 7 days")
+                       hours=_left_h(row), default=f"waits; expires after {MERGE_CARD_DAYS} days")
             return
         ok, msg = merge_pr(n, "auto-merge after 24 h green (decision 11)"); log(msg)
         from whatifs import notify as NT
@@ -1160,7 +1160,7 @@ def _merge_card(pr, kind, note=""):
     tweak = kind == "tweak" and S("AUTO_MERGE_TWEAKS_ON", bool) and not note
     text = f"Change #{pr} ({kind}) is built{'' if kind == 'repair' and note else ' and its checks are running'}. " + ("It merges by itself 24 h after every check is green unless you stop it." if tweak else "Tap Merge when you want it live.") + (f" {note}" if note else "")
     return NT.send("build_ready", text, [("Merge", f"MERGE #{pr}"), ("Reject", f"REJECT #{pr}")], tier="now", urgent=False,
-                   default="auto-merge after 24 h green" if tweak else "waits; expires after 7 days", expires_h=24 if tweak else 24 * 7, dedupe_key=f"build|{pr}")
+                   default="auto-merge after 24 h green" if tweak else f"waits; expires after {MERGE_CARD_DAYS} days", expires_h=24 if tweak else 24 * MERGE_CARD_DAYS, dedupe_key=f"build|{pr}")
 
 NT_REGISTERED = False
 def ensure_registered():

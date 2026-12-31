@@ -1,7 +1,7 @@
 """FROM A FINISHED SCRIPT TO PAINTINGS AND SHOTS: painter sheets, painted shots and one plan a shot, all written by code and the shot writer's model, buying and drawing nothing. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
 
-import copy, functools, hashlib, json, math, re
+import contextlib, copy, functools, hashlib, json, math, re
 from collections import Counter
 
 from whatifs import comicwrite as CW
@@ -502,9 +502,20 @@ def on():
     return bool(S("PAINTED_ON", bool))
 
 
+_CARRIED = []      # while a film's sheets are asked: how many its own money carries (paintfilm), never more than the cell says
+
+
+@contextlib.contextmanager
+def carried(n):
+    _CARRIED.append(max(1, int(n)))
+    try: yield
+    finally: _CARRIED.pop()
+
+
 def _max():
-    try: return max(0, int(S("PAINT_SHEETS_MAX", int)))
-    except Exception: return 14
+    try: most = max(0, int(S("PAINT_SHEETS_MAX", int)))
+    except Exception: most = 14
+    return min(most, _CARRIED[-1]) if _CARRIED else most
 
 
 NOT_OFFERED = {"ripple": "bolts", "roar": "bolts", **dict.fromkeys(("tremble", "fist", "man", "knee", "mouth", "giant", "city", "earth", "sea", "sun", "ground", "veil", "meteor", "ranks", "saw", "wave"))}      # 28 Dec 2026: bodies are painted, code moves air, water, dust, light; rings and a drum skin lie on a painting like a second film

@@ -49,7 +49,7 @@ def effect(provider):
     if provider == "claude" and str(S("STORY_STANDIN") or "").strip() in ("gem_pro", "gem_flash"):
         from whatifs import governor as G, storyshort as STY
         if STY.on() and G.production_room_inr() > 150 and STY.ready_n() < STY.STOCK_LEAST:
-            return "Google's model writes the stories of the Shorts until it is topped up (long films wait); the stories that lie ready are filmed first, and what Claude checks goes to Google's models."
+            return "Google's model writes the stories until it is topped up (long films wait); the stories that lie ready are filmed first, and what Claude checks goes to Google's models."
     return _EFFECT.get(provider, "")
 
 def account_fault(err):

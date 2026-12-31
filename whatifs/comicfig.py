@@ -1,5 +1,5 @@
 """THE COMIC FIGURE: a person put together from drawn pieces (a whole body with a blank round head, and square faces) and made alive by code. It draws no person itself. See docs/CURRENT/SYSTEM.md."""
-# WHY (25 Dec 2026): a story film of 9 to 14 minutes looks like a quick drawn comic: a library of art drawn once, moved by code, at no cost a picture.
+# WHY (25 Dec 2026): a story film of 8 to 11 minutes looks like a quick drawn comic: a library of art drawn once, moved by code, at no cost a picture.
 # The library is a folder (lib, default whatifs/data/comic) with library.json = {"pieces": [...], "faces": [...]}; every coordinate is a share 0 to 1 of its piece (r: of its height).
 # Pure: no money, no model, no network. A wrong row is left out with one line in the log; what is missing is replaced and named once in MISSING; nothing here raises on the library.
 from __future__ import annotations

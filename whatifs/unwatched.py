@@ -403,7 +403,7 @@ def studio_week(now=None):
     NT.send(STUDIO_KIND, STUDIO_TEXT, studio_buttons(), tier="week", default="it closes itself when next week's look comes", dedupe_key=DUT.STUDIO_KEY); return 1
 
 
-# ------------------------------------------------------------------ A16: the USD 40 a month of Google AI Ultra, used in full
+# ------------------------------------------------------------------ A16: Google's monthly credit, used in full (it was Google AI Ultra's USD 40; that plan was dropped, item 1414)
 ULTRA_LAST_D = 4                # the days of a month in which what is left of the credit is known well enough
 
 def _ultra_left(now):
@@ -429,7 +429,7 @@ def pictures_due(now=None):
     import calendar
     from whatifs import sellers as SL, storypics as PICS, storyshort as ST
     now = now or now_utc()
-    if not S("ULTRA_AHEAD_ON", bool) or calendar.monthrange(now.year, now.month)[1] - now.day >= ULTRA_LAST_D or str(S("ULTRA_AHEAD_SHUT") or "") == f"{now:%Y-%m-%d}" or not ST.on(): return False
+    if not S("ULTRA_AHEAD_ON", bool) or calendar.monthrange(now.year, now.month)[1] - now.day >= ULTRA_LAST_D or str(S("ULTRA_AHEAD_SHUT") or "") == f"{now:%Y-%m-%d}" or not ST.on() or not S("STORY_3D_ON", bool): return False      # pictures for a 3D story only while that road is on
     room = _ultra_left(now)
     if room <= 0 or not SL.door("pic_google")[0]: return False
     st = _to_draw(now); return st is not None and room >= PICS.ahead_inr(st)

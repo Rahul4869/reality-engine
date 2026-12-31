@@ -492,7 +492,8 @@ def retitle(later, ask, theirs=(), episode=None, beside=()):
     from whatifs import clickrules as CK, comicwrite as CW
     from whatifs.core import log, scrub
     prompt = "THE TITLES:\n" + "\n".join(f"{n}. {i['title']} (because {'; '.join(f)})" + (f" {KIND.one(i)}" if KIND.of(i) else "") for n, (i, f) in enumerate(later, 1))
-    try: new = CW._json(ask(IDEA_ROLE, prompt, system=KIND.at_head(CK.TITLE_ASK.replace("A twelve-year-old understands it", "It is understood", 1) if KIND.one() else CK.TITLE_ASK, craft="title"), max_tokens=RETITLE_TOKENS, episode=episode, step="titles"))["titles"]
+    said = CK.TITLE_ASK.replace('it begins "What If You"', 'it begins "What If"', 1) if W.on() else CK.TITLE_ASK      # the ask says what screen() asks today
+    try: new = CW._json(ask(IDEA_ROLE, prompt, system=KIND.at_head(said.replace("A twelve-year-old understands it", "It is understood", 1) if KIND.one() else said, craft="title"), max_tokens=RETITLE_TOKENS, episode=episode, step="titles"))["titles"]
     except Exception as e: log(f"comic ideas: no new titles ({scrub(e)[:80]})"); return []
     return screen([dict(i, title=t) for (i, _f), t in zip(later, new if isinstance(new, list) else [])], theirs, beside=beside)[0]
 
@@ -701,7 +702,7 @@ def owner_idea(text, now=None):
     unsafe (unsafe) and nothing too like an idea already waiting or taken (screen's alike test). Its engine, palette, opening and ending are the words allowed now (allowed), as a paper fills them for any idea
     that has none; the newest such idea is written first, older than every other waiting idea."""
     import datetime as dt
-    from whatifs.core import now_utc, parse_iso
+    from whatifs.core import now_utc, parse_iso, whole_words
     from whatifs import storyshort as SS
     words = " ".join(str(text or "").split())
     if not words: return False, "Nothing to save: type the idea itself."
@@ -712,8 +713,8 @@ def owner_idea(text, now=None):
     if bad: return False, f"Not kept as a film idea: it is unsafe ({'; '.join(bad)}), so nothing is saved from it."
     alike = next((str(d.get("title") or "") for _r, d in rows if d.get("state") in ("waiting", "taken")
                   and (SS._share(words, str(d.get("title") or "")) >= ALIKE or SS._share(words, str(d.get("wish") or "")) >= ALIKE)), "")
-    if alike: return False, f"Not kept as a film idea: it is too like '{alike[:80]}', already in the list."
-    title = words if len(words) <= 100 else words[:100].rsplit(" ", 1)[0]
+    if alike: return False, f"Not kept as a film idea: it is too like '{whole_words(alike, 80)}', already in the list."
+    title = whole_words(words, 100)
     free = allowed()
     now = now or now_utc()
     first = min([t for r, _d in rows if (t := parse_iso(r.get("ts")))] + [now]) - dt.timedelta(minutes=1)

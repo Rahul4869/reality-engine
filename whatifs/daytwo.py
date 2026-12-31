@@ -8,7 +8,7 @@ import os
 import statistics
 
 from whatifs import clickrules as CK, longcold as LC
-from whatifs.core import S, iso, log, now_utc, parse_iso, safe_rows, scrub, store
+from whatifs.core import S, iso, log, now_utc, parse_iso, safe_rows, scrub, store, whole_words
 
 KIND = "daytwo"
 WINDOW_MIN_H, WINDOW_MAX_H = 48.0, 168.0      # YouTube's showings and clicks come about 48 hours late (org/seed/platform.json): the film is read on the first day its first full day is there
@@ -74,7 +74,7 @@ def _save(fid, data, now):
 
 
 def _ascii(t):
-    return "".join(c if 32 <= ord(c) < 127 else " " for c in str(t or ""))
+    return "".join(c if 32 <= ord(c) < 127 else " " for c in str(t or "").replace(chr(8217), "'").replace(chr(8216), "'"))
 
 
 def _reach_pair(yt, pub, min_off=0, max_off=2):
@@ -316,8 +316,8 @@ def _lawful(t, words=""):
 def _second_title(row_s, cc, old_title):
     for cand in (cc.get("title_b"), cc.get("alt_title"), row_s.get("title_b")):
         t = " ".join(_ascii(cand).split())
-        if t and t.lower() != old_title.lower() and _lawful(t[:60], _cover_text(cc)):
-            return t[:60]
+        if t and t.lower() != old_title.lower() and _lawful(whole_words(t, 60), _cover_text(cc)):
+            return whole_words(t, 60)
     return ""
 
 
@@ -341,7 +341,7 @@ def _write_title(opening, old_title, fid, words=""):
             ans = M.parse_json(ans)
         t = " ".join(_ascii((ans or {}).get("title") if isinstance(ans, dict) else "").split()).strip(" \"'")
         if len(t) > 60:
-            t = t[:60].rsplit(" ", 1)[0].strip()
+            t = whole_words(t, 60)
         if t and t.lower() != old_title.lower() and _lawful(t, words):
             return t
     except Exception as e:

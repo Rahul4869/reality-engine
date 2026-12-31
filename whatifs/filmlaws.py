@@ -247,12 +247,12 @@ def _click_kept(f):
         out.append(f'line 0: no line "click": mark the line where the title\'s promise is done in the picture by second {CLICK_BY_S:g} "click": true.')
     for i in clicks:
         if f.stop(i) > CLICK_BY_S + 1e-6:
-            out.append(f'{f.at(i)}: the "click" ends after 10 s (after second {CLICK_BY_S:g}), at {f.stop(i):.1f} s: do it earlier or shorten the line.')
+            out.append(f'{f.at(i)}: the "click" ends after {CLICK_BY_S:g} s (after second {CLICK_BY_S:g}), at {f.stop(i):.1f} s: do it earlier or shorten the line.')
     if not mores:
         out.append(f'line 0: no line "more": mark the line by second {MORE_BY_S:g} that says what still greater thing is on its way "more": true.')
     for i in mores:
         if f.T[i][0] > MORE_BY_S + 1e-6:
-            out.append(f'{f.at(i)}: the "more" starts after 50 s (after second {MORE_BY_S:g}), at {f.T[i][0]:.1f} s: move it earlier.')
+            out.append(f'{f.at(i)}: the "more" starts after {MORE_BY_S:g} s (after second {MORE_BY_S:g}), at {f.T[i][0]:.1f} s: move it earlier.')
     if clicks and mores and min(mores) < min(clicks):
         out.append(f'{f.at(min(mores))}: the "more" stands before the "click": say what is coming after the promise is kept.')
     return out

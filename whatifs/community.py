@@ -1,4 +1,4 @@
-"""The jury outside the video: the in-character jury comment, the keyword-parsed jury tally and viewer finds fed to the next episode. See docs/CURRENT/SYSTEM.md."""
+"""Viewers' comments: sorted, answered and mined for finds; the old show's jury comment and tally rest behind JURY_COMMENT_ON. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
 import json, math, re, unicodedata, datetime as dt
 from whatifs.core import S, log, store, iso, now_utc, parse_iso, FAKE, set_setting, scrub

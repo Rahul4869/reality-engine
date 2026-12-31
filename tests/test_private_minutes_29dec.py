@@ -351,7 +351,7 @@ class Month:
                     repair = d in REPAIR_DAYS
                     if BLD.request_build("REPAIR. boom" if repair else "a bigger title", "repair" if repair else "tweak"):
                         self.change(repair); MT.count(self.day)
-                for days, kind, wf, job, mins, what in ((FILM_DAYS, "produce", "Pipeline", "produce", self.film_min, "films"), (SHORT_DAYS, "short", "Special reel", "special", 6, "shorts")):
+                for days, kind, wf, job, mins, what in ((FILM_DAYS, "produce", "Pipeline", "produce", self.film_min, "films"), (SHORT_DAYS, "short", "Films", "special", 6, "shorts")):
                     if d in days and MT.room(kind, self.day)[0]:
                         self.add(wf, (job, mins, False)); setattr(self, what, getattr(self, what) + 1); MT.count(self.day)
         self.usd = round(self.std * 0.006 + self.slim * 0.002, 2); self.rs = round(self.usd * 117)

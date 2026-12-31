@@ -339,6 +339,8 @@ def _answer_film(e, film):
     if fid == "FILM_CAPTIONS":
         for k in ("captions", "captions_made", "srt", "caption"):
             if _truth(film.get(k)): return THERE
+        # a drawn film's own captions go up with it (comicfilm._went), which writes on its row when YouTube did not take them
+        if str(film.get("format") or "") == "comic" and str(film.get("yt_id") or "").strip() and "captions did not upload" not in str(film.get("checks") or ""): return THERE
         return THERE if _walk(film, ("captions", "captions_made", "srt", "caption")) is not None else NOT_THERE
     if fid == "FILM_DESC_CHAPTERS":
         if _truth(film.get("desc_chapters")) and not isinstance(film.get("desc_chapters"), dict): return THERE

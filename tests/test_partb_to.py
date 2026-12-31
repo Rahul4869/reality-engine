@@ -78,7 +78,7 @@ def test_to2_a_start_github_refuses_is_one_alarm_that_leaves_when_github_accepts
     al = [r for r in _rows("pipeline_stop") if r["dedupe_key"] == BLD.REFUSED_KEY + "special.yml"]
     assert len(al) == 1 and al[0]["status"] == "OPEN", al                                                     # ONE row, never only a WARN line
     t = al[0]["text"]
-    assert "GitHub refused to start the job that makes the Shorts and the specials (it answered 403)" in t and "leaves by itself" in t
+    assert "GitHub refused to start the job that makes the films and the Shorts (it answered 403)" in t and "leaves by itself" in t
     assert BLD.dispatch("fix.yml", {"title": "FIX EP1"}) is True                                             # another workflow accepted: this alarm stays
     assert _card(al[0]["id"])["status"] == "OPEN"
     del ans["special.yml/dispatches"]

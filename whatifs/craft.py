@@ -55,8 +55,8 @@ def techniques_text(n=10, topic=None):
     return ("Use a card ONLY where it genuinely serves THIS script (at most one per act); never force it, never copy a scene. TRIAL cards are being measured.\n"
             + "\n".join(out))[:2500]
 
-INTAKE_PROMPT = """You are the head of craft for <<CHANNEL>>, a faceless first-person science "what if" channel. It makes its films in more than one format: one of them
-is a courtroom trial with a recurring cast and a verdict, the others have no cast and no verdict. A new technique was proposed (by the owner or found in an outlier video). Do NOT take it at face value. Reason it through:
+INTAKE_PROMPT = """You are the head of craft for <<CHANNEL>>, a channel of drawn what-if stories told by one narrator.
+It makes long films and upright Shorts. A new technique was proposed (by the owner or found in an outlier video). Do NOT take it at face value. Reason it through:
 1. mechanism: why it works on viewers (attention, curiosity, stakes, rewatch);
 2. fit: for which of OUR topics and formats it adds value (long-form cold open, a specific act, Shorts) and where it would hurt or feel forced;
 3. expected effect: which metric it should move (30-s retention, average % viewed, Shorts stay ratio, subscribers per 1,000) and how strongly (low/medium/high);
@@ -178,8 +178,7 @@ def file_demand(vids):
 
 def research_techniques():
     """Weekly: fetch, extract technique observations (one cheap Gemini call), file them in Technique_Library. Never raises."""
-    from whatifs import storyshort as STY
-    if not S("TECHNIQUE_RESEARCH_ON", bool) or STY.on(): return 0      # its cards are read by the old writers alone (room, shorts2)
+    if not S("TECHNIQUE_RESEARCH_ON", bool): return 0
     try:
         vids = fetch_videos()
         if not vids: return 0
@@ -188,6 +187,8 @@ def research_techniques():
             vids = sorted(vids, key=lambda v: -float(v.get("views") or 0))
             try: log(f"demand signals: {file_demand(vids)} new film(s) of {DEMAND_VIEWS:,} views or more filed")
             except Exception as e: log(f"demand signals not filed: {scrub(e)[:120]}", "WARN")
+        from whatifs import storyshort as STY      # the hits filed above are the long films' writer's too (longlearn._outside); the cards below are read by the old writers alone
+        if STY.on(): return 0
         vids = [x for pair in zip(vids, shorts) for x in pair] + vids[len(shorts):] + shorts[len(vids):]      # long and short side by side: the cap never drops one kind
         from whatifs.models import ask
         rep = ask("flash", P.fill(P.TECHNIQUES, videos=json.dumps(vids, ensure_ascii=False)[:EXTRACT_CHARS]), "Extract now.", fake_key="techniques", temperature=0.2, max_tokens=4000)

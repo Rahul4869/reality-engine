@@ -1,4 +1,5 @@
-name: Voice Lab
+name: Voice Lab (no longer used)
+# It bought the voice samples of the older long videos; while STORY_ON is TRUE (as shipped) it makes none.
 on:
   workflow_dispatch:
 permissions:

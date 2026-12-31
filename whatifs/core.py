@@ -647,7 +647,7 @@ DEFAULTS = {
  "PAUSED_UNTIL": ("", "auto-set by Guardian"),
  "SCENE_FELT_OK": ("FALSE", "The desk's rule of 22 Dec 2026 for the older Shorts, without effect while the stories run (STORY_ON); no program sets it: TRUE once a joined ten-second scene made you feel it. While it is not TRUE no Short of any kind is started or paid for, after your Resume too; Shorts already made are still checked and published"),
  "RESUMED_AT": ("", "auto - K2: when his last Resume ended a pause; Shorts held or crashed before it no longer count toward the 72-hour stop (shorts2.cadence)"),
- "PUBLISH_DAYS": ("Sat", "Old road, retired 26 December 2026 (long films are the drawn story films: 3 a week, 5 after three in a row pass at the first try): US Eastern day(s) of the long-video slots. Owner plan (10 Nov 2026): ONE long video a week, 4 a month; the month's count is capped by STANDARD_MAX_LONG_PER_MONTH and the money governor"),
+ "PUBLISH_DAYS": ("Sat", "Old road, retired 26 December 2026 (long films are the drawn story films: COMIC_WEEK_FIRST begun a week, COMIC_WEEK_THEN while they pass): US Eastern day(s) of the long-video slots. Owner plan (10 Nov 2026): ONE long video a week, 4 a month; the month's count is capped by STANDARD_MAX_LONG_PER_MONTH and the money governor"),
  "PUBLISH_HOUR_ET": ("10:00", "centre of slot, US Eastern"),
  "PUBLISH_JITTER_MIN": ("90", "+/- minutes"),
  "PUBLISH_HOUR_LEARNED": ("", "v12 PK2: auto - the hour (US Eastern, 0-23) the channel's own first-24-hour views chose for long videos; empty = PUBLISH_HOUR_ET is used; never more than one hour a week; delete it to go back"),
@@ -659,7 +659,7 @@ DEFAULTS = {
  "OUTAGE_FREE_TRIES_ON": ("TRUE", "JOB 19 (2): TRUE = a long video's try that failed on an OUTSIDE service (fal, Claude, Google, YouTube did not answer, ran out of balance or refused the key) does not use up the slot's two tries while at least 6 hours are left before the slot, so a one-hour outage never loses the slot. FALSE = every failed try counts, as before"),
  "OUTAGE_FREE_TRIES_MAX": ("3", "DUET 20 (2): at most this many outside-failed tries of ONE slot are free (OUTAGE_FREE_TRIES_ON), shared by every failed row of the slot; the next ones count against its two, so an on-and-off outage pays at most 2 + this many tries a slot. 0 = every try counts"),
  "REEL1_DELAY_MIN": ("15", "minutes after its slot at which a long video's release step runs: is it public? then the channel comment, the carousel of a trial, status LIVE (v12 V2c-b2b: no reel goes out with it; the cell keeps its old name)"),
- "RELEASE_GIVEUP_HOURS": ("24", "a reel release still impossible this many hours after the slot is closed (it never blocks new videos)"),
+ "RELEASE_GIVEUP_HOURS": ("24", "a long video release still impossible this many hours after the slot is closed (it never blocks new videos)"),
  "PRIVATE_ALERT_HOURS": ("2", "email once if the long video is still private this long after its slot"),
  # format
  "RUNTIME_MIN_SEC": ("490", "8:10 (mid-roll ads need 8 minutes)"), "RUNTIME_MAX_SEC": ("540", "9:00 (v12 V1: was 10:00; the first live video ran 13 minutes - shorter until retention earns more)"), "RUNTIME_HARD_MAX_SEC": ("600", "NOT ACTIVE (no code reads this cell): the ceiling the code enforces is RUNTIME_MAX_SEC. Was meant as: the learning loop may not stretch videos beyond this"),
@@ -668,7 +668,7 @@ DEFAULTS = {
  "FPS": ("30", ""),
  # visuals and money
  "STILLS_MIN": ("44", ""), "STILLS_MAX": ("56", ""), "LIVING_STILLS": ("8", ""), "KLING_CLIPS": ("4", "v10.2 (option C): animated scenes per long video (= ANIM_SHOTS)"), "KLING_MIN_CLIPS": ("4", "v10.2 (option C): the budget controller never trims animated scenes below this; it trims living stills, then stills, then runtime"),
- "BUDGET_FLOOR_INR": ("6370", "monthly budget floor; paired with the ceiling for a hard cap (the cap cells: AI and services). THE TOOLS JOIN PART B (h6, h8): this default only seeds a NEW Sheet - his live Sheet holds 5800 (his items 548 and 560, 6 Dec 2026) and changes only by HIS tap on the budget card (governor.budget_figure, never above BUDGET_ALL_IN_INR less GITHUB_MONTH_MOST_INR: Rs 6,375). 6370 = the STANDING NEED (governor.month_need_inr(full_library=True)): the smallest limit, to Rs 10, at which 4 long videos and 12 Shorts with every new tool on (the new voice, the clips' own sound, the Shorts' music) and the sound library full pay the hero clip model (USD 0.02 a second), measured on both clocks, Dec 2026 and Jan 2027 prices; it was 5350, his item 395 of 2 Dec 2026"), "BUDGET_CEILING_INR": ("6370", "hard monthly spending cap: pictures, clips, Claude writing incl. thinking, Gemini incl. TTS, the new voice and sound, retries and repairs - the same seed as BUDGET_FLOOR_INR (the standing need, a NEW Sheet only; his live Sheet holds 5800 and changes only by his tap). It stays the hard cap: the plan is costed with the 1.10 margin, the Rs 300 reserve, the organisation's caps and the chat's cap sit inside it; what yields first when it is too small is governor.YIELD_STEPS (the new tools, never a video, a Short or a hero second); a single month can be overridden in MONTH_CAP_OVERRIDES"), "REVENUE_SHARE": ("0.10", ""),
+ "BUDGET_FLOOR_INR": ("6370", "monthly budget floor; paired with the ceiling for a hard cap (the cap cells: AI and services). This default only seeds a NEW Sheet; a live Sheet changes only by your tap on the budget card (governor.budget_figure, never above BUDGET_ALL_IN_INR less GITHUB_MONTH_MOST_INR)"), "BUDGET_CEILING_INR": ("6370", "hard monthly spending cap: pictures, clips, Claude writing incl. thinking, Gemini incl. TTS, the new voice and sound, retries and repairs - the same seed as BUDGET_FLOOR_INR (a NEW Sheet only; a live Sheet changes only by your tap). It stays the hard cap: the plan is costed with the 1.10 margin, the reserve (MONTH_RESERVE_INR), the organisation's caps and the chat's cap sit inside it; what yields first when it is too small is governor.YIELD_STEPS (the new tools, never a video, a Short or a hero second); a single month can be overridden in MONTH_CAP_OVERRIDES"), "REVENUE_SHARE": ("0.10", ""),
  "USD_INR": ("117", "rupees his card pays for a dollar: Rs 92.2 on 18 Dec 2026 plus the card's 3.5% and its GST plus margin = 99, times 1.18 for India's GST on a foreign online service (Google's own page, read 18 Dec 2026; the other sellers counted the same until each one's page is read). JOB 30 E4: was 99; never below 113.3 (92.2 x 1.0413 x 1.18); his live cell is moved once, only where it still holds 99 (manage.usdinr_upgrade)"),
  "PRICE_STILL_PER_MP": ("0.003", "v10.1: FLUX schnell on fal, USD per megapixel, billed rounded UP to the next whole megapixel (verified 8 Nov 2026)"), "PRICE_THUMB_USD": ("0.08", "premium image, about 2MP"),
  "PRICE_LIVING_USD": ("0.175", "one 5 s living clip (v12 V2d-b; T24a of job 26: USD 0.035 a second at 768p, fal's page read by the desk on 17 Dec 2026; while MOTION_LADDER_ON is TRUE the price per second comes from the model's row in CLIP_MODELS and this cell follows it)"), "PRICE_KLING_USD": ("0.175", "one 5 s animated scene of the hero clip model (v12 V2d; T24a of job 26: USD 0.035 a second at 768p, fal's page read by the desk on 17 Dec 2026; while CLIP_VALUE_ON is TRUE the price per second comes from the model's row in CLIP_MODELS and this cell follows it)"),
@@ -701,7 +701,7 @@ DEFAULTS = {
  "PILOT_DONE": ("FALSE", "auto"),
  "LAUNCH_DONE": ("FALSE", "auto"),
  "FAL_STILL_MODEL": ("fal-ai/flux/schnell", "cheap stills"),
- "FAL_PREMIUM_MODEL": ("fal-ai/flux-pro/v1.1", "thumbnails + reel covers"),
+ "FAL_PREMIUM_MODEL": ("fal-ai/flux-pro/v1.1", "thumbnails"),
  "FAL_LIVING_MODEL": ("heygen/heygen-video/image-to-video", "the model that brings a still to life in a long video (v12 V2d-b: picked from the table CLIP_MODELS by the same rule as the hero clip model and bought by the second; the model this cell named before is licensed for research only on its provider's own page and listing and is never bought while MOTION_LADDER_ON is TRUE)"),
  "FAL_HERO_MODEL": ("heygen/heygen-video/image-to-video", "the hero clip model: every second of a Short and the animated scenes of a long video (v12 V2d: picked by value from the table CLIP_MODELS - the best-ranked model the month's plan can pay, bought by the second; whatifs/clips.py makes the pick again every week and the Model Steward switches and tells you)"),
  "STILL_W": ("1872", "v10.1: still width; 1872x1056 = 1.98 MP is billed as 2 MP, the same price as the old 1632x918, with sharper pictures"), "STILL_H": ("1056", ""),
@@ -712,7 +712,7 @@ DEFAULTS = {
  "STAGE_FRAME_S": ("", "auto - seconds one picture took to draw on Modal's ordinary processors, measured from the closed stage orders (the seconds each machine reported for its scenes over their pictures): the last five figures, comma separated; the middle one (never under 0.05, never over 1.0) stands in place of the shipped 0.32 estimate from the second order on. Empty = no order measured yet, the shipped figure stands"),
  "TALK_LAW_ON": ("TRUE", "TRUE = the talk law (whatifs/talk.py): in a talk the two who speak most stand together, face each other, are mostly seen together from one side of the room, and no walk is faster than a person can go; FALSE = the shot rows exactly as written"),
  "DRIVE_ARCHIVE": ("TRUE", "copy masters to Google Drive"),
- "DRIVE_ARCHIVE_KEEP": ("12", "how many archived masters to keep in Drive (v11: 12, so Case Files countdowns have their cases; about 4 GB)"),
+ "DRIVE_ARCHIVE_KEEP": ("12", "how many archived masters to keep in Drive (about 4 GB at 12)"),
  "KILL_CHECK": ("TRUE", "type KILL in Episodes.kill to stop a video before it goes live"),
  "ANTH_SEARCH_TOOL": ("web_search_20250305", "Claude web-search tool version; if it is refused, ANTH_SEARCH_TOOL_NEXT is tried once, then search is skipped and he is told (v12 DRIFT S6)"),
  "GUARDIAN_SEEN": ("", "auto - policy changes already acted on"),
@@ -772,7 +772,7 @@ DEFAULTS = {
  "AUTO_FIX_PAID_INR": ("30", "most rupees the pipeline itself may spend re-making a failed picture or clip BEFORE it holds a video (a Kling retry is about Rs 25)"),
  "PREFLIGHT_MAIL_DAY": ("", "auto - day the pre-flight email was sent"),
  "HOLD_MAIL_AT": ("", "auto"),
- "API_AUDIT_STATUS": ("not_sent", "not_sent / sent / approved. Tracks the YouTube API audit (SETUP_CHECKLIST Step 4b). You set it to sent after submitting the form; it flips to approved by itself the first time a video goes public"),
+ "API_AUDIT_STATUS": ("not_sent", "not_sent / sent / approved. Tracks the YouTube API audit. You set it to sent after submitting the form; it flips to approved by itself the first time a video goes public"),
  "AUDIT_PRE_APPROVAL_EPISODES": ("1", "how many videos may be uploaded BEFORE the YouTube API audit is approved. YouTube locks videos uploaded before approval to Private for good (no appeal), so more than the 1 you film for the form would be paid for and never seen. 99 = no limit"),
  "AUDIT_NUDGE_AT": ("", "auto - when the last audit reminder email went out"),
  "FIX_MAX_PAID_INR": ("80", "most rupees a one-click fix may spend on re-making failed images/clips"),
@@ -928,8 +928,8 @@ DEFAULTS = {
  "BUDGET_ALL_CARD_AT": ("", "auto - T27 of job 26: when the one card Set Rs 20,000 a month was sent; it is sent once"),
  "BUDGET_ALL_TAP_AT": ("", "auto - T27 of job 26: written LAST by his tap Set Rs 20,000 a month; while it is empty no month is capped by the Rs 20,000 figures"),
  "OWN_PLANS_INR": ("", "the plan you buy yourself inside your Rs 20,000 a month, in rupees: 'YYYY-MM=INR,...', each entry standing from its month until a later one (empty: none). If you stop one, add the month and 0, as 2027-06=0. Shown only: it moves no limit"),
- "BUDGET_ALL_IN_INR": ("6500", "the pipeline's own part of his month, in rupees: AI, services, retries and GitHub's machines, without the plan he buys himself (OWN_PLANS_INR). His tap Set Rs 20,000/month writes 13500 here (Rs 20,000 less Google AI Ultra's Rs 6,500); 6500 is what stands before it. The cap cells (BUDGET_FLOOR_INR, BUDGET_CEILING_INR) are never offered above this less GITHUB_MONTH_MOST_INR; the push's months have their own all-in limit (PUSH_MONEY)"),
- "GITHUB_MONTH_MOST_INR": ("125", "the most GitHub's machines can cost in a month, in rupees - kept out of BUDGET_ALL_IN_INR before the cap cells. His tap Set Rs 20,000/month writes 250 while the code is public, 2000 for a month in which it is private (24 Dec 2026; it was 2790); 125 is what stands before it"),
+ "BUDGET_ALL_IN_INR": ("6500", "the pipeline's own part of his month, in rupees: AI, services, retries and GitHub's machines, without the plan he buys himself (OWN_PLANS_INR). The tap Set Rs 20,000/month writes the pipeline's part of it here; 6500 is what stands before it. The cap cells (BUDGET_FLOOR_INR, BUDGET_CEILING_INR) are never offered above this less GITHUB_MONTH_MOST_INR; the push's months have their own all-in limit (PUSH_MONEY)"),
+ "GITHUB_MONTH_MOST_INR": ("125", "the most GitHub's machines can cost in a month, in rupees - kept out of BUDGET_ALL_IN_INR before the cap cells. His tap Set Rs 20,000/month writes 250 while the code is public or the films are drawn on Modal, else 2000 for a month in which it is private; 125 is what stands before it"),
  "EFFORT_AB_ON": ("FALSE", "TRUE = the script's effort alternates medium / high by episode (recorded as effort_arm) to measure the quality and cost difference"),
  "PROVENANCE_ON": ("TRUE", "TRUE = a provenance record per episode (Show Plan, bible hash, owner decisions, sheet approvals, notebook) goes to Drive for policy appeals; no personal data"),
  "GREENLIGHT_TIERS_ON": ("FALSE", "TRUE = the money email reports how much MEASURED saving could fund an upgraded tier; it never reduces the standard and never spends by itself"),
@@ -1082,7 +1082,7 @@ DEFAULTS = {
  # v9.4a (K126): builds and repairs by Claude Code
  "BUILDS_ON": ("TRUE", "v9.4a: owner-ordered changes and repairs are built by Claude Code in GitHub Actions on the pipeline's own pay-per-use Claude key (secret ANTHROPIC_KEY, the key the writing uses; item 630), inside the build money door (BUILD_EST_USD, BUILD_MAX_USD, BUILDS_MONTH_INR); FALSE = nothing is built automatically"),
  # item 630 (TOOLS I2, AMENDMENT 1): a build is a maintenance job on the pay-per-use key - its money, its cap, its model; nothing rests on a Claude plan
- "BUILD_EST_USD": ("1.5", "USD one build is estimated to cost (the Cost_Log row of a build, marked basis estimate: the action reports no cost to the pipeline). Basis, at the Sonnet price cells: a 40-turn build whose context grows to about 100k tokens (CLAUDE.md 33 KB + docs/CURRENT/SYSTEM.md 130 KB + the code it reads) - cache writes 100k x 1.25 x USD 2/M = 0.25, cache reads 40 x 70k x 0.05 x USD 2/M = 0.28, output with thinking 40 x 2.5k x USD 10/M = 1.00; about USD 1.53. Reconcile against the key's console after the first builds"),
+ "BUILD_EST_USD": ("1.5", "USD one build is estimated to cost (the Cost_Log row of a build, marked basis estimate: the action reports no cost to the pipeline). Basis, at the Sonnet price cells: a 40-turn build whose context grows to about 100k tokens (CLAUDE.md, docs/CURRENT/SYSTEM.md and the code it reads) - cache writes 100k x 1.25 x USD 2/M = 0.25, cache reads 40 x 70k x 0.05 x USD 2/M = 0.28, output with thinking 40 x 2.5k x USD 10/M = 1.00; about USD 1.53. Reconcile against the key's console after the first builds"),
  "BUILD_MAX_USD": ("2", "the hard cap of ONE build in USD, handed to Claude Code as --max-budget-usd (print mode; checked against Claude Code's own spend estimate, which can pass the cap a little); never above what the month's build money has left (builds.dispatch lowers it to that)"),
  "BUILDS_MONTH_INR": ("200", "item 630 AMENDMENT 1: the upper stop of the month's builds in rupees - never extra money: a build is paid only from the maintenance part (BUDGET_MAINT_RESERVE_INR), the month's money free after the videos still to make (governor.split) and, for a repair, the reserve of the days left (MONTH_RESERVE_INR); one these do not hold waits for the 1st - but a repair of a fault that stops the films, which may then take its cost from what the month still has for films, never above the cap, at most two a month"),
  "REPAIRS_FROM_MONTH": ("", "auto - how many repairs of a fault that stops the films were paid from the month's own room this month: month | count (builds._month_room; at most two)"),
@@ -1098,7 +1098,7 @@ DEFAULTS = {
  "EMOTION_NO_REPEAT": ("TRUE", "v10: the same non-awe emotion type never twice in a row"),
  "EMOTION_LAST": ("", "auto - last episode's emotion beat type"),
  "SPECIALS_ON": ("FALSE", "v12 V2c-b2b: FALSE = PAUSED (the redesign of 11 Nov 2026: until a long video of the new code reaches 1,000 views everything that is not the core is paused; the Rs 300 earmark is production money meanwhile). TRUE = specials are MADE and held for you; code posts none (v12 B10: ~15-s cast special reels on SPECIALS_DAYS from their own earmark, kept in your Drive). v10 (K134, owner 2026-11-08)"),
- "SPECIALS_DAYS": ("2,16", "v10: days of the month a special reel is made and posted (twice a month)"),
+ "SPECIALS_DAYS": ("2,16", "v10: days of the month a special is made (code posts none; twice a month)"),
  "SPECIAL_REEL_CAP_INR": ("180", "v10.2: per special reel (4 Kling 3.0 clips + pictures, about Rs 157 at Rs 92/$); was 150"),
  "SPECIALS_EARMARK_INR": ("300", "v10: the owner's +₹300 a month for specials; production can never use it; Runway mode pauses specials"),
  "SHORTS_LINK_MAX": ("4", "v10 (G2): the weekly card lists at most this many winning Shorts to link to their episodes"),
@@ -1372,7 +1372,7 @@ DEFAULTS = {
  "VERDICT_ROTATION_ON": ("TRUE", "v10.1 (K144): the verdict STYLE rotates (hung jury, appeal, plea deal, technicality...) so no two cases end the same way"),
  "VERDICT_STYLE_GAP": ("3", "v10.1: a verdict style is not reused within this many cases"),
  "SCRIPT_SIMILARITY_MAX": ("0.35", "v10.1 (K145): a script more similar than this to one of the last 10 is HELD at the script gate by check originality, in every format, and the card is sent beside it"),
- "CAROUSEL_ON": ("TRUE", "v10.1 (K149): an Instagram 'Case Files' carousel (6 slides from the episode's own stills) goes out with each long video"),
+ "CAROUSEL_ON": ("TRUE", "Old road, retired: v10.1 (K149): an Instagram 'Case Files' carousel (6 slides from the episode's own stills) goes out with each long video"),
  "CAROUSEL_PER_WEEK": ("2", "v10.1: at most this many carousels in 7 days"),
  "WORKER_PUBLIC_URL": ("", "v10.1: the dashboard Worker's base URL (https://...workers.dev); carousel images are served from it for 1 day"),
  "META_AI_LABEL_ON": ("TRUE", "v10.1: Instagram/Facebook posts carry Meta's AI self-disclosure (is_ai_generated; verified 8 Nov 2026)"),
@@ -1388,7 +1388,7 @@ DEFAULTS = {
  "APPEAL_FILM": ("", "auto - 27 Dec 2026: JSON {link, at, films, seconds} of the appeal film last made into the private Drive by whatifs/proof.py; it is never uploaded or sent by the program"),
  "LASTDAY_ON": ("TRUE", "27 Dec 2026: TRUE = a card about a copyright claim, a refused or stopped Partner Program income or a strike carries the worked-out last day, what happens if nothing is done and the one link, and is repeated once when a third of its time is left; FALSE = those cards are sent as before, with no last day"),
  "LASTDAY": ("{}", "auto - 27 Dec 2026: JSON of the last-day matters still open (what was sent, its first day and its last day, whether the one repeat at a third left is done)"),
- "NEWSLETTER_URL": ("", "v10.1: optional https link to the free 'Case Files' newsletter, added to every long description"),
+ "NEWSLETTER_URL": ("", "Old road, retired: v10.1: optional https link to the free 'Case Files' newsletter, added to every long description"),
  "V101_FLIPS_ON": ("TRUE", "v10.1: ONE time: retired Kling 2.1 hero model -> Kling 2.5 Turbo Pro (+ price 0.35), still size 1632x918 -> 1872x1056 (same price), Shorts cap 14 -> 10, hero-still Shorts off; owner values never touched"),
  "V101_FLIPS_DONE": ("", "auto - when the v10.1 flips ran"),
  "SPECIALS_PER_MONTH": ("2", "v10: special reel slots a month (occasions take them first, then SPECIALS_DAYS); paid from SPECIALS_EARMARK_INR"),
@@ -1537,7 +1537,7 @@ DEFAULTS = {
  "GOOGLE_CREDIT_MONTH_INR": ("0", "help desk 3 ruling 9 (19 Dec 2026): his Google AI Pro credit a month in rupees (USD 10, about Rs 924 on 26 December 2026), for the lines billed wholly by Google (org/finance.GOOGLE_LINES) in his spend and in the month's plan; 0 until his ONE claim tap (finance.google_card) sets it - no other road writes it"),
  "GOOGLE_CREDIT_MONTHS": ("", "auto - group 2b (23 Dec 2026): 'YYYY-MM=rupees' for each month he said Google's own page shows his Google AI Pro credit used (finance.google_proof_card): what it paid is not taken from the counted prepaid balance"),
  "GOOGLE_CREDIT_PROVEN_AT": ("", "auto - P1 B (22 Dec 2026): when he said Google's own billing page shows his Google AI Pro credit used (finance.google_proof_card); the credit counts only in the calendar month of this time, 0 in every other"),
- "ULTRA_AHEAD_ON": ("FALSE", "24 Dec 2026 (A16; off by the desk: each month's grant of Google lasts 12 months, so nothing is lost at a month's end): TRUE = in a month's last days, what no film of the month still needs of your Google AI Ultra credit (USD 40) draws the pictures of a story that lies ready, one an hour; its film then starts from them. Only while that credit counts (GOOGLE_CREDIT_MONTH_INR, your Yes of the month, no pause), never your own money"),
+ "ULTRA_AHEAD_ON": ("FALSE", "24 Dec 2026 (A16; off by the desk: each month's grant of Google lasts 12 months, so nothing is lost at a month's end): TRUE = in a month's last days, what no film of the month still needs of your Google credit draws the pictures of a story that lies ready, one an hour; its film then starts from them. Only while that credit counts (GOOGLE_CREDIT_MONTH_INR, your Yes of the month, no pause), never your own money"),
  "ULTRA_AHEAD_SHUT": ("", "auto - the day on which such a try brought no picture: the next one is made the day after"),
  "GOOGLE_CREDIT_PAUSED": ("", "ruling 9 (b): the time a Google billing or quota error was seen while the credit was claimed - the credit counts Rs 0 while set; a Google call that works clears it (steward.account_ok)"),
  "GOOGLE_CREDIT_CARD_FROM": ("2026-12-31", "ruling 9 (a): the first day his free Google credit's claim card may be sent; 2026-12-31 = the day Google's monthly credit began"),
@@ -1781,7 +1781,7 @@ DEFAULTS = {
  "SHORT_PICTURE_MEND_ON": ("TRUE", "PICTURE MEND 15 Dec: each picture of a Short is looked at as it is made (does it show the scene's words; no deformed face or hand, no garbled text) and a faulty one is made again on the spot, at most 2 times, BEFORE its moving clip is bought; FALSE = pictures are first seen on the finished film"),
  "SHORT_WORD_CHECK_ON": ("TRUE", "The open rows, row 7 (23 Dec 2026): before the voice of a form D Short, its title, first line, description and spoken text pass one free word check (wordcheck): medical advice, a danger to copy, harm to children, advertiser-unsafe words, a title nearly the same as a niche Short we studied. A hit is written again, once; an unsafe one that stays holds that script. Rs 0 beside the writer's one fix, which is in the plan. FALSE = no such check"),
  "SHORT_NEXT_BEST_ON": ("TRUE", "The open rows, row 4 (23 Dec 2026): a script that after its fix rounds still breaks a hard rule (shorthook.hard_text: what a later gate holds the film for) costs no voice and no picture: the next best of the scripts already written takes its place, Rs 0; none passes = nothing more is paid and the topic goes back with the reason for its next writer. Variety and style never hold. FALSE = the paid mend before the voice, as before"),
- "STORY_ON": ("TRUE", "The story road (23 Dec 2026; ships TRUE since 24 Dec: a new or restored Sheet never brings the older road back): TRUE = every new Short is a story between people, found, written and made by the pipeline itself: a figure speaks in his or her own voice, the sound comes from inside the one who feels; the older topics, forms and the first list of danger films rest. FALSE = every Short is made as before"),
+ "STORY_ON": ("TRUE", "The story road (23 Dec 2026; ships TRUE since 24 Dec: a new or restored Sheet never brings the older road back): TRUE = the story road: every film is a story between people, found, written and made by the pipeline itself; the older topics, forms and the first list of danger films rest. FALSE = every Short is made as before"),
  "STORY_CLIPS": ("7", "The story road: how many shots of a story are PLANNED as real moving clips, a price told to its writer; more than 7 is counted as 7 (24 Dec 2026). It holds nothing: a story that is better with more has more, and the money of one film (STORY_FILM_MAX_INR) is the wall. A person who is seen for longer than a second is always one, the code moves only camera, light, letters and things"),
  "STORY_TRIES": ("1", "The story road: how many tries every picture of a story gets on the free machine at once, the one without a fault and with the most appeal is taken (1 to 3); the first picture and the hero pictures get one more"),
  "STORY_GRADE": ("1.5", "The story road's look (24 Dec 2026): how many times stronger the colours of a pale film become, its pictures and its clips alike, skin protected, and the room behind the people a little darker. A film that is strong already is not touched, one that is near it gets less. 1 = off; 2 is the most"),
@@ -1893,7 +1893,7 @@ DEFAULTS = {
   "CAUSE_SEEN_ON": ("TRUE", "Cause seen (29 Dec 2026): TRUE = every painted deed shows its cause and effect in ONE shot (a layer of the doer, a carries layer whose path starts at the doer and ends at the target, a hits at the target at the end of that path, after which the target changes its own pose or look; the first deed always so, a later target alone only when the flying thing enters from the side it left), the film has one power_look that is reused identically with a contrasting foe colour and spoken-word powers are lettered loudly by code, non-ordinary beings carry 4 to 6 fixed expects features in the sheet order and the bought-sheet look asks without the name what it would call the being; FALSE = as before"),
   "PAINTED_ON": ("FALSE", "Painted films (whatifs/paintplan.py): TRUE = a long film's finished script is planned as paintings that live (painter sheets, painted shots, one plan a shot, all by code from the script) instead of the stage figures; FALSE = nothing changes and no painted plan is asked or drawn. And painted sheets (whatifs/paintbuy.py): TRUE = a long film's pictures and painted places are bought as painted sheets (one wide picture of four fields, cut and measured by paintbuy), and the one cost line painted_sheets replaces the pictures and skins lines in paid_steps; FALSE = as before and nothing changes anywhere"),
   "PAINT_FINISH_ON": ("TRUE", "Painted films (whatifs/finish.py): TRUE = every scene of a painted film, and of its Short, passes once through the finishing look while it is encoded: one light for the whole scene (dark ones are lifted, ink and night stay black), richer colour, depth, a glow on what shines and crisp lines. The painted thumbnail is not touched. A scene whose finish fails goes in as it was drawn, with a line in the run log. FALSE = the scenes as they are drawn."),
-  "PAINT_FLOW_ON": ("TRUE", "Painted films (whatifs/flowplan.py): TRUE = the film is made of unbroken scenes of 3 to 5 seconds (what opens it and is bought: 6 to 7.6): one painting with everybody in it for each, played on in one go by the month's film machine, the Short's scenes painted anew upright; a director's answer that cannot be read twice, or a film stop (COMIC_FILM_MAX_INR) that carries paintings for less than two of five scenes = the film is made the way below; FALSE = shots laid of painted figures over painted places, each with a small clip of its own. Needs PAINT_ALIVE_ON"),
+  "PAINT_FLOW_ON": ("TRUE", "Painted films (whatifs/flowplan.py): TRUE = the film is made of unbroken scenes of 3 to 5 seconds (what opens it and is bought: 6 to 7.6): one painting with everybody in it for each, played on in one go by the month's film machine, the Short's scenes painted anew upright; a director's answer that cannot be read, or a film stop (COMIC_FILM_MAX_INR) that carries paintings for less than two of five scenes = the film waits and is asked again; a voice without lines or times = it is made the way below and stays private; FALSE = shots laid of painted figures over painted places, each with a small clip of its own. Needs PAINT_ALIVE_ON"),
   "PAINT_ALIVE_ON": ("TRUE", "Painted films (whatifs/paintalive.py): TRUE = before a painted film is drawn, every one of its views is made to really move by the month's film machine, as many as its share of the credit carries, and so is every view of its phone Short; each clip is looked at before it is shown and a refused one made once more; FALSE, no key or no credit left = the paintings stand still and only the camera and the figures move"),
   "PAINT_ALIVE_USD": ("5.5", "Painted films: the most US dollars one film's moving views may use (an 8.5-minute film with every view moving: about 4.2, and a second start for refused clips). Out of the month's free credit (FREE_MOTION_USD_MONTH); past it only while FREE_MOTION_PAID_ON is TRUE, and then under the film's own rupee stop"),
   "PAINT_FIRST_PRIVATE": ("TRUE", "Painted films: TRUE = the first one the pipeline uploads stays PRIVATE, with no hour; you look at it and open it on YouTube yourself. Every later one goes its ordinary road. FALSE = the first goes that road too"),
@@ -1922,7 +1922,7 @@ DEFAULTS = {
   "SKINS_FILM_MAX": ("14", "Painted stage skins: the most new skins bought for one film (the one retry after the looker says no is part of its skin); skins already kept are never bought again"),
   "ART_MOUTH_ON": ("TRUE", "A measured mouth for a painted head (whatifs/skins.py, tools/art_in.py, whatifs/paintbuy.py): TRUE = a handed-in head picture is refused unless the heads list beside it carries its own measured mouth box for that feeling (not missing, not the template default, inside the face, at most a third of the face, with a painted mouth inside it and not bare skin), and a bought face whose measured mouth box fails the same check keeps its picture but loses its mouth, so it is used but never speaks; FALSE = handed-in heads are taken as they come and a bought face keeps the mouth the look measured, as before"),
  "HOUR_ON": ("TRUE", "The true hour: TRUE = while the comic films are on, our own public long films are joined into one film of about an hour, at most once in 28 days (whatifs/hourfilm.py)"),
- "HOUR_FILMS": ("7", "The true hour: so many long films of our stage must be public for three days and stand in no joined film before one is made"),
+ "HOUR_FILMS": ("7", "The true hour: so many long films of ours must be public for three days and stand in no joined film before one is made"),
  "HOUR_MAX_INR": ("90", "The true hour: the most rupees one joined film may cost, its new words, its voice and its drawing minutes together"),
  "FREE_MOTION_WAIT_MIN": ("", "The free machines: how many minutes a rented machine waits for the film's next order before it leaves; empty = each as long as its own loading takes (50 s for pictures, 100 s for clips), because waiting costs what loading costs"),
  "FREE_MOTION_USD_MONTH": ("28", "Modal's free 30 dollars are for DRAWING the stage's films (and, on the old road, for pictures and clips): one stop for both uses, from tab Free_Motion. The free machines: the month's own stop in US dollars (calendar month, UTC), counted high on tab Free_Motion; the free credit is 30 a month and no value here lifts the stop above that; what does not fit is bought from the stand-in makers"),
@@ -2480,7 +2480,7 @@ DEFAULTS = {
   "TOPIC_KINDS_ON": ("TRUE", "Once a month, from the titles the small-channel watch has just read (no request more, 0 YouTube quota units), a model is asked which kinds of topic stand at the top and at the bottom of their own channels, half of the channels in each of two calls, at most Rs 6 a month and none while the pipeline is paused; the idea step is told the kinds. FALSE = no reading, and the idea step is told nothing of it"),
   "WORLDS_ON": ("TRUE", "27 Dec 2026: TRUE = a season of many worlds: every idea of a long film is a WORLD (whatifs/worlds.py, the cards of whatifs/data/story/WORLDS.json) joined with an ENGINE, in one of nine forms; the judge asks wants and sense (and rule and catch only for power, limit and only_you); the next film taken is the best waiting idea whose world is not among the last three taken (his own always first); the monthly reading also reads the worlds in the same call. FALSE = everything byte for byte as before"),
  "MARKET_EYE_ON": ("TRUE", "27 Dec 2026: TRUE = once a week the market eye (whatifs/marketeye.py) looks at the storyboard sheets and thumbnails of at most five rising long films of the small channels against our newest long film, at most Rs 6 a week asked of the money door, and its lines are tried one at a time on two of our films; FALSE = no look and no trial line"),
- "SCENE_ON": ("FALSE", "The upright scene (26 Dec 2026): TRUE = every Short and reel is one scene of a public film of our stage, drawn again by an upright camera (whatifs/scenecut.py): one scene a film, a second only when the first passed 1,500 views. No model writes it and no picture or voice is bought. FALSE = none is made"),
+ "SCENE_ON": ("FALSE", "The upright scene (26 Dec 2026): TRUE = every Short and reel is one scene of a public long film of ours, drawn again by an upright camera (whatifs/scenecut.py): one scene a film, a second only when the first passed 1,500 views. No model writes it and no picture or voice is bought. FALSE = none is made"),
  "SCENE_SHORTS_MONTH": ("20", "Scene Shorts out of long films: so many a month (UTC) with a second Short per film; after that, and while five long films a week are made, each film brings one alone (whatifs/scenecut.py)"),
  "SCENE_SHORTS": ("2", "How many upright Shorts (0 to 2) are cut from each public comic long film (whatifs/scenecut.py): 0 = none, 1 = one, 2 = up to two (first 1 day after the film, second 3 days after)"),
  "FOLLOW_SEVEN_ON": ("TRUE", "TRUE = a long film that runs is followed for seven days (whatifs/follow7.py): its day rows on tab Stories, the Shorts it may cut beyond the scene limit, and one plain card when the follow ends; FALSE = nothing of it is read or written"),
@@ -2515,6 +2515,31 @@ DEFAULTS = {
   "HASHTAGS_AFTER_H": ("72", "Help for reach 4: a Short goes up on YouTube without its hashtags and gets them at the end of its description after so many hours; meanwhile Instagram and Facebook captions carry none. 0 = at once"),
   "SECOND_OPENING_ON": ("TRUE", "Help for reach 5: a day after a normal Reel on Instagram one second version goes out as a Trial Reel (only people who do not follow see it): another moment in the first second, the same sound. FALSE = none"),
 }
+
+# Cells no person needs any more (31 Dec 2026): their note says so first, on a new Sheet and, by cellmoves.true_notes, on a live one. NEVER_READ: no code reads them. OLDER_ROAD: only the older videos' code
+# reads them, and that road rests while STORY_ON is TRUE.
+NEVER_READ = ("RUNTIME_HARD_MAX_SEC", "PKG_VARIANT_C_IMAGE", "CACHE_ALIGN_EFFORT", "PREMISE_BENCH_MAIL_MONTH")
+OLDER_ROAD = (
+    "OUTPUT_HEIGHT", "PILOT_DONE", "DRIVE_ARCHIVE", "PRESENTATION_FORMAT", "DIRECTOR_VOICE", "SKEPTIC_VOICE", "FORMAT_GATE_ON", "SPEAKER_TAG_ON", "REACTION_FX_ON",
+    "HOLD_ON_QC_FAIL", "PREFLIGHT_MAIL_DAY", "FIX_MAX_PAID_INR", "KLING_RETRY_MAX", "PRODUCE_JOB_MIN", "PRODUCE_STAGE_MIN", "VIDEO_CRF", "GRAIN_LEVEL",
+    "VOICE_FALLBACK_OK", "FACT_CHECK_ON", "HOOK_ANSWER_S", "CTA_LAST", "CTA_ON", "CTA_CHIP_ON", "CTA_DESC_ON", "DEGRADED_NOTE_ON", "OPENING_KLING_MIN",
+    "OPENING_LIVING_MIN", "OPENING_FRESH_ON", "GUEST_ROTATION_ON", "PREMISE_DUAL_SCORE_ON", "PREMISE_RETRY_ROUNDS", "PREMISE_FAIL_FORWARD", "IMMERSION_ON",
+    "POV_CAMERA_ON", "SOUND_IMMERSIVE_ON", "PREVIEW_USE_APPROVED", "AUDIO_DROPS_ON", "CHARACTER_SHEET_IMAGE_CAP", "SHEET_EXPRESSIONS", "ELEVEN_TRIAL_AT",
+    "ELEVEN_TRIAL_TRIES", "EFFORT_AB_ON", "PROVENANCE_ON", "BACKGROUND_IN_ROOM", "VOICE_SAMPLES_REUSE", "VOICE_SAMPLES_DONE", "KLING_STAKES_ON", "POV_VARIETY_ON",
+    "REACTION_SHOTS_ON", "REACTION_MAX_WORDS", "PIECE_MIN_SEC", "SALVO_FLAG_TRIES", "SALVO_P2_TRIES", "SALVO_TRIES_MAX", "SALVO_HOLD_H", "DEPTH_ON",
+    "DEPTH_MIN_CONTESTS", "PREMISE_PARTS_WEIGHT", "MASTER_REMAKES_MAX", "SHEETS_THEATER_AUTO_ON_AT", "ENGAGE_RULES_ON", "EMOTION_NO_REPEAT", "EMOTION_LAST",
+    "SPECIALS_ON", "SPECIALS_DAYS", "FACE_CHECK_ON", "CAST_INTRO_CAP_INR", "STYLE_SAMPLES_CAP_INR", "ANIM_DIRECTOR_ON", "LIFE_AMP", "LIFE_NEAR_DEPTH", "LIVING_VARIANT_EXPRESSIONS",
+    "LIVING_VARIANTS_CAP_INR", "LIVING_VARIANT_TRIES", "LIVING_MIN_IDENTITY", "LIVING_MAX_CHANGE_SHARE", "LIVING_HIS_LOCK_ONLY", "LIVING_MOUTH_OPEN_K", "DEEP_TRIAL_DAY",
+    "DEEP_TRIAL_WORDS_MULT", "DEEP_TRIAL_MONTH", "PARTICLE_DENSITY", "PARTICLE_RES_DIV", "PARTICLE_GATE_FLOOR", "PARTICLE_PREROLL_S", "PARTICLE_DEFAULT_WORLD",
+    "CASEFILES_POOL", "CASEFILES_SEG_SEC", "CASEFILES_MIN_NEW_SHARE", "SPINOFF_CAP_INR", "COMPILATION_ON", "COMPILATION_DAY", "COMPILATION_CASES_MIN",
+    "COMPILATION_MIN_S", "COMPILATION_WPS", "COMPILATION_DUCK_DB", "OCCASION_AHEAD_DAYS", "OCCASION_HEADSUP_IF_MADE", "CAROUSEL_ON", "CAROUSEL_PER_WEEK",
+    "WORKER_PUBLIC_URL", "NEWSLETTER_URL", "SPECIALS_PER_MONTH", "OCCASION_PRIORITY", "OCCASION_DATES", "SPECIALS_TOPICAL_ON", "SPECIALS_LORE_MIN_DAYS",
+    "CAST_INTRO_FESTIVE", "THEATER_STYLE", "KLING_OPENING_CLIPS", "OPENING_SHORT_ON", "OPENING_HOOK_ON", "OPENING_WINDOW_Y", "OPENING_SHORT_MAX_S", "VOICE_TRIAL_AT",
+    "VOICE_TRIAL_VOICES", "COURTROOM_ON", "CTA_JURY_ON", "JURY_COMMENT_ON", "FORMAT_SHARE_F1", "FORMAT_SHARE_F2", "FORMAT_SHARE_F3")
+UNUSED_WORDS = "No longer used"
+NEVER_PREFIX, OLDER_PREFIX = f"{UNUSED_WORDS}: ", f"{UNUSED_WORDS} (the older videos, which rest while STORY_ON is TRUE): "
+for _keys, _prefix in ((NEVER_READ, NEVER_PREFIX), (OLDER_ROAD, OLDER_PREFIX)):
+    for _k in _keys: DEFAULTS[_k] = (DEFAULTS[_k][0], _prefix + DEFAULTS[_k][1])
 _settings_cache = None
 def settings(refresh=False) -> dict:
     global _settings_cache
@@ -2525,7 +2550,7 @@ def settings(refresh=False) -> dict:
         if r.get("key"): s[r["key"]] = str(r.get("value", "")).strip()
     _settings_cache = s; return s
 SAFETY_CELLS = ("CONTRACT_ON", "HOLD_ON_QC_FAIL", "QC_VISION_REQUIRED", "KIDS_GUARD_ON", "KILL_CHECK", "UPLOAD_VERIFY_ON", "AD_SAFE_ON", "SIMILARITY_STRICT_ON",
-                "SLOP_GUARD_ON", "PHOTOSENSITIVITY_QC_ON", "SPECIALS_REVIEW_ON", "ANTI_MYTH_ON", "SHORTS_GUARD_ON", "MASTER_FLOOR_ON")      # T15 (job 26, F54): a gate whose TRUE holds or refuses and buys nothing
+                "SLOP_GUARD_ON", "PHOTOSENSITIVITY_QC_ON", "SPECIALS_REVIEW_ON", "ANTI_MYTH_ON", "SHORTS_GUARD_ON", "MASTER_FLOOR_ON", "PAINT_FIRST_PRIVATE", "PAINT_ALIVE_ON", "PAINT_FLOW_ON", "STORY_ON")      # T15 (job 26, F54): a gate whose TRUE holds or refuses and buys nothing; the last three keep a still film or the older road from going out (they buy only under the month's and the film's stops)
 _SAFETY_SAID = set()
 MONTH_CELLS = ("MONTH_CAP_OVERRIDES", "OWN_PLANS_INR", "OWED_MONEY_TAPS", "GOOGLE_CREDIT_MONTHS")      # "YYYY-MM=rupees,...": a comma stands between two months AND, as he may type it, between thousands
 _THOUSANDS = re.compile(r"(?<![\d.,])\d{1,3}(?:,\d{2,3})*,\d{3}(?!\d)")
@@ -2594,8 +2619,8 @@ def channel_name():
     return DEFAULTS["CHANNEL_NAME"][0]
 def channel_is():
     """What this channel is, in one half sentence: the one text every department that still thinks is told. One kind since 26 December 2026, whatever the old road's switch says."""
-    look = "painted, moving what-if stories" if S("PAINTED_ON", bool) else "drawn what-if stories on our own flat stage"
-    return f"a YouTube channel of long {look}, in which you meet one impossible thing whose one rule and its catch are told early"
+    look = "painted in flat 2D pictures" if S("PAINTED_ON", bool) else "on our own flat stage"
+    return f"a YouTube channel of long drawn what-if stories {look}, in which you meet one impossible thing whose one rule and its catch are told early"
 def channel_text(text):
     """A prompt kept as module data with CHANNEL_TOKEN where the channel is named (and CHANNEL_IS where it says what it is): both are put in when the text is used."""
     return str(text).replace(CHANNEL_TOKEN, channel_name()).replace(CHANNEL_IS, channel_is())
@@ -2629,6 +2654,33 @@ def crash_file():
     import tempfile
     d = os.path.join(tempfile.gettempdir(), "reality-engine"); os.makedirs(d, exist_ok=True)
     return os.path.join(d, "last_error.txt")
+
+_CUT_TAIL = frozenset("a an the and or but of to in on at for with from into as by your his her my our their its".split())
+def whole_words(text, n):
+    """A title or a line in at most n letters, cut between words only and never left on a joining word: nothing a viewer reads ends cut off."""
+    s = " ".join(str(text or "").split())
+    if len(s) <= n: return s
+    w = s[:n + 1].split(" ")[:-1]
+    if not w: return s[:n]
+    while len(w) > 1 and w[-1].lower().strip(",;:") in _CUT_TAIL: w.pop()
+    return " ".join(w).rstrip(" ,;:-")
+
+def whole_text(text, most, size=len):
+    """A description or a caption in at most `most` (letters; a platform that counts bytes gives its own `size`): its end is left out at a line or between words, never inside a word."""
+    s = str(text or "")
+    if size(s) <= most: return s
+    cut = s
+    while size(cut) > most: cut = cut[:-max(1, (size(cut) - most) // 4)]      # a letter is four bytes at most
+    if s[len(cut):len(cut) + 1] not in (" ", "\n"):
+        at = max(cut.rfind(" "), cut.rfind("\n"))
+        if at > 0: cut = cut[:at]
+    line = cut.rfind("\n")
+    if line >= max(0, len(cut) - 200) and line > 0 and s[len(cut):len(cut) + 1] != "\n": cut = cut[:line]      # a line begun near the end is kept whole or left out
+    return cut.rstrip(" ,;:-\n")
+
+def cap_words(text):
+    """Every word with its first letter big and the rest small. str.title() is never used on what a viewer reads: it writes You'Re and Can'T."""
+    return " ".join(w.capitalize() for w in str(text or "").split())
 
 SWALLOWED = " failed (nothing posted): "      # desk I1: the words with which a maker closes a crash it keeps to itself (shorts2.run, specials.run) - its row says FAILED and its job ends green
 FAULTS = []          # row 24 (24 Dec 2026): [(the line, the traceback)] of the faults of the code that this tick's wrapped steps kept to themselves - silence.py hands them to the Repair Bot

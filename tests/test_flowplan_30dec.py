@@ -186,7 +186,7 @@ def test_a_film_flows_from_its_voice_to_its_plans(tmp_path, monkeypatch, setting
     assert len(PF.segments(got, v)) == n and not painted.get("safe") and PF.prepare(p, got, v, wd) and len(bought) == len(painted["sheets"])      # a second visit buys and asks nothing
 
 
-def test_an_answer_that_cannot_be_read_twice_is_the_old_road_with_a_warning(tmp_path, monkeypatch, setting, capsys):
+def test_an_answer_that_cannot_be_read_twice_waits_with_a_warning_and_never_takes_the_old_road(tmp_path, monkeypatch, setting, capsys):      # K31: until then the old road, for good
     asked = []
     def ask(role, prompt, step="", **k):
         asked.append(step)
@@ -194,10 +194,10 @@ def test_an_answer_that_cannot_be_read_twice_is_the_old_road_with_a_warning(tmp_
         return {"scenes": "none"}
     p, script, v, wd, bought = film(tmp_path, monkeypatch, setting, ask); from whatifs import comicfilm as CF
     with pytest.raises(CF.Waits): PF.prepare(p, script, v, wd)
-    out = capsys.readouterr().out; assert asked == ["paint_shots", "paint_shots", "paint_sheets"] and "its flowing scenes could not be made" in out and "WARN" in out and not bought and "flow" not in script["painted"]
+    out = capsys.readouterr().out; assert asked == ["paint_shots", "paint_shots"] and "its flowing scenes wait" in out and "WARN" in out and not bought and "flow" not in script["painted"] and "flow_no" not in script["painted"]
     asked.clear()
     with pytest.raises(CF.Waits): PF.prepare(p, script, v, wd)
-    assert "paint_shots" not in asked      # the next visit does not pay for it again
+    assert asked == ["paint_shots", "paint_shots"]      # after its rest it is asked again, and still no old road
 
 
 def test_off_is_the_road_of_before(tmp_path, monkeypatch, setting):
@@ -331,13 +331,13 @@ def test_the_films_stop_rules_the_bought_scenes_and_the_painter_sheets(tmp_path,
     S_ = [{"n": k, "place": "hill" if k % 4 else f"farm {k}", "t0": 4.0 * k} for k in range(40)]; own = [s["n"] for s in FP.painted_ones(S_, 28)]; assert len(own) == 28 and set(range(4)) <= set(own) and {4 * k for k in range(10)} <= set(own) and all(b - a <= 2 for a, b in zip(own, own[1:]))      # who goes without: every other one that stays in its place
 
 
-def test_a_film_whose_stop_carries_too_few_paintings_goes_the_old_road_before_anybody_is_asked(tmp_path, monkeypatch, setting, capsys):
+def test_a_film_whose_stop_carries_too_few_paintings_waits_before_anybody_is_asked(tmp_path, monkeypatch, setting, capsys):      # K31: until then the old road
     asked = []
     def ask(role, prompt, step="", **k): asked.append(step); raise CW.Held("the old road is asked")
     p, script, v, wd, bought = film(tmp_path, monkeypatch, setting, ask); from whatifs import comicfilm as CF
     monkeypatch.setattr(FP, "sheets_room", lambda p_, want, first=0: 1)
     with pytest.raises(CF.Waits): PF.prepare(p, script, v, wd)
-    assert asked == ["paint_sheets"] and "money: its stop carries 1 painter sheets" in capsys.readouterr().out and not bought
+    assert asked == [] and "money: its stop carries 1 painter sheets" in capsys.readouterr().out and not bought and "flow_no" not in script["painted"]
 
 
 def test_a_declined_scene_is_made_by_the_machine(tmp_path, monkeypatch, setting):

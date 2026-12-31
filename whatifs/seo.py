@@ -14,12 +14,12 @@ PLAYLISTS = (                   # first fit wins, the last takes the rest: (name
     ("What if your crush ...", r"\bcrush\b", "What if stories about the one you cannot stop thinking about. One impossible thing happens between you."),
     ("What if you could bend time", r"\b(stop|freeze|rewind|pause)\w*\b.*\btime\b|\btime\b.*\b(stopped|froze)\b|\bback in time\b|\b(yesterday|tomorrow|future)\b", "What if stories where time does not behave. You get one moment the way nobody else can."),
     ("What if you could read minds", r"\b(minds?|thoughts?)\b", "What if stories where nothing stays hidden in a head. You hear what was never said."),
-    ("What if you could", r"", "What if stories: one impossible thing happens to you. You find out what you would do with it."),
+    ("What if you could ...", r"", "What if stories: one impossible thing happens to you. You find out what you would do with it."),
 )
 LONG_LIST = ("What if it happened to you: the full stories", "The long what-if stories: one impossible thing at a time. Watch one and the next one follows.")      # 26 Dec 2026: the one list of the long films, filled when one is public (hdgate.film_cards)
-# The owner's own channel texts (23 Dec 2026), word for word: he also pastes the description by hand, so another text here would overwrite his page.
-OLD_DESCRIPTION = "Real physics & brutal biology"                  # how the old channel description begins: the one text written over
-CHANNEL_DESCRIPTION = """What if it happened to YOU? Powers, wishes, second chances, love: one impossible day, and you're inside it.
+# The owner's own channel texts (31 Dec 2026), word for word: he also pastes the description by hand, so another text here would overwrite his page.
+OLD_DESCRIPTION = "Real physics & brutal biology"                  # how the oldest channel description begins: written over whatever follows it
+OLD_DESCRIPTIONS = ("""What if it happened to YOU? Powers, wishes, second chances, love: one impossible day, and you're inside it.
 
 What if you could read minds for one day?
 What if your dog could finally talk to you?
@@ -28,8 +28,26 @@ What if your girlfriend could feel everything you feel?
 
 Animated "what if" stories that start with a question you've secretly asked yourself, then go further than you expected.
 
-If one of them makes you smile, subscribe and tell me in the comments: what's YOUR what if?"""
-CHANNEL_KEYWORDS = '"what if" "what if stories" "animated stories" superpowers "love story" "what would you do" animation "short stories"'
+If one of them makes you smile, subscribe and tell me in the comments: what's YOUR what if?""",)      # the descriptions written before: written over only while the page holds one of them word for word
+CHANNEL_DESCRIPTION = """You'd never dare.
+We show you what happens if you do.
+
+Subscribe if you would."""
+KEYWORD_PHRASES = ("what if", "what if you", "what if animation", "what if stories", "what if stories animated", "what if you had powers", "what if you were a god", "what if you could stop time",
+                   "what if love story", "superpower animation", "survival story animated", "hypothetical scenarios")
+KEYWORDS_MAX = 500
+
+
+def channel_keywords():
+    """The channel's search keywords: the channel's name from the cell CHANNEL_NAME and the same in one lower-case word, then KEYWORD_PHRASES. Words of several parts stand in double quotes; at most 500 letters."""
+    name = " ".join(channel_name().replace('"', " ").split())
+    out = ""
+    for w in dict.fromkeys(x for x in (name, "".join(c for c in name.lower() if c.isalnum()), *KEYWORD_PHRASES) if x):
+        one = f'"{w}"' if " " in w else w
+        if len(out) + len(one) + 1 <= KEYWORDS_MAX: out = f"{out} {one}".strip()
+    return out
+
+
 TERMS_DAYS, EVERY_D = 28, 7
 TERMS_MAX, TAGS_MAX = 5, 500
 
@@ -85,7 +103,7 @@ def terms_for(row, title=None, hook=None, words=None, n=TERMS_MAX):
         own = _term_words(" ".join([str(title or ""), str(hook or "")] + list(words or ())))
         real = {w for w in own if len(w) >= 4 and w not in stop}
         if not real: return []
-        allowed = own | _term_words(CHANNEL_KEYWORDS) | REL.TOPIC_STOP
+        allowed = own | _term_words(channel_keywords()) | REL.TOPIC_STOP
         out, seen = [], set()
         for r in sorted((x for x in rows if isinstance(x, dict)), key=_views, reverse=True):
             t = _plain(r.get("term"))
@@ -127,7 +145,7 @@ def texts(row, title, hook, two):
             add = len(t) + (2 if " " in t else 0) + (1 if yt_tags else 0)
             if len(t) <= REL.TAG_MAX and t.lower() not in seen and cost + add <= TAGS_MAX:
                 yt_tags.append(t); seen.add(t.lower()); cost += add
-    return {"youtube": {"title": title[:100], "description": desc, "tags": yt_tags, "category": CATEGORY},
+    return {"youtube": {"title": core.whole_words(title, 100), "description": desc, "tags": yt_tags, "category": CATEGORY},
             "instagram": {"caption": under(row, "\n".join(x for x in (hook, said, ig_line, "", title, how, " ".join(marks(REL.LIMITS["instagram"]))) if x is not None).strip())},
             "facebook": {"description": under(row, "\n".join(x for x in (title, hook, full, how, " ".join(marks(REL.LIMITS["facebook"]))) if x is not None).strip())}}
 
@@ -149,7 +167,6 @@ def playlist(row):
     title = _plain(_named(row))
     return next((name, about) for name, rx, about in PLAYLISTS if re.search(rx, title))
 
-LONG_LIST = ("Long what if stories", "The long stories of this channel, each one a single what if.")
 LONG_STAGE, LONG_TRIES = "long_list", 3
 
 def long_list(now=None):
@@ -344,15 +361,16 @@ def channel_words():
     it = requests.get(PUB.YT + "channels?part=brandingSettings&mine=true", headers=PUB.gheaders(), timeout=30).json()["items"][0]
     bs = it["brandingSettings"]; ch = bs.get("channel") or {}
     cur = _norm(ch.get("description"))
-    if cur and cur != CHANNEL_DESCRIPTION and not cur.startswith(OLD_DESCRIPTION):
+    if cur and cur != CHANNEL_DESCRIPTION and cur not in OLD_DESCRIPTIONS and not cur.startswith(OLD_DESCRIPTION):
         if str(S("CHANNEL_WORDS_OLD") or "") != _mark(cur):
             from whatifs import notify as NT
             NT.send("channel_text", "Your channel's description was changed by hand: the pipeline leaves it, and the search keywords, as they are.", dedupe_key=f"channel_text|{_mark(cur)}")
             set_setting("CHANNEL_WORDS_OLD", _mark(cur))
         return False
-    if cur == CHANNEL_DESCRIPTION and ch.get("keywords") == CHANNEL_KEYWORDS: return False
+    keywords = channel_keywords()
+    if cur == CHANNEL_DESCRIPTION and ch.get("keywords") == keywords: return False
     PUB._yt_count("main", "update")
     r = PUB._yt_seen(requests.put(PUB.YT + "channels?part=brandingSettings", headers=PUB.gheaders(), timeout=30,
-                                  json={"id": it["id"], "brandingSettings": dict(bs, channel=dict(ch, description=CHANNEL_DESCRIPTION, keywords=CHANNEL_KEYWORDS))}))
+                                  json={"id": it["id"], "brandingSettings": dict(bs, channel=dict(ch, description=CHANNEL_DESCRIPTION, keywords=keywords))}))
     if r.status_code >= 400: log(f"the channel's words were refused {r.status_code}: {r.text[:200]}", "WARN"); return False
     return True

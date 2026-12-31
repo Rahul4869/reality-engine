@@ -2,7 +2,7 @@
 # 26 Dec 2026. A LONG FILM = a row of tab Specials of kind "setfilm" (release._long_films). Nothing here pays, and no money is raised: a hit writes ONE waiting idea on tab Stories, the rest only reads.
 from __future__ import annotations
 import datetime as dt, hashlib, json, re
-from whatifs.core import S, iso, log, now_utc, parse_iso, safe_rows, scrub, store
+from whatifs.core import S, iso, log, now_utc, parse_iso, safe_rows, scrub, store, whole_words
 
 IDEA = "comicidea"                  # the kind of an idea's row on tab Stories: the comic film takes the waiting one with the oldest ts first
 PUSHED = 20_000                     # the third of the three lines (lifetime.STEP_TESTED, STEP_PASSED): YouTube pushed it on

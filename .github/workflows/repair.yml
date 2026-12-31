@@ -5,12 +5,12 @@ on:
     # every schedule off after 60 quiet days: he is told). Not here: Repair Bot and Claude build (a loop; each tells him itself), Checks and Calibrate (red is a verdict),
     # the taps' jobs (their input is kept and done again by Pipeline's owner_inbox, heard there), and what a person starts by hand and watches.
     # Look Ahead (THE CALENDAR, 22 Dec 2026): the monthly look at a day to come; a red one is told, never repaired by itself (tools/repair.py _ahead).
-    workflows: [Pipeline, Setup, Learning Loop, Trend Scout, Monthly Brief, Special reel, Pre-production, Fix held video, Keep Alive, Look Ahead]
+    workflows: [Pipeline, Setup, Learning Loop, Trend Scout, Monthly Brief, Films, Pre-production, Fix held video, Keep Alive, Look Ahead]
     types: [completed]
 permissions:
   contents: write
   pull-requests: write
-  actions: write          # PR10: the repair starts claude-build.yml (Claude Code, the default route) or Checks' six parts on its branch - a start needs Actions write
+  actions: write          # PR10: the repair starts claude-build.yml (Claude Code, the default route) or Checks' 12 parts on its branch - a start needs Actions write
 jobs:
   repair:
     if: github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.event != 'pull_request' && github.event.workflow_run.head_repository.full_name == github.repository && github.event.workflow_run.head_branch == 'main'

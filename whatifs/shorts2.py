@@ -210,7 +210,7 @@ _MOOD_WORDS = {
 }
 
 def _ascii_line(text):
-    return " ".join(str(text or "").encode("ascii", "ignore").decode("ascii").split())
+    return " ".join(str(text or "").replace(chr(8217), "'").encode("ascii", "ignore").decode("ascii").split())
 
 def _hand_mood(rec):
     m = str(rec.get("mood") or "").strip().upper()
@@ -2155,7 +2155,9 @@ def cover(frame, text, path):
     words = " ".join(str(text or "").split()).upper()
     if words:
         from whatifs import clickrules as CK
-        d = ImageDraw.Draw(im); sz = max(24, W // 10); f = font(sz); lines = SP._wrap(d, words, f, int(W * 0.88))[:3]; y = int(H * 0.137)      # from line 260 of 1920 on every page shows it (L165)
+        d = ImageDraw.Draw(im); sz = max(24, W // 10); f = font(sz); lines = SP._wrap(d, words, f, int(W * 0.88)); y = int(H * 0.137)      # from line 260 of 1920 on every page shows it (L165)
+        while len(lines) > 3 and sz > 24: sz = max(24, sz - 6); f = font(sz); lines = SP._wrap(d, words, f, int(W * 0.88))      # smaller letters before a word is ever left off
+        lines = lines[:3]
         lo, hi = CK.UPRIGHT_BAND[0] * H / CK.UPRIGHT_SIZE[1], CK.UPRIGHT_BAND[1] * H / CK.UPRIGHT_SIZE[1]
         while lines:
             step = int(f.size * 1.15); ys = [d.textbbox(((W - d.textlength(ln, font=f)) / 2, y + i * step), ln, font=f) for i, ln in enumerate(lines)]

@@ -2,7 +2,7 @@
 from __future__ import annotations
 import datetime as dt, hashlib, json, os, re, time, uuid
 from whatifs import meta_keys as MK, reachhelps as REACH
-from whatifs.core import S, log, store, iso, now_utc, parse_iso, FAKE, WORK, SMALL, scrub, channel_text, WAIT_D
+from whatifs.core import S, log, store, iso, now_utc, parse_iso, FAKE, WORK, SMALL, scrub, channel_text, WAIT_D, whole_words
 
 TAB = "Release_Sheet"
 PLATFORMS = ("youtube", "instagram", "facebook")
@@ -205,7 +205,7 @@ def _texts(row):
     two = _second(row) if _hook(row) else ""
     from whatifs import seo as SEO
     if SEO.is_story(row): return SEO.texts(row, title, hook, two)      # X_SEO items 1, 2: a story's own words; a science Short's stay below
-    return {"youtube": {"title": title[:100], "description": "\n".join(x for x in (hook, two or None, "", PROMISE, HOW, " ".join(yt_hashtags(row))) if x is not None).strip(),
+    return {"youtube": {"title": whole_words(title, 100), "description": "\n".join(x for x in (hook, two or None, "", PROMISE, HOW, " ".join(yt_hashtags(row))) if x is not None).strip(),
                         "tags": list(dict.fromkeys([t.lstrip("#") for t in hashtags(8)] + ["what if"] + search_phrases(row)))},      # UPDATE2 G15: + its search phrases
             "instagram": {"caption": "\n".join(x for x in (hook, "", title, HOW, tags("instagram")) if x is not None).strip()},
             "facebook": {"description": "\n".join(x for x in (title, hook, HOW, tags("facebook")) if x is not None).strip()}}
@@ -354,6 +354,7 @@ def by_phone(now=None):
                 if s == DOOR.NO_VERDICT and r.get("format") == CF.FORMAT: CF._try(sid, dict(CF._tried(sid), struck=iso(until)), now)
                 continue
         if long and (sid in hands or HB.long_word() and s == DOOR.NO_VERDICT and r.get("format") in (CF.FORMAT, "hour")): continue      # JOB K16: the long films' own road (comicfilm.send, by_hand_tick)
+        if long and CF.not_for_his_phone(r, now): continue      # held for the channel's mark, or private for good: no card asks him to publish it
         if long and s == SH.HAND_WAITS: _phone_found(r); continue
         if s == SH.HAND_WAITS or meant or long and (CF._tried(sid).get("noslot") or CF.meant_private(sid) or r.get("format") == "alone" or "left the channel" in s): continue      # JOB K30: waiting for a free hour is no refusal (G3); the card says "Public", so never for a film meant private (D: the one without Shorts too) or held on purpose (a joined film)
         if long:
@@ -369,7 +370,7 @@ def by_phone(now=None):
         if not long: _save(sid, "youtube", now, state=SKIPPED, note="handed to a person: YouTube did not take it from the pipeline"); continue
         title = str(r.get("title") or sid); PUB.drive_rename(fid[6:], SH.file_name(title)); link = lambda f: f"https://drive.google.com/file/d/{f[6:]}/view"
         card = SH.hand_taps(r, f"The long film did not reach YouTube by itself. Put it up with the YouTube app or Studio.\n1. First look in Studio: if it is there already, only tap Done.\n2. File: {link(fid)}\n"
-                               f"3. Title: {title}\n4. Description: {str(r.get('premise') or title)[:600]}\n" + (f"5. Thumbnail: {link(str(r['cover']))}\n" if str(r.get("cover") or "").startswith("drive:") else "")
+                               f"3. Title: {title}\n4. Description: {whole_words(r.get('premise') or title, 600)}\n" + (f"5. Thumbnail: {link(str(r['cover']))}\n" if str(r.get("cover") or "").startswith("drive:") else "")
                                + f"Then: not made for kids, Altered content {'Yes' if ai_answer(r) else 'No'}, visibility Public, Publish, and tap Done.")
         NT.send("post_film", card, [("Done", "OK")], tier="now", episode=sid,
                 default="it stays in your Drive; the pipeline sends it itself once YouTube takes a later film" if long and (t := CF._tried(sid)).get("yt_no") and not t.get("again") else "it stays in your Drive; the pipeline does not send it again", dedupe_key=f"special|{sid}")

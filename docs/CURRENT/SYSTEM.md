@@ -9,6 +9,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 - The older roads (the court-room and clip long videos, the 3D story Shorts) rest while `STORY_ON` is TRUE; what the lines below say of episodes, clips and the Writers' room is theirs.
 - Money: The ceiling stands in the Sheet, cell `BUDGET_CEILING_INR` (AI and services in a month). Rs 20,000 a month for everything (his items 814 and 830, 18 Dec 2026), Rs 13,500 of it the pipeline's from January 2027 and the rest his (item 1414); every screen says it part by part from `whatifs/allin.py` `month_parts`. Until his tap Set Rs 20,000/month the cap cells for AI and services (`BUDGET_CEILING_INR`) stand lower (a new Sheet is seeded with Rs 6,370); extras pause at 90% of the cap; breakout fund carries over at most Rs 1,000. One month can be overridden in `MONTH_CAP_OVERRIDES`; from 2027-01 an entry you type there may name a month higher than the pipeline's part, up to Rs 15,000 less that month's GitHub most, for that month alone.
 - Quality: 104 HARD contract checks (53 at the script stage and 29 on the final video of an episode, 8 at the short gate of a standalone Short and 1 at its release gate, after the uploads). A FAIL holds the episode and asks the owner (Rewrite / Approve anyway); a held Short is simply not made; a release row a platform did not keep is a problem memo to Publishing (the Short is public by then). No upload below Breakout Score 80.
+- Today's films (`STORY_ON` TRUE as shipped): long drawn what-if story films (`whatifs/comicfilm.py`, cell `COMIC_ON`), at most 14 a month, 3 a week and 5 after three in a row pass; upright scene Shorts of them (`whatifs/scenecut.py`, cell `SCENE_ON`), up to 2 a film and 20 a month. The lines below about the writers' room, the animated scenes and the long videos' cadence are the older road, which rests.
 - Writers' room: mode `v2` (3 drafts, blind cross-family jury, one checklist revision, joke tournament). Room v1 is an optional fallback.
 - Animated scenes: 4 per long video on `heygen/heygen-video/image-to-video`; stills on `fal-ai/flux/schnell`; look `toybox_noir`; voice: the pick `eleven` (eleven = ElevenLabs `v4` on fal while fal's key is set and the month's ElevenLabs money is under USD 10; Google's voice, engine `gemini`, is the long videos' whole stand-by; a Short waits for its own voice, `voice_el_v4|Darian`).
 - Older road's cadence: at most 4 long videos a month, on Sat (US Eastern); 3 standalone Shorts a week, 12 a month at most - every topic starts as a Short and the promote rule picks the long video's topic (`whatifs/ladder.py`); spin-offs: the Case Files countdown and the monthly Deep Trial.
@@ -54,11 +55,11 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
   - `kernel_rule_number`: the numbered kernel rules are history; current rules are the checks listed in docs/CURRENT/ENFORCEMENT_MATRIX.md.
   - `old_version_tag`: current docs describe what the code does now, without the history of versions 7 to 10.
   - `old_long_cadence`: long films come first, 3 a week and 5 after three in a row pass at the first try; lines for viewers say 'every week'.
-  - `no_kling_statement`: every long video has animated scenes of the hero clip model (ANIM_SHOTS) plus the ffmpeg/OpenCV render.
-  - `daily_shorts_cadence`: the Shorts cadence is set in weeks: SHORTS_PER_WEEK (3) and SHORTS_PER_MONTH (12); every topic starts as a Short (whatifs/ladder.py).
+  - `no_kling_statement`: long films are drawn by our own stage or painted, then joined by ffmpeg; only the older long videos, which rest, buy clips.
+  - `daily_shorts_cadence`: the Shorts cadence is set in weeks: SHORTS_PER_WEEK (3) and SHORTS_PER_MONTH (12); a Short is a scene of a long film drawn upright.
   - `cutdown_reels`: a Short is an upright scene of a long film, drawn again for the upright picture and never cut out of the wide one, each sent through whatifs/release.py; the pull from a Short to its long video is the related-video link, set by hand.
   - `presenter_silhouette`: a character is drawn or absent: it appears only as its approved character art (whatifs/living.py); without approved art nobody is shown and no shape is ever drawn in its place.
-  - `shorts_cut_from_it`: v12 V4: the next slot is a long video about the Short viewers picked; the Shorts are three a week, each a topic of its own (whatifs/ladder.py) - none is cut from a long video.
+  - `shorts_cut_from_it`: a Short is an upright scene of a long film, drawn again for the upright picture and never cut out of the wide one.
 - Every Settings cell must be read by code. 4 cells are read by NO code (their notes start with 'NOT ACTIVE'); changing one changes nothing. The list may only shrink (limit 4); a new unread cell fails Plan Guard, the tests and check `docs_current`:
   - `CACHE_ALIGN_EFFORT`: each call keeps the effort its task is routed with; two efforts on one cached prefix cost one extra cache write, logged on every run.
   - `RUNTIME_HARD_MAX_SEC`: the ceiling the code enforces is RUNTIME_MAX_SEC (sampler and governor).
@@ -182,8 +183,8 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 
 | setting | default | meaning |
 |---|---|---|
-| BUDGET_CEILING_INR | 6370 | hard monthly spending cap: pictures, clips, Claude writing incl. thinking, Gemini incl. TTS, the new voice and sound, retries and repairs - the same seed as BUDGET_FLOOR_INR (the standing need, a NEW Sheet only; his live Sheet holds 5800 and changes only by his tap). It stays the hard cap: the plan is costed with the 1.10 margin, the Rs 300 reserve, the organisation's caps and the chat's cap sit inside it; what yields first when it is too small is governor.YIELD_STEPS (the new tools, never a video, a Short or a hero second); a single month can be overridden in MONTH_CAP_OVERRIDES |
-| BUDGET_FLOOR_INR | 6370 | monthly budget floor; paired with the ceiling for a hard cap (the cap cells: AI and services). THE TOOLS JOIN PART B (h6, h8): this default only seeds a NEW Sheet - his live Sheet holds 5800 (his items 548 and 560, 6 Dec 2026) and changes only by HIS tap on the budget card (governor.budget_figure, never above BUDGET_ALL_IN_INR less GITHUB_MONTH_MOST_INR: Rs 6,375). 6370 = the STANDING NEED (governor.month_need_inr(full_library=True)): the smallest limit, to Rs 10, at which 4 long videos and 12 Shorts with every new tool on (the new voice, the clips' own sound, the Shorts' music) and the sound library full pay the hero clip model (USD 0.02 a second), measured on both clocks, Dec 2026 and Jan 2027 prices; it was 5350, his item 395 of 2 Dec 2026 |
+| BUDGET_CEILING_INR | 6370 | hard monthly spending cap: pictures, clips, Claude writing incl. thinking, Gemini incl. TTS, the new voice and sound, retries and repairs - the same seed as BUDGET_FLOOR_INR (a NEW Sheet only; a live Sheet changes only by your tap). It stays the hard cap: the plan is costed with the 1.10 margin, the reserve (MONTH_RESERVE_INR), the organisation's caps and the chat's cap sit inside it; what yields first when it is too small is governor.YIELD_STEPS (the new tools, never a video, a Short or a hero second); a single month can be overridden in MONTH_CAP_OVERRIDES |
+| BUDGET_FLOOR_INR | 6370 | monthly budget floor; paired with the ceiling for a hard cap (the cap cells: AI and services). This default only seeds a NEW Sheet; a live Sheet changes only by your tap on the budget card (governor.budget_figure, never above BUDGET_ALL_IN_INR less GITHUB_MONTH_MOST_INR) |
 | MONTH_CAP_OVERRIDES | (blank) | one-month caps 'YYYY-MM=INR,...' set by the owner (the v11 upgrade writes 2026-11=5226: Rs 1,226 already spent + Rs 4,000 approved on 9 Nov for the rest of November; December is back to the BUDGET_CEILING_INR cap (Rs 6,370 as shipped, the tools join part B h6, was Rs 5,350, his item 395); his tap Set Rs 20,000/month writes 2026-12=15203 and takes January's entry out) |
 | BUDGET_GUARD_PCT | 90 | at this % of the cap, extras pause (spin-offs, tool tests, follow-up Shorts); long episodes and the Shorts of the cadence keep their money; one alert per month |
 | BREAKOUT_FUND_CAP_INR | 1000 | the most that carries over |
@@ -194,7 +195,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 
 | setting | default | meaning |
 |---|---|---|
-| PUBLISH_DAYS | Sat | Old road, retired 26 December 2026 (long films are the drawn story films: 3 a week, 5 after three in a row pass at the first try): US Eastern day(s) of the long-video slots. Owner plan (10 Nov 2026): ONE long video a week, 4 a month; the month's count is capped by STANDARD_MAX_LONG_PER_MONTH and the money governor |
+| PUBLISH_DAYS | Sat | Old road, retired 26 December 2026 (long films are the drawn story films: COMIC_WEEK_FIRST begun a week, COMIC_WEEK_THEN while they pass): US Eastern day(s) of the long-video slots. Owner plan (10 Nov 2026): ONE long video a week, 4 a month; the month's count is capped by STANDARD_MAX_LONG_PER_MONTH and the money governor |
 | SHORTS_TRACK_ON | TRUE | standalone Shorts - every topic starts as a Short (v12 V2c-b: SHORTS_PER_WEEK and SHORTS_PER_MONTH set how many) |
 | SHORTS_PER_WEEK | 3 | v12 V2c-b (a lever of the Shorts Studio, D14): standalone Shorts in any 7 days (3 = inside the band of 2 to 4 a week in which a Short does best per post). They are spaced 24 x floor(7 / this) hours apart; a follow-up of a winner comes on top |
 | SHORTS_PER_MONTH | 12 | v12 V2c-b (a lever of the Shorts Studio, D14): standalone Shorts in a calendar month at most (a follow-up of a winner comes on top); the desk's number of that day; this default only seeds a new Sheet. THE TOOLS JOIN PART B (h6): 12 again (MR-U1e had seeded 8 while the seed cap was 5350): at the seed cap, the standing need (BUDGET_FLOOR_INR), 4 long videos and 12 Shorts pay the hero clip with every new tool on. Strategy raises it when month_fit says the money pays more |
@@ -314,18 +315,18 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | merge.yml | Merge change | - | issues | - |
 | pipeline.yml | Pipeline | 7,37 * * * * | workflow_dispatch, repository_dispatch | dash_drain, produce, tick |
 | preprod.yml | Pre-production | - | workflow_dispatch | preprod |
-| preview.yml | Script Preview | - | workflow_dispatch, issues | preview, previewdecide |
+| preview.yml | Script Preview (no longer used) | - | workflow_dispatch, issues | preview, previewdecide |
 | repair.yml | Repair Bot | - | workflow_run | - |
 | research.yml | Research Brief | - | workflow_dispatch | research |
 | restore.yml | Restore code | - | workflow_dispatch, push | - |
 | sample.yml | Sample | - | workflow_dispatch | - |
-| setup.yml | Setup | - | workflow_dispatch | setup, voices |
-| sheets.yml | sheets | - | workflow_dispatch | sheets |
-| special.yml | Special reel | 40 14 * * * | workflow_dispatch | freepics, remix, special |
+| setup.yml | Setup | - | workflow_dispatch | setup |
+| sheets.yml | Cast sheets (no longer used) | - | workflow_dispatch | sheets |
+| special.yml | Films | - | workflow_dispatch | freepics, remix, special |
 | stage.yml | Stage | - | workflow_dispatch | stage, stagepart |
 | trends.yml | Trend Scout | 23 5 * * 1 | workflow_dispatch | trends |
 | upload_check.yml | Upload check | - | workflow_dispatch | upload_check |
-| voices.yml | Voice Lab | - | workflow_dispatch | voices |
+| voices.yml | Voice Lab (no longer used) | - | workflow_dispatch | voices |
 | wa_setup.yml | WhatsApp setup | - | workflow_dispatch | wa_templates |
 | whatsapp.yml | WhatsApp | - | repository_dispatch | wa_inbound |
 
@@ -504,7 +505,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/comicshots.py | THE COMIC SHOTS: rows of shots on the voice's clock become a film without sound, drawn like a quick comic from a library of art drawn once and moved by code (Job 70). |
 | whatifs/comicstage.py | THE STAGE'S SHELL: a long film drawn by our own stage (whatifs/stage, three.js in a headless browser), called like comicshots.film. |
 | whatifs/comicwrite.py | The comic film's writer (JOB 71): the spine, the strangers, the words, the readers and the shot table, each step counted and paid for under one money stop. |
-| whatifs/community.py | The jury outside the video: the in-character jury comment, the keyword-parsed jury tally and viewer finds fed to the next episode. |
+| whatifs/community.py | Viewers' comments: sorted, answered and mined for finds; the old show's jury comment and tally rest behind JURY_COMMENT_ON. |
 | whatifs/contract.py | Feature Contract: every promised feature is a named HARD check at a stage, judged from real evidence; a FAIL holds the episode and sends the owner a decision message. |
 | whatifs/core.py | Settings, storage (Google Sheet or local rehearsal store), logging, cost log and Google sign-in. |
 | whatifs/costguard.py | Cost controls that never touch pictures: the per-stage estimator, the spend monitor and the overrun ladder. |
@@ -1155,7 +1156,7 @@ Runs an episode needs before each gate: script: D4 write, D7 voice, D5 package, 
 - It holds only the memo types it can decide: assessment_memo, creative_memo, research_memo; it also hears, through `council.SOURCES`: verdict, arm_book, repair.
 - Options are drafted apart by two model families, compiled by the Execution Engine before anyone judges them, judged blind on a fixed checklist
   with a planted canary, in both orders; code decides; a family never carries its own draft. A decision is only ever a ticket the engine can run.
-- The checklist: B1 (benefit) Would a first-time viewer notice this change in our next video (see it, hear it or feel it)?; B2 (benefit) Is it likely to move a breakout number (click-through, the share of a video that is watched, shares, returning viewers) more than changing nothing would?; B3 (benefit) Is it different from everything listed under WHAT WE ALREADY DO?; R1 (risk) Would it, as written, break a platform rule (mass-produced or repetitive content, a misleading title or thumbnail, bought views, made-for-kids rules)?; R2 (risk) Would it, as written, break one of THE SHOW'S RULES listed at the top, or state something about science that is not accurate?; R3 (risk) Would it, as written, make our videos more generic, more alike or cheaper-looking?; R4 (risk) Would it, as written, make a first-time viewer understand less on one listen (more numbers, more expert words, or back-story before the promise)?
+- The checklist: B1 (benefit) Would a first-time viewer notice this change in our next video (see it, hear it or feel it)?; B2 (benefit) Is it likely to move a breakout number (click-through, the share of a video that is watched, shares, returning viewers) more than changing nothing would?; B3 (benefit) Is it different from everything listed under WHAT WE ALREADY DO?; R1 (risk) Would it, as written, break a platform rule (mass-produced or repetitive content, a misleading title or thumbnail, bought views, made-for-kids rules)?; R2 (risk) Would it, as written, break one of THE SHOW'S RULES listed at the top, or state as a fact something that is not true?; R3 (risk) Would it, as written, make our videos more generic, more alike or cheaper-looking?; R4 (risk) Would it, as written, make a first-time viewer understand less on one listen (more numbers, more expert words, or back-story before the promise)?
 - What an idea becomes: knowledge -> lever A, canon -> lever A, rule -> lever D, setting -> lever B, trial -> lever C.
 - Cells: `COUNCIL_DIVERGE_ON` TRUE, `COUNCIL_EVERY_DAYS` 7, `COUNCIL_MAX_ITEMS` 5, `COUNCIL_MAX_RISK` 2.5, `COUNCIL_MIN_BENEFIT` 6.5, `COUNCIL_ON` TRUE, `COUNCIL_ORDERS` 2, `COUNCIL_OWNER_COST_INR` 250, `COUNCIL_TEST_TOKENS` 240. `COUNCIL_ON` FALSE switches the Council off.
 

@@ -103,6 +103,7 @@ def _film_walk(road, setting, monkeypatch, sec, first=False, at_most=False, dear
     monkeypatch.setattr(LCL, "log", lambda msg, level="INFO", *a, **k: warns.append(f"{level} {msg}"), raising=False)
     monkeypatch.setattr(CF, "_had", lambda fid: spent[0])
     pays = CF._pays
+    group = []      # fine: the loud thumbnails gated together and not yet bought, each at its booked price
 
     def booked(p, what, need, after):
         pays(p, what, need, after)
@@ -112,6 +113,8 @@ def _film_walk(road, setting, monkeypatch, sec, first=False, at_most=False, dear
             if what == "a look of its check" and n > 10.0: likely = min(n, CF.look_inr(sec))      # never over the call's most: from 2027 a mended film's stills look alone costs over 10
             elif what == "the door's look": likely = CF.door_inr(sec)
             elif what == "the viewer's looks": likely = CF.VIEWER_USUAL_INR
+        if fine is not None and what.endswith(" loud covers"):      # one gate for all of them: each is counted when it is bought (buy below), as the program books it
+            k = int(what.split()[0]); group.extend([likely / k] * k); likely = 0.0
         spent[0] += 0.0 if what.startswith("the voices") else likely      # a voice piece is booked at its call
         events.append((visit[0], "book", f"{what} Rs {n:.2f} (spent {spent[0]:.2f})"))
     monkeypatch.setattr(CF, "_pays", booked)
@@ -236,8 +239,11 @@ def _film_walk(road, setting, monkeypatch, sec, first=False, at_most=False, dear
 
     def buy(kind, text, ep, path, **k):
         called("picture " + os.path.basename(path).split(".")[0].rstrip("0123456789_"))
-        if fine is not None and kind == PB.FINE_KIND:      # the finer painter's bill comes in place of the plain picture its gate has booked
-            loud = os.path.basename(path).startswith("loud"); fine.append(os.path.basename(path)); spent[0] += PB.fine_inr() - 0.5 * (CF.picture_inr() if loud else PB.sheet_inr())
+        loud = os.path.basename(path).startswith("loud")
+        if fine is not None and kind == PB.FINE_KIND:      # the finer painter's bill comes in place of the plain picture: a sheet's gate has booked that one, a loud thumbnail's is still in its group
+            fine.append(os.path.basename(path)); spent[0] += PB.fine_inr() - (0.0 if loud else 0.5 * PB.sheet_inr())
+            if loud and group: group.pop()
+        elif loud and group: spent[0] += group.pop()
         got = seller(kind, text, ep, path, **k)
         if os.path.basename(path).startswith("loud"): paid_order(os.path.basename(path))
         return got
@@ -383,6 +389,8 @@ def _fine_on(monkeypatch, setting, left=20.0):
 
 @pytest.mark.parametrize("sec, how", [(500.0, {}), (525.0, {}), (525.0, {"first": True}), (525.0, {"mended": True})])
 def test_the_finer_painter_paints_out_of_the_leftover_and_the_film_is_finished_under_the_stop(road, setting, monkeypatch, sec, how):
+    """One finer painting is counted at USD 0.10 (K30 N1, a ruled price): Rs 11.70. The walk booked the loud thumbnails at their one common gate, so at the finer painter's own gate they stood twice,
+    as spent and as still to come; the program books a picture only when it is bought. Counted so, the 525 s first film has Rs 48 left before its thumbnails and one of them is painted finer."""
     _fine_on(monkeypatch, setting); got = []
     _film_walk(road, setting, monkeypatch, sec, fine=got, **how)
     assert how.get("mended") or any(x.startswith("loud") for x in got), got      # a film that needed its mend has no leftover: Google paints it

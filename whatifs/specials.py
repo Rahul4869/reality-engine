@@ -452,7 +452,8 @@ def _held(episode, path=None, what="Special"):
     return {"status": "HELD", **({"file": f"drive:{fid}"} if fid else {})}
 
 def due(now=None):
-    """True on this month's special slots (occasions first, then SPECIALS_DAYS) when no special was made that day."""
+    """True on this month's special slots (occasions first, then SPECIALS_DAYS) while SPECIALS_ON, when no special was made that day."""
+    if not S("SPECIALS_ON", bool): return False      # K32: no clock starts a job that would only say the reels are off
     from whatifs import occasions as OC
     now = now or now_utc()
     if OC.slot_for(now.date()) is None: return False
@@ -624,6 +625,7 @@ def _answer(row, choice):
             try:
                 if was.get("kind") == "short": MU.lost_late(was)                                          # R-c: made in an earlier month - its place is carried into this one
             except Exception as x: log(f"{ep}: its place was not carried ({scrub(x)[:120]})", "WARN", ep)
+            if p[2] in ("special", "cast_intro"): return "nothing was started: special reels and the cast introduction are no longer made. The old one is kept, not posted"
             if paused() and p[2] != "short": return f"nothing was started: the pipeline is paused. The old {p[2]} is kept, not posted; no schedule makes a new {p[2]} - after your Resume, one is made when you ask for it"      # JOB 26 D8: a cast intro is started by hand only (special.yml)
             if paused(): return f"nothing was started: the pipeline is paused. The old {p[2]} is kept, not posted; a new one is made after your Resume, at the next start its schedule allows"      # T9 (F48) + T9b (R-a): no paid job starts in a pause, and no Short is left waiting with no card
             from whatifs import publicdoor as DOOR

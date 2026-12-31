@@ -180,8 +180,9 @@ def test_a_scene_short_is_not_joined_into_a_film_again():
 def test_his_view_and_the_weeks_mail_count_the_long_films_name_the_best_and_say_the_plan(setting):
     for k, v in (("STORY_ON", "TRUE"), ("COMIC_ON", "TRUE"), ("SHORTS_TRACK_ON", "TRUE")): setting(k, v)
     long("SF1", ago=0, views_7d="40"); long("SF2", ago=0, views_7d="900")
-    plan = OV.strategy()["plan"]; assert "Long films this month: 2 public; best: 'What if SF2', 900 views." in plan and OV.PLAN_LINE in plan
-    assert "up to 20 long films and 20 Shorts" in OV.PLAN_LINE and "5 a week after three in a row" in OV.PLAN_LINE
+    plan = OV.strategy()["plan"]; assert "Long films this month: 2 public; best: 'What if SF2', 900 views." in plan and OV.plan_line() in plan
+    setting("COMIC_FILMS_MONTH", "9"); setting("COMIC_WEEK_THEN", "7")      # no count of the plan is typed: each is read from its cell
+    assert "up to 9 long films" in OV.plan_line() and "7 a week after three in a row" in OV.plan_line()
 
 
 def test_his_film_idea_is_one_waiting_row_first_in_the_queue_and_never_twice():

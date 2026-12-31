@@ -1,4 +1,5 @@
 """JOB K26, the years alone: what is cleaned up, bought, held back and told. Offline, made-up films only."""
+import contextlib
 import datetime as dt, json, os, zipfile
 import pytest
 from whatifs import core
@@ -26,6 +27,14 @@ def _there(name):
 
 def _film(fid, status, now, age=90):
     core.store().append("Specials", [{"id": fid, "kind": "setfilm", "format": "comic", "status": status, "ts": core.iso(now - dt.timedelta(days=age)), "yt_id": "vid" + fid}])
+
+
+@contextlib.contextmanager
+def _patched():
+    """What is set in here is undone at its end (the proof's serial runner gives `monkeypatch` no `context`: tests/test_v12_floor.py)."""
+    m = pytest.MonkeyPatch()
+    try: yield m
+    finally: m.undo()
 
 
 # 1 -------------------------------------------------------------- old picture files
@@ -140,7 +149,7 @@ def test_a_failing_backup_is_one_card_until_one_succeeds(tmp_path, monkeypatch, 
         if tab == "Lifetime": raise RuntimeError("that tab cannot be read")
         return rows(tab)
     def fail(days):
-        with monkeypatch.context() as m:
+        with _patched() as m:
             m.setattr(st, "rows", unreadable)
             with pytest.raises(RuntimeError): CT.backup(now + dt.timedelta(days=days))
     fail(-21); assert sent == ["pipeline_stop"]      # an unreadable tab is told too

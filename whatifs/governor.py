@@ -149,7 +149,7 @@ def tell_unreadable():
         key = f"money_cell|{c}|{v}"[:200]
         if any(r.get("dedupe_key") == key for r in store().rows("Owner_Actions")): continue
         left = "Until then that month has no limit of its own." if c == "MONTH_CAP_OVERRIDES" else "Until then it counts as not typed." if c in MONTH_CELLS else f"Until then Rs {float(DEFAULTS[c][0]):,.0f} counts, the figure it came with."
-        NT.send("money_cell", f"I cannot read a sum of money in your Sheet: tab Settings, cell {c}, says '{v[:60]}'. Please type it as digits, for example {'2027-01=13250' if c in MONTH_CELLS else '13250'}. {left}", tier="now", default="the figure named here counts", dedupe_key=key); n += 1
+        NT.send("money_cell", f"I cannot read a sum of money in your Sheet: tab Settings, cell {c}, says '{v[:60]}'. Please type it as digits, for example {'2027-01=10000' if c in MONTH_CELLS else '10000'}. {left}", tier="now", default="the figure named here counts", dedupe_key=key); n += 1
     return n
 
 def breakout_fund_inr():
@@ -537,7 +537,7 @@ def _guard_alert():
     try:
         from whatifs import notify as NT
         NT.send("budget_guard", f"Budget guard: Rs {own_spend_inr():.0f} of Rs {cap_inr():.0f} for AI and services spent this month. Extras (spin-offs, tool tests, Shorts above 1 a day) "
-                "are paused; scheduled long episodes keep their money.", [("OK", "OK")], tier="now", default="ok", expires_h=48, dedupe_key=f"guard|{mk}")
+                "are paused; the long films keep their money.", [("OK", "OK")], tier="now", default="ok", expires_h=48, dedupe_key=f"guard|{mk}")
     except Exception: pass
     set_setting("BUDGET_GUARD_ALERTED", mk)
 
@@ -1543,7 +1543,7 @@ def opening_tell(now=None):
     elif not AI.done():
         key = f"split|{mk}|tap"
         text = (f"{here}'s money as it stands (Rs {limit_inr():,.0f}) pays about {sh['made'] + sh['pays']} of its {sh['made'] + sh['owed']} Shorts with a moving opening; the rest are "
-                f"carried to {nxt}. Your Rs 20,000 for the month is not set yet.")
+                f"carried to {nxt}. Your Rs {AI.TOTAL:,} for the month is not set yet.")
     else: return ""
     if any(r.get("dedupe_key") == key for r in store().rows("Owner_Actions")): return ""
     left_h = max(1.0, (calendar.monthrange(now.year, now.month)[1] - now.day + 1) * 24.0)
@@ -1756,7 +1756,7 @@ def kling4_proposal():
             f"costs about Rs {extra:.0f} in total, so it fits: set KLING_CLIPS to 4 in Settings to use it (set it back to 3 any time).")
 
 def gemini_left_usd():
-    """Estimated prepaid Gemini credit left (GEMINI_FUNDED_USD minus everything logged for provider google, TTS included; what his Ultra credit paid is not taken from it:
+    """Estimated prepaid Gemini credit left (GEMINI_FUNDED_USD minus everything logged for provider google, TTS included; what his Google credit paid is not taken from it:
     finance.google_credit_paid_usd). None = not tracked."""
     from whatifs.org import finance as FIN
     f = S("GEMINI_FUNDED_USD", float)

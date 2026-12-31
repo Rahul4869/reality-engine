@@ -100,6 +100,18 @@ def paint_asks_inr(most=False, lines=None):
     return round(_ask_most(PP.SHEETS_STEP) + parts * _ask_most(PP.SHOTS_STEP), 2)
 
 
+def sheets_carried(p):
+    """How many painter sheets the film's own stop still carries, counted as the sheet ask's own gate counts them (_sheet_purse): never more than PAINT_SHEETS_MAX,
+    never under comicfilm.SHEETS_LEAST - a list longer than the money would leave a quarter of it unpainted, and then there is no film."""
+    from whatifs import comicfilm as CF, paintalive as PA, paintplan as PP
+    n, short = PP._max(), PA.looks_inr(1, False) if PA.on() else 0.0      # its Short's look at its own moving views: without it the Short stands still and is not made
+    while n > CF.SHEETS_LEAST:
+        with PP.carried(n): purse = _sheet_purse(p); ask = _ask_most(PP.SHEETS_STEP) * (0.5 if CF._masters_wait(p) else 1.0)
+        if CF._had(p["id"]) + max(float(getattr(purse, "all_usual", 0.0) or 0.0), ask + purse.keep) + short <= purse.stop + 1e-9: break      # both gates of the ask (paintplan._PaintPurse)
+        n -= 1
+    return n
+
+
 def _ask_most(step, sheets=()):
     from whatifs import comicwrite as CW, paintplan as PP
     if step == PP.SHEETS_STEP:
@@ -393,12 +405,16 @@ def _fallback(p, script, wd, why):
     if on() and not _desk_stage(p, script):
         sheets = {"ask-sheets"} | {str(x.get("id")) for x in ((script.get("painted") or {}).get("sheets") or ()) if isinstance(x, dict)}
         if _ask_again(p, sheets): raise CF.Waits(f"{why}: what a killed job paid and did not keep is asked once more")
+        if "(money: " in why: why = f"money: {why}"      # K33: the sheet ask was refused by the film's own stop
         log(f"comic film {p['id']}: the painted way back is not taken: {why}: the film waits for the next visit", "WARN", p["id"])
         _waited(p, why)
+        if isinstance((script.get("painted") or {}).get("flow"), dict):
+            from whatifs import flowplan as FP
+            FP.tell_held(p)
         import datetime as dt
         from whatifs.core import iso, now_utc
         p["after"] = iso(now_utc() + dt.timedelta(hours=CF.REST_H if why.startswith("money") else CF.ORDER_REST_H))      # its hour: the Shorts get their turn meanwhile
-        raise CF.Waits(why)
+        raise (CF.Dear if why.startswith("money") else CF.Waits)(why)      # "money: ..." comes from the film's own stop (CF.Held above): the month's door raises Waits itself
     log(f"comic film {p['id']}: the painted way back: {why}: the stage way is taken", "WARN", p["id"])
     script["painted"] = None
     p["painted_fallback"] = True
@@ -822,6 +838,12 @@ def _cause_sheet(sheets, power_look=None):
     return named if named in things else (things[-1] if things else "")
 
 
+def _fields_taken(sh, rec):
+    """The sheet on the film's script names the pictures that were taken from it, and no other: one that could not be used is named to nobody."""
+    good = {str(f.get("name")) for f in rec.get("fields") or () if isinstance(f, dict) and f.get("ok")}
+    if good and isinstance(sh.get("fields"), list): sh["fields"] = [f for f in sh["fields"] if isinstance(f, dict) and str(f.get("name")) in good]
+
+
 def _leave_sheet(p, sh):
     """For its money this one film goes without the cause law's extra sheet: said once on the paper, and never asked for again."""
     from whatifs import comicfilm as CF
@@ -908,7 +930,7 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
     if out.startswith("paint-"):
         sid = out[len("paint-"):]
         ready_ids = {str(s.get("id") or "") for s in painted.get("sheets") or () if isinstance(s, dict) and s.get("ready")}
-        if sid not in ready_ids and sid not in (p.get("painted_lost") or []):
+        if sid not in ready_ids and sid not in (p.get("painted_lost") or []) and not any(k.startswith(sid + "|") for k in p.get("painted_twice") or ()):      # K33 e: killed over its second painting: the first is read
             p.setdefault("painted_lost", []).append(sid)
             log(f"comic film {p['id']}: the painted sheet {sid} was paid by a job that was killed: it is not bought again", "WARN", p["id"])
         CF._back_in(p)
@@ -927,7 +949,7 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
     if not painted.get("sheets") and "ask-sheets" in lost and not _ask_again(p, {"ask-sheets"}):      # RULES 30 (M16): after one kill asked once more below; after two, never
         from whatifs import comicwrite as CW
         spine = script.get("paper") if isinstance(script.get("paper"), dict) else {}
-        painted["sheets"] = [dict(s) for s in _sheets_of_a_killed_job(p, paper, ask, master_notes, CW.is_power(spine) is True) or ()]
+        with PP.carried(sheets_carried(p)): painted["sheets"] = [dict(s) for s in _sheets_of_a_killed_job(p, paper, ask, master_notes, CW.is_power(spine) is True) or ()]
         _dump(p, script, wd)
     if not painted.get("sheets"):
         CF._sent(p, "paint-ask-sheets")
@@ -936,7 +958,7 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
             with CW.half_price(p["id"], urgent=not CF._masters_wait(p)):
                 with _booked_as(PP.SHEETS_STEP):
                     spine = script.get("paper") if isinstance(script.get("paper"), dict) else {}      # the paper says once whether the film is about a power: only then is a power_look asked for and lettered
-                    sheets = PP.sheets(paper, _sheet_purse(p), ask, book=CW.Book(str(p["id"])), notes=master_notes, power=CW.is_power(spine) is True)
+                    with PP.carried(sheets_carried(p)): sheets = PP.sheets(paper, _sheet_purse(p), ask, book=CW.Book(str(p["id"])), notes=master_notes, power=CW.is_power(spine) is True)
         except (CF.Waits, M.BatchLater):
             CF._back_in(p)
             raise
@@ -957,9 +979,12 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
     except Exception:
         pass
     lost = set(str(x) for x in (p.get("painted_lost") or ()))
+    if flow:      # K33 e: the film's share of second paintings for a deed, the part of its great scenes kept for them
+        wide = [sh for sh in sheets if isinstance(sh, dict) and sh.get("flow") == "wide" and str(sh.get("id") or "").startswith("flow_")]
+        PB.deed_share(p, wide, FP.great_sheets([sh for sh in wide if not sh.get("ready") and str(sh.get("id")) not in lost], painted["flow"].get("scenes") or [], paper))
 
     # A related order needs a field from the accepted front sheet, including on a fresh runner.
-    front, short = {}, ""
+    front, short, left = {}, "", set()      # left: a flowing film's sheets that the money did not carry: their scenes borrow a painting
     gone = lambda sh: str(sh.get("id") or "") in lost or (sh.get("ready") is False and "money stop" not in str(sh.get("fault")))      # failed for good
     figs = [sh for sh in sheets if isinstance(sh, dict) and sh.get("kind") == "figure" and not PP._is_back(sh)]
     beings = {PB._of(sh).casefold() for sh in figs}
@@ -1024,6 +1049,7 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
         sid = str(sh.get("id") or "")
         if rec.get("ready"):
             sh["ready"] = True
+            _fields_taken(sh, rec)
             pts = rec.get("points") or []
             for j, f in enumerate(rec.get("fields") or ()):
                 if not isinstance(f, dict) or not f.get("ok"):
@@ -1044,19 +1070,42 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
             sh["fault"] = str(rec.get("fault") or "not usable")[:200]
         _dump(p, script, wd)
 
+    def _old_kept(sh, trial):
+        """JOB K33 d: an archive made by the code before the update names no order: it counts as this order's, once. Its pictures are taken as they are; a figure's points alone are measured again."""
+        from whatifs import setfilm as SF, setplan as SPL
+        sid = str(sh.get("id") or ""); SF._back(p, wd, f"paint-{sid}")
+        at = os.path.join(PB._wd(p["id"], wd), "fields")
+        good = [(f, path) for f in sh.get("fields") or () if isinstance(f, dict) and os.path.isfile(path := os.path.join(at, PB.field_name(p["id"], sh, f)))]
+        if not good: return False
+        pts = []
+        if sh.get("kind") in PB.FIGURE_KINDS:
+            try: pts = PB._points_sheet([path for _f, path in good], sh, look, p["id"])[0]
+            except Exception as e: log(f"comic film {p['id']}: the points of the kept sheet {sid} were not measured ({scrub(e)[:80]})", "WARN", p["id"])
+        made = {str(f["name"]): {"pic": os.path.relpath(path, wd).replace(os.sep, "/"), "points": pts[j] if j < len(pts) and isinstance(pts[j], dict) else {}, "ground": sh.get("ground") or "green"} for j, (f, path) in enumerate(good)}
+        _fields_taken(sh, {"fields": [{"name": n, "ok": True} for n in made]})
+        key = PB.order_key(trial); PB._old_taken(p["id"], sid, key)
+        SPL._row(SF.MADE, f"{p['id']}|paint-{sid}", json=SPL._js({"sheet": sid, "order": key, "made": made, "list": sh.get("fields")}))
+        _made_ready(sh, {"made": made})
+        return True
+
+    def _made_ready(sh, note):
+        sid = str(sh.get("id") or "")
+        fields.update(note["made"]); sh.update({"ready": True, **({"fields": note["list"]} if note.get("list") else {}), **({"kept": note["kept"]} if note.get("kept") else {})})
+        sh.pop("fault", None); lost.discard(sid)
+        if sid in (p.get("painted_lost") or []): p["painted_lost"].remove(sid)
+        if str(p.get("out") or "") == f"paint-{sid}": CF._back_in(p)
+        _dump(p, script, wd)
+
     def _kept_before(sh, trial):
         """K30 M4: an archive made from this very order makes the sheet ready: nothing is bought or judged again because the script is older than the archive."""
         from whatifs import setfilm as SF
         sid = str(sh.get("id") or ""); row = SF._rows(p).get(f"paint-{sid}")
         try: note = json.loads(row.get("json") or "{}") if row and row.get("short_id") else {}
         except ValueError: note = {}
+        if "order" not in note and note.get("sheet") == sid: return _old_kept(sh, trial)      # JOB K33 d
         if not note.get("made") or note.get("order") != PB.order_key(trial): return False
         SF._back(p, wd, f"paint-{sid}")
-        fields.update(note["made"]); sh.update({"ready": True, **({"fields": note["list"]} if note.get("list") else {}), **({"kept": note["kept"]} if note.get("kept") else {})})
-        sh.pop("fault", None); lost.discard(sid)
-        if sid in (p.get("painted_lost") or []): p["painted_lost"].remove(sid)
-        if str(p.get("out") or "") == f"paint-{sid}": CF._back_in(p)
-        _dump(p, script, wd)
+        _made_ready(sh, note)
         return True
 
     def _order_of(sh):
@@ -1142,15 +1191,16 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
                                 if len(rest) == 1: raise
                         else: raise
                         log(f"comic film {p['id']}: room for {len(rest)} of {len(to_order)} painted sheets of its scenes", "WARN", p["id"]); short = "money: "
-                        to_order = rest
                     elif not rest or len(rest) == len(to_order): raise
                     else: pay(rest)
-                    for x in to_order:
-                        if x not in rest: _leave_sheet(p, x[0])
+                    for x in [x for x in to_order if x not in rest]:      # before to_order is taken over by what is paid for
+                        if not flow or str(x[0].get("id") or "") == cause: _leave_sheet(p, x[0])
+                        else: left.add(str(x[0].get("id") or ""))
                     to_order = rest
             except CF.Held as e:
                 short = "money: "
                 log(f"comic film {p['id']}: no room for {len(to_order)} painted sheets ({scrub(e)[:120]}): none is ordered", "WARN", p["id"])
+                if flow: left |= {str(x[0].get("id") or "") for x in to_order}
                 to_order = []
             for k_now, (item_sh, trial, attempt, _fault) in enumerate(to_order):
                 p["sheets_left"] = len(to_order) - k_now - 1 + len(held)      # what the finer painter must leave money for (paintbuy._fine_fits)
@@ -1219,20 +1269,25 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
                 short = "money: "
                 if sid == cause: _leave_sheet(p, sh); continue
                 log(f"comic film {p['id']}: no room for painted sheet {sid} ({scrub(e)[:120]}): stopping sheet buys", "WARN", p["id"])
+                if flow: left |= {str(x.get("id") or "") for x in ordered[ordered.index(sh):] if isinstance(x, dict) and not x.get("ready")}
                 break
             rec = PB.sheet_ready(p["id"], trial, wd, buy=buy, pays=lambda need: _sheet_pays(p, need), look=look, paper=p, before_full=lambda s=sid: CF._sent(p, f"paint-{s}"), kept=lambda s=sid: _bought(s))
             _keep_sheet(sh, rec)
             CF._back_in(p)
     ready = [s for s in sheets if isinstance(s, dict) and s.get("ready")]
     main = _main_being(paper)
+    if short and any(isinstance(s, dict) and s.get("fault") and not s.get("ready") for s in sheets): short = ""      # K33: a seller or a look refused one too: that can pass, so it is no wait for the film's stop
     if flow and not all(c.get("ready") for c in cast):
         return _fallback(p, script, wd, short + "the picture of its people is not usable")
     if main and not flow and not any(str(s.get("kind") or "") == "figure" and str(s.get("of") or "").lower() == main.lower() for s in ready):
         return _fallback(p, script, wd, short + f"its main being {main} has no figure sheet")
-    counted = [s for s in sheets if flow or not ((PP._is_moment(s) or str(s.get("id") or "") == p.get("cause_sheet_left")) and not s.get("ready"))]      # a moment, or the sheet the money left out, costs the film nothing but itself
+    counted = [s for s in sheets if (str(s.get("id") or "") not in left if flow else not ((PP._is_moment(s) or str(s.get("id") or "") == p.get("cause_sheet_left")) and not s.get("ready")))]      # a moment, or a sheet the money left out, costs the film nothing but itself
     have = sum(1 for s in counted if isinstance(s, dict) and s.get("ready"))
     if have * 4 < len(counted) * 3:
         return _fallback(p, script, wd, short + f"only {have} of {len(counted)} painter sheets are usable")
+    if flow and left:      # ... and it still takes two scenes of five with a painting of their own
+        scenes = painted["flow"]["scenes"]; own = sum(1 for s in scenes if FP.field(s["n"]) in fields or FP.field(s["n"]) + "_b" in fields)
+        if own < FP.PAINTED_LEAST * len(scenes): return _fallback(p, script, wd, short + f"only {own} of {len(scenes)} scenes have a painting of their own")
     for name in PP._moment_fields(ready):
         if name in fields: fields[name]["moment"] = True      # the upright cut reads it (paintcut): never swapped for another field, never under a cutout
     for f in [f for s in ready for f in s.get("fields") or [] if isinstance(f, dict) and f.get("face")]:
@@ -2174,7 +2229,7 @@ def covers(p, script, wd):
     except Exception:
         words = ""
     if not words:
-        words = (num.group(0) if num else GR.thumb_words(str(p.get("title") or ""), 3)).upper()
+        words = CF._title_words(str(p.get("title") or ""), num)
     out = []
     for k in range(int(getattr(CF, "COVERS", 2))):
         i = ranked[min(k, len(ranked) - 1)] if ranked else 0

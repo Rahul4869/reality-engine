@@ -174,8 +174,8 @@ def link_pack(now=None, views=None):
     if not winners: return []
     from whatifs import notify as NT
     longs = _longs(now)
-    links = "<br>".join(f"<a href='https://studio.youtube.com/video/{s[0]}/edit'>Short of {s[2]}</a> ({v[s[0]]} views) -> Related video = {longs.get(str(s[2]), ('',))[0] or 'the full episode'}" for s in winners)
-    NT.send("linkpack", f"This week's winning Shorts: link each to its full episode (Studio, about 3 taps each):<br>{links}", [("Done", "LINKED")],
+    links = "<br>".join(f"<a href='https://studio.youtube.com/video/{s[0]}/edit'>Short of {s[2]}</a> ({v[s[0]]} views) -> Related video = {longs.get(str(s[2]), ('',))[0] or 'the long film'}" for s in winners)
+    NT.send("linkpack", f"This week's winning Shorts: link each to its long film (Studio, about 3 taps each):<br>{links}", [("Done", "LINKED")],
             tier="week", default="Shorts keep the description link and the comment", expires_h=24 * 6, dedupe_key=f"linkpack|{now:%G-W%V}")
     return [s[0] for s in winners]
 

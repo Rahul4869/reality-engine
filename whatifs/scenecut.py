@@ -6,7 +6,7 @@ from __future__ import annotations
 import copy, datetime as dt, json, os, re, shutil, statistics, subprocess
 import requests
 
-from whatifs.core import S, WAIT_D, WORK, _swallowed, iso, log, now_utc, our_fault, parse_iso, scrub, store
+from whatifs.core import S, WAIT_D, WORK, _swallowed, cap_words, iso, log, now_utc, our_fault, parse_iso, scrub, store, whole_words
 from whatifs import comicshots as CS, comicstage as CG, direction as DIR, setfilm as SF, setplan as SPL, stagerows as SR, storyshort as ST
 
 KIND = "scenecut"                      # its rows on tab Stories, one a long film (id = the film's): {"made": [its scenes], "now": the scene in the making, "plan": [queued picks], "no": why none can be cut of it}
@@ -74,6 +74,11 @@ def room(now):
     return n
 
 def on(): return S("SCENE_ON", bool) and limit() > 0
+
+def _shared_machine():
+    """Do long films and their Shorts share the month's machine? Then a second Short is only for a film strangers are watching: its dollars are another film's."""
+    from whatifs import governor as G, paintalive as PA
+    return PA.by_machine() and G.long_first()
 
 def _painted(script):
     """Who draws this film's Short: the painted road (whatifs/paintcut.py) only while PAINTED_ON stands and the long film has script["painted"]; else the stage's road, unchanged."""
@@ -400,13 +405,17 @@ def price_early(lines, at, i):
 
 DANGLE = frozenset("THE A AN ON IN AT TO OF AND OR BUT WITH FOR FROM INTO AS BY YOUR HIS HER MY OUR THEIR ITS THIS THAT ALREADY WHOLE".split())
 WHATIF_LEAD_RX = re.compile(r"(?i)^\s*what\s+(if|happens\s+if|would\s+happen\s+if)\s+")
-CLAUSE_SPLIT_RX = re.compile(r"[,;:!?]|\b(?:and|as|while|before|until|because)\b", re.I)
+CLAUSE_SPLIT_RX = re.compile(r"(?<!\d)[,:]|[,:](?!\d)|[;!?]|\b(?:and|as|while|before|until|because)\b", re.I)      # "$1,000" and "07:00" are never split
+
+HOOK_OPEN_MORE = frozenset("i you he she they we it just even ever so very really".split())      # ... and words a hook that was cut never ends on
 
 def _clean_hook(text, max_words=6):
     """Clean hook of at most max_words words; strips banned phrases and dangling tail stopwords."""
     s = BAN_RX.sub("", str(text or "")).strip()
-    s = re.sub(r"[^A-Za-z0-9'?!\-\s]", " ", s)
-    w = [x for x in s.split() if x][:max_words]
+    s = re.sub(r"[^A-Za-z0-9'?!$%,.\u00a3\u20ac\u20b9\-\s]|[,.](?!\d)", " ", s.replace(chr(8217), "'"))      # a price, a share and a number stay whole
+    said = [x for x in s.split() if x]; w = said[:max_words]
+    if len(said) > max_words:      # cut: never left in mid-phrase
+        while len(w) > 2 and (w[-1].lower().strip("?!.,") in COVER_OPEN | HOOK_OPEN_MORE or w[-1].lower().endswith("'s")): w.pop()
     while len(w) > 2 and w[-1].upper().rstrip("?!.") in DANGLE:
         w.pop()
     return " ".join(w).upper()
@@ -467,8 +476,7 @@ def hook_faults(hook, title="", wish="", seen="", short_text="", outside_text=""
 def _fit60(s):
     s = " ".join(str(s or "").split()).strip(" ?!.:;,\"'")
     if len(s) <= 60: return s
-    cut = s[:60]
-    return (cut.rsplit(" ", 1)[0] if " " in cut else cut).rstrip(" ,;:!?")
+    return whole_words(s, 60).rstrip(" ,;:!?")
 
 def _title_ok(raw, long_title="", hook=""):
     """A title by law: 2+ words, at most 60 letters, not the long film's, not the hook's words. '' = no."""
@@ -517,7 +525,7 @@ def _clean_title(text, long_title="", fallback=""):
         s = _fit60(BAN_RX.sub("", str(fallback or "")))
     if not s or s.lower() == str(long_title or "").strip().lower():
         base = _fit60(long_title or "")
-        s = (base[:51].rstrip(" ,;:!?") + " - scene") if base and base.lower() == str(long_title or "").strip().lower() else base
+        s = (whole_words(base, 52).rstrip(" ,;:!?") + " - scene") if base and base.lower() == str(long_title or "").strip().lower() else base
     if not s: s = "A strange scene"
     return s[0].upper() + s[1:]
 
@@ -591,7 +599,7 @@ def _sibling_titles(lid):
 def _fallback_title(script, lines, c, hook, long_title="", taken=()):
     """A lawful title when the writer gave none: the wish, then the hook's own words, then the Short's first line (with a sibling's title taken: also its later lines)."""
     i = int(c.get("i") or 0); more = [_said(lines[k]) for k in range(i + 1, min(len(lines), int(c.get("j") or 0) + 1))] if taken else []
-    for cand in [wish_text(script), str(hook or "").title(), _said(lines[i]) if lines else "", *more]:
+    for cand in [wish_text(script), cap_words(hook), _said(lines[i]) if lines else "", *more]:
         t = _title_ok(_fit60(cand), long_title, hook)
         if t and t.lower() not in taken: return t
     return _clean_title(str(hook or "") or wish_text(script), long_title, _said(lines[int(c.get("i") or 0)]) if lines else "")
@@ -1211,11 +1219,14 @@ def join(silent, sound, ass, out, seconds, hook_png=None):
     AB.level(out, (*SH.CLEAN, "-movflags", "+faststart"))      # RULES 7
     return out
 
+COVER_OPEN = frozenset(w.lower() for w in DANGLE) | frozenset("can could will would shall should may might must is are am was were be been being have has had do does did got every each any some no between when while if than then only who what which how because about over under after before until without through like".split())      # words a cover never ends on when its title went on
+
 def cover_words(title):
-    """Two or three words of the film's title, without its "What if you could"."""
+    """Two or three words of the film's title, without its "What if you could"; where its first three end in mid-phrase, its last two words."""
     from whatifs import growth as GR
     core = re.sub(r"(?i)^\s*(what\s+(if|happens\s+if|would\s+happen\s+if)\s+((you|your)\s+)?((could|can|were|was|woke\s+up\s+and)\s+)?|(wait|well|so|because|it\s+is|he|she|they)\b[,\s]+)+", "", str(title or "")).strip(" ?!.") or str(title or "")
     w = GR.thumb_words(core, 3).split()
+    if len(w) < len(core.split()) and w and (w[-1].lower().strip(",") in COVER_OPEN or w[-1].lower().endswith(("'s", "\u2019s"))): w = []
     return " ".join(w if len(w) >= 2 else str(title or "").strip(" ?!.").split()[-2:]).upper()
 
 def cover(frame, title, path):
@@ -1417,7 +1428,7 @@ def due(now=None, but=()):
             st = _state(lid); good = [x for x in st["made"] if not x.get("failed")]
             if st["no"] or len(good) != 1: continue
             pub = SHOWN.public_hour(by_id[lid], now)
-            if (pub is not None and now >= pub + dt.timedelta(days=SECOND_AFTER_D)) or views(good[0]["ep"]) >= AGAIN_VIEWS:
+            if (pub is not None and now >= pub + dt.timedelta(days=SECOND_AFTER_D) and (not _shared_machine() or views(lid) >= AGAIN_VIEWS)) or views(good[0]["ep"]) >= AGAIN_VIEWS:
                 return lid
     from whatifs import follow7 as F7
     for lid in got:      # 29 Dec 2026: the Shorts beyond the limit that a film that runs has earned, never more than one a day
@@ -1604,17 +1615,18 @@ def title_of(long_title, p):
     if t and 6 <= len(t) <= 60 and t.lower() != str(long_title).strip().lower(): return t[0].upper() + t[1:]
     q = " ".join(str(p.get("question") or "").split()).strip("\"' ")
     if q.endswith("?") and 12 <= len(q) <= 60 and q.lower() != str(long_title).strip().lower(): return q[0].upper() + q[1:]
-    h = _fit60(str(p.get("hook") or "").title())
+    h = _fit60(cap_words(p.get("hook")))
     if h and h.lower() != str(long_title).strip().lower(): return h
     base = _fit60(long_title or "")
     if base and base.lower() != str(long_title).strip().lower(): return base
-    return (base[:51].rstrip(" ,;:!?") + " - scene" + (f" {p['scene']}" if p.get("scene") else ""))[:60].rstrip() or "A strange scene"
+    tail = " - scene" + (f" {p['scene']}" if p.get("scene") else "")
+    return whole_words(base, 60 - len(tail)).rstrip(" ,;:!?") + tail if base else "A strange scene"
 
 def own_title(title, lid, ep):
     """A title another Short of this film has already gets a number: two uploads under one title are taken for copies."""
     have = {str(r.get("title") or "").strip().lower() for r in store().rows("Specials") if str(r.get("id")) != ep and mark(r)[0] == lid}
     t, n = title, 2
-    while t.strip().lower() in have: t = f"{title[:50].rstrip(' ,;:!?.')} - part {n}"; n += 1
+    while t.strip().lower() in have: t = f"{whole_words(title, 50).rstrip(' ,;:!?.')} - part {n}"; n += 1
     return t
 
 def _shape(path):

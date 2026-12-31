@@ -1,5 +1,5 @@
 """K25: the first painted film the program uploads stays private; a person opens it. Offline, WI_FAKE=1."""
-import datetime as dt, json, os
+import datetime as dt, hashlib, json, os
 
 import pytest
 from whatifs import comicfilm as CF, core, publish as PUB, release as REL, setfilm as SF, setplan as SPL, spinoff as SPO
@@ -10,6 +10,7 @@ NOW = dt.datetime(2026, 12, 31, 5, 7, tzinfo=dt.timezone.utc)
 @pytest.fixture
 def roads(monkeypatch, setting, tmp_path):
     setting("PAINTED_ON", "TRUE"); setting("COMIC_ON", "TRUE"); went = []
+    setting("YT_CHANNEL_MARK", hashlib.sha256(b"ours").hexdigest()[:16])      # a home channel is marked: without one no film is sent (K31)
     monkeypatch.setattr(CF, "WORK", str(tmp_path / "w"))
     monkeypatch.setattr(REL, "master", lambda row: ("film.mp4", "sha-" + row["id"]))
     def back(p, wd, what):

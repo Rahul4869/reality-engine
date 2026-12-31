@@ -97,7 +97,7 @@ def send_claim(vid, when, title="", now=None):
     """(a) A copyright claim found on a film: dispute within 5 days. One card of the kind film_changed, as shown.py has always sent it."""
     now = now or _at(when); dl = deadline(when, FACTS["claim_dispute_days"][0]); name = str(title or vid)
     text = (f"Dispute the copyright claim on \"{name}\" in Studio by {day_words(dl)}: open https://studio.youtube.com/video/{vid}/edit and choose Dispute. "
-            f"If you do nothing, the held income goes to the claimant after that date; dispute within 5 days keeps all income since its first day.")
+            f"If you do nothing, the held income goes to the claimant after that date; dispute within {FACTS['claim_dispute_days'][0]} days keeps all income since its first day.")
     return _send(f"claim|{vid}|{iso(_at(when))[:10]}", "film_changed", text, f"film_changed|{vid}|claim",
                  "the held income goes to the claimant", dl, FACTS["claim_dispute_days"][0], when, now, [("Seen", "SEEN")])
 
@@ -127,7 +127,7 @@ def income_stop(when, stage="warned", now=None):
     if stage != "stopped": raise ValueError(f"unknown income stage {stage!r}")
     dl = deadline(when, FACTS["income_second_appeal_days"][0]); reapply = deadline(when, FACTS["income_reapply_days"][0]); answer = deadline(dl, FACTS["income_answer_days"][0])
     text = (f"Appeal the stopped income by {day_words(dl)} in Studio, Earn, with the appeal film that shows how our films are made. "
-            f"If you do nothing, a new application is possible only from {day_words(reapply)} (90 days after the stop), and YouTube answers an appeal within 14 days, by {day_words(answer)}; {'the appeal film is at ' + link if link else 'no appeal film could be made yet from the saved proofs'}; {APPEAL_LINE}.")
+            f"If you do nothing, a new application is possible only from {day_words(reapply)} ({FACTS['income_reapply_days'][0]} days after the stop), and YouTube answers an appeal within {FACTS['income_answer_days'][0]} days, by {day_words(answer)}; {'the appeal film is at ' + link if link else 'no appeal film could be made yet from the saved proofs'}; {APPEAL_LINE}.")
     return _send(f"income|{when_s}|stopped", "ypp_tier", text, f"ypp_tier|income|{when_s}|stopped",
                  f"a new application from {day_words(reapply)}", dl, FACTS["income_second_appeal_days"][0], when, now)
 
@@ -135,7 +135,7 @@ def income_stop(when, stage="warned", now=None):
 def send_strike(when, vid="", now=None):
     """(e) A Community Guidelines strike: no uploads for one week, and it goes after 90 days. Kind risk_lock, as risk.py has always sent its lock."""
     now = now or _at(when); stop_dl = deadline(when, FACTS["strike_upload_stop_days"][0]); gone = deadline(when, FACTS["strike_expires_days"][0])
-    text = (f"Do not upload while the strike lasts (no uploads for one week): uploads are closed until {day_words(stop_dl)} and the strike goes after 90 days, on {day_words(gone)}. "
+    text = (f"Do not upload while the strike lasts (no uploads for one week): uploads are closed until {day_words(stop_dl)} and the strike goes after {FACTS['strike_expires_days'][0]} days, on {day_words(gone)}. "
             f"If you do nothing, nothing else happens and the upload ban ends on {day_words(stop_dl)}; look at the reason in Studio at https://studio.youtube.com/ .")
     return _send(f"strike|{vid or iso(_at(when))[:10]}", "risk_lock", text, f"risk_lock|strike|{vid or iso(_at(when))[:10]}",
                  f"uploads open again on {day_words(stop_dl)}", stop_dl, FACTS["strike_upload_stop_days"][0], when, now)

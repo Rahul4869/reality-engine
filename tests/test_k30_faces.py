@@ -40,8 +40,9 @@ def orders_of(kind):
 def test_every_kinds_order_holds_the_approved_words_and_no_lid_in_the_look(painted, kind):
     for text in orders_of(kind):
         low = text.casefold()
-        assert not [w for w in APPROVED if w.casefold() not in low], text[:700]
-        assert "cream-white" not in low and "heavy half-closed lids" not in low and "slim" not in low
+        love = "the two who love are grown-ups" in low      # 31 Dec 2026: on a love sheet the eye sentence is the grown-up one, as the thumbnail's (loudcover.OURS_LOVE): one order never asks for both
+        assert not [w for w in APPROVED if w.casefold() not in low and not (love and w.casefold() in FP._EYES)], text[:700]
+        assert "cream-white" not in low and ("heavy half-closed lids" in low) is love and "slim" not in low
     assert not hasattr(FP, "LOOK_GROWN")
 
 

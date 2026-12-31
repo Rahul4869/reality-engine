@@ -346,7 +346,7 @@ def google_card(now=None):
     now = now or now_utc()
     if S("GOOGLE_CREDIT_MONTH_INR", float) > 0 or str(S("GOOGLE_CREDIT_CARD_AT") or "").strip(): return ""
     if now.strftime("%Y-%m-%d") < str(S("GOOGLE_CREDIT_CARD_FROM") or "9999"): return ""
-    aid = NT.send("google_credit", "Google gives 10 dollars a month (about Rs 924) of free Google credit for the pipeline's Google calls since 26 December. "
+    aid = NT.send("google_credit", f"Google gives {GOOGLE_USD} dollars a month (about Rs {GOOGLE_INR}) of free Google credit for the pipeline's Google calls since 26 December. "
                   "It is already switched on, and the credit is spent before the prepaid money: the prepaid balance there must stay above 0. "
                   "You claim nothing. Once: tap Google credit added - it counts once Google's bill shows it (you are asked 3 days later).",
                   [("Google credit added", GOOGLE_CHOICE)], tier="week", default="nothing changes: the plan counts no Google credit", dedupe_key="google_credit|10")

@@ -5,7 +5,7 @@ from whatifs.core import S, log, store, iso, now_utc, parse_iso, FAKE, scrub
 
 TAB = "HD_Wait"
 WAITING, PUBLIC, CAP, BLOCKED, LOCKED, KEPT = "WAITING", "PUBLIC", "CAP", "BLOCKED", "LOCKED", "KEPT"      # KEPT: the upload check's clip, private for good
-OLD_NOTE = "kept private: it went up more than CARD_OLD_DAYS days ago (a long pause), so it is not made public by itself"      # MEND3 M7: the mark, once
+OLD_NOTE = "kept private: it went up too long ago (a long pause), so it is not made public by itself"      # MEND3 M7: the mark, once
 UNREAD_MAX = 3          # R22 (4): an unread Short is blocked on its THIRD empty read in a row (and PRIVATE_ALERT_HOURS past its cap), never on one
 
 def ready(got):
@@ -132,6 +132,8 @@ def go_public(vid, now=None, why="public"):
                      tier="now", urgent=True, dedupe_key=f"kids|{vid}")
         except Exception as e: log(f"the made-for-kids alarm of {vid} was not sent: {scrub(e)[:120]}", "WARN")
         return False, "blocked: " + block(vid, "YouTube marked it made for kids", got, now)
+    if r and r.get("kind") == "short" and r.get("state") == WAITING and (got.get("privacy") == "unlisted" or got.get("publish_at")):      # JOB K33 c: we sent it up private with no time
+        return False, "blocked: " + block(vid, "somebody has changed it in Studio while it waited", got, now)
     if got.get("kids") is False: NT.close_key(f"kids|{vid}", "YouTube no longer marks it made for kids")      # FACE2 F5: the door's own read closes the made-for-kids alarm
     from whatifs import release as REL
     drawn = REL.drawn_id(fid); asked = not drawn and ((str(r.get("ai") or "").upper() == "TRUE") if r else S("AI_LABEL_DEFAULT", bool))
@@ -191,6 +193,7 @@ def finish(vid, wait_s=0, now=None):
             if _mins(up, t) >= cap + S("PRIVATE_ALERT_HOURS", float) * 60 and n >= UNREAD_MAX: block(vid, "YouTube could not be read", None, t); break
         else:
             n = None; _read_ok(vid); act, _m = short_step(up, got, t, cap)
+            if got.get("privacy") == "public": act = "public"      # JOB K33 c: opened by hand: written down now, so that a later private is never undone
             if act in ("public", "cap"): go_public(vid, t, act); break
         if left <= 0: break
         time.sleep(REL.POLL_S); left -= REL.POLL_S; t = t + dt.timedelta(seconds=REL.POLL_S)
@@ -207,7 +210,7 @@ def tick(now=None):
     from whatifs import notify as NT
     for r in rows:
         if NT.old_hold(r, r.get("vid"), now, keys=("made", "ts", "uploaded"), what="Short" if r.get("kind") == "short" else "video"):      # REST W4: asked once; MEND3 M7 (Duet R12): a Short waiting since before a long pause is passed over and kept
-            if not str(r.get("note") or "").startswith(OLD_NOTE):                   # private - marked once, never finished at the first tick after a Resume; nothing deleted
+            if not str(r.get("note") or "").startswith("kept private: it went up "):                   # private - marked once, never finished at the first tick after a Resume; nothing deleted
                 try: _set(r["vid"], note=OLD_NOTE); log(f"HD gate: {r.get('vid')} went up more than {S('CARD_OLD_DAYS', float):g} days ago - kept private, not made public by itself")
                 except Exception as e: log(f"HD gate: {r.get('vid')} is too old to finish; its mark was not written: {scrub(e)[:120]}", "WARN")
             continue

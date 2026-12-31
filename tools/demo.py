@@ -28,7 +28,7 @@ def own_sheet() -> None:
     makes the whole story; the owner's own Sheet keeps its share."""
     from whatifs.core import set_setting, store
     from whatifs import cellmoves as CELLS, manage as MG
-    from tools.rehearsal import OLD_ROAD; store().ensure_tabs(); [set_setting(k, v) for k, v in OLD_ROAD.items()]; set_setting("STANDARDS_DONE", CELLS.stamped()); MG.setup()      # the road first: Setup fills the older road's bench only when it is on
+    from tools.rehearsal import OLD_ROAD, PRETEND_CHANNEL; store().ensure_tabs(); [set_setting(k, v) for k, v in OLD_ROAD.items()]; set_setting("STANDARDS_DONE", CELLS.stamped()); set_setting("YT_CHANNEL_OURS", PRETEND_CHANNEL); MG.setup()      # the road first: Setup fills the older road's bench only when it is on; the pretend channel's id stands in its cell before Setup, which marks it as it marks a real one
     set_setting("SCENE_FELT_OK", "TRUE"); set_setting("VOICE", "C"); set_setting("LADDER_ON", "FALSE"); set_setting("TOPIC_ROAD_ON", "FALSE"); set_setting("SHORT_SHARE_C", "0")
 
 def run(out: str) -> dict:

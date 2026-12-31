@@ -6,7 +6,7 @@ from whatifs.core import S, log, store, iso, month_entries, now_utc, parse_iso, 
 KIND = "budget_all"
 CHOICE = "BUDGETALL 20000"
 BUTTON = ("Set Rs 20,000/month", CHOICE)                # 19 characters: whole on WhatsApp's 20
-ALL_IN = "13500"                                        # his Rs 20,000 less Gemini Ultra's Rs 6,500 (item 830)
+ALL_IN = "13500"                                        # his Rs 20,000 less Rs 6,500 that stay his (item 830; Google AI Ultra was dropped, item 1414)
 GH_MOST = {True: "250", False: "2000"}                  # help desk 3 ruling 8.3 (item 892): GitHub's month most follows the ONE visibility read - Rs 250 while the code is public (its standard machines cost nothing). Private: Rs 2,000 (24 Dec 2026, help desk 4: a full month of work was measured at about Rs 980, at worst 1,930; it was 2,790 from an older estimate)
 GH_WAS = ("2790",)                                      # what his tap wrote for a private code before: a set of its own hand too, so the cells move on by themselves
 
@@ -53,8 +53,8 @@ def _text(head):
     return (f"{head}.{dec} {'From January' if dec else 'Every month'}: AI and services Rs {int(c['BUDGET_FLOOR_INR']):,}, GitHub's machines at most Rs {gh:,}. "
             f"{mine_line(mk)}")
 
-def card_text(): return _text("Set Rs 20,000 a month for everything")              # help desk 3 (07:29 UTC 19 Dec): the words follow the cells
-def done_text(): return _text("Rs 20,000 a month for everything is set")
+def card_text(): return _text(f"Set Rs {TOTAL:,} a month for everything")              # help desk 3 (07:29 UTC 19 Dec): the words follow the cells
+def done_text(): return _text(f"Rs {TOTAL:,} a month for everything is set")
 CREDIT_FLOOR = "990"                                    # USD 10 (it was 2,970; his item 837: he reported the credit pays; item 811): written by the one tap while the Claude lane is open
 CREDIT_LANE_END = "2027-01-10"                          # the USD 200 line's last day: a tap after it leaves the credit's two cells as they are
 CREDIT_CELLS = ("CREDIT_FLOOR_INR", "CREDIT_COVER_MONTH_MAX_INR")
@@ -211,7 +211,7 @@ def month_lines(now=None):
             + [f"{x['label']}: {x['show']}. {x['note']}" for x in p["parts"]]
             + ([f"That is Rs {p['over']:,} above your Rs {TOTAL:,}."] if p["over"] else []))
 
-WAIT_LINE = "Your Rs 20,000 a month (your word of 18 Dec) waits for one tap: Set Rs 20,000/month on your dashboard."
+WAIT_LINE = f"Your Rs {TOTAL:,} a month waits for one tap: {BUTTON[0]} on your dashboard."
 
 def says_it():
     """The cells already hold what the tap would write."""
@@ -274,7 +274,7 @@ def _answer(row, choice):
         try: st.update("Owner_Actions", "id", aid, {"status": "OPEN", "answered_at": "", "answer": "", "channel": ""})
         except Exception as e: log(f"the Rs 20,000 card {aid} was not opened again: {scrub(e)[:120]}", "WARN")
         return NT.UNDONE + why
-    if done(): return "Rs 20,000 a month for everything was already set"
+    if done(): return f"Rs {TOTAL:,} a month for everything was already set"
     if str(choice).strip() != CHOICE: return reopen("that is not the offered tap")
     if str(cur.get("channel") or "") != "dash": return reopen("this tap works only from your dashboard")
     tap = cells()

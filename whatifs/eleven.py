@@ -224,7 +224,7 @@ def voice_card(out, alt, short, episode=None, listed=True):
     voice, also = out[0], " and ".join(out[1:])
     try:
         from whatifs import notify as NT
-        whose = "a figure in your story Shorts" if short == "figure" else "your Shorts" if short else "your long videos"; why = " ElevenLabs ends its old voices on 31 December 2026." if voice in ENDS else ""
+        whose = "a figure in your story Shorts" if short == "figure" else "your Shorts" if short else "your long videos"; why = " ElevenLabs set 31 December 2026 as the last day of its old voices." if voice in ENDS else ""
         what = f"ElevenLabs did not take {voice}, the voice of {whose}" + (f", for {REFUSED_H} hours." if short else ".") if listed else f"{voice}, the voice of {whose}, is no longer on the seller's list."
         did = ("from now on " if short else "") + f"{alt} speaks for {whose} instead" + (f" ({also} was refused too)" if also else "") if alt else (f"{also} {'were' if len(out) > 2 else 'was'} refused too" if also else "no other voice is left") \
             + f", so {'the Short waits and is tried again' if short else 'the video keeps the stand-by voice'}"

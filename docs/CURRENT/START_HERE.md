@@ -21,7 +21,7 @@ Actions from the branch main; its memory is one Google Sheet. Go in order.
    cannot run the tests); its two fonts into fonts/ (same file, step "Tools"); npm ci in whatifs/stage. A lost Sheet page needs no code:
    `python -m whatifs.cli restore` on your own machine with the Google secrets set (see `docs/CURRENT/MANUAL.md`; workflow **Restore code**
    is something else).
-8. Test, with no key. Run the tests of what you changed first. All of them in one process take hours: run the twelve parts
+8. Test, with no key. Run the tests of what you changed first. All of them in one process take hours: run the 12 parts
    (RE_SHARD=1/12 to 12/12) or let workflow **Checks** run them on the pull request.
    ```
    export WI_FAKE=1

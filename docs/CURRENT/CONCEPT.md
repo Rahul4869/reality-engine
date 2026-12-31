@@ -15,6 +15,11 @@ Brand: **Reality Engine**. The promise is the owner's own: it happens to YOU.
 
 # The 3D story Shorts (an older road: none is begun while `STORY_3D_ON` is FALSE)
 
+## What the code makes today
+- **Long films** (`whatifs/comicfilm.py`, cell `COMIC_ON`): drawn what-if story films of 8 to 11 minutes with one narrator, painted (`whatifs/paintplan.py`, cell `PAINTED_ON`, TRUE as shipped).
+- **Shorts** (`whatifs/scenecut.py`, cell `SCENE_ON`): upright scenes of a public long film, up to `SCENE_SHORTS` a film, drawn again for the upright picture.
+- The sections below about the story Short, its look, its one hero and the long film of a set describe the 3D road: no film of it is made while `STORY_3D_ON` and `SET_ON` are FALSE, as shipped.
+
 ## What a viewer gets (`whatifs/storyshort.py`)
 - **One film, one power, one day.** "What If You Turned Invisible, Except One Sock?" A person wakes up with one impossible thing, wants something from somebody close to him, gets it wrong, and the end is warm.
 - **It must be told on.** Every story passes the excitement test: it shows what a viewer secretly wants or dreads with the people close to him. A story of which one says "so what?" is not told.

@@ -10,7 +10,7 @@ def _risks(view):
     m = view.get("money") or {}
     if m.get("cap"):
         pct = 100 * float(m.get("month_spend") or 0) / float(m["cap"])
-        if pct >= 70: out.append(f"Spend at {pct:.0f}% of the cap: the controller will use cheaper tiers (fewer stills), never fewer animated scenes [Cost_Log]")
+        if pct >= 70: out.append(f"Spend at {pct:.0f}% of the cap [Cost_Log]")
     eps = store().rows("Episodes")
     held = [e.get("episode_id") for e in eps if e.get("status") in ("HOLD_QC", "AWAITING_APPROVAL", "HELD_BY_OWNER")]
     if held: out.append(f"Waiting for you: {', '.join(held[-3:])} [Episodes]")

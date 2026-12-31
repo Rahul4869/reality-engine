@@ -4,7 +4,7 @@ import os, re, json, time, base64, functools, hashlib, html as _html
 from email.mime.text import MIMEText            # v8.9.3: imported by name; the module-level email() function below would hide the `email` package
 from email.mime.multipart import MIMEMultipart
 import requests
-from whatifs.core import gheaders, gmain_headers, google_access, gdrive_headers, env, log, S, FAKE, retry, scrub, WORK, now_utc, iso, parse_iso, store
+from whatifs.core import gheaders, gmain_headers, google_access, gdrive_headers, env, log, S, FAKE, retry, scrub, WORK, now_utc, iso, parse_iso, store, whole_text, whole_words
 
 YT = "https://www.googleapis.com/youtube/v3/"
 UP = "https://www.googleapis.com/upload/youtube/v3/"
@@ -47,9 +47,9 @@ def unraw(text):
 
 def clean_meta(title, description, tags):
     """v8.3: YouTube rejects '<' and '>' and over-long fields with a 400 AFTER all the money is spent (and a retry with the same plan fails the same way). Clean them first."""
-    t = re.sub(r"\s+", " ", re.sub(r"[<>]", "", str(title or ""))).strip()[:100] or "Untitled simulation"
+    t = re.sub(r"\s+", " ", re.sub(r"[<>]", "", str(title or ""))).strip(); t = whole_words(t, 100) or "Untitled film"
     d = re.sub(r"[<>]", "", unraw(description)).strip()
-    while len(d.encode("utf-8")) > 4900: d = d[:-50]                       # the limit is in BYTES, not characters
+    d = whole_text(d, 4900, lambda x: len(x.encode("utf-8")))              # the limit is in BYTES, not characters
     out, seen, total = [], set(), 0
     for g in (g for g in tags or [] if not raw(g)):
         g = re.sub(r"\s+", " ", re.sub(r'[<>",]', "", str(g))).strip()[:30]
@@ -475,15 +475,17 @@ def _key_is_good():
     for k in ("channel_", "wrong_channel", "yt_signin"): NT.close_key("pipeline_stop|" + k, "the YouTube key opens our channel", prefix=True)
 
 ITS_ID = "open your Google Sheet (Settings tab), paste this channel id under YT_CHANNEL_OURS, and run Setup"
-UNMARKED = {"unnamed": "The new YouTube key opens {who}. No film is sent before it is written down that this is our channel. If it is: " + ITS_ID + ". If not: make the YouTube key again and pick our channel at its sign-in.",
+UNMARKED = {"unnamed": "Uploads are on hold: no channel is named yet. Every finished film waits in Drive, nothing is lost. If this is on purpose, do nothing.",
             "stranger": "The new YouTube key opens {who}. That is not our channel, so no film is sent. Make the YouTube key again and pick our channel at its sign-in. If this one is meant to be ours from now on: " + ITS_ID + ".",
             "same": "The new YouTube key opens the same channel as the old one, so no film is sent. Make the YouTube key again and pick the new channel at its sign-in.",
             "none": "The account of our YouTube key has no channel, so no film is sent. Make the YouTube key again and pick our channel at its sign-in."}
 
 def tell_channel(why):
-    """His one card about a key whose channel is not marked: what it opens, and what to do."""
+    """His one card about a key whose channel is not marked: what it opens, and what to do. No channel named yet: the hold may be on purpose, so he is told once, not again while it lasts."""
     from whatifs import notify as NT
-    if why in UNMARKED: NT.send("pipeline_stop", UNMARKED[why].replace("{who}", channel_who()), dedupe_key=f"pipeline_stop|channel_{why}")
+    key = f"pipeline_stop|channel_{why}"
+    if why == "unnamed" and any(r.get("dedupe_key") == key and not str(r.get("answer") or "").startswith("done:") for r in store().rows("Owner_Actions")): return
+    if why in UNMARKED: NT.send("pipeline_stop", UNMARKED[why].replace("{who}", channel_who()) if "{who}" in UNMARKED[why] else UNMARKED[why], dedupe_key=key)
 
 def ours():
     """Does our key open the channel Setup marked? Asked before anything is written on the channel itself (seo.py). One key and no mark yet = as before."""
@@ -846,7 +848,7 @@ def yt_read(vid):
         out = {"title": sn.get("title"), "description": sn.get("description"), "tags": list(sn.get("tags") or []), "category": sn.get("categoryId"),
                "language": sn.get("defaultLanguage"), "audio_language": sn.get("defaultAudioLanguage"), "privacy": stt.get("privacyStatus"),
                "kids": bool(stt.get("selfDeclaredMadeForKids")), "ai": stt.get("containsSyntheticMedia"), "processed": not _fault("youtube", "processing"),
-               "hd": not _fault("youtube", "sd"), "paid": (body.get("paidProductPlacementDetails") or {}).get("hasPaidProductPlacement"), "cover": bool(rec.get("thumbnail"))}
+               "hd": not _fault("youtube", "sd"), "paid": (body.get("paidProductPlacementDetails") or {}).get("hasPaidProductPlacement"), "cover": bool(rec.get("thumbnail")), "publish_at": stt.get("publishAt") or ""}
         out.update(_fault("youtube", "drift") or {}); out.update(rec.get("fixed") or {})      # a repair made after the upload wins over what the platform dropped
         return out
     try:
@@ -855,7 +857,7 @@ def yt_read(vid):
         if not it: return {}
         sn, stt = it.get("snippet") or {}, it.get("status") or {}
         return {"title": sn.get("title"), "description": sn.get("description"), "tags": list(sn.get("tags") or []), "category": sn.get("categoryId"),
-                "language": sn.get("defaultLanguage"), "audio_language": sn.get("defaultAudioLanguage"), "privacy": stt.get("privacyStatus"),
+                "language": sn.get("defaultLanguage"), "audio_language": sn.get("defaultAudioLanguage"), "privacy": stt.get("privacyStatus"), "publish_at": stt.get("publishAt") or "",
                 "kids": bool(stt.get("selfDeclaredMadeForKids") or stt.get("madeForKids")), "ai": stt.get("containsSyntheticMedia"),
                 "processed": (it.get("processingDetails") or {}).get("processingStatus") == "succeeded",
                 "hd": (it.get("contentDetails") or {}).get("definition") == "hd",
@@ -931,8 +933,7 @@ def yt_captions(vid, srt_path):
 
 @_hands_off(False)
 def yt_playlist(vid, name, description=""):
-    name, description = str(name)[:150], str(description or "")      # RULES 37: cut by code to what YouTube takes, never found out by a refusal
-    while len(description.encode("utf-8")) > 4900: description = description[:-50]
+    name, description = whole_words(name, 150), whole_text(description, 4900, lambda x: len(x.encode("utf-8")))      # RULES 37: cut by code to what YouTube takes, never found out by a refusal
     if FAKE:
         ok = "playlist" not in (_fault("youtube", "refuse") or ())
         if ok: _fake_put("youtube", vid, playlist=str(name), **({"playlist_about": str(description)} if description else {}))
@@ -1194,6 +1195,11 @@ def yt_set_description(vid, text):
     if rr.status_code >= 400: log(f"description change failed {rr.status_code}: {rr.text[:300]}", "WARN"); return False
     return True
 
+def yt_mark(x):
+    """JOB K33 c: one mark of what a person can change on a video in Studio beside its title, privacy and time (`yt_look`): equal marks = nobody touched it."""
+    said = [str((x or {}).get("description") or ""), list((x or {}).get("tags") or []), str((x or {}).get("category") or ""), bool((x or {}).get("kids")), (x or {}).get("flags") or []]
+    return hashlib.sha256(json.dumps(said).encode("ascii")).hexdigest()[:16]
+
 def yt_look(ids):
     """What YouTube itself shows of our videos in one videos.list call (at most 50, 1 quota unit): {id: {...}}; a video it does not know is left out.
     None = no answer, which is never read as "gone". Offline the stand-in's record answers; FAKE_FAULTS["youtube"]["video"][id] lays fields over it."""
@@ -1208,7 +1214,9 @@ def yt_look(ids):
             rec = _fake_get("youtube", v); stt = (rec.get("sent") or {}).get("status") or {}; fx = rec.get("fixed") or {}
             out[v] = {"privacy": got["privacy"], "publish_at": fx.get("publish_at") or ("" if "privacy" in fx else stt.get("publishAt") or ""), "published": rec.get("at") or "",
                       "upload": "processed" if got["processed"] else "uploaded", "rejected": "", "blocked": False, "adult": False, "licensed": False, "kids": got["kids"], "ai": got["ai"],
-                      "views": (yt_stats([v]).get(v) or {}).get("views"), "title": got["title"], **(_fault("youtube", "video", {}).get(v) or {})}
+                      "views": (yt_stats([v]).get(v) or {}).get("views"), "title": got["title"], "description": got["description"], "tags": got["tags"], "category": got["category"],
+                      **(_fault("youtube", "video", {}).get(v) or {})}
+            out[v]["mark"] = yt_mark(out[v])
         return out
     try:
         r = requests.get(YT + "videos", params={"part": "snippet,status,contentDetails,statistics", "id": ",".join(want)}, headers=gheaders(), timeout=30)
@@ -1222,7 +1230,9 @@ def yt_look(ids):
                                   "rejected": stt.get("rejectionReason") or stt.get("failureReason") or "", "blocked": bool(reg.get("blocked")) or "allowed" in reg,
                                   "adult": (cd.get("contentRating") or {}).get("ytRating") == "ytAgeRestricted", "licensed": bool(cd.get("licensedContent")),
                                   "kids": bool(stt.get("madeForKids") or stt.get("selfDeclaredMadeForKids")), "ai": stt.get("containsSyntheticMedia"),
-                                  "views": int(n) if str(n if n is not None else "").isdigit() else None, "title": sn.get("title")}
+                                  "views": int(n) if str(n if n is not None else "").isdigit() else None, "title": sn.get("title"),
+                                  "description": sn.get("description"), "tags": list(sn.get("tags") or []), "category": sn.get("categoryId"), "flags": [stt.get("embeddable"), stt.get("license"), stt.get("publicStatsViewable")]}
+        out[str(it.get("id"))]["mark"] = yt_mark(out[str(it.get("id"))])
     return out
 
 @_hands_off("person")
@@ -1484,13 +1494,13 @@ def ig_reel_params(caption, cover_url=None, thumb_offset_ms=None, audio_name="",
     thumb_offset_ms (Instagram's own rule); audio_name names the Reel's audio (it can be named once); trial = a graduation strategy ('SS_PERFORMANCE'
     or 'MANUAL') makes it a Trial Reel - shown to non-followers only, so share_to_feed is not sent with it; ai = Meta's AI self-disclosure
     (None = the Settings cell META_AI_LABEL_ON)."""
-    base = {"media_type": "REELS", "caption": str(caption or "")[:2100]}
+    base = {"media_type": "REELS", "caption": whole_text(caption, 2100)}
     if trial: base["trial_params"] = json.dumps({"graduation_strategy": str(trial)})
     else: base["share_to_feed"] = "true"
     if (S("META_AI_LABEL_ON", bool) if ai is None else ai): base["is_ai_generated"] = "true"              # v10.1: Meta AI self-disclosure (verified 8 Nov 2026)
     if cover_url: base["cover_url"] = cover_url
     elif thumb_offset_ms is not None: base["thumb_offset"] = str(int(thumb_offset_ms))
-    if str(audio_name or "").strip(): base["audio_name"] = str(audio_name).strip()[:100]
+    if str(audio_name or "").strip(): base["audio_name"] = whole_words(audio_name, 100)
     return base
 
 IG_GRADUATION = ("MANUAL", "SS_PERFORMANCE")      # JOB 24 part C: the two graduation strategies of a Trial Reel Instagram takes (PLATFORM_FACTS, IG User Media reference)
@@ -1600,7 +1610,7 @@ def fb_reel_finish(description, vid, ai=None):
     """v12 V2c-b2: the parameters of the call that publishes a Facebook Reel, built WITHOUT a network call (ai = Meta's AI self-disclosure; None = the
     Settings cell META_AI_LABEL_ON)."""
     return {**({"is_ai_generated": "true"} if (S("META_AI_LABEL_ON", bool) if ai is None else ai) else {}), "upload_phase": "finish", "video_id": vid,
-            "video_state": "PUBLISHED", "description": str(description or "")[:2000]}
+            "video_state": "PUBLISHED", "description": whole_text(description, 2000)}
 
 def fb_reel_cover(vid, path):
     """Row 42: the Reel's own cover picture, by the Video's thumbnails edge (the finish call has no field for it). True = Facebook took it; a refusal is logged and the Reel keeps its frame."""

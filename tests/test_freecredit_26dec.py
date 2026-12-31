@@ -147,7 +147,8 @@ def test_the_two_plots_of_the_months_money_get_one_wording_and_no_further_repair
 def test_a_finished_films_paper_and_clock_are_read_back_without_its_film(road):
     """L204: the lesson book reads the marks and the clock of every finished film, months later; neither its film nor its voice is fetched for it."""
     r = CF.run(NOW); assert r["ok"], r; got = CF.paper_of(r["id"]); s = script()
-    assert [l["say"] for l in got["lines"]] == [l["say"] for l in s["lines"]] and got["clock"]["words"] and got["seconds"] > 0 and got["paper"] == s["paper"] and len(got["rows"]) == len(s["rows"]) and CF.paper_of("none") is None
+    assert [l["say"] for l in got["lines"]] == [l["say"] for l in s["lines"]] and got["clock"]["words"] and got["seconds"] > 0 and len(got["rows"]) == len(s["rows"]) and CF.paper_of("none") is None
+    people = got["paper"].pop("people"); assert got["paper"] == s["paper"] and [q["name"] for q in people] == ["TOM"] and people[0]["sex"] == "he" and people[0]["child"] is False, people      # K30: the finished paper says who is in it (comicfilm.settle_people)
 
 def test_a_paper_whose_job_was_killed_is_picked_up_and_not_begun_again(road, setting, monkeypatch):
     setting("COMIC_ON", "FALSE"); lane(monkeypatch); got = writes(monkeypatch, lambda n: (_ for _ in ()).throw(KeyboardInterrupt) if n == 1 else None)

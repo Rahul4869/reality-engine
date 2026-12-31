@@ -55,7 +55,8 @@ def test_no_mail_proposes_a_clip_for_a_film_that_is_not_made(setting, monkeypatc
 def test_nothing_is_studied_for_the_older_writers_while_the_stories_run(setting, monkeypatch):
     from whatifs import research as RS
     for k in ("STORY_ON", "COMMENT_MINING_ON", "TECHNIQUE_RESEARCH_ON", "PLAYBOOK_ON"): setting(k, "TRUE")
-    monkeypatch.setattr(INS, "mine_candidates", never); monkeypatch.setattr(CR, "fetch_videos", never); monkeypatch.setattr(PB, "rows", never)
+    from whatifs import models as M
+    monkeypatch.setattr(INS, "mine_candidates", never); monkeypatch.setattr(M, "ask", never); monkeypatch.setattr(PB, "rows", never)      # the free filing of other films' hits goes on (test_k24b)
     assert INS.mine_comments() == 0
     assert CR.research_techniques() == 0
     assert PB.research(ask_fn=never) == {"status": "off"}
@@ -79,7 +80,7 @@ def test_the_research_brief_of_the_older_writers_is_not_bought(setting, monkeypa
 
 def test_the_departments_are_told_of_painted_films_once_they_are_painted(setting):
     setting("PAINTED_ON", "TRUE"); said = core.channel_is()
-    assert "painted, moving what-if stories" in said and "flat stage" not in said
+    assert "painted in flat 2D pictures" in said and "flat stage" not in said      # K32: its cleaned wording wins over K24's "painted, moving what-if stories"
     setting("PAINTED_ON", "FALSE"); assert "flat stage" in core.channel_is()
 
 

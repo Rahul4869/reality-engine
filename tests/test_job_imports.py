@@ -23,7 +23,7 @@ SCENARIOS = {("pipeline.yml", "tick"): ["paused", "nothing_to_start", "video_may
              ("pipeline.yml", "owner_inbox"): ["resume", "pause", "approve", "hold", "fix", "typed", "whatsapp", "snapshot"],
              ("dash.yml", "act"): ["resume", "pause", "approve", "hold", "fix", "typed", "snapshot"],
              ("whatsapp.yml", "inbound"): ["resume", "status", "approve", "typed", "snapshot"],
-             ("preprod.yml", "due"): LOOK, ("preprod.yml", "preprod"): LOOK, ("special.yml", "due"): LOOK,
+             ("preprod.yml", "due"): LOOK, ("preprod.yml", "preprod"): LOOK,
              ("learn.yml", "run"): ["learn", "snapshot"],      # BATTLE A1: the learning run under its own line (no torch, no speech or depth model)
              ("checks.yml", "ready_mail"): ["prready", "snapshot"], ("claude-build.yml", "report"): ["build_ready", "build_used", "check_road", "snapshot"],
              ("preview.yml", "decide"): ["previewdecide", "snapshot"], ("research.yml", "run"): ["research", "research_new_models", "snapshot"], ("sheets.yml", "sheets"): ["sheets", "snapshot"],
@@ -159,7 +159,7 @@ for scenario in SCEN:
         m = {"resume": {"text": "resume"}, "status": {"text": "status"}, "approve": {"payload": verbs["approve"]}, "typed": {"text": "More wonder in the first minute, please."}}[scenario]
         os.environ["WA_PAYLOAD"] = sealed({"messages": [dict(m, id=f"wamid.{scenario}", ts=int(now.timestamp()))]}); cli(scenario, "wa_inbound")
     elif scenario.startswith("look"):
-        look = ["special", "--kind", "special", "--if-due", "--check"] if WF == "special.yml" else ["preprod", "--check"]
+        look = ["preprod", "--check"]
         from whatifs import preprod; preprod.OLD_SHELF = True      # 26 Dec 2026: off as it ships; the old road's look keeps its imports proven
         if scenario == "look": cli(scenario, *look)
         else: del PRICED[:]; _record(scenario, lambda s=scenario, lk=look: armed_look(s, lk)); results[-1]["action"] = ",".join(PRICED)

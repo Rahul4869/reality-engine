@@ -392,7 +392,7 @@ def _in_production(st, now=None):
         return any(r.get("status") in PRODUCING or _retry_waits(r, eps, now) for r in eps)
     except Exception as e: log(f"watchdog: the videos in the making were not read, the ladder climbs as before: {scrub(e)[:120]}", "WARN"); return True
 
-STALL_DAYS = 7          # TOOLS PART B W12: a long video due (its slot passed) and none made for this many days, none in the making = a stall (the plan's one long video a week)
+STALL_DAYS = 7          # TOOLS PART B W12: a long video due (its slot passed) and none made for this many days, none in the making = a stall (the older long videos' plan: one a week)
 STALL_KEY = "pipeline_stop|stall|"
 MADE = PASSED + ("HOLD_QC", "HELD_BY_OWNER", "STUCK_PRIVATE")      # a long video that was made (uploaded or waiting with its film)
 STALL_TOLD_BY = ("ladder", "money_stop")      # an open card of these kinds already told him why no long video starts (the ladder's Make it anyway; the month's money)

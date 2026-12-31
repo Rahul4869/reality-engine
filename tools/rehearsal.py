@@ -7,6 +7,7 @@ from whatifs import checkpoint as CK
 # never read from strategy.text_of, so a text_of that drops or garbles the sentence fails the rehearsal and tests/test_v12_u1fix_256.py
 STRATEGY_TOLD_TAIL = ". It should move the Shorts views that count: the views a Short holds in its first days up. Nothing to do - tap Undo to take it back."
 
+PRETEND_CHANNEL = "ours"      # the offline stand-in's channel (publish.channel_print): every walk writes it into YT_CHANNEL_OURS before Setup, which marks it
 OLD_ROAD = {"STORY_ON": "FALSE", "STORY_NEW_TITLE_ON": "FALSE", "FREE_MOTION_ON": "TRUE", "MAKER_LINE_ON": "TRUE"}      # NAMED test settings (24 Dec 2026): the story road is what ships; the rehearsal, the demo, the sweep and the simulator's older lives walk the older road beside it (tests/test_ships_24dec.py)
 
 class ToneVoice:

@@ -114,10 +114,10 @@ def test_the_tick_reads_them(monkeypatch):
 # ------------------------------------------------------------------ item 7
 def test_a_story_goes_into_one_family_with_two_sentences_and_no_family_is_the_default(monkeypatch, setting):
     assert SEO.playlist(STORY)[0] == "What if your girlfriend ..." and SEO.playlist(STOP)[0] == "What if you could bend time"
-    assert SEO.playlist(dict(STORY, title="What if nobody could lie?"))[0] == "What if you could"
+    assert SEO.playlist(dict(STORY, title="What if nobody could lie?"))[0] == "What if you could ..."
     for t in (STORY, STOP, dict(STORY, title="What if nobody could lie?")):
         name, about = SEO.playlist(t); assert len(name) <= 150 and about.count(". ") == 1 and about.endswith("."), about
-    assert PUB.yt_playlist("v1", "What if you could", "A. B.") and PUB._fake_get("youtube", "v1")["playlist_about"] == "A. B."
+    assert PUB.yt_playlist("v1", "What if you could ...", "A. B.") and PUB._fake_get("youtube", "v1")["playlist_about"] == "A. B."
 
 # ------------------------------------------------------------------ item 8
 class _R:
@@ -133,7 +133,7 @@ def test_the_channel_words_are_off_by_default_and_on_they_change_nothing_else(mo
     setting("CHANNEL_WORDS_ON", "TRUE"); assert SEO.channel_words() is True
     bs = put[0]["brandingSettings"]; ch = bs["channel"]
     assert put[0]["id"] == "UCx" and bs["image"] == {"bannerExternalUrl": "b"} and {k: ch[k] for k in ("title", "country", "unsubscribedTrailer")} == {"title": "T", "country": "US", "unsubscribedTrailer": "abc"}
-    assert ch["description"] == SEO.CHANNEL_DESCRIPTION and ch["keywords"] == SEO.CHANNEL_KEYWORDS
+    assert ch["description"] == SEO.CHANNEL_DESCRIPTION and ch["keywords"] == SEO.channel_keywords()
     have["items"][0]["brandingSettings"] = bs; assert SEO.channel_words() is False and len(put) == 1          # already there: nothing written
 
 # ------------------------------------------------------------------ item 12, and the whole road of a story
@@ -148,8 +148,8 @@ def test_a_story_short_goes_out_with_its_own_words(monkeypatch, setting):
     assert _rc("SHSTO1", "youtube", "category")[0] == REL.KEPT and _rc("SHSTO1", "youtube", "playlist")[1].startswith("'What if ")
 
 def test_the_channel_words_are_the_owners_new_text_and_a_hand_change_is_left_alone_and_told_once(monkeypatch, setting):
-    assert SEO.CHANNEL_DESCRIPTION.startswith("What if it happened to YOU? ") and SEO.CHANNEL_DESCRIPTION.endswith("what's YOUR what if?")
-    assert len(SEO.CHANNEL_DESCRIPTION) <= 1000 and '"what would you do"' in SEO.CHANNEL_KEYWORDS and len(SEO.CHANNEL_KEYWORDS) <= 500
+    assert SEO.CHANNEL_DESCRIPTION.startswith("You'd never dare.\n") and SEO.CHANNEL_DESCRIPTION.endswith("\n\nSubscribe if you would.")
+    assert len(SEO.CHANNEL_DESCRIPTION) <= 1000 and '"what if you could stop time"' in SEO.channel_keywords() and len(SEO.channel_keywords()) <= 500
     ch = {"description": "words he typed before the first look", "keywords": "k"}; put = []
     def got(*a, **k): return _R({"items": [{"id": "UCx", "brandingSettings": {"channel": dict(ch)}}]})
     monkeypatch.setattr(PUB, "gheaders", lambda: {}); monkeypatch.setattr(SEO.requests, "get", got)

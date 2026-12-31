@@ -96,11 +96,10 @@ def _data(name): return os.path.join(str(ROOT), "whatifs", *name.split("/"))
 
 
 def test_the_proofs_three_stills_are_our_painted_ones_and_say_what_their_people_do():
-    import cv2
+    """K33: K32's texts win over K30's (JOB_K33 1), so the third still and the felt proof's man are people.jpg, no longer K30's crop postman.jpg."""
     names, words = zip(*FM.PROOF_STILLS)
-    assert names == ("data/story/style/people.jpg", "data/story/style/place.jpg", "data/story/style/postman.jpg"), names
-    assert cv2.matchTemplate(cv2.imread(_data(names[0])), cv2.imread(_data(names[2])), cv2.TM_CCOEFF_NORMED).max() > 0.95      # the third is a piece of the first, its neighbours painted out
-    assert "postman" in words[0] and "giant" in words[0] and "bridge" in words[1] and "postman" in words[2] and not any(w in t for t in words for w in ("tornado", "underpass", "the car"))
+    assert names == ("data/story/style/people.jpg", "data/story/style/place.jpg", "data/story/style/people.jpg"), names
+    assert "postman" in words[0] and "robot" in words[0] and "bridge" in words[1] and "girl" in words[2] and not any(w in t for t in words for w in ("tornado", "underpass", "the car"))
 
 
 def test_the_felt_proof_orders_drawings_of_our_own_painted_man(monkeypatch, tmp_path):
@@ -111,7 +110,7 @@ def test_the_felt_proof_orders_drawings_of_our_own_painted_man(monkeypatch, tmp_
         return out
     monkeypatch.setattr(FM, "takes", takes); monkeypatch.chdir(tmp_path); FM.proof_felt(); said = " ".join(j["words"] for j in asked).lower(); refs = [r for j in asked for r in j.get("refs") or []]
     assert len(asked) == 5 and "photograph" not in said and "realistic" not in said, said
-    assert not any("stills_bases" in r for r in refs) and _data("data/story/style/postman.jpg") in refs, refs
+    assert not any("stills_bases" in r for r in refs) and _data("data/story/style/people.jpg") in refs, refs
 
 
 # ------------------------------------------------------------------ C: January's figure holds after the join (K30_LIST C)

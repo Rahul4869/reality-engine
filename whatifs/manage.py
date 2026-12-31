@@ -659,14 +659,16 @@ def tick():
             if (S("CASEFILES_ON", bool) and not made and now_utc().day >= S("CASEFILES_DAY", int) and len(SPO.eligible()) >= S("CASEFILES_CASES", int)
                     and str(S("CASEFILES_LAST_DISPATCH") or "")[:7] != mk and not CON_CF._channel_lock()):      # FX-D2 (RVD_D 3): the channel's two locks, as the compilation's due()
                 from whatifs import builds as BLD, publicdoor as DOOR
-                if not DOOR.may_start("casefiles")[0]: raise _NotStarted("the film judge is not ready")      # T12 of job 26
+                ok_c, why_c = DOOR.may_start("casefiles")
+                if not ok_c: raise _NotStarted(why_c)      # T12 of job 26; K32: the door's own reason
                 if BLD.dispatch("special.yml", {"kind": "casefiles"}): set_setting("CASEFILES_LAST_DISPATCH", iso())
         except Exception as x: log(f"Case Files dispatch skipped: {scrub(x)}", "WARN")
         try:                                                    # v12 F301: the month's compilation (last month's cases + a new commentary), once a month from the second month on; COMPILATION_ON ships TRUE since F301-b (the judges of the new words)
             from whatifs import spinoff as SPO
             if SPO.due():
                 from whatifs import builds as BLD, publicdoor as DOOR
-                if not DOOR.may_start("compilation")[0]: raise _NotStarted("the film judge is not ready")      # T12 of job 26
+                ok_m2, why_m2 = DOOR.may_start("compilation")
+                if not ok_m2: raise _NotStarted(why_m2)      # T12 of job 26; K32: the door's own reason
                 if BLD.dispatch("special.yml", {"kind": "compilation"}): set_setting("COMPILATION_LAST_DISPATCH", iso())
         except Exception as x: log(f"Compilation dispatch skipped: {scrub(x)}", "WARN")
         try:                                                    # PR 0: a Short that still waits for the film judge gets one job with ffmpeg (this machine has none)
@@ -785,7 +787,8 @@ def tick():
         from whatifs import dash as DS
         DS.publish()
     except Exception as x: log(f"dashboard snapshot skipped: {scrub(x)}", "WARN")
-    if not S("VOICE") and not _designed_voices_ok():           # v10.2 (#9): with the four designed voices passing Voice_Check, no narrator pick is needed
+    from whatifs import storyshort as STY_V
+    if not STY_V.on() and not S("VOICE") and not _designed_voices_ok():           # the older long videos only; v10.2 (#9): with the four designed voices passing Voice_Check, no narrator pick is needed
         t = parse_iso(S("VOICE_SAMPLES_AT"))
         if not t: return {"action": "waiting_for_voice_samples"}
         if now_utc() - t > dt.timedelta(hours=S("VOICE_WAIT_HOURS", float)):
@@ -3019,7 +3022,7 @@ def _meta_ids():
             app = requests.get(GV + "app", headers={"Authorization": "Bearer " + k}, timeout=30).json()
             live = requests.get(GV + str(app.get("id", "")), headers={"Authorization": "Bearer " + k}, params={"fields": "name,app_mode"}, timeout=30).json() if app.get("id") else {}
             mode = str(live.get("app_mode") or "").lower()
-            if mode: status("meta_app_live", mode == "live", mode + (" - switch the app to Live (SETUP_CHECKLIST Step 8.8)" if mode != "live" else ""))
+            if mode: status("meta_app_live", mode == "live", mode + (" - switch the app to Live" if mode != "live" else ""))
             else: status("meta_app_live", True, "informational: a Page token cannot read App Mode; check once in developers.facebook.com that the app is Published/Live")
         except Exception as e: status("meta_app_live", True, "informational: App Mode not readable with a Page token (" + str(e)[:120] + "); check the Meta dashboard once")
     except Exception as e: status("meta_connected", False, str(e)[:300])

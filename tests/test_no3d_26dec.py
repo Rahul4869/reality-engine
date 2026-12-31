@@ -9,10 +9,10 @@ def test_the_road_begins_nothing_and_says_why(monkeypatch):
         r = STR.run(**k); assert r["ok"] is False and r["skipped"] == "no 3D" and "stage" in r["why"]
 
 
-def test_a_rehearsal_a_film_ordered_by_hand_and_the_cell_still_run_it(monkeypatch, setting):
+def test_a_trial_obeys_the_switch_and_only_the_cell_runs_it(monkeypatch, setting):
     seen = []; monkeypatch.setattr(STR, "_run", lambda *a, **k: seen.append(a) or {"ok": True})
-    assert STR.run(rehearse=True)["ok"] and STR.run(own=600.0)["ok"]
-    setting("STORY_3D_ON", "TRUE"); assert STR.run()["ok"] and len(seen) == 3
+    assert not STR.run(rehearse=True)["ok"] and not STR.run(own=600.0)["ok"] and seen == []      # 31 Dec 2026: a trial and a film ordered by hand ask the switch too
+    setting("STORY_3D_ON", "TRUE"); assert STR.run()["ok"] and STR.run(rehearse=True)["ok"] and STR.run(own=600.0)["ok"] and len(seen) == 3
 
 
 def test_no_job_is_started_for_it_either(monkeypatch, setting):

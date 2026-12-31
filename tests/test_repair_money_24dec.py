@@ -46,7 +46,7 @@ def test_a_start_github_refused_is_not_counted(tight, monkeypatch):
     monkeypatch.setattr(BLD, "dispatch", lambda *a, **k: False); assert not BLD.request_build(STOPPED, "repair") and BLD._month_repairs() == 0 and not _rows("repair_back")
     monkeypatch.undo()
 
-@pytest.mark.parametrize("job, stops", [("Pipeline", True), ("Special reel", True), ("Trend Scout", False), ("Keep Alive", False), ("", False)])
+@pytest.mark.parametrize("job, stops", [("Pipeline", True), ("Films", True), ("Trend Scout", False), ("Keep Alive", False), ("", False)])
 def test_the_repair_bot_says_which_fault_stops_the_films(monkeypatch, tmp_path, job, stops):
     RP, _calls, sent = _bench(monkeypatch, tmp_path); monkeypatch.setenv("WF_NAME", job); _fail("boom"); assert RP.main() == 0
     assert len(sent) == 1 and sent[0].startswith("REPAIR.") and sent[0].startswith(STOPS) is stops and "The workflow failed with this traceback" in sent[0]
