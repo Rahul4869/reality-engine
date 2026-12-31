@@ -25,6 +25,18 @@ def test_the_card_that_says_apply_opens_the_review_by_itself_and_it_ends_by_itse
     assert YPP.in_review(NOW) and YPP.in_review(NOW + 40 * D) and not YPP.in_review(NOW + 43 * D)
 
 
+def test_a_card_nobody_answered_holds_two_weeks_and_one_he_answered_as_long_as_youtube_reads():
+    """1 Jan 2027: a card he never tapped froze every cover and title for 45 days though nobody had applied."""
+    _card("ypp_bar:1000:4000:10000000", NOW - 3 * D); assert YPP.in_review(NOW + 10 * D) and not YPP.in_review(NOW + 12 * D)
+    core.store().update("Owner_Actions", "id", "Aypp_bar:1000:4000:10000000", {"status": "ANSWERED", "answered_at": core.iso(NOW + 30 * D), "answer": "OK", "channel": "dash"})      # the day he applied
+    assert YPP.in_review(NOW + 31 * D) and YPP.in_review(NOW + 74 * D) and not YPP.in_review(NOW + 76 * D)
+    core.store().update("Owner_Actions", "id", "Aypp_bar:1000:4000:10000000", {"channel": "self", "answer": "closed by the pipeline"}); assert not YPP.in_review(NOW + 31 * D)      # the pipeline's own closing is no answer of his
+
+
+def test_a_refusal_he_told_of_holds_as_before():
+    _card("ypp_tier|refused|2027-06-01|first", NOW - 20 * D); assert YPP.in_review(NOW)
+
+
 def test_his_cell_says_it_better_than_the_card(setting):
     _card("ypp_tier_500", NOW - 3 * D)
     setting("YPP_REVIEW", "NO"); assert not YPP.in_review(NOW)
@@ -38,7 +50,7 @@ def test_a_channel_that_earns_is_accepted_and_only_a_refusal_or_a_stop_holds_it_
 
 
 def test_the_first_income_writes_accepted_into_the_cell(monkeypatch, setting):
-    setting("YPP_REVIEW", ""); _card("ypp_tier_500", NOW - 20 * D); assert YPP.in_review(NOW)
+    setting("YPP_REVIEW", ""); _card("ypp_tier_500", NOW - 20 * D, status="ANSWERED"); assert YPP.in_review(NOW)
     monkeypatch.setattr(YPP, "_query", lambda *a, **k: {"rows": [["yt1", 500, 0.0]]} if k.get("dims") == "video" else {"rows": [["video", 0.0]]}); YPP.claim_watch(NOW); assert YPP.in_review(NOW)
     monkeypatch.setattr(YPP, "_query", lambda *a, **k: {"rows": [["yt1", 500, 1.25]]}); YPP.claim_watch(NOW)
     assert core.S("YPP_REVIEW") == "IN" and not YPP.in_review(NOW)

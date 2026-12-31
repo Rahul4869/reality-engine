@@ -2,7 +2,7 @@
 # v12 V4 (D10): subscribers, the Shorts views that count in 90 days, the long watch hours of 12 months; one row a day in tab Scoreboard; the bars are data (YPP_BARS).
 from __future__ import annotations
 import json, math, datetime as dt
-from whatifs.core import S, log, store, iso, now_utc, FAKE, scrub, DEFAULTS
+from whatifs.core import S, log, store, iso, now_utc, parse_iso, FAKE, scrub, DEFAULTS
 
 SRC = "YouTube Analytics (ypp.progress, ypp.views_28) + YouTube Data channels.statistics"
 PACE_DAYS = 28                                   # a subscriber pace needs a reading at least this many days old
@@ -143,7 +143,7 @@ def apply_now(now=None):
     if not rows: return None
     r = rows[-1]; today = bars(now)
     fb = first_bar(now)                                                          # ROLES B4 (item 636): one card the day EITHER gate is met
-    if fb is not None: return _apply_both(r, today, fb)
+    if fb is not None: return _apply_both(r, today, fb, now)
     if not met(r, today): return None
     subs, hours, shorts = _num(r.get("subs"), int), _num(r.get("hours"), float) or 0.0, _num(r.get("shorts_90"), int) or 0
     road = (f"{hours:,.1f} of {int(today['hours']):,} long watch hours in 12 months" if hours >= int(today["hours"])
@@ -153,7 +153,7 @@ def apply_now(now=None):
             "Open YouTube Studio > Earn today: if it shows Apply, tap it. Studio's page is the proof, not this card." + LOOK_FIRST)
     from whatifs import notify as NT
     key = f"ypp_bar:{today['subs']}:{today['hours']}:{today['shorts']}"
-    old = next((x for x in store().rows("Owner_Actions") if x.get("dedupe_key") == key), None)      # FIX-B9a (CR-B9 item 5): the bar is told ONCE, open or closed - with TWO_SCREENS_ON off too (notify's once-rule runs only while it is on)
+    old = next((x for x in store().rows("Owner_Actions") if x.get("dedupe_key") == key), None) or _asked_lately(now)      # FIX-B9a (CR-B9 item 5): the bar is told ONCE, open or closed - with TWO_SCREENS_ON off too (notify's once-rule runs only while it is on)
     if old: return old["id"]
     return NT.send("ypp_tier", text, tier="now", urgent=True, dedupe_key=key)
 
@@ -208,12 +208,20 @@ def _road(r, bar):
     return (f"{hours:,.1f} of {int(bar['hours']):,} long watch hours in 12 months" if hours >= int(bar["hours"])
             else f"{shorts:,} of {int(bar['shorts']):,} Shorts views in 90 days")
 
-def _apply_both(r, full, first):
+APPLY_AGAIN_D = 60      # a higher bar (1 Feb 2027) asks nobody to apply a second time so soon after the card of the lower one: YouTube reads an application for about a month
+
+def _asked_lately(now=None):
+    """The card that asked for the full gate in the last APPLY_AGAIN_D days, whatever its bar was; None where cell YPP_REVIEW says NO (nobody applied: he is told again)."""
+    if str(S("YPP_REVIEW") or "").strip().upper() == "NO": return None
+    since = (now or now_utc()) - dt.timedelta(days=APPLY_AGAIN_D)
+    return next((x for x in store().rows("Owner_Actions") if str(x.get("dedupe_key") or "").startswith("ypp_bar:") and (t := parse_iso(x.get("created"))) and t > since), None)
+
+def _apply_both(r, full, first, now=None):
     """ONE card the day EITHER gate is met: each gate is told once, open or closed (a full gate's card tells the first tier too); both met the same
     day are one card. Returns the card's id, the id of the card that told it, or None."""
     keys = {str(x.get("dedupe_key") or ""): x for x in store().rows("Owner_Actions")}
     fkey = f"ypp_first:{first['subs']}:{first['hours']}:{first['shorts']}"; key = f"ypp_bar:{full['subs']}:{full['hours']}:{full['shorts']}"
-    told_full = keys.get(key); told_first = keys.get(fkey) or next((x for k, x in keys.items() if k.startswith("ypp_bar:")), None)
+    told_full = keys.get(key) or _asked_lately(now); told_first = keys.get(fkey) or next((x for k, x in keys.items() if k.startswith("ypp_bar:")), None)
     want = [g for g, m, t in (("first tier", met(r, first), told_first), ("full gate", met(r, full), told_full)) if m and not t]
     if not want:
         old = told_full if met(r, full) else (told_first if met(r, first) else None)

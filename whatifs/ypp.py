@@ -92,18 +92,20 @@ def progress(now=None):
     return {"subs": subs, "hours": round(hours, 1), "shorts_views_90d": shorts, "uploads_90d": uploads, "at": iso()}
 
 REVIEW_D = 45      # "typically in about 1 month", delays possible (support.google.com/youtube/answer/72851, read 1 Jan 2027), and two weeks for the day he applies
+UNANSWERED_D = 14      # a card nobody answered: so long he may have applied without a tap
 
 def in_review(now=None):
     """1 Jan 2027: may YouTube be reading the channel for the Partner Program? Then nothing of ours is renamed, given another cover or hidden for a while. No program can ask YouTube this, so it fills itself: a card
-    that says "apply" (or tells of a refusal or a stop, which is appealed) opens it for REVIEW_D days, the first income ends it (claim_watch writes IN). Cell YPP_REVIEW says it better than the cards: a day = he
+    that says "apply" opens it for UNANSWERED_D days, once he tapped Done for REVIEW_D days from that tap; one that tells of a refusal or a stop, which is appealed, for REVIEW_D days; the first income ends it (claim_watch writes IN). Cell YPP_REVIEW says it better than the cards: a day = he
     applied then, NO = nothing runs, IN = accepted; any other words hold until they are changed. What cannot be read holds."""
-    now = now or now_utc(); said = str(S("YPP_REVIEW") or "").strip(); fresh = lambda t: t is not None and (now - t).total_seconds() < REVIEW_D * 86400
+    now = now or now_utc(); said = str(S("YPP_REVIEW") or "").strip(); fresh = lambda t, days=REVIEW_D: t is not None and (now - t).total_seconds() < days * 86400
     if said.upper() == "NO": return False
     if said and said.upper() != "IN": return fresh(t) if (t := _when(said)) else True
     try: cards = [r for r in store().rows("Owner_Actions") if r.get("kind") == "ypp_tier"]
     except Exception as e: log(f"ypp: whether an application runs could not be read, no film is renamed today ({scrub(e)[:100]})", "WARN"); return True
     if said: cards = [r for r in cards if str(r.get("dedupe_key") or "").startswith("ypp_tier|")]      # accepted: the next bar asks for no new review; a refusal or a stop does (lastday.py)
-    return any(fresh(_when(r.get("created"))) for r in cards)
+    his = lambda r: str(r.get("dedupe_key") or "").startswith("ypp_tier|") or r.get("status") == "ANSWERED" and r.get("channel") not in ("self", "lapse")      # a refusal or a stop is known only because he told of it
+    return any(fresh(_when(r.get("answered_at")) or _when(r.get("created"))) if his(r) else fresh(_when(r.get("created")), UNANSWERED_D) for r in cards)
 
 def _earns(now):
     """The channel earned something in the last 28 days: it is in the Program. A day typed since then stands: that income is from before it."""
@@ -213,6 +215,6 @@ def check(now=None):
         except Exception as e: log(f"ypp: the Scoreboard's first tier could not be read, the 500-tier card is sent: {scrub(e)[:100]}", "WARN")
     if ok and not silent:          # v12 B9 (step 8b) + RULINGS_U3d 7: one teller PER BAR - the Scoreboard's apply_now tells only the bar of the day; the 500 tier is ypp.check's unless that bar IS the tier and its row meets it
         from whatifs import notify as NT
-        NT.send("ypp_tier", f"You may now qualify for YouTube's 500-subscriber tier ({p['subs']} subs, ~{p['hours']:.0f} long-form hours). Open Studio > Earn: if it says eligible, apply. This unlocks Hype, Shopping affiliate and memberships.",
+        NT.send("ypp_tier", f"You may now qualify for YouTube's 500-subscriber tier ({p['subs']} subs, ~{p['hours']:.0f} long-form hours). Open Studio > Earn: if it says eligible, apply. This unlocks memberships, Super Thanks and Shopping, not yet money from ads. Every step, from the terms to your bank: the page docs/OWNER_MONEY_DAY.md on your GitHub.",
                 tier="now", urgent=True, dedupe_key="ypp_tier_500")
     return p
