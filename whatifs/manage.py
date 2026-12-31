@@ -511,6 +511,8 @@ def tick():
             from whatifs import silence as SIL; SIL.tick(paused=True)
         except Exception as x: log(f"the silence alarm skipped: {scrub(x)}", "WARN")
         clocks()
+        try: NT.flush_paused()                                         # job 91 (1): a balance, a key or a credit that ends and a stopped pipeline still reach him, after the quiet hours
+        except Exception as x: log(f"the warnings of the pause were not delivered: {scrub(x)}", "WARN")
         if S("TWO_SCREENS_ON", bool):                                  # v12 B-OWNER (R17 (11 d)): while paused he still hears - his desk, the morning message
             try: NT.pause_words()                                      # ... never an hour at which something goes public (24 Dec 2026)
             except Exception as x: log(f"the hours on the open cards were not taken out: {scrub(x)}", "WARN")

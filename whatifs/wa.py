@@ -526,12 +526,24 @@ def send_menu_groups(text="What do you want to see?"):
     """A reply: the eight groups as one list - the menu IS the eight groups (item 150)."""
     return send_list(text, "Open", _menu_rows())
 
+def _warning_room(row, now=None):
+    """Job 91 (1): a balance, a key or a credit that ends (notify.PAUSE_TELLS) may start a message too - at most ONE a day (India's day) for all of
+    them together; an alarm among them keeps its own road and is not counted here."""
+    from whatifs import notify as NT
+    if row.get("kind") not in NT.PAUSE_TELLS or NT.klass(row.get("kind")) == NT.ALARM: return False
+    st = store(); ids = {r.get("id") for r in st.rows("Owner_Actions") if r.get("kind") in NT.PAUSE_TELLS and NT.klass(r.get("kind")) != NT.ALARM}
+    day = (now or now_utc()).astimezone(NT.IST).date()
+    for r in st.rows("WA_Outbox"):
+        t = parse_iso(r.get("ts"))
+        if r.get("action_id") in ids and r.get("wamid") and t and t.astimezone(NT.IST).date() == day: return False
+    return True
+
 def send_action(row):
     """notify hook for 'now' messages. Never raises.
     v12 B-OWNER: with TWO_SCREENS_ON only an ALARM row and a hit (notify.TOLD_ONCE) start a message (`push("alarm")`); every other row waits for the two lists."""
     if _on():
         from whatifs import notify as NT
-        try: return push("alarm", row) if NT.klass(row["kind"]) == NT.ALARM or NT.cards_on() and row["kind"] in NT.TOLD_ONCE else ""
+        try: return push("alarm", row) if NT.klass(row["kind"]) == NT.ALARM or NT.cards_on() and row["kind"] in NT.TOLD_ONCE or _warning_room(row) else ""
         except Exception as e: log(f"WhatsApp alarm not sent ({type(e).__name__})", "WARN"); return ""
     if not configured(): return ""
     try:
@@ -619,6 +631,11 @@ def reply_answer(text, now=None):
     if not in_window(now) or NT.in_quiet_hours(now): return ""      # FINISHED BY FABLE (CB-4): never in his quiet hours - the morning message carries the answer
     return send_text(text, kind="reply", now=now)                   # the wire's guard and the bill read the caller's clock (`_go` drops `now` when no kind is passed)
 
+def _why(s):
+    """Job 91 (1): Meta's own reason for a refused message, as the Worker passes it on (errors[0].code and .title only); {} when it gave none."""
+    code, title = str(s.get("code") or "").strip(), scrub(str(s.get("title") or "")).strip()
+    return {"error_code": code[:12], "error_title": title[:80]} if code or title else {}
+
 def handle_inbound(payload_json):
     """repository_dispatch 'wa_inbound' entry point. Returns the number of messages handled."""
     from whatifs import dash as DS, notify as NT
@@ -628,7 +645,8 @@ def handle_inbound(payload_json):
     st = store(); seen = {r.get("msg_id") for r in st.rows("WA_Chat")}; n = 0
     for s in msg.get("statuses", []) or []:
         for r in st.rows("WA_Outbox"):
-            if r.get("wamid") == s.get("id"): st.update_where("WA_Outbox", {"wamid": s["id"], "action_id": r.get("action_id")}, {"status": str(s.get("status"))[:20]})      # DESK Q1: one message may stand for several alarms - each row reads its fate
+            if r.get("wamid") == s.get("id"): st.update_where("WA_Outbox", {"wamid": s["id"], "action_id": r.get("action_id")}, {"status": str(s.get("status"))[:20], **_why(s)})      # DESK Q1: one message may stand for several alarms - each row reads its fate
+        if _why(s): log(f"WhatsApp marked a message {str(s.get('status'))[:20]}: code {_why(s)['error_code']}, {_why(s)['error_title']}", "WARN")      # job 91 (1): the one line of why
     for m in msg.get("messages", []) or []:
         mid = str(m.get("id") or "")
         if not mid or mid in seen: continue

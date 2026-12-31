@@ -1208,6 +1208,19 @@ def _deliver_now(row):
     return sent or pushed
 
 
+PAUSE_TELLS = ("recharge", "expiry", "meta_key_renewal", "credit_expiry", "pipeline_stop")      # job 91 (1): what still reaches him in a pause - a balance to fill, a key or a credit that ends, the pipeline stopped
+
+def flush_paused(now=None):
+    """Job 91 (1): THE WARNINGS THAT ARRIVE IN A PAUSE. The paused tick runs no `tick`, so a queued card waited for the pause's end; outside the quiet
+    hours the queued 'now' cards of PAUSE_TELLS only are delivered (the same road, the same daily cap). Every other queued card waits as before."""
+    if in_quiet_hours(now): return 0
+    n = 0
+    for r in store().rows("Owner_Actions"):
+        if r.get("status") == "QUEUED" and r.get("tier") == "now" and r.get("kind") in PAUSE_TELLS:
+            if _deliver_now(r): n += 1
+            else: break
+    return n
+
 def flush():
     """Deliver QUEUED 'now' messages once quiet hours end / the cap allows."""
     n = 0
