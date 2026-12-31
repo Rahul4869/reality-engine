@@ -84,8 +84,11 @@ def test_a_painting_with_the_wrong_people_is_named_and_neither_moved_nor_bought(
     assert len(desk.jobs) == 6 == len(known["views"]) and sorted(known["wrong"].values()) == ["somebody who is not in the story stands in it: thin man with a black beard, in a white shirt", "the small boy in the green jumper is missing"]
     assert "the painting of scene 1 of LOOKT is wrong and is not moved" in out and "the painting of scene 5 of LOOKT" in out and known["why"] == "2 paintings show other people than their scenes"
     names = {PA.name_of(x) for k, x in enumerate(script["painted"]["plans"]) if k in (0, 4)}; assert set(known["wrong"]) == names
-    # no other day changes a painting: the film goes on, and its neighbours tell those two
-    told = []; PA._enough(p, script["painted"], known, script["lines"], lambda k: told.append(1) or {}); assert known["cut"] and "after" not in p
+    # no ask of the machine mends a painting: the film waits with that reason and is not locked for it
+    with pytest.raises(CF.Waits, match="2 paintings show other people than their scenes.*it waits for a mend"): PA._enough(p, script["painted"], known, script["lines"], lambda k: {})
+    assert not CF.stays_private(p) and p["alive_held"]
+    at_first = PA.name_of(script["painted"]["plans"][0]); one = {**known, "wrong": {k: w for k, w in known["wrong"].items() if k != at_first}, "views": {**known["views"], at_first: dict(next(iter(known["views"].values())))}}
+    q = {"id": "LOOKT"}; PA._enough(q, script["painted"], one, script["lines"], lambda k: {}); assert one["cut"] and "after" not in q and not q.get("still")      # one of eight: its two neighbours tell it, the film goes on
     assert PA._other_view(p, script, wd, desk.take, desk.ask, known) == {} and len(desk.jobs) == 6
     with pytest.raises(CF.Waits): PA._enough({"id": "LOOKT"}, script["painted"], {**known, "wrong": {}}, script["lines"])      # what the machine failed at is asked for again tomorrow, as before
 
