@@ -58,3 +58,7 @@ tests/test_patch2_shipped_s5.py::test_the_launch_pair_is_walked_under_the_shippe
 tests/test_v12_launch.py::test_the_salvo_walk_holds_on_a_planted_pair_and_says_the_words_the_summary_counts
 tests/test_finish_7dec_b.py::test_11_every_job_that_can_write_a_card_that_asks_carries_the_dashboards_three_lines
 tests/test_s1z_fit.py::test_before_his_tap_the_month_is_planned_inside_the_old_cells_and_nothing_is_taken_from_the_count[when1]
+
+PART 11 (1 failed, 1662 passed); PART 5 all green; PARTS 6 and 9 still running
+tests/test_ow6_bill.py::test_the_month_at_a_scripts_true_price_before_and_after_his_tap
+    E assert (6370.0 == 6370 and 9280 == 9280 and not False and 1589.77 == 1589.83 +- 0.01   (a price moved the month by 6 paise: find which price, then the number in the test)
