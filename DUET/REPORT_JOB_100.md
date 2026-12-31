@@ -16,7 +16,7 @@ Parts (a) telling.py and (b) musicmade.py were taken out by the CHANGED note of 
 tests/test_smallstops_1jan.py, 4 tests. Red before (3 of 4; the fourth, a reader's own no still teaches, is green before and after, as it must be):
 a 'list indices must be integers' fault is told to nobody, on a second try and on a fallback; a JSON error and a failed ask teach nobody; a row of
 29-30 Dec and a program-error row stay in the tab and are not heard, a newer reader's row is. Green after: 4 passed.
-Neighbours: the 41 test files that read the lesson book or call ask_read: see the last section.
+Neighbours: the 41 test files that read the lesson book or call ask_read: 950 passed (16 min, -n 2).
 
 ## Settings cells
 None new.
