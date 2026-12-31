@@ -1464,7 +1464,8 @@ def _enough(p, painted, known, lines=(), more=None):
         known.pop("cut")
         if more and _left(painted, known, "o"): p.pop("alive_held", None); again()
         _hold(p, why); wait(f"only {s:.0%} of its views move and nothing more can be asked for them ({why}): it waits for a mend")
-    p["still"], p["still_by"] = True, "clips"; p.pop("alive_held", None); CF._keep(p)
+    from whatifs import lookfirst as LF
+    p["still"], p["still_by"], p["still_sign"] = True, "clips", LF.sign(); p.pop("alive_held", None); CF._keep(p)      # still_sign: how its orders were written (comicfilm._unmoved)
     try:
         from whatifs import notify as NT
         NT.send("uploads_private", f"The film '{p.get('title') or p['id']}' is finished, but only {s:.0%} of its shots really move ({why}). It goes up private and stays private.", episode=p["id"], dedupe_key=f"uploads_private|still|{p['id']}")
@@ -1476,7 +1477,7 @@ def _open_again(p, painted, known):
     old = "still_by" not in p and int(p.get("alive_days") or 0) > DAYS_MOST and not (p.get("eye") or {}).get("grave_days") and not (p.get("eye") or {}).get("drop")
     if not p.get("still") or not (p.get("still_by") == "clips" or old) or (s := share(painted.get("plans"), known)) < MOVING_LEAST or untold(painted, known): return
     from whatifs import comicfilm as CF
-    p.pop("still"); p.pop("still_by", None); CF._keep(p); log(f"comic film {p['id']}: {s:.0%} of its views move now: it is no longer locked as one that stands still", "INFO", p["id"])
+    p.pop("still"); p.pop("still_by", None); p.pop("still_sign", None); CF._keep(p); log(f"comic film {p['id']}: {s:.0%} of its views move now: it is no longer locked as one that stands still", "INFO", p["id"])
 
 
 def shut_line(why):
