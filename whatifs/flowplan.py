@@ -851,20 +851,56 @@ def shown(x, all_=True):
     return head + (f" with {' and '.join(has)}" if has else "") + (f" in the {' and the '.join(on)}" if on else "")
 
 
-def kept(shot, S_, secs, who, film="a big animated action film", how="fast, with weight and force"):
-    """The order of a scene whose people have hair, for the month's machine: the picture says what is there, the words only what is done."""
+def _told(S_, secs, who, names, label, bought=False):
+    """The deeds at their seconds, everybody said by what the picture shows of them: names(x) = what stands for x in a deed, label(x) = what is said in its place."""
     from whatifs import packaging as PKG, paintalive as PA
-    f = shot.get("flow") or {}; said_ = []
+    said_ = []
     for k, g in enumerate(S_):
         does = " ".join(x for x in re.split(r"(?<=[.!?])\s+", PA.plain([g["does"]])) if not PKG.ad_risk(x)); left = secs - g["at"]
         does = plainly(BEAST.sub("", does))
-        for n, x in sorted(enumerate(who), key=lambda q: -len(q[1]["name"])):      # the longest name first, and each through a mark of its own: nobody's look is taken for another one's name
-            if not x.get("creature"): does = re.sub(r"(?:\bthe\s+)?(?<![-\w])" + re.escape(PA.plain([re.sub(r"^the ", "", x["name"], flags=re.I)]).rstrip(".")) + r"(?![-\w])", lambda m, n=n: f"\x01{n}\x02" if m[0][0].isupper() else f"\x03{n}\x02", does, flags=re.I)
-        does = re.sub("([\x01\x03])(\\d+)\x02", lambda m: (lambda c: c[0].upper() + c[1:] if m[1] == "\x01" and (not m.start() or does[:m.start()].rstrip()[-1:] in ".!?") else c)(PA.plain([shown(who[int(m[2])], False)]).rstrip(".")), does)
-        if does: said_.append((f"For the first {_n(S_[1]['at'])} seconds: " if not k and len(S_) > 1 and S_[1]["at"] >= 1.5 else "At once: " if not k else f"For the last {_n(left)} seconds: " if k == len(S_) - 1 and 1.5 <= left <= 3.4 else "Then: " if g["at"] < 1 else f"At second {_n(g['at'])}: ") + does)
+        for n, w in sorted(((n, w) for n, x in enumerate(who) if not x.get("creature") for w in names(x) if w), key=lambda q: -len(q[1])):      # the longest first, and each through a mark of its own: nobody's look is taken for another one's name
+            does = re.sub(r"(?:\bthe\s+)?(?<![-\w])" + re.escape(PA.plain([re.sub(r"^the ", "", w, flags=re.I)]).rstrip(".")) + r"(?![-\w])", lambda m, n=n: f"\x01{n}\x02" if m[0][0].isupper() else f"\x03{n}\x02", does, flags=re.I)
+        does = re.sub("([\x01\x03])(\\d+)\x02", lambda m: (lambda c: c[0].upper() + c[1:] if m[1] == "\x01" and (not m.start() or does[:m.start()].rstrip()[-1:] in ".!?") else c)(PA.plain([label(who[int(m[2])])]).rstrip(".")), does)
+        if does: said_.append((f"For the first {_n(S_[1]['at'])} seconds: " if not k and len(S_) > 1 and S_[1]["at"] >= 1.5 else "At once: " if not k else f"For the last {_n(left)} seconds: " if k == len(S_) - 1 and 1.5 <= left <= 3.4 and not bought else "Then: " if g["at"] < 1 else f"At second {_n(g['at'])}: ") + does)
+    return said_
+
+
+def kept(shot, S_, secs, who, film="a big animated action film", how="fast, with weight and force"):
+    """The order of a scene whose people have hair, for the month's machine: the picture says what is there, the words only what is done."""
+    from whatifs import paintalive as PA
+    f = shot.get("flow") or {}
+    said_ = _told(S_, secs, who, lambda x: [x["name"]], lambda x: shown(x, False))
     act = " ".join(said_) or "Everybody in the picture goes on from this very moment."; look = f.get("power_look") if f.get("power") == "great" else None      # a small one stands in the picture: named, it lit glasses that were none of it
     light = f" The {look['colour']} light drawn in the picture flares up as it works." if look else "" if PA.WET.search(act) else PA.CLEAR
     return ("The picture is the first frame of a hand-drawn anime film with bold ink lines. In it: " + "; ".join(PA.plain([shown(x)]) for x in who) + f". ONE unbroken {_n(secs)}-second shot of {film}. " + act + light + KEEPS.replace("fast, with weight and force", how))
+
+
+def _mentioned(x, text): return any(re.search(r"(?<![-\w])" + re.escape(w) + r"(?![-\w])", text, re.I) for f in _forms(x) for w in (f, re.sub(r"^the ", "", f, flags=re.I)))
+
+
+COPIED = re.compile(r"\b(?:cop(?:y|ies|ied)|doubles|doubled|twins?|clones?|multipl\w+|splits? in two|a second (?!blow|later|time|ago)\w+|two of (?:him|her|them))\b", re.I)      # a scene whose deed is to make more of somebody is told no count
+
+
+def bought(shot, S_, secs, who, clip, film, how, kind):
+    """The order of a bought scene whose people have hair. Every bought scene starts from the painting (paintalive.great), so who is in it is said short (shown) and no garment is listed again.
+    Who the painting's words do not name and a deed does may not be in it: how he looks is told whole."""
+    from whatifs import paintalive as PA, tellkind as TK
+    f = shot.get("flow") or {}; first = str(f.get("first") or ""); goes = " ".join(str(g.get("does")) for g in f.get("goes") or [])
+    later = [x for x in who if first and not _mentioned(x, first) and _mentioned(x, goes)]
+    here = [x for x in who if x not in later and not (first and not _mentioned(x, first) and _mentioned(x, str(f.get("left_out") or "")))]      # a second try leaves deeds out, and with them who came in by one
+    act = " ".join(_told(S_, secs, who, lambda x: [x["called"], plainly(x["called"]), x["name"], x.get("was"), plainly(str(x.get("was") or ""))], lambda x: _label(x, who)[:1].lower() + _label(x, who)[1:], True)) or "Everybody in the picture goes on from this very moment."
+    if clip > secs + .7: act += f" All of this is done by second {_n(secs)}; then everybody goes on moving in the same way to the end."
+    look = f.get("power_look") if f.get("power") == "great" else None      # a small one stands in the picture: named, it grew a glowing sign (31 Dec 2026)
+    light = f" The {PA.plain([look['colour']]).rstrip('.')} light drawn in the picture flares up as it works." if look else "" if PA.WET.search(act) else PA.CLEAR
+    one = actor(str(S_[0]["does"]), who) if S_ else None; lead = PA.plain([_label(one, who)]).rstrip(".") if one else "The one whose moment it is"; quick = "clearly and fast enough" if kind not in TK.MOVES else "clearly"
+    acts = f"{lead} acts with the whole body, {quick}" + (", the others answer with their bodies, smaller, and everybody stays in motion" if len(who) > 1 else ", and stays in motion")
+    once = f", and each of these {NUMBER[len(here)]} is there exactly once" if len(here) > 1 and not COPIED.search(goes) else ""
+    return ("Make a video from this picture. The picture is the first frame of a hand-drawn anime film with bold ink lines. "
+            + (f"In it: {'; '.join(PA.plain([shown(x)]).rstrip('.') for x in here)}. " if here else "") + f"Everybody keeps the very same face, hair and closed clothes{once}. "
+            + "".join(PA.plain([f"{_label(x, who)} looks so: {x.get('look')}; wears {x.get('clothes')}"]).rstrip(".") + ". " for x in later)
+            + f"Make ONE unbroken {_n(clip)}-second scene of {film}: no cut. " + acts + ". One thing leads to the next, and the camera moves with them like a film camera. " + act
+            + (" Heavy, fast and full of life," if kind not in TK.MOVES else f" Bodies move {how},") + " clear poses, every movement goes on into the next. Whatever changes stays changed." + light
+            + (" Only what is in the picture or told here is ever seen" if later else " Only what is in the picture is ever seen") + ", no text, no music, no speech.")
 
 
 def _forms(x): return [f for f in dict.fromkeys((str(x.get("called") or ""), plainly(str(x.get("called") or "")), shown(x, False), str(x.get("name") or ""), str(x.get("was") or ""), plainly(str(x.get("was") or "")))) if f]
@@ -893,7 +929,7 @@ def other_way(shot, why):
     if both: does = f"{both[1]}, alone, moves to {both[2]}"
     does = re.split(rf";|,? (?:while|until|as) |, and | and their | and (?=(?:{heads})(?![-\w]))", does, flags=re.I)[0].rstrip(" .,!?")
     seen = PA.seen_of(why, len(who))
-    flow = dict(f, goes=[{"at": 0.0, "does": " ".join([does + "."] + ["The others answer smaller."] * (len(who) > 1) + ["Every movement runs one way, on to the last picture."] + seen)}])      # one short deed ends early, and the model played it backwards to fill the clip
+    flow = dict(f, left_out=" ".join(str(g.get("does")) for g in goes), goes=[{"at": 0.0, "does": " ".join([does + "."] + ["The others answer smaller."] * (len(who) > 1) + ["Every movement runs one way, on to the last picture."] + seen)}])      # one short deed ends early, and the model played it backwards to fill the clip
     if PA.THING.search(why or ""): flow.pop("power_look", None)      # the power's light is what may have grown into the thing that was not there
     return dict(shot, flow=flow)
 
@@ -906,7 +942,7 @@ def words(shot, skip=0.0, secs=None, clip=0.0, kind=""):
     secs = float(secs or shot.get("secs") or MOST_S); S_ = steps(shot, skip, secs); now = (shot.get("flow") or {}).get("worn") or {}; who = [dict(x, clothes=now[x["name"]], was=x["called"], called=called_now(x["called"], now[x["name"]])) if x["name"] in now else x for x in (shot.get("flow") or {}).get("who") or []]; power = (shot.get("flow") or {}).get("power_look"); said_ = []
     made = float(clip or MOST_S)
     if secs > made: S_ = [dict(g, at=round(g["at"] * made / secs, 2)) for g in S_]; secs = made      # a long scene that was not bought: the machine's five seconds, played slower (paintalive._speed)
-    if not clip and haired(who): return kept(shot, S_, secs, who, film, how)
+    if haired(who): return bought(shot, S_, secs, who, clip, film, how, kind) if clip else kept(shot, S_, secs, who, film, how)
     for k, g in enumerate(S_):
         does = " ".join(x for x in re.split(r"(?<=[.!?])\s+", hairless(PA.plain([g["does"]]), who)) if not PKG.ad_risk(x)); left = secs - g["at"]
         bares = {x["name"]: PA.plain([plainly(x["called"])]).casefold() for x in who}; names_ = {x["name"].casefold() for x in who}
