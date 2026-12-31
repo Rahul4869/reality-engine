@@ -16,3 +16,5 @@ ADDED 1 Jan 00:20 IST, from the list of everything built:
 - STORIES FIRST FROM THE SHELF. whatifs/data/story/first/*.json holds 23 finished Short stories that no live road reads (the old stage road is off). Before a writer is paid for new ones, take these: take-back, repair, double and the-reply first, those already public left out (a small list in the file of the module says which). Each is retold ONCE by the writer for 30 to 40 seconds and at most 8 scenes in the present painted look; running jokes of the old look are left out. A story whose idea a planned long film has is not used in the same month.
 - SECONDS stays (22, 40): the money of a Short is counted for eight clips of five seconds.
 - The first own Short waits for the desk as in the patch; after it the rest go by themselves.
+
+ADDED 1 Jan 01:28 IST: FIRST_OK goes. Nobody is there to say yes after 10 January. Only the very first own Short waits, at most 48 hours, for a look; with no answer and all its checks passed it goes out by the ordinary road. All later ones wait for nobody.
