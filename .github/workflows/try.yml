@@ -1,0 +1,37 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        cmd:
+          - "pip install -q pytest-xdist pyyaml python-docx; python tools/plan_guard.py 2>&1 | tail -15; (WI_FAKE=1 WI_SMALL=1 WI_WORK=rh timeout 1500 python -m whatifs.cli rehearsal 2>&1 | tail -6); python -m pytest -q -n 4 --durations=6 tests/test_wayout_1jan.py tests/test_wayout_walk_1jan.py tests/test_stoprule_1jan.py tests/test_paintpage_1jan.py tests/test_hitlands_1jan.py tests/test_k20_second.py tests/test_k43_flow_31dec.py tests/test_k43b_31dec.py tests/test_k43c_31dec.py tests/test_k46_grave.py tests/test_smooth_31dec.py tests/test_k38_director.py tests/test_k33_deed.py tests/test_k33_wears.py tests/test_k30_faces.py tests/test_k30_wears.py tests/test_k31_flow.py tests/test_k46_hidden.py tests/test_k20_picture.py tests/test_k38_painter.py tests/test_m0_kinds.py tests/test_s1d_sellers.py tests/test_s1d_clips.py tests/test_paintbuy_27dec.py tests/test_paintbuy2_28dec.py tests/test_picture_later_28dec.py tests/test_steady_money_1jan.py tests/test_fine_30dec.py tests/test_k37_day.py tests/test_dead_ends_1jan.py tests/test_alive_asks_1jan.py tests/test_lookfirst_31dec.py tests/test_firsttry_small_1jan.py tests/test_paintalive_30dec.py tests/test_k30_still.py tests/test_k46_nothing_stands.py tests/test_k44b_31dec.py tests/test_k53_31dec.py tests/test_madegood_30dec.py tests/test_flowplan_30dec.py tests/test_jobk22_years.py tests/test_jobk22_second.py tests/test_realwalk_28dec.py tests/test_whole_road_31dec.py tests/test_standards_29dec.py tests/test_docs_current.py tests/test_decided_28dec.py tests/test_read4_31dec.py tests/test_k38d_money.py tests/test_k38e_money.py tests/test_k26_years.py tests/test_k23_second_pass.py tests/test_comicfilm.py 2>&1 | tail -120; python -m pytest -q -s tests/test_wayout_walk_1jan.py 2>&1 | grep -E \"^\\.?[0-9]+ [0-9]+|passed|failed|^E \""
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/ffmpeg
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"
+      - env:
+          CMD: ${{ matrix.cmd }}
+          LIVESIM_SHORT: "1"
+          FILMSIZE: "1"
+        run: |
+          rm .github/workflows/try.yml; mkdir -p out
+          bash -c "$CMD" 2>&1 | tee out/log.txt; exit ${PIPESTATUS[0]}
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: part-${{ strategy.job-index }}
+          path: out
+          retention-days: 2
