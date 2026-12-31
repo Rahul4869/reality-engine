@@ -330,7 +330,7 @@ def test_v_every_other_order_and_every_eye_has_him_too(painted, monkeypatch, tmp
 def test_v_no_call_to_a_model_stands_on_the_painted_road_unread():
     """The doors of the painted road, counted: a new one turns this red until it has its viewer (tellkind) and its number here."""
     import re
-    root = os.path.dirname(os.path.abspath(CW.__file__)); known = {"comicidea": 0, "telling": 0, "comicwrite": 3, "flowplan": 1, "paintplan": 0, "paintfilm": 0, "paintbuy": 4, "paintalive": 2, "masters": 0, "scenecut": 1, "loudcover": 4, "viewer": 2, "comiccheck": 2, "eyemend": 0, "besidehit": 1, "comicfilm": 3, "hourfilm": 0, "names": 1, "seo": 0, "breath": 0, "score": 0, "earlylook": 2}
+    root = os.path.dirname(os.path.abspath(CW.__file__)); known = {"comicidea": 0, "telling": 0, "comicwrite": 3, "flowplan": 1, "paintplan": 0, "paintfilm": 0, "paintbuy": 4, "paintalive": 2, "masters": 0, "scenecut": 2, "loudcover": 4, "viewer": 2, "comiccheck": 2, "eyemend": 0, "besidehit": 1, "comicfilm": 3, "hourfilm": 0, "names": 1, "seo": 0, "breath": 0, "score": 0, "earlylook": 2}
     for f, n in known.items(): assert len(re.findall(r"\bM\.(?:ask|ask_batch|ask_vision|ask_video|_gemini)\(|\bSL\.(?:buy|picture_later)\(", open(os.path.join(root, f + ".py"), encoding="utf-8").read())) == n, f
 
 def test_v_what_looks_or_sounds_made_for_children_is_made_again(painted, monkeypatch, tmp_path):
