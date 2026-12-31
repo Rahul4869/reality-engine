@@ -473,7 +473,8 @@ def order_followup(key, yt_id, views, base, mark, now=None, kind="Short", line=N
         name = str((r or {}).get("title") or "") if short else next((str(e.get("title") or "") for e in st.rows("Episodes") if e.get("episode_id") == key), "")      # TOOLS PART B W6: its title, never its id
         from whatifs import scenecut as SC
         scene = SC.took_off(key, hours, now) if short else ""      # K45: a scene Short of a painted film is followed by its film's next scene
-        NT.send("breakout", f"{'Your Short' if short else 'Your long video'}{f' {chr(39)}{name}{chr(39)}' if name else ''} is taking off{where}: it is at {rel} after {age}. " + (f"{scene} https://youtu.be/{yt_id}" if scene else "ONE follow-up Short in the same format with a new subject is "
+        stands = f"{said}, in {age}" if said else f"it is at {rel} after {age}"      # what was said of a Reel is a sentence of its own
+        NT.send("breakout", f"{'Your Short' if short else 'Your long video'}{f' {chr(39)}{name}{chr(39)}' if name else ''} is taking off{where}: {stands}. " + (f"{scene} https://youtu.be/{yt_id}" if scene else "ONE follow-up Short in the same format with a new subject is "
                 + ("ordered, but no Short is made before a joined ten-second scene made you feel it (then the cell SCENE_FELT_OK on your Sheet is TRUE). " if shut else f"being made within {int(hours)} hours ({pays}){daily}. Nothing to do; ")
                 + f"Stop it {'on any day ends them' if short else 'means no follow-up is made'}. "
                 + ("Optional, ten seconds in the YouTube app: pin the channel's question under it. " if short and key in own_done() else "") + f"https://youtu.be/{yt_id}"), [("Stop it", f"BREAKOUT NO {key}")],
