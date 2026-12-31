@@ -7,6 +7,7 @@ from whatifs.core import S, iso, log, now_utc, parse_iso, safe_rows, scrub, stor
 IDEA = "comicidea"                  # the kind of an idea's row on tab Stories: the comic film takes the waiting one with the oldest ts first
 PUSHED = 20_000                     # the third of the three lines (lifetime.STEP_TESTED, STEP_PASSED): YouTube pushed it on
 FILMS_N, HITS_N = 3, 5              # our last films the writer hears of; the niche's long hits
+MOST_LEAST = 5                      # fewer shares or new subscribers than this single no film out: two friends of ours could be all of it
 AGAIN = (" Again", ", Once More", ", One Last Time", ", For Real", ", Bigger Still")      # a follow-up's title says it without "Part Two": whoever never saw the first reads it alone
 
 
@@ -62,6 +63,12 @@ def _next_title(t, used=()):
     return min(got)[2]      # the old title breaks a rule no ending mends
 
 
+def _again_for(row):
+    """What viewers replayed or shared in the hit, for the one who makes its follow-up; "" where the curve shows none."""
+    b = curve_of(row).get("back") or {}
+    return f" Viewers replayed or shared the moment of '{b['line']}': give the new film a moment of that kind, never that one." if b.get("line") else ""
+
+
 def hit(fid, yt, views, now=None):
     """ONE waiting idea for a long film that took off, first among those that wait, once a film; he is told in one line as for any hit. No money. Returns the idea's id, or None."""
     from whatifs import lifetime as LIFE, setplan as SPL, storyshort as ST
@@ -73,7 +80,7 @@ def hit(fid, yt, views, now=None):
     title = " ".join(str(row.get("title") or "").split()) or "What If You Did It Again"; wish = str(plan.get("wish") or row.get("premise") or title)[:300]
     idea = {**{k: plan[k] for k in ("engine", "palette", "opening", "ending", "world", "form", "new_world") if plan.get(k)}, "title": _next_title(title, [r.get("title") for r in (*store().rows("Specials"), *ideas)]), "wish": wish, "state": "waiting", "hit": str(fid), "first": True,
             "pitch": (f"THE SAME KIND, BIGGER. Viewers took to our film '{title}'. Keep its kind: the same wish ('{wish}') and the same sort of power. Make what it costs and what can be lost bigger. "
-                      "Nothing that happened in it happens again, and whoever never saw it understands this one alone.")}
+                      "Nothing that happened in it happens again, and whoever never saw it understands this one alone." + _again_for(row))}
     waiting = [t for t in (parse_iso(r.get("ts")) for r in ideas if _load(r).get("state") == "waiting") if t]
     SPL._row(IDEA, iid, now, ts=iso(min(waiting) - dt.timedelta(seconds=1) if waiting else now), title=idea["title"], json=json.dumps(idea, separators=(",", ":")))      # the oldest ts = first in the queue
     try:
@@ -125,16 +132,26 @@ def _band(v):
     return f"pushed on ({PUSHED:,} or more)"
 
 
+def _most(read, k):
+    """The film of `read` [(id, its curve reading)] with the most of k for its views; "" where fewer than two were counted, it has under MOST_LEAST or none stands alone."""
+    got = sorted(((c[k] / c["views"], c[k], key) for key, c in read if c.get("views") and k in c), reverse=True)
+    return got[0][2] if len(got) > 1 and got[0][1] >= MOST_LEAST and got[0][0] > got[1][0] else ""
+
+
 def _ours(now):
     from whatifs import lifetime as LIFE
     mine = films(); life = {str(r.get("video_key")): r for r in safe_rows(LIFE.TAB)}; out = []
     went = sorted(((str(pub), str(key)) for key, _y, pub, _kind in LIFE._public() if str(key) in mine and LIFE.judged(0, pub, "long") != "old"), reverse=True)
+    top = {k: _most([(key, curve_of(mine[key])) for _pub, key in went[:FILMS_N]], k) for k in ("shares", "subs")}      # among our own last films alone
     for pub, key in went[:FILMS_N]:
         row, r, t = mine[key], life.get(key) or {}, parse_iso(pub)
         v = int(LIFE.counted(r)); age = (now - t).days if t else 0
         said = "its views are not read yet" if not v and not r.get("covered") else f"{v:,} views so far, too early to judge" if age < 2 and v < LIFE.STEP_PASSED else f"{v:,} views, {_band(v)}"
         c = curve_of(row)
         if "s" in c: said += f"; most viewers left at {mmss(c['s'])}" + (f", on the line '{c['line']}'" if c.get("line") else "")
+        if b := c.get("back"): said += f"; they replayed or shared {mmss(b['s'])}" + (f", on the line '{b['line']}'" if b.get("line") else "") + " (a thrill is worth making again, a muddle worth saying clearer)"
+        if key == top["shares"]: said += "; of these it was passed on the most (find what in it somebody would show a friend)"
+        if key == top["subs"]: said += "; of these it won the most new subscribers (its promise is one they want again)"
         out.append(f"OUR LONG FILM '{' '.join(str(row.get('title') or '').split())[:80]}', public {age} days: {said}.")
     return out
 
