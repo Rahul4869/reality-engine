@@ -491,11 +491,11 @@ def grow_on():
     except Exception: return True
 
 def riser(n, sr, seed=""):
-    """Job 93: a build made by our own code, level from end to end (build() makes it grow): a tone that climbs from 90 to 360 Hz under noise that thins as it goes (it narrows). Peak 1."""
+    """Job 93: a build made by our own code, level from end to end (build() makes it grow): a tone that climbs from 300 to 1,400 Hz under noise that thins as it goes (it narrows). Peak 1. (1 Jan 2027: from 300 to 1,400 Hz; under 350 Hz a phone gives nothing, and nobody heard it coming.)"""
     from whatifs import storysound as SS
     if n <= 0: return np.zeros(0)
     t = np.arange(n) / sr; s = np.linspace(0.0, 1.0, n)
-    f = 90.0 * (4.0 ** s); tone = np.sin(2 * np.pi * np.cumsum(f) / sr) + 0.35 * np.sin(4 * np.pi * np.cumsum(f) / sr)
+    f = 300.0 * ((1400.0 / 300.0) ** s); tone = np.sin(2 * np.pi * np.cumsum(f) / sr) + 0.35 * np.sin(4 * np.pi * np.cumsum(f) / sr)
     w = SS._rng(seed, "rise").standard_normal(n); thin = np.diff(w, prepend=0.0) / 2.0      # the difference of the noise is its upper half: the sound gets narrower
     x = 0.6 * tone + 0.4 * ((1 - s) * w + s * thin) * 0.5
     pk = float(np.max(np.abs(x))) if len(x) else 0.0
@@ -599,6 +599,8 @@ def great_blows(times, blows, quiet=()):
     """The strikes of the picture (seconds) given to the blows laid there: the nearest one becomes great, or a thud is laid where the picture strikes and nothing sounds. A strike in a silence of the voice (quiet = [(from, to)]) goes before the ones
     around it: there alone it is heard whole. Returns the seconds of the great ones."""
     out = []; still = lambda t: any(a - .4 <= t < b - .2 for a, b in quiet)
+    for b in blows:      # 1 Jan 2027: the film's deepest blow has the same body, which a phone can sound; its place under the voice stays its own
+        if b.get("deep") and not re.search(MOUTHS, str(b["name"])): b["great"] = True
     for t in sorted(times, key=lambda t: (not still(t), t)):
         if any(abs(t - x) < GREAT_APART_S for x in out): continue
         near = [b for b in blows if abs(b["t"] - t) <= GREAT_NEAR_S and not b.get("mark") and not b.get("build") and not re.search(MOUTHS, str(b["name"]))]
@@ -677,6 +679,24 @@ def phone_check(path, voice, blows):
         log(f"the great blows were not measured as a phone gives them ({type(e).__name__}: {scrub(e)[:100]})", "WARN"); return []
     finally:
         if tmp and os.path.exists(tmp): os.remove(tmp)
+
+
+GREAT_WORD_UP_DB, WORD_ROOM_UNDER_DB, WORD_ROOM_S, WORD_ROOM_LEAST_S = 8.0, 11.0, 1.4, 0.3      # 1 Jan 2027: the music lies so much less under the hero's great word; the room that answers it: under the voice's peaks, its seconds, and the least silence it needs
+def word_rooms(voice, units, which):
+    """The room answers the hero's great word: its echo, laid as a deed (LAST["blows"]) from the word's end to the next word at most, never over a word. In the voice itself it would count as speech and press down the blow that follows. Returns how many."""
+    import soundfile as sf
+    from whatifs import storysound as SS
+    x, r = sf.read(voice, dtype="float64", always_2d=True); x = x.mean(1); said = sorted((float(w["s"]), float(w["e"])) for u in units for w in u.get("words") or [] if str(w.get("w") or "").strip()); done = 0
+    for u in units:
+        w = [q for q in u.get("words") or [] if str(q.get("w") or "").strip()]
+        if u.get("line") not in which or not w: continue
+        a, b = float(w[0]["s"]), float(w[-1]["e"]); free = min([WORD_ROOM_S] + [s - b - .05 for s, _e in said if s >= b - 1e-6]); z = x[int(a * r):int(b * r)]
+        if free < WORD_ROOM_LEAST_S or not len(z) or not np.abs(z).max(): continue
+        n = int(WORD_ROOM_S * r); h = np.random.default_rng(3).standard_normal(n) * np.exp(-np.arange(n) / r * 4.2); h = np.convolve(h, np.ones(9) / 9, "same"); m = len(z) + n
+        y = np.fft.irfft(np.fft.rfft(z, m) * np.fft.rfft(h, m), m)[len(z):len(z) + int(free * r)]; k = min(len(y), int(.12 * r)); y[-k:] *= np.linspace(1, 0, k)
+        if r != SS._SR: y = np.interp(np.arange(int(len(y) * SS._SR / r)) * r / SS._SR, np.arange(len(y)), y)
+        LAST["blows"].append({"t": round(b, 3), "name": "word_room", "deep": False, "pitch": 0, "under": WORD_ROOM_UNDER_DB, "gain": 1.0, "x": y, "build": False}); done += 1
+    return done
 
 
 def guarded(laid):

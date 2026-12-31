@@ -268,6 +268,7 @@ def one_voice(wave, units, lines, sr):
     out = np.array(wave, np.float64); words = [[w for u in g for w in _said(u)] for g in P]
     tones = [tone_of(_words_of(out, sr, w), sr) for w in words]; secs = [sum(w["e"] - w["s"] for w in q) for q in words]
     avg = 10 * np.log10(np.average(10 ** (np.array(tones) / 10), axis=0, weights=secs))
+    fine = [(_fine(_words_of(out, sr, w), sr)[1], s) for w, s in zip(words, secs) if s >= TONE_LEAST_S]; room = np.average([a for a, _s in fine], axis=0, weights=[s for _a, s in fine]) if fine else np.zeros(ROOM_BANDS)
     other = sorted((float(w["s"]), float(w["e"])) for u in units if not _narrator(u.get("who")) for w in _said(u))
     def span(q):
         a, b = float(q[0]["s"]) - .08, float(q[-1]["e"]) + .12
@@ -283,6 +284,7 @@ def one_voice(wave, units, lines, sr):
             d = avg - tone_of(_words_of(y, sr, q, at), sr); gains = np.where(np.abs(d) > TONE_AIM_DB, np.clip(d, -TONE_MOST_DB, TONE_MOST_DB), 0.0)
             if not gains.any(): break
             y = _shaped(y, sr, gains)
+        if len(P) > 1 and secs[P.index(g)] >= TONE_LEAST_S: y = _same_room(y, sr, q, at, room)
         said = []
         for u in g:
             tone = str((lines[u["line"]] or {}).get("tone") or "").lower() if isinstance(u.get("line"), int) and 0 <= u["line"] < len(lines) else ""
@@ -313,17 +315,59 @@ def one_voice(wave, units, lines, sr):
         i, j = span(q); z = out[i:j]; over = np.abs(z) > 0.9; z[over] = np.sign(z[over]) * (0.9 + 0.09 * np.tanh((np.abs(z[over]) - 0.9) / 0.09))
     return out.astype(np.asarray(wave).dtype)
 
+PAUSED_S = 0.06      # a shorter gap between two sentences is no pause: the words run on, and nothing is laid there
+def _stillest(wave, sr, a, b):
+    """The second of the quietest 20 ms between a and b."""
+    k = max(1, int(.02 * sr)); x = np.asarray(wave[int(a * sr):int(b * sr)], np.float64)
+    if len(x) <= k: return (a + b) / 2
+    e = np.convolve(x ** 2, np.ones(k), "valid"); return a + (int(np.argmin(e)) + k / 2) / sr
+
+
+GREAT_WORD_DB, GREAT_WORD_MOST_DB = 4.7, 9.0      # 1 Jan 2027, heard and passed in film one: the hero's word that does the deed stands so much over the speech around it; it is lifted by so much at most
+def great_words(wave, units, which, sr):
+    """The lines `which` (the hero's orders that work) as loud as what they do: GREAT_WORD_DB over the film's speech, pressed softly at the top, their length and every other word untouched."""
+    out = np.array(wave, np.float64); said = [(u, _said(u)) for u in units if _said(u)]
+    if not said or not which: return wave
+    level = float(np.median([_db(_words_of(out, sr, q)) for _u, q in said]))
+    for u, q in said:
+        if u.get("line") not in which: continue
+        i, j = max(0, int((q[0]["s"] - .03) * sr)), min(len(out), int((q[-1]["e"] + .05) * sr)); g = min(GREAT_WORD_MOST_DB, level + GREAT_WORD_DB - _db(_words_of(out, sr, q)))
+        if g <= .2 or j <= i: continue
+        z = out[i:j]; k = min(int(.02 * sr), (j - i) // 2); t = np.ones(j - i); t[:k] = np.linspace(0, 1, k); t[-k:] = t[:k][::-1]; want = level + GREAT_WORD_DB
+        for _ in range(4):      # what the soft top takes is given again
+            y = np.tanh(z * 10 ** (g / 20) / .95) * .95; lack = want - _db(_words_of(y, sr, q, i / sr))
+            if lack < .3 or g >= GREAT_WORD_MOST_DB: break
+            g = min(GREAT_WORD_MOST_DB, g + lack)
+        out[i:j] = z * (1 - t) + y * t
+    return out.astype(np.asarray(wave).dtype)
+
+
+ROOM_BANDS, ROOM_AIM_DB, ROOM_MOST_DB = 16, 2.0, 5.0
+def _fine(x, sr):
+    """(middles in Hz, dB) of x in ROOM_BANDS narrow bands from 120 to 7,000 Hz, against their own mean: a take spoken nearer, or in another room, shows here and not in three broad bands."""
+    n = 2048; x = np.pad(np.asarray(x, np.float64), (0, max(0, n - len(x)))); F = np.lib.stride_tricks.sliding_window_view(x, n)[::n // 2] * np.hanning(n); P = (np.abs(np.fft.rfft(F, axis=1)) ** 2).mean(0); f = np.fft.rfftfreq(n, 1 / sr)
+    e = np.geomspace(120, 7000, ROOM_BANDS + 1); d = 10 * np.log10(np.array([P[(f >= a * .9) & (f < b * 1.1)].mean() for a, b in zip(e, e[1:])]) + 1e-20); return np.sqrt(e[1:] * e[:-1]), d - d.mean()
+def _same_room(y, sr, words, at, mean):
+    """A take brought to the film's own fine tone (mean): only what differs by over ROOM_AIM_DB, smoothed, ROOM_MOST_DB at most."""
+    c, mine = _fine(_words_of(y, sr, words, at), sr); d = np.convolve(np.pad(mean - mine, 1, "edge"), [.25, .5, .25], "valid"); g = np.where(np.abs(d) > ROOM_AIM_DB, np.clip(d, -ROOM_MOST_DB, ROOM_MOST_DB), 0.0)
+    if not g.any(): return y
+    pad = min(len(y) - 1, 4096); x = np.pad(y, pad, mode="reflect"); n = len(x); f = np.maximum(np.fft.rfftfreq(2 * n, 1 / sr), 20.0)
+    return np.fft.irfft(np.fft.rfft(x, 2 * n) * 10 ** (np.interp(np.log(f), np.log(c), g) / 20))[pad:pad + len(y)]
+
+
 def room_for_the_blow(wave, units, lines, sr):
-    """After a great deed (a line marked climax, strike, moment, big or send: ALONE_MOST a part) the narrator's next take waits ALONE_S, so that its blow is heard alone. Silence is laid only between takes, never inside
-    one; the next pause gives back what it can, so that the film keeps its length. (wave, units, [[line, from, to]])."""
+    """After a great deed (a line marked climax, strike, moment, big or send: ALONE_MOST a part) the narrator's next take waits ALONE_S, so that its blow is heard alone. Silence is laid between takes; inside one only after a
+    line of a strike or the climax, where the voice itself ended its sentence and paused (1 Jan 2027: a told film is spoken in long takes, and nearly every deed lay inside one): the pause he made grows, at its quietest place,
+    and no word is touched. The next pause between two takes gives back what it can, so that the film keeps its length. (wave, units, [[line, from, to]])."""
     from whatifs import paintfilm as PF
     units = [dict(u, words=[dict(w) for w in u.get("words") or []]) for u in units]; spoken = [u for u in units if _said(u)]
     def ends(k): a, b = spoken[k], spoken[k + 1]; return not a.get("take") or a.get("take") != b.get("take") or a.get("who") != b.get("who")
+    def paused(k): a, b = _said(spoken[k])[-1], _said(spoken[k + 1])[0]; return b["s"] - a["e"] >= PAUSED_S and str(a["w"]).rstrip("\"')\u201d\u2019").endswith((".", "!", "?", "\u2026"))
     parts = {}
     for k, u in enumerate(spoken[:-1]):
         l = lines[u["line"]] if isinstance(u.get("line"), int) and 0 <= u["line"] < len(lines) else {}
         weight = sum(v for m, v in PF.HEIGHTS.items() if l.get(m))
-        if weight and ends(k): parts.setdefault(int(u["start"] // PART_S), []).append((-weight, k))
+        if weight and (ends(k) or (l.get("strike") or l.get("climax")) and paused(k)): parts.setdefault(int(u["start"] // PART_S), []).append((-weight, k))
     chosen = sorted(k for got in parts.values() for _w, k in sorted(got)[:ALONE_MOST]); wave = np.asarray(wave); alone = []
     def edit(at, secs):
         """`secs` of silence laid in at second `at` (secs < 0: taken out there)."""
@@ -340,7 +384,7 @@ def room_for_the_blow(wave, units, lines, sr):
     for k in chosen:
         end, nxt = _said(spoken[k])[-1]["e"], _said(spoken[k + 1])[0]["s"]; need = ALONE_S - (nxt - end)
         if need > .02:
-            edit((end + nxt) / 2, need)
+            edit((end + nxt) / 2 if ends(k) else _stillest(wave, sr, end, nxt), need)
             for m in range(k + 1, len(spoken) - 1):      # the next pause between two takes gives it back
                 a, b = _said(spoken[m])[-1]["e"], _said(spoken[m + 1])[0]["s"]
                 if ends(m) and m not in chosen and b - a > 0.32: edit(a + 0.15, -min(need, b - a - 0.3)); break
