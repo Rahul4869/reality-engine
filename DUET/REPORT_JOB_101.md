@@ -3,7 +3,7 @@
 Branch duet/job101-openings, from duet/job100-smallstops (the branch of the last finished job). Nothing built. Money: none.
 
 JOB_101.md says: build it only when both job 88 and desk/part2-1jan stand in the base, else write that here and stop.
-Neither stands in this base (checked 1 Jan 2027, about 00:40 UTC):
+Neither stands in this base (checked 1 Jan 2027, 05:17 IST):
 - job 88: its branch duet/job88-pieces exists on GitHub, but none of its commits is in this branch's history.
 - desk/part2-1jan: the branch exists on GitHub, none of its commits is in this history, and no code here reads Instagram's skip rate
   (grep for reels_skip_rate in whatifs/ finds nothing). Without it no piece can be judged, so the learning would have nothing to learn from.
