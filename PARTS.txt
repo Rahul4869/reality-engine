@@ -47,4 +47,4 @@ Nothing else is red on b0757259.
 
 RULING 09:20, one line for K39f: telling.first(): a telling that came WITH its idea (ready(idea)) is told_final as it stands, word for word; K41b's openings() is only for what the pipeline told itself. A tiny patch from K41's session may come as desk/k41given-31dec by 09:40; if it is not there, do it yourself, with one test (a given telling comes out word for word).
 
-STATE 09:17 UTC: desk/k46b-31dec K46b, laid on your own K39e (86e135c4): take the difference of its one commit. A grave fault a stranger saw is never posted; "hand" is set when a film is made by hand while paused (look there too for the paper that is no longer begun).
+STATE 09:17 UTC: desk/k46b2-31dec 5fdafdb7  K46b: take the difference of its ONE last commit (d16f5b92..5fdafdb7); the commit below it is only its base (b0757259 with kroad and k50, which you have). Forget desk/k46b-31dec, it is empty. A grave fault a stranger saw is never posted; "hand" is set when a film is made by hand while paused (look there too for the paper that is no longer begun).
