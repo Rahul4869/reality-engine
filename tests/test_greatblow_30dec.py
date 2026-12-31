@@ -82,11 +82,15 @@ def _lifted(tmp_path, voice, **kw):
 def _level(x, a, b): return 20 * np.log10(np.sqrt(np.mean(SO._phone(x[int(a * R_):int(b * R_)], R_) ** 2)) + 1e-9)
 
 
+def _told(): return _speech() * np.sin(2 * np.pi * 2 * np.arange(6 * R_) / R_) ** 4      # syllables: a voice's peaks stand 13 dB and more over its mean, and a voice has pauses
+
+
 def test_a_great_or_the_deepest_blow_stands_over_the_narrator_on_a_phone(tmp_path):
-    v = _speech(); said = _level(v, .2, 1.8)
+    """1 Jan 2027, by the desk's decision: by its dense body; its peak stays as loud as a voice (test_blows_27dec), it was up to 5 dB over it for one night."""
+    v = _told(); said = _level(v, .2, 1.8); top = float(np.quantile(np.abs(v[np.abs(v) > .01]), .999))
     for kw in ({"name": "thud", "great": True, "under": SO.GREAT_UNDER_DB}, {"name": "thud", "deep": True, "under": 0.0}):
-        _p, y = _lifted(tmp_path, v, **kw); assert _level(y - v, 2.234, 2.584) >= said + SO.PHONE_OVER_DB - .3, kw
-        assert np.abs(y).max() <= .9
+        _p, y = _lifted(tmp_path, v, **kw); d = y - v; assert _level(d, 2.234, 2.584) >= said + SO.PHONE_OVER_DB - .5, kw
+        assert abs(20 * np.log10(np.abs(d[int(2.1 * R_):int(3 * R_)]).max() / top) + kw["under"]) < 1.5, kw
     _p, y = _lifted(tmp_path, v, name="thud"); assert _level(y - v, 2.234, 2.584) < said      # an everyday blow stays an everyday blow
 
 
@@ -100,9 +104,10 @@ def test_the_finished_sound_is_measured_as_a_phone_gives_it(tmp_path):
     assert SO.phone_check(path, voice, []) == [] and SO.phone_check(str(tmp_path / "none.wav"), voice, [_entry(1, great=True)]) == []
 
 
-def test_a_blow_found_too_soft_is_lifted_by_what_it_lacked(tmp_path):
-    v = _speech(); kw = {"name": "thud", "great": True, "under": SO.GREAT_UNDER_DB}
-    _p, a = _lifted(tmp_path, v, **kw); _p, b = _lifted(tmp_path, v, more=3.0, **kw); assert _level(b - v, 2.234, 2.584) > _level(a - v, 2.234, 2.584) + 1.5 and np.abs(b).max() <= .9
+def test_a_blow_found_too_soft_is_made_denser_as_far_as_it_goes_and_never_louder(tmp_path):
+    r = R_; z = np.zeros(4 * r); SO.blow(z, 0.0, {"hit_sound": "thud"}, great=True, struck=True); own = lambda more: SO.dense(z, .03, r, 0.0, more, .3); l = lambda q: _level(q, 0, .35)
+    (a, _), (b, _), (c, most) = own(8.0), own(10.0), own(40.0); assert l(a) < l(b) < l(c) and most and all(abs(np.abs(q).max() - .3) < 1e-6 for q in (a, b, c)), (l(a), l(b), l(c))
+    assert np.allclose(c[r:], z[r:] / np.abs(z).max() * .3)      # after its first moment it rings on as it was
 
 
 def _mixed(tmp_path, monkeypatch, shorts, fails=(False, False)):

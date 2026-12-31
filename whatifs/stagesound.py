@@ -641,13 +641,22 @@ def _phone(x, r):
     F = np.fft.rfft(x); f = np.fft.rfftfreq(len(x), 1 / r); F[(f < PHONE[0]) | (f > PHONE[1])] = 0
     return np.fft.irfft(F, len(x))
 
-def as_loud_as(z, level, r, skip=0.0, over=ALONE_OVER_DB):
-    """A blow at least `over` dB over `level` (RMS, as a phone hears it) in its first 0.35 s after `skip` (what still lies on the word), pressed as far as it needs and never over LIFT_TOP."""
+def as_loud_as(z, level, r, skip=0.0):
+    """A blow at least ALONE_OVER_DB over `level` (RMS, as a phone hears it) in its first 0.35 s after `skip` (what still lies on the word), pressed as far as it needs and never over LIFT_TOP."""
     z = np.asarray(z, np.float64) / max(1e-9, float(np.max(np.abs(z), initial=0.0)))
     for k in (1.0, 2.0, 3.5, 6.0, 10.0, 18.0):
-        c = np.tanh(k * z) / np.tanh(k); i = max(0, min(len(c) - int(.1 * r), int(skip * r))); head = _phone(c[i:i + int(.35 * r)], r); g = level * 10 ** (over / 20) / max(1e-9, float(np.sqrt(np.mean(head ** 2))))
+        c = np.tanh(k * z) / np.tanh(k); i = max(0, min(len(c) - int(.1 * r), int(skip * r))); head = _phone(c[i:i + int(.35 * r)], r); g = level * 10 ** (ALONE_OVER_DB / 20) / max(1e-9, float(np.sqrt(np.mean(head ** 2))))
         if g <= LIFT_TOP: break
     return c * min(g, LIFT_TOP)
+
+DENSE_PRESS, DENSE_S = (1.0, 1.6, 2.5, 3.5), (0.35, 0.2)      # a great blow is made dense, never louder: so far it may be pressed, for its first moment, then it rings on as it was
+def dense(z, level, r, skip, over, peak):
+    """(sound, True = it can be made no denser): a great blow with its decided `peak` kept (as loud as a voice: 27 Dec 2026), pressed until its first 0.35 s after `skip` stand `over` dB over `level` (RMS) where a phone sounds, or as near as DENSE_PRESS lets it: heard by its body, not by being louder."""
+    z = np.asarray(z, np.float64) / max(1e-9, float(np.max(np.abs(z), initial=0.0))); i = max(0, min(len(z) - int(.1 * r), int(skip * r))); t = np.arange(len(z)) / r - skip
+    for k in DENSE_PRESS:
+        c = np.tanh(k * z) / np.tanh(k); enough = float(np.sqrt(np.mean((_phone(c[i:i + r], r)[:int(.35 * r)] * peak) ** 2))) >= level * 10 ** (over / 20)
+        if enough: break
+    w = np.interp(t, [DENSE_S[0], sum(DENSE_S)], [1.0, 0.0]); return (c * w + z * (1 - w)) * peak, not enough
 
 PHONE_OVER_DB, PHONE_LEAST_DB, PHONE_MORE_DB, PHONE_STILL_S = 2.0, -30.0, 6.0, 0.1      # 1 Jan 2027: a great blow stands so much over the narrator in a phone's band, and its first 0.2 s at least so loud; one new mix asks at most so much more; measured only where at least so much of it lies in a silence
 def phone_check(path, voice, blows):
@@ -775,9 +784,8 @@ def lift(path):
         if e.get("alone") and said:      # K43d: nobody speaks: it stands at the narrator's own level or above
             struck[i:j] += as_loud_as(z, said, r, e["alone"][0] - i / r)[:j - i]; out.append([round(i / r, 2), e["name"], ALONE_OVER_DB]); continue
         if q := e.get("quiet"): z = z * np.interp(np.arange(i, j) / r, [q[0] - FALL_S, q[0], q[1], q[1] + BACK_S], [1.0, 10 ** (-HUSH_DB / 20), 10 ** (-HUSH_DB / 20), 1.0])      # also what began before and rings on
-        if said and hit and pk and (e.get("great") or e.get("deep")):      # 1 Jan 2027: it stands over the narrator where a phone sounds, not only in its peaks; the guard of the words below stays
-            want = PHONE_OVER_DB + min(PHONE_MORE_DB, float(e.get("more") or 0.0)); l0 = int(lead * r); head = _phone(z[:l0 + r], r)[l0:l0 + int(.35 * r)] / pk * top * e["gain"] * 10 ** (-e["under"] / 20)
-            if len(head) and float(np.sqrt(np.mean(head ** 2))) < said * 10 ** (want / 20): z = as_loud_as(z, said, r, lead, want); pk = top * e["gain"] * 10 ** (-e["under"] / 20)
+        if said and hit and pk and (e.get("great") or e.get("deep")):      # 1 Jan 2027: where a phone sounds it stands over the narrator by its body; its peak stays the one decided; the guard of the words below stays
+            z, e["at_most"] = dense(z, said, r, lead, PHONE_OVER_DB + min(PHONE_MORE_DB, float(e.get("more") or 0.0)), own_peak := top * e["gain"] * 10 ** (-e["under"] / 20)); pk = own_peak
         db = -e["under"] - ((LIFT_TALK_DB / 4 if e.get("great") else LIFT_TALK_DB) * word[i:j] if hit else max(0.0, LIFT_SAID_DB - e["under"]) * line[i:j])
         (struck if hit or e["build"] else done)[i:j] += z / pk * top * e["gain"] * 10 ** (db / 20); out.append([round(i / r, 2), e["name"], -round(e["under"], 1)])
     if LAST.get("hush"): done *= np.interp(np.arange(n) / r, np.arange(int(n * SS._SR / r) + 1) / SS._SR, hush(LAST["hush"][0], int(n * SS._SR / r) + 1, *LAST["hush"][1:]))      # a big moment's hush falls on what is done, not on its own blow
