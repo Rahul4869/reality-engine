@@ -1002,7 +1002,7 @@
   "PACE_N":["sc1dfd96eea"],
   "PACING_MODE":["s11e60b0eaa"],
   "PAID_DECLARE_ON":["sfddf1df7c3"],
-  "PAINTED_ON":["s0ed2d7b5cd"],
+  "PAINTED_ON":["s0ed2d7b5cd","sfddf1df7c3"],
   "PAINT_FINISH_ON": ["sfddf1df7c3"],
   "PAINT_FLOW_ON": ["sfddf1df7c3"],
   "PAINT_ALIVE_ON": ["sfddf1df7c3"],

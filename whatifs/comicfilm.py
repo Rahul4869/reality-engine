@@ -2814,7 +2814,7 @@ def make(p, wd, now, have=None):
         if (have.get("rec") or {}).get("stranger") != digest: have.pop("rec", None)      # stored once: the row's note says which bytes it holds
     if "rec" not in have or p.get("again"): SF._store(p, "rec", wd, ["comic.json", "script.json"], {"stranger": rec["stranger"]["digest"]} if isinstance(rec, dict) and rec.get("stranger") else None)      # small, and never cleared: paper_of
     _click_noted(p, rec, script, now)
-    SPL._row(REC, p["id"], now, json=SPL._js(dict(short_rec(p, rec, script), **({"drawer": rec["drawer"]} if rec.get("drawer") else {}))))      # JOB K30 D: the sending side reads here whether it is painted (_first_painted), also when the door answers in a later job
+    SPL._row(REC, p["id"], now, json=SPL._js(dict(short_rec(p, rec, script), **{k: rec[k] for k in ("drawer", "painted") if rec.get(k)})))      # JOB K30 D: the sending side reads here whether it is painted (_first_painted), also when the door answers in a later job
     row = next((r for r in store().rows("Specials") if str(r.get("id")) == p["id"]), None)
     if not row:
         from whatifs.org import learning as LRN

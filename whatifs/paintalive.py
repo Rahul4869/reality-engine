@@ -614,7 +614,8 @@ def order(p, script, wd, take=None, ask=None, room=None, up=False, had=None, fil
     while not flowing and rich < most and great_room(p, rich, held=owed + rich * great_inr() if owed else None): rich += 1
     dear, held = {}, owed + (0.0 if flowing or not rich else rich * great_inr())      # {a scene's name: the kind it is bought in}
     more = extra_great(n) if flowing and not up and not film and not short and n else 0; base = max(0, most); most += more; surplus = set()
-    for name in dearest(painted, script.get("lines") or [], want, up, most) if flowing and most > 0 else ():
+    unbought = [r for r in want if ("p" if r[0] == "pic" else "v") + hashlib.sha256(str(r[1]).encode()).hexdigest()[:10] not in own]      # a clip that is paid takes no slot and no money from another scene
+    for name in dearest(painted, script.get("lines") or [], unbought, up, most) if flowing and most > 0 else ():
         if len(dear) >= most: break
         kind = sold(next(float(r[3][2].get("secs") or 0) for r in want if r[1] == name), up)
         if great_room(payer, 0, kind, fits, held):
@@ -631,7 +632,7 @@ def order(p, script, wd, take=None, ask=None, room=None, up=False, had=None, fil
         if under and not painting(os.path.join(wd, under)): continue
         key = ("p" if row[0] == "pic" else "v") + hashlib.sha256(str(row[1]).encode()).hexdigest()[:10]
         j = {"key": key, "secs": row[2], "w": CLIP_H if up else CLIP_W, "h": CLIP_W if up else CLIP_H, "tries": 1, "looked": True, "sharp": True}
-        if key in own or (row[1] in dear if flowing else len(jobs) < rich): j["great"] = True
+        if key in own or (row[1] in dear if flowing else sum(x["key"] not in own for x in jobs) < rich): j["great"] = True
         elif not _room([x for x in jobs if not x.get("great")] + [j], room):
             if not short: break
             j["great"] = j["spill"] = True      # the month's machine does not reach this scene: it is bought instead, never left a still
@@ -971,21 +972,20 @@ def step(p, script, v, wd, take=None, ask=None):
         elif take is None and not (all(os.environ.get(k) for k in FM.KEYS) and FM._py()): known = {"why": "the machine's key or its client is missing"}
         elif any(k.startswith("pscene") for k in SF._rows(p)): known = {"why": "its pictures were being drawn already"}
         else:
-            SF._clock(MINUTES)
+            SF._clock(MINUTES); had = None
             try:
-                CF._pays(p, "the look at its moving pictures", looks_inr(_lots(painted), isinstance(painted.get("flow"), dict)), "pictures")
-                PF.fetch_fields(script, wd, p); p["alive_asked"] = True; CF._keep(p)      # its own mark and not CF._sent: a call that went out is asked twice there and then holds its film, this one may do neither
-                had = None
-                if p.get("alive_days"):
+                if p.get("alive_days"):      # before the money door: whatever stops today, yesterday's clips stay
                     try: had = json.loads((SF._rows(p).get("alive") or {}).get("json") or "{}").get("alive"); had and _bring(p, wd, had)
                     except Exception as e:      # a passing outage: nothing is asked or bought anew over what is paid
-                        p.pop("alive_asked", None); CF._keep(p); raise CF.Waits(f"yesterday's clips did not come down ({type(e).__name__}): the next run fetches them")
+                        raise CF.Waits(f"yesterday's clips did not come down ({type(e).__name__}): the next run fetches them")
+                CF._pays(p, "the look at its moving pictures", looks_inr(_lots(painted), isinstance(painted.get("flow"), dict)), "pictures")
+                PF.fetch_fields(script, wd, p); p["alive_asked"] = True; CF._keep(p)      # its own mark and not CF._sent: a call that went out is asked twice there and then holds its film, this one may do neither
                 known = order(p, script, wd, take, ask, had=had)
-            except CF.Held: known = {"why": "no room for the one look at them"}
+            except CF.Held: known = {**(had or {}), "why": "no room for the one look at them"}
             except CF.Waits:
                 if not p.get("alive_asked"): raise      # the month's own door, before anything was asked
-                known = {"why": "it had to wait after it had asked"}
-            except Exception as e: known = {"why": f"{type(e).__name__}: {scrub(e)[:80]}"}
+                known = {**(had or {}), "why": "it had to wait after it had asked"}
+            except Exception as e: known = {**(had or {}), "why": f"{type(e).__name__}: {scrub(e)[:80]}"}
         if take is not None or not FAKE:
             _enough(p, painted, known, script.get("lines") or [])
             known = _again_standing(p, script, wd, take, ask, known)

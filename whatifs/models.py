@@ -1184,7 +1184,8 @@ def _ring_fence(task):
     if not S("RING_FENCE_ON", bool): return
     from whatifs import costguard as CG
     if task not in CG.UNCAPPED: return
-    spent = CG.uncapped_month(); cap = S("BUDGET_MAINT_RESERVE_INR", float)
+    from whatifs import governor as G
+    spent = CG.uncapped_month(); cap = G.maint_inr()
     if spent >= cap: raise EnvelopeFull(f"the organisation's own money for this month is used: Rs {spent:,.0f} of Rs {cap:,.0f}")
 
 def batch_due(task, search=False, now=None):
