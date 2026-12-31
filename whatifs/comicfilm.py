@@ -1691,6 +1691,18 @@ def missed(film, voice, units):
     db = lambda x, r, s, e: 20 * math.log10(float(np.sqrt(np.mean(x[int(s * r):max(int(s * r) + 1, int(e * r))] ** 2))) + 1e-9) if int(s * r) < len(x) else -200.0
     return [u["line"] for u in units if any(w["w"] for w in u["words"]) and (db(a, ra, u["start"], u["end"]) < db(v, rv, u["start"], u["end"]) - LOW_DB or db(a, ra, u["start"], u["end"]) < -60)]
 
+def _same_man(p, v, path):
+    """Job 103 B: the narrator's measure kept on the paper (voice_measure); against the first three films that have one, a clear step in two of four = one card. Never raises, never stops."""
+    from whatifs import phonesound as PH
+    try:
+        m = PH.voice_measure(path, v["units"], "")
+        if not m: return
+        p["voice_measure"] = m
+        earlier = [d["voice_measure"] for _r, d in papers() if d.get("id") != p.get("id") and isinstance(d.get("voice_measure"), dict)]
+        if got := PH.same_man(p["id"], str(p.get("title") or p.get("idea") or p["id"])[:80], m, earlier): p["voice_steps"] = got
+    except Exception as e: log(f"comic film {p.get('id')}: the narrator was not measured ({type(e).__name__}: {scrub(e)[:100]})", "WARN", p.get("id"))
+
+
 def sound(p, script, v, wd, under=0.0, reader=None):
     """film.mp4: the silent film with the voices over the bed (shortab.mix), everything but the voices ducked under them while anybody
     speaks, and the finished file listened to against the script (whatifs/voiceheard.py): under 92 of 100 words heard or a line lost,
@@ -1702,6 +1714,9 @@ def sound(p, script, v, wd, under=0.0, reader=None):
     MM.ready(p, script, v, wd)      # the music made for this film, ordered once and kept; where there is none, the library as before
     at = lambda n: os.path.join(wd, n); rate = sf.info(at("voice.wav")).samplerate
     extra, chk, laid, out = EYE.ducks(script, v) or 0.0, None, [], at("film.mp4"); SOUNDS_LACKED.pop(p["id"], None)
+    from whatifs import phonesound as PH
+    if PH.on("VOICE_SAME_ON"): _same_man(p, v, at("voice.wav"))      # Job 103 B: the narrator alone, before music and before any lift
+    if PH.on("DEEP_VOICE_ON"): p["deep_lines"] = PH.deep_lines(at("voice.wav"), v["units"], "")      # Job 103 C: a deep line is heard on a phone; the narrator (who is empty) is never touched
     for _try in range(2):
         from whatifs import stagesound as SO; SO.LAST["alone"] = []
         laid = bed(script, v["clock"], v["seconds"], p["id"], at("bed.wav"), rate); _duck_bed(at("bed.wav"), at("voice.wav"))
@@ -1712,6 +1727,7 @@ def sound(p, script, v, wd, under=0.0, reader=None):
         if staged(script) or PF.is_painted(script): SO.lift(at("mix.wav"))      # what is done in it, against the voice, not as low as the music; after loud(), which presses the voice's peaks
         VH.duck_file(at("mix.wav"), at("voice.wav"), v["units"], extra_db=extra, hits=[float(t) for t, n in laid if not str(n).startswith("music:")], local=True, alone=SO.LAST["alone"])      # the lifted deeds too: nothing over a word stands loud
         AB.master(at("mix.wav"), [])      # as loud as every film of ours (27 Dec 2026: the whole practice film came out at -19.4 LUFS and would have been held); no lines given: the hush at the end stays a hush
+        if PH.on("PHONE_BLOW_ON") and (staged(script) or PF.is_painted(script)): p["phone_blows"] = PH.blows(at("mix.wav"), [{"t": b["t"], "name": b["name"]} for b in SO.LAST.get("blows") or [] if b.get("deep") or b.get("great") or b.get("alone")], (v.get("clock") or {}).get("words") or [])      # Job 103 A: the great blow is heard on a phone speaker
         from whatifs import shorts2 as SH      # the finished file carries no name of a tool (shorts2.CLEAN), as a Short's does
         subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", at("silent.mp4"), "-i", at("mix.wav"), "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-t", f"{v['seconds']:.3f}", *SH.CLEAN, "-movflags", "+faststart", out], check=True, timeout=900)
         AB.under_peak(out, at("mix.wav"), v["seconds"], (*SH.CLEAN, "-movflags", "+faststart"))      # the encoder's own peaks
