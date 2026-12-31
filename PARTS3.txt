@@ -5,4 +5,5 @@ Each part is a branch of this repository with one commit; take git diff <its bas
 3. desk/k43d-31dec   base 7f67f5f8   one man in one breath; great blows alone
 4. desk/k46c-31dec   base 61472541   the invitation under every long film; the making-of is looked at
 5. desk/k44d-31dec   base f87d254f   the film opens inside its first deed; a feeling by its name; the others answer a moment later (three small places in flowplan.py)
-6. K52, K53: not ready yet. They appear here as further lines when they are. Fetch this file again after each part you have laid in.
+6. desk/k52-31dec    base 7f67f5f8   the script supervisor (new module whatifs/supervisor.py; the list of decisions may hold 43, the January price 1,480)
+7. K53: not ready yet. They appear here as further lines when they are. Fetch this file again after each part you have laid in.
