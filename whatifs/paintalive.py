@@ -25,7 +25,7 @@ STAND_MOST_S = 2.0                            # no view of the first minute, of 
 NEAR = 1.35                                   # the one more ask's picture of the same deed is seen so much nearer (simpler)
 STILL_PUSH = [1, 1.08]      # how the camera nears a flowing scene that has no clip
 CLOSER = {"push": [1.15, 1.25], "at": [.5, .42]}      # the moving view beside a standing one, shown again: seen closer, so that it is no second showing of the same picture
-DAYS_MOST, FILM_LEAST_USD = 3, 4.0            # so many times more a film asks for the clips it lacks, and never fewer real asks before it is locked as one that does not move (_enough); and what the month must still have before one is begun
+DAYS_MOST = 3            # so many times more a film asks for the clips it lacks, and never fewer real asks before it is locked as one that does not move (_enough)
 FIRST_LOT, REFUSED_FEW = 12, 4                # THE BRAKE: a flowing film's first scenes are made and judged alone; more than so many of them refused, and no further scene is ordered (_brake)
 WAYS = 3                                      # so many ways one painting's scene is told to the machine, each once: its deed, its first movement alone, the least that lives; then only another picture of it helps
 HELD_MOST_H = 24.0                            # so long a film waits for a mend of its orders or its paintings (_hold); then it is laid aside with all it has, and the next film begins (comicfilm._waited_out)
@@ -116,7 +116,20 @@ def FM_KEYS():
 
 
 # THE MONTH'S MACHINE: its dollars are spread over the films the money carries; what they do not reach is bought as scenes, and no scene stays a still for them
-FILM_USD, SHORT_USD = 4.3, 0.8      # an 8.5-minute film with every view moving, and its phone Short (one start, eight upright clips of five seconds)
+PRICES = {"FILM_USD": ("PAINT_FILM_USD", 4.3), "SHORT_USD": ("PAINT_SHORT_USD", 0.8), "FILM_LEAST_USD": ("PAINT_FILM_LEAST_USD", 4.0)}      # an 8.5-minute film with every view moving; its phone Short (one start, eight upright clips of five seconds); what the month must still have before a film is begun
+
+
+def _price(name):
+    """One of the machine's three plan prices in dollars: its cell, which may only lower the number here. Empty, no number or nothing = the number here."""
+    cell, most = PRICES[name]
+    try: said = float(S(cell))
+    except (TypeError, ValueError, KeyError): return most
+    return min(most, said) if .05 <= said < float("inf") else most
+
+
+def __getattr__(name):      # paintalive.FILM_USD, SHORT_USD, FILM_LEAST_USD: read from their cells at each use, here and in every other module
+    if name in PRICES: return _price(name)
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
 def by_machine():
@@ -134,7 +147,7 @@ def month_usd_left():
 def scene_usd():
     """The machine's dollars for one scene of a film, its second tries with it: the film's dollars over its scenes."""
     from whatifs import comicfilm as CF, flowplan as FP
-    return FILM_USD * FP.BEST_S / CF.ORDER_S[1]
+    return _price("FILM_USD") * FP.BEST_S / CF.ORDER_S[1]
 
 
 def bought_inr(usd):
@@ -151,8 +164,8 @@ def share_inr(n):
     left, all_ = month_usd_left(); made = G.long_videos_this_month(now_utc()); films = made + max(1, n)
     from whatifs import scenecut as SC
     shorts = SC.short_eps(); theirs = FM.used_usd([r for r in FM._rows() if str(r.get("ep")) in shorts]) if shorts else 0.0
-    free = min(FM.free_usd(), left + made * FILM_USD + theirs)
-    return max(0.0, min(films * FILM_USD, free + max(0.0, all_ - left)) - free) / films * S("USD_INR", float)
+    free = min(FM.free_usd(), left + made * _price("FILM_USD") + theirs)
+    return max(0.0, min(films * _price("FILM_USD"), free + max(0.0, all_ - left)) - free) / films * S("USD_INR", float)
 
 
 def spare_usd():
@@ -160,13 +173,31 @@ def spare_usd():
     from whatifs import governor as G
     from whatifs.core import now_utc
     if not by_machine() or not G.long_first(): return PHONE_USD
-    return max(0.0, month_usd_left()[1] - G.long_kept(now_utc()) * FILM_USD)
+    return max(0.0, month_usd_left()[1] - G.long_kept(now_utc()) * _price("FILM_USD"))
+
+
+def short_usd(shorts=1):
+    """The machine dollars a Short may move by, once so many `shorts` are to have theirs. What no long film needs (spare_usd); and where a bought maker stands behind the machine (MOVERS), a film and its Shorts are one sum: the
+    Shorts' dollars are there although the films could use them, as long as the scenes then bought in their place fit into the month's rupees and under each film's own stop, so that not one film to come is lost or left short."""
+    from whatifs import governor as G, movers as MV
+    from whatifs.core import now_utc
+    spare = spare_usd(); need = shorts * _price("SHORT_USD")
+    if spare >= need - 1e-9 or not by_machine() or not G.long_first() or MV.scene_inr() is None: return spare
+    try:
+        n, all_ = G.long_kept(now_utc()), month_usd_left()[1]
+        if all_ < need - 1e-9: return spare
+        if n <= 0: return max(spare, _price("SHORT_USD"))
+        film = lambda usd: share_inr(n) + bought_inr(_price("FILM_USD") - usd / n)      # what one film's movement takes out of its stop (stop_holds), with so many dollars left for all of them
+        more = n * (film(all_ - need) - film(all_)); room = G.production_room_inr() + G._begun_comic_had() - n * (G.long_price() + G.film_short_inr()) - month_inr(n)
+        holds = min(G.long_price(), bare_film_inr()) + film(all_ - need) <= _stop_for_moving() + 0.5
+        return max(spare, _price("SHORT_USD")) if more <= room + 0.5 and holds else spare
+    except Exception as e: log(f"whether the Shorts' machine money can be bought back was not read ({type(e).__name__}): they get what the films leave", "WARN"); return spare
 
 
 def month_inr(n):
     """What the machine costs `n` more films in rupees: the dollars past the free ones, and the scenes bought where all its dollars do not reach. Their Shorts move by the films' scenes."""
     if n <= 0 or not by_machine(): return 0.0
-    free, all_ = month_usd_left(); need = n * FILM_USD
+    free, all_ = month_usd_left(); need = n * _price("FILM_USD")
     return max(0.0, min(need, all_) - free) * S("USD_INR", float) + bought_inr(need - all_)
 
 
@@ -209,7 +240,7 @@ def moving_inr():
         from whatifs import governor as G
         from whatifs.core import now_utc
         n = max(1, G.long_kept(now_utc())); all_ = month_usd_left()[1]
-        return share_inr(n) + bought_inr(FILM_USD - all_ / n)
+        return share_inr(n) + bought_inr(_price("FILM_USD") - all_ / n)
     except Exception as e:
         log(f"what the machine takes of a film was not read ({type(e).__name__}): the film is weighed without it", "WARN"); return 0.0
 
@@ -219,14 +250,14 @@ def stop_holds(n, price):
     is its money (share_inr: no film pays the whole machine for coming late, so films never leave the plan in pairs); the clips bought for great moments give way to them, so they are not counted."""
     if not by_machine(): return True
     all_ = month_usd_left()[1]
-    more = share_inr(n) + bought_inr(FILM_USD - all_ / n)
+    more = share_inr(n) + bought_inr(_price("FILM_USD") - all_ / n)
     return more <= 0 or min(price, bare_film_inr()) + more <= _stop_for_moving() + 0.5
 
 
 def share_usd(n):
     """The machine dollars this film may use: its own most, or its even part of what the month has left for the `n` films still to come."""
     all_ = month_usd_left()[1]
-    return min(film_usd(), all_ / n) if n > 0 and all_ < n * FILM_USD else film_usd()
+    return min(film_usd(), all_ / n) if n > 0 and all_ < n * PRICES["FILM_USD"][1] else film_usd()      # against the number in the code: a lower cell plans more films and never lets one of them take more than its even part
 
 
 def extra_great(n):
@@ -243,7 +274,7 @@ def affordable():
     """May a painted film be begun? Not while the month's machine money could not make it move: it would end as stills, and everything paid for it would lie there. A shut machine holds no film that a bought maker in MOVERS can carry under its stop (movers.carries). True where no machine is set up (a rehearsal)."""
     if not on() or not ready(): return True
     from whatifs import freemotion as FM, movers as MV
-    try: return (MV.MODAL in MV.list_() and FM.stop_usd() - FM.used_usd() >= FILM_LEAST_USD and not _closed()) or MV.carries()
+    try: return (MV.MODAL in MV.list_() and FM.stop_usd() - FM.used_usd() >= _price("FILM_LEAST_USD") and not _closed()) or MV.carries()
     except Exception as e: log(f"the machine's month could not be read ({type(e).__name__}): no painted film is begun now", "WARN"); return False
 
 
@@ -762,7 +793,7 @@ def _machine_inr(p, want, room, fits):
     need = min(room, CM.takes_s([{"w": CLIP_W, "h": CLIP_H, "n": CM.grid(r[2]), "sharp": True} for r in want], False) * CM.RATE * 1.15)
     free, inr = month_usd_left()[0], S("USD_INR", float)
     if p is None: return max(0.0, need - free) * inr
-    film, both = max(0.0, need - free) * inr, max(0.0, need + SHORT_USD - free) * inr
+    film, both = max(0.0, need - free) * inr, max(0.0, need + _price("SHORT_USD") - free) * inr
     if not both: return 0.0      # the free dollars carry the film and its Short
     last = _last_looks_inr(p.get("seconds"))
     return last + (both if (fits(both + last) if fits else CF._fits(p, both + last, "pictures")) else film)
@@ -802,7 +833,7 @@ def order(p, script, wd, take=None, ask=None, room=None, up=False, had=None, fil
         from whatifs import governor as G
         from whatifs.core import now_utc
         try:
-            n = max(1, G.long_kept(now_utc())) if G.long_first() else 1; short = month_usd_left()[1] < n * FILM_USD
+            n = max(1, G.long_kept(now_utc())) if G.long_first() else 1; short = month_usd_left()[1] < n * _price("FILM_USD")
             if G.long_first() and not up:
                 if p.get("machine_share_inr") is not None and p.get("machine_first_inr") is None and FM.spent_usd(p["id"]) > 0:      # what the first asking was booked at: a second one is its own money
                     from whatifs import comicfilm as CF_
@@ -1106,10 +1137,10 @@ def phone(p, ups, script, wd, keep, fits, take=None, ask=None, film=None, again=
     if p.get("alive_asked") and not again:
         try: known = json.loads((SF._rows(one).get("alive") or {}).get("json") or "{}").get("alive"); known and SF._back(one, wd, "alive")
         except Exception as e: log(f"the moving pictures of {p['ep']} did not come down ({type(e).__name__})", "WARN", p["ep"])
-    elif on() and (take is not None or (all(os.environ.get(k) for k in FM.KEYS) and FM._py())) and (SH.time_left_min() is None or SH.time_left_min() >= PHONE_MIN) and spare_usd() >= SHORT_USD - 1e-9:      # the long films first; a Short moves whole or is not made
+    elif on() and (take is not None or (all(os.environ.get(k) for k in FM.KEYS) and FM._py())) and (SH.time_left_min() is None or SH.time_left_min() >= PHONE_MIN) and short_usd() >= _price("SHORT_USD") - 1e-9:      # the long films first; a Short moves whole or is not made
         try:
             from whatifs import flowplan as FP
-            looks = looks_inr(1, all(FP.flows(x) for _i, _j, x in views(ups))); room = max(0.0, min(PHONE_USD * max(1, int(p.get("tries") or 1)) - FM.spent_usd(p["ep"]), FM.credit_left(), spare_usd()))      # its machine is the month plan's own line (governor.shorts_carried), not its film's stop
+            looks = looks_inr(1, all(FP.flows(x) for _i, _j, x in views(ups))); room = max(0.0, min(PHONE_USD * max(1, int(p.get("tries") or 1)) - FM.spent_usd(p["ep"]), FM.credit_left(), short_usd()))      # its machine is the month plan's own line (governor.shorts_carried), not its film's stop
             if fits(looks):
                 painted = script.get("painted") or {}; shots = painted.get("shots") or []; left = 0 if p.get("great_asked") else great_most() - int((painted.get("alive") or {}).get("great") or 0)
                 p["alive_asked"] = p["great_asked"] = True; keep()      # its one bought scene is asked for once, however often the machine is

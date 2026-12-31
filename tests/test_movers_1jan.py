@@ -213,3 +213,40 @@ def test_the_next_makers_are_looked_up_each_week_and_an_ended_one_gives_way(sett
     monkeypatch.setattr(SC, "fal_status", lambda ids: asked.extend(ids) or {i: "active" for i in ids}); SC.makers_week()
     assert {SK.KINDS[NEXT]["model"], SK.KINDS[THIRD]["model"]} <= set(asked) and not set(FMD._makers()) & {NEXT, THIRD}      # watched, and no story film orders from them
     assert FMD.mover_of("clip_longcat_tall_5s") == NEXT and FMD.mover_ended(NEXT) and MV.list_() == ["modal", THIRD] and "Mischief takes its place" in cards[-1] and not FMD.mover_ended(NEXT)
+
+
+# ------------------------------------------------------------------ the plan's three prices, and a film with its Shorts as one sum
+def test_the_three_plan_prices_are_cells_that_may_only_lower(setting):
+    from whatifs import core
+    names = {"FILM_USD": ("PAINT_FILM_USD", 4.3), "SHORT_USD": ("PAINT_SHORT_USD", 0.8), "FILM_LEAST_USD": ("PAINT_FILM_LEAST_USD", 4.0)}
+    for n, (cell, now) in names.items():
+        assert float(core.DEFAULTS[cell][0]) == now == getattr(PA, n)      # today's value
+        for said, is_ in (("0.5", .5), (str(now + 2), now), ("", now), ("0", now), ("-3", now), ("nan", now), ("inf", now), ("much", now)): setting(cell, said); assert getattr(PA, n) == is_, (cell, said)
+    with pytest.raises(AttributeError): PA.NO_SUCH_USD
+
+
+def test_a_lower_film_price_plans_more_films_and_gives_none_of_them_more_of_the_machine(setting, monkeypatch):
+    monkeypatch.setattr(PA, "month_usd_left", lambda: (30.0, 30.0)); assert PA.share_usd(8) == 30.0 / 8 and PA.share_usd(2) == PA.film_usd()
+    setting("PAINT_FILM_USD", "3.0"); assert PA.share_usd(8) == 30.0 / 8      # until this was held to the number in the code it would have been the film's whole 5.5
+
+
+@pytest.fixture
+def month(film, monkeypatch, setting):
+    """A January with `films` to come, `usd` machine dollars and `inr` rupees left once every film has its price."""
+    from whatifs import scenecut as SC
+    def make(movers=f"modal,{NEXT}", films=10, usd=30.0, inr=5000.0, stop=1e6):
+        film(3, movers)
+        for m, k, v in ((PA, "by_machine", lambda: True), (G, "long_first", lambda: True), (G, "long_kept", lambda *a, **k: films), (PA, "month_usd_left", lambda: (0.0, usd)), (PA, "share_inr", lambda n: 0.0), (G, "_begun_comic_had", lambda: 0.0), (G, "long_price", lambda *a, **k: 700.0), (G, "film_short_inr", lambda: 40.0),
+                        (PA, "bare_film_inr", lambda: 600.0), (PA, "_stop_for_moving", lambda: stop), (SC, "limit", lambda: 2), (SC, "_month_made", lambda now: 0), (CF, "week_most", lambda now: 1)): monkeypatch.setattr(m, k, v)
+        monkeypatch.setattr(G, "production_room_inr", lambda *a, **k: films * 740.0 + PA.month_inr(films) + inr); return SC
+    return make
+
+
+def test_the_second_short_is_not_refused_where_the_next_maker_makes_the_films_scenes_in_its_place(month):
+    now = __import__("whatifs.core", fromlist=["x"]).now_utc()
+    SC = month("modal"); assert SC.room(now) == 1 and SC._machine_short(now) and SC._shared_machine() and PA.short_usd() == PA.spare_usd() == 0.0      # today: ten films ask 43 dollars of 30, and no Short moves
+    SC = month(); assert SC.room(now) == 2 and not SC._machine_short(now) and not SC._shared_machine() and PA.short_usd() == PA.SHORT_USD and PA.spare_usd() == 0.0
+    cost = PA.bought_inr(PA.SHORT_USD); assert 100 < cost < 160
+    for inr, one, two in ((cost - 1, False, False), (cost + 1, True, False), (11 * cost + 1, True, True)): SC = month(inr=inr); assert SC._bought_back(1) is one and SC._bought_back(11) is two      # never out of rupees a film to come needs
+    room = PA.bought_inr(PA.FILM_USD - 3.0); SC = month(stop=600.0 + room + 1); assert not SC._bought_back(1)      # nor over a film's own stop
+    SC = month(usd=.5); assert not SC._bought_back(1)      # the machine itself has nothing left: a Short moves by it
