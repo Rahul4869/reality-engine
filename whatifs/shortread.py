@@ -145,7 +145,8 @@ def events(said, fits, size_of, base, hero=(), hook="", until=0.0, light=True):
     for g in without_hook(groups(said, fits, hero), hook, until):
         ws = [AB._clean(t["w"]).upper() for t in g["tokens"]]; words = " ".join(ws); s = size_of(words, round(base * ALONE_PX / CAP_PX) if g["alone"] else base); rgb = g["rgb"]
         if light and g["lit"] is not None: ws[g["lit"]] = "{\\1c%s}%s{\\1c%s}" % (colour(GOLD), ws[g["lit"]], colour(WHITE))
-        out.append(f"Dialogue: 1,{AB._ts(g['a'])},{AB._ts(g['e'])},Cap,,0,0,0,,{AB._fs(s, base)}{'{\\1c%s}' % colour(rgb) if rgb != WHITE else ''}{' '.join(ws)}")
+        tint = "{\\1c%s}" % colour(rgb) if rgb != WHITE else ""      # apart: the machines' Python 3.11 reads no backslash inside an f-string
+        out.append(f"Dialogue: 1,{AB._ts(g['a'])},{AB._ts(g['e'])},Cap,,0,0,0,,{AB._fs(s, base)}{tint}{' '.join(ws)}")
     return out
 
 
