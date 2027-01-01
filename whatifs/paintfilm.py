@@ -390,7 +390,7 @@ def _sheet_purse(p):
         from whatifs import paintbuy as PB, storyrun as STR
         over = CF._had(p["id"]) + _ask_most(PP.SHEETS_STEP) * (0.5 if CF._masters_wait(p) else 1.0) + purse.keep - purse.stop
         if over > 0:
-            one = PB.sheet_inr() * (0.5 if CF.half_picture_on(p) else 1.0) + STR.look_inr()
+            one = PB.sheet_inr() * CF.sheet_half(p) + STR.look_inr()
             purse.keep -= one
             if getattr(purse, "all_usual", None): purse.all_usual -= one
     return purse
@@ -1229,7 +1229,7 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
                 to_order.append((sh, trial, 0, ""))
         if to_order:
             def pay(items):
-                need = sum(PB.sheet_inr(x[0]) for x in items) * (0.5 if CF.half_picture_on(p) else 1.0)
+                need = sum(PB.sheet_inr(x[0]) * CF.sheet_half(p, x[0]) for x in items)
                 figures = sum(1 for x in items if x[0].get("kind") in PB.FIGURE_KINDS or PP._is_moment(x[0]))      # the sheets that are looked at
                 if figures:
                     try:
@@ -1290,7 +1290,7 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
                     if str(p.get("out") or "") == f"paint-{sid}":
                         CF._back_in(p)
                 else:
-                    if PB.refused_now(p["id"], trial) and attempt == 0 and _sheet_pays(p, PB.sheet_inr(item_sh) * (0.5 if CF.half_picture_on(p) else 1.0)):
+                    if PB.refused_now(p["id"], trial) and attempt == 0 and _sheet_pays(p, PB.sheet_inr(item_sh) * CF.sheet_half(p, item_sh)):
                         to_order.append((item_sh, PB.second_order(trial), 1, PB.REFUSED_SAY))      # refused: once more in other words, its own gate asked
                     sh["ready"] = False
                     sh["fault"] = f"the painted sheet {sid} was not bought: the seller or the money stop said no."

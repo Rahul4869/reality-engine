@@ -569,6 +569,11 @@ def half_picture_on(p=None):
     if p is None: return False
     return bool(SL.picture_later_on(p))
 
+def sheet_half(p=None, sheet=None):
+    """What a painted sheet's price is taken at: 0.5 only while half_picture_on holds AND this sheet's painter takes a half-price order (sellers.goes_half), else 1.0."""
+    from whatifs import paintbuy as PB, sellers as SL
+    return 0.5 if half_picture_on(p) and SL.goes_half(PB.kind_of(sheet)) else 1.0
+
 def _paint_add(lines, most=False):
     """paintplan's two asks (the sheets, the shots) at the mode of `lines`: their own lines where the one list carries them, else paintfilm's reckoning of the two asks."""
     by = {x["key"]: x for x in lines or ()}
@@ -954,7 +959,7 @@ def _painter_rest(p, sec, eye=True, gate=False):
     most = PF._ask_most(PP.SHEETS_STEP) * wait + PF._never_falls(p, sec) + door_least_inr(sec) - door_inr(sec)
     if gate:      # the masters (S1 14): the sum the sheet ask's own gate (paintfilm._sheet_purse) will really ask, the cause law's extra sheet yielding there
         from whatifs import paintbuy as PB, storyrun as STR
-        most -= door_least_inr(sec) - door_inr(sec) + ((PB.sheet_inr() * (0.5 if half_picture_on(p) else 1.0) + STR.look_inr()) if PP.cause_on() else 0.0)
+        most -= door_least_inr(sec) - door_inr(sec) + ((PB.sheet_inr() * sheet_half(p) + STR.look_inr()) if PP.cause_on() else 0.0)
     from whatifs import eyemend as EYE
     return body + max(PF.ask_usual(PP.SHEETS_STEP) * wait + drawn_later_inr(p, sec) - (0.0 if eye else EYE.usual_inr(p, sec)), most)
 

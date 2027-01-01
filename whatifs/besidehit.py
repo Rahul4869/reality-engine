@@ -706,3 +706,33 @@ def short_of(p, clothes, ask=None, others=None):
         if k is None: _nobody(p, what, "no answer that can be read")
         return k or 0
     except Exception as x: _nobody(p, what, f"not finished ({scrub(x)[:80]})"); return 0
+
+
+BOARD_ASK = ("THE SHELF. This is your phone now: %d covers of short videos, each with its number under it. %s Each of those groups is ONE video in different clothes, and another group is another video; the others are videos of other people. "
+             "Tap first what pulls hardest of all. Then answer for EACH group alone: which of its numbers would you tap before its brothers? When you cannot tell them apart, say 0. "
+             "Answer ONLY with this JSON: {\"tap\": [<number>, <number>, <number>], \"one\": {%s}}.")
+
+
+def shorts_boards(p, groups, ask=None, others=None):
+    """short_of for several Shorts of one film on ONE board among real Shorts: groups = {name: [(cover, "")]}. {name: the index of the one tapped, 0 in doubt; None = its part cannot be read}; {} = not asked or no answer."""
+    from whatifs import governor as G, storyrun as STR
+    names = list(groups)
+    try:
+        if not shelf_on() or not names or any(len(groups[n]) < 2 for n in names): return {}
+        others = (shelf_others(None, tall=True) if others is None else others)[:SHELF_LEAST + 1]
+        if len(others) < SHELF_LEAST or not G.extras_allowed(STR.look_inr(), kind="short", ref=p.get("id"))[0]: return {}
+        clothes = [c for n in names for c in groups[n][:3]]; sizes = [len(groups[n][:3]) for n in names]; tag = [chr(65 + k) for k in range(len(names))]
+        def prompt(n, places):
+            said, a = [], 0
+            for t, k in zip(tag, sizes): said.append(f"Group {t} is the numbers {', '.join(str(x + 1) for x in sorted(places[a:a + k]))}."); a += k
+            return BOARD_ASK % (n, " ".join(said), ", ".join(f'"{t}": <number or 0>' for t in tag))
+        got = _kept_ask(p, _key(p, "board", clothes), prompt, clothes, others, ask, tall=True)
+        if not got or _taps(got[0], got[2]) is None or not isinstance(got[0].get("one"), dict): return {}
+        out, a = {}, 0
+        for name, t, k in zip(names, tag, sizes):
+            mine = got[1][a:a + k]; a += k
+            try: one = int(got[0]["one"].get(t))
+            except (TypeError, ValueError): out[name] = None; continue
+            out[name] = mine.index(one - 1) if one - 1 in mine else 0 if one == 0 else None
+        return out
+    except Exception as x: log(f"the shelf: the Shorts' one board was not finished ({scrub(x)[:80]})", "WARN", p.get("id")); return {}

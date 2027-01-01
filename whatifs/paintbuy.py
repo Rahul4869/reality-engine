@@ -138,12 +138,12 @@ def _fine_fits(p, inr, cover):
     """Does one finer picture fit under the film's own stop, with everything still to come: for a thumbnail the steps after the check with the door's look at its most; for a sheet everything from the
     sheets on (comicfilm._painter_rest, what may never fall at its most), the sheets not yet bought counted plain with one in five again, and two finer thumbnails kept free."""
     from whatifs import comicfilm as CF, storyrun as STR
-    sec = float(p.get("seconds") or CF.ORDER_S[1]); g = 0.5 if CF.half_picture_on(p) else 1.0
+    sec = float(p.get("seconds") or CF.ORDER_S[1]); g = CF.sheet_half(p)
     if cover: return CF._fits(p, inr + CF.door_inr(sec, own=True) - CF.door_inr(sec), "check")
     if not isinstance(p.get("sheets_left"), int): return False
     from whatifs import costguard as CG
     planned = next((float(x["inr"]) for x in CG.paid_steps("long", seconds=sec, pictures=CF.pictures_most(p), half=CF.half_picture_on(p)) if x["key"] == "painted_sheets"), 0.0)
-    rest = CF._painter_rest(p, sec, gate=True) - planned + 1.2 * p["sheets_left"] * (sheet_inr() * g + STR.look_inr()) + STR.look_inr() + FINE_COVERS * max(0.0, inr - CF.picture_inr() * g) + great_kept_inr()
+    rest = CF._painter_rest(p, sec, gate=True) - planned + 1.2 * p["sheets_left"] * (sheet_inr() * g + STR.look_inr()) + STR.look_inr() + FINE_COVERS * max(0.0, inr - CF.picture_inr() * (0.5 if CF.half_picture_on(p) else 1.0)) + great_kept_inr()
     return CF._had(p["id"]) + inr + rest <= CF.stop(p, "pictures") + 1e-9
 
 
@@ -1321,27 +1321,41 @@ def _better_people(sheet, first, second, folder, look, episode):
     return ((side == "A") != bool(swap) if side in ("A", "B") else None), wrong[0], wrong[1]
 
 
+def _judge_places(places, ep, sid, look, pays):
+    """One look at places cut out beside their source. places = [(picture's name, final file, source file, spot)]; each has its own number in the question and in the answer. A no lays that source back; no answer = UNJUDGED."""
+    from whatifs import storyrun as STR
+    names = ", ".join(dict.fromkeys(p[0] for p in places)); k = len(places)
+    try:
+        no = BS.said_no(_parsed(_ask(look, "You compare places of one painting. Answer with JSON only.", BS.ASK.format(k=k).strip(), [BS.picture(BS.piece(x, src, q, n + 1)) for n, (_name, x, src, q) in enumerate(places)], ep)), k) if pays is None or _pays(ep, float(STR.look_inr()), pays) else None
+        if no is None: log(f"painted sheet {sid}: {names}: its {k} changed place(s) are UNJUDGED", "WARN", ep)
+        for n in sorted(no or ()):
+            name, x, src, q = places[n - 1]; BS.back(x, src, q); log(f"painted sheet {sid}: {name}: what we had cleaned there was worse than the painting: the painting is back", "WARN", ep)
+    except Exception as e: log(f"painted sheet {sid}: {names}: its {k} changed place(s) are UNJUDGED ({scrub(e)[:80]})", "WARN", ep)
+
+
 def _changed(sheet, files, ep, sid, look=None, pays=None):
-    """Each painting beside its source, once everything has written on it: the places that differ much are noted on its field for the early look, and only then is the source kept. An upright painting, which no early look sees, is judged here."""
+    """Each painting beside its source, once everything has written on it: the places that differ much are noted on its field for the early look, and only then is the source kept. An upright painting, which no early look sees, is judged here: the whole page in one look (cell CHANGED_ONE_LOOK_ON), else a look a picture."""
     named = {str(f.get("name")): f for f in sheet.get("fields") or [] if isinstance(f, dict)}
+    one = bool(S("CHANGED_ONE_LOOK_ON", bool)); places, sources = [], []
     for x in files:
         f, src = named.get(str(x.get("name"))), BS.source_name(x["file"])
         if f is not None: f.pop("changed", None)
         if f is None or not os.path.isfile(src): continue
         at = BS.spots(x["file"], src, [q for q in (f.get("face"), f.get("face2")) if isinstance(q, (list, tuple)) and len(q) >= 2])
         if at and sheet.get("flow") == "tall":
-            from whatifs import storyrun as STR
-            try:
-                no = BS.said_no(_parsed(_ask(look, "You compare places of one painting. Answer with JSON only.", BS.ASK.format(k=len(at)).strip(), [BS.picture(BS.piece(x["file"], src, q, k + 1)) for k, q in enumerate(at)], ep)), len(at)) if pays is None or _pays(ep, float(STR.look_inr()), pays) else None
-                if no is None: log(f"painted sheet {sid}: {x['name']}: its {len(at)} changed place(s) are UNJUDGED", "WARN", ep)
-                for n in sorted(no or ()): BS.back(x["file"], src, at[n - 1]); log(f"painted sheet {sid}: {x['name']}: what we had cleaned there was worse than the painting: the painting is back", "WARN", ep)
-            except Exception as e: log(f"painted sheet {sid}: {x['name']}: its {len(at)} changed place(s) are UNJUDGED ({scrub(e)[:80]})", "WARN", ep)
+            mine = [(x["name"], x["file"], src, q) for q in at]
+            if one: places += mine; sources.append(src); continue
+            _judge_places(mine, ep, sid, look, pays)
         elif at:
             from whatifs import skins as SK
             f["changed"] = at
             try: SK._keep(os.path.basename(src), src)
             except Exception: pass
             continue
+        try: os.remove(src)
+        except OSError: pass
+    for a in range(0, len(places), BS.MOST): _judge_places(places[a:a + BS.MOST], ep, sid, look, pays)      # never more places a look than the early look is shown at once
+    for src in sources:
         try: os.remove(src)
         except OSError: pass
 

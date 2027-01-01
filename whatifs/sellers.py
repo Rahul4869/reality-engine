@@ -384,6 +384,12 @@ def _slot_near(p=None, now=None, slot_at=None):
     return t_slot is not None and (t_slot - t_now).total_seconds() <= PIC_LATER_SLOT_H * 3600
 
 
+def goes_half(kind):
+    """Does an order of this kind really go at half price? picture_later sends Google's PNG pictures to the Batch API; every other painter's is bought directly, at the full price."""
+    k = SK.KINDS.get(kind) or {}
+    return k.get("provider") == "google" and k.get("ext") == "png"
+
+
 def picture_later_on(p=None, now=None, slot_at=None):
     """True only when PICTURE_HALF_PRICE_ON is TRUE and paper p is a painted film (no slot makes its pictures dearer), or is written ahead with its slot more than 30 hours away."""
     if not S("PICTURE_HALF_PRICE_ON", bool) or not isinstance(p, dict):
