@@ -1704,6 +1704,7 @@ def speak(p, lines, wd, people=(), now=None, paper=None, pays=None):
     if BR.on():      # K43d: one loudness and one nearness for the narrator, and room after his great deeds
         try:
             wave = BR.one_voice(wave, units, lines, rate or 48000); wave = BR.other_voices(wave, units, lines, rate or 48000) if BR.new_sound() else wave; wave = BR.deep_voices(wave, units, lines, rate or 48000); was = len(wave)
+            wave = BR.no_voice_under(wave, units, lines, rate or 48000)      # raise-only, on the joined voice
             wave, units, alone = BR.room_for_the_blow(wave, units, lines, rate or 48000); at += (len(wave) - was) / (rate or 48000)
             great = _orders_of({"lines": lines, "paper": told}, clock_of(units)) if BR.new_sound() else set(); wave = BR.great_words(wave, units, great, rate or 48000)
         except Exception as e: log(f"comic film {p['id']}: its narrator's voice stays as it was joined ({type(e).__name__}: {scrub(e)[:80]})", "WARN", p["id"])
@@ -1717,9 +1718,18 @@ def speak(p, lines, wd, people=(), now=None, paper=None, pays=None):
                 return SV.speak(dict(_story([dict(lines[i], **({"cut": True} if i + 1 in quiet else {}), **({"tone": tones[i]} if i in tones else {})) for i in ids], people, cast, paper), power=swag, uneven=bool(p.get("uneven")), first=0 in ids), p["id"], os.path.join(wd, to), anew=1)
         if VE.mend(p, lines, units, wd, anew, people): return speak(p, lines, wd, people, now, told)
     clock = clock_of(units); tell_pace(p, lines, clock)
+    if S("ONE_VOICE_ON", bool): _name_far_voices(wave, units, lines, rate or 48000, p["id"])
     if great: clock["great_words"] = sorted(great)      # what the mix may trust: a voice made before 1 Jan 2027 has no louder word
     if alone: clock["alone"] = [[i, round(a - cut, 3), round(b - cut, 3)] for i, a, b in alone]
     return {"seconds": round(at - cut, 3), "units": units, "clock": clock}
+
+def _name_far_voices(wave, units, lines, rate, fid):
+    """Name in the log every line whose voice stands far off its own speaker's; it stays as told, nothing is spoken again."""
+    at = lambda s: max(0, int(round(s * rate))); who = lambda i: str((lines[i] if 0 <= i < len(lines) and isinstance(lines[i], dict) else {}).get("who") or "")
+    try:
+        feats = {u["line"]: (who(u["line"]), voice_of(wave[at(u["start"]):at(u["end"])], rate)) for u in units if isinstance(u.get("line"), int) and any(w.get("w") for w in u.get("words") or [])}
+        for i, d in sorted(far_off(feats).items()): log(f"comic film {fid}: line {i + 1} stands far off its speaker's voice ({d:g} spreads); it stays as told", "WARN", fid)
+    except Exception as e: log(f"comic film {fid}: its voices were not compared ({type(e).__name__}: {scrub(e)[:80]})", "WARN", fid)
 
 def _orders_of(script, clock):
     """The lines (their numbers) in which the hero's own word does the deed, the loudest few of the film: they are spoken louder than all else, stand on the picture and are not talked down by the music."""
@@ -2059,6 +2069,7 @@ def bed(script, clock, total, fid, path, rate):
             SO.LAST["blows"].append({"t": round(t, 3), "name": eff, "deep": True, "pitch": 0, "under": 0.0, "gain": 1.0, "x": None, "build": False})
             laid.append([round(t, 2), eff]); plan.append({"t": round(t, 3), "name": eff, "whence": "moment", "gain": SOUND_PEAK})
         y = EYE.music_bed(script, clock, y, fid, SS._SR, [h["t"] for h in heard])
+        y = y * SO.gone([(a, b) for _i, a, b in clock.get("alone") or []], len(y), SS._SR)      # where a moment is put in no music plays; the place's air goes on
         for h in heard:
             eff = SO._eff_name(h["name"]); x = SS._rec(eff) if eff else None
             if x is None:
@@ -2073,13 +2084,17 @@ def bed(script, clock, total, fid, path, rate):
             plan.append({"t": round(t, 3), "name": eff, "whence": "hit", "gain": SOUND_PEAK * h["gain"]})
         SO.sized(SO.LAST["blows"], PF2.huge(script, {"clock": clock, "seconds": total}))
         great = SO.great_blows(PF2.strikes(script, {"clock": clock, "seconds": total}), SO.LAST["blows"], _voice_gaps(clock, total))      # RULES 73: the picture strikes, and the sound is as large as what is hit
+        struck = [b for b in SO.LAST["blows"] if b["t"] in great]      # the same blows where alone() lays them; the music breaks out on the deepest one (RULES 39): it has its own silence (score) and is not hushed here
+        windows = []
+        try:      # K43d: the blow alone
+            windows = SO.alone(clock, SO.LAST["blows"])
+        except Exception as e: log(f"comic film {fid}: no blow is left alone ({type(e).__name__}: {scrub(e)[:80]})", "WARN", fid)
+        great = sorted({b["t"] for b in struck})
         quiet = None
-        if great:      # job 117 lesson 2: before a great blow the music, the air and every other sound are quiet as long as nobody speaks, 0.5 to 1 s, at least 0.25 s
+        if great:      # job 117 lesson 2: before a great blow the music, the air and every other sound are gone, 0.5 to 1 s
             lens = [SO.quiet_before(x, _voice_gaps(clock, total, 0.0)) for x in great]; SO.LAST["quiet_before"] = [(x, q) for x, q in zip(great, lens)]
             quiet = SO.before(great, len(y), SS._SR, lens); y = y * quiet
-        try:      # K43d: the blow alone: the music is gone
-            if windows := SO.alone(clock, SO.LAST["blows"]): y = y * SO.gone(windows, len(y), SS._SR)
-        except Exception as e: log(f"comic film {fid}: no blow is left alone ({type(e).__name__}: {scrub(e)[:80]})", "WARN", fid)
+        if windows: y = y * SO.gone(windows, len(y), SS._SR)      # and what else is in the bed, where a blow stands alone
         room_wave = np.array(room_wave, dtype=np.float64)[:n]
         if quiet is not None: room_wave = room_wave * quiet[:len(room_wave)]      # job 117 lesson 2: the air too
         for a, b in holds:      # the sound holds with the picture: a breath's depth, the room's own sound less (stagesound.hush)
@@ -2179,9 +2194,11 @@ def sound(p, script, v, wd, under=0.0, reader=None):
             q_wins = quiet_windows(script, v["clock"]) + list(SO.LAST.get("alone") or [])
             for b in SO.LAST.get("blows") or ():
                 if b.get("great") or b.get("deep"): q_wins.append([max(0.0, float(b["t"]) - SO.BEFORE_S - 0.1), float(b["t"]) + 0.1])
-            CC.fill_holes(at("mix.wav"), script, v["clock"], units=v["units"], quiet=q_wins, seed=p["id"], fps=FPS)
+            CC.fill_holes(at("mix.wav"), script, v["clock"], units=v["units"], quiet=q_wins, seed=p["id"], fps=FPS, least_s=CC.LONG_HOLE_S, keep=[(x - q, x) for x, q in SO.LAST.get("quiet_before") or []])
         except Exception as e:
             log(f"comic film {p['id']}: holes were not filled ({scrub(e)[:80]})", "WARN", p["id"])
+        try: CC.soft_end(at("mix.wav"), v["units"], v["seconds"])
+        except Exception as e: log(f"comic film {p['id']}: its end was not faded ({scrub(e)[:80]})", "WARN", p["id"])
         from whatifs import shorts2 as SH      # the finished file carries no name of a tool (shorts2.CLEAN), as a Short's does
         subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", at("silent.mp4"), "-i", at("mix.wav"), "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-t", f"{v['seconds']:.3f}", *SH.CLEAN, "-movflags", "+faststart", out], check=True, timeout=900)
         AB.under_peak(out, at("mix.wav"), v["seconds"], (*SH.CLEAN, "-movflags", "+faststart"))      # the encoder's own peaks
@@ -2264,7 +2281,9 @@ def _one_viewer(p, rec, made, v):
             need = CC.viewer_inr(sec)
             if not _fits(p, need, "check"): return []      # the door asks him as before
             _pays(p, "the viewer", need, "check"); p["viewer_asked"] = digest; _keep(p)
-            said = CC.stranger(made["path"], fid, sec, hit=DIR.hit_name(False, str((p.get("plan") or {}).get("hit") or p.get("hit") or "")), **TK.asker(rec))
+            was = seen.get("said") or {}; no = DIR.viewer_no(was)      # what he named in the film before its mends: asked about again, in the same one look
+            again = [*(was.get("moments") or []), *([{"wrong": no}] if no else [])]
+            said = CC.stranger(made["path"], fid, sec, hit=DIR.hit_name(False, str((p.get("plan") or {}).get("hit") or p.get("hit") or "")), **TK.asker(rec), **({"again": again} if again else {}))
             if not said: return []
             seen = p["viewer_said"] = {"digest": digest, "said": said}; _keep(p)
         if (his := DIR.not_his(seen["said"])) and not p.get("viewer_his"): p["viewer_his"] = his; _keep(p); DIR.note_next(p["id"], his)      # the next plan's writer reads it

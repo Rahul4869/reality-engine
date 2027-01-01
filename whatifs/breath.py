@@ -441,6 +441,33 @@ def other_voices(wave, units, lines, sr, even=True):
     peak = np.abs(out).max(); return (out * min(1.0, .99 / max(peak, 1e-9))).astype(np.asarray(wave).dtype)
 
 
+UNDER_DB, RAISE_MOST_DB = 3.0, 12.0      # no speaker lies further under the middle of the others; one is raised by so much at most
+def no_voice_under(wave, units, lines, sr):
+    """Raise-only: a speaker more than UNDER_DB under the middle of the others is lifted to that line, all his lines by one gain. Quiet-toned and landing lines are not measured."""
+    from whatifs import storyvoice as SV
+    out = np.array(wave, np.float64); said = [(u, _said(u)) for u in units if _said(u)]; name = lambda u: "" if _narrator(u.get("who")) else str(u.get("who"))
+    def tone(u): i = u.get("line"); return str((lines[i] or {}).get("tone") or "").lower() if isinstance(i, int) and 0 <= i < len(lines) else ""
+    was = {}
+    for sp in dict.fromkeys(name(u) for u, _q in said):
+        d = [v for u, q in said if name(u) == sp and not u.get("lands") and not any(w in tone(u) for w in SV.QUIET_TONES) and (v := SV._speaking_db(_words_of(out, sr, q))) is not None]
+        if d: was[sp] = float(np.median(d))
+    if len(was) < 2: return wave
+    level = dict(was)
+    for _ in range(20):      # a raised speaker moves the others' middle
+        for sp in level: level[sp] = max(level[sp], float(np.median([v for o, v in level.items() if o != sp])) - UNDER_DB)
+    gains = {sp: min(RAISE_MOST_DB, level[sp] - was[sp]) for sp in level if level[sp] - was[sp] > .1}
+    if not gains: return wave
+    for k, (u, q) in enumerate(said):
+        g = gains.get(name(u))
+        if not g: continue
+        i = int(max(0.0, q[0]["s"] - .02, said[k - 1][1][-1]["e"] if k else 0.0) * sr); j = min(len(out), int(min(q[-1]["e"] + .04, said[k + 1][1][0]["s"] if k + 1 < len(said) else 1e9) * sr))
+        if j <= i: continue
+        n = min(int(.01 * sr), (j - i) // 2); t = np.ones(j - i)
+        if n: t[:n] = np.linspace(0, 1, n); t[-n:] = t[:n][::-1]
+        z = out[i:j] * (1 + t * (10 ** (g / 20) - 1)); over = np.abs(z) > 0.9; z[over] = np.sign(z[over]) * (0.9 + 0.09 * np.tanh((np.abs(z[over]) - 0.9) / 0.09)); out[i:j] = z
+    return out.astype(np.asarray(wave).dtype)
+
+
 PAUSED_S = 0.06      # a shorter gap between two sentences is no pause: the words run on, and nothing is laid there
 def _stillest(wave, sr, a, b):
     """The second of the quietest 20 ms between a and b."""

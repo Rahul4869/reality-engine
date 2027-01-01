@@ -22,6 +22,23 @@ STYLE_SENTENCE = ("The FIRST attached picture is the drawing style and nothing e
 FOOD = re.compile(r"\b(?:eats?|eating|ate|bites?|chews?|food|cakes?|pies?|sauce|ketchup|jam|soup|stew|chocolate|pizza|tomato(?:es)?|berr(?:y|ies)|cherr(?:y|ies)|feast|crumbs?|burgers?|noodles|meat|bread)\b", re.I)
 FOOD_SAY = "Food on a face is a pale orange-brown smear, never red, never a drop."      # 1 Jan 2027: a red drop on a cheek was read as blood
 FLOW_SENTENCE = "The first attached picture shows only how we draw; nobody and nothing in it is in this film."      # K30 L: with flow.jpg, on every flowing sheet and its thumbnail
+# said to the painter at the door (never part of a sheet's key). Only what is wanted is named: a thing named is painted
+LEGS_SAY = "Where a standing person's legs are apart, the gap shows only the place behind."
+SKIN_SAY = "The skin round every mouth is clean and of one even colour."
+MIDWAY_SAY = "A fall, a blow or a change that a field tells is painted while it happens, mid-way."
+OWNER_SAY = "Each hat, crown and thing is its owner's alone."
+SPLASH_SAY = "A fall into water is painted at the splash, the whole body still seen."
+WET = re.compile(r"\bsplash|\b(?:falls?|falling|fell|drops?|plunges?|topples?|tumbles?)\b[^.]{0,50}\b(?:water|sea|river|lake|pond|pool|waves?)\b", re.I)
+
+
+def flow_rules(sheet, text, most):
+    """The order of a flowing film's sheet as it leaves, with our rules behind it, each only while it fits in `most` letters: no picture of the order is ever shortened for one."""
+    flow = isinstance(sheet, dict) and sheet.get("flow")
+    if not flow or not text: return text
+    say = [LEGS_SAY, SKIN_SAY] if flow == "cast" else ([SPLASH_SAY] if WET.search(text) else []) + [MIDWAY_SAY, LEGS_SAY, OWNER_SAY, SKIN_SAY]
+    for line in say:
+        if line not in text and len(text) + 1 + len(line) <= most: text = f"{text}\n{line}"
+    return text
 INDEX = "painted_index.json"             # in a film's sheet folder: which sheet of which being was bought first, and its cut fields
 EDGES_MIN, GROUND_MIN, GROUND_MAX, BODY_MIN = 0.97, 0.25, 0.92, 0.85
 FACES_GROUND_MIN = 0.06      # RULES 68 (30 Dec 2026): a close-up is ordered to fill its field, so little ground is no fault of it; one good sheet of four faces had 13 percent in one field and was refused whole
@@ -524,6 +541,8 @@ def buy_sheet(fid, sheet, wd=None, buy=None, pays=None, force=False, refs=(), pa
     folder = _wd(fid, wd); key = order_key(sheet, refs); name = kept_name(ep, sid, key); dest = os.path.join(folder, sheet_name(ep, sid))
     from whatifs import paintplan as PP, skins as SK
     text = PP.stain_rule(text)      # job 117 lesson 8: said as the order leaves and never part of its key, so that a sheet painted or ordered before the rule is still the same sheet
+    from whatifs import samplekinds as SAMPLE
+    text = flow_rules(sheet, text, SAMPLE.text_most(kind_of(sheet)))
     if not force:
         if os.path.exists(dest):
             if _key_of(dest) in ("", key):

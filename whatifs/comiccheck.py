@@ -26,6 +26,8 @@ CHANGES_LEAST = 17              # picture changes in any minute at least (comics
 SILENT_DB, SILENT_S = -50, 1.0  # a silence: under this level for this long or longer
 HOLE_S, HOLE_STEP_S, HOLE_UNDER_DB = 1.5, 0.1, 20.0  # a hole: each tenth of a second lies more than 20 dB under the film's loudness
 SHORT_HOLE_S = 0.8  # on a Short a hole counts from 0.8 s instead of 1.5 s
+LONG_HOLE_S = 1.2  # on a long film's finished sound no silence lasts longer than this
+SOFT_END_S = 0.43  # the last of the sound fades softly
 HOLE_FILL_UNDER_DB, HOLE_JOIN_S = 13.0, 0.15  # fill a hole with its place recording about 13 dB under loudness, 0.15 s joins
 HOLE_PHONE_HZ, HOLE_PHONE_LO_DB, HOLE_PHONE_HI_DB, HOLE_PHONE_ADJUST_DB = 250.0, 22.0, 14.0, 6.0  # phone band target: 14 to 22 dB under loudness, adjust by at most 6 dB
 ANNOUNCE_SILENCE = re.compile(r"\b(?:silence|quiet|no sound|not a sound|without a sound)\b", re.I)
@@ -347,7 +349,19 @@ def _hole_words_mask(n, sr, units):
     return m
 
 
-def fill_holes(path, script, clock, rows=None, spans=None, units=None, quiet=(), seed="hole", loud=None, fps=25, least_s=HOLE_S):
+def soft_end(path, units=(), total=None):
+    """The last SOFT_END_S of the sound (up to second `total`, where the file is cut) fade softly to nothing, so a ringing tail is not chopped; a spoken word is never faded. In place."""
+    import numpy as np, soundfile as sf
+    info = sf.info(str(path)); x, sr = sf.read(str(path), dtype="float64", always_2d=True)
+    n = len(x) if total is None else min(len(x), int(round(total * sr)))
+    said = [float(w.get("e", w.get("t1", 0.0))) for u in units or () if isinstance(u, dict) for w in u.get("words") or [] if isinstance(w, dict)]
+    i = max(0, n - int(round(SOFT_END_S * sr)), min(n, int(round(max(said, default=0.0) * sr))))
+    if n - i < 2: return False
+    x[i:n] *= np.cos(np.linspace(0.0, 0.5 * np.pi, n - i))[:, None]; x[n:] = 0.0
+    sf.write(str(path), x, sr, subtype=info.subtype); return True
+
+
+def fill_holes(path, script, clock, rows=None, spans=None, units=None, quiet=(), seed="hole", loud=None, fps=25, least_s=HOLE_S, keep=()):
     """Fill every unordered hole in `path` with the recording of the place on screen (or last place's) at about HOLE_FILL_UNDER_DB under loudness,
     with HOLE_JOIN_S joins, phone-band levelled to 14-22 dB under loudness (at most 6 dB move), never louder under spoken words,
     skipping ordered/pre-blow/announced silences, and leaving every sample outside the holes untouched. Returns filled [(from s, s long)]."""
@@ -368,6 +382,9 @@ def fill_holes(path, script, clock, rows=None, spans=None, units=None, quiet=(),
         except Exception: spans = []
     skip = [(float(w[0]), float(w[1])) for w in (quiet or ()) if len(w) >= 2]
     word_mask = _hole_words_mask(n, sr, units)
+    for k0, k1 in keep or ():      # a silence that stays, also inside a longer hole: nothing is laid there
+        i, j = max(0, int((k0 - 0.06) * sr)), min(n, int((k1 + 0.02) * sr))
+        if j > i: word_mask[i:j] *= np.interp(np.arange(i, j) / sr, [k0 - 0.06, k0, k1, k1 + 0.02], [1.0, 0.0, 0.0, 1.0])
     target = 10.0 ** ((float(loud) - HOLE_FILL_UNDER_DB) / 20.0)
     last_place = None; filled = []; changed = False
     for a_s, d_s in found:
@@ -424,12 +441,33 @@ def fill_holes(path, script, clock, rows=None, spans=None, units=None, quiet=(),
                 z = z * (10.0 ** (adj / 20.0))
         x[i:j] += z[:, None]
         filled.append((a_s, d_s)); changed = True
+        try:
+            if _letters_stand(script, clock, rows, spans, fps, a_s, a_s + d_s):
+                log(f"{seed}: the place was laid into a gap of the voice at {a_s:.1f} s where letters stand", "INFO")
+        except Exception: pass      # a line in the log only: never a stop
     if changed:
         pk = float(np.max(np.abs(x)))
         if pk > 0.99: x = x * (0.99 / pk)
         out = x[:, 0] if info.channels == 1 else x
         sf.write(str(path), out, sr, subtype=info.subtype)
     return filled
+
+
+def _letters_stand(script, clock, rows, spans, fps, a, b):
+    """Do letters stand on the picture between seconds a and b, as far as the paper says: a drawn row's words, a painted shot's own letters, the writing over a film's tail."""
+    for r, (x, y) in zip(rows or [], spans or []):
+        if isinstance(r, dict) and x / fps < b and y / fps > a and _shown(r): return True
+    painted = (script or {}).get("painted")
+    if not isinstance(painted, dict): return False
+    from whatifs import paintfilm as PF
+    said = [float(w["t1"]) for w in (clock or {}).get("words") or [] if isinstance(w.get("t1"), (int, float))]
+    if PF.tail_to(script) and said and b > max(said) and any(PF._end_lines(script)): return True
+    plans = painted.get("plans") or []
+    for k, (x, y) in enumerate(PF.shot_times(script, {"clock": clock})[:len(plans)]):
+        if x >= b or y <= a: continue
+        for p in plans[k] if isinstance(plans[k], list) else [plans[k]]:
+            if any(x + float(q.get("t0", 0)) < b and min(y, x + float(q.get("t1", 1e9))) > a for q in (p or {}).get("letters") or []): return True
+    return False
 
 
 # ------------------------------------------------------------------ the words on the picture

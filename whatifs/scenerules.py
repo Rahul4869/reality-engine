@@ -17,7 +17,7 @@ LEAST_LEFT_S, KNOWN = 2.5, 3      # a scene that begins later, on its word, stil
 
 FACTS = """
 Last, a program checks the scenes as they stand after your mends. It needs a few facts, and only of scenes where one of these is so. They go into that scene's entry in "mends"; a scene you did not mend gets a short entry for them.
-Its "first" and "goes" still do not show what its words tell is done or happens: "deed": the two to eight words that name it, exactly as spoken; "thing": who or what it is done to or with, in the words of its "first" or its "goes".
+Its "first" and "goes" still do not show what its words tell is done or happens, or a mark or thing they name on somebody: "deed": the two to eight words that name it, exactly as spoken; "thing": who or what it is done to or with, in the words of its "first" or its "goes".
 Its words explain, remember or foretell while nothing happens, and its picture does not show what they tell of: "tells": the number of the scene in which that is seen, 0 if in none.
 The hour, the danger or a thing in a hand is different in this one scene and as before in the next: give these three, for this scene, the one before and the one after. "hour": dawn, day, dusk or night. "danger": 0 none, 1 far or small, 2 near or large, 3 upon them. "holds": {name: the thing in the hand that matters}. Where spoken words give the reason for the change, "why": those words, exactly.
 Before "mends" write three short lists. "greatest": the numbers of the story's three greatest moments. "turns": [{"n": 7, "on": the first word of what is said there that surprises, saves or betrays, exactly as spoken, "hides": the person, thing or result nobody may see before it, in the words of the pictures}], three at most. "deeds": the numbers of all scenes whose words tell something that is done or happens."""
@@ -146,10 +146,11 @@ def _greatest(S_, rows, told):
 
 def _near(S_, great, at, same, say):
     """Each of the greatest moments has a near picture of its own: its scene, or the one beside it in the same place. None has: the one in which somebody is seen comes near."""
+    opens = {s["n"] for k, s in enumerate(S_) if not any(same(s, q) for q in S_[:k])}      # a place's first picture stays wide where another can come near
     for n in great:
         k = at[n]; by = [S_[j] for j in (k, k + 1, k - 1) if 0 <= j < len(S_) and (j == k or same(S_[j], S_[k])) and not S_[j].get("like")]
         if hit := next((s for s in by if NEAR.search(s["view"])), None): hit["own"] = hit.get("own") or True; continue
-        s = next((s for s in by[1:] + by[:1] if s["who"] and s["n"] not in great), None) or by[0]      # the great picture may stay wide: its size is the news, and the one beside it shows whom it happens to
+        s = next((q for q in by[1:] + by[:1] if q["who"] and q["n"] not in great and q["n"] not in opens), None) or by[0]      # the great picture may stay wide: its size is the news, and the one beside it shows whom it happens to
         side = next((x.strip() for x in s["view"].split(",")[1:] if x.strip()), ""); s["view"] = CLOSE_VIEW + (f", {side}" if side else ""); s["own"] = s.get("own") or True; say(s, f"a near picture for the great moment of scene {n}")
 
 
