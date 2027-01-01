@@ -59,11 +59,19 @@ def _js(r):
     except (TypeError, ValueError): return {}
 
 def ideas(now=None):
-    """[(row, its json)] of the ideas that wait, the oldest first; one that a paper names already is taken. One whose film gave way today waits for tomorrow."""
+    """[(row, its json)] of the ideas that wait: one put first, his own, then the strongest by its judge's word (_strong), the oldest among equals; one that a paper names already is taken. One whose film gave way today waits for tomorrow."""
     named = {d.get("idea") for r, d in papers() if not str(r.get("short_id") or "").startswith(("broken", "gaveway", "anew"))}      # anew = a paper of the old method gave its idea back (K37)
     out = [(r, _js(r)) for r in ST.rows(IDEA)]; today = iso(now or now_utc())[:10]
-    return sorted([(r, d) for r, d in out if d.get("state") == "waiting" and r.get("id") not in named and str(d.get("title") or "").strip() and d.get("gave_way") != today and not (str(d.get("not_before") or "") > iso(now or now_utc())) and (not d.get("laid") or _its_turn_again(d, now or now_utc()))],
-                  key=lambda x: (0 if x[1].get("first") else 1, str(x[0].get("ts") or "")))
+    got = sorted([(r, d) for r, d in out if d.get("state") == "waiting" and r.get("id") not in named and str(d.get("title") or "").strip() and d.get("gave_way") != today and not (str(d.get("not_before") or "") > iso(now or now_utc())) and (not d.get("laid") or _its_turn_again(d, now or now_utc()))],
+                 key=lambda x: str(x[0].get("ts") or ""))
+    strong = _strong([d for _r, d in got]); return [x for _n, x in sorted(enumerate(got), key=lambda e: (0 if e[1][1].get("first") else 1 if e[1][1].get("source") == "owner" else 2, -strong[e[0]], e[0]))]
+
+def _strong(ds):
+    """1 Jan 2027: how strong each of these waiting ideas is: what its judge gave it ("best", 1 to 10), a point less for each weakness he named. A row filed before that word was kept stands in the middle of the others;
+    one he gave no answer about never counts as good: it stands behind them. One whose film has paid things at home stands with the strongest: that money is never left lying behind a better title."""
+    of = lambda d: float(d["best"]) - len(d.get("deepen") or ()) if isinstance(d.get("best"), (int, float)) else None
+    known = sorted(v for d in ds if (v := of(d)) is not None); top, mid, low = (known[-1], known[len(known) // 2], known[0] - 1) if known else (0.0, 0.0, -1.0)
+    return [top if d.get("kept") else v if (v := of(d)) is not None else low if d.get("unjudged") else mid for d in ds]
 
 def _unwritten(now=None):
     """The waiting ideas that may be written ahead: one that keeps a film's paid things goes to the film itself (_revive)."""
@@ -147,9 +155,9 @@ def _waiting(fid):
         if not had: _AHEAD.discard(fid)
 
 def _keep(p, now=None):
-    from whatifs import models as M, worse as WS
+    from whatifs import models as M, voicefit as VFT, worse as WS
     if _taken(p.get("id")): return      # K53: nothing is written over a film's paper
-    if M.STOOD: WS.take(p)      # K37: what a text call did by a worse way stays on the paper, whatever becomes of this job
+    if M.STOOD or VFT.HEARD: WS.take(p)      # K37: what a text call did by a worse way stays on the paper, whatever becomes of this job
     quiet(p.get("title"), p.get("next"), p.get("plan"), p.get("more_titles")); SPL._row(PAPER, p["id"], now, json=SPL._js(_record(p)))
 def _record(p):
     from whatifs import unwatched as UNW
@@ -1218,12 +1226,30 @@ def _voice_rest(now):
     done = sorted(((t, bool(d.get("voice_gone")) and str(r.get("short_id") or "").startswith("none")) for r, d in papers() if (t := parse_iso(d.get("closed")))), key=lambda x: x[0])      # a film that was made rests no one
     return bool(done) and done[-1][1] and now - done[-1][0] < dt.timedelta(days=BUDGET_REST_D)
 
+ALIKE = ({"Sawyer", "Lawrence"},)      # two voices mixed up by ear when they answer each other (1 Jan 2027): no film gives both to its figures
 KINDS = {"HE": "he", "MAN": "he", "MAN2": "he", "MAN3": "he", "MAN4": "he", "MAN5": "he", "MAN6": "he", "BIGMAN": "he", "OLDMAN": "he", "SHE": "she", "WOMAN": "she", "WOMAN2": "she", "WOMAN3": "she", "OLDWOMAN": "she", "CHILD": "child"}      # Job 82: the kind of each voice of VOICES, and of those a paper may name
 
 _CHILD = re.compile(r"\b(child|children|kid|baby|infant|boy|girl|schoolboy|schoolgirl)\b", re.I)
 _OLD = re.compile(r"\b(old|elderly|aged|ancient|grandmother|grandfather|grandma|grandpa)\b", re.I)
 _SEX = {**dict.fromkeys(("he", "him", "male", "man", "boy"), "he"), **dict.fromkeys(("she", "her", "female", "woman", "girl"), "she")}      # what a cast's own field "sex" may say
 def said_sex(v): return _SEX.get(str(v or "").strip().lower(), "")
+_YEARS = re.compile(r"\b(\d{1,2}|%s)[- ]years?[- ]old\b|\baged? (\d{1,2})\b" % "|".join(_TO_17 := "one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen".split()), re.I)
+def said_years(q):
+    """A person's age in years by the field "age", else by the years his look names; None = no number is said. Never by another word."""
+    a = str(q.get("age") if q.get("age") is not None else "").strip().lower()
+    m = re.match(r"\d{1,3}", a) or next((m for k in ("look", "appearance", "description") if (m := _YEARS.search(str(q.get(k) or "")))), None)
+    if not m: return None
+    n = next(g for g in (m.groups() or (m.group(),)) if g).lower(); return int(n) if n.isdigit() else _TO_17.index(n) + 1
+
+def said_age(q):
+    """... as "child" (under 13), "teen" (under 18), "grown", "" = not said; hero_kind's own words count too."""
+    a = str(q.get("age") if q.get("age") is not None else "").strip().lower()
+    if a in ("child", "teen"): return a
+    if a in ("adult", "old", "grown"): return "grown"
+    n = said_years(q)
+    if n is None: return ""
+    return "child" if n < 13 else "teen" if n < 18 else "grown"
+
 def hero_said(paper):
     """The hero's voice from the paper's own fields: hero_kind's age and sex, else the hero's "sex". His look may tell the age, never he or she (K30 4h: never by a word). "" = nothing is said."""
     paper = paper if isinstance(paper, dict) else {}
@@ -1235,6 +1261,7 @@ def hero_said(paper):
     people = paper.get("people") if isinstance(paper.get("people"), list) else []
     hero = next((q for q in people if isinstance(q, dict) and str(q.get("name") or "").strip().lower() in ("hero", "you")), people[0] if people and isinstance(people[0], dict) else {})
     hero = hero if isinstance(hero, dict) else {}; own, written = said_sex(hero.get("sex")), str(hero.get("voice") or "").strip().upper()
+    if not age and not isinstance(hero.get("child"), bool) and said_age(hero) in ("child", "teen"): age = said_age(hero)
     if not age:
         texts = [str(hero.get(k) or "") for k in ("look", "appearance", "description")]
         sheets = []
@@ -1270,17 +1297,17 @@ def cast_voices(who, people=(), paper=None):
     from whatifs import eleven as EL, storysound as SS
     by, told, named = {}, EL.short_voice() or EL.DEFAULT_VOICE, {**SS.CAST, **CAST_MORE}
     def pick(v):
-        used = set(by.values()) | {x for x in KINDS if named[x] == told or EL.figure_voice(named[x]) == told}; free = [x for x in dict.fromkeys((*VOICES, *CAST_MORE, *KINDS)) if x not in used]
+        near = {n for pair in ALIKE for n in pair if pair & {named[x] for x in by.values()}}; used = set(by.values()) | {x for x in KINDS if named[x] == told or EL.figure_voice(named[x]) == told or named[x] in near}; free = [x for x in dict.fromkeys((*VOICES, *CAST_MORE, *KINDS)) if x not in used]
         if v and v not in used: return v
-        if v: return next((x for x in free if KINDS[x] == KINDS[v]), v)
+        if v: return next((x for x in free if KINDS[x] == KINDS[v]), next((x for x in free if KINDS[x] == "she"), v) if v == "CHILD" else v)      # a second child: a woman's voice of its own, made younger as the first (figure_ages)
         return free[0] if free else VOICES[len(by) % len(VOICES)]
     given = [str(q.get("name") or "").strip() for q in people or () if isinstance(q, dict)]; known = {key(n) for n in given}
     said = hero_said(paper) if isinstance(paper, dict) else ""; hk = paper.get("hero_kind") if isinstance(paper, dict) and isinstance(paper.get("hero_kind"), dict) else {}
-    record = {key(str(q.get("name") or "").strip()): q for q in people}
+    record = {key(str(q.get("name") or "").strip()): q for q in people}; young = lambda q: q["child"] if isinstance(q.get("child"), bool) else said_age(q) == "child"
     def fitting(v, n):      # K30 4h: he or she is the cast's own field's to say; a voice of the other sex is replaced by one of the right one
         q = record.get(key(n)) or {}; want = (said_sex(hk.get("sex")) if key(n) == "hero" else "") or said_sex(q.get("sex"))
+        if young(q) and (key(n) != "hero" or str(hk.get("age") or "").strip().lower() in ("", "child")): return "CHILD"      # before he or she: a child of nine with a grown voice's key kept it, for the sex fitted
         if not want or KINDS.get(v) in (want, "child"): return v
-        if q.get("child") is True: return "CHILD"
         written = str(q.get("voice") or "").strip().upper()
         return written if KINDS.get(written) == want else ({"he": "HE", "she": "SHE"} if key(n) == "hero" else {"he": "MAN", "she": "WOMAN"})[want]
     explicit = {key(str(q.get("name") or "").strip()): str(q.get("voice") or "").strip().upper() for q in people or () if isinstance(q, dict) and str(q.get("name") or "").strip() and str(q.get("voice") or "").strip().upper() in KINDS}
@@ -1294,6 +1321,39 @@ def cast_voices(who, people=(), paper=None):
     for w in who:
         if key(w) not in by: by[key(w)] = pick(hero_voice(paper) if key(w) == "hero" else CAST_VOICE.get(w.lower(), ""))
     return {w: by[key(w)] for w in who}
+
+TELLERS = {"she": (("Elara", 35), ("Florence", 60), ("Alicia", 999)), "he": (("", 50), ("Sawyer", 999))}      # who tells a story by sex and age ("" = the cell's own narrator): each up to this age
+def teller_of(p, paper=None):
+    """{"sex": "she"|"he"|"", "age": years or None, "voice"} of who tells this film. The idea's own word first (its row's "teller": "she", "he" or {"sex", "age", "voice"}), else the paper's, else the one person the writer marked as the I and called he or she; {} = nobody says it."""
+    row = next((r for r in ST.rows(IDEA) if (p or {}).get("idea") and r.get("id") == p.get("idea")), None); paper = paper if isinstance(paper, dict) else {}
+    said = (_js(row).get("teller") if row else None) or paper.get("teller"); said = {"sex": said} if isinstance(said, str) else said if isinstance(said, dict) else {}
+    if not said_sex(said.get("sex")) and not said.get("voice"):
+        marked = [q for q in paper.get("people") or () if isinstance(q, dict) and str(q.get("i")).strip().lower() == "true"]; said = marked[0] if len(marked) == 1 else {}; said = {k: said.get(k) for k in ("sex", "age")}
+    n = re.match(r"\d{1,3}", str(said.get("age") if said.get("age") is not None else "").strip()); return {"sex": said_sex(said.get("sex")), "age": int(n.group()) if n else None, "voice": str(said.get("voice") or "").strip()}
+
+def narrator(p, paper=None):
+    """The narrator's voice of this film, one for all of it and for every Short cut from it: what its first piece was spoken with (p["narrator"]), else who tells it (teller_of, TELLERS), else the cell's own."""
+    from whatifs import eleven as EL
+    own = EL.short_voice() or EL.DEFAULT_VOICE
+    if not isinstance(p, dict): p = {}
+    if p.get("narrator"): return p["narrator"]
+    if not EL.short_voice(): return own      # Google's voice speaks: no other name is known to it
+    t = teller_of(p, paper)
+    if (v := EL.voice_name(t["voice"])) in EL.LASTING: return v
+    if not t["sex"]: return own
+    age = t["age"] if t["age"] is not None else 45 if t["sex"] == "she" else 30; return next(v for v, most in TELLERS[t["sex"]] if age < most) or own
+
+def _by_its_teller(f):
+    """speak(...) with the film's own narrator. Kept on the paper with the first piece; a film whose first piece is already spoken by the cell's voice keeps that one."""
+    import functools
+    @functools.wraps(f)
+    def told(p, lines, wd, people=(), now=None, paper=None, **more):
+        from whatifs import eleven as EL
+        if not p.get("narrator") and not os.path.exists(os.path.join(wd, "voice0.json")):
+            p["narrator"] = narrator(p, paper)
+            if p["narrator"] != (EL.short_voice() or EL.DEFAULT_VOICE): log(f"comic film {p.get('id')}: told by {p['narrator']}, for the one who tells it", "INFO", p.get("id"))
+        with EL.told_by(p.get("narrator") or ""): return f(p, lines, wd, people, now=now, paper=paper, **more)
+    return told
 
 SHE_NARRATORS = ("Alicia", "Jade", "Elara", "Talia", "Maisie", "Florence")      # the narrators' names that are women (eleven.LASTING)
 _QUOTED, _I_TELLS = re.compile("[\"\u201c][^\"\u201d]*[\"\u201d]"), re.compile(r"\bI\b|\b[Mm][ey]\b")
@@ -1313,7 +1373,7 @@ def paper_people(paper, lines=(), narrator=""):
     for k, q in enumerate([*people, *({"name": w} for w in extra)]):
         name = " ".join(str(q["name"]).split())[:60]; hero = bool(people) and not k or name.lower() == "hero"; voice = str(q.get("voice") or given.get(name) or "").strip().upper(); kind = KINDS.get(voice)
         sex = (said_sex(hk.get("sex")) if hero else "") or said_sex(q.get("sex")) or (kind if kind in ("he", "she") else "") or {"girl": "she", "boy": "he"}.get(name.lower(), "")      # the lasting cast's two children
-        child = q["child"] if isinstance(q.get("child"), bool) else voice == "CHILD" or (hero and str(hk.get("age") or "").strip().lower() == "child")
+        child = q["child"] if isinstance(q.get("child"), bool) else voice == "CHILD" or said_age(q) == "child" or (hero and str(hk.get("age") or "").strip().lower() == "child")
         out.append({"name": name, "sex": sex, "child": child, "i": False}); first = first or (out[-1] if hero else None)
         if str(q.get("i")).strip().lower() == "true": marked.append(out[-1])
     her = "she" if narrator in SHE_NARRATORS else "he"; own = any(map(_I_SELF.search, said)); teller = marked[0] if len(marked) == 1 else None
@@ -1339,23 +1399,37 @@ def settle_people(paper, lines=(), narrator=""):
 BETWEEN_S, REST_MOST_S = 0.25, 0.5      # storyvoice's time between two lines; the longest between two spoken ones without a "hold"
 LINE_S = 0.1      # a line lasts as long as it is spoken, then storyvoice's quarter of a second (LEAD_S, TAIL_S) and the next: with a second at least for each, a "No." was answered 0.6 s late (27 Dec 2026); what should rest longer has a "hold"
 FIRST_WORD_MAX_S, FIRST_WORD_LEAD_S = 0.25, 0.05      # counted on 23 films, 27 Dec 2026: the voice's first word starts within this many seconds of the first frame, at its full level (the silence before it is cut)
+def figure_ages(who, people=(), paper=None):
+    """{speaker: years, or "child", "teen", "grown" where no number is said} by the cast's own fields (hero_kind's age, a person's child or age): what storyvoice makes younger, whatever voice the person was given."""
+    hk = paper.get("hero_kind") if isinstance(paper, dict) else None; hk = {"age": hk} if isinstance(hk, str) else hk if isinstance(hk, dict) else {}; out = {}
+    people = [q for q in people or () if isinstance(q, dict) and str(q.get("name") or "").strip()]; by = {str(q["name"]).strip().lower(): q for q in people}; first = str(people[0]["name"]).strip().lower() if people else ""
+    for w in who:
+        n = str(w).strip().lower(); hero = n == "hero" or n == first and "hero" not in by; q = by.get(n) or (people[0] if hero and people else {})
+        age = (said_age(hk) if hero else "") or ("child" if q.get("child") is True else said_age(q))
+        if age == "child" and q.get("child") is False: age = ""
+        if age: n = said_years(q); out[w] = n if n is not None and said_age({"age": n}) == age else age
+    return out
+
 def _cast(lines, people=(), paper=None):
     """{speaker: voice} of the whole film: it is spoken piece by piece, and a piece that casts alone gives a person another voice. A line with "voices" (a crowd's) is spoken by those, its others under names of their own (chorus)."""
     return {**cast_voices(speakers(lines), people, paper), **{str(x["who"]).strip(): x["voices"][n] for l in lines if l.get("voices") for n, x in enumerate([l, *chorus([l])])}}
 
-def _story(lines, people=(), cast=None, paper=None):
+def _story(lines, people=(), cast=None, paper=None, lift=None, kid=None):
     """The lines as storyvoice speaks them: one beat a line, the narrator (who is empty) with the Shorts' voice, the others with one of VOICES each (cast_voices; the hero never with the narrator's)."""
+    from whatifs import eleven as EL
     who = []
     for l in lines:
         w = str(l.get("who") or "").strip()
         if w and w.upper() != ST.NARRATOR and w not in who: who.append(w)
-    vs = cast or cast_voices(who, people, paper); own = [q for q in people or () if isinstance(q, dict) and str(q.get("name") or "").strip()]; big = {str(q["name"]).strip().lower() for q in own if q.get("huge") is True}
-    figs = [{"id": w, "voice": vs[w], "words": "", **({"huge": True} if w.lower() in big else {})} for w in who]
+    vs = cast or cast_voices(who, people, paper); ages = figure_ages(who, people, paper); own = [q for q in people or () if isinstance(q, dict) and str(q.get("name") or "").strip()]; big = {str(q["name"]).strip().lower() for q in own if q.get("huge") is True}
+    girls = [w for w in who if vs[w] == "CHILD" and (ages.get(w) == "child" or isinstance(ages.get(w), int) and ages[w] < 13) and said_sex(next((q.get("sex") for q in own if str(q["name"]).strip().lower() == w.lower()), "")) == "she"]
+    def hers(w): return (kid or {}).get(w.upper(), EL.child_voice()) if w in girls[:1] else ""      # a girl's own voice, one a film; what she spoke with last in this film goes first (p["kid"])
+    figs = [{"id": w, "voice": vs[w], "words": "", **({"huge": True} if w.lower() in big else {}), **({"age": ages[w]} if w in ages else {}), **({"own": o} if (o := hers(w)) else {})} for w in who]
     ear = {str(q["name"]).strip(): "-".join(str(q["ear"]).split())[:40] for q in own if isinstance(q.get("ear"), str) and q["ear"].strip()}      # a name spelt for the ear: said so, shown right
     beats = [{"lines": [{"who": (str(l.get("who") or "").strip() if str(l.get("who") or "").strip().upper() != ST.NARRATOR else "") or ST.NARRATOR, "say": l["say"], "tone": l.get("tone") or "", **({"cut": True} if l.get("cut") or _hold(l) else {}),
                         **({"fresh": True} if at_of(l) is not None or in_of(l) is not None or l.get("opens") else {}), **({"goes_on": True} if l.get("goes_on") else {}), **({"blow": True} if l.get("strike") else {})}],
               "shots": [{"seconds": LINE_S}], "sound": {"silence": 0, "inside_of": "", "rooms": [], "hits": []}} for l in lines]
-    return {"figures": figs, "beats": beats, **({"ear": ear} if ear else {})}
+    return {"figures": figs, "beats": beats, **({"ear": ear} if ear else {}), **({"lift": lift} if lift else {})}      # lift: a child's own pair of this film (storyvoice.lifts_of), the same in every piece
 
 def _cheap():
     """The cheaper voice while it is held: the Shorts' voice cell read as ElevenLabs turbo."""
@@ -1475,6 +1549,7 @@ def _one_model(p, lines, wd):
         else: now_ = had
     p["voice_model"] = now_
 
+@_by_its_teller
 def speak(p, lines, wd, people=(), now=None, paper=None, pays=None):
     """Every line spoken by the story road's voices, a piece at a time (pieces), each piece kept at once (voice<k>) and asked for at the money stop; then joined (as setfilm.speak): {"seconds", "units", "clock"}
     and voice.wav. The clock: {"words": [{"w","t0","t1"}], "lines": [{"first","last","who"}]}. A silent line is bought from nobody: so many seconds of silence, and one wordless entry of its own in the clock."""
@@ -1510,10 +1585,11 @@ def speak(p, lines, wd, people=(), now=None, paper=None, pays=None):
                 (pays or _pays)(p, f"the voices from piece {k + 1}", lambda q: voice_inr(cur, (q.get("flags") or {}).get("cheap"), most=True) + voice_inr(later, (q.get("flags") or {}).get("cheap")), "voice")
             _sent(p, f"voice{k}")
             try:
+                from whatifs import eleven as EL
                 with _more_voices(), (_cheap() if (p.get("flags") or {}).get("cheap") else LK.voice_pinned(p["voice_model"])):
-                    say = lambda to: SV.speak(dict(_story([dict(lines[i], cut=True) if i + 1 in quiet else lines[i] for i in run], people, cast, paper), power=swag, uneven=bool(p.get("uneven")), first=k == 0, before=before), p["id"], os.path.join(wd, to))
+                    told_ = _story([dict(lines[i], cut=True) if i + 1 in quiet else lines[i] for i in run], people, cast, paper, p.get("lift"), p.get("kid")); say = lambda to: SV.speak(dict(told_, power=swag, uneven=bool(p.get("uneven")), first=k == 0, before=before), p["id"], os.path.join(wd, to))
                     v = say(f"voice_{k}")
-                    if v["timeline"].get("eleven_notes"): v = _voiced_again(v, lambda: say(f"voice_{k}_again"), len(run))
+                    if any(not n.startswith(EL.KID_NOTE) for n in v["timeline"].get("eleven_notes") or []): v = _voiced_again(v, lambda: say(f"voice_{k}_again"), len(run))
                 if not _voiced_piece(v["timeline"]["units"], len(run)):
                     raise V.NewVoiceOnce("the voice piece lacks a spoken line or its word times")
             except V.NewVoiceOnce as e:
@@ -1523,7 +1599,10 @@ def speak(p, lines, wd, people=(), now=None, paper=None, pays=None):
                     p["voice_gone"] = True; _keep(p); FMD.voice_ended(EL.TTS["v4"], "gone")
                 elif fault != "money": _away(p, "voice", f"The comic film '{p['title']}' waits at voice piece {k + 1}: the voice seller did not answer ({scrub(e)[:120]}). Paid pieces are kept and it goes on by itself.", now, at_once=fault == "key")
                 raise Waits(f"the voice seller did not answer ({scrub(e)[:120]}): next job resumes from piece {k + 1}")
-            from whatifs import worse as WS
+            from whatifs import eleven as EL, worse as WS
+            if kid := {str(w).upper(): s for w, s in (v["timeline"].get("eleven_voices") or {}).items() if str(w).upper() in {f["id"].upper() for f in told_["figures"] if f.get("own")}}: p["kid"] = {**(p.get("kid") or {}), **kid}      # a girl who lost her own voice keeps the one behind it to the end
+            if v["timeline"].get("lift"): p["lift"] = {**v["timeline"]["lift"], **(p.get("lift") or {})}      # kept with the paper (_back_in)
+            for n in v["timeline"].get("lift_odd") or []: WS.note(p, "voice_fit", n)
             for n in v["timeline"].get("eleven_notes") or []: WS.note(p, "other_voice", n)      # K37: a voice that stood in for a refused one is on the film's record
             x, r = sf.read(v["wav"], dtype="float32"); x = x if x.ndim == 1 else x.mean(1); size = int(round(v["seconds"] * r)); sf.write(wav, np.pad(x[:size], (0, max(0, size - len(x)))), r)
             with open(js, "w", encoding="utf-8", newline="\n") as f: json.dump({"seconds": v["seconds"], "units": v["timeline"]["units"], "own_words": True, **({"breath": True} if any("passage" in u for u in v["timeline"]["units"]) else {})}, f)
@@ -2551,7 +2630,7 @@ def _write(p, wd, have, ep=None, ask=None, points=(), now=None, how=None, closed
     except Exception: pass
     try:
         from whatifs import eleven as EL
-        settle_people(w.get("paper"), w.get("lines") or [], EL.short_voice() or EL.DEFAULT_VOICE)
+        settle_people(w.get("paper"), w.get("lines") or [], narrator(p, w.get("paper")))
     except Exception as e: log(f"comic film {p['id']}: its people could not be settled ({scrub(e)[:100]})", "WARN", p["id"])
     if type(heard_ := (w.get("paper") or {}).get("listener")) is int: p["listener"] = heard_      # the listener's score of its telling: which waiting paper is filmed next (nextpaper.order)
     if not points and not closed: p["written"] = iso(now or now_utc()); _told(p)
@@ -3621,7 +3700,7 @@ def paper_of(fid):
         for n in ("script.json", "comic.json"):
             if os.path.exists(os.path.join(wd, n)):
                 with open(os.path.join(wd, n), encoding="utf-8") as f: d[n] = json.load(f)
-    return dict(d.get("script.json") or {}, **{k: d["comic.json"][k] for k in ("clock", "seconds", "click_s") if k in d["comic.json"]})
+    return dict(d.get("script.json") or {}, **{k: d["comic.json"][k] for k in ("clock", "seconds", "click_s", "sounds") if k in d["comic.json"]})
 
 
 def dare_of(fid):
@@ -3721,8 +3800,8 @@ def _asked_him(row, was):
             return {"yt_id": vid, "status": "POSTED"}
     store().update("Specials", "id", fid, {"status": status}); return {"status": status}      # he says it is done, or it is up and not yet public: release.by_phone finds it
 
-def unsent(now=None):
-    """The made comic film that passed its check and is not on YouTube yet, or None. One whose upload broke waits its day."""
+def unsent(now=None, but=()):
+    """The made comic film that passed its check and is not on YouTube yet, or None. One whose upload broke waits its day. but = those this job tried already."""
     from whatifs import publicdoor as DOOR
     now = now or now_utc()
     def ready(r):
@@ -3730,7 +3809,7 @@ def unsent(now=None):
         if (t := parse_iso(_tried(r["id"]).get("noslot"))) and now < t: return False      # JOB K30 G3: no free hour for it: asked again then, the next film is made meanwhile
         from whatifs import lastday as LD      # a strike holds it: the next film is made meanwhile
         return r.get("status") == DOOR.NO_VERDICT and not phone_answered(r["id"]) and not LD.strike_until(now) and DOOR.verdict(r["id"])[0] == "pass" and not (S("COMIC_ON", bool) and DOOR.month_full(KIND, r["id"], now))      # a full month: it waits for the next one, it is not held for good
-    return next((r for r in store().rows("Specials") if r.get("kind") == KIND and r.get("format") == FORMAT and not str(r.get("yt_id") or "").strip() and str(r.get("file") or "").startswith("drive:") and ready(r) and not held_for_turn(r["id"])), None)
+    return next((r for r in store().rows("Specials") if r.get("kind") == KIND and r.get("format") == FORMAT and not str(r.get("yt_id") or "").strip() and str(r.get("file") or "").startswith("drive:") and str(r.get("id")) not in but and ready(r) and not held_for_turn(r["id"])), None)
 
 def _on_youtube(row, now):
     """The id of this film on our own channel's list of uploads ("" = it is not there). Raises when the list or a length cannot be read: never "not there" on a guess."""
@@ -3842,7 +3921,7 @@ def _went(row, got, wd, public, cover_path=""):
     from whatifs import firsttry as FT, notify as NT
     from whatifs import publish as PUB
     got.pop("premise", None); store().update("Specials", "id", row["id"], got); miss = []
-    NT.close_key(f"special|{row['id']}", "the film is on the channel")      # a card that went out beside its road asks no more
+    NT.close_key(f"special|{row['id']}", "the film is on the channel"); NT.close_key(f"comic_late|{row['id']}", "the film is on the channel")      # a card that went out beside its road asks no more
     if str(row.get("cover") or "").startswith("drive:"):
         try:
             ok_t = PUB.yt_thumbnail(got["yt_id"], cover_path or PUB.drive_download(row["cover"][6:], os.path.join(wd, "thumb_up.jpg")))
@@ -3990,7 +4069,7 @@ def _kept_private(fid, private):
 def meant_private(fid):
     """JOB K30 D: was this film meant to be private (its paper, its last send, the first painted one)? Then no card may ask him to publish it."""
     p = next((d for _r, d in papers() if d.get("id") == fid), None) or {}
-    return bool(_tried(fid).get("private") or stays_private(p) or _first_painted(fid))
+    return not _tried(fid).get("opened") and bool(_tried(fid).get("private") or stays_private(p) or _first_painted(fid))      # opened = a person made it public in Studio (_opened)
 
 def stays_private(p):
     """Never public by itself, however many jobs it takes and whatever the cells say later: one once begun or sent as private, the desk's paper, one begun by hand, one that does not really move or cannot flow."""
@@ -4409,12 +4488,31 @@ def by_hand_tick(now=None):
     for r in rows:
         h = hands.get(str(r.get("id"))) or {}; state = h.get("state")
         try:
+            _opened(r, now)
             if state == "wait" and r.get("status") == SH.HAND_WAITS: n += _hand_wait(r, h, now)
             elif state == "found" and not _finish(r, h, now): _unfinished(r, now)
             elif state in ("program", "done"): n += _beside(r, h, now)
         except GoogleSignInDead: raise
         except Exception as x: log(f"long film {r.get('id')}, put up by hand: {type(x).__name__}: {scrub(x)[:160]}", "WARN", str(r.get("id")))
     return n
+
+LOOK_H, LOOK_DAYS = 1, 14      # a film of ours that lies private on the channel is asked about so many hours apart, once a day after so many days
+
+def _opened(row, now):
+    """1 Jan 2027: a film the pipeline put up private was opened in Studio by a person. YouTube is asked by the film's own id; public = its row says POSTED, as of a film the program opened: its Shorts may be cut, and the learning
+    reads it. Private, unlisted or no answer: nothing changes. Nothing here opens a film. -> True = it is open."""
+    from whatifs import clickrules as CK, publicdoor as DOOR, publish as PUB
+    fid, vid = str(row.get("id") or ""), str(row.get("yt_id") or "").strip()
+    if not vid or not str(row.get("status") or "").startswith("PRIVATE"): return False
+    old = _tried(fid); last, up = parse_iso(old.get("looked")), parse_iso(row.get("ts"))
+    if last and now - last < dt.timedelta(hours=LOOK_H if not up or now - up < dt.timedelta(days=LOOK_DAYS) else 24): return False
+    if (PUB.yt_status_full(vid) or {}).get("privacyStatus") != "public": _try(fid, dict(old, looked=iso(now)), now); return False
+    sha = str(old.get("sha") or row.get("sha") or "")
+    if sha and not DOOR.sent_digest(fid, vid): DOOR.record_sent(fid, sha, vid)
+    _try(fid, {**{k: v for k, v in old.items() if k not in ("looked", "private")}, "at": iso(now), "opened": iso(now)}, now); PUB.seen_public(vid, now)
+    store().update("Specials", "id", fid, {"status": "POSTED"}); log(f"long film {fid}: it was opened in Studio: it counts as public from now on", "INFO", fid)
+    if CK.on() and not _handfile(fid): CK.posted(fid, vid, now)
+    return True
 
 def _hand_wait(row, h, now):
     from whatifs import notify as NT, shorts2 as SH
@@ -4830,21 +4928,22 @@ def _own_voices(q, p, now):
     p = p or {"id": fid, "idea": "", "desk": name, "title": q.get("title") or name, "next": "", "step": "speaking", "jobs": 0, "rounds": 0, "said": _said(q)}; p["voices_most"] = most; p["jobs"] += 1; _keep(p, now)
     wd = os.path.join(WORK, p["id"]); os.makedirs(wd, exist_ok=True); lines, people = q["lines"], q["paper"]["people"]; at = lambda n: os.path.join(wd, n)
     from whatifs import eleven as EL
-    settle_people(q["paper"], lines, EL.short_voice() or EL.DEFAULT_VOICE)      # after its words' sum (_said): the desk's paper itself is not changed
+    settle_people(q["paper"], lines, narrator(p, q["paper"]))      # after its words' sum (_said): the desk's paper itself is not changed
     try:
         have = SF._back(p, wd)
         if p.get("out") and p["out"] in have: _back_in(p)
         if p.get("out") and not _once_more(p, p["out"]): raise Held(f"a paid call ({p['out']}) went out with a job that was killed and was not kept: the desk looks at the books first")
         if not G.film_holds(p["id"], max(0.0, most - _had(p["id"]))): raise Waits("money: another job holds the last of this month's money")
         v = speak(p, lines, wd, people, now=now, paper=q.get("paper") or {})
-        twice, many = second(lines), chorus(lines); cast = _cast(lines, people, (q.get("paper") or {}) if p.get("hero_new") else None)
+        twice, many = second(lines), chorus(lines)
+        with EL.told_by(p.get("narrator") or ""): cast = _cast(lines, people, (q.get("paper") or {}) if p.get("hero_new") else None)
         from whatifs import filmmodels as FMD
         if (twice or many) and FMD.voice_gone(p.get("voice_model")): log(f"comic film {p['id']}: the model that spoke it has ended: it keeps its one telling, without second takes and without a crowd's other voices", "WARN", p["id"]); twice = many = []
         for n, xs, after, of in (("takes", twice, many, [i for i, l in enumerate(lines) if any(l is x for x in twice)]), ("chorus", many, [], [i for i, l in enumerate(lines) for _x in chorus([l])])):
             if not xs or n in have: continue
             _voices_hold(p, xs, after, people); _sent(p, n)
             from whatifs import looks as LK
-            with _more_voices(), LK.voice_pinned(p.get("voice_model")): t = SV.speak(dict(_story(xs, people, cast, q.get("paper") or {}), power=p.get("swagger"), uneven=bool(p.get("uneven"))), p["id"], at(f"{n}_wd"))
+            with EL.told_by(p.get("narrator") or ""), _more_voices(), LK.voice_pinned(p.get("voice_model")): t = SV.speak(dict(_story(xs, people, cast, q.get("paper") or {}, p.get("lift"), p.get("kid")), power=p.get("swagger"), uneven=bool(p.get("uneven"))), p["id"], at(f"{n}_wd"))
             os.replace(t["wav"], at(f"{n}.wav"))
             with open(at(f"{n}.json"), "w", encoding="utf-8", newline="\n") as f: json.dump({"lines": of, "seconds": t["seconds"], "units": t["timeline"]["units"]}, f)
             SF._store(p, n, wd, [f"{n}.wav", f"{n}.json"]); _back_in(p)
@@ -5048,11 +5147,48 @@ def _due(now):
     if unsent(now): return "send" if _home() else ""      # held for the channel's mark: no job for it, and no other film beside it
     return _film_due(now)
 
+def passed_since(fid):
+    """Since when has this film stood passed? The first of its newest unbroken row of passes: a second pass of the same film does not start its wait anew. None = it is not passed."""
+    from whatifs import publicdoor as DOOR
+    t = None
+    for x in reversed(DOOR._rows(fid, DOOR.VERDICT)):
+        if str(x.get("status") or "").strip().lower() != "pass": break
+        t = parse_iso(x.get("ts")) or t
+    return t
+
+def _day_over(row, now):
+    from whatifs import release as REL
+    t = passed_since(row["id"]); return bool(t and now - t >= dt.timedelta(hours=REL.PHONE_WAIT_H))
+
 def _holds_no_other(row, now):
-    """K53: a passed film that stays on its road after the hours when a card takes a film (release.PHONE_WAIT_H): each job still tries it first, and then goes on with the film work."""
-    from whatifs import handback as HB, publicdoor as DOOR, release as REL
-    t = parse_iso(next((x.get("ts") for x in reversed(DOOR._rows(row["id"], DOOR.VERDICT))), None))
-    return bool(HB.asked() and t and now - t >= dt.timedelta(hours=REL.PHONE_WAIT_H))
+    """K53: a passed film that could not be sent holds no other film up: each job still tries it first, and then goes on with the film work. While a person may be asked to put it up (cell POST_BY_HAND_ON) that begins
+    release.PHONE_WAIT_H after its pass; with the cell FALSE nobody is waited for, and it begins at once (1 Jan 2027)."""
+    from whatifs import handback as HB
+    return not HB.asked() or _day_over(row, now)
+
+def _stuck_told(row):
+    """One line, once a film, for a passed film that stays on its road so long; while a card for his phone goes out beside it (release.by_phone) that card says it."""
+    from whatifs import handback as HB, notify as NT
+    key = f"comic_late|{row['id']}"
+    if HB.asked() or any(r.get("dedupe_key") == key for r in store().rows("Owner_Actions")): return
+    NT.send("slot_skipped", f"The long film '{row['title']}' is made and passed, but it could not be sent to YouTube for more than a day. Every job tries it again by itself, and the other films go on. Nothing for you to do.", episode=row["id"], dedupe_key=key)
+
+def _send_waiting(now, private):
+    """The passed films that wait for their upload: the first one, and where that one is stuck (_holds_no_other) the next one too, each tried once in this job. -> (the row last tried, what its send said, True = every one is stuck:
+    the film work goes on)."""
+    tried = []; out = (None, {}, False); free = False      # the hours for a person are waited once: a second film that cannot be sent does not begin them again
+    while (u := unsent(now, tried)) is not None:
+        tried.append(str(u["id"])); late = _day_over(u, now); free = free or _holds_no_other(u, now)
+        try: r = send(u, private or any(d["id"] == u["id"] and stays_private(d) for _r, d in papers()), now)      # send asks the film's paper too
+        except GoogleSignInDead: raise
+        except Exception as x:
+            if not late: raise
+            log(f"comic film {u['id']}: it could not be sent, the other films go on: {type(x).__name__}: {scrub(x)[:160]}", "WARN", u["id"])
+            r = {"status": next((x.get("status") for x in store().rows("Specials") if str(x.get("id")) == str(u["id"])), u.get("status"))}
+        stuck = not r.get("yt_id") and r.get("status") == u.get("status") and r.get("status") != SENDING and free; out = (u, r, stuck)
+        if not stuck: return out
+        if late: _stuck_told(u)
+    return out
 
 def _film_due(now):
     p = current(); after = parse_iso((p or {}).get("after"))
@@ -5122,8 +5258,8 @@ def run(now=None, hand=False):
             if why := _own_film(q, p, now): return {"ok": False, "why": why, "id": p["id"]}
         if what == "send":
             from whatifs import shorts2 as SH
-            u = unsent(now); r = send(u, private or any(d["id"] == u["id"] and stays_private(d) for _r, d in papers()), now)      # send asks the film's paper too
-            if not r.get("yt_id") and r.get("status") == u.get("status") and r.get("status") != SENDING and _holds_no_other(u, now) and _film_due(now): return _film(now, private)      # K53: it was tried; it holds no film up
+            _u, r, stuck = _send_waiting(now, private)
+            if stuck and _film_due(now): return _film(now, private)      # K53: each was tried; they hold no film up
             return {"ok": bool(r.get("yt_id")) or r.get("status") == SH.HAND_WAITS, "did": what, "id": r.get("yt_id") or ""}
         if what == "film":
             t0 = time.monotonic(); got = _film(now, private)

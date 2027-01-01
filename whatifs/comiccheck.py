@@ -9,6 +9,7 @@ import numpy as np
 from whatifs.comicfilm import SECONDS, only_advice
 from whatifs.core import S, iso, log, quiet, scrub, store
 from whatifs import direction as DIR
+from whatifs import voicefit as VFT
 
 SAYS = "this check stops broken films, it says nothing about whether a film is good"
 LENGTH_S = (SECONDS[0] - 2.0, SECONDS[1] + 2.0)      # a comic film runs so many seconds: the maker's own bounds (comicfilm.SECONDS), and two seconds for the joins
@@ -469,7 +470,8 @@ STRANGER_Q = ("You are a stranger who found this video by chance; you watch it o
               + ", ".join(SOUND_WRONG) + ". Then the second at which you would leave for good, null when you would watch to the end. Do not praise and do not rate it. Answer ONLY with this JSON: "
               "{\"about\": \"<one sentence>\", \"moments\": [{\"second\": <the second>, \"wrong\": \"<one of the words>\", \"instead\": \"<a few words>\"}], \"gone\": <the second or null>}")
 WATCH_ROLE, WATCH_TOK = "gem_pro", 2000      # the whole film is watched by the strongest model that takes a film with its sound (models.ask_video), its answer room
-STANDIN = {"broken": [], "misfit": [], "why": "offline stand-in"}      # the answer of the default roads offline (WI_FAKE): nothing is asked of anybody
+WATCH_Q += VFT.ASK      # the third list of the same answer: voices that do not fit their people (voicefit)
+STANDIN = {"broken": [], "misfit": [], "voices": [], "why": "offline stand-in"}      # the answer of the default roads offline (WI_FAKE): nothing is asked of anybody
 
 def page(path, seconds, out):
     """One page of STILLS stills spread over the film (the middle of each STILLS-th part), each numbered from 1: a JPEG at out. The last picture is held for one part more: without it 5 of 14 lengths gave 23 stills, and such a film was never judged."""
@@ -728,6 +730,7 @@ def looks(p, rec, fid, seconds, see=None, watch=None, only=""):
         a = (watch or _watch)(small, _named(WATCH_Q, _is_painted(rec)), seconds, fid, **kw)
         marks, lie = [], []; broken = read_look(a, "second", seconds, marks)
         if broken is None: raise Void("the look at the whole film could not be read")
+        VFT.note(fid, a, seconds)
         loud = [x for x, of in zip(broken, marks) if of == "sound"]      # a voice or a sound that breaks off holds no film and buys no picture: it goes to the sound mend beside the misfits
         for (t, what), of in zip(broken, marks):
             if of != "sound": out.append((_at(t, f"{what} (a look)"), _lies(_mend(rec, rows, _row_at(rows, clock, t)), of, what)))

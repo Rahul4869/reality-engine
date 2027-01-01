@@ -741,10 +741,13 @@ def judge(got, ask, episode=None, views=None, market=None, refused=None):
     if one and len(said) < len(got):
         from whatifs.core import log
         log(f"the judge of the ideas said nothing readable of {len(got) - len(said)} of {len(got)}: they stand on their maker's word, behind the others", "WARN")
-        for n in range(1, len(got) + 1): said.setdefault(n, {})
+        for n in range(1, len(got) + 1):
+            if n not in said: said[n] = {}; got[n - 1]["unjudged"] = True      # its film's record says so (worse)
     def best(v):
         try: return float(v.get("best") or 0)
         except (TypeError, ValueError): return 0.0
+    for n, v in said.items():
+        if 1 <= best(v) <= 10: got[n - 1]["best"] = best(v)      # 1 Jan 2027: kept on its row: the strongest waiting idea is filmed first (comicfilm.ideas)
     def asked(i):
         if not W.on(): return _ASKED_OLD
         return _ASKED_NEW + (("rule", "catch") if str(i.get("form") or "") in W.RULE_FORMS else ())
@@ -855,7 +858,7 @@ def owner_idea(text, now=None):
 def file_ideas(got, now=None):
     """Each idea as a row of kind IDEA, state "waiting"."""
     from whatifs import setplan as SPL
-    for i in got: SPL._row(IDEA, _id("CI", i["title"]), now, title=i["title"], json=json.dumps(dict({k: i[k] for k in KEYS + ("hit", "viewer", "own", "deepen") + CORE + ("pitch", "kind", "power", "promise", "world", "form", "new_world", "force", "price", "typed", "tell_kind", "kind_block", "standin") if k in i}, state="waiting")))
+    for i in got: SPL._row(IDEA, _id("CI", i["title"]), now, title=i["title"], json=json.dumps(dict({k: i[k] for k in KEYS + ("hit", "viewer", "own", "deepen", "best", "unjudged") + CORE + ("pitch", "kind", "power", "promise", "world", "form", "new_world", "force", "price", "typed", "tell_kind", "kind_block", "standin") if k in i}, state="waiting")))
     for i in got: KIND.keep(i, now)
 
 

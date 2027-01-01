@@ -1163,7 +1163,7 @@ def guardian(items):
 
 # ---------------- learning loop (daily) ----------------
 def learn():
-    JOB["name"] = "learn"; st = store()
+    JOB["name"] = "learn"; FAULTS.clear(); st = store()
     from whatifs import caretaker as _CTK; _CTK.guard_settings(st)
     try: st.ensure_tabs()                                       # v8.6: new tabs/columns appear by themselves (no manual Setup run needed)
     except Exception as x: log(f"could not refresh Sheet tabs: {scrub(x)}", "WARN")
@@ -1510,6 +1510,7 @@ def learn():
     try:                                                         # list 2, row 4 (23 Dec 2026): the topic judge that was never proven is proven once, when the film judge is ready - after the bench work, on a day with room
         from whatifs import topicroad as ROAD; ROAD.first_proof()
     except Exception as x: log(f"the topic judge's first proof skipped: {scrub(x)}", "WARN")
+    from whatifs import badrule as BR1; BR1.steps_failed(FAULTS)      # 1 Jan 2027: a step that fails three days in a row turns this job red (learn.yml), with its case for the Repair Bot
     flush_log()
 
 def v810_upgrade(st):

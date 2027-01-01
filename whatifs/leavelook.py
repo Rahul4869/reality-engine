@@ -113,10 +113,20 @@ def real(row, lives=None):
 
 def _said(title, a): return f"'{title}' " + (f"at {a['leave_s']:g} s" if a.get("leave_s") is not None else "watched to the end") + f" ({a.get('why') or 'no reason given'})"
 
+def real_line():
+    """1 Jan 2027: what viewers really did with our last LAST_N Shorts that have figures; asked of nobody, paid for nowhere, so it stands also while the guess (on) is switched off. "" = no figures yet."""
+    from whatifs import core, lifetime as LIFE
+    lives = core.safe_rows(LIFE.TAB); got = []
+    for r in reversed([r for r in core.safe_rows("Specials") if r.get("kind") == "short"]):
+        if (rl := real(r, lives)): got.append(f"'{' '.join(str(r.get('title') or r.get('id') or '').split())[:80]}' REAL figures: {rl}")
+        if len(got) == LAST_N: break
+    return ("WHERE OUR LAST FILMS LOST VIEWERS - real figures: " + "; ".join(reversed(got)) + ".") if got else ""
+
 def writer_line():
     """ONE line for the next story's writer: where a stranger left our last LAST_N films. "" = none asked yet: the order is what it was. JOB 65 part 2: a
     film with REAL figures (real) is shown by them and its guess is not; one without is shown by the guess, named as a guess."""
     from whatifs import core, lifetime as LIFE
+    if not on(): return real_line()
     got = _asked()[-LAST_N:]; lives = core.safe_rows(LIFE.TAB) if got else []
     def one(t, a, r):
         rl = real(r, lives)
