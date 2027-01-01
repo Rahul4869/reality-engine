@@ -1,0 +1,38 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        cmd:
+          - "bash -c 'mkdir -p out; export WI_FAKE=1; python -m venv $RUNNER_TEMP/v; P=$RUNNER_TEMP/v/bin/python; $P -m pip install -q \"numpy>=1.26,<2.1\" \"opencv-python-headless>=4.13.0.92,<=4.13.0.92\" \"pillow>=10,<13\" \"soundfile>=0.12,<0.14\" \"requests>=2.31,<3\" pytest pytest-xdist pyyaml python-docx \"cryptography>=42,<46\" \"time-machine>=2.13,<4\" --constraint=constraints.txt; echo install exit $? >> out/sum.txt; $P -m pip install -q --only-binary :all: \"skia-python>=144,<145\" --constraint=constraints.txt; $P -m pytest tests/test_v12_owner.py tests/test_pr11_growth.py tests/test_pr10_machine_time.py tests/test_livesim_watched_24dec.py tests/test_s1e_topic_gate.py tests/test_alarms_24dec.py tests/test_partb_to.py tests/test_years_24dec.py tests/test_rehearse_22dec.py tests/test_paintdeeds_28dec.py tests/test_job_imports.py tests/test_repair_hears_shorts.py tests/test_onecount_29dec.py tests/test_v12_b0b.py tests/test_finish_7dec_b.py tests/test_v12_cutdowns.py tests/test_scenecut_26dec.py tests/test_paintfast_28dec.py tests/test_sham_29dec.py tests/test_freemotion.py tests/test_v94a.py tests/test_docs_current.py tests/test_v82.py tests/test_judge_here.py tests/test_v89.py tests/test_longfirst_25dec.py tests/test_free_takes.py tests/test_join5_type.py tests/test_audit2_72.py tests/test_second_channel_key.py tests/test_voiceheard_27dec.py tests/test_coldread_m5b.py tests/test_jobk22_years.py tests/test_greatblow_30dec.py tests/test_mend92_1jan.py tests/test_last_sound_audit.py tests/test_v94b.py tests/test_k23_second_pass.py tests/test_safety.py tests/test_v85.py tests/test_k43d_31dec.py tests/test_greatdeed_1jan.py tests/test_split_suite.py tests/test_m9b.py tests/test_k32_rulings.py tests/test_ow8_pace.py tests/test_sound_anew_24dec.py tests/test_af_L7b.py tests/test_af_L7a.py tests/test_sound_stems.py tests/test_smooth_31dec.py tests/test_long_l5.py tests/test_v11_stage_a.py tests/test_af_L7d.py tests/test_look_ahead.py tests/test_long_l4.py tests/test_job62_size.py tests/test_duet_resil_pins.py tests/test_s1j_workflow.py tests/test_long_l6.py tests/test_job62_thirdalarm.py tests/test_fontsources_27dec.py -q --tb=short -n 4 > out/tests.txt 2>&1; echo tests exit $? >> out/sum.txt;  $P -m pip check; $P -m pip freeze > out/after.txt; cat out/sum.txt; tail -40 out/reader.txt; tail -40 out/tests.txt'"
+          - "bash -c 'mkdir -p out; export WI_FAKE=1; python -m venv $RUNNER_TEMP/v; P=$RUNNER_TEMP/v/bin/python; $P -m pip install -q \"numpy>=1.26,<2.1\" \"opencv-python-headless>=4.13.0.92,<=4.13.0.92\" \"pillow>=10,<13\" \"soundfile>=0.12,<0.14\" \"requests>=2.31,<3\" pytest pytest-xdist pyyaml python-docx \"cryptography>=42,<46\" \"time-machine>=2.13,<4\" --constraint=constraints.txt; echo install exit $? >> out/sum.txt; $P -m pip install -q --only-binary :all: \"skia-python>=144,<145\" --constraint=constraints.txt; $P -m pytest tests/test_v12_b10.py tests/test_v12_exec.py tests/test_m0_samples.py tests/test_flowplan_30dec.py tests/test_v12_owner_face.py tests/test_paintalive_30dec.py tests/test_short_fixes.py tests/test_m4_design_look.py tests/test_review1_b.py tests/test_review1_s.py tests/test_b_years_24dec.py tests/test_newest_29dec.py tests/test_mend2_11dec.py tests/test_tools_clip_sound.py tests/test_cutout_24dec.py tests/test_job45_stills_gate.py tests/test_set_plan.py tests/test_private_minutes_29dec.py tests/test_finish_7dec.py tests/test_v83.py tests/test_skinroad_27dec.py tests/test_last86_29dec.py tests/test_v10_growth.py tests/test_free_film.py tests/test_life6_28dec.py tests/test_v891.py tests/test_paintseat_29dec.py tests/test_k30_machine.py tests/test_tools_i_no_plan.py tests/test_patch1_wf.py tests/test_onepost.py tests/test_paidtwice_29dec.py tests/test_m0_workflow.py tests/test_v12_v4c_17.py tests/test_k32_retired_week.py tests/test_stagecloud.py tests/test_battle_a_22dec.py tests/test_paused_learn_22dec.py tests/test_g2b_mends_23dec.py tests/test_truecolour_1jan.py tests/test_v931.py tests/test_job62_badrule.py tests/test_takepick_1jan.py tests/test_repair_yes_24dec.py tests/test_stagejob.py tests/test_help_pages.py tests/test_ow30_quiet.py tests/test_stage1_onemaker.py tests/test_nofilm_24dec.py tests/test_ownfilm_24dec.py tests/test_great_30dec.py tests/test_uploadcheck_26dec.py tests/test_job58_freemotion.py tests/test_s1e_checks.py tests/test_cannot_1jan.py tests/test_k45_stage_repair.py tests/test_k38_month.py tests/test_v11_audit.py tests/test_long_l7.py tests/test_duet_resil_font.py tests/test_minute_31dec.py tests/test_voiceheard_accent_28dec.py -q --tb=short -n 4 > out/tests.txt 2>&1; echo tests exit $? >> out/sum.txt; $P -m pip install -q -r requirements.txt --constraint=constraints.txt; READER_MUST=1 $P -m pytest -q -p no:cacheprovider tests/test_lock_1jan.py > out/reader.txt 2>&1; echo reader exit $? >> out/sum.txt; python tools/plan_guard.py > out/guard.txt 2>&1; echo guard exit $? >> out/sum.txt; $P -m pip check; $P -m pip freeze > out/after.txt; cat out/sum.txt; tail -40 out/reader.txt; tail -40 out/tests.txt'"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/ffmpeg
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"
+      - env:
+          CMD: ${{ matrix.cmd }}
+          LIVESIM_SHORT: "1"
+          FILMSIZE: "1"
+        run: |
+          rm .github/workflows/try.yml; mkdir -p out
+          bash -c "$CMD" 2>&1 | tee out/log.txt; exit ${PIPESTATUS[0]}
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: part-${{ strategy.job-index }}
+          path: out
+          retention-days: 2
