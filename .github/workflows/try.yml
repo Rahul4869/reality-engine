@@ -1,0 +1,43 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        cmd:
+          - "mkdir -p fonts out; curl -sfL --retry 4 --retry-all-errors -o fonts/Anton-Regular.ttf https://github.com/google/fonts/raw/main/ofl/anton/Anton-Regular.ttf; curl -sfL --retry 4 --retry-all-errors -o fonts/Inter-Bold.ttf 'https://github.com/google/fonts/raw/main/ofl/inter/Inter%5Bopsz,wght%5D.ttf'; pip install -q pytest-xdist 'opencv-python-headless>=4.13.0.92,<=4.13.0.92'; pip install -q --only-binary :all: 'skia-python>=144,<145'; m() { python - \"$1\" \"$2\" \"$3\" <<< \"import sys,io; p,a,b=sys.argv[1:]; t=io.open(p,encoding='utf-8',newline='').read(); assert t.count(a)==1,a; io.open(p,'w',encoding='utf-8',newline='').write(t.replace(a,b))\" || { echo NOT FOUND; return; }; echo \"WITHOUT $2\"; python -m pytest $4 -q --tb=line 2>&1 | tail -3; git checkout -q -- $1 2>/dev/null || cp /tmp/keep/$(basename $1) $1; }; mkdir -p /tmp/keep; cp whatifs/daytwo.py whatifs/paintalive.py /tmp/keep/; python -m pytest tests/test_click_k21.py tests/test_click_k21_second.py tests/test_daytwo_27dec.py tests/test_deedlook_1jan.py tests/test_free_takes.py tests/test_k26_named_30dec.py tests/test_k26_titles.py tests/test_k32_nothing_stale.py tests/test_k32_titles.py tests/test_k44c_31dec.py tests/test_k69_1_1jan.py tests/test_k69_2_1jan.py tests/test_movers_1jan.py tests/test_onecount_29dec.py tests/test_public_side_1jan.py tests/test_readers_1jan.py tests/test_review_hold_1jan.py tests/test_s1d_look.py tests/test_s1e_picks.py tests/test_shelf_2jan.py tests/test_stage1_outages.py tests/test_takepick_1jan.py  tests/test_deedlook_1jan.py tests/test_decided_28dec.py tests/test_v12_floor.py tests/test_lookfirst_31dec.py -q -n 4 --tb=short > out/two.txt 2>&1; tail -40 out/two.txt; python tools/plan_guard.py 2>&1 | tail -2; m whatifs/daytwo.py \"if _not_taken(vid, new): rec\" \"if False: rec\" tests/test_k69_1_1jan.py; m whatifs/daytwo.py \" | {str(t).lower() for t in rec.get(\\\"refused\\\") or ()}\" \"\" tests/test_k69_1_1jan.py; m whatifs/daytwo.py \"return bool(live) and got.get(\\\"privacy\\\") == \\\"public\\\" and live not in\" \"return live not in\" tests/test_k69_1_1jan.py; m whatifs/paintalive.py \" or key in own or bool(MV.maker_of(path))\" \" or key in own\" tests/test_movers_1jan.py"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/ffmpeg
+        with:
+          extra: mesa-vulkan-drivers
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"
+      - run: |
+          mkdir -p fonts; get() { curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o "$1" "https://github.com/google/fonts/raw/main/ofl/$2" || curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o "$1" "https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/$2"; }
+          get fonts/Anton-Regular.ttf anton/Anton-Regular.ttf; get fonts/Inter-Bold.ttf inter/Inter%5Bopsz,wght%5D.ttf
+          cd whatifs/stage && npm ci --ignore-scripts --no-audit --no-fund
+      - env:
+          CMD: ${{ matrix.cmd }}
+          LIVESIM_SHORT: "1"
+          FILMSIZE: "1"
+        run: |
+          rm .github/workflows/try.yml; mkdir -p out
+          bash -c "$CMD" 2>&1 | tee out/log.txt; exit ${PIPESTATUS[0]}
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: part-${{ strategy.job-index }}
+          path: out
+          retention-days: 2
