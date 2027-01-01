@@ -26,6 +26,7 @@ WORDS_Y, WORDS_PX, PTR_PX, ROW_GAP, LINE_H = 1285, 96, 64, 16, 1.25      # the l
 ASK_WORDS, TOLD_MOST, REST_MOST = 8, 900, 1500    # the question in letters: its most words (it stands to the last picture); the letters of this Short's own text and of the film's other lines the look reads
 POINTERS = {"p1": "THE ANSWER IS ONE TAP DOWN", "p2": "ONE TAP DOWN: WHAT HAPPENS"}      # JOB 116: the one thing a viewer can tap in a Short is the Related video under the channel's name: the last words point there, by turns, with a drawn arrow
 ASK_ROW = 18                                      # a question longer than so many letters stands in two rows
+THEN_WORDS = 5                                    # JOB 116: what happens next in the film, over the pointer where its narrator's sentence is said: at most so many words
 LEARN_KIND, LEARN_ID = "filmteaser", "length"     # its row on tab Stories: {"short": true, "since": the hour it was said}
 DANGER = frozenset("danger dangerous trap fire burn burning crash fall falling collapse explode explosion drown drowning dying die dies dead kill killed storm flood poison bomb monster hunt hunted chase chased caught lost trapped alone dark sink sinking".split())
 SOLVED = frozenset("safe saved solved fixed over finally rescued escaped survived answer because".split())
@@ -40,7 +41,9 @@ COMMON = frozenset(("who what why when where how which whose whom will would can
 LOOK_SYS = ("A stranger has just seen this Short out of a film and nothing else. From the numbered lines the film's narrator speaks, pick the ONE that raises a NEW question for that stranger: understood alone, "
             "a question or a danger it does not solve, and not one the Short has already answered. When none does, write \"line\" yourself: ONE question of at most 8 words in simple English that the Short leaves open and the film "
             "answers (who, what it costs, what nobody knows), made only of people and things in the film's lines below, the answer not given away, not the film's title. "
-            'Answer ONLY with JSON: {"pick": the number or null, "line": "the question, or empty when you picked"}.')
+            "When you picked a line, also write \"then\": what happens NEXT in the film right after that line, as a plain fact of at most 5 words, not how it ends and not the answer, made only of people and things "
+            "in the film's lines below (an invented example of the form only: \"THEN THE DRAWING MOVED.\"); empty when you are not sure. "
+            'Answer ONLY with JSON: {"pick": the number or null, "line": "the question, or empty when you picked", "then": "what happens next, or empty"}.')
 
 
 def on(): return S("SCENE_TEASER_ON", bool)
@@ -221,23 +224,34 @@ def question(text, script, voice, p, title="", taken=(), film_s=None):
     return q if w else ""
 
 
+def then_of(text, script, voice, p, title="", taken=(), film_s=None):
+    """JOB 116: the look's "then" when the program lets it stand, else "": a fact of at most THEN_WORDS words in capitals, every name and thing of it in the film's first four fifths, not the title, not said in this Short, not another Short's, safe for ads."""
+    from whatifs import packaging as PK
+    q = " ".join(str(text or "").split()).rstrip(".") if isinstance(text, str) else ""; bare = lambda x: " ".join(_words(x)).lower()
+    if not q or not q.isascii() or not re.fullmatch(r"[A-Za-z0-9 ,'-]+", q) or not 2 <= len(q.split()) <= THEN_WORDS: return ""
+    lines = script.get("lines") or []; has = {_root(x) for k in _open_lines(script, voice, film_s) for x in [*re.findall(r"[A-Za-z0-9']+", str(lines[k].get("say") or "")), *_words("" if _narrator(lines[k].get("who")) else lines[k].get("who"))]}
+    if any(x.lower() not in COMMON and _root(x) not in has for x in re.findall(r"[A-Za-z0-9']+", q)): return ""
+    if bare(q) in {bare(title), *map(bare, taken)} or f" {bare(q)} " in f" {bare(told(script, p))} " or PK.ad_risk(q): return ""
+    return q.upper() + "."
+
+
 def look(cands, lid, long_title="", ask=None, told="", rest=""):
-    """ONE cheap look picks the best sentence, or writes the question no sentence asks: (line or None, asked, its question or ""). It reads what this Short has told. Booked in the film's own stop; no room or a failed call = neither."""
-    if not cands and not rest: return None, False, ""
+    """ONE cheap look picks the best sentence, or writes the question no sentence asks: (line or None, asked, its question or "", what happens next or ""). It reads what this Short has told. Booked in the film's own stop; no room or a failed call = neither."""
+    if not cands and not rest: return None, False, "", ""
     from whatifs import comicfilm as CF, comicwrite as CW, governor as G, models as M, scenecut as SC
     prompt = (f"Film: {long_title or 'untitled'}\nThis Short tells:\n{told[-TOLD_MOST:]}\n\nThe narrator's lines to pick from:\n" + ("\n".join(f"[{n}] {c['text'][:200]}" for n, c in enumerate(cands)) or "none")
               + f"\n\nOther lines of the film:\n{rest}")
     try: need = CW.most(LOOK_ROLE, LOOK_SYS, prompt, LOOK_TOKENS)
     except Exception: need = CW.price(LOOK_ROLE, LOOK_TOKENS)
-    if CF._had(lid) + need > SC._film_stop(lid) + 1e-9: log(f"teaser of {lid}: no room in the film's stop for its look: no sentence", "INFO", lid); return None, False, ""
+    if CF._had(lid) + need > SC._film_stop(lid) + 1e-9: log(f"teaser of {lid}: no room in the film's stop for its look: no sentence", "INFO", lid); return None, False, "", ""
     ok, why = G.extras_allowed(need, kind="film", ref=lid)
-    if not ok: log(f"teaser of {lid}: no look ({scrub(why)[:100]}): no sentence", "INFO", lid); return None, False, ""
+    if not ok: log(f"teaser of {lid}: no look ({scrub(why)[:100]}): no sentence", "INFO", lid); return None, False, "", ""
     try:
         raw = ask(LOOK_ROLE, LOOK_SYS, prompt) if ask else M.ask(LOOK_ROLE, LOOK_SYS, prompt, want_json=True, max_tokens=LOOK_TOKENS, temperature=0.2, episode=lid, fake_key="filmteaser_look")
         d = M.parse_json(raw) if isinstance(raw, str) else raw; d = d if isinstance(d, dict) else {}; n = d.get("pick")
-        return (cands[n]["line"] if isinstance(n, int) and not isinstance(n, bool) and 0 <= n < len(cands) else None), True, d.get("line") or ""
+        return (cands[n]["line"] if isinstance(n, int) and not isinstance(n, bool) and 0 <= n < len(cands) else None), True, d.get("line") or "", d.get("then") or ""
     except Exception as x:
-        log(f"teaser of {lid}: its look failed ({type(x).__name__}: {scrub(x)[:100]}): no sentence", "WARN", lid); return None, True, ""
+        log(f"teaser of {lid}: its look failed ({type(x).__name__}: {scrub(x)[:100]}): no sentence", "WARN", lid); return None, True, "", ""
 
 
 # ------------------------------------------------------------------ the picture
@@ -436,8 +450,9 @@ def pointer_turn(rows=None):
 
 
 def ending(t):
-    """The teaser's last words: (the large row, or "", and the id of the last row: p1 | p2). JOB 116: never a label - no FULL FILM, no channel name."""
-    return asks(t).upper(), (t.get("ptr") or "p1")
+    """The teaser's last words: (the large row, or "", and the id of the last row: p1 | p2). JOB 116: never a label - no FULL FILM, no channel name. The large row is its question,
+    else, where its narrator's sentence is said, what happens next ("then")."""
+    return asks(t).upper() or (str(t.get("then") or "") if t.get("line") is not None else ""), (t.get("ptr") or "p1")
 
 
 def words_line(t, total):
@@ -489,10 +504,10 @@ def plan(lid, st, p, long_, script, voice, src, total, keep=None, now=None, ask=
     if "look" not in t:      # ONE look a Short, kept before anything else: a job killed after it never asks again
         used = [x["kept"]["tease"]["line"] for x in st.get("made") or [] if isinstance(x.get("kept"), dict) and isinstance(x["kept"].get("tease"), dict) and x["kept"]["tease"].get("line") is not None]
         cands = sentences(script, voice, p, used, film_s, most=min(room, MOST_S) - LEAD_S - TAIL_S if not learned else L - LEAD_S - TAIL_S)
-        title = str(long_.get("title") or ""); k, asked, own = look(cands, lid, title, ask=ask, told=told(script, p), rest=rest(script, voice, p, film_s))
-        others = [x["kept"]["tease"].get("ask") or "" for x in st.get("made") or [] if x.get("ep") != p.get("ep") and isinstance(x.get("kept"), dict) and isinstance(x["kept"].get("tease"), dict)]
+        title = str(long_.get("title") or ""); k, asked, own, then = look(cands, lid, title, ask=ask, told=told(script, p), rest=rest(script, voice, p, film_s))
+        kin = [x["kept"]["tease"] for x in st.get("made") or [] if x.get("ep") != p.get("ep") and isinstance(x.get("kept"), dict) and isinstance(x["kept"].get("tease"), dict)]; others = [x.get("ask") or "" for x in kin]
         c = next((c for c in cands if c["line"] == k), None)
-        t = dict(t, look={"asked": asked, "of": len(cands)}, line=k if c else None, t0=c["t0"] if c else None, t1=c["t1"] if c else None, ask="" if c else question(own, script, voice, p, title, others, film_s))
+        t = dict(t, look={"asked": asked, "of": len(cands)}, line=k if c else None, t0=c["t0"] if c else None, t1=c["t1"] if c else None, ask="" if c else question(own, script, voice, p, title, others, film_s), then=then_of(then, script, voice, p, title, [x.get("then") or "" for x in kin], film_s) if c else "")
         p["tease"] = t; keep and keep()
     if t.get("line") is not None and not learned: L = min(room, MOST_S, max(L, float(t["t1"]) - float(t["t0"]) + LEAD_S + TAIL_S))
     if t.get("line") is not None and float(t["t1"]) - float(t["t0"]) + LEAD_S + TAIL_S > L + 1e-6: t = dict(t, line=None, t0=None, t1=None)

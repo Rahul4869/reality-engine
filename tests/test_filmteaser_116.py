@@ -16,10 +16,10 @@ def go(p=None, line="Who pays for the kettle's table?", pick=None, then="", made
     return t, p
 
 
-def said(p=None, then=""):
+def said(p=None, then="", says=None):
     """A teaser whose narrator line 3 is spoken."""
     from tests.test_filmteaser_1jan import SAYS
-    return go(p, line="", pick=0, then=then, says=SAYS)
+    return go(p, line="", pick=0, then=then, says=SAYS if says is None else says)
 
 
 def words(row): return " ".join(re.sub(r"\{[^}]*\}", "", re.sub(r"\{\\p1\}.*?\{\\p0\}", "", row[2])).replace("\\N", " ").split())
@@ -54,3 +54,26 @@ def test_the_two_pointers_take_turns(yt_only):
 def test_a_spoken_line_and_nothing_in_letters_leaves_the_pointer_alone(yt_only):
     _t, p = said(); rows = FT.small(p)
     assert len(rows) == 1 and words(rows[0]) in FT.POINTERS.values() and "FULL FILM" not in rows[0][2]
+
+
+# ------------------------------------------------------------------ 2. a spoken line: what happens next, in capitals, over the pointer
+def test_a_spoken_line_gets_what_happens_next_in_capitals_over_the_pointer(yt_only):
+    t, p = said(then="The cat pours tea."); rows = FT.small(p)
+    assert t["line"] is not None and t["then"] == "THE CAT POURS TEA." and len(rows) == 2
+    big, ptr = rows
+    assert words(big) == "THE CAT POURS TEA." and words(ptr) in FT.POINTERS.values() and ptr[4] > big[4] and big[1] == ptr[1] == pytest.approx(t["at"] + t["s"])
+    assert '"then"' in FT.LOOK_SYS and "THEN THE DRAWING MOVED." in FT.LOOK_SYS      # the look is asked for it, with the invented example
+
+
+@pytest.mark.parametrize("then, why", [("Then the dragon came.", "a thing the film does not have"), ("Then the kettle moves on the table.", "seven words"), ("Who moves the kettle?", "a question, no fact"),
+    ("What if your kettle could fly", "the title"), ("The cat will", "this Short says it"), ("Then the silver spoon wins.", "only the film's last fifth has it"), ("Then the kettle bleeds blood.", "not safe for ads"), ("", "nothing"), (None, "nothing"), (5, "no words")])
+def test_a_then_the_program_does_not_let_stand(then, why):
+    from tests.test_filmteaser_1jan import SAYS
+    script, voice = film(says={**SAYS, 9: "The kettle bleeds blood on the table.", 27: "The silver spoon wins the kettle."})
+    assert FT.then_of(then, script, voice, short(), TITLE) == "", why
+    assert FT.then_of("The cat pours tea.", script, voice, short(), TITLE) == "THE CAT POURS TEA."
+
+
+def test_no_good_then_or_a_question_in_letters_leaves_no_then(yt_only):
+    t, p = said(then="Then the dragon came."); assert t["then"] == "" and len(FT.small(p)) == 1      # the pointer alone
+    t, p = go(then="The cat pours tea."); assert t["ask"] and not t.get("then") and words(FT.small(p)[0]).endswith("?")      # a question stands: it stays to the last picture, no then
