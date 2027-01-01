@@ -48,3 +48,24 @@ def test_the_story_and_its_first_passage_are_judged_by_another_maker_than_their_
     assert CW.answers(CW.ROLE["openings"][0])[0] == teller
     for step in ("telling_reader", "openings_pick"):
         assert CW.answers(CW.ROLE[step][0])[0] != teller, step
+
+
+# ------------------------------------------------------------------ 3: a rule of the first seconds that the finished film breaks is told to the next teller
+def test_a_broken_opening_rule_of_the_finished_film_reaches_the_next_teller(setting, monkeypatch):
+    from whatifs import clickrules as CK, comicfilm as CF, firsttry as FT
+    setting("FIRST_GO_ON", "TRUE"); setting("CLICK_RULES_ON", "TRUE")
+    broken = "line 0 (at 0.0 s): what is lost is not said or seen by 10 s: name it or show it"
+    monkeypatch.setattr(CK, "first_faults", lambda *a, **k: [broken])
+    assert "what is lost is not said" not in FT.taught("telling")
+    p = {"id": "CFJ112", "title": "What If You Counted Every Cloud"}
+    script = {"lines": [{"say": "An invented line."}], "paper": {"telling": "An invented story."}}
+    CF._click_noted(p, {"clock": {"words": []}, "chapters": [], "rows": []}, script, NOW)
+    assert "what is lost is not said or seen by 10 s" in FT.taught("telling")
+
+
+def test_an_opening_that_keeps_its_rules_teaches_nothing(setting, monkeypatch):
+    from whatifs import clickrules as CK, comicfilm as CF, firsttry as FT
+    setting("FIRST_GO_ON", "TRUE"); setting("CLICK_RULES_ON", "TRUE")
+    monkeypatch.setattr(CK, "first_faults", lambda *a, **k: [])
+    CF._click_noted({"id": "CFJ112b", "title": "What If You Counted Every Cloud"}, {"clock": {"words": []}, "chapters": [], "rows": []}, {"lines": [], "paper": {"telling": "x"}}, NOW)
+    assert FT.taught("telling") == ""
