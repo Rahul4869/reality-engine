@@ -127,7 +127,7 @@ def test_a_readable_answer_of_the_strong_director_stands_and_is_not_paid_again(t
         return doubtful(prompt)
     setting("COMIC_FILM_MAX_INR", "1500")      # the live stop (tests/test_january_1jan.py): at January's prices the old default of Rs 450 no longer carries the strong director
     p, script, v, wd, _b = film(tmp_path, monkeypatch, setting, ask); PF.prepare(p, script, v, wd)
-    assert roles == ["story_writer", "story_writer"] and all("Otto" in x["also"] for x in FP.of(script)["scenes"])      # the second reader is not asked for a part that has its answer
+    assert roles == ["story_writer"] and all("Otto" in x["also"] for x in FP.of(script)["scenes"])      # K83: code settles the doubt of the first answer, so nobody is asked again; the second reader is not asked for a part that has its answer
 
 
 def test_what_the_strong_director_was_paid_for_is_never_paid_twice(tmp_path, monkeypatch, setting):

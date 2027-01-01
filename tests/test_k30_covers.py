@@ -143,9 +143,9 @@ def test_a_teller_drawn_as_the_other_sex_is_named_in_the_one_second_ask():
         asked.append(prompt); return _drawn("the girl in the green jumper", "nine, thin, two plaits")
     made = FP.direct(rows, [(0, 4.0)], None, None, ask, cast=cast)
     head = asked[0].split("THE STORY SO FAR")[0]
-    assert "hero: he, a child, the I who tells" in head and len(asked) == 2 and "hero is he" in asked[1]
+    assert "hero: he, a child, the I who tells" in head and len(asked) == 1      # K83: no second ask for the he or she: code mends it at the first answer
     got = made["people"][0]
-    assert got["child"] is True and "girl" not in got["called"] + got["look"] and "boy" in got["called"], got      # still wrong: code mends it
+    assert got["child"] is True and "girl" not in got["called"] + got["look"] and "boy" in got["called"], got      # drawn wrong: code mends it
 
 
 def test_a_drawing_that_says_no_sex_gets_the_papers():
@@ -222,7 +222,7 @@ def test_a_second_ask_that_fails_does_not_throw_the_first_answer_away():
     def ask(role, prompt, **k):
         asked.append(prompt); return _drawn("the girl in the green jumper", "nine, thin") if len(asked) == 1 else "no answer at all"
     made = FP.direct([{"say": "I ran."}], [(0, 4.0)], None, None, ask, cast=[{"name": "hero", "sex": "he", "child": True, "i": True}])
-    assert len(asked) == 2 and "boy" in made["people"][0]["called"] and made["scenes"], made
+    assert len(asked) == 1 and "boy" in made["people"][0]["called"] and "girl" not in made["people"][0]["called"] and made["scenes"], made      # K83: code mends the paper's he at the first answer: no second ask to fail
 
 
 def test_the_sex_and_a_missing_scene_are_named_in_the_same_ask():

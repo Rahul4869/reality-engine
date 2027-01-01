@@ -117,7 +117,7 @@ def test_after_the_one_new_try_the_films_first_picture_is_the_cover(job, eye):
     eye.line = [fine(word="UNSNET")]; p, note = job.go(tale("the-reply"), _kept(word="UNSNET")); assert note["status"] == "the film's first picture" and _is_shot(p, ST.pictures(tale("the-reply"))[1])      # its first picture has the word in it, spelled wrongly: the next one has none
 
 def test_a_thing_that_is_cut_off_or_small_is_cut_once_more_and_no_picture_is_bought(job, eye):
-    p, note = job.go(tale("stop-time"), _kept(whole="no", box=[0.05, 0.3, 0.6, 0.8])); assert note["status"] == "good" and note["bought"] == 0 and not job.bought and len(eye.asked) == 1 and _is_shot(p, 1)
+    p, note = job.go(tale("stop-time"), _kept(whole="no", box=[0.05, 0.3, 0.6, 0.8])); assert note["status"] == "kept with a note" and "its one thing is cut off" in note["why"] and note["bought"] == 0 and not job.bought and eye.asked == [] and _is_shot(p, 1)      # K83: cut nearer by code, with no second look and no new picture
     t = COV.wanted(tale("stop-time")); a = COV._nearer(t, _kept(whole="no", box=[0.05, 0.3, 0.6, 0.8])); assert a["box"][0] <= 0.05 and a["box"][2] >= 0.6 and a["box"][1] <= 0.3 and a["box"][3] >= 0.8
     assert COV._nearer(t, _kept(whole="no", box=None)) is None and COV._nearer(t, _kept(clear="no")) is None and COV._nearer(t, dict(_kept(whole="no"), faults=[("hand", "six")])) is None
 
