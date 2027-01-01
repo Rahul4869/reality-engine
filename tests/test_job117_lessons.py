@@ -246,7 +246,7 @@ def test_the_list_finds_a_call_that_does_not_say_it(tmp_path):
 def test_a_raw_picture_is_coded_by_bt709_not_only_said_so(tmp_path):
     import cv2
     from whatifs import render as RN, truecolour as TC
-    assert RN._enc_args(64, 36)[1].endswith(TC.CODED)
+    assert RN._enc_args(64, 36)[1].endswith(TC.SAYS) and "out_color_matrix=bt709:out_range=tv,format=yuv420p,eq=" in RN._enc_args(64, 36)[1]      # turned once, before the grade
     red = np.zeros((36, 64, 3), np.uint8); red[:] = (30, 40, 200)
     def off(vf):
         out = str(tmp_path / "r.mp4")
