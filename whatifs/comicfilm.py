@@ -884,12 +884,6 @@ def _left_out(p, name, say=True):
     if say: log(f"comic film {p['id']}: for its money the {name} is left out", "INFO", p["id"])
     _keep(p)
 
-def _unlooked(p, x):
-    """1 Jan 2027: a finished film is not held because the money for our own look is short. That look falls, said in the log and on the film's row; with no digest the door measures and watches the film
-    whole before it is public (publicdoor.sweep). The door's look itself never falls: a film nobody watched is not put up. Nothing is spent over the stop."""
-    _left_out(p, "own look of its check", say=False); log(f"comic film {p['id']}: our own look is left out and the door watches it whole: {scrub(x)[:200]}", "WARN", p["id"])
-    p["verdict"] = ["pass", {"why": "our own look had no room in the film's money: the door watches it whole", "faults": [], "mend": [], "not_checked": ["our own look"], "digest": ""}]; _keep(p)
-
 def _optional(p, name, need, after, reserve=0.0):
     """AN ADDITION ON TOP yields first and never holds a film: it asks for its rupees plus what the steps after it still need at their most; no room = left out, one log line."""
     from whatifs import eyemend as EYE
@@ -3490,14 +3484,12 @@ def make(p, wd, now, have=None):
         if mended: rec["mended"] = True
         p["step"] = "check"; SF._clock(MINUTES["check"]); cap = None
         if mended:
-            try: _pays(p, "a look of its check", CC.stills_inr(first=True), "check")
-            except Held as x: _unlooked(p, x); continue
+            _pays(p, "a look of its check", CC.stills_inr(first=True), "check")
         else:
             st = CC.stills_inr(first=True)
             left = stop(p) - _had(p["id"]) - rest_inr(p, "check") - st      # what is left of the film for the look, its stills beside it paid (until 1 Jan 2027 they were forgotten here, and a tight film was held for their Rs 5)
             need, cap = CC.look_room(left, v["seconds"])     # the look's room from what is left of the film
-            try: _pays(p, "a look of its check", st + need, "check")
-            except Held as x: _unlooked(p, x); continue
+            _pays(p, "a look of its check", st + need, "check")
         CC.WATCH_CAP = cap      # set only once the look is paid for, and taken back below: another film never inherits it
         CC.ROOM = lambda inr: _had(p["id"]) + inr + rest_inr(p, "check") <= stop(p, "check") + 1e-9
         CC.SURE_ROOM = CC.ROOM
