@@ -1,0 +1,42 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        cmd:
+          - "pip install -q pytest-xdist 'opencv-python-headless>=4.13.0.92,<=4.13.0.92'; pip install -q --only-binary :all: 'skia-python>=144,<145'; WI_NO_SKIPS=1 python -m pytest tests/test_january_1jan.py -k 'killed' -q --tb=short > out/unit.txt 2>&1; tail -3 out/unit.txt"
+          - "pip install -q pytest-xdist 'opencv-python-headless>=4.13.0.92,<=4.13.0.92'; pip install -q --only-binary :all: 'skia-python>=144,<145'; WI_NO_SKIPS=1 python -m pytest tests/test_january_1jan.py -k 'not killed' -q --tb=short > out/unit.txt 2>&1; tail -3 out/unit.txt"
+          - "pip install -q pytest-xdist 'opencv-python-headless>=4.13.0.92,<=4.13.0.92'; pip install -q --only-binary :all: 'skia-python>=144,<145'; WI_NO_SKIPS=1 python -m pytest tests/test_paidtwice_29dec.py -q --tb=short > out/unit.txt 2>&1; tail -3 out/unit.txt"
+          - "pip install -q pytest-xdist 'opencv-python-headless>=4.13.0.92,<=4.13.0.92'; pip install -q --only-binary :all: 'skia-python>=144,<145'; WI_NO_SKIPS=1 python -m pytest tests/test_nowait_painted_29dec.py -q --tb=short > out/unit.txt 2>&1; tail -3 out/unit.txt"
+          - "pip install -q pytest-xdist 'opencv-python-headless>=4.13.0.92,<=4.13.0.92'; pip install -q --only-binary :all: 'skia-python>=144,<145'; WI_NO_SKIPS=1 python -m pytest tests/test_m14_stranger_mends.py -q --tb=short > out/unit.txt 2>&1; tail -3 out/unit.txt"
+          - "pip install -q pytest-xdist 'opencv-python-headless>=4.13.0.92,<=4.13.0.92'; pip install -q --only-binary :all: 'skia-python>=144,<145'; python tools/plan_guard.py > out/guard.txt 2>&1; echo GUARD $?; WI_NO_SKIPS=1 python -m pytest tests/test_moneygates_28dec.py tests/test_paintonly_28dec.py tests/test_mend92_1jan.py -q --tb=short > out/unit.txt 2>&1; tail -3 out/unit.txt"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/ffmpeg
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"
+      - env:
+          CMD: ${{ matrix.cmd }}
+          LIVESIM_SHORT: "1"
+          FILMSIZE: "1"
+        run: |
+          rm .github/workflows/try.yml; mkdir -p out
+          bash -c "$CMD" 2>&1 | tee out/log.txt; exit ${PIPESTATUS[0]}
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: part-${{ strategy.job-index }}
+          path: out
+          retention-days: 2
