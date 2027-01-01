@@ -230,14 +230,15 @@ def _tokens(step, role, system, prompt):
 
 def usual(step):
     """The usual rupees of a step: the mean of the last three real films that made it (all calls of the step in one film added), else the guess."""
-    from whatifs import realprice
+    from whatifs import linecut as LC, realprice
+    if step == "words" and painted_told() and LC.on(): return realprice.usual("look", MORE_INR["look"])      # a told film's lines are cut by code: what is left of this step is one call
     return realprice.usual(step, STEP_INR.get(step, 0))
 STEP_INR = {"spine": 28, "guess": 7, "strangers": 7, "retell_a": 0.5, "retell_b": 0.5, "retell_c": 0.5, "retell_judge": 1.7, "retell_judge2": 1.7, "retell_mend": 4, "retell_mend2": 4, "mend": 18, "words": 60, "weak": 14, "readers": 12, "bored": 14, "thumb_check": 4, "shots": 31, "reshoot": 7, "moments": 40, "promise": 12, "promise_pick": 4, "master_acting": 6, "master_light": 6, "master_sound": 8}      # the usual rupees of each step (steps 2 to 10, and the moments step after the voices: comicfilm._own_moments, not part of the writing); the guess (27 Dec 2026) is the strangers' road: two guesses from two thirds of the spine and one judge; the promise (27 Dec 2026) is before the spine: the writer's wide moments and a stranger model's pick among them; NO_DEAD_SECOND (27 Dec 2026): the readers' longer answers Rs 2 more, and one cheap old-or-new check (thumb_check) Rs 4, only after a mend the new fields named
 ROLE = {"spine": ("story_writer",), "guess": ("gem_pro", "story_reader"), "strangers": ("gem_pro", "story_reader"), "retell_a": ("story_retell",), "retell_b": ("story_retell",), "retell_c": ("story_retell",), "retell_judge": ("story_reader",), "retell_judge2": ("story_reader",), "retell_mend": ("story_writer",), "retell_mend2": ("story_writer",), "mend": ("story_writer",), "words": ("story_writer",), "weak": ("story_writer",),
         "readers": ("gem_pro", "story_reader"), "bored": ("story_writer",), "thumb_check": ("story_reader",), "shots": ("story_reader",), "reshoot": ("story_reader",), "laws": ("story_writer",), "choose": ("gem_pro", "story_reader"), "moments": ("story_writer",),
-        "telling": ("story_writer",), "telling_kind": ("story_reader",), "telling_reader": ("story_reader",), "telling_mend": ("story_writer",), "openings": ("story_writer",), "openings_pick": ("story_reader",), "promise": ("story_writer",), "promise_pick": ("gem_pro",), "master_acting": ("story_reader",), "master_light": ("story_reader",), "master_sound": ("story_reader",),
+        "telling": ("story_writer",), "telling_kind": ("story_reader",), "telling_reader": ("story_reader",), "telling_mend": ("story_writer",), "look": ("story_writer",), "openings": ("story_writer",), "openings_pick": ("story_reader",), "promise": ("story_writer",), "promise_pick": ("gem_pro",), "master_acting": ("story_reader",), "master_light": ("story_reader",), "master_sound": ("story_reader",),
         "paint_sheets": ("story_reader",)}
-MORE_INR = {"choose": 12, "paint_sheets": 18, "telling": 42, "telling_kind": 0.5, "telling_reader": 3.2, "telling_mend": 6, "openings": 6, "openings_pick": 1.5}       # paint_sheets: paintplan.SHEETS_INR, here so it can be ordered at half price; the telling (T1): one call, one cheap reader, one place told anew
+MORE_INR = {"choose": 12, "paint_sheets": 18, "telling": 42, "telling_kind": 0.5, "telling_reader": 4, "telling_mend": 6, "openings": 6, "openings_pick": 1.5, "look": 60}       # paint_sheets: paintplan.SHEETS_INR, here so it can be ordered at half price; the telling (T1): one call, one cheap reader, one place told anew
 # a step beside the one plain road (L203, item 1471): two readers choose, blind, between the versions of a spine or of the words
 CREDIT_REPAIRS = 2              # so many repairs more while the free credit pays: ten laws are many for two tries
 CREDIT_TRIES = (3, 2)           # so many spines and so many wordings while the free credit pays the paper; else OWN_TRIES
@@ -1147,7 +1148,7 @@ def desc_hook_of(d, title=""):
     return out
 
 
-HERO_AGES, HERO_SEXES = ("child", "teen", "adult", "old"), ("her", "him")
+HERO_AGES, HERO_SEXES = ("child", "teen", "adult", "old"), ("her", "him")      # an older film's hero may be young; a new one is asked for as "adult" or "old" (HERO_SHAPE, 1 Jan 2027)
 
 
 def _hero_kind_read(kind):
@@ -1171,9 +1172,6 @@ def _hero_kind_faults(kind, heroes=()):
     except ValueError as e: return [str(e)]
     F = []; hs = [h for h in heroes or () if isinstance(h, dict)]
     if hs:
-        last = hs[-1]
-        if k["age"] == str(last.get("age") or "").strip().lower() and k["sex"] == str(last.get("sex") or "").strip().lower():
-            F.append("hero_kind age and sex are the same as the last hero: another person must differ in age or sex from the last one")
         for h in hs[-4:]:
             diff = sum(1 for key in ("age", "sex", "day", "home") if str(k.get(key) or "").strip().lower() != str(h.get(key) or "").strip().lower())
             if diff < 2:
@@ -1182,11 +1180,11 @@ def _hero_kind_faults(kind, heroes=()):
     return F
 
 
-HERO_SHAPE = '\nIn the spine JSON also "hero_kind": {"age": "child|teen|adult|old", "sex": "her|him", "day": "what they do for a living or all day", "home": "the kind of place they live in"} - who the hero is.'
+HERO_SHAPE = '\nIn the spine JSON also "hero_kind": {"age": "adult|old", "sex": "her|him", "day": "what they do for a living or all day", "home": "the kind of place they live in"} - who the hero is.'
 
 
 def _hero_ask(heroes=()):
-    order = "another person: at least two of the four differ from each of these, and age or sex from the last one; who he is must belong to THIS story"
+    order = "another person, always a grown-up: at least two of the four differ from each of these, first of all his day and his home; who he is must belong to THIS story"
     return HERO_SHAPE + "\nTHE LAST FOUR HEROES, oldest first:\n" + json.dumps(list(heroes or ()), ensure_ascii=False) + "\n" + order
 
 
@@ -1213,10 +1211,20 @@ def _hero_history(ep=""):
     return out[-4:]
 
 
+def _said_aloud(people):
+    """1 Jan 2027: two things only the voice reads (comicfilm._story): "huge" (a being far larger than a human speaks deeper) and "ear" (a name as it is said aloud; the captions keep the name). Both are extras: what is not needed or not readable is left out, never refused."""
+    letters = lambda x: re.sub(r"[^a-z]", "", str(x or "").casefold())
+    for p in people if isinstance(people, list) else []:
+        if not isinstance(p, dict): continue
+        if p.get("huge") is not True: p.pop("huge", None)
+        if "ear" in p and (not isinstance(p["ear"], str) or not re.fullmatch(r"[A-Za-z][A-Za-z' -]{1,39}", p["ear"].strip()) or letters(p["ear"]) == letters(p.get("name"))): p.pop("ear")
+
+
 def read_spine(d, strict=False, last="", title="", power=None, counted=True):
     """The spine as code holds it: every field there, 9 to 20 scenes of 15 to 50 s joined by BUT or SO, each changing who has what, from the third on two things of the hero's in each other's way,
     every planted thing paid, 3 to 4 people with a want, a habit, a voice of storysound.CAST and the scene it moves us in, the first picture again, the choice, 2 to 3 ways out shut by 50 s,
     3 carries, 6 to 12 uses of the power (uses_faults). A field of Job 82 that is there must be right; one that is missing is a soft fault (soft_faults), refused only when strict (a paper the spine step or the mend just wrote)."""
+    _said_aloud(d.get("people"))
     miss = [k for k in SPINE_KEYS if k not in d]
     if miss: raise ValueError(f"the spine lacks {', '.join(miss)}")
     if strict and (F := soft_faults(d)):
@@ -1242,7 +1250,7 @@ def read_plot(d, last="", title="", power=None):
     for i, s in enumerate(sc): _text(s.get("what"), f"scene {i + 1} (what happens)")
     pp = [p for p in d.get("people") or [] if isinstance(p, dict) and str(p.get("name") or "").strip()] if isinstance(d.get("people"), list) else []
     if len(pp) < STORY_LEAST[1]: raise ValueError(f"{len(pp)} people with a name: name the hero first, then who is loved and who is against him")
-    d["scenes"], d["people"] = sc, pp
+    d["scenes"], d["people"] = sc, pp; _said_aloud(pp)
     for k in ("want", "secret", "bill", "first", "last"): d[k] = str(d.get(k) or "")
     if "gives_up" in d and not isinstance(d["gives_up"], dict): d["gives_up"] = {"what": " ".join(str(d["gives_up"] or "").split())}      # RULES 51: the loss as a plain sentence is the loss
     if not isinstance(d.get("planted"), list): d["planted"] = []
@@ -1605,35 +1613,35 @@ def _prompt(*parts): return "\n\n".join(p for p in parts if p)
 
 ROOM = """You write the words of a story film of %s to %s minutes, %s
 THE LAW of these films follows. Every point of it is a rule for you, above all the section THE ARC AND THE ENDS."""
-SPINE = """STEP: THE SPINE. Out of the idea below, build the story's spine. Answer ONLY with this JSON:
-{"want": "what the hero wants", "secret": "what the hero hides, and from whom", "rule": "the ONE rule of the power, one sentence",
- "bill": "the bill that comes out of the power's own logic: what it takes from the hero", "reasons": {"funny": "the first reason, the funny one", "true": "the later, deeper, true one"},
- "scenes": [{"what": "one or two sentences", "join": "BUT or SO (the first scene: empty)", "has": {"name": "what this person has after the scene"}, "s": its seconds, 15 to 50,
-   "seen": "what its picture shows", "clash": "from the third scene on: two things the hero started that run at once and get in each other's way"}],
- "planted": [{"id": "one word", "plant": scene number where it is planted, "pay": later scene number where it pays}],
- "first": "the first picture", "last": "the last picture (the first one returns, one thing changed)",
- "first_again": "what the viewer sees in the first picture when it returns in the middle that he could not know before",
- "gives_up": {"what": "what he loses for good at that choice, at most 12 words, with its number", "kind": "%(losses)s", "scene": its scene, "gets": "the person he gets instead"},
- "choice": {"could": "what the hero could do that gives him everything", "instead": "what he does instead", "own": "why what he gives up is his own"},
- "ways_out": [{"way": "a way a clever viewer would think of to get round the rule", "shut": "the picture in which it is shut", "at": its second, at most 50}],
- "people": [{"name": "the hero first", "want": "what he wants", "habit": "one funny habit", "voice": "%(voices)s", "sex": "he or she", "i": true if the I, "moves": scene number where the habit comes back and moves us}],
- "carries": [{"bit": "a step that bit the hero in the first half", "bit_scene": its scene, "scene": the scene in the last quarter where the same thing carries him}],
+SPINE = """STEP: THE SPINE. Find in the idea below the ONE great moment nobody forgets; every scene drives to it. Answer ONLY with this JSON:
+{"want": "what the hero wants", "secret": "what he hides, from whom", "rule": "the ONE rule of the power, one sentence",
+ "bill": "what the power's own logic takes from the hero", "reasons": {"funny": "the first reason", "true": "the later, deeper one"},
+ "scenes": [{"what": "one or two sentences", "join": "BUT or SO (first: empty)", "has": {"name": "what he has after the scene"}, "s": seconds, 15 to 50,
+  "seen": "what its picture shows", "clash": "from scene 3 on: two things the hero started that get in each other's way"}],
+ "planted": [{"id": "one word", "plant": scene number, "pay": later scene number}],
+ "first": "the first picture", "last": "it again, one thing changed",
+ "first_again": "what it shows, back in the middle, that we could not know before",
+ "gives_up": {"what": "what he loses for good, at most 12 words, with its number", "kind": "%(losses)s", "scene": its scene, "gets": "the person he gets instead"},
+ "choice": {"could": "what would give him everything", "instead": "what he does", "own": "why the loss is his own"},
+ "ways_out": [{"way": "how a viewer gets round the rule", "shut": "the picture that shuts it", "at": its second, at most 50}],
+ "people": [{"name": "the hero first", "want": "what he wants", "habit": "one funny habit", "voice": "%(voices)s", "sex": "he or she", "i": true if the I, "moves": scene where it comes back and moves us,
+  only where needed, else left out: "huge": true for a being far larger than a human, "ear": "the name as it is said aloud, where an English voice would say it wrong (Oh-ROO-zye)"}],
+ "carries": [{"bit": "what bit the hero in the first half", "bit_scene": its scene, "scene": one in the last quarter where it carries him}],
  "uses": [{"wish": "at most 12 words", "does": "what he does", "result": "SEEN at once", "scene": its scene, "place": "one word", "seen_by": "one|few|crowd|city"}],
-  "send_on": {"line": "THE SEND-ON MOMENT: the one line of it, as it will be said, at most 16 words", "who": "who does what at that moment", "why": "why somebody would send it to a friend", "answers": "what a friend types that this line answers, at most 12 words"},
-  "mirror": "whom we all know, by a habit one sees, at most 14 words, no name",
-  "carrier": "ONE plain word: the object that carries the idea and that a picture can show (a note with the rule on it, a number, a list, the thing wished for)",
-  "dare": {"claim": "at most 14 words, bold, true in the film, a viewer would argue", "ask": "at most 14 words, asks the viewer about himself, one name or trick answers; it names nobody of the film, nor does the claim", "a": "one answer, at most 25 letters", "b": "the other", "for": "why a, as seen", "against": "why b"},
-  "desc_hook": ["60 to 150 letters", "60 to 150 letters"]}
-9 to 20 scenes; every scene changes who has what; 3 to 4 people, everyone who speaks among them; everything planted is paid; 2 or 3 ways out; at least 3 carries.
-FRIEND TO FRIEND, never an advert. A kettle sings at every lie: mirror "You know who says 'on my way' with wet hair."; answers "Only one beer, I swear" (line "The kettle heard that."); dare, splits friends, both sides cost: ask "Which goes first in your house?", a "the kettle", b "the lies", for "It ended a marriage.", against "His daughter believes him."
-A way out, made up: the kettle sings at every lie; "then lie in writing"; at 40 s it sings at a written note.
+ "send_on": {"line": "THE SEND-ON MOMENT: its one line, as said, at most 16 words", "who": "who does what then", "why": "why one sends it on", "answers": "what a friend types that this line answers, at most 12 words"},
+ "mirror": "whom we all know, by a habit one sees, at most 14 words, no name",
+ "carrier": "ONE plain word: a thing one can draw that carries the idea (a note, a number)",
+ "dare": {"claim": "at most 14 words, bold, true in the film, a viewer would argue", "ask": "at most 14 words, asks the viewer about himself; it names nobody of the film, nor does the claim", "a": "one answer, at most 25 letters", "b": "the other", "for": "why a, as seen", "against": "why b"},
+ "desc_hook": ["one", "two"]}
+9 to 20 scenes; each changes who has what; 3 to 4 people, everyone who speaks among them; 2 or 3 ways out; at least 3 carries.
+The first deed of the power, or the first impossible event without a power, is done by second 5; no line before it may explain, except who he is. Right (two lines): "the god's eyes are open", "the god's first deed is done". Wrong (two lines): "the rule is ...", "what happened before ...".
 6 to 12 uses: each grants an everyday wish the viewer has had, seen within five seconds, bigger than the last, before more people, the first by second 5; never a thing a phone call could settle.
-The first deed of the power, or the first impossible event without a power, is done by second 5; no line before it may explain (what the rule is, what happened before), except who he is: a line may say who he is before the first deed. Right (two lines): "the god's eyes are open in the first picture", "the god's first deed is done by second 5". Wrong (two lines): "the rule is ...", "what happened before ...".
-Only where the idea itself shuts its people into one place: "one_place": true, and beside it "one_place_why": "the reason in words"; else leave both out.
-A use, made up: a pencil whose drawings come true; he draws a boat, it floats.""" % {"voices": "|".join(VOICE_KEYS), "losses": "|".join(LOSSES)}
+A use, made up: a pencil draws a boat, it floats.
+FRIEND TO FRIEND, never an advert. For one day he hears what people think: mirror "You know who says 'I'm fine' with both fists shut."; answers "All good, don't worry" (line "Third time today."); dare, splits friends, both sides cost: ask "Would you switch it off again?", a "leave it on", b "switch it off", for "One of them meant every kind word.", against "Only one did." / A way out, made up: "I'll wear headphones"; at 40 s he hears his own name.
+Only if the idea shuts all into one place: "one_place": true, "one_place_why": "the reason"; else neither.""" % {"voices": "|".join(VOICE_KEYS), "losses": "|".join(LOSSES)}
 PLOT_WORDS = (("6 to 12 uses: each grants an everyday wish the viewer has had, seen within five seconds, bigger than the last, before more people, the first by second 5; never a thing a phone call could settle.",
                "6 to 12 uses: each grants a wish the viewer really has, at a size nobody has ever seen, against something that should win; its result is seen at once, each is bigger than the last and before more people, the first is done by second 5; never a household chore, never a thing a phone call could settle."),
-              ("A use, made up: a pencil whose drawings come true; he draws a boat, it floats.", "A use, made up: the flood stands at the last street; he says one word, and a mountain rises under the whole town."),
+              ("A use, made up: a pencil draws a boat, it floats.", "A use, made up: the flood stands at the last street; he says one word, and a mountain rises under the whole town."),
               ('"seen": "what its picture shows"', '"seen": "what its picture shows, at its greatest"'))      # RULES 42
 STRANGER = """You are a stranger. You know nothing of this story but the scenes below. Answer ONLY with this JSON:
 {"retell": "the story told back in five sentences", "rule": "the one rule of the power, as you understood it", "loss": "what the hero loses, as you understood it",
@@ -1742,7 +1750,7 @@ def plot_step(text):
 
 
 KIND_CUT = (' "uses": [', "6 to 12 uses:", "A use, made up:")      # the lines of SPINE that hold only for a power
-KIND_WORDS = (("the ONE rule of the power", "the ONE rule"), ("the bill that comes out of the power's own logic: what it takes from the hero", "what it takes from the hero"))
+KIND_WORDS = (("the ONE rule of the power", "the ONE rule"), ("what the power's own logic takes from the hero", "what it takes from the hero"))
 
 
 def kind_step(text):
@@ -1836,10 +1844,10 @@ def _shown_windows(lines, W, ks):
     return "WINDOWS:\n" + json.dumps([{"i": k, "lines": [lines[i] for i in W[k]]} for k in ks])
 
 
-DESC_ASK = "desc_hook, at the end of the spine JSON: two sentences that open the words under the film, 60 to 150 letters each: the situation and what can be lost; never how it ends and never the title again."      # 27 Dec 2026: beside the spine, not in SPINE (its letters are capped)
-SPINE_GOOD = " A spine that stands: he gives up after the middle scene and no later scene holds the lost thing; the uses begin by scene 2 and lie in 4 places or more, half of them seen by a crowd or a city, at most two seen by one, the widest audience again in the last third, no two wishes alike, never three scenes in a row without one; a stranger who reads only the scenes can tell the rule and the loss."
+DESC_ASK = "desc_hook: two sentences to open the text under the film, 60 to 150 letters each: the situation and what can be lost; never how it ends, never the title."      # 27 Dec 2026: beside the spine, not in SPINE (its letters are capped)
+SPINE_GOOD = " A spine stands when he gives up after the middle scene and no later scene holds the lost thing; the uses begin by scene 2, in 4 places or more, half of them seen by a crowd or a city, at most two seen by one, the widest audience again in the last third, no two wishes alike, never three scenes in a row without one; a stranger who reads only the scenes can tell the rule and the loss."
 DESC_ASK += SPINE_GOOD      # Q1: with DESC_ASK it reaches the spine's writer and its mender
-POWER_SPINE_ASK = '\nIn the spine JSON also "power": true if the wish is a power over people, things, time, nature or luck, else false.'      # 27 Dec 2026: asked only where the idea did not say it (an older row): the spine writer decides it then
+POWER_SPINE_ASK = '\nAlso "power": true if the wish is a power over people, things, time, nature or luck, else false.'      # 27 Dec 2026: asked only where the idea did not say it (an older row): the spine writer decides it then
 
 def spine_step(idea, purse, ask, book, lost=(), k=1, others=()):
     from whatifs import telling as TL
@@ -1849,7 +1857,8 @@ def spine_step(idea, purse, ask, book, lost=(), k=1, others=()):
         if not STANDS: raise Held(f"the idea's pitch has {len(pitch)} letters, over {PITCH_MOST}")
         from whatifs.core import log
         log(f"comic writing: the idea's pitch has {len(pitch)} letters: cut to {PITCH_MOST}", "WARN", getattr(purse, "ep", None)); pitch = pitch[:PITCH_MOST].rsplit(" ", 1)[0]      # JOB K17 C: a length is mended in code
-    more = (f"\npitch (THE PITCH: its power, its catch, its price and what sticks stay as they are; all else is yours): {pitch}" if pitch else "") + (f"\nwhat our last films lost, the newest first: {', '.join(lost)}. Never the kind of the first one." if lost else "")
+    own = " ".join(str(idea.get("own") or "").split()) if TK.one() else ""
+    more = (f"\nwhat he says to himself (the dare and the send-on moment touch THIS): {own}" if own else "") + (f"\npitch (THE PITCH: its power, its catch, its price and what sticks stay as they are; all else is yours): {pitch}" if pitch else "") + (f"\nwhat our last films lost, the newest first: {', '.join(lost)}. Never the kind of the first one." if lost else "")
     bt = _hit_teaches(idea)
     if bt:
         more = (more + "\n\n" + bt) if more else "\n\n" + bt
@@ -2482,6 +2491,8 @@ def write(idea, ep, ask=None, spent=None, keep=None, stop=None, work=None, next_
         raise NotTold("telling: the reply could not be read twice (no story was told): while films are painted no paper is written line by line")
     if told:      # T1: the words are final; the paper divides them and nothing after rewrites them
         spine = dict(spine, telling=told); lines, chapters = TL.paper(told, spine, purse, ask, book); lines = one_place(lines); said, found, yard = [], {}, None
+        if (heard := TL.listened(book)) is not None: spine["listener"] = heard      # 1 Jan 2027: his score of the telling that was kept, 0 to 10, whole: which waiting story is filmed next; missing where nobody listened, never a 0
+        if said := TL.unjudged(book): spine["unjudged"] = said      # no answer is never read as good: it is written on the film
     else:
         lines, chapters = best("words", tries[1], lambda k, made: words_step(spine, purse, ask, book, k), lambda v: "\n".join((f"{l['who']}: " if l.get("who") else "") + _heard_seen(l) for l in v[0]), purse, ask, book, lambda v: broken_n(v, spine))
         lines = _opinion(lambda: weak_step(lines, purse, ask, book, spine), lines, ep)

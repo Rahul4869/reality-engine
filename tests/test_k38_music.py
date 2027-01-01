@@ -80,8 +80,8 @@ def test_the_order_is_the_films_own_story_and_holds_none_of_its_words():
     assert got[-1]["at"] == pytest.approx(170, abs=1.0) and got[0]["at"] <= 40
 
 
-def test_three_pieces_up_to_855_seconds_and_four_above():      # 1 Jan 2027 (order 8, job 100 b): it was four from 360 s on; the price of the fourth is kept for a second try
-    assert MM.pieces_n(200.0) == MM.pieces_n(525.0) == MM.pieces_n(855.0) == 3 and MM.pieces_n(860.0) == 4
+def test_three_pieces_or_four_as_the_film_is_long():
+    assert MM.pieces_n(200.0) == 3 and MM.pieces_n(525.0) == 4
 
 
 # ------------------------------------------------------------------ the buying
@@ -163,9 +163,9 @@ def test_the_films_sound_step_asks_for_its_music_first(tmp_path, monkeypatch):
 
 def test_the_films_price_and_its_stop_count_it(film, setting):
     line = next(x for x in CG.paid_steps("long", seconds=525.0) if x["key"] == "film_music")
-    assert line["usual_inr"] == pytest.approx(3 * 0.10 * FX) and line["most_inr"] == pytest.approx(0.40 * FX)
+    assert line["usual_inr"] == pytest.approx(4 * 0.10 * FX) and line["most_inr"] == pytest.approx(0.40 * FX)
     p = {"id": "Q", "seconds": 525.0}; price, rest = CF.price_inr(p), CF.rest_inr(p, "pictures")
-    assert MM.left_inr(p) == pytest.approx(3 * 0.10 * FX + MM.ASK_MOST_INR) and MM.left_inr(dict(p, music={})) == 0
+    assert MM.left_inr(p) == pytest.approx(4 * 0.10 * FX + MM.ASK_MOST_INR) and MM.left_inr(dict(p, music={})) == 0
     setting("FILM_MUSIC_MADE_ON", "FALSE")
     assert CF.rest_inr(p, "pictures") == rest      # no gate keeps it free: it never takes the room of a painting or a moving scene
     assert price - CF.price_inr(p) == pytest.approx(0.40 * FX + MM.ASK_MOST_INR) and not any(x["key"] in ("film_music", "film_composer") for x in CG.paid_steps("long"))      # the composer's ask too

@@ -131,6 +131,7 @@ def note(d):
     k = of(d)
     if not k: return ""
     lines = blocks().get(k) or f"{ANY}\n{_own_said(k)}"      # a kind of its own has no viewer of its own: the channel's
+    if own := viewer(d).removeprefix("THE VIEWER YOU ARE. "): lines = lines.replace(own, f"{own} {MOST_OFTEN}", 1)
     return f"THIS FILM'S KIND: {k}. Everything serves its one viewer.\n{lines}"
 
 def viewer(d):
@@ -138,7 +139,8 @@ def viewer(d):
     k = of(d); m = re.match(r"FOR: (.+?\. LEAVES .+?\.)", blocks().get(k, ""), re.S); return "THE VIEWER YOU ARE. " + m.group(1) if m else ""
 
 # The owner, 30 Dec 2026: every department works for a viewer who has an age. YouTube's adult ad audience in October 2026: 25 to 34 is its largest group (20.9 %), men of that age the largest single one; 18 to 24 is 14.1 %.
-ANY = "FOR: a grown-up of 18 to 34, most of all a man of about 25, who scrolls at night, has seen a hundred such films and dreams of living the impossible. LEAVES when it is small and ordinary, when nothing is at stake, and at once when it looks or sounds made for children."      # the channel's one viewer, until the story has its kind
+ANY = "FOR: a grown-up of 18 to 34, most of all a man of 25 to 34, home from work, tired, thumb on the screen, sound sometimes off, who has seen a hundred such films and wants to be the one it all depends on. LEAVES when it is small and ordinary, when nothing is at stake, when the hero begs or explains twice, and at once when it looks or sounds made for children."      # the channel's one viewer, until the story has its kind
+MOST_OFTEN = "Most often he is a man of 25 to 34, home from work, tired, thumb on the screen, sound sometimes off."      # 1 Jan 2027: behind each kind's own viewer
 GROWN_UP = {      # the one line each craft needs so that it works for him
     "idea": "At stake is what grown lives turn on: love, betrayal, money, work, standing, time, death; never a children's adventure.",
     "story": "Told dry, clever and quick: it says less than it knows, never explains the joke, never teaches, no baby talk.",
@@ -149,15 +151,15 @@ GROWN_UP = {      # the one line each craft needs so that it works for him
     "title": "It speaks to what somebody of that age secretly wants.",
     "judge": "Would somebody of 25 think this is made for children? Name the place: a yes is a fault and goes back."}
 HE_IS_IN_IT = {      # 30 Dec 2026 (his 1697, 1698), from 140 rated films: what won is a wish or a fear of the viewer's OWN, understood in half a second. One line at four places: the idea and its judge, the story, the first seconds and the thumbnail, the one viewer of the finished film
-    "he_idea": "Has a man of 25 already imagined, wished or feared exactly this about HIMSELF? Its \"wish\" says it in his own words. Another person's story, a family matter or only clever: throw it away. Heroes are grown-ups; no school. A power is in YOU, never in a thing.",
-    "he_judge": "own = the secret wish or fear of a man of 25 about HIMSELF that this idea is, in one sentence of his own words; \"no\" when it is another person's story, a family matter, only clever, or a copy of a film that exists; \"no: \" and why.",
-    "he_story": "Hero (\"you\" or \"I\"): grown and young, with ONE want everybody knows. The first five seconds are the most charged moment, already happening to him. It is played, not reported.",
+    "he_idea": "Has a man of 25 already imagined, wished or feared exactly this about HIMSELF? Its \"wish\" says it in his own words. Another person's story, a family quarrel he only watches, or only clever: throw it away. A brother, a father or a friend HE can lose is his own wish. Heroes are grown-ups; no school. A power is in YOU, never in a thing.",
+    "he_judge": "own = the secret wish or fear of a man of 25 about HIMSELF that this idea is, in one sentence of his own words; \"no\" when it is another person's story, a family quarrel he only watches, only clever, or a copy of a film that exists; \"no: \" and why.",
+    "he_story": "Hero (\"you\" or \"I\"): grown and young, with ONE want everybody knows. From the first sentence to the last nobody under 18 is in danger or in love; where years pass, they begin at eighteen or later. The first five seconds are the most charged moment, already happening to him. It is played, not reported.",
     "he_picture": "The first seconds: he is IN the picture, calm, wanted or hunted; one impossible thing, one secret only the viewer sees.",
     "he_viewer": "Did you ever see yourself in it? From which second? Where did it become somebody else's story?"}
 LINES = {**GROWN_UP, **HE_IS_IN_IT}
 STEPS = {      # every step of the painted road that asks a model by name (comicwrite's and comicidea's purses) and the crafts it works for; a step that is not here is a step without its viewer, and a test turns red
     "wish": (), "ideas": ("idea", "he_idea"), "judge": ("judge",), "titles": ("title",), "more_titles": ("title",), "promise": ("idea",), "promise_pick": ("judge",), "telling": ("story", "he_story", "narrator"), "telling_kind": (), "telling_reader": ("judge",), "telling_mend": ("story",), "openings": ("story", "he_story", "narrator"), "openings_pick": ("judge",),
-    "spine": ("idea", "he_story"), "guess": (), "strangers": ("judge",), "choose": ("judge",), "mend": ("story",), "words": ("pictures",), "weak": ("story",), "readers": ("judge",), "bored": ("story",), "thumb_check": ("judge",), "laws": ("story",),
+    "spine": ("idea", "he_story"), "guess": (), "strangers": ("judge",), "choose": ("judge",), "mend": ("story",), "words": ("pictures",), "look": ("pictures",), "weak": ("story",), "readers": ("judge",), "bored": ("story",), "thumb_check": ("judge",), "laws": ("story",),
     "retell_a": (), "retell_b": (), "retell_c": (), "retell_judge": (), "retell_judge2": (), "retell_mend": ("story",), "retell_mend2": ("story",), "shots": ("pictures", "movement"), "reshoot": ("pictures", "movement"), "moments": ("pictures", "movement"),
     "master_acting": ("movement",), "master_light": ("pictures",), "master_sound": ("sound",), "paint_sheets": ("pictures",), "paint_shots": ("pictures", "movement", "he_picture"), "hookwords": ("title",), "rooms": ("pictures",), "chapters": ("title",), "hour": ("story", "title"), "topics": (), "ourkinds": (), "worldcard": ("idea",)}
 _NAMED = re.compile(r"THE ONE VIEWER\. |THE VIEWER YOU ARE\. |THIS FILM'S KIND: ")      # his sentence stands there already
@@ -165,7 +167,7 @@ _NAMED = re.compile(r"THE ONE VIEWER\. |THE VIEWER YOU ARE\. |THIS FILM'S KIND: 
 def one(d=None, power=False, be=False):
     """30 Dec 2026, ONE VIEWER: the shared sentence at the head of every order and every look of a painted, told film: its kind's own viewer, else the channel's (ANY). be = the one asked IS that viewer. "" on every other road."""
     from whatifs import comicwrite as CW
-    said = viewer(d) or (viewer({"tell_kind": "POWER"}) or ANY if power else ANY) if on() and (of(d) or CW.painted_told()) else ""
+    own = viewer(d) or (viewer({"tell_kind": "POWER"}) if power else ""); said = (f"{own} {MOST_OFTEN}" if own else ANY) if on() and (of(d) or CW.painted_told()) else ""
     said = said.removeprefix("THE VIEWER YOU ARE. "); return ("THE VIEWER YOU ARE. " if be else "THE ONE VIEWER. ") + said if said else ""
 
 def at_head(system, d=None, power=False, be=False, was="", craft=""):

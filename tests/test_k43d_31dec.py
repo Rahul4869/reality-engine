@@ -116,11 +116,9 @@ def test_after_a_great_deed_the_next_take_waits_and_the_next_pause_gives_it_back
     for u, m in zip(units, moved): assert np.allclose(_cut(x, u["start"] + .02, u["end"] - .02)[:int(.9 * R)], _cut(y, m["start"] + .02, m["end"] - .02)[:int(.9 * R)], atol=1e-3)
 
 
-def test_silence_is_laid_inside_a_take_only_after_a_strike_or_the_climax():
-    """1 Jan 2027 (order 3 for the long films): a told film is spoken in long takes, and nearly every deed lay inside one; until then no take was ever opened."""
-    x, units = _told(takes=("0.0", "0.1", "0.1", "0.2")); y, moved, alone = BR.room_for_the_blow(x, units, [{}, {"big": True}, {}, {}], R)
+def test_no_silence_is_laid_inside_a_take():
+    x, units = _told(takes=("0.0", "0.1", "0.1", "0.2")); y, moved, alone = BR.room_for_the_blow(x, units, [{}, {"climax": True}, {}, {}], R)
     assert alone == [] and np.array_equal(x, y) and moved == units
-    y, moved, alone = BR.room_for_the_blow(x, units, [{}, {"climax": True}, {}, {}], R); assert len(alone) == 1 and alone[0][2] - alone[0][1] == pytest.approx(BR.ALONE_S, abs=.02)
 
 
 def test_the_blow_waits_for_the_word_and_has_the_music_to_itself():

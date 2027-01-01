@@ -21,8 +21,8 @@ Written ahead, a paper's Claude steps go through Message Batches at half price; 
 | the writer's step master_light: 1 call(s) | 1 | 6.05 | 3.02 | 25.07 | 12.54 |
 | the writer's step master_sound: 1 call(s) | 1 | 8.07 | 4.04 | 27.09 | 13.54 |
 | the told road's step telling: 1 call, 3 at most | 1 | 42.36 | 21.18 | 127.08 | 63.54 |
-| the told road's step telling_reader: 1 call, 2 at most | 1 | 3.23 | 1.61 | 6.46 | 3.23 |
-| the told road's step telling_mend: 1 call, 2 at most | 1 | 6.05 | 3.02 | 12.10 | 6.05 |
+| the told road's step telling_reader: 2 call, 3 at most | 2 | 8.06 | 4.03 | 12.09 | 6.04 |
+| the told road's step telling_mend: 1 call, 3 at most | 1 | 6.05 | 3.02 | 18.15 | 9.07 |
 | the told road's step openings: 1 call, 1 at most | 1 | 6.05 | 3.02 | 6.05 | 3.02 |
 | the told road's step openings_pick: 1 call, 1 at most | 1 | 1.51 | 0.76 | 1.51 | 0.76 |
 | one mend of the paper by the film's laws, usually; repairs at most | 0 | 0.00 | 0.00 | 0.00 | 0.00 |
@@ -31,12 +31,12 @@ Written ahead, a paper's Claude steps go through Message Batches at half price; 
 | painted sheets: one wide picture a sheet (PAINT_SHEETS_MAX sheets a film), cut, checked and measured once and one in five again usually, a bad sheet ordered once more with its fault named then given up, all twice at most; kept sheets are never bought again | 24.0 | 346.06 | 346.06 | 576.76 | 576.76 |
 | the loud covers: the ideas, three pictures and one look; a fourth, a fifth and two second tries only while two have not passed | 1 | 36.74 | 36.74 | 70.64 | 70.64 |
 | the painted covers: one painting over each drawn cover and one look beside the drawing; one second try in all at most | 0 | 0.00 | 0.00 | 25.42 | 25.42 |
-| the music made for this film: three or four pieces, a bad one made once again, never over its cell of the most | 3 | 35.67 | 35.67 | 47.56 | 47.56 |
+| the music made for this film: three or four pieces, a bad one made once again, never over its cell of the most | 4 | 47.56 | 47.56 | 47.56 | 47.56 |
 | the composer's paper for that music: one short ask of our own reader, once more where it cannot be read | 1 | 2.50 | 2.50 | 4.00 | 4.00 |
 | two more titles for YouTube's own test: one small call of the title writer when a painted film's covers stand | 1 | 8.00 | 8.00 | 12.00 | 12.00 |
 | the two covers beside eight real ones, one look each; a new try after them is looked at alone and once on the shelf | 2 | 2.68 | 2.68 | 5.36 | 5.36 |
 | the looks at the finished film: its check and the door's judge; mend rounds and redraws asked again at most | 2 | 44.59 | 44.59 | 225.16 | 225.16 |
-| one long film, painted places apart | | 736.25 | 643.68 | 1,739.74 | 1,428.23 |
+| one long film, painted places apart | | 752.97 | 657.99 | 1,751.42 | 1,434.06 |
 | its stop (the most one film may cost) | | | | | 1,500 |
 
 ## One Short
@@ -49,7 +49,7 @@ Written ahead, a paper's Claude steps go through Message Batches at half price; 
 
 | line | count | usual (Rs) |
 |---|---|---|
-| 8 long films at what a painted, moving film costs (Rs 1,460 each) | 8 | 11,681.12 |
+| 8 long films at what a painted, moving film costs (Rs 1,477 each) | 8 | 11,815.12 |
 | their moving scenes past the machine's free dollars | 8 | 523.16 |
 | 8 Shorts, each staged anew from a scene of a film | 8 | 480.00 |
 | their moving pictures on the machine | 8 | 760.96 |
@@ -61,8 +61,8 @@ Written ahead, a paper's Claude steps go through Message Batches at half price; 
 | one repair: a build and its second reading | 1 | 235.03 |
 | kept free for what no estimate knows (not spent) | 1 | 300.00 |
 | the month's top | | 14,750 |
-| planned | | 14,425.12 |
-| left under the top | | 324.88 |
+| planned | | 14,559.12 |
+| left under the top | | 190.88 |
 
 ## What gives way first when it gets tight
 

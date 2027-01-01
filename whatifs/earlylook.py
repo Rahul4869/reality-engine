@@ -15,7 +15,7 @@ SYSTEM = "You are the one viewer of a story film that is not moving yet. You see
 ASK = ("The numbered pictures are the scenes of one film in their order, each with its second; under SCENES are the words heard over each. "
        "First, picture 1 alone: what do you ask yourself? If nothing, it is weak. "
        "Name at most six weak scenes, the worst first: not understood at once; the picture does not show what the words say, or smaller than told; a god, king, monster or wonder does not look like what its name promises; "
-       "the same person or place looks like another one; the face that matters is too small to read on a phone; too dark to read on a phone; you would leave here. Say in one plain sentence what each should show. "
+       "the same person or place looks like another one; you would leave here. Say in one plain sentence what each should show. "
        'Answer: {"asks": "<at picture 1, or empty>", "weak": [{"n": <scene>, "why": "<a few words>", "shows": "<what it should show>"}], "strongest": <scene>}')
 FIRST_SHOWS = "the impossible thing itself, in the very second it happens to somebody, so that anybody asks how this can be"      # what the first picture is painted anew for when it made the viewer ask nothing and he did not say what it should show
 COMPARE_SYSTEM = "You compare two paintings of one scene of a story film, painted twice. Answer with JSON only."
@@ -122,7 +122,7 @@ def _repaint(p, script, v, wd, painted, e, by):
                 painted["fields"][str(f["name"])] = {"pic": os.path.relpath(str(f["file"]), wd).replace(os.sep, "/"), "points": points[j] if isinstance(points, list) and j < len(points) and isinstance(points[j], dict) else {},
                                                      "ground": sh.get("ground") or "green", "moment": True}
             for f in sh.get("fields") or ():
-                if f.get("face") and f.get("name") in painted["fields"]: painted["fields"][f["name"]].update({k: f[k] for k in ("face", "face2", "eyes") if f.get(k)})
+                if f.get("face") and f.get("name") in painted["fields"]: painted["fields"][f["name"]].update({k: f[k] for k in ("face", "face2") if f.get(k)})
             painted["sheets"].append(sh)
             SF._store(p, f"paint-{sid}", wd, [os.path.relpath(str(f["file"]), wd) for f in rec["fields"] if f.get("file")], {"sheet": sid})
         else: log(f"comic film {p['id']}: the early look: a new painting is not usable ({scrub(str(rec.get('fault')))[:100]}): the first stays", "WARN", p["id"])

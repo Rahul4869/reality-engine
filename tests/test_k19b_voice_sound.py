@@ -39,10 +39,10 @@ def test_a_told_films_places_never_carry_the_room_before_them():
     heard = [SS.place(w) for _a, _b, w in SO._room_runs(rows, sp)]
     assert heard[:4] == ["kitchen", "desert_wind", "beach", "wind_leaves"] and heard[5] == "sea" and len(heard) == 6, heard
     y = SO.rooms(rows, sp, 18 * SS._SR, np.random.default_rng(1)); part = lambda i: float(np.abs(y[int((3 * i + 0.5) * SS._SR):int((3 * i + 2.5) * SS._SR)]).max())
-    assert part(1) > 0 and part(3) > 0 and 0 < part(4) < .5 * part(3)      # 1 Jan 2027 (order 8.6): a place we have no recording of is quiet air through its walls, no longer dead silence; never its set's street
+    assert part(1) > 0 and part(3) > 0 and part(4) == 0.0      # a place we have no recording of is quiet
 
 def test_a_window_is_not_heard_as_a_howling_wind():
-    assert [SS.place(w) for _a, _b, w in SO._room_runs([{"kind": "scene", "place": "window", "light": "day"}], [(0, 90)])] == ["air"]      # no recording of that name
+    assert [SS.place(w) for _a, _b, w in SO._room_runs([{"kind": "scene", "place": "window", "light": "day"}], [(0, 90)])] == ["air"]      # no recording of that name: quiet
 
 def test_a_card_still_keeps_the_room_it_stands_in():
     rows = [{"kind": "scene", "place": "kitchen", "light": "day"}, {"kind": "insert", "place": "kitchen"}, {"kind": "scene", "place": "kitchen", "light": "day"}]

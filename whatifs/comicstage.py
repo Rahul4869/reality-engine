@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import contextlib, glob, hashlib, json, math, os, re, shutil, subprocess, tempfile
 
-from whatifs import comicshots as CS, stagerows as SR, truecolour as TC
+from whatifs import comicshots as CS, stagerows as SR
 from whatifs.core import S, log, scrub
 
 STAGE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "stage")
@@ -147,7 +147,7 @@ def laid_own(script):
         except Exception: pass
         clear_own(files)
 
-SHAPE = TC.CODED      # a JPEG is full range and coded the old way, and says so; the pieces of a film are not, and they are joined as they are. It was told that every picture is full range: a finished scene, which is not, was pressed twice (black 8 became 23, white 250 became 231)
+SHAPE = "scale=in_range=full:out_range=limited,format=yuv420p,setparams=colorspace=unknown"      # a JPEG is full range; the other pieces of a film are not, and they are joined as they are
 scenes = CS.scenes      # [[row indices]]: the rows in a row with one place
 
 
@@ -569,7 +569,7 @@ def files(rows, clock, fps=SR.FPS, size=(), skins=None, out=None):
         if k > 0 and shots and (shots[0].get("camera") or {}).get("join") == "dive": add(k - 1)      # a dive mixes the neighbour's picture in
         if k + 1 < len(P) and shots and shots[-1].get("dive_out"): add(k + 1)
         extra = "|painted:" + ",".join(ex) if ex else ""
-        names.append(f"scene{k:03d}_" + hashlib.md5((json.dumps(p, sort_keys=True) + stage_mark(p["place"]) + own_mark(p["shots"]) + tag + extra + SHAPE).encode()).hexdigest()[:12] + ".mp4")
+        names.append(f"scene{k:03d}_" + hashlib.md5((json.dumps(p, sort_keys=True) + stage_mark(p["place"]) + own_mark(p["shots"]) + tag + extra).encode()).hexdigest()[:12] + ".mp4")
     return names
 
 
@@ -596,7 +596,7 @@ def code_words(fps, size=()):
     if fps >= 50:
         i = c.index("-crf"); del c[i:i + 2]
         c += ["-b:v", "16M", "-maxrate", "16M", "-bufsize", "32M", "-level", "4.2"]
-    return ["-vf", scale + SHAPE, *c, *TC.TAGS]
+    return ["-vf", scale + SHAPE, *c]
 
 
 def note_file(p, got, path):

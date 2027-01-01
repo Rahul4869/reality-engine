@@ -494,7 +494,7 @@ _REAL_WRITE_TOKENS = (
     ("paint_shots", 1, "story_reader", 6000, 5000, 1500),
 )
 
-_REAL_TOLD_TOKENS = (("telling", 1, "story_writer", 3500, 2400, 14000), ("telling_reader", 1, "story_reader", 3000, 1300, 500), ("telling_mend", 1, "story_writer", 3500, 300, 2000), ("openings", 1, "story_writer", 1500, 400, 1600), ("openings_pick", 1, "story_reader", 900, 100, 1000))      # RULES 84: the told road's own steps
+_REAL_TOLD_TOKENS = (("telling", 1, "story_writer", 3500, 2400, 14000), ("telling_reader", 2, "story_reader", 5800, 1500, 500), ("telling_mend", 1, "story_writer", 3500, 300, 2000), ("openings", 1, "story_writer", 1500, 400, 1600), ("openings_pick", 1, "story_reader", 900, 100, 1000))      # RULES 84: the told road's own steps
 
 def realistic_writing_inr(ahead=False):
     """Realistic cost of writing one painted comic paper at live model prices (Claude steps at batch discount when ahead and half_on())."""
@@ -1099,13 +1099,11 @@ def _story(lines, people=(), cast=None, paper=None):
     for l in lines:
         w = str(l.get("who") or "").strip()
         if w and w.upper() != ST.NARRATOR and w not in who: who.append(w)
-    vs = cast or cast_voices(who, people, paper); own = [q for q in people or () if isinstance(q, dict) and str(q.get("name") or "").strip()]; big = {str(q["name"]).strip().lower() for q in own if q.get("huge") is True}
-    figs = [{"id": w, "voice": vs[w], "words": "", **({"huge": True} if w.lower() in big else {})} for w in who]
-    ear = {str(q["name"]).strip(): "-".join(str(q["ear"]).split())[:40] for q in own if isinstance(q.get("ear"), str) and q["ear"].strip()}      # a name spelt for the ear: said so, shown right
+    vs = cast or cast_voices(who, people, paper); figs = [{"id": w, "voice": vs[w], "words": ""} for w in who]
     beats = [{"lines": [{"who": (str(l.get("who") or "").strip() if str(l.get("who") or "").strip().upper() != ST.NARRATOR else "") or ST.NARRATOR, "say": l["say"], "tone": l.get("tone") or "", **({"cut": True} if l.get("cut") or _hold(l) else {}),
                         **({"fresh": True} if at_of(l) is not None or in_of(l) is not None or l.get("opens") else {}), **({"goes_on": True} if l.get("goes_on") else {})}],
               "shots": [{"seconds": LINE_S}], "sound": {"silence": 0, "inside_of": "", "rooms": [], "hits": []}} for l in lines]
-    return {"figures": figs, "beats": beats, **({"ear": ear} if ear else {})}
+    return {"figures": figs, "beats": beats}
 
 def _cheap():
     """The cheaper voice while it is held: the Shorts' voice cell read as ElevenLabs turbo."""
@@ -1231,11 +1229,11 @@ def speak(p, lines, wd, people=(), now=None, paper=None):
     import numpy as np, soundfile as sf
     from whatifs import looks as LK, steward as STW, storyvoice as SV, voice as V
     _one_model(p, lines, wd)
-    if not os.path.exists(os.path.join(wd, "voice0.json")): p["hero_new"] = 1; p["ear_due"] = 1      # a film with paid voices from before the ear keeps them unheard
+    if not os.path.exists(os.path.join(wd, "voice0.json")): p["hero_new"] = 1
     breath = None
     if os.path.exists(os.path.join(wd, "voice0.json")):      # the pieces already paid stay as they were cut
         with open(os.path.join(wd, "voice0.json"), encoding="utf-8") as f: breath = bool(json.load(f).get("breath"))
-    swag = BR.nature(p, paper); told = paper; paper = paper if p.get("hero_new") else None
+    swag = BR.nature(p, paper); paper = paper if p.get("hero_new") else None
     runs = pieces(lines) if breath is None else pieces(lines, breath); cast = _cast(lines, people, paper); units, waves, at, rate, zero = [], [], 0.0, 0, {}; words = lambda k: sum(len(lines[i]["say"].split()) for r in runs[k:] for i in r) / ST.WPS
     def piece_words(k): return sum(len(lines[i]["say"].split()) for i in runs[k]) / ST.WPS
     quiet = {i: s for i, l in enumerate(lines) if (s := silence(l)) is not None}
@@ -1296,33 +1294,17 @@ def speak(p, lines, wd, people=(), now=None, paper=None):
     if lead: waves.insert(0, np.zeros(int(round(lead * (rate or 48000))), np.float32))
     wave = np.concatenate(waves) if waves else np.zeros(1, np.float32)
     units = heard(units, wave, rate or 48000); wave = _level_join(wave, units, lines, rate or 48000)      # the words as heard, then one level a speaker: both before the clock (and the captions from it) is made
-    alone, great = [], set()
-    if BR.on() and S("LAST_MENDS_ON", bool):
-        try: was = len(wave); wave, units = BR.shorter(wave, units, lines, rate or 48000, swag); at += (len(wave) - was) / (rate or 48000)      # where the telling is slower than that of films that win, a pause gives way
-        except Exception as e: log(f"comic film {p['id']}: its slow stretches keep their pauses ({type(e).__name__}: {scrub(e)[:80]})", "WARN", p["id"])
+    alone = []
     if BR.on():      # K43d: one loudness and one nearness for the narrator, and room after his great deeds
         try:
-            wave = BR.other_voices(BR.one_voice(wave, units, lines, rate or 48000), units, lines, rate or 48000); was = len(wave)
+            wave = BR.one_voice(wave, units, lines, rate or 48000); was = len(wave)
             wave, units, alone = BR.room_for_the_blow(wave, units, lines, rate or 48000); at += (len(wave) - was) / (rate or 48000)
-            great = _orders_of({"lines": lines, "paper": told}, clock_of(units)); wave = BR.great_words(wave, units, great, rate or 48000)
         except Exception as e: log(f"comic film {p['id']}: its narrator's voice stays as it was joined ({type(e).__name__}: {scrub(e)[:80]})", "WARN", p["id"])
     wave, units, cut = trim_first(wave, units, rate or 48000)      # counted on 23 films, 27 Dec 2026: the first word starts within FIRST_WORD_MAX_S at its full level; the silence before it is cut and the clock moves with it
     sf.write(os.path.join(wd, "voice.wav"), wave, rate or 48000)
-    from whatifs import voiceear as VE
-    if VE.on() and p.get("ear_due") and p.get("step") == "voice" and not p.get("voice_ear"):      # heard once, before a picture is paid; a passage that is spoken again changes its piece, and the joining costs nothing
-        def anew(ids, tones, to):
-            with _more_voices(), (_cheap() if (p.get("flags") or {}).get("cheap") else LK.voice_pinned(p["voice_model"])):
-                return SV.speak(dict(_story([dict(lines[i], **({"cut": True} if i + 1 in quiet else {}), **({"tone": tones[i]} if i in tones else {})) for i in ids], people, cast, paper), power=swag), p["id"], os.path.join(wd, to), anew=1)
-        if VE.mend(p, lines, units, wd, anew, people): return speak(p, lines, wd, people, now, told)
     clock = clock_of(units); tell_pace(p, lines, clock)
-    if great: clock["great_words"] = sorted(great)      # what the mix may trust: a voice made before 1 Jan 2027 has no louder word
     if alone: clock["alone"] = [[i, round(a - cut, 3), round(b - cut, 3)] for i, a, b in alone]
     return {"seconds": round(at - cut, 3), "units": units, "clock": clock}
-
-def _orders_of(script, clock):
-    """The lines (their numbers) in which the hero's own word does the deed, the loudest few of the film: they are spoken louder than all else, stand on the picture and are not talked down by the music."""
-    from whatifs import eyelaws as EY, stagesound as SO
-    lines = script.get("lines") or []; return {o["line"] for _t, _c, o in EY.loudest([(o["t0"], bool(o["climax"]), o) for o in SO._power_orders(script, clock)])} if lines else set()
 
 def clock_of(units):
     words, out = [], []
@@ -1501,30 +1483,14 @@ def _voice_band(x, rate, size=1 << 16):
     return out[half:half + len(x)]
 
 
-GAP_UP_DB, GAP_LEAST_S, GAP_IN_S, GAP_OUT_S, GAP_BLOW_S = 4.0, 0.6, 0.35, 0.2, 1.3      # 1 Jan 2027: where nobody speaks for so long the music comes forward by so much more (7 dB over its place under the words), in and out in so long; never so shortly before a blow
-def _gap_gain(clock, blows, n, rate):
-    """The bed's gain that lets the music be heard where the story breathes: only in gaps of GAP_LEAST_S and more, before the first word and after the last; 1 under every word and in the silence before a blow."""
-    import numpy as np
-    said = sorted((float(w["t0"]), float(w["t1"])) for w in (clock or {}).get("words") or [] if str(w.get("w") or "").strip()); end = n / rate; t = (np.arange(int(end * 100) + 1) + .5) / 100; g = np.zeros(len(t))
-    if not said: return np.ones(n)
-    gaps, last = [], 0.0
-    for a, b in said: gaps.append((last, a)); last = max(last, b)
-    for a, b in gaps + [(last, end)]:
-        if b - a < GAP_LEAST_S: continue
-        i, j = int(a * 100), int(b * 100) + 1; x = t[i:j]; g[i:j] = np.minimum(1.0 if a <= 0 else np.clip((x - a) / GAP_IN_S, 0, 1), 1.0 if b >= end else np.clip((b - x) / GAP_OUT_S, 0, 1))
-    for h in (float(b["t"]) for b in blows or () if b.get("great") or b.get("deep") or b.get("alone")): g *= np.interp(t, [h - GAP_BLOW_S - .3, h - GAP_BLOW_S, h, h + .4], [1.0, 0.0, 0.0, 1.0])
-    for _i, a, b in (clock or {}).get("alone") or []: g *= np.interp(t, [float(a) - .1, float(a), float(b), float(b) + .3], [1.0, 0.0, 0.0, 1.0])
-    return np.interp(np.arange(n) / rate, t, 10 ** (GAP_UP_DB * g / 20))
-
-def _duck_bed(path, voice_path, clock=None, blows=()):
-    """The bed at path ducked under the talk in voice_path, in place (the mix then sets its steady level as before); clock = its words: where nobody speaks for a while the music comes forward (_gap_gain)."""
+def _duck_bed(path, voice_path):
+    """The bed at path ducked under the talk in voice_path, in place (the mix then sets its steady level as before)."""
     import numpy as np, soundfile as sf
     bed, rb = sf.read(path, dtype="float64"); voice, rv = sf.read(voice_path, dtype="float64")
     n = int(round(len(bed) * rv / rb)) if rb else len(bed); g = _talk_gain(voice, rv, n)
     if rb != rv: g = np.interp(np.arange(len(bed)) / rb, np.arange(len(g)) / rv, g, left=float(g[0]) if len(g) else 1.0, right=float(g[-1]) if len(g) else 1.0)
     g = g[:len(bed)]; rest = g ** BODY_SHARE; x = bed if bed.ndim > 1 else bed[:, None]
     for c in range(x.shape[1]): band = _voice_band(x[:, c], rb); x[:, c] = x[:, c] * rest + band * (g - rest)
-    if clock: x *= _gap_gain(clock, blows, len(x), rb)[:, None]
     sf.write(path, bed.astype(np.float32), rb)
 
 
@@ -1635,12 +1601,9 @@ def bed(script, clock, total, fid, path, rate):
         try:
             room_wave = SO.rooms(script["rows"], sp, n, SS._rng(fid, "stage"), clock, (), None) if sp else np.zeros(n)
         except Exception as e:
-            log(f"comic film {fid}: its rooms were not laid ({scrub(e)[:100]})", "WARN", fid); room_wave = np.zeros(n); SO.SILENT_PLACES.clear(); SOUNDS_LACKED.setdefault(fid, set()).add("the places' own sound")
-        if SO.SILENT_PLACES: SOUNDS_LACKED.setdefault(fid, set()).update(f"the place: {w[:40]}" for w in SO.SILENT_PLACES); SO.SILENT_PLACES.clear()
+            log(f"comic film {fid}: its rooms were not laid ({scrub(e)[:100]})", "WARN", fid); room_wave = np.zeros(n); SOUNDS_LACKED.setdefault(fid, set()).add("the places' own sound")
         holds = PF2.breaths(script, {"clock": clock, "seconds": total})      # where the picture holds, taken before the paper is mended below
         heard = EYE.effects(script, [{"t": float(t), "name": name, "gain": 1.0} for t, name in PF2.hits(script, {"clock": clock, "seconds": total})])      # the stranger's sound mends
-        for h in heard:      # a sound we have no recording of is played by the nearest of its family: no strong deed is silent
-            if (near := SO.nearest(h["name"])) and near != h["name"]: SOUNDS_LACKED.setdefault(fid, set()).add(f"{str(h['name'])[:40]} (played by {near})"); h["name"] = near
         if SC.on(script, total) and not SO.moments(script) and (m := SO.told_moment(script, clock, heard)): script = dict(script, moments=[m])
         strike = SO.deep_strike(script, clock, heard) if SC.on(script, total) else None      # RULES 39: the biggest deed is struck, and the music breaks out on it
         if SC.on(script, total):
@@ -1678,10 +1641,6 @@ def bed(script, clock, total, fid, path, rate):
         for a, b in holds:      # the sound holds with the picture: a breath's depth, the room's own sound less (stagesound.hush)
             i, j = max(0, int((a - 0.1) * SS._SR)), min(n, int((b + SO.BACK_S) * SS._SR) + 1); down = np.interp(np.arange(i, j) / SS._SR, [a - 0.1, a, b, b + SO.BACK_S], [0.0, 1.0, 1.0, 0.0])
             y[i:j] *= 10 ** (-SO.BREATH_DB * down / 20); room_wave[i:j] *= 10 ** (-(SO.BREATH_DB - SO.ROOM_UP_DB) * down[:len(room_wave[i:j])] / 20)
-        if SO.grow_on():      # Job 93: the great moment is heard coming: it grows, narrows and stops dead where its silence begins; never under a word; nothing bought
-            for h, m in SO.grows(script, clock, total, fid):
-                z = np.zeros(n); SO.build(z, h, m); y = y + SO.clear_of_words(z, clock, SS._SR); g = m["build"][0]
-                laid.append([round(h + g["from"], 2), SO.RISER]); plan.append({"t": round(h + g["from"], 3), "name": SO.RISER, "whence": "build", "gain": SO.BUILD_PEAK * g["gain"]})
         y = y + room_wave
         if SC.on(script, total) and (deep := SC._deep_of(script, clock, total)):      # K19: the silence before the greatest deed holds against every other painted sound too (the rooms stay, as on the stage)
             end = strike[0] if strike else deep[0]; a = end - (deep[0] - deep[1])
@@ -1747,35 +1706,24 @@ def sound(p, script, v, wd, under=0.0, reader=None):
     from whatifs import eyemend as EYE, musicmade as MM
     MM.ready(p, script, v, wd)      # the music made for this film, ordered once and kept; where there is none, the library as before
     at = lambda n: os.path.join(wd, n); rate = sf.info(at("voice.wav")).samplerate
-    from whatifs import stagesound as SO; orders = set((v.get("clock") or {}).get("great_words") or ())
-    extra, chk, laid, out = {**{k: -SO.GREAT_WORD_UP_DB for k in orders}, **(EYE.ducks(script, v) or {})} or 0.0, None, [], at("film.mp4"); SOUNDS_LACKED.pop(p["id"], None); more, before = {}, None
+    extra, chk, laid, out = EYE.ducks(script, v) or 0.0, None, [], at("film.mp4"); SOUNDS_LACKED.pop(p["id"], None)
     for _try in range(2):
-        SO.LAST["alone"] = []
-        laid = bed(script, v["clock"], v["seconds"], p["id"], at("bed.wav"), rate); _duck_bed(at("bed.wav"), at("voice.wav"), v["clock"], SO.LAST.get("blows") or ())
-        if orders: SO.word_rooms(at("voice.wav"), v["units"], orders)
-        for b in SO.LAST.get("blows") or (): b.update({"more": more[b["t"]]} if more.get(b["t"]) else {})
+        from whatifs import stagesound as SO; SO.LAST["alone"] = []
+        laid = bed(script, v["clock"], v["seconds"], p["id"], at("bed.wav"), rate); _duck_bed(at("bed.wav"), at("voice.wav"))
         AB.mix(at("bed.wav"), at("voice.wav"), at("mix.wav"), under_db=S("SHORT_BED_UNDER_DB", float) + under, spans=v["units"], extra_db=extra,
                hits=[float(t) for t, n in laid if not str(n).startswith("music:")])
         SS.loud(at("mix.wav"))
         from whatifs import paintfilm as PF
         if staged(script) or PF.is_painted(script): SO.lift(at("mix.wav"))      # what is done in it, against the voice, not as low as the music; after loud(), which presses the voice's peaks
-        VH.duck_file(at("mix.wav"), at("voice.wav"), v["units"], extra_db=extra, hits=SO.guarded(laid), local=True, alone=SO.LAST["alone"])      # the lifted deeds too: nothing over a word stands loud
+        VH.duck_file(at("mix.wav"), at("voice.wav"), v["units"], extra_db=extra, hits=[float(t) for t, n in laid if not str(n).startswith("music:")], local=True, alone=SO.LAST["alone"])      # the lifted deeds too: nothing over a word stands loud
         AB.master(at("mix.wav"), [])      # as loud as every film of ours (27 Dec 2026: the whole practice film came out at -19.4 LUFS and would have been held); no lines given: the hush at the end stays a hush
         from whatifs import shorts2 as SH      # the finished file carries no name of a tool (shorts2.CLEAN), as a Short's does
         subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", at("silent.mp4"), "-i", at("mix.wav"), "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-t", f"{v['seconds']:.3f}", *SH.CLEAN, "-movflags", "+faststart", out], check=True, timeout=900)
         AB.under_peak(out, at("mix.wav"), v["seconds"], (*SH.CLEAN, "-movflags", "+faststart"))      # the encoder's own peaks
         AB.level(out, (*SH.CLEAN, "-movflags", "+faststart"))      # RULES 7: -14 LUFS plus or minus 1, on the file itself
         chk = VH.check_file(out, at("voice.wav"), v["units"], reader=reader)
-        heard = SO.phone_check(out, at("voice.wav"), SO.LAST.get("blows")) if staged(script) or PF.is_painted(script) else []; soft = {b["t"]: b["short"] for b in heard if b["short"]}
-        if before:      # the mix made again for a soft blow alone: the better of the two stays, and no word is lost for it
-            if (chk and chk["fail"]) or sum(soft.values()) >= sum(before[2].values()): os.replace(before[0], out); chk, soft = before[1:]
-            else: os.remove(before[0])
-        if not (chk and chk["fail"]) and soft and _try == 0 and any(not b.get("at_most") for b in SO.LAST.get("blows") or () if b["t"] in soft):
-            more = soft; before = (out + ".first.mp4", chk, soft); os.replace(out, before[0]); log(f"comic film {p['id']}: {len(soft)} great blow(s) too soft for a phone: its sound is mixed once more", "WARN", p["id"]); continue
-        if soft: log(f"comic film {p['id']}: on a phone {len(soft)} great blow(s) stay under the narrator (at most {max(soft.values()):g} dB lacking); the film goes on", "WARN", p["id"])
-        p.pop("blows_soft", None); p.update({"blows_soft": soft} if soft else {})
         if not (chk and chk["fail"] and _try == 0): break
-        more = soft; extra = {**(extra or {}), **{ln: VH.LISTEN_DOWN_DB for ln in chk["bad_lines"]}}; log(f"comic film {p['id']}: {chk['line']}: its sound is mixed once more, the bed under those lines {VH.LISTEN_DOWN_DB:g} dB lower", "WARN", p["id"])
+        extra = {**(extra or {}), **{ln: VH.LISTEN_DOWN_DB for ln in chk["bad_lines"]}}; log(f"comic film {p['id']}: {chk['line']}: its sound is mixed once more, the bed under those lines {VH.LISTEN_DOWN_DB:g} dB lower", "WARN", p["id"])
     lost = list(chk["bad_lines"]) if chk and chk["fail"] else []
     if SOUNDS_LACKED.get(p["id"]): p["sounds_missing"] = sorted(SOUNDS_LACKED[p["id"]])
     else: p.pop("sounds_missing", None)
@@ -2213,8 +2161,8 @@ def row_kind(row, d):
 def told_of(p):
     """RULES 83: {"told": the story as a good writer told it before this film began}, read from the idea's own row (field "told") each time it is needed and never copied into the film's record; {} = the pipeline tells it itself."""
     row = next((r for r in ST.rows(IDEA) if p.get("idea") and r.get("id") == p.get("idea")), {}); d = _js(row); text = str(d.get("told") or "").strip()
-    kind = row_kind(row, d)
-    return {"told": text, **({"tell_kind": kind} if kind else {"kind_asked": True} if "asked_kind" in d else {})} if text else {}
+    kind = row_kind(row, d); as_is = bool(text and p.get("id") and any(str(k).startswith("voice") for k in SF._rows(p)))      # a story that is spoken already is never touched (telling.first); "not_before" is only a wait: such a story is heard like every other
+    return {"told": text, **({"as_is": True} if as_is else {}), **({"tell_kind": kind} if kind else {"kind_asked": True} if "asked_kind" in d else {})} if text else {}
 
 def _no_part(p):
     """The writer of a Part 2 reads its title without the part: what it is stands in its pitch, and the 2 is no number of the story."""
@@ -2975,10 +2923,6 @@ def make(p, wd, now, have=None):
         if not ok: raise Waits(f"money: {why}")
         p["own_mend"] = True; _relaw(p, wd, have, now)
     script = load("script.json")
-    if "voice" not in have and not p.get("desk") and not os.path.exists(os.path.join(wd, "voice0.json")):      # not a word is spoken yet
-        from whatifs import beforevoice as BV
-        if BV.mend(p, script, now=now): dump("script.json", script); SF._store(p, "script", wd, ["script.json"])
-        _keep(p)
     if "voice" not in have: _whole_look(p, script)                        # 27 Dec 2026: counted and logged before a voice or a picture is bought; a floor missed by over half is told here
     if fresh := "voice" not in have:                                      # 2. the voices, 3. the clock
         if script.get("rows_by_code") and not S("PAINTED_ON", bool): raise Waits("its paper was made to be painted, and the cell PAINTED_ON is off: it waits for it, before its voices are bought")      # RULES 48

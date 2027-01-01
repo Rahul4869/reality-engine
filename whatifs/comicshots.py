@@ -1328,21 +1328,19 @@ def _code(fps):
 def _key(rows, g, sp, clock, places, lib, fps):
     """What a scene is drawn from; the same key = the same pictures."""
     import hashlib, json, os
-    from whatifs import truecolour as TC
     a, b = sp[g[0]][0] / fps, sp[g[-1]][1] / fps; ws = [w for w in clock.get("words") or [] if w["t1"] > a and w["t0"] < b]
     used = sorted({str(rows[i].get("place")) for i in g})
     stamp = lambda f: [f, *((os.path.getsize(f), int(os.path.getmtime(f))) if isinstance(f, str) and os.path.isfile(f) else ())]
     pl = {n: ({k: (stamp(v) if k in ("far", "mid", "near", "file") else {a: stamp(b) for a, b in v.items()} if k == "states" and isinstance(v, dict) else v) for k, v in places[n].items()} if isinstance(places.get(n), dict) else stamp(places.get(n))) for n in used}
     whose = [ln.get("who") for ln in clock.get("lines") or []]
-    d = {"v": VERSION, "rows": [rows[i] for i in g], "frames": [sp[i] for i in g], "words": ws, "who": whose, "places": pl, "lib": str(lib), "fps": fps, "look": TC.CODED}
+    d = {"v": VERSION, "rows": [rows[i] for i in g], "frames": [sp[i] for i in g], "words": ws, "who": whose, "places": pl, "lib": str(lib), "fps": fps}
     return hashlib.md5(json.dumps(d, sort_keys=True, default=str).encode()).hexdigest()[:12]
 
 def _draw_scene(job):
     """One scene as its own file, in the one shape all film pieces have (setfilm.CODE): written beside, then put in its place, so a killed run leaves no half scene."""
     import os, subprocess
-    from whatifs import truecolour as TC
     i, rows, places, clock, lib, fps, a, b, path = job; notes = []; st = Stage(rows, places, clock, lib, fps, notes); tmp = path + ".part.mp4"
-    p = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{W}x{H}", "-r", f"{fps:g}", "-i", "-", "-vf", TC.CODED, *_code(fps), tmp], stdin=subprocess.PIPE)
+    p = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{W}x{H}", "-r", f"{fps:g}", "-i", "-", *_code(fps), tmp], stdin=subprocess.PIPE)
     try:
         for n in range(a, b): p.stdin.write(st.frame(n).tobytes())
     finally:

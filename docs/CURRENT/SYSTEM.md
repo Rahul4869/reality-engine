@@ -534,7 +534,6 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/episode.py | One full episode in resumable stages: plan (writing, voice, shots), assets (paid pictures and clips) and the final render with its checks and packaging. |
 | whatifs/eyelaws.py | Seven laws of the eye for the painted films (29 Dec 2026): one move once, a bridge between two places, who acts is seen large, only heard words are lettered, nothing small crosses a face, the look holds, a picture on a wall stays on it. |
 | whatifs/eyemend.py | THE STRANGER MENDS (cell STRANGER_MENDS_ON): the finished long film is watched once in motion and with sound before anything is public, one mend round follows, and the better of the two films is kept. |
-| whatifs/facewhole.py | A FACE IS WHOLE IN THE PICTURE OR NOT IN IT: the camera over a painting moves as little as it can until no edge stands between brow and chin. |
 | whatifs/factafter.py | A fact found wrong after publishing: a claim the fact check of a later film finds false, met in a public film of ours, is one card for him. |
 | whatifs/facts.py | The pipeline compares its plan with the facts once a day, one row a pair on tab Plan_Facts, and on the 1st the mix of long films and Shorts by the minutes watched for a rupee. |
 | whatifs/facts_watch.py | Platform Facts watcher: weekly fingerprint of the official change-log pages; a changed page is classified by the organisation (one call a week, never handed to the owner), and switched off it sends the owner one message. |
@@ -578,6 +577,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/lessons.py | THE LESSON BOOK (27 Dec 2026): learns from our own films, weekly market pairs and blind reader choices, trials each lesson on 5 films, and hands holding/trial lessons to the writer. |
 | whatifs/levelexam.py | The level exam: a new or a standing-in model writes, reads or judges a long film only when it does at least as well as the present one on our own questions, the same day. |
 | whatifs/lifetime.py | Every public video measured for its whole life: its public views at widening ages to day 90, its numbers and its traffic sources day by day, and one plain verdict - reading only, so it runs while the pipeline is paused too. |
+| whatifs/linecut.py | THE CUT BY CODE (cell LINECUT_ON): a told story is cut into its lines here, and the writer is asked once for the whole film what each line shows. |
 | whatifs/living.py | Living characters: locked expression art in every reaction cutaway, with blink, breathing and mouth movement. |
 | whatifs/longcold.py | The cold start of the drawn long films: the first shut door, worked on alone, one change at a time. |
 | whatifs/longlearn.py | What our long story films teach: a hit's next idea, and the plain lines the writer of the long films reads. |
@@ -676,7 +676,6 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/sheets.py | The one-time character sheets workflow: expression sheets and the courtroom set under a hard lifetime image cap. |
 | whatifs/shortab.py | JOB 3: the Short formats whose camera is "scenes" (DECISION.md): their story, plan, words and sound, and the checks of the made file. |
 | whatifs/shorthook.py | A Short's first line scored by the hook lab's own judge before any voice is bought; under the bar rewritten, the best kept, never a hold. |
-| whatifs/shortread.py | A STORY SHORT READ WITH THE SOUND OFF: who speaks by colour, numbers as figures, a high free hook, a clear cover, movement at once. |
 | whatifs/shorts2.py | Shorts Studio (D14): the standalone Short as a product of its own - a Short format as data, three scripts judged blind, every second moving (a paid clip, or between clips a picture moved by code), the loop closed by code where the format loops (a whole story ends on a finished line), and the viewer's seat (D13) for a Short before any picture is paid. |
 | whatifs/shortslab.py | Shorts Lab: the weekly list of winning Shorts for the owner to link to the full episode. |
 | whatifs/shortvoice.py | The voice of a Short: every line directed by code from what its script already carries, one take, a voice per format, the Pro voice model only on his tap. |
@@ -751,7 +750,6 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/topickinds.py | Which kinds of topic explode: once a month a model reads the titles at the top and at the bottom of the watched channels' long films, in two halves of the channels, and the idea step is told the kinds. |
 | whatifs/topicroad.py | The road of a Short's topic: 30 found, 8 kept by free code, the proven judge decides; until it is proven a live hit of others comes first and nothing is held. |
 | whatifs/touches.py | His touches (PART O): his words read back before they act, and every tap of his optional - no tap, no reminder, the pipeline's own choice stands. |
-| whatifs/truecolour.py | THE COLOURS A VIEWER SEES ARE THE PAINTED ONES: every piece is coded by the numbers of high definition and says so. |
 | whatifs/truth.py | Truth Registry: the single statement of what is current and what is retired, and the scanner that enforces it in docs, docstrings and prompts. |
 | whatifs/tts_gemini.py | Gemini TTS narration: chunked requests, designed voices, retries and timing (the model name is discovered live). |
 | whatifs/turns.py | The plan's turning points, read once a day: five Shorts that were tried and did not pass, ten that were left, five long story films that stayed small, the first of July, and the switches that wait for our fourth and fifth film. |
@@ -770,7 +768,6 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/wholefilm.py | A film that is up already is finished without a hand, and counts as whole only when YouTube shows every part of it (his items 1195, 1200). |
 | whatifs/wholelook.py | THE WHOLE LOOK: every film counted in all its parts at once, what it never uses, and the floors that hold it. |
 | whatifs/wordcheck.py | One free word check of a form D Short before its voice: words that hurt us, and a title we studied. |
-| whatifs/wordplace.py | WHERE A LOUD WORD OF OURS STANDS: where the picture is empty, never on a face, in a colour that is not the one behind it. |
 | whatifs/worlds.py | A season of many worlds (27 Dec 2026): every idea is a WORLD joined with an ENGINE; the cards, the worlds of an idea, which worlds are hungry, the taking and the resting. |
 | whatifs/worse.py | WHAT A FILM HAS FROM A WORSE WAY THAN OUR BEST: one plain line a kind on the film's record, named on the weekly card. |
 | whatifs/yardstick.py | Every new long script read blind beside our best film (28 Dec 2026): the measure film, the blind reading, its one mend and the lesson-book line. |
@@ -825,6 +822,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | tools/google_signin.py | One-time Google sign-in helper run on GitHub: mails the sign-in links whole to the owner (GitHub hides the client's name in the log; when the main key is dead it prints them in two parts to put together without blanks), swaps the pasted address for a long-life key and emails it (never printed in the log). |
 | tools/guide_check.py | Guide check: reads a guide paper and returns every fault - a step without its CHECK, a name the code does not hold, a quoted output line the code never prints. |
 | tools/l1_trial.py | The L1 renderer trial: the drawn scenes' shapes drawn by our own drawing code and by one candidate library on the same display list, judged by a rule written before any number. |
+| tools/listener_proof.py | The listener's proof: does the real model name what was planted in a told story, and leave the story as it is when nothing was? Without --go it asks nobody and only names its price. |
 | tools/livesim.py | LIVESIM: the pipeline's real jobs live day by day (26 Dec 2026 to 5 Mar 2027) against a simulated outside world, and every break is written down. No network, no key, Rs 0. |
 | tools/livesim_checks.py | What must hold every day of a life of tools/livesim.py, read from the outside: the videos, the messages, the runs and the Sheet as they stand, never the pipeline's own word that all is well. |
 | tools/livesim_film.py | Inside a job of tools/livesim.py: the words an offline model answers, handed to the wire with the call, and the ready film that stands for the heavy ffmpeg work. |

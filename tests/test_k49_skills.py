@@ -68,7 +68,7 @@ def test_a_being_is_what_its_name_promises_for_the_director_and_in_the_early_loo
 # ------------------------------------------------------------------ F5: the first picture alone
 def test_a_first_picture_that_makes_nobody_ask_is_weak_and_is_painted_again():
     from whatifs import earlylook as EL
-    assert "picture 1 alone: what do you ask yourself? If nothing, it is weak." in EL.ASK and len(EL.ASK) <= 622 * 1.12 + 92 and "the face that matters is too small to read on a phone; too dark to read on a phone" in EL.ASK      # order 10.4 of 1 Jan 2027: two faults more
+    assert "picture 1 alone: what do you ask yourself? If nothing, it is weak." in EL.ASK and len(EL.ASK) <= 622 * 1.12
     row = {"n": 3, "why": "small", "shows": "the whole wall falls"}; by = {1: 0, 2: 1, 3: 2}
     weak, strong = EL.read({"asks": "", "weak": [row], "strongest": 2}, by); assert [x["n"] for x in weak] == [1, 3] and weak[0]["shows"] == EL.FIRST_SHOWS and strong == 2
     assert [x["n"] for x in EL.read({"asks": "Why does the sea stand up?", "weak": [row]}, by)[0]] == [3] and [x["n"] for x in EL.read({"weak": [row]}, by)[0]] == [3]      # an answer that does not say it changes nothing

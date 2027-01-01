@@ -12,7 +12,7 @@ SHIPPED = 0.15                      # seconds one painted picture takes, as ship
 START_S = 40                        # a machine's start
 LIMIT_S, USD_MOST = 2700, 2.0       # the longest an order may take, and the most one may cost (cloud_stage's own)
 HERE = os.path.dirname(os.path.abspath(__file__))
-PAINT_MODULES = ("paintlive", "paintseat", "paintband", "paintmove", "poses", "paintshot", "skyfx", "skyfx2", "skyfx3", "skyfx4", "skyfx5", "finish", "truecolour", "wordplace", "facewhole")     # the drawing laid beside this file for the machine (stagejob._cloud_paint)
+PAINT_MODULES = ("paintlive", "paintseat", "paintband", "paintmove", "poses", "paintshot", "skyfx", "skyfx2", "skyfx3", "skyfx4", "skyfx5", "finish")     # the drawing laid beside this file for the machine (stagejob._cloud_paint)
 
 
 def frame_s():
@@ -65,18 +65,11 @@ def paint_segment(p):
         from whatifs import paintlive as PL
         plan, seg = p["plan"], p["seg"]; fps = int(p.get("fps") or seg.get("fps") or plan.get("fps") or 30)
         layers = PL.stage({**plan, "w": int(plan.get("w") or 1920), "h": int(plan.get("h") or 1080)}, d)      # the stage of a single picture (see paintfilm._draw_segment)
-        from whatifs import facewhole as FW, wordplace as WP
-        FW.settle(plan, layers)
-        WP.settle(plan, lambda n: PL.draw(plan, layers, n))
-        factors = p.get("mouth") or []; base = int(seg.get("from", 0)) - int(seg.get("shot_from", 0)); w, h = int(plan.get("w") or 1920), int(plan.get("h") or 1080); film, cube = os.path.join(d, "s.mp4"), ""; bare = fault = ""
-        from whatifs import truecolour as TC
+        factors = p.get("mouth") or []; base = int(seg.get("from", 0)) - int(seg.get("shot_from", 0)); w, h = int(plan.get("w") or 1920), int(plan.get("h") or 1080); film, cube = os.path.join(d, "s.mp4"), ""
         if p.get("finish"):
             from whatifs import finish as FIN
             cube = FIN.scene(plan, lambda n: PL.draw(plan, layers, n), max(base + int(p["frames"]), int(round(float(plan.get("secs") or 0) * fps))), d, os.path.join(d, "s.cube"))
-            if not cube and FIN.scene.why: bare = f"without its finish ({FIN.scene.why})"
-        for lost, code in ([("", FIN.words(p["code"], cube, w, h))] if cube else []) + [("without its finish", p["code"]), (TC.NO_COLOURS, TC.plain(p["code"]))]:      # with its finish; where that fails, without it, and it is said at home
-            if lost == TC.NO_COLOURS and not TC.cannot(fault): raise RuntimeError(fault)
-            if lost and (cube or lost == TC.NO_COLOURS): bare = "; ".join(x for x in (bare, f"{lost} ({fault[-120:]})") if x)
+        for code in ([FIN.words(p["code"], cube, w, h)] if cube else []) + [p["code"]]:      # with its finish; where that fails, without it
             errf = tempfile.TemporaryFile()
             proc = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{w}x{h}", "-r", f"{fps:g}", "-i", "pipe:0", *code, film], stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=errf)
             try:
@@ -90,7 +83,7 @@ def paint_segment(p):
             errf.seek(0); fault = errf.read().decode("utf-8", "replace").strip()[-300:]
         else: raise RuntimeError(fault)
         errf.close()
-        with open(film, "rb") as f: return {"i": p["i"], "fault": "", "bare": bare, "mp4": f.read(), "s": round(time.time() - t, 1)}
+        with open(film, "rb") as f: return {"i": p["i"], "fault": "", "mp4": f.read(), "s": round(time.time() - t, 1)}
     except Exception as e:
         return {"i": p["i"], "fault": type(e).__name__[:40], "mp4": b"", "s": round(time.time() - t, 1)}
     finally:
@@ -128,7 +121,7 @@ class Segments(CM.Run):
             yield x
         yield {"end": ""}
     def keep(self, x):
-        self.r.setdefault("segments", {})[str(x["i"])] = {**{k: x[k] for k in ("fault", "s")}, **({"bare": x["bare"]} if "bare" in x else {})}
+        self.r.setdefault("segments", {})[str(x["i"])] = {k: x[k] for k in ("fault", "s")}
         if not x["mp4"]: return
         p = os.path.join(self.out, f"c{x['i']}.mp4")
         with open(p + ".new", "wb") as f: f.write(x["mp4"])

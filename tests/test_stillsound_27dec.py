@@ -261,8 +261,6 @@ def test_the_writer_is_told_the_stopped_world_rule_in_one_sentence():
 
 # ------------------------------------------------------------------ the proof: no still world, no repeated sound, no deep blow, no birds
 def test_a_film_without_still_world_or_a_repeated_sound_is_sample_for_sample_as_before(tmp_path, monkeypatch):
-    from tests.test_soundonce_27dec import rooms_of_before
-    monkeypatch.setattr(SG, "rooms", rooms_of_before)
     clock = {"words": [{"w": "one", "t0": 0.5, "t1": 0.9}, {"w": "two", "t0": 1.0, "t1": 1.4}, {"w": "", "t0": 4.0, "t1": 6.0}, {"w": "end", "t0": 8.0, "t1": 8.5}],
              "lines": [{"first": 0, "last": 1, "who": ""}, {"first": 2, "last": 2, "who": ""}, {"first": 3, "last": 3, "who": ""}]}
     rows = [{"line": 0, "word": 0, "kind": "scene", "place": "kitchen", "light": "day"}, {"line": 2, "word": 0, "kind": "scene", "place": "street", "light": "rain", "sound": "door"}]

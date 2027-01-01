@@ -194,19 +194,6 @@ def said(scene, rows, clock):
     text = " ".join(str(rows[i - 1].get("say") or "") for i in scene["lines"] if i <= len(rows)).split(); n = max(1, len(text)); return [(w, scene["t0"] + scene["secs"] * k / n) for k, w in enumerate(text)]
 
 
-LANDS_AHEAD_S = .5      # a deed of its own begins so long before it comes down
-def landing(scene, rows, clock):
-    """{"word", "at"}: the last word of the scene's line of a strike or the climax, and the scene's second at which the voice has said it; None = no such line ends in this scene, or there is no voice yet."""
-    L, W = ((clock or {}).get(k) or [] for k in ("lines", "words")) if isinstance(clock, dict) else ([], [])
-    for i in sorted(scene["lines"], reverse=True):
-        row = rows[i - 1] if 0 < i <= len(rows) and isinstance(rows[i - 1], dict) else {}
-        if not (row.get("strike") or row.get("climax")) or not 0 < i <= len(L): continue
-        try: w = W[int(L[i - 1]["last"])]; at = float(w["t1"]) - scene["t0"]
-        except (KeyError, IndexError, TypeError, ValueError): continue
-        if str(w.get("w") or "").strip() and .5 <= at <= scene["secs"] - .1 and int(L[i - 1]["last"]) >= int(L[i - 1].get("first") or 0): return {"word": str(w["w"]).strip(" .,!?;:\"'"), "at": round(at, 2)}
-    return None
-
-
 def _bare(w): return re.sub(r"[^a-z0-9]", "", str(w or "").casefold())
 
 
@@ -445,17 +432,10 @@ def read(d, part, rows, clock, had=(), ask_again=False, spare=None, cast=()):
             if k and at > s["secs"] - .8:      # no room for a deed of its own: it ends the step before it
                 steps[-1]["does"] += " " + _t(g["does"], 420); continue
             last = round(at, 2); steps.append({"at": last, "does": _t(g["does"], 420)})
-        lands = landing(s, rows, clock)
-        if lands:      # 1 Jan 2027: the voice pauses after the last word of a great line: there the deed comes down, so that its blow is heard alone
-            if len(steps) > 1 and (at := max(steps[-2]["at"] + .4, lands["at"] - LANDS_AHEAD_S)) <= s["secs"] - .8: steps[-1]["at"] = round(at, 2)
-            steps[-1]["lands"] = lands["at"]
         hits = []
         for h in x.get("hits") or [] if isinstance(x.get("hits"), list) else []:
             at = _second(h.get("on"), spoken, 0, s) if isinstance(h, dict) and h.get("what") in sounds else None
             if at is not None: hits.append({"t": round(s["t0"] + min(at, s["secs"] - .1), 2), "what": h["what"]})
-        if lands and hits:
-            from whatifs import stagesound as SO
-            h = min(hits, key=lambda h: (not re.search(SO.BLOWS, h["what"]), bool(re.search(SO.MOUTHS, h["what"])), abs(h["t"] - s["t0"] - lands["at"]))); h["t"] = round(s["t0"] + lands["at"], 2)
         said_ = [_t(w, 120) for w in x.get("who") or [] if _t(w)] if isinstance(x.get("who"), list) else []
         who = list(dict.fromkeys(n for w in said_ for n in names.get(w.casefold(), []))); unknown = [w for w in said_ if w.casefold() not in names]; strange += [w for w in unknown if not CROWD.search(w)]
         also = list(dict.fromkeys([by[n]["called"] for n in who[4:]] + unknown))      # a clip holds four: whoever more is there stands in the scene's words
@@ -529,7 +509,7 @@ def direct(rows, times, clock, money, ask, notes="", keep=None, power=False, lon
     system = DIRECTOR + "\n\n" + of_order(asked(power).replace(VIEW, FAVOURED % SIDES[turn % 6]), notes) + (f"\n{notes}" if notes else "") + "\nSOUNDS: " + ", ".join(PP.hit_names())
     strong = SD.strong_asks(len(scenes), PART) if money is not None else 0      # so many of the first asks are the strong director's
     for i, a in enumerate(range(0, len(scenes), PART)):
-        part = scenes[a:a + PART]; told = [{"n": s["n"], "secs": s["secs"], "words": " ".join(w for w, _t0 in said(s, rows, clock)), **({"long": True} if s.get("long") else {}), **_facts(s, rows), **({"lands": f"the deed comes down ON the word {q['word']}, the last of its line, and its loudest sound with it"} if (q := landing(s, rows, clock)) else {}), **({"height": OPENING} if s["n"] == 1 else {})} for s in part]
+        part = scenes[a:a + PART]; told = [{"n": s["n"], "secs": s["secs"], "words": " ".join(w for w, _t0 in said(s, rows, clock)), **({"long": True} if s.get("long") else {}), **_facts(s, rows), **({"height": OPENING} if s["n"] == 1 else {})} for s in part]
         seen = {_where(s, rows): as_first(s["place"]) for s in done[::-1]}; last_ = {_where(s, rows): NOW + s["now"] if s.get("now") else "" for k, s in enumerate(done) if any(_where(q, rows) == _where(s, rows) for q in done[:k])}; back = list(dict.fromkeys(seen[w] + last_.get(w, "") for w in (_where(s, rows) for s in part) if w and w in seen and seen[w] != as_first(done[-1]["place"])))[:8]      # as first seen (the last picture returns to the first), with how it looked the last time
         again = "the light as the story now stands" if "KIND: TIME." in notes else 'a new look in "now"'
         prompt = cast_head(cast) + f"THE STORY SO FAR AND TO COME\n{_story(rows)}\n" + (they() + (f"WORN NOW (since a change)\n{json.dumps(worn_now)}\n" if (worn_now := {n: c for q in done for n, c in (q.get("wears") or {}).items()}) else "") + (f"{power_seen(look)} It stands.\n" if look else "") + (f"THE FILM'S FIRST PICTURE\n{json.dumps({k: done[0][k] for k in ('place', 'view', 'first')})}\n" if a + PART >= len(scenes) else "") + (f"PLACES SO FAR (back in one of them, keep its words; {again})\n{json.dumps(back)}\n" if back else "") + f"THE LAST SCENE BEFORE\n{json.dumps({k: done[-1][k] for k in ('place', 'now', 'who', 'view', 'first', 'goes') if k in done[-1]})}\n" if done else they() if people else "") + "SCENES\n" + "\n".join(json.dumps(x) for x in told)
@@ -972,7 +952,7 @@ def steps(shot, skip=0.0, secs=None):
     goes = [g for g in (shot.get("flow") or {}).get("goes") or [] if isinstance(g, dict)]; end = skip + float(secs or shot.get("secs") or MOST_S); out = []
     for k, g in enumerate(goes):
         till = goes[k + 1]["at"] if k + 1 < len(goes) else end
-        if till > skip + (.6 if skip else 0) and g["at"] < end - .6: out.append({"at": max(0.0, round(g["at"] - skip, 2)), "does": g["does"], **({"lands": round(g["lands"] - skip, 2)} if skip + .3 < (g.get("lands") or 0) < end else {})})
+        if till > skip + (.6 if skip else 0) and g["at"] < end - .6: out.append({"at": max(0.0, round(g["at"] - skip, 2)), "does": g["does"]})
     return out or [{"at": 0.0, "does": g["does"]} for g in goes[-1:]]
 
 
@@ -1008,9 +988,6 @@ def shown(x, all_=True):
     return head + (f" with {' and '.join(has)}" if has else "") + (f" in the {' and the '.join(on)}" if on else "")
 
 
-def _lands(g): return f" It comes down with its whole force at second {_n(g['lands'])}, not before." if (g.get("lands") or 0) - g["at"] >= 1.5 else ""
-
-
 def _told(S_, secs, who, names, label, bought=False):
     """The deeds at their seconds, everybody said by what the picture shows of them: names(x) = what stands for x in a deed, label(x) = what is said in its place."""
     from whatifs import packaging as PKG, paintalive as PA
@@ -1021,7 +998,7 @@ def _told(S_, secs, who, names, label, bought=False):
         for n, w in sorted(((n, w) for n, x in enumerate(who) if not x.get("creature") for w in names(x) if w), key=lambda q: -len(q[1])):      # the longest first, and each through a mark of its own: nobody's look is taken for another one's name
             does = re.sub(r"(?:\bthe\s+)?(?<![-\w])" + re.escape(PA.plain([re.sub(r"^the ", "", w, flags=re.I)]).rstrip(".")) + r"(?![-\w])", lambda m, n=n: f"\x01{n}\x02" if m[0][0].isupper() else f"\x03{n}\x02", does, flags=re.I)
         does = re.sub("([\x01\x03])(\\d+)\x02", lambda m: (lambda c: c[0].upper() + c[1:] if m[1] == "\x01" and (not m.start() or does[:m.start()].rstrip()[-1:] in ".!?") else c)(PA.plain([label(who[int(m[2])])]).rstrip(".")), does)
-        if does: said_.append((f"For the first {_n(S_[1]['at'])} seconds: " if not k and len(S_) > 1 and S_[1]["at"] >= 1.5 else "At once: " if not k else f"For the last {_n(left)} seconds: " if k == len(S_) - 1 and 1.5 <= left <= 3.4 and not bought else "Then: " if g["at"] < 1 else f"At second {_n(g['at'])}: ") + does + _lands(g))
+        if does: said_.append((f"For the first {_n(S_[1]['at'])} seconds: " if not k and len(S_) > 1 and S_[1]["at"] >= 1.5 else "At once: " if not k else f"For the last {_n(left)} seconds: " if k == len(S_) - 1 and 1.5 <= left <= 3.4 and not bought else "Then: " if g["at"] < 1 else f"At second {_n(g['at'])}: ") + does)
     return said_
 
 
@@ -1112,7 +1089,7 @@ def words(shot, skip=0.0, secs=None, clip=0.0, kind=""):
     film, how = TK.MOVES.get(kind, ("a big animated action film", "fast, with weight and force"))
     secs = float(secs or shot.get("secs") or MOST_S); S_ = steps(shot, skip, secs); now = (shot.get("flow") or {}).get("worn") or {}; who = [dict(x, clothes=now[x["name"]], was=x["called"], called=called_now(x["called"], now[x["name"]])) if x["name"] in now else x for x in (shot.get("flow") or {}).get("who") or []]; power = (shot.get("flow") or {}).get("power_look"); said_ = []
     made = float(clip or MOST_S)
-    if secs > made: S_ = [dict(g, at=round(g["at"] * made / secs, 2), **({"lands": round(g["lands"] * made / secs, 2)} if g.get("lands") else {})) for g in S_]; secs = made      # a long scene that was not bought: the machine's five seconds, played slower (paintalive._speed)
+    if secs > made: S_ = [dict(g, at=round(g["at"] * made / secs, 2)) for g in S_]; secs = made      # a long scene that was not bought: the machine's five seconds, played slower (paintalive._speed)
     if haired(who): return bought(shot, S_, secs, who, clip, film, how, kind) if clip else kept(shot, S_, secs, who, film, how)
     for k, g in enumerate(S_):
         does = " ".join(x for x in re.split(r"(?<=[.!?])\s+", hairless(PA.plain([g["does"]]), who)) if not PKG.ad_risk(x)); left = secs - g["at"]
@@ -1124,7 +1101,7 @@ def words(shot, skip=0.0, secs=None, clip=0.0, kind=""):
             if x.get("was") and x["was"] != x["called"]: does = re.sub(r"(?:\bthe\s+)?\b" + re.escape(PA.plain([plainly(x["was"])]).removeprefix("the ")) + r"\b|" + re.escape(PA.plain([x["was"]])), lambda m, c=PA.plain([x["called"]]): c[0].upper() + c[1:] if m[0][0].isupper() else c, does, flags=re.I)      # K30 O: what he is called by is gone
             bare = PA.plain([plainly(x["called"])])
             if bare != x["called"] and (bare.casefold() not in names_ or bare.casefold() == x["name"].casefold()): does = swap(bare, x, does)
-        if does: said_.append((f"For the first {_n(S_[1]['at'])} seconds: " if not k and len(S_) > 1 and S_[1]["at"] >= 1.5 else "At once: " if not k else f"For the last {_n(left)} seconds: " if k == len(S_) - 1 and 1.5 <= left <= 3.4 and not clip else "Then: " if g["at"] < 1 else f"At second {_n(g['at'])}: ") + does + _lands(g))
+        if does: said_.append((f"For the first {_n(S_[1]['at'])} seconds: " if not k and len(S_) > 1 and S_[1]["at"] >= 1.5 else "At once: " if not k else f"For the last {_n(left)} seconds: " if k == len(S_) - 1 and 1.5 <= left <= 3.4 and not clip else "Then: " if g["at"] < 1 else f"At second {_n(g['at'])}: ") + does)
     if clip and clip > secs + .7: said_.append(f"All of this is done by second {_n(secs)}; then everybody goes on moving in the same way to the end.")
     act = " ".join(said_) or "Everybody and everything in the picture goes on from this very moment."; dressed = "; ".join(PA.plain([f"{x['called']}: {x['clothes']}"]) for x in who if x.get("clothes"))
     struck = power if not clip or (shot.get("flow") or {}).get("power") == "great" else None      # a bought scene where the power is not at work hears nothing of it: named, it grew a glowing sign (31 Dec 2026)

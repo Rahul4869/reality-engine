@@ -3,7 +3,6 @@
 # plan: w h fps end model font enc, words {pic: [{text, quad: 4 corners 0..1 from top left clockwise, ink}]}, shots [{pic, t0, t1, cam [[u, x, y, zoom, turn, ease]], hits [[t, strength]], rumble, whip, dir, lines, flash, at, par, drift, stage}]
 import bisect, itertools, json, math, os, random, subprocess, sys
 import cv2, numpy as np
-from whatifs import truecolour as TC
 
 SHEAR, SOFT = .15, 26      # how much the shift may change from pixel to pixel; how soft the depth is, in pixels at 1920
 FLASH_LEAST, FLASH_APART_S = 0.8, 1.0      # a blow under this only shakes; two flashes never stand in one second (three in one second can hurt people with epilepsy)
@@ -44,22 +43,8 @@ def any_font():
     raise SystemExit("no font to letter the notes with")
 
 
-EDGE, NEAR_LAB, READS = .12, 40, 4.5      # 1 Jan 2027, a loud word of ours: its black edge as a part of its height; a colour so near to the picture behind it is lost there; the least contrast to its edge
-
-
-def loud_ink(ink, back):
-    """The colour (b, g, r) of a loud word: its own, made lighter until it reads against its black edge; white where the picture behind it (back, pixels) has nearly that colour."""
-    lum = lambda c: float(np.where(c <= .03928, c / 12.92, ((c + .055) / 1.055) ** 2.4) @ [.0722, .7152, .2126]); c = np.float64(ink) / 255
-    for _ in range(20):
-        if (lum(c) + .05) / .05 >= READS: break
-        c = c + (1 - c) * .1
-    lab = lambda x: cv2.cvtColor(np.float32(x).reshape(-1, 1, 3), cv2.COLOR_BGR2LAB).reshape(-1, 3); step = max(1, len(back) // 20000)
-    if len(back) and float(np.median(np.linalg.norm(lab(back[::step] / 255.) - lab(c), axis=1))) < NEAR_LAB: return [255, 255, 255]
-    return [int(round(255 * x)) for x in c]
-
-
 def letter(img, w, font):
-    """Words on a paper in the picture: as large as the paper bears, laid into its four corners. A loud word of ours ("by": "code") lies on no paper: it has a black edge, and one colour that reads on this picture for as long as it stands."""
+    """Words on a paper in the picture: as large as the paper bears, laid into its four corners."""
     from PIL import Image, ImageDraw, ImageFont
     h0, w0 = img.shape[:2]; q = np.float32([[x * w0, y * h0] for x, y in w["quad"]]); pw = max(np.linalg.norm(q[1] - q[0]), np.linalg.norm(q[2] - q[3])); ph = max(np.linalg.norm(q[3] - q[0]), np.linalg.norm(q[2] - q[1])); k = max(1.0, 900 / pw); W, H = int(pw * k), int(ph * k)
     t = w["text"].split(); best = None
@@ -68,14 +53,9 @@ def letter(img, w, font):
         f = ImageFont.truetype(font, 200); wide = max(f.getlength(x) for x in ls); a, dn = f.getmetrics(); size = 200 * min(W * .86 / wide, H * .86 / ((a + dn) * .86 * len(ls)))
         if best is None or size > best[0]: best = (size, ls)
     f = ImageFont.truetype(font, max(8, int(best[0]))); pic = Image.new("L", (W, H), 0); d = ImageDraw.Draw(pic); step = H * .86 / len(best[1]) if best[0] * 1.6 * len(best[1]) > H * .86 else best[0] * 1.3; y0 = H / 2 - step * (len(best[1]) - 1) / 2
-    lay = lambda p: cv2.warpPerspective(np.asarray(p), cv2.getPerspectiveTransform(np.float32([[0, 0], [W, 0], [W, H], [0, H]]), q), (w0, h0), flags=cv2.INTER_AREA)[..., None].astype(np.float32) / 255; ink = w.get("ink", [28, 15, 23])
-    if w.get("by") == "code":
-        if not w.get("fill"): x0, y1 = np.maximum(0, q.min(0).astype(int)); x1, y2 = q.max(0).astype(int); w["fill"] = loud_ink(ink, img[y1:y2, x0:x1].reshape(-1, 3))      # chosen on its first picture and kept: a colour that jumps is a flicker
-        cap = -ImageFont.truetype(font, max(8, int(best[0]))).getbbox("H", anchor="ls")[1]; back = Image.new("L", (W, H), 0); e = ImageDraw.Draw(back)
-        for i, x in enumerate(best[1]): e.text((W / 2, y0 + i * step), x, font=f, fill=255, anchor="mm", stroke_width=max(2, int(round(EDGE * cap))))
-        img = img * (1 - lay(back)); ink = w["fill"]
     for i, x in enumerate(best[1]): d.text((W / 2, y0 + i * step), x, font=f, fill=255, anchor="mm")
-    m = lay(pic); return (img * (1 - m) + np.float32(ink) * m).astype(np.uint8)
+    m = cv2.warpPerspective(np.asarray(pic), cv2.getPerspectiveTransform(np.float32([[0, 0], [W, 0], [W, H], [0, H]]), q), (w0, h0), flags=cv2.INTER_AREA)[..., None].astype(np.float32) / 255
+    return (img * (1 - m) + np.float32(w.get("ink", [28, 15, 23])) * m).astype(np.uint8)
 
 
 class Film:
@@ -122,7 +102,6 @@ class Film:
             ok, g = c.read()
             if not ok: break
             got, at = g, at + 1
-        if got is not None and TC.shifted(f): got = TC.seen(got)
         s.cap = (n, c, at if got is not None else -1 if at < 0 else at)
         return None if got is None else cv2.resize(got, (s.W, s.H))
 
@@ -163,7 +142,7 @@ class Film:
 def film(folder, plan, out, part=None):
     """The film, or its part (i, n), written to out. A shot's "pic" may be None or a picture that never came: its ready clip "stage" (a file of the folder or a whole path) stands in; without one the shot is named in "lacks"."""
     F = Film(folder, plan); a, b = F.part(*part) if part else (0, F.end); cv2.setNumThreads(4)
-    pr = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{F.W}x{F.H}", "-r", str(F.fps), "-i", "-", "-vf", TC.CODED, *plan.get("enc", ["-c:v", "libx264", "-preset", "veryfast", "-crf", "17"]), *TC.TAGS, "-pix_fmt", "yuv420p", out], stdin=subprocess.PIPE)
+    pr = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{F.W}x{F.H}", "-r", str(F.fps), "-i", "-", *plan.get("enc", ["-c:v", "libx264", "-preset", "veryfast", "-crf", "17"]), "-pix_fmt", "yuv420p", out], stdin=subprocess.PIPE)
     for n in range(a, b): pr.stdin.write(F.frame(n).tobytes())
     pr.stdin.close(); return {"code": pr.wait(), "frames": [a, b], "lacks": F.lacks, "flat": sorted(set(F.flat)), "flashes": sorted(F.flash)}
 

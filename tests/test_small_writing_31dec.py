@@ -59,15 +59,17 @@ def clip(path, kind, seconds=8):
     return str(path)
 
 
-def test_no_search_words_stand_on_the_picture_any_more(tmp_path, monkeypatch):
-    """1 Jan 2027 (package 2 a): until then two or three words of the film's title stood at an upper corner; beside the hook and the captions they were a third thing to read."""
+def test_two_or_three_search_words_stand_at_a_quiet_corner_for_a_few_seconds(tmp_path, monkeypatch):
     monkeypatch.setattr(SH, "_rows", lambda: [])
-    assert SC.small_writing({}, "SC1", "What If You Could Freeze Time", "", 30.0) == [] and not hasattr(SC, "search_words")
+    assert SC.search_words("What If You Could Freeze The Whole Clock At Work") == "freeze / clock / work" and SC.search_words("") == ""
+    got = SC.small_writing({}, "SC1", "What If You Could Freeze Time", clip(tmp_path / "flat.mp4", "flat"), 30.0)
+    (a, b, text, x, y, an), = got; assert text == "freeze / time" and 2.5 <= a < b <= 8.0 and 260 <= y < 300 and x >= SC.EDGE and an in (7, 9)
+    assert SC.small_writing({}, "SC1", "What If You Could Freeze Time", clip(tmp_path / "busy.mp4", "busy"), 30.0) == [], "a busy corner may be a face: nothing is written there"
 
 
 def test_the_small_writing_stands_in_the_shorts_caption_file(tmp_path):
-    p = SC.captions([], str(tmp_path / "c.ass"), small=[(3.0, 7.0, "follow for more", 164, 280, 7)]); text = open(p, encoding="utf-8").read()
-    assert "follow for more" in text and "Style: Small," in text and "\\an7\\pos(164,280)" in text
+    p = SC.captions([], str(tmp_path / "c.ass"), small=[(3.0, 7.0, "freeze / time", 164, 280, 7)]); text = open(p, encoding="utf-8").read()
+    assert "freeze / time" in text and "Style: Small," in text and "\\an7\\pos(164,280)" in text
 
 
 def last_and_first(path, tmp_path):

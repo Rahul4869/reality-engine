@@ -39,7 +39,7 @@ PROTECTED = ("whatifs/qc.py", "whatifs/reachhelps.py", "whatifs/storyclear.py", 
              "whatifs/storywords.py", "whatifs/topicroad.py", "whatifs/touches.py", "whatifs/turns.py", "whatifs/unwatched.py", "whatifs/paintbuy.py", "whatifs/earlylook.py", "whatifs/paintalive.py", "whatifs/paintplan.py", "whatifs/cloud_paint.py", "whatifs/paintcut.py", "whatifs/paintfilm.py", "whatifs/worlds.py", "whatifs/yardstick.py", "whatifs/viewer.py", "whatifs/viewers.py", "whatifs/voiceheard.py", "whatifs/voice.py",
              "whatifs/voice_lab.py", "whatifs/voice_trial.py", "whatifs/wa.py", "whatifs/storypiece.py",
              # 26 Dec 2026: the ten laws a film's paper is held to, and every drawing file of our own stage (it makes the film the public sees)
-             "whatifs/musicmade.py", "whatifs/scenedirector.py", "whatifs/stagesound.py",      # K38 (31 Dec 2026): a film's own music is bought from Google; its scene director's money rule
+             "whatifs/musicmade.py", "whatifs/scenedirector.py",      # K38 (31 Dec 2026): a film's own music is bought from Google; its scene director's money rule
              "whatifs/supervisor.py",      # K52 (31 Dec 2026): the script supervisor's one paid ask and its sum
              "whatifs/filmlaws.py", "whatifs/longlearn.py", "whatifs/scenecut.py",
              # 29 Dec 2026, the last update: each asks or reads a price, a judge or the Sheet (test_job63_repairs computes it from PAYS): first-try book, what a thing costs today, the retelling ask, the viewers' names (one judge ask), the real bill, the sellers' prices, the seven-day follow

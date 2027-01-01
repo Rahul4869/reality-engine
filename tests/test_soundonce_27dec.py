@@ -108,17 +108,6 @@ def test_two_slaps_three_seconds_apart_stay_both(tmp_path, monkeypatch):
     assert _puts(put, "slap") == [5.0, 8.0] and laid == [[5.0, "slap"], [8.0, "slap"]] and SG.LAST["notes"] == []
 
 
-def rooms_of_before(rows, sp, n, rng, clock=None, at=(), still=None):
-    """The places as they were laid until 31 Dec 2026: cut at the shot, no air for a place without a recording (1 Jan 2027 decided otherwise: tests/test_air_1jan.py). With it held still, all else is sample for sample as before."""
-    from whatifs.comicfilm import FPS
-    out = np.zeros(n)
-    for a, b, w in SG._room_runs(rows, sp):
-        i, j = int(a / FPS * SS._SR), min(n, int(b / FPS * SS._SR)); x = SS.room(w, j - i, rng) if j - i > 100 else None
-        if x is not None: k = min(len(x) // 2, int(0.03 * SS._SR)); x[:k] *= np.linspace(0, 1, k); x[-k:] *= np.linspace(1, 0, k); out[i:j] += x * SG.ROOM_G
-    factor = SG._room_factor(rows, sp, n, clock, at, still)
-    return out if factor is None else out * factor
-
-
 def _nocase(tmp_path):
     clock = {"words": [{"w": "one", "t0": 0.5, "t1": 0.9}, {"w": "two", "t0": 1.0, "t1": 1.4}, {"w": "", "t0": 4.0, "t1": 6.0}, {"w": "end", "t0": 8.0, "t1": 8.5}],
              "lines": [{"first": 0, "last": 1, "who": ""}, {"first": 2, "last": 2, "who": ""}, {"first": 3, "last": 3, "who": ""}]}
@@ -131,8 +120,7 @@ def _nocase(tmp_path):
     return x, laid
 
 
-def test_a_film_without_a_case_gives_the_same_samples_as_before(tmp_path, monkeypatch):
-    monkeypatch.setattr(SG, "rooms", rooms_of_before)
+def test_a_film_without_a_case_gives_the_same_samples_as_before(tmp_path):
     x, laid = _nocase(tmp_path)
     assert hashlib.sha256(np.asarray(x).tobytes()).hexdigest() == "fe3f651eb9bc9bcaf22d9f9d234ad0ead43c1e8f87ce08aca4884140967cd06a"      # anew for the greatest blow (27 Dec stillsound): the deep slap is 6 dB over, pitched down, its weight longer
     assert laid == [[0.0, "slap"], [8.0, "door"], [8.0, "slap"]] and SG.LAST["notes"] == []

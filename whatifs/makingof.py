@@ -348,8 +348,6 @@ class Reel:
     def __init__(self, path):
         import cv2
         self.cap = cv2.VideoCapture(path); self.fps = float(self.cap.get(cv2.CAP_PROP_FPS) or FPS); self.n = int(self.cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0); self.i, self.last = -1, None
-        from whatifs import truecolour as TC
-        self.see = TC.seen if TC.shifted(path) else lambda x: x
         if not self.n: raise Missing("its film cannot be read")
         self.seconds = self.n / self.fps
 
@@ -360,7 +358,7 @@ class Reel:
             if not self.i < i <= self.i + 8: self.cap.set(cv2.CAP_PROP_POS_FRAMES, i); self.i = i - 1
             while self.i < i:
                 ok, frame = self.cap.read(); self.i += 1
-                if ok: self.last = _contain(self.see(frame)[:, :, ::-1])
+                if ok: self.last = _contain(frame[:, :, ::-1])
         if self.last is None: raise Missing("its film cannot be read")
         return self.last
 
@@ -519,12 +517,6 @@ def _parts(mat, said, voice, reel, fit):
     return out
 
 
-def coder(silent):
-    """The encoder of its pictures (red green blue, 30 a second), in the colours a viewer sees."""
-    from whatifs import truecolour as TC
-    return ["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-", "-vf", TC.CODED, "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p", *TC.TAGS, silent]
-
-
 def render(mat, sections, total, mid, wd):
     """The file: the pictures at 30 a second, the narrator, the film's own sound where it is shown, a quiet piece of the film's kind of music under the telling."""
     import numpy as np, soundfile as sf
@@ -533,7 +525,7 @@ def render(mat, sections, total, mid, wd):
     n_all = int(round(total * RATE)); mix = np.zeros(n_all + RATE, np.float32); bed = np.zeros(n_all + RATE, np.float32); start = 0.0; layers = {}
     def lay(at, x):      # x sounds from the second `at` of the film
         i = int(at * RATE); n = max(0, min(len(x), len(mix) - i)); mix[i:i + n] += x[:n]
-    pipe = subprocess.Popen(coder(silent), stdin=subprocess.PIPE)
+    pipe = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-", "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p", silent], stdin=subprocess.PIPE)
     try:
         for s in sections:
             for k in range(int(round(s["seconds"] * FPS))):

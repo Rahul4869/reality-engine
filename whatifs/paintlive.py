@@ -6,7 +6,7 @@ import json, math, os, sys
 import cv2, numpy as np
 
 LOST = set()      # the pieces a machine had to leave out, each named once
-from whatifs import paintband as PB, truecolour as TC
+from whatifs import paintband as PB
 
 FAST = True        # the fast drawing: a warp only in the box where a layer can show (and, with fields, only where something moves), fixed-point maps (cv2.convertMaps) kept per layer and re-used on a redraw, a still layer drawn once while its places repeat, blurs at quarter size. False = the old full-frame drawing below, kept as its measure (tests/test_paintfast_28dec.py compares the two)
 _GRID = {}
@@ -75,7 +75,6 @@ def _field_maps(L, A, box, t):
 
 
 def smooth(x): x = np.clip(x, 0, 1); return x * x * (3 - 2 * x)
-FOLD_LEAST = .15      # no spot of a bent painting is pressed under so much of its size: under it a viewer sees a smear, under 0 a second edge
 
 def cam_clamp(cx, cy, z, roll, w, h):
     """A camera place inside the picture: no rolled or zoomed frame ever shows beyond its edge."""
@@ -162,8 +161,7 @@ class Clip:
     """A clip's pictures, read as they are asked for: one of 60 a second held whole took 2 GB, and a drawing machine holds several clips in each of its workers."""
     def __init__(self, path):
         self.path = path; self.cap = cv2.VideoCapture(path); self.rate = self.cap.get(cv2.CAP_PROP_FPS) or 24.0; self.n = max(0, int(self.cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0))
-        ok, self.pic = self.cap.read(); self.at = 0; self.old = not TC.shifted(path)      # what it is painted beside is coded by the numbers of today
-        if ok and not self.old: self.pic = TC.seen(self.pic)
+        ok, self.pic = self.cap.read(); self.at = 0
         if not ok: self.n = 0      # no first picture: no clip
 
     def __len__(self): return self.n
@@ -173,7 +171,7 @@ class Clip:
         if i < self.at: self.cap = cv2.VideoCapture(self.path); self.at = -1
         while self.at < i - 1: self.cap.grab(); self.at += 1
         ok, f = self.cap.read(); self.at += 1
-        if ok: self.pic = f if self.old else TC.seen(f)      # a picture that does not come: the one before stands
+        if ok: self.pic = f      # a picture that does not come: the one before stands
         return self.pic
 
 
@@ -247,24 +245,8 @@ class Layer:
         g["m"] = g["m"].astype(np.float32); return g
 
     def moved(self, t, sl=None):
-        """By how many pixels every point of the painting has moved at second t; sl (two slices) counts only that part of it. A bend that would fold the painting over itself or tear it thin is made smaller until it does not (unfolded)."""
-        k = self.unfolded(min(t, self.L.get("freeze", 1e9))); dx, dy = self._bent(t, sl); return (dx, dy) if k >= 1 else (dx * k, dy * k)
-
-    def unfolded(self, t):
-        """The share of this second's bend that keeps every spot of the painting at least FOLD_LEAST of its size: 1 = all of it. Looked at on a coarse net over the whole painting, so that every part of it is held by the same share."""
-        if any(g["f"].get("kind") == "late" for g in self.F): return 1.0      # what trails behind has a memory of its own
-        if getattr(self, "_held_at", (None,))[0] == t: return self._held_at[1]
-        n = max(2, int(self.w / 240)); dx, dy = self._bent(t, (slice(0, self.h, n), slice(0, self.w, n))); k = 1.0
-        if min(dx.shape) >= 3:
-            (xy, xx), (yy, yx) = np.gradient(dx, n), np.gradient(dy, n); tr, det = xx + yy, xx * yy - xy * yx; least = lambda q: float((1 + q * tr + q * q * det).min())
-            if least(1.0) < FOLD_LEAST:
-                lo, hi = 0.0, 1.0
-                for _ in range(12): m = (lo + hi) / 2; lo, hi = (m, hi) if min(least(m), least(m / 2)) >= FOLD_LEAST else (lo, m)
-                k = lo
-        self._held_at = (t, k); return k
-
-    def _bent(self, t, sl=None):
-        w = self.w; shape = (self.h, w) if sl is None else tuple(len(range(*q.indices(n))) for q, n in zip(sl, (self.h, w)))
+        """By how many pixels every point of the painting has moved at second t; sl (two slices) counts only that part of it."""
+        w = self.w; shape = (self.h, w) if sl is None else (sl[0].stop - sl[0].start, sl[1].stop - sl[1].start)
         dx = np.zeros(shape, np.float32); dy = np.zeros_like(dx); z = self.L.get("freeze", 1e9); t = min(t, z)
         for g0 in self.F:
             g = g0 if sl is None else {k: (v[sl] if isinstance(v, np.ndarray) else v) for k, v in g0.items()}

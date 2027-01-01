@@ -355,20 +355,12 @@ def _heard(words, text, a, b):
     return None
 
 
-LOUD_AFTER_S, LOUD_MOST = .8, 3      # 1 Jan 2027: the loud power word stands so long after its deed has landed, and so often in one film at most: oftener it is no event
-
-
-def loudest(found):
-    """Of [(place in the film, is it the climax, anything)] the LOUD_MOST that stay: the climax, the first, then the later ones."""
-    first = min((x[0] for x in found), default=0); return sorted(sorted(found, key=lambda x: (not x[1], x[0] != first, -x[0]))[:LOUD_MOST], key=lambda x: x[0])
-
-
 def _letters(plan, sheets, words, off, secs):
     """Law 4: a drawn word shows only while the voice says it; one not said in this view is not drawn."""
     kept = []
     for q in plan.get("letters") or []:
         h = _heard(words, q.get("text"), off - .3, off + secs + .3)
-        if h: kept.append(dict(q, t0=round(max(0.0, h[0] - off), 3), t1=round(max(.3, min(secs, max(h[1] - off, q.get("hit") or 0.0) + LOUD_AFTER_S if q.get("by") == "code" else h[1] - off + .5)), 3)))
+        if h: kept.append(dict(q, t0=round(max(0.0, h[0] - off), 3), t1=round(max(.3, min(secs, h[1] - off + .5)), 3)))
     if "letters" in plan: plan["letters"] = kept
     for L in plan.get("layers") or []:
         if not (isinstance(L, dict) and "force" in L and L.get("say")): continue
@@ -422,13 +414,11 @@ def _film(plans, shots, rows, files, sheets, times, words):
             secs = float(p.get("secs") or shot.get("secs") or 2.0)
             seq.append((p, view or {}, row, off, secs)); off += secs
     by_pic = {f.get("pic"): (name, f) for name, f in (files or {}).items() if isinstance(f, dict) and f.get("pic")}
-    small_one = ""; loud = []
+    small_one = ""
     for p, view, row, off, secs in seq:
         said = PP._texts(row) if row else ""
         p.pop("bridge", None); p.pop("bridge_out", None)
-        if words:
-            _letters(p, sheets, words, off, secs)
-            if any(x.get("by") == "code" for x in p.get("letters") or []): loud.append((off, bool((row or {}).get("climax")), p))
+        _letters(p, sheets, words, off, secs) if words else None
         small_now = bool(_SMALL.search(said))
         here = set()
         for L in p.get("layers") or []:
@@ -453,9 +443,6 @@ def _film(plans, shots, rows, files, sheets, times, words):
             else: L["size"] = round(float(L.get("size", 1.0)) * k, 4)
         if small_one in here and not small_now: small_one = ""
         if small_now and here: small_one = sorted(here)[0]
-    stay = [x[2] for x in loudest(loud)]
-    for _o, _c, p in loud:
-        if not any(p is x for x in stay): p["letters"] = [x for x in p["letters"] if x.get("by") != "code"]
     for (p, view, row, _o, secs), (q, after, row2, _o2, secs2) in zip(seq, seq[1:]):
         a, b = _place_of(view, sheets), _place_of(after, sheets)
         if not a[1] or not b[0] or b[2] or _of(sheets, a[1]) == _of(sheets, b[0]) or secs < 1.0 or secs2 < 1.0: continue
