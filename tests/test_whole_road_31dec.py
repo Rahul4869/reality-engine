@@ -26,7 +26,7 @@ def test_a_flowing_scene_without_a_clip_is_no_frozen_picture(tmp_path):
 def test_a_film_started_by_hand_in_a_pause_may_be_drawn_by_the_machines(monkeypatch, paused):
     from whatifs import governor as G, manage as MG
     p = {"id": "SC1", "title": "t", "step": "scenes", "seconds": 60.0, "pictures_left": 0, "hand": not paused}
-    monkeypatch.setattr(MG, "paused", lambda: paused); monkeypatch.setattr(CF, "current", lambda: p); monkeypatch.setattr(CF, "_keep", lambda q, now=None: None); monkeypatch.setattr(CF, "rest_inr", lambda *a: 0.0)
+    monkeypatch.setattr(MG, "paused", lambda: paused); monkeypatch.setattr(CF, "current", lambda: p); monkeypatch.setattr(CF, "open_films", lambda: [y for y in [p] if y]); monkeypatch.setattr(CF, "_keep", lambda q, now=None: None); monkeypatch.setattr(CF, "rest_inr", lambda *a: 0.0)
     monkeypatch.setattr(G, "film_holds", lambda *a: True); monkeypatch.setattr(G, "film_over", lambda *a: None); monkeypatch.setattr(CF, "_waited_out", lambda *a: None); seen = []
     def make(q, wd, now, *a): seen.append(bool(q.get("hand"))); raise CF.Waits("its pictures are being drawn")
     monkeypatch.setattr(CF, "make", make); monkeypatch.setattr(SF, "_BY_HAND", {1})

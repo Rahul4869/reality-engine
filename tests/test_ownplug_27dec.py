@@ -273,7 +273,7 @@ def test_every_drawing_machine_finds_the_files_and_takes_them_away(monkeypatch, 
     p = {"id": "SC1", "step": "scenes"}
     for what, name, val in (("script", "script.json", script), ("voice", "voice.json", {"clock": clock, "seconds": 4.0})):
         d = str(tmp_path / what); os.makedirs(d); open(os.path.join(d, name), "w").write(json.dumps(val)); SF._store(p, what, d, [name])
-    monkeypatch.setattr(CF, "current", lambda: p)
+    monkeypatch.setattr(CF, "current", lambda: p); monkeypatch.setattr(CF, "open_films", lambda: [y for y in [p] if y])
     for k in range(4): assert SJ.part("SC1", k, NOW)["ok"]
     assert seen == {"kitchen": "// w1 file\n", "street": None} or seen.get("kitchen") == "// w1 file\n", seen
     assert not os.path.exists(os.path.join(CG.STAGE, "own_w1.js"))

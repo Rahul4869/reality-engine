@@ -30,7 +30,7 @@ def world(monkeypatch, tmp_path):
     W.p = {"id": "SC1", "step": "scenes"}; W.wd = lambda n: str(tmp_path / n); monkeypatch.setattr(SJ, "WORK", str(tmp_path / "work")); monkeypatch.setattr(SJ, "_keep", lambda p: None)
     store(W.p, "script", *(lambda d: (d, ["script.json"]))(_dump(tmp_path, "script.json", SCRIPT))); store(W.p, "voice", *(lambda d: (d, ["voice.json"]))(_dump(tmp_path, "voice.json", V)))
     from whatifs import comicfilm as CF
-    monkeypatch.setattr(CF, "current", lambda: W.p); return W
+    monkeypatch.setattr(CF, "current", lambda: W.p); monkeypatch.setattr(CF, "open_films", lambda: [y for y in [W.p] if y]); return W
 
 def _dump(d, n, v): open(d / n, "w").write(json.dumps(v)); return str(d)
 

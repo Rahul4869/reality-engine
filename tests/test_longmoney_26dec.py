@@ -165,7 +165,7 @@ def test_github_is_250_in_a_private_month_only_while_the_drawing_is_not_on_its_m
 # ruling 13: the begun long film keeps its rest
 def test_the_rest_of_a_begun_long_film_is_kept_like_other_begun_films(setting, monkeypatch):
     on(setting, monkeypatch, JAN5); road(monkeypatch, comicfilm=None); pay("SC9", 200.0, JAN5); free = G.film_room_inr(ref="EPx", now=JAN5); assert G.begun_films() == []
-    road(monkeypatch, comicfilm={"current": lambda: {"id": "SC9"}, "_had": lambda fid: 200.0, "stop": lambda p: 330.0})
+    road(monkeypatch, comicfilm={"current": lambda: {"id": "SC9"}, "open_films": lambda: [{"id": "SC9"}], "_had": lambda fid: 200.0, "stop": lambda p: 330.0})
     assert G.begun_films() == [("SC9", 130.0)] and G.film_room_inr(ref="EPx", now=JAN5) == pytest.approx(free - 130)
     assert G.film_room_inr(ref="SC9", now=JAN5) == pytest.approx(free)
     assert G.film_room_inr(but={"SHx"}, now=JAN5) == pytest.approx(free - 130)      # a begun Short takes nothing of it

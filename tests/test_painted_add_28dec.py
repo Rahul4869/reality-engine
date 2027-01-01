@@ -145,7 +145,7 @@ def test_a_direct_price_that_does_not_fit_leaves_the_order_waiting(painted, tmp_
 def _run(p, tmp_path, monkeypatch, fault):
     from whatifs import governor as G, notify as NT
     sent = []
-    monkeypatch.setattr(CF, "current", lambda: p)
+    monkeypatch.setattr(CF, "current", lambda: p); monkeypatch.setattr(CF, "open_films", lambda: [y for y in [p] if y])
     monkeypatch.setattr(CF, "WORK", str(tmp_path))
     monkeypatch.setattr(CF, "_keep", lambda q, now=None: None)
     monkeypatch.setattr(G, "film_holds", lambda *a: True)
@@ -189,7 +189,7 @@ def test_a_film_whose_every_order_takes_its_longest_is_finished_in_two_days(pain
     monkeypatch.setattr(SL, "_pic_cancel_and_reread", lambda *a: {"metadata": {"state": "JOB_STATE_CANCELLED"}})
     direct = []
     monkeypatch.setattr(SL, "buy", lambda kind, text, ep, path, **k: direct.append(1) or spent.__setitem__(0, spent[0] + 8.0) or Path(path).write_bytes(b"x"))
-    monkeypatch.setattr(CF, "current", lambda: painted)
+    monkeypatch.setattr(CF, "current", lambda: painted); monkeypatch.setattr(CF, "open_films", lambda: [y for y in [painted] if y])
     monkeypatch.setattr(CF, "WORK", str(tmp_path))
     monkeypatch.setattr(CF, "_keep", lambda q, now=None: None)
     monkeypatch.setattr(G, "film_holds", lambda *a: True)
