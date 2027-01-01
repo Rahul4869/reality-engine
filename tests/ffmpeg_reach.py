@@ -12,6 +12,7 @@ GUARDED = {"whatifs.baitclip:tick": "28 Dec 2026: cell BAIT_CLIP_ON (ships FALSE
 KNOWN = {"whatifs.shorts2:relook": "the tick looks again at a kept Short: the stranger's copy and the look bar's frames need ffmpeg, and its try is counted first (shorts2.py's next writer)",
          "whatifs.storypics:_keep_deed": "a clip's look alone (look: if clip): pipeline.yml tick and preprod.yml reach it through storypics.ahead, which buys pictures and no clip",
          "whatifs.publish:_dims": "the upload reads the file's shape with ffprobe; it answers None, a WARN line says the shape was not read, the upload goes on",
+         "whatifs.truecolour:shifted": "1 Jan 2027, the true colours of a moving scene: the tick and preprod.yml only check a plan (paintshot.layer_motion_faults opens its clips and asks how far they move); with no ffprobe it answers no, a clip is read as OpenCV reads it, and no picture is drawn there: every job that draws has ffmpeg",
          "whatifs.sellers:_stand_in": "offline alone (WI_FAKE): the practice picture and clip drawn by code; a real job takes the file its seller made (storypics.ahead buys pictures and no clip)",
          "whatifs.org.floor:_has_video": "floorkit.yml job firstrun, task lookkit: with no ffprobe every file is 'not a video' and the look kit is refused"}
 # a job's command that is not a plain word in its step, and a look that returns before the work (cli.py: --check)
