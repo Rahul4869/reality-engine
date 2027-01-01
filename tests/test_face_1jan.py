@@ -27,11 +27,13 @@ def channel(setting):
     st.append("Run_Log", [{"ts": ago(0.2), "job": "tick", "level": "INFO", "message": "ok"}])
     return st
 
-def test_the_newest_film_stands_first_and_the_message_says_the_same_views(setting):
+def test_the_newest_film_stands_first_and_the_message_says_the_same_views(setting, monkeypatch):
+    from whatifs import longcold as LC
+    monkeypatch.setattr(LC, "week_lines", lambda now=None: ["12,400 views: " + LC.PLAIN["followup_next"] + ".", "Shown to 90,000, clicked by 1 in 12: " + LC.PLAIN["followup_next"] + "."])
     channel(setting); went = FACE.went()["rows"]
     assert [r["at"] for r in went] == sorted((r["at"] for r in went), reverse=True) and went[0]["title"] == "One Door Opens Into Yesterday"
     assert "You Wake Up Invisible on Your Wedding Day (12,400 views)" in NT.week_line() and "not read yet" not in NT.week_line()
-    learned = FACE.learned()["rows"]; assert "A film reached 12,400 views, so its follow-up is made next." in learned and not any("stand-in" in x for x in learned), learned
+    learned = FACE.learned()["rows"]; assert "A film reached 12,400 views, so its follow-up is made next." in learned and "A film took off (shown to 90,000, clicked by 1 in 12), so its follow-up is made next." in learned and not any("stand-in" in x for x in learned), learned
 
 def rendered(snap, tmp_path, name="s"):
     if not shutil.which("node"): pytest.skip("node not installed")
@@ -44,7 +46,7 @@ def test_the_first_screen_answers_from_real_rows(setting, tmp_path):
     channel(setting); NT.send("recharge", "fal has USD 3 left; the next film needs USD 9. Recharge fal.", [("Done", "FUNDED fal")], tier="now", default="the next film waits", dedupe_key="recharge|fal")
     snap = DS.build_snapshot(); h = snap["home"]; out = os.environ.get("DASHQ_OUT")
     if out: open(out, "w", encoding="utf-8").write(json.dumps(snap))
-    went = h["went"]["rows"]; assert [r["id"] for r in went][0] in ("SF1", "SF2") and all(r["views"] and r["src"] for r in went)
+    went = h["went"]["rows"]; assert went[0]["id"] == "SH2" and all(r["views"] and r["src"] for r in went)
     assert "A Film Of The Old Channel" not in json.dumps(h)
     sf2 = next(r for r in went if r["id"] == "SF2"); assert sf2["pct"] == 43 and sf2["stay"] == "43% watched, about 5 min 50 s" and sf2["subs"] == 210
     long_, short_ = h["stay"]["rows"]; assert (long_["pct"], long_["films"], long_["aim"]) == (40, 2, 40) and short_["pct"] == 79
@@ -97,8 +99,9 @@ def test_the_other_tabs_carry_no_log_and_no_inner_names(setting, tmp_path):
     snap["info"] = [{"id": "S1", "kind": "pipeline_stop", "text": "No channel is named yet.", "at": at, "links": []}, {"id": "N1", "kind": "plan", "text": "A quiet note.", "at": at, "links": []}]
     snap["goal"]["measures"] = {"effect": {"text": "To the Partner Programme: not measured yet. Views per Short this month: not measured yet."}, "efficiency": {"text": "This month: per 1,000 views not measured yet."}}
     snap["desk"] = {"line": "0 of 0 inputs answered, 0 told late, 0 waiting inside their hour", "memos": "The organisation's memos: 5 open, 2 past their own clock, 1 at your level"}
-    d = rendered(snap, tmp_path, "tabs"); first = d["home"].split('class="hx-facts"')[0]
-    assert d["settled"].count("A change to the pipeline is ready") == 1 and "9 times" in d["settled"] and "memos" not in d["settled"] and "0 of 0" not in d["settled"]
+    d = rendered(snap, tmp_path, "tabs")      # every tab is drawn twice in this dump, folded and unfolded: one line = 2
+    first = d["home"].split('class="hx-facts"')[0]
+    assert d["settled"].count("A change to the pipeline is ready") == 2 and "9 times" in d["settled"] and "memos" not in d["settled"] and "0 of 0" not in d["settled"]
     assert "Paused" in first and "Something is broken" not in first and "Uploads are on hold" in first and 'data-pause="RESUME"' in first
     stop = d["home"].split('id="hx-stops"')[1].split('id="published"')[0]; assert "Uploads are on hold." in stop and "No channel is named yet." in stop and "A quiet note." not in stop and "A quiet note." in d["home"]
     assert "stands here after the first films" in d["growth"] and "not measured yet" not in d["growth"]

@@ -1,6 +1,6 @@
-"""THE FIVE ANSWERS (1 Jan 2027, his item 1882: fewer messages, a better dashboard): what went up and do people stay, what comes next and when, the month's rupees, what it learned and changed by itself.
-One function each, every figure with its source and the hour it was read. The dashboard's first screen (dash.build_snapshot, field `home`) and the Sunday message (digests.week_text) are both
-written from them, so the two can never say different things. Reads rows and cells only: no model call, no cost, never raises through `home`."""
+"""The five answers of his dashboard's first screen and of the Sunday message: what went up, who stays, what comes next, the month's rupees, what it learned. See docs/CURRENT/SYSTEM.md."""
+# 1 Jan 2027, his item 1882 (fewer messages, a better dashboard). One function an answer, every figure with its source and the hour it was read. The first screen (dash.build_snapshot, field `home`) and the Sunday
+# message (digests.week_text) are both written from them, so the two can never say different things. Reads rows and cells only: no model call, no cost, never raises through `home`.
 from __future__ import annotations
 import datetime as dt, re
 from whatifs.core import S, log, store, now_utc, parse_iso, iso, scrub, safe_rows
@@ -128,7 +128,10 @@ def learned(now=None):
     did = [x for x in NT.done_by_itself(now) if not x.startswith("A small change of the pipeline")]
     n = sum(1 for r in safe_rows("Owner_Actions") if r.get("kind") == "build_ready" and str(r.get("answer") or "").startswith("merged") and (t := parse_iso(r.get("answered_at"))) and since < t <= now)
     out += did + ([f"{n} improvement{'s' if n != 1 else ''} of its own work went in after every check was green."] if n else [])
-    out = [re.sub(r"^([\d,]+) views: the winner's follow-up takes the next place.*$", r"A film reached \1 views, so its follow-up is made next.", str(x)) for x in out]
+    def took_off(x):      # longcold.week_lines: "12,400 views: the winner's follow-up ..." or "Shown to 90,000, clicked by 1 in 12: the winner's ..."
+        m = re.match(r"^(.*): the winner's follow-up takes the next place", x)
+        return x if not m else f"A film reached {m[1]}, so its follow-up is made next." if m[1].endswith(" views") else f"A film took off ({m[1][:1].lower() + m[1][1:]}), so its follow-up is made next."
+    out = [took_off(str(x)) for x in out]
     clean = [NT.subject(_MARKS.sub("", " ".join(str(x).split())), 220) for x in out]
     return {"rows": list(dict.fromkeys(x for x in clean if x))[:LEARNED_MOST], "empty": "" if clean else "Nothing new this week. It learns from real viewers: the first lessons come about three days after the first film is out."}
 

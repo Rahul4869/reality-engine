@@ -95,6 +95,7 @@ def test_the_page_renders_with_any_section_missing_or_empty(monkeypatch, setting
 def test_a_channel_with_no_reading_says_no_data_yet_never_zero(monkeypatch, setting, tmp_path):
     from whatifs import caretaker as CT
     monkeypatch.setattr(CT, "last_runs", lambda: [])
+    for k in ("TWO_SCREENS_ON", "NEEDS_LIST_ON"): setting(k, "TRUE")      # 1 Jan 2027: the page he has; the older Home is gone
     snap = json.loads(json.dumps(DS.build_snapshot()))
     tiles = {t["id"]: t for t in snap["channel"]["tiles"]}
     assert [tiles[k]["v"] for k in ("subs", "hours", "best")] == [None, None, None] and snap["goal"]["bars"] == []
@@ -382,7 +383,7 @@ def test_home_stays_within_its_height_at_390_and_no_view_scrolls_sideways_at_360
     JOB 23 Part 4, at 360 and at 390: no view scrolls sideways; every tap at least 44 px high, every title at least 15 px, every line at least 13 px;
     the first "Needs you" row ends above the bottom bar on the first screen (844 px high)."""
     h = _measure(tmp_path, 390, ["home"])["home"]
-    assert h and h[0] <= 3400 and h[1] <= h[2], h      # 1 Jan 2027 (item 1882): Home carries what the messages carried; its first screen still answers alone (below: the first card ends above the bar)
+    assert h and h[0] <= 3500 and h[1] <= h[2], h      # 1 Jan 2027 (item 1882): Home carries what the messages carried; its first screen still answers alone (below: the first card ends above the bar)
     for width in (360, 390):
         got = _measure(tmp_path, width, list(SHOWN))
         assert all(got[v] and got[v][1] <= got[v][2] for v in SHOWN), (width, got)

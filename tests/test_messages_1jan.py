@@ -27,7 +27,10 @@ def test_each_kind_has_its_road(few, kind, road): assert NT.road({"kind": kind, 
 
 def test_every_kind_has_a_road_and_nothing_that_stops_the_films_is_silent(few):
     for k in NT.KINDS: assert NT.road({"kind": k, "text": "x", "tier": "now", "buttons": "[]"}) in (NT.BOTH, NT.ONE, NT.BOARD), k
-    for k in NT.TWICE: assert NT.road({"kind": k, "text": "x", "tier": "now", "buttons": json.dumps([list(b) for b in GO])}) == NT.BOTH, k
+    for k in NT.TWICE:
+        row = {"kind": k, "text": "x", "tier": "now", "buttons": json.dumps([list(b) for b in GO])}
+        if k in ("model_dead", "model_preview_only"): assert NT.reason(row) == NT.OWN and NT.road(row) == NT.BOARD, k      # a model it replaces by itself; with nothing to replace it the next line holds
+        else: assert NT.road(row) == NT.BOTH, k
     for text in ("Both makers of your films' moving clips have stopped (a, b). No film goes out until one of them is back.", "no approved replacement fits the price rule"): assert NT.road({"kind": "model_dead", "text": text, "buttons": "[]"}) != NT.BOARD
     assert NT.road({"kind": "a_kind_nobody_described", "text": "x", "buttons": json.dumps([list(b) for b in GO])}) != NT.BOARD      # never lost
 
@@ -49,14 +52,17 @@ def test_what_the_pipeline_mends_or_decides_itself_sends_nothing_and_stands_on_t
     assert went(sent) == (0, 0)
 
 def test_the_same_matter_is_not_said_again_within_the_week(few, sent):
-    a = card("contract_hold", "A film is held by a check."); n = went(sent); card("contract_hold", "A film is held by a check."); assert went(sent) == n
-    core.store().update("Owner_Actions", "id", a, {"delivered_at": core.iso(NOW() - dt.timedelta(days=8))}); card("contract_hold", "A film is held by a check."); assert went(sent)[0] == n[0] + 1
+    """A matter that still waits is not said again (the Sunday message names it); one that closed by time and comes back is said again only after a week."""
+    say = lambda: card("expiry", "A key ends soon.", key="expiry|a key"); row = lambda **k: core.store().update("Owner_Actions", "id", a, k)
+    a = say(); n = went(sent); assert n[0] == 1 and say() == a and went(sent) == n
+    row(status="EXPIRED"); assert say() == a and went(sent) == n
+    row(status="EXPIRED", delivered_at=core.iso(NOW() - dt.timedelta(days=8))); say(); assert went(sent)[0] == n[0] + 1
 
 def test_the_switch_off_is_the_old_road(few, sent):
     few("MESSAGES_FEW_ON", "FALSE"); card("contract_hold", "A film is held by a check."); assert went(sent)[1] == 1
 
 # ------------------------------------------------------------------ 2. no daily message, one on Sunday
-def _at(day, hour): return dt.datetime(2027, 1, day, hour, 0, tzinfo=core.IST).astimezone(dt.timezone.utc)      # 3 Jan 2027 is a Sunday
+def _at(day, hour): return dt.datetime(2027, 1, day, hour, 0, tzinfo=NT.IST).astimezone(dt.timezone.utc)      # 3 Jan 2027 is a Sunday
 
 def test_no_morning_message_and_one_on_sunday(few):
     assert not DG.due("daily", _at(4, 9)) and DG.due("weekly", _at(3, 9)); few("DAILY_BRIEF_ON", "TRUE"); assert DG.due("daily", _at(4, 9))
@@ -79,7 +85,7 @@ def test_no_evening_mail(few, sent): card("budget", "A figure.", SEEN, tier="dig
 class _KV:
     def __init__(self, v): self.v = {"wd_status": json.dumps({"at": core.iso(), "seen": "runs", **({"v": v} if v else {})})}
     def get(self, k): return self.v.get(k, "")
-    def put(self, k, v, *a, **kw): self.v[k] = v
+    def put(self, k, v, *a, **kw): self.v[k] = v; return 200
 
 @pytest.mark.parametrize("paused,ver,says", [("TRUE", 0, False), ("FALSE", 0, True), ("TRUE", 2, True)])
 def test_a_pause_on_purpose_is_no_standstill(monkeypatch, setting, paused, ver, says):
