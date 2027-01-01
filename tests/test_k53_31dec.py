@@ -14,7 +14,7 @@ VOID = ("void", {"why": "the looks could not be made: TimeoutError", "faults": [
 
 def measured(monkeypatch, found=(), fails=0):
     """Code's own measures of the stand-in check: `found` faults; the first `fails` readings cannot measure the file."""
-    cc = sys.modules["whatifs.comiccheck"]; left = [fails]
+    cc = sys.modules["whatifs.comiccheck"]; left = [fails]; core.set_setting("COMIC_OPEN_MOST", "1")      # one film alone in the making: a second one beside it has its own tests
     def code_faults(path, rec):
         assert os.path.isfile(path)
         if left[0]: left[0] -= 1; raise RuntimeError("the film has no length")
@@ -41,7 +41,7 @@ def _nobody_watched(road, monkeypatch, where):
     else:
         usual = DOOR._judge()
         monkeypatch.setattr(DOOR, "_judge", lambda: lambda *a: asked.append(bool(getattr(cc, "OTHER", False))) or usual(*a)); road.door += [("void", {"why": "x"})] * 3
-    a = CF.run(NOW); assert a.get("waits") and CF.due(NOW + H(2)) == "", a      # a paid look is not asked every two hours
+    a = CF.run(NOW); assert a.get("waits") and CF.due(NOW + H(1)) == "", a      # a paid look is not asked every hour (VOID_RESTS)
     CF.run(NOW + H(25)); c = CF.run(NOW + H(50))
     assert not c["ok"] and c["id"] == a["id"] and not road.up, c      # not public
     assert DOOR.verdict(c["id"])[0] == "void" and CF.current() is None and idea("idea-kettle")["kept"] == c["id"] and told().count(CARD) == 1
