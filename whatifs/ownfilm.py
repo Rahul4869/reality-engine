@@ -49,19 +49,19 @@ def _cuts(eye, ww, secs, scene=None):
         for d in does:      # the hand that acts belongs to whoever acts, where both fit
             if d.get("who") == h.get("who") and d.get("hand") and max(b, d["hand"][0] + d["hand"][2]) - min(a, d["hand"][0] - d["hand"][2]) <= ww * .96: a, b = min(a, d["hand"][0] - d["hand"][2]), max(b, d["hand"][0] + d["hand"][2])
         return a, b
-    def left(a, b):      # both ends inside; of all such places the one that cuts nobody else's head, then the middle
-        mid = (a + b - ww) / 2; free = max(0.0, (ww - (b - a)) / 2); most = max(0.0, 1 - ww)
+    def left(a, b, air=0.0):      # both ends inside; of all such places the one that cuts nobody else's head, then the one with air before the face
+        mid = (a + b - ww) / 2; free = max(0.0, (ww - (b - a)) / 2); most = max(0.0, 1 - ww); want = mid + max(-free, min(free, air))
         cut = lambda x: sum(1 for h in heads if not (h["at"][0] + h["r"] <= x or h["at"][0] - h["r"] >= x + ww or (h["at"][0] - h["r"] >= x - 1e-6 and h["at"][0] + h["r"] <= x + ww + 1e-6)))
-        return min((min(most, max(0.0, mid + free * k / 10)) for k in range(-10, 11)), key=lambda x: (cut(x), abs(x - mid)))
+        return min((min(most, max(0.0, mid + free * k / 10)) for k in range(-10, 11)), key=lambda x: (cut(x), abs(x - want)))
     todo = sorted(heads, key=lambda h: -h["r"]); doer = next((h for d in does for h in heads if d.get("who") == h.get("who")), None)
     if doer: todo.remove(doer); todo.insert(0, doer)
     looks = []
     while todo and len(looks) < max(1, min(LOOKS_MOST, int(secs / LOOK_S + 1e-6))):
-        a, b = box(todo.pop(0))
+        h0 = todo.pop(0); a, b = box(h0); air = .8 * (h0["mouth"][0] - h0["at"][0]) if h0.get("mouth") else 0.0      # the mouth stands on the side to which the face looks
         for h in sorted(todo, key=lambda h: abs(h["at"][0] - (a + b) / 2)):
             c, d = box(h)
             if max(b, d) - min(a, c) <= ww * .96: a, b = min(a, c), max(b, d); todo.remove(h)
-        looks.append(left(a, b))
+        looks.append(left(a, b, air))
     if not looks:      # nobody in it: where its light is, else its middle
         lights = sorted((q for q in eye.get("lights") or [] if isinstance(q, (list, tuple)) and len(q) > 2), key=lambda q: -q[2]); x = lights[0][0] if lights else .5; looks = [left(x, x)]
     said = str(eye.get("land") or "").strip().casefold(); lands = next((w["t"] for w in (scene or {}).get("words") or [] if said and str(w.get("w")).strip(" .,!?;:").casefold() == said), next((h["t"] for h in (scene or {}).get("hits") or []), secs * .7))
