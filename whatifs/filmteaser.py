@@ -336,7 +336,7 @@ def danger_line(script, voice, p, film_s, used=(), most=MOST_S - HUSH_S - TAIL_S
     return None
 
 
-def hearer(script, voice, speaker, L, film_s, moves=None, film=""):
+def hearer(script, voice, speaker, L, film_s, moves=None, film="", seen_s=(0.0, 0.0)):
     """K86: the second of the film where a face is shown that is not the speaker's: a face that hears the line. None = none is known."""
     from whatifs import scenecut as SC
     me = "" if _narrator(speaker) else str(speaker).strip().casefold(); got = []
@@ -354,7 +354,7 @@ def hearer(script, voice, speaker, L, film_s, moves=None, film=""):
                 if any(q.get("face") and str(q.get("person") or "").casefold() != me for i in ks[:1] for q in rows[i].get("who") or [] if isinstance(q, dict)): got.append(a)
     except Exception: return None
     for a in got:
-        if a + L > EARLY * film_s or _marks(script, voice, a, a + L) < 0: continue
+        if a + L > EARLY * film_s or _marks(script, voice, a, a + L) < 0 or (a < seen_s[1] and a + L > seen_s[0]): continue      # never a picture this Short has just shown
         if film and moves and moves(film, a, a + L) < MOVE_LEAST: continue
         return round(a, 3)
     return None
@@ -516,7 +516,7 @@ def unit(t, voice, script, total):
     u = next((u for u in voice["units"] if int(u["line"]) == int(t["line"]) and u.get("words")), None)
     if not u: return None
     shift = total + float(t.get("lead") or LEAD_S) - float(t["t0"]); words = [{"w": w["w"], "s": round(w["s"] + shift, 3), "e": round(w["e"] + shift, 3)} for w in u["words"]]
-    return {"line": int(t["line"]), "who": u.get("who") or "", "text": str(script["lines"][int(t["line"])]["say"]), "start": words[0]["s"], "end": words[-1]["e"], "words": words}
+    return {"line": int(t["line"]), "who": u.get("who") or "", "text": str(script["lines"][int(t["line"])]["say"]), "start": words[0]["s"], "end": words[-1]["e"], "words": words, "tease": True}
 
 
 def _arrow(px, m):
@@ -708,7 +708,7 @@ def plan(lid, st, p, long_, script, voice, src, total, keep=None, now=None, ask=
         by = by_turn()
         if by == "danger":
             D = min(room, MOST_S, max(L, d["t1"] - d["t0"] + HUSH_S + TAIL_S))
-            at_face = hearer(script, voice, d["who"], D, film_s, moves or motion, os.path.join(src, "film.mp4")) if d["t1"] - d["t0"] + HUSH_S + TAIL_S <= D + 1e-6 else None
+            at_face = hearer(script, voice, d["who"], D, film_s, moves or motion, os.path.join(src, "film.mp4"), (float(p.get("t0") or 0), float(p.get("t1") or 0))) if d["t1"] - d["t0"] + HUSH_S + TAIL_S <= D + 1e-6 else None
             if at_face is None: by = None      # no face to hear it, or no room: the teaser stays as it was, and no turn is counted
             else: L, hears = D, {"way": "c", "film_at": at_face}; t = dict(t, line=d["line"], t0=d["t0"], t1=d["t1"], lead=HUSH_S, ask="", then="", by=by)
         else:

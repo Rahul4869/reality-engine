@@ -1692,7 +1692,8 @@ def _cover_bare(w):
 def spoken_cover(said, hero=(), names=(), at=None):
     """Strongest 1-4 word spoken line for a Short's cover, never the last line and never a name alone ("" = use title words).
     When `at` is given, prefers a line within COVER_NEAR_S of that second before falling back to all candidates."""
-    if not said or len(said) < 2: return ""
+    said = [u for u in said or () if not u.get("tease")]      # the teaser's sentence stands behind the story: its last line is still the last
+    if len(said) < 2: return ""
     hero_low = {str(h or "").strip().lower() for h in (hero or ()) if str(h or "").strip()}
     name_set = {_cover_bare(x) for x in (*hero_low, *(names or ()), *(u.get("who") or "" for u in said)) if _cover_bare(x)}
     total_end = max((float(u.get("end") or 0.0) for u in said), default=0.0)
@@ -2402,6 +2403,12 @@ def _shape(path):
 
 FRONT_PAD_S, FRONT_LEAST_S = 0.02, 0.05      # JOB 119 (1): a hush at the front is cut so that the first word or blow stands this near the first frame; a lead under FRONT_LEAST_S is no hush worth a cut
 
+def _meta_fault(path, text, ep):
+    """K85: what is wrong with the file for Instagram and Facebook, "" = nothing: the free looks the master gets (its picture, its shape, its loudness: shortab.loudness inside LUFS_BAND). An unread meter is no fault."""
+    from whatifs import shortab as AB, storyrun as STR
+    lu = AB.loudness(path)[0]
+    return STR.seen({"path": path}, text, ep)[0] or ("" if _shape(path) == f"{SIZE[0]},{SIZE[1]}" else "it is not upright") or ("" if lu is None or AB.LUFS_BAND[0] <= lu <= AB.LUFS_BAND[1] else f"it is {lu:g} LUFS loud")
+
 def hush(path):
     """JOB 119 (1): None = the finished Short sounds from its first frame AS A PHONE PLAYS IT (sound.first_second, the law of contract.p_short_sound: SHORT_SOUND_BY_S, SHORT_SOUND_MIN_DB); else why not, in words."""
     from whatifs import sound as SD
@@ -2547,8 +2554,9 @@ def end_bed(path, said, script, voice, p, seed="end", faded=False):
     x, r = sf.read(path, dtype="float64", always_2d=True); n = len(x); step = int(END_STEP_S * r); first = max(0, n - int(END_BED_S * r))
     quiet = lambda y: [i for i in range(first, max(first + 1, n - step + 1), step) if 10 * np.log10(np.mean(y[i:min(n, i + step)] ** 2) + 1e-12) < END_LEAST_DB]
     if n < step or (not faded and not quiet(x)) or _ordered_hush(script, voice, p): return ""
+    was = [i for i in quiet(x) if not faded or i + step <= n - int(END_FADE_S * r)]      # quiet before end_fade touched it
     rows = script.get("rows") or []; k = p.get("s"); row = rows[k] if isinstance(k, int) and 0 <= k < len(rows) and isinstance(rows[k], dict) else {}
-    place, _less, wall = SO._recorded(SO._room(dict(row, kind="scene")) or "outside", row.get("set")); m = n - max(0, min(first, int((max([float(u["end"]) for u in said] + [0.0])) * r))); z = SS.room(place or "wind_leaves", int((m + (o := min(first, int(END_OVER_S * r)))) * SS._SR / r) + 2, SS._rng(seed, "end")) if m > 1 else None
+    place, _less, wall = SO._recorded(SO._room(dict(row, kind="scene")) or "outside", row.get("set")); m = n - (max(0, min(first, int((max([float(u["end"]) for u in said] + [0.0])) * r))) if was else first); z = SS.room(place or "wind_leaves", int((m + (o := min(first, int(END_OVER_S * r)))) * SS._SR / r) + 2, SS._rng(seed, "end")) if m > 1 else None
     if z is None: return "no recording of its place"
     z = np.asarray(z, np.float64); z = SO._through_a_wall(z, SS._SR) if wall else z; z = np.interp(np.arange(m + o) * SS._SR / r, np.arange(len(z)), z); h = max(1, step // 2); e = np.sqrt(np.convolve(z ** 2, np.ones(h) / h, "same") + 1e-12); z = z / np.maximum(e, np.median(e) * .3) * 10 ** (END_BED_DB / 20)      # held even: a gap between two waves is no hole
     up = min(m, int(.4 * r)); z[:up] *= np.linspace(0, 1, up); x[n - m:] += z[:m, None]; x[:o] += (z[m:] * np.linspace(1, 0, o))[:, None]; peak = np.abs(x).max(); sf.write(path, x / max(1.0, peak / .98), r); return "it stayed quiet" if quiet(x) else ""
@@ -2673,7 +2681,7 @@ def _finish(lid, st, p, long_, script, voice, wd, src, silent, now, joined=False
         q = p.get("tease") or {}; q.pop("meta_file", None); q.pop("meta_sha", None)
         if not TEASE.needs_meta_file(p): return False
         try:
-            other = joins("meta"); bad = STR.seen({"path": other}, "\n".join(u["text"] for u in said), ep)[0] or ("" if _shape(other) == f"{SIZE[0]},{SIZE[1]}" else "it is not upright")
+            other = joins("meta"); bad = _meta_fault(other, "\n".join(u["text"] for u in said), ep)
             if bad: raise ValueError(bad)
             kept = SH._keep_master(f"{ep}_meta", other, "", now)
             if not kept.get("file"): raise ValueError("Drive took no copy of it")

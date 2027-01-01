@@ -66,6 +66,7 @@ def test_without_wears_every_byte_is_as_before_part_o_but_for_at_first():
     was = re.sub(r" Each black eye is a quarter[^;]*; the hero's one garment is ONE clear, lit colour, brighter than the background\.", "", was).replace("RIGHT, enormous: ", "RIGHT, enormous, filling the rest of the picture up to the top edge: ").replace("RIGHT, enormous, with one calm empty stretch of sky behind the words: ", "RIGHT, enormous, filling the rest of the picture up to the top edge: ")
     was = re.sub(r" AT MOST THREE THINGS are sharp:.*?no flying drops\.", "", was)      # 1 Jan 2027: a cover keeps three things sharp; the rest as it was
     second = r" in each person's first picture; the exception is field [^,]*, somebody a second time, half from the side"      # and the people's page no longer says front and half from the side of one field, nor forbids a sleepy face
+    orders = [o.replace("Exactly 2 people in this picture. ", "") for o in orders]      # K86: each field says how many are in it; the rest as it was
     orders = [re.sub(second, "", o).replace("nobody looks bored or empty", "nobody looks bored, sleepy or empty").replace("no logo, no drawn movement lines.", "no logo.") for o in orders]      # 1 Jan 2027: our own movement moves the sheets, so no line of movement is drawn into them
     assert sum_(was) == "afc924f66a483a828ef49476dd3e0ce930f14113c9bacc8df90bc75453207cf6"
     assert sum_(*orders) == "cc26bfe86bb4ac8ee21eb237f6966aa1329be1fec9cba40e77eee9f3c69cb2e0"
