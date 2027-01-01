@@ -49,7 +49,7 @@ def test_a_price_rise_after_the_voice_keeps_the_film_and_tells_once(road, monkey
         return pays(p, what, need, after)
     monkeypatch.setattr(CF, "_pays", away)
     r = CF.run(NOW); fid = r["id"]; assert r["waits"] and [c[0] for c in road.calls].count("voice") == 4, r
-    monkeypatch.setattr(CF, "_pays", pays); was = core.S("USD_INR"); setting("USD_INR", "20000")
+    monkeypatch.setattr(CF, "_pays", pays); was = core.S("USD_INR"); monkeypatch.setattr(core, "FX_HIGH", 1e9); setting("USD_INR", "20000")      # JOB 125: a rate over 250 is read as a slip; here it stands for a price rise
     at = lambda h: NOW + dt.timedelta(hours=h)
     for h in (1, 2, 3, 28, 29):      # at once at half price, at once without our own look, then a day's rest each
         r = CF.run(at(h)); assert not r["ok"] and r.get("waits"), (h, r)
