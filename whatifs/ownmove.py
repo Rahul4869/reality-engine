@@ -100,16 +100,16 @@ def _same_view(a, b):
 def planned(jobs, folder, fid=""):
     """{scene key: its plan} for these scenes in film order; each holds the painting's file in `folder`. A scene whose telling breaks gets the plain one; only a painting nobody can open gets none."""
     from whatifs import firsttry as FT, recipes as R
-    out, last, ways = {}, [], []
+    out, last, ways, film = {}, [], [], []
     for j in jobs:
         try:
-            pic = _pic(j["first"], folder); sc = {**(j.get("scene") or {}), "scene": j["key"], "pic": pic, "secs": round(float(j["secs"]) + MORE_S, 3), "tall": bool(j.get("tall"))}; wide = _wide(os.path.join(folder, pic)); sc.update(pic_w=SHARPER * wide, image=os.path.join(folder, pic), dull=FT.dull(FT.scene_kind(sc), fid))
+            pic = _pic(j["first"], folder); sc = {**(j.get("scene") or {}), "scene": j["key"], "pic": pic, "secs": round(float(j["secs"]) + MORE_S, 3), "tall": bool(j.get("tall"))}; wide = _wide(os.path.join(folder, pic)); sc.update(pic_w=SHARPER * wide, image=os.path.join(folder, pic), dull=FT.dull(FT.scene_kind(sc), fid), film=film)
             if not (j.get("eye") or {}).get("heads") and not sc.get("heads"): sc["heads"] = found_heads(sc["image"])
             try: plan = R.plan(sc, None if j.get("plainly") else j.get("eye"), last, ways)
             except Exception as e: log(f"a scene's telling could not be planned ({type(e).__name__}: {scrub(e)[:80]}): it gets the plain one", "WARN"); plan = R.plan(sc, None, last, ways)
             plan.update(pic=pic, pic2=plan.get("pic2") or None, secs=sc["secs"], tall=sc["tall"], scene=j["key"], **({"cut": True} if j.get("cut") else {})); unlit(plan, (j.get("eye") or {}).get("lights")); (j.get("eye") or {}).get("leftover") and kept_off(plan, j["eye"]["leftover"]); mended(plan, wide); _L = lines(os.path.join(folder, pic)); steady(plan, _L); from whatifs import moverules as MR; MR.apply_all(plan, j.get("eye"), _L); ways = [R.cam_direction(s["cam"]) for s in plan["shots"]][-2:]; last = (last + [plan.get("recipe") or ""])[-2:]
             if j.get("after") in out: plan["same_view"] = _same_view(out[j["after"]], plan)
-            out[j["key"]] = plan
+            out[j["key"]] = plan; film += R.lengths_of(plan)
         except Exception as e: log(f"a painting could not be handed to our own movement ({type(e).__name__}: {scrub(e)[:80]})", "WARN")
     return out
 
