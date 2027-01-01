@@ -176,6 +176,17 @@ def test_10_a_wrong_picture_at_a_cut_is_moved(tmp_path):
     assert F.mend_flashes(str(f), [9]) == []      # a cut that comes one picture late: nobody sees it, and no film is coded again for it
 
 
+@pytest.mark.parametrize("rate", [24, 25, 30])
+def test_9_a_wrong_picture_is_found_in_a_film_with_sound(tmp_path, rate):
+    """1 Jan 2027: a real film has AAC sound and 24 pictures a second; there every picture was read one too early and nothing was found."""
+    from whatifs import filefix as F
+    rng = np.random.default_rng(3); pic = lambda: np.kron(rng.integers(0, 255, (9, 16)), np.ones((10, 10))).astype(np.uint8)
+    one, odd, two = pic(), pic(), pic(); f = tmp_path / "s.mp4"; n = rate * 2
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "gray", "-s", "160x90", "-r", str(rate), "-i", "-", "-f", "lavfi", "-i", "sine=f=220:r=48000", "-shortest",
+                    "-c:v", "libx264", "-crf", "12", "-pix_fmt", "yuv420p", "-c:a", "aac", str(f)], input=b"".join(x.tobytes() for x in [one] * n + [odd] + [two] * n), check=True, timeout=60)
+    assert F.flashes(str(f), [n]) == [(n, 1)] and F.flashes(str(f), [n - 1]) == [] and F.flashes(str(f), [n // 2]) == []
+
+
 def test_11_other_headers_are_coded_again_never_copied(tmp_path):
     from whatifs import filefix as F, setfilm as SF
     def piece(name, size, sound=False, words=SF.CODE, frames=25):
