@@ -310,8 +310,9 @@ def _hand_again(now, rows=None, hours=HAND_AGAIN_H, own=None, reopen=False):
 
 def hand_cards(now=None):
     """One card a film, once the film judge has said yes; its file in Drive gets the film's name. posted_by_hand closes it. Then the reminders (_hand_again). Returns how many cards were new. Asked by the tick, paused or not."""
-    from whatifs import notify as NT, publicdoor as DOOR, publish as PUB, scenecut as SC
+    from whatifs import handback as HB, notify as NT, publicdoor as DOOR, publish as PUB, scenecut as SC
     now = now or now_utc()
+    if not HB.asked(): return 0      # nobody is asked any more (_too_late hands what still waits to the queue)
     n = 0; _hand_again(now)
     for r in _rows():
         key = f"special|{r.get('id')}"
@@ -408,9 +409,11 @@ def _too_late(clear, now):
     """The ONE film the pipeline puts up itself now, or None: the oldest that waits, once its card is POST_BY_HAND_H hours old, not in a pause and not while another film of ours is on its way: the others wait on, a person may still put them up.
     Job 67 part 6: from the second film in a row that nobody put up (nobody_row) it does not wait those hours again: its card stays open until its own hour (the release queue's, release._near and _same_day), a person may
     still be faster; as soon as a person puts one up, the hours hold again. `clear` = the ids that are surely not on the channel. One too old for release.settle to send stays the person's (_past)."""
-    from whatifs import publicdoor as DOOR, release as REL
+    from whatifs import handback as HB, publicdoor as DOOR, release as REL, scenecut as SC
     from whatifs.manage import paused
     h = S("POST_BY_HAND_H", float); rows = _rows()
+    if not HB.asked():      # 1 Jan 2027: the cell says FALSE, so nobody is waited for: a film that still waited for a person goes to the queue at once, one a tick, the oldest first
+        return None if paused() else min((r for r in rows if r["id"] in clear and r.get("status") == HAND_WAITS and not _past(r, now) and DOOR.verdict(r["id"])[0] == "pass" and not SC.post_wait(r, now)), key=lambda r: str(r.get("made")), default=None)
     if h <= 0 or paused() or any(r.get("status") != HAND_WAITS for r in on_way(rows, now)): return None
     r = min((r for r in rows if r["id"] in clear and r.get("status") == HAND_WAITS and not _past(r, now) and DOOR.verdict(r["id"])[0] == "pass"), key=lambda r: str(r.get("made")), default=None); t = parse_iso((_hand_card(r) or {}).get("created")) if r else None
     if t and nobody_row() >= NOBODY_ROW: return None if REL._near(r["id"], now) or REL._same_day(r["id"], now) else r
