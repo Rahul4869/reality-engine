@@ -1568,7 +1568,8 @@ def speak(p, lines, wd, people=(), now=None, paper=None, pays=None):
     if os.path.exists(os.path.join(wd, "voice0.json")):      # the pieces already paid stay as they were cut
         with open(os.path.join(wd, "voice0.json"), encoding="utf-8") as f: breath = bool(json.load(f).get("breath"))
     swag = BR.nature(p, paper); told = paper; paper = paper if p.get("hero_new") else None
-    runs = pieces(lines) if breath is None else pieces(lines, breath); cast = _cast(lines, people, paper); units, waves, at, rate, zero = [], [], 0.0, 0, {}; words = lambda k: sum(len(lines[i]["say"].split()) for r in runs[k:] for i in r) / ST.WPS
+    from whatifs import flagged as FG
+    was_ = FG.as_cut(p, lines); runs = pieces(was_) if breath is None else pieces(was_, breath); cast = _cast(lines, people, paper); units, waves, at, rate, zero = [], [], 0.0, 0, {}; words = lambda k: sum(len(lines[i]["say"].split()) for r in runs[k:] for i in r) / ST.WPS
     def piece_words(k): return sum(len(lines[i]["say"].split()) for i in runs[k]) / ST.WPS
     quiet = {i: s for i, l in enumerate(lines) if (s := silence(l)) is not None}
     def after(i):      # the silent lines that follow line i (-1 = that open the film)
@@ -1594,7 +1595,7 @@ def speak(p, lines, wd, people=(), now=None, paper=None, pays=None):
             try:
                 from whatifs import eleven as EL
                 with _more_voices(), (_cheap() if (p.get("flags") or {}).get("cheap") else LK.voice_pinned(p["voice_model"])):
-                    told_ = _story([dict(lines[i], cut=True) if i + 1 in quiet else lines[i] for i in run], people, cast, paper, p.get("lift"), p.get("kid")); say = lambda to: SV.speak(dict(told_, power=swag, uneven=bool(p.get("uneven")), first=k == 0, before=before), p["id"], os.path.join(wd, to))
+                    told_ = _story([dict(lines[i], cut=True) if i + 1 in quiet else lines[i] for i in run], people, cast, paper, p.get("lift"), p.get("kid")); say = lambda to: SV.speak(dict(told_, power=swag, uneven=bool(p.get("uneven")), first=k == 0, before=before, room=lambda n: _fits(p, n + voice_inr(words(k), (p.get("flags") or {}).get("cheap")), "voice")), p["id"], os.path.join(wd, to))
                     v = say(f"voice_{k}")
                     if any(not n.startswith(EL.KID_NOTE) for n in v["timeline"].get("eleven_notes") or []): v = _voiced_again(v, lambda: say(f"voice_{k}_again"), len(run))
                 if not _voiced_piece(v["timeline"]["units"], len(run)):
@@ -1606,6 +1607,7 @@ def speak(p, lines, wd, people=(), now=None, paper=None, pays=None):
                     p["voice_gone"] = True; _keep(p); FMD.voice_ended(EL.TTS["v4"], "gone")
                 elif fault != "money": _away(p, "voice", f"The comic film '{p['title']}' waits at voice piece {k + 1}: the voice seller did not answer ({scrub(e)[:120]}). Paid pieces are kept and it goes on by itself.", now, at_once=fault == "key")
                 raise Waits(f"the voice seller did not answer ({scrub(e)[:120]}): next job resumes from piece {k + 1}")
+            if new := FG.changed(told_, [lines[i] for i in run]): FG.lay(p, lines, told, {run[j]: t for j, t in new.items()}); _keep(p); log(f"comic film {p['id']}: {len(new)} lines of voice piece {k + 1} were told anew, the seller would not say them: the script says what is spoken", "INFO", p["id"])
             from whatifs import eleven as EL, worse as WS
             if kid := {str(w).upper(): s for w, s in (v["timeline"].get("eleven_voices") or {}).items() if str(w).upper() in {f["id"].upper() for f in told_["figures"] if f.get("own")}}: p["kid"] = {**(p.get("kid") or {}), **kid}      # a girl who lost her own voice keeps the one behind it to the end
             if v["timeline"].get("lift"): p["lift"] = {**v["timeline"]["lift"], **(p.get("lift") or {})}      # kept with the paper (_back_in)
@@ -1651,7 +1653,7 @@ def speak(p, lines, wd, people=(), now=None, paper=None, pays=None):
     if VE.on() and p.get("ear_due") and p.get("step") == "voice" and not p.get("voice_ear"):      # heard once, before a picture is paid; a passage that is spoken again changes its piece, and the joining costs nothing
         def anew(ids, tones, to):
             with _more_voices(), (_cheap() if (p.get("flags") or {}).get("cheap") else LK.voice_pinned(p["voice_model"])):
-                return SV.speak(dict(_story([dict(lines[i], **({"cut": True} if i + 1 in quiet else {}), **({"tone": tones[i]} if i in tones else {})) for i in ids], people, cast, paper), power=swag, uneven=bool(p.get("uneven")), first=0 in ids), p["id"], os.path.join(wd, to), anew=1)
+                return SV.speak(dict(_story([dict(lines[i], **({"cut": True} if i + 1 in quiet else {}), **({"tone": tones[i]} if i in tones else {})) for i in ids], people, cast, paper), power=swag, uneven=bool(p.get("uneven")), first=0 in ids, as_is=True), p["id"], os.path.join(wd, to), anew=1)
         if VE.mend(p, lines, units, wd, anew, people): return speak(p, lines, wd, people, now, told)
     clock = clock_of(units); tell_pace(p, lines, clock)
     if great: clock["great_words"] = sorted(great)      # what the mix may trust: a voice made before 1 Jan 2027 has no louder word
@@ -3390,6 +3392,8 @@ def make(p, wd, now, have=None):
     from whatifs import papermend as PMD
     script = PMD.at_film(p, load("script.json"), wd, have, now)      # 1 Jan 2027: the picture orders the desk laid on tab Stories (kind papermend), before a voice is ordered; it never stops a film
     script = NP.own_words(p, script, wd, have)      # ... then the teller's own lines in his own voice; it never stops a film
+    from whatifs import flagged as FG
+    FG.again(p, script)      # the words the voice really says, where its seller would not say the written ones
     if (name := NP.narrator_of(p, have)) and "voice" not in have: p["narrator"] = name      # settled with its first voice piece
     if "voice" not in have and not p.get("desk") and not os.path.exists(os.path.join(wd, "voice0.json")):      # not a word is spoken yet
         from whatifs import beforevoice as BV
@@ -3399,6 +3403,7 @@ def make(p, wd, now, have=None):
     if fresh := "voice" not in have:                                      # 2. the voices, 3. the clock
         if script.get("rows_by_code") and not S("PAINTED_ON", bool): raise Waits("its paper was made to be painted, and the cell PAINTED_ON is off: it waits for it, before its voices are bought")      # RULES 48
         p["step"] = "voice"; v = speak(p, script["lines"], wd, (script.get("paper") or {}).get("people") or (), now=now, paper=script.get("paper") or {})
+        if p.get("reworded"): FG.again(p, script); dump("script.json", script); SF._store(p, "script", wd, ["script.json"])
         if v["seconds"] > length_of(p)[1]: v = _quicker(p, v, wd, v["seconds"] - length_of(p)[1])
         if staged(script):
             from whatifs import stagesound as SO
@@ -4992,7 +4997,8 @@ def _own_voices(q, p, now):
         if p.get("out") and p["out"] in have: _back_in(p)
         if p.get("out") and not _once_more(p, p["out"]): raise Held(f"a paid call ({p['out']}) went out with a job that was killed and was not kept: the desk looks at the books first")
         if not G.film_holds(p["id"], max(0.0, most - _had(p["id"]))): raise Waits("money: another job holds the last of this month's money")
-        v = speak(p, lines, wd, people, now=now, paper=q.get("paper") or {})
+        from whatifs import flagged as FG
+        FG.again(p, q); v = speak(p, lines, wd, people, now=now, paper=q.get("paper") or {}); FG.again(p, q)
         twice, many = second(lines), chorus(lines)
         with EL.told_by(p.get("narrator") or ""): cast = _cast(lines, people, (q.get("paper") or {}) if p.get("hero_new") else None)
         from whatifs import filmmodels as FMD

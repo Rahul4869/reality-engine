@@ -24,7 +24,7 @@ def fal_run(model_id, args, timeout=900):
         if lost(e): raise FalUnsettled(f"fal submit unread: the job was sent and may be queued and billed ({str(e)[:120]})")
         raise
     if r.status_code >= 400:
-        err = RuntimeError(f"fal submit {r.status_code}: {r.text[:300]}")
+        err = RuntimeError(f"fal submit {r.status_code}: {r.text[:300]}"); err.body = r.text[:6000]
         from whatifs import steward as STW; STW.tell_account("fal", err)      # JOB 19 (1): fal's balance ran out - one recharge card, never a model's fault
         raise err
     try: j = r.json(); st_url, res_url = j.get("status_url"), j.get("response_url")
@@ -53,7 +53,7 @@ def fal_run(model_id, args, timeout=900):
     if res is None or res.status_code >= 500:                          # PATCH1 A1 (M4): a COMPLETED job whose result cannot be fetched is billed all the same
         u = FalUnsettled(f"fal result {getattr(res, 'status_code', 'unreachable')}: {(res.text if res is not None else '')[:300]}"); u.poll = (st_url, res_url); raise u
     if res.status_code >= 400:                                         # v8.9.3: a failed generation answers here with an error, not with images (not billed)
-        raise RuntimeError(f"fal result {res.status_code}: {res.text[:300]}")
+        err = RuntimeError(f"fal result {res.status_code}: {res.text[:300]}"); err.body = res.text[:6000]; raise err      # the whole answer: its reason may stand behind our own words (flagged.names)
     try: j = res.json()
     except ValueError as e: raise FalUnsettled(f"fal reply unreadable: the job is finished and billed ({str(e)[:120]})")      # PATCH2 P2: a COMPLETED job whose answer cannot be read is billed all the same
     if isinstance(j, dict) and (j.get("error") or j.get("error_type") or j.get("errors")):      # A4: a finished job whose result carries an error inside is a failed job, never a file

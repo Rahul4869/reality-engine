@@ -556,6 +556,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/firstrun.py | v12 B10 step 10: the first-run verification is code (issues 18, 92, 117, 212, 214; 01 section 12). |
 | whatifs/firsttry.py | The long film's first-try book: one row a finished or given-up film, the steps right at their first go, what was made again and what its second goes cost. |
 | whatifs/fixes.py | Repairs for problems full QC finds, in a fixed order with limits: free fixes first, paid fixes only up to a rupee cap. |
+| whatifs/flagged.py | A PASSAGE THE VOICE'S SELLER WILL NOT SAY (1 Jan 2027): its content checker refuses WORDS, never the voice; the story's own writer tells the passage anew, then it is asked in its halves, then the one refused line plainly. |
 | whatifs/flowplan.py | FLOW: one painting with everybody in it becomes one unbroken scene of whole-body action, for the film and for its Short. |
 | whatifs/follow7.py | A long film that runs is followed for seven days: the follow's day rows on tab Stories (kind "follow7"), the Shorts it may cut beyond limit() and the one plain card when the follow ends. |
 | whatifs/format_engine.py | Presentation-format controls (Settings cell PRESENTATION_FORMAT) and the code check of the script's format. |

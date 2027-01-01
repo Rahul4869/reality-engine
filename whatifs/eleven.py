@@ -54,6 +54,9 @@ class ElevenRefused(ElevenFailed):
     """The money door refused the narration (the month's stop, fal's credit, the month closed): told by the month's note, never counted as the tool
     failing (missed)."""
 
+class ElevenFlagged(ElevenFailed):
+    """1 Jan 2027: the seller's content checker refused the WORDS of this request (whatever field it names): no word against the voice, nothing is waited for, no other voice is asked, the same words are not sent again."""
+
 # ---------------------------------------------------------------- the switch
 _FORCE = threading.local()
 class forcing:
@@ -691,6 +694,11 @@ def speak(text, voice, mid, seed, episode=None, notes=None, purse=None, only=Fal
             cost("eleven_tts", "fal", len(text), usd, episode, model=mid, basis="unsettled"); raise ElevenFailed(f"ElevenLabs on fal: {scrub(e)[:200]}")
         except Exception as e:
             last = e; s = str(e)
+            from whatifs import flagged as FG
+            if FG.names(e):      # before any word against a voice: a refused request is free and counts against no bound
+                if purse is not None:
+                    with purse.lock: purse.sent -= 1
+                said = scrub(FG.answer(e))[:1500]; log(f"ElevenLabs will not say these words (voice {voice}, {len(text)} letters): {said}", "WARN", episode); raise ElevenFlagged(f"ElevenLabs refused the words: {said[:200]}") from e
             if voice in KIDS and (re.search(r"\b(400|401|403|404|422)\b", s) or a + 1 >= most):      # before any word against the model or the seller: if it is that, the voice behind it is told the same
                 own, voice = voice, KIDS[voice][1]; args["voice"] = _voice_id(voice); a = min(a, most - 1); _gone([own], voice)
                 msg = f"{KID_NOTE} {own}: {voice}{'' if voice in KIDS else ', made younger,'} speaks"; log(msg, "WARN", episode)
@@ -759,6 +767,7 @@ class ElevenBackend:
         self.parts, self.words, self.align, self.notes = {}, {}, {}, []
         self.guessed = set()      # K30 J: lines of a take whose end the seller did not time: nothing is cut there
         self.stats = {"requests": 0, "chunks": 0, "line_by_line": 0, "seconds": 0.0, "model": self.mid, "characters": 0, "voices": dict(self.spk)}
+        self.ear, self.opens, self.as_is, self.room, self.reworded = {}, False, False, None, {}      # a flagged passage: names spelt for the ear, does line 0 open the film, may nothing be told anew, the film's own money, {line: its new words}
         self._lock = threading.Lock(); self.purse = None; self.whole = False; self.figures = set()      # a story's figures: each keeps its own voice, and a refused one's place is taken by the closest, never by the narrator
     def _voice(self, sp): return self.spk.get(str(sp).upper()) or self.spk.get("DIRECTOR") or self.spk.get("NARRATOR") or next(iter(self.spk.values()))
     def _one(self, g, units):
@@ -771,6 +780,51 @@ class ElevenBackend:
             if self.purse is not None: self.purse.stop.set()               # Duet job 11 T-2: the first failed request cuts the queue - a request waiting in the pool sends nothing
             raise
     def _take(self, g, units, again=False):
+        """The lines `g`, whatever the seller's content checker says to their words (flagged.py). A second take of paid words is never told anew."""
+        try: return self._asked(g, units, again)
+        except ElevenFlagged:
+            if again or self.as_is: raise
+            self._anew(list(g), units)
+    def _said(self, i, units):
+        from whatifs.storyvoice import _eye
+        return _eye(units[i].text, self.ear)
+    def _put(self, g, units, new, was):
+        from whatifs import flagged as FG
+        from whatifs.storyvoice import _ear
+        for i, t, o in zip(g, new, was):
+            u = units[i]; u.text = _ear(t, self.ear)
+            if getattr(u, "sent", None): u.sent = (u.text.rstrip()[:-1] if u.text.rstrip()[-1:] in FG.ENDS else u.text.rstrip()) + ","
+            with self._lock: self.reworded.pop(i, None) if t == o else self.reworded.__setitem__(i, t)
+    def _anew(self, g, units):
+        """Told anew by the story's writer, twice at most; then asked in its halves, its own words again, so that only the refused line changes; that one is said plainly."""
+        from whatifs import flagged as FG
+        was = [self._said(i, units) for i in g]; who = units[g[0]].speaker; tried = []; FG.learn(" ".join(was))
+        def asked(new):
+            self._put(g, units, new, was)
+            try: self._asked(g, units); return True
+            except ElevenFlagged: return False
+        for _n in range(FG.REWRITES):
+            new = FG.anew(was, who, self.ep, tried, first=self.opens and 0 in g, room=self.room, around=FG.beside(g, [(u.speaker, self._said(i, units)) for i, u in enumerate(units)]))
+            if new is None: break
+            if asked(new): log(f"a passage the voice would not say was told anew by its writer and is spoken ({len(g)} lines, try {len(tried) + 1})", "INFO", self.ep); return
+            tried.append(new)
+        self._put(g, units, was, was); self._halved(g, units, who)
+    def _halved(self, g, units, who):
+        from whatifs import flagged as FG
+        if len(g) > 1:
+            for h in FG.halves(g, [units[i].text for i in g]):
+                if getattr(units[h[0]], "mark", None) == "" and getattr(units[g[0]], "mark", ""): units[h[0]].mark = units[g[0]].mark      # the half goes on in the tone of its passage
+                try: self._asked(h, units)
+                except ElevenFlagged: self._halved(h, units, who)
+            return
+        was = [self._said(g[0], units)]; plain = FG.anew(was, who, self.ep, first=self.opens and 0 in g, plain=True, room=self.room, around=FG.beside(g, [(u.speaker, self._said(i, units)) for i, u in enumerate(units)])); last = None
+        for how, new in (("plainly by its writer", plain), ("with softer words", [FG.plainly(was[0])]), ("by a sentence of ours", [FG.LAST[str(who).upper() not in ("NARRATOR", "DIRECTOR")]])):
+            if not new or new == was: continue
+            self._put(g, units, new, was)
+            try: self._asked(g, units); log(f"one line the voice would not say is said {how}", "WARN" if how.startswith("by") else "INFO", self.ep); return
+            except ElevenFlagged as e: last = e
+        self._put(g, units, was, was); raise last or ElevenFlagged("ElevenLabs refused the words")      # it refuses even those: that is no matter of words, and the film waits as for any silent seller
+    def _asked(self, g, units, again=False):
         from whatifs.tts_gemini import _clean, split_turns, _weight
         if self.purse is not None and self.purse.stop.is_set(): raise ElevenFailed("an earlier request of this narration failed: nothing more is sent")
         text = " ".join(say(units[i]) for i in g)
