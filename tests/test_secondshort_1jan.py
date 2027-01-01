@@ -23,10 +23,10 @@ def late(jan, setting, monkeypatch):      # noqa: F811
     monkeypatch.setattr(PA, "phone_beside", lambda lid: beside["on"], raising=False); return type("W", (), {"now": jan, "beside": beside})()
 
 
-def test_a_film_nobody_watches_gets_its_second_short_on_the_third_day_where_it_is_paid_for(late):
+def test_a_film_nobody_watches_gets_its_second_short_after_two_days_where_it_is_paid_for(late):
     now = late.now[0]; assert G.long_kept(now) == 8 and SC.room(now) == 1      # the machine alone carries none
     assert SC.due(now) == LID and SC.room(now, LID) == SC.limit() == 3      # three a film since 1 Jan 2027
-    assert SC.due(now - 1.1 * D) == ""      # the third day is waited for
+    assert SC.due(now - 2.1 * D) == ""      # its two days are waited for
 
 
 def test_the_month_s_count_and_the_switches_still_hold_it(late, setting, monkeypatch):

@@ -542,7 +542,7 @@ def paint(ep, script, wd, st, keep, buy=None, look=None):
             if not files: why = "broken"; continue
             mine = [(n, by_field[n]) for n in files if n in by_field]
             told = [{"scene": f"s{s['n']}", "secs": s["secs"], "painted": s["first"][:300], "does": [g["does"] for g in s["goes"]], "who": [{"name": w} for w in s["who"]],
-                     "said": " ".join(script["rows"][i - 1]["say"] for i in s["lines"] if i <= len(script["rows"])), "words": []} for _n, s in mine]
+                     "said": " ".join(str(script["rows"][i - 1].get("say") or "") for i in s["lines"] if i <= len(script["rows"])).strip(), "words": []} for _n, s in mine]
             why, answers = look_page(ep, [files[n] for n, _s in mine], told, look)
             if why: log(f"own Short {ep}: its page {sid} is {why}", "WARN", ep); continue
             _seen_keep(wd, [s["first"][:300] for _n, s in mine], answers)

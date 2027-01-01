@@ -579,7 +579,7 @@ def run_trial(cand, orders=None, send=None, now=None, cap_inr=None, room_inr=Non
         usd_each = float(cand["unit_price"])
     except (TypeError, ValueError):
         return {"ok": False, "why": "unknown_price", "pairs": [], "cost_inr": 0.0}
-    usd_inr = float(S("USD_INR", float) or 90.0)
+    usd_inr = float(S("USD_INR", float) or 117.0)
     est_inr = usd_each * usd_inr * len(picked) + _looks_inr()      # K89C: the stop covers the pictures and the six looks
     cap = float(cap_inr) if cap_inr is not None else _cap_inr()
     if est_inr > cap + 1e-9:
