@@ -112,19 +112,20 @@ def film(n, missing):
 def test_one_standing_view_is_asked_for_again_on_three_days_then_once_more(days):
     painted, known = film(20, {7}); known.pop("cut"); p = {"id": "SCK46"}; more = []
     for _day in range(3):
+        known["judged"] = 1      # an ask that was judged: since 1 January 2027 only these count
         with pytest.raises(CF.Waits): PA._enough(p, painted, known, more=lambda k: more.append(1) or {})
-    PA._enough(p, painted, known, more=lambda k: more.append(1) or {})
+    known["judged"] = 1; PA._enough(p, painted, known, more=lambda k: more.append(1) or {})
     assert more == [1] and known["cut"] and not p.get("still") and not days
 
 
 def test_110_views_with_20_without_a_clip_stay_private(days):
-    painted, known = film(110, set(range(0, 100, 5))); known.pop("cut"); p = {"id": "SCK46", "alive_days": 3}
+    painted, known = film(110, set(range(0, 100, 5))); known.pop("cut"); p = {"id": "SCK46", "alive_days": 3, "alive_asks": 4}
     PA._enough(p, painted, known, more=lambda k: {})
     assert p["still"] and len(days) == 1 and "private" in days[0] and "82%" in days[0]
 
 
 def test_110_views_of_which_the_simpler_asks_bring_enough_home_go_out(days):
-    missing = set(range(0, 100, 5)); painted, known = film(110, missing); known.pop("cut"); p = {"id": "SCK46", "alive_days": 3}
+    missing = set(range(0, 100, 5)); painted, known = film(110, missing); known.pop("cut"); p = {"id": "SCK46", "alive_days": 3, "alive_asks": 4}
     home = {PA.name_of(painted["plans"][k]): dict(clip(k), instead=True) for k in sorted(missing)[:4]}
     PA._enough(p, painted, known, more=lambda k: {"views": {**k["views"], **home}})
     assert not p.get("still") and not days and PA.share(painted["plans"], known) == pytest.approx(94 / 110)
@@ -154,7 +155,7 @@ def test_the_one_more_ask_is_made_of_the_simpler_picture_and_buys_nothing(tmp_pa
 def test_a_day_of_asking_again_counts_as_something_new_so_the_film_is_not_given_up(monkeypatch):
     monkeypatch.setattr(CF.SF, "_rows", lambda p: {"alive": {}}); t = core.now_utc(); p = {"id": "F46", "step": "pictures"}
     for day, hours in ((1, 0), (2, 36), (3, 80)):      # the runs came late: 80 hours for three days of asking
-        p["alive_days"] = day; assert not CF._dry(p, t + dt.timedelta(hours=hours)), day
+        p["alive_asks"] = day; assert not CF._dry(p, t + dt.timedelta(hours=hours)), day
     assert CF._dry(p, t + dt.timedelta(hours=80 + 24 * core.WAIT_D))      # and the wait still ends
 
 

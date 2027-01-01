@@ -59,11 +59,11 @@ def test_a_the_estimate_before_a_film_steps_with_the_day(books, s, x):
     with at(s): assert SH.est_inr("D") == pytest.approx(sum(v["inr"] for v in now.values()), abs=0.06)      # what is said before anything is paid
 
 def test_a_the_looks_at_its_pictures_are_planned_at_no_less_than_they_are_billed(books, monkeypatch):
-    billed = flash_call(monkeypatch, AFTER, "SHLOOK", 6000, 300)      # the tokens storyrun.LOOK_TOK itself names for one look
+    billed = flash_call(monkeypatch, AFTER, "SHLOOK", 6010, 3536)      # the mean of 33 looks on the bill of the first painted film (30 Dec 2026); 300 tokens out were planned until then
     assert month(AFTER)[0]["story_looks"]["unit_inr"] >= billed
 
 def test_a_the_looks_are_planned_high_enough_until_the_last_second_of_december(books, monkeypatch):
-    assert month(LAST)[0]["story_looks"]["unit_inr"] >= flash_call(monkeypatch, LAST, "SHLOOK", 6000, 300)
+    assert month(LAST)[0]["story_looks"]["unit_inr"] >= flash_call(monkeypatch, LAST, "SHLOOK", 6010, 3536)
 
 @pytest.mark.parametrize("s,x", DAYS)
 def test_b_a_call_is_booked_at_the_price_of_its_own_moment(books, monkeypatch, s, x):

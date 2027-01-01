@@ -801,7 +801,7 @@ def long_curves(st=None, now=None):
     st = st or store(); now = now or now_utc(); mine = LL.films(); n = 0
     for key, y, pub, kind in (LIFE._public() if mine else []):
         key = str(key); t = parse_iso(pub)
-        if kind != "long" or key.startswith(DOOR.SAMPLE) or key not in mine or not t or LIFE.old(t): continue
+        if kind != "long" or key.startswith(DOOR.SAMPLE) or key not in mine or not t or LIFE.old(t) or mine[key].get("format") == "hour": continue      # a joined film: who falls asleep in it teaches no writer (longlearn reads this curve)
         age = (now - t).total_seconds() / 86400
         for days in LONG_CURVE_DAYS:
             if not days + BR.LATENCY_DAYS <= age < days + BR.LATENCY_DAYS + OWED_DAYS: continue

@@ -155,9 +155,52 @@ def line_verdict(rows, now=None):
     from whatifs import scenecut as SC
     return SC.line_verdict(rows, now)
 
+def _story_no(row):
+    """(its long film's id, the how-manieth little story of that film this Short is, from 1), ("", 0) = no scene of a long film. Counted by the order of their rows, as scenecut.post_wait counts them."""
+    from whatifs import scenecut as SC
+    lid = SC.scene_of(row)
+    if not lid: return "", 0
+    ids = [str(r.get("id")) for r in sorted((r for r in store().rows("Specials") if SC.scene_of(r) == lid), key=lambda r: (str(r.get("ts") or ""), str(r.get("id") or "")))]
+    return lid, ids.index(str(row.get("id"))) + 1 if str(row.get("id")) in ids else len(ids) + 1
+
+def _paper_words(lid):
+    """The long film's short record (tab Stories, comicfilm.short_rec): its "mirror", its "reply" and its "dare"."""
+    from whatifs import comicidea as CI
+    return next((d for r, d in CI.newest(CI.REC) if str(r.get("id")) == lid and isinstance(d, dict)), {})
+
+def _clean(lines):
+    """The lines, or none of them when one says what may not stand beside a Short."""
+    from whatifs import community as COM, release as REL, wordcheck as WC
+    t = "\n".join(lines); return [] if not t or COM.BAD.search(t) or REL.text_issues("instagram", t) or WC.hard({"beats": [{"line": x} for x in lines]}) else lines
+
+def travels(row):
+    """1 Jan 2027, WORDS THAT TRAVEL: the lines that open the caption of a long film's little story: the first has the person everybody knows, the second the message its line answers, the third the deal. [] = no such story, or its paper has no such words."""
+    from whatifs import filmlaws as FL
+    try:
+        lid, n = _story_no(row)
+        if not 1 <= n <= 3: return []
+        d = _paper_words(lid); r, deal = d.get("reply") or {}, FL.deal_of(d.get("dare"))
+        if n == 1: return _clean([d["mirror"]] if d.get("mirror") else [])
+        if n == 2: return _clean([f"When they write \"{r['to'].replace(chr(34), chr(39)).rstrip('. ')}\":", '"' + r["line"].replace('"', "'") + '"'] if r.get("to") and r.get("line") else [])
+        return _clean([deal["claim"], FL.deal_question(deal)] if deal.get("a") or FL.two_sided(deal) else [])
+    except Exception as e: log(f"the words of the long film for its little story were not read: {scrub(e)[:100]}", "WARN", str(row.get("id") or "")); return []
+
+def with_poll(row, tx):
+    """The texts of a Short; those of a long film's third little story with a poll on Instagram (cell IG_POLL_ON). Instagram takes the WHOLE caption as the poll's question, so it is the question and at most one plain line: where to find the film
+    when that line is due, else what the deal claims. Its two answers go along as "poll"."""
+    from whatifs import filmlaws as FL, release as REL
+    if not S("IG_POLL_ON", bool): return tx
+    lines = travels(row)
+    if len(lines) != 2 or _story_no(row)[1] != 3: return tx
+    deal = FL.deal_of(_paper_words(_story_no(row)[0]).get("dare"))
+    if not deal.get("a"): return tx
+    found = REL.IG_LINE.search(tx["instagram"]["caption"])
+    return dict(tx, instagram={"caption": "\n".join((lines[1], found.group(0) if found else lines[0])), "poll": [deal[k][:1].upper() + deal[k][1:] for k in ("a", "b")]})
+
 def under(row, text):
-    """A caption with the film's own question as its last line of words, before the hashtags; as it was when the film has none or says it already."""
+    """A caption that opens with the words of its long film (travels), and with the film's own question as its last line of words, before the hashtags; as it was when the film has none or says it already."""
     from whatifs import storyshort as ST
+    if first := travels(row): text = "\n".join(first) + "\n\n" + text
     try: q = ST.question_of(row.get("id"))
     except Exception as e: log(f"the film's own question was not read: {scrub(e)[:100]}", "WARN"); return text
     if not q or _plain(q) in _plain(text): return text
@@ -192,11 +235,11 @@ def long_list(now=None):
 NEXT_PREFIX = "The next film:"              # 27 Dec 2026: the marked first link line of a description: code finds it by this prefix and replaces it, never a second one
 NEXT_KEEP = 20                              # films whose last link-line change the state cell keeps (its old text with it)
 
-def next_line(vid): return f"{NEXT_PREFIX} https://www.youtube.com/watch?v={vid}"
+def next_line(vid, part2=False): return f"{NEXT_PREFIX}{' Part 2 of this story,' if part2 else ''} https://www.youtube.com/watch?v={vid}"
 
-def with_next_line(desc, vid):
+def with_next_line(desc, vid, part2=False):
     """`desc` with its next-film line set to `vid`: the marked line replaced where it stands, else put after the first sentences (cell DESC_STORY_FIRST_ON FALSE: put first). The rest of the text is untouched."""
-    line = next_line(vid); text = str(desc or "")
+    line = next_line(vid, part2); text = str(desc or "")
     if not text.strip(): return line
     ls = text.split("\n")
     for i, l in enumerate(ls):
@@ -265,19 +308,23 @@ def link_next(now=None):
     targets = [f for f in films if hit and f["id"] == hit] + [f for f in targets if not hit or f["id"] != hit]
     from whatifs import publish as PUB, drift as DR
     st, n = _next_state(), 0
+    by = {f["id"]: f for f in films}; part2 = {a: by[b] for a, b in LL.second_parts().items() if a in by and b in by and by[b]["when"] > by[a]["when"]}      # 1 Jan 2027: part 1 leads to its Part 2 for good: one change, and no later film takes the line
+    targets = [by[a] for a, b in part2.items() if (st.get(by[a]["yt"]) or {}).get("to") != b["yt"] or not (st.get(by[a]["yt"]) or {}).get("ok", True)] + [f for f in targets if f["id"] not in part2]
     for t in targets:
-        best = sib if hit and t["id"] == hit else best_next(t, [f for f in films if f["when"] > t["when"]])
+        best = part2.get(t["id"]) or (sib if hit and t["id"] == hit else best_next(t, [f for f in films if f["when"] > t["when"]]))
         if not best: continue
         got = PUB.yt_read(t["yt"])
         if not got: continue
-        desc = str(got.get("description") or ""); want = with_next_line(desc, best["yt"])
-        if want == desc: continue
+        desc = str(got.get("description") or ""); want = with_next_line(desc, best["yt"], t["id"] in part2)
+        if want == desc:
+            if t["id"] in part2: st[t["yt"]] = {**(st.get(t["yt"]) or {}), "at": iso(now), "to": best["yt"], "ok": True}; _keep_next_state(st)      # it stands: not read again
+            continue
         at = parse_iso((st.get(t["yt"]) or {}).get("at"))
         if at and (now - at).total_seconds() < 86400: continue                           # one change a film in 24 hours
         if not DR.yt_allowed("update", now): log("seo: YouTube's day is spent for the main bucket: the next-film lines wait", "WARN"); break
         DR.yt_spend("main", None, "update", now)                                         # counted before the request, as yt_finish counts its update
         ok = PUB.yt_set_description(t["yt"], want)
-        st[t["yt"]] = {"at": iso(now), "to": best["yt"], "was": desc}; _keep_next_state(st)
+        st[t["yt"]] = {"at": iso(now), "to": best["yt"], "was": desc, **({"ok": bool(ok)} if t["id"] in part2 else {})}; _keep_next_state(st)
         if ok: n += 1
         else: log(f"seo: the next-film line of {t['id']} was not taken: tried again after a day", "WARN", t["id"])
     return n

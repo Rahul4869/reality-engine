@@ -84,7 +84,7 @@ def january_cells(setting):
                  ("COMIC_FILM_MAX_INR", "1900"), ("COMIC_KEEP_INR", "760"), ("SHORT_KEEP_INR", "60")): setting(k, v)
 
 def test_the_films_kept_for_are_the_films_the_money_carries(jan, setting, monkeypatch):
-    setting("COMIC_KEEP_INR", "760"); setting("COMIC_FILM_MAX_INR", "900"); monkeypatch.setattr(PA, "by_machine", lambda: True); monkeypatch.setattr(PA, "month_inr", lambda n: 0.0); monkeypatch.setattr(PA, "stop_holds", lambda n, price: True)      # the rupees alone here
+    setting("COMIC_KEEP_INR", "760"); setting("COMIC_FILM_MAX_INR", "900"); monkeypatch.setattr(PA, "by_machine", lambda: True); monkeypatch.setattr(PA, "month_inr", lambda n, shorts=0: 0.0); monkeypatch.setattr(PA, "stop_holds", lambda n, price: True)      # the rupees alone here
     assert G.long_kept(JAN1) == 14      # 3 a week: the money carries every one of them
     pay("", 13250 - 2300, JAN1)      # K38e: the month's reserve of Rs 300 stays free
     assert G.long_kept(JAN1) == 2 and G.long_kept(JAN1, pace=False) == 20      # 2 x (760 + its Short) fit in what is left of 2300
@@ -97,8 +97,8 @@ def test_the_machines_ceiling_is_known_from_the_first_day(jan, setting):
 
 def test_the_machines_dollars_are_spread_over_the_films_the_money_carries(jan, setting):
     january_cells(setting); n = G.long_kept(JAN1)
-    assert n == 10 and PA.month_inr(n) == pytest.approx((42.5 - 28) * 117.9 + PA.bought_inr(n * 4.3 - 42.5))      # K38d: the films have the machine, their Shorts move by the films' scenes
-    assert PA.share_usd(n) == pytest.approx(42.5 / 10)      # each film the same share
+    assert n == 7 and PA.month_inr(n) == pytest.approx((min(42.5, n * 4.3) - 28) * 117.9 + PA.bought_inr(max(0.0, n * 4.3 - 42.5)))      # seven films do not use the machine's month up; K38d: the films have the machine; 1 Jan 2027: 7 with their two Shorts each, 10 without any
+    assert PA.share_usd(10) == pytest.approx(42.5 / 10)      # each film the same share
     machine(12.0); assert PA.month_usd_left() == (16.0, pytest.approx(30.5)) and PA.share_usd(8) == pytest.approx(30.5 / 8)
 
 def test_a_films_stop_is_read_and_never_raised(jan, setting):

@@ -111,6 +111,8 @@ def tell_account(provider, err):
         from whatifs.dash import RECHARGE, recharge_urls
         name = RECHARGE[provider][0]
         if provider == "claude" and any(str(r.get("dedupe_key") or "").startswith("recharge|claude_end|") for r in NT.open_rows()): return True      # C11 (24 Dec 2026): the card of the free credit's end asks for it already
+        from whatifs import unwatched as UNW
+        if provider in UNW.purse_asks(): return True               # 1 Jan 2027: the one card of a short month asks for it already
         with _TELLING: NT.send("recharge", f"Recharge {name}: {name}'s balance ran out. {effect(provider)} Recharge {name}: {recharge_urls()[provider]}",
                                [("Seen", "SEEN")], tier="now", default=f"nothing changes: every run tries {name} again by itself and goes on once it answers",
                                expires_h=72, dedupe_key=f"recharge|{provider}")
@@ -296,16 +298,16 @@ def visible_text(html):
 
 def parse_page(text, mid=None):
     """{'status': 'dead'|'deprecating'|'ok'|'unread', 'retire_on': 'YYYY-MM-DD'|None, 'usd': float|None} from a fal model page (HTML or visible text).
-    Only the endpoint-specific wording counts ('This endpoint will be deprecated on <date>' / 'This endpoint is deprecated').
+    Only the model's own notice counts ('This endpoint will be deprecated on <date>', 'This model will be removed on <date>', 'This endpoint is deprecated').
     v12 DRIFT S9 (sweep F2): given the model's own id, a page that holds NEITHER a price sign NOR a retirement word NOR that id (an empty shell) is
     {'status': 'unread'} - never 'ok'. Without an id the page is judged as before."""
     t = re.sub(r"\s+", " ", visible_text(text)).lower(); out = {"status": "ok", "retire_on": None, "usd": None}
-    has_price = "$" in t; has_date_word = bool(re.search(r"deprecat|retire|sunset|end of life|shut down", t)); mid_seen = mid is None or str(mid).lower() in t
+    has_price = "$" in t; has_date_word = bool(re.search(r"deprecat|retire|sunset|end of life|shut down|will be removed", t)); mid_seen = mid is None or str(mid).lower() in t
     if not (has_price or has_date_word or mid_seen): return {"status": "unread"}
-    m = re.search(r"this endpoint will be deprecated on (\w+) (\d{1,2}),? (\d{4})", t)
+    m = re.search(r"this (?:endpoint|model) (?:will|is going to) be (?:deprecated|removed|retired|sunset|discontinued|shut down) on (\w+) (\d{1,2}),? (\d{4})", t)      # fal's words of 1 January 2027: "This model will be removed on January 4, 2027."
     if m and m.group(1) in MONTHS:
         out.update(status="deprecating", retire_on=dt.date(int(m.group(3)), MONTHS[m.group(1)], int(m.group(2))).isoformat())
-    elif "this endpoint is deprecated" in t: out["status"] = "dead"
+    elif re.search(r"this (?:endpoint|model) (?:is|has been|was) (?:deprecated|removed|retired|discontinued|shut down)\b", t): out["status"] = "dead"
     p = re.search(r"for 5s video your request will cost \$(\d+(?:\.\d+)?)", t) or re.search(r"\$(\d+(?:\.\d+)?)\s*(?:/|per)\s*(?:video )?second", t)
     if p:
         v = float(p.group(1)); out["usd"] = round(v if "5s video" in p.group(0) else v * 5, 4)

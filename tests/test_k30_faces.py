@@ -3,6 +3,10 @@ import copy, re
 import pytest
 from whatifs import flowplan as FP, loudcover as LC, paintbuy as PB, samplekinds as SK, tellkind as TK
 
+
+@pytest.fixture(autouse=True)
+def as_before(setting): setting("PAINT_MEND_PAGE", "FALSE")      # 1 Jan 2027: these tests pin the second painting of a whole page; the one mending page has its own (tests/test_paintpage_1jan.py)
+
 APPROVED = ("perfectly round heads in warm skin tones without nose and ears", "solid black oval eyes with no white in them", "wide awake and full of character", "thick black brows that do the acting",
             "rich saturated colour", "one strong coloured rim light", "deep painted shadow", "a real painted place with depth")
 LOVERS_WORDS = re.compile(r"\blids?\b|half-closed|\blash|full lips|stubble|dark lips", re.I)
@@ -95,7 +99,7 @@ def test_every_cast_sheet_says_each_persons_own_feeling_and_skin(tmp_path, monke
     cast, rest = bought[0]["text"], [b["text"] for b in bought[1:]]
     nora, tim = (next(x for x in cast.splitlines() if x.startswith(f"{n}:")) for n in ("Nora", "Tim"))
     assert "hot anger" in nora and "to touch the clouds" in tim and "hot anger" not in tim, (nora, tim)
-    assert "nobody looks bored, sleepy or empty" in cast and "one skin tone per person, the same in every sheet" in cast
+    assert "nobody looks bored or empty" in cast and "one skin tone per person, the same in every sheet" in cast
     assert "skin" in nora and "skin" in tim and rest and all(nora.split(" Wears ")[0] in t for t in rest if "\nNora:" in t), rest[0][:900]
     assert "skin tone" in FP.ORDER and len(cast) <= FP.ORDER_MOST
 

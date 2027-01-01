@@ -28,14 +28,15 @@ Written ahead, a paper's Claude steps go through Message Batches at half price; 
 | one mend of the paper by the film's laws, usually; repairs at most | 0 | 0.00 | 0.00 | 0.00 | 0.00 |
 | the rooms of a stage film: the set of each place, with the two covers ordered in the same call | 1 | 4.00 | 2.00 | 23.02 | 11.51 |
 | the voices, by the second | 1 | 74.91 | 74.91 | 149.81 | 149.81 |
-| painted sheets: one wide picture a sheet (PAINT_SHEETS_MAX sheets a film), cut, checked and measured once and one in five again usually, a bad sheet ordered once more with its fault named then given up, all twice at most; kept sheets are never bought again | 24.0 | 346.06 | 346.06 | 576.76 | 576.76 |
-| the loud covers: the ideas, three pictures and one look; a fourth, a fifth and two second tries only while two have not passed | 1 | 36.74 | 36.74 | 70.64 | 70.64 |
-| the painted covers: one painting over each drawn cover and one look beside the drawing; one second try in all at most | 0 | 0.00 | 0.00 | 25.42 | 25.42 |
+| painted sheets: one wide picture a sheet (PAINT_SHEETS_MAX sheets a film), cut, checked and measured once and one in five again usually, a bad sheet ordered once more with its fault named then given up, all twice at most; kept sheets are never bought again | 24.0 | 415.42 | 415.42 | 692.36 | 692.36 |
+| the loud covers: the ideas, three pictures and one look; a fourth, a fifth and two second tries only while two have not passed | 1 | 39.63 | 39.63 | 85.09 | 85.09 |
+| the painted covers: one painting over each drawn cover and one look beside the drawing; one second try in all at most | 0 | 0.00 | 0.00 | 34.09 | 34.09 |
 | the music made for this film: three or four pieces, a bad one made once again, never over its cell of the most | 4 | 47.56 | 47.56 | 47.56 | 47.56 |
 | the composer's paper for that music: one short ask of our own reader, once more where it cannot be read | 1 | 2.50 | 2.50 | 4.00 | 4.00 |
 | two more titles for YouTube's own test: one small call of the title writer when a painted film's covers stand | 1 | 8.00 | 8.00 | 12.00 | 12.00 |
-| the looks at the finished film: its check and the door's judge; mend rounds and redraws asked again at most | 2 | 44.60 | 44.60 | 225.19 | 225.19 |
-| one long film, painted places apart | | 745.47 | 652.90 | 1,734.41 | 1,422.90 |
+| the two covers beside eight real ones, one look each; a new try after them is looked at alone and once on the shelf | 2 | 8.46 | 8.46 | 16.92 | 16.92 |
+| the looks at the finished film: its check and the door's judge; mend rounds and redraws asked again at most | 2 | 44.59 | 44.59 | 225.16 | 225.16 |
+| one long film, painted places apart | | 826.17 | 733.60 | 1,890.02 | 1,578.51 |
 | its stop (the most one film may cost) | | | | | 1,500 |
 
 ## One Short
@@ -44,14 +45,14 @@ Written ahead, a paper's Claude steps go through Message Batches at half price; 
 |---|---|---|---|
 | a Short that is a scene of a long film drawn again | 1 | 60.00 | 450.00 |
 
-## A month: 8 long films and 8 Shorts, and all else
+## A month: 7 long films and 7 Shorts, and all else
 
 | line | count | usual (Rs) |
 |---|---|---|
-| 8 long films at what a painted, moving film costs (Rs 1,469 each) | 8 | 11,754.88 |
-| their moving scenes past the machine's free dollars | 8 | 523.16 |
-| 8 Shorts, each staged anew from a scene of a film | 8 | 480.00 |
-| their moving pictures on the machine | 8 | 760.96 |
+| 7 long films at what a painted, moving film costs (Rs 1,492 each) | 7 | 10,446.10 |
+| their moving scenes past the machine's free dollars | 7 | 11.89 |
+| 7 Shorts, each staged anew from a scene of a film | 7 | 42.00 |
+| their moving pictures on the machine | 7 | 749.07 |
 | new painted places this month, bought once and kept for ever | 1 | 0.00 |
 | WhatsApp to him, at the most a month can cost | 1 | 100.00 |
 | the kinds of topic, read once a month | 1 | 6.00 |
@@ -60,12 +61,12 @@ Written ahead, a paper's Claude steps go through Message Batches at half price; 
 | one repair: a build and its second reading | 1 | 235.03 |
 | kept free for what no estimate knows (not spent) | 1 | 300.00 |
 | the month's top | | 14,750 |
-| planned | | 14,498.88 |
-| left under the top | | 251.12 |
+| planned | | 12,228.94 |
+| left under the top | | 2,521.06 |
 
 ## What gives way first when it gets tight
 
-At the top the plan stands with 8 long films and 8 Shorts; what gave way: shorts.
+At the top the plan stands with 7 long films and 7 Shorts; what gave way: shorts, long films.
 The long films have the month's money and the machine's free dollars first. Then one Short for each long film, staged anew with its own upright paintings and moved by the machine; further Shorts only from what is left, and never a still one.
 
 ## The tenth of January

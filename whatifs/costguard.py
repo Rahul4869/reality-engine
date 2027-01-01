@@ -645,6 +645,8 @@ def paid_steps(kind="long", most=False, now=None, two_plots=True, seconds=None, 
         from whatifs import comicidea as CI
         L.append(_step_line("more_titles", "two more titles for YouTube's own test: one small call of the title writer when a painted film's covers stand", 1, CI.MORE_TITLES_INR, "ai_writing", "models.ask",
                             most_unit=CI.MORE_TITLES_CEILING_INR, claude=CW.answers(CI.IDEA_ROLE)[0] == "c", role=CI.IDEA_ROLE))
+    if S("SHELF_ON", bool):      # besidehit.shelf, once a film when its covers stand; a new picture is one of the loud covers' second tries above
+        L.append(_step_line("shelf", "the two covers beside eight real ones, one look each; a new try after them is looked at alone and once on the shelf", 2, look, "visuals", "models.ask_vision", most_n=4))
     check_us, check_most, door = CF.look_inr(sec), CF.look_inr(sec, most=True), CF.door_inr(sec)
     door_top = CF.door_inr(sec, own=True)      # the most lines hold the door's whole room
     checks_n, doors_n = 1 + CF.ROUNDS + int(again or 0), 1 + int(again or 0)
@@ -747,19 +749,20 @@ def month_plan(n_long=20, n_short=20, top=None, now=None):
 
 def month_counted(top=None, now=None):
     """The month the plan really runs, for the page: the count of long films is the planner's own (governor.long_kept) at its price of a painted, moving film (governor.long_price), their paid machine
-    as it sums it (paintalive.month_inr), the Shorts from the films' scenes, and the month's other lines. Never over the top: the Shorts give way first, then a film."""
+    as it sums it (paintalive.month_inr), the Shorts from the films' scenes, and the month's other lines. Never over the top. A film and its own Shorts are one (governor.unit_shorts): a film that fits only without them is not counted."""
     import datetime as _dt
     from whatifs import governor as G, paintalive as PA, scenecut as SC
     now = (now or now_utc()).replace(day=1, hour=12, minute=0, second=0, microsecond=0); top = month_top(now) if top is None else int(top)
     n = G.long_kept(now); price = G.long_price()
     other = [x for x in month_plan(1, 1, top=top, now=now)["lines"] if x["key"] not in ("long_films", "shorts")]; rest = sum(x["usual_inr"] for x in other)
-    films = lambda k: k * price + PA.month_inr(k) + rest
-    planned_n = n
-    while n > 0 and films(n) > top: n -= 1
+    films = lambda k: k * price + PA.month_inr(k) + rest - G.stories_off_inr(k, now)
+    planned_n = n; whole = lambda k: films(k) + G.units_inr(k, now) + PA.month_inr(k, k * G.unit_shorts(k, now)) - PA.month_inr(k)      # with their own Shorts
+    while n > 0 and whole(n) > top: n -= 1
     want = min(G.shorts_plan(now), n * max(1, SC.limit()) if SC.on() else G.shorts_plan(now))
     shorts, own, moving = G.shorts_carried(now, n, top - films(n))
     cuts = (["shorts"] if shorts < want else []) + (["long films"] if n < planned_n else [])
     lines = [_mline("long_films", f"{n} long films at what a painted, moving film costs (Rs {price:,.0f} each)", n, n * price),
+             *([_mline("stories_written", "less their stories that are written and wait, or that a free credit writes", G.stories_free(n, now), -off)] if (off := G.stories_off_inr(n, now)) else []),
              _mline("machine", "their moving scenes past the machine's free dollars", n, PA.month_inr(n)),
              _mline("shorts", f"{shorts} Shorts, each staged anew from a scene of a film", shorts, own),
              _mline("shorts_machine", "their moving pictures on the machine", shorts, moving)] + other

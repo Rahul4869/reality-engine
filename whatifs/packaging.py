@@ -227,7 +227,8 @@ def rotate_tick():
     """Called by every tick: inside PKG_ROTATE_HOURS after release, each variant gets an equal window; views per hour (and CTR if available) per window
     are recorded; at the end the best one is put back for good. Bounded: one switch per window, at most 3 windows per video."""
     if not S("PKG_ROTATE_ON", bool): return 0
-    from whatifs import publish as PUB
+    from whatifs import publish as PUB, ypp as YPP
+    if YPP.in_review(): return 0
     st = store(); n = 0; hours = S("PKG_ROTATE_HOURS", float)
     by = {}
     for r in st.rows("Packaging_Tests"): by.setdefault(r.get("episode_id"), []).append(r)

@@ -194,6 +194,7 @@ def makers_week(cat=None):
         if eng == "eleven":
             v = EL.TTS["turbo" if ver == "turbo" else "v4"]; s = fal_status([v]).get(v, "active"); out["voice"] = s
             if s != "active": FMD.voice_ended(v, s)
+            else: FMD.voice_back(LK.voice_pick()[0])
         cat = fal_catalog() if cat is None else cat; dates = {m.get("endpoint_id"): str((m.get("metadata") or {}).get("date") or "") for m in cat}
         for mid, k in ids.items():
             mine = dates.get(mid, "")

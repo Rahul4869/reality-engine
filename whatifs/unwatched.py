@@ -124,10 +124,11 @@ def balances(now=None):
     from whatifs import dash as D, governor as G, notify as NT, scout as SC
     now = now or now_utc(); day = now.strftime("%Y-%m-%d")
     ours = G._balance("fal")
-    if not core.env("FAL_KEY") or S("BALANCE_READ_AT").split("|")[0] == day and G._left_ok("fal"): return ""      # an empty balance is asked again at every tick: one old or wrong 0 never shuts the door for a day (a recharge he records empties the cell: dash.funded)
+    if not core.env("FAL_KEY") or S("BALANCE_READ_AT").split("|")[0] == day and G._left_ok("fal") and not G.purse_holds(now): return ""      # an empty balance, or one that holds films back, is asked again at every tick: one old or wrong 0 never shuts the door for a day (a recharge he records empties the cell: dash.funded)
     set_setting("BALANCE_READ_AT", day); theirs = SC.fal_balance()
     if theirs is None: return ""
     set_setting("FAL_FUNDED_USD", f"{max(0.01, core.lifetime_spend_usd('fal') + max(0.0, theirs)):.2f}")      # as dash.funded writes it: what was spent so far and what is left
+    set_setting("FAL_SEEN_AT", iso(now))
     if theirs > (ours or 0.0) + GAP_USD: D._close_topups("fal", alone=True)                                    # he recharged there: the reminder leaves without a tap
     set_setting("BALANCE_READ_AT", f"{day}|fal"); key = f"balance_gap|fal|{day[:7]}"
     if ours is None or ours - theirs <= max(GAP_USD, GAP * abs(theirs)): NT.close_key("balance_gap|fal|", "the count and the seller's own balance agree again", prefix=True); return ""
@@ -198,16 +199,55 @@ def month_need_usd():
     n = long_planned(); inr = (n * paper_claude_inr() if n else 0.0) + month_films() * one + CG.total(CG.lines("build"))
     return int(5 * -(-inr / (S("USD_INR", float) or 117.0) // 5))
 
-def claude_card(now=None):
-    """ONE card from CARD_DAYS days before the free credit ends or has a gap (finance.free_until), until he bought credit or a line runs again: how much a month needs, and why. It asks for no more money: it is a part of the month's own."""
-    from whatifs import dash as D, notify as NT
+def _claude_due(now=None):
+    """Is the money for Claude to be asked for now: {end, left (days), later}, else the reason why not."""
     from whatifs.org import finance as FIN
     now = now or now_utc(); L = FIN.lines(now)
     if not L: return ""
-    end = dt.date.fromisoformat(FIN.free_until(now)); left = (end - now.date()).days; later = min((dt.date.fromisoformat(l["from"]) for l in L if l["from"] > end.isoformat()), default=None)
-    if left > CARD_DAYS: NT.close_key(f"recharge|{CLAUDE_KEY}|", "free Claude credit runs again", prefix=True); return ""
-    if S("AUTO_RELOAD_ON", bool) or bought_usd() >= BOUGHT_USD: NT.close_key(f"recharge|{CLAUDE_KEY}|", "Claude credit is bought", prefix=True); return ""
-    need = month_need_usd(); day = f"{end.day} {end:%B}"; n = long_planned(); parts = (f"{n} long films' writing, {month_films()} Shorts" if n else f"{month_films()} films")
+    end = dt.date.fromisoformat(FIN.free_until(now)); left = (end - now.date()).days
+    if left > CARD_DAYS: return "free Claude credit runs again"
+    if S("AUTO_RELOAD_ON", bool) or bought_usd() >= BOUGHT_USD: return "Claude credit is bought"
+    return {"end": end, "left": left, "later": min((dt.date.fromisoformat(l["from"]) for l in L if l["from"] > end.isoformat()), default=None)}
+
+PURSE_KEY = "recharge|purse|"      # then the month | the sellers it names, "+" between them
+
+def purse_names(rows):
+    """The sellers these rows ask for on the one card of a short month."""
+    return {s for r in rows if str(r.get("dedupe_key") or "").startswith(PURSE_KEY) for s in str(r["dedupe_key"]).rsplit("|", 1)[-1].split("+")}
+
+def purse_asks(now=None):
+    """The sellers the one card of a short month asks for: open, or put away by him within the last week."""
+    from whatifs import notify as NT
+    now = now or now_utc(); late = lambda r: not (at := parse_iso(r.get("created"))) or now - at >= dt.timedelta(days=NT.REMIND_DAYS)
+    return purse_names(r for r in store().rows("Owner_Actions") if not str(r.get("answer") or "").startswith("done:") and (r.get("status") in ("OPEN", "QUEUED") or not late(r)))
+
+def purse_card(now=None):
+    """ONE card for all sellers with ONE sum for the month, while fal's purse holds long films back (governor.films_now): what the month's plan still needs at fal, and Claude's part where that is due too. It leaves by itself once the whole plan is back."""
+    from whatifs import dash as D, governor as G, notify as NT
+    from whatifs.manage import paused
+    now = now or now_utc(); left = G.purse_left(now)
+    if left is None and not S("AUTO_RELOAD_ON", bool): return ""      # nobody could read it: nothing is asked, nothing is closed
+    if not G.purse_holds(now): NT.close_key(PURSE_KEY, "the money carries the whole plan again", prefix=True); return ""
+    if paused(): return ""
+    due = _claude_due(now); sellers = ["fal"] + (["claude"] if isinstance(due, dict) else [])
+    if set(sellers) <= purse_asks(now): return ""
+    fx = S("USD_INR", float) or 117.0; most, n = G.long_kept(now), G.films_now(now); one, over = G.fal_film_usd(); need = most * one + over - G._begun_fal() - left
+    fal = int(5 * -(-need // 5)); fal = fal if fal * fx <= G.remaining_inr() else int(-(-need // 1)); claude = month_need_usd() if len(sellers) > 1 else 0; url = D.recharge_urls()
+    NT.close_key(PURSE_KEY, "a newer card asks for all of it", prefix=True); NT.close_key(f"recharge|{CLAUDE_KEY}|", "one card asks for all of it", prefix=True)
+    parts = f"fal USD {fal} ({url['fal']})" + (f" and Claude USD {claude} ({url['claude']})" if claude else "")
+    return NT.send("recharge", f"Recharge USD {fal + claude} (about Rs {(fal + claude) * fx:,.0f}) for this month: {parts}. It is a part of the month's money and not on top. What is left at fal, USD {max(0.0, left):.2f}, carries {n} of the {most} long films still planned; a film already begun is finished first. "
+                   "fal's balance is read by itself, there is nothing to type." + (" For Claude, type the paid balance its page shows on your dashboard, tab Money, after you recharged." if claude else ""),
+                   [("Seen", "SEEN")], tier="now", default="fewer long films are made; all of them come back by themselves after a recharge", expires_h=24 * 7, dedupe_key=f"{PURSE_KEY}{now:%Y-%m}|{'+'.join(sellers)}")
+
+def claude_card(now=None):
+    """ONE card from CARD_DAYS days before the free credit ends or has a gap (finance.free_until), until he bought credit or a line runs again: how much a month needs, and why. It asks for no more money: it is a part of the month's own."""
+    from whatifs import dash as D, notify as NT
+    now = now or now_utc(); due = _claude_due(now)
+    if not isinstance(due, dict):
+        if due: NT.close_key(f"recharge|{CLAUDE_KEY}|", due, prefix=True)
+        return ""
+    if "claude" in purse_asks(now): return ""      # the one card of a short month asks for it already
+    end, left, later = due["end"], due["left"], due["later"]; need = month_need_usd(); day = f"{end.day} {end:%B}"; n = long_planned(); parts = (f"{n} long films' writing, {month_films()} Shorts" if n else f"{month_films()} films")
     return NT.send("recharge", f"Recharge Claude: USD {need} (about Rs {need * (S('USD_INR', float) or 117.0):,.0f}) for a month. The free credit {'ends on' if left >= 0 else 'ended on'} {day}; then Claude, who writes your stories and repairs the pipeline, works only on "
                    f"credit you bought, and of that USD {max(0.0, bought_usd()):.0f} is left. {f'The next free credit starts on {later.day} {later:%B}. ' if later else ''}The sum is {parts} and one repair, a part of the month's money and not on top. Page: {D.recharge_urls()['claude']} . Then on your dashboard, tab Money, tap I have recharged and "
                    "type the paid balance the page shows, without the free credit.", [("Seen", "SEEN")], tier="now", default="Google's model writes the stories until Claude can; nothing is repaired by itself" if S("STORY_STANDIN") else "the films whose story is written go on; then no film is started until Claude can write", expires_h=24 * 30, dedupe_key=f"recharge|{CLAUDE_KEY}|{end}")
@@ -244,9 +284,14 @@ def claude_waits(now=None):
     if not STY.on() or not claude_empty(now) or STY.ready_n(now) > 0 or standin(now): return ""
     claude_card(now); return "Claude's credit is used up and no written story lies ready"
 
+def _paused_balances(now=None):
+    """In a pause the tick stops before its own look at fal's balance: it is read here, it only reads."""
+    from whatifs.manage import paused
+    if paused(): balances(now)
+
 def credit_end(now=None):
     """The tick, in a pause too (JOB 65 part 6: studio_week sends nothing in a pause)."""
-    for f in (shelf_rises, claude_card, studio_week):
+    for f in (shelf_rises, _paused_balances, purse_card, claude_card, studio_week):
         try: f(now)
         except Exception as e: log(f"the end of the free Claude credit: {f.__name__} did not run: {scrub(e)[:160]}", "WARN")
 

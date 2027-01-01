@@ -57,6 +57,7 @@ def _films(now):
         got = [(r, parse_iso(r.get("ts"))) for r in store().rows("Specials")
                if r.get("kind") == "setfilm" and r.get("status") == "POSTED" and str(r.get("yt_id") or "").strip()]
         got = [(r, t) for r, t in got if t and t <= now and not LIFE.old(t)]
+    got = [x for x in got if x[0].get("format") not in ("joined", "alone", "hour")]      # a joined film is our own films again: no film the cold start learns from (longlearn.ends)
     seen, out = set(), []
     for r, t in sorted(got, key=lambda x: x[1]):
         if str(r.get("id")) not in seen: seen.add(str(r.get("id"))); out.append((r, t))
@@ -439,6 +440,13 @@ def read(now=None):
             LL.hit(fid, f.get("yt"), int(f.get("views") or f.get("views7") or 0), now)
         except Exception as e: log(f"long film {fid}: its follow-up idea was not written: {scrub(e)[:120]}", "WARN")
         fired[f"hit:{fid}"] = iso(now)
+    for f in mets:      # 1 Jan 2027: at the first door ONE film is enough, once a film: its finished upright scenes go to Instagram and Facebook where they never went. Its title and cover are changed once by daytwo (under 200 showings in its first two days), so not here
+        if f["door"] != 0 or f"scenes:{f['id']}" in fired: continue
+        try:
+            from whatifs import manage as MG, release as REL
+            if MG.paused() or not (sent := REL.scenes_again(f["id"], now)): continue
+            fired[f"scenes:{f['id']}"] = iso(now); log(f"long film {f['id']} was hardly shown: {len(sent)} sending(s) of its scenes to Instagram and Facebook are tried again")
+        except Exception as e: log(f"long film {f['id']}: its scenes were not sent again: {scrub(e)[:120]}", "WARN")
     st["fired"] = fired
     _save(st, now)
     if st.get("change"): log(f"long films: first shut door {st['door']}, change in force {st['change']} since {st.get('since')}")

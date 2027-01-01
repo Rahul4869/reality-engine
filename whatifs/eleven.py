@@ -674,6 +674,8 @@ def speak(text, voice, mid, seed, episode=None, notes=None, purse=None, only=Fal
             cost("eleven_tts", "fal", len(text), usd, episode, model=mid, basis="unsettled"); raise ElevenFailed(f"ElevenLabs on fal: {scrub(e)[:200]}")
         except Exception as e:
             last = e; s = str(e)
+            from whatifs import filmmodels as FMD
+            if FMD.voice_refused(mid, s): raise ElevenFailed(f"ElevenLabs on fal: {scrub(e)[:200]}")      # 1 Jan 2027: the model is gone and a second one stands ready: no word against the voice
             named = bool(re.search(r"voice", s, re.I))                     # a refusal in other words (400, 404, 422) of a Short's voice counts too: refused requests are free, and if the next one speaks the same words after the three days, the voice was the reason
             other_field = False
             if re.search(r"\b422\b", s):
@@ -698,6 +700,9 @@ def speak(text, voice, mid, seed, episode=None, notes=None, purse=None, only=Fal
             a += 1; log(f"ElevenLabs voice request failed (try {a}): {scrub(e)[:200]}", "WARN", episode); continue
         cost("eleven_tts", "fal", len(text), usd, episode, model=mid, basis="characters")
         if purse is not None: purse.add(usd)
+        if S("VOICE_REFUSED"):
+            from whatifs import filmmodels as FMD
+            FMD.voice_back("voice_el_turbo" if mid == TTS["turbo"] else "voice_el_v4")      # it speaks: what it answered before was no end
         if out: _took(out, voice, only, episode)
         elif only: _heard(voice)
         url = ((j or {}).get("audio") or {}).get("url")

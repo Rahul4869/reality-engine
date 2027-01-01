@@ -343,17 +343,18 @@ def _words(paper, kind, k, n, a, b, m, secs):
              + (", the greatest of the whole film, the theme at its fullest." if m["great"] else "."))
     events, told = [], False
     for f in paper["stretches"]:
-        x, y = max(f[0], a), min(f[1], b)
+        x, y = max(f[0], a), min(f[1], b, a + secs)      # nothing is listed past the length ordered
         if not told and x <= m["at"] < y: events += line(x, m["at"], f) + [great] + line(m["at"], y, f); told = True
         else: events += line(x, y, f)
-    if not told: events.append(great)
+    late = m["at"] - a >= secs      # a great moment after the piece's end is not ordered of it
+    if not told and not late: events.append(great)
     theme = ("One clear main theme that a viewer could hum: state it early and keep coming back to it." if k == 0 else "The main theme of the attached recording returns, the same tune, developed.")
     end = ("End: left open on a held, unresolved note, because the story ends on a question." if paper["open"] else "End: the theme resolves under the last line and comes to rest on a finished note.") if k == n - 1 else "End on a quiet held note from which the next part can grow."
     return "\n".join(x for x in (
         "Instrumental only: film score for one part of an animated story film for grown-ups of 18 to 34. There is no singing, no choir, no humming voice, no spoken words, no lyrics and no sound effects. Do not imitate any artist or song.",
         f"The story is {kind}.", f"The one feeling the theme must leave behind: {paper['theme']}." if paper["theme"] else "", f"Instruments: {', '.join(paper['instruments'])}.", f"Pace: {paper['pace']}.", theme,
         "The first five seconds: already inside the action, never a slow fade in." + (f" {paper['opening'].capitalize()}." if paper["opening"] else "") if k == 0 else "",
-        f"Length: {_mm(secs)}.", "In this order:", *events, "Only this one great moment; the rest is colour under a narrator's voice: leave room for speech, no other loud peaks.", end) if x)
+        f"Length: {_mm(secs)}.", "In this order:", *events, "All of it is colour under a narrator's voice: leave room for speech, no loud peaks." if late else "Only this one great moment; the rest is colour under a narrator's voice: leave room for speech, no other loud peaks.", end) if x)
 
 
 def orders(script, clock, total, n=None, paper=None):
@@ -365,7 +366,8 @@ def orders(script, clock, total, n=None, paper=None):
     for k, (a, b) in enumerate(zip(bounds, bounds[1:])):
         m = mine[k]; secs = min(SONG_MOST_S, b - a + SPARE_S)
         spans = [((max(x, a) - a) / (b - a), (min(y, b) - a) / (b - a), full) for x, y, _f, full, _s in paper["stretches"] if min(y, b) - max(x, a) > 3]
-        out.append({"a": a, "b": b, "secs": secs, "at": m["at"], "moments": [(m["at"], m["quiet"])], "spans": spans, "words": _words(paper, kind, k, len(mine), a, b, m, secs)})
+        inside = m["at"] - a < secs      # a great moment after the piece's end is no moment of it, for lay either
+        out.append({"a": a, "b": b, "secs": secs, "at": m["at"] if inside else None, "moments": [(m["at"], m["quiet"])] if inside else [], "spans": spans, "words": _words(paper, kind, k, len(mine), a, b, m, secs)})
     return out
 
 
@@ -447,6 +449,7 @@ def lay(pieces, total, sr):
         x, _r = _load(P["path"], sr); x = x * (BED_RMS / (_rms(x) + 1e-9))
         i0 = max(0, int((P["a"] - (JOIN_S / 2 if i else 0)) * sr)); i1 = n if i == len(pieces) - 1 else min(n, int((P["b"] + JOIN_S / 2) * sr))
         at = P.get("at"); target = (at - i0 / sr) if at is not None else 0.0
+        if at is not None and not 0.0 <= target < len(x) / sr: at, target = None, 0.0      # a moment outside the piece (a piece kept before this rule): played from its start, no run-up looped
         rise = rise_s(x, sr, target) if at is not None else 0.0
         y = np.array(cut_to(x, sr, rise, target, i1 - i0), dtype=np.float32); k = min(int(JOIN_S * sr), len(y))
         u = np.linspace(0, np.pi / 2, k, dtype=np.float32)

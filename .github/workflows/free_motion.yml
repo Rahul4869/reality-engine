@@ -1,52 +1,84 @@
-name: Free motion proof
-# FREE MOTION (22 Dec 2026): the one real proof, started by hand: the machines a story is made on, once each (felt), or three of our own pictures as clips, with a stop of
-# its own inside the month's. It writes pass or fail and the USD into the cell FREE_MOTION_PROOF; it switches nothing on, makes no Short and posts nothing.
+name: Proofs of 1 January
+# A COPY ON A SIDE BRANCH ONLY (desk/proofs-1jan), never merged: five small proofs of 1 January 2027, one a start, by hand. It starts no film, makes no Short and posts nothing:
+# tools/proof_run.py lets only its own cost rows through, holds its own stop and refuses a second start. Its queue is its own: no job of the pipeline waits for it.
 on:
   workflow_dispatch:
     inputs:
       what:
-        description: "felt = the machines a story is made on, once each: two scenes, one edit, a clip and one that goes on from it (at most USD 0.95); clips = three clips of our own pictures (at most USD 1.50)"
+        description: "which proof"
         type: choice
-        options: [clips, felt]
-        default: felt
+        options: [decision, deed, told, ear, listener]
+        required: true
+      mode:
+        description: "dry = free, asks nobody; paid = the one real ask"
+        type: choice
+        options: [dry, paid]
+        default: dry
 permissions:
   contents: read
 concurrency:
-  group: free-motion               # its own queue: a proof that waits never pushes a waiting Short out of special.yml's queue; both count on the one tab
+  group: desk-proofs-1jan
   cancel-in-progress: false
 jobs:
   proof:
     runs-on: ubuntu-latest
-    timeout-minutes: 55
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: This machine's own key pair (the private half stays here)
+        run: |
+          mkdir -p "$RUNNER_TEMP/k" "$RUNNER_TEMP/pub"; openssl req -x509 -newkey rsa:3072 -nodes -days 2 -subj /CN=proof -keyout "$RUNNER_TEMP/k/key.pem" -out "$RUNNER_TEMP/pub/pub.pem" 2>/dev/null
+      - uses: actions/upload-artifact@v6
+        with:
+          name: pub
+          path: ${{ runner.temp }}/pub
+          retention-days: 1
       - uses: actions/setup-python@v6
         with:
           python-version: "3.11"
-      - name: What the proof needs of ours
-        run: pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "pillow>=10,<13" "opencv-python-headless>=4.13.0.92,<=4.13.0.92"
-      - name: The free machine's client, in a folder of its own
-        run: python -m venv "$HOME/modal-client" && "$HOME/modal-client/bin/pip" install -q "modal==1.7.1"
-      - name: The proof (stops itself at USD 1.50, the felt one at USD 0.95)
+      - uses: ./.github/actions/ffmpeg
+      - name: What the proofs need of ours
+        run: pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "pillow>=10,<13" "soundfile>=0.12,<0.14" "faster-whisper>=1.0,<2" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"
+      - name: The door's own test and the tool's (no key here; one red and nothing is asked)
+        env:
+          WI_FAKE: "1"
+        run: |
+          F=tests/test_proof_run.py; [ "${{ inputs.what }}" = decision ] && F="$F tests/test_decision_proof_1jan.py"
+          python -m pytest -q -p no:cacheprovider --tb=line $F 2>&1 | grep -E "passed|failed|error|^(FAILED|ERROR)" | cut -c1-160; exit ${PIPESTATUS[0]}
+      - name: The parcel, locked for this machine alone
+        env:
+          BOX: refs/heads/desk/proofs-box-${{ github.run_id }}
+        run: |
+          K="$RUNNER_TEMP/k"; mkdir -p private
+          for t in $(seq 90); do git fetch -q --depth 1 "https://github.com/$GITHUB_REPOSITORY" "$BOX" 2>/dev/null && break; sleep 10; done
+          git show FETCH_HEAD:box.bin > "$K/box.bin" 2>/dev/null && git show FETCH_HEAD:box.key > "$K/box.key" 2>/dev/null || { echo no parcel came; exit 9; }
+          openssl cms -decrypt -inform DER -in "$K/box.key" -inkey "$K/key.pem" -recip "$RUNNER_TEMP/pub/pub.pem" -out "$K/k" 2>/dev/null
+          openssl enc -d -aes-256-cbc -pbkdf2 -in "$K/box.bin" -pass "file:$K/k" 2>/dev/null | tar x -C private 2>/dev/null || { echo parcel not opened; exit 9; }
+          rm -f "$K"/*
+      - name: The proof
         env:
           WHAT: ${{ inputs.what }}
+          MODE: ${{ inputs.mode }}
           SHEET_ID: ${{ secrets.SHEET_ID }}
           G_CLIENT_ID: ${{ secrets.G_CLIENT_ID }}
           G_CLIENT_KEY: ${{ secrets.G_CLIENT_KEY }}
           G_REFRESH: ${{ secrets.G_REFRESH }}
-          G_REFRESH_YT: ${{ secrets.G_REFRESH_YT }}
-          MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
-          MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
-          # GEMINI_KEY: the look at each clip's picture (freemotion._unseen): without it no clip is asked for
-          GEMINI_KEY: ${{ secrets.GEMINI_KEY }}
-        run: python -m whatifs.freemotion proof "$WHAT"
-      - name: What it made, to look at (our own made pictures; kept three days)
+          G_REFRESH_DRIVE: ${{ inputs.what == 'told' && secrets.G_REFRESH_DRIVE || '' }}
+          GEMINI_KEY: ${{ inputs.mode == 'paid' && secrets.GEMINI_KEY || '' }}
+          ANTHROPIC_KEY: ${{ inputs.mode == 'paid' && inputs.what == 'listener' && secrets.ANTHROPIC_KEY || '' }}
+          FAL_KEY: ${{ inputs.mode == 'paid' && inputs.what == 'ear' && secrets.FAL_KEY || '' }}
+        run: python -m tools.proof_run "$WHAT" "$MODE"
+      - name: Everything it said and made, locked for the desk alone
         if: always()
+        run: |
+          mkdir -p "$RUNNER_TEMP/back" out; rm -f out/*.mp4
+          openssl rand -hex 32 > "$RUNNER_TEMP/k2"; tar c out 2>/dev/null | openssl enc -aes-256-cbc -pbkdf2 -pass "file:$RUNNER_TEMP/k2" -out "$RUNNER_TEMP/back/back.bin"
+          openssl cms -encrypt -aes256 -binary -outform DER -in "$RUNNER_TEMP/k2" -out "$RUNNER_TEMP/back/back.key" .github/proofs_desk.pem; rm -f "$RUNNER_TEMP/k2"
+      - if: always()
         uses: actions/upload-artifact@v6
         with:
-          name: free-motion-proof
-          path: |
-            out/free_motion/*.mp4
-            out/free_motion/*.jpg
-          if-no-files-found: ignore
-          retention-days: 3
+          name: back
+          path: ${{ runner.temp }}/back
+          retention-days: 2

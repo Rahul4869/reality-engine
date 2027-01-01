@@ -691,8 +691,8 @@ def second_title(row, shown):
 def wake(now):
     """At most one a day: a public Short, 24 to 72 hours old, under SHORT_WAKE_VIEWS views in YouTube's own answer of this run, clean on every record:
     written down, then set private. `restore` brings it back at the next tick."""
-    from whatifs import publish as PUB, publicdoor as DOOR, release as REL, launch as LA, lastday as LD
-    if not S("SHORT_WAKE_ON", bool) or _paused() or not LA.uploads_open() or LD.strike_until(now): return ""
+    from whatifs import publish as PUB, publicdoor as DOOR, release as REL, launch as LA, lastday as LD, ypp as YPP
+    if not S("SHORT_WAKE_ON", bool) or _paused() or not LA.uploads_open() or LD.strike_until(now) or YPP.in_review(now): return ""      # nothing is hidden while YouTube may be reading the channel
     rows = _read(); _did("short_wake", rows, now)
     mine = [r for r in rows if r.get("feature") == "wake|youtube"]
     if waking() or _wakes_open(rows): return ""

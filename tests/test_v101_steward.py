@@ -140,3 +140,11 @@ def test_a_date_alone_never_blocks_a_model(setting):
     setting("MODEL_HEALTH", json.dumps({HERO: {"status": "deprecating", "retire_on": "2026-10-01"}}))
     assert ST.usable(HERO) and ST.ensure("hero") == HERO
 
+
+@pytest.mark.parametrize("words, status, day", [
+    ("This model will be removed on January 4, 2027. Migrate to another model on fal before this date.", "deprecating", "2027-01-04"),      # read on fal's own page, 1 January 2027
+    ("This endpoint will be retired on March 1, 2027.", "deprecating", "2027-03-01"), ("This model will be shut down on March 1 2027.", "deprecating", "2027-03-01"),
+    ("This model is deprecated.", "dead", None), ("This model has been removed.", "dead", None), ("Your files will be removed on January 4, 2027. $0.05 per second", "ok", None)])
+def test_the_sellers_new_words_for_an_end_are_read_too(words, status, day):
+    got = ST.parse_page(f"<h1>some/model</h1><p>{words}</p>", "some/model")
+    assert (got["status"], got["retire_on"]) == (status, day), got

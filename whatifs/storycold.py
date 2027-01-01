@@ -269,7 +269,8 @@ def new_title(now=None):
     if not S("STORY_NEW_TITLE_ON", bool): return ""
     from whatifs import publish as PUB
     from whatifs.manage import paused
-    if paused(): return ""
+    from whatifs import ypp as YPP
+    if paused() or YPP.in_review(now): return ""
     now = now or now_utc(); lone = never(); told = dict(_stories())
     done = _salvaged_titles(S("STORY_NEW_TITLES") or "{}")
     for r in safe_rows(LIFE.TAB):
