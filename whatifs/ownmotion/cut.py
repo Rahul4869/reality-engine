@@ -81,8 +81,14 @@ def one(D, n):
     e["swings"] = []
     for i in P:
         p = e["people"][i]; oth = [[(q["head"][0] + q["head"][2]) / 2, (q["head"][1] + q["head"][3]) / 2] for j, q in enumerate(e["people"]) if j != i and not (p["head"][0] < (q["head"][0] + q["head"][2]) / 2 < p["head"][2] and p["head"][1] < (q["head"][1] + q["head"][3]) / 2 < p["head"][3]) and e["people"][j]["near"] > p["near"]]
-        m, iou = mask(M, p["box"], inside(p), oth); a = soft(m); nb, lb, st, _ = cv2.connectedComponentsWithStats((a > .4).astype(np.uint8))
-        if nb > 2: big = 1 + int(st[1:, 4].argmax()); a = a * ~np.isin(lb, [j for j in range(1, nb) if j != big and st[j, 4] < .03 * st[big, 4]])
+        m, iou = mask(M, p["box"], inside(p), oth); least = .03
+        if p.get("low") == "edge" and p["box"][3] > VH - 16:      # what comes out again under a tray, a table or a rail belongs to him too: left behind, it would stand there when he moves
+            kk, hx = MW / VW, p["hip"][0]; A_ = [z["shoulder"][0] for z in p["arms"]]; wide = max(1.1 * (max(A_) - min(A_)) if len(A_) > 1 else 0, .8 * (p["head"][2] - p["head"][0])); q = [hx, VH - 10]
+            if 0 < hx < VW and m[int(q[1] * kk), int(hx * kk)] < .3:
+                m2, i2 = mask(M, [hx - wide / 2, p["hip"][1] if p["hip"][1] < VH - 40 else VH - 120, hx + wide / 2, VH], [q], oth); s2 = m2 > .5; xs = np.where(s2.any(0))[0]
+                if i2 > .8 and len(xs) and np.ptp(xs) < 1.15 * wide * kk and .004 * (m > .5).sum() < s2.sum() < .35 * (m > .5).sum() and (s2 & (cv2.dilate(np.uint8(m > .5), EL(41)) > 0)).sum() > .05 * s2.sum(): m, least = np.maximum(m, m2), .003; say(n, i, "the piece under what he holds")
+        a = soft(m); nb, lb, st, _ = cv2.connectedComponentsWithStats((a > .4).astype(np.uint8))
+        if nb > 2: big = 1 + int(st[1:, 4].argmax()); a = a * ~np.isin(lb, [j for j in range(1, nb) if j != big and st[j, 4] < least * st[big, 4]])
         k = MW / VW; on = lambda q: a[int(np.clip(q[1] * k, 0, MH - 1)), int(np.clip(q[0] * k, 0, MW - 1))] > .4; b = p["box"]; share = float(a.sum() / ((b[2] - b[0]) * (b[3] - b[1]) * k * k)); near = cv2.dilate(a, EL(25)); J = [q for z in p["arms"] if z["ok"] for q in (z["elbow"], z["wrist"], z["hand"])]; out = [q for q in J if near[int(np.clip(q[1] * k, 0, MH - 1)), int(np.clip(q[0] * k, 0, MW - 1))] < .4]; say(n, i, p["who"], "iou", round(iou, 3), "share", round(share, 2), "joints outside", len(out)); p["iou"], p["share"] = iou, share
         if iou < .72 or share < .18 or not on([(p["head"][0] + p["head"][2]) / 2, (p["head"][1] + p["head"][3]) / 2]): rep["act"], rep["why"] = "", f"person {i} could not be cut out cleanly (sureness {iou:.2f}, share {share:.2f})"; return done()
         if out and i == (e["deed"].get("who") or 0) and act.endswith("_hand"): rep["act"], rep["why"] = "", "the arm that should move does not lie where it was told"; return done()
