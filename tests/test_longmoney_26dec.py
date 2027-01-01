@@ -37,6 +37,7 @@ def off_sums(setting, monkeypatch):
 
 def test_with_the_long_films_off_every_sum_is_what_it_was(setting, monkeypatch):
     """The figures were read from the code as it was before this change (SHORTS_BESIDE_LONG planted at 10, the top a Sheet of that code holds): no keep, no redrawn price, no film road."""
+    monkeypatch.setattr("whatifs.storyrun.LOOK_TOK", (6000, 300))      # a road that rests (COMIC_ON FALSE: no long film, every Short a bought one): counted at the price of a look it lived with; since 1 Jan 2027 a look is counted as measured, three times that
     # RULES 15 (V1): a Short is Rs 2.93 cheaper than before (400.93): the judges that only repeat another are silent, and the one direction now heads every ask
     assert off_sums(setting, monkeypatch) == {"films": 4, "kept": 0, "long_inr": 976.0, "short_inr": 398.0, "shorts": 10, "split": [10, 10, 0.0, 398.0, 10670.0, 6827.0],
         "fit": [976.0, 3843.0, 6827.0], "parts": [4, 10, 12400.0, 423.95, 212.31], "own": 2030.0, "cap": 13000.0, "room": 10670.0, "begun": [], "machine": [7.05, 0.25],

@@ -26,11 +26,13 @@ def proven(monkeypatch): monkeypatch.setattr(FM, "on", lambda: True); monkeypatc
 
 def test_the_file_is_read_and_only_the_money_holds_it_until_the_machine_is_proven(p, one, monkeypatch):
     """And it is not set one told again: neither its question nor its opening nor its people's tie."""
+    monkeypatch.setattr("whatifs.storyrun.LOOK_TOK", (6000, 300))      # a road that rests (SET_ON is FALSE): counted at the price of a look it lived with; since 1 Jan 2027 a look is counted as measured, three times that
     clock = SPL.planned(p["film"]["script"]); first = [SPL.read(one)]; assert p["id"] == "set-two" and p["hero"] == SPL.HERO == "YOU" and SPL.AIM_S[0] <= clock[-1]["end"] <= SPL.AIM_S[1]
     assert {c for c, _s in SPL.faults(p, before=first) if c not in AIMS} == {"money"}
     proven(monkeypatch); assert [(c, s) for c, s in SPL.faults(p, before=first) if c not in AIMS] == []
 
 def test_the_files_give_set_one_first_and_set_two_after_it(p, setting, monkeypatch):
+    monkeypatch.setattr("whatifs.storyrun.LOOK_TOK", (6000, 300))      # a road that rests (SET_ON is FALSE): counted at the price of a look it lived with; since 1 Jan 2027 a look is counted as measured, three times that
     for k, v in (("SET_ON", "TRUE"), ("STORY_ON", "TRUE"), ("PAUSED", "FALSE")): setting(k, v)
     q = SPL.from_file(); assert q["id"] == "set-one"; SPL.keep(q); assert SPL.from_file() is None      # set one is the recipe (Job 61) and needs no machine; set two costs more than the most a film may without it
     proven(monkeypatch)

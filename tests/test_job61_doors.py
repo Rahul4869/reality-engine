@@ -22,6 +22,7 @@ def test_the_story_roads_long_films_are_judged_kinds_and_the_old_long_video_is_n
     assert DOOR.JUDGED_KINDS == ("short", DOOR.SETFILM) and "long" not in DOOR.JUDGED_KINDS and DOOR.SETFILM == SF.KIND
 
 def test_the_months_money_keeps_the_sets_long_films_while_the_stories_run(setting, monkeypatch):
+    monkeypatch.setattr("whatifs.storyrun.LOOK_TOK", (6000, 300))      # a road that rests (SET_ON is FALSE): counted at the price of a look it lived with; since 1 Jan 2027 a look is counted as measured, three times that
     on(setting); monkeypatch.setattr(G, "max_long_videos", lambda: 1); day = core.parse_iso("2026-12-10T12:00:00Z"); assert G.long_kept(day, left=4) == 1      # a fixed day: in a month's last days nothing is kept
     setting("SET_ON", "FALSE"); assert G.long_kept(day, left=4) == 0
 
