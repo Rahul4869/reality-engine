@@ -281,9 +281,9 @@ def known(p, jobs):
     of = _asked(p).get("of") or {}; return {j["key"] for j in jobs if (of.get(j["key"]) or [""])[0] == sign(j)}
 
 
-def make(jobs, p, wd, ask=None, start=None, sleep=time.sleep, clock=time.time, here=False, draw=None, without=()):
+def make(jobs, p, wd, ask=None, start=None, sleep=time.sleep, clock=time.time, here=False, draw=None, without=(), now=False):
     """{scene key: [its clip]} for these scenes, in film order: [{"key", "first": its painting, "secs", "tall", "scene", "eye"}]. What is handed over and not home in time is found by the next visit; here = the rest is
-    drawn by this very job, so that nothing is left out. Never raises for a scene."""
+    drawn by this very job, so that nothing is left out; now = this job draws at once, no machine is started or waited for. Never raises for a scene."""
     from whatifs import builds as BLD, setfilm as SF, shorts2 as SH
     if not on() or not jobs: return {}
     d = os.path.join(wd, "own"); os.makedirs(d, exist_ok=True); note = _asked(p); of = dict(note.get("of") or {}); signs = {}
@@ -301,14 +301,14 @@ def make(jobs, p, wd, ask=None, start=None, sleep=time.sleep, clock=time.time, h
         pics = {json.load(open(os.path.join(d, n + ".json"), encoding="utf-8"))["pic"] for n in todo if os.path.isfile(os.path.join(d, n + ".json"))}
         try:
             SF._store(p, FILE, wd, [f"own/{n}" for n in [*(x + ".json" for x in todo), *sorted(pics)]], {"names": todo, "of": of, **({"without": list(without)} if without else {})})
-            if not (start or (lambda: BLD.dispatch("ownmove.yml", {"film": p["id"]})))(): raise RuntimeError("its machines did not start")
+            if not now and not (start or (lambda: BLD.dispatch("ownmove.yml", {"film": p["id"]})))(): raise RuntimeError("its machines did not start")
         except Exception as e: log(f"the machines of our own movement did not take {len(todo)} scenes of {p['id']} ({scrub(e)[:100]})", "WARN", p["id"]); here = here or len(todo) <= HERE_MOST; todo = [] if here else todo
-    t0, open_ = clock(), {n for n in names.values() if n not in rows}; wait = bool(todo)
+    t0, open_ = clock(), {n for n in names.values() if n not in rows}; wait = bool(todo) and not now
     while open_ and wait:
         rows = SF._rows(p); open_ -= set(rows); left = SH.time_left_min()
         if not open_ or clock() - t0 > wait_most() * 60 or (left is not None and left < KEEP_MIN): break
         sleep(POLL_S)
-    if open_ and (here or len(open_) <= HERE_MOST): _here(p, wd, sorted(open_), draw, without); rows = SF._rows(p)
+    if open_ and (now or here or len(open_) <= HERE_MOST): _here(p, wd, sorted(open_), draw, without); rows = SF._rows(p)
     out = {}
     for key, n in names.items():
         try:
@@ -346,7 +346,7 @@ def _kept(p, wd, got):
     for n, rep in got:
         if not os.path.isfile(os.path.join(wd, "own", n + ".mp4")): continue
         strip = [f"own/{n}.jpg"] if os.path.isfile(os.path.join(wd, "own", n + ".jpg")) else []
-        SF._store(p, n, wd, [f"own/{n}.mp4", *strip], {"file": n + ".mp4", "s": rep.get("draw_s"), "marks": rep.get("marks") or [], **({"plain": rep["plain"][:80]} if rep.get("plain") else {}), **({"bare": True} if rep.get("bare") else {}), **({"without": rep["without"]} if rep.get("without") else {})}); made += 1
+        SF._store(p, n, wd, [f"own/{n}.mp4", *strip], {"file": n + ".mp4", "s": rep.get("draw_s"), "marks": rep.get("marks") or [], **({"faces": rep["faces"]} if rep.get("faces") else {}), **({"plain": rep["plain"][:80]} if rep.get("plain") else {}), **({"bare": True} if rep.get("bare") else {}), **({"without": rep["without"]} if rep.get("without") else {})}); made += 1
     return made
 
 

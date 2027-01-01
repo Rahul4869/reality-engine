@@ -609,9 +609,19 @@ def _borrow(p, k, order, wd):
 
 def _buy(p, k, order, wd, ref, reader):
     """Piece k (0-based) of the film: bought, heard, and once again where it is bad. The file's name, or "" = none that can be laid."""
-    from whatifs import comicfilm as CF, firsttry as FT, governor as G, sellers as SL, shorts2 as SH
+    from whatifs import comicfilm as CF, firsttry as FT, governor as G, sellers as SL, setfilm as SF, shorts2 as SH
     fid = p["id"]; kept = p["music"]; path = os.path.join(wd, f"music_{k + 1}.mp3"); one = price_usd(); want = order["secs"]
-    while kept["asked"].get(str(k), 0) < TRIES:
+    bought = kept.setdefault("bought", {}); row = f"musicbought{k + 1}"      # a paid piece nobody has judged yet: its file, in his Drive, on the paper
+    while str(k) in bought or kept["asked"].get(str(k), 0) < TRIES:
+        if str(k) in bought:
+            if not os.path.isfile(path):
+                try: SF._back(p, wd, row)
+                except Exception as e: kept["faults"].append(f"its paid piece did not come down ({type(e).__name__})"); return ""      # nothing is bought again: the next job fetches it
+            if os.path.isfile(path):
+                if made := _judged(p, k, order, path, reader): return made
+                continue
+            bought.pop(str(k))      # it is in no Drive and on no disk
+            continue
         inr = one * S("USD_INR", float) * (kept["n"] - k); left = SH.time_left_min()
         if kept["usd"] + one > float(S("FILM_MUSIC_MAX_USD") or 0) + 1e-9: kept["faults"].append("the most its music may cost is reached"); return ""
         if left is not None and left < NEED_MIN: kept["faults"].append("no time left in this job"); return LATER
@@ -623,14 +633,29 @@ def _buy(p, k, order, wd, ref, reader):
         except SL.Declined as e:
             if SL.booked_inr() is None: kept["usd"] = round(kept["usd"] - one, 4)      # blocked requests are not billed (Google's page)
             ref = None; kept["faults"].append(f"declined: {scrub(e)[:80]}"); continue
-        fault, did = mended(path, want, reader, order.get("spans") or ())
-        if not fault:
-            with open(path, "rb") as f: sha = hashlib.sha256(f.read()).hexdigest()
-            if _heard_before(sha, fid): did.append("heard before: it is another film's piece")      # K83: a note, never a second piece
-            if did: log(f"comic film {fid}: piece {k + 1} of its music, kept: {', '.join(did)}", "INFO", fid)
-            store().append("Stories", [{"ts": iso(), "kind": SEEN, "id": sha, "short_id": fid}])
-            kept["pieces"].append({"k": k, "file": os.path.basename(path), "a": order["a"], "b": order["b"], "at": order["at"], "sha": sha}); return path
-        FT.learn("music", fault, fid, "second" if kept["asked"][str(k)] < TRIES else "fallback"); kept["faults"].append(fault); kept.setdefault("heard", {})[str(k)] = fault; log(f"comic film {fid}: piece {k + 1} of its music: {fault}", "WARN", fid)
+        if not os.path.isfile(path): continue
+        bought[str(k)] = os.path.basename(path)
+        try: SF._store(p, row, wd, [bought[str(k)]])
+        except Exception as e: log(f"comic film {fid}: piece {k + 1} of its music was not kept in Drive ({type(e).__name__}): it is heard from this job's disk", "WARN", fid)
+        CF._keep(p)      # before anybody listens
+    return ""
+
+
+def _judged(p, k, order, path, reader):
+    """The paid piece of number k heard once: laid (its file) or refused (""). A listener that breaks says nothing against the piece and buys no other."""
+    from whatifs import comicfilm as CF, firsttry as FT
+    fid = p["id"]; kept = p["music"]
+    try: fault, did = mended(path, order["secs"], reader, order.get("spans") or ())
+    except Exception as e: fault, did = "", [f"nobody could listen to it ({type(e).__name__}: {scrub(e)[:60]})"]
+    kept["bought"].pop(str(k), None)
+    if not fault:
+        with open(path, "rb") as f: sha = hashlib.sha256(f.read()).hexdigest()
+        if _heard_before(sha, fid): did.append("heard before: it is another film's piece")      # K83: a note, never a second piece
+        if did: log(f"comic film {fid}: piece {k + 1} of its music, kept: {', '.join(did)}", "INFO", fid)
+        store().append("Stories", [{"ts": iso(), "kind": SEEN, "id": sha, "short_id": fid}])
+        kept["pieces"].append({"k": k, "file": os.path.basename(path), "a": order["a"], "b": order["b"], "at": order["at"], "sha": sha}); return path
+    FT.learn("music", fault, fid, "second" if kept["asked"].get(str(k), 0) < TRIES else "fallback"); kept["faults"].append(fault); kept.setdefault("heard", {})[str(k)] = fault; log(f"comic film {fid}: piece {k + 1} of its music: {fault}", "WARN", fid)
+    CF._keep(p)
     return ""
 
 
@@ -650,12 +675,13 @@ def ready(p, script, v, wd, reader=None):
         slots = []; own = {x.get("k", i) for i, x in enumerate(kept["pieces"])}
         if len(own) < kept["n"]:
             slots = kept.get("slots") or []; ref = None
-            if len(slots) != kept["n"] or any(k not in own and kept["asked"].get(str(k), 0) < TRIES for k in range(kept["n"])):
+            if len(slots) != kept["n"] or any(k not in own and (kept["asked"].get(str(k), 0) < TRIES or str(k) in kept.get("bought", {})) for k in range(kept["n"])):
                 got = orders(script, v["clock"], total, kept["n"], compose(p, script, v["clock"], total)); kept["n"] = len(got); slots = kept["slots"] = [{x: o[x] for x in ("a", "b", "at")} for o in got]
                 for k in range(kept["n"]):
                     if k in own: continue
                     if k and ref is None and kept["pieces"]: ref = _reference(os.path.join(wd, kept["pieces"][0]["file"]), wd)
-                    made = _borrow(p, k, got[k], wd) or _buy(p, k, got[k], wd, ref, reader)
+                    made = None if str(k) in kept.get("bought", {}) else _borrow(p, k, got[k], wd)
+                    made = made or _buy(p, k, got[k], wd, ref, reader)
                     if made == LATER:
                         if kept.get("waits", 0) >= WAITS_MOST: break
                         kept["waits"] = kept.get("waits", 0) + 1; CF._keep(p); raise CF.Waits("its music is made by the next job: this one has too few minutes left")
