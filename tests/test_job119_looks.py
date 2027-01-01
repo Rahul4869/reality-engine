@@ -311,3 +311,55 @@ def test_a_told_painted_film_walked_to_its_end_meets_the_sameness_gate_and_keeps
     with time_machine.travel(dt.datetime(2027, 1, 4, 6, 0, tzinfo=dt.timezone.utc), tick=True):
         RW._film_walk(road, setting, monkeypatch, 500.0)      # the whole painted film on the real road
     assert gated and kept and gated[0][0] == kept[0]      # its paper met the gate before its voice, and its aspects wait for the next papers
+
+
+# ------------------------------------------------------------------ point 6 (the mend): the line heard in the wrong voice is spoken again once
+def _tone(hz, seconds, sr=48000):
+    t = np.arange(int(seconds * sr)) / sr; return (0.3 * np.sin(2 * np.pi * hz * t)).astype(np.float32)
+
+
+def _hz(x, sr=48000):
+    f = np.abs(np.fft.rfft(x)); return float(np.fft.rfftfreq(len(x), 1 / sr)[int(np.argmax(f))])
+
+
+def _voice_road(tmp_path, monkeypatch):
+    import soundfile as sf
+    from whatifs import comicfilm as CF, eyemend as EM, governor as G, setfilm as SF, storyvoice as SV
+    sr = 48000; y = np.concatenate([_tone(300, 1.0), np.zeros(int(0.5 * sr), np.float32), _tone(300, 1.0), np.zeros(int(0.5 * sr), np.float32)])
+    sf.write(str(tmp_path / "voice.wav"), y, sr)
+    v = {"units": [{"line": 0, "who": "ana", "start": 0.0, "end": 1.0, "words": [{"w": "Come", "s": 0.0, "e": 1.0}]},
+                   {"line": 1, "who": "ben", "start": 1.5, "end": 2.5, "words": [{"w": "Go", "s": 1.5, "e": 2.5}]}]}
+    script = {"lines": [{"who": "ana", "say": "Come here."}, {"who": "ben", "say": "Go away."}], "paper": {"people": [{"name": "ana", "sex": "her"}, {"name": "ben", "sex": "her"}]}}
+    asked = []
+    def speak(st, ep, wd):
+        os.makedirs(wd, exist_ok=True); asked.append(st); sf.write(os.path.join(wd, "voice.wav"), np.concatenate([np.zeros(4800, np.float32), _tone(880, 0.95)]), sr)
+        return {"wav": os.path.join(wd, "voice.wav"), "seconds": 1.05, "timeline": {"units": [{"words": [{"w": "Go", "s": 0.1, "e": 1.05}]}]}}
+    monkeypatch.setattr(SV, "speak", speak)
+    monkeypatch.setattr(CF, "_optional", lambda p, name, need, after, reserve=0.0: True); monkeypatch.setattr(G, "extras_allowed", lambda *a, **k: (True, ""))
+    monkeypatch.setattr(CF, "_keep", lambda *a, **k: None); monkeypatch.setattr(SF, "_store", lambda *a, **k: None)
+    return EM, v, script, asked
+
+
+def test_a_line_the_stranger_hears_in_the_wrong_voice_is_spoken_again_once(tmp_path, monkeypatch):
+    import soundfile as sf
+    EM, v, script, asked = _voice_road(tmp_path, monkeypatch)
+    p = {"id": "SCV1", "title": "T", "eye": {}}
+    fault = [{"second": 1.9, "kind": "sound", "wrong": "voice of the wrong person", "instead": "a boy's voice"}]
+    assert EM.voice_again(p, script, v, str(tmp_path), fault) is True and p["eye"]["voiced"] is True
+    y, sr = sf.read(str(tmp_path / "voice.wav"), dtype="float32")
+    assert abs(_hz(y[int(1.6 * sr):int(2.4 * sr)]) - 880) < 20 and abs(_hz(y[int(0.1 * sr):int(0.9 * sr)]) - 300) < 20 and len(y) == int(3.0 * sr)      # the one line anew, the rest and the clock as they were
+    assert [f["voice"] for f in asked[0]["figures"]] == ["HE"]
+    assert EM.voice_again(p, script, v, str(tmp_path), fault) is False and len(asked) == 1      # once
+
+
+def test_a_wrong_voice_the_stranger_names_no_other_voice_for_stays(tmp_path, monkeypatch):
+    EM, v, script, asked = _voice_road(tmp_path, monkeypatch)
+    p = {"id": "SCV2", "title": "T", "eye": {}}
+    assert EM.voice_again(p, script, v, str(tmp_path), [{"second": 1.9, "kind": "sound", "wrong": "voice of the wrong person", "instead": "a better one"}]) is False and asked == []
+
+
+def test_the_mend_round_speaks_the_wrong_voice_again_before_it_asks_whether_anything_changed():
+    import inspect
+    from whatifs import eyemend as EM
+    src = inspect.getsource(EM._mend)
+    assert src.index("voice_again(p, script, v, wd, faults)") < src.index("unchanged and not voiced")

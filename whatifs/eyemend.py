@@ -209,6 +209,8 @@ def _restore(p, script, wd):
     from whatifs import comicfilm as CF, setfilm as SF
     note = SF._back(p, wd, FIRST)[FIRST]
     for n in KEPT: shutil.copyfile(os.path.join(wd, FIRST, n), os.path.join(wd, n))
+    if os.path.exists(os.path.join(wd, BEFORE)):      # JOB 119 (6): the first film's voice with it
+        shutil.copyfile(os.path.join(wd, BEFORE), os.path.join(wd, "voice.wav")); SF._store(p, "voice", wd, ["voice.wav", "voice.json"])
     with open(os.path.join(wd, "script.json"), encoding="utf-8") as f: old = json.load(f)
     script.clear(); script.update(old)
     SF._store(p, "script", wd, ["script.json"]); SF._store(p, "film", wd, ["film.mp4", "comic.json"], note)
@@ -244,6 +246,58 @@ def _pictures(p, script, v, wd, faults):
             CF.mend(p, script, {"mend": CF._viewer_ev(script, changed) if changed else [{"scene": i, "row": i}]}, wd)
 
 
+VOICE_WRONG = "voice of the wrong person"      # JOB 119 (6): comiccheck.SOUND_WRONG's word for a line spoken in another person's voice
+VOICE_ASKED = ((r"\bgirl", "SHE"), (r"\bboy", "HE"), (r"\b(child|kid|younger|little|small)", "CHILD"), (r"\b(woman|lady|mother|mum|grandmother|female|she|her)\b", "WOMAN"), (r"\b(man|father|dad|grandfather|male|he|him)\b", "MAN"))      # what the stranger asks for -> the voice that answers it
+VOICE_PACE = (0.8, 1.25)      # the new take is fitted into the old line's seconds, its pitch kept, only inside these paces: the clock and every picture stay where they are
+BEFORE = "voice_before_eye.wav"
+
+
+def _voice_for(instead, cast, who):
+    """The voice the stranger's words ask for, one nobody else of the film speaks with; None = his words name none, or it is the one it had."""
+    from whatifs import comicfilm as CF
+    said = str(instead or "").lower(); want = next((v for rx, v in VOICE_ASKED if re.search(rx, said)), None)
+    if not want: return None
+    used = {v for w, v in cast.items() if w != who}
+    if want != cast.get(who) and want not in used: return want
+    return next((x for x in dict.fromkeys((*CF.VOICES, *CF.CAST_MORE, *CF.KINDS)) if CF.KINDS.get(x) == CF.KINDS.get(want) and x != cast.get(who) and x not in used), None)
+
+
+def voice_again(p, script, v, wd, faults):
+    """JOB 119 (6): the first line the stranger heard in the wrong voice is spoken ONCE more, alone, by the voice his words ask for (inside the film's own money, written down
+    before the call), fitted into that line's own seconds of voice.wav: the clock and the pictures stay. True = the voice changed."""
+    import numpy as np, soundfile as sf
+    from whatifs import comicfilm as CF, governor as G, setfilm as SF, storyvoice as SV
+    e = p.setdefault("eye", {}); m = next((x for x in faults if x.get("wrong") == VOICE_WRONG), None)
+    if not m or e.get("voiced"): return False
+    t = float(m["second"]); units = [u for u in v.get("units") or [] if str(u.get("who") or "").strip() and u.get("words")]
+    u = next((u for u in units if u["start"] - 0.5 <= t <= u["end"] + 0.5), None)
+    lines = script.get("lines") or []
+    if u is None or not isinstance(u.get("line"), int) or not 0 <= u["line"] < len(lines): _say(p, f"no line is spoken at {t:g} s: the voice stays"); return False
+    line = lines[u["line"]]; who = str(line.get("who") or "").strip(); people = (script.get("paper") or {}).get("people") or ()
+    cast = CF._cast(lines, people); new = _voice_for(m.get("instead"), cast, who)
+    if not new: _say(p, f"line {u['line']}: no other voice answers '{m.get('instead')}': the voice stays"); return False
+    need = CF.letters_inr([line], people)
+    if not CF._optional(p, "a line spoken again in the right voice", need, "check") or not G.extras_allowed(need, kind="film", ref=p.get("id"))[0]: return False
+    e["voiced"] = True; CF._keep(p)      # before the call: a job killed in it never pays it twice
+    got = SV.speak(CF._story([line], people, {**cast, who: new}), p["id"], os.path.join(wd, "voice_again"))
+    x, r = sf.read(got["wav"], dtype="float32"); x = x if x.ndim == 1 else x.mean(1)
+    said = [w for w in (got["timeline"]["units"] or [{}])[0].get("words") or [] if str(w.get("w") or "").strip()]
+    if said: x = x[int(said[0]["s"] * r):int(said[-1]["e"] * r) + 1]
+    y, rate = sf.read(os.path.join(wd, "voice.wav"), dtype="float32"); y = y if y.ndim == 1 else y.mean(1)
+    if rate != r: _say(p, "the new take is of another sample rate: the voice stays"); return False
+    a, b = int(round(u["start"] * r)), min(len(y), int(round(u["end"] * r))); room = b - a
+    if room <= 0 or not len(x): return False
+    pace = len(x) / room
+    if pace > VOICE_PACE[1]: _say(p, f"line {u['line']} spoken again does not fit its seconds (pace {pace:.2f}): the voice stays"); return False
+    if pace >= VOICE_PACE[0] and abs(pace - 1.0) > 0.01: x = SV._faster(x, pace, os.path.join(wd, "voice_again_fit"))      # a much shorter take is laid in whole, the rest of its seconds silent
+    x = np.pad(x[:room], (0, max(0, room - len(x))))
+    if not os.path.exists(os.path.join(wd, BEFORE)): shutil.copyfile(os.path.join(wd, "voice.wav"), os.path.join(wd, BEFORE))
+    y = np.array(y, copy=True); y[a:b] = x; sf.write(os.path.join(wd, "voice.wav"), y, r)
+    SF._store(p, "voice", wd, ["voice.wav", "voice.json"])
+    _say(p, f"line {u['line']} was heard in the wrong voice: spoken again once by {new}")
+    return True
+
+
 def _mend(p, script, v, wd, faults):
     """One mend round, taken up where a killed job left it. Returns the mended film's made."""
     from whatifs import comicfilm as CF, paintfilm as PF, setfilm as SF
@@ -257,8 +311,9 @@ def _mend(p, script, v, wd, faults):
         PA.told_again(p, script, v, wd)      # a scene told again gets its clip
         for m, was in small:      # K46b: a picture fault is mended as surely as a sound one: where its view could not be made anew (no room, no answer, no clip), the view beside it tells it, which costs nothing
             if was and PA.on_screen(script, v, m["second"]) == was: PA.drop(script, v, [m["second"]])
+    voiced = voice_again(p, script, v, wd, faults)      # JOB 119 (6): a line in the wrong voice is spoken again once
     with open(os.path.join(wd, FIRST, "script.json"), encoding="utf-8") as f: unchanged = json.load(f) == script
-    if unchanged and not (seen and CF.staged(script) and not PF.is_painted(script)): return None      # nothing to mend with: the first film stands (a stage shot is drawn again from an unchanged paper too)
+    if unchanged and not voiced and not (seen and CF.staged(script) and not PF.is_painted(script)): return None      # nothing to mend with: the first film stands (a stage shot is drawn again from an unchanged paper too)
     with open(os.path.join(wd, "script.json"), "w", encoding="utf-8", newline="\n") as f: json.dump(script, f)
     SF._store(p, "script", wd, ["script.json"])
     if PF.is_painted(script): PF.film(p, script, v, wd)      # only what is missing is drawn
