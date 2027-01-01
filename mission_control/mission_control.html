@@ -1041,7 +1041,7 @@ function hxRoad() {          // the two bars of YouTube's partner programme, wit
 }
 function hxNext(h) {
   const v = S.videos || {}, mo = v.month || {}, lg = mo.long || {}, sh = mo.shorts || {};
-  const steps = r => (r.steps || []).length ? `<div class="steps" role="list" aria-label="Its stage">${r.steps.map(s => `<div class="step ${esc(s.state || "")}" role="listitem"><i></i><span>${esc(s.name)}</span></div>`).join("")}</div>` : "";
+  const steps = r => (r.steps || []).length ? `<div class="steps" role="list" aria-label="Its stage">${r.steps.map(s => `<div class="step ${esc(s.state || "")}" role="listitem"><i></i><span>${esc(String(s.name).replace(/^./, c => c.toUpperCase()))}</span></div>`).join("")}</div>` : "";
   const row = r => `<div class="hx-next"><small>${esc(r.what)}</small><b>${esc(r.title)}</b>${r.say ? `<p>${esc(r.say)}</p>` : ""}${steps(r)}</div>`;
   return `<div class="card hx-sec" id="hx-next"><h2>What comes next ${known(lg.plan) ? `<small>${lg.done || 0} of ${lg.plan} films this month</small>` : ""}</h2>${hxRows(h.next).length ? hxRows(h.next).map(row).join("") : hxNone(h.next)}</div>`;
 }

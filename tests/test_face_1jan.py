@@ -27,6 +27,12 @@ def channel(setting):
     st.append("Run_Log", [{"ts": ago(0.2), "job": "tick", "level": "INFO", "message": "ok"}])
     return st
 
+def test_the_newest_film_stands_first_and_the_message_says_the_same_views(setting):
+    channel(setting); went = FACE.went()["rows"]
+    assert [r["at"] for r in went] == sorted((r["at"] for r in went), reverse=True) and went[0]["title"] == "One Door Opens Into Yesterday"
+    assert "You Wake Up Invisible on Your Wedding Day (12,400 views)" in NT.week_line() and "not read yet" not in NT.week_line()
+    learned = FACE.learned()["rows"]; assert "A film reached 12,400 views, so its follow-up is made next." in learned and not any("stand-in" in x for x in learned), learned
+
 def rendered(snap, tmp_path, name="s"):
     if not shutil.which("node"): pytest.skip("node not installed")
     p = tmp_path / f"{name}.json"; p.write_text(json.dumps(snap), encoding="utf-8")
