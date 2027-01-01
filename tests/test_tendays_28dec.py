@@ -114,6 +114,6 @@ def test_three_open_papers_three_sentences():
 
 def test_the_sets_job_is_one_of_the_film_steps():
     src = open(os.path.join(os.path.dirname(core.__file__), "manage.py"), encoding="utf-8").read()
-    m = re.search(r'log\(f"([^"{]+): \{scrub\(x\)\}"', src[src.index("from whatifs import setfilm as SF; SF.start()"):])
+    m = re.search(r'log\(f"([^"{]+): \{scrub\(x\)\}"', src[src.index("SF.start() or OWN.start()"):])
     assert m and m.group(1) == "the sets' job was not started"
     assert m.group(1) in SIL.FILM_STEPS

@@ -133,7 +133,7 @@ def test_a_job_that_died_after_the_plot_goes_on_with_the_story_the_plot_was_read
             seen.append((kw["step"],)); got = answer(kw["step"], prompt) or M7.practice(LL._answers())(IDEAS[0])(role, prompt, **kw)
             return json.dumps(got) if got is not None else FK.fake_reply(f"comic_{kw['step']}", prompt)
         return TL.first(IDEAS[0], [], CW.Purse("E-die", lambda ep: 0.0), ask, book)
-    one = job(CW.Book("E-die", str(tmp_path))); assert one.split() == short["telling"].split() and n[0] == 3      # RULINGS K17: under the full length the teller is asked once more
+    one = job(CW.Book("E-die", str(tmp_path))); assert one.split() == short["telling"].split() and n[0] == 1      # K83: a telling short of the aim is a note, the teller is not asked again
     CW.Book("E-die", str(tmp_path)).get("spine", CW.Purse("E-die", lambda ep: 0.0), lambda: {"scenes": []}); asked = len(seen)
     assert job(CW.Book("E-die", str(tmp_path))) == one and len(seen) == asked      # nothing asked, nothing told anew
 

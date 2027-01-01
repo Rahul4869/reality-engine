@@ -214,7 +214,7 @@ def check(need_voice=True):
 # ------------------------------------------------------------------ JOB K88: every key tried live and free before a film begins, side by side; the switches a film stands on, read in the same look
 KEY_WAIT_S, KEYS_KEEP_H = 10.0, 6.0      # each read at most 10 s; a result is kept 6 hours, so that a tick does not ask again
 KEYS = {      # service: (its name for him, where the key is renewed, the secret it is kept in - named, never its value)
-    "claude": ("Claude (Anthropic)", "https://console.anthropic.com/settings/keys", "ANTHROPIC_KEY"),
+    "claude": ("Claude (Anthropic)", "https://platform.claude.com/settings/keys", "ANTHROPIC_KEY"),
     "gemini": ("Gemini (Google AI Studio)", "https://aistudio.google.com/app/apikey", "GEMINI_KEY"),
     "fal": ("fal", "https://fal.ai/dashboard/keys", "FAL_KEY"),
     "youtube": ("YouTube (the channel's sign-in)", 'GitHub, Actions, "Google Sign-in (one time)" with the word channel in the box', "G_REFRESH_YT"),

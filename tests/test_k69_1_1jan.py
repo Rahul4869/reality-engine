@@ -33,7 +33,7 @@ def plant(monkeypatch, takes=lambda t: True):
     SPL._row("comicclick", "K1", pub, json=json.dumps({"vid": yt, "posted": _iso(pub), "title_b": B, "alt_title": ALT}))
     titles = []
     monkeypatch.setattr(PUB, "yt_status", lambda vid: "public")
-    monkeypatch.setattr(PUB, "yt_set_title", lambda vid, t: titles.append(t) or takes(t))
+    monkeypatch.setattr(PUB, "yt_set_title", lambda vid, t: titles.append(t) or PUB.TITLE_ANSWER.update(no=not takes(t)) or takes(t))      # READ3: only a refusal of the words themselves burns the title
     monkeypatch.setattr(PUB, "yt_retention", lambda vid, d: (None, None)); return titles
 
 
