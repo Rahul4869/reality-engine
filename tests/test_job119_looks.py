@@ -165,3 +165,48 @@ def test_the_next_still_is_not_shown_without_money(board, tmp_path, monkeypatch)
     monkeypatch.setattr(CF, "_optional", lambda p, name, need, after, reserve=0.0: name != "one more still cover on the shelf")
     cv = _covers(tmp_path); LC.shelved({"id": "SFPOOR2", "title": "T", "cover_stills": True}, {}, str(tmp_path), cv)
     assert _colour(cv[0]) == "red" and drawn == []
+
+
+# ------------------------------------------------------------------ point 5: a stretch still empty after the one mend
+def _story():
+    from whatifs import telling as TL
+    n = (TL.shortest_words() + TL.too_long_words()) // 2 // 9
+    return " ".join(f"The boy walks {['north', 'east', 'south', 'west'][k * 4 // n]} and the dog follows him." for k in range(n))
+
+
+def _tell_road(tmp_path, name, reads, mends):
+    from whatifs import comicwrite as CW, telling as TL
+    from tests.test_telling_29dec import Ask, IDEA, purse
+    story = _story(); parts = TL._stretches(story); assert len(parts) >= 3
+    ask = Ask(telling={"telling": story}, telling_reader=list(reads), telling_mend=list(mends))
+    got = TL.tell(IDEA, {}, purse(), ask, CW.Book(name, str(tmp_path / name)))
+    return got, ask, parts
+
+
+def _empty(n): return {"stop": "", "why": "nothing new there", "know": "", "clear": True, "stay": True, "stretches": [{"n": n, "got": "", "want": "", "new": False}]}
+_FULL = {"stop": "", "why": "", "know": "", "clear": True, "stay": True, "stretches": []}
+
+
+def test_a_stretch_still_empty_after_the_mend_is_told_anew_once(tmp_path, setting):
+    for k in ("TELL_KINDS_ON", "TELLING_ON", "PAINTED_ON"): setting(k, "TRUE")
+    first = {"old": "", "new": "", "stretches": [{"n": 2, "new": "A kite falls out of the sky at his feet and the dog runs away with its string."}]}
+    again = {"old": "", "new": "", "stretches": [{"n": 2, "new": "The kite drags the dog into the river, and the boy has to choose which to save."}]}
+    got, ask, parts = _tell_road(tmp_path, "A1", [_empty(2), _empty(2), _FULL], [first, again])
+    assert "which to save" in got and parts[0] in got and parts[2] in got      # before: the second listener's empty stretch was a note and the film went on
+    assert ask.steps().count("telling_mend") == 2 and ask.steps().count("telling_reader") == 3
+
+
+def test_the_stretch_told_anew_once_more_goes_only_when_the_listener_holds_on_better(tmp_path, setting):
+    for k in ("TELL_KINDS_ON", "TELLING_ON", "PAINTED_ON"): setting(k, "TRUE")
+    first = {"old": "", "new": "", "stretches": [{"n": 2, "new": "A kite falls out of the sky at his feet and the dog runs away with its string."}]}
+    again = {"old": "", "new": "", "stretches": [{"n": 2, "new": "The kite drags the dog into the river, and the boy has to choose which to save."}]}
+    got, ask, _parts = _tell_road(tmp_path, "A2", [_empty(2), _empty(2), _empty(2)], [first, again])
+    assert "which to save" not in got and "runs away with its string" in got and ask.steps().count("telling_mend") == 2
+
+
+def test_no_second_mend_when_the_second_listener_finds_no_empty_stretch(tmp_path, setting):
+    for k in ("TELL_KINDS_ON", "TELLING_ON", "PAINTED_ON"): setting(k, "TRUE")
+    first = {"old": "", "new": "", "stretches": [{"n": 2, "new": "A kite falls out of the sky at his feet and the dog runs away with its string."}]}
+    got, ask, _parts = _tell_road(tmp_path, "A3", [_empty(2), _FULL], [first])
+    assert "runs away with its string" in got and ask.steps().count("telling_mend") == 1 and ask.steps().count("telling_reader") == 2
+

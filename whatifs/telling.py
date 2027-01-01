@@ -299,6 +299,23 @@ def _counted(book, purse, key, read):
     """JOB K17 D: each listener's answer counted once a paper, a no with the film it refused."""
     if read: book.get(key, purse, lambda: BR.judged_all([(f"listener:{k}", read.get(k) is False, purse.ep) for k in NOES if k in read]) or True)
 
+def _anew_again(text, second, purse, ask, reader, heard, book, short):
+    """JOB 119 (5): the second listener still names stretches that give him nothing new after the one mend: those stretches alone are told anew ONCE (book key telling_anew2), a third listener
+    hears the result, and the better of the two stays (short(): his own answer decides; a tie keeps what stood). The text that stays; an extra: it stops no film."""
+    empty = (second or {}).get("stretches") or {}; parts = _stretches(text); empty = {k: v for k, v in empty.items() if str(k).isdigit() and int(k) <= len(parts)}
+    if not empty or book.has("told_act1"): return text
+    said = "\n".join(f"STRETCH {k} still gave the listener nothing new (he got: {v}): {parts[int(k) - 1]}" for k, v in empty.items()) + f"\nBecause: {second.get('why') or ''}\nTell ONLY these stretches anew; every other stretch stays word for word."
+    try:
+        got = book.get("telling_anew2", purse, lambda: _ask(purse, ask, "telling_mend", MEND + MEND_STRETCHES, f"{said}\n\nTHE STORY\n{text}", _read_anew))
+        new = _anew(text, got, empty) if got and got.get("stretches") else text
+        if new == text or WC.hard({"title": "", "beats": [{"line": x} for x in _sentences(new)]}): return text
+        third = book.get("telling_read3", purse, lambda: _ask(purse, ask, "telling_reader", reader, heard(new), _read_reader))
+    except CW.Held as e: log(f"comic writing: the stretches still empty are not told anew ({scrub(e)[:80]}): the film goes on", "WARN", purse.ep); return text
+    _counted(book, purse, "judged_listener3", third)
+    if third and short(third) < short(second):
+        log(f"comic writing: {len(empty)} stretch(es) still empty after the mend were told anew once, and the listener holds on better: the new telling stays", "INFO", purse.ep); return new
+    log("comic writing: the stretches told anew once more did not hold the listener better: the telling stays as it was", "WARN", purse.ep); return text
+
 def tell(idea, spine, purse, ask, book, more=""):
     """The story as prose, final. "" = no telling could be read: the paper is written as before. Each call is kept in the Book."""
     from whatifs import comicfilm as CF
@@ -384,6 +401,7 @@ def tell(idea, spine, purse, ask, book, more=""):
         short = lambda d: ("clear" in _noes(d), "stay" in _noes(d), len(d.get("stretches") or {}))
         if second and before and before != text and short(second) > short(read):      # the better of the two tellings is kept: the listener's own answer decides, else the new one
             text = before; log("comic writing: the listener held on to the first telling better than to the one told anew: the first is kept", "WARN", purse.ep)
+        elif second and (again := _anew_again(text, second, purse, ask, reader, heard, book, short)) != text: text = again      # JOB 119 (5): a stretch still empty after the one mend is told anew once, that stretch alone; the better stays
         elif second and short(second) > (False, False, 0): log(f"comic writing: a listener still finds a weak place in the story ({second['why'][:80] or 'a stretch that gives nothing new'}): a note, the film goes on", "WARN", purse.ep)
     text = openings(idea, spine, text, purse, ask, book)
     CW._quiet(text)
