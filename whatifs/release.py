@@ -204,7 +204,7 @@ def _texts(row):
     def tags(p): return " ".join(hashtags(LIMITS[p]))
     two = _second(row) if _hook(row) else ""
     from whatifs import seo as SEO
-    if SEO.is_story(row): return SEO.texts(row, title, hook, two)      # X_SEO items 1, 2: a story's own words; a science Short's stay below
+    if SEO.is_story(row): return SEO.with_poll(row, SEO.texts(row, title, hook, two))      # X_SEO items 1, 2: a story's own words; a science Short's stay below
     return {"youtube": {"title": whole_words(title, 100), "description": "\n".join(x for x in (hook, two or None, "", PROMISE, HOW, " ".join(yt_hashtags(row))) if x is not None).strip(),
                         "tags": list(dict.fromkeys([t.lstrip("#") for t in hashtags(8)] + ["what if"] + search_phrases(row)))},      # UPDATE2 G15: + its search phrases
             "instagram": {"caption": "\n".join(x for x in (hook, "", title, HOW, tags("instagram")) if x is not None).strip()},
@@ -814,7 +814,8 @@ def _instagram(row, path, digest, cov, tx, rec, now):
     trial = "SS_PERFORMANCE" if PUB.trial_ok() else ""; audio = _audio_name()      # C7: the follower number Instagram asks (a cell), read from its answer
     from whatifs import seo as SEO; audio = SEO.sound(row, audio)
     mid = str((rec or {}).get("native_id") or "")
-    if mid: sent = _js((rec or {}).get("sent"), {}); curl = sent.get("cover_url"); cap = REACH.as_sent(sent.get("caption"), cap)      # it is up already: a later pass only reads it back, it never posts a second Reel
+    poll = tx["instagram"].get("poll")      # 1 Jan 2027: the third little story of a long film asks its deal as a poll
+    if mid: sent = _js((rec or {}).get("sent"), {}); curl = sent.get("cover_url"); cap = str(sent["caption"]) if sent.get("poll_attachment") and sent.get("caption") else REACH.as_sent(sent.get("caption"), cap)      # it is up already: a later pass only reads it back, it never posts a second Reel
     else:
         from whatifs import publicdoor as DOOR; DOOR.ask(row["id"], "R2", path, "short", now)      # T11 of job 26: the door, first
         try:
@@ -822,14 +823,18 @@ def _instagram(row, path, digest, cov, tx, rec, now):
                 try: curl = link(cov)
                 except Exception as e: log(f"the cover link could not be opened ({scrub(e)[:80]}): Instagram takes the promise frame", "WARN", row["id"])
             off = None if curl or not S("SHORT_THUMB_ON", bool) else PROMISE_FRAME_MS
-            try: mid = PUB.ig_reel(None, cap, curl, video_path=path, url_fn=lambda: link(path), thumb_offset_ms=off, audio_name=audio, trial=trial, ref=row["id"], before=_mark(row["id"], "instagram", now, rec))
-            except (PUB.Unsure, MK.Rejected): raise                                                 # ONEPOST: it may be out - never a second Reel for the cover's sake
-            except Exception as e:
-                if not curl: raise
-                # Instagram must FETCH a cover image from a link, and a link can fail on Meta's side: the Reel is never lost for its cover - once more, on the promise frame
-                log(f"Instagram refused the Reel with its cover image ({scrub(e)[:100]}): once more with the promise frame as the cover", "WARN", row["id"])
-                curl = None; off = PROMISE_FRAME_MS
-                mid = PUB.ig_reel(None, cap, None, video_path=path, url_fn=lambda: link(path), thumb_offset_ms=off, audio_name=audio, trial=trial, ref=row["id"], before=_mark(row["id"], "instagram", now, rec))
+            if poll: cap = PUB.Asked(cap, poll)
+            while True:
+                try: mid = PUB.ig_reel(None, cap, curl, video_path=path, url_fn=lambda: link(path), thumb_offset_ms=off, audio_name=audio, trial=trial, ref=row["id"], before=_mark(row["id"], "instagram", now, rec)); break
+                except (PUB.Unsure, MK.Rejected): raise                                             # ONEPOST: it may be out - never a second Reel for the cover's or the poll's sake
+                except Exception as e:
+                    asked = isinstance(cap, PUB.Asked)
+                    if asked and (not curl or POLL_REFUSED.search(str(e))):      # the Reel is never lost for its poll: the question stands as its caption
+                        log(f"Instagram refused the Reel with its poll ({scrub(e)[:100]}): once more without it", "WARN", row["id"]); cap = str(cap); continue
+                    if not curl: raise
+                    # Instagram must FETCH a cover image from a link, and a link can fail on Meta's side: the Reel is never lost for its cover - once more, on the promise frame
+                    log(f"Instagram refused the Reel with its cover image ({scrub(e)[:100]}): once more with the promise frame as the cover", "WARN", row["id"])
+                    curl = None; off = PROMISE_FRAME_MS
             sent = PUB.ig_reel_params(cap, curl, off, audio, trial)
             DOOR.record_sent(row["id"], digest, mid)                                 # T11 of job 26
             _save(row["id"], "instagram", now, native_id=mid, state=OPEN, sha=digest, sent=sent)      # on record at once (see the YouTube sender)
@@ -852,10 +857,56 @@ def _instagram(row, path, digest, cov, tx, rec, now):
     rc["audio"] = [SENT, f"'{audio}' (Instagram shows no field to read it back)"] if "audio_name" in sent else [OFF, "IG_AUDIO_NAME is blank"]
     rc["trial"] = [SENT, "Trial Reel, graduated by performance (Instagram shows no field to read it back)"] if "trial_params" in sent else [OFF, "no Trial Reel: IG_TRIAL_REELS_ON is FALSE, or the followers are under IG_TRIAL_MIN_FOLLOWERS"]
     rc["file"] = [KEPT, f"sha256 {digest[:12]}: the master"]; rc["fit"] = [KEPT, "inside Instagram's limits"]
+    had = _js((rec or {}).get("receipts"), {}).get("poll")
+    if had: rc["poll"] = had
+    elif "poll_attachment" in sent: rc["poll"] = _poll_receipt(row["id"], mid)[0]
+    elif poll: rc["poll"] = [SKIPPED, "Instagram refused the poll: the question stands as the caption"]
     from whatifs import scenecut as SC
     if SC.scene_of(row):      # 28 Dec 2026: the scene's own receipt says whether its caption carried the search line, so the verdict can read it later
         rc["ig_search_line"] = [KEPT, "the caption carries the search line"] if IG_LINE.search(cap) else [SKIPPED, "no search line on this caption"]
     return mid, sent, got, rc
+
+POLL_REFUSED = re.compile(r"22071\d\d|\bpolls?\b|poll_attachment", re.I)      # Meta's subcodes 2207101 to 2207107 are those of a caption's add-on ("Caption Add-ons", publish.poll_json)
+POLL_H, POLL_DAYS, POLL_LEAST = 72, 10, 100      # a poll runs three days; asked for at most so many days after the post; under so many votes it tells nothing
+
+def _poll_receipt(sid, mid):
+    """(the receipt of a Reel's poll, what Instagram says of it). A poll can fail while the post goes out: Instagram then shows none on it, that is written down and the post stays. Right after the post "none" is only "not yet": day 3 decides (polls)."""
+    from whatifs import publish as PUB
+    got, why = PUB.ig_poll(mid)
+    if got is None: return [SENT, f"sent; {why}"[:200]], None
+    if not got: log(f"release {sid}: Instagram shows no poll on the Reel: the post stays, its question is its caption", "WARN", sid); return [SENT, "Instagram shows no poll on it: the post stays, its question is its caption"], {}
+    return [KEPT, f"{got.get('option_a')} / {got.get('option_b')}"[:200]], got
+
+def _side_wish(sent, got):
+    """The side most viewers took, as a wish for new stories in the idea writer's list; "" = too few votes, or as many for each."""
+    try: a, b, n = float(got.get("option_a_votes_percentage") or 0), float(got.get("option_b_votes_percentage") or 0), int(got.get("total_votes") or 0)
+    except (TypeError, ValueError): return ""
+    if n < POLL_LEAST or a == b: return ""
+    won, lost = ("option_a", "option_b") if a > b else ("option_b", "option_a"); q = str(sent.get("caption") or "").split("\n")[0].strip()
+    return f'another story, in another world, for everybody who would choose "{got.get(won)}" over "{got.get(lost)}" (they were asked: {q})'
+
+def polls(now=None):
+    """Every tick (settle): a poll that has run its three days is read once and stands on its Reel's row (receipts, "poll": "N votes: ..."); with POLL_LEAST votes or more the side that won goes into the wishes for new stories. An answer that does not come is
+    asked for again the next day, to POLL_DAYS. Never raises. Returns the ids read."""
+    now = now or now_utc(); out = []
+    try:
+        for r in records():
+            sent = _js(r.get("sent"), {}); t = parse_iso(r.get("ts")); had = (r["receipts"].get("poll") or ["", ""]) if r.get("platform") == "instagram" and _out(r) and "poll_attachment" in sent else None
+            if had is None or not t or had[0] == SKIPPED or " votes: " in str(had[1]) or not POLL_H <= (now - t).total_seconds() / 3600 <= POLL_DAYS * 24: continue
+            waits = re.search(r"asked again after (\S+)$", str(had[1]))
+            if waits and (u := parse_iso(waits[1])) and now < u: continue
+            rc, got = _poll_receipt(r["id"], r["native_id"]); ends = parse_iso((got or {}).get("expiration_timestamp"))
+            if got is None or ends and ends > now: rc = [SENT, f"{str(rc[1])[:120]}; asked again after {iso(ends if ends and ends > now else now + dt.timedelta(days=1))}"]
+            elif got:
+                rc = [KEPT, f"{int(got.get('total_votes') or 0)} votes: " + ", ".join(f"{got.get(k)} {100 * float(got.get(k + '_votes_percentage') or 0):.0f}%" for k in ("option_a", "option_b"))]
+                if wish := _side_wish(sent, got):
+                    from whatifs import comicidea as CI
+                    CI.file_wishes([wish], now)
+                out.append(r["id"])
+            else: rc = [SKIPPED, rc[1]]
+            store().update_where(TAB, {"id": r["id"], "platform": "instagram"}, {"receipts": json.dumps(dict(r["receipts"], poll=rc), ensure_ascii=False)})
+    except Exception as e: log(f"release: the polls were not read: {scrub(e)[:140]}", "WARN")
+    return out
 
 def _facebook(row, path, digest, cov, tx, rec, now):
     from whatifs import publish as PUB
@@ -1430,6 +1481,23 @@ def again(sid, now=None):
     for r in records(sid): _save(sid, r["platform"], now, checked="")
     return f"kept: {sid} is sent once more to {', '.join(NAMES[p] for p in ps)} at the next pass; you are told again if it still does not go up"
 
+def scenes_again(lid, now=None):
+    """1 Jan 2027 (longcold, a long film hardly shown to anybody): the finished scene Shorts of film `lid` that are up on YouTube and never went up on Instagram or Facebook get one more try there at the next pass (settle), through every
+    door as before. Only a platform that is connected, and only a record that ended without an upload; what does not fit there or is there already stays. No money. Returns [(the Short, the platform)]."""
+    from whatifs import shown as SHOWN
+    now = now or now_utc(); out = []
+    for row in store().rows("Specials"):
+        sid = str(row.get("id") or ""); t0 = parse_iso(row.get("made"))
+        if row.get("kind") != "short" or SHOWN.scene_mark(row)[0] != str(lid) or not t0 or (now - t0).days > max(1, S("LADDER_WINDOW_DAYS", int)): continue
+        have = {r["platform"]: r for r in records(sid)}
+        if not _out(have.get("youtube")) or _busy(have.values(), now): continue
+        for p in ("instagram", "facebook"):
+            if _out(have.get(p)) or (have.get(p) or {}).get("state") not in (None, "", OFF, FAILED) or connected(p): continue
+            _save(sid, p, now, state=RETRY, tries=max(0, S("RELEASE_TRIES_MAX", int) - 1), note="one more try: its long film was hardly shown"); out.append((sid, p))
+        if any(s == sid for s, _p in out):
+            for r in records(sid): _save(sid, r["platform"], now, checked="")
+    return out
+
 def _missing_past(made, now):
     """v12 B7c (issue 115): past the sending window nothing can be sent any more - a Short's own memo closes itself; one whose named platforms all
     have an id by then is closed as repaired; the sheet keeps FAILED and his card is cleared at the next watchdog pass. `made` = the Specials rows
@@ -1721,6 +1789,7 @@ def settle(now=None):
         _trim_meta_backlog(now)
         from whatifs import carousel as CAR
         CAR.resume()
+        polls(now)
         rs = records()
     for r in rs: by.setdefault(r.get("id"), {})[r.get("platform")] = r
     if not by: return []

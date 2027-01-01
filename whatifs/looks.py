@@ -1,6 +1,6 @@
 """STAGE 1 D5, D7, D8: the look, the figure and the voice of a form-D Short - the sample card's own texts (looks.json), the figure's sheet, who makes which picture and clip, who speaks. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
-import json, os, re, unicodedata
+import contextlib, json, os, re, unicodedata
 from whatifs.core import S
 from whatifs import samplekinds as SK
 
@@ -92,11 +92,25 @@ def voice_pick():
     """(voice kind, voice name) of cell SHORT_VOICE_D, written '<voice kind>|<name>'."""
     k, _, n = str(S("SHORT_VOICE_D") or "").partition("|"); return k.strip(), n.strip()
 
+_PIN = []      # the kind the film in the making began with (comicfilm.speak)
+def voice_now():
+    """(voice kind, voice name) that speak now: the cell's; its model's second once fal ended it (filmmodels.voice_kind); inside voice_pinned the film's own kind. The name never changes by it."""
+    from whatifs import filmmodels as FMD
+    kind, name = voice_pick(); return (_PIN[-1] if _PIN else FMD.voice_kind(kind)), name
+
+@contextlib.contextmanager
+def voice_pinned(kind):
+    """One film, one voice model: `kind` speaks inside it, whatever ends or comes back meanwhile; "" = nothing is pinned."""
+    if kind: _PIN.append(kind)
+    try: yield
+    finally:
+        if kind: _PIN.pop()
+
 def syllable_s():
     """The seconds a syllable takes on the voice that speaks form D (SYLLABLE_S), the careful value for a voice nobody measured: the cell's voice, or the
     stand-in that spoke once the seller refused it in this job (eleven.spoken)."""
     from whatifs import eleven as EL
-    kind, name = voice_pick(); return SYLLABLE_S.get(f"{kind}|{EL.spoken(EL.voice_name(name))}", SYLLABLE_S_UNMEASURED)
+    kind, name = voice_now(); return SYLLABLE_S.get(f"{kind}|{EL.spoken(EL.voice_name(name))}", SYLLABLE_S_UNMEASURED)
 
 def voice_force(fmt):
     """STAGE 1 D8: `with looks.voice_force(fmt):` - inside it the voice job of a form-D Short speaks with the engine, the model and the voice the
@@ -107,6 +121,7 @@ def voice_force(fmt):
     kind, name = voice_pick()
     if kind not in VOICE_KINDS or not name: raise ValueError(f"SHORT_VOICE_D is {str(S('SHORT_VOICE_D') or '')!r}: it names a voice kind and a voice")
     from whatifs import eleven as EL
+    kind = voice_now()[0]      # its second model once fal ended the first
     return EL.forcing(VOICE_KINDS[kind][0], VOICE_KINDS[kind][1], name)
 
 def ready():

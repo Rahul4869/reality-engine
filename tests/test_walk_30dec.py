@@ -143,6 +143,7 @@ def test_5_a_refused_merge_key_is_followed_by_the_jobs_own_token(monkeypatch, co
     import requests
     monkeypatch.setattr(BLD, "FAKE", False); monkeypatch.setenv("GH_MERGE_TOKEN", "one"); monkeypatch.setenv("GH_ACTIONS_TOKEN", "two"); monkeypatch.setenv("GH_REPO", "a/b"); used = []; stops = []
     def post(url, headers=None, **kw): used.append(headers["Authorization"].split()[1]); return _R(code if used[-1] == "one" else 204)
+    monkeypatch.setattr(BLD, "_EXPIRED", [False]); monkeypatch.setattr(requests, "get", lambda *a, **k: _R(200))      # the key itself is still a key: only the start is refused (a neighbour's answer once said it had run out)
     monkeypatch.setattr(requests, "post", post); monkeypatch.setattr(BLD, "_refused", lambda *a: stops.append(a)); assert BLD.dispatch("special.yml", {"kind": "set"}) is starts
     assert used == (["one", "two"] if starts else ["one"]) and bool(stops) is not starts
     monkeypatch.setenv("GH_ACTIONS_TOKEN", "one"); used.clear(); assert not BLD.dispatch("special.yml", {"kind": "set"}) and used == ["one"], "no second token: asked once"

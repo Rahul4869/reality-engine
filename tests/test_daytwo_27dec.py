@@ -99,6 +99,7 @@ def test_day_two_on_ships_true_and_off_does_nothing(monkeypatch, setting):
     assert calls["titles"] == [] and calls["thumbs"] == []
 
 
+# 1 Jan 2027 (the shelf order): ONE change instead of both - door a the title alone, door b the second cover alone; the second step and the wake list have their tests in test_shelf_2jan
 def test_timing_two_to_seven_days_and_read_once(monkeypatch):
     from whatifs import daytwo as DT
     calls = _fake_media(monkeypatch)
@@ -107,13 +108,13 @@ def test_timing_two_to_seven_days_and_read_once(monkeypatch):
     _plant_film("OK", NOW - dt.timedelta(hours=48), reach_days=[(0, 50, 0.01), (1, 40, 0.01)], title_b="What If You Quit Sleeping")
     got = DT.read(NOW)
     assert [x[0] for x in got] == ["OK"]
-    assert len(calls["titles"]) == 1 and len(calls["thumbs"]) == 1
+    assert len(calls["titles"]) == 1 and calls["thumbs"] == []
     assert DT.read(NOW + dt.timedelta(hours=4)) == []
     assert len(calls["titles"]) == 1
 
 
 # ------------------------------------------------------------------ three doors
-def test_door_a_hardly_shown_under_200_swaps_pair(monkeypatch):
+def test_door_a_hardly_shown_under_200_changes_the_title_alone(monkeypatch):
     from whatifs import daytwo as DT
     calls = _fake_media(monkeypatch)
     _plant_film("A1", NOW - dt.timedelta(hours=48), title="What If You Froze Time",
@@ -121,10 +122,10 @@ def test_door_a_hardly_shown_under_200_swaps_pair(monkeypatch):
     res = DT.read(NOW)
     assert res == [("A1", "a")]
     assert calls["titles"] == [("yt_A1", "What If Every Clock Stopped For You")]
-    assert calls["thumbs"] == [("yt_A1", "cover2.jpg")]
+    assert calls["thumbs"] == []
     rec = _dt_row("A1")
     assert rec["change"]["old_title"] == "What If You Froze Time"
-    assert rec["change"]["old_cover"] == "cover1.jpg"
+    assert rec["change"]["what"] == "title" and "new_cover" not in rec["change"]
     assert rec["change"]["numbers"]["impressions"] == 120
     assert rec["change"]["at"] == _iso(NOW)
     assert _special("A1")["title"] == "What If Every Clock Stopped For You"
@@ -139,16 +140,16 @@ def test_door_a_hardly_shown_under_quarter_of_last_five_median(monkeypatch):
                 title_b="What If Your Shadow Quit")
     assert DT.read(NOW) == [("A2", "a")]
     assert calls["titles"] == [("yt_A2", "What If Your Shadow Quit")]
-    assert calls["thumbs"] == [("yt_A2", "cover2.jpg")]
+    assert calls["thumbs"] == []
 
 
-def test_door_b_not_clicked_under_2_5_pct_swaps_pair(monkeypatch):
+def test_door_b_not_clicked_under_2_5_pct_changes_the_cover_alone(monkeypatch):
     from whatifs import daytwo as DT
     calls = _fake_media(monkeypatch)
     _plant_film("B1", NOW - dt.timedelta(hours=48), reach_days=[(0, 300, 0.02), (1, 300, 0.02)],
                 title_b="What If Everyone Heard Your Thoughts")
     assert DT.read(NOW) == [("B1", "b")]
-    assert calls["titles"] == [("yt_B1", "What If Everyone Heard Your Thoughts")]
+    assert calls["titles"] == []
     assert calls["thumbs"] == [("yt_B1", "cover2.jpg")]
 
 
@@ -160,7 +161,7 @@ def test_door_b_not_clicked_under_0_6_of_own_median(monkeypatch):
     _plant_film("B2", NOW - dt.timedelta(hours=48), reach_days=[(0, 500, 0.03), (1, 500, 0.03)],
                 title_b="What If Gravity Picked You")
     assert DT.read(NOW) == [("B2", "b")]
-    assert calls["titles"] == [("yt_B2", "What If Gravity Picked You")]
+    assert calls["titles"] == []
     assert calls["thumbs"] == [("yt_B2", "cover2.jpg")]
 
 
@@ -203,22 +204,22 @@ def test_writer_makes_new_title_from_first_ten_seconds(monkeypatch):
     assert "landlord hands you cash" in asked[0][2]
     assert "bus stop" not in asked[0][2]
     assert calls["titles"] == [("yt_W1", "What If Your Rent Paid You")]
-    assert calls["thumbs"] == [("yt_W1", "cover2.jpg")]
+    assert calls["thumbs"] == []
     assert _dt_row("W1")["change"]["title_source"] == "writer"
 
 
 def test_no_partial_change_when_cover2_missing_or_thumb_fails(monkeypatch):
     from whatifs import daytwo as DT
     calls = _fake_media(monkeypatch, has_cover2=False)
-    _plant_film("M1", NOW - dt.timedelta(hours=48), reach_days=[(0, 50, 0.01), (1, 40, 0.01)], title_b="What If Dogs Spoke")
+    _plant_film("M1", NOW - dt.timedelta(hours=48), reach_days=[(0, 300, 0.01), (1, 300, 0.01)], title_b="What If Dogs Spoke")
     assert DT.read(NOW) == []
     assert calls["titles"] == [] and calls["thumbs"] == []
 
     calls2 = _fake_media(monkeypatch, has_cover2=True, thumb_ok=False)
     _plant_film("M2", NOW - dt.timedelta(hours=48), title="Old Title",
-                reach_days=[(0, 50, 0.01), (1, 40, 0.01)], title_b="New Title")
+                reach_days=[(0, 300, 0.01), (1, 300, 0.01)], title_b="New Title")
     assert DT.read(NOW) == []
-    assert [c for c in calls2["titles"] if c[0] == "yt_M2"] == [("yt_M2", "New Title"), ("yt_M2", "Old Title")]
+    assert calls2["titles"] == [] and _special("M2")["title"] == "Old Title"
     assert "change" not in _dt_row("M2")
 
 
@@ -288,14 +289,14 @@ def test_48h_worse_by_a_third_reverts_once_and_records_lesson(monkeypatch):
         d = (pub.date() + dt.timedelta(days=d_off)).isoformat()
         core.store().append("Reach", [{"key": f"{d}|yt_RV1", "date": d, "video_id": "yt_RV1", "impressions": 500, "ctr": 0.010}])
     assert DT.read(later) == [("RV1", "worse")]
-    assert calls["titles"] == [("yt_RV1", "What If Worse Pair"), ("yt_RV1", "What If Old Pair")]
+    assert calls["titles"] == []
     assert calls["thumbs"] == [("yt_RV1", "cover2.jpg"), ("yt_RV1", "cover1.jpg")]
     rec = _dt_row("RV1")
     assert rec["result"]["verdict"] == "worse" and rec["result"]["reverted"] is True
     assert _special("RV1")["title"] == "What If Old Pair"
     # Running again never reverts twice
     assert DT.read(later + dt.timedelta(hours=2)) == []
-    assert len(calls["titles"]) == 2
+    assert len(calls["thumbs"]) == 2
     assert any("What If Old Pair" in l and "worse" in l for l in DT.writer_lines())
 
 
@@ -313,7 +314,7 @@ def test_48h_same_does_not_revert(monkeypatch):
         core.store().append("Reach", [{"key": f"{d}|yt_SM1", "date": d, "video_id": "yt_SM1", "impressions": 500, "ctr": 0.016}])
     assert DT.read(later) == [("SM1", "same")]
     assert _dt_row("SM1")["result"]["verdict"] == "same"
-    assert len(calls["titles"]) == 1
+    assert len(calls["thumbs"]) == 1 and calls["titles"] == []
 
 
 # ------------------------------------------------------------------ dead/missing numbers

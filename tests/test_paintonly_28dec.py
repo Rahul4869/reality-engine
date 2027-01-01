@@ -1,6 +1,13 @@
 """A LONG FILM IS PAINTED, AND NEVER GOES BACK TO THE SIMPLE STAGE (28 Dec 2026). See docs/CURRENT/SYSTEM.md."""
-import datetime as dt, os, pytest
+import datetime, datetime as dt, os, pytest, time_machine
 from whatifs import core, comicfilm as CF, costguard as CG
+
+
+@pytest.fixture(autouse=True)
+def _december():
+    """These walks count December's prices under the code's own stop of Rs 450; since 1 January 2027 the code counts Google's doubled ones (googleprices.STEP), which some of these films do not fit. January under the live stop: tests/test_january_1jan.py."""
+    with time_machine.travel(datetime.datetime(2026, 12, 31, 12, 0, tzinfo=datetime.timezone.utc), tick=True): yield
+
 
 def _ship(setting):
     for k, v in (("STORY_HALF_PRICE_ON", "TRUE"), ("BATCH_ON", "TRUE"), ("PRICE_BATCH_DISCOUNT", "0.5"),

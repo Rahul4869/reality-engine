@@ -153,8 +153,8 @@ def _room(p, sec, need, what, look=False):
     return False
 
 
-def _look(p, film, sec, which):
-    """The stranger's answer to these bytes, asked once: None = not asked or nothing usable."""
+def _look(p, film, sec, which, painted=None):
+    """The stranger's answer to these bytes, asked once: None = not asked or nothing usable. painted = is this film painted (its script's own record; None = as its prices reckon it)."""
     from whatifs import comiccheck as CC, comicfilm as CF, release as REL
     seen = p["eye"]["seen"]; asked = p["eye"].setdefault("asked", []); digest = REL.sha(film)
     if digest in seen: return seen[digest] or None
@@ -175,7 +175,7 @@ def _look(p, film, sec, which):
     elif answer:
         if grave(answer.get("moments")):      # one look alone never mends or holds (31 Dec 2026): that second is looked at once more, out of the film's own money
             was = CC.SURE_ROOM; CC.SURE_ROOM = lambda inr: CF._fits(p, inr + _reserve(p, sec), "check")
-            try: answer = {**answer, "moments": CC.confirmed(film, answer["moments"], p["id"])}
+            try: answer = {**answer, "moments": CC.confirmed(film, answer["moments"], p["id"], None, CF._painted_counting(p) if painted is None else painted)}
             finally: CC.SURE_ROOM = was
         seen[digest] = answer
     CF._back_in(p)
@@ -300,7 +300,7 @@ def _tell(p, words, private=False):
 
 def _private(p, why):
     """A film that keeps a grave fault stays private (comicfilm sends a "still" record so)."""
-    p["still"] = True
+    p["still"], p["still_by"] = True, "grave"      # no moving clip opens it again (paintalive._open_again)
     _tell(p, f"The film '{p.get('title') or p['id']}' shows a grave fault ({why}) that could not be taken out. It goes up private and stays private.", private=True)
 
 
@@ -331,11 +331,11 @@ def _go_without(p, script, v, wd, bad):
 
 
 def _step(p, script, v, wd):
-    from whatifs import comicfilm as CF, release as REL
+    from whatifs import comicfilm as CF, paintfilm as PF, release as REL
     film = os.path.join(wd, "film.mp4"); e = p.setdefault("eye", {"seen": {}})
     if e.get("drop"): return _go_without(p, script, v, wd, e["drop"])
     if "first" not in e:
-        first = _look(p, film, v["seconds"], "first")
+        first = _look(p, film, v["seconds"], "first", PF.is_painted(script))
         if not first: _done(p, script, v, []); return None
         e["first"], e["first_sha"] = first, REL.sha(film); CF._keep(p)
     faults = _faults(e["first"], _flows(script))
@@ -344,7 +344,7 @@ def _step(p, script, v, wd):
     if e["state"] == "drawn": made = _made(wd)
     else: made = _mend(p, script, v, wd, faults); e["state"] = "drawn"; CF._keep(p)
     if made is None or REL.sha(film) == e["first_sha"]: e["kept"] = "first"; return _held(p, script, v, wd, made, faults)
-    second = _look(p, film, v["seconds"], "second")
+    second = _look(p, film, v["seconds"], "second", PF.is_painted(script))
     if second and _score(second) < _score(e["first"]):
         made = _restore(p, script, wd); e["kept"] = "first"; return _held(p, script, v, wd, made, faults)
     e["kept"] = "mended"

@@ -508,8 +508,8 @@ def _needs_list(two):
     if not two or not S("NEEDS_LIST_ON", bool): return None
     out = []
     rows = _section(_balance_rows); bal = [b for b in (rows if isinstance(rows, list) else []) if b.get("state") in ("EMPTY", "LOW")]
-    shown = {b["id"] for b in bal}
-    from whatifs import notify as NT
+    from whatifs import notify as NT, unwatched as UNW
+    one = UNW.purse_names(NT.open_rows()); bal = [b for b in bal if b["id"] not in one]; shown = {b["id"] for b in bal}      # 1 Jan 2027: the one card of a short month names its sellers
     one_rule = NT.cards_on(); listed = [r for r in NT.waiting() if r.get("kind") not in ("balance_empty", "balance_low")] if one_rule else store().rows("Owner_Actions")      # CARDS 1 and 7: the list every screen shows
     for r in listed:
         if one_rule and r.get("rows"):                                     # CARDS 7: a busy week's decisions in one row, each with its own taps

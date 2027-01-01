@@ -1271,8 +1271,13 @@ def learn():
         from whatifs import longcold as LCOLD9; LCOLD9.read()
     except Exception as x: log(f"the long films' cold start was not read: {scrub(x)}", "WARN")
     try:
-        from whatifs import daytwo as DT2; DT2.read()
+        from whatifs import daytwo as DT2
+        if not paused(): DT2.read()
     except Exception as x: log(f"the day-two check was not read: {scrub(x)}", "WARN")
+    try:                                                         # 1 Jan 2027: the wake list, never in a pause
+        from whatifs import daytwo as DT3
+        if not paused(): DT3.wake()
+    except Exception as x: log(f"the wake list was not read: {scrub(x)}", "WARN")
     try:                                                         # 26 Dec 2026: the plan against the facts, one row a day a pair (tab Plan_Facts), never in a pause, Rs 0 of its own
         from whatifs import facts as FCT; FCT.daily()
     except Exception as x: log(f"the plan was not compared with the facts: {scrub(x)}", "WARN")
@@ -1357,7 +1362,8 @@ def learn():
         PLT.measure()                                          # v12 B5: the Outlier Lab and the search-demand scores run in R&D's daily run (whatifs/org/rnd.py)
     except Exception as x: log(f"pilots / Outlier Lab skipped: {scrub(x)}", "WARN")
     try:                                                        # 26 Dec 2026 (clickrules): by those numbers a long film's second cover is put on by itself
-        from whatifs import clickrules as CKR; CKR.after_posting()
+        from whatifs import clickrules as CKR
+        if not paused(): CKR.after_posting()
     except Exception as x: log(f"the covers were not judged: {scrub(x)}", "WARN")
     try:                                                        # v12 V4 (the scoreboard, D10): one row a day of the Partner Program's own numbers
         from whatifs import scoreboard as SB; SB.keep(); SB.apply_now()
@@ -2456,6 +2462,7 @@ def pkg_rescue(now=None):
     Packager's runner-up (2nd title + the B thumbnail made with the video). No history, a missing runner-up or an unreadable count = no swap, never a guess.
     Results go to the Episodes 'pkg_check' cell and, for a swap, to Lessons (private), so the Packager learns which promise failed."""
     if not S("PKG_RESCUE_ON", bool): return []
+    from whatifs import ypp as YPPR
     st = store(); eps = st.rows("Episodes"); now = now or now_utc(); done = []
     if eps and "pkg_check" not in eps[0]: log("packaging rescue waits: the Sheet does not have the v8.5 columns yet (the daily learning job adds them by itself)", "WARN"); return []
     hrs = S("PKG_RESCUE_HOURS", float); doors = S("ANTI_MYTH_ON", bool)
@@ -2483,7 +2490,7 @@ def pkg_rescue(now=None):
             if ratio >= S("PKG_RESCUE_RATIO", float): rec["action"] = "kept: on pace"
             elif S("PKG_DIP_GUARD_ON", bool) and len(recent) == 3 and all(p < S("PKG_RESCUE_RATIO", float) * med for p in recent):
                 rec["action"] = "kept: channel-wide dip (the last 3 videos were all behind too), not a packaging problem"
-            elif paused(): continue                                # 24 Dec 2026: nothing on YouTube is changed in a pause, and the one check is not used up: asked again tomorrow, inside its window
+            elif paused() or YPPR.in_review(now): continue         # (1 Jan 2027: nor while YouTube may be reading the channel) 24 Dec 2026: nothing on YouTube is changed in a pause, and the one check is not used up: asked again tomorrow, inside its window
             else: rec["action"] = _swap(st, e, rec)
         allhist.append((pace, src, rec["age_h"]))
         st.update("Episodes", "episode_id", e["episode_id"], {"pkg_check": rec, "updated": iso()}); done.append((e["episode_id"], rec["action"]))
@@ -2515,8 +2522,8 @@ def _judge_swaps(st, now):
         hrs = (now - t).total_seconds() / 3600; after = max(0.0, (v - float(rec.get("views") or 0)) / max(1.0, hrs))
         rec["after"] = {"views": v, "pace": round(after, 3), "hours": round(hrs, 1), "verdict": "helped" if after > float(rec.get("pace") or 0) else "unclear"}
         if S("ANTI_MYTH_ON", bool) and rec["after"]["verdict"] == "unclear" and rec.get("var") == "title" and "second" not in rec:      # v12 V4b step 2: THE SECOND MOVE, once
-            from whatifs import packaging as PK
-            if paused(): continue                                  # ... nor a picture: judged after the pause
+            from whatifs import packaging as PK, ypp as YPPR
+            if paused() or YPPR.in_review(now): continue           # ... nor a picture: judged after the pause
             ok, _why = PK.may_edit(e, now); thumb_b = _runner_up(e)[1] if ok else None
             if thumb_b and PUB.yt_thumbnail(e["yt_id"], thumb_b): rec["second"] = {"var": "thumbnail", "at": iso(now)}
             else: log(f"{e['episode_id']}: the new title's effect is unclear and the second move (its runner-up thumbnail) is not made: "      # JOINB J8 (D-e): one plain line, never a silent skip
@@ -2780,9 +2787,9 @@ def money_check():
         if (msgs or due) and not advised: NT.mail("topup", "Top-up reminder", _recharge_html(due, msgs), dedupe_key="topup|" + NT._india_day())
         return
     for prov, k in (("fal", "fal"), ("anthropic", "claude")):
-        from whatifs import steward as STW
+        from whatifs import steward as STW, unwatched as UNWP
         name, what, url = RECHARGE[k][0], STW.what_stops(k, names=True), urls[k]; days = 0.0 if word.get(k) == "EMPTY" else G.runway_days(prov)
-        if low(k):
+        if low(k) and k not in UNWP.purse_asks():                 # 1 Jan 2027: the one card of a short month asks for it already
             due.append((days, name, what, url, f"about <b data-n='{name} credit'>{days:.0f} days</b> of credit left."))
     from whatifs import steward as STW
     if (msgs or due) and not advised: NT.mail("topup", "Top-up reminder", dedupe_key="topup|" + NT._india_day(), html=_recharge_html(due, msgs, f"<p>If you do nothing: videos already scheduled still publish. fal: {STW.what_stops('fal')} Claude: {STW.what_stops('claude')} If you switch on automatic recharge on a provider's own page, also switch on \"Automatic recharge\" in your dashboard's Money tab: these reminders then stop.</p>"))

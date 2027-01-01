@@ -1,7 +1,7 @@
 """K44b: the open worry at each new part, a mend by an earlier event, one broken pattern, a refused clip asked another way, and who acts in a bought scene. See docs/CURRENT/SYSTEM.md."""
 import copy, os, re
 import cv2, numpy as np, pytest
-from whatifs import comicwrite as CW, flowplan as FP, paintalive as PA, paintfilm as PF, telling as TL
+from whatifs import comicwrite as CW, flowplan as FP, lookfirst as LF, paintalive as PA, paintfilm as PF, telling as TL
 from tests.test_flowplan_30dec import answer, film
 from tests.test_telling_29dec import Ask, IDEA, SPINE, purse
 
@@ -101,19 +101,19 @@ def test_the_look_says_why_and_the_order_takes_the_other_way(tmp_path, monkeypat
             wr.release(); out[j["key"]] = [path]
         return out
     def look(system, prompt, images, ep):
-        looks.append(1); no = {1: 1, 2: 0}.get(len(looks)) if bad else None      # the second scene at first, then its second try too
+        looks.append(1); no = {1: 1, 3: 0}.get(len(looks)) if bad else None      # the second scene at first, then its second try too (the look between is at the rest of the film: THE BRAKE, 1 January 2027, looks at the first twelve alone)
         return {"rows": [{"row": k + 1, "ok": k != no, "why": "the red coat vanishes" if k == no else "fine"} for k in range(60)]}
     asked_to_buy = []; monkeypatch.setattr(PA, "great", lambda p, jobs, wd, fits=None, kept=None, *a: asked_to_buy.append(copy.deepcopy(jobs)) or {})
     monkeypatch.setattr(PA, "_large", lambda path: True); monkeypatch.setattr(PA, "great_most", lambda: 4); monkeypatch.setattr(PA, "great_room", lambda *a, **k: False); bad = True
     known = PA.order(p, script, wd, take, look, room=9.0)
-    assert len(asks) == 2 and len(asks[1]) == 1 and len(asks[0]) == len(script["painted"]["shots"]) > 2      # only the refused one is asked again
-    old, new = asks[0][1], asks[1][0]
+    first = asks[0]; assert len(asks) == 2 and len(asks[1]) == 1 and len(first) == len({j["key"] for j in first}) == len(script["painted"]["shots"])      # the whole film in one start, and only the refused one again
+    old, new = first[1], asks[1][0]
     assert new["key"] == old["key"] and new["words"] != old["words"] and new["seed"] == 7001
     assert "The coat stays on, closed" in new["words"] and "vanish" not in new["words"] and "pulls the lever" not in new["words"] and "throws her whole weight" in new["words"]
-    assert known["refused"] == {old["key"]: "the red coat vanishes"} and len(known["views"]) == len(asks[0]) - 1
+    assert known["refused"] == {old["key"]: "the red coat vanishes"} and len(known["views"]) == len(first) - 1
     late = [j for lot in asked_to_buy for j in lot]; assert [j["key"] for j in late] == [old["key"]] and "The coat stays on, closed" in late[0]["buy"] and "everybody stays in motion" in late[0]["buy"]      # bought beside the machine: the other way too
-    bad, n = False, len(asks); again = PA.order(p, script, wd, take, look, room=9.0, had=known)      # a later run: the other way from its first ask
-    assert len(asks) == n + 1 and [j["words"] for j in asks[-1]] == [new["words"]] and "refused" not in again and len(again["views"]) == len(asks[0])
+    bad, n = False, len(asks); again = PA.order(p, script, wd, take, look, room=9.0, had=known)      # a later run: the third way from its first ask, for no way of telling a scene is used twice (paintalive.WAYS, 1 January 2027)
+    third, = asks[-1]; assert len(asks) == n + 1 and third["key"] == old["key"] and LF.LEAST in third["words"] and "The coat stays on, closed" in third["words"] and third["words"] not in (old["words"], new["words"]) and "refused" not in again and len(again["views"]) == len(first)
 
 
 def test_the_second_try_at_standing_pictures_keeps_why_one_was_refused(monkeypatch):

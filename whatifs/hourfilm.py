@@ -1,4 +1,4 @@
-"""THE TRUE HOUR: our own long films joined into one film of about an hour: the best one starts it at once, a new bridge stands between two films and a new end after the last. See docs/CURRENT/SYSTEM.md."""
+"""THE JOINED FILMS: our own long films as one: the NIGHT film to fall asleep to (the best first, softer sound), and the FULL STORY of a film and the part that goes on from it. See docs/CURRENT/SYSTEM.md."""
 # Called by setfilm.due / setfilm.run (special --kind set), after the comic films were asked. comicfilm.py is the model: every step is kept in his Drive (setfilm._store) before the next is paid, a paid call
 # says so on the paper first (p["out"]), and the next job on an empty disk goes on from there. Its row on Specials is a long film's ("setfilm"), format "hour": its check is code (setjudge -> verdict), and it goes
 # to YouTube by comicfilm.send (the door, the declaration, the hour of posting, one long film a day). Waits = the next job goes on; Held = one card, never again.
@@ -12,7 +12,18 @@ PAPER, FORMAT, MARK = "hourfilm", "hour", "HR"      # its papers on tab Stories,
 KIND = SF.KIND
 Held, Waits = SF.Held, SF.Waits
 class CheckNo(Held): """The check of the finished file said no: the door told him (publicdoor._set_failed), so no second card."""
-TAKE_MOST = 9                   # seven (cell HOUR_FILMS) to nine films
+TAKE_MOST = 9                   # five (cell HOUR_FILMS) to nine films
+NIGHT, STORY, DAY = "night", "story", "hour"      # the kinds of a joined film (p["kind"]): to fall asleep to; the parts of one story; the hour of before (cell HOUR_NIGHT_ON FALSE). A paper without a kind is of before
+CARD_S, NIGHT_END_S = 4.0, 8.0  # a card between two films (the next one's own widest painting, its title on it); the good night after the last
+REST_S, FADE_S = 1.2, 1.0       # so long a film stands after its last word before it goes, if nothing is said there; so long it fades at most, never over a word
+NIGHT_LUFS, NIGHT_BAND = -18.0, (-19.5, -16.5)      # how loud the night film is: well under the -14 of a day film; the file may stand so far off
+NIGHT_JUMP, NIGHT_HIT = 1.5, 9.0      # LU: how far one film in it may stand from the whole; how far its loudest moment (0.4 s) may stand over the whole
+NIGHT_CHAIN = "acompressor=threshold=-24dB:ratio=4:attack=4:release=300:knee=6,treble=g=-3:f=6000,alimiter=limit=0.35:attack=5:release=80:level=disabled"      # a blow is held down, the edge taken off
+NIGHT_OVER = 5.0                # LU: louder than this over its film no moment is left (_hold); under NIGHT_HIT, for the final gain and the coding
+CARD_UNDER = 8.0                # LU a card's music lies under the films
+WIDE_BEFORE = 0.6               # a card's painting comes from the first part of its film where one is there: never the end told before
+STORY_MOST = 100                # YouTube's own length of a title
+NIGHT_TAGS = ("what if stories", "stories to fall asleep to", "bedtime stories for grown ups", "sleep stories", "animated stories", "long stories")
 AGE_DAYS, APART_DAYS = 3, 28    # a film stands so long on YouTube first; so long between two joined films
 BRIDGE_S, END_S = (5.0, 9.0), 15.0      # no new part before the first film: who clicked its cover gets it at once
 BLINK_S, PAD_S = 0.4, 0.4       # the black before and after a bridge; a new picture stays so much longer than its words
@@ -42,7 +53,7 @@ def _keep(p, now=None): SPL._row(PAPER, p["id"], now, json=SPL._js(p))
 def _close(p, how, now): p["closed"] = iso(now); SPL._row(PAPER, p["id"], now, short_id=str(how)[:200], json=SPL._js(p))
 def _sent(p, what): p["out"] = what; _keep(p)      # a paid call goes out now: the paper says so first
 def _back_in(p): p.pop("out", None); _keep(p)
-def used(): return {f for r, d in papers() if str(r.get("short_id") or "").startswith("made") for f in d.get("films") or []}
+def used(): return {f for r, d in papers() if str(r.get("short_id") or "").startswith("made") and d.get("kind") != STORY for f in d.get("films") or []}
 def _special(fid): return next((r for r in store().rows("Specials") if str(r.get("id")) == str(fid)), None)
 def _row(row): store().append("Specials", [row])
 
@@ -82,17 +93,56 @@ def long_in_hand(now):
     return False
 
 def lately(now):
-    """Was the last joined film, made or given up, less than APART_DAYS ago?"""
-    t = [parse_iso(x) for _r, d in papers() for x in (d.get("closed"), CF._tried(str(d.get("id"))).get("at")) if x]
+    """Was the last joined film, made or given up, less than APART_DAYS ago? (A full story does not count.)"""
+    t = [parse_iso(x) for _r, d in papers() if d.get("kind") != STORY for x in (d.get("closed"), CF._tried(str(d.get("id"))).get("at")) if x]
     return bool(t) and now - max(t) < dt.timedelta(days=APART_DAYS)
+
+def shut(now):
+    """Is it before the day in the cell HOUR_NOT_BEFORE? Then no joined film of any kind is made or sent (an application to the Partner Programme is being decided). A cell that holds something else than a date shuts too: a film that went public in the wrong week cannot be taken back."""
+    from whatifs import ypp as YPP
+    if YPP.in_review(now): return True      # 1 Jan 2027: a film joined of films already public is what a reviewer calls repetitious; the review ends by itself (ypp.in_review)
+    raw = str(S("HOUR_NOT_BEFORE") or "").strip()
+    if not raw: return False
+    try: day = dt.date.fromisoformat(raw[:10])
+    except ValueError: log("the cell HOUR_NOT_BEFORE holds no date like 2027-02-01: no joined film is made until it does or is empty", "WARN"); return True
+    return now.date() < day
+
+def _painted(): return {str(r.get("id")) for r in ST.rows(CF.REC) if '"painted"' in str(r.get("json") or "")}      # as comicfilm._first_painted reads it
+def _ours(): return _painted() | {str(d.get("id")) for _r, d in CF.papers() if d.get("pictures_all") == 0}      # painted by us, or drawn by our stage, which buys no picture (comicfilm.wanted)
+
+def goes_on():
+    """{film: the earlier film of ours its story goes on from}: the field goes_on of the idea it was made of."""
+    ideas = {str(r.get("id")): CF._js(r).get("goes_on") for r in ST.rows(CF.IDEA)}; name = {str(r.get("yt_id")): str(r.get("id")) for r in store().rows("Specials") if r.get("yt_id")}; out = {}
+    for _r, d in CF.papers():
+        plan = d.get("plan") if isinstance(d.get("plan"), dict) else {}
+        was = str(ideas.get(str(d.get("idea") or d.get("idea_back") or "")) or plan.get("goes_on") or "").strip(); was = name.get(was, was); fid = str(d.get("id") or "")
+        if fid and was and was != fid: out[fid] = was
+    return out
+
+def whole_story(now):
+    """The films of one story, the first part first, once its last part stands AGE_DAYS on YouTube and they were not joined yet; [] = none. Reading only. Never by the 28 days of the night film."""
+    from whatifs import shown as SHOWN
+    if not S("FULL_STORY_ON", bool) or not (on := goes_on()) or long_in_hand(now): return []
+    mine = _ours(); public = {str(r["id"]): (r, t) for r, t in SHOWN.long_films(now) if r.get("format") == CF.FORMAT and str(r["id"]) in mine}; had = [list(d.get("films") or []) for _r, d in papers() if d.get("kind") == STORY]; got = []
+    for fid, (_row_, t) in public.items():
+        parts = [fid]
+        while on.get(parts[0]) in public and on[parts[0]] not in parts: parts.insert(0, on[parts[0]])
+        if len(parts) < 2 or on.get(parts[0]) or now - t < dt.timedelta(days=AGE_DAYS): continue      # a part of it is not public: no full story
+        if [public[x][1] for x in parts] != sorted(public[x][1] for x in parts) or any(h[:len(parts)] == parts for h in had): continue
+        got.append(parts)
+    for parts in sorted(got, key=lambda x: (-len(x), public[x[-1]][1])):      # the longest first: a third part takes the first two with it
+        rows = [public[x][0] for x in parts]
+        if len(_public(rows)) == len(rows): return rows
+    return []
 
 def ready(now):
     """The films a new joined film would take, the best first; [] = none is to be made now. Reading only."""
     from whatifs import shown as SHOWN
     if lately(now) or long_in_hand(now): return []
-    stage = {d.get("id") for _r, d in CF.papers() if d.get("pictures_all") == 0}      # our stage buys no picture (comicfilm.wanted)
-    gone = used(); least = max(S("SET_PARTS_MIN", int), S("HOUR_FILMS", int))      # never fewer than the chapters its check asks (setjudge.chapters)
-    got = [r for r, t in SHOWN.long_films(now) if r.get("format") == CF.FORMAT and r["id"] in stage and r["id"] not in gone and now - t >= dt.timedelta(days=AGE_DAYS)]
+    mine = _ours(); gone = used() | set(goes_on())      # a part that goes on from another film is no story of its own
+    gone |= {f for r, d in papers() if d.get("kind") == STORY and str(r.get("short_id") or "").startswith("made") for f in d.get("films") or []}      # nor is one shown a third time after its FULL STORY
+    least = max(S("SET_PARTS_MIN", int), S("HOUR_FILMS", int))      # never fewer than the chapters its check asks (setjudge.chapters)
+    got = [r for r, t in SHOWN.long_films(now) if r.get("format") == CF.FORMAT and r["id"] in mine and r["id"] not in gone and now - t >= dt.timedelta(days=AGE_DAYS)]
     got = _public(got) if len(got) >= least else []
     if len(got) < least: return []
     from whatifs import lifetime as LIFE
@@ -120,12 +170,25 @@ def apart(order, words):
         return sum(b for b, _a in near), sum(o[i] != order[i] for i in named), sum(a for _b, a in near), sum(abs(i - home[x]) for i, x in enumerate(o))
     return list(min(itertools.permutations(order), key=cost))
 
+def _on(kind): return S("FULL_STORY_ON" if kind == STORY else "HOUR_ON", bool)
+def _kind(row):
+    """The kind of a made joined film, from its row."""
+    try: return json.loads(row.get("line_map") or "{}").get("kind") or DAY
+    except (TypeError, ValueError, AttributeError): return DAY
+
+def wanted(now):
+    """(kind, its films) of the joined film to begin now; the films [] = none."""
+    if rows := whole_story(now): return STORY, rows
+    return (NIGHT if S("HOUR_NIGHT_ON", bool) else DAY), ready(now) if S("HOUR_ON", bool) else []
+
 def begin(now):
     """A new paper: its films in their order, and where the two best stand in it. None = nothing is to be made."""
-    got = ready(now)
+    kind, got = wanted(now)
     if not got: return None
+    ids = [r["id"] for r in got]; cards = kind != DAY or bool(set(ids) & _painted())      # cards = its joins are made of the films' own paintings: no word is written, no voice and no picture bought
+    if kind != DAY: p = {"id": f"{MARK}{now:%Y%m%d%H%M%S}", "kind": kind, "cards": True, "films": ids, "best": [0, 1], "jobs": 0, "tries": 0}; _keep(p, now); return p      # the night: the best first, who falls asleep has heard the best; a story: part by part
     words = {r.get("id"): CF._js(r) for r in ST.rows(CF.REC)}; best = [r["id"] for r in got]; order = apart(arrange(best), words)
-    p = {"id": f"{MARK}{now:%Y%m%d%H%M%S}", "films": order, "best": [order.index(best[0]), order.index(best[1])], "jobs": 0, "tries": 0}
+    p = {"id": f"{MARK}{now:%Y%m%d%H%M%S}", "films": order, "best": [order.index(best[0]), order.index(best[1])], "jobs": 0, "tries": 0, "kind": DAY, **({"cards": True} if cards else {})}
     _keep(p, now); return p
 
 
@@ -293,31 +356,58 @@ def _ff(*a): subprocess.run(["ffmpeg", "-y", "-loglevel", "error", *a], check=Tr
 def _probe(path, what="format=duration"):
     return subprocess.run(["ffprobe", "-v", "error", *([] if what.startswith("format") else ["-select_streams", "v:0"]), "-show_entries", what, "-of", "csv=s=x:p=0", path], capture_output=True, text=True, timeout=120).stdout.strip()
 
-def _picture_piece(src, out, frames):
+def _picture_piece(src, out, frames, fps=FPS, fade=0.0):
     """So many frames of a film or a new picture, in the one shape every piece of the joined film has."""
     from whatifs import comicshots as CS
     w, h = SIZE
-    _ff("-i", src, "-an", "-vf", f"scale={w}:{h}:force_original_aspect_ratio=decrease,pad={w}:{h}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps={FPS},tpad=stop_mode=clone:stop_duration=10,format=yuv420p", "-frames:v", str(frames), *CS._code(FPS), out)
+    _ff("-i", src, "-an", "-vf", f"scale={w}:{h}:force_original_aspect_ratio=decrease,pad={w}:{h}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps={fps},tpad=stop_mode=clone:stop_duration=10,"
+        + (f"fade=t=out:st={frames / fps - fade:.3f}:d={fade:.3f}," if fade else "") + "format=yuv420p", "-frames:v", str(frames), *CS._code(fps), out)
 
-def _sound_piece(src, out, frames, fast=1.0, *, pad=False):
-    """Its sound to the sample, at the loudness the films have (storysound.loud, then shortab.master)."""
+def _sound_piece(src, out, frames, fast=1.0, *, pad=False, fps=FPS, fade=0.0, night=False):
+    """Its sound to the sample, at the loudness the films have (storysound.loud, then shortab.master); for the night film by _soft."""
     import numpy as np, soundfile as sf
     from whatifs import shortab as AB, storysound as SS
     _ff("-i", src, "-vn", "-ac", "2", "-ar", str(RATE), *(["-af", f"atempo={fast:.4f}"] if fast > 1 else []), out)
-    x = sf.read(out, dtype="float32", always_2d=True)[0]; n = frames * (RATE // FPS)
-    if not pad and n - len(x) > 2 * (RATE // FPS):
+    x = sf.read(out, dtype="float32", always_2d=True)[0]; n = frames * (RATE // fps)
+    if not pad and n - len(x) > 2 * (RATE // fps):
         raise Held(f"a source film's sound ends {(n - len(x)) / RATE:.1f} seconds before its picture is cut")
     x = np.pad(x[:n], ((0, max(0, n - len(x))), (0, 0)))
-    sf.write(out, x, RATE); SS.loud(out); AB.master(out, [])
+    if fade: k = min(n, round(fade * RATE)); x[n - k:] *= np.linspace(1.0, 0.0, k, dtype=np.float32)[:, None]
+    sf.write(out, x, RATE)
+    if night: _soft(out)
+    else: SS.loud(out); AB.master(out, [])
 
-def _black(wd):
+def _hold(path, most):
+    """No 0.4 s of it louder than about `most` LUFS: only those moments are turned down, sliding in and out."""
     import numpy as np, soundfile as sf
-    n = round(BLINK_S * FPS); v, a = os.path.join(wd, "black.mp4"), os.path.join(wd, "black.wav")
+    from numpy.lib.stride_tricks import sliding_window_view
+    near = lambda y, n, edge: sliding_window_view(np.pad(y, (n // 2, n - 1 - n // 2), mode=edge), n)      # each hundredth of a second with the n around it
+    x = sf.read(path, dtype="float32", always_2d=True)[0]; hop = RATE // 100; m = -(-len(x) // hop)
+    p = np.pad((x ** 2).sum(1), (0, m * hop - len(x))).reshape(m, hop).mean(1); loud = 10 * np.log10(near(p.astype(np.float64), 40, "constant").mean(1).clip(1e-12)) - 0.7
+    g = near(near(np.minimum(0.0, most - loud), 60, "edge").min(1), 20, "edge").mean(1); g = np.interp(np.arange(len(x)), np.arange(m) * hop + hop / 2, g)
+    sf.write(path, x * (10 ** (g / 20)).astype(np.float32)[:, None], RATE, subtype="FLOAT")
+
+def _soft(path, want=NIGHT_LUFS):
+    """The night sound, in place and as long as it was: brought to `want`, blows held down, the edge taken off, then set to `want` once more; so every film in it is as loud as the next."""
+    import numpy as np, soundfile as sf
+    from whatifs import shortab as AB
+    n = sf.info(path).frames; lu = AB.loudness(path)[0]; tmp = path + ".soft.wav"
+    if lu is None or lu < -60: return
+    for k, chain in enumerate((NIGHT_CHAIN, "alimiter=limit=0.5:attack=5:release=80:level=disabled")):
+        _ff("-i", path, "-af", f"volume={want - lu:.2f}dB,{chain}", "-ar", str(RATE), "-c:a", "pcm_f32le", tmp); os.replace(tmp, path); lu = AB.loudness(path)[0]
+        for _again in range(0 if k else 2):      # what still stands far over the talking is turned down by hand: a compressor alone lets a blow in a quiet film through
+            if lu is not None and lu > -60: _hold(path, lu + NIGHT_OVER); lu = AB.loudness(path)[0]
+        if lu is None or lu < -60: raise Held("its night sound could not be measured")
+    x = sf.read(path, dtype="float32", always_2d=True)[0][:n] * 10 ** (min(want - lu, 1.0) / 20); sf.write(path, np.pad(x, ((0, n - len(x)), (0, 0))), RATE)
+
+def _black(wd, fps=FPS):
+    import numpy as np, soundfile as sf
+    n = round(BLINK_S * fps); v, a = os.path.join(wd, "black.mp4"), os.path.join(wd, "black.wav")
     from whatifs import comicshots as CS
-    _ff("-f", "lavfi", "-i", f"color=c=black:s={SIZE[0]}x{SIZE[1]}:r={FPS}", "-frames:v", str(n), *CS._code(FPS), v); sf.write(a, np.zeros((n * (RATE // FPS), 2), np.float32), RATE)
+    _ff("-f", "lavfi", "-i", f"color=c=black:s={SIZE[0]}x{SIZE[1]}:r={fps}", "-frames:v", str(n), *CS._code(fps), v); sf.write(a, np.zeros((n * (RATE // fps), 2), np.float32), RATE)
     return {"kind": "black", "video": v, "sound": a, "frames": n}
 
-def join(seq, out):
+def join(seq, out, night=False):
     """The pieces in their order: the pictures joined without coding again, the sound laid under them as one, so that nothing drifts over an hour."""
     import soundfile as sf
     from whatifs import shorts2 as SH
@@ -326,6 +416,7 @@ def join(seq, out):
     with sf.SoundFile(whole, "w", RATE, 2) as f:
         for x in seq: f.write(sf.read(x["sound"], dtype="float32", always_2d=True)[0])
     _ff("-f", "concat", "-safe", "0", "-i", lst, "-i", whole, "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", *SH.CLEAN, "-movflags", "+faststart", out); os.remove(whole)
+    if night: return      # every piece of it stands at its own, softer level already (_soft); its check measures the file
     from whatifs import shortab as AB
     AB.level(out, (*SH.CLEAN, "-movflags", "+faststart"))      # RULES 7: the hour is measured on its own file, not on its films
 
@@ -343,11 +434,24 @@ def title(sec, one, two):
     head = f"{span(sec)} of What If Stories"
     return next(head + x for x in (f" ({one}, {two} and More)", f" ({one} and More)", "") if len(head + x) <= TITLE_MOST)
 
+def night_title(sec, had=()):
+    """The night film's title with its true length; a second one of the same length says that it is another night."""
+    head = f"{span(sec)} of What If Stories to Fall Asleep To"; n = sum(str(t or "").startswith(head) for t in had)
+    return head + (f" (Night {n + 1})" if n else "")
+
+def story_title(first, n=2):
+    """The first part's title plus FULL STORY; of three parts and more it says how many."""
+    end = " FULL STORY" + (f" ({n} Parts)" if n > 2 else ""); t = " ".join(str(first or "").split())
+    while len(t) + len(end) > STORY_MOST: t = t.rpartition(" ")[0].rstrip(" ,;:-") or t[:STORY_MOST - len(end)]
+    return t + end
+
 def _stamp(t): t = int(t); return f"{t // 3600}:{t // 60 % 60:02d}:{t % 60:02d}" if t >= 3600 else f"{t // 60}:{t % 60:02d}"
 
-def describe(sec, chapters, films):
-    """The words under the film: its chapters, then each film in it with its link."""
-    return "\n".join([f"{span(sec)} of our What If stories, one after another.", "", *[f"{_stamp(t)} {n}" for t, n in chapters], "", "The films:",
+def describe(sec, chapters, films, kind=DAY):
+    """The words under the film: first that it is joined and of what, then its chapters, then each film in it with its link."""
+    n = len(films); first = {NIGHT: f"{span(sec)} of our What If stories to fall asleep to: {n} films of this channel joined into one, with softer sound for the night.",
+                             STORY: f"The full story in one film: {n} parts that also stand on this channel one by one, joined."}.get(kind, f"{span(sec)} of our What If stories: {n} films of this channel joined into one.")
+    return "\n".join([first, "", *[f"{_stamp(t)} {n}" for t, n in chapters], "", "The films:",
                       *[f"{f['row'].get('title')}: https://www.youtube.com/watch?v={f['row'].get('yt_id')}" for f in films]])
 
 def covers(p, best, sec, wd):
@@ -370,6 +474,127 @@ def covers(p, best, sec, wd):
     return out
 
 
+# ------------------------------------------------------------------ the films' own paintings: the cards between them, the covers of the night
+def wide_fields(rec):
+    """The names of a painted film's own wide paintings, the widest first: seen from very far, then any painted scene; of those the ones before its last part first. [] = it has none (a film of our stage)."""
+    from whatifs import flowplan as FP
+    painted = rec.get("painted") if isinstance(rec.get("painted"), dict) else {}; fields = painted.get("fields") or {}; shots = [s for s in painted.get("shots") or [] if isinstance(s, dict)]
+    tall = {str(f.get("name")) for sh in painted.get("sheets") or [] if isinstance(sh, dict) and (sh.get("flow") in ("tall", "cast") or sh.get("kind") not in (None, "", "place")) for f in sh.get("fields") or [] if isinstance(f, dict)}      # upright ones, people, things
+    got = []
+    for i, s in enumerate(shots):
+        name = next((str(x["place"]) for x in s.get("layers") or [] if isinstance(x, dict) and x.get("place")), "")
+        if name in tall or not (fields.get(name) or {}).get("pic"): continue
+        flow = s.get("flow") if isinstance(s.get("flow"), dict) else {}
+        got.append((not FP.AFAR.search(str(flow.get("view") or "")), i >= WIDE_BEFORE * len(shots), i, name))
+    return list(dict.fromkeys(name for *_x, name in sorted(got)))
+
+def painting(f, wd, k):
+    """Film k's widest painting as a file here: out of the store its paintings are kept in for good (setfilm.sweep_old), else its sheet's archive, else a frame of the film itself. Nothing is bought."""
+    from PIL import Image
+    from whatifs import paintfilm as PF, skins as SK
+    rec, fid, out = f["rec"], str(f["row"].get("id")), os.path.join(wd, f"wide{k}.png")
+    painted = rec.get("painted") if isinstance(rec.get("painted"), dict) else {}
+    def good(path):
+        try:
+            with Image.open(path) as im: im.load(); return im.width > im.height
+        except Exception: return False
+    names = wide_fields(rec)
+    for name in names[:4]:
+        pic = str(painted["fields"][name]["pic"])
+        try:
+            if SK._fetch(os.path.basename(pic), out) and good(out): return out
+        except Exception as x: log(f"joined film: a painting of {fid} did not come from the store: {scrub(x)[:100]}", "WARN", fid)
+        for sh in painted.get("sheets") or []:
+            if not isinstance(sh, dict) or name not in [str(x.get("name")) for x in sh.get("fields") or [] if isinstance(x, dict)]: continue
+            sub = os.path.join(wd, f"sheet{k}"); os.makedirs(sub, exist_ok=True)
+            try: SF._back({"id": fid}, sub, f"paint-{sh.get('id')}")
+            except Exception as x: log(f"joined film: a painted sheet of {fid} did not come down: {scrub(x)[:100]}", "WARN", fid); continue
+            if good(os.path.join(sub, pic)): return os.path.join(sub, pic)
+    at = 0.25 * f["cut"]
+    if names:
+        spans = PF.shot_times(rec, rec); shots = painted.get("shots") or []
+        at = next((sum(spans[i]) / 2 for i, s in enumerate(shots) if i < len(spans) and isinstance(s, dict) and any(isinstance(x, dict) and x.get("place") == names[0] for x in s.get("layers") or [])), at)
+    log(f"joined film: no kept painting of {fid}: a frame of the film stands in", "WARN", fid)
+    _ff("-ss", f"{min(at, max(0.0, f['cut'] - 0.2)):.3f}", "-i", f["path"], "-frames:v", "1", out); return out
+
+def question(name):
+    """A film's title as its card says it: without what stands in brackets behind it; a what-if is a question."""
+    t = " ".join(re.sub(r"\s*[\(\[][^)\]]*[\)\]]\s*$", "", str(name or "")).split())
+    return t.rstrip(" .!") + "?" if re.match(r"what if\b", t, re.I) and not t.endswith("?") else t
+
+def _wide(path, w, h):
+    """A picture cut to the screen's shape round its middle, never pressed."""
+    from PIL import Image, ImageOps
+    with Image.open(path) as im: return ImageOps.fit(im.convert("RGB"), (w, h), Image.LANCZOS)
+
+def lettered(size, words, *, tall=0.46, wide=0.84, at=(0.5, 0.5), ink=(255, 244, 214), most=0.17):
+    """The words in the films' own lettering (drawn.font) on nothing: as large as they fit into the share `tall` and `wide` of the picture, in one to four lines round `at`, no letter taller than `most` of it."""
+    from PIL import Image, ImageDraw
+    from whatifs import drawn as DR
+    w, h = size; im = Image.new("RGBA", size, (0, 0, 0, 0)); d = ImageDraw.Draw(im); ws = words.split(); best = (0, [words])
+    for n in range(1, min(4, len(ws)) + 1):
+        for cuts in itertools.combinations(range(1, len(ws)), n - 1):
+            ls = [" ".join(ws[a:b]) for a, b in zip((0, *cuts), (*cuts, len(ws)))]; f = DR.font(100); px = int(100 * min(wide * w / max(d.textlength(x, font=f) for x in ls), tall * h / (1.25 * 100 * n), most * h / 100))
+            if px > best[0]: best = (px, ls)
+    px, ls = best; f = DR.font(max(8, px)); step = 1.25 * px; x, y = at[0] * w, at[1] * h - step * (len(ls) - 1) / 2
+    for i, t in enumerate(ls): d.text((x, y + i * step), t, font=f, fill=(*ink, 255), anchor="mm", stroke_width=max(1, px // 14), stroke_fill=(23, 15, 28, 255))
+    return im
+
+def _card(pic, words, out, frames, fps, light=1.0, close=False):
+    """A painting in slow motion with the words on it, out of the dark and into the dark; close = the last one, going dark over its whole second half."""
+    import cv2, numpy as np
+    from whatifs import comicshots as CS
+    w, h = SIZE; W, H_ = round(w * 1.2), round(h * 1.2); base = np.ascontiguousarray(np.asarray(_wide(pic, W, H_)))
+    let = np.asarray(lettered((w, h), words), np.float32); ink, a = let[..., :3], let[..., 3:] / 255
+    err = open(out + ".log", "w+b")
+    pr = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{w}x{h}", "-r", str(fps), "-i", "-", *CS._code(fps), out], stdin=subprocess.PIPE, stderr=err)
+    try:
+        for n in range(frames):
+            u = n / max(1, frames - 1); t, left = n / fps, (frames - 1 - n) / fps; s = (1.0 + 0.10 * u) / 1.2; cx, cy = W * (0.5 + 0.03 * (u - 0.5) * u), H_ / 2      # it begins with the whole painting and goes slowly in
+            im = cv2.warpAffine(base, np.float32([[s, 0, w / 2 - s * cx], [0, s, h / 2 - s * cy]]), (w, h), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE).astype(np.float32) * light
+            b = a * min(1.0, max(0.0, (t - 0.3) / 0.4)); dark = min(1.0, t / 0.5, left / (frames / fps / 2 if close else 0.5))
+            pr.stdin.write(((im * (1 - b) + ink * b) * dark).clip(0, 255).astype(np.uint8).tobytes())
+        pr.stdin.close(); code = pr.wait()
+    except BrokenPipeError: code = pr.wait() or 1
+    finally: err.close()
+    if code:
+        with open(out + ".log", encoding="utf-8", errors="replace") as e: raise RuntimeError(f"a card was not drawn: {e.read()[-200:]}")
+
+def _card_sound(out, frames, fps, want, name):
+    """A card's sound: our own quiet piano made by code (storysound.tune), well under the films, coming and going softly."""
+    import numpy as np, soundfile as sf
+    from whatifs import shortab as AB, storysound as SS
+    n = frames * (RATE // fps); y = SS.tune("TENDER", int(n * SS._SR / RATE) + 1, SS._rng(name, "card")); y = np.interp(np.arange(n) * SS._SR / RATE, np.arange(len(y)), y)
+    y *= np.clip(np.minimum(np.arange(n) / (0.4 * RATE), (n - np.arange(n)) / (0.9 * RATE)), 0, 1); sf.write(out, np.repeat(y[:, None], 2, 1).astype(np.float32), RATE, subtype="FLOAT")
+    lu = AB.loudness(out)[0]; g = 10 ** ((want - CARD_UNDER - lu) / 20) if lu is not None and lu > -60 else 0.3
+    sf.write(out, np.repeat((y * g).clip(-0.5, 0.5)[:, None], 2, 1).astype(np.float32), RATE)
+
+def night_covers(p, pics, sec, wd, night=True):
+    """The joined film's two covers: a painting of each of its two best films with the true length on it; for the night gone dark and blue."""
+    import numpy as np
+    from PIL import Image
+    w, h = 1280, 720; Y, X = np.mgrid[0:h, 0:w]; edge = 1 - 0.55 * np.clip(np.hypot((X / w - 0.5) / 0.75, (Y / h - 0.5) / 0.75), 0, 1)[..., None]; out = []
+    for k, pic in enumerate(pics[:2], 1):
+        im = np.asarray(_wide(pic, w, h), np.float32); grey = im.mean(2, keepdims=True); im = (0.6 * im + 0.4 * grey) * np.float32([0.42, 0.50, 0.72]) * edge if night else im * edge
+        im = Image.fromarray(im.clip(0, 255).astype(np.uint8)).convert("RGBA")
+        im.alpha_composite(lettered((w, h), span(sec).upper(), tall=0.42, wide=0.9, at=(0.5, 0.34), ink=(255, 210, 63), most=0.32)); im.alpha_composite(lettered((w, h), "TO FALL ASLEEP" if night else "WHAT IF STORIES", tall=0.25, wide=0.8, at=(0.5, 0.71), most=0.2))
+        out.append(os.path.join(wd, f"cover{k}.jpg")); im.convert("RGB").save(out[-1], quality=93)
+    return out
+
+def story_covers(p, films, pics, wd):
+    """The full story's two covers: the first part's own cover and the last part's, each with a band that says FULL STORY."""
+    from PIL import Image, ImageDraw
+    from whatifs import drawn as DR, publish as PUB
+    out = []
+    for k, (f, pic) in enumerate(((films[0], pics[0]), (films[-1], pics[-1])), 1):
+        base = os.path.join(wd, f"was{k}.img")
+        try: PUB.drive_download(str(f["row"].get("cover") or "")[6:], base) if str(f["row"].get("cover") or "").startswith("drive:") else None; im = _wide(base, 1280, 720)
+        except Exception as x: log(f"joined film {p['id']}: a part's cover could not be read, its painting stands in: {scrub(x)[:100]}", "WARN", p["id"]); im = _wide(pic, 1280, 720)
+        d = ImageDraw.Draw(im); d.rectangle((0, 596, 1280, 720), fill=(23, 15, 28)); d.rectangle((0, 590, 1280, 598), fill=(255, 210, 63)); d.text((40, 660), "FULL STORY", font=DR.font(104), fill=(255, 210, 63), anchor="lm")      # left: YouTube's time stands lower right
+        out.append(os.path.join(wd, f"cover{k}.jpg")); im.save(out[-1], quality=93)
+    return out
+
+
 # ------------------------------------------------------------------ one film, step by step
 def _source(fid):
     """One film of the join: its row, its finished paper (comicfilm.paper_of), its master from Drive, where it is cut."""
@@ -382,10 +607,15 @@ def _source(fid):
         from whatifs import drift as DR
         if DR.away(e) or disk_full(e): raise
         raise Held(f"a film of it ({(row or {}).get('title') or fid}) could not be had: {scrub(e)[:120]}")
-    if not rec or rec.get("drawer") != "stage": raise Held(f"a film of it ({row.get('title') or fid}) has no record of our stage")
+    from whatifs import paintfilm as PF
+    if not rec or not (rec.get("drawer") == "stage" or PF.is_painted(rec)): raise Held(f"a film of it ({row.get('title') or fid}) has no record of our stage or our painters")
     return {"row": row, "rec": rec, "path": path, "cut": min(cut_at(rec["lines"], rec["clock"]), float(_probe(path) or 0)), "times": CW.times(rec["clock"])[0]}
 
 def _build(p, wd, now):
+    """The joined film's file and its row, by the road its paper names."""
+    return (_build_cards if p.get("cards") else _build_words)(p, wd, now)
+
+def _build_words(p, wd, now):
     """Words, voice, pictures, the file, the cover: each paid step kept before the next. Ends with the film's row on Specials."""
     from whatifs import publicdoor as DOOR, shorts2 as SH
     have = SF._back(p, wd); out = p.get("out")      # A KILLED JOB PAYS NOTHING TWICE: what went out with it and was not kept
@@ -444,6 +674,77 @@ def _build(p, wd, now):
     _row({"ts": iso(now), "id": fid, "kind": KIND, "format": FORMAT, "title": name, "status": DOOR.NO_VERDICT, "checks": "code: size, length, sound, chapters, title", "premise": "our own long films, joined into one",
           "sec": round(sec, 1), "script": "\n".join(x for part in says for x in part), "line_map": SPL._js(rec), "yt_id": "", **kept})
 
+def ending(f, fps, whole=False):
+    """(its frames in the joined film, the seconds it fades). It goes in the quiet after its last word: at most REST_S after it, never into the next word; whole = it runs to its own end."""
+    full = float(_probe(f["path"]) or 0); W = [w for w in f["rec"]["clock"]["words"] if w.get("w")]
+    if whole: return math.floor(full * fps + 1e-6), 0.04
+    cut = f["cut"]; last = max((w["t1"] for w in W if w["t0"] < cut - 1e-6), default=cut); nxt = min((w["t0"] for w in W if w["t0"] >= cut - 1e-6), default=full)
+    n = math.floor(min(full, max(cut, min(nxt, last + REST_S))) * fps + 1e-6); return n, round(min(FADE_S, max(0.04, n / fps - last)), 3)
+
+def _pace(films, kind):
+    """Pictures a second of the joined film: the films' own, so nothing stutters; half of it in the night film (a calm picture, half the machine time)."""
+    def rate(path):
+        a, _, b = (_probe(path, "stream=r_frame_rate") or "").partition("/")
+        try: return round(float(a) / float(b or 1))
+        except (ValueError, ZeroDivisionError): return 0
+    top = max(rate(f["path"]) for f in films); top = top if top in (25, 30, 50, 60) else 30
+    return {50: 25, 60: 30}.get(top, top) if kind == NIGHT else top
+
+def _chapters(films, starts, lengths, kind):
+    """[[second, name]]: one a film, named by its title; in a full story each part's own chapters."""
+    from whatifs import setjudge as SJ
+    if kind != STORY: return [[round(t, 2), str(f["row"].get("title") or f"Story {k}")] for k, (f, t) in enumerate(zip(films, starts), 1)]
+    out = []
+    for k, (f, t, sec) in enumerate(zip(films, starts, lengths), 1):
+        try: own = CF.chapters(f["rec"], f["rec"]["clock"])
+        except Exception as x: log(f"joined film: the chapters of part {k} could not be read: {scrub(x)[:100]}", "WARN"); own = []
+        own = [c for c in own if c[0] <= sec - SJ.CHAPTER_S]
+        if not own or own[0][0] > 0: own = [[0.0, str(f["row"].get("title") or "")], *own]
+        while out and k > 1 and t - out[-1][0] < SJ.CHAPTER_S: out.pop()
+        for i, (s, name) in enumerate(own):
+            if i and t + s - out[-1][0] < SJ.CHAPTER_S: continue
+            out.append([round(t + s, 2), f"Part {k}: {name}" if not i else str(name)])
+    return out
+
+def _build_cards(p, wd, now):
+    """A joined film out of what we have: no word is written, no voice and no picture bought. The films, each softly gone after its last word; between two of them the next one's widest painting with its title question
+    (in a full story only a breath of dark); at the end of the night film a good night. Everything is made again by a job that comes after a killed one: it costs only minutes."""
+    from whatifs import publicdoor as DOOR, shorts2 as SH
+    kind, night = p.get("kind") or DAY, p.get("kind") == NIGHT
+    if (inr := draw_inr()) > 0: _pays(p, "its machine minutes", inr)
+    SF._clock(MINUTES["join"]); films = [_source(f) for f in p["films"]]; n = len(films)
+    if not _still_public([f["row"] for f in films]): raise Held("a film of it is not public on YouTube any more")
+    fps = _pace(films, kind); pics = [painting(f, wd, k) for k, f in enumerate(films)]; want = NIGHT_LUFS if night else S("SHORT_LUFS", float); want = want if want < 0 else -14.0
+    seq, lines, words, marks, starts, lengths, t = [], [], [], [], [], [], 0
+
+    def card(k, pic, text, sec, close=False):
+        nonlocal t
+        v, a, m = os.path.join(wd, f"c{k}.mp4"), os.path.join(wd, f"c{k}.wav"), round(sec * fps)
+        _card(pic, text, v, m, fps, 0.7 if night else 1.0, close); _card_sound(a, m, fps, want, f"{p['id']}|{k}"); seq.append({"kind": "end" if close else "bridge", "video": v, "sound": a, "frames": m}); t += m
+
+    for k, f in enumerate(films):
+        if k and kind == STORY: b = _black(wd, fps); seq.append(b); t += b["frames"]
+        elif k: card(k, pics[k], question(f["row"].get("title")), CARD_S)
+        frames, fade = ending(f, fps, kind == STORY and k == n - 1); v, a = os.path.join(wd, f"f{k}.mp4"), os.path.join(wd, f"f{k}.wav")
+        _picture_piece(f["path"], v, frames, fps, fade); _sound_piece(f["path"], a, frames, fps=fps, fade=fade, night=night); starts.append(t / fps); lengths.append(frames / fps)
+        for say, c in zip((str(l.get("say") or "") for l in f["rec"]["lines"]), f["rec"]["clock"]["lines"]):      # the captions: each line that is heard, at its second here
+            got = [dict(x, t0=round(x["t0"] + t / fps, 3), t1=round(x["t1"] + t / fps, 3)) for x in f["rec"]["clock"]["words"][c["first"]:c["last"] + 1] if x["w"] and x["t0"] < frames / fps - 1e-6]
+            if got: lines.append({"say": say}); marks.append({"first": len(words), "last": len(words) + len(got) - 1, "who": ""}); words.extend(got)
+        seq.append({"kind": "film", "video": v, "sound": a, "frames": frames}); t += frames; os.remove(f["path"])      # this machine's copy only: nine films and their pieces fill its disk
+    if night: card(n, pics[-1], "Good night", NIGHT_END_S, close=True)
+    fid = p["id"]; path = os.path.join(wd, f"{fid}.mp4"); join(seq, path, night=night); sec = float(_probe(path)); titles = [str(f["row"].get("title") or "") for f in films]; chapters = _chapters(films, starts, lengths, kind)
+    had = [r.get("title") for r in store().rows("Specials") if r.get("format") == FORMAT and str(r.get("id")) != fid]
+    name = night_title(sec, had) if night else story_title(titles[0], n) if kind == STORY else f"{span(sec)} of What If Stories"
+    cv = story_covers(p, films, pics, wd) if kind == STORY else night_covers(p, [pics[i] for i in p["best"]], sec, wd, night)
+    SF._store(p, "covers", wd, [os.path.basename(c) for c in cv])
+    with open(os.path.join(wd, "comic.json"), "w", encoding="utf-8", newline="\n") as h:      # what comicfilm.send reads
+        json.dump({"id": fid, "title": name, "wish": "", "seconds": sec, "chapters": chapters, "lines": lines, "clock": {"words": words, "lines": marks}, "desc": describe(sec, chapters, films, kind), **({"tags": list(NIGHT_TAGS)} if night else {})}, h)
+    SF._store(p, "rec", wd, ["comic.json"]); kept = SH._keep_master(fid, path, cv[0], now)
+    if not kept.get("file"): raise Waits("Drive did not keep the finished film: the next job tries again")
+    rec = {"kind": kind, "fps": fps, "films": p["films"], "parts": [[x["kind"], x["frames"]] for x in seq], "chapters": chapters}
+    _row({"ts": iso(now), "id": fid, "kind": KIND, "format": FORMAT, "title": name, "status": DOOR.NO_VERDICT, "checks": "code: size, length, sound, chapters, title", "premise": "the parts of one story, joined" if kind == STORY else "our own long films, joined into one",
+          "sec": round(sec, 1), "script": "\n".join(titles), "line_map": SPL._js(rec), "yt_id": "", **kept})
+
 def make(p, wd, now):
     """The film as far as this job carries it: built once, then judged by the door. Returns its row."""
     from whatifs import publicdoor as DOOR
@@ -458,13 +759,35 @@ def make(p, wd, now):
 
 
 # ------------------------------------------------------------------ its check: code alone (each film in it passed its own)
+def loud_walk(path):
+    """[(second, how loud the 0.4 s before it are)] of a finished file, ten a second (ffmpeg's EBU R128 meter)."""
+    said = subprocess.run(["ffmpeg", "-nostats", "-hide_banner", "-i", str(path), "-vn", "-af", "ebur128", "-f", "null", "-"], capture_output=True, text=True, timeout=1800).stderr
+    return [(float(t), float(m)) for t, m in re.findall(r"\bt:\s*([\d.]+)\s+TARGET:\s*\S+ LUFS\s+M:\s*(-?[\d.]+)", said)]
+
+def uneven(walk, rec, whole):
+    """[fault] of the night film's sound: a film in it that stands off the whole, a moment that would wake somebody."""
+    if not walk: return ["its sound could not be walked through"]
+    fps, t, k, bad = rec.get("fps", FPS), 0, 0, []
+    for what, n in rec["parts"]:
+        a, b = t / fps + 0.4, (t + n) / fps; t += n
+        if what != "film": continue
+        k += 1; m = [10 ** (x / 10) for s, x in walk if a <= s <= b and x > -70]
+        if not m: bad.append(f"film {k} of it cannot be heard"); continue
+        gate = sum(m) / len(m) / 10; m = [x for x in m if x >= gate]; lu = 10 * math.log10(sum(m) / len(m))      # as the meter counts a whole: what lies 10 LU under it is a pause
+        if abs(lu - whole) > NIGHT_JUMP: bad.append(f"film {k} of it stands {lu - whole:+.1f} LU off the whole, {NIGHT_JUMP:g} is the most")
+    s, top = max(walk, key=lambda x: x[1])
+    if top - whole > NIGHT_HIT: bad.append(f"at {s:.0f} s it is {top - whole:.1f} LU over the whole, {NIGHT_HIT:g} is the most")
+    return bad
+
 def measured(path, rec, name):
-    """[fault] of the finished file: its size, its length against its parts, its loudness, its chapters, and that its title names no longer time than it has."""
+    """[fault] of the finished file: its size, its length against its parts, its loudness, its chapters, and that its title names no longer time than it has; of the night film also that no film in it is louder than the others and nothing in it is loud."""
     from whatifs import joinfilm as JF, setjudge as SJ, shortab as AB
-    size = _probe(path, "stream=width,height"); sec = float(_probe(path) or 0); want = sum(n for _k, n in rec["parts"]) / FPS; lu = AB.loudness(path)[0]; bad = []
+    size = _probe(path, "stream=width,height"); sec = float(_probe(path) or 0); want = sum(n for _k, n in rec["parts"]) / rec.get("fps", FPS); kind = rec.get("kind") or DAY; band = NIGHT_BAND if kind == NIGHT else JF.LUFS; lu = AB.loudness(path)[0]; bad = []
     if size != f"{SIZE[0]}x{SIZE[1]}": bad.append(f"it is {size or 'no picture'}, not {SIZE[0]}x{SIZE[1]}")
     if abs(sec - want) > 0.5: bad.append(f"it runs {sec:.1f} s and its parts {want:.1f} s")
-    if S("SHORT_LUFS", float) < 0 and (lu is None or not JF.LUFS[0] <= lu <= JF.LUFS[1]): bad.append(f"it is {lu if lu is not None else 'not'} LUFS loud; {JF.LUFS[0]:g} to {JF.LUFS[1]:g}")
+    if S("SHORT_LUFS", float) < 0 and (lu is None or not band[0] <= lu <= band[1]): bad.append(f"it is {lu if lu is not None else 'not'} LUFS loud; {band[0]:g} to {band[1]:g}")
+    if kind == NIGHT and lu is not None: bad += uneven(loud_walk(path), rec, lu)
+    if kind == STORY: return bad + SJ.chapters(rec["chapters"], sec, len(rec["films"]))      # its title is the first part's and names no time; two parts may have two chapters
     said = re.match(r"(?:(\d+) Hours? ?)?(?:(\d+) Minutes? )?(?:(\d+) Seconds? )?", name)
     if sum(int(x or 0) * k for x, k in zip(said.groups(), (3600, 60, 1))) > sec: bad.append("its title names a longer time than it has")
     return bad + SJ.chapters(rec["chapters"], sec)
@@ -496,9 +819,9 @@ def due(now=None):
     """What a job would do now: "send" a passed joined film, "film" (begin or go on), "" = nothing. Reading only. Only while comic films are on, never in his pause."""
     from whatifs import manage as MG, publicdoor as DOOR
     now = now or now_utc()
-    if not (S("HOUR_ON", bool) and S("COMIC_ON", bool)) or MG.paused() or S("CHANNEL_SHUT_AT"): return ""
-    p = current(); after = parse_iso((p or {}).get("after"))
-    what = "send" if unsent(now) else ("" if after and now < after else "film") if p else "film" if ready(now) else ""
+    if not ((_on(DAY) or _on(STORY)) and S("COMIC_ON", bool)) or MG.paused() or S("CHANNEL_SHUT_AT") or shut(now): return ""
+    p = current(); after = parse_iso((p or {}).get("after")); up = unsent(now)
+    what = "send" if up and _on(_kind(up)) else ("" if after and now < after or not _on(p.get("kind")) else "film") if p else "film" if wanted(now)[1] else ""
     return "" if what and DOOR.youtube_refuses() else what
 
 def _tell(p, line, key="hour_none"):
@@ -545,7 +868,8 @@ def _film(now):
     p["jobs"] = int(p.get("jobs") or 0) + 1; p.pop("after", None); _keep(p, now)
     try:
         if p["jobs"] > JOBS_MOST: raise Held(f"{JOBS_MOST} jobs did not finish it")
-        if not G.film_holds(p["id"], max(0.0, S("HOUR_MAX_INR", float) - CF._had(p["id"]))): raise Waits("money: another job holds the last of this month's money")
+        most = draw_inr() if p.get("cards") else max(0.0, S("HOUR_MAX_INR", float) - CF._had(p["id"]))      # a film of cards buys nothing: only its machine minutes are held for it
+        if most and not G.film_holds(p["id"], most): raise Waits("money: another job holds the last of this month's money")
         row = make(p, os.path.join(WORK, p["id"]), now)
     except Waits as x:
         log(f"joined film {p['id']}: {scrub(x)[:200]}", "INFO", p["id"])

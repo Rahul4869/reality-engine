@@ -88,6 +88,7 @@ def _wish_row(w, now=None):
         out["from_comment"] = {"said": " ".join(str(fc.get("said") or "").split())[:160], "by": " ".join(str(fc.get("by") or "").split())[:60]}
         if w.get("source") in ("comment", "owner"): out["source"] = w["source"]
         if w.get("state") in ("waiting", "taken"): out["state"] = w["state"]
+    if isinstance(w, dict) and w.get("own_reel"): out["own_reel"] = True      # out of a Reel of ours that took off (breakout.hand_reels)
     if hit:
         out["hit"] = hit
         got = _views(w.get("views")) if isinstance(w, dict) else None
@@ -104,6 +105,7 @@ def file_wishes(wishes, now=None):
         d = _wish_row(w, now)
         if d: SPL._row(WISH, _id("CW", d["wish"]), now, json=json.dumps(d))
 COMMENT_WISHES_MAX = 5
+CAPTION_WORDS = 14      # as a viewer's own "what if ..." (wish_from_comment)
 COMMENT_WISHES_KEEP = 20
 _WHAT_IF = re.compile(r"^what\s+if\b", re.I)
 
@@ -118,6 +120,15 @@ def wish_from_comment(text):
     if COM.triage(raw) == "spam_risk" or any(x.search(raw) for x in (COM.BAD, COM.LINK, COM.WISH_LEAVE, COM.ORDER, PII)): return ""
     if unsafe(line=raw): return ""
     return raw
+
+
+def wish_from_caption(text):
+    """The wish in the text of a Reel of ours that a person posted: its first sentence without tags, names and links, of at most CAPTION_WORDS words; "" = it has none, or one that may not be used."""
+    from whatifs import community as COM
+    from whatifs.insights import PII
+    t = re.sub(r"https?://\S+|[#@]\S+", " ", str(text or "")).strip(); t = " ".join(re.split(r"(?<=[.!?])\s|\n", t, maxsplit=1)[0].encode("ascii", "ignore").decode().split())
+    if not 3 <= len(t.split()) <= CAPTION_WORDS or COM.unfit(t) or any(x.search(t) for x in (COM.BAD, COM.LINK, PII)) or unsafe(line=t): return ""
+    return t
 
 
 def waiting_comment_wishes():
@@ -219,7 +230,7 @@ def round_wishes(found, now):
     rest = [d for d in ws if not isinstance(d.get("from_comment"), dict)]
     hits = [d for d in rest if d.get("hit")]
     others = [d for d in rest if not d.get("hit")]
-    picked = viewers + (hits + others)[:max(0, slots - len(viewers))]
+    picked = viewers + ([d for d in others if d.get("own_reel")][:1] + hits + [d for d in others if not d.get("own_reel")])[:max(0, slots - len(viewers))]
     k = now.toordinal() * FROM_WISHES
     own = [OWN_WISHES[(k + i) % len(OWN_WISHES)] for i in range(len(OWN_WISHES))]
     return picked + [{"wish": w} for w in own if w not in {d["wish"] for d in picked} and free(w)][:FROM_WISHES - len(picked)]
@@ -559,8 +570,8 @@ def _made():
 def _ends():
     """K40: the one line of our best and our worst films (longlearn.ends_line), "" while it cannot be had."""
     try:
-        from whatifs import longlearn
-        return longlearn.ends_line("idea")
+        from whatifs import breakout, longlearn
+        return "\n\n".join(x for x in (longlearn.ends_line("idea"), breakout.reels_line()) if x)
     except Exception as e:
         from whatifs.core import log, scrub
         log(f"comic ideas: our best and worst were not read ({scrub(e)[:80]})", "WARN"); return ""

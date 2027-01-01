@@ -91,11 +91,11 @@ def test_fake_mode_never_calls_out(monkeypatch, tmp_path):
 def test_seconds_match_the_request_bodies():
     """The seconds a clip is booked with are the seconds its request body asks the seller for (samplekinds.BODY), kind for kind."""
     clips = sorted(k for k, v in SK.KINDS.items() if v["ext"] == "mp4")
-    assert sorted(SL.SECONDS) == clips and len(clips) == 10, (sorted(SL.SECONDS), clips)
+    assert sorted(SL.SECONDS) == clips and len(clips) == 20, (sorted(SL.SECONDS), clips)
     pair = (_png(), "image/png")
     for kind in clips:
         body = SK.BODY[kind]("the wind turns", pair, (), None, 1, SK.KINDS[kind]["model"])
-        asked = body["duration"] if "duration" in body else body["response_format"]["duration"]
+        asked = body["duration"] if "duration" in body else str(body["num_frames"] / body["fps"]) if "num_frames" in body else body["response_format"]["duration"]
         assert float(re.fullmatch(r"(\d+(?:\.\d+)?)s?", str(asked)).group(1)) == float(SL.SECONDS[kind]), (kind, asked, SL.SECONDS[kind])
         assert SL.item(kind) == "hero_clip" and SL.units(kind) == SL.SECONDS[kind]
     assert SL.item("pic_google") == SL.item("pic_plain") == "image" and SL.units("pic_plain") == 1

@@ -61,6 +61,9 @@ def test_without_wears_every_byte_is_as_before_part_o_but_for_at_first():
     orders = [FP.order(s).replace("Wears at first ", "Wears ") for s in sheets]
     clips = [FP.words(s) for s in FP.shots(flow, {FP.field(n): {"pic": "a.png"} for n in range(1, 5)})]
     was = re.sub(r"a loud neon glow[^.]*?along every edge", "hot magenta neon from one side and electric cyan from the other along every edge", order(script, 2))      # K34c: the glow took the kind's colour; nothing else moved
+    was = was.replace("clear black ink outline, rich painted light and depth,", "black ink outline, flat colour,")      # 31 Dec 2026: the thumbnail is ordered in the film's own painted look; nothing else moved
+    second = r" in each person's first picture; the exception is field [^,]*, somebody a second time, half from the side"      # and the people's page no longer says front and half from the side of one field, nor forbids a sleepy face
+    orders = [re.sub(second, "", o).replace("nobody looks bored or empty", "nobody looks bored, sleepy or empty") for o in orders]
     assert sum_(was) == "afc924f66a483a828ef49476dd3e0ce930f14113c9bacc8df90bc75453207cf6"
     assert sum_(*orders) == "cc26bfe86bb4ac8ee21eb237f6966aa1329be1fec9cba40e77eee9f3c69cb2e0"
     assert sum_(*clips) == "56bba67f7632d1d21d9d126c3e22830963524b63ef8c2dc47ce0152aeafbd115"

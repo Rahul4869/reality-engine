@@ -442,7 +442,7 @@ def mark_channel():
     _moved(got); set_setting("YT_CHANNEL_MARK", got); status(step, True, f"films go to {who.split(' (its id')[0]}")
     _key_is_good(); return ""
 
-OF_THE_CHANNEL = ("REACH_JOB_ID", "REACH_LAST_CREATED", "YPP_PROGRESS", "OWN_FILMS_FIRST")      # cells that speak of the channel our numbers were read on
+OF_THE_CHANNEL = ("REACH_JOB_ID", "REACH_LAST_CREATED", "YPP_PROGRESS", "YPP_REVIEW", "OWN_FILMS_FIRST")      # cells that speak of the channel our numbers were read on
 
 def _moved(got):
     """24 Dec 2026: the channel `got` is about to be marked. Is it another than the one this Sheet's numbers speak of (YT_CHANNEL_WAS; none written yet: a key of its own, which mark_channel proved to open another channel
@@ -1491,12 +1491,43 @@ def _ig_finish(ig, cid, base=None, before=None):
     if not mid: raise RuntimeError(f"IG publish: {p}")
     return mid
 
-def ig_reel_params(caption, cover_url=None, thumb_offset_ms=None, audio_name="", trial="", ai=None):
+class Asked(str):
+    """A caption that is the question of a poll, with its two answers: it goes every road a caption goes."""
+    poll = None
+    def __new__(cls, text, poll): s = super().__new__(cls, text); s.poll = tuple(poll); return s
+
+def poll_json(poll):
+    """The two answers as Instagram takes them, "" = they do not fit: 1 to 25 letters each, the whole at most 200 (Meta: Instagram Platform, Content Publishing, "Caption Add-ons",
+    developers.facebook.com/documentation/instagram-platform/content-publishing/caption-add-ons, read 1 Jan 2027: photos, carousels and reels of an account with Facebook Login; a caption is needed and is the question; nothing can be changed after)."""
+    got = [" ".join(str(x or "").split()) for x in poll or ()]
+    if len(got) != 2 or not all(1 <= len(x) <= 25 for x in got) or got[0].lower() == got[1].lower(): return ""
+    out = json.dumps({"option_a": got[0], "option_b": got[1]}, ensure_ascii=False, separators=(",", ":")); return out if len(out) <= 200 else ""
+
+def ig_poll(mid):
+    """What the poll under one Reel of ours says: ({"option_a", "option_b", "option_a_votes_percentage" 0.0 to 1.0, ..., "total_votes", "expiration_timestamp"}, ""), ({}, "") = the post has no poll, (None, why) = not known. One call of its own (Meta: IG Media,
+    "Poll Attachment", developers.facebook.com/documentation/instagram-platform/instagram-graph-api/reference/ig-media/poll_attachment, read 1 Jan 2027: null = no poll on it; right instagram_basic)."""
+    if FAKE or not mid:
+        p = _fault("instagram", "poll"); sent = (_fake_get("instagram", mid).get("sent") or {}).get("poll_attachment") if mid else ""
+        return (None, p) if isinstance(p, str) else (p, "") if p is not None else (dict(json.loads(sent), total_votes=0), "") if sent else ({}, "")
+    try: r = requests.get(gv() + f"{mid}/poll_attachment", headers=MH(), timeout=30).json()
+    except Exception as e: return None, f"Instagram did not answer: {scrub(e)[:120]}"
+    if not isinstance(r, dict) or r.get("error") or "poll_attachment" not in r: return None, f"Instagram did not say: {scrub((r.get('error') or {}).get('message') if isinstance(r, dict) else '')[:120]}"
+    got = r["poll_attachment"] if isinstance(r["poll_attachment"], dict) else {}
+    return (dict(got, expiration_timestamp=_meta_time(got["expiration_timestamp"])) if got.get("expiration_timestamp") else got), ""
+
+def _meta_time(s):
+    """Meta's time ("2027-01-20T12:00:00+0000") as every time of ours is written ("...Z"); "" = it could not be read."""
+    import datetime as dt
+    try: return iso(dt.datetime.strptime(str(s), "%Y-%m-%dT%H:%M:%S%z").astimezone(dt.timezone.utc))
+    except ValueError: return ""
+
+def ig_reel_params(caption, cover_url=None, thumb_offset_ms=None, audio_name="", trial="", ai=None, poll=None):
     """v12 V2c-b2: the parameters of an Instagram Reel container, built WITHOUT a network call (the upload sends exactly these). cover_url wins over
     thumb_offset_ms (Instagram's own rule); audio_name names the Reel's audio (it can be named once); trial = a graduation strategy ('SS_PERFORMANCE'
     or 'MANUAL') makes it a Trial Reel - shown to non-followers only, so share_to_feed is not sent with it; ai = Meta's AI self-disclosure
-    (None = the Settings cell META_AI_LABEL_ON)."""
+    (None = the Settings cell META_AI_LABEL_ON); poll = the two answers of a poll whose question is the caption (or an Asked caption brings them)."""
     base = {"media_type": "REELS", "caption": whole_text(caption, 2100)}
+    if base["caption"] and (two := poll_json(poll or getattr(caption, "poll", None))): base["poll_attachment"] = two
     if trial: base["trial_params"] = json.dumps({"graduation_strategy": str(trial)})
     else: base["share_to_feed"] = "true"
     if (S("META_AI_LABEL_ON", bool) if ai is None else ai): base["is_ai_generated"] = "true"              # v10.1: Meta AI self-disclosure (verified 8 Nov 2026)
@@ -1602,11 +1633,48 @@ def ig_plays(mid):
     """Row 49 (24 Dec 2026): (how often one Reel of ours was played on Instagram, "") or (None, why). Meta's media insights, metric `views` (up to 48 hours behind; an empty answer = not there yet).
     Its Page key needs the right instagram_manage_insights; without it Meta answers with an error, and that is the why."""
     if FAKE or not mid: n = _fault("instagram", "plays"); return (n, "") if n is not None else (None, NOT_YET)
-    try: r = requests.get(gv() + f"{mid}/insights", headers=MH(), params={"metric": "views"}, timeout=30).json()
-    except Exception as e: return None, f"Instagram did not answer: {scrub(e)[:120]}"
-    if r.get("error"): return None, f"Instagram refused it (code {r['error'].get('code')}): {scrub(r['error'].get('message'))[:160]}"
-    try: return int(next(x for x in r.get("data") or [] if x.get("name") == "views")["values"][0]["value"]), ""
-    except (StopIteration, KeyError, IndexError, TypeError, ValueError): return None, NOT_YET
+    got, why, _code = _insights("Instagram", f"{mid}/insights", ("views",)); n = got.get("views")
+    return (int(n), "") if n is not None else (None, why or NOT_YET)
+
+IG_SIGNALS = ("views", "reach", "shares", "reposts", "saved", "ig_reels_avg_watch_time", "reels_skip_rate")      # Meta's page "Instagram Media Insights", 17 Dec 2026
+IG_IN_DEVELOPMENT = ("reels_skip_rate",)      # the page marks it so (views too, which has answered since 2025 and is what everything here is read by)
+def _insights(who, path, names):
+    """({metric: number}, why not, Meta's error code or None): one insights call. A metric Meta leaves out of its answer is not there yet, never 0."""
+    try: r = requests.get(gv() + path, headers=MH(), params={"metric": ",".join(names)}, timeout=30).json()
+    except Exception as e: return {}, f"{who} did not answer: {scrub(e)[:120]}", None
+    if r.get("error"): return {}, f"{who} refused it (code {r['error'].get('code')}): {scrub(r['error'].get('message'))[:160]}", r["error"].get("code")
+    out = {}
+    for x in r.get("data") or []:
+        try: out[str(x["name"])] = float(x["values"][0]["value"])
+        except (KeyError, IndexError, TypeError, ValueError): continue
+    return out, "", None
+
+def ig_signals(mid):
+    """1 Jan 2027: ({"views", "reach", "shares", "reposts", "saved", "ig_reels_avg_watch_time" (ms), "reels_skip_rate"}: what Instagram says of one Reel, "") or ({}, why). One call; when Meta refuses the list it is asked once more
+    without the metrics still in development, and then for the plays alone, so that one refused word never loses the others. A key without the right is not asked again."""
+    if FAKE or not mid:
+        n, why = ig_plays(mid); got = {**({"views": n} if n is not None else {}), **(_fault("instagram", "signals") or {})}; return got, "" if got else why
+    got, why, code = _insights("Instagram", f"{mid}/insights", IG_SIGNALS)
+    for names in ([m for m in IG_SIGNALS if m not in IG_IN_DEVELOPMENT], ["views"]):
+        if code in (None, 10, 190, 200): break
+        got, why, code = _insights("Instagram", f"{mid}/insights", names)
+    return got, why or ("" if got else NOT_YET)
+
+def ig_newest(n=10):
+    """The newest n Reels of the account, however they were posted: [{"id", "ts", "caption"}]; None = Instagram did not say."""
+    if FAKE: return _fault("instagram", "newest", [])
+    try: r = requests.get(gv() + f"{S('IG_USER_ID')}/media", headers=MH(), params={"fields": "id,timestamp,caption,media_product_type", "limit": 2 * n}, timeout=30).json()
+    except Exception: return None
+    if r.get("error") or not isinstance(r.get("data"), list): return None
+    got = [{"id": str(x["id"]), "ts": _meta_time(x.get("timestamp")), "caption": str(x.get("caption") or "")} for x in r["data"] if x.get("id") and x.get("media_product_type") == "REELS"][:n]
+    if bad := [x["id"] for x in got if not x["ts"]]: log(f"the time of {len(bad)} Reel(s) on Instagram could not be read: they are not judged", "WARN")
+    return got
+
+def fb_plays(vid):
+    """1 Jan 2027: (how often one Reel of ours was played on Facebook, replays too, "") or (None, why), as ig_plays. Meta's page "Video Insights", Reels metrics: fb_reels_total_plays; its Page key needs the right read_insights."""
+    if FAKE or not vid: n = _fault("facebook", "plays"); return (n, "") if n is not None else (None, NOT_YET)
+    got, why, _code = _insights("Facebook", f"{vid}/video_insights", ("fb_reels_total_plays",)); n = got.get("fb_reels_total_plays")
+    return (int(n), "") if n is not None else (None, why or NOT_YET)
 
 def fb_reel_finish(description, vid, ai=None):
     """v12 V2c-b2: the parameters of the call that publishes a Facebook Reel, built WITHOUT a network call (ai = Meta's AI self-disclosure; None = the
