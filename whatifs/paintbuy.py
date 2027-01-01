@@ -1901,6 +1901,8 @@ def sheet_ready(fid, sheet, wd=None, buy=None, pays=None, look=None, vision=None
             from whatifs import storyrun as STR
             if pays is None or _pays(fid, float(STR.look_inr()), pays):
                 ok_m, fault_m = _check_moment([f["file"] for f in last["fields"]], sheet, look, ep); filled = sheet.pop("_filled", None) or {}
+                if ok_m is None and (pays is None or _pays(fid, float(STR.look_inr()), pays)):      # Job 125, here too: no answer is asked once more before the page is kept unlooked
+                    ok_m, fault_m = _check_moment([f["file"] for f in last["fields"]], sheet, look, ep); filled = sheet.pop("_filled", None) or filled
             gone_i = sheet.pop("_wrong", None) or []
             if sheet.pop("_plain", False):
                 from whatifs import tellkind as TK

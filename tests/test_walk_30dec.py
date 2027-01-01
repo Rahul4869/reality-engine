@@ -455,7 +455,7 @@ def test_v_our_people_are_attractive_grown_ups_and_a_child_is_never_ordered_or_a
     monkeypatch.setattr(PB, "buy_sheet", lambda *a, **k: n.append(1) or str(pic)); monkeypatch.setattr(PB, "cut", lambda *a, **k: {"faults": [], "fields": [{"name": f"f{k}", "file": str(pic), "ok": True} for k in range(4)]}); monkeypatch.setattr(PB, "_first", lambda *a: None); monkeypatch.setattr(PB, "_remember", lambda *a: None); monkeypatch.setattr(PB, "_clean", lambda *a: {})
     monkeypatch.setattr(PB, "_ask", lambda look, system, prompt, *a: asked.append(prompt) or json.dumps({"fields": [{}] * 4, "same": True, "wanted": False, "ok": True, "fault": "", "faces": [], "wrong": [False] * 4} | ({"wanted": [True, False, True, True]} if "MOMENT" in prompt else {})))
     for s in (fig(), two(flow="cast", text="t")):
-        n.clear(); assert PB.sheet_ready("x", s, str(tmp_path), buy=lambda *a, **k: None)["ready"] and len(n) == 2      # one more try, then a note: a face stops no film
+        n.clear(); assert PB.sheet_ready("x", s, str(tmp_path), buy=lambda *a, **k: None)["ready"] and len(n) == 1      # K83 (his item 1931): a plain face is a note, no second painting: a face stops no film
     n.clear(); asked.clear(); assert PB.sheet_ready("x", fig(look="a boy of nine"), str(tmp_path), buy=lambda *a, **k: None)["ready"] and len(n) == 1 and "wanted" not in asked[0]
 
 def test_v_off_the_painted_road_nothing_is_added(setting):

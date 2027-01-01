@@ -75,9 +75,9 @@ def test_a_small_fault_is_not_looked_at_twice(shop, looks):
 def test_the_shoe_story_names_its_sign_and_every_look_at_him_asks_for_it():
     st = tale("shoes"); you = st["figures"][0]; assert "ORANGE" in you["sign"] and "no shoe" in you["sign"] and SP._sign(st, 4) == SP._sign(st, 11) != "" == SP._sign(st, 2) == SP._sign(st, 14)
 
-def test_a_missing_sign_is_a_fault_that_is_made_again_and_never_holds_the_film(shop, looks):
+def test_a_missing_sign_is_a_note_and_never_holds_the_film(shop, looks):
     st = first(); st["figures"][0]["sign"] = "a red scarf round the neck"; me = st["figures"][0]["id"]; a = next(k for k in ST.filmed(st) if me in ST.shots(st)[k - 1]["figures"]); other = [k for k in ST.filmed(st) if me not in ST.shots(st)[k - 1]["figures"]]
-    looks.first = {a: [grave("sign", "the scarf is not there")]}; looks.second = YES; r = shop(st); assert shop.clips.count(a) == 2 and r["stood_in"] == [] and r["soft"][a] == ["sign"]
+    looks.first = {a: [grave("sign", "the scarf is not there")]}; looks.second = YES; r = shop(st); assert shop.clips.count(a) == 1 and r["stood_in"] == [] and r["soft"][a] == ["sign"]      # K83 (his item 1931): no second clip for it
     due = [p for w, p, _s in looks.asked if w == "first" and "a red scarf round the neck" in p]; assert due and all("sign" in p for p in due) and not any(ST.seen(ST.shots(st)[k - 1]) in p for p in due for k in other)
 
 def test_a_story_without_a_sign_is_not_asked_for_one(shop, looks): shop(first()); assert not any("THE SIGN" in p for _w, p, _s in looks.asked)
