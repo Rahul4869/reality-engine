@@ -2194,7 +2194,7 @@ def _run(lid, now):
     if made_row and made_row.get("made"): return _closed(lid, st, p, now, {"ok": True, "id": ep, "did": "was made"}, wd=wd)      # its row stands: Publishing and shorts2.hand_again have it from here
     ok, why = DOOR.may_start("short", now, form=STR.FORM, scene=True)
     own = free_short(p)
-    if ok: ok, why = SH._budget_ok(G.SHORT_ASKS_INR, now, free=True) if own else SH._budget_ok(0.0, now)      # a scene costs no rupee of its own; the month's room for a Short is asked as for every Short
+    if ok: ok, why = SH._budget_ok(G.SHORT_ASKS_INR, now, free=True) if own else SH._budget_ok(G.film_short_inr(), now)      # its own words and its judge; 2 Jan 2027: asked for Rs 0 they were booked behind no door
     if ok and not own and free_most() and not p.get("alive_asked") and (_month_made(now) >= S("SCENE_SHORTS_MONTH", int) if p.get("follow_up") else len(good) >= _room_new(now) + F7.extra(lid)): ok, why = False, "it needs new pictures, and the month has no place for one more Short of that kind"      # a hit's next scene is one Short more than its film's own, but never one more than the month's (follow_due leaves that to this line while the cell stands)
     if ok and not own and not p.get("alive_asked"):      # fewer Shorts, never still ones: none is begun whose pictures the machine could not move
         from whatifs import governor as G, onestart as ONE, paintalive as PA
@@ -2216,7 +2216,7 @@ def _run(lid, now):
     if _painted(script) and "silent" not in SF._rows({"id": ep}):      # composed and measured before a word is paid for or a frame is drawn
         ups, lost = _upright_views(lid, script, voice, p, src)
         from whatifs import comicfilm as CF, flowplan as FP
-        if not own: ups, lost = FP.short(lid, script, p, ups, src, lost, lambda: _keep(lid, st, now), lambda inr: CF._had(lid) + inr <= _film_stop(lid) + 1e-9 and SH._budget_ok(inr, now)[0])      # a flowing film's scenes are painted anew for the phone, never cut out of the wide picture
+        if not own: ups, lost = FP.short(lid, script, p, ups, src, lost, lambda: _keep(lid, st, now), lambda inr: CF._had(lid) + inr <= _film_stop(lid) + 1e-9 and SH._budget_ok(inr + G.film_short_inr(), now)[0])      # its own words and its judge are still to come. A flowing film's scenes are painted anew for the phone, never cut out of the wide picture
         if lost and not own and FP.on() and FP.of(script): return {"ok": False, "waits": "its upright paintings are not all there yet", "id": ep}      # no scene is put aside for a painting that could not be bought today: the next job asks again, TRIES times
         if lost:
             log(f"scene of {lid}: scene {p['scene']} is not drawn, somebody would be outside the phone picture: {'; '.join(lost[:3])}", "WARN", ep)

@@ -14,8 +14,8 @@ def light_film(doors, fid, had, per_film):      # noqa: F811
 
 
 def light_short(doors, lid, ep, now):      # noqa: F811
-    dollars = getattr(PA, "short_usd", PA.spare_usd)() >= PA.SHORT_USD - 1e-9; beside = getattr(PA, "phone_beside", None); fits = lambda inr: CF._had(lid) + inr <= SC._film_stop(lid) + 1e-9 and SH._budget_ok(inr, now)[0]
-    if not SH._budget_ok(0.0, now)[0] or not dollars and not (beside and beside(lid)) or not fits(FP.short_inr() + (0.0 if dollars else SC.phone_inr())): return None
+    dollars = getattr(PA, "short_usd", PA.spare_usd)() >= PA.SHORT_USD - 1e-9; beside = getattr(PA, "phone_beside", None); fits = lambda inr: CF._had(lid) + inr <= SC._film_stop(lid) + 1e-9 and SH._budget_ok(inr + G.film_short_inr(), now)[0]
+    if not SH._budget_ok(G.film_short_inr(), now)[0] or not dollars and not (beside and beside(lid)) or not fits(FP.short_inr() + (0.0 if dollars else SC.phone_inr())): return None
     K.book(FP.short_inr(), lid, "upright paintings"); K.book(G.film_short_inr(), ep, "its words and its judge")
     if dollars: FM.book(ep, PA.SHORT_USD)
     else: K.book(SC.phone_inr(), lid, "upright clips")
@@ -25,8 +25,8 @@ def light_short(doors, lid, ep, now):      # noqa: F811
 def short_of(doors, tmp, lid, ep, s, now):      # noqa: F811
     """One Short as scenecut._run asks for it: the month's door, the machine's gate, its paintings and its clips under its film's stop. True = it is made; None = nothing was begun."""
     beside = getattr(PA, "phone_beside", None); dollars = getattr(PA, "short_usd", PA.spare_usd)
-    if not SH._budget_ok(0.0, now)[0] or dollars() < PA.SHORT_USD - 1e-9 and not (beside and beside(lid)): return None
-    fits = lambda inr: CF._had(lid) + inr <= SC._film_stop(lid) + 1e-9 and SH._budget_ok(inr, now)[0]
+    if not SH._budget_ok(G.film_short_inr(), now)[0] or dollars() < PA.SHORT_USD - 1e-9 and not (beside and beside(lid)): return None
+    fits = lambda inr: CF._had(lid) + inr <= SC._film_stop(lid) + 1e-9 and SH._budget_ok(inr + G.film_short_inr(), now)[0]
     if not fits(FP.short_inr()): return None
     K.book(FP.short_inr(), lid, "upright paintings"); K.book(G.film_short_inr(), ep, "its words and its judge"); up = tmp / ep
     ups = [dict(s["painted"]["plans"][k], w=1080, h=1920, secs=5.0, layers=[{"pic": "fields/a.png", "flow": f"{ep}{k}", "fields": []}], at=k) for k in range(8)]
@@ -45,7 +45,7 @@ def january(doors, monkeypatch, tmp_path, pace=4, per_film=0.0):      # noqa: F8
             else: p, s, moved = K.one_film(doors, tmp, fid, 500.0); assert K.last_looks(p), d
             if not per_film and moved < PA.MOVING_LEAST:      # the month's machine alone cannot move every film (test_k23_second_pass shows the same loss): such a film is paid, stays private and gets no Short
                 K.book(80.0, fid, "check, door, covers"); CF._keep(dict(p, step="done"), now); n["private"] += 1; core.store().append("Specials", [{"id": fid, "kind": "setfilm", "format": "comic", "ts": core.iso(now), "status": "HELD"}]); continue
-            K.book(80.0, fid, "check, door, covers"); CF._keep(dict(p, step="done"), now); core.store().update(CF.ST.TAB, "id", fid, {"short_id": "made"}); made[fid] = (tmp, s, now)
+            assert CF._fits(p, 80.0, "door"), (d, CF._had(fid)); K.book(80.0, fid, "check, door, covers"); CF._keep(dict(p, step="done"), now); core.store().update(CF.ST.TAB, "id", fid, {"short_id": "made"}); made[fid] = (tmp, s, now)
             core.store().append("Specials", [{"id": fid, "kind": "setfilm", "format": "comic", "ts": core.iso(now), "status": "POSTED", "yt_id": f"vid0000{d:04d}", "title": "What if", "views_7d": "40"}])
         for turn in range(3):      # the scene job comes several times a day
             lid = SC.due(now)

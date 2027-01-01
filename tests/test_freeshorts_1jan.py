@@ -53,10 +53,10 @@ def gate(setting, monkeypatch, tmp_path):
 def test_a_short_of_moved_scenes_begins_without_a_dollar_and_one_with_new_pictures_waits_and_rests(gate, setting):
     setting("FREE_SHORTS_FILM", "1"); r, st, asked = gate(new=[]); assert "tries" in r["why"] and asked == [(ASKS, True)]
     for more in ({"new": [2]}, {}):      # a picture is missing, or nobody has said that none is
-        r, st, asked = gate(**more); assert r["skipped"] == "no room" and st["now"] and asked == [(0.0, False)] and SC._rests(st, NOW) and not SC._rests(st, NOW + dt.timedelta(hours=SC.ROOM_REST_H, minutes=1))
+        r, st, asked = gate(**more); assert r["skipped"] == "no room" and st["now"] and asked == [(G.film_short_inr(), False)] and SC._rests(st, NOW) and not SC._rests(st, NOW + dt.timedelta(hours=SC.ROOM_REST_H, minutes=1))
 
 def test_with_the_cell_at_0_nothing_is_free(gate):
-    r, st, asked = gate(new=[]); assert core.DEFAULTS["FREE_SHORTS_FILM"][0] == "0" and r["skipped"] == "no room" and asked == [(0.0, False)]
+    r, st, asked = gate(new=[]); assert core.DEFAULTS["FREE_SHORTS_FILM"][0] == "0" and r["skipped"] == "no room" and asked == [(G.film_short_inr(), False)]
 
 def test_the_second_short_of_a_film_is_a_free_one_or_waits(gate, setting, monkeypatch):
     setting("FREE_SHORTS_FILM", "2"); monkeypatch.setattr(PA, "short_usd", lambda shorts=1: 99.0)      # dollars enough: it is the month's count that has no second one with new pictures
