@@ -1,4 +1,4 @@
-# Job 115: hostile reading of update 3 (desk/update3-1jan at 074cb1a, read from 13:00 UTC), worst first
+# Job 115: hostile reading of update 3 (desk/update3-1jan at 074cb1a, read from 13:00 UTC; all red tests still red on its 726c917 of 13:53 UTC), worst first
 Red tests: tests/test_job115_*.py, run with WI_FAKE=1, no key, no network; each is RED on 074cb1a and GREEN with the mend below (proved on a copy, then undone). Nothing in whatifs/ is changed. Each fault is new in this update (not in origin/main).
 
 F1 (Q2/Q4) whatifs/comicfilm.py:92 _unmoved(): a film laid aside because our program left its scenes still pictures (own_torn, ownfilm.TORN) says None. So two, or ten, such films in a row never put on the brake (_brake_row: one new film a week). While the program is broken, a new film is written, voiced and painted at the week's pace (6) and laid aside.
