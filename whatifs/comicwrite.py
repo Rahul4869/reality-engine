@@ -2100,6 +2100,7 @@ def _laid_on(spine, d):
     """The plot with its mend laid on: the scenes that carry a number take the place of the old ones, any other field is taken as it comes; a reply that gives the whole plot is the plot."""
     import copy
     if not isinstance(d, dict): raise ValueError("the mend is not one JSON object")
+    spine = {k: v for k, v in spine.items() if k != "run"}      # K96: how it runs is said by the mend: the old words may name the place, turn and end it changed; none said = they are read off the mended plot (samestory.shape)
     new = d.get("scenes") if isinstance(d.get("scenes"), list) else []
     if new and all(isinstance(s, dict) and "n" not in s for s in new):      # a whole plot, or scenes nobody can place (RULES 51: seven scenes without a number once would have wiped out the other seven)
         if len(new) >= max(STORY_LEAST[0], 0.75 * len(spine.get("scenes") or [])): return dict(copy.deepcopy(spine), **d)
@@ -2108,18 +2109,20 @@ def _laid_on(spine, d):
     for s in new:
         k = _int(s.get("n")) if isinstance(s, dict) else 0
         if 1 <= k <= len(out["scenes"]): out["scenes"][k - 1] = dict(out["scenes"][k - 1], **{x: v for x, v in s.items() if x != "n"}); laid += 1
-    if not laid and not (set(d) - {"scenes"}): raise ValueError('the mend changes nothing: give the scenes you change, each whole and with its number "n"')
+    if not laid and not (set(d) - {"scenes", "run"}): raise ValueError('the mend changes nothing: give the scenes you change, each whole and with its number "n"')
     return out
 
 
 def mend_step(spine, notes, purse, ask, book, last="", key="mend", title=""):
+    from whatifs import samestory as SAME
     def read(d):
         if painted_told(): d = _laid_on(spine, d)
         out = _read_new_plot(d, last=last, title=title or spine.get("title") or "", power=is_power(spine)); out.pop("count_notes", None)
         if not out.get("desc_hook") and spine.get("desc_hook"): out["desc_hook"] = spine["desc_hook"]      # a sentence of the description holds no film: the spine's own two stand
         return out
     film = _film_of(purse, spine)
-    out = book.get(key, purse, lambda: ask_read(purse, ask, "mend", _plot_system(PLOT_MEND if painted_told() else MEND, power=_power_film(spine), film=film), _prompt("THE SPINE\n" + json.dumps(spine), "WHAT THE STRANGERS NAMED\n" + "\n".join(notes), desc_ask(film) if painted_told() else DESC_ASK), read))
+    step = (PLOT_MEND if painted_told() else MEND) + (SAME.MEND_ASK if SAME.on() else "")
+    out = book.get(key, purse, lambda: ask_read(purse, ask, "mend", _plot_system(step, power=_power_film(spine), film=film), _prompt("THE SPINE\n" + json.dumps(spine), "WHAT THE STRANGERS NAMED\n" + "\n".join(notes), desc_ask(film) if painted_told() else DESC_ASK), read))
     if isinstance(out, dict) and "hero_kind" not in out and spine.get("hero_kind"): out["hero_kind"] = spine["hero_kind"]
     if isinstance(out, dict) and not DIR.moment(out) and DIR.moment(spine): out["send_on"] = spine["send_on"]      # V1: a mend that forgets the moment does not lose it
     out = _keep_sub(out, spine)

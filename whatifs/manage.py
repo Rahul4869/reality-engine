@@ -2245,7 +2245,8 @@ def v12v2cb2b_upgrade(st):
 
 RETIRED_UNREAD = (("HUMOUR_SHARE", "MEND2 M2 ruling 4 (11 Dec): no code reads this cell any more - the writer is given the format's ONE humour number (formats.block); the value is left as you last saw it"),
                   *((k, "23 Dec 2026: no code reads this cell any more - a film of others is judged by its own public count, never set against its channel (YouTube Developer Policies III.E.4.h)") for k in ("IDEA_MIN_MULTIPLE", "OUTLIER_MIN_MULTIPLE")),
-                  *((k, "24 Dec 2026: no code reads this cell any more - a hit goes on while its follow-ups pull and the money carries them") for k in ("FOLLOW_ON_DAYS", "FOLLOW_ON_X", "PUSH_WINNER_SHORTS_MONTH")))
+                  *((k, "24 Dec 2026: no code reads this cell any more - a hit goes on while its follow-ups pull and the money carries them") for k in ("FOLLOW_ON_DAYS", "FOLLOW_ON_X", "PUSH_WINNER_SHORTS_MONTH")),
+                  ("SHORTS_ONE_BOARD_ON", "1 Jan 2027: no code reads this cell any more - a further Short's pictures do not stand when the first is dressed, so each Short asks its own question"))
 
 def retired_marks(st):
     """TOOLS PART B TO4 (MEND2_RESULT line 38): a cell no code reads any more is marked RETIRED in its note on a live Sheet - its value is left as he

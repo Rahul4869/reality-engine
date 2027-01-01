@@ -1847,7 +1847,7 @@ def _state(lid):
     r = next((r for r in ST.rows(KIND) if r.get("id") == lid), None)
     try: d = json.loads((r or {}).get("json") or "{}")
     except ValueError: d = {}
-    return {"made": d.get("made") or [], "now": d.get("now"), "plan": d.get("plan") or [], "no": d.get("no") or "", **{k: d[k] for k in ("picks", "rest", "wait", "said", "marks_tries", "board") if d.get(k)}, **({"marks": d["marks"]} if isinstance(d.get("marks"), list) else {})}      # marks: Job 88's little stories, asked once a film ([] = none stood)      # picks: visits that broke while its scene was chosen; rest: put aside until then by a fault of our own
+    return {"made": d.get("made") or [], "now": d.get("now"), "plan": d.get("plan") or [], "no": d.get("no") or "", **{k: d[k] for k in ("picks", "rest", "wait", "said", "marks_tries") if d.get(k)}, **({"marks": d["marks"]} if isinstance(d.get("marks"), list) else {})}      # marks: Job 88's little stories, asked once a film ([] = none stood)      # picks: visits that broke while its scene was chosen; rest: put aside until then by a fault of our own
 
 def _rests(st, now): return any((t := parse_iso(st.get(k))) and now < t for k in ("rest", "wait"))
 
@@ -2251,7 +2251,7 @@ def _run(lid, now):
     if look_on() and p.get("unjudged") and not p.get("told"):      # Job 88: before anything is drawn, a stranger reads a piece that code chose alone (look_pick tells the others back already); one mend, then it is left out and the next piece goes on
         said, why = stranger_look(script, p, lid)
         from whatifs import samestory as SAME
-        if said == "lost" and not p.get("mended") and (m := mend_for_stranger(script, voice, p)) and SAME.openings(script, voice, [m], SAME.kept_of(st))[0].get("pre"):      # K80: never a second What-if opening
+        if said == "lost" and not p.get("mended") and (m := mend_for_stranger(script, voice, p)) and SAME.free_whatif(script, SAME.kept_of(st)):      # K80: never a second What-if opening
             p.update(m, mended=True); _keep(lid, st, now); said, why = stranger_look(script, p, lid)
         if said == "lost": return _closed(lid, st, p, now, {"ok": False, "id": ep, "why": why}, failed=True, wd=wd)
         if said == "unasked": log(f"scene of {lid}: {why}; the piece goes on as today", "INFO", ep)
@@ -2296,7 +2296,7 @@ def _run(lid, now):
         with CG.laid_own(script):      # the film's written own scenes, laid for this drawing and taken away after: an upright cut of a moment draws it as the film drew it
             draw(paper(script, voice, p), wd, silent)
         SF._store(one, "silent", wd, ["silent.mp4"])
-    if _painted(script): _clothes(lid, st, p, silent, wd, now, long_, sum(n for _a, _b, n in pieces(voice, p)), voice)      # before the hook is laid on: its words are chosen with its picture
+    if _painted(script): _clothes(lid, st, p, silent, wd, now, long_, sum(n for _a, _b, n in pieces(voice, p)))      # before the hook is laid on: its words are chosen with its picture
     return _finish(lid, st, p, long_, script, voice, wd, src, silent, now)
 
 def _worse(lid, what):
@@ -2351,6 +2351,7 @@ def _closed(lid, st, p, now, out, failed=False, wd=None):
     if p.get("lean"): rec["lean"] = p["lean"]
     if len(p.get("scenes") or []) > 1: rec["scenes"] = list(p["scenes"])
     if not failed: rec["kept"] = {k: v for k, v in p.items() if k != "about"}      # until the film judge has spoken: what a mend of it is made from (scenemend)
+    if not failed: rec["opens"] = {k: p[k] for k in ("i", "w", "pre") if k in p}      # stays when "kept" goes: the film's other Shorts open on other words (samestory.kept_of)
     if "yt" in p: rec["yt"] = bool(p["yt"])      # Job 105: whether it really had a YouTube turn, and whether it counts against the best two
     if p.get("free"): rec["free"] = True
     st["made"].append({**rec, **({"failed": str(out.get("why"))[:120]} if failed else {})}); st["now"] = None; _keep(lid, st, now)
@@ -2517,9 +2518,9 @@ def _still(silent, t, out):
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{t:.3f}", "-i", silent, "-frames:v", "1", out], check=True, timeout=300); return out
 
 
-def _clothes(lid, st, p, silent, wd, now, long_, total, voice=None):
+def _clothes(lid, st, p, silent, wd, now, long_, total):
     """_choose, and its second laid beside the file, where cover_second finds it. Never holds a Short."""
-    at = _choose(lid, st, p, silent, wd, now, long_, total, voice)
+    at = _choose(lid, st, p, silent, wd, now, long_, total)
     with open(os.path.join(wd, CHOSEN), "w", encoding="ascii") as f: f.write(f"{at:.3f}")
     return at
 
@@ -2578,44 +2579,7 @@ def end_bed(path, said, script, voice, p, seed="end", faded=False):
 
 def _line_map(said): return json.dumps([[round(u["start"], 2), round(u["end"], 2), u["line"], "", False, u["text"][:40]] for u in said], separators=(",", ":"))
 
-def _dressed(silent, total, hooks, wd, tag=""):
-    """(seconds, [(cover, hook)]) of one drawn Short: its best pictures, each in a lawful hook."""
-    from whatifs import shortread as RD
-    at = RD.cover_seconds(silent, total)
-    return at, [(cover(_still(silent, t, os.path.join(wd, f"try{tag}{n}.png")), hooks[n % len(hooks)], os.path.join(wd, f"try{tag}{n}.jpg")), hooks[n % len(hooks)]) for n, t in enumerate(at)] if len(at) > 1 else []
-
-
-def _standing(st, voice, wd):
-    """{scene: [(cover, "")]} of the further Shorts of this film whose pictures stand already: a queued piece with an id, its hooks and its drawn file in the store. Nothing is drawn or bought for it."""
-    out = {}
-    for n, c in enumerate(st.get("plan") or []):
-        if len(out) == MOST - 1: break
-        try:
-            ep = (c.get("early") or {}).get("id") or c.get("ep"); hooks = [h for h in [c.get("hook"), *(c.get("hooks") or [])] if h]
-            if not ep or not hooks or "silent" not in SF._rows({"id": ep}): continue
-            there = os.path.join(wd, f"board{n}"); os.makedirs(there, exist_ok=True); SF._back({"id": ep}, there, "silent")
-            _at, pairs = _dressed(os.path.join(there, "silent.mp4"), sum(x for _a, _b, x in pieces(voice, c)), hooks, there)
-            if pairs: out[str(c["scene"])] = [(x, "") for x, _h in pairs]
-        except Exception as e: log(f"a further Short's pictures were not laid on the board ({type(e).__name__}): it asks its own question", "INFO")
-    return out
-
-
-def _tapped(lid, st, p, q, clothes, voice, wd, now):
-    """The index of the cover and hook that go up: this Short's part of the film's one board where its pictures are still those, else the board now (the first time), else its own question."""
-    from whatifs import besidehit as BH
-    if S("SHORTS_ONE_BOARD_ON", bool):
-        name = str(p.get("scene")); sign = BH._key(q, "part", clothes); board = st.get("board")
-        part = (board or {}).get(name)
-        if isinstance(part, dict) and part.get("sign") == sign: return part["k"]
-        if board is None and voice is not None and (others := _standing(st, voice, wd)):
-            st["board"] = {}; _keep(lid, st, now)      # said first: a job killed in the look never buys the board twice
-            groups = {name: clothes, **others}; got = BH.shorts_boards(q, groups)
-            st["board"] = {n: {"sign": BH._key(q, "part", groups[n]), "k": k} for n, k in got.items() if k is not None}; _keep(lid, st, now)
-            if got.get(name) is not None: return got[name]
-    return BH.short_of(q, clothes)
-
-
-def _choose(lid, st, p, silent, wd, now, long_, total, voice=None):
+def _choose(lid, st, p, silent, wd, now, long_, total):
     """The second of a painted Short's cover, and its hook: its best pictures, each in a lawful hook, looked at once among real Shorts (besidehit.short_of); the tapped pair goes up, in doubt the first picture with the first hook. Once a Short, kept."""
     from whatifs import besidehit as BH, comicfilm as CF, shortread as RD, storyrun as STR
     if "cover_s" in p: return p["cover_s"]
@@ -2624,8 +2588,8 @@ def _choose(lid, st, p, silent, wd, now, long_, total, voice=None):
     q = {"id": lid, **({"tell_kind": long_["tell_kind"]} if isinstance(long_, dict) and long_.get("tell_kind") else {})}
     try:
         if len(at) > 1 and BH.shelf_on() and CF._had(lid) + STR.look_inr() <= _film_stop(lid) + 1e-9:
-            at, pairs = _dressed(silent, total, hooks, wd)
-            k = _tapped(lid, st, p, q, [(c, "") for c, _h in pairs], voice, wd, now); p["cover_s"] = at[k]
+            pairs = [(cover(_still(silent, t, os.path.join(wd, f"try{n}.png")), hooks[n % len(hooks)], os.path.join(wd, f"try{n}.jpg")), hooks[n % len(hooks)]) for n, t in enumerate(at)]
+            k = BH.short_of(q, [(c, "") for c, _h in pairs]); p["cover_s"] = at[k]
             if p.get("hook"): p["hook"] = hooks[k % len(hooks)]
             if isinstance(p.get("about"), dict): p["about"]["hook"] = p.get("hook")
         elif len(at) > 1: q["unjudged"] = {"its cover and hook beside real ones": "switched off or no room in its money"}
@@ -2688,6 +2652,7 @@ def _finish(lid, st, p, long_, script, voice, wd, src, silent, now, joined=False
         low = TEASE.small(p, place); low = low if low or place == "meta" else small_writing(script, ep, str(long_.get("title") or ""), silent, total, MEND.last_words(script, p, long_.get("title")), standing=bool(stand_png))
         return captions(said, os.path.join(wd, "captions.ass" if place == "youtube" else "captions_meta.ass"), small=low, hero=hero_names(script), hook=p.get("hook") or "", eyes=eyes and eyes + stood, hook_box=hook_box)
     ass = letters()
+    if not joined: FT.captioned(ep)      # K96: counted, so that the captions' lesson can leave again
     joins = lambda place="youtube": join(silent, mix, ass if place == "youtube" else letters(place), os.path.join(wd, f"{ep}.mp4" if place == "youtube" else f"{ep}_meta.mp4"), total, hook_png=hook_png, back=not p.get("loops"), stand_png=stand_png, stand_to=film_line[0][0] if film_line else None,
                                          loops=bool(p.get("loops")), cuts=[*(c - lead for c in itertools.accumulate(n for _a, _b, n in parts[:-1])), *([film_line[0][0]] if film_line else [])])
     out = joins()

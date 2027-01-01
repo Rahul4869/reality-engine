@@ -1687,7 +1687,8 @@ def sheet_ready(fid, sheet, wd=None, buy=None, pays=None, look=None, vision=None
         fault = "the painted sheet order itself is not whole, so nothing was bought."
         return {"ready": False, "fault": fault, "sheet_file": None, "fields": [], "points": None, "same": None, "used": [], "inr": 0.0,
                 "layout": layout if layout in LAYOUTS else "grid", "ground_line": None}
-    folder = _wd(fid, wd); fault, spent, last = "", 0.0, {}; whole = dict(sheet)      # the order as it was: a sheet is cut by the places of all its fields
+    folder = _wd(fid, wd); fault, spent, last = "", 0.0, {}
+    all_fields, all_beside = list(sheet["fields"]), list(sheet.get("beside") or ())      # the order as it was: a sheet is cut by the places of all its fields
     use_batch = buy is None and S("PICTURE_HALF_PRICE_ON", bool)
     other = False     # the maker refused the first order: the second is said in other words
     key = order_key(sheet, refs); in_store = {"order": key, "kept": kept_name(ep, sid, key)}
@@ -1695,14 +1696,23 @@ def sheet_ready(fid, sheet, wd=None, buy=None, pays=None, look=None, vision=None
     from whatifs import paintpage as PG
     again = rec is not None and f"{sid}|{key}" in (rec.get("painted_twice") or {})      # K33 e: an earlier job painted it again: what is kept now is judged as that second painting
 
+    def whole_order():
+        """K96 2: the sheet as it was ordered, before a cut field was left out: another painting of it is ordered and cut with all its fields."""
+        if len(sheet["fields"]) == len(all_fields): return
+        sheet["fields"] = list(all_fields)
+        if all_beside: sheet["beside"] = list(all_beside)
+
     def first_stays():
         """Part N: the second painting was not bought, not usable or misses more: the first, sound but for a deed, is taken and the film goes on."""
         held = _first_look(folder, ep, sid, key) if _is_moment(sheet) else None; one = _first(folder, ep, sid, key) if held else None
         if not one: return None
         path = os.path.join(folder, sheet_name(ep, sid)); shutil.copy(one, path); _keep_order_beside(path, key)
+        named = {str(f.get("name")) for f in held["fields"]}
+        back = cut(path, dict(sheet, fields=all_fields), os.path.join(folder, "fields"), fid=ep, last=True)      # K96 2: by the places of all its fields
+        back["fields"] = [f for f in back["fields"] if str(f.get("name")) in named]
+        if len(back["fields"]) != len(named) or any(f["faults"] for f in back["fields"]): return None
         sheet["fields"][:] = [dict(f) for f in held["fields"]]      # as the look left them: its faces, none left out yet
-        back = cut(path, sheet, os.path.join(folder, "fields"), fid=ep, last=True)
-        if back["faults"]: return None
+        cut_off = [str(f.get("name")) for f in all_fields if str(f.get("name")) not in named]
         for f in back["fields"]:
             try: LT.fill(f["file"], held["filled"].get(os.path.basename(f["file"])))
             except Exception as e: log(f"painted sheet {sid}: its letters stay ({scrub(e)[:80]})", "WARN", ep)
@@ -1715,7 +1725,7 @@ def sheet_ready(fid, sheet, wd=None, buy=None, pays=None, look=None, vision=None
             try: SK._keep(os.path.basename(f["file"]), f["file"])
             except Exception: pass
         _remember(folder, ep, sheet, back["fields"]); keep_clean(path, back["fields"], held["filled"]); _keep_order(kept_name(ep, sid, key), path, key)
-        return {**in_store, "ready": True, "fault": "", "sheet_file": path, "fields": back["fields"], "points": None, "same": None, "used": used, "inr": round(spent, 2), "layout": layout, "ground_line": back.get("ground_line")}
+        return {**in_store, "ready": True, "fault": "", "sheet_file": path, "fields": back["fields"], "points": None, "same": None, "used": used, "inr": round(spent, 2), "layout": layout, "ground_line": back.get("ground_line"), **({"cut": cut_off} if cut_off else {})}
 
     def keep_clean(path, back, filled):
         """The sheet's own picture without its letters too, kept under its name (the newest of a name is the one fetched)."""
@@ -1729,10 +1739,11 @@ def sheet_ready(fid, sheet, wd=None, buy=None, pays=None, look=None, vision=None
         held = None if isinstance(sheet.get("grown"), list) else _first_look(folder, ep, f"{sid}_people", key); one = _first(folder, ep, sid, key) if held else None; first, was, now = None, "", ""
         if one and _pays(fid, float(STR.look_inr()), pays): first, was, now = _better_people(dict(sheet, order_key=key), one, path, folder, look, ep)
         if first:
-            fields_ = [dict(f) for f in held["fields"]]; back = cut(one, dict(sheet, fields=fields_), os.path.join(folder, "fields_first"), fid=ep, last=True)
-            if back["faults"]: first = False
+            fields_ = [dict(f) for f in held["fields"]]; named = {str(f.get("name")) for f in fields_}; back = cut(one, dict(sheet, fields=all_fields), os.path.join(folder, "fields_first"), fid=ep, last=True)
+            if any(f["faults"] for f in back["fields"] if str(f.get("name")) in named): first = False
             else:
-                shutil.copy(one, path); _keep_order(kept_name(ep, sid, key), path, key); sheet["fields"][:] = fields_; last.clear(); last.update(cut(path, sheet, os.path.join(folder, "fields"), fid=ep, last=True)); filled = held.get("filled") or {}
+                shutil.copy(one, path); _keep_order(kept_name(ep, sid, key), path, key); last.clear(); last.update(cut(path, dict(sheet, fields=all_fields), os.path.join(folder, "fields"), fid=ep, last=True)); filled = held.get("filled") or {}
+                last.update(fields=[f for f in last["fields"] if str(f.get("name")) in named], faults=[], cut=[str(f.get("name")) for f in all_fields if str(f.get("name")) not in named]); sheet["fields"][:] = fields_
                 for f in last["fields"]:
                     try: LT.fill(f["file"], filled.get(os.path.basename(f["file"])))
                     except Exception as e: log(f"painted sheet {sid}: its letters stay ({scrub(e)[:80]})", "WARN", ep)
@@ -1786,14 +1797,20 @@ def sheet_ready(fid, sheet, wd=None, buy=None, pays=None, look=None, vision=None
             again = cut(one, sheet, os.path.join(folder, "fields_first"), fid=ep, last=True) if one else None      # looked at aside: a first painting that fails again leaves the second's cut fields alone
             if again and not again["faults"]:
                 shutil.copy(one, path); last = cut(path, sheet, os.path.join(folder, "fields"), fid=ep, last=True); log(f"painted sheet {sid}: the first painting is taken, the second was worse", "INFO", ep)
-        if last["faults"] and (attempt > 0 or PG.mends(sheet) or sheet.get("mends")) and kind not in ("force", "move") and layout != "six":      # RULES 68: after the second painting the fields that can be cut are used: one bad field never costs the whole paid sheet
+        one_cut = attempt == 0 and sum(not f.get("ok") for f in last["fields"]) == 1      # K96 2: one cut field in the first painting never buys a whole second sheet either
+        if last["faults"] and (attempt > 0 or one_cut or PG.mends(sheet) or sheet.get("mends")) and kind not in ("force", "move") and layout != "six":      # RULES 68: after the second painting the fields that can be cut are used: one bad field never costs the whole paid sheet
             good = [f for f in last["fields"] if f.get("ok")]
             if len(good) >= 2:
                 gone = {str(f.get("name")) for f in last["fields"] if not f.get("ok")}
-                if PG.mends(sheet): mend += [{"name": str(f.get("name")), "why": str((f.get("faults") or ["it could not be cut out"])[0])[:200], "lost": True} for f in last["fields"] if not f.get("ok")]
+                if PG.mends(sheet): mend += [{"name": str(f.get("name")), "why": str((f.get("faults") or ["it could not be cut out"])[0])[:200], "lost": True, "cut": True} for f in last["fields"] if not f.get("ok")]
+                elif attempt == 0 and not sheet.get("mends"):
+                    from whatifs import firsttry as FT
+                    FT.sheet(ep, sid, [last["faults"][0]], names=sheet.get("beings") or ())      # the painter's book still hears of it
                 log(f"painted sheet {sid}: {len(gone)} of its pictures cannot be cut and are left out ({str(last['faults'][0])[:160]})", "WARN", ep)
-                last["fields"], last["faults"] = good, []
-                if isinstance(sheet.get("fields"), list): sheet["fields"] = [f for f in sheet["fields"] if not (isinstance(f, dict) and str(f.get("name")) in gone)]
+                last["fields"], last["faults"], last["cut"] = good, [], sorted(gone)
+                kept_i = [i for i, f in enumerate(sheet["fields"]) if not (isinstance(f, dict) and str(f.get("name")) in gone)]
+                if len(sheet.get("beside") or ()) == len(sheet["fields"]): sheet["beside"] = [sheet["beside"][i] for i in kept_i]      # the wide paintings laid beside it keep their fields' places
+                sheet["fields"] = [sheet["fields"][i] for i in kept_i]
         if last["faults"]:
             fault = last["faults"][0]
             if attempt == 0 and not sheet.get("mends"):      # the one mending page of a film is painted once
@@ -1857,6 +1874,7 @@ def sheet_ready(fid, sheet, wd=None, buy=None, pays=None, look=None, vision=None
                 from whatifs import firsttry as FT
                 FT.sheet(ep, sid, [fault], "second" if attempt == 0 else "fallback", names=[sheet.get("of") or ""])
                 if attempt == 0:
+                    whole_order()
                     if use_batch:
                         try:
                             if os.path.exists(path): os.remove(path)
@@ -1925,6 +1943,7 @@ def sheet_ready(fid, sheet, wd=None, buy=None, pays=None, look=None, vision=None
                 if attempt == 0 and not sheet.get("mends"):
                     _first(folder, ep, sid, key, path)
                     if sheet.get("flow") == "cast": _first_look(folder, ep, f"{sid}_people", key, {"fields": [dict(f) for f in sheet["fields"]], "filled": filled, "fault": str(fault)[:160]})
+                    whole_order()
                     if use_batch:
                         try:
                             if os.path.exists(path): os.remove(path)
@@ -1949,7 +1968,7 @@ def sheet_ready(fid, sheet, wd=None, buy=None, pays=None, look=None, vision=None
                 pass
         _remember(folder, ep, sheet, last["fields"]); keep_clean(path, last["fields"], filled)
         return {**in_store, "ready": True, "fault": "", "sheet_file": path, "fields": last["fields"], "points": points_list,
-                "same": same, "used": used, "inr": round(spent, 2), "layout": layout, "ground_line": last.get("ground_line"), **({"unlooked": True} if sheet.pop("unlooked", None) else {}), **({"mend": mend} if mend else {})}
+                "same": same, "used": used, "inr": round(spent, 2), "layout": layout, "ground_line": last.get("ground_line"), **({"unlooked": True} if sheet.pop("unlooked", None) else {}), **({"mend": mend} if mend else {}), **({"cut": last["cut"]} if last.get("cut") else {})}
     return {"ready": False, "fault": fault, "sheet_file": last.get("pic"), "fields": last.get("fields") or [],
             "points": last.get("points"), "same": last.get("same"), "used": [], "inr": round(spent, 2),
             "layout": layout, "ground_line": last.get("ground_line")}

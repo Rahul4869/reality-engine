@@ -363,6 +363,7 @@ def long_tick(now=None):
             if not (his_day or gate): continue                                       # nothing to read yet: 1 quota unit a read
             if not gate and PUB.look_later(e["yt_id"]): continue                   # only his card: the clock may put it off
             if gate and not e.get("hd_gate"): PUB.fresh(e["yt_id"])                # its time may be moved: his hand in Studio is read as it stands now
+            else: PUB.recent(e["yt_id"])                                            # K96: nor is anything decided on a shared answer older than 2 minutes
             got = PUB.yt_read(e["yt_id"])
             if his_day: window(e, slot, got, now)
             if not gate or not got: continue                                         # R18 (5): an empty read is not "already public" and moves nothing

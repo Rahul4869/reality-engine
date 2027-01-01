@@ -55,7 +55,7 @@ def _road(monkeypatch, tmp_path, pictures):
 
 def test_after_the_second_painting_the_good_fields_are_used(monkeypatch, tmp_path):
     good, bad = _field(low=290), _field(half=True)
-    got, sheet, bought = _road(monkeypatch, tmp_path, [[good, bad, good, good]])
+    got, sheet, bought = _road(monkeypatch, tmp_path, [[good, bad, bad, good], [good, bad, good, good]])      # K96 2: one cut field alone buys no second sheet; two still do
     assert got["ready"] and len(bought) == 2 and [f["name"] for f in got["fields"]] == ["still", "fear", "joy"] == [f["name"] for f in sheet["fields"]]
 
 

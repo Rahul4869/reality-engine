@@ -210,8 +210,9 @@ TRY = "first-try"
 LONG = ("idea", "spine", "telling", "paper", "voice", "sheets", "shots", "sound", "title", "cover", "captions", "join")      # "phone", "posting", "answers", "results" stand only where they failed
 SHORT = ("writer", "director", "voice", "painter", "sound", "title", "cover", "captions", "join")
 MAKER_OF_STEP = {"spine": "spine", "mend": "spine", "telling": "telling", "telling_mend": "telling", "openings": "telling", "words": "paper", "look": "paper", "weak": "paper", "bored": "paper", "laws": "paper", "retell_mend": "paper",
-                 "retell_mend2": "paper", "chapters": "paper", "shots": "shots", "reshoot": "shots", "rooms": "shots", "paint_shots": "shots", "paint_sheets": "sheets"}      # the writer's steps that MAKE; its readers and judges are gates, not makers
-ALSO_READS = {"writer": ("painter",), "telling": ("voice",), "paper": ("voice",), "idea": ("title",)}      # an image model or a voice keeps no lesson: who writes its pictures or its words reads it; the ideas bring the titles
+                 "retell_mend2": "paper", "chapters": "paper", "shots": "shots", "reshoot": "shots", "rooms": "shots", "paint_shots": "shots", "paint_sheets": "sheets", "own_story": "writer"}      # the writer's steps that MAKE; its readers and judges are gates, not makers
+ALSO_READS = {"writer": ("painter", "voice"), "telling": ("voice",), "paper": ("voice",), "idea": ("title",)}      # an image model or a voice keeps no lesson: who writes its pictures or its words reads it; the ideas bring the titles
+SHORT_ID = re.compile(r"(?:SH|BRK|PSH|OS)[A-Z]*\d")      # K96: how a Short's id begins. A voice's lesson goes back to the writer of that kind of film: a Short's to "writer", a long film's to "telling" and "paper", never crosswise
 SMALL = ("hook", "answers", "thumbnail", "cover", "title", "composer")      # a short order takes one short lesson only
 BAD_SHARE, FRESH_DAYS = 0.8, 4
 SEE = "SEE TO IT IN EVERY FIELD:"      # K83: the line a painter's order carries; paintbuy.order_key leaves it out, so that a lesson never makes a painted sheet another order
@@ -254,6 +255,13 @@ def film_of(purse):
 # ------------------------------------------------------------------ K83: painted sheets: counted kinds in place of copied words
 _PART = r"(?:face|head|hand|finger|arm|leg|eye|mouth)s?"
 _WORN = r"(?:cloth\w*|coat|jacket|shirt|dress|hat|outfit|uniform|boots|scarf|trousers)"
+_NUM = r"(?:one|two|three|four|five|six|seven|eight|nine|ten|\d+)"
+# K96: clothes are told apart from people. A garment that only says WHO is meant ("the man in the red jacket is missing") is taken out first; then these words, where the garment itself is at fault, go before the table.
+_ADJ = r"(?:(?!(?:with|of|on|at|by|near|beside|behind|and|from|to)\b)[\w-]+ )"      # a word between "the" and the garment: never one that leads to another thing
+_NAMED_BY = r"\b({who}) (?:in|with) (?:the|a|an|his|her|their) (?:(?!(?:wrong|different)\b){adj}){{0,3}}{worn}\b(?= (?:is|are|was|were|does|has|have)\b)"
+_GARMENT = (r"\b(?:not|nowhere) (?:seen |shown |dressed )?(?:in|wearing|wears?) (?:(?:his|her|its|their|the|a|an) )?{adj}{{0,3}}{worn}\b"
+            r"|\b(?:wears?|wearing|in) (?:a |an |the )?(?:wrong|different|other|another) {adj}{{0,2}}{worn}\b|\bmissing (?:his|her|their) {adj}{{0,2}}{worn}\b"
+            r"|\b{worn}\b (?:is |are |was |were |has |have )?(?:gone\b|missing\b|not (?:there|worn|the same)\b|turned\b|vanish\w*|disappear\w*)")
 # the closed table, first match wins: (the kind as the book holds it, the words of a fault that are of this kind ({who} = a person), the one finished sentence that says what IS to be seen)
 KINDS = (
     ("somebody is missing", r"\b{who}\b[^.;:]{{0,40}}\b(?:missing|absent|not (?:there|present|in (?:it|the|this|its)))\b|\bmissing {who}\b|\bnamed beings\b[^.;]*\bmissing|\bnobody in\b|\bno figure\b",
@@ -262,11 +270,13 @@ KINDS = (
      "Each person has exactly their own head, hair, face, clothes and colours, and is told apart at a glance."),
     ("face or hand plainly broken", r"\b{part}\b[^.;]{{0,40}}\b(?:broken|melt\w*|torn|deformed|mangled|belongs to nobody)\b|\b(?:broken|melt\w*|torn|extra|six|deformed)\b[^.;]{{0,20}}\b{part}\b|two mouths|cuts (?:through )?a head|face is seen from the side",
      "Every face is whole with both eyes clear, and every hand is a whole hand, plain against what is behind it."),
+    ("the number is wrong", r"\b{num}\b[^.;:()]{{0,40}}\b(?:instead of|rather than|where(?: there (?:should|must) be)?|not)(?: only| just)? {num}\b|\bonly {num} of (?:the )?{num}\b|\bwrong (?:number|count)\b|\btoo few\b|\btwice\b|\b(?:two (?:copies of |of )?|(?:a )?second ){name}s?\b",
+     "Each field shows exactly as many people and things as its words count, and each of them once."),
     ("the told deed is not seen", r"does not show (?:its deed|the deed|what)|deed (?:is )?not (?:seen|shown|done|as told)|not understood|cannot tell what happens",
      "The deed of each field fills the picture and is read at one look: who does it, to whom and with what."),
     ("looks made for children", r"made for children|childish",
      "The film is painted for grown-ups: grown bodies, strong true faces, deep light and shadow."),
-    ("something came in that was not told", r"not (?:told|named|ordered|asked for)\b|from nowhere|\bextra {who}\b|\bextra (?:animal|thing|object|garment)",
+    ("something came in that was not told", r"not (?:told|named|ordered|asked for)\b|from nowhere|\b(?:extra|additional|unnamed|uninvited|unknown) (?:[\w-]+ ){{0,2}}{who}\b|\b{who} too many\b|\btoo many {who}\b|\bextra (?:animal|thing|object|garment)",
      "Each field holds exactly the people, things and garments its words name, in its own place."),
     ("the clothes are wrong", r"\b{worn}\b[^.;]{{0,40}}\b(?:wrong|different|changed|instead|vanish\w*|disappear\w*)|\b(?:wrong|different|other)\b[^.;]{{0,20}}\b{worn}\b|suddenly bare",
      "Everybody wears exactly the clothes written for them, each piece in its own colour, the same in every field."),
@@ -278,8 +288,11 @@ TWICE_UNDER, LAST_SHEETS, IN_PCT, OUT_PCT, MOST_SAID = 20, 100, 15, 5, 3
 
 def kind_of(why, names=()):
     """The kind of one refusal of a painted sheet, "" = none (then it is only counted: NO_KIND). names = the people of that sheet."""
-    who = "(?:" + "|".join(["somebody", "someone", "person", "people", "beings?", "figures?", "characters?", "man", "woman", "boy", "girl", "child", *(re.escape(str(n)) for n in names if str(n).strip())]) + ")"
-    return next((k for k, words, _s in KINDS if re.search(words.format(who=who, part=_PART, worn=_WORN), str(why or ""), re.I)), "")
+    own = [re.escape(str(n)) for n in names if str(n).strip()]
+    who = "(?:" + "|".join(["somebody", "someone", "person", "people", "beings?", "figures?", "characters?", "man", "men", "woman", "women", "boy", "girl", "child", *own]) + ")"
+    said = re.sub(_NAMED_BY.format(who=who, worn=_WORN, adj=_ADJ), r"\1", str(why or ""), flags=re.I)
+    if re.search(_GARMENT.format(worn=_WORN, adj=_ADJ), said, re.I): return "the clothes are wrong"
+    return next((k for k, words, _s in KINDS if re.search(words.format(who=who, part=_PART, worn=_WORN, num=_NUM, name="(?:" + "|".join(own or ["(?!)"]) + ")"), said, re.I)), "")
 
 
 def _json(r):
@@ -336,6 +349,22 @@ def _painter():
     return " ".join(next(s for n, _w, s in KINDS if n == k) for k in active()[:MOST_SAID])
 
 
+# ------------------------------------------------------------------ K96: captions are counted like the sheets: one row a captioned Short, so that their lesson can leave again
+def captioned(ep, back=False):
+    """One Short's captions were written; back = they were sent back for it. A Short counts once, and what came back stays. Never raises."""
+    try:
+        if not S("FIRST_GO_ON", bool) or not ep: return
+        rid = f"{ep}|captioned"
+        if back or not any(r.get("id") == rid for r in ST.rows("captioned")): SPL._row("captioned", rid, None, json=SPL._js({"back": back}))
+    except Exception as e: log(f"the captions of {ep} were not counted ({scrub(e)[:100]})", "WARN")
+
+
+def _captions_stand():
+    """Their lesson stands in a Short's first making while 5 or more of the last 100 captioned Shorts came back for it; under that it is out."""
+    last = [bool(_json(r).get("back")) for r in ST.rows("captioned")][-LAST_SHEETS:]
+    return any(last) and sum(last) * 100 >= OUT_PCT * len(last)
+
+
 # ------------------------------------------------------------------ K83: our own movement: a recipe its look called still, dark or muddy goes last for that kind of scene
 DULL = re.compile(r"\b(?:still|stands|standing|dark|black|muddy|murky|smear\w*)\b", re.I)
 DULL_FILMS = 5      # a recipe stays last while one of the last so many films said so
@@ -370,6 +399,7 @@ def refused(maker, why, fid="", how="second"):
     try:
         if not S("FIRST_GO_ON", bool): return
         say = _plain(why)[:200]; fid = _FILM[-1] if _FILM else str(fid or "").split("|")[0]
+        if maker == "captions": captioned(fid, True)
         row = {"lesson": say, "evidence": f"{TRY}:{'fallback' if how == 'fallback' else 'second'}:{fid}", "applies_to": f"maker:{maker}"}
         if maker and say and not any(all(str(r.get(k)) == v for k, v in row.items()) for r in C.store().rows("Lessons")):      # a resumed job replays its kept steps: once
             C.store().append("Lessons", [dict(row, ts=C.iso())])
@@ -397,12 +427,12 @@ def program_error(why):
 
 
 def _taught_rows():
-    """[(maker, why)] of the refusals a maker may still hear, oldest first: none older than TAUGHT_FROM, none of a program error."""
+    """[(maker, why, film)] of the refusals a maker may still hear, oldest first: none older than TAUGHT_FROM, none of a program error."""
     out = []
     try:
         for r in C.store().rows("Lessons"):
             ev = str(r.get("evidence") or "").split(":", 2); who = str(r.get("applies_to") or ""); t = parse_iso(r.get("ts"))
-            if len(ev) == 3 and ev[0] == TRY and who.startswith("maker:") and t and t >= parse_iso(TAUGHT_FROM) and not program_error(r.get("lesson")): out.append((who[6:], str(r.get("lesson") or "")))
+            if len(ev) == 3 and ev[0] == TRY and who.startswith("maker:") and t and t >= parse_iso(TAUGHT_FROM) and not program_error(r.get("lesson")): out.append((who[6:], str(r.get("lesson") or ""), ev[2]))
     except Exception as e: log(f"the lesson book was not read for a maker ({scrub(e)[:100]})", "WARN")
     return out
 
@@ -411,8 +441,10 @@ def taught(maker):
     """What this maker's order carries from earlier films: its newest refusals, each once, "" = none."""
     if not maker or not S("FIRST_GO_ON", bool): return ""
     if maker == "sheets": return _painter()
+    if maker == "captions": return SAY["captions"][0][1] if _captions_stand() else ""
     who = (maker, *ALSO_READS.get(maker, ())); n, most = (1, 110) if maker in SMALL else (3, 110); got = {}
-    for m, why in reversed(_taught_rows()):
+    for m, why, fid in reversed(_taught_rows()):
+        if m == "voice" and bool(SHORT_ID.match(fid)) != (maker == "writer"): continue
         if m == "telling": why = re.sub(r"^((?:still )?too (?:short|long))\b.*", r"\1", why)      # K26: the teller hears one length, his order's own
         if m in who and why and not why.startswith("a listener"): got.setdefault(re.sub(r"\d+", "#", why.lower()), why[:most])
         if len(got) >= n: break
