@@ -18,3 +18,20 @@ def test_level_tries_up_to_seven_times_and_keeps_the_best(tmp_path, setting, mon
     assert AB.level(str(f)) == -14.2
     assert len(runs) == 6 and f.read_bytes() == b"try6"
     assert not [p for p in os.listdir(tmp_path) if "_level" in p]
+
+
+# ------------------------------------------------------------------ lesson 5: a caption group never ends on a small word when a better break lies one word away
+def _words(text): return [{"w": w, "s": i * 0.3, "e": i * 0.3 + 0.25} for i, w in enumerate(text.split())]
+
+
+def test_a_short_caption_group_never_ends_on_a_small_word():
+    gs = AB._sentence_groups(_words("he ran to the old mill."), 2)
+    assert not [g for g in gs[:-1] if AB._small_end(g)], [[x["w"] for x in g] for g in gs]
+    assert [" ".join(x["w"] for x in g) for g in AB._sentence_groups(_words("big dogs bark loud."), 2)] == ["big dogs", "bark loud."]      # nothing small: as before
+
+
+def test_the_long_films_captions_never_end_a_chunk_on_a_small_word():
+    from whatifs import render as RN
+    cs = RN.srt_chunks(_words("the cook dropped her pot in the soup on a floor and then she laughed"), 7)
+    assert not [c for c in cs[:-1] if AB._small_end(c)], [[x["w"] for x in c] for c in cs]
+    assert sum(len(c) for c in cs) == 15 and max(len(c) for c in cs) <= 8

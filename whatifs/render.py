@@ -608,6 +608,19 @@ def mux(video, audio, path):
 def _ts(t, comma=True):
     h, m = int(t // 3600), int(t % 3600 // 60); s = t % 60
     return f"{h:02d}:{m:02d}:{s:06.3f}".replace(".", "," if comma else ".")
+def srt_chunks(ws, max_words=7):
+    """Job 117 lesson 5: the words of a unit in chunks of at most max_words; a chunk that would end on a small word (shortab.SMALL_WORDS) inside the unit ends one word earlier, or takes one word more when that is still within max_words + 1."""
+    from whatifs.shortab import _small_end
+    out, i = [], 0
+    while i < len(ws):
+        k = min(max_words, len(ws) - i)
+        if i + k < len(ws) and _small_end(ws[i:i + k]):
+            if k > 2 and not _small_end(ws[i:i + k - 1]): k -= 1
+            elif not _small_end(ws[i:i + k + 1]): k += 1
+        out.append(ws[i:i + k]); i += k
+    return out
+
+
 def srt(timeline, path, max_words=7):
     out, k = [], 1
     for u in timeline["units"]:
@@ -615,8 +628,7 @@ def srt(timeline, path, max_words=7):
         if not ws:
             ws = [{"w": x, "s": u["start"] + i * (u["end"] - u["start"]) / max(1, len(u["text"].split())), "e": 0} for i, x in enumerate(u["text"].split())]
             for i in range(len(ws)): ws[i]["e"] = ws[i + 1]["s"] if i + 1 < len(ws) else u["end"]
-        for i in range(0, len(ws), max_words):
-            g = ws[i:i + max_words]
+        for g in srt_chunks(ws, max_words):
             out.append(f"{k}\n{_ts(g[0]['s'])} --> {_ts(g[-1]['e'])}\n{' '.join(x['w'] for x in g)}\n"); k += 1
     open(path, "w").write("\n".join(out)); return path
 
