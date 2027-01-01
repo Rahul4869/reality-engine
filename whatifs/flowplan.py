@@ -867,19 +867,40 @@ def cast_sheets(people, after=0):
     return out
 
 
+THEN = "_t"      # a field's name with this behind it: the same scene one beat later, its deed done
+
+
+def strongest(scenes):
+    """The scenes whose deed is worth a second pose, the dearest first: the one that opens the film, the great ones, the Short's own, then those with a blow in them, then the longer ones."""
+    deeds = [s for s in scenes if any(str(g.get("does") or "").strip() for g in s.get("goes") or () if isinstance(g, dict)) and float(s.get("secs") or 9) >= 2.0]
+    rest = deeds[1:] if deeds and deeds[0] is scenes[0] else deeds; rank = lambda s: (s.get("power") != "great", not (s.get("short") or s.get("upright")), not s.get("hits"), -float(s.get("secs") or 0), s["n"])
+    return deeds[:len(deeds) - len(rest)] + sorted(rest, key=rank)
+
+
 def scene_sheets(scenes, people, pre="flow_", tall=False, power=None, pages=None, after=0, field_pre=None):
-    """Every scene's first picture is one field, four scenes in a row a sheet; a field left over is painted as a second choice of the last ones. pages = how many each sheet holds (paintpage), after = so many
+    """Every scene's first picture is one field, four scenes in a row a sheet; a field left over on a wide film page shows the strongest deeds one beat later (strongest, THEN), elsewhere a second choice of the last ones. pages = how many each sheet holds (paintpage), after = so many
     sheets stand before them, field_pre = the fields' own beginning where it is not the sheets'."""
     from whatifs import paintpage as PG
     by = {x["name"]: x for x in people}; out = []; todo = list(scenes); pages = pages or [4] * math.ceil(len(todo) / 4); short = sum(pages) - len(todo); sheet_pre, pre = pre, field_pre or pre
     seen_from = lambda s: SIZES[1] if tall and AFAR.search(s["view"]) else s["view"]      # from far away people are dots on a phone
-    todo = [(s, field(s["n"], pre)) for s in todo] + [(s, field(s["n"], pre) + "_" + "bcd"[i // len(scenes)]) for i, s in enumerate((list(scenes)[::-1] * 4)[:short])]      # one scene alone fills a sheet with four names, never one name twice
+    todo = [(s, field(s["n"], pre)) for s in todo] + [(s, field(s["n"], pre) + "_" + "bcd"[i // len(scenes)]) for i, s in enumerate((list(scenes)[::-1] * 4)[:short])]; spare = [s["n"] for s in strongest(scenes)[:short]] if short and sheet_pre == "flow_" and not tall else []
+    if spare: todo = [q for s, f in todo[:len(todo) - len(spare)] for q in ([(s, f), (s, f + THEN)] if s["n"] in spare and f == field(s["n"], pre) else [(s, f)])]      # one scene alone fills a sheet with four names, never one name twice
     for at, n in enumerate(pages):
         a = sum(pages[:at]); four = todo[a:a + n]; who = list(dict.fromkeys(w for s, _f in four for w in s["who"] if w in by))
+        names = [f for _s, f in four]
+        told = lambda s: {"count": how_many(s, people), **({"state": st} if (st := "; ".join(e for e in (s.get("state") or "").split("; ") if e and only_here(e, _away([*s["who"], *(s.get("also") or [])], people)) == e)) else {}), **({"under": u} if (u := underfoot(s)) else {})}
         out.append({"id": f"{sheet_pre}{after + at + 1:02d}", "kind": "place", "moment": True, "flow": "tall" if tall else "wide", "of": as_first(four[0][0]["place"])[:60], "layout": "row" if tall else PG.SIZES[n], "ground": "none", "look": LOOK, "beings": who,
                     "looks": {w: f"{by[w]['called']}; {by[w]['look']}; wears at first {by[w]['clothes']}" for w in who}, "people": [by[w] for w in who], **({"power_seen": power_seen(power)} if power and any(s.get("power") for s, _f in four) else {}), "away": _away([*who, *(a for s, _f in four for a in s.get("also") or [])], people),
-                    "fields": [{**({"worn": " ".join(worn(s, w) for w in s["worn"])} if s.get("worn") else {}), "name": name, "count": how_many(s, people), **({"state": st} if (st := "; ".join(e for e in (s.get("state") or "").split("; ") if e and only_here(e, _away([*s["who"], *(s.get("also") or [])], people)) == e)) else {}), **({"under": u} if (u := underfoot(s)) else {}), "deed": s["first"], "in": " ".join(x for x in (f"In it: {', '.join(s['who'])}." if s["who"] else "", f"Also in it: {', '.join(s['also'])}." if s.get("also") else "") if x), "text": f"{only_here(s['place'], _away([*s['who'], *(s.get('also') or [])], people), True)}. Seen {seen_from(s)}. {s['first']}" + ({"great": " THE POWER is at work here, huge, filling the picture.", "small": " THE POWER is at work here, small and quiet.", "fails": " THE POWER fails here and is seen to fail."}.get(s.get("power") if power else "", ""))} for s, name in four]})
+                    "fields": [{**({"worn": " ".join(worn(s, w) for w in s["worn"])} if s.get("worn") else {}), "name": name, **told(s), "deed": s["first"], "in": " ".join(x for x in (f"In it: {', '.join(s['who'])}." if s["who"] else "", f"Also in it: {', '.join(s['also'])}." if s.get("also") else "") if x), "text": f"{only_here(s['place'], _away([*s['who'], *(s.get('also') or [])], people), True)}. Seen {seen_from(s)}. {s['first']}" + ({"great": " THE POWER is at work here, huge, filling the picture.", "small": " THE POWER is at work here, small and quiet.", "fails": " THE POWER fails here and is seen to fail."}.get(s.get("power") if power else "", ""))} if not name.endswith(THEN) else {**_after({**s, "place": only_here(s["place"], _away([*s["who"], *(s.get("also") or [])], people), True)}, name, names, seen_from(s)), **told(s)} for s, name in four]})
     return out
+
+
+def _after(s, name, names, view):
+    """The field of a scene's second pose: nothing differs from its first picture but the bodies, whose deed is done."""
+    was = name[:-len(THEN)]; does = " ".join(str(g.get("does") or "").strip().rstrip(".") + "." for g in s["goes"] if str(g.get("does") or "").strip())
+    like = f"THE SAME PICTURE AS FIELD {names.index(was) + 1}, one beat later" if was in names else "One beat later"
+    return {**({"worn": " ".join(worn(s, w) for w in s["worn"])} if s.get("worn") else {}), "name": name, "then": was, "deed": does, "text": f"{does} {s['place']}. Seen {view}",
+            "in": " ".join(x for x in (f"{like}: the same place, the same people with the same faces and clothes in the same spots, as large, seen from the very same side; only the bodies have moved on, and the deed is DONE: this field shows its end, not its start.", f"In it: {', '.join(s['who'])}." if s["who"] else "", f"Also in it: {', '.join(s['also'])}." if s.get("also") else "") if x)}
 
 
 def field(n, pre="flow_"): return f"{pre}s{int(n):03d}"
