@@ -46,14 +46,22 @@ def _picked(ans, new, at):
     return [n for n in new if got[n] == at[n]] if all(got.get(n) in ("A", "B") for n in new) else None
 
 def better(st, ep):
-    """The story with the lines a reader preferred: one writer's call for second versions, one reader's call that sees both without knowing which is which. Switched off or no answer: the story as it is, nothing is held."""
+    """The story with the lines a reader preferred: one writer's call for second versions, one reader's call that sees both without knowing which is which. Switched off or no answer: the story as it is, nothing is held.
+    2 Jan 2027: a reader may love a letter and not its line. Where he kept the OLD line he is asked once more with the letters changed, and it stays only when it wins there too: the writer itself called it weak. No second answer = the first stands."""
     from whatifs.models import ask
     if not on(): return st
     try:
         new = _handed(ask("story_writer", DIR.head(SECOND), _sheet(st, lambda n, l: f"  {n}. " + ("" if l["who"] == ST.NARRATOR else l["who"] + ": ") + f'"{l["say"]}"'), max_tokens=6000, temperature=1.0, episode=ep, fake_key="story_second"), st); why = "the second versions could not be read"
         if new:
-            at = {n: random.Random(f"{ep}:{n}").choice("AB") for n in new}; both = lambda n, l: f'  LINE {n}\n    A: "{new[n] if at[n] == "A" else l["say"]}"\n    B: "{new[n] if at[n] == "B" else l["say"]}"' if n in new else f'  SAID: "{l["say"]}"'
-            took = _picked(ask("story_words", DIR.head(PICK), "THE FILM:\n" + _sheet(st, both), max_tokens=5000, temperature=0.2, episode=ep), new, at); why = "not every line was picked"
+            at = {n: random.Random(f"{ep}:{n}").choice("AB") for n in new}
+            def read(two, at, took=()):
+                both = lambda n, l: f'  LINE {n}\n    A: "{new[n] if at[n] == "A" else l["say"]}"\n    B: "{new[n] if at[n] == "B" else l["say"]}"' if n in two else f'  SAID: "{new[n] if n in took else l["say"]}"'
+                return _picked(ask("story_words", DIR.head(PICK), "THE FILM:\n" + _sheet(st, both), max_tokens=5000, temperature=0.2, episode=ep), two, at)
+            took = read(new, at); why = "not every line was picked"
+            if old := {n: new[n] for n in new if took is not None and n not in took}:
+                try: again = read(old, {n: "B" if at[n] == "A" else "A" for n in old}, took)
+                except Exception as e: again = None; log(f"Short {ep}: its old lines were not read the other way round ({scrub(e)[:100]}): the first reading stands", "INFO", ep)
+                took = sorted([*took, *(again or [])])
         else: took = None if new is None else []
     except Exception as e: new, took, why = None, None, scrub(e)[:120]
     if took is None: log(f"Short {ep}: no line got a second version ({why}): the story goes on as it is, nothing is held", "WARN", ep); return st
