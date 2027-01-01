@@ -1,0 +1,39 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        cmd:
+          - "pip install -q pytest-xdist 'opencv-python-headless>=4.13.0.92,<=4.13.0.92'; pip install -q --only-binary :all: 'skia-python>=144,<145'; sed -i 's/    print(\"undisturbed\", clean/    print(\"MONEY\", core.month_spend(), core._base[\"v\"][\"m\"], len(core.store().rows(\"Cost_Log\")), sum(float(r[\"inr\"]) for r in core.store().rows(\"Cost_Log\"))); print(\"undisturbed\", clean/; s/; monkeypatch.setattr(CF, \"WORK\", CF.WORK + \"_killed\")/; print(\"AFTER CLEAN\", core.month_spend());  monkeypatch.setattr(CF, \"WORK\", CF.WORK + \"_killed\")/' tests/test_nowait_29dec.py; grep -c 'AFTER CLEAN' tests/test_nowait_29dec.py; python -m pytest tests/test_nowait_29dec.py -k one_practice_month -q -s --tb=line 2>&1 | grep -aE 'MONEY|AFTER CLEAN|undisturbed|passed|failed|paused to' | sort | uniq -c | tail -12 | tee out/unit.txt"
+          - "pip install -q pytest-xdist 'opencv-python-headless>=4.13.0.92,<=4.13.0.92'; pip install -q --only-binary :all: 'skia-python>=144,<145'; sed -i 's/    print(\"undisturbed\", clean/    print(\"MONEY\", core.month_spend(), core._base[\"v\"][\"m\"], len(core.store().rows(\"Cost_Log\")), sum(float(r[\"inr\"]) for r in core.store().rows(\"Cost_Log\"))); print(\"undisturbed\", clean/; s/; monkeypatch.setattr(CF, \"WORK\", CF.WORK + \"_killed\")/; print(\"AFTER CLEAN\", core.month_spend()); core._session.clear(); core._base[\"v\"] = None; monkeypatch.setattr(CF, \"WORK\", CF.WORK + \"_killed\")/' tests/test_nowait_29dec.py; grep -c 'AFTER CLEAN' tests/test_nowait_29dec.py; python -m pytest tests/test_nowait_29dec.py -k one_practice_month -q -s --tb=line 2>&1 | grep -aE 'MONEY|AFTER CLEAN|undisturbed|passed|failed|paused to' | sort | uniq -c | tail -12 | tee out/unit.txt"
+          - "pip install -q pytest-xdist 'opencv-python-headless>=4.13.0.92,<=4.13.0.92'; pip install -q --only-binary :all: 'skia-python>=144,<145'; sed -i 's/    print(\"undisturbed\", clean/    print(\"MONEY\", core.month_spend(), core._base[\"v\"][\"m\"], len(core.store().rows(\"Cost_Log\")), sum(float(r[\"inr\"]) for r in core.store().rows(\"Cost_Log\"))); print(\"undisturbed\", clean/; s/; monkeypatch.setattr(CF, \"WORK\", CF.WORK + \"_killed\")/; print(\"AFTER CLEAN\", core.month_spend());  monkeypatch.setattr(CF, \"WORK\", CF.WORK + \"_killed\")/' tests/test_nowait_29dec.py; grep -c 'AFTER CLEAN' tests/test_nowait_29dec.py; python -c \"import datetime as dt,sys,time_machine,pytest; time_machine.travel(dt.datetime(2026,12,31,1,0,tzinfo=dt.timezone.utc),tick=True).start(); sys.exit(pytest.main(sys.argv[1:]))\" tests/test_nowait_29dec.py -k one_practice_month -q -s --tb=line 2>&1 | grep -aE 'MONEY|AFTER CLEAN|undisturbed|passed|failed|paused to' | sort | uniq -c | tail -12 | tee out/unit.txt"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/ffmpeg
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"
+      - env:
+          CMD: ${{ matrix.cmd }}
+          LIVESIM_SHORT: "1"
+          FILMSIZE: "1"
+        run: |
+          rm .github/workflows/try.yml; mkdir -p out
+          bash -c "$CMD" 2>&1 | tee out/log.txt; exit ${PIPESTATUS[0]}
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: part-${{ strategy.job-index }}
+          path: out
+          retention-days: 2

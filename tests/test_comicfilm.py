@@ -14,6 +14,7 @@ def test_the_four_cells_ship_off_and_no_money_cell_changes():
 # ------------------------------------------------------------------ the stand-ins of the other jobs' parts and of the paid makers
 import datetime as dt, json, os, subprocess, sys, types
 import numpy as np, pytest, soundfile as sf
+import time_machine
 from whatifs import comicwrite as CW, comicshots as CS, publish as PUB, sellers as SL, setfilm as SF, shorts2 as SH, spinoff as SPO, storyvoice as SV
 
 NOW = dt.datetime(2026, 12, 26, 9, 0, tzinfo=dt.timezone.utc)
@@ -172,6 +173,7 @@ def test_the_cuts_come_one_at_a_time_in_their_order(monkeypatch, setting, k, fla
     CF, p = _plan(monkeypatch, k); CF._pays(p, "the script", 0.0, ""); assert p["flags"] == flags, (k, p["flags"], CF.plan_inr())
 
 @pytest.mark.parametrize("k, flags", [(1.085, {"no8": True, "pictures": 13}), (1.105, {"no8": True, "pictures": 12}), (1.175, None)])
+@time_machine.travel(dt.datetime(2026, 12, 31, 12, tzinfo=dt.timezone.utc), tick=True)      # the factors stand on December's prices under Rs 450: at Google's doubled ones of January 2027 one picture more falls
 def test_with_the_mend_kept_the_cuts_at_the_same_factors_go_further(monkeypatch, k, flags):
     CF, p = _plan(monkeypatch, k)
     if flags is None:
