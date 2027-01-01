@@ -1,6 +1,6 @@
 """Owner builds and repairs through Claude Code in GitHub Actions (claude-build workflow) and the Merge / Reject / auto-merge rules. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
-import os, json, re
+import os, json, re, uuid
 from whatifs.core import S, log, env, iso, store, scrub, FAKE, set_setting, now_utc, count_in
 from whatifs import machine_time as MT          # PR10 R5 (M3): outside the room check's try (machine_time imports builds only inside each_tick: no circle)
 
@@ -171,22 +171,38 @@ def _priced(inputs):
         log(f"the build money door could not read the month ({scrub(x)[:160]}): the build waits for the 1st", "WARN"); est, room = None, 0.0
     if est is None or est > room:
         LAST["held"] = True; wait(inputs, est, room=room); return None
-    out = dict(inputs, model=_model_class())
+    out = dict(inputs, model=_model_class(), bill=uuid.uuid4().hex[:16])      # bill: the id of this start's own cost row (_book); the run's end settles that row (build_paid)
     cap = min(S("BUILD_MAX_USD", float), room / max(1e-9, S("USD_INR", float)))      # the hard cap never above what the month's build money has left
     out["max_usd"] = f"{max(0.01, int(cap * 100) / 100.0):.2f}"
     return out, est
 
 def _book(inputs, est):
-    """The started build's Cost_Log row: item and role build_claude, provider anthropic (the key's balance falls with it), basis estimate (the action
-    reports no cost to the pipeline), flushed at once so the next door reads it. A build that was waiting leaves the waiting list."""
+    """The started build's Cost_Log row: item and role build_claude, provider anthropic (the key's balance falls with it), basis estimate (until the run's
+    end tells what it cost: build_paid), flushed at once so the next door reads it. A build that was waiting leaves the waiting list."""
     from whatifs.core import cost, flush_costs
     from whatifs import governor as G
     try:
-        cost(G.BUILD_ITEM, "anthropic", 1, est / max(1e-9, S("USD_INR", float)), "build", role=G.BUILD_ITEM, model=_model_id() or inputs["model"], basis="estimate")
+        cost(G.BUILD_ITEM, "anthropic", 1, est / max(1e-9, S("USD_INR", float)), "build", role=G.BUILD_ITEM, model=_model_id() or str(inputs.get("model") or "sonnet"), basis="estimate", cid=inputs.get("bill"))
         flush_costs()
     except Exception as x: log(f"the build's cost row was not written ({scrub(x)[:160]})", "WARN")
     _drop(_key(inputs))
     if LAST.get("month"): _month_told(est)
+
+PAID = "measured"       # basis of a build's row once it stands at what Claude Code said it cost
+def build_paid(bill, usd, attempt="1"):
+    """claude-build.yml's job report: the row a build was held on (_book) takes what the builder really cost (total_cost_usd of its last result), by the door every paid job settles through (core.cost_restate): a build that cost 0 gives
+    all of it back. `units` counts the attempts already settled: the same attempt told twice changes nothing, a run started again by hand is added. No number that can be read = the estimate stays."""
+    from whatifs import core, models as _told      # models: the copy of the costs kept outside the Sheet hears of it (core.ON_SETTLED)
+    try: usd, n = float(str(usd).strip()), int(attempt or 1)
+    except ValueError: return "the build's cost was not told: its estimate stays"
+    if not re.fullmatch(r"[0-9a-f]{16}", str(bill or "")) or not 0 <= usd < 1000: return "the build's cost was not told: its estimate stays"      # also refuses nan and inf
+    row = next((r for r in store().rows("Cost_Log") if str(r.get("cid") or "") == bill and r.get("item") == "build_claude"), None)
+    if row is None: return "the build's cost row was not found: nothing is changed"
+    done = count_in(row.get("units")) if row.get("basis") == PAID else 0
+    if done >= n: return "the build's cost stands already"
+    if n > 1: usd += core.row_usd(row)      # what an earlier attempt cost, or its estimate where that was never told
+    if not core.cost_restate(bill, usd, basis=PAID, units=n): return "the build's cost could not be written: its estimate stays"
+    return f"the build is settled at USD {usd:.2f} (it was held at Rs {float(core.rupees(core.plain_money(row.get('inr'))) or 0):,.2f})"
 
 def _month_told(est):
     """The repair that was paid from the month's own room is counted, and he reads one line."""
@@ -247,7 +263,7 @@ def wait(inputs, est, now=None, room=None):
     drop = had is not None and _dropped(had)
     again = any(x.get("key") == k and str(x.get("month") or "") < m for x in waiting())
     if not drop:                                                                     # his Drop of this month stands: asked again, it is not queued again
-        q = [x for x in waiting() if x.get("key") != k] + [{"key": k, "month": m, "inputs": {a: b for a, b in inputs.items() if a not in ("model", "max_usd")}, **({"again": m} if again else {})}]
+        q = [x for x in waiting() if x.get("key") != k] + [{"key": k, "month": m, "inputs": {a: b for a, b in inputs.items() if a not in ("model", "max_usd", "bill")}, **({"again": m} if again else {})}]
         set_setting("BUILD_WAITING", json.dumps(q[-5:]))
     try:
         held = json.loads(S("MACHINE_HELD_BUILDS") or "[]")

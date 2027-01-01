@@ -426,6 +426,8 @@ def main():
             from whatifs.builds import build_ready; print(build_ready(sys.argv[2], sys.argv[3], sys.argv[4] if len(sys.argv) > 4 else "", sys.argv[5] if len(sys.argv) > 5 else "", minutes=sys.argv[6] if len(sys.argv) > 6 else "", stopped=sys.argv[7] if len(sys.argv) > 7 else ""))
         elif cmd == "check_road":                                        # M11: claude-build.yml - may the whole suite be asked for on a private repository?
             from whatifs.machine_time import suite_full; print("road=full" if suite_full() else "road=bitten")
+        elif cmd == "build_paid":                                        # claude-build.yml, every run whose builder told its cost -> its cost row takes the true price
+            from whatifs.builds import build_paid; print(build_paid(*(sys.argv[2:5])))
         elif cmd == "build_used":                                        # v12 V4c step 17: claude-build.yml, a run that opened no pull request -> its minutes on the ticket's ledger
             from whatifs.org.execute import build_used; print(build_used(sys.argv[2], sys.argv[3] if len(sys.argv) > 3 else "", sys.argv[4] if len(sys.argv) > 4 else ""))
         elif cmd == "salvo":                                             # v12 V4b (step 3a): arm the launch flagship (a pack step; data, no lever)
