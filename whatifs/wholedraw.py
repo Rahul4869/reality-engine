@@ -225,7 +225,11 @@ class Drawing:
                 a=f["a"]*sm1((t-t0)/max(.01,f.get("in",.1)))*sm1((t1-t)/max(.01,f.get("out",.2)))
                 if a>0:
                     m=np.full((H//q,W//q),1-a,np.float32)
-                    if f.get("keep"): x,y=seen(v,*f["keep"][:2]); r=f["keep"][2]*v["z"]*W; m=1-a*(1-np.exp(-((xx*q-x)**2+(yy*q-y)**2)/(2*r*r)))
+                    if f.get("keep") and isinstance(f["keep"][0],(list,tuple)):                 # everybody and everything that is told stays lit, only what is between them dims
+                        m=np.full((H//q,W//q),a,np.float32)
+                        for kx,ky,kr in f["keep"]: x,y=seen(v,kx,ky); r=kr*v["z"]*W; m*=1-np.exp(-(((xx*q-x)**2+(yy*q-y)**2)/(2*r*r))**2)
+                        m=1-m
+                    elif f.get("keep"): x,y=seen(v,*f["keep"][:2]); r=f["keep"][2]*v["z"]*W; m=1-a*(1-np.exp(-((xx*q-x)**2+(yy*q-y)**2)/(2*r*r)))
                     o=(o*cv2.resize(m,(W,H))[...,None]).astype(np.uint8)
             elif k=="shade":                                                                       # a cloud passes before the light: the whole picture darkens softly and comes back, no edge runs over a face
                 u=(t-t0)/(t1-t0); o=(o*(1-min(.42,f.get("a",.6))*math.sin(math.pi*min(1,max(0,u)))**2)).astype(np.uint8)
