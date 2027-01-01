@@ -1138,6 +1138,8 @@ def _fb_film_later(fid, rec, now, why):
     _save(fid, "facebook", now, kind="film", state=RETRY, tries=int((rec or {}).get("tries") or 0), checked=iso(now), note=f"waiting since {iso(now)}: {scrub(why)[:200]}")
     log(f"film {fid}: not sent to Facebook this pass ({scrub(why)[:120]}): asked again in {FB_FILM_RETRY_H} h", "INFO", fid)
 
+FB_ASKED = "asked again, never sent again"      # job 115 (3): the note of a film whose finish call went out and got no answer
+
 def _fb_cuts(rec): return int((re.search(r"cut off (\d+)", str((rec or {}).get("note") or "")) or [0, 0])[1])
 
 def _fb_cover_named(row, wd):
@@ -1159,6 +1161,8 @@ def fb_film(now=None):
         fid = str(row.get("id") or ""); title = " ".join(str(row.get("title") or "").split())
         rec = next((r for r in records(fid) if r.get("kind") == "film" and r.get("platform") == "facebook"), None)
         spent = int((rec or {}).get("tries") or 0) >= FB_FILM_TRIES and not ((rec or {}).get("state") == SENDING and _fb_cuts(rec) + 1 <= FB_CUTS_FREE)      # job 124 (3): a last try killed while sending is no try: looked for, then sent
+        asked = bool(rec) and rec.get("state") == RETRY and str(rec.get("note") or "").startswith(FB_ASKED)
+        box = _js((rec or {}).get("sent"), {}); asked = bool(box.get("container")) and (asked or bool(rec) and rec.get("state") == SENDING); spent = spent and not asked      # job 115 (3): also after the last try, and where the job died in the finish call itself (its video is on record right before it: `before`); without a video on record nothing was finished
         if rec and (rec.get("state") == DONE or str(rec.get("note") or "").startswith("file") or spent): continue
         if (now - public).total_seconds() < hours * 3600 and not _fb_film_early(row): continue
         last = parse_iso(rec.get("checked")) if rec else None
@@ -1171,6 +1175,15 @@ def fb_film(now=None):
             log(f"the Facebook page's video list could not be read ({scrub(e)[:120]}): no film is sent this pass", "WARN"); return {"ok": False, "skipped": "list"}
         got = _fb_film_found(fid, now, listed, rec, title, row)
         if got: _fb_wait_note(now, ""); return got
+        if asked:      # Facebook itself is asked; only its clear no lets the film be sent again
+            try: nid = PUB.reel_out("facebook", box); link = (PUB.fb_read(nid) or {}).get("permalink") or "" if nid else ""
+            except Exception as e:
+                _save(fid, "facebook", now, kind="film", checked=iso(now)); log(f"film {fid}: its page video waits for Facebook's answer ({scrub(e)[:120]})", "INFO", fid); continue
+            if nid:
+                _save(fid, "facebook", now, kind="film", native_id=str(nid), state=DONE, sent={"permalink": link}, note="fb_film"); _fb_wait_note(now, "")
+                return {"ok": True, "id": fid, "video": str(nid)}
+            if int(rec.get("tries") or 0) >= FB_FILM_TRIES:
+                _save(fid, "facebook", now, kind="film", state=FAILED, checked=iso(now), note=f"try {rec.get('tries')}: Facebook says it did not go out"); continue
         if (left := _tick_left_min()) is not None and left < FB_UPLOAD_MIN:      # begun now it would be cut off by the end of this job: the next tick, half an hour on, takes it
             log(f"film {fid}: its upload to Facebook waits for the next tick ({left:.0f} minutes left in this one)", "INFO", fid); return {"ok": False, "id": fid, "skipped": "time"}
         wd = os.path.join(WORK, f"{fid}_fbfilm"); os.makedirs(wd, exist_ok=True)
@@ -1203,6 +1216,9 @@ def fb_film(now=None):
                 _save(fid, "facebook", now, kind="film", state=RETRY, tries=n - 1, checked="", note=f"waiting: {scrub(e)[:160]}")
                 _fb_wait_note(now, FB_NO_RIGHT, PASSING_H); return {"ok": False, "id": fid, "skipped": "facebook", "why": FB_NO_RIGHT}
             _fb_wait_note(now, "")
+            if isinstance(e, PUB.Unsure):      # ONEPOST: it may be out - the next pass asks Facebook, and no second video is made
+                _save(fid, "facebook", now, kind="film", state=RETRY, checked=iso(now), note=f"{FB_ASKED}: {scrub(e)[:160]}")
+                log(f"film {fid}: Facebook has not said whether its page video went out: {FB_ASKED}", "WARN", fid); return {"ok": False, "id": fid, "why": scrub(e)[:160]}
             _save(fid, "facebook", now, kind="film", state=RETRY if n < FB_FILM_TRIES else FAILED, note=f"try {n}: {scrub(e)[:160]}")
             if n >= FB_FILM_TRIES: log(f"film {fid}: not on the Facebook page after {n} tries: {scrub(e)[:160]}", "WARN", fid)
             return {"ok": False, "id": fid, "why": scrub(e)[:160]}

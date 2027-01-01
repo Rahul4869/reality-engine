@@ -96,9 +96,11 @@ def read(now=None):
     if not on(): return []
     now = now or now_utc(); done = []
     try:
-        ch = row(CHANNEL); wk = now.strftime("%G-W%V")
-        if ch.get("week") != wk:
-            sh = shares(_ask(None, now - dt.timedelta(days=28), now)); _keep(CHANNEL, {"week": wk, "shares": sh, "at": iso(now)}, now); done.append(CHANNEL)
+        try:
+            ch = row(CHANNEL); wk = now.strftime("%G-W%V")
+            if ch.get("week") != wk:
+                sh = shares(_ask(None, now - dt.timedelta(days=28), now)); _keep(CHANNEL, {"week": wk, "shares": sh, "at": iso(now)}, now); done.append(CHANNEL)
+        except Exception as e: _error(e, now)      # job 115 (7): the films are read all the same
         for r, t in _films(now):
             fid, vid = str(r.get("id")), str(r.get("yt_id") or "").strip(); d = row(fid); age = (now - t).days
             for day in DAYS:

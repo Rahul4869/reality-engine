@@ -343,6 +343,8 @@ def tick(now=None):
             if seen >= TICK_MOST or (platform_of(kind) == "youtube" and not _units_left(now)): continue      # the next tick takes it
             seen += 1
             try: look(key, kind, pid, r, t, h, now); n += 1
-            except Exception as x: log(f"post list: {key} was not looked at ({type(x).__name__}: {scrub(x)[:100]})", "WARN")
+            except Exception as x:
+                log(f"post list: {key} was not looked at ({type(x).__name__}: {scrub(x)[:100]})", "WARN")
+                _write(key, UNREAD, {k: [WAITING, "the look broke: asked again the next day"] for k in parts_of(kind)}, {}, {}, iso(t), now)      # job 115 (6): it takes no place of the next ticks
     except Exception as x: log(f"post list skipped: {scrub(x)[:160]}", "WARN")
     return n
