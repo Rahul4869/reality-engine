@@ -151,6 +151,7 @@ def scenes(p, script, v, wd, now=None):
     if PF.is_painted(script):
         from whatifs import paintalive as PA
         PA.step(p, script, v, wd)      # RULES 81: its paintings come alive before the first of them is drawn
+        PF.near_marks(p, script, wd)      # 1 Jan 2027: where the faces are in its clips, for the near cuts (paintfilm.as_cut); before the first name of a part is asked
         return _scenes(p, script, v, wd, now)
     _rate(p, script, wd, script["rows"], v["clock"])
     with CG.laid_own(script):

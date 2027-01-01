@@ -794,11 +794,11 @@ def hook_words(script, voice, c, lid, long_title="", ask=None, recent=None):
         if title.lower() in sib: title = ""
         if title: break
     from whatifs import scenemend as MEND
-    law = [h for h in hooks if not hook_faults(h, title=title, wish=wish, seen=seen, short_text=short_text, outside_text=outside_text, persons=persons, deeds=actions, recent=rec)]
-    if law:      # of all that hold the law the one that says what the stranger missed; of equals the first
-        need_ = _content_stems(missing); hook = _clean_hook(max(law, key=lambda h: len(_content_stems(h) & need_)), 6)
-        if need_ and not _content_stems(f"{hook} {title}") & need_: _worse(lid, "what a stranger misses in its Short is not said on it")
-        return {"hook": hook, "title": title or _fallback_title(script, lines, c, hook, long_title, sib), "words_by": "writer", "open": MEND.held_to_film(open_, script, short_text)}
+    lawful = list(dict.fromkeys(_clean_hook(h, 6) for h in hooks if not hook_faults(h, title=title, wish=wish, seen=seen, short_text=short_text, outside_text=outside_text, persons=persons, deeds=actions, recent=rec)))
+    if lawful:      # of all that hold the law the one that says what the stranger missed; of equals the first
+        need_ = _content_stems(missing); lawful.sort(key=lambda h: -len(_content_stems(h) & need_))
+        if need_ and not _content_stems(f"{lawful[0]} {title}") & need_: _worse(lid, "what a stranger misses in its Short is not said on it")
+        return {"hook": lawful[0], "title": title or _fallback_title(script, lines, c, lawful[0], long_title, sib), "words_by": "writer", "open": MEND.held_to_film(open_, script, short_text), "titles": [x for x in dict.fromkeys(_title_ok(t, long_title, lawful[0]) for t in titles) if x and x != title and x.lower() not in sib], **({"hooks": lawful[1:3]} if lawful[1:] else {})}      # hooks: the other lawful ones, for the look beside real Shorts (clothes)
     FT.refused("hook", "; ".join(hook_faults(hooks[0], title=title, wish=wish, seen=seen, short_text=short_text, outside_text=outside_text, persons=persons, deeds=actions, recent=rec)[:2]), lid, "fallback")
     log(f"scene of {lid}: every written hook broke the law; the film's wish shortened stands", "INFO", lid)
     return fallback()
@@ -1494,12 +1494,14 @@ def hero_names(script):
     people = [q for q in ((script or {}).get("paper") or {}).get("people") or [] if isinstance(q, dict) and str(q.get("name") or "").strip()]; first = str(people[0]["name"]).strip() if people else ""
     who = {str(l.get("who") or "").strip().lower() for l in (script or {}).get("lines") or []}; return ("hero",) if {"hero", first.lower()} <= who else ("hero", first)      # both speak: the one listed first is somebody else (as the voices are cast)
 
-def captions(said, path, small=(), hero=(), hook=""):
+def captions(said, path, small=(), hero=(), hook="", eyes=(), hook_box=None):
     """The spoken words (two or three, large, in their speaker's colour: shortread), between the free column and its mirror, low: just above the apps' own rows, under a face. hero = the names the hero speaks under; hook = what
-    already stands on the picture for its first HOOK_S."""
+    already stands on the picture for its first HOOK_S, in hook_box; eyes = where the eyes of the faces are (shortread.eyes): no caption stands on them."""
     from whatifs import shortab as AB, shortread as RD
     W, H = SIZE; m = AB.measure(H); cap = AB.sizes(H, m)["Cap"]; edge = max(3, cap // 9); room = W - 2 * EDGE; least = AB.least_size(H, m)
-    foot = LOW + 40; ev = RD.events(said, lambda t: AB._width(t, least, W, H, m) / room, lambda t, most: AB._fit(t, most, room, W, H, m), cap, hero, hook, HOOK_S, S("SHORT_CAPTION_LIT_ON", bool))
+    foot = LOW + 40; ev = RD.events(said, lambda t: AB._width(t, least, W, H, m) / room, lambda t, most: AB._fit(t, most, room, W, H, m), cap, hero, hook, HOOK_S, S("SHORT_CAPTION_LIT_ON", bool),
+                                    (lambda rows: [(0 if f == H - foot else int(H - f), s) for f, s in RD.off_eyes(rows, eyes, lambda t, s: AB._width(t, s, W, H, m), H - foot, hook_box, HOOK_S)]) if eyes else None)
+    if eyes: small = [(a, e, t, x, next((q for q in (y, *range(RD.TOP_ROW, RD.LOW_ROW, 24)) if an != 8 or not any(a - .3 <= at <= e + .3 and RD._meets([x - AB._width(t, FIND_SIZE, W, H, m) / 2, q, x + AB._width(t, FIND_SIZE, W, H, m) / 2, q + FIND_SIZE], b) for at, b in eyes)), y), an) for a, e, t, x, y, an in small]
     ev += [f"Dialogue: 0,{AB._ts(a)},{AB._ts(e)},Small,,0,0,0,,{{\\an{an}\\pos({x},{y})}}{words}" for a, e, words, x, y, an in small]
     head = (f"[Script Info]\nScriptType: v4.00+\nWrapStyle: 2\nPlayResX: {W}\nPlayResY: {H}\n\n[V4+ Styles]\n" + AB._STYLE_FMT
             + f"Style: Cap,{AB.FONT},{cap},&H00FFFFFF,&H00FFFFFF,&H00000000,&H64000000,1,0,0,0,100,100,1,0,1,{edge},3,2,{EDGE},{EDGE},{foot},1\n"
@@ -1550,7 +1552,14 @@ def stand_texts(p):
     """Job 96: the words that may stand on a piece once its big hook is gone, to its last picture: its little story's question, else its hook. What is longer than STAND_MOST letters is never torn, it does not stand."""
     return [t for t in (" ".join(str(p.get(k) or "").split()) for k in ("question", "hook")) if t and len(t) <= STAND_MOST]
 
-def stand_overlay(text, path):
+def stand_top(box, eyes):
+    """The first row of the standing question: its own (STAND_TOP), or one near it in the upper third on which it covers clearly fewer of the brows and eyes seen while it stands."""
+    from whatifs import shortread as RD
+    E = [b for t, b in eyes if t >= HOOK_S]; x0, y0, x1, y1 = box; hit = lambda top: sum(RD._meets([x0, y0 + top - STAND_TOP, x1, y1 + top - STAND_TOP], b) for b in E); own = hit(STAND_TOP)
+    if not own: return STAND_TOP
+    best = min(range(RD.TOP_ROW + 12, 481, 12), key=lambda top: (hit(top), abs(top - STAND_TOP))); return best if hit(best) < .5 * own else STAND_TOP
+
+def stand_overlay(text, path, top=None):
     """Job 96: the standing question as a 1080x1920 transparent PNG: at most two short lines at the top (from STAND_TOP), inside clickrules.UPRIGHT_BAND, clear of the apps'
     right column (RIGHT) and the edges (EDGE), above where a staged face stands. Returns (its lines, [x0, y0, x1, y1]); no text, or one that does not fit whole = an empty picture and no box."""
     from PIL import Image, ImageDraw
@@ -1571,7 +1580,7 @@ def stand_overlay(text, path):
         if got: break
         if size > STAND_LEAST: size -= 2; continue
         im.save(path); return [], [0.0, 0.0, 0.0, 0.0]
-    sw = max(3, size // 14); step = int(size * 1.18); y = STAND_TOP
+    sw = max(3, size // 14); step = int(size * 1.18); y = STAND_TOP if top is None else top
     boxes = [dr.textbbox(((W - dr.textlength(x, font=f)) / 2, y + i * step), x, font=f, stroke_width=sw) for i, x in enumerate(got)]
     pad = 12; box = [min(b[0] for b in boxes) - pad, min(b[1] for b in boxes) - pad, max(b[2] for b in boxes) + pad, max(b[3] for b in boxes) + pad]
     dr.rounded_rectangle(box, radius=14, fill=(20, 14, 26, 150))
@@ -1582,10 +1591,17 @@ def stand_overlay(text, path):
 
 LOOP_BACK_S = 0.6      # the last part of a Short turns into its first picture (never longer than cell SHORT_LOOP_S)
 
-def hook_on(text, silent, path):
-    """The hook high and free (shortread.hook); where a face stands in those rows, in its old place under it."""
+def hook_on(text, silent, path, eyes=()):
+    """The hook high and free (shortread.hook); where a face stands in those rows, in its old place under it; never on anybody's eyes: then in the highest rows that are free of them, smaller where there are few."""
     from whatifs import shortread as RD
-    return hook_overlay(text, path) if RD.face_up_there(silent, HOOK_S) else RD.hook(text, path)
+    E = [b for t, b in eyes if t <= HOOK_S + .3]; hit = lambda got: any(RD._meets(got[1], b) for b in E)
+    got = hook_overlay(text, path) if RD.face_up_there(silent, HOOK_S) else RD.hook(text, path)
+    if not hit(got): return got
+    for other in (RD.hook, hook_overlay):
+        if not hit(now := other(text, path)): return now
+    for tall in (192, 140, 100):
+        if (foot := RD.free_foot(E, SIZE[0] - 2 * EDGE, tall, 0, sky=True)) is not None: return RD.hook(text, path, (foot - tall, foot))
+    return RD.hook(text, path, (RD.TOP_ROW, RD.TOP_ROW + 100))
 
 def join(silent, sound, ass, out, seconds, hook_png=None, back=False, stand_png=None, stand_to=None):
     """The drawn picture, the opening hook, the words on it and the sound: the Short's file. back = its words do not lead into its start: its last moment turns into its first picture (31 Dec 2026, C1-2), so that it comes round without a jump; nothing runs backwards."""
@@ -1637,7 +1653,8 @@ def cover_words(title):
 def cover(frame, title, path):
     """The strongest frame with two or three words on two lines at most, low in the picture and under the face, all between row 260 and row 1660 and inside the free width."""
     from PIL import Image, ImageDraw, ImageEnhance
-    from whatifs import drawn as DR
+    from whatifs import coverquiet as CQ, drawn as DR, loudcover as LC
+    frame = CQ.frame(frame, LC.BUSY_MOST)      # 1 Jan 2027: a crowded ground gets less light before the words are laid on it
     W, H = SIZE; im = ImageEnhance.Color(Image.open(frame).convert("RGB").resize(SIZE, Image.LANCZOS)).enhance(1.15); dr = ImageDraw.Draw(im); w = cover_words(title).split(); size = 240
     if len(w) > 2: w = [" ".join(w[:2]), w[2]] if len(w[0] + w[1]) <= len(w[1] + w[2]) else [w[0], " ".join(w[1:])]
     wide = lambda: max(dr.textlength(x, font=DR.font(size)) + 2 * (size // 14) for x in w)
@@ -2094,7 +2111,7 @@ def _run(lid, now):
         if p.get("words_by") == "wish" and S("SCENE_HOOKWORDS_ON", bool): _worse(lid, "its title and first words are the film's wish, shortened by code")
         if p.get("unjudged"): _worse(lid, "its scene was chosen by code: nobody told it back as a stranger")
         if isinstance(p.get("about"), dict): p["about"]["hook"] = p["hook"]
-        _keep(lid, st, now)
+        spare_titles(p, now); _keep(lid, st, now)
     one = {"id": ep}; silent = os.path.join(wd, "silent.mp4")
     if "silent" in SF._rows(one): SF._back(one, wd, "silent")
     elif _painted(script):
@@ -2112,11 +2129,12 @@ def _run(lid, now):
         PC.draw(FIN.first_light(FW.known(ups, [q.get("at") for q in ups], script), [sum(q["secs"] for q in ups[:i]) for i in range(len(ups))], script), src, wd, silent)      # its first seconds readable in daylight (1 Jan 2027)
         from whatifs import shotjump as SJ; SJ.short(lid, p, ups, script, voice, src, silent)      # 1 Jan 2027: as in the long film
         if PC.STOOD: _worse(lid, f"{len(set(PC.STOOD))} shot(s) drawn in their plainest form")
-        SF._store(one, "silent", wd, ["silent.mp4"])
+        SF._store(one, "silent", wd, ["silent.mp4"] + [n for n in ("silent.mp4" + FW.SEEN,) if os.path.exists(os.path.join(wd, n))])      # with where its faces stand: no letter is laid on their eyes
     else:
         with CG.laid_own(script):      # the film's written own scenes, laid for this drawing and taken away after: an upright cut of a moment draws it as the film drew it
             draw(paper(script, voice, p), wd, silent)
         SF._store(one, "silent", wd, ["silent.mp4"])
+    if _painted(script): _clothes(lid, st, p, silent, wd, now, long_, sum(n for _a, _b, n in pieces(voice, p)))      # before the hook is laid on: its words are chosen with its picture
     return _finish(lid, st, p, long_, script, voice, wd, src, silent, now)
 
 def _worse(lid, what):
@@ -2198,6 +2216,31 @@ def title_of(long_title, p):
     tail = " - scene" + (f" {p['scene']}" if p.get("scene") else "")
     return whole_words(base, 60 - len(tail)).rstrip(" ,;:!?") + tail if base else "A strange scene"
 
+SPARE = "shorttitles"      # a Short's other lawful titles, and the day its title was looked up again
+
+
+def spare_titles(p, now=None):
+    """Keeps the Short's other written titles for the day it goes out (free_title)."""
+    if p.get("titles"): SPL._row(SPARE, p["ep"], now, json=SPL._js({"titles": list(p["titles"])[:2]}))
+
+
+def free_title(row, now=None):
+    """The row of a Short about to go out: its title is looked up once more on its day, as a long film's is (demand.day_title). When others have practically the same one by now it goes out under its other title: a written one of a film's Short, the
+    story's own second one of a told Short. Written on its row first, so a second try sends the same. Never a hold."""
+    from whatifs import besidehit as BH, demand as DM, storycold as COLD
+    ep, title = str(row.get("id") or ""), str(row.get("title") or "")
+    if not BH.shelf_on() or not title: return row
+    try:
+        kept = next((json.loads(r.get("json") or "{}") for r in ST.rows(SPARE) if str(r.get("id")) == ep), {})
+        if kept.get("searched"): return row
+        SPL._row(SPARE, ep, now, json=SPL._js(dict(kept, searched=iso(now or now_utc()))))
+        more = list(kept.get("titles") or []) or [t for t in [COLD.second_title(ep, title)] if t]; ours = {str(r.get("title") or "").strip().lower() for r in store().rows("Specials") if str(r.get("id")) != ep}
+        new = DM.day_title(ep, title, more, lambda t: t.strip().lower() not in ours)
+        if new == title: return row
+        store().update("Specials", "id", ep, {"title": new}); return dict(row, title=new)
+    except Exception as x: log(f"Short {ep}: its title was not looked up again ({scrub(x)[:100]}): it stays", "WARN", ep); return row
+
+
 def own_title(title, lid, ep):
     """A title another Short of this film has already gets a number: two uploads under one title are taken for copies."""
     have = {str(r.get("title") or "").strip().lower() for r in store().rows("Specials") if str(r.get("id")) != ep and mark(r)[0] == lid}
@@ -2209,10 +2252,27 @@ def _shape(path):
     r = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height", "-of", "csv=p=0", path], capture_output=True, text=True, timeout=60)
     return r.stdout.strip()
 
+CHOSEN = "cover_second.txt"      # beside the silent file: what _clothes chose, for cover_second
+
+
 def cover_second(silent, total, wd=None):
-    """The clearest strong moment of a drawn file for its cover, never out of its last third (shortread.cover_seconds gives the best three for whoever looks). Always inside the file."""
+    """The second _clothes chose for this Short's cover, else the clearest strong moment of a drawn file, never out of its last third (shortread.cover_seconds gives the best three for whoever looks). Always inside the file."""
     from whatifs import shortread as RD
-    return RD.cover_seconds(silent, total)[0]
+    try:
+        with open(os.path.join(wd or "", CHOSEN), encoding="ascii") as f: return min(float(f.read()), max(0.0, float(total) - 0.1))
+    except (OSError, ValueError): return RD.cover_seconds(silent, total)[0]
+
+
+def _still(silent, t, out):
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{t:.3f}", "-i", silent, "-frames:v", "1", out], check=True, timeout=300); return out
+
+
+def _clothes(lid, st, p, silent, wd, now, long_, total):
+    """_choose, and its second laid beside the file, where cover_second finds it. Never holds a Short."""
+    at = _choose(lid, st, p, silent, wd, now, long_, total)
+    with open(os.path.join(wd, CHOSEN), "w", encoding="ascii") as f: f.write(f"{at:.3f}")
+    return at
+
 
 END_BED_S, END_BED_DB, END_LEAST_DB, END_STEP_S, END_OVER_S = 1.5, -31.0, -38.0, 0.25, 0.6      # 1 Jan 2027 (clip one of film one): a Short comes round; where its end falls silent the turn is heard as a hole
 def _ordered_hush(script, voice, p):
@@ -2239,6 +2299,24 @@ def end_bed(path, said, script, voice, p, seed="end"):
 
 def _line_map(said): return json.dumps([[round(u["start"], 2), round(u["end"], 2), u["line"], "", False, u["text"][:40]] for u in said], separators=(",", ":"))
 
+def _choose(lid, st, p, silent, wd, now, long_, total):
+    """The second of a painted Short's cover, and its hook: its best pictures, each in a lawful hook, looked at once among real Shorts (besidehit.short_of); the tapped pair goes up, in doubt the first picture with the first hook. Once a Short, kept."""
+    from whatifs import besidehit as BH, comicfilm as CF, shortread as RD, storyrun as STR
+    if "cover_s" in p: return p["cover_s"]
+    at = RD.cover_seconds(silent, total); hooks = [h for h in [p.get("hook"), *(p.get("hooks") or [])] if h] or [str(long_.get("title") or "")]; k = 0
+    p["cover_s"] = at[0]; _keep(lid, st, now)      # said first: a job killed in the look never pays it twice
+    q = {"id": lid, **({"tell_kind": long_["tell_kind"]} if isinstance(long_, dict) and long_.get("tell_kind") else {})}
+    try:
+        if len(at) > 1 and BH.shelf_on() and CF._had(lid) + STR.look_inr() <= _film_stop(lid) + 1e-9:
+            pairs = [(cover(_still(silent, t, os.path.join(wd, f"try{n}.png")), hooks[n % len(hooks)], os.path.join(wd, f"try{n}.jpg")), hooks[n % len(hooks)]) for n, t in enumerate(at)]
+            k = BH.short_of(q, [(c, "") for c, _h in pairs]); p["cover_s"] = at[k]
+            if p.get("hook"): p["hook"] = hooks[k % len(hooks)]
+            if isinstance(p.get("about"), dict): p["about"]["hook"] = p.get("hook")
+        elif len(at) > 1: q["unjudged"] = {"its cover and hook beside real ones": "switched off or no room in its money"}
+    except Exception as x: q["unjudged"] = {"its cover and hook beside real ones": scrub(x)[:120]}
+    if q.get("unjudged"): p["unjudged"] = q["unjudged"]
+    _keep(lid, st, now); return p["cover_s"]
+
 def _finish(lid, st, p, long_, script, voice, wd, src, silent, now, joined=False):
     """The sound, the words, the opening hook, the cover, the checks of the file, its row, the door. joined = its file alone is wanted, for a mend (scenemend.again): (file, units, text, lines not heard, what is wrong with it)."""
     from whatifs import comicfilm as CF, ladder as LAD, publicdoor as DOOR, shorts2 as SH, storyrun as STR
@@ -2259,13 +2337,19 @@ def _finish(lid, st, p, long_, script, voice, wd, src, silent, now, joined=False
     try: why = end_bed(mix, said, script, voice, p, ep)
     except Exception as x: why = f"{type(x).__name__}: {scrub(x)[:80]}"
     if why: log(f"Short {ep}: the bed of its place does not reach its last moment ({why}): it goes on as it is", "WARN", ep)
-    hook_png = None
+    from whatifs import shortread as RD
+    hook_png = hook_box = None; eyes = RD.eyes(silent, total)
     if p.get("hook"):
         hook_png = os.path.join(wd, "hook.png")
-        hook_on(p["hook"], silent, hook_png)
-    stand_png = None; film_line = TEASE.small(p)      # with a teaser its one line names the film; without one the last two seconds do (small_writing): never both
-    if S("SCENE_QUESTION_ON", bool) and any(stand_overlay(q, os.path.join(wd, "stand.png"))[0] for q in stand_texts(p)): stand_png = os.path.join(wd, "stand.png")      # Job 96: what this is about stands to the last picture of the story
-    ass = captions(said, os.path.join(wd, "captions.ass"), small=film_line or small_writing(script, ep, str(long_.get("title") or ""), silent, total, MEND.last_words(script, p, long_.get("title")), standing=bool(stand_png)), hero=hero_names(script), hook=p.get("hook") or "")
+        _hook, hook_box = hook_on(p["hook"], silent, hook_png, eyes)
+    stand_png, stood = None, []
+    film_line = TEASE.small(p); told = film_line[0][0] if film_line else total      # with a teaser its one line names the film; without one the last two seconds do (small_writing): never both. What stands, stands to the last picture of the story
+    if S("SCENE_QUESTION_ON", bool):      # Job 96: what this is about stands to the last picture, on the row of its place where it covers the fewest eyes
+        for q in stand_texts(p):
+            got, box = stand_overlay(q, os.path.join(wd, "stand.png"))
+            if got and eyes and (top := stand_top(box, eyes)) != STAND_TOP: got, box = stand_overlay(q, os.path.join(wd, "stand.png"), top)
+            if got: stand_png = os.path.join(wd, "stand.png"); stood = [(HOOK_S + t / 2, box) for t in range(int(max(0.0, told - HOOK_S) * 2) + 1)]; break
+    ass = captions(said, os.path.join(wd, "captions.ass"), small=film_line or small_writing(script, ep, str(long_.get("title") or ""), silent, total, MEND.last_words(script, p, long_.get("title")), standing=bool(stand_png)), hero=hero_names(script), hook=p.get("hook") or "", eyes=eyes and eyes + stood, hook_box=hook_box)
     out = join(silent, mix, ass, os.path.join(wd, f"{ep}.mp4"), total, hook_png=hook_png, back=not p.get("loops"), stand_png=stand_png, stand_to=film_line[0][0] if film_line else None)
     if joined:
         text = "\n".join(u["text"] for u in said); lost = CF.missed(out, voices, said)

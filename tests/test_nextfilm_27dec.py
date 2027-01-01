@@ -79,9 +79,9 @@ def test_link_next_rewires_the_last_three_before_a_short_and_the_last_two_longs_
     plant("SHORT3", "VIDS3", T0 + 3 * DAY, "short", "Lying kettle", "kettle sings lies at home")
     before = DR.yt_count("main", T0 + 3 * DAY)
     assert SEO.link_next(T0 + 3 * DAY + H) == 2                                           # SHORT3 is newest: its predecessors, the long film not (1 Jan 2027: only a long film follows a long film)
-    assert link_of("VIDS1") == "The next film: https://www.youtube.com/watch?v=VIDS3"   # same wish
+    assert link_of("VIDS1") == "The next film: Lying kettle (on this channel)"   # same wish; under a Short by its name (1 Jan 2027: an address is dead there)
     assert "The next film:" not in desc_of("VIDL1")
-    assert link_of("VIDS2").endswith("VIDS3") and "its own words" in desc_of("VIDS2")  # no same wish: newest film
+    assert "Lying kettle" in link_of("VIDS2") and "its own words" in desc_of("VIDS2")  # no same wish: newest film
     assert "The next film:" not in desc_of("VIDS3")
     assert DR.yt_count("main", T0 + 3 * DAY) - before == 100                              # 2 updates at the update kind's 50 units
     state = json.loads(core.S("NEXT_FILM_STATE") or "{}")
@@ -89,7 +89,7 @@ def test_link_next_rewires_the_last_three_before_a_short_and_the_last_two_longs_
     assert SEO.link_next(T0 + 3 * DAY + 2 * H) == 0 and DR.yt_count("main", T0 + 3 * DAY) - before == 100   # already set: nothing sent
     plant("LONG2", "VIDL2", T0 + 5 * DAY, "long", "Kettle lies again", "kettle sings lies at home")
     assert SEO.link_next(T0 + 5 * DAY + H) == 1                                           # a long film: the two longs before it (LONG1 alone is public)
-    assert link_of("VIDL1").endswith("VIDL2") and link_of("VIDS1").endswith("VIDS3")
+    assert link_of("VIDL1").endswith("VIDL2") and "Lying kettle" in link_of("VIDS1")
 
 def test_link_next_changes_a_film_at_most_once_a_day(setting):
     on(setting); setting("YT_QUOTA_ON", "TRUE")
@@ -134,8 +134,8 @@ def test_a_shorts_first_comment_ends_with_the_older_film_to_watch(setting):
     plant_short("OLD1", "VIDOLD", T0, "a kettle sings when you lie")
     plant_short("NEW1", "VIDNEW", T0 + 2 * H, "a kettle sings when you lie")
     assert LAD.own_comment(T0 + 3 * H) == 2
-    assert comments("VIDNEW")[-1].split("\n")[-1] == "Watch this one next: https://youtu.be/VIDOLD"
-    assert "VIDNEW" not in comments("VIDOLD")[-1]                                         # the older film has no older one: unchanged tail
+    assert comments("VIDNEW")[-1].split("\n")[-1] == "Watch this one next, on this channel: a kettle sings when you lie"      # 1 Jan 2027: by its name, an address is dead under a Short
+    assert "Watch this one next" not in comments("VIDOLD")[-1]                                         # the older film has no older one: unchanged tail
 
 def test_a_long_films_first_comment_ends_with_the_older_film_to_watch(setting):
     on(setting); setting("SHORT_OWN_COMMENT_ON", "TRUE")

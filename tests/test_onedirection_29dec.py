@@ -95,7 +95,7 @@ def test_the_direction_is_counted_in_the_price(monkeypatch):
     def prices():
         room = []      # a writing step is sized to its rupees: the direction's input leaves that much less room for the answer
         CW.Purse("E1", spent=lambda ep: 0.0, keep=0, stop=1e9).call(lambda role, prompt, **kw: room.append(kw["max_tokens"]) or {}, "spine", "SYS", "PROMPT")
-        return -room[0], BH.inr(30), STRG.inr(30), REAL_CC.viewer_inr(300)
+        return -room[0], BH.inr(), STRG.inr(30), REAL_CC.viewer_inr(300)
     with_ = prices()
     monkeypatch.setattr(DIR, "text", lambda: "")
     without = prices()
@@ -116,7 +116,7 @@ def test_the_idea_thumbnail_and_viewer_questions_begin_with_the_direction_once(a
     LC._vision([{"path": path, "idea": {}, "faults": [], "facts": {}}], rig["dir"], cover_paper(), "look.jpg"); once(v[0]["system"])
     import numpy as np
     s = []; VW.ask_sheets([np.zeros((36, 64), np.uint8)], [0.0], [""], "E1", ask=lambda system, prompt, images, ep: s.append(system) or {}); once(s[0])
-    b = []; BH._ask_one({"rows": []}, {"seconds": 30}, {"link": "https://x/v"}, path, rig["dir"], ask=lambda system, prompt, parts, video, ep: b.append(system) or {}); once(b[0])
+    b = []; BH.compare(path, {"link": "https://x/v"}, ask=lambda system, prompt, parts, video, ep: b.append(system) or {}); once(b[0])
 
 
 def test_the_viewer_of_the_finished_film_and_short_begins_with_the_direction_once(asked, monkeypatch, tmp_path):
@@ -231,7 +231,7 @@ NO = {"about": "a man and a kettle", "leave": [], "lost": [], "viral": False, "t
 
 def test_the_viewer_is_asked_two_lines_more():
     q = REAL_CC.viewer_question("The Named Hit")
-    assert "viral-worthy beside the named hit of its kind, \"The Named Hit\"" in q and "send to a friend" in q and '"viral"' in q and '"thing"' in q and '"send"' in q
+    assert "viral-worthy" in q and "The Named Hit" not in q and "send to a friend" in q and '"viral"' in q and '"thing"' in q and '"send"' in q
     a = REAL_CC.read_viewer({"about": "x", "leave": [], "lost": [], "viral": "no", "thing": "t", "thing_at": 3, "send": "5"}, 30)
     assert a["viral"] is False and a["thing"] == "t" and a["thing_at"] == 3 and a["send"] == 5
     assert REAL_CC.read_viewer({"about": "x"}, 30)["viral"] is None

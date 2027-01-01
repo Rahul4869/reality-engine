@@ -21,6 +21,56 @@ def _views_for(query):
     if v.get("error"): raise RuntimeError("YouTube did not say how often the films found were seen")
     return [int(x.get("statistics", {}).get("viewCount") or 0) for x in v.get("items", [])]
 
+SEEN = 10_000      # so many views and another film's title is known: ours beside it reads as a copy
+
+
+def _told(title):
+    """What a title really says: no channel's name behind a bar, no hashtag, no "What If You", no small word, each word by its stem."""
+    import re
+    from whatifs import clickrules as CK
+    def stem(w):
+        for end in ("'s", "ing", "ed", "es", "s"):
+            if w.endswith(end) and len(w) - len(end) >= 3: w = w[:-len(end)]; break
+        return w[:-1] if len(w) > 3 and (w[-1] == w[-2] or w[-1] == "e") else w
+    words = CK._words(re.sub(r"#\w+|\s[|\u2013\u2014].*$", " ", str(title or "")))
+    return [stem(w) for w in words if w not in CK.SMALL_WORDS and w not in CK.YOU] or words
+
+
+def same_title(a, b):
+    """Do two titles say practically the same: the same telling words, in any order, one of four may differ."""
+    x, y = set(_told(a)), set(_told(b)); return bool(x and y) and len(x & y) / len(x | y) >= 0.75
+
+
+def rivals(title):
+    """The titles of other people's films YouTube shows for this title that SEEN or more have watched. ONE search of the free quota; raises when YouTube does not answer: no answer is never "nothing found"."""
+    if FAKE: return []
+    import html, requests
+    from whatifs import drift as DR
+    from whatifs.publish import YT, gheaders
+    if not DR.yt_allowed("search"): raise RuntimeError("YouTube quota kept for the day's upload (YT_QUOTA_RESERVE)")
+    DR.yt_spend("search", None, "search")
+    after = (now_utc() - dt.timedelta(days=S("DEMAND_LOOKBACK_DAYS", int))).strftime("%Y-%m-%dT%H:%M:%SZ"); ours = {str(r.get("yt_id") or "") for r in store().rows("Specials")}
+    r = requests.get(YT + "search", params={"part": "snippet", "q": title, "type": "video", "order": "relevance", "publishedAfter": after, "maxResults": 25, "relevanceLanguage": "en", "safeSearch": "strict"}, headers=gheaders(), timeout=30).json()
+    DR.yt_seen(r, "search")
+    if r.get("error"): raise RuntimeError("YouTube did not answer the search")
+    got = {i["id"]["videoId"]: html.unescape(str((i.get("snippet") or {}).get("title") or "")) for i in r.get("items", []) if i.get("id", {}).get("videoId") and i["id"]["videoId"] not in ours}
+    if not got: return []
+    v = requests.get(YT + "videos", params={"part": "statistics", "id": ",".join(got)}, headers=gheaders(), timeout=30).json()
+    if v.get("error"): raise RuntimeError("YouTube did not say how often the films found were seen")
+    return [got[x["id"]] for x in v.get("items", []) if x.get("id") in got and int((x.get("statistics") or {}).get("viewCount") or 0) >= SEEN]
+
+
+def day_title(fid, title, spares, lawful):
+    """The title a film or a Short goes out with on its day: its own, or the first spare one that is lawful and nobody's, when others have practically the same by now. One search, never a hold, one line in the log. No answer = its own."""
+    try: known = rivals(title)
+    except Exception as x: log(f"{fid}: its title was not looked up again on its day ({scrub(x)[:100]}): it stays", "WARN", fid); return title
+    twin = next((t for t in known if same_title(title, t)), "")
+    if not twin: return title
+    new = next((t for t in spares if not any(same_title(t, k) for k in known) and lawful(t)), "")
+    log(f"{fid}: others have '{twin}' by now: " + (f"it goes out as '{new}', not as '{title}'" if new else f"no second title fits, '{title}' stays"), "INFO", fid)
+    return new or title
+
+
 REACHED = 1_000_000      # a typed line, the topic road's own (topicroad.BIG)
 
 def score_views(views):

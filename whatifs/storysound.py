@@ -195,7 +195,9 @@ def score(st, clock, total):
 
 
 # ------------------------------------------------------------------ the sounds themselves
-def room_kind(words): return next(k for rx, k in ROOMS if re.search(rx, str(words or "").lower()))
+def room_kind(words):
+    from whatifs import breath as BR
+    new = BR.new_sound(); return next(k for rx, k in ROOMS if re.search(rx if new else rx.replace("wind(?!ow)", "wind"), str(words or "").lower()))
 
 PLACE = {"talk": "cafe", "wind": "high_wind", "water": "river", "hum": "office"}      # a kind of room whose recording has another name than the kind
 def place(words):

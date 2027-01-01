@@ -903,10 +903,6 @@ def viewer_usual():
     from whatifs import realprice, viewer as VW
     return realprice.usual("viewer", VIEWER_USUAL_INR if VW.sheets_on() else VIEWER_USUAL_INR / 3)      # RULES 24: while V1 keeps the sheet looks silent, only the strips are held
 
-def _beside_room(p, sec):
-    """The beside-hit look is never left out for a later step: its own payment passes the stop at its most."""
-    return True
-
 def _redraw_room(p, sec, painted):
     """The misfit redraw, the first addition to yield: its shots asked again, the door's full look in place of one watch (the bytes change), and the third loud cover kept."""
     from whatifs import paintfilm as PF, paintplan as PP
@@ -923,7 +919,7 @@ def drawn_later_inr(p, sec):
     if VW.on() and not p.get("viewer_done"): later += viewer_usual()
     from whatifs import eyemend as EYE
     later += EYE.usual_inr(p, sec)
-    if BH.on(): later += BH.inr()
+    later += BH.still_inr(p)
     ideas = LC.IDEAS_INR if not _loud_n(p) and LC.on() and not p.get("loud_ideas") else 0.0      # with loud covers planned, rest_inr holds the ideas call
     return later + look_inr(sec) + rest_inr(p, "check") + ideas
 
@@ -1565,7 +1561,7 @@ def speak(p, lines, wd, people=(), now=None, paper=None, pays=None):
     import numpy as np, soundfile as sf
     from whatifs import looks as LK, steward as STW, storyvoice as SV, voice as V
     _one_model(p, lines, wd)
-    if not os.path.exists(os.path.join(wd, "voice0.json")): p["hero_new"] = 1; p["uneven"] = int(BR.uneven())      # one film, one reading: the pieces already paid and the rest
+    if not os.path.exists(os.path.join(wd, "voice0.json")): p["hero_new"] = 1; p["ear_due"] = 1; p["uneven"] = int(BR.uneven())      # a film with paid voices from before the ear keeps them unheard; one film, one reading: the pieces already paid and the rest
     breath = None
     if os.path.exists(os.path.join(wd, "voice0.json")):      # the pieces already paid stay as they were cut
         with open(os.path.join(wd, "voice0.json"), encoding="utf-8") as f: breath = bool(json.load(f).get("breath"))
@@ -1637,14 +1633,24 @@ def speak(p, lines, wd, people=(), now=None, paper=None, pays=None):
     wave = np.concatenate(waves) if waves else np.zeros(1, np.float32)
     units = heard(units, wave, rate or 48000); wave = _level_join(wave, units, lines, rate or 48000)      # the words as heard, then one level a speaker: both before the clock (and the captions from it) is made
     alone, great = [], set()
+    if BR.on() and S("LAST_MENDS_ON", bool):
+        try: was = len(wave); wave, units = BR.shorter(wave, units, lines, rate or 48000, swag); at += (len(wave) - was) / (rate or 48000)      # where the telling is slower than that of films that win, a pause gives way
+        except Exception as e: log(f"comic film {p['id']}: its slow stretches keep their pauses ({type(e).__name__}: {scrub(e)[:80]})", "WARN", p["id"])
     if BR.on():      # K43d: one loudness and one nearness for the narrator, and room after his great deeds
         try:
-            wave = BR.other_voices(BR.one_voice(wave, units, lines, rate or 48000), units, lines, rate or 48000); was = len(wave)
+            wave = BR.one_voice(wave, units, lines, rate or 48000); wave = BR.other_voices(wave, units, lines, rate or 48000) if BR.new_sound() else wave; was = len(wave)
             wave, units, alone = BR.room_for_the_blow(wave, units, lines, rate or 48000); at += (len(wave) - was) / (rate or 48000)
-            great = _orders_of({"lines": lines, "paper": told}, clock_of(units)); wave = BR.great_words(wave, units, great, rate or 48000)
+            great = _orders_of({"lines": lines, "paper": told}, clock_of(units)) if BR.new_sound() else set(); wave = BR.great_words(wave, units, great, rate or 48000)
         except Exception as e: log(f"comic film {p['id']}: its narrator's voice stays as it was joined ({type(e).__name__}: {scrub(e)[:80]})", "WARN", p["id"])
     wave, units, cut = trim_first(wave, units, rate or 48000)      # counted on 23 films, 27 Dec 2026: the first word starts within FIRST_WORD_MAX_S at its full level; the silence before it is cut and the clock moves with it
     sf.write(os.path.join(wd, "voice.wav"), wave, rate or 48000)
+    from whatifs import sameman as SMN, voiceear as VE
+    if SMN.on() and p.get("step") == "voice": SMN.keep(p, units, wd)      # is he the same man as in the films before? known before a picture is paid
+    if VE.on() and p.get("ear_due") and p.get("step") == "voice" and not p.get("voice_ear"):      # heard once, before a picture is paid; a passage that is spoken again changes its piece, and the joining costs nothing
+        def anew(ids, tones, to):
+            with _more_voices(), (_cheap() if (p.get("flags") or {}).get("cheap") else LK.voice_pinned(p["voice_model"])):
+                return SV.speak(dict(_story([dict(lines[i], **({"cut": True} if i + 1 in quiet else {}), **({"tone": tones[i]} if i in tones else {})) for i in ids], people, cast, paper), power=swag, uneven=bool(p.get("uneven")), first=0 in ids), p["id"], os.path.join(wd, to), anew=1)
+        if VE.mend(p, lines, units, wd, anew, people): return speak(p, lines, wd, people, now, told)
     clock = clock_of(units); tell_pace(p, lines, clock)
     if great: clock["great_words"] = sorted(great)      # what the mix may trust: a voice made before 1 Jan 2027 has no louder word
     if alone: clock["alone"] = [[i, round(a - cut, 3), round(b - cut, 3)] for i, a, b in alone]
@@ -1957,7 +1963,7 @@ def bed(script, clock, total, fid, path, rate):
     """The music under the whole film and each row's recording on the frame its shot begins (storysound's own recordings): written at `rate`. Returns [[seconds, name]] of the sounds laid."""
     import numpy as np, soundfile as sf
     from whatifs import comicshots as CS, eyemend as EYE, score as SC, storysound as SS
-    mood = MOOD.get(str((script.get("plan") or {}).get("palette") or ""), "PLAYFUL")
+    mood, mood_db = SC.one_mood(script, clock, total, MOOD.get(str((script.get("plan") or {}).get("palette") or ""), ""))
     from whatifs import paintfilm as PF
     if PF.is_painted(script):      # a painted film: the shots' hits go where the stage's deeds go (apart, lifted over the mix in sound), its rooms and music as a stage film's
         from whatifs import paintfilm as PF2, stagesound as SO
@@ -1970,13 +1976,16 @@ def bed(script, clock, total, fid, path, rate):
         if SO.SILENT_PLACES: SOUNDS_LACKED.setdefault(fid, set()).update(f"the place: {w[:40]}" for w in SO.SILENT_PLACES); SO.SILENT_PLACES.clear()
         holds = PF2.breaths(script, {"clock": clock, "seconds": total})      # where the picture holds, taken before the paper is mended below
         heard = EYE.effects(script, [{"t": float(t), "name": name, "gain": 1.0} for t, name in PF2.hits(script, {"clock": clock, "seconds": total})])      # the stranger's sound mends
+        for h in heard:      # a sound we have no recording of is played by the nearest of its family: no strong deed is silent
+            if (near := SO.nearest(h["name"])) and near != h["name"]: SOUNDS_LACKED.setdefault(fid, set()).add(f"{str(h['name'])[:40]} (played by {near})"); h["name"] = near
         if SC.on(script, total) and not SO.moments(script) and (m := SO.told_moment(script, clock, heard)): script = dict(script, moments=[m])
         strike = SO.deep_strike(script, clock, heard) if SC.on(script, total) else None      # RULES 39: the biggest deed is struck, and the music breaks out on it
         if SC.on(script, total):
             blow = (strike[0], *SO.hush_window(strike[0], SO.moments(script)[SO.deep_index(SO.moments(script), SO._lines_of(script))], True)) if strike else None
             y, laid = SC.wave(script, clock, total, fid, blow=blow); y = np.asarray(y, dtype=np.float64)[:n]; y = np.pad(y, (0, max(0, n - len(y)))); laid = list(laid or [])
         else:
-            y = np.array(music(mood, n, fid), dtype=np.float64)[:n]; y = np.pad(y, (0, n - len(y))); laid = []
+            y = np.array(music(mood, n, fid), dtype=np.float64)[:n] * 10 ** (mood_db / 20); y = np.pad(y, (0, n - len(y))); laid = []
+        y, heard, room_wave = SC.rests(script, clock, total, fid, y, heard, room_wave, [strike[0]] if strike else [])      # a funny place has no music (PLAY_MUSIC_ON)
         SO.LAST.update(notes=[], plan=[], laid=[], left_out=[], blows=[], hush=None)
         plan = []
         if strike:
@@ -2073,15 +2082,16 @@ def sound(p, script, v, wd, under=0.0, reader=None):
     {"path", "sounds", "missed", "heard"}: heard is the one line for the film's record."""
     import soundfile as sf
     from whatifs import shortab as AB, storysound as SS, voiceheard as VH
-    from whatifs import eyemend as EYE, musicmade as MM
+    from whatifs import eyemend as EYE, musicmade as MM, paintfilm as PFt
     spoken = EYE.voice_file(script, wd)
+    v = PFt.whole(script, v)      # the film with its tail: the bed and the music go on under the last picture
     MM.ready(p, script, v, wd)      # the music made for this film, ordered once and kept; where there is none, the library as before
     at = lambda n: os.path.join(wd, n); rate = sf.info(at("voice.wav")).samplerate
-    from whatifs import stagesound as SO; orders = set((v.get("clock") or {}).get("great_words") or ())
+    from whatifs import stagesound as SO, breath as BR; new = BR.new_sound(); orders = set((v.get("clock") or {}).get("great_words") or ()) if new else set()
     extra, chk, laid, out = {**{k: -SO.GREAT_WORD_UP_DB for k in orders}, **(EYE.ducks(script, v) or {})} or 0.0, None, [], at("film.mp4"); SOUNDS_LACKED.pop(p["id"], None); more, before = {}, None
     for _try in range(2):
         SO.LAST["alone"] = []
-        laid = bed(script, v["clock"], v["seconds"], p["id"], at("bed.wav"), rate); _duck_bed(at("bed.wav"), at("voice.wav"), v["clock"], SO.LAST.get("blows") or ())
+        laid = bed(script, v["clock"], v["seconds"], p["id"], at("bed.wav"), rate); _duck_bed(at("bed.wav"), at("voice.wav"), v["clock"] if new else None, SO.LAST.get("blows") or ())
         if orders: SO.word_rooms(spoken, v["units"], orders)
         for b in SO.LAST.get("blows") or (): b.update({"more": more[b["t"]]} if more.get(b["t"]) else {})
         AB.mix(at("bed.wav"), spoken, at("mix.wav"), under_db=S("SHORT_BED_UNDER_DB", float) + under, spans=v["units"], extra_db=extra,
@@ -2089,14 +2099,15 @@ def sound(p, script, v, wd, under=0.0, reader=None):
         SS.loud(at("mix.wav"))
         from whatifs import paintfilm as PF
         if staged(script) or PF.is_painted(script): SO.lift(at("mix.wav"))      # what is done in it, against the voice, not as low as the music; after loud(), which presses the voice's peaks
-        VH.duck_file(at("mix.wav"), spoken, v["units"], extra_db=extra, hits=SO.guarded(laid), local=True, alone=SO.LAST["alone"])      # the lifted deeds too: nothing over a word stands loud
+        VH.duck_file(at("mix.wav"), spoken, v["units"], extra_db=extra, hits=SO.guarded(laid) if new else [float(t) for t, n in laid if not str(n).startswith("music:")], local=True, alone=SO.LAST["alone"])      # the lifted deeds too: nothing over a word stands loud
         AB.master(at("mix.wav"), [])      # as loud as every film of ours (27 Dec 2026: the whole practice film came out at -19.4 LUFS and would have been held); no lines given: the hush at the end stays a hush
+        PFt.music_goes(at("mix.wav"), script, v)
         from whatifs import shorts2 as SH      # the finished file carries no name of a tool (shorts2.CLEAN), as a Short's does
         subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", at("silent.mp4"), "-i", at("mix.wav"), "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-t", f"{v['seconds']:.3f}", *SH.CLEAN, "-movflags", "+faststart", out], check=True, timeout=900)
         AB.under_peak(out, at("mix.wav"), v["seconds"], (*SH.CLEAN, "-movflags", "+faststart"))      # the encoder's own peaks
         AB.level(out, (*SH.CLEAN, "-movflags", "+faststart"))      # RULES 7: -14 LUFS plus or minus 1, on the file itself
         chk = VH.check_file(out, at("voice.wav"), v["units"], reader=reader)
-        heard = SO.phone_check(out, at("voice.wav"), SO.LAST.get("blows")) if staged(script) or PF.is_painted(script) else []; soft = {b["t"]: b["short"] for b in heard if b["short"]}
+        heard = SO.phone_check(out, at("voice.wav"), SO.LAST.get("blows")) if new and (staged(script) or PF.is_painted(script)) else []; soft = {b["t"]: b["short"] for b in heard if b["short"]}
         if before:      # the mix made again for a soft blow alone: the better of the two stays, and no word is lost for it
             if (chk and chk["fail"]) or sum(soft.values()) >= sum(before[2].values()): os.replace(before[0], out); chk, soft = before[1:]
             else: os.remove(before[0])
@@ -2148,7 +2159,7 @@ def _viewer_room(p, sec):
 
 
 def _one_viewer(p, rec, made, v):
-    """THE ONE VIEWER of the finished film: the stranger who sees it in motion and with sound, asked once the check passes. His NO to "viral-worthy beside the named hit" gives the mend of his one thing, once a
+    """THE ONE VIEWER of the finished film: the stranger who sees it in motion and with sound, asked once the check passes. His NO to "viral-worthy" gives the mend of his one thing, once a
     film; a second no is a note for the next plan. His word never holds a film: no money, no answer or any fault of this step = nothing is mended and the film goes on. Returns the mend rows, [] = none."""
     if p.get("viewer_closed"): return []
     try:
@@ -2352,8 +2363,8 @@ def _covers(p, script, wd):
         for j, (who_, face, x0) in enumerate(((hero, "laugh", 0.30), (other, "scared", 0.72))):
             arr, (ax, ay) = CF.draw(who_, "jump" if j == 0 else "stand", face, "open", 0.75, flip=bool(k) != bool(j)); fig = Image.fromarray(arr, "RGBA")
             x = int((1 - x0 if k else x0) * 1280 - ax); im.paste(fig, (x, low - ay), fig)
-        dr = ImageDraw.Draw(im); font = ImageFont.load_default(size=96); w = dr.textlength(words, font=font); x = 40 if not k else 1280 - 40 - w
-        dr.text((x, 40), words, font=font, fill=(255, 255, 255), stroke_width=6, stroke_fill=(0, 0, 0))
+        dr = ImageDraw.Draw(im); from whatifs import wordplace as WP; x, y, font = WP.on_cover(im, words, 96, 1200, bool(k), font_of=lambda n: ImageFont.load_default(size=n), edge=6, pad=(40, 40))
+        dr.text((x, y), words, font=font, fill=(255, 255, 255), stroke_width=6, stroke_fill=(0, 0, 0))
         f = os.path.join(wd, f"cover{k + 1}.jpg"); im.save(f, quality=92); out.append(f)
     return out
 
@@ -2398,6 +2409,12 @@ def covers(p, script, wd):
     return out
 
 
+def _third(wd):
+    """A third cover that passed and fell out is kept beside the two (1 Jan 2027: loudcover.pick; day two may show it), and the version of a cover that did not go up (coverquiet)."""
+    from whatifs import loudcover as LC3
+    return LC3.beside(wd)
+
+
 def _cover_said(p, script, wd):
     """Every word that stands on the film's covers, as one text: what the chosen loud pictures were ordered with; where fewer than COVERS of them are the covers, also what code letters on a still or a drawn cover."""
     from whatifs import clickrules as CK
@@ -2425,9 +2442,22 @@ def _more_titles(p, script, wd):
             from whatifs import longlearn as LL
             got = [LL._part2_title(t) for t in got]      # every title of a Part 2 says so
         p["more_titles"] = got; _keep(p)
-        if got: CK.note(p["id"], more_titles=got); DEC.mark("MORE_TITLES_ON", p["id"])
+        if got: CK.note(p["id"], more_titles=got, cover_said=_cover_said(p, script, wd)); DEC.mark("MORE_TITLES_ON", p["id"])
         return got
     except Exception as x: log(f"comic film {p.get('id')}: no more titles, it goes on with its one ({scrub(x)[:120]})", "WARN", p.get("id")); return []
+
+def _title_that_goes(p, cv, titles, rec):
+    """1 Jan 2027: of a film's paid titles the one that is tapped under the cover that won, among real covers with theirs (besidehit.title_of); in doubt the first. Once a film; the others stay for YouTube's own test and for day two. Returns those others."""
+    from whatifs import besidehit as BH, clickrules as CK
+    if titles and cv and not p.get("title_beside"):
+        p["title_beside"] = True; _keep(p); best = BH.title_of(p, cv[0], [p["title"], *titles])
+        if best != p["title"]:
+            titles = [p["title"], *(t for t in titles if t != best)]; log(f"comic film {p['id']}: '{best}' is tapped under its cover before '{p['title']}': it goes up with it", "INFO", p["id"])
+            p.update(title_was=p["title"], title=best, more_titles=titles); CK.note(p["id"], more_titles=titles, title_first=p["title_was"]); _keep(p)
+    if isinstance(rec, dict):
+        rec["title"] = p["title"]
+        if p.get("unjudged"): rec["unjudged"] = p["unjudged"]
+    return titles
 
 def _title_words(title, num=None):
     """A cover's words when the story gives none: the title's number, else two or three whole words of it, never its "What if you" alone."""
@@ -2456,14 +2486,13 @@ def cover_rows(rows):
 def stage_covers(p, script, wd):
     """COVERS covers out of the finished film: the middle frame of its two strongest near shots, a little more colour, its cover words (_cover_words: out of the story while CLICK_RULES_ON, else the title's number or whole words) in the film's own letters at the top."""
     from PIL import Image, ImageDraw, ImageEnhance
-    from whatifs import comicshots as CS, drawn as DR, growth as GR
+    from whatifs import comicshots as CS, growth as GR, wordplace as WP
     with open(os.path.join(wd, "voice.json"), encoding="utf-8") as f: sp = CS.spans(script["rows"], json.load(f)["clock"], FPS)
     num = re.search(r"\d[\d,]*", p["title"]); words = _cover_words(p, script, wd) or _title_words(p["title"], num); out = []; pick = cover_rows(script["rows"]) or [0]
     for k in range(COVERS):
         i = pick[min(k, len(pick) - 1)]; shot = os.path.join(wd, f"cover{k + 1}.png"); subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{(sp[i][0] + sp[i][1]) / 2 / FPS:.3f}", "-i", os.path.join(wd, "film.mp4"), "-frames:v", "1", shot], check=True, timeout=300)
-        im = ImageEnhance.Color(Image.open(shot).convert("RGB").resize((1280, 720), Image.LANCZOS)).enhance(1.15); dr = ImageDraw.Draw(im); font = DR.font(190)
-        while dr.textlength(words, font=font) > 1180 and font.size > 60: font = DR.font(int(font.size * 0.9))
-        dr.text((50 if not k else 1230 - dr.textlength(words, font=font), 30), words, font=font, fill=(255, 210, 63), stroke_width=12, stroke_fill=(23, 15, 28)); os.remove(shot)
+        im = ImageEnhance.Color(Image.open(shot).convert("RGB").resize((1280, 720), Image.LANCZOS)).enhance(1.15); dr = ImageDraw.Draw(im); x, y, font = WP.on_cover(im, words, 190, 1180, bool(k))
+        dr.text((x, y), words, font=font, fill=(255, 210, 63), stroke_width=12, stroke_fill=(23, 15, 28)); os.remove(shot)
         f = os.path.join(wd, f"cover{k + 1}.jpg"); im.save(f, quality=92); out.append(f)
     return out
 
@@ -2526,7 +2555,7 @@ def line_units(lines, clock):
     out = []
     for i, l in enumerate(clock["lines"]):
         w = [x for x in clock["words"][l["first"]:l["last"] + 1] if x["w"]]
-        if w: out.append({"i": i, "start": w[0]["t0"], "end": w[-1]["t1"], "text": lines[i].get("say") or "", "words": [{"w": x["w"], "s": x["t0"], "e": x["t1"]} for x in w]})
+        if w: out.append({"i": i, "start": w[0]["t0"], "end": w[-1]["t1"], "text": lines[i].get("say") or "", "who": str(lines[i].get("who") or ""), "words": [{"w": x["w"], "s": x["t0"], "e": x["t1"]} for x in w]})
     return out
 
 # ------------------------------------------------------------------ the writing, also ahead of its film
@@ -3176,36 +3205,22 @@ def _viewer(p, script, v, wd, measure=None, ask=None):
     def more(n):
         try: _pays(p, "the viewer's second road", n, "check"); return True
         except Exception: return False
-    from whatifs import besidehit as BH
-    bh_done = False
     try:
         for rnd in range(VW.rounds() + 1):
-            seen = True
             try:
                 rows_now = script.get("rows") or []
                 only_s = None if only is None else sum(b - a for a, b, i in VW.intervals_of(rows_now, v["clock"]) if i in only)
                 _pays(p, "the viewer's looks", VW.inr(v["seconds"], len(rows_now), only_s), "check")
             except Exception as x:
                 log(f"comic film {p['id']}: the viewer was not paid for ({scrub(x)[:120]}): the film goes on", "WARN", p["id"])
-                if bh_done: break
-                seen = False      # the beside-hit look has its own gate: it runs without the viewer
+                break
             kept = {} if measure else {"ask": _kept_viewer(p, VW._asker(more))}
-            got = (measure or VW.measure)(os.path.join(wd, "film.mp4"), script, v["clock"], p["id"], only=only, more=more, **kept) if seen else {}
-            if seen: left = (left if only is not None else []) + list(got.get("lame") or [])
+            got = (measure or VW.measure)(os.path.join(wd, "film.mp4"), script, v["clock"], p["id"], only=only, more=more, **kept)
+            left = (left if only is not None else []) + list(got.get("lame") or [])
             back = got.get("back") or []
             if got.get("strongest") is not None and only is None: script["viewer_strongest"] = got["strongest"]
             if got.get("move"): p["move"] = got["move"]
             if only is None and isinstance(got.get("strips"), dict) and got["strips"].get("told") is not None: script["told"] = sorted(int(r) for r in (got["strips"].get("told") or {}) if isinstance(r, int) or str(r).isdigit()); script["told_unasked"] = [int(r) for r in got["strips"].get("unasked") or []]
-            if not bh_done and rnd < VW.rounds() and BH.on() and _beside_room(p, v["seconds"]):
-                bh_done = True
-                try:
-                    bh = BH.run(p, script, v, wd, film=os.path.join(wd, "film.mp4"), keep=True,
-                                pay=lambda n: _pays(p, "the beside-hit look", n, "check"))
-                except Exception as x:
-                    bh = None
-                    log(f"comic film {p['id']}: the beside-hit look was not finished ({scrub(x)[:120]}): the film goes on", "WARN", p["id"])
-                if bh and bh.get("mend"):
-                    got["mend"] = list(got.get("mend") or []) + list(bh["mend"])
             if not got.get("mend") and not back: break
             if rnd >= VW.rounds(): break
             ev_rows = []; ev_whys = {}
@@ -3366,6 +3381,10 @@ def make(p, wd, now, have=None):
     script = PMD.at_film(p, load("script.json"), wd, have, now)      # 1 Jan 2027: the picture orders the desk laid on tab Stories (kind papermend), before a voice is ordered; it never stops a film
     script = NP.own_words(p, script, wd, have)      # ... then the teller's own lines in his own voice; it never stops a film
     if (name := NP.narrator_of(p, have)) and "voice" not in have: p["narrator"] = name      # settled with its first voice piece
+    if "voice" not in have and not p.get("desk") and not os.path.exists(os.path.join(wd, "voice0.json")):      # not a word is spoken yet
+        from whatifs import beforevoice as BV
+        if BV.mend(p, script, now=now): dump("script.json", script); SF._store(p, "script", wd, ["script.json"])
+        _keep(p)
     if "voice" not in have: _whole_look(p, script)                        # 27 Dec 2026: counted and logged before a voice or a picture is bought; a floor missed by over half is told here
     if fresh := "voice" not in have:                                      # 2. the voices, 3. the clock
         if script.get("rows_by_code") and not S("PAINTED_ON", bool): raise Waits("its paper was made to be painted, and the cell PAINTED_ON is off: it waits for it, before its voices are bought")      # RULES 48
@@ -3394,6 +3413,7 @@ def make(p, wd, now, have=None):
             if FP.on(): EYE.lay_aside(p)      # JOB K17 B: before the first optional extra of a flowing film
             PFm.prepare(p, script, v, wd)      # the painted road in the place of measure, moments, skins and pictures; on the way back (painted None) the stage way below is taken as today
             if PFm.is_painted(script):
+                PFm.lives_on(script, v)      # 1 Jan 2027: a long film lives on 6 s after its last word; one begun before has no mark and ends as it was begun
                 script["pictures"] = []; dump("script.json", script); SF._store(p, "script", wd, ["script.json"]); _enough(p, "painted")
             else:
                 if staged(script):
@@ -3524,9 +3544,10 @@ def make(p, wd, now, have=None):
         try: SF._store(p, "rec", wd, ["comic.json", "script.json"])
         except Exception: pass
     if "covers" in have: cv = [at(f"cover{k + 1}.jpg") for k in range(COVERS)]
-    else: SF._clock(MINUTES["cover"]); cv = covers(p, script, wd); SF._store(p, "covers", wd, [os.path.basename(c) for c in cv])
+    else: SF._clock(MINUTES["cover"]); cv = covers(p, script, wd); SF._store(p, "covers", wd, [os.path.basename(c) for c in cv + _third(wd)])
     p["covers_done"] = True; _keep(p)      # no thumbnail is ordered after this: nothing is held for one any more
     titles = _more_titles(p, script, wd)      # K40: two more, for YouTube's own test, told the words the covers carry
+    titles = _title_that_goes(p, cv, titles, rec)
     try: _note_click_s(p, script, wd)
     except Exception as x: log(f"comic film {p['id']}: click_s was not noted ({scrub(x)[:120]})", "WARN", p.get("id"))
     if isinstance(rec, dict):
@@ -3680,7 +3701,7 @@ def record(p, script, v, made):
     elif p.get("move"): more["move"] = p["move"]
     if p.get("shot_jumps"): more["shot_jumps"] = p["shot_jumps"]      # whatifs/shotjump.py: each jump at a cut and what was done
     paper = script.get("paper") if isinstance(script.get("paper"), dict) else {}
-    for k in ("promise", "world", "form", "new_world", "hit", "goes_on", "power", "lame", "tells", "yardstick", "viewer", "inside", "sound_worlds", "dead_seconds", "no_dead_second"):
+    for k in ("promise", "world", "form", "new_world", "hit", "goes_on", "power", "lame", "tells", "yardstick", "viewer", "inside", "sound_worlds", "dead_seconds", "no_dead_second", "unjudged"):
         val = pl.get(k) or paper.get(k) or script.get(k) or p.get(k)
         if val not in (None, "", False, [], {}): more[k] = val
     for k in ("first_deed_s", "act_every_shot", "act_layer", "viewer_done", "sound_worlds", "hit_teaches", "cover_painted", "captions", "thumbnails", "desc_chapters"):
@@ -3693,7 +3714,7 @@ def record(p, script, v, made):
         if any(isinstance(n, dict) and any(n.get(x) for x in ("life", "act", "act_layer", "alive")) for n in rows): more["act_layer"] = True
     from whatifs import worse as WS
     if got := WS.mark(p, script, made.get("sounds")): more["worse"] = got      # K37: each worse way in one plain line
-    return {**more, **({"beside_hit": script["beside_hit"]} if script.get("beside_hit") else {}), **({"left_out": list(p["left_out"])} if p.get("left_out") else {}), "id": p["id"], "seconds": v["seconds"], **{k: pl.get(k) for k in ("engine", "palette", "opening", "ending")}, "title": p["title"], "wish": pl.get("wish"),
+    return {**more, **({"beside_hit": script["beside_hit"]} if script.get("beside_hit") else {}), **({"left_out": list(p["left_out"])} if p.get("left_out") else {}), "id": p["id"], "seconds": PF.whole(script, v)["seconds"], **({"tail": round(PF.whole(script, v)["seconds"] - v["seconds"], 3)} if PF.tail_to(script) else {}), **{k: pl.get(k) for k in ("engine", "palette", "opening", "ending")}, "title": p["title"], "wish": pl.get("wish"),
             "lines": [{k: l.get(k, "") for k in ("say", "who", "place", "seen", "shown")} for l in script["lines"]], "clock": v["clock"], "rows": script["rows"],
             "chapters": chapters(script, v["clock"]), "sounds": made["sounds"], "missed": made["missed"], "heard": made.get("heard", ""), **({"lame": script["lame"]} if script.get("lame") else {}), **({"tells": script["tells"]} if script.get("tells") else {}),
             **({"misfits": script["misfits"]} if script.get("misfits") else {}),
@@ -4123,19 +4144,19 @@ def _no_flow(p, script):
     NT.send("uploads_private", f"The film '{p.get('title') or p['id']}' cannot be made of moving scenes. It is finished the older way, goes up private and stays private.", episode=p["id"], dedupe_key=f"uploads_private|noflow|{p['id']}")
 
 def _free_title(row):
-    """1 Jan 2027: on the day of its upload a film's title is searched once more in double quotes; comicidea.TAKEN films or more = the first of its two more titles that keeps the rules and is free. No search left, nothing free, no answer = its title stays."""
-    from whatifs import besidehit as BH, clickrules as CK, comicidea as CI, demand as DM, longlearn as LL
+    """1 Jan 2027: the day a film is given its hour its title is looked up once more (demand.day_title: one search, never a hold). When others have practically the same one by now, and it was watched, the first of its other titles goes up that
+    keeps the rules, does not say its cover's words again and is nobody's. No answer, or nothing that fits = its title stays."""
+    from whatifs import besidehit as BH, clickrules as CK, demand as DM, longlearn as LL
     fid, title = row["id"], row["title"]
     if not BH.shelf_on() or title.rstrip().endswith(LL.PART2_END): return title      # a second part carries the title of its first: another one breaks the pair
     try:
-        found = lambda t: len(DM._views_for(f'"{t}"') or [])
-        if found(title) < CI.TAKEN: return title
-        more = list(CK.row(fid).get("more_titles") or []); ours = [r.get("title") for r in store().rows("Specials")]
-        for t in more:
-            if CK.title_faults(t, taken=ours) or found(t) >= CI.TAKEN: continue
-            CK.note(fid, more_titles=[x for x in more if x != t], title_was=title); log(f"comic film {fid}: its title is taken by now, it goes up under its second one", "INFO", fid); return t
-    except Exception as x: log(f"comic film {fid}: its title was not searched again ({scrub(x)[:100]}): it stays", "WARN", fid)
-    return title
+        kept = CK.row(fid); more = list(kept.get("more_titles") or []); ours = [r.get("title") for r in store().rows("Specials")]; day = now_utc().date().isoformat()
+        if kept.get("searched") == day: return title
+        CK.note(fid, searched=day)
+        new = DM.day_title(fid, title, more, lambda t: not CK.title_faults(t, words=str(kept.get("cover_said") or ""), taken=ours))
+        if new != title: CK.note(fid, more_titles=[x for x in more if x != new], title_was=title)
+        return new
+    except Exception as x: log(f"comic film {fid}: its title was not searched again ({scrub(x)[:100]}): it stays", "WARN", fid); return title
 
 def send(row, private, now=None):
     """The passed film goes to YouTube: public by the door every long film goes (COMIC_ON TRUE), else PRIVATE; its cover. The row says SENDING before the upload is asked. A broken upload is no end: our own list

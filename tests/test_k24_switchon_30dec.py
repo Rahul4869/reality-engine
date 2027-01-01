@@ -7,7 +7,7 @@ from whatifs import core, craft as CR, decided as D, governor as G, insights as 
 
 UTC = dt.timezone.utc
 MON1, MON2 = dt.datetime(2027, 1, 4, 9, tzinfo=UTC), dt.datetime(2027, 1, 11, 9, tzinfo=UTC)
-LEFT_OUT = ("BESIDE_HIT_ON", "NO_DEAD_SECOND_ON", "YARDSTICK_ON", "PROMISE_ON", "ACT_LAYER_ON", "INSIDE_ON", "COVER_PAINTED_ON")
+LEFT_OUT = ("NO_DEAD_SECOND_ON", "YARDSTICK_ON", "PROMISE_ON", "ACT_LAYER_ON", "INSIDE_ON", "COVER_PAINTED_ON")
 
 
 def film(fid, rec):

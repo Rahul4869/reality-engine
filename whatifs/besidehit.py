@@ -1,4 +1,4 @@
-"""THE BESIDE HIT (28 Dec 2026): one known long hit beside our opening and our highest moment, one look a film, its mends through the viewer's own rows, a note and a lesson; and our two covers on a shelf of real ones. See docs/CURRENT/SYSTEM.md."""
+"""THE BESIDE HIT (28 Dec 2026): one known long hit beside our opening and our highest moment, one blind look a film, what it holds less goes into the film's one mend round; and our covers, titles and Shorts on one board among real ones of their kind. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
 import hashlib, json, math, os, re, statistics
 
@@ -6,34 +6,42 @@ from whatifs.core import S, iso, log, now_utc, parse_iso, safe_rows, scrub, stor
 from whatifs import direction as DIR
 
 OPEN_S, PEAK_S, HIT_PEAK_S = 40, 8, 8
-MAX_TOKENS, THINK, TOK_IN = 500, 0, 36000
+MAX_TOKENS, THINK = 500, 0
 ROLE = "gem_flash"
-SYSTEM = ("You compare two films only in their TECHNIQUE: size on screen, contrast, speed of change, who acts, face, sound. "
-          "Never take over a figure, name, place, line, music or picture of the other film. Answer ONLY with JSON, using row numbers of our film.")
-QUESTION = ("OUR film is the attached small file (its first 40 seconds and its highest moment). THE HIT is the public link (its first 40 seconds and the end). "
-            "At which second does our opening lose against it, in what, and what ONE mend in our own story fixes that second? "
-            "The same for our highest moment against the hit's highest. Techniques only; never name or copy anything of the hit. "
-            "Answer ONLY as JSON: {\"opening\": {\"second\": <second>, \"row\": <our row number>, \"loses_in\": \"<size on screen|contrast|speed of change|who acts|face|sound>\", \"mend\": \"<one mend in our own story>\"}, "
-            "\"highest\": {\"second\": <second>, \"row\": <our row number>, \"loses_in\": \"<...>\", \"mend\": \"<one mend in our own story>\"}, "
-            "\"first_frame\": {\"asks\": \"<the question you ask yourself, or nothing>\", \"strange\": <true or false>, \"better_s\": <number or null>}} "
-            "THE ONE-SECOND TEST: look at our very first frame ALONE, for one second, as somebody who knows nothing: what is he doing, and which question do you ask yourself? If you ask nothing (one figure standing or talking, a place, a title): "
-            "strange = false, and name in better_s the second inside our first 15 seconds whose picture should stand there instead.")
+SYSTEM = ("You are shown the opening and the highest moment of two films by two makers you do not know, FILM A and FILM B, and you compare them only in their TECHNIQUE: size on screen, contrast, speed of change, who acts, face, sound. "
+          "You take nobody's side; two equal films are even. Never write a name, a place, a line or a title out of either film. Answer ONLY with JSON.")
+LOSES = ("size on screen", "contrast", "speed of change", "who acts", "face", "sound")
+QUESTION = ("Of each film you have its first %d seconds and, after them, the seconds of its highest moment. Write every second as it runs in that piece of film, from 0. "
+            "start: which film's first seconds would hold a stranger better, A, B or even? Of the WEAKER one: from which second to which is it weakest (where nothing happens, where one picture stands), in what does it lose, "
+            "and what should be seen there instead, out of its own story, in at most ten words? highest: the same for the two highest moments. "
+            "first_frame: look at the very first picture of each film ALONE, for one second, as somebody who knows nothing. strange = true where you ask yourself a question; false where you ask none (one figure standing or talking, a place, a title), and then better_s = the second inside its first 15 whose picture should stand there. "
+            'Answer ONLY as JSON: {"start": {"better": "A, B or even", "weak_from": <second or null>, "weak_to": <second or null>, "loses_in": "<%s>", "instead": "<at most ten words>"}, "highest": {the same five}, '
+            '"first_frame": {"A": {"strange": <true or false>, "better_s": <second or null>}, "B": {the same two}}}') % (OPEN_S, "|".join(LOSES))
 LINE = "beside_hit"
 _STOP = frozenset("a an the and or of to in on at for from by with is are was were be as it its this that what if your you my our his her their new why how when where who "
                   "will can could would should not no yes one two many most more less long short film video".split())
 
 
 def on():
-    """The switch BESIDE_HIT_ON: TRUE = the opening and the highest moment stand beside a known long hit once a film. V1: it repeats the one viewer's question and is silent unless REPEAT_JUDGES_ON."""
-    return S("BESIDE_HIT_ON", bool) and S("REPEAT_JUDGES_ON", bool)
+    """The switch BESIDE_HIT_ON: TRUE = once a finished long film its opening and its highest moment stand beside a real hit of its own kind. He sees the hit; the one viewer knows only ours, so neither repeats the other."""
+    return S("BESIDE_HIT_ON", bool)
 
 
-def inr(seconds=None):
-    """The most one beside-hit look can cost, from the Flashes' price cells and USD_INR (the dearest case is under 4 rupees)."""
+def done(p):
+    e = (p or {}).get("eye") or {}; return "beside" in e or bool(e.get("done"))      # once a film, and only before its one mend round
+
+
+def inr():
+    """The most one beside-hit look can cost: the seconds of both films that are looked at, the words, the whole answer, at the Flashes' dearest price."""
     from whatifs import models as M
-    i, o = M._flash_cells()
-    tok = TOK_IN if seconds is None else min(TOK_IN, int(max(0.0, float(seconds)) * S("STRANGER_VIDEO_TOK_S", float)) + 800 + DIR.tokens())
-    return round(((tok * float(i) + MAX_TOKENS * float(o)) / 1e6) * S("USD_INR", float), 2)
+    i, o = M._flash_cells(); tok = (2 * OPEN_S + PEAK_S + HIT_PEAK_S) * S("STRANGER_VIDEO_TOK_S", float) + (len(SYSTEM) + len(QUESTION)) // 3 + 400 + DIR.tokens()
+    return round((tok * float(i) + MAX_TOKENS * float(o)) / 1e6 * S("USD_INR", float), 2)
+
+
+def still_inr(p):
+    """What the look may still take out of this film's money."""
+    from whatifs import eyemend as EYE
+    return 0.0 if not on() or not EYE.on() or done(p) else inr()
 
 
 def _num(v):
@@ -152,7 +160,8 @@ def _candidates(now):
     return list(merged.values())
 
 
-def _rank(cands, now):
+def _ranked(cands, now):
+    """The long hits among these films, best first: how far above its own channel's usual, then the fresher, then the more watched."""
     from whatifs import smallwatch as SW
     groups = {}
     for c in cands:
@@ -198,19 +207,46 @@ def _rank(cands, now):
                 views = _num(r.get("views"))
                 if views and views < SW.LONG_VIEWS: continue
                 ranked.append((1.0, -(age if age is not None else 1e6), views, r))
-    if not ranked: return None
     ranked.sort(key=lambda x: (x[0], x[1], x[2]), reverse=True)
-    best = ranked[0][3]
-    return dict(best, link=_url(best["video_id"]), age_d=round(-ranked[0][1], 1))
+    return [dict(x[3], link=_url(x[3]["video_id"]), age_d=round(-x[1], 1)) for x in ranked]
 
 
-def hit(now=None):
-    """The one known long hit: the freshest with the most views inside its own channel's usual, never across channels."""
-    now = now or now_utc()
-    cands = _candidates(now)
+# the words of a title that say which of our kinds (crafts/KINDS.md) a film of others is of: read, never asked
+KIND_RX = {k: re.compile(r"\b(?:" + rx + r")", re.I) for k, rx in {
+    "POWER": r"powers?\b|superpower|strongest|overpowered|invincible|unstoppable|immortal|villain|superhero|fights?\b|god\b|gods\b",
+    "WISH": r"what if you|what if everyone|what if we|wish|if you could|you could|for a day\b|free forever",
+    "DANGER": r"surviv|deadl|dying|trapped|stranded|last (?:man|person|human)|storm|shark|sinking|plane crash|disaster|apocalypse|zombie",
+    "LOVE": r"love|girlfriend|boyfriend|wife|husband|bride|marr(?:y|ied)|kiss|crush\b|romance|heart ?break",
+    "MYSTERY": r"myster|secret|vanish|disappear|unsolved|nobody knows|no one knows|hidden|lost (?:city|island)|unexplained",
+    "NATURE": r"animals?\b|wolf|wolves|lion|tiger|bear\b|whale|ocean|forest|jungle|creature|dinosaur|insect|volcano",
+    "ESCAPE": r"escap|prison|heist|rob(?:bed|bing|bery)|steal|stole|break(?:ing)? out|vault|maze",
+    "DETECTIVE": r"detective|murder|killer|crime|clue|the case\b|solved|spy\b|spies|poison",
+    "TIME": r"time travel|time machine|time loop|back in time|years? (?:ago|in the past|into the)|in the past|future|ancient|century|medieval",
+    "MIND": r"mind\b|minds\b|brain|hypno|manipulat|psycholog|memory|memories|read(?:ing)? thoughts|dreams?\b|lies?\b",
+    "THRONE": r"king\b|kings\b|queen|emperor|empire|throne|dictator|president|kingdom|ruled?\b|conquer|army\b",
+    "RISE": r"rich(?:est)?\b|millionaire|billionaire|million dollars|poor\b|homeless|broke\b|from nothing|from zero|\$\d",
+    "UNCANNY": r"horror|scary|scariest|ghost|haunted|creep|demon|nightmare|cursed|at 3 ?am|backrooms|paranormal"}.items()}
+
+
+def of_kind(title, kind):
+    """Does this title speak of a film of this kind? No kind known = no."""
+    rx = KIND_RX.get(str(kind or "").upper()); return bool(rx and rx.search(str(title or "")))
+
+
+def own_kind_first(rows, kind):
+    """The same rows, those whose title is of the film's own kind before all others; nothing is left out."""
+    return [r for r in rows if of_kind(r.get("title"), kind)] + [r for r in rows if not of_kind(r.get("title"), kind)]
+
+
+def hit(now=None, kind="", source=""):
+    """The one known long hit a film is held beside: the hit its own idea came from, else the best one of its own kind, else the best known one (its own channel's usual, never raw views across channels). Never one of ours."""
+    now = now or now_utc(); ours = {str(r.get("yt_id") or "") for r in safe_rows("Specials")} - {""}
+    cands = [c for c in _candidates(now) if c["video_id"] not in ours]
+    if source and (own := next((c for c in cands if c["video_id"] == str(source) and not 0 < c.get("length_s", 0) <= 180), None)): return dict(own, link=_url(own["video_id"]), same="source")
     known = [c for c in cands if c.get("channel_id") or c.get("channel")]
-    chosen = _rank(known, now) if known else None
-    return chosen or _rank(cands, now)
+    rows = (_ranked(known, now) if known else []) or _ranked(cands, now)
+    best = next(iter(own_kind_first(rows, kind)), None)
+    return best and dict(best, same="kind" if of_kind(best.get("title"), kind) else "")
 
 
 # ------------------------------------------------------------------ the small file, the one look, its answer
@@ -295,128 +331,94 @@ def _our_parts(film, peak, seconds):
     return parts
 
 
-def _row_for(item, rows, second, v):
-    has_row = any(item.get(k) is not None for k in ("row", "row_number", "our_row", "scene", "i", "n"))
-    val = next((item.get(k) for k in ("row", "row_number", "our_row", "scene", "i", "n") if item.get(k) is not None), None)
-    if isinstance(val, bool): val = None
-    if has_row:
-        try: r = int(float(val))
-        except (TypeError, ValueError): return None
-        return r if 0 <= r < len(rows) else None
-    if second is not None and rows:
-        try:
-            from whatifs import viewer as VW
-            from whatifs import wholelook as WL
-            intervals = WL._intervals(rows, ((v or {}).get("clock") or {}))
-            for a, b, i in intervals:
-                if float(a) <= float(second) < float(b): return int(i)
-        except Exception: pass
-        total = max(1.0, float((v or {}).get("seconds") or 0.0) or max(1, len(rows)))
-        return max(0, min(len(rows) - 1, int(float(second) / total * len(rows))))
-    return None
+def _film_s(t, our):
+    """A second of our small piece as a second of the film: after the opening comes the piece of the highest moment."""
+    for _f, a, b in our:
+        if t <= b - a + 1e-6: return a + t
+        t -= b - a
+    return our[-1][2]
 
 
-def _viewer_why(item, text):
-    from whatifs import viewer as VW
-    raw = " ".join(str(item.get(k) or "") for k in ("why", "loses_in", "in", "what", "dimension")).strip().lower()
-    for w in VW.MEND_WHYS:
-        if w in raw: return w
-    blob = raw + " " + str(text or "").lower()
-    if any(w in blob for w in ("dark", "bright", "contrast", "light")): return "dark"
-    if any(w in blob for w in ("face", "eyes", "who acts")): return "face missing"
-    if any(w in blob for w in ("empty", "full", "crowd", "two people")): return "empty"
-    return "cannot read it"
+def _second(v):
+    if isinstance(v, bool): return None
+    try: t = float(v)
+    except (TypeError, ValueError): return None
+    return t if t >= 0 and math.isfinite(t) else None
 
 
-def _raw_items(ans):
+WEAKER, ASKS_NOTHING = "holds less than a film of its kind that won, it loses in", "asks nothing as the first picture"
+
+
+def read(ans, mine, our, h):
+    """The answer in our film's own seconds: {"start": "ours"|"hit"|"even", "highest": ..., "faults": [{second, until, in, instead, part}], "first": better second or None}; None = it cannot be read."""
+    if not isinstance(ans, dict): return None
+    opening = our[0][2] - our[0][1]; whole = sum(b - a for _f, a, b in our); got = {"faults": [], "first": None}
+    for part in ("start", "highest"):
+        x = ans.get(part); better = str((x or {}).get("better") or "").strip().strip(".").upper() if isinstance(x, dict) else ""
+        if better not in ("A", "B", "EVEN"): return None
+        got[part] = "even" if better == "EVEN" else "ours" if better == mine else "hit"
+        if got[part] != "hit": continue
+        lo, hi = (0.0, opening) if part == "start" or len(our) == 1 else (opening, whole)
+        t = _second(x.get("weak_from")); u = _second(x.get("weak_to"))
+        if t is None: continue      # it loses, and nobody can say where: written down, nothing to mend
+        if part == "highest" and t < lo: t, u = t + lo, None if u is None else u + lo      # he counted that piece from its own 0
+        t = min(max(t, lo), hi); u = min(max(t, hi if u is None else u), hi, t + 8.0)
+        words = str(x.get("loses_in") or "").lower(); lost = next((w for w in LOSES if w in words), "")
+        got["faults"].append({"second": round(_film_s(t, our), 1), "until": round(_film_s(u, our), 1), "in": lost, "instead": _clean(x.get("instead"), h)[:80], "part": part})
+    f = ans.get("first_frame"); f = f.get(mine) if isinstance(f, dict) else None
+    if isinstance(f, dict) and (f.get("strange") is False or str(f.get("strange")).strip().lower() == "false") and (s := _second(f.get("better_s"))) is not None and 0 < s <= min(15.0, opening): got["first"] = round(s, 1)
+    return got
+
+
+def _scene_at(script, v, t):
+    """What the painter knows a second by: the number of its scene on a flowing film, else the second."""
+    from whatifs import eyemend as EYE, paintfilm as PF
+    if EYE._flows(script):
+        for (a, b), shot in zip(PF.shot_times(script, v), script["painted"].get("shots") or []):
+            if a <= t < b and shot.get("n") is not None: return f"in scene {shot['n']}"
+    return f"at second {t:g}"
+
+
+def faults(seen, where=lambda t: f"at second {t:g}"):
+    """What the one mend round takes up of it, as eyemend reads a moment: the first picture, the weak seconds of the opening, those of the highest moment. What loses in sound alone is no picture's fault: it is written down."""
     out = []
-    if isinstance(ans, list):
-        return [x for x in ans if isinstance(x, dict)]
-    if not isinstance(ans, dict): return out
-    for key in ("opening", "open", "start", "highest", "peak", "strongest", "highest_moment", "peak_moment", "moment"):
-        if key in ans:
-            val = ans[key]
-            if isinstance(val, dict): out.append(dict(val, _part=key))
-            elif isinstance(val, list): out += [dict(x, _part=key) for x in val if isinstance(x, dict)]
-    for key in ("mends", "items", "rows", "answers", "result"):
-        val = ans.get(key)
-        if isinstance(val, list): out += [dict(x) for x in val if isinstance(x, dict)]
-        elif isinstance(val, dict): out.append(dict(val))
-    if not out and any(k in ans for k in ("row", "row_number", "our_row", "second", "mend", "fix")):
-        out.append(dict(ans))
+    if seen.get("first"): out.append({"second": 0.0, "kind": "picture", "wrong": ASKS_NOTHING, "instead": f"begin with what is now seen {where(seen['first'])}"})
+    for f in seen.get("faults") or []:
+        if f["in"] == "sound": continue
+        out.append({"second": round((f["second"] + f["until"]) / 2, 1), "kind": "picture", "wrong": f"{WEAKER} {f['in'] or 'everything'}", "instead": f["instead"]})
     return out
 
 
-def mends_of(ans, script, v, h):
-    """The usable answer: [{rows, row, why, mend, loses_in, second, part}], every mend naming anything of the hit thrown out."""
-    rows = (script or {}).get("rows") or []
-    out = []
-    for item in _raw_items(ans):
-        r = _row_for(item, rows, next((item.get(k) for k in ("second", "at", "t", "our_s", "time", "at_second", "our_second") if item.get(k) is not None), None), v)
-        if r is None: continue
-        why_raw = " ".join(str(item.get(k) or "") for k in ("loses_in", "loses", "why", "reason", "in", "what", "dimension")).strip()
-        mend_raw = next((item.get(k) for k in ("mend", "fix", "repair", "do", "line") if item.get(k) is not None), "")
-        if isinstance(mend_raw, dict):
-            mend_raw = mend_raw.get("what") or mend_raw.get("mend") or mend_raw.get("text") or ""
-        mend = _clean(mend_raw, h)
-        why = _clean(why_raw, h)
-        if not mend and not why: continue
-        if str(mend_raw or "").strip() and not mend: continue
-        if str(why_raw or "").strip() and not why: continue
-        text = mend or why
-        sec = next((item.get(k) for k in ("second", "at", "t", "our_s", "time", "at_second", "our_second") if item.get(k) is not None), None)
-        if isinstance(sec, bool): sec = None
-        try: sec = round(max(0.0, float(sec)), 1) if sec is not None else None
-        except (TypeError, ValueError): sec = None
-        out.append({"rows": [r], "row": r, "why": _viewer_why(item, text), "mend": text,
-                    "loses_in": " ".join(why_raw.split())[:80], "second": sec, "part": str(item.get("_part") or "")})
-    return out
+def with_others(others, mine):
+    """One list for the one mend round: what is grave, where he leaves and what decides his no come first, then the hit's findings, then his smaller moments."""
+    from whatifs import eyemend as EYE
+    first = [m for m in others if EYE.grave([m]) or m.get("wrong") in (EYE.LEAVES, EYE.NO_SECOND)]
+    near = lambda m: any(m["kind"] == x["kind"] == "picture" and abs(m["second"] - x["second"]) < 1.0 for x in first)
+    return first + [m for m in mine if not near(m)] + [m for m in others if m not in first]
 
 
-FIRST_ASKS_NOTHING = "the first picture asks nothing"
+def places(fid):
+    """Which of the two films ours is: A or B, another for each film, so that no place wins by itself."""
+    return "AB"[int(hashlib.sha256(("place|" + str(fid)).encode()).hexdigest(), 16) % 2]
 
 
-def first_frame(ans, script):
-    """The one-second test's mend on the first row, or None: only an answer that says the first frame asks nothing AND names a second inside the first 15."""
-    from whatifs import paintform as PF
-    f = PF.bools(ans.get("first_frame")) if isinstance(ans, dict) else None
-    if not isinstance(f, dict) or f.get("strange") is not False or not ((script or {}).get("rows") or []): return None
-    s = PF.num(f.get("better_s"))
-    if isinstance(s, bool) or not isinstance(s, (int, float)) or not 0 <= s <= 15: return None
-    from whatifs import paintfilm as PF
-    sec = round(float(s), 1)
-    return {"rows": [0], "row": 0, "why": FIRST_ASKS_NOTHING if PF.is_painted(script) else "empty", "loses_in": FIRST_ASKS_NOTHING, "second": sec, "part": "first_frame",
-            "mend": f"{FIRST_ASKS_NOTHING}: let the picture that now stands at second {sec:g} be the first one"}
-
-
-def _ask_one(script, v, h, clip, wd, episode=None, ask=None):
+def compare(ours, h, mine="A", episode=None, ask=None, head="", other=None):
+    """The one question: our small piece and the hit's, as FILM A and FILM B; nobody is told which is ours. other = a second small file in the hit's place (the proof's two equal copies)."""
     from whatifs import models as M
-    our = _our_parts(clip, _peak(script, v), float((v or {}).get("seconds") or OPEN_S))
-    looked = round(sum(b - a for _f, a, b in our), 1)
-    hit_len = int(_num((h or {}).get("length_s")))
-    tail = (max(0, hit_len - HIT_PEAK_S), hit_len) if hit_len > OPEN_S + HIT_PEAK_S else None
-    prompt = (f"{QUESTION}\nOUR film rows: 0 to {max(0, len((script or {}).get('rows') or []) - 1)}. "
-              f"Our opening: 0 to {min(OPEN_S, int(float((v or {}).get('seconds') or OPEN_S)))} seconds; our highest moment: {_peak(script, v):g} seconds.")
-    parts = [{"inlineData": {"mimeType": "video/mp4", "data": M._b64(str(clip))}},
-             {"text": prompt}, {"fileData": {"fileUri": h["link"]}, "videoMetadata": {"startOffset": "0s", "endOffset": f"{OPEN_S}s"}}]
-    if tail:
-        parts += [{"text": "The hit's strongest end:"},
-                  {"fileData": {"fileUri": h["link"]}, "videoMetadata": {"startOffset": f"{tail[0]}s", "endOffset": f"{tail[1]}s"}}]
-    video = (h["link"], OPEN_S, "low", tail) if tail else (h["link"], OPEN_S, "low")
-    from whatifs import tellkind as TK
-    system = DIR.head(TK.eyes(SYSTEM, "", script))      # he who compares is the film's own viewer; what is made for children is a loss like any other
-    if ask is not None:
-        raw = ask(system, prompt, parts, video, episode)
-    else:
-        raw = M._gemini(ROLE, system, prompt, MAX_TOKENS, 0.2, False, True, episode=episode, parts=parts, video=video, think=THINK)
-    if isinstance(raw, str):
-        try: ans = json.loads(raw)
-        except (TypeError, ValueError):
-            try: ans = M.parse_json(raw)
-            except Exception: ans = None
-    else:
-        ans = raw
-    return ans, looked
+    n = int(_num((h or {}).get("length_s"))); tail = (max(0, n - HIT_PEAK_S), n) if n > OPEN_S + HIT_PEAK_S else None
+    inline = lambda path: [{"inlineData": {"mimeType": "video/mp4", "data": M._b64(str(path))}}]
+    span = lambda a, b: {"fileData": {"fileUri": h["link"]}, "videoMetadata": {"startOffset": f"{a}s", "endOffset": f"{b}s"}}
+    theirs = inline(other) if other else [span(0, OPEN_S)] + ([span(*tail)] if tail else [])
+    a, b = (inline(ours), theirs) if mine == "A" else (theirs, inline(ours))
+    parts = [{"text": "FILM A:"}] + a + [{"text": "FILM B:"}] + b + [{"text": QUESTION}]
+    video = ((h or {}).get("link") or "", OPEN_S, "low") + ((tail,) if tail else ())
+    system = head or DIR.head(SYSTEM)
+    raw = ask(system, QUESTION, parts, video, episode) if ask is not None else M._gemini(ROLE, system, QUESTION, MAX_TOKENS, 0.2, False, True, episode=episode, parts=parts, video=video, think=THINK)
+    if not isinstance(raw, str): return raw
+    try: return json.loads(raw)
+    except (TypeError, ValueError):
+        try: return M.parse_json(raw)
+        except Exception: return None
 
 
 def _lesson(p, script, h, words, now=None):
@@ -428,71 +430,66 @@ def _lesson(p, script, h, words, now=None):
         pass
 
 
-def run(p, script, v, wd, film=None, ask=None, pay=None, keep=False):
-    """One beside-hit look at a finished long film: its hit, its one call, its mends and its record/lesson. None with one log line when no hit, no room or no answer; never raises."""
-    if not on(): return None
-    pid = (p or {}).get("id") or ""
-    try: h = hit()
-    except Exception as x:
-        log(f"beside hit: the known long hit could not be chosen ({scrub(x)[:100]}) - the film goes on", "WARN", pid); return None
-    if not h or not h.get("video_id"):
-        log("beside hit: no known long hit - no look; the film goes on", "INFO", pid); return None
-    film = str(film or os.path.join(str(wd), "film.mp4"))
-    if not os.path.isfile(film):
-        log("beside hit: the film's small file is not there - no look; the film goes on", "INFO", pid); return None
+def _unjudged(p, why, level="INFO"):
+    """No answer never counts as good: it stands on the film that nobody held it beside a hit."""
+    log(f"beside hit: {why} - not judged beside a hit; the film goes on", level, (p or {}).get("id") or "")
+    if isinstance(p, dict): p["unjudged"] = {**(p.get("unjudged") or {}), "beside a hit": why[:120]}
+    return []
+
+
+def look(p, script, v, wd, room=None, ask=None, film=None):
+    """Once a finished long film, before its one mend round: its opening and its highest moment beside a real hit of its own kind, the two without names. Returns the faults that round takes up (eyemend._step), [] = none or not judged; never raises.
+    room(rupees, what) = may it be paid, and it is booked."""
+    if not on() or done(p): return []
+    from whatifs import comicfilm as CF, tellkind as TK
+    pid = p.get("id") or ""; eye = p.setdefault("eye", {"seen": {}})
     try:
-        parts = _our_parts(film, _peak(script, v), float((v or {}).get("seconds") or OPEN_S))
-        clip = _clip(film, parts, os.path.join(str(wd), "beside_hit.mp4"))
-        if _too_large(clip):      # the small copy is measured, never the whole film
-            clip = _smaller(clip, os.path.join(str(wd), "beside_hit_small.mp4"))
-            if _too_large(clip):
-                log("beside hit: the small copy is too large to send inline - no look; the film goes on", "WARN", pid); return None
+        kind = TK.of(script.get("paper")) or TK.of(p) or ("WISH" if not TK.on() else "")
+        h = hit(kind=kind, source=str((p.get("plan") or {}).get("hit") or p.get("hit") or ""))
+        if not h: eye["beside"] = []; return _unjudged(p, "no long hit is known")
+        film = str(film or os.path.join(str(wd), "film.mp4")); our = _our_parts(film, _peak(script, v), float((v or {}).get("seconds") or OPEN_S)); mine = places(pid); key = f"{pid}|beside|{h['video_id']}"
+        ans = CF.look_kept(key) if pid else None      # a job that was killed after its look finds the answer
+        if ans is None:
+            if not os.path.isfile(film): return _unjudged(p, "the film's file is not there")
+            clip = _clip(film, our, os.path.join(str(wd), "beside_hit.mp4"))
+            if _too_large(clip): clip = _smaller(clip, os.path.join(str(wd), "beside_hit_small.mp4"))      # the small copy is measured, never the whole film
+            if _too_large(clip): eye["beside"] = []; return _unjudged(p, "its small copy is too large to send", "WARN")
+            if room is not None and not room(inr(), "the beside-hit look"): eye["beside"] = []; p.setdefault("left_out", []).append("beside-hit look"); return _unjudged(p, "no room in its money")
+            eye["beside"] = []; CF._sent(p, "eye-beside")      # said before it is asked: a job killed in it never pays it twice
+            ans = compare(clip, h, mine, pid, ask, head=DIR.head(TK.eyes(SYSTEM, "", script)))      # he who compares is the film's own viewer
+            if pid and ans is not None: CF.keep_look(key, ans)
+            CF._back_in(p)
+        seen = read(ans, mine, our, h)
+        if seen is None: eye["beside"] = []; return _unjudged(p, "no answer that can be read", "WARN")
+        got = faults(seen, lambda t: _scene_at(script, v, t)); words = [f"{f['part']} {f['second']:g} to {f['until']:g} s: {f['in'] or 'it holds less'}" + (f"; instead: {f['instead']}" if f["instead"] else "") for f in seen["faults"]]
+        if seen["first"]: words.insert(0, f"the first picture asks nothing; better the one at {seen['first']:g} s")
+        script["beside_hit"] = {"link": h["link"], "same": h.get("same") or "", "start": seen["start"], "highest": seen["highest"], "words": words}
+        eye["beside"] = got; (p.get("unjudged") or {}).pop("beside a hit", None); CF._keep(p)
+        log(f"beside hit: {pid}: opening {seen['start']}, highest moment {seen['highest']} beside a hit of " + ("its own kind" if h.get("same") else "another kind") + ("; " + "; ".join(words) if words else ""), "INFO", pid)
+        if words: _lesson(p, script, h, words)
+        return got
     except Exception as x:
-        log(f"beside hit: its small file was not made ({scrub(x)[:100]}) - the film goes on", "WARN", pid); return None
-    from whatifs import comicfilm as CF
-    key = f"{pid}|beside|{h['video_id']}"
-    had = CF.look_kept(key) if keep and pid else None      # keep (the film's own run): a job that was killed after its look finds the answer
-    if had:
-        ans, looked = had
-    else:
-        need = inr()
-        try:
-            if pay is not None: pay(need)
-            else: CF._pays(p, "the beside-hit look", need, "check")
-        except Exception as x:
-            log(f"beside hit: no room for its look ({scrub(x)[:100]}); the film goes on", "WARN", pid); return None
-        try:
-            ans, looked = _ask_one(script, v, h, clip, wd, episode=pid, ask=ask)
-        except Exception as x:
-            log(f"beside hit: its one look gave no answer ({scrub(x)[:100]}) - the film goes on", "WARN", pid); return None
-        if keep and pid and ans is not None: CF.keep_look(key, [ans, looked])
-    try: ms = mends_of(ans, script, v, h)
-    except Exception: ms = []
-    one = first_frame(ans, script)
-    if one: ms = [one] + [m for m in ms if m.get("row") != 0]
-    if not ms:
-        log("beside hit: the answer had no usable mend - nothing kept; the film goes on", "INFO", pid); return None
-    words = [str(m.get("mend") or "")[:240] for m in ms if str(m.get("mend") or "").strip()]
-    rec = {"link": h["link"], "seconds": looked, "words": words}
-    if one: rec["first_frame"] = {"why": FIRST_ASKS_NOTHING, "better_s": one["second"]}
-    script["beside_hit"] = rec
-    _lesson(p, script, h, words)
-    return {"hit": h, "mend": ms, "record": rec}
+        if p.get("out") == "eye-beside": CF._back_in(p)
+        eye.setdefault("beside", []); return _unjudged(p, f"its look was not finished ({scrub(x)[:80]})", "WARN")
 
 
-# ------------------------------------------------------------------ the shelf (1 Jan 2027): our cover among eight real ones, as a phone shows them
-SHELF_N, SHELF_FIRST = 8, 3      # so many covers of others beside ours; ours wins its place when it is among the first so many he taps
-SHELF_TILE, SHELF_BAR, SHELF_GAP = (352, 198), 30, 12      # three tiles and the white between them are a phone's width (1080); the number stands under its picture, never on it
+# ------------------------------------------------------------------ the shelf (1 Jan 2027): our covers among real ones of their own kind, each with its title, as a phone shows them
+SHELF_N, SHELF_LEAST, SHELF_FIRST = 6, 4, 3      # so many real covers beside ours, never fewer than four; he taps three
+SHELF_TILE, SHELF_BAR, SHELF_GAP = (352, 198), 62, 12      # three tiles and the white between them are a phone's width (1080); number and title stand under the picture, never on it
+TALL_TILE = (261, 464)      # a Short's: four beside each other
 SHELF_SYSTEM = "You look at your phone and tap what you cannot leave alone. You say only what you see. Answer with JSON only."
-SHELF_ASK = ("THE SHELF. This is your phone now: nine thumbnails, each with its number under it. "
+SHELF_ASK = ("THE SHELF. This is your phone now: %d thumbnails, each with its number and its title under it. Some may be one video in different clothes: take each for itself. "
              "FIRST, before you study anything: which three do you tap first, the strongest pull first? "
-             "THEN say of each of the nine what you see at this size: happens (what happens in it, one short phrase, or empty when you cannot tell), strong (who is strong or calm in it, or empty), shocked (who is shocked or afraid in it, or empty). "
+             "THEN say of each of them what you see at this size: happens (what happens in it, one short phrase, or empty when you cannot tell), strong (who is strong or calm in it, or empty), shocked (who is shocked or afraid in it, or empty). "
              "Answer ONLY with this JSON: {\"tap\": [<number>, <number>, <number>], \"seen\": [{\"n\": 1, \"happens\": \"\", \"strong\": \"\", \"shocked\": \"\"}, ...]}, in number order.")
+PICK_ASK = ("THE SHELF. This is your phone now: %d %s, each with its number%s under it. Numbers %s are ONE video in different clothes; the others are videos of other people. "
+            "You will watch only one thing tonight. Tap first what pulls hardest of all, then say which of %s you would tap before its brothers. When you cannot tell them apart, say 0. "
+            "Answer ONLY with this JSON: {\"tap\": [<number>, <number>, <number>], \"one\": <number or 0>, \"why\": \"<at most eight words>\"}.")
 WAVE_FILMS, WAVE_CHANNELS, WAVE_D = 3, 3, 8      # a wave: so many films of so many channels on one wish, public in the last so many days
 
 
 def shelf_on():
-    """The switch SHELF_ON: TRUE = a finished long film's two covers are looked at among eight real ones before the upload, and its title is searched once more on the day it goes up."""
+    """The switch SHELF_ON: TRUE = a finished long film's two covers are looked at on one board among real ones before the upload, then its titles under the one that won, and its title is searched once more on the day it goes up."""
     try: return bool(S("SHELF_ON", bool))
     except Exception: return False
 
@@ -521,62 +518,94 @@ def waves(now=None):
             if len(got) >= WAVE_FILMS and len({str(r.get("channel_id") or r.get("channel") or r["video_id"]).strip().lower() for r in got.values()}) >= WAVE_CHANNELS]
 
 
-def shelf_ids(now=None):
-    """The films whose covers may stand beside ours, best first: the wave's freshest, then the freshest long hits on record. Never one of ours."""
+def _shelf_rows(now=None, kind=""):
+    """[(video id, title)] of the long films whose covers may stand beside ours, best first: the wave's freshest, then the freshest long hits on record; those of the film's own kind before all others. Never one of ours."""
     from whatifs import smallwatch as SW
     now = now or now_utc(); ours = {str(r.get("yt_id") or "") for r in safe_rows("Specials")} - {""}
     fresh = lambda rows: sorted(rows, key=lambda r: _when(r.get("published")), reverse=True)
     def long_hit(c):
         age = _age(c.get("published"), now)
         return c.get("length_s", 0) > 180 and _num(c.get("views")) >= SW.LONG_VIEWS and age is not None and 0 <= age <= SW.LONG_DAYS and not 0 < _num(c.get("multiple")) < SW.LONG_TIMES
-    out = [str(r["video_id"]) for r in fresh(wave_rows(now))] + [str(c["video_id"]) for c in fresh([c for c in _candidates(now) if long_hit(c)])]
-    return [v for v in dict.fromkeys(out) if v not in ours]
+    rows = own_kind_first(fresh(wave_rows(now)) + fresh([c for c in _candidates(now) if long_hit(c)]), kind)
+    return [x for x in _once(rows) if x[0] not in ours]
 
 
-def _shelf_thumb(vid):
-    """One public thumbnail as a tile, looked at in memory and never kept; None = it could not be had."""
+def _once(rows):
+    """[(video id, title)], each film at its first and best place."""
+    out = {}
+    for r in rows: out.setdefault(str(r["video_id"]), _title(r.get("title")))
+    return list(out.items())
+
+
+def shelf_ids(now=None, kind=""): return [v for v, _t in _shelf_rows(now, kind)]
+
+
+def _short_rows(now=None):
+    """[(video id, title)] of other people's Shorts that stood out in their own channel, the strongest first."""
+    now = now or now_utc(); rows = [r for r in safe_rows("Small_Watch") if str(r.get("video_id") or "") and not r.get("purged") and 0 < _num(r.get("length_s")) <= 180]
+    rows = [r for r in rows if (age := _age(r.get("published") or r.get("ts"), now)) is not None and 0 <= age <= 90]
+    return _once(sorted(rows, key=lambda r: (_num(r.get("multiple")), _num(r.get("views"))), reverse=True))
+
+
+def _shelf_thumb(vid, tall=False):
+    """One public thumbnail as a tile, looked at in memory and never kept; None = it could not be had. A Short's upright one, else the middle of its wide one."""
     import base64, io
     from PIL import Image
     from whatifs import core, marketeye as ME
     if core.FAKE: return None
-    got = ME._fetch(f"https://i.ytimg.com/vi/{vid}/mqdefault.jpg")
-    if not got: return None
-    try: return Image.open(io.BytesIO(base64.b64decode(got[1]))).convert("RGB").resize(SHELF_TILE)
-    except Exception: return None
+    size = TALL_TILE if tall else SHELF_TILE
+    for name in ("oar2", "hqdefault") if tall else ("mqdefault",):
+        try:
+            if not (got := ME._fetch(f"https://i.ytimg.com/vi/{vid}/{name}.jpg")): continue
+            im = Image.open(io.BytesIO(base64.b64decode(got[1]))).convert("RGB"); w, h = im.size
+            if tall and w > h: n = int(h * 9 / 16); im = im.crop(((w - n) // 2, 0, (w + n) // 2, h))
+            return im.resize(size)
+        except Exception: continue
+    return None
 
 
-def shelf_others(now=None):
-    """SHELF_N tiles of real films, or [] when so many cannot be had: a shelf with empty places judges nothing."""
+def shelf_others(now=None, kind="", tall=False):
+    """Up to SHELF_N (tile, title) of real films, or [] when not even SHELF_LEAST can be had: a shelf with empty places judges nothing."""
     out = []
-    for vid in shelf_ids(now)[:2 * SHELF_N]:
-        if (tile := _shelf_thumb(vid)) is not None: out.append(tile)
-        if len(out) == SHELF_N: return out
-    return []
+    for vid, title in (_short_rows(now) if tall else _shelf_rows(now, kind))[:3 * SHELF_N]:
+        if (tile := _shelf_thumb(vid, **({"tall": True} if tall else {}))) is not None: out.append((tile, title))
+        if len(out) == SHELF_N: break
+    return out if len(out) >= SHELF_LEAST else []
 
 
-def shelf_place(fid):
-    """The place of our cover on the board, 0 to 8: another for each film, the same for the covers of one film."""
-    return int(hashlib.sha256(str(fid).encode()).hexdigest(), 16) % (SHELF_N + 1)
+def _places(key, n, ours):
+    """Where ours stand on a board of n, by this look's own key: a place is never the same by habit. [place of each of ours], from 0."""
+    import random
+    return random.Random(hashlib.sha256(("shelf|" + str(key)).encode()).hexdigest()).sample(range(n), ours)
 
 
-def _shelf_board(cover, others, place):
-    """The board as a small picture in memory: (mime, base64)."""
-    import base64, io
+def _shelf_board(covers, others, places, tall=False):
+    """The board as a picture in memory: (mime, base64). covers and others: [(picture or its path, title)]."""
+    import base64, io, textwrap
     from PIL import Image, ImageDraw, ImageFont
-    with Image.open(cover) as im: ours = im.convert("RGB").resize(SHELF_TILE)
-    tiles = list(others[:place]) + [ours] + list(others[place:]); w, h = SHELF_TILE[0] + SHELF_GAP, SHELF_TILE[1] + SHELF_BAR
-    board = Image.new("RGB", (3 * w - SHELF_GAP, 3 * h), (255, 255, 255)); dr = ImageDraw.Draw(board); font = ImageFont.load_default(size=24)
-    for k, tile in enumerate(tiles):
-        x, y = k % 3 * w, k // 3 * h; board.paste(tile, (x, y)); dr.text((x + SHELF_TILE[0] // 2 - 7, y + SHELF_TILE[1]), str(k + 1), fill=(0, 0, 0), font=font)
+    size, across = (TALL_TILE, 4) if tall else (SHELF_TILE, 3); rest = iter(others); mine = dict(zip(places, covers))
+    tiles = [mine[k] if k in mine else next(rest) for k in range(len(covers) + len(others))]; w, h = size[0] + SHELF_GAP, size[1] + SHELF_BAR
+    board = Image.new("RGB", (across * w - SHELF_GAP, -(-len(tiles) // across) * h), (255, 255, 255)); dr = ImageDraw.Draw(board); font, small = ImageFont.load_default(size=24), ImageFont.load_default(size=18)
+    for k, (tile, title) in enumerate(tiles):
+        if not hasattr(tile, "resize"):
+            with Image.open(tile) as im: tile = im.convert("RGB")
+        x, y = k % across * w, k // across * h; board.paste(tile.resize(size), (x, y)); dr.text((x + 2, y + size[1] + 2), str(k + 1), fill=(0, 0, 0), font=font)
+        plain = " ".join("".join(c for c in str(title or "") if 32 <= ord(c) < 127).split())
+        for n, line in enumerate(textwrap.wrap(plain, int((size[0] - 40) / 9.5))[:2]): dr.text((x + 36, y + size[1] + 6 + 24 * n), line, fill=(20, 20, 20), font=small)
     buf = io.BytesIO(); board.save(buf, "JPEG", quality=88); return "image/jpeg", base64.b64encode(buf.getvalue()).decode()
 
 
-def _shelf_read(ans, place):
-    """What the look says of our cover: {place: 0 to 2 among his taps or None, happens, strong, shocked}; None = the answer cannot be read."""
+def _taps(ans, n):
+    """His three taps on a board of n, or None where they cannot be read."""
     if not isinstance(ans, dict) or not isinstance(ans.get("tap"), list): return None
     try: taps = [int(x) for x in ans["tap"][:SHELF_FIRST]]
     except (TypeError, ValueError): return None
-    if len(set(taps)) != SHELF_FIRST or not all(1 <= t <= SHELF_N + 1 for t in taps): return None
+    return taps if len(set(taps)) == SHELF_FIRST and all(1 <= t <= n for t in taps) else None
+
+
+def _shelf_read(ans, place, n):
+    """What the look says of one of our covers: {place: 0 to 2 among his taps or None, happens, strong, shocked}; None = the answer cannot be read."""
+    if (taps := _taps(ans, n)) is None: return None
     mine = {}
     for x in ans.get("seen") if isinstance(ans.get("seen"), list) else ():
         try:
@@ -591,36 +620,91 @@ def shelf_score(r):
     return (SHELF_FIRST - r["place"] if r["place"] is not None else 0, sum(bool(r[k]) for k in ("happens", "strong", "shocked")))
 
 
-def shelf_look(p, cover, others, ask=None):
-    """One cheap look at one cover on the board, kept by the cover's own bytes: a later job never pays it again, also when this one is killed in it. None = no answer."""
+def _kept_ask(p, key, prompt, covers, others, ask, tall=False):
+    """One look at one board, kept by what stands on it: a later job never pays it again, also when this one is killed in it. (answer, the places of ours, how many stand on it) or None."""
     from whatifs import comicfilm as CF, models as M, tellkind as TK
-    fid = str(p.get("id") or ""); place = shelf_place(fid)
-    with open(cover, "rb") as f: key = f"{fid}|shelf|{hashlib.sha256(f.read()).hexdigest()[:16]}"
-    ans = CF.look_kept(key)
-    if ans is None:
+    n = len(covers) + len(others); fid = str(p.get("id") or ""); got = CF.look_kept(key)
+    if got is None:
         if key in (p.get("shelf_asked") or ()): return None
-        p.setdefault("shelf_asked", []).append(key); CF._keep(p)
-        ans = (ask or M.ask_vision)(DIR.head(SHELF_SYSTEM), (TK.one(p, be=True) or "You are the film's viewer.") + " " + SHELF_ASK, [_shelf_board(cover, others, place)], episode=fid)
-        CF.keep_look(key, ans)
-    return _shelf_read(ans, place)
+        p.setdefault("shelf_asked", []).append(key); tall or CF._keep(p); places = _places(key, n, len(covers))
+        ans = (ask or M.ask_vision)(DIR.head(SHELF_SYSTEM), (TK.one(p, be=True) or "You are the film's viewer.") + " " + prompt(n, places), [_shelf_board(covers, others, places, tall)], episode=fid)
+        got = None if ans is None else {"ans": ans, "places": places, "n": n}; CF.keep_look(key, got)
+    return (got["ans"], got["places"], got["n"]) if isinstance(got, dict) and "places" in got else None
 
 
-def shelf(p, covers, ask=None, now=None, others=None):
-    """Both covers of a finished film among eight real ones, one look each, blind: he is never told which is ours. {best: the index of the better one, said: [what he saw of each], others}; None = there is no
-    shelf, no money or no answer that can be read, and the first cover stays the first."""
-    from whatifs import comicfilm as CF, governor as G, storyrun as STR
+def _key(p, what, covers):
+    h = hashlib.sha256()
+    for c, title in covers:
+        with open(c, "rb") as f: h.update(f.read())
+        h.update(str(title).encode())
+    return f"{p.get('id') or ''}|{what}|{h.hexdigest()[:16]}"
+
+
+def shelf_look(p, covers, others, ask=None):
+    """One cheap look at our covers on ONE board among real ones, blind. [what he says of each]; None = no answer that can be read."""
+    ours = [(c, p.get("title") or "") for c in covers]; got = _kept_ask(p, _key(p, "shelf", ours), lambda n, places: SHELF_ASK % n, ours, others, ask)
+    said = [_shelf_read(got[0], at, got[2]) for at in got[1]] if got else [None]
+    return None if None in said else said
+
+
+def _nobody(p, what, why):
+    """No answer never counts as good: it stands on the film that this was not judged."""
+    log(f"the shelf: {why} - {p.get('id')}: {what} is not judged", "INFO", p.get("id")); p["unjudged"] = {**(p.get("unjudged") or {}), what: why[:120]}
+
+
+def _may_pay(p, what, need):
+    from whatifs import comicfilm as CF, governor as G
+    return CF._optional(p, what, need, "check") and G.extras_allowed(need, kind="film", ref=p.get("id"))[0]
+
+
+def shelf(p, covers, ask=None, now=None, others=None, more=()):
+    """Both covers of a finished film, and the quieter versions of them (more), on one board among real covers of its own kind: one look, blind, he is never told which are ours. {best: the index of the better of the two, said: [what he saw of
+    each of the two], more: [... of each of `more`], others}; None = there is no shelf, no money or no answer that can be read: the first cover stays the first, and the film says it was not judged."""
+    from whatifs import storyrun as STR, tellkind as TK
     if not shelf_on() or len(covers) != 2 or not all(os.path.isfile(str(c)) for c in covers): return None
-    others = shelf_others(now) if others is None else others
-    if len(others) != SHELF_N: log(f"the shelf: fewer than {SHELF_N} real covers can be had - {p.get('id')} keeps its first cover", "INFO", p.get("id")); return None
-    need = 2 * STR.look_inr()
-    if not CF._optional(p, "its covers beside real ones", need, "check") or not G.extras_allowed(need, kind="film", ref=p.get("id"))[0]: return None
-    said = [shelf_look(p, c, others, ask) for c in covers]
-    if None in said: log(f"the shelf: no answer that can be read - {p.get('id')} keeps its first cover", "WARN", p.get("id")); return None
-    return {"best": 1 if shelf_score(said[1]) > shelf_score(said[0]) else 0, "said": said, "others": others}
+    what = "its cover beside real ones"; others = shelf_others(now, TK.of(p)) if others is None else others
+    if len(others) < SHELF_LEAST: _nobody(p, what, f"fewer than {SHELF_LEAST} real covers can be had"); return None
+    if not _may_pay(p, "its covers beside real ones", STR.look_inr()): _nobody(p, what, "no room in its money"); return None
+    said = shelf_look(p, [*covers, *more], others, ask)
+    if said is None: _nobody(p, what, "no answer that can be read"); return None
+    return {"best": 1 if shelf_score(said[1]) > shelf_score(said[0]) else 0, "said": said[:2], "more": said[2:], "others": others}
 
 
-# short aliases for callers that name the same two verbs differently
-price_inr = inr
-dearest_inr = inr
-pick = hit
-choose_hit = hit
+def one_of(p, clothes, others, ask=None, tall=False):
+    """Which of two or three clothes of ONE video is tapped before its brothers, among real neighbours: its index, 0 in doubt (the first stays); None = no answer that can be read. clothes: [(cover, title or hook)]."""
+    key = _key(p, "one", clothes); names = lambda places: ", ".join(str(k + 1) for k in sorted(places)[:-1]) + f" and {max(places) + 1}"
+    got = _kept_ask(p, key, lambda n, places: PICK_ASK % (n, "covers of short videos" if tall else "thumbnails", " and its title" if any(t for _c, t in clothes) else "", names(places), names(places)), clothes, others, ask, tall)
+    if not got or _taps(got[0], got[2]) is None: return None
+    try: one = int(got[0].get("one"))
+    except (TypeError, ValueError): return None
+    return got[1].index(one - 1) if one - 1 in got[1] else 0
+
+
+def title_of(p, cover, titles, ask=None, others=None):
+    """The title that goes up with the cover that won: its paid titles each under this cover on one board among real ones. The first of them in doubt, without money or without an answer (then the film says it was not judged)."""
+    from whatifs import storyrun as STR, tellkind as TK
+    titles = list(dict.fromkeys(t for t in titles if t)); what = "its title beside real ones"
+    if not shelf_on() or len(titles) < 2 or not os.path.isfile(str(cover)): return titles[0] if titles else ""
+    try:
+        others = (shelf_others(None, TK.of(p)) if others is None else others)[:SHELF_LEAST + 1]
+        if len(others) < SHELF_LEAST: _nobody(p, what, f"fewer than {SHELF_LEAST} real covers can be had"); return titles[0]
+        if not _may_pay(p, "its titles beside real ones", STR.look_inr()): _nobody(p, what, "no room in its money"); return titles[0]
+        k = one_of(p, [(cover, t) for t in titles[:3]], others, ask)
+        if k is None: _nobody(p, what, "no answer that can be read"); return titles[0]
+        return titles[k]
+    except Exception as x: _nobody(p, what, f"not finished ({scrub(x)[:80]})"); return titles[0]
+
+
+def short_of(p, clothes, ask=None, others=None):
+    """The same question once for a Short: its best pictures, each in its own hook, among real Shorts' covers. The index of the one that is tapped; 0 = in doubt, or not judged (p["unjudged"] says so)."""
+    from whatifs import governor as G, storyrun as STR
+    what = "its cover and hook beside real ones"
+    if not shelf_on() or len(clothes) < 2: return 0
+    try:
+        others = (shelf_others(None, tall=True) if others is None else others)[:SHELF_LEAST + 1]
+        if len(others) < SHELF_LEAST: _nobody(p, what, f"fewer than {SHELF_LEAST} real Shorts can be had"); return 0
+        if not G.extras_allowed(STR.look_inr(), kind="short", ref=p.get("id"))[0]: _nobody(p, what, "no room in its money"); return 0
+        k = one_of(p, clothes[:3], others, ask, tall=True)
+        if k is None: _nobody(p, what, "no answer that can be read")
+        return k or 0
+    except Exception as x: _nobody(p, what, f"not finished ({scrub(x)[:80]})"); return 0

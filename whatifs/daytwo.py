@@ -424,6 +424,26 @@ def _cover_used(cc):
     return swap.get("step") in ("B", "card") or swap.get("kept") in ("B", "YouTube's own test") or any(isinstance(c, dict) and c.get("to") == "B" for c in cc.get("changes") or [])
 
 
+def _cover_now(cc, rec):
+    """The kept cover that stands on the film: the last change of either rule, or what a change that did worse was put back to."""
+    name = {"A": "cover1.jpg", "B": "cover2.jpg", "C": "cover3.jpg"}
+    got = [(str(c.get("at") or ""), name.get(c.get("to"), "cover1.jpg")) for c in cc.get("changes") or [] if isinstance(c, dict)]
+    for x in _steps(rec):
+        ch = x["change"]
+        if ch.get("what") == "title": continue
+        got.append((str(ch.get("at") or ""), ch.get("new_cover") or "cover2.jpg"))
+        if x.get("reverted"): got.append((str((x.get("result") or {}).get("at") or ch.get("at") or ""), ch.get("old_cover") or "cover1.jpg"))
+    return max(enumerate(got), key=lambda g: (g[1][0], g[0]))[1][1] if got else "cover1.jpg"
+
+
+def _next_cover(cc, rec):
+    """The kept cover viewers have not seen yet: the second, then the third where one passed and fell out (loudcover.pick); "" = none, or YouTube's own test chose and nobody knows which stands there."""
+    if not _cover_used(cc): return "cover2.jpg"
+    if not cc.get("cover3") or cc.get("own_test") or (cc.get("swap") or {}).get("step") == "card" or (cc.get("swap") or {}).get("kept") == "YouTube's own test": return ""
+    shown = any(isinstance(c, dict) and c.get("to") == "C" for c in cc.get("changes") or []) or any(x["change"].get("new_cover") == "cover3.jpg" for x in _steps(rec))
+    return "" if shown else "cover3.jpg"
+
+
 def _apply(fid, vid, title="", cover=""):
     """The one thing given is put on the public film. False = it was refused, or the film is not public, and nothing was changed."""
     from whatifs import publish as PUB
@@ -471,13 +491,13 @@ def _change(fid, vid, row_s, cc, rec, what, door, nums, days, now):
             return None, rec
         store().update("Specials", "id", fid, {"title": new}); ch.update(new_title=new, title_source=src)
     else:
-        path = None if _cover_used(cc) else _cover_file(fid, "cover2.jpg")
-        if not path: log(f"daytwo {fid}: no unused second cover left, nothing changed", "WARN", fid); return None, rec
-        if not _apply(fid, vid, cover=path): log(f"daytwo {fid}: its second cover was refused, everything stays as it was", "WARN", fid); return None, rec
-        ch.update(old_cover="cover1.jpg", new_cover="cover2.jpg")
+        new = _next_cover(cc, rec); path = _cover_file(fid, new) if new else None
+        if not path: log(f"daytwo {fid}: no unused cover left, nothing changed", "WARN", fid); return None, rec
+        if not _apply(fid, vid, cover=path): log(f"daytwo {fid}: its next cover was refused, everything stays as it was", "WARN", fid); return None, rec
+        ch.update(old_cover=_cover_now(cc, rec), new_cover=new)
     try:      # the daily rule of the two thumbnails (clickrules.after_posting) leaves this film alone from now on
         seen = {"shown": int(nums.get("impressions") or 0), "clicks": round(nums.get("ctr") or 0.0, 4)}
-        CK.note(fid, now, swap={"step": "done", "kept": "day two"}, **({"changes": (cc.get("changes") or []) + [{"at": iso(now), "to": "B", "why": "day two", **seen}]} if what == "cover" else {}))
+        CK.note(fid, now, swap={"step": "done", "kept": "day two"}, **({"changes": (cc.get("changes") or []) + [{"at": iso(now), "to": "C" if ch["new_cover"] == "cover3.jpg" else "B", "why": "day two", **seen}]} if what == "cover" else {}))
     except Exception as e: log(f"daytwo {fid}: the thumbnail rule was not told ({scrub(e)[:100]})", "WARN", fid)
     log(f"daytwo {fid}: door {door}, only its {what} was changed", "INFO", fid)
     return ch, {k: v for k, v in rec.items() if k not in ("wrote", "doing")}
@@ -503,7 +523,11 @@ def _lesson_line(door, ch, verdict, metric, before_val, after_val, moments=("", 
             + {"better": " Write titles like the first.", "worse": " Write titles like the second."}.get(verdict, ""))
 
 
-def _moments(cc):
+def _moments(cc, ch=None):
+    """What the old and the new cover of a change show."""
+    if cc.get("cover3") and (ch or {}).get("new_cover") == "cover3.jpg":
+        two = [c if isinstance(c, dict) else {} for c in cc.get("loud_covers") or []]; k = int(str(ch.get("old_cover") or "cover1.jpg")[5:6]) - 1
+        return (str(two[k].get("moment") or "") if k < len(two) else "", str(cc["cover3"].get("moment") or ""))
     got = [str(c.get("moment") or "") if isinstance(c, dict) else "" for c in cc.get("loud_covers") or []]
     return tuple(got) if len(got) == 2 else ("", "")
 
@@ -567,7 +591,7 @@ def _evaluate(fid, row_s, rec, step, now):
             "numbers": after_nums,
             "reverted": reverted,
         },
-        lesson=_lesson_line(door, ch, verdict, metric, before_val, after_val, _moments(CK.row(fid))),
+        lesson=_lesson_line(door, ch, verdict, metric, before_val, after_val, _moments(CK.row(fid), ch)),
     ), verdict
 
 
@@ -734,7 +758,7 @@ def _judge_wake(fid, vid, rec, now):
     if not rose and not _put_back(fid, vid, ch): log(f"wake {fid}: its old {ch['what']} could not be put back, tried again tomorrow", "WARN", fid); return None
     verdict = "better" if rose else "same" if after == before else "worse"
     wakes[-1] = dict(step, reverted=not rose, result={"at": iso(now), "verdict": verdict, "metric": "impressions", "before": before, "after": after, "reverted": not rose},
-                     lesson=_lesson_line("a", ch, verdict, "impressions", before, after, _moments(CK.row(fid))).replace("DAY-TWO:", "AN OLD FILM:", 1) if rose else "")      # a film that slept on teaches nobody
+                     lesson=_lesson_line("a", ch, verdict, "impressions", before, after, _moments(CK.row(fid), ch)).replace("DAY-TWO:", "AN OLD FILM:", 1) if rose else "")      # a film that slept on teaches nobody
     log(f"wake {fid}: {before} -> {after} showings a day, its new {ch['what']} {'stays' if rose else 'went back'}", "INFO", fid)
     return dict(rec, wakes=wakes), verdict
 
@@ -766,7 +790,7 @@ def wake(now=None):
                 if views is None or views >= WAKE_VIEWS: continue
                 cc = CK.row(fid)
                 if _cooling(fid, vid, cc, now)[0]: continue
-                imp, ctr = _shown_on(vid, days); door = "a" if imp / len(days) * (FIRST_DAYS + 1) < IMP_FLOOR or _cover_used(cc) else "b"
+                imp, ctr = _shown_on(vid, days); door = "a" if imp / len(days) * (FIRST_DAYS + 1) < IMP_FLOOR or not _next_cover(cc, rec) else "b"
                 ch, rec = _change(fid, vid, dict(row_s, title=_title_now(fid, row_s)), cc, rec, "title" if door == "a" else "cover", door, {"impressions": round(imp, 1), "ctr": round(ctr, 5)}, len(days), now)
                 if ch: _save(fid, {"vid": vid, "pub": iso(pub), **rec, "wakes": [*(rec.get("wakes") or []), {"change": ch}]}, now); done.append((fid, f"wake {ch['what']}")); break
             except Exception as e: log(f"wake {fid}: it was not touched ({scrub(e)[:120]})", "WARN", fid)

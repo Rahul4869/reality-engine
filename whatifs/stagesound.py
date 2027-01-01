@@ -64,6 +64,22 @@ def _eff_name(name):
     n = str(name or "").strip()
     return BREATH_SWAP.get(n.lower(), n)
 
+FAMILY = tuple((re.compile(rx), rec) for rx, rec in (      # what a missing recording is played by: the first that fits its name
+    (r"thunder|lightning|\bbolt", "thunder"), (r"explo|blast|boom|erupt|collaps|crumbl|quake|cannon|avalanche", "explosion_far"), (r"glass|window|mirror|shatter", "window_break"), (r"door|gate", "door_slam"),
+    (r"metal|iron|steel|sword|blade|armou?r|anvil|clang|chain|shield", "metal_clang"), (r"wood|plank|timber|tree|branch|mast|beam|bone", "wood_break"), (r"splash|water|wave|dive", "splash"), (r"cloth|cloak|cape|whoosh|swing|flag|sail", "cloth_flap"),
+    (r"gravel|rubble|rocks", "run_gravel"), (r"punch|kick|hit|slam|crash|blow|impact|strike|smash|thud|stomp|stone|rock|wall|fall|drop|body|slap|knock|ram", "thud"), (r"crowd", "crowd_gasp"), (r"step|walk|foot", "steps_gravel")))
+def nearest(name):
+    """The recording a placed sound is played by: its own; one of ours whose whole name stands in it; the nearest of its family; "" = none is near enough (a wrong sound is worse than none, and it is noted)."""
+    from whatifs import storysound as SS
+    from whatifs.core import S
+    n = re.sub(r"[^a-z0-9]+", "_", str(name or "").strip().lower()).strip("_"); there = lambda r: bool(r) and SS._rec(_eff_name(r)) is not None
+    if there(str(name or "").strip()): return str(name).strip()
+    if not n or not S("LAST_MENDS_ON", bool): return ""
+    mine = [r for r in SS.placed() if "_" in r and f"_{r}_" in f"_{n}_"]
+    for r in [*sorted(mine, key=len, reverse=True), *(rec for rx, rec in FAMILY if rx.search(n.replace("_", " ")))]:
+        if there(r): return r
+    return ""
+
 def classify_sound(name):
     """"hand" = made by a body or by what a hand touches, "world" = everything else in the table, and every new recording without a place in it."""
     n = str(name or "").strip().lower()
@@ -495,7 +511,7 @@ def riser(n, sr, seed=""):
     from whatifs import storysound as SS
     if n <= 0: return np.zeros(0)
     t = np.arange(n) / sr; s = np.linspace(0.0, 1.0, n)
-    f = 300.0 * ((1400.0 / 300.0) ** s); tone = np.sin(2 * np.pi * np.cumsum(f) / sr) + 0.35 * np.sin(4 * np.pi * np.cumsum(f) / sr)
+    f = 300.0 * ((1400.0 / 300.0) ** s) if _new() else 90.0 * (4.0 ** s); tone = np.sin(2 * np.pi * np.cumsum(f) / sr) + 0.35 * np.sin(4 * np.pi * np.cumsum(f) / sr)
     w = SS._rng(seed, "rise").standard_normal(n); thin = np.diff(w, prepend=0.0) / 2.0      # the difference of the noise is its upper half: the sound gets narrower
     x = 0.6 * tone + 0.4 * ((1 - s) * w + s * thin) * 0.5
     pk = float(np.max(np.abs(x))) if len(x) else 0.0
@@ -561,7 +577,7 @@ def blow(out, h, m, deep=False, pitch=0, **kw):
         out *= .6 / pk
         if m_ > 0: out[k:k + m_] += z[:m_]
         if tail is not None: SS._put(out, h + 2 * WEIGHT_S, _pitch_array(tail, GREAT_PITCH), GREAT_TAIL_G)
-        out[:] = np.tanh(1.8 * out)
+        out[:] = sum(np.tanh(1.8 * q) for q in _two(out, SS._SR)) if _new() else np.tanh(1.8 * out)
         for of, laid in GREAT_AFTER:      # what the thing itself still does when it has been hit: a hull groans, its chains swing; that tells its size
             if not re.search(of, eff or name): continue
             for n_, at_, pitch_, g_ in laid:
@@ -578,11 +594,24 @@ GREAT_AFTER = (      # (what was hit, by the name of its sound: [(recording, sec
     (r"rope|cloth|leather|snap|rip|tear", (("cloth_rip", 0.05, -5.0, 0.6), ("wood_crack", 0.0, 0.0, 0.4))),
     (r"glass|ice|plate|window|crystal", (("ice_crack", 0.1, -7.0, 0.5), ("glass_break", 0.3, -4.0, 0.35))),
 )
-def great_body(r):
-    """The body of a great blow, made by code: a boom that falls from 110 to 40 Hz, and over it the crunch of something huge round 700 Hz, which is what a phone's small speaker can give out (1 Jan 2027: with the crunch round 380 Hz and gone in 0.16 s, a great door had -21 dB over 400 Hz; now -14)."""
+def _new():
+    from whatifs import breath as BR
+    return BR.new_sound()
+def _body_before(r):
+    """The great blow's body before the cell SOUND_NEW_ON."""
     n = int(1.4 * r); t = np.arange(n) / r; f = 40 + 70 * np.exp(-t / .07); boom = np.sin(2 * np.pi * np.cumsum(f) / r) * np.exp(-t / .38)
-    noise = np.random.default_rng(3).standard_normal(n); F = np.fft.rfft(noise); k = np.fft.rfftfreq(n, 1 / r); F *= np.exp(-.5 * (np.log(np.maximum(k, 1) / 700) / .6) ** 2); crunch = np.fft.irfft(F, n); crunch *= np.exp(-t / .3) / max(1e-9, float(np.max(np.abs(crunch[:n // 8]))))
-    x = .5 * boom + 2.5 * crunch; x[:max(1, int(.003 * r))] *= np.linspace(0, 1, max(1, int(.003 * r))); return x / float(np.max(np.abs(x)))
+    noise = np.random.default_rng(3).standard_normal(n); F = np.fft.rfft(noise); k = np.fft.rfftfreq(n, 1 / r); F *= np.exp(-.5 * (np.log(np.maximum(k, 1) / 380) / .55) ** 2); crunch = np.fft.irfft(F, n); crunch *= np.exp(-t / .16) / max(1e-9, float(np.max(np.abs(crunch[:n // 8]))))
+    x = boom + .9 * crunch; x[:max(1, int(.003 * r))] *= np.linspace(0, 1, max(1, int(.003 * r))); return x / float(np.max(np.abs(x)))
+def _two(x, r, at=200.0):
+    """(what lies under `at` Hz, the rest): each is pressed by itself, or the boom chops what lies over it 40 to 100 times a second, and that is heard as a loudspeaker breaking (blind, 1 Jan 2027: "harsh, almost like speaker breakup")."""
+    F = np.fft.rfft(x); low = np.fft.irfft(F / (1 + (np.fft.rfftfreq(len(x), 1 / r) / at) ** 6), len(x)); return low, x - low
+def great_body(r):
+    """The body of a great blow, made by code: a boom that falls from 110 to 40 Hz and over it the skin of a huge drum, nine tones from 172 to 1,620 Hz that bend down as it is hit, which a phone's small speaker can give out, with one short puff of air. (For a day it was noise round 700 Hz, and one of two listeners heard it crackle.)"""
+    if not _new(): return _body_before(r)
+    n = int(1.4 * r); t = np.arange(n) / r; f = 40 + 70 * np.exp(-t / .07); boom = np.tanh(2.2 * np.sin(2 * np.pi * np.cumsum(f) / r) * np.exp(-t / .38)); bend = np.cumsum(1 + .22 * np.exp(-t / .035)) / r
+    z = sum(g * np.sin(2 * np.pi * hz * bend + 1.7 * k) * np.exp(-t / (1.3 * s)) for k, (hz, g, s) in enumerate(DRUM)); k = np.fft.rfftfreq(n, 1 / r); F = np.fft.rfft(np.random.default_rng(3).standard_normal(n)) * np.exp(-.5 * (np.log(np.maximum(k, 1) / 800) / .55) ** 2)
+    puff = np.fft.irfft(F, n); puff *= np.exp(-t / .05) / max(1e-9, float(np.max(np.abs(puff[:n // 8])))); x = boom + 1.2 * z / float(np.max(np.abs(z))) + .4 * puff; x[:max(1, int(.003 * r))] *= np.linspace(0, 1, max(1, int(.003 * r))); return x / float(np.max(np.abs(x)))
+DRUM = ((172, 1.0, .20), (254, .95, .19), (338, .9, .17), (437, .95, .15), (561, .85, .13), (718, .7, .11), (905, .5, .085), (1180, .32, .06), (1620, .2, .04))      # (Hz, loudness, seconds it rings)
 GREAT_ROOM_S, GREAT_ROOM_DB = 0.25, 6.0
 MOUTHS = r"breath|gasp|sigh|grunt|laugh|giggle|cry|scream|shriek|panic|pant|throat|cough|gulp|yawn|snor|sniff|roar|hum|mew|meow|bark|growl|whin|yap|jingle|drip|creak|squeak|scuff|rub|paper|switch|chime|steam|flap"      # what a mouth does, a drop, a creak is never a great blow: a thud is laid beside it
 GREAT_UNDER_DB, GREAT_APART_S, GREAT_NEAR_S = 4.0, 5.0, 0.4      # so little under the voice's peaks (it is so dense that it stands over the voice in a silence); never two within so long, or none is great; so near a sound of ours takes the strike
@@ -599,7 +628,7 @@ def great_blows(times, blows, quiet=()):
     """The strikes of the picture (seconds) given to the blows laid there: the nearest one becomes great, or a thud is laid where the picture strikes and nothing sounds. A strike in a silence of the voice (quiet = [(from, to)]) goes before the ones
     around it: there alone it is heard whole. Returns the seconds of the great ones."""
     out = []; still = lambda t: any(a - .4 <= t < b - .2 for a, b in quiet)
-    for b in blows:      # 1 Jan 2027: the film's deepest blow has the same body, which a phone can sound; its place under the voice stays its own
+    for b in blows if _new() else ():      # 1 Jan 2027: the film's deepest blow has the same body, which a phone can sound; its place under the voice stays its own
         if b.get("deep") and not re.search(MOUTHS, str(b["name"])): b["great"] = True
     for t in sorted(times, key=lambda t: (not still(t), t)):
         if any(abs(t - x) < GREAT_APART_S for x in out): continue
@@ -649,15 +678,16 @@ def as_loud_as(z, level, r, skip=0.0):
         if g <= LIFT_TOP: break
     return c * min(g, LIFT_TOP)
 
-DENSE_PRESS, DENSE_S = (1.0, 1.6, 2.5, 3.5), (0.35, 0.2)      # a great blow is made dense, never louder: so far it may be pressed, for its first moment, then it rings on as it was
-def dense(z, level, r, skip, over, peak):
-    """(sound, True = it can be made no denser): a great blow with its decided `peak` kept (as loud as a voice: 27 Dec 2026), pressed until its first 0.35 s after `skip` stand `over` dB over `level` (RMS) where a phone sounds, or as near as DENSE_PRESS lets it: heard by its body, not by being louder."""
-    z = np.asarray(z, np.float64) / max(1e-9, float(np.max(np.abs(z), initial=0.0))); i = max(0, min(len(z) - int(.1 * r), int(skip * r))); t = np.arange(len(z)) / r - skip
-    for k in DENSE_PRESS:
-        c = np.tanh(k * z) / np.tanh(k); enough = float(np.sqrt(np.mean((_phone(c[i:i + r], r)[:int(.35 * r)] * peak) ** 2))) >= level * 10 ** (over / 20)
-        if enough: break
-    w = np.interp(t, [DENSE_S[0], sum(DENSE_S)], [1.0, 0.0]); return (c * w + z * (1 - w)) * peak, not enough
-
+DENSE_LOW, DENSE_KNEE = 1.25, .7      # the weight's peak against the decided one; from this share of a voice's peaks on the sum is rounded, never cut
+def dense(z, level, r, skip, over, peak, cap=0.0):
+    """(sound, True = it can be made no denser): a great blow whose weight keeps its decided `peak`, and whose drum is raised by itself until its first 0.35 s after `skip` stand `over` dB over `level` (RMS) where a phone sounds; the whole never over `cap`, a voice's own peaks (as loud as a voice: 27 Dec 2026)."""
+    z = np.asarray(z, np.float64); i = max(0, min(len(z) - int(.1 * r), int(skip * r))); low, high = _two(z, r); cap = max(cap, peak); want = level * 10 ** (over / 20); a, b = 0.0, 2.5
+    low = low / max(1e-9, float(np.max(np.abs(low)))) * peak * DENSE_LOW; high = np.tanh(2.0 * high / max(1e-9, float(np.max(np.abs(high))))) * peak
+    fit = lambda x: np.where(np.abs(x) > DENSE_KNEE * cap, np.sign(x) * cap * (DENSE_KNEE + (1 - DENSE_KNEE) * np.tanh((np.abs(x) / cap - DENSE_KNEE) / (1 - DENSE_KNEE))), x)
+    heard = lambda x: float(np.sqrt(np.mean(_phone(x[i:i + r], r)[:int(.35 * r)] ** 2)))
+    for _ in range(18):
+        m = (a + b) / 2; a, b = (m, b) if heard(fit(low + m * high)) < want else (a, m)
+    x = fit(low + b * high); return x, heard(x) < want * .98
 PHONE_OVER_DB, PHONE_LEAST_DB, PHONE_MORE_DB, PHONE_STILL_S = 2.0, -30.0, 6.0, 0.1      # 1 Jan 2027: a great blow stands so much over the narrator in a phone's band, and its first 0.2 s at least so loud; one new mix asks at most so much more; measured only where at least so much of it lies in a silence
 def phone_check(path, voice, blows):
     """The finished sound at `path` (film or wav) as a phone gives it: for every great or deepest blow what its first 0.35 s lack to stand PHONE_OVER_DB over the narrator, 150 to 4,000 Hz: [{"t": the blow's own second, "name", "over": dB over the narrator, "short": dB lacking, 0 = right}]. voice = the narrator alone, on the same clock.
@@ -751,7 +781,7 @@ def lift(path):
     sv = sf.read(stem, dtype="float64", always_2d=True)[0].mean(1); sv = np.pad(sv, (0, max(0, n - len(sv))))[:n]
     turns = _turns(LAST["blows"])
     said = None
-    if any(e.get("alone") or e.get("great") or e.get("deep") for e in LAST["blows"]):      # the narrator's own level in this mix, as a phone hears it
+    if any(e.get("alone") or _new() and (e.get("great") or e.get("deep")) for e in LAST["blows"]):      # the narrator's own level in this mix, as a phone hears it
         mono, B = y.mean(1), 1 << 18      # block by block: a long film's sound is not transformed in one
         said = float(np.sqrt(np.mean(np.concatenate([_phone(mono[i:i + B], r)[on[i:i + B]] for i in range(0, n, B) if on[i:i + B].any()]) ** 2)))
     for e in sorted(LAST["blows"], key=lambda e: not e.get("mark")):
@@ -782,10 +812,12 @@ def lift(path):
         if r != SS._SR: z = np.interp(np.arange(int(len(z) * r / SS._SR)) * SS._SR / r, np.arange(len(z)), z)
         z = z[:n - i]; j = i + len(z); hit = e["x"] is None
         if e.get("alone") and said:      # K43d: nobody speaks: it stands at the narrator's own level or above
-            struck[i:j] += as_loud_as(z, said, r, e["alone"][0] - i / r)[:j - i]; out.append([round(i / r, 2), e["name"], ALONE_OVER_DB]); continue
+            if _new() and hit and e.get("great"): z, e["at_most"] = dense(z, said, r, e["alone"][0] - i / r, PHONE_OVER_DB + min(PHONE_MORE_DB, float(e.get("more") or 0.0)), top, top); struck[i:j] += z
+            else: struck[i:j] += as_loud_as(z, said, r, e["alone"][0] - i / r)[:j - i]
+            out.append([round(i / r, 2), e["name"], ALONE_OVER_DB]); continue
         if q := e.get("quiet"): z = z * np.interp(np.arange(i, j) / r, [q[0] - FALL_S, q[0], q[1], q[1] + BACK_S], [1.0, 10 ** (-HUSH_DB / 20), 10 ** (-HUSH_DB / 20), 1.0])      # also what began before and rings on
-        if said and hit and pk and (e.get("great") or e.get("deep")):      # 1 Jan 2027: where a phone sounds it stands over the narrator by its body; its peak stays the one decided; the guard of the words below stays
-            z, e["at_most"] = dense(z, said, r, lead, PHONE_OVER_DB + min(PHONE_MORE_DB, float(e.get("more") or 0.0)), own_peak := top * e["gain"] * 10 ** (-e["under"] / 20)); pk = own_peak
+        if _new() and said and hit and pk and (e.get("great") or e.get("deep")):      # 1 Jan 2027: where a phone sounds it stands over the narrator by its body; its peak stays the one decided; the guard of the words below stays
+            z, e["at_most"] = dense(z, said, r, lead, PHONE_OVER_DB + min(PHONE_MORE_DB, float(e.get("more") or 0.0)), own_peak := top * e["gain"] * 10 ** (-e["under"] / 20), top); pk = own_peak
         db = -e["under"] - ((LIFT_TALK_DB / 4 if e.get("great") else LIFT_TALK_DB) * word[i:j] if hit else max(0.0, LIFT_SAID_DB - e["under"]) * line[i:j])
         (struck if hit or e["build"] else done)[i:j] += z / pk * top * e["gain"] * 10 ** (db / 20); out.append([round(i / r, 2), e["name"], -round(e["under"], 1)])
     if LAST.get("hush"): done *= np.interp(np.arange(n) / r, np.arange(int(n * SS._SR / r) + 1) / SS._SR, hush(LAST["hush"][0], int(n * SS._SR / r) + 1, *LAST["hush"][1:]))      # a big moment's hush falls on what is done, not on its own blow
@@ -865,10 +897,22 @@ def _recorded(word, room_set=""):
 
 def _through_a_wall(x, sr): X = np.fft.rfft(x, 2 * len(x)); f = np.fft.rfftfreq(2 * len(x), 1 / sr); return np.fft.irfft(X / (1 + (f / QUIET_IN_HZ) ** 2))[:len(x)]
 
+def _rooms_before(rows, sp, n, rng, clock=None, at=(), still=None):
+    """The places as they were laid before the cell SOUND_NEW_ON."""
+    from whatifs import storysound as SS
+    from whatifs.comicfilm import FPS
+    out = np.zeros(n); runs = _room_runs(rows, sp)
+    for a, b, w in runs:
+        i, j = int(a / FPS * SS._SR), min(n, int(b / FPS * SS._SR)); x = SS.room(w, j - i, rng) if j - i > 100 else None
+        if x is not None: k = min(len(x) // 2, int(0.03 * SS._SR)); x[:k] *= np.linspace(0, 1, k); x[-k:] *= np.linspace(1, 0, k); out[i:j] += x * ROOM_G
+    factor = _room_factor(rows, sp, n, clock, at, still)
+    if factor is not None: out *= factor
+    return out
 def rooms(rows, sp, n, rng, clock=None, at=(), still=None):
     """The places as one hears them, each from just before its first shot (ROOM_LEAD_S) to the next place, crossing over; a card between two shots keeps the room it stands in; a place without a recording of its own gets the nearest true one, or quiet air (_recorded); one that stays silent is named in SILENT_PLACES. Bird rooms lie BIRD_DB lower under a voice or a close picture and a stopped world's room falls to STILL_G for its run (see _room_factor)."""
     from whatifs import storysound as SS
     from whatifs.comicfilm import FPS
+    if not _new(): SILENT_PLACES.clear(); return _rooms_before(rows, sp, n, rng, clock=clock, at=at, still=still)
     out = np.zeros(n); runs = _room_runs(rows, sp); SILENT_PLACES.clear(); sets = {}; ahead, over = ROOM_LEAD_S, ROOM_CROSS_S
     for r in rows: sets.setdefault(_room(r), r.get("set"))
     for k, (a, b, w) in enumerate(runs):

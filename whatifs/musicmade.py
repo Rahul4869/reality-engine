@@ -21,7 +21,7 @@ JOIN_S, REF_S = 2.0, 30          # two pieces cross over in so long; so much of 
 TRIES = 2                        # a bad piece is made once again, then the library
 NEED_MIN = 12                    # no piece is begun with fewer minutes left of the job
 LOUD_DB, CLIPPED, SILENT_DB, END_SHARE, SHORT_SHARE, VOICE_WORDS = -9.0, 0.001, -45.0, 0.5, 0.8, 4
-SEEN = "music_piece"             # row kind on tab Stories: the film a piece was made for; it is never laid in another
+SEEN = "music_piece"             # row kind on tab Stories: the film a piece was made for; a NEW piece that was heard before is refused, and only _borrow lays one again
 MADE_UP = {"you", "thank", "thanks", "bye", "music", "the", "oh", "ah", "mm", "hmm", "uh", "yeah"}      # what a speech reader writes down over music alone
 KIND_WORDS = {"POWER": "a story about a great power", "WISH": "a wish come true, a comedy", "DANGER": "survival against great danger", "LOVE": "a love story", "MYSTERY": "a mystery",
               "NATURE": "the wonder and force of nature", "ESCAPE": "an escape", "DETECTIVE": "a detective case", "TIME": "a story about time", "MIND": "a game of minds",
@@ -37,7 +37,10 @@ def on(total):
     return bool(S("FILM_MUSIC_MADE_ON", bool)) and float(total or 0) > SC.LONG_S and bool(SK._key("google"))
 
 
-def pieces_n(total): return 4 if float(total) > 855 else 3      # one great moment a piece; three cover up to 855 s (3 x FIT_S), which leaves the fourth's price for a second try (1 Jan 2027; it was four from 360 s on)
+def _new():
+    from whatifs import breath as BR
+    return BR.new_sound()
+def pieces_n(total): return 4 if (float(total) > 855 if _new() else float(total) >= 360) else 3      # one great moment a piece; three cover up to 855 s (3 x FIT_S), which leaves the fourth's price for a second try (1 Jan 2027; it was four from 360 s on)
 
 
 def price_usd():
@@ -357,12 +360,25 @@ def _words(paper, kind, k, n, a, b, m, secs):
         f"Length: {_mm(secs)}.", "In this order:", *events, "All of it is colour under a narrator's voice: leave room for speech, no loud peaks." if late else "Only this one great moment; the rest is colour under a narrator's voice: leave room for speech, no other loud peaks.", end) if x)
 
 
+COMEDY = re.compile(r"\b(comedy|comic|playful|mischief|irony)\b")
+TOYS = re.compile(r"pizzicato|accordion|marimba|ukulele|kazoo|toy|xylophone|whistl")
+
+
+def _no_comedy(paper):
+    """The paper without comedy music (PLAY_MUSIC_ON FALSE): a funny stretch is quiet and warm, and the instruments of a cartoon are not ordered."""
+    left = [x for x in paper["instruments"] if not TOYS.search(x)]
+    return dict(paper, theme="" if COMEDY.search(paper.get("theme") or "") else paper.get("theme"), stretches=[[f[0], f[1], "quiet and warm", "sparse", "slow"] if COMEDY.search(str(f[2])) else f for f in paper["stretches"]],
+                opening=COMEDY.sub("", paper.get("opening") or "").strip(), instruments=(left + [x for x in ("felt piano", "warm strings", "clarinet", "cello") if x not in left])[:max(4, len(left))] if len(left) < len(paper["instruments"]) else left)
+
+
 def orders(script, clock, total, n=None, paper=None):
     """The film's music orders, one a great moment: {"a", "b" (film seconds it covers), "secs" (ordered), "at" (its moment), "moments", "spans" [(from, to, how full) as shares of the piece], "words"}."""
     from whatifs import tellkind as TK
     total = float(total); paper = paper or code_paper(script, clock, total); n = max(1, min(n or pieces_n(total), len(paper["moments"])))
     mine = sorted(sorted(paper["moments"], key=lambda x: x["keep"])[:n], key=lambda x: x["at"]); bounds = _seams(mine, paper["stretches"], _times(clock), total)
     kind = KIND_WORDS.get(TK.of(script.get("paper")), "a drama"); out = []
+    from whatifs import score as SC
+    if SC.grown(script): kind = kind.replace(", a comedy", ""); paper = _no_comedy(paper)
     for k, (a, b) in enumerate(zip(bounds, bounds[1:])):
         m = mine[k]; secs = min(SONG_MOST_S, b - a + SPARE_S)
         spans = [((max(x, a) - a) / (b - a), (min(y, b) - a) / (b - a), full) for x, y, _f, full, _s in paper["stretches"] if min(y, b) - max(x, a) > 3]
@@ -413,12 +429,24 @@ def listen(path, want_s, reader=None, spans=()):
 # ------------------------------------------------------------------ cut so that the rise meets the moment
 def rise_s(x, sr, target):
     """The second of the piece's great moment, wherever the maker put it: the quiet before (2 s), then the loudest rise (the next 3 s); no clear rise = `target`."""
+    return target if (t := _rise(x, sr, target)) is None else t
+
+
+def _rise(x, sr, target):
+    """... None = no clear rise."""
     hop = sr // 10; e = np.array([float(np.mean(np.square(x[i:i + hop], dtype=np.float64))) for i in range(0, len(x) - hop + 1, hop)])
     total = np.concatenate([[0.0], np.cumsum(e)]); t = np.arange(20, len(e) - 30 + 1)
-    if not len(t): return target
+    if not len(t): return None
     after = (total[t + 30] - total[t]) / 30; gain = np.log((after + 1e-8) / ((total[t] - total[t - 20]) / 20 + 1e-8)); score = gain + np.log((after + 1e-8) / (float(np.median(e)) + 1e-8))
     k = int(np.lexsort((np.abs(t - target * 10), -np.round(score, 2)))[0])
-    return int(t[k]) / 10.0 if float(gain[k]) > math.log(2.0) else target
+    return int(t[k]) / 10.0 if float(gain[k]) > math.log(2.0) else None
+
+
+RISE_DB = ((-6.0, 0.0), (-1.0, -4.0), (-0.05, -4.0), (0.15, 3.0), (6.0, 3.0), (12.0, 0.0))      # seconds from the great moment, and how much louder the music is there
+def lifted(y, sr, target):
+    """A piece that does not rise by itself at the great moment rises there by its level: it goes back before it and stands up on it."""
+    if len(y) < sr: return y
+    t = np.arange(len(y)) / sr - target; return (y * 10 ** (np.interp(t, *zip(*RISE_DB)) / 20)).astype(np.float32)
 
 
 def _cross(a, b, k):
@@ -468,12 +496,12 @@ def lay(pieces, total, sr):
     from whatifs.shortab import BED_RMS
     n = int(total * sr); out = np.zeros(n, dtype=np.float32)
     for i, P in enumerate(pieces):
-        x, _r = _load(P["path"], sr); x = even(x, sr); x = x * (BED_RMS / (_rms(x) + 1e-9))
+        x, _r = _load(P["path"], sr); x = even(x, sr) if _new() else x; x = x * (BED_RMS / (_rms(x) + 1e-9))
         i0 = max(0, int((P["a"] - (JOIN_S / 2 if i else 0)) * sr)); i1 = n if i == len(pieces) - 1 else min(n, int((P["b"] + JOIN_S / 2) * sr))
         at = P.get("at"); target = (at - i0 / sr) if at is not None else 0.0
         if at is not None and not 0.0 <= target < len(x) / sr: at, target = None, 0.0      # a moment outside the piece (a piece kept before this rule): played from its start, no run-up looped
-        rise = rise_s(x, sr, target) if at is not None else 0.0
-        y = np.array(cut_to(x, sr, rise, target, i1 - i0, not i, i == len(pieces) - 1), dtype=np.float32); k = min(int(JOIN_S * sr), len(y))
+        found = _rise(x, sr, target) if at is not None else 0.0; rise = target if found is None else found
+        y = np.array(cut_to(x, sr, rise, target, i1 - i0, _new() and not i, _new() and i == len(pieces) - 1), dtype=np.float32); y = lifted(y, sr, target) if found is None and S("LAST_MENDS_ON", bool) else y; k = min(int(JOIN_S * sr), len(y))
         u = np.linspace(0, np.pi / 2, k, dtype=np.float32)
         if i: y[:k] *= np.sin(u)
         if i < len(pieces) - 1: y[-k:] *= np.cos(u)
@@ -513,6 +541,50 @@ def _covered(pieces, slots, n):
     return [own[k] if k in own else dict(own[min(own, key=lambda q: (abs(q - k), q))], k=k, **{x: slots[k][x] for x in ("a", "b", "at")}) for k in range(n)]
 
 
+REST_FILMS, SAME_TOOLS = 3, 2      # a piece rests for so many films before it may play again; it shares so many instruments with the film it goes to
+def _felt(paper, a, b, at):
+    """What a piece of music was asked for: (the words of the feeling it carries longest, how full, how fast, the words of the feeling its great moment lies in)."""
+    parts = [(min(y, b) - max(x, a), f, full, speed, at is not None and x <= at < y) for x, y, f, full, speed in paper.get("stretches") or [] if min(y, b) > max(x, a)]
+    if not parts: return None
+    most = lambda i: max({q[i] for q in parts}, key=lambda v: (sum(q[0] for q in parts if q[i] == v), str(v))); words = lambda t: {w for w in str(t).split() if w in FEELINGS}
+    return words(most(1)), most(2), most(3), words(next((q[1] for q in parts if q[4]), ""))
+
+
+def _great(paper, a, b): return any(m.get("great") and a <= m["at"] < b for m in paper.get("moments") or [])
+
+
+def _borrow(p, k, order, wd):
+    """1 Jan 2027: a middle piece of this film out of an EARLIER film of ours instead of a new one; True = it is laid in. Only where a viewer of both films would not notice: never the opening, never the piece of the greatest
+    moment, of neither film; the same kind of story, the same feelings asked for in the whole and at the moment, as full and as fast, instruments in common; long enough. Never in two films in a row, never a piece of the last
+    REST_FILMS films (one that was given up counts for nothing: nobody heard it), no piece a third time. Any fault = the piece is made new, as before."""
+    from whatifs import comicfilm as CF, setfilm as SF
+    kept = p["music"]; fid = str(p["id"]); mine = kept.get("paper") or {}; want = _felt(mine, order["a"], order["b"], order["at"])
+    if not S("MUSIC_AGAIN_ON", bool) or not k or not want or not want[0] or order["at"] is None or _great(mine, order["a"], order["b"]): return False
+    try:
+        began = lambda d, r: str(d.get("begun") or r.get("ts") or "")
+        films = sorted(((began(d, r), str(d.get("id")), d["music"]) for r, d in CF.papers() if CF._alive(r) and isinstance(d.get("music"), dict) and d["music"].get("pieces") and str(d.get("id")) != fid), key=lambda x: x[:2])
+        if not films or any("from" in x for x in films[-1][2]["pieces"]): return False
+        twice = {x["sha"] for m in [kept] + [m for _t, _f, m in films] for x in m["pieces"] if "from" in x}
+        for _t, other, m in reversed(films[:-REST_FILMS]):
+            paper = m.get("paper") or {}
+            if not kept.get("kind") or m.get("kind") != kept["kind"] or len(set(paper.get("instruments") or []) & set(mine.get("instruments") or [])) < SAME_TOOLS: continue
+            for x in m["pieces"]:
+                if not x.get("k") or "from" in x or x["sha"] in twice or x.get("at") is None or _great(paper, x["a"], x["b"]): continue
+                had = _felt(paper, x["a"], x["b"], x["at"])
+                if not had or not had[0] & want[0] or had[1:3] != want[1:3] or not (had[3] & want[3] or had[3] == want[3]): continue
+                if x["b"] - x["a"] < SHORT_SHARE * (order["b"] - order["a"]): continue
+                with tempfile.TemporaryDirectory() as d:
+                    SF._back({"id": other}, d, "music"); src = os.path.join(d, x["file"])
+                    with open(src, "rb") as f: data = f.read()
+                if hashlib.sha256(data).hexdigest() != x["sha"]: continue
+                name = f"music_{k + 1}.mp3"
+                with open(os.path.join(wd, name), "wb") as f: f.write(data)
+                kept["pieces"].append({"k": k, "file": name, "a": order["a"], "b": order["b"], "at": order["at"], "sha": x["sha"], "from": other}); CF._keep(p)
+                log(f"comic film {fid}: piece {k + 1} of its music is one of ours from an earlier film, asked for with the same feeling: nothing is bought", "INFO", fid); return True
+    except Exception as e: log(f"comic film {fid}: no earlier piece of ours could be laid ({type(e).__name__}: {scrub(e)[:80]}): a new one is made", "WARN", fid)
+    return False
+
+
 def _buy(p, k, order, wd, ref, reader):
     """Piece k (0-based) of the film: bought, heard, and once again where it is bad. The file's name, or "" = none that can be laid."""
     from whatifs import comicfilm as CF, governor as G, sellers as SL, shorts2 as SH
@@ -544,11 +616,11 @@ def ready(p, script, v, wd, reader=None):
     """Before the film's mix: its own music ordered (once), kept with the film and laid for the mix (LAID). The kept pieces, or None = the library as before. Raises nothing but Waits (LATER)."""
     fid = str(p.get("id") or ""); LAID.pop(fid, None); from whatifs import comicfilm as CF
     try:
-        from whatifs import score as SC, setfilm as SF, worse as WS
+        from whatifs import score as SC, setfilm as SF, tellkind as TK, worse as WS
         total = float(v["seconds"]); kept = p.get("music")
         if kept is None:
             if not on(total) or not planned(total): return None
-            kept = p["music"] = {"n": planned(total), "pieces": [], "asked": {}, "usd": 0.0, "faults": []}; CF._keep(p)
+            kept = p["music"] = {"n": planned(total), "pieces": [], "asked": {}, "usd": 0.0, "faults": [], "kind": TK.of(script.get("paper")) or ""}; CF._keep(p)
         elif not S("FILM_MUSIC_MADE_ON", bool) or (kept.get("off") and not kept["pieces"]): return None      # a film whose good pieces an older rule laid aside gets them back
         have = lambda x: os.path.isfile(os.path.join(wd, x["file"]))
         if not all(map(have, kept["pieces"])) and "music" in SF._rows(p): SF._back(p, wd, "music")
@@ -561,7 +633,7 @@ def ready(p, script, v, wd, reader=None):
                 for k in range(kept["n"]):
                     if k in own: continue
                     if k and ref is None and kept["pieces"]: ref = _reference(os.path.join(wd, kept["pieces"][0]["file"]), wd)
-                    made = _buy(p, k, got[k], wd, ref, reader)
+                    made = _borrow(p, k, got[k], wd) or _buy(p, k, got[k], wd, ref, reader)
                     if made == LATER:
                         if kept.get("waits", 0) >= WAITS_MOST: break
                         kept["waits"] = kept.get("waits", 0) + 1; CF._keep(p); raise CF.Waits("its music is made by the next job: this one has too few minutes left")

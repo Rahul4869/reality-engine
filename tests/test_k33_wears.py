@@ -62,6 +62,8 @@ def test_without_wears_every_byte_is_as_before_part_o_but_for_at_first():
     clips = [FP.words(s) for s in FP.shots(flow, {FP.field(n): {"pic": "a.png"} for n in range(1, 5)})]
     was = re.sub(r"a loud neon glow[^.]*?along every edge", "hot magenta neon from one side and electric cyan from the other along every edge", order(script, 2))      # K34c: the glow took the kind's colour; nothing else moved
     was = was.replace("clear black ink outline, rich painted light and depth,", "black ink outline, flat colour,")      # 31 Dec 2026: the thumbnail is ordered in the film's own painted look; nothing else moved
+    was = was.replace("deep COLOURED background, never black: even its darkest part shows its colour.", "dark rich background so that everything lit pops.")      # 1 Jan 2027: what is still read at 168 pixels; the rest as it was
+    was = re.sub(r" Each black eye is a quarter[^;]*; the hero's one garment is ONE clear, lit colour, brighter than the background\.", "", was).replace("RIGHT, enormous: ", "RIGHT, enormous, filling the rest of the picture up to the top edge: ").replace("RIGHT, enormous, with one calm empty stretch of sky behind the words: ", "RIGHT, enormous, filling the rest of the picture up to the top edge: ")
     second = r" in each person's first picture; the exception is field [^,]*, somebody a second time, half from the side"      # and the people's page no longer says front and half from the side of one field, nor forbids a sleepy face
     orders = [re.sub(second, "", o).replace("nobody looks bored or empty", "nobody looks bored, sleepy or empty") for o in orders]
     assert sum_(was) == "afc924f66a483a828ef49476dd3e0ce930f14113c9bacc8df90bc75453207cf6"

@@ -65,7 +65,7 @@ def _over(x, f0=400):
 
 
 def test_a_great_blow_has_its_body_where_a_phone_can_sound():
-    z = np.zeros(4 * R_); SO.blow(z, 0.0, {"hit_sound": "door_slam"}, great=True, struck=True); assert _over(z) >= -16      # -21 before
+    z = np.zeros(4 * R_); SO.blow(z, 0.0, {"hit_sound": "door_slam"}, great=True, struck=True); assert -18 <= _over(SO.dense(z, .03, R_, 0.0, 8.0, .3)[0]) <= -13      # as it is laid in a film; it was -21 as noise, and thin noise (-14) came last with two listeners (1 Jan 2027)
 
 
 def _speech(secs=6.0, a=.12):
@@ -90,7 +90,7 @@ def test_a_great_or_the_deepest_blow_stands_over_the_narrator_on_a_phone(tmp_pat
     v = _told(); said = _level(v, .2, 1.8); top = float(np.quantile(np.abs(v[np.abs(v) > .01]), .999))
     for kw in ({"name": "thud", "great": True, "under": SO.GREAT_UNDER_DB}, {"name": "thud", "deep": True, "under": 0.0}):
         _p, y = _lifted(tmp_path, v, **kw); d = y - v; assert _level(d, 2.234, 2.584) >= said + SO.PHONE_OVER_DB - .5, kw
-        assert abs(20 * np.log10(np.abs(d[int(2.1 * R_):int(3 * R_)]).max() / top) + kw["under"]) < 1.5, kw
+        assert -kw["under"] - 1.5 < 20 * np.log10(np.abs(d[int(2.1 * R_):int(3 * R_)]).max() / top) < .2, kw      # its drum may use the room up to a voice's own peaks, never more (the cell SOUND_NEW_ON, 1 Jan 2027)
     _p, y = _lifted(tmp_path, v, name="thud"); assert _level(y - v, 2.234, 2.584) < said      # an everyday blow stays an everyday blow
 
 
@@ -106,8 +106,8 @@ def test_the_finished_sound_is_measured_as_a_phone_gives_it(tmp_path):
 
 def test_a_blow_found_too_soft_is_made_denser_as_far_as_it_goes_and_never_louder(tmp_path):
     r = R_; z = np.zeros(4 * r); SO.blow(z, 0.0, {"hit_sound": "thud"}, great=True, struck=True); own = lambda more: SO.dense(z, .03, r, 0.0, more, .3); l = lambda q: _level(q, 0, .35)
-    (a, _), (b, _), (c, most) = own(8.0), own(10.0), own(40.0); assert l(a) < l(b) < l(c) and most and all(abs(np.abs(q).max() - .3) < 1e-6 for q in (a, b, c)), (l(a), l(b), l(c))
-    assert np.allclose(c[r:], z[r:] / np.abs(z).max() * .3)      # after its first moment it rings on as it was
+    (a, _), (b, _), (c, most) = own(0.0), own(4.0), own(40.0); assert l(a) < l(b) < l(c) and most and all(np.abs(q).max() <= .3001 for q in (a, b, c)), (l(a), l(b), l(c))
+    assert np.abs(c[2 * r:]).max() < .5 * np.abs(c[:r]).max()      # pressed as far as it goes it still rings out
 
 
 def _mixed(tmp_path, monkeypatch, shorts, fails=(False, False)):

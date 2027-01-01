@@ -362,7 +362,8 @@ def code_faults(path, rec):
     lo, hi = length_of(rec)
     from whatifs import comicfilm as CF
     floor = lo if not rec.get("desk") and lo == CF.VOICE_LEAST_S - 2.0 else CF.least_of(lo)      # a paid voice counts from VOICE_LEAST_S, no share under it (length_of's 2 s are the film's frames against its voice)
-    if not floor <= sec <= hi * (1 + CF.LENGTH_OFF): add(0, f"length: {sec:.0f} s, a comic film runs {lo:.0f} to {hi:.0f} s", None)
+    told = sec - float(rec.get("tail") or 0)      # what lives on after the last word is counted apart (paintfilm.END_TAIL_S)
+    if not floor <= told <= hi * (1 + CF.LENGTH_OFF): add(0, f"length: {sec:.0f} s, a comic film runs {lo:.0f} to {hi:.0f} s", None)
     if q["has_video"][1] != SIZE: add(0, f"size: {q['has_video'][1]}, not {SIZE}", None)
     nb = SJ.bars(path)
     if nb >= 2: add(0, f"bars: {nb} s of the film stand between black bars", None)
@@ -374,6 +375,7 @@ def code_faults(path, rec):
         if not q["true_peak"][0]: add(0, f"loudness: its peak is {q['true_peak'][1]} dB", None)
         for a, d in silences(path):
             if d is not None and ordered(rec, a, d): continue
+            if rec.get("tail") and a >= sec - 2.0: continue      # the music has gone, softly, at the very end
             add(a, f"silent: nothing is heard for {d:.1f} s" if d is not None else "silent: nothing is heard from here to the end", {"line": line_at(clock, a)})
     soft = []
     if stage:
@@ -752,12 +754,12 @@ def read_moments(rows, seconds):
 
 
 def viewer_question(hit="", who=""):
-    """V1, ONE VIEWER: the stranger's question with its two lines more, the direction at its head; who = the film's own viewer (tellkind.one), else the channel's."""
+    """V1, ONE VIEWER: the stranger's question with its two lines more, the direction at its head; who = the film's own viewer (tellkind.one), else the channel's. hit = not told to him any more (1 Jan 2027): a film nobody
+    shows him is no measure; the long film is held beside a real hit that is SEEN (besidehit.look)."""
     from whatifs import tellkind as TK
-    named = f'"{hit}"' if hit and hit != DIR.NAMELESS else DIR.NAMELESS
     q = STRANGER_Q.replace("Do not praise and do not rate it. ",
                            "Do not praise and do not rate it, except to answer two last questions. "
-                           f"Is this viral-worthy beside the named hit of its kind, {named}: yes or no, and the one thing that decides it, with the second where it shows. "
+                           "Is this viral-worthy: would a million people who have never heard of this channel stay to its end and send it on: yes or no, and the one thing that decides it, with the second where it shows. "
                            "Which second would you send to a friend? ")
     if who := who or (TK.one(be=True) and f"{TK.one(be=True)}\n{TK.hook()}\n"): q = f"{who} " + q.replace("You are a stranger who found this video by chance; you watch it once", "You found this video by chance; you watch it once", 1).replace("Then the second at which you would leave", "Would somebody of 25 think this is made for children? Every such place is one of these moments, named before all others. Then the second at which you would leave", 1).replace("Which second would you send to a friend? ", f"Which second would you send to a friend? {TK.HE_IS_IN_IT['he_viewer']} In every stretch of half a minute: did you get something, and want the next thing more than before? Name the second of each stretch that gave you nothing new, or only what every such film gives. ", 1)
     return DIR.head(q.replace('"gone": <the second or null>}', '"gone": <the second or null>, "viral": "yes" or "no", "thing": "<the one thing>", "thing_at": <its second>, "send": <the second you would send>' + (', "me": "yes" or "no", "me_from": <the second or null>, "others_from": <the second or null>, "empty": [{"second": <the second>, "why": "<a few words>"}]' if who else "") + "}"))
@@ -821,7 +823,7 @@ def stranger(p, fid, seconds, watch=None, hit="", who=""):
 
 def told(s):
     """A stranger's words as they stand on the film's row."""
-    viral = [] if s.get("viral") is None else [f"viral-worthy beside the hit: {'yes' if s['viral'] else 'no'}" + (f", {s['thing']}" if s.get("thing") else "") + (f"; would send second {s['send']}" if s.get("send") is not None else "")]
+    viral = [] if s.get("viral") is None else [f"viral-worthy: {'yes' if s['viral'] else 'no'}" + (f", {s['thing']}" if s.get("thing") else "") + (f"; would send second {s['send']}" if s.get("send") is not None else "")]
     return "a stranger: " + "; ".join([s["about"]] + [f"would leave at {x['second']} s: {x['why']}" for x in s["leave"]] + [f"lost at {x['second']} s: {x['why']}" for x in s["lost"]]
                                       + [f"at {x['second']:g} s {x['wrong']}" for x in s.get("moments") or []] + ([f"would leave for good at {s['gone']:g} s"] if s.get("gone") is not None else []) + viral + [x for x in (DIR.not_his(s),) if x])
 

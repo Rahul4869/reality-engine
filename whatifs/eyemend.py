@@ -61,6 +61,15 @@ def _faults(a, flows):
     return sorted(got, key=lambda m: not grave([m]))      # a grave fault is taken up first
 
 
+def _beside(p, script, v, wd, faults):
+    """The same round also takes up what a real hit of the film's own kind shows (besidehit.look, once a film): where ours holds less. Not on a later day of a grave fault: those rounds are of that fault alone."""
+    from whatifs import besidehit as BH
+    e = p["eye"]
+    if e.get("grave_days"): return faults
+    if not BH.done(p): BH.look(p, script, v, wd, room=lambda need, what: _room(p, v["seconds"], need, what))
+    return BH.with_others(faults, e.get("beside") or [])
+
+
 def usual_inr(p, sec):
     """What the step adds to the walk of a film's cost: the second look and, on a painted film, the shots asked again. The first look is the door's look, counted there already."""
     if not on() or (p.get("eye") or {}).get("done"): return 0.0
@@ -170,7 +179,8 @@ def music_bed(script, clock, y, fid, sr, heard=()):
         a, b = scene(script, clock, t, n / sr); i, j = max(0, int(a * sr)), min(n, int(b * sr))
         if j - i < 2: continue
         said = str(m.get("instead") or "").lower(); mood = next((k for k, rx in MOODS if re.search(rx, said) and not (k == "PLAYFUL" and m["wrong"] == "sounds made for children")), "MYSTERY")
-        new = np.array(CF.music(mood, j - i, fid), dtype=np.float64)[:j - i]; new = np.pad(new, (0, j - i - len(new)))
+        from whatifs import score as SC
+        new = np.array(CF.music(SC.plain_mood(script, mood), j - i, fid), dtype=np.float64)[:j - i]; new = np.pad(new, (0, j - i - len(new)))
         was, got = float(np.sqrt(np.mean(y[i:j] ** 2))), float(np.sqrt(np.mean(new ** 2)))
         if was > 1e-6 and got > 1e-6: new *= was / got
         fade = np.minimum(1.0, np.minimum(np.arange(j - i), np.arange(j - i)[::-1]) / (0.3 * sr))
@@ -412,7 +422,7 @@ def _step(p, script, v, wd):
         first = _look(p, film, v["seconds"], "first", PF.is_painted(script))
         if not first: _done(p, script, v, []); return None
         e["first"], e["first_sha"] = first, REL.sha(film); CF._keep(p)
-    voice_note(p, e["first"].get("moments")); faults = SJ.named(p, _faults(e["first"], _flows(script)))      # and the scenes whose colours left their painting, where no pull helped
+    voice_note(p, e["first"].get("moments")); faults = SJ.named(p, _beside(p, script, v, wd, _faults(e["first"], _flows(script))))      # and the scenes whose colours left their painting, where no pull helped
     if not faults: _done(p, script, v, []); return None
     if not e.get("state"): _keep_first(p, script, wd)
     if e["state"] == "drawn": made = _made(wd)

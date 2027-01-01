@@ -2162,6 +2162,8 @@ def cover(frame, text, path):
     from PIL import Image, ImageDraw
     from whatifs import specials as SP
     from whatifs.media import font
+    from whatifs import coverquiet as CQ, loudcover as LC
+    frame = CQ.frame(frame, LC.BUSY_MOST)      # 1 Jan 2027: as scenecut.cover does
     W, H = SP._vsize(); im = Image.open(frame).convert("RGB"); k = max(W / im.width, H / im.height)
     im = im.resize((int(im.width * k) + 1, int(im.height * k) + 1)); x0, y0 = (im.width - W) // 2, (im.height - H) // 2; im = im.crop((x0, y0, x0 + W, y0 + H))
     words = " ".join(str(text or "").split()).upper()

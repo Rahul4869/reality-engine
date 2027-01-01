@@ -40,7 +40,7 @@ Each scene:
 "place": where, hour, weather, its one light and colour (warm while all is well, cold in danger), and what stands near and far; a place seen again keeps its words; each scene there puts in "now" its new light, what broke or was left. The greatest place these words can happen in, never a bare room where the story has a world.
 "who": all in it by name, at most four; a crowd belongs to the place.
 "wears": only where somebody first looks different (a coat torn, a helmet put on): {"name": all they wear and carry from now on}, complete, same words later. What the story takes, gives or breaks stays changed.
-"view": how near, which side; nearer or farther than the scene before; in one place, a new side too. Faces are seen: nobody from behind; before a turn, half turned, a face over the shoulder. Close when an eye or a hand decides; wide when the size is the news, with a person or a door beside it; the mighty from below.
+"view": how near, which side; nearer or farther than the scene before; in one place, a new side too. Faces are seen: nobody from behind; before a turn, half turned; whoever looks at what is behind them: the face from the side, brow and eye clear. Close when an eye or a hand decides; wide when the size is the news, with a person or a door beside it; the mighty from below.
 "first": the painting, in three or four sentences: where each stands, how large and which way turned, what each face shows and looks at, and each body just BEFORE the deed: arm drawn back, foot lifted, rock already tilting. But in Scene 1, where a stranger stays or leaves, and in a great moment (marked "height"), the first picture stands IN the deed as it breaks loose; a great moment's quiet run-up is the scene before. Nothing is held over a head. All the scene needs is there already. An ending back where it began repaints the first picture, visibly changed.
 "goes": ONE deed: one step, or a second that is only what the first does to others (a scene marked "long": up to three). A shout is one scene, the fall it causes the next. Each step {"on": the scene's word it falls on, exactly as spoken, "does": one or two sentences}; the first has "on": "" and starts from "first". It tells the words with the sound off: a whole body does something large and clear, with weight: who moves which part which way, how a face changes when the feeling does, and that feeling by its name, how whoever it happens to takes it in his own way, others keep standing, and what hair and cloth (a moment late), things and the ground do in answer. First a short pull the other way, the deed, a little too far, settled; what is heavy starts slowly and cannot stop; what is struck gives way at once. Nobody only stands, waits or looks. Yet the strongest is the quietest: one finger, a set jaw, the fear is in the others; a mighty foe, losing, loses that face step by step: smile, doubt, rage, fear, begging. And many never move as one: one sees it first, it runs through the rest; eyes lead, head follows, hands last. Light changes on the deed: a shadow falls over them, a blow lights every face. Name only what is seen: the film model paints whatever you name, even after "no", "not" or "like". It ends in something visibly changed. Name people here as in "called", never by name. Clothes stay on and closed.
 "close": true where two are so near they touch, hand or take something; only if the story needs it: else apart, or one after the other.
@@ -796,7 +796,7 @@ def order(sheet, cast=()):
         if who: L.append("THE PEOPLE, the same in every field they are in; only those who are named in a field are in it.\n" + who)
         L.append("Every field is staged anew for a tall phone picture: where its words say left and right, set them near and far instead; the people large, the heads in the upper half and well inside the sides, the place rising over them." if sheet.get("flow") == "tall" else "Every field is a wide film picture, full to its own edges, with something near, something in the middle and something far away; every head and hand that acts lies well inside its field.")
         if sheet.get("apart"): L[-1] += SR.APART
-        L.append("Every body is caught in the pose from which its movement starts, leaning, drawn back, about to spring: nobody stands like a doll. Every face is seen, from the front or half from the side, and shows what that one feels right then; nobody from behind, nothing over or before a head." + (" One accent colour a field, only on the thing that matters." if TK.one() else ""))
+        L.append("Every body is caught in the pose from which its movement starts, leaning, drawn back, about to spring: nobody stands like a doll. Every face is seen, from the front or half from the side, and shows what that one feels right then; nobody from behind, nothing over or before a head." + (" Whoever looks at what is behind them: the face is seen from the side, brow and eye both clear." if any(LOOKS_BACK.search(t) and not HIDES.search(t) for t in (f"{f.get('text') or ''} {f.get('deed') or ''}" for f in sheet.get("fields") or [] if isinstance(f, dict))) else "") + (" One accent colour a field, only on the thing that matters." if TK.one() else ""))
         L += more
         if sheet.get("power_seen"): L.append(sheet["power_seen"] + " It is seen only in the fields that name it.")
     if how: L.insert(0, PB.FLOW_SENTENCE)
@@ -1085,6 +1085,15 @@ def shown(x, all_=True):
 def _lands(g): return f" It comes down with its whole force at second {_n(g['lands'])}, not before." if (g.get("lands") or 0) - g["at"] >= 1.5 else ""
 
 
+LOOKS_BACK = re.compile(r"\b(?:(?:look|glance|stare|peer|turn|spin|whirl|twist)s?|(?:look|glanc|star|peer|turn|spinn|whirl|twist)ing)\b[^.;]{0,30}\b(?:back|behind|round|around|away|over (?:his|her|their|one|the) shoulder)\b", re.I)
+HIDES = re.compile(r"\b(?:hid(?:e|es|ing|den)|cover(?:s|ed|ing)?|bur(?:y|ies|ied))\b[^.;]{0,30}\b(?:face|eyes)\b|\bfaceless\b|\bfrom behind\b", re.I)      # the story hides this face on purpose
+
+
+def _looks_back(S_):
+    """1 Jan 2027: a hero's head was an empty ball for four seconds: who looks back is seen from the side, and not for long. [] = nobody does, or the story hides this face."""
+    t = " ".join(str(g["does"]) for g in S_); return ["Whoever looks back shows the face from the side, brow and eye both clear, and turns it to us again within a second."] if LOOKS_BACK.search(t) and not HIDES.search(t) else []
+
+
 def _told(S_, secs, who, names, label, bought=False):
     """The deeds at their seconds, everybody said by what the picture shows of them: names(x) = what stands for x in a deed, label(x) = what is said in its place."""
     from whatifs import packaging as PKG, paintalive as PA
@@ -1096,7 +1105,7 @@ def _told(S_, secs, who, names, label, bought=False):
             does = re.sub(r"(?:\bthe\s+)?(?<![-\w])" + re.escape(PA.plain([re.sub(r"^the ", "", w, flags=re.I)]).rstrip(".")) + r"(?![-\w])", lambda m, n=n: f"\x01{n}\x02" if m[0][0].isupper() else f"\x03{n}\x02", does, flags=re.I)
         does = re.sub("([\x01\x03])(\\d+)\x02", lambda m: (lambda c: c[0].upper() + c[1:] if m[1] == "\x01" and (not m.start() or does[:m.start()].rstrip()[-1:] in ".!?") else c)(PA.plain([label(who[int(m[2])])]).rstrip(".")), does)
         if does: said_.append((f"For the first {_n(S_[1]['at'])} seconds: " if not k and len(S_) > 1 and S_[1]["at"] >= 1.5 else "At once: " if not k else f"For the last {_n(left)} seconds: " if k == len(S_) - 1 and 1.5 <= left <= 3.4 and not bought else "Then: " if g["at"] < 1 else f"At second {_n(g['at'])}: ") + does + _lands(g))
-    return said_
+    return said_ + _looks_back(S_)
 
 
 def kept(shot, S_, secs, who, film="a big animated action film", how="fast, with weight and force"):
@@ -1199,6 +1208,7 @@ def words(shot, skip=0.0, secs=None, clip=0.0, kind=""):
             bare = PA.plain([plainly(x["called"])])
             if bare != x["called"] and (bare.casefold() not in names_ or bare.casefold() == x["name"].casefold()): does = swap(bare, x, does)
         if does: said_.append((f"For the first {_n(S_[1]['at'])} seconds: " if not k and len(S_) > 1 and S_[1]["at"] >= 1.5 else "At once: " if not k else f"For the last {_n(left)} seconds: " if k == len(S_) - 1 and 1.5 <= left <= 3.4 and not clip else "Then: " if g["at"] < 1 else f"At second {_n(g['at'])}: ") + does + _lands(g))
+    if who: said_ += _looks_back(S_)
     if clip and clip > secs + .7: said_.append(f"All of this is done by second {_n(secs)}; then everybody goes on moving in the same way to the end.")
     act = " ".join(said_) or "Everybody and everything in the picture goes on from this very moment."; dressed = "; ".join(PA.plain([f"{x['called']}: {x['clothes']}"]) for x in who if x.get("clothes"))
     struck = power if not clip or (shot.get("flow") or {}).get("power") == "great" else None      # a bought scene where the power is not at work hears nothing of it: named, it grew a glowing sign (31 Dec 2026)

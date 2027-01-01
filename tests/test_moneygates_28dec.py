@@ -19,7 +19,7 @@ def _ship(setting, painted=True, half=True):
     vals = [("STORY_HALF_PRICE_ON", "TRUE"), ("BATCH_ON", "TRUE"), ("PRICE_BATCH_DISCOUNT", "0.5"),
             ("PROMISE_ON", "TRUE"), ("ENDING_GUESS_ON", "TRUE"), ("LOUD_COVER_ON", "TRUE"),
             ("NO_DEAD_SECOND_ON", "TRUE"), ("MASTERS_ON", "TRUE"), ("FITS_ON", "TRUE"), ("BESIDE_HIT_ON", "TRUE"), ("VIEWER_ON", "TRUE"), ("PLACE_SKINS_ON", "FALSE"),
-            ("REPEAT_JUDGES_ON", "TRUE"),      # V1 (29 Dec 2026): the walk counts the beside-hit look, which is asked only with the repeating judges on
+            ("REPEAT_JUDGES_ON", "TRUE"),      # V1 (29 Dec 2026): the dearer way: the walk counts the repeating judges too
             ("PAINTED_ON", "TRUE" if painted else "FALSE"), ("PICTURE_HALF_PRICE_ON", "TRUE" if half else "FALSE"),
             ("COVER_PAINTED_ON", "TRUE"), ("COMIC_DRAWER", "stage"), ("COMIC_FILM_MAX_INR", "450"),
             ("COMIC_PICTURES_MOST", "14"), ("SKINS_FILM_MAX", "14"), ("PAINT_SHEETS_MAX", "14")]
@@ -204,7 +204,7 @@ def _walk(setting, monkeypatch, sec, adverse=False):
     master("master_sound")
     if not held:      # L357: the viewer's looks, at most, before the beside-hit look
         gate("the viewer's looks", VW.inr(sec, 200), "check", lambda: spent.__setitem__(0, spent[0] + VIEWER_USUAL_INR))
-    if not held and CF._beside_room(p, sec):      # our opening beside one known long hit: one look, inside the viewer's round
+    if not held:      # our opening beside one known long hit: one look, before the stranger's mend round
         from whatifs import besidehit as BH
         gate("the beside-hit look", BH.inr(), "check", lambda: spent.__setitem__(0, spent[0] + BH.inr()))
     # 4. the check and one mend round's check at their most, booked at usual

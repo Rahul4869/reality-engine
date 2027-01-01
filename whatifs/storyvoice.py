@@ -157,7 +157,7 @@ def _where_heard(a, sr):
 def _speaking_db(x):
     """How loud a line is on its speaking steps (10 ms RMS steps over -30 dB under the line's own upper quarter: its pauses do not count). None = nothing is there."""
     from whatifs import voice as V
-    a = _where_heard(np.asarray(x, np.float64).ravel(), V.SR); w = max(1, int(0.01 * V.SR)); m = len(a) // w
+    a = np.asarray(x, np.float64).ravel(); a = _where_heard(a, V.SR) if BR.new_sound() else a; w = max(1, int(0.01 * V.SR)); m = len(a) // w
     if not m: return 20 * float(np.log10(np.sqrt(np.mean(a ** 2)) + 1e-12)) if len(a) and np.max(np.abs(a)) > 1e-9 else None
     r = np.sqrt(np.mean(a[:m * w].reshape(m, w) ** 2, axis=1)); top = float(np.sqrt(np.mean(np.sort(r)[::-1][:max(1, int(np.ceil(m / 4)))] ** 2)))
     if top <= 1e-12: return None
@@ -177,7 +177,7 @@ def speaker_gains(parts, who, tones=()):
         med = float(np.median(mine))
         for i, d in enumerate(db):
             if who[i] != sp or d is None: continue
-            tone = str(tones[i] if i < len(tones) else "").lower(); lo = QUIET_DB if any(w in tone for w in QUIET_TONES) else LEVEL_DB; hi = LOUD_DB if any(w in tone for w in LOUD_TONES) else LEVEL_DB
+            tone = str(tones[i] if i < len(tones) else "").lower(); level, quiet = (LEVEL_DB, QUIET_DB) if BR.new_sound() else (1.5, 4.0); lo = quiet if any(w in tone for w in QUIET_TONES) else level; hi = LOUD_DB if any(w in tone for w in LOUD_TONES) else level
             out[i] = max(-24.0, min(24.0, min(max(d, med - lo), med + hi) - d))
     return out
 
@@ -624,9 +624,9 @@ def keep(v, wd):
         return True
     except Exception as e: log(f"the voice was not laid beside the film's pieces ({type(e).__name__}): a next try speaks it again", "WARN"); return False
 
-def speak(st, ep, wd):
+def speak(st, ep, wd, anew=0):
     """The story spoken: {"wav", "timeline", "seconds", "clock", "secs", "left_out", "pace"}, the timeline as voice.narrate writes it (one unit a line, a time for every word). Raises voice.NewVoiceOnce when the voice cannot
-    speak now: the Short keeps its story and is voiced again later; storyshort.Held when its words do not fit into the longest film allowed, before any picture is paid."""
+    speak now: the Short keeps its story and is voiced again later; storyshort.Held when its words do not fit into the longest film allowed, before any picture is paid. anew = another take of the same words (another seed)."""
     from whatifs import eleven as EL, looks as LK, voice as V, voiceq as VQ
     us = _units(st); units = [u for u, _s in us]; model = lambda k: (LK.VOICE_KINDS.get(k) or ("", "v4"))[1] or "v4"; kind = model(LK.voice_now()[0])
     with EL.forcing("eleven", kind):
@@ -635,7 +635,7 @@ def speak(st, ep, wd):
         if not LK._PIN and first != key and not _kept(wd, key) and _kept(wd, first): key = first      # a Short's voice paid for before its model ended: it is used, never bought twice
         if was := _kept(wd, key): log(f"Short {ep}: its voice was paid for by an earlier try and is used again", "INFO", ep); return _kept_written_only(was, st)
         if not EL.wanted(short=True): raise V.NewVoiceOnce("the Shorts' voice could not speak: no key, or the month's ElevenLabs money of its plan is used up")
-        try: be = EL.ElevenBackend(voices(st), episode=f"{ep}|short", take=True); be.figures = {f["id"] for f in st["figures"] if f["voice"] != ST.NARRATOR}; be.whole = True; be.prime(units)
+        try: be = EL.ElevenBackend(voices(st), episode=f"{ep}|short", take=True); be.figures = {f["id"] for f in st["figures"] if f["voice"] != ST.NARRATOR}; be.whole = True; be.seed += int(anew); be.prime(units)
         except Exception as e:
             from whatifs.core import scrub
             raise V.NewVoiceOnce(f"the Shorts' voice could not speak: {scrub(e)[:160]}") from e
