@@ -127,27 +127,29 @@ def test_a_job_killed_after_the_look_asks_nothing_again(on):
     again, _p = plan(p=p, ask=ask, moves=killed); assert again == t and seen == ["flash"]      # once made, it is the same teaser without a look or a new choice
 
 
-def test_no_line_opens_up_then_the_film_s_own_question_stands_in_letters_before_its_name(on):
+def test_no_line_opens_up_then_the_film_s_own_question_stands_in_letters_before_its_name(on, setting):
+    setting("META_ON", "FALSE")      # JOB 116: a file for YouTube alone, where the pointer is true
     script, voice = film(says={0: "The kettle wakes up.", 3: "Then the kettle sits.", 5: "Then the kettle sits again."}); told = []
     go = lambda p, line, made=(): FT.plan(LID, {"made": list(made)}, p, {"id": LID, "title": "What if your kettle could fly?", "yt_id": "v"}, script, voice, "/x", 27.6, now=NOW, keep=lambda: None,
                                           ask=lambda role, system, prompt: (told.append(prompt), {"pick": None, "line": line})[1], moves=lambda *a: 9.0, status="public")
     p = short(); t = go(p, "Who pays for the kettle's table?")
     assert t["line"] is None and t["ask"] == "Who pays for the kettle's table?" and len(told) == 1
     assert "So who will pour the tea now?" in told[0].split("The narrator's lines")[0]      # the look reads what this Short has told
-    q, name = FT.small(p); assert q[2].replace("\\N", " ").endswith("WHO PAYS FOR THE KETTLE'S TABLE?") and "FULL FILM" in name[2]
-    assert q[0] == t["at"] and q[1] == name[0] and name[1] == pytest.approx(t["at"] + t["s"]) and q[1] - q[0] >= 1.7 and name[1] - name[0] >= 1.2 and q[3:] == name[3:]
+    q, name = FT.small(p); assert q[2].replace("\\N", " ").endswith("WHO PAYS FOR THE KETTLE'S TABLE?") and "FULL FILM" not in name[2] and any(name[2].endswith(w.split()[-1]) for w in FT.POINTERS.values())
+    assert q[0] == t["at"] == name[0] and q[1] == name[1] == pytest.approx(t["at"] + t["s"]) and q[3] == name[3] and q[4] < name[4]      # JOB 116: the question stands to the last picture, the pointer under it
     from whatifs import shortab as AB
     px = int(re.search(r"\\fs(\d+)", q[2])[1]); assert px >= 50 and all(AB._width(r, px, 1080, 1920, AB.measure(1920)) <= 1080 - 2 * SC.EDGE for r in q[2].split("}")[-1].split("\\N"))
-    assert FT.turns(p).endswith(";tease_line=;tease_ask=1")
+    assert ";tease_line=;tease_ask=1;" in FT.turns(p)
     assert go(p, "Who sits?")["ask"] == t["ask"] and len(told) == 1      # a killed job makes the same one, without a second look
-    p2 = short(8, 11, "SH2"); assert go(p2, t["ask"], [{"ep": "SH1", "kept": p}])["ask"] == "" and FT.turns(p2).endswith(";tease_ask=0") and len(FT.small(p2)) == 1      # another Short of the film asks it already
+    p2 = short(8, 11, "SH2"); assert go(p2, t["ask"], [{"ep": "SH1", "kept": p}])["ask"] == "" and ";tease_ask=0;" in FT.turns(p2) and len(FT.small(p2)) == 1      # another Short of the film asks it already
 
 @pytest.mark.parametrize("line, why", [("Who pays for the dragon?", "a thing the film does not have"), ("The kettle pays for the table.", "no question"), ("Who will ever pay for the kettle on the table?", "nine words"),
     ("What if your kettle could fly?", "the title"), ("So who will pour the tea now?", "this Short says it"), ("Who owns the silver spoon?", "only the film's last fifth has it"), ("Who pays? The kettle?", "two"), (None, "nothing"), (7, "no words")])
 def test_a_question_the_program_does_not_let_stand(line, why):
     script, voice = film(says={**SAYS, 27: "The silver spoon owns the kettle."}); assert FT.question(line, script, voice, short(), "What if your kettle could fly?") == "", why
 
-def test_a_picked_line_is_spoken_and_no_second_question_stands_beside_it(on):
+def test_a_picked_line_is_spoken_and_no_second_question_stands_beside_it(on, setting):
+    setting("META_ON", "FALSE")
     t, p = plan(ask=lambda *a: {"pick": 0, "line": "Who pays for the table?"}); assert t["line"] is not None and t["ask"] == "" and len(FT.small(p)) == 1
 
 def test_who_goes_on_to_the_film_is_read_from_the_film_s_own_row_and_compared(monkeypatch):
@@ -164,14 +166,14 @@ def test_who_goes_on_to_the_film_is_read_from_the_film_s_own_row_and_compared(mo
 
 # ------------------------------------------------------------------ the row, the words, the learning
 def test_the_row_keeps_the_way_its_start_and_its_line_and_the_words_are_true_on_every_app(on, setting):
+    setting("META_ON", "FALSE")
     t, p = plan()
-    assert FT.turns(p) == f";tease=c;tease_at={t['at']:.2f};tease_line=3;tease_ask=0" and FT.extra(p) == t["s"]
+    assert FT.turns(p) == f";tease=c;tease_at={t['at']:.2f};tease_line=3;tease_ask=0;tease_end={t['ptr']}" and FT.extra(p) == t["s"]
     setting("CHANNEL_NAME", "Far Kettles"); (a, e, words, x, y, an), = FT.small(p)
-    assert words.endswith("FULL FILM: FAR KETTLES") and a == t["at"] and e == pytest.approx(t["at"] + t["s"]) and SC.EDGE <= x and y < 1920 - SC.LOW
+    assert "FULL FILM" not in words and "FAR KETTLES" not in words and a == t["at"] and e == pytest.approx(t["at"] + t["s"]) and SC.EDGE <= x and y < 1920 - SC.LOW      # JOB 116: no label, no channel name
     from whatifs import shortab as AB
-    px = int(re.search(r"\\fs(\d+)", words)[1]); assert 40 <= px <= FT.WORDS_PX and AB._width("FULL FILM: FAR KETTLES", px, 1080, 1920, AB.measure(1920)) <= 1080 - 2 * SC.EDGE      # inside the free width, large at phone size
-    setting("CHANNEL_NAME", "A Very Long Channel Name Of Kettles"); long_ = FT.small(p)[0][2]; lpx = int(re.search(r"\\fs(\d+)", long_)[1]); assert AB._width(long_.split("}")[-1], lpx, 1080, 1920, AB.measure(1920)) <= 1080 - 2 * SC.EDGE
-    setting("CHANNEL_NAME", ""); assert FT.small(p)[0][2].endswith("FULL FILM ON YOUTUBE") and FT.turns({}) == "" and FT.small({}) == []
+    px = int(re.search(r"\\fs(\d+)", words)[1]); assert 40 <= px <= FT.WORDS_PX and all(AB._width(re.sub(r"\{[^}]*\}", "", re.sub(r"\{\\p1\}.*?\{\\p0\}", "", r)), px, 1080, 1920, AB.measure(1920)) + ("\\p1" in r) * FT._arrow(px, AB.measure(1920))[1] <= 1080 - 2 * SC.EDGE for r in words.split("\\N"))      # inside the free width, large at phone size
+    assert FT.turns({}) == "" and FT.small({}) == []
 
 def test_a_short_of_its_own_story_gets_none():
     src = open(os.path.join(os.path.dirname(SC.__file__), "storyshort.py"), encoding="utf-8").read()
