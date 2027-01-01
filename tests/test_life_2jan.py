@@ -90,3 +90,19 @@ def test_a_fast_move_is_no_jump_and_one_torn_step_is(tmp_path, monkeypatch):
     plan = {"secs": 1.0, "shots": [{"at": 0.0, "hits": [], "cam": []}]}; big = OM.JUMP * 1.3
     monkeypatch.setattr(OM, "_little", lambda _p: (walk([1] * 9 + [big] * 5 + [1] * 10), 24)); assert OM.check(str(f), plan) != "it jumps"
     monkeypatch.setattr(OM, "_little", lambda _p: (walk([1] * 11 + [big] + [1] * 12), 24)); assert OM.check(str(f), plan) == "it jumps"
+
+
+def test_on_the_phone_no_cut_shows_the_same_view_again():
+    near = {"heads": [{"who": "A", "at": [.45, .4], "r": .3, "mouth": None}], "does": [], "lights": [], "speaks": []}
+    for name in R.RECIPES:
+        p = R.plan({"scene": "s1", "secs": 2.4, "tall": True, "words": []}, {**eye(recipe=name, second=name, land=""), **near}); S = p["shots"]
+        assert all(R._differs(a["cam"][-1], b["cam"][0]) for a, b in zip(S, S[1:])), name
+    assert len(R.plan(scene(), eye())["shots"]) > 1
+
+
+def test_a_ring_opens_round_a_face_and_never_over_it():
+    p = R.plan(scene(), eye(recipe="power_grows", second="power_grows")); rings = [f for s in p["shots"] for f in s["fx"] if f["k"] == "ring"]
+    assert rings
+    for f in rings:
+        for h in p["heads"]:
+            if np.hypot(h["at"][0] - f["at"][0], (h["at"][1] - f["at"][1]) * 9 / 16) < h["r"]: assert f["r0"] >= 1.1 * h["r"]
