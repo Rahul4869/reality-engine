@@ -74,12 +74,12 @@ jobs:
         with:
           extra: mesa-vulkan-drivers          # the 3D stage draws on it; without it its tests fail with "Error creating WebGL context" (29 Dec 2026)
       - uses: ./.github/actions/lock          # LOCK_ON (Job 114): FALSE = the install of before 1 January 2027; TRUE or no answer = the exact versions
-      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4" --constraint=constraints.txt || { echo "::warning::the exact versions did not install, the newest inside our bounds are taken"; pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"; }          # time-machine: a test of the mends freezes the clock with it (tests/test_s1e_checks.py keeps this line equal to what the tests import)
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4" --constraint=constraints.txt || { echo "::warning::the exact versions did not install, the newest inside our bounds are taken"; pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4" ; }          # time-machine: a test of the mends freezes the clock with it (tests/test_s1e_checks.py keeps this line equal to what the tests import)
       - name: The L1 trial's candidate renderer (a measurement - the pipeline does not need it)
         continue-on-error: true
         timeout-minutes: 5
         run: |
-          pip install -q --only-binary :all: "skia-python>=144,<145" --constraint=constraints.txt || { echo "::warning::the exact versions did not install, the newest inside our bounds are taken"; pip install -q --only-binary :all: "skia-python>=144,<145"; }
+          pip install -q --only-binary :all: "skia-python>=144,<145" --constraint=constraints.txt || { echo "::warning::the exact versions did not install, the newest inside our bounds are taken"; pip install -q --only-binary :all: "skia-python>=144,<145" ; }
       - name: Restore code from Word copies (this job only, nothing is committed)
         run: |
           python - <<'EOF'
@@ -155,12 +155,12 @@ jobs:
         with:
           extra: mesa-vulkan-drivers          # the 3D stage draws on it; without it its tests fail with "Error creating WebGL context" (29 Dec 2026)
       - uses: ./.github/actions/lock          # LOCK_ON (Job 114): FALSE = the install of before 1 January 2027; TRUE or no answer = the exact versions
-      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pytest-xdist pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4" --constraint=constraints.txt || { echo "::warning::the exact versions did not install, the newest inside our bounds are taken"; pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pytest-xdist pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"; }          # time-machine: a test of the mends freezes the clock with it (tests/test_s1e_checks.py keeps this line equal to what the tests import)
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pytest-xdist pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4" --constraint=constraints.txt || { echo "::warning::the exact versions did not install, the newest inside our bounds are taken"; pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pytest-xdist pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4" ; }          # time-machine: a test of the mends freezes the clock with it (tests/test_s1e_checks.py keeps this line equal to what the tests import)
       - name: The L1 trial's candidate renderer (a measurement - the pipeline does not need it)
         continue-on-error: true
         timeout-minutes: 5
         run: |
-          pip install -q --only-binary :all: "skia-python>=144,<145" --constraint=constraints.txt || { echo "::warning::the exact versions did not install, the newest inside our bounds are taken"; pip install -q --only-binary :all: "skia-python>=144,<145"; }
+          pip install -q --only-binary :all: "skia-python>=144,<145" --constraint=constraints.txt || { echo "::warning::the exact versions did not install, the newest inside our bounds are taken"; pip install -q --only-binary :all: "skia-python>=144,<145" ; }
       - name: Restore code from Word copies (this job only, nothing is committed)
         run: |
           python - <<'EOF'
@@ -243,7 +243,8 @@ jobs:
       - uses: actions/cache@v5
         with:
           path: ~/.cache/huggingface
-          key: reader-small-en-1
+          key: models-${{ hashFiles('.github/hf-models.txt') }}        # LONG L7 (G5): a new list of models is a new cache
+          restore-keys: models-
       - name: The speech reader's model (small.en), fetched as the pipeline fetches it, before it must listen      # ADDED 06:50 UTC (Job 114): a fetch that fails is said here, not as a deaf reader
         run: |
           for k in 1 2 3; do python -c "from faster_whisper import WhisperModel; from whatifs.voiceheard import MODEL; WhisperModel(MODEL, device='cpu', compute_type='int8'); print('the model is here:', MODEL)" && exit 0; sleep 30; done
@@ -269,7 +270,7 @@ jobs:
         with:
           python-version: "3.11"
       - uses: ./.github/actions/lock          # LOCK_ON (Job 114): FALSE = the install of before 1 January 2027; TRUE or no answer = the exact versions
-      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pyyaml "cryptography>=42,<46" --constraint=constraints.txt || { echo "::warning::the exact versions did not install, the newest inside our bounds are taken"; pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pyyaml "cryptography>=42,<46"; }
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pyyaml "cryptography>=42,<46" --constraint=constraints.txt || { echo "::warning::the exact versions did not install, the newest inside our bounds are taken"; pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pyyaml "cryptography>=42,<46" ; }
       - name: Change-ready email with a one-click merge link (pull requests only, after every check above passed)
         if: github.event_name == 'pull_request' && success()
         env:

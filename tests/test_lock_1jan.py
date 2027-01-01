@@ -81,8 +81,8 @@ def test_a_reader_that_cannot_start_is_told_and_a_machine_without_one_is_quiet(m
 
 def test_the_speech_reader_hears_two_seconds_of_speech():
     """A real reading with the pipeline's own call. Where no reader is installed, the job that has one must be there and must run this."""
-    try: import faster_whisper      # noqa: F401
-    except ModuleNotFoundError:
+    import importlib.util
+    if importlib.util.find_spec("faster_whisper") is None:      # the reader imports it itself (whatifs/voiceheard.py)
         assert not os.environ.get("READER_MUST"), "this machine was to have the speech reader"
         job = yaml.safe_load(open(os.path.join(ROOT, ".github", "workflows", "checks.yml"), encoding="utf-8"))["jobs"]["reader"]; assert any((s.get("env") or {}).get("READER_MUST") == "1" and "tests/test_lock_1jan.py" in s["run"] for s in job["steps"]); return
     from whatifs import voiceheard as VH
@@ -117,12 +117,15 @@ def test_the_cell_lock_on_ships_true_and_is_known():
     e = next(x for x in DC.load() if x["id"] == "LOCK_ON"); assert e["kind"] == "switch" and e["cell"] == "LOCK_ON" and callable(getattr(L, e["function"]))
 
 
+FENCED = {("claude-build.yml", "report"): "its steps are fenced before main's code runs (tests/test_repair_hears_shorts.py): it always installs the list; no film is made there"}
+
+
 def test_every_install_asks_the_cell_first():
     """The step that reads LOCK_ON stands after the checkout and before the first install of the list, in every job that installs it."""
     bad = []
     for wf, name, job in L.jobs():
         steps = job.get("steps") or []; first = next((k for k, s in enumerate(steps) if FLAG in str(s.get("run"))), None)
-        if first is None: continue
+        if first is None or (wf, name) in FENCED: continue
         gate = [k for k, s in enumerate(steps) if s.get("uses") == "./.github/actions/lock"]
         ready = [k for k, s in enumerate(steps) if str(s.get("uses", "")).startswith(("actions/setup-python", "actions/checkout"))]
         if not gate or gate[0] > first or len([k for k in ready if k < gate[0]]) < 2: bad.append(f"{wf} {name}")      # after the checkout and the Python it runs on
@@ -199,9 +202,12 @@ def test_the_small_proof_is_the_five_steps_and_two_of_them_really_run(monkeypatc
 def test_the_renewal_is_a_job_of_learn_and_no_new_schedule(monkeypatch):
     wf = yaml.safe_load(open(os.path.join(ROOT, ".github", "workflows", "learn.yml"), encoding="utf-8")); on = wf.get("on") or wf.get(True)
     assert on["schedule"] == [{"cron": "41 9 * * *"}]      # the learning loop's own clock; the renewal asks for Monday itself (tools/lock.py due)
-    j = wf["jobs"]["renew"]; steps = j["steps"]; at = {s.get("id"): k for k, s in enumerate(steps) if s.get("id")}
-    go = next(k for k, s in enumerate(steps) if "tools/lock.py renew" in str(s.get("run")))
-    assert at["due"] < go and steps[go]["if"] == "steps.due.outputs.due == 'yes'" and j["permissions"]["contents"] == "write" and j["timeout-minutes"] >= 150
+    due, try_, settle = (wf["jobs"][k] for k in ("renew_due", "renew_try", "renew_settle"))
+    assert any(s.get("id") == "due" and "tools/lock.py due" in s["run"] for s in due["steps"]) and try_["if"] == "needs.renew_due.outputs.due == 'yes'" and "!cancelled() && needs.renew_due.outputs.due == 'yes'" in settle["if"]
+    assert any("tools/lock.py attempt" in str(s.get("run")) for s in try_["steps"]) and any("tools/lock.py settle" in str(s.get("run")) for s in settle["steps"])
+    assert "secrets." not in json.dumps(try_) and try_["permissions"] == {"contents": "read"} and try_["steps"][0]["with"]["persist-credentials"] is False      # the unproven code meets no key
+    assert settle["permissions"]["contents"] == "write" and try_["timeout-minutes"] >= 150
+    monkeypatch.setenv("GH_TOKEN", "made-up"); monkeypatch.setenv("G_REFRESH", "made-up"); assert "GH_TOKEN" not in L._clean() and "G_REFRESH" not in L._clean() and "PATH" in L._clean()
     import datetime as dt
     assert L.due(dt.datetime(2027, 1, 4, tzinfo=dt.timezone.utc))      # a Monday
     from whatifs import core
@@ -213,7 +219,7 @@ def test_the_renewal_never_mails_never_cards_never_holds_a_film():
     import ast, inspect
     def code(f):      # the code alone, without its words
         t = ast.parse(inspect.getsource(f)); [n.body.pop(0) for n in ast.walk(t) if isinstance(n, ast.FunctionDef) and isinstance(n.body[0], ast.Expr)]; return ast.unparse(t)
-    src = "".join(code(f) for f in (L.renew, L.road, L._say, L._mark, L.proof, L.had))
+    src = "".join(code(f) for f in (L.renew, L.attempt, L.settle, L.road, L._say, L._mark, L.proof, L.had))
     assert not re.search(r"notify|\bNT\.|\.send\(|send_mail|email_mime|gmail|_tell_owner|main_failed|\bhold", src) and "set_setting(WAITS" in src
 
 

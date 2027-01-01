@@ -25,7 +25,7 @@ jobs:
           python-version: "3.11"
       - uses: ./.github/actions/lock          # LOCK_ON (Job 114): FALSE = the install of before 1 January 2027; TRUE or no answer = the exact versions
       - name: What the proof needs of ours
-        run: pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "pillow>=10,<13" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" --constraint=constraints.txt || { echo "::warning::the exact versions did not install, the newest inside our bounds are taken"; pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "pillow>=10,<13" "opencv-python-headless>=4.13.0.92,<=4.13.0.92"; }
+        run: pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "pillow>=10,<13" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" --constraint=constraints.txt || { echo "::warning::the exact versions did not install, the newest inside our bounds are taken"; pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "pillow>=10,<13" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" ; }
       - name: The free machine's client, in a folder of its own
         run: python -m venv "$HOME/modal-client" && "$HOME/modal-client/bin/pip" install -q "modal==1.7.1" --constraint=constraints.txt || { echo "::warning::the exact versions did not install, the newest inside our bounds are taken"; "$HOME/modal-client/bin/pip" install -q "modal==1.7.1"; }
       - name: The proof (stops itself at USD 1.50, the felt one at USD 0.95)

@@ -3,8 +3,9 @@ import glob, os, re, subprocess, sys
 USAGE = """    python tools/lock.py make OUT        everything requirements.txt and the workflows name, and all it pulls in, as pip chooses it today: OUT/constraints.txt
     python tools/lock_room.py hear WAV   what the pipeline's own speech reader hears in a file; exit 1 when it hears nothing (inside a room: tools/lock_room.py)
     python tools/lock_room.py speak FLAC two seconds of speech by the pipeline's own voice model (the spoken test file)
-    python tools/lock.py renew OUT       once a week (learn.yml, job renew): the newest versions inside our bounds in a room of their own, the small proof there; only if it is all green
-                                         the new list goes by the road of the small repairs (when it is switched on), else one line on the dashboard
+    python tools/lock.py attempt OUT     once a week (learn.yml, job renew_try, a machine with no key): the newest versions inside our bounds in rooms of their own, the small proof there
+    python tools/lock.py settle FOUND    (job renew_settle) only if it was all green the new list goes by the road of the small repairs (when it is switched on), else one dashboard line
+    python tools/lock.py renew OUT       both on one machine
     python tools/lock.py due             whether the renewal is due today (Mondays, or no mark of it for eight days)
     python tools/lock.py gate            before a job's first install: the cell LOCK_ON FALSE empties the list on this machine (.github/actions/lock)
 make, gate and due need Python's standard library and the one line they run under; only renew's road changes the repository (a branch, Checks, the merge: tools/repair.py's way)."""
@@ -222,10 +223,16 @@ def gate(path=None):
     if str(v).strip().upper() not in OFF: print("LOCK_ON: the exact versions are installed", flush=True); return True
     head = open(path, encoding="utf-8").read().splitlines()[:1]
     with open(path, "w", encoding="utf-8", newline="\n") as f: f.write("".join(l + "\n" for l in head))
-    _pip("--upgrade", "requests>=2.31,<3"); print("::notice::LOCK_ON is FALSE: this machine installs the newest version inside our bounds, as before 1 January 2027", flush=True); return False
+    if os.path.abspath(path) == os.path.join(ROOT, FILE): subprocess.run(["git", "update-index", "--skip-worktree", FILE], cwd=ROOT, check=False)      # no commit of this machine (a repair, the builder) carries the emptied list
+    _pip("--upgrade", "--upgrade-strategy", "eager", "requests>=2.31,<3"); print("::notice::LOCK_ON is FALSE: this machine installs the newest version inside our bounds, as before 1 January 2027", flush=True); return False
 
 
 def _run(*a, **k): print("$", " ".join(a)[:300], flush=True); return subprocess.run(list(a), check=True, text=True, **k)
+
+
+def _clean():
+    """What a room's programs may see of the machine: no key, no token (a library nobody has proven runs there)."""
+    return {k: v for k, v in os.environ.items() if k in ("PATH", "HOME", "LANG", "LC_ALL", "TMPDIR", "RUNNER_TEMP", "HF_HOME", "XDG_CACHE_HOME", "PIP_CACHE_DIR")}
 
 
 def _room(at, python=sys.executable): _run(python, "-m", "venv", at); return os.path.join(at, "bin", "python")
@@ -242,11 +249,11 @@ def _freeze(py):
 def make(out, pin=None):
     """Installs as a film's machine does, in a room of its own, and writes down what came. The client of the rented machines goes into a second room under the same versions.
     pin: a list whose versions the room must take (a try of the renewal); without it pip chooses the newest inside our bounds."""
-    os.makedirs(out, exist_ok=True); all_ = named(); spec = lambda n: n + ",".join(sorted(all_[n])); tmp = out; py = _room(os.path.join(tmp, "film")); c = ["-c", pin] if pin else []
-    _run(py, "-m", "pip", "install", "-q", spec("torch"), "--index-url", CPU, *c)
-    _run(py, "-m", "pip", "install", "-q", "--prefer-binary", "-r", os.path.join(ROOT, "requirements.txt"), *[spec(n) for n in sorted(all_) if n not in ("torch", CLIENT)], *c)
+    os.makedirs(out, exist_ok=True); all_ = named(); spec = lambda n: n + ",".join(sorted(all_[n])); tmp = out; py = _room(os.path.join(tmp, "film")); c = ["-c", pin] if pin else []; e = _clean()
+    _run(py, "-m", "pip", "install", "-q", spec("torch"), "--index-url", CPU, *c, env=e)
+    _run(py, "-m", "pip", "install", "-q", "--prefer-binary", "-r", os.path.join(ROOT, "requirements.txt"), *[spec(n) for n in sorted(all_) if n not in ("torch", CLIENT)], *c, env=e)
     got = _freeze(py); first = os.path.join(out, "film_only.txt"); _write(first, got)
-    two = _room(os.path.join(tmp, "client")); _run(two, "-m", "pip", "install", "-q", spec(CLIENT), "-c", first, *c); more = _freeze(two)
+    two = _room(os.path.join(tmp, "client")); _run(two, "-m", "pip", "install", "-q", spec(CLIENT), "-c", first, *c, env=e); more = _freeze(two)
     if bad := {n: (got[n], v) for n, v in more.items() if n in got and got[n] != v and n != "setuptools"}: sys.exit(f"the client wants other versions: {bad}")
     got = {**more, **got}; _write(os.path.join(out, FILE), got)
     print(f"{len(got)} libraries; {len([n for n in got if n not in all_])} of them nobody had named", flush=True); return py
@@ -282,8 +289,7 @@ def proof(py, work):
     """[what failed] of the small proof in a room: every library our code imports that the room has, one picture written and read, two seconds of speech read by the
     speech reader, one film of two seconds joined, the free rehearsal. Nothing is paid: the rehearsal runs with its fake answers."""
     os.makedirs(work, exist_ok=True); there = _freeze(py)
-    env = dict(os.environ, WI_FAKE="1", WI_SMALL="1", WI_WORK=os.path.join(work, "rh"), PYTHONPATH=ROOT)
-    for k in ("SHEET_ID", "G_REFRESH", "ANTHROPIC_KEY", "GEMINI_KEY", "FAL_KEY", "GH_TOKEN", "GH_MERGE_TOKEN"): env.pop(k, None)      # a proof reads no key and writes no Sheet
+    env = dict(_clean(), WI_FAKE="1", WI_SMALL="1", WI_WORK=os.path.join(work, "rh"), PYTHONPATH=ROOT)      # a proof reads no key and writes no Sheet
     steps = {"imports": [py, "-c", "import importlib, sys\nfor n in sys.argv[1:]: importlib.import_module(n)", *sorted(i for i, d in IMPORTS.items() if d in there)],
              "picture": [py, "-c", PICTURE, os.path.join(work, "one.png")], "sound": [py, os.path.join(ROOT, "tools", "lock_room.py"), "hear", SPOKEN],
              "film": [py, "-c", FILM, work], "rehearsal": [py, "-m", "whatifs.cli", "rehearsal"]}
@@ -387,11 +393,9 @@ def road(text, changes):
     return True
 
 
-def renew(out):
-    """Once a week: the newest versions inside our bounds in rooms of their own, the small proof there. All green: the new list goes by the road of the small repairs (when it is
-    switched on). A version of today's list that is gone (taken back): that library alone goes to its nearest version that passes. Else the old list stays and ONE line waits on
-    the dashboard. Returns what became of the list."""
-    if not _on("LOCK_ON"): print("LOCK_ON is FALSE: no list is kept, so none is renewed", flush=True); return "off"
+def attempt(out):
+    """The side that runs the newest, unproven code (the machine holds no key: learn.yml job renew_try): the newest versions inside our bounds in rooms of their own, the
+    small proof there; a version of today's list that is gone (taken back): that library alone goes to its nearest version that passes. Returns what it found."""
     old, got, why, new = kept(), None, "", {}
     try: py = make(os.path.join(out, "newest")); new = kept(open(os.path.join(out, "newest", FILE), encoding="utf-8").read())
     except (subprocess.CalledProcessError, SystemExit) as e: py, why = None, f"the newest versions do not install together ({str(e)[:100]})"
@@ -408,20 +412,38 @@ def renew(out):
                 if not proof(py2, os.path.join(room, "proof")): trial[name] = v; break
             else: why = f"{name} {old.get(name)} is gone and no version near it passes"; trial = None; break
         got = trial
-    changes = _changes(old, got or new)
-    if got and got != old:
-        went = road(_text_of(got), changes)
+    return {"proven": bool(got and got != old), "text": _text_of(got) if got else "", "changes": _changes(old, got or new), "why": why, "gone": gone}
+
+
+def settle(found):
+    """The side with the Sheet and the road (learn.yml job renew_settle), which runs none of the new code: a proven list goes by the road of the small repairs (when it is
+    switched on); else the old list stays and ONE line waits on the dashboard. Returns what became of the list."""
+    changes, why = found.get("changes") or [], found.get("why") or ""
+    if found.get("proven"):
+        went = road(found["text"], changes)
         if went: _say(""); _mark("renewed"); return "renewed"
         why = why or ("proven, and the road of the small repairs is switched off (AUTO_MERGE_REPAIRS)" if went is None else "proven, and the road of the small repairs did not take it (its checks or its merge)")
     more = f" and {len(changes) - 5} more" if len(changes) > 5 else ""
-    _say((f"newer versions wait: {', '.join(changes[:5])}{more} ({why})" if changes else f"newer versions wait: {why}" if why and gone else "")[:300])
+    _say((f"newer versions wait: {', '.join(changes[:5])}{more} ({why})" if changes else f"newer versions wait: {why}" if why and found.get("gone") else "")[:300])
     _mark("kept"); return "kept"
+
+
+def renew(out):
+    """Once a week, both sides on one machine (a hand run, the tests): LOCK_ON FALSE keeps no list, so none is renewed."""
+    if not _on("LOCK_ON"): print("LOCK_ON is FALSE: no list is kept, so none is renewed", flush=True); return "off"
+    return settle(attempt(out))
 
 
 if __name__ == "__main__":
     do, at = (sys.argv[1:] + ["", ""])[:2]
     if do == "make": make(at)
     elif do == "renew": print("renewal:", renew(at or os.path.join(os.environ.get("RUNNER_TEMP") or "/tmp", "renew")), flush=True)
-    elif do == "due": print("due=" + ("yes" if due() else "no"), flush=True)
+    elif do == "attempt":
+        import json
+        os.makedirs(at, exist_ok=True); found = attempt(at); json.dump(found, open(os.path.join(at, "found.json"), "w", encoding="utf-8")); print("found:", found["proven"], found["changes"][:5], found["why"], flush=True)
+    elif do == "settle":
+        import json
+        print("renewal:", settle(json.load(open(at, encoding="utf-8"))), flush=True)
+    elif do == "due": print("due=" + ("yes" if due() and _on("LOCK_ON") else "no"), flush=True)
     elif do == "gate": gate()
     else: sys.exit(USAGE)

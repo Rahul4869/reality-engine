@@ -36,7 +36,7 @@ jobs:
         with:
           python-version: "3.11"
       - uses: ./.github/actions/lock          # LOCK_ON (Job 114): FALSE = the install of before 1 January 2027; TRUE or no answer = the exact versions
-      - run: pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "pillow>=10,<13" --constraint=constraints.txt || { echo "::warning::the exact versions did not install, the newest inside our bounds are taken"; pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "pillow>=10,<13"; }          # numpy: the department runner reads whatifs/enforce.py; PIL: a 'not found' lists the models again and a new picture model's test reads its frame (drift._draw); cv2 and PIL: the dashboard snapshot a card publishes (finish-7dec 11) (tests/test_job_imports.py)
+      - run: pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "pillow>=10,<13" --constraint=constraints.txt || { echo "::warning::the exact versions did not install, the newest inside our bounds are taken"; pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "pillow>=10,<13" ; }          # numpy: the department runner reads whatifs/enforce.py; PIL: a 'not found' lists the models again and a new picture model's test reads its frame (drift._draw); cv2 and PIL: the dashboard snapshot a card publishes (finish-7dec 11) (tests/test_job_imports.py)
       - run: python -m whatifs.cli research
         env:                              # finish-7dec 11: a card this step writes is on his dashboard in the same run (notify.show)
           CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
