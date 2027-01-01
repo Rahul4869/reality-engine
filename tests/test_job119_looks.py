@@ -84,3 +84,19 @@ def test_a_scene_short_that_sounds_at_once_is_not_cut(tmp_path, monkeypatch):
     assert _phone_onset(seen["out"]) == 0.0 and not os.path.exists(str(tmp_path / "front_mix.wav"))
     assert next(r for r in seen["rows"] if r[0] == "story_sound")[1] == ""
 
+
+# ------------------------------------------------------------------ point 2: the cover frame of a scene Short
+def test_a_dark_or_empty_cover_frame_of_a_scene_short_is_replaced(tmp_path, monkeypatch):
+    seen = _finish_road(tmp_path, monkeypatch, quiet_s=0.0, dark=3.0)      # its chosen second (1.0) is black
+    assert seen["cover"]["ok"], seen["cover"]
+
+
+def test_a_cover_frame_that_reads_on_a_phone_stays(tmp_path, monkeypatch):
+    shot = str(tmp_path / "c.png"); silent = _picture(str(tmp_path / "s.mp4"), 4)
+    assert SC.cover_frame(silent, 4, str(tmp_path), 1.0, shot) == (1.0, "")
+
+
+def test_a_black_frame_does_not_read_and_a_drawn_one_does(tmp_path):
+    Image.new("RGB", (1080, 1920), (3, 3, 3)).save(str(tmp_path / "dark.png"))
+    _ff("-f", "lavfi", "-i", "testsrc2=s=1080x1920:d=1:r=30", "-frames:v", "1", str(tmp_path / "busy.png"))
+    assert not SC.readable(str(tmp_path / "dark.png"))["ok"] and SC.readable(str(tmp_path / "busy.png"))["ok"]

@@ -1880,6 +1880,45 @@ def front(silent, mix, voices, said, total, wd):
     log(f"scene Short: a hush of {lead:g} s at its front was cut, so that its first word or blow opens it", "INFO")
     return silent2, mix2, voices2, moved, round(total - lead, 3), lead
 
+COVER_TRIES = 12      # JOB 119 (2): so many moments of the file are ranked when the chosen cover frame is dark, empty or unreadable on a phone
+
+def readable(png):
+    """JOB 119 (2): {ok, why} of a cover frame: bright and spread enough for a phone in daylight (shortseat.light, the law of frame 1) and its picture still holding something at phone size (art.phone_check, the spread at 168 x 94)."""
+    from whatifs import art as ART
+    from whatifs.org import shortseat as SEAT
+    from PIL import Image
+    r = SEAT.light_of(png)
+    with Image.open(png) as im: small = ART.phone_check(im.convert("RGB"))
+    why = [] if r["ok"] else [f"it is too dark or too empty for a phone (grey {r['luma']:g}, at least {r['luma_min']:g}; spread {r['contrast']:g}, at least {r['contrast_min']:g})"]
+    if small < r["contrast_min"] - 1e-9: why.append(f"at phone size it reads as nothing (spread {small:.1f}, at least {r['contrast_min']:g})")
+    return {"ok": not why, "why": "; ".join(why)}
+
+def strong_seconds(silent, total, wd, n=COVER_TRIES):
+    """JOB 119 (2): moments of the whole file, the strongest frame first (the measure of cover_second: edges and colour)."""
+    import numpy as np
+    from PIL import Image
+    f = os.path.join(wd, "cover_rank.png"); got = []
+    for k in range(n):
+        t = round(0.1 + (max(0.2, float(total) - 0.3)) * k / max(1, n - 1), 3)
+        if os.path.exists(f): os.remove(f)
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{t:.3f}", "-i", silent, "-frames:v", "1", f], timeout=120)
+        if not os.path.exists(f): continue
+        with Image.open(f) as im: a = np.array(im.convert("RGB").resize((180, 320)), float)
+        got.append((np.abs(np.diff(a.mean(2), axis=0)).mean() + np.abs(np.diff(a.mean(2), axis=1)).mean() + 0.1 * a.std(2).mean(), t))
+    return [t for _v, t in sorted(got, key=lambda x: -x[0])]
+
+def cover_frame(silent, total, wd, at, shot):
+    """JOB 119 (2): the cover frame of a scene Short, written to `shot`: the frame at `at`, unless it is dark, empty or unreadable on a phone - then the next strong frame that reads. (second, why the first was replaced or "")."""
+    def grab(t): subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{t:.3f}", "-i", silent, "-frames:v", "1", shot], check=True, timeout=300)
+    grab(at); first = readable(shot)
+    if first["ok"]: return at, ""
+    for t in strong_seconds(silent, total, wd):
+        if abs(t - at) < 0.05: continue
+        grab(t)
+        if readable(shot)["ok"]:
+            log(f"scene Short: its cover frame at {at:g} s was replaced by the frame at {t:g} s ({first['why']})", "INFO"); return t, first["why"]
+    grab(at); return at, first["why"] + " (no other frame reads better: the first stays)"
+
 def cover_second(silent, total, wd):
     """The strongest moment of the first two seconds of a drawn file: the frame with the most edges and colour. Always inside the file."""
     import numpy as np
@@ -1925,7 +1964,7 @@ def _finish(lid, st, p, long_, script, voice, wd, src, silent, now):
     title = own_title(title_of(long_["title"], p), lid, ep); shot = os.path.join(wd, "cover.png")
     if not _painted(script): sheet = paper(script, voice, p); k = next((k for k, r in enumerate(sheet["shots"]) if r["row"] == p["s"]), 0); mid = (sheet["shots"][k]["from"] + sheet["shots"][k]["to"]) / 2 / FPS      # the middle of the strongest shot
     else: mid = cover_second(silent, total, wd)      # the painted file is not timed by the stage paper
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{mid:.3f}", "-i", silent, "-frames:v", "1", shot], check=True, timeout=300)
+    mid, _dark = cover_frame(silent, total, wd, mid, shot)      # JOB 119 (2): a dark, empty or unreadable frame gives way to the next strong one
     cov = cover(shot, p.get("hook") or long_["title"], os.path.join(wd, "cover.jpg"))
     text = "\n".join(u["text"] for u in said)
     rec = {"ts": iso(now), "id": ep, "kind": "short", "title": title, "format": STR.FORM, "ask": "", "yt_id": "", "ig": "", "fb": "", "status": "MADE", "views_7d": "", "file": "", "premise": str(long_["title"])[:300], "hook": "story",
