@@ -86,7 +86,7 @@ def test_a_films_clips_in_one_start_and_a_chain_goes_on_from_its_parents_pick(fr
     got = FM.clips(jobs, "SHFT5"); m = _starts(free)
     assert [(x["name"], x["gpu"]) for x in m] == [("takes_it", "B200")] and {k: len(v) for k, v in got.items()} == {"0": 2, "1": 2, "2": 1, "3": 1}
     for f in sum(got.values(), []): v = _frames(f); assert len(v) == 49 and v[0].shape == (H, W, 3)
-    child, parents = _frames(got["2"][0]), [_frames(f) for f in got["1"]]
+    child, parents = _frames(got["2"][0]), [_frames(f) for f in sorted(got["1"])]; assert "_s2" in got["1"][0] and "_s1" in got["1"][1]      # the one the sift let through is handed on first
     assert _near(child[:5], parents[1][-5:]) < 3 and "_from2" in got["2"][0]                                 # the sift threw the first take out: the chain waited for that and goes on from the second one
     end = cv2.resize(cv2.imread(last), (W, H)).astype(np.int16); v = _frames(got["3"][0]); assert np.abs(v[-1] - end).mean() < 12 < np.abs(v[0] - end).mean()      # from its first picture to its last one
     r = _rows(); assert len(r) == 1 and r[0]["state"] == "closed" and float(r[0]["freed_inr"]) == pytest.approx(4 * FM._clip_inr(), abs=0.02) and float(r[0]["usd_most"]) <= CM.TAKES_USD_MOST
@@ -97,7 +97,7 @@ def test_a_chain_waits_for_a_slow_sift_of_its_parents_first_take(free, tmp_path)
     free.on(); jobs = [_clip(tmp_path, "1", kind={"id": "b", "out": 1, "slow0": 2}), _clip(tmp_path, "2", after="1", tries=1)]
     got = FM.clips(jobs, "SHSLOW1")
     assert {k: len(v) for k, v in got.items()} == {"1": 2, "2": 1}
-    child, parents = _frames(got["2"][0]), [_frames(f) for f in got["1"]]
+    child, parents = _frames(got["2"][0]), [_frames(f) for f in sorted(got["1"])]; assert "_s2" in got["1"][0] and "_s1" in got["1"][1]      # the one the sift let through is handed on first
     assert _near(child[:5], parents[1][-5:]) < 3 and "_from2" in got["2"][0]
 
 

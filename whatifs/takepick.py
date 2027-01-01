@@ -78,7 +78,7 @@ def _letters(v, rate):
 
 
 def _gone(v, rate):
-    """The second from which a good part of the painting is missing for good; None = all of it is still there. The painting is cut into parts of one colour and each is looked for near its place. Light, foam and glass
+    """(the second from which a good part of the painting is missing for good, where it stood); None = all of it is still there. The painting is cut into parts of one colour and each is looked for near its place. Light, foam and glass
     (bright and cold) come and go and are not counted, nor are faces and hands, which move; nor can it tell what is gone from what is only hidden."""
     small = lambda f: cv2.cvtColor(cv2.GaussianBlur(cv2.resize(f, None, fx=0.75, fy=0.75, interpolation=cv2.INTER_AREA), (0, 0), 1.2).astype(np.float32) / 255, cv2.COLOR_BGR2LAB)
     a, ends = small(v[0]), [small(f) for f in v[-3:]]; n = a.shape[0] * a.shape[1]; reach = _round(2 * int(0.06 * n ** 0.5) + 1); lost = []; cv2.setRNGSeed(1)
@@ -95,12 +95,12 @@ def _gone(v, rate):
             if max(map(much, ends)) >= LEFT * was: continue
             old = cv2.dilate(like(a).astype(np.uint8), _round(5)) > 0
             new = lambda x: max((z[4] for z in cv2.connectedComponentsWithStats((like(x) & ~old).astype(np.uint8))[2][1:]), default=0)
-            if float(np.median([new(x) for x in ends])) < MOVED * size: lost.append((float(size) / n, much, was))      # else it stands in another place now: it went there
+            if float(np.median([new(x) for x in ends])) < MOVED * size: lost.append((float(size) / n, much, was, (x + w / 2) / a.shape[1]))      # else it stands in another place now: it went there
     if sum(x[0] for x in lost) < GONE: return None
     seen = [0] * len(lost)
     for i, f in enumerate(v):
-        x = small(f); seen = [i if much(x) >= 0.4 * was else k for k, (_part, much, was) in zip(seen, lost)]
-    return (min(seen) + 1) / rate
+        x = small(f); seen = [i if much(x) >= 0.4 * was else k for k, (_part, much, was, _x) in zip(seen, lost)]
+    at = max(lost, key=lambda q: q[0])[3]; return (min(seen) + 1) / rate, "left" if at < 1 / 3 else "right" if at > 2 / 3 else "middle"
 
 
 def code(path, kind):
@@ -117,7 +117,5 @@ def code(path, kind):
     if (s := _rises(v, rate)) is not None:
         if kind.get("stays") or (words and not UP.search(words)): no.append("somebody stands up"); at.append(s)
         elif not words: doubt.append("a head goes up, no order to hold it against"); at.append(s)
-    if (s := _gone(v, rate)) is not None:
-        if words and not AWAY.search(words): no.append("something painted is gone"); at.append(s)
-        else: doubt.append("something painted is gone, the order may have sent it"); at.append(s)
+    if words and not AWAY.search(words) and (s := _gone(v, rate)) is not None: doubt.append(f"something painted seems gone from {s[0]:.1f} s ({s[1]})")      # never a no: right 3 of 3 times where it was made, wrong the one time it spoke on the takes it had not seen
     return {"ok": not no, "why": no + doubt, "good_s": round(min(at), 2)}
