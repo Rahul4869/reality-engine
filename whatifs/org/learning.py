@@ -839,6 +839,9 @@ def long_curves(st=None, now=None):
                     if got and (mins := NP.minutes(a.get("curve"), dur, lm)): got["mins"] = mins      # the best and the weakest minute: nextpaper.facts
                 if not got: log(f"long film {key} not taught: its curve was not pulled", "WARN"); continue
                 rec.setdefault("curve", {})[str(days)] = dict(got, at=iso(now))
+                if days == LONG_CURVE_DAYS[-1] and "few" not in got:      # K68: who moved each second, laid over where its viewers left (whomoved.against)
+                    from whatifs import whomoved as WM
+                    if moved := WM.read_curve(row, a.get("curve"), dur): rec[WM.KEY] = moved
                 st.update("Specials", "id", key, {"stranger": json.dumps(rec, separators=(",", ":"), ensure_ascii=True)}); n += 1
                 if days == LONG_CURVE_DAYS[-1] and lm and "few" not in got: teach({"episode_id": key, "yt_id": y}, a.get("curve"), {"duration_sec": dur, "line_map": lm}, st, now)
                 if days == LONG_CURVE_DAYS[-1] and "few" not in got:

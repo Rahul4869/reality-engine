@@ -198,6 +198,16 @@ def test_where_our_own_movement_does_not_stand_the_word_changes_nothing(film):
     p, s, wd, desk = film(20, "modal,own", no=lambda n, go: go == 1 and n == 2); known = go(p, s, wd, desk); assert BY(known) == ["modal"] * 20 and [len(x) for x in desk.made] == [20, 1]
 
 
+def test_the_films_list_names_who_moved_each_scene_by_its_maker(film, ours):
+    """K68 (1 Jan 2027): whomoved reads the maker where the film's papers keep it."""
+    from whatifs import whomoved as WM
+    p, s, wd, desk = film(20, f"modal,own,{NEXT}", brings=lambda n, go: n < 15); ours.of, ours.desk, ours.can_ = desk.of, desk, {1, 2, 3}
+    s["painted"]["alive"] = go(p, s, wd, desk)
+    for k, x in enumerate(s["painted"]["shots"]): x.update(t0=4.5 * k, t1=4.5 * (k + 1))      # a film without a gap, as a voice's clock gives it
+    rows = WM.of_script(s, None, p)
+    assert {r["scene"]: r["by"] for r in rows} == {n: "own" if n < 4 else "machine" if n < 15 else NEXT for n in range(1, 21)} and all(WM.called(r["by"]) for r in rows)
+
+
 # ------------------------------------------------------------------ the doors, the watch
 def test_a_new_film_begins_on_the_next_maker_only_where_its_scenes_fit_under_a_films_stop(film, monkeypatch):
     from whatifs import movers as MV

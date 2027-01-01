@@ -554,7 +554,10 @@ def lines(n=8):
     def two(now):
         from whatifs import daytwo as DT2
         return DT2.writer_lines()
-    for fn in (_ours, _turn, _not_shown, two, _asked, _outside):      # JOB K21: where viewers left before the title-and-cover lessons, which filled the writer's places
+    def moved(now):
+        from whatifs import whomoved as WM
+        return WM.lines()      # K68: which kind of mover loses viewers, from three films with a curve on; a fact, never an order
+    for fn in (_ours, moved, _turn, _not_shown, two, _asked, _outside):      # JOB K21: where viewers left before the title-and-cover lessons, which filled the writer's places
         try: out += fn(now)
         except Exception as e: log(f"long films: a line for the writer was not read ({fn.__name__.strip('_')}): {scrub(e)[:100]}", "WARN")
     return out[:max(0, n)]
