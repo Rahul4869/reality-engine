@@ -808,7 +808,7 @@ def painted_ones(scenes, most):
     return [scenes[k] for k in keep][:max(0, most)]
 
 
-def told(script):
+def told(script, trials=None):
     """What the director hears beside his order: this film's kind, and the three newest things our own films got wrong in picture or movement."""
     from whatifs import tellkind as TK
     try: rows = [str(r.get("lesson") or "") for r in reversed(store().rows("Lessons")) if str(r.get("applies_to") or "").casefold() in EYES]
@@ -817,6 +817,10 @@ def told(script):
         from whatifs import longlearn as LL
         curve = [_t(re.sub(r"^OUR LONG FILM .*? lost most of its viewers at", "viewers left at", x).split(". A line of this story")[0], 110) for k, x in LL.lessons() if not k.startswith(("turn:", "longcold:"))]
     except Exception as e: curve = []; log(f"the lessons of our viewers' curves were not read ({type(e).__name__})", "WARN")
+    try:      # 1 Jan 2027: the lesson book's own lines on picture and sound, measured at the seconds viewers left and stayed: what holds, and what this film tries
+        from whatifs import lessons as LS
+        curve = [_t(x.split("): ", 1)[-1], 130) for x in LS.writer_lines(trials, 2, picture=True)] + curve
+    except Exception as e: log(f"the lesson book's lines on pictures were not read ({type(e).__name__})", "WARN")
     lines = list(dict.fromkeys(curve + [_t(re.sub(r"^(misfit|lame):\s*|, row \S+,.*$", "", x, flags=re.I), 80) for x in rows if x]))[:3]
     return "\n".join(x for x in (TK.note(script.get("paper")) or TK.one(script.get("paper")), "LEARNED FROM OUR OWN FILMS\n" + "\n".join(f"- {x}" for x in lines) if lines else "") if x)
 
@@ -857,7 +861,7 @@ def begin(p, script, v, wd, paper, ask=None):
         part1 = part1_pages(p, script, wd)
         try:
             with PP.carried(PF.sheets_carried(p)): purse = PF._sheet_purse(p)      # gated on the sheets its money carries, not on all the cell allows: has and most below fit them
-            with PF._booked_as(PP.SHOTS_STEP): made = direct(paper, T, clock, purse, ask or CW._door, told(script), PF._answers(p, script, wd, "flow|"), CW.is_power(script.get("paper")) is True, turn=turn_of(p["id"]), cast=cast_of, scenes=scenes, order=order, **({"had": part1["people"]} if part1 else {}))
+            with PF._booked_as(PP.SHOTS_STEP): made = direct(paper, T, clock, purse, ask or CW._door, told(script, p.get("trial_lessons") or []), PF._answers(p, script, wd, "flow|"), CW.is_power(script.get("paper")) is True, turn=turn_of(p["id"]), cast=cast_of, scenes=scenes, order=order, **({"had": part1["people"]} if part1 else {}))
         finally: CF._back_in(p)
         made = SUP.supervise(p, script, wd, made, paper, clock, ask or CW._door, turn_of(p["id"]))      # K52: all scenes read one after the other, before any sheet is ordered
         cast, buys = cast_with(felt(made["people"], paper, cast_of, script.get("paper")), made["scenes"], part1); most = room(len(made["scenes"]), buys); own = painted_ones(made["scenes"], 4 * (most - buys))

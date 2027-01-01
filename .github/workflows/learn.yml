@@ -13,6 +13,7 @@ jobs:
       cancel-in-progress: false
     timeout-minutes: 60          # v12 B5: the weekly deep research (web search + source checks) and the Review Board run inside this job on one day a week
     env:
+      WI_CRASH_FILE: last_error.txt       # 1 Jan 2027: a case this job leaves (a decided thing missing from our films, a step that fails three days in a row) is written where the Repair Bot reads it
       SHEET_ID: ${{ secrets.SHEET_ID }}
       G_CLIENT_ID: ${{ secrets.G_CLIENT_ID }}
       G_CLIENT_KEY: ${{ secrets.G_CLIENT_KEY }}
@@ -55,3 +56,14 @@ jobs:
           CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
           CF_KV_NAMESPACE_ID: ${{ secrets.CF_KV_NAMESPACE_ID }}
           CF_KV_TOKEN: ${{ secrets.CF_KV_TOKEN }}
+      - name: A case left for the repair (a decided thing that is missing, a step of this job that failed three days in a row) turns this job red - the learning itself went on to its end; the Repair Bot hears only a red job
+        if: hashFiles('last_error.txt') != ''
+        run: |
+          echo "::error title=The learning found a fault to repair::last_error.txt is kept for the Repair Bot"
+          exit 1
+      - if: failure()                   # the record goes up before the job ends (repair.yml downloads error-<run id>)
+        uses: actions/upload-artifact@v6
+        with:
+          name: error-${{ github.run_id }}
+          path: last_error.txt
+          retention-days: 3

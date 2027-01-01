@@ -990,7 +990,24 @@ def _unwrapped(read, d):
 _NO = "declined this request"      # models.Declined's words, as they reach a reader through "all models failed"
 
 
+OTHER_MAKER = {"telling_reader": "gem_pro"}      # 1 Jan 2027: a judge's step whose own model gives no answer that can be read: the same question goes once to a model of the other maker
+
 def ask_read(purse, ask, step, system, prompt, read, role=None):
+    """_ask_read; and where a judge of ours gave no answer that can be read, the other maker's model is asked the same once, in the same money. Nothing from it either: "unjudged" stands on the film's record (worse), never a silent yes."""
+    try: return _ask_read(purse, ask, step, system, prompt, read, role)
+    except Held as e:
+        if role or step not in OTHER_MAKER or str(e).startswith("money:"): raise
+        from whatifs.core import GoogleSignInDead, log
+        from whatifs import models as M
+        ep = purse.ep if hasattr(purse, "ep") else purse.p.ep
+        try:
+            d = _json(purse.call(ask, step, system, prompt, OTHER_MAKER[step])); _quiet(d); got = _unwrapped(read, d)
+            log(f"comic writing: {step}: the other maker's model answered in its place", "INFO", ep); return got
+        except (GoogleSignInDead, M.BatchLater): raise
+        except Exception: M._stood(ep, "unjudged", step)
+        raise
+
+def _ask_read(purse, ask, step, system, prompt, read, role=None):
     """One step's call and its reading. A call that fails or a reply that cannot be read (none is one) is asked once more, then Held, with one log line. None = a step that _may_fall left out for the money."""
     from whatifs import drift as DR, models as M
     def guarded(*a, **k):

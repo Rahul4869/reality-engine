@@ -58,11 +58,19 @@ def _js(r):
     except (TypeError, ValueError): return {}
 
 def ideas(now=None):
-    """[(row, its json)] of the ideas that wait, the oldest first; one that a paper names already is taken. One whose film gave way today waits for tomorrow."""
+    """[(row, its json)] of the ideas that wait: one put first, his own, then the strongest by its judge's word (_strong), the oldest among equals; one that a paper names already is taken. One whose film gave way today waits for tomorrow."""
     named = {d.get("idea") for r, d in papers() if not str(r.get("short_id") or "").startswith(("broken", "gaveway", "anew"))}      # anew = a paper of the old method gave its idea back (K37)
     out = [(r, _js(r)) for r in ST.rows(IDEA)]; today = iso(now or now_utc())[:10]
-    return sorted([(r, d) for r, d in out if d.get("state") == "waiting" and r.get("id") not in named and str(d.get("title") or "").strip() and d.get("gave_way") != today and not (str(d.get("not_before") or "") > iso(now or now_utc())) and (not d.get("laid") or _its_turn_again(d, now or now_utc()))],
-                  key=lambda x: (0 if x[1].get("first") else 1, str(x[0].get("ts") or "")))
+    got = sorted([(r, d) for r, d in out if d.get("state") == "waiting" and r.get("id") not in named and str(d.get("title") or "").strip() and d.get("gave_way") != today and not (str(d.get("not_before") or "") > iso(now or now_utc())) and (not d.get("laid") or _its_turn_again(d, now or now_utc()))],
+                 key=lambda x: str(x[0].get("ts") or ""))
+    strong = _strong([d for _r, d in got]); return [x for _n, x in sorted(enumerate(got), key=lambda e: (0 if e[1][1].get("first") else 1 if e[1][1].get("source") == "owner" else 2, -strong[e[0]], e[0]))]
+
+def _strong(ds):
+    """1 Jan 2027: how strong each of these waiting ideas is: what its judge gave it ("best", 1 to 10), a point less for each weakness he named. A row filed before that word was kept stands in the middle of the others;
+    one he gave no answer about never counts as good: it stands behind them. One whose film has paid things at home stands with the strongest: that money is never left lying behind a better title."""
+    of = lambda d: float(d["best"]) - len(d.get("deepen") or ()) if isinstance(d.get("best"), (int, float)) else None
+    known = sorted(v for d in ds if (v := of(d)) is not None); top, mid, low = (known[-1], known[len(known) // 2], known[0] - 1) if known else (0.0, 0.0, -1.0)
+    return [top if d.get("kept") else v if (v := of(d)) is not None else low if d.get("unjudged") else mid for d in ds]
 
 def _unwritten(now=None):
     """The waiting ideas that may be written ahead: one that keeps a film's paid things goes to the film itself (_revive)."""
@@ -3387,7 +3395,7 @@ def paper_of(fid):
         for n in ("script.json", "comic.json"):
             if os.path.exists(os.path.join(wd, n)):
                 with open(os.path.join(wd, n), encoding="utf-8") as f: d[n] = json.load(f)
-    return dict(d.get("script.json") or {}, **{k: d["comic.json"][k] for k in ("clock", "seconds", "click_s") if k in d["comic.json"]})
+    return dict(d.get("script.json") or {}, **{k: d["comic.json"][k] for k in ("clock", "seconds", "click_s", "sounds") if k in d["comic.json"]})
 
 
 def dare_of(fid):
