@@ -92,6 +92,11 @@ def blows(path, hits, words, limit_db=None):
 def _at(sr, u): return int(float(u["start"]) * sr), int(float(u["end"]) * sr)
 
 
+def _is_nar(who, narrator=""):
+    """Job 105: empty and NARRATOR, whatever the case and blanks, are the narrator (and the name the caller gives, if any)."""
+    w = str(who or "").strip().upper(); return w in ("", "NARRATOR") or (bool(str(narrator or "").strip()) and w == str(narrator).strip().upper())
+
+
 def _spoken(u): return float(u.get("end") or 0) > float(u.get("start") or 0) and any(str(w.get("w") or "").strip() for w in u.get("words") or [])      # a silent line of the clock (no word) is nobody's line
 
 
@@ -103,9 +108,9 @@ def deep_lines(path, units, narrator=""):
     out = []
     try:
         y, sr = sf.read(path, dtype="float64", always_2d=True); mono = y.mean(1); us = [u for u in units or [] if _spoken(u)]
-        nar = [u for u in us if str(u.get("who") or "") == narrator]; changed = False
+        nar = [u for u in us if _is_nar(u.get("who"), narrator)]; changed = False
         for u in us:
-            if str(u.get("who") or "") == narrator or not nar: continue
+            if _is_nar(u.get("who"), narrator) or not nar: continue
             near = min(nar, key=lambda v: abs(float(v["start"]) - float(u["start"]))); i, j = _at(sr, u); a, b = _at(sr, near)
             if j <= i or b <= a: continue
             mine, his = _db(band(mono[i:j], sr, PHONE_HZ)), _db(band(mono[a:b], sr, PHONE_HZ)); gap = float(round(his - mine, 1)); row = {"line": u.get("line"), "who": u.get("who"), "gap_db": gap, "lift_db": 0.0, "after_gap_db": gap}
@@ -135,7 +140,7 @@ def _f0(x, sr):
 def voice_measure(path, units, narrator=""):
     """Job 103 part B: the narrator alone, before music: {"pitch_st" (middle pitch, semitones over 55 Hz), "spread_st", "wpm" (words a minute without pauses), "loud_db"}; None = no narrator spoke."""
     import soundfile as sf
-    x, sr = sf.read(path, dtype="float64", always_2d=True); x = x.mean(1); us = [u for u in units or [] if str(u.get("who") or "") == narrator and _spoken(u)]
+    x, sr = sf.read(path, dtype="float64", always_2d=True); x = x.mean(1); us = [u for u in units or [] if _is_nar(u.get("who"), narrator) and _spoken(u)]
     if not us: return None
     f0s, parts, words, spoken = [], [], 0, 0.0
     for u in us:
