@@ -2,6 +2,7 @@
 import json
 
 import pytest
+import time_machine
 
 from whatifs import core, comicidea as CI, comicwrite as CW, demand as DM, governor as G, notify as NT, telling as TL
 from tests.test_comicidea import LONGS, NOW, idea
@@ -30,6 +31,7 @@ def _round(monkeypatch, setting, ask, allowed=True):
     return [d["title"] for d in CI.ideas("waiting")]
 
 
+@time_machine.travel(NOW, tick=True)      # its searches are planted on that day and grow old: red from about 21 days on (1 Jan 2027)
 def test_one_refused_idea_asks_once_more_with_the_reason_and_the_other_goes(monkeypatch, setting):
     ask = _writer([False, True])
     assert _round(monkeypatch, setting, ask) == [TITLES[1]]

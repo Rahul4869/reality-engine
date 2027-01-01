@@ -2949,26 +2949,31 @@ def rupees(v):
     except ValueError: return None
     return x if abs(x) < float("inf") else None      # nan and inf are no figures
 def month_key(s):
-    """'2027-03', '2027-03-01', '01/03/2027', '3/1/2027', 'Mar 2027' or a Sheets date number -> '2027-03'. Unknown -> ''."""
+    """'2027-03', '2027-03-01', '01/03/2027', '01-03-2027', '3/1/2027', 'Mar 2027' or a Sheets date number -> '2027-03'. Unknown -> ''."""
+    return (_months_read(s) + [""])[0]
+def cost_month(s, now=None):
+    """month_key for the date of a cost: no cost is of a month that has not come, so a reading after the present month gives way to the other one ('02/01/2027' read in January 2027 is the 2nd of January)."""
+    got = _months_read(s); mk = (now or now_utc()).strftime("%Y-%m")
+    return next((m for m in got if m <= mk), (got + [""])[0])
+def _months_read(s):
+    """The months a typed date can mean, the likelier one first: '-' and '.' stand between day, month and year; a '/' may have the month in front."""
     s = str(s or "").strip()
-    if not s: return ""
+    if not s: return []
     m = re.match(r"^(\d{4})[-/.](\d{1,2})", s)
-    if m: return f"{int(m.group(1)):04d}-{int(m.group(2)):02d}"
-    m = re.match(r"^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})", s)
+    if m: return [f"{int(m.group(1)):04d}-{int(m.group(2)):02d}"]
+    m = re.match(r"^(\d{1,2})([-/.])(\d{1,2})[-/.](\d{4})", s)
     if m:
-        a, b, y = int(m.group(1)), int(m.group(2)), int(m.group(3))
-        if a == 1 and b != 1: mon = b          # 01/03/2027 = day first (a typed month becomes the 1st)
-        elif b == 1 and a != 1: mon = a        # 3/1/2027 = month first
-        elif a > 12: mon = b
-        elif b > 12: mon = a
-        else: mon = b
-        return f"{y:04d}-{mon:02d}" if 1 <= mon <= 12 else ""
+        a, b, y = int(m.group(1)), int(m.group(3)), int(m.group(4))
+        if a > 12 or b > 12: two = (b,) if a > 12 else (a,)      # only one of the two can be a month: asked first (13-01-2027 was unreadable and 02-01-2027 was February until 1 Jan 2027)
+        elif m.group(2) == "/" and b == 1 and a != 1: two = (a, b)      # 3/1/2027 = month first
+        else: two = (b, a)                     # 01/03/2027, 03-01-2027 = day first (a typed month becomes the 1st)
+        return [f"{y:04d}-{x:02d}" for x in two if 1 <= x <= 12]
     if re.match(r"^\d{5}(\.\d+)?$", s):     # Sheets serial date
-        d = dt.date(1899, 12, 30) + dt.timedelta(days=int(float(s))); return d.strftime("%Y-%m")
+        d = dt.date(1899, 12, 30) + dt.timedelta(days=int(float(s))); return [d.strftime("%Y-%m")]
     for f in ("%b %Y", "%B %Y", "%b-%Y", "%B-%Y", "%b %y", "%B %y", "%b-%y"):
-        try: return dt.datetime.strptime(s, f).strftime("%Y-%m")
+        try: return [dt.datetime.strptime(s, f).strftime("%Y-%m")]
         except Exception: pass
-    return ""
+    return []
 
 def cost_note(r):
     """A row of Cost_Log that is no cost of ours: no seller, no order number and no sum - something typed there by hand. It counts as nothing and holds nothing back."""
@@ -3018,7 +3023,7 @@ def _spend_base():
             if cid:
                 if cid in seen: continue
                 seen.add(cid)
-            rm = month_key(r.get("ts", ""))
+            rm = cost_month(r.get("ts", ""))
             v = rupees(plain_money(r["inr"])) if "inr" in r else None
             if v is None: unread += rm in ("", m) and not cost_note(r); continue
             rm = rm or m      # its date cannot be read, its sum can: spent this month (never less than the truth; unwatched._mend_unread names the row to him)
