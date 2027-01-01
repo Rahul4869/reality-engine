@@ -1,0 +1,38 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        cmd:
+          - "bash -c 'mkdir -p fonts out; for k in \"anton/Anton-Regular.ttf Anton-Regular.ttf\" \"inter/Inter%5Bopsz,wght%5D.ttf Inter-Bold.ttf\"; do set -- $k; curl -sfL --retry 4 --retry-all-errors -o fonts/$2 \"https://github.com/google/fonts/raw/main/ofl/$1\"; done; (cd whatifs/stage && npm ci --ignore-scripts --no-audit --no-fund) > /dev/null 2>&1; export WI_FAKE=1 PYTHONUTF8=1; pip install -q pytest-xdist; python -m pytest -n 4 --dist loadfile -q --tb=short tests/test_m0_samples.py tests/test_madegood_30dec.py tests/test_livesim_watched_24dec.py tests/test_alone_25dec.py tests/test_getthrough_29dec.py tests/test_comicfilm.py tests/test_movers_1jan.py tests/test_job66_switches.py tests/test_codex1_24dec.py tests/test_paintfilm_28dec.py tests/test_hunt_money_24dec.py tests/test_loudcover_27dec.py tests/test_k30_faces.py tests/test_k52_31dec.py tests/test_nowait_29dec.py tests/test_k47_makingof.py tests/test_outside_27dec.py tests/test_covers_24dec.py tests/test_taken_away_long_26dec.py tests/test_painted_attack_28dec.py tests/test_filmroom_28dec.py tests/test_paintedcover_27dec.py tests/test_batch2_join_22dec.py tests/test_read4_31dec.py tests/test_job117_lessons.py tests/test_paintbuy_27dec.py tests/test_k35_faults.py tests/test_jobk22_years.py tests/test_steady_24dec.py tests/test_painted_audit_3.py tests/test_lures2_29dec.py tests/test_k30_letters.py tests/test_pr68_mends_24dec.py tests/test_k30_mends.py tests/test_paidlost_29dec.py tests/test_k23_month_money.py tests/test_sheetkeep_26dec.py tests/test_painted_add_28dec.py tests/test_clickkept_29dec.py tests/test_first14_30dec.py tests/test_paidonce_29dec.py tests/test_s1d_sellers.py tests/test_k33_deed.py tests/test_sound_anew_24dec.py tests/test_remix_24dec.py tests/test_job92_own.py tests/test_greatmovers_1jan.py tests/test_seams_26dec.py tests/test_fine_30dec.py tests/test_layers_there_24dec.py tests/test_clipend_24dec.py tests/test_job62_deed.py tests/test_itself_30dec.py tests/test_paidonce_1jan.py > out/part0.txt 2>&1; rc=$?; tail -60 out/part0.txt; exit $rc'"
+          - "bash -c 'mkdir -p fonts out; for k in \"anton/Anton-Regular.ttf Anton-Regular.ttf\" \"inter/Inter%5Bopsz,wght%5D.ttf Inter-Bold.ttf\"; do set -- $k; curl -sfL --retry 4 --retry-all-errors -o fonts/$2 \"https://github.com/google/fonts/raw/main/ofl/$1\"; done; (cd whatifs/stage && npm ci --ignore-scripts --no-audit --no-fund) > /dev/null 2>&1; export WI_FAKE=1 PYTHONUTF8=1; pip install -q pytest-xdist; python -m pytest -n 4 --dist loadfile -q --tb=short tests/test_walk_30dec.py tests/test_flowplan_30dec.py tests/test_k89.py tests/test_k89.py tests/test_beat_22dec.py tests/test_piece_25dec.py tests/test_picture_later_28dec.py tests/test_k31_flow.py tests/test_realwalk_28dec.py tests/test_shelf_2jan.py tests/test_paintdeeds_28dec.py tests/test_paintmend_28dec.py tests/test_story_pics.py tests/test_kept_25dec.py tests/test_moments_29dec.py tests/test_set_film.py tests/test_rft1_22dec.py tests/test_s1d_look.py tests/test_skinroad_27dec.py tests/test_beside_1jan.py tests/test_k83_firstgo.py tests/test_k30_still.py tests/test_loudheld_29dec.py tests/test_mend7_1jan.py tests/test_paintbuy2_28dec.py tests/test_k64_31dec.py tests/test_checker_24dec.py tests/test_guards_29dec.py tests/test_paintpage_1jan.py tests/test_mendonce_24dec.py tests/test_skins_27dec.py tests/test_k38_music.py tests/test_cuts_22dec.py tests/test_k23_second_pass.py tests/test_ready_film_28dec.py tests/test_k37_day.py tests/test_k26_sellers.py tests/test_cover_middle_27dec.py tests/test_k46_nothing_stands.py tests/test_firsttry_29dec.py tests/test_maker_gone.py tests/test_k33_private_paid.py tests/test_artmouth_28dec.py tests/test_public_log_22dec.py tests/test_k20_second.py tests/test_s1d_clips.py tests/test_short_movers_1jan.py tests/test_k91.py tests/test_paintonly_28dec.py tests/test_great_30dec.py tests/test_s1d_whole.py tests/test_stage1_outages.py tests/test_job120_s2_sheet.py tests/test_stillroad200.py > out/part1.txt 2>&1; rc=$?; tail -60 out/part1.txt; exit $rc'"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/ffmpeg
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"
+      - env:
+          CMD: ${{ matrix.cmd }}
+          LIVESIM_SHORT: "1"
+          FILMSIZE: "1"
+        run: |
+          rm .github/workflows/try.yml; mkdir -p out
+          bash -c "$CMD" 2>&1 | tee out/log.txt; exit ${PIPESTATUS[0]}
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: part-${{ strategy.job-index }}
+          path: out
+          retention-days: 2
