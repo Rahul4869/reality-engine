@@ -1009,6 +1009,7 @@ def _repair_held(files, film=False):
         if _new_risky(was_n, new_n): return f"it adds new network, key or shell code ({p})"
         more = [k for k, rx in __import__("tools.repair", fromlist=["PAYS"]).PAYS.items() if len(re.findall(rx, new_n)) > len(re.findall(rx, was_n))]
         if more: return f"it starts to do something that {more[0]} ({p})"
+        if b and re.search(__import__("tools.repair", fromlist=["PAYS"]).PAYS["deletes"], was_n + "\n" + new_n): return f"it changes a line that deletes in {p}"      # Job 105: on the films' road no changed delete goes in by itself
         if len(re.findall(REACH, new_n)) > len(re.findall(REACH, was_n)) or len(re.findall(_EXTRA_REACH, new_n)) > len(re.findall(_EXTRA_REACH, was_n)):
             return f"it reaches into other code or files in a new way ({p})"
         kept = {x.rstrip() for x in new.split("\n")}
