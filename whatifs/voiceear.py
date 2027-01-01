@@ -12,6 +12,7 @@ from whatifs.core import FAKE, S, iso, log, scrub
 WORST = 3                   # passages spoken again at most
 THINK, ANSWER = 4000, 2000   # the room of one hearing, in tokens
 THINK2, ANSWER2 = 1200, 300   # of the short comparison of two takes: with the room of the whole hearing a film over ten minutes had nothing left of its Rs 20 for a second take (1 Jan 2027)
+LETTERS_S = 16               # the letters of the sheet beside one second of voice, for the estimate before a voice is there (costguard.paid_steps)
 FAULTS = ("feeling", "flat", "machine", "stress", "word", "swallowed")
 PETTY = ("flat", "stress")      # K83: heard and written down, never spoken a second time
 FEELINGS = ("awed", "dread", "wonder", "amused", "urgent", "afraid", "stunned", "delighted", "triumphant", "troubled", "defiant")      # what a line's tone may ask of him (breath.FEELINGS, storyvoice.TOLD)
