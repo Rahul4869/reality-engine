@@ -1414,7 +1414,8 @@ def gap_to(hit):
     h = S("PUBLIC_GAP_H", float); hits = {str(r.get("id")) for r in SH._rows() if SH.tells(r)}; films = _long_films(); lg = S("LONG_SHORT_GAP_H", float)
     return lambda i: lg if not i or i in films else h if (i in hits) == bool(hit) else min(h, float(MU.OWED_GAP_MIN_H))
 
-SCENE_GAP_H = 8.0      # so many hours between two scene Shorts of two long films while more than one waits
+SCENE_GAP_H = 5.0      # so many hours between two scene Shorts of two long films while more than one waits: the same hours as the cells for 25 films a month (PUBLIC_GAP_H, SHORT_DAY_H), so neither fights the other
+EVENING_ET = (17, 22)      # the better hours of an American evening: then the Short of the newest film goes first
 
 def _scene_gap(sid, now):
     """1 Jan 2027: three Shorts out of each of 20 films are 60 a month, and one in PUBLIC_GAP_H / SHORT_DAY_H hours lets out 36 at most: the others pile up behind them and grow old. While more than one finished scene Short
@@ -1423,6 +1424,15 @@ def _scene_gap(sid, now):
     rows = SH._rows(); film = {str(r.get("id")): SC.scene_of(r) for r in rows}; mine = film.get(str(sid))
     if not mine or sum(1 for r in SH.on_way(rows, now) if film.get(str(r.get("id")))) < 2: return lambda i, h: h
     return lambda i, h: min(h, SCENE_GAP_H) if film.get(str(i)) and film[str(i)] != mine else h
+
+def _evening_first(order, made, now):
+    """The waiting Shorts [(id, records)] in their order, the one made first in front; in EVENING_ET the scene Shorts change places among themselves: the newest film's first. Every other hour is the older ones', so none waits for ever."""
+    from whatifs import manage as MG, scenecut as SC, shorts2 as SH
+    if not EVENING_ET[0] <= now.astimezone(MG.ET).hour < EVENING_ET[1]: return order
+    film = lambda x: SC.scene_of(made.get(x[0]) or {}); at = [n for n, x in enumerate(order) if film(x) and not SH.tells(made.get(x[0]) or {})]
+    out = list(order)
+    for n, x in zip(at, sorted((order[n] for n in at), key=film, reverse=True)): out[n] = x
+    return out
 
 def _hits(sid):
     from whatifs import shorts2 as SH
@@ -2097,7 +2107,7 @@ def settle(now=None):
     from whatifs import publicdoor as DOOR, shorts2 as SH
     if LA.due_check() and any(r.get("state") in (QUEUED, RETRY) for r in rs): LA.free_check()      # 27 Dec 2026: the free check was asked by the jobs of the 3D Shorts and the old long videos alone; a Short cut from a long film would wait for ever
     held = {}                                                                        # Job 67 part 1: {kind: (the oldest film of it that was held this tick, since when it holds the others)}
-    for sid, recs in sorted(by.items(), key=lambda x: (not SH.tells(made.get(x[0]) or {}), _made_at(made.get(x[0])))):      # a hit's next film first: the hours between two films then hold the older one; then the one made first
+    for sid, recs in _evening_first(sorted(by.items(), key=lambda x: (not SH.tells(made.get(x[0]) or {}), _made_at(made.get(x[0])))), made, now):      # a hit's next film first: the hours between two films then hold the older one; then the one made first
         row = made.get(sid)
         if not row or all(str(r.get("checked") or "").strip() for r in recs.values()) or row.get("status") == SH.HAND_WAITS: continue      # judged: finished; or a person posts it (row 39)
         t0 = parse_iso(row.get("made"))
