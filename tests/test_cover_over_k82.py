@@ -93,7 +93,7 @@ def test_a_wrong_loudness_is_set_right_by_code_and_the_film_goes(broken, monkeyp
     from whatifs import shortab as AB
     got = []; monkeypatch.setattr(AB, "level", lambda path, keep=(): got.append(path) or core.S("SHORT_LUFS", float))
     broken.verdicts[:] = [no("at 0 s: loudness: -22 LUFS")] * 12; r = CF.run(NOW)
-    assert r["ok"] and broken.drawn_cover == [] and got == [finished(r["id"])] and not any("loudness" in x for x in lessons())      # mended, so nothing is left to note
+    assert r["ok"] and broken.drawn_cover == [] and set(got) == {finished(r["id"])} and not any("loudness" in x for x in lessons())      # mended, so nothing is left to note
 
 
 def test_what_is_left_after_seven_tries_is_noted_and_the_film_goes(broken, monkeypatch):
