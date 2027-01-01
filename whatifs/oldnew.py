@@ -74,7 +74,7 @@ def _ask(p, script, v, wd, known, todo, ask):
     from whatifs import comicfilm as CF, earlylook as EL, paintalive as PA, tellkind as TK
     painted = script["painted"]; views = known.get("views") or {}; rows, told, asked = [], [], {}
     for k in todo[:MOST]:
-        x = painted["told_was"][str(k)]; n = int(painted["shots"][k]["n"]); new = PA.read(os.path.join(wd, views[PA.name_of(painted["plans"][k])]["pic"]))[3]; old = PA.read(os.path.join(wd, views[PA.name_of(x["plan"])]["pic"]))[3]
+        x = painted["told_was"][str(k)]; n = int(painted["shots"][k]["n"]); seen = lambda c: PA.read(os.path.join(wd, c["pic"]), ours=c.get("by") == "own")[3]; new, old = seen(views[PA.name_of(painted["plans"][k])]), seen(views[PA.name_of(x["plan"])])
         if not new or not old: continue
         rows += [new, old] if new_is_a(n) else [old, new]; asked[n] = k
         told.append(f"scene {n}: film A is row {len(rows) - 1}, film B is row {len(rows)} | words: {EL._words(script, v, x['shot'])[:200]}" + (f" | said of one of them: {x['why']}" if x.get("why") else ""))

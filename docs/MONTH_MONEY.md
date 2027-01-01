@@ -49,7 +49,7 @@ A film directed ahead of its turn orders Claude's answers at half price too; on 
 | the second reader, 30 scenes an ask | 2 | 21.15 | 10.57 |
 | all scenes read one after the other (Google) | 1 | 15.55 | 15.55 |
 | its whole directing | | 111.75 | 63.65 |
-| a whole painted, moving film with its Short's room, written and directed so | | 1,393.19 | 1,252.52 |
+| a whole painted, moving film with its Short's room, written and directed so | | 1,227.22 | 1,086.55 |
 
 ## One Short
 
@@ -57,14 +57,14 @@ A film directed ahead of its turn orders Claude's answers at half price too; on 
 |---|---|---|---|
 | a Short that is a scene of a long film drawn again | 1 | 60.00 | 450.00 |
 
-## A month: 8 long films and 8 Shorts, and all else
+## A month: 11 long films and 13 Shorts, and all else
 
 | line | count | usual (Rs) |
 |---|---|---|
-| 8 long films at what a painted, moving film costs (Rs 1,393 each) | 8 | 11,145.52 |
-| their moving scenes past the machine's free dollars | 8 | 523.16 |
-| 8 Shorts, each staged anew from a scene of a film | 8 | 48.00 |
-| their moving pictures on the machine | 8 | 1,488.96 |
+| 11 long films at what a painted, moving film costs (Rs 1,227 each) | 11 | 13,499.42 |
+| their moving scenes past the machine's free dollars | 11 | 0.00 |
+| 13 Shorts, each staged anew from a scene of a film | 13 | 240.03 |
+| their moving pictures on the machine | 13 | 0.00 |
 | new painted places this month, bought once and kept for ever | 1 | 0.00 |
 | WhatsApp to him, at the most a month can cost | 1 | 100.00 |
 | the kinds of topic, read once a month | 1 | 6.00 |
@@ -74,13 +74,16 @@ A film directed ahead of its turn orders Claude's answers at half price too; on 
 | one repair: a build and its second reading | 1 | 235.03 |
 | kept free for what no estimate knows (not spent) | 1 | 300.00 |
 | the month's top | | 14,750 |
-| planned | | 14,193.52 |
-| left under the top | | 556.48 |
+| planned | | 14,727.33 |
+| left under the top | | 22.67 |
 
 ## What gives way first when it gets tight
 
-At the top the plan stands with 8 long films and 8 Shorts; what gave way: shorts.
-The long films have the month's money and the machine's free dollars first. Then one Short for each long film, staged anew with its own upright paintings and moved by the machine; further Shorts only from what is left, and never a still one.
+At the top the plan stands with 11 long films and 13 Shorts; what gave way: shorts.
+The long films have the month's money and the machine's free dollars first. Then one Short for each long film, staged anew with its own upright paintings, and moved by what no long film needs of the machine or by our own movement; further Shorts only from what is left, and never a still one. A Short never costs a film; where nothing is left that could move it, it waits.
+Film 12 is held back by Rs 965 the month lacks.
+Film 13 is held back by Rs 2,192 the month lacks.
+Film 14 is held back by Rs 3,419 the month lacks.
 
 ## The tenth of January
 

@@ -458,7 +458,7 @@ def studio_week(now=None):
     if last and (last.date() == now.date() or now - last < dt.timedelta(days=6)): return 0
     if first and now.weekday() != first.weekday(): return 0
     NT.close_key(DUT.STUDIO_KEY, "the next week's look took its place")
-    NT.send(STUDIO_KIND, STUDIO_TEXT, studio_buttons(), tier="week", default="it closes itself when next week's look comes", dedupe_key=DUT.STUDIO_KEY); return 1
+    NT.send(STUDIO_KIND, STUDIO_TEXT, studio_buttons(), tier="week", default="it closes itself when next week's look comes", expires_h=7 * 24, dedupe_key=DUT.STUDIO_KEY); return 1
 
 
 # ------------------------------------------------------------------ A16: Google's monthly credit, used in full (it was Google AI Ultra's USD 40; that plan was dropped, item 1414)

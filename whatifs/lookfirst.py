@@ -326,6 +326,58 @@ def look(p, rows, people, wd, fits, ask=None, how="", up=False):
     return {**before, **out}
 
 
+# ------------------------------------------------------------------ the same look where our own movement makes the film (movers.whole): no order is written, only where everything is and which telling fits
+OWN_LOT, OWN_TILE = 5, (1024, 576)      # paintings a question, each a picture of its own, so that a place is read exactly; an answer is at most 220 tokens
+OWN_SYSTEM = "You are the director of a hand-drawn film and you measure its finished paintings for the camera. Answer with exact numbers, as JSON only."
+
+
+def own_most_inr(n):
+    """The most this look can cost for so many paintings."""
+    from whatifs import recipes as R, viewer as VW
+    return sum(VW.look_inr(min(OWN_LOT, n - a), len(OWN_SYSTEM) + len(R.ORDER) + 1200 * min(OWN_LOT, n - a)) for a in range(0, max(0, n), OWN_LOT))
+
+
+def _shown(path):
+    """One painting whole, as a picture of its own."""
+    import base64, cv2
+    im = cv2.imread(path); h, w = im.shape[:2]; k = min(1.0, max(OWN_TILE) / max(h, w)); im = cv2.resize(im, (round(w * k), round(h * k)), interpolation=cv2.INTER_AREA) if k < 1 else im
+    return "image/jpeg", base64.b64encode(cv2.imencode(".jpg", im, [cv2.IMWRITE_JPEG_QUALITY, 88])[1].tobytes()).decode()
+
+
+def places(p, jobs, wd, fits=None, ask=None, up=False):
+    """{scene key: the reader's answer, mended by recipes.read} for our own movement: one question for OWN_LOT paintings (recipes.ORDER), nothing asked twice. A scene without an answer is told plainly (recipes.plain): an
+    unreadable answer, a shut eye or no room in the film's money never fails a painting, never stops a film. Never raises."""
+    from whatifs import ownmove as OM, paintalive as PA, recipes as R
+    out, todo, known, mark = {}, [], _known(wd), {}
+    for j in jobs:
+        try: mark[j["key"]] = OM.sign({**j, "plainly": False})
+        except OSError: continue
+        k = known.get("own|" + j["key"])
+        if isinstance(k, dict) and k.get("sign") == mark[j["key"]]: out[j["key"]] = k["eye"]
+        else: todo.append(j)
+    if not on(): return out
+    for a in range(0, len(todo), OWN_LOT):
+        lot = todo[a:a + OWN_LOT]; scenes = [{**j["scene"], "scene": j["key"], "secs": round(j["secs"], 2), "tall": bool(up)} for j in lot]
+        try:
+            if fits and not fits(own_most_inr(len(lot))): log(f"{len(todo) - a} paintings of {p['id']} are not looked at before they move, the film's stop has no room: they are told plainly", "WARN", p["id"]); break
+            got = R.read((ask or PA._ask_one)(OWN_SYSTEM, R.ORDER + "\n\nSCENES\n" + "\n".join(json.dumps({"n": k + 1, **R.told(s)}) for k, s in enumerate(scenes)), [_shown(j["first"]) for j in lot], p["id"]), scenes) or {}
+            for j in lot:
+                if got.get(j["key"]): out[j["key"]] = got[j["key"]]; known["own|" + j["key"]] = {"sign": mark[j["key"]], "eye": got[j["key"]]}
+            if bad := [j["key"] for j in lot if not got.get(j["key"])]: log(f"{len(bad)} of {len(lot)} paintings of {p['id']} could not be read: they are told plainly", "INFO", p["id"])
+        except Exception as e: log(f"the look at {len(lot)} paintings of {p['id']} brought nothing ({type(e).__name__}: {scrub(e)[:80]}): they are told plainly", "WARN", p["id"])
+    if todo and out:
+        try:
+            os.makedirs(os.path.join(wd, "fields"), exist_ok=True)
+            with open(os.path.join(wd, FILE), "w", encoding="utf-8", newline="\n") as f: json.dump(known, f)
+        except OSError: pass
+        if not up:
+            try:
+                from whatifs import decided as DEC
+                DEC.mark(CELL, p["id"])
+            except Exception as e: log(f"the mark of the look before the movement was not kept ({type(e).__name__})", "WARN", p["id"])
+    return out
+
+
 def judged(p, rows, seen, old=()):
     """{key: why} of the paintings that are not their scene's, each said once. Too many at once = the look is not believed. old = those called wrong at an earlier visit: what stands then is mostly they, and proves nothing against the look."""
     bad = {r["key"]: w for r in rows if r["key"] in seen and (w := wrong(seen[r["key"]], r["shot"]))}; new = set(seen) - set(old)
