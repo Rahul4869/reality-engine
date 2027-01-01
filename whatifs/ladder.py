@@ -742,7 +742,7 @@ def turn_of_film(fid):
     from whatifs import comicidea as CI
     from whatifs.core import set_setting
     d = next((d for x, d in CI.newest(CI.REC) if x.get("id") == str(fid)), None) or {}
-    kind = "dare" if _deal(d) else _turn_of({"dare": True, "hidden": str(d.get("hidden") or "").strip(), "wish": True}, turn)[0]
+    kind = "hidden" if _came_back(d) else "dare" if _deal(d) else _turn_of({"dare": True, "hidden": str(d.get("hidden") or "").strip(), "wish": True}, turn)[0]
     set_setting("OWN_COMMENT_STATE", json.dumps((state + [{"long": str(fid), "turn": kind}])[-OWN_KEEP:])); return kind
 
 DESC_MOST = 4900      # bytes: publish.clean_meta cuts the words under a film there, from their end
@@ -767,6 +767,11 @@ def _turn_of(parts, turn):
         if parts.get(k): return k, parts[k]
     return "", ""
 
+def _came_back(d):
+    """Job 116 (cell COMES_BACK): this film's hidden thing is a figure of an earlier film, and a look saw it: its first comment asks where it was seen, whoever's turn it is."""
+    from whatifs import filmlaws as FL
+    return str((d or {}).get("hidden") or "").strip() == FL.CAME_BACK_ASK
+
 def _deal(d):
     """1 Jan 2027: the deal of a long film's short record, whole and ending on its question; "" = its dare has not two sides with a reason each (every paper written before)."""
     from whatifs import filmlaws as FL
@@ -782,6 +787,9 @@ def _long_question(r, nxt=None, turn=None, told=None):
     d = next((d for x, d in CI.newest(CI.REC) if x.get("id") == r.get("id")), None) or {}
     lead = NM.name_line(NM.for_film(r.get("id"), d))
     def out(text): return "\n".join(x for x in (lead, text) if x)
+    if _came_back(d):
+        if told is not None: told.append("hidden")
+        return out(str(d["hidden"]).strip())
     if deal := _deal(d):
         if told is not None: told.append("dare")
         return out(deal)

@@ -150,3 +150,13 @@ def test_the_painter_paints_the_figure_not_the_word():
     scenes = [{"n": 1, "lines": [1, 2, 3], "place": "a kitchen"}]; sheets = [{"fields": [{"name": FP.field(1)}]}]
     assert FP.hide({"find": dict(FIND, what="cat", figure=WHO)}, scenes, sheets) == 1 and sheets[0]["fields"][0]["hidden"] == WHO
     sheets = [{"fields": [{"name": FP.field(1)}]}]; assert FP.hide({"find": FIND}, scenes, sheets) == 1 and sheets[0]["fields"][0]["hidden"] == "key"
+
+
+def test_the_first_comment_of_a_film_whose_figure_came_back_asks_where_it_was_seen_whoever_s_turn(monkeypatch, setting):
+    from whatifs import ladder as LAD
+    dare = {"claim": "The kettle knew all along.", "ask": "Who told the kettle first?", "a": "the cat", "b": "the clock", "for": "it purred", "against": "it ticked"}
+    rec = {"title": "t", "hidden": FL.CAME_BACK_ASK, "dare": dare, "ask": "what would you hum?"}
+    monkeypatch.setattr(CI, "newest", lambda kind: [({"id": "SC1"}, rec)] if kind == CI.REC else [])
+    for turn in LAD.TURNS:
+        told = []; assert LAD._long_question({"id": "SC1", "title": "t"}, turn=turn, told=told).endswith(FL.CAME_BACK_ASK) and told == ["hidden"]
+    rec["hidden"] = "Did you find the key?"; told = []; LAD._long_question({"id": "SC1", "title": "t"}, turn="wish", told=told); assert told != ["hidden"] or not LAD._deal(rec)
