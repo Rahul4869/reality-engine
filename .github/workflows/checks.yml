@@ -244,6 +244,10 @@ jobs:
         with:
           path: ~/.cache/huggingface
           key: reader-small-en-1
+      - name: The speech reader's model (small.en), fetched as the pipeline fetches it, before it must listen      # ADDED 06:50 UTC (Job 114): a fetch that fails is said here, not as a deaf reader
+        run: |
+          for k in 1 2 3; do python -c "from faster_whisper import WhisperModel; from whatifs.voiceheard import MODEL; WhisperModel(MODEL, device='cpu', compute_type='int8'); print('the model is here:', MODEL)" && exit 0; sleep 30; done
+          echo "::error::the speech reader's model could not be fetched"; exit 1
       - name: The speech reader hears two seconds of speech
         env:
           READER_MUST: "1"

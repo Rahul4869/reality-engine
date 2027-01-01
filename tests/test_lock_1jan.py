@@ -139,3 +139,12 @@ def test_false_is_the_install_of_before_and_true_or_no_answer_keeps_the_list(tmp
             return c
         monkeypatch.setattr(L, "_cell", read); L.gate(str(lst))
         assert (lst.read_text() == body) is kept and (ran == []) is kept, (cell, sheet)
+
+
+def test_the_reader_job_fetches_its_model_before_it_listens():
+    """ADDED 06:50 UTC (a): small.en is fetched the way the pipeline fetches it (faster_whisper.WhisperModel, whatifs/voiceheard.py MODEL), with retries, before the test that
+    must hear with it; a fetch that fails is said as such, not as a deaf reader."""
+    steps = yaml.safe_load(open(os.path.join(ROOT, ".github", "workflows", "checks.yml"), encoding="utf-8"))["jobs"]["reader"]["steps"]
+    test = next(k for k, s in enumerate(steps) if "tests/test_lock_1jan.py" in str(s.get("run")))
+    fetch = [k for k, s in enumerate(steps) if "WhisperModel" in str(s.get("run")) and "MODEL" in str(s.get("run"))]
+    assert fetch and fetch[0] < test and "for k in 1 2 3" in steps[fetch[0]]["run"]
