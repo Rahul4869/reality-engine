@@ -1,0 +1,28 @@
+{
+ "card_id": "two-painters-2jan",
+ "step": "stills",
+ "prev_runs": [],
+ "items": [
+  {
+   "key": "cast",
+   "kind": "pic_google_wide2k",
+   "text": "One wide 16:9 picture: three grown men side by side from head to boots, half turned to us, on plain light grey, at one scale. Grown-up 2D animated adventure drama, one hand: clean dark ink line, painted colour. Real adult proportions, head one seventh of the height, neck, shoulders, long legs; jaw, ears, a nose of one short ink line, stubble or beard, thick brows; small narrow natural eyes with dark irises, the same for everybody. Nobody round-headed, cute or anime. Muted. 1: tall, about 30, light brown skin, black stubble, olive helmet, long cobalt-blue winter coat, black belt, tall black boots, a tan bag with a red cross at his left hip. 2: heavy, about 50, dark skin, black beard, grey cap, mustard-yellow coat, green gloves. 3: long-limbed, about 30, pale, ginger hair and stubble, burnt-orange jacket, brown trousers, a grey cloth round the right thigh. No text, no frame."
+  },
+  {
+   "key": "page-a",
+   "kind": "pic_google_wide2k",
+   "text": "One wide 16:9 picture of four equal fields, two over two. The attached men, unchanged. Grown-up 2D animated adventure drama, one hand: clean dark ink line, painted colour. Real adult proportions, head one seventh of the height, neck, shoulders, long legs; jaw, ears, a nose of one short ink line, stubble or beard, thick brows; small narrow natural eyes with dark irises, the same for everybody. Nobody round-headed, cute or anime. Muted slate-blue frozen old city at dawn, one warm light. Top left: seen from afar, blue coat sprints toward us, small on wide ice. Top right: from high up, a hundred yards of empty ice, one tiny orange spot far across it. Bottom left: blue coat crouches behind a snowy stone kerb, fist on his bag, yellow coat and five grey soldiers beside him. Bottom right: orange jacket lies against dark stone, teeth clenched, hands on his thigh. No text, no frame.",
+   "refs": [
+    "cast"
+   ]
+  },
+  {
+   "key": "page-b",
+   "kind": "pic_gpt_wide",
+   "text": "One wide 16:9 picture of four equal fields, two over two. The attached men, unchanged. Grown-up 2D animated adventure drama, one hand: clean dark ink line, painted colour. Real adult proportions, head one seventh of the height, neck, shoulders, long legs; jaw, ears, a nose of one short ink line, stubble or beard, thick brows; small narrow natural eyes with dark irises, the same for everybody. Nobody round-headed, cute or anime. Muted slate-blue frozen old city at dawn, one warm light. Top left: seen from afar, blue coat sprints toward us, small on wide ice. Top right: from high up, a hundred yards of empty ice, one tiny orange spot far across it. Bottom left: blue coat crouches behind a snowy stone kerb, fist on his bag, yellow coat and five grey soldiers beside him. Bottom right: orange jacket lies against dark stone, teeth clenched, hands on his thigh. No text, no frame.",
+   "refs": [
+    "cast"
+   ]
+  }
+ ]
+}
