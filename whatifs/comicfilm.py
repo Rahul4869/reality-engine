@@ -233,7 +233,7 @@ def begin(now, private=False):
         _take(w, now, p["id"]); return p
     if why := method_off(): log(f"comic films: no new film is begun: {why}", "WARN"); return None
     r = _hit_next() or _next_of(_line()) or _turn(_far_first(_ready()))
-    if r: r.update(step="voice", begun=iso(now), **mark); r.pop("line_no", None); _keep(r, now); return r
+    if r: r.update(step="voice", begun=iso(now), **mark); r.pop("line_no", None); r.pop("month", None); _keep(r, now); return r
     r = _turn(_ordered())
     if r: r.update(step="script", begun=iso(now), stock=True, **mark); r.pop("picked", None); _keep(r, now); return r
     while not _refused_row(now) and (w := [x for x in ideas(now) if not x[1].get("laid")]):      # a film laid aside is never written anew
@@ -314,16 +314,41 @@ def line_most(now):
 
 def _line_goal(): return "painted" if S("COMIC_PAINT_AHEAD_ON", bool) else "directed"
 
+NEXT_STOP_H = 9.5      # so many hours before the free credit's last day begins nothing more is begun for the next month (9 January 2027, 20:00 in India)
+
+def next_month(p, now=None):
+    """Is this film of the line one of a month that has not begun? It is made ahead from what this month has left over; this month's count and money know nothing of it."""
+    return str(p.get("month") or "") > (now or now_utc()).strftime("%Y-%m")
+
+def _line_of_next(now, mine, theirs, most, goal):
+    """Once every film this month carries stands at its goal (mine), one of NEXT month's first films (cell COMIC_LINE_NEXT), or None: its directing by the free Claude credit alone, its voice only from what this month has over (governor.next_month_holds).
+    Only a paper that is finished and written to everything our films have taught so far, the strongest first."""
+    from whatifs import comicwrite as CW, governor as G
+    from whatifs.org import finance as FIN
+    n, there = max(0, S("COMIC_LINE_NEXT", int)), lambda d: d["step"] == goal or bool(d.get("line_no"))
+    if not n or len(mine) < most or not all(there(d) for d in mine[:max(0, most)]) or not FIN.wide_open(now, "story"): return None
+    until = parse_iso(str(FIN.credit(now).get("until") or "")[:10] + "T00:00:00Z"); purse = G.purse_films(now)
+    if not until or now >= until - dt.timedelta(hours=NEXT_STOP_H) or purse is not None and purse <= G.long_kept(now): return None
+    pays = lambda: G.next_month_holds(voice_inr(ORDER_S[1], most=True), now)[0]
+    for d in theirs:
+        after = parse_iso(d.get("after"))
+        if not there(d) and not (after and now < after) and (d["step"] != "lined" or pays()): return d
+    if len(theirs) >= n or not pays(): return None
+    ahead, had = _worlds_before(); near = [w for w in (ahead + had)[:1] if w]
+    d = next((d for d in _far_first(_ready()) if not d.get("mending") and not old_paper(d) and _world(d) not in near and not CW.new_points(d.get("law"))), None)
+    if d: d["month"] = (now.replace(day=1) + dt.timedelta(days=32)).strftime("%Y-%m")
+    return d
+
 def _line_next(now):
     """The film that gets its next part now, or None. Reading only. Never while a paid film waits for money, the money used is ahead of the days, or the month, fal's purse and the machine do not carry it beside every film before it (governor.films_now)."""
     from whatifs import comicwrite as CW, facts as FCT, flowplan as FP, governor as G, manage as MG
     if not (S("COMIC_ON", bool) and S("PAINTED_ON", bool) and FP.on()) or not (most := line_most(now)) or MG.paused() or S("CHANNEL_SHUT_AT") or method_off(): return None
     if _owed() or _voice_rest(now) or _budget_blocked(now) or _brake_row(None, now) or FCT.held(now) or not G.long_first(): return None
-    L, goal = _line(), _line_goal(); most = min(most, G.films_now(now) - (1 if current() else 0))
+    L, goal = _line(), _line_goal(); theirs = [d for d in L if next_month(d, now)]; L = [d for d in L if not next_month(d, now)]; month = G.films_now(now) - (1 if current() else 0); most = min(most, month)
     for d in L[:max(0, most)]:
         after = parse_iso(d.get("after"))
         if LINE_STEPS.index(d["step"]) < LINE_STEPS.index(goal) and not d.get("line_no") and not (after and now < after): return d
-    if len(L) >= most: return None
+    if len(L) >= most: return _line_of_next(now, L, theirs, month, goal)
     due = _due_soon(now) and not L      # its own film would begin first: it is taken as it lies
     ahead, had = _worlds_before(); near = [w for w in (ahead + had)[:1] if w]
     return next((d for d in _far_first(_ready()) if not d.get("mending") and not old_paper(d) and _world(d) not in near and (due or d.get("own_mend") or not CW.new_points(d.get("law")))), None)      # one the writer still mends at half price joins later
@@ -939,7 +964,7 @@ def _pays(p, what, need, after):
         for long_, rupees in fell: log(f"comic film {p['id']}: for its money {long_} falls (Rs {rupees:.0f} kept for what must come)", "INFO", p["id"])
         _keep(p)
         if f.get("loud") and not was.get("loud"): _left_out(p, "third loud cover", say=False)
-    ok, why = G.extras_allowed(n + rest, kind="film", ref=p["id"])
+    ok, why = G.next_month_holds(n) if next_month(p) else G.extras_allowed(n + rest, kind="film", ref=p["id"])      # a film of the next month pays its later steps there
     if not ok: raise Waits(f"money: {why}")
 
 @__import__("contextlib").contextmanager

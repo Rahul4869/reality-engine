@@ -765,7 +765,7 @@ def month_counted(top=None, now=None):
     cuts = (["shorts"] if shorts < want else []) + (["long films"] if n < planned_n else [])
     lines = [_mline("long_films", f"{n} long films at what a painted, moving film costs (Rs {price:,.0f} each)", n, n * price),
              *([_mline("stories_written", "less their stories that are written and wait, or that a free credit writes", G.stories_free(n, now), -off)] if (off := G.stories_off_inr(n, now)) else []),
-             *([_mline("line_free", "less what a free credit has paid already of the films in the line", 1, -gone)] if gone else []),
+             *([_mline("line_free", "less what a free credit or an earlier month has paid already of the films in the line", 1, -gone)] if gone else []),
              *([_mline("google_credit", "less what the Google credit proven this month still pays of Google's bills for them", 1, -google)] if (google := G.google_room_inr(now, n)) else []),
              _mline("machine", "their moving scenes past the machine's free dollars", n, PA.month_inr(n)),
              _mline("shorts", f"{shorts} Shorts, each staged anew from a scene of a film", shorts, own),
