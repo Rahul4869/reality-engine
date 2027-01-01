@@ -1967,11 +1967,24 @@ def post_wait(row, now=None):
     ready_at = pub + dt.timedelta(days=need_d)
     if now < ready_at:
         return f"scene Short #{nth} waits until {ready_at:%d %b %H:%M} UTC ({need_d}d after long film)"
-    if nth >= 2 and now < pub + dt.timedelta(days=APART_MOST_D) and _last_post_is_sibling(lid, sibs, now):      # job 95 (2): never two Shorts of ONE long film in a row
+    if nth >= 2 and now < pub + dt.timedelta(days=APART_MOST_D) and _last_post_is_sibling(lid, sibs, now) and _another_ready(lid, now):      # job 95 (2): never two Shorts of ONE long film in a row while another film's lies ready; an empty day is worse
         return f"scene Short #{nth} waits until another post is out, at most until {pub + dt.timedelta(days=APART_MOST_D):%d %b %H:%M} UTC"
     return ""
 
 APART_MOST_D = 6      # job 95 (2): the second Short of a film waits for another post at most until this day after the film
+
+def _another_ready(lid, now):
+    """Does a finished Short that is not of this long film lie ready to go out: a story of its own, or a scene of another film whose own day has come?"""
+    from whatifs import shorts2 as SH, shown as SHOWN
+    rows = store().rows("Specials"); films = {str(r.get("id")): r for r in rows if r.get("kind") == "setfilm"}; nth = {}
+    for r in sorted((r for r in rows if scene_of(r)), key=lambda r: (str(r.get("ts") or ""), str(r.get("id") or ""))): nth.setdefault(scene_of(r), []).append(str(r.get("id")))
+    for r in SH.on_way(rows, now):
+        other = scene_of(r)
+        if other == lid: continue
+        if not other: return True
+        long_ = films.get(other) or {}; pub = SHOWN.public_hour(long_, now) if long_.get("status") == "POSTED" and str(long_.get("yt_id") or "").strip() else None
+        if pub and now >= pub + dt.timedelta(days=after_d(nth[other].index(str(r.get("id"))) + 1)): return True
+    return False
 
 def _last_post_is_sibling(lid, sibs, now):
     """Job 95 (2): is our newest post on YouTube (tab Specials, POSTED, public by its hour) a Short of this same long film?"""
