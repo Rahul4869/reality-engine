@@ -142,6 +142,6 @@ def test_a_great_scene_google_does_not_make_is_none_of_its_bill(month, setting):
 
 def test_a_higher_top_of_films_keeps_money_only_for_films_the_money_and_the_weeks_pace_still_carry(month, setting, monkeypatch):
     """COMIC_FILMS_MONTH is a top: at 18 no rupee is kept for a film that cannot come, and the week's pace bounds the end of the month."""
-    setting("COMIC_WEEK_FIRST", "4"); setting("COMIC_WEEK_THEN", "4"); setting("COMIC_FILMS_MONTH", "15"); n = G.long_kept(JAN1); assert 0 < n < 15
+    monkeypatch.setattr(CF, "week_most", lambda n: 4); setting("COMIC_FILMS_MONTH", "15"); n = G.long_kept(JAN1); assert 0 < n < 15
     setting("COMIC_FILMS_MONTH", "18"); assert G.long_kept(JAN1) == n      # the money is the bound, and it is the same
     monkeypatch.setattr(G, "films_carried", lambda now, most, unread=None: most); assert G.long_kept(JAN1) == 18 and G.long_kept(JAN1.replace(day=25)) == 4 and G.long_kept(JAN1.replace(day=31)) == 1

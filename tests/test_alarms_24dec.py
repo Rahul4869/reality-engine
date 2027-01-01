@@ -140,7 +140,8 @@ SENDERS = lambda: {(os.path.basename(p), m) for p in __import__("glob").glob("wh
 
 def test_every_stop_has_its_own_name_and_says_what_goes_on_and_only_a_full_stop_is_called_production_stopped():
     from whatifs import builds, silence, release
-    keys = {m for _p, m in SENDERS()} | {builds.REFUSED_KEY + "special.yml", silence.KEY, release.WAIT_KEY + "2026-12-25T00:00:00Z", "pipeline_stop|stall|never"} | {f"pipeline_stop|channel_{w}" for w in ("same", "none", "unnamed", "stranger")}
+    keys = {m for _p, m in SENDERS()} - {"pipeline_stop|"} | {"pipeline_stop|torn|SCF1", "pipeline_stop|files|SCF1"} | {      # a key whose first word is a name in the code (ownfilm._card) stands here with its two words
+        builds.REFUSED_KEY + "special.yml", silence.KEY, release.WAIT_KEY + "2026-12-25T00:00:00Z", "pipeline_stop|stall|never"} | {f"pipeline_stop|channel_{w}" for w in ("same", "none", "unnamed", "stranger")}
     assert len(keys) >= 18, keys
     for k in sorted(keys):
         s = NT.stand({"kind": "pipeline_stop", "dedupe_key": k, "text": "x"}); head = NT.headline({"kind": "pipeline_stop", "dedupe_key": k})

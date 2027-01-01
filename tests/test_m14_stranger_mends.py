@@ -3,6 +3,7 @@ import copy, datetime, json, os
 import pytest
 import time_machine
 from whatifs import comiccheck as CC, comicfilm as CF, core, models as M, paintfilm as PF, release as REL, setfilm as SF, viewer as VW
+import tests.test_realwalk_28dec      # noqa: F401 (read while the real checker stands: it keeps the real prices of its looks)
 from tests.test_paintfilm_28dec import NOW, Killed, clean_paint, lines9, road, script_of, seed      # noqa: F401 (road and clean_paint are fixtures)
 
 FID = "SCM14"
