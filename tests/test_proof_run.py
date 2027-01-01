@@ -29,7 +29,7 @@ def test_every_other_write_to_the_sheet_is_held_back(net):
     for t in TAB:
         if t not in PR.TABS: does.append(lambda t=t: st.append(t, [{tab(t): "x"}]))
         does += [lambda t=t: st.replace(t, [{tab(t): "x"}]), lambda t=t: st.cut_top(t, 1, [])]
-        if t != "Orders_Out": does += [lambda t=t: st.update(t, tab(t), "x", {TAB[t][1]: "y"}), lambda t=t: st.update_many(t, tab(t), {"x": {TAB[t][1]: "y"}}), lambda t=t: st.update_where(t, {tab(t): "x"}, {TAB[t][1]: "y"})]
+        if t != "Orders_Out": does += [lambda t=t: st.update(t, tab(t), "x", {TAB[t][-1]: "y"}), lambda t=t: st.update_many(t, tab(t), {"x": {TAB[t][-1]: "y"}}), lambda t=t: st.update_where(t, {tab(t): "x"}, {TAB[t][-1]: "y"})]
     for k, do in enumerate(does):
         n = PR.COUNT["refused"]
         try: do()
