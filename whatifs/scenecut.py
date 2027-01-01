@@ -81,6 +81,40 @@ def free_most():
     if PA.own_only(): n = max(n, limit() - 1)      # our own movement: the first Short gets upright paintings of its own, every further one is staged from those its film has; the cell at 3 stages the first one so too
     return max(0, min(limit(), n))
 
+def upright_fields():
+    """How many pictures of a further Short are painted upright (cell FREE_UPRIGHT_FIELDS: its first, then its deeds'); 0 = none. Only with our own movement: nothing else stages a Short from the wide paintings (free_most)."""
+    from whatifs import paintalive as PA
+    try: n = int(S("FREE_UPRIGHT_FIELDS", int))
+    except Exception: return 0
+    return max(0, n) if PA.own_only() else 0
+
+def upright_pays(lid, inr, shorts, now):
+    """THE MONEY GATE of those pictures: may `inr` rupees, the price of ALL their pages, be spent? Only what nothing else is counted on: the film's stop keeps what each of its `shorts` Shorts still to be made asks,
+    the month keeps its reserve, every long film still to come its whole price with its Shorts, and every Short that films made already still wait for. What cannot be read is a no: the Short is then made as before."""
+    try:
+        from whatifs import comicfilm as CF, governor as G, paintalive as PA, shorts2 as SH
+        if G.costs_unread() or CF._had(lid) + inr + shorts * G.SHORT_ASKS_INR > _film_stop(lid) + 1e-9: return False
+        if not SH._budget_ok(inr + G.SHORT_ASKS_INR, now, free=True)[0]: return False
+        if not (G.long_first() and PA.planned()): return True
+        n = G.long_kept(now); each, made = G.furthers_inr(now)
+        over = G.film_room_inr(now=now) - G.reserve_left_inr(now) - G.long_keep_inr(n) + G.paid_ahead_inr(n, now) - G.firsts_owed_inr(now) - made - n * (G.film_short_inr() + each)
+        return inr <= over + 1e-9
+    except Exception as x: log(f"whether the upright openings of {lid} are paid for could not be read ({type(x).__name__}: {scrub(x)[:80]}): they are not bought", "WARN", lid); return False
+
+def _upright_openings(lid, st, script, voice, ups, src, lost, now):
+    """A further Short, staged from the wide paintings, gets its first picture and its deed's painted upright (flowplan.openings), on pages it shares with the further Shorts the film has chosen already: (its views, who would still be lost)."""
+    from whatifs import flowplan as FP, paintcut as PC
+    p = st["now"]; k = upright_fields()
+    if not k or not FP.on() or not FP.of(script): return ups, lost
+    try:
+        good = sum(1 for x in st["made"] if not x.get("failed")); stood = list(PC.STOOD); others = []
+        for c in st["plan"][:max(0, limit() - good - 1)]:
+            try: others.append(painted_cut(script, voice, c, src))
+            except Exception as x: log(f"scene of {lid}: a Short chosen for later could not be laid out ({type(x).__name__}): its pictures are painted on its own day", "WARN", lid)
+        PC.STOOD[:] = stood      # what stood plainest in those is not this Short's
+        return FP.openings(lid, script, p, st.setdefault("free_up", {}), [ups, *others], src, lost, k, lambda: _keep(lid, st, now), lambda inr: upright_pays(lid, inr, max(1, limit() - good), now))
+    except Exception as x: log(f"scene of {lid}: its upright openings were not painted ({type(x).__name__}: {scrub(x)[:120]}): it is made as before", "WARN", p["ep"]); return ups, lost
+
 def free_short(p):
     """Is this Short made of its film's own moved scenes alone? p["new"] names the pictures that must be painted or moved anew; an empty list = none. Nobody has said it = no."""
     return bool(free_most() and isinstance(p, dict) and isinstance(p.get("new"), list) and not p["new"])
@@ -1886,7 +1920,7 @@ def _state(lid):
     r = next((r for r in ST.rows(KIND) if r.get("id") == lid), None)
     try: d = json.loads((r or {}).get("json") or "{}")
     except ValueError: d = {}
-    return {"made": d.get("made") or [], "now": d.get("now"), "plan": d.get("plan") or [], "no": d.get("no") or "", **{k: d[k] for k in ("picks", "rest", "wait", "said", "marks_tries") if d.get(k)}, **({"marks": d["marks"]} if isinstance(d.get("marks"), list) else {})}      # marks: Job 88's little stories, asked once a film ([] = none stood)      # picks: visits that broke while its scene was chosen; rest: put aside until then by a fault of our own
+    return {"made": d.get("made") or [], "now": d.get("now"), "plan": d.get("plan") or [], "no": d.get("no") or "", **{k: d[k] for k in ("picks", "rest", "wait", "said", "marks_tries", "free_up") if d.get(k)}, **({"marks": d["marks"]} if isinstance(d.get("marks"), list) else {})}      # marks: Job 88's little stories, asked once a film ([] = none stood)      # picks: visits that broke while its scene was chosen; rest: put aside until then by a fault of our own
 
 def _rests(st, now): return any((t := parse_iso(st.get(k))) and now < t for k in ("rest", "wait"))
 
@@ -2305,6 +2339,7 @@ def _run(lid, now):
         ups, lost = _upright_views(lid, script, voice, p, src)
         from whatifs import comicfilm as CF, flowplan as FP
         if not own: ups, lost = FP.short(lid, script, p, ups, src, lost, lambda: _keep(lid, st, now), lambda inr: CF._had(lid) + inr <= _film_stop(lid) + 1e-9 and SH._budget_ok(inr, now)[0])      # a flowing film's scenes are painted anew for the phone, never cut out of the wide picture
+        else: ups, lost = _upright_openings(lid, st, script, voice, ups, src, lost, now)      # a further Short: at least its first picture and its deed upright (FREE_UPRIGHT_FIELDS); without the money it is made as before
         if lost and not own and FP.on() and FP.of(script): _keep(lid, st, now); _step_back(lid, now); return {"ok": False, "waits": "its upright paintings are not all there yet", "id": ep}      # no scene is put aside for a painting that could not be bought today: it is asked again until its days are over
         if lost:
             log(f"scene of {lid}: scene {p['scene']} is not drawn, somebody would be outside the phone picture: {'; '.join(lost[:3])}", "WARN", ep)

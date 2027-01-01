@@ -21,7 +21,7 @@ STYLE_SENTENCE = ("The FIRST attached picture is the drawing style and nothing e
                   "Take over only how it is drawn: not its people, not their clothes, not its things, not its poses.")
 FOOD = re.compile(r"\b(?:eats?|eating|ate|bites?|chews?|food|cakes?|pies?|sauce|ketchup|jam|soup|stew|chocolate|pizza|tomato(?:es)?|berr(?:y|ies)|cherr(?:y|ies)|feast|crumbs?|burgers?|noodles|meat|bread)\b", re.I)
 FOOD_SAY = "Food on a face is a pale orange-brown smear, never red, never a drop."      # 1 Jan 2027: a red drop on a cheek was read as blood
-FLOW_SENTENCE = "The first attached picture shows only how we draw: line, faces, proportions; nobody and nothing in it is in this film. Light, weather and colour come from the scene, never from it; no star, sign or mark of it is copied."      # K30 L: with flow.jpg, on every flowing sheet and its thumbnail
+FLOW_SENTENCE = "The first attached picture shows only how we draw; nobody and nothing in it is in this film, not its light, colours or any corner mark."      # K30 L: with flow.jpg, on every flowing sheet and its thumbnail
 # said to the painter at the door (never part of a sheet's key). Only what is wanted is named: a thing named is painted
 LEGS_SAY = "Where a standing person's legs are apart, the gap shows only the place behind."
 SKIN_SAY = "The skin round every mouth is clean and of one even colour."

@@ -30,7 +30,7 @@ def look(monkeypatch, *said):
 # ------------------------------------------------------------------ the words of the order
 def test_the_order_keeps_three_things_sharp_and_the_ground_coloured():
     t = LC.TEMPLATE; assert "AT MOST THREE THINGS are sharp" in t and "never black" in t and "dark rich background" not in t
-    assert "one calm empty stretch of sky behind the words" in LC.BUILD and "a quarter of the head's width" in LC.OURS and "different heights" in LC.OURS and "ONE clear, lit colour" in LC.OURS
+    assert "one calm empty stretch of sky behind the words" in LC.BUILD and "Brow and eye of each are read at thumb size" in LC.OURS and "different heights" in LC.OURS and "ONE clear, lit colour" in LC.OURS
     w = LC.BUILDS["WISH"] + LC.RULE_C["WISH"]; assert "delighted" not in w and "almost bored" in w and "one corner of the mouth up" in w and "cannot believe it" in w
     idea = {"situation": "a kettle sings", "hero": "stands calm", "others": "a cat stares", "place": "a kitchen", "word": "it sings", "from_line": 0}
     for paper in ({}, {"tell_kind": "WISH"}, {"tell_kind": "DANGER"}, {"tell_kind": "LOVE"}):

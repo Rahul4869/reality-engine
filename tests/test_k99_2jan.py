@@ -1,7 +1,10 @@
-"""K99 (2 Jan 2027): second poses painted on purpose."""
+"""K99 (2 Jan 2027): second poses painted on purpose, and upright openings for every Short."""
+import datetime as dt
 import pytest
-from whatifs import core, flowplan as FP, paintalive as PA, paintbuy as PB, paintfilm as PF, paintpage as PG
+from whatifs import comicfilm as CF, core, flowplan as FP, governor as G, paintalive as PA, paintbuy as PB, paintcut as PC, paintfilm as PF, paintpage as PG, scenecut as SC, setfilm as SF, shotjump as SJ
 from tests.test_flowplan_30dec import LINES, answer, film
+from tests.test_freeshorts_1jan import gate      # a fixture: a public film whose Short is chosen
+from tests.test_scenecut_26dec import LID, NOW
 
 PEOPLE = [{"name": "Nora", "called": "the tall woman", "look": "a woman", "clothes": "a red coat"}]
 PULLS, RUNS = "The tall woman pulls the rope hard.", "The tall woman runs across the yard."
@@ -89,3 +92,50 @@ def test_a_directed_film_keeps_its_reserve_and_says_how_many(own, tmp_path, monk
     painted = PF.prepare(p, script, v, wd)["painted"]; two = painted["second"]
     assert two and apart(two) and any(f"{len(two)} second poses are reserved" in x for x in said)
     assert {FP.field(n) + FP.THEN for n in two} <= {f["name"] for s in painted["sheets"] for f in s["fields"]}
+
+
+# ------------------------------------------------------------------ the further Shorts
+def painted_film(tmp_path, monkeypatch, setting):
+    def ask(role, prompt, step="", **k): return answer(prompt)
+    p, script, v, wd, bought = film(tmp_path, monkeypatch, setting, ask, lines=LINES * 2); PF.prepare(p, script, v, wd)
+    return script, v, wd, bought
+
+
+def views(script, *at):
+    S = script["painted"]["shots"]
+    return [{"w": 1080, "h": 1920, "fps": 30, "secs": S[k]["secs"], "at": k, "trim": {"skip": 0.0, "whole": S[k]["secs"]}, "layers": [{"pic": "wide.png"}]} for k in at]
+
+
+def upright(ups): return [P["layers"][0]["pic"] != "wide.png" for P in ups]
+
+
+def test_the_further_shorts_first_picture_and_deed_are_painted_upright_on_one_page(tmp_path, monkeypatch, setting):
+    script, _v, wd, bought = painted_film(tmp_path, monkeypatch, setting); n = len(bought); up, p, asked = {}, {"ep": "SH2"}, []
+    one, two = views(script, 0, 1, 2), views(script, 3, 4, 5)
+    got, lost = FP.openings("FLOWFILM", script, p, up, [one, two], wd, ["shot 1: Tim is outside"], 2, lambda: None, lambda inr: asked.append(inr) or True)
+    assert len(bought) == n + 1 and "four equal tall fields" in bought[-1]["text"] and lost == [] and upright(got)[0] and sum(upright(got)) == 2 and len(p["flow_up"]["fields"]) == 2
+    assert asked[0] >= PB.sheet_inr()      # the page is counted before it is bought
+    later, _l = FP.openings("FLOWFILM", script, {"ep": "SH3"}, up, [views(script, 3, 4, 5)], wd, [], 2, lambda: None, lambda inr: True)
+    assert len(bought) == n + 1 and upright(later)[0] and sum(upright(later)) == 2      # its pictures were on the first one's page
+
+
+def test_without_the_money_for_all_pages_nothing_is_bought(tmp_path, monkeypatch, setting):
+    script, _v, wd, bought = painted_film(tmp_path, monkeypatch, setting); n = len(bought); p = {"ep": "SH2"}
+    got, lost = FP.openings("FLOWFILM", script, p, {}, [views(script, 0, 1)], wd, ["shot 1: Tim is outside"], 2, lambda: None, lambda inr: False)
+    assert len(bought) == n and upright(got) == [False, False] and lost == ["shot 1: Tim is outside"] and "flow_up" not in p
+
+
+@pytest.mark.parametrize("cell,room,had,pages", [("2", 1e6, 0.0, 1), ("2", 0.0, 0.0, 0), ("2", 1e6, 1e9, 0), ("0", 1e6, 0.0, 0)])
+def test_the_money_gate_refuses_the_pages_and_the_short_still_comes(gate, tmp_path, monkeypatch, setting, cell, room, had, pages):
+    script, v, _wd, bought = painted_film(tmp_path, monkeypatch, setting); n = len(bought); drawn = []
+    setting("MOVERS", "own"); setting("SCENE_SHORTS", "3"); setting("FREE_UPRIGHT_FIELDS", cell)
+    monkeypatch.setattr(SC, "_load", lambda path: script if path.endswith("script.json") else v); monkeypatch.setattr(SC, "_painted", lambda s: True); monkeypatch.setattr(SC, "carried", lambda *a: True)
+    monkeypatch.setattr(SC, "_upright_views", lambda *a: (views(script, 0, 1), [])); monkeypatch.setattr(SC, "pieces", lambda *a: [(0.0, 5.0, 5.0)]); monkeypatch.setattr(PA, "phone", lambda *a, **k: 1.0)
+    monkeypatch.setattr(PC, "draw", lambda ups, *a: drawn.append(upright(ups))); monkeypatch.setattr(SJ, "short", lambda *a: None); monkeypatch.setattr(SF, "_store", lambda *a, **k: None)
+    monkeypatch.setattr(SC, "_clothes", lambda *a: None); monkeypatch.setattr(SC, "_finish", lambda lid, st, p, *a: {"ok": True, "id": p["ep"]})
+    from whatifs import facewhole as FW, finish as FIN
+    monkeypatch.setattr(FW, "known", lambda ups, *a: ups); monkeypatch.setattr(FIN, "first_light", lambda ups, *a: ups)
+    monkeypatch.setattr(G, "film_room_inr", lambda *a, **k: room); monkeypatch.setattr(CF, "_had", lambda lid: had)
+    out, st, _asked = gate(good=1, new=[], tries=0, words_done=True, hook="x", t0=0.0, t1=5.0, i=0, j=0)
+    assert out["ok"] and drawn == [[bool(pages)] * 2] and len(bought) == n + pages
+    assert bool(st.get("free_up")) == bool(pages)      # the film keeps its pages for its next Short

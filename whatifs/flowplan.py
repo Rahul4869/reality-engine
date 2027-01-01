@@ -1584,24 +1584,30 @@ def short_inr(usual=False):
     return 3 * 1.2 * (PB.sheet_inr() + float(STR.look_usual() if usual else STR.look_inr())) + PA.looks_inr(1, True, usual)
 
 
-def _short(lid, script, p, ups, src, lost, keep, fits, buy, look):
-    from whatifs import paintbuy as PB, paintfilm as PF, paintshot as PS, scenerules as SR, sellers as SL, skins as SK, storyrun as STR, tellkind as TK
-    flow, shots_ = of(script), (script.get("painted") or {}).get("shots") or []
-    if not on() or not flow: return ups, lost
-    views = [(i, P, shots_[P["at"]]) for i, P in enumerate(ups) if isinstance(P, dict) and isinstance(P.get("at"), int) and 0 <= P["at"] < len(shots_) and isinstance(shots_[P["at"]].get("flow"), dict)]
-    begin_ = {}      # one painting a scene, in the pose from which the part that is shown begins
+def _tall_views(ups, shots_):
+    """[(place, view, its shot)] of the views that show a flowing scene."""
+    return [(i, P, shots_[P["at"]]) for i, P in enumerate(ups) if isinstance(P, dict) and isinstance(P.get("at"), int) and 0 <= P["at"] < len(shots_) and isinstance(shots_[P["at"]].get("flow"), dict)]
+
+
+def _tall_scenes(views):
+    """(the scenes to paint upright, {number: (seconds skipped, shot)}): one painting a scene, in the pose from which the part that is shown begins."""
+    begin_ = {}
     for _i, P, s in views:
         skip = float((P.get("trim") or {}).get("skip") or 0); begin_[s["n"]] = min(begin_.get(s["n"], (skip, s))[0], skip), s
     scenes = []
     for n, (skip, s) in begin_.items():
         f = s["flow"]; now = steps(s, skip, max(1.0, s["secs"] - skip))[0]["does"]
         scenes.append({"n": n, "place": f["place"], "view": f["view"], "who": [x["name"] for x in f["who"]], **({"worn": f["worn"]} if f.get("worn") else {}), **{k: f[k] for k in ("state", "under", "changes") if f.get(k)}, **({"power": f["power"]} if f.get("power") else {}), **({"also": f["also"]} if f.get("also") else {}), "first": f["first"] if skip < 1.0 else f"{f['first']} It is painted a moment later, as this begins: {now}"})
-    if not scenes: return ups, lost
-    ep, up = p["ep"], p.setdefault("flow_up", {"fields": {}, "tried": {}}); sheets = scene_sheets(scenes, flow["people"], pre="up_", tall=True, power=flow.get("power_look")); one = PB.sheet_inr() + float(STR.look_inr())
-    SR.apart(sheets, flow); of_kind(sheets, script.get("paper"))
-    pay = buy or (lambda kind, text, _ep, path, refs=(): SL.buy(kind, text, lid, path, refs=refs, model=PB.film_painter(lid, kind)))      # booked on the film: its stop is the one that is asked; K89D: its own painter
-    PB.deed_share(up, sheets, great_sheets([sh for sh in sheets if not up["tried"].get(sh["id"])], flow["scenes"], PF.paper_shots(script)))      # K33 e: the Short's own third
-    fields_ = (script.get("painted") or {}).get("fields") or {}; has = lambda n: any(f in up["fields"] for f in (field(n, "up_"), field(n, "up_") + "_b"))
+    return scenes, begin_
+
+
+def _tall_paint(lid, script, ep, up, sheets, begin_, src, keep, fits, buy, look):
+    """The painter of upright sheets for the Shorts of film `lid` (booked on the film: its stop is the one that is asked); its answer: paint(sheet), False = no room for it."""
+    from whatifs import paintbuy as PB, paintfilm as PF, sellers as SL, skins as SK, storyrun as STR
+    one = PB.sheet_inr() + float(STR.look_inr())
+    pay = buy or (lambda kind, text, _ep, path, refs=(): SL.buy(kind, text, lid, path, refs=refs, model=PB.film_painter(lid, kind)))      # K89D: its own painter
+    PB.deed_share(up, sheets, great_sheets([sh for sh in sheets if not up["tried"].get(sh["id"])], of(script)["scenes"], PF.paper_shots(script)))      # K33 e: the Short's own third
+    fields_ = (script.get("painted") or {}).get("fields") or {}
     def wide(f):
         """The wide film's own painting of this field's scene, None where it borrows another's: the upright one is held beside it."""
         s = begin_[int(re.search(r"_s(\d+)", f["name"])[1])][1]; pic = str((fields_.get(s["layers"][0]["place"]) or {}).get("pic") or "")
@@ -1614,21 +1620,19 @@ def _short(lid, script, p, ups, src, lost, keep, fits, buy, look):
     def paint(sh):
         """One upright sheet: False = no room for it under the film's stop."""
         if all(f["name"] in up["fields"] for f in sh["fields"]) or up["tried"].get(sh["id"], 0) >= 2: return True
-        if not fits(one): log(f"the upright scenes of {ep}: no room for the sheet {sh['id']} under the film's stop", "WARN", ep); return False
+        price = PB.sheet_inr(sh) + float(STR.look_inr()) if sh.get("layout") == "row6" else one
+        if not fits(price): log(f"the upright scenes of {ep}: no room for the sheet {sh['id']} under the film's stop", "WARN", ep); return False
         up["tried"][sh["id"]] = up["tried"].get(sh["id"], 0) + 1; keep(); cast = refs(lid, src, sh, (script.get("painted") or {}).get("sheets"))
         rec = PB.sheet_ready(ep, dict(sh, text=order(sh, [c for c, _f in cast]), refs=[("", f) for _c, f in cast], beside=[wide(f) for f in sh["fields"]]), src, buy=pay, pays=lambda need: fits(need), look=look, tally=(up, keep))
         if rec.get("ready"): up["fields"].update({f["name"]: os.path.relpath(f["file"], src).replace(os.sep, "/") for f in rec["fields"] if f.get("ok")}); up.setdefault("cut", []).extend(rec.get("cut") or ()); up["tried"][sh["id"]] = 2; keep()      # taken, also with a field left out: never looked at or paid again
         else: log(f"the upright sheet {sh['id']} of {ep} is not usable: {rec.get('fault')}", "WARN", ep)
         return True
-    for sh in sheets:
-        if not paint(sh): break
-    gone = [s for s in scenes if not has(s["n"]) and any(up["tried"].get(sh["id"], 0) >= 2 and any(f["name"] in up["fields"] for f in sh["fields"]) for sh in sheets if any(f["name"] == field(s["n"], "up_") for f in sh["fields"]))]
-    # K96 2: one only cut off by its field is not painted again for that: the wide film's painting of its scene serves. One whose wide view is borrowed joins the page ordered anyway; the Short's first picture alone may be bought by itself.
-    cut = [s for s in gone if field(s["n"], "up_") in up.get("cut", ())]; bare = [s for s in cut if begin_[s["n"]][1]["flow"].get("lent")]; gone = [s for s in gone if s not in cut]
-    gone = (gone + bare)[:4] if gone else [s for s in bare if s is scenes[0]]
-    if gone:      # left out as wrong while its neighbours were right: painted once more, one sheet a Short; wrong again = the wide painting serves
-        more = dict(scene_sheets(gone, flow["people"], pre="up_", tall=True, power=flow.get("power_look"))[0], id="up_again"); of_kind([more], script.get("paper"))
-        if paint(more): up["tried"]["up_again"] = 2; keep()      # no room today is no try
+    return paint
+
+
+def _tall_lay(ups, views, up, src):
+    """Each view whose scene has an upright painting shows it: the places in `ups` that were changed."""
+    from whatifs import paintshot as PS, skins as SK
     done = set()
     for i, P, s in views:
         pic = next((up["fields"][f] for f in (field(s["n"], "up_"), field(s["n"], "up_") + "_b") if f in up["fields"]), None)
@@ -1644,5 +1648,91 @@ def _short(lid, script, p, ups, src, lost, keep, fits, buy, look):
         Q["layers"][0]["flow"] = hashlib.sha256(json.dumps([s["n"], round(skip, 2), s["flow"]["goes"]], sort_keys=True).encode()).hexdigest()[:12]; Q["at"] = P["at"]
         if P.get("trim"): Q["trim"] = copy.deepcopy(P["trim"])
         ups[i] = Q; done.add(i)
+    return done
+
+
+def _found(lost, done): return [x for x in lost if not (re.match(r"shot (\d+):", x) and int(re.match(r"shot (\d+):", x)[1]) - 1 in done)]
+
+
+def _short(lid, script, p, ups, src, lost, keep, fits, buy, look):
+    from whatifs import scenerules as SR
+    flow, shots_ = of(script), (script.get("painted") or {}).get("shots") or []
+    if not on() or not flow: return ups, lost
+    views = _tall_views(ups, shots_); scenes, begin_ = _tall_scenes(views)
+    if not scenes: return ups, lost
+    ep, up = p["ep"], p.setdefault("flow_up", {"fields": {}, "tried": {}}); sheets = scene_sheets(scenes, flow["people"], pre="up_", tall=True, power=flow.get("power_look"))
+    SR.apart(sheets, flow); of_kind(sheets, script.get("paper"))
+    paint = _tall_paint(lid, script, ep, up, sheets, begin_, src, keep, fits, buy, look); has = lambda n: any(f in up["fields"] for f in (field(n, "up_"), field(n, "up_") + "_b"))
+    for sh in sheets:
+        if not paint(sh): break
+    gone = [s for s in scenes if not has(s["n"]) and any(up["tried"].get(sh["id"], 0) >= 2 and any(f["name"] in up["fields"] for f in sh["fields"]) for sh in sheets if any(f["name"] == field(s["n"], "up_") for f in sh["fields"]))]
+    # K96 2: one only cut off by its field is not painted again for that: the wide film's painting of its scene serves. One whose wide view is borrowed joins the page ordered anyway; the Short's first picture alone may be bought by itself.
+    cut = [s for s in gone if field(s["n"], "up_") in up.get("cut", ())]; bare = [s for s in cut if begin_[s["n"]][1]["flow"].get("lent")]; gone = [s for s in gone if s not in cut]
+    gone = (gone + bare)[:4] if gone else [s for s in bare if s is scenes[0]]
+    if gone:      # left out as wrong while its neighbours were right: painted once more, one sheet a Short; wrong again = the wide painting serves
+        more = dict(scene_sheets(gone, flow["people"], pre="up_", tall=True, power=flow.get("power_look"))[0], id="up_again"); of_kind([more], script.get("paper"))
+        if paint(more): up["tried"]["up_again"] = 2; keep()      # no room today is no try
+    done = _tall_lay(ups, views, up, src)
     log(f"phone version {ep}: {len(done)} of its {len(ups)} views have an upright painting of their own", "INFO" if len(done) == len(views) else "WARN", ep)
-    return ups, [x for x in lost if not (re.match(r"shot (\d+):", x) and int(re.match(r"shot (\d+):", x)[1]) - 1 in done)]
+    return ups, _found(lost, done)
+
+
+# ------------------------------------------------------------------ the further Shorts: their first picture and their deed, upright
+def opening_views(views, k):
+    """Of a Short's views [(place, view, shot)], one a scene, those whose pictures are painted upright, k at most: the scene it begins with, then its deeds, the strongest first (strongest)."""
+    if not views or k < 1: return []
+    by = {}
+    for v in views: by.setdefault(v[2]["n"], v)
+    first = views[0][2]["n"]
+    told = [{"n": n, "secs": s["secs"], "goes": s["flow"].get("goes"), "hits": s.get("hits"), "power": s["flow"].get("power")} for n, (_i, _P, s) in by.items()]
+    deeds = [s["n"] for s in strongest(told) if s["n"] != first]
+    return [by[n] for n in [first, *deeds, *(n for n in by if n != first and n not in deeds)][:k]]
+
+
+def openings(lid, script, p, up, shorts, src, lost, k, keep, fits, buy=None, look=None):
+    """A further Short of a film is staged from the wide paintings; this paints its first picture and the picture of its deed upright (k pictures a Short). All such pictures of the further Shorts still to be made go together on as few upright pages as possible.
+    shorts = the views of each of those Shorts, this one (p) first. up = the film's record of these pages. fits(rupees) is asked for ALL the pages before one is bought: no = nothing is bought and the Short is made as before.
+    -> (this Short's views, who would still be lost). A painting that is not made leaves its view as it was."""
+    ups = shorts[0]
+    try: return _openings(lid, script, p, up, shorts, src, lost, k, keep, fits, buy, look)
+    except Exception as e: log(f"the upright openings of {p.get('ep')} were not painted ({type(e).__name__}: {scrub(e)[:120]}): it is staged from the wide paintings", "WARN", p.get("ep")); return ups, lost
+
+
+def _openings(lid, script, p, up, shorts, src, lost, k, keep, fits, buy, look):
+    from whatifs import paintbuy as PB, scenerules as SR, storyrun as STR
+    flow, shots_, ups = of(script), (script.get("painted") or {}).get("shots") or [], shorts[0]
+    if not on() or not flow or k < 1: return ups, lost
+    for key, empty in (("fields", {}), ("tried", {}), ("asked", {})): up.setdefault(key, empty)
+    has = lambda n: any(f in up["fields"] for f in (field(n, "up_"), field(n, "up_") + "_b"))
+    want, begin_ = {}, {}
+    for views_ in shorts:
+        mine = _tall_views(views_, shots_); scenes, starts = _tall_scenes(mine); by = {s["n"]: s for s in scenes}
+        for _i, _P, shot in opening_views(mine, k):
+            n = shot["n"]
+            if n not in want and not has(n) and up["asked"].get(str(n), 0) < 2: want[n], begin_[n] = by[n], starts[n]
+    if want:
+        scenes = [want[n] for n in sorted(want)]; m = len(scenes)
+        pages = [6] * (m // 6) + ([4] if 0 < m % 6 <= 4 else [6] if m % 6 else [])      # as few as there can be: a page of four, or of six
+        sheets = scene_sheets(scenes, flow["people"], pre="open_", tall=True, power=flow.get("power_look"), pages=pages, field_pre="up_")
+        for sh, n in zip(sheets, pages):      # named by its scenes: a job that broke off over a page finds it again, paid once
+            sh["id"] = "open_" + "_".join(str(q) for q in sorted({int(re.search(r"_s(\d+)", f["name"])[1]) for f in sh["fields"]}))
+            if n == 6: sh["layout"] = "row6"
+        SR.apart(sheets, flow); of_kind(sheets, script.get("paper"))
+        cost = sum(PB.sheet_inr(sh if sh["layout"] == "row6" else None) + float(STR.look_inr()) for sh in sheets)
+        if fits(cost):
+            paint = _tall_paint(lid, script, f"{lid}_open", up, sheets, begin_, src, keep, fits, buy, look)
+            for sh in sheets:
+                before = up["tried"].get(sh["id"], 0)
+                if not paint(sh): break
+                if up["tried"].get(sh["id"], 0) > before:      # it was ordered; a page that was taken is never ordered again for a picture left out of it
+                    taken = up["tried"][sh["id"]] >= 2
+                    for n in want:
+                        if any(f["name"].startswith(field(n, "up_")) for f in sh["fields"]): up["asked"][str(n)] = 2 if taken else up["asked"].get(str(n), 0) + 1
+            keep()
+        else: log(f"scene of {lid}: no money for the upright openings of its further Shorts (Rs {cost:.0f}, {len(sheets)} page(s)): the Short is made as before", "INFO", p.get("ep"))
+    views = _tall_views(ups, shots_); done = _tall_lay(ups, views, up, src)
+    if done:      # what this Short shows is on its own record too: a mend of it finds them (scenemend)
+        names = [f for i, _P, s in views if i in done for f in (field(s["n"], "up_"), field(s["n"], "up_") + "_b") if f in up["fields"]]
+        p["flow_up"] = {"fields": {f: up["fields"][f] for f in names}, "tried": {}}; keep()
+    log(f"phone version {p.get('ep')}: {len(done)} of its {len(ups)} views have an upright painting of their own (its first picture and its deed)", "INFO", p.get("ep"))
+    return ups, _found(lost, done)

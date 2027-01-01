@@ -8,7 +8,7 @@ OLD = "hot magenta neon from one side and electric cyan from the other"
 
 
 def film(kind): return {"title": "Title One", "lines": [{"say": "a b", "seen": "c"}], "paper": {"tell_kind": kind, "people": [{"name": "Ann", "looks": "a green coat"}]}}
-def glow(text): return re.search(r"a loud neon glow[^.]*?along every edge", text).group()
+def glow(text): return re.search(r"strong painted light[^.]*?along every edge", text).group()
 
 
 def test_every_kind_keeps_the_loud_glow_in_its_own_colour(setting):
@@ -28,7 +28,7 @@ def test_the_words_colour_still_stands_nowhere_else(setting):
     for kind, colour, gone in (("LOVE", "hot magenta", "violet"), ("WISH", "molten gold with a gold glow", "gold"), ("DANGER", "signal red", None), ("RISE", "molten gold with a gold glow", "gold")):
         line = glow(LC.order(dict(IDEA, word="oh, fine.", colour=colour), film(kind)))
         assert gone is None or gone not in line, (kind, colour, line)
-        assert "glow" in line and "along every edge" in line
+        assert "light" in line and "along every edge" in line
 
 
 def test_one_call_of_ideas_may_not_put_a_lover_at_stake_more_than_one_time_in_three(setting):
