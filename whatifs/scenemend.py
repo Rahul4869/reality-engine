@@ -10,7 +10,8 @@ SEEK_S, HUSH_S = 1.2, 0.12      # the true end of its last word is sought so far
 LEAST_S = 26.0            # no mend makes it shorter: the door holds a story under this
 CUT_MOST = 1 / 3          # a later beginning leaves out at most this much of it
 KEPT_D = 14               # a Short no judge has spoken about in so many days keeps its picture without sound no longer
-QUESTION_S, QUESTION_PX = 1.8, 52      # the film's open question at the very end: how long, how large
+QUESTION_S, QUESTION_PX = 2.0, 52      # the film's open question at the very end: how long, how large
+FILM_LINE, FILM_PX, TITLE_PX = "Full film on YouTube:", 48, (76, 34)      # where the whole story is, and the film's name under it: the largest and the smallest it stands in, by its length
 TELL = ("\nRead each scene as somebody who never heard of the film: you have its words, what is seen in it and, where a board is sent, three pictures of it from left to right (board 1 is scene 0). "
         "For each scene say what happens in it in one sentence, from these alone (told); the one fact without which a stranger does not understand it, in at most 14 words, \"\" when none is missing (missing); "
         "and whether it is a whole little story, with its own beginning and its own end (alone). Pick among those that are whole first.\n"
@@ -58,6 +59,17 @@ def last_words(script, p, long_title):
     """What stands on the last second of this Short: the question its writer named, else the film's own title where that asks what if."""
     title = str(long_title or "").strip(); title += "?" if re.match(r"(?i)what if\b", title) and not title.endswith("?") else ""
     return str((p or {}).get("open") or "") or held_to_film(title, script)
+
+
+def end_rows(long_title, opens=""):
+    """The rows over the last seconds of a Short: the film's open question, then that the full film is on YouTube, and its title in at most two rows. A question that is the title stands once, as the title. "" = the film has no title."""
+    from whatifs import scenecut as SC
+    rows = lambda s, one: s if len(s) <= one or " " not in s else SC._two_rows(s); bare = lambda s: re.sub(r"\W+", " ", str(s or "")).strip().lower()
+    title = " ".join(re.sub(r"[{}\\]", " ", str(long_title or "")).split()); out = [f"{{\\fs{QUESTION_PX}\\b1}}{rows(opens, 26)}"] if opens and bare(opens) != bare(title) else []
+    if title:
+        name = rows(title, 26); px = max(TITLE_PX[1], min(TITLE_PX[0], int((SC.SIZE[0] - 2 * SC.EDGE) / .5 / max(len(x) for x in name.split("\\N")))))
+        out.append(f"{{\\fs{FILM_PX}\\b1\\1a&H00&}}{FILM_LINE}\\N{{\\fs{px}\\b1}}{name}")
+    return "\\N".join(out)
 
 
 # ------------------------------------------------------------------ after a no

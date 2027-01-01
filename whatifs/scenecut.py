@@ -33,6 +33,7 @@ MOST = 3                               # Job 88: so many pieces a film at most (
 YT_PIECES = 2                          # Job 88: YouTube gets the best so many of a film's pieces, Instagram and Facebook all of them
 NO_YT = "no_youtube=1"                 # the mark in a piece's turns cell: it goes to Instagram and Facebook only
 ROOM_REST_H = 6                         # so many hours a Short that found no room steps back behind the others
+FIRST_FILM_S = 60.0                     # a scene that begins in the film's first minute is a Short only where there is no other: who comes to the film from it would see it again at once
 UP_SCENES = 8                           # the clips of one upright Short, as paintalive.SHORT_USD counts them
 NOT_PUBLIC = "its film is not public yet"
 PIC_INR = 4.2                           # the most the look at the three pictures of each scene adds: one answer of the quick model at its whole room
@@ -107,6 +108,12 @@ def _shared_machine():
     from whatifs.core import now_utc
     return PA.by_machine() and G.long_first() and not _bought_back(1 + G.long_kept(now_utc()))
 
+def _free_up(lid):
+    """Can our own movement move this film's upright paintings for nothing (paintalive.free_up)? Where there is none, or it cannot be read: no."""
+    from whatifs import paintalive as PA
+    try: return getattr(PA, "free_up", lambda _lid: False)(lid) is True
+    except Exception as x: log(f"whether our own movement can move a Short of {lid} could not be read ({type(x).__name__}): it does not", "WARN", lid); return False
+
 def phone_inr():
     """The most one upright Short's own scenes cost in rupees where a bought maker makes them: its one bought first scene, and the others with one in five made again at the dearest maker that stands ready. None = nobody does."""
     from whatifs import movers as MV, paintalive as PA
@@ -115,19 +122,21 @@ def phone_inr():
 
 def carried(lid, now=None):
     """Can this film's SECOND Short be made without a dollar or a rupee of a long film still owed? One answer for everybody who asks (due, room, a follow-up, a film that takes its Shorts along).
-    Its movement: the month's machine has it left over, or a bought maker of upright scenes stands ready. Its rupees: every film still owed keeps its whole price, its machine and its own first Short, the month its reserve, and its own film's stop holds it: it takes only what makes up no further whole film. What cannot be read is a no."""
+    Its movement: the month's machine has it left over, a bought maker of upright scenes stands ready, or our own movement moves them for nothing. Its rupees: every film still owed keeps its whole price, its machine and its own first Short, the month its reserve, and its own film's stop holds it: what is left over waits for a further film first, and becomes second Shorts once none can be paid. What cannot be read is a no."""
     import calendar
     from whatifs import comicfilm as CF, flowplan as FP, governor as G, paintalive as PA
     now = now or now_utc()
     try:
         if not (PA.by_machine() and G.long_first()): return True
         days = calendar.monthrange(now.year, now.month)[1]; left = days - now.day + 1; n = G.long_kept(now); ways = []
+        if 0 < n < min(G.long_kept(now, pace=False), G._pace_left(now, left)): return False      # the month still wants a film more than its money carries: what is over is that film's; once none can be paid (n = 0) it is second Shorts
         if G.costs_unread() or G.short_held(now): return False
         if not _machine_short(now):      # (rupees under its film's stop, rupees of the month: this Short's and those of the first Shorts still to come)
             free, all_ = PA.month_usd_left(); cost = lambda usd: max(0.0, min(all_, usd) - free) * S("USD_INR", float) + PA.bought_inr(usd - all_)
             ways.append((0.0, cost(n * (PA.FILM_USD + PA.SHORT_USD) + PA.SHORT_USD) - cost(n * PA.FILM_USD)))
         beside = getattr(PA, "phone_beside", None)
         if beside and beside(lid) and (one := phone_inr()) is not None: ways.append((one, (n + 1) * one))
+        if _free_up(lid): ways.append((0.0, 0.0))      # the cheap one: its paintings alone are bought, no dollar of the machine and no clip
         paint = FP.short_inr(); under = _film_stop(lid) - CF._had(lid) - paint
         over = G.film_room_inr(now=now) - max(0.0, S("MONTH_RESERVE_INR", float)) * left / days - paint - (n + 1) * G.film_short_inr() - G.long_keep_inr(n)
         return any(own <= under + 1e-9 and month <= over + 1e-9 for own, month in ways)
@@ -1105,7 +1114,7 @@ def pick_scenes(script, voice, taken=(), n=3, learned=None, now=None, marks=None
                 if got == "break": break
                 if isinstance(got, dict): cands.append(got)
     weights, free, turn = _learn_plan(_history(learned, now), _made_count() if learned is None else len(_history(learned, now)))
-    cands = _apply_learn(cands, weights, free, turn, now)
+    cands = _apply_learn(_later(cands), weights, free, turn, now)
     cands.sort(key=lambda c: (c["send"], c["score"][:3], c["lean_bonus"], c["score"][3:], c["loops"] > 0, -c["i"], -c["j"]), reverse=True)      # V1: a scene that holds the send-on moment comes first
     out = []
     for c in cands:
@@ -1248,6 +1257,10 @@ def mend_for_stranger(script, voice, c):
     return dict(c, pre=True, w=w, seconds=round(total, 2)) if total <= SHORT_S[1] else None
 
 
+def _later(cands):
+    """The scenes that begin after the film's first minute; all of them where none does."""
+    return [c for c in cands if c["t0"] >= FIRST_FILM_S] or cands
+
 def candidates(script, voice, taken=()):
     """Every run of lines that may be a Short, each {"i", "j", "scene", "t0", "t1", "pre", "s", "seconds", "question", "score"}. taken = the numbers of the film's scenes a Short was cut from already (places)."""
     from whatifs import viewer as VW
@@ -1284,7 +1297,7 @@ def candidates(script, voice, taken=()):
 
 def choose(script, voice, taken=(), learned=None, now=None):
     """The one scene to cut, or None: one that holds a big moment before every other, then the lean (as in pick_scenes), then the one with the most deeds, then the one whose first 5 s hold a "loss" or "price" line, then the one nearest 35 s; of equals the earliest."""
-    got = candidates(script, voice, taken)
+    got = _later(candidates(script, voice, taken))
     if not got: return None
     hist = _history(learned, now)
     weights, free, turn = _learn_plan(hist, _made_count() if learned is None else len(hist))
@@ -1423,21 +1436,16 @@ def cut_sound(src, parts, out, loud=False, slap=False):
     if raw != out and os.path.exists(raw): os.remove(raw)
     return out
 
-ASK_S = 1.2                            # the small ask stands on the last second
-FIND_TOP, FIND_SIZE = 264, 34          # its row, the highest the apps leave free, and its letters
+FIND_TOP, FIND_SIZE = 264, 34          # the small writing's row, the highest the apps leave free, and its letters
 
 def small_writing(script, ep, long_title, silent, total, opens=""):
-    """31 Dec 2026 (C1-5): what else stands small on a Short, [(from, to, words, x, y, anchor)]: on the last second of at most every third Short the story writer's own ask. Cell SMALL_WRITING_ON off: nothing.
-    1 Jan 2027: no search words any more; beside the hook and the captions they were a third thing to read."""
-    from whatifs import comicwrite as CW, shorts2 as SH
+    """31 Dec 2026 (C1-5): what else stands small on a Short, [(from, to, words, x, y, anchor)]: over the last seconds what the film still answers and where the whole of it is. A Short asks nobody to subscribe:
+    its one wish is the film. Cell SMALL_WRITING_ON off: nothing. 1 Jan 2027: no search words any more; beside the hook and the captions they were a third thing to read."""
+    from whatifs import scenemend as MEND
     if not S("SMALL_WRITING_ON", bool): return []
     out = []
     try:
-        ask = CW.sub_ask_of(((script or {}).get("paper") or {}).get("sub_ask"))
-        if opens:      # 1 Jan 2027: the last second of every Short names what the whole film still answers
-            from whatifs import scenemend as MEND
-            out.append((round(total - MEND.QUESTION_S, 3), total, f"{{\\fs{MEND.QUESTION_PX}\\b1}}{opens if len(opens) <= 26 else _two_rows(opens)}", SIZE[0] // 2, FIND_TOP, 8))
-        elif ask and sum(1 for r in SH._rows() if str(r.get("id")) != ep and mark(r)[0] and not SH._unmade(r)) % 3 == 2: out.append((round(total - ASK_S, 3), total, ask, SIZE[0] // 2, FIND_TOP, 8))
+        if end := MEND.end_rows(long_title, opens): out.append((round(total - MEND.QUESTION_S, 3), total, end, SIZE[0] // 2, FIND_TOP, 8))
     except Exception as x: log(f"Short {ep}: its small writing was left out ({type(x).__name__}: {scrub(x)[:100]})", "WARN", ep)
     return out
 
@@ -2001,7 +2009,7 @@ def _run(lid, now):
     if ok and not p.get("alive_asked"):      # fewer Shorts, never still ones: none is begun whose pictures the machine could not move
         from whatifs import governor as G, paintalive as PA
         beside = getattr(PA, "phone_beside", None)      # 1 Jan 2027: a bought maker that may be asked now moves this Short while the machine is shut or its dollars are the films'
-        if PA.by_machine() and G.long_first() and PA.short_usd() < PA.SHORT_USD - 1e-9 and not (beside and beside(lid)): ok, why = False, "the month's machine money is the long films': no moving Short today"
+        if PA.by_machine() and G.long_first() and PA.short_usd() < PA.SHORT_USD - 1e-9 and not (beside and beside(lid)) and not _free_up(lid): ok, why = False, "the month's machine money is the long films': no moving Short today"
     if not ok: _no_room(lid, st, p, now); log(f"scene of {lid}: no room for a Short now: {scrub(why)[:200]}", "INFO", lid); return {"ok": False, "skipped": "no room", "why": str(why)[:200], "id": ep}
     if p["tries"] >= TRIES: return _closed(lid, st, p, now, {"ok": False, "id": ep, "why": f"{TRIES} tries did not finish it"}, failed=True, wd=wd)
     p["tries"] += 1; _keep(lid, st, now)

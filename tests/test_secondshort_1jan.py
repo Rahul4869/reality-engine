@@ -50,15 +50,16 @@ def test_its_own_films_stop_holds_it(late):
 
 
 def test_no_second_short_ever_takes_a_film_from_the_month(late):
-    """Whatever the month has left: where one is carried, its rupees can be spent and as many films are still paid for; also in a month that wants more films than its money carries."""
+    """Whatever the month has left: where one is carried, its rupees can be spent and as many films are still paid for; what is over in a month that wants more films than its money carries waits for a film, until none can be paid."""
     from whatifs import flowplan as FP
-    now = late.now[0]; seen = set(); low = set(); cost = FP.short_inr() + 110.0 + G.film_short_inr()
+    now = late.now[0]; seen = set(); last = set(); cost = FP.short_inr() + 110.0 + G.film_short_inr()
     for k in range(60):
         n, yes = G.long_kept(now), SC.carried(LID, now); seen.add(yes)
         if yes: pay("TRY", cost, now); OB.forget(); assert G.long_kept(now) == n, k; pay("TRY", -cost, now); OB.forget()
-        low.add(yes and n < 8)
+        assert not (yes and 0 < n < 8), (k, n)
+        if n == 0: last.add(yes)
         pay("OTHER", 200.0, now); OB.forget()
-    assert seen == low == {True, False}
+    assert seen == last == {True, False}
 
 
 def test_a_hit_s_next_scene_is_carried_the_same_way(late, monkeypatch):
@@ -90,3 +91,20 @@ def test_a_short_is_made_while_the_long_film_waits_for_github_s_minutes(late, se
     assert SF.start(now) and len(sent) == 1; SF.run(now); assert done == [LID]
     monkeypatch.setattr(SC, "due", lambda *a, **k: ""); setting("SET_LAST_DISPATCH", ""); assert not SF.start(now) and len(sent) == 1      # no Short is due: nothing starts, as before
     room["ok"] = True; assert SF.start(now); SF.run(now); assert done == [LID, "film"]
+
+
+def test_what_is_left_over_waits_for_a_film_and_is_second_shorts_once_none_can_be_paid(late, monkeypatch):
+    now = late.now[0]; kept = {"n": 3}; monkeypatch.setattr(G, "long_kept", lambda now=None, left=None, pace=True: kept["n"] if pace else 5); monkeypatch.setattr(G, "_pace_left", lambda now, left: 9)
+    assert not SC.carried(LID, now)      # money for three while the month wants five
+    kept["n"] = 0; assert SC.carried(LID, now)      # not one more can be paid, and rupees are over
+    kept["n"] = 5; assert SC.carried(LID, now)      # every one it wants
+
+
+def test_our_own_movement_carries_a_second_short_where_the_machine_and_the_makers_cannot(late, monkeypatch):
+    """A stand-in for paintalive.free_up. Without it, with a no or with a fault in it the rule is as before; with it the paintings alone must fit."""
+    from whatifs import flowplan as FP
+    now = late.now[0]; late.beside["on"] = False; assert not SC.carried(LID, now) and SC.due(now) == ""
+    for no in (False, None, "yes"): monkeypatch.setattr(PA, "free_up", lambda lid, no=no: no, raising=False); assert not SC.carried(LID, now)
+    monkeypatch.setattr(PA, "free_up", lambda lid: 1 / 0, raising=False); assert not SC.carried(LID, now)
+    monkeypatch.setattr(PA, "free_up", lambda lid: lid == LID, raising=False); assert SC.carried(LID, now) and SC.due(now) == LID
+    monkeypatch.setattr(SC, "_film_stop", lambda lid: CF._had(lid) + FP.short_inr() - 1); assert not SC.carried(LID, now)      # its film's own stop holds
