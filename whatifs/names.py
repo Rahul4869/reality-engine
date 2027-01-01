@@ -8,6 +8,7 @@ KIND, SETTING = "names", "NAMES_IN_FILM_ON"
 DAYS, JUDGE_ROLE, JUDGE_TOK = 7, "viewer_answer", (2200, 240)
 JUDGE_MAX_COMMENTS, JUDGE_MAX_CHARS, JUDGE_MAX_INR = 30, 200, 1.0
 TRIES, WISH_DAYS, WISH_MAX = 3, 90, 12
+REPLY_DAYS = 14      # K47: the answers under our own first comment are read for so many days after the film went public
 
 
 def on(): return bool(S(SETTING, bool))
@@ -158,6 +159,16 @@ def _wish(comments, fid, now):
     except Exception as e: log(f"names: viewer wishes under {fid} were not kept ({scrub(e)[:100]})", "WARN", str(fid)); return 0
 
 
+def _with_replies(fid, cs, when, now):
+    """K47 (order 1308): the answers UNDER our own first comment, before the comments beside it: that comment asks for them. Its number is the one kept when it was posted, else the one found among the comments."""
+    if now - when > dt.timedelta(days=REPLY_DAYS): return cs
+    from whatifs import community as COM, ladder as LAD
+    cid = next((a["cid"] for a in LAD._own_state() if str(a.get("short")) == str(fid) and a.get("cid")), "") or next((c.get("id") for c in reversed(cs or []) if c.get("mine")), "")
+    if not cid: return cs
+    try: return COM.fetch_replies(cid) + list(cs or [])
+    except Exception as e: log(f"names: the answers under our comment of {fid} were not read ({scrub(e)[:100]})", "WARN", str(fid)); return cs
+
+
 def _public_specials(now):
     out = []
     for r in store().rows("Specials"):
@@ -188,7 +199,7 @@ def tick(now=None):
         except Exception as e:
             st = _fail(dict(st, **{"from": fid, "yt": vid}), now); _keep(fid, st, now)
             log(f"names: comments under {fid} were not read ({scrub(e)[:100]})", "WARN", fid); continue
-        seen.add(fid); _wish(cs, fid, now)
+        cs = _with_replies(fid, cs, when, now); seen.add(fid); _wish(cs, fid, now)
         res = _pick(cs, fid, now, lambda: _keep(fid, _fail(dict(st, **{"from": fid, "yt": vid}), now), now))
         if not res.get("ok"): continue      # asked again at a later tick; an ask that was made is already counted
         st.update({"from": fid, "yt": vid, "read_at": iso(now)}); st.pop("tries", None); _keep(fid, st, now)
@@ -199,7 +210,7 @@ def tick(now=None):
             log(f"names: the best answer under {fid} had no clean commenter name", "INFO", fid)
     from whatifs import comicidea as CI
     if len(CI.waiting_comment_wishes()) >= CI.COMMENT_WISHES_MAX: return got
-    for _t, r in _public_specials(now):
+    for when, r in _public_specials(now):
         fid = str(r.get("id") or "")
         if not fid or fid in seen: continue
         st = _state(fid)
@@ -211,5 +222,5 @@ def tick(now=None):
         try: cs = COM.fetch_comments(vid, n=100)
         except Exception as e:
             log(f"names: comments under {fid} were not read ({scrub(e)[:100]})", "WARN", fid); continue
-        _wish(cs, fid, now)
+        _wish(_with_replies(fid, cs, when, now), fid, now)
     return got
