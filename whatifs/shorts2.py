@@ -413,7 +413,8 @@ def _too_late(clear, now):
     h = S("POST_BY_HAND_H", float); rows = _rows()
     if h <= 0 or paused() or any(r.get("status") != HAND_WAITS for r in on_way(rows, now)): return None
     r = min((r for r in rows if r["id"] in clear and r.get("status") == HAND_WAITS and not _past(r, now) and DOOR.verdict(r["id"])[0] == "pass"), key=lambda r: str(r.get("made")), default=None); t = parse_iso((_hand_card(r) or {}).get("created")) if r else None
-    if t and nobody_row() >= NOBODY_ROW: return None if REL._near(r["id"], now) or REL._same_day(r["id"], now) else r
+    from whatifs import notify as NT
+    if t and (nobody_row() >= NOBODY_ROW or NT.away(now)): return None if REL._near(r["id"], now) or REL._same_day(r["id"], now) else r      # job 107 (1): three days without an answer end the 24 hours too
     return r if t and (now - t).total_seconds() > h * 3600 else None
 
 HIDDEN = ("private", "unlisted")      # put up and not public yet

@@ -105,3 +105,55 @@ def test_the_test_asks_the_kind_of_call_that_failed_and_one_alarm_stands_while_i
     ok["now"] = True
     assert MK.ask_again(MK.PAGE, MK.row_for(MK.PAGE), NOW + dt.timedelta(days=4))
     assert not MK.dead(MK.PAGE, NOW + dt.timedelta(days=4), "instagram") and not [r for r in NT.open_rows() if r.get("kind") == MK.KIND]
+
+
+# ------------------------------------------------------------------ 1: THE FLOOD: away three days = one plain message a day; alarms keep their road
+def _ask(aid, created, kind="replan", status="OPEN", **k):
+    return {"id": aid, "created": core.iso(created), "tier": "week", "kind": kind, "episode_id": "", "text": "Pick one. More words.", "buttons": json.dumps([["A", "A"], ["B", "B"]]),
+            "default_action": "A", "expires_at": "", "status": status, "answered_at": "", "answer": "", "channel": "", "delivered_at": "", "dedupe_key": f"{kind}|{aid}", "urgent": "", **k} if "channel" not in k else \
+        dict(_ask(aid, created, kind, status, **{x: y for x, y in k.items() if x != "channel"}), channel=k["channel"])
+
+
+def test_three_days_without_an_answer_hold_every_card_but_the_alarms(monkeypatch):
+    from whatifs import notify as NT, publish as PUB
+    mails = []
+    monkeypatch.setattr(PUB, "email", lambda subject, body, *a, **k: mails.append(subject) or True)
+    monkeypatch.setattr(NT, "now_utc", lambda: NOW); monkeypatch.setattr(core, "now_utc", lambda: NOW); monkeypatch.setattr(NT, "in_quiet_hours", lambda *a, **k: False)
+    core.store().append("Owner_Actions", [_ask("OLD1", NOW - dt.timedelta(days=4))])
+    assert NT.away(NOW)
+    aid = NT.send("replan", "Another question.", buttons=(("Yes", "Y"), ("No", "N")), tier="now")
+    row, = [r for r in core.store().rows("Owner_Actions") if r["id"] == aid]
+    assert row["status"] == "OPEN" and row["channel"] == NT.AWAY_ROAD and mails == []                                 # written, its default runs; no mail, no push
+    NT.send("pipeline_stop", "A part stands still.", tier="now")                                                      # an alarm keeps its road
+    assert [r["channel"] for r in core.store().rows("Owner_Actions") if r["kind"] == "pipeline_stop"] != [NT.AWAY_ROAD] and len(mails) == 1
+
+
+def test_one_plain_message_a_day_and_the_first_answer_brings_the_old_way_back(monkeypatch):
+    import time_machine
+    from whatifs import notify as NT, publish as PUB
+    monkeypatch.setattr(PUB, "email", lambda *a, **k: True); monkeypatch.setattr(NT, "in_quiet_hours", lambda *a, **k: False)
+    core.store().append("Owner_Actions", [_ask("OLD1", NOW - dt.timedelta(days=4)), _ask("H1", NOW - dt.timedelta(hours=5), kind="short_posted", channel=NT.AWAY_ROAD, buttons="[]")])
+    monkeypatch.setattr(NT, "group", lambda kind: "posted" if kind == "short_posted" else "needs")
+    with time_machine.travel(NOW, tick=False): assert NT.away_day(NOW) == "sent" and NT.away_day(NOW + dt.timedelta(hours=4)) == ""      # one a day
+    day, = [r for r in core.store().rows("Owner_Actions") if r["kind"] == NT.AWAY_KIND]
+    assert "Went up: Pick one." in day["text"] and "Waiting for you" in day["text"]
+    with time_machine.travel(NOW + dt.timedelta(days=1), tick=False): assert NT.away_day(NOW + dt.timedelta(days=1)) == "sent"
+    with time_machine.travel(NOW + dt.timedelta(days=1, minutes=30), tick=False): NT.answer(day["id"], "BACK")
+    assert not NT.away(NOW + dt.timedelta(days=1, hours=1)) and NT.away_day(NOW + dt.timedelta(days=2)) == ""              # back: the old way
+
+
+def test_three_days_without_an_answer_end_the_24_hours_of_post_by_hand(monkeypatch, setting):
+    from whatifs import notify as NT, publicdoor as DOOR, shorts2 as SH
+    setting("POST_BY_HAND_H", "24"); setting("PAUSED", "FALSE")
+    film = {"id": "SH9", "status": SH.HAND_WAITS, "made": core.iso(NOW - dt.timedelta(hours=3))}
+    monkeypatch.setattr(SH, "_rows", lambda: [film]); monkeypatch.setattr(SH, "on_way", lambda rows, now: []); monkeypatch.setattr(SH, "_past", lambda r, now: False)
+    monkeypatch.setattr(DOOR, "verdict", lambda sid: ("pass", "")); monkeypatch.setattr(SH, "nobody_row", lambda most=2: 0)
+    core.store().append("Owner_Actions", [dict(_ask("C9", NOW - dt.timedelta(hours=2)), dedupe_key="special|SH9")])
+    from whatifs import release as REL
+    monkeypatch.setattr(REL, "_near", lambda sid, now: False); monkeypatch.setattr(REL, "_same_day", lambda sid, now: False)
+    monkeypatch.setattr(NT, "away", lambda now=None, rows=None: False)
+    assert SH._too_late({"SH9"}, NOW) is None                                                                          # he answers: the 24 hours hold
+    monkeypatch.setattr(NT, "away", lambda now=None, rows=None: True)
+    assert SH._too_late({"SH9"}, NOW) == film                                                                          # away: it goes up at its own hour, without the 24 hours
+    monkeypatch.setattr(REL, "_near", lambda sid, now: True)
+    assert SH._too_late({"SH9"}, NOW) is None                                                                          # never beside another film of ours
