@@ -109,7 +109,7 @@ def changed(st, lines):
 
 
 def lay(p, lines, paper, new):
-    """The words really spoken take the place of the old ones in the script (its lines, and the telling they were cut from); what stood there is kept on the film (p["reworded"]; p["retold"] is another thing: this film was told anew once, for its length), for a job that reads its older script."""
+    """The words really spoken take the place of the old ones in the script (its lines, and the telling they were cut from); what stood there is kept on the film (p["reworded"]), for a job that reads its older script."""
     from whatifs import papermend as PMD, telling as TL
     old = copy.deepcopy(lines)
     for i, say in new.items():

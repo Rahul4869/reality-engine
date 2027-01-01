@@ -152,3 +152,19 @@ def test_an_own_short_takes_the_same_road_inside_its_own_money_and_its_later_vis
     want = ["The lantern stood in your kitchen."] + LINES[1:]; assert [l["say"] for l in one["lines"]] == want and p["reworded"] and kept == [1] and room and {ep for ep, _n in room} == {"OSFLAG"}
     n, calls = len(seller.asked), len(writer.calls); p = json.loads(json.dumps(p)); two = fresh(); OWN._spoken(p, film(), two, str(tmp_path), None, lambda: None)
     assert [l["say"] for l in two["lines"]] == want and len(seller.asked) == n and len(writer.calls) == calls and not CF.papers()
+
+def test_a_film_that_was_told_anew_once_is_no_film_with_softened_words():
+    """p["retold"] = 1 means the whole film had a second telling (comicfilm._length); the softened words have a name of their own (p["reworded"])."""
+    p = {"id": "FX12", "retold": 1}; script = {"lines": [{"say": x} for x in LINES], "rows": [{"line": 0, "word": 2, "wants": LINES[0]}]}; was = copy.deepcopy(script)
+    assert not FG.again(p, script) and script == was and FG.as_cut(p, script["lines"]) == was["lines"] and p == {"id": "FX12", "retold": 1}
+    FG.lay(p, script["lines"], None, {1: "It knew you."}); assert p["retold"] == 1 and p["reworded"] == {"1": {"was": LINES[1], "say": "It knew you."}}
+
+def test_a_film_with_a_softened_passage_is_not_seen_as_told_anew(monkeypatch, tmp_path):
+    """Else it would give way at its next trouble and lose its great scenes (comicfilm.second_telling, comicfilm._length, paintalive.order)."""
+    import inspect
+    from whatifs import paintalive as PA
+    p = {"id": "FX13", "plan": {}}; FG.lay(p, [{"say": x} for x in LINES], None, {0: "Something stood there."}); assert p["reworded"] and not p.get("retold") and not p.get("second_telling") and not CF.second_telling(p)
+    assert "reworded" not in inspect.getsource(PA)      # the great scenes fall for a second telling alone
+    monkeypatch.setattr(CF, "length_of", lambda p: (100.0, 200.0)); monkeypatch.setattr(CF, "_retell_fits", lambda p: True); monkeypatch.setattr(CF.SF, "_rows", lambda p: {}); monkeypatch.setattr(CF, "_keep", lambda *a, **k: None)
+    with pytest.raises(CF.Waits): CF._length(p, {"seconds": 20.0}, str(tmp_path))      # its voice far off the length: it still has its one second telling before it
+    assert p["retold"] == 1
