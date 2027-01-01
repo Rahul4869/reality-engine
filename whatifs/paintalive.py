@@ -923,6 +923,7 @@ def order(p, script, wd, take=None, ask=None, room=None, up=False, had=None, fil
         shot = (painted.get("shots") or [])[i] if i < len(painted.get("shots") or []) else {}; say = " ".join(said[int(n) - 1] for n in (shot or {}).get("lines") or [] if str(n).isdigit() and 0 < int(n) <= len(said))
         for q, _ in grounds(x): line.setdefault(q["pic"], say)
         line.setdefault(name_of(x), say)
+    same, was_told = set(), (had or {}).get("ways") or {}; told_to = lambda key: max(int(was_told.get(k, 0)) for k in (key, "v" + key[1:])) if was_told.get("by") == LF.sign() else 0      # the nearer views that are still the same picture as before; how many ways of telling a scene were refused, under either name
     for row in want:
         if len(jobs) >= FILM_MOST: break
         under = row[1] if row[0] == "pic" else next((g["pic"] for g, _ in grounds(row[3][2])), "")
@@ -939,9 +940,10 @@ def order(p, script, wd, take=None, ask=None, room=None, up=False, had=None, fil
             j.update(first=os.path.join(wd, still), words=words([texts.get(z, ("", ""))[1] for q in reversed(beings(x)) for z in faces(q)] + [texts.get(under, ("", ""))[1].split(". ")[0] + "."] * bool(under)))
             try:
                 picture(x, wd, j["first"])
-                if instead: _nearer(j["first"], x)
+                if instead and _nearer(j["first"], x, _said_of(painted, row[3], texts), *_faces_of(painted, row[3])) and len(x["layers"]) == len(bare(row[3][2])["layers"]): same.add(key)
             except Exception as e: log(f"a view of {p['id']} could not be made one picture ({type(e).__name__})", "WARN", p["id"]); continue
         if not os.path.isfile(j["first"]): continue
+        if key in same and FP.flows(row[3][2]) and told_to(key) >= WAYS: log(f"a view of {p['id']} cannot be shown nearer without cutting what must stay whole, and every way of telling it was tried: it is not asked for again", "INFO", p["id"]); continue
         if row[0] == "view" and FP.flows(row[3][2]):      # a flowing scene: its director has said what happens in it, second by second
             i, _j, x = row[3]; trim = x.get("trim") or {}; shot = (painted.get("shots") or [])[i] if i < len(painted.get("shots") or []) else None
             if isinstance(shot, dict) and shot.get("flow"): j["words"], j["flow"] = FP.words(shot, float(trim.get("skip") or 0), float(x.get("secs") or 0), kind=TKD.of(script.get("paper"))), True
@@ -976,7 +978,8 @@ def order(p, script, wd, take=None, ask=None, room=None, up=False, had=None, fil
         else: new = {"words": other_words(j["words"], why)}
         new = {k: v for k, v in new.items() if not PKG.ad_risk(v)}
         return {**j, **new, **({"said": new["words"][len(HEAD):-len(TAIL)]} if "words" in new and not j.get("flow") else {})}
-    jobs = [another(j, was.get(j["key"], "")) if way(j) or (j["key"] in sales and j["key"] not in own) else j for j in jobs]      # K53: bought before = other words
+    ways.update({j["key"]: told_to(j["key"]) for j in jobs if j["key"] in same and j.get("flow") and told_to(j["key"])})      # the same picture goes on with the next way of telling it
+    jobs = [another(j, was.get(j["key"], "") or was.get("v" + j["key"][1:], "") * (j["key"] in same)) if way(j) or (j["key"] in same and "v" + j["key"][1:] in was) or (j["key"] in sales and j["key"] not in own) else j for j in jobs]      # K53: bought before = other words
     open_ = lambda j: not j.get("flow") or way(j) < WAYS      # the machine still has a way of telling it: the same words and the same picture never go twice
     out["asked"] = len(jobs)
     there = lambda: [z for z in [*named(), LF.FILE] if os.path.isfile(os.path.join(wd, z))]
@@ -1501,13 +1504,33 @@ def simpler(x):
     return q
 
 
-def _nearer(path, x):
-    """A view's picture seen NEAR times nearer, on the one who does the deed."""
+def _said_of(painted, row, texts):
+    """Plain words of who and what is in a view: looks, clothes, what is worn in this scene, the deed. From them the crop knows of a crown, a hat or a thing that no colour tells (facewhole.crop)."""
+    i, _j, x = row; shots = painted.get("shots") or []; f = (shots[i] if i < len(shots) and isinstance(shots[i], dict) else {}).get("flow") or {}; worn = f.get("worn") or {}
+    own = [str(w.get(k) or "") for w in f.get("who") or [] if isinstance(w, dict) for k in ("called", "look", "clothes")] + [str(v) for v in (worn.values() if isinstance(worn, dict) else [worn])] + [str(g.get("does") or "") for g in f.get("goes") or [] if isinstance(g, dict)]
+    own = own or [texts.get(g["pic"], ("", ""))[1] for g, _ in grounds(x)]      # the painter's order names everything in the room: only where no director said what matters
+    return ". ".join(t for t in own + [texts.get(z, ("", ""))[1] for q in beings(x) for z in faces(q)] if t)
+
+
+def _faces_of(painted, row):
+    """(every face the look named in a view's painting, how many people its scene names)."""
+    from whatifs import facewhole as FW
+    i, _j, x = row; shots = painted.get("shots") or []; f = (shots[i] if i < len(shots) and isinstance(shots[i], dict) else {}).get("flow") or {}
+    return FW.known([bare(x)], [i], {"painted": painted})[0].get("faces") or [], len(f.get("who") or [])
+
+
+def _nearer(path, x, said="", faces=(), people=0):
+    """A view's picture seen up to NEAR times nearer, round all its people together: nobody is left out, no head, crown or hat is cut, and a thing of the scene whose place nobody knows keeps it whole. True = it is the whole picture still."""
     import cv2
-    im = cv2.imread(path); h, w = im.shape[:2]; cw, ch = int(w / NEAR), int(h / NEAR)
-    at = next((q.get("at") for q in beings(x) if isinstance(q.get("at"), list) and len(q["at"]) == 2 and all(isinstance(z, (int, float)) for z in q["at"])), [0.5, 0.45])
-    a, b = min(max(int(at[0] * w - cw / 2), 0), w - cw), min(max(int(at[1] * h - ch / 2), 0), h - ch)
-    cv2.imwrite(path, cv2.resize(im[b:b + ch, a:a + cw], (w, h), interpolation=cv2.INTER_CUBIC))
+    from whatifs import facewhole as FW
+    im = cv2.imread(path)
+    try:
+        span = [(min(q[k] for q in faces), max(q[k] for q in faces)) for k in (0, 1)] if faces else [(0.5, 0.5), (0.45, 0.45)]
+        near = min(NEAR, 1 / (max(b - a for a, b in span) + .02))      # so near that the middle of every face lies in it: what lies in it the crop keeps whole
+        got = FW.crop(im, near, at=tuple((a + b) / 2 for a, b in span), said=said, faces=faces, people=people) if near > 1.05 else im
+    except Exception as e: log(f"a view stays whole for its one more try ({type(e).__name__})", "WARN"); return True
+    if got is im: return True
+    cv2.imwrite(path, got); return False
 
 
 def _other_view(p, script, wd, take, ask, known):

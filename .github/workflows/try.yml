@@ -1,0 +1,37 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        cmd:
+          - "bash -c 'mkdir -p out; export WI_FAKE=1; pip install -q pytest-xdist; T=\"tests/test_last86_29dec.py -q --tb=line -k button_column\"; python -m pytest $T > out/font.txt 2>&1; echo letters without our font $? >> out/sum.txt; mkdir -p fonts; curl -sfL --retry 4 -o fonts/Anton-Regular.ttf https://github.com/google/fonts/raw/main/ofl/anton/Anton-Regular.ttf; python -m pytest $T >> out/font.txt 2>&1; echo letters with our font $? >> out/sum.txt; python -m pytest tests/test_nearer_again_1jan.py -q --tb=short > out/mine.txt 2>&1; echo mine exit $? >> out/sum.txt; python -m pytest tests/test_alive_asks_1jan.py tests/test_dead_ends_1jan.py tests/test_deedlook_1jan.py tests/test_firsttry_small_1jan.py tests/test_flowplan_30dec.py tests/test_great_30dec.py tests/test_jobk22_years.py tests/test_k20_picture.py tests/test_k20_second.py tests/test_k23_month_money.py tests/test_k23_second_pass.py tests/test_k24b_second_30dec.py tests/test_k26_picture.py tests/test_k26_years.py tests/test_k30_mends.py tests/test_k30_still.py tests/test_k33_r1.py tests/test_k35_faults.py tests/test_k37_day.py tests/test_k37_record.py tests/test_k38d_money.py tests/test_k38e_money.py tests/test_k38_month.py tests/test_k43b_31dec.py tests/test_k43c_31dec.py tests/test_k43_flow_31dec.py tests/test_k44b_31dec.py tests/test_k44c_31dec.py tests/test_k46_grave.py tests/test_k46_nothing_stands.py tests/test_k52_31dec.py tests/test_k53_31dec.py tests/test_k58_31dec.py tests/test_lookfirst_31dec.py tests/test_madegood_30dec.py tests/test_mend92_1jan.py tests/test_order31_31dec.py tests/test_paintalive_30dec.py tests/test_read4_31dec.py tests/test_smooth_31dec.py tests/test_steady_money_1jan.py tests/test_takepick_1jan.py tests/test_walk_30dec.py tests/test_whole_road_31dec.py -q --tb=short -n 4 > out/tests.txt 2>&1; echo tests exit $? >> out/sum.txt; cat out/sum.txt; tail -60 out/mine.txt; tail -40 out/tests.txt'"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/ffmpeg
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"
+      - env:
+          CMD: ${{ matrix.cmd }}
+          LIVESIM_SHORT: "1"
+          FILMSIZE: "1"
+        run: |
+          rm .github/workflows/try.yml; mkdir -p out
+          bash -c "$CMD" 2>&1 | tee out/log.txt; exit ${PIPESTATUS[0]}
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: part-${{ strategy.job-index }}
+          path: out
+          retention-days: 2
