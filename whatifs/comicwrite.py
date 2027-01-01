@@ -1647,7 +1647,7 @@ SPINE = """STEP: THE SPINE. Find in the idea the ONE great moment nobody forgets
 {"want": "what the hero wants", "secret": "what he hides, from whom", "rule": "the ONE rule of the power, one sentence",
  "bill": "what the power's own logic takes from the hero", "reasons": {"funny": "the first reason", "true": "the later, deeper one"},
  "scenes": [{"what": "one or two sentences", "join": "BUT or SO (first: empty)", "has": {"name": "what he has after the scene"}, "s": seconds, 15 to 50,
-  "seen": "what its picture shows", "clash": "from scene 3 on: two things the hero started that collide"}],
+  "seen": "what its picture shows", "clash": "from scene 3 on: two things he started that collide"}],
  "planted": [{"id": "one word", "plant": scene number, "pay": later scene number}],
  "first": "the first picture", "last": "it again, one thing changed",
  "first_again": "what it shows, back in the middle, we could not know before",
@@ -1875,7 +1875,7 @@ def _shown_windows(lines, W, ks):
 
 
 DESC_ASK = "desc_hook: two sentences to open the text under the film, 60 to 150 letters each: the situation and what can be lost; never how it ends, never the title."      # 27 Dec 2026: beside the spine, not in SPINE (its letters are capped)
-SPINE_GOOD = " A spine stands when he gives up after the middle scene and no later scene holds the lost thing; the uses begin by scene 2, in 4 places or more, half of them seen by a crowd or a city, at most two seen by one, the widest audience again in the last third, no two wishes alike, never three scenes in a row without one; from the scenes alone a stranger tells the rule and the loss."
+SPINE_GOOD = " A spine stands when he gives up after the middle scene and no later scene holds the lost thing; the uses begin by scene 2, in 4 places or more, half of them seen by a crowd or a city, at most two seen by one, the widest audience again in the last third, no two wishes alike, never three scenes in a row without one; a stranger who reads only the scenes can tell the rule and the loss."
 DESC_ASK += SPINE_GOOD      # Q1: with DESC_ASK it reaches the spine's writer and its mender
 PIECES_ASK = ('\nIn the spine JSON also "pieces": the THREE little stories of the film, chosen NOW, before its scenes are ordered, each [{"scenes": [its first scene, its last scene], "who": "who it is about", "can": "what he can do",'
               ' "deed": "what he does", "turn": "what turns", "ends": "how it ends", "end_kind": "laugh|shock|reversal", "last_line": "its last line, at most 16 words, as it will be said"}]: each of 25 to 45 seconds of the film,'
