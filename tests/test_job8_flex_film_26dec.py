@@ -122,7 +122,9 @@ def _bill_both_ways(google):
         _looks(google, "SCBILL")
         core.flush_costs(); bill[cell] = [r for r in core.store().rows("Cost_Log")[n:] if str(r.get("episode_id") or "") == "SCBILL"]
         assert len(google["calls"]) - before == 8 and len(bill[cell]) == 8      # one request and one row a look
-    assert figures["TRUE"] == figures["FALSE"]      # estimates, stops and plans keep reckoning at the full price
+    gates = ("stop", "look_most", "stills", "watch", "worst")      # what a gate asks stays at the full price: a look may still be asked at the normal one
+    assert {k: figures["TRUE"][k] for k in gates} == {k: figures["FALSE"][k] for k in gates}
+    assert 0 < figures["TRUE"]["look"] < figures["FALSE"]["look"] and figures["TRUE"]["rest"] < figures["FALSE"]["rest"]      # 1 Jan 2027 (92be4deb, models.look_share): a plan reckons what a look usually costs
     assert {r["basis"] for r in bill["FALSE"]} == {"measured"} and {r["basis"] for r in bill["TRUE"]} == {"measured_flex"}
     for f, t in zip(bill["FALSE"], bill["TRUE"]):
         assert abs(float(t["inr"]) - float(f["inr"]) * M.FLEX_DISCOUNT) <= 0.0051      # the made-up seller's bill: half price a row, to the paisa (the row is half the unrounded price: 0.351 -> 0.18, not half of 0.35)

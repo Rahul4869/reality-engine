@@ -293,7 +293,7 @@ def test_6_a_film_begun_by_hand_stays_private_however_many_jobs_it_takes(setting
     monkeypatch.setattr(CF, "make", lambda p, wd, now: {"id": "SC1", "sec": 500}); monkeypatch.setattr(CF, "send", lambda row, private, now=None: sent.append(private) or {"status": "x"})
     CF._film(NOW + dt.timedelta(hours=3), False)      # the clock ends it
     assert sent == [True]
-    _passed(); monkeypatch.setattr(CF, "unsent", lambda now=None: {"id": "SC1"}); monkeypatch.setattr(CF, "due", lambda *a: "send"); CF.run(NOW + dt.timedelta(hours=6))
+    _passed(); monkeypatch.setattr(CF, "unsent", lambda *a, **k: {"id": "SC1"}); monkeypatch.setattr(CF, "due", lambda *a: "send"); CF.run(NOW + dt.timedelta(hours=6))
     assert sent == [True, True]
 
 
