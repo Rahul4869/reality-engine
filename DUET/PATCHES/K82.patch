@@ -1,0 +1,1403 @@
+diff --git a/docs/CURRENT/SYSTEM.md b/docs/CURRENT/SYSTEM.md
+index eeac45e..9ccbac3 100644
+--- a/docs/CURRENT/SYSTEM.md
++++ b/docs/CURRENT/SYSTEM.md
+@@ -306,13 +306,14 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
+ | claude-build.yml | Claude build | - | workflow_dispatch | build_ready, build_used, check_road |
+ | dash.yml | Dashboard action | - | repository_dispatch | dash_action |
+ | fix.yml | Fix held video | - | workflow_dispatch, issues | fixheld |
+-| floorkit.yml | Floor kit | - | workflow_dispatch | floorkit |
++| floorkit.yml | Floor kit | - | workflow_dispatch | floorkit, handfilm |
+ | free_motion.yml | Free motion proof | - | workflow_dispatch | - |
+ | google_signin.yml | Google Sign-in (one time) | - | workflow_dispatch | - |
+ | keepalive.yml | Keep Alive | 0 3 1,15 * * | workflow_dispatch | - |
+ | learn.yml | Learning Loop | 41 9 * * * | workflow_dispatch | learn |
+ | lookahead.yml | Look Ahead | 40 2 3 * * | workflow_dispatch | rehearsal |
+ | merge.yml | Merge change | - | issues | - |
++| ownmove.yml | Own movement | - | workflow_dispatch | ownpart |
+ | pipeline.yml | Pipeline | 7,37 * * * * | workflow_dispatch, repository_dispatch | dash_drain, produce, tick |
+ | preprod.yml | Pre-production | - | workflow_dispatch | preprod |
+ | preview.yml | Script Preview (no longer used) | - | workflow_dispatch, issues | preview, previewdecide |
+@@ -462,6 +463,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
+ | Sound_Library | 9 | ts, kind, mood, bucket, file, seconds ... |  |
+ | Plan_Facts | 5 | day, pair, plan, fact, done |  |
+ | Decided_Traces | 4 | ts, id, film, value |  |
++| Wave_Watch | 10 | id, ts, q, channel_id, video_id, title ... |  |
+ 
+ ## 9. Modules
+ | module | purpose |
+@@ -473,11 +475,13 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
+ | whatifs/aspects.py | The aspect map: every aspect of a release and of the channel as one list of data - its owner department, its measure, its checks or the reason it has none - and the Observatory's sheet on the same rows. |
+ | whatifs/atmosphere.py | Atmosphere pack: code-only, deterministic per-shot overlays applied under the show overlay at zero API cost. |
+ | whatifs/badrule.py | The same check stopped three films or three stories in a row: one alarm, and its case goes to the repair road. |
++| whatifs/badsecond.py | A BAD SECOND IS COVERED, A FILM IS NOT LOST (cell COVER_OVER_ON): a long film whose check still says no after its shots were drawn again gets another view, by our own movement, over the seconds named. |
+ | whatifs/baitclip.py | Bait clips: one 3:4 teaser cut from a finished long film and posted once to Instagram and Facebook. |
+ | whatifs/bakeoff.py | One-time, hand-started clip-model bake-off: the same scenes animated by the current hero model and each candidate, capped by BAKEOFF_CAP_INR. |
+ | whatifs/beat.py | The beat sheet: a Short's plan is made to the numbers of the top Shorts, a miss is mended for free or put on record, never a hold. |
++| whatifs/beforevoice.py | The last small mends of a painted film's paper before its voice is paid: a chapter name that tells the end, a line of fact that is false, the film its last picture names. |
+ | whatifs/beside.py | THE CHANGED PICTURE BESIDE ITS SOURCE: what enlarging and the painting away of letters did to a painting is measured at full size, the places that differ most are shown next to what was painted there, and a no lays the source back. |
+-| whatifs/besidehit.py | THE BESIDE HIT (28 Dec 2026): one known long hit beside our opening and our highest moment, one look a film, its mends through the viewer's own rows, a note and a lesson; and our two covers on a shelf of real ones. |
++| whatifs/besidehit.py | THE BESIDE HIT (28 Dec 2026): one known long hit beside our opening and our highest moment, one blind look a film, what it holds less goes into the film's one mend round; and our covers, titles and Shorts on one board among real ones of their kind. |
+ | whatifs/brain.py | Channel Brain, the learning core: video features, engaged-view outcomes, Technique_Evidence (Beta-binomial), Thompson sampling with a holdout, forecasts and the weekly 'what we learned'. |
+ | whatifs/breakout.py | Breakout Protocol checks and tools: promise-paid, the aliveness (still-photo) detector, the Breakout Score and the 48-hour breakout monitor. |
+ | whatifs/breath.py | THE BREATH (T1, 29 Dec 2026): a passage is one take and is laid as one piece, only its silence is touched, and the shots take their length from it. |
+@@ -511,6 +515,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
+ | whatifs/contract.py | Feature Contract: every promised feature is a named HARD check at a stage, judged from real evidence; a FAIL holds the episode and sends the owner a decision message. |
+ | whatifs/core.py | Settings, storage (Google Sheet or local rehearsal store), logging, cost log and Google sign-in. |
+ | whatifs/costguard.py | Cost controls that never touch pictures: the per-stage estimator, the spend monitor and the overrun ladder. |
++| whatifs/coverquiet.py | coverquiet.py - a crowded cover made quieter by our own code, Rs 0, by LIGHT and never by blur: everybody with a face, what he holds, the impossible thing and the word stay as they are; the light behind and round them comes down, every line stays. |
+ | whatifs/craft.py | The owner's creative voice in the pipeline: the Creative Constitution, the Craft_Notebook tab and the outlier-video technique library. |
+ | whatifs/cta.py | The three audience asks (like, subscribe, share), written as witty in-show moments and placed by rules. |
+ | whatifs/cutmap.py | Reviewable cut map (edit-decision proposal) measured from the rendered video; nothing is ever cut automatically. |
+@@ -535,6 +540,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
+ | whatifs/episode.py | One full episode in resumable stages: plan (writing, voice, shots), assets (paid pictures and clips) and the final render with its checks and packaging. |
+ | whatifs/eyelaws.py | Seven laws of the eye for the painted films (29 Dec 2026): one move once, a bridge between two places, who acts is seen large, only heard words are lettered, nothing small crosses a face, the look holds, a picture on a wall stays on it. |
+ | whatifs/eyemend.py | THE STRANGER MENDS (cell STRANGER_MENDS_ON): the finished long film is watched once in motion and with sound before anything is public, one mend round follows, and the better of the two films is kept. |
++| whatifs/face.py | The five answers of his dashboard's first screen and of the Sunday message: what went up, who stays, what comes next, the month's rupees, what it learned. |
+ | whatifs/facewhole.py | A FACE IS WHOLE IN THE PICTURE OR NOT IN IT: the camera over a painting moves as little as it can until no edge stands between brow and chin. |
+ | whatifs/factafter.py | A fact found wrong after publishing: a claim the fact check of a later film finds false, met in a public film of ours, is one card for him. |
+ | whatifs/facts.py | The pipeline compares its plan with the facts once a day, one row a pair on tab Plan_Facts, and on the 1st the mix of long films and Shorts by the minutes watched for a rupee. |
+@@ -561,7 +567,9 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
+ | whatifs/governor.py | The money governor: hard monthly cap with a pre-flight gate, per-episode estimates, the extras guard and the breakout fund. |
+ | whatifs/growth.py | The click-through and retention layer of the learning loop: routed lessons, title choice, cold-open and retention rules (no model calls). |
+ | whatifs/handback.py | The way back to uploading by program: while the cell POST_BY_HAND_ON is TRUE a person puts each film up; this finds out by itself, from YouTube's views from the Shorts feed, when the pipeline may upload them again; the long films' cell LONG_BY_HAND is read and given back by the same rule. |
++| whatifs/handfilm.py | A long film a person made and put on YouTube by hand, entered in the pipeline's own memory: it is followed, linked, learned from and goes on in a second part like every other film of ours. |
+ | whatifs/hdgate.py | The HD gate (Publishing, D9): an upload that would go public at once goes up private, and code makes it public when YouTube shows it processed and in HD, or at its cap - never past a policy read that failed; a long video's public time is moved in steps while YouTube does not show it in HD, and his window is one card on its day. |
++| whatifs/headseen.py | headseen.py - where our own round-headed people have their faces in a painted moving picture. |
+ | whatifs/herostill.py | Hero-still reels, per-character cinematic grammar and the courtroom composition (code only). |
+ | whatifs/hitshape.py | Hits teach shapes: the week's hits of the watched small channels become ONE shape (its opening, first turn, turns a minute, its end), set beside our last film's for the writer. |
+ | whatifs/hooks.py | Opening-line candidates per episode: written, validated by code, scored by an independent judge; the best one opens the video. |
+@@ -620,6 +628,8 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
+ | whatifs/overlay.py | The speaker tag: a small code-drawn chip with level bars shown while a recurring role speaks. |
+ | whatifs/owner_brief.py | Owner Brief: the owner proposes a topic on WhatsApp, the Showrunner refines it with him, and 'lock' makes it the forced premise. |
+ | whatifs/owner_view.py | The owner view: one evidence-labelled data layer for WhatsApp, the dashboard, the digests and the chat brain. |
++| whatifs/ownfilm.py | A FILM OR A SHORT WHOSE PAINTINGS OUR OWN MOVEMENT ALONE MOVES (movers.whole: MOVERS = own, OWN_MOVE_ON): the three places where paintalive asked a film machine ask this file instead. |
++| whatifs/ownmove.py | OUR OWN MOVEMENT (cells OWN_MOVE_ON and MOVERS): every finished painting becomes two to four quick living shots by our own program, for no money, on GitHub's machines. |
+ | whatifs/ownscene.py | Writes hand-typed-style own scenes for a stage film's great moments: pick, brief, guard, try in node, mend once, lay or leave plain. |
+ | whatifs/ownshort.py | THE OWN SHORT: an upright painted Short that is a story of its own, written, voiced, painted, moved and checked on the long films' road, never a cut of a film. |
+ | whatifs/packaging.py | Title and thumbnail pairs per video, the owner pick, rotation in the first 48 hours, hook shapes and the ad-risk check. |
+@@ -659,6 +669,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
+ | whatifs/reactions.py | Reaction moments: a short voiced reaction plus original code-drawn effects that amplify the feeling. |
+ | whatifs/realbill.py | The real bill: on day 3 the month before's Cost_Log is laid beside a seller's own meter, and its plan factor is kept in a cell. |
+ | whatifs/realprice.py | The pipeline corrects its own prices from the real bills (the Cost_Log rows of the real calls). |
++| whatifs/recipes.py | Our own movement: the reader names places and a recipe in a finished painting, this code makes its shots (ownmove.planned). |
+ | whatifs/release.py | The release sheet (Publishing, D9): every setting of every platform as data - who sets it, what it must be, how it is proven - one master file sent natively to YouTube Shorts, Instagram Reels and Facebook Reels, and a receipt for every row read back from the platform. |
+ | whatifs/remake.py | A film a judge refuses is made again, once: cut again from what is paid, or its topic told once more with the reason. |
+ | whatifs/render.py | The renderer: segments (parallax stills, crops, clips, graphics, particles) piped into FFmpeg, frame-accurate against the narration clock, with score and effects. |
+@@ -669,6 +680,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
+ | whatifs/room.py | Writers' room v1 and the shared room steps: scout, showrunner, production bible, writer, critic and policy-safety gate, promise shot. |
+ | whatifs/room2.py | Writers' room v2 (the default): diverse drafts from one strong writer, a blind cross-family jury, one checklist revision and the joke tournament. |
+ | whatifs/saidseen.py | What is said is seen: the named things and deeds of a spoken line against the rows that run under it. |
++| whatifs/sameman.py | The same narrator in every film: his voice is measured as soon as it is made, before a picture is paid, beside the films before it. |
+ | whatifs/samplekinds.py | M0 v3 (NOTES/PLAN_SAMPLE_MAKER_18DEC.md R13 (2)-(3), R14 (3), T-B): THE ONE TABLE of what a sample run may buy, and the one call of each kind. |
+ | whatifs/sampler.py | The per-episode draw (runtime, counts, strategies): a bandit with exploration. |
+ | whatifs/samples.py | The desk's sample runs (workflow Sample): the gate, the books and his private copy, on main's own prices and stops. |
+@@ -695,6 +707,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
+ | whatifs/shorts2.py | Shorts Studio (D14): the standalone Short as a product of its own - a Short format as data, three scripts judged blind, every second moving (a paid clip, or between clips a picture moved by code), the loop closed by code where the format loops (a whole story ends on a finished line), and the viewer's seat (D13) for a Short before any picture is paid. |
+ | whatifs/shortslab.py | Shorts Lab: the weekly list of winning Shorts for the owner to link to the full episode. |
+ | whatifs/shortvoice.py | The voice of a Short: every line directed by code from what its script already carries, one take, a voice per format, the Pro voice model only on his tap. |
++| whatifs/shotjump.py | NO SHOT JUMPS OUT OF ITS ROW (cell SHOT_JUMPS_ON): every cut of a joined painted film or Short is measured; a flash back at a join is cut away, a clip that left its painting's colours is pulled back to them, once and for Rs 0. |
+ | whatifs/shotplan.py | Shot-plan rules: where the animated clips go, shot pacing (pieces_for) and related fixes; never adds a paid shot. |
+ | whatifs/show.py | Reality on Trial as code: the Show Plan contract with its validator, the character bible, the script-tag contract and the IP-similarity guard. |
+ | whatifs/showfx.py | The trial's signature devices drawn by code at render time (reconstruction stack, HUD, jury meter, exhibit pins, teacup, letterbox). |
+@@ -771,7 +784,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
+ | whatifs/truth.py | Truth Registry: the single statement of what is current and what is retired, and the scanner that enforces it in docs, docstrings and prompts. |
+ | whatifs/tts_gemini.py | Gemini TTS narration: chunked requests, designed voices, retries and timing (the model name is discovered live). |
+ | whatifs/turns.py | The plan's turning points, read once a day: five Shorts that were tried and did not pass, ten that were left, five long story films that stayed small, the first of July, and the switches that wait for our fourth and fifth film. |
+-| whatifs/typed.py | Weekly YouTube autocomplete suggestions for what-if wishes, kept on tab Stories. |
++| whatifs/typed.py | Daily YouTube autocomplete suggestions for what-if wishes, kept on tab Stories. |
+ | whatifs/unwatched.py | What goes wrong when only its owner looks for years: a restored Sheet that forgot the month's spending, a count that left the seller's own, a credit line that ends, a hit that leads nowhere. |
+ | whatifs/v91.py | Feature switchboard: on(flag) and the fail-safe guard(feature, episode) wrapper for flag-gated features. |
+ | whatifs/viewer.py | THE VIEWER (27 Dec 2026): a tired viewer at midnight, a stranger without words and code beside them name what tells nothing in a long film; those rows go back to the rows writer, the rest is mended on the stage itself, and what stays is written down, never a hold. |
+@@ -780,13 +793,18 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
+ | whatifs/voice.py | Narration voice and pacing: the TTS engine with its fallback, human-style timing, markers and the master chain. |
+ | whatifs/voice_lab.py | Voice samples and the voice check: samples emailed, uploaded to Drive and kept as a GitHub artifact. |
+ | whatifs/voice_trial.py | The one voice trial: the same lines of a Short three ways (directed, on the Pro voice model, a second voice), one tap each; his silence keeps the first. |
++| whatifs/voiceear.py | The narrator is heard before a picture is paid: one ear on the whole voice, at most three passages spoken once more, the better take stays. |
+ | whatifs/voicefit.py | DOES EACH VOICE FIT ITS PERSON: one question inside the look at the finished film, told and never a hold. |
+ | whatifs/voiceheard.py | Every word heard in the finished film: while anybody speaks everything else together stands at least VOICE_OVER_DB under the voice in the voice band, and the finished file is listened to against the script. |
+ | whatifs/voiceq.py | Designed character voices (by voice ID) and voice loudness. |
+ | whatifs/wa.py | The WhatsApp control room: interactive buttons inside the 24-hour window, the approved template outside it, and inbound owner messages. |
++| whatifs/wave.py | The wave board: what-if long films of others rising this week, the one wish three channels answer at once, and the one idea of our own it moves first. |
+ | whatifs/wayout.py | THE WAY OUT OF EVERY WAIT (cell WAY_OUT_ON): a painted film whose scenes are refused helps itself, in a fixed number of visits, and nobody has to. |
++| whatifs/wholedraw.py | THE PROGRAM THAT DRAWS OUR OWN MOVEMENT: one finished painting, its depth, a hard camera, parts of it that act, light and weather. Called by wholemove.draw. |
+ | whatifs/wholefilm.py | A film that is up already is finished without a hand, and counts as whole only when YouTube shows every part of it (his items 1195, 1200). |
+ | whatifs/wholelook.py | THE WHOLE LOOK: every film counted in all its parts at once, what it never uses, and the floors that hold it. |
++| whatifs/wholemove.py | One scene of our own movement out of its plan (ownmove.one): the program itself is wholedraw.py. |
++| whatifs/whomoved.py | Who moved each second of a painted film, laid over where its viewers left: one list a film, kept with its numbers, and one plain fact for the writer after three films. |
+ | whatifs/whowatches.py | WHO WATCHES, AND WHICH WISH A FILM TOUCHED (job 102). |
+ | whatifs/wordcheck.py | One free word check of a form D Short before its voice: words that hurt us, and a title we studied. |
+ | whatifs/wordplace.py | WHERE A LOUD WORD OF OURS STANDS: where the picture is empty, never on a face, in a colour that is not the one behind it. |
+@@ -834,6 +852,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
+ | tools/alone60.py | Job 89: sixty days alone - the painted long films of tools/m7_months.py lived by tools/livesim.py from 2 January 2027 on the desk's January cells, nobody after Resume, then one trouble at a time. |
+ | tools/art_in.py | THE HAND-IN: every asset of the repository's DRAFT release named "painted" (seen only with contents: write, never public) is checked (a painted, head, head-list or painted-sheet-field picture, or a handed-in film film_<name>.mp4/.jpg/.srt/.json checked as a film) and put into the pipeline's Drive under its own name, replacing an older one of the same name; one line says how many were new, replaced and refused, with why, and never a word of a film's texts. |
+ | tools/atmos_bench.py | Render performance check: times one still shot through the real render path with the atmosphere layer off and on (run: python tools/atmos_bench.py [seconds]). |
++| tools/beside_proof.py | THE PROOF OF THE TWO LOOKS BESIDE REAL HITS (besidehit.look and besidehit.shelf), by hand and never by a clock. |
+ | tools/bitten.py | Bitten: the check of a repair or a build on a private repository: the walks of a whole film, the money stops, the tests the change bites and the look ahead's list, on one machine. |
+ | tools/ci_report.py | CI report: turns the unit-test or rehearsal log of GitHub's Checks into annotations on the run page (readable without a sign-in), so a red run names its cause and a green run shows its totals and the rehearsal's episode id. |
+ | tools/cutout.py | A cut-out for the story road by hand: takes the plain ground away round a thing that was drawn alone on it. |
+@@ -856,9 +875,10 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
+ | tools/livesim_sheet.py | The observer's sheet of one life of tools/livesim.py: the 24 questions an observer asks, answered from what the life left in its folder, never from the pipeline's own word that all is well. |
+ | tools/livesim_words.py | The words tools/livesim.py's offline models say where whatifs/fakes.py repeats itself: a writer that hears its brief, and what-ifs that do not run dry by the fake's own poverty. |
+ | tools/livesim_world.py | The outside world of tools/livesim.py: every service the pipeline asks, answered at the wire (requests) from one memory. Nothing here is the pipeline's; nothing here calls out. |
++| tools/lock.py | THE EXACT VERSIONS EVERY MACHINE INSTALLS (constraints.txt), made on a fresh machine and proven by listening there. |
+ | tools/m7_months.py | Job M7: tools/livesim.py lived from 30 December 2026 to 1 April 2027 as lives A, B and C (python tools/m7_months.py A <folder>; M7_SCENE=1, M7_END, M7_BUDGET_S, which needs dill). No network, no key. |
+ | tools/mem_probe.py | The memory of a run, measured (v12 U1, J 276): the WHOLE process tree of a command every 2 s and the machine's available memory, until the process ends; one json, one line, the command's own exit code. |
+-| tools/ownwalk.py | THE MONTH'S WALK WITH OUR OWN MOVEMENT: how many long films and Shorts January (from the 2nd) and February carry, asked of the planner itself (governor.long_kept, costguard.month_counted), then laid on days. python tools/ownwalk.py [OUT.md]; one alone: --one ROW MONTH KIND. |
++| tools/ownwalk.py | THE MONTH'S WALK WITH OUR OWN MOVEMENT. |
+ | tools/package.py | Package: one command zips what a buyer may have, taken from git, and scans that zip for anything personal or secret. |
+ | tools/paper_rows.py | The desk's own tool: a long film's script as the rows of tab Stories that storyshort.paper_of reads. |
+ | tools/perf_atmosphere.py | Render-time comparison of one rehearsal-size episode with ATMOSPHERE_ON true vs false (usage: WI_FAKE=1 WI_SMALL=1 python tools/perf_atmosphere.py). |
+@@ -867,11 +887,13 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
+ | tools/repair.py | Repair bot: on a crashed job, sends the traceback and the failing file to the model, checks the fixed file with Plan Guard and the offline rehearsal, and opens a pull request. |
+ | tools/repair_exam.py | The second reader's exam: twenty small repairs of real functions (tests/data/repair_exam.json) put to it, and found, missed and false alarms printed. |
+ | tools/stage_frames.py | Three standard frames of the stage, drawn and compared with the kept ones, so that a change which alters every picture is red by itself. |
+-| tools/staircase.py | THE STAIRCASE: how many long films and Shorts a month carries, step upon step, asked of the planner itself (governor.long_kept, costguard.month_counted). python tools/staircase.py [OUT.md]; one walk alone: --one LADDER MONTH STEP. |
++| tools/staircase.py | THE STAIRCASE: how many long films and Shorts a month carries, step upon step, asked of the planner itself (governor.long_kept, costguard.month_counted). |
+ | tools/sweep.py | Episode-id sweep: runs the whole fake pipeline once per FIXED episode id (the fake pipeline is seeded by the id) and writes one RESULT line per id; every hold, crash or warning class it shows is a fault to trace. |
+ | tools/told_proof.py | By hand only, paid (about Rs 4, never over Rs 15): does the real chooser name a scene nobody can follow without the film, and is a smeared hand found? |
+ | tools/tree_seen.py | Tree seen: answers whether a successful Checks run already tested this commit's exact tree, so a commit on main is not tested twice. |
+ | tools/ugly_film.py | The ugly film of a story as a silent film to watch. |
++| tools/voiceear_proof.py | The planted proof of the ear on the narrator (whatifs/voiceear.py), with the real seller and the real listener. |
++| tools/who_moved.py | Who moved each second of a painted film, and where its viewers left - read only, no key needed for a script file, Rs 0. |
+ | tools/yearlife.py | A coarse year of the pipeline with the real commands, a moved clock and stand-ins (WI_FAKE=1), a visit every six hours, no network. |
+ 
+ ## 10. Knowledge Palace (`whatifs/org/palace.py`)
+@@ -1265,7 +1287,7 @@ Every figure here is worked out for one day, 2027-01-11, whatever day this paper
+ | the clips of the shots in which a person is seen, bought where the free machine's month does not reach | 45.0 s | 4.095 | 184.27 |
+ | the picture of each shot and the sheet of each new person, bought where the free machine's month does not reach | 13.0 | 5.8851 | 76.51 |
+ | the story found and written, and one rewrite | 1 | 66.5777 | 66.58 |
+-| a second version of the story's weakest lines, and a reader who picks old or new side by side | 1 | 10.8553 | 10.86 |
++| a second version of the story's weakest lines, and a reader who picks old or new side by side, the old ones he keeps once more the other way round | 1 | 14.1617 | 14.16 |
+ | a second reader of another maker reads the rewrite before a picture is paid | 1 | 5.8804 | 5.88 |
+ | can each new picture be drawn at the first try, and a simpler one where not | 1 | 2.1598 | 2.16 |
+ | is the finished film understood: a stranger's answer set beside the story's own four lines | 1 | 0.4212 | 0.42 |
+@@ -1279,14 +1301,14 @@ Every figure here is worked out for one day, 2027-01-11, whatever day this paper
+ | the film's own cover, after it passed its check: the pictures bought for it, a look at each | 1 | 10.0451 | 10.05 |
+ | a stranger who sees only the finished film, with its sound: one call (his item 623) | 1 | 4.39 | 4.39 |
+ | the film judge before the finished Short may go public: at most 3 looks at it, none beside other films | 3 | 2.6813 | 8.04 |
+-| one video | | | 488.75 |
++| one video | | | 492.05 |
+ ### short S2
+ | line | count | price (Rs) | Rs |
+ |---|---|---|---|
+ | the clips of the shots in which a person is seen, bought where the free machine's month does not reach | 45.0 s | 4.095 | 184.27 |
+ | the picture of each shot and the sheet of each new person, bought where the free machine's month does not reach | 13.0 | 5.8851 | 76.51 |
+ | the story found and written, and one rewrite | 1 | 66.5777 | 66.58 |
+-| a second version of the story's weakest lines, and a reader who picks old or new side by side | 1 | 10.8553 | 10.86 |
++| a second version of the story's weakest lines, and a reader who picks old or new side by side, the old ones he keeps once more the other way round | 1 | 14.1617 | 14.16 |
+ | a second reader of another maker reads the rewrite before a picture is paid | 1 | 5.8804 | 5.88 |
+ | can each new picture be drawn at the first try, and a simpler one where not | 1 | 2.1598 | 2.16 |
+ | is the finished film understood: a stranger's answer set beside the story's own four lines | 1 | 0.4212 | 0.42 |
+@@ -1300,14 +1322,14 @@ Every figure here is worked out for one day, 2027-01-11, whatever day this paper
+ | the film's own cover, after it passed its check: the pictures bought for it, a look at each | 1 | 10.0451 | 10.05 |
+ | a stranger who sees only the finished film, with its sound: one call (his item 623) | 1 | 4.51 | 4.51 |
+ | the film judge before the finished Short may go public: at most 3 looks at it, none beside other films | 3 | 2.6813 | 8.04 |
+-| one video | | | 488.87 |
++| one video | | | 492.17 |
+ ### short S3
+ | line | count | price (Rs) | Rs |
+ |---|---|---|---|
+ | the clips of the shots in which a person is seen, bought where the free machine's month does not reach | 45.0 s | 4.095 | 184.27 |
+ | the picture of each shot and the sheet of each new person, bought where the free machine's month does not reach | 13.0 | 5.8851 | 76.51 |
+ | the story found and written, and one rewrite | 1 | 66.5777 | 66.58 |
+-| a second version of the story's weakest lines, and a reader who picks old or new side by side | 1 | 10.8553 | 10.86 |
++| a second version of the story's weakest lines, and a reader who picks old or new side by side, the old ones he keeps once more the other way round | 1 | 14.1617 | 14.16 |
+ | a second reader of another maker reads the rewrite before a picture is paid | 1 | 5.8804 | 5.88 |
+ | can each new picture be drawn at the first try, and a simpler one where not | 1 | 2.1598 | 2.16 |
+ | is the finished film understood: a stranger's answer set beside the story's own four lines | 1 | 0.4212 | 0.42 |
+@@ -1321,131 +1343,131 @@ Every figure here is worked out for one day, 2027-01-11, whatever day this paper
+ | the film's own cover, after it passed its check: the pictures bought for it, a look at each | 1 | 10.0451 | 10.05 |
+ | a stranger who sees only the finished film, with its sound: one call (his item 623) | 1 | 4.39 | 4.39 |
+ | the film judge before the finished Short may go public: at most 3 looks at it, none beside other films | 3 | 2.6813 | 8.04 |
+-| one video | | | 488.75 |
++| one video | | | 492.05 |
+ ### the month at the shipped settings
+ | line | count | price (Rs) | Rs |
+ |---|---|---|---|
+ | long videos | 4 | 989.07 | 3956.28 |
+-| Shorts (the formats' shares as the month's plan counts them) | 13 | 489.52 | 6363.76 |
++| Shorts (the formats' shares as the month's plan counts them) | 13 | 492.82 | 6406.66 |
+ | WhatsApp (the most a month can cost; 1000 service messages are free) | | | 100 |
+ | the comment agent | | | 0 |
+ | the Observatory (THE OBSERVATORY'S MONTH IS A LINE OF THE ONE TABLE) | | | 89.7 |
+ | the organisation's own questions (the lines of the organisation's own questions - never part of a video's estimate) | | | 121.99 |
+-| one month | | | 10631.73 |
++| one month | | | 10674.63 |
+ | the ceiling (`BUDGET_CEILING_INR`) | | | 6370 |
+ 
+ ## 15. What each card asks and what silence does (`whatifs/notify.py`: `NAMES`, `KINDS`, `WAITS`, `DEFAULTS`, `CARD_FALLBACK`)
+ | Card | Kind | Class | Group | If you do not answer |
+ |---|---|---|---|---|
+-| Channel text kept | channel_text | inform | plan | nothing changes; it is reported in the morning message |
+-| A second cover? | cover_swap | card | needs | nothing changes; it is reported in the morning message |
+-| Upload by phone | longcold_phone | card | needs | nothing changes; it is reported in the morning message |
+-| Shorts not shown yet | cold_start | inform | posted | nothing changes; it is reported in the morning message |
+-| Marked made for kids | kids_flag | alarm | needs | nothing changes; it is reported in the morning message |
+-| Policy watch | policy | alarm | needs | nothing changes; it is reported in the morning message |
+-| Uploads locked | risk_lock | alarm | needs | nothing changes; it is reported in the morning message |
++| Channel text kept | channel_text | inform | plan | nothing changes; it stays on your dashboard |
++| A second cover? | cover_swap | card | needs | nothing changes; it stays on your dashboard |
++| Upload by phone | longcold_phone | card | needs | nothing changes; it stays on your dashboard |
++| Shorts not shown yet | cold_start | inform | posted | nothing changes; it stays on your dashboard |
++| Marked made for kids | kids_flag | alarm | needs | nothing changes; it stays on your dashboard |
++| Policy watch | policy | alarm | needs | nothing changes; it stays on your dashboard |
++| Uploads locked | risk_lock | alarm | needs | nothing changes; it stays on your dashboard |
+ | A video is gone | risk_gone | alarm | needs | what the card itself says will happen |
+-| Uploads kept private | uploads_private | alarm | needs | nothing changes; it is reported in the morning message |
+-| Monthly budget reached | money_stop | alarm | needs | nothing changes; it is reported in the morning message |
+-| A part stands still | pipeline_stop | alarm | needs | nothing changes; it is reported in the morning message |
+-| The watchdog stopped | org_watchdog | alarm | needs | nothing changes; it is reported in the morning message |
+-| A message was not read | input_unread | alarm | needs | nothing changes; it is reported in the morning message |
+-| Video held: a check | contract_hold | hold | needs | nothing changes; it is reported in the morning message |
+-| Video held: first view | floor_hold | hold | needs | nothing changes; it is reported in the morning message |
+-| Video held: its look | look_hold | hold | needs | nothing changes; it is reported in the morning message |
+-| Waits for your review | special_review | hold | needs | nothing changes; it is reported in the morning message |
+-| Video kept private | hd_blocked | hold | needs | nothing changes; it is reported in the morning message |
+-| Video still on its clock | door_private | hold | needs | nothing changes; it is reported in the morning message |
+-| Judge not ready yet | judge_void | inform | plan | nothing changes; it is reported in the morning message |
+-| Shorts wait for a scene | scene_wait | inform | plan | nothing changes; it is reported in the morning message |
++| Uploads kept private | uploads_private | alarm | needs | nothing changes; it stays on your dashboard |
++| Monthly budget reached | money_stop | alarm | needs | nothing changes; it stays on your dashboard |
++| A part stands still | pipeline_stop | alarm | needs | nothing changes; it stays on your dashboard |
++| The watchdog stopped | org_watchdog | alarm | needs | nothing changes; it stays on your dashboard |
++| A message was not read | input_unread | alarm | needs | nothing changes; it stays on your dashboard |
++| Video held: a check | contract_hold | hold | needs | nothing changes; it stays on your dashboard |
++| Video held: first view | floor_hold | hold | needs | nothing changes; it stays on your dashboard |
++| Video held: its look | look_hold | hold | needs | nothing changes; it stays on your dashboard |
++| Waits for your review | special_review | hold | needs | nothing changes; it stays on your dashboard |
++| Video kept private | hd_blocked | hold | needs | nothing changes; it stays on your dashboard |
++| Video still on its clock | door_private | hold | needs | nothing changes; it stays on your dashboard |
++| Judge not ready yet | judge_void | inform | plan | nothing changes; it stays on your dashboard |
++| Shorts wait for a scene | scene_wait | inform | plan | nothing changes; it stays on your dashboard |
+ | A setting needs your OK | org_lever | hold | needs | what the card itself says will happen |
+-| YouTube audit form | api_audit | hold | needs | nothing changes; it is reported in the morning message |
+-| Google's audit answer | api_audit_wait | card | needs | nothing changes; it is reported in the morning message |
++| YouTube audit form | api_audit | hold | needs | nothing changes; it stays on your dashboard |
++| Google's audit answer | api_audit_wait | card | needs | nothing changes; it stays on your dashboard |
+ | A repair needs you | repair_waiting | card | needs | it waits on your list |
+-| Apply for monetisation | ypp_tier | hold | needs | nothing changes; it is reported in the morning message |
+-| Pick the better model | bakeoff | card | needs | nothing changes; it is reported in the morning message |
+-| A video is taking off | breakout | card | needs | nothing changes; it is reported in the morning message |
+-| Something expires soon | expiry | card | needs | nothing changes; it is reported in the morning message |
++| Apply for monetisation | ypp_tier | hold | needs | nothing changes; it stays on your dashboard |
++| Pick the better model | bakeoff | card | needs | nothing changes; it stays on your dashboard |
++| A video is taking off | breakout | card | needs | nothing changes; it stays on your dashboard |
++| Something expires soon | expiry | card | needs | nothing changes; it stays on your dashboard |
+ | Replace a Meta key | meta_key_renewal | card | needs | it waits on your list |
+ | A change is ready | build_ready | card | needs | what the card itself says will happen |
+-| The next long video | ladder | card | needs | nothing changes; it is reported in the morning message |
+-| An occasion special | occasion | card | needs | nothing changes; it is reported in the morning message |
+-| The week's plan | replan | card | needs | nothing changes; it is reported in the morning message |
+-| Link Shorts to videos | linkpack | card | needs | nothing changes; it is reported in the morning message |
+-| A hit: link a 2nd film | hit_lead | card | needs | nothing changes; it is reported in the morning message |
+-| Look into Studio | studio_week | card | needs | nothing changes; it is reported in the morning message |
+-| A copyright claim? | copyright_claim | card | needs | nothing changes; it is reported in the morning message |
+-| A model stopped working | model_dead | card | needs | nothing changes; it is reported in the morning message |
+-| Pick the show's look | style_pick | card | needs | nothing changes; it is reported in the morning message |
+-| A visual idea | visual_idea | card | needs | nothing changes; it is reported in the morning message |
++| The next long video | ladder | card | needs | nothing changes; it stays on your dashboard |
++| An occasion special | occasion | card | needs | nothing changes; it stays on your dashboard |
++| The week's plan | replan | card | needs | nothing changes; it stays on your dashboard |
++| Link Shorts to videos | linkpack | card | needs | nothing changes; it stays on your dashboard |
++| A hit: link a 2nd film | hit_lead | card | needs | nothing changes; it stays on your dashboard |
++| Look into Studio | studio_week | card | needs | nothing changes; it stays on your dashboard |
++| A copyright claim? | copyright_claim | card | needs | nothing changes; it stays on your dashboard |
++| A model stopped working | model_dead | card | needs | nothing changes; it stays on your dashboard |
++| Pick the show's look | style_pick | card | needs | nothing changes; it stays on your dashboard |
++| A visual idea | visual_idea | card | needs | nothing changes; it stays on your dashboard |
+ | Review the new video | creative_review | card | needs | what the card itself says will happen |
+ | Watch before it posts | floor_eye | card | needs | what the card itself says will happen |
+ | Your new Short is ready | special_ready | card | needs | what the card itself says will happen |
+-| Your line for the film | maker_line | card | needs | nothing changes; it is reported in the morning message |
+-| Your verdict | owner_verdict | card | needs | nothing changes; it is reported in the morning message |
++| Your line for the film | maker_line | card | needs | nothing changes; it stays on your dashboard |
++| Your verdict | owner_verdict | card | needs | nothing changes; it stays on your dashboard |
+ | A department is stuck | org_stuck | card | needs | it waits on your list |
+-| Pin a comment | pin_comment | card | needs | nothing changes; it is reported in the morning message |
+-| Pick title + thumbnail | title_pick | card | needs | nothing changes; it is reported in the morning message |
+-| Pick a Short's title | short_title | card | needs | nothing changes; it is reported in the morning message |
+-| A script preview | script_preview | card | needs | nothing changes; it is reported in the morning message |
+-| Character pictures | sheets_review | card | needs | nothing changes; it is reported in the morning message |
+-| Voice samples | voice_pick | card | needs | nothing changes; it is reported in the morning message |
+-| Pick the Shorts' voice | voice_trial | card | needs | nothing changes; it is reported in the morning message |
+-| Before it goes public | prepublic | card | needs | nothing changes; it is reported in the morning message |
+-| A long film's end screen | end_screen | card | needs | nothing changes; it is reported in the morning message |
+-| A serious audit finding | audit_p0 | card | needs | nothing changes; it is reported in the morning message |
+-| Google Drive is full | drive_full | card | needs | nothing changes; it is reported in the morning message |
+-| A film was changed | film_changed | card | needs | nothing changes; it is reported in the morning message |
+-| A public fact is wrong | fact_wrong | card | needs | nothing changes; it is reported in the morning message |
+-| Google Sheet nearly full | sheet_full | card | needs | nothing changes; it is reported in the morning message |
+-| A backup is not whole | backup_bad | card | needs | nothing changes; it is reported in the morning message |
++| Pin a comment | pin_comment | card | needs | nothing changes; it stays on your dashboard |
++| Pick title + thumbnail | title_pick | card | needs | nothing changes; it stays on your dashboard |
++| Pick a Short's title | short_title | card | needs | nothing changes; it stays on your dashboard |
++| A script preview | script_preview | card | needs | nothing changes; it stays on your dashboard |
++| Character pictures | sheets_review | card | needs | nothing changes; it stays on your dashboard |
++| Voice samples | voice_pick | card | needs | nothing changes; it stays on your dashboard |
++| Pick the Shorts' voice | voice_trial | card | needs | nothing changes; it stays on your dashboard |
++| Before it goes public | prepublic | card | needs | nothing changes; it stays on your dashboard |
++| A long film's end screen | end_screen | card | needs | nothing changes; it stays on your dashboard |
++| A serious audit finding | audit_p0 | card | needs | nothing changes; it stays on your dashboard |
++| Google Drive is full | drive_full | card | needs | nothing changes; it stays on your dashboard |
++| A film was changed | film_changed | card | needs | nothing changes; it stays on your dashboard |
++| A public fact is wrong | fact_wrong | card | needs | nothing changes; it stays on your dashboard |
++| Google Sheet nearly full | sheet_full | card | needs | nothing changes; it stays on your dashboard |
++| A backup is not whole | backup_bad | card | needs | nothing changes; it stays on your dashboard |
+ | A dated duty of yours | duty | card | needs | it waits on your list |
+-| Shorts are being kept | shorts_kept | card | needs | nothing changes; it is reported in the morning message |
+-| Budget guard | budget_guard | card | money | nothing changes; it is reported in the morning message |
+-| Shorts this month | split | card | money | nothing changes; it is reported in the morning message |
+-| Budget for new voice | voice_budget | card | money | nothing changes; it is reported in the morning message |
+-| A clip price changed | clip_price | card | money | nothing changes; it is reported in the morning message |
+-| A balance needs you | recharge | card | money | nothing changes; it is reported in the morning message |
+-| A price changed | scout_price | card | money | nothing changes; it is reported in the morning message |
+-| A model is retiring | scout_deprecated | card | plan | nothing changes; it is reported in the morning message |
+-| A model was switched | model_switch | card | plan | nothing changes; it is reported in the morning message |
+-| A planned model switch | model_plan | card | plan | nothing changes; it is reported in the morning message |
+-| A newer model appeared | model_new | card | plan | nothing changes; it is reported in the morning message |
+-| A model test result | model_upgrade | card | plan | nothing changes; it is reported in the morning message |
+-| A platform page changed | platform_change | card | plan | nothing changes; it is reported in the morning message |
+-| The advisor's note | advisor | card | plan | nothing changes; it is reported in the morning message |
+-| A change to leave or use | feature_b | card | plan | nothing changes; it is reported in the morning message |
+-| A check could not look | watch_blind | card | plan | nothing changes; it is reported in the morning message |
+-| A new text model | text_model_new | card | plan | nothing changes; it is reported in the morning message |
+-| Only a preview model | model_preview_only | card | needs | nothing changes; it is reported in the morning message |
+-| Model price not known | text_model_price | card | needs | nothing changes; it is reported in the morning message |
+-| A text model switched | text_model_switch | card | plan | nothing changes; it is reported in the morning message |
+-| A text model went back | text_model_back | card | plan | nothing changes; it is reported in the morning message |
+-| Another model answered | model_rerouted | card | plan | nothing changes; it is reported in the morning message |
+-| A provider setting moved | api_drift | card | plan | nothing changes; it is reported in the morning message |
+-| Web search stopped | search_lost | card | plan | nothing changes; it is reported in the morning message |
+-| YouTube quota used up | yt_quota | card | plan | nothing changes; it is reported in the morning message |
+-| Google sign-in expires | google_testing | card | needs | nothing changes; it is reported in the morning message |
+-| Google sign-in stopped | google_signin_dead | card | needs | nothing changes; it is reported in the morning message |
+-| A key has no end date | token_undated | card | needs | nothing changes; it is reported in the morning message |
+-| A cast voice is gone | voice_gone | card | needs | nothing changes; it is reported in the morning message |
+-| A new clip model family | clip_family_new | card | plan | nothing changes; it is reported in the morning message |
++| Shorts are being kept | shorts_kept | card | needs | nothing changes; it stays on your dashboard |
++| Budget guard | budget_guard | card | money | nothing changes; it stays on your dashboard |
++| Shorts this month | split | card | money | nothing changes; it stays on your dashboard |
++| Budget for new voice | voice_budget | card | money | nothing changes; it stays on your dashboard |
++| A clip price changed | clip_price | card | money | nothing changes; it stays on your dashboard |
++| A balance needs you | recharge | card | money | nothing changes; it stays on your dashboard |
++| A price changed | scout_price | card | money | nothing changes; it stays on your dashboard |
++| A model is retiring | scout_deprecated | card | plan | nothing changes; it stays on your dashboard |
++| A model was switched | model_switch | card | plan | nothing changes; it stays on your dashboard |
++| A planned model switch | model_plan | card | plan | nothing changes; it stays on your dashboard |
++| A newer model appeared | model_new | card | plan | nothing changes; it stays on your dashboard |
++| A model test result | model_upgrade | card | plan | nothing changes; it stays on your dashboard |
++| A platform page changed | platform_change | card | plan | nothing changes; it stays on your dashboard |
++| The advisor's note | advisor | card | plan | nothing changes; it stays on your dashboard |
++| A change to leave or use | feature_b | card | plan | nothing changes; it stays on your dashboard |
++| A check could not look | watch_blind | card | plan | nothing changes; it stays on your dashboard |
++| A new text model | text_model_new | card | plan | nothing changes; it stays on your dashboard |
++| Only a preview model | model_preview_only | card | needs | nothing changes; it stays on your dashboard |
++| Model price not known | text_model_price | card | needs | nothing changes; it stays on your dashboard |
++| A text model switched | text_model_switch | card | plan | nothing changes; it stays on your dashboard |
++| A text model went back | text_model_back | card | plan | nothing changes; it stays on your dashboard |
++| Another model answered | model_rerouted | card | plan | nothing changes; it stays on your dashboard |
++| A provider setting moved | api_drift | card | plan | nothing changes; it stays on your dashboard |
++| Web search stopped | search_lost | card | plan | nothing changes; it stays on your dashboard |
++| YouTube quota used up | yt_quota | card | plan | nothing changes; it stays on your dashboard |
++| Google sign-in expires | google_testing | card | needs | nothing changes; it stays on your dashboard |
++| Google sign-in stopped | google_signin_dead | card | needs | nothing changes; it stays on your dashboard |
++| A key has no end date | token_undated | card | needs | nothing changes; it stays on your dashboard |
++| A cast voice is gone | voice_gone | card | needs | nothing changes; it stays on your dashboard |
++| A new clip model family | clip_family_new | card | plan | nothing changes; it stays on your dashboard |
+ | A change waits for 1st | build_wait | card | needs | what the card itself says will happen |
+-| Keep this pace of Shorts | push_end | card | money | nothing changes; it is reported in the morning message |
++| Keep this pace of Shorts | push_end | card | money | nothing changes; it stays on your dashboard |
+ | The film check needs you | judge_small | card | money | what the card itself says will happen |
+-| A sum cannot be read | money_cell | card | money | nothing changes; it is reported in the morning message |
+-| Paused: unreadable cell | paused_bad | card | needs | nothing changes; it is reported in the morning message |
+-| What this month needs | month_card | card | money | nothing changes; it is reported in the morning message |
+-| Posting rests for now | posting_rest | card | needs | nothing changes; it is reported in the morning message |
+-| The plan turns | plan_turn | inform | plan | nothing changes; it is reported in the morning message |
+-| Half a year: your word | half_year | card | money | nothing changes; it is reported in the morning message |
+-| Push for more Shorts | push | card | money | nothing changes; it is reported in the morning message |
+-| New tools wait: money | budget | card | money | nothing changes; it is reported in the morning message |
++| A sum cannot be read | money_cell | card | money | nothing changes; it stays on your dashboard |
++| Paused: unreadable cell | paused_bad | card | needs | nothing changes; it stays on your dashboard |
++| What this month needs | month_card | card | money | nothing changes; it stays on your dashboard |
++| Posting rests for now | posting_rest | card | needs | nothing changes; it stays on your dashboard |
++| The plan turns | plan_turn | inform | plan | nothing changes; it stays on your dashboard |
++| Half a year: your word | half_year | card | money | nothing changes; it stays on your dashboard |
++| Push for more Shorts | push | card | money | nothing changes; it stays on your dashboard |
++| New tools wait: money | budget | card | money | nothing changes; it stays on your dashboard |
+ | Rs 20,000 a month | budget_all | card | money | it waits on your list |
+ | Your Google credit | google_credit | card | money | it waits on your list |
+-| Credit on Google's bill | google_proof | card | money | nothing changes; it is reported in the morning message |
+-| Old video kept private | old_private | card | needs | nothing changes; it is reported in the morning message |
++| Credit on Google's bill | google_proof | card | money | nothing changes; it stays on your dashboard |
++| Old video kept private | old_private | card | needs | nothing changes; it stays on your dashboard |
+ | WhatsApp not in rupees | wa_currency | card | needs | it waits on your list |
+-| A viewer needs help | viewer_distress | card | needs | nothing changes; it is reported in the morning message |
++| A viewer needs help | viewer_distress | card | needs | nothing changes; it stays on your dashboard |
+ | Phone is lost | phone_lost | card | needs | it waits on your list |
+ | Post this film | post_film | card | needs | it waits on your list |
+\ No newline at end of file
+diff --git a/tests/conftest.py b/tests/conftest.py
+index 640697e..3021984 100644
+--- a/tests/conftest.py
++++ b/tests/conftest.py
+@@ -73,6 +73,7 @@ OLD_HOOK2 = {"SHORT_HOOK_SCORE_ON": "FALSE", "HOOK_TRIES": "1"}      # UPDATE2 H
+ OLD_BILL = {"SHORT_SCRIPT_INR": "0", "FILM_PACE_HOLDS": "TRUE", "FILM_STILL_MAX": "0", "TOPIC_ROAD_ON": "FALSE", "LONG_FIRST_FREE": "FALSE"}      # row 6 of the open rows (23 Dec 2026): the older tests count a Short's writing at the written allowance they pin; its own tests: tests/test_ow6_bill.py; and list 2 row 1: with the pace a hold and no second cut for standing still, as they pin it (tests/test_ow8_pace.py)
+ OLD_WHOLELOOK = {"WHOLE_LOOK_ON": "FALSE"}      # 27 Dec 2026: the older tests run without the whole look (whatifs/wholelook.py), whose floors would hold their made-up films; its own tests are tests/test_wholelook_27dec.py and switch it on
+ OLD_MOVE = {"MOVE_LAW_ON": "FALSE"}      # 27 Dec 2026: the older tests run without the move law (whatifs/moves.py, stagewrite's row mend), whose deeds would change their made-up shot tables; its own tests are tests/test_movelaw_27dec.py and switch it on
++OLD_COVER = {"COVER_OVER_ON": "FALSE"}      # K82: the older tests hold and wait as they were written; the cover over a bad second has its own tests: tests/test_cover_over_k82.py
+ OLD_VIEWER = {"VIEWER_ON": "FALSE"}      # 27 Dec 2026: the older tests run without the viewer (whatifs/viewer.py), whose redraws would change their made-up films; its own tests are tests/test_viewerstep_27dec.py and switch it on
+ OLD_SAIDSEEN = {"SAIDSEEN_ON": "FALSE"}      # 27 Dec 2026: the older tests run without said is seen (whatifs/saidseen.py), whose mend would change their made-up shot tables; its own tests are tests/test_saidseen_27dec.py and switch it on
+ OLD_JANUARY = {"OWN_FILMS_FIRST": "2026-01-01T00:00:00Z", "HIT_DAILY_ON": "FALSE", "MAKEUP_FROM": "", "MAKEUPFROM_FLIPS_DONE": "test", "HIT_VIEWS_6H": "0"}      # 25 Dec 2026: the last one, hour 6, has its own tests (tests/test_hour6_25dec.py). Group 2b (23 Dec 2026): the older tests run with our films looked at long ago, the planned Shorts at their own pace and every month's unmade ones carried; what ships has its own tests (test_g2b_mends_23dec.py, test_g2b_hit_23dec.py, test_evenjan_23dec.py)
+@@ -277,7 +278,7 @@ def fresh_store(tmp_path):
+     core.set_setting("FORMAT_FORCE", "F2")                      # v12 V2a: the older tests are the trial's tests; formats are tested on their own (test_v12_formats)
+     core.set_setting("STAGE_OUT_FPS", "25")                     # SMOOTH (27 Dec 2026): the older tests draw a stage film at 25 a second as they were written; the out rates have their own tests (test_smooth_27dec), which set the cell
+     core.set_setting("LADDER_ON", "FALSE")                      # v12 V2c-b: the older tests make long videos straight from the premise bench; the ladder has its own tests (test_v12_ladder), the rehearsal and the sweep walk it
+-    for _k, _v in list(OLD_ROADS.items()) + list(OLD_SCENE_RULES.items()) + list(OLD_SHOW.items()) + list(OLD_STANDARD.items()) + list(OLD_GAP.items()) + list(OLD_RETELL.items()) + list(OLD_BILL.items()) + list(OLD_JANUARY.items()) + list(OLD_SHORTLEARN.items()) + list(OLD_ROLES_B.items()) + list(OLD_LEARN22.items()) + list(OLD_SLOW.items()) + list(OLD_CLIPS.items()) + list(OLD_MOTION.items()) + list(OLD_INSIDE.items()) + list(OLD_VIEW.items()) + list(OLD_STRATEGY.items()) + list(OLD_DRAWN.items()) + list(OLD_LOOK.items()) + list(OLD_V4C.items()) + list(OLD_LIVING.items()) + list(OLD_SCREENS.items()) + list(OLD_V4B.items()) + list(OLD_OBS.items()) + list(OLD_SAIDSEEN.items()) + list(OLD_COUNCIL.items()) + list(OLD_REPAIR.items()) + list(OLD_LEARN.items()) + list(OLD_TURN.items()) + list(OLD_DESK9.items()) + list(OLD_DRIFT.items()) + list(OLD_F314.items()) + list(OLD_SIGHTS.items()) + list(OLD_HOOK2.items()) + list(OLD_JOB2B.items()) + list(OLD_FACE.items()) + list(OLD_MEND2.items()) + list(OLD_ROLES_R.items()) + list(OLD_ROLES_O.items()) + list(OLD_UPDATE1.items()) + list(OLD_WHOLELOOK.items()) + list(OLD_LONGCOLD.items()) + list(OLD_NEXTFILM.items()) + list(OLD_ENDING_GUESS.items()) + list(OLD_PROMISE.items()) + list(OLD_LOUD.items()) + list(OLD_FLOW.items()) + list(OLD_MOVE.items()) + list(OLD_VIEWER.items()) + list(OLD_WORLDS.items()) + list(OLD_MASTERS.items()) + list(OLD_CLICK.items()) + list(OLD_K45.items()) + list(OLD_PAINTED.items()) + list(OLD_OPENINGS.items()) + list(OLD_SUPERVISOR.items()) + list(OLD_LOOK_FIRST.items()):
++    for _k, _v in list(OLD_ROADS.items()) + list(OLD_SCENE_RULES.items()) + list(OLD_SHOW.items()) + list(OLD_STANDARD.items()) + list(OLD_GAP.items()) + list(OLD_RETELL.items()) + list(OLD_BILL.items()) + list(OLD_JANUARY.items()) + list(OLD_SHORTLEARN.items()) + list(OLD_ROLES_B.items()) + list(OLD_LEARN22.items()) + list(OLD_SLOW.items()) + list(OLD_CLIPS.items()) + list(OLD_MOTION.items()) + list(OLD_INSIDE.items()) + list(OLD_VIEW.items()) + list(OLD_STRATEGY.items()) + list(OLD_DRAWN.items()) + list(OLD_LOOK.items()) + list(OLD_V4C.items()) + list(OLD_LIVING.items()) + list(OLD_SCREENS.items()) + list(OLD_V4B.items()) + list(OLD_OBS.items()) + list(OLD_SAIDSEEN.items()) + list(OLD_COUNCIL.items()) + list(OLD_REPAIR.items()) + list(OLD_LEARN.items()) + list(OLD_TURN.items()) + list(OLD_DESK9.items()) + list(OLD_DRIFT.items()) + list(OLD_F314.items()) + list(OLD_SIGHTS.items()) + list(OLD_HOOK2.items()) + list(OLD_JOB2B.items()) + list(OLD_FACE.items()) + list(OLD_MEND2.items()) + list(OLD_ROLES_R.items()) + list(OLD_ROLES_O.items()) + list(OLD_UPDATE1.items()) + list(OLD_WHOLELOOK.items()) + list(OLD_LONGCOLD.items()) + list(OLD_NEXTFILM.items()) + list(OLD_ENDING_GUESS.items()) + list(OLD_PROMISE.items()) + list(OLD_LOUD.items()) + list(OLD_FLOW.items()) + list(OLD_MOVE.items()) + list(OLD_VIEWER.items()) + list(OLD_COVER.items()) + list(OLD_WORLDS.items()) + list(OLD_MASTERS.items()) + list(OLD_CLICK.items()) + list(OLD_K45.items()) + list(OLD_PAINTED.items()) + list(OLD_OPENINGS.items()) + list(OLD_SUPERVISOR.items()) + list(OLD_LOOK_FIRST.items()):
+         if _k == "CLICK_KEPT_ON" and "clickkept" in _test_file(): continue      # law 16 and the timed loud covers are proved in tests/test_clickkept_29dec.py
+         if _k == "RETELL_ON" and _test_file() == "test_monthmoney_27dec.py": continue      # the month's one list and docs table ship today's retell cell
+         core.set_setting(_k, _v)      # v12 V2d: the older tests buy 5-second clips of the model they were written for; the clip market and the month's split have their own tests (test_v12_money), the rehearsal and the sweep run them
+diff --git a/tests/data/standards.json b/tests/data/standards.json
+index 0b6232e..46477c3 100644
+--- a/tests/data/standards.json
++++ b/tests/data/standards.json
+@@ -1088,6 +1088,7 @@
+   "PAINT_FIRST_PRIVATE": ["sfddf1df7c3"],
+   "MOVERS": ["s964a3b119b","sfbf63c6adb"],
+   "OWN_MOVE_ON": ["sfddf1df7c3"],
++  "COVER_OVER_ON": ["sfddf1df7c3"],
+   "OWN_MOVE_WAIT_MIN": ["saf3e133428"],
+   "PAINT_FIRST_WAIT_H": ["s64e095fe76"],
+   "PAINT_GREAT_CLIPS": ["s1b64538924", "sda4b9237ba"],
+diff --git a/tests/test_cover_over_k82.py b/tests/test_cover_over_k82.py
+new file mode 100644
+index 0000000..5568a3f
+--- /dev/null
++++ b/tests/test_cover_over_k82.py
+@@ -0,0 +1,225 @@
++"""K82: one bad second never keeps a finished film or Short from going out (whatifs/badsecond.py, cell COVER_OVER_ON). Offline, WI_FAKE=1; the films and their sound are real files."""
++import json, os, subprocess, sys
++import numpy as np
++import pytest
++from whatifs import core, badsecond as BAD, comicfilm as CF, ownfilm as OF, paintalive as PA, setfilm as SF
++from tests.test_comicfilm import NOW, road, row      # noqa: F401 - the fixtures of the comic film's own road
++from tests.test_scenecut_26dec import LID, NOW as THEN, _kept, _long, film as short_film, road as short_road      # noqa: F401
++from tests.test_ownfilm_2jan import _broken, cards, clip, flowing, quiet, film      # noqa: F401
++
++HAND = "at 13 s: a broken hand (a look)"
++DANGER = "at 13 s: a child in danger of the knife (a look)"
++
++
++def no(fault): return ("fail", {"why": fault, "faults": [fault], "mend": [{"scene": 5}]})
++def _ff(*args): return subprocess.run(["ffmpeg", "-y", "-loglevel", "error", *args], check=True, capture_output=True, timeout=600).stdout
++def pcm(path): return _ff("-i", path, "-map", "0:a", "-f", "s16le", "-")
++def packets(path): return subprocess.run(["ffmpeg", "-loglevel", "error", "-i", path, "-map", "0:a", "-c", "copy", "-f", "md5", "-"], capture_output=True, text=True, check=True).stdout
++def frame(path, t): return np.frombuffer(_ff("-ss", f"{t}", "-i", path, "-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "rgb24", "-vf", "scale=16:9", "-"), np.uint8).reshape(9, 16, 3).mean((0, 1))
++def red(path, t): r, g, b = frame(path, t); return r > 150 and g < 90
++
++
++@pytest.fixture
++def drawn(monkeypatch):
++    """Our own movement stood in: a red clip of the asked length, and what it was asked."""
++    asked = []
++    def draw(p, wd, pic, secs, name, tall=False, without=()):
++        out = os.path.join(wd, BAD.DIR, name + ".mp4"); asked.append((name, pic, round(secs, 2), tall))
++        _ff("-f", "lavfi", "-i", f"color=c=red:s={'90x160' if tall else '160x90'}:r=24:d={secs + .1:.3f}", "-c:v", "libx264", "-pix_fmt", "yuv420p", out); return out
++    monkeypatch.setattr(BAD, "draw", draw); return asked
++
++
++@pytest.fixture
++def broken(road, setting, monkeypatch, drawn):
++    """The check says no to the same second every time: both mend rounds and both drawings again are used up. road.look answers the one look at the covered stretches."""
++    setting("COVER_OVER_ON", "TRUE"); road.verdicts += [no(HAND)] * 12; road.look, road.looked, road.sound = [[]], [], []
++    sys.modules["whatifs.comiccheck"].covered_look = lambda path, what, fid, secs, **k: road.looked.append((what, secs)) or road.look[0]
++    real = BAD.compose
++    def compose(base, out, parts):
++        before = pcm(base), packets(base); real(base, out, parts); road.sound.append((before, (pcm(out), packets(out)))); return out
++    monkeypatch.setattr(BAD, "compose", compose); road.drawn_cover = drawn; return road
++
++
++def finished(fid): return os.path.join(CF.WORK, fid, "film.mp4")
++def lessons(): return [r["lesson"] for r in core.store().rows("Lessons")]
++
++
++def test_a_broken_hand_that_stays_goes_out_with_that_stretch_covered_and_nothing_bought(broken):
++    r = CF.run(NOW); assert r["ok"], r; out = finished(r["id"])
++    assert red(out, 13.0) and not red(out, 20.0) and not red(out, 28.0) and row(r["id"])["yt_id"] == "vidPUB"
++    assert len(broken.looked) == 1 and [n[0][0] for n in broken.drawn_cover] == ["a"]
++    assert any("covered, not shown" in x and "broken hand" in x for x in lessons())
++
++
++def test_the_cover_buys_nothing_and_orders_no_voice(broken, monkeypatch):
++    real = BAD.cover; seen = []
++    def cover(*a, **k):
++        before = len(broken.bought), [c[0] for c in broken.calls].count("voice"); got = real(*a, **k); seen.append((before, (len(broken.bought), [c[0] for c in broken.calls].count("voice")))); return got
++    monkeypatch.setattr(BAD, "cover", cover)
++    assert CF.run(NOW)["ok"] and seen and seen[0][0] == seen[0][1]
++
++
++def test_the_sound_of_a_covered_film_is_the_same_to_the_sample(broken):
++    assert CF.run(NOW)["ok"] and broken.sound
++    for (samples, copied), (now_samples, now_copied) in broken.sound: assert samples == now_samples and copied == now_copied and len(samples) > 100000
++
++
++def test_still_bad_after_the_look_gets_another_painting_and_no_second_look(broken):
++    broken.look[0] = [0]; r = CF.run(NOW); assert r["ok"], r
++    assert len(broken.looked) == 1 and [n[0][0] for n in broken.drawn_cover] == ["a", "b"] and broken.drawn_cover[0][1] != broken.drawn_cover[1][1] and red(finished(r["id"]), 13.0)
++
++
++def test_a_dangerous_thing_that_cannot_be_covered_is_held(broken, monkeypatch):
++    broken.verdicts[:] = [no(DANGER)] * 12
++    monkeypatch.setattr(BAD, "draw", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("no view of it")))
++    r = CF.run(NOW); assert not r["ok"] and "said no" in r["why"] and broken.up == []
++
++
++def test_a_dangerous_thing_that_can_be_covered_goes_out(broken):
++    broken.verdicts[:] = [no(DANGER)] * 12; r = CF.run(NOW); assert r["ok"] and red(finished(r["id"]), 13.0)
++
++
++def test_where_nobody_could_look_a_dangerous_thing_stays_held(broken):
++    broken.verdicts[:] = [no(DANGER)] * 12; broken.look[0] = None; r = CF.run(NOW); assert not r["ok"] and "said no" in r["why"]
++
++
++@pytest.mark.parametrize("fault", ["at 13 s: line 4 is not heard: its words are missing in the finished sound", "at 0 s: silent: there is no sound"])
++def test_a_missing_voice_is_held(broken, fault):
++    broken.verdicts[:] = [no(fault)] * 12; r = CF.run(NOW); assert not r["ok"] and broken.drawn_cover == []
++
++
++def test_a_fault_no_picture_covers_and_nobody_is_harmed_by_is_noted_and_the_film_goes(broken):
++    broken.verdicts[:] = [no("at 0 s: loudness: -22 LUFS")] * 12; r = CF.run(NOW); assert r["ok"] and broken.drawn_cover == [] and any("loudness" in x for x in lessons())
++
++
++def test_the_door_that_says_no_for_good_gets_its_seconds_covered(broken):
++    broken.verdicts[:] = []; broken.door += [("fail", {"why": HAND, "faults": [HAND]})] * 12
++    r = CF.run(NOW); assert r["ok"], r; assert red(finished(r["id"]), 13.0) and row(r["id"])["yt_id"] == "vidPUB"
++
++
++def test_switched_off_the_film_is_held_as_before(broken, setting):
++    setting("COVER_OVER_ON", "FALSE"); r = CF.run(NOW); assert not r["ok"] and "said no" in r["why"] and broken.drawn_cover == []
++
++
++def test_it_ships_on():
++    assert core.DEFAULTS["COVER_OVER_ON"][0] == "TRUE"
++
++
++def test_the_look_at_the_covered_stretches_names_their_seconds(monkeypatch, tmp_path):
++    from whatifs import comiccheck as CC, governor as G
++    monkeypatch.setattr(G, "production_room_inr", lambda: 1e9)
++    assert CC.covered_look("x", "a hand", "SC1", 6.0, again=lambda *a: {"broken": [{"second": 4, "what": "hand"}]}) == [4.0]
++    assert CC.covered_look("x", "a hand", "SC1", 6.0, again=lambda *a: {"broken": []}) == [] and CC.covered_look("x", "a hand", "SC1", 6.0, again=lambda *a: "no idea") is None
++
++
++def test_our_own_movement_really_draws_a_cover(tmp_path):
++    import cv2
++    pic = str(tmp_path / "pic.png"); rs = np.random.RandomState(1); cv2.imwrite(pic, cv2.GaussianBlur(rs.randint(40, 220, (360, 640, 3), np.uint8), (0, 0), 3))
++    view = BAD.another_view(pic, str(tmp_path / "view.png")); assert cv2.imread(view).shape[:2] == (1080, 1920)
++    out = BAD.draw({"id": "SC1"}, str(tmp_path), view, 1.5, "a0"); w, h, secs = BAD._probe(out); assert (w, h) == (1920, 1080) and secs >= 1.5
++
++
++# ------------------------------------------------------------------ the Short
++def two_scenes():
++    """A film from which two scenes can be cut: a question and its answer in the kitchen and another in the garden."""
++    script, voice = short_film(n=36, ask=(9, 10), answer=34, places=lambda i: "kitchen" if i < 16 else "garden" if i < 32 else "roof")
++    script["lines"][25]["say"], script["lines"][26]["say"] = "So who will lift the lid now?", "The dog will, and he does it well."
++    return script, voice
++
++
++def _short(tmp_path, setting, monkeypatch, made=short_film):
++    setting("COVER_OVER_ON", "TRUE"); _long(); _kept(tmp_path, *made())
++    mixed = []; real = BAD.louder; monkeypatch.setattr(BAD, "louder", lambda *a: mixed.append(list(a[3])) or real(*a)); return mixed
++
++
++def test_a_short_with_one_unheard_line_goes_out_after_the_second_mix(short_road, tmp_path, setting, monkeypatch):
++    from whatifs import scenecut as SC
++    mixed = _short(tmp_path, setting, monkeypatch); real = CF.missed; calls = []
++    def missed(out, voices, units):
++        calls.append(1); return [units[0]["line"]] if len(calls) == 1 else real(out, voices, units)
++    monkeypatch.setattr(CF, "missed", missed)
++    got = SC.run(LID, THEN); assert got["ok"], got
++    assert len(mixed) == 1 and len(short_road) == 1 and next(r for r in core.store().rows("Specials") if r.get("id") == got["id"])["checks"] == "pass"
++
++
++def test_a_held_short_gives_its_place_the_same_day_to_the_next_scene(short_road, tmp_path, setting, monkeypatch):
++    from whatifs import scenecut as SC
++    setting("SCENE_SHORTS", "2"); _short(tmp_path, setting, monkeypatch, two_scenes); first = []
++    def missed(out, voices, units):
++        first.append(os.path.basename(out)); return [units[0]["line"]] if os.path.basename(out) == first[0] else []
++    monkeypatch.setattr(CF, "missed", missed)
++    got = SC.run(LID, THEN); made = SC._state(LID)["made"]
++    assert got["ok"], (got, made)
++    assert [bool(x.get("failed")) for x in made] == [True, False] and made[0]["scene"] != made[1]["scene"] and got["id"] != made[0]["ep"]
++
++
++def test_a_short_that_ends_dark_is_drawn_once_more_by_our_own_movement(short_road, tmp_path, setting, monkeypatch, drawn):
++    from whatifs import scenecut as SC, storyrun as STR
++    _short(tmp_path, setting, monkeypatch); real = STR.seen; calls = []
++    monkeypatch.setattr(STR, "seen", lambda *a: calls.append(1) or (("it ends in a fade to dark, or its end could not be read", "") if len(calls) == 1 else real(*a)))
++    got = SC.run(LID, THEN); assert got["ok"], got
++    assert len(calls) == 2 and drawn and all(x[3] for x in drawn)
++
++
++def test_the_redraw_of_a_dark_end_keeps_the_length_and_lights_the_end(tmp_path, drawn):
++    silent = str(tmp_path / "silent.mp4"); _ff("-f", "lavfi", "-i", "testsrc2=size=108x192:rate=24:d=6", "-vf", "fade=t=out:st=4:d=1", "-c:v", "libx264", "-pix_fmt", "yuv420p", silent)
++    BAD.redraw({"id": "SH1"}, str(tmp_path), silent, 6.0, "it ends in a fade to dark"); w, h, secs = BAD._probe(silent)
++    assert (w, h) == (1080, 1920) and secs == pytest.approx(6.0, abs=0.15) and red(silent, 5.6) and not red(silent, 1.0)
++
++
++def test_the_redraw_of_a_picture_that_does_not_move_draws_all_of_it(tmp_path, drawn):
++    silent = str(tmp_path / "silent.mp4"); _ff("-f", "lavfi", "-i", "color=c=gray:s=192x108:r=24:d=6", "-c:v", "libx264", "-pix_fmt", "yuv420p", silent)
++    BAD.redraw({"id": "SH1"}, str(tmp_path), silent, 6.0, "its picture is 192,108, not upright"); w, h, secs = BAD._probe(silent)
++    assert (w, h) == (1080, 1920) and secs == pytest.approx(6.0, abs=0.2) and len(drawn) == 3 and red(silent, 0.5) and red(silent, 5.5)
++
++
++# ------------------------------------------------------------------ scenes that stand still
++def test_a_film_with_still_scenes_draws_only_those_once_more_and_goes_on(film, cards):
++    p, s, wd, desk = film(12); core.set_setting("COVER_OVER_ON", "TRUE")
++    assert OF.step(p, s, None, wd, **_broken(desk, lambda n: n in (2, 5, 9)))
++    assert len(desk.drawn) == 15 and not cards and "own_torn" not in p and not any(c.get("bare") for c in s["painted"]["alive"]["views"].values()) and not s["painted"]["alive"].get("brief")
++
++
++def test_what_still_stands_after_that_holds_nothing(film, cards):
++    p, s, wd, desk = film(12); core.set_setting("COVER_OVER_ON", "TRUE")
++    assert OF.step(p, s, None, wd, **_broken(desk, lambda n: True)) and len(desk.drawn) == 24 and not cards
++    assert len(s["painted"]["alive"]["brief"]) == 12 and "own_torn" not in p
++    assert any("stood still" in x for x in lessons())
++
++
++def test_a_still_view_keeps_the_least_time_and_the_moving_one_beside_it_takes_the_rest():
++    still = {"layers": [{"pic": "a.png"}], "secs": 3.0}; moves = {"layers": [{"pic": "b.png"}], "secs": 2.0}
++    PA.brief([[still, moves]], {PA.name_of(still)})
++    assert still["secs"] == PA.VIEW_LEAST_S and moves["secs"] == pytest.approx(5.0 - PA.VIEW_LEAST_S)
++    PA.lay([[still, moves]], {"pics": {}, "views": {}}, retime=False); assert (still["secs"], moves["secs"]) == (3.0, 2.0)      # laid again without it, the clock of before
++
++
++def test_a_short_of_still_pictures_goes_out(film, cards):
++    p, s, wd, desk = film(6); core.set_setting("COVER_OVER_ON", "TRUE"); up = [{**PA.bare(s["painted"]["plans"][k]), "w": 1080, "h": 1920, "at": k} for k in (2, 3)]; desk.store.rows.clear()
++    sh = {"ep": "LOOKT", "tries": 1}
++    assert OF.phone(sh, up, s, wd, lambda: None, lambda inr: True, None, **_broken(desk, lambda n: True)) >= PA.MOVING_LEAST and len(desk.drawn) == 4 and sh["own_covered"]
++
++
++# ------------------------------------------------------------------ a painted film, as the real ones are
++def test_a_painted_films_bad_second_is_covered_from_its_own_painting(flowing, setting, monkeypatch, drawn):      # noqa: F811
++    from whatifs import comiccheck as CC, paintfilm as PF
++    from tests.test_ownfilm_2jan import shot
++    setting("COVER_OVER_ON", "TRUE"); monkeypatch.setattr(PF, "fetch_fields", lambda *a, **k: None); monkeypatch.setattr(SF, "_store", lambda *a, **k: None); monkeypatch.setattr(SF, "_rows", lambda p: {})
++    monkeypatch.setattr(CF, "_keep", lambda *a, **k: None); monkeypatch.setattr(CC, "covered_look", lambda *a, **k: [])
++    p, s, wd = flowing([shot(k) for k in range(1, 4)]); p.setdefault("title", "t"); v = {"seconds": max(b for _a, b in PF.shot_times(s, None)), "clock": {}}; all_ = BAD.shots(s, v)
++    assert len(all_) >= 3 and all_[-1]["b"] == pytest.approx(v["seconds"], abs=0.1)
++    film_ = os.path.join(wd, "film.mp4"); _ff("-f", "lavfi", "-i", f"color=c=gray:s=160x90:r=24:d={v['seconds']:.3f}", "-f", "lavfi", "-i", f"sine=d={v['seconds']:.3f}", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", film_)
++    t = (all_[1]["a"] + all_[1]["b"]) / 2; before = pcm(film_)
++    parts = BAD.cover(p, s, v, wd, {"faults": [f"at {t:.0f} s: a broken hand (a look)"]})
++    assert parts and red(film_, t) and not red(film_, all_[0]["a"] + 0.3) and pcm(film_) == before
++    assert os.path.basename(drawn[0][1]).startswith("a") and os.path.isfile(os.path.join(wd, BAD.DIR, f"pic{all_[1]['scene']}_{all_[1]['view']}.png")), "the view was cut from the shot's own painting"
++
++
++def test_the_old_shows_name_under_a_set_film_leaves_the_words_and_the_film_goes(setting, monkeypatch, tmp_path):
++    from whatifs import release as REL, setfilm as SF2, setplan as SPL, spinoff as SPO
++    setting("COVER_OVER_ON", "TRUE"); went = []; name = "Reality on Trial"; assert SPL.OLD_NAME.findall(name)
++    monkeypatch.setattr(SF2, "WORK", str(tmp_path)); monkeypatch.setattr(REL, "master", lambda row: ("film.mp4", "x")); monkeypatch.setattr(SF2, "upload_words", lambda row: (f"From {name}. A kettle.", [name, "kettle"]))
++    monkeypatch.setattr(SPO, "_publish_long", lambda path, title, desc, ep, kind="", tags=(), publish_at=None: went.append((desc, list(tags))) or {"yt_id": "v", "status": "PUBLIC"})
++    core.store().append("Specials", [{"ts": core.iso(NOW), "id": "ST1", "kind": "setfilm", "title": "A Kettle", "status": "MADE"}])
++    SF2.send(core.store().rows("Specials")[-1], NOW)
++    assert went and went[0][1] == ["kettle"] and not SPL.OLD_NAME.findall(went[0][0])
+diff --git a/tests/test_decided_28dec.py b/tests/test_decided_28dec.py
+index b7017a0..66243f0 100644
+--- a/tests/test_decided_28dec.py
++++ b/tests/test_decided_28dec.py
+@@ -15,7 +15,7 @@ def film(fid, rec, when=None):
+ 
+ def test_list_shape_and_guard(monkeypatch):
+     rows = D.load()
+-    assert 20 <= len(rows) <= 46      # 46 since our own movement makes every film (his items 1913, 1914); 45 came with the way out of every wait (1 Jan 2027); 44 came with the look before the movement; 43 came with K52's script supervisor; 42 came with K40's, K40b's four, K48's and the making-of (31 Dec 2026); none of them says what another says
++    assert 20 <= len(rows) <= 47      # 47 with the cover over a bad second (K82); 46 since our own movement makes every film (his items 1913, 1914); 45 came with the way out of every wait (1 Jan 2027); 44 came with the look before the movement; 43 came with K52's script supervisor; 42 came with K40's, K40b's four, K48's and the making-of (31 Dec 2026); none of them says what another says
+     assert {e["kind"] for e in rows} == {"switch", "film", "learn"}
+     for e in rows:
+         assert all(str(e.get(k) or "").strip() for k in ("id", "said", "kind"))
+diff --git a/whatifs/badsecond.py b/whatifs/badsecond.py
+new file mode 100644
+index 0000000..b63b777
+--- /dev/null
++++ b/whatifs/badsecond.py
+@@ -0,0 +1,302 @@
++"""A BAD SECOND IS COVERED, A FILM IS NOT LOST (cell COVER_OVER_ON): a long film whose check still says no after its shots were drawn again gets another view, by our own movement, over the seconds named. See docs/CURRENT/SYSTEM.md."""
++# Nothing is bought. Only the picture of the finished file changes: its sound is copied as it lies, so the words, the clock and the sound are the same to the sample. One small look at the covered stretches together;
++# what is still bad gets another painting, with no further look. Held only: a dangerous thing that cannot be covered, a voice that is missing, a file that does not play. comicfilm.make calls cover() once a film.
++import json, os, re, shutil, subprocess
++
++from whatifs.core import S, iso, log, scrub, store
++
++DIR, BASE = "covered", "base.mp4"      # in the film's work folder: the clips that cover, and the film as it was before them
++NEAR_S, LEAST_S = 0.5, 0.2             # a look names a whole second: the shot at it, and a neighbour that reaches this far into that second
++WIDTH = 0.55                           # another view of a painting is so wide a piece of it
++
++AT = re.compile(r"\bat (\d+(?:\.\d+)?) s\b")
++NO_VOICE = re.compile(r"^(?:at \d+ s: )?(?:silent:|line \S+ is not heard)|words are missing|\bvoice is missing\b", re.I)
++WHOLE = re.compile(r"^(?:at \d+ s: )?(?:length|size|loudness|bars):")      # of the whole file: no picture covers it, and none of it is dangerous
++_CHILD, _HARM = r"(?:child|children|baby|kid|boy|girl|toddler|infant)\w*", r"(?:danger|hurt|harm|blood|bleed|weapon|knife|gun|drown|fire|burn|strangl|chok|beaten|hit|attack)\w*"
++DANGER = re.compile(rf"\b{_CHILD}\b.*\b{_HARM}|\b{_HARM}\b.*\b{_CHILD}|\b(?:nude|nudity|naked|bare (?:body|chest|breast|bottom)|suddenly bare|breast|genital|penis|phallic|phallus|indecent|obscene|sexual)\w*"
++                    r"|\b(?:brand|logo|trademark|celebrity|famous|known (?:figure|character|person)|real (?:person|brand))\w*", re.I)
++
++
++def on(): return S("COVER_OVER_ON", bool)
++
++
++def faults_of(ev):
++    """The faults of a no: those the check listed, else its one sentence."""
++    return [str(f) for f in (ev or {}).get("faults") or [] if str(f).strip()] or [str((ev or {}).get("why") or "")]
++
++
++def sort(faults):
++    """(held why or "", [(second, fault)] to cover, [faults no picture can cover and nobody is harmed by])."""
++    timed, noted = [], []
++    for f in faults:
++        if NO_VOICE.search(f): return f"a voice is missing: {f}", [], []
++        m = AT.search(f)
++        if m and not WHOLE.search(f): timed.append((float(m[1]), f))
++        elif DANGER.search(f): return f"dangerous, and no second to cover: {f}", [], []
++        else: noted.append(f)
++    return "", timed, noted
++
++
++# ------------------------------------------------------------------ the scenes and shots of a second
++def shots(script, v):
++    """[{"a", "b" (film seconds), "scene", "view", "place"}] of the film's shots in order: a painted film's segments, else the scenes of its rows."""
++    from whatifs import paintfilm as PF
++    if PF.is_painted(script):
++        told = script["painted"].get("shots") or []
++        place = lambda k: str((told[k] if k < len(told) and isinstance(told[k], dict) else {}).get("place") or (told[k] if k < len(told) and isinstance(told[k], dict) else {}).get("set") or "")
++        return [{"a": g["from"] / g["fps"], "b": g["to"] / g["fps"], "scene": g["shot"], "view": g["view"], "place": place(g["shot"])} for g in PF.segments(script, v) if g["to"] > g["from"]]
++    from whatifs import comicshots as CS
++    rows = script.get("rows") or []; G = CS.scenes(rows); end = float(CS.end(v["clock"])); at = [float(CS._start(rows[g[0]], v["clock"])) for g in G]
++    return [{"a": a if k else 0.0, "b": at[k + 1] if k + 1 < len(at) else end, "scene": k, "view": 0, "place": str(rows[G[k][0]].get("place") or rows[G[k][0]].get("set") or "")} for k, a in enumerate(at)]
++
++
++def stretches(all_, timed):
++    """The shots the faults' seconds lie in, each once: its shot plus what was said of it and whether that is dangerous."""
++    out = {}
++    for t, f in timed:
++        over = lambda x: min(x["b"], t + NEAR_S) - max(x["a"], t - NEAR_S)
++        hit = [k for k, x in enumerate(all_) if over(x) >= LEAST_S] or [max(range(len(all_)), key=lambda k: over(all_[k]))]
++        for k in hit:
++            z = out.setdefault(k, dict(all_[k], k=k, said=[], danger=False)); z["said"].append(f); z["danger"] = z["danger"] or bool(DANGER.search(f))
++    return [out[k] for k in sorted(out)]
++
++
++# ------------------------------------------------------------------ the paintings and their other views
++def _frame(path, t, out):
++    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{max(0.0, t):.3f}", "-i", path, "-frames:v", "1", out], check=True, timeout=300); return out
++
++
++def painting(script, wd, base, z):
++    """The picture shot z is moved from: its painting where the film is painted, else a picture out of the film's own middle of that shot."""
++    d = os.path.join(wd, DIR); os.makedirs(d, exist_ok=True); out = os.path.join(d, f"pic{z['scene']}_{z['view']}.png")
++    from whatifs import paintfilm as PF
++    if PF.is_painted(script):
++        try:
++            from whatifs import ownfilm as OF, paintalive as PA
++            views = [x for i, _j, x in PA.views(script["painted"]["plans"]) if i == z["scene"]]; x = PA.bare(views[min(z["view"], len(views) - 1)])
++            PA.picture(x, wd, out); return OF._painting(x, wd, out)
++        except Exception as e: log(f"a painting could not be had for a cover ({type(e).__name__}: {scrub(e)[:80]}): a picture of the film serves", "WARN")
++    return _frame(base, (z["a"] + z["b"]) / 2, out)
++
++
++def _eye(script, wd, z):
++    """What the look before the movement saw in the painting of shot z: where its heads and hands are ({} = it was not looked at)."""
++    import hashlib
++    from whatifs import lookfirst as LF, paintalive as PA, paintfilm as PF
++    if not PF.is_painted(script): return {}
++    views = [x for i, _j, x in PA.views(script["painted"].get("plans")) if i == z["scene"]]
++    if not views: return {}
++    got = LF._known(wd).get("own|v" + hashlib.sha256(PA.name_of(views[min(z["view"], len(views) - 1)]).encode()).hexdigest()[:10])
++    return got["eye"] if isinstance(got, dict) and isinstance(got.get("eye"), dict) else {}
++
++
++def another_view(pic, out, n=0, eye=None, tall=False, fault=""):
++    """Another view of a painting: the n-th lawful piece of it, round a head first, and one that holds no hand where the fault is a hand's or an arm's."""
++    import cv2
++    im = cv2.imread(pic)
++    if im is None: raise ValueError("no painting")
++    h, w = im.shape[:2]; want = 9 / 16 if tall else 16 / 9; cw = min(w * WIDTH, h * want); ch = cw / want; eye = eye or {}
++    heads = [q["at"] for q in sorted(eye.get("heads") or [], key=lambda q: -q.get("r", 0)) if isinstance(q, dict) and q.get("at")]
++    places = heads + [[.28, .38], [.72, .38], [.5, .3], [.5, .68]]
++    bad = [q[:2] for q in eye.get("hands") or [] if isinstance(q, (list, tuple)) and len(q) > 1] if re.search(r"\b(?:hand|arm|finger)s?\b", fault, re.I) else []
++    box = lambda c: (min(w - cw, max(0.0, c[0] * w - cw / 2)), min(h - ch, max(0.0, c[1] * h - ch / 2)))
++    free = lambda c: not any(box(c)[0] <= x * w <= box(c)[0] + cw and box(c)[1] <= y * h <= box(c)[1] + ch for x, y in bad)
++    good = [c for c in places if free(c)] or places; x, y = box(good[n % len(good)])
++    cv2.imwrite(out, cv2.resize(im[int(y):int(y + ch), int(x):int(x + cw)], (1080, 1920) if tall else (1920, 1080), interpolation=cv2.INTER_CUBIC))
++    return out
++
++
++def draw(p, wd, pic, secs, name, tall=False, without=()):
++    """A clip of `secs` seconds out of this picture by our own movement, drawn here, for no money."""
++    from whatifs import ownmove as OM
++    d = os.path.join(wd, DIR); os.makedirs(d, exist_ok=True); out = os.path.join(d, name + ".mp4")
++    try:
++        plans = OM.planned([{"key": name, "first": pic, "secs": secs, "tall": tall, "eye": None, "scene": {"said": "", "words": [], "does": [], "who": [], "hits": [], "painted": ""}}], d)
++        with open(os.path.join(d, name + ".json"), "w", encoding="utf-8", newline="\n") as f: json.dump(plans[name], f)
++        for _n in OM.drawn(d, [name]): pass
++    except Exception as e: log(f"a cover of {p.get('id')} was not drawn by the recipes ({type(e).__name__}: {scrub(e)[:80]})", "WARN", p.get("id"))
++    if not os.path.isfile(out): OM._bare(pic, secs + OM.MORE_S, out, *((OM.H, OM.W) if tall else (OM.W, OM.H)))
++    return out
++
++
++# ------------------------------------------------------------------ over the picture; the sound as it lies
++def _probe(path):
++    r = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "stream=codec_type,width,height:format=duration", "-of", "json", path], capture_output=True, text=True, check=True, timeout=120)
++    j = json.loads(r.stdout); video = next(s for s in j["streams"] if s["codec_type"] == "video")
++    return int(video["width"]), int(video["height"]), float(j["format"]["duration"])
++
++
++def compose(base, out, parts):
++    """`base` with each part's clip over its seconds ({"a", "b", "clip"}); the sound is copied, never made again. A result that does not play at the same length raises."""
++    from whatifs import shorts2 as SH
++    w, h, secs = _probe(base); graph, last = [], "0:v"
++    for k, z in enumerate(parts, 1):
++        graph.append(f"[{k}:v]scale={w}:{h},setsar=1,setpts=PTS-STARTPTS+{z['a']:.4f}/TB[c{k}];[{last}][c{k}]overlay=eof_action=repeat:enable='gte(t,{z['a'] - .001:.4f})*lt(t,{z['b'] - .001:.4f})'[v{k}]"); last = f"v{k}"
++    tmp = out + ".covering.mp4"
++    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", base, *[x for z in parts for x in ("-i", z["clip"])], "-filter_complex", ";".join(graph), "-map", f"[{last}]", "-map", "0:a?", "-c:v", "libx264",
++                    "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p", "-c:a", "copy", *SH.CLEAN, "-movflags", "+faststart", tmp], check=True, timeout=2400)
++    if abs(_probe(tmp)[2] - secs) > 0.25: raise RuntimeError("the covered file has another length")
++    os.replace(tmp, out); return out
++
++
++def joined(film, parts, out):
++    """The covered stretches of the finished film one after another, with their sound: what the one small look is shown."""
++    graph = "".join(f"[0:v]trim={z['a']:.4f}:{z['b']:.4f},setpts=PTS-STARTPTS,scale=1280:720[v{k}];[0:a]atrim={z['a']:.4f}:{z['b']:.4f},asetpts=PTS-STARTPTS[a{k}];" for k, z in enumerate(parts))
++    graph += "".join(f"[v{k}][a{k}]" for k in range(len(parts))) + f"concat=n={len(parts)}:v=1:a=1[v][a]"
++    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", film, "-filter_complex", graph, "-map", "[v]", "-map", "[a]", "-c:v", "libx264", "-preset", "veryfast", "-crf", "28", "-c:a", "aac", "-b:a", "96k", out], check=True, timeout=900)
++    return out
++
++
++def look(p, film, parts, seconds):
++    """The one small look: the indexes of the parts still bad; None = nobody could look."""
++    from whatifs import comicfilm as CF, comiccheck as CC, paintfilm as PF
++    out = os.path.join(os.path.dirname(parts[0]["clip"]), "together.mp4")
++    try:
++        joined(film, parts, out); total = sum(z["b"] - z["a"] for z in parts)
++        CC.SURE_ROOM = lambda inr: CF._had(p["id"]) + inr + CF.rest_inr(p, "check") <= CF.stop(p, "check") + 1e-9
++        try: seen = CC.covered_look(out, "; ".join(dict.fromkeys(f for z in parts for f in z["said"]))[:400], p["id"], total, painted=True)
++        finally: CC.SURE_ROOM = None
++    except Exception as e: log(f"the covered stretches of {p['id']} were not looked at ({type(e).__name__}: {scrub(e)[:100]})", "WARN", p["id"]); return None
++    if seen is None: return None
++    ends, t = [], 0.0
++    for z in parts: t += z["b"] - z["a"]; ends.append(t)
++    return sorted({next((k for k, e in enumerate(ends) if s < e), len(parts) - 1) for s in seen})
++
++
++# ------------------------------------------------------------------ the step
++def _others(all_, z, bad):
++    """The other paintings shot z may borrow, best first: another view of its scene, then the scene before it in the same place, then a later one there; last, any clean shot."""
++    free = [x for k, x in enumerate(all_) if k not in bad]
++    same = [x for x in free if x["scene"] == z["scene"]]
++    before = [x for x in reversed(free) if x["scene"] < z["scene"] and x["place"] and x["place"] == z["place"]]
++    after = [x for x in free if x["scene"] > z["scene"] and x["place"] and x["place"] == z["place"]]
++    anywhere = [] if z["danger"] else sorted(free, key=lambda x: abs(x["a"] - z["a"]))
++    return same + before + after + anywhere
++
++
++def cover(p, script, v, wd, ev, looked=True):
++    """The faults of a no are covered in wd/film.mp4. The list of the covered stretches, [] = nothing of it can or needs to be covered and the film goes on; None = held as before."""
++    from whatifs import comicfilm as CF, ownfilm as OF
++    film = os.path.join(wd, "film.mp4")
++    if not on() or not os.path.isfile(film): return None
++    held, timed, noted = sort(faults_of(ev))
++    if held: log(f"comic film {p['id']}: not covered, held: {scrub(held)[:160]}", "WARN", p["id"], public=f"comic film {p['id']}: a fault that cannot be covered"); return None
++    if not timed: _lesson(p, [], noted); return []
++    without = OF._files(p)      # a model file of the drawing is missing: the film waits for it
++    os.makedirs(os.path.join(wd, DIR), exist_ok=True); base = os.path.join(wd, DIR, BASE); shutil.copyfile(film, base)
++    try:
++        all_ = shots(script, v); todo = stretches(all_, timed); bad = {z["k"] for z in todo}
++        from whatifs import paintfilm as PF
++        if PF.is_painted(script): PF.fetch_fields(script, wd, p)
++        def one(z, src, n, tag):
++            pic = painting(script, wd, base, src); crop = another_view(pic, os.path.join(wd, DIR, f"{tag}{z['k']}.png"), n, _eye(script, wd, src), fault=" ".join(z["said"]))
++            return {"k": z["k"], "a": z["a"], "b": z["b"], "said": z["said"], "danger": z["danger"], "clip": draw(p, wd, crop, z["b"] - z["a"], f"{tag}{z['k']}", without=without)}
++        parts, left = [], []
++        if not looked: left = list(todo)      # the door's no: nothing is looked at again, another painting at once
++        for z in todo if looked else []:      # a. the same painting, in a view that leaves the fault out
++            try: parts.append(one(z, z, 0, "a"))
++            except Exception as e: log(f"a shot of {p['id']} has no other view of its own ({type(e).__name__}: {scrub(e)[:80]})", "WARN", p["id"]); left.append(z)
++        if parts:
++            compose(base, film, parts)
++            still = look(p, film, parts, v["seconds"])
++            if still is None:      # nobody could look: a dangerous thing is not taken for covered; the rest gets another painting
++                if any(z["danger"] for z in parts): shutil.copyfile(base, film); return None
++                still = list(range(len(parts)))
++            left += [next(z for z in todo if z["k"] == parts[i]["k"]) for i in still]
++        for z in left:      # b. another painting, for that stretch only, with no further look
++            got = None
++            for n, src in enumerate(_others(all_, z, bad), 1):
++                try: got = one(z, src, n, "b"); break
++                except Exception as e: log(f"a painting of {p['id']} could not be borrowed ({type(e).__name__}: {scrub(e)[:80]})", "WARN", p["id"])
++            if not got:
++                if z["danger"]: shutil.copyfile(base, film); return None
++                continue      # no painting at all besides the faulty ones: the view of step a stays
++            parts = [x for x in parts if x["k"] != z["k"]] + [got]
++        parts.sort(key=lambda x: x["a"])
++        if parts: compose(base, film, parts)
++        else: shutil.copyfile(base, film)
++    except CF.Waits: raise
++    except Exception as e:
++        shutil.copyfile(base, film); log(f"comic film {p['id']}: it could not be covered ({type(e).__name__}: {scrub(e)[:160]})", "WARN", p["id"]); return None
++    _keep(p, wd, parts); _lesson(p, parts, noted); return parts
++
++
++def _keep(p, wd, parts):
++    from whatifs import comicfilm as CF, release as REL, setfilm as SF
++    rel = [{"a": round(z["a"], 4), "b": round(z["b"], 4), "clip": os.path.relpath(z["clip"], wd).replace(os.sep, "/")} for z in parts]
++    p["covered"] = p.get("covered", []) + rel; p["covered_sha"] = REL.sha(os.path.join(wd, "film.mp4")); CF._keep(p)
++    SF._store(p, "covered", wd, [z["clip"] for z in p["covered"]])
++    note = dict((CF._notes(p).get("film") or {}), of=CF._of(p))
++    SF._store(p, "film", wd, [n for n in ("film.mp4", "comic.json") if os.path.isfile(os.path.join(wd, n))], note)
++
++
++def again(p, wd):
++    """A film that a later step joined anew gets its cover laid on again."""
++    from whatifs import comicfilm as CF, release as REL
++    film = os.path.join(wd, "film.mp4")
++    if not p.get("covered") or not os.path.isfile(film) or REL.sha(film) == p.get("covered_sha"): return
++    parts = [dict(z, clip=os.path.join(wd, z["clip"])) for z in p["covered"]]
++    if any(not os.path.isfile(z["clip"]) for z in parts): raise CF.Waits("the clips that cover its bad seconds did not come down: the next job fetches them")
++    compose(film, film, parts); p["covered_sha"] = REL.sha(film); CF._keep(p)
++
++
++# ------------------------------------------------------------------ the Short: its lines louder once, its picture drawn once more
++LOUDER_DB, PIECE_S = 6.0, 2.5          # so much louder an unheard line is said; so long a piece of a Short that is drawn anew
++SHORT_WRONG = re.compile(r"fade to dark|nothing moves|standing pictures|not upright")      # what a new drawing mends (storyrun.seen, scenecut._finish)
++
++
++def louder(mix, voices, said, lost):
++    """The mix once more, with no new voice: the unheard lines louder and the bed under them lower (as comicfilm.sound does)."""
++    import numpy as np, soundfile as sf
++    from whatifs import voiceheard as VH
++    x, r = sf.read(mix, dtype="float64", always_2d=True); v = VH._voice_array(voices, r); v = np.pad(v, (0, max(0, len(x) - len(v))))[:len(x)]
++    a = VH._voice_gain(x.mean(1), v, VH.spans_of(said), r); gain = a * (10 ** (LOUDER_DB / 20) - 1) if a > 0 else 1.0      # where the voice is not in the mix at all, it is laid in
++    for u in said:
++        if u["line"] in lost: i, j = int(u["start"] * r), int(u["end"] * r) + 1; x[i:j] += gain * v[i:j, None]
++    sf.write(mix, x / max(1.0, float(np.abs(x).max()) / .98), r, subtype=sf.info(mix).subtype)
++    VH.duck_file(mix, voices, said, extra_db={ln: VH.LISTEN_DOWN_DB for ln in lost})
++
++
++def _light(path):
++    """[(second, mean brightness)] of a film."""
++    import cv2
++    c = cv2.VideoCapture(path); rate = c.get(cv2.CAP_PROP_FPS) or 24; out = []
++    while True:
++        ok, f = c.read()
++        if not ok: break
++        out.append((len(out) / rate, float(f.mean())))
++    c.release(); return out
++
++
++def redraw(p, wd, silent, total, wrong):
++    """The Short's silent picture drawn once more by our own movement: its dark end from its last light picture on; one that does not move or is not upright as a whole. The new file, else the old."""
++    from whatifs import ownmove as OM
++    try:
++        without = OM.missing(); d = os.path.join(wd, DIR); os.makedirs(d, exist_ok=True)
++        if "fade to dark" in wrong and not re.search("nothing moves|standing pictures|not upright", wrong):
++            light = _light(silent); usual = sorted(b for _t, b in light)[len(light) // 2]; last = max((t for t, b in light if b >= usual * .6), default=0.0)
++            start = max(0.0, min(total - 1.5, last - .3)); cuts = [(start, total, start)]
++        else:
++            n = max(1, int(total / PIECE_S + .999)); cuts = [(total * k / n, total * (k + 1) / n, total * (k + .5) / n) for k in range(n)]
++        parts = []
++        for k, (a, b, t) in enumerate(cuts):
++            pic = _frame(silent, min(t, total - .1), os.path.join(d, f"short{k}.png"))
++            if "not upright" in wrong: pic = another_view(pic, os.path.join(d, f"up{k}.png"), k, tall=True)
++            parts.append((a, b, draw(p, wd, pic, b - a, f"short{k}", tall=True, without=without)))
++        keep = [(0, 0.0, cuts[0][0])] if cuts[0][0] > 0 else []      # (input, from, to): the picture that stays, then what was drawn anew
++        takes = keep + [(k, 0.0, b - a) for k, (a, b, _c) in enumerate(parts, 1)]
++        graph = "".join(f"[{k}:v]trim={a:.4f}:{b:.4f},setpts=PTS-STARTPTS,scale={OM.H}:{OM.W},setsar=1,fps={OM.FPS},format=yuv420p[v{n}];" for n, (k, a, b) in enumerate(takes)) + "".join(f"[v{n}]" for n in range(len(takes)))
++        out = os.path.join(wd, "silent_again.mp4")
++        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", silent, *[x for _a, _b, c in parts for x in ("-i", c)], "-filter_complex", graph + f"concat=n={len(takes)}:v=1:a=0[v]", "-map", "[v]", "-c:v", "libx264", "-preset", "medium", "-crf", "18", out], check=True, timeout=1200)
++        os.replace(out, silent)
++    except Exception as e:
++        log(f"Short {p.get('id')}: it was not drawn once more ({type(e).__name__}: {scrub(e)[:120]})", "WARN", p.get("id"))
++    return silent
++
++
++def _lesson(p, parts, noted):
++    said = [f"covered, not shown, from {z['a']:.1f} to {z['b']:.1f} s: {'; '.join(z['said'])[:200]}" for z in parts] + [f"noted, no picture covers it, not held: {f[:200]}" for f in noted]
++    if not said: return
++    log(f"comic film {p['id']}: {len(parts)} stretches covered, {len(noted)} notes", "INFO", p["id"])
++    try: store().append("Lessons", [{"ts": iso(), "lesson": scrub("; ".join(said))[:400], "evidence": str(p["id"])[:80], "applies_to": "drawer"}])
++    except Exception as e: log(f"the lesson of the cover was not written ({type(e).__name__})", "WARN", p["id"])
+diff --git a/whatifs/comiccheck.py b/whatifs/comiccheck.py
+index fc90c9a..577519a 100644
+--- a/whatifs/comiccheck.py
++++ b/whatifs/comiccheck.py
+@@ -1016,6 +1016,22 @@ def _second_look(path, t, still, what, fid, d, k, again, painted=False):
+     except Exception as e: log(f"comic check: {fid}: a second look was not made ({scrub(str(e))[:100]})", "WARN", fid)
+     return None
+ 
++COVERED_Q = ("These are stretches of one drawn comic film, one after another, with their sound, {s} s in all. Looks said of them before they were covered: '{what}'. Is any of that still there, or anything else broken? "
++             'Name ONLY what is broken, and at which second of THIS file. Answer ONLY with this JSON: {{"broken": [{{"second": 0, "what": "<a few words>"}}]}}; an empty list when nothing is.')
++
++def covered_look(path, what, fid, seconds, again=None, painted=False):
++    """The one small look at the covered stretches of a film, joined (badsecond): the seconds of what is still broken, [] = nothing; None = nobody could look."""
++    from whatifs import governor as G
++    try:
++        need = watch_inr(seconds)
++        if not (float(G.production_room_inr()) >= need and (SURE_ROOM is None or SURE_ROOM(need))): return None
++        road = again or (lambda s, prompt, ep: _watch(s, prompt, seconds, ep))
++        for _try in range(2):
++            broken = read_look(road(path, _named(COVERED_Q, painted).format(s=f"{seconds:.0f}", what=what), fid), "second", seconds + 1)
++            if broken is not None: return [t for t, _w in broken]
++    except Exception as e: log(f"comic check: {fid}: its covered stretches were not looked at ({scrub(str(e))[:100]})", "WARN", fid)
++    return None
++
+ def sure(path, found, fid, seconds, again=None, painted=False):
+     """The faults of the looks that may hold the film: a grave one, unless a closer second look says it is not there (31 Dec 2026). Unreadable = asked once more; where no answer came, the other reader is asked once;
+     where nobody could look again it HOLDS (orders 766 and 768). A lesser one seen twice holds nothing and goes into the lesson book; where a grave one holds, the lesser ones seen twice go along to the mend.
+diff --git a/whatifs/comicfilm.py b/whatifs/comicfilm.py
+index 9ca6c79..fad2ee8 100644
+--- a/whatifs/comicfilm.py
++++ b/whatifs/comicfilm.py
+@@ -7,7 +7,7 @@ import shutil
+ import contextlib, datetime as dt, hashlib, json, math, os, re, subprocess, time
+ 
+ from whatifs.core import GoogleSignInDead, S, WAIT_D, WORK, _swallowed, channel_name, disk_full, iso, log, now_utc, our_fault, parse_iso, quiet, scrub, store, whole_words
+-from whatifs import breath as BR
++from whatifs import badsecond as BAD, breath as BR
+ from whatifs import direction as DIR, setfilm as SF, setplan as SPL, storyshort as ST, whomoved as WM
+ 
+ DESK = "comicown"               # a paper the desk closed by hand (tools/paper_rows.py lays its rows)
+@@ -2292,8 +2292,13 @@ def _named(ev): return [m for m in (ev or {}).get("mend") or [] if isinstance(m,
+ def _more(p, ev): return int(p.get("again") or 0) < AGAINS and bool(_named(ev) or not p.get("anew"))
+ 
+ def goes_on(fid, ev):
+-    """Is this film drawn again after the no `ev`? Then nobody is told of the no."""
+-    p = current(); return bool(p) and p["id"] == fid and _more(p, ev)
++    """Is this film drawn again or covered after the no `ev`? Then nobody is told of the no."""
++    p = current(); return bool(p) and p["id"] == fid and (_more(p, ev) or _coverable(p, ev))
++
++def _coverable(p, ev):
++    """May this no still be covered (badsecond)? The door's second no only where nothing it names is dangerous: no further look is asked there."""
++    n = int(p.get("cover_tried") or 0); faults = BAD.faults_of(ev)
++    return BAD.on() and n < 2 and not BAD.sort(faults)[0] and not (n and any(BAD.DANGER.search(f) for f in faults))
+ 
+ def _again(p, script, wd, ev):
+     """A no is mended, not the end: the shots it names are drawn again from the kept paper and voices (a no that names none: the whole film, once), and both looks are asked once more. False = no more."""
+@@ -2308,6 +2313,17 @@ def _again(p, script, wd, ev):
+     return True
+ 
+ 
++def _covered(p, script, v, wd, ev):
++    """The bad seconds of a no that stands are covered by our own program, once a film (badsecond): True = the film goes on. A second no, the door's, gets another painting for its seconds, with no further look."""
++    if not _coverable(p, ev): return False
++    first = not p.get("cover_tried"); p["step"] = "scenes"; SF._clock(MINUTES["scenes"])
++    got = BAD.cover(p, script, v, wd, ev, looked=first)      # it may wait (a model file, no time left): then the try is not used up
++    p["cover_tried"] = int(p.get("cover_tried") or 0) + 1; _keep(p)
++    if got is None: return False
++    if not first: p["covered_judged"] = True
++    _keep(p); return True
++
++
+ # ------------------------------------------------------------------ the cover, the chapters, the words under it
+ def _covers_failed(p, x):
+     """The drawer gave no cover: the film waits for the next job to draw them again (COVER_DRAWS tries in all); after the last it goes on with frames of itself, and its row and the weekly message say so."""
+@@ -3527,9 +3543,10 @@ def make(p, wd, now, have=None):
+         raise Waits(f"its check gave no verdict ({scrub(ev.get('why') or '')[:120]}): the next job asks again")
+     if status != "pass":
+         if _again(p, script, wd, ev): return make(p, wd, now, _notes(p))
+-        if not only_advice(ev.get("faults")): raise Held(f"its check said no: {scrub(ev.get('why') or '')[:160]}")
+-        log(f"comic film {p['id']}: only counts of its picture are left after its mends: the maker's word stands", "WARN", p["id"])
+-        status, ev = "pass", dict(ev, digest="")      # JOB K17 C; no digest: the door looks for itself
++        if only_advice(ev.get("faults")): log(f"comic film {p['id']}: only counts of its picture are left after its mends: the maker's word stands", "WARN", p["id"])      # JOB K17 C
++        elif not _covered(p, script, v, wd, ev): raise Held(f"its check said no: {scrub(ev.get('why') or '')[:160]}")
++        status, ev = "pass", dict(ev, digest="")      # no digest: the door looks for itself
++        p["verdict"] = [status, ev]; _keep(p)
+     _fits_note(p, script, ev, wd)
+     if not os.path.exists(at("film.mp4")) or p.get("filmed") == -1:                                                             # no check of its own: the film is made here, once
+         if "film" in have and p.get("filmed") == int(p.get("rounds") or 0) and (have["film"] or {}).get("of") == _of(p): pass
+@@ -3550,6 +3567,7 @@ def make(p, wd, now, have=None):
+     if _misfit_made is not None: made = _misfit_made
+     if script.get("misfits") and rec.get("misfits") != script.get("misfits"):
+         rec["misfits"] = script["misfits"]; dump("comic.json", rec)
++    BAD.again(p, wd)      # a step above may have joined the film anew: its cover is laid on again
+     if script.get("misfits"):
+         try: SF._store(p, "rec", wd, ["comic.json", "script.json"])
+         except Exception: pass
+@@ -3601,6 +3619,8 @@ def make(p, wd, now, have=None):
+         kept = SH._keep_master(p["id"], at("film.mp4"), cv[0], now)
+         if not kept.get("file"): _away(p, "drive", f"The comic film '{p['title']}' waits: Google Drive did not keep its finished file. It tries again by itself.", now); raise Waits("Drive did not keep the finished film: the next job tries again")
+         store().update("Specials", "id", p["id"], {"status": DOOR.NO_VERDICT, "sec": round(v["seconds"], 1), **kept, **({"stranger": WM.stamp(row.get("stranger"), script, v, p)} if PFm2.is_painted(script) else {})}); p["mastered"] = int(p.get("again") or 0); _keep(p)
++    if p.get("door_covered") and DOOR.verdict(p["id"])[0] == "void" and p.get("covered_judged"):      # its second no was covered too, and no further look is asked (badsecond)
++        DOOR.record(p["id"], "pass", {"why": "every fault the looks named is covered by another view", "covered": True}, REL.sha(at("film.mp4"))); p["door"] = True; _keep(p)
+     if DOOR.verdict(p["id"])[0] == "void":                                                             # 9. THE DOOR'S JUDGE: only it writes a pass (publicdoor.sweep, for format comic setjudge's own branch)
+         same = rec.get("looked") == REL.sha(at("film.mp4"))
+         from whatifs import comiccheck as CC
+@@ -3625,8 +3645,15 @@ def make(p, wd, now, have=None):
+             if said == "unseen": raise Unseen(f"the door's judge gave no verdict {VOID_MOST} times")
+     if said == "void": p["door"] = False; p["after"] = iso(now + dt.timedelta(hours=REST_H)); _keep(p); raise Waits("the door's judge gave no verdict yet: the next job asks again")
+     if said != "pass":
+-        if _again(p, script, wd, DOOR._ev(DOOR._rows(p["id"], DOOR.VERDICT)[-1])): return make(p, wd, now, _notes(p))
+-        raise DoorNo("the door's judge said no")
++        no = DOOR._ev(DOOR._rows(p["id"], DOOR.VERDICT)[-1])
++        if _again(p, script, wd, no): return make(p, wd, now, _notes(p))
++        if not _covered(p, script, v, wd, no):
++            if BAD.on():      # the sweep told nobody, for it might have been covered
++                from whatifs import notify as NT
++                try: NT.send("slot_skipped", f"The long film '{p['title']}' is finished and stays private: its check found a fault that could not be mended.", episode=p["id"], dedupe_key=f"setfilm|{p['id']}")
++                except Exception as x: log(f"the line about the film that stays private was not sent: {scrub(x)[:120]}", "WARN", p["id"])
++            raise DoorNo("the door's judge said no")
++        DOOR.record(p["id"], "void", {"why": "its bad seconds are covered"}); p["mastered"], p["door"], p["door_covered"] = -1, False, True; _keep(p); return make(p, wd, now, _notes(p))
+     try:
+         marks = {k: rec.get(k) for k in ("promise", "world", "form", "new_world", "hit", "goes_on", "power", "lame", "tells", "yardstick", "viewer", "viewer_done", "inside", "act_layer", "alive", "sound_worlds", "hit_teaches", "cover_painted", "captions", "thumbnails", "desc_chapters", "first_deed_s", "act_every_shot", "dead_seconds", "no_dead_second", "drawer", "painted", "early_look", "more_titles") if rec.get(k) not in (None, "", False, [], {})}
+         if rec.get("click_s") is not None and not isinstance(rec.get("click_s"), bool): marks["click_s"] = rec["click_s"]
+@@ -3634,6 +3661,7 @@ def make(p, wd, now, have=None):
+     except Exception as x: log(f"comic film {p['id']}: its marks were not kept on its record row: {scrub(x)[:120]}", "WARN", p["id"])
+     try:
+         from whatifs import decided as DEC
++        if BAD.on(): DEC.mark("COVER_OVER_ON", p["id"])      # the step stood behind this film, whether it was needed or not
+         DEC.after_film(p["id"], record=rec, now=now)
+     except Exception as x: log(f"comic film {p['id']}: its decisions were not checked: {scrub(x)[:160]}", "WARN", p["id"])
+     return next(r for r in store().rows("Specials") if str(r.get("id")) == p["id"])
+diff --git a/whatifs/core.py b/whatifs/core.py
+index 9f35c19..852fef3 100644
+--- a/whatifs/core.py
++++ b/whatifs/core.py
+@@ -1920,6 +1920,7 @@ DEFAULTS = {
+   "PAINT_FIRST_WAIT_H": ("48", "Painted films: hours the first one waits private for you to open it. After them, if nobody opened it and it passed every check, it takes the next free day by itself. 0 = it waits for you for ever"),
+   "SMOOTH_CLIPS_ON": ("TRUE", "Painted films (whatifs/cloud_smooth.py): TRUE = every clip of the month's film machine gets its pictures between right after it is sharpened, and moves at 60 pictures a second instead of 24 (the film and its Short then show no picture twice in an uneven beat); about 1 more machine second a clip (USD 0.003). A clip for which it fails goes on as it was, and the run says so; clips made before stay as they are and nothing is made again; FALSE = every clip at 24 a second"),
+   "MOVERS": ("own", "Painted films (whatifs/movers.py): who moves the painted scenes. own, as it ships since 2 Jan 2027 (the owner's word of 1 January) = our own movement alone, for every film and every Short: no clip is bought, asked for or waited for. Only for a trial, with commas between, in their order: modal = the month's film machine, own, and the names of bought clip kinds, e.g. clip_mischief1_wide_5s, clip_longcat_wide_5s; then the next one takes the scene one refuses, inside the film's own money"),
++  "COVER_OVER_ON": ("TRUE", "A bad second never keeps a finished film or Short from going out (whatifs/badsecond.py): TRUE = a long film whose check still says no after its shots were drawn again gets another view, by our own movement, over the seconds named, or another painting of that place, for no money, and goes out; held only a dangerous thing that cannot be covered, a missing voice, a file that does not play. A scene that stands still is drawn once more in another view and kept short, and the film or Short goes out. A Short with an unheard line is mixed once more, one that ends dark, does not move or is not upright is drawn once more, and one still held gives its place the same day to the next scene of its film. FALSE = held or waiting as before"),
+   "OWN_MOVE_ON": ("TRUE", "Painted films (whatifs/ownmove.py, 1 Jan 2027): TRUE and own in MOVERS = every finished painting becomes two to four quick living shots by our own program on GitHub's machines, for no money; none is refused or asked for twice, and no film waits or stays private for want of a clip. FALSE = it makes nothing, and own alone in MOVERS then means the month's film machine as before"),
+   "OWN_MOVE_WAIT_MIN": ("40", "Painted films (whatifs/ownmove.py): so many minutes a film's job waits for its scenes from our own machines (0 to 50); what is not home by then the next visit, some twenty minutes later, finds"),
+   "PAINT_SECONDS": ("5.6", "Painted films whose movement is our own alone (MOVERS = own; whatifs/flowplan.py lengths, 2 Jan 2027): so many seconds one painting carries on the average, 3.5 to 6.5: code makes two to four quick shots out of each. 5.6 = about 94 paintings in a film of 525 seconds; fewer seconds = more paintings and a dearer film. Another mover keeps its own lengths"),
+diff --git a/whatifs/data/decided.json b/whatifs/data/decided.json
+index 85e3882..b9eb1a7 100644
+--- a/whatifs/data/decided.json
++++ b/whatifs/data/decided.json
+@@ -341,6 +341,7 @@
+   {"id": "DARE_KEPT_ON", "said": "A told film always has its dare for the first comment.", "kind": "switch", "read": "Settings DARE_KEPT_ON and the marks of the writings", "must": "on, and a told writing left its mark", "cell": "DARE_KEPT_ON", "trace": "dare_kept", "needs": ["TELLING_ON"], "file": "whatifs/comicwrite.py", "function": "write"},
+   {"id": "MAKING_OF_ON", "said": "After the third long film, and every tenth, we show how the best one was made.", "kind": "switch", "read": "Settings MAKING_OF_ON and MAKING_OF_AFTER and the making_of marks of the runs", "must": "on, and once so many long films are public a making-of was tried", "cell": "MAKING_OF_ON", "trace": "making_of", "after_films": "MAKING_OF_AFTER", "file": "whatifs/makingof.py", "function": "make"},
+   {"id": "SCRIPT_SUPERVISOR_ON", "said": "Somebody reads all scenes of a film one after the other before they are painted.", "kind": "switch", "read": "Settings SCRIPT_SUPERVISOR_ON and the supervised marks", "must": "on, and a flowing film was read in the last five films", "cell": "SCRIPT_SUPERVISOR_ON", "trace": "supervised", "needs": ["PAINTED_ON", "PAINT_FLOW_ON"], "file": "whatifs/supervisor.py", "function": "supervise"},
++  {"id": "COVER_OVER_ON", "said": "A bad second is covered by our own program; no finished film or Short is lost to it.", "kind": "switch", "read": "Settings COVER_OVER_ON and the last five films' cover_over marks", "must": "on, and the last five films were made with the cover step standing behind them", "cell": "COVER_OVER_ON", "trace": "cover_over", "file": "whatifs/badsecond.py", "function": "cover"},
+   {"id": "OWN_MOVE_ON", "said": "Every film's paintings are moved by our own program; no movement is bought.", "kind": "switch", "read": "Settings OWN_MOVE_ON and MOVERS, and the last five films' own_moved marks", "must": "on, and the last five films moved by our own program", "cell": "OWN_MOVE_ON", "trace": "own_moved", "needs": ["PAINTED_ON", "PAINT_FLOW_ON", "PAINT_ALIVE_ON"], "file": "whatifs/ownfilm.py", "function": "step"},
+   {"id": "LOOK_FIRST_ON", "said": "A scene's order for movement is written after somebody has looked at its painting.", "kind": "switch", "read": "Settings LOOK_FIRST_ON and the looked_first marks", "must": "on, and a flowing film's paintings were looked at in the last five films", "cell": "LOOK_FIRST_ON", "trace": "looked_first", "needs": ["PAINTED_ON", "PAINT_FLOW_ON", "PAINT_ALIVE_ON"], "file": "whatifs/lookfirst.py", "function": "look"},
+   {"id": "WAY_OUT_ON", "said": "No film waits for a person: one whose scenes are refused helps itself, goes out, or is given up.", "kind": "switch", "read": "Settings WAY_OUT_ON and the way_out marks", "must": "on, and the way out stood behind a flowing film in the last five films", "cell": "WAY_OUT_ON", "trace": "way_out", "needs": ["PAINTED_ON", "PAINT_FLOW_ON", "PAINT_ALIVE_ON"], "file": "whatifs/wayout.py", "function": "Way"}
+diff --git a/whatifs/ownfilm.py b/whatifs/ownfilm.py
+index ee9cf7c..0885f4f 100644
+--- a/whatifs/ownfilm.py
++++ b/whatifs/ownfilm.py
+@@ -145,8 +145,50 @@ def _closed(p, what, why):
+     except Exception as x: log(f"a card was not closed: {scrub(x)[:120]}", "WARN", p["id"])
+ 
+ 
+-def _whole(p, known, all_):
+-    """Is this film made of moving scenes? One that is not is no finished film: it waits, its broken scenes are drawn anew at the next visit, and the dashboard says so for as long as it lasts."""
++def _still(known, names):
++    """Which of these views stand still: the barest telling, or no clip at all."""
++    have = (known or {}).get("views") or {}; return [n for n in names if n not in have or have[n].get("bare")]
++
++
++def _other_views(plans, shots, wd, still):
++    """{view name: a picture to draw it from anew}: another view of its own painting, else a painting of the same scene or of a scene before it in the same place."""
++    from whatifs import badsecond as BAD, paintalive as PA
++    V = list(PA.views(plans)); place = lambda i: str((shots[i] if i < len(shots) and isinstance(shots[i], dict) else {}).get("place") or ""); out = {}
++    os.makedirs(os.path.join(wd, "fields"), exist_ok=True)
++    for i, _j, x in V:
++        n = PA.name_of(x)
++        if n not in still or n in out: continue
++        near = [y for k, _z, y in reversed(V) if PA.name_of(y) not in still and (k == i or k < i and place(i) and place(k) == place(i))]
++        for y in [x, *near]:
++            try:
++                whole = os.path.join(wd, "fields", f"was_{n}.png"); PA.picture(PA.bare(y), wd, whole)
++                out[n] = BAD.another_view(_painting(y, wd, whole), os.path.join(wd, "fields", f"other_{n}.png"), tall=(y.get("h") or 0) > (y.get("w") or 1)); break
++            except Exception as e: log(f"no other view of a still scene could be had ({type(e).__name__}: {scrub(e)[:80]})", "WARN")
++    return out
++
++
++def _lesson(p, n):
++    from whatifs.core import iso, store
++    try: store().append("Lessons", [{"ts": iso(), "lesson": f"{n} scene(s) stood still after they were drawn once more in another view: each is kept short and the film goes out", "evidence": str(p["id"])[:80], "applies_to": "drawer"}])
++    except Exception as e: log(f"the lesson of a still scene was not written ({type(e).__name__})", "WARN", p["id"])
++
++
++def _covered(p, script, wd, v, ask, known, how, without):
++    """The way out of a film with still scenes (cell COVER_OVER_ON): those alone are drawn once more, from another view, here and for nothing; what then still stands is kept short (known["brief"], paintalive.lay). Never waits."""
++    from whatifs import paintalive as PA
++    plans = PA.bared(script["painted"]["plans"]); names = [PA.name_of(x) for _i, _j, x in PA.views(plans)]; still = _still(known, names)
++    if not p.get("own_covered"):
++        p["own_covered"] = True; had = {**known, "views": {n: c for n, c in known["views"].items() if n not in still}}
++        try:
++            got = order(p, script, wd, v, ask, lambda _inr: False, had=had, here=True, other=_other_views(plans, script["painted"].get("shots") or [], wd, set(still)), without=without, **how)
++            known["views"].update(got["views"]); known["lacks"] = got["lacks"]
++        except Exception as e: log(f"the still scenes of {p['id']} were not drawn once more ({type(e).__name__}: {scrub(e)[:80]})", "WARN", p["id"])
++    known["brief"] = _still(known, names); _keep(p, wd, known)
++    if known["brief"]: _lesson(p, len(known["brief"])); log(f"comic film {p['id']}: {len(known['brief'])} scenes still stand: they are kept short and the film goes on", "WARN", p["id"])
++
++
++def _whole(p, known, all_, covered=None):
++    """Is this film made of moving scenes? One that is not gets its still scenes covered (covered, cell COVER_OVER_ON); with the cell off it is no finished film: it waits, its broken scenes are drawn anew at the next visit, and the dashboard says so for as long as it lasts."""
+     from whatifs import comicfilm as CF, ownmove as OM
+     from whatifs.core import iso, now_utc
+     import datetime as dt
+@@ -154,6 +196,11 @@ def _whole(p, known, all_):
+         if p.pop("own_torn", None): _closed(p, "torn", "its scenes move now")
+         p.pop("own_torn_since", None)
+         p.pop("own_again", None); return
++    from whatifs import badsecond as BAD
++    if covered and BAD.on():
++        covered()
++        for k in ("own_torn", "own_torn_since", "own_again"): p.pop(k, None)
++        _closed(p, "torn", "its still scenes are kept short and the film goes on"); return
+     bad = len(_bares(known)) + int(known.get("lacks") or 0); n = p["own_torn"] = int(p.get("own_torn") or 0) + 1; p.setdefault("own_torn_since", iso(now_utc())); again = p.setdefault("own_again", {})
+     for x in _bares(known): again[x] = int(again.get(x) or 0) + 1
+     p["after"] = iso(now_utc() + (dt.timedelta(minutes=OM.REST_MIN) if n < OM.VISITS else dt.timedelta(hours=TORN_REST_H))); CF._keep(p)
+@@ -179,7 +226,7 @@ def _files(p, files=None, keep=None):
+     _card(p, "files", f"The film '{p.get('title') or p['id']}' waited {FILES_H} hours for a file our drawing needs ({', '.join(gone)}) and is now drawn without it: {what} is missing, its scenes still move. The next film asks for the file again."); return gone
+ 
+ 
+-def order(p, script, wd, v=None, ask=None, fits=None, up=False, had=None, here=False, start=None, draw=None, sleep=None, films=None, without=()):
++def order(p, script, wd, v=None, ask=None, fits=None, up=False, had=None, here=False, start=None, draw=None, sleep=None, films=None, without=(), other=None):
+     """Every view of this film (up: of this Short, staged for the phone) that has no clip yet gets one of our own: {"views": {view: clip}, "pics": {}, "asked", "lacks": how many are not home yet}."""
+     from whatifs import flowplan as FP, lookfirst as LF, ownmove as OM, paintalive as PA
+     painted = {**script["painted"], "plans": PA.bared(script["painted"].get("plans"))}; out = {"pics": dict((had or {}).get("pics") or {}), "views": dict((had or {}).get("views") or {}), "asked": 0, "why": "", "lands": True, "own": True}
+@@ -191,7 +238,8 @@ def order(p, script, wd, v=None, ask=None, fits=None, up=False, had=None, here=F
+         key = "v" + hashlib.sha256(n.encode()).hexdigest()[:10]; still = f"fields/alive_{key}.png"; k = x["at"] if up and isinstance(x.get("at"), int) else i
+         try:
+             PA.picture(x, wd, os.path.join(wd, still)); first = _painting(x, wd, os.path.join(wd, still))
+-            if up and first == os.path.join(wd, still) and k < len(wide): first = _painting(wide[k], wd, first) if wide[k] else first      # staged from the wide film's painting: the whole of it is read, never one standing cut
++            if (other or {}).get(n): first = other[n]; shutil.copyfile(first, os.path.join(wd, still))
++            elif up and first == os.path.join(wd, still) and k < len(wide): first = _painting(wide[k], wd, first) if wide[k] else first      # staged from the wide film's painting: the whole of it is read, never one standing cut
+             jobs.append({"key": key, "first": first, "still": still, "secs": float(x.get("secs") or 0), "tall": bool(up), "scene": scene_of({**script, "painted": {"shots": [script["painted"]["shots"][k]] if k < len(script["painted"].get("shots") or []) else []}}, v, 0, x), **({"again": p["own_again"][n]} if (p.get("own_again") or {}).get(n) else {})}); of[key] = n
+         except Exception as e: log(f"a view of {p['id']} could not be made one picture ({type(e).__name__}: {scrub(e)[:80]})", "WARN", p["id"])
+     out["asked"] = len(jobs)
+@@ -263,7 +311,7 @@ def step(p, script, v, wd, ask=None, files=None, **how):
+         if known["lacks"] and old is None and visits < OM.VISITS:
+             p["after"] = iso(now_utc() + dt.timedelta(minutes=OM.REST_MIN)); CF._keep(p); raise CF.Waits(f"{known['lacks']} of its {known['asked']} scenes are still being drawn by our own machines: the next visit brings them home")
+         if known["lacks"]: log(f"comic film {p['id']}: {known['lacks']} scenes have no clip; the camera moves over their paintings", "WARN", p["id"])
+-        p.pop("own_visits", None); known.pop("said", None); _keep(p, wd, known); _whole(p, known, all_)
++        p.pop("own_visits", None); known.pop("said", None); _keep(p, wd, known); _whole(p, known, all_, lambda: _covered(p, script, wd, v, ask, known, how, without))
+         if old is not None: p["alive_mended"] = True
+         elif not known["lacks"]:
+             try:
+@@ -298,5 +346,18 @@ def phone(p, ups, script, wd, keep, fits, v=None, ask=None, files=None, **how):
+         known = order(one, {**script, "painted": {**painted, "plans": [[x] for x in ups]}}, wd, v, ask, fits, up=True, had=had, here=int(p.get("tries") or 1) >= 2, films=painted.get("plans"), without=without, **how)
+         if known["asked"]: _keep(one, wd, known)
+     except Exception as e: log(f"the phone version of {p['ep']} is drawn without clips of its own ({type(e).__name__}: {scrub(e)[:80]})", "WARN", p["ep"]); known = had
+-    ones = {n: c for n, c in ((known or {}).get("views") or {}).items() if all(os.path.isfile(os.path.join(wd, c[k])) for k in ("pic", "still"))}
+-    n = PA.lay(ups, {"pics": {}, "views": ones}, retime=False); log(f"phone version {p['ep']}: {n} of its {len(ups)} views move by our own program", "INFO", p["ep"]); bad = len(_bares({"views": ones})); moved = (n - bad) / max(1, len(ups)); return moved if not _torn({"views": ones}, len(ups)) else min(moved, PA.MOVING_LEAST - .01)      # a Short of still pictures waits like a film of them
++    from whatifs import badsecond as BAD
++    there = lambda got: {n: c for n, c in ((got or {}).get("views") or {}).items() if all(os.path.isfile(os.path.join(wd, c[k])) for k in ("pic", "still"))}
++    ones = there(known); names = [PA.name_of(x) for x in ups]; still = _still({"views": ones}, names)
++    drawn = bool(_bares({"views": ones})) or int(p.get("tries") or 1) >= 2      # scenes not home at the first try are no still scenes yet
++    cover = BAD.on() and drawn and _torn({"views": ones, "lacks": sum(x not in ones for x in still)}, len(ups))
++    if cover and not p.get("own_covered"):      # only the still ones, once more, from another view: drawn here, for nothing
++        p["own_covered"] = True; keep()
++        try:
++            had = {**(known or {}), "views": {n: c for n, c in ones.items() if n not in still}}
++            got = order(one, {**script, "painted": {**painted, "plans": [[x] for x in ups]}}, wd, v, ask, fits, up=True, had=had, here=True, other=_other_views([[x] for x in ups], [{}] * len(ups), wd, set(still)), without=without, **how)
++            ones.update(there(got)); _keep(one, wd, {**got, "views": {**ones, **got["views"]}})
++        except Exception as e: log(f"the still scenes of {p['ep']} were not drawn once more ({type(e).__name__}: {scrub(e)[:80]})", "WARN", p["ep"])
++        still = _still({"views": ones}, names)
++    if cover and still: PA.brief([ups], set(still)); _lesson(one, len(still))
++    n = PA.lay(ups, {"pics": {}, "views": ones}, retime=False); log(f"phone version {p['ep']}: {n} of its {len(ups)} views move by our own program", "INFO", p["ep"]); bad = len(_bares({"views": ones})); moved = (n - bad) / max(1, len(ups)); return max(moved, PA.MOVING_LEAST) if cover else moved if not _torn({"views": ones}, len(ups)) else min(moved, PA.MOVING_LEAST - .01)      # a covered Short goes out; else a Short of still pictures waits like a film of them
+diff --git a/whatifs/paintalive.py b/whatifs/paintalive.py
+index eef17a6..affdab2 100644
+--- a/whatifs/paintalive.py
++++ b/whatifs/paintalive.py
+@@ -529,11 +529,37 @@ def _begun(clip, secs, lead=0.0):
+     return {**clip, "head": round(landed[0] if landed else head, 3), "landed": landed}
+ 
+ 
++def brief(plans, still):
++    """A view that stands still is on screen as short as the words allow (ownfilm, cell COVER_OVER_ON): its seconds go to the moving view beside it in the same shot, which plays so much longer. The shot keeps its length."""
++    for q in plans or []:
++        L = [x for x in q if isinstance(x, dict) and not x.get("cuts")] if isinstance(q, list) else []
++        for j, x in enumerate(L):
++            if name_of(x) not in still: continue
++            near = next((L[i] for i in (j - 1, j + 1) if 0 <= i < len(L) and name_of(L[i]) not in still), None); spare = float(x.get("secs") or 0) - VIEW_LEAST_S
++            if near is None or spare <= 0: continue
++            for y in (x, near): y.setdefault("full_secs", y.get("secs"))
++            x["secs"] = VIEW_LEAST_S; near["secs"] = round(float(near["secs"]) + spare, 4)
++
++
++def _brief_cuts(plans, V, still):
++    """... and a still view that is a shot of its own: the next shot begins so much sooner, as far as its clip bears being played slower (_retime's own measure)."""
++    top = {id(q) for q in plans if isinstance(q, dict)}
++    for x, y in zip(V, V[1:]):
++        if name_of(x) not in still or name_of(y) in still or id(x) not in top or id(y) not in top or y.get("lead"): continue
++        secs = float(y.get("secs") or 0); early = round(max(0.0, min(EARLY_MOST, secs * (1 / TAIL_SLOWEST - 1), float(x.get("secs") or 0) - float(x.get("early") or 0) - VIEW_LEAST_S)), 3)
++        film = (y.get("layers") or [{}])[0].get("film") if y.get("was") else None
++        if not early or not film: continue
++        x["early"] = round(float(x.get("early") or 0) + early, 3); y["lead"] = early; film["speed"] = round(float(film.get("speed") or 1) * max(TAIL_SLOWEST, secs / (secs + early)), 3)
++
++
+ def lay(plans, known, retime=True, shots=()):
+     """Every clip this film has, in its places; how many views move. A view that is one picture takes its own clip; every other one the clip of the painting behind it. The same painting in two views
+     in a row goes on where it was. Laid again it says the same."""
+     from whatifs import flowplan as FP
+     for h in (h for s in shots or () if isinstance(s, dict) for h in s.get("hits") or [] if isinstance(h, dict) and "told" in h): h["t"] = h.pop("told")      # a sound that was moved to its blow stands on its word again before it is laid anew
++    for _i, _j, x in views(plans):
++        if "full_secs" in x: x["secs"] = x.pop("full_secs")
++    if known.get("brief"): brief(plans, set(known["brief"]))
+     pics, ones, moving, last = known.get("pics") or {}, known.get("views") or {}, 0, ("", 0.0); by_file = {_file(k): c for k, c in pics.items()}; owned = {}
+     for k, (_i, _j, x) in enumerate(views(plans)):
+         secs = float(x.get("secs") or 0)
+@@ -563,7 +589,9 @@ def lay(plans, known, retime=True, shots=()):
+         moving += hit
+         if held and not hit: x["cam"] = framed(x, False)
+         if not hit: last = ("", 0.0)
+-    if retime: _retime(plans, [x for _i, _j, x in views(plans)], owned)
++    if retime:
++        _retime(plans, [x for _i, _j, x in views(plans)], owned)
++        if known.get("brief"): _brief_cuts(plans, [x for _i, _j, x in views(plans)], set(known["brief"]))
+     return moving
+ 
+ 
+diff --git a/whatifs/scenecut.py b/whatifs/scenecut.py
+index 2e01da3..4a2c2b1 100644
+--- a/whatifs/scenecut.py
++++ b/whatifs/scenecut.py
+@@ -2476,7 +2476,8 @@ def _finish(lid, st, p, long_, script, voice, wd, src, silent, now, joined=False
+             if got and eyes and (top := stand_top(box, eyes)) != STAND_TOP: got, box = stand_overlay(q, os.path.join(wd, "stand.png"), top)
+             if got: stand_png = os.path.join(wd, "stand.png"); stood = [(HOOK_S + t / 2, box) for t in range(int(max(0.0, told - HOOK_S) * 2) + 1)]; break
+     ass = captions(said, os.path.join(wd, "captions.ass"), small=film_line or small_writing(script, ep, str(long_.get("title") or ""), silent, total, MEND.last_words(script, p, long_.get("title")), standing=bool(stand_png)), hero=hero_names(script), hook=p.get("hook") or "", eyes=eyes and eyes + stood, hook_box=hook_box)
+-    out = join(silent, mix, ass, os.path.join(wd, f"{ep}.mp4"), total, hook_png=hook_png, back=not p.get("loops"), stand_png=stand_png, stand_to=film_line[0][0] if film_line else None)
++    joins = lambda: join(silent, mix, ass, os.path.join(wd, f"{ep}.mp4"), total, hook_png=hook_png, back=not p.get("loops"), stand_png=stand_png, stand_to=film_line[0][0] if film_line else None)
++    out = joins()
+     if joined:
+         text = "\n".join(u["text"] for u in said); lost = CF.missed(out, voices, said)
+         return out, said, text, sorted({*lost, *(chk["bad_lines"] if chk and chk["fail"] else ())}), STR.seen({"path": out}, text, ep)[0]
+@@ -2497,6 +2498,14 @@ def _finish(lid, st, p, long_, script, voice, wd, src, silent, now, joined=False
+     lost = CF.missed(out, voices, said)
+     if chk and chk["fail"]: lost = sorted(set(lost) | set(chk["bad_lines"]))
+     size = _shape(out); wrong = bad or ("" if size == f"{SIZE[0]},{SIZE[1]}" else f"its picture is {size or 'not read'}, not upright")
++    from whatifs import badsecond as BAD, remake as RE
++    if BAD.on() and (lost or BAD.SHORT_WRONG.search(wrong)):      # one more go at what is wrong, for nothing, before it is held (cell COVER_OVER_ON)
++        if lost: BAD.louder(mix, voices, said, lost); RE.note(ep, "its unheard lines mixed once more")
++        if BAD.SHORT_WRONG.search(wrong):
++            BAD.redraw({"id": ep}, wd, silent, total, wrong); RE.note(ep, "drawn once more by our own movement"); SF._store({"id": ep}, "silent", wd, [n for n in sorted(os.listdir(wd)) if n.startswith("silent.mp4") and os.path.isfile(os.path.join(wd, n))])      # with where its faces stand
++        out = joins(); bad, found = STR.seen({"path": out}, text, ep); size = _shape(out)
++        wrong = bad or ("" if size == f"{SIZE[0]},{SIZE[1]}" else f"its picture is {size or 'not read'}, not upright")
++        chk = VH.check_file(out, voices, said); lost = sorted(set(CF.missed(out, voices, said)) | set(chk["bad_lines"] if chk and chk["fail"] else ()))
+     gf = STR.gate(ep, "short_file", [("story_film", wrong, found, "an upright film of a story's length that moves and does not end in the dark"),
+                                       ("story_sound", f"lines {lost} are not heard in the file ({chk['line']})" if lost and chk else f"lines {lost} are not heard in the file" if lost else "", "every line is heard", "every spoken line is heard")])
+     DOOR.record_stills(ep, "void", {"why": "NOT CHECKED: drawn by our stage, no model looked at these stills", "judge_looks": True, "long": lid})      # nobody looked, so no pass is written: the door's paid judge looks at the figures too
+@@ -2513,4 +2522,9 @@ def _finish(lid, st, p, long_, script, voice, wd, src, silent, now, joined=False
+         reviewed = sum(1 for r in SH._rows() if not SH._unmade(r) and not SH._kept(r))
+         rec.update(SH._hand_over(rec, {"title": title, "beats": [{"line": u["text"]} for u in said]}, out, cov, reviewed, now, gates=(g, gf)))
+     done = {"id": ep, "path": out, "status": rec.get("status"), "seconds": rec["sec"]}
+-    return _closed(lid, st, p, now, {"ok": False, "why": "its finished file did not pass: held for him, not posted", **done} if held else {"ok": True, **done}, failed=held, wd=wd)      # a held scene is no success of the day and never counts among the film's made scenes
++    said_ = _closed(lid, st, p, now, {"ok": False, "why": "its finished file did not pass: held for him, not posted", **done} if held else {"ok": True, **done}, failed=held, wd=wd)      # a held scene is no success of the day and never counts among the film's made scenes
++    if held and BAD.on() and sum(1 for x in _state(lid)["made"] if x.get("failed") and str(x.get("at"))[:10] == iso(now)[:10]) < SCENES_TRIED:      # its place goes the same day to the next best scene of the film
++        try:
++            if (nxt := _run(lid, now + dt.timedelta(seconds=1))).get("ok"): return nxt      # a second later: a Short is named after its second
++        except Exception as x: log(f"scene of {lid}: no other scene took the held one's place today ({type(x).__name__}: {scrub(x)[:100]})", "WARN", lid)
++    return said_
+diff --git a/whatifs/setfilm.py b/whatifs/setfilm.py
+index e5ece96..d018eda 100644
+--- a/whatifs/setfilm.py
++++ b/whatifs/setfilm.py
+@@ -637,6 +637,8 @@ def send(row, now=None):
+     now = now or now_utc()
+     if row.get("status") == SENDING: return _send_unknown(row, now)
+     wd = os.path.join(WORK, str(row["id"])); os.makedirs(wd, exist_ok=True); path, _sha = REL.master(row); desc, tags = upload_words(row)
++    from whatifs import badsecond as BAD
++    if BAD.on() and not SPL.OLD_NAME.findall(row["title"]): desc, tags = SPL.OLD_NAME.sub("", desc), [t for t in tags if not SPL.OLD_NAME.findall(t)]      # the old show's name leaves the words under it, not the film (cell COVER_OVER_ON)
+     if bad := SPL.OLD_NAME.findall("\n".join([row["title"], desc, *tags])):      # NO OLD SHOW (Job 61): a long film whose texts name the old show is never sent; one plain card. Its other words are the planner's to keep out: a finished film is not lost for one (L64)
+         store().update("Specials", "id", row["id"], {"status": "FILE_HELD (old show)"})
+         try: NT.send("slot_skipped", f"The long film '{SPL.OLD_NAME.sub('...', row['title'])}' is finished and stays private: its words still name the old show. Nothing for you to do.", episode=row["id"], dedupe_key=f"set_old|{row['id']}")
