@@ -80,10 +80,10 @@ def _paid_before(step):
 
 def shots_ordered_inr(fid):
     """What a film's director has cost so far where its scenes were ordered at half price (else 0, as ever): its parts come home over several visits, and what is paid is not held for them a second time."""
-    from whatifs.core import flush_costs, store
+    from whatifs.core import cost_rows, flush_costs, store
     from whatifs import models as M, paintplan as PP
     if not any(str(r.get("key")).startswith(f"{M.LATER}{fid}|flow|") for r in store().rows("Text_Batches")): return 0.0
-    flush_costs(); return sum(float(r.get("inr") or 0) for r in store().rows("Cost_Log") if str(r.get("episode_id") or "").split("|")[0] == fid and str(r.get("role") or "").startswith(PP.SHOTS_STEP + ":"))
+    flush_costs(); return sum(float(r.get("inr") or 0) for r in cost_rows() if str(r.get("episode_id") or "").split("|")[0] == fid and str(r.get("role") or "").startswith(PP.SHOTS_STEP + ":"))
 
 
 @contextlib.contextmanager

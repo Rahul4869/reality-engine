@@ -843,7 +843,7 @@ def purse_left(now=None):
 def _begun_fal(n=1):
     """What the next n films, the begun one first, have paid at fal already, in dollars, each never more than one film's usual part."""
     fid = _begun_fid(); ids = ([fid] if fid else []) + _line_ids() if n > 1 or not fid else [fid]; one = fal_film_usd()[0] if ids else 0.0
-    paid = lambda i: min(one, sum(row_usd(r) for r in store().rows("Cost_Log") if r.get("provider") == "fal" and r.get("basis") != "summary" and str(r.get("episode_id") or "") == i))
+    paid = lambda i: min(one, sum(row_usd(r) for r in cost_rows(store().rows("Cost_Log")) if r.get("provider") == "fal" and r.get("basis") != "summary" and str(r.get("episode_id") or "") == i))
     return sum(paid(i) for i in ids[:max(0, n)])
 
 def purse_films(now=None):

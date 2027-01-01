@@ -160,3 +160,11 @@ def test_three_days_without_an_answer_end_the_24_hours_of_post_by_hand(monkeypat
     assert SH._too_late({"SH9"}, NOW) == film                                                                          # away: it goes up at its own hour, without the 24 hours
     monkeypatch.setattr(REL, "_near", lambda sid, now: True)
     assert SH._too_late({"SH9"}, NOW) is None                                                                          # never beside another film of ours
+
+
+def test_what_a_film_has_paid_ahead_is_not_counted_twice_either():
+    """Joined 1 Jan 2027: a doubled row made the part that is NOT held back any more too large (paintfilm.shots_ordered_inr)."""
+    from whatifs import models as M, paintfilm as PF, paintplan as PP
+    st = core.store(); st.append("Text_Batches", [{"ts": core.iso(), "key": f"{M.LATER}SCA|flow|1"}])
+    row = {"ts": core.iso(), "episode_id": "SCA", "role": f"{PP.SHOTS_STEP}:1", "provider": "anthropic", "inr": 40.0, "basis": "measured", "cid": "c1"}
+    st.append("Cost_Log", [row, dict(row), dict(row, cid="c2")]); assert PF.shots_ordered_inr("SCA") == 80.0
