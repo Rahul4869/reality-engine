@@ -75,6 +75,7 @@ def upload_check(force=False):
         end = time.time() + HD_WAIT_S; t0 = now_utc(); got = PUB.yt_read(vid)
         while not HG.ready(got) and time.time() < end and not FAKE: time.sleep(REL.POLL_S); PUB.fresh(vid); got = PUB.yt_read(vid) or got
         HG.keep(vid, got, t0)
+    except PUB.ByHand: log(said := "not sent: PROGRAM_UPLOADS_ON is FALSE, the program's door refused the clip, as it must"); return said
     except Exception as e: return _could_not(scrub(e))
     set_setting("UPLOAD_CHECK_AT", iso()); _open_uploads()
     said = f"the clip is up, {got.get('privacy') or 'its privacy was not read'}, and stays; AI answer: { {True: 'yes', False: 'no'}.get(got.get('ai'), 'YouTube does not show it')}; HD: {'yes' if HG.ready(got) else 'no'}"

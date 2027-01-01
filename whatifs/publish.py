@@ -602,7 +602,7 @@ def yt_upload(path, title, description, tags, publish_at=None, made_for_kids=Fal
     script_sha / ledger: v12 V4b step 2 (ANTI_MYTH_ON) - a file or spoken script already seen public is refused BEFORE any request (ReUpload); every
     upload writes its row on tab Upload_Hashes (ledger=False: none)."""
     from whatifs import handback as HB
-    if guard and not HB.program(): raise ByHand("upload refused: PROGRAM_UPLOADS_ON is FALSE, a person puts every film up - nothing was sent")      # the lowest door of all roads; guard=False is the upload check's own dark clip, started by hand
+    if not HB.program(): raise ByHand("upload refused: PROGRAM_UPLOADS_ON is FALSE, a person puts every film up - nothing was sent")      # the lowest door of all roads, the upload check's dark clip too: one switch
     led = bool(ledger) and S("ANTI_MYTH_ON", bool); fsha = _file_sha(path) if led else ""
     if led and not fsha: raise RuntimeError(f"upload refused: {os.path.basename(str(path))} could not be read to take its hash (ANTI_MYTH_ON) - nothing was sent")      # RUL-U1c C3: an empty hash matches nothing - never an unguarded upload
     if led: _published(fsha, script_sha)                     # v12 V4b step 2: the ledger is read first - before the body, the offline stand-in and every request

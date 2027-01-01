@@ -38,6 +38,17 @@ def test_the_lowest_door_sends_nothing(tmp_path, setting):
     except Exception: pass
 
 
+def test_the_upload_check_by_hand_tries_the_switch_both_ways(setting, monkeypatch):
+    from whatifs import launch as LA
+    monkeypatch.setattr(LA, "_ours", lambda P: False); monkeypatch.setattr(LA, "_test_clip", lambda td: "clip.mp4"); sent = []; monkeypatch.setattr(PUB, "yt_read", lambda v: {"privacy": "private", "ai": True, "hd": True})
+    real = PUB.yt_upload; assert LA.upload_check(force=True).startswith("not sent: PROGRAM_UPLOADS_ON is FALSE")
+    def up(*a, **k):
+        if not HB.program(): return real(*a, **k)
+        sent.append(k["privacy"]); return "vid"
+    monkeypatch.setattr(PUB, "yt_upload", up); LA.upload_check(force=True); assert sent == []
+    setting("PROGRAM_UPLOADS_ON", "TRUE"); LA.upload_check(force=True); assert sent == ["private"]
+
+
 def test_a_long_film_waits_for_ever(road, waiting, channel):
     fid = waiting(); was = row(fid)["status"]; assert was == SH.HAND_WAITS and hand(fid)["state"] == "wait"
     from whatifs import comicfilm as CF
