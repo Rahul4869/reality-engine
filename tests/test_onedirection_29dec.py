@@ -292,7 +292,7 @@ def test_a_silent_judge_is_not_asked(asked, setting, tmp_path):
     import numpy as np
     from whatifs import besidehit as BH, leavelook as LL, storymarks as MK, stranger as STRG, viewer as VW
     setting("STORY_MARKS_ON", "TRUE"); setting("STORY_FRAMES_ON", "TRUE")
-    assert not BH.on() and not LL.on() and not MK.on()
+    assert not LL.on() and not MK.on() and BH.on()      # 1 Jan 2027: the beside judge speaks again - he sees the hit, the one viewer knows only ours, so neither repeats the other (besidehit.on)
     assert STRG.frames("", str(tmp_path / "no.mp4"), [], "E1") == "" and asked == []
     assert not VW.sheets_on()
     setting("REPEAT_JUDGES_ON", "TRUE"); setting("STORY_MARKS_ON", "TRUE")
