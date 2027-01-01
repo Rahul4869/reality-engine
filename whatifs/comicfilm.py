@@ -707,7 +707,7 @@ _REAL_WRITE_TOKENS = (
     ("paint_shots", 1, "story_reader", 6000, 5000, 1500),
 )
 
-_REAL_TOLD_TOKENS = (("telling", 1, "story_writer", 3500, 2400, 14000), ("telling_reader", 1, "story_reader", 3000, 1300, 500), ("telling_mend", 1, "story_writer", 3500, 300, 2000), ("openings", 1, "story_writer", 1500, 400, 1600), ("openings_pick", 2, "story_reader", 900, 100, 1000))      # RULES 84: the told road's own steps
+_REAL_TOLD_TOKENS = (("telling", 1, "story_writer", 3500, 2400, 14000), ("telling_reader", 2, "story_reader", 5800, 1500, 500), ("telling_mend", 1, "story_writer", 3500, 300, 2000), ("openings", 1, "story_writer", 1500, 400, 1600), ("openings_pick", 2, "story_reader", 900, 100, 1000))      # RULES 84: the told road's own steps
 
 def realistic_writing_inr(ahead=False):
     """Realistic cost of writing one painted comic paper at live model prices (Claude steps at batch discount when ahead and half_on())."""
@@ -2574,8 +2574,8 @@ def row_kind(row, d):
 def told_of(p):
     """RULES 83: {"told": the story as a good writer told it before this film began}, read from the idea's own row (field "told") each time it is needed and never copied into the film's record; {} = the pipeline tells it itself."""
     row = next((r for r in ST.rows(IDEA) if p.get("idea") and r.get("id") == p.get("idea")), {}); d = _js(row); text = str(d.get("told") or "").strip()
-    kind = row_kind(row, d)
-    return {"told": text, **({"tell_kind": kind} if kind else {"kind_asked": True} if "asked_kind" in d else {})} if text else {}
+    kind = row_kind(row, d); as_is = bool(text and p.get("id") and any(str(k).startswith("voice") for k in SF._rows(p)))      # a story that is spoken already is never touched (telling.first); "not_before" is only a wait: such a story is heard like every other
+    return {"told": text, **({"as_is": True} if as_is else {}), **({"tell_kind": kind} if kind else {"kind_asked": True} if "asked_kind" in d else {})} if text else {}
 
 def _no_part(p):
     """The writer of a Part 2 reads its title without the part: what it is stands in its pitch, and the 2 is no number of the story."""

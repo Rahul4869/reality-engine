@@ -581,7 +581,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/lessons.py | THE LESSON BOOK (27 Dec 2026): learns from our own films, weekly market pairs and blind reader choices, trials each lesson on 5 films, and hands holding/trial lessons to the writer. |
 | whatifs/levelexam.py | The level exam: a new or a standing-in model writes, reads or judges a long film only when it does at least as well as the present one on our own questions, the same day. |
 | whatifs/lifetime.py | Every public video measured for its whole life: its public views at widening ages to day 90, its numbers and its traffic sources day by day, and one plain verdict - reading only, so it runs while the pipeline is paused too. |
-| whatifs/linecut.py | 1 Jan 2027, THE CUT BY CODE (cell LINECUT_ON). The paper step of a told film did two jobs in three dear calls: it sent every word of the telling back, cut into lines, and it thought out what each line shows. The cut is ours now: |
+| whatifs/linecut.py | THE CUT BY CODE (cell LINECUT_ON): a told story is cut into its lines here, and the writer is asked once for the whole film what each line shows. |
 | whatifs/living.py | Living characters: locked expression art in every reaction cutaway, with blink, breathing and mouth movement. |
 | whatifs/longcold.py | The cold start of the drawn long films: the first shut door, worked on alone, one change at a time. |
 | whatifs/longlearn.py | What our long story films teach: a hit's next idea, and the plain lines the writer of the long films reads. |
@@ -847,6 +847,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | tools/google_signin.py | One-time Google sign-in helper run on GitHub: mails the sign-in links whole to the owner (GitHub hides the client's name in the log; when the main key is dead it prints them in two parts to put together without blanks), swaps the pasted address for a long-life key and emails it (never printed in the log). |
 | tools/guide_check.py | Guide check: reads a guide paper and returns every fault - a step without its CHECK, a name the code does not hold, a quoted output line the code never prints. |
 | tools/l1_trial.py | The L1 renderer trial: the drawn scenes' shapes drawn by our own drawing code and by one candidate library on the same display list, judged by a rule written before any number. |
+| tools/listener_proof.py | The listener's proof: does the real model name what was planted in a told story, and leave the story as it is when nothing was? Without --go it asks nobody and only names its price. |
 | tools/livesim.py | LIVESIM: the pipeline's real jobs live day by day (26 Dec 2026 to 5 Mar 2027) against a simulated outside world, and every break is written down. No network, no key, Rs 0. |
 | tools/livesim_checks.py | What must hold every day of a life of tools/livesim.py, read from the outside: the videos, the messages, the runs and the Sheet as they stand, never the pipeline's own word that all is well. |
 | tools/livesim_film.py | Inside a job of tools/livesim.py: the words an offline model answers, handed to the wire with the call, and the ready film that stands for the heavy ffmpeg work. |

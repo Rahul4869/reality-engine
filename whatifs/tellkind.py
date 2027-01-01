@@ -141,7 +141,7 @@ def viewer(d):
     k = of(d); m = re.match(r"FOR: (.+?\. LEAVES .+?\.)", blocks().get(k, ""), re.S); return "THE VIEWER YOU ARE. " + m.group(1) if m else ""
 
 # The owner, 30 Dec 2026: every department works for a viewer who has an age. YouTube's adult ad audience in October 2026: 25 to 34 is its largest group (20.9 %), men of that age the largest single one; 18 to 24 is 14.1 %.
-ANY = "FOR: a grown-up of 18 to 34, most of all a man of 25 to 34, home from work, tired, thumb on the screen, sound sometimes off, who has seen a hundred such films and wants for ten minutes to be the one it all depends on. LEAVES when it is small and ordinary, when nothing is at stake, when the hero begs or explains twice, and at once when it looks or sounds made for children."      # the channel's one viewer, until the story has its kind
+ANY = "FOR: a grown-up of 18 to 34, most of all a man of 25 to 34, home from work, tired, thumb on the screen, sound sometimes off, who has seen a hundred such films and wants to be the one it all depends on. LEAVES when it is small and ordinary, when nothing is at stake, when the hero begs or explains twice, and at once when it looks or sounds made for children."      # the channel's one viewer, until the story has its kind
 MOST_OFTEN = "Most often he is a man of 25 to 34, home from work, tired, thumb on the screen, sound sometimes off."      # 1 Jan 2027: behind each kind's own viewer
 GROWN_UP = {      # the one line each craft needs so that it works for him
     "idea": "At stake is what grown lives turn on: love, betrayal, money, work, standing, time, death; never a children's adventure.",

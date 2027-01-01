@@ -57,10 +57,11 @@ def test_four_other_openings_are_told_and_the_one_the_listener_stays_at_opens_th
     assert "title" in writer["system"] and "first picture" in writer["system"]
 
 
-def test_the_listener_reads_only_the_title_and_the_five_openings(tmp_path):
+def test_the_listener_reads_the_title_what_follows_and_the_five_openings(tmp_path):
     ask = Ask(); told(tmp_path, ask)
     said = ask.of("openings_pick")["prompt"]
-    assert IDEA["title"] in said and all(o in said for o in FOUR) and FIRST.strip() in said and "Then he came for me" not in said
+    assert IDEA["title"] in said and all(o in said for o in FOUR) and FIRST.strip() in said
+    follows = TL._cut_passage(REST)[0]; assert said.count(follows) == 1 and said.index(follows) < said.index("THE BEGINNINGS") and not any(x in said.split("THE BEGINNINGS")[1] for x in TL._sentences(REST))      # 1 Jan 2027: he chooses the one that fits, so he hears what comes after it, once and apart; what he protected stays: nobody tells him which is the old one
     assert len(re.findall(r"^\d\. ", said, re.M)) == 5 and "THE DIRECTION" not in ask.of("openings_pick")["system"]
 
 

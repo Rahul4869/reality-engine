@@ -42,7 +42,7 @@ def told(tmp_path, ask, name="L1", idea=IDEA):
 def test_the_listener_hears_the_title_above_the_story_and_is_asked_the_three_new_questions(tmp_path):
     ask = Ask({}); got, _b = told(tmp_path, ask); said = ask.of("telling_reader")
     assert said["prompt"].startswith(f"ITS TITLE\n{TITLE}\n\nTHE STORY\n[1] ") and got == STORY and ask.steps() == ["telling", "telling_reader"]
-    for k in ('"me": "the ONE place where it stopped being YOU and became somebody else\'s story, copied exactly; empty when it was you to the end"', '"promise"', '"turn"', "or where somebody under 18 is in danger or in love", "nothing of this story but its title"): assert k in said["system"], k
+    for k in ('"me": null when it was you to the end, else {"place": "the ONE place where it stopped being YOU and became somebody else\'s story, copied exactly"', '"promise"', '"turn"', "or where somebody under 18 is in danger or in love", "nothing of this story but its title"): assert k in said["system"], k
     assert TL.mark() == "ab6f1772", "the law of telling is not changed by a letter: no waiting story is told and paid again"
 
 
@@ -86,13 +86,13 @@ def test_no_great_turn_or_one_in_the_first_third_gives_one_of_the_last_stretches
     ask = Ask({"turn": n - 1}); told(tmp_path, ask, "T9"); assert "telling_mend" not in ask.steps()
 
 
-def test_what_the_second_listener_names_is_mended_once_and_nobody_is_asked_a_third_time(tmp_path):
+def test_what_the_second_listener_names_is_mended_once_heard_once_more_and_nobody_mends_after_that(tmp_path):
     first, second = rows(s2={"new": False}), rows(s7={"new": False}); mends = iter(({2: sung("tea", 9)}, {7: sung("milk", 9)}))
-    ask = Ask({"stretches": first}, {"stretches": second}); real = Ask.__call__
+    ask = Ask({"stretches": first}, {"stretches": second}, {"stretches": rows(s9={"new": False})}); real = Ask.__call__
     def go(role, prompt, step="", **kw):
         if step == "telling_mend": ask.anew = next(mends)
         return real(ask, role, prompt, step=step, **kw)
-    got, book = told(tmp_path, go); assert ask.steps() == ["telling", "telling_reader", "telling_mend", "telling_reader", "telling_mend"]
+    got, book = told(tmp_path, go); assert ask.steps() == ["telling", "telling_reader", "telling_mend", "telling_reader", "telling_mend", "telling_reader"]      # mend 1: the last mend is heard too; what he names then costs nothing more
     assert "sang for tea" in got and "sang for milk" in got and parts()[2] in got, "the mend made first stands where the second one touches nothing"
     again = Ask(); assert told(tmp_path, again)[0] == got and again.log == [], "a later job pays nothing and tells the same words"
 
