@@ -1,11 +1,18 @@
 """THE MONEY GATES OF A LONG FILM (28 Dec 2026): every rupee a gate reserves is read from the price the paid call really is,
 and one whole painted film through every gate fits COMIC_FILM_MAX_INR = 450 with its look, its thinking room, its voices and its length."""
-import datetime as dt
+import datetime, datetime as dt
 from pathlib import Path
 
 import pytest
+import time_machine
 
 from whatifs import core
+
+
+@pytest.fixture(autouse=True)
+def _december():
+    """These walks count December's prices under the code's own stop of Rs 450; since 1 January 2027 the code counts Google's doubled ones (googleprices.STEP), which some of these films do not fit. January under the live stop: tests/test_january_1jan.py."""
+    with time_machine.travel(datetime.datetime(2026, 12, 31, 12, 0, tzinfo=datetime.timezone.utc), tick=True): yield
 
 
 def _ship(setting, painted=True, half=True):

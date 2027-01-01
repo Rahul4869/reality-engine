@@ -1,6 +1,7 @@
 """M14 (29 Dec 2026): the program watches its own film in motion and with sound and mends what would make a stranger leave. Painted road of test_paintfilm_28dec; the stranger is a stand-in; no key, no net."""
-import copy, json, os
+import copy, datetime, json, os
 import pytest
+import time_machine
 from whatifs import comiccheck as CC, comicfilm as CF, core, models as M, paintfilm as PF, release as REL, setfilm as SF, viewer as VW
 from tests.test_paintfilm_28dec import NOW, Killed, clean_paint, lines9, road, script_of, seed      # noqa: F401 (road and clean_paint are fixtures)
 
@@ -423,6 +424,12 @@ def test_a_step_that_breaks_before_any_answer_leaves_the_doors_money_kept(eye, m
     make(eye)
     assert "for_door" not in paper()["eye"] or paper()["eye"]["for_door"] is None
     assert "stranger" not in disk(eye, "comic.json")
+
+
+@pytest.fixture(autouse=True)
+def _december():
+    """These walks count December's prices under the code's own stop of Rs 450; since 1 January 2027 the code counts Google's doubled ones (googleprices.STEP), which some of these films do not fit. January under the live stop: tests/test_january_1jan.py."""
+    with time_machine.travel(datetime.datetime(2026, 12, 31, 12, 0, tzinfo=datetime.timezone.utc), tick=True): yield
 
 
 @pytest.mark.parametrize("sec, mended", [(500.0, False), (525.0, False), (500.0, True), (525.0, True)])
