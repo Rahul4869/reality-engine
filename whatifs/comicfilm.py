@@ -2924,6 +2924,25 @@ def _of(p):
     """Which film of this paper: the check's mends and the door's. It stands on the kept film itself, so a job killed between saying and keeping never leaves the film before the mend as the mended one."""
     return f"{int(p.get('rounds') or 0)}.{int(p.get('again') or 0)}"
 
+def _record_kept(p, now):
+    """JOB 119 (7): the film's record (filmsame.record: its paper's versions, who judged it, the voice takes, the paintings, the cutting list) kept in the Drive for good. Never holds a film."""
+    from whatifs import filmsame as FSM
+    wd = os.path.join(WORK, p["id"])
+    def load(n):
+        try:
+            with open(os.path.join(wd, n), encoding="utf-8") as f: return json.load(f)
+        except (OSError, ValueError): return {}
+    FSM.keep_record(p, load("script.json"), load("voice.json"), wd, now)
+
+def _paper_back(p, wd):
+    """JOB 119 (7): the paper goes back to its writer: its kept script and writing book are forgotten, so that the next job writes it anew (the writer reads why: firsttry)."""
+    for what in ("script", "write"): SPL._row(SF.MADE, f"{p['id']}|{what}", short_id="")
+    for name in ("script.json",):
+        if os.path.exists(os.path.join(wd, name)): os.remove(os.path.join(wd, name))
+    if os.path.isdir(os.path.join(wd, "write")): shutil.rmtree(os.path.join(wd, "write"))
+    p["step"] = "script"; _keep(p)
+    raise Waits("its paper is too near to one of our last films: it goes back to its writer, before any voice or picture is bought")
+
 def make(p, wd, now, have=None):
     """The film as far as this job carries it. Each step is kept before the next is paid. Returns the finished row; raises Waits (the next job goes on) or Held (there will be none)."""
     from whatifs import comicwrite as CW, publicdoor as DOOR, release as REL, shorts2 as SH
@@ -2967,6 +2986,9 @@ def make(p, wd, now, have=None):
         p["own_mend"] = True; _relaw(p, wd, have, now)
     from whatifs import papermend as PMD
     script = PMD.at_film(p, load("script.json"), wd, have, now)      # 1 Jan 2027: the picture orders the desk laid on tab Stories (kind papermend), before a voice is ordered; it never stops a film
+    if "voice" not in have and not p.get("desk"):                         # JOB 119 (7): a paper too near to one of our last films goes back to its writer once, before a voice or a picture is bought
+        from whatifs import filmsame as FSM
+        FSM.gate(p, script, lambda: _paper_back(p, wd))
     if "voice" not in have: _whole_look(p, script)                        # 27 Dec 2026: counted and logged before a voice or a picture is bought; a floor missed by over half is told here
     if fresh := "voice" not in have:                                      # 2. the voices, 3. the clock
         if script.get("rows_by_code") and not S("PAINTED_ON", bool): raise Waits("its paper was made to be painted, and the cell PAINTED_ON is off: it waits for it, before its voices are bought")      # RULES 48
@@ -3154,6 +3176,7 @@ def make(p, wd, now, have=None):
     _click_noted(p, rec, script, now)
     from whatifs import flowplan as FPh
     p["find_seen"] = PFm2.is_painted(script) and FPh.find_seen(p, script, v, at("film.mp4"))      # K46: never a promise that is false
+    from whatifs import filmsame as FSM; FSM.remember(p, script, now)      # JOB 119 (7): its seven aspects, for the papers after it
     SPL._row(REC, p["id"], now, json=SPL._js(dict(short_rec(p, rec, script), **{k: rec[k] for k in ("drawer", "painted") if rec.get(k)})))      # JOB K30 D: the sending side reads here whether it is painted (_first_painted), also when the door answers in a later job
     row = next((r for r in store().rows("Specials") if str(r.get("id")) == p["id"]), None)
     if not row:
@@ -4785,6 +4808,7 @@ def _film(now, private):
     try:                                                                                               # 27 Dec 2026: the proof of the finished film, beside its own files in Drive, for at least 24 months; a proof that cannot be made never holds the film
         from whatifs import proof as PRF; PRF.make(p["id"], os.path.join(WORK, p["id"]), now)
     except Exception as x: log(f"comic film {p['id']}: its proof was not made ({scrub(x)[:160]})", "WARN", p["id"])
+    _record_kept(p, now)      # JOB 119 (7): PROVENANCE_ON, the record of the film kept in the Drive for good
     _close(p, f"made: {p['id']}", now); log(f"comic film {p['id']}: {float(row['sec'] or 0):.0f} s, made", "INFO", p["id"]); _row_told(p)
     now += dt.timedelta(minutes=(time.monotonic() - began) // 600 * 10)      # its hour is counted from the upload, not from the hour the job began
     private = private or stays_private(p)      # by hand, or one that cannot flow (the desk's and a still one are of these too)

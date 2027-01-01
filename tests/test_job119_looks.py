@@ -217,3 +217,97 @@ def test_the_paid_look_can_name_a_line_in_the_wrong_voice_and_its_answer_is_kept
     assert "voice of the wrong person" in CC.STRANGER_Q and "voice of the wrong person" in CC.viewer_question()
     got = CC.read_moments([{"second": 12, "wrong": "Voice of the wrong person.", "instead": "a girl's voice"}], 60)
     assert got == [{"second": 12.0, "kind": "sound", "wrong": "voice of the wrong person", "instead": "a girl's voice"}]      # before: an unknown word, dropped
+
+
+# ------------------------------------------------------------------ point 7: twenty-five films must not look alike
+def _paper_of(title, wish, want, secret, last, first, **plan):
+    p = {"id": "SCNEW", "title": title, "plan": dict({"wish": wish, "engine": "grows", "palette": "warm", "opening": "thing", "ending": "return", "world": "sea"}, **plan)}
+    script = {"lines": [{"who": "boy", "say": "The lamp went out."}], "paper": {"want": want, "secret": secret, "last": last, "first": first,
+                                                                                "people": [{"name": "boy", "want": want}]}}
+    return p, script
+
+
+def _kept_film(fid, title, **kw):
+    from whatifs import comicfilm as CF, filmsame as FSM, setplan as SPL
+    p, script = _paper_of(title, **kw)
+    p["id"] = fid; SPL._row(CF.REC, fid, None, json=SPL._js({"title": title, **{k: p["plan"][k] for k in ("engine", "palette", "opening", "ending")}})); FSM.remember(p, script)
+
+
+_ONE = dict(wish="a lamp that remembers", want="to find his lost father", secret="the lamp keeps the last words of the dead", last="he hears his father and lets the lamp go", first="a lamp glows in a dark attic")
+
+
+def test_a_paper_too_near_to_an_earlier_film_goes_back_before_a_picture_with_the_nearest_named(monkeypatch):
+    from whatifs import comicfilm as CF, filmsame as FSM
+    _kept_film("SCOLD1", "What If Your Lamp Remembered", **_ONE)
+    _kept_film("SCOLD2", "What If You Sold The Moon", wish="to own the sky", want="to be rich", secret="the moon is a coin", last="he buys it back", first="a market at night", palette="night", ending="twist", opening="sound", world="city")
+    p, script = _paper_of("What If Your Lamp Could Speak", **dict(_ONE, wish="a lamp that remembers the dead"))
+    back = []
+    bad = FSM.gate(p, script, lambda: back.append(1))
+    assert back == [1] and "What If Your Lamp Remembered" in bad[0] and "SCOLD1" in bad[0] and p["same_back"] == 1      # before: nothing held a paper against our films
+    bad2 = FSM.gate(p, script, lambda: back.append(2))
+    assert bad2 and back == [1]      # a second paper still too near goes on: no film thrown away for a measure
+
+
+def test_a_paper_that_stands_apart_goes_on():
+    from whatifs import filmsame as FSM
+    _kept_film("SCOLD3", "What If Your Lamp Remembered", **_ONE)
+    p, script = _paper_of("What If You Sold The Moon", wish="to own the sky", want="to be rich", secret="the moon is a coin", last="he buys it back", first="a market at night", palette="night", ending="twist", opening="sound", world="city")
+    back = []
+    assert FSM.gate(p, script, lambda: back.append(1)) == [] and back == []
+
+
+def test_the_sameness_gate_stands_in_the_road_of_every_long_film_before_its_voice():
+    import inspect
+    from whatifs import comicfilm as CF
+    src = inspect.getsource(CF.make)
+    assert src.index("FSM.gate(p, script") < src.index('p["step"] = "voice"; v = speak(')      # before any voice, so before any picture
+
+
+def test_a_paper_sent_back_is_written_anew_by_the_next_job(tmp_path, monkeypatch):
+    from whatifs import comicfilm as CF, setfilm as SF, setplan as SPL
+    p = {"id": "SCBACK", "title": "T", "step": "voice"}
+    for what in ("script", "write"): SPL._row(SF.MADE, f"SCBACK|{what}", None, short_id="drive1", json="{}")
+    (tmp_path / "write").mkdir(); (tmp_path / "write" / "spine.json").write_text("{}"); (tmp_path / "script.json").write_text("{}")
+    with pytest.raises(CF.Waits): CF._paper_back(p, str(tmp_path))
+    rows = SF._rows(p); assert not rows["script"].get("short_id") and not rows["write"].get("short_id")
+    assert not (tmp_path / "script.json").exists() and not (tmp_path / "write").exists() and p["step"] == "script"
+
+
+def test_the_record_of_a_painted_film_holds_its_paper_judges_takes_paintings_and_cutting(tmp_path, setting, monkeypatch):
+    import json as _json
+    from whatifs import filmsame as FSM, publish as PUB
+    setting("PROVENANCE_ON", "TRUE")
+    (tmp_path / "write").mkdir()
+    for key, res in (("spine", {"rule": "one rule"}), ("telling", "the story"), ("telling_read", {"stay": True}), ("telling_mend", {"old": "a", "new": "b"})):
+        (tmp_path / "write" / f"{key}.json").write_text(_json.dumps({"result": res, "usual": 1, "most": 1}))
+    (tmp_path / "voice0.json").write_text(_json.dumps({"units": [{"line": 0, "who": "boy", "text": "Go.", "start": 0.0, "end": 0.5}]}))
+    script = {"lines": [{"who": "boy", "say": "Go.", "tone": "calm"}], "painted": {"sheets": [{"id": "fig_boy", "kind": "figure", "of": "boy", "look": "a boy in a coat", "fields": [{"name": "boy_side", "text": "from the side"}], "ready": True}],
+                                                                                 "shots": [{"n": 1, "lines": [0], "t0": 0.0, "t1": 2.0, "camera": "push"}]}}
+    up = []; monkeypatch.setattr(PUB, "drive_upload", lambda path, name: (up.append(name), ("drv1", "link"))[1])
+    rec = FSM.keep_record({"id": "SCREC", "title": "T"}, script, {"clock": {"lines": [{"first": 0, "last": 0, "who": "boy"}]}}, str(tmp_path))
+    assert up == ["SCREC_record.json"] and [x["step"] for x in rec["paper"]] == ["spine", "telling", "telling_mend"] and [x["step"] for x in rec["judged"]] == ["telling_read"]
+    assert rec["voice_takes"][0]["units"][0]["text"] == "Go." and rec["paintings"][0]["look"] == "a boy in a coat" and rec["cutting"]["shots"][0]["t1"] == 2.0 and "for good" in rec["kept"]
+
+
+def test_a_finished_long_film_keeps_its_proof_and_its_record():
+    import inspect
+    from whatifs import comicfilm as CF
+    src = inspect.getsource(CF)
+    assert src.index('PRF.make(p["id"], os.path.join(WORK, p["id"]), now)') < src.index("_record_kept(p, now)      # JOB 119 (7)")      # after the proof, for every long film made, painted or not
+
+
+from tests.test_paintfilm_28dec import road, clean_paint      # noqa: F401,E402 (fixtures)
+
+
+def test_a_told_painted_film_walked_to_its_end_meets_the_sameness_gate_and_keeps_its_aspects(road, setting, monkeypatch):
+    import datetime as dt
+    import time_machine
+    from whatifs import filmsame as FSM
+    from tests import test_realwalk_28dec as RW
+    gated, kept = [], []
+    real_gate, real_keep = FSM.gate, FSM.remember
+    monkeypatch.setattr(FSM, "gate", lambda p, script, drop: (gated.append((p["id"], bool((script.get("painted") is None) and script.get("lines")))), real_gate(p, script, drop))[1])
+    monkeypatch.setattr(FSM, "remember", lambda p, script, now=None: (kept.append(p["id"]), real_keep(p, script, now))[1])
+    with time_machine.travel(dt.datetime(2027, 1, 4, 6, 0, tzinfo=dt.timezone.utc), tick=True):
+        RW._film_walk(road, setting, monkeypatch, 500.0)      # the whole painted film on the real road
+    assert gated and kept and gated[0][0] == kept[0]      # its paper met the gate before its voice, and its aspects wait for the next papers
