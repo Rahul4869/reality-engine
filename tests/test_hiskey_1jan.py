@@ -29,7 +29,7 @@ def test_it_waits_for_the_morning_and_goes_by_one_road(ended, sent, monkeypatch)
     assert r["status"] == "QUEUED" and str(r["urgent"]) != "TRUE" and NT.klass(r["kind"]) != NT.ALARM and NT.road(r) == NT.ONE
     assert not sent["mails"] and not sent["texts"] and not sent["lists"], "nobody is woken at night"
     assert BLD.his_key_expired() and _card()["id"] == r["id"], "said once"
-    w = PL.words(r); assert w["title"] == "Your GitHub key has ended" and "Done" not in w["tap"] and "date" not in w["leave"]
+    w = PL.words(r); assert w["title"] == "Your GitHub key no longer works" and "Done" not in w["tap"] and "date" not in w["leave"]
     ended.code = 200; assert not BLD.his_key_expired() and _card()["status"] not in ("OPEN", "QUEUED"), "it leaves when the new key works"
 
 
