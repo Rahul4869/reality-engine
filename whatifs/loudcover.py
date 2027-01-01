@@ -2,7 +2,7 @@
 from __future__ import annotations
 import base64, io, json, os, re, shutil
 from whatifs.core import S, log, scrub
-from whatifs import direction as DIR, samplekinds as SK
+from whatifs import direction as DIR, samplekinds as SK, tellkind as TK
 from whatifs.setfilm import Waits as SPL_WAITS
 
 WIDE_KIND = "pic_google_wide"      # the sellers' wide kind for a long film (samplekinds.KINDS; clickrules.PAINTED_KINDS["16:9"])
@@ -22,14 +22,13 @@ FIRST = 3                     # ideas bought and looked at together before anoth
 TEMPLATE = ("{OURS} {PEOPLE} Take the people and the painting quality from the attached film picture: {LOOKS}. Create one new image, 16:9 landscape: the thumbnail of our own animated film {TITLE}, which every grown-up of 18 to 34 has to click. "
             "THE SITUATION: {SITUATION}. {BUILD} PLACE: {PLACE}, small and out of focus. "
             "AT MOST THREE THINGS are sharp: the hero, the one who reacts, the one impossible thing. Everything else is one soft mass: no rain streaks, no rows of lit windows, no crowd, no flying drops. "
-            "PAINTING: premium cartoon key visual of an expensive animated film: bold dark lines, but rich soft shading, glossy highlights, real materials, five fingers on every hand, deep space with foreground, middle and far background, volumetric light, {LIGHT}, "
-            "deep COLOURED background, never black: even its darkest part shows its colour. NOT flat, NOT clip-art, NOT childish, not ugly, no wide-open grin, no plain background, no speed lines. {TEXT} Nothing important in the lower right corner.")
+            "PAINTING: key visual of an expensive animated film for grown-ups: clean dark ink line, painted shading, real materials, five fingers on every hand, deep space with foreground, middle and far background, volumetric light, {LIGHT}, "
+            "a muted background with one warm accent, never black: even its darkest part shows its colour. NOT flat, NOT clip-art, NOT childish, not ugly, no wide-open grin, no plain background, no speed lines. {TEXT} Nothing important in the lower right corner.")
 # 30 Dec 2026: "cinematic" alone made the painter slide into realistic people as soon as the attached ones were not in the new picture
-_EYES = "solid black oval eyes with no white, wide awake, thick black brows"      # K30 L: the one approved look; lids for the lovers of a love film alone
-OURS = (f"The attached picture shows how OUR CARTOON PEOPLE are drawn: round head without nose and ears, warm skin, clear black ink outline, rich painted light and depth, {_EYES}, no realistic lips or skin, on a GROWN body with shoulders, long limbs, real clothes. "
-        "Draw everybody in exactly this way. NOBODY realistic. Never a giant head on a stubby body, never big baby eyes, never cute. Gods, giants, animals may be rich in detail, people not. "
-        "Each black eye is a quarter of the head's width and taller than wide, brows thick and at different heights; the hero's one garment is ONE clear, lit colour, brighter than the background.")      # 1 Jan 2027: what is still read at 168 pixels; for covers only
-OURS_LOVE = OURS.replace(_EYES, "simple black cartoon eyes under heavy half-closed lids").replace(" and taller than wide", "")
+OURS = (f"The attached picture shows how OUR DRAWN PEOPLE look: {TK.DRAWN}, a neck, shoulders, long limbs, a clear jaw, a nose of one short ink line, thick brows; {TK.EYES}, the same for everybody. "
+        "Draw everybody in exactly this way. NOBODY realistic, nobody round-headed, never a giant head on a stubby body, never big eyes, never cute. Gods, giants, animals may be rich in detail. "
+        "Brow and eye of each are read at thumb size, brows at different heights; the hero's one garment is ONE clear, lit colour, brighter than the background.")      # the one look (tellkind.LOOK); what is still read at 168 pixels; for covers only
+OURS_LOVE = OURS.replace(TK.EYES, TK.EYES + " under heavy lids for the two who love")
 TWO = "TWO FEELINGS AGAINST EACH OTHER IN ONE PERSON, both at their highest: the face says one thing, the hand or the body another."      # the strongest means of our best love picture; for every kind
 BUILD = "LEFT, big, from the waist up, cut by the edge: {HERO}. RIGHT, enormous, with one calm empty stretch of sky behind the words: {OTHERS}. Opposite feelings, seen in half a second. {TWO}"
 STRETCH = "with one calm empty stretch"
@@ -706,7 +705,7 @@ def _vision(candidates, wd, p, name, script=None, again=True):
             if not asked: c["faults"].append(("look", "nobody looked at the loud covers together" if not by_n and again else "nobody saw it"))      # asked = the second look wrote it down itself
             continue
         idea = c.get("idea") or {}
-        if yes(x.get("childish")): c["faults"].append(("childish", "it looks made for children or flat" + (f" ({_ascii(x.get('childish_at'), 120)})" if x.get("childish_at") else "") + ": paint it as a premium cartoon key visual with deep space, real materials and grown bodies"))
+        if yes(x.get("childish")): c["faults"].append(("childish", "it looks made for children or flat" + (f" ({_ascii(x.get('childish_at'), 120)})" if x.get("childish_at") else "") + ": paint it as the key visual of an animated drama for grown-ups, with deep space, real materials and grown bodies"))
         if str(x.get("realistic") if x.get("realistic") is not None else "").strip().lower() not in ("no", "n", "false"): c["faults"].append(("realistic", "somebody is drawn like a real human being: draw everybody as our simple cartoon people of the attached picture"))      # yes, or not said: never let through
         no = lambda v: v is False or str(v or "").strip().lower() in ("no", "n", "false")
         if no(x.get("lit")): c["faults"].append(("lit", "the hero is painted flat: coloured light runs along his head and his shoulder, and he is painted as richly as what stands beside him"))      # not said = no fault

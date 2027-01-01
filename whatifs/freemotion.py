@@ -15,9 +15,9 @@ LIMIT_MIN = 20                      # the longest a Short ever waits for its fre
 BUSY_S = 300                        # no machine by then: today's maker
 PROOF_USD, PROOF_MIN = 1.50, 40     # the proof's own stop, and its own time (the weights may have to be brought first)
 PROOF_FELT_USD = 0.95               # the stop of the felt film's proof: two scenes, one edit, one clip and one that goes on from it
-PROOF_STILLS = (("data/story/style/flow.jpg", "The bearded man throws his head back and laughs, the old woman stabs her finger forward and shouts. The camera stands still."),      # the machine gets the upright middle of it: these are the people who stand there
-                ("data/story/style/flow.jpg", "The paper lanterns swing in the wind, his beard and her silver hair stir, the wet street glitters. The camera moves slowly closer."),
-                ("data/story/style/flow.jpg", "The old woman lowers her arm and turns her head; behind her the man in the long dark coat raises one eyebrow. The camera moves slowly closer."))
+PROOF_STILLS = (("data/story/style/flow.jpg", "The bearded man throws his head round and shouts, the soldier beside him ducks. The camera stands still."),      # the machine gets the upright middle of it: these are the people who stand there
+                ("data/story/style/flow.jpg", "Snow blows along the street, the bearded man's collar stirs in the wind, breath stands white before the mouths. The camera moves slowly closer."),
+                ("data/story/style/flow.jpg", "The soldier in the middle lifts his arm and turns his head; the bearded man raises one eyebrow. The camera moves slowly closer."))
 
 
 def month(): return now_utc().strftime("%Y-%m")            # Modal's billing month is the calendar month in UTC

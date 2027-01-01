@@ -513,7 +513,7 @@ def score_judge_reply(pair: dict, reply) -> int:
 
 
 # ------------------------------------------------------------------ 2b. The judge's exam on OUR OWN painting (1 Jan 2027): ten pairs, the painting as it is beside the same one with a fault planted by code
-OWN_PICTURE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "story", "style", "flow.jpg")      # our own style, six people, painted for this project
+OWN_PICTURE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "story", "style", "flow_before_2jan.jpg")      # our style of before 2 Jan 2027: the exam asks of its six people, painted for this project
 OWN_SYSTEM = (
     "You look at pictures of a painted film. Judge IMAGE A and IMAGE B each on its own: is something broken in it that a viewer would take for a mistake (a body that cannot be, "
     "a person who is not the one named, a thing repeated or left unpainted, a scene that changes wrongly from one frame to the next)? One, both or none of them may be broken. "

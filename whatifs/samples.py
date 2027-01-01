@@ -23,6 +23,8 @@ VOICE_FILM, VOICE_FILM_MOST_INR = "voice-film-", 140.0    # a whole film's voice
 VOICE_FILM_OWN_INR = {"one": 218.0}  # a film whose voices have a stop of their own, by its whole name (29 Dec 2026); every other film keeps VOICE_FILM_MOST_INR
 MOTION_TEST, MOTION_TEST_MOST_INR = "motion-test-", 250.0      # the cards of the motion test: which makers can move our paintings (the owner's go-ahead of 1 Jan 2027, his item 1865, to a test told him at Rs 250 at most). Its own stop over all of them, pictures and clips together, beside BOTH_MOST_INR, inside the month's room; for this one test only
 MOTION_TEST_BUYS = ("pic_google", "pic_google_wide", *SK.NEXT_MAKERS)      # nothing else is bought from it
+PAGE_ONE, PAGE_ONE_MOST_INR = "page-one-", 60.0      # A MONEY STOP GOES UP, openly: film one's first page painted once by each of the two painters, Rs 60 at most over all cards page-one-..., once (the owner's word of 2 Jan 2027, his item 1971: "you can have all, including test money and monetary changes"; the help desk's order). Its own stop beside BOTH_MOST_INR, inside the month's room; no other card gets a rupee of it
+PAGE_ONE_BUYS = ("pic_google_wide2k", "pic_gpt_wide")      # nothing else is bought from it
 MARGIN = 1.10                        # a voice take counts before the call at its own letters times the live price and a tenth
 LOCK_KEY, LOCK_WAIT_S, BOX = r"[a-z]{1,2}[0-9]{1,4}(#[1-9])?", 600, "box.bin"      # a locked card's keys say nothing; how long BUY's job waits for its words
 KEPT = {"kept:sheet_B": "B"}         # a "stills" item's reference to the man's sheet kept in this repository (looks.SHEET_KEPT, its sha256 checked): the runs that bought it are gone from GitHub
@@ -177,6 +179,7 @@ def check_card(card, known=None):
     for n, it in enumerate(items or [], 1):
         p += _item_problems(n, it, seen, known, step == "stills", step == "voices", c.get("locked") is True)
         if purse(step, c.get("card_id")) == "motion" and isinstance(it, dict) and it.get("kind") not in MOTION_TEST_BUYS: p.append(f"item {n}: the motion test buys its paintings and the makers on trial, not {it.get('kind')!r}")
+        if purse(step, c.get("card_id")) == "page" and isinstance(it, dict) and it.get("kind") not in PAGE_ONE_BUYS: p.append(f"item {n}: the first page is painted by the two painters on trial, not {it.get('kind')!r}")
         if isinstance(it, dict) and isinstance(it.get("key"), str): seen.setdefault(it["key"], it["kind"] if isinstance(it.get("kind"), str) else None)
     return p
 
@@ -299,9 +302,10 @@ def past_spend(api, sheet_rows, this_run):
 
 
 def purse(step, card_id):
-    """Which stop a card falls under: "act" (the voice test), "film" (a whole film's voices), "motion" (the motion test), else its step."""
+    """Which stop a card falls under: "act" (the voice test), "film" (a whole film's voices), "motion" (the motion test), "page" (film one's first page by both painters), else its step."""
     c = str(card_id or "")
     if step in RUN1 and c.startswith(MOTION_TEST): return "motion"
+    if step == "stills" and c.startswith(PAGE_ONE): return "page"
     return ("act" if c.startswith(VOICE_ACT) else "film" if c.startswith(VOICE_FILM) else step) if step == "voices" else step
 
 
@@ -320,12 +324,13 @@ def ceiling(step, past, room, rate=USD_INR_FLOOR, card_id=""):
     BOTH_MOST_INR less all, never past the month's room; never below 0. "stills" and "voices": at most their own stop less every run of that step, inside the same total;
     a voices card of the voice test (VOICE_ACT): at most VOICE_ACT_MOST_INR less every card of that test and the month's room, nothing else; it does not count in the 30 of the other voices, and still counts in the 500 of every other card.
     A film's voices (VOICE_FILM): the same with VOICE_FILM_MOST_INR (or the film's own stop in VOICE_FILM_OWN_INR) less every card of that film.
-    The motion test (MOTION_TEST): at most MOTION_TEST_MOST_INR less every card of that test, whatever its step, and the month's room, nothing else; it still counts in the stops of every other card."""
+    The motion test (MOTION_TEST): at most MOTION_TEST_MOST_INR less every card of that test, whatever its step, and the month's room, nothing else; it still counts in the stops of every other card.
+    Page one (PAGE_ONE): the same with PAGE_ONE_MOST_INR."""
     every = sum(v["inr"] for v in past.values()); run1 = sum(v["inr"] for v in past.values() if v["step"] in RUN1)
     keep = R1S2_RESERVE_USD * rate if step == "r1s1" else 0.0
-    which = purse(step, card_id); own = {"stills": STILLS_MOST_INR, "voices": VOICES_MOST_INR, "act": VOICE_ACT_MOST_INR, "film": VOICE_FILM_OWN_INR.get(film_of(card_id), VOICE_FILM_MOST_INR), "motion": MOTION_TEST_MOST_INR}.get(which)
+    which = purse(step, card_id); own = {"stills": STILLS_MOST_INR, "voices": VOICES_MOST_INR, "act": VOICE_ACT_MOST_INR, "film": VOICE_FILM_OWN_INR.get(film_of(card_id), VOICE_FILM_MOST_INR), "motion": MOTION_TEST_MOST_INR, "page": PAGE_ONE_MOST_INR}.get(which)
     mine = sum(v["inr"] for v in past.values() if (v["step"] == step or (which == "motion" and v["step"] in RUN1)) and purse(step, v.get("card_id")) == which and (which != "film" or film_of(v["card_id"]) == film_of(card_id)))
-    return max(0.0, min([room] + ([] if which in ("act", "film", "motion") else [BOTH_MOST_INR - every]) + ([RUN1_MOST_INR - run1 - keep] if step in RUN1 and which != "motion" else [])
+    return max(0.0, min([room] + ([] if which in ("act", "film", "motion", "page") else [BOTH_MOST_INR - every]) + ([RUN1_MOST_INR - run1 - keep] if step in RUN1 and which != "motion" else [])
                         + ([own - mine] if own is not None else [])))
 
 

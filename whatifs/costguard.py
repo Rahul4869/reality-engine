@@ -632,7 +632,7 @@ def paid_steps(kind="long", most=False, now=None, two_plots=True, seconds=None, 
             unit = max([unit] + [PB.sheet_inr({"layout": PG.SIZES[n], **lv}) + look for n in {PG.per(), PG.want()} for lv in ({}, {"level": PG.level()})])
         if PA.own_only() and FP.on():      # one painting carries 5 to 6.5 seconds: the pages of its scenes, its people's page and ONE mending page a film; never a page again for one bad picture
             from whatifs import paintpage as PG
-            n_own = FP.scenes_n(sec); pages = len(PG.sizes(n_own, PG.per())) + 2; usual = FP.pages_inr(n_own, 1.0, True)
+            n_own = FP.scenes_n(sec); pages = len(PG.sizes(n_own + FP.second_fields(n_own), PG.per())) + 2; usual = FP.pages_inr(n_own, 1.0, True)
             L.append(_step_line("painted_sheets", "painted pages: its people's page, the pages of its scenes and one mending page for the pictures that came out wrong; each looked at once; a page that is not usable whole is ordered once more, three a film at most", pages, usual / pages, "visuals", "sellers.buy+models.ask_vision", most_n=pages + 3, most_unit=unit))
         else: L.append(_step_line("painted_sheets", "painted sheets: one wide picture a sheet (PAINT_SHEETS_MAX sheets a film), cut, checked and measured once and one in five again usually, a bad sheet ordered once more with its fault named then given up, all twice at most; kept sheets are never bought again", round(n_sheets * 1.2, 4), PB.sheet_inr() + STR.look_usual(), "visuals", "sellers.buy+models.ask_vision", most_n=2 * n_sheets, most_unit=unit))
     else:

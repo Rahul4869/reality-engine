@@ -147,7 +147,7 @@ def test_a_whole_flowing_film_sends_flow_jpg_with_every_sheet(tmp_path, monkeypa
 def test_the_thumbnail_of_a_flowing_film_gets_flow_jpg_first(tmp_path, painted, monkeypatch):
     from whatifs import comicfilm as CF, sellers as SL
     flowing = dict(film("WISH"), painted={"flow": {"people": [], "scenes": []}})
-    text = LC.order(IDEA, flowing); assert text.startswith(ONLY_HOW) and "The second attached picture shows how OUR CARTOON PEOPLE are drawn" in text and "from the second attached film picture" in text and len(text) <= SK.text_most(LC.WIDE_KIND)
+    text = LC.order(IDEA, flowing); assert text.startswith(ONLY_HOW) and "The second attached picture shows how OUR DRAWN PEOPLE look" in text and "from the second attached film picture" in text and len(text) <= SK.text_most(LC.WIDE_KIND)
     assert ONLY_HOW not in LC.order(IDEA, film("WISH"))
     got = []; monkeypatch.setattr(SL, "buy", lambda kind, words, ep, path, refs=(), **k: got.append([str(r) for r in refs]) or open(path, "wb").close()); monkeypatch.setattr(SL, "pic_later_active", lambda *a: False)
     monkeypatch.setattr(PB, "fine", lambda p, slot, part, words, path, refs=(), cover=False: got.append([str(r) for r in refs]) and None); monkeypatch.setattr(CF, "_pays", lambda *a, **k: None); monkeypatch.setattr(CF, "_sent", lambda *a: None); monkeypatch.setattr(LC, "_kept", lambda *a: {})

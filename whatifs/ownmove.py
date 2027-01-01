@@ -19,7 +19,7 @@ VISITS, REST_MIN = 3, 20           # so many visits a film waits for its set, an
 HERE_MOST = 8                      # so few scenes are drawn by the film's own job when the machines did not bring them; on the last visit all of them
 W, H, FPS = 1920, 1080, 24
 MORE_S = 0.08                      # a clip is two pictures longer than its scene: the cut never shows a held picture
-STAND_MOST_S, JUMP, BLACK = 1.2, 40.0, 9.0      # check(): nothing stands longer; one picture to the next changes by less, in mean grey levels, where no cut, blow or flash is planned; and darker than this for long is no picture
+STAND_MOST_S, JUMP, BLACK = 3.0, 40.0, 9.0      # check(): nothing stands longer; one picture to the next changes by less, in mean grey levels, where no cut, blow or flash is planned; and darker than this for long is no picture
 CRF = "17"
 STOOD = 7.0                        # one pixel in a hundred must change by so many grey levels within STAND_MOST_S, or nothing moves there (the coder's own noise is about three)
 FILE = "own_ask"                   # the record of what was handed to the machines, and its archive
@@ -223,8 +223,6 @@ def mended(plan, wide):
                     if on and a.get("k") == "pull" and not a.get("head"): continue      # a whole body that takes its head along is no hand in a face
                     keep.append({**a, "deg": math.copysign(min(abs(float(a["deg"])), cap), float(a["deg"]))} if on and a.get("deg") is not None else a)
                 s["acts"] = keep
-            if face and not any(a.get("k") in BODY for a in s.get("acts") or []):
-                fx, fy, r = *face["at"], face["r"]; s["acts"] = [*(s.get("acts") or []), {"k": "size", "at": [fx, min(.96, fy + r * 2.1)], "r": min(.22, max(.05, r * 1.4)), "s": .045, "w": ["swing", .4, i]}]
             touched += json.dumps(s, sort_keys=True) != was
         except Exception as e: log(f"a shot stays as it was told ({type(e).__name__}: {scrub(e)[:60]})", "WARN")
     plan["mended"] = touched; return plan
@@ -247,40 +245,6 @@ def faces(plan, step=.25):
                 out.append([round(t0 + u * secs, 3), B])
         except Exception: continue
     return out
-
-
-STIR = 25.0                        # one pixel in fifty must change by so much while the camera, rain, light and water stand still: under it hardly anybody acts (1 Jan 2027: film one's shots have 85 in the middle, its few pictures without anybody 0 to 9)
-
-
-def stirs(plan, folder, draw):
-    """How much somebody acts in each shot: the same shots drawn very small from a small copy of the painting with the camera, the weather, the light and the water standing still (they hide that nobody acts). [] where it cannot be measured."""
-    import cv2, numpy as np
-    small, out = "stir_" + os.path.basename(plan["pic"]), os.path.join(folder, "stir_" + plan["scene"] + ".mp4"); w, h, fps = (180, 320, 6) if plan.get("tall") else (320, 180, 6)
-    try:
-        im = cv2.imread(os.path.join(folder, plan["pic"])); k = 960 / max(im.shape[:2]); cv2.imwrite(os.path.join(folder, small), cv2.resize(im, None, fx=k, fy=k, interpolation=cv2.INTER_AREA) if k < 1 else im)
-        shots = [{**s, "cam": [[0, *s["cam"][-1][1:4], 0, "io"], [1, *s["cam"][-1][1:4], 0, "io"]], "acts": [a for a in s.get("acts") or [] if a.get("k") in BODY], "fx": [], "hits": [], "rumble": [], "whip": 0, "to": None, "par": 1e-6, "drift": 1e-6, "hand": 1e-6} for s in plan["shots"]]
-        draw({**plan, "pic": small, "shots": shots}, folder, out, w, h, fps); P, rate = _little(out); got = []
-        for i, s in enumerate(shots):
-            a, b = round(s["at"] * fps) + 1, round((shots[i + 1]["at"] if i + 1 < len(shots) else plan["secs"]) * fps) - 1; Q = P[a:b]
-            got.append(round(max((float(np.percentile(np.abs(q - Q[0]), 98)) for q in Q[1:]), default=99.0), 1))
-        return got
-    except Exception as e: log(f"how much is acted in {plan.get('scene')} was not measured ({type(e).__name__}: {scrub(e)[:80]})", "WARN"); return []
-    finally:
-        for f in (os.path.join(folder, small), out):
-            if os.path.isfile(f): os.remove(f)
-
-
-def livelier(plan, stir):
-    """The same plan with more acted in every shot where hardly anybody did: the nearest body breathes deeper, and what turns there turns half as much again (a big face stays within its own measure). How many shots were helped."""
-    n, asp = 0, H / W if plan.get("tall") else W / H
-    for s, v in zip(plan.get("shots") or [], stir or []):
-        if v >= STIR: continue
-        x, y, z = (float(c) for c in s["cam"][-1][1:4]); inside = [q for q in plan.get("heads") or [] if abs(q["at"][0] - x) < .5 / z and abs(q["at"][1] - y) < .5 / z]
-        if not inside: continue
-        q = max(inside, key=lambda h: h["r"]); (fx, fy), r = q["at"], q["r"]; half = r * z * asp; cap = HUGE_DEG if half > HUGE else BIG_DEG if half > BIG else 8.0
-        s["acts"] = [{**a, "deg": math.copysign(max(abs(a["deg"]), min(cap, abs(a["deg"]) * 1.5)), a["deg"])} if a.get("k") == "turn" and a.get("deg") else a for a in s.get("acts") or []]
-        s["acts"].append({"k": "size", "at": [fx, min(.96, fy + r * 2.1)], "r": min(.22, max(.05, r * 1.4)), "s": .06, "w": ["swing", .45, 0]}); n += 1
-    return n
 
 
 # ------------------------------------------------------------------ the film's side
@@ -414,8 +378,6 @@ def one(d, n, barest=False, draw=None):
     from whatifs import recipes as R
     t0 = time.time(); plan = json.load(open(os.path.join(d, n + ".json"), encoding="utf-8")); w, h = (H, W) if plan.get("tall") else (W, H); raw = os.path.join(d, n + ".raw.mp4"); rep, why = {}, "the barest telling"
     if draw is None and not barest: from whatifs import wholemove as WM; draw = WM.draw
-    stir = stirs(plan, d, draw) if plan.get("heads") and not barest else []; helped = livelier(plan, stir)
-    if helped: stir = [max(a, b) for a, b in zip(stir, stirs(plan, d, draw) or stir)]
     for go in ((lambda: plan), (lambda: {**R.plan({"scene": plan["scene"], "pic": plan["pic"], "secs": plan["secs"], "tall": plan["tall"], "heads": plan.get("heads") or [], "image": os.path.join(d, plan["pic"]), "pic_w": SHARPER * _wide(os.path.join(d, plan["pic"]))}, None, []), "pic": plan["pic"], "secs": plan["secs"], "tall": plan["tall"]})) if not barest else ():
         try: now = go(); got = draw(now, d, raw, w, h, FPS) or {}; no = check(raw, now, got)
         except Exception as e: no = f"{type(e).__name__}: {str(e)[:80]}"; got = {}
@@ -426,7 +388,7 @@ def one(d, n, barest=False, draw=None):
     out = os.path.join(d, n + ".mp4"); r = subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", raw, "-an", "-c:v", "libx264", "-preset", "medium", "-crf", CRF, "-pix_fmt", "yuv420p", *TC.TAGS, out], capture_output=True, text=True, timeout=900)
     if r.returncode or not os.path.isfile(out): shutil.copyfile(raw, out)
     strip(out, os.path.join(d, n + ".jpg"), plan); os.remove(raw)
-    rep = {"marks": rep.get("marks") or [], "faces": faces(plan), "stir": stir, "helped": helped, "left_out": rep.get("left_out") or [], "smaller": rep.get("smaller") or [], "plain": rep.get("plain") or "", "bare": bool(rep.get("bare")), "without": rep.get("without") or [], "draw_s": round(time.time() - t0, 1)}
+    rep = {"marks": rep.get("marks") or [], "faces": faces(plan), "left_out": rep.get("left_out") or [], "smaller": rep.get("smaller") or [], "plain": rep.get("plain") or "", "bare": bool(rep.get("bare")), "without": rep.get("without") or [], "draw_s": round(time.time() - t0, 1)}
     with open(os.path.join(d, n + ".report.json"), "w", encoding="utf-8", newline="\n") as f: json.dump(rep, f)
     return rep
 

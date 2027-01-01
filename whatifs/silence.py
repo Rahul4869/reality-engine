@@ -156,7 +156,7 @@ def _doors(now, start):
 def reason(now=None, start=None):
     """(why, what he can do): the first door that is shut now, else how the last tries ended, else the last word of the job, else the cadence's own word,
     else said as it is. Plain words only, never a guess dressed as a cause; a door that cannot be read is passed over. Never raises."""
-    from whatifs import shorts2 as SH2, specials as SP
+    from whatifs import handback as HB, shorts2 as SH2, specials as SP
     now = now or now_utc(); start = start or now - dt.timedelta(days=30)
     try:
         for w in _doors(now, start): return w[0][:300], w[1][:300]
@@ -166,7 +166,7 @@ def reason(now=None, start=None):
                  and not (r.get("status") == SH2.MAKING and (now - parse_iso(r["ts"])).total_seconds() < 3 * 3600)]      # one that is being made right now is no failure
         last = str(tries[-1].get("status") or "") if tries else ""
         if last.startswith("VOICE_WAITING"): return STOPS["voice"]
-        if last == SH2.HAND_WAITS: return "a finished film waits for a person to put its file on the channel", "Put its file up as private: the card of the film has the link." + (f" After {S('POST_BY_HAND_H', float):g} hours the pipeline does it itself." if S("POST_BY_HAND_H", float) > 0 else "")
+        if last == SH2.HAND_WAITS: return "a finished film waits for a person to put its file on the channel", "Put its file up as private: the card of the film has the link." + (f" After {HB.hours():g} hours the pipeline does it itself." if HB.hours() > 0 else "")
         if last.startswith("UPLOAD_WAITING"): return "a finished Short could not be uploaded yet", ITSELF
         if last.startswith("POSTED"): return "a finished Short is uploaded and still waits for its last check before it may be seen", ITSELF
         bad = [r for r in tries if str(r.get("status") or "").startswith(("HELD", "FILE_HELD", "FAILED", SH2.MAKING))]

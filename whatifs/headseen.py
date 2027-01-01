@@ -1,5 +1,5 @@
-"""headseen.py - where our own round-headed people have their faces in a painted moving picture. See docs/CURRENT/SYSTEM.md."""
-# Code alone, Rs 0: the finders of OpenCV know photographs and saw houses and hands here (tried on ten clips, 1 Jan 2027).
+"""headseen.py - where our own people have their faces in a painted moving picture. See docs/CURRENT/SYSTEM.md."""
+# Code alone, Rs 0. The finder of OpenCV saw houses and hands while our people had round heads (ten clips, 1 Jan 2027); the grown-up look of 2 January it knows: 27 of 30 faces on four pages.
 # A head of ours is one round, even patch of warm skin that ends all round; a FACE is one with something dark inside it (eyes, a mouth). Where none is surely found nothing is said: the caller keeps the whole picture.
 from __future__ import annotations
 
@@ -12,6 +12,13 @@ STEP_MOST = 0.07              # from one look to the next a head is the same one
 
 
 def heads(im):
+    """Our people's faces in one BGR picture, the greatest first, as _round gives them: the grown-up ones OpenCV knows (facewhole.grown), else the older round heads."""
+    from whatifs import facewhole as FW
+    k = im.shape[1] / im.shape[0]; got = [(round(x, 4), round(y, 4), round(r * k, 4), True) for x, y, r in FW.grown(im) if LEAST * .8 <= r * k <= MOST * 1.2]
+    return sorted(got, key=lambda q: -q[2])[:4] or _round(im)
+
+
+def _round(im):
     """[(x, y, r, face?)] of our people's heads in one BGR picture, the greatest first: the middle as shares of the picture, the radius as a share of its height."""
     import cv2, numpy as np
     h0, w0 = im.shape[:2]; f = cv2.resize(im, (WIDE, max(1, int(round(h0 * WIDE / w0)))), interpolation=cv2.INTER_AREA); H, W = f.shape[:2]

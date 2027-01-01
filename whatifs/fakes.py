@@ -833,7 +833,7 @@ def _fake_own_stories(prompt):
 def _fake_own_direct(prompt):
     """K97: the offline short order of an own Short: every scene asked gets a painting and a deed."""
     rows = [json.loads(x) for x in prompt[prompt.rindex("\nSCENES\n") + 8:].splitlines() if x.startswith("{")]
-    return json.dumps({"people": [{"name": "Lead", "called": "the one in the red coat", "look": "tall, grown, round head", "clothes": "a red coat and black trousers"}],
+    return json.dumps({"people": [{"name": "Lead", "called": "the one in the red coat", "look": "tall, grown, black hair", "clothes": "a red coat and black trousers"}],
                        "scenes": [{"n": r["n"], "place": "a wide hall in warm evening light", "who": ["Lead"], "view": "whole bodies, from the left side", "first": f"The one in the red coat stands with one arm drawn back, scene {r['n']}.",
                                    "goes": [{"on": "", "does": f"The one in the red coat swings the whole arm round, scene {r['n']}."}]} for r in rows]})
 

@@ -132,7 +132,7 @@ def test_a_look_that_fails_leaves_the_order_as_it_was_written(flowing, see, caps
 
 def test_half_an_answer_serves_the_scenes_it_tells(flowing):
     p, script, wd = flowing(); desk = Desk(wd, lambda rows: [row(1), row(2, acts=7), row(3, deed=""), row(99)]); PA.order(p, script, wd, desk.take, desk.ask, room=9.0)
-    assert [t["words"].startswith("A hand-drawn comic painting") for t in desk.jobs] == [True] + [False] * 7
+    assert [t["words"].startswith("A hand-drawn painting") for t in desk.jobs] == [True] + [False] * 7
 
 
 def test_the_films_stop_is_asked_first_and_without_room_nobody_looks(flowing, capsys):

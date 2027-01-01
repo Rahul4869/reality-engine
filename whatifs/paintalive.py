@@ -88,7 +88,7 @@ DEED_BELIEVED = False                         # his small proof on real clips (1
                                               # what he says of the deed, its second and its neighbour is asked (the question stays the proven one) and not used: no second start, no moved sound, no other neighbour comes of it. Each such clip says "unjudged"
 DEEDS = {"full": 2, "weak": 1, "no": 0}       # how much of its deed a clip shows; nobody said = it is not called weak, and "unjudged" stands on the film
 FLOW_PICS = 8                                 # a scene of up to 7.6 seconds (flowplan) is looked at in so many pictures, two rows of four
-HEAD = "A hand-drawn comic painting with bold ink outlines comes fully alive as big-budget feature animation. "
+HEAD = "A hand-drawn painting with clean dark ink lines comes fully alive as big-budget feature animation for grown-ups. "
 SHOT = " One fixed shot from one place: what fills the picture at the start still fills it at the end. "
 TAIL = (SHOT + "Bodies, faces and cloth move fast, with weight and force, from the first frame to the last, and everybody finishes the movement they are caught in. "
         "Only those who are in the picture are ever in it, with the same ink lines, faces, colours and light as drawn, and every coat, sweater and shirt stays on and closed as drawn. No cut, no text.")

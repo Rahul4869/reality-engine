@@ -101,11 +101,11 @@ def buy_stub(events, plan=()):
         refs = list(refs or ())
         events.append({"kind": kind, "text": text, "ep": ep, "path": path, "refs": refs,
                        "ref_exists": [os.path.isfile(r) if isinstance(r, str) else False for r in refs], "event": "buy"})
-        if "yellow note" in text:      # the painted road's buy, through the same door
+        if "animated cover from the attached drawing" in text:      # the painted road's buy, through the same door
             from tests.test_paintedcover_27dec import painted_image
             painted_image(path)
             return path
-        idx = len([e for e in events if e.get("event") == "buy" and "OUR CARTOON PEOPLE" in e["text"]]) - 1
+        idx = len([e for e in events if e.get("event") == "buy" and "OUR DRAWN PEOPLE" in e["text"]]) - 1
         mode = plan[idx] if idx < len(plan) else "good"
         if mode == "away":
             raise RuntimeError("the seller is away (503)")
@@ -237,7 +237,7 @@ def test_ideas_code_drops_a_line_that_is_not_in_the_film_and_clears_a_bad_word(r
 def test_the_order_is_the_one_template_filled_from_the_idea(rig):
     from whatifs import loudcover as LC
     text = LC.order(valid_ideas()[0], script())
-    slots = ["The attached picture shows how OUR CARTOON PEOPLE are drawn", "NOBODY realistic", "green cardigan", "Create one new image, 16:9 landscape: the thumbnail of our own animated film " + TITLE + ", which every grown-up of 18 to 34 has to click.",
+    slots = ["The attached picture shows how OUR DRAWN PEOPLE look", "NOBODY realistic", "green cardigan", "Create one new image, 16:9 landscape: the thumbnail of our own animated film " + TITLE + ", which every grown-up of 18 to 34 has to click.",
              "THE SITUATION:", "LEFT, big, from the waist up, cut by the edge:", "slamming the kettle down as the steam bursts out", "RIGHT, enormous", "a bald boss in a red tie recoiling", "Opposite feelings",
              "PLACE: electric blue sky, hot orange burst, small and out of focus.", "premium cartoon key visual", "five fingers on every hand", "a loud neon glow, molten gold from one side", LC.KINDS["WISH"], "deep COLOURED background, never black", "NOT childish, not ugly, no wide-open grin",
              'TEXT: only this, across the top, huge, thick black outline, in quotation marks: "FREEZE", all of it in ', "No other text, no logo, no border.", "Nothing important in the lower right corner."]
@@ -270,7 +270,7 @@ def test_make_buys_each_idea_once_inside_the_purse_keeps_it_and_looks_once_toget
     got = buys(rig["events"])
     assert [b["kind"] for b in got] == ["pic_google_wide"] * 3
     assert all(b["ep"] == "SCLOUD1" and b["refs"] == [rig["ref"]] and b["ref_exists"] == [True] for b in got)
-    assert all("OUR CARTOON PEOPLE" in b["text"] for b in got)
+    assert all("OUR DRAWN PEOPLE" in b["text"] for b in got)
     seq = [(e["event"], e.get("what") or e.get("what") or os.path.basename(e.get("path", ""))) for e in rig["events"]]
     for i in range(3):
         pays_at = [k for k, e in enumerate(rig["events"]) if e["event"] == "pays" and e["what"] == f"the loud cover {i + 1}"]
@@ -410,8 +410,8 @@ def test_comicfilm_covers_goes_loud_first_when_the_cell_stands(tmp_path, monkeyp
     out = CF.covers(paper(), script(), str(tmp_path))
     assert [os.path.basename(x) for x in out] == ["cover1.jpg", "cover2.jpg"]
     got = buys(rig["events"])
-    assert len(got) == 3 and all("OUR CARTOON PEOPLE" in b["text"] for b in got)
-    assert all("yellow note" not in b["text"] for b in got)
+    assert len(got) == 3 and all("OUR DRAWN PEOPLE" in b["text"] for b in got)
+    assert all("animated cover from the attached drawing" not in b["text"] for b in got)
     assert _near(out[0], LOUD_BG)
 
 
@@ -423,7 +423,7 @@ def test_with_the_cell_off_nothing_loud_is_bought_and_the_painted_road_goes(tmp_
     CF.covers(paper(), script(), str(tmp_path))
     assert rig["asked"] == []
     got = buys(rig["events"])
-    assert len(got) == 2 and all("yellow note" in b["text"] for b in got)
+    assert len(got) == 2 and all("animated cover from the attached drawing" in b["text"] for b in got)
 
 
 def test_one_loud_passing_is_filled_by_the_painted_cover(tmp_path, monkeypatch, rig):
@@ -436,7 +436,7 @@ def test_one_loud_passing_is_filled_by_the_painted_cover(tmp_path, monkeypatch, 
     assert _near(out[0], LOUD_BG)
     from tests.test_paintedcover_27dec import DRAWN_BG
     got = buys(rig["events"])
-    assert sum(1 for b in got if "OUR CARTOON PEOPLE" in b["text"]) == 7 and sum(1 for b in got if "yellow note" in b["text"]) == 2
+    assert sum(1 for b in got if "OUR DRAWN PEOPLE" in b["text"]) == 7 and sum(1 for b in got if "animated cover from the attached drawing" in b["text"]) == 2
 
 
 def test_no_loud_idea_at_all_means_the_painted_road_whole(tmp_path, monkeypatch, rig):
@@ -446,7 +446,7 @@ def test_no_loud_idea_at_all_means_the_painted_road_whole(tmp_path, monkeypatch,
     rig_models(monkeypatch, rig, answer={"ok": True})
     out = CF.covers(paper(), script(), str(tmp_path))
     got = buys(rig["events"])
-    assert len(got) == 2 and all(b["text"].startswith("Make one picture, 16:9") for b in got)
+    assert len(got) == 2 and all(b["text"].startswith("Make one 16:9 animated cover") for b in got)
     assert _near(out[0], (222, 96, 36), at=(8, 8))
 
 

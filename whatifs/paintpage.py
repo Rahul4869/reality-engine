@@ -61,24 +61,37 @@ def level():
     x = str(S("PAINT_LEVEL_FIRST", str) or "").strip().casefold(); return x if x == "xhigh" else "high"
 
 
-def _laid(scenes, people, power, some, after=0, first=True, **marks):
+def _n(scenes, second):
+    """The fields these scenes take: one each, two where a second pose is reserved (flowplan.reserved)."""
+    return len(scenes) + sum(s["n"] in (second or ()) for s in scenes)
+
+
+def _laid(scenes, people, power, some, after=0, first=True, second=None, **marks):
     """The pages of these scenes, their numbers going on after `after`; first = they begin the film."""
     from whatifs import flowplan as FP
-    out = [dict(s, **marks) for s in FP.scene_sheets(scenes, people, power=power, pages=some, after=after)] if scenes else []
+    out = [dict(s, **marks) for s in FP.scene_sheets(scenes, people, power=power, pages=some, after=after, second=second)] if scenes else []
     if first and level() == "xhigh":
         for s in out[:FINE_PAGES]: s["level"] = "xhigh"
     return out
 
 
-def lay(scenes, people, power=None):
-    """A film's pages. While the larger page is untried: its first minute on pages of four, then ONE larger page, the trial; what stands behind it waits for its answer (settle)."""
+def lay(scenes, people, power=None, second=None):
+    """A film's pages. While the larger page is untried: its first minute on pages of four, then ONE larger page, the trial; what stands behind it waits for its answer (settle).
+    second = the scenes that have a second pose on purpose (flowplan.reserved); None = none is reserved."""
     from whatifs import flowplan as FP
-    n = want(); yes = said(n)
-    if n == 4 or yes is not None: return _laid(scenes, people, power, sizes(len(scenes), per()))
-    k = 4 * math.ceil(sum(1 for s in scenes if float(s.get("t0") or 0) < 60.0) / 4); head, trial, rest = scenes[:k], scenes[k:k + n], scenes[k + n:]
-    if len(trial) < n: return _laid(scenes, people, power, sizes(len(scenes), 4))      # too short a film to try it in
-    a = _laid(head, people, power, sizes(len(head), 4)); b = _laid(trial, people, power, [n], len(a), not a, trial=n)
-    return a + b + _laid(rest, people, power, sizes(len(rest), n), len(a) + 1, False, waits=True)
+    n = want(); yes = said(n); two = None if second is None else set(second)
+    whole = lambda each: _laid(scenes, people, power, sizes(_n(scenes, two), each), second=two)
+    if n == 4 or yes is not None: return whole(per())
+    k = math.ceil(_n([s for s in scenes if float(s.get("t0") or 0) < 60.0], two) / 4)
+    def part(todo, pages):
+        """(the scenes these pages take, those behind them), both in the film's order."""
+        taken = {s["n"] for page in FP.laid(todo, pages, two or ())[0] for s in page}
+        return [s for s in todo if s["n"] in taken], [s for s in todo if s["n"] not in taken]
+    head, behind = part(scenes, [4] * k)
+    if _n(behind, two) < n: return whole(4)      # too short a film to try it in
+    trial, rest = part(behind, [n])
+    a = _laid(head, people, power, sizes(_n(head, two), 4), second=two); b = _laid(trial, people, power, [n], len(a), not a, two, trial=n)
+    return a + b + _laid(rest, people, power, sizes(_n(rest, two), n), len(a) + 1, False, two, waits=True)
 
 
 def _scenes_of(painted, sheets):
@@ -93,7 +106,8 @@ def _again_in_four(p, script, sheets):
     from whatifs import flowplan as FP
     painted = script["painted"]; every = painted["sheets"]; scenes = _scenes_of(painted, sheets); hidden = {f["name"]: f["hidden"] for s in sheets for f in s.get("fields") or () if f.get("hidden")}
     last = max([int(x) for s in every if (x := str(s.get("id") or "")[5:]).isdigit() and str(s["id"]).startswith("flow_")], default=0)
-    new = _laid(scenes, painted["flow"]["people"], painted["flow"].get("power_look"), sizes(len(scenes), 4), last, any(s.get("level") for s in sheets))
+    two = set(painted["second"]) if "second" in painted else None      # what was reserved stays reserved
+    new = _laid(scenes, painted["flow"]["people"], painted["flow"].get("power_look"), sizes(_n(scenes, two), 4), last, any(s.get("level") for s in sheets), two)
     for s in new:
         for f in s["fields"]:
             if f["name"] in hidden: f["hidden"] = hidden[f["name"]]
@@ -108,7 +122,7 @@ def begin(p, script):
     if painted.get("page_laid"): return False
     painted["page_laid"] = True; every = painted.get("sheets") or []; wide = [s for s in every if s.get("flow") == "wide" and str(s.get("id") or "").startswith("flow_")]
     if not wide or p.get("painted_lost") or any("ready" in s for s in wide): return False
-    new = lay(_scenes_of(painted, wide), painted["flow"]["people"], painted["flow"].get("power_look")); face = lambda ss: [(s.get("layout"), s.get("trial"), bool(s.get("waits"))) for s in ss]
+    new = lay(_scenes_of(painted, wide), painted["flow"]["people"], painted["flow"].get("power_look"), painted.get("second")); face = lambda ss: [(s.get("layout"), s.get("trial"), bool(s.get("waits"))) for s in ss]
     if face(new) == face(wide): return False
     hidden = {f["name"]: f["hidden"] for s in wide for f in s.get("fields") or () if f.get("hidden")}
     for s in new:

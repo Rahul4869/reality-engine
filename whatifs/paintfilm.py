@@ -971,6 +971,18 @@ def _ask_masters(p, script, v, wd, crafts, one_craft):
     CF._back_in(p)
 
 
+HOLD_FIRST = "PAINT_HOLD_FIRST"
+
+
+def _behind_first(p, sheets, lost=()):
+    """The ids of the scenes' pages that stand behind a film's first one while somebody wants to look at that one first (cell PAINT_HOLD_FIRST: TRUE, or the film's id). Empty = nothing is held."""
+    try: w = str(S(HOLD_FIRST, str) or "").strip()
+    except Exception: return set()
+    if w.upper() != "TRUE" and w != str(p.get("id")): return set()
+    pages = [str(s.get("id")) for s in sheets if isinstance(s, dict) and s.get("flow") == "wide" and str(s.get("id") or "").startswith("flow_") and str(s.get("id")) not in lost]
+    return set(pages[1:])
+
+
 def prepare(p, script, v, wd, ask=None, buy=None, look=None):
     """After the voices and the clock, in the place of the stage's own steps: the painter's sheets asked, bought one by one inside the film's purse (each kept at once, so a killed job pays nothing twice), cut and measured; then the shots asked with the clock. All of it stands in script["painted"] = {"sheets", "fields": {name: {"pic", points}}, "shots", "plans"} and is stored. None = the way back (script["painted"] is None, the stage way is taken)."""
     if not wanted(p, script):
@@ -1054,6 +1066,8 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
             front.setdefault(PB._of(sh).casefold(), sh)
     cause = _cause_sheet(sheets, painted.get("power_look"))
     ordered = sorted(sheets, key=lambda sh: 3 if cause and str(sh.get("id") or "") == cause else 0 if sh.get("flow") == "cast" else 2 if PP._is_moment(sh) else (0 if front.get(PB._of(sh).casefold()) is sh else 1))
+    behind = _behind_first(p, ordered, lost) if flow else set()      # the pages nobody paints before the first one was looked at
+    ordered = [sh for sh in ordered if str(sh.get("id") or "") not in behind]
     fields_fetched = False
 
     def with_reference(sh, trial):
@@ -1334,6 +1348,7 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
             rec = PB.sheet_ready(p["id"], trial, wd, buy=buy, pays=lambda need: _sheet_pays(p, need), look=look, paper=p, before_full=lambda s=sid: CF._sent(p, f"paint-{s}"), kept=lambda s=sid: _bought(s))
             _keep_sheet(sh, rec)
             CF._back_in(p)
+    if behind: _dump(p, script, wd); CF._keep(p); raise CF.Waits(f"its first painted page waits until it was looked at, {len(behind)} pages stand behind it: the cell {HOLD_FIRST} set to FALSE lets them go")
     if flow and PG.settle(p, script): _dump(p, script, wd); CF._keep(p); return prepare(p, script, v, wd, ask, buy, look)      # what waited for the trial of the larger page goes now
     _sheets_again(p, ordered, wd, _keep_sheet, lost=lost, cause=cause, ref=with_reference, buy=buy, look=look)      # K37: a page that could not be painted is ordered once more
     if flow and PG.mend(p, script, FP.great_sheets(sheets, painted["flow"].get("scenes") or [], paper)): _dump(p, script, wd); return prepare(p, script, v, wd, ask, buy, look)

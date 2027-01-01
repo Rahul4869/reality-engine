@@ -3516,6 +3516,23 @@ def _dressed(shots, secs, places, air, quiet, seed, asp):
             s["cam"][1][5] = "lin"
 
 
+ONLY_POWER = ("ring", "burst", "lines", "bolt", "glow", "flash", "gloss", "run")      # light and lines laid over a picture: they belong to a power at work, two or three times a film
+
+def effects_on():
+    """Cell EFFECTS_ON, FALSE as it ships (2 January 2027: what was drawn over the paintings made them childish). TRUE = every recipe's own rings, sparks, glows and weather, as before."""
+    try:
+        from whatifs.core import S
+        return S("EFFECTS_ON", bool)
+    except Exception: return False
+
+def _bare_picture(shots, scene, air):
+    """What is drawn over the painting goes, unless the scene is a true moment of power (scene["power"] "great", ownfilm.scene_of). Nothing ever falls or floats as dots; rain falls where the painting stands outside (scene["outside"])."""
+    great = scene.get("power") == "great"; rain = air == "rain" and bool(scene.get("outside"))
+    for s in shots:
+        s["fx"] = [f for f in s.get("fx") or [] if (f.get("k") == "rain" and rain) or (f.get("k") in ONLY_POWER and great) or f.get("k") not in (*ONLY_POWER, "rain", "fall")]
+        if s.get("to") and not great: s["to"] = {**s["to"], "how": "now"}      # a second painting comes by the cut
+
+
 # ------------------------------------------------------------------ public API: plan()
 def plan(scene, answer, last=(), last_dirs=()):
     """Build the OWN_MOVE contract JSON for one scene with all laws enforced."""
@@ -3616,6 +3633,7 @@ def plan(scene, answer, last=(), last_dirs=()):
     _crown_room(shots, places["heads"])
     _throws(shots, places, _asp(tall))
     _dressed(shots, secs, places, ans.get("air"), quiet, sid, _asp(tall))
+    if not effects_on(): _bare_picture(shots, sc, ans.get("air"))
 
     heads_out = [
         {

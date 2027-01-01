@@ -5,6 +5,16 @@ from __future__ import annotations
 import json, os, re
 from whatifs.core import S
 
+# ------------------------------------------------------------------ THE ONE LOOK (2 January 2027): how everybody is drawn, in every kind of film, on every page, cover and check. Whoever needs it reads it here (flowplan, loudcover, paintbuy, paintplan, lookfirst, newpainter).
+# The words are those of a page that was painted right at the first try: grown-up people with a jaw, a nose and small eyes, a muted painted world. Round heads with dots for eyes, a coloured rim light and colours at full strength were childish.
+EYES = "small, narrow, natural grown-up eyes with dark irises"
+DRAWN = "clean dark ink line, painted colour and light, real grown-up proportions, the head about one seventh of the height"
+WORLD = "a muted painted world in the colours of its place, deep shadows, one warm accent light"
+LOOK = (f"A grown-up 2D animated adventure drama, everybody drawn by one and the same hand: {DRAWN}, with a neck, shoulders, long legs and real hands with five fingers. Faces with a clear jaw, ears and a nose made of one short ink line with a small shadow, "
+        f"stubble or beard where named, thick brows that do the acting. Eyes: {EYES}, drawn in exactly the same way for everybody, women too; never big, round, shining or anime. Nobody is round-headed, big-headed, cute or childlike; only a child has a child's own proportions; "
+        f"whoever is no human keeps its own shape and is never cute. {WORLD[0].upper() + WORLD[1:]}; a real place with depth; every face can be read, at night too.")
+LOOK_LOVE = LOOK.replace(EYES, EYES + " under heavy lids for the two who love")
+
 FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "story", "crafts", "KINDS.md")
 MARKS = {"WISH": "confident, dry, mischievous", "DANGER": "confident, steady, urgent", "LOVE": "confident, light, gently amused", "MYSTERY": "confident, curious, intrigued", "NATURE": "confident, dry, full of wonder", "ESCAPE": "confident, quick, conspiratorial", "DETECTIVE": "confident, sharp, knowing",
          "TIME": "confident, intimate, urgent", "MIND": "confident, smooth, knowing", "THRONE": "confident, grave, sharp", "RISE": "confident, cheeky, friendly", "UNCANNY": "confident, calm, precise"}      # the narrator of each kind; POWER keeps breath.SWAGGER
@@ -240,7 +250,7 @@ def choose():
 GROWN = ("THE TWO WHO LOVE ARE GROWN-UPS AT FIRST GLANCE and both our own type of figure: the man has hair, a beard, thick brows and broad shoulders; the woman has long hair, heavy lids, lashes and dark lips; her head is as big as his. "
          "Neither is small, neither has a round bald head without a beard, neither has big baby eyes.")
 # 30 Dec 2026 (his 1699), the same words in the order for the people, for the scenes and for the thumbnail; never where a child is in the picture. No lid, lash or lip in it: those are LOVERS', for a film of love alone (K30 L)
-PEOPLE = ("OUR PEOPLE ARE ATTRACTIVE GROWN-UPS, film stars in our simple round-headed drawing: strong, memorable faces, grown shoulders, clothes that fit and suit the world of the story; "
+PEOPLE = ("OUR PEOPLE ARE ATTRACTIVE GROWN-UPS, film stars in our clean grown-up drawing: strong, memorable faces, grown shoulders, clothes that fit and suit the world of the story; "
           "glamour through faces, eyes, hands and clothes, fully dressed, no cleavage, never a sexual pose. A king, a guard or an old man stays himself, with a strong, memorable face, never a plain one.")
 LOVERS = "Of the two who love, she has full lips, smoky half-closed eyes, long lashes; he a strong jaw or stubble."
 PLAIN_FAULT = "a plain face that nobody of 25 would want to be or to be looked at by: a strong, memorable, attractive grown-up face"
