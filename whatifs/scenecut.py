@@ -736,6 +736,7 @@ MARK_SHARE = 1 / 3                     # two marks of one film never share more 
 MARK_KEYS = ("who", "can", "deed", "turn", "ends")      # who it is about, what he can do, the deed, the turn, how it ends
 MARK_ENDS = ("laugh", "shock", "reversal")              # the kind of its end
 MARK_STEP, MARK_ROLE, MARK_INR = "piecemarks", "story_writer", 4.0      # the film's writer, at a small step's rupees, through the film's own stop
+MARKS_TRIES = 3                        # Job 105: a film whose marking was refused or failed is asked again when its next piece is chosen, so many times in all; then the present search cuts
 JOIN_RX = re.compile(r"(?i)^\W*(and|but|so|then|because|which|or|also|too|still|anyway)\b")      # a line that opens so goes on from the line before it
 HANG_RX = re.compile(r"(\.\.\.|[,;:\u2014-])\W*$")      # a line that stops so is cut in the middle
 
@@ -798,7 +799,8 @@ class _MarkPurse(_HookPurse):
 
 def marks_of(script, voice, lid, long_title="", ask=None):
     """The film's lawful little stories: those its paper holds (the writer's), else ONE small call of the same writer marks them (booked in the film's own stop, one more try
-    on an unreadable reply, its fake); each refused mark is logged with its reason. [] = none stand, or the switch is off, or the call could not be made: the present search cuts."""
+    on an unreadable reply, its fake); each refused mark is logged with its reason. [] = none stand, or the switch is off: the present search cuts. None = no answer (the film's stop refused
+    the call, or it failed): the present search cuts this time and the film is asked again (Job 105, MARKS_TRIES)."""
     if not marks_on(): return []
     lines = script.get("lines") or []; at = times(voice)
     have = _paper_marks(script); by = "paper"
@@ -812,12 +814,12 @@ def marks_of(script, voice, lid, long_title="", ask=None):
         if need:
             try: ok, why = G.extras_allowed(need, kind="film", ref=str(lid))
             except Exception as e: ok, why = False, f"{type(e).__name__}: {scrub(e)}"
-            if not ok: log(f"scene of {lid}: its little stories were not marked ({scrub(why)[:120]}); the present search cuts", "INFO", lid); return []
+            if not ok: log(f"scene of {lid}: its little stories were not marked ({scrub(why)[:120]}); the present search cuts", "INFO", lid); return None
         def read(d):
             if not isinstance(d, dict) or not isinstance(d.get("marks"), list): raise ValueError("the reply holds no list of marks")
             return d["marks"]
         try: have = CW.ask_read(_MarkPurse(lid), ask or CW._door, MARK_STEP, MARKS_SYS, prompt, read, role=MARK_ROLE)
-        except Exception as e: log(f"scene of {lid}: its little stories were not marked ({type(e).__name__}: {scrub(e)[:120]}); the present search cuts", "INFO", lid); return []
+        except Exception as e: log(f"scene of {lid}: its little stories were not marked ({type(e).__name__}: {scrub(e)[:120]}); the present search cuts", "INFO", lid); return None
     kept, refused = lawful_marks(script, voice, have)
     for m, why in refused: log(f"scene of {lid}: a little story is refused ({'; '.join(why)[:200]})", "INFO", lid)
     return [dict(m, by=by) for m in kept]
@@ -1632,7 +1634,7 @@ def _state(lid):
     r = next((r for r in ST.rows(KIND) if r.get("id") == lid), None)
     try: d = json.loads((r or {}).get("json") or "{}")
     except ValueError: d = {}
-    return {"made": d.get("made") or [], "now": d.get("now"), "plan": d.get("plan") or [], "no": d.get("no") or "", **{k: d[k] for k in ("picks", "rest", "said") if d.get(k)}, **({"marks": d["marks"]} if isinstance(d.get("marks"), list) else {})}      # marks: Job 88's little stories, asked once a film ([] = none stood)      # picks: visits that broke while its scene was chosen; rest: put aside until then by a fault of our own
+    return {"made": d.get("made") or [], "now": d.get("now"), "plan": d.get("plan") or [], "no": d.get("no") or "", **{k: d[k] for k in ("picks", "rest", "said", "marks_tries") if d.get(k)}, **({"marks": d["marks"]} if isinstance(d.get("marks"), list) else {})}      # marks: Job 88's little stories, asked once a film ([] = none stood)      # picks: visits that broke while its scene was chosen; rest: put aside until then by a fault of our own
 
 def _rests(st, now): return bool((t := parse_iso(st.get("rest"))) and now < t)
 
@@ -1936,12 +1938,15 @@ def _run(lid, now):
         else:
             st["picks"] = int(st.get("picks") or 0) + 1; _keep(lid, st, now)      # counted before the choice: one that breaks here never holds the other films' Shorts up for ever
             c = None
-            queued = [x for x in st.get("plan") or [] if x.get("scene") not in taken]
+            queued = [x for x in st.get("plan") or [] if x.get("scene") not in taken] if "marks" in st or not marks_on() else []      # Job 105: while the film's marks are owed, its next piece asks for them again
             if queued:
                 c = queued[0]; st["plan"] = queued[1:]
             else:
                 if "marks" not in st and marks_on():      # Job 88: the film's little stories, from its paper or ONE small call of its writer, kept so it is asked once
-                    st["marks"] = marks_of(script, voice, lid, long_title=str(long_.get("title") or "")); _keep(lid, st, now)
+                    got = marks_of(script, voice, lid, long_title=str(long_.get("title") or ""))      # Job 105: only an answer is kept; no answer is asked again, MARKS_TRIES times in all
+                    if got is not None or int(st.get("marks_tries") or 0) + 1 >= MARKS_TRIES: st["marks"] = got or []; st.pop("marks_tries", None)
+                    else: st["marks_tries"] = int(st.get("marks_tries") or 0) + 1
+                    _keep(lid, st, now)
                 cands = pick_scenes(script, voice, taken=taken, n=3, now=now, marks=st.get("marks") or None) if marks_on() else []
                 if not cands: cands = pick_scenes(script, voice, taken=taken, n=3, now=now)      # no little story can be drawn upright: the present search
                 if cands:
