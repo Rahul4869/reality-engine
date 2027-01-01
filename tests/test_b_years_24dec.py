@@ -148,7 +148,7 @@ def roads(hub, setting, monkeypatch):
 
 def test_an_alarm_no_road_took_goes_to_github_without_its_own_words(roads):
     with _at(T0):
-        NT.send("pipeline_stop", "The film 'His Secret Title' cost Rs 512 and was not saved", dedupe_key="pipeline_stop|x"); NT.third_road(); NT.third_road()
+        NT.send("risk_lock", "The film 'His Secret Title' cost Rs 512 and was not saved", dedupe_key="risk_lock|x"); NT.third_road(); NT.third_road()
     i, = roads.hub.issues; assert roads.hub.mails == 1 and "dashboard" in i["body"] and "Secret" not in str(i) and "512" not in str(i)
     roads.wa = "sent"
     with _at(T0 + H): NT.alarm_retry(); NT.third_road()
@@ -158,7 +158,7 @@ def test_an_alarm_no_road_took_goes_to_github_without_its_own_words(roads):
 @pytest.mark.parametrize("mail,wa,lost", [(True, False, 0), (False, "sent", 0), (False, "failed", 1), (True, "failed", 0)])
 def test_one_road_is_enough_and_a_message_meta_could_not_deliver_is_none(roads, mail, wa, lost):
     roads.mail, roads.wa = mail, wa
-    with _at(T0): NT.send("pipeline_stop", "Something stopped", dedupe_key="pipeline_stop|x"); NT.third_road()
+    with _at(T0): NT.send("risk_lock", "Something stopped", dedupe_key="risk_lock|x"); NT.third_road()
     assert len(roads.hub.issues) == lost
 
 

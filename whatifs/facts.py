@@ -61,14 +61,18 @@ def _line(now):
     return min(G.cap_inr(), G.cap_inr() * now.day / _month_days(now) + (2 * G.long_price() if S("COMIC_ON", bool) else 0.0))
 
 def held(now):
-    """Is the money used ahead of the days, so that only begun films go on? Asked by comicfilm.room; it ends the moment the line is met."""
-    return str(S("FACTS_OVER") or "") == f"{now:%Y-%m}" and G.own_spend_inr(now) > _line(now)
+    """Is the money used ahead of the days, so that only begun films go on? Asked by comicfilm.room; it ends the moment the line is met.
+    Job 95 (3): while the month's cap still has room for one more film at its price, the day line stops no new film - the films' own date rule
+    (the month's count and the week's pace in comicfilm.room) decides; the month's cap itself is untouched and still stops the one too many."""
+    if not (str(S("FACTS_OVER") or "") == f"{now:%Y-%m}" and G.own_spend_inr(now) > _line(now)): return False
+    return G.remaining_inr() < G.long_price()
 
 def _money(now):
     if G.costs_unread(): raise ValueError(G.UNREAD)
     cap, used, line, month = G.cap_inr(), G.own_spend_inr(now), _line(now), f"{now:%Y-%m}"
     over = used > line * OVER or (S("FACTS_OVER") == month and used > line)
-    done = ("over: only begun films go on until the line is met" if over else "nothing") if _move("FACTS_OVER", month if over else "") else "FACTS_OVER is his: not touched"
+    stop = "only begun films go on until the line is met" if G.remaining_inr() < G.long_price() else "the month still has room, so new films go by their date"      # job 95 (3)
+    done = (f"over: {stop}" if over else "nothing") if _move("FACTS_OVER", month if over else "") else "FACTS_OVER is his: not touched"
     if now.day in (15, 25): _say(f"money|{now:%Y-%m-%d}", f"Rs {max(0.0, cap - used):,.0f} of this month's Rs {cap:,.0f} are free.")
     return f"Rs {line:.0f} by today (cap Rs {cap:.0f})", f"Rs {used:.0f} used", done
 
@@ -108,7 +112,7 @@ def _why_not(now):
 
 def _films(now):
     if not G.long_first(): return OFF
-    top, pace = G.comic_month(), CF.week_most(now); due, have = min(top, pace * now.day // 7), CF.begun(now); done = "nothing"
+    top, pace = G.comic_month(now), CF.week_most(now); due, have = min(top, pace * now.day // 7), CF.begun(now); done = "nothing"
     if now.day <= 7: have += sum(1 for r, d in CF.papers() if CF._alive(r) and (t := parse_iso(d.get("begun") or r.get("ts"))) and dt.timedelta(0) < now.replace(day=1, hour=0, minute=0, second=0, microsecond=0) - t <= dt.timedelta(days=7))      # 30 Dec 2026: films begun in the last week of the month before are this week's films; without them the first days of a month cried "behind"
     dropped = sum(1 for r, d in CF.papers() if str(r.get("short_id") or "").startswith("none") and not d.get("alive_killed") and (t := parse_iso(d.get("begun") or r.get("ts"))) and (t.year, t.month) == (now.year, now.month))
     if due - have > 1:
@@ -256,7 +260,7 @@ def _step(now, win):
     """Two films a month from the Shorts to the long films -> (what was done, what to give back). Never from the long films."""
     if win != "long": return STAY, None
     lose = "short"; cell = {"long": "MIX_LONG", "short": "MIX_SHORT"}; top = {"long": "COMIC_FILMS_MONTH", "short": "SHORTS_BESIDE_LONG"}
-    plan = {"long": min(G.comic_month(), round(CF.week_most(now) * 30.4 / 7)), "short": G.shorts_plan(now)}
+    plan = {"long": min(G.comic_month(now), round(CF.week_most(now) * 30.4 / 7)), "short": G.shorts_plan(now)}
     if plan[lose] - 2 < MIX_LEAST: return f"nothing moves: never under {MIX_LEAST} of the {lose} kind", None
     was = {c: str(S(c) or "") for c in cell.values()}
     if not _move(cell[lose], str(plan[lose] - 2)): return f"nothing moves: {cell[lose]} is his", None

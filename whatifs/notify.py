@@ -64,7 +64,8 @@ KINDS = {
     **_kinds(INFORM, "inputs", "desk", "desk_late", "idea", "drift", "readback", "dash_down"),      # JOB 19 (9): "dash_down" - the dashboard's store refuses every write, told once (dash._down); PART O O1: "readback" - what was understood of his words and what is done, with Not what I meant (optional, it leaves by itself)
     **_kinds(INFORM, "posted", "scheduled", "live", "audio_drop", "below_bar", "slot_skipped", "floor_kit", "hd_late", "look_run", "ledger_miss", "ab_ready", "comment_reply", "short_why"),      # JOB 4 (c): his optional one-taps (the A/B test kept ready; a ready reply), never waiting for him; RUL-U1d D: an upload whose ledger row was not written - told, nothing to tap (RUL-U1c C3)
     **_kinds(INFORM, "decided", "repair_back"),      # 23 Dec 2026: a repair that broke the tests was taken back by the pipeline itself (takeback.py): told, nothing to do
-    **_kinds(INFORM, "plan", "plan_turn"),    # row 29: the numbers turned the plan (turns.daily) - told once
+    **_kinds(INFORM, "plan", "plan_turn"),
+    **_kinds(INFORM, "plan", "who_watches"),      # job 102: two long films in a row reached too few of 18 to 34 - the next idea leans; nothing to do    # row 29: the numbers turned the plan (turns.daily) - told once
     **_kinds(CARD, "money", "half_year"),     # row 29: the first of July, one card, his tap (turns._half)
     **_kinds(INFORM, "plan", "channel_text"),      # X_SEO item 8: a channel description typed by hand is left as it is - told once
     **_kinds(INFORM, "plan", "scene_wait"),      # 22 Dec 2026: no Short is paid before he felt a ten-second scene (publicdoor.felt_lock) - told once
@@ -778,7 +779,9 @@ def send(kind, text, buttons=(), episode=None, tier="week", default=None, expire
     elif held: log(f"not sent: {kind} about {cause.replace('_', ' ')}: {held}", "WARN"); return ""
     if kind in READY_KINDS and episode and gone({"kind": kind, "episode_id": episode}) == "the video is public":      # Job 64 part 2: a public film is never announced as ready
         log(f"not sent: {kind} for {episode}, which is public already", "WARN"); return ""
+    if kind in PAUSE_TELLS: by_github(kind)      # job 97 (1): a balance, a key or a credit that ends and a stopped pipeline also ring through GitHub (once a day a kind)
     if _on() and klass(kind) == ALARM: return _alarm(kind, text, buttons, episode, default, expires_h, dedupe_key, mailed=mailed)
+    quiet = klass(kind) != ALARM and kind not in PAUSE_TELLS and away()      # job 107 (1): he is away: the card is written (its default runs), on no road
     if _on(): buttons, default, expires_h, dedupe_key = _shape(kind, episode, buttons, default, expires_h, dedupe_key)
     st = store(); key = dedupe_key or f"{kind}|{episode or ''}"; text = no_hour(text)
     if _on() and kind == "ypp_tier":                              # v12 B-OWNER (R7's round 2): the tier is told ONCE - any row with its key, open or closed, stands
@@ -789,15 +792,49 @@ def send(kind, text, buttons=(), episode=None, tier="week", default=None, expire
     aid = _new_id(); exp = (now_utc() + dt.timedelta(hours=float(expires_h))).strftime("%Y-%m-%dT%H:%M:%SZ") if expires_h else ""
     row = {"id": aid, "created": iso(), "tier": tier, "kind": str(kind)[:40], "episode_id": episode or "", "text": str(text)[:1500],
            "buttons": json.dumps([[str(l)[:30], str(v)[:120]] for l, v in buttons]), "default_action": default or "", "expires_at": exp,
-           "status": "OPEN", "answered_at": "", "answer": "", "channel": "", "delivered_at": "", "dedupe_key": key, "urgent": "TRUE" if urgent else ""}
+           "status": "OPEN", "answered_at": "", "answer": "", "channel": AWAY_ROAD if quiet else "", "delivered_at": "", "dedupe_key": key, "urgent": "TRUE" if urgent else ""}
     old = _said_row(kind, key, episode)
     if old: aid = row["id"] = _again(old, row, fresh=not hushed)      # CARDS 5: one matter = one row, updated in place
     else: st.append("Owner_Actions", [row])
+    if quiet: return aid      # job 107 (1): no mail, no push, no dashboard publish of its own; the day's one message names it
     if tier == "now" and (not own(row) or kind in TOLD_ONCE and not old): _deliver_now(row)          # CARDS 4: what the pipeline decides itself is never a push, never a mail of its own - but a hit is told, once
     if env("CF_KV_TOKEN") and (needs([row]) or cards_on() and optional(row)):      # finish-7dec 11 (02 item 596): a row that asks him is on his dashboard in the run that wrote it - an optional tap of his too (G2: a new Short's Good and Don't publish waited for the next tick)
         _ASKED.append(aid)
         if not DEFER[0]: show()
     return aid
+
+
+# ------------------------------------------------------------------ job 107 (1): alone for months without a flood of cards
+AWAY_DAYS = 3                      # no card answered for so many days: he is away
+AWAY_ROAD = "away"                 # the channel of a card written while he is away: on no road (its default still runs), named in the day's message
+
+def _asks(r):
+    try: return bool(json.loads(r.get("buttons") or "[]"))
+    except ValueError: return False
+
+def away(now=None, rows=None):
+    """Job 107 (1): has a card that asks waited AWAY_DAYS days with no answer of his since (a tap or a typed answer; what closed by itself is none)? Alarms never wait for this."""
+    now = now or now_utc(); rows = store().rows("Owner_Actions") if rows is None else rows
+    his = [t for r in rows if r.get("status") == "ANSWERED" and str(r.get("channel") or "") not in ("", "self") and (t := parse_iso(r.get("answered_at")))]
+    last = max(his, default=None)
+    first = min((t for r in rows if _asks(r) and (t := parse_iso(r.get("created"))) and (last is None or t > last)), default=None)
+    return bool(first) and now - first >= dt.timedelta(days=AWAY_DAYS)
+
+def _first_line(r):
+    if r.get("kind") in DASH_PRIVATE: return name(r.get("kind"))
+    t = " ".join(str(r.get("text") or "").split()); return (re.split(r"(?<=[.!?])\s", t, maxsplit=1)[0] or name(r.get("kind")))[:140]
+
+def away_text(now=None):
+    """Job 107 (1): while he is away, the day's three most useful lines - what went up, what was learned, what waits - for the ONE message of the day (the morning
+    message, digests._send_new, which stays one a day); "" while he answers. The cards written meanwhile went on no road (AWAY_ROAD) and wait on his dashboard."""
+    now = now or now_utc(); rows = store().rows("Owner_Actions")
+    if not away(now, rows): return ""
+    day = now - dt.timedelta(hours=24); new = [r for r in rows if r.get("channel") == AWAY_ROAD and (parse_iso(r.get("created")) or now) > day]
+    up = next((r for r in reversed(new) if group(r.get("kind")) == "posted"), None); learned = next((r for r in reversed(new) if group(r.get("kind")) == "learned"), None)
+    waits = sum(1 for r in open_rows() if _asks(r))
+    lines = [f"Went up: {_first_line(up)}" if up else "Nothing new went up.", f"Learned: {_first_line(learned)}" if learned else "",
+             f"Waiting for you: {waits} question(s); each goes by its default if you do nothing."]
+    return f"No card was answered for {AWAY_DAYS} days or more, so this is the one message of the day; alarms still come at once. " + " ".join(x for x in lines if x)
 
 
 _ASKED = []          # finish-7dec 11: ids of rows that ask him, written in this process since the dashboard was last published from here
@@ -1203,10 +1240,24 @@ def _deliver_now(row):
         from whatifs import wa as WA
         if hasattr(WA, "send_action"): pushed = bool(WA.send_action(row))
     except Exception: pass
-    if hit and not sent and not pushed: st.update("Owner_Actions", "id", row["id"], {"status": "QUEUED"}); return False      # neither the message nor the mail went: he was not told, the next tick tries again
+    from whatifs.manage import paused
+    if (hit or row.get("kind") in PAUSE_TELLS and paused()) and not sent and not pushed: st.update("Owner_Actions", "id", row["id"], {"status": "QUEUED"}); return False      # job 104 (6): a warning of a pause that reached him on no road stays queued too      # neither the message nor the mail went: he was not told, the next tick tries again
     st.update("Owner_Actions", "id", row["id"], {"status": "OPEN", "channel": "email", "delivered_at": iso()} if sent else {"status": "OPEN", "channel": "dashboard"})      # T17 (job 26, F61): stamped only when the mail went
     return sent or pushed
 
+
+PAUSE_TELLS = ("recharge", "expiry", "meta_key_renewal", "credit_expiry", "pipeline_stop")      # job 91 (1): what still reaches him in a pause - a balance to fill, a key or a credit that ends, the pipeline stopped
+
+def flush_paused(now=None):
+    """Job 91 (1): THE WARNINGS THAT ARRIVE IN A PAUSE. The paused tick runs no `tick`, so a queued card waited for the pause's end; outside the quiet
+    hours the queued 'now' cards of PAUSE_TELLS only are delivered (the same road, the same daily cap). Every other queued card waits as before."""
+    if in_quiet_hours(now): return 0
+    n = 0
+    for r in store().rows("Owner_Actions"):
+        if r.get("status") == "QUEUED" and r.get("tier") == "now" and r.get("kind") in PAUSE_TELLS:
+            if _deliver_now(r): n += 1
+            else: break
+    return n
 
 def flush():
     """Deliver QUEUED 'now' messages once quiet hours end / the cap allows."""
@@ -1449,6 +1500,7 @@ def week_line(now=None):
 def digest(now=None, force=False):
     """The Tue/Sat/Sun evening message: this week's videos, money vs cap, open actions (the 'This week' tier lives here). One per day at most."""
     if not force and not _digest_due(now): return False
+    if not force and away(now): return False      # job 107 (1): while he is away the morning message is the one message of the day
     from whatifs import governor as G
     raw = str(S("DIGEST_SENT_AT") or ""); prev = digest_at()      # PK1 (R6): the last digest, BEFORE anything is written
     if prev is None and raw.strip(): log("digest: DIGEST_SENT_AT not read - the self-closed alarms of the last 7 days are listed", "WARN")      # CR-PKMS SF5
@@ -1597,6 +1649,14 @@ GH_SAYS = {      # matter -> (title, words). The repository can be public: the c
             "1. Open the Sheet on your phone. If it is not there, look into the bin of Google Drive and restore it.\n"
             "2. If it opens, Google itself may be down: wait a day, it goes on by itself.\n"
             "3. If this still stands tomorrow: here on GitHub open the tab Actions, then the last red run named after the tick: its last lines say what Google answered.")}
+_OPEN_IT = "Open your dashboard: it stands at the top there, with what to do. This issue closes by itself once it is settled."
+GH_SAYS.update({      # job 97 (1): the cards that must ring. The code's own words only: no figure of money, no name, nothing of the card's own text
+    "recharge": ("Your pipeline needs money on one of its accounts", "One of the paid services the pipeline uses says its balance has run out or is about to. " + _OPEN_IT),
+    "expiry": ("A key or a credit of your pipeline ends", "A key, a sign-in or a credit the pipeline needs ends soon or has ended. " + _OPEN_IT),
+    "meta_key_renewal": ("The Facebook and Instagram key of your pipeline ends", "The key the pipeline posts to Facebook and Instagram with ends soon or has ended. " + _OPEN_IT),
+    "credit_expiry": ("A free credit of your pipeline ends", "A free credit the pipeline works on ends soon or has ended. " + _OPEN_IT),
+    "pipeline_stop": ("Your pipeline has stopped a step", "A step of the pipeline has stopped and waits for you. " + _OPEN_IT)})
+WARN_ROADS = ("recharge", "expiry", "meta_key_renewal", "credit_expiry", "pipeline_stop")      # = PAUSE_TELLS: their issue is reopened when it comes back, and closed when no card of its kind is open
 GH_SETTLES = "You need not close this: once it is settled, its title says so."
 
 def _gh_call(method, path, body=None):
@@ -1622,12 +1682,13 @@ def by_github(what, now=None):
     if FAKE or not (env("GH_ACTIONS_TOKEN") and env("GH_REPO")): return False
     try:
         now = now or now_utc(); all_ = _gh_mine(); mine = [x for x in all_ if x[1] == what]
-        if any(now - (parse_iso(told or i.get("updated_at")) or now) < dt.timedelta(hours=GH_AGAIN_H) for i, _w, told in (all_ if what == SHEET else mine)): return False
-        title, words = GH_SAYS[what]; body = f"{words}\n\n{GH_SETTLES}\n\n{_gh_mark(what)}"; was = next((x for x in mine if x[0].get("state") == "open"), None)
+        shut = bool(mine) and mine[0][0].get("state") != "open"      # job 104 (9): the newest issue of its kind is closed: a new card of its kind opens it again at once
+        if any(now - (parse_iso(told or i.get("updated_at")) or now) < dt.timedelta(hours=GH_AGAIN_H) for i, w, told in (all_ if what == SHEET else mine) if not (shut and w == what)): return False
+        title, words = GH_SAYS[what]; body = f"{words}\n\n{GH_SETTLES}\n\n{_gh_mark(what)}"; was = next((x for x in mine if x[0].get("state") == "open"), None) or (mine[0] if what in WARN_ROADS and mine else None)      # job 97 (1): ONE issue a kind, a closed one is opened again
         if not was: _gh_call("POST", "/issues", {"title": title, "body": body, "assignees": [env("GH_REPO").split("/")[0]]})
         else:
-            n = int(was[0]["number"]); _gh_call("POST", f"/issues/{n}/comments", {"body": ("It is back. " if was[2] else "It still stands. ") + words})
-            if was[2]: _gh_call("PATCH", f"/issues/{n}", {"title": title, "body": body})
+            n = int(was[0]["number"]); back = bool(was[2]) or was[0].get("state") != "open"; _gh_call("POST", f"/issues/{n}/comments", {"body": ("It is back. " if back else "It still stands. ") + words})
+            if back: _gh_call("PATCH", f"/issues/{n}", {"title": title, "body": body, **({"state": "open"} if was[0].get("state") != "open" else {})})
         log(f"the alarm {what} was told through GitHub", "WARN"); return True
     except Exception as e: log(f"the alarm {what} was not told through GitHub: {scrub(e)[:120]}", "WARN"); return False
 
@@ -1662,7 +1723,7 @@ def third_road(now=None):
     no reason for a mail there. Never raises."""
     if FAKE: return
     try:
-        lost = bool(unheard())
+        lost = any(r.get("kind") not in WARN_ROADS for r in unheard())      # job 97 (1): those kinds ring through their own issue, whatever road took them
         from whatifs import dash as D
         kv = D._kv()
         if kv is not None and kv.get(SHEET_KEY): kv.put(SHEET_KEY, "")
@@ -1670,6 +1731,10 @@ def third_road(now=None):
         if lost: by_github(NO_ROAD, now)
         for i, what, settled in _gh_mine():
             if i.get("state") != "open" or settled or what not in GH_SAYS or what == NO_ROAD and (lost or S("CHANNEL_SHUT_AT")): continue
+            if what in WARN_ROADS:      # job 97 (1): closed by the program once no card of its kind stands open
+                if any(r.get("kind") == what for r in open_rows()): continue
+                _gh_call("PATCH", f"/issues/{int(i['number'])}", {"state": "closed", "title": f"Settled, nothing to do. It was: {GH_SAYS[what][0]}", "body": f"This is settled, you need do nothing. If it comes back, this issue opens again.\n\n{_gh_mark(what, i['updated_at'])}"})
+                log("an alarm at GitHub was closed: its cause is gone"); continue
             _gh_call("PATCH", f"/issues/{int(i['number'])}", {"title": f"Settled, nothing to do. It was: {GH_SAYS[what][0]}", "body": f"This is settled, you need do nothing. If it comes back, it is told here again.\n\n{_gh_mark(what, i['updated_at'])}"})
             log("an alarm at GitHub was marked settled: it is healthy again")
     except Exception as e: log(f"the alarms at GitHub were not looked at: {scrub(e)[:120]}", "WARN")

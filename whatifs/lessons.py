@@ -216,7 +216,7 @@ def save_lesson(lid, data, now=None, st=None):
         "since": str(data.get("since") or iso(now)),
         "tried_in": list(dict.fromkeys(str(x) for x in (data.get("tried_in") or []))),
     }
-    for extra in ("dropped_at_n", "dropped_at", "held_at", "baseline_val", "baseline_stay"):
+    for extra in ("dropped_at_n", "dropped_at", "held_at", "baseline_val", "baseline_stay", "taken_back"):      # taken_back: job 89, a lesson that held and later films spoke against
         if extra in data and data[extra] is not None:
             rec[extra] = data[extra]
     payload = json.dumps(rec, separators=(",", ":"), ensure_ascii=True)
@@ -630,6 +630,14 @@ def _promote_from_obs(source, window, need, min_obs, now=None, st=None):
     existing = load_lessons(st=st)
     cur_films = max(_film_count(st=st), len(_load_obs("ours", st=st)))
     created = []
+    for lid, l in existing:      # job 89: a lesson that held is taken back when later films speak against it (need of the last window), kept with its proof
+        feat, direction = _parse_sign(l.get("sign"))
+        if l.get("state") != "holds" or l.get("from", source) != source or not feat: continue
+        against_ids = [str(o.get("ref") or o.get("_id")) for o in recent if (o.get("votes") or {}).get(feat) not in (None, direction)]
+        if len(against_ids) >= need:
+            l.update(state="dropped", dropped_at=iso(now), dropped_at_n=cur_films, taken_back=True, against=list(dict.fromkeys([str(x) for x in (l.get("against") or [])] + against_ids)))
+            save_lesson(lid, l, now=now, st=st); log(f"lesson book: {lid} is taken back: {len(against_ids)} of the last {len(recent)} films speak against it")
+    existing = load_lessons(st=st); born = []      # job 89: one film gives birth to one lesson at most, the one most films vote for (the book's order breaks a tie)
     for feat in FEATURES:
         for direction in ("low", "high"):
             for_ids = [str(o.get("ref") or o.get("_id")) for o in recent if (o.get("votes") or {}).get(feat) == direction]
@@ -646,19 +654,19 @@ def _promote_from_obs(source, window, need, min_obs, now=None, st=None):
                 have["against"] = list(dict.fromkeys(against_ids))
                 save_lesson(lid, have, now=now, st=st)
                 continue
-            # Also skip if an active lesson for same (feat, direction) already holds/tries from same source
-            rec = save_lesson(lid, {
-                "say": _say_for(feat, direction),
-                "sign": _make_sign(feat, direction),
-                "from": source,
-                "for": for_ids,
-                "against": against_ids,
-                "state": "trying",
-                "since": iso(now),
-                "tried_in": [],
-            }, now=now, st=st)
-            created.append((lid, rec))
-            existing = load_lessons(st=st)
+            born.append((-len(for_ids), len(born), lid, feat, direction, for_ids, against_ids))
+    for _n, _k, lid, feat, direction, for_ids, against_ids in sorted(born)[:1]:
+        rec = save_lesson(lid, {
+            "say": _say_for(feat, direction),
+            "sign": _make_sign(feat, direction),
+            "from": source,
+            "for": for_ids,
+            "against": against_ids,
+            "state": "trying",
+            "since": iso(now),
+            "tried_in": [],
+        }, now=now, st=st)
+        created.append((lid, rec))
     return created
 
 

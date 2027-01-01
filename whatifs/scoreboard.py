@@ -5,9 +5,18 @@ import json, math, datetime as dt
 from whatifs.core import S, log, store, iso, now_utc, FAKE, scrub, DEFAULTS
 
 SRC = "YouTube Analytics (ypp.progress, ypp.views_28) + YouTube Data channels.statistics"
-PACE_DAYS = 28                                   # a subscriber pace needs a reading at least this many days old
+PACE_DAYS = 7                                    # a subscriber pace needs a reading at least this many days old (job 95 (1): a week, was 28)
 TEN_YEARS = 3650
 LOOK_FIRST = " Before you tap it, look once through our newest 15 films as YouTube's reviewer will: is each one a story of its own?"      # row 29 (the plan's T7)
+APPLY_STEPS = (" The whole list: 1. Turn on 2-Step Verification on the Google account of the channel. 2. Accept the Partner Programme's terms in Studio. "
+               "3. Make or link the AdSense account from inside Studio only, never on AdSense's own site. 4. Wait until Studio says 'In Progress'. "
+               "5. From then on delete, hide or rename nothing on the channel until the answer comes.")      # job 95 (1): the whole list in plain words
+
+def small_step_open(now=None):
+    """Job 95 (1): may a card tell the small step (the 500-subscriber tier)? Not before the day in cell SMALL_STEP_FROM (empty or unreadable = yes)."""
+    try: d = dt.date.fromisoformat(str(S("SMALL_STEP_FROM") or "").strip())
+    except ValueError: return True
+    return _day(now) >= d
 
 def on():
     """The scoreboard is part of the CEO (STRATEGY_ON); FALSE = exactly the code V4 is built on (no row, no line)."""
@@ -143,14 +152,14 @@ def apply_now(now=None):
     if not rows: return None
     r = rows[-1]; today = bars(now)
     fb = first_bar(now)                                                          # ROLES B4 (item 636): one card the day EITHER gate is met
-    if fb is not None: return _apply_both(r, today, fb)
+    if fb is not None: return _apply_both(r, today, fb, now)
     if not met(r, today): return None
     subs, hours, shorts = _num(r.get("subs"), int), _num(r.get("hours"), float) or 0.0, _num(r.get("shorts_90"), int) or 0
     road = (f"{hours:,.1f} of {int(today['hours']):,} long watch hours in 12 months" if hours >= int(today["hours"])
             else f"{shorts:,} of {int(today['shorts']):,} Shorts views in 90 days")
     text = (f"The Partner Program's bar is reached by our reading of {_his_day(r.get('date'))}: {subs:,} of {int(today['subs']):,} subscribers and {road}. "
             "YouTube also asks for 3 public uploads in the last 90 days - this card does not count them. "
-            "Open YouTube Studio > Earn today: if it shows Apply, tap it. Studio's page is the proof, not this card." + LOOK_FIRST)
+            "Open YouTube Studio > Earn today: if it shows Apply, tap it. Studio's page is the proof, not this card." + APPLY_STEPS + LOOK_FIRST)
     from whatifs import notify as NT
     key = f"ypp_bar:{today['subs']}:{today['hours']}:{today['shorts']}"
     old = next((x for x in store().rows("Owner_Actions") if x.get("dedupe_key") == key), None)      # FIX-B9a (CR-B9 item 5): the bar is told ONCE, open or closed - with TWO_SCREENS_ON off too (notify's once-rule runs only while it is on)
@@ -197,7 +206,7 @@ def _gate(name, bar, rows):
     bs, bh, bsh = int(bar["subs"]), int(bar["hours"]), int(bar["shorts"]); n = gate_days(rows, bar)
     if subs is None: P = "no pace without a subscriber reading"
     elif n == 0: P = "met"
-    elif n is None: P = "no pace yet: 28 days of readings are needed"
+    elif n is None: P = f"no pace yet: {PACE_DAYS} days of readings are needed"
     elif n > TEN_YEARS: P = "not at this pace"
     else: P = f"at this pace: about {math.ceil(n / 7):,} weeks"
     return (f"{name} ({bs:,} subscribers and {bh:,} long watch hours or {bsh:,} Shorts views): {'no reading' if subs is None else f'{subs:,}'} / {bs:,} subscribers, "
@@ -208,13 +217,13 @@ def _road(r, bar):
     return (f"{hours:,.1f} of {int(bar['hours']):,} long watch hours in 12 months" if hours >= int(bar["hours"])
             else f"{shorts:,} of {int(bar['shorts']):,} Shorts views in 90 days")
 
-def _apply_both(r, full, first):
+def _apply_both(r, full, first, now=None):
     """ONE card the day EITHER gate is met: each gate is told once, open or closed (a full gate's card tells the first tier too); both met the same
     day are one card. Returns the card's id, the id of the card that told it, or None."""
     keys = {str(x.get("dedupe_key") or ""): x for x in store().rows("Owner_Actions")}
     fkey = f"ypp_first:{first['subs']}:{first['hours']}:{first['shorts']}"; key = f"ypp_bar:{full['subs']}:{full['hours']}:{full['shorts']}"
     told_full = keys.get(key); told_first = keys.get(fkey) or next((x for k, x in keys.items() if k.startswith("ypp_bar:")), None)
-    want = [g for g, m, t in (("first tier", met(r, first), told_first), ("full gate", met(r, full), told_full)) if m and not t]
+    want = [g for g, m, t in (("first tier", met(r, first), told_first), ("full gate", met(r, full), told_full)) if m and not t and (g != "first tier" or small_step_open(now))]
     if not want:
         old = told_full if met(r, full) else (told_first if met(r, first) else None)
         return old["id"] if old else None
@@ -223,7 +232,7 @@ def _apply_both(r, full, first):
             "full gate": f"full gate ({subs:,} of {int(full['subs']):,} subscribers and {_road(r, full)})"}
     text = (f"Reached by our reading of {_his_day(r.get('date'))}: the Partner Programme's {' and its '.join(part[g] for g in want)}. "
             "YouTube also asks for 3 public uploads in the last 90 days - this card does not count them. "
-            "Open YouTube Studio > Earn today: if it shows Apply, tap it. Studio's page is the proof, not this card." + LOOK_FIRST)
+            "Open YouTube Studio > Earn today: if it shows Apply, tap it. Studio's page is the proof, not this card." + APPLY_STEPS + LOOK_FIRST)
     from whatifs import notify as NT
     return NT.send("ypp_tier", text, tier="now", urgent=True, dedupe_key=key if "full gate" in want else fkey)
 

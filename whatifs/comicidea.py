@@ -339,8 +339,24 @@ def ideas_on():
     return S("COMIC_IDEAS_ON", bool) if str(S("COMIC_IDEAS_ON")).strip() else S("COMIC_ON", bool)
 
 
-def needed():
-    """Fewer than stock() ideas wait; while WORLDS_ON, also while the waiting ideas stand in fewer than five worlds (stock() itself does not move)."""
+def round_day(now=None):
+    """Job 95 (6): is today (India's day) the day in cell IDEAS_ROUND_DAY? Then a round is needed whatever the stock (one round: weekly runs at most one a day).
+    A day that has passed empties the cell; an unreadable one is left for him and counts as none."""
+    import datetime as dt
+    from zoneinfo import ZoneInfo
+    from whatifs.core import S, now_utc, set_setting, log
+    v = str(S("IDEAS_ROUND_DAY") or "").strip()
+    if not v: return False
+    try: d = dt.date.fromisoformat(v)
+    except ValueError: return False
+    today = (now or now_utc()).astimezone(ZoneInfo("Asia/Kolkata")).date()
+    if today > d: set_setting("IDEAS_ROUND_DAY", ""); log(f"comic ideas: the day of the ideas round ({v}) has passed: the cell is empty again"); return False
+    return today == d
+
+def needed(now=None):
+    """Fewer than stock() ideas wait; while WORLDS_ON, also while the waiting ideas stand in fewer than five worlds (stock() itself does not move).
+    Job 95 (6): on the day of cell IDEAS_ROUND_DAY, yes whatever the stock (the round's own rupee stop and the pause stay)."""
+    if round_day(now): return True
     w = [d for d in ideas("waiting") if not d.get("laid")]      # a film laid aside is no idea in stock
     return len(w) < stock() or (W.on() and len({W.of(i) for i in w}) < 5)
 
@@ -605,7 +621,8 @@ def make(wishes, ask, theirs=(), episode=None, why=""):
         hungry = W.line(ideas("taken"), ideas("waiting"))[:6]
         if hungry: prompt += "\n\nTHE WORLDS:\n" + "\n\n".join(W.card_text(h) for h in hungry) + "\nJoin every world with an engine: a bare world flops."
     from whatifs import firsttry as FT
-    prompt = CW._prompt(prompt, _made(), _ends(), TK.lines(), CW.learned(None, True), FT.taught("idea"), why)
+    from whatifs import whowatches as WHO
+    prompt = CW._prompt(prompt, _made(), _ends(), TK.lines(), CW.learned(None, True), FT.taught("idea"), WHO.idea_line(), why)      # job 102: who watches, one line
     n = MAKE
     if isinstance(ask, Purse) and not ask.fits(IDEA_ROLE, prompt, _idea_system(), IDEA_TOKENS)[2]: n = MAKE // 2      # a dearer writer: half the ideas inside the same Rs 20, never none for ever
     try: d = CW._json(ask(IDEA_ROLE, prompt, system=_idea_system().replace("@@N@@", str(n)), max_tokens=IDEA_TOKENS * n // MAKE, episode=episode, step="ideas"))
@@ -895,10 +912,12 @@ def _room():
 
 
 def _today(now):
-    """Was there a round today already (UTC)?"""
+    """Was there a round today already? Job 104 (7): India's day, as round_day counts it."""
+    from zoneinfo import ZoneInfo
     from whatifs.core import parse_iso
+    day = lambda t: t.astimezone(ZoneInfo("Asia/Kolkata")).date()
     t = [parse_iso(str(r.get("ts") or "")) for r, _d in newest(ROUND)]
-    return any(x and x.date() == now.date() for x in t)
+    return any(x and day(x) == day(now) for x in t)
 
 
 def _round(longs, now, purse, views):
@@ -937,7 +956,7 @@ def weekly(longs, now=None, ask=None, views=None, spent=None):
     if not ideas_on() or MG.paused(): return None      # the small watch reads on in a pause; a round is paid, so it waits
     from whatifs import ideaproof as IP
     now = now or now_utc(); IP.prove(now, ask)      # JOB K45: a new model or wording of the judge is checked first
-    need = needed()
+    need = needed(now)
     if need:
         from whatifs import typed as TW
         if TW.on(): TW.week(now)

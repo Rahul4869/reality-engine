@@ -219,7 +219,7 @@ def begin(now, private=False):
     writes it on at the full price); else the oldest waiting idea is taken: its paper is written first, then the idea says "taken". None = neither waits.
     private = a job that may send nothing public begins it: the paper says so from its first write (JOB K30 D: a job killed here leaves no film a later one would send public)."""
     from whatifs import governor as G
-    mark = {**({"private": True} if private else {}), **({"above": True} if begun(now) >= G.comic_month() > 0 else {})}      # above the month's number (room): written with the first line of its paper
+    mark = {**({"private": True} if private else {}), **({"above": True} if begun(now) >= G.comic_month(now) > 0 else {})}      # above the month's number (room): written with the first line of its paper
     if w := _owed() or _again_due(now):      # K53: a film laid aside, its turn come again: taken before anything new is bought
         p = _revive(w, now)
         if not _first(p, now): return None
@@ -448,9 +448,15 @@ def _revive(w, now):
 
 # ------------------------------------------------------------------ the money
 def _spent(fid):
-    """Rupees on the books for this film (every row of its id, also those its makers wrote as "<id>|...")."""
+    """Rupees on the books for this film (every row of its id, also those its makers wrote as "<id>|..."). A row written twice (the same cid: its answer was lost and it went again) counts once, as in core._spend_base (job 89)."""
     from whatifs.core import flush_costs
-    flush_costs(); return sum(float(r.get("inr") or 0) for r in store().rows("Cost_Log") if str(r.get("episode_id") or "").split("|")[0] == fid and r.get("basis") != "summary")
+    flush_costs(); seen, n = set(), 0.0
+    for r in store().rows("Cost_Log"):
+        if str(r.get("episode_id") or "").split("|")[0] != fid or r.get("basis") == "summary": continue
+        cid = str(r.get("cid") or "").strip()
+        if cid and cid in seen: continue
+        seen.add(cid) if cid else None; n += float(r.get("inr") or 0)
+    return n
 
 def picture_inr():
     """One picture of the wide seller at its most, at today's price (sellers.usd: the bound its money door keeps)."""
@@ -1398,7 +1404,7 @@ def _one_model(p, lines, wd):
         else: now_ = had
     p["voice_model"] = now_
 
-def speak(p, lines, wd, people=(), now=None, paper=None):
+def speak(p, lines, wd, people=(), now=None, paper=None, pays=None):
     """Every line spoken by the story road's voices, a piece at a time (pieces), each piece kept at once (voice<k>) and asked for at the money stop; then joined (as setfilm.speak): {"seconds", "units", "clock"}
     and voice.wav. The clock: {"words": [{"w","t0","t1"}], "lines": [{"first","last","who"}]}. A silent line is bought from nobody: so many seconds of silence, and one wordless entry of its own in the clock."""
     import numpy as np, soundfile as sf
@@ -1430,7 +1436,7 @@ def speak(p, lines, wd, people=(), now=None, paper=None):
             if p.get("step") == "speaking": _voices_hold(p, [lines[i] for i in run], [lines[i] for r in runs[k + 1:] for i in r] + second(lines) + chorus(lines), people)
             else:
                 cur = piece_words(k); later = max(0.0, words(k) - cur)
-                _pays(p, f"the voices from piece {k + 1}", lambda q: voice_inr(cur, (q.get("flags") or {}).get("cheap"), most=True) + voice_inr(later, (q.get("flags") or {}).get("cheap")), "voice")
+                (pays or _pays)(p, f"the voices from piece {k + 1}", lambda q: voice_inr(cur, (q.get("flags") or {}).get("cheap"), most=True) + voice_inr(later, (q.get("flags") or {}).get("cheap")), "voice")
             _sent(p, f"voice{k}")
             try:
                 with _more_voices(), (_cheap() if (p.get("flags") or {}).get("cheap") else LK.voice_pinned(p["voice_model"])):
@@ -3781,10 +3787,74 @@ def _cover_anew(row, rec, path, wd):
     return new
 
 def _first_painted(fid):
-    """Is this a painted film while no other painted one is on YouTube (cell PAINT_FIRST_PRIVATE)? Then it goes up private: a person looks at it before anybody else does."""
+    """Is this a painted film while no painted film that PASSED is public yet (cell PAINT_FIRST_PRIVATE)? Then it goes up private: a person looks at it before anybody else does.
+    Job 91 (2): only a painted film on the ordinary road (POSTED, the film judge's pass) uses that guard up - one private because it hardly moves, or kept by hand, does not.
+    (Job 89's reading, the earliest made is the first one, gives way to this: a second one made while the first waits waits too, PAINT_FIRST_WAIT_H at most.)"""
     if not S("PAINT_FIRST_PRIVATE", bool): return False
     painted = {str(r.get("id")) for r in ST.rows(REC) if '"painted"' in str(r.get("json") or "")}
-    return str(fid) in painted and not any(str(r.get("yt_id") or "").strip() and str(r.get("id")) in painted - {str(fid)} for r in store().rows("Specials"))
+    if str(fid) not in painted: return False
+    from whatifs import publicdoor as DOOR
+    return not any(str(r.get("id")) in painted and str(r.get("yt_id") or "").strip() and str(r.get("status") or "").upper() == "POSTED" and DOOR.verdict(r.get("id"))[0] == "pass"
+                   for r in store().rows("Specials"))
+
+FIRST_ROAD = "R5"      # job 91 (2): the door a first painted film asks again, the long video's road
+FIRST_DATED = "PRIVATE (dated: it opens at its hour)"      # job 104 (5): the first painted film while it is only dated, still private: seen_public makes it POSTED once YouTube shows it public
+
+def first_wait(now=None):
+    """Job 91 (2): THE FIRST FILM NEVER WAITS FOR EVER (cell PAINT_FIRST_WAIT_H, 0 = as before: it waits for a person). A long film that is private ONLY because it was the first painted one
+    (its send record says first_only), whose paper holds no other reason, that nobody opened or dated on YouTube, asks the door again PAINT_FIRST_WAIT_H hours after its upload and,
+    on a pass, takes the next free day by the ordinary road (publish_slot). Every other reason for private stays and never opens by itself. -> how many were dated."""
+    from whatifs import publish as PUB, publicdoor as DOOR
+    h = S("PAINT_FIRST_WAIT_H", float) or 0.0
+    if h <= 0: return 0
+    now = now or now_utc(); n = 0
+    for r in store().rows("Specials"):
+        fid, vid = str(r.get("id") or ""), str(r.get("yt_id") or "").strip(); rec = _tried(fid)
+        if r.get("kind") != KIND or not vid or not str(r.get("status") or "").startswith("PRIVATE") or not rec.get("first_only") or _handfile(fid): continue
+        p = next((d for _r, d in papers() if d.get("id") == fid), None) or {}
+        if any(p.get(k) for k in ("desk", "still", "hand", "no_flow")): continue      # another reason: it stays
+        up = parse_iso(rec.get("first")) or parse_iso(r.get("ts"))
+        if not up or now - up < dt.timedelta(hours=h): continue
+        try:
+            stt = PUB.yt_status_full(vid) or {}
+            if stt.get("privacyStatus") != "private" or parse_iso(stt.get("publishAt")): continue      # a person opened or dated it: it is theirs
+            ok, why = DOOR.may_go_public(fid, FIRST_ROAD, None, KIND, now=now, vid=vid)
+            if not ok: log(f"long film {fid} waited {h:g} hours as the first painted film and stays private: {why}", "INFO", fid); continue
+            at = _next_free("", now + dt.timedelta(minutes=45), fid)
+            if not at: log(f"long film {fid}: no free day for the first painted film yet", "INFO", fid); continue
+            ok = PUB.yt_schedule(vid, at)
+        except Exception as x: ok = False; log(f"long film {fid}: the first painted film was not dated: {scrub(x)[:120]}", "WARN", fid)
+        if not ok: continue
+        if p.get("private"): p["private"] = False; _keep(p)
+        _try(fid, dict(rec, private=False, first_only=False, first_dated=True, at=at), now)
+        store().update("Specials", "id", fid, {"status": FIRST_DATED}); n += 1      # job 104 (5): not POSTED before it is public, or the next film skips the private look
+        log(f"long film {fid}: nobody opened the first painted film in {h:g} hours, it passed every check, and it goes public at {at}", "INFO", fid)
+    return n
+
+def seen_public(now=None):
+    """Job 91 (6): A FILM THAT IS PUBLIC COUNTS AS PUBLIC. A film the pipeline sent private (its row on tab Specials says PRIVATE) that YouTube shows public -
+    a person opened it - becomes POSTED, once, with YouTube's own public hour on its send record and its upload row: from then on it gets what every POSTED
+    film gets (its Shorts, the first comment, day two, learning). One videos.list read for all of them; no answer changes nothing. -> the ids."""
+    from whatifs import publish as PUB
+    now = now or now_utc(); st = store()
+    rows = [r for r in st.rows("Specials") if str(r.get("yt_id") or "").strip() and str(r.get("status") or "").upper().startswith("PRIVATE")]
+    if not rows: return []
+    seen = PUB.yt_look([str(r["yt_id"]).strip() for r in rows])
+    if not seen: return []
+    out = []
+    for r in rows:
+        fid, vid = str(r.get("id") or ""), str(r.get("yt_id")).strip(); got = seen.get(vid) or {}
+        if got.get("privacy") != "public": continue
+        at = parse_iso(got.get("published")) or now; when = iso(min(at, now))
+        rec = _tried(fid)
+        if rec or r.get("kind") == KIND: _try(fid, dict(rec, private=False, first_only=False, first_dated=False, at=when), now)
+        p = next((d for _r, d in papers() if d.get("id") == fid), None)
+        if p and p.get("private"): p["private"] = False; _keep(p)
+        for u in st.rows(PUB.LEDGER):
+            if str(u.get("yt_id") or "") == vid and not str(u.get("public_at") or "").strip(): st.update_where(PUB.LEDGER, {"yt_id": vid}, {"public_at": when}); break
+        st.update("Specials", "id", fid, {"status": "POSTED"}); out.append(fid)
+        log(f"{fid}: it was private and YouTube shows it public since {when}: it counts as posted from now on", "INFO", fid)
+    return out
 
 def _kept_private(fid, private):
     """JOB K30 D: the film's own paper carries it (p["private"]): one once begun or sent as private, of the desk or standing still stays private, whichever job sends it and however often a send is put back."""
@@ -3869,7 +3939,8 @@ def send(row, private, now=None):
         log(f"comic film {fid}: YouTube did not say which channel our key opens: the film is not sent now", "INFO", fid); return {"status": was}
     if fresh and str(fresh.get("status") or "") == SENDING and str(was) != SENDING: was = SENDING      # another visit is sending it now (the row in hand is stale): the SENDING road below leaves it alone - never twice at once
     sent_as = old.get("private") if was == SENDING else None      # how the upload under way was asked
-    private = _kept_private(fid, (private or _first_painted(fid)) if sent_as is None else sent_as)      # JOB K30 D: the first painted one is written on the paper too, so a later one that goes up first changes nothing
+    only_first = bool(old.get("first_only")) if sent_as is not None else not private and _first_painted(fid)      # job 91 (2): private for no other reason than that it is the first painted one
+    private = _kept_private(fid, (private or only_first) if sent_as is None else sent_as)      # JOB K30 D: the first painted one is written on the paper too, so a later one that goes up first changes nothing
     wd = os.path.join(WORK, str(fid)); os.makedirs(wd, exist_ok=True)
     from whatifs import lastday as LD
     struck = LD.strike_until(now)      # JOB K22: a strike takes no upload until a known day: the film waits, nothing is tried or counted
@@ -3938,7 +4009,7 @@ def send(row, private, now=None):
     title = (old.get("title") if was == SENDING else None) or row["title"]
     if was != SENDING and not hf and (free := _free_title(row)) != title: title = free; desc, tags = _words(dict(row, title=title), dict(rec, title=title))
     sec = (old.get("sec") if was == SENDING else None) or row.get("sec")
-    _try(fid, {"n": n, "after": later_at, "first": first, "title": title, "sec": sec, "sha": _sha, "private": private, **({"at": at} if at else {}), **{k: old[k] for k in ("again", "yt_no", "struck") if old.get(k)}}, now)
+    _try(fid, {"n": n, "after": later_at, "first": first, "title": title, "sec": sec, "sha": _sha, "private": private, **({"first_only": True} if private and only_first else {}), **({"at": at} if at else {}), **{k: old[k] for k in ("again", "yt_no", "struck") if old.get(k)}}, now)
     store().update("Specials", "id", fid, {"status": SENDING, **({"title": title} if title != row["title"] else {})}); row = dict(row, title=title)
     try:
         if private: got = {"yt_id": PUB.yt_upload(path, title, desc, tags, privacy="private", ai_label=REL.ai_answer({"kind": KIND}), category="24"), "status": "PRIVATE (the desk looks at it and opens it)"}
@@ -4021,7 +4092,7 @@ def hold_dated(until, now=None):
     now = now or now_utc(); n = 0
     for r in store().rows("Specials"):
         fid, status = str(r.get("id") or ""), r.get("status")
-        if r.get("kind") != KIND or status not in ("POSTED", SENDING): continue
+        if r.get("kind") != KIND or status not in ("POSTED", SENDING, FIRST_DATED): continue      # job 104 (5): a dated first film loses its date in a pause too
         rec = _tried(fid); at = parse_iso(rec.get("at")); h = rec.get("hand") or {}
         if not at or at <= now or (until and at > until) or h.get("by") == "person" or h.get("his_hour"): continue
         vid = str(r.get("yt_id") or "").strip()
@@ -4066,7 +4137,7 @@ def resume_dated(now=None):
         try:
             stt = PUB.yt_status_full(vid) or {}; his = parse_iso(stt.get("publishAt")); seen = stt.get("privacyStatus")
             if his or seen in ("public", "unlisted"):      # he dated, opened or unlisted it meanwhile: it stands
-                _try(fid, dict(rec, at="" if seen == "unlisted" and not his else iso(his or now), was=""), now); store().update("Specials", "id", fid, {"status": "POSTED"}); continue
+                _try(fid, dict(rec, at="" if seen == "unlisted" and not his else iso(his or now), was=""), now); store().update("Specials", "id", fid, {"status": FIRST_DATED if rec.get("first_dated") and seen != "public" else "POSTED"}); continue
             at = _next_free(rec.get("was"), after, fid)
             if not at or not _handfile(fid) and not DOOR.may_go_public(fid, "R9", None, KIND, now=now, vid=vid)[0]:
                 log(f"long film {fid} stays held and private: no free day or no pass", "WARN", fid); continue
@@ -4078,7 +4149,7 @@ def resume_dated(now=None):
                     f"tap Schedule: https://studio.youtube.com/video/{vid}/edit", episode=fid, dedupe_key=f"uploads_private|pause|{fid}")
             continue
         _try(fid, dict(rec, at=at, was=""), now)
-        store().update("Specials", "id", fid, {"status": "POSTED"}); n += 1; after = parse_iso(at) + dt.timedelta(minutes=1)
+        store().update("Specials", "id", fid, {"status": FIRST_DATED if rec.get("first_dated") else "POSTED"}); n += 1; after = parse_iso(at) + dt.timedelta(minutes=1)
         from whatifs import notify as NT
         NT.close_key(f"uploads_private|pause|{fid}", "it has its new date")
         log(f"long film {fid} re-dated for {at}", "INFO", fid)
@@ -4887,11 +4958,11 @@ def room(now):
     week = sum(1 for r, d in P if (_alive(r) or row and str(r.get("short_id") or "").startswith("none")) and (t := parse_iso(d.get("begun") or r.get("ts"))) and now - t < dt.timedelta(days=7))
     from whatifs import paintalive as PA
     if _brake_row(P, now) and any(d.get("step") not in AHEAD_STEPS and not str(r.get("short_id") or "").startswith(("refused", "gaveway", "anew", "broken")) and (t := parse_iso(d.get("begun") or r.get("ts"))) and now - t < dt.timedelta(days=7) for r, d in P): return False
-    if begun(now) >= G.comic_month() > 0:      # Job 98: in a full month ONE film more, a hit's next part, where the money carries it: the number is no ceiling for it, the money is
+    if begun(now) >= G.comic_month(now) > 0:      # Job 98: in a full month ONE film more, a hit's next part, where the money carries it: the number is no ceiling for it, the money is
         if _owed() or _again_due(now) or not _first_next(now) or any(d.get("above") and (t := parse_iso(d.get("begun") or r.get("ts"))) and (t.year, t.month) == (now.year, now.month) for r, d in P): return False
         return week < week_most(now) and not FCT.held(now) and not _full_by_hand() and not _voice_rest(now) and (not S("PAINTED_ON", bool) or PA.affordable()) and G.one_more_film(now) and not _our_stop(now)
-    if begun(now) == G.comic_month() - 1 and now.day < LAST_PLACE_DAY and not _first_next(now): return False      # Job 98: until the 25th the month's last place is kept for a hit's next part
-    return begun(now) < G.comic_month() and week < week_most(now) and not FCT.held(now) and not _full_by_hand() and not _voice_rest(now) and (not S("PAINTED_ON", bool) or PA.affordable()) and (not G.long_first() or G.films_now(now) > 0) and not _our_stop(now)      # never one the money, fal's purse and the machine cannot carry whole
+    if begun(now) == G.comic_month(now) - 1 and now.day < LAST_PLACE_DAY and not _first_next(now): return False      # Job 98: until the 25th the month's last place is kept for a hit's next part
+    return begun(now) < G.comic_month(now) and week < week_most(now) and not FCT.held(now) and not _full_by_hand() and not _voice_rest(now) and (not S("PAINTED_ON", bool) or PA.affordable()) and (not G.long_first() or G.films_now(now) > 0) and not _our_stop(now)      # never one the money, fal's purse and the machine cannot carry whole
 
 def run(now=None, hand=False):
     """One job of the comic films. hand = started by hand (LONG_ALONE "comic..."): its film goes up private. Never raises."""

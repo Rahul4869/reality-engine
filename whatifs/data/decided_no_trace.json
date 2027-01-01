@@ -404,5 +404,6 @@
   "PAINT_FINE_ON": "which painter drew a picture stands in the film's paper (fine_bought) and in Cost_Log; with no money left over Google paints everything by rule, so a film without it is no fault",
   "PAINT_CONTACT_ON": "a drawing switch of paintlive/paintseat: figures are seated in light, ground and water while a frame is drawn, a film holds no mark of it",
   "ODD_MINUTE_ON": "it is no law of a film's paper this check counts: the planned hour itself shows it (never a quarter mark), and whatifs/reachhelps.py writes its line on the log tab; decided.json holds 35 entries at most (tests/test_decided_28dec.py) and was at 32",
-  "IDEA_JUDGE_CHECK_ON": "it runs once for a model and wording of the judge and then has nothing to do for weeks, so no weekly mark is owed: its row on tab Stories says what it found; decided.json holds 36 entries at most (tests/test_decided_28dec.py)"
+  "IDEA_JUDGE_CHECK_ON": "it runs once for a model and wording of the judge and then has nothing to do for weeks, so no weekly mark is owed: its row on tab Stories says what it found; decided.json holds 36 entries at most (tests/test_decided_28dec.py)",
+  "WHO_WATCHES_ON": "who watches each long film (age and sex) stands on its row of tab Stories, kind whowatches; tests/test_whowatches_1jan.py proves it, a film holds no mark of it"
 }

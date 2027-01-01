@@ -1821,6 +1821,14 @@ def _batch_close(bid, headers, episode=None, custom=""):
     except Exception as e:
         log(f"batch {bid}: ended, results not read ({str(e)[:120]})", "WARN", episode); return "open"
 
+def _look_gone(role, e, tried):
+    """Job 107 (3): a look whose model answers 'not found' (404) walks the road a text call walks (_refresh_models -> discover_models -> drift.revive): the role's
+    next model of its own tier that answers is switched in and asked ONCE more; none answers = drift.gone tells him the same day (one card a day for the role).
+    Never a cheaper model in a judge's place, and never a look passed unjudged: the caller still gets None. -> True when a new model stands for the role."""
+    if role in tried or not re.search(r"\b404\b|not[_ ]found", str(e), re.I): return False
+    tried.add(role); was = model(role); _refresh_models(role)
+    return bool(model(role)) and model(role) != was
+
 VISION_ROLES = ("gem_flash", "gem_pro", "gem_flash")      # ask_vision's roads, in order: Flash, then Pro, then Flash again (JOB 52: the stills proof asks Flash alone)
 
 @_one_look
@@ -1836,16 +1844,18 @@ def ask_vision(system, prompt, images, episode=None, roles=VISION_ROLES, think=N
     from whatifs.governor import monthly_cap_reached
     if monthly_cap_reached(maintenance=True): return None      # v8.3: the picture check of an episode that is already paid for may use the small reserve above the cap (about Rs 1)
     if getattr(COST_AS, "name", ""): _CUR.task = _cost_role("vision")
-    gone = set(); _CALL.down = ""                              # the models whose answer was lost: the same look is not bought of them twice (core.lost)
+    gone = set(); _CALL.down = ""; walked = set()              # the models whose answer was lost: the same look is not bought of them twice (core.lost)
     for k, role in enumerate(roles):
         if role in gone: continue
         if k and room is not None and not room(role):
             log(f"vision check: no room in the film's money for the road via {role}: no answer", "WARN", episode); break
-        try: return parse_json(_gemini(role, system, prompt, 4000, 0.1, False, True, images=images, episode=episode, think=think))
-        except Exception as e:
-            if lost(e): gone.add(role)
-            _CALL.down = str(e)[:300]                          # why this thread's look had no answer (vision_down)
-            log(f"vision check via {role} failed: {e}", "WARN", episode); time.sleep(8)
+        for _again in (0, 1):
+            try: return parse_json(_gemini(role, system, prompt, 4000, 0.1, False, True, images=images, episode=episode, think=think))
+            except Exception as e:
+                if lost(e): gone.add(role)
+                _CALL.down = str(e)[:300]                          # why this thread's look had no answer (vision_down)
+                log(f"vision check via {role} failed: {e}", "WARN", episode)
+                if not (_again == 0 and role not in gone and _look_gone(role, e, walked)): time.sleep(8); break      # job 107 (3): its model is gone: its successor is asked once
     return None
 
 def vision_down():
@@ -1869,16 +1879,22 @@ def ask_video(system, prompt, youtube_url, seconds=60, episode=None, role="gem_f
     from whatifs.governor import monthly_cap_reached
     if monthly_cap_reached(maintenance=False): return None
     if getattr(COST_AS, "name", ""): _CUR.task = _cost_role(role)
-    try:
-        if os.path.isfile(str(youtube_url)):
-            if os.path.getsize(youtube_url) + len(str(system)) + len(str(prompt)) > INLINE_MAX * 3 // 4:      # base64 grows the file by a third: the request stays under 20 MB
-                log(f"video look: {os.path.basename(str(youtube_url))} is too large to send inline - not sent", "WARN", episode); return None
-            ext = os.path.splitext(str(youtube_url))[1].lower(); mime = {".wav": "audio/wav", ".mp3": "audio/mp3", ".m4a": "audio/m4a", ".aac": "audio/aac"}.get(ext, "video/mp4")      # REVIEW1 B5: the types Google's audio page lists (read 11 Dec 2026): M4A is audio/m4a, never audio/aac
-            parts = [{"inlineData": {"mimeType": mime, "data": _b64(youtube_url)}}, {"text": prompt}]
-            return parse_json(_gemini(role, system, prompt, max_tokens, 0.2, False, True, episode=episode, parts=parts, think=think,
-                                      video=(None, 0, "low")))      # the parts are sent; the third member asks LOW media resolution (whatifs.stranger prices its frames at it)
-        return parse_json(_gemini(role, system, prompt, max_tokens, 0.2, False, True, episode=episode, video=(youtube_url, seconds, "low" if low else None, tail) if tail else (youtube_url, seconds, "low") if low else (youtube_url, seconds), think=think))
-    except Exception as e: _CALL.down = str(e)[:300]; log(f"video look failed: {str(e)[:160]}", "WARN", episode); return None
+    walked = set()
+    while True:
+        try: return _video_once(system, prompt, youtube_url, seconds, episode, role, max_tokens, think, low, tail)
+        except Exception as e:
+            _CALL.down = str(e)[:300]; log(f"video look failed: {str(e)[:160]}", "WARN", episode)
+            if not _look_gone(role, e, walked): return None      # job 107 (3): a judge whose model is gone walks to its successor once, or he is told the same day
+
+def _video_once(system, prompt, youtube_url, seconds, episode, role, max_tokens, think, low, tail):
+    if os.path.isfile(str(youtube_url)):
+        if os.path.getsize(youtube_url) + len(str(system)) + len(str(prompt)) > INLINE_MAX * 3 // 4:      # base64 grows the file by a third: the request stays under 20 MB
+            log(f"video look: {os.path.basename(str(youtube_url))} is too large to send inline - not sent", "WARN", episode); return None
+        ext = os.path.splitext(str(youtube_url))[1].lower(); mime = {".wav": "audio/wav", ".mp3": "audio/mp3", ".m4a": "audio/m4a", ".aac": "audio/aac"}.get(ext, "video/mp4")      # REVIEW1 B5: the types Google's audio page lists (read 11 Dec 2026): M4A is audio/m4a, never audio/aac
+        parts = [{"inlineData": {"mimeType": mime, "data": _b64(youtube_url)}}, {"text": prompt}]
+        return parse_json(_gemini(role, system, prompt, max_tokens, 0.2, False, True, episode=episode, parts=parts, think=think,
+                                  video=(None, 0, "low")))      # the parts are sent; the third member asks LOW media resolution (whatifs.stranger prices its frames at it)
+    return parse_json(_gemini(role, system, prompt, max_tokens, 0.2, False, True, episode=episode, video=(youtube_url, seconds, "low" if low else None, tail) if tail else (youtube_url, seconds, "low") if low else (youtube_url, seconds), think=think))
 
 def ask_sheet(system, prompt, youtube_url, seconds=60):
     """v12 V5 (the Observatory): Gemini Flash watches the first `seconds` of ONE public video at low resolution and answers the closed sheet.

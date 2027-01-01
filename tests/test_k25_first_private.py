@@ -42,7 +42,8 @@ def test_an_older_look_that_is_up_does_not_count_as_the_first_painted_film(roads
 
 
 def test_the_second_painted_film_goes_the_public_road(roads):
-    _film("SC0", yt_id="old")
+    from whatifs import publicdoor as DOOR
+    _film("SC0", yt_id="old"); core.store().update("Specials", "id", "SC0", {"status": "POSTED"}); DOOR.record("SC0", "pass", digest="d0")      # job 91 (2): the first one passed and went the ordinary road
     CF.send(_film("SC1"), False, NOW)
     assert [r[0] for r in roads] == ["public road"] and roads[0][2]
 

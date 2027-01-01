@@ -511,6 +511,8 @@ def tick():
             from whatifs import silence as SIL; SIL.tick(paused=True)
         except Exception as x: log(f"the silence alarm skipped: {scrub(x)}", "WARN")
         clocks()
+        try: NT.flush_paused()                                         # job 91 (1): a balance, a key or a credit that ends and a stopped pipeline still reach him, after the quiet hours
+        except Exception as x: log(f"the warnings of the pause were not delivered: {scrub(x)}", "WARN")
         if S("TWO_SCREENS_ON", bool):                                  # v12 B-OWNER (R17 (11 d)): while paused he still hears - his desk, the morning message
             try: NT.pause_words()                                      # ... never an hour at which something goes public (24 Dec 2026)
             except Exception as x: log(f"the hours on the open cards were not taken out: {scrub(x)}", "WARN")
@@ -561,6 +563,15 @@ def tick():
     try:                                                        # M9c: the long films the pause took off their date get their next free days
         from whatifs import comicfilm as CFR; CFR.resume_dated()
     except Exception as x: log(f"the long films of the pause were not dated again: {scrub(x)[:120]}", "WARN")
+    try:                                                        # job 91 (2): the first painted film that nobody opened takes its day after PAINT_FIRST_WAIT_H hours
+        from whatifs import comicfilm as CFW; CFW.first_wait()
+    except Exception as x: log(f"the first painted film was not looked at: {scrub(x)[:120]}", "WARN")
+    try:                                                        # job 102: who watches our films (age and sex) and which wish a long film touched
+        from whatifs import whowatches as WHOW; WHOW.read()
+    except Exception as x: log(f"who watches was not read: {scrub(x)[:120]}", "WARN")
+    try:                                                        # job 91 (6): a film sent private that a person opened on YouTube counts as posted
+        from whatifs import comicfilm as CFS; CFS.seen_public()
+    except Exception as x: log(f"the private films were not looked at on YouTube: {scrub(x)[:120]}", "WARN")
     try:                                                        # v12 V4b step 6 (memo 3.6, THE READING): every hour, before any model call - a long video's
         from whatifs.org import appetite as APP                 # views, likes, comments and asking authors in its hours 1 to 48 (a failed read writes nothing)
         APP.read(now_utc())

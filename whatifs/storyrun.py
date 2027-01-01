@@ -3,7 +3,7 @@
 # winner's follow-up, the money door, the record, Drive, the ladder, his card, Publishing. New here: what a story costs, its plan and its film, and which of the old checks it is asked. Only a broken film is held.
 from __future__ import annotations
 import copy, datetime as dt, json, os, re, shutil, subprocess, tempfile
-from whatifs.core import DISK_FULL, S, WORK, disk_full, iso, log, now_utc, parse_iso, quiet, scrub, store
+from whatifs.core import cost_rows, DISK_FULL, S, WORK, disk_full, iso, log, now_utc, parse_iso, quiet, scrub, store
 from whatifs import direction as DIR, handback as HB, stagefilm as SF, storycover as COVER, storylift as LIFT, storyshort as ST, storysound as SS
 
 FORM = "D"                              # a story is a KIND of form D (its film judge is the proven one); its row says so in the column slate (storyshort.told)
@@ -440,7 +440,7 @@ def past_inr(name, ep, taken=0.0):
     most = S("STORY_FILM_MAX_INR", float)
     if most <= 0: return 0.0
     tries, stopped = {str(r.get("short_id")) for r in ST.rows() if str(r.get("id")) == name} - {ep, ""}, stopped_tries(name, ep); inr = lambda r: float(r.get("inr") or 0)
-    rows = [r for r in store().rows("Cost_Log") if r.get("basis") != "summary" and G._film_of(r) in tries]
+    rows = [r for r in cost_rows(store().rows("Cost_Log")) if r.get("basis") != "summary" and G._film_of(r) in tries]
     seen = sum(inr(r) for r in rows if G._film_of(r) in stopped and CG.stage_of(r.get("item"), r.get("provider")) == "visuals")
     return round(max(min(float(taken), seen), sum(map(inr, rows)) - most, 0.0), 2)
 
