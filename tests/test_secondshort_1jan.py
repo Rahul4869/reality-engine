@@ -1,0 +1,92 @@
+"""A film's second Short is made three days after the film wherever it is paid for without touching a long film still owed (scenecut.carried); where it is not, the rule of before holds. Everybody here is invented; no key, no network."""
+import datetime as dt
+import pytest
+from whatifs import comicfilm as CF, core, freemotion as FM, governor as G, outbook as OB, paintalive as PA, scenecut as SC
+from tests.test_k23_month_money import jan, january_cells, machine, pay      # noqa: F401 (jan is a fixture)
+from tests.test_longmoney_26dec import T
+
+LID, D = "SC20270106000001", dt.timedelta(days=1)
+
+
+def public(lid, at, views="40", shorts=("SHa",)):
+    core.store().append("Specials", [{"ts": core.iso(at), "id": lid, "kind": "setfilm", "format": "comic", "title": "What if", "yt_id": "vid" + lid[-8:], "status": "POSTED", "views_7d": views},
+                                     *({"ts": core.iso(at + D), "id": ep, "kind": "short", "yt_id": "vs" + ep, "views_7d": "30", "status": "POSTED"} for ep in shorts)])
+    SC._keep(lid, {"made": [{"ep": ep, "scene": k + 2, "at": core.iso(at + D)} for k, ep in enumerate(shorts)], "now": None, "no": ""}, at)
+
+
+@pytest.fixture
+def late(jan, setting, monkeypatch):      # noqa: F811
+    """10 January: a film four days public with 40 views and its first Short; the month's machine is used up by films, other makers stand ready and the rupees of every film still owed are there."""
+    january_cells(setting); setting("SCENE_ON", "TRUE"); setting("COMIC_FILMS_MONTH", "9"); jan[0] = T("2027-01-10 06:00"); public(LID, jan[0] - 4 * D); machine(44.0)
+    monkeypatch.setattr(PA, "month_inr", lambda n: 100.0 * n); monkeypatch.setattr(PA, "stop_holds", lambda n, price: True); monkeypatch.setattr(SC, "phone_inr", lambda: 110.0, raising=False); beside = {"on": True}
+    monkeypatch.setattr(PA, "phone_beside", lambda lid: beside["on"], raising=False); return type("W", (), {"now": jan, "beside": beside})()
+
+
+def test_a_film_nobody_watches_gets_its_second_short_on_the_third_day_where_it_is_paid_for(late):
+    now = late.now[0]; assert SC._machine_short(now) and G.long_kept(now) == 8 and SC.room(now) == 1      # the machine alone carries none
+    assert SC.due(now) == LID and SC.room(now, LID) == 2
+    assert SC.due(now - 1.1 * D) == ""      # the third day is waited for
+
+
+def test_the_month_s_count_and_the_switches_still_hold_it(late, setting, monkeypatch):
+    from whatifs import monday as MON
+    now = late.now[0]; setting("SCENE_SHORTS_MONTH", "1"); assert SC.due(now) == ""
+    setting("SCENE_SHORTS_MONTH", "20"); assert SC.due(now) == LID; monkeypatch.setattr(CF, "week_most", lambda n: 5); setting("COMIC_WEEK_FIRST", "3"); setting("COMIC_WEEK_THEN", "5"); assert SC.due(now) == ""
+    monkeypatch.setattr(CF, "week_most", lambda n: 3); monkeypatch.setattr(MON, "second_ok", lambda: False); assert SC.due(now) == ""
+
+
+def test_the_machine_named_alone_is_the_rule_of_before(late):
+    now = late.now[0]; late.beside["on"] = False
+    for views in ("40", "1600"): core.store().update("Specials", "id", LID, {"views_7d": views}); assert SC.room(now, LID) == 1 and SC.due(now) == "" and not SC.carried(LID, now)
+
+
+def test_without_the_money_there_is_none_and_the_next_long_film_is_made(late):
+    now = late.now[0]; n = G.long_kept(now); spare = G.film_room_inr(now=now) - G.long_keep_inr(n); pay("OTHER", spare - 200.0, now); OB.forget()
+    assert not SC.carried(LID, now) and SC.due(now) == "" and CF.room(now)
+
+
+def test_its_own_films_stop_holds_it(late):
+    now = late.now[0]; pay(LID, SC._film_stop(LID) - 120.0, now); OB.forget(); assert not SC.carried(LID, now)
+
+
+def test_no_second_short_ever_takes_a_film_from_the_month(late):
+    """Whatever the month has left: where one is carried, its rupees can be spent and as many films are still paid for; also in a month that wants more films than its money carries."""
+    from whatifs import flowplan as FP
+    now = late.now[0]; seen = set(); low = set(); cost = FP.short_inr() + 110.0 + G.film_short_inr()
+    for k in range(60):
+        n, yes = G.long_kept(now), SC.carried(LID, now); seen.add(yes)
+        if yes: pay("TRY", cost, now); OB.forget(); assert G.long_kept(now) == n, k; pay("TRY", -cost, now); OB.forget()
+        low.add(yes and n < 8)
+        pay("OTHER", 200.0, now); OB.forget()
+    assert seen == low == {True, False}
+
+
+def test_a_hit_s_next_scene_is_carried_the_same_way(late, monkeypatch):
+    now = late.now[0]; monkeypatch.setattr(SC, "follow_order", lambda now=None, lid="": {"video_key": "SHa"}); monkeypatch.setattr(SC, "scene_of", lambda row: LID); assert SC.follow_due(now) == LID
+    late.beside["on"] = False; assert SC.follow_due(now) == ""
+
+
+def test_what_cannot_be_read_is_the_rule_of_before(late, monkeypatch):
+    monkeypatch.setattr(G, "film_room_inr", lambda *a, **k: (_ for _ in ()).throw(OSError("away"))); assert not SC.carried(LID, late.now[0]) and SC.due(late.now[0]) == ""
+
+
+def test_a_short_that_finds_no_room_steps_back_and_is_not_lost(late, monkeypatch):
+    """It was asked first at every job and left out after WAIT_D days, and after two such losses its film got none."""
+    from whatifs import publicdoor as DOOR, publish as PUB
+    now = late.now[0]; other = "SC20270107000001"; public(other, now - 2 * D, shorts=()); begun = {"ep": "SHx", "scene": 5, "scenes": [5], "tries": 0, "since": core.iso(now - 2.9 * D), "about": {}, "alive_asked": True}
+    SC._keep(LID, {"made": [], "now": begun, "no": ""}, now); assert SC.due(now) == LID
+    monkeypatch.setattr(PUB, "yt_status", lambda v: "public"); monkeypatch.setattr(DOOR, "may_start", lambda *a, **k: (False, "no money for it")); kept = {"script": 1, "voice": 1}
+    monkeypatch.setattr(SC.SF, "_back", lambda *a, **k: kept); monkeypatch.setattr(SC, "_load", lambda p: {}); assert SC.run(LID, now)["skipped"] == "no room"
+    assert SC.due(now) == other and SC.due(now + dt.timedelta(hours=7)) == LID      # the other film's first Short meanwhile, then this one again
+    for d in range(1, 9): assert SC.run(LID, now + d * D)["skipped"] == "no room"
+    assert SC._state(LID)["now"]["ep"] == "SHx" and not SC._state(LID)["made"]
+
+
+def test_a_short_is_made_while_the_long_film_waits_for_github_s_minutes(late, setting, monkeypatch):
+    from whatifs import builds as BLD, machine_time as MT, manage as MG, setfilm as SF
+    now = late.now[0]; sent = []; done = []; setting("COMIC_ON", "TRUE"); setting("SET_LAST_DISPATCH", ""); setting("PAUSED", "FALSE"); monkeypatch.setattr(BLD, "his_key_expired", lambda: False); monkeypatch.setattr(BLD, "dispatch", lambda *a, **k: sent.append(a) or True)
+    monkeypatch.setattr(CF, "due", lambda *a, **k: "film"); monkeypatch.setattr(MT, "_private", lambda: True); monkeypatch.setattr(MT, "held", lambda *a: None); room = {"ok": False}; monkeypatch.setattr(MT, "room", lambda kind, now=None: (room["ok"], "few minutes are left"))
+    monkeypatch.setattr(CF, "run", lambda *a, **k: done.append("film") or {"ok": True}); monkeypatch.setattr(SC, "run", lambda lid, now=None: done.append(lid) or {"ok": True}); monkeypatch.setattr("whatifs.baitclip.due", lambda now=None: False)
+    assert SF.start(now) and len(sent) == 1; SF.run(now); assert done == [LID]
+    monkeypatch.setattr(SC, "due", lambda *a, **k: ""); setting("SET_LAST_DISPATCH", ""); assert not SF.start(now) and len(sent) == 1      # no Short is due: nothing starts, as before
+    room["ok"] = True; assert SF.start(now); SF.run(now); assert done == [LID, "film"]

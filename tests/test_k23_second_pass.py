@@ -129,6 +129,8 @@ def test_a_second_short_takes_the_months_machine_only_for_a_film_strangers_watch
     core.store().append("Specials", [{"ts": core.iso(now - dt.timedelta(days=5)), "id": lid, "kind": "setfilm", "format": "comic", "title": "What if", "yt_id": "vidfilm0001", "status": "POSTED", "views_7d": "40"},
                                      {"ts": core.iso(now), "id": "SHa", "kind": "short", "yt_id": "vidshort111", "views_7d": "30", "status": "POSTED"}])
     SC._keep(lid, {"made": [{"ep": "SHa", "scene": 2}], "now": None, "no": ""}, now)
-    assert SC.room(now) == 2 and SC.due(now) == ""      # four days public and nobody watches: its dollars are the next film's
+    used = FM.used_usd(); setting("FREE_MOTION_LIMIT_USD", "44"); assert SC.room(now) == 1 and SC.due(now) == ""      # four days public and nobody watches: its dollars are the next film's
+    setting("FREE_MOTION_LIMIT_USD", "200"); assert used == FM.used_usd() and SC.room(now) == 2 and SC.due(now) == lid      # 1 Jan 2027: left over once every film still owed and its own first Short have theirs (scenecut.carried)
+    monkeypatch.setattr(SC, "carried", lambda *a: False); assert SC.room(now) == 2 and SC.due(now) == ""
     core.store().update("Specials", "id", lid, {"views_7d": "1600"}); assert SC.due(now) == lid
     setting("PAINTED_ON", "FALSE"); core.store().update("Specials", "id", lid, {"views_7d": "40"}); assert SC.due(now) == lid      # no shared machine: the second Short after three days, as before

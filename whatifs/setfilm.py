@@ -757,6 +757,7 @@ def run(now=None, by_hand=False):
     try: owed = not by_hand and SCN.hurried(now)      # K45: a follow-up has a clock: its scene is drawn before the next step of a long film
     except Exception as x: _swallowed(our_fault(x)); owed = False; log(f"whether a follow-up is owed was not read: {type(x).__name__}: {scrub(x)[:160]}", "WARN")
     if owed: return SCN.run(SCN.due(now), now)
+    if not by_hand and not paused() and CF.due(now) == "film" and _minutes_held() and _scene(now): return SCN.run(SCN.due(now), now)      # 1 Jan 2027: start() sent this job for the Short, the film waits for its minutes
     if (by_hand and CF.by_hand()) or (not by_hand and not paused() and CF.due(now)): return CF.run(now, hand=by_hand)      # Job 74: the comic film's own road (by hand: LONG_ALONE "comic", up private)
     what = _alone_due(now, paused=True) if by_hand else "" if paused() else due(now); p = SPL.current() if what else None; ep = f"SF{now:%Y%m%d%H%M}"
     try:
@@ -777,6 +778,17 @@ def run(now=None, by_hand=False):
     except Exception as x: _swallowed(our_fault(x)); log(f"sets: the job broke: {type(x).__name__}: {scrub(x)[:200]}", "WARN"); return {"ok": False, "why": scrub(x)[:200]}
     return {"ok": False, "skipped": "nothing is due"}
 
+def _minutes_held():
+    """Why no long film's job may begin now, "" = it may: it never takes the minutes of a private repository that the releases and the clock need."""
+    from whatifs import machine_time as MT
+    if not MT._private(): return ""
+    ok, why = MT.room("produce"); return "" if ok else why or "no machine time"
+
+def _scene(now):
+    """"scene" when a film has a Short to be made now."""
+    from whatifs import scenecut as SC
+    return "scene" if S("SCENE_ON", bool) and SC.due(now) else ""
+
 def start(now=None):
     """The tick: one job of special.yml when something is due, never while he is paused, GAP_H apart (the workflow holds these jobs in a queue of their own). True when started."""
     from whatifs import baitclip as BC, builds as BLD, manage as MG, notify as NT, publicdoor as DOOR
@@ -788,8 +800,6 @@ def start(now=None):
     from whatifs import comicfilm as CF, machine_time as MT
     if work in ("film", "write") or work == "comic" and CF.due(now) == "film":      # JOB K22: only the making of a long film is held, never the sending of a finished one
         if BLD.his_key_expired(): work = ""      # its job could not start the drawing machines: everything paid for it would be lost (the key's own card tells him)
-        elif MT._private():      # a long film's job never takes the minutes the releases and the clock need
-            ok, why = MT.room("produce")
-            if not ok: MT.held("produce", why); work = ""
+        elif why := _minutes_held(): MT.held("produce", why); work = _scene(now)      # the film alone is held: a Short is not asked for these minutes
     if not (work or BC.due(now)) or not BLD.dispatch("special.yml", {"kind": "set"}): return False
     set_setting("SET_LAST_DISPATCH", iso(now)); return True

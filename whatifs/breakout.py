@@ -238,7 +238,8 @@ def reel_hit(n, others, sig=None):
 def _has_place(key, now):
     """May this Reel's Short have a follow-up INSIDE the month? Only a scene Short: its follow-up is its film's next scene and takes one of the month's places (scenecut.follow_due), never one on top; not in a full month nor past the month's money."""
     from whatifs import governor as G, scenecut as SC
-    if not SC.scene_of(SC._special(key)) or SC._month_made(now) >= S("SCENE_SHORTS_MONTH", int) or SC._machine_short(now): return False
+    lid = SC.scene_of(SC._special(key))
+    if not lid or SC._month_made(now) >= S("SCENE_SHORTS_MONTH", int) or SC._machine_short(now) and not SC.carried(lid, now): return False
     return not G.costs_unread() and G.own_spend_inr() < G.cap_inr()
 
 def _about(key):
