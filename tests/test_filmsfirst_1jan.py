@@ -75,7 +75,7 @@ def test_a_month_day_by_day_no_film_is_refused_for_a_short(month, monkeypatch):
     price = G.long_price(); monkeypatch.setattr(G, "long_price", lambda margin=False: price); monkeypatch.setattr(PA, "month_inr", lambda n, shorts=0: 0.0); monkeypatch.setattr(PA, "stop_holds", lambda n, p: True); planned = G.long_kept(JAN1); made = shorts = 0
     for d in range(31):
         now = month[0] = JAN1.replace(day=d + 1)
-        if made < planned and d % 3 == 0:
+        if made < planned and d % 2 == 0:
             ok, why = G.extras_allowed(price, kind="film", ref=f"SCF{made}"); assert ok, (d, made, why); film(f"SCF{made}", price, now); made += 1
         for inr in (G.film_short_inr(), G.film_short_inr() + FP.short_inr()):
             if SH._budget_ok(inr, now)[0]: pay(f"SH{d}", inr, now); shorts += 1
