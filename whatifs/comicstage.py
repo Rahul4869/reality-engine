@@ -668,5 +668,6 @@ def film(rows, places, clock, out, lib=None, fps=SR.FPS, procs=None, notes=None,
     if share is not None: return ""
     lst = out + ".list.txt"
     with open(lst, "w", encoding="utf-8", newline="\n") as f: f.write(joined_list(paths))
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", lst, "-c:v", "copy", "-an", "-movflags", "+faststart", out], check=True, timeout=900)
+    from whatifs import filefix as FIX
+    FIX.join(paths, out, lst)      # K86: copied only with the very same headers
     return out

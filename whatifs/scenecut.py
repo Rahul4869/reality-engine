@@ -3,7 +3,7 @@
 # (booked in the film's own stop; code picks alone if it fails or money is short). Its hook words and title are written per Short by one small call of the film's writer (hook_words, booked in the same stop), picked by code law, else the film's wish shortened by code.
 # The road of one scene, each step kept before the next: chosen (tab Stories, kind "scenecut") -> drawn (1080 x 1920, kept in Drive) -> sound + hook + captions -> Specials -> Publishing.
 from __future__ import annotations
-import copy, datetime as dt, json, os, re, shutil, statistics, subprocess
+import copy, datetime as dt, itertools, json, os, re, shutil, statistics, subprocess
 import requests
 
 from whatifs.core import S, WAIT_D, WORK, _swallowed, cap_words, iso, log, now_utc, our_fault, parse_iso, scrub, store, whole_words
@@ -1631,7 +1631,7 @@ def hook_on(text, silent, path, eyes=()):
         if (foot := RD.free_foot(E, SIZE[0] - 2 * EDGE, tall, 0, sky=True)) is not None: return RD.hook(text, path, (foot - tall, foot))
     return RD.hook(text, path, (RD.TOP_ROW, RD.TOP_ROW + 100))
 
-def join(silent, sound, ass, out, seconds, hook_png=None, back=False, stand_png=None, stand_to=None):
+def join(silent, sound, ass, out, seconds, hook_png=None, back=False, stand_png=None, stand_to=None, cuts=(), loops=False):
     """The drawn picture, the opening hook, the words on it and the sound: the Short's file. back = its words do not lead into its start: its last moment turns into its first picture (31 Dec 2026, C1-2), so that it comes round without a jump; nothing runs backwards."""
     from whatifs import shortab as AB, shorts2 as SH
     fd = AB.fonts_dir()
@@ -1666,6 +1666,8 @@ def join(silent, sound, ass, out, seconds, hook_png=None, back=False, stand_png=
     subprocess.run(cmd, check=True, timeout=900)
     from whatifs import shortab as AB
     AB.level(out, (*SH.CLEAN, "-movflags", "+faststart"))      # RULES 7
+    from whatifs import filefix as FIX      # K86: loops = its words lead into its own start: only then is its end held to its start; every other Short goes softly out (end_fade)
+    FIX.finish(out, cuts=cuts, loops=loops)
     return out
 
 COVER_OPEN = frozenset(w.lower() for w in DANGLE) | frozenset("can could will would shall should may might must is are am was were be been being have has had do does did got every each any some no between when while if than then only who what which how because about over under after before until without through like".split())      # words a cover never ends on when its title went on
@@ -1830,7 +1832,8 @@ def draw(sheet, wd, out):
         parts.append(p_out)
     lst = os.path.join(wd, "parts.list.txt")
     with open(lst, "w", encoding="utf-8", newline="\n") as f: f.write("".join(f"file '{os.path.abspath(x)}'\n".replace("\\", "/") for x in parts))
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", lst, "-c:v", "copy", "-an", "-movflags", "+faststart", out], check=True, timeout=900)
+    from whatifs import filefix as FIX
+    FIX.join(parts, out, lst)
     for x in parts + [lst]:
         if os.path.exists(x): os.remove(x)
     return out
@@ -2662,7 +2665,8 @@ def _finish(lid, st, p, long_, script, voice, wd, src, silent, now, joined=False
         low = TEASE.small(p, place); low = low if low or place == "meta" else small_writing(script, ep, str(long_.get("title") or ""), silent, total, MEND.last_words(script, p, long_.get("title")), standing=bool(stand_png))
         return captions(said, os.path.join(wd, "captions.ass" if place == "youtube" else "captions_meta.ass"), small=low, hero=hero_names(script), hook=p.get("hook") or "", eyes=eyes and eyes + stood, hook_box=hook_box)
     ass = letters()
-    joins = lambda place="youtube": join(silent, mix, ass if place == "youtube" else letters(place), os.path.join(wd, f"{ep}.mp4" if place == "youtube" else f"{ep}_meta.mp4"), total, hook_png=hook_png, back=not p.get("loops"), stand_png=stand_png, stand_to=film_line[0][0] if film_line else None)
+    joins = lambda place="youtube": join(silent, mix, ass if place == "youtube" else letters(place), os.path.join(wd, f"{ep}.mp4" if place == "youtube" else f"{ep}_meta.mp4"), total, hook_png=hook_png, back=not p.get("loops"), stand_png=stand_png, stand_to=film_line[0][0] if film_line else None,
+                                         loops=bool(p.get("loops")), cuts=[*(c - lead for c in itertools.accumulate(n for _a, _b, n in parts[:-1])), *([film_line[0][0]] if film_line else [])])
     out = joins()
     def for_meta():
         """K85: Instagram and Facebook get a file of their own, from the same picture and sound: no look, no money. Could it not be made, YouTube's file goes everywhere, so its last words are made true everywhere. True = that happened."""

@@ -2363,7 +2363,8 @@ def film(p, script, v, wd, share=None, store=True, kept=None):
     with open(lst, "w", encoding="utf-8", newline="\n") as f:
         from whatifs import comicstage as CG
         f.write(CG.joined_list(paths))      # RULES 38 (b): the painted road joined the same way
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", lst, "-c:v", "copy", "-an", "-movflags", "+faststart", out], check=True, timeout=900)
+    from whatifs import filefix as FIX      # K86: copied only where every segment has the very same headers
+    FIX.join(paths, out, lst)
     upright_count(p, script, wd)
     bad = sorted(set(safe_shots) | set((script.get("painted") or {}).get("safe") or ())) if safe_shots else []
     if p and bad and _safe_unfinished(script, v, bad):

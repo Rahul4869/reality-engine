@@ -16,7 +16,9 @@ TOTAL_MOST = 58.0                                 # story and teaser together at
 SAY_S = (1.2, 4.5)                                # the narrator's sentence, by the voices' clock
 EARLY = 0.8                                       # nothing of the teaser from the film's last fifth (its answer lives there)
 LEAD_S, TAIL_S = 0.4, 0.3                         # the sentence begins so long into the teaser and ends at least so long before its end
+HUSH_S = 0.9                                      # K86: before a line of the film's next danger nothing is said for so long
 RING_S = 0.25                                     # the film's sound comes up so long before the story's last frame, under its ring
+HUSH_BED_DB = -26.0                               # K86: under a danger line the film's own sound is air alone: its words there are not heard
 BED_DB, BED_ALONE_DB = -14.0, -4.0                # the film's own sound under the sentence; where no sentence is said
 LOOK_ROLE, LOOK_TOKENS, LOOK_MOST = "flash", 300, 5
 MOVE_LEAST = 1.5                                  # mean change of grey level between pictures a quarter second apart: under it the window does not move clearly (ESTIMATED on drawn test pictures)
@@ -125,13 +127,13 @@ LEARN_EACH = 6                                    # JOB 116: after so many read 
 END_WORDS = {**POINTERS, "sub": "SUBSCRIBE.", "follow": "FOLLOW."}
 
 
-def end_reading(rows, specials=None):
+def end_reading(rows, specials=None, mark="tease_end"):
     """JOB 116: per last row (turns tease_end), of 1,000 views of its read Shorts how many went on to the film (went: the film's views through the Shorts player's link) and how many subscribed
     (subscribersGained of that Short, day by day in its Lifetime row's days): {end: {"n", "went" (None = no film's sources read), "subs"}}."""
     from whatifs.core import safe_rows
     specials = specials if specials is not None else safe_rows("Specials"); turn = {str(r.get("id")): str(r.get("turns") or "") for r in specials}; got = {}
     for r in rows:
-        m = re.search(r"(?:^|;)tease_end=(\w+)", turn.get(str(r.get("video_key")), ""))
+        m = re.search(rf"(?:^|;){mark}=(\w+)", turn.get(str(r.get("video_key")), ""))
         if not m or r.get("kind") not in (None, "", "short"): continue
         try:
             days = json.loads(r.get("days") or "[]"); v = sum(float(d[1]) for d in days); subs = sum(float(d[5]) for d in days if len(d) > 5)
@@ -322,6 +324,57 @@ def motion(path, a, b, vf=None):
     return max([float(np.abs(x - y).mean()) for x, y in zip(frames, frames[1:])] or [0.0])
 
 
+def danger_line(script, voice, p, film_s, used=(), most=MOST_S - HUSH_S - TAIL_S):
+    """K86: ONE recorded line of the film's next danger: the first after this Short that the paper marks "danger" (never its answer), short enough; from the film's own voice, free. None = none."""
+    from whatifs import scenecut as SC
+    lines = script.get("lines") or []; spoken = {int(u["line"]) for u in voice.get("units") or [] if u.get("words")}
+    for k, (a, b) in sorted(SC.times(voice).items()):
+        if k <= int(p.get("j", -1)) or k >= len(lines) or k not in spoken or k in set(used): continue
+        l = lines[k]
+        if not l.get("danger") or l.get("answer") or l.get("pay") or l.get("climax") or b > EARLY * film_s or not 0.4 <= b - a <= most: continue
+        return {"line": k, "t0": round(a, 3), "t1": round(b, 3), "who": str(l.get("who") or "")}
+    return None
+
+
+def hearer(script, voice, speaker, L, film_s, moves=None, film=""):
+    """K86: the second of the film where a face is shown that is not the speaker's: a face that hears the line. None = none is known."""
+    from whatifs import scenecut as SC
+    me = "" if _narrator(speaker) else str(speaker).strip().casefold(); got = []
+    painted = (script.get("painted") or {}).get("shots") or []
+    try:
+        if painted:
+            from whatifs import paintfilm as PF
+            for (a, _b), s in zip(PF.shot_times(script, voice), painted):
+                seen = [str(s.get("whose") or "")] + [str(x.get("name") if isinstance(x, dict) else x) for x in (s.get("flow") or {}).get("who") or []]
+                if any(x.strip() and x.strip().casefold() != me for x in seen): got.append(a)
+        elif rows := script.get("rows") or []:
+            spans = SC._spans(script, voice)
+            for _k, (a, _b) in sorted(SC.times(voice).items()):
+                ks = SC._within(spans, round(a * SC.FPS), round((a + L) * SC.FPS))
+                if any(q.get("face") and str(q.get("person") or "").casefold() != me for i in ks[:1] for q in rows[i].get("who") or [] if isinstance(q, dict)): got.append(a)
+    except Exception: return None
+    for a in got:
+        if a + L > EARLY * film_s or _marks(script, voice, a, a + L) < 0: continue
+        if film and moves and moves(film, a, a + L) < MOVE_LEAST: continue
+        return round(a, 3)
+    return None
+
+
+def by_turn(rows=None, life=None):
+    """K86: "danger" or "ask": by turns over the Shorts where a danger line stood ready; once LEARN_EACH of each are read, the one that sends more on to the film gets two turns of three."""
+    from whatifs.core import safe_rows
+    rows = rows if rows is not None else safe_rows("Specials")
+    used = [m[1] for r in sorted(rows, key=lambda r: str(r.get("ts") or "")) if (m := re.search(r"(?:^|;)tease_by=(danger|ask)\b", str(r.get("turns") or "")))]
+    try:
+        from whatifs import lifetime as LIFE
+        read = end_reading(life if life is not None else [r for r in safe_rows(LIFE.TAB) if r.get("kind") == "short"], rows, mark="tease_by")
+        a, b = read.get("danger"), read.get("ask"); key = lambda e: (e["went"] or 0.0, e["subs"])
+        best = None if not a or not b or min(a["n"], b["n"]) < LEARN_EACH or key(a) == key(b) else "danger" if key(a) > key(b) else "ask"
+    except Exception: best = None
+    if best: return ("ask" if best == "danger" else "danger") if used[-2:] == [best, best] else best
+    return "ask" if used and used[-1] == "danger" else "danger"
+
+
 def _marks(script, voice, a, b):
     """What the film's paper marks in seconds a to b: deeds of its shots, strong faces, lines of danger or deed; -1 where its answer lies."""
     from whatifs import scenecut as SC
@@ -436,7 +489,8 @@ def _join_picture(story, tease, fps, out):
 def _pieces(t, total):
     """[(from, to, seconds)] of the film's sound: the teaser's sentence after LEAD_S, filled to its length."""
     if t.get("line") is None: return [(0.0, 0.0, t["s"])]
-    return [(0.0, 0.0, LEAD_S), (t["t0"], t["t1"], round(t["s"] - LEAD_S, 4))]
+    lead = float(t.get("lead") or LEAD_S)
+    return [(0.0, 0.0, lead), (t["t0"], t["t1"], round(t["s"] - lead, 4))]
 
 
 def sound(src, parts, t, wd, total):
@@ -445,7 +499,7 @@ def sound(src, parts, t, wd, total):
     film, vo = os.path.join(src, "film.mp4"), os.path.join(src, "voice.wav")
     talk = SC.cut_sound(film, list(parts) + _pieces(t, total), os.path.join(wd, "tease_talk.wav"))
     a = max(0.0, float(t["film_at"]) - RING_S); bed = SC.cut_sound(film, [(0.0, 0.0, round(total - RING_S, 4)), (a, a + t["s"] + RING_S, round(t["s"] + RING_S, 4))], os.path.join(wd, "tease_bed.wav"))
-    db = BED_DB if t.get("line") is not None else BED_ALONE_DB; raw = os.path.join(wd, "tease_mix.raw.wav")
+    db = HUSH_BED_DB if t.get("lead") else BED_DB if t.get("line") is not None else BED_ALONE_DB; raw = os.path.join(wd, "tease_mix.raw.wav")
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", talk, "-i", bed, "-filter_complex",
                     f"[1:a]volume={db:g}dB,afade=t=in:st={max(0.0, total - RING_S):.3f}:d={RING_S + 0.3:.3f}[b];[0:a][b]amix=inputs=2:normalize=0:duration=first,aresample=48000[o]", "-map", "[o]", raw], check=True, timeout=600)
     mix = SC.cut_sound(raw, [(0.0, total + t["s"], total + t["s"])], os.path.join(wd, "mix.wav"), loud=True)
@@ -461,7 +515,7 @@ def unit(t, voice, script, total):
     if t.get("line") is None: return None
     u = next((u for u in voice["units"] if int(u["line"]) == int(t["line"]) and u.get("words")), None)
     if not u: return None
-    shift = total + LEAD_S - float(t["t0"]); words = [{"w": w["w"], "s": round(w["s"] + shift, 3), "e": round(w["e"] + shift, 3)} for w in u["words"]]
+    shift = total + float(t.get("lead") or LEAD_S) - float(t["t0"]); words = [{"w": w["w"], "s": round(w["s"] + shift, 3), "e": round(w["e"] + shift, 3)} for w in u["words"]]
     return {"line": int(t["line"]), "who": u.get("who") or "", "text": str(script["lines"][int(t["line"])]["say"]), "start": words[0]["s"], "end": words[-1]["e"], "words": words}
 
 
@@ -600,7 +654,7 @@ def turns(p):
     JOB K85: and, only where a second Meta file was made, ;meta_file=its kept name;meta_sha=its checksum (both names, both checksums, on the one row)."""
     t = (p or {}).get("tease") or {}
     if not t.get("way"): return ""
-    base = f";tease={t['way']};tease_at={t['at']:.2f};tease_line={'' if t.get('line') is None else t['line']};tease_ask={1 if asks(t) else 0};tease_end={ending(t)[1]}"
+    base = f";tease={t['way']};tease_at={t['at']:.2f};tease_line={'' if t.get('line') is None else t['line']};tease_ask={1 if asks(t) else 0};tease_end={ending(t)[1]}" + (f";tease_by={t['by']}" if t.get("by") and (t.get("line") is not None or asks(t)) else "")
     return base + (f";meta_file={t['meta_file']};meta_sha={t.get('meta_sha', '')};meta_end={ending_for('meta', t)[1]}" if t.get("meta_file") else "")
 
 
@@ -632,7 +686,7 @@ def plan(lid, st, p, long_, script, voice, src, total, keep=None, now=None, ask=
     t = p.get("tease") if isinstance(p.get("tease"), dict) else {}
     if t.get("no"): return t
     if t.get("way"):      # made before (a job killed after it, or a mend): the same teaser, on this story's own clock
-        s = round(min(float(t["s"]), room), 3); line = t.get("line") if t.get("line") is not None and float(t["t1"]) - float(t["t0"]) + LEAD_S + TAIL_S <= s + 1e-6 else None
+        s = round(min(float(t["s"]), room), 3); line = t.get("line") if t.get("line") is not None and float(t["t1"]) - float(t["t0"]) + float(t.get("lead") or LEAD_S) + TAIL_S <= s + 1e-6 else None
         p["tease"] = t = dict(t, at=round(total, 3), s=s, **({} if line is not None else {"line": None, "t0": None, "t1": None}))
         return t
     def no(why): p["tease"] = dict(t, no=why); keep and keep(); log(f"Short {p.get('ep')}: no teaser: {why}", "INFO", p.get("ep")); return p["tease"]
@@ -646,10 +700,22 @@ def plan(lid, st, p, long_, script, voice, src, total, keep=None, now=None, ask=
         kin = [x["kept"]["tease"] for x in st.get("made") or [] if x.get("ep") != p.get("ep") and isinstance(x.get("kept"), dict) and isinstance(x["kept"].get("tease"), dict)]; others = [x.get("ask") or "" for x in kin]
         c = next((c for c in cands if c["line"] == k), None)
         t = dict(t, look={"asked": asked, "of": len(cands)}, line=k if c else None, t0=c["t0"] if c else None, t1=c["t1"] if c else None, ask="" if c else question(own, script, voice, p, title, others, film_s), then=then_of(then, script, voice, p, title, [x.get("then") or "" for x in kin], film_s) if c else "")
-        p["tease"] = t; keep and keep()
+        t["own"] = own; p["tease"] = t; keep and keep()
     if t.get("line") is not None and not learned: L = min(room, MOST_S, max(L, float(t["t1"]) - float(t["t0"]) + LEAD_S + TAIL_S))
-    if t.get("line") is not None and float(t["t1"]) - float(t["t0"]) + LEAD_S + TAIL_S > L + 1e-6: t = dict(t, line=None, t0=None, t1=None)
-    pic = choose_picture(lid, st, p, script, voice, src, L, film_s, fetch=fetch, moves=moves)
+    if t.get("line") is not None and float(t["t1"]) - float(t["t0"]) + float(t.get("lead") or LEAD_S) + TAIL_S > L + 1e-6: t = dict(t, line=None, t0=None, t1=None)
+    hears, by = None, t.get("by")
+    if by is None and not learned and (d := danger_line(script, voice, p, film_s)):      # K86: a line of the next danger stands ready: it and the written question take turns
+        by = by_turn()
+        if by == "danger":
+            D = min(room, MOST_S, max(L, d["t1"] - d["t0"] + HUSH_S + TAIL_S))
+            at_face = hearer(script, voice, d["who"], D, film_s, moves or motion, os.path.join(src, "film.mp4")) if d["t1"] - d["t0"] + HUSH_S + TAIL_S <= D + 1e-6 else None
+            if at_face is None: by = None      # no face to hear it, or no room: the teaser stays as it was, and no turn is counted
+            else: L, hears = D, {"way": "c", "film_at": at_face}; t = dict(t, line=d["line"], t0=d["t0"], t1=d["t1"], lead=HUSH_S, ask="", then="", by=by)
+        else:
+            q = t.get("ask") or question(t.get("own") or "", script, voice, p, str(long_.get("title") or ""), (), film_s)
+            if q: t = dict(t, line=None, t0=None, t1=None, ask=q, then="", by=by)
+            else: by = None
+    pic = hears or choose_picture(lid, st, p, script, voice, src, L, film_s, fetch=fetch, moves=moves)
     if not pic: return no("no scene of the film that this Short did not show moves clearly")
     t = dict(t, **{k: v for k, v in pic.items() if k != "path"}, s=round(L, 3), at=round(total, 3), ptr=t.get("ptr") or pointer_turn())
     t = dict(t, end=t.get("end") or end_of(t)); p["tease"] = t; keep and keep()

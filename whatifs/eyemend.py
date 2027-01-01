@@ -238,7 +238,7 @@ def _look(p, film, sec, which, painted=None):
     def watch(small, prompt, seconds, ep=None):
         got.append(CC._watch(small, prompt, seconds, ep)); return got[-1]
     from whatifs import direction as DIR, tellkind as TK
-    answer = stranger(film, p["id"], sec, watch=watch, hit=DIR.hit_name(False, str((p.get("plan") or {}).get("hit") or p.get("hit") or "")), **TK.asker(p))
+    answer = stranger(film, p["id"], sec, watch=watch, hit=DIR.hit_name(False, str((p.get("plan") or {}).get("hit") or p.get("hit") or "")), **TK.asker(p), **({"again": named} if which == "second" and (named := [m for m in (p["eye"].get("first") or {}).get("moments") or [] if m.get("kind") == "picture"]) else {}))
     if not answer and (not got or got[0] is None):      # nothing answered, nothing paid: the door asks as today
         seen.pop(digest, None)
         if which == "first": p["eye"]["for_door"] = None

@@ -393,8 +393,9 @@ def film(p, v, ep, wd, under=0.0):
     enlarged(p, wd, ep); ends, pieces = {}, []
     for k in range(1, len(clock) + 1): pieces.append(_cut(p, k, clock, t["score"]["pulses"], wd, ends, ep))
     with open(at("list.txt"), "w", encoding="utf-8", newline="\n") as f: f.write("".join(f"file '{os.path.abspath(x)}'\n".replace("\\", "/") for x in pieces))
-    out = at(f"{ep}.mp4"); subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", at("list.txt"), "-i", snd, "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-t", f"{total:.3f}", "-movflags", "+faststart", out], check=True, timeout=900)
+    out = at(f"{ep}.mp4"); from whatifs import filefix as FIX; FIX.join(pieces, at("pics.mp4"), at("list.txt")); subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", at("pics.mp4"), "-i", snd, "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-t", f"{total:.3f}", "-movflags", "+faststart", out], check=True, timeout=900)
     AB.level(out, ("-movflags", "+faststart"))      # RULES 7
+    FIX.finish(out)      # K86
     RN.srt({"units": v["units"]}, at("words.srt")); k, words = thumb(p)
     try: cover = ART.compose_thumbnail(_pic(wd, ST.base(fs, k)), wd, words)[0]
     except Exception as x: cover = ""; _fell(ep, "no thumbnail was drawn"); log(f"the thumbnail of {ep} was not drawn ({scrub(x)[:100]})", "WARN", ep)
