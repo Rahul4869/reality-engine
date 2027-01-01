@@ -316,15 +316,31 @@ def fetch():
 
 ALLOW = float(os.environ.get("FREE_MOTION_ALLOW") or 0) or USD_RUN_MOST            # what this run may cost at most: Modal's own time-out is made of it
 WAIT = float(os.environ.get("FREE_MOTION_WAIT") or 0)                              # seconds a machine stays up for a film's next order; 0 = one order and it is gone
+# What the rented machines install, every library by its number, pulled-in ones too (1 Jan 2027: one that nobody had named came out anew in the night and broke the speech reader). The numbers are those of 23 December 2026,
+# the day these images were written; a changed line here builds the image anew at the next start. Chosen by tools/lock.py (WISH), which also says whether they still go together.
+GET = tuple(
+    "anyio==4.16.0 click==8.5.1 filelock==4.7.0 fsspec==2026.9.0 h11==0.16.0 hf-xet==1.8.2 httpcore2==2.18.1 httpx2==2.18.1 huggingface-hub==2.8.0 idna==3.22 packaging==26.4 "
+    "pyyaml==6.0.5 tqdm==4.70.2 truststore==0.10.5 typing-extensions==4.16.0 "
+    "".split())
+FILM = tuple(
+    "accelerate==1.16.0 annotated-doc==0.0.7 annotated-types==0.8.0 anyio==4.16.0 av==19.1.0 certifi==2026.11.20 charset-normalizer==3.5.3 click==8.5.1 cuda-bindings==13.5.1 "
+    "cuda-pathfinder==1.10.2 cuda-toolkit==13.0.2 diffusers==0.43.0 filelock==4.7.0 fsspec==2026.9.0 h11==0.16.0 hf-xet==1.8.2 httpcore2==2.18.1 httpx2==2.18.1 huggingface-hub==2.8.0 "
+    "idna==3.22 imageio==2.39.0 imageio-ffmpeg==0.8.2 importlib-metadata==10.2.0 jinja2==3.1.6 kernels==0.19.3 lazy-importer==0.1.0 markdown-it-py==4.4.0 markupsafe==3.0.4 mdurl==0.1.2 "
+    "mpmath==1.3.0 networkx==3.7 numpy==2.5.5 nvidia-cublas==13.1.0.3 nvidia-cuda-cupti==13.0.85 nvidia-cuda-nvrtc==13.0.88 nvidia-cuda-runtime==13.0.96 nvidia-cudnn-cu13==9.19.0.56 "
+    "nvidia-cufft==12.0.0.61 nvidia-cufile==1.15.1.6 nvidia-curand==10.4.0.35 nvidia-cusolver==12.0.4.66 nvidia-cusparse==12.6.3.3 nvidia-cusparselt-cu13==0.8.0 nvidia-nccl-cu13==2.28.9 "
+    "nvidia-nvjitlink==13.0.88 nvidia-nvshmem-cu13==3.4.5 nvidia-nvtx==13.0.85 packaging==26.4 pillow==13.0.0 psutil==7.2.2 pydantic==2.14.4 pydantic-core==2.50.5 pygments==2.21.1 "
+    "pyyaml==6.0.5 regex==2026.12.19 requests==2.34.2 rich==15.0.0 safetensors==0.8.0 setuptools==81.0.0 shellingham==1.5.4 sympy==1.14.0 tokenizers==0.23.3 tomlkit==0.15.3 "
+    "torch==2.11.0 torchvision==0.26.0 tqdm==4.70.2 transformers==5.27.1 triton==3.6.0 truststore==0.10.5 typer==0.29.5 typing-extensions==4.16.0 typing-inspection==0.4.5 urllib3==2.8.1 "
+    "zipp==4.1.2 "
+    "".split())
 if modal:
     app = modal.App("free-motion")
     W = modal.Volume.from_name("still-to-clip-weights", create_if_missing=True, version=2)
     T = modal.Volume.from_name("felt-takes", create_if_missing=True, version=2)     # the shelf: a folder a film, every take in it
     _beside = lambda image, name: image.add_local_python_source(name) if os.path.isfile(os.path.join(os.path.dirname(os.path.abspath(__file__)), name + ".py")) else image      # a file of ours laid beside this one
-    _get = _beside(modal.Image.debian_slim(python_version="3.12").pip_install("huggingface_hub==2.8.0"), "cloud_smooth")
+    _get = _beside(modal.Image.debian_slim(python_version="3.12").pip_install(*GET), "cloud_smooth")
     _film = (modal.Image.debian_slim(python_version="3.12")
-             .pip_install("torch==2.11.0", "torchvision==0.26.0", "diffusers==0.43.0", "transformers==5.27.1",
-                          "accelerate==1.16.0", "safetensors==0.8.0", "imageio==2.39.0", "imageio-ffmpeg==0.8.2", "av")
+             .pip_install(*FILM)
              .env({"HF_ENABLE_PARALLEL_LOADING": "YES", "HF_HUB_OFFLINE": "1"}))
     _one = dict(max_containers=1, min_containers=0, scaledown_window=2, single_use_containers=True, startup_timeout=300)      # one machine, no spare, closed at once; no retry is the client's default (it refuses the word itself beside a function that streams)
 

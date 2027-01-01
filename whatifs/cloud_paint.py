@@ -101,7 +101,7 @@ def paint_segment(p):
 if modal:
     app = modal.App("free-paint")
     _draws = (modal.Image.debian_slim(python_version="3.12").apt_install("ffmpeg")
-              .pip_install("opencv-python-headless==4.13.0.92", "numpy>=1.26,<2.1", "pillow>=10,<13")
+              .pip_install("opencv-python-headless==4.13.0.92", "numpy==2.0.2", "pillow==12.3.0")
               .env({"PYTHONPATH": "/pkg"})
               .add_local_dir(os.path.join(HERE, "whatifs"), "/pkg/whatifs", copy=True)
               .add_local_python_source("cloud_motion"))
