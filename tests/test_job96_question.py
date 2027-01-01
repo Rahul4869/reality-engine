@@ -1,6 +1,7 @@
 """JOB 96 (31 Dec 2026): a Short's question stays on the picture from its first to its last frame, and no word-by-word captions burn over a painted film's Short. Offline."""
-import inspect, os, subprocess
+import os, subprocess
 import numpy as np
+import pytest
 from PIL import Image
 from whatifs import clickrules as CK, scenecut as SC
 from tests.test_sceneshort_27dec import _rich_film
@@ -64,6 +65,39 @@ def test_a_painted_films_short_burns_no_caption_while_the_cell_is_off_and_is_as_
     assert not SC._painted(script) and b"Dialogue: 1," in open(SC.caption_file(script, said, str(tmp_path / "stage.ass"), small), "rb").read()
 
 
-def test_the_shorts_file_is_made_with_its_standing_line_and_its_words_file():
-    src = inspect.getsource(SC._finish)
-    assert "caption_file(script, said," in src and "stand_png=stand_png" in src and 'S("SCENE_QUESTION_ON", bool)' in src
+class _Joined(Exception):
+    pass
+
+
+def _finish_to_join(monkeypatch, tmp_path, script, voice, p):
+    """SC._finish run as a job runs it up to its join(): what join() is handed (the words file's text, the standing picture, the hook). Sound and Drive are stood in for."""
+    from whatifs import voiceheard as VH
+    got = {}
+    monkeypatch.setattr(SC.SF, "_back", lambda *a, **k: {}); monkeypatch.setattr(SC, "cut_sound", lambda src, parts, out, **k: out)
+    monkeypatch.setattr(VH, "duck_file", lambda *a, **k: None); monkeypatch.setattr(VH, "check_file", lambda *a, **k: None)
+    monkeypatch.setattr(SC, "small_writing", lambda *a, **k: [])
+    def join(silent, sound, ass, out, seconds, hook_png=None, back=False, stand_png=None):
+        got.update(ass=open(ass, encoding="utf-8").read(), stand=stand_png, hook=hook_png); raise _Joined
+    monkeypatch.setattr(SC, "join", join)
+    wd = tmp_path / p["ep"]; wd.mkdir()
+    with pytest.raises(_Joined): SC._finish("SC20261228090000", {}, p, {"title": "What if every lie turned into a brick?"}, script, voice, str(wd), str(wd), str(wd / "silent.mp4"), None)
+    return got
+
+
+def _ink(png):
+    return np.asarray(Image.open(png).convert("RGBA"))[..., 3].astype(float)
+
+
+def test_the_shorts_file_is_made_with_its_standing_line_and_its_words_file(setting, monkeypatch, tmp_path):
+    script, voice, c, _said = _painted_script(setting)
+    p = dict(c, ep="SHQ1", question=Q, hook="BRICKS FALL ON THE BOSS")
+    setting("SCENE_QUESTION_ON", "TRUE"); setting("SCENE_CAPTIONS_ON", "FALSE")
+    on = _finish_to_join(monkeypatch, tmp_path, script, voice, dict(p, ep="SHQ1"))
+    SC.stand_overlay(Q, str(tmp_path / "want.png"))
+    assert on["stand"] and os.path.isfile(on["stand"]) and (_ink(on["stand"]) == _ink(str(tmp_path / "want.png"))).all() and _ink(on["stand"]).max() > 0      # the question itself stands on the file
+    assert on["hook"] and os.path.isfile(on["hook"])
+    assert "Dialogue: 1," not in on["ass"]      # a painted film's Short with the cell off: no spoken word burnt in
+    setting("SCENE_CAPTIONS_ON", "TRUE")
+    assert "Dialogue: 1," in _finish_to_join(monkeypatch, tmp_path, script, voice, dict(p, ep="SHQ2"))["ass"]      # the cell on: the words as before
+    setting("SCENE_QUESTION_ON", "FALSE")
+    assert _finish_to_join(monkeypatch, tmp_path, script, voice, dict(p, ep="SHQ3"))["stand"] is None      # the cell off: nothing stands
