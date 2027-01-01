@@ -239,10 +239,15 @@ def board_line(now=None):
     for r in _ledger():
         if (t := parse_iso(r.get("ts"))) and now - t <= dt.timedelta(days=AGE_MOST_D) and _ev(r).get("look") != "before": new[r.get("episode_id")] = r
     if not new: return ""
+    unread = [k for k, r in new.items() if _ev(r).get("look") == UNREAD]; new = {k: r for k, r in new.items() if k not in unread}      # job 124 (8): a post without an answer is not read back
+    say = ""
+    if unread:
+        k = unread[-1]; say = (f" {len(unread)} could not be read: {NAMES[platform_of(k.partition(':')[0])]} did not answer for \"{names.get(of.get(k), '')[:60]}\"" + (" and others" if len(unread) > 1 else "") + "; asked again each day.")
+    if not new: return f"Posts of the last {AGE_MOST_D} days:" + say
     bad = [(k, [p for p, v in (_ev(r).get("parts") or {}).items() if (v or [""])[0] not in (KEPT, FIXED, NA, WAITING)]) for k, r in new.items()]; bad = [(k, p) for k, p in bad if p]
-    if not bad: return f"Posts of the last {AGE_MOST_D} days: {len(new)} read back, each has all its parts."
+    if not bad: return f"Posts of the last {AGE_MOST_D} days: {len(new)} read back, each has all its parts." + say
     k, p = bad[-1]; where = NAMES[platform_of(k.partition(":")[0])]
-    return f"Posts of the last {AGE_MOST_D} days: {len(new)} read back, {len(bad)} lack something; the newest: \"{names.get(of.get(k), '')[:60]}\" on {where} lacks {', '.join(SAYS.get(x, x) for x in p)}."
+    return f"Posts of the last {AGE_MOST_D} days: {len(new)} read back, {len(bad)} lack something; the newest: \"{names.get(of.get(k), '')[:60]}\" on {where} lacks {', '.join(SAYS.get(x, x) for x in p)}." + say
 
 
 # ------------------------------------------------------------------ before its hour, and after it is public
@@ -276,7 +281,23 @@ def look(key, kind, pid, row, public_at, h, now=None, send=True):
     for k, v in list(rc.items()):
         if v[0] not in (KEPT, FIXED, NA, WAITING) and had.get(k, 0) + sent.get(k, 0) >= TRIES: rc[k] = [v[0], f"{v[1]} (named: {TRIES} tries)"]
     since = next((_ev(r).get("since") for r in _ledger(key) if _ev(r).get("since")), iso(public_at or now))
+    if unanswered(rc): return _write(key, UNREAD, rc, sent, {}, since, now)      # job 124 (8): no answer at all is no look: the look stays due, asked again the next day
     return _write(key, h, rc, sent, numbers(row, kind, pid, public_at, h), since, now)
+
+
+UNREAD = "unread"      # job 124 (8): the look of a ledger row where the platform did not answer
+
+
+def unanswered(rc):
+    """Job 124 (8): did the platform give no answer at all (every part WAITING)?"""
+    return bool(rc) and all((v or [""])[0] == WAITING for v in rc.values())
+
+
+def unread_today(key, now):
+    """Job 124 (8): was this post asked within the last day without an answer? Then it is asked again only the next day (for AGE_MOST_D days after it went public, as every look)."""
+    rows = _ledger(key); last = rows[-1] if rows else None
+    t = parse_iso((last or {}).get("ts"))
+    return bool(last and _ev(last).get("look") == UNREAD and t and now - t < dt.timedelta(hours=24))
 
 
 def _units_left(now):
@@ -304,7 +325,7 @@ def tick(now=None):
             if not t or t > now: continue
             if now - t > dt.timedelta(days=AGE_MOST_D) or (platform_of(kind) == "youtube" and PUB.old_channel_film(r)): continue
             h = due(t, done_looks(key), now)
-            if h is None: continue
+            if h is None or unread_today(key, now): continue
             if seen >= TICK_MOST or (platform_of(kind) == "youtube" and not _units_left(now)): continue      # the next tick takes it
             seen += 1
             try: look(key, kind, pid, r, t, h, now); n += 1
