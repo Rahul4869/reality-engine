@@ -139,7 +139,7 @@ def read(ans, T, unsure):
         if not isinstance(x, dict) or str(x.get("fault") or "").strip().lower() not in FAULTS: continue
         ws = [_norm(w) for w in str(x.get("words") or "").split() if _norm(w)]; k = x.get("n") - 1 if type(x.get("n")) is int else -1
         if not 0 <= k < len(T) or not there(k, ws): k = next((j for j in range(len(T)) if there(j, ws) and len(ws) > 1), None)
-        if k is None or any(o["n"] == k + 1 for o in out): continue
+        if k is None or any(o["n"] == k + 1 and o["fault"] not in PETTY for o in out): continue      # job 120: a note (K83) on a passage never hides what is spoken again there
         fault = str(x["fault"]).strip().lower()
         if fault in ("word", "swallowed") and unsure is not None and not any(w in (unsure.get(k + 1) or {}) for w in ws) and not _named(T[k]["text"], ws): continue
         should = str(x.get("should") or "").strip().lower()
@@ -147,12 +147,13 @@ def read(ans, T, unsure):
     felt = ans.get("felt") if isinstance(ans.get("felt"), dict) else {}
     for k, t in enumerate(T):      # glad where dark was asked, or dark where glad was. A passage is told whole now and may ask for more than one feeling (dread, then awe): it is wrong where the other side alone was asked for, whatever stands beside it
         want = {FEEL.get(str(a).strip().lower(), 0) for a in t.get("asked") or ()}; hears = FEEL.get(str(felt.get(str(k + 1)) or "").strip().lower(), 0)
-        if hears and -hears in want and hears not in want and not any(o["n"] == k + 1 for o in out): out.append({"n": k + 1, "fault": "feeling", "words": " ".join(own[k][:8])[:80], "should": next(s for a in t["asked"] if FEEL.get(s := str(a).strip().lower(), 0) == -hears)})
+        if hears and -hears in want and hears not in want and not any(o["n"] == k + 1 and o["fault"] not in PETTY for o in out): out.append({"n": k + 1, "fault": "feeling", "words": " ".join(own[k][:8])[:80], "should": next(s for a in t["asked"] if FEEL.get(s := str(a).strip().lower(), 0) == -hears)})
     for x in ans.get("doubts") or []:
         n = x.get("n") if isinstance(x, dict) else None
-        if type(n) is int and str(x.get("said") or "").strip().lower() == "no" and _norm(x.get("word")) in ((unsure or {}).get(n) or {}) and not any(o["n"] == n for o in out):
+        if type(n) is int and str(x.get("said") or "").strip().lower() == "no" and _norm(x.get("word")) in ((unsure or {}).get(n) or {}) and not any(o["n"] == n and o["fault"] not in PETTY for o in out):
             out.append({"n": n, "fault": "word", "words": _norm(x["word"]), "should": ""})
-    return out[:WORST]
+    out = [o for o in out if o["fault"] not in PETTY or not any(q["n"] == o["n"] and q["fault"] not in PETTY for q in out)]
+    return sorted(out, key=lambda o: o["fault"] in PETTY)[:WORST]      # job 120: a note never takes the place of a passage that is spoken again
 
 def _named(text, ws):
     """Does the fault stand on a name or a number, which the free reader never counts?"""
