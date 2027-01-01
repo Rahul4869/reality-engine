@@ -39,6 +39,10 @@ Red = tests/test_job107_quiet_alone.py on a git-archive copy of job 104's last c
 
 Cost a film: Rs 0 new. No new paid call (the look asked once more is the same look of a new model at its own price), no limit raised, no new cell
 or switch. Cells to set: none. Plan guard GREEN; gen_docs leaves SYSTEM.md as it is (MONTH_MONEY.md moves the same way on the start commit here).
-Tests run here: the new file, and the files that name what changed (list in the working notes); the whole suite is the desk's.
+Tests here: the new file (10) and 197 files that name what changed (4,781 tests), beside job 104's branch: no new failure. Five older tests asked
+for the old rules and were changed: test_last86_29dec (a 190 on Instagram's list marks Instagram), test_asks_22dec (3) and test_silentmonth_27dec
+(the evening list's own rules, with him answering). Red on job 104 as well, not touched: test_v12_owner (own_proof, job 92), test_v12_floor
+(test_alone60_job89's skipif), test_rehearse_22dec, test_stage1b j4, test_seams_26dec (2), test_nowait's practice month, test_asks' who_watches.
+The whole suite is the desk's.
 NOT proven without a real film: Meta's real answers for a refused Instagram call and its account read; Google's real 404 and model list;
 the morning message on a real phone; what real GitHub ticks cost in minutes.
