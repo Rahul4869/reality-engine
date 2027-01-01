@@ -195,8 +195,9 @@ def test_two_waiting_films_are_told_apart_and_none_is_taken_twice(ready):
     sid, channel, _s = ready; two = dict(row(sid), id="SHX1", title="What if you had one wish left"); core.store().append("Specials", [two]); private(channel, "VID 1"); assert SH.posted_by_hand(LATER) == 0      # both are as long: nobody knows which it is
     private(channel, title(sid), vid="Second_1234"); assert SH.posted_by_hand(LATER) == 1 and row(sid)["status"] != SH.HAND_WAITS and row("SHX1")["status"] == SH.HAND_WAITS
 
-def test_after_seven_days_the_pipeline_uploads_it_itself(ready, setting):
+def test_after_seven_days_the_pipeline_uploads_it_itself(ready, setting, monkeypatch):
     """The cell at the week it had before 25 Dec 2026 (it ships 24: tests/test_day_25dec.py)."""
+    monkeypatch.setattr(NT, "away", lambda *a, **k: False)      # he answers meanwhile: three days without a word of his end the hours too (job 107 (1), 1 Jan 2027: tests/test_job107_quiet_alone.py)
     sid, _c, sent = ready; setting("POST_BY_HAND_H", "168"); assert SH.posted_by_hand(TR.NOW + TR.H(167)) == 0 and row(sid)["status"] == SH.HAND_WAITS; SH.posted_by_hand(TR.NOW + TR.H(169)); assert row(sid)["status"] != SH.HAND_WAITS and cards(sid)[0]["status"] != "OPEN"
     REL.settle(TR.NOW + TR.H(169)); assert sent.count("yt_upload") == 1 and row(sid)["status"] == "POSTED"
 
