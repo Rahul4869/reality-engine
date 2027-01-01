@@ -1,0 +1,38 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        cmd:
+          - "bash -c 'mkdir -p out; export WI_FAKE=1; pip install -q pytest-xdist; python -m pytest tests/test_flowplan_30dec.py tests/test_lookfirst_31dec.py tests/test_v12_b10.py tests/test_pr11_growth.py tests/test_walk_30dec.py tests/test_v12_ladder.py tests/test_tools_partb_money.py tests/test_k27_reach.py tests/test_format_c.py tests/test_partb_to.py tests/test_job_imports.py tests/test_movers_1jan.py tests/test_hitjoin_22dec.py tests/test_longmoney_26dec.py tests/test_tv_bad_day.py tests/test_s1z_fit.py tests/test_filmroom_28dec.py tests/test_k30_still.py tests/test_ahead_1jan.py tests/test_read4_31dec.py tests/test_paintbuy2_28dec.py tests/test_tools_i_no_plan.py tests/test_masters_28dec.py tests/test_k35_faults.py tests/test_guards_29dec.py tests/test_jobk22_years.py tests/test_k30_mends.py tests/test_k37_day.py tests/test_steady_money_1jan.py tests/test_k23_second_pass.py tests/test_price_days_24dec.py tests/test_s1f_google_credit.py tests/test_k46_grave.py tests/test_job98_stops.py tests/test_s1e_hears.py tests/test_k40b_31dec.py tests/test_v12_v4c_6.py tests/test_k43b_31dec.py tests/test_ow6_bill.py tests/test_k20_second.py tests/test_k38e_money.py tests/test_k44c_31dec.py tests/test_great_30dec.py tests/test_k38d_money.py tests/test_duet20_pins.py tests/test_k43c_31dec.py tests/test_k38_month.py tests/test_k33_r1.py tests/test_order31_31dec.py -q --tb=short -n 4 > out/tests.txt 2>&1; echo tests exit $? >> out/sum.txt; cat out/sum.txt; tail -40 out/tests.txt'"
+          - "bash -c 'mkdir -p out; export WI_FAKE=1; pip install -q pytest-xdist; python tools/plan_guard.py > out/guard.txt 2>&1; echo guard exit $? >> out/sum.txt; python -m pytest tests/test_monthmoney_27dec.py tests/test_deedlook_1jan.py tests/test_standards_29dec.py tests/test_v12_strategy.py tests/test_v12_motion.py tests/test_v12_money.py tests/test_v12_palace.py tests/test_roles_o.py tests/test_v12_v4c_15.py tests/test_madegood_30dec.py tests/test_paintalive_30dec.py tests/test_money_screen.py tests/test_paintfilm_28dec.py tests/test_k36_families.py tests/test_k52_31dec.py tests/test_alive_asks_1jan.py tests/test_docs_current.py tests/test_p1_share.py tests/test_thumb_27dec.py tests/test_moneygates_28dec.py tests/test_longfirst_25dec.py tests/test_halfdirect_1jan.py tests/test_k53_31dec.py tests/test_dead_ends_1jan.py tests/test_paintbuy_27dec.py tests/test_yardstick_28dec.py tests/test_k38_music.py tests/test_mend92_1jan.py tests/test_k26_years.py tests/test_job4b_face.py tests/test_ahead_60days_1jan.py tests/test_k46_nothing_stands.py tests/test_k44b_31dec.py tests/test_k23_month_money.py tests/test_k37_record.py tests/test_k26_picture.py tests/test_k20_picture.py tests/test_takepick_1jan.py tests/test_v12_desk9_3.py tests/test_k43_flow_31dec.py tests/test_k24b_second_30dec.py tests/test_smooth_31dec.py tests/test_paintonly_28dec.py tests/test_whole_road_31dec.py tests/test_s1d_money.py tests/test_s1e_checks.py tests/test_firsttry_small_1jan.py tests/test_k58_31dec.py tests/test_dash1_words.py -q --tb=short -n 4 > out/tests.txt 2>&1; echo tests exit $? >> out/sum.txt; cat out/sum.txt; tail -40 out/tests.txt'"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/ffmpeg
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"
+      - env:
+          CMD: ${{ matrix.cmd }}
+          LIVESIM_SHORT: "1"
+          FILMSIZE: "1"
+        run: |
+          rm .github/workflows/try.yml; mkdir -p out
+          bash -c "$CMD" 2>&1 | tee out/log.txt; exit ${PIPESTATUS[0]}
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: part-${{ strategy.job-index }}
+          path: out
+          retention-days: 2
