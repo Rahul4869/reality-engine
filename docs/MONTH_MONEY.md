@@ -34,9 +34,9 @@ Written ahead, a paper's Claude steps go through Message Batches at half price; 
 | the music made for this film: three or four pieces, a bad one made once again, never over its cell of the most | 4 | 47.56 | 47.56 | 47.56 | 47.56 |
 | the composer's paper for that music: one short ask of our own reader, once more where it cannot be read | 1 | 2.50 | 2.50 | 4.00 | 4.00 |
 | two more titles for YouTube's own test: one small call of the title writer when a painted film's covers stand | 1 | 8.00 | 8.00 | 12.00 | 12.00 |
-| the two covers beside eight real ones, one look each; a new try after them is looked at alone and once on the shelf | 2 | 2.68 | 2.68 | 5.36 | 5.36 |
+| the two covers beside eight real ones, one look each; the quieter version of a crowded one once more, and a new try after them alone and once on the shelf | 2 | 2.68 | 2.68 | 8.04 | 8.04 |
 | the looks at the finished film: its check and the door's judge; mend rounds and redraws asked again at most | 2 | 44.59 | 44.59 | 225.16 | 225.16 |
-| one long film, painted places apart | | 748.14 | 655.57 | 1,739.74 | 1,428.23 |
+| one long film, painted places apart | | 748.14 | 655.57 | 1,742.42 | 1,430.91 |
 | its stop (the most one film may cost) | | | | | 1,500 |
 
 ## One Short

@@ -1324,7 +1324,8 @@ def cover_words(title):
 def cover(frame, title, path):
     """The strongest frame with two or three words on two lines at most, low in the picture and under the face, all between row 260 and row 1660 and inside the free width."""
     from PIL import Image, ImageDraw, ImageEnhance
-    from whatifs import drawn as DR
+    from whatifs import coverquiet as CQ, drawn as DR, loudcover as LC
+    frame = CQ.frame(frame, LC.BUSY_MOST)      # 1 Jan 2027: a crowded ground gets less light before the words are laid on it
     W, H = SIZE; im = ImageEnhance.Color(Image.open(frame).convert("RGB").resize(SIZE, Image.LANCZOS)).enhance(1.15); dr = ImageDraw.Draw(im); w = cover_words(title).split(); size = 240
     if len(w) > 2: w = [" ".join(w[:2]), w[2]] if len(w[0] + w[1]) <= len(w[1] + w[2]) else [w[0], " ".join(w[1:])]
     wide = lambda: max(dr.textlength(x, font=DR.font(size)) + 2 * (size // 14) for x in w)

@@ -118,8 +118,8 @@ def test_the_look_sees_our_last_five_and_a_twin_is_a_note(tmp_path, monkeypatch)
 def test_a_passing_third_picture_is_kept_for_day_two_and_none_is_bought_for_it(tmp_path):
     assert len(LC.pick([cand(tmp_path, n, pull=9.0 - n) for n in (1, 2, 3)], str(tmp_path), "F3")) == 2
     assert os.path.isfile(tmp_path / "cover3.jpg") and CK.row("F3")["cover3"]["n"] == 3 and LC.third(str(tmp_path)) == [str(tmp_path / "cover3.jpg")]
+    from whatifs import comicfilm as CF; assert CF._third(str(tmp_path)) == LC.third(str(tmp_path))      # stored beside the two
     LC.pick([cand(tmp_path, 1), cand(tmp_path, 2), cand(tmp_path, 3, faults=[("fingers", "f")])], str(tmp_path), "F3"); assert LC.third(str(tmp_path)) == [] and not CK.row("F3")["cover3"]
-    import inspect; from whatifs import comicfilm as CF; assert "LC3.third(wd)" in inspect.getsource(CF)
 
 
 def third_ready(monkeypatch):

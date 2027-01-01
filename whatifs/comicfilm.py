@@ -1985,9 +1985,9 @@ def covers(p, script, wd):
 
 
 def _third(wd):
-    """A third cover that passed and fell out is kept beside the two (1 Jan 2027: loudcover.pick; day two may show it)."""
+    """A third cover that passed and fell out is kept beside the two (1 Jan 2027: loudcover.pick; day two may show it), and the version of a cover that did not go up (coverquiet)."""
     from whatifs import loudcover as LC3
-    return LC3.third(wd)
+    return LC3.beside(wd)
 
 
 def _cover_said(p, script, wd):
