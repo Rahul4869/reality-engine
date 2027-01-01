@@ -1,0 +1,44 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        cmd:
+          - "mkdir -p fonts out; curl -sfL --retry 4 --retry-all-errors -o fonts/Anton-Regular.ttf https://github.com/google/fonts/raw/main/ofl/anton/Anton-Regular.ttf; curl -sfL --retry 4 --retry-all-errors -o fonts/Inter-Bold.ttf 'https://github.com/google/fonts/raw/main/ofl/inter/Inter%5Bopsz,wght%5D.ttf'; pip install -q pytest-xdist 'opencv-python-headless>=4.13.0.92,<=4.13.0.92'; pip install -q --only-binary :all: 'skia-python>=144,<145'; python tools/gen_docs.py; git diff --stat -- docs; mkdir -p out/docs; cp docs/CURRENT/SYSTEM.md docs/MONTH_MONEY.md out/docs/; git checkout -- docs; python tools/plan_guard.py > out/guard.txt 2>&1; echo GUARD $?; WI_NO_SKIPS=1 timeout -s INT 4900 python -m pytest tests/test_job88_pieces.py tests/test_monday_1jan.py tests/test_scenemend_1jan.py tests/test_secondshort_1jan.py tests/test_secondshort_month_1jan.py tests/test_filmteaser_1jan.py tests/test_join88_1jan.py tests/test_job96_question.py tests/test_small_writing_31dec.py tests/test_k23_second_pass.py tests/test_v12_release.py tests/test_walk_30dec.py tests/test_k38d_money.py tests/test_movers_1jan.py tests/test_decided_28dec.py tests/test_standards_29dec.py tests/test_docs_current.py tests/test_split_suite.py tests/test_no_missing_module_1jan.py tests/test_k61_31dec.py tests/test_k38e_money.py tests/test_shortread_1jan.py tests/test_truecolour_1jan.py tests/test_years_24dec.py tests/test_k38_month.py tests/test_v12_ladder.py tests/test_joinb.py tests/test_onecount_29dec.py tests/test_scenecut_26dec.py tests/test_k40_31dec.py tests/test_k47_makingof.py tests/test_ownplug_27dec.py tests/test_posting_24dec.py tests/test_outside_27dec.py tests/test_sceneshort_27dec.py tests/test_last86_29dec.py tests/test_v10_growth.py tests/test_life6_28dec.py tests/test_ahead_1jan.py tests/test_switch_on_audit.py tests/test_read4_31dec.py tests/test_travelwords_1jan.py tests/test_k30_covers.py tests/test_smooth_27dec.py tests/test_facts.py tests/test_k30_waits.py tests/test_lures2_29dec.py tests/test_t3_winner_seven.py tests/test_update_shorts.py tests/test_readers_1jan.py tests/test_v93.py tests/test_last_dot_29dec.py tests/test_k32_titles.py tests/test_k23_month_money.py tests/test_hookwords_27dec.py tests/test_firstviewers_29dec.py tests/test_k26_words.py tests/test_k26_titles.py tests/test_long_road.py tests/test_blows_27dec.py tests/test_public_side_1jan.py tests/test_follow1_answers.py tests/test_threefinds_27dec.py tests/test_click_k21_second.py tests/test_k18_story.py tests/test_tendays_28dec.py tests/test_wordlevel_29dec.py tests/test_longlife_26dec.py tests/test_v11_breakout.py tests/test_k18_second.py tests/test_tellkind_30dec.py tests/test_k32_nothing_stale.py tests/test_first_year_27dec.py tests/test_job65_taught.py tests/test_checker7b_30dec.py tests/test_v11_feel.py tests/test_v12_u1fix_218.py tests/test_longage_30dec.py tests/test_row21_24dec.py -v -n 4 --dist worksteal --tb=short > out/unit.txt 2>&1; echo PYTEST $?; grep -E '(FAILED|ERROR) tests/|[0-9]+ (passed|failed)|no tests ran' out/unit.txt | cut -c1-220"
+          - "mkdir -p fonts out; curl -sfL --retry 4 --retry-all-errors -o fonts/Anton-Regular.ttf https://github.com/google/fonts/raw/main/ofl/anton/Anton-Regular.ttf; curl -sfL --retry 4 --retry-all-errors -o fonts/Inter-Bold.ttf 'https://github.com/google/fonts/raw/main/ofl/inter/Inter%5Bopsz,wght%5D.ttf'; pip install -q pytest-xdist 'opencv-python-headless>=4.13.0.92,<=4.13.0.92'; pip install -q --only-binary :all: 'skia-python>=144,<145'; timeout -s INT 4900 python -m pytest tests/test_v12_launch.py tests/test_v12_strategy.py tests/test_comicshots.py tests/test_livesim_watched_24dec.py tests/test_worlds_27dec.py tests/test_b_years_24dec.py tests/test_paintcut_28dec.py tests/test_k30_faces.py tests/test_nowait_29dec.py tests/test_k36_families.py tests/test_sham_29dec.py tests/test_onepr_g.py tests/test_hitjoin_22dec.py tests/test_longmoney_26dec.py tests/test_nightfilm_1jan.py tests/test_monthmoney_27dec.py tests/test_hit_22dec.py tests/test_longcold.py tests/test_onedirection_29dec.py tests/test_scenelearn_27dec.py tests/test_part2_1jan.py tests/test_rate_27dec.py tests/test_q1_29dec.py tests/test_viewerstep_27dec.py tests/test_lifetime.py tests/test_stage1c.py tests/test_tells_27dec.py tests/test_shortlearn_23dec.py tests/test_longlearn_26dec.py tests/test_k35_faults.py tests/test_igsearch_28dec.py tests/test_k56_31dec.py tests/test_movelaw_27dec.py tests/test_k32_retired_week.py tests/test_m6_people_29dec.py tests/test_follow1_cold.py tests/test_sends_2jan.py tests/test_v111_enforce.py tests/test_cover_middle_27dec.py tests/test_k45_followup.py tests/test_g2b_mends_23dec.py tests/test_first14_30dec.py tests/test_k62_31dec.py tests/test_job56_first_five.py tests/test_k34b_orders.py tests/test_replies_27dec.py tests/test_k26_named_30dec.py tests/test_k26_picture.py tests/test_k19_voice_sound.py tests/test_k40b_31dec.py tests/test_film_switches_24dec.py tests/test_k42b_31dec.py tests/test_click_k21.py tests/test_hunt_outside_25dec.py tests/test_hour6_25dec.py tests/test_k49_skills.py tests/test_first_ten_days_27dec.py tests/test_k34d_31dec.py tests/test_k42_craft_31dec.py tests/test_lessons_24dec.py tests/test_v12_learn_9.py tests/test_realbill_29dec.py tests/test_ow13_follow.py tests/test_follow7_29dec.py tests/test_partb_d_thumbs.py tests/test_m7_months.py tests/test_storygate_30dec.py tests/test_row49_24dec.py tests/test_truelesson_1jan.py tests/test_k34_orders.py tests/test_k34c_31dec.py tests/test_points_24dec.py tests/test_technique_hints_31dec.py tests/test_job65_real.py tests/test_checker4_29dec.py tests/test_byhand_counts_24dec.py -v -n 4 --dist worksteal --tb=short > out/unit.txt 2>&1; echo PYTEST $?; grep -E '(FAILED|ERROR) tests/|[0-9]+ (passed|failed)|no tests ran' out/unit.txt | cut -c1-220"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/ffmpeg
+        with:
+          extra: mesa-vulkan-drivers
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"
+      - run: |
+          mkdir -p fonts; get() { curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o "$1" "https://github.com/google/fonts/raw/main/ofl/$2" || curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o "$1" "https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/$2"; }
+          get fonts/Anton-Regular.ttf anton/Anton-Regular.ttf; get fonts/Inter-Bold.ttf inter/Inter%5Bopsz,wght%5D.ttf
+          cd whatifs/stage && npm ci --ignore-scripts --no-audit --no-fund
+      - env:
+          CMD: ${{ matrix.cmd }}
+          LIVESIM_SHORT: "1"
+          FILMSIZE: "1"
+        run: |
+          rm .github/workflows/try.yml; mkdir -p out
+          bash -c "$CMD" 2>&1 | tee out/log.txt; exit ${PIPESTATUS[0]}
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: part-${{ strategy.job-index }}
+          path: out
+          retention-days: 2
