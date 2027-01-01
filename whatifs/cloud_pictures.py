@@ -85,24 +85,17 @@ def fetch(names):
         CM.W.commit()
 
 
-# Every library by its number (whatifs/cloud_motion.py FILM says why); the picture editor's machine is the clip machine's.
-SCENE = tuple(
-    "accelerate==1.13.0 anyio==4.16.0 certifi==2026.11.20 charset-normalizer==3.5.3 diffusers==0.36.0 filelock==4.7.0 fsspec==2026.9.0 h11==0.16.0 hf-xet==1.8.2 httpcore==1.0.9 "
-    "httpx==0.29.0 huggingface-hub==0.34.0 idna==3.22 importlib-metadata==10.2.0 jinja2==3.1.6 lazy-importer==0.1.0 markupsafe==3.0.4 mpmath==1.3.0 networkx==3.6.1 numpy==1.23.5 "
-    "nvidia-cublas-cu12==12.4.5.8 nvidia-cuda-cupti-cu12==12.4.127 nvidia-cuda-nvrtc-cu12==12.4.127 nvidia-cuda-runtime-cu12==12.4.127 nvidia-cudnn-cu12==9.1.0.70 "
-    "nvidia-cufft-cu12==11.2.1.3 nvidia-curand-cu12==10.3.5.147 nvidia-cusolver-cu12==11.6.1.9 nvidia-cusparse-cu12==12.3.1.170 nvidia-cusparselt-cu12==0.6.2 nvidia-nccl-cu12==2.21.5 "
-    "nvidia-nvjitlink-cu12==12.4.127 nvidia-nvtx-cu12==12.4.127 packaging==26.4 peft==0.17.0 pillow==10.4.0 psutil==7.2.2 pyyaml==6.0.5 regex==2026.12.19 requests==2.32.3 "
-    "safetensors==0.7.0 sympy==1.13.1 tokenizers==0.22.2 torch==2.6.0 torchvision==0.21.0 tqdm==4.67.1 transformers==4.57.1 triton==3.2.0 typing-extensions==4.16.0 urllib3==2.8.1 "
-    "zipp==4.1.2 "
-    "".split())
 if modal:
     app = modal.App("free-pictures")
     _scene = (modal.Image.debian_slim(python_version="3.11").apt_install("git")
-              .pip_install(*SCENE)
+              .pip_install("torch==2.6.0", "torchvision==0.21.0", "transformers==4.57.1", "diffusers==0.36.0", "accelerate==1.13.0",
+                           "safetensors==0.7.0", "tokenizers==0.22.2", "huggingface-hub==0.34.0", "peft==0.17.0", "numpy==1.23.5",
+                           "Pillow==10.4.0", "requests==2.32.3", "tqdm==4.67.1")
               .run_commands("git clone {0} /opt/ming && cd /opt/ming && git checkout {1}".format(*MODELS["scene"]["code"]))
               .env({"HF_HUB_OFFLINE": "1"}).add_local_python_source("cloud_motion"))
     _edit = (modal.Image.debian_slim(python_version="3.12")
-             .pip_install(*CM.FILM)
+             .pip_install("torch==2.11.0", "torchvision==0.26.0", "diffusers==0.43.0", "transformers==5.27.1",
+                          "accelerate==1.16.0", "safetensors==0.8.0", "imageio==2.39.0", "imageio-ffmpeg==0.8.2", "av")
              .env({"HF_ENABLE_PARALLEL_LOADING": "YES", "HF_HUB_OFFLINE": "1"}).add_local_python_source("cloud_motion"))
     _box = lambda make, gpu, gib: dict(gpu=gpu, cpu=(4, 8), memory=(gib * 512, gib * 1024), volumes={"/w": CM.W.with_mount_options(read_only=True), "/t": CM.T},
                                        timeout=max(1, int(CM.ALLOW / MODELS[make]["usd_s"] - CM.START_S)), **CM._stay)
