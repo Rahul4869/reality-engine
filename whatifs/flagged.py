@@ -8,7 +8,6 @@ NO = re.compile(r"content[ _-]?(?:checker|policy|moderation|filter)|\bflagged\b|
 REWRITES = 2            # so often a whole passage is told anew before it is asked in its halves
 MOST_INR = 9.0          # ONE ask of the writer costs this at the very most (models.ask most_inr); in use 2 to 3 rupees
 ANSWER = 900            # tokens of its answer
-AROUND = 1600           # letters of what is said around a refused passage, shown to the writer: the seller refuses talk as well (a figure's lines, 1 Jan 2027)
 ENDS = (".", "!", "?", "\u2026")
 SYSTEM = ("You are the writer of this story. The company that speaks it refused the passage below: its machine will not say some words in it. Tell the passage anew so that it can be spoken.\n"
           "Keep the same facts in the same order, the same feeling and the same stakes, every name, number and thing, and who speaks. Give exactly as many lines as you got, each saying what the old line with its number said, in about as many words; a question stays a question, "
@@ -53,7 +52,7 @@ def _fit(new, old):
     return new.rstrip(".! ") if new.endswith((".", "!")) else new
 
 
-def anew(was, who, ep, tried=(), first=False, plain=False, room=None, around=""):
+def anew(was, who, ep, tried=(), first=False, plain=False, room=None):
     """These lines told anew by the story's writer: a list as long as the one given, or None (no money for it inside the film's own stop, no answer, or a form that cannot stand). Never raises."""
     from whatifs import models as M
     try:
@@ -61,7 +60,7 @@ def anew(was, who, ep, tried=(), first=False, plain=False, room=None, around="")
             from whatifs import governor as G
             room = lambda n: G.extras_allowed(n, kind="film", ref=str(ep or "").split("|")[0] or None)[0]
         if not room(MOST_INR): log("a refused passage is not told anew by the writer: no room for it in the film's money", "WARN", ep); return None
-        ask = "\n\n".join(x for x in (f"WHO SPEAKS: {who}", FIRST if first else "", f"WHAT IS SAID AROUND IT (spoken already, it stays; your lines must still fit between it)\n{around}" if around else "", "THE PASSAGE\n" + "\n".join(f"{n}. {t}" for n, t in enumerate(was, 1)),
+        ask = "\n\n".join(x for x in (f"WHO SPEAKS: {who}", FIRST if first else "", "THE PASSAGE\n" + "\n".join(f"{n}. {t}" for n, t in enumerate(was, 1)),
                                       *("THIS WAS REFUSED TOO\n" + "\n".join(f"{n}. {t}" for n, t in enumerate(x, 1)) for x in tried), PLAIN if plain else "") if x)
         with M.cost_as("flagged"): d = M.ask("story_writer", SYSTEM, ask, want_json=True, max_tokens=ANSWER, temperature=1.0, episode=str(ep or "").split("|")[0] or None, fake_key="comic_flagged", most_inr=MOST_INR, effort="low")
         got = d.get("lines") if isinstance(d, dict) else None
@@ -75,13 +74,6 @@ def plainly(t):
     """One line with its hard words made soft by code."""
     for rx, b in SOFT: t = rx.sub(lambda m: b[:1].upper() + b[1:] if m.group(0)[:1].isupper() else b, t)
     return t
-
-
-def beside(g, said):
-    """What is said around the lines `g` ([(who, words)] of the whole piece), where others speak between them or before and after: so an answer still answers."""
-    near = [i for i in range(len(said)) if i in g or i - 1 in g or i + 1 in g or i + 2 in g]
-    if all(said[i][0] == said[g[0]][0] for i in near): return ""
-    return "\n".join(f"(your line {list(g).index(i) + 1})" if i in g else f"{said[i][0]}: {said[i][1]}" for i in near)[:AROUND]
 
 
 def halves(g, texts):
@@ -117,13 +109,13 @@ def changed(st, lines):
 
 
 def lay(p, lines, paper, new):
-    """The words really spoken take the place of the old ones in the script (its lines, and the telling they were cut from); what stood there is kept on the film (p["reworded"]), for a job that reads its older script."""
+    """The words really spoken take the place of the old ones in the script (its lines, and the telling they were cut from); what stood there is kept on the film (p["retold"]), for a job that reads its older script."""
     from whatifs import papermend as PMD, telling as TL
     old = copy.deepcopy(lines)
     for i, say in new.items():
         was = lines[i]["say"]; lines[i]["say"] = say; lines[i].pop("goes_on", None)
         if not TL._ends(say): lines[i]["goes_on"] = True
-        before = (p.get("reworded") or {}).get(str(i)) or {}; p.setdefault("reworded", {})[str(i)] = {"was": before["was"] if before.get("say") == was else was, "say": say}
+        before = (p.get("retold") or {}).get(str(i)) or {}; p.setdefault("retold", {})[str(i)] = {"was": before["was"] if before.get("say") == was else was, "say": say}
     if isinstance(paper, dict) and paper.get("telling"):
         try:
             if not TL.faults(paper["telling"], old): paper["telling"] = PMD._retell(paper["telling"], old, dict(new))
@@ -133,10 +125,10 @@ def lay(p, lines, paper, new):
 def again(p, script):
     """A script read anew gets the words its voice really says. True = it was changed."""
     lines = script.get("lines") or []
-    new = {int(i): x["say"] for i, x in (p.get("reworded") or {}).items() if int(i) < len(lines) and lines[int(i)].get("say") == x["was"] != x["say"]}
+    new = {int(i): x["say"] for i, x in (p.get("retold") or {}).items() if int(i) < len(lines) and lines[int(i)].get("say") == x["was"] != x["say"]}
     if new: lay(p, lines, script.get("paper"), new)
     for r in script.get("rows") or []:      # a shot that begins at a word the shorter line no longer has
-        x = (p.get("reworded") or {}).get(str(r.get("line"))) if isinstance(r, dict) else None
+        x = (p.get("retold") or {}).get(str(r.get("line"))) if isinstance(r, dict) else None
         if not x: continue
         if r.get("wants") == x["was"]: r["wants"] = x["say"]
         if isinstance(r.get("word"), int): r["word"] = min(r["word"], max(0, len(x["say"].split()) - 1))
@@ -145,4 +137,4 @@ def again(p, script):
 
 def as_cut(p, lines):
     """The lines as they were when the film was cut into voice pieces: a piece that is paid is never cut anew because a later line was told anew."""
-    r = p.get("reworded") or {}; return [dict(l, say=x["was"]) if (x := r.get(str(i))) and l.get("say") == x["say"] else l for i, l in enumerate(lines)]
+    r = p.get("retold") or {}; return [dict(l, say=x["was"]) if (x := r.get(str(i))) and l.get("say") == x["say"] else l for i, l in enumerate(lines)]

@@ -767,7 +767,7 @@ class ElevenBackend:
         self.parts, self.words, self.align, self.notes = {}, {}, {}, []
         self.guessed = set()      # K30 J: lines of a take whose end the seller did not time: nothing is cut there
         self.stats = {"requests": 0, "chunks": 0, "line_by_line": 0, "seconds": 0.0, "model": self.mid, "characters": 0, "voices": dict(self.spk)}
-        self.ear, self.opens, self.as_is, self.room, self.reworded = {}, False, False, None, {}      # a flagged passage: names spelt for the ear, does line 0 open the film, may nothing be told anew, the film's own money, {line: its new words}
+        self.ear, self.opens, self.as_is, self.room, self.retold = {}, False, False, None, {}      # a flagged passage: names spelt for the ear, does line 0 open the film, may nothing be told anew, the film's own money, {line: its new words}
         self._lock = threading.Lock(); self.purse = None; self.whole = False; self.figures = set()      # a story's figures: each keeps its own voice, and a refused one's place is taken by the closest, never by the narrator
     def _voice(self, sp): return self.spk.get(str(sp).upper()) or self.spk.get("DIRECTOR") or self.spk.get("NARRATOR") or next(iter(self.spk.values()))
     def _one(self, g, units):
@@ -794,7 +794,7 @@ class ElevenBackend:
         for i, t, o in zip(g, new, was):
             u = units[i]; u.text = _ear(t, self.ear)
             if getattr(u, "sent", None): u.sent = (u.text.rstrip()[:-1] if u.text.rstrip()[-1:] in FG.ENDS else u.text.rstrip()) + ","
-            with self._lock: self.reworded.pop(i, None) if t == o else self.reworded.__setitem__(i, t)
+            with self._lock: self.retold.pop(i, None) if t == o else self.retold.__setitem__(i, t)
     def _anew(self, g, units):
         """Told anew by the story's writer, twice at most; then asked in its halves, its own words again, so that only the refused line changes; that one is said plainly."""
         from whatifs import flagged as FG
@@ -804,7 +804,7 @@ class ElevenBackend:
             try: self._asked(g, units); return True
             except ElevenFlagged: return False
         for _n in range(FG.REWRITES):
-            new = FG.anew(was, who, self.ep, tried, first=self.opens and 0 in g, room=self.room, around=FG.beside(g, [(u.speaker, self._said(i, units)) for i, u in enumerate(units)]))
+            new = FG.anew(was, who, self.ep, tried, first=self.opens and 0 in g, room=self.room)
             if new is None: break
             if asked(new): log(f"a passage the voice would not say was told anew by its writer and is spoken ({len(g)} lines, try {len(tried) + 1})", "INFO", self.ep); return
             tried.append(new)
@@ -817,7 +817,7 @@ class ElevenBackend:
                 try: self._asked(h, units)
                 except ElevenFlagged: self._halved(h, units, who)
             return
-        was = [self._said(g[0], units)]; plain = FG.anew(was, who, self.ep, first=self.opens and 0 in g, plain=True, room=self.room, around=FG.beside(g, [(u.speaker, self._said(i, units)) for i, u in enumerate(units)])); last = None
+        was = [self._said(g[0], units)]; plain = FG.anew(was, who, self.ep, first=self.opens and 0 in g, plain=True, room=self.room); last = None
         for how, new in (("plainly by its writer", plain), ("with softer words", [FG.plainly(was[0])]), ("by a sentence of ours", [FG.LAST[str(who).upper() not in ("NARRATOR", "DIRECTOR")]])):
             if not new or new == was: continue
             self._put(g, units, new, was)
