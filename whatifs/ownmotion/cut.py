@@ -1,5 +1,5 @@
-"""cut.py: one painting + the checked answer of ask.py -> layers: every person whole (also what the nearer one hides), the clean background, faces without eyes, brows and mouth, depth. Nothing is set by hand.
-python cut.py FOLDER NAME ... reads NAME.png, NAME.eye.json, NAME.json and writes FOLDER/layers/NAME_*  Codes and weights: SAM 2.1 (Apache-2.0), LaMa (Apache-2.0), Real-ESRGAN (BSD-3), Depth Anything V2 Small (Apache-2.0)."""
+"""cut.py: one painting + the checked answer of ask.py -> layers: every person whole (also what the nearer one hides), the clean background, faces without eyes, brows and mouth, depth. Nothing is set by hand. See docs/CURRENT/SYSTEM.md."""
+# python cut.py FOLDER NAME ... reads NAME.png, NAME.eye.json, NAME.json and writes FOLDER/layers/NAME_*  Codes and weights: SAM 2.1 (Apache-2.0), LaMa (Apache-2.0), Real-ESRGAN (BSD-3), Depth Anything V2 Small (Apache-2.0).
 import sys, os, json, time, urllib.request, numpy as np, cv2, torch
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import ask, find
 from PIL import Image
@@ -22,7 +22,8 @@ def mask(im, box, pos, neg):
     """im as large as M (1672 on its long side); box and points in units"""
     h, w = im.shape[:2]; k = w / VW; b = [v * k for v in box]; mx, my = (b[2] - b[0]) * .10 + 10, (b[3] - b[1]) * .10 + 10; x0, y0, x1, y1 = int(max(0, b[0] - mx)), int(max(0, b[1] - my)), int(min(w, b[2] + mx)), int(min(h, b[3] + my)); c = im[y0:y1, x0:x1, ::-1].copy()
     pt = [[p[0] * k - x0, p[1] * k - y0] for p in pos + neg]; lb = [1] * len(pos) + [0] * len(neg); i = spr(images=Image.fromarray(c), input_points=[[pt]], input_labels=[[lb]], input_boxes=[[[b[0] - x0, b[1] - y0, b[2] - x0, b[3] - y0]]], return_tensors="pt")
-    o = sam(**i, multimask_output=False); o = sam(**i, input_masks=o.pred_masks[:, 0].clamp(-20, 20), multimask_output=False); m = torch.nn.functional.interpolate(o.pred_masks[0].float(), size=c.shape[:2], mode="bicubic", align_corners=False)[0, 0]; f = np.zeros((h, w), np.float32); f[y0:y1, x0:x1] = torch.sigmoid(m * 1.5).numpy(); return f, float(o.iou_scores.flatten()[0])
+    o = sam(**i, multimask_output=False); o = sam(**i, input_masks=o.pred_masks[:, 0].clamp(-20, 20), multimask_output=False); m = torch.nn.functional.interpolate(o.pred_masks[0].float(), size=c.shape[:2], mode="bicubic", align_corners=False)[0, 0].clamp(-12, 12).numpy(); m = cv2.GaussianBlur(m, (0, 0), max(1., 1.1 * max(c.shape[:2]) / 256)); f = np.zeros((h, w), np.float32); f[y0:y1, x0:x1] = 1 / (1 + np.exp(-1.5 * m))      # without the crumbs the model leaves along an edge it is not sure of
+    return f, float(o.iou_scores.flatten()[0])
 @torch.no_grad()
 def fill(im, m):
     h, w = im.shape[:2]; ph, pw = (8 - h % 8) % 8, (8 - w % 8) % 8; a = cv2.copyMakeBorder(im, 0, ph, 0, pw, cv2.BORDER_REFLECT); b = cv2.copyMakeBorder(m, 0, ph, 0, pw, cv2.BORDER_REFLECT); x = torch.from_numpy(a[..., ::-1].copy()).permute(2, 0, 1)[None].float() / 255
@@ -63,7 +64,9 @@ def hairs(M, b):
         if not len(d) or d.max() < .55: continue
         on = Y[d > .30]; (o.T if turn else o)[on.min() - 2:on.max() + 3, int(max(0, x - r)):int(x + r)] = 255
     return o if o.any() else None
-def soft(m): return np.clip((m - .35) / .32, 0, 1)
+def soft(m):
+    """the mask with the whole ink line round the figure: half a line left behind would stand in the background"""
+    return cv2.GaussianBlur(cv2.dilate(np.float32(np.clip((m - .35) / .32, 0, 1)), EL(5)), (0, 0), .8)
 def one(D, n):
     im = ask.frame(cv2.imread(f"{D}/{n}.png"), (VW, VH)); e = json.load(open(f"{D}/{n}.eye.json", encoding="utf-8")); w = json.load(open(f"{D}/{n}.json", encoding="utf-8")); O = f"{D}/layers/{n}"; os.makedirs(D + "/layers", exist_ok=True); t0 = time.time(); act, why = find.check(e, w["words"], (VW, VH)); rep = dict(act=act, why=why)
     def done(): rep["cut_s"] = round(time.time() - t0, 1); rep["eye"] = e; json.dump(rep, open(O + ".json", "w"), indent=1, default=float); say(n, rep["act"], rep["why"], rep["cut_s"], "s")
@@ -90,7 +93,7 @@ def one(D, n):
             for f in F: q = hm[f["y0"]:f["y0"] + f["a"].shape[0], f["x0"]:f["x0"] + f["a"].shape[1]]; q |= np.uint8(f["a"] > 12) * 255
             g = max(3, int(.03 * p["size"] * TW / VW)) | 1; hm = cv2.dilate(hm, EL(g)); pad = int(.35 * (x1 - x0)); x0, y0, x1, y1 = max(0, x0 - pad), max(0, y0 - pad), min(TW, x1 + pad), min(TH, y1 + pad); c, cm = SU[y0:y1, x0:x1], hm[y0:y1, x0:x1]; s = min(1., 420 / max(c.shape[:2])); sz = (max(64, int(c.shape[1] * s)), max(64, int(c.shape[0] * s))); f_ = fill(cv2.resize(c, sz, interpolation=cv2.INTER_AREA), (cv2.resize(cm, sz, interpolation=cv2.INTER_AREA) > 0).astype(np.uint8) * 255); f_ = cv2.resize(f_, (c.shape[1], c.shape[0]), interpolation=cv2.INTER_CUBIC); al = cv2.GaussianBlur(cm, (0, 0), 2.)[..., None] / 255.; T = SU.copy(); T[y0:y1, x0:x1] = (c * (1 - al) + f_ * al).astype(np.uint8); p["feat"] = []
             for j, f in enumerate(F): r_ = SU[f["y0"]:f["y0"] + f["a"].shape[0], f["x0"]:f["x0"] + f["a"].shape[1]]; cv2.imwrite(f"{O}_p{i}_f{j}.png", np.dstack([r_, f["a"]])); p["feat"].append({k_: v for k_, v in f.items() if k_ != "a"})
-        cv2.imwrite(f"{O}_p{i}_t.jpg", T, [1, 95]); took = np.maximum(took, a); m8 = cv2.dilate((cv2.resize(a, (wd, h), interpolation=cv2.INTER_AREA) > .12).astype(np.uint8) * 255, EL(11 if max(h, wd) > 1000 else 9)); hole = np.maximum(hole, m8); S = behind(im, hole)
+        cv2.imwrite(f"{O}_p{i}_t.jpg", T, [1, 95]); took = np.maximum(took, a); m8 = cv2.dilate((cv2.resize(a, (wd, h), interpolation=cv2.INTER_AREA) > .12).astype(np.uint8) * 255, EL(7 if max(h, wd) > 1000 else 5)); hole = np.maximum(hole, m8); S = behind(im, hole)
         SU = patch(S, S, U, hole); M = cv2.resize(SU, (MW, MH), interpolation=cv2.INTER_AREA); say(n, "behind", i)
     if act == "glide":      # the thing that moves as one whole, and what it leaves: the ground where it stood, without its shadow
         b = e["deed"]["thing"]["box"]; cx, cy, bw, bh = (b[0] + b[2]) / 2, (b[1] + b[3]) / 2, b[2] - b[0], b[3] - b[1]; m, iou = mask(M, b, [[cx, cy], [cx - .22 * bw, cy + .1 * bh], [cx + .22 * bw, cy + .1 * bh]], []); a = soft(m); share = float(a.sum() / (bw * bh * (MW / VW) ** 2))
@@ -100,7 +103,7 @@ def one(D, n):
         b = q["box"]; m, iou = mask(M, b, [[(b[0] + b[2]) / 2, b[1] + .7 * (b[3] - b[1])], [(b[0] + b[2]) / 2, b[1] + .45 * (b[3] - b[1])]], []); a = soft(m)
         if iou < .85 or (a * took).sum() > .01 * a.sum() or a.sum() < .15 * (b[2] - b[0]) * (b[3] - b[1]): continue
         cv2.imwrite(f"{O}_s{len(e['swings'])}.png", (cv2.resize(a, (TW, TH), interpolation=cv2.INTER_CUBIC).clip(0, 1) * 255).astype(np.uint8)); e["swings"].append(q); hole = np.maximum(hole, cv2.dilate((cv2.resize(a, (wd, h), interpolation=cv2.INTER_AREA) > .12).astype(np.uint8) * 255, EL(9))); say(n, "swings", q["what"])
-    hole = cv2.dilate(hole, EL(21 if max(h, wd) > 1000 else 15)); S = behind(im, hole) if hole.any() else im; SU = patch(S, S, U, hole); cv2.imwrite(O + "_back.jpg", SU, [1, 95])      # the last background: the painted rim of light round a figure goes with the figure
+    hole = cv2.dilate(hole, EL(13 if max(h, wd) > 1000 else 11)); S = behind(im, hole) if hole.any() else im; SU = patch(S, S, U, hole); cv2.imwrite(O + "_back.jpg", SU, [1, 95])      # the last background: the painted rim of light round a figure goes with the figure
     d = np.array(dep(Image.fromarray(im[..., ::-1]))["predicted_depth"]).squeeze(); d = (d - d.min()) / max(1e-6, d.max() - d.min()); cv2.imwrite(O + "_depth.png", cv2.resize((d * 255).astype(np.uint8), (MW // 2, MH // 2))); done()
 if __name__ == "__main__":
     load()

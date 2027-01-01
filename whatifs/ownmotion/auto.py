@@ -1,5 +1,7 @@
-"""auto.py: layers of cut.py + the answer of ask.py + the scene's seconds -> a moving scene, alone. SRC=FOLDER/layers/ python auto.py FOLDER NAME OUT.mp4 | OUT.jpg t ...
-Rules of the animator kept here: first the eyes, then the head, then the body; a small move against the deed before it, a fast middle, a little too far, rest; the others answer a moment later; nobody is ever quite still; the first picture is the painting itself."""
+"""auto.py: layers of cut.py + the answer of ask.py + the scene's seconds -> a moving scene, alone. See docs/CURRENT/SYSTEM.md."""
+# auto.py /layers/
+# auto.py FOLDER NAME OUT.mp4 | OUT.jpg t ...
+# Rules of the animator kept here: first the eyes, then the head, then the body; a small move against the deed before it, a fast middle, a little too far, rest; the others answer a moment later; nobody is ever quite still; the first picture is the painting itself.
 import sys, os, json, time, subprocess as sp; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np, cv2, math; from puppet import *; import puppet, fx, find
 A_ = np.float64; VC = A_((VW / 2, VH / 2)); GW, GH = (428, 241) if VW > VH else (241, 428); FPS = 24; AMT = [1.]      # AMT: the self-check lessens the movement when a picture is not as beautiful as the painting
@@ -106,7 +108,7 @@ class Person:
         """share of the figure's triangles that are pulled or pressed beyond what a painted sleeve bears"""
         f = s.f; P, o = s.pose(t); V, _ = s.verts(t, P, o); T_ = f.T
         if not hasattr(s, "_M"): U = f.V[T_]; s._M = np.linalg.inv(np.stack([U[:, 1] - U[:, 0], U[:, 2] - U[:, 0]], -1))
-        U = V[T_]; G = np.stack([U[:, 1] - U[:, 0], U[:, 2] - U[:, 0]], -1) @ s._M; w = np.linalg.svd(G, compute_uv=False); return float(((w[:, 0] > 1.7) | (w[:, 1] < .45)).mean())
+        U = V[T_]; G = np.stack([U[:, 1] - U[:, 0], U[:, 2] - U[:, 0]], -1) @ s._M; w = np.linalg.svd(G, compute_uv=False); return float(((w[:, 0] > 1.7) | (w[:, 1] < .45)).mean() + 10 * (np.linalg.det(G) < .03).mean())      # a piece that is folded over shows as a torn edge: ten times as bad
     def draw(s, st, t, td, n):
         P, o = s.pose(td); V, g = s.verts(td, P, o)
         if s.actor and s.act.endswith("_hand") and td > 1 / 12:
@@ -159,7 +161,7 @@ class Person:
 # ------------------------------------------------------------------ the world: water, light, what hangs and flies, the crowd
 class World:
     def __init__(s, n, e, words, T, seed):
-        s.e, s.T, s.seed = e, T, seed; s.tex = Tex(pic(n + "_back.jpg")); s.tex.wet = np.ones((VH // 2, VW // 2), np.float32); d = cv2.imread(f"{puppet.SRC}{n}_depth.png", 0); s.depth = cv2.GaussianBlur(d.astype(np.float32) / 255, (0, 0), 14); s.raw = d.astype(np.float32) / 255; s.X, s.Y = np.meshgrid((np.arange(GW) + .5) * VW / GW, (np.arange(GH) + .5) * VH / GH); s.water = None; i = cv2.resize(pic(n + "_x.jpg"), (GW, GH), interpolation=cv2.INTER_AREA).astype(np.float32); s.small = i
+        s.e, s.T, s.seed = e, T, seed; s.tex, s.tex0 = Tex(pic(n + "_back.jpg")), Tex(pic(n + "_x.jpg")); s.tex.wet = np.ones((VH // 2, VW // 2), np.float32); d = cv2.imread(f"{puppet.SRC}{n}_depth.png", 0); s.depth = cv2.GaussianBlur(d.astype(np.float32) / 255, (0, 0), 14); s.raw = d.astype(np.float32) / 255; s.X, s.Y = np.meshgrid((np.arange(GW) + .5) * VW / GW, (np.arange(GH) + .5) * VH / GH); s.water = None; i = cv2.resize(pic(n + "_x.jpg"), (GW, GH), interpolation=cv2.INTER_AREA).astype(np.float32); s.small = i
         if find.num(e.get("water"), 4):
             b = e["water"]; w = cv2.resize(puppet.wet(Tex(pic(n + "_back.jpg"))), (GW, GH)); m = s.box(b, 14, top=8); s.water = m * w; s.y0 = b[1]
         s.swings = []
@@ -183,11 +185,19 @@ class World:
         for c, w, j in s.fly:
             a, b, c_, d_, e_ = s.R[j]; g = np.exp(-(((X - c[0]) ** 2 + (Y - c[1]) ** 2) / (w * 1.25) ** 2) ** 2); v = A_((8 * (a - .5), 9 * (.4 + b))) * (t / s.T) + A_((math.sin(t * 2.2 + c_ * 9) - math.sin(c_ * 9), math.sin(t * 2.9 + d_ * 9) - math.sin(d_ * 9))) * 1.6; th = .10 * (e_ - .3) * t; dx -= g * (v[0] - th * (Y - c[1])); dy -= g * (v[1] + th * (X - c[0]))
         return np.float32(dx), np.float32(dy)
-    def back(s, st, t):
+    def still(s, st, moved):
+        """where the painting still lies as it was: 1 where nobody has moved, 0 where somebody is more than a line's width away from his painted place. moved: [(painted places, places now, depth)]; what the camera's depth moves counts too"""
+        num, den = np.zeros((GH, GW), np.float32), np.zeros((GH, GW), np.float32)
+        for a, b, d in moved: g = cv2.remap(s.depth, np.float32(np.clip(a[:, 0], 0, VW - 1) * s.depth.shape[1] / VW)[None], np.float32(np.clip(a[:, 1], 0, VH - 1) * s.depth.shape[0] / VH)[None], 1)[0]; far = np.hypot(*(st.to(b, d) - st.to(a, g)).T) / (st.k * st.cam.z); i = (np.clip(a[:, 1] * GH / VH, 0, GH - 1).astype(int), np.clip(a[:, 0] * GW / VW, 0, GW - 1).astype(int)); np.add.at(num, i, far.astype(np.float32)); np.add.at(den, i, 1.)
+        d = cv2.GaussianBlur(num, (0, 0), 4) / np.maximum(cv2.GaussianBlur(den, (0, 0), 4), 1e-6); return np.exp(-(d / 1.3) ** 2)
+    def back(s, st, t, moved=()):
         dx, dy = s.field(t)
         def warp(mx, my): u, v = mx * (GW / VW) - .5, my * (GH / VH) - .5; return mx + cv2.remap(dx, u, v, 1, borderMode=cv2.BORDER_REPLICATE), my + cv2.remap(dy, u, v, 1, borderMode=cv2.BORDER_REPLICATE)
-        st.back(s.tex, s.depth, warp)
-        for j, f in enumerate(s.swings): P = f.rest(); rot(f, P, "a", float(sm(t / .4)) * 3.4 * math.sin(TAU * t / 1.9 + j)); st.layer(f, f.verts(P), .25)
+        hang = []
+        for j, f in enumerate(s.swings): P = f.rest(); rot(f, P, "a", float(sm(t / .4)) * 3.4 * math.sin(TAU * t / 1.9 + j)); hang.append((f, f.verts(P)))
+        if s.glide: q = s.glide["fig"].V; moved = [*moved, (q, q + (99. if t > .15 else 0.), s.glide["d"])]
+        st.back(s.tex, s.depth, warp, whole=(s.tex0, s.still(st, [*moved, *((f.V, V, .25) for f, V in hang)])))
+        for f, V in hang: st.layer(f, V, .25)
         if s.glide: s.glides(st, t)
     def glides(s, st, t):
         """one solid thing goes its way: it sets off softly, keeps its pace (or comes to rest when the words say so), rocks on water, trembles on the ground, and throws up a little of what it goes over"""
@@ -282,7 +292,7 @@ class Scene:
         if s.hairs is not None: h = cv2.resize(s.hairs, (st.W, st.H), interpolation=cv2.INTER_AREA).astype(np.float32); a = h[..., 3:] / 255; st.im = st.im * (1 - a) + h[..., :3] * a
         st.im = st.im * m + out * (1 - m); return st.out(*OUT)
     def layers(s, st, t, td, n):
-        s.world.back(st, t)
+        s.world.back(st, t, [(q.f.V, q.verts(td, *q.pose(td))[0], q.d) for q in s.P])
         for q in s.P: q.draw(st, t, td, n)
         s.world.light(st, t); s.world.air(st, t)
     def frame(s, st, t):
