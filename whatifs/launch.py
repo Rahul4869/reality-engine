@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib, os, subprocess, tempfile, time
 from whatifs.core import S, env, log, scrub, set_setting, iso, now_utc, parse_iso, FAKE
 from whatifs import notify as NT
+from whatifs import truecolour as TC      # job 117 lesson 7: every encoder says its colours are BT.709
 
 
 def lock_state():
@@ -31,7 +32,7 @@ def _test_clip(out_dir):
     path = os.path.join(out_dir, "upload_check.mp4")
     cmd = ["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", "color=c=0x151A2E:s=1280x720:r=30:d=20",
            "-f", "lavfi", "-i", "sine=frequency=220:sample_rate=48000:duration=20", "-shortest",
-           "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "96k", path]
+           "-c:v", "libx264", *TC.TAGS, "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "96k", path]
     subprocess.run(cmd, check=True, timeout=120)
     return path
 

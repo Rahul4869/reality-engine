@@ -3,6 +3,7 @@
 # a near and a far layer. Nobody is painted on: an effect lies over the whole picture. "slow" is no drawing: the clip plays at half its speed (slowed).
 from __future__ import annotations
 import functools, math, random, re, subprocess
+from whatifs import truecolour as TC      # job 117 lesson 7: every encoder says its colours are BT.709
 
 EFFECTS = ("white flash", "into white", "goes dark", "warm", "warm from below", "pink", "grey", "flicker", "pulse", "shiver", "squeeze", "rain", "snow", "sparks", "slow", "dawn", "dusk", "rush then still")
 FPS = 30
@@ -196,7 +197,6 @@ def written(clip, say, out, secs):
 def over(clip, what, out, secs, each=None):
     """The finished clip of a shot once more, with its effect (or what `each` makes of a picture and its second), as long as the film shows it (`secs`; a clip that goes on in the next shot is longer)."""
     import cv2, os
-    from whatifs import truecolour as TC
     cap = cv2.VideoCapture(clip); fps = cap.get(cv2.CAP_PROP_FPS) or FPS; secs = min(secs, max(1, int(cap.get(cv2.CAP_PROP_FRAME_COUNT))) / fps); w, h = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH)), int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT)); tmp = out[:-4] + "_fx.mp4"
     p = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{w}x{h}", "-r", f"{fps:g}", "-i", "-", "-c:v", "libx264", "-preset", "veryfast", "-crf", "16", "-pix_fmt", "yuv420p", *TC.WAS, tmp], stdin=subprocess.PIPE); i = 0
     while i / fps < secs + 0.1 and (r := cap.read())[0]: p.stdin.write((each(r[1], i / fps) if each else frame(r[1], what, i / fps, secs)).tobytes()); i += 1
@@ -207,4 +207,4 @@ def over(clip, what, out, secs, each=None):
 def slowed(clip, secs, out):
     """The first half of `secs` seconds of a clip in all of them: half its speed, each new picture grown out of the two beside it."""
     import os
-    tmp = out[:-4] + "_slow.mp4"; subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-t", f"{secs / 2 + 0.1:.3f}", "-i", clip, "-vf", f"setpts=2*PTS,minterpolate=fps={FPS}:mi_mode=blend", "-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", "16", "-pix_fmt", "yuv420p", tmp], check=True, timeout=300); os.replace(tmp, out); return out
+    tmp = out[:-4] + "_slow.mp4"; subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-t", f"{secs / 2 + 0.1:.3f}", "-i", clip, "-vf", TC.lead(clip) + "," + f"setpts=2*PTS,minterpolate=fps={FPS}:mi_mode=blend", "-an", "-c:v", "libx264", *TC.TAGS, "-preset", "veryfast", "-crf", "16", "-pix_fmt", "yuv420p", tmp], check=True, timeout=300); os.replace(tmp, out); return out

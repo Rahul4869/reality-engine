@@ -8,6 +8,7 @@
 import copy, hashlib, json, math, os, re, shutil, time
 
 from whatifs.core import FAKE, S, log, scrub
+from whatifs import truecolour as TC      # job 117 lesson 7: every encoder says its colours are BT.709
 
 CLIP_W, CLIP_H, FPS = 832, 480, 24            # the size the model's makers recommend; it comes home sharpened to 1920 x 1080
 # THE NUMBERS THAT EXPERIENCE MAY MOVE stand in Settings (1 Jan 2027: later nobody changes this code). Each is read when it is needed, as PA.FILM_USD or _n("FILM_USD"); a cell that is empty, no number or out of its
@@ -1312,7 +1313,7 @@ def order(p, script, wd, take=None, ask=None, room=None, up=False, had=None, fil
         for key, (src, secs, head) in clips.items():
             if key in placed or not good.get(key): continue
             rel = f"fields/alive_{key}.mp4"; dest = os.path.join(wd, rel)
-            try: done = float(secs) > 0 and (key in cut_at or not _large(src)) and subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", src, *(["-t", f"{cut_at[key]:.3f}"] if key in cut_at else []), "-an", "-c:v", "libx264", "-crf", "18", "-preset", "medium", "-pix_fmt", "yuv420p", dest], timeout=120).returncode == 0
+            try: done = float(secs) > 0 and (key in cut_at or not _large(src)) and subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", src, *(["-t", f"{cut_at[key]:.3f}"] if key in cut_at else []), "-an", "-vf", TC.lead(src), "-c:v", "libx264", *TC.TAGS, "-crf", "18", "-preset", "medium", "-pix_fmt", "yuv420p", dest], timeout=120).returncode == 0
             except Exception: done = False
             if key in cut_at and not done: continue
             if not done or (key not in cut_at and read(dest)[0]): shutil.copyfile(src, dest)      # a third of its weight, where that is possible: every drawing machine brings it down

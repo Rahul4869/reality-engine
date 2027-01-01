@@ -2,6 +2,7 @@
 from __future__ import annotations
 import hashlib, json, os, re, subprocess
 from whatifs.core import S, log, store, iso, now_utc, FAKE, WORK, scrub, channel_name
+from whatifs import truecolour as TC      # job 117 lesson 7: every encoder says its colours are BT.709
 
 def _assets(v):
     """The Episodes 'assets' cell as a dict, whether the store hands back a dict, JSON text or a Python-style dict string (audit fix)."""
@@ -101,15 +102,15 @@ def _say(text, who, path, ep):
     return SP._voice_line(who, text, "", path, ep)
 
 def _segment(src, start, dur, out, W, H):
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{start:.2f}", "-i", src, "-t", f"{dur:.2f}", "-vf", f"scale={W}:{H}:force_original_aspect_ratio=decrease,pad={W}:{H}:(ow-iw)/2:(oh-ih)/2,fps=30,format=yuv420p",
-                    "-c:v", "libx264", "-preset", "veryfast", "-c:a", "aac", "-ar", "48000", "-ac", "2", out], check=True, timeout=900)
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{start:.2f}", "-i", src, "-t", f"{dur:.2f}", "-vf", TC.lead(src) + "," + f"scale={W}:{H}:force_original_aspect_ratio=decrease,pad={W}:{H}:(ow-iw)/2:(oh-ih)/2,fps=30,format=yuv420p",
+                    "-c:v", "libx264", *TC.TAGS, "-preset", "veryfast", "-c:a", "aac", "-ar", "48000", "-ac", "2", out], check=True, timeout=900)
     return out
 
 def _card_clip(text, sub, wav, sec, out, W, H, wd, k):
     from whatifs import specials as SP
     png = SP._card_png(text, sub, os.path.join(wd, f"card{k}.png"), W, H)
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-loop", "1", "-t", f"{sec:.2f}", "-i", png, "-i", wav, "-vf", "fps=30,format=yuv420p",
-                    "-c:v", "libx264", "-preset", "veryfast", "-c:a", "aac", "-ar", "48000", "-ac", "2", "-shortest", out], check=True, timeout=300)
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-loop", "1", "-t", f"{sec:.2f}", "-i", png, "-i", wav, "-vf", "fps=30," + TC.CODED,
+                    "-c:v", "libx264", *TC.TAGS, "-preset", "veryfast", "-c:a", "aac", "-ar", "48000", "-ac", "2", "-shortest", out], check=True, timeout=300)
     return out
 
 def _dur(p):
@@ -304,9 +305,9 @@ def write_month(cases, texts, words, ep):
 
 def _comment(src, start, sec, wav, out, W, H):
     """v12 F301: `sec` seconds of a film from `start` under a NEW comment - the film's own sound ducked by COMPILATION_DUCK_DB and mixed with the voice file; same pictures chain and codecs as `_segment`. The comment's own words then hold the film's sound under them to VOICE_OVER_DB (whatifs/voiceheard.py)."""
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{start:.2f}", "-i", src, "-i", wav, "-t", f"{sec:.2f}", "-vf", f"scale={W}:{H}:force_original_aspect_ratio=decrease,pad={W}:{H}:(ow-iw)/2:(oh-ih)/2,fps=30,format=yuv420p",
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{start:.2f}", "-i", src, "-i", wav, "-t", f"{sec:.2f}", "-vf", TC.lead(src) + "," + f"scale={W}:{H}:force_original_aspect_ratio=decrease,pad={W}:{H}:(ow-iw)/2:(oh-ih)/2,fps=30,format=yuv420p",
                     "-filter_complex", f"[0:a]volume={S('COMPILATION_DUCK_DB')}dB[o];[o][1:a]amix=inputs=2:duration=first:normalize=0[a]", "-map", "0:v", "-map", "[a]",
-                    "-c:v", "libx264", "-preset", "veryfast", "-c:a", "aac", "-ar", "48000", "-ac", "2", out], check=True, timeout=900)
+                    "-c:v", "libx264", *TC.TAGS, "-preset", "veryfast", "-c:a", "aac", "-ar", "48000", "-ac", "2", out], check=True, timeout=900)
     try:
         from whatifs import voiceheard as VH
         VH.duck_media(out, wav)

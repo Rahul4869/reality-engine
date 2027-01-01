@@ -156,7 +156,8 @@ def other_view(lid, script, voice, p, src, wd, seconds, silent):
 
 def fitted(silent, skip, seconds, out):
     """The picture from its second `skip` on, `seconds` long: its last frame is held where it ends sooner."""
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{max(0.0, skip):.3f}", "-i", silent, "-vf", f"tpad=stop_mode=clone:stop_duration={SEEK_S + AFTER_S + 1:.2f}", "-t", f"{seconds:.3f}", "-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", "16", "-pix_fmt", "yuv420p", out], check=True, timeout=600)
+    from whatifs import truecolour as TC      # job 117 lesson 7
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{max(0.0, skip):.3f}", "-i", silent, "-vf", TC.lead(silent) + "," + f"tpad=stop_mode=clone:stop_duration={SEEK_S + AFTER_S + 1:.2f}", "-t", f"{seconds:.3f}", "-an", "-c:v", "libx264", *TC.TAGS, "-preset", "veryfast", "-crf", "16", "-pix_fmt", "yuv420p", out], check=True, timeout=600)
     return out
 
 def again(rec, why, ev=None):
