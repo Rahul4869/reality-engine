@@ -1,0 +1,1987 @@
+diff --git a/tests/data/standards.json b/tests/data/standards.json
+index 821d20a..1498169 100644
+--- a/tests/data/standards.json
++++ b/tests/data/standards.json
+@@ -964,6 +964,9 @@
+   "NEEDS_SENT":["sda39a3ee5e"],
+   "NEEDS_WEEK_AIM":["sac3478d69a"],
+   "NEWEST_NOTES":["s97d170e155"],
++  "NEW_PAINTER_ON":["sfddf1df7c3"],
++  "NEW_PAINTER_INR":["se6c3dd6304"],
++  "NEW_PAINTER_STATE":["sbf21a9e8fb"],
+   "NEWEST_STARTED":["sda39a3ee5e"],
+   "NEWSLETTER_URL":["sda39a3ee5e"],
+   "NEXT_FILM_ON":["sfddf1df7c3"],
+diff --git a/tests/test_k89.py b/tests/test_k89.py
+new file mode 100644
+index 0000000..b68621e
+--- /dev/null
++++ b/tests/test_k89.py
+@@ -0,0 +1,732 @@
++"""K89: a better painter is tried and taken by the pipeline itself (offline, fake seller, drawn pictures)."""
++import datetime as dt
++import json
++import os
++
++import numpy as np
++import pytest
++from PIL import Image
++
++from whatifs import cellmoves as CM
++from whatifs import core
++from whatifs import newpainter as NP
++from whatifs import owner_view as OV
++from whatifs import samplekinds as SK
++
++
++def _draw_pic(path, colour, marker=None):
++    os.makedirs(os.path.dirname(path), exist_ok=True)
++    arr = np.full((64, 96, 3), colour, dtype=np.uint8)
++    if marker == "circle":
++        yy, xx = np.mgrid[0:64, 0:96]
++        m = (xx - 48) ** 2 + (yy - 32) ** 2 <= 16 ** 2
++        arr[m] = (240, 210, 120)
++    Image.fromarray(arr, "RGB").save(path, "PNG")
++    return path
++
++
++def _orders(tmp_path):
++    ref = _draw_pic(str(tmp_path / "ref.png"), (40, 60, 80), "circle")
++    o1 = {"name": "crowd", "kind": "figure", "people": 4, "text": "four round-headed friends in the yard", "refs": [ref], "old_path": _draw_pic(str(tmp_path / "old1.png"), (90, 90, 120))}
++    o2 = {"name": "climax", "kind": "place", "moment": True, "people": 2, "text": "great lightning storm over the bridge", "refs": [ref], "old_path": _draw_pic(str(tmp_path / "old2.png"), (70, 80, 110))}
++    o3 = {"name": "sign", "kind": "things", "people": 0, "text": "hand holding a painted sign with letters OPEN", "refs": [ref], "old_path": _draw_pic(str(tmp_path / "old3.png"), (100, 95, 90))}
++    return [o1, o2, o3]
++
++
++def _seed_store(monkeypatch, settings=None, notes=None):
++    vals = {
++        "NEW_PAINTER_ON": "TRUE",
++        "NEW_PAINTER_INR": "60",
++        "NEW_PAINTER_STATE": "{}",
++        "NEWEST_NOTES": json.dumps(notes or []),
++        "USD_INR": "90",
++        "PAINT_SHEET_KIND": "pic_google_wide2k",
++    }
++    if settings:
++        vals.update(settings)
++    monkeypatch.setattr(core, "S", lambda k, cast=str: (
++        (vals.get(k, "FALSE").upper() == "TRUE") if cast is bool else
++        float(vals.get(k, "0") or 0) if cast is float else
++        int(float(vals.get(k, "0") or 0)) if cast is int else
++        str(vals.get(k, ""))
++    ))
++    def _set(k, v):
++        vals[k] = str(v)
++    monkeypatch.setattr(core, "set_setting", _set)
++    monkeypatch.setattr(NP, "S", core.S)
++    monkeypatch.setattr(NP, "set_setting", _set)
++    from whatifs import enddates as ED
++    monkeypatch.setattr(ED, "S", core.S)
++    monkeypatch.setattr(ED, "set_setting", _set)
++    return vals
++
++
++def _now(y=2027, m=2, d=10):
++    return dt.datetime(y, m, d, 10, 0, tzinfo=dt.timezone.utc)
++
++
++def _cand_entry(mid="gemini-nano-banana-4", usd=0.054, date="2027-02-05"):
++    return {"mid": mid, "endpoint_id": mid, "provider": "google", "category": "image-to-image", "date": date, "unit_price": usd, "unit": "image"}
++
++
++def _better_judge_reply(look_a_is_old):
++    # New wins all 4 criteria in every look; sides swapped on pass 2.
++    winner = "B" if look_a_is_old else "A"
++    return {"people": winner, "deed": winner, "depth": winner, "hands_letters": winner}
++
++
++def test_cells_and_registry_defaults():
++    assert core.DEFAULTS["NEW_PAINTER_ON"][0] == "TRUE"
++    assert core.DEFAULTS["NEW_PAINTER_INR"][0] == "60"
++    with open(os.path.join(os.path.dirname(__file__), "data", "standards.json"), encoding="ascii") as f:
++        book = json.load(f)["cells"]
++    assert book["NEW_PAINTER_ON"][-1] == CM.sign("TRUE")
++    assert book["NEW_PAINTER_INR"][-1] == CM.sign("60")
++    assert book["NEW_PAINTER_STATE"][-1] == CM.sign("{}")
++    with open(os.path.join(os.path.dirname(__file__), "..", "whatifs", "data", "decided_no_trace.json"), encoding="utf-8") as f:
++        dnt = json.load(f)
++    assert "NEW_PAINTER_ON" in dnt
++
++
++def test_no_candidate(monkeypatch):
++    _seed_store(monkeypatch)
++    # Different family (fal/flux, openai, voice) and old id ignored -> None.
++    items = [
++        {"mid": "fal-ai/flux/pro", "provider": "fal", "category": "text-to-image", "date": "2027-02-01", "unit_price": 0.04, "unit": "image"},
++        {"mid": "gemini-nano-banana-3", "provider": "google", "category": "image-to-image", "date": "2026-12-01", "unit_price": 0.05, "unit": "image"},
++        {"mid": "gemini-tts-4", "provider": "google", "category": "text-to-speech", "date": "2027-02-01", "unit_price": 0.02, "unit": "second"},
++    ]
++    assert NP.candidate(list_fn=lambda: items, now=_now(), half_painted=False, room_inr=1000, film_inr=300) is None
++    # Empty list -> None.
++    assert NP.candidate(list_fn=lambda: [], now=_now(), half_painted=False, room_inr=1000, film_inr=300) is None
++
++
++def test_too_dear_and_trial_cost_cap(monkeypatch, tmp_path):
++    _seed_store(monkeypatch, {"USD_INR": "90"})
++    # Today's sheet model price is $0.0504 (or $0.09 bound); >10% above base -> rejected as candidate.
++    dear = [_cand_entry("gemini-nano-banana-4", usd=0.12)]
++    assert NP.candidate(list_fn=lambda: dear, current_usd=0.09, now=_now(), half_painted=False, room_inr=2000, film_inr=300) is None
++    # Unknown price -> rejected.
++    unknown = [_cand_entry("gemini-nano-banana-4", usd="")]
++    assert NP.candidate(list_fn=lambda: unknown, current_usd=0.09, now=_now(), half_painted=False, room_inr=2000, film_inr=300) is None
++    # Trial cost cap: Rs 60 max; 3 orders at $0.25 * 90 = Rs 67.50 -> refused, send never called.
++    sent = []
++    res = NP.run_trial(
++        _cand_entry("gemini-nano-banana-4", usd=0.25),
++        orders=_orders(tmp_path),
++        send=lambda mid, text, refs, out_path: sent.append(mid),
++        now=_now(),
++        room_inr=2000,
++    )
++    assert not res["ok"] and res["why"] == "over_cap"
++    assert sent == []
++
++
++def test_half_painted_film(monkeypatch):
++    _seed_store(monkeypatch)
++    items = [_cand_entry("gemini-nano-banana-4", usd=0.09)]
++    assert NP.candidate(list_fn=lambda: items, current_usd=0.09, now=_now(), half_painted=True, room_inr=2000, film_inr=300) is None
++
++
++def test_poor_month(monkeypatch):
++    _seed_store(monkeypatch)
++    items = [_cand_entry("gemini-nano-banana-4", usd=0.09)]
++    # Room 500 < 2 * 300 = 600 -> never in a poor month.
++    assert NP.candidate(list_fn=lambda: items, current_usd=0.09, now=_now(), half_painted=False, room_inr=500, film_inr=300) is None
++    # Exactly 2 * 300 = 600 -> allowed.
++    c = NP.candidate(list_fn=lambda: items, current_usd=0.09, now=_now(), half_painted=False, room_inr=600, film_inr=300)
++    assert c is not None and c["mid"] == "gemini-nano-banana-4"
++
++
++def test_better_and_taken(monkeypatch, tmp_path):
++    vals = _seed_store(monkeypatch, {"USD_INR": "90"})
++    orders = _orders(tmp_path)
++    sent = []
++
++    def fake_send(mid, text, refs, out_path):
++        sent.append((mid, text, list(refs)))
++        return _draw_pic(out_path, (130, 150, 190), "circle")
++
++    seen_sides = []
++
++    def fake_judge(pair_name, img_a, img_b):
++        # Pass 1 has old_path on side A; pass 2 has new_path on side A.
++        a_is_old = os.path.basename(img_a).startswith("old")
++        seen_sides.append((pair_name, a_is_old))
++        return _better_judge_reply(a_is_old)
++
++    out = NP.maybe_run(
++        list_fn=lambda: [_cand_entry("gemini-nano-banana-4", usd=0.095)],
++        current_usd=0.09,
++        orders=orders,
++        send=fake_send,
++        judge=fake_judge,
++        now=_now(2027, 2, 10),
++        half_painted=False,
++        room_inr=2000,
++        film_inr=300,
++        work_dir=str(tmp_path / "trial"),
++    )
++    assert out["status"] == "taken"
++    assert len(sent) == 3
++    assert all(m == "gemini-nano-banana-4" for m, _, _ in sent)
++    # Every order sent word for word with the same reference pictures.
++    assert [t for _, t, _ in sent] == [o["text"] for o in orders]
++    assert [r for _, _, r in sent] == [o["refs"] for o in orders]
++    # Judge saw 3 pairs x 2 passes = 6 looks, sides flipped!
++    assert len(seen_sides) == 6
++    for nm in ("crowd", "climax", "sign"):
++        sides = [a_old for n, a_old in seen_sides if n == nm]
++        assert sides == [True, False]
++    # State keeps old id named in the store, probation = 2 films, monthly note + dashboard line set.
++    st = json.loads(vals["NEW_PAINTER_STATE"])
++    assert st["active"] == "gemini-nano-banana-4"
++    assert st["old"] == "gemini-nano-banana-3"
++    assert st["probation_left"] == 2
++    assert NP.active_model("gemini-nano-banana-3") == "gemini-nano-banana-4"
++    assert NP.dashboard_line()
++    notes = json.loads(vals["NEWEST_NOTES"])
++    assert any("gemini-nano-banana-4" in n["text"] for n in notes)
++    # At most one trial in a calendar month.
++    assert NP.candidate(list_fn=lambda: [_cand_entry("gemini-nano-banana-5", usd=0.09)], current_usd=0.09, now=_now(2027, 2, 20), half_painted=False, room_inr=2000, film_inr=300) is None
++    # Narrator's voice is never changed by this road.
++    assert NP.active_model("gemini-2.5-pro-preview-tts", kind="voice_google") == "gemini-2.5-pro-preview-tts"
++
++
++def test_worse_on_people_and_refused_for_180_days(monkeypatch, tmp_path):
++    vals = _seed_store(monkeypatch, {"USD_INR": "90"})
++    orders = _orders(tmp_path)
++
++    def fake_send(mid, text, refs, out_path):
++        return _draw_pic(out_path, (130, 150, 190), "circle")
++
++    def bad_people_judge(pair_name, img_a, img_b):
++        a_is_old = os.path.basename(img_a).startswith("old")
++        old_side = "A" if a_is_old else "B"
++        new_side = "B" if a_is_old else "A"
++        # Better on depth, hands, deed - but WORSE on people in one look -> refused!
++        if pair_name == "crowd" and a_is_old:
++            return {"people": old_side, "deed": new_side, "depth": new_side, "hands_letters": new_side}
++        return {"people": "tie", "deed": new_side, "depth": new_side, "hands_letters": new_side}
++
++    out = NP.maybe_run(
++        list_fn=lambda: [_cand_entry("gemini-nano-banana-4", usd=0.09)],
++        current_usd=0.09,
++        orders=orders,
++        send=fake_send,
++        judge=bad_people_judge,
++        now=_now(2027, 2, 10),
++        half_painted=False,
++        room_inr=2000,
++        film_inr=300,
++        work_dir=str(tmp_path / "trial"),
++    )
++    assert out["status"] == "refused"
++    st = json.loads(vals["NEW_PAINTER_STATE"])
++    assert not st.get("active")
++    assert "gemini-nano-banana-4" in st["rejected"]
++    # Refused id is NOT tried again within 180 days (day 179 blocked, day 181 allowed).
++    assert NP.candidate(list_fn=lambda: [_cand_entry("gemini-nano-banana-4", usd=0.09)], current_usd=0.09, now=_now(2027, 2, 10) + dt.timedelta(days=179), half_painted=False, room_inr=2000, film_inr=300) is None
++    assert NP.candidate(list_fn=lambda: [_cand_entry("gemini-nano-banana-4", usd=0.09)], current_usd=0.09, now=_now(2027, 2, 10) + dt.timedelta(days=181), half_painted=False, room_inr=2000, film_inr=300) is not None
++
++
++def test_unclear_judge_stays_out(monkeypatch, tmp_path):
++    vals = _seed_store(monkeypatch, {"USD_INR": "90"})
++    orders = _orders(tmp_path)
++
++    def unclear_judge(pair_name, img_a, img_b):
++        return {"people": "unclear", "deed": "B", "depth": "B", "hands_letters": "B"}
++
++    out = NP.maybe_run(
++        list_fn=lambda: [_cand_entry("gemini-nano-banana-4", usd=0.09)],
++        current_usd=0.09,
++        orders=orders,
++        send=lambda mid, text, refs, out_path: _draw_pic(out_path, (120, 120, 120)),
++        judge=unclear_judge,
++        now=_now(2027, 2, 10),
++        half_painted=False,
++        room_inr=2000,
++        film_inr=300,
++        work_dir=str(tmp_path / "trial"),
++    )
++    assert out["status"] == "refused"
++    st = json.loads(vals["NEW_PAINTER_STATE"])
++    assert not st.get("active")
++    assert "gemini-nano-banana-4" in st["rejected"]
++
++
++def test_probation_fails_and_goes_back(monkeypatch):
++    vals = _seed_store(monkeypatch)
++    NP.take("gemini-nano-banana-4", "gemini-nano-banana-3", now=_now(2027, 2, 10), baseline_repaints=1)
++    assert NP.active_model("gemini-nano-banana-3") == "gemini-nano-banana-4"
++    # First film ok -> probation decrements 2 -> 1.
++    r1 = NP.record_film(repaints=2, now=_now(2027, 2, 12))
++    assert r1 == "probation"
++    assert json.loads(vals["NEW_PAINTER_STATE"])["probation_left"] == 1
++    assert NP.active_model("gemini-nano-banana-3") == "gemini-nano-banana-4"
++    # Second film has 2 repaints more than usual (1 + 2 = 3) -> reverts automatically to old id!
++    r2 = NP.record_film(repaints=3, now=_now(2027, 2, 15))
++    assert r2 == "reverted"
++    st = json.loads(vals["NEW_PAINTER_STATE"])
++    assert st["active"] == ""
++    assert st["old"] == "gemini-nano-banana-3"
++    assert "gemini-nano-banana-4" in st["rejected"]
++    assert NP.active_model("gemini-nano-banana-3") == "gemini-nano-banana-3"
++    assert "gemini-nano-banana-3" in NP.dashboard_line()
++
++
++# ------------------------------------------------------------------ K89B: real-road tests (each red on K89)
++class _MemStore:
++    def __init__(self, tables=None):
++        self.tables = {k: [dict(r) for r in v] for k, v in (tables or {}).items()}
++        self.appended = []
++
++    def rows(self, tab):
++        if tab not in self.tables:
++            return []
++        val = self.tables[tab]
++        if isinstance(val, Exception):
++            raise val
++        return [dict(r) for r in val]
++
++    def append(self, tab, rows):
++        self.tables.setdefault(tab, []).extend(dict(r) for r in rows)
++        self.appended.append((tab, list(rows)))
++
++    def update(self, tab, key, val, patch):
++        for r in self.tables.setdefault(tab, []):
++            if str(r.get(key)) == str(val):
++                r.update(patch)
++                return
++
++
++def _drive_store(monkeypatch):
++    """In-memory stand-in for skins._keep / skins._fetch."""
++    from whatifs import skins as SK
++    files = {}
++
++    def _keep(name, path):
++        with open(path, "rb") as f:
++            files[str(name)] = f.read()
++        return True
++
++    def _fetch(name, dest):
++        data = files.get(str(name))
++        if data is None:
++            return False
++        os.makedirs(os.path.dirname(os.path.abspath(dest)), exist_ok=True)
++        with open(dest, "wb") as f:
++            f.write(data)
++        return True
++
++    monkeypatch.setattr(SK, "_keep", _keep)
++    monkeypatch.setattr(SK, "_fetch", _fetch)
++    return files
++
++
++def _patch_all_S(monkeypatch, vals):
++    from whatifs import drift as DR, enddates as ED, scout as SC
++    def _s(k, cast=str):
++        v = vals.get(k, "")
++        if cast is bool:
++            return str(v).upper() == "TRUE"
++        if cast is float:
++            return float(v or 0)
++        if cast is int:
++            return int(float(v or 0))
++        return str(v)
++
++    def _set(k, v):
++        vals[k] = str(v)
++
++    for mod in (core, NP, ED, DR, SC):
++        if hasattr(mod, "S"):
++            monkeypatch.setattr(mod, "S", _s)
++        if hasattr(mod, "set_setting"):
++            monkeypatch.setattr(mod, "set_setting", _set)
++
++
++def test_k89b_1_and_2_scout_offer_end_to_end_google(monkeypatch, tmp_path):
++    """K89B (1)+(2): scout.offer() gathers 3 orders from the last finished painted film's Drive receipts, reads Google's list + MODEL_PRICES, runs blind judge, and takes the newer id."""
++    from whatifs import drift as DR, governor as G, models as M, paintbuy as PB, scout as SC
++
++    files = _drive_store(monkeypatch)
++    # Seed 3 bought sheets of finished film F1 using paintbuy's real buy_sheet() road!
++    ref = _draw_pic(str(tmp_path / "ref_char.png"), (50, 70, 90), "circle")
++    wd = str(tmp_path / "f1_sheets")
++    paper_f1 = {"id": "F1", "title": "Film One"}
++    sheets = [
++        {"id": "s1", "kind": "figure", "text": "four round-headed friends in the yard", "fields": [{"name": "a"}, {"name": "b"}, {"name": "c"}, {"name": "d"}]},
++        {"id": "s2", "kind": "place", "moment": True, "text": "great lightning storm over the bridge", "fields": [{"name": "m1"}]},
++        {"id": "s3", "kind": "things", "text": "hand holding a painted sign with letters OPEN", "fields": [{"name": "t1"}]},
++    ]
++    for idx, sh in enumerate(sheets):
++        PB.buy_sheet(
++            paper_f1, sh, wd=wd, paper=paper_f1, refs=[ref] if idx > 0 else (),
++            skip_pays=True,
++            buy=lambda k, words, ep, dest, refs=(): _draw_pic(dest, (90 + idx * 10, 90, 120), "circle"),
++        )
++
++    vals = {
++        "NEW_PAINTER_ON": "TRUE",
++        "NEW_PAINTER_INR": "60",
++        "NEW_PAINTER_STATE": "{}",
++        "NEWEST_NOTES": "[]",
++        "USD_INR": "90",
++        "PAINT_SHEET_KIND": "pic_google_wide2k",
++        "MODEL_PRICES": json.dumps({"gemini-nano-banana-4": {"usd": 0.055}}),
++    }
++    _patch_all_S(monkeypatch, vals)
++    paper_row = {"id": "F1", "kind": "comicfilm", "short_id": "made_yt1", "ts": "2027-01-20T00:00:00+00:00", "json": json.dumps({"id": "F1", "step": "done", "yt_id": "yt1", "closed": "2027-01-20T00:00:00+00:00"})}
++    mem = _MemStore({
++        "Stories": [paper_row],
++        "Specials": [{"id": "F1", "kind": "setfilm", "format": "comic", "status": "POSTED", "yt_id": "yt1", "ts": "2027-01-20T00:00:00+00:00"}],
++    })
++    monkeypatch.setattr(core, "store", lambda: mem)
++    monkeypatch.setattr(G, "production_room_inr", lambda: 2000.0)
++    monkeypatch.setattr(G, "holding_usd", lambda *a, **k: __import__("contextlib").nullcontext())
++    from whatifs import sellers as SL, outbook as OB
++    monkeypatch.setattr(SL, "FAKE", False)
++    monkeypatch.setattr(SL, "door", lambda kind: (True, ""))
++    monkeypatch.setattr(SL, "cost", lambda *a, **k: 0.0)
++    monkeypatch.setattr(OB, "landed", lambda *a, **k: None)
++    monkeypatch.setattr(SC, "FAKE", False)
++    monkeypatch.setattr(SC, "unknown", lambda fetch=None, now=None: [])
++    # Google's own models list returns gemini-nano-banana-4.
++    monkeypatch.setattr(DR, "list_gemini", lambda get=None: [{"name": "models/gemini-nano-banana-4", "displayName": "Nano Banana 4"}])
++    monkeypatch.setattr(DR, "_get", lambda url: {"models": [{"name": "models/gemini-nano-banana-4"}]})
++
++    # Fake samplekinds.call (Google seller) and models.ask_vision (blind judge).
++    sent_models = []
++    png_bytes = open(ref, "rb").read()
++    monkeypatch.setattr(SK, "call", lambda kind, text, start=None, refs=(), voice=None, http=None, seed=None, stability=None, model=None: (
++        sent_models.append((kind, model, text, len(refs))),
++        {"state": "paid", "usd": 0.055, "data": png_bytes, "extra": None, "model": model or "gemini-nano-banana-3", "why": ""},
++    )[1])
++
++    calls = {"n": 0}
++    def _vision(sys, pr, imgs, episode=None, **kw):
++        calls["n"] += 1
++        win = "B" if calls["n"] % 2 == 1 else "A"
++        return {"people": "tie", "deed": "tie", "depth": win, "hands_letters": win}
++    monkeypatch.setattr(M, "ask_vision", _vision)
++
++    SC.offer(now=_now(2027, 2, 10))
++    st = json.loads(vals["NEW_PAINTER_STATE"])
++    assert len(sent_models) == 3, f"expected 3 trial sends via scout.offer(), got {len(sent_models)}"
++    assert all(m == "gemini-nano-banana-4" for _, m, _, _ in sent_models)
++    assert st.get("active") == "gemini-nano-banana-4", f"not taken via scout.offer(): {st}"
++    assert st.get("old") == "gemini-nano-banana-3"
++    assert calls["n"] == 6
++
++    # Missing Drive pictures -> waits for next finished film and logs once!
++    files.clear()
++    vals["NEW_PAINTER_STATE"] = "{}"
++    vals["MODEL_PRICES"] = json.dumps({"gemini-nano-banana-4": {"usd": 0.055}})
++    logs = []
++    monkeypatch.setattr(NP, "log", lambda msg, *a, **k: logs.append(str(msg)))
++    assert NP.gather_orders(now=_now(2027, 2, 11), work_dir=str(tmp_path / "missing_drive")) == []
++    assert NP.gather_orders(now=_now(2027, 2, 12), work_dir=str(tmp_path / "missing_drive")) == []
++    assert sum("no longer there" in m for m in logs) == 1
++
++    # Unknown price on Google's list -> no trial, one log line!
++    vals["NEW_PAINTER_STATE"] = "{}"
++    vals["MODEL_PRICES"] = "{}"
++    logs.clear()
++    assert NP.candidate(now=_now(2027, 2, 12), half_painted=False, room_inr=2000, film_inr=300) is None
++    assert any("no known price" in m.lower() for m in logs)
++
++
++def test_k89b_3_probation_counted_by_finished_film_with_mean_of_five(monkeypatch):
++    """K89B (3): comicfilm._went calls record_film once per finished painted film using mean of last 5 films."""
++    from whatifs import comicfilm as CF, publish as PUB, setfilm as SF
++    vals = {
++        "NEW_PAINTER_ON": "TRUE",
++        "NEW_PAINTER_INR": "60",
++        "NEW_PAINTER_STATE": json.dumps({"repaint_history": [1, 1, 2, 1, 0]}),  # mean = 1.0
++        "NEWEST_NOTES": "[]",
++    }
++    _patch_all_S(monkeypatch, vals)
++    NP.take("gemini-nano-banana-4", "gemini-nano-banana-3", now=_now(2027, 2, 10))
++    st0 = json.loads(vals["NEW_PAINTER_STATE"])
++    assert abs(st0["baseline_repaints"] - 1.0) < 1e-6
++
++    mem = _MemStore({"Specials": [{"id": "F2", "title": "Film Two", "format": "comic"}]})
++    monkeypatch.setattr(core, "store", lambda: mem)
++    monkeypatch.setattr(CF, "store", lambda: mem)
++    monkeypatch.setattr(CF, "_captions", lambda *a, **k: True)
++    monkeypatch.setattr(CF, "_handfile", lambda *a, **k: False)
++    monkeypatch.setattr(SF, "clean", lambda *a, **k: 0)
++    monkeypatch.setattr(PUB, "by_person", lambda *a, **k: False)
++
++    # Film F2 finishes with 1 repaint (at baseline) -> probation 2 -> 1; second call to _went does NOT double-count!
++    paper_f2 = {"id": "F2", "painted_twice": {"s1|k1": "fault"}}
++    monkeypatch.setattr(CF, "papers", lambda: [({}, paper_f2)])
++    monkeypatch.setattr(CF, "_keep", lambda p, now=None: None)
++    CF._went({"id": "F2"}, {"yt_id": "yt2", "status": "POSTED"}, "/tmp", True)
++    CF._went({"id": "F2"}, {"yt_id": "yt2", "status": "POSTED"}, "/tmp", True)
++    assert json.loads(vals["NEW_PAINTER_STATE"])["probation_left"] == 1
++
++    # Film F3 finishes with 3 repaints (mean 1.0 + 2 = 3) -> reverts automatically!
++    paper_f3 = {"id": "F3", "painted_twice": {"s1|k1": "fault", "s2|k2": "fault", "s3|k3": "fault"}}
++    mem.tables["Specials"].append({"id": "F3", "title": "Film Three", "format": "comic"})
++    monkeypatch.setattr(CF, "papers", lambda: [({}, paper_f3)])
++    CF._went({"id": "F3"}, {"yt_id": "yt3", "status": "POSTED"}, "/tmp", True)
++    st = json.loads(vals["NEW_PAINTER_STATE"])
++    assert st["active"] == "" and st["old"] == "gemini-nano-banana-3"
++
++
++def test_k89b_4_money_stamp_before_first_call_and_booked(monkeypatch, tmp_path):
++    """K89B (4): tried_month stamped BEFORE the first paid call, and every paid trial picture is booked in Cost_Log."""
++    vals = {"NEW_PAINTER_ON": "TRUE", "NEW_PAINTER_INR": "60", "NEW_PAINTER_STATE": "{}", "USD_INR": "90"}
++    _patch_all_S(monkeypatch, vals)
++    booked = []
++    monkeypatch.setattr(NP, "cost", lambda *a, **k: booked.append((a, k)))
++    seen_stamp_at_call1 = []
++
++    def fail_on_second(mid, text, refs, out_path):
++        seen_stamp_at_call1.append(json.loads(vals["NEW_PAINTER_STATE"]).get("tried_month"))
++        if len(seen_stamp_at_call1) == 2:
++            raise RuntimeError("boom on second")
++        return _draw_pic(out_path, (100, 120, 140))
++
++    res = NP.run_trial(
++        _cand_entry("gemini-nano-banana-4", usd=0.055),
++        orders=_orders(tmp_path),
++        send=fail_on_second,
++        now=_now(2027, 2, 10),
++        room_inr=2000,
++        work_dir=str(tmp_path / "t4"),
++    )
++    assert not res["ok"]
++    assert seen_stamp_at_call1[0] == "2027-02", f"tried_month not stamped before call 1: {seen_stamp_at_call1}"
++    assert json.loads(vals["NEW_PAINTER_STATE"])["tried_month"] == "2027-02"
++    assert len(booked) == 1, f"first paid picture was not booked: {booked}"
++    assert booked[0][0][0] == "newpainter_trial"
++    assert booked[0][1].get("model") == "gemini-nano-banana-4"
++
++
++def test_k89b_5_film_keeps_painter_it_began_with(monkeypatch, tmp_path):
++    """K89B (5): film A keeps gemini-nano-banana-3 through its repaint even after take() switches active to gemini-nano-banana-4."""
++    from whatifs import paintbuy as PB, sellers as SL
++    _drive_store(monkeypatch)
++    vals = {
++        "NEW_PAINTER_ON": "TRUE",
++        "NEW_PAINTER_INR": "60",
++        "NEW_PAINTER_STATE": "{}",
++        "NEWEST_NOTES": "[]",
++        "PAINT_SHEET_KIND": "pic_google_wide2k",
++    }
++    _patch_all_S(monkeypatch, vals)
++    monkeypatch.setattr(SL, "FAKE", False)
++    seen = []
++    monkeypatch.setattr(SL, "buy", lambda k, words, ep, dest, refs=(), model=None, **kw: (
++        seen.append((ep, model)),
++        _draw_pic(dest, (100, 100, 100)),
++    )[1])
++
++    paper_a = {"id": "FA"}
++    sh1 = {"id": "s1", "kind": "place", "text": "a sunlit hill"}
++    PB.buy_sheet(paper_a, sh1, wd=str(tmp_path / "fa"), paper=paper_a, skip_pays=True)
++    assert paper_a.get("painter_model") == "gemini-nano-banana-3"
++
++    # Now switch active model to gemini-nano-banana-4 mid-film A!
++    NP.take("gemini-nano-banana-4", "gemini-nano-banana-3", now=_now(2027, 2, 10))
++    # Film A's repaint MUST still use gemini-nano-banana-3!
++    PB.buy_sheet(paper_a, sh1, wd=str(tmp_path / "fa"), paper=paper_a, skip_pays=True, force=True)
++    # Film B (new film) picks gemini-nano-banana-4!
++    paper_b = {"id": "FB"}
++    PB.buy_sheet(paper_b, sh1, wd=str(tmp_path / "fb"), paper=paper_b, skip_pays=True)
++    assert seen == [("FA", "gemini-nano-banana-3"), ("FA", "gemini-nano-banana-3"), ("FB", "gemini-nano-banana-4")], seen
++
++
++def test_k89b_6_samplekinds_returns_known_price_for_taken_model(monkeypatch):
++    """K89B (6): samplekinds.call returns the taken model's known price, never None."""
++    vals = {
++        "NEW_PAINTER_ON": "TRUE",
++        "NEW_PAINTER_STATE": json.dumps({"active": "gemini-nano-banana-4", "old": "gemini-nano-banana-3", "active_usd": 0.055}),
++        "MODEL_PRICES": json.dumps({"gemini-nano-banana-4": {"usd": 0.055}}),
++    }
++    _patch_all_S(monkeypatch, vals)
++    monkeypatch.setenv("GEMINI_KEY", "test-key")
++    import base64, io
++    buf = io.BytesIO()
++    Image.new("RGB", (16, 16), (100, 120, 140)).save(buf, "PNG")
++    b64 = base64.b64encode(buf.getvalue()).decode("ascii")
++    monkeypatch.setattr(SK, "_gem", lambda body, http: ("paid", {"outputs": [{"type": "image", "mime_type": "image/png", "data": b64}]}, ""))
++    res = SK.call("pic_google_wide2k", "a sunlit hill", model="gemini-nano-banana-4")
++    assert res["state"] == "paid"
++    assert abs(res["usd"] - 0.055) < 1e-6, f"expected known price 0.055, got {res['usd']}"
++
++
++def test_k89b_7_unreadable_store_means_wait(monkeypatch):
++    """K89B (7): _is_half_painted returns True (wait) when the store cannot be read."""
++    vals = {"NEW_PAINTER_ON": "TRUE", "NEW_PAINTER_STATE": "{}"}
++    _patch_all_S(monkeypatch, vals)
++
++    class _BrokenStore:
++        def rows(self, tab):
++            raise RuntimeError("sheets down")
++
++    monkeypatch.setattr(core, "store", lambda: _BrokenStore())
++    assert NP._is_half_painted() is True
++    assert NP.candidate(list_fn=lambda: [_cand_entry("gemini-nano-banana-4", usd=0.055)], current_usd=0.09, now=_now(), room_inr=2000, film_inr=300) is None
++
++
++# ------------------------------------------------------------------ Joiner facts (a), (b), (c)
++def _seed_fal_story(tmp_path, files):
++    ref_path = _draw_pic(str(tmp_path / "fal_ref.png"), (60, 80, 100), "circle")
++    ref_bytes = open(ref_path, "rb").read()
++    files["ref_hero.png"] = ref_bytes
++    for sid in ("s1", "s2", "s3"):
++        p = _draw_pic(str(tmp_path / f"old_{sid}.png"), (95, 95, 115), "circle")
++        files[f"paint_f9_{sid}.png"] = open(p, "rb").read()
++    paper = {
++        "id": "F9",
++        "step": "done",
++        "yt_id": "yt9",
++        "closed": "2027-01-28T00:00:00+00:00",
++        "painted": {
++            "sheets": [
++                {"id": "s1", "kind": "figure", "text": "four round-headed friends run across the yard", "fields": [{"name": "a"}, {"name": "b"}, {"name": "c"}, {"name": "d"}], "kept": "paint_f9_s1.png", "refs": ["ref_hero.png"]},
++                {"id": "s2", "kind": "place", "moment": True, "text": "great lightning storm over the iron bridge", "fields": [{"name": "m1"}], "kept": "paint_f9_s2.png", "refs": ["ref_hero.png"]},
++                {"id": "s3", "kind": "things", "text": "hand holding a painted sign with letters OPEN", "fields": [{"name": "t1"}], "kept": "paint_f9_s3.png", "refs": ["ref_hero.png"]},
++            ]
++        },
++    }
++    row = {"id": "F9", "kind": "comicfilm", "short_id": "made_yt9", "ts": "2027-01-28T00:00:00+00:00", "json": json.dumps(paper)}
++    return row, paper, ref_bytes
++
++
++def test_k89b_fact_a_fal_scout_offer_reaches_trial(monkeypatch, tmp_path):
++    """Fact (a)+(b)+(c): PAINT_SHEET_KIND=pic_gpt_wide (fal), finished comicfilm in tab Stories with painted['sheets'], scout.offer() runs ordinary sellers.buy -> _fal(new_model) -> Cost_Log -> taken."""
++    from whatifs import governor as G, models as M, outbook as OB, scout as SC, sellers as SL
++
++    files = _drive_store(monkeypatch)
++    story_row, _paper, png_bytes = _seed_fal_story(tmp_path, files)
++    vals = {
++        "NEW_PAINTER_ON": "TRUE",
++        "NEW_PAINTER_INR": "60",
++        "NEW_PAINTER_STATE": "{}",
++        "NEWEST_NOTES": "[]",
++        "USD_INR": "90",
++        "PAINT_SHEET_KIND": "pic_gpt_wide",
++        "MODEL_PRICES": "{}",
++    }
++    _patch_all_S(monkeypatch, vals)
++    assert "pic_gpt_wide" in NP.painter_kinds()
++    assert "voice_el_v4" not in NP.painter_kinds()
++
++    mem = _MemStore({"Stories": [story_row], "Specials": [{"id": "F9", "kind": "setfilm", "format": "comic", "status": "POSTED", "yt_id": "yt9", "ts": "2027-01-28T00:00:00+00:00"}]})
++    monkeypatch.setattr(core, "store", lambda: mem)
++    monkeypatch.setattr(G, "production_room_inr", lambda: 2000.0)
++    monkeypatch.setattr(G, "fal_allowed", lambda: True)
++    monkeypatch.setattr(G, "holding_usd", lambda *a, **k: __import__("contextlib").nullcontext())
++    monkeypatch.setattr(OB, "landed", lambda *a, **k: None)
++    monkeypatch.setattr(SC, "FAKE", False)
++    monkeypatch.setattr(SC, "unknown", lambda fetch=None, now=None: [
++        {"mid": "openai/gpt-image-2.7/flare/edit", "name": "GPT Image 2.7", "category": "image-to-image", "seller": "fal", "date": "2027-02-01", "unit_price": 0.11, "unit": "image"},
++    ])
++    booked = []
++    monkeypatch.setattr(SL, "FAKE", False)
++    monkeypatch.setattr(SL, "cost", lambda *a, **k: (booked.append((a, k)), 9.9)[1])
++    monkeypatch.setenv("FAL_KEY", "test-fal-key")
++
++    fal_endpoints = []
++    import base64
++    data_uri = "data:image/png;base64," + base64.b64encode(png_bytes).decode("ascii")
++    monkeypatch.setattr(SK, "_fal", lambda model_id, body, http, *a: (
++        fal_endpoints.append((model_id, body.get("prompt", "")[:24], len(body.get("image_urls") or []))),
++        ("paid", {"images": [{"url": data_uri}]}, ""),
++    )[1])
++    monkeypatch.setattr(SK, "_fetch", lambda url, http: png_bytes)
++
++    calls = {"n": 0}
++    monkeypatch.setattr(M, "ask_vision", lambda sys, pr, imgs, episode=None, **kw: (
++        calls.update(n=calls["n"] + 1),
++        {"people": "tie", "deed": "tie", "depth": "B" if calls["n"] % 2 == 1 else "A", "hands_letters": "B" if calls["n"] % 2 == 1 else "A"},
++    )[1])
++
++    SC.offer(now=_now(2027, 2, 10))
++    assert len(fal_endpoints) == 3, f"expected 3 fal trial calls, got {fal_endpoints}"
++    assert all(m == "openai/gpt-image-2.7/flare/edit" for m, _, _ in fal_endpoints)
++    assert all(nrefs == 1 for _, _, nrefs in fal_endpoints)
++    assert len(booked) == 3 and all(k.get("model") == "openai/gpt-image-2.7/flare/edit" for _, k in booked)
++    st = json.loads(vals["NEW_PAINTER_STATE"])
++    assert st["active"] == "openai/gpt-image-2.7/flare/edit"
++    assert st["old"] == "openai/gpt-image-2.6/flare/edit"
++    assert NP.active_model("openai/gpt-image-2.6/flare/edit", kind="pic_gpt_wide") == "openai/gpt-image-2.7/flare/edit"
++
++
++def test_k89b_fact_c_month_stop_refuses_trial(monkeypatch, tmp_path):
++    """Fact (c): when the month's stop refuses inside sellers.door(), scout.offer() never calls the seller and books nothing."""
++    from whatifs import governor as G, scout as SC, sellers as SL
++
++    files = _drive_store(monkeypatch)
++    story_row, _paper, _png = _seed_fal_story(tmp_path, files)
++    vals = {
++        "NEW_PAINTER_ON": "TRUE",
++        "NEW_PAINTER_INR": "60",
++        "NEW_PAINTER_STATE": "{}",
++        "NEWEST_NOTES": "[]",
++        "USD_INR": "90",
++        "PAINT_SHEET_KIND": "pic_gpt_wide",
++    }
++    _patch_all_S(monkeypatch, vals)
++    mem = _MemStore({"Stories": [story_row], "Specials": [{"id": "F9", "kind": "setfilm", "format": "comic", "status": "POSTED", "yt_id": "yt9", "ts": "2027-01-28T00:00:00+00:00"}]})
++    monkeypatch.setattr(core, "store", lambda: mem)
++    monkeypatch.setattr(G, "production_room_inr", lambda: 2000.0)
++    monkeypatch.setattr(G, "fal_allowed", lambda: False)  # month's stop refuses!
++    monkeypatch.setattr(SC, "FAKE", False)
++    monkeypatch.setattr(SC, "unknown", lambda fetch=None, now=None: [
++        {"mid": "openai/gpt-image-2.7/flare/edit", "name": "GPT Image 2.7", "category": "image-to-image", "seller": "fal", "date": "2027-02-01", "unit_price": 0.11, "unit": "image"},
++    ])
++    called = []
++    booked = []
++    monkeypatch.setattr(SL, "FAKE", False)
++    monkeypatch.setattr(SL, "cost", lambda *a, **k: booked.append((a, k)))
++    monkeypatch.setattr(SK, "call", lambda *a, **k: called.append(a))
++
++    SC.offer(now=_now(2027, 2, 10))
++    assert called == [], f"month stop failed to block trial call: {called}"
++    assert booked == [], f"month stop booked a cost: {booked}"
++    assert not json.loads(vals["NEW_PAINTER_STATE"]).get("active")
++
++
++def test_k89b_fact_b_stories_half_painted_and_bad_film_rollback(monkeypatch):
++    """Fact (b): half-painted comicfilm in tab Stories blocks candidate(); bad finished film reverts pic_gpt_wide back to old id through comicfilm._went()."""
++    from whatifs import comicfilm as CF, publish as PUB, setfilm as SF
++
++    vals = {
++        "NEW_PAINTER_ON": "TRUE",
++        "NEW_PAINTER_INR": "60",
++        "NEW_PAINTER_STATE": json.dumps({"repaint_history": [0, 1, 0, 1, 0]}),  # mean 0.4
++        "NEWEST_NOTES": "[]",
++        "PAINT_SHEET_KIND": "pic_gpt_wide",
++    }
++    _patch_all_S(monkeypatch, vals)
++    in_flight = {"id": "F10", "kind": "comicfilm", "short_id": "", "ts": "2027-02-01T00:00:00+00:00", "json": json.dumps({"id": "F10", "step": "visuals"})}
++    mem = _MemStore({"Stories": [in_flight], "Specials": [{"id": "F10", "title": "Film Ten", "format": "comic"}]})
++    monkeypatch.setattr(core, "store", lambda: mem)
++    monkeypatch.setattr(CF, "store", lambda: mem)
++    assert NP._is_half_painted() is True
++    assert NP.candidate(list_fn=lambda: [{"mid": "openai/gpt-image-2.7/flare/edit", "provider": "fal", "category": "image-to-image", "unit_price": 0.11}], now=_now(2027, 2, 10), room_inr=2000, film_inr=300) is None
++
++    NP.take("openai/gpt-image-2.7/flare/edit", "openai/gpt-image-2.6/flare/edit", now=_now(2027, 2, 10))
++    assert NP.active_model("openai/gpt-image-2.6/flare/edit", kind="pic_gpt_wide") == "openai/gpt-image-2.7/flare/edit"
++
++    bad_paper = {"id": "F10", "paint_refusals": 1, "painted_twice": {"s1|k": "fault"}}
++    monkeypatch.setattr(CF, "papers", lambda: [({}, bad_paper)])
++    monkeypatch.setattr(CF, "_keep", lambda p, now=None: None)
++    monkeypatch.setattr(CF, "_captions", lambda *a, **k: True)
++    monkeypatch.setattr(CF, "_handfile", lambda *a, **k: False)
++    monkeypatch.setattr(SF, "clean", lambda *a, **k: 0)
++    monkeypatch.setattr(PUB, "by_person", lambda *a, **k: False)
++
++    CF._went({"id": "F10"}, {"yt_id": "yt10", "status": "POSTED"}, "/tmp", True)
++    st = json.loads(vals["NEW_PAINTER_STATE"])
++    assert st["active"] == ""
++    assert st["old"] == "openai/gpt-image-2.6/flare/edit"
++    assert NP.active_model("openai/gpt-image-2.6/flare/edit", kind="pic_gpt_wide") == "openai/gpt-image-2.6/flare/edit"
++
++
+diff --git a/whatifs/comicfilm.py b/whatifs/comicfilm.py
+index 0a0ffab..940954f 100644
+--- a/whatifs/comicfilm.py
++++ b/whatifs/comicfilm.py
+@@ -4186,6 +4186,10 @@ def _went(row, got, wd, public, cover_path=""):
+         SPL._row(OWED, row["id"], json=SPL._js({"what": miss, "n": 0, "note": note, "next": iso(now_utc() + dt.timedelta(hours=OWED_AFTER_H[0]))}))      # owed: owed_tick asks again
+     try: SF.clean(row["id"])
+     except Exception as x: log(f"comic film {row['id']}: its steps stay on the Drive: {scrub(x)[:120]}", "WARN", row["id"])
++    try:
++        from whatifs import newpainter as NP
++        NP.record_film_paper(row)
++    except Exception as x: log(f"comic film {row['id']}: new painter probation not updated: {scrub(x)[:80]}", "WARN", row["id"])
+     return got
+ 
+ def _words(row, rec):
+diff --git a/whatifs/core.py b/whatifs/core.py
+index 565c658..366a8d0 100644
+--- a/whatifs/core.py
++++ b/whatifs/core.py
+@@ -1943,6 +1943,9 @@ DEFAULTS = {
+   "PAINT_STYLE_PICTURE_ON": ("TRUE", "Painted sheets (whatifs/paintbuy.py, 28 Dec 2026): our own style picture (data/story/style) goes with every order, so that Google's painter draws the way we draw. FALSE = words only."),
+   "PAINT_SHEET_KIND": ("pic_google_wide2k", "Painted sheets (whatifs/paintbuy.py): the sellers kind one painted sheet is bought with - pic_google_wide2k, Google's wide picture at 2K, or pic_gpt_wide; a seller that is down gives way to the other of these two, never to 1K, and setting this cell to pic_google_wide buys the 1K kind directly"),
+   "PAINT_FINE_ON": ("TRUE", "The finer painter (whatifs/paintbuy.py, 30 Dec 2026): TRUE = the loud thumbnails and a painted film's figures, faces and great moments are bought from OpenAI's painter at fal, one picture at a time, only out of what the film's own money stop has left over and only while fal's balance keeps the voices safe; no room, a refusal or an empty balance = Google's painter as before. FALSE = Google's painter alone"),
++  "NEW_PAINTER_ON": ("TRUE", "New painter trial (whatifs/newpainter.py): TRUE = a newer same-family sheet painter within 10 percent of today's price is tried once a month on three orders of the last finished film, judged blind twice with sides swapped, and taken on 2-film probation when clearly better; FALSE = off"),
++  "NEW_PAINTER_INR": ("60", "New painter trial (whatifs/newpainter.py): hard rupee cap for one 3-order trial of a newer sheet painter; over it no trial runs"),
++  "NEW_PAINTER_STATE": ("{}", "New painter trial (whatifs/newpainter.py): JSON record of the active id, old id kept for rollback, probation_left, tried_month, baseline_repaints, 180-day rejected map, and dashboard line"),
+   "SCENE_DIRECTOR_ROLE": ("story_writer", "Who directs a flowing film's scenes (whatifs/scenedirector.py, 31 Dec 2026): story_writer = the strongest writer decides what everybody does in every scene, at high effort, its mend too; where that would cost a film more than Rs 90 above story_reader it directs the first half of the scenes and story_reader the rest; story_reader = the second reader directs all of it, also by itself when the money or the model does not carry the writer"),
+   "PAINT_MOVES_MAX": ("3", "Painted films: the most move sheets asked for one film (one movement of one being in six pictures, only for a strike, climax or moment line)"),
+   "PAINT_CONTACT_ON": ("TRUE", "Painted films (whatifs/paintseat.py): TRUE = every being is seated in its place with the place's light and rim, a soft ground shadow or water ring, moving mirror and foam where it stands; FALSE = every frame is drawn as before"),
+diff --git a/whatifs/data/decided_no_trace.json b/whatifs/data/decided_no_trace.json
+index 48b1be4..f73fd5c 100644
+--- a/whatifs/data/decided_no_trace.json
++++ b/whatifs/data/decided_no_trace.json
+@@ -429,5 +429,6 @@
+  "POST_LIST_ON": "its own trace is its rows on tab Feature_Ledger (stage post_list), one a look of each post, and their dashboard line; decided.json holds 36 entries at most (tests/test_decided_28dec.py)",
+  "RELATED_LINK_SURE": "no law of a film: it says a person sets each Short's Related video in Studio, and each Short's row carries its own trace (turns tease_end=p1|p2 where the pointer stood, sub|follow| where it did not); decided.json holds 36 entries at most (tests/test_decided_28dec.py)",
+  "IG_PROFILE_LINK_SURE": "no law of a film: it says a hand is sure the link stands in the Instagram profile right now, and each Short's row carries its own trace (turns meta_file=, meta_sha= where a Meta file was made); decided.json holds 36 entries at most (tests/test_decided_28dec.py)",
+- "FOLLOW_REST_SURE": "no law of a film: it says a hand is sure by the calendar that the rest of the film's Shorts are coming, and each Short's row carries its own trace (turns meta_file=, meta_sha=); decided.json holds 36 entries at most (tests/test_decided_28dec.py)"
++ "FOLLOW_REST_SURE": "no law of a film: it says a hand is sure by the calendar that the rest of the film's Shorts are coming, and each Short's row carries its own trace (turns meta_file=, meta_sha=); decided.json holds 36 entries at most (tests/test_decided_28dec.py)",
++ "NEW_PAINTER_ON": "its own trace stands in NEW_PAINTER_STATE, the monthly mail note (NEWEST_NOTES) and the dashboard line; with no newer same-family candidate or no budget room nothing runs, so a film without a mark is no fault"
+ }
+diff --git a/whatifs/newpainter.py b/whatifs/newpainter.py
+new file mode 100644
+index 0000000..d08c68e
+--- /dev/null
++++ b/whatifs/newpainter.py
+@@ -0,0 +1,881 @@
++"""K89/K89B: a better painter is tried and taken by the pipeline itself.
++
++Follows PAINT_SHEET_KIND for both sellers (Google via drift.list_gemini + MODEL_PRICES;
++fal via scout.unknown + seller price). Never touches the narrator's voice.
++Cell NEW_PAINTER_ON ships TRUE; trial stop NEW_PAINTER_INR ("60").
++"""
++from __future__ import annotations
++
++import base64
++import contextlib
++import datetime as dt
++import json
++import os
++import re
++
++from whatifs.core import S, WORK, cost, log, now_utc, scrub, set_setting
++
++STATE_CELL = "NEW_PAINTER_STATE"
++ON_CELL = "NEW_PAINTER_ON"
++CAP_CELL = "NEW_PAINTER_INR"
++
++PRICE_MOST_OVER = 1.10     # candidate price at most 10% above today's
++MIN_MONTH_FILMS = 2.0      # never in a month whose room is under two films
++TRIAL_ORDERS = 3           # most people, great scene, letters or hands
++REJECT_DAYS = 180          # refused/unclear/reverted id waits 180 days
++PROBATION_FILMS = 2        # two films on probation after taking
++EXTRA_REPAINTS_FAIL = 2    # two repaints more than usual in one film reverts
++MIN_BETTER_LOOKS = 4       # at least 4 of the 6 blind looks (3 pairs x 2 passes)
++HISTORY_LEN = 5            # usual repaints = mean of last 5 finished painted films
++
++CRITERIA = ("people", "deed", "depth", "hands_letters")
++VOICE_KINDS = frozenset(("voice_google", "voice_el_v4", "voice_el_turbo", "gem_tts"))
++LETTERS_OR_HANDS = re.compile(r"\b(letters?|words?|sign|text|writing|written|hands?|fingers?)\b", re.I)
++AHEAD_STEPS = frozenset(("writing", "ordered", "ready", "speaking", "spoken", "lined", "voiced", "directed", "painted"))
++
++
++def on():
++    return bool(S(ON_CELL, bool))
++
++
++def _cap_inr():
++    try:
++        v = float(S(CAP_CELL, float) or 60.0)
++        return v if v > 0 else 60.0
++    except Exception:
++        return 60.0
++
++
++def _read_state():
++    try:
++        d = json.loads(str(S(STATE_CELL) or "{}"))
++        return d if isinstance(d, dict) else {}
++    except Exception:
++        return {}
++
++
++def _write_state(st):
++    set_setting(STATE_CELL, json.dumps(st, sort_keys=True, separators=(",", ":")))
++    return st
++
++
++def _today(now=None):
++    return (now or now_utc()).date()
++
++
++def _month_key(now=None):
++    return (now or now_utc()).strftime("%Y-%m")
++
++
++def _slug(x):
++    return re.sub(r"[^a-z0-9]+", "_", str(x or "").lower()).strip("_") or "x"
++
++
++def _sheet_kind():
++    try:
++        k = str(S("PAINT_SHEET_KIND") or "").strip()
++        return k if k else "pic_google_wide2k"
++    except Exception:
++        return "pic_google_wide2k"
++
++
++def painter_kinds():
++    """The seller kind named by PAINT_SHEET_KIND (and its size/level variants), never a voice kind."""
++    base = _sheet_kind()
++    out = set()
++    if base and base not in VOICE_KINDS:
++        out.add(base)
++        if base.startswith("pic_gpt_wide"):
++            out.update(("pic_gpt_wide", "pic_gpt_wide_4x", "pic_gpt_wide_6", "pic_gpt_wide_6x", "pic_gpt_wide_9"))
++        elif base.startswith("pic_google"):
++            out.update(("pic_google_wide2k", "pic_google_wide", "pic_google"))
++    return frozenset(out - VOICE_KINDS)
++
++
++def _current_info(seller_kind=None):
++    """(kind, provider, model_id, usd_bound) for the sheet painter in use today."""
++    from whatifs import samplekinds as SK
++    kind = seller_kind or _sheet_kind()
++    info = SK.KINDS.get(kind) or SK.KINDS.get("pic_google_wide2k") or {}
++    return kind, str(info.get("provider") or "google"), str(info.get("model") or ""), float(info.get("bound") or 0.09)
++
++
++def _family_of(model_id):
++    """Family prefix: e.g. 'gemini-nano-banana-3' -> 'gemini-nano-banana', 'openai/gpt-image-2.6/flare/edit' -> 'openai/gpt-image'."""
++    mid = str(model_id or "").strip()
++    if "/" in mid:
++        parts = mid.split("/")
++        if len(parts) >= 2:
++            head = re.sub(r"-\d+(?:\.\d+)*$", "", parts[1])
++            return f"{parts[0]}/{head}"
++    return re.sub(r"-\d+(?:\.\d+)*$", "", mid)
++
++
++def _version_tuple(model_id):
++    nums = re.findall(r"\d+", str(model_id or ""))
++    return tuple(int(n) for n in nums) if nums else (0,)
++
++
++def known_price(mid):
++    """Known USD-per-picture price for model id `mid` from drift's MODEL_PRICES table or active/trial state; None if unknown."""
++    mid = str(mid or "").strip()
++    if not mid:
++        return None
++    try:
++        from whatifs import drift as DR
++        row = DR._row_of(mid)
++        if isinstance(row, dict) and row.get("usd") is not None:
++            v = float(row["usd"])
++            if v > 0:
++                return v
++    except Exception:
++        pass
++    st = _read_state()
++    if st.get("active") == mid and st.get("active_usd"):
++        try:
++            v = float(st["active_usd"])
++            if v > 0:
++                return v
++        except (TypeError, ValueError):
++            pass
++    if st.get("trial_mid") == mid and st.get("trial_usd"):
++        try:
++            v = float(st["trial_usd"])
++            if v > 0:
++                return v
++        except (TypeError, ValueError):
++            pass
++    return None
++
++
++def _is_rejected(st, mid, today):
++    raw = (st.get("rejected") or {}).get(mid)
++    if not raw:
++        return False
++    try:
++        when = dt.date.fromisoformat(str(raw)[:10])
++    except ValueError:
++        return False
++    return (today - when).days < REJECT_DAYS
++
++
++def _parse_paper(row):
++    raw = row.get("json")
++    if isinstance(raw, dict):
++        return raw
++    if isinstance(raw, str) and raw.strip():
++        try:
++            d = json.loads(raw)
++            return d if isinstance(d, dict) else {}
++        except Exception:
++            return {}
++    return {}
++
++
++def _comic_papers():
++    """Return [(row, paper_dict), ...] for tab Stories rows of kind 'comicfilm'. Raises if store cannot be read."""
++    from whatifs.core import store
++    rows = store().rows("Stories")
++    if not isinstance(rows, (list, tuple)):
++        raise RuntimeError("Stories tab unreadable")
++    out = []
++    for r in rows:
++        if isinstance(r, dict) and str(r.get("kind") or "") == "comicfilm":
++            out.append((r, _parse_paper(r)))
++    return out
++
++
++def _is_half_painted():
++    """True when a comicfilm row in tab Stories is still in the making, or when Stories cannot be read (no answer = wait)."""
++    try:
++        for r, d in _comic_papers():
++            short_id = str(r.get("short_id") or "").strip()
++            step = str(d.get("step") or "").strip().lower()
++            if not short_id and step not in AHEAD_STEPS and step not in ("done", "posted") and not d.get("yt_id"):
++                return True
++    except Exception as e:
++        log(f"newpainter: Stories unreadable ({scrub(e)[:80]}): waiting", "WARN")
++        return True
++    return False
++
++
++def _room_inr():
++    try:
++        from whatifs import governor as G
++        return float(G.production_room_inr())
++    except Exception:
++        return 0.0
++
++
++def _film_inr():
++    try:
++        from whatifs import costguard as CG
++        return max(1.0, float(CG.episode_inr("long")))
++    except Exception:
++        return 300.0
++
++
++def _google_list():
++    """Read Google's own models list via drift.py and normalize entries."""
++    from whatifs import drift as DR
++    out = []
++    for m in DR.list_gemini(DR._get) or ():
++        if not isinstance(m, dict):
++            continue
++        raw = str(m.get("name") or m.get("mid") or "").strip()
++        mid = raw.split("/", 1)[1] if raw.startswith("models/") else raw
++        if not mid:
++            continue
++        status = str((m.get("lifecycle") or "") or "active").lower()
++        if status in ("retired", "deprecated"):
++            continue
++        out.append({
++            "mid": mid,
++            "name": str(m.get("displayName") or mid)[:60],
++            "provider": "google",
++            "category": "image-to-image",
++            "date": str(m.get("date") or "")[:10],
++            "unit_price": m.get("unit_price"),
++            "unit": str(m.get("unit") or "image"),
++        })
++    return out
++
++
++def _fal_list():
++    """Read fal's own list via scout.unknown() (normalized with provider='fal')."""
++    from whatifs import scout as SC
++    out = []
++    for m in SC.unknown() or ():
++        if not isinstance(m, dict):
++            continue
++        mid = str(m.get("mid") or m.get("endpoint_id") or "").strip()
++        if not mid:
++            continue
++        out.append(dict(m, mid=mid, provider=str(m.get("provider") or m.get("seller") or "fal").lower()))
++    return out
++
++
++def _default_list(provider):
++    if provider == "google":
++        return _google_list()
++    return _fal_list()
++
++
++# ------------------------------------------------------------------ Point 1: candidate selection
++def candidate(list_fn=None, current_usd=None, now=None, half_painted=None, room_inr=None, film_inr=None, seller_kind=None):
++    """Pick the newest eligible same-family painter candidate, or None.
++
++    Serves whichever seller PAINT_SHEET_KIND uses: Google (drift.list_gemini + MODEL_PRICES)
++    or fal (scout.unknown + listed price).
++    """
++    if not on():
++        return None
++    now = now or now_utc()
++    today = _today(now)
++    mk = _month_key(now)
++    st = _read_state()
++
++    if st.get("tried_month") == mk:
++        return None
++    if half_painted if half_painted is not None else _is_half_painted():
++        return None
++    room = float(room_inr) if room_inr is not None else _room_inr()
++    film = float(film_inr) if film_inr is not None else _film_inr()
++    if film <= 0 or room < MIN_MONTH_FILMS * film:
++        return None
++
++    kind, provider, cur_model, cur_bound = _current_info(seller_kind)
++    cur_fam = _family_of(cur_model)
++    cur_ver = _version_tuple(cur_model)
++    cur_price = float(current_usd) if current_usd is not None else (known_price(cur_model) or cur_bound)
++    active = str(st.get("active") or "")
++
++    try:
++        items = list_fn() if list_fn is not None else _default_list(provider)
++    except Exception as e:
++        log(f"newpainter: seller list unread ({scrub(e)[:80]})", "WARN")
++        return None
++
++    best = None
++    for item in items or ():
++        if not isinstance(item, dict):
++            continue
++        raw_mid = str(item.get("mid") or item.get("endpoint_id") or item.get("name") or "").strip()
++        mid = raw_mid.split("/", 1)[1] if raw_mid.startswith("models/") else raw_mid
++        if not mid or mid == cur_model or mid == active:
++            continue
++        cat = str(item.get("category") or "").lower()
++        if cat and cat not in ("image-to-image", "text-to-image"):
++            continue
++        prov = str(item.get("provider") or item.get("seller") or "").lower()
++        if prov and prov != provider:
++            continue
++        if _family_of(mid) != cur_fam:
++            continue
++        if _version_tuple(mid) <= cur_ver:
++            continue
++        if _is_rejected(st, mid, today):
++            continue
++        up_raw = item.get("unit_price")
++        if up_raw in (None, ""):
++            up_raw = known_price(mid)
++            if up_raw is None:
++                log(f"newpainter: candidate {mid} has no known price: no trial", "INFO")
++                continue
++        try:
++            up = float(up_raw)
++        except (TypeError, ValueError):
++            continue
++        if up <= 0 or up > cur_price * PRICE_MOST_OVER + 1e-9:
++            continue
++        cand = dict(item, mid=mid, unit_price=up, current_model=cur_model, seller_kind=kind, provider=provider)
++        key = (str(item.get("date") or ""), _version_tuple(mid))
++        if best is None or key > best[0]:
++            best = (key, cand)
++    return best[1] if best else None
++
++
++# ------------------------------------------------------------------ Point 2: three-order trial & gathering
++def pick_orders(orders):
++    """Pick the 3 trial orders: most people, great scene, and letters or hands."""
++    items = [o for o in (orders or ()) if isinstance(o, dict) and o.get("text") and o.get("old_path")]
++    if len(items) < TRIAL_ORDERS:
++        return []
++    chosen = []
++    used = set()
++
++    def _take(idx):
++        used.add(idx)
++        chosen.append(items[idx])
++
++    by_people = sorted(range(len(items)), key=lambda i: int(items[i].get("people") or 0), reverse=True)
++    _take(by_people[0])
++
++    rem = [i for i in range(len(items)) if i not in used]
++    great = next(
++        (i for i in rem if items[i].get("moment") or "great" in str(items[i].get("text") or "").lower() or "climax" in str(items[i].get("name") or "").lower()),
++        None,
++    )
++    if great is not None:
++        _take(great)
++
++    rem = [i for i in range(len(items)) if i not in used]
++    lh = next((i for i in rem if LETTERS_OR_HANDS.search(str(items[i].get("text") or ""))), None)
++    if lh is not None:
++        _take(lh)
++
++    for i in range(len(items)):
++        if len(chosen) >= TRIAL_ORDERS:
++            break
++        if i not in used:
++            _take(i)
++    return chosen[:TRIAL_ORDERS]
++
++
++def _last_finished_film():
++    """Return (row, paper_dict) of the newest finished comicfilm in tab Stories, or (None, None)."""
++    try:
++        from whatifs.core import store
++        posted_ids = set()
++        try:
++            for s in store().rows("Specials"):
++                if isinstance(s, dict) and str(s.get("status") or "").upper() == "POSTED" and str(s.get("yt_id") or "").strip():
++                    posted_ids.add(str(s.get("id") or ""))
++        except Exception:
++            pass
++        done = []
++        for r, d in _comic_papers():
++            ep = str(d.get("id") or r.get("id") or "").strip()
++            short_id = str(r.get("short_id") or "").strip()
++            step = str(d.get("step") or "").lower()
++            if ep and (short_id.startswith("made") or step in ("done", "posted") or d.get("yt_id") or ep in posted_ids):
++                stamp = str(d.get("closed") or r.get("ts") or "")
++                done.append((stamp, r, d))
++        if not done:
++            return None, None
++        done.sort(key=lambda x: x[0], reverse=True)
++        return done[0][1], done[0][2]
++    except Exception:
++        return None, None
++
++
++def _note_missing_once(ep):
++    st = _read_state()
++    if st.get("waited_for_film") == ep:
++        return
++    st["waited_for_film"] = ep
++    _write_state(st)
++    log(f"newpainter: last finished painted film {ep} pictures are no longer there: waiting for the next finished film", "INFO")
++
++
++def _fetch_refs(raw_refs, dest_dir, PB, SK, ep):
++    """Resolve reference picture entries (dict with style/kept, or bare filename/path) via Drive or STYLE_DIR."""
++    refs = []
++    for rf in raw_refs or ():
++        if isinstance(rf, dict):
++            if rf.get("style"):
++                sp = os.path.join(PB.STYLE_DIR, str(rf.get("path") or "flow.jpg"))
++                if os.path.isfile(sp):
++                    refs.append(sp)
++            elif rf.get("kept"):
++                rp = os.path.join(dest_dir, str(rf["kept"]))
++                if not os.path.isfile(rp):
++                    if not SK._fetch(str(rf["kept"]), rp):
++                        return None
++                refs.append(rp)
++        elif isinstance(rf, str) and rf:
++            if os.path.isfile(rf):
++                refs.append(rf)
++            else:
++                rp = os.path.join(dest_dir, os.path.basename(rf))
++                if not os.path.isfile(rp):
++                    if not SK._fetch(rf, rp):
++                        return None
++                refs.append(rp)
++    return refs
++
++
++def _entries_from_paper(paper, PB, ep):
++    """Extract raw sheet order entries from paper['painted']['sheets']."""
++    sheets = ((paper or {}).get("painted") or {}).get("sheets") or []
++    out = []
++    for sh in sheets:
++        if not isinstance(sh, dict):
++            continue
++        sid = str(sh.get("id") or "").strip()
++        text = str(sh.get("text") or "").strip()
++        if not sid or not text:
++            continue
++        kept = str(sh.get("kept") or "")
++        if not kept and sh.get("order_key"):
++            kept = PB.kept_name(ep, sid, sh["order_key"])
++        elif not kept:
++            kept = PB.sheet_name(ep, sid)
++        kind = str(sh.get("kind") or "")
++        people = int(sh["people"]) if isinstance(sh.get("people"), int) else (
++            len(sh.get("fields") or ()) if kind in PB.FIGURE_KINDS else (1 if sh.get("moment") else 0)
++        )
++        raw_refs = sh.get("refs")
++        if raw_refs is None and sh.get("ref"):
++            raw_refs = [sh["ref"]]
++        out.append({
++            "sid": sid,
++            "kind": kind,
++            "moment": bool(sh.get("moment")),
++            "people": people,
++            "text": text,
++            "kept": kept,
++            "refs": list(raw_refs or ()),
++        })
++    return out
++
++
++def gather_orders(now=None, work_dir=None):
++    """Fetch 3 sheet orders, reference pictures and old pictures from the last finished comicfilm in tab Stories."""
++    from whatifs import paintbuy as PB, skins as SK
++    row, paper = _last_finished_film()
++    if not row:
++        return []
++    ep = str((paper or {}).get("id") or row.get("id") or "")
++    dest_dir = work_dir or os.path.join(WORK, "newpainter_old", _slug(ep))
++    os.makedirs(dest_dir, exist_ok=True)
++
++    entries = []
++    # Prefer the film's exact receipts (exact sent words + kept refs + kept PNG name) when present.
++    rec_name = PB.receipts_name(ep)
++    rec_path = os.path.join(dest_dir, rec_name)
++    if not os.path.isfile(rec_path):
++        try:
++            SK._fetch(rec_name, rec_path)
++        except Exception:
++            pass
++    if not os.path.isfile(rec_path):
++        local = os.path.join(PB._wd(ep), PB.RECEIPTS)
++        if os.path.isfile(local):
++            rec_path = local
++    if os.path.isfile(rec_path):
++        try:
++            with open(rec_path, encoding="utf-8") as f:
++                raw = json.load(f)
++            if isinstance(raw, dict):
++                entries = [e for e in raw.values() if isinstance(e, dict)]
++        except Exception:
++            entries = []
++    # Otherwise read directly from the film's paper painted["sheets"] (tab Stories, kind comicfilm).
++    if len(entries) < TRIAL_ORDERS:
++        entries = _entries_from_paper(paper, PB, ep)
++    if len(entries) < TRIAL_ORDERS:
++        _note_missing_once(ep)
++        return []
++
++    orders = []
++    for e in entries:
++        if not e.get("text") or not e.get("kept"):
++            continue
++        old_p = os.path.join(dest_dir, str(e["kept"]))
++        if not os.path.isfile(old_p):
++            try:
++                if not SK._fetch(str(e["kept"]), old_p):
++                    _note_missing_once(ep)
++                    return []
++            except Exception:
++                _note_missing_once(ep)
++                return []
++        try:
++            refs = _fetch_refs(e.get("refs"), dest_dir, PB, SK, ep)
++        except Exception:
++            refs = None
++        if refs is None:
++            _note_missing_once(ep)
++            return []
++        orders.append({
++            "name": str(e.get("sid") or "sheet"),
++            "kind": str(e.get("kind") or ""),
++            "moment": bool(e.get("moment")),
++            "people": int(e.get("people") or 0),
++            "text": str(e["text"]),
++            "refs": refs,
++            "old_path": old_p,
++        })
++    picked = pick_orders(orders)
++    if len(picked) < TRIAL_ORDERS:
++        _note_missing_once(ep)
++        return []
++    return picked
++
++
++def _default_send(mid, text, refs, out_path, seller_kind="pic_google_wide2k", ep="newpainter_trial"):
++    """Ordinary buying road of the painter (sellers.buy): books Cost_Log and enforces the month's money stop."""
++    from whatifs import sellers as SL
++    return SL.buy(seller_kind, text, ep, out_path, refs=list(refs or ()), model=mid)
++
++
++def run_trial(cand, orders=None, send=None, now=None, cap_inr=None, room_inr=None, work_dir=None):
++    """Send 3 orders word for word with the same refs to cand via the ordinary buying road (sellers.buy).
++
++    Stamps tried_month BEFORE the first paid call, stops above NEW_PAINTER_INR,
++    never re-buys old pictures, and lets the month's stop refuse the buy.
++    """
++    if not isinstance(cand, dict) or not cand.get("mid"):
++        return {"ok": False, "why": "no_candidate", "pairs": [], "cost_inr": 0.0}
++    picked = pick_orders(orders)
++    if len(picked) < TRIAL_ORDERS:
++        return {"ok": False, "why": "not_enough_orders", "pairs": [], "cost_inr": 0.0}
++    try:
++        usd_each = float(cand["unit_price"])
++    except (TypeError, ValueError):
++        return {"ok": False, "why": "unknown_price", "pairs": [], "cost_inr": 0.0}
++    usd_inr = float(S("USD_INR", float) or 90.0)
++    est_inr = usd_each * usd_inr * len(picked)
++    cap = float(cap_inr) if cap_inr is not None else _cap_inr()
++    if est_inr > cap + 1e-9:
++        return {"ok": False, "why": "over_cap", "pairs": [], "cost_inr": 0.0, "est_inr": round(est_inr, 2)}
++    room = float(room_inr) if room_inr is not None else _room_inr()
++    if room < est_inr:
++        return {"ok": False, "why": "no_room", "pairs": [], "cost_inr": 0.0, "est_inr": round(est_inr, 2)}
++
++    now = now or now_utc()
++    mk = _month_key(now)
++    mid = cand["mid"]
++    prov = str(cand.get("provider") or "google")
++    seller_kind = str(cand.get("seller_kind") or _sheet_kind())
++    ep = f"newpainter_trial|{mid}|{mk}"
++
++    # Stamp tried_month and known trial price BEFORE the first paid call so a crash never pays twice.
++    st = _read_state()
++    st["tried_month"] = mk
++    st["trial_mid"] = mid
++    st["trial_usd"] = usd_each
++    _write_state(st)
++
++    out_dir = work_dir or os.path.join(WORK, "newpainter_trial")
++    os.makedirs(out_dir, exist_ok=True)
++    use_ordinary = send is None
++    fn = send or (lambda m, t, r, p: _default_send(m, t, r, p, seller_kind=seller_kind, ep=ep))
++    pairs = []
++    spent_usd = 0.0
++    for idx, o in enumerate(picked):
++        nm = str(o.get("name") or f"order_{idx + 1}")
++        new_path = os.path.join(out_dir, f"new_{idx + 1}_{_slug(nm)}.png")
++        try:
++            got = fn(mid, o["text"], list(o.get("refs") or ()), new_path)
++            if not got or not os.path.exists(got):
++                return {"ok": False, "why": f"missing_output:{nm}", "pairs": [], "cost_inr": round(spent_usd * usd_inr, 2)}
++            spent_usd += usd_each
++            # Ordinary road (sellers.buy) already books Cost_Log; only book here for injected non-seller fakes.
++            if not use_ordinary:
++                try:
++                    cost("newpainter_trial", prov, 1, usd_each, ep, model=mid, cid=f"newpainter|{mid}|{mk}|{idx + 1}")
++                except Exception as e:
++                    log(f"newpainter: trial picture {idx + 1} cost not booked ({scrub(e)[:60]})", "WARN")
++        except Exception as e:
++            why = scrub(e)[:80]
++            if re.search(r"budget cap|money stop|credit exhausted|makers_shut|shut", why, re.I):
++                return {"ok": False, "why": f"money_stop:{why}", "pairs": [], "cost_inr": round(spent_usd * usd_inr, 2)}
++            return {"ok": False, "why": f"send_failed:{why}", "pairs": [], "cost_inr": round(spent_usd * usd_inr, 2)}
++        pairs.append({"name": nm, "order": o["text"], "old_path": o["old_path"], "new_path": got})
++
++    return {"ok": True, "why": "", "pairs": pairs, "cost_inr": round(spent_usd * usd_inr, 2)}
++
++
++def active_model(default_model, kind=None):
++    """Return the taken model id for PAINT_SHEET_KIND and its variants (never for voices)."""
++    if kind is not None and (kind in VOICE_KINDS or kind not in painter_kinds()):
++        return default_model
++    if not on():
++        return default_model
++    active = str(_read_state().get("active") or "").strip()
++    return active or default_model
++
++
++# ------------------------------------------------------------------ Point 3: blind swapped judge
++_JUDGE_SYSTEM = (
++    "You compare two painted cartoon film images side by side: Image A and Image B. "
++    "Neither is named. Answer JSON only with keys people, deed, depth, hands_letters; "
++    "each value must be 'A', 'B', 'tie', or 'unclear'."
++)
++_JUDGE_PROMPT = (
++    "Judge Image A vs Image B on four looks:\n"
++    "1. people: same people as in our films (round heads, no noses)\n"
++    "2. deed: the deed read at one look\n"
++    "3. depth: depth, light and glow\n"
++    "4. hands_letters: hands and letters right\n"
++    "Answer JSON only: {\"people\": \"A|B|tie|unclear\", \"deed\": ..., \"depth\": ..., \"hands_letters\": ...}."
++)
++
++
++def _img_pair(path):
++    mime = "image/jpeg" if str(path).lower().endswith((".jpg", ".jpeg")) else "image/png"
++    with open(path, "rb") as f:
++        return (mime, base64.b64encode(f.read()).decode("ascii"))
++
++
++def _default_judge(pair_name, img_a, img_b):
++    from whatifs import models as M
++    images = [_img_pair(img_a), _img_pair(img_b)]
++    return M.ask_vision(_JUDGE_SYSTEM, _JUDGE_PROMPT, images, episode="newpainter_trial")
++
++
++def _score_look(ans, a_is_old):
++    """Map one raw judge answer to {'new_wins', 'old_wins', 'people_worse', 'deed_worse', 'unclear'}."""
++    if not isinstance(ans, dict):
++        return {"unclear": True, "why": "not_a_dict"}
++    new_side = "B" if a_is_old else "A"
++    old_side = "A" if a_is_old else "B"
++    new_wins = 0
++    old_wins = 0
++    people_worse = False
++    deed_worse = False
++    for key in CRITERIA:
++        val = str(ans.get(key) or "").strip().upper()
++        if val not in ("A", "B", "TIE"):
++            return {"unclear": True, "why": f"unclear:{key}"}
++        if val == new_side:
++            new_wins += 1
++        elif val == old_side:
++            old_wins += 1
++            if key == "people":
++                people_worse = True
++            elif key == "deed":
++                deed_worse = True
++    return {
++        "unclear": False,
++        "new_wins": new_wins,
++        "old_wins": old_wins,
++        "people_worse": people_worse,
++        "deed_worse": deed_worse,
++        "better": (new_wins > old_wins) and not people_worse and not deed_worse,
++    }
++
++
++def blind_judge(pairs, judge=None):
++    """Judge 3 pairs twice each (sides swapped on pass 2) = 6 looks.
++
++    Taken only if: no look is unclear, never worse on people or deed, and better in >= 4 of the 6 looks.
++    """
++    if len(pairs or ()) < TRIAL_ORDERS:
++        return {"taken": False, "why": "not_enough_pairs", "better": 0, "looks": 0}
++    fn = judge or _default_judge
++    better = 0
++    looks = 0
++    for p in pairs[:TRIAL_ORDERS]:
++        name = str(p.get("name") or "pair")
++        old_p, new_p = p["old_path"], p["new_path"]
++        for a_is_old, img_a, img_b in ((True, old_p, new_p), (False, new_p, old_p)):
++            looks += 1
++            try:
++                ans = fn(name, img_a, img_b)
++            except Exception as e:
++                return {"taken": False, "why": f"judge_error:{scrub(e)[:60]}", "better": better, "looks": looks}
++            sc = _score_look(ans, a_is_old)
++            if sc.get("unclear"):
++                return {"taken": False, "why": sc["why"], "better": better, "looks": looks}
++            if sc["people_worse"]:
++                return {"taken": False, "why": "worse_on_people", "better": better, "looks": looks}
++            if sc["deed_worse"]:
++                return {"taken": False, "why": "worse_on_deed", "better": better, "looks": looks}
++            if sc["better"]:
++                better += 1
++    taken = better >= MIN_BETTER_LOOKS
++    return {"taken": taken, "why": "" if taken else f"only_{better}_of_{looks}_better", "better": better, "looks": looks}
++
++
++# ------------------------------------------------------------------ Point 4: taken, probation, rollback, notes
++def _note_line(text, now=None):
++    try:
++        from whatifs import enddates as ED
++        ED.note(text, now)
++    except Exception as e:
++        log(f"newpainter: monthly note skipped ({scrub(e)[:60]})", "WARN")
++    log(text)
++
++
++def take(cand_id, old_id, now=None, baseline_repaints=None, active_usd=None):
++    """Switch future painted sheets to cand_id on 2-film probation; keep old_id named in the store. No card, no tap."""
++    now = now or now_utc()
++    st = _read_state()
++    hist = [float(x) for x in (st.get("repaint_history") or ())][-HISTORY_LEN:]
++    if baseline_repaints is None:
++        base = (sum(hist) / len(hist)) if hist else 0.0
++    else:
++        base = float(baseline_repaints)
++    usd = float(active_usd) if active_usd is not None else known_price(cand_id)
++    line = f"New painter taken on 2-film probation: {cand_id} replaces {old_id} from the next film (old id kept)."
++    st.update({
++        "active": str(cand_id),
++        "old": str(old_id),
++        "since_month": _month_key(now),
++        "tried_month": _month_key(now),
++        "probation_left": PROBATION_FILMS,
++        "baseline_repaints": round(base, 3),
++        "line": line,
++    })
++    if usd:
++        st["active_usd"] = round(usd, 6)
++    _write_state(st)
++    _note_line(line, now)
++    return st
++
++
++def reject(cand_id, why="", now=None):
++    """Mark cand_id rejected for 180 days."""
++    now = now or now_utc()
++    st = _read_state()
++    rej = dict(st.get("rejected") or {})
++    rej[str(cand_id)] = _today(now).isoformat()
++    st["rejected"] = rej
++    st["tried_month"] = _month_key(now)
++    line = f"New painter {cand_id} stayed out ({why or 'not clearly better'}); not tried again for {REJECT_DAYS} days."
++    st["line"] = line
++    _write_state(st)
++    _note_line(line, now)
++    return st
++
++
++def record_film(refused=False, unreadable=False, repaints=0, now=None, film_id=""):
++    """Check one finished painted film against probation and update last-5 repaint history.
++
++    Returns 'idle' | 'probation' | 'passed' | 'reverted' | 'already'.
++    """
++    st = _read_state()
++    fid = str(film_id or "").strip()
++    seen = list(st.get("recorded_films") or ())
++    if fid and fid in seen:
++        return "already"
++
++    now = now or now_utc()
++    active = str(st.get("active") or "")
++    left = int(st.get("probation_left") or 0)
++    hist = [float(x) for x in (st.get("repaint_history") or ())][-HISTORY_LEN:]
++    base = float(st["baseline_repaints"]) if st.get("baseline_repaints") is not None else ((sum(hist) / len(hist)) if hist else 0.0)
++
++    if fid:
++        seen = (seen + [fid])[-20:]
++        st["recorded_films"] = seen
++    hist = (hist + [int(repaints)])[-HISTORY_LEN:]
++    st["repaint_history"] = hist
++
++    if not active or left <= 0:
++        _write_state(st)
++        return "idle"
++
++    if refused or unreadable or int(repaints) >= base + EXTRA_REPAINTS_FAIL - 1e-9:
++        old_id = str(st.get("old") or _current_info()[2])
++        why = "refusal" if refused else "unreadable answer" if unreadable else f"{int(repaints)} repaints vs {base:g} usual"
++        rej = dict(st.get("rejected") or {})
++        rej[active] = _today(now).isoformat()
++        line = f"New painter {active} reverted to {old_id} after probation fault ({why}); old id restored."
++        st.update({"active": "", "old": old_id, "probation_left": 0, "rejected": rej, "line": line})
++        st.pop("active_usd", None)
++        _write_state(st)
++        _note_line(line, now)
++        return "reverted"
++
++    left -= 1
++    st["probation_left"] = left
++    if left == 0:
++        st["line"] = f"New painter {active} passed its 2-film probation (old id {st.get('old') or ''} kept)."
++        _write_state(st)
++        _note_line(st["line"], now)
++        return "passed"
++    _write_state(st)
++    return "probation"
++
++
++def record_film_paper(row, paper=None, now=None):
++    """Pull real repaint, refusal, and unreadable counts from a finished painted film's paper and call record_film()."""
++    if not isinstance(row, dict) or not row.get("id"):
++        return "idle"
++    fid = str(row["id"])
++    p = paper
++    if p is None:
++        try:
++            from whatifs import comicfilm as CF
++            p = next((d for _r, d in CF.papers() if str(d.get("id")) == fid), None)
++        except Exception:
++            p = None
++    if not isinstance(p, dict):
++        return "idle"
++    if p.get("newpainter_recorded"):
++        return "already"
++    repaints = len(p.get("painted_twice") or {})
++    refused = bool(p.get("paint_refusals"))
++    unreadable = bool(p.get("paint_unreadable"))
++    res = record_film(refused=refused, unreadable=unreadable, repaints=repaints, now=now, film_id=fid)
++    try:
++        p["newpainter_recorded"] = True
++        from whatifs import comicfilm as CF
++        CF._keep(p)
++    except Exception:
++        pass
++    return res
++
++
++def dashboard_line():
++    """One plain line for the dashboard (owner_view), or '' when nothing happened."""
++    return str(_read_state().get("line") or "")
++
++
++def maybe_run(list_fn=None, current_usd=None, orders=None, send=None, judge=None, now=None,
++              half_painted=None, room_inr=None, film_inr=None, work_dir=None, baseline_repaints=None):
++    """Run candidate -> gather_orders -> 3-order trial -> blind swapped judge -> take or reject (180 days)."""
++    if not on():
++        return {"status": "off"}
++    now = now or now_utc()
++    cand = candidate(list_fn=list_fn, current_usd=current_usd, now=now,
++                     half_painted=half_painted, room_inr=room_inr, film_inr=film_inr)
++    if cand is None:
++        return {"status": "none"}
++    if orders is None:
++        orders = gather_orders(now=now, work_dir=work_dir)
++    if len(orders or ()) < TRIAL_ORDERS:
++        return {"status": "skipped", "why": "not_enough_orders"}
++    trial = run_trial(cand, orders=orders, send=send, now=now, room_inr=room_inr, work_dir=work_dir)
++    if not trial["ok"]:
++        return {"status": "skipped", "why": trial["why"]}
++    verdict = blind_judge(trial["pairs"], judge=judge)
++    if verdict["taken"]:
++        take(cand["mid"], cand["current_model"], now=now, baseline_repaints=baseline_repaints, active_usd=cand["unit_price"])
++        return {"status": "taken", "mid": cand["mid"], "verdict": verdict, "cost_inr": trial["cost_inr"]}
++    reject(cand["mid"], why=verdict["why"], now=now)
++    return {"status": "refused", "mid": cand["mid"], "verdict": verdict, "cost_inr": trial["cost_inr"]}
+diff --git a/whatifs/owner_view.py b/whatifs/owner_view.py
+index b4b5873..f542831 100644
+--- a/whatifs/owner_view.py
++++ b/whatifs/owner_view.py
+@@ -62,6 +62,10 @@ def today(now=None):
+                            "slot": e.get("slot_et"), "src": "Episodes"} for e in making[-3:]]
+     out["released_today"] = [{"episode": e.get("episode_id"), "title": e.get("title"), "yt": e.get("yt_id"), "src": "Episodes"}
+                              for e in eps if e.get("yt_id") and _date(e.get("slot_et")) == _date(iso(now))]
++    try:
++        from whatifs import newpainter as NP
++        if (npl := NP.dashboard_line()): out["new_painter"] = npl
++    except Exception: pass
+     return out
+ 
+ def numbers(limit=8):
+diff --git a/whatifs/paintbuy.py b/whatifs/paintbuy.py
+index 82ab56c..1f4f561 100644
+--- a/whatifs/paintbuy.py
++++ b/whatifs/paintbuy.py
+@@ -113,6 +113,66 @@ def _keep_order(name, path, key):
+     return SK._keep(name, path)
+ 
+ 
++RECEIPTS = "paint_receipts.json"
++
++
++def receipts_name(fid):
++    """The Drive name of a film's sheet-order receipts (used by newpainter.gather_orders)."""
++    return f"paint_receipts_{_slug(_ep(fid))}.json"
++
++
++def _save_receipt(ep, sheet, words, pics, kept, key, folder):
++    """Persist the exact words, kept PNG name, and kept reference pictures of a bought sheet."""
++    sid = _sid(sheet)
++    if not sid or not words or not kept:
++        return
++    try:
++        from whatifs import skins as SK
++        rpath = os.path.join(folder, RECEIPTS)
++        try:
++            with open(rpath, encoding="utf-8") as f:
++                data = json.load(f)
++            if not isinstance(data, dict):
++                data = {}
++        except Exception:
++            data = {}
++        refs_out = []
++        style_abs = os.path.abspath(os.path.join(STYLE_DIR, "flow.jpg"))
++        for i, rp in enumerate(pics or ()):
++            if not isinstance(rp, str) or not os.path.isfile(rp):
++                continue
++            if os.path.abspath(rp) == style_abs:
++                refs_out.append({"style": True, "path": "flow.jpg"})
++            else:
++                rname = f"paintref_{_slug(ep)}_{_slug(sid)}_{i}_{_slug(os.path.splitext(os.path.basename(rp))[0])}{os.path.splitext(rp)[1] or '.png'}"
++                try:
++                    SK._keep(rname, rp)
++                    refs_out.append({"style": False, "kept": rname})
++                except Exception:
++                    pass
++        kind = str(sheet.get("kind") or "")
++        people = int(sheet["people"]) if isinstance(sheet.get("people"), int) else (len(sheet.get("fields") or ()) if kind in FIGURE_KINDS else (1 if _is_moment(sheet) else 0))
++        data[sid] = {
++            "sid": sid,
++            "ep": _ep(ep),
++            "kind": kind,
++            "moment": _is_moment(sheet),
++            "people": people,
++            "text": str(words),
++            "kept": str(kept),
++            "order_key": str(key),
++            "refs": refs_out,
++        }
++        os.makedirs(folder, exist_ok=True)
++        tmp = rpath + ".tmp"
++        with open(tmp, "w", encoding="utf-8", newline="\n") as f:
++            json.dump(data, f, separators=(",", ":"))
++        os.replace(tmp, rpath)
++        SK._keep(receipts_name(ep), rpath)
++    except Exception as e:
++        log(f"painted sheet {sid}: receipt not saved ({scrub(e)[:80]})", "WARN", ep)
++
++
+ def fine_inr():
+     """One picture of the finer painter at today's price, in rupees."""
+     from whatifs import sellers as SL
+@@ -485,7 +545,7 @@ def buy_sheet(fid, sheet, wd=None, buy=None, pays=None, force=False, refs=(), pa
+     kinds = [kind] if ordered or sheet.get("layout") in LARGE else [kind, KIND if SAMPLE.KINDS[kind]["provider"] == "fal" else FINE_KIND]      # K30 M1: a seller that is down gives way to the other painter at 2K, never to 1K
+     if isinstance(p_obj, dict) and (p_obj.get("fine_off") or slot in (p_obj.get("fine_asked") or [])):      # the finer painter is not asked a second time by the back door
+         kinds = [k for k in kinds if not k.startswith(FINE_KIND)]
+-    err = None
++    err = None; sent_words = sent_pics = None
+     for k in kinds:
+         words, pics = _mended(k, sheet, text, refs_list, folder)
+         if why := _unfit(k, words, pics):      # our own fault: never answered by another painter in silence
+@@ -498,6 +558,24 @@ def buy_sheet(fid, sheet, wd=None, buy=None, pays=None, force=False, refs=(), pa
+             from whatifs import sellers as SL
+             dearer = float(SL.usd(k)) - float(SL.usd(kind))
+             if dearer > 0 and not _pays(fid, float(SL.usd(k)) * S("USD_INR", float), pays): break
++        # K89B (5): a film keeps the painter it began with, to its last repaint (Google or fal).
++        painter_model = None
++        if k == kind and SAMPLE.KINDS.get(k, {}).get("provider") in ("google", "fal"):
++            if isinstance(p_obj, dict) and p_obj.get("painter_model"):
++                painter_model = str(p_obj["painter_model"])
++            else:
++                try:
++                    from whatifs import newpainter as NP
++                    painter_model = NP.active_model(SAMPLE.KINDS[k]["model"], kind=k)
++                except Exception:
++                    painter_model = SAMPLE.KINDS[k]["model"]
++                if isinstance(p_obj, dict) and p_obj.get("id"):
++                    p_obj["painter_model"] = painter_model
++                    try:
++                        from whatifs import comicfilm as CF
++                        CF._keep(p_obj)
++                    except Exception:
++                        pass
+         try:
+             if force and rec is not None and mine not in (rec.get("painted_twice") or {}):      # K33 e: written before the money goes, so a job killed here never buys a third
+                 rec.setdefault("painted_twice", {})[mine] = again_for; marked = True; save()
+@@ -512,22 +590,40 @@ def buy_sheet(fid, sheet, wd=None, buy=None, pays=None, force=False, refs=(), pa
+                 SL.picture_later(k, words, ep, dest, name=name, refs=pics, slot=slot, p=p_obj, before_full=before_full)
+             else:
+                 from whatifs import sellers as SL
+-                SL.buy(k, words, ep, dest, refs=pics)
++                try:
++                    SL.buy(k, words, ep, dest, refs=pics, model=painter_model)
++                except TypeError:
++                    SL.buy(k, words, ep, dest, refs=pics)
+         except Exception as e:
+             from whatifs import sellers as SL
+             if isinstance(e, (SL.PictureLater, SL.Unsettled)):
++                if isinstance(e, SL.Unsettled) and isinstance(p_obj, dict) and p_obj.get("id"):
++                    p_obj["paint_unreadable"] = int(p_obj.get("paint_unreadable") or 0) + 1
++                    try:
++                        from whatifs import comicfilm as CF
++                        CF._keep(p_obj)
++                    except Exception:
++                        pass
+                 raise
+             err = e
+             try:
+                 if os.path.exists(dest): os.remove(dest)
+             except OSError:
+                 pass
+-            if type(e).__name__ in ("Refused", "Declined"): REFUSED.add(f"{fid}|{sid}")
++            if type(e).__name__ in ("Refused", "Declined"):
++                REFUSED.add(f"{fid}|{sid}")
++                if isinstance(p_obj, dict) and p_obj.get("id"):
++                    p_obj["paint_refusals"] = int(p_obj.get("paint_refusals") or 0) + 1
++                    try:
++                        from whatifs import comicfilm as CF
++                        CF._keep(p_obj)
++                    except Exception:
++                        pass
+             if type(e).__name__ in ("Unsettled", "Refused", "Declined") or k == kinds[-1] or MONEY_NO.search(str(e)):
+                 break
+             log(f"the painted sheet {name} was not drawn as {k} ({scrub(e)[:100]}): the other painter is asked", "WARN", ep)
+             continue
+-        err = None
++        err = None; sent_words, sent_pics = words, pics
+         if k != kind and isinstance(p_obj, dict) and p_obj.get("id"):      # the film's record says which sheets came from the other painter
+             from whatifs import comicfilm as CF
+             p_obj.setdefault("painted_by", {})[sid] = k; CF._keep(p_obj)
+@@ -537,8 +633,17 @@ def buy_sheet(fid, sheet, wd=None, buy=None, pays=None, force=False, refs=(), pa
+         log(f"the painted sheet {name} was not drawn ({scrub(err)[:120]}): the stage way is taken", "WARN", ep)
+         return None
+     if not os.path.exists(dest):
++        if isinstance(p_obj, dict) and p_obj.get("id"):
++            p_obj["paint_unreadable"] = int(p_obj.get("paint_unreadable") or 0) + 1
++            try:
++                from whatifs import comicfilm as CF
++                CF._keep(p_obj)
++            except Exception:
++                pass
+         log(f"the painted sheet {name} brought no file: the stage way is taken", "WARN", ep); return None
+     keep()
++    if sent_words:
++        _save_receipt(ep, sheet, sent_words, sent_pics, name, key, folder)
+     return dest
+ 
+ 
+diff --git a/whatifs/samplekinds.py b/whatifs/samplekinds.py
+index 2d69df8..3fe3419 100644
+--- a/whatifs/samplekinds.py
++++ b/whatifs/samplekinds.py
+@@ -416,7 +416,7 @@ def _usd(kind, text, j):
+     return None                                 # H3 Turbo and Omni: their pages show no billed figure
+ 
+ 
+-def call(kind, text, start=None, refs=(), voice=None, http=None, seed=None, stability=None):
++def call(kind, text, start=None, refs=(), voice=None, http=None, seed=None, stability=None, model=None):
+     """ONE paid call of `kind` -> {"state": "paid" | "unsettled" | "failed", "usd", "data", "extra", "model", "why"}.
+     start and each of refs = (bytes, mime); seed = the seed of a seeded kind (None = SEED), so a second try is another take; stability = how steady an ElevenLabs take is spoken (None = the table's 0.5). failed = nothing billed (usd 0); unsettled = it may be billed (usd = the bound); paid = the file is
+     in data (png / mp4 / wav as the table says) and usd is the settle rule's. Never raises for a provider or network fault; never books."""
+@@ -425,7 +425,13 @@ def call(kind, text, start=None, refs=(), voice=None, http=None, seed=None, stab
+     why = _refused(kind, text, start, refs, voice, seed) or (unsteady(kind, stability) if stability is not None else "")
+     if why: return _out(kind, "failed", why)
+     k = KINDS[kind]
+-    mid = NEXT.get(k["model"], k["model"])
++    mid = model or NEXT.get(k["model"], k["model"])
++    if model is None and kind.startswith("pic_"):
++        try:
++            from whatifs import newpainter as NP
++            mid = NP.active_model(mid, kind=kind)
++        except Exception:
++            pass
+     if kind == "voice_google":
+         try: mid = _voice_model(http or requests)
+         except Exception: mid = None
+@@ -434,7 +440,7 @@ def call(kind, text, start=None, refs=(), voice=None, http=None, seed=None, stab
+     except Exception as e: return _out(kind, "failed", "the request could not be built (%s)" % type(e).__name__, model=mid)
+     if stability is not None: body["stability"] = stability
+     try:
+-        state, j, why = _fal(k["model"], body, http or requests, *([UNKEPT] if kind in NEXT_MAKERS else [])) if k["provider"] == "fal" else _gem(body, http or requests)
++        state, j, why = _fal(mid, body, http or requests, *([UNKEPT] if kind in NEXT_MAKERS else [])) if k["provider"] == "fal" else _gem(body, http or requests)
+         if state != "paid": return _out(kind, state, why, model=mid)
+         sent = [p[0] for p in ([start] if start is not None else []) + list(refs)]
+         if k["provider"] == "fal":
+@@ -451,6 +457,14 @@ def call(kind, text, start=None, refs=(), voice=None, http=None, seed=None, stab
+         if not raw: return _out(kind, "unsettled", "the answer holds no file that could be fetched", model=mid)
+         data = _png(raw) if k["ext"] == "png" else _wav(raw, 48000 if kind == "music_1min" else 24000) if k["ext"] == "wav" else raw
+         extra = {"timestamps": j.get("timestamps") or next((d["timestamps"] for d in dicts(j) if d.get("timestamps")), None)} if kind in RATE else None
+-        return _out(kind, "paid", "", None if mid in NEXT.values() else _usd(kind, text, j), data, extra, model=mid)
++        if mid != k["model"] or mid in NEXT.values():
++            known_u = None
++            try:
++                from whatifs import newpainter as NP
++                known_u = NP.known_price(mid)
++            except Exception:
++                pass
++            return _out(kind, "paid", "", known_u, data, extra, model=mid)
++        return _out(kind, "paid", "", _usd(kind, text, j), data, extra, model=mid)
+     except Exception as e:
+         return _out(kind, "unsettled", "an error after the request (%s)" % type(e).__name__, model=mid)
+diff --git a/whatifs/scout.py b/whatifs/scout.py
+index 54c80c8..99462b1 100644
+--- a/whatifs/scout.py
++++ b/whatifs/scout.py
+@@ -324,4 +324,10 @@ def offer(fetch=None, now=None):
+         log(f"tool scout: {text}")
+         lines.append(text)
+     ED.note(lines, now)
++    try:
++        from whatifs import newpainter as NP
++        if not FAKE and NP.on():
++            NP.maybe_run(now=now)
++    except Exception as e:
++        log(f"new painter check skipped ({scrub(e)[:80]})", "WARN")
+     return out
+diff --git a/whatifs/sellers.py b/whatifs/sellers.py
+index a6b44ce..d99caf4 100644
+--- a/whatifs/sellers.py
++++ b/whatifs/sellers.py
+@@ -132,25 +132,25 @@ BUSY_S = (5, 20)                                                 # ... it is ask
+ _BOOKED = threading.local()      # .inr: what the last buy of this thread put on the books
+ def booked_inr(): return getattr(_BOOKED, "inr", None)
+ 
+-def buy(kind, text, ep, path, start=None, refs=(), voice=None, seed=None, _half=False):
++def buy(kind, text, ep, path, start=None, refs=(), voice=None, seed=None, _half=False, model=None):
+     """ONE buy of a sample-maker kind (samplekinds.KINDS) for the Short `ep`: the file is written to `path`, which is returned. Order: the money
+     door (a shut door raises, nothing is sent), then samplekinds.call (it never books), then the Cost_Log row by its state - paid: what it cost;
+     unsettled (it may be billed, no file came): the kind's bound, marked unsettled, and Unsettled is raised; failed (nothing billed): no row, and
+     it raises. start and each of refs = a picture file (or its (bytes, mime)). Offline (WI_FAKE): a stand-in, the row at Rs 0, no call."""
+     if kind not in SK.KINDS: raise ValueError(f"{kind!r} is not a kind of the sellers' table")
+-    k = SK.KINDS[kind]; _BOOKED.inr = None
++    k = SK.KINDS[kind]; _BOOKED.inr = None; chosen_model = model or k["model"]
+     if FAKE:
+-        _stand_in(kind, text, path, start, seed); cost(item(kind), k["provider"], units(kind), 0.0, ep, model=k["model"]); return path
++        _stand_in(kind, text, path, start, seed); cost(item(kind), k["provider"], units(kind), 0.0, ep, model=chosen_model); return path
+     ok, why = door(kind)
+     if not ok: raise RuntimeError(why)
+     from whatifs import governor as G, outbook as OB
+     heard, tries = [], []
+     def ask():
+         heard[:] = [_Heard(OB.Numbered())]
+-        return SK.call(kind, text, http=heard[0], start=_pair(start) if start is not None else None, refs=[_pair(x) for x in refs], voice=voice, seed=_seed(seed))
++        return SK.call(kind, text, http=heard[0], start=_pair(start) if start is not None else None, refs=[_pair(x) for x in refs], voice=voice, seed=_seed(seed), model=model)
+     def again(r, price, basis):      # a try that may be billed is BOOKED before the next one is asked, and the money door is asked again before that one
+         c = OB.mine(); tries.append(1)      # an earlier try has its own number (<order>:1); the order's own number stays for its last one, so a job that dies in that one is booked (outbook.settle)
+-        _BOOKED.inr = cost(item(kind), k["provider"], units(kind), price, ep, model=r.get("model") or k["model"], basis=basis, cid=f"{c}:{len(tries)}" if c else None)
++        _BOOKED.inr = cost(item(kind), k["provider"], units(kind), price, ep, model=r.get("model") or chosen_model, basis=basis, cid=f"{c}:{len(tries)}" if c else None)
+         ok, why = door(kind)
+         if not ok: raise RuntimeError(why)
+         return ask()
+@@ -172,16 +172,16 @@ def buy(kind, text, ep, path, start=None, refs=(), voice=None, seed=None, _half=
+         if heard[0].ended: r = dict(r, state="unsettled", why=f"fal: the job said COMPLETED with an error inside ({heard[0].ended}): a failed job, its result not fetched")
+         mark = _marked(kind, heard[0].said) if r["state"] == "paid" else ""
+         if mark == "refused":
+-            _BOOKED.inr = cost(item(kind), k["provider"], units(kind), float(r["usd"]) * _today(kind), ep, model=r.get("model") or k["model"], cid=OB.mine())
++            _BOOKED.inr = cost(item(kind), k["provider"], units(kind), float(r["usd"]) * _today(kind), ep, model=r.get("model") or chosen_model, cid=OB.mine())
+             raise Refused(f"{kind}: the seller's own safety check refused the picture (a black picture, paid) - never used, ordered again as a refusal is")
+         if mark == "unfinished":      # A2: still not finished after the second try: booked at its bound, then the line is asked in two halves below (or the usual road when it cannot be halved)
+-            _BOOKED.inr = cost(item(kind), k["provider"], units(kind), usd(kind), ep, model=r.get("model") or k["model"], basis="unsettled", cid=OB.mine()); halve = True
++            _BOOKED.inr = cost(item(kind), k["provider"], units(kind), usd(kind), ep, model=r.get("model") or chosen_model, basis="unsettled", cid=OB.mine()); halve = True
+         elif r["state"] != "paid" or not r.get("data"):
+-            _BOOKED.inr = cost(item(kind), k["provider"], units(kind), usd(kind), ep, model=r.get("model") or k["model"], basis="unsettled", cid=OB.mine())
++            _BOOKED.inr = cost(item(kind), k["provider"], units(kind), usd(kind), ep, model=r.get("model") or chosen_model, basis="unsettled", cid=OB.mine())
+             raise (Declined if SK.declined(r.get("why")) else Unsettled)(f"{kind}: {scrub(r.get('why') or 'the answer holds no file')[:200]} - booked at its bound, USD {usd(kind):g}")
+         else:
+             OB.landed(r["data"])
+-            _BOOKED.inr = cost(item(kind), k["provider"], units(kind), float(r["usd"]) * _today(kind), ep, model=r.get("model") or k["model"], cid=OB.mine())      # booked before the file is written, as media's own calls
++            _BOOKED.inr = cost(item(kind), k["provider"], units(kind), float(r["usd"]) * _today(kind), ep, model=r.get("model") or chosen_model, cid=OB.mine())      # booked before the file is written, as media's own calls
+     if halve:
+         ws = str(text or "").split()
+         if len(ws) < 4 or _half: raise Unsettled(f"{kind}: Google marked its answer as not finished: no answer - booked at its bound, USD {usd(kind):g}")
+
