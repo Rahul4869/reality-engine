@@ -1,0 +1,69 @@
+"""K87: the rules laid over a planned scene. Each one acts where its fault can be seen and leaves every other movement as it is (1 January 2027)."""
+import copy
+import math
+
+from whatifs import moverules as MR
+
+A = 9 / 16
+
+
+def plan(**shot):
+    return {"tall": False, "recipe": "blow", "secs": 3.0, "heads": [{"at": [.4, .4], "r": .05}, {"at": [.52, .4], "r": .05}],
+            "shots": [{"at": 0.0, "cam": [[0, .5, .5, 1.5], [1, .5, .5, 1.5]], "acts": [], "fx": [], "hits": [], **shot}]}
+
+
+BODY = {"k": "pull", "at": [.4, .55], "r": [.2, .3], "core": .6, "d": [.03, 0], "w": ["go", 0, 1, "io"], "head": [.4, .4, .05]}
+
+
+def test_a_body_does_not_take_its_neighbours_head_along():
+    p = plan(acts=[copy.deepcopy(BODY)]); at = lambda a: MR._shift(a, .52, .4 * A, A) * 1.5 * 1920
+    assert at(p["shots"][0]["acts"][0]) > MR.NEIGHBOUR_PX      # the fault is there before
+    assert MR.spare_neighbours(p) == 1
+    a = p["shots"][0]["acts"][0]; assert at(a) <= MR.NEIGHBOUR_PX + .1 and abs(a["d"][0]) > 0
+
+
+def test_alone_or_pressed_by_a_great_thing_it_stays_as_it_is():
+    p = plan(acts=[copy.deepcopy(BODY)]); p["heads"] = p["heads"][:1]; before = copy.deepcopy(p["shots"]); MR.spare_neighbours(p); assert p["shots"] == before
+    p = plan(acts=[{**copy.deepcopy(BODY), "great": 1}]); before = copy.deepcopy(p["shots"]); MR.spare_neighbours(p); assert p["shots"] == before
+
+
+WAVE = {"k": "wave", "at": [.5, .8], "r": [.5, .2], "core": .4, "amp": .004, "f": .6, "len": .1, "dir": 0.0}
+
+
+def test_a_horizon_stays_straight_beside_the_sea_and_its_own_ripples_go_on():
+    y = .66 * A; p = plan(acts=[dict(WAVE)]); MR.bound_waves(p, [[.1, y, .9, y]]); a = p["shots"][0]["acts"][0]
+    assert max(a["amp"] * MR._weight(a, .1 + .8 * i / 40, y, A) for i in range(41)) * 1.5 * 1920 <= MR.LINE_PX + .05 and a["amp"] > 0
+    p = plan(acts=[dict(WAVE)]); MR.bound_waves(p, [[.45, .8 * A, .55, .8 * A]]); assert p["shots"][0]["acts"][0] == WAVE      # a short line is the water itself
+
+
+def test_only_a_glow_on_water_is_weak_and_never_a_light_the_reader_saw():
+    fx = [{"k": "glow", "at": [.5, .8], "r": .1, "a": .6}, {"k": "ring", "at": [.5, .8], "a": .9}, {"k": "bolt", "a0": [.5, 0], "b0": [.5, .8]}, {"k": "glow", "at": [.2, .2], "r": .1, "a": .6}]
+    p = plan(fx=copy.deepcopy(fx)); MR.cap_glows(p, [[.5, .8, .3, .1]]); assert p["shots"][0]["fx"][0]["a"] == MR.WATER_GLOW and p["shots"][0]["fx"][1:] == fx[1:]
+    p = plan(fx=copy.deepcopy(fx)); MR.cap_glows(p, [[.5, .8, .3, .1]], [[.5, .8, .05]]); assert p["shots"][0]["fx"] == fx
+
+
+def test_a_flash_begins_two_pictures_before_its_change():
+    p = plan(fx=[{"k": "flash", "t": 1.0, "dur": .3, "a": .3}, {"k": "flash", "t": 2.2, "dur": .3, "a": .3}], hits=[[1.0, .5]]); MR.place_flashes(p)
+    assert abs(p["shots"][0]["fx"][0]["t"] - (1 - 2 / 24)) < .001 and p["shots"][0]["fx"][1]["t"] == 2.2 and p["shots"][0]["fx"][0]["dur"] == .3
+
+
+def test_a_quiet_telling_begins_coming_nearer_through_views_already_looked_at():
+    p = plan(cam=[[0.0, .4, .4, 2.6, 0, "io"], [1.0, .45, .42, 2.2, 0, "lin"]]); p["recipe"] = "quiet_talk"; assert MR.quiet_opening(p) == 1
+    a, b = p["shots"][0]["cam"]; assert a[:4] == [0.0, .45, .42, 2.2] and b[:4] == [1.0, .4, .4, 2.6]
+    p = plan(); p["recipe"] = "quiet_talk"; MR.quiet_opening(p); a, b = p["shots"][0]["cam"]; assert b[3] >= a[3] * 1.07 and a[3] >= 1 and .5 / a[3] <= a[1] <= 1 - .5 / a[3]
+    p = plan(); before = copy.deepcopy(p["shots"]); MR.quiet_opening(p); assert p["shots"] == before      # a loud one keeps its way
+
+
+def test_who_was_struck_stays_bent_and_no_light_is_left_standing():
+    pop = {"k": "turn", "at": [.4, .4], "r": [.07, .07], "deg": 7, "pin": [.4, .5], "w": ["pop", .5, .36]}; p = plan(acts=[dict(pop), dict(pop)], hits=[[.5, .6]], fx=[{"k": "glow", "at": [.4, .4], "a": .1, "t0": .5, "t1": .9}]); fx = copy.deepcopy(p["shots"][0]["fx"])
+    assert MR.persist_after_blow(p) == 1 and p["shots"][0]["acts"][0]["w"][0] == "go" and p["shots"][0]["acts"][1]["w"][0] == "pop" and p["shots"][0]["fx"] == fx
+    from whatifs import wholedraw as WD
+    assert WD.k_of(p["shots"][0]["acts"][0]["w"], 2.9) > .99
+    for other in ({"hits": [[.5, .3]]}, {"hits": [[.5, .6]], "to": {"pic": "b.png", "t": .5}}):      # the camera's own beat; a second painting that shows it
+        p = plan(acts=[dict(pop)], **other); assert MR.persist_after_blow(p) == 0
+
+
+def test_the_rules_are_laid_over_every_scene():
+    import inspect
+    from whatifs import ownmove as OM
+    assert "MR.apply_all(plan, j.get(\"eye\"), _L)" in inspect.getsource(OM.planned) and math.isfinite(MR.NEIGHBOUR_PX)
