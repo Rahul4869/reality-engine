@@ -456,6 +456,8 @@ def main():
             r_ = SJ.done(sys.argv[2]) if what == "done" else SJ.cloud(sys.argv[2]); flush_log(); print(json.dumps(r_, default=str))
         elif cmd == "stagepart":                                         # one machine's scenes of the film in the making (stage.yml, the job that has ffmpeg)
             from whatifs import stagejob as SJ; r_ = SJ.part(sys.argv[2], int(sys.argv[3])); flush_log(); print(json.dumps(r_, default=str))
+        elif cmd == "ownpart":                                           # one machine's scenes of our own movement (ownmove.yml)
+            from whatifs import ownmove as OM; r_ = OM.part(sys.argv[2], int(sys.argv[3])); flush_log(); print(json.dumps(r_, default=str))
         elif cmd == "nativetest":                                        # v9.3.1 (L5): the owner runs YouTube's own Test & Compare; the rescue stands aside
             from whatifs.packaging import native_test; print(native_test(sys.argv[2]))
         elif cmd == "appeal":                                            # 27 Dec 2026: the appeal film from the proofs of up to five films (captions only, kept in Drive, never sent); optional film ids after it

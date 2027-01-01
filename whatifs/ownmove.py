@@ -1,0 +1,246 @@
+"""OUR OWN MOVEMENT (cell OWN_MOVE_ON, maker "own" of the cell MOVERS): a painted scene is cut apart, joined at neck, shoulder, elbow and hip, and moved by our own program, for no money. See docs/CURRENT/SYSTEM.md."""
+# What it can: one person's face changes on the word and one limb does one deed; the others breathe and answer; water, lamps, magic light and hanging things live; the camera has true depth. What it never does:
+# a body that walks, throws, falls or turns round, two bodies that handle each other, a hand that grips anew. Any doubt is a no, and the scene goes to the next maker of the list.
+# THE WAY. can() reads the order's own words and costs nothing. make() asks the cheap eye ONE question a painting (ownmotion/ask.py: who is where, in numbers), ownmotion/find.py checks every number, and the
+# scenes that pass are drawn by .github/workflows/ownmove.yml, MACHINES machines side by side, each scene kept in Drive the moment it is done. The film's own job waits for them as long as it can afford; what is
+# not home by then goes to the next maker, and a later visit finds it. ownmotion/auto.py looks at its own pictures beside the painting and refuses what has lost its beauty.
+from __future__ import annotations
+import hashlib, json, os, re, subprocess, sys, time
+
+from whatifs.core import S, WORK, log, scrub
+
+ENGINE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ownmotion")
+MACHINES = 4                       # ownmove.yml's machines
+LEAST_S, MOST_S = 2.5, 8.0         # shorter is over before a face has changed; longer holds one painting too long
+KEEP_MIN, POLL_S = 35, 30          # what the film's job must still have after the wait: the next makers are asked then, and the film is drawn
+AT_ONCE, ONE_MOST_S = 4, 1500     # so many scenes one machine cuts and draws side by side; and where a drawing is hanging
+ASK_INR, ASK_FILM_INR = 0.6, 30.0  # one question to the cheap eye at most, and all of one film's
+SYSTEM = "You measure paintings for an animation program. You answer with exact numbers, as JSON only."
+# The models that find and fill, each free for a channel that earns: code and weights Apache-2.0 (SAM 2.1, LaMa, Depth Anything V2 in its size Small) and BSD-3 (Real-ESRGAN), read on their makers' pages 1 Jan 2027.
+_HF = "https://huggingface.co/{}/resolve/{}/{}".format
+_SAM, _DEP = ("facebook/sam2.1-hiera-large", "665f8e2ad61cf5f53d65644ff27c8ee525124610"), ("depth-anything/Depth-Anything-V2-Small-hf", "5426e4f0f36572d16453bbda7a8389317b1bef99")
+WEIGHTS = [{"name": "own_sam21_large.safetensors", "as": "sam/model.safetensors", "from": _HF(*_SAM, "model.safetensors"), "sha256": "dc407dce21301fd94abb395c5099b4f2c455fdc8a8f261ac3d0ea6d4cd197230"},
+           {"name": "own_sam21_config.json", "as": "sam/config.json", "from": _HF(*_SAM, "config.json"), "sha256": "00446988cf4d617118d2d347eabe2c46aebed744628facdd540508be30b69ec3"},
+           {"name": "own_sam21_pre.json", "as": "sam/preprocessor_config.json", "from": _HF(*_SAM, "preprocessor_config.json"), "sha256": "6ebf229ee259368ce4a8d4f2fe893a72b053023710853e257253939e601f583d"},
+           {"name": "own_sam21_proc.json", "as": "sam/processor_config.json", "from": _HF(*_SAM, "processor_config.json"), "sha256": "f8a68e865cfad115c1c2763f3d93eca7b1c622da06da2a9273eb437fb2389b6d"},
+           {"name": "own_depth_small.safetensors", "as": "depth/model.safetensors", "from": _HF(*_DEP, "model.safetensors"), "sha256": "3152477ce0d8d6978d76b995120de97cb5b928701fd0f817769f59e249a16b70"},
+           {"name": "own_depth_config.json", "as": "depth/config.json", "from": _HF(*_DEP, "config.json"), "sha256": "c56698d3643dde1f83ea2212759e6b31a22b8f827246a36dd007ee8a22b3ff75"},
+           {"name": "own_depth_pre.json", "as": "depth/preprocessor_config.json", "from": _HF(*_DEP, "preprocessor_config.json"), "sha256": "d41175c0d889477ca8fc67191e540faef14baf6275157b3fdecf78469e6bbf84"},
+           {"name": "own_lama.pt", "as": "big-lama.pt", "from": "https://github.com/enesmsahin/simple-lama-inpainting/releases/download/v0.1.0/big-lama.pt", "sha256": "7ba7aa7ac37a4d41fdbbeba3a2af7ead18058552997e3a3cd1a3b2210c9e6b4c"},
+           {"name": "own_esr.pth", "as": "esr.pth", "from": "https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.5.0/realesr-animevideov3.pth", "sha256": "b8a8376811077954d82ca3fcf476f1ac3da3e8a68a4f4d71363008000a18b75d"}]
+# the deed's first words -> the tested movement that carries it (ask.KINDS); the eye has the last word
+MOVES = [(re.compile(t, re.I), k) for t, k in (
+    (r"\b(?:laughs?|laughing|chuckles?|giggles?)\b", "laugh"), (r"\b(?:sobs?|cries|crying|weeps?)\b", "sob"), (r"\bnods?\b", "nod"), (r"\bshakes? (?:the|his|her|its) head\b", "shake_head"),
+    (r"\b(?:begs?|pleads?|offers?|explains?|holds? out (?:a|the|one|his|her) (?:open )?(?:hand|palm))\b", "plead"), (r"\b(?:chews?|munch\w*|eats?)\b", "chew"),
+    (r"\b(?:raises?|lifts?|points?|pumps?) (?:up )?(?:a |the |one |his |her |its )?(?:\w+ )?(?:arm|hand|fist|finger|glove)\b|\bpoints?\b", "raise_hand"), (r"\blowers? (?:a |the |one |his |her |its )?(?:\w+ )?(?:arm|hand|fist|glove)\b", "lower_hand"),
+    (r"\bswings?\b.{0,60}\b(?:arm|hand|rope|bar)\b", "swing"), (r"\b(?:draws?|pulls?|gathers?|holds?) (?:\w+ ){1,4}closer\b", "draw_close"),
+    (r"\b(?:says?|shouts?|speaks?|talks?|calls?|whispers?|yells?|screams?|asks?|answers?|sings?)\b", "talk"), (r"\b(?:leans?|bends?|bows?) (?:back|away)\b|\brecoils?\b", "lean_back"), (r"\b(?:leans?|bends?|bows?)\b", "lean_in"),
+    (r"\b(?:straightens?|rises?|squares?|(?:lifts?|pushes) (?:the|his|her) (?:chin|chest|shoulders?))\b", "rise"), (r"\b(?:sinks?|slumps?|sags?)\b", "sink"), (r"\b(?:strains?|trembles?|shivers?|braces?|holds? (?:on|firm|fast|still)|grips?)\b", "hold"),
+    (r"\b(?:looks?|stares?|glances?|watch\w*|turns? (?:the |his |her |its )?(?:head|eyes|face)|eyes? (?:widen|narrow|open)\w*|blinks?|frowns?|smiles?|grins?|smirks?|listens?|sees?|notices?|gasps?|breathes?|peers?|squints?|glares?|freez\w+|presses|clench\w+|narrow\w*|raises? (?:the|his|her) eyes?|eyebrows?|eyelids?|(?:shuts?|opens?|lowers?|lifts?|raises?) (?:the|his|her|their) (?:\w+ )?(?:eyes?|head|chin|mouth))\b", "look"),
+    (r"\b(?:slides?|glides?|drifts?|floats?|rolls?|creeps?|sails?|rushes|roars|shoots)\b", "glide"))]
+# what the eye would refuse anyway, so that no question is paid for it: a hand that changes what it holds, a body that goes
+MORE_NO = re.compile(r"\b(?:rolls?|lunges?|steps?|stepping|folds? (?:his|her|the)|slips?|clos(?:es|ing) (?:round|around)|tears?|wraps?|wip(?:es|ing)|cuts?|folds|digs?|squats?|crouches|kneels? down|swerv\w+|shoves?|scoops?|unfolds?|flips?|pours?|opens? (?:the|a) (?:door|box|bag|lid)|puts?|picks?|lays?|sets? down|takes? (?:hold|off|out|up)|lets? go|rises? (?:half|to|over|off))\b", re.I)
+
+
+def on():
+    try: return bool(S("OWN_MOVE_ON", bool))
+    except Exception: return False
+
+
+def _cell(name, low, high, other):
+    try: return max(low, min(high, int(float(S(name)))))
+    except (TypeError, ValueError, KeyError): return other
+
+
+def scenes_most(): return _cell("OWN_MOVE_SCENES", 0, 120, 40)
+def wait_most(): return _cell("OWN_MOVE_WAIT_MIN", 0, 50, 40)
+
+
+def _engine():
+    """ask.py and find.py stand beside the drawing program and know nothing of the pipeline."""
+    if ENGINE not in sys.path: sys.path.append(ENGINE)
+    import ask, find
+    return ask, find
+
+
+def deed(j):
+    """What happens next in this scene, as it is told to the machine: what was seen in the finished painting first (lookfirst), else the order's own sentence."""
+    _a, F = _engine(); seen = j.get("seen") or {}
+    return str(seen.get("deed") or "") or F.deed_words(str(j.get("words") or ""))
+
+
+def seconds(j): return float(j.get("for") or j.get("secs") or 0)
+
+
+def can(j):
+    """The name of the tested movement that carries this scene's deed, or "". It reads words only and costs nothing; an answer of the eye that is already there is checked as well. Any doubt is a no."""
+    if not on() or not LEAST_S <= seconds(j) <= MOST_S or float(j.get("h") or 0) > float(j.get("w") or 1): return ""      # the phone's upright pictures are not proven
+    _a, F = _engine(); t = deed(j); seen = j.get("seen") or {}
+    if not t.strip(): return ""
+    if sum(bool(x.get("near")) for x in seen.get("people") or []) > 5: return ""
+    k = next((k for rx, k in MOVES if rx.search(t)), "" if seen.get("people") or not j.get("seen") else "still")
+    m = F.NEVER.search(t) or MORE_NO.search(t)
+    if m and not (k == "draw_close" and re.match(r"hug|embrac|pull", m[0], re.I) or k == "glide" and m[0].lower().startswith("roll")): return ""
+    if k == "glide" and re.search(r"\b(?:legs?|feet|arms?|hands?|fingers?|back|chin)\b", t, re.I): return ""      # somebody slides, not a thing
+    if k and isinstance(j.get("eye"), dict): k = F.check(json.loads(json.dumps(j["eye"])), t)[0]
+    return k
+
+
+# ------------------------------------------------------------------ the scene as it is handed over
+def _code():
+    """The mark of the program that draws: another program draws anew."""
+    h = hashlib.sha256()
+    for n in sorted(os.listdir(ENGINE)):
+        if n.endswith((".py", ".sh")):
+            with open(os.path.join(ENGINE, n), "rb") as f: h.update(f.read().replace(b"\r\n", b"\n"))
+    return h.hexdigest()
+
+
+def name_of(j):
+    """One scene by its painting, its deed, its seconds and the program: the same four give the same file, and nothing is drawn or asked twice."""
+    with open(j["first"], "rb") as f: pic = f.read()
+    return "own_" + hashlib.sha256(pic + f"|{deed(j)}|{seconds(j):.3f}|{_code()}".encode()).hexdigest()[:14]
+
+
+def _hand_over(j, n, d):
+    """NAME.png (16 to 9) and NAME.json (words, seconds, seed) in the folder d, as the drawing program reads them."""
+    import cv2
+    a, _f = _engine(); im = a.frame(cv2.imread(j["first"])); cv2.imwrite(os.path.join(d, n + ".png"), im)
+    with open(os.path.join(d, n + ".json"), "w", encoding="utf-8", newline="\n") as f: json.dump({"name": n, "words": deed(j), "seconds": round(seconds(j), 3), "seed": int(n[4:11], 16)}, f)
+    return im
+
+
+def _asked(j, im, p, ask=None):
+    """The eye's one answer about a painting, checked: (answer, "") or (None, why not)."""
+    import base64, cv2
+    from whatifs import paintalive as PA
+    a, F = _engine(); ok, b = cv2.imencode(".png", cv2.resize(im, (a.W, a.H), interpolation=cv2.INTER_CUBIC if im.shape[1] < a.W else cv2.INTER_AREA))
+    got = (ask or PA._ask_one)(SYSTEM, a.text(deed(j)), [("image/png", base64.b64encode(b.tobytes()).decode())], p["id"])
+    if not isinstance(got, dict): return None, "the painting was not read"
+    k, why = F.check(json.loads(json.dumps(got)), deed(j)); return (got, "") if k else (None, why)
+
+
+# ------------------------------------------------------------------ the film's side
+def make(jobs, p, wd, ask=None, start=None, sleep=time.sleep, clock=time.time):
+    """{scene key: [its clip]} for every scene our own program could move and bring home in time. Never raises for a scene; what is missing goes to the next maker."""
+    from whatifs import builds as BLD, setfilm as SF, shorts2 as SH
+    if not on(): return {}
+    d = os.path.join(wd, "own"); os.makedirs(d, exist_ok=True); rows = SF._rows(p); names, todo, no, spent, earlier = {}, [], {}, 0.0, None
+    for j in [j for j in jobs if can(j)][:scenes_most()]:
+        try:
+            n = name_of(j); note = json.loads((rows.get(n) or {}).get("json") or "{}")
+            if note.get("refused"): no[j["key"]] = note["refused"]; continue
+            names[j["key"]] = n
+            if note.get("file"): continue      # drawn at an earlier visit
+            if earlier is None: earlier = set(SF._back(p, wd, "own_ask") and os.listdir(d)) if "own_ask" in rows else set()
+            im = _hand_over(j, n, d)
+            if n + ".eye.json" in earlier: todo.append(n); continue      # asked at an earlier visit whose machines did not come to it
+            if spent + ASK_INR > ASK_FILM_INR: names.pop(j["key"]); continue
+            spent += ASK_INR; eye, why = _asked(j, im, p, ask)
+            if eye is None: names.pop(j["key"]); no[j["key"]] = why; continue
+            with open(os.path.join(d, n + ".eye.json"), "w", encoding="utf-8", newline="\n") as f: json.dump(eye, f)
+            todo.append(n)
+        except Exception as e: names.pop(j["key"], None); log(f"a scene of {p['id']} was not handed to our own movement ({type(e).__name__}: {scrub(e)[:80]})", "WARN", p["id"])
+    if todo:
+        try:
+            SF._store(p, "own_ask", wd, [f"own/{n}{x}" for n in todo for x in (".png", ".json", ".eye.json")], {"names": todo})
+            if not (start or (lambda: BLD.dispatch("ownmove.yml", {"film": p["id"]})))(): raise RuntimeError("its machines did not start")
+        except Exception as e: log(f"our own movement of {p['id']} could not begin ({scrub(e)[:100]}): its {len(todo)} scenes go to the next maker", "WARN", p["id"]); names = {k: n for k, n in names.items() if n not in todo}; todo = []
+    t0 = clock(); open_ = set(todo)
+    while open_:
+        rows = SF._rows(p); open_ -= set(rows); left = SH.time_left_min()
+        if not open_ or clock() - t0 > wait_most() * 60 or (left is not None and left < KEEP_MIN): break
+        sleep(POLL_S)
+    out = {}
+    for key, n in names.items():
+        try:
+            note = json.loads((rows.get(n) or {}).get("json") or "{}")
+            if note.get("refused"): no[key] = note["refused"]
+            if not note.get("file"): continue
+            SF._back(p, wd, n); f = os.path.join(wd, "own", note["file"])
+            if os.path.isfile(f): out[key] = [f]
+        except Exception as e: log(f"a moved scene of {p['id']} did not come home ({type(e).__name__})", "WARN", p["id"])
+    log(f"our own movement of {p['id']}: {len(out)} scenes moved, {len(no)} refused, {len(open_)} not home in time", "INFO", p["id"]); return out
+
+
+# ------------------------------------------------------------------ a machine's side
+def shares(names, k):
+    """Machine k's scenes: every one in turn, the same on every start."""
+    return sorted(names)[k::MACHINES]
+
+
+def part(film, k, draw=None, now=None):
+    """Machine k's share, each scene kept as it is done; what is kept is not drawn again. (ownmove.yml)"""
+    from whatifs import setfilm as SF, stagejob as SJ
+    from whatifs.core import now_utc
+    p, why = SJ._film(film, now or now_utc())
+    if not p: log(f"own movement: nothing is drawn: {why}"); return {"ok": False, "why": why}
+    wd = os.path.join(WORK, f"{p['id']}_own{k}"); os.makedirs(wd, exist_ok=True); names = (SF._back(p, wd, "own_ask").get("own_ask") or {}).get("names") or []; mine = [n for n in shares(names, k) if n not in SF._rows(p)]; made = 0
+    w = weights() if mine and draw is None else ""; d = os.path.join(wd, "own")
+    for at in range(0, len(mine), AT_ONCE):
+        lot = [n for n in mine[at:at + AT_ONCE] if n not in SF._rows(p)]
+        try:
+            for n, rep in (draw or drawn)(d, lot, w) if lot else ():
+                there = not rep.get("refused") and os.path.isfile(os.path.join(d, n + ".mp4")); made += there
+                SF._store(p, n, wd, [f"own/{n}.mp4"] if there else [], {"file": n + ".mp4", "by": rep.get("movement"), "s": rep.get("draw_s")} if there else {"refused": str(rep.get("refused") or "no clip came")[:160]})
+        except Exception as e: log(f"own movement: a lot of {p['id']} was not finished ({type(e).__name__}: {scrub(e)[:120]})", "WARN", p["id"])
+    bad = len([n for n in mine if n not in SF._rows(p)]); log(f"own movement: {p['id']} machine {k}: {made} scenes drawn, {bad} failed", "INFO", p["id"]); return {"ok": not bad, "made": made, "failed": bad}
+
+
+def drawn(d, names, w, env=None):
+    """These scenes cut by one process (the models are loaded once), then moved side by side, each in a process of its own: (name, its report), as each one is done. One that breaks brings nothing and is asked again."""
+    e = {**os.environ, "OWN_WEIGHTS": w, "TEXW": "3344", "SIZE": "1920x1080", "OUT": "1920x1080", "SRC": os.path.join(d, "layers") + "/", **(env or {})}; run = lambda *a: [sys.executable, os.path.join(ENGINE, a[0]), d, *a[1:]]
+    r = subprocess.run(run("cut.py", *names), env=e, capture_output=True, text=True, timeout=ONE_MOST_S)
+    if r.returncode: raise RuntimeError(f"cut.py: {(r.stderr or '').strip().splitlines()[-1:]}")
+    one = {**e, "NUMBA_NUM_THREADS": "1", "OMP_NUM_THREADS": "1", "CVT": "1"}; on_ = {n: subprocess.Popen(run("auto.py", n, os.path.join(d, n + ".mp4")), env=one, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) for n in names}; t0 = time.time()
+    while on_:
+        for n, q in list(on_.items()):
+            if q.poll() is None:
+                if time.time() - t0 > ONE_MOST_S: q.kill(); q.wait(); on_.pop(n); log("own movement: a drawing hung and was stopped", "WARN")
+                continue
+            on_.pop(n); f = os.path.join(d, n + ".report.json")
+            if q.returncode == 0 and os.path.isfile(f):
+                with open(f, encoding="utf-8") as h: yield n, json.load(h)
+            else: log("own movement: a drawing broke", "WARN")
+        time.sleep(1)
+
+
+# ------------------------------------------------------------------ the models' files: our own store first, each checked
+def _right(path, w):
+    if not os.path.isfile(path): return False
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for b in iter(lambda: f.read(1 << 20), b""): h.update(b)
+    return h.hexdigest() == w["sha256"]
+
+
+def _fetched(w, path):
+    import requests
+    with requests.get(w["from"], stream=True, timeout=600) as r:
+        r.raise_for_status()
+        with open(path, "wb") as f:
+            for c in r.iter_content(1 << 20): f.write(c)
+
+
+def weights(fetch=None):
+    """The folder with every model file: what lies here, else from our own store, else once from its maker's page and then into the store. A file with another sum is never used. Raises when one cannot be had."""
+    from whatifs import publish as PUB, storymask as SM
+    home = os.path.join(WORK, "own_weights")
+    for w in WEIGHTS:
+        p = os.path.join(home, w["as"]); new = p + ".new"; os.makedirs(os.path.dirname(p), exist_ok=True)
+        if _right(p, w): continue
+        try: ids = SM._in_store(w["name"])
+        except Exception as e: ids = None; log(f"the store was not asked for {w['name']} ({scrub(e)[:80]})", "WARN")
+        for i in ids or []:
+            try: PUB.drive_download(i, new)
+            except Exception as e: log(f"{w['name']} did not come out of the store ({scrub(e)[:80]})", "WARN"); continue
+            if _right(new, w): os.replace(new, p); break
+            log(f"{w['name']} in the store has another sum: it is not used", "WARN")
+        if _right(p, w): continue
+        (fetch or _fetched)(w, new)
+        if not _right(new, w): raise RuntimeError(f"{w['name']} at its maker's page is no longer the one we know: nothing is moved by us")
+        os.replace(new, p)
+        if ids is not None and not ids:
+            try: PUB.drive_upload(p, w["name"])
+            except Exception as e: log(f"{w['name']} was not put into the store ({scrub(e)[:80]}): it is fetched once more next time", "WARN")
+    return home
