@@ -19,6 +19,7 @@ ASK = ('\nAlso "run", how the film runs, at most 50 words in all, plain words an
        '"wrong": "what goes wrong first", "turn": "the great turn", "end": "how it ends"}.')
 ANEW = "Keep the promise of the title; another place, another turn, another end than in {}."
 WORDS = ("look", "look_no", "told_act1", "act1")      # the Book's keys of words already divided from a telling or written from a plot
+KEPT = ("premise", "opening", "world", "colours")      # job 120: of SEVEN, what a new telling keeps (ANEW keeps the promise; the idea's world, colours and opening stay): a likeness in these alone is no reason to tell anew
 ROW = "sameshape"               # the row of tab Stories that holds the shape of a film made before this file
 SHAPE_LETTERS = 160
 
@@ -192,7 +193,7 @@ def _first_alike(idea, spine):
     if idea.get("goes_on") or idea.get("as_is"): return ""
     me = shape(dict(idea, paper=spine, title=idea.get("title")))
     if idea.get("sister") and idea.get("hit"): me["sister_of"] = str(idea["hit"])
-    found = _alike(me, history(drive=True, but=idea.get("title") or ""))
+    found = [(x, f) for x, f in _alike(me, history(drive=True, but=idea.get("title") or "")) if set(f) - set(KEPT)]      # job 120: alike only in what a retelling keeps buys nothing
     return max(found, key=lambda z: len(z[1]))[0].get("title") or "an earlier film" if found else ""
 
 
