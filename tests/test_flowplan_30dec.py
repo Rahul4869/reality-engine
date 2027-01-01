@@ -306,7 +306,8 @@ def test_the_opening_the_close_and_the_dearest_scenes_are_bought_and_the_rest_is
     p, script, wd, buys, jobs, take, look = _bought(tmp_path, monkeypatch, setting, 1e4); painted = script["painted"]; shots = painted["shots"]; n = len(shots); start = [s["n"] for s in shots if s["t0"] < FP.OPEN_S]
     assert 2 <= len(start) <= 5 and any(s["secs"] > FP.WHOLE_S for s in shots[:3]) and all(s["secs"] <= FP.WHOLE_S for s in shots if s["n"] not in start)      # the purse was full when it was cut: its opening is long
     known = PA.order(p, script, wd, take, look, room=9.0); assert len(buys) == 3 and known["great"] == 3 and len(jobs) == n - 3 and len(known["views"]) == n      # the fourth is kept for its Short
-    assert [b["kind"][-2:] for b in buys] == ["5s" if s["secs"] <= 5.6 else "8s" for s in shots[:3]] and [f"scene {k}." in b["text"] for k, b in enumerate(buys, 1)] == [True] * 3 and all("For the last" not in b["text"] and "red felt coat" in b["text"] and b["text"].isascii() for b in buys)
+    hit = next(k for k, s in enumerate(shots) if 8 in s["lines"]); mine = [0, 1, hit]      # the opening, and one always for the climax (1 Jan 2027)
+    assert [b["kind"][-2:] for b in buys] == ["5s" if shots[k]["secs"] <= 5.6 else "8s" for k in mine] and [f"scene {k + 1}." in b["text"] for k, b in zip(mine, buys)] == [True] * 3 and all("For the last" not in b["text"] and "red felt coat" in b["text"] and b["text"].isascii() for b in buys)
     assert all(not {"kind", "buy", "great", "said", "flow", "for"} & set(j) for j in jobs) and PA.lay(painted["plans"], known) == n and painted["plans"][0]["secs"] == shots[0]["secs"]      # as long as the scene, whatever was sold
     shots[-1]["flow"]["close"] = True; name = lambda k: PA.name_of(PA.bare(painted["plans"][k])); want = PA.wanted({**painted, "plans": PA.bared(painted["plans"])}); dear = PA.dearest(painted, script["lines"], want); hit = next(k for k, s in enumerate(shots) if 8 in s["lines"])
     assert dear[:len(start)] == [name(k) for k in range(len(start))] and dear[len(start)] == name(n - 1) and dear[len(start) + 1] == name(hit)      # the opening, then two people close together, then the climax
@@ -329,7 +330,7 @@ def test_the_films_stop_rules_the_bought_scenes_and_the_painter_sheets(tmp_path,
     assert 65 < PA.great_inr("clip_omni_wide_8s") < 75 and 41 < PA.great_inr("clip_omni_tall_5s") < 46 and SK.KINDS["clip_omni_wide_8s"]["bound"] >= 8 * 5792 * 12e-6 + 1120 * 1.5e-6 and SK.KINDS["clip_omni_wide_5s"]["bound"] >= 5 * 5792 * 12e-6 + 1120 * 1.5e-6
     p["purse"]["left"] = 5; buys.clear(); assert PA.order(p, script, wd, take, look, room=9.0)["great"] == 0 and not buys      # the Short's paintings come before a bought scene
     buys.clear(); jobs.clear(); again = PA.order(p, script, wd, take, look, room=9.0, had={"great": 3}); assert not buys and again["great"] == 3      # so many a film, on whatever day
-    assert FP.sheets_room(p, 20) == 0; p["purse"]["left"] = 1e4; assert FP.sheets_room(p, 20) == 20 and FP.long_most(p) == 3
+    assert FP.sheets_room(p, 20) == 0; p["purse"]["left"] = 1e4; assert FP.sheets_room(p, 20) == 20 and FP.long_most(p) == 2
     S_ = [{"n": k, "place": "hill" if k % 4 else f"farm {k}", "t0": 4.0 * k} for k in range(40)]; own = [s["n"] for s in FP.painted_ones(S_, 28)]; assert len(own) == 28 and set(range(4)) <= set(own) and {4 * k for k in range(10)} <= set(own) and all(b - a <= 2 for a, b in zip(own, own[1:]))      # who goes without: every other one that stays in its place
 
 

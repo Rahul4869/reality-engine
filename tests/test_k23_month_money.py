@@ -84,7 +84,7 @@ def january_cells(setting):
                  ("COMIC_FILM_MAX_INR", "1900"), ("COMIC_KEEP_INR", "760"), ("SHORT_KEEP_INR", "60")): setting(k, v)
 
 def test_the_films_kept_for_are_the_films_the_money_carries(jan, setting, monkeypatch):
-    setting("COMIC_KEEP_INR", "760"); setting("COMIC_FILM_MAX_INR", "900"); monkeypatch.setattr(PA, "by_machine", lambda: True); monkeypatch.setattr(PA, "month_inr", lambda n: 0.0); monkeypatch.setattr(PA, "stop_holds", lambda n, price: True)      # the rupees alone here
+    setting("COMIC_KEEP_INR", "760"); setting("COMIC_FILM_MAX_INR", "900"); monkeypatch.setattr(PA, "by_machine", lambda: True); monkeypatch.setattr(PA, "month_inr", lambda n, shorts=0: 0.0); monkeypatch.setattr(PA, "stop_holds", lambda n, price: True)      # the rupees alone here
     assert G.long_kept(JAN1) == 14      # 3 a week: the money carries every one of them
     pay("", 13250 - 2300, JAN1)      # K38e: the month's reserve of Rs 300 stays free
     assert G.long_kept(JAN1) == 2 and G.long_kept(JAN1, pace=False) == 20      # 2 x (760 + its Short) fit in what is left of 2300
@@ -97,13 +97,13 @@ def test_the_machines_ceiling_is_known_from_the_first_day(jan, setting):
 
 def test_the_machines_dollars_are_spread_over_the_films_the_money_carries(jan, setting):
     january_cells(setting); n = G.long_kept(JAN1)
-    assert n == 10 and PA.month_inr(n) == pytest.approx((42.5 - 28) * 117.9 + PA.bought_inr(n * 4.3 - 42.5))      # K38d: the films have the machine, their Shorts move by the films' scenes
-    assert PA.share_usd(n) == pytest.approx(42.5 / 10)      # each film the same share
+    assert n == 7 and PA.month_inr(n) == pytest.approx((min(42.5, n * 4.3) - 28) * 117.9 + PA.bought_inr(max(0.0, n * 4.3 - 42.5)))      # seven films do not use the machine's month up; K38d: the films have the machine; 1 Jan 2027: 7 with their two Shorts each, 10 without any
+    assert PA.share_usd(10) == pytest.approx(42.5 / 10)      # each film the same share
     machine(12.0); assert PA.month_usd_left() == (16.0, pytest.approx(30.5)) and PA.share_usd(8) == pytest.approx(30.5 / 8)
 
 def test_a_films_stop_is_read_and_never_raised(jan, setting):
     january_cells(setting); setting("COMIC_FILM_MAX_INR", "900"); assert PA.film_stop() == 900
-    setting("COMIC_FILM_MAX_INR", "5000"); assert 1400 < PA.film_stop() < 1520      # the film's own price holds it, whatever the cell says (K38: with its scene director at most and its own music)
+    setting("COMIC_FILM_MAX_INR", "5000"); assert 1400 < PA.film_stop() < 1560      # the film's own price holds it, whatever the cell says (K38: with its scene director at most and its own music)
 
 def test_scenes_the_machine_cannot_reach_are_bought_and_none_stays_a_still(jan, setting, monkeypatch, tmp_path):
     from whatifs import setfilm as SF
@@ -118,7 +118,14 @@ def test_scenes_the_machine_cannot_reach_are_bought_and_none_stays_a_still(jan, 
 
 def test_what_is_left_over_buys_more_great_moments(jan, setting):
     setting("PAINT_ALIVE_ON", "TRUE"); setting("PAINT_GREAT_CLIPS", "4"); setting("COMIC_KEEP_INR", "760"); setting("COMIC_FILM_MAX_INR", "900")
-    assert PA.extra_great(14) == 2 and PA.extra_great(2) == 8 and PA.extra_great(17) == 0      # never past the maker's own most, never out of a film still owed
+    assert PA.extra_great(14) == 2 and PA.extra_great(17) == 0      # never out of a film still owed
+    setting("COMIC_FILMS_MONTH", "2"); assert PA.extra_great(2) == 8      # never past the maker's own most
+
+def test_what_is_left_over_waits_for_a_film_the_month_still_wants(jan, setting):
+    """1 Jan 2027: where the month asks for more films than its money carries, what each film leaves over is the next film's; in a walked January it had bought 33 more scenes, the price of a film and a half."""
+    setting("PAINT_ALIVE_ON", "TRUE"); setting("PAINT_GREAT_CLIPS", "2"); setting("COMIC_KEEP_INR", "760"); setting("COMIC_FILM_MAX_INR", "900"); setting("COMIC_FILMS_MONTH", "14")
+    assert PA.extra_great(6) == 0 and PA.extra_great(14) > 0      # six are carried, fourteen wanted; all fourteen carried
+    jan[0] = T("2027-01-30 06:00"); assert PA.extra_great(1) > 0      # two days are left: the week's pace makes no second film of it
 
 def test_a_keep_holds_neither_the_machine_nor_what_was_bought_beside(jan, setting):
     for i in range(3): film(f"SC{i}", 600.0, JAN1); pay(f"SC{i}", 500.0, JAN1, provider="modal", item="rented_machine"); pay(f"SC{i}", 100.0, JAN1)

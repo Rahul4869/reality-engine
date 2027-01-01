@@ -55,9 +55,18 @@ def director(prompt):
 
 class Desk:
     """A faked writer's door: the director answers his scenes, the supervisor answers what he is given."""
-    def __init__(self, answer=ANSWER): self.answer, self.steps, self.asks = answer, [], []
+    def __init__(self, answer=ANSWER): self.answer, self.steps, self.asks, self.reads, self.read, self.keeps = answer, [], [], [], None, lambda text: True
     def __call__(self, role, prompt, system="", max_tokens=0, step="", **k):
         self.steps.append(step)
+        if step == SUP.READ_STEP:      # mend 7: the reader of another maker sees old beside new; here he keeps the changed one wherever self.keeps says so
+            self.reads.append({"role": role, "prompt": prompt, "room": max_tokens})
+            if isinstance(self.read, BaseException): raise self.read
+            if self.read is not None: return self.read
+            old = json.dumps([[s["first"], s["place"], s["wears"], [g["does"] for g in s["goes"]]] for s in DIRECTED]); rows = []
+            for x in (json.loads(l) for l in prompt.splitlines() if l.startswith("{")):
+                new = "B" if all(json.dumps(x["A"][k])[1:-1] in old for k in ("first", "place") if k in x["A"]) and all(json.dumps(g) in old for g in x["A"].get("goes", [])) and ("wears" not in x["A"] or x["A"]["wears"]) else "A"
+                rows.append({"n": x["n"], "better": new if self.keeps(json.dumps(x[new])) else "AB".replace(new, "")})
+            return {"rows": rows}
         if step != SUP.STEP: return director(prompt)
         self.asks.append({"role": role, "prompt": prompt, "system": system, "room": max_tokens})
         if isinstance(self.answer, BaseException): raise self.answer
@@ -92,7 +101,7 @@ def made(tmp_path, monkeypatch, setting, desk, on="TRUE"):
 # ------------------------------------------------------------------ the proof: five faults, mended before any sheet
 def test_the_five_faults_are_mended_before_any_sheet_is_ordered(tmp_path, monkeypatch, setting, capsys):
     desk = Desk(); p, got, S_, bought = made(tmp_path, monkeypatch, setting, desk)
-    assert desk.steps[:3] == ["paint_shots", SUP.STEP, "picture"] and desk.steps.count(SUP.STEP) == 1 and len(S_) == 8
+    assert desk.steps[:4] == ["paint_shots", SUP.STEP, SUP.READ_STEP, "picture"] and desk.steps.count(SUP.STEP) == 1 and len(S_) == 8
     assert "Mira" in S_[3]["who"] and "hangs from his hand" in S_[3]["first"] and "her hand locked in his" in S_[3]["goes"][0]["does"]
     assert "ladder" not in S_[4]["first"] and S_[4]["goes"][0]["does"] == DIRECTED[3]["goes"][0]["does"]      # only the field he changed
     assert S_[5]["worn"]["Bruno"] == SNAPPED and "wears" not in S_[5] and "snapped apron strap" in S_[5]["first"] and S_[8]["worn"]["Bruno"] == SNAPPED      # torn stays torn
@@ -211,8 +220,8 @@ def test_at_most_rs_14_and_counted_like_the_directors_call(setting, monkeypatch)
     for k, x in (("PAINTED_ON", "TRUE"), ("PAINT_FLOW_ON", "TRUE"), ("PAINT_ALIVE_ON", "TRUE")): setting(k, x)
     setting("SCRIPT_SUPERVISOR_ON", "FALSE"); p = {"id": "X", "seconds": 525.0}; off = (CF.price_inr(p), PF.paint_asks_inr(), PF.paint_asks_inr(most=True), FP.usual_inr()); stop = core.S("COMIC_FILM_MAX_INR")
     setting("SCRIPT_SUPERVISOR_ON", "TRUE")
-    assert CF.price_inr(p) - off[0] == pytest.approx(SUP.MOST_INR) == 14 and PF.paint_asks_inr(most=True) - off[2] == pytest.approx(14)
-    usual = SUP.usual_inr(); assert 0 < usual <= 14 and PF.paint_asks_inr() - off[1] == pytest.approx(usual, abs=.02) and FP.usual_inr() - off[3] == pytest.approx(usual, abs=.02)
+    assert CF.price_inr(p) - off[0] == pytest.approx(SUP.most_inr()) == 19 and PF.paint_asks_inr(most=True) - off[2] == pytest.approx(19)      # his reading 14, and 5 for the reader who sees his changes before they are painted (mend 7, 1 Jan 2027)
+    usual = SUP.usual_inr(); assert 0 < usual <= 19 and PF.paint_asks_inr() - off[1] == pytest.approx(usual, abs=.02) and FP.usual_inr() - off[3] == pytest.approx(usual, abs=.02)
     assert core.S("COMIC_FILM_MAX_INR") == stop
     assert CI.BOUNDS[SUP.STEP] == {"most_inr": 14.0, "letters": 3}
 

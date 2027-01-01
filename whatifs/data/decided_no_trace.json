@@ -3,6 +3,8 @@
  "TOLD_LESSONS_ON": "one call for all films, no law of one paper: its trace is the row toldlessons on tab Stories (when it was asked, from how many films, the orders)",
  "PAPERMEND_ON": "its own row is its trace: the note of the row (tab Stories, kind papermend) says the day, the lines changed and every refusal; it is no law of the paper this check counts",
  "BUILDUP_ON": "Job 93: its trace is the sound plan of each painted film (whence build) and the film's own sound; it adds a sound before a moment the paper already holds and is no law of the paper this check counts",
+ "SCENE_RULES_ON": "its own trace: a film's scenes carry \"rules\" in painted.flow and every mend is a line of the log with its scene; a film without a fault has no such line, so its absence is no fault",
+ "PAINT_MEND_PAGE": "its own trace: the page mend_01 stands among a film's painted pages with what was wrong said beside each picture, and the film's record counts them (painted.mended); a film without a wrong picture has no such page, so its absence is no fault",
  "FILM_MUSIC_MADE_ON": "its own trace: each piece is kept with its film (made row music) and named on tab Stories (kind music_piece), its fault on the film's paper; no key, no money or a bad piece = the library by rule, so a film without it is no fault",
  "CARDS_TO_WRITER_ON": "the cards stand before the writer as hints (craft.hints) and cell CARDS_SHOWN is their trace; they are no law of the paper this check counts",
  "COMMENT_TURNS_ON": "it shapes the channel's comment under a public film (ladder.next_turn) and is no law of the paper this check counts",

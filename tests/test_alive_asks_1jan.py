@@ -8,6 +8,10 @@ from tests.test_lookfirst_31dec import Desk, flowing, row, shot      # noqa: F40
 from tests.test_paintalive_30dec import _clip, _eye, _took
 from whatifs import comicfilm as CF, core, freemotion as FM, paintalive as PA
 
+
+@pytest.fixture(autouse=True)
+def as_before(setting): setting("WAY_OUT_ON", "FALSE")      # 1 Jan 2027: these tests pin the end by a hold, a lock or a person; the way out of every wait has its own (tests/test_wayout_1jan.py, tests/test_stoprule_1jan.py)
+
 T0 = dt.datetime(2027, 1, 1, 3, tzinfo=dt.timezone.utc)
 
 

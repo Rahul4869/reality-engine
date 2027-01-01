@@ -215,12 +215,12 @@ def test_the_next_makers_are_looked_up_each_week_and_an_ended_one_gives_way(sett
 
 
 # ------------------------------------------------------------------ the plan's three prices, and a film with its Shorts as one sum
-def test_the_three_plan_prices_are_cells_that_may_only_lower(setting):
+def test_what_a_film_and_a_short_are_planned_at_are_cells_that_may_only_lower(setting):
     from whatifs import core
-    names = {"FILM_USD": ("PAINT_FILM_USD", 4.3), "SHORT_USD": ("PAINT_SHORT_USD", 0.8), "FILM_LEAST_USD": ("PAINT_FILM_LEAST_USD", 4.0)}
-    for n, (cell, now) in names.items():
+    names = {"FILM_USD": ("PAINT_FILM_USD", 4.3, 1.5), "SHORT_USD": ("PAINT_SHORT_USD", 0.9, .5)}
+    for n, (cell, now, less) in names.items():
         assert float(core.DEFAULTS[cell][0]) == now == getattr(PA, n)      # today's value
-        for said, is_ in (("0.5", .5), (str(now + 2), now), ("", now), ("0", now), ("-3", now), ("nan", now), ("inf", now), ("much", now)): setting(cell, said); assert getattr(PA, n) == is_, (cell, said)
+        for said, is_ in ((str(less), less), (str(now + 2), now), ("", now), ("0", now), ("-3", now), ("nan", now), ("inf", now), ("much", now)): setting(cell, said); assert getattr(PA, n) == is_, (cell, said)
     with pytest.raises(AttributeError): PA.NO_SUCH_USD
 
 
@@ -235,7 +235,7 @@ def month(film, monkeypatch, setting):
     from whatifs import scenecut as SC
     def make(movers=f"modal,{NEXT}", films=10, usd=30.0, inr=5000.0, stop=1e6):
         film(3, movers)
-        for m, k, v in ((PA, "by_machine", lambda: True), (G, "long_first", lambda: True), (G, "long_kept", lambda *a, **k: films), (PA, "month_usd_left", lambda: (0.0, usd)), (PA, "share_inr", lambda n: 0.0), (G, "_begun_comic_had", lambda: 0.0), (G, "long_price", lambda *a, **k: 700.0), (G, "film_short_inr", lambda: 40.0),
+        for m, k, v in ((PA, "by_machine", lambda: True), (G, "long_first", lambda: True), (G, "long_kept", lambda *a, **k: films), (PA, "month_usd_left", lambda: (0.0, usd)), (PA, "share_inr", lambda n: 0.0), (G, "_begun_comic_had", lambda: 0.0), (G, "long_price", lambda *a, **k: 700.0), (G, "film_short_inr", lambda: 40.0), (G, "unit_shorts", lambda n, now=None: 0), (G, "stories_off_inr", lambda n, now=None: 0.0),      # films and Shorts counted apart
                         (PA, "bare_film_inr", lambda: 600.0), (PA, "_stop_for_moving", lambda: stop), (SC, "limit", lambda: 2), (SC, "_month_made", lambda now: 0), (CF, "week_most", lambda now: 1)): monkeypatch.setattr(m, k, v)
         monkeypatch.setattr(G, "production_room_inr", lambda *a, **k: films * 740.0 + PA.month_inr(films) + inr); return SC
     return make

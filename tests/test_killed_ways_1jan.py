@@ -47,6 +47,14 @@ def test_a_killed_film_comes_back_to_the_machine_only_where_its_cell_has_room(bo
     P[0] = paper("SC1", alive_killed=5.5); used[0] = 1.0; monkeypatch.setattr(FM, "spent_usd", lambda ep, rows=None: used[0]); assert due(NOW) == "SC1"      # a paper of the code before
 
 
+@pytest.mark.parametrize("killed, left, brake, end", [(True, False, "", CF.Waits), (False, False, "", CF.Unmoved), (True, True, "", CF.Unmoved), (True, False, "nine of ten were refused", CF.Unmoved)])
+def test_the_way_out_gives_up_no_film_whose_money_a_killed_job_took(flowing, quiet, monkeypatch, killed, left, brake, end):      # noqa: F811
+    p, s, _wd = flowing([shot(n) for n in range(1, 31)]); way = types.SimpleNamespace(decide=lambda *a: (_ for _ in ()).throw(CF.Unmoved("only 0% of its scenes move")))
+    for k, f in {"_used_up": lambda p: not left, "_killed": lambda p: killed, "_stopped": lambda p: brake, "_shut": lambda p, known: "", "_makers_now": lambda p, n: [], "own_mark": lambda: ""}.items(): monkeypatch.setattr(PA, k, f)
+    with pytest.raises(end): PA._enough(p, s["painted"], {"pics": {}, "views": {}, "why": PA.NO_MONEY[0]}, (), None, way)
+    assert (p.get("alive_killed") or {}).get("lacks") == (26 if end is CF.Waits else None)      # laid aside with all it has, before every other film when there is a way on; not given up, not counted among the films that failed
+
+
 # ------------------------------------------------------------------ way 2: our own movement
 def test_our_own_movement_brings_a_killed_film_back_before_every_other(books, own, monkeypatch):      # noqa: F811
     P, I, _c = books; monkeypatch.setattr(PA, "_cell_left", lambda p: False); monkeypatch.setattr(PA, "_open_row", lambda p: False)

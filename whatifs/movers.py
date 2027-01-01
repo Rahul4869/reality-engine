@@ -1,7 +1,7 @@
 """WHO MOVES A PAINTED SCENE (cell MOVERS): when the film machine refuses, is empty or is shut, the next maker on the list takes the scene in the same visit, inside the film's own money. See docs/CURRENT/SYSTEM.md."""
 # The list is the cell's: "modal" = the month's film machine (freemotion.takes, asked by paintalive.order itself), "own" = our own movement (whatifs/ownmove.py, where it stands), and names of bought clip kinds
 # (samplekinds.KINDS). "own" gets what it has a tested movement for before anybody is asked, so that the machine's money goes to the scenes in which a body acts; every other scene goes to the machine first, then to the
-# bought makers in their order. MOVERS = modal, as it ships: nothing here is ever asked, and a film waits for its machine as before.
+# bought makers in their order. Where the first of them is cheaper than the machine's paid dollars (paintalive.paid_last), the machine has only the month's free credit before them and its paid part after them. MOVERS = modal, as it ships: nothing here is ever asked, and a film waits for its machine as before.
 import math, os, re
 
 from whatifs.core import S, log, scrub
@@ -97,6 +97,12 @@ def told(j):
     """The words the film machine is given for this scene, letter for letter (paintalive.order): the next maker gets the very same."""
     from whatifs import lookfirst as LF
     return LF.flat(j["words"]) if LF.on() and not j.get("seen") else j["words"]
+
+
+def long_enough(name, secs, up):
+    """Is this bought maker's clip long enough for so many seconds of a wide (up: an upright) scene, played as slowly as a scene may be?"""
+    from whatifs import paintalive as PA, sellers as SL
+    kind = shape(name, up); return bool(kind) and SL.SECONDS[kind] >= PA.SLOWEST * float(secs)
 
 
 def takes(name, j):

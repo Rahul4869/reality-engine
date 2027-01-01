@@ -992,7 +992,7 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
     clock = _clock_of(v)
     _not_yet(p)
     lost = set(str(x) for x in (p.get("painted_lost") or ()))
-    from whatifs import flowplan as FP, masters as MA, tellkind as TK
+    from whatifs import flowplan as FP, masters as MA, paintpage as PG, tellkind as TK
     FP.begin(p, script, v, wd, paper, ask)      # one painting a scene, played on in one go; whatever cannot be read of it: the road below, as before
     CF._enough(p, "directed")      # a film of the line ahead waits here for its turn
     flow = isinstance(painted.get("flow"), dict)
@@ -1060,6 +1060,7 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
         if sh.get("flow"):
             if sh["flow"] == "cast": return trial
             need = [c for c in cast if set(c.get("beings") or []) & set(sh.get("beings") or [])]
+            if sh.get("waits"): return None      # behind the trial of the larger page (paintpage.settle)
             if any(not c.get("ready") and not (isinstance(c.get("grown"), list) and gone(c)) for c in need): return None      # nobody is painted before the picture of the people is there
             shown = FP.refs(p["id"], wd, sh, cast); return dict(trial, text=FP.order(sh, [c for c, _f in shown]), refs=[("", f) for _c, f in shown])
         if PP._is_moment(sh):
@@ -1119,9 +1120,10 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
             if rec.get("sheet_file") and os.path.isfile(str(rec["sheet_file"]) + ".order"): names_list.append(names_list[0] + ".order")
             if rec.get("kept"): sh["kept"] = rec["kept"]
             made = {str(f["name"]): fields[str(f["name"])] for f in rec.get("fields") or () if isinstance(f, dict) and str(f.get("name")) in fields}
+            if rec.get("mend"): sh["mend"] = rec["mend"]
             if rec.get("unlooked"): sh["unlooked"] = True      # K37: the film's record says nobody looked at it
             if names_list:      # K30 M3/M4: the row carries the order it was painted from and what was made of it
-                SF._store(p, f"paint-{sid}", wd, names_list, {"sheet": sid, "order": rec.get("order"), "kept": rec.get("kept"), "made": made, "list": sh.get("fields")})
+                SF._store(p, f"paint-{sid}", wd, names_list, {"sheet": sid, "order": rec.get("order"), "kept": rec.get("kept"), "made": made, "list": sh.get("fields"), **({"mend": sh["mend"]} if sh.get("mend") else {})})
         else:
             sh["ready"] = False
             sh["fault"] = str(rec.get("fault") or "not usable")[:200]
@@ -1147,7 +1149,7 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
 
     def _made_ready(sh, note):
         sid = str(sh.get("id") or "")
-        fields.update(note["made"]); sh.update({"ready": True, **({"fields": note["list"]} if note.get("list") else {}), **({"kept": note["kept"]} if note.get("kept") else {})})
+        fields.update(note["made"]); sh.update({"ready": True, **({"fields": note["list"]} if note.get("list") else {}), **({"kept": note["kept"]} if note.get("kept") else {}), **({"mend": note["mend"]} if note.get("mend") else {})})
         sh.pop("fault", None); lost.discard(sid)
         if sid in (p.get("painted_lost") or []): p["painted_lost"].remove(sid)
         if str(p.get("out") or "") == f"paint-{sid}": CF._back_in(p)
@@ -1226,7 +1228,7 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
                 to_order.append((sh, trial, 0, ""))
         if to_order:
             def pay(items):
-                need = len(items) * PB.sheet_inr() * (0.5 if CF.half_picture_on(p) else 1.0)
+                need = sum(PB.sheet_inr(x[0]) for x in items) * (0.5 if CF.half_picture_on(p) else 1.0)
                 figures = sum(1 for x in items if x[0].get("kind") in PB.FIGURE_KINDS or PP._is_moment(x[0]))      # the sheets that are looked at
                 if figures:
                     try:
@@ -1287,7 +1289,7 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
                     if str(p.get("out") or "") == f"paint-{sid}":
                         CF._back_in(p)
                 else:
-                    if PB.refused_now(p["id"], trial) and attempt == 0 and _sheet_pays(p, PB.sheet_inr() * (0.5 if CF.half_picture_on(p) else 1.0)):
+                    if PB.refused_now(p["id"], trial) and attempt == 0 and _sheet_pays(p, PB.sheet_inr(item_sh) * (0.5 if CF.half_picture_on(p) else 1.0)):
                         to_order.append((item_sh, PB.second_order(trial), 1, PB.REFUSED_SAY))      # refused: once more in other words, its own gate asked
                     sh["ready"] = False
                     sh["fault"] = f"the painted sheet {sid} was not bought: the seller or the money stop said no."
@@ -1313,7 +1315,7 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
             if trial is None:
                 continue
             p["sheets_left"] = sum(1 for x in ordered if isinstance(x, dict) and x is not sh and not x.get("ready") and str(x.get("id") or "") not in lost)
-            need = PB.sheet_inr()
+            need = PB.sheet_inr(sh)
             if sh.get("kind") in PB.FIGURE_KINDS or PP._is_moment(sh):
                 try:
                     from whatifs import storyrun as STR
@@ -1331,7 +1333,9 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
             rec = PB.sheet_ready(p["id"], trial, wd, buy=buy, pays=lambda need: _sheet_pays(p, need), look=look, paper=p, before_full=lambda s=sid: CF._sent(p, f"paint-{s}"), kept=lambda s=sid: _bought(s))
             _keep_sheet(sh, rec)
             CF._back_in(p)
+    if flow and PG.settle(p, script): _dump(p, script, wd); CF._keep(p); return prepare(p, script, v, wd, ask, buy, look)      # what waited for the trial of the larger page goes now
     _sheets_again(p, ordered, wd, _keep_sheet, lost=lost, cause=cause, ref=with_reference, buy=buy, look=look)      # K37: a page that could not be painted is ordered once more
+    if flow and PG.mend(p, script, FP.great_sheets(sheets, painted["flow"].get("scenes") or [], paper)): _dump(p, script, wd); return prepare(p, script, v, wd, ask, buy, look)
     ready = [s for s in sheets if isinstance(s, dict) and s.get("ready")]
     from whatifs import paintbuy as PB2
     if PB2.SMALL.get(p["id"]): p["small_paintings"] = sorted(set(p.get("small_paintings") or []) | PB2.SMALL[p["id"]])
@@ -1341,7 +1345,7 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
         return _fallback(p, script, wd, short + "the picture of its people is not usable")
     if main and not flow and not any(str(s.get("kind") or "") == "figure" and str(s.get("of") or "").lower() == main.lower() for s in ready):
         return _fallback(p, script, wd, short + f"its main being {main} has no figure sheet")
-    counted = [s for s in sheets if (str(s.get("id") or "") not in left if flow else not ((PP._is_moment(s) or str(s.get("id") or "") == p.get("cause_sheet_left")) and not s.get("ready")))]      # a moment, or a sheet the money left out, costs the film nothing but itself
+    counted = [s for s in sheets if not s.get("mends") and (str(s.get("id") or "") not in left if flow else not ((PP._is_moment(s) or str(s.get("id") or "") == p.get("cause_sheet_left")) and not s.get("ready")))]      # a moment, or a sheet the money left out, costs the film nothing but itself
     have = sum(1 for s in counted if isinstance(s, dict) and s.get("ready"))
     if have * 4 < len(counted) * 3:
         return _fallback(p, script, wd, short + f"only {have} of {len(counted)} painter sheets are usable")
@@ -1421,7 +1425,7 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
     return script
 
 
-def replan(p, script, idxs, words=(), v=None, wd=None, ask=None, keep=0.0, only=None):
+def replan(p, script, idxs, words=(), v=None, wd=None, ask=None, keep=0.0, only=None, paint=None, whys=None):
     """New shots for the named lines (paintplan asked once more, with their words), planned again; only the changed lines come back. No room: nothing asked, nothing changed. Lines are named, shots are replaced: a shot covering a named line (one line, part of a long line, or two short ones) is asked again over the whole clock and replaced only where the new shot covers exactly its lines, so the film's times never move. Shots without clock times (the old way) are asked a line at a time as before."""
     if not is_painted(script) or not idxs:
         return []
@@ -1439,6 +1443,17 @@ def replan(p, script, idxs, words=(), v=None, wd=None, ask=None, keep=0.0, only=
     todo = sorted({int(i) for i in idxs if isinstance(i, int) and not isinstance(i, bool) and 0 <= i < len(paper_all)})
     if not todo:
         return []
+    flow, anew = isinstance(painted.get("flow"), dict), []
+    if flow:      # mend 7: the scenes as they stand are remembered (oldnew.settle compares), and a fault of the painting is painted again instead of told anew over the same painting
+        from whatifs import oldnew as ON
+        mine = lambda k: _shot_line_idxs(old_shots_[k], k, len(paper_all)); old_shots_ = painted.get("shots") or []
+        hit = [k for k in range(len(old_shots_)) if (only is None or k in only) and set(mine(k)) & set(todo)]
+        said = lambda k: next((str(w) for w in words or () if str(w).startswith(f"scene {old_shots_[k].get('n')}: ")), "") or "; ".join(dict.fromkeys(str((whys or {})[i]) for i in mine(k) if (whys or {}).get(i))) or " ".join(str(w) for w in words or ())
+        ON.remember(painted, {k: said(k) for k in hit})
+        if paint: anew = ON.repaint(p, script, v, wd, {k: paint[k] for k in hit if k in paint})
+        if anew: only = set(hit) - set(anew); todo_ = sorted({i for k in only for i in mine(k)} & set(todo))
+        if anew and not todo_:
+            ON.unchanged(painted); _dump(p, script, wd); return sorted({i for k in anew for i in mine(k)} & set(todo))
     try:
         CF._pays(p, "the painted shots again", _ask_most(PP.SHOTS_STEP, sheets), "check")
     except Exception as e:
@@ -1447,7 +1462,9 @@ def replan(p, script, idxs, words=(), v=None, wd=None, ask=None, keep=0.0, only=
     extra = " ".join(str(w or "").strip() for w in (words or ()) if str(w or "").strip())
     if isinstance(painted.get("flow"), dict):
         from whatifs import flowplan as FP
-        return FP.again(p, script, todo, extra, v, wd, ask, keep, only)
+        got = FP.again(p, script, todo, extra, v, wd, ask, keep, only); ON.unchanged(painted)
+        if wd and painted.get("told_was"): _dump(p, script, wd)
+        return sorted(set(got) | {i for k in anew for i in mine(k)} & set(todo))
     files = _files(painted.get("fields") or {}, painted.get("sheets") or (), wd)
     fps = _fps(script)
     old_shots = painted.get("shots") or []
@@ -1560,7 +1577,7 @@ def _only_shot(old_shots, new, si, want, n_lines):
 def mend(p, script, ev, wd, ask=None):
     """What the viewer or the check named, by scene, row, line, place or picture, as new shots for those lines. Returns how many dB further the bed lies (a line not heard, as today)."""
     under = 0.0
-    lines, words = set(), []
+    lines, words, paint, whys = set(), [], {}, {}
     rows = script.get("rows") or []
     def add_row(i):
         if isinstance(i, int) and not isinstance(i, bool) and 0 <= i < len(rows) and isinstance(rows[i], dict):
@@ -1573,6 +1590,7 @@ def mend(p, script, ev, wd, ask=None):
             continue
         if str(m.get("why") or "").strip():
             words.append(str(m["why"]).strip())
+        was = set(lines)
         if isinstance(m.get("scene"), int):
             add_row(m["scene"])
             if isinstance(m.get("row"), int):
@@ -1580,16 +1598,21 @@ def mend(p, script, ev, wd, ask=None):
         elif isinstance(m.get("row"), int):
             add_row(m["row"])
         elif isinstance(m.get("line"), int):
-            under = 3.0
-            lines.add(int(m["line"]))
+            under = 3.0      # a line not heard is mixed softer underneath; its pictures are not at fault (mend 7)
         elif "place" in m:
             for i, r in enumerate(rows):
                 if isinstance(r, dict) and (r.get("place") == m["place"] or r.get("set") == m["place"]):
                     add_row(i)
         elif isinstance(m.get("picture"), int):
             add_row(m["picture"])
+        for i in lines - was:
+            whys[i] = str(m.get("why") or "")
+            if m.get("of") == "painting": paint[i] = whys[i].split(" should be ", 1)[1] if " should be " in whys[i] else f"no {whys[i]}"
     if lines:
-        replan(p, script, sorted(lines), words, wd=wd, ask=ask)
+        at = {}
+        for k, s in enumerate((script.get("painted") or {}).get("shots") or []) if paint else ():
+            if (i := next((i for i in _shot_line_idxs(s, k, len(script.get("lines") or [])) if i in paint), None)) is not None: at[k] = paint[i]
+        replan(p, script, sorted(lines), words, wd=wd, ask=ask, paint=at, whys=whys)
     return under
 
 
@@ -2295,7 +2318,7 @@ def _on_strike(mine, plan, a, b, lines):
     from whatifs import paintalive as PA
     if not mine or any(l.get("climax") or l.get("moment") for l in lines): return mine
     s = PA.struck(plan); mine = sorted(mine)
-    if s is None or not PA.STRIKE_SAME_S < abs(a + s - mine[0][0]) <= PA.STRIKE_MOVE_S: return mine
+    if s is None or any(abs(a + s - t) <= PA.STRIKE_SAME_S for t, _w in mine) or abs(a + s - mine[0][0]) > PA.STRIKE_MOVE_S: return mine      # a sound that stands on the strike already is its sound (paintalive._retime): no second one goes there
     return sorted([(round(min(b, a + s), 3), mine[0][1])] + mine[1:])
 
 
@@ -2312,13 +2335,13 @@ def hits(script, v=None):
         idxs = _shot_line_idxs(shots[i] if i < len(shots) else {}, i, len(lines))
         row = _row_for_line(script, idxs[0]) if idxs else {}
         raw = _hits_of_shot(shots[i] if i < len(shots) else {}, plans[i])
-        mine = []
+        mine = []; still_ = any(lines[k].get("climax") or lines[k].get("moment") for k in idxs if 0 <= k < len(lines) and isinstance(lines[k], dict))      # under a climax or a big moment the sound stays on its word, whatever the clip did (_on_strike)
         if isinstance(raw, (list, tuple)):
             for h in raw:
                 if isinstance(h, dict) and "what" in h:
                     name = str(h.get("what") or "").strip()
                     try:
-                        t = float(h.get("t"))
+                        t = float(h["told"] if still_ and "told" in h else h.get("t"))      # told: where it stood before paintalive._retime moved it
                     except (TypeError, ValueError):
                         continue
                     if not name:
