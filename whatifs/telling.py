@@ -31,7 +31,7 @@ MACHINE_MOST = 6      # so many of them are named to the one mend
 OPENINGS = """STEP: FOUR OTHER WAYS IN. The story is told and mended. Below are its title, its first passage (about the first twelve seconds) and the passage that follows. Write four other first passages, each about as long as the first, each leading into that same following passage, which stays word for word. Each takes another way in: another first sentence, another thing met first, another one who speaks. The first sentence keeps the title's promise and stays true to the film's first picture. Same teller, same voice, nothing the story does not hold.
 Answer ONLY with this JSON: {"openings": ["...", "...", "...", "..."]}"""
 LISTEN = """STEP: WHERE HE STAYS. You know nothing of this film but its title and the ways it could begin. You are scrolling. At which one do you stay to hear what comes next, and why?
-Answer ONLY with this JSON: {"stay": the number of that beginning, "why": "one sentence"}"""
+Answer ONLY with this JSON: {"stay": the number of that beginning, "order": [every number once, the one where you stay first, the one you would leave soonest last], "why": "one sentence"}"""
 OPENING_S = 12      # K41b: the first passage is the words up to about this second
 CARDS = os.path.join(HERE, "crafts", "TECHNIQUES.md")      # K41b: the teller's technique cards
 CARDS_DEALT = 2      # so many cards a film is offered
@@ -421,9 +421,23 @@ def _once(purse, ask, step, system, prompt):
     except Exception as e:
         log(f"comic writing: {step} could not be read: the opening stays as it was ({scrub(e)[:100]})", "WARN", purse.ep); return {}
 
+def _stays(said, five):
+    """(the beginning he stays at, the place he gives each) of one answer; (None, {}) = it cannot be read, {} = it names no whole order."""
+    n = said.get("stay") if isinstance(said, dict) else None
+    if not str(n).strip().isdigit() or not 1 <= int(n) <= len(five): return None, {}
+    order = [int(x) for x in said["order"] if str(x).strip().isdigit()] if isinstance(said.get("order"), list) else []
+    return five[int(n) - 1], {five[x - 1]: k for k, x in enumerate(order)} if sorted(order) == list(range(1, len(five) + 1)) and order[0] == int(n) else {}
+
+def _both(one, two, mine):
+    """Of two hearings of the same beginnings in opposite orders: the one he stays at both times; else the best of both places added up, a draw going to the one the writer put first (mine = his own order, the telling's first)."""
+    (a, pa), (b, pb) = one, two
+    if a == b: return a or mine[0]
+    return min(mine, key=lambda o: pa[o] + pb[o]) if a and b and pa and pb else mine[0]
+
 def openings(idea, spine, text, purse, ask, book):
-    """Four other first passages that lead into the same second one; a listener who has read only the five and the title says where he stays. The best one stands; on any doubt the telling is as it was."""
-    if not S("OPENINGS_ON", bool) or not CW.painted_told() or book.has("told_act1") and not book.has("openings_pick"): return text
+    """Four other first passages that lead into the same second one; a listener who has read only the five and the title says where he stays, and hears them once more the other way round, for a place in a list is no reason.
+    The one that wins both times stands, else the one better placed in both together (_both); on any doubt the telling is as it was."""
+    if not S("OPENINGS_ON", bool) or not CW.painted_told() or book.has("told_act1") and not (book.has("openings_pick") or book.has("openings_second")): return text
     first, rest = _cut_passage(text)
     if not rest: return text
     title = " ".join(str(idea.get("title") or "").split()); picture = " ".join(str(spine.get("first") or "").split())
@@ -441,8 +455,27 @@ def openings(idea, spine, text, purse, ask, book):
         rows = got.get("openings") if isinstance(got, dict) else None
         return [o for o in (" ".join(str(x or "").split()) for x in (rows if isinstance(rows, list) else [])[:4]) if _fits(o, first, rest)]
 
+    begun = book.get("openings_from", purse, lambda: 0.0 if book.has("openings") else float(purse.spent(purse.ep) or 0))      # what the film had cost before them
     others = book.get("openings", purse, write)
     if not others: return text
+    if not book.has("openings_pick"):      # 2 Jan 2027: heard in both orders. The telling's own beginning stands in the middle of both, so that who loves a middle changes nothing
+        rest_ = sorted((o for o in dict.fromkeys(others) if o != first), key=lambda o: hashlib.sha1(f"{title}|{o}".encode()).hexdigest()); five = rest_[:len(rest_) // 2] + [first] + rest_[len(rest_) // 2:]
+        said = {}
+        def hear(key, row, again=False):
+            asked = f"TITLE\n{title}\n\nTHE BEGINNINGS\n" + "\n".join(f"{n}. {o}" for n, o in enumerate(row, 1))
+            def once():
+                if again:      # the three calls together stay under the one sum of the two: what is left of it after what they really cost
+                    from whatifs import governor as G
+                    need = _most(purse, "openings_pick", LISTEN, asked); ok, why = G.extras_allowed(need, "film", str(purse.ep))
+                    if float(purse.spent(purse.ep) or 0) - begun + need > CW.OPENINGS_MOST_INR or not ok: log(f"comic writing: the openings are not heard the other way round: no room for it{'' if ok else ', ' + why}", "INFO", purse.ep); return {}
+                return _once(purse, ask, "openings_pick", LISTEN, asked)
+            said[key] = book.get(key, purse, once); return _stays(said[key], row)
+        one = hear("openings_first", five)
+        if one[0] is None: return text
+        best = _both(one, hear("openings_second", five[::-1], True), [first] + [o for o in others if o != first])
+        if best == first: return text
+        log(f"comic writing: another opening keeps the listener, heard in both orders ({' '.join(str(said['openings_first'].get('why') or '').split())[:120]})", "INFO", purse.ep)
+        return f"{best} {rest}"
     five = sorted(dict.fromkeys([first] + others), key=lambda o: hashlib.sha1(f"{title}|{o}".encode()).hexdigest())      # in no order: the old one has no place of its own
     asked = f"TITLE\n{title}\n\nTHE BEGINNINGS\n" + "\n".join(f"{n}. {o}" for n, o in enumerate(five, 1))
     said = book.get("openings_pick", purse, lambda: _once(purse, ask, "openings_pick", LISTEN, asked))

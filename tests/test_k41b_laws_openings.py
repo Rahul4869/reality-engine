@@ -22,7 +22,7 @@ FOUR = ["The river stood up in front of my mother and waited for me to speak. Be
 
 
 class Ask:
-    """The writer's asks. pick = what the listener stays at: a word of the opening, or a reply as it is."""
+    """The writer's asks. pick = what the listener stays at: a word of the opening, or a reply as it is, or a function of the beginnings in the order he hears them."""
     def __init__(self, pick="Zed", openings=FOUR, story=STORY): self.log, self.pick, self.openings, self.story = [], pick, openings, story
     def __call__(self, role, prompt, system="", max_tokens=0, episode=None, step="", **kw):
         self.log.append({"role": role, "step": step, "system": system, "prompt": prompt, "max_tokens": max_tokens})
@@ -30,6 +30,7 @@ class Ask:
         if step == "telling_reader": return {"stop": "", "why": "", "know": "", "clear": True, "stay": True}
         if step == "openings": return {"openings": self.openings}
         if step == "openings_pick":
+            if callable(self.pick): return self.pick([t for _n, t in re.findall(r"^(\d)\. (.*)$", prompt, re.M)])
             if not isinstance(self.pick, str): return self.pick
             rows = dict(re.findall(r"^(\d)\. (.*)$", prompt, re.M))
             return {"stay": int(next(n for n, t in rows.items() if self.pick in t)), "why": "the river does it at once"}
@@ -49,7 +50,7 @@ def _all(text): return " ".join(text.split())
 # ------------------------------------------------------------------ 2. several openings, the best one stays
 def test_four_other_openings_are_told_and_the_one_the_listener_stays_at_opens_the_film(tmp_path):
     ask = Ask(); got = told(tmp_path, ask)
-    assert ask.steps() == ["telling", "telling_reader", "openings", "openings_pick"]
+    assert ask.steps() == ["telling", "telling_reader", "openings", "openings_pick", "openings_pick"]      # heard in both orders
     assert _all(got) == _all(FOUR[1] + " " + REST)      # the chosen way in, then the same second passage, word for word
     writer = ask.of("openings")
     assert FIRST.strip() in writer["prompt"] and "Then he came for me" in writer["prompt"] and IDEA["title"] in writer["prompt"]
@@ -67,6 +68,44 @@ def test_the_listener_reads_only_the_title_and_the_five_openings(tmp_path):
 def test_no_readable_answer_leaves_the_opening_and_nobody_is_asked_twice(tmp_path, answer):
     ask = Ask(pick=answer); got = told(tmp_path, ask)
     assert _all(got) == _all(STORY) and ask.steps().count("openings_pick") == 1 and ask.steps().count("openings") == 1
+
+
+def heard(ask): return [re.findall(r"^\d\. (.*)$", c["prompt"], re.M) for c in ask.log if c["step"] == "openings_pick"]
+
+
+@pytest.mark.parametrize("place", [0, -1, 2])
+def test_a_listener_who_loves_a_place_in_the_list_chooses_nothing(tmp_path, place):
+    """2 Jan 2027: always the first, always the last, always the middle, whatever stands there."""
+    def loves(row): n = list(range(1, len(row) + 1)); return {"stay": n[place], "order": [n[place]] + [x for x in (n if place == 0 else n[::-1]) if x != n[place]], "why": "x"}
+    ask = Ask(pick=loves); got = told(tmp_path, ask); one, two = heard(ask)
+    assert two == one[::-1] and _all(one[2]) == FIRST.strip() and _all(got) == _all(STORY), "the story opens as its writer told it"
+
+
+def test_two_hearings_that_differ_are_added_up_and_a_third_is_never_asked(tmp_path):
+    taste = {"Zed": [1, 3], "My mother says": [3, 1], "You have never": [2, 2], "The river stood": [4, 5], "I am the boy": [5, 4]}; turn = []
+    def says(row):
+        turn.append(1); rank = sorted(range(len(row)), key=lambda k: next(v for w, v in taste.items() if row[k].startswith(w))[len(turn) - 1]); return {"stay": rank[0] + 1, "order": [k + 1 for k in rank], "why": "x"}
+    ask = Ask(pick=says); got = told(tmp_path, ask); assert len(heard(ask)) == 2 and _all(got) == _all(FOUR[1] + " " + REST)      # three of them are equal: the one the writer put first of these
+    taste["You have never"] = [2, 1.5]; taste["My mother says"] = [4, 1.2]; taste["The river stood"] = [3, 5]; taste["Zed"] = [1, 5.5]; turn.clear()
+    ask = Ask(pick=says); got = told(tmp_path, ask, "O5"); assert _all(got) == _all(FOUR[3] + " " + REST)      # second both times: better than one first and one last place
+    turn.clear(); none = lambda row: dict(says(row), order=[]); assert _all(told(tmp_path, Ask(pick=none), "O6")) == _all(STORY)      # they differ and name no places: as it was told
+
+
+def test_the_second_hearing_stays_under_the_same_eight_rupees_and_without_it_nothing_changes(tmp_path):
+    rs = {"n": 100.0}
+    class Dear(Ask):
+        def __call__(self, role, prompt, system="", max_tokens=0, episode=None, step="", **kw):
+            rs["n"] += 7.5 if step == "openings" else 0; return super().__call__(role, prompt, system, max_tokens, episode, step, **kw)
+    ask = Dear(); got = told(tmp_path, ask, "O7", spent=lambda ep: rs["n"]); assert len(heard(ask)) == 1 and _all(got) == _all(STORY)
+    again = Ask(); assert _all(told(tmp_path, again, "O7")) == _all(STORY) and again.steps() == []      # decided once: the paper that follows it never changes under it
+
+
+def test_a_film_whose_beginning_was_picked_before_keeps_it(tmp_path):
+    first = told(tmp_path, Ask(), "O8"); d = tmp_path / "O8"; old = Ask()
+    (d / "openings_first.json").rename(d / "openings_first.was"); (d / "openings_second.json").rename(d / "openings_second.was")
+    import hashlib; five = sorted([FIRST.strip()] + FOUR, key=lambda o: hashlib.sha1(f"{IDEA['title']}|{o}".encode()).hexdigest())
+    (d / "openings_pick.json").write_text(json.dumps({"result": {"stay": five.index(FOUR[3]) + 1, "why": "x"}, "usual": 0, "most": 0})); (d / "told_act1.json").write_text("{}")
+    assert _all(told(tmp_path, old, "O8")) == _all(FOUR[3] + " " + REST) and old.steps() == [] and _all(first) != _all(STORY)
 
 
 def test_the_paid_answers_are_kept_and_a_second_run_asks_nothing(tmp_path):

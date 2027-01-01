@@ -582,7 +582,7 @@ def paid_steps(kind="long", most=False, now=None, two_plots=True, seconds=None, 
     if told:      # the told road's own steps (telling.tell): one telling, told again once at most for its length and once for its gate; a listener, twice at most; one place told anew
         for k, n, most_n in (("telling", 1, 3), ("telling_reader", 1, 2), ("telling_mend", 1, 2)) + ((("openings", 1, 1), ("openings_pick", 1, 1)) if S("OPENINGS_ON", bool) else ()):
             role = CW.ROLE[k][0]; unit = CW.inr(realprice.usual(k, CW.MORE_INR[k]))
-            L.append(_step_line(f"writing_{k}", f"the told road's step {k}: {n} call, {most_n} at most", n, unit, "ai_writing", "models.ask", most_n=most_n,
+            L.append(_step_line(f"writing_{k}", f"the told road's step {k}: {n} call, {most_n} at most" if k != "openings_pick" else f"the told road's step {k}: two hearings, in opposite orders", n, unit, "ai_writing", "models.ask", most_n=most_n,
                                 claude=CW.answers(role)[0] == "c", role=role, ahead=_factor(k, role)))
     rep = CW.repair_inr(); laws_role = (CW.ROLE.get("laws") or ("story_writer",))[0]
     L.append(_step_line("writing_laws", "one mend of the paper by the film's laws, usually; repairs at most", 0 if told else 1, rep, "ai_writing", "models.ask", most_n=0 if told else CW.REPAIRS,
