@@ -3790,6 +3790,7 @@ def _first_painted(fid):
                    for r in store().rows("Specials"))
 
 FIRST_ROAD = "R5"      # job 91 (2): the door a first painted film asks again, the long video's road
+FIRST_DATED = "PRIVATE (dated: it opens at its hour)"      # job 104 (5): the first painted film while it is only dated, still private: seen_public makes it POSTED once YouTube shows it public
 
 def first_wait(now=None):
     """Job 91 (2): THE FIRST FILM NEVER WAITS FOR EVER (cell PAINT_FIRST_WAIT_H, 0 = as before: it waits for a person). A long film that is private ONLY because it was the first painted one
@@ -3817,8 +3818,8 @@ def first_wait(now=None):
         except Exception as x: ok = False; log(f"long film {fid}: the first painted film was not dated: {scrub(x)[:120]}", "WARN", fid)
         if not ok: continue
         if p.get("private"): p["private"] = False; _keep(p)
-        _try(fid, dict(rec, private=False, first_only=False, at=at), now)
-        store().update("Specials", "id", fid, {"status": "POSTED"}); n += 1
+        _try(fid, dict(rec, private=False, first_only=False, first_dated=True, at=at), now)
+        store().update("Specials", "id", fid, {"status": FIRST_DATED}); n += 1      # job 104 (5): not POSTED before it is public, or the next film skips the private look
         log(f"long film {fid}: nobody opened the first painted film in {h:g} hours, it passed every check, and it goes public at {at}", "INFO", fid)
     return n
 
@@ -3838,7 +3839,7 @@ def seen_public(now=None):
         if got.get("privacy") != "public": continue
         at = parse_iso(got.get("published")) or now; when = iso(min(at, now))
         rec = _tried(fid)
-        if rec or r.get("kind") == KIND: _try(fid, dict(rec, private=False, first_only=False, at=when), now)
+        if rec or r.get("kind") == KIND: _try(fid, dict(rec, private=False, first_only=False, first_dated=False, at=when), now)
         p = next((d for _r, d in papers() if d.get("id") == fid), None)
         if p and p.get("private"): p["private"] = False; _keep(p)
         for u in st.rows(PUB.LEDGER):
@@ -4083,7 +4084,7 @@ def hold_dated(until, now=None):
     now = now or now_utc(); n = 0
     for r in store().rows("Specials"):
         fid, status = str(r.get("id") or ""), r.get("status")
-        if r.get("kind") != KIND or status not in ("POSTED", SENDING): continue
+        if r.get("kind") != KIND or status not in ("POSTED", SENDING, FIRST_DATED): continue      # job 104 (5): a dated first film loses its date in a pause too
         rec = _tried(fid); at = parse_iso(rec.get("at")); h = rec.get("hand") or {}
         if not at or at <= now or (until and at > until) or h.get("by") == "person" or h.get("his_hour"): continue
         vid = str(r.get("yt_id") or "").strip()
@@ -4128,7 +4129,7 @@ def resume_dated(now=None):
         try:
             stt = PUB.yt_status_full(vid) or {}; his = parse_iso(stt.get("publishAt")); seen = stt.get("privacyStatus")
             if his or seen in ("public", "unlisted"):      # he dated, opened or unlisted it meanwhile: it stands
-                _try(fid, dict(rec, at="" if seen == "unlisted" and not his else iso(his or now), was=""), now); store().update("Specials", "id", fid, {"status": "POSTED"}); continue
+                _try(fid, dict(rec, at="" if seen == "unlisted" and not his else iso(his or now), was=""), now); store().update("Specials", "id", fid, {"status": FIRST_DATED if rec.get("first_dated") and seen != "public" else "POSTED"}); continue
             at = _next_free(rec.get("was"), after, fid)
             if not at or not _handfile(fid) and not DOOR.may_go_public(fid, "R9", None, KIND, now=now, vid=vid)[0]:
                 log(f"long film {fid} stays held and private: no free day or no pass", "WARN", fid); continue
@@ -4140,7 +4141,7 @@ def resume_dated(now=None):
                     f"tap Schedule: https://studio.youtube.com/video/{vid}/edit", episode=fid, dedupe_key=f"uploads_private|pause|{fid}")
             continue
         _try(fid, dict(rec, at=at, was=""), now)
-        store().update("Specials", "id", fid, {"status": "POSTED"}); n += 1; after = parse_iso(at) + dt.timedelta(minutes=1)
+        store().update("Specials", "id", fid, {"status": FIRST_DATED if rec.get("first_dated") else "POSTED"}); n += 1; after = parse_iso(at) + dt.timedelta(minutes=1)
         from whatifs import notify as NT
         NT.close_key(f"uploads_private|pause|{fid}", "it has its new date")
         log(f"long film {fid} re-dated for {at}", "INFO", fid)

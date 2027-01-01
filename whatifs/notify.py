@@ -1205,7 +1205,8 @@ def _deliver_now(row):
         from whatifs import wa as WA
         if hasattr(WA, "send_action"): pushed = bool(WA.send_action(row))
     except Exception: pass
-    if hit and not sent and not pushed: st.update("Owner_Actions", "id", row["id"], {"status": "QUEUED"}); return False      # neither the message nor the mail went: he was not told, the next tick tries again
+    from whatifs.manage import paused
+    if (hit or row.get("kind") in PAUSE_TELLS and paused()) and not sent and not pushed: st.update("Owner_Actions", "id", row["id"], {"status": "QUEUED"}); return False      # job 104 (6): a warning of a pause that reached him on no road stays queued too      # neither the message nor the mail went: he was not told, the next tick tries again
     st.update("Owner_Actions", "id", row["id"], {"status": "OPEN", "channel": "email", "delivered_at": iso()} if sent else {"status": "OPEN", "channel": "dashboard"})      # T17 (job 26, F61): stamped only when the mail went
     return sent or pushed
 
@@ -1645,7 +1646,8 @@ def by_github(what, now=None):
     if FAKE or not (env("GH_ACTIONS_TOKEN") and env("GH_REPO")): return False
     try:
         now = now or now_utc(); all_ = _gh_mine(); mine = [x for x in all_ if x[1] == what]
-        if any(now - (parse_iso(told or i.get("updated_at")) or now) < dt.timedelta(hours=GH_AGAIN_H) for i, _w, told in (all_ if what == SHEET else mine)): return False
+        shut = bool(mine) and mine[0][0].get("state") != "open"      # job 104 (9): the newest issue of its kind is closed: a new card of its kind opens it again at once
+        if any(now - (parse_iso(told or i.get("updated_at")) or now) < dt.timedelta(hours=GH_AGAIN_H) for i, w, told in (all_ if what == SHEET else mine) if not (shut and w == what)): return False
         title, words = GH_SAYS[what]; body = f"{words}\n\n{GH_SETTLES}\n\n{_gh_mark(what)}"; was = next((x for x in mine if x[0].get("state") == "open"), None) or (mine[0] if what in WARN_ROADS and mine else None)      # job 97 (1): ONE issue a kind, a closed one is opened again
         if not was: _gh_call("POST", "/issues", {"title": title, "body": body, "assignees": [env("GH_REPO").split("/")[0]]})
         else:

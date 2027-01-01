@@ -353,10 +353,10 @@ def round_day(now=None):
     if today > d: set_setting("IDEAS_ROUND_DAY", ""); log(f"comic ideas: the day of the ideas round ({v}) has passed: the cell is empty again"); return False
     return today == d
 
-def needed():
+def needed(now=None):
     """Fewer than stock() ideas wait; while WORLDS_ON, also while the waiting ideas stand in fewer than five worlds (stock() itself does not move).
     Job 95 (6): on the day of cell IDEAS_ROUND_DAY, yes whatever the stock (the round's own rupee stop and the pause stay)."""
-    if round_day(): return True
+    if round_day(now): return True
     w = [d for d in ideas("waiting") if not d.get("laid")]      # a film laid aside is no idea in stock
     return len(w) < stock() or (W.on() and len({W.of(i) for i in w}) < 5)
 
@@ -910,10 +910,12 @@ def _room():
 
 
 def _today(now):
-    """Was there a round today already (UTC)?"""
+    """Was there a round today already? Job 104 (7): India's day, as round_day counts it."""
+    from zoneinfo import ZoneInfo
     from whatifs.core import parse_iso
+    day = lambda t: t.astimezone(ZoneInfo("Asia/Kolkata")).date()
     t = [parse_iso(str(r.get("ts") or "")) for r, _d in newest(ROUND)]
-    return any(x and x.date() == now.date() for x in t)
+    return any(x and day(x) == day(now) for x in t)
 
 
 def _round(longs, now, purse, views):
@@ -952,7 +954,7 @@ def weekly(longs, now=None, ask=None, views=None, spent=None):
     if not ideas_on() or MG.paused(): return None      # the small watch reads on in a pause; a round is paid, so it waits
     from whatifs import ideaproof as IP
     now = now or now_utc(); IP.prove(now, ask)      # JOB K45: a new model or wording of the judge is checked first
-    need = needed()
+    need = needed(now)
     if need:
         from whatifs import typed as TW
         if TW.on(): TW.week(now)

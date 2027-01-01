@@ -271,7 +271,7 @@ def _longs_public(mk, but=""):
 def _comps_public(mk, kind, but="", fmt=None):
     from whatifs import comicfilm as CF
     return sum(1 for r in store().rows("Specials") if r.get("kind") == kind and (fmt is None or r.get("format") == fmt) and str(r.get("id") or "") != but and str(r.get("yt_id") or "").strip()
-               and str(r.get("ts") or "").startswith(mk) and (str(r.get("status") or "").upper() == "POSTED" or r.get("status") == CF.PAUSE_HELD))      # M9c: a held film keeps its place in the month
+               and str(r.get("ts") or "").startswith(mk) and (str(r.get("status") or "").upper() == "POSTED" or r.get("status") in (CF.PAUSE_HELD, CF.FIRST_DATED)))      # job 104 (5): a dated first film keeps it too; M9c: a held film keeps its place in the month
 
 
 def month_full(kind, film_id, now=None):

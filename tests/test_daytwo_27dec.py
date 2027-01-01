@@ -330,15 +330,26 @@ def test_dead_or_missing_numbers_log_one_line_and_never_stop(monkeypatch):
 
 
 def test_shown_to_nobody_counts_like_under_200(monkeypatch):
-    """Job 91 (4): 0 showings, or no row at all after FULL_BY_H hours, is door a - the second title and cover go on; before 96 hours a film with no row waits."""
+    """Job 91 (4): 0 showings, or no row at all after FULL_BY_H hours, is door a - the second title and cover go on; before 96 hours a film with no row waits.
+    Job 104 (4): no row counts as nobody only while the Reach reader holds rows of OTHER films for those same days (here a film of another list)."""
     from whatifs import daytwo as DT
     calls = _fake_media(monkeypatch)
     _plant_film("N0", NOW - dt.timedelta(hours=50), reach_days=[(0, 0, 0.0), (1, 0, 0.0)], title_b="What If Nobody Saw")
     _plant_film("N1", NOW - dt.timedelta(hours=100), reach_days=[], title_b="What If Missing")
+    _more("yt_elsewhere", NOW - dt.timedelta(hours=100), (0, 300, 0.02), (1, 300, 0.02))      # the reader read those days: of other films
     _plant_film("N2", NOW - dt.timedelta(hours=60), reach_days=[], title_b="What If Too Soon")
     assert sorted(DT.read(NOW)) == [("N0", "a"), ("N1", "a")]
     assert sorted(calls["titles"]) == [("yt_N0", "What If Nobody Saw"), ("yt_N1", "What If Missing")]
     assert _dt_row("N1")["change"]["numbers"]["impressions"] == 0 and not DT.row("N2")
+
+
+def test_no_row_is_no_proof_that_nobody_saw_it(monkeypatch):
+    """Job 104 (4): a film with no row after FULL_BY_H hours, while the Reach reader holds no row of another film for its days either, may have been seen: it is not touched."""
+    from whatifs import daytwo as DT
+    calls = _fake_media(monkeypatch)
+    _plant_film("N0", NOW - dt.timedelta(hours=50), reach_days=[(0, 0, 0.0), (1, 0, 0.0)], title_b="What If Nobody Saw")      # rows of another film, on other days
+    _plant_film("N1", NOW - dt.timedelta(hours=100), reach_days=[], title_b="What If Missing")
+    assert DT.read(NOW) == [("N0", "a")] and calls["titles"] == [("yt_N0", "What If Nobody Saw")] and not DT.row("N1")
 
 
 # ------------------------------------------------------------------ mended by the reader: late numbers, a day against a day, the other thumbnail rule
