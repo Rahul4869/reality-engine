@@ -23,6 +23,9 @@ jobs:
       # (left out for their minutes: the two whole-film tests, test_job3_short_formats and test_pr14_short_pictures, and test_v12_hdgate, which lives on its own day now)
       BITTEN: >-
         tests/test_docs_current.py
+        tests/test_k46_choices.py::test_one_refused_idea_asks_once_more_with_the_reason_and_the_other_goes
+        tests/test_cost_dates_2jan.py
+        tests/test_sheet_spoiled_26dec.py
         tests/test_job49_proof_prod.py
         tests/test_pr11_growth.py
         tests/test_m9_public_door.py

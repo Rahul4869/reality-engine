@@ -848,7 +848,7 @@ def _lead_count(tab, rows, cut, cur_month):
         elif tab == "Scoreboard":
             if t >= cut or (score_newest and t > score_newest - dt.timedelta(days=60)): break
         elif tab == "Cost_Log":
-            mk = core.month_key(r.get("ts", ""))
+            mk = core.cost_month(r.get("ts", ""))
             basis = str(r.get("basis") or "").strip()
             if not mk or mk >= cur_month: break
             if basis != "archive" and t >= cut: break
@@ -879,7 +879,7 @@ def _cost_summaries(lead):
             if cid in seen: continue
             seen.add(cid)
         if str(r.get("basis") or "").strip() == "summary": continue
-        mk = core.month_key(ts); item = str(r.get("item") or "")
+        mk = core.cost_month(ts); item = str(r.get("item") or "")
         inr_d = Decimal(str(core.rupees(core.plain_money(r.get("inr")))))
         usd_d = Decimal(str(core.row_usd(r, at)))
         k = (mk, p, item)

@@ -1,7 +1,7 @@
 """The owner view: one evidence-labelled data layer for WhatsApp, the dashboard, the digests and the chat brain. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
 import json, statistics
-from whatifs.core import S, store, iso, now_utc, parse_iso
+from whatifs.core import S, cost_month, store, iso, now_utc, parse_iso
 
 DEMO_NOTE = "DEMO DATA - a preview of the design, not your channel's numbers"
 
@@ -236,7 +236,7 @@ def money():
         if cid:
             if cid in seen: continue
             seen.add(cid)
-        rm = G.month_key(r.get("ts", ""))
+        rm = cost_month(r.get("ts", ""))
         if not rm: unread += 1; continue
         if rm != month: continue
         v = rupees(plain_money(r["inr"])) if "inr" in r else None
