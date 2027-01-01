@@ -156,8 +156,8 @@ def test_a_broken_hand_beside_letters_is_still_painted_again(painted, tmp_path):
     assert not got["ready"] and len(buys) == 2
 
 
-def test_the_first_painting_taken_back_is_cleaned_again(painted, tmp_path, monkeypatch):
-    """A first figure painting that is sound but for its name is cut again when the second brings nothing: the letters must not come back."""
+def test_a_painting_called_by_another_name_is_kept_and_cleaned(painted, tmp_path, monkeypatch):
+    """K83 (1 Jan 2027, his item 1931): a figure painting that is sound but for its name is kept, no second one is bought, and its letters are gone."""
     want = _figure(())
     def cut(path, sheet, out_dir, fid="", last=False):
         os.makedirs(out_dir, exist_ok=True); fields = []
@@ -170,7 +170,7 @@ def test_the_first_painting_taken_back_is_cleaned_again(painted, tmp_path, monke
     look = lambda system, prompt, images, episode=None: {"fields": [POINTS] * 4, "same": True, "called": "a tall woman", "letters": [[_box(_ink(_figure(("shirt",))))]] * 4}
     sheet = {"id": "a", "kind": "figure", "of": "a great dragon", "expects": ["green scales"], "layout": "row", "ground": "green", "text": "t", "fields": [{"name": f"f{k}", "text": "t"} for k in range(4)]}
     got = PB.sheet_ready("x", sheet, str(tmp_path), buy=lambda *a, **k: None, look=look)
-    assert got["ready"] and len(bought) == 2
+    assert got["ready"] and len(bought) == 1
     for f in got["fields"]:
         now = cv2.imread(f["file"], cv2.IMREAD_UNCHANGED); seen = now[..., 3] > 0
         assert not _ink(now)[seen].any() and np.array_equal(now[..., 3], want[..., 3])

@@ -136,16 +136,16 @@ def _drawn(called, look):
     return {"people": [{"name": "hero", "called": called, "look": look, "clothes": "a green jumper", "child": False}], "scenes": [{"n": 1, "place": "a yard", "who": ["hero"], "view": "near", "first": "The teller stands by the old gate.", "goes": [{"on": "", "does": "The teller kicks the gate wide open."}]}]}
 
 
-def test_a_teller_drawn_as_the_other_sex_is_named_in_the_one_second_ask():
+def test_a_teller_drawn_as_the_other_sex_is_mended_by_code_without_a_second_ask():      # K83 (1 Jan 2027, his item 1931: no petty second tries)
     from whatifs import flowplan as FP
     rows = [{"say": "I never told anyone."}]; cast = [{"name": "hero", "sex": "he", "child": True, "i": True}]; asked = []
     def ask(role, prompt, system="", **k):
         asked.append(prompt); return _drawn("the girl in the green jumper", "nine, thin, two plaits")
     made = FP.direct(rows, [(0, 4.0)], None, None, ask, cast=cast)
     head = asked[0].split("THE STORY SO FAR")[0]
-    assert "hero: he, a child, the I who tells" in head and len(asked) == 2 and "hero is he" in asked[1]
+    assert "hero: he, a child, the I who tells" in head and len(asked) == 1
     got = made["people"][0]
-    assert got["child"] is True and "girl" not in got["called"] + got["look"] and "boy" in got["called"], got      # still wrong: code mends it
+    assert got["child"] is True and "girl" not in got["called"] + got["look"] and "boy" in got["called"], got
 
 
 def test_a_drawing_that_says_no_sex_gets_the_papers():
@@ -216,13 +216,13 @@ def test_the_mend_by_code_reaches_the_scene_words_too():
     assert "girl" not in (s["first"] + s["goes"][0]["does"]).lower() and "boy" in s["first"] and "boy" in s["goes"][0]["does"], s
 
 
-def test_a_second_ask_that_fails_does_not_throw_the_first_answer_away():
+def test_the_first_answer_is_kept_and_mended_and_no_second_one_is_paid():      # K83 (1 Jan 2027, his item 1931: no petty second tries)
     from whatifs import flowplan as FP
     asked = []
     def ask(role, prompt, **k):
         asked.append(prompt); return _drawn("the girl in the green jumper", "nine, thin") if len(asked) == 1 else "no answer at all"
     made = FP.direct([{"say": "I ran."}], [(0, 4.0)], None, None, ask, cast=[{"name": "hero", "sex": "he", "child": True, "i": True}])
-    assert len(asked) == 2 and "boy" in made["people"][0]["called"] and made["scenes"], made
+    assert len(asked) == 1 and "boy" in made["people"][0]["called"] and made["scenes"], made
 
 
 def test_the_sex_and_a_missing_scene_are_named_in_the_same_ask():

@@ -63,7 +63,7 @@ def test_k86_a_short_of_shorts2_can_still_be_put_together(tmp_path, monkeypatch)
     monkeypatch.setattr(FIX, "finish", lambda path, **k: seen.append((path, k.get("loops"), k.get("what"))))
     out = str(tmp_path / "SH1.mp4")
     assert SH._assemble([{"start": 0, "end": 1}], ["a.mp4"], "a.wav", "c.ass", ".", out, 1.0) == out
-    assert seen == [(out, True, "Short SH1")]
+    assert seen == [(out, True, "Short SH1.mp4")]
 
 
 # ------------------------------------------------------------------ K86 points 1 to 7: the painter's order

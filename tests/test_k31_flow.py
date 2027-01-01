@@ -117,7 +117,7 @@ def test_2_two_killed_jobs_over_one_part_are_followed_by_one_more_ask_after_the_
     PF.prepare(p, script, v, wd); assert len(asked) == 3 and FP.of(script)
 
 
-def test_2_a_first_answer_that_was_paid_stands_when_the_second_ask_brings_nothing(tmp_path, monkeypatch, setting):
+def test_2_a_first_answer_with_an_open_name_stands_and_nobody_is_asked_again(tmp_path, monkeypatch, setting):
     asked = []
     def ask(role, prompt, step="", **k):
         asked.append(step)
@@ -126,7 +126,7 @@ def test_2_a_first_answer_that_was_paid_stands_when_the_second_ask_brings_nothin
         for x in d["scenes"]: x["who"] = ["Nora", "Tim", "Otto"]
         return d
     p, script, v, wd, _b = film(tmp_path, monkeypatch, setting, ask); PF.prepare(p, script, v, wd)
-    assert len(asked) == 2 and FP.of(script) and all("Otto" in x["also"] for x in FP.of(script)["scenes"])
+    assert len(asked) == 1 and FP.of(script) and all("Otto" in x["also"] for x in FP.of(script)["scenes"])
 
 
 # ------------------------------------------------------------------ 3. the sheets that fall out
@@ -217,14 +217,14 @@ def test_4_somebody_else_who_keeps_a_name_that_stands_is_still_drawn_as_himself(
         reworded, (t,) = settled([again], ["Sam"], had); assert len(reworded) == 1 and t["who"] == ["Sam"], again      # the same one said in other words, in the same clothes, is nobody new
 
 
-def test_4_a_doubtful_first_answer_is_asked_once_more_and_the_second_is_settled(tmp_path, monkeypatch, setting):
+def test_4_a_doubtful_first_answer_is_settled_by_code(tmp_path, monkeypatch, setting):
     asked = []
     def ask(role, prompt, step="", **k):
         asked.append(step); d = answer(prompt)
-        for s in d["scenes"]: s["who"] = ["Nora", "Tim", "Otto"]      # nobody is called Otto in "people", both times
+        for s in d["scenes"]: s["who"] = ["Nora", "Tim", "Otto"]      # nobody is called Otto in "people"
         return d
     p, script, v, wd, bought = film(tmp_path, monkeypatch, setting, ask); PF.prepare(p, script, v, wd)
-    assert asked == ["paint_shots", "paint_shots"] and FP.of(script) and all("Otto" in x["also"] for x in FP.of(script)["scenes"])
+    assert asked == ["paint_shots"] and FP.of(script) and all("Otto" in x["also"] for x in FP.of(script)["scenes"])
 
 
 def test_4_somebody_new_in_a_later_part_without_a_line_in_people_is_asked_for_and_never_cut_away():
@@ -445,19 +445,18 @@ def test_2_he_is_told_after_two_days_when_the_sheets_are_what_wait(tmp_path, mon
         assert len(cards()) == want, hours
 
 
-# ---- the second ask: a paid first answer is never lost, and a re-telling pays no second ask for names
-def test_2_a_job_killed_between_the_two_asks_does_not_pay_the_first_again(tmp_path, monkeypatch, setting):
+# ---- K83 (1 Jan 2027, his item 1931: no petty second tries): an open name is settled by code; a paid first answer is never lost, and a re-telling pays no second ask for names
+def test_2_a_job_killed_after_the_paid_answer_does_not_pay_it_again(tmp_path, monkeypatch, setting):
     class Killed(BaseException): pass
     asked = []
     def ask(role, prompt, step="", **k):
-        asked.append(step)
-        if len(asked) == 2: raise Killed()
-        d = answer(prompt)
+        asked.append(step); d = answer(prompt)
         for x in d["scenes"]: x["who"] = ["Nora", "Tim", "Otto"]
         return d
-    p, script, v, wd, _b = film(tmp_path, monkeypatch, setting, ask)
+    def killed(*a, **k): raise Killed()
+    p, script, v, wd, _b = film(tmp_path, monkeypatch, setting, ask); real = FP.scene_sheets; monkeypatch.setattr(FP, "scene_sheets", killed)
     with pytest.raises(Killed): PF.prepare(p, script, v, wd)
-    PF.prepare(p, script, v, wd); assert len(asked) == 2 and FP.of(script)
+    monkeypatch.setattr(FP, "scene_sheets", real); PF.prepare(p, script, v, wd); assert len(asked) == 1 and FP.of(script)
 
 
 def test_2_a_scene_told_again_is_asked_once_whatever_it_calls_the_people(tmp_path, monkeypatch, setting):
