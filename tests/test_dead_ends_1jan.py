@@ -9,6 +9,10 @@ from tests.test_lookfirst_31dec import NORA, PEOPLE, Desk, flowing, row, shot   
 from whatifs import comicfilm as CF, core, freemotion as FM, lookfirst as LF, paintalive as PA
 
 
+@pytest.fixture(autouse=True)
+def as_before(setting): setting("WAY_OUT_ON", "FALSE")      # 1 Jan 2027: these tests pin the end by a hold, a lock or a person; the way out of every wait has its own (tests/test_wayout_1jan.py, tests/test_stoprule_1jan.py)
+
+
 # ------------------------------------------------------------------ a painting that is not its scene's
 @pytest.mark.parametrize("n, wrong", [(24, (9, 10)), (20, (4, 5, 11, 12)), (10, (3, 6, 9))])
 def test_paintings_that_no_neighbour_can_tell_are_moved_by_what_is_seen_in_them(flowing, quiet, monkeypatch, n, wrong):      # noqa: F811
@@ -79,7 +83,7 @@ def test_a_film_braked_again_and_again_gives_its_turn_to_others(books):
 
 def test_the_card_of_a_braked_film_says_what_stopped_it(books, monkeypatch):
     P, I, cards = books; monkeypatch.setattr(CF, "_close", lambda p, why, now: P.append({"id": p["id"], "short_id": why, "json": json.dumps(dict(p, closed=core.iso(now)))}))
-    CF._lay_aside({"id": "SC1", "idea": "", "title": "A", "alive_brake": braked()}, "the brake", T0); assert "the machine that moves its pictures" in cards[-1][1] and "7 of its first 12" in cards[-1][1] and "tried again" in cards[-1][1]; P.clear()
+    CF._lay_aside({"id": "SC1", "idea": "", "title": "A", "alive_brake": braked()}, "the brake", T0); assert "its pictures did not move well enough" in cards[-1][1] and "7 of its first 12" in cards[-1][1] and "tried again" in cards[-1][1]; P.clear()
     CF._lay_aside({"id": "SC1", "idea": "", "title": "A", "alive_brake": braked(), "brake_again": 2}, "the brake", T0); assert "tried again" not in cards[-1][1] and "in another way" in cards[-1][1] and cards[-1][0] != cards[-2][0]      # nothing is promised that does not come
 
 

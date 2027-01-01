@@ -45,7 +45,7 @@ MENDS = [
     {"n": 8, "fault": "another deed than the words", "first": "The small girl stands on the lowest rung above the square and holds the loaf out to the broad man.",
      "goes": [{"on": "", "does": "The small girl steps down from the ladder onto the square."}, {"on": "gives", "does": "She holds up the loaf and the broad man takes it in both arms."}]},
 ]
-ANSWER = {"book": BOOK, "mends": MENDS}
+ANSWER = {"book": BOOK, "mends": MENDS, "seen": [1, 8]}
 
 
 def director(prompt):
@@ -55,9 +55,18 @@ def director(prompt):
 
 class Desk:
     """A faked writer's door: the director answers his scenes, the supervisor answers what he is given."""
-    def __init__(self, answer=ANSWER): self.answer, self.steps, self.asks = answer, [], []
+    def __init__(self, answer=ANSWER): self.answer, self.steps, self.asks, self.reads, self.read, self.keeps = answer, [], [], [], None, lambda text: True
     def __call__(self, role, prompt, system="", max_tokens=0, step="", **k):
         self.steps.append(step)
+        if step == SUP.READ_STEP:      # mend 7: the reader of another maker sees old beside new; here he keeps the changed one wherever self.keeps says so
+            self.reads.append({"role": role, "prompt": prompt, "room": max_tokens})
+            if isinstance(self.read, BaseException): raise self.read
+            if self.read is not None: return self.read
+            old = json.dumps([[s["first"], s["place"], s["wears"], [g["does"] for g in s["goes"]]] for s in DIRECTED]); rows = []
+            for x in (json.loads(l) for l in prompt.splitlines() if l.startswith("{")):
+                new = "B" if all(json.dumps(x["A"][k])[1:-1] in old for k in ("first", "place") if k in x["A"]) and all(json.dumps(g) in old for g in x["A"].get("goes", [])) and ("wears" not in x["A"] or x["A"]["wears"]) else "A"
+                rows.append({"n": x["n"], "better": new if self.keeps(json.dumps(x[new])) else "AB".replace(new, "")})
+            return {"rows": rows}
         if step != SUP.STEP: return director(prompt)
         self.asks.append({"role": role, "prompt": prompt, "system": system, "room": max_tokens})
         if isinstance(self.answer, BaseException): raise self.answer
@@ -92,7 +101,7 @@ def made(tmp_path, monkeypatch, setting, desk, on="TRUE"):
 # ------------------------------------------------------------------ the proof: five faults, mended before any sheet
 def test_the_five_faults_are_mended_before_any_sheet_is_ordered(tmp_path, monkeypatch, setting, capsys):
     desk = Desk(); p, got, S_, bought = made(tmp_path, monkeypatch, setting, desk)
-    assert desk.steps[:3] == ["paint_shots", SUP.STEP, "picture"] and desk.steps.count(SUP.STEP) == 1 and len(S_) == 8
+    assert desk.steps[:4] == ["paint_shots", SUP.STEP, SUP.READ_STEP, "picture"] and desk.steps.count(SUP.STEP) == 1 and len(S_) == 8
     assert "Mira" in S_[3]["who"] and "hangs from his hand" in S_[3]["first"] and "her hand locked in his" in S_[3]["goes"][0]["does"]
     assert "ladder" not in S_[4]["first"] and S_[4]["goes"][0]["does"] == DIRECTED[3]["goes"][0]["does"]      # only the field he changed
     assert S_[5]["worn"]["Bruno"] == SNAPPED and "wears" not in S_[5] and "snapped apron strap" in S_[5]["first"] and S_[8]["worn"]["Bruno"] == SNAPPED      # torn stays torn
@@ -128,14 +137,14 @@ def test_the_order_is_short_plain_and_names_the_five_faults():
 # ------------------------------------------------------------------ the same reader and the same rules; a refused mend changes nothing
 @pytest.mark.parametrize("bad", [{"who": ["Zed"]}, {"who": "Mira"}, {"first": "no"}, {"goes": []}, {"goes": [{"on": "", "does": "runs"}]}, {"place": ""}, {"wears": "torn"}, {"first": {"a": 1}}])
 def test_a_refused_mend_leaves_that_scene_as_it_was(tmp_path, monkeypatch, setting, capsys, bad):
-    desk = Desk({"book": BOOK, "mends": [dict({"n": 1, "fault": "x"}, **bad), MENDS[3], {"n": 99, "first": "a scene that is not there at all, and is never added"}]})
+    desk = Desk({"book": BOOK, "mends": [dict({"n": 1, "fault": "x"}, **bad), MENDS[3], {"n": 99, "first": "a scene that is not there at all, and is never added"}], "seen": [1, 8]})
     p, got, S_, _ = made(tmp_path, monkeypatch, setting, desk)
     assert S_[1]["first"] == DIRECTED[0]["first"] and S_[1]["who"] == DIRECTED[0]["who"] and S_[1]["place"] == MARKET and len(S_[1]["goes"]) == 1 and len(S_) == 8
     assert S_[6]["place"].startswith("high over") and "1 refused" in capsys.readouterr().out      # the others still go in
 
 
 def test_what_the_reader_does_not_take_is_never_taken(tmp_path, monkeypatch, setting):
-    desk = Desk({"book": BOOK, "mends": [{"n": 1, "view": "from above", "hits": [], "words": "new words", "power": "great", "first": DIRECTED[0]["first"] + " The red kite is big."}]})
+    desk = Desk({"book": BOOK, "mends": [{"n": 1, "view": "from above", "hits": [], "words": "new words", "power": "great", "first": DIRECTED[0]["first"] + " The red kite is big."}], "seen": [1, 8]})
     p, got, S_, _ = made(tmp_path, monkeypatch, setting, desk)
     assert S_[1]["view"] == DIRECTED[0]["view"] and "power" not in S_[1] and S_[1]["first"].endswith("is big.") and got["lines"][0]["say"] == LINES[0]
 
@@ -211,8 +220,8 @@ def test_at_most_rs_14_and_counted_like_the_directors_call(setting, monkeypatch)
     for k, x in (("PAINTED_ON", "TRUE"), ("PAINT_FLOW_ON", "TRUE"), ("PAINT_ALIVE_ON", "TRUE")): setting(k, x)
     setting("SCRIPT_SUPERVISOR_ON", "FALSE"); p = {"id": "X", "seconds": 525.0}; off = (CF.price_inr(p), PF.paint_asks_inr(), PF.paint_asks_inr(most=True), FP.usual_inr()); stop = core.S("COMIC_FILM_MAX_INR")
     setting("SCRIPT_SUPERVISOR_ON", "TRUE")
-    assert CF.price_inr(p) - off[0] == pytest.approx(SUP.MOST_INR) == 14 and PF.paint_asks_inr(most=True) - off[2] == pytest.approx(14)
-    usual = SUP.usual_inr(); assert 0 < usual <= 14 and PF.paint_asks_inr() - off[1] == pytest.approx(usual, abs=.02) and FP.usual_inr() - off[3] == pytest.approx(usual, abs=.02)
+    assert CF.price_inr(p) - off[0] == pytest.approx(SUP.most_inr()) == 19 and PF.paint_asks_inr(most=True) - off[2] == pytest.approx(19)      # his reading 14, and 5 for the reader who sees his changes before they are painted (mend 7, 1 Jan 2027)
+    usual = SUP.usual_inr(); assert 0 < usual <= 19 and PF.paint_asks_inr() - off[1] == pytest.approx(usual, abs=.02) and FP.usual_inr() - off[3] == pytest.approx(usual, abs=.02)
     assert core.S("COMIC_FILM_MAX_INR") == stop
     assert CI.BOUNDS[SUP.STEP] == {"most_inr": 14.0, "letters": 3}
 
@@ -222,7 +231,7 @@ def test_the_one_request_cannot_cost_more_than_rs_14_and_a_long_film_fits(monkey
     """The second year's price of this class of reader is double (the price table's _2027 cells): the longest film's scenes still fit."""
     monkeypatch.setattr(core, "now_utc", lambda: dt.datetime(year, 12 if year == 2026 else 1, 31 if year == 2026 else 2, 12, tzinfo=dt.timezone.utc))
     prompt = "x" * (112 * 1100); room = SUP.answer_room(SUP.ORDER, prompt, 112); total = M.room_within("g", "gem_flash", SUP.ORDER, prompt, SUP.MOST_INR, letters=3)
-    assert 112 * 25 + 300 <= room < total
+    assert 112 * 12 + 300 <= room < total and room <= 7000
     pin, pout, _ = M._gem_prices("gem_flash", M.model("gem_flash")); tokens = (len(SUP.ORDER) + len(prompt)) / 3 + M.FRAME_TOK
     assert (tokens * pin + total * pout) / 1e6 * core.S("USD_INR", float) <= SUP.MOST_INR + .01
 
@@ -233,6 +242,8 @@ def test_the_door_sends_one_bounded_request_and_books_it_as_its_own_step(monkeyp
     CW._door(SUP.ROLE, "p", system="s", max_tokens=5000, episode="E", step=SUP.STEP)
     role, k, step = heard[0]
     assert role == SUP.ROLE and step == SUP.STEP and k["most_inr"] == 14.0 and k["letters"] == 3 and k["max_tokens"] == 5000
+    for asked, got in ((11.0, 11.0), (99.0, 14.0)):      # a share of the sum (the first asking holds some back), and never more than the sum
+        CW._door(SUP.ROLE, "p", system="s", max_tokens=5000, episode="E", step=SUP.STEP, most_inr=asked); assert heard[-1][1]["most_inr"] == got
     assert M.ROUTES[SUP.ROLE] == ("flash", "judge") and M.CHAINS["flash"][0] == ("g", "gem_flash")
 
 
@@ -254,12 +265,14 @@ def test_a_power_film_shows_him_the_power_and_which_scenes_it_works_in():
     assert "a ring of light from her palms, bright violet" in text and '"power": "great"' in text and LINES[0] in text
 
 
-def test_januarys_page_still_holds_with_him_in_the_price(setting):
+def test_januarys_page_still_holds_with_him_in_the_price(setting, monkeypatch):
     from tools import gen_docs as GEN
     from tests.test_k38d_money import january_cells
+    from whatifs import core
+    monkeypatch.setitem(core.DEFAULTS, "MOVERS", ("own", core.DEFAULTS["MOVERS"][1]))      # the page as it ships: our own movement makes every film (the owner, 1 Jan 2027); conftest holds the older tests on the machine's road
     january_cells(setting); setting("SCRIPT_SUPERVISOR_ON", "TRUE")
     month = GEN.render_month_money().split("## A month: ")[1].split("## What gives way")[0]
     n = int(month.split(" long films")[0]); price = float(re.search(r"moving film costs \(Rs ([0-9,]+) each\)", month)[1].replace(",", ""))
     left = float(re.search(r"\| left under the top \| \| (-?[0-9,.]+) \|", month)[1].replace(",", ""))
-    assert 1300 <= price <= 1475 and left >= 0 and n == 8 and "| 14,750 |" in month, month
+    assert 700 <= price <= 950 and left >= 0 and n >= 14 and "| 14,750 |" in month, month      # without a bought clip or a machine's dollar a film is Rs 900 and fourteen stand (they were eight at Rs 1,400)
     setting("COMIC_FILM_MAX_INR", "1500"); assert PA.film_stop() <= 1500

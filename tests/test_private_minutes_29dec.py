@@ -64,7 +64,9 @@ def test_the_private_road_is_one_machine_of_at_most_sixty_minutes_and_holds_no_k
     guard = wf["jobs"][FULL]
     assert guard["needs"] == ["already_green", "bitten"]          # its "skipped" shows only once the bitten job has ended: a missing check is never read as the tree rule
     mail = wf["jobs"]["ready_mail"]
-    assert mail["needs"] == [FULL, "bitten"] and "needs.bitten.result == 'success'" in mail["if"] and "!failure()" in mail["if"]
+    reader = wf["jobs"]["reader"]      # 1 Jan 2027 (9ae32e5f): a third job hears two seconds of speech with the locked libraries: never on a private repository, no key, and a red one holds the mail
+    assert "!github.event.repository.private" in reader["if"] and reader["timeout-minutes"] <= 60 and "strategy" not in reader and "secrets." not in json.dumps(reader)
+    assert mail["needs"] == [FULL, "bitten", "reader"] and "needs.bitten.result == 'success'" in mail["if"] and "!failure()" in mail["if"]
 
 
 # ------------------------------------------------------------------ 2: which tests a change bites

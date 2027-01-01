@@ -57,7 +57,25 @@ def _sources(yt_id, t, now):
     for day, src, views, engaged in a.get("rows") or []: out.setdefault(str(src), []).append([(dt.date.fromisoformat(str(day)[:10]) - day0).days, int(views), int(engaged)])
     return out
 
-def _points(yt_id, t, sec, turn, now):
+def next_door(yt_id, t, now, kind, get=None):
+    """K66, the wave board: ONE call: who sent viewers to our film since it went public, by one traffic source - kind "RELATED_VIDEO" gives {the video id of the film beside
+    which ours was suggested: views}, "YT_SEARCH" gives {the search words: views}. Our own channel's figures only; None = no answer."""
+    from whatifs import brain as BR
+    if core.FAKE and get is None:
+        from whatifs import fakes
+        return fakes.next_door(yt_id, kind)
+    from whatifs.publish import gheaders
+    if get is None:
+        import requests
+        get = requests.get
+    p = {"ids": "channel==MINE", "startDate": BR.pacific_date(t).isoformat(), "endDate": now.strftime("%Y-%m-%d"), "filters": f"video=={yt_id};insightTrafficSourceType=={kind}",
+         "dimensions": "insightTrafficSourceDetail", "metrics": "views", "sort": "-views", "maxResults": 25}
+    try: a = get("https://youtubeanalytics.googleapis.com/v2/reports", headers=gheaders(), params=p, timeout=30).json()
+    except Exception as e: log(f"lifetime: next door of {yt_id} was not read: {scrub(e)[:120]}", "WARN"); return None
+    if not isinstance(a, dict) or a.get("error"): return None
+    return {str(r[0]): int(_n(r[1])) for r in a.get("rows") or [] if isinstance(r, list) and len(r) > 1 and str(r[0])}
+
+def _points(yt_id, t, sec, turn, now, tease=0.0):
     """Row 26: ONE call: of 100 who began a Short, how many were there at its seconds 1, 3 and 5, at the story's turn (turn = its second, 0 = none known) and at its end, from YouTube's own watching curve (each point
     against its first, for who sees it twice counts twice): {"1", "3", "5": share, "turn": [second, share], "end": share}. {} = no answer; a point the film does not reach is not there."""
     if core.FAKE: k = 45 + sum(map(ord, str(yt_id))) % 40; return {"1": round(k * 1.1, 1), "3": round(k, 1), "5": round(k * 0.9, 1), **({"turn": [round(turn), round(k * 0.6, 1)]} if turn else {}), "end": round(k * 0.5, 1)}
@@ -71,6 +89,7 @@ def _points(yt_id, t, sec, turn, now):
     if not c or c[0][1] <= 0: return {}
     share = lambda s: next((round(100 * b / c[0][1], 1) for a, b in c if a * sec >= s - 1e-6), None)
     got = {str(s): share(s) for s in (1, 3, 5)}; got["end"] = round(100 * c[-1][1] / c[0][1], 1); last = share(turn) if turn else None
+    if tease and tease + 1 <= sec: got["tease"] = [round(tease, 2), share(tease), share(tease + 1)]      # JOB 109: who reached the film's teaser, and who was still there a second later (filmteaser.learned_short)
     return {k: v for k, v in dict(got, turn=[round(turn), last] if last is not None else None).items() if v is not None}
 
 def push_line(kind, rows, yt_id):
@@ -138,14 +157,20 @@ def counted(r):
     """The public views of one film by its row: the highest public count at a mark, or the sum of the daily views when that is more (the marks are days apart)."""
     return max([_n(m[1]) for m in _js(r.get("marks")).values()] + [sum(_n(d[1]) for d in _js(r.get("days") or "[]"))])
 
-def shorts_at(line, st=None):
+def runs(yt_id, st=None):
+    """1 Jan 2027 (the breakout drill): did YouTube push this film of ours on - HIT_VIEWS public views or more by tab Lifetime? YouTube then shows it to everybody, so its click rate falls while it climbs,
+    and what works is not changed. False when the tab cannot be read."""
+    try: return any(str(r.get("yt_id") or "") == str(yt_id) and counted(r) >= (S("HIT_VIEWS", float) or 20000.0) for r in (st or store()).rows(TAB))
+    except Exception as e: log(f"lifetime: whether film {yt_id} runs was not read ({scrub(e)[:100]})", "WARN"); return False
+
+def shorts_at(line, st=None, kinds=("short",)):
     """[(video_key, yt_id)] of our Shorts with at least `line` public views, by what tab Lifetime holds: the highest public count at a mark, or the sum of the daily views when
     that is more (the marks are days apart). One that was public before JUDGE_FROM is left out (judged). [] when the tab cannot be read."""
     try: rows = (st or store()).rows(TAB)
     except Exception as e: log(f"lifetime: the views of our Shorts were not read ({scrub(e)[:100]})", "WARN"); return []
     out = []
     for r in rows:
-        if r.get("kind") != "short": continue
+        if r.get("kind") not in kinds: continue
         n = counted(r)
         if n >= line and judged(n, r.get("published")) != "old": out.append((str(r.get("video_key") or ""), str(r.get("yt_id") or "")))
     return out
@@ -183,10 +208,12 @@ def _read(row, marks, t, now, rows):
         if who: words = f"{words}. {who}"
         if row.get("kind") == "short":                                                       # row 26: the second half of the stand-in for "who stayed" (standin); a refused request changes nothing
             try:
-                from whatifs import storyshort as ST
-                sec = _n(next((r.get("sec") for r in core.safe_rows("Specials") if str(r.get("id")) == str(row.get("video_key"))), 0)); at = _points(y, t, sec, round(sec * ST.turn_of(row.get("video_key")), 1), now)
+                from whatifs import filmteaser as FT, storyshort as ST
+                sec = _n(next((r.get("sec") for r in core.safe_rows("Specials") if str(r.get("id")) == str(row.get("video_key"))), 0)); at = _points(y, t, sec, round(sec * ST.turn_of(row.get("video_key")), 1), now, **({"tease": tz} if (tz := FT.start(row.get("video_key"))) else {}))
             except Exception as e: at = {}; log(f"lifetime: where the viewers of {y} were at second 3 was not read: {scrub(e)[:120]}", "WARN")
-            if at: out["held"] = json.dumps(at)
+            try: gone = FT.went(row.get("video_key"), rows) if at else None
+            except Exception as e: gone = None; log(f"lifetime: who went on from {y} to its film was not read: {scrub(e)[:120]}", "WARN")
+            if at: out["held"] = json.dumps(at if gone is None else dict(at, went=gone))
             if at.get("3") is not None: out["at3"] = at["3"]
     out.update(days=json.dumps(shape(table)), covered=covered, best=max([d[1] for d in table] or [0]), state=state, verdict=words, closed=iso(now) if end else "")
     if src is not None: out["sources"] = json.dumps({k: shape([d for d in v if 0 <= d[0] < LAST]) for k, v in src.items()})
@@ -211,11 +238,12 @@ STAYED_DAYS, STAYED_MOST = 10, 3      # the weekly line: the Shorts of the last 
 
 def stayed_line(now=None):
     """The weekly mail: who stayed on the newest Shorts, by the stand-in. [] while none has the views a share needs."""
+    from whatifs import filmteaser as FT
     now = now or now_utc(); name = {str(r.get("id")): " ".join(str(r.get("title") or "a Short").split())[:55] for r in core.safe_rows("Specials")}; got = []
     for r in sorted(store().rows(TAB), key=lambda r: str(r.get("published")), reverse=True):
         t = parse_iso(r.get("published")); s = standin(r) if t and now - dt.timedelta(days=STAYED_DAYS) <= t <= now else {}
         if s: got.append(f"\"{name.get(str(r.get('video_key')), 'a Short')}\" {s['glance']} of 100 watched past the first moment" + (f", {s['at3']} of 100 were still there at second 3" if s["at3"] != "" else ""))
-    return ["Who stayed on the newest Shorts, by a stand-in (YouTube shows its own figure only in Studio): " + "; ".join(got[:STAYED_MOST])] if got else []
+    return ["Who stayed on the newest Shorts, by a stand-in (YouTube shows its own figure only in Studio): " + "; ".join(got[:STAYED_MOST])] + FT.went_line(store().rows(TAB)) if got else []
 
 def _owed(row, age, now):
     """Is this video's daily series due? From two days old (YouTube is 48 to 72 hours late), daily to DAILY_TO, then weekly, and daily again once its last read is due."""

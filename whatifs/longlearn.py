@@ -36,7 +36,8 @@ def _load(r, col="json"):
 # and at PART2_H hours its true Part 2. One that still waits then gives way to Part 2; one in the making is made and sent first, and Part 2 begins after it: never both in the making (_in_hand, _part2_turn).
 PART2_HOLD_D = 3      # the hold of a Part 2 behind the other follow-up, made new by every tick while that one is in hand: should no tick come any more, it ends by itself
 PART2_END, PART2_H = "Part 2", 72      # the title's end; so many hours after a film went public it is asked for the first time
-PART2_LOST_D = 45                      # a Part 2 that was made and is not public so many days after its order is held for good: it keeps no other from being ordered
+PART2_LOST_D = 45                      # a Part 2 that was made or laid aside and is not public so many days after its order is held for good: it keeps no other from being ordered
+PART2_SAY_D = 90                       # so many days after its order a public Part 2 has a say on the next one
 PART2_SAID = 900                       # so many letters of part 1's last words stand in the idea; the whole story is read where the new one is told (part1_told)
 
 
@@ -107,16 +108,18 @@ def _part2_turn(now):
 
 
 def part2_free(best, went, now):
-    """May a Part 2 be ordered now? Not while one is open (its idea waits, its film is made or not public yet), and after a public one only once it has more views than the middle of our other long films."""
+    """May a Part 2 be ordered now? Not while one is open (its idea waits, its film is made or not public yet), and after a public one, for PART2_SAY_D days from its order, only once it has more views than the middle of our other long films."""
     for r, d in goes_on_rows():
         made = _made_of(r.get("id")); out = next((str(p.get("id")) for _how, p in made if str(p.get("id")) in went), "")
         if out:
+            t = parse_iso(d.get("ordered"))
+            if t and (now - t).days > PART2_SAY_D: continue      # one weak Part 2 ends none for good: only a film that leads can then get one
             others = [best[k][0] for k in went if k != out and k in best]
             return bool(others) and best.get(out, (0, ""))[0] > statistics.median(others)
         if d.get("state") not in ("waiting", "taken"): continue      # taken off the list for good: it never was
         if d.get("state") == "taken" and made and all(how and not how.startswith("made") for how, _p in made): continue      # its film was given up and its idea does not wait again
         t = parse_iso(d.get("ordered"))
-        if any(how.startswith("made") for how, _p in made) and t and (now - t).days > PART2_LOST_D: continue
+        if (d.get("laid") or any(how.startswith("made") for how, _p in made)) and t and (now - t).days > PART2_LOST_D: continue      # laid aside for good, it would hold every later one for ever
         return False
     return True
 
@@ -159,6 +162,8 @@ def part2(fid, yt, views, now=None):
     from whatifs import setplan as SPL, storyshort as ST
     now = now or now_utc(); fid = str(fid); row = films().get(fid) or {}; ideas = ST.rows(IDEA); iid = "CIP" + hashlib.sha1(fid.encode()).hexdigest()[:10]
     if not row or any(_load(r).get("goes_on") == fid for r in ideas): return None
+    from whatifs import reachhelps as RH
+    if RH._took_down(row.get("yt_id")): log(f"long film {fid}: the owner took it down: its story does not go on"); return None      # K69 4
     held = _in_hand(fid, now)
     said, kind = _part1_short(fid)
     if not said: log(f"long film {fid}: it is our best and gets no Part 2: its own story cannot be read", "WARN"); return None
@@ -175,7 +180,7 @@ def part2(fid, yt, views, now=None):
     SPL._row(IDEA, iid, now, ts=iso(min(waiting) - dt.timedelta(seconds=1) if waiting else now), title=idea["title"], json=SPL._js(idea))
     try:
         from whatifs import notify as NT
-        NT.send("breakout", f"Your long film '{title}' is the best of ours so far: {int(views):,} views. Its Part 2, the same hero against a bigger enemy, {'is made next, once the film that follows it now is sent' if held else 'now stands first among the ideas that wait for a long film'}. Nothing to do; no money is added. https://youtu.be/{yt}",
+        NT.send("breakout", f"Your long film '{title}' is the best of ours so far: {int(views):,} views. Its Part 2, the same hero against a bigger enemy, {'is made next, once the film that follows it now is sent' if held else 'now stands first among the ideas that wait for a long film'}. Look once today in the Studio app, Content: does this film say Restrictions or Claims? Else nothing to do; no money is added. https://youtu.be/{yt}",
                 tier="now", urgent=True, default="the idea waits its turn", expires_h=72, dedupe_key=f"part2|{yt}")
     except Exception as e: log(f"long film {fid}: its Part 2 was not told: {scrub(e)[:100]}", "WARN")
     log(f"long film {fid} is our best ({int(views)} views): its Part 2 waits first")
@@ -239,6 +244,8 @@ def sisters(best, went, out, views, now):
     from whatifs import lifetime as LIFE
     line = S("FOLLOW_DAY_VIEWS", float); mine = [k for k in went if k in best and not LIFE.old(out[k])]
     if not mine: return []
+    from whatifs import storyshort as ST
+    if any(d.get("sister") and d.get("state") == "waiting" and not d.get("laid") for d in map(_load, ST.rows(IDEA))): return []      # one waits at a time; one laid aside holds none back
     v48 = {str(r.get("video_key")): float(r["v48"]) for r in safe_rows("Monitor48") if str(r.get("v48") or "").strip()}; snaps = life = None; done = []
     for k in mine:
         go = _twice_the_last(k, went, v48)
@@ -246,6 +253,7 @@ def sisters(best, went, out, views, now):
             if snaps is None: snaps, life = safe_rows("Snapshots"), {str(r.get("video_key")): r for r in safe_rows(LIFE.TAB)}
             got = _day_views(k, best[k][1], t, views or {}, now, snaps, life.get(k) or {}); go = bool(got and got[0] >= line and got[0] > got[1])
         if go and not _third_sister(k) and hit(k, best[k][1], best[k][0], now, sister=True): done.append(k)
+        if done: break
     return done
 
 
@@ -322,7 +330,7 @@ def hit(fid, yt, views, now=None, sister=False):
     SPL._row(IDEA, iid, now, ts=iso(min(waiting) - dt.timedelta(seconds=1) if waiting else now), title=idea["title"], json=json.dumps(idea, separators=(",", ":")))      # the oldest ts = first in the queue
     try:
         from whatifs import notify as NT
-        NT.send("breakout", f"Your long film '{title}' is taking off: {int(views):,} views. An idea {'with the same wish, against another opponent in another place,' if sister else 'of the same kind, bigger,'} now stands first among the ideas that wait for a long film. Nothing to do; no money is added. https://youtu.be/{yt}",
+        NT.send("breakout", f"Your long film '{title}' is taking off: {int(views):,} views. An idea {'with the same wish, against another opponent in another place,' if sister else 'of the same kind, bigger,'} now stands first among the ideas that wait for a long film. Look once today in the Studio app, Content: does this film say Restrictions or Claims? Else nothing to do; no money is added. https://youtu.be/{yt}",
                 tier="now", urgent=True, default="the idea waits its turn", expires_h=72, dedupe_key=f"breakout|{yt}")
     except Exception as e: log(f"long film {fid}: its hit was not told: {scrub(e)[:100]}", "WARN")
     log(f"long film {fid} is a hit ({int(views)} views): one idea {'with the same wish' if sister else 'of the same kind'} waits first")
@@ -536,13 +544,20 @@ def lines(n=8):
     No rows = []. Never raises, never pays."""
     out, now = [], now_utc()
     try:
+        from whatifs import nextpaper as NP
+        out += NP.teller_lines()      # 1 Jan 2027: at most three orders out of all our films' curves, before the single films
+    except Exception as e: log(f"long films: what our viewers taught was not read: {scrub(e)[:100]}", "WARN")
+    try:
         from whatifs import longcold as LC
         out += LC.writer_lines()      # JOB K15: the first shut door's lesson, word for word where the door is the opening or the middle
     except Exception as e: log(f"long films: the cold start's line was not read: {scrub(e)[:100]}", "WARN")
     def two(now):
         from whatifs import daytwo as DT2
         return DT2.writer_lines()
-    for fn in (_ours, _turn, _not_shown, two, _asked, _outside):      # JOB K21: where viewers left before the title-and-cover lessons, which filled the writer's places
+    def moved(now):
+        from whatifs import whomoved as WM
+        return WM.lines()      # K68: which kind of mover loses viewers, from three films with a curve on; a fact, never an order
+    for fn in (_ours, moved, _turn, _not_shown, two, _asked, _outside):      # JOB K21: where viewers left before the title-and-cover lessons, which filled the writer's places
         try: out += fn(now)
         except Exception as e: log(f"long films: a line for the writer was not read ({fn.__name__.strip('_')}): {scrub(e)[:100]}", "WARN")
     return out[:max(0, n)]

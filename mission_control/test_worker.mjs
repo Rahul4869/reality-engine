@@ -209,6 +209,15 @@ test("CE-1b: the key is in KV when the dispatch leaves; a failed put answers 503
     assert.equal(r.status, 503); assert.equal(calls, 0);
   } finally { globalThis.fetch = real; }
 });
+test("JOB91-1: a failed status keeps Meta's error code and title, nothing else of it", async () => {
+  const e = env(); sent.length = 0;
+  const raw = JSON.stringify({ entry: [{ changes: [{ value: { statuses: [{ id: "wamid.E1", status: "failed", timestamp: "4", recipient_id: e.OWNER_WA,
+    errors: [{ code: 131047, title: "Re-engagement message", message: "more words", error_data: { details: "kept out" } }] }] } }] }] });
+  const r = await worker.fetch(new Request("https://re.test/webhook", { method: "POST", headers: { "x-hub-signature-256": "sha256=" + await hmacHex(e.WA_APP_SECRET, raw) }, body: raw }), e);
+  assert.equal(r.status, 200);
+  const kept = await decrypt(e.WA_RELAY_KEY, JSON.parse(e.RE_KV.m.get("inbox:wa:status:wamid.E1")));
+  assert.deepEqual(kept.statuses, [{ id: "wamid.E1", status: "failed", ts: "4", code: 131047, title: "Re-engagement message" }]);
+});
 test("CA5-3: a failed status of an alarm reaches a run, kept first (U1 fix 235, J19-1)", async () => {
   const e = env(); sent.length = 0;
   const hook = async (value) => { const raw = JSON.stringify({ entry: [{ changes: [{ value }] }] });
@@ -299,6 +308,21 @@ test("no run ended well for three hours: he is called by WhatsApp and by e-mail,
     for (let i = 0; i < 30; i++) await c.look(); assert.equal(c.out.length, 3);
     for (let i = 0; i < 24; i++) await c.look(60); assert.ok(c.out.length >= 6 && c.out.length <= 9);
   } finally { c.done(); }
+});
+test("1 Jan 2027: GitHub's list of good runs hands over an old one - the hour never goes back, and nobody is called", async () => {
+  const c = await clockAt({ okH: 1 }), real = globalThis.fetch; let old = false;
+  globalThis.fetch = async (url, opt) => {
+    const u = String(url); if (!old || !u.includes("/actions/workflows/")) return real(url, opt);
+    if (u.includes("status=success")) return new Response(JSON.stringify({ workflow_runs: [{ created_at: "2026-12-20T00:00:00Z", updated_at: "2026-12-20T00:05:00Z" }] }));
+    return real(url, opt);
+  };
+  try { await c.look(); old = true; for (let i = 0; i < 6; i++) await c.look(); assert.equal(c.out.length, 0); const s = await c.status(); assert.equal(s.ok, "2026-12-24T11:00:00.000Z"); assert.equal(s.v, 2); } finally { c.done(); }
+});
+test("1 Jan 2027: the plain list alone is enough to see that a run ended well", async () => {
+  const c = await clockAt({ okH: 9 }), real = globalThis.fetch;
+  globalThis.fetch = async (url, opt) => { const u = String(url);
+    return u.includes("/actions/workflows/") && !u.includes("status=success") ? new Response(JSON.stringify({ workflow_runs: [{ created_at: "2026-12-24T11:50:00Z", conclusion: null }, { created_at: "2026-12-24T11:20:00Z", updated_at: "2026-12-24T11:30:00Z", conclusion: "success" }] })) : real(url, opt); };
+  try { await c.look(); assert.equal(c.out.length, 0); assert.equal((await c.status()).ok, "2026-12-24T11:30:00.000Z"); } finally { c.done(); }
 });
 test("runs that end well: nobody is called, and the last good hour is on record", async () => {
   const c = await clockAt({ okH: 1 });

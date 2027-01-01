@@ -79,7 +79,7 @@ def test_the_line_stands_on_one_scene_in_two_and_nowhere_else_the_search_is_aske
         cap = tx["instagram"]["caption"]
         assert _line(cap) == ([want[ep]] if ep in want else []), (ep, cap)
         assert "youtu.be" not in cap and "http" not in cap
-        assert "https://youtu.be/" in tx["youtube"]["description"] and "https://youtu.be/" in tx["facebook"]["description"]
+        assert "youtu.be" not in tx["youtube"]["description"] and "Full film on this channel: " in tx["youtube"]["description"] and "youtu.be" not in tx["facebook"]["description"]      # K65: no YouTube link on Facebook
     lines = got[new1["id"]]["instagram"]["caption"].splitlines()
     assert lines[0].startswith("You watch the kettle fly") and lines.index(want[new1["id"]]) < lines.index(new1["title"])   # after the hook's block, before the title
     assert [c["params"] for c in calls] == [{"part": "snippet", "q": TITLE_OLD[:-1], "type": "video", "maxResults": 5},

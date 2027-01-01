@@ -29,6 +29,7 @@ def test_the_price_is_at_most_45_pictures_and_12_clips_inside_rs_976_by_its_own_
     """Priced as it will be made: with the Shorts' paid voice (ElevenLabs through fal: FAL_KEY) and on and after 1 Jan 2027, when Google's Flash price steps up (models._flash_cells). At 45 pictures it would be Rs 980:
     so it buys 43 (two shots stand on an earlier picture), never more than the recipe."""
     import datetime as dt, time_machine
+    monkeypatch.setattr("whatifs.storyrun.LOOK_TOK", (6000, 300))      # a road that rests (SET_ON is FALSE): counted at the price of a look it lived with
     monkeypatch.setenv("FAL_KEY", "made-up"); fs = p["film"]["script"]; sec = SPL.planned(fs)[-1]["end"]; lines = []
     for when in (dt.datetime(2026, 12, 26, 10, tzinfo=dt.timezone.utc), dt.datetime(2027, 1, 2, 10, tzinfo=dt.timezone.utc)):
         with time_machine.travel(when, tick=False):

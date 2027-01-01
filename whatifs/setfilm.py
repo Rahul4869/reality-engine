@@ -6,7 +6,7 @@ from __future__ import annotations
 import datetime as dt, hashlib, json, math, os, re, subprocess, tempfile, zipfile
 
 from whatifs.core import GoogleSignInDead, S, WORK, _swallowed, iso, log, now_utc, our_fault, parse_iso, quiet, scrub, set_setting, store
-from whatifs import setjudge as SJ, setplan as SPL, storypics as PICS, storyrun as STR, storyshort as ST, storysound as SS, storytake as TAKE
+from whatifs import setjudge as SJ, setplan as SPL, storypics as PICS, storyrun as STR, storyshort as ST, storysound as SS, storytake as TAKE, truecolour as TC
 
 KIND, MADE = SJ.KIND, "setmade"
 W, H, FPS = 1920, 1080, 30
@@ -132,7 +132,12 @@ def _clock(need):
 
 
 # ------------------------------------------------------------------ what is made stays made
-def _rows(p): return {r["id"].split("|", 1)[1]: r for r in ST.rows(MADE) if r["id"].startswith(p["id"] + "|")}
+def _rows(p):
+    rows = {r["id"].split("|", 1)[1]: r for r in ST.rows(MADE) if r["id"].startswith(p["id"] + "|")}; on_way = rows.pop("alive-next", None)
+    if on_way and on_way.get("note") and on_way["note"] != (rows.get("alive") or {}).get("note"):      # 1 Jan 2027: a job killed after its clips were put in his Drive and before their row: they are found by the name it wrote down first, not made again
+        from whatifs import storymask as MASK
+        if ids := MASK._in_store(on_way["note"]): SPL._row(MADE, f"{p['id']}|alive", short_id=ids[0], note=on_way["note"], json=on_way["json"]); rows["alive"] = dict(on_way, id=f"{p['id']}|alive", short_id=ids[0])
+    return rows
 
 def _store(p, what, wd, names, note=None):
     """The named files as one archive in his Drive, and its row. A step that could not be kept is made again by the next job, so it stops the film here."""
@@ -140,13 +145,15 @@ def _store(p, what, wd, names, note=None):
     z = os.path.join(wd, f"{p['id']}_{what}.zip")
     with zipfile.ZipFile(z, "w", zipfile.ZIP_DEFLATED) as f:
         for n in names: f.write(os.path.join(wd, n), n)
-    try: fid = str(PUB.drive_upload(z, os.path.basename(z))[0])
+    name = os.path.basename(z)
+    if what == "alive": name = f"{p['id']}_alive_{os.urandom(12).hex()}.zip"; SPL._row(MADE, f"{p['id']}|alive-next", note=name, json=SPL._js(note or {}))      # its name, on record before it goes up
+    try: fid = str(PUB.drive_upload(z, name)[0])
     except Exception:
         if p.get("out") == what: p.pop("out"); p["unkept"] = True      # JOB K22: this job lives and knows it was not kept: it is bought again, never drawn flat (a killed job's mark stays)
         raise
-    p.pop("unkept", None); SPL._row(MADE, f"{p['id']}|{what}", short_id=fid, json=SPL._js(note or {})); os.remove(z)
+    p.pop("unkept", None); SPL._row(MADE, f"{p['id']}|{what}", short_id=fid, **({"note": name} if what == "alive" else {}), json=SPL._js(note or {})); os.remove(z)
 
-THROWN = re.compile(r"scene\d+|silent|voice\d+|pic\d+|eyefirst")      # steps of a film that is public: its scenes without sound, its voice in pieces; the film, its words, voice, record and covers (clickrules swaps one later) stay for ever
+THROWN = re.compile(r"scene\d+|silent|voice\d+|pic\d+|eyefirst|own_\w+")      # steps of a film that is public: its scenes without sound, its voice in pieces; the film, its words, voice, record and covers (clickrules swaps one later) stay for ever
 def clean(fid):
     """A film is out: the big steps on its way leave the Drive (a year of them fills it); how many went."""
     from whatifs import publish as PUB
@@ -270,7 +277,7 @@ def moved(img, out, secs, view, k):
     """A picture that is not filmed: the camera goes from one view of it to the other, slowly, or breathes on one; nobody in it is moved."""
     import cv2, numpy as np
     im = cv2.imread(img); h, w = im.shape[:2]; n = max(2, round(secs * FPS)); (za, xa), (zb, xb) = (ZOOM[v] for v in view); fit = max(W / w, H / h)
-    p = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-", *CODE, out], stdin=subprocess.PIPE)
+    p = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-", "-vf", TC.CODED, *CODE, out], stdin=subprocess.PIPE)
     for i in range(n):
         u = i / (n - 1); e = u * u * (3 - 2 * u); z = za + (zb - za) * e + 0.05 * (e if k % 2 else 1 - e); b = fit * z; half = W / 2 / b; x = min(w - half, max(half, w * (xa + (xb - xa) * e)))
         y = min(h - H / 2 / b, max(H / 2 / b, h * (0.5 - 0.06 * (z - 1))))
@@ -291,15 +298,15 @@ def beside(p, wd, ks):
     for k in ks:
         a, b = (got.get(ref) for ref in pair(k)); out = os.path.join(wd, f"c{k:03d}.mp4")
         if not (a and b): gone.append(k); continue
-        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", a, "-i", b, "-filter_complex", f"[0:v]{half},pad=966:1080:0:0:color=0xF3E3C8[l];[1:v]{half}[r];[l][r]hstack=shortest=1[v]", "-map", "[v]", *CODE, out], check=True, timeout=300)
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", a, "-i", b, "-filter_complex", f"[0:v]{half},pad=966:1080:0:0:color=0xF3E3C8[l];[1:v]{half}[r];[l][r]hstack=shortest=1,{TC.CODED}[v]", "-map", "[v]", *CODE, out], check=True, timeout=300)
         subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", out, "-frames:v", "1", os.path.join(wd, f"p{k:03d}.png")], check=True, timeout=60)
     return gone
 
-CODE = ("-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p", "-r", str(FPS), "-video_track_timescale", "15360", "-an")      # every piece alike, so they are joined without another loss
+CODE = ("-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p", "-r", str(FPS), "-video_track_timescale", "15360", *TC.TAGS, "-an")      # every piece alike, so they are joined without another loss
 
 def _norm(src, out, n, slow=1.0, back=False, swell=""):
     """A piece of the film to its very frame, in one shape with all the others (CODE), so that they are joined without another loss."""
-    vf = ",".join(t for t in ("reverse" if back else "", f"setpts={slow:.4f}*(PTS-STARTPTS)", f"scale={W}:{H}:force_original_aspect_ratio=increase:flags=lanczos,crop={W}:{H},setsar=1,fps={FPS},tpad=stop_mode=clone:stop_duration=6,trim=end_frame={n}", swell) if t)
+    vf = ",".join(t for t in ("reverse" if back else "", f"setpts={slow:.4f}*(PTS-STARTPTS)", f"scale={W}:{H}:force_original_aspect_ratio=increase:flags=lanczos,crop={W}:{H},setsar=1,fps={FPS},tpad=stop_mode=clone:stop_duration=6,trim=end_frame={n}", swell, TC.CODED) if t); vf = TC.lead(src) + "," + vf
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", src, "-vf", vf, *CODE, out], check=True, timeout=600); return out
 
 def _pic(wd, k):
@@ -617,19 +624,24 @@ def _send_unknown(row, now):
     store().update("Specials", "id", row["id"], {"status": why})
     return {"status": why}
 
+def upload_words(row):
+    """(description, tags) of a set's or a joined film exactly as its upload gets them: send() and the card for an upload by hand (release.by_phone) both ask here."""
+    p = next((x for x in SPL.sets() if x["over"] == row["id"]), None)
+    desc, tags = (describe(p, SJ.record(row)), p["film"]["topic_words"]) if p else (row["premise"], [])      # a joined film keeps its whole description in this cell
+    from whatifs import ladder as LAD
+    return LAD.with_wish_ask(row["id"], desc), tags      # K46c: under every long film
+
 def send(row, now=None):
     """A passed long film goes to YouTube: the road every long special goes, with its chapters, its words and its thumbnail. An upload that broke is not tried again by itself (it may be up already): held, told once."""
     from whatifs import comicfilm as CF, drift as DR, notify as NT, release as REL, spinoff as SPO
     now = now or now_utc()
     if row.get("status") == SENDING: return _send_unknown(row, now)
-    wd = os.path.join(WORK, str(row["id"])); os.makedirs(wd, exist_ok=True); p = next((x for x in SPL.sets() if x["over"] == row["id"]), None); path, _sha = REL.master(row)
-    desc, tags = describe(p, SJ.record(row)) if p else row["premise"], p["film"]["topic_words"] if p else []
+    wd = os.path.join(WORK, str(row["id"])); os.makedirs(wd, exist_ok=True); path, _sha = REL.master(row); desc, tags = upload_words(row)
     if bad := SPL.OLD_NAME.findall("\n".join([row["title"], desc, *tags])):      # NO OLD SHOW (Job 61): a long film whose texts name the old show is never sent; one plain card. Its other words are the planner's to keep out: a finished film is not lost for one (L64)
         store().update("Specials", "id", row["id"], {"status": "FILE_HELD (old show)"})
         try: NT.send("slot_skipped", f"The long film '{SPL.OLD_NAME.sub('...', row['title'])}' is finished and stays private: its words still name the old show. Nothing for you to do.", episode=row["id"], dedupe_key=f"set_old|{row['id']}")
         except Exception as x: log(f"the line about the held long film was not sent: {scrub(x)[:120]}", "WARN")
         log(f"set film {row['id']}: not sent: its texts say {', '.join(bad)}", "WARN", row["id"]); return {"status": "FILE_HELD (old show)"}
-    from whatifs import ladder as LAD; desc = LAD.with_wish_ask(row["id"], desc)      # K46c: under every long film
     CF._try(row["id"], {"first": iso(now), "after": iso(now + dt.timedelta(hours=CF.RESEND_H)), "title": row["title"], "sec": row.get("sec"), "sha": _sha}, now)      # what is sent, written before it leaves: the look for it needs these
     if not store().update_where("Specials", {"id": row["id"], "status": row["status"]}, {"status": SENDING}):
         return {"status": "the film's row changed before sending"}
@@ -710,9 +722,9 @@ def send_private(row):
 
 def due(now=None):
     """What a job would do now: the sets' own work first, then "scene", an upright Short out of a public film (cell SCENE_ON), "" = nothing. Reading only."""
-    from whatifs import scenecut as SC
+    from whatifs import comicfilm as CF, scenecut as SC
     from whatifs import makingof as MK
-    now = now or now_utc(); return _due(now) or ("scene" if SC.due(now) else "") or ("making" if MK.due(now) else "")      # the making-of is asked last: it delays nothing
+    now = now or now_utc(); return _due(now) or ("scene" if SC.due(now) else "") or ("making" if MK.due(now) else "") or ("line" if CF.line_due(now) else "")      # the making-of and the films ahead are asked last: they delay nothing
 
 def _due(now=None):
     """What a job of the sets would do now, "" = nothing: send a passed film, plan a set, prove the looks of its judge, write or make the long film, or end a set that has too few Shorts. Reading only."""
@@ -757,12 +769,14 @@ def run(now=None, by_hand=False):
     try: owed = not by_hand and SCN.hurried(now)      # K45: a follow-up has a clock: its scene is drawn before the next step of a long film
     except Exception as x: _swallowed(our_fault(x)); owed = False; log(f"whether a follow-up is owed was not read: {type(x).__name__}: {scrub(x)[:160]}", "WARN")
     if owed: return SCN.run(SCN.due(now), now)
+    if not by_hand and not paused() and CF.due(now) == "film" and _minutes_held() and _scene(now): return SCN.run(SCN.due(now), now)      # 1 Jan 2027: start() sent this job for the Short, the film waits for its minutes
     if (by_hand and CF.by_hand()) or (not by_hand and not paused() and CF.due(now)): return CF.run(now, hand=by_hand)      # Job 74: the comic film's own road (by hand: LONG_ALONE "comic", up private)
     what = _alone_due(now, paused=True) if by_hand else "" if paused() else due(now); p = SPL.current() if what else None; ep = f"SF{now:%Y%m%d%H%M}"
     try:
         if what == "scene": from whatifs import scenecut as SC; return SC.run(SC.due(now), now)
         if what == "hour": from whatifs import hourfilm as HF; return HF.run(now)
         if what == "making": from whatifs import makingof as MK; return MK.run(now)
+        if what == "line": return CF.line_ahead(now)
         if what == "alone": return _film(SPL.alone(), now)
         if what == "up": r = send_private(_alone_up()); return {"ok": bool(r.get("yt_id")), "did": what, "id": r.get("yt_id") or ""}
         if what == "send": return {"ok": True, "did": what, "sent": [send(r, now).get("status") for r in unsent(now)[:1]]}
@@ -777,6 +791,17 @@ def run(now=None, by_hand=False):
     except Exception as x: _swallowed(our_fault(x)); log(f"sets: the job broke: {type(x).__name__}: {scrub(x)[:200]}", "WARN"); return {"ok": False, "why": scrub(x)[:200]}
     return {"ok": False, "skipped": "nothing is due"}
 
+def _minutes_held():
+    """Why no long film's job may begin now, "" = it may: it never takes the minutes of a private repository that the releases and the clock need."""
+    from whatifs import machine_time as MT
+    if not MT._private(): return ""
+    ok, why = MT.room("produce"); return "" if ok else why or "no machine time"
+
+def _scene(now):
+    """"scene" when a film has a Short to be made now."""
+    from whatifs import scenecut as SC
+    return "scene" if S("SCENE_ON", bool) and SC.due(now) else ""
+
 def start(now=None):
     """The tick: one job of special.yml when something is due, never while he is paused, GAP_H apart (the workflow holds these jobs in a queue of their own). True when started."""
     from whatifs import baitclip as BC, builds as BLD, manage as MG, notify as NT, publicdoor as DOOR
@@ -786,10 +811,8 @@ def start(now=None):
     if MG.paused() or (last and (now - last).total_seconds() < GAP_H * 3600): return False
     work = (S("SET_ON", bool) or S("COMIC_ON", bool) or S("SCENE_ON", bool) or str(S("LONG_ALONE") or "").strip()) and due(now)
     from whatifs import comicfilm as CF, machine_time as MT
-    if work in ("film", "write") or work == "comic" and CF.due(now) == "film":      # JOB K22: only the making of a long film is held, never the sending of a finished one
+    if work in ("film", "write", "line") or work == "comic" and CF.due(now) == "film":      # JOB K22: only the making of a long film is held, never the sending of a finished one
         if BLD.his_key_expired(): work = ""      # its job could not start the drawing machines: everything paid for it would be lost (the key's own card tells him)
-        elif MT._private():      # a long film's job never takes the minutes the releases and the clock need
-            ok, why = MT.room("produce")
-            if not ok: MT.held("produce", why); work = ""
+        elif why := _minutes_held(): MT.held("produce", why); work = _scene(now)      # the film alone is held: a Short is not asked for these minutes
     if not (work or BC.due(now)) or not BLD.dispatch("special.yml", {"kind": "set"}): return False
     set_setting("SET_LAST_DISPATCH", iso(now)); return True

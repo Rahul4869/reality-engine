@@ -232,7 +232,7 @@ def _hand_comment(rec):
     txt = ""
     try:
         if rec.get("kind") == "setfilm":
-            txt = LAD._long_question(rec, turn=LAD.next_turn())
+            txt = LAD._long_question(rec, turn=LAD.turn_of_film(rec.get("id")))
         else:
             r = dict(rec, hook="story") if str(rec.get("slate") or "").startswith("story:") and not rec.get("hook") else rec
             from whatifs import scenecut as SC
@@ -310,12 +310,13 @@ def _hand_again(now, rows=None, hours=HAND_AGAIN_H, own=None, reopen=False):
 
 def hand_cards(now=None):
     """One card a film, once the film judge has said yes; its file in Drive gets the film's name. posted_by_hand closes it. Then the reminders (_hand_again). Returns how many cards were new. Asked by the tick, paused or not."""
-    from whatifs import notify as NT, publicdoor as DOOR, publish as PUB, scenecut as SC
+    from whatifs import handback as HB, notify as NT, publicdoor as DOOR, publish as PUB, scenecut as SC
     now = now or now_utc()
+    if not HB.asked(): return 0      # nobody is asked any more (_too_late hands what still waits to the queue)
     n = 0; _hand_again(now)
     for r in _rows():
         key = f"special|{r.get('id')}"
-        if r.get("status") != HAND_WAITS or DOOR.verdict(r["id"])[0] != "pass" or _hand_card(r) or SC.post_wait(r, now): continue
+        if r.get("status") != HAND_WAITS or DOOR.verdict(r["id"])[0] != "pass" or _hand_card(r) or SC.post_wait(r, now) or str(r.get("yt_id") or "").strip() and _may_be(r, _its_id(str(r["yt_id"]).strip())): continue      # on the channel already, scheduled in Studio: nothing is asked
         PUB.drive_rename(str(r.get("file")).replace("drive:", ""), file_name(_hand_title(r)))
         NT.send("post_film", hand_text(r), [("Done", "OK")], tier="now", episode=r["id"], default=hand_words(r, now), dedupe_key=key); n += 1
     return n
@@ -408,12 +409,15 @@ def _too_late(clear, now):
     """The ONE film the pipeline puts up itself now, or None: the oldest that waits, once its card is POST_BY_HAND_H hours old, not in a pause and not while another film of ours is on its way: the others wait on, a person may still put them up.
     Job 67 part 6: from the second film in a row that nobody put up (nobody_row) it does not wait those hours again: its card stays open until its own hour (the release queue's, release._near and _same_day), a person may
     still be faster; as soon as a person puts one up, the hours hold again. `clear` = the ids that are surely not on the channel. One too old for release.settle to send stays the person's (_past)."""
-    from whatifs import publicdoor as DOOR, release as REL
+    from whatifs import handback as HB, publicdoor as DOOR, release as REL, scenecut as SC
     from whatifs.manage import paused
     h = S("POST_BY_HAND_H", float); rows = _rows()
+    if not HB.asked():      # 1 Jan 2027: the cell says FALSE, so nobody is waited for: a film that still waited for a person goes to the queue at once, one a tick, the oldest first
+        return None if paused() else min((r for r in rows if r["id"] in clear and r.get("status") == HAND_WAITS and not _past(r, now) and DOOR.verdict(r["id"])[0] == "pass" and not SC.post_wait(r, now)), key=lambda r: str(r.get("made")), default=None)
     if h <= 0 or paused() or any(r.get("status") != HAND_WAITS for r in on_way(rows, now)): return None
     r = min((r for r in rows if r["id"] in clear and r.get("status") == HAND_WAITS and not _past(r, now) and DOOR.verdict(r["id"])[0] == "pass"), key=lambda r: str(r.get("made")), default=None); t = parse_iso((_hand_card(r) or {}).get("created")) if r else None
-    if t and nobody_row() >= NOBODY_ROW: return None if REL._near(r["id"], now) or REL._same_day(r["id"], now) else r
+    from whatifs import notify as NT
+    if t and (nobody_row() >= NOBODY_ROW or NT.away(now)): return None if REL._near(r["id"], now) or REL._same_day(r["id"], now) else r      # job 107 (1): three days without an answer end the 24 hours too
     return r if t and (now - t).total_seconds() > h * 3600 else None
 
 HIDDEN = ("private", "unlisted")      # put up and not public yet
@@ -428,7 +432,7 @@ def _may_be(r, m):
 
 def posted_by_hand(now=None):
     """A made film of the story road was posted by hand (the trial film; row B2, 24 Dec 2026: any other one too): its address stands in the yt_id cell of its row. Once YouTube shows it public it is a posted Short, counted from the minute
-    YouTube names, and nothing sends it again (release.rule); its card closes. A film a person posts (HAND_WAITS, row B22) is also found by its title, and goes on to Instagram and Facebook. Put up as PRIVATE (row L36), it goes to the release queue, which
+    YouTube names, and nothing sends it again (release.rule); its card closes. A film a person posts (HAND_WAITS, row B22) is also found by its title, and goes on to Instagram and Facebook. Scheduled in Studio, it keeps its hour. Put up as PRIVATE (row L36), it goes to the release queue, which
     writes its words and opens it at its hour; not put up in time, the queue uploads the oldest one (_too_late). One the pipeline sent itself has its line in the upload ledger. Returns how many. Asked by the tick, paused or not."""
     from whatifs import ladder as LAD, notify as NT, publicdoor as DOOR, publish as PUB, shown as SHOWN, storyshort as STY
     from whatifs.core import set_setting
@@ -444,7 +448,11 @@ def posted_by_hand(now=None):
         vid = m.group(1)
         if any(str(x.get("yt_id")) == vid for x in store().rows(PUB.LEDGER)): continue
         x = (SHOWN._ask([vid]) or {}).get(vid) or {}; seen = (x.get("status") or {}).get("privacyStatus")
-        if s == HAND_WAITS and seen in HIDDEN and DOOR.verdict(r["id"])[0] == "pass" and _fits(r, vid): _hand_in(r, vid, now); n += 1; continue
+        if s == HAND_WAITS and seen in HIDDEN and DOOR.verdict(r["id"])[0] == "pass" and _fits(r, vid):
+            if (due_ := parse_iso((x.get("status") or {}).get("publishAt"))) and due_ > now:      # 1 Jan 2027: scheduled in Studio: that hour stands, YouTube opens it itself; once it is public it is found below
+                if str(r.get("yt_id") or "") != vid: store().update("Specials", "id", r["id"], {"yt_id": vid}); NT.close_key(f"special|{r['id']}", "it is scheduled in Studio"); log(f"Short {r['id']}: scheduled in Studio for {iso(due_)}: the pipeline leaves it alone until it is public", "INFO", r["id"]); n += 1
+                continue
+            _hand_in(r, vid, now); n += 1; continue
         if seen != "public": log(f"Short {r['id']}: the address in its row is not public yet, or YouTube did not answer: asked again at the next tick", "INFO", r["id"]); continue
         at = parse_iso((x.get("snippet") or {}).get("publishedAt")); t = min(at, now) if at else now
         # queued before the row says POSTED: a write that fails here is tried again at the next tick
@@ -881,15 +889,16 @@ def room_for_one(now=None):
     except Exception as e:
         log(f"Shorts: the month's room for one more was not read ({scrub(e)[:100]})", "WARN"); return True
 
-def _budget_ok(est, now=None):
+def _budget_ok(est, now=None, free=False):
     """A Short of the cadence is core production (every topic starts as one): only the long slots' reserved money is protected. now = the run's own day (None = the
-    governor's clock): the Saturdays still to come are counted from it, not from the real calendar (desk A3, 22 Dec)."""
-    from whatifs import governor as G
-    if G.long_first():      # 25 Dec 2026: a begun Short goes on before the long films still to begin; a new one leaves them and all that is begun their money
+    governor's clock): the Saturdays still to come are counted from it, not from the real calendar (desk A3, 22 Dec).
+    free = it is made of its film's own moved scenes (scenecut.free_short): nothing is bought at fal for it, so fal's prepaid money is not asked; the long films' money is, as for every Short."""
+    from whatifs import governor as G, paintalive as PA
+    if G.long_first():      # the films are counted with the month's reserve kept free (films_carried): a Short that took of it would have the last film counted away, and then its money too. 25 Dec 2026: a begun Short goes on before the long films still to begin; a new one leaves them and all that is begun their money
         try:
             if mine := G.begun_next(now): room = G.film_room_inr(but=mine[1], now=now); return room >= mine[2], f"Rs {room:.0f} left, the begun Short needs Rs {mine[2]:.0f} more"
-            if no := G.short_held(now): return False, no
-            kept = G.long_kept(now); keep = G.long_keep_inr(kept); room = G.film_room_inr(now=now) - est; return room >= keep, f"Rs {room:.0f} left after this, Rs {keep:.0f} kept for {kept} long film(s)"
+            if not free and (no := G.short_held(now)): return False, no
+            kept = G.long_kept(now); keep = G.long_keep_inr(kept) + (G.reserve_left_inr(now or now_utc()) if kept and PA.planned() else 0.0); room = G.film_room_inr(now=now) - est; return room >= keep, f"Rs {room:.0f} left after this, Rs {keep:.0f} kept for {kept} long film(s)"
         except Exception as e: log(f"money door: what is begun was not read, no Short is started: {str(e)[:100]}", "WARN"); return False, "what is begun was not read"
     left = max(0, min(G.episodes_left_this_month(now), G.max_long_videos() - G.long_videos_this_month()))
     room = G.production_room_inr() - est
@@ -2153,6 +2162,8 @@ def cover(frame, text, path):
     from PIL import Image, ImageDraw
     from whatifs import specials as SP
     from whatifs.media import font
+    from whatifs import coverquiet as CQ, loudcover as LC
+    frame = CQ.frame(frame, LC.BUSY_MOST)      # 1 Jan 2027: as scenecut.cover does
     W, H = SP._vsize(); im = Image.open(frame).convert("RGB"); k = max(W / im.width, H / im.height)
     im = im.resize((int(im.width * k) + 1, int(im.height * k) + 1)); x0, y0 = (im.width - W) // 2, (im.height - H) // 2; im = im.crop((x0, y0, x0 + W, y0 + H))
     words = " ".join(str(text or "").split()).upper()

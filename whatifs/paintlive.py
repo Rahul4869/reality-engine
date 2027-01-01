@@ -6,7 +6,7 @@ import json, math, os, sys
 import cv2, numpy as np
 
 LOST = set()      # the pieces a machine had to leave out, each named once
-from whatifs import paintband as PB
+from whatifs import paintband as PB, truecolour as TC
 
 FAST = True        # the fast drawing: a warp only in the box where a layer can show (and, with fields, only where something moves), fixed-point maps (cv2.convertMaps) kept per layer and re-used on a redraw, a still layer drawn once while its places repeat, blurs at quarter size. False = the old full-frame drawing below, kept as its measure (tests/test_paintfast_28dec.py compares the two)
 _GRID = {}
@@ -75,6 +75,7 @@ def _field_maps(L, A, box, t):
 
 
 def smooth(x): x = np.clip(x, 0, 1); return x * x * (3 - 2 * x)
+FOLD_LEAST = .15      # no spot of a bent painting is pressed under so much of its size: under it a viewer sees a smear, under 0 a second edge
 
 def cam_clamp(cx, cy, z, roll, w, h):
     """A camera place inside the picture: no rolled or zoomed frame ever shows beyond its edge."""
@@ -161,7 +162,8 @@ class Clip:
     """A clip's pictures, read as they are asked for: one of 60 a second held whole took 2 GB, and a drawing machine holds several clips in each of its workers."""
     def __init__(self, path):
         self.path = path; self.cap = cv2.VideoCapture(path); self.rate = self.cap.get(cv2.CAP_PROP_FPS) or 24.0; self.n = max(0, int(self.cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0))
-        ok, self.pic = self.cap.read(); self.at = 0
+        ok, self.pic = self.cap.read(); self.at = 0; self.old = not TC.shifted(path)      # what it is painted beside is coded by the numbers of today
+        if ok and not self.old: self.pic = TC.seen(self.pic)
         if not ok: self.n = 0      # no first picture: no clip
 
     def __len__(self): return self.n
@@ -171,7 +173,7 @@ class Clip:
         if i < self.at: self.cap = cv2.VideoCapture(self.path); self.at = -1
         while self.at < i - 1: self.cap.grab(); self.at += 1
         ok, f = self.cap.read(); self.at += 1
-        if ok: self.pic = f      # a picture that does not come: the one before stands
+        if ok: self.pic = f if self.old else TC.seen(f)      # a picture that does not come: the one before stands
         return self.pic
 
 
@@ -195,14 +197,25 @@ class Layer:
         camera, the beings laid in, the effects and the words stay as planned. A clip that cannot be read costs the movement, never the shot."""
         v = Clip(os.path.join(folder, str(q["pic"]))); rate = v.rate
         if len(v) < 2: print(f"[WARN] the clip {q['pic']} could not be read: the painting stands still", flush=True); return
-        self.film = {"v": v, "rate": rate * float(q.get("speed") or 1), "t0": float(q.get("t0") or 0), "skip": float(q.get("skip") or 0), "at": -1}
+        self.film = {"v": v, "rate": rate * float(q.get("speed") or 1), "t0": float(q.get("t0") or 0), "skip": float(q.get("skip") or 0), "at": -1, "sway": q.get("sway")}
         self.h, self.w = v[0].shape[:2]; self.a = np.ones((self.h, self.w), np.float32); self.aone, self.F, self.lids = True, [], []; self.abox = (slice(0, self.h), slice(0, self.w)); self.dbound = 0.0; self.seen_static = True; self.turn_to(0.0)
 
     def turn_to(self, t):
         """The clip's picture of second t of its view: the last one stands when it is over."""
         q = self.film; at = lambda s: min(len(q["v"]) - 1, max(0, int((max(0.0, s - q["t0"]) * q["rate"]) + q["skip"] * q["rate"] + 1e-6)))
+        if q.get("sway") and t > float(q["sway"]["from"]): return self._sways(t)
         n = at(t); m = at(t + q["ahead"]) if q.get("ahead") else n      # in a held breath the camera and the light stay on the film's second
         if (n, m) != q["at"]: q["at"] = (n, m); self.rgb = (goes_on(q["v"][n], q["v"][m]) if m != n else q["v"][n]).astype(np.float32); self._cache = None
+
+    def _sways(self, t):
+        """The film's last picture after the last word ("sway" = {"from": that second, "a": seconds, "per": seconds}): its clip is played out slowly, then drifts back over its last moment and forth again, softly from picture to picture: water, hair and breath go on, nothing new happens."""
+        q = self.film; s = q["sway"]; last = len(q["v"]) - 1; rate = q["v"].rate; came = min(last, (max(0.0, float(s["from"]) - q["t0"]) + 0.0) * q["rate"] + q["skip"] * q["rate"])
+        slow = q["rate"] * SWAY_SLOW; out_s = (last - came) / slow; since = t - float(s["from"]); back = min(float(last), float(s["a"]) * rate)
+        x = came + since * slow if since < out_s else last - back * (0.5 - 0.5 * math.cos(2 * math.pi * (since - out_s) / float(s["per"])))
+        if "roll" not in q:      # the few pictures it drifts over, held: a clip is read forward only
+            low = max(0, int(min(came, last - back))); q["low"], q["roll"] = low, [np.array(q["v"][i]) for i in range(low, last + 1)]
+        i = min(len(q["roll"]) - 1, max(0, int(x - q["low"]))); j = min(len(q["roll"]) - 1, i + 1); u = min(1.0, max(0.0, x - q["low"] - i))
+        self.rgb = cv2.addWeighted(q["roll"][i], 1 - u, q["roll"][j], u, 0).astype(np.float32); q["at"] = -1; self._cache = None
 
     def _dbound(self):
         """A safe bound, in this painting's pixels, on how far its fields can move a point (the mouth may scale its pull by up to about one and a half: bounded twice)."""
@@ -245,8 +258,24 @@ class Layer:
         g["m"] = g["m"].astype(np.float32); return g
 
     def moved(self, t, sl=None):
-        """By how many pixels every point of the painting has moved at second t; sl (two slices) counts only that part of it."""
-        w = self.w; shape = (self.h, w) if sl is None else (sl[0].stop - sl[0].start, sl[1].stop - sl[1].start)
+        """By how many pixels every point of the painting has moved at second t; sl (two slices) counts only that part of it. A bend that would fold the painting over itself or tear it thin is made smaller until it does not (unfolded)."""
+        k = self.unfolded(min(t, self.L.get("freeze", 1e9))); dx, dy = self._bent(t, sl); return (dx, dy) if k >= 1 else (dx * k, dy * k)
+
+    def unfolded(self, t):
+        """The share of this second's bend that keeps every spot of the painting at least FOLD_LEAST of its size: 1 = all of it. Looked at on a coarse net over the whole painting, so that every part of it is held by the same share."""
+        if any(g["f"].get("kind") == "late" for g in self.F): return 1.0      # what trails behind has a memory of its own
+        if getattr(self, "_held_at", (None,))[0] == t: return self._held_at[1]
+        n = max(2, int(self.w / 240)); dx, dy = self._bent(t, (slice(0, self.h, n), slice(0, self.w, n))); k = 1.0
+        if min(dx.shape) >= 3:
+            (xy, xx), (yy, yx) = np.gradient(dx, n), np.gradient(dy, n); tr, det = xx + yy, xx * yy - xy * yx; least = lambda q: float((1 + q * tr + q * q * det).min())
+            if least(1.0) < FOLD_LEAST:
+                lo, hi = 0.0, 1.0
+                for _ in range(12): m = (lo + hi) / 2; lo, hi = (m, hi) if min(least(m), least(m / 2)) >= FOLD_LEAST else (lo, m)
+                k = lo
+        self._held_at = (t, k); return k
+
+    def _bent(self, t, sl=None):
+        w = self.w; shape = (self.h, w) if sl is None else tuple(len(range(*q.indices(n))) for q, n in zip(sl, (self.h, w)))
         dx = np.zeros(shape, np.float32); dy = np.zeros_like(dx); z = self.L.get("freeze", 1e9); t = min(t, z)
         for g0 in self.F:
             g = g0 if sl is None else {k: (v[sl] if isinstance(v, np.ndarray) else v) for k, v in g0.items()}
@@ -890,6 +919,7 @@ def _wall_of(layers):
         if isinstance(L, Layer) and L.L.get("pinned"): L._wall = np.array(wall, float)
 
 
+SWAY_SLOW = 0.6      # the last picture's clip runs so much slower once the last word is said
 CATCH_UP = 1.35      # after a held breath the picture runs at most so much faster until it is with its sound again
 def breathed(P, t):
     """The second a picture shows at second t where it holds its breath (plan "breath" [from, to]): it stands from `from` to `to`, then runs CATCH_UP times as fast until it is on its word again."""

@@ -327,11 +327,14 @@ def test_c4_facebook_skips_a_whole_story_with_a_plain_note_never_a_fail(monkeypa
     from whatifs import release as RL
     pr = {"w": 1080, "h": 1920, "sec": 150.0, "fps": 30}
     assert RL.fit("youtube", pr, small=False) == [] and RL.fit("instagram", pr, small=False) == []
-    assert RL.fit("facebook", pr, small=False) == ["150 s is outside the 3 to 90 s of a Facebook Reel"]
+    assert RL.fit("facebook", pr, small=False) == []      # K65: over 90 s goes to the page as a page video
+    pr = dict(pr, sec=2.0)
+    why = "2 s is outside the 3 s to 240 min Facebook takes (3 to 90 s as a Reel, longer as a page video)"
+    assert RL.fit("facebook", pr, small=False) == [why]
     saved = []; monkeypatch.setattr(RL, "connected", lambda p: ""); monkeypatch.setattr(RL, "_save", lambda *a, **k: saved.append((a, k)))
     monkeypatch.setitem(RL._SEND, "facebook", lambda *a: (_ for _ in ()).throw(AssertionError("sent")))
     assert RL._one("facebook", {"id": "SHC"}, "x.mp4", "d", "c.png", pr, {}, None, None) == RL.SKIPPED and RL.SKIPPED in RL.GOOD
-    assert saved[0][1]["state"] == RL.SKIPPED and saved[0][1]["note"] == "150 s is outside the 3 to 90 s of a Facebook Reel"
+    assert saved[0][1]["state"] == RL.SKIPPED and saved[0][1]["note"] == why
 
 
 # ------------------------------------------------------------------ C6: the lever - judged on its own readings, a trailing format keeps one slot in ten

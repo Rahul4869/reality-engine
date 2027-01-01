@@ -124,7 +124,7 @@ class Function:
         """The machine that is still up, or a new one; FAKE_MODAL's reaped = it was taken away while nobody asked."""
         if self.box and CFG.get("reaped"): self.box[0].kill(); self.box[0].join()
         if not self.box or not self.box[0].is_alive():
-            _log(name=self.name, gpu=self.opts.get("gpu"), timeout=self.opts.get("timeout"), retries=None, max_containers=self.opts.get("max_containers"), window=self.opts.get("scaledown_window"))
+            _log(name=self.name, gpu=self.opts.get("gpu"), timeout=self.opts.get("timeout"), retries=None, max_containers=self.opts.get("max_containers"), memory=self.opts.get("memory"), window=self.opts.get("scaledown_window"))
             ctx = mp.get_context("spawn"); a, b = ctx.Pipe(); p = ctx.Process(target=_stays, args=(self.name, b), daemon=True); p.start(); b.close(); self.box = (p, a); UP.append(p)
         a = self.box[1]; self.call = getattr(self, "call", 0) + 1; a.send((self.call, args))
         while True:
@@ -136,7 +136,7 @@ class Function:
             yield x
 
     def _machine(self, args):
-        _log(name=self.name, gpu=self.opts.get("gpu"), timeout=self.opts.get("timeout"), retries=self.opts.get("retries"), max_containers=self.opts.get("max_containers"))
+        _log(name=self.name, gpu=self.opts.get("gpu"), timeout=self.opts.get("timeout"), retries=self.opts.get("retries"), max_containers=self.opts.get("max_containers"), memory=self.opts.get("memory"))
         fork = "fork" in mp.get_all_start_methods(); ctx = mp.get_context("fork" if fork else "spawn"); a, b = ctx.Pipe(duplex=False)
         if not fork: p = ctx.Process(target=_anew, args=(self.name, args, b), daemon=True); p.start(); b.close(); return p, a      # a PC without fork: a fresh Python reads the file again, as a container does
         def run():

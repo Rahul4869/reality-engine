@@ -30,7 +30,7 @@ def _bought(road, setting, monkeypatch, die_at=0, mended=False):
     paid = []
     monkeypatch.setattr(core, "WORK", road.wd + "_books")      # no answer another walk of this process kept is picked up
     ended = RW._film_walk(road, setting, monkeypatch, 500.0, paid=paid, die_at=die_at, mended=mended)
-    return ended, [re.sub(r"paint_screal500r?_", "", x) for x in paid]
+    return ended, [re.sub(r"paint_screal500r?y?_", "", x) for x in paid]
 
 
 def test_a_clean_film_buys_each_thing_once(road, setting, monkeypatch):
@@ -40,8 +40,8 @@ def test_a_clean_film_buys_each_thing_once(road, setting, monkeypatch):
 
 
 def test_a_film_mended_once_buys_the_second_check_and_nothing_else_twice(road, setting, monkeypatch):
-    ended, paid = _bought(road, setting, monkeypatch, mended=True)
-    assert ended == "film done" and dict(collections.Counter(paid)) == dict(CLEAN, check=2), (ended, collections.Counter(paid))
+    ended, paid = _bought(road, setting, monkeypatch, mended=True)      # 1 Jan 2027: the walk has a stranger now: on this resting road his mend asks the painter for its parts again (eyemend, as it is reckoned in usual_inr), once; the two extra titles yield to it
+    assert ended == "film done" and dict(collections.Counter(paid)) == {k: v for k, v in dict(CLEAN, check=2, paint_shots=9).items() if k != "more_titles"}, (ended, collections.Counter(paid))
 
 
 @pytest.mark.parametrize("name,nth", [("paint_shots", 4), ("viewer tired", 1), ("beside-hit", 1)])

@@ -208,7 +208,7 @@ def lessons(limit=10):
 TRY = "first-try"
 LONG = ("idea", "spine", "telling", "paper", "voice", "sheets", "shots", "sound", "title", "cover", "captions", "join")      # "phone", "posting", "answers", "results" stand only where they failed
 SHORT = ("writer", "director", "voice", "painter", "sound", "title", "cover", "captions", "join")
-MAKER_OF_STEP = {"spine": "spine", "mend": "spine", "telling": "telling", "telling_mend": "telling", "openings": "telling", "words": "paper", "weak": "paper", "bored": "paper", "laws": "paper", "retell_mend": "paper",
+MAKER_OF_STEP = {"spine": "spine", "mend": "spine", "telling": "telling", "telling_mend": "telling", "openings": "telling", "words": "paper", "look": "paper", "weak": "paper", "bored": "paper", "laws": "paper", "retell_mend": "paper",
                  "retell_mend2": "paper", "chapters": "paper", "shots": "shots", "reshoot": "shots", "rooms": "shots", "paint_shots": "shots", "paint_sheets": "sheets"}      # the writer's steps that MAKE; its readers and judges are gates, not makers
 ALSO_READS = {"writer": ("painter",)}      # an image model keeps no lesson: who writes its pictures reads it
 SMALL = ("hook", "answers", "thumbnail", "cover")      # a short order takes one short lesson only
@@ -249,11 +249,33 @@ def _refusals():
     except Exception as e: log(f"the lesson book was not read for a maker ({scrub(e)[:100]})", "WARN")
     return out
 
+TAUGHT_FROM = "2026-12-30T20:57:00Z"      # job 100 (c): rows before this hour were kept while a program error still counted as a refusal; they stay in the tab, nobody hears them
+PROGRAM_ERROR = re.compile(r"list indices must be|indices must be integers|object has no attribute|is not subscriptable|not iterable|unhashable|index out of range|"
+                           r"unsupported operand|takes \d+ positional|missing \d+ required|must be str|can only concatenate|NoneType|not valid JSON|valid JSON|JSONDecodeError|"
+                           r"Expecting (?:value|property name|',' delimiter)|Traceback|KeyError|TypeError|AttributeError|IndexError", re.I)
+
+
+def program_error(why):
+    """True when the words are a program's own error, never a reader's no: such a row teaches nobody."""
+    return bool(PROGRAM_ERROR.search(str(why or "")))
+
+
+def _taught_rows():
+    """[(maker, why)] of the refusals a maker may still hear, oldest first: none older than TAUGHT_FROM, none of a program error."""
+    out = []
+    try:
+        for r in C.store().rows("Lessons"):
+            ev = str(r.get("evidence") or "").split(":", 2); who = str(r.get("applies_to") or ""); t = parse_iso(r.get("ts"))
+            if len(ev) == 3 and ev[0] == TRY and who.startswith("maker:") and t and t >= parse_iso(TAUGHT_FROM) and not program_error(r.get("lesson")): out.append((who[6:], str(r.get("lesson") or "")))
+    except Exception as e: log(f"the lesson book was not read for a maker ({scrub(e)[:100]})", "WARN")
+    return out
+
+
 def taught(maker):
     """What this maker's order carries from earlier films: its newest refusals, each once, "" = none."""
     if not maker or not S("FIRST_GO_ON", bool): return ""
     who = (maker, *ALSO_READS.get(maker, ())); n, most = (1, 110) if maker in SMALL else (3, 110); got = {}
-    for m, _how, _fid, why in reversed(_refusals()):
+    for m, why in reversed(_taught_rows()):
         if m == "telling": why = re.sub(r"^((?:still )?too (?:short|long))\b.*", r"\1", why)      # K26: the teller hears one length, his order's own
         if m in who and why and not why.startswith("a listener"): got.setdefault(re.sub(r"\d+", "#", why.lower()), why[:most])
         if len(got) >= n: break

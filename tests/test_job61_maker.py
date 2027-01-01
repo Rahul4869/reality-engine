@@ -41,6 +41,7 @@ def test_a_clip_held_shows_its_last_frame_and_a_clip_again_starts_it_anew(wd):
     ends = {}; files = [SF._cut(p, k, clock, [], wd, ends, "SF1") for k in range(1, 7)]
     held, again = _frame(files[4], 0.5), _frame(files[5], 0.1)
     assert held[540, 960][1] > 100 and again[540, 960][1] > 100 and ends[5] == pytest.approx(ends[4]) and held.shape[:2] == (1080, 1920)
+    assert abs(int(held[540, 960][1]) - int(_frame(files[3], 0.5)[540, 960][1])) <= 6      # 1 Jan 2027: in the clip's own colour, not a darker one
 
 def test_a_shot_laid_together_by_code_is_laid_wide(wd, monkeypatch):
     seen = {}

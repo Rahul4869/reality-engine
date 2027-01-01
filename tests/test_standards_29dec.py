@@ -20,7 +20,7 @@ def shipped():
 
 def today(values):
     """Rows of a Sheet that holds today's standard in every cell the move looks at, `values` over them."""
-    return {**{k: core.DEFAULTS[k][0] for k in CM.OLD_STANDARDS}, **values}
+    ships = shipped(); return {**{k: ships[k][0] for k in CM.OLD_STANDARDS}, **values}      # as the file ships them: the test setup plants older ones in the running one (MOVERS)
 
 
 def gaps(defaults):
@@ -76,7 +76,7 @@ def test_the_two_counts_of_the_job_reach_his_sheet_at_the_first_job_after_the_me
     setting("CELLS_EVERY_JOB_ON", "TRUE"); setting("CELLS_AT", ""); monkeypatch.setenv("GITHUB_REF", "refs/heads/main"); monkeypatch.setenv("GITHUB_SHA", "b" * 40)
     sheet({"SHORTS_BESIDE_LONG": "10", "COMIC_FILMS_MONTH": "12", "STANDARDS_DONE": ""})
     assert CM.first_job("tick")
-    assert cell("SHORTS_BESIDE_LONG") == "20" and cell("COMIC_FILMS_MONTH") == "14"
+    assert cell("SHORTS_BESIDE_LONG") == "75" and cell("COMIC_FILMS_MONTH") == "25"
 
 
 def test_every_old_value_at_once_ends_at_todays_standard():

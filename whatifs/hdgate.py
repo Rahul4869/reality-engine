@@ -304,6 +304,7 @@ def film_cards(now):
     """26 December 2026: a long film is a row of Specials and has no slot: at the first tick YouTube shows it public he gets ONE card with its Studio page (the end screen: the next film), once, and the film
     is put into the long films' one list (seo.LONG_LIST). Never raises."""
     from whatifs import publish as PUB, notify as NT, seo as SEO, setfilm as SF
+    END_THREE = f"the three choices that keep themselves up to date: the video 'best for viewer', our playlist '{SEO.LONG_LIST[0]}' (if it is there already) and Subscribe"      # 1 Jan 2027: one fixed film grows old, and nobody changes it later
     try: films = [r for r in store().rows("Specials") if r.get("kind") == SF.KIND and r.get("yt_id") and (parse_iso(str(r.get("ts"))) or now) >= now - dt.timedelta(days=FILM_CARD_DAYS)]
     except Exception: return
     for r in films:
@@ -318,14 +319,14 @@ def film_cards(now):
                 except Exception as x: log(f"long film {fid}: its covers could not be read for the Studio card: {scrub(x)[:120]}", "WARN", fid)
             if links:
                 text = (f"'{r.get('title') or fid}' is public. Optional, about two minutes in YouTube Studio: https://studio.youtube.com/video/{vid}/edit\n"
-                        "1. Add an end screen with the next film and the Subscribe button.\n"
+                        f"1. Add an end screen with {END_THREE}.\n"
                         f"2. On a computer, under the thumbnail, open A/B Testing and add the two thumbnails: {links[0]} and {links[1]} ; if A/B Testing is not shown there yet, leave it out.\n"
                         f"{CK.titles_lines(fid)}"
                         "3. Pin the channel's own comment if there is one.\n"
                         "Tap All done when finished so the end screen is marked done and the pipeline leaves the A/B test alone, or Only the end screen if you did only step 1. Doing nothing is fine.")
                 buttons, default = [("All done", f"NATIVETEST {fid}"), ("Only the end screen", "DONE")], "it stays without an end screen or a test"
             else:
-                text = f"'{r.get('title') or fid}' is public. Optional: its end screen with the next film and the Subscribe button, about 30 seconds in Studio, then tap Done: https://studio.youtube.com/video/{vid}/edit"
+                text = f"'{r.get('title') or fid}' is public. Optional: its end screen with {END_THREE}, about 30 seconds in Studio, then tap Done: https://studio.youtube.com/video/{vid}/edit"
                 buttons, default = [("Done", "DONE")], "it stays without an end screen"
             from whatifs import longlearn as LL
             if (hit := LL.answered(fid)) and (old := LL.films()[hit]).get("yt_id"):      # JOB K21: the end screen of the film that broke out leads here

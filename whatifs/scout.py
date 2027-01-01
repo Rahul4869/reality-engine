@@ -78,8 +78,8 @@ def moved(mid):
 STAND_INS = ("clip_heygen_768_5s", "clip_h3turbo_768_3s")      # storypics.StandIn.CLIPS, written out: the tick's job makes no film and must not reach the makers (tests keep the two equal)
 def _bought():
     """{fal model: how he reads it} of what the Shorts buy by the piece: the clips (the cell's maker and the stand-ins) and the voice."""
-    from whatifs import eleven as EL, looks as LK, samplekinds as SK
-    ids = [SK.KINDS[k]["model"] for k in (LK.clip_kind(), *STAND_INS, LK.voice_pick()[0]) if SK.KINDS.get(k, {}).get("provider") == "fal"] \
+    from whatifs import eleven as EL, filmmodels as FMD, looks as LK, samplekinds as SK
+    ids = [SK.KINDS[k]["model"] for k in (LK.clip_kind(), *STAND_INS, *FMD.movers(), LK.voice_pick()[0]) if SK.KINDS.get(k, {}).get("provider") == "fal"] \
         + [EL.model_id(), EL.TTS["turbo"]]
     return {i: "the voice (ElevenLabs)" if "eleven" in i else "the clips from HeyGen" if "heygen" in i else "the clips from MiniMax" if "minimax" in i else "the clips" for i in ids}
 
@@ -182,8 +182,16 @@ def makers_week(cat=None):
     from whatifs import filmmodels as FMD, notify as NT, samplekinds as SK
     out = {}
     try:
-        ids = {SK.KINDS[k]["model"]: k for k in FMD._makers()}
-        for mid, s in fal_status(list(ids)).items():
+        ids = {SK.KINDS[k]["model"]: k for k in FMD._makers()}; beside = [k for k in FMD.watched() if k not in ids.values()]      # those of MOVERS (whatifs/movers.py): several may be one model
+        for mid, s in fal_status(list(dict.fromkeys([*ids, *(SK.KINDS[k]["model"] for k in beside if SK.KINDS[k]["provider"] == "fal")]))).items():
+            for k in beside:
+                if SK.KINDS[k]["model"] != mid: continue
+                out[k] = s
+                if s == "active": FMD.clip_back(k)
+                elif s != "missing":
+                    NT.send("text_model_new", f"fal says the clip maker {FMD._name(k)}, which moves your films' scenes when the film machine cannot, is {s}: the day it stops, the next maker on the list takes over by itself. Nothing for you to do.",
+                            default="the next maker on the list", dedupe_key=f"mover_ending|{k}|{s}")
+            if mid not in ids: continue
             k = ids[mid]; out[k] = s
             if s == "active": FMD.clip_back(k)
             elif s != "missing":

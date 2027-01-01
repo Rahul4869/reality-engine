@@ -16,7 +16,8 @@ def world(setting, monkeypatch):
     """Long films first, a January with money, a clock the test moves; the doors to paid work only note that they were asked."""
     now, asked = [JAN5], []
     for k, v in (("STORY_ON", "TRUE"), ("COMIC_ON", "TRUE"), ("SET_ON", "FALSE"), ("SHORTS_TRACK_ON", "TRUE"), ("PAUSED", "FALSE"), ("BUDGET_FLOOR_INR", "13250"),
-                 ("BUDGET_CEILING_INR", "13250"), ("USD_INR", "117.9"), ("REPO_VISIBILITY", "public")): setting(k, v)
+                 ("BUDGET_CEILING_INR", "13250"), ("USD_INR", "117.9"), ("REPO_VISIBILITY", "public"),
+                 ("COMIC_WEEK_FIRST", "3"), ("COMIC_WEEK_THEN", "5"), ("SHORTS_BESIDE_LONG", "20")): setting(k, v)      # the pace and the top these tests count with; they ship as 6, 7 and 75 since 1 Jan 2027 (20 to 25 films a month, three Shorts a film)
     F()
     for m in [m for k, m in sys.modules.items() if k.startswith("whatifs") and hasattr(m, "now_utc")]: monkeypatch.setattr(m, "now_utc", lambda: now[0])
     monkeypatch.setattr(SF, "start", lambda *a, **k: asked.append("film") or True)
@@ -159,7 +160,7 @@ def test_11_a_second_run_on_the_same_day_writes_nothing(world):
 def test_over_the_line_only_begun_films_go_on_until_the_line_is_met(world):
     pay("", 4000.0, JAN5)                                            # the line of 5 January is Rs 2,137
     got = run(world)
-    assert "only begun films" in got[6]["done"] and not CF.room(JAN5) and "film" not in world.asked
+    assert "new films go by their date" in got[6]["done"] and CF.room(JAN5)      # job 95 (3): the month's cap has room for a film, so the day line stops none
     later = T("2027-01-11 09:41"); got = run(world, later)           # the line of the 11th is Rs 4,702: met
     assert got[6]["done"] == "nothing" and CF.room(later)
 

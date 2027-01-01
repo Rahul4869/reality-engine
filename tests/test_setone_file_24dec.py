@@ -22,11 +22,13 @@ def proven(monkeypatch): monkeypatch.setattr(FM, "on", lambda: True); monkeypatc
 
 
 def test_the_file_is_read_and_nothing_holds_it_with_or_without_the_machine(p, monkeypatch):
+    monkeypatch.setattr("whatifs.storyrun.LOOK_TOK", (6000, 300))      # a road that rests (SET_ON is FALSE): counted at the price of a look it lived with; since 1 Jan 2027 a look is counted as measured, three times that
     clock = SPL.planned(p["film"]["script"]); assert p["id"] == "set-one" and p["hero"] == SPL.HERO == "YOU" and SPL.AIM_S[0] <= clock[-1]["end"] <= SPL.AIM_S[1]
     assert [(c, s) for c, s in SPL.faults(p) if c not in AIMS] == []                  # the desk, 24 Dec: not the free machine; SET_FILM_USD is not needed for the sum
     proven(monkeypatch); assert [(c, s) for c, s in SPL.faults(p) if c not in AIMS] == []
 
 def test_it_is_taken_from_its_file_and_comes_back_whole_from_its_rows(p, setting, monkeypatch):
+    monkeypatch.setattr("whatifs.storyrun.LOOK_TOK", (6000, 300))      # a road that rests (SET_ON is FALSE): counted at the price of a look it lived with; since 1 Jan 2027 a look is counted as measured, three times that
     for k, v in (("SET_ON", "TRUE"), ("STORY_ON", "TRUE"), ("PAUSED", "FALSE")): setting(k, v)
     q = SPL.from_file(); assert q["id"] == "set-one"                                  # what it costs without the machine is inside the most a film may cost
     SPL.keep(q); r = SPL.current(); assert (SPL.from_file() or {}).get("id") != "set-one" and r["film"]["script"]["beats"] == p["film"]["script"]["beats"] and [s["film"] for s in r["shorts"]] == FILMS

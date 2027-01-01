@@ -4,7 +4,7 @@
 from __future__ import annotations
 import hashlib, json, os, re, threading, time, zlib
 
-from whatifs.core import hushed, iso, log, now_utc, quiet, S, safe_rows, scrub, store
+from whatifs.core import hushed, iso, log, now_utc, parse_iso, quiet, S, safe_rows, scrub, store
 from whatifs import direction as DIR, formats as FMT, storyfx as FX, storylift as LIFT
 
 DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "story")
@@ -59,6 +59,9 @@ OPENINGS, SCREEN_WORDS = 5, 6   # so many ways into beat 1 the writer hands in w
 FIRST_S = 1.0                  # a first shot shorter than this is a note: nobody can read it. How long it stands is the story's (24 Dec 2026; it was 2.5, from two films)
 SHOT_MOST_S = 6.5               # a 5 s clip slowed 1.3 at most
 CORE = ("want", "choice", "cost", "ending")      # the story in four short lines (24 Dec 2026): no new one shares three of them with the last eight (again), and a viewer of the finished film is asked for all four (storyview)
+SENT_KEYS = ("impossible", "want", "false_belief", "turn", "last_line", "sent_to")      # Job 94: the story made to be sent, filled by the writer before anything is painted
+LAST_WORDS, WANT_BY_S, TURN_AT = 9, 8.0, (0.75, 0.85)      # its last line at most so many words, by a person of the story; what he wants said or shown by this second; the turn's picture at this share of the film
+CLEAR_LEAST = 6                 # Job 94 (b): the cheap reader's word for a text (0 to 10) that says what scene one means by the end and to whom it is sent; under it the text is not clear
 FACT_KEYS, MAY_KEYS = ("title", "moment", "well", "power", "rule"), ("sign", "why_twice")      # what a story must say, and what it says when it has it: the form allows both to stay empty
 BROKEN = ("json", "unsafe", "again", "length", "price", "raw")      # ALL that holds a story after its one rewrite: it cannot be read, it is not safe, it was told before, it cannot be told inside LEN_S, or one film's money does not carry it. Every other fault is a note (24 Dec 2026: no rule that rests on one remark or one film holds a story)
 UNSAFE_PICTURE = re.compile(r"\b(naked|nude|topless|underwear|lingerie|blood\w*|gore|corpses?|dead body|guns?|rifles?|pistols?|knife|knives|stab(?:s|bed|bing)?(?!(?:\W+(?:at|a|an|his|her|the|its|one|big|red|stiff|small)){0,4}\W+(?:fingers?|thumbs?|buttons?|air|papers?|page|keys?|screen|phone|map)\b)|suicide|noose|hanging himself|hanging herself|cigarettes?|smoking|cocaine|syringes?|swastika)\b", re.I)
@@ -262,6 +265,9 @@ def _read(raw):
     w = [" ".join(re.findall(r"[a-z0-9']+", x.lower())) for x in (raw.get("topic_words") if isinstance(raw.get("topic_words"), list) else []) if isinstance(x, str)]; w = [x for x in w if x]
     st["topic_words"] = w if TOPIC_WORDS[0] <= len(w) <= TOPIC_WORDS[1] else []
     st["send_to"] = _t(raw.get("send_to"), 160) if isinstance(raw.get("send_to"), str) else ""
+    st["sent"] = {k: _t(raw.get(k), 240) for k in SENT_KEYS if k != "turn" and isinstance(raw.get(k), str) and _t(raw.get(k))}      # Job 94 (a): [] of an older paper
+    if isinstance(raw.get("turn"), int) and not isinstance(raw.get("turn"), bool) and 1 <= raw["turn"] <= shots: st["sent"]["turn"] = raw["turn"]
+    if isinstance(raw.get("other_side"), str) and _t(raw.get("other_side")): st["other_side"] = _t(raw["other_side"], 400)      # Job 94 (d): the same event told by the other person
     st["other_title"] = _t(raw.get("other_title"), 100) if isinstance(raw.get("other_title"), str) else ""      # the plain title beside the fresh one: storycold tries it first, storyrun.topic_line takes it when the title is too long for the picture
     st["own_question"] = own_question(raw.get("own_question"), st)
     a = raw.get("ask_line") if isinstance(raw.get("ask_line"), dict) else {}; from whatifs.storycold import ASK_WORDS
@@ -604,12 +610,37 @@ def faults(st, past=()):
     for u in unsafe(st): add("unsafe", u)
     to, _, says_ = st["send_to"].partition(":")      # ruling 14: who sends it on
     if not (set(re.findall(r"[a-z']+", to.lower())) - ANYBODY) or not says_.strip(): add("send_to", "send_to: say who sends this film to whom, one person to one person, and after a colon the words he writes with it (my girlfriend: this is us); never friends or anyone")
+    out += sent_faults(st)      # Job 94 (a): given to the one rewrite like every aim
     if not st["topic_words"]: add("topic", "topic_words: name the film's topic in two to four words that people themselves use")
     elif unnamed(st): add("topic", f"the film's topic ({', '.join(repr(w) for w in st['topic_words'])}) is not named in {', '.join(unnamed(st))}: say one of these words there, plainly")
     a = again(st, past)
     if a: add("again", f"this is the story of '{a}' again")
     from whatifs import storysame as SAME
     return out + SAME.faults(st, past)      # board row 6b: a title nearly one that was told or waits, one place under two names
+
+def sent_faults(st):
+    """Job 94 (a): what the story made to be sent lacks, [("sent", what)]; [] where the writer filled none of it (an older paper or a desk's file is never blamed for a form it was not given)."""
+    x = st.get("sent") or {}
+    if not x: return []
+    out = [("sent", f"{k}: it is empty; fill it") for k in SENT_KEYS if k not in x]
+    last = x.get("last_line", "")
+    if last and _words(last) > LAST_WORDS: out.append(("sent", f"last_line: it has {_words(last)} words; at most {LAST_WORDS}, said by a person of the story"))
+    if last:
+        who = next((l["who"] for l in reversed(spoken(st)) if own(l["say"]) and own(l["say"]) == own(last)), None)
+        if who is None: out.append(("sent", "last_line: it is not the film's last spoken line as it stands in the last beat"))
+        elif who == NARRATOR: out.append(("sent", "last_line: the narrator says it; a person of the story says the last line"))
+    if x.get("want"):
+        at, early = 0.0, []
+        for b in st["beats"]:
+            if at >= WANT_BY_S: break
+            early += [l["say"] for l in b["lines"]] + [x_["start"] + " " + x_["act"] for x_ in b["shots"]]; at += beat_s(b)
+        if not own(x["want"]) & own(" ".join(early)): out.append(("sent", f"want: it is neither said nor shown in the first {WANT_BY_S:g} seconds"))
+    if isinstance(x.get("turn"), int):
+        sh = shots(st); k = x["turn"]; total = max(0.1, sum(y["seconds"] for y in sh)); a = sum(y["seconds"] for y in sh[:k - 1]) / total; e = a + sh[k - 1]["seconds"] / total
+        if e < TURN_AT[0] or a > TURN_AT[1]: out.append(("sent", f"turn: shot {k} stands from {round(100 * a)} to {round(100 * e)} of 100 of the film, not in {round(100 * TURN_AT[0])} to {round(100 * TURN_AT[1])}"))
+    to = x.get("sent_to", "")
+    if to and (len(re.findall(r"[.!?](?:\s|$)", to.strip())) > 1 or not set(re.findall(r"[a-z']+", to.lower())) - ANYBODY): out.append(("sent", "sent_to: one person, in one sentence"))
+    return out
 
 def broken(found): return [f"{say}" for code, say in found if code in BROKEN]
 
@@ -630,6 +661,13 @@ FORM = """HAND IN one JSON object and nothing else, with exactly these fields (t
  "shape": "the id of the shape you follow when SHAPES THAT BROKE OUT are given, else empty",
  "topic_words": ["two to four words in which people themselves name what this film is about: girlfriend, feel; never a term"],
  "send_to": "who sends this film to whom, one person to one person, a colon, and the words he writes with it (my girlfriend: this is us); never friends, never anyone",
+ "impossible": "the ONE visible rule of this world, what can happen here and nowhere else, in one sentence",
+ "want": "what he wants, in one sentence; it is said or shown in the first 8 seconds",
+ "false_belief": "what the viewer believes is going on until the turn, in one sentence",
+ "turn": <the number of the ONE shot, counted through the whole film from 1, that stands at 75 to 85 of 100 of its length and makes the first scene mean something else>,
+ "last_line": "the film's last spoken line word for word, at most 9 words, said by a person of the story and never by the narrator",
+ "sent_to": "ONE person in one sentence: whom a viewer sends this film to, and why",
+ "other_side": "two sentences: the same event told by the OTHER person in it",
  "own_question": "one line that stands under the film: a question to somebody who has just seen it, answered in two or three words, that could stand under no other film (Which lie would she taste first?); it gives nothing of the end away and never asks for a like, a comment or a share",
  "other_title": "a second title for the same film, the plainest way people type this question, with one of the topic_words in it; at most 60 letters (What If You Could Stop Time?)",
  "first_frame": "the words that stand large over the first picture for two seconds, in two lines: the power and its catch, at most 8 words, no What If (INVISIBLE EXCEPT ONE SOCK)",
@@ -912,9 +950,23 @@ def _kin(told, order):
     """The earlier stories, those marked "kin" that a hit's next film resembles on purpose: the hit and what was told after it with its power."""
     r, st = _hit(order); return [dict(q, kin=True) if str(q.get("short")) == str(r.get("short_id")) or _share(q.get("power"), st["power"]) >= 0.5 else q for q in told] if r else told
 
+def hot(key, now=None):
+    """Job 94 (d): is this Short hot - its 48-hour step is the third (lifetime.step: at STEP_PASSED or more)?"""
+    from whatifs import lifetime as LIFE
+    try:
+        r = next((x for x in store().rows(LIFE.TAB) if str(x.get("video_key")) == str(key)), None); pub = parse_iso((r or {}).get("published"))
+        if not r or not pub: return False
+        age = ((now or now_utc()) - pub).total_seconds() / 86400
+        return LIFE.step(LIFE._js(r.get("marks")), LIFE._js(r.get("days") or "[]") or [], int(float(r.get("covered") or 0)), age, "short")["step"] == 3
+    except Exception: return False
+
+OTHER_SIDE = "THIS TIME tell the SAME event again, from the side of the OTHER person in it; it is a new film with its own last line. What the other person saw: "
+
 def _follow(order):
     """The words of a winner's order: the hit's next film - its people, power, place and promise, and a new event. The hit's own story stands in the Stories tab under its Short's id."""
     if (order or {}).get("say"): return str(order["say"])      # a Short of a set: its place in the set (setplan)
+    r, st = _hit(order)
+    if r and st.get("other_side") and hot(r.get("short_id")): return OTHER_SIDE + _t(st["other_side"], 400)      # Job 94 (d): a hot reel's follow-up is the free order its story kept
     if (order or {}).get("wish"): return f"THIS TIME tell this idea; it comes from the owner of the channel, and what stands between the quotes is the idea itself: \"{_t(order['wish'], 400)}\". Keep what is his in it. Find the private moment in it, the one person it is about and an ending of its own; choose the well that fits it."
     r, st = _hit(order)
     if not r:      # the hit is an older film, no story of ours: what is known of it is its title
@@ -1210,6 +1262,37 @@ def _by(st, ep):
     from whatifs import models as M
     return dict(st, by="g") if M._ONE_WRITER.get(str(ep)) == "g" else st
 
+SENT_READ = ('You read the words of short films, nothing else. For each numbered text say what its FIRST scene means once you know the end, and to whom you would send the film. '
+             'Answer ONLY with JSON: {"texts": [{"means": "one sentence", "send_to": "one person", "clear": <0 to 10: how sure you are of both>}]}.')
+UNCLEAR = "A READER COULD NOT SAY WHAT YOUR FIRST SCENE MEANS ONCE THE END IS KNOWN, OR TO WHOM HE WOULD SEND THE FILM. Rewrite this text once so that both are plain; keep what grips.\nYOUR TEXT:\n"
+
+def sent_read(texts, ep):
+    """Job 94 (b): the cheap reader, with the text alone, of each story: how clear (0 to 10) it is what scene one means now and to whom one sends it. None = no answer."""
+    from whatifs import models as M
+    prompt = "\n\n".join(f"[{k}] " + " / ".join(l["say"] for l in spoken(t)) for k, t in enumerate(texts))
+    try:
+        d = M.ask("story_retell", SENT_READ, prompt, want_json=True, max_tokens=400, temperature=0.2, episode=ep, fake_key="story_sent_read")
+        d = M.parse_json(d) if isinstance(d, str) else d; got = d.get("texts") if isinstance(d, dict) else None
+        out = [float(x.get("clear")) if isinstance(x, dict) and isinstance(x.get("clear"), (int, float)) and not isinstance(x.get("clear"), bool) else 0.0 for x in (got or [])]
+        return out if len(out) == len(texts) else None
+    except Exception as e: log(f"Short {ep}: nobody read its two texts ({type(e).__name__}: {scrub(e)[:100]}): the first is written on", "WARN", ep); return None
+
+def two_texts(prompt, ep, now=None):
+    """Job 94 (b): TWO texts for an own-story place, before anything is painted. The cheap reader reads both; the clearer goes on, the other is kept as an idea (tab Stories, kind "idea_kept").
+    Neither clear (CLEAR_LEAST) = one rewrite of the better, then the better of the two goes. (story, faults) as _draft gives them."""
+    a, fa = _draft(prompt, ep); b, fb = _draft(prompt, ep)
+    if not (a and b): return (a, fa) if a else (b, fb)
+    said = sent_read([a, b], ep)
+    if said is None: return a, fa
+    k = 0 if said[0] >= said[1] else 1; best, other, score = (a, b)[k], (a, b)[1 - k], said[k]
+    if score < CLEAR_LEAST:
+        c, _fc = _draft(prompt + "\n\n" + UNCLEAR + json.dumps({x: v for x, v in best.items() if x not in ("id", "openings", "opened", "screen", "followed", "retold", "cut")}, separators=(",", ":")), ep)
+        got = sent_read([c], ep) if c else None
+        if c and got and got[0] > score: best = c      # the rewrite goes when the reader finds it clearer; else the better first text
+    try: keep(other, f"{ep}-other", ["the other text of this place: kept as an idea"], now, kind="idea_kept")
+    except Exception as e: log(f"Short {ep}: its other text was not kept ({scrub(e)[:100]})", "WARN", ep)
+    return best, []
+
 def _draft(prompt, ep):
     """One writer's call and its reading: (story, []) or (None, [why it could not be read])."""
     from whatifs.models import ask
@@ -1278,7 +1361,7 @@ def undull(st, found, ep, prompt, order, now, told=()):
         if not new: raise Unforgiven(f"the idea of a new story is dull: {why[:200]}")      # the last one, no money for another, or an answer nobody can read
         st, found = new, bad
 
-def write(ep, order=None, now=None, draft=None, patient=False, judged=None):
+def write(ep, order=None, now=None, draft=None, patient=False, judged=None, two=False):
     """A NEW story found and written by the pipeline: (story, notes). A draft, a cheap retelling of its pictures, its judge, one rewrite, a second reader of that rewrite, then a second version of its weakest lines beside the first (storywords). Raises Held when what is left is broken (BROKEN) or what a viewer does not forgive (HOLD_HEAVY).
     draft = one that was written at an earlier tick and waits for its judge; patient = a judge that does not answer raises Unjudged. judged = what a judge said of the draft already (judge's answer): it is not asked again (rejudge)."""
     from whatifs import storycold as COLD, storydraw as DRAW, storywords as SW
@@ -1288,7 +1371,7 @@ def write(ep, order=None, now=None, draft=None, patient=False, judged=None):
             from whatifs import comicwrite as CW
             if CW.promise_on(): CW.promise_short(order, ep)
         except Exception as e: log(f"Short {ep}: the promise step was skipped ({scrub(e)[:100]}): written as before", "WARN", ep)
-    told = [q for q in _kin(past(True), order) if not (draft or {}).get("id") or q.get("id") != draft["id"]]; cold = COLD.plan(order); shown, none = _shown(order, now); prompt = ask_words(order, now); st, found = (draft, []) if draft else _draft(prompt, ep); notes = []; k = 0; alone = []
+    told = [q for q in _kin(past(True), order) if not (draft or {}).get("id") or q.get("id") != draft["id"]]; cold = COLD.plan(order); shown, none = _shown(order, now); prompt = ask_words(order, now); st, found = (draft, []) if draft else two_texts(prompt, ep, now) if two else _draft(prompt, ep); notes = []; k = 0; alone = []      # Job 94 (b): an own-story place is written twice
     if not st:                                               # an answer that cannot be read is asked for once more, and then judged and mended like any other
         from whatifs import firsttry as FT
         FT.refused("writer", found[0][1], ep)
@@ -1705,6 +1788,9 @@ def story(ep, order=None, now=None, own=False):
     """THE ROAD'S FIRST STEP: the next story as a script - a winner's order first, then a topic he sent, then a set's Short that is due, then the first list, then the shelf (written ahead), then his open ideas, then one the writer finds. Its row is kept. Raises Held.
     A story of the first list or the shelf that stands alone waits while the last films were left (storycold): the writer opens another way. One of a set never waits: its long film is made of them all. own = the trial of a film the pipeline invents itself: the writer alone, whatever lies ready, or the one story that was named (PICKED)."""
     from whatifs import storycold as COLD, storydirect as DIR
+    if own and not order and not PICKED[0]:      # Job 94 (e): one planned own-story place a month tells the hole of a film's rule
+        from whatifs import community as COM
+        if hole := COM.hole_order(now): order = hole; COM.hole_taken(hole, ep, now)
     cut = None if own else cut_off(ep, order, now); his = None if order or own or cut else wish(now); pick = PICKED[0] if own else ""; got = None; notes = []; drawer(now)
     if not (order or his or own or cut) and S("SET_ON", bool): from whatifs import setplan as SPL; got = SPL.next_story(ep, now)      # a set's Short that is due goes before the first list
     st = _picked(pick) if pick else got[0] if got else None if order or his or own or cut else untold(now)
@@ -1715,7 +1801,7 @@ def story(ep, order=None, now=None, own=False):
     elif st is not None: paper = st; st = _otherwise(DIR.again(st)); notes = [f"{c}: {say}" for c, say in faults(st)]
     else:
         his = None if order or own else his or open_idea(); key = str((order or {}).get("after") or (his or {}).get("id") or "own"); n, draft = _unjudged(key)
-        try: st, notes = write(ep, order or his, now, draft, patient=n < JUDGE_WAITS)
+        try: st, notes = write(ep, order or his, now, draft, patient=n < JUDGE_WAITS, two=bool(own and not order))
         except Unjudged as e:
             row = {"ts": iso(now or now_utc()), "kind": "unjudged", "id": key, "short_id": ep, "title": e.draft["title"], "note": n + 1, "json": json.dumps(e.draft, separators=(",", ":"))}
             if not draft or not store().update_where(TAB, {"kind": "unjudged", "id": key}, row): store().append(TAB, [row])

@@ -193,8 +193,9 @@ def still(lay, base, out, t=0.0):
 def pipe(out, fps=30, size=None):
     """ffmpeg, waiting for the pictures of a shot one by one; size = the width and height of them, a Short's when nothing is said."""
     import subprocess
+    from whatifs import truecolour as TC
     size = size or (W, H)
-    return subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{size[0]}x{size[1]}", "-r", f"{fps:g}", "-i", "-", "-c:v", "libx264", "-preset", "veryfast", "-crf", "16", "-pix_fmt", "yuv420p", out], stdin=subprocess.PIPE)
+    return subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{size[0]}x{size[1]}", "-r", f"{fps:g}", "-i", "-", "-c:v", "libx264", "-preset", "veryfast", "-crf", "16", "-pix_fmt", "yuv420p", *TC.WAS, out], stdin=subprocess.PIPE)
 
 def film(lay, base, secs, planned, out, fps=30):
     """The shot as a clip of `secs` seconds; its keys were written for `planned` seconds."""

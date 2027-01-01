@@ -339,7 +339,7 @@ def test_a_failed_health_read_is_never_the_green_light(monkeypatch, setting, tmp
     """CE-2 (CR-7-2): Home and Controls say that the reading failed, found nothing or is old - no green light, no "OK", no "every recent run is fine";
     a run known to have failed stays red; a fresh reading with every run fine IS green (the control that shows these words can appear)."""
     import copy, datetime as _dt
-    base = _full(monkeypatch, setting); base["generated_at"] = core.iso()
+    base = _full(monkeypatch, setting); base.update(generated_at=core.iso(), alarms=[])      # 1 Jan 2027 (item 1882): the first screen says one state, an open alarm before the health; here the health alone decides
     run = lambda ok: {"workflow": "tick", "ok": ok, "at": core.iso()}
     def page(name, health, **over):
         s = copy.deepcopy(base); s.update(over)
@@ -347,7 +347,7 @@ def test_a_failed_health_read_is_never_the_green_light(monkeypatch, setting, tmp
         else: s["health"] = health
         d = _render(s, tmp_path, name); return d["home"], d["more"] + d["settled"]      # JOB 23 Part 2: under Settled (More on the older page); dashboard redesign: health and Controls are under More
     home, ctl = page("fine", {"expiring": [], "last_runs": [run(True)], "read": "ok", "note": "", "expiry_read": True})
-    assert all(g in home + ctl for g in GREEN) and "Not read" not in home + ctl         # dashboard redesign: the head "Every run fine" is in More's health card
+    assert "Everything is running" in home and all(g in home + ctl for g in GREEN) and "Not read" not in home + ctl         # dashboard redesign: the head "Every run fine" is in More's health card
     failed = {"expiring": [], "last_runs": [], "read": "failed", "note": DS.HEALTH_NOTE["failed"], "expiry_read": False}
     cases = {"failed": (failed, {}, "the reading failed"),
              "todays_shape": ({"expiring": [], "last_runs": []}, {}, "no run has been read yet"),          # what `_health` returns today when the read raises
@@ -356,11 +356,12 @@ def test_a_failed_health_read_is_never_the_green_light(monkeypatch, setting, tmp
                      {"generated_at": (core.now_utc() - _dt.timedelta(hours=5)).strftime("%Y-%m-%dT%H:%M:%SZ")}, "too old to call fine")}
     for name, (health, over, words) in cases.items():
         home, ctl = page(name, health, **over)
-        assert not [g for g in GREEN if g in home], (name, [g for g in GREEN if g in home])
-        assert words in home and 'class="light off"' in home and "Not read" in home and words in ctl, name
+        assert not [g for g in (*GREEN, "Everything is running") if g in home], (name, [g for g in GREEN if g in home])
+        assert ("It stands still" in home and "its last reading came" in home) if name == "old" else (words in home.lower() and "Not sure yet" in home), name
+        assert 'class="light off"' in ctl and "Not read" in ctl and words in ctl, name
     assert "could not be read this time" in page("failed2", failed)[1]                                   # Controls carries the snapshot's own words
     home, ctl = page("bad", {"expiring": [], "last_runs": [run(True), run(False)], "read": "failed", "note": DS.HEALTH_NOTE["failed"]})
-    assert 'class="light bad"' in home and "a run failed" in home and not [g for g in GREEN if g in home]
+    assert "Something is broken" in home and "A run of the pipeline failed" in home and 'class="light bad"' in ctl and not [g for g in GREEN if g in home]
 
 # ---------------- FINISHED BY FABLE: the corrections of the finishing pass (step 7 with step 6's snapshot)
 def test_a_card_never_reads_nan_or_a_deadline_it_does_not_have(monkeypatch, setting, tmp_path):

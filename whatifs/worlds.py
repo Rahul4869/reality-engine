@@ -235,12 +235,15 @@ def _resting(now=None):
 
 
 def take(waiting, taken):
-    """The next waiting idea: his own first, whatever its world; then one put "first" (a hit's sibling, follow7); else the first whose world is not among the last three taken; if every waiting world is among them, the one whose world lies longest back. Items keep their shape (a dict, or a (row, dict) pair)."""
+    """The next waiting idea: his own first, whatever its world; then the Part 2 of our best film, then any other put "first" (a hit's sibling, follow7); else the first whose world is not among the last three taken; if every waiting world is among them, the one whose world lies longest back. Items keep their shape (a dict, or a (row, dict) pair)."""
     items = list(waiting or [])
     if not items:
         return None
     for it in items:
         if str(_dict(it).get("source") or "") == "owner":
+            return it
+    for it in items:
+        if _dict(it).get("first") and _dict(it).get("goes_on"):      # 1 Jan 2027: the Part 2 of our best film before every other idea put first: its viewers are here now
             return it
     for it in items:
         if _dict(it).get("first"):      # a hit is answered with its own kind: the rotation of worlds does not pass it over

@@ -2,13 +2,14 @@
 # verdict(row, path) -> ("pass"|"fail"|"void", {"why", "faults", "mend", "not_checked"}): row = the film's row of tab Specials (kind "setfilm", format "comic", id "SC..."), its record comic.json kept in Drive
 # (setfilm._store / setfilm._back, what "rec"). Every fault reads "at 83 s: ...". A film or a record that cannot be read is "void", never "pass". No judge here is calibrated: nothing here ever says a film is good (SAYS).
 from __future__ import annotations
-import json, os, re, subprocess, tempfile
+import json, math, os, re, subprocess, tempfile
 
 import numpy as np
 
 from whatifs.comicfilm import SECONDS, only_advice
 from whatifs.core import S, iso, log, quiet, scrub, store
 from whatifs import direction as DIR
+from whatifs import voicefit as VFT
 
 SAYS = "this check stops broken films, it says nothing about whether a film is good"
 LENGTH_S = (SECONDS[0] - 2.0, SECONDS[1] + 2.0)      # a comic film runs so many seconds: the maker's own bounds (comicfilm.SECONDS), and two seconds for the joins
@@ -22,6 +23,8 @@ STILL_RUN_S, STILL_MOST = 0.5, 0.03   # stretches of at least STILL_RUN_S in whi
 CUT_GREY, CUT_SHARE, CUT_GAP_S = 24, 0.15, 0.3      # a picture change: more than this share of the pixels differ by more than so many grey levels from the frame before; changes this close are one
 CHANGES_LEAST = 17              # picture changes in any minute at least (comicshots.CHANGES_LEAST asks the same of the rows)
 SILENT_DB, SILENT_S = -50, 1.0  # a silence: under this level for this long or longer
+HOLE_S, HOLE_STEP_S, HOLE_UNDER_DB = 1.5, 0.1, 20.0  # a hole: each tenth of a second lies more than 20 dB under the film's loudness
+HOLE_FILL_UNDER_DB, HOLE_JOIN_S = 13.0, 0.15  # fill a hole with its place recording about 13 dB under loudness, 0.15 s joins
 TEXT_PX, TEXT_CONTRAST, TEXT_FLOOR = 40, 4.5, 0.8      # words on a picture: at least so many pixels high at 1080, at least this contrast, never below this share of the height (the lowest fifth is the captions')
 TEXT_FIND = 0.7                 # the words are found where their drawing (drawn.font, at any size) matches the grey frame at least this well; else code cannot read them
 TURNS = (-4, -2, 0, 2, 4)       # the degrees a board or a sign is tried at
@@ -213,6 +216,144 @@ def silences(path):
     return [(max(0.0, x), y) for x, y in zip(a, d + [None] * (len(a) - len(d)))]
 
 
+def holes(samples, rate, loud):
+    """Pure: [(from s, s long)] where each tenth of a second lies more than HOLE_UNDER_DB under loud for HOLE_S or longer."""
+    import numpy as np
+    if samples is None or not rate or float(rate) <= 0 or loud is None: return []
+    try: loud_db = float(loud)
+    except (TypeError, ValueError): return []
+    if not math.isfinite(loud_db): return []
+    a = np.asarray(samples, dtype=np.float64)
+    if a.ndim > 1: a = a.mean(axis=1)
+    n = len(a); step = max(1, int(round(HOLE_STEP_S * float(rate))))
+    if n < step: return []
+    thr = loud_db - HOLE_UNDER_DB; out = []; start = None
+    for i in range(0, n - step + 1, step):
+        rms = float(np.sqrt(np.mean(a[i:i + step] ** 2)))
+        quiet = (20.0 * math.log10(rms + 1e-12)) < thr
+        if quiet and start is None: start = i
+        elif not quiet and start is not None:
+            dur = (i - start) / float(rate)
+            if dur >= HOLE_S - 1e-9: out.append((round(start / float(rate), 3), round(dur, 3)))
+            start = None
+    if start is not None:
+        end = ((n - 0) // step) * step
+        dur = (end - start) / float(rate)
+        if dur >= HOLE_S - 1e-9: out.append((round(start / float(rate), 3), round(dur, 3)))
+    return out
+
+
+def _read_audio_mono(path):
+    """(mono float64 samples, sample rate) from a wav/flac/ogg or video file; raises if unreadable."""
+    import soundfile as sf
+    try:
+        x, r = sf.read(str(path), dtype="float64", always_2d=True)
+        return x.mean(axis=1), int(r)
+    except Exception:
+        wav = str(path) + ".holes.wav"
+        try:
+            subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(path), "-vn", "-ac", "1", wav], check=True, timeout=300)
+            x, r = sf.read(wav, dtype="float64", always_2d=True)
+            return x.mean(axis=1), int(r)
+        finally:
+            if os.path.exists(wav): os.remove(wav)
+
+
+def _hole_row_at(t, rows, spans, fps):
+    if not rows: return None
+    if spans:
+        last = None
+        for r, (a, b) in zip(rows, spans):
+            sa, sb = float(a) / float(fps), float(b) / float(fps)
+            if sa <= t < sb: return r
+            if sa <= t: last = r
+        return last or rows[-1]
+    return rows[0]
+
+
+def _hole_words_mask(n, sr, units):
+    """1 outside spoken words, 0 inside spoken words (never make a spoken word louder than now)."""
+    import numpy as np
+    m = np.ones(n, dtype=np.float64)
+    for u in units or ():
+        for w in (u.get("words") or []) if isinstance(u, dict) else []:
+            try: a, b = float(w.get("s", w.get("t0"))), float(w.get("e", w.get("t1")))
+            except (TypeError, ValueError): continue
+            if b <= a: continue
+            i, j = max(0, int(round(a * sr))), min(n, int(round(b * sr)))
+            if j > i: m[i:j] = 0.0
+    return m
+
+
+def fill_holes(path, script, clock, rows=None, spans=None, units=None, quiet=(), seed="hole", loud=None, fps=25):
+    """Fill every unordered hole in `path` with the recording of the place on screen (or last place's) at about HOLE_FILL_UNDER_DB under loudness,
+    with HOLE_JOIN_S joins, never louder under spoken words, and leaving every sample outside the holes untouched. Returns filled [(from s, s long)]."""
+    import numpy as np, soundfile as sf
+    from whatifs import comicshots as CS, stagesound as SO, storysound as SS
+    info = sf.info(str(path)); x, sr = sf.read(str(path), dtype="float64", always_2d=True); n = len(x)
+    mono = x.mean(axis=1)
+    if loud is None:
+        pk = float(np.max(np.abs(mono))) if n else 0.0
+        act = mono[np.abs(mono) > 0.02 * pk] if pk > 1e-9 else mono[:0]
+        if not len(act): return []
+        loud = 20.0 * math.log10(float(np.sqrt(np.mean(act ** 2))) + 1e-12)
+    found = holes(mono, sr, loud)
+    if not found: return []
+    rows = rows if rows is not None else ((script or {}).get("rows") or [])
+    if spans is None and rows and clock:
+        try: spans = CS.spans(rows, clock, fps)
+        except Exception: spans = []
+    skip = [(float(w[0]), float(w[1])) for w in (quiet or ()) if len(w) >= 2]
+    word_mask = _hole_words_mask(n, sr, units)
+    target = 10.0 ** ((float(loud) - HOLE_FILL_UNDER_DB) / 20.0)
+    last_place = None; filled = []; changed = False
+    for a_s, d_s in found:
+        if any(p0 - QUIET_SLACK_S <= a_s and a_s + d_s <= p1 + QUIET_SLACK_S for p0, p1 in skip): continue
+        i = max(0, int(round(a_s * sr))); j = min(n, int(round((a_s + d_s) * sr))); m = j - i
+        if m < 2: continue
+        t_mid = a_s + d_s * 0.5
+        place, wall = "", False
+        if rows and spans:
+            for r, (sa_f, sb_f) in zip(rows, spans):
+                if float(sa_f) / float(fps) > t_mid + 1e-6: break
+                if not isinstance(r, dict): continue
+                p_, _less, w_ = SO._recorded(SO._room(dict(r, kind="scene")) or "outside", r.get("set"))
+                if p_: last_place = (p_, w_)
+                if float(sa_f) / float(fps) <= t_mid < float(sb_f) / float(fps):
+                    place, wall = p_, w_
+        else:
+            row = _hole_row_at(t_mid, rows, spans, fps)
+            if isinstance(row, dict):
+                place, _less, wall = SO._recorded(SO._room(dict(row, kind="scene")) or "outside", row.get("set"))
+        if place: last_place = (place, wall)
+        elif last_place: place, wall = last_place
+        if not place: continue
+        z = SS.room(place, int(m * SS._SR / sr) + 2, SS._rng(seed, f"hole_{int(round(a_s * 10))}"))
+        if z is None: continue
+        z = np.asarray(z, dtype=np.float64)
+        if wall: z = SO._through_a_wall(z, SS._SR)
+        z = np.interp(np.arange(m) * SS._SR / sr, np.arange(len(z)), z)
+        # Hold the place recording even so internal dips do not leave a hole.
+        win = max(1, int(0.125 * sr))
+        env = np.sqrt(np.convolve(z ** 2, np.ones(win) / win, "same") + 1e-12)
+        z = z / np.maximum(env, np.median(env) * 0.3) * target
+        join = min(m // 2, max(1, int(round(HOLE_JOIN_S * sr))))
+        fade = np.ones(m, dtype=np.float64)
+        if join > 0:
+            fade[:join] = np.linspace(0.0, 1.0, join)
+            fade[-join:] = np.linspace(1.0, 0.0, join)
+        z = z * fade * word_mask[i:j]
+        if not np.any(z): continue
+        x[i:j] += z[:, None]
+        filled.append((a_s, d_s)); changed = True
+    if changed:
+        pk = float(np.max(np.abs(x)))
+        if pk > 0.99: x = x * (0.99 / pk)
+        out = x[:, 0] if info.channels == 1 else x
+        sf.write(str(path), out, sr, subtype=info.subtype)
+    return filled
+
+
 # ------------------------------------------------------------------ the words on the picture
 def _shown(r):
     """The text comicshots draws for a row's words (Stage.words, k_word, k_sign), or "" where it draws none code can look for."""
@@ -361,7 +502,8 @@ def code_faults(path, rec):
     lo, hi = length_of(rec)
     from whatifs import comicfilm as CF
     floor = lo if not rec.get("desk") and lo == CF.VOICE_LEAST_S - 2.0 else CF.least_of(lo)      # a paid voice counts from VOICE_LEAST_S, no share under it (length_of's 2 s are the film's frames against its voice)
-    if not floor <= sec <= hi * (1 + CF.LENGTH_OFF): add(0, f"length: {sec:.0f} s, a comic film runs {lo:.0f} to {hi:.0f} s", None)
+    told = sec - float(rec.get("tail") or 0)      # what lives on after the last word is counted apart (paintfilm.END_TAIL_S)
+    if not floor <= told <= hi * (1 + CF.LENGTH_OFF): add(0, f"length: {sec:.0f} s, a comic film runs {lo:.0f} to {hi:.0f} s", None)
     if q["has_video"][1] != SIZE: add(0, f"size: {q['has_video'][1]}, not {SIZE}", None)
     nb = SJ.bars(path)
     if nb >= 2: add(0, f"bars: {nb} s of the film stand between black bars", None)
@@ -373,7 +515,18 @@ def code_faults(path, rec):
         if not q["true_peak"][0]: add(0, f"loudness: its peak is {q['true_peak'][1]} dB", None)
         for a, d in silences(path):
             if d is not None and ordered(rec, a, d): continue
+            if rec.get("tail") and a >= sec - 2.0: continue      # the music has gone, softly, at the very end
             add(a, f"silent: nothing is heard for {d:.1f} s" if d is not None else "silent: nothing is heard from here to the end", {"line": line_at(clock, a)})
+    hole_soft = []
+    if q["has_audio"][0]:
+        try:
+            samples, sr = _read_audio_mono(path)
+            for a, d in holes(samples, sr, q["loudness"][1]):
+                if ordered(rec, a, d): continue
+                if rec.get("tail") and a >= sec - 2.0: continue
+                hole_soft.append(_at(a, f"quiet hole: sound falls low for {d:.1f} s"))
+        except Exception:
+            pass
     soft = []
     if stage:
         found, soft, fr = stage_faults(path, rec)
@@ -384,6 +537,7 @@ def code_faults(path, rec):
         for t, what in picture_faults(fr, sec):
             if painted and " picture changes in " in what: soft.append(_at(t, what)); continue      # 1 Jan 2027: its scenes run about 4.7 s on purpose (flowplan), 13 a minute: a measure, no fault, and no scene is painted anew for it
             add(t, what, mend_of_row(rows, _row_at(rows, clock, t)))
+    if hole_soft: soft = list(soft) + hole_soft
     out += lack_faults(rec)
     lines = clock.get("lines") or []; ws = clock.get("words") or []
     for n in rec.get("missed") or []:
@@ -453,21 +607,24 @@ def _eye(prompt): return _named(LOOK_SYSTEM, "painted film" in str(prompt).split
 STILLS, GRID = 24, (6, 4)       # one page of so many stills, so many across and down, each at SIDE
 LOOK_SYSTEM = "You look for what is broken in a drawn comic film. Reply with the JSON only."
 STILLS_Q = ("These are 24 numbered stills of ONE drawn comic film, in its order. Name ONLY what is broken in a still: an arm or a leg that is broken or bent the wrong way, a face left empty, "
-            "a word on the picture that cannot be read. Name nothing else. Beside that, in a second list \"misfit\", name at most five moments where a face, a gesture, a movement or the light contradicts what is said or done at that moment; say what it should be in a few words. "
-            "Answer ONLY with this JSON: {\"broken\": [{\"still\": <its number>, \"what\": \"<a few words>\"}], \"misfit\": [{\"still\": <its number>, \"is\": \"<what contradicts>\", \"should\": \"<what it should be>\"}]}; empty lists when none.")
+            "a word on the picture that cannot be read. Name nothing else. Beside that, in a second list \"misfit\", name at most five moments where a face, a gesture, a movement or the light contradicts what is said or done at that moment; say what it should be in a few words. In \"in\" say where the fault lies: \"painting\" when somebody or something looks wrong from the first picture of its scene on, \"picture\" when it is the movement, the face or the light. "
+            "Answer ONLY with this JSON: {\"broken\": [{\"still\": <its number>, \"what\": \"<a few words>\", \"in\": \"<painting or picture>\"}], \"misfit\": [{\"still\": <its number>, \"is\": \"<what contradicts>\", \"should\": \"<what it should be>\", \"in\": \"<painting or picture>\"}]}; empty lists when none.")
 WATCH_Q = ("This is ONE drawn comic film with its sound, from its first second to its last. Say ONLY what is broken in it, and at which second: a drawing that breaks, a word on the picture that cannot be read, "
-           "a voice or a sound that breaks off or jumps. Name nothing else. Beside that, in a second list \"misfit\", name at most five moments where a face, a gesture, a movement, the light or a sound contradicts what is said or done at that moment: a sound of the wrong kind, a sound too early or too late; say what it should be in a few words. "
-           "Answer ONLY with this JSON: {\"broken\": [{\"second\": <the second>, \"what\": \"<a few words>\"}], \"misfit\": [{\"second\": <the second>, \"is\": \"<what contradicts>\", \"should\": \"<what it should be>\"}]}; empty lists when none.")
+           "a voice or a sound that breaks off or jumps. Name nothing else. Beside that, in a second list \"misfit\", name at most five moments where a face, a gesture, a movement, the light or a sound contradicts what is said or done at that moment: a sound of the wrong kind, a sound too early or too late; say what it should be in a few words. In \"in\" say where the fault lies: \"painting\" when somebody or something looks wrong from the first picture of its scene on, \"picture\" when it is the movement, the face or the light, \"sound\" when it is heard. "
+           "Answer ONLY with this JSON: {\"broken\": [{\"second\": <the second>, \"what\": \"<a few words>\", \"in\": \"<painting, picture or sound>\"}], \"misfit\": [{\"second\": <the second>, \"is\": \"<what contradicts>\", \"should\": \"<what it should be>\", \"in\": \"<painting, picture or sound>\"}]}; empty lists when none.")
 GRAVE_WRONG = ("extra head or arm", "wrong person", "adult as child", "suddenly bare", "torn face", "wrong letters", "deed not as told")      # orders 766 and 768: one laughs at it, is disgusted or does not know who is who; never posted
 PICTURE_WRONG = GRAVE_WRONG + ("slides like a cutout", "hangs in the air", "still picture", "looks cheap", "wrong face or gesture", "cannot tell what happens", "looks made for children")
-SOUND_WRONG = ("silent blow", "too quiet", "too loud", "wrong mood", "words not understood", "sound at the wrong moment", "sounds made for children")
-MOMENTS_MOST = 4
-STRANGER_Q = ("You are a stranger who found this video by chance; you watch it once, with its sound. Retell its story in one plain sentence. Then name at most four moments that would make you leave: "
+SOUND_WRONG = ("silent blow", "too quiet", "too loud", "wrong mood", "words not understood", "sound at the wrong moment", "sounds made for children", "voice breaks off", "voice without the feeling", "wrong word")
+VOICE_NOTED = ("voice without the feeling", "wrong word")      # mend 5, VOICE-V4: after the pictures nothing is spoken again, so these are noted for this film and the next: no picture, no softer music
+PAINTING_WRONG = ("extra head or arm", "wrong person", "adult as child", "torn face", "wrong letters", "looks cheap", "looks made for children")      # what a new movement of the same painting does not take out (mend 7)
+MOMENTS_MOST, SOUNDS_LEAST = 4, 2      # so many moments of one answer; so many places the sound has in it, whatever the pictures fill
+STRANGER_Q = ("You are a stranger who found this video by chance; you watch it once, with its sound. Retell its story in one plain sentence. Then name at most four moments that would make you leave, and at most two more for the sound or the voice alone: "
               "the second, what looks or sounds wrong, and what you should see or hear instead in a few words. For the picture say one of (the first seven before all others): " + ", ".join(PICTURE_WRONG) + ". For the sound say one of: "
               + ", ".join(SOUND_WRONG) + ". Then the second at which you would leave for good, null when you would watch to the end. Do not praise and do not rate it. Answer ONLY with this JSON: "
               "{\"about\": \"<one sentence>\", \"moments\": [{\"second\": <the second>, \"wrong\": \"<one of the words>\", \"instead\": \"<a few words>\"}], \"gone\": <the second or null>}")
 WATCH_ROLE, WATCH_TOK = "gem_pro", 2000      # the whole film is watched by the strongest model that takes a film with its sound (models.ask_video), its answer room
-STANDIN = {"broken": [], "misfit": [], "why": "offline stand-in"}      # the answer of the default roads offline (WI_FAKE): nothing is asked of anybody
+WATCH_Q += VFT.ASK      # the third list of the same answer: voices that do not fit their people (voicefit)
+STANDIN = {"broken": [], "misfit": [], "voices": [], "why": "offline stand-in"}      # the answer of the default roads offline (WI_FAKE): nothing is asked of anybody
 
 def page(path, seconds, out):
     """One page of STILLS stills spread over the film (the middle of each STILLS-th part), each numbered from 1: a JPEG at out. The last picture is held for one part more: without it 5 of 14 lengths gave 23 stills, and such a film was never judged."""
@@ -577,9 +734,32 @@ def watch_inr(seconds, usual=False):
     if not usual:
         return need
     from whatifs import realprice
-    return realprice.usual("watch", need)
+    return realprice.usual("watch", need * M.look_share())
 
-def read_look(a, key, most):
+HEARD = re.compile(r"\b(?:sounds?|noises?|music|voices?|narrator|narration|hear[ds]?|audio|songs?|loud|louder|audible|inaudible|thuds?|speech)\b", re.I)
+def mark_of(given, text, still=False):
+    """Where a finding lies: "sound", "painting" or "picture" (mend 7). The look says it; where it does not, its words do. A page of stills has no sound."""
+    given = str(given or "").strip().lower()
+    if still: return "painting" if given == "painting" else "picture"
+    return given if given in ("sound", "painting", "picture") else "sound" if HEARD.search(text) else "picture"
+
+
+def sound_word(text):
+    """A look's own words for a wrong sound as one of the words the sound mend knows (SOUND_WRONG); "wrong sound" = another kind of sound than the moment needs."""
+    was = re.split(r" should be ", str(text), maxsplit=1)[0].lower(); has = lambda rx, s=was: re.search(rx, s)
+    if has(r"\b(?:voice|narrat|speech|sentence|speaker)") and has(r"break|broke|cut|jump|stop|skip|stutter|drop"): return "voice breaks off"
+    if has(r"wrong word|says? the wrong|mispronounc|misread"): return "wrong word"
+    if has(r"understood|unclear|mumbl|drown|cover"): return "words not understood"
+    if has(r"\b(?:early|late|before|after|moment|delay)"): return "sound at the wrong moment"
+    if has(r"\bloud"): return "too loud"
+    if has(r"\b(?:voice|narrat|speaker)") and has(r"flat|bored|dull|lifeless|feeling|calm|cheer|tone|emotion|cold|monoton"): return "voice without the feeling"
+    if has(r"\bno (?:sound|noise)|silent|without (?:a |any )?sound|missing"): return "silent blow"
+    if has(r"quiet|faint|inaudible|soft"): return "too quiet"
+    if has(r"music|mood|song|tune"): return "wrong mood"
+    return "voice breaks off" if has(r"breaks? off|cuts? off|\bjumps?\b") else "wrong sound"
+
+
+def read_look(a, key, most, marks=None):
     """[(number, what)] of what an answer names as broken; None = it cannot be read. Only "broken" is read: an answer that only praises adds nothing."""
     if isinstance(a, list) and len(a) == 1: a = a[0]
     if not isinstance(a, dict) or not isinstance(a.get("broken"), list): return None
@@ -593,10 +773,11 @@ def read_look(a, key, most):
             malformed = True
             continue
         out.append((n, what))
+        if marks is not None: marks.append(mark_of(x.get("in"), what, key == "still"))
     return None if malformed and not out else out
 
 
-def read_misfit(a, key, most):
+def read_misfit(a, key, most, marks=None):
     """[(number, "is ... should be ...")] of what an answer says does not fit the moment; None = it cannot be read. At most five rows are kept, and an answer without a "misfit" list is not read."""
     if isinstance(a, list) and len(a) == 1: a = a[0]
     if not isinstance(a, dict) or not isinstance(a.get("misfit"), list): return None
@@ -613,6 +794,7 @@ def read_misfit(a, key, most):
             malformed = True
             continue
         out.append((n, f"is {is_} should be {should}"))
+        if marks is not None: marks.append(mark_of(x.get("in"), is_ + " " + should, key == "still"))
     return None if malformed and not out else out[:5]
 
 
@@ -657,14 +839,19 @@ class _Looked(list):
         super().__init__(faults); self.misfits = list(misfits); self.watched = watched; self.stills = stills
 
 
-def _misfit_rows(rec, rows, clock, key, found, seconds):
+def _lies(m, of, what):
+    """A mend that says its fault lies in the painting, with the words of it."""
+    return dict(m, of=of, why=what) if of == "painting" and isinstance(m, dict) else m
+
+
+def _misfit_rows(rec, rows, clock, key, found, seconds, marks=()):
     """What the two looks named does not fit, each a row of the mend round with its "is ... should be ..." as why."""
     out = []
-    for k, why in found or []:
+    for z, (k, why) in enumerate(found or []):
         t = still_s(int(k), seconds) if key == "still" else float(k)
         m = _mend(rec, rows, _row_at(rows, clock, t))
         if m is not None:
-            m = dict(m, why=why, at=round(t, 1), **({key: int(k) if key == "still" else round(float(k), 1)}))
+            m = dict(m, why=why, at=round(t, 1), **({"of": marks[z]} if z < len(marks) and marks[z] != "picture" else {}), **({key: int(k) if key == "still" else round(float(k), 1)}))
             out.append(m)
     return out
 
@@ -682,10 +869,10 @@ def looks(p, rec, fid, seconds, see=None, watch=None, only=""):
         if only != "watch":
             room(stills_inr(first=only == "stills"), "the look at its stills")
             a = (see or (_see_other if OTHER else _see))(page(p, seconds, os.path.join(d, "page.jpg")), _still_prompt(rec, seconds), fid)
-            broken = read_look(a, "still", STILLS)
+            marks, lie = [], []; broken = read_look(a, "still", STILLS, marks)
             if broken is None: raise Void("the look at its stills could not be read")
-            for k, what in broken: t = still_s(int(k), seconds); out.append((_at(t, f"still {int(k)}: {what} (a look)"), _mend(rec, rows, _row_at(rows, clock, t))))
-            misfits += _misfit_rows(rec, rows, clock, "still", read_misfit(a, "still", STILLS) or [], seconds)
+            for (k, what), of in zip(broken, marks): t = still_s(int(k), seconds); out.append((_at(t, f"still {int(k)}: {what} (a look)"), _lies(_mend(rec, rows, _row_at(rows, clock, t)), of, what)))
+            misfits += _misfit_rows(rec, rows, clock, "still", read_misfit(a, "still", STILLS, lie) or [], seconds, lie)
         if out or only == "stills": return _Looked(out, misfits, watched=False)
         have = float(G.production_room_inr())
         need, call_room = look_room(have, seconds)
@@ -694,10 +881,13 @@ def looks(p, rec, fid, seconds, see=None, watch=None, only=""):
         small = SJ.copy_of([(str(p), 0.0, float(seconds))], os.path.join(d, "small.mp4"))
         kw = {"room": call_room} if call_room is not None and call_room != WHOLE_ROOM_TOK else {}
         a = (watch or _watch)(small, _named(WATCH_Q, _is_painted(rec)), seconds, fid, **kw)
-        broken = read_look(a, "second", seconds)
+        marks, lie = [], []; broken = read_look(a, "second", seconds, marks)
         if broken is None: raise Void("the look at the whole film could not be read")
-        for t, what in broken: out.append((_at(t, f"{what} (a look)"), _mend(rec, rows, _row_at(rows, clock, t))))
-        misfits += _misfit_rows(rec, rows, clock, "second", read_misfit(a, "second", seconds) or [], seconds)
+        VFT.note(fid, a, seconds)
+        loud = [x for x, of in zip(broken, marks) if of == "sound"]      # a voice or a sound that breaks off holds no film and buys no picture: it goes to the sound mend beside the misfits
+        for (t, what), of in zip(broken, marks):
+            if of != "sound": out.append((_at(t, f"{what} (a look)"), _lies(_mend(rec, rows, _row_at(rows, clock, t)), of, what)))
+        misfits += _misfit_rows(rec, rows, clock, "second", loud, seconds, ["sound"] * len(loud)) + _misfit_rows(rec, rows, clock, "second", read_misfit(a, "second", seconds, lie) or [], seconds, lie)
     return _Looked(out, misfits, stills=only != "watch")
 
 
@@ -709,16 +899,18 @@ def read_moments(rows, seconds):
         except (TypeError, KeyError, ValueError, AttributeError): continue
         kind = "picture" if wrong in PICTURE_WRONG else "sound" if wrong in SOUND_WRONG else ""
         if kind and 0 <= t <= seconds: out.append({"second": t, "kind": kind, "wrong": wrong, "instead": scrub(str(x.get("instead") or "")).strip()[:80]})
-    return sorted(out, key=lambda m: m["wrong"] not in GRAVE_WRONG)[:MOMENTS_MOST]      # a grave fault is never the one that falls off the end
+    out = sorted(out, key=lambda m: m["wrong"] not in GRAVE_WRONG)      # a grave fault is never the one that falls off the end
+    got, rest = out[:MOMENTS_MOST], [m for m in out[MOMENTS_MOST:] if m["kind"] == "sound"]
+    return got + rest[:max(0, SOUNDS_LEAST - sum(m["kind"] == "sound" for m in got))]
 
 
 def viewer_question(hit="", who=""):
-    """V1, ONE VIEWER: the stranger's question with its two lines more, the direction at its head; who = the film's own viewer (tellkind.one), else the channel's."""
+    """V1, ONE VIEWER: the stranger's question with its two lines more, the direction at its head; who = the film's own viewer (tellkind.one), else the channel's. hit = not told to him any more (1 Jan 2027): a film nobody
+    shows him is no measure; the long film is held beside a real hit that is SEEN (besidehit.look)."""
     from whatifs import tellkind as TK
-    named = f'"{hit}"' if hit and hit != DIR.NAMELESS else DIR.NAMELESS
     q = STRANGER_Q.replace("Do not praise and do not rate it. ",
                            "Do not praise and do not rate it, except to answer two last questions. "
-                           f"Is this viral-worthy beside the named hit of its kind, {named}: yes or no, and the one thing that decides it, with the second where it shows. "
+                           "Is this viral-worthy: would a million people who have never heard of this channel stay to its end and send it on: yes or no, and the one thing that decides it, with the second where it shows. "
                            "Which second would you send to a friend? ")
     if who := who or (TK.one(be=True) and f"{TK.one(be=True)}\n{TK.hook()}\n"): q = f"{who} " + q.replace("You are a stranger who found this video by chance; you watch it once", "You found this video by chance; you watch it once", 1).replace("Then the second at which you would leave", "Would somebody of 25 think this is made for children? Every such place is one of these moments, named before all others. Then the second at which you would leave", 1).replace("Which second would you send to a friend? ", f"Which second would you send to a friend? {TK.HE_IS_IN_IT['he_viewer']} In every stretch of half a minute: did you get something, and want the next thing more than before? Name the second of each stretch that gave you nothing new, or only what every such film gives. ", 1)
     return DIR.head(q.replace('"gone": <the second or null>}', '"gone": <the second or null>, "viral": "yes" or "no", "thing": "<the one thing>", "thing_at": <its second>, "send": <the second you would send>' + (', "me": "yes" or "no", "me_from": <the second or null>, "others_from": <the second or null>, "empty": [{"second": <the second>, "why": "<a few words>"}]' if who else "") + "}"))
@@ -782,7 +974,7 @@ def stranger(p, fid, seconds, watch=None, hit="", who=""):
 
 def told(s):
     """A stranger's words as they stand on the film's row."""
-    viral = [] if s.get("viral") is None else [f"viral-worthy beside the hit: {'yes' if s['viral'] else 'no'}" + (f", {s['thing']}" if s.get("thing") else "") + (f"; would send second {s['send']}" if s.get("send") is not None else "")]
+    viral = [] if s.get("viral") is None else [f"viral-worthy: {'yes' if s['viral'] else 'no'}" + (f", {s['thing']}" if s.get("thing") else "") + (f"; would send second {s['send']}" if s.get("send") is not None else "")]
     return "a stranger: " + "; ".join([s["about"]] + [f"would leave at {x['second']} s: {x['why']}" for x in s["leave"]] + [f"lost at {x['second']} s: {x['why']}" for x in s["lost"]]
                                       + [f"at {x['second']:g} s {x['wrong']}" for x in s.get("moments") or []] + ([f"would leave for good at {s['gone']:g} s"] if s.get("gone") is not None else []) + viral + [x for x in (DIR.not_his(s),) if x])
 

@@ -28,12 +28,18 @@ def _good_reader_caller(good_count: int, usd: float = 0.01):
     return call, calls
 
 
+def _own_right(prompt):
+    """1 Jan 2027: the ten pairs on our own painting, all seen (their own tests: tests/test_watchers_1jan.py)."""
+    bad = next(p["bad"] for p in LE.OWN_PAIRS if LE.own_prompt(p)[1] == prompt); return json.dumps({x: "broken" if x == bad else "fine" for x in "AB"})
+
+
 def _good_judge_caller(good_count: int, usd: float = 0.01):
     """Returns a fake judge caller that checks two valid PNG images and answers good_count of 8 pairs right."""
     calls = []
 
     def call(exam_role, cand, system, prompt, images=None):
         assert images and len(images) == 2
+        if prompt.startswith("OWN PAINTING"): return _own_right(prompt), usd
         for mime, b64 in images:
             assert mime == "image/png"
             im = Image.open(io.BytesIO(base64.b64decode(b64)))
@@ -110,6 +116,7 @@ def test_better_new_version_goes_in_and_equal_score_also_goes_in():
 
     def caller(exam_role, c, system, prompt, images=None):
         assert images and len(images) == 2
+        if prompt.startswith("OWN PAINTING"): return _own_right(prompt), 0.005
         idx = counts.get(c["model"], 0)
         counts[c["model"]] = idx + 1
         pair = LE.JUDGE_PAIRS[idx]

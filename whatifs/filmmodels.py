@@ -25,6 +25,23 @@ def _makers():
     return tuple(getattr(PICS.StandIn, "CLIPS", None) or SC.STAND_INS)      # scout.STAND_INS writes the same two out (a test may stand a function in for the class)
 
 
+def movers():
+    """The paid makers the cells MOVERS and GREAT_MOVERS name for a painted film's scenes, gone or not (movers.py)."""
+    from whatifs import movers as MV
+    return MV.named() + [k for k in [MV.great_named()] if k and k not in MV.named()]
+
+
+def mover_of(kind):
+    """The name in the cell MOVERS under which this kind is bought (an upright kind stands under its wide one's), "" = none."""
+    from whatifs import movers as MV
+    return next((n for n in movers() if kind in (n, MV.shape(n, True), MV.shape(n, False))), "")
+
+
+def watched():
+    """Every clip maker looked up each week: the story films' own and those of MOVERS."""
+    return tuple(dict.fromkeys([*_makers(), *movers()]))
+
+
 def clip_order(clips=None):
     """The clip makers a film asks, in their order, without one that is gone ([] = both are gone)."""
     gone = clip_gone(); return [k for k in (clips or _makers()) if k not in gone]
@@ -38,6 +55,8 @@ def clip_maker():
 def _name(kind):
     from whatifs import samplekinds as SK
     m = str(SK.KINDS.get(kind, {}).get("model") or kind)
+    for word, name in (("mischief", "Mischief"), ("longcat", "LongCat")):
+        if word in m: return name
     return "HeyGen" if "heygen" in m else "MiniMax" if "minimax" in m else m.split("/")[0]
 
 
@@ -55,6 +74,21 @@ def clip_ended(kind, now=None):
     cost = f"a film costs about Rs {abs(d):.0f} {'more' if d > 0 else 'less'}" if abs(d) >= 0.5 else "a film costs about the same"
     NT.send("text_model_new", f"The clip maker {_name(kind)} stopped making clips. Your films' clips are made by {_name(left[0])} from now on: {cost}. Nothing for you to do.",
             default="the other maker makes the clips", dedupe_key=f"clip_gone|{kind}|{gone[kind]}")
+    return True
+
+
+def mover_ended(name, now=None):
+    """A maker of MOVERS answered that its model is gone: kept with the day, told once; the films go to the next maker on the list by themselves."""
+    from whatifs import movers as MV, notify as NT
+    gone = clip_gone()
+    if name in gone: return False
+    gone[name] = (now or now_utc()).strftime("%Y-%m-%d"); set_setting("CLIP_GONE", json.dumps(gone, sort_keys=True))
+    log(f"clip maker {name} answered that its model is gone: no film asks it again until fal lists it again", "WARN")
+    more = MV.paid()
+    if name not in MV.named():
+        NT.send("text_model_new", f"The clip maker {_name(name)}, which made your films' greatest scenes, stopped. Google's film maker makes them again, as before. Nothing for you to do.", default="Google makes them", dedupe_key=f"mover_gone|{name}|{gone[name]}"); return True
+    NT.send("text_model_new", f"The clip maker {_name(name)}, which moves your films' scenes when the film machine cannot, stopped. " + (f"{_name(more[0])} takes its place. Nothing for you to do." if more else
+            "No other one stands behind the film machine now, so a film waits on a day that machine is shut. Nothing for you to do."), default="the next maker on the list", dedupe_key=f"mover_gone|{name}|{gone[name]}")
     return True
 
 
@@ -128,7 +162,7 @@ def voice_ended(mid, status):
     from whatifs import eleven as EL, notify as NT
     kind = next((k for k in VOICES if EL.TTS[k[9:]] == mid), "")
     if voice_second(kind):      # 1 Jan 2027: a second model stands ready: it speaks by itself once this one refuses
-        return "" if voice_gone(kind) else NT.send("text_model_new", f"fal says the voice model of your films ({mid}) is {status}. The day it stops, a second model speaks for your films by itself, with the same narrator. Nothing for you to do.",
+        return "" if voice_gone(kind) else NT.send("text_model_new", f"fal says the voice of your films ({mid}) is {status}. The day it stops, a second voice service speaks for your films by itself, with the same narrator. Nothing for you to do.",
                                                    default="the second model takes over by itself", dedupe_key=f"voice_ending|{mid}|{status}")
     return NT.send("model_dead", f"The voice model of your films ({mid}) is {status} on fal's list. No other voice speaks in its place by itself, so the films wait for it; "
                    "a new voice model is chosen only by ear: give this card to a coding assistant.", default="the films wait for their voice", dedupe_key=f"voice_model|{mid}")

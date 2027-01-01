@@ -48,3 +48,16 @@ def test_the_strangers_look_of_january_finds_its_room(road, january, monkeypatch
 def test_a_film_of_january_killed_once_is_finished(road, january, monkeypatch, name, nth):      # noqa: F811
     monkeypatch.setattr(core, "WORK", road.wd + "_books"); paid = []
     ended = RW._film_walk(road, january, monkeypatch, 525.0, paid=paid, die_at=(name, nth)); assert ended == "film done", (ended, paid)
+
+
+def test_a_look_with_little_money_left_is_asked_smaller_and_holds_no_film(road, january, monkeypatch):      # noqa: F811
+    """1 Jan 2027: the film has just enough for the stills and the smallest look that can be read. Until this day the stills were not counted in the look's room, so every film whose look had to be made
+    smaller was held for the price of its stills. (Our own look is never left out for money: the door would then pay both looks itself, and that is dearer.)"""
+    from whatifs import comiccheck as CC, comicfilm as CF
+    monkeypatch.setattr(core, "WORK", road.wd + "_books"); paid, top = [], []; stop = CF.stop
+    def tight(p, after=""):
+        if not top and p.get("step") == "check": top.append(CF._had(p["id"]) + CF.rest_inr(p, "check") + CC.stills_inr(first=True) + CC._watch_room_cost(CC.ROOM_MIN_TOK, 525.0) + 0.5)
+        return top[0] if top else stop(p, after)
+    monkeypatch.setattr(CF, "stop", tight)
+    ended = RW._film_walk(road, january, monkeypatch, 525.0, paid=paid)
+    assert ended == "film done" and top and paid.count("check") == 1 and paid.count("door") == 1 and CF._had("") <= top[0] + 0.01, (ended, top, paid)

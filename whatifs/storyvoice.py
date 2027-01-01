@@ -31,6 +31,23 @@ PACE_MOST = 1.1                                 # ... and then all of it a littl
 
 OTHER = "Caleb"      # who speaks for a figure whose voice is the narrator's in this film
 
+SLOW_MOST, NEVER_FASTER, TIMELESS = 1.06, ("LOVE", "UNCANNY"), re.compile(r"awe|dread|love|loving|tender|longing", re.I)      # 1 Jan 2027: a passage told slower than the book's range is told faster by so much at most; never where the slowness is the feeling
+def _pace_of(words, tones, kind=""):
+    """How much faster a narrator's passage is laid: 1 = as it was spoken. Counted while they speak: a pause is no slowness."""
+    if len(words) < 8 or kind in NEVER_FASTER or any(TIMELESS.search(str(t or "")) for t in tones): return 1.0
+    held = sum(max(0.0, b[1] - a[2] - BR.PAUSE_S) for a, b in zip(words, words[1:])); told = len(words) / max(.1, words[-1][2] - words[0][1] - held)
+    return round(min(SLOW_MOST, max(1.0, ST.PACE[0] / told)), 3)
+
+def _ear(text, ear):
+    """The words as they are sent: a name the paper spells for the ear (people's "ear") is sent so."""
+    for name, said in (ear or {}).items(): text = re.sub(r"(?<!\w)" + re.escape(name) + r"(?!\w)", lambda _m: said, text)
+    return text
+
+def _eye(word, ear):
+    """... and as they are shown: the name's true spelling."""
+    for name, said in (ear or {}).items(): word = re.sub(r"(?<!\w)" + re.escape(said) + r"(?!\w)", lambda _m: name, word)
+    return word
+
 def voices(st):
     """{speaker: the seller's voice}: the narrator speaks with the Shorts' own voice (cell SHORT_VOICE_D), a figure with the one of its kind, or with the narrator's own."""
     from whatifs import eleven as EL
@@ -42,7 +59,7 @@ def voices(st):
         v = EL.figure_voice(SS.CAST[kind]) if SS.CAST[kind] else mine
         if SS.CAST[kind] and v in used:
             v = next((c for c in (OTHER, EL.CLOSEST.get(v), *EL.LASTING) if c and c not in used), v)
-        out[f["id"]] = v; used.add(v)
+        out[f["id"]] = f["own"] if f.get("own") in EL.KIDS else v; used.add(v)      # own: a child's own voice (comicfilm._story); the one behind it is given to nobody else
     return out
 
 def _units(st):
@@ -50,15 +67,25 @@ def _units(st):
     from whatifs.voice import Unit
     out, spoke = [], set()
     for k, b in enumerate(st["beats"], 1):
-        for l in b["lines"]: u = Unit(l["say"], speaker=l["who"], beat=k, direction=l["tone"]); u.mark, u.heard = MARKS.get(l["tone"], "") or TOLD.get(str(l["tone"]).strip().lower(), "") or _own_word(l["tone"]) or (PLAIN if l["who"] in spoke else ""), l.get("heard", ""); spoke.add(l["who"]); u.mark = BR.brief(u.mark) if BR.few([l["say"]]) else u.mark; out.append((u, bool(l.get("spare"))))
+        for l in b["lines"]: u = Unit(_ear(l["say"], st.get("ear")), speaker=l["who"], beat=k, direction=l["tone"]); u.mark, u.heard = MARKS.get(l["tone"], "") or TOLD.get(str(l["tone"]).strip().lower(), "") or _own_word(l["tone"]) or (PLAIN if l["who"] in spoke else ""), l.get("heard", ""); spoke.add(l["who"]); u.mark = BR.brief(u.mark) if BR.few([l["say"]]) else u.mark; out.append((u, bool(l.get("spare"))))
     if BR.on():      # T1: the narrator's passage is one request with one mark at its head (breath.py)
+        before = tuple(st.get("before") or ())      # the marks of the narrator's passage before this one; for a piece of a long film those the piece before it ended with
         for n, run in enumerate(BR.passages(BR.of_story(st))):
             for i in run: out[i][0].passage = n
             if out[run[0]][0].speaker == ST.NARRATOR:
                 said = BR.of_story(st)
                 for i, w in zip(run, BR.turns([dict(said[i], tone=out[i][0].direction) for i in run])): u = out[i][0]; u.mark, u.take, u.stab = w, n, BR.STABILITY      # RULES 72: his feeling turns inside the one take
                 out[run[0]][0].mark = BR.mark([out[run[0]][0].direction], st.get("power"), BR.few(out[i][0].text for i in run))
+                if st["uneven"] if "uneven" in st else BR.uneven():      # a film keeps the reading its first piece was paid in
+                    items = [dict(said[i], tone=out[i][0].direction) for i in run]; marks, joined = BR.weighed(items, BR.turns(items)); low = BR.lands(items)
+                    for j, i in enumerate(run): u = out[i][0]; u.mark, u.lands, u.sent = marks[j], j == low, u.text.rstrip()[:-1] + "," if j in joined else None
+                    out[run[0]][0].mark = BR.fresh(BR.head(items, st.get("power"), bool(st.get("first")) and n == 0), before); before = (out[run[0]][0].mark, next(u.mark for i in reversed(run) if (u := out[i][0]).mark))
     return out
+
+def last_marks(st):
+    """The first and the last mark of the narrator's last passage in a story; he says nothing in it: what stood before it."""
+    us = [u for u, _s in _units(st) if u.speaker == ST.NARRATOR and getattr(u, "take", None) is not None]; marks = [u.mark for u in us if u.take == us[-1].take and u.mark]
+    return (marks[0], marks[-1]) if marks else tuple(st.get("before") or ())
 
 def _part(secs, mine, lead, tail):
     """One run of shots without a silence in it: (its lines' starts, its shots' lengths). A line begins on the shot it belongs to. Words that need more than the whole run make their own shots longer, from the one they begin on to the one the next words
@@ -120,17 +147,24 @@ def lifts(parts, who):
         out.append(min(LIFT_DB, max(0.0, float(np.median(others)) - FLOOR_DB - d)) if others and d is not None else 0.0)
     return out
 
+HEARD_HZ = (200.0, 4000.0)      # 1 Jan 2027: a line's level is measured where a phone and an ear hear it: a deep voice, loud only in its lowest tones, counted as loud and came out too soft
+def _where_heard(a, sr):
+    """What of a line lies in HEARD_HZ."""
+    if len(a) < 64: return a
+    n = 1 << int(np.ceil(np.log2(2 * len(a)))); f = np.fft.rfftfreq(n, 1 / sr); lo, hi = HEARD_HZ; g = np.clip((f - lo * .85) / (lo * .15), 0, 1) * np.clip((hi * 1.15 - f) / (hi * .15), 0, 1); return np.fft.irfft(np.fft.rfft(a, n) * g, n)[:len(a)]
+
+
 def _speaking_db(x):
     """How loud a line is on its speaking steps (10 ms RMS steps over -30 dB under the line's own upper quarter: its pauses do not count). None = nothing is there."""
     from whatifs import voice as V
-    a = np.asarray(x, np.float64).ravel(); w = max(1, int(0.01 * V.SR)); m = len(a) // w
+    a = np.asarray(x, np.float64).ravel(); a = _where_heard(a, V.SR) if BR.new_sound() else a; w = max(1, int(0.01 * V.SR)); m = len(a) // w
     if not m: return 20 * float(np.log10(np.sqrt(np.mean(a ** 2)) + 1e-12)) if len(a) and np.max(np.abs(a)) > 1e-9 else None
     r = np.sqrt(np.mean(a[:m * w].reshape(m, w) ** 2, axis=1)); top = float(np.sqrt(np.mean(np.sort(r)[::-1][:max(1, int(np.ceil(m / 4)))] ** 2)))
     if top <= 1e-12: return None
     sp = r[r > top * 10 ** (-30 / 20)]
     return 20 * float(np.log10(np.sqrt(np.mean(sp ** 2)) + 1e-12)) if len(sp) else None
 
-LEVEL_DB, QUIET_DB, LOUD_DB = 1.5, 4.0, 3.0      # so far may a line lie from its speaker's median: an ordinary one, a quiet one under it, a loud one over it
+LEVEL_DB, QUIET_DB, LOUD_DB = 1.0, 1.0, 3.0      # so far may a line lie from its speaker's median: any calm one, a quiet one too (1 Jan 2027: a whisper is heard by its breath, not by being lost under the music), a loud one over it
 QUIET_TONES, LOUD_TONES = ("whisper", "quiet", "low", "soft", "close", "hush", "tender", "breath", "breaking", "murmur", "sad"), ("shout", "yell", "scream", "loud", "angry", "panic", "surprised", "laugh", "furious")
 
 def speaker_gains(parts, who, tones=()):
@@ -143,7 +177,7 @@ def speaker_gains(parts, who, tones=()):
         med = float(np.median(mine))
         for i, d in enumerate(db):
             if who[i] != sp or d is None: continue
-            tone = str(tones[i] if i < len(tones) else "").lower(); lo = QUIET_DB if any(w in tone for w in QUIET_TONES) else LEVEL_DB; hi = LOUD_DB if any(w in tone for w in LOUD_TONES) else LEVEL_DB
+            tone = str(tones[i] if i < len(tones) else "").lower(); level, quiet = (LEVEL_DB, QUIET_DB) if BR.new_sound() else (1.5, 4.0); lo = quiet if any(w in tone for w in QUIET_TONES) else level; hi = LOUD_DB if any(w in tone for w in LOUD_TONES) else level
             out[i] = max(-24.0, min(24.0, min(max(d, med - lo), med + hi) - d))
     return out
 
@@ -157,12 +191,27 @@ def _faster(x, pace, base):
 
 KEPT = ("kept_voice.wav", "kept_voice.json")      # the spoken story beside the film's pieces, in their archive too (storypics.save): a job that was killed after its voice had to pay it again (25 Dec 2026)
 AGE_FILTERS = {      # 27 Dec 2026: heard and judged by ear per voice kind of storysound.CAST (every other kind and NARRATOR: untouched byte for byte)
-    "CHILD": "rubberband=pitch=1.33484:formant=shifted:pitchq=quality:channels=together",
+    "HUGE": "rubberband=pitch=0.81:formant=shifted:pitchq=quality:channels=together,aecho=0.9:0.6:45|80:0.16|0.09",      # 1 Jan 2027: a being the paper marks "huge": its own voice, larger, with a short room behind the word; never a second voice under it
+    "CHILD": "rubberband=pitch=1.33484:formant=shifted:pitchq=quality:channels=together",      # only where no pair was measured (lifts_of)
     "MAN": "rubberband=pitch=0.89090:formant=shifted:pitchq=quality:channels=together",
     "OLDMAN": "rubberband=pitch=0.89090:formant=shifted:pitchq=quality:channels=together,vibrato=f=6:d=0.12",
     "OLDWOMAN": "rubberband=pitch=0.94387:formant=preserved:pitchq=quality:channels=together,vibrato=f=7:d=0.18,tremolo=f=6.5:d=0.18",
 }
 AGE_LEAD_S, AGE_TAIL_S, AGE_PAD_S, AGE_EDGE_S = 0.05, 0.12, 0.2, 0.03
+# 1 Jan 2027: the seller's lasting voices hold no child, so a child of nine was heard as a grown woman. Who is a child or a teen (a figure's "age", else its voice CHILD) is made younger by two measures:
+# a shorter throat (the formants) and a higher pitch, cells VOICE_CHILD_THROAT and VOICE_CHILD_PITCH: the pair for nine years, chosen by ear of four (1 Jan 2027: 1.18 and 1.45 let the work on it be heard, more
+# is a toy, none is a grown woman). More of it for a smaller child, less for a bigger one (YOUNG). One pair a person for the whole film, so nobody's voice jumps between two pieces.
+YOUNG = ((5, 1.25), (9, 1.0), (13, 0.6), (17, 0.3))      # years -> how much of the pair: 1.16 and 1.375 at five, 1.08 and 1.18 at thirteen
+CHILD_YEARS, TEEN_YEARS = 9, 15      # who is called a child or a teen and no more
+CHILD_BAND = (240.0, 310.0)      # Hz: where the median of a child's calm lines ends; a voice that is high already is pushed no further
+TEEN_MOST = {"he": 190.0, "she": 260.0}      # ... and the most for a teen, by the voice it is made from
+CHILD_PITCH_MOST, LOW_VOICE_HZ = 1.45, 170.0      # from here on the work on it is heard; a voice under this is a man's
+VOICE_HZ = {"Jade": 211.0, "Elara": 208.0}      # measured on their own calm takes (24 Dec 2026): what is taken while a piece holds no calm line of theirs
+CHILD_LINE = (230.0, 330.0)      # Hz: a calm line of a child that comes out outside this is made once more, nearer; a cried or whispered one stays as it was acted
+CHILD_LID_DB, CHILD_EDGE = 4.0, "equalizer=f=3900:t=h:w=2400:g=-2.5"      # a child's shout lies at most so far over its own speech, and a little less of it where it cuts (3 to 5 kHz)
+SHOUT_S = 0.4      # ... measured over so long: a shouted word, not one vowel
+CALM_LEAST_S = 0.8      # so much calm voiced speech is needed for a measure of its own
+CRIED = ("quick", "surpris", "breathless", "rising", "breaking", "laugh", "whisper", "shout", "yell", "loud", "excite", "afraid", "scare", "terrif", "panic", "angr", "furious", "scream", "cry", "cries", "cried", "sob", "begs", "begg", "urgen", "desperat", "triumph", "delight", "thrill", "defian", "tear")      # the beginnings of the words for a line that is not said calmly
 GAP_AFTER_S, GAP_BEFORE_S, GAP_MIN_S = 0.25, 0.12, 0.3
 _SOUND_TAG_RE = re.compile(r"\b(laugh\w*|chuckle\w*|giggle\w*|snort\w*|sigh\w*|breath\w*|exhal\w*|inhal\w*|gasp\w*|sob\w*|cry\w*|weep\w*|pant\w*|cough\w*|groan\w*|yawn\w*|huff\w*|puff\w*|sniff\w*)\b", re.I)
 _HAS_RB = None
@@ -181,6 +230,65 @@ def has_rubberband():
     return _HAS_RB
 
 
+def voice_hz(x, sr):
+    """(the median pitch in Hz of what is voiced in x, the seconds it was read from); (0.0, 0.0) = nothing voiced."""
+    x = np.asarray(x, np.float64); step = max(1, int(sr // 16000)); n = (len(x) // step) * step
+    if n: x = x[:n].reshape(-1, step).mean(1)
+    sr = sr / step; w, h = int(0.045 * sr), int(0.01 * sr); lo, hi = int(sr / 600), int(sr / 75)
+    if len(x) < w + h: return 0.0, 0.0
+    loud = 0.5 * float(np.sqrt(np.mean(x ** 2))); got = []
+    for i in range(0, len(x) - w, h):
+        f = x[i:i + w]
+        if loud <= 0 or np.sqrt(np.mean(f ** 2)) < loud: continue
+        a = np.fft.irfft(np.abs(np.fft.rfft((f - f.mean()) * np.hanning(w), 2 * w)) ** 2)[:w]; k = lo + int(np.argmax(a[lo:hi]))
+        if a[0] > 0 and a[k] > 0.35 * a[0]: got.append(sr / k)
+    return (float(np.median(got)), len(got) * h / sr) if got else (0.0, 0.0)
+
+
+def lift_of(years, hz):
+    """(throat, pitch) for somebody of so many years whose calm lines lie at hz (0 = not measured)."""
+    share = float(np.interp(years, *zip(*YOUNG))); t, p = (max(1.0, min(CHILD_PITCH_MOST, 1 + (x - 1) * share)) for x in (S("VOICE_CHILD_THROAT", float), S("VOICE_CHILD_PITCH", float)))
+    lo, hi = CHILD_BAND if years < 13 else (0.0, TEEN_MOST["he" if 0 < hz < LOW_VOICE_HZ else "she"])
+    if hz > 0:
+        if hz * p > hi: p = max(1.0, hi / hz)
+        elif hz * p < lo: p = min(CHILD_PITCH_MOST, lo / hz)
+    return round(t, 4), round(p, 4)
+
+
+def younger(t, p, sr):
+    """The filters of it: first throat and pitch up together, then the pitch alone to where it belongs. Without rubberband the plain way: played faster, its time given back; coarser, yet never a grown voice."""
+    if has_rubberband(): return ",".join(f"rubberband=pitch={x:.5f}:formant={f}:pitchq=quality:transients=smooth:channels=together" for x, f in ((t, "shifted"), (p / t, "preserved")))
+    f = (t * p) ** 0.5; return f"asetrate={int(round(sr * f))},aresample={sr},atempo={1 / f:.5f}"
+
+
+def ages_of(st):
+    """{figure: years} of who is under 18: by its own "age" (years, "child", "teen"), else a figure that speaks with the voice CHILD is a child."""
+    def years(f):
+        a = f.get("age"); a = {"child": CHILD_YEARS, "teen": TEEN_YEARS, "grown": 99}.get(a, a)
+        return a if isinstance(a, int) and not isinstance(a, bool) else CHILD_YEARS if str(f.get("voice") or "").upper() == "CHILD" else 99
+    return {str(f.get("id") or ""): n for f in st.get("figures") or () if (n := years(f)) < 18}
+
+
+def _calm(row, meta): return not any(w.startswith(CRIED) for w in re.findall(r"[a-z]+", str((meta or {}).get("direction") or row.get("direction") or "").lower()))
+
+
+def lifts_of(raw, sr, rows, ages, metas=None, had=None, sold=None):
+    """{figure: [throat, pitch]} for who is young: what the film has for it already (had), else measured on its calm lines here, else from its seller's voice (VOICE_HZ), else on all its lines."""
+    from whatifs import eleven as EL
+    out = {}
+    for who, age in (ages or {}).items():
+        voice = str((sold or {}).get(who) or (sold or {}).get(who.upper()) or "")      # the seller's side writes the speakers in capitals
+        if voice in EL.KIDS: continue      # a child's own voice: never bent
+        mine = [(r, metas[i] if metas and i < len(metas) else None) for i, r in enumerate(rows) if str(r.get("speaker") or "").upper() == who.upper()]
+        if not mine: continue
+        if isinstance((had or {}).get(who), (list, tuple)) and len(had[who]) == 2: out[who] = [float(x) for x in had[who]]; continue
+        part = lambda rs: np.concatenate([raw[int(float(r["start"]) * sr):int(float(r["end"]) * sr)] for r in rs]) if rs else np.zeros(0, np.float32)
+        hz, s = voice_hz(part([r for r, m in mine if _calm(r, m)]), sr)
+        if s < CALM_LEAST_S: hz = VOICE_HZ.get(voice) or voice_hz(part([r for r, _m in mine]), sr)[0]
+        out[who] = list(lift_of(age, hz)); log(f"storyvoice: the voice of somebody of {age} years lay at {hz:.0f} Hz: throat {out[who][0]:g}, pitch {out[who][1]:g}", "INFO")
+    return out
+
+
 def _has_sound_tag(meta, row):
     """True when a line's own mark, direction, events/curve/tag, or inline [tag] asks for a sound (laugh, breath, sigh, etc.)."""
     m = meta or {}
@@ -192,7 +300,16 @@ def _has_sound_tag(meta, row):
     return any(_SOUND_TAG_RE.search(p) for p in parts if p)
 
 
-def _filter_piece(seg, sr, af):
+def _set_in_time(y, seg, sr):
+    """y moved by up to 40 ms so that its loudness runs with seg's: the filters give the sound back some 10 ms early or late, and a mouth would show it."""
+    h = max(1, int(0.002 * sr)); m = min(len(y), len(seg)) // h; k = 20
+    if m <= 4 * k: return y
+    a, b = (np.sqrt(np.mean(np.asarray(v[:m * h], np.float64).reshape(m, h) ** 2, 1)) for v in (seg, y)); a, b = a - a.mean(), b - b.mean()
+    d = max(range(-k, k + 1), key=lambda j: (float(np.dot(a[k:m - k], b[k + j:m - k + j])), -abs(j))) * h
+    return y if not d else np.concatenate([y[d:], np.zeros(d, y.dtype)]) if d > 0 else np.concatenate([np.zeros(-d, y.dtype), y[:d]])
+
+
+def _filter_piece(seg, sr, af, align=False):
     """Treat one line's slice through ffmpeg with 0.2 s leading silence pad, exact sample length, matched RMS, and 30 ms soft edges."""
     import soundfile as sf
     n = len(seg)
@@ -207,9 +324,11 @@ def _filter_piece(seg, sr, af):
         if y.ndim > 1: y = y.mean(1).astype(np.float32)
     y = y[pad:pad + n]
     if len(y) < n: y = np.pad(y, (0, n - len(y))).astype(np.float32)
+    if align: y = _set_in_time(y, seg, sr)
     r_in = float(np.sqrt(np.mean(np.asarray(seg, np.float64) ** 2)))
     r_out = float(np.sqrt(np.mean(np.asarray(y, np.float64) ** 2)))
     if r_in > 1e-9 and r_out > 1e-9: y = (y * (r_in / r_out)).astype(np.float32)
+    if (high := float(np.abs(y).max())) > 1.0: y = (y * (.97 / high)).astype(np.float32)      # it would be cut flat where it is written (_write_wav)
     edge = min(int(round(AGE_EDGE_S * sr)), n // 2)
     if edge > 0:
         w = (0.5 - 0.5 * np.cos(np.pi * np.linspace(0.0, 1.0, edge, dtype=np.float64))).astype(np.float32)
@@ -219,8 +338,35 @@ def _filter_piece(seg, sr, af):
     return y
 
 
-def age_track(raw, sr, rows, kinds, metas=None):
-    """Apply per-line age filters (storysound.CAST kind) and inter-line gap silencing on a copy of the assembled track before loudness."""
+def _child_line(seg, sr, pair, y):
+    """A child's calm line that came out outside CHILD_LINE, lifted once more by the measured difference: (the line, what to note or "")."""
+    was = voice_hz(y, sr)[0]; lo, hi = CHILD_LINE
+    if not was or lo <= was <= hi: return y, ""
+    p = max(1.0, min(CHILD_PITCH_MOST, pair[1] * (lo / was if was < lo else hi / was)))
+    if abs(p - pair[1]) > 0.005: y = _filter_piece(seg, sr, younger(pair[0], p, sr), align=True)
+    now = voice_hz(y, sr)[0]; return y, "" if lo - 5 <= now <= hi + 5 else f"{now:.0f} Hz"
+
+
+def _lid(y, sr, level):
+    """y with nothing louder over SHOUT_S than CHILD_LID_DB over level (the rms of the child's calm speech); what lies under it is not touched."""
+    w = max(1, int(SHOUT_S * sr)); p = np.cumsum(np.concatenate([np.zeros(w // 2 + 1), np.asarray(y, np.float64) ** 2, np.zeros(w - w // 2)])); now = np.sqrt(np.maximum(p[w:w + len(y)] - p[:len(y)], 0) / w)
+    g = np.minimum(1.0, level * 10 ** (CHILD_LID_DB / 20) / np.maximum(now, 1e-9)); return y if g.min() >= 1.0 else (y * g).astype(np.float32)
+
+
+def _speech_level(raw, sr, rows, metas, who):
+    """The rms of who's calm lines on their speaking steps in this track, None under CALM_LEAST_S of them."""
+    got = [raw[int(float(r["start"]) * sr):int(float(r["end"]) * sr)] for i, r in enumerate(rows) if str(r.get("speaker") or "") == who and _calm(r, metas[i] if metas and i < len(metas) else None)]
+    return 10 ** (db / 20) if sum(map(len, got)) >= CALM_LEAST_S * sr and (db := _speaking_db(np.concatenate(got))) is not None else None
+
+
+def _own_level(y, sr):
+    """... of a piece in which the child only shouts: its own middle level less LOUD_DB, for that is where the film's join sets a shouted line over the speech of the other pieces (speaker_gains)."""
+    w = max(1, int(0.01 * sr)); m = len(y) // w; r = np.sqrt(np.mean(np.asarray(y[:m * w], np.float64).reshape(m, w) ** 2, 1)) if m else np.zeros(1); r = r[r > r.max() * 10 ** (-30 / 20)]
+    return float(np.median(r)) * 10 ** (-LOUD_DB / 20) if len(r) else None      # the middle one of its speaking steps: one cried word does not raise it
+
+
+def age_track(raw, sr, rows, kinds, metas=None, lifts=None, ages=None, notes=None):
+    """Apply per-line age filters (storysound.CAST kind) and inter-line gap silencing on a copy of the assembled track before loudness. lifts = {speaker: [throat, pitch]} of who is a child or a teen (lifts_of); ages says which; notes takes a child's calm line that stays outside CHILD_LINE."""
     global _NO_RB_LOGGED
     if not S("STORY_AGES_ON", bool) or not len(raw) or not rows: return raw
     out = np.array(raw, dtype=np.float32, copy=True)
@@ -235,15 +381,17 @@ def age_track(raw, sr, rows, kinds, metas=None):
     for r in rows:
         sp = str(r.get("speaker") or "")
         row_kinds.append(str(kinds.get(sp) or kinds.get(sp.upper()) or "").upper())
-    if any(k in AGE_FILTERS for k in row_kinds):
+    young = {str(k).upper(): younger(*v, sr) for k, v in (lifts or {}).items()}; hers = [young.get(str(r.get("speaker") or "").upper()) for r in rows]
+    if any(hers) or any(k in AGE_FILTERS for k in row_kinds):
         if not has_rubberband():
             if not _NO_RB_LOGGED:
                 _NO_RB_LOGGED = True
-                log("storyvoice: ffmpeg has no rubberband filter; keeping untreated voices", "WARN")
-        else:
+                log("storyvoice: ffmpeg has no rubberband filter; keeping untreated voices" + (", a child's made younger the plain way" if any(hers) else ""), "WARN")
+        if any(hers) or has_rubberband():
             prev_end_s = 0
             for idx, (r, kind) in enumerate(zip(rows, row_kinds)):
-                if kind not in AGE_FILTERS: continue
+                af = hers[idx] or (AGE_FILTERS.get(kind) if has_rubberband() else None)
+                if not af: continue
                 w0, w1 = bounds[idx]
                 prev_w1 = bounds[idx - 1][1] if idx > 0 else 0.0
                 next_w0 = bounds[idx + 1][0] if idx + 1 < len(rows) else total_s
@@ -255,7 +403,13 @@ def age_track(raw, sr, rows, kinds, metas=None):
                 i1 = min(len(out), int(round(t_hi * sr)))
                 if i1 <= i0: continue
                 try:
-                    out[i0:i1] = _filter_piece(raw[i0:i1], sr, AGE_FILTERS[kind])
+                    who = str(r.get("speaker") or ""); small = hers[idx] and (ages or {}).get(who, 99) < 13; calm = _calm(r, metas[idx] if metas and idx < len(metas) else None)
+                    y = _filter_piece(raw[i0:i1], sr, af + ("," + CHILD_EDGE if small and not calm else ""), align=bool(hers[idx]))
+                    if small and (level := _speech_level(raw, sr, rows, metas, who) or _own_level(y, sr)): y = _lid(y, sr, level)
+                    if small and calm:
+                        y, odd = _child_line(raw[i0:i1], sr, lifts[who], y)
+                        if odd: log(f"storyvoice: line {idx + 1}, a child's, stays at {odd} after its second lift", "WARN"); notes is not None and notes.append(f"{who}, a child, speaks at {odd}")
+                    out[i0:i1] = y
                 except (OSError, subprocess.SubprocessError) as e:
                     if not _NO_RB_LOGGED:
                         _NO_RB_LOGGED = True
@@ -416,7 +570,7 @@ def _kept_written_only(v, st):
         return dict(v, timeline=tl, seconds=total, clock=clock, secs=[round(c["end"] - c["start"], 3) for c in clock], own_words=True)
     except Exception as e: log(f"the kept voice was not looked through ({type(e).__name__}): it goes out as it was kept", "WARN"); return v
 
-def _passages(be, units, ep=""):
+def _passages(be, units, ep="", kind=""):
     """The breath: each passage's lines joined again to the piece of the take they were cut from, only its pauses made short: ([[lines]], [wave], [[(word, start, end)]], [the seconds of its cuts])."""
     from whatifs import voice as V
     runs = {}
@@ -428,7 +582,9 @@ def _passages(be, units, ep=""):
             for i in run:
                 a, w = be.take(i, units[i]); xs.append(a); ws += [(x["w"], at[-1] + x["s"], at[-1] + x["e"]) for x in w]; at.append(at[-1] + len(a) / V.SR)
             return np.concatenate(xs), ws, at
-        x, ws, at = _said_once(be, units, run, take, ep); x, ws, at = BR.tighten(x, V.SR, ws, at); x, lead = V._trim(x, info=True); total = len(x) / V.SR; inside = lambda t: min(max(t - lead, 0.0), total)
+        x, ws, at = _said_once(be, units, run, take, ep)
+        rests = [n - 1 for j, i in enumerate(run) if getattr(units[i], "lands", False) and (n := sum((s + e) / 2 < at[j] for _w, s, e in ws))]      # the word before each landing, counted in the take that stays
+        x, ws, at = BR.tighten(x, V.SR, ws, at, kind, rests); x, lead = V._trim(x, info=True); total = len(x) / V.SR; inside = lambda t: min(max(t - lead, 0.0), total)
         waves.append(x); words.append([(w, inside(s), inside(e)) for w, s, e in ws]); cuts.append([0.0] + [inside(t) for t in at[1:-1]] + [total])
     return list(runs.values()), waves, words, cuts
 
@@ -468,9 +624,9 @@ def keep(v, wd):
         return True
     except Exception as e: log(f"the voice was not laid beside the film's pieces ({type(e).__name__}): a next try speaks it again", "WARN"); return False
 
-def speak(st, ep, wd):
+def speak(st, ep, wd, anew=0):
     """The story spoken: {"wav", "timeline", "seconds", "clock", "secs", "left_out", "pace"}, the timeline as voice.narrate writes it (one unit a line, a time for every word). Raises voice.NewVoiceOnce when the voice cannot
-    speak now: the Short keeps its story and is voiced again later; storyshort.Held when its words do not fit into the longest film allowed, before any picture is paid."""
+    speak now: the Short keeps its story and is voiced again later; storyshort.Held when its words do not fit into the longest film allowed, before any picture is paid. anew = another take of the same words (another seed)."""
     from whatifs import eleven as EL, looks as LK, voice as V, voiceq as VQ
     us = _units(st); units = [u for u, _s in us]; model = lambda k: (LK.VOICE_KINDS.get(k) or ("", "v4"))[1] or "v4"; kind = model(LK.voice_now()[0])
     with EL.forcing("eleven", kind):
@@ -479,13 +635,15 @@ def speak(st, ep, wd):
         if not LK._PIN and first != key and not _kept(wd, key) and _kept(wd, first): key = first      # a Short's voice paid for before its model ended: it is used, never bought twice
         if was := _kept(wd, key): log(f"Short {ep}: its voice was paid for by an earlier try and is used again", "INFO", ep); return _kept_written_only(was, st)
         if not EL.wanted(short=True): raise V.NewVoiceOnce("the Shorts' voice could not speak: no key, or the month's ElevenLabs money of its plan is used up")
-        try: be = EL.ElevenBackend(voices(st), episode=f"{ep}|short", take=True); be.figures = {f["id"] for f in st["figures"] if f["voice"] != ST.NARRATOR}; be.whole = True; be.prime(units)
+        try: be = EL.ElevenBackend(voices(st), episode=f"{ep}|short", take=True); be.figures = {f["id"] for f in st["figures"] if f["voice"] != ST.NARRATOR}; be.whole = True; be.seed += int(anew); be.prime(units)
         except Exception as e:
             from whatifs.core import scrub
             raise V.NewVoiceOnce(f"the Shorts' voice could not speak: {scrub(e)[:160]}") from e
     breath = BR.on()
     if breath:
-        runs, waves, heard, cuts = _passages(be, units, ep); who = [units[r[0]].speaker for r in runs]
+        runs, waves, heard, cuts = _passages(be, units, ep, st.get("power")); who = [units[r[0]].speaker for r in runs]
+        fast = [_pace_of(ws, [units[i].direction for i in r], st.get("power")) if w == ST.NARRATOR else 1.0 for ws, r, w in zip(heard, runs, who)]; os.makedirs(wd, exist_ok=True)
+        waves = [_faster(x, f, os.path.join(wd, "slow")) if f > 1.01 else x for x, f in zip(waves, fast)]; heard = [[(w, s / f, e / f) for w, s, e in ws] if f > 1.01 else ws for ws, f in zip(heard, fast)]; cuts = [[c / f for c in at] if f > 1.01 else at for at, f in zip(cuts, fast)]
         level = {w: VQ.take_gain([x for x, v in zip(waves, who) if v == w]) for w in set(who)}; waves = [x * np.float32(10 ** ((level[w] or 0.0) / 20)) for x, w in zip(waves, who)]
         up = lifts(waves, who); waves = [a * np.float32(10 ** (g / 20)) for a, g in zip(waves, up)]      # one gain a passage: inside a take only silence is touched
         even = speaker_gains(waves, who, ["" if w == ST.NARRATOR else units[r[0]].direction for r, w in zip(runs, who)]); waves = [VQ.limiter(a * np.float32(10 ** (g / 20)), V.SR, S("VOICE_PEAK_DBFS", float)) for a, g in zip(waves, even)]
@@ -517,13 +675,14 @@ def speak(st, ep, wd):
     for i, u in enumerate(units):
         if i in out: continue
         a = starts[i]; n = int(a * V.SR + (0.5 if breath else 0.0)); x = parts[i][:max(0, len(raw) - n)]; y = SS.heard(x, V.SR, units[i].heard)[:max(0, len(raw) - n)]; raw[n:n + len(y)] += y; e = a + len(x) / V.SR; was = rows[-1]["end"] if rows else 0.0
-        rows.append({"i": len(rows), "text": u.text, "tag": "none", "speaker": u.speaker, "speed": pace, "curve": [], "show": [], "start": round(a, 3), "end": round(e, 3), "words": [{"w": w, "s": round(a + s, 3), "e": round(min(e, a + z), 3)} for w, s, z in words[i]],
-                     "pause_before": round(a - was, 3), "pause_before_reasons": ["direction"], "pause_after": 0.0, "pause_after_reasons": [], "beat": u.beat - 1, "direction": u.direction, "stress": "", "loud": 0, **({"passage": u.passage} if breath else {})})
-    kinds = {str(f.get("id") or ""): str(f.get("voice") or "").upper() for f in (st.get("figures") or []) if f.get("id")}
+        rows.append({"i": len(rows), "text": _eye(u.text, st.get("ear")), "tag": "none", "speaker": u.speaker, "speed": pace, "curve": [], "show": [], "start": round(a, 3), "end": round(e, 3), "words": [{"w": _eye(w, st.get("ear")), "s": round(a + s, 3), "e": round(min(e, a + z), 3)} for w, s, z in words[i]],
+                     "pause_before": round(a - was, 3), "pause_before_reasons": ["direction"], "pause_after": 0.0, "pause_after_reasons": [], "beat": u.beat - 1, "direction": u.direction, "stress": "", "loud": 0, **({"passage": u.passage} if breath else {}), **({"lands": True} if breath and getattr(u, "lands", False) else {})})
+    kinds = {str(f.get("id") or ""): str(f.get("voice") or "").upper() for f in (st.get("figures") or []) if f.get("id")} | {str(f["id"]): "HUGE" for f in (st.get("figures") or []) if f.get("id") and f.get("huge") is True}
     metas = [{"mark": getattr(u, "mark", ""), "direction": u.direction, "text": u.text, "tag": getattr(u, "tag", ""), "events": getattr(u, "events", ()), "curve": getattr(u, "curve", ())} for i, u in enumerate(units) if i not in out]
-    raw = age_track(raw, V.SR, rows, kinds, metas)
+    lift = lifts_of(raw, V.SR, rows, ages_of(st), metas, st.get("lift"), be.spk) if S("STORY_AGES_ON", bool) else {}
+    odd = []; raw = age_track(raw, V.SR, rows, kinds, metas, lifts=lift, ages=ages_of(st), notes=odd)
     V._write_wav(base + "_raw.wav", raw, V.SR); V._master(base + "_raw.wav", base + ".wav"); os.remove(base + "_raw.wav")
-    tl = {"style": "story", "humanized": True, "duration": round(total, 3), "units": rows, "engine": "eleven", "engine_note": "", "align": be.align, "tts_stats": be.stats, "eleven_voices": dict(be.spk), "eleven_notes": list(be.notes), "voice_fallback": []}
+    tl = {"style": "story", "humanized": True, "duration": round(total, 3), "units": rows, "engine": "eleven", "engine_note": "", "align": be.align, "tts_stats": be.stats, "eleven_voices": dict(be.spk), "eleven_notes": list(be.notes), "voice_fallback": [], **({"lift": lift} if lift else {}), **({"lift_odd": odd} if odd else {})}
     with open(base + "_timeline.json", "w", encoding="utf-8", newline="\n") as f: json.dump(tl, f, indent=1)
     log(f"Short {ep}: {len(rows)} lines in {len(be.spk)} voices, {total:.1f} s" + (f"; left out for its length: line {', '.join(str(i + 1) for i in out)}" if out else "") + (f"; spoken {pace:g} times as fast" if pace > 1.0 else ""), "INFO", ep)
     return {"wav": base + ".wav", "timeline": tl, "seconds": round(total, 3), "clock": clock, "secs": [round(c["end"] - c["start"], 3) for c in clock], "left_out": out, "pace": pace, "key": key, "own_words": True}

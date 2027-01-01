@@ -13,7 +13,7 @@
 # ElevenLabs' own v4 page (best practices): audio tags [whispers] [sighs] [exhales] [curious] [excited] [laughs] ...; "Capitalization increases
 # emphasis"; no SSML. Only those tags are written (TAGS_USED); pace stays the pipeline's own pauses (the schema has no speed).
 from __future__ import annotations
-import datetime as dt, difflib, hashlib, io, json, math, os, re, subprocess, threading
+import contextlib, datetime as dt, difflib, hashlib, io, json, math, os, re, subprocess, threading
 import numpy as np
 from whatifs.core import S, env, log, cost, FAKE, WORK, scrub, month_entries, now_utc, iso, parse_iso, store, set_setting, safe_append, flush_costs, DEFAULTS
 
@@ -36,6 +36,7 @@ ENDS = {old: new for new, (_id, old) in LASTING.items() if old != new}      # a 
 DEFAULT_VOICE = str(DEFAULTS["SHORT_VOICE_D"][0]).partition("|")[2]      # his pick for the Shorts, named in ONE place (core.py, cell SHORT_VOICE_D); any voice nobody knows falls to it
 DOC_VOICES = tuple(LASTING)                             # the voices known here when fal's live schema cannot be read
 SHORT_PICKS = ("Darian", "Sawyer", "Eldrin")            # his ear, 22 Dec 2026 (item 1057): who speaks a Short, in this order - a refused voice's place is taken by the next one
+WOMEN = ("Alicia", "Jade", "Elara", "Talia", "Maisie", "Florence")      # the lasting voices that are women
 CLOSEST = {"Eldrin": "Sawyer", "Sawyer": "Darian", "Darian": "Sawyer", "Finley": "Eldrin", "Caleb": "Eddie", "Lawrence": "Warren", "Alicia": "Elara", "Jade": "Talia", "Elara": "Jade", "Florence": "Alicia", "Wyatt": "Caleb"}      # a long video's ONE stand-in
 TAGS_USED = ("[whispers]", "[sighs]", "[exhales]", "[curious]", "[excited]", "[laughs]")      # each one on ElevenLabs' v4 list
 MOOD = {"A": "Beat-led instrumental underscore for a short science story: a dry, tight pulse of drums, plucked notes and short bass notes that builds "
@@ -145,11 +146,18 @@ def voice_name(v):
     v = str(v or "").strip()
     return next((n for n in list(LASTING) + list(ENDS) if v.lower() == n.lower() or n in LASTING and v == LASTING[n][0]), v)
 
-def _voice_id(name): return LASTING[name][0] if name in LASTING else name      # what the seller is asked with: a lasting voice by its id, one of fal's own names as it is
+# 1 Jan 2027: A CHILD'S OWN VOICE. The lasting voices hold no child. These stand in the seller's library: young by themselves, nothing is bent; yet such a voice can be taken away on any day (its help page), so each has another behind it
+# that speaks the moment the seller does not give it, the last of them a lasting one made younger (storyvoice.lifts_of): no wait, no card. name -> (id, who stands behind it). Cell VOICE_CHILD_OWN names the one in use:
+# Lola, first of four with both outside listeners (1 Jan 2027: "closest to a real child"); Gigi was heard as a grown-up playing one, yet less worked on than the bent voice.
+KIDS = {"Lola": ("mHX7OoPk2G45VMAuinIt", "Gigi"), "Gigi": ("n7Wi4g1bhpw4Bs8HK5ph", "Jade")}
+KID_NOTE = "ElevenLabs did not give the child's voice"      # ... and no piece is spoken again for it (comicfilm.speak): the next answer would be the same
+def child_voice(): return n if (n := str(S("VOICE_CHILD_OWN") or "").strip()) in KIDS else ""
+def _voice_id(name): return LASTING[name][0] if name in LASTING else KIDS[name][0] if name in KIDS else name      # what the seller is asked with: a lasting voice by its id, one of fal's own names as it is
 
 def stand_in(out, short=False):
     """LASTING VOICES: who speaks next once the voices `out` were refused (the first of them is the voice that was asked); '' = nobody is left. A Short:
     the next of SHORT_PICKS; a figure of a story ("figure"): the one closest to it. A long video: ONE voice - the lasting one that follows an old voice, or the closest to a lasting one."""
+    if short and short != "figure" and _TELLS and voice_name(_TELLS[-1]) == out[0]: return next((v for v in (CLOSEST.get(out[0]), *(("Elara", "Florence", "Alicia") if out[0] in WOMEN else SHORT_PICKS)) if v and v not in out), "")      # a woman's story stays with a woman
     if short and short != "figure": return next((v for v in SHORT_PICKS if v not in out), "")
     if short and len(out) == 1:      # a figure: never the one who tells the film (26 Dec 2026)
         tells = short_voice() or DEFAULT_VOICE; return next((v for v in (CLOSEST.get(out[0]), "Caleb", "Eddie", *LASTING) if v and v != tells and v not in out), "")
@@ -162,7 +170,7 @@ def spoken(voice):
 
 def _gone(out, alt):
     if _GONE.get("of") is not store(): _GONE.clear(); _GONE["of"] = store()      # this job's store: never another job's (or another test's), as _slow
-    _GONE.update({v: alt for v in out})
+    _GONE.update({v: alt for v in (*out, *(k for k, w in _GONE.items() if k != "of" and w in out))})      # who stood in for another and is gone too: that one goes straight to the last
 
 # ONE VOICE (24 Dec 2026, the steady recipe): a refusal is often a passing error, and another voice is HEARD. So a Short waits for its voice (shorts2.VOICE_WAIT_H) for 12 hours (25 Dec 2026; it was three days); only then the next one speaks, and it stays.
 REFUSED_H, REFUSED_GAP_H = 12, 48      # hours a refused voice is waited for; a refusal so many hours after the one before it (a pause, one passing error long ago) begins the 12 hours anew
@@ -252,11 +260,20 @@ def _voice_answer(row, choice):
     return f"done: {v} speaks your Shorts from the next one on"
 
 # ---------------------------------------------------------------- the voices of a narration
+_TELLS = []      # the voice of the film in the making that is told by somebody else than the cell's narrator (comicfilm.narrator)
+@contextlib.contextmanager
+def told_by(name):
+    """Inside it `name` is the narrator, for the voices, for whom no figure may sound like and for who stands in; "" = the cell's."""
+    if name: _TELLS.append(name)
+    try: yield
+    finally:
+        if name: _TELLS.pop()
+
 def short_voice():
     """Item 874 ("Switch to George"): the ElevenLabs voice of EVERY Short, whatever its format - the name in cell SHORT_VOICE_D. '' = the cell names none."""
     from whatifs import looks as LK
     kind, name = LK.voice_pick()
-    return name if (LK.VOICE_KINDS.get(kind) or ("",))[0] == "eleven" else ""
+    return (_TELLS[-1] if _TELLS else name) if (LK.VOICE_KINDS.get(kind) or ("",))[0] == "eleven" else ""
 
 def _gender(gvoice):
     try:
@@ -302,7 +319,7 @@ def tags(u):
 def say(u):
     """The words of one line as they are sent: its tags, then its text with the stressed word in capitals (captions keep unit.text)."""
     from whatifs.tts_gemini import _clean
-    t = _clean(u.text); st = str(getattr(u, "stress", "") or "").strip()
+    t = _clean(getattr(u, "sent", None) or u.text); st = str(getattr(u, "stress", "") or "").strip()
     if st: t = re.sub(r"\b" + re.escape(st) + r"\b", lambda m: m.group(0).upper(), t, count=1, flags=re.IGNORECASE)
     return (" ".join(tags(u)) + " " + t).strip()
 
@@ -674,6 +691,13 @@ def speak(text, voice, mid, seed, episode=None, notes=None, purse=None, only=Fal
             cost("eleven_tts", "fal", len(text), usd, episode, model=mid, basis="unsettled"); raise ElevenFailed(f"ElevenLabs on fal: {scrub(e)[:200]}")
         except Exception as e:
             last = e; s = str(e)
+            if voice in KIDS and (re.search(r"\b(400|401|403|404|422)\b", s) or a + 1 >= most):      # before any word against the model or the seller: if it is that, the voice behind it is told the same
+                own, voice = voice, KIDS[voice][1]; args["voice"] = _voice_id(voice); a = min(a, most - 1); _gone([own], voice)
+                msg = f"{KID_NOTE} {own}: {voice}{'' if voice in KIDS else ', made younger,'} speaks"; log(msg, "WARN", episode)
+                if notes is not None: notes.append(msg)
+                hit = _cache_get(_cache_key(episode, mid, _voice_id(voice), text, stab, seed))
+                if hit is not None: return hit[0], [tuple(x) for x in hit[1]], True
+                continue
             from whatifs import filmmodels as FMD
             if FMD.voice_refused(mid, s): raise ElevenFailed(f"ElevenLabs on fal: {scrub(e)[:200]}")      # 1 Jan 2027: the model is gone and a second one stands ready: no word against the voice
             named = bool(re.search(r"voice", s, re.I))                     # a refusal in other words (400, 404, 422) of a Short's voice counts too: refused requests are free, and if the next one speaks the same words after the three days, the voice was the reason

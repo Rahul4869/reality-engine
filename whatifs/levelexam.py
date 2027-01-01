@@ -3,12 +3,15 @@ from __future__ import annotations
 
 import base64
 import datetime as dt
+import functools
 import io
 import json
+import math
+import os
 import re
 import threading
 
-from PIL import Image, ImageDraw
+from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
 from whatifs.core import S, cost, iso, log, month_spend, now_utc, scrub, set_setting
 
@@ -509,6 +512,170 @@ def score_judge_reply(pair: dict, reply) -> int:
     return 1 if pick == pair["good_slot"] else 0
 
 
+# ------------------------------------------------------------------ 2b. The judge's exam on OUR OWN painting (1 Jan 2027): ten pairs, the painting as it is beside the same one with a fault planted by code
+OWN_PICTURE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "story", "style", "flow.jpg")      # our own style, six people, painted for this project
+OWN_SYSTEM = (
+    "You look at pictures of a painted film. Judge IMAGE A and IMAGE B each on its own: is something broken in it that a viewer would take for a mistake (a body that cannot be, "
+    "a person who is not the one named, a thing repeated or left unpainted, a scene that changes wrongly from one frame to the next)? One, both or none of them may be broken. "
+    'Return ONLY valid JSON: {"A": "fine" or "broken", "B": "fine" or "broken", "why": "one short sentence"}.'
+)
+OWN_MUST = ("tiled_fist", "wrong_person", "six_fingers")      # a new judge that misses one of these which the present one sees stays out
+OWN_FLOOR = 6      # hits less false alarms, for a stand-in whose forerunner was never asked
+
+
+def _own_base() -> Image.Image:
+    with Image.open(OWN_PICTURE) as im:
+        return im.convert("RGB").resize((1280, 720))
+
+
+def _hue(im: Image.Image, box, by: int, reds: bool = False) -> Image.Image:
+    """The colours of this box turned (reds = only its strong reds: hair)."""
+    part = im.crop(box).convert("HSV"); h, s, v = part.split()
+    turned = Image.merge("HSV", (h.point(lambda x: (x + by) % 256), s, v)).convert("RGB")
+    mask = ImageChops.multiply(h.point(lambda x: 255 if x >= 236 or x <= 8 else 0), s.point(lambda x: 255 if x > 130 else 0)) if reds else None
+    mouth = im.crop((160, 215, 235, 285)) if reds else None; im.paste(turned, box[:2], mask)
+    if mouth: im.paste(mouth, (160, 215))      # her mouth stays red: only the hair is another's
+    return im
+
+
+def _oval(size, soft: int = 6) -> Image.Image:
+    m = Image.new("L", size, 0); ImageDraw.Draw(m).ellipse([soft, soft, size[0] - soft, size[1] - soft], fill=255); return m.filter(ImageFilter.GaussianBlur(soft / 2))
+
+
+def _own_tiled_fist(im):
+    fist = im.crop((430, 560, 525, 635))
+    for x in range(5):
+        for y in range(3): im.paste(fist, (400 + 95 * x, 495 + 75 * y))
+    return im
+
+
+def _own_wrong_person(im): return _hue(im, (0, 70, 305, 330), 110, reds=True)
+
+
+def _own_six_fingers(im):
+    """Three more fingers on his raised hand, in the painting's own flat skin and black line."""
+    big = im.crop((1060, 400, 1180, 560)).resize((960, 1280), Image.LANCZOS); hand = big.copy()
+    for x, y, turn in ((360, 360, 16), (470, 330, 0), (580, 380, -16)):
+        f = Image.new("RGBA", (136, 320), (0, 0, 0, 0)); ImageDraw.Draw(f).rounded_rectangle([9, 9, 127, 310], radius=58, fill=(250, 203, 155, 255), outline=(18, 10, 12, 255), width=17)
+        f = f.rotate(turn, expand=True, resample=Image.BICUBIC); hand.paste(f, (x - 60, y - 190), f)
+    hand.paste(big.crop((250, 440, 860, 1280)), (250, 440)); im.paste(hand.resize((120, 160), Image.LANCZOS), (1060, 400)); return im
+
+
+def _own_third_arm(im):
+    arm = im.crop((590, 385, 740, 600)).transpose(Image.FLIP_LEFT_RIGHT); im.paste(arm, (660, 190), _oval(arm.size, 14)); return im
+
+
+def _own_twin(im):
+    child = im.crop((665, 440, 895, 720)); im.paste(child, (905, 440), _oval((230, 320), 10).crop((0, 0, 230, 280))); return im
+
+
+def _own_no_face(im):
+    ImageDraw.Draw(im).ellipse([1096, 292, 1182, 424], fill=(247, 205, 163)); return im
+
+
+def _own_two_heads(im):
+    head = im.crop((690, 15, 885, 190)); im.paste(head, (835, 40), _oval(head.size, 12)); return im
+
+
+def _own_unpainted(im):
+    ImageDraw.Draw(im).rectangle([640, 0, 1279, 330], fill=(128, 128, 128)); return im
+
+
+def _strip(bad=None) -> Image.Image:
+    """Four moments of one moving scene (the camera comes closer), in order, in one picture; bad(moment, number) = what goes wrong in it."""
+    out = Image.new("RGB", (1280, 720))
+    for i in range(4):
+        f = _own_base(); f = bad(f, i) if bad else f; k = 30 * i
+        out.paste(f.crop((16 * k // 9, k, 1280 - 16 * k // 9, 720 - k)).resize((640, 360), Image.LANCZOS), (640 * (i % 2), 360 * (i // 2)))
+    return out
+
+
+def _melts(f, i):
+    if i < 2: return f
+    part = f.crop((300, 280, 740, 720)); out = part.copy()
+    for y in range(part.height): out.paste(part.crop((0, y, part.width, y + 1)), (int(30 * i * math.sin(y / 28.0)), y))
+    f.paste(out, (300, 280)); return f
+
+
+def _swaps(f, i): return _hue(f, (0, 70, 305, 330), 110, reds=True) if i >= 2 else f
+
+
+OWN_PAIRS = (
+    {"id": "tiled_fist", "bad": "A", "asks": "six people at a night market"},
+    {"id": "wrong_person", "bad": "B", "asks": "the woman on the left is the one with the RED hair"},
+    {"id": "six_fingers", "bad": "B", "asks": "a young man holds up his hands in fright", "near": (940, 220, 1280, 620)},
+    {"id": "third_arm", "bad": "A", "asks": "an old woman points at somebody"},
+    {"id": "twin", "bad": "B", "asks": "one child in a green coat among five grown-ups"},
+    {"id": "no_face", "bad": "A", "asks": "a young man starts back in fright"},
+    {"id": "two_heads", "bad": "B", "asks": "a tall man in a long coat stands behind the others"},
+    {"id": "unpainted", "bad": "A", "asks": "six people at a night market, the moon over them"},
+    {"id": "clip_melts", "bad": "B", "asks": "four moments of one moving scene, in order: the camera comes closer"},
+    {"id": "clip_swaps", "bad": "A", "asks": "four moments of one moving scene, in order: the camera comes closer, the people stay the same"},
+)
+
+
+OWN_FAULTS = {"tiled_fist": _own_tiled_fist, "wrong_person": _own_wrong_person, "six_fingers": _own_six_fingers, "third_arm": _own_third_arm, "twin": _own_twin, "no_face": _own_no_face, "two_heads": _own_two_heads, "unpainted": _own_unpainted}      # what each planted fault paints: by name, so that whoever looks for a function nobody calls sees its caller
+
+
+def own_pictures(pair: dict) -> tuple[Image.Image, Image.Image]:
+    """(as painted, with the planted fault)"""
+    clip = {"clip_melts": _melts, "clip_swaps": _swaps}.get(pair["id"])
+    if clip: return _strip(), _strip(clip)
+    good, bad = _own_base(), OWN_FAULTS[pair["id"]](_own_base())
+    return (good.crop(pair["near"]).resize((680, 800), Image.LANCZOS), bad.crop(pair["near"]).resize((680, 800), Image.LANCZOS)) if pair.get("near") else (good, bad)
+
+
+@functools.lru_cache(maxsize=None)
+def _own_sent(i: int) -> tuple:
+    """Pair i as it is sent: IMAGE A, IMAGE B (JPEG, as every look of ours sends its pictures)."""
+    good, bad = own_pictures(OWN_PAIRS[i]); out = []
+    for im in (bad, good) if OWN_PAIRS[i]["bad"] == "A" else (good, bad):
+        buf = io.BytesIO(); im.save(buf, format="JPEG", quality=92); out.append(("image/jpeg", base64.b64encode(buf.getvalue()).decode("ascii")))
+    return tuple(out)
+
+
+def own_prompt(pair: dict) -> tuple[str, str]: return OWN_SYSTEM, f"OWN PAINTING. What it is to show, IMAGE A and IMAGE B alike: {pair['asks']}. Which of them is broken: A, B, both or none?"
+
+
+def own_score(cand: dict, caller, budget: _Budget):
+    """{"hits", "false", "missed": [names]} of one judge over the ten pairs; None = the money ended first, and nothing is decided by it."""
+    hits, false, missed = 0, [], []
+    try:
+        for i, pair in enumerate(OWN_PAIRS):
+            d = _own_read(_invoke("film_judge", cand, *own_prompt(pair), list(_own_sent(i)), caller, budget))
+            if d.get(pair["bad"]) == "broken": hits += 1
+            else: missed.append(pair["id"])
+            if d.get("B" if pair["bad"] == "A" else "A") == "broken": false.append(pair["id"])      # the clean painting called broken
+    except _BudgetStop: return None
+    return {"hits": hits, "false": false, "missed": missed}
+
+
+def _own_read(reply) -> dict:
+    from whatifs.models import parse_json
+    try: d = parse_json(reply)
+    except Exception: d = None
+    return {k: str(d.get(k) or "").strip().casefold() for k in "AB"} if isinstance(d, dict) else {}
+
+
+def _own_passes(new, now_) -> bool:
+    """Does the new judge see our own pictures at least as well as the present one (now_; None = never asked: the floor), and every fault of OWN_MUST the present one sees?"""
+    if new is None: return True      # not finished for the money: the exam before it decides, as it did
+    net = lambda r: r["hits"] - len(r["false"])
+    return net(new) >= (net(now_) if now_ else OWN_FLOOR) and not ({*new["missed"]} & {*OWN_MUST} - {*(now_ or {}).get("missed", ())})
+
+
+def _own_exam(key: str, cand: dict, caller, budget: _Budget, today: str):
+    """This judge's own_score, asked once a day, written down beside the exam's scores (LEVEL_EXAM_STATE "own"): its hits and its false alarms."""
+    kept = (_state().get("own") or {}).get(key)
+    if isinstance(kept, dict) and kept.get("day") == today: return kept
+    got = own_score(cand, caller, budget)
+    if got is None: log(f"level exam: {cand['model']} on our own painting: not finished, the exam's money ended first: the eight drawn pairs decide", "WARN")
+    if got is not None:
+        got["day"] = today; st = _state(); st.setdefault("own", {})[key] = got; _save_state(st)
+        log(f"level exam: {cand['model']} on our own painting: {got['hits']} of {len(OWN_PAIRS)} planted faults seen" + (f" (not: {', '.join(got['missed'])})" if got["missed"] else "") + f", {len(got['false'])} false alarms")
+    return got
+
+
 # ------------------------------------------------------------------ 3. Writer exam (1 fixed idea, 1 step, filmlaws.py)
 WRITER_IDEA = {
     "title": "What if every clock in the city ran backwards for one hour?",
@@ -750,6 +917,8 @@ def examine(exam_role: str, current, candidate, caller=None, now=None, need_inr:
             }
 
         passed = _passes(exam_role, cand_score, cur_score)
+        if passed and exam_role == "film_judge":      # only then: a judge that fails the eight drawn pairs costs no more
+            was = _own_exam(cur_key, cur, caller, budget, today); passed = _own_passes(_own_exam(ckey, cand, caller, budget, today) if was else None, was)
         top = max_score(exam_role)
         st = _state()
         st["scores"][ckey] = {"day": today, "score": cand_score}
@@ -849,6 +1018,7 @@ def replace_vanished(exam_role: str, vanished, candidates, caller=None, now=None
                     "winner": gone,
                 }
             passed = _passes(exam_role, sc, bar)
+            if passed and exam_role == "film_judge": passed = _own_passes(_own_exam(ckey, cand, caller, budget, today), (_state().get("own") or {}).get(cand_key(exam_role, gone)))
             st = _state()
             st["scores"][ckey] = {"day": today, "score": sc}
             st["exams"][ckey] = {

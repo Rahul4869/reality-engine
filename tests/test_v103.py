@@ -45,6 +45,7 @@ def test_inbound_menu_and_sections_with_chart_and_buttons(monkeypatch):
     assert any("Numbers" in t and "Source:" not in t or "48-72" in t for t in texts) and any(t.startswith("[DEMO]") for t in texts)
 
 def test_daily_brief_parts_and_dedupe(monkeypatch, setting):
+    setting("DAILY_BRIEF_ON", "TRUE")      # since 1 Jan 2027 (item 1882) no morning message goes unless this cell asks for it
     sent = _capture(monkeypatch)
     txt, chart = DG.compose("daily", demo=True)
     for part in ("Morning brief", "Numbers", "Observations", "Strategy", "Hot topics", "What to post next", "Risks"): assert part in txt, part

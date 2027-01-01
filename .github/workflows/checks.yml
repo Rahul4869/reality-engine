@@ -11,6 +11,9 @@ on:
       repeat_suite:
         description: "v9.1: run the full unit-test suite this many times (repeatability evidence); 1 = normal"
         default: "1"
+concurrency:          # Job 98: a newer push to the SAME pull request stops its older run; a push to main and a start by hand each have a group of their own and are never stopped
+  group: ${{ github.event_name == 'pull_request' && format('checks-pr-{0}', github.event.pull_request.number) || format('checks-run-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 permissions:
   contents: read          # AF-L7d (audit M4): the workflow token reads only; the job that runs the pull request's code holds no secret
 jobs:
@@ -73,12 +76,12 @@ jobs:
         uses: ./.github/actions/ffmpeg          # the one bounded step, as the suite's job
         with:
           extra: mesa-vulkan-drivers          # the 3D stage draws on it; without it its tests fail with "Error creating WebGL context" (29 Dec 2026)
-      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"          # time-machine: a test of the mends freezes the clock with it (tests/test_s1e_checks.py keeps this line equal to what the tests import)
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4" --constraint=constraints.txt || { echo "::warning::the exact versions did not install, the newest inside our bounds are taken"; pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"; }          # time-machine: a test of the mends freezes the clock with it (tests/test_s1e_checks.py keeps this line equal to what the tests import)
       - name: The L1 trial's candidate renderer (a measurement - the pipeline does not need it)
         continue-on-error: true
         timeout-minutes: 5
         run: |
-          pip install -q --only-binary :all: "skia-python>=144,<145"
+          pip install -q --only-binary :all: "skia-python>=144,<145" --constraint=constraints.txt || { echo "::warning::the exact versions did not install, the newest inside our bounds are taken"; pip install -q --only-binary :all: "skia-python>=144,<145"; }
       - name: Restore code from Word copies (this job only, nothing is committed)
         run: |
           python - <<'EOF'
@@ -135,9 +138,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 350
     strategy:
+      max-parallel: 14          # never all twenty machines at once: the live clock and a film's own job must get one (1 January 2027)
       fail-fast: false          # a red part never cancels the others: every part reports its own tests
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]          # the unit suite in 18 parts, one machine each (tests/_shard.py; 6 parts, a test at a time, took over 3 hours on 29 Dec 2026): as one process it reached 55% in 4 h on the 2-core machine
+        shard: [1, 8, 12, 11, 18, 5, 10, 4, 3, 6, 17, 13, 9, 16, 7, 15, 2, 14]          # the longest first (run 53071309603, 1 Jan 2027: 66 minutes down to 25), so that what waits for a machine is short; the unit suite in 18 parts, one machine each (tests/_shard.py; 6 parts, a test at a time, took over 3 hours on 29 Dec 2026): as one process it reached 55% in 4 h on the 2-core machine
     env:
       RE_SHARD: ${{ matrix.shard }}/18          # part i of 18, read by tests/conftest.py; tests/test_split_suite.py keeps this divisor equal to the matrix
     steps:
@@ -152,12 +156,12 @@ jobs:
         uses: ./.github/actions/ffmpeg
         with:
           extra: mesa-vulkan-drivers          # the 3D stage draws on it; without it its tests fail with "Error creating WebGL context" (29 Dec 2026)
-      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pytest-xdist pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"          # time-machine: a test of the mends freezes the clock with it (tests/test_s1e_checks.py keeps this line equal to what the tests import)
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pytest-xdist pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4" --constraint=constraints.txt || { echo "::warning::the exact versions did not install, the newest inside our bounds are taken"; pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pytest-xdist pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"; }          # time-machine: a test of the mends freezes the clock with it (tests/test_s1e_checks.py keeps this line equal to what the tests import)
       - name: The L1 trial's candidate renderer (a measurement - the pipeline does not need it)
         continue-on-error: true
         timeout-minutes: 5
         run: |
-          pip install -q --only-binary :all: "skia-python>=144,<145"
+          pip install -q --only-binary :all: "skia-python>=144,<145" --constraint=constraints.txt || { echo "::warning::the exact versions did not install, the newest inside our bounds are taken"; pip install -q --only-binary :all: "skia-python>=144,<145"; }
       - name: Restore code from Word copies (this job only, nothing is committed)
         run: |
           python - <<'EOF'
@@ -221,10 +225,38 @@ jobs:
           python -m whatifs.cli rehearsal 2>&1 | tee "$RUNNER_TEMP/rehearsal.log"; rc=${PIPESTATUS[0]}
           python tools/ci_report.py rehearsal "$RUNNER_TEMP/rehearsal.log" "$rc"          # v12 B0b: the episode id + failed checks as annotations (the id reproduces the run: tools/sweep.py)
           exit "$rc"
+  reader:
+    # 1 January 2027: a new release of a library that another one pulls in silenced the free speech reader, and every film went out unheard. Here the reader really listens to two seconds of speech,
+    # with the exact versions a film's machine installs. Not on a private repository: there only tools/lock.py changes them.
+    needs: already_green
+    if: ${{ !cancelled() && needs.already_green.outputs.seen != 'yes' && !github.event.repository.private }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      HF_HOME: /home/runner/.cache/reader
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - run: pip install -q "faster-whisper>=1.0,<2" "av>=11,<19" "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml "cryptography>=42,<46" "time-machine>=2.13,<4" --constraint=constraints.txt
+      - uses: actions/cache@v5
+        with:
+          path: ~/.cache/reader          # a place of its own: the films' models have their own cache and key (.github/hf-models.txt)
+          key: reader-small-en-1
+      - name: The reader fetches its model and hears them once (a test of ours may not use the net)
+        run: python tools/lock.py hear tests/data/spoken_2s.flac
+      - name: The speech reader hears two seconds of speech
+        env:
+          READER_MUST: "1"
+        run: python -m pytest -q -p no:cacheprovider tests/test_lock_1jan.py
+
   ready_mail:
     # AF-L7d (audit M4): the change-ready mail runs on a second machine, only after every check above passed, from main's code - never from the
     # pull request's tree - so a pull request's code never runs beside the Sheet, Google, WhatsApp and merge keys
-    needs: [guard_and_rehearsal, bitten]
+    needs: [guard_and_rehearsal, bitten, reader]
     if: ${{ !cancelled() && !failure() && github.event_name == 'pull_request' && (needs.guard_and_rehearsal.result == 'success' || needs.bitten.result == 'success') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -236,7 +268,7 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: "3.11"
-      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pyyaml "cryptography>=42,<46"
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pyyaml "cryptography>=42,<46" --constraint=constraints.txt || { echo "::warning::the exact versions did not install, the newest inside our bounds are taken"; pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pyyaml "cryptography>=42,<46"; }
       - name: Change-ready email with a one-click merge link (pull requests only, after every check above passed)
         if: github.event_name == 'pull_request' && success()
         env:

@@ -209,7 +209,7 @@ def test_a_scene_with_a_faulty_shot_gives_way_to_another(painted, setting, monke
     monkeypatch.setattr(PC, "report", report)
     got = SC.run(LID, NOW)
     assert got["ok"], got
-    assert len(asked) == 2 and len(drawn) == 1 and drawn[0] is asked[1]
+    assert len(asked) == 2 and len(drawn) == 1 and [p["secs"] for p in drawn[0]] == [p["secs"] for p in asked[1]]      # the same views, with their faces known and their first seconds readable in daylight (facewhole, finish)
     made = SC._state(LID)["made"]
     assert len(made) == 2 and made[0]["failed"].startswith("upright") and not made[1].get("failed") and made[0]["scene"] != made[1]["scene"], made
     assert not [r for r in core.store().rows("Owner_Actions") if r.get("dedupe_key") == f"upright|{LID}"]

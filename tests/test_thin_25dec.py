@@ -7,7 +7,9 @@ from whatifs.storyshort import first_list as shipped, cast as shipped_cast      
 from tests.test_story_write import asked, raw      # noqa: F401 (a fixture)
 
 @pytest.fixture(autouse=True)
-def money(setting): setting("STORY_FILM_MAX_INR", less(core.DEFAULTS["STORY_FILM_MAX_INR"][0]))      # the ceiling as it ships; the older tests know none
+def money(setting, monkeypatch):
+    monkeypatch.setattr(RUN, "LOOK_TOK", (6000, 300))      # a road that rests, counted at the price of a look it lived with; since 1 Jan 2027 a look is counted as measured, a third dearer, and fewer stories fit the two lowest ceilings
+    setting("STORY_FILM_MAX_INR", less(core.DEFAULTS["STORY_FILM_MAX_INR"][0]))      # the ceiling as it ships; the older tests know none
 
 def paper(name):
     """THE BOSS as it was on 24 Dec 2026: the story is written anew since, and what is tested here is the thinning, not the story."""

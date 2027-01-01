@@ -9,7 +9,7 @@ import pytest
 import time_machine
 import soundfile as sf
 
-from whatifs import core
+from whatifs import comiccheck as REAL_CC, core
 from tests import test_paintfilm_28dec as PT
 from tests.test_paintfilm_28dec import road, clean_paint      # noqa: F401 (fixtures)
 
@@ -64,9 +64,10 @@ def _retell_walk(p, kind, spent, setting, monkeypatch, wd):
     return [x for x, _p, _r in say.log]
 
 
-def _film_walk(road, setting, monkeypatch, sec, first=False, at_most=False, dear=0, mended=False, held=False, retell="", kill="", paid=None, die_at=0, each_wait=None, fine=None):
+def _film_walk(road, setting, monkeypatch, sec, first=False, at_most=False, dear=0, mended=False, held=False, retell="", kill="", paid=None, die_at=0, each_wait=None, fine=None, watcher=True):      # watcher=False: the stand-in check has no stranger
     from whatifs import besidehit as BH, comicfilm as CF, comicwrite as CW, models as M, paintfilm as PF, storyvoice as SV, viewer as VW
     monkeypatch.setattr(core, "WORK", os.path.join(road.wd, "work"))      # a walk of its own: the answers an earlier walk's film of the same name was given lie in its book and were not asked again
+    stop = 500 if mended else 450      # 1 Jan 2027: Rs 450 was the stop of this resting road; the cell stands at Rs 1,500 and what ships stops at Rs 1,050 (comicfilm.cap_inr). A mended film with the reader of its changed scenes and the look beside a hit needs Rs 17 more
     orders, dead, gone = [], [], []      # gone = the job died before an order left (M4); dead = right after a loud order (M1)
     # the loud thumbnails' paid orders as they leave; kill = the job dies once, right after that one
 
@@ -76,7 +77,7 @@ def _film_walk(road, setting, monkeypatch, sec, first=False, at_most=False, dear
     for k, v in [("STORY_HALF_PRICE_ON", "TRUE"), ("BATCH_ON", "TRUE"), ("PRICE_BATCH_DISCOUNT", "0.5"), ("PICTURE_HALF_PRICE_ON", "TRUE"),
                  ("MASTERS_ON", "TRUE"), ("FITS_ON", "TRUE"), ("BESIDE_HIT_ON", "TRUE"), ("REPEAT_JUDGES_ON", "TRUE"), ("VIEWER_ON", "TRUE"), ("VIEWER_MENDS_MOST", "2"),
                  ("LOUD_COVER_ON", "TRUE"), ("COVER_PAINTED_ON", "TRUE"), ("NO_DEAD_SECOND_ON", "TRUE"), ("PLACE_SKINS_ON", "FALSE"),
-                 ("COMIC_FILM_MAX_INR", "450"), ("PAINT_SHEETS_MAX", "14"), ("COMIC_PICTURES_MOST", "14"), ("CAUSE_SEEN_ON", "TRUE")]:
+                 ("COMIC_FILM_MAX_INR", str(stop)), ("PAINT_SHEETS_MAX", "14"), ("COMIC_PICTURES_MOST", "14"), ("CAUSE_SEEN_ON", "TRUE")]:
         setting(k, v)
     setting("USD_INR", core.DEFAULTS["USD_INR"][0])
     from whatifs import googleprices as GP
@@ -86,14 +87,16 @@ def _film_walk(road, setting, monkeypatch, sec, first=False, at_most=False, dear
     faulthandler.dump_traceback_later(90, exit=True, file=open(f"out/hang{int(sec)}.txt", "w"))      # a walk that hangs says where
     monkeypatch.setattr(time, "sleep", lambda s: None)
     events, warns, spent = [], [], [0.0]
-    visit = [0]
+    visit, gate = [0], []      # gate = what the check's own look was booked at
 
     def called(name, bought=True):
         events.append((visit[0], "call", name))
         if paid is None or not bought or name.startswith("render"): return
         here = (name, paid.count(name) + 1)
         if die_at and die_at in (here, len(paid) + 1) and not gone:      # the job is killed: every order before this one is paid, this one never leaves
-            gone.append(name); raise PT.Killed()
+            gone.append(name)
+            if name == "check" and gate: spent[0] -= gate.pop()      # a look that never left is on no bill: the real books count what was answered and the orders that are out (comicfilm._had)
+            raise PT.Killed()
         paid.append(name)
     monkeypatch.setattr(CF, "log", lambda msg, level="INFO", *a, **k: warns.append(f"{level} {msg}"))
     from whatifs import paintplan as PPL
@@ -115,6 +118,7 @@ def _film_walk(road, setting, monkeypatch, sec, first=False, at_most=False, dear
             elif what == "the viewer's looks": likely = CF.VIEWER_USUAL_INR
         if fine is not None and what.endswith(" loud covers"):      # one gate for all of them: each is counted when it is bought (buy below), as the program books it
             k = int(what.split()[0]); group.extend([likely / k] * k); likely = 0.0
+        if what == "a look of its check": gate[:] = [likely]
         spent[0] += 0.0 if what.startswith("the voices") else likely      # a voice piece is booked at its call
         events.append((visit[0], "book", f"{what} Rs {n:.2f} (spent {spent[0]:.2f})"))
     monkeypatch.setattr(CF, "_pays", booked)
@@ -220,7 +224,7 @@ def _film_walk(road, setting, monkeypatch, sec, first=False, at_most=False, dear
 
     def gemini(role, system, prompt, *a, **k):
         from whatifs import direction as DIR
-        called("beside-hit" if system == DIR.head(BH.SYSTEM) else f"gemini {role}")
+        called("beside-hit" if BH.SYSTEM in system else f"gemini {role}")
         return "{}"
     monkeypatch.setattr(M, "_gemini", gemini)
     def plain_ask(role, prompt, *a, **k):
@@ -293,6 +297,11 @@ def _film_walk(road, setting, monkeypatch, sec, first=False, at_most=False, dear
         if rec.get("mended"): got["watched"] = False
         return "pass", got
     monkeypatch.setattr(cc, "verdict", verdict)
+    # 1 Jan 2027 (4a44e2f0): the beside-hit look is asked in the stranger's one mend round (eyemend._beside), so the stand-in check has a stranger who stays and finds nothing wrong
+    monkeypatch.setattr(cc, "viewer_inr", REAL_CC.viewer_inr, raising=False); monkeypatch.setattr(cc, "VOICE_NOTED", (), raising=False)
+    if watcher and cc is not REAL_CC: monkeypatch.setattr(cc, "stranger", lambda *a, **k: {"viral": True, "moments": [], "leave": [], "gone": None}, raising=False)
+    from whatifs import storyrun as STR      # this is the road before the flowing scenes (PAINT_FLOW_ON FALSE, it does not ship), reckoned at the look's size of its day: measured at 3,540 tokens out on 1 Jan 2027 (92be4deb) its 14 sheets no longer fit under Rs 450. What ships is walked in tests/test_walk_30dec.py
+    monkeypatch.setattr(STR, "LOOK_TOK", (6000, 300))
     lines = CG.paid_steps("long", seconds=sec, two_plots=True, ahead=True, half=True)
     writing = sum(x["inr"] for x in lines if x["key"].startswith("writing_") and x["key"] != "writing_moments" and x["key"][8:] not in CW.MASTER_STEPS)
     spent[0] = 0.0 if first else writing      # a paper of the stock is written under its own credit id: none of it is in the film's rupees
@@ -345,7 +354,7 @@ def _film_walk(road, setting, monkeypatch, sec, first=False, at_most=False, dear
     if held:      # TODAY'S TRUTH of a film the month paid to write whose one part cost its most: with the two loud thumbnails held, its later shots have no money, and it is held before the drawing
         assert ended.startswith("GiveWay: its missing shots could not be asked in 3 days: money:") and checks == [], (ended, checks)      # RULES 12: it gives way, its idea goes back
         assert any("painted shots part" in w and "not asked: money:" in w for w in warns), warns      # the one count: M4 asks the missing shots part by part, the money refuses each and says so
-        assert spent[0] <= 450.0, spent[0]
+        assert spent[0] <= stop, spent[0]
         assert not any(e[2].startswith("render") for e in events if e[1] == "call")      # nothing is drawn for a film that is held
         sent = []
         from whatifs import notify as NT
@@ -354,16 +363,17 @@ def _film_walk(road, setting, monkeypatch, sec, first=False, at_most=False, dear
         assert len(sent) == 1 and "was given up: its missing shots could not be asked in 3 days: money:" in sent[0] and "Nothing more is spent on it" in sent[0], sent
         return
     if at_most and not (ended or "").startswith("film done"):      # every ask at its most at once: it may be held, under the stop
-        assert spent[0] <= 450.0, spent[0]
+        assert spent[0] <= stop, spent[0]
         return
     assert ended and ended.startswith("film done"), (ended, spent[0], [e[2] for e in events if e[1] == "wait"][-2:])
     calls = {e[2] for e in events if e[1] == "call"}
     left = set(p.get("left_out") or [])
     may = ({"third loud cover", "light master", "acting master"} if at_most else {"third loud cover"} if dear or mended else set())      # 29 Dec 2026: a mended film that also bought the cause re-ask may lose the third loud cover (paintfilm._never_falls names it as what a dear painter ask may eat), never the two below
     if dearer or retell: may = may | {"third loud cover", "acting master", "light master", "cause law's extra sheet"}      # 29 Dec 2026, what yields first in a tight film
+    if sec > 510: may = may | {"light master"}      # 1 Jan 2027: a longer film under this old stop of Rs 450, with the reader of the changed scenes counted (supervisor.READ_INR)
     may = may | {"two more titles"}      # K40 (31 Dec 2026): two more titles for YouTube's own test are an addition on top: short of money they yield, the film keeps its one title
     assert left <= may, left
-    assert spent[0] <= 450.0, spent[0]
+    assert spent[0] <= stop, spent[0]
     assert len(orders) == len(set(orders)), orders      # no order of a loud thumbnail leaves twice
     if kill:
         assert dead and p.get("covers_done"), (orders, p.get("loud_paid"))
@@ -374,6 +384,7 @@ def _film_walk(road, setting, monkeypatch, sec, first=False, at_most=False, dear
     assert len([x for x in p.get("loud_paid") or [] if not x.endswith("b")]) >= (1 if at_most else 2) and door, (p.get("loud_paid"), door)
     for name in ("door", "loud cover look", "voice", "master_acting", "master_light", "paint_sheets", "picture paint", "paint_shots", "master_sound", "viewer tired", "viewer strips", "beside-hit"):
         if name.replace("master_", "") + " master" in left: continue
+        if name == "beside-hit" and (not watcher or stop == 450 and (sec > 510 or retell or fine is not None)): continue      # an addition of the stranger's round (eyemend._beside): under this old stop it yields to the film itself; a usual film has it
         assert any(c == name or c.startswith(name) for c in calls), (name, sorted(calls))
     assert not [w for w in warns if "not paid for" in w or ("is left out" in w and not any(f"the {x} is left out" in w for x in left))], warns
 
@@ -399,7 +410,7 @@ def test_the_finer_painter_paints_out_of_the_leftover_and_the_film_is_finished_u
     as spent and as still to come; the program books a picture only when it is bought. Counted so, the 525 s first film has Rs 48 left before its thumbnails and one of them is painted finer."""
     _fine_on(monkeypatch, setting); got = []
     with time_machine.travel(day, tick=True): _film_walk(road, setting, monkeypatch, sec, fine=got, **how)
-    room = day.startswith("2026") or bool(how.get("first"))      # from 1 January a paid-for film has no leftover at all: only the first after Resume (its paper written on the credit) keeps one
+    room = bool(how.get("first"))      # a film the month paid to write has no leftover at all under this old stop (since 1 Jan 2027 on no day: the reader of its changed scenes is paid too): only the first after Resume, its paper written on the credit, keeps one
     assert how.get("mended") or any(x.startswith("loud") for x in got) == room, got      # a film that needed its mend has no leftover: Google paints it
 
 

@@ -80,6 +80,7 @@ def test_the_run_looks_at_it_before_its_first_picture_and_never_once_something_i
     monkeypatch.setattr(SP, "frame_zero", zero); STR.run(force=True, publish=False); assert order == ["ugly", ("picture", True)]
     order.clear(); monkeypatch.setattr(SP, "back", lambda st, wd: open(os.path.join(wd, SP.BACK), "w").write("{}")); STR.run(force=True, publish=False); assert order == [("picture", None)]
 
-def test_its_price_stands_in_the_plan_only_while_it_is_on(setting):
+def test_its_price_stands_in_the_plan_only_while_it_is_on(setting, monkeypatch):
+    monkeypatch.setattr("whatifs.storyrun.LOOK_TOK", (6000, 300))      # a road that rests (STORY_3D_ON is FALSE): counted at the price of a look it lived with; since 1 Jan 2027 a look is counted as measured, three times that
     assert core.DEFAULTS["STORY_UGLY_ON"][0] == "TRUE"; setting("STORY_UGLY_ON", "FALSE"); assert "ugly_film" not in {x["key"] for x in STR.lines([])}
     setting("STORY_UGLY_ON", "TRUE"); line = next(x for x in STR.lines([]) if x["key"] == "ugly_film"); assert 0 < line["inr"] <= 4

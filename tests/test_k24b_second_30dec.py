@@ -95,7 +95,7 @@ def test_the_sheets_leave_the_shorts_own_look_in_the_films_money(shipped, monkey
     """A painted film's Short is shot from the film's money: with all of it in sheets its views would stand still, and no Short goes out."""
     from whatifs import paintalive as PA
     shipped("PAINT_ALIVE_ON", "TRUE"); p = {"id": "K24S", "plan": {}}
-    monkeypatch.setattr(CF, "_had", lambda fid: SPENT)
+    monkeypatch.setattr(CF, "_had", lambda fid: SPENT / 2)      # 1 Jan 2027: a look is counted at its measured size, and with Rs 150 spent this older road (no flow) is at the least of its sheets already
     monkeypatch.setattr(PA, "looks_inr", lambda *a, **k: 0.0); free = PF.sheets_carried(p)
     monkeypatch.setattr(PA, "looks_inr", lambda *a, **k: 40.0)      # its look made dear: the sheets must give way to it
     assert CF.SHEETS_LEAST < free and PF.sheets_carried(p) < free

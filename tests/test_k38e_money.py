@@ -1,5 +1,5 @@
 """JOB K38e: a film's stop stays a stop over the month, and a Short is staged anew, moves by the machine and borrows a wide scene only where nobody can be cut. See docs/CURRENT/SYSTEM.md."""
-import json
+import json, re
 import pytest
 from whatifs import comicfilm as CF, core, freemotion as FM, governor as G, paintalive as PA, scenecut as SC
 from tests.test_k23_month_money import JAN1, jan, january_cells, machine, pay      # jan is a fixture
@@ -71,7 +71,7 @@ def test_little_machine_money_gives_fewer_shorts_never_still_ones(jan, setting, 
         k, _own, moving = G.shorts_carried(JAN1, 8, 100000.0)
         assert moving == pytest.approx(k * PA.SHORT_USD * core.S("USD_INR", float), abs=0.01)      # every Short counted has its machine money
         return k
-    assert [carried(x) for x in (0.0, 0.5, 2.5, 6.6)] == [0, 0, 3, 8]
+    assert [carried(x) for x in (0.0, 0.5, 2.5, 6.6)] == [0, 0, 2, 7]      # a Short is reckoned at USD 0.9 since 1 Jan 2027
     monkeypatch.setattr(PA, "spare_usd", lambda: 0.5); monkeypatch.setattr(PA, "order", lambda *a, **k: pytest.fail("a still Short was ordered"))
     assert PA.phone({"ep": "S1"}, [], {"painted": {}}, ".", lambda: None, lambda inr: True, take=lambda *a, **k: {}) == 0.0
 
@@ -96,7 +96,8 @@ def test_a_short_with_one_failed_clip_borrows_the_wide_scene_only_where_nobody_c
     assert ups[0]["layers"][0]["film"]["pic"] == "fields/own.mp4" and ups[1]["layers"][0].get("film", {}).get("pic") == second
 
 
-def test_the_plan_and_the_page_count_the_same_films_and_then_the_shorts():
+def test_the_plan_and_the_page_count_the_same_films_and_then_the_shorts(monkeypatch):      # a Short never costs a film
     from tools import gen_docs as GEN
+    monkeypatch.setitem(core.DEFAULTS, "MOVERS", ("own", core.DEFAULTS["MOVERS"][1]))      # the page as it ships: our own movement makes every film (the owner, 1 Jan 2027); conftest holds the older tests on the machine's road
     month = GEN.render_month_money().split("## A month: ")[1].split("## What gives way")[0]
-    assert month.startswith("8 long films and 8 Shorts") and "their moving pictures on the machine" in month and "| left under the top | | -" not in month, month
+    films, shorts = map(int, re.match(r"(\d+) long films and (\d+) Shorts", month).groups()); assert films >= 14 and shorts == films * SC.limit() and "their moving pictures on the machine" in month and "| left under the top | | -" not in month, month

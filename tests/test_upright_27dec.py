@@ -265,7 +265,7 @@ def test_ruling_a2_seo_keeps_search_first_lines(setting):
     lid = "SC20261225090000"
     pub = NOW - dt.timedelta(days=2)
     core.store().append("Specials", [
-        {"ts": core.iso(pub), "id": lid, "kind": "long", "format": "D", "status": "POSTED",
+        {"ts": core.iso(pub), "id": lid, "kind": "setfilm", "format": "D", "status": "POSTED",
          "yt_id": f"vid{lid[-8:]}", "title": "What if every broken promise froze the room?", "made": core.iso(pub)},
         {"ts": core.iso(pub + dt.timedelta(hours=2)), "id": "SH1", "kind": "short", "format": "D",
          "slate": f"story:{lid}.1", "turns": f"story_scene_of={lid};story_scene=1",
@@ -275,7 +275,7 @@ def test_ruling_a2_seo_keeps_search_first_lines(setting):
     tx = REL.texts(row)
     lines = tx["youtube"]["description"].splitlines()
     assert not lines[0].startswith("Full story:"), f"line 1 must keep search-first words, got: {lines[0]}"
-    assert any(l == f"Full story: https://youtu.be/vid{lid[-8:]}" for l in lines)
+    assert "Full film on this channel: What if every broken promise froze the room?" in lines      # 1 Jan 2027: an address is dead under a Short
     assert REL.text_issues("youtube", tx["youtube"]["description"]) == []
 
 

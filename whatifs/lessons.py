@@ -47,7 +47,12 @@ FEATURES = (
     "last_danger_timing",
     "opening_three_steps_s",
     "guessed",
+    "still_scene",
+    "picture_gap_s",
+    "figure_size",
+    "sound_gap_s",
 )
+PICTURE = ("still_scene", "picture_gap_s", "figure_size")      # 1 Jan 2027: what the director can change, not the writer: such a lesson goes to him (flowplan.told); the sound's goes to both
 
 # Plain writer instructions (<= 25 words each, plain ASCII, no channel words or moving figures).
 SAY = {
@@ -77,6 +82,14 @@ SAY = {
     ("opening_three_steps_s", "high"): "Let the opening three steps breathe across the full ten seconds.",
     ("guessed", "low"): "Hide the end until late: let the expected ending be tried in full and fail.",
     ("guessed", "high"): "Show the ending's road early, so viewers can guess it and wait for it.",
+    ("still_scene", "low"): "Give every scene one big movement that really happens; viewers leave where a picture stands still.",
+    ("still_scene", "high"): "A quiet, almost still picture may hold where the story holds its breath.",
+    ("picture_gap_s", "low"): "Come to the next picture sooner; viewers leave where one scene is shown for long.",
+    ("picture_gap_s", "high"): "Let a strong scene run on before the next picture comes.",
+    ("figure_size", "high"): "Bring the people closer in the frame; viewers leave where they are small.",
+    ("figure_size", "low"): "Show more of the place around the people; viewers stay where they see how big it is.",
+    ("sound_gap_s", "low"): "Let something be heard happening more often; viewers leave where only the voice is left.",
+    ("sound_gap_s", "high"): "Let the voice stand alone a little longer before the next sound.",
 }
 
 # Directions that would fight filmlaws.py if turned into warnings in comicwrite.counts.
@@ -216,7 +229,7 @@ def save_lesson(lid, data, now=None, st=None):
         "since": str(data.get("since") or iso(now)),
         "tried_in": list(dict.fromkeys(str(x) for x in (data.get("tried_in") or []))),
     }
-    for extra in ("dropped_at_n", "dropped_at", "held_at", "baseline_val", "baseline_stay"):
+    for extra in ("dropped_at_n", "dropped_at", "held_at", "baseline_val", "baseline_stay", "taken_back"):      # taken_back: job 89, a lesson that held and later films spoke against
         if extra in data and data[extra] is not None:
             rec[extra] = data[extra]
     payload = json.dumps(rec, separators=(",", ":"), ensure_ascii=True)
@@ -397,8 +410,48 @@ def _guessed_share(paper):
     return round(sum(1 for x in rt if x is True or str(x).strip().lower() in ("true", "yes", "1")) / 2, 3)
 
 
+def _scenes(paper):
+    """The film's painted scenes in order: [(it begins, it ends, 1 = it stands still or is soft, the size of its people: 0 far, 1 whole, 2 close, or None)]; [] = it has none on record."""
+    from whatifs import flowplan as FP, worse as WS
+    painted = paper.get("painted") if isinstance(paper, dict) and isinstance(paper.get("painted"), dict) else {}
+    scenes = [s for s in (painted.get("flow") or {}).get("scenes") or () if isinstance(s, dict) and _num(s.get("t0")) is not None and _num(s.get("t1")) is not None]
+    if not scenes: return []
+    weak = {n for ns in WS._views(painted) for n in ns} if painted.get("plans") and isinstance(painted.get("alive"), dict) else None      # None = nobody knows how it moved
+    shots = {(s.get("flow") or {}).get("n"): i + 1 for i, s in enumerate(painted.get("shots") or ()) if isinstance(s, dict) and isinstance(s.get("flow"), dict)}
+    size = lambda s: next((k for k, x in enumerate(FP.SIZES) if str(s.get("view") or "").casefold().startswith(x.casefold())), None)
+    return sorted((float(s["t0"]), float(s["t1"]), None if weak is None else float(shots.get(s.get("n"), s.get("n")) in weak), size(s)) for s in scenes)
+
+
+def _sounds(paper):
+    """The seconds at which something other than the voice is heard to begin; None = not on record."""
+    got = paper.get("sounds") if isinstance(paper, dict) else None
+    return sorted(float(x[0]) for x in got if isinstance(x, (list, tuple)) and x and _num(x[0]) is not None) if isinstance(got, list) else None
+
+
+def _seen_heard_at(paper, t):
+    """1 Jan 2027: the four features of picture and sound at second t, from what the film's record holds already."""
+    out = {}
+    if s := next((s for s in reversed(_scenes(paper)) if s[0] <= t + 1e-6), None):
+        out["picture_gap_s"] = round(t - s[0], 3)
+        if s[2] is not None: out["still_scene"] = s[2]
+        if s[3] is not None: out["figure_size"] = float(s[3])
+    if (ts := _sounds(paper)) is not None: out["sound_gap_s"] = round(t - max([x for x in ts if x <= t + 1e-6], default=0.0), 3)
+    return out
+
+
+def _seen_heard(paper, end):
+    """The same four over the whole film: the share that stands still, the longest scene, the usual size, the longest time without a new sound."""
+    out, scenes, ts = {}, _scenes(paper), _sounds(paper); all_ = sum(b - a for a, b, _s, _z in scenes)
+    if scenes and all_ > 0:
+        out["picture_gap_s"] = round(max(b - a for a, b, _s, _z in scenes), 3)
+        if scenes[0][2] is not None: out["still_scene"] = round(sum((b - a) * s for a, b, s, _z in scenes) / all_, 3)
+        if sized := [(b - a, z) for a, b, _s, z in scenes if z is not None]: out["figure_size"] = round(sum(d * z for d, z in sized) / max(1e-6, sum(d for d, _z in sized)), 3)
+    if ts is not None: pts = [0.0, *ts, end]; out["sound_gap_s"] = round(max(b - a for a, b in zip(pts, pts[1:])), 3)
+    return out
+
+
 def features_at(paper, sec):
-    """All 13 closed features at film time sec (seconds). Any unmarked feature is 'not known', never 0."""
+    """All closed features at film time sec (seconds). Any unmarked feature is 'not known', never 0."""
     from whatifs import comicwrite as CW
     out = {k: NOT_KNOWN for k in FEATURES}; share = _guessed_share(paper)
     if share != NOT_KNOWN: out["guessed"] = share
@@ -407,6 +460,7 @@ def features_at(paper, sec):
         return out
     t = max(0.0, min(float(sec), end))
     idx = _line_index_at(T, holds, t)
+    out.update(_seen_heard_at(paper, t))
 
     # 1. worry_gap_s & 4. loss_size & 11. last_danger_timing
     marks = _loss_marks(lines, T)
@@ -484,13 +538,14 @@ def features_at(paper, sec):
 
 
 def paper_features(paper):
-    """Whole-paper summary of all 13 closed features. Any unmarked feature is 'not known', never 0."""
+    """Whole-paper summary of all closed features. Any unmarked feature is 'not known', never 0."""
     from whatifs import comicwrite as CW
     out = {k: NOT_KNOWN for k in FEATURES}; share = _guessed_share(paper)
     if share != NOT_KNOWN: out["guessed"] = share
     lines, T, end, holds = _lines_and_clock(paper)
     if not lines or end <= 0:
         return out
+    out.update(_seen_heard(paper, end))
 
     # 1. worry_gap_s & 4. loss_size & 11. last_danger_timing
     marks = _loss_marks(lines, T)
@@ -630,6 +685,14 @@ def _promote_from_obs(source, window, need, min_obs, now=None, st=None):
     existing = load_lessons(st=st)
     cur_films = max(_film_count(st=st), len(_load_obs("ours", st=st)))
     created = []
+    for lid, l in existing:      # job 89: a lesson that held is taken back when later films speak against it (need of the last window), kept with its proof
+        feat, direction = _parse_sign(l.get("sign"))
+        if l.get("state") != "holds" or l.get("from", source) != source or not feat: continue
+        against_ids = [str(o.get("ref") or o.get("_id")) for o in recent if (o.get("votes") or {}).get(feat) not in (None, direction)]
+        if len(against_ids) >= need:
+            l.update(state="dropped", dropped_at=iso(now), dropped_at_n=cur_films, taken_back=True, against=list(dict.fromkeys([str(x) for x in (l.get("against") or [])] + against_ids)))
+            save_lesson(lid, l, now=now, st=st); log(f"lesson book: {lid} is taken back: {len(against_ids)} of the last {len(recent)} films speak against it")
+    existing = load_lessons(st=st); born = []      # job 89: one film gives birth to one lesson at most, the one most films vote for (the book's order breaks a tie)
     for feat in FEATURES:
         for direction in ("low", "high"):
             for_ids = [str(o.get("ref") or o.get("_id")) for o in recent if (o.get("votes") or {}).get(feat) == direction]
@@ -646,19 +709,19 @@ def _promote_from_obs(source, window, need, min_obs, now=None, st=None):
                 have["against"] = list(dict.fromkeys(against_ids))
                 save_lesson(lid, have, now=now, st=st)
                 continue
-            # Also skip if an active lesson for same (feat, direction) already holds/tries from same source
-            rec = save_lesson(lid, {
-                "say": _say_for(feat, direction),
-                "sign": _make_sign(feat, direction),
-                "from": source,
-                "for": for_ids,
-                "against": against_ids,
-                "state": "trying",
-                "since": iso(now),
-                "tried_in": [],
-            }, now=now, st=st)
-            created.append((lid, rec))
-            existing = load_lessons(st=st)
+            born.append((-len(for_ids), len(born), lid, feat, direction, for_ids, against_ids))
+    for _n, _k, lid, feat, direction, for_ids, against_ids in sorted(born)[:1]:
+        rec = save_lesson(lid, {
+            "say": _say_for(feat, direction),
+            "sign": _make_sign(feat, direction),
+            "from": source,
+            "for": for_ids,
+            "against": against_ids,
+            "state": "trying",
+            "since": iso(now),
+            "tried_in": [],
+        }, now=now, st=st)
+        created.append((lid, rec))
     return created
 
 
@@ -1167,8 +1230,8 @@ def _format_writer_line(l):
     return f"LESSON ({state}, in {n_for} of {n_tot} {src_label}): {l.get('say') or ''}"
 
 
-def writer_lines(trial_ids=None, max_lines=MAX_WRITER_LINES, st=None):
-    """Lines for the writer prompt: first what holds, then up to 2 on trial, each with its count.
+def writer_lines(trial_ids=None, max_lines=MAX_WRITER_LINES, st=None, picture=False):
+    """Lines for the writer prompt: first what holds, then up to 2 on trial, each with its count. picture = those for the director: PICTURE, which the writer never gets, and the sound's.
     Never raises; logs one WARN line if unreadable and returns []."""
     if not enabled():
         return []
@@ -1177,7 +1240,8 @@ def writer_lines(trial_ids=None, max_lines=MAX_WRITER_LINES, st=None):
         if trial_ids is not None:
             want = set(str(x) for x in trial_ids)
             trying = [(lid, l) for lid, l in trying if lid in want]
-        chosen = holds + trying[:MAX_TRIAL_PER_FILM]
+        for_him = lambda f: f in PICTURE or f == "sound_gap_s" if picture else f not in PICTURE
+        chosen = [x for x in holds + trying[:MAX_TRIAL_PER_FILM] if for_him(_parse_sign(x[1].get("sign"))[0])]
         return [_format_writer_line(l) for _lid, l in chosen[:max(0, max_lines)]]
     except Exception as e:
         log(f"lesson book: could not read lessons for writer ({scrub(e)[:100]})", "WARN")

@@ -206,11 +206,11 @@ def test_home_draws_the_one_list_first_with_three_lines_and_its_buttons(monkeypa
     assert re.findall(r"<h2[^>]*>([^<]*)</h2>", home)[0] == "Needs you" and "data-alarm=" not in home          # the list is the first thing; no second alarm strip
     first = home.split("<article")[1].split("</article>")[0]
     assert [n["rank"] for n in snap["needs"]] == sorted(n["rank"] for n in snap["needs"])                     # his order, top first
-    assert "Production paused" in home.split("For your information")[1]                                     # an alarm with no tap is never lost: it heads the information
+    assert "Production paused" in home.split('id="hx-stops"')[1].split('id="published"')[0]                # an alarm with no tap is never lost: 1 Jan 2027, it stands open right under what needs him, no longer in the folded notes
     for w in ("Your tap:", "It costs:", "If you leave it:"): assert w in first
     assert "<script" not in home.lower() and "&lt;script&gt;" in home and home.count("A" * 300) >= 2           # shown, as text, in the list and in the information
     assert f'<span class="nd-count">{len(snap["needs"])}</span>' in home                                       # the count is the list's length
     four = home.split('id="case-four"')[1].split("</article>")[0]
     assert four.count("<option") == 4 and four.count("data-chosen=") == 1 and "data-verb=" not in four          # four answers = one list and one Send
-    assert "For your information - no tap" in home and "NaN" not in home
+    assert "For your information" in home and ", no tap" in home and "NaN" not in home      # 1 Jan 2027: the notes stand folded under that name, their number beside it
     assert _min_height(_style(), ".nd-btns .btn") >= 44 and _min_height(_style(), ".btn") >= 44

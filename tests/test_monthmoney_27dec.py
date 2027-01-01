@@ -3,7 +3,7 @@
 20 long films and 20 Shorts is counted against the month's top with what gives way first; and the free
 Claude credit ending on 10 January raises the shelf of written papers in time, changes what a film
 costs its owner, moves the count, is read once in plain words, and stops nothing."""
-import ast, datetime as dt, json, os, sys
+import ast, datetime as dt, json, os, re, sys
 import pytest
 from whatifs import core
 from whatifs.core import S
@@ -88,7 +88,7 @@ DOOR_MAP = {
     ("clickrules", "paint_cover"): "painted_covers", ("clickrules", "painted_look"): "painted_covers",
     ("comiccheck", "_see"): "looks", ("comiccheck", "_watch"): "looks",
     ("comicfilm", "_own_voices"): "voices", ("comicfilm", "ask"): "writing_moments", ("comicfilm", "buy"): "pictures",
-    ("comicfilm", "look"): "writing_moments", ("comicfilm", "_more_titles"): "more_titles", ("comicfilm", "make"): "voices", ("comicfilm", "mend"): "pictures",
+    ("comicfilm", "look"): "writing_moments", ("comicfilm", "_more_titles"): "more_titles", ("comicfilm", "make"): "voices", ("comicfilm", "anew"): "voices", ("comicfilm", "mend"): "pictures",
     ("comicfilm", "speak"): "voices", ("comicfilm", "write_ahead"): "writing_spine", ("comicfilm", "_viewer_back"): "writing_reshoot",
     ("comicwrite", "_asked"): "writing_spine", ("comicwrite", "_door"): "writing_spine", ("comicwrite", "_later"): "writing_spine",
     ("comicwrite", "guarded"): "writing_spine", ("comicwrite", "ring"): "writing_promise",
@@ -99,15 +99,15 @@ DOOR_MAP = {
     ("stagewrite", "call"): "writing_rooms", ("stagewrite", "tells_rewrite"): "writing_reshoot",
     ("storyrun", "_run"): "voice", ("storyrun", "judged"): "stranger",
     ("storyshort", "_draft"): "writing", ("storyshort", "dull"): "story_idea", ("storyshort", "judge"): "story_judge",
-    ("storyshort", "retell"): "story_retell",
+    ("storyshort", "retell"): "story_retell", ("storyshort", "sent_read"): "story_retell",
     ("storyview", "anew"): "story_draw", ("storyview", "missed"): "story_view", ("storyview", "same_odd"): "story_view",
     ("storyview", "seen"): "stranger", ("storyview", "where"): "story_view",
     ("stranger", "_ask"): "stranger", ("stranger", "first"): "first_same", ("stranger", "first_clip"): "first_clip",
     ("stranger", "frames"): "four_frames", ("stranger", "look"): "stranger",
-    ("topickinds", "monthly"): "topic_kinds",
+    ("topickinds", "monthly"): "topic_kinds", ("nextpaper", "study"): "told_lessons",
 }
 SCAN_MODULES = ["comicfilm", "comicwrite", "stagewrite", "skins", "clickrules", "comiccheck", "filmjudge", "storyrun",
-               "storyshort", "storyview", "stranger", "community", "lessons", "topickinds"]
+               "storyshort", "storyview", "stranger", "community", "lessons", "topickinds", "nextpaper"]
 
 
 def _paid_sites():
@@ -207,7 +207,7 @@ def test_the_table_in_docs_is_made_by_the_code(setting, monkeypatch):
     assert os.path.exists(path)
     text = open(path, encoding="utf-8").read()
     assert text == GEN.render_month_money()                                                         # stale by one rupee in code = red here
-    for must in ("14,750", "8 long films", "Shorts, each staged anew", "painted", "WhatsApp"):      # K38d: the page counts the plan that runs
+    for must in ("14,750", "14 long films", "Shorts, each staged anew", "painted", "WhatsApp"):      # K38d: the page counts the plan that runs
         assert must in text, must
 
 
@@ -218,7 +218,7 @@ def test_january_the_free_credit_ends_on_the_tenth(setting, monkeypatch):
     from whatifs.org import finance as FIN
     ship(setting, "CLAUDE_CREDIT_USD_MONTH", "CREDIT_FLOOR_INR")
     setting("CLAUDE_CREDIT_USD_MONTH", "200"); setting("CLAUDE_CREDIT_FROM", "2026-12-11"); setting("CLAUDE_CREDIT_UNTIL", "2027-01-10")
-    setting("CREDIT_FLOOR_INR", AI.CREDIT_FLOOR)
+    setting("CREDIT_FLOOR_INR", AI.CREDIT_FLOOR); setting("COMIC_STOCK_CREDIT", "16")      # both shelves ship 45 since: here the rise itself is tried
     pay("SC1", 4000.0, JAN9); pay("SC1", 70.0, JAN9, provider="google", item="image"); FIN.forget()
     stock_last = S("COMIC_STOCK_LAST", int); stock_credit = S("COMIC_STOCK_CREDIT", int)
     assert FIN.lane(JAN9) is not None and FIN.lane(JAN10) is not None and FIN.lane(JAN11) is None     # free until the tenth, bought after
@@ -252,12 +252,14 @@ def test_january_the_free_credit_ends_on_the_tenth(setting, monkeypatch):
     assert len([r for r in core.store().rows("Owner_Actions") if str(r.get("dedupe_key") or "").startswith("recharge|claude_end|")]) == 1
 
 
-def test_the_page_counts_the_shorts_that_really_run_on_the_start_day():
+def test_the_page_counts_the_shorts_that_really_run_on_the_start_day(monkeypatch):
+    monkeypatch.setitem(core.DEFAULTS, "MOVERS", ("own", core.DEFAULTS["MOVERS"][1]))      # the page as it ships: our own movement makes every film (the owner, 1 Jan 2027)
     from tools import gen_docs as GEN
     text = GEN.render_month_money()
     assert "with the cells of the start day" in text
     assert "a Short that is a scene of a long film drawn again" in text
-    assert "At the top the plan stands with 8 long films and 8 Shorts" in text and "| left under the top | | -" not in text      # K38d: the planner's own count, never over the top
+    films, shorts = map(int, re.search(r"At the top the plan stands with (\d+) long films and (\d+) Shorts", text).groups())
+    assert films >= 9 and shorts >= 1 and "| left under the top | | -" not in text and f"Film {films + 1} is held back by " in text      # K38d: the planner's own count, never over the top; a Short never costs a film
 
 
 def test_no_line_of_a_three_d_short_is_on_the_page_then(setting):
@@ -270,7 +272,7 @@ def test_no_line_of_a_three_d_short_is_on_the_page_then(setting):
 # step 40: a Short is priced right from the first day, before any redrawn one is made
 def test_from_the_start_day_a_short_is_priced_as_a_scene_drawn_again(setting, monkeypatch):
     from whatifs import costguard as CG, governor as G, unwatched as UNW, models as MDL, storyrun as STR
-    on(setting, monkeypatch); setting("SCENE_ON", "TRUE"); setting("STORY_3D_ON", "FALSE")
+    on(setting, monkeypatch); setting("SCENE_ON", "TRUE"); setting("STORY_3D_ON", "FALSE"); setting("SHORTS_BESIDE_LONG", "20")      # the top of then; 75 ships, three Shorts a film (1 Jan 2027)
     assert not G.redrawn_shorts() and G.short_redrawn() and G.short_inr() == G.redrawn_inr() < 100
     assert UNW.month_films() == 20
     mine = lambda l: any(MDL.CHAINS.get(MDL.route(k[5:])[0], [("",)])[0][0] == "c" for k in l["calls"] if k.startswith("text:"))

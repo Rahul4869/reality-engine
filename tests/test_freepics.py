@@ -32,6 +32,12 @@ def no_maker(monkeypatch):
     monkeypatch.setattr(SP, "makers", never); monkeypatch.setattr(SP, "StandIn", never)
 
 
+@pytest.fixture
+def old_price(monkeypatch):
+    """A look at the price counted before 1 Jan 2027 (storyrun.LOOK_TOK): at the one measured since, Rs 4.16, the Rs 60 of one story end at its 14th picture (the stop has its own test); these tests are of the taking itself."""
+    monkeypatch.setattr(STR, "look_inr", lambda: 1.4)
+
+
 def _drive_file(name): return os.path.join(PUB._fake_drive(), name)
 
 def _lay(st, tmp_path, shots=None, first_=True, sheets=True, size=(90, 160), extra=(), seed=0):
@@ -57,7 +63,7 @@ def test_place_makes_one_empty_archive_and_a_second_place_makes_nothing(monkeypa
     assert FP.place("no-such-story")["made"] is False and len(up) == 1
 
 
-def test_take_keeps_the_whole_pictures_and_neither_ahead_nor_the_film_asks_for_them(pics, eye, tmp_path, no_maker, monkeypatch):
+def test_take_keeps_the_whole_pictures_and_neither_ahead_nor_the_film_asks_for_them(pics, eye, tmp_path, no_maker, old_price, monkeypatch):
     from whatifs import freepics as FP
     st = first(); FP.place(st["id"]); _lay(st, tmp_path)
     r = FP.take(st["id"]); assert sorted(r["kept"]) == sorted(ST.pictures(st)) and r["left"] == {} and r["looks"] == len(ST.pictures(st))
@@ -70,7 +76,7 @@ def test_take_keeps_the_whole_pictures_and_neither_ahead_nor_the_film_asks_for_t
     w = SP._waits(st, wd); assert w and w[0].endswith("first.png")                                                       # frame_zero finds picture 1 waiting: it draws none
 
 
-def test_a_faulty_or_crooked_picture_is_left_out_with_its_fault_and_the_film_asks_for_it(pics, eye, tmp_path, no_maker, monkeypatch):
+def test_a_faulty_or_crooked_picture_is_left_out_with_its_fault_and_the_film_asks_for_it(pics, eye, tmp_path, no_maker, old_price, monkeypatch):
     from whatifs import freepics as FP
     st = first(); own = ST.pictures(st); k = own[3]; eye.says(f'The scene: "{scene(st, k)}"\n', bad("arm", "a third arm"))
     FP.place(st["id"]); _lay(st, tmp_path, shots=[x for x in own if x != own[4]], extra=[(f"paid_{own[4]}.png", b"not a picture at all")])
@@ -110,7 +116,7 @@ def test_the_stop_of_rs_60_holds_before_each_look_and_what_is_not_looked_at_is_n
     r2 = FP.take(st["id"]); assert r2["looks"] == 0 and len(eye.asked) == 2                                                 # the stop is the story's, over all its takes
 
 
-def test_a_second_take_pays_nothing_and_overwrites_nothing(eye, tmp_path, no_maker):
+def test_a_second_take_pays_nothing_and_overwrites_nothing(eye, tmp_path, no_maker, old_price):
     from whatifs import freepics as FP
     st = first(); FP.place(st["id"]); _lay(st, tmp_path); r = FP.take(st["id"]); n = len(eye.asked); assert r["kept"]
     arch = next(x for x in ST.rows(SP.PAID))["short_id"]

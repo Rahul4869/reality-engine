@@ -17,12 +17,14 @@ def _all(monkeypatch, setting):
 
 
 def test_the_over_mail_does_not_ask_him_to_raise_again(monkeypatch, setting):
+    setting("MESSAGES_FEW_ON", "FALSE")      # 1 Jan 2027 (item 1882): under the law of few messages these stand on the dashboard alone
     setting("CARDS_RULE_ON", "FALSE")      # G2 (22 Dec 2026): this mail is one of the pipeline's own matters now and is not sent (notify.OWN_BY: machine_time); its words are kept true for the day the rule is off
     over = [h for s, h in _all(monkeypatch, setting) if s == "More machine time is used than the pipeline's limit"]
     assert len(over) == 1 and "After you raise" not in over[0] and "If you raised GitHub's budget" in over[0], over
 
 
 def test_every_raise_line_asks_for_the_dollars_added(monkeypatch, setting):
+    setting("MESSAGES_FEW_ON", "FALSE")      # 1 Jan 2027 (item 1882): under the law of few messages these stand on the dashboard alone
     setting("CARDS_RULE_ON", "FALSE")      # G2 (22 Dec 2026): this mail is one of the pipeline's own matters now and is not sent (notify.OWN_BY: machine_time); its words are kept true for the day the rule is off
     told = _all(monkeypatch, setting)
     assert len(told) == 5, [s for s, _ in told]
@@ -31,6 +33,7 @@ def test_every_raise_line_asks_for_the_dollars_added(monkeypatch, setting):
 
 
 def test_the_plus_five_taps_say_what_they_cannot_record(monkeypatch, setting):
+    setting("MESSAGES_FEW_ON", "FALSE")      # 1 Jan 2027 (item 1882): under the law of few messages these stand on the dashboard alone
     setting("CARDS_RULE_ON", "FALSE")      # G2 (22 Dec 2026): this mail is one of the pipeline's own matters now and is not sent (notify.OWN_BY: machine_time); its words are kept true for the day the rule is off
     got = _mails(monkeypatch, setting)
     day = {"base": 0.3, "prod": 0.5, "test": 0.2}

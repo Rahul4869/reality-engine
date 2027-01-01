@@ -106,7 +106,7 @@ def test_each_card_is_repeated_once_when_a_third_of_its_time_is_left(setting):
 def test_no_new_kind_of_card_is_born_and_the_switch_still_works(setting):
     from whatifs import lastday as LD, shown as SHOWN
     _setup(setting)
-    assert len(NT.KINDS) == 169      # + phone_lost, copyright_claim, longcold_phone, viewer_distress (joined 27 Dec), meta_key_renewal (28 Dec)
+    assert len(NT.KINDS) == 172      # + repair_film, own_proof (1 Jan 2027), who_watches (job 102, 1 Jan 2027: informs only, asks nothing of him), phone_lost, copyright_claim, longcold_phone, viewer_distress (joined 27 Dec), meta_key_renewal (28 Dec)
     assert {"film_changed", "ypp_tier", "risk_lock"} <= set(NT.KINDS)
     setting("LASTDAY_ON", "FALSE")
     with _at(T0): assert SHOWN.claim("ytCLAIM3", T0, "A Film") in (None, "")

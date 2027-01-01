@@ -333,7 +333,9 @@ def _whisper_words(path):
     """The words a small free reader on this machine hears in the file, or None when there is none here."""
     global _MODEL
     try: from faster_whisper import WhisperModel
-    except Exception: return None
+    except Exception as e:
+        if getattr(e, "name", "") != "faster_whisper": log(f"the speech reader is here and does not start ({type(e).__name__}: {scrub(e)[:120]}): no film is listened to until its libraries fit again", "WARN")      # a machine without one is no fault
+        return None
     try:
         if _MODEL is None: _MODEL = WhisperModel(MODEL, device="cpu", compute_type="int8")
         segs, _info = _MODEL.transcribe(str(path), word_timestamps=True)

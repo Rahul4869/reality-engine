@@ -20,11 +20,11 @@ PROTECTED = ("whatifs/qc.py", "whatifs/reachhelps.py", "whatifs/storyclear.py", 
              "whatifs/repairread.py", "whatifs/facts.py", "whatifs/lessons.py", "whatifs/levelexam.py", "whatifs/proof.py",      # K1 (30 Dec 2026): the second reader of a repair that would go live by itself (and builds.py, models.py, costguard.py, fakes.py above)
              # desk I1 (22 Dec 2026): what judges, buys and publishes a Short today - the door to the public and its judges, the text and file gates, the sellers and samples, the counts, his money tap
              "whatifs/publicdoor.py", "whatifs/filmjudge.py", "whatifs/stillsproof.py", "whatifs/topicgate.py", "whatifs/topickinds.py", "whatifs/longcold.py", "whatifs/stranger.py", "whatifs/shortab.py", "whatifs/shorthook.py", "whatifs/slop.py",
-             "whatifs/similarity.py", "whatifs/launch.py", "whatifs/specials.py", "whatifs/spinoff.py", "whatifs/push.py", "whatifs/makeup.py", "whatifs/settle.py", "whatifs/allin.py", "whatifs/sellers.py", "whatifs/skins.py", "whatifs/daytwo.py", "whatifs/marketeye.py", "whatifs/loudcover.py", "whatifs/baitclip.py", "whatifs/besidehit.py",
+             "whatifs/similarity.py", "whatifs/launch.py", "whatifs/specials.py", "whatifs/spinoff.py", "whatifs/push.py", "whatifs/makeup.py", "whatifs/settle.py", "whatifs/allin.py", "whatifs/sellers.py", "whatifs/skins.py", "whatifs/daytwo.py", "whatifs/marketeye.py", "whatifs/loudcover.py", "whatifs/baitclip.py", "whatifs/besidehit.py", "whatifs/wave.py",
              "whatifs/meta_keys.py", "whatifs/enddates.py", "whatifs/samples.py", "whatifs/samplekinds.py", "whatifs/eleven.py", "whatifs/drift.py", "whatifs/judgenext.py", "whatifs/filmmodels.py", "whatifs/families.py",
              # Job 63 (24 Dec 2026): what tests/test_job63_repairs.py COMPUTES from the source (PAYS below): every file in whatifs/ that buys, holds a price or a ceiling,
              # writes to the public, deletes, judges a film or reads a key
-             "whatifs/anim.py", "whatifs/badrule.py", "whatifs/bakeoff.py", "whatifs/beat.py", "whatifs/breakout.py", "whatifs/caretaker.py", "whatifs/carousel.py", "whatifs/cli.py", "whatifs/clickrules.py", "whatifs/clipsound.py",
+             "whatifs/anim.py", "whatifs/badrule.py", "whatifs/bakeoff.py", "whatifs/beat.py", "whatifs/beside.py", "whatifs/breakout.py", "whatifs/caretaker.py", "whatifs/carousel.py", "whatifs/cli.py", "whatifs/clickrules.py", "whatifs/clipsound.py",
              "whatifs/cloud_motion.py", "whatifs/cloud_pictures.py", "whatifs/cloud_stage.py",
              # the long film of the stage (26 Dec 2026): who writes, draws, checks and sends it; every file of the drawer (whatifs/stage/) is one of them too: guards() below
              "whatifs/comiccheck.py", "whatifs/comicfig.py", "whatifs/comicfilm.py", "whatifs/hourfilm.py", "whatifs/ideaproof.py", "whatifs/makingof.py", "whatifs/comicidea.py", "whatifs/comicshots.py", "whatifs/comicstage.py", "whatifs/comicwrite.py", "whatifs/ownscene.py", "whatifs/storylife.py", "whatifs/stagejob.py", "whatifs/stagerows.py", "whatifs/stagewrite.py",
@@ -36,16 +36,18 @@ PROTECTED = ("whatifs/qc.py", "whatifs/reachhelps.py", "whatifs/storyclear.py", 
              "whatifs/remake.py", "whatifs/render.py", "whatifs/replan.py", "whatifs/research.py", "whatifs/room2.py", "whatifs/scout.py", "whatifs/seedbook.py", "whatifs/seo.py", "whatifs/setfilm.py", "whatifs/setjudge.py", "whatifs/setplan.py",
              "whatifs/sheets.py", "whatifs/silence.py", "whatifs/smallproof.py", "whatifs/steward.py", "whatifs/storycold.py", "whatifs/storycover.py", "whatifs/storydraw.py",
              "whatifs/stagefilm.py", "whatifs/storydirect.py", "whatifs/storyfind.py", "whatifs/storylife.py", "whatifs/storymarks.py", "whatifs/storymask.py", "whatifs/storypics.py", "whatifs/storyrun.py", "whatifs/storyshort.py", "whatifs/storytake.py", "whatifs/storyview.py", "whatifs/storyvoice.py",
-             "whatifs/storywords.py", "whatifs/topicroad.py", "whatifs/touches.py", "whatifs/turns.py", "whatifs/unwatched.py", "whatifs/paintbuy.py", "whatifs/earlylook.py", "whatifs/paintalive.py", "whatifs/paintplan.py", "whatifs/cloud_paint.py", "whatifs/paintcut.py", "whatifs/paintfilm.py", "whatifs/worlds.py", "whatifs/yardstick.py", "whatifs/viewer.py", "whatifs/viewers.py", "whatifs/voiceheard.py", "whatifs/voice.py",
+             "whatifs/storywords.py", "whatifs/topicroad.py", "whatifs/touches.py", "whatifs/turns.py", "whatifs/unwatched.py", "whatifs/paintbuy.py", "whatifs/earlylook.py", "whatifs/oldnew.py", "whatifs/eyemend.py", "whatifs/onestart.py", "whatifs/paintalive.py", "whatifs/paintplan.py", "whatifs/cloud_paint.py", "whatifs/paintcut.py", "whatifs/paintfilm.py", "whatifs/worlds.py", "whatifs/yardstick.py", "whatifs/viewer.py", "whatifs/viewers.py", "whatifs/voiceheard.py", "whatifs/voice.py",
              "whatifs/voice_lab.py", "whatifs/voice_trial.py", "whatifs/wa.py", "whatifs/storypiece.py",
              # 26 Dec 2026: the ten laws a film's paper is held to, and every drawing file of our own stage (it makes the film the public sees)
-             "whatifs/musicmade.py", "whatifs/scenedirector.py",      # K38 (31 Dec 2026): a film's own music is bought from Google; its scene director's money rule
+             "whatifs/musicmade.py", "whatifs/scenedirector.py", "whatifs/stagesound.py",      # K38 (31 Dec 2026): a film's own music is bought from Google; its scene director's money rule
              "whatifs/supervisor.py",      # K52 (31 Dec 2026): the script supervisor's one paid ask and its sum
-             "whatifs/filmlaws.py", "whatifs/longlearn.py", "whatifs/scenecut.py",
+             "whatifs/filmlaws.py", "whatifs/longlearn.py", "whatifs/scenecut.py", "whatifs/ownshort.py",
              # 29 Dec 2026, the last update: each asks or reads a price, a judge or the Sheet (test_job63_repairs computes it from PAYS): first-try book, what a thing costs today, the retelling ask, the viewers' names (one judge ask), the real bill, the sellers' prices, the seven-day follow
              "whatifs/firsttry.py", "whatifs/realprice.py", "whatifs/retell.py", "whatifs/names.py", "whatifs/realbill.py", "whatifs/sellerprices.py", "whatifs/follow7.py",
              # 30 Dec 2026: the story told whole and the flowing scenes ask a paid model (comicwrite.ask_read); the scenes buy the Short's paintings too
              "whatifs/telling.py", "whatifs/flowplan.py",
+             # 1 Jan 2027, found by the wide run: each of today's files that asks, buys, prices or judges (test_job63_repairs computes it from PAYS): the repairer never lets one of them go live by itself
+             "whatifs/beforevoice.py", "whatifs/coverquiet.py", "whatifs/falbill.py", "whatifs/filmteaser.py", "whatifs/handfilm.py", "whatifs/nextpaper.py", "whatifs/ownmove.py", "whatifs/scenemend.py", "whatifs/shotjump.py", "whatifs/voiceear.py", "whatifs/wholemove.py", "whatifs/whowatches.py", "whatifs/worse.py",
              "whatifs/finish.py",      # the finishing look: it runs on the paid machines beside the drawing (test_job63_repairs computes it from PAYS)
              "whatifs/stage/actions.js", "whatifs/stage/face.js", "whatifs/stage/figure.js", "whatifs/stage/figure_batch.js", "whatifs/stage/figure_hair.js", "whatifs/stage/film.js",
              "whatifs/stage/ink.js", "whatifs/stage/insert.js", "whatifs/stage/kitchen.js", "whatifs/stage/look.js", "whatifs/stage/motion.js",
@@ -89,6 +91,34 @@ def guards(rel, src=None):
         try: src = open(os.path.join(ROOT, rel), encoding="utf-8").read()
         except OSError: return False
     return bool(src and rel.startswith("whatifs/") and pays(src))
+
+# Job 99 (1 Jan 2027): the names on PROTECTED in two lists. LIST B: the files that write, paint, move, sound and cut a film, each with its reason. With cell REPAIR_FILM_FILES_H above 0, a green, clean repair of one
+# of them may go in by itself after so many hours (whatifs/builds.py _film_look). LIST A: every other name on PROTECTED, and any file nobody sorted; it waits for his Merge for ever. No file that learns stands on
+# list B: each of them asks a judge or reads a price. A file of list B whose own source buys, holds a price, publishes, reads a key or judges a film counts as list A (film_file).
+LIST_B = {
+    "whatifs/comicfig.py": "paints: a comic figure put together from drawn pieces and moved by code",
+    "whatifs/comicshots.py": "cuts: the rows of shots on the voice's clock become the silent film",
+    "whatifs/drawn.py": "paints: a scene drawn by code, laid out and timed",
+    "whatifs/finish.py": "paints: the finishing light, colour and lines of a painted scene",
+    "whatifs/motion.py": "moves: where a film's moving seconds stand (seconds, not money)",
+    "whatifs/paintcut.py": "cuts: a painted film's upright Shorts, recomposed by code",
+    "whatifs/path.py": "moves: the camera's path through an act",
+    "whatifs/render.py": "cuts: the segments joined against the narration clock",
+    "whatifs/stagerows.py": "writes: the one form of a shot row of our stage",
+    "whatifs/storyvoice.py": "sounds: a story film's voices and its clock (the voice it buys is bought elsewhere)",
+    "whatifs/opening.py": "cuts: a long film opens on its Short's kept footage",
+}
+LIST_A = tuple(p for p in PROTECTED if p not in LIST_B)
+A_KINDS = ("buys", "a price or a ceiling", "writes to the public", "reads a key", "judges a film")
+
+def film_file(rel, src=None):
+    """Job 99: is rel a file of list B whose own source (src, else the file on disk) buys nothing, holds no price, publishes nothing, reads no key and judges no film? Every other file counts as list A."""
+    rel = os.path.normpath(str(rel or "")).replace("\\", "/")
+    if rel not in LIST_B: return False
+    if src is None:
+        try: src = open(os.path.join(ROOT, rel), encoding="utf-8").read()
+        except OSError: return False
+    return not set(pays(src)) & set(A_KINDS)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 POLL_S = 60          # PR10: seconds between two looks at the repair branch's Checks run (_suite_green)
@@ -189,7 +219,7 @@ def _shown(e):
     out[1:1] = [f"A SECOND READER FOUND HARM in its repair #{n}, so that repair was not let in: {why[:300]}. Do not do that again." for n, why in (e.get("harm") or [])[-2:]]      # K1: what the second reader found, before the cut
     return "\n".join(out)[:1900] + "\n"
 
-FILM_JOBS = ("Pipeline", "Films", "Stage")      # 24 Dec 2026: the tick, which starts and posts every film, the job that makes the Shorts, and (K45) the machines that draw them: a crash of one of them stops the films (builds.STOPS_FILMS)
+FILM_JOBS = ("Pipeline", "Films", "Stage", "Own movement")      # 24 Dec 2026: the tick, which starts and posts every film, the job that makes the Shorts, and (K45) the machines that draw them: a crash of one of them stops the films (builds.STOPS_FILMS)
 
 # every other workflow, and why the bot does not hear it (repair.yml's list and this one hold all of them: tests/test_k45_stage_repair.py)
 _BY_HAND = "a person starts it by hand and watches it; no film waits for it"
@@ -271,6 +301,9 @@ def _ahead(err):
     """THE CALENDAR (22 Dec 2026): the monthly look (lookahead.yml) found a day still to come on which our own checks fail. He is told, once for each day and
     find, and nothing is bought: a repair is proven on today's clock, which does not show this fault. A look that could not be made is told the second time."""
     job = os.environ.get("WF_NAME", ""); day = re.search(r"^LOOK AHEAD (\d{4})-(\d\d)-(\d\d)$", err, re.M); bad = re.findall(r"^(?:FAILED|ERROR) (.+)$", err, re.M)
+    if bad and (gone := [b for b in bad if b.startswith("a library of constraints.txt")]):      # 1 Jan 2027: nothing stands still, the machines take the newest one inside our bounds meanwhile
+        main_failed(f"{gone[0]}. The machines take the newest one in its place meanwhile, which nobody has proven. tools/lock.py make writes the list anew", key=f"ahead|{gone[0]}"); bad = [b for b in bad if b not in gone]
+        if not bad: return
     if day and bad:
         import calendar
         main_failed(f"the pipeline tried its own checks on a day still to come, {int(day[3])} {calendar.month_name[int(day[2])]} {day[1]}, and {len(bad)} of them failed there (first: {bad[0]}). "
@@ -281,6 +314,9 @@ def main():
     err = open("last_error.txt").read() if os.path.exists("last_error.txt") else sys.stdin.read()
     from whatifs.core import scrub, machine_fault
     err = scrub(err)
+    try:
+        from whatifs import takeback as TB; TB.broke(err)      # Job 99: a job that breaks twice in a function the bot's own last merge changed takes it back (only while REPAIR_FILM_FILES_H is above 0)
+    except Exception as e: print("the break was not counted:", str(e)[:120])
     if os.environ.get("WF_NAME") == "Look Ahead": _ahead(err); return 0
     from whatifs.silence import NO_FILM
     if err.startswith(NO_FILM): print("no repair is bought, and he has his line:", err[:300]); return 0          # row 4 (24 Dec 2026): no film was made, and no fault of the code made it so
@@ -290,7 +326,7 @@ def main():
         print("no repair is bought:", ff); return 0
     import hashlib
     sig = "sig" + hashlib.md5(re.sub(r"\d+", "", err[-600:]).encode()).hexdigest()[:10]
-    if os.environ.get("WF_NAME") == "Stage" and not _stage_calls(sig): print("the film starts its drawing again by itself: a repair is asked when this fault comes again or the film is held for it"); return 0
+    if os.environ.get("WF_NAME") in ("Stage", "Own movement") and not _stage_calls(sig): print("the film starts its drawing again by itself: a repair is asked when this fault comes again or the film is held for it"); return 0
     try: cap = int(float(_setting("MAX_REPAIRS_PER_WEEK", os.environ.get("MAX_REPAIRS", "3"))))
     except Exception: cap = 3
     if _same_error_recently(sig):

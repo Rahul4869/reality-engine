@@ -52,7 +52,7 @@ LAWS = {
     "telling": {"forbidden": "nothing a viewer could copy to get hurt", "real": "no real person", "too long": "%d to %d words", "too short": "%d to %d words", "place": "places that can be drawn"},
     "idea": {"friend": "tell a friend", "loses": "seen in pictures who loses what", "see": "seen in pictures", "stakes": "stakes", "wants": "tell a friend", "sense": "never nonsense",
              "asks": "leaves a big question open", "rule": "rule", "catch": "catch", "alike": "unlike every other idea here and our past titles"},
-    "cover": {"maker's mark": "No other text, no logo", "writing": "{TEXT}", "wrong word": "{TEXT}", "hero": "{LOOKS}", "five fingers": "five fingers on every hand", "scary or ugly": "not ugly", "seen at once": "THE SITUATION", "bright": "everything lit pops", "corner": "lower right corner"},
+    "cover": {"maker's mark": "No other text, no logo", "writing": "{TEXT}", "wrong word": "{TEXT}", "hero": "{LOOKS}", "five fingers": "five fingers on every hand", "scary or ugly": "not ugly", "seen at once": "THE SITUATION", "bright": "never black", "corner": "lower right corner"},
     "hook": {"not 2 to 6": "2 to 6 words", "stock words": "stock filler words", "no person": "you or a person", "no deed": "a deed", "impossible thing": "the impossible thing or the danger", "question the first": "question the first picture already answers", "needs the film": "opens on the thing itself", "outside this": "quote that needs the film", "title": "not the same words", "recent hook": "a new one"},
     "answers": {"4 to 18 words": "4 to 18 words", "one sentence": "ONE sentence", "letters": "under 200 letters", "asks": "the one question back"},
     "painter": {"hands": "both open hands", "extra": "extra person", "writing": "text", "figure": "one single figure", "likeness": "same"},
@@ -61,8 +61,8 @@ LAWS = {
 }
 # the length of each maker's order before Q1; it grows by 12 per cent at most
 # sheets: 8025 is this tree without Q1's lines (M15's laws of the planner and D2's laws of the eye joined the order after Q1 was cut; 5890 was before them)
-# cover: 1850 is the order that was dictated and painted on 30 Dec 2026 (our own people, their looks, one word in a colour of its own); 1056 was the order before it
-BEFORE = {"idea": 2645, "spine": 4163, "telling": 2523, "paper": 14646, "shots": 15086, "sheets": 8025, "cover": 1850, "hook": 684, "answers": 1863, "writer": 39052, "painter": 452, "cover_short": 201}
+# cover: 1850 is the order that was dictated and painted on 30 Dec 2026 (our own people, their looks, one word in a colour of its own); 1056 was the order before it; 2100 since 1 Jan 2027: what is still read at 168 pixels (eyes, brows, the hero's one lit garment, a calm stretch behind the words) joined it
+BEFORE = {"idea": 2645, "spine": 4163, "telling": 2523, "paper": 14646, "shots": 15086, "sheets": 8025, "cover": 2100, "hook": 684, "answers": 1863, "writer": 39052, "painter": 452, "cover_short": 201}
 
 
 @pytest.mark.parametrize("maker", sorted(LAWS))

@@ -34,7 +34,7 @@ def test_a_strike_stops_the_upload_and_not_the_next_film(road, monkeypatch, sett
     shut = [True]; monkeypatch.setattr(LD, "strike_until", lambda now=None: NOW + 8 * D if shut[0] else None)
     for n in range(7): tick(CF, n)
     assert len(films()) >= 2, "no film was made while YouTube took none"
-    assert not [t for t in told() if "did not reach YouTube by itself" in t], "a film a strike holds was handed to him: he cannot put it up either"
+    assert not [t for t in told() if "did not reach YouTube by itself" in t or "is not on YouTube yet" in t], "a film a strike holds was handed to him: he cannot put it up either"
     shut[0] = False
     for k in range(1, 13): tick(CF, 8 + k / 6)      # the jobs come every few hours
     assert all(r.get("yt_id") for r in films()[:2]), [r["status"] for r in films()]

@@ -96,6 +96,11 @@ def after_rest():
     if not end: return False
     ours = {str(r.get("id")) for r in safe_rows("Specials") if ST.told(r)}; return not any((parse_iso(at) or end) > end for sid, at in LAD.posted_at().items() if str(sid) in ours)
 
+def second_title(sid, title):
+    """The other title of a told story that still has its first one, "" = none."""
+    st = dict(_stories()).get(str(sid)); return _other_title(st, title) if st and title == str(st.get("title") or "") else ""
+
+
 def after_rest_title(row):
     """The row of a finished story about to be sent: the first one after a rest goes out under the story's other title, when it has one (_other_title). Written on its row first, so that a second try sends the same."""
     st = dict(_stories()).get(str(row.get("id"))) if after_rest() else None; was = str(row.get("title") or "")

@@ -121,3 +121,21 @@ def test_hand_full_holds_nothing_once_the_program_uploads(setting, monkeypatch):
     _on(setting); monkeypatch.setattr(SH, "on_way", lambda rows, now=None: [{"status": SH.HAND_WAITS}] * 5)
     assert SH.hand_full() == DOOR.BY_HAND_WHY
     HB._keep({"mode": "program", "program_from": iso(T0)}); assert SH.hand_full() == ""
+
+def test_five_shorts_of_the_program_the_feed_shows_to_nobody_stop_the_story_shorts_until_one_is_seen(setting, monkeypatch):
+    """1 Jan 2027: with the hand road off nobody read whether YouTube shows the program's Shorts: money could go for months into story Shorts nobody sees. The scene Shorts go on: they serve Instagram and Facebook too."""
+    from whatifs import handback as HB, shorts2 as SH, silence as SIL, storyshort as STY, unwatched as UNW
+    _on(setting); setting("POST_BY_HAND_ON", "FALSE"); setting("STORY_ON", "TRUE"); monkeypatch.setattr(DOOR, "judge_ready", lambda *a, **k: (True, "")); monkeypatch.setattr(DOOR, "felt_lock", lambda: ""); monkeypatch.setattr(UNW, "claude_waits", lambda now=None: ""); monkeypatch.setattr(DOOR, "google_short", lambda *a: ""); monkeypatch.setattr(DOOR, "youtube_refuses", lambda: "")
+    may = lambda **k: DOOR.may_start("short", T0 + D(30), form="D", **k); assert STY.on() and may()[0]
+    for i in range(4): life(i, T0 + D(i), two=(30, 20), program=True)
+    life(20, T0 + D(9), two=(0, 0)); life(21, T0 + D(9), two=(0, 0), program=True, sources=False); assert HB.daily(T0 + D(10)) == "" and not HB.feed_shut() and may()[0] and not lines()      # four, one a person put up, one YouTube says nothing of: no answer
+    life(4, T0 + D(5), two=(60, 39), program=True); assert HB.daily(T0 + D(11)) == "" and HB.feed_shut(); ok, why = may(); assert not ok and DOOR.skipped(why) == "feed" and not may(follow=True)[0] and may(scene=True)[0]
+    HB.daily(T0 + D(12)); c, = lines("feed"); plain(c["text"]); assert "Shorts feed" in c["text"] and "long films" in c["text"] and any("Shorts feed" in w for w, _d in SIL._doors(T0 + D(12), T0))
+    life(5, T0 + D(12), two=(60, 40), program=True); HB.daily(T0 + D(15)); assert not HB.feed_shut() and may()[0] and len(lines("feed")) == 2      # the sixth is seen: it goes on by itself
+
+def test_the_reading_of_the_program_shorts_keeps_the_state_of_the_hand_road(setting):
+    from whatifs import handback as HB
+    _on(setting); HB._keep({"mode": "program", "program_from": iso(T0), "checked": iso(T0)})
+    for i in range(5): life(i, T0 + D(i), two=(0, 0), program=True)
+    HB.daily(T0 + D(9)); assert HB.state()["mode"] == "program" and HB.feed_shut(); setting("PAUSED", "TRUE"); life(6, T0 + D(9), two=(900, 0), program=True); HB.daily(T0 + D(13)); assert HB.feed_shut()      # never in a pause
+    setting("PAUSED", "FALSE"); HB._keep({"mode": "hand", "feed": "closed"}); assert not HB.feed_shut()      # put up by a person they take another road into the feed

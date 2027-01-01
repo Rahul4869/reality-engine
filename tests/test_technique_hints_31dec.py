@@ -3,7 +3,8 @@ import json
 from whatifs import comicidea as CI, comicwrite as CW, core, craft as CR, setplan as SPL
 
 
-def card(i, hook=None, **more):
+def card(i, hook=None, views=2_000_000, **more):
+    if views: core.store().append("Demand_Signals", [{"ts": f"2026-12-{i:02d}T00:00:00Z", "video_id": f"v{i}", "title": "", "views": views}])      # job 91 (3): its film is a long one of a million views
     core.store().append("Technique_Library", [{"ts": f"2026-12-{i:02d}T00:00:00Z", "video_id": f"v{i}", "title": "Their Title", "channel": "Their Channel", "hook_device": hook or f"device number {i}",
                                                "first_3s_visual": f"picture {i}", "payoff_structure": f"payoff {i}", "sound_moment": "their song", "status": "library", **more}])
 
@@ -48,3 +49,13 @@ def test_the_shorts_hook_hears_one_device(setting):
 def test_a_short_asking_first_takes_none_of_the_films_cards():
     for i in range(1, 6): card(i)
     assert len(CR.hints(1)) == 1 and len(CR.hints()) == 3
+
+
+def test_hints_come_only_from_long_films_of_a_million_views(setting):
+    """Job 91 (3): a card whose video is not on tab Demand_Signals (a Short, or nobody's demand) or has fewer than a million views is no hint; none left = none."""
+    card(1, views=999_999); card(2, views=0); card(3, views=1_000_000)
+    got = " ".join(CR.hints())
+    assert "device number 3" in got and "device number 1" not in got and "device number 2" not in got
+    core.store().d["Demand_Signals"] = [r for r in core.store().rows("Demand_Signals") if r["video_id"] != "v3"]
+    film(9); film(10); film(11); film(12); film(13); film(14)
+    assert CR.hints() == []

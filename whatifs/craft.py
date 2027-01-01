@@ -179,6 +179,12 @@ def file_demand(vids):
 CARDS_ONCE_IN = 8      # a card is offered to one film and then rests for so many films
 _QUOTED = re.compile(r"[\"\u201c][^\"\u201d]*[\"\u201d]|(?<!\w)'[^']*'(?!\w)")      # nobody's words are handed on
 
+HINT_VIEWS = 1_000_000      # job 91 (3): a card teaches the writer only when its film has at least so many views
+
+def _views(r):
+    try: return float(str(r.get("views") or 0).replace(",", ""))
+    except ValueError: return 0.0
+
 def hints(most=3):
     """31 Dec 2026 (C1-4): the newest useful technique cards of the weekly look at others' hits, one short line each, for the story's writer and the Short's hook: hints, never rules. One film reads the same
     cards at every step (the film's number = films recorded); then they rest for CARDS_ONCE_IN films. Only what a device does: nothing quoted, no title, channel, footage or music. [] = none, or the cell is off."""
@@ -192,7 +198,8 @@ def hints(most=3):
                 v = " ".join(_QUOTED.sub("", str(r.get(key) or "")).split()).strip(" ;,.")[:90]
                 if v and v.lower() != "unknown" and not CI.unsafe(line=v): got.append(f"{label}: {v}")
             return "; ".join(got) if got and got[0].startswith("opening") else ""
-        rows = [r for r in safe_rows("Technique_Library") if str(r.get("status") or "library").lower() not in ("rejected", "parked")]
+        big = {str(r.get("video_id") or "") for r in safe_rows("Demand_Signals") if _views(r) >= HINT_VIEWS}      # job 91 (3): hints from the right films only - a LONG film (tab Demand_Signals holds no Short) of HINT_VIEWS views or more
+        rows = [r for r in safe_rows("Technique_Library") if str(r.get("status") or "library").lower() not in ("rejected", "parked") and str(r.get("video_id") or "") in big - {""}]
         cards = {str(r.get("video_id") or r.get("ts")): line(r) for r in sorted(rows, key=lambda r: str(r.get("ts") or ""))}
         cards = [(k, v) for k, v in reversed(list(cards.items())) if v]
         n = len(CI.newest(CI.REC))

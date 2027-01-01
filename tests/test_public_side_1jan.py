@@ -124,6 +124,6 @@ def test_a_search_youtube_refused_is_no_search_that_found_nothing(monkeypatch):
 
 def test_a_missing_wave_board_is_said_once_a_day(monkeypatch):
     import sys
-    told = []; monkeypatch.setitem(sys.modules, "whatifs.wave", None); monkeypatch.setattr(BH, "log", lambda m, *a: told.append((m, a))); monkeypatch.setattr(BH, "WAVE_SAID", "", raising=False)
+    told = []; monkeypatch.setitem(sys.modules, "whatifs.wave", None); import whatifs; monkeypatch.delattr(whatifs, "wave", raising=False); monkeypatch.setattr(BH, "log", lambda m, *a: told.append((m, a))); monkeypatch.setattr(BH, "WAVE_SAID", "", raising=False)
     for t in (NOW, NOW + H, NOW + D): assert BH.wave_rows(t) == []
     assert len(told) == 2 and all("wave" in m and a[0] == "WARN" for m, a in told)

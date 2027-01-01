@@ -259,13 +259,19 @@ def screens_of(core, ids=()):
     from whatifs import notify as NT, digests as DG, wa as WA
     ep = str((list(ids) or [""])[0] or "")
     sent = lambda: {k: sum(1 for r in core.store().rows("WA_Outbox") if r.get("kind") == k and r.get("wamid")) for k in ("morning", "needs")}
-    card = NT.send("budget", "A decision planted by the sweep: the evening list must carry it.", [("Pick A", "PICK A")], episode=ep or None,
+    few = NT.few_on()      # 1 Jan 2027, the law of his messages (item 1882): a kind of the dashboard alone ("budget") is on no list, and the morning message is the week's one: a kind that may reach him is planted, and the planted day is the week's day
+    card = NT.send("repair_waiting" if few else "budget", "A decision planted by the sweep: the evening list must carry it.", [("Pick A", "PICK A")], episode=ep or None,
             default="A is used", expires_h=72, dedupe_key=f"sweep|planted|{ep}")
     core.store().update("Owner_Actions", "id", card, {"delivered_at": ""})      # its own push did not reach him: the evening list says only what nothing told him yet (24 Dec 2026, digests._due_again)
     day = (core.now_utc().astimezone(NT.IST) + dt.timedelta(days=1)).date(); before = sent()
     stamped = all(str(core.S(k) or "")[:10] == day.isoformat() for k in ("DIGEST_DAILY_SENT", "NEEDS_SENT"))      # RUL-U1g 3: read BEFORE the ticks - a tick that stamps and sends nothing never vouches for itself
-    DG.tick(now=dt.datetime(day.year, day.month, day.day, 9, 5, tzinfo=NT.IST))
-    DG.needs_tick(now=dt.datetime(day.year, day.month, day.day, 18, 5, tzinfo=NT.IST))
+    week = str(core.S("DIGEST_WEEKLY_DAY") or "Sun")
+    if few: core.set_setting("DIGEST_WEEKLY_DAY", day.strftime("%a"))
+    try:
+        DG.tick(now=dt.datetime(day.year, day.month, day.day, 9, 5, tzinfo=NT.IST))
+        DG.needs_tick(now=dt.datetime(day.year, day.month, day.day, 18, 5, tzinfo=NT.IST))
+    finally:
+        if few: core.set_setting("DIGEST_WEEKLY_DAY", week)
     st = core.store(); rows = st.rows("Owner_Actions"); out = st.rows("WA_Outbox"); bad = []
     tot = {k: sum(1 for r in out if r.get("kind") == k and r.get("wamid")) for k in WA.PUSH_KINDS}
     n = {k: tot[k] - before[k] for k in ("morning", "needs")}; key = (ep, str(getattr(st, "path", "") or getattr(st, "id", "")))
@@ -558,6 +564,7 @@ def one(ep, work, repo=ROOT, org=True, mode="produce", slot_h=10, drawn=False, t
             if drawn and template: plant_template(template)                          # open issue 261: the flag --drawn-template
             if salvo:                                                              # v12 V4b (step 12 (2)): the flag --salvo - the Sheet is armed (`cli salvo`) before the long video is planned
                 from whatifs.org import salvo as SAL12; core.set_setting("JUDGE_FROM", "2026-01-01T00:00:00Z"); res["salvo_armed"] = SAL12.arm()      # the pair is launched after his first Resume wrote that date: with a marked channel and none, the watch counts every film as the old channel's (org/risk._old)
+                SAL12.part2_fits = lambda now=None: True                          # 1 Jan 2027: this walks the pair, not the money: on a month's first day the play's whole month lay Rs 103 over its room and no flagship was made, on main as well. The money rule has its own tests (tests/test_v12_launch.py)
             slot = (core.now_utc() + dt.timedelta(hours=slot_h)).strftime("%Y-%m-%dT%H:%M:%SZ")
             if climb(core, ep): res["ladder"] = "climbed"                          # v12 V2c-b: every topic starts as a Short - the long video of this id is about its promoted Short
             from whatifs.org import craftbook as CARDS; CARDS.seed(core.store())    # FX-RS (as FX-G2 in tools/demo.py): the production job's late daily pass lays the craft cards' seed before the gate (DESIGN_F309 step 1 point 6); the sweep goes to EP.produce directly, on its fresh Sheet (Part 2 of the salvo walk is on the same Sheet)
@@ -739,7 +746,7 @@ def _strategy_of(core, ep, org=True):
     vs = RISK._video_states; RISK._video_states = lambda ids: {i: ({"upload": "rejected", "reason": "planted by the sweep"} if i.startswith("rej") else {"upload": "processed"}) for i in ids}
     try: RISK.run()                                                                                               # (e)
     finally: RISK._video_states = vs
-    lk = acts("risk_lock"); wr = [r for r in st.rows("Decisions") if r.get("rule") == "WATCH" and r.get("key") == "platform_flag"]
+    lk = acts("risk_lock"); wr = [r for r in st.rows("Decisions") if r.get("rule") == "WATCH" and r.get("key") == "platform_flag" and r.get("new") == f"rej{ep[-6:]}"]      # the planted one alone: two hours after its own hour the walked film stands private in the stand-in, which opens nothing by the clock, and whatifs/shown.py rightly tells of it
     if core.S("UPLOAD_LOCK") != "on" or len(lk) != 1 or len(wr) != 1: p.append(f"(e) lock {core.S('UPLOAD_LOCK')}, {len(lk)} lock action(s), {len(wr)} watch row(s)")
     elif not str(NT.answer(lk[0]["id"], f"RISK OPEN rej{ep[-6:]}")).startswith("the uploads are open") or core.S("UPLOAD_LOCK") != "off": p.append("(e) the tap did not open the uploads")
     SB.keep(); now = core.now_utc() + dt.timedelta(days=1, minutes=1)                                            # (f) on (d)'s planted day: the trial's decision is dated then

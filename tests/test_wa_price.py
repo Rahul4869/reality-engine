@@ -87,7 +87,8 @@ def test_an_account_in_rupees_says_nothing_and_is_read_every_day(meta, out):
     url, k = meta.calls[0]; assert url == f"https://graph.facebook.com/{core.S('WA_GRAPH_VERSION')}/{ACCOUNT}" and k["params"] == {"fields": "currency"} and k["headers"] == {"Authorization": "Bearer t"}
     assert meta.look() == "INR" and len(meta.calls) == 2 and _cards() == [] and out == [] and meta.said == []      # one free read a daily job, no line for a good one
 
-def test_dollars_are_one_card_by_mail_and_dashboard_and_never_said_twice(meta, out):
+def test_dollars_are_one_card_by_mail_and_dashboard_and_never_said_twice(meta, out, setting):
+    setting("MESSAGES_FEW_ON", "FALSE")      # the mail of before item 1882 (1 Jan 2027): under the law this card stands on the dashboard alone (notify.ON_BOARD)
     meta.body = {"currency": "USD", "id": ACCOUNT}; assert meta.look() == "USD"
     c = _cards(); assert len(c) == 1 and "USD" in c[0]["text"] and "1 January 2027" in c[0]["text"] and ACCOUNT not in str(c[0]), c
     assert "say yes in your chat" in NT.phone_lines(c[0]["text"], 3, 300)[0][1]                                        # a mail and a phone show its first lines only: what he does stands there

@@ -208,6 +208,7 @@ def _ended(kind, model, why):
     try:
         from whatifs import filmmodels as FM, notify as NT, storypics as PICS
         if kind in PICS.StandIn.CLIPS or not FM.ended([why]): return      # the story films' clip makers have their own record and line (filmmodels.clip_ended)
+        if name := FM.mover_of(kind): FM.mover_ended(name); return      # one of the makers in MOVERS: the next one on that list goes on
         what = "moves your films' biggest moments" if "omni" in kind else "draws your pictures" if kind.startswith("pic_") else "speaks or plays in your films"
         NT.send("model_dead", f"{'Google' if SK.KINDS[kind]['provider'] == 'google' else 'fal'} no longer serves {model}, which {what}: films are weaker or wait until the pipeline is given its successor. "
                 "Give this card to a coding assistant.", tier="now", default="every film asks it again", dedupe_key=f"seller_gone|{model}")
@@ -394,8 +395,8 @@ FIRST_FULL = True       # the pipeline's first long film waits for no half-price
 
 
 def _first_film(p):
-    """No other long story film of ours has been made yet. A tab that cannot be read says no: then the half price stands."""
-    try: return not any(r.get("kind") == "setfilm" and r.get("format") == "comic" and str(r.get("id") or "") != str(p.get("id") or "") and not str(r.get("status") or "").upper().startswith(("HELD", "FILE_HELD", "FAILED")) for r in store().rows("Specials"))
+    """No other long story film of ours has been made yet (one made by hand, handfilm, is none of the pipeline's). A tab that cannot be read says no: then the half price stands."""
+    try: return not any(r.get("kind") == "setfilm" and r.get("format") == "comic" and str(r.get("id") or "") != str(p.get("id") or "") and not str(r.get("slate") or "").startswith("hand:") and not str(r.get("status") or "").upper().startswith(("HELD", "FILE_HELD", "FAILED")) for r in store().rows("Specials"))
     except Exception as e: log(f"whether this is the first long film could not be read ({type(e).__name__}): the half price stands", "WARN"); return False
 
 

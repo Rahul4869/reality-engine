@@ -33,7 +33,7 @@ def test_1_an_open_row_takes_from_what_is_left_and_never_raises_the_stop(paid_ma
     assert FM.stop_usd() == pytest.approx(40) and FM.credit_left() == pytest.approx(10)
     _run("open", 6, "open")
     assert FM.stop_usd() == pytest.approx(40) and FM.credit_left() == pytest.approx(4)
-    monkeypatch.setattr(PA, "on", lambda: True); monkeypatch.setattr(PA, "ready", lambda: True); monkeypatch.setattr(PA, "_closed", lambda: False); monkeypatch.setattr(PA, "FILM_LEAST_USD", 5.0)
+    monkeypatch.setattr(PA, "on", lambda: True); monkeypatch.setattr(PA, "ready", lambda: True); monkeypatch.setattr(PA, "_closed", lambda: False); core.set_setting("PAINT_FILM_LEAST_USD", "5.0")
     assert PA.affordable() is False
 
 
@@ -152,7 +152,7 @@ def test_6_a_look_whose_order_is_still_out_is_asked_at_the_next_visit(monkeypatc
                          (CF, "_fits", lambda *a: True), (CF, "_pays", lambda *a: None), (CF, "_keep", lambda *a, **k: None)):
         monkeypatch.setattr(mod, name, f)
     p = {"id": "F6"}
-    with pytest.raises(M.BatchLater): EL._look(p, {}, {}, str(tmp_path), {"shots": [{"n": 1, "flow": True, "t0": 0}]})
+    with pytest.raises(M.BatchLater): EL._look(p, {}, {}, str(tmp_path), {"shots": [{"n": 1, "flow": {}, "t0": 0, "layers": [{"place": "a"}]}], "sheets": []})
     assert not p["early"].get("asked") and not p.get("out")
 
 

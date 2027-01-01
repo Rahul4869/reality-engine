@@ -116,6 +116,18 @@ def terms_for(row, title=None, hook=None, words=None, n=TERMS_MAX):
     except Exception as e:
         log(f"the search terms were not read: {scrub(e)[:100]}", "WARN"); return []
 
+def film_line(row):
+    """K65: the one line of a scene Short's Facebook text that leads to its long film, never a YouTube link: 'Full film: <permalink>' when the film stands on our page (its release record), else 'The full film is on YouTube: <title>'; None for a Short without a long film. Links to Facebook are not counted by Meta (help page 1929252614431792: 8 outside links a month)."""
+    from whatifs import release as REL, scenecut as SC
+    lid = SC.scene_of(row)
+    if not lid or not SC.long_of(row): return None
+    for r in REL.records(lid):
+        if r.get("kind") == "film" and r.get("platform") == "facebook" and r.get("state") == REL.DONE:
+            link = str((REL._js(r.get("sent"), {}) or {}).get("permalink") or "").strip()
+            if re.fullmatch(r"https://\S+", link): return f"Full film: {link}"
+    t = next((" ".join(str(x.get("title") or "").split()) for x in store().rows("Specials") if str(x.get("id")) == lid), "")
+    return f"The full film is on YouTube: {t}" if t else None
+
 def texts(row, title, hook, two):
     """release.texts for a story: no science word, no line about a law of nature, category 24, the typed twin once."""
     from whatifs import release as REL
@@ -131,11 +143,12 @@ def texts(row, title, hook, two):
     said = said or None; yt = " ".join(marks(REL.LIMITS["youtube"]))
     tags = ([typed] if typed else []) + [t.lstrip("#") for t in marks(8)] + ["what if"] + REL.search_phrases({"title": title, "subject": (words or [""])[0]}) + words
     from whatifs import scenecut as SC
-    full = SC.long_of(row); full = f"Full story: https://youtu.be/{full}" if full else None      # a scene of a long film leads to it, never to another
+    vid = SC.long_of(row); named = (long_named(vid) or None) if vid else None      # a scene of a long film leads to it, never to another; on YouTube by its name: an address in a Short's description is dead there
+    fb_full = film_line(row)      # K65: Facebook never carries a YouTube link
     ig_line = None
     try: ig_line = SC.ig_search_line(row) or None      # 28 Dec 2026: Instagram has no link in a caption, so one scene in two names the long film to search for, only while search really finds it
     except Exception as e: log(f"the Instagram search line was not read ({scrub(e)[:100]}): no line", "WARN"); ig_line = None
-    desc = "\n".join(x for x in (hook, said, two or None, full, "", how, yt) if x is not None).strip()
+    desc = "\n".join(x for x in (hook, said, two or None, named, "", how, yt) if x is not None).strip()
     yt_tags = list(dict.fromkeys(t for t in tags if len(t) <= REL.TAG_MAX))
     terms = terms_for(row, title, hook, words)
     if terms:      # in the tags alone: a list of them in the description is spam by YouTube's own page; the twin above is its one sentence
@@ -148,7 +161,7 @@ def texts(row, title, hook, two):
     again = None if _plain(title) == _plain(hook) else title      # with no hook of its own the hook IS the title: said once
     return {"youtube": {"title": core.whole_words(title, 100), "description": desc, "tags": yt_tags, "category": CATEGORY},
             "instagram": {"caption": under(row, "\n".join(x for x in (hook, said, ig_line, "", again, how, " ".join(marks(REL.LIMITS["instagram"]))) if x is not None).strip())},
-            "facebook": {"description": under(row, "\n".join(x for x in (title, hook if again else None, full, how, " ".join(marks(REL.LIMITS["facebook"]))) if x is not None).strip())}}
+            "facebook": {"description": under(row, "\n".join(x for x in (title, hook if again else None, fb_full, how, " ".join(marks(REL.LIMITS["facebook"]))) if x is not None).strip())}}
 
 def line_verdict(rows, now=None):
     """The Instagram search line's verdict (scenecut.line_verdict): True = it stops."""
@@ -174,24 +187,24 @@ def _clean(lines):
     t = "\n".join(lines); return [] if not t or COM.BAD.search(t) or REL.text_issues("instagram", t) or WC.hard({"beats": [{"line": x} for x in lines]}) else lines
 
 def travels(row):
-    """1 Jan 2027, WORDS THAT TRAVEL: the lines that open the caption of a long film's little story: the first has the person everybody knows, the second the message its line answers, the third the deal. [] = no such story, or its paper has no such words."""
+    """1 Jan 2027, WORDS THAT TRAVEL: the lines that open the caption of a long film's little story: the first has the person everybody knows, the second the deal (two little stories a film are made: the side to take is one of them), the third the message its line answers. [] = no such story, or its paper has no such words."""
     from whatifs import filmlaws as FL
     try:
         lid, n = _story_no(row)
         if not 1 <= n <= 3: return []
         d = _paper_words(lid); r, deal = d.get("reply") or {}, FL.deal_of(d.get("dare"))
         if n == 1: return _clean([d["mirror"]] if d.get("mirror") else [])
-        if n == 2: return _clean([f"When they write \"{r['to'].replace(chr(34), chr(39)).rstrip('. ')}\":", '"' + r["line"].replace('"', "'") + '"'] if r.get("to") and r.get("line") else [])
-        return _clean([deal["claim"], FL.deal_question(deal)] if deal.get("a") or FL.two_sided(deal) else [])
+        if n == 3: return _clean([f"When they write \"{r['to'].replace(chr(34), chr(39)).rstrip('. ')}\":", '"' + r["line"].replace('"', "'") + '"'] if r.get("to") and r.get("line") else [])
+        return _clean([FL._sentence(deal["claim"]), FL.deal_question(deal)] if deal.get("a") or FL.two_sided(deal) else [])
     except Exception as e: log(f"the words of the long film for its little story were not read: {scrub(e)[:100]}", "WARN", str(row.get("id") or "")); return []
 
 def with_poll(row, tx):
-    """The texts of a Short; those of a long film's third little story with a poll on Instagram (cell IG_POLL_ON). Instagram takes the WHOLE caption as the poll's question, so it is the question and at most one plain line: where to find the film
+    """The texts of a Short; those of a long film's second little story with a poll on Instagram (cell IG_POLL_ON). Instagram takes the WHOLE caption as the poll's question, so it is the question and at most one plain line: where to find the film
     when that line is due, else what the deal claims. Its two answers go along as "poll"."""
     from whatifs import filmlaws as FL, release as REL
     if not S("IG_POLL_ON", bool): return tx
     lines = travels(row)
-    if len(lines) != 2 or _story_no(row)[1] != 3: return tx
+    if len(lines) != 2 or _story_no(row)[1] != 2: return tx
     deal = FL.deal_of(_paper_words(_story_no(row)[0]).get("dare"))
     if not deal.get("a"): return tx
     found = REL.IG_LINE.search(tx["instagram"]["caption"])
@@ -220,11 +233,12 @@ def long_list(now=None):
     from whatifs.manage import paused
     now = now or now_utc(); films = [(r, t) for r, t in SHOWN.long_films(now) if LL._mine(r.get("format"))]      # a film joined of others in the list would play the same stories twice
     if not films or paused() or not DR.yt_allowed("playlist"): return ""
-    kept = [x for x in store().rows("Feature_Ledger") if x.get("stage") == LONG_STAGE]
-    for r, _t in films:
+    kept = [x for x in store().rows("Feature_Ledger") if x.get("stage") == LONG_STAGE]; part2 = LL.second_parts()
+    for r, _t in sorted(films, key=lambda x: x[1]):      # the oldest that is missing first: each goes to the head, so the newest film leads the list
         fid = str(r.get("id")); mine = [x for x in kept if str(x.get("episode_id")) == fid]
         if any(x.get("status") == "added" for x in mine) or len(mine) >= LONG_TRIES or mine and (now - parse_iso(mine[-1]["ts"])).total_seconds() < 86400: continue
-        ok = PUB.yt_playlist(str(r["yt_id"]), *LONG_LIST)
+        first = next((str(a.get("yt_id")) for a, _t2 in films if part2.get(str(a.get("id"))) == fid), "")
+        ok = PUB.yt_playlist(str(r["yt_id"]), *LONG_LIST, **({"behind": first} if first else {}))
         store().append("Feature_Ledger", [{"ts": iso(now), "episode_id": fid, "stage": LONG_STAGE, "feature": "playlist", "status": "added" if ok else "refused", "evidence": str(r["yt_id"]), "promise": ""}])
         if not ok and len(mine) + 1 >= LONG_TRIES:
             from whatifs import notify as NT
@@ -235,15 +249,45 @@ def long_list(now=None):
 NEXT_PREFIX = "The next film:"              # 27 Dec 2026: the marked first link line of a description: code finds it by this prefix and replaces it, never a second one
 NEXT_KEEP = 20                              # films whose last link-line change the state cell keeps (its old text with it)
 
-def next_line(vid, part2=False): return f"{NEXT_PREFIX}{' Part 2 of this story,' if part2 else ''} https://www.youtube.com/watch?v={vid}"
+def next_line(vid, part2=False, lst="", named=""):
+    """The line that leads on. With `lst` (the id of our long films' list) the film plays inside the list, and the next one follows by itself. `named` = under a Short: YouTube makes no link of an address there, so the film is named instead."""
+    if named: return f"{NEXT_PREFIX} {named} ({at_channel()})"
+    return f"{NEXT_PREFIX}{' Part 2 of this story,' if part2 else ''} https://www.youtube.com/watch?v={vid}" + (f"&list={lst}" if lst else "")
 
-def with_next_line(desc, vid, part2=False):
+def without_next_line(desc):
+    """`desc` without its next-film line: what is translated, for link_next changes the English words only and a translated line would lead to an old film for good."""
+    ls = str(desc or "").split("\n")
+    while (i := next((i for i, l in enumerate(ls) if l.startswith(NEXT_PREFIX)), None)) is not None: ls[max(0, i - 1) if i and not ls[i - 1].strip() else i:i + 1] = []
+    return "\n".join(ls)
+
+def at_channel():
+    """Where a viewer finds our films, in words: "on @handle" (cell CHANNEL_HANDLE), "on this channel" while the cell is empty or is no handle."""
+    h = str(S("CHANNEL_HANDLE") or "").strip().lstrip("@"); return f"on @{h}" if re.fullmatch(r"[\w.\-]{3,30}", h) else "on this channel"
+
+def named_line(title, words="Full film"):
+    """The line in a Short's description or comment on YouTube that leads to a long film: an address is dead there (YouTube, since August 2023), a name can be found. "" without a title."""
+    t = " ".join(str(title or "").split()); return f"{words} {at_channel()}: {t}" if t and "://" not in t else ""
+
+def long_named(vid, words="Full film", now=None):
+    """named_line for the public long film with this video id; "" where it is not public."""
+    from whatifs import shown as SHOWN
+    return named_line(next((r.get("title") for r, _t in SHOWN.long_films(now) if str(r.get("yt_id")) == str(vid)), ""), words) if vid else ""
+
+def _listed(best):
+    """The id of the long films' list where this film stands in it, else ""."""
+    if best.get("kind") != "long" or not any(x.get("stage") == LONG_STAGE and str(x.get("episode_id")) == best["id"] and x.get("status") == "added" for x in store().rows("Feature_Ledger")): return ""
+    from whatifs import publish as PUB
+    return PUB.yt_list_id(LONG_LIST[0])
+
+def with_next_line(desc, vid, part2=False, lst="", named=""):
     """`desc` with its next-film line set to `vid`: the marked line replaced where it stands, else put after the first sentences (cell DESC_STORY_FIRST_ON FALSE: put first). The rest of the text is untouched."""
-    line = next_line(vid, part2); text = str(desc or "")
+    line = next_line(vid, part2, lst, named); text = str(desc or "")
     if not text.strip(): return line
     ls = text.split("\n")
     for i, l in enumerate(ls):
-        if l.startswith(NEXT_PREFIX): ls[i] = line; return "\n".join(ls)
+        if l.startswith(NEXT_PREFIX):
+            if not (not lst and not named and l.startswith(line + "&list=")): ls[i] = line      # the list's id was not told this time: the line that has it stays
+            return "\n".join(ls)
     if not S("DESC_STORY_FIRST_ON", bool): return "\n".join([line] + ls)
     i = 0
     while i < len(ls) and (not ls[i].strip() or ls[i].startswith("Best answer last time:")): i += 1      # a line that thanks a viewer is not the story
@@ -255,7 +299,8 @@ def _wish_words(f):
     return SS.own(" ".join([str(f.get("title") or ""), str(f.get("premise") or "")]))
 
 def best_next(target, pool):
-    """The film from `pool` a viewer of `target` should watch next: the newest sharing its wish's telling words (the most shared, the newest on a tie), else the newest long film, else the newest film; None when the pool holds no other film."""
+    """The film from `pool` a viewer of `target` should watch next: the newest sharing its wish's telling words (the most shared, the newest on a tie), else the newest long film, else the newest film; None when the pool holds no other film. For a long film only long films count."""
+    if target.get("kind") == "long": pool = [c for c in pool if c.get("kind") == "long"]      # 1 Jan 2027: a scene Short carries its film's own words and won: a long film leads to a long film
     mine = _wish_words(target); scored = [(len(mine & _wish_words(c)), c) for c in pool if str(c.get("yt") or "") != str(target.get("yt") or "")]
     same = [(n, c) for n, c in scored if n]
     if same: return max(same, key=lambda x: (x[0], x[1]["when"]))[1]
@@ -318,7 +363,7 @@ def link_next(now=None):
         if not best: continue
         got = PUB.yt_read(t["yt"])
         if not got: continue
-        desc = str(got.get("description") or ""); want = with_next_line(desc, best["yt"], t["id"] in part2)
+        desc = str(got.get("description") or ""); want = with_next_line(desc, best["yt"], t["id"] in part2, _listed(best) if t["kind"] == "long" else "", best["title"] if t["kind"] == "short" else "")
         if want == desc:
             if t["id"] in part2: st[t["yt"]] = {**(st.get(t["yt"]) or {}), "at": iso(now), "to": best["yt"], "ok": True}; _keep_next_state(st)      # it stands: not read again
             continue

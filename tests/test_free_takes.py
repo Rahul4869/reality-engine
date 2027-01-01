@@ -86,7 +86,7 @@ def test_a_films_clips_in_one_start_and_a_chain_goes_on_from_its_parents_pick(fr
     got = FM.clips(jobs, "SHFT5"); m = _starts(free)
     assert [(x["name"], x["gpu"]) for x in m] == [("takes_it", "B200")] and {k: len(v) for k, v in got.items()} == {"0": 2, "1": 2, "2": 1, "3": 1}
     for f in sum(got.values(), []): v = _frames(f); assert len(v) == 49 and v[0].shape == (H, W, 3)
-    child, parents = _frames(got["2"][0]), [_frames(f) for f in got["1"]]
+    child, parents = _frames(got["2"][0]), [_frames(f) for f in sorted(got["1"])]; assert "_s2" in got["1"][0] and "_s1" in got["1"][1]      # the one the sift let through is handed on first
     assert _near(child[:5], parents[1][-5:]) < 3 and "_from2" in got["2"][0]                                 # the sift threw the first take out: the chain waited for that and goes on from the second one
     end = cv2.resize(cv2.imread(last), (W, H)).astype(np.int16); v = _frames(got["3"][0]); assert np.abs(v[-1] - end).mean() < 12 < np.abs(v[0] - end).mean()      # from its first picture to its last one
     r = _rows(); assert len(r) == 1 and r[0]["state"] == "closed" and float(r[0]["freed_inr"]) == pytest.approx(4 * FM._clip_inr(), abs=0.02) and float(r[0]["usd_most"]) <= CM.TAKES_USD_MOST
@@ -97,7 +97,7 @@ def test_a_chain_waits_for_a_slow_sift_of_its_parents_first_take(free, tmp_path)
     free.on(); jobs = [_clip(tmp_path, "1", kind={"id": "b", "out": 1, "slow0": 2}), _clip(tmp_path, "2", after="1", tries=1)]
     got = FM.clips(jobs, "SHSLOW1")
     assert {k: len(v) for k, v in got.items()} == {"1": 2, "2": 1}
-    child, parents = _frames(got["2"][0]), [_frames(f) for f in got["1"]]
+    child, parents = _frames(got["2"][0]), [_frames(f) for f in sorted(got["1"])]; assert "_s2" in got["1"][0] and "_s1" in got["1"][1]      # the one the sift let through is handed on first
     assert _near(child[:5], parents[1][-5:]) < 3 and "_from2" in got["2"][0]
 
 
@@ -132,7 +132,7 @@ def test_the_first_try_of_every_shot_comes_before_a_second_of_any(tmp_path):
     (tmp_path / "in.json").write_text(json.dumps(p)); code = ("import json, sys, cloud_motion as C; C.GEN = {k: 400 * 24 / 49 for k in C.GEN}; C.TAKES_LOAD_S = 0\n"
                                                               "for x in C.takes(json.load(open(sys.argv[1]))): x.pop('mp4', 0); print(json.dumps(x))")
     e = subprocess.run([sys.executable, "-c", code, str(tmp_path / "in.json")], env=dict(os.environ, PYTHONPATH=FAKES + os.pathsep + os.path.join(ROOT, "whatifs"), FREE_MOTION_WEIGHTS=str(tmp_path)), capture_output=True, text=True)
-    x = [json.loads(q) for q in e.stdout.splitlines()]; assert [(q["i"], q["take"]) for q in x if "i" in q] == [(0, 0), (1, 0)] and x[-1] == {"end": "stop"}, e.stderr[-600:]
+    x = [json.loads(q) for q in e.stdout.splitlines()]; assert [(q["i"], q["take"]) for q in x if "i" in q] == [(0, 0), (1, 0)] and {k: v for k, v in x[-1].items() if k != "mem"} == {"end": "stop"}, e.stderr[-600:]
 
 
 # ------------------------------------------------------------------ the stops, all asked before a machine

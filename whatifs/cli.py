@@ -1,7 +1,7 @@
 """Entry point for every GitHub workflow: python -m whatifs.cli <command>. See docs/CURRENT/SYSTEM.md."""
 import sys, os, json, traceback
 from whatifs.core import FAKE, JOB, log, flush_log
-SPECIAL_KINDS = ("cast_intro", "special", "casefiles", "compilation", "short", "judge", "set")      # M0: the kinds `special` makes (main below); any other is refused before an import
+SPECIAL_KINDS = ("cast_intro", "special", "casefiles", "compilation", "short", "judge", "set", "ownshort")      # M0: the kinds `special` makes (main below); any other is refused before an import
 
 def _special_kind(argv):
     """M0: the word after --kind; "special" when there is no --kind, "" when --kind is the last word."""
@@ -188,6 +188,7 @@ def main():
         print(f"refused: unknown kind {_special_kind(sys.argv)!r} - known: {', '.join(SPECIAL_KINDS)}"); sys.exit(2)
     rehearse = "--rehearse" in sys.argv; trial = rehearse and cmd == "special" and _special_kind(sys.argv) == "short"      # THE TRIAL SHORT (his item 1021): made by hand while he is paused, never sent (shorts2.run)
     lone = rehearse and cmd == "special" and _special_kind(sys.argv) == "set"      # the one long film that LONG_ALONE names, by hand while he is paused (setfilm.run)
+    lone = lone or rehearse and cmd == "special" and _special_kind(sys.argv) == "ownshort"      # 31 Dec 2026: one own Short by hand while he is paused, as for the set (ownshort.run)
     fig, _, tale = (sys.argv[sys.argv.index("--own") + 1:] or [""])[0].partition(" ") if "--own" in sys.argv else ("0", "", "")      # "450 <id>" = that story of the shelf (storyshort.PICKED); "450" = one it writes now
     try: own = float(fig)      # the trial film the pipeline invents itself, with the figure he said for it (shorts2.run)
     except ValueError: own = -1.0
@@ -200,7 +201,7 @@ def main():
     try:                                                       # v10.1b: PAUSED also stops the paid side jobs that run on their own schedule
         from whatifs.manage import paused as _paused           # (hand-started ones still run: cast intro, Script Preview, sheets, upload check)
         if rehearse and not ((trial or lone) and _paused()):
-            _refuse("--rehearse makes one trial Short (special --kind short) or the one long film the cell LONG_ALONE names (--kind set), and only while the pipeline is paused"); return
+            _refuse("--rehearse makes one trial Short (special --kind short), the one long film the cell LONG_ALONE names (--kind set) or one own Short (--kind ownshort), and only while the pipeline is paused"); return
         if "--own" in sys.argv:
             from whatifs.governor import STORY_TRIAL_MOST_INR as MOST
             if not (trial and 0 < own <= MOST): _refuse(f"--own goes with --rehearse and needs the rupees the owner said for this film, at most {MOST:.0f}"); return
@@ -246,7 +247,7 @@ def main():
             _NT.DEFER[0] = True                                         # finish-7dec 11: a card the tick writes is published once, when it returns - never once a card
             try: a = tick(); _NT.show()
             finally: _NT.DEFER[0] = False; log("sheet calls: " + json.dumps(_core.sheet_calls()))      # RULING_B10D D4 (B-SF 2): the tick's own count goes to the Run_Log, where firstrun reads it - on every way out of tick
-            print("ACTION", json.dumps(a)); _NT.third_road()            # C1: an alarm that reached him on no road goes to GitHub, one that is healthy again is marked settled there
+            print("ACTION", json.dumps(a)); _NT.third_road(); _NT.test_bell()            # C1: an alarm that reached him on no road goes to GitHub, one that is healthy again is marked settled there
             try:                                                        # PR10: how many inputs of his the Worker keeps - the owner_inbox job is skipped only on a counted 0
                 from whatifs import dash as _dash; inbox = _dash.kept()
             except Exception: inbox = "?"
@@ -378,6 +379,9 @@ def main():
                 out10 = SPO.compile_month(force="--force" in sys.argv) or {}; print(json.dumps({k: v for k, v in out10.items() if k != "path"}, default=str)); flush_log(); return      # FX-D (SILENTFAIL_MG_D 1): the run's Run_Log lines and last cost rows reach the Sheet (the return skips main's own flush)
             if kind == "judge":                                          # PR 0: the films that wait for the judge, on this job's machine (it has ffmpeg); nothing is made
                 from whatifs import judgejob as JJ, smallproof as SMP, judgenext as JN, reachhelps as REACH; SMP.run(); JN.run(); print(json.dumps(JJ.here())); REACH.work(); flush_log(); return      # row 25: first the small proof of a judge whose model was retired; JOB 66: then its next model's, never beside a film; then the stories and second openings that are due (this machine has ffmpeg)
+            if kind == "ownshort":                                       # 31 Dec 2026: one own Short, by hand (only while its cell stands; --rehearse only while paused)
+                from whatifs import ownshort as OWN
+                out_o = OWN.run(rehearse=rehearse); print(json.dumps({k: out_o[k] for k in ("ok", "id", "skipped", "why", "waits") if k in out_o})); flush_log(); return
             if kind == "set":                                            # the sets (23 Dec 2026): one job for the long film of a set or for the next plan; a film that is finished is judged where it was made
                 from whatifs import judgejob as JJ, setfilm as SF
                 out_f = SF.run(**({"by_hand": True} if lone else {})); JJ.here(); print(json.dumps({k: out_f[k] for k in ("ok", "did", "id", "skipped") if k in out_f})); flush_log(); return
@@ -432,9 +436,11 @@ def main():
             if "--write" in rargs:
                 i = rargs.index("--write"); word = rargs[i + 1] if i + 1 < len(rargs) else ""; rargs = rargs[:i] + rargs[i + 2:]
             from whatifs.core import set_setting, iso
-            set_setting("RESTORE_RUNNING", iso())
+            if word == CTK.RESTORE_WORD: CTK.guard_settings()      # 1 Jan 2027: a Sheet without Settings gets it (and, when all is gone, every page) from the copy FIRST - the lock below was its first row and the copy's Settings was then refused
+            if word: set_setting("RESTORE_RUNNING", iso())      # a dry run writes nothing
             try: res = CTK.restore(tab=rargs[0] if rargs else "", word=word, over_living=tuple(over))
-            finally: set_setting("RESTORE_RUNNING", "")
+            finally:
+                if word: set_setting("RESTORE_RUNNING", "")
             for ln in res["lines"]: print(ln)
             if word and word != CTK.RESTORE_WORD: sys.exit(2)
         elif cmd == "preprod":                                           # v9.4a (WP2): the writers' room early, at half price
@@ -444,6 +450,8 @@ def main():
             ep = sys.argv[2] if len(sys.argv) > 2 else ""
             if not (ep.startswith("SH") and ep.isalnum() and len(ep) <= 26): print("refused: remix needs the id of one made film (SH...)"); return
             from whatifs import storyrun as STR; r_ = STR.remix(ep); flush_log(); print(json.dumps({k: v for k, v in r_.items() if k != "path"}, default=str))
+        elif cmd == "handfilm":                                          # 1 Jan 2027: a long film made and put up by hand is entered in the pipeline's memory (floorkit.yml, tasks handfilm and handfilm_undo)
+            from whatifs import handfilm as HF; HF.main(sys.argv[2:])
         elif cmd == "freepics":                                          # 25 Dec 2026 (board L58): pictures drawn free outside, taken in as made ahead (special.yml: rehearse = "free place <story>" | "free take <story>")
             what, _, story = (sys.argv[2] if len(sys.argv) > 2 else "").partition(" ")
             if what not in ("place", "take") or not story.replace("-", "").isalnum() or len(story) > 60: print("refused: freepics needs place or take and one story id"); return
@@ -456,6 +464,8 @@ def main():
             r_ = SJ.done(sys.argv[2]) if what == "done" else SJ.cloud(sys.argv[2]); flush_log(); print(json.dumps(r_, default=str))
         elif cmd == "stagepart":                                         # one machine's scenes of the film in the making (stage.yml, the job that has ffmpeg)
             from whatifs import stagejob as SJ; r_ = SJ.part(sys.argv[2], int(sys.argv[3])); flush_log(); print(json.dumps(r_, default=str))
+        elif cmd == "ownpart":                                           # one machine's scenes of our own movement (ownmove.yml)
+            from whatifs import ownmove as OM; r_ = OM.part(sys.argv[2], int(sys.argv[3])); flush_log(); print(json.dumps(r_, default=str))
         elif cmd == "nativetest":                                        # v9.3.1 (L5): the owner runs YouTube's own Test & Compare; the rescue stands aside
             from whatifs.packaging import native_test; print(native_test(sys.argv[2]))
         elif cmd == "appeal":                                            # 27 Dec 2026: the appeal film from the proofs of up to five films (captions only, kept in Drive, never sent); optional film ids after it

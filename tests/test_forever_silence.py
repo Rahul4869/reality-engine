@@ -59,7 +59,7 @@ def test_a_pause_ended_without_the_resume_button_counts_from_its_end(live, setti
 
 
 def test_it_is_said_again_weekly_with_the_reason_of_that_day_and_closes_when_a_video_goes_out(live, setting, monkeypatch):
-    bodies, _box = live; told = lambda: [x for x in core.store().rows("WA_Outbox") if x.get("kind") == "alarm"]
+    bodies, _box = live; told = lambda: [x for x in core.store().rows("WA_Outbox") if x.get("kind") == "alarm" and x.get("action_id") in {r["id"] for r in _rows()}]      # this card's own pushes: since the law of few messages (1 Jan 2027, notify.send) the judge's own note goes at once too
     monkeypatch.setattr(DOOR, "judge_ready", lambda form=None: (False, "the film judge is not calibrated for form D yet"))
     with _at(T0): MG.tick()
     with _at(T0 + 4 * D + H): MG.tick()

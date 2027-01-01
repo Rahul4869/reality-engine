@@ -38,7 +38,7 @@ def test_one_function_reads_the_mark_and_every_reader_of_a_story_knows_the_row(s
     core.store().append("Specials", [{"ts": core.iso(NOW), "id": LID, "kind": "setfilm", "format": "comic", "yt_id": "vidLONG1234", "status": "POSTED"}])
     assert SC.long_of(row) == "vidLONG1234" and SC.long_of({"slate": "story:kettle"}) == ""
     tx = REL.texts(dict(row, script="What if your kettle could fly?"))
-    assert "https://youtu.be/vidLONG1234" in tx["youtube"]["description"] and "https://youtu.be/vidLONG1234" in tx["facebook"]["description"] and "youtu.be" not in tx["instagram"]["caption"]
+    assert "youtu.be" not in tx["youtube"]["description"] and "youtu.be" not in tx["facebook"]["description"] and "youtu.be" not in tx["instagram"]["caption"]
     assert tx["youtube"]["category"] == SEO.CATEGORY == "24" and "#science" not in tx["youtube"]["description"].lower()
 
 def test_the_same_scene_is_refused_and_another_scene_of_the_film_goes_out_on_another_day(monkeypatch):
@@ -147,7 +147,7 @@ def test_switch_off_is_nothing(monkeypatch):
     assert SC.due(NOW) == "" and SC.run(LID, NOW) == {"ok": False, "skipped": "off"} and len(core.store().rows("Stories")) == before
 
 def test_one_scene_a_film_and_a_second_only_after_1500_views(setting):
-    setting("SCENE_ON", "TRUE"); _long()
+    setting("SCENE_ON", "TRUE"); setting("SCENE_SHORTS", "2"); _long()      # the cell ships 3 since 2 Jan 2027; the rule of the 1500 views is asked here with two
     core.store().append("Specials", [{"ts": core.iso(NOW), "id": "SC_private", "kind": "setfilm", "format": "comic", "yt_id": "", "status": "MADE"}])
     assert SC.due(NOW) == LID
     SC._keep(LID, {"made": [{"ep": "SHa", "scene": 2}], "now": None, "no": ""}, NOW)
@@ -219,7 +219,7 @@ def test_no_room_in_the_month_nothing_is_drawn_and_the_job_is_taken_up_later(roa
     _long(); _kept(tmp_path, *film()); asked = []
     monkeypatch.setattr(SH, "_budget_ok", lambda est, now=None: (asked.append(est), (False, "the month is spent"))[1])
     got = SC.run(LID, NOW)
-    assert not got["ok"] and got["why"] == "the month is spent" and asked == [0.0] and road == [] and SC.due(NOW) == LID
+    assert not got["ok"] and got["why"] == "the month is spent" and asked == [0.0] and road == [] and SC.due(NOW) == "" and SC.due(NOW + dt.timedelta(hours=SC.ROOM_REST_H, minutes=1)) == LID      # 1 Jan 2027: it steps back for six hours, so that the other films are asked, and is named again
     monkeypatch.setattr(SH, "_budget_ok", lambda est, now=None: (True, ""))
     got2 = SC.run(LID, NOW + dt.timedelta(hours=2))
     assert got2["ok"] and got2["id"] == got["id"] and len(road) == 1

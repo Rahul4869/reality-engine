@@ -317,6 +317,7 @@ def test_14c_where_the_full_price_does_not_fit_the_order_goes_on_and_the_film_wa
 
 def test_14d_the_first_film_after_a_restart_is_ordered_at_half_price_where_the_full_price_does_not_fit(stock, monkeypatch, setting):
     """RULES 33: no paper at all and a film due at once: a painted film's writing at the full price is over the stop, so it is ordered, not refused."""
+    setting("COMIC_FILM_MAX_INR", "480")      # 1 Jan 2027: what is kept for the rest of a film is Rs 438 now; the case is a stop between the half price and the full one (the live cell stands far above both)
     setting("PAINTED_ON", "TRUE"); setting("TELLING_ON", "TRUE"); monkeypatch.setattr(CF, "room", lambda now: True)      # K37: a painted film is written only from a told story
     CF.write_ahead(NOW); ((r, d),) = paper()
     assert d["step"] == "ordered" and not d.get("closed") and stock.posts and stock.direct == [], (d.get("step"), d.get("closed"), stock.direct[:2])

@@ -37,9 +37,33 @@ def roles(a): return [x[0] for x in a.log]
 
 
 def test_the_line_the_reader_prefers_stands_and_the_other_stays(asked):
-    was = fresh(); st = SW.better(fresh(), "S1"); assert roles(asked) == ["story_writer", "story_words"] and line(st, 3) == other(3) and line(st, 5) == line(was, 5)
+    was = fresh(); st = SW.better(fresh(), "S1"); assert roles(asked) == ["story_writer", "story_words", "story_words"] and line(st, 3) == other(3) and line(st, 5) == line(was, 5)
     assert [l["say"] for i, l in enumerate(ST.spoken(st), 1) if i != 3] == [l["say"] for i, l in enumerate(ST.spoken(was), 1) if i != 3] and [ST.seen(x) for x in ST.shots(st)] == [ST.seen(x) for x in ST.shots(was)]
     assert st["second_words"] == {"asked": 2, "kept": 1}
+
+
+@pytest.mark.parametrize("letter", ["A", "B"])
+def test_a_reader_who_loves_one_letter_keeps_no_old_line(asked, monkeypatch, letter):
+    """2 Jan 2027: he answers the same letter whatever stands under it; the old line he kept wins nothing when the letters are changed, and only the lines he kept are asked again."""
+    real = M.ask; shown = []
+    def ask(role, system, prompt, **k):
+        if role != "story_words": return real(role, system, prompt, **k)
+        got = [n for n in asked.new if f"LINE {n}\n" in prompt]; shown.append((got, prompt)); return {"picks": [{"n": n, "pick": letter, "why": "x"} for n in got]}
+    monkeypatch.setattr(M, "ask", ask); many = 0
+    for ep in ("S1", "S2", "S3", "S4", "S5", "S6", "S7", "S8"):
+        shown.clear(); st = SW.better(fresh(), ep); assert line(st, 3) == other(3) and line(st, 5) == other(5) and st["second_words"] == {"asked": 2, "kept": 2}, ep
+        kept = [n for n in asked.new if f'    {letter}: "{line(fresh(), n)}"' in shown[0][1]]; assert [x[0] for x in shown[1:]] == ([kept] if kept else []); many += len(shown)
+        if len(kept) == 1: other_ = 8 - kept[0]; assert f'SAID: "{other(other_)}"' in shown[1][1]      # the line he took already stands as it will be heard
+    assert 8 < many <= 16
+
+
+def test_without_a_second_reading_the_first_one_stands(asked, monkeypatch):
+    real = M.ask; n = []
+    def ask(role, system, prompt, **k):
+        if role == "story_words": n.append(1)
+        if len(n) == 2: raise RuntimeError("away")
+        return real(role, system, prompt, **k)
+    monkeypatch.setattr(M, "ask", ask); st = SW.better(fresh(), "S1"); assert len(n) == 2 and line(st, 3) == other(3) and line(st, 5) == line(fresh(), 5)
 
 
 def test_the_reader_sees_both_without_knowing_which_is_new(asked):      # RULES 15 (V1): read past the direction, which heads every ask and has its own "new"
@@ -67,7 +91,7 @@ def test_who_does_not_answer_holds_nothing(asked, setting, monkeypatch):
 
 
 def test_a_new_story_gets_it_once_after_its_judge_and_a_ready_one_never(asked):
-    st, notes = ST.write("S1"); assert roles(asked) == ["story_writer", "story_retell", "jury", "story_writer", "story_words"] and line(st, 3) == other(3) and notes == []
+    st, notes = ST.write("S1"); assert roles(asked) == ["story_writer", "story_retell", "jury", "story_writer", "story_words", "story_words"] and line(st, 3) == other(3) and notes == []
     asked.log.clear(); ST.story("S1"); assert asked.log == []
 
 

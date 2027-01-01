@@ -196,8 +196,9 @@ def written(clip, say, out, secs):
 def over(clip, what, out, secs, each=None):
     """The finished clip of a shot once more, with its effect (or what `each` makes of a picture and its second), as long as the film shows it (`secs`; a clip that goes on in the next shot is longer)."""
     import cv2, os
+    from whatifs import truecolour as TC
     cap = cv2.VideoCapture(clip); fps = cap.get(cv2.CAP_PROP_FPS) or FPS; secs = min(secs, max(1, int(cap.get(cv2.CAP_PROP_FRAME_COUNT))) / fps); w, h = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH)), int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT)); tmp = out[:-4] + "_fx.mp4"
-    p = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{w}x{h}", "-r", f"{fps:g}", "-i", "-", "-c:v", "libx264", "-preset", "veryfast", "-crf", "16", "-pix_fmt", "yuv420p", tmp], stdin=subprocess.PIPE); i = 0
+    p = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{w}x{h}", "-r", f"{fps:g}", "-i", "-", "-c:v", "libx264", "-preset", "veryfast", "-crf", "16", "-pix_fmt", "yuv420p", *TC.WAS, tmp], stdin=subprocess.PIPE); i = 0
     while i / fps < secs + 0.1 and (r := cap.read())[0]: p.stdin.write((each(r[1], i / fps) if each else frame(r[1], what, i / fps, secs)).tobytes()); i += 1
     cap.release(); p.stdin.close()
     if p.wait() or not i: raise RuntimeError(f"the effect '{what}' could not be written")

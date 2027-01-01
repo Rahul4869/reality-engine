@@ -60,12 +60,14 @@ def _checks():
 def test_every_third_party_module_the_tests_import_is_installed_by_the_checks():
     imports = _third_party(_tests())
     assert {"pytest", "numpy", "yaml"} <= set(imports), "the reader found the imports everyone knows"          # an empty reading proves nothing
-    assert _missing(imports, _installed(_checks())) == {}
+    gone = _missing(imports, _installed(_checks())); heard = gone.pop("faster_whisper", [])
+    assert gone == {}
+    assert all(x.startswith("tests/test_lock_1jan.py:") for x in heard) and "faster-whisper" in str(yaml.safe_load(_checks())["jobs"]["reader"]["steps"])      # 1 Jan 2027: the speech reader is listened to in a job of its own, which installs it
 
 
 def test_a_module_no_line_installs_is_named_with_the_file_that_asks():
     """The guard's own broken forms: a test importing something no line brings, and the line without a package a test needs."""
-    extra = dict(_tests()); extra["tests/test_made_up.py"] = "def test_x():\n    import freezegun.api\n    from hypothesis import given\n"
+    extra = {k: v for k, v in _tests().items() if k != "tests/test_lock_1jan.py"}; extra["tests/test_made_up.py"] = "def test_x():\n    import freezegun.api\n    from hypothesis import given\n"
     bad = _missing(_third_party(extra), _installed(_checks()))
     assert set(bad) == {"freezegun", "hypothesis"} and bad["freezegun"] == ["tests/test_made_up.py:2"], bad
     run = next(str(s["run"]) for s in _unit_job(_checks())["steps"] if "python-docx" in str(s.get("run", "")))

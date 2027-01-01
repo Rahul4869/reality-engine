@@ -5,11 +5,11 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 
 ## 1. Facts (read from the code)
 - Channel: its name is the cell `CHANNEL_NAME` (brand Reality Engine). Concept: `docs/CURRENT/CONCEPT.md`. Owner requirements: `docs/CURRENT/OWNER_REQUIREMENTS_LEDGER.md`.
-- TODAY'S FILM (`whatifs/comicfilm.py`): a long painted, moving what-if film with one narrator, 8 to 11 minutes by its voices; at most 14 begun a month, 3 in 7 days (5 while the last three passed every look at once). Its Shorts are upright scenes of public long films (`whatifs/scenecut.py`): at most 2 a film, 20 a month. Its switches, as shipped (the live Sheet wins): `PAINTED_ON` TRUE, `PAINT_FLOW_ON` TRUE, `PAINT_ALIVE_ON` TRUE, `COMIC_ON` FALSE, `FREE_MOTION_ON` FALSE, `SCENE_ON` FALSE.
+- TODAY'S FILM (`whatifs/comicfilm.py`): a long painted, moving what-if film with one narrator, 8 to 11 minutes by its voices; at most 25 begun a month, 6 in 7 days (7 while the last three passed every look at once). Its Shorts are upright scenes of public long films (`whatifs/scenecut.py`): at most 3 a film, 75 a month. Its switches, as shipped (the live Sheet wins): `PAINTED_ON` TRUE, `PAINT_FLOW_ON` TRUE, `PAINT_ALIVE_ON` TRUE, `COMIC_ON` FALSE, `FREE_MOTION_ON` FALSE, `SCENE_ON` FALSE.
 - The older roads (the court-room and clip long videos, the 3D story Shorts) rest while `STORY_ON` is TRUE; what the lines below say of episodes, clips and the Writers' room is theirs.
 - Money: The ceiling stands in the Sheet, cell `BUDGET_CEILING_INR` (AI and services in a month). Rs 20,000 a month for everything (his items 814 and 830, 18 Dec 2026), Rs 13,500 of it the pipeline's from January 2027 and the rest his (item 1414); every screen says it part by part from `whatifs/allin.py` `month_parts`. Until his tap Set Rs 20,000/month the cap cells for AI and services (`BUDGET_CEILING_INR`) stand lower (a new Sheet is seeded with Rs 6,370); extras pause at 90% of the cap; breakout fund carries over at most Rs 1,000. One month can be overridden in `MONTH_CAP_OVERRIDES`; from 2027-01 an entry you type there may name a month higher than the pipeline's part, up to Rs 15,000 less that month's GitHub most, for that month alone.
 - Quality: 104 HARD contract checks (53 at the script stage and 29 on the final video of an episode, 8 at the short gate of a standalone Short and 1 at its release gate, after the uploads). A FAIL holds the episode and asks the owner (Rewrite / Approve anyway); a held Short is simply not made; a release row a platform did not keep is a problem memo to Publishing (the Short is public by then). No upload below Breakout Score 80.
-- Today's films (`STORY_ON` TRUE as shipped): long drawn what-if story films (`whatifs/comicfilm.py`, cell `COMIC_ON`), at most 14 a month, 3 a week and 5 after three in a row pass; upright scene Shorts of them (`whatifs/scenecut.py`, cell `SCENE_ON`), up to 2 a film and 20 a month. The lines below about the writers' room, the animated scenes and the long videos' cadence are the older road, which rests.
+- Today's films (`STORY_ON` TRUE as shipped): long drawn what-if story films (`whatifs/comicfilm.py`, cell `COMIC_ON`), at most 25 a month, 6 a week and 7 after three in a row pass; upright scene Shorts of them (`whatifs/scenecut.py`, cell `SCENE_ON`), up to 3 a film and 75 a month. The lines below about the writers' room, the animated scenes and the long videos' cadence are the older road, which rests.
 - Writers' room: mode `v2` (3 drafts, blind cross-family jury, one checklist revision, joke tournament). Room v1 is an optional fallback.
 - Animated scenes: 4 per long video on `heygen/heygen-video/image-to-video`; stills on `fal-ai/flux/schnell`; look `toybox_noir`; voice: the pick `eleven` (eleven = ElevenLabs `v4` on fal while fal's key is set and the month's ElevenLabs money is under USD 10; Google's voice, engine `gemini`, is the long videos' whole stand-by; a Short waits for its own voice, `voice_el_v4|Darian`).
 - Older road's cadence: at most 4 long videos a month, on Sat (US Eastern); 3 standalone Shorts a week, 12 a month at most - every topic starts as a Short and the promote rule picks the long video's topic (`whatifs/ladder.py`); spin-offs: the Case Files countdown and the monthly Deep Trial.
@@ -306,13 +306,14 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | claude-build.yml | Claude build | - | workflow_dispatch | build_ready, build_used, check_road |
 | dash.yml | Dashboard action | - | repository_dispatch | dash_action |
 | fix.yml | Fix held video | - | workflow_dispatch, issues | fixheld |
-| floorkit.yml | Floor kit | - | workflow_dispatch | floorkit |
+| floorkit.yml | Floor kit | - | workflow_dispatch | floorkit, handfilm |
 | free_motion.yml | Free motion proof | - | workflow_dispatch | - |
 | google_signin.yml | Google Sign-in (one time) | - | workflow_dispatch | - |
 | keepalive.yml | Keep Alive | 0 3 1,15 * * | workflow_dispatch | - |
 | learn.yml | Learning Loop | 41 9 * * * | workflow_dispatch | learn |
 | lookahead.yml | Look Ahead | 40 2 3 * * | workflow_dispatch | rehearsal |
 | merge.yml | Merge change | - | issues | - |
+| ownmove.yml | Own movement | - | workflow_dispatch | ownpart |
 | pipeline.yml | Pipeline | 7,37 * * * * | workflow_dispatch, repository_dispatch | dash_drain, produce, tick |
 | preprod.yml | Pre-production | - | workflow_dispatch | preprod |
 | preview.yml | Script Preview (no longer used) | - | workflow_dispatch, issues | preview, previewdecide |
@@ -391,7 +392,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | Viewer_Questions | 6 | ts, video_id, comment_id, author, text, used |  |
 | Carousels | 6 | ts, episode_id, files, caption, status, ig_id |  |
 | Specials | 33 | ts, id, kind, title, format, ask ... |  |
-| WA_Outbox | 6 | ts, wamid, action_id, kind, status, waiting_body |  |
+| WA_Outbox | 8 | ts, wamid, action_id, kind, status, waiting_body ... |  |
 | WA_Chat | 4 | ts, msg_id, who, text |  |
 | Owner_Actions | 19 | id, created, tier, kind, episode_id, text ... |  |
 | Premise_Bench | 18 | bench_id, added, status, premise, headline, family ... |  |
@@ -462,6 +463,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | Sound_Library | 9 | ts, kind, mood, bucket, file, seconds ... |  |
 | Plan_Facts | 5 | day, pair, plan, fact, done |  |
 | Decided_Traces | 4 | ts, id, film, value |  |
+| Wave_Watch | 10 | id, ts, q, channel_id, video_id, title ... |  |
 
 ## 9. Modules
 | module | purpose |
@@ -476,7 +478,9 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/baitclip.py | Bait clips: one 3:4 teaser cut from a finished long film and posted once to Instagram and Facebook. |
 | whatifs/bakeoff.py | One-time, hand-started clip-model bake-off: the same scenes animated by the current hero model and each candidate, capped by BAKEOFF_CAP_INR. |
 | whatifs/beat.py | The beat sheet: a Short's plan is made to the numbers of the top Shorts, a miss is mended for free or put on record, never a hold. |
-| whatifs/besidehit.py | THE BESIDE HIT (28 Dec 2026): one known long hit beside our opening and our highest moment, one look a film, its mends through the viewer's own rows, a note and a lesson; and our two covers on a shelf of real ones. |
+| whatifs/beforevoice.py | The last small mends of a painted film's paper before its voice is paid: a chapter name that tells the end, a line of fact that is false, the film its last picture names. |
+| whatifs/beside.py | THE CHANGED PICTURE BESIDE ITS SOURCE: what enlarging and the painting away of letters did to a painting is measured at full size, the places that differ most are shown next to what was painted there, and a no lays the source back. |
+| whatifs/besidehit.py | THE BESIDE HIT (28 Dec 2026): one known long hit beside our opening and our highest moment, one blind look a film, what it holds less goes into the film's one mend round; and our covers, titles and Shorts on one board among real ones of their kind. |
 | whatifs/brain.py | Channel Brain, the learning core: video features, engaged-view outcomes, Technique_Evidence (Beta-binomial), Thompson sampling with a holdout, forecasts and the weekly 'what we learned'. |
 | whatifs/breakout.py | Breakout Protocol checks and tools: promise-paid, the aliveness (still-photo) detector, the Breakout Score and the 48-hour breakout monitor. |
 | whatifs/breath.py | THE BREATH (T1, 29 Dec 2026): a passage is one take and is laid as one piece, only its silence is touched, and the shots take their length from it. |
@@ -510,6 +514,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/contract.py | Feature Contract: every promised feature is a named HARD check at a stage, judged from real evidence; a FAIL holds the episode and sends the owner a decision message. |
 | whatifs/core.py | Settings, storage (Google Sheet or local rehearsal store), logging, cost log and Google sign-in. |
 | whatifs/costguard.py | Cost controls that never touch pictures: the per-stage estimator, the spend monitor and the overrun ladder. |
+| whatifs/coverquiet.py | coverquiet.py - a crowded cover made quieter by our own code, Rs 0, by LIGHT and never by blur: everybody with a face, what he holds, the impossible thing and the word stay as they are; the light behind and round them comes down, every line stays. |
 | whatifs/craft.py | The owner's creative voice in the pipeline: the Creative Constitution, the Craft_Notebook tab and the outlier-video technique library. |
 | whatifs/cta.py | The three audience asks (like, subscribe, share), written as witty in-show moments and placed by rules. |
 | whatifs/cutmap.py | Reviewable cut map (edit-decision proposal) measured from the rendered video; nothing is ever cut automatically. |
@@ -534,15 +539,19 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/episode.py | One full episode in resumable stages: plan (writing, voice, shots), assets (paid pictures and clips) and the final render with its checks and packaging. |
 | whatifs/eyelaws.py | Seven laws of the eye for the painted films (29 Dec 2026): one move once, a bridge between two places, who acts is seen large, only heard words are lettered, nothing small crosses a face, the look holds, a picture on a wall stays on it. |
 | whatifs/eyemend.py | THE STRANGER MENDS (cell STRANGER_MENDS_ON): the finished long film is watched once in motion and with sound before anything is public, one mend round follows, and the better of the two films is kept. |
+| whatifs/face.py | The five answers of his dashboard's first screen and of the Sunday message: what went up, who stays, what comes next, the month's rupees, what it learned. |
+| whatifs/facewhole.py | A FACE IS WHOLE IN THE PICTURE OR NOT IN IT: the camera over a painting moves as little as it can until no edge stands between brow and chin. |
 | whatifs/factafter.py | A fact found wrong after publishing: a claim the fact check of a later film finds false, met in a public film of ours, is one card for him. |
 | whatifs/facts.py | The pipeline compares its plan with the facts once a day, one row a pair on tab Plan_Facts, and on the 1st the mix of long films and Shorts by the minutes watched for a rupee. |
 | whatifs/facts_watch.py | Platform Facts watcher: weekly fingerprint of the official change-log pages; a changed page is classified by the organisation (one call a week, never handed to the owner), and switched off it sends the owner one message. |
 | whatifs/fakes.py | Offline stand-ins for every model call (rehearsal mode WI_FAKE=1), including a fake prompt-cache server; zero cost. |
+| whatifs/falbill.py | WHAT FAL REALLY CHARGED (cell FAL_TRUE_BILL_ON): an order is booked at its ceiling before it leaves and goes down to the sum on fal's own bill for exactly that request. |
 | whatifs/families.py | A maker's model families by what they are: a new name is a candidate by its price, by what its maker says it reads and by its place on the maker's page. |
 | whatifs/feeling.py | The dead-film floor: does a stranger, sound off, see something done to a body that grows worse; its bars, its set and its exam, not run. |
 | whatifs/filmjudge.py | The film judge: the code half and the model half of one judge of a finished Short, and the run that proves it on named top Shorts. |
 | whatifs/filmlaws.py | THE TEN LAWS OF A FILM'S PAPER (26 Dec 2026): faults(paper, kind) says what a paper breaks, one plain sentence each. |
 | whatifs/filmmodels.py | Every paid model a story film cannot be made without, and what the pipeline does the day its maker ends one. |
+| whatifs/filmteaser.py | THE FILM'S TEASER: every upright Short cut out of a long film ends with 3 to 5 seconds that make a stranger want that whole film. |
 | whatifs/finish.py | The finishing look of a painted scene: one light for the whole scene, colour, depth, glow and crisp lines, in the pass that encodes it. |
 | whatifs/firstrun.py | v12 B10 step 10: the first-run verification is code (issues 18, 92, 117, 212, 214; 01 section 12). |
 | whatifs/firsttry.py | The long film's first-try book: one row a finished or given-up film, the steps right at their first go, what was made again and what its second goes cost. |
@@ -557,7 +566,9 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/governor.py | The money governor: hard monthly cap with a pre-flight gate, per-episode estimates, the extras guard and the breakout fund. |
 | whatifs/growth.py | The click-through and retention layer of the learning loop: routed lessons, title choice, cold-open and retention rules (no model calls). |
 | whatifs/handback.py | The way back to uploading by program: while the cell POST_BY_HAND_ON is TRUE a person puts each film up; this finds out by itself, from YouTube's views from the Shorts feed, when the pipeline may upload them again; the long films' cell LONG_BY_HAND is read and given back by the same rule. |
+| whatifs/handfilm.py | A long film a person made and put on YouTube by hand, entered in the pipeline's own memory: it is followed, linked, learned from and goes on in a second part like every other film of ours. |
 | whatifs/hdgate.py | The HD gate (Publishing, D9): an upload that would go public at once goes up private, and code makes it public when YouTube shows it processed and in HD, or at its cap - never past a policy read that failed; a long video's public time is moved in steps while YouTube does not show it in HD, and his window is one card on its day. |
+| whatifs/headseen.py | headseen.py - where our own round-headed people have their faces in a painted moving picture. |
 | whatifs/herostill.py | Hero-still reels, per-character cinematic grammar and the courtroom composition (code only). |
 | whatifs/hitshape.py | Hits teach shapes: the week's hits of the watched small channels become ONE shape (its opening, first turn, turns a minute, its end), set beside our last film's for the writer. |
 | whatifs/hooks.py | Opening-line candidates per episode: written, validated by code, scored by an independent judge; the best one opens the video. |
@@ -577,6 +588,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/lessons.py | THE LESSON BOOK (27 Dec 2026): learns from our own films, weekly market pairs and blind reader choices, trials each lesson on 5 films, and hands holding/trial lessons to the writer. |
 | whatifs/levelexam.py | The level exam: a new or a standing-in model writes, reads or judges a long film only when it does at least as well as the present one on our own questions, the same day. |
 | whatifs/lifetime.py | Every public video measured for its whole life: its public views at widening ages to day 90, its numbers and its traffic sources day by day, and one plain verdict - reading only, so it runs while the pipeline is paused too. |
+| whatifs/linecut.py | THE CUT BY CODE (cell LINECUT_ON): a told story is cut into its lines here, and the writer is asked once for the whole film what each line shows. |
 | whatifs/living.py | Living characters: locked expression art in every reaction cutaway, with blink, breathing and mouth movement. |
 | whatifs/longcold.py | The cold start of the drawn long films: the first shut door, worked on alone, one change at a time. |
 | whatifs/longlearn.py | What our long story films teach: a hit's next idea, and the plain lines the writer of the long films reads. |
@@ -595,14 +607,19 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/meta_keys.py | Meta renewal instructions and the last known state of the two publishing keys. |
 | whatifs/microscope.py | Retention Microscope: second-by-second retention turns shot types into boosters or killers for the writer's brief. |
 | whatifs/models.py | Model discovery (names never typed in code), Claude and Gemini calls with prompt caching and routing, JSON repair, fallback and fake mode. |
+| whatifs/monday.py | Monday's choice: every paper carries a wish label and once a week the next four films are chosen out of what lies ready. |
 | whatifs/motion.py | The motion ladder (Visual Production, D6): the moving seconds of a video as a budget - placed by code on lines that can show a whole clip, cut by one rule the renderer and the checks share, and found again on the finished file. |
+| whatifs/movers.py | WHO MOVES A PAINTED SCENE (cell MOVERS): when the film machine refuses, is empty or is shut, the next maker on the list takes the scene in the same visit, inside the film's own money. |
 | whatifs/moves.py | THE MOVE LAW's measure (27 Dec 2026): the share of the picture that moves by itself in a finished silent film, the camera taken out - oc/motion_beside.py as a function, per row and for the film. |
 | whatifs/musicmade.py | MUSIC MADE FOR THIS FILM: a composer's paper from the told story, one instrumental piece a great moment, heard once and cut so that its rise meets the moment; the library where that fails. |
 | whatifs/names.py | Best answer last time: a public long film's dare answers become the next film's name line and viewer what-ifs become wishes. |
+| whatifs/nextpaper.py | THE NEXT PAPER (1 Jan 2027): which waiting story is filmed next (the desk's own, then the listener's score, then age), the orders our own viewers' figures give the teller of the next stories, the teller's own voice, one narrator for one film. |
 | whatifs/notdone.py | The mark of every technique the outside learning files (done by us, can do now, needs) and the weekly not-done lines. |
 | whatifs/notify.py | The one owner-messaging layer with no-spam tiers; every owner message goes through notify.send(). |
 | whatifs/observatory.py | The Breakout Observatory (D2): a fixed watch-list, a hit and its sibling of the same channel, both watched blind on the closed sheet of the aspect map, patterns counted by code, one bridge into the arm book. |
 | whatifs/occasions.py | Calendar-aware special reels: the special-reel slots go first to the month's best-loved occasions. |
+| whatifs/oldnew.py | THE OLD SCENE BESIDE THE NEW: a scene that was told or painted again is compared with the one it stands for, without names, in one question for all of them; the worse goes back. |
+| whatifs/onestart.py | ONE START FOR A FILM AND ITS SHORTS (cell ONE_START_ON, FALSE as it ships): the film's clips, then those of its Shorts that are sure to be made, then the film's refused scenes, all on one machine that stays up between them. |
 | whatifs/opening.py | The opening (Visual Production, D6): a long video about a promoted Short opens on that Short's kept footage - fetched from its archive, laid by code under the first sentences, shown through one window whose width follows the clip's real sharpness, and proven on the shot list and on the finished film. |
 | whatifs/orchestra.py | Time-window rule so heavy optional jobs never run inside a release window or a production run. |
 | whatifs/outbook.py | A paid order stands in the tab Orders_Out at its highest price before it leaves, until its answer is on the books; a film stands there too while it is made. |
@@ -610,7 +627,10 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/overlay.py | The speaker tag: a small code-drawn chip with level bars shown while a recurring role speaks. |
 | whatifs/owner_brief.py | Owner Brief: the owner proposes a topic on WhatsApp, the Showrunner refines it with him, and 'lock' makes it the forced premise. |
 | whatifs/owner_view.py | The owner view: one evidence-labelled data layer for WhatsApp, the dashboard, the digests and the chat brain. |
+| whatifs/ownfilm.py | A FILM OR A SHORT WHOSE PAINTINGS OUR OWN MOVEMENT ALONE MOVES (movers.whole: MOVERS = own, OWN_MOVE_ON): the three places where paintalive asked a film machine ask this file instead. |
+| whatifs/ownmove.py | OUR OWN MOVEMENT (cells OWN_MOVE_ON and MOVERS): every finished painting becomes two to four quick living shots by our own program, for no money, on GitHub's machines. |
 | whatifs/ownscene.py | Writes hand-typed-style own scenes for a stage film's great moments: pick, brief, guard, try in node, mend once, lay or leave plain. |
+| whatifs/ownshort.py | THE OWN SHORT: an upright painted Short that is a story of its own, written, voiced, painted, moved and checked on the long films' road, never a cut of a film. |
 | whatifs/packaging.py | Title and thumbnail pairs per video, the owner pick, rotation in the first 48 hours, hook shapes and the ad-risk check. |
 | whatifs/paintalive.py | The painted film comes alive: its paintings really move before it is drawn (RULES 81). |
 | whatifs/paintband.py | A painted whole force: front, lit band, close and shouted word. |
@@ -621,6 +641,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/paintletters.py | FALSE LETTERS OUT: where the paid look at a painted sheet says writing stands in a field, the box is filled from the picture around it, free, before anything uses the field; a box over a face is left alone and told. |
 | whatifs/paintlive.py | A PAINTING THAT LIVES: layers in depth, each bent by fields of its own (hair, cloth, breath, eyelids, a drink that sinks), with rain, light and camera. |
 | whatifs/paintmove.py | PAINTED PICTURES BROUGHT INTO MOTION: depth out of the picture itself, a hard camera, blows, drawn effects, words lettered by us. |
+| whatifs/paintpage.py | HOW MANY PICTURES STAND ON ONE PAINTED PAGE: six in place of four, tried once inside a film, and the wrong ones mended together on one page a film. |
 | whatifs/paintplan.py | FROM A FINISHED SCRIPT TO PAINTINGS AND SHOTS: painter sheets, painted shots and one plan a shot, all written by code and the shot writer's model, buying and drawing nothing. |
 | whatifs/paintseat.py | SEATING A BEING IN ITS PLACE: the place's light and rim on the figure, and a soft ground shadow or water entry with moving mirror and foam where it stands. |
 | whatifs/paintshot.py | ONE SMALL LIBRARY FOR EVERY PAINTED SHOT: place, living, poses and the pieces of the sky, all by the second t, joined to one plan. |
@@ -630,6 +651,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/plain.py | The owner's plain words for every kind of card: a title, what his tap does, what it costs, what happens if he leaves it, and its place in "Needs you". |
 | whatifs/playbook.py | The research-based rulebook: weekly proposed practices, vetted by code (source, evidence label) and trialled on half the episodes. |
 | whatifs/poses.py | A DEED IN PAINTED POSES: one being goes from pose to pose as drawn figures do: wind-up, stretch, an ink smear, a landing with weight, loose parts later. |
+| whatifs/postlist.py | THE POST LIST: one strict list for every post of ours, read before its hour and again 2, 24 and 72 hours after it is public; what the code can make is made, what it cannot is named. |
 | whatifs/preflight.py | Free health checks before any paid step; a red critical check stops the run before money is spent. |
 | whatifs/premise.py | Premise quality: the generated premise bank, scoring and the Premise_Bench that ships the best premise; the judges and the makers of ideas work to rules measured on 15 Dec 2026 (prompts.IDEA_EVIDENCE: 465 Shorts of 40 channels, winners against the same channels' low performers). |
 | whatifs/preprod.py | Pre-production: the writers' room for a future slot runs early through the Message Batches API and saves an approved draft. |
@@ -646,6 +668,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/reactions.py | Reaction moments: a short voiced reaction plus original code-drawn effects that amplify the feeling. |
 | whatifs/realbill.py | The real bill: on day 3 the month before's Cost_Log is laid beside a seller's own meter, and its plan factor is kept in a cell. |
 | whatifs/realprice.py | The pipeline corrects its own prices from the real bills (the Cost_Log rows of the real calls). |
+| whatifs/recipes.py | Our own movement: the reader names places and a recipe in a finished painting, this code makes its shots (ownmove.planned). |
 | whatifs/release.py | The release sheet (Publishing, D9): every setting of every platform as data - who sets it, what it must be, how it is proven - one master file sent natively to YouTube Shorts, Instagram Reels and Facebook Reels, and a receipt for every row read back from the platform. |
 | whatifs/remake.py | A film a judge refuses is made again, once: cut again from what is paid, or its topic told once more with the reason. |
 | whatifs/render.py | The renderer: segments (parallax stills, crops, clips, graphics, particles) piped into FFmpeg, frame-accurate against the narration clock, with score and effects. |
@@ -656,11 +679,14 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/room.py | Writers' room v1 and the shared room steps: scout, showrunner, production bible, writer, critic and policy-safety gate, promise shot. |
 | whatifs/room2.py | Writers' room v2 (the default): diverse drafts from one strong writer, a blind cross-family jury, one checklist revision and the joke tournament. |
 | whatifs/saidseen.py | What is said is seen: the named things and deeds of a spoken line against the rows that run under it. |
+| whatifs/sameman.py | The same narrator in every film: his voice is measured as soon as it is made, before a picture is paid, beside the films before it. |
 | whatifs/samplekinds.py | M0 v3 (NOTES/PLAN_SAMPLE_MAKER_18DEC.md R13 (2)-(3), R14 (3), T-B): THE ONE TABLE of what a sample run may buy, and the one call of each kind. |
 | whatifs/sampler.py | The per-episode draw (runtime, counts, strategies): a bandit with exploration. |
 | whatifs/samples.py | The desk's sample runs (workflow Sample): the gate, the books and his private copy, on main's own prices and stops. |
 | whatifs/scenecut.py | THE UPRIGHT SCENE: a Short, an Instagram reel and a Facebook reel are one scene of a public film of our stage, drawn again by an upright camera, never cut out of the wide picture. |
 | whatifs/scenedirector.py | WHO DIRECTS A FLOWING FILM'S SCENES: the strongest writer (cell SCENE_DIRECTOR_ROLE), the second reader where the money or the model does not carry it, and what that costs a film more. |
+| whatifs/scenemend.py | A Short out of a long film: told back before it is chosen, mended once after a no of the film judge. |
+| whatifs/scenerules.py | THE VIEWERS' RULES ON A FILM'S SCENES, checked by code before a picture is bought, and one question more in the look at every painting. |
 | whatifs/scenes.py | Drawn by code (D6): which explaining moments of a long video carry a drawn scene - the arm, the writer's one call, the check that every word, number, pair and arrow is the script's own, the plan's report. |
 | whatifs/score.py | THE MUSIC FOLLOWS THE STORY: a long film's score, part by part (borders, moods, pieces, joins, tension, one silence, the bed's level). |
 | whatifs/scoreboard.py | The scoreboard: the Partner Program's own numbers every morning, each beside the pace its bar needs. |
@@ -676,9 +702,11 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/sheets.py | The one-time character sheets workflow: expression sheets and the courtroom set under a hard lifetime image cap. |
 | whatifs/shortab.py | JOB 3: the Short formats whose camera is "scenes" (DECISION.md): their story, plan, words and sound, and the checks of the made file. |
 | whatifs/shorthook.py | A Short's first line scored by the hook lab's own judge before any voice is bought; under the bar rewritten, the best kept, never a hold. |
+| whatifs/shortread.py | A STORY SHORT READ WITH THE SOUND OFF: who speaks by colour, numbers as figures, a high free hook, a clear cover, movement at once. |
 | whatifs/shorts2.py | Shorts Studio (D14): the standalone Short as a product of its own - a Short format as data, three scripts judged blind, every second moving (a paid clip, or between clips a picture moved by code), the loop closed by code where the format loops (a whole story ends on a finished line), and the viewer's seat (D13) for a Short before any picture is paid. |
 | whatifs/shortslab.py | Shorts Lab: the weekly list of winning Shorts for the owner to link to the full episode. |
 | whatifs/shortvoice.py | The voice of a Short: every line directed by code from what its script already carries, one take, a voice per format, the Pro voice model only on his tap. |
+| whatifs/shotjump.py | NO SHOT JUMPS OUT OF ITS ROW (cell SHOT_JUMPS_ON): every cut of a joined painted film or Short is measured; a flash back at a join is cut away, a clip that left its painting's colours is pulled back to them, once and for Rs 0. |
 | whatifs/shotplan.py | Shot-plan rules: where the animated clips go, shot pacing (pieces_for) and related fixes; never adds a paid shot. |
 | whatifs/show.py | Reality on Trial as code: the Show Plan contract with its validator, the character bible, the script-tag contract and the IP-similarity guard. |
 | whatifs/showfx.py | The trial's signature devices drawn by code at render time (reconstruction stack, HUD, jury meter, exhibit pins, teacup, letterbox). |
@@ -742,6 +770,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/supervisor.py | THE SCRIPT SUPERVISOR OF A FLOWING FILM: one reading of all its scenes before any is painted, and the mends of what does not hold together. |
 | whatifs/tableread.py | The optional table read of writers' room v1 (off by default; room v2 does not use it) and its with/without comparison. |
 | whatifs/takeback.py | A merged change that turns the tests of main red is taken back by a pull request; a repair of the Repair Bot is merged back by the machine, any other merge waits for his Merge, and he reads one line. |
+| whatifs/takepick.py | The sorter of machine-made clips: it looks at a finished take by code alone and says no only to what is surely broken, so that the machine makes it again while it is still up. |
 | whatifs/talk.py | THE TALK LAW: in a talk the two who speak most stand together, face each other and are mostly seen together from one side, and no walk outruns its seconds. |
 | whatifs/tellexample.py | The teller is shown one finished telling of ours, the measure of how well a story can be told, and takes nothing it tells. |
 | whatifs/telling.py | THE TELLING (T1, 29 Dec 2026): the story is told first as prose, by one call, judged by one reader who knows nothing; the paper only divides its words. |
@@ -750,10 +779,11 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/topickinds.py | Which kinds of topic explode: once a month a model reads the titles at the top and at the bottom of the watched channels' long films, in two halves of the channels, and the idea step is told the kinds. |
 | whatifs/topicroad.py | The road of a Short's topic: 30 found, 8 kept by free code, the proven judge decides; until it is proven a live hit of others comes first and nothing is held. |
 | whatifs/touches.py | His touches (PART O): his words read back before they act, and every tap of his optional - no tap, no reminder, the pipeline's own choice stands. |
+| whatifs/truecolour.py | THE COLOURS A VIEWER SEES ARE THE PAINTED ONES: every piece is coded by the numbers of high definition and says so. |
 | whatifs/truth.py | Truth Registry: the single statement of what is current and what is retired, and the scanner that enforces it in docs, docstrings and prompts. |
 | whatifs/tts_gemini.py | Gemini TTS narration: chunked requests, designed voices, retries and timing (the model name is discovered live). |
 | whatifs/turns.py | The plan's turning points, read once a day: five Shorts that were tried and did not pass, ten that were left, five long story films that stayed small, the first of July, and the switches that wait for our fourth and fifth film. |
-| whatifs/typed.py | Weekly YouTube autocomplete suggestions for what-if wishes, kept on tab Stories. |
+| whatifs/typed.py | Daily YouTube autocomplete suggestions for what-if wishes, kept on tab Stories. |
 | whatifs/unwatched.py | What goes wrong when only its owner looks for years: a restored Sheet that forgot the month's spending, a count that left the seller's own, a credit line that ends, a hit that leads nowhere. |
 | whatifs/v91.py | Feature switchboard: on(flag) and the fail-safe guard(feature, episode) wrapper for flag-gated features. |
 | whatifs/viewer.py | THE VIEWER (27 Dec 2026): a tired viewer at midnight, a stranger without words and code beside them name what tells nothing in a long film; those rows go back to the rows writer, the rest is mended on the stage itself, and what stays is written down, never a hold. |
@@ -762,12 +792,21 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/voice.py | Narration voice and pacing: the TTS engine with its fallback, human-style timing, markers and the master chain. |
 | whatifs/voice_lab.py | Voice samples and the voice check: samples emailed, uploaded to Drive and kept as a GitHub artifact. |
 | whatifs/voice_trial.py | The one voice trial: the same lines of a Short three ways (directed, on the Pro voice model, a second voice), one tap each; his silence keeps the first. |
+| whatifs/voiceear.py | The narrator is heard before a picture is paid: one ear on the whole voice, at most three passages spoken once more, the better take stays. |
+| whatifs/voicefit.py | DOES EACH VOICE FIT ITS PERSON: one question inside the look at the finished film, told and never a hold. |
 | whatifs/voiceheard.py | Every word heard in the finished film: while anybody speaks everything else together stands at least VOICE_OVER_DB under the voice in the voice band, and the finished file is listened to against the script. |
 | whatifs/voiceq.py | Designed character voices (by voice ID) and voice loudness. |
 | whatifs/wa.py | The WhatsApp control room: interactive buttons inside the 24-hour window, the approved template outside it, and inbound owner messages. |
+| whatifs/wave.py | The wave board: what-if long films of others rising this week, the one wish three channels answer at once, and the one idea of our own it moves first. |
+| whatifs/wayout.py | THE WAY OUT OF EVERY WAIT (cell WAY_OUT_ON): a painted film whose scenes are refused helps itself, in a fixed number of visits, and nobody has to. |
+| whatifs/wholedraw.py | THE PROGRAM THAT DRAWS OUR OWN MOVEMENT: one finished painting, its depth, a hard camera, parts of it that act, light and weather. Called by wholemove.draw. |
 | whatifs/wholefilm.py | A film that is up already is finished without a hand, and counts as whole only when YouTube shows every part of it (his items 1195, 1200). |
 | whatifs/wholelook.py | THE WHOLE LOOK: every film counted in all its parts at once, what it never uses, and the floors that hold it. |
+| whatifs/wholemove.py | One scene of our own movement out of its plan (ownmove.one): the program itself is wholedraw.py. |
+| whatifs/whomoved.py | Who moved each second of a painted film, laid over where its viewers left: one list a film, kept with its numbers, and one plain fact for the writer after three films. |
+| whatifs/whowatches.py | WHO WATCHES, AND WHICH WISH A FILM TOUCHED (job 102). |
 | whatifs/wordcheck.py | One free word check of a form D Short before its voice: words that hurt us, and a title we studied. |
+| whatifs/wordplace.py | WHERE A LOUD WORD OF OURS STANDS: where the picture is empty, never on a face, in a colour that is not the one behind it. |
 | whatifs/worlds.py | A season of many worlds (27 Dec 2026): every idea is a WORLD joined with an ENGINE; the cards, the worlds of an idea, which worlds are hungry, the taking and the resting. |
 | whatifs/worse.py | WHAT A FILM HAS FROM A WORSE WAY THAN OUR BEST: one plain line a kind on the film's record, named on the weekly card. |
 | whatifs/yardstick.py | Every new long script read blind beside our best film (28 Dec 2026): the measure film, the blind reading, its one mend and the lesson-book line. |
@@ -809,11 +848,15 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/org/strategy.py | Strategy (D1): the loop - a rule book as data, at most one decision a day, each a ticket told to him with an Undo. |
 | whatifs/org/verdicts.py | His verdict (D13): one row and one tap a release on tab Owner_Verdicts - his tap is the strongest label, the judged floor is scored against it and the videos he approved are its references. |
 | whatifs/org/wraps.py | Department wrappers: what each wrapped production step reports about its own output (measures, lessons, problem memos) when it runs under the department runner. |
+| tools/alone60.py | Job 89: sixty days alone - the painted long films of tools/m7_months.py lived by tools/livesim.py from 2 January 2027 on the desk's January cells, nobody after Resume, then one trouble at a time. |
 | tools/art_in.py | THE HAND-IN: every asset of the repository's DRAFT release named "painted" (seen only with contents: write, never public) is checked (a painted, head, head-list or painted-sheet-field picture, or a handed-in film film_<name>.mp4/.jpg/.srt/.json checked as a film) and put into the pipeline's Drive under its own name, replacing an older one of the same name; one line says how many were new, replaced and refused, with why, and never a word of a film's texts. |
 | tools/atmos_bench.py | Render performance check: times one still shot through the real render path with the atmosphere layer off and on (run: python tools/atmos_bench.py [seconds]). |
+| tools/beside_proof.py | THE PROOF OF THE TWO LOOKS BESIDE REAL HITS (besidehit.look and besidehit.shelf), by hand and never by a clock. |
 | tools/bitten.py | Bitten: the check of a repair or a build on a private repository: the walks of a whole film, the money stops, the tests the change bites and the look ahead's list, on one machine. |
 | tools/ci_report.py | CI report: turns the unit-test or rehearsal log of GitHub's Checks into annotations on the run page (readable without a sign-in), so a red run names its cause and a green run shows its totals and the rehearsal's episode id. |
 | tools/cutout.py | A cut-out for the story road by hand: takes the plain ground away round a thing that was drawn alone on it. |
+| tools/decision_proof.py | One small paid proof (1 Jan 2027): may Google's yes/no model (gemini-decision-2) be the FIRST eye on a painted page, before the long look? |
+| tools/deed_proof.py | The clip judge's small proof: real clips with planted faults beside sound ones, put to him in the very question a film puts (paintalive.look). |
 | tools/demo.py | v12 B10 step 12 (c): `cli demo` - one long video and one Short made offline, with no key, into a folder (demo/ unless --out says another). |
 | tools/drill.py | Counts the letters of one word. Keep Alive runs it by hand to try the road of a failed job; no film, Sheet, money or message uses it. |
 | tools/filmsize.py | SIZE (Job 62 part 7): one whole story film with stand-ins, offline, at the film's own size: its highest memory and its minutes by step. No key, no network, Rs 0. |
@@ -822,6 +865,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | tools/google_signin.py | One-time Google sign-in helper run on GitHub: mails the sign-in links whole to the owner (GitHub hides the client's name in the log; when the main key is dead it prints them in two parts to put together without blanks), swaps the pasted address for a long-life key and emails it (never printed in the log). |
 | tools/guide_check.py | Guide check: reads a guide paper and returns every fault - a step without its CHECK, a name the code does not hold, a quoted output line the code never prints. |
 | tools/l1_trial.py | The L1 renderer trial: the drawn scenes' shapes drawn by our own drawing code and by one candidate library on the same display list, judged by a rule written before any number. |
+| tools/listener_proof.py | The listener's proof: does the real model name what was planted in a told story, and leave the story as it is when nothing was? Without --go it asks nobody and only names its price. |
 | tools/livesim.py | LIVESIM: the pipeline's real jobs live day by day (26 Dec 2026 to 5 Mar 2027) against a simulated outside world, and every break is written down. No network, no key, Rs 0. |
 | tools/livesim_checks.py | What must hold every day of a life of tools/livesim.py, read from the outside: the videos, the messages, the runs and the Sheet as they stand, never the pipeline's own word that all is well. |
 | tools/livesim_film.py | Inside a job of tools/livesim.py: the words an offline model answers, handed to the wire with the call, and the ready film that stands for the heavy ffmpeg work. |
@@ -830,8 +874,10 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | tools/livesim_sheet.py | The observer's sheet of one life of tools/livesim.py: the 24 questions an observer asks, answered from what the life left in its folder, never from the pipeline's own word that all is well. |
 | tools/livesim_words.py | The words tools/livesim.py's offline models say where whatifs/fakes.py repeats itself: a writer that hears its brief, and what-ifs that do not run dry by the fake's own poverty. |
 | tools/livesim_world.py | The outside world of tools/livesim.py: every service the pipeline asks, answered at the wire (requests) from one memory. Nothing here is the pipeline's; nothing here calls out. |
+| tools/lock.py | THE EXACT VERSIONS EVERY MACHINE INSTALLS (constraints.txt), made on a fresh machine and proven by listening there. |
 | tools/m7_months.py | Job M7: tools/livesim.py lived from 30 December 2026 to 1 April 2027 as lives A, B and C (python tools/m7_months.py A <folder>; M7_SCENE=1, M7_END, M7_BUDGET_S, which needs dill). No network, no key. |
 | tools/mem_probe.py | The memory of a run, measured (v12 U1, J 276): the WHOLE process tree of a command every 2 s and the machine's available memory, until the process ends; one json, one line, the command's own exit code. |
+| tools/ownwalk.py | THE MONTH'S WALK WITH OUR OWN MOVEMENT. |
 | tools/package.py | Package: one command zips what a buyer may have, taken from git, and scans that zip for anything personal or secret. |
 | tools/paper_rows.py | The desk's own tool: a long film's script as the rows of tab Stories that storyshort.paper_of reads. |
 | tools/perf_atmosphere.py | Render-time comparison of one rehearsal-size episode with ATMOSPHERE_ON true vs false (usage: WI_FAKE=1 WI_SMALL=1 python tools/perf_atmosphere.py). |
@@ -840,9 +886,13 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | tools/repair.py | Repair bot: on a crashed job, sends the traceback and the failing file to the model, checks the fixed file with Plan Guard and the offline rehearsal, and opens a pull request. |
 | tools/repair_exam.py | The second reader's exam: twenty small repairs of real functions (tests/data/repair_exam.json) put to it, and found, missed and false alarms printed. |
 | tools/stage_frames.py | Three standard frames of the stage, drawn and compared with the kept ones, so that a change which alters every picture is red by itself. |
+| tools/staircase.py | THE STAIRCASE: how many long films and Shorts a month carries, step upon step, asked of the planner itself (governor.long_kept, costguard.month_counted). |
 | tools/sweep.py | Episode-id sweep: runs the whole fake pipeline once per FIXED episode id (the fake pipeline is seeded by the id) and writes one RESULT line per id; every hold, crash or warning class it shows is a fault to trace. |
+| tools/told_proof.py | By hand only, paid (about Rs 4, never over Rs 15): does the real chooser name a scene nobody can follow without the film, and is a smeared hand found? |
 | tools/tree_seen.py | Tree seen: answers whether a successful Checks run already tested this commit's exact tree, so a commit on main is not tested twice. |
 | tools/ugly_film.py | The ugly film of a story as a silent film to watch. |
+| tools/voiceear_proof.py | The planted proof of the ear on the narrator (whatifs/voiceear.py), with the real seller and the real listener. |
+| tools/who_moved.py | Who moved each second of a painted film, and where its viewers left - read only, no key needed for a script file, Rs 0. |
 | tools/yearlife.py | A coarse year of the pipeline with the real commands, a moved clock and stand-ins (WI_FAKE=1), a visit every six hours, no network. |
 
 ## 10. Knowledge Palace (`whatifs/org/palace.py`)
@@ -1236,187 +1286,187 @@ Every figure here is worked out for one day, 2027-01-11, whatever day this paper
 | the clips of the shots in which a person is seen, bought where the free machine's month does not reach | 45.0 s | 4.095 | 184.27 |
 | the picture of each shot and the sheet of each new person, bought where the free machine's month does not reach | 13.0 | 5.8851 | 76.51 |
 | the story found and written, and one rewrite | 1 | 66.5777 | 66.58 |
-| a second version of the story's weakest lines, and a reader who picks old or new side by side | 1 | 10.8553 | 10.86 |
+| a second version of the story's weakest lines, and a reader who picks old or new side by side, the old ones he keeps once more the other way round | 1 | 14.1617 | 14.16 |
 | a second reader of another maker reads the rewrite before a picture is paid | 1 | 5.8804 | 5.88 |
 | can each new picture be drawn at the first try, and a simpler one where not | 1 | 2.1598 | 2.16 |
 | is the finished film understood: a stranger's answer set beside the story's own four lines | 1 | 0.4212 | 0.42 |
-| a new story as coloured shapes, looked at once before a picture is paid, and one or two pictures told anew where it was not understood | 1 | 3.901 | 3.9 |
+| a new story as coloured shapes, looked at once before a picture is paid, and one or two pictures told anew where it was not understood | 1 | 6.741 | 6.74 |
 | a stranger tells the new story back from its pictures alone, before one is paid | 1 | 0.1228 | 0.12 |
 | two questions about a new story's bare idea, before anything else of it is paid | 1 | 0.6154 | 0.62 |
 | one judge reads the story and its five openings | 1 | 7.5418 | 7.54 |
 | the guide's voice, by the second | 1 | 4.1214 | 4.12 |
 | did a stranger see in the first picture what is odd there, in other words than the story's: asked where code finds no match, for at most two pictures | 2 | 0.3042 | 0.61 |
-| one look at every picture and at every clip before it goes into the film, and a stranger's at the first picture, at most two; what their second tries leave of it finds where the thing of each shot lies | 24 | 1.32 | 31.68 |
-| the film's own cover, after it passed its check: the pictures bought for it, a look at each | 1 | 7.2051 | 7.21 |
+| one look at every picture and at every clip before it goes into the film, and a stranger's at the first picture, at most two; what their second tries leave of it finds where the thing of each shot lies | 24 | 4.16 | 99.84 |
+| the film's own cover, after it passed its check: the pictures bought for it, a look at each | 1 | 10.0451 | 10.05 |
 | a stranger who sees only the finished film, with its sound: one call (his item 623) | 1 | 4.39 | 4.39 |
 | the film judge before the finished Short may go public: at most 3 looks at it, none beside other films | 3 | 2.6813 | 8.04 |
-| one video | | | 414.91 |
+| one video | | | 492.05 |
 ### short S2
 | line | count | price (Rs) | Rs |
 |---|---|---|---|
 | the clips of the shots in which a person is seen, bought where the free machine's month does not reach | 45.0 s | 4.095 | 184.27 |
 | the picture of each shot and the sheet of each new person, bought where the free machine's month does not reach | 13.0 | 5.8851 | 76.51 |
 | the story found and written, and one rewrite | 1 | 66.5777 | 66.58 |
-| a second version of the story's weakest lines, and a reader who picks old or new side by side | 1 | 10.8553 | 10.86 |
+| a second version of the story's weakest lines, and a reader who picks old or new side by side, the old ones he keeps once more the other way round | 1 | 14.1617 | 14.16 |
 | a second reader of another maker reads the rewrite before a picture is paid | 1 | 5.8804 | 5.88 |
 | can each new picture be drawn at the first try, and a simpler one where not | 1 | 2.1598 | 2.16 |
 | is the finished film understood: a stranger's answer set beside the story's own four lines | 1 | 0.4212 | 0.42 |
-| a new story as coloured shapes, looked at once before a picture is paid, and one or two pictures told anew where it was not understood | 1 | 3.901 | 3.9 |
+| a new story as coloured shapes, looked at once before a picture is paid, and one or two pictures told anew where it was not understood | 1 | 6.741 | 6.74 |
 | a stranger tells the new story back from its pictures alone, before one is paid | 1 | 0.1228 | 0.12 |
 | two questions about a new story's bare idea, before anything else of it is paid | 1 | 0.6154 | 0.62 |
 | one judge reads the story and its five openings | 1 | 7.5418 | 7.54 |
 | the guide's voice, by the second | 1 | 4.1214 | 4.12 |
 | did a stranger see in the first picture what is odd there, in other words than the story's: asked where code finds no match, for at most two pictures | 2 | 0.3042 | 0.61 |
-| one look at every picture and at every clip before it goes into the film, and a stranger's at the first picture, at most two; what their second tries leave of it finds where the thing of each shot lies | 24 | 1.32 | 31.68 |
-| the film's own cover, after it passed its check: the pictures bought for it, a look at each | 1 | 7.2051 | 7.21 |
+| one look at every picture and at every clip before it goes into the film, and a stranger's at the first picture, at most two; what their second tries leave of it finds where the thing of each shot lies | 24 | 4.16 | 99.84 |
+| the film's own cover, after it passed its check: the pictures bought for it, a look at each | 1 | 10.0451 | 10.05 |
 | a stranger who sees only the finished film, with its sound: one call (his item 623) | 1 | 4.51 | 4.51 |
 | the film judge before the finished Short may go public: at most 3 looks at it, none beside other films | 3 | 2.6813 | 8.04 |
-| one video | | | 415.03 |
+| one video | | | 492.17 |
 ### short S3
 | line | count | price (Rs) | Rs |
 |---|---|---|---|
 | the clips of the shots in which a person is seen, bought where the free machine's month does not reach | 45.0 s | 4.095 | 184.27 |
 | the picture of each shot and the sheet of each new person, bought where the free machine's month does not reach | 13.0 | 5.8851 | 76.51 |
 | the story found and written, and one rewrite | 1 | 66.5777 | 66.58 |
-| a second version of the story's weakest lines, and a reader who picks old or new side by side | 1 | 10.8553 | 10.86 |
+| a second version of the story's weakest lines, and a reader who picks old or new side by side, the old ones he keeps once more the other way round | 1 | 14.1617 | 14.16 |
 | a second reader of another maker reads the rewrite before a picture is paid | 1 | 5.8804 | 5.88 |
 | can each new picture be drawn at the first try, and a simpler one where not | 1 | 2.1598 | 2.16 |
 | is the finished film understood: a stranger's answer set beside the story's own four lines | 1 | 0.4212 | 0.42 |
-| a new story as coloured shapes, looked at once before a picture is paid, and one or two pictures told anew where it was not understood | 1 | 3.901 | 3.9 |
+| a new story as coloured shapes, looked at once before a picture is paid, and one or two pictures told anew where it was not understood | 1 | 6.741 | 6.74 |
 | a stranger tells the new story back from its pictures alone, before one is paid | 1 | 0.1228 | 0.12 |
 | two questions about a new story's bare idea, before anything else of it is paid | 1 | 0.6154 | 0.62 |
 | one judge reads the story and its five openings | 1 | 7.5418 | 7.54 |
 | the guide's voice, by the second | 1 | 4.1214 | 4.12 |
 | did a stranger see in the first picture what is odd there, in other words than the story's: asked where code finds no match, for at most two pictures | 2 | 0.3042 | 0.61 |
-| one look at every picture and at every clip before it goes into the film, and a stranger's at the first picture, at most two; what their second tries leave of it finds where the thing of each shot lies | 24 | 1.32 | 31.68 |
-| the film's own cover, after it passed its check: the pictures bought for it, a look at each | 1 | 7.2051 | 7.21 |
+| one look at every picture and at every clip before it goes into the film, and a stranger's at the first picture, at most two; what their second tries leave of it finds where the thing of each shot lies | 24 | 4.16 | 99.84 |
+| the film's own cover, after it passed its check: the pictures bought for it, a look at each | 1 | 10.0451 | 10.05 |
 | a stranger who sees only the finished film, with its sound: one call (his item 623) | 1 | 4.39 | 4.39 |
 | the film judge before the finished Short may go public: at most 3 looks at it, none beside other films | 3 | 2.6813 | 8.04 |
-| one video | | | 414.91 |
+| one video | | | 492.05 |
 ### the month at the shipped settings
 | line | count | price (Rs) | Rs |
 |---|---|---|---|
 | long videos | 4 | 989.07 | 3956.28 |
-| Shorts (the formats' shares as the month's plan counts them) | 13 | 415.68 | 5403.84 |
+| Shorts (the formats' shares as the month's plan counts them) | 13 | 492.82 | 6406.66 |
 | WhatsApp (the most a month can cost; 1000 service messages are free) | | | 100 |
 | the comment agent | | | 0 |
 | the Observatory (THE OBSERVATORY'S MONTH IS A LINE OF THE ONE TABLE) | | | 89.7 |
 | the organisation's own questions (the lines of the organisation's own questions - never part of a video's estimate) | | | 121.99 |
-| one month | | | 9671.81 |
+| one month | | | 10674.63 |
 | the ceiling (`BUDGET_CEILING_INR`) | | | 6370 |
 
 ## 15. What each card asks and what silence does (`whatifs/notify.py`: `NAMES`, `KINDS`, `WAITS`, `DEFAULTS`, `CARD_FALLBACK`)
 | Card | Kind | Class | Group | If you do not answer |
 |---|---|---|---|---|
-| Channel text kept | channel_text | inform | plan | nothing changes; it is reported in the morning message |
-| A second cover? | cover_swap | card | needs | nothing changes; it is reported in the morning message |
-| Upload by phone | longcold_phone | card | needs | nothing changes; it is reported in the morning message |
-| Shorts not shown yet | cold_start | inform | posted | nothing changes; it is reported in the morning message |
-| Marked made for kids | kids_flag | alarm | needs | nothing changes; it is reported in the morning message |
-| Policy watch | policy | alarm | needs | nothing changes; it is reported in the morning message |
-| Uploads locked | risk_lock | alarm | needs | nothing changes; it is reported in the morning message |
+| Channel text kept | channel_text | inform | plan | nothing changes; it stays on your dashboard |
+| A second cover? | cover_swap | card | needs | nothing changes; it stays on your dashboard |
+| Upload by phone | longcold_phone | card | needs | nothing changes; it stays on your dashboard |
+| Shorts not shown yet | cold_start | inform | posted | nothing changes; it stays on your dashboard |
+| Marked made for kids | kids_flag | alarm | needs | nothing changes; it stays on your dashboard |
+| Policy watch | policy | alarm | needs | nothing changes; it stays on your dashboard |
+| Uploads locked | risk_lock | alarm | needs | nothing changes; it stays on your dashboard |
 | A video is gone | risk_gone | alarm | needs | what the card itself says will happen |
-| Uploads kept private | uploads_private | alarm | needs | nothing changes; it is reported in the morning message |
-| Monthly budget reached | money_stop | alarm | needs | nothing changes; it is reported in the morning message |
-| A part stands still | pipeline_stop | alarm | needs | nothing changes; it is reported in the morning message |
-| The watchdog stopped | org_watchdog | alarm | needs | nothing changes; it is reported in the morning message |
-| A message was not read | input_unread | alarm | needs | nothing changes; it is reported in the morning message |
-| Video held: a check | contract_hold | hold | needs | nothing changes; it is reported in the morning message |
-| Video held: first view | floor_hold | hold | needs | nothing changes; it is reported in the morning message |
-| Video held: its look | look_hold | hold | needs | nothing changes; it is reported in the morning message |
-| Waits for your review | special_review | hold | needs | nothing changes; it is reported in the morning message |
-| Video kept private | hd_blocked | hold | needs | nothing changes; it is reported in the morning message |
-| Video still on its clock | door_private | hold | needs | nothing changes; it is reported in the morning message |
-| Judge not ready yet | judge_void | inform | plan | nothing changes; it is reported in the morning message |
-| Shorts wait for a scene | scene_wait | inform | plan | nothing changes; it is reported in the morning message |
+| Uploads kept private | uploads_private | alarm | needs | nothing changes; it stays on your dashboard |
+| Monthly budget reached | money_stop | alarm | needs | nothing changes; it stays on your dashboard |
+| A part stands still | pipeline_stop | alarm | needs | nothing changes; it stays on your dashboard |
+| The watchdog stopped | org_watchdog | alarm | needs | nothing changes; it stays on your dashboard |
+| A message was not read | input_unread | alarm | needs | nothing changes; it stays on your dashboard |
+| Video held: a check | contract_hold | hold | needs | nothing changes; it stays on your dashboard |
+| Video held: first view | floor_hold | hold | needs | nothing changes; it stays on your dashboard |
+| Video held: its look | look_hold | hold | needs | nothing changes; it stays on your dashboard |
+| Waits for your review | special_review | hold | needs | nothing changes; it stays on your dashboard |
+| Video kept private | hd_blocked | hold | needs | nothing changes; it stays on your dashboard |
+| Video still on its clock | door_private | hold | needs | nothing changes; it stays on your dashboard |
+| Judge not ready yet | judge_void | inform | plan | nothing changes; it stays on your dashboard |
+| Shorts wait for a scene | scene_wait | inform | plan | nothing changes; it stays on your dashboard |
 | A setting needs your OK | org_lever | hold | needs | what the card itself says will happen |
-| YouTube audit form | api_audit | hold | needs | nothing changes; it is reported in the morning message |
-| Google's audit answer | api_audit_wait | card | needs | nothing changes; it is reported in the morning message |
+| YouTube audit form | api_audit | hold | needs | nothing changes; it stays on your dashboard |
+| Google's audit answer | api_audit_wait | card | needs | nothing changes; it stays on your dashboard |
 | A repair needs you | repair_waiting | card | needs | it waits on your list |
-| Apply for monetisation | ypp_tier | hold | needs | nothing changes; it is reported in the morning message |
-| Pick the better model | bakeoff | card | needs | nothing changes; it is reported in the morning message |
-| A video is taking off | breakout | card | needs | nothing changes; it is reported in the morning message |
-| Something expires soon | expiry | card | needs | nothing changes; it is reported in the morning message |
+| Apply for monetisation | ypp_tier | hold | needs | nothing changes; it stays on your dashboard |
+| Pick the better model | bakeoff | card | needs | nothing changes; it stays on your dashboard |
+| A video is taking off | breakout | card | needs | nothing changes; it stays on your dashboard |
+| Something expires soon | expiry | card | needs | nothing changes; it stays on your dashboard |
 | Replace a Meta key | meta_key_renewal | card | needs | it waits on your list |
 | A change is ready | build_ready | card | needs | what the card itself says will happen |
-| The next long video | ladder | card | needs | nothing changes; it is reported in the morning message |
-| An occasion special | occasion | card | needs | nothing changes; it is reported in the morning message |
-| The week's plan | replan | card | needs | nothing changes; it is reported in the morning message |
-| Link Shorts to videos | linkpack | card | needs | nothing changes; it is reported in the morning message |
-| A hit: link a 2nd film | hit_lead | card | needs | nothing changes; it is reported in the morning message |
-| Look into Studio | studio_week | card | needs | nothing changes; it is reported in the morning message |
-| A copyright claim? | copyright_claim | card | needs | nothing changes; it is reported in the morning message |
-| A model stopped working | model_dead | card | needs | nothing changes; it is reported in the morning message |
-| Pick the show's look | style_pick | card | needs | nothing changes; it is reported in the morning message |
-| A visual idea | visual_idea | card | needs | nothing changes; it is reported in the morning message |
+| The next long video | ladder | card | needs | nothing changes; it stays on your dashboard |
+| An occasion special | occasion | card | needs | nothing changes; it stays on your dashboard |
+| The week's plan | replan | card | needs | nothing changes; it stays on your dashboard |
+| Link Shorts to videos | linkpack | card | needs | nothing changes; it stays on your dashboard |
+| A hit: link a 2nd film | hit_lead | card | needs | nothing changes; it stays on your dashboard |
+| Look into Studio | studio_week | card | needs | nothing changes; it stays on your dashboard |
+| A copyright claim? | copyright_claim | card | needs | nothing changes; it stays on your dashboard |
+| A model stopped working | model_dead | card | needs | nothing changes; it stays on your dashboard |
+| Pick the show's look | style_pick | card | needs | nothing changes; it stays on your dashboard |
+| A visual idea | visual_idea | card | needs | nothing changes; it stays on your dashboard |
 | Review the new video | creative_review | card | needs | what the card itself says will happen |
 | Watch before it posts | floor_eye | card | needs | what the card itself says will happen |
 | Your new Short is ready | special_ready | card | needs | what the card itself says will happen |
-| Your line for the film | maker_line | card | needs | nothing changes; it is reported in the morning message |
-| Your verdict | owner_verdict | card | needs | nothing changes; it is reported in the morning message |
+| Your line for the film | maker_line | card | needs | nothing changes; it stays on your dashboard |
+| Your verdict | owner_verdict | card | needs | nothing changes; it stays on your dashboard |
 | A department is stuck | org_stuck | card | needs | it waits on your list |
-| Pin a comment | pin_comment | card | needs | nothing changes; it is reported in the morning message |
-| Pick title + thumbnail | title_pick | card | needs | nothing changes; it is reported in the morning message |
-| Pick a Short's title | short_title | card | needs | nothing changes; it is reported in the morning message |
-| A script preview | script_preview | card | needs | nothing changes; it is reported in the morning message |
-| Character pictures | sheets_review | card | needs | nothing changes; it is reported in the morning message |
-| Voice samples | voice_pick | card | needs | nothing changes; it is reported in the morning message |
-| Pick the Shorts' voice | voice_trial | card | needs | nothing changes; it is reported in the morning message |
-| Before it goes public | prepublic | card | needs | nothing changes; it is reported in the morning message |
-| A long film's end screen | end_screen | card | needs | nothing changes; it is reported in the morning message |
-| A serious audit finding | audit_p0 | card | needs | nothing changes; it is reported in the morning message |
-| Google Drive is full | drive_full | card | needs | nothing changes; it is reported in the morning message |
-| A film was changed | film_changed | card | needs | nothing changes; it is reported in the morning message |
-| A public fact is wrong | fact_wrong | card | needs | nothing changes; it is reported in the morning message |
-| Google Sheet nearly full | sheet_full | card | needs | nothing changes; it is reported in the morning message |
-| A backup is not whole | backup_bad | card | needs | nothing changes; it is reported in the morning message |
+| Pin a comment | pin_comment | card | needs | nothing changes; it stays on your dashboard |
+| Pick title + thumbnail | title_pick | card | needs | nothing changes; it stays on your dashboard |
+| Pick a Short's title | short_title | card | needs | nothing changes; it stays on your dashboard |
+| A script preview | script_preview | card | needs | nothing changes; it stays on your dashboard |
+| Character pictures | sheets_review | card | needs | nothing changes; it stays on your dashboard |
+| Voice samples | voice_pick | card | needs | nothing changes; it stays on your dashboard |
+| Pick the Shorts' voice | voice_trial | card | needs | nothing changes; it stays on your dashboard |
+| Before it goes public | prepublic | card | needs | nothing changes; it stays on your dashboard |
+| A long film's end screen | end_screen | card | needs | nothing changes; it stays on your dashboard |
+| A serious audit finding | audit_p0 | card | needs | nothing changes; it stays on your dashboard |
+| Google Drive is full | drive_full | card | needs | nothing changes; it stays on your dashboard |
+| A film was changed | film_changed | card | needs | nothing changes; it stays on your dashboard |
+| A public fact is wrong | fact_wrong | card | needs | nothing changes; it stays on your dashboard |
+| Google Sheet nearly full | sheet_full | card | needs | nothing changes; it stays on your dashboard |
+| A backup is not whole | backup_bad | card | needs | nothing changes; it stays on your dashboard |
 | A dated duty of yours | duty | card | needs | it waits on your list |
-| Shorts are being kept | shorts_kept | card | needs | nothing changes; it is reported in the morning message |
-| Budget guard | budget_guard | card | money | nothing changes; it is reported in the morning message |
-| Shorts this month | split | card | money | nothing changes; it is reported in the morning message |
-| Budget for new voice | voice_budget | card | money | nothing changes; it is reported in the morning message |
-| A clip price changed | clip_price | card | money | nothing changes; it is reported in the morning message |
-| A balance needs you | recharge | card | money | nothing changes; it is reported in the morning message |
-| A price changed | scout_price | card | money | nothing changes; it is reported in the morning message |
-| A model is retiring | scout_deprecated | card | plan | nothing changes; it is reported in the morning message |
-| A model was switched | model_switch | card | plan | nothing changes; it is reported in the morning message |
-| A planned model switch | model_plan | card | plan | nothing changes; it is reported in the morning message |
-| A newer model appeared | model_new | card | plan | nothing changes; it is reported in the morning message |
-| A model test result | model_upgrade | card | plan | nothing changes; it is reported in the morning message |
-| A platform page changed | platform_change | card | plan | nothing changes; it is reported in the morning message |
-| The advisor's note | advisor | card | plan | nothing changes; it is reported in the morning message |
-| A change to leave or use | feature_b | card | plan | nothing changes; it is reported in the morning message |
-| A check could not look | watch_blind | card | plan | nothing changes; it is reported in the morning message |
-| A new text model | text_model_new | card | plan | nothing changes; it is reported in the morning message |
-| Only a preview model | model_preview_only | card | needs | nothing changes; it is reported in the morning message |
-| Model price not known | text_model_price | card | needs | nothing changes; it is reported in the morning message |
-| A text model switched | text_model_switch | card | plan | nothing changes; it is reported in the morning message |
-| A text model went back | text_model_back | card | plan | nothing changes; it is reported in the morning message |
-| Another model answered | model_rerouted | card | plan | nothing changes; it is reported in the morning message |
-| A provider setting moved | api_drift | card | plan | nothing changes; it is reported in the morning message |
-| Web search stopped | search_lost | card | plan | nothing changes; it is reported in the morning message |
-| YouTube quota used up | yt_quota | card | plan | nothing changes; it is reported in the morning message |
-| Google sign-in expires | google_testing | card | needs | nothing changes; it is reported in the morning message |
-| Google sign-in stopped | google_signin_dead | card | needs | nothing changes; it is reported in the morning message |
-| A key has no end date | token_undated | card | needs | nothing changes; it is reported in the morning message |
-| A cast voice is gone | voice_gone | card | needs | nothing changes; it is reported in the morning message |
-| A new clip model family | clip_family_new | card | plan | nothing changes; it is reported in the morning message |
+| Shorts are being kept | shorts_kept | card | needs | nothing changes; it stays on your dashboard |
+| Budget guard | budget_guard | card | money | nothing changes; it stays on your dashboard |
+| Shorts this month | split | card | money | nothing changes; it stays on your dashboard |
+| Budget for new voice | voice_budget | card | money | nothing changes; it stays on your dashboard |
+| A clip price changed | clip_price | card | money | nothing changes; it stays on your dashboard |
+| A balance needs you | recharge | card | money | nothing changes; it stays on your dashboard |
+| A price changed | scout_price | card | money | nothing changes; it stays on your dashboard |
+| A model is retiring | scout_deprecated | card | plan | nothing changes; it stays on your dashboard |
+| A model was switched | model_switch | card | plan | nothing changes; it stays on your dashboard |
+| A planned model switch | model_plan | card | plan | nothing changes; it stays on your dashboard |
+| A newer model appeared | model_new | card | plan | nothing changes; it stays on your dashboard |
+| A model test result | model_upgrade | card | plan | nothing changes; it stays on your dashboard |
+| A platform page changed | platform_change | card | plan | nothing changes; it stays on your dashboard |
+| The advisor's note | advisor | card | plan | nothing changes; it stays on your dashboard |
+| A change to leave or use | feature_b | card | plan | nothing changes; it stays on your dashboard |
+| A check could not look | watch_blind | card | plan | nothing changes; it stays on your dashboard |
+| A new text model | text_model_new | card | plan | nothing changes; it stays on your dashboard |
+| Only a preview model | model_preview_only | card | needs | nothing changes; it stays on your dashboard |
+| Model price not known | text_model_price | card | needs | nothing changes; it stays on your dashboard |
+| A text model switched | text_model_switch | card | plan | nothing changes; it stays on your dashboard |
+| A text model went back | text_model_back | card | plan | nothing changes; it stays on your dashboard |
+| Another model answered | model_rerouted | card | plan | nothing changes; it stays on your dashboard |
+| A provider setting moved | api_drift | card | plan | nothing changes; it stays on your dashboard |
+| Web search stopped | search_lost | card | plan | nothing changes; it stays on your dashboard |
+| YouTube quota used up | yt_quota | card | plan | nothing changes; it stays on your dashboard |
+| Google sign-in expires | google_testing | card | needs | nothing changes; it stays on your dashboard |
+| Google sign-in stopped | google_signin_dead | card | needs | nothing changes; it stays on your dashboard |
+| A key has no end date | token_undated | card | needs | nothing changes; it stays on your dashboard |
+| A cast voice is gone | voice_gone | card | needs | nothing changes; it stays on your dashboard |
+| A new clip model family | clip_family_new | card | plan | nothing changes; it stays on your dashboard |
 | A change waits for 1st | build_wait | card | needs | what the card itself says will happen |
-| Keep this pace of Shorts | push_end | card | money | nothing changes; it is reported in the morning message |
+| Keep this pace of Shorts | push_end | card | money | nothing changes; it stays on your dashboard |
 | The film check needs you | judge_small | card | money | what the card itself says will happen |
-| A sum cannot be read | money_cell | card | money | nothing changes; it is reported in the morning message |
-| Paused: unreadable cell | paused_bad | card | needs | nothing changes; it is reported in the morning message |
-| What this month needs | month_card | card | money | nothing changes; it is reported in the morning message |
-| Posting rests for now | posting_rest | card | needs | nothing changes; it is reported in the morning message |
-| The plan turns | plan_turn | inform | plan | nothing changes; it is reported in the morning message |
-| Half a year: your word | half_year | card | money | nothing changes; it is reported in the morning message |
-| Push for more Shorts | push | card | money | nothing changes; it is reported in the morning message |
-| New tools wait: money | budget | card | money | nothing changes; it is reported in the morning message |
+| A sum cannot be read | money_cell | card | money | nothing changes; it stays on your dashboard |
+| Paused: unreadable cell | paused_bad | card | needs | nothing changes; it stays on your dashboard |
+| What this month needs | month_card | card | money | nothing changes; it stays on your dashboard |
+| Posting rests for now | posting_rest | card | needs | nothing changes; it stays on your dashboard |
+| The plan turns | plan_turn | inform | plan | nothing changes; it stays on your dashboard |
+| Half a year: your word | half_year | card | money | nothing changes; it stays on your dashboard |
+| Push for more Shorts | push | card | money | nothing changes; it stays on your dashboard |
+| New tools wait: money | budget | card | money | nothing changes; it stays on your dashboard |
 | Rs 20,000 a month | budget_all | card | money | it waits on your list |
 | Your Google credit | google_credit | card | money | it waits on your list |
-| Credit on Google's bill | google_proof | card | money | nothing changes; it is reported in the morning message |
-| Old video kept private | old_private | card | needs | nothing changes; it is reported in the morning message |
+| Credit on Google's bill | google_proof | card | money | nothing changes; it stays on your dashboard |
+| Old video kept private | old_private | card | needs | nothing changes; it stays on your dashboard |
 | WhatsApp not in rupees | wa_currency | card | needs | it waits on your list |
-| A viewer needs help | viewer_distress | card | needs | nothing changes; it is reported in the morning message |
+| A viewer needs help | viewer_distress | card | needs | nothing changes; it stays on your dashboard |
 | Phone is lost | phone_lost | card | needs | it waits on your list |
 | Post this film | post_film | card | needs | it waits on your list |

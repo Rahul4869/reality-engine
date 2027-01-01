@@ -43,7 +43,7 @@ def dispatch(workflow, inputs, ref="main"):
     if ok and est is not None: _book(inputs, est)
     return ok
 
-HIS_KEY = "pipeline_stop|hiskey"      # not under REFUSED_KEY: its headline would say a job was not started
+HIS_KEY = "expiry|hiskey"      # not under REFUSED_KEY: its headline would say a job was not started. 1 Jan 2027: a card by one road, never in the quiet hours: nothing is lost by the morning
 def his_key_expired():
     """True = GitHub refuses GH_MERGE_TOKEN as no key at all (asked now)."""
     if not FAKE: _his_key()
@@ -60,8 +60,8 @@ def _his_key():
         if code not in (200, 401): return
         _EXPIRED[0] = code == 401
         if _EXPIRED[0]:
-            NT.send("pipeline_stop", "Your GitHub key GH_MERGE_TOKEN is refused (it has most likely expired): no new long film is begun and your Merge button does not work. Make a new key on GitHub "
-                    "(Settings, Developer settings) and save it as the secret GH_MERGE_TOKEN. Shorts and finished films go on.", tier="now", default="long films wait for the new key", dedupe_key=HIS_KEY)
+            NT.send("expiry", "Your GitHub key no longer works. Until you make a new one, no new long film is begun and your Merge button does not work. Shorts and finished films go on. "      # true as long as special.yml may only read: its own key cannot start the drawing machines (setfilm.start asks before a film is paid for)
+                    "Make a new key on GitHub (Settings, Developer settings), without an end date, and save it as the secret GH_MERGE_TOKEN.", tier="now", default="Shorts go on; no new long film is begun until the new key is there", dedupe_key=HIS_KEY)
         elif any(x.get("dedupe_key") == HIS_KEY for x in NT.open_rows()): NT.close_key(HIS_KEY, "your GitHub key works again")
     except Exception as x: log(f"the GitHub key was not asked about: {scrub(x)[:120]}", "WARN")
 
@@ -577,9 +577,14 @@ def _live():
     """Cell REPAIRS_LIVE: {"waits": {pull request: since when}, "went": {the fault's tag: [when it was tried, pull request]}, "back": {repair he took back: since when}}."""
     try: d = json.loads(S("REPAIRS_LIVE") or "{}")
     except ValueError: d = {}
-    return {k: dict((d.get(k) if isinstance(d, dict) else None) or {}) for k in ("waits", "went", "back")}
+    return {k: dict((d.get(k) if isinstance(d, dict) else None) or {}) for k in ("waits", "went", "back", "film", "broke")}      # Job 99: film = {pull request: {"at", "no", "went"}}, broke = {merge: {"n", "taken"}}
 
-def _live_put(d): set_setting("REPAIRS_LIVE", json.dumps(dict(d, went=dict(list(d["went"].items())[-20:])), separators=(",", ":")))
+def _live_put(d):
+    d = dict(d, went=dict(list(d["went"].items())[-20:]))
+    for k in ("film", "broke"):      # Job 99: kept only while there is something: with REPAIR_FILM_FILES_H at 0 the cell reads as today
+        if d.get(k): d[k] = dict(list(d[k].items())[-20:])
+        else: d.pop(k, None)
+    set_setting("REPAIRS_LIVE", json.dumps(d, separators=(",", ":")))
 
 def _fault_of(n):
     """The tag of the fault that pull request n mends, "" = it is no repair of the bot: made on a repair's own branch (claude-build.yml), and its tag stands in the bot's own row of tab Run_Log (tools/repair.py ATTEMPT).
@@ -963,11 +968,12 @@ def _bad_test_add(new_src, old_tests, p):
         return f"its new test changes other code when it is loaded ({p}), so green tests prove less"
     return ""
 
-def _repair_held(files):
+def _repair_held(files, film=False):
     """Why a repair with this diff waits for his tap although he said yes to repairs, "" = it may go in. Job 63: only plain mends of a file that does not pay,
-    and new tests that change nothing of the old ones, go in by themselves; anything a green check does not prove waits."""
-    from tools.repair import _new_risky, pays, REACH, guards
-    held = _guarded(files)
+    and new tests that change nothing of the old ones, go in by themselves; anything a green check does not prove waits. Job 99: film = a file of list B
+    (tools/repair.py film_file) is no guarded file here; every other question stands for it as for any file."""
+    from tools.repair import _new_risky, pays, REACH, guards, film_file
+    held = [p for p in _guarded(files) if not (film and film_file(p))]
     if held: return f"it changes {', '.join(held[:3])} (workflows, tools or a guarded file)"
     for f in files:
         raw_p = str((f or {}).get("filename") or "").replace("\\", "/")
@@ -998,10 +1004,12 @@ def _repair_held(files):
         if not p.startswith("whatifs/"): return f"it changes code outside the pipeline's own folder ({p})"
         if p.endswith("/__init__.py"): return f"it changes package init {p}, which runs whenever any module in it is imported"
         if disk is None: disk = "\n".join(x[1:] for x in rows if x[:1] in (" ", "-", "+"))      # not in the code that runs now: judged by all of the diff GitHub shows
-        if guards(p, disk): return f"it changes {p}, which buys, holds a price, publishes, deletes, judges or reads a key"
+        b = film and film_file(p, disk)      # Job 99: a file that makes the films, buying nothing itself
+        if guards(p, disk) and not b: return f"it changes {p}, which buys, holds a price, publishes, deletes, judges or reads a key"
         if _new_risky(was_n, new_n): return f"it adds new network, key or shell code ({p})"
         more = [k for k, rx in __import__("tools.repair", fromlist=["PAYS"]).PAYS.items() if len(re.findall(rx, new_n)) > len(re.findall(rx, was_n))]
         if more: return f"it starts to do something that {more[0]} ({p})"
+        if b and re.search(__import__("tools.repair", fromlist=["PAYS"]).PAYS["deletes"], was_n + "\n" + new_n): return f"it changes a line that deletes in {p}"      # Job 105: on the films' road no changed delete goes in by itself
         if len(re.findall(REACH, new_n)) > len(re.findall(REACH, was_n)) or len(re.findall(_EXTRA_REACH, new_n)) > len(re.findall(_EXTRA_REACH, was_n)):
             return f"it reaches into other code or files in a new way ({p})"
         kept = {x.rstrip() for x in new.split("\n")}
@@ -1022,13 +1030,13 @@ def _repair_held(files):
         redef_hit = [n for n in redefs if n in tops and n not in gone]
         if redef_hit: return f"it defines {redef_hit[0]} a second time in {p}"
         used_hit = [n for n in (redefs | muts) if (p, n) in used]
-        if used_hit: return f"it changes {used_hit[0]} in {p}, which a guarded file uses"
+        if used_hit and not b: return f"it changes {used_hit[0]} in {p}, which a guarded file uses"
         const_hit = [n for n in (redefs | muts) if n in tops and re.fullmatch(r"[A-Z][A-Z0-9_]+", n)]
         if const_hit: return f"it changes a limit or constant ({const_hit[0]}) in {p}"
         changed = _changed_defs(disk, patch)
         if changed is None and any(mp == p for mp, _ in used): return f"it changes {p}, which a guarded file uses and could not be parsed"
         hit = [n for n in (changed or ()) if (p, n) in used]
-        if hit: return f"it changes {hit[0]} in {p}, which a guarded file uses"
+        if hit and not b: return f"it changes {hit[0]} in {p}, which a guarded file uses"
     return ""
 
 def _repair_look(n, went, now):
@@ -1050,6 +1058,7 @@ def _repair_look(n, went, now):
     if not files: return "wait", "GitHub did not give its whole diff", ""
     if str(st.get("files") or "").isdigit() and int(st["files"]) != len(files): return "wait", "GitHub did not give its whole diff", ""      # Job 63: a list cut short is no diff
     why = _repair_held(files)
+    if why and film_h() > 0 and not _repair_held(files, film=True): return _film_look(n, files, st, sig, now, film_h())      # Job 99: a mend of a file that makes the films
     if why: return "card", why, ""
     again = pr_state(n)                                                                                       # Job 63: a commit pushed while the diff was read
     if again.get("head") != st.get("head") or again.get("checks") != "green": return "wait", "its code changed after its checks went green", ""
@@ -1061,6 +1070,57 @@ def _repair_look(n, went, now):
             return ("card" if twice else "harm"), f"a second reader, a model of another maker than the one that wrote it, found that it does harm: {said}" + (" (an earlier repair of the same fault was found harmful too)" if twice else ""), sig
         if v != "ok": return "wait", said or "its second reader did not answer", ""
     _PIN[str(n)] = str(st.get("head") or ""); return "go", "", sig
+
+FILM_WEEK_MOST = 3      # Job 99: so many repairs of list B go in by themselves in seven days; the next one waits
+
+def film_h():
+    """Job 99: cell REPAIR_FILM_FILES_H, the hours a repair of a file that makes the films (tools/repair.py LIST_B) waits on its card before it goes in by itself; 0 = never, as before."""
+    try: return max(0.0, float(S("REPAIR_FILM_FILES_H", float) or 0))
+    except Exception: return 0.0
+
+def _broke_where(sig):
+    """The deepest place of our code in the error a repair answers, in plain words, or ""."""
+    try:
+        from whatifs import repairread as RR
+        got = re.findall(r'File "[^"]*?((?:whatifs|tools)/[\w/]+\.py)", line \d+, in (\w+)', str(RR.fault(sig) or ""))
+        return f"{got[-1][0]} ({got[-1][1]})" if got else ""
+    except Exception: return ""
+
+def _film_card(n, files, sig, h):
+    """His one card: what broke, what the repair touches, that it goes in by itself after h hours, and that he need do nothing; No keeps it out."""
+    from whatifs import notify as NT
+    where = _broke_where(sig); names = sorted({_norm_path(f.get("filename")) for f in files if f.get("filename")})
+    return NT.send("repair_film", f"A job of the pipeline stopped{' in ' + where if where else ''}. Its repair, change #{n}, mends only {', '.join(names)}, which makes the films and buys nothing, and every check is green. "
+                   f"It goes in by itself in {h:g} hours. You need do nothing. Tap No only if you want to keep it out until you read it.",
+                   [("No", f"REPAIR NO #{n}")], tier="week", default="it goes in by itself", expires_h=h, dedupe_key=f"repair_film|{n}")
+
+def _film_look(n, files, st, sig, now, h):
+    """Job 99: a repair that only mends files of list B: its card first; after h hours without his No, with every check green on the same commit, the second reader's ok and a place in the week, it goes in."""
+    from whatifs.core import parse_iso
+    d = _live(); f = d["film"].get(str(n))
+    if f is None:
+        d["film"][str(n)] = {"at": iso(now)}; _live_put(d); _film_card(n, files, sig, h); return "film", f"it goes in by itself after {h:g} hours unless you tap No", ""
+    if f.get("no"): return "card", "you tapped No on its card", ""
+    if (now - (parse_iso(f.get("at")) or now)).total_seconds() < h * 3600: return "film", f"its {h:g} hours are not over", ""
+    week = [x for k, x in d["film"].items() if k != str(n) and x.get("went") and (now - (parse_iso(x["went"]) or now)).total_seconds() < 7 * 24 * 3600]
+    if len(week) >= FILM_WEEK_MOST: return "film", f"this week's {FILM_WEEK_MOST} repairs of the films' files went in already", ""
+    again = pr_state(n)
+    if again.get("head") != st.get("head") or again.get("checks") != "green": return "wait", "its code changed after its checks went green", ""
+    if not S("REPAIR_READ_ON", bool): return "card", "no second reader is switched on to read it", ""
+    from whatifs import repairread as RR
+    v, said = RR.read(n, files, sig, now, head=st.get("head"))
+    if v == "harm": return "card", f"a second reader found that it does harm: {said}", ""
+    if v != "ok":      # Job 105: REPAIR_WAIT_H from the first reading, then his card; the paid reader is asked no more
+        t0 = parse_iso(f.setdefault("read", iso(now))) or now; _live_put(d)
+        return ("card" if (now - t0).total_seconds() >= REPAIR_WAIT_H * 3600 else "film"), said or "its second reader did not answer", ""
+    f["went"] = iso(now); _live_put(d)      # written down before it is tried: it counts for the week whatever happens now
+    _PIN[str(n)] = str(st.get("head") or ""); return "go", "", sig
+
+def _on_film_no(row, choice):
+    """His No on a film-file repair's card: it does not go in by itself; it becomes his Merge card."""
+    m = re.match(r"REPAIR NO #(\d+)$", str(choice).strip().upper())
+    if not m: return "recorded"
+    d = _live(); d["film"].setdefault(m[1], {"at": iso()})["no"] = True; _live_put(d); return f"the repair #{m[1]} does not go in by itself; it waits for your Merge"
 
 def told_live(n):
     """His one line after a repair went in without his tap, with the way back."""
@@ -1077,8 +1137,9 @@ def repairs_in(now=None):
     for n, since in list(d["waits"].items()):
         try: do, why, sig = _repair_look(n, d["went"], now)
         except Exception as e: log(f"repair #{n} was not looked at: {scrub(e)[:120]}", "WARN"); do, why, sig = "wait", "GitHub did not answer", ""
+        if film_h() > 0: now_d = _live(); d["film"], d["broke"] = now_d["film"], now_d["broke"]      # Job 99: what _film_look wrote meanwhile stays
         if do == "wait" and (now - (parse_iso(since) or now)).total_seconds() >= REPAIR_WAIT_H * 3600: do = "card"
-        if do == "wait": continue
+        if do in ("wait", "film"): continue      # Job 99: film = it waits on its own card for REPAIR_FILM_FILES_H
         try:
             if do == "harm":                                                                                  # K1: it does not go in; its sentence stays with the fault (repairread.harms) for the next repair
                 log(f"repair #{n} does not go in: {why}", "WARN"); do = "gone" if close_pr(n) else "card"
@@ -1167,4 +1228,4 @@ def ensure_registered():
     global NT_REGISTERED
     if not NT_REGISTERED:
         from whatifs import notify as NT
-        NT.register("build_ready", on_answer=_on_answer, on_default=_on_default); NT.register("build_wait", on_answer=_on_wait_answer, on_default=_on_wait_default); NT.register("repair_back", on_answer=_on_take_back); NT_REGISTERED = True
+        NT.register("build_ready", on_answer=_on_answer, on_default=_on_default); NT.register("build_wait", on_answer=_on_wait_answer, on_default=_on_wait_default); NT.register("repair_back", on_answer=_on_take_back); NT.register("repair_film", on_answer=_on_film_no); NT_REGISTERED = True

@@ -20,7 +20,7 @@ on:
       # also type its id in the box below), salvo (arms the launch flagship, once, at launch) or lookkit (finish-7dec 8b: his look kit filed online -
       # up to 4 picture links in the link box above, separated by spaces; the word replace first to put new pictures over a filed kit). Nothing else.
       task:
-        description: "What to run: floorkit (the default: the kit from the link above), firstrun, nativetest (needs the episode id below), salvo, or lookkit (up to 4 picture links in the link box)"
+        description: "What to run: floorkit (the default: the kit from the link above), firstrun, nativetest (needs the episode id below), salvo, or lookkit (up to 4 picture links in the link box); handfilm = a long film put up by hand is entered in the memory (its YouTube id and its short name in the boxes), handfilm_undo = taken back (its short name)"
         required: false
         default: floorkit
         type: choice
@@ -30,8 +30,10 @@ on:
           - nativetest
           - salvo
           - lookkit
+          - handfilm
+          - handfilm_undo
       episode:
-        description: "The episode id for nativetest (EP...); leave empty for everything else"
+        description: "The episode id for nativetest (EP...), or the short name of a film put up by hand (handfilm, handfilm_undo); leave empty for everything else"
         required: false
         default: ""
         type: string
@@ -76,8 +78,8 @@ jobs:
         uses: ./.github/actions/ffmpeg
       - name: Python packages
         run: |
-          pip install -q "torch>=2.2,<=2.15.0" --index-url https://download.pytorch.org/whl/cpu
-          pip install -q -r requirements.txt
+          pip install -q "torch>=2.2,<=2.15.0" --index-url https://download.pytorch.org/whl/cpu --constraint=constraints.txt || { echo "::warning::the exact versions did not install, the newest inside our bounds are taken"; pip install -q "torch>=2.2,<=2.15.0" --index-url https://download.pytorch.org/whl/cpu; }
+          pip install -q -r requirements.txt --constraint=constraints.txt || { echo "::warning::the exact versions did not install, the newest inside our bounds are taken"; pip install -q -r requirements.txt; }
       - name: File the canary's kit
         env:                              # finish-7dec 11: a card this step writes is on his dashboard in the same run (notify.show)
           CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
@@ -119,9 +121,12 @@ jobs:
         env:
           CMD: ${{ inputs.task }}
           EP: ${{ inputs.episode }}
+          YT: ${{ inputs.yt }}
         run: |
           set -eu
           case "$CMD" in
+            handfilm) [[ "$EP" =~ ^[a-z0-9]{2,24}$ && "$YT" =~ ^[A-Za-z0-9_-]{11}$ ]] || { echo "::error::refused before install: handfilm needs the film's short name and its YouTube id"; exit 2; } ;;
+            handfilm_undo) [[ "$EP" =~ ^[a-z0-9]{2,24}$ ]] || { echo "::error::refused before install: handfilm_undo needs the film's short name"; exit 2; } ;;
             firstrun|salvo|lookkit) [ -z "$EP" ] || { echo "::error::refused before install: only nativetest takes an episode id"; exit 2; } ;;
             nativetest) [[ "$EP" =~ ^EP[A-Za-z0-9_]+$ ]] || { echo "::error::refused before install: nativetest needs an episode id such as EP..."; exit 2; } ;;
             *) echo "::error::refused before install: unknown command"; exit 2 ;;
@@ -133,12 +138,13 @@ jobs:
           cache: pip
       - name: Python packages
         run: |
-          pip install -q "torch>=2.2,<=2.15.0" --index-url https://download.pytorch.org/whl/cpu
-          pip install -q -r requirements.txt
+          pip install -q "torch>=2.2,<=2.15.0" --index-url https://download.pytorch.org/whl/cpu --constraint=constraints.txt || { echo "::warning::the exact versions did not install, the newest inside our bounds are taken"; pip install -q "torch>=2.2,<=2.15.0" --index-url https://download.pytorch.org/whl/cpu; }
+          pip install -q -r requirements.txt --constraint=constraints.txt || { echo "::warning::the exact versions did not install, the newest inside our bounds are taken"; pip install -q -r requirements.txt; }
       - name: "Run the one command (an unknown command or episode id is refused first)"
         env:
           CMD: ${{ inputs.task }}
           EP: ${{ inputs.episode }}
+          YT: ${{ inputs.yt }}
           # finish-7dec 11: a card this step writes is on his dashboard in the same run (notify.show)
           CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
           CF_KV_NAMESPACE_ID: ${{ secrets.CF_KV_NAMESPACE_ID }}
@@ -146,6 +152,12 @@ jobs:
         run: |
           set -eu
           case "$CMD" in
+            handfilm)
+              [[ "$EP" =~ ^[a-z0-9]{2,24}$ && "$YT" =~ ^[A-Za-z0-9_-]{11}$ ]] || { echo "::error::refused: handfilm needs the film's short name and its YouTube id"; exit 2; }
+              python -m whatifs.cli handfilm enter "$EP" "$YT" ;;
+            handfilm_undo)
+              [[ "$EP" =~ ^[a-z0-9]{2,24}$ ]] || { echo "::error::refused: handfilm_undo needs the film's short name"; exit 2; }
+              python -m whatifs.cli handfilm undo "$EP" ;;
             firstrun|salvo|lookkit)
               [ -z "$EP" ] || { echo "::error::refused: only nativetest takes an episode id"; exit 2; }
               python -m whatifs.cli "$CMD" ;;

@@ -115,7 +115,22 @@ def currency_settled(row):
     """22 Dec 2026: the WhatsApp account's currency (wa.currency_watch, read every day) is the rupee now."""
     return "the WhatsApp account is in rupees" if str(S("WA_CURRENCY_SEEN") or "").startswith("INR") else ""
 
-TESTS = {**{k: video_settled for k in VIDEO_KINDS}, "build_ready": merge_settled, "repair_waiting": repair_settled, "recharge": balance_settled,
+def month_stop_settled(row):
+    """1 Jan 2027 (item 1882): a stop of ONE month's machine time ("until 1 Jan") whose month is over. Every other stop waits for its own cause or his Seen."""
+    from whatifs import governor as G
+    m = re.match(r"^pipeline_stop\|machine(?:_base)?\|(\d{4}-\d{2})$", str(row.get("dedupe_key") or ""))
+    return "its month is over" if m and m.group(1) < G.now_utc().strftime("%Y-%m") else ""
+
+def duty_settled(row):
+    """1 Jan 2027: the dated duty "buy Claude credit before the free line ends", once a later free line pays: the card of that line's own end asks him (unwatched.claude_card)."""
+    m = re.match(r"^duty(?:_late)?\|(\d{4}-\d{2}-\d{2})\|Claude API credit\b", str(row.get("dedupe_key") or ""))
+    if not m: return ""
+    from whatifs import governor as G
+    from whatifs.org import finance as FI
+    now = G.now_utc(); end = FI.free_until(now)
+    return "a later free credit pays Claude now" if end > m.group(1) and end >= now.date().isoformat() else ""
+
+TESTS = {"pipeline_stop": month_stop_settled, "duty": duty_settled, **{k: video_settled for k in VIDEO_KINDS}, "build_ready": merge_settled, "repair_waiting": repair_settled, "recharge": balance_settled,
          "text_model_new": newer_settled, "model_new": newer_settled, "model_preview_only": newer_settled, "api_audit": sheet_settled, "api_audit_wait": sheet_settled, "api_drift": sheet_settled,
          "machine_time": machine_settled, "advisor": advisor_settled, "advice": advice_settled, "credit_line": credit_line_settled,      # T28 of job 26
          "wa_currency": currency_settled, "org_watchdog": watchdog_settled}      # DESK Q1: the one alarm here - every other alarm waits for its own cause or his Seen

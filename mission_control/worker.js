@@ -145,17 +145,19 @@ export async function watchdog(env, now = Date.now()) {
               "x-github-api-version": "2022-11-28" };
   let last = null, seen = "unknown", was = {};
   try { was = JSON.parse((env.RE_KV && await env.RE_KV.get("wd_status")) || "{}"); } catch (e) { /* the first look */ }
-  const runs = `https://api.github.com/repos/${env.GH_REPO}/actions/workflows/pipeline.yml/runs?per_page=1`;
+  const runs = `https://api.github.com/repos/${env.GH_REPO}/actions/workflows/pipeline.yml/runs?per_page=`;
+  const ended = list => Math.max(0, ...(list || []).filter(x => x.conclusion === "success").map(x => Date.parse(x.updated_at || x.created_at) || 0));
+  let good = Date.parse(was.ok || "") || 0;                  // when a run last ended well
   try {
-    const r = await fetch(runs, { headers: h });
-    if (r.ok) { const j = await r.json(); const run = (j.workflow_runs || [])[0]; if (run) { last = Date.parse(run.created_at); seen = "runs"; } else seen = "none"; }
+    const r = await fetch(runs + 30, { headers: h });
+    if (r.ok) { const j = await r.json(); good = Math.max(good, ended(j.workflow_runs)); const run = (j.workflow_runs || [])[0]; if (run) { last = Date.parse(run.created_at); seen = "runs"; } else seen = "none"; }
     else seen = `http ${r.status}`;
   } catch (e) { seen = "error"; }
-  let good = Date.parse(was.ok || "") || now;                // when a run last ended well; never read yet: counted from now
-  try {
-    const r = await fetch(runs + "&status=success", { headers: h }), run = r.ok ? ((await r.json()).workflow_runs || [])[0] : null;
-    if (run) good = Date.parse(run.updated_at || run.created_at) || good;
+  try {                                                      // 1 Jan 2027: GitHub's filtered list at times hands over an old run, and he was called 13 times in four days while every hour ended well: the hour never goes back
+    const r = await fetch(runs + "1&status=success", { headers: h }), run = r.ok ? ((await r.json()).workflow_runs || [])[0] : null;
+    if (run) good = Math.max(good, Date.parse(run.updated_at || run.created_at) || 0);
   } catch (e) { /* the hour of before stands */ }
+  good = good || now;                                        // never read yet: counted from now
   let due;
   if (last !== null) due = now - last > stale;
   else {                                                     // blind mode: rate-limited by our own last dispatch
@@ -170,7 +172,7 @@ export async function watchdog(env, now = Date.now()) {
   const refused = !due || sent ? 0 : Number(was.refused || 0) + 1, why = refused >= REFUSALS ? "refused" : now - good > SILENT_H * 3600e3 ? "silent" : "";
   let told = why ? was.told || null : null;
   if (why && env.RE_KV && !(now - Date.parse(told || "") < 24 * 3600e3) && await callHim(env, why)) told = new Date(now).toISOString();
-  if (env.RE_KV) await env.RE_KV.put("wd_status", JSON.stringify({ at: new Date(now).toISOString(), seen, last_run: last ? new Date(last).toISOString() : null, dispatched: sent, ok: new Date(good).toISOString(), refused, told }));
+  if (env.RE_KV) await env.RE_KV.put("wd_status", JSON.stringify({ v: 2, at: new Date(now).toISOString(), seen, last_run: last ? new Date(last).toISOString() : null, dispatched: sent, ok: new Date(good).toISOString(), refused, told }));
   return { due, sent, seen };
 }
 
@@ -201,7 +203,7 @@ async function waInbound(req, env) {
   for (const entry of body.entry || []) for (const ch of entry.changes || []) {
     const v = ch.value || {};
     for (const m of v.messages || []) if (String(m.from) === String(env.OWNER_WA)) messages.push(normaliseMessage(m));
-    for (const s of v.statuses || []) if (String(s.recipient_id) === String(env.OWNER_WA)) statuses.push({ id: s.id, status: s.status, ts: s.timestamp });
+    for (const s of v.statuses || []) if (String(s.recipient_id) === String(env.OWNER_WA)) statuses.push({ id: s.id, status: s.status, ts: s.timestamp, ...((s.errors || [])[0] ? { code: s.errors[0].code, title: s.errors[0].title } : {}) });      // job 91 (1): why Meta refused it, its code and title only
   }
   const failed = statuses.filter(s => String(s.status) === "failed");   // U1 fix 235 (J19-1; CA5-3): a status alone starts a run only when it is failed - kept first, as his messages are
   if (messages.length || failed.length) {                       // CE-1b (R1-144 (b)): a status-only webhook starts no run; each message of his is kept first

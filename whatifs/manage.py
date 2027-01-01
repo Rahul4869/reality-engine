@@ -431,7 +431,8 @@ def fix_sweep(now=None):
 
 DASH_TABS = ("Lessons", "Playbook", "Dash_Acks", "Analytics", "Scoreboard", "Data_Rules", "Cache_Stats", "Decisions", "Run_Log", "Expiry_Calendar", "Risks", "Features",
              "Trend_Brief", "Demand_Signals", "Slop_Scores", "Model_Changes", "Experiments", "Palace_Items", "Exams", "Core_Screens", "Breakout_Scores", "Premise_Bench", "Outlier_Lab",
-             "LanguageWatch", "Candidates", "Technique_Library")      # THE ONE PR (13 Dec): + Technique_Library, read by the owner view's not-done lines (U11). THIRD PR T13: the dashboard snapshot's tabs (dash.publish, every tick on the live road) came alone, one Sheet
+             "LanguageWatch", "Candidates", "Technique_Library",
+             "Decided_Traces", "Small_Watch", "Wave_Watch")      # 1 Jan 2027: the page's lines of what was learned (face.learned: decided.off_line, wave.week_line). THE ONE PR (13 Dec): + Technique_Library, read by the owner view's not-done lines (U11). THIRD PR T13: the dashboard snapshot's tabs (dash.publish, every tick on the live road) came alone, one Sheet
 #                                                         request each; the tick's one batch reads them with TICK_TABS (tick() below). LanguageWatch and Candidates: the
 #                                                         weekly line in the snapshot's plan (strategy.brief -> weekly) while it is due. Premise_Bench and Palace_Items are
 #                                                         also read in every tick by seedbook.judge once the seeds are in (Duet's F5) and by touches.follow (F6)
@@ -511,6 +512,8 @@ def tick():
             from whatifs import silence as SIL; SIL.tick(paused=True)
         except Exception as x: log(f"the silence alarm skipped: {scrub(x)}", "WARN")
         clocks()
+        try: NT.flush_paused()                                         # job 91 (1): a balance, a key or a credit that ends and a stopped pipeline still reach him, after the quiet hours
+        except Exception as x: log(f"the warnings of the pause were not delivered: {scrub(x)}", "WARN")
         if S("TWO_SCREENS_ON", bool):                                  # v12 B-OWNER (R17 (11 d)): while paused he still hears - his desk, the morning message
             try: NT.pause_words()                                      # ... never an hour at which something goes public (24 Dec 2026)
             except Exception as x: log(f"the hours on the open cards were not taken out: {scrub(x)}", "WARN")
@@ -522,6 +525,8 @@ def tick():
             except Exception as x: log(f"WhatsApp briefs skipped: {scrub(x)}", "WARN")
             try: NT.alarm_retry()
             except Exception as x: log(f"alarm retry skipped: {scrub(x)}", "WARN")
+            try: NT.mail_instead()                                     # 1 Jan 2027: what WhatsApp took and could not deliver follows by mail in a pause too
+            except Exception as x: log(f"the mail in WhatsApp's place skipped: {scrub(x)}", "WARN")
             try:                                                       # PR10: the month's machine time is counted in a pause too (the clock still runs)
                 from whatifs import machine_time as MT; MT.each_tick()
             except Exception as x: log(f"machine time skipped: {scrub(x)}", "WARN")
@@ -561,6 +566,15 @@ def tick():
     try:                                                        # M9c: the long films the pause took off their date get their next free days
         from whatifs import comicfilm as CFR; CFR.resume_dated()
     except Exception as x: log(f"the long films of the pause were not dated again: {scrub(x)[:120]}", "WARN")
+    try:                                                        # job 91 (2): the first painted film that nobody opened takes its day after PAINT_FIRST_WAIT_H hours
+        from whatifs import comicfilm as CFW; CFW.first_wait()
+    except Exception as x: log(f"the first painted film was not looked at: {scrub(x)[:120]}", "WARN")
+    try:                                                        # job 102: who watches our films (age and sex) and which wish a long film touched
+        from whatifs import whowatches as WHOW; WHOW.read()
+    except Exception as x: log(f"who watches was not read: {scrub(x)[:120]}", "WARN")
+    try:                                                        # job 91 (6): a film sent private that a person opened on YouTube counts as posted
+        from whatifs import comicfilm as CFS; CFS.seen_public()
+    except Exception as x: log(f"the private films were not looked at on YouTube: {scrub(x)[:120]}", "WARN")
     try:                                                        # v12 V4b step 6 (memo 3.6, THE READING): every hour, before any model call - a long video's
         from whatifs.org import appetite as APP                 # views, likes, comments and asking authors in its hours 1 to 48 (a failed read writes nothing)
         APP.read(now_utc())
@@ -639,6 +653,9 @@ def tick():
         try:                                                    # BOARD row 17b (24 Dec 2026): the counted balance beside the seller's own, once a day
             from whatifs import unwatched as UNWB; UNWB.balances()
         except Exception as x: log(f"the seller's own balance was not compared: {scrub(x)}", "WARN")
+        try:                                                    # 1 Jan 2027: an answered order of fal's takes the sum on fal's own bill
+            from whatifs import falbill as FB; FB.settle()
+        except Exception as x: log(f"fal's own bill was not read: {scrub(x)}", "WARN")
         try:                                                    # v11 (K159): start a standalone Short when one is due (one dispatch per 50 min at most)
             from whatifs import shorts2 as SH2
             last = parse_iso(S("SHORTS_LAST_DISPATCH"))
@@ -703,6 +720,8 @@ def tick():
         try:                                                    # v11 (K164/K165): Monday money re-plan, weekly tool scout, month restore
             from whatifs import replan as RPL, scout as SCT; RPL.month_restore(); RPL.weekly(); SCT.weekly()
         except Exception as x: log(f"re-plan / tool scout skipped: {scrub(x)}", "WARN")
+        try: from whatifs import monday as MONW; MONW.weekly()               # 1 Jan 2027: the next four films, chosen once a week out of what lies ready
+        except Exception as x: log(f"Monday's choice skipped: {scrub(x)}", "WARN")
         try:                                                    # v11: month rollover (breakout fund) + month close records
             from whatifs import governor as GVR; GVR.rollover_month(); GVR.record_month_close(); GVR.split_tell()      # v12 V2d: once a month, when fewer Shorts fit the money than planned
         except Exception as x: log(f"month records skipped: {scrub(x)}", "WARN")
@@ -739,6 +758,9 @@ def tick():
     try:                                                        # 23 Dec 2026 (his item 1200): a film he put up by hand gets what is still empty on it, once (never while paused)
         from whatifs import wholefilm as WFH; WFH.hand()
     except Exception as x: log(f"a film put up by hand was not finished: {scrub(x)}", "WARN")
+    try:                                                        # JOB 110 (1 Jan 2027): every post's one strict list, before its hour and at 2, 24 and 72 hours (never while paused)
+        from whatifs import postlist as PLI; PLI.tick()
+    except Exception as x: log(f"the post list was not read: {scrub(x)}", "WARN")
     try:                                                        # v12 F314: the language lane's reading - each Short's watch time by country, seven days on (once a UTC day, five Shorts at most)
         from whatifs import hours as HRW
         HRW.watch_tick()
@@ -783,6 +805,13 @@ def tick():
     try:                                                        # FOREVER 1 and row 24: running and nothing public for SILENCE_DAYS days = one urgent card with the reason, and a red job with what the steps above swallowed (so it stands after them)
         from whatifs import silence as SIL; SIL.tick()
     except Exception as x: log(f"the silence alarm skipped: {scrub(x)}", "WARN")
+    # K74: Facebook comes after every YouTube step of the tick: a post there that fails or hangs can neither stop one nor make one run again
+    try:                                                    # K65: the whole long film once on our Facebook page (22 hours after it went public), behind the public door; nothing in a pause
+        from whatifs import release as REL65; REL65.fb_film(now_utc())
+    except Exception as x: log(f"the Facebook film tick was skipped: {scrub(x)}", "WARN")
+    try:                                                    # K74: its caption file, once Facebook has taken the film
+        from whatifs import release as REL74; REL74.fb_film_captions(now_utc())
+    except Exception as x: log(f"the Facebook film captions were skipped: {scrub(x)}", "WARN")
     money_screen_fresh()
     try:                                                        # v9.4b: the dashboard snapshot (no-op until Cloudflare is set up)
         from whatifs import dash as DS
@@ -1147,7 +1176,7 @@ def guardian(items):
 
 # ---------------- learning loop (daily) ----------------
 def learn():
-    JOB["name"] = "learn"; st = store()
+    JOB["name"] = "learn"; FAULTS.clear(); st = store()
     from whatifs import caretaker as _CTK; _CTK.guard_settings(st)
     try: st.ensure_tabs()                                       # v8.6: new tabs/columns appear by themselves (no manual Setup run needed)
     except Exception as x: log(f"could not refresh Sheet tabs: {scrub(x)}", "WARN")
@@ -1239,6 +1268,12 @@ def learn():
     try:                                                         # UPDATE 1 U2: the small channels' watch - daily, paused or not, Rs 0 (about 2 YouTube quota units a channel)
         from whatifs import smallwatch as SWT; SWT.run()
     except Exception as x: log(f"the small channels' watch skipped: {scrub(x)}", "WARN")
+    try:                                                         # K74: may our Page key post? Asked of Meta once a day here, the one daily job that holds the app's key; the tick only reads the answer
+        from whatifs import release as REL74; REL74.fb_right_look()
+    except Exception as x: log(f"the right to post on Facebook was not asked: {type(x).__name__}", "INFO")
+    try:                                                         # K66: the wave board - daily, never in a pause; five searches, at most one small call, at most one idea a week
+        from whatifs import wave as WAVE; WAVE.run()
+    except Exception as x: log(f"the wave board skipped: {scrub(x)}", "WARN")
     try:                                                         # UPDATE 1 U5: cold start told once (at most once in 7 days); its row leaves when a Short passes the line
         from whatifs import coldstart as COLD; COLD.cold_tell()
     except Exception as x: log(f"cold start was not told: {scrub(x)}", "WARN")
@@ -1381,7 +1416,7 @@ def learn():
         from whatifs.org import risk as RK; RK.premortem(None, st)
     except Exception as x: log(f"pre-mortem skipped: {scrub(x)}", "WARN")
     try:                                                        # v12 V4c step 13 (item 151 (5)): the monthly independent audit (department A), in the daily learning job where nobody waits
-        from whatifs.org import runner as ORG, audit as AUD; ORG.run("A", "audit", AUD.work, budget="org")
+        from whatifs.org import runner as ORG, audit as AUD; ORG.run("A", "audit", AUD.work, budget="org"); AUD.to_repair()      # 1 Jan 2027: a finding that names code goes to the Repair Bot by its own doors, never to a Council that rests
     except Exception as x: log(f"audit skipped: {scrub(x)}", "WARN")
     try:                                                        # v9.4a: weekly platform change-log watch + Visual Lab ideas (Rs 0), never near a release
         from whatifs import orchestra as OR                         # v12 DRIFT S9: facts_watch.run is the probe of book row W1 (drift.run("weekly"), any day heavy_allowed says yes)
@@ -1494,6 +1529,7 @@ def learn():
     try:                                                         # list 2, row 4 (23 Dec 2026): the topic judge that was never proven is proven once, when the film judge is ready - after the bench work, on a day with room
         from whatifs import topicroad as ROAD; ROAD.first_proof()
     except Exception as x: log(f"the topic judge's first proof skipped: {scrub(x)}", "WARN")
+    from whatifs import badrule as BR1; BR1.steps_failed(FAULTS)      # 1 Jan 2027: a step that fails three days in a row turns this job red (learn.yml), with its case for the Repair Bot
     flush_log()
 
 def v810_upgrade(st):

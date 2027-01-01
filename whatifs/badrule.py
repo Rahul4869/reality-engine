@@ -6,7 +6,7 @@
 # A paper of a long film (line "paper", comicfilm._write; 27 Dec 2026) is stopped by a step of its writing. Its case goes in at the third as well, its card at the next one only: one paper a day is tried then
 # (comicfilm._refused_row), so he hears of it when a day has not ended it.
 from __future__ import annotations
-import json, os, re
+import datetime as dt, json, os, re
 from whatifs.core import S, crash_file, hushed, iso, log, scrub, set_setting, store
 
 RUN_N = 3
@@ -17,10 +17,12 @@ WHAT = {"story_film": "the picture of the finished film", "story_sound": "the so
 STEP = {"spine": "the plan of its story", "strangers": "whether strangers tell its story back the same way", "words": "its spoken words", "not ready": "the laws every film has to meet", "money": "the money its writing may cost"}
 OUTSIDE = re.compile(r"Sheets busy after retries|credit is empty|images failed|quota|(sign-in failed \(|sheets |fal submit |claude |gemini |youtube (start|chunk) |reschedule failed |http |status[ :=]+)(401|403|429|500|502|503|504|529)\b|overloaded|rate limit|Google sign-in failed|timed out|policy risk|not public yet|uploadLimitExceeded|forbidden|monthly budget|budget cap|scout failed|all models failed|fact check|character voice|No space left|pre-flight|slot .* already has", re.I)      # word for word what repair.yml passes over as no fault of the code
 
+KEPT = ("judges", "silent", "steps", "viewer")      # what else the cell holds: every answer, the films a judge gave none about, the steps of the learning job that fail, the one viewer beside the real curves
+
 def _book():
     try: b = json.loads(S("BAD_RULE_BOOK") or "{}")
     except (ValueError, KeyError): b = {}
-    b = b if isinstance(b, dict) else {}; return {"run": dict(b.get("run") or {}), "told": dict(b.get("told") or {}), **({"judges": dict(b["judges"])} if b.get("judges") else {})}
+    b = b if isinstance(b, dict) else {}; return {"run": dict(b.get("run") or {}), "told": dict(b.get("told") or {}), **{k: type(b[k])(b[k]) for k in KEPT if b.get(k)}}
 
 # JOB K17 D, the check is checked: every answer of a judge's question is counted, a no with what it refused. A question that said no to more than half of what it saw over its last LAST answers loses its
 # force: whoever asks it takes its no as advice (advice), and the weekly card names it (advice_line). It gets its force back by itself when its answers do.
@@ -28,7 +30,10 @@ LAST = 12
 ASKED_OF = {"look:stills": "whether a picture of the film is broken", "look:watch": "whether something is broken in the finished film", "idea:friend": "whether a friend would be told of an idea",
             "idea:loses": "whether it is plain who loses what", "idea:see": "whether an idea can be seen in pictures", "idea:stakes": "whether something high is at stake", "idea:wants": "whether an idea gives what it promises",
             "idea:sense": "whether every deed of an idea has a reason", "idea:asks": "whether a title leaves a question open", "idea:rule": "whether an idea has one plain rule", "idea:catch": "whether the rule has a catch",
-            "listener:clear": "whether a listener understands the story", "listener:stay": "whether a listener stays", "strangers:same": "whether two strangers tell the same story"}
+            "listener:clear": "whether a listener understands the story", "listener:stay": "whether a listener stays", "strangers:same": "whether two strangers tell the same story",
+            "film:paintings": "whether a painted page is right", "film:scenes": "what the scene plan gets wrong", "film:early": "which painted scenes are weak", "film:clips": "whether a moving scene broke", "film:viewer": "whether somebody would send the film on",
+            "second": "the second look at a fault"}
+JUDGE = {"idea": "the judge of the ideas", "listener": "the listener of the story", "strangers": "the two strangers"}      # one judge that asks several questions: blind only when it says yes to all of them
 
 def judged(question, no, what=""):
     """One answer of one question: no = it refused `what`. Never raises."""
@@ -39,7 +44,7 @@ def judged_all(answers):
     if not answers: return
     try:
         b = _book(); j = b.setdefault("judges", {})
-        for question, no, what in answers: j[question] = (list(j.get(question) or []) + [[1, hushed(scrub(" ".join(str(what).split())))[:80]] if no else [0, ""]])[-LAST:]
+        for question, no, what in answers: (b.get("silent") or {}).pop(question, None); j[question] = (list(j.get(question) or []) + [[1, hushed(scrub(" ".join(str(what).split())))[:80]] if no else [0, ""]])[-LAST:]
         set_setting("BAD_RULE_BOOK", json.dumps(b, separators=(",", ":"), sort_keys=True))
     except Exception as e: log(f"a judge's answer was not counted ({scrub(e)[:120]})", "WARN")
 
@@ -50,11 +55,111 @@ def advice(question):
     try: return _most_no((_book().get("judges") or {}).get(question) or [])
     except Exception: return False
 
+def force(question, faults, grave, second=True):
+    """(what may hold the film, what only advises) of one look's faults. 1 Jan 2027: a look that lost its force still gets a hearing for a grave fault (grave(fault) True): it goes on to the closer second look,
+    which decides when it answers: seen = it holds, not seen = it does not; where nobody could look again it holds (comiccheck.sure, orders 766 and 768). Every other fault of it only advises, as before. Without a second look it advises in all."""
+    if not advice(question): return list(faults), []
+    return [f for f in faults if second and grave(f)], [f for f in faults if not (second and grave(f))]
+
+def _all_yes(answers): return len(answers) >= LAST and not any(x[0] for x in answers[-LAST:])
+
+def blind(judges=None):
+    """1 Jan 2027: the judges whose last LAST answers all found nothing, in plain words: one that always says yes looks perfect, and may have gone blind. Named, nothing more: its yes never stopped a film."""
+    by = {}
+    for q, a in sorted((_book().get("judges") or {} if judges is None else judges).items()):
+        if q != "second": by.setdefault(q if q.split(":")[0] in ("film", "look") else q.split(":")[0], []).append((q, a))
+    return [JUDGE.get(k) or ASKED_OF.get(k, k) for k, qs in by.items() if all(_all_yes(a) for _q, a in qs)]
+
+def film_judged(fid, said):
+    """What each judge of ONE film said, counted once a film however often its record is written: {question: (True = it found something, what)}, None in place of the pair = it gave no answer. Never raises."""
+    try:
+        b = _book(); was = json.dumps(b, sort_keys=True); j, silent, fid = b.setdefault("judges", {}), b.setdefault("silent", {}), str(fid)
+        for q, got in said.items():
+            if got is None: silent[q] = ([x for x in silent.get(q) or [] if x != fid] + [fid])[-LAST:]; continue
+            silent.pop(q, None); j[q] = ([x for x in j.get(q) or [] if not str(x[1]).startswith(f"{fid}: ")] + [[1 if got[0] else 0, hushed(scrub(f"{fid}: {' '.join(str(got[1]).split())}"))[:80]]])[-LAST:]
+        for k in ("judges", "silent"):
+            if not b[k]: b.pop(k)
+        if json.dumps(b, sort_keys=True) != was: set_setting("BAD_RULE_BOOK", json.dumps(b, separators=(",", ":"), sort_keys=True))
+    except Exception as e: log(f"what the judges of a film said was not counted ({scrub(e)[:120]})", "WARN")
+
+def second(there):
+    """A closer second look at a fault a judge named: True = it is there, False = it is not (a false alarm). No answer counts nothing."""
+    if isinstance(there, bool): judged("second", not there, "the fault was not there")
+
+SILENT_N = 3      # so many films in a row without an answer of the same judge: the card names it
+
 def advice_line():
-    """The weekly card's one plain line, "" = every question keeps its force."""
-    try: lost = [ASKED_OF.get(q, q) for q, a in sorted((_book().get("judges") or {}).items()) if _most_no(a)]
+    """The weekly card's plain words about our judges, "" = each keeps its force, finds something now and then, and answers."""
+    try:
+        b = _book(); j = b.get("judges") or {}; lost = [ASKED_OF.get(q, q) for q, a in sorted(j.items()) if _most_no(a) and q != "second"]; see = blind(j)
+        mute = [ASKED_OF.get(q, q) for q, f in sorted((b.get("silent") or {}).items()) if len(f) >= SILENT_N]; false = j.get("second") or []
     except Exception: return ""
-    return f"A judge now only advises, it said no to more than half of its last {LAST} answers: {'; '.join(lost)}." if lost else ""
+    return " ".join(x for x in (f"A judge now only advises, it said no to more than half of its last {LAST} answers: {'; '.join(lost)}." if lost else "",
+                                f"A judge found nothing in its last {LAST} answers and may have gone blind: {'; '.join(see)}." if see else "",
+                                f"A judge gave no answer about the last {SILENT_N} films or more: {'; '.join(mute)}." if mute else "",
+                                f"Of the last {LAST} faults looked at twice, {sum(bool(x[0]) for x in false[-LAST:])} were false alarms." if _most_no(false) else "", viewer_line()) if x)
+
+# 1 JAN 2027, THE ONE VIEWER BESIDE THE REAL ONES. On day 7 (org/learning.long_curves) the second he would have left and his yes or no are laid beside the second most real viewers left and the views. From VIEWER_FILMS
+# films on he keeps his word only while he is right more often than a coin and a blind guess would be.
+VIEWER_FILMS, NEAR_S = 6, 20.0
+
+def _viewer_right(rows):
+    """(right, what chance alone would bring, how many answers) over these films."""
+    views = sorted(float(r["views"]) for r in rows if r.get("views") is not None); mid = (views[(len(views) - 1) // 2] + views[len(views) // 2]) / 2 if views else 0.0; right = luck = n = 0
+    for r in rows:
+        if r.get("left") is not None and float(r.get("sec") or 0) > 0:
+            n += 1; luck += min(1.0, 2 * NEAR_S / float(r["sec"])); right += r.get("gone") is not None and abs(float(r["gone"]) - float(r["left"])) <= NEAR_S
+        if r.get("yes") is not None and views and views[0] < views[-1]: n += 1; luck += 0.5; right += bool(r["yes"]) == (float(r.get("views") or 0) > mid)
+    return right, luck, n
+
+def viewer_met(fid, said, left, sec, views, line=""):
+    """The one viewer's answer `said` about a film beside its real day 7. While he is no better than chance the next telling gets the place real viewers left in the room of his word. Never raises."""
+    try:
+        if not isinstance(said, dict): return None
+        b = _book(); gone = said["gone"] if "gone" in said else min((x["second"] for x in said.get("leave") or []), default=None)
+        b["viewer"] = ([r for r in b.get("viewer") or [] if r.get("film") != str(fid)] + [{"film": str(fid), "gone": gone, "left": left, "sec": round(float(sec or 0)), "yes": said.get("viral"), "views": views}])[-LAST:]
+        set_setting("BAD_RULE_BOOK", json.dumps(b, separators=(",", ":"), sort_keys=True))
+        if viewer_advises() and left is not None:
+            from whatifs import direction as DIR
+            DIR.note_next(fid, f"most real viewers left it at {int(left) // 60}:{int(left) % 60:02d}" + (f", at the words: {' '.join(str(line).split())[:90]}" if line else ""), real=True)
+        return b["viewer"][-1]
+    except Exception as e: log(f"the one viewer was not laid beside the real ones ({scrub(e)[:120]})", "WARN", fid); return None
+
+def viewer_advises():
+    """Is the one viewer no better than chance over his last films? Then nothing of a film or of the next telling follows him. Any doubt: no."""
+    try: rows = _book().get("viewer") or []; right, luck, n = _viewer_right(rows); return len(rows) >= VIEWER_FILMS and n > 0 and right <= luck
+    except Exception: return False
+
+def viewer_line():
+    try: rows = _book().get("viewer") or []; right, luck, n = _viewer_right(rows)
+    except Exception: return ""
+    return f"Our one viewer was right {right} of {n} times about the last {len(rows)} long films, a blind guess {luck:.1f} times: {'he only advises now' if right <= luck else 'he keeps his word'}." if len(rows) >= VIEWER_FILMS and n else ""
+
+# 1 JAN 2027, THE LEARNING JOB. Each of its steps keeps its error to itself, so that one never stops the others; a fault of the code (core.FAULTS) in the same step on STEP_DAYS days in a row goes to the repair road.
+STEP_DAYS = 3
+
+def steps_failed(faults, now=None):
+    """The learning job's end: [(the line, the traceback)] of the steps that failed today. Its case once, until that step has run well again. Never raises."""
+    try:
+        from whatifs.core import now_utc
+        day = (now or now_utc()).date(); b = _book(); old = b.get("steps") or {}; new = {}; said = {}
+        for line, trace in faults: said.setdefault(str(line).split(": ")[0][:80], str(trace))
+        for step in said:
+            o = old.get(step) or {}; last = str(o.get("day") or ""); n = int(o.get("n") or 0)
+            if last != day.isoformat(): n = n + 1 if last == (day - dt.timedelta(days=1)).isoformat() else 1
+            new[step] = {"day": day.isoformat(), "n": n, **({"filed": True} if o.get("filed") and n > 1 else {})}
+        for step, o in new.items():
+            if o["n"] < STEP_DAYS or o.get("filed") or not heard(): continue
+            if _case(f"{iso()} A step of the daily learning job failed on {o['n']} days in a row, and the pipeline does not learn from it: {step}. Mend the cause, never only the message.\n{said[step]}"):
+                o["filed"] = True; log(f"the learning job's step '{step}' failed {o['n']} days in a row: its case is with the repair road")
+        b["steps"] = new
+        if not new: b.pop("steps")
+        if new != old: set_setting("BAD_RULE_BOOK", json.dumps(b, separators=(",", ":"), sort_keys=True))
+    except Exception as e: log(f"the learning job's failed steps were not counted ({scrub(e)[:120]})")
+
+def heard():
+    """Does this job hand a case to the Repair Bot, and is there room for one (a job has one file)?"""
+    return bool(os.environ.get("WI_CRASH_FILE", "").strip()) and not os.path.exists(crash_file())
 
 def counted(line, what, bad, passed=(), through=False, where=None):
     # passed None = every check of this line it was told of

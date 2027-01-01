@@ -258,7 +258,8 @@ def not_shown(now=None):
 
 
 # ---------------------------------------------------------------- 23 Dec 2026, ships OFF: answers under our own Shorts
-ANSWER_H, ANSWER_MOST, ANSWER_GAP_H = 48, 5, 12      # a Short's first hours; the answers it gets in its life; the hours between two passes: at most four calls a Short
+ANSWER_H, ANSWER_MOST, ANSWER_GAP_H = 48, 5, 12      # a film's first hours; the answers it gets in its life; the hours between two passes: at most four calls a film
+RUNS_MOST = 20                                       # 1 Jan 2027: a film YouTube pushed on (lifetime.runs) gets up to ANSWER_MOST at a pass, up to 15 in practice (it runs only from its first day on; this is the lid): five in its life were gone before the crowd came
 ANSWER_TOK = (2500, 1500)                            # an ESTIMATE of one call: tokens in and out
 LEAVE = re.compile(r"\b(?:idiots?|stupid|dumb|moron\w*|talentless|useless|clowns?|garbage|trash|hate|hated|loser\w*|cringe|scam\w*|disgust\w*|shut up|racis\w*|nazi\w*|ugly|pathetic|worst|died|dead|death|dying|passed away|funeral|grief|griev\w*|miss (?:her|him|them|my)|"
                    r"cry|cried|crying|depress\w*|lonely|alone|suicid\w*|kill\w*|hurt\w*|abus\w*|divorc\w*|heartbr\w*|sad|doctors?|hospital\w*|cancer|disease\w*|illness\w*|sick|pills?|medic\w*|therap\w*|anxiety|adhd|autis\w*|diagnos\w*|pregnan\w*|"
@@ -317,7 +318,7 @@ def _answer_ok(text, said, comment="", forms=()):
     return _may_answer(text) and not PII.search(text) and not NO_ASK.search(text) and not any(flat(text) == flat(o) or _near(stems(text), stems(o)) for o in said)
 
 def answer_viewers(now=None):
-    """The tick, never in a pause: under each film (a Short, or a long film of either road) of the last ANSWER_H hours at most ANSWER_MOST answers in its life, each to a real viewer's own words. One model call a film
+    """The tick, never in a pause: under each film (a Short, or a long film of either road) of the last ANSWER_H hours at most ANSWER_MOST answers in its life (RUNS_MOST when it runs), each to a real viewer's own words. One model call a film
     and pass (every ANSWER_GAP_H hours, only with a new comment and extras room), and no comment is shown to it twice. A comment's row on Comment_Queue is written BEFORE its answer is sent, so a job that dies never
     answers it again. A plea for help is never answered and never joked with: it is skipped and the owner gets ONE card (kind viewer_distress, deduped by the comment). Returns how many went out."""
     if not S("SHORT_ANSWERS_ON", bool): return 0
@@ -330,7 +331,7 @@ def answer_viewers(now=None):
     for sid, vid, pub, kind in pub_all:
         t = parse_iso(pub); is_long = kind == "long" or str(sid) in films
         if kind not in ("short", "long") and not is_long or not t or not dt.timedelta(0) <= now - t <= dt.timedelta(hours=ANSWER_H): continue
-        q = [r for r in st.rows("Comment_Queue") if r.get("kind") == "answer"]; mine = [r for r in q if r.get("episode_id") == sid]; left = ANSWER_MOST - sum(1 for r in mine if r.get("status") in ("SENDING", "REPLIED"))
+        q = [r for r in st.rows("Comment_Queue") if r.get("kind") == "answer"]; mine = [r for r in q if r.get("episode_id") == sid]; left = min(ANSWER_MOST, (RUNS_MOST if LIFE.runs(vid, st) else ANSWER_MOST) - sum(1 for r in mine if r.get("status") in ("SENDING", "REPLIED")))
         last = max((parse_iso(r.get("ts")) for r in mine if parse_iso(r.get("ts"))), default=None)
         if left <= 0 or (last and now - last < dt.timedelta(hours=ANSWER_GAP_H)): continue
         try: kept, dropped = sift(fetch_comments(vid), stems(title.get(str(sid), "")))
@@ -500,6 +501,50 @@ def _reply_answer(row, choice):
     from whatifs import publish as PUB
     if not PUB.yt_reply(p[1], r["draft"]): return "the reply could not be posted: try again later"
     st.update("Comment_Queue", "comment_id", p[1], {"status": "REPLIED", "replied_at": iso()}); return "your reply is posted"
+
+# ---------------------------------------------------------------- Job 94 (e): the hole in a film's rule, told back as a story of its own
+HOLE_D, HOLE_KIND, HOLE_FIT = 5, "hole", 2      # five days after the film; its row on tab Stories (one a month, id YYYY-MM); so many telling words of the hole a liked comment shares to fit it
+YOU_SAID = "THIS TIME tell this story of its own: viewers of our film '{title}' found what nobody in it says. You said: {hole_l}. Tell what happens when he does exactly that; the film's rule stays as it is. Name no viewer and copy no viewer's words."
+WHAT_IF = "THIS TIME tell this story of its own: our film '{title}' has a way round its own rule that nobody in it says. What if he had known it: {hole_l}? Tell what happens when he does; the film's rule stays as it is."
+
+
+def _hole_of(lid):
+    """The hole its paper names (comicwrite.on_paper), "" = none."""
+    from whatifs import comicfilm as CF, storyshort as ST
+    r = next((x for x in ST.rows(CF.PAPER) if str(x.get("id")) == str(lid)), None)
+    try: d = json.loads((r or {}).get("json") or "{}")
+    except ValueError: return ""
+    for x in (d, d.get("paper") if isinstance(d, dict) else None, *(v for v in (d.values() if isinstance(d, dict) else ()) if isinstance(v, dict))):
+        if isinstance(x, dict) and str(x.get("hole") or "").strip(): return " ".join(str(x["hole"]).split())[:240]
+    return ""
+
+
+def hole_order(now=None, fetch=None):
+    """Job 94 (e): the free order of ONE planned own-story place, at most one a month: the newest long film public for HOLE_D days whose paper names a hole. A liked comment under it that
+    fits the hole gives 'You said ...', else 'What if he had ...'. Its words are the hole's own: no viewer's name and no viewer's words go on. {"say", "hole_of", "from"} or None."""
+    from whatifs import shown as SHOWN, storyshort as ST
+    now = now or now_utc(); month = now.strftime("%Y-%m")
+    try:
+        if any(str(r.get("id")) == month for r in ST.rows(HOLE_KIND)): return None
+        for f, t in SHOWN.long_films(now):
+            if now - t < dt.timedelta(days=HOLE_D): continue
+            hole = _hole_of(f.get("id"))
+            if not hole: continue
+            try: kept, _drop = sift((fetch or fetch_comments)(f["yt_id"]), stems(hole))
+            except Exception as e: log(f"the comments under film {f.get('id')} were not read for its hole ({scrub(e)[:100]})", "WARN"); kept = []
+            fits = any(int(c.get("likes") or 0) >= 1 and len(stems(c.get("text")) & stems(hole)) >= HOLE_FIT and not BAD.search(str(c.get("text") or "")) for c in kept)
+            low = hole[0].lower() + hole[1:] if hole else hole; low = low.rstrip(" .?!")
+            say = (YOU_SAID if fits else WHAT_IF).format(title=" ".join(str(f.get("title") or "").split())[:100], hole_l=low)
+            return {"say": say, "hole_of": str(f.get("id")), "from": "comment" if fits else "what_if"}
+    except Exception as e: log(f"no hole of a film was read this time ({type(e).__name__}: {scrub(e)[:100]})", "WARN")
+    return None
+
+
+def hole_taken(order, ep, now=None):
+    """The month's one place is taken by this order (its row on tab Stories)."""
+    from whatifs import setplan as SPL
+    now = now or now_utc(); SPL._row(HOLE_KIND, now.strftime("%Y-%m"), now, short_id=str(ep), json=json.dumps({"hole_of": order.get("hole_of"), "from": order.get("from")}))
+
 
 def register():
     NT.register("comment_reply", on_answer=_reply_answer)

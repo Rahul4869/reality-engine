@@ -14,7 +14,8 @@ HIS_WORD = "HELD (his word"
 NO_VERDICT = "HELD (no film verdict)"    # a long video taken off its clock, or a film held at the door, for want of a pass
 LEGACY = False                           # tests/conftest.py sets it for the test files of LEGACY_DOOR_FILES only: a film with NO door row passes there
 ROADS = {"R1": "YouTube Short", "R2": "Instagram Reel", "R3": "Facebook Reel", "R4": "the HD gate", "R5": "the long video's upload", "R6": "his Approve",
-         "R7": "the re-schedule after a pause", "R8": "the HD gate's new time", "R9": "the compilation's upload", "R11": "the Instagram carousel", "R12": "the bait clip"}
+         "R7": "the re-schedule after a pause", "R8": "the HD gate's new time", "R9": "the compilation's upload", "R11": "the Instagram carousel", "R12": "the bait clip",
+         "R13": "the whole film on the Facebook page"}
 
 
 class Refused(RuntimeError):
@@ -269,9 +270,9 @@ def _longs_public(mk, but=""):
 
 
 def _comps_public(mk, kind, but="", fmt=None):
-    from whatifs import comicfilm as CF
-    return sum(1 for r in store().rows("Specials") if r.get("kind") == kind and (fmt is None or r.get("format") == fmt) and str(r.get("id") or "") != but and str(r.get("yt_id") or "").strip()
-               and str(r.get("ts") or "").startswith(mk) and (str(r.get("status") or "").upper() == "POSTED" or r.get("status") == CF.PAUSE_HELD))      # M9c: a held film keeps its place in the month
+    from whatifs import comicfilm as CF, governor as G
+    return sum(1 for r in store().rows("Specials") if r.get("kind") == kind and not G.by_hand(r) and (fmt is None or r.get("format") == fmt) and str(r.get("id") or "") != but and str(r.get("yt_id") or "").strip()
+               and str(r.get("ts") or "").startswith(mk) and (str(r.get("status") or "").upper() == "POSTED" or r.get("status") in (CF.PAUSE_HELD, CF.FIRST_DATED)))      # job 104 (5): a dated first film keeps it too; M9c: a held film keeps its place in the month
 
 
 def month_full(kind, film_id, now=None):
@@ -323,7 +324,7 @@ def may_go_public(film_id, road, path=None, kind="short", now=None, vid=""):
     try: have = REL.sha(path) if path else sent_digest(fid, vid)
     except Exception as e: return False, f"{where}: the cut could not be read ({scrub(e)[:80]})"
     if not digest or have != digest: return False, f"{where}: the pass is for another cut"
-    full = month_full(kind, fid, now)
+    full = "" if kind == "fbfilm" else month_full(kind, fid, now)      # K65: a film already public on YouTube takes no place of the month's count on Facebook
     if full: return False, f"{where}: {full}"
     return True, "pass"
 
@@ -524,9 +525,12 @@ def youtube_refuses():
 BY_HAND_WHY = "finished films wait to be put up by hand"
 FIRST_PUSH_WHY = "two finished films wait, and none of this channel had 900 views at 48 hours yet"
 
+FEED_WHY = "YouTube's Shorts feed shows the Shorts we upload to almost nobody, so no story Short is made and the money stays for the long films"
+
 def skipped(why):
     """The word a Short's run gives when the door said no (`may_start`): whose door it was."""
     if why in (BY_HAND_WHY, FIRST_PUSH_WHY): return "by_hand"
+    if why == FEED_WHY: return "feed"
     if why == felt_lock(): return "scene_not_felt"
     return "google_balance" if why.startswith(GOOGLE_WHY) else "youtube" if why.startswith((YOUTUBE_WHY, YOUTUBE_MUTE)) else "judge_void"
 
@@ -566,6 +570,9 @@ def may_start(kind, now=None, form=None, follow=False, scene=False):
     full = SH.hand_full(follow, now)
     if full: return False, full      # row B22: no card, the films' own cards stand
     from whatifs import storyshort as STY
+    if kind == "short" and not scene and STY.on():
+        from whatifs import handback as HB
+        if HB.feed_shut(): return False, FEED_WHY      # 1 Jan 2027: no card, handback told it at the turn; the scene Shorts go on
     if kind in OLD_LONGS and STY.on(): return False, OLD_LONGS_REST      # no card: nothing is wrong and nothing waits for him
     if kind == SETFILM:                                                 # the long film of a set (23 Dec 2026): its own judge and its own proof; every other long film is asked below, as before
         from whatifs import setjudge as SJ; return SJ.may_start(now)
@@ -736,7 +743,7 @@ def _mended(sid, ev, kind="short"):
     try:
         if kind == SETFILM: from whatifs import setfilm as SF; return SF.again(sid, (ev or {}).get("why") or "")
         from whatifs import storyrun as STR
-        return STR.again(sid, (ev or {}).get("why") or "")
+        return STR.again(sid, (ev or {}).get("why") or "", ev)
     except Exception as x: log(f"Short {sid} was not mended after the judge's no ({scrub(x)[:160]})", "WARN", sid); return ""
 
 

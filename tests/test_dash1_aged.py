@@ -43,7 +43,7 @@ def test_his_own_idea_of_any_age_stays_with_its_plain_line(setting):
     listed = [r for g in DS.build_snapshot()["groups"].values() for r in g if r["id"] == "OLD_IDEA"]
     assert listed and "Park: nothing is built" in listed[0]["text"]
 
-@pytest.mark.parametrize("quiet, waits", [("00:00-00:00", "OPEN"), ("00:00-23:59", "QUEUED")])      # by day it is sent again at once, by night it waits for the morning: on his screen, and taking his tap, in both
+@pytest.mark.parametrize("quiet, waits", [("00:00-00:00", "OPEN"), ("00:00-23:59", "OPEN")])      # 1 Jan 2027 (few messages): it stands on his screen and starts no message, so by night nothing is queued for the morning; it takes his tap in both
 def test_his_one_money_card_never_goes_by_age(setting, quiet, waits):
     """Batch 2 (22 Dec 2026): "Set Rs 20,000/month" is sent once and has no deadline (allin.card), so age never closes it: closed unseen, every later month would stay at the low caps."""
     from whatifs import allin as AI

@@ -674,6 +674,17 @@ LANES = {"doctor": {"key": "DOCTOR_SHARE_PCT", "est": "DOCTOR_EST_INR"}, "gold":
          "exam": {"key": None, "est": "EXAM_CALL_EST_INR"}, "explore": {"key": "EXPLORE_ROUNDS_WEEK", "est": "PREMISE_BENCH_EST_INR"},
          "story": {"key": "STORY_AHEAD_N", "est": "STORY_AHEAD_EST_INR"}}      # in value order; story (24 Dec 2026): the Shorts written ahead (storyshort.write_ahead, the hourly job preprod.yml)
 
+def on_credit_inr(ids, now=None):
+    """The booked rupees of these films that a free Claude credit paid: their Claude rows of a day on which one of its lines was open."""
+    ids = {str(i) for i in ids if i}; L = lines(now) if ids else []
+    return sum(_f(r.get("inr")) for r in _cost_rows() if r.get("provider") == "anthropic" and r.get("basis") != "summary" and str(r.get("episode_id") or "").split("|")[0] in ids and any(_in(l, _rday(r)) for l in L)) if L else 0.0
+
+def not_this_month_inr(ids, now=None):
+    """The booked rupees of these films that are not this month's money: what an earlier month paid, and the Claude rows of a day on which a line of the free credit was open."""
+    ids = {str(i) for i in ids if i}; L = lines(now) if ids else []; first = (now or now_utc()).strftime("%Y-%m-01")
+    return sum(_f(r.get("inr")) for r in _cost_rows() if r.get("basis") != "summary" and str(r.get("episode_id") or "").split("|")[0] in ids
+               and ("" < _rday(r) < first or r.get("provider") == "anthropic" and any(_in(l, _rday(r)) for l in L))) if ids else 0.0
+
 def is_wide(r): return str(r.get("episode_id") or "").startswith(WIDE_PREFIX)
 
 def wide_id(lane, now, n=0): return f"{WIDE_PREFIX}-{lane}-{now:%Y%m%d}-{n}"

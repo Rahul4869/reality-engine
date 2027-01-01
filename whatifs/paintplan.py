@@ -937,7 +937,26 @@ def _room_tokens(role, system, prompt, max_tokens, room):
 
 class _PaintPurse:
     """The film's money stop for a step comicwrite's price table does not hold (stagewrite._Small's way): sized at its rupees, refused before the ask when the film's stop has no room."""
-    def __init__(self, purse): self.p = purse; self.film = getattr(purse, "film", None); self.ep = getattr(purse, "ep", ""); self.answered = self.cut = False
+    def __init__(self, purse, order=None):
+        """order = how a shot ask of Claude's may go by the half-price road (comicfilm.flow_order); None = directly, as ever."""
+        self.p = purse; self.film = getattr(purse, "film", None); self.ep = getattr(purse, "ep", ""); self.answered = self.cut = False
+        self.order, self.n, self.direct, self.road = order, 0, False, None      # n = the ask; direct = one of its asks went at the full price, so the next does too; road = the order of the one ask that is out now
+    def door(self, ask):
+        """`ask`, or the order _call made of this one ask in its place."""
+        return lambda *a, **k: self.road(ask, *a, **k) if self.road else ask(*a, **k)
+    def slot(self, role, n): return f"{self.order['slot']}|{role}|{n}"
+    def spoiled(self, role):
+        """Both answers came and neither could be read: their orders are not read a second time."""
+        from whatifs import models as M
+        for n in range(self.n if self.order else 0): M.later_dead(self.slot(role, n))
+    def _half(self, role):
+        """(the slot of this ask's order or "", is that order out or answered). Only Claude's asks; one already paid at the full price, or whose order brought nothing, goes directly."""
+        if not self.order or CW.answers(role)[0] != "c": return "", ""
+        from whatifs import models as M
+        slot = self.slot(role, self.n); self.n += 1; state = M.later_state(slot)
+        if state in M.LATER_LIVE: return slot, state
+        if self.order["may"] and not self.direct and state != "dead": return slot, ""
+        self.direct = True; return "", ""
     def call(self, ask, step, system, prompt, role=None):
         """M15: answered = the service gave a reply. A reply cut at the token limit is a reply that cannot be read: it is asked once more, shorter."""
         if self.cut: prompt += "\nYour last answer was cut off: answer shorter, only the JSON, no remarks."
@@ -953,7 +972,8 @@ class _PaintPurse:
         from whatifs import tellkind as TK
         system = TK.for_step(system, step, self.film, prompt)      # the one viewer with his age, before the price is reckoned
         whole = float(getattr(p, "all_usual", 0.0) or 0.0)      # everything still to come at its usual price, this ask included, stands under the stop too
-        if whole:
+        slot, out = self._half(role) if step == SHOTS_STEP else ("", "")      # an order that is out stands on the books already: reading it asks for no room
+        if whole and not out:
             paid = float(p.spent(p.ep) or 0); top = float(getattr(p, "stop", float("inf")) or float("inf"))
             if paid + whole > top: raise CW.Held(f"money: Rs {paid:.0f} spent + Rs {whole:.0f} still to come at usual is over Rs {top:.0f} ({step})")
         if step == SHEETS_STEP and CW.LATER is not None and getattr(p, "at", None):      # L357: the sheets may be ordered at half price (the shots run in parts, each after the one before: asked direct)
@@ -961,20 +981,43 @@ class _PaintPurse:
             else: p.n += 1
             return p.call(ask, step, system, prompt, role)
         amount = SHEETS_INR if step == SHEETS_STEP else SHOTS_INR
-        mt = CW.sized(PAINT_ROLE, amount, system, prompt); need = CW.most(role, system, prompt, mt)      # the answer's room is the same whoever is asked (scenedirector); the dearer mind's price is in `need`
+        mt = CW.sized(PAINT_ROLE, amount, system, prompt); share = CW.batch_disc() if slot else 1.0; need = CW.most(role, system, prompt, mt) * share      # the answer's room is the same whoever is asked (scenedirector); the dearer mind's price is in `need`
         spent = getattr(p, "spent", None); had = float(spent(p.ep) or 0) if callable(spent) else 0.0
         keep, stop = float(getattr(p, "keep", 0.0) or 0), float(getattr(p, "stop", float("inf")) or float("inf"))
         usual = getattr(p, "usual_gate", None); gate = min(need, float(usual(step))) if usual else need      # a film told twice: its painted sheets and shots are gated at their usual price, never refused for their worst (comicfilm.second_telling)
-        if had + gate + keep > stop:
+        if had + gate + keep > stop and not out:
             small = _room_tokens(role, system, prompt, mt, stop - had - keep) if role == PAINT_ROLE else None      # the strong director is never cut small: the second reader takes over
             if small is None: raise CW.Held(f"money: Rs {had:.0f} spent + Rs {need:.0f} at most for {step} + Rs {keep:.0f} kept is over Rs {stop:.0f}")
-            mt = small; need = CW.most(role, system, prompt, mt)
-        try: p.usual += CW.price(role, (CW._in(system, prompt), mt)); p.top += need
+            mt = small; need = CW.most(role, system, prompt, mt) * share
+        try: p.usual += CW.price(role, (CW._in(system, prompt), mt)) * share; p.top += need
         except Exception: pass
         from whatifs import models as M
         was = M.ROOM_GATE; M.ROOM_GATE = lambda out: had + need + CW.price(role, (CW._in(system, prompt), int(out))) + keep <= stop      # a cut answer gets more room only inside the film's stop
+        if slot: self.road = self._order(slot, out, spent, keep, stop, float(usual(step)) if usual else None)
         try: return ask(role, prompt, system=system, max_tokens=mt, episode=self.ep, step=step)
-        finally: M.ROOM_GATE = was
+        finally: M.ROOM_GATE = was; self.road = None
+
+    def _order(self, slot, out, spent, keep, stop, usual):
+        """One ask of Claude's as an order at half price (models.ask_batch later=True): the same words, mind, thinking and room; its answer is read at a later visit. Not answered by the seller, or somebody waits: directly, and the film's stop is asked again at the full price."""
+        from whatifs import models as M
+        o = self.order
+        def road(ask, role, prompt, system="", max_tokens=0, **k):
+            need, had = CW.most(role, system, prompt, max_tokens), lambda: float(spent(self.ep) or 0) if callable(spent) else 0.0; price = lambda n: CW.price(role, (CW._in(system, prompt), int(n)))
+            def full():
+                self.direct = True; paid = had()
+                if paid + (min(need, usual) if usual else need) + keep > stop: raise CW.Held(f"money: Rs {paid:.0f} spent + Rs {need:.0f} at most for its scenes + Rs {keep:.0f} kept is over Rs {stop:.0f}")
+                was, M.ROOM_GATE = M.ROOM_GATE, lambda n: paid + need + price(n) + keep <= stop
+                try: return ask(role, prompt, system=system, max_tokens=max_tokens, **k)
+                finally: M.ROOM_GATE = was
+            was, M.ROOM_GATE = M.ROOM_GATE, lambda n: had() + price(n) * CW.batch_disc() + keep <= stop
+            try: got = M.ask_batch(role, system, prompt, want_json=True, max_tokens=max_tokens, episode=self.ep, temperature=1.0 if role == "story_writer" else 0.2, later=True, may_order=o["may"], fake_key=f"comic_{SHOTS_STEP}", slot=slot, full=full, urgent=not o["may"], max_wait_min=o["wait"]())
+            except M.BatchLater as x:
+                if not x.gone: raise
+                M.later_dead(slot); return full()      # the seller keeps its answer no more: without one there is no film
+            finally: M.ROOM_GATE = was
+            if out == "done": M.forget_call()      # read a second time: what it cost is counted already (scenedirector.counting)
+            return got
+        return road
 
 
 def _purse(purse):
@@ -2446,12 +2489,13 @@ class Kept:
     """The shot answers of one film, one for each part and ask: what was received is never asked again; an ask that was out when two jobs died is not sent a third time."""
     def __init__(self, store, save, tag=""): self.store, self.save, self.tag = store, save, tag
 
-    def ask(self, key, rows, sight):
+    def ask(self, key, rows, sight, out=False):
+        """out = an order of this very ask is out: reading it is no asking."""
         k = f"{self.tag}{key}|{hashlib.md5(json.dumps(rows, sort_keys=True).encode()).hexdigest()[:10]}"
         was = self.store.get(k) or {}
         if "shots" in was: return copy.deepcopy(was["shots"])
         sent = int(was.get("sent") or 0)
-        if sent >= 2: raise CW.Held("two jobs died while this was asked: it is not asked a third time")
+        if sent >= 2 and not out: raise CW.Held("two jobs died while this was asked: it is not asked a third time")
         self.store[k] = {"sent": sent + 1}; self.save()      # written down before it leaves
         try: got = sight()
         except Exception:
@@ -3564,20 +3608,30 @@ def _log_cam_mend(msgs):
     if msgs: log("painted cameras mended: " + "; ".join(msgs[:4]) + (" ..." if len(msgs) > 4 else ""), "INFO")
 
 
+GOLD_INK = [63, 210, 255]      # #FFD23F, the gold of every word of ours
+
+
 def _power_ink(colour):
     c = str(colour or "").strip().lower()
     if c.startswith("#") and len(c) == 7:
         try: return [int(c[5:7], 16), int(c[3:5], 16), int(c[1:3], 16)]
         except Exception: pass
-    for w, ink in (("red", [40, 40, 220]), ("crimson", [50, 30, 200]), ("orange", [40, 140, 245]), ("yellow", [40, 230, 240]), ("gold", [40, 190, 240]),
+    for w, ink in (("red", [40, 40, 220]), ("crimson", [50, 30, 200]), ("orange", [40, 140, 245]), ("yellow", [40, 230, 240]), ("gold", GOLD_INK),
                    ("green", [60, 180, 70]), ("emerald", [70, 160, 50]), ("cyan", [220, 220, 50]), ("teal", [160, 150, 40]), ("blue", [220, 90, 40]),
                    ("azure", [230, 120, 40]), ("white", [245, 245, 235]), ("black", [25, 20, 20]), ("silver", [200, 200, 200]), ("grey", [140, 140, 140]),
                    ("gray", [140, 140, 140]), ("pink", [180, 130, 250]), ("violet", [210, 70, 150]), ("purple", [200, 60, 140]), ("brown", [50, 90, 140])):
         if w in c: return ink
-    return [40, 40, 220]
+    return GOLD_INK
 
 
-def _power_letters(shot, sheets_list=None):
+def loud_quad(faces=()):
+    """Where a loud word stands (four corners, parts of the picture): the upper middle, large; beside a face that would lie under it."""
+    y0, y1 = .07, .42; under = lambda a, b: [f for f in faces or () if a - .04 < f[0] < b + .04 and f[1] < y1 + .06]
+    x0, x1 = (.22, .78) if not under(.22, .78) else min(((.53, .97), (.03, .47)), key=lambda s: (len(under(*s)), -min((abs(f[0] - sum(s) / 2) for f in faces), default=0)))
+    return [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]
+
+
+def _power_letters(shot, sheets_list=None, faces=()):
     """The film's one spoken power word as loud letters: only on a shot where it flies (a carries layer) and only when this shot's own words say it; other capitals are never lettered (29 Dec 2026)."""
     look = _power_look_shape((shot or {}).get("power_look")) or film_power_look(sheets_list)
     if not look: return []
@@ -3590,8 +3644,38 @@ def _power_letters(shot, sheets_list=None):
     times = [float(t) for t, _x, _y in _track_data(_carry_data(flying[0])) if t is not None]
     t0 = min(times) if times else 0.0
     t1 = (max(times) if times else float(shot.get("secs") or 3)) + .8
-    return [{"text": word.upper(), "quad": [[.14, .12], [.86, .12], [.86, .25], [.14, .25]], "t0": round(t0, 3), "t1": round(t1, 3),
+    return [{"text": word.upper(), "quad": loud_quad(faces), "free": True, "faces": [[float(v) for v in f[:2]] for f in faces or ()], "t0": round(t0, 3), "t1": round(t1, 3), **({"hit": round(max(times), 3)} if times else {}),
              "ink": _power_ink(look.get("colour")), "colour": look.get("colour"), "what": look.get("what"), "sheet": look.get("sheet"), "by": "code"}]
+
+
+LOUD_NEAR_S, LOUD_LETTERS = 1.5, 9      # a deed that lands so soon after the hero's order belongs to it; an order longer than so many letters is read slower than it is said
+
+
+def loud_words(out, script, v):
+    """1 Jan 2027: in a film whose hero's word does the deed, his order of one word (NO, SIT) stands large on the picture from the word until LOUD_AFTER_S after the deed, eyelaws.LOUD_MOST times at most: a scene painted whole has no layer that carries the word (_power_letters), and so never showed it. Laid on the finished segments (paintfilm.segments), never
+    on the plan: a plan with letters is not brought into motion (paintalive.stands), and flowplan.marked takes them off. A film that already letters such a word in its plans stays as it is. Never raises, never holds."""
+    try:
+        from whatifs import eyelaws as EY, paintfilm as PF, stagesound as SO
+        if not out or not SO._power_film(script) or any(q.get("by") == "code" for s in out for q in s["plan"].get("letters") or []): return out
+        lines, rows, painted = script.get("lines") or [], script.get("rows") or [], script.get("painted") or {}; shots, fps = painted.get("shots") or [], out[0]["fps"]; found = []
+        for o in SO._power_orders(script, PF._clock_of(v)):
+            word = "".join(c for c in str(lines[o["line"]].get("say") or "") if c.isalnum() or c in " '-").strip()
+            if word and " " not in word and len(word) <= LOUD_LETTERS: found.append((o["t0"], bool(lines[o["line"]].get("climax")) or any(r.get("climax") for r in rows if isinstance(r, dict) and r.get("line") == o["line"]), (word.upper(), o["t1"])))
+        if not found: return out
+        blows = PF.strikes(script, v); film_look = film_power_look((painted.get("sheets") or ()), script.get("paper"), script) or {}
+        for a, _climax, (word, end) in EY.loudest(found):
+            b = max([end] + [t for t in blows if a <= t <= end + LOUD_NEAR_S]) + EY.LOUD_AFTER_S; ink = None
+            for i, seg in enumerate(out):
+                if seg["to"] <= a * fps or seg["from"] >= b * fps: continue
+                shot = shots[seg["shot"]] if seg["shot"] < len(shots) and isinstance(shots[seg["shot"]], dict) else {}
+                view = ((shot.get("cuts") or [])[seg["view"]:] or [shot])[0]; at = [(painted.get("fields") or {}).get(str(l.get("place"))) or {} for l in view.get("layers") or [] if isinstance(l, dict) and l.get("place")]
+                near = [[float(v) for v in q[:3]] for f in at for q in (f.get("eyes") or f.get("faces") or [f.get("face"), f.get("face2")]) if isinstance(q, (list, tuple)) and len(q) >= 2]      # each view has faces of its own; the drawer finds the empty place (wordplace.settle)
+                flow = shot.get("flow") or {}; low = len(near) < len(flow.get("who") or []) + len(flow.get("also") or [])      # somebody of this scene has a face the look did not name: the word keeps to the low third
+                if ink is None: ink = _power_ink(((shot.get("flow") or {}).get("power_look") or film_look).get("colour"))
+                off = seg["shot_from"] / fps + (seg["plan"].get("span") or [0])[0]      # the drawer counts from where a plan's span begins
+                out[i] = seg = dict(seg, plan=dict(seg["plan"], letters=list(seg["plan"].get("letters") or []) + [{"text": word, "quad": loud_quad(near), "free": "low" if low else True, "faces": near, "t0": round(a - off, 3), "t1": round(b - off, 3), "ink": ink, "by": "code"}]))
+    except Exception as e: log(f"the hero's order was not written on the picture ({type(e).__name__}: {scrub(e)[:100]})", "WARN")
+    return out
 
 
 _CROWDS = r"(?:crowds?|army|armies|mob|throng|multitudes?|hordes?|procession|audience|ranks|giants?|giantess|titans?)"
@@ -4080,7 +4164,7 @@ def plan(shot, files, sheets_list=None):
     if isinstance(shot.get("hits"), list): P["hits"] = copy_layers(shot["hits"])
     if isinstance(shot.get("t0"), (int, float)): P["t0"] = float(shot["t0"])
     if cause_on():
-        letters = _power_letters(shot, sheets_list)
+        letters = _power_letters(shot, sheets_list, faces + heads)
         if letters: P["letters"] = letters
     PS.check(P, words=_texts(shot))
     return P

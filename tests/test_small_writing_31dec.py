@@ -1,5 +1,5 @@
 """31 Dec 2026 (C1-1, C1-2, C1-5): one small drawn ask at the end, two or three small search words on a Short, and a Short whose end hands over to its start. Offline, made-up stories only."""
-import json, subprocess
+import json, re, subprocess
 import numpy as np
 import pytest
 from PIL import Image
@@ -24,11 +24,11 @@ def film(sub_ask=ASK):
     return {"paper": {"sub_ask": sub_ask}, "painted": {"plans": [plan(), plan(), plan()], "shots": [{"t0": 0, "t1": 5}, {"t0": 5, "t1": 10}, {"t0": 10, "t1": 12}]}}
 
 
-def test_the_ask_is_drawn_over_the_last_seconds_of_the_long_film_alone(setting):
+def test_the_ask_is_drawn_over_the_last_seconds_of_the_long_film_alone(setting):      # a film begun before the tail of 1 Jan 2027; with it: test_ending_1jan
     s = film(); got = PF.segments(s); fps = got[0]["fps"]; texts = [[q["text"] for q in g["plan"].get("letters") or []] for g in got]
     assert texts[0] == [] and ASK in texts[1] and ASK in texts[-1] and "letters" not in s["painted"]["plans"][2], texts
     for g, t in zip(got[1:], texts[1:]):
-        q = g["plan"]["letters"][-1]; assert (g["shot_from"] / fps) + q["t0"] >= 12 - PF.SUB_ASK_S - 0.05 and all(0.2 < x < 0.8 and 0.75 < y < 0.9 for x, y in q["quad"])
+        q = g["plan"]["letters"][-1]; assert (g["shot_from"] / fps) + q["t0"] >= 12 - PF.SUB_OLD[0] - 0.05 and all(0.2 < x < 0.8 and 0.75 < y < 0.9 for x, y in q["quad"])
     assert PF.segment_name(got[-1], 2) != PF.segment_name(PF.segments(film(""))[-1], 2)
     setting("SMALL_WRITING_ON", "FALSE"); assert not any(g["plan"].get("letters") for g in PF.segments(film()))
     assert not any(g["plan"].get("letters") for g in PF.segments(film("Please like and subscribe")))
@@ -37,20 +37,28 @@ def test_the_ask_is_drawn_over_the_last_seconds_of_the_long_film_alone(setting):
 def test_the_end_screen_card_names_the_subscribe_button():
     import inspect
     from whatifs import hdgate as HD
-    src = inspect.getsource(HD.film_cards) + inspect.getsource(HD)
-    assert src.count("Subscribe button") >= 3
+    src = inspect.getsource(HD.film_cards); said = next(l for l in src.splitlines() if "END_THREE =" in l)      # since 1 Jan 2027 the card names the three choices of the end screen in one place
+    assert "and Subscribe" in said and src.count("END_THREE") >= 2 and "Subscribe button" in inspect.getsource(HD.window)
 
 
-def test_a_short_asks_at_most_every_third_time_and_only_on_its_last_second(setting, monkeypatch):
+def test_a_short_never_asks_to_subscribe_and_its_last_two_seconds_lead_to_the_film(setting, monkeypatch):
     rows = []; monkeypatch.setattr(SH, "_rows", lambda: rows)
     row = lambda i: {"id": f"SC{i}", "turns": f"story_scene_of=CF1;story_scene={i}", "status": "POSTED", "yt_id": f"y{i}"}
     asked = []
     for i in range(9):
-        asked.append(any(t[2] == ASK for t in SC.small_writing(film(), "SCnew", "", "", 30.0)))
+        asked.append(any("ubscribe" in t[2] or ASK in t[2] for t in SC.small_writing(film(), "SCnew", "What If You Could Freeze Time", "", 30.0)))
         rows.append(row(i))
-    assert asked == [False, False, True] * 3
-    rows[:] = [row(0), row(1)]; (a, b, text, *_), = SC.small_writing(film(), "SCnew", "", "", 30.0); assert text == ASK and b == 30.0 and 30.0 - a == pytest.approx(SC.ASK_S) and SC.ASK_S <= 1.5
-    setting("SMALL_WRITING_ON", "FALSE"); assert SC.small_writing(film(), "SCnew", "", "", 30.0) == []
+    assert not any(asked) and SC.small_writing(film(), "SCnew", "", "", 30.0) == []
+    (a, b, text, *_), = SC.small_writing(film(), "SCnew", "What If You Could Freeze Time", "", 30.0, "Who winds the last clock?"); assert b == 30.0 and 30.0 - a == pytest.approx(2.0)
+    plain = re.sub(r"\{[^}]*\}", "", text).replace("\\N", " "); assert plain == "Who winds the last clock? Full film on YouTube: What If You Could Freeze Time"
+    (_a, _b, text, *_), = SC.small_writing(film(), "SCnew", "What If You Could Freeze Time", "", 30.0, "What If You Could Freeze Time?"); assert text.count("Freeze") == 1 and "Full film on YouTube:" in text      # the title is its own question: said once
+    (_a, _b, text, *_), = SC.small_writing(film(), "SCnew", "What If The Smallest Clock In The Whole Wide Town Began To Count", "", 30.0)
+    title = [x for x in re.sub(r"\{[^}]*\}", "", text.split("YouTube:")[1]).split("\\N") if x]; assert len(title) == 2 and int(re.findall(r"\\fs(\d+)", text)[-1]) * max(map(len, title)) * .5 <= SC.SIZE[0] - 2 * SC.EDGE
+    setting("SMALL_WRITING_ON", "FALSE"); assert SC.small_writing(film(), "SCnew", "What If You Could Freeze Time", "", 30.0, "Who winds the last clock?") == []
+
+
+def test_a_scene_from_the_first_minute_is_a_short_only_where_there_is_no_other():
+    early, late = {"t0": 12.0}, {"t0": 61.0}; assert SC._later([early, late]) == [late] and SC._later([early, late], 2) == [early, late] and SC._later([early]) == [early] and SC._later([]) == []
 
 
 def clip(path, kind, seconds=8):
@@ -59,17 +67,15 @@ def clip(path, kind, seconds=8):
     return str(path)
 
 
-def test_two_or_three_search_words_stand_at_a_quiet_corner_for_a_few_seconds(tmp_path, monkeypatch):
+def test_no_search_words_stand_on_the_picture_any_more(tmp_path, monkeypatch):
+    """1 Jan 2027 (package 2 a): until then two or three words of the film's title stood at an upper corner; beside the hook and the captions they were a third thing to read."""
     monkeypatch.setattr(SH, "_rows", lambda: [])
-    assert SC.search_words("What If You Could Freeze The Whole Clock At Work") == "freeze / clock / work" and SC.search_words("") == ""
-    got = SC.small_writing({}, "SC1", "What If You Could Freeze Time", clip(tmp_path / "flat.mp4", "flat"), 30.0)
-    (a, b, text, x, y, an), = got; assert text == "freeze / time" and 2.5 <= a < b <= 8.0 and 260 <= y < 300 and x >= SC.EDGE and an in (7, 9)
-    assert SC.small_writing({}, "SC1", "What If You Could Freeze Time", clip(tmp_path / "busy.mp4", "busy"), 30.0) == [], "a busy corner may be a face: nothing is written there"
+    (_a, _b, end, *_), = SC.small_writing({}, "SC1", "What If You Could Freeze Time", "", 30.0); assert end.replace("\\N", " ").endswith("What If You Could Freeze Time") and not hasattr(SC, "search_words")      # what stands at the end is the film's name alone
 
 
 def test_the_small_writing_stands_in_the_shorts_caption_file(tmp_path):
-    p = SC.captions([], str(tmp_path / "c.ass"), small=[(3.0, 7.0, "freeze / time", 164, 280, 7)]); text = open(p, encoding="utf-8").read()
-    assert "freeze / time" in text and "Style: Small," in text and "\\an7\\pos(164,280)" in text
+    p = SC.captions([], str(tmp_path / "c.ass"), small=[(3.0, 7.0, "follow for more", 164, 280, 7)]); text = open(p, encoding="utf-8").read()
+    assert "follow for more" in text and "Style: Small," in text and "\\an7\\pos(164,280)" in text
 
 
 def last_and_first(path, tmp_path):
@@ -122,4 +128,4 @@ def test_in_a_view_that_cuts_the_ask_is_written_once_and_in_its_time(monkeypatch
     PL.draw(P, [[]], 0); assert got == []
     PL.draw(P, [[]], 10); assert got == [ASK]
     s = {"paper": {"sub_ask": ASK}, "painted": {"plans": [{"layers": [], "secs": 6, "span": [2, 8]}], "shots": [{"t0": 0, "t1": 6}]}}
-    q = PF.segments(s)[0]["plan"]["letters"][-1]; assert q["t0"] == pytest.approx(6 - PF.SUB_ASK_S - 2, abs=0.05) and q["ask"]
+    q = PF.segments(s)[0]["plan"]["letters"][-1]; assert q["t0"] == pytest.approx(6 - PF.SUB_OLD[0] - 2, abs=0.05) and q["ask"]

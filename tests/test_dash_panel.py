@@ -95,16 +95,15 @@ def test_the_page_renders_with_any_section_missing_or_empty(monkeypatch, setting
 def test_a_channel_with_no_reading_says_no_data_yet_never_zero(monkeypatch, setting, tmp_path):
     from whatifs import caretaker as CT
     monkeypatch.setattr(CT, "last_runs", lambda: [])
+    for k in ("TWO_SCREENS_ON", "NEEDS_LIST_ON"): setting(k, "TRUE")      # 1 Jan 2027: the page he has; the older Home is gone
     snap = json.loads(json.dumps(DS.build_snapshot()))
     tiles = {t["id"]: t for t in snap["channel"]["tiles"]}
     assert [tiles[k]["v"] for k in ("subs", "hours", "best")] == [None, None, None] and snap["goal"]["bars"] == []
     assert snap["channel"]["series"]["points"] == [] and snap["videos"]["recent"] == []
     d = _render(snap, tmp_path, "nodata")
-    home = d["home"]; chan = home[home.index('data-anchor="channel"'):].split('<div class="blk', 1)[0]                     # the Channel tile, to the end of the tiles
-    assert chan.count("no data yet") == 1 and '<b class="gbig" style="font-size:20px">0' not in chan                     # the subscribers line (a number the pipeline reads)
-    assert "Views, 28 days" not in chan                                                                                     # R-A: nothing in the views' place
-    assert "No data yet: it comes with the first daily reading." in d["home"]                                               # the goal tile
-    assert "Views, last 28 days" not in d["videos"] and "Comes with the first daily reading" in d["videos"]
+    home = d["home"]; assert "not read yet" in home.split('class="hx-facts"')[1].split('id="needs"')[0] and "Views, 28 days" not in home      # the subscribers' figure; R-A: nothing in the views' place
+    assert "It comes with the first daily reading." in home and "<b>0</b> of" not in home                                      # the road to income
+    assert "Views, last 28 days" not in d["growth"] and "Comes with the first daily reading" in d["growth"]      # the channel's numbers stand under Growth
 
 def test_the_views_tile_and_daily_line_are_drawn_only_when_the_snapshot_carries_them(tmp_path):
     """R-A (6 Dec): the same pattern as a row's `thumb` - drawn when carried; absent, or carried without its number, nothing in its place."""
@@ -384,7 +383,7 @@ def test_home_stays_within_its_height_at_390_and_no_view_scrolls_sideways_at_360
     JOB 23 Part 4, at 360 and at 390: no view scrolls sideways; every tap at least 44 px high, every title at least 15 px, every line at least 13 px;
     the first "Needs you" row ends above the bottom bar on the first screen (844 px high)."""
     h = _measure(tmp_path, 390, ["home"])["home"]
-    assert h and h[0] <= 1700 and h[1] <= h[2], h
+    assert h and h[0] <= 3500 and h[1] <= h[2], h      # 1 Jan 2027 (item 1882): Home carries what the messages carried; its first screen still answers alone (below: the first card ends above the bar)
     for width in (360, 390):
         got = _measure(tmp_path, width, list(SHOWN))
         assert all(got[v] and got[v][1] <= got[v][2] for v in SHOWN), (width, got)

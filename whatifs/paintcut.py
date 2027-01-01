@@ -1662,12 +1662,12 @@ def upright(plans, shots, fields, first, last, folder=None, dry=False):
 
 def draw(plans, folder, wd, out):
     """The upright plans drawn (paintlive) to one silent mp4 at their own 30 a second: frames in wd, joined by ffmpeg."""
-    import cv2
-    from whatifs import finish as FIN, paintalive as PA, paintlive as PL
+    import cv2, json, numpy as np
+    from whatifs import facewhole as FW, finish as FIN, paintalive as PA, paintlive as PL, wordplace as WP
     os.makedirs(wd, exist_ok=True)
     frames = os.path.join(wd, "paint_frames"); os.makedirs(frames, exist_ok=True)
     n = 0
-    lost, voice, good = [], None, 0
+    lost, voice, good, faces = [], None, 0, []
     for P0 in plans or []:
         P = PA.there(copy.deepcopy(P0), folder); trim = P.pop("trim", None) or {}; fps_ = P.get("fps") or FPS      # what lies over a living picture is taken off here too
         count, base = max(1, int(round(P["secs"] * P["fps"]))), int(round(_num(trim.get("skip"), 0.0) * fps_))
@@ -1693,10 +1693,13 @@ def draw(plans, folder, wd, out):
                         q.pop("green", None); q.pop("magenta", None)
                 if isinstance(q, dict) and isinstance(q.get("mask"), str): q["mask"] = _resolve(q["mask"], folder)
         def lay(Q, k0, said=None):
-            layers = PL.stage(Q, folder)
+            layers = PL.stage(Q, folder); FW.settle(Q, layers); WP.settle(Q, lambda n: PL.draw(Q, layers, n)); known = None
+            try: known = FW.seen(Q, layers); faces.extend((n / fps_ + t - k0 / fps_, *q) for t, *q in known or () if -.3 <= t - k0 / fps_ <= count / fps_ + .3)
+            except Exception as e: print(f"[WARN] where the faces of a view stand was not kept ({type(e).__name__}: {str(e)[:100]})", flush=True)
             for k in range(count):
                 if said is not None: PF._apply_mouth(layers, voice, said + k / fps_)
-                cv2.imwrite(os.path.join(frames, f"f{n + k:05d}.jpg"), PL.draw(Q, layers, k0 + k), [cv2.IMWRITE_JPEG_QUALITY, 95])
+                im = PL.draw(Q, layers, k0 + k); cv2.imwrite(os.path.join(frames, f"f{n + k:05d}.jpg"), im, [cv2.IMWRITE_JPEG_QUALITY, 95])
+                if known is None and k % max(1, int(fps_ // 2)) == 0: faces.extend(((n + k) / fps_, *q) for q in FW.rounds(np.clip(im, 0, 255).astype(np.uint8), 175))      # several things laid over each other: our people's heads by their colour
         try:
             if mouth is not None:
                 from whatifs import paintfilm as PF
@@ -1713,10 +1716,17 @@ def draw(plans, folder, wd, out):
     if lost and not good:
         import shutil
         shutil.rmtree(frames, ignore_errors=True); raise lost[0]
+    with open(out + FW.SEEN, "w", encoding="utf-8", newline="\n") as f: json.dump([[round(float(v), 4) for v in q] for q in faces], f)
     fps = plans[0].get("fps", FPS) if plans else FPS
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-framerate", f"{fps:g}", "-i", os.path.join(frames, "f%05d.jpg"),
-                    "-c:v", "libx264", "-preset", "veryfast", "-crf", "19", "-pix_fmt", "yuv420p", "-movflags", "+faststart", out],
-                   check=True, timeout=1800)
+    from whatifs import truecolour as TC
+    words = ["-vf", TC.CODED, *TC.TAGS, "-c:v", "libx264", "-preset", "veryfast", "-crf", "19", "-pix_fmt", "yuv420p", "-movflags", "+faststart"]
+    made = lambda w: subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-framerate", f"{fps:g}", "-i", os.path.join(frames, "f%05d.jpg"), *w, out], check=True, timeout=1800, stderr=subprocess.PIPE)
+    try: made(words)
+    except subprocess.CalledProcessError as e:
+        said = (e.stderr or b"").decode("utf-8", "replace") if isinstance(e.stderr, (bytes, type(None))) else str(e.stderr)
+        from whatifs.core import log, scrub
+        if not TC.cannot(said): log(f"the pictures of a Short could not be joined ({scrub(said)[-160:]})", "WARN"); raise
+        log(f"a Short goes in {TC.NO_COLOURS} ({scrub(said)[-160:]})", "WARN"); made(TC.plain(words))
     import shutil
     shutil.rmtree(frames, ignore_errors=True)
     return out

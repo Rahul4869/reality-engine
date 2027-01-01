@@ -3,6 +3,7 @@ import copy, datetime, json, os
 import pytest
 import time_machine
 from whatifs import comiccheck as CC, comicfilm as CF, core, models as M, paintfilm as PF, release as REL, setfilm as SF, viewer as VW
+import tests.test_realwalk_28dec      # noqa: F401 (read while the real checker stands: it keeps the real prices of its looks)
 from tests.test_paintfilm_28dec import NOW, Killed, clean_paint, lines9, road, script_of, seed      # noqa: F401 (road and clean_paint are fixtures)
 
 FID = "SCM14"
@@ -151,7 +152,7 @@ def test_the_better_film_is_kept_when_the_second_is_worse(eye):
     assert any("slides like a cutout" in x for x in lame) and any("wrong mood" in x for x in lame)
 
 
-@pytest.mark.parametrize("second, kept", [(said(FOUR[:1], gone=15), "mended"), (said(FOUR, gone=16), "mended"), (said(FOUR, gone=15), "first"), (said(FOUR[:3], gone=15), "mended"), (said([], gone=14), "first"), (said(FOUR[:2], gone=None), "mended"), (None, "mended")])
+@pytest.mark.parametrize("second, kept", [(said(FOUR[:1], gone=15), "mended"), (said(FOUR, gone=16), "mended"), (said(FOUR, gone=15), "first"), (said(FOUR[:3], gone=15), "mended"), (said([], gone=14), "first"), (said(FOUR[:2], gone=None), "mended"), (None, "first")])      # None = nobody compared them: the first stays (mend 7, 1 Jan 2027)
 def test_later_leaving_wins_then_fewer_faults(eye, second, kept):
     eye.eye.answers = [said(FOUR[:3], gone=15), second]
     make(eye)
@@ -176,15 +177,14 @@ def test_killed_after_the_look_it_goes_on_and_pays_nothing_twice(eye, monkeypatc
     assert len(eye.eye.asked) == 2 and mends == [1] and paper()["eye"]["kept"] == "mended"
 
 
-def test_killed_in_the_second_look_the_mended_film_stays_on_the_disk(eye):
+def test_killed_in_the_second_look_nobody_compared_them_and_the_first_film_stays(eye):
     def die(): raise Killed()
     eye.eye.answers = [said(FOUR, gone=15), die]
     with pytest.raises(Killed): make(eye)
-    mended = disk(eye, "script.json")["painted"]["shots"]
     for n in ("film.mp4", "comic.json", "script.json"): os.remove(os.path.join(eye.wd, n))      # the next job has another machine: everything comes back from the Drive
     make(eye)
-    assert len(eye.eye.asked) == 2 and sha(eye) != eye.eye.first["sha"] and disk(eye, "script.json")["painted"]["shots"] == mended != eye.eye.first["script.json"]["painted"]["shots"]
-    assert paper()["eye"]["kept"] == "mended"
+    assert len(eye.eye.asked) == 2 and sha(eye) == eye.eye.first["sha"] and disk(eye, "script.json")["painted"]["shots"] == eye.eye.first["script.json"]["painted"]["shots"]      # the look is not paid twice, and what nobody compared is not kept (mend 7, 1 Jan 2027)
+    assert paper()["eye"]["kept"] == "first"
 
 
 def test_the_painted_mend_leaves_the_checks_money_alone(eye, monkeypatch):
@@ -235,7 +235,7 @@ def test_when_only_one_look_fits_the_second_is_dropped_never_the_first(eye, monk
     eye.eye.answers = [first]; del eye.eye.asked[:]
     p = paper(); script, v = disk(eye, "script.json"), disk(eye, "voice.json")
     assert EYE.step(p, script, v, eye.wd) is not None
-    assert len(eye.eye.asked) == 1 and p["eye"]["kept"] == "mended" and len(logged("second look is dropped")) == 1
+    assert len(eye.eye.asked) == 1 and p["eye"]["kept"] == "first" and p["eye"]["unjudged"] and len(logged("second look is dropped")) == 1      # mend 7: what nobody compared is not kept
 
 
 @pytest.mark.parametrize("answer", [None, "blah", [], {"about": ""}, {"about": "x", "moments": "junk", "gone": "soon"},
@@ -383,6 +383,7 @@ def test_the_doors_money_gate_asks_nothing_only_where_the_door_asks_nothing(eye,
 
 def test_the_step_yields_first_no_gate_counts_it_against_the_painter_or_the_masters(setting, monkeypatch):
     setting("PAINTED_ON", "TRUE")
+    from whatifs import besidehit as BH; monkeypatch.setattr(BH, "still_inr", lambda p: 0.0)      # the look beside a hit (1 Jan 2027) hangs on the same cell and IS kept for (_never_falls): left out here, the mends alone are meant
     p = {"id": "SCWALK", "seconds": 500.0}
     def sums():
         s = PF._sheet_purse(p); a = PF._ask_purse(p); return s.keep, getattr(s, "all_usual", None), a.keep, a.all_usual, PF._never_falls(p, 500.0)
@@ -405,8 +406,8 @@ def test_a_dropped_second_look_is_not_asked_by_the_door_either(eye, monkeypatch)
     monkeypatch.setattr(EYE, "_room", lambda p, sec, need, what, look=False: False if what == "the stranger's look" and eye.eye.asked else real(p, sec, need, what, look))
     eye.eye.answers = [said(FOUR[2:3], gone=15)]
     make(eye)
-    assert len(eye.eye.asked) == 1 and paper()["eye"]["kept"] == "mended"
-    assert disk(eye, "comic.json")["stranger"] == {"digest": sha(eye), "said": {}}      # the door finds these bytes answered for: nothing more is paid
+    assert len(eye.eye.asked) == 1 and paper()["eye"]["kept"] == "first" and sha(eye) == eye.eye.first["sha"]      # mend 7: what nobody compared is not kept
+    assert disk(eye, "comic.json")["stranger"]["digest"] == sha(eye) and disk(eye, "comic.json")["stranger"]["said"]["about"]      # the door finds these bytes answered for: nothing more is paid
 
 
 def test_the_doors_money_is_kept_again_when_the_check_mends_the_film():
@@ -439,7 +440,9 @@ def test_no_money_is_asked_where_there_is_no_stranger_to_ask(road, setting, monk
     booked = []
     real = CF._pays
     monkeypatch.setattr(CF, "_pays", lambda p, what, need, after: (booked.append(what), real(p, what, need, after))[1])
-    _film_walk(road, setting, monkeypatch, sec, mended=mended)
+    live = lambda k, v: setting(k, "1500" if k == "COMIC_FILM_MAX_INR" else v)      # 1 Jan 2027: under the live stop (tests/test_january_1jan.py: LIVE); the old one of Rs 450 is nobody's any more, and a film without its stranger came Rs 9 over it
+    ended = _film_walk(road, live, monkeypatch, sec, mended=mended, watcher=False, paid=[])      # paid = the walk gives back how it ended, before its own line of Rs 450
+    assert ended == "film done", ended
     assert "the stranger's look" not in booked, booked
 
 
@@ -450,7 +453,8 @@ def test_a_dead_service_writes_one_line(eye):
 
 
 # ------------------------------------------------------------------ the walk of the money
-def test_the_walk_of_a_films_cost_counts_the_step(setting):
+def test_the_walk_of_a_films_cost_counts_the_step(setting, monkeypatch):
+    from whatifs import besidehit as BH; monkeypatch.setattr(BH, "still_inr", lambda p: 0.0)      # the look beside a hit (1 Jan 2027) has its own line in the walk
     p = {"id": "SCWALK", "seconds": 500.0}
     with_it = CF.drawn_later_inr(p, 500.0); setting("STRANGER_MENDS_ON", "FALSE")
     from whatifs import paintplan as PP
@@ -479,5 +483,18 @@ def test_a_usual_film_on_the_real_road_gets_its_first_look_and_is_never_held(roa
         try: return made(p, *a, **k)
         finally: CF._pays = booked
     monkeypatch.setattr(CF, "make", make)
-    _film_walk(road, setting, monkeypatch, sec)
+    _film_walk(road, lambda k, x: setting(k, "480" if k == "COMIC_FILM_MAX_INR" else x), monkeypatch, sec)      # Rs 450 was this old road's stop before the prices of 1 January 2027; a painted film's is Rs 1,500
     assert asked == [1], asked      # the first look fits; the second is dropped first
+
+
+def test_what_a_real_hit_shows_is_mended_in_the_same_one_round_and_the_better_film_stays(eye, monkeypatch):
+    """1 Jan 2027: the film itself stands beside a hit of its kind; the stranger had nothing to say, and the seconds in which ours holds less get the one mend round."""
+    from whatifs import besidehit as BH
+    import tests.test_paintfilm_28dec as TP; row = TP._figure_row; monkeypatch.setattr(TP, "_figure_row", lambda d, x0, coat: row(d, x0, tuple(min(255, c + x0 // 10) for c in coat)))      # the stand-in painter draws all four poses alike: a mended shot gave the same bytes, and the same film is rightly not looked at twice
+    other = "B" if BH.places(FID) == "A" else "A"; asked = []
+    monkeypatch.setattr(BH, "hit", lambda *a, **k: {"video_id": "h1", "title": "t", "link": "https://www.youtube.com/watch?v=h1", "length_s": 400, "same": "kind"}); monkeypatch.setattr(BH, "_clip", lambda film, parts, out: film)
+    monkeypatch.setattr(M, "_gemini", lambda *a, **k: asked.append(1) or json.dumps({"start": {"better": other, "weak_from": 2, "weak_to": 3, "loses_in": "who acts", "instead": "he runs at the gate"}, "highest": {"better": "even"}}))
+    was = []; real = PF.replan; monkeypatch.setattr(PF, "replan", lambda p, script, lines, words, **k: was.append(words) or real(p, script, lines, words, **k))
+    p = make(eye); rec = disk(eye, "comic.json"); e = (CF.current() or p)["eye"] if isinstance(CF.current() or p, dict) else {}
+    assert len(asked) == 1 and len(was) == 1 and "he runs at the gate" in was[0][0] and rec["beside_hit"]["start"] == "hit", (asked, was)
+    assert len(eye.eye.asked) == 2 and e.get("kept") in ("first", "mended")      # the mended film is looked at once more, and the better of the two stands

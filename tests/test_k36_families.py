@@ -257,8 +257,9 @@ def test_5_a_film_of_28_painted_pages_planned_on_2_january_counts_the_new_flash_
         core.set_setting("PAINTED_ON", "TRUE"); core.set_setting("PAINT_SHEETS_MAX", "28"); CG._WSYS.clear()
         line = next(x for x in CG.paid_steps("long") if x["key"] == "painted_sheets")
         assert line["n"] == pytest.approx(28 * 1.2) and line["unit_inr"] == pytest.approx(PB.sheet_inr() + round(look(*STR.LOOK_TOK), 2), abs=0.01), line
-        n = G.long_kept(T(JAN2), pace=False); painted = CG.month_plan(n, 20)
+        n = min(12, G.long_kept(T(JAN2), pace=False)); painted = CG.month_plan(n, 20)      # 1 Jan 2027: the month's count is a top of 25 (items 1861, 1914), no plan of 28 pages each; what begins is bounded by the money's own door, as the last line says
         assert n >= 12 and G.month_fit(n, 0, now=T(JAN2))["fits"] and painted["fits"] and painted["n_long"] == n, (n, painted["planned_inr"], painted["cuts"])
+        assert G.long_kept(T(JAN2)) <= 12
     with at(EVE):
         assert CG.hook_call_inr("judge") == pytest.approx(round((600 * 0.75 + 1100 * 3.75) / 1e6 * 117.9, 4))      # December keeps December's price
 

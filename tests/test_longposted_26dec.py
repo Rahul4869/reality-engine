@@ -63,7 +63,7 @@ def test_the_gate_tick_sends_one_end_screen_card_a_long_film_and_closes_it_in_a_
     setting("PAUSED", "FALSE"); setting("TWO_SCREENS_ON", "TRUE"); long("SF1")
     monkeypatch.setattr(PUB, "yt_read", lambda v: {"privacy": "public"}); monkeypatch.setattr(PUB, "yt_playlist", lambda *a, **k: True)
     HG.tick(NOW); HG.tick(NOW + H(1))
-    c, = cards("end_screen|"); assert c["dedupe_key"] == "end_screen|SF1" and "https://studio.youtube.com/video/ytSF1/edit" in c["text"] and "end screen" in c["text"] and cards("linkpack|film|") == []
+    c, = cards("end_screen|"); assert c["dedupe_key"] == "end_screen|SF1" and "https://studio.youtube.com/video/ytSF1/edit" in c["text"] and "end screen" in c["text"] and all(x in c["text"] for x in ("best for viewer", "our playlist", "Subscribe")) and cards("linkpack|film|") == []
     assert core.parse_iso(c["expires_at"]) - core.parse_iso(c["created"]) == dt.timedelta(days=7) and NT.optional(c)
 
 
@@ -110,7 +110,7 @@ def test_a_held_long_film_gets_the_card_and_is_found_on_the_channel(monkeypatch,
     monkeypatch.setattr(PUB, "on_channel", lambda title, since=None: up.get(title, "")); monkeypatch.setattr(PUB, "yt_status", lambda v: "public")
     assert REL.by_phone(NOW) == 1 and REL.by_phone(NOW) == 0      # SF2 has no pass of the judge
     c, = cards("special|SF1"); t = c["text"]
-    assert c["kind"] == "post_film" and all(x in t for x in ("abc/view", "cov/view", "Title: What if SF1", "A boy wakes up tall.", "visibility Public", "tap Done"))
+    assert c["kind"] == "post_film" and all(x in t for x in ("abc/view", "cov/view", "Title: What if SF1", "4. Description: ", "visibility Public", "tap Done"))
     up["What if SF1"] = "ytNEW"; REL.by_phone(NOW + H(1))
     assert (spec("SF1")["status"], spec("SF1")["yt_id"]) == ("POSTED", "ytNEW") and cards("special|SF1")[0]["status"] != "OPEN"
 

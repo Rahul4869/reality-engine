@@ -181,6 +181,7 @@ def test_the_walk_does_see_a_retired_road_when_its_switch_is_on(monkeypatch, tmp
 
 
 def test_the_walk_does_see_a_3d_story_and_a_set_when_their_switches_are_on(monkeypatch, tmp_path):
+    from whatifs import setplan; monkeypatch.setattr(setplan, "from_file", lambda: {"id": "set-one"})      # the two sets in files are too dear since storyrun.LOOK_TOK, measured on 1 Jan 2027: a look had been counted at a third of its price; what a set costs has its own tests
     w = Week(monkeypatch, tmp_path, {"STORY_3D_ON": "TRUE", "SET_ON": "TRUE"}).walk(days=1)      # one day: with sets on, every tick reads the set's papers
     roads = {b.split(" began at ")[0] for b, _argv, _at in w.began}
     assert {"a 3D story Short", "a set of stories"} <= roads, (roads, w.started[:12])

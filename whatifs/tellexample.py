@@ -98,6 +98,12 @@ def shown(iid):
     return f"{HEAD}\n\n{row[3]}" if row else ""
 
 
+def measure(iid):
+    """That telling bare, as the listener hears it beside the new one; "" = none."""
+    row = _told_rows().get(iid) if iid else None
+    return row[3] if row else ""
+
+
 def keep(p, path):
     """The id shown goes onto the film's paper (path = the book's answer), so that the next two films are shown another."""
     with open(path, encoding="utf-8") as f: iid = str(json.load(f).get("result") or "")

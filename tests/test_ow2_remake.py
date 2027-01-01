@@ -41,7 +41,8 @@ def test_a_second_no_is_held_with_one_line_in_the_weekly_mail_and_no_card(monkey
     assert len(n) == 2 and row["status"] == "FILE_HELD (film_pace)", (n, row["status"])                     # one remake, never a second one
     assert not [k for k, _t, _d in sent if k == "special_held"], sent
     says = DG.own_lines(NOW + dt.timedelta(days=2)); assert len([x for x in says if "refused twice" in x]) == 1 and row["title"] in " ".join(says), says
-    assert not DG.own_lines(NOW + dt.timedelta(days=9))                                                      # said once: the week after it is gone
+    assert not [x for x in DG.own_lines(NOW + dt.timedelta(days=9)) if not x.startswith("Decided, and switched off")]      # the month's first weekly mail names the switches that stand off (1 Jan 2027, decided.off_line)
+    assert not [x for x in DG.own_lines(NOW + dt.timedelta(days=9)) if "refused twice" in x]                                                      # said once: the week after it is gone
 
 
 def test_the_weekly_mail_carries_the_line(monkeypatch, setting):

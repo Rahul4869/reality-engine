@@ -31,12 +31,12 @@ def test_a_new_short_gets_one_plain_question_from_its_own_premise_and_never_twic
 
 
 def test_the_full_story_link_only_when_its_long_video_is_live(monkeypatch, setting):
-    core.store().append("Episodes", [{"episode_id": "EPL", "yt_id": "LONG1", "status": "LIVE"}, {"episode_id": "EPS", "yt_id": "LONG2", "status": "SCHEDULED"}])
+    core.store().append("Episodes", [{"episode_id": "EPL", "yt_id": "LONG1", "status": "LIVE", "title": "The Day Earth Stood Still"}, {"episode_id": "EPS", "yt_id": "LONG2", "status": "SCHEDULED"}])
     posted = plant(monkeypatch, setting, {"id": "S2", "premise": "What if Earth stopped spinning", "yt_id": "Y2", "episode_id": "EPL", "posted": core.iso(NOW - dt.timedelta(hours=1))},
                    {"id": "S3", "premise": "What if the Moon vanished", "yt_id": "Y3", "episode_id": "EPS", "posted": core.iso(NOW - dt.timedelta(hours=1))})
     assert LAD.own_comment(NOW) == 2
     got = dict(posted)
-    assert got["Y2"] == "If Earth stopped spinning, what would you do first?" + chr(10) * 2 + "Full story: https://youtu.be/LONG1"
+    assert got["Y2"] == "If Earth stopped spinning, what would you do first?" + chr(10) * 2 + "Full film on this channel: The Day Earth Stood Still"      # 1 Jan 2027: an address is dead under a Short
     assert got["Y3"] == "If the Moon vanished, what would you do first?"                                 # its long video is not public yet: no link
 
 

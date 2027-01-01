@@ -148,7 +148,8 @@ def test_a_film_youtube_would_not_take_goes_up_after_youtube_takes_a_later_one(r
     monkeypatch.setattr(SPO, "_publish_long", up)
     for n in range(6): day(CF, n)
     fid = first[0]; assert row(fid)["status"].startswith("HELD ("), row(fid)["status"]
-    shut[0] = False
+    shut[0] = False      # the "later one" is a third idea: since 1 Jan 2027 a passed film that waits for its upload holds no other film up (comicfilm._holds_no_other), so both ideas of the road were made while YouTube was shut
+    core.store().append("Stories", [{"ts": core.iso(NOW + 5 * D), "kind": "comicidea", "id": "idea-lamp", "json": json.dumps({"title": "The Lamp", "wish": "a lamp that walks", "engine": "grows", "palette": "warm", "opening": "thing", "ending": "return", "state": "waiting"})}])
     for n in range(6, 24): day(CF, n)
     assert row(fid)["yt_id"] == "vidPUB" and ups.count(fid) == 1 and len(set(ups)) >= 2, (row(fid)["status"], ups)
 

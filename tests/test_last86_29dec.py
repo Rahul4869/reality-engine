@@ -254,7 +254,7 @@ def test_a_dead_key_met_while_asking_is_known(meta, platform, waiting, post):
 def test_a_dead_key_met_in_the_list_is_marked(meta):
     meta.media = DEAD
     with pytest.raises(PUB.Unsure): PUB.reel_there("instagram", ["cap"], core.now_utc())
-    assert MK.dead(MK.PAGE)
+    assert MK.dead(MK.PAGE, platform="instagram") and not MK.dead(MK.PAGE, platform="facebook")      # job 107 (2): the platform whose call was refused
 
 
 def test_a_kept_container_that_no_longer_answers_after_a_day_is_settled(meta):

@@ -1,6 +1,6 @@
 """Two findings of the checker (29 Dec 2026): a long film under YouTube's first test is never called Strong (K19); two Shorts a film only while the week makes three films and the month has room (K21)."""
 import datetime as dt
-from whatifs import comicfilm as CF, dash, scenecut as SC
+from whatifs import comicfilm as CF, core, dash, scenecut as SC
 
 NOW = dt.datetime(2027, 1, 20, 12, 0, tzinfo=dt.timezone.utc)
 
@@ -12,6 +12,7 @@ def test_a_long_film_nobody_saw_is_not_strong():
 
 
 def _month(monkeypatch, made, week):
+    core.set_setting("SCENE_SHORTS", "2"); core.set_setting("SCENE_SHORTS_MONTH", "20"); core.set_setting("COMIC_WEEK_FIRST", "3"); core.set_setting("COMIC_WEEK_THEN", "5")      # the cells of that day; since 1 Jan 2027 they ship as 3 and 75, 6 and 7
     monkeypatch.setattr(CF, "week_most", lambda now: week)
     monkeypatch.setattr(SC.ST, "rows", lambda kind: [{"id": f"L{i}"} for i in range(made)])
     monkeypatch.setattr(SC, "_state", lambda i: {"made": [{"at": "2027-01-10T10:00:00Z", "scene": 1, "ep": "e"}], "now": None, "no": ""})

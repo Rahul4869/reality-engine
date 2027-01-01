@@ -16,9 +16,7 @@
   tests/test_v12_owner_face.py and tests/test_dash_panel.py prove the face: phone width, both themes at 4.5:1, 44-pixel targets, any snapshot renders.
 -->
 <style>
-/* glass look (his item 580): warm near-black and cream with a clay accent, soft red and clay light behind frosted cards. The hex tokens are the
-   solid surfaces (the fallback and the reduced-transparency look); --glass* are the frosted ones. Every text was measured against the worst spot
-   behind it (the field where its lights are strongest, under a pane): 4.73:1 or more dark, 4.85:1 or more light. */
+/* glass look (his item 580). warm near-black and cream with a clay accent, soft red and clay light behind frosted cards */
 :root {
   --ink: #141413; --panel: #1F1C1A; --panel-2: #2B2724; --line: #3B3531;
   --chalk: #F5F1EA; --muted: #C2BBAF; --accent: #EE9A78; --accent-soft: #3B2219; --on-accent: #1A0D07;
@@ -73,7 +71,7 @@ svg { flex: none; }
 button, input, select, textarea { font: inherit; color: inherit; }
 a { color: var(--accent); }
 .num { font-variant-numeric: tabular-nums; }
-small { font-size: 13px; }      /* JOB 23 Part 4: a small note is never under 13 px, whatever it sits in */
+small { font-size: 13px; }
 .wrap { max-width: 560px; margin: 0 auto; padding: calc(16px + env(safe-area-inset-top, 0px)) 16px 24px; }
 .top { display: flex; align-items: center; gap: 16px; margin-bottom: 16px; }
 .top .who { flex: 1; min-width: 0; }
@@ -166,14 +164,14 @@ article.case.done { opacity: .7; }
 .calm p { margin: 0; }
 /* Home: the glance tiles, the rows that wait, the two video lines */
 .glance-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-.glance.wide { grid-column: 1 / -1; }      /* JOB 4 (b): Published, the width of the grid */
+.glance.wide { grid-column: 1 / -1; }
 .glance .prow { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); }
 .glance .prow .pt { display: flex; flex-direction: column; min-width: 0; } .glance .prow .pt b { font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .glance .prow .pv { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; font-variant-numeric: tabular-nums; }
 .glance { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 12px; min-width: 0; display: flex; flex-direction: column; gap: 4px; cursor: pointer; box-shadow: var(--shadow); }
 .glance.hot { border-color: var(--accent); }
 .glance.warn { border-color: var(--brass); }
-.glance .gtwo { font-size: 15px; font-weight: 800; line-height: 1.5; }      /* JOB 23 Part 2: two counts in one tile */
+.glance .gtwo { font-size: 15px; font-weight: 800; line-height: 1.5; }
 .glance .gline.ok { color: var(--vale); }
 .glance .gh { min-height: 44px; display: flex; align-items: center; justify-content: space-between; color: var(--muted); text-decoration: none; font-size: 15px; font-weight: 750; letter-spacing: .06em; text-transform: uppercase; }
 .glance .gh svg { width: 16px; height: 16px; }
@@ -195,7 +193,7 @@ article.case.done { opacity: .7; }
 .nmain b { font-size: 15px; line-height: 1.35; }
 .nmain small { font-size: 13px; color: var(--muted); }
 .nrow .btn { flex: none; min-height: 44px; padding: 0 12px; font-size: 14px; }
-.nrow.two { flex-wrap: wrap; padding: 0; }                       /* finish-7dec 13 (ONE TAP): a card's two answers under its title, side by side, each half the row */
+.nrow.two { flex-wrap: wrap; padding: 0; }
 .nrow .nbtns { display: flex; gap: 8px; width: 100%; padding: 0 8px 8px 12px; }
 .nrow .nbtns .btn { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .opened { display: flex; flex-direction: column; gap: 8px; }
@@ -328,9 +326,9 @@ textarea.box { width: 100%; min-height: 96px; border-radius: 12px; border: 1px s
 .foot { text-align: center; color: var(--muted); font-size: 13px; margin: 32px 0 0; }
 /* the jump bar */
 nav.tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; background: var(--panel); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom, 0px); }
-nav.tabs .in { max-width: 560px; margin: 0 auto; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }      /* JOB 23 Part 4: as many columns as tabs shown (four or five) */
+nav.tabs .in { max-width: 560px; margin: 0 auto; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
 nav.tabs button { min-height: 56px; border: 0; background: transparent; color: var(--muted); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 13px; font-weight: 650; cursor: pointer; position: relative; min-width: 0; }
-nav.tabs button[hidden] { display: none; }      /* JOB 23 Part 4: a tab the snapshot does not offer is not drawn (display:flex beat the hidden attribute) */
+nav.tabs button[hidden] { display: none; }
 nav.tabs button svg { width: 22px; height: 22px; }
 nav.tabs button[aria-current="true"] { color: var(--accent); }
 nav.tabs .dot { position: absolute; top: 4px; left: calc(50% + 6px); min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px; background: var(--grimm); color: #FFFFFF; font-size: 13px; line-height: 20px; font-weight: 800; }
@@ -351,8 +349,8 @@ nav.tabs .dot { position: absolute; top: 4px; left: calc(50% + 6px); min-width: 
 .lock p { color: var(--muted); margin: 0 0 16px; }
 .lock .pin { width: 100%; min-height: 52px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel); text-align: center; font-size: 24px; letter-spacing: .4em; }
 .lock .err { color: var(--grimm); min-height: 24px; margin-top: 8px; font-size: 14px; }
-/* the glass look (his item 580): a field of red and clay light fixed behind frosted panes, larger corners, the jump bar floating with its view lit.
-   The field's colours are opaque, so no spot of it is brighter (dark) or darker (light) than its brightest or darkest colour - the worst spot measured. */
+/* the glass look (his item 580). a field of red and clay light fixed behind frosted panes, larger corners, the jump bar floating with its view lit.
+   The field's colours are opaque, so no spot of it is brighter (dark) or darker (light) than its brightest or darkest colour - the worst spot measured */
 body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
   background: radial-gradient(85% 55% at 8% 4%, var(--field-1), transparent 72%), radial-gradient(95% 62% at 100% 48%, var(--field-2), transparent 72%),
               radial-gradient(90% 55% at 0% 100%, var(--field-3), transparent 72%), var(--ink); }
@@ -391,11 +389,11 @@ nav.tabs button[aria-current="true"] svg { color: var(--accent); }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 
-/* JOB 23: the one "Needs you" list - a plain title, three plain lines, the buttons on the row */
-.nd { border: 1.5px solid var(--accent); border-radius: 16px; padding: 12px; background: var(--panel); gap: 8px; min-width: 0; }      /* JOB 23 Part 4: the list as one panel */
+
+.nd { border: 1.5px solid var(--accent); border-radius: 16px; padding: 12px; background: var(--panel); gap: 8px; min-width: 0; }
 .nd .sec-head h2 { font-size: 17px; letter-spacing: .02em; text-transform: none; color: var(--chalk); }
 .nd .sec-head { display: flex; align-items: baseline; gap: 8px; }
-.nd .sec-head .nd-count { background: var(--accent); color: var(--ink); font-weight: 800; border-radius: 99px; padding: 0 9px; font-size: 14px; }      /* DUET dash 23 mend 2: ink on the pill; the rule outranks .sec-head span, which drew the digit pale (muted, 13 px) */
+.nd .sec-head .nd-count { background: var(--accent); color: var(--ink); font-weight: 800; border-radius: 99px; padding: 0 9px; font-size: 14px; }
 .nd-note { margin-left: auto; color: var(--muted); font-size: 13px; }
 .nd-row { background: var(--panel-2); border-radius: 12px; padding: 12px; margin-top: 0; min-width: 0; overflow-wrap: anywhere; }
 .nd-row.urgent { border-left: 3px solid var(--grimm); }
@@ -406,13 +404,38 @@ nav.tabs button[aria-current="true"] svg { color: var(--accent); }
 .nd-line span { min-width: 0; overflow-wrap: anywhere; }
 .nd-btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .nd-btns .btn { min-height: 44px; max-width: 100%; white-space: normal; flex: 1 1 auto; }
-.nd-rule { color: var(--muted); font-size: 13px; margin: 9px 0 0; }
 .nd-more summary { color: var(--muted); font-size: 15px; margin-top: 8px; min-height: 44px; display: flex; align-items: center; cursor: pointer; }
 .nd-more p { font-size: 14px; white-space: pre-line; margin: 4px 0 0; }
-.nd-info { border: 1px solid var(--line); border-radius: 14px; padding: 12px; background: var(--panel); min-width: 0; overflow-wrap: anywhere; }
-.nd-info h2 { font-size: 15px; color: var(--muted); font-weight: 700; letter-spacing: .04em; text-transform: uppercase; margin: 0 0 4px; }
-.nd-info ul { padding: 0; margin: 0; }
-.nd-info li { font-size: 14px; margin: 6px 0 0 16px; }
+/* 1 Jan 2027 (his item 1882). the first screen answers in five seconds - is it running, does it need me, what went up and do people stay, what comes next, what did it cost, what did it learn */
+.hx { display: grid; gap: 12px; min-width: 0; } .hx > div { display: grid; gap: 12px; min-width: 0; align-content: start; }
+.hx-hero { padding: 12px 14px 14px; display: grid; gap: 10px; }
+.hx-state { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.hx-state > i { flex: none; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: var(--chip-ok, rgba(79,212,155,.18)); color: var(--vale); }
+.hx-state > i svg { width: 22px; height: 22px; } .hx-state.bad > i { background: rgba(255,120,110,.16); color: var(--grimm); } .hx-state.paused > i, .hx-state.none > i { background: rgba(242,184,75,.16); color: var(--brass); }
+.hx-state strong { display: block; font-size: 20px; line-height: 1.2; color: var(--chalk); font-weight: 750; } .hx-state p { margin: 2px 0 0; font-size: 14px; color: var(--muted); overflow-wrap: anywhere; }
+.hx-state .btn { flex: none; margin-left: auto; }
+.hx-facts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.hx-fact { text-align: left; min-height: 56px; padding: 7px 12px; border-radius: 14px; border: 1px solid var(--line); background: var(--panel-2); color: var(--chalk); min-width: 0; cursor: pointer; font: inherit; }
+.hx-fact small { display: block; font-size: 13px; color: var(--muted); } .hx-fact b { display: block; font-size: 19px; line-height: 1.25; font-weight: 750; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; } .hx-fact b small { display: inline; font-weight: 500; }
+.hx-fact.hot { border-color: var(--accent); }
+.hx-sec { padding: 14px 16px; min-width: 0; } .hx-sec > h2 { margin: 0 0 10px; font-size: 17px; letter-spacing: 0; text-transform: none; color: var(--chalk); font-weight: 750; display: flex; align-items: baseline; gap: 8px; } .hx-sec > h2 small { margin-left: auto; font-size: 13px; font-weight: 500; color: var(--muted); text-align: right; }
+.hx .nd { padding: 14px 12px 12px; } .hx .nd .sec-head { padding: 0 4px; } .hx .nd-row { margin-top: 8px; font-size: 13px; line-height: 1.4; } .hx .nd-row h3 { margin-bottom: 4px; line-height: 1.3; }
+.hx .nd-line { display: inline; font-size: 13px; color: var(--muted); } .hx .nd-line b { font-weight: 500; } .hx .nd-line b::after { content: " "; } .hx .nd-line + .nd-line::before { content: " "; } .hx .nd-line span::after { content: "."; } .hx h3 + .nd-line { display: block; font-size: 15px; color: var(--chalk); margin: 0 0 4px; } .hx h3 + .nd-line b { color: var(--muted); } .hx h3 + .nd-line span::after { content: ""; }
+.hx .nd-more summary { margin: 0; } .hx .nd-btns { margin-top: 10px; }
+.hx-none { margin: 0; font-size: 15px; color: var(--muted); }
+.hx-film { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; padding: 10px 0; border-top: 1px solid var(--line); min-width: 0; } .hx-film:first-of-type { border-top: 0; padding-top: 0; }
+.hx-film b { font-size: 15px; font-weight: 650; overflow-wrap: anywhere; } .hx-film .v { text-align: right; font-size: 17px; font-weight: 750; font-variant-numeric: tabular-nums; } .hx-film small { font-size: 13px; color: var(--muted); } .hx-film .v small { display: block; font-weight: 500; }
+.hx-film p { grid-column: 1 / -1; margin: 2px 0 0; font-size: 14px; color: var(--chalk); }
+.hx-all { font-size: 15px; border-top: 1px solid var(--line); padding-top: 10px; } .hx-all b { font-size: 17px; font-weight: 750; } .hx-m { margin-top: 12px; } .hx-m:first-of-type { margin-top: 0; } .hx-m .row { font-size: 15px; } .hx-m .row > span:last-child { color: var(--muted); font-size: 13px; text-align: right; } .hx-m .row b { font-weight: 750; font-variant-numeric: tabular-nums; }
+.hx-bar { position: relative; height: 8px; margin: 6px 0 0; border-radius: 4px; background: var(--line); } .hx-bar > i { display: block; height: 8px; min-width: 4px; border-radius: 4px; background: var(--accent); } .hx-bar.good > i { background: var(--vale); } .hx-bar.over > i { background: var(--grimm); }
+.hx-bar > u { position: absolute; top: -3px; width: 2px; height: 14px; border-radius: 1px; background: var(--chalk); }
+.hx-money { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; } .hx-money b { font-size: 26px; font-weight: 780; line-height: 1.1; font-variant-numeric: tabular-nums; } .hx-money span { color: var(--muted); font-size: 14px; }
+.hx-pay { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; margin: 12px 0 0; font-size: 14px; } .hx-pay dt { min-width: 0; } .hx-pay dd { margin: 0; text-align: right; font-weight: 650; font-variant-numeric: tabular-nums; } .hx-pay .all { color: var(--muted); font-weight: 500; }
+.hx-list { margin: 0; padding: 0; list-style: none; } .hx-list li { font-size: 15px; padding: 8px 0 8px 20px; position: relative; border-top: 1px solid var(--line); overflow-wrap: anywhere; } .hx-list li:first-child { border-top: 0; padding-top: 0; } .hx-list li::before { content: ""; position: absolute; left: 2px; top: 16px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); } .hx-list li:first-child::before { top: 8px; }
+.hx-sub { margin: 12px 0 6px; font-size: 14px; font-weight: 700; color: var(--muted); }
+.hx-next { padding: 10px 0; border-top: 1px solid var(--line); } .hx-next:first-of-type { padding-top: 0; border-top: 0; } .hx-next small { font-size: 13px; color: var(--muted); } .hx-next b { display: block; font-size: 15px; font-weight: 650; overflow-wrap: anywhere; } .hx-next p { margin: 2px 0 0; font-size: 14px; }
+@media (max-width: 375px) { .hx { gap: 10px; } .hx-hero { padding: 10px 12px; gap: 8px; } .hx-fact { min-height: 50px; padding: 4px 12px; } .hx-fact small { line-height: 1.3; } .hx .nd { padding-top: 8px; } .hx .nd-row { margin-top: 4px; padding: 10px 12px 6px; } .hx .nd-btns { margin-top: 8px; } }      /* a narrow phone: the first thing that waits stands whole above the bar */
+@media (min-width: 1100px) { #home.on:has(> .hx) { display: block; } .hx { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; align-items: start; } .hx > .hx-hero { grid-column: 1 / -1; } .hx > div { gap: 24px; } .hx-facts { grid-template-columns: repeat(4, 1fr); } }
 </style>
 </head>
 <body>
@@ -495,7 +518,7 @@ nav.tabs button[aria-current="true"] svg { color: var(--accent); }
 <script>
 "use strict";
 const MIN = 60e3, H = 3600e3, D = 24 * H;
-/* the SAMPLE snapshot, sample.js beside this file: asked for only when the page is opened as a file, never when served */
+/* the SAMPLE snapshot, sample.js beside this file */
 const sampleSnap = () => typeof DEMO === "object" ? DEMO : new Promise((ok, no) => { const s = document.createElement("script"); s.src = "sample.js"; s.onload = () => ok(DEMO); s.onerror = no; document.head.appendChild(s); });
 
 /* ------------------------------------------------------------------ API adapter */
@@ -585,10 +608,10 @@ function dateWord(d) {      // a calendar date as he reads it: "12 Dec"
   try { return new Date(String(d).slice(0, 10) + "T12:00:00Z").toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "UTC" }); }
   catch (e) { return String(d || ""); }
 }
-/* JOB 23 Part 3: plain words - no Settings cell's name, version date, pull request number or source line on any text he reads.
-   The senders' own words stay; only these tokens are put in plain words, on the drawn text (never inside a tag, an address or his own typing). */
+/* JOB 23 Part 3. plain words - no Settings cell's name, version date, pull request number or source line on any text he reads.
+   The senders' own words stay */
 const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-const PR_TALK = /\b(?:merg(?:e|es|ed|ing)|reject(?:ed)?|pull request)\b|\b(?:change|closed)\s+#\d/i;      // DUET dash 23 mend 4: a text that speaks of a pull request - the build card ("It merges by itself"), his Merge / Reject replies ("closed #41"); never "The #1 Reason", "Episode #12"
+const PR_TALK = /\b(?:merg(?:e|es|ed|ing)|reject(?:ed)?|pull request)\b|\b(?:change|closed)\s+#\d/i;
 function plainWords(t) {
   return String(t == null ? "" : t)
     .replace(/\s*\((?:Settings|Setting|cells?):[^()]*\)/g, "")                                             // "(Settings: the wide lanes' cells)" - a source note
@@ -778,7 +801,7 @@ function balanceCard(b) {     // a balance that is LOW or EMPTY waits for him: l
     ${funding === b.id ? fundBox(b) : ""}
   </article>`;
 }
-function needItems() {       // what waits for him, most urgent first: an empty balance, the cards (a held video, then the nearest default), a low balance
+function needItems() {
   const items = (S.docket || []).slice(), bal = balRows().filter(b => b.state === "LOW" || b.state === "EMPTY");
   const t = c => { const x = new Date(c.default_at || "").getTime(); return isFinite(x) ? x : Infinity; };
   items.sort((a, b) => (b.kind === "held") - (a.kind === "held") || t(a) - t(b));
@@ -805,21 +828,20 @@ function needRow(it) {
   if (expanded.has(c.id)) return `<div class="opened">${caseCard(c, true)}${less(c.id)}</div>`;
   const vs = Object.entries(c.verbs || {}), links = (c.links || []).filter(u => /^https:\/\//.test(u));
   const deadline = c.default_at && isFinite(new Date(c.default_at).getTime());
-  const sub = c.overdue ? String(c.default_label || "") : c.kind === "meta_key_renewal" ? c.default_label : deadline ? `If you don't tap: ${c.default_label} in ${left(c.default_at)}` : "No deadline: it waits for your tap.";      // DASH1 L (4): past its deadline - its own words, never "in now"
+  const sub = c.overdue ? String(c.default_label || "") : c.kind === "meta_key_renewal" ? c.default_label : deadline ? `If you don't tap: ${c.default_label} in ${left(c.default_at)}` : "No deadline: it waits for your tap.";
   const one = vs.length === 1 ? vs[0] : null;      // one tap is enough: the card's answer sits on the row
-  const two = c.kind !== "pick" && vs.length === 2;      // finish-7dec 13 (ONE TAP): a card with two answers (Approve, Remake; Merge now, Reject) shows both on its row
+  const two = c.kind !== "pick" && vs.length === 2;
   const main = c.kind === "pick" ? "" : two ? `<div class="nbtns">${verbButtons(c)}</div>`
     : one ? `<button class="btn ${c.kind === "merge" ? "good" : "primary"}" data-verb="${esc(one[1])}" data-case="${esc(c.id)}" data-label="${esc(one[0])}">${esc(one[0])}</button>`
     : !vs.length && links.length === 1 ? linkButtons(c) : "";
   return nrow(c.id, (c.kind === "held" || c.kind === "expiry" ? "urgent" : "") + (two && !ruled[c.id] ? " two" : ""), headOf(c)[0], sub, main, ruled[c.id]);
 }
 function alarmPart() {
-  if (Array.isArray(S.needs)) return "";       // JOB 23: an alarm with a tap is first in "Needs you"; one with none is under "For your information"
+  if (Array.isArray(S.needs)) return "";
   const al = S.alarms || [];
   return al.length ? `<div class="blk b-alarm"><div class="sec-head"><h2>Alarm</h2><span>${al.length} open</span></div>${al.map(alarmRow).join("")}</div>` : "";
 }
-const NEED_RULE = "Nothing old, nothing already settled, nothing the pipeline decides itself is ever listed here.";
-function planRow(n) {        // JOB 23: one row of "Needs you" - a plain title, three plain lines, its buttons on the row
+function planRow(n) {
   if (Array.isArray(n.rows)) return `<article class="nd-row" id="case-${esc(n.id)}"><h3>${esc(n.title)}</h3>${n.rows.map(planRow).join("")}</article>`;      // CARDS 7: a busy week's decisions in one row
   if (n.kind === "meta_key_renewal") return `<article class="nd-row" id="case-${esc(n.id)}">
     <h3>${esc(n.title)}</h3><p>${esc(n.text)}</p><div class="nd-btns">${linkButtons(n)}</div></article>`;
@@ -832,7 +854,7 @@ function planRow(n) {        // JOB 23: one row of "Needs you" - a plain title, 
   const whole = n.text && n.text !== n.title ? `<details class="nd-more"><summary>Read the whole card</summary><p>${esc(n.text)}</p></details>` : "";
   return `<article class="nd-row ${n.rank === 1 ? "urgent" : ""} ${r ? "done" : ""}" id="case-${esc(n.id)}">
     <h3>${esc(n.title)}</h3>
-    <p class="nd-line"><b>Your tap:</b><span>${esc(n.tap)}</span></p>
+    <p class="nd-line"><b>Your tap:</b><span>${esc(n.means || n.tap)}</span></p>
     <p class="nd-line"><b>It costs:</b><span>${esc(n.cost)}</span></p>
     <p class="nd-line"><b>If you leave it:</b><span>${esc(n.leave)}</span></p>
     ${r ? `<p class="done-note">${ICON.check} ${esc(r.label)}: ${esc(r.note)}</p>` : `<div class="nd-btns">${btns}</div>`}
@@ -840,17 +862,7 @@ function planRow(n) {        // JOB 23: one row of "Needs you" - a plain title, 
     ${whole}
   </article>`;
 }
-function infoPart() {        // JOB 23: what he may like to know, with nothing to tap - five at most, newest first
-  const info = Array.isArray(S.info) ? S.info : [];
-  return info.length ? `<div class="blk nd-info" id="info"><h2>For your information - no tap</h2><ul>${info.map(i => `<li>${esc(i.text)}${linkButtons(i) ? `<div class="nd-btns">${linkButtons(i)}</div>` : ""}</li>`).join("")}</ul></div>` : "";
-}
 function needsPart() {
-  if (Array.isArray(S.needs)) {
-    const items = S.needs;
-    return `<div class="blk b-needs nd" id="needs"><div class="sec-head"><h2>Needs you</h2><span class="nd-count">${items.length}</span><span class="nd-note">only what your tap changes</span></div>
-      ${items.length ? items.map(planRow).join("") : `<div class="card calm">${ICON.check}<p>Nothing needs you. The pipeline follows its safe defaults.</p></div>`}
-      <p class="nd-rule">${NEED_RULE}</p></div>` + infoPart();
-  }
   const items = needItems(), open = items.filter(i => !(i.c && ruled[i.c.id])).length;
   return `<div class="blk b-needs" id="needs"><div class="sec-head"><h2>Needs you</h2><span>${open ? open + " waiting" : "All clear"}</span></div>
     ${items.length ? items.map(needRow).join("") : `<div class="card calm">${ICON.check}<p>Nothing needs you. The pipeline follows its safe defaults.</p></div>`}</div>`;
@@ -880,9 +892,9 @@ function glancePart() {      // four tiles, each one tap from its view
   const chan = `<div class="glance" data-go="videos" data-anchor="channel">${head("videos", "channel", "Channel")}
     ${known(vw.v) ? `<span class="gline muted">Views, 28 days</span><b class="gbig" style="font-size:20px">${short(vw.v)}</b>${delta(vw.change_7d)}` : ""}
     <span class="gline muted">Subscribers</span><b class="gbig" style="font-size:20px">${known(sb.v) ? num(sb.v) : `<span class="muted" style="font-size:15px">no data yet</span>`}</b>${known(sb.v) ? delta(sb.change_7d) : ""}</div>`;
-  return `<div class="blk b-glance"><div class="glance-grid">${needs}${money}${publishedTile(head)}${goal}${chan}</div></div>`;      // JOB 4 (b): what waits for a tap and the month's money first
+  return `<div class="blk b-glance"><div class="glance-grid">${needs}${money}${publishedTile(head)}${goal}${chan}</div></div>`;
 }
-function homeLines() {       // one row "Next up" (JOB 4 (b): what went out is the Published block at the top of Home)
+function homeLines() {
   const v = S.videos || {}, nx = v.next, nr = (S.engine || {}).next_release || {};
   const n = nx || (nr.slot_iso ? { title: nr.title, slot: nr.slot_iso, steps: [] } : null);
   const stage = n && Array.isArray(n.steps) ? ((n.steps.find(x => x && (x.state === "now" || x.state === "held")) || {}).name || "") : "";
@@ -924,6 +936,7 @@ function goalPart() {
 }
 function measuresPart() {      /* PART O O4: his two measures, one line each (absent with MEASURES_ON FALSE) */
   const m = (S.goal || {}).measures || {}, line = (w, x) => x && x.text ? `<p class="small" style="margin-top:12px"><b>${w}</b> ${esc(x.text)}</p>` : "";
+  if ([m.effect, m.efficiency].some(x => x && x.text) && ![m.effect, m.efficiency].some(x => x && /\d (?:of|per)|\u20b9|Rs \d/.test(String(x.text).replace(/per 1,000 views not/g, "")))) return `<p class="small" style="margin-top:12px">What a rupee brings in views and subscribers stands here after the first films.</p>`;
   return line("Effect.", m.effect) + line("Efficiency.", m.efficiency);
 }
 function spark(series) {
@@ -951,11 +964,11 @@ function channelPart() {
   const se = c.series || {};
   return `<div class="blk" id="channel"><div class="sec-head"><h2>Channel</h2><span>${esc(c.name || "")}</span></div>
     ${tiles.length ? `<div class="tiles">${tiles.map(tile).join("")}</div>` : `<div class="card"><p class="empty">No channel numbers yet: they come with the first daily reading.</p></div>`}
-    ${vl ? `<div class="card"><div class="row"><span class="small muted">${esc(c.views_series.label || "Views, last 28 days")}</span><span class="small muted">${esc(c.views_series.src || "")}</span></div>${vl}</div>` : ""}
-    ${spark(se) ? `<div class="card"><div class="row"><span class="small muted">${esc(se.label)}</span><span class="small muted">${esc(se.src || "")}</span></div>${spark(se)}</div>` : ""}
+    ${vl ? `<div class="card"><div class="row"><span class="small muted">${esc(c.views_series.label || "Views, last 28 days")}</span><span class="small muted">read from YouTube</span></div>${vl}</div>` : ""}
+    ${spark(se) ? `<div class="card"><div class="row"><span class="small muted">${esc(se.label)}</span><span class="small muted">${/Scoreboard/.test(se.src || "") ? "read from YouTube" : esc(se.src || "")}</span></div>${spark(se)}</div>` : ""}
     ${kp ? fold("kpis", "How viewers respond", Object.keys(k).length + " numbers", `<div class="kpis">${kp}</div>`) : ""}</div>`;
 }
-function publishedTile(head) {   // JOB 4 (b): what went out and how it did - the newest three, each with its views and its word against his usual
+function publishedTile(head) {
   const v = S.videos || {}, vt = { Strong: "high", Good: "high", Below: "med" };
   const rows = (Array.isArray(v.recent) ? v.recent : []).filter(r => r && r.at).sort((a, b) => String(b.at).localeCompare(String(a.at))).slice(0, 3);
   const row = r => `<div class="prow"><span class="pt"><small class="muted">${r.kind === "short" ? "Short" : "Long video"}${DOT}${esc(ago(r.at))}</small><b>${esc(r.title || "Untitled")}</b></span>
@@ -963,16 +976,80 @@ function publishedTile(head) {   // JOB 4 (b): what went out and how it did - th
   return `<div class="glance wide" id="published" data-go="videos" data-anchor="recent">${head("videos", "recent", "Published")}
     ${rows.length ? rows.map(row).join("") : `<span class="gline muted">Nothing is public yet. The first video shows here with its views.</span>`}</div>`;
 }
-function homeHealth() {      // JOB 23: Home shows health only when it is NOT a green light (failed, missing, old, a run failed) or the pipeline is paused; the full card heads Settled
-  const hs = healthState(), paused = (S.engine || {}).status === "paused";
-  if (hs.k === "ok" && !paused) return "";
-  return `<div class="blk"><div class="card status" id="home-health">
-    ${hs.k === "ok" ? "" : `<p class="fact"><i class="light ${hs.light}" aria-hidden="true"></i><span>${esc(hs.line)}</span> <span class="tag ${hs.cls}">${hs.tag}</span></p>`}
-    ${paused ? `<p class="fact">Paused: every film that is not public yet is held until you resume.</p>` : ""}
-    <button class="lrow" data-go="settled" data-anchor="status"><span class="lt"><b>Health and controls</b><small>${paused ? "Resume is here" : "Which run, and what was read"}</small></span>${ICON.right}</button></div></div>`;
+/* ---- 1 Jan 2027 (his item 1882) */
+const HX = () => FIVE() ? (S.home && typeof S.home === "object" ? S.home : {}) : null;
+const hxRows = x => (x && Array.isArray(x.rows) ? x.rows : []).filter(Boolean);
+const hxNone = x => `<p class="hx-none">${esc((x && x.empty) || "This comes with the next reading.")}</p>`;
+function hxState() {         // is everything running?
+  const st = status(), hs = healthState(), ck = checkedLine();
+  if (st.k === "bad" && !stands() && (S.engine || {}).status === "paused") return { k: "paused", icon: "pause", head: "Paused", line: "Nothing new goes out until you tap Resume. Also: " + st.line };
+  if (st.k === "bad") return { k: "bad", icon: "alert", head: stands() ? "It stands still" : "Something is broken", line: st.line, more: true };
+  if (st.k === "paused") return { k: "paused", icon: "pause", head: "Paused", line: "Nothing new goes out until you tap Resume. " + (ck.warn ? ck.text : "Checked " + ago(S.generated_at) + ".") };
+  if (st.k === "none" || hs.k !== "ok") return { k: "none", icon: "dash", head: "Not sure yet", line: ck.warn ? ck.text : hs.line.replace(/^Health: /, "").replace(/^./, c => c.toUpperCase()) + ".", more: true };
+  return { k: "ok", icon: "check", head: "Everything is running", line: ck.text };
+}
+function hxHero(h) {
+  const st = hxState(), e = S.engine || {}, n = (S.needs || []).filter(x => !ruled[x.id]).length, m = h.money || {}, sb = ((S.goal || {}).bars || []).find(b => b && b.id === "subs") || {}, nx = hxRows(h.next)[0];
+  const fact = (view, anchor, k, v, hot) => `<button class="hx-fact ${hot ? "hot" : ""}" data-go="${view}" data-anchor="${anchor}"><small>${k}</small><b>${v}</b></button>`;
+  const soon = nx ? (nx.when ? esc(dateWord(new Date(new Date(nx.when).getTime() + 5.5 * H).toISOString().slice(0, 10))) + `<small> ${esc(when(nx.when).split(", ").pop())}</small>` : (nx.steps || []).length ? "in the making" : "planned") : "being chosen";
+  return `<div class="card hx-hero"><div class="hx-state ${st.k}" role="status"><i aria-hidden="true">${ICON[st.icon]}</i><div><strong>${st.head}</strong><p>${esc(st.line)}</p></div>${st.more && e.status !== "paused" ? `<button class="btn ghost" data-go="settled" data-anchor="status">Look</button>` : ""}${e.status === "paused" ? `<button class="btn good" data-pause="RESUME">Resume</button>` : ""}</div>
+    <div class="hx-facts">${fact("home", "needs", "Needs you", n ? plural(n, "thing") : "nothing", n)}${fact("home", "hx-next", "Next film", soon)}
+      ${fact("home", "hx-road", "Subscribers", known(sb.v) ? `${num(sb.v)}<small> of ${num(sb.of)}</small>` : "not read yet")}${fact("home", "hx-money", "Left this month", known(m.left) ? inr(m.left) : "not read yet")}</div></div>`;
+}
+function hxNeeds() {
+  const items = S.needs || [];
+  return items.length ? `<div class="blk b-needs nd" id="needs"><div class="sec-head"><h2>Needs you</h2><span class="nd-count">${items.length}</span><span class="nd-note">the most pressing first</span></div>${items.map(planRow).join("")}</div>`
+    : `<div class="card hx-sec" id="needs"><h2>Needs you</h2><p class="hx-none">Nothing needs you now. The pipeline decides by itself.</p></div>`;
+}
+function hxBar(v, of, mark, cls) { const w = x => Math.max(0, Math.min(100, x / of * 100)).toFixed(2); return `<div class="hx-bar ${cls || ""}">${v > 0 ? `<i style="width:${w(v)}%"></i>` : ""}${known(mark) && mark > 0 ? `<u style="left:${w(mark)}%"></u>` : ""}</div>`; }
+function hxWent(h) {         // what went up, and do people stay
+  const w = hxRows(h.went), st = hxRows(h.stay), vt = { Strong: "better than usual", Good: "good", Below: "below usual" };
+  const film = r => `<div class="hx-film"><span><b>${esc(r.title || "Untitled")}</b><br><small>${r.kind === "short" ? "Short" : "Long film"}${DOT}${esc(ago(r.at))}${vt[r.verdict] ? DOT + vt[r.verdict] : ""}</small></span><span class="v">${known(r.views) ? short(r.views) : "-"}<small>${known(r.views) ? "views" : "not read yet"}</small></span>
+    ${r.stay || r.subs > 0 ? `<p>${[r.stay ? esc(r.stay) : "", r.subs > 0 ? "+" + plural(r.subs, "subscriber") : ""].filter(Boolean).join(DOT)}</p>` : ""}</div>`;
+  const keep = r => `<div class="hx-m"><div class="row"><span>${esc(r.label)}: <b>${r.pct}%</b> watched</span><span>${r.aim ? "the line is our aim, " + r.aim + "%" : plural(r.films, "film")}</span></div>${hxBar(r.pct, 100, r.aim, r.aim && r.pct >= r.aim ? "good" : "")}</div>`;
+  const all = ((S.channel || {}).tiles || []).find(t => t && t.id === "views_28" && known(t.v));
+  return `<div class="card hx-sec" id="published"><h2>What went up ${w.length && w[0].read ? `<small>read ${esc(ago(w[0].read))}</small>` : ""}</h2>${w.length ? w.map(film).join("") : hxNone(h.went)}${all ? `<div class="row hx-all"><span>Views, 28 days</span><span><b>${num(all.v)}</b>${known(all.change_7d) && all.change_7d ? ` <small class="muted">${all.change_7d > 0 ? "+" : ""}${num(all.change_7d)} in 7 days</small>` : ""}</span></div>` : ""}<p class="hx-sub">Do people stay?</p>${st.length ? st.map(keep).join("") : hxNone(h.stay)}</div>`;
+}
+function hxRoad() {          // the two bars of YouTube's partner programme, with the day they were read
+  const g = S.goal || {}, by = id => (g.bars || []).find(b => b && b.id === id), rows = [by("subs"), by("hours")].filter(b => b && known(b.of) && b.of > 0), sh = by("shorts"), day = String((S.channel || {}).read || "");
+  const row = b => `<div class="hx-m"><div class="row"><span><b>${known(b.v) ? num(Math.round(b.v)) : "-"}</b> of ${num(b.of)} ${b.id === "subs" ? "subscribers" : "watch hours"}</span><span>${known(b.change_7d) && b.change_7d ? (b.change_7d > 0 ? "+" : "") + num(Math.round(b.change_7d * 10) / 10) + " this week" : ""}</span></div>${hxBar(b.v || 0, b.of, null, b.v >= b.of ? "good" : "")}</div>`;
+  return `<div class="card hx-sec" id="hx-road"><h2>The road to income ${day ? `<small>read ${esc(dateWord(day))}</small>` : ""}</h2>${rows.length ? rows.map(row).join("") + `<p class="hx-none" style="margin-top:10px;font-size:13px">YouTube pays from both bars full${sh && known(sh.of) ? `; instead of the hours, ${short(sh.of)} Shorts views in 90 days count too (now ${known(sh.v) ? short(sh.v) : "-"})` : ""}.</p>` : `<p class="hx-none">It comes with the first daily reading.</p>`}${g.after ? `<p class="hx-none" style="margin-top:6px;font-size:13px">${esc(g.after)}</p>` : ""}</div>`;
+}
+function hxNext(h) {
+  const v = S.videos || {}, mo = v.month || {}, lg = mo.long || {}, sh = mo.shorts || {};
+  const steps = r => (r.steps || []).length ? `<div class="steps" role="list" aria-label="Its stage">${r.steps.map(s => `<div class="step ${esc(s.state || "")}" role="listitem"><i></i><span>${esc(String(s.name).replace(/^./, c => c.toUpperCase()))}</span></div>`).join("")}</div>` : "";
+  const row = r => `<div class="hx-next"><small>${esc(r.what)}</small><b>${esc(r.title)}</b>${r.say ? `<p>${esc(r.say)}</p>` : ""}${steps(r)}</div>`;
+  return `<div class="card hx-sec" id="hx-next"><h2>What comes next ${known(lg.plan) ? `<small>${lg.done || 0} of ${lg.plan} films this month</small>` : ""}</h2>${hxRows(h.next).length ? hxRows(h.next).map(row).join("") : hxNone(h.next)}</div>`;
+}
+function hxMoney(h) {
+  const m = h.money || {}; if (!known(m.spent)) return `<div class="card hx-sec" id="hx-money"><h2>Rupees</h2>${hxNone(m)}</div>`;
+  const d = new Date(new Date(S.generated_at || Date.now()).getTime() + 5.5 * H), days = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate(), today = d.getUTCDate() / days * m.cap, rows = hxRows(m);
+  const most = rows.length > 7 ? 6 : 7, shown = rows.slice(0, most), rest = rows.slice(most).reduce((a, r) => a + r.inr, 0);
+  return `<div class="card hx-sec" id="hx-money"><h2>Rupees, ${esc(m.month)} <small>read ${esc(ago(m.read || S.generated_at))}</small></h2>
+    <div class="hx-money"><b>${inr(m.left)}</b><span>left. ${inr(m.spent)} of ${inr(m.cap)} spent.</span></div>${hxBar(m.spent, m.cap || 1, today, m.spent >= m.cap ? "over" : "")}<p class="hx-none" style="margin-top:6px;font-size:13px">The line is today: ${m.spent <= today ? "the spending is not ahead of the month." : "the spending is ahead of the month."}</p>
+    ${rows.length ? "" : `<p class="hx-none" style="margin-top:10px">Nothing was bought this month yet.</p>`}<dl class="hx-pay">${shown.map(r => `<dt>${esc(r.label)}</dt><dd>${inr(r.inr)}</dd>`).join("")}${rest ? `<dt>Other</dt><dd>${inr(rest)}</dd>` : ""}${m.free ? `<dt class="all">of it paid by free credits</dt><dd class="all">${inr(m.free)}</dd>` : ""}${(m.parts || []).map(p => `<dt class="all">${esc(p.label)}</dt><dd class="all">${esc(p.show)}</dd>`).join("")}</dl>
+    ${(S.money || {}).tile ? `<p class="hx-none" style="margin-top:10px;font-size:13px">${esc(S.money.tile)}</p>` : ""}</div>`;
+}
+function hxLearned(h) {
+  const l = h.learned || {}, li = x => `<li>${esc(x)}</li>`, rows = hxRows(l), f = hxRows(h.found);
+  return `<div class="card hx-sec" id="hx-learned"><h2>Learned and changed by itself <small>7 days</small></h2>${rows.length ? `<ul class="hx-list">${rows.map(li).join("")}</ul>` : hxNone(l)}${f.length ? `<p class="hx-sub">What its own check of the numbers found</p><ul class="hx-list">${f.map(li).join("")}</ul>` : ""}</div>`;
+}
+const hxStops = () => { const a = new Set((S.alarms || []).map(x => x.id)); return (Array.isArray(S.info) ? S.info : []).filter(i => a.has(i.id)); };      // a stop that asks nothing of him: read at once, never folded away
+function hxStopped() {
+  const w = hxStops(), name = i => ((S.alarms || []).find(a => a.id === i.id) || {}).name || "";
+  return w.length ? `<div class="card hx-sec" id="hx-stops"><h2>What stands still</h2><ul class="hx-list">${w.map(i => `<li>${name(i) && !String(i.text).startsWith(name(i)) ? `<b>${esc(name(i))}.</b> ` : ""}${esc(i.text)}${linkButtons(i) ? `<div class="nd-btns">${linkButtons(i)}</div>` : ""}</li>`).join("")}</ul></div>` : "";
+}
+function hxMore() {
+  const stops = hxStops(), info = (Array.isArray(S.info) ? S.info : []).filter(i => !stops.includes(i));
+  return (info.length ? fold("info", "For your information", plural(info.length, "note") + ", no tap", `<ul class="hx-list">${info.map(i => `<li>${esc(i.text)}${linkButtons(i) ? `<div class="nd-btns">${linkButtons(i)}</div>` : ""}</li>`).join("")}</ul>`) : "")
+    + `<div class="blk b-lines"><button class="lrow" data-go="settled" data-anchor="box"><span class="lt"><b>Write to the pipeline</b><small>An idea, a wish, a worry</small></span>${ICON.right}</button></div>`;
+}
+function hxHome(h) {
+  const say = k => guard(k, { hero: () => hxHero(h), needs: hxNeeds, stops: hxStopped, went: () => hxWent(h), road: hxRoad, next: () => hxNext(h), money: () => hxMoney(h), learned: () => hxLearned(h), more: hxMore }[k]);
+  return `<div class="hx">${say("hero")}<div>${["needs", "stops", "went", "road"].map(say).join("")}</div><div>${["next", "money", "learned", "more"].map(say).join("")}</div></div>`;
 }
 function partHome() {
-  if (FIVE()) return (stands() ? `<div class="blk"><div class="card status"><div class="case-top"><span class="tag neg">${ICON.alert}Problem</span></div><p class="line">${esc(stands())}</p></div></div>` : "") + needsPart() + homeHealth() + tilesPart() + `<div class="blk b-lines"><button class="lrow" data-go="settled" data-anchor="box"><span class="lt"><b>Write to the pipeline</b><small>An idea, a wish, a worry: kept word for word</small></span>${ICON.right}</button></div>`;      // JOB 23: the list, the information lines, four tiles; writing one tap away (the status card, Pause with it, heads Health and controls in Settled: the picture's Home)
+  const h = HX(); if (h) return hxHome(h);
   return `<div class="blk b-status">${statusCard()}</div>` + alarmPart() + glancePart() + needsPart() + homeLines();
 }
 
@@ -997,11 +1074,11 @@ function partVideos() {
   const mbar = (label, x) => {
     if (!x || !known(x.plan)) return `<div class="meter"><div class="row"><span>${label}</span><span class="of">no plan read yet</span></div></div>`;
     const done = known(x.done) ? x.done : 0, pct = x.plan > 0 ? Math.min(100, done / x.plan * 100) : 0;
-    const mk = known(x.making) && x.making > 0 ? ` out, ${x.making} in the making,` : (known(x.making) ? " out," : "");      // REVIEW1 A7: "2 out, 2 in the making, of 4" - the count the money door keeps
+    const mk = known(x.making) && x.making > 0 ? ` out, ${x.making} in the making,` : (known(x.making) ? " out," : "");
     return `<div class="meter"><div class="row"><span>${label}</span><span><b>${done}</b> <span class="of">${mk} of ${x.plan}</span></span></div><div class="bar ${done >= x.plan ? "good" : ""}"><i style="width:${pct.toFixed(1)}%"></i></div></div>`;
   };
   const n = nx || (nr.slot_iso ? { title: nr.title, kind: "long", slot: nr.slot_iso, steps: [] } : null);
-  const steps = n && Array.isArray(n.steps) && n.steps.length ? `<div class="steps" role="list" aria-label="Its stage">${n.steps.map(s => `<div class="step ${esc(s.state || "")}" role="listitem"><i></i><span>${esc(s.name)}</span></div>`).join("")}</div>` : "";
+  const steps = n && Array.isArray(n.steps) && n.steps.length ? `<div class="steps" role="list" aria-label="Its stage">${n.steps.map(s => `<div class="step ${esc(s.state || "")}" role="listitem"><i></i><span>${esc({ Uploaded: "Upload", Scheduled: "Date" }[s.name] || s.name)}</span></div>`).join("")}</div>` : "";
   const slots = (P.slots || []).filter(s => s && s.at && (!n || s.at !== n.slot)).slice(0, 4);
   const thumb = r => `<div class="vthumb ${r.kind === "short" ? "short" : ""}">${r.kind === "short" ? "SHORT" : "VIDEO"}${r.thumb && /^api\/thumb\/[A-Z0-9]+\/[ABC]$/.test(r.thumb) ? `<img src="${esc(r.thumb)}" alt="" loading="lazy" data-thumb="1">` : ""}</div>`;
   const vtag = w => ({ Strong: "high", Good: "high", Usual: "", Below: "med", Waiting: "" }[w] ?? "");
@@ -1022,7 +1099,7 @@ function partVideos() {
     ${optRest(rec.slice(0, 5).map(r => r.id).concat(n && n.episode ? [n.episode] : []))}
     <div class="blk"><div class="card" id="recent"><p class="sub" style="margin:0 0 16px">Recent</p>${rows ? `<div>${rows}</div>` : `<p class="empty">No video is public yet. The first appears here with its views.</p>`}
       ${rows ? `<p class="small muted" style="margin:16px 0 0">Views: long videos at 72 hours, Shorts at 7 days. The word compares each with your usual.</p>` : ""}</div></div>
-    ${FIVE() ? `<div class="blk">${planFold()}</div>` : guard("channel", channelPart) + guard("goal", goalPart)}`;      // JOB 23 Part 2: the plan here; goal and channel in Growth
+    ${FIVE() ? `<div class="blk">${planFold()}</div>` : guard("channel", channelPart) + guard("goal", goalPart)}`;
 }
 
 /* ------------------------------------------------------------------ Money */
@@ -1053,11 +1130,11 @@ function balancesBlock() {
       <div><h4>${esc(b.name)} ${stateTag(b.state)}</h4><div class="what">${esc(cap(b.what))}</div></div>
       <div class="left">${known(b.v) ? `<b>${known(b.inr) ? inr(b.inr) : usd(b.v)}</b><small>${known(b.inr) ? "with tax; " + usd(b.v) + " left" : b.id === "github" ? "left this month" : "left"}</small>` : `<b class="small">not counted</b>`}</div></div>
       <p class="small muted" style="margin:8px 0 0">${b.auto ? "Auto-reload is on: the provider tops it up. " : ""}${b.until ? `Enough until about ${esc(dateWord(b.until))}${known(b.videos) ? `, about ${plural(b.videos, "more video")}` : ""}. ` : known(b.videos) ? `About ${plural(b.videos, "more video")}. ` : ""}${esc(b.note || "")}</p>
-      <div class="actions" style="margin-top:8px">${rechargeLink(b)}<button class="btn" data-fund="${esc(b.id)}">${b.id === "github" ? "I raised it" : "I have recharged"}</button></div>
+      ${b.id === "github" && b.state !== "LOW" && b.state !== "EMPTY" ? "" : `<div class="actions" style="margin-top:8px">${rechargeLink(b)}<button class="btn" data-fund="${esc(b.id)}">${b.id === "github" ? "I raised it" : "I have recharged"}</button></div>`}
       ${funding === b.id ? fundBox(b) : ""}</div>`;
   return `<div class="card"><p class="sub" style="margin:0 0 16px">Balances</p><div>${rows.map(row).join("")}</div>
     <p class="small muted" style="margin:16px 0 0">${esc(B.final || "What the pipeline counts. The provider's own page is the final word.")}</p>
-    ${B.credit && B.credit.line ? `<p class="small muted" style="margin:8px 0 0">${esc(B.credit.line)}<br><small>${esc(B.credit.src || "")}</small></p>` : ""}
+    ${B.credit && B.credit.line && !/Today they are closed/.test(B.credit.line) ? `<p class="small muted" style="margin:8px 0 0">${esc(B.credit.line)}<br><small>${esc(B.credit.src || "")}</small></p>` : ""}
     ${"auto_reload" in (S.switches || {}) ? `<div class="switch-row" style="margin-top:8px"><p>Automatic recharge<small>Switch on only after you turned on automatic recharge on fal's and Claude's own pages: the reminders then stop.</small></p>
       <button class="toggle" role="switch" aria-checked="${!!(S.settings || {}).auto_reload}" data-toggle="auto_reload" aria-label="Automatic recharge"></button></div>` : ""}</div>`;
 }
@@ -1130,6 +1207,7 @@ function healthCard() {
   return `<div class="sec-head"><h2>Health</h2><span>${esc(hs.head)}</span></div>
     <div class="card"><p style="display:flex;gap:8px;align-items:center;margin:0 0 8px"><i class="light ${hs.light}" aria-hidden="true"></i><b>${esc(hs.head)}</b> <span class="tag ${hs.cls}">${hs.tag}</span></p>
       <p class="small">${hs.k === "ok" ? "" : esc(hs.line) + ". "}${sentence}</p>
+      ${h.fb_wait ? `<p class="small"><span class="tag med">Waiting</span> ${esc(h.fb_wait)}</p>` : ""}
       ${h.wa_refused ? `<p class="small"><span class="tag neg">Refused</span> ${esc(h.wa_refused)}</p>` : ""}
       ${h.expiry_read === false ? `<p class="small">The renewal dates could not be read this time. They are read again on the next run.</p>` : ""}
       ${events ? `<details class="inline" data-fold="events" ${opened.has("events") ? "open" : ""}><summary>The last ${ev.length} events ${ICON.down}</summary>${events}</details>` : ""}</div>`;
@@ -1176,8 +1254,8 @@ function boxCard() {
   return `<div class="sec-head"><h2>My film idea</h2><span>It is made first</span></div>
     <div class="card"><textarea class="box" id="ideaBox" maxlength="2000" placeholder="A story you want to see as a long film" aria-label="My film idea">${esc(said._idea || "")}</textarea>
       <div class="actions"><button class="btn wide" data-idea="1">Save my film idea</button></div></div>
-    <div class="sec-head"><h2>Write to the pipeline</h2><span>${esc((S.desk || {}).line || "Kept word for word")}</span></div>
-    <div class="card">${(S.desk || {}).memos ? `<p class="small muted">${esc(S.desk.memos)}</p>` : ""}
+    <div class="sec-head"><h2>Write to the pipeline</h2><span>${esc(/^0 of 0 /.test((S.desk || {}).line || "0 of 0 ") ? "Kept word for word" : S.desk.line)}</span></div>
+    <div class="card">
       <textarea class="box" id="inputBox" maxlength="2000" placeholder="Type anything: an idea, a wish, a worry" aria-label="Type anything: an idea, a wish, a worry">${esc(said._box || "")}</textarea>
       <div class="actions"><button class="btn primary wide" data-input="1">Send</button></div></div>
     ${open.length ? `<div class="sec-head"><h2>Open from your inputs</h2><span>${open.length}</span></div>${open.map(openRow).join("")}` : ""}`;
@@ -1212,14 +1290,14 @@ function labFold() {
     <p class="sub">What keeps viewers and what loses them</p>${listOr(rows(L.boosters, "high").concat(rows(L.killers, "neg")), "The retention microscope speaks after a few long videos.")}`);
 }
 function planFold() {
-  const P = S.plan || {}, dk = new Set((S.docket || []).map(c => c.id)), pg = ((S.groups || {}).plan || []).filter(r => !dk.has(r.id));      // finish-7dec 14 (b): the plan group's open rows (a card that asks is in Needs you already)
+  const P = S.plan || {}, dk = new Set((S.docket || []).map(c => c.id)), pg = ((S.groups || {}).plan || []).filter(r => !dk.has(r.id));
   const lines = (P.lines || []).map(l => `<div class="li"><p>${esc(l)}</p></div>`);
   const slots = (P.slots || []).map(s => `<div class="li"><p>${esc(when(s.at))}<br><small>in ${esc(left(s.at))}</small></p><span class="tag">Slot</span></div>`);
   return fold("plan", "The plan", plural(lines.length, "line") + (pg.length ? DOT + plural(pg.length, "note") : ""), `${listOr(lines, "The plan is written at the pipeline's next run.")}
     ${pg.length ? `<p class="sub">Notes from the pipeline</p>${pg.map(openRow).join("")}` : ""}
     <p class="sub">Calendar (India time)</p>${listOr(slots, "No slot is planned yet.")}${noteLines(P)}`);
 }
-function inputsFold() {      // DUET dash 23 mend 4: the text of each input is his own, drawn as he typed it (data-own: plainHTML leaves it alone)
+function inputsFold() {
   const ins = S.inputs || [];
   const chip = v => ({ TAKEN: "high", ANSWERED: "high", PARKED: "med" }[v] || "");
   const rows = ins.map(i => `<div class="li"><p><span data-own>${esc(i.text)}</span><br><small>${esc(i.answer || "Being read: the answer comes on both screens.")}</small><br>
@@ -1233,7 +1311,7 @@ function healthFold() {
   return fold("runs", "Runs and keys", plural(runs.length, "run"), `${listOr(runs, "No run has been read yet.")}<p class="sub">Keys and renewals</p>${listOr(keys, "No renewal date is on file.")}`);
 }
 function partMore() {
-  if (FIVE()) return "";      // JOB 23 Part 2: More is split into Videos, Growth and Settled (no element is drawn twice)
+  if (FIVE()) return "";
   return `<div class="blk">${healthCard()}</div><div class="blk">${controlsCard()}</div><div class="blk">${boxCard()}</div>`
     + `<div class="blk"><div class="sec-head"><h2>More</h2><span>one tap each</span></div>` + decidedFold() + learningFold() + labFold() + planFold() + inputsFold() + healthFold() + `</div>`;
 }
@@ -1244,39 +1322,19 @@ function partGrowth() {       // goal, channel and what the channel learned
   if (!FIVE()) return "";
   return guard("goal", goalPart) + guard("channel", channelPart) + `<div class="blk"><div class="sec-head"><h2>What was learnt</h2><span>one tap each</span></div>` + learningFold() + labFold() + `</div>`;
 }
-const settledRows = () => (Array.isArray(S.settled) ? S.settled : []).filter(r => r && r.why !== "for your information");
-function partSettled() {      // what was decided or closed, newest first, with how; then his inputs and the box; health and controls folded at the end
+const settledRows = () => {      // the same matter closed the same way several times is one line with its count
+  const by = new Map(); for (const r of (Array.isArray(S.settled) ? S.settled : [])) if (r && r.why !== "for your information") { const k = (r.title || "") + "|" + (r.why || ""), x = by.get(k); if (x) x.n++; else by.set(k, { ...r, n: 1 }); }
+  return [...by.values()];
+};
+function partSettled() {
   if (!FIVE()) return "";
   const all = (Array.isArray(S.settled) ? S.settled : []).filter(Boolean), done = settledRows(), old = all.filter(r => r.why === "for your information");
-  const row = r => `<div class="li"><p>${esc(r.title || "")}<br><small>${esc(cap(r.why || ""))}${r.at ? DOT + esc(ago(r.at)) : ""}</small></p><span class="tag ${r.why === "for your information" ? "" : "high"}">${r.why === "for your information" ? "Note" : ICON.check + "Closed"}</span></div>`;
+  const row = r => `<div class="li"><p>${esc(r.title || "")}<br><small>${esc(cap(r.why || ""))}${r.n > 1 ? DOT + r.n + " times" : ""}${r.at ? DOT + (r.n > 1 ? "last " : "") + esc(ago(r.at)) : ""}</small></p><span class="tag ${r.why === "for your information" ? "" : "high"}">${r.why === "for your information" ? "Note" : ICON.check + "Closed"}</span></div>`;
   return `<div class="blk" id="closed"><div class="sec-head"><h2>Settled</h2><span>the last 7 days</span></div>
       <div class="card">${listOr(done.map(row), "Nothing was settled in the last 7 days.")}</div>
       ${old.length ? fold("oldinfo", "Older information", plural(old.length, "line"), listOr(old.map(row), "")) : ""}${decidedFold()}${inputsFold()}</div>
     <div class="blk" id="box">${boxCard()}</div>
     <div class="blk" id="status"><div class="sec-head"><h2>Health and controls</h2><span>one tap each</span></div><div class="b-status">${statusCard()}</div>${fold("health", "Health", healthState().head, healthCard())}${fold("controls", "Controls", "pause, switches, undo", controlsCard())}${healthFold()}</div>`;
-}
-function tilesPart() {        // four tiles, each one tap from its view
-  const head = (view, word) => `<a class="gh" href="#${view}" data-go="${view}" data-anchor="">${word}${ICON.right}</a>`;
-  const v = S.videos || {}, mo = v.month || {}, nx = v.next || null, nr = (S.engine || {}).next_release || {};
-  const of = (x, w) => x && known(x.plan) ? `${known(x.done) ? x.done : 0}<small class="muted"> of ${x.plan} ${w}</small>` : "";
-  const n = nx || (nr.slot_iso ? { title: nr.title, kind: "long", slot: nr.slot_iso } : null);
-  const vids = `<div class="glance" data-go="videos" data-anchor="">${head("videos", "Videos")}
-    <b class="gtwo">${[of(mo.long, "long videos"), of(mo.shorts, "Shorts")].filter(Boolean).join("<br>") || `<small class="muted">no plan read yet</small>`}</b>
-    <span class="gline muted">${n ? "Next: " + (n.kind === "short" ? "a Short" : "a long video") + (n.slot ? ", " + esc(when(n.slot)) : "") : "Nothing is scheduled yet"}</span></div>`;
-  const m = S.money || {}, capv = known(m.cap) && m.cap > 0 ? m.cap : null, spent = known(m.month_spend) ? m.month_spend : null;
-  const low = balRows().filter(b => b.state === "LOW" || b.state === "EMPTY");
-  const money = `<div class="glance ${low.length ? "warn" : ""}" data-go="money" data-anchor="">${head("money", "Money")}
-    <b class="gbig">${spent != null ? inr(spent) : "-"}${capv ? `<small class="muted"> of ${inr(capv)}</small>` : ""}</b>${m.tile ? `<span class="gline muted">${esc(m.tile)}</span>` : ""}
-    <span class="gline ${low.length ? "" : "ok"}">${low.length ? esc(low.map(b => b.name + (b.state === "EMPTY" ? " has run out" : " runs low")).join("; ")) : balRows().length ? "All balances are enough" : "Balances come with the next reading"}</span></div>`;
-  const g = S.goal || {}, bars = (Array.isArray(g.bars) ? g.bars : []).filter(b => b && typeof b === "object");
-  const grow = `<div class="glance" data-go="growth" data-anchor="">${head("growth", "Growth")}
-    <b class="gbig">${known(g.days_left) ? `${g.days_left}<small class="muted"> days left</small>` : "-"}</b>
-    <span class="gline muted">${bars.length ? esc(bars.map(b => b.label).filter(Boolean).join(", ")) : "The goal comes with the first daily reading"}</span></div>`;
-  const sr = settledRows();
-  const sett = `<div class="glance" data-go="settled" data-anchor="">${head("settled", "Settled")}
-    <b class="gbig">${sr.length}<small class="muted"> in 7 days</small></b>
-    <span class="gline muted">${sr.length ? esc(sr.slice(0, 2).map(r => r.title).join(". ")) + (sr.length > 2 ? ". " + plural(sr.length - 2, "more") : "") : "Nothing closed in the last 7 days"}</span></div>`;
-  return `<div class="blk b-glance"><div class="glance-grid">${vids}${money}${grow}${sett}</div></div>`;
 }
 
 /* ------------------------------------------------------------------ render */
@@ -1288,13 +1346,13 @@ function render() {
   if (!S) return;
   const c = S.channel || {};
   $("#name").innerHTML = esc(c.name || "Mission Control") + (API.demo ? ' <span class="sample">SAMPLE</span>' : "");
-  for (const [k, f] of Object.entries(PART)) $("#" + k).innerHTML = plainHTML(guard(k, f));      // JOB 23 Part 3: plain words on every drawn text
+  for (const [k, f] of Object.entries(PART)) $("#" + k).innerHTML = plainHTML(guard(k, f));
   const open = FIVE() ? S.needs.length : (S.docket || []).filter(x => !ruled[x.id]).length + (S.alarms || []).length + balRows().filter(b => b.state === "LOW" || b.state === "EMPTY").length;
   const dot = $("#needDot"); dot.hidden = !open; dot.textContent = open;
   const mlow = balRows().filter(b => b.state === "LOW" || b.state === "EMPTY").length, md = $("#moneyDot"); md.hidden = !mlow; md.textContent = mlow;
   $("#foot").textContent = API.demo ? "SAMPLE data. Served by your relay, this page shows live numbers." : "Taps reach the pipeline in about a minute.";
   document.querySelectorAll("img[data-thumb]").forEach(i => i.addEventListener("error", () => i.remove(), { once: true }));
-  document.querySelectorAll("nav.tabs button").forEach(b => { b.hidden = !views().includes(b.dataset.tab); });      // JOB 23 Part 2: five tabs with the one list, else the older four
+  document.querySelectorAll("nav.tabs button").forEach(b => { b.hidden = !views().includes(b.dataset.tab); });
   if (!views().includes(tab)) tab = tab === "more" ? "settled" : "home";
   show(tab);
 }
@@ -1343,7 +1401,7 @@ async function rule(caseId, label, verb, note) {
   render();
 }
 async function tapVerb(caseId, verb, label) {
-  const g = S.groups || {}, c = (S.docket || []).concat(S.optional || [], S.decided || [], S.alarms || [], (g.inputs || []).concat(g.money || [], g.plan || []).map(r => ({ ...r, title: r.text }))).find(x => x.id === caseId);      // finish-7dec 14: the money and plan rows' taps too
+  const g = S.groups || {}, c = (S.docket || []).concat(S.optional || [], S.decided || [], S.alarms || [], (g.inputs || []).concat(g.money || [], g.plan || []).map(r => ({ ...r, title: r.text }))).find(x => x.id === caseId);
   if (!c) return;
   if (/^DISCUSS\|/.test(verb)) {
     if (S.whatsapp) window.open("https://wa.me/" + encodeURIComponent(S.whatsapp) + "?text=" + encodeURIComponent("Discuss: " + c.title), "_blank", "noopener");
@@ -1361,7 +1419,7 @@ async function sendWords(text, card, clear) {      // his words reach the desk; 
   if (r.ok && (API.demo || (r.stored && r.id))) { clear(); toast("Saved word for word. The answer comes on both screens" + (API.demo ? " (sample)." : ".")); if (!API.demo) { sentIds[r.id] = Date.now(); setTimeout(load, 75e3); } }
   else toast(r.error || "That did not go through.", 4000);
 }
-async function fund(id, sure) {     // "I have recharged": the balance the provider's own page shows now (REVIEW1 A2; "I raised it": the USD added), through the tap FUNDED|<service>|<USD> (dash.route); it is money: the sum is shown first, `sure` = his second tap
+async function fund(id, sure) {
   const b = balRows().find(x => x.id === id); if (!b) return;
   const box = [...document.querySelectorAll("input[data-fund-amt]")].find(i => i.dataset.fundAmt === id), gh = id === "github";
   const v = sure ? (fundAsk && fundAsk.id === id ? fundAsk.v : NaN) : typedUsd((box && box.value) || said["fund:" + id] || "");

@@ -141,6 +141,6 @@ def test_switched_off_it_asks_nothing(setting):
 def test_the_daily_look_at_ideas_runs_it(monkeypatch):
     seen = []
     monkeypatch.setattr(IP, "prove", lambda now=None, ask=None, fetch=None: seen.append(now))
-    monkeypatch.setattr(CI, "ideas_on", lambda: True); monkeypatch.setattr(CI, "needed", lambda: 0)
+    monkeypatch.setattr(CI, "ideas_on", lambda: True); monkeypatch.setattr(CI, "needed", lambda now=None: 0)
     CI.weekly([], NOW, lambda *a, **k: "{}")
     assert seen == [NOW]

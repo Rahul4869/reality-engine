@@ -33,7 +33,7 @@ CAST = {      # a figure's own voice, by its kind (storyshort.VOICES): a name of
     "CHILD": "Jade",
     "NARRATOR": "",      # the voice that tells the Shorts, whichever it is (storyvoice.voices)
 }
-ROOMS = ((r"car park", "street"), (r"cafe|restaurant|party|bar\b|dinner|crowd|guests|school|class|market|square", "talk"), (r"rain|storm", "rain"), (r"\bpark\b|garden|pigeons?\b|birds?\b", "park"), (r"wind|sky|roof|cliff|sea\b|beach|mountain", "wind"), (r"fountain|water|river|pool|shower|\bbath\b", "water"),
+ROOMS = ((r"car park", "street"), (r"cafe|restaurant|party|bar\b|dinner|crowd|guests|school|class|market|square", "talk"), (r"rain|storm", "rain"), (r"\bpark\b|garden|pigeons?\b|birds?\b", "park"), (r"wind(?!ow)|sky|roof|cliff|sea\b|beach|mountain", "wind"), (r"fountain|water|river|pool|shower|\bbath\b", "water"),
          (r"street|traffic|city|crossing|road|car\b|train|bus\b|station", "street"), (r"hospital|clinic", "ward"), (r"office|shop|store|lift|kitchen", "hum"), (r"", "air"))
 ROOTS = {"PLAYFUL": 60, "EPIC": 50, "TENDER": 57, "MYSTERY": 52}
 
@@ -195,7 +195,9 @@ def score(st, clock, total):
 
 
 # ------------------------------------------------------------------ the sounds themselves
-def room_kind(words): return next(k for rx, k in ROOMS if re.search(rx, str(words or "").lower()))
+def room_kind(words):
+    from whatifs import breath as BR
+    new = BR.new_sound(); return next(k for rx, k in ROOMS if re.search(rx if new else rx.replace("wind(?!ow)", "wind"), str(words or "").lower()))
 
 PLACE = {"talk": "cafe", "wind": "high_wind", "water": "river", "hum": "office"}      # a kind of room whose recording has another name than the kind
 def place(words):

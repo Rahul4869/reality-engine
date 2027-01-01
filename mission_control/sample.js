@@ -44,7 +44,7 @@ const DEMO = {
     credit: {}, savings: { line: "", src: "Cost_Log, Cache_Stats, Decisions" } },
   health: { expiring: [ { name: "Google sign-in (YouTube upload)", date: "2027-01-14" }, { name: "Meta page key (WhatsApp)", date: "2027-02-20" } ],
             last_runs: [ { workflow: "tick", ok: true, at: iso(now - 6 * MIN) }, { workflow: "learn", ok: true, at: iso(now - 5 * H) }, { workflow: "money", ok: true, at: iso(now - 9 * H) } ],
-            read: "ok", note: "", expiry_read: true, wa_refused: "" },
+            read: "ok", note: "", expiry_read: true, wa_refused: "", fb_wait: "" },
   settings: { localizations: false, visual_lab: true, facts_watch: true },
   acks: [], whatsapp: "",
   alarms: [],
@@ -107,11 +107,11 @@ DEMO.money.whatsapp = { spent: 6, cap: 100, templates: 6, replies: 14, free_left
 DEMO.money.machine = { line: "Machine time (GitHub): USD 4.12 of 12.00 used this month. The clock and your taps need about USD 5.30 more until 1 Jan. At this pace it lasts the month.", tag: "", src: "GitHub Actions job times, counted by the pipeline" };
 DEMO.money.treasury = { note: "The savings line is below. Once a month the recharge advice comes in your morning message: each balance, how long it lasts and one suggested top-up. It needs nothing from you." };
 DEMO.needs = [      // JOB 23: the one list in his order - the picture he approved: two rows, two information lines (a file:// view shows it)
-  { id: "d-hold", kind: "contract_hold", rank: 1, title: "'What If You Could Take Back Any Mistake?' is held by a check", tap: "Rewrite or Approve anyway or Discuss",
+  { id: "d-hold", kind: "contract_hold", rank: 1, title: "'What If You Could Take Back Any Mistake?' is held by a check", tap: "Rewrite or Approve anyway or Discuss", means: "Rewrite: its story is written again. Approve anyway: it goes out. Discuss: a talk opens, nothing changes.",
     cost: "Fix or Rewrite uses a little of the month's money; the other answers cost nothing", leave: "the video stays where it is; nothing goes out", due: iso(now + 20 * H), created: iso(now - 40 * MIN),
     verbs: { "Rewrite": "ACT|d-hold|0", "Approve anyway": "ACT|d-hold|1", "Discuss": "ACT|d-hold|2" }, links: [],
     text: "'What If You Could Take Back Any Mistake?' is held at the script check: nothing goes public. It did not pass: the third picture does not show what the voice says." },
-  { id: "d-short", kind: "special_ready", rank: 2, title: "'What If Your Shadow Did What You Really Want?' is ready", tap: "Approve or Remake", cost: "Approve costs nothing; Remake makes a new one from the month's money",
+  { id: "d-short", kind: "special_ready", rank: 2, title: "'What If Your Shadow Did What You Really Want?' is ready", tap: "Approve or Remake", means: "Approve: it goes out. Remake: it is made once more.", cost: "Approve costs nothing; Remake makes a new one from the month's money",
     leave: "it is posted by itself in 6 hours", due: iso(now + 6 * H), created: iso(now - 2 * H), verbs: { "Approve": "ACT|d-short|0", "Remake": "ACT|d-short|1" }, links: [] } ];
 DEMO.info = [
   { id: "d-i1", kind: "pipeline_stop", text: "Production paused for one hour: a health check failed and is being retried.", at: iso(now - 20 * MIN), links: [] },
@@ -120,3 +120,18 @@ DEMO.settled = [
   { id: "d-s1", kind: "build_ready", title: "A change to the pipeline is ready", why: "closed by itself: merged on GitHub", at: iso(now - 5 * H) },
   { id: "d-s2", kind: "model_new", title: "A newer model appeared", why: "closed by itself: the newer version is already in use", at: iso(now - 30 * H) },
   { id: "d-s3", kind: "pick", title: "Pick the cover for What If Time Stopped While You Held Your Breath?", why: "you answered B", at: iso(now - 26 * H) } ];
+DEMO.home = {        // 1 Jan 2027 (item 1882): the first screen's five answers (whatifs/face.py home())
+  at: iso(now - 4 * MIN),
+  went: { rows: [
+    { id: "EP202612051400", kind: "long", title: "What If Time Stopped While You Held Your Breath?", at: iso(now - 29 * H), views: 5120, verdict: "Strong", src: "Lifetime", read: iso(now - 3 * H), pct: 43, subs: 41, stay: "43% watched, about 5 min 50 s" },
+    { id: "SH202612041000", kind: "short", title: "What If Your Shoes Gave Away Your Crush?", at: iso(now - 2 * D), views: 18400, verdict: "Good", src: "Lifetime", pct: 81, subs: 12, stay: "81% watched, about 39 seconds" },
+    { id: "SH202612021000", kind: "short", title: "What If Everyone Heard The Song In Your Head?", at: iso(now - 4 * D), views: 9600, verdict: "Below", src: "Lifetime", pct: 64, subs: 0, stay: "64% watched, about 33 seconds" } ], empty: "" },
+  stay: { rows: [ { id: "long", label: "Long films", pct: 41, films: 2, views: 7360, aim: 40, say: "People watch 41 percent of a long film (our aim: 40).", src: "Lifetime" }, { id: "short", label: "Shorts", pct: 75, films: 3, views: 28000, aim: 0, say: "People watch 75 percent of a Short.", src: "Lifetime" } ], empty: "" },
+  next: { rows: [
+    { what: "Long film", title: "What If You Could Read Minds On A First Date?", when: iso(now + 28 * H + 12 * MIN), say: "Finished. It opens on YouTube on Sat 12 Dec at 19:30.", steps: [] },
+    { what: "Long film", title: "A City Where Nobody Can Lie", when: "", say: "Now its pictures are being painted.",
+      steps: [ { name: "Story", state: "done" }, { name: "Voice", state: "done" }, { name: "Pictures", state: "now" }, { name: "Scenes", state: "" }, { name: "Check", state: "" }, { name: "Public", state: "" } ] } ], empty: "" },
+  money: { month: "December", spent: 2140, cap: 6370, left: 4230, free: 820, rows: [ { label: "Stories, writing and checks", inr: 905 }, { label: "Moving scenes", inr: 560 }, { label: "Pictures", inr: 340 }, { label: "Voices", inr: 190 }, { label: "Music and sounds", inr: 139 }, { label: "Messages to you", inr: 6 } ],
+    all_spent: 2140, all: 20000, parts: [ { label: "GitHub's machines", show: "at most Rs 2,000" } ], read: iso(now - 4 * MIN), src: "Cost_Log and the bills" },
+  learned: { rows: [ "New rule for Shorts: the first picture shows the deed itself, not the place.", "Posts one hour later: the last ten films had more viewers after 20:00.", "A small change of the pipeline went in after its checks (and 2 more)." ], empty: "" },
+  found: { rows: [ "Two films cost twice what they should. Its mend was asked of the Repair Bot." ], empty: "" } };

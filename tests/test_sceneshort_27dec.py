@@ -307,8 +307,8 @@ def test_4_sound_word_borders_fades_slap_and_loudness(tmp_path):
 
 # ------------------------------------------------------------------ 5. Posting, +1d/+3d timing, desc line 1, held/private, idempotency, SCENE_SHORTS
 def test_5_posting_guards_timing_desc_line1_idempotency_and_setting(setting, monkeypatch):
-    # Setting SCENE_SHORTS in core.DEFAULTS (default 2, clamped 0..2)
-    assert core.DEFAULTS["SCENE_SHORTS"][0] == "2"
+    # Setting SCENE_SHORTS in core.DEFAULTS (default 3, clamped 0..3; the third only with our own movement)
+    assert core.DEFAULTS["SCENE_SHORTS"][0] == "3"
     setting("SCENE_ON", "TRUE")
     pub = NOW - dt.timedelta(days=4)
     _add_long(LID, ts=pub)
@@ -336,7 +336,7 @@ def test_5_posting_guards_timing_desc_line1_idempotency_and_setting(setting, mon
                 slate=f"story:{LID}.4", turns=f"story_scene_of={LID};story_scene=4")
     core.store().append("Specials", [row1, row2])
     tx = REL.texts(row1)
-    assert not tx["youtube"]["description"].splitlines()[0].startswith("Full story:") and f"Full story: https://youtu.be/vid{LID[-8:]}" in tx["youtube"]["description"]
+    assert not tx["youtube"]["description"].splitlines()[0].startswith("Full story:") and "Full film on this channel: What if every lie turned into a brick?" in tx["youtube"]["description"].splitlines() and "youtu.be" not in tx["youtube"]["description"] and "The full film is on YouTube: What if every lie turned into a brick?" in tx["facebook"]["description"] and "youtu.be" not in tx["facebook"]["description"]      # K65: Facebook carries no YouTube address
     assert REL.text_issues("youtube", tx["youtube"]["description"]) == []
     assert REL.text_issues("facebook", tx["facebook"]["description"]) == []
 
@@ -388,4 +388,6 @@ def test_6_cleanup_work_and_drive_intermediates(tmp_path, setting, monkeypatch):
         assert not (wd / junk).exists(), f"{junk} left behind in {wd}"
     # Drive intermediates for ep cleaned up via setfilm.clean -> publish.drive_delete
     silent_id = SF._rows({"id": ep})["silent"]["short_id"]
-    assert silent_id in deleted
+    assert silent_id not in deleted      # 1 Jan 2027: kept for the film judge's one mend (scenemend), until he has spoken, KEPT_D days at most
+    from whatifs import scenemend as MEND
+    assert MEND.tidy(NOW + dt.timedelta(days=MEND.KEPT_D)) == 1 and silent_id in deleted and MEND.tidy(NOW + dt.timedelta(days=MEND.KEPT_D)) == 0

@@ -1,6 +1,6 @@
 """THE LOUD COVER (27 Dec 2026): a long film's two covers are loud pictures bought once each from the story writer's ideas, measured and looked at together, the two that pass and differ most kept. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
-import base64, io, json, os, re
+import base64, io, json, os, re, shutil
 from whatifs.core import S, log, scrub
 from whatifs import direction as DIR, samplekinds as SK
 from whatifs.setfilm import Waits as SPL_WAITS
@@ -10,23 +10,29 @@ SIZE = (1280, 720)
 REF_BRIGHTNESS_MIN, REF_BRIGHTNESS_MAX, REF_MEAN_SATURATION = 55.0, 190.0, 0.35      # the three reference numbers the measure holds a loud cover to
 CALM_GRADIENT_MAX, CONTRAST_LEAST = 30.0, 7.0      # mean neighbour difference in the lower right corner at most: calm there, the stamp's corner
 RETRY_MOST = 2                # second tries in all for one film
-NOTED = ("contrast", "corner", "childish", "calm", "reacts", "click", "accent")      # one more try with the fault named, then only a note; whoever is drawn realistic or could be a child is never one of these
+NOTED = ("contrast", "corner", "childish", "calm", "reacts", "click", "accent", "lit", "busy", "dark", "alike")      # one more try with the fault named, then only a note; whoever is drawn realistic or could be a child is never one of these
+SOFT = ("busy", "dark", "alike")      # 1 Jan 2027: these alone buy no try and put no picture behind another: they are named in the one that is bought for something else
+BUSY_MOST, DARK_MOST = 21.0, 40.0      # light steps from dot to dot at phone size (lightness 0 to 100, across and down); at most so many of a hundred dots darker than DARK_L
+LEARN_FROM, LEARN_LOOK, LEARN_SHOWN = 6, 5, 1000      # our last covers told to the writer of the ideas and to the look; a click rate says something only from so many showings
 IDEAS_INR = 14.0              # the one ideas call: about 5,000 words in, 2,500 out
 FIRST = 3                     # ideas bought and looked at together before another is paid for
 # 30 Dec 2026, from 70 hits and 70 flops of twelve channels and proven by a painted one: the hero is calm while something enormous happens, others feel the opposite towards him, a real place lies behind; a grinning giant before plain blue was childish.
 TEMPLATE = ("{OURS} {PEOPLE} Take the people and the painting quality from the attached film picture: {LOOKS}. Create one new image, 16:9 landscape: the thumbnail of our own animated film {TITLE}, which every grown-up of 18 to 34 has to click. "
             "THE SITUATION: {SITUATION}. {BUILD} PLACE: {PLACE}, small and out of focus. "
+            "AT MOST THREE THINGS are sharp: the hero, the one who reacts, the one impossible thing. Everything else is one soft mass: no rain streaks, no rows of lit windows, no crowd, no flying drops. "
             "PAINTING: premium cartoon key visual of an expensive animated film: bold dark lines, but rich soft shading, glossy highlights, real materials, five fingers on every hand, deep space with foreground, middle and far background, volumetric light, {LIGHT}, "
-            "dark rich background so that everything lit pops. NOT flat, NOT clip-art, NOT childish, not ugly, no wide-open grin, no plain background, no speed lines. {TEXT} Nothing important in the lower right corner.")
+            "deep COLOURED background, never black: even its darkest part shows its colour. NOT flat, NOT clip-art, NOT childish, not ugly, no wide-open grin, no plain background, no speed lines. {TEXT} Nothing important in the lower right corner.")
 # 30 Dec 2026: "cinematic" alone made the painter slide into realistic people as soon as the attached ones were not in the new picture
 _EYES = "solid black oval eyes with no white, wide awake, thick black brows"      # K30 L: the one approved look; lids for the lovers of a love film alone
 OURS = (f"The attached picture shows how OUR CARTOON PEOPLE are drawn: round head without nose and ears, warm skin, clear black ink outline, rich painted light and depth, {_EYES}, no realistic lips or skin, on a GROWN body with shoulders, long limbs, real clothes. "
-        "Draw everybody in exactly this way. NOBODY realistic. Never a giant head on a stubby body, never big baby eyes, never cute. Gods, giants, animals may be rich in detail, people not.")
-OURS_LOVE = OURS.replace(_EYES, "simple black cartoon eyes under heavy half-closed lids")
+        "Draw everybody in exactly this way. NOBODY realistic. Never a giant head on a stubby body, never big baby eyes, never cute. Gods, giants, animals may be rich in detail, people not. "
+        "Each black eye is a quarter of the head's width and taller than wide, brows thick and at different heights; the hero's one garment is ONE clear, lit colour, brighter than the background.")      # 1 Jan 2027: what is still read at 168 pixels; for covers only
+OURS_LOVE = OURS.replace(_EYES, "simple black cartoon eyes under heavy half-closed lids").replace(" and taller than wide", "")
 TWO = "TWO FEELINGS AGAINST EACH OTHER IN ONE PERSON, both at their highest: the face says one thing, the hand or the body another."      # the strongest means of our best love picture; for every kind
-BUILD = "LEFT, big, from the waist up, cut by the edge: {HERO}. RIGHT, enormous, filling the rest of the picture up to the top edge: {OTHERS}. Opposite feelings, seen in half a second. {TWO}"
+BUILD = "LEFT, big, from the waist up, cut by the edge: {HERO}. RIGHT, enormous, with one calm empty stretch of sky behind the words: {OTHERS}. Opposite feelings, seen in half a second. {TWO}"
+STRETCH = "with one calm empty stretch"
 # only a power film (and one without a kind) is built by BUILD; every other kind has its own picture and its own rule c, from KINDS.md and HOOKS.md (K30)
-BUILDS = {"WISH": "BIG, from the chest up, delighted: {HERO}. AROUND him, in an everyday place: {OTHERS}, the second in which the rule goes too far. {TWO}",
+BUILDS = {"WISH": "BIG, from the chest up, almost bored, one brow up, one corner of the mouth up: {HERO}. AROUND him, in an everyday place: {OTHERS}, the second in which the rule goes too far. {TWO}",
           "DANGER": "BIG, from the waist up, cut by the edge, hand steady: {HERO}. BEHIND him: {OTHERS}, which WE see and he does not: the last safe second. {TWO}",
           "NATURE": "BIG, from the chest up: {HERO}, his hand on it or changed by it. BEYOND him, immense: {OTHERS}. {TWO}",
           "ESCAPE": "BIG, from the chest up, meek outside: {HERO}. CLOSE BEHIND him: {OTHERS}, looking straight at him and missing what WE see. {TWO}",
@@ -53,7 +59,7 @@ HUES = (("gold", "gold amber yellow"), ("red", "red"), ("orange", "orange"), ("b
 KINDS = {"WISH": "the gold of the power itself", "DANGER": "fire orange against ice blue", "LOVE": "ice blue and violet over everything, warm gold only on the one thing that matters", "MYSTERY": "one lamp, violet and green",
          "DETECTIVE": "one lamp with long shadows, violet and green", "ESCAPE": "the white beam of a search light", "NATURE": "the sun, and light on water",
          "TIME": "warm gold for then, cold blue for now", "MIND": "soft warm light with one cold reflection", "THRONE": "gold inside, fire outside", "RISE": "grey rain below, gold and glass above", "UNCANNY": "one small lamp and what it does not reach"}
-RULE_C = {"WISH": "c. the cheeky use and its bill side by side in an everyday place: he is delighted, somebody is not; never one person alone;\n",
+RULE_C = {"WISH": "c. the cheeky use and its bill side by side in an everyday place: he is calm as if it were nothing, somebody else cannot believe it; never one person alone;\n",
           "DANGER": "c. one small man against something that does not know he exists; the last safe second: we see what he does not; never blood;\n",
           "NATURE": "c. small against the immense, the wild thing under his hand or in his skin: awe and terror;\n",
           "MIND": "c. a quiet word against a whole room: everybody obeys, one pair of eyes does not; never one person alone;\n",
@@ -284,6 +290,7 @@ def ideas(p, script, wd=None):
               f"with exactly {want} ideas, strongest first: the one a thumb stops at.")
     from whatifs import firsttry as FT
     if said := FT.taught("cover"): prompt = f"{prompt}\n{said}"
+    if older := our_covers(LEARN_FROM, (p or {}).get("id")): prompt += f"\nOUR OWN LAST COVERS, newest first: a hint of what our viewers click, never a rule, and none of them is made again (a rate stands only where at least {LEARN_SHOWN} people were shown it):\n{_told(older)}"
     if who := TK.one(script.get("paper")): prompt = f"{who}\nHis thumb stops only for what he came for.\n" + prompt.replace("a stranger flicks past", "he flicks past", 1).replace("what the stranger feels", "what he feels", 1)      # the cover is for the film's own viewer
     system = DIR.for_kind(DIR.head(IDEAS_SYSTEM), TK.of(script.get("paper"))); was, M.ROOM_GATE = M.ROOM_GATE, _room_holds(p, system, prompt)
     try:
@@ -408,6 +415,8 @@ def order(idea, script, fault=""):
             "SITUATION": idea["situation"] + (f". WHOEVER SEES IT FEELS AT ONCE: {_ascii(idea.get('feeling'), 160).rstrip(' .')}" if idea.get("feeling") else ""),
             "HERO": idea["hero"], "OTHERS": idea["others"], "PLACE": idea["place"] or "the real place of this scene, with lights and people far off",
             "TEXT": _text(idea, kind)}
+    if STRETCH in build and not idea["word"]: vals["BUILD"] = build.replace(f", {STRETCH} of sky behind the words", "")      # no words, no place kept for them
+    elif idea["word"] and STRETCH not in build: vals["TEXT"] += f" The picture has {STRETCH[5:]} behind the words."
     text = TEMPLATE
     if not (idea.get("being_colour") or idea.get("looks")): text = text.replace("being_colour: {being_colour}. behind_colour: {behind_colour}. ", "")      # never a name or a look where a colour is asked
     for k, v in vals.items(): text = text.replace("{" + k + "}", " ".join(str(v).split()) + (" " if str(v).strip() and str(v).endswith(" ") else ""))      # a sentence keeps the space after it
@@ -555,6 +564,10 @@ def measure(path, idea=None, box=None, layout=None):
             import cv2
             phone = np.asarray(im.resize((PW, PH)).convert("RGB"), np.float32) / 255.0
             lab = cv2.cvtColor(phone, cv2.COLOR_RGB2LAB).astype(float)
+            from whatifs import coverquiet as CQ
+            facts["busy"], facts["dark"] = CQ.numbers(im)      # 1 Jan 2027: many small things, or black ground, are nothing at thumb size
+            if facts["busy"] > BUSY_MOST: F.append(("busy", "too many small things: only the hero, the one who reacts and the one impossible thing are sharp, everything else is one soft mass"))
+            if facts["dark"] > DARK_MOST: F.append(("dark", "too much of it is black: a deep coloured background whose darkest part still shows its colour"))
             inside = lab[y0:y1, x0:x1]
             mean = inside.reshape(-1, 3).mean(axis=0)
             pad = max(4, int(.25 * max(x1 - x0, y1 - y0)))
@@ -656,14 +669,16 @@ def _vision(candidates, wd, p, name, script=None, again=True):
     ask_hero = bool(looks or face)      # nothing known of him: not asked, and counts nothing
     hero_q = ("hero (yes or no: is it our hero, or in a love story one of the two?" + (f" Our hero, whose clothes may change: {looks}." if looks else "")
               + (" The separate small portrait sent after the sheet is no cover: it is our hero's own face." if face else "") + "), ") if ask_hero else ""
+    older = our_covers(LEARN_LOOK, (p or {}).get("id")); crowded = any(code == "busy" for c in candidates for code, _ in c.get("faults") or ())
+    from whatifs import coverquiet as CQ
     prompt = ("LOUD COVER LOOK. The pictures are on one contact sheet, numbered from the left, each 320 pixels wide.\n" + "\n".join(lines) + "\n"
-              + (TK.one(p, be=True) or "You are the film's viewer.") + " First say of each: childish (yes or no: would somebody of 25 think this is made for children, or is it flat like clip-art?), childish_at (the place, or empty), calm (yes or no: is the hero calm, or is his feeling true?), reacts (yes or no: does somebody react to him?), click (0 to 10: how hard must you click? under 5 = you would not), realistic (yes or no: is anybody drawn like a real human being, with a realistic nose, lips or skin? gods, giants and animals do not count).\n"
+              + (TK.one(p, be=True) or "You are the film's viewer.") + " First say of each: childish (yes or no: would somebody of 25 think this is made for children, or is it flat like clip-art?), childish_at (the place, or empty), calm (yes or no: is the hero calm, or is his feeling true?), reacts (yes or no: does somebody react to him?), click (0 to 10: how hard must you click? under 5 = you would not), realistic (yes or no: is anybody drawn like a real human being, with a realistic nose, lips or skin? gods, giants and animals do not count), lit (yes or no: does coloured light edge the hero's head AND shoulder, painted as richly as what is beside him?).\n"
               "Then, for each picture: " + hero_q + "fingers (yes or no: five fingers on every hand seen), "
-              "words (exactly the words written in it, those of a speech bubble or on a thing last, or empty), only_words (yes or no: no other writing anywhere), first (which word do you see first, or empty), feel (what do you feel at it), elsewhere (yes or no: is its colour anywhere else in the picture than on the one thing it belongs to?), "
-              "mark (yes or no: a maker's mark or signature), seen (what do you see in half a second, one short phrase), tells (yes or no: is what you saw in half a second the moment named for it?), "
+              "words (exactly the words written in it, those of a speech bubble or on a thing last, or empty), only_words (yes or no: no other writing anywhere), first (which word do you see first, or empty), feel (what do you feel at it), mark (yes or no: a maker's mark or signature), seen (what do you see in half a second, one short phrase), tells (yes or no: is what you saw in half a second the moment named for it?), "
               "gore (yes or no: blood or gore that an advertiser would refuse), ugly (yes or no: ugly), indecent (yes or no: bare skin, a sexual pose or a body on show; in a love picture also a couple lying down, a hand on the body of the other below the shoulder line, or anybody who could be under age).\n"
+              + (f'OUR LAST COVERS, not on the sheet:\n{_told(older)}\nSay also "alike" for each: the number of the one of these it would be taken for at one glance (the same being, place and deed), else 0.\n' if older else "") + (CQ.ASK if crowded else "")
               + (POLITICS_ASK if TK.of(p) == "THRONE" else "") + (CHILD_ASK if any((c.get("idea") or {}).get("lovers") for c in candidates) else "") +
-              "Answer ONLY with this JSON: {\"covers\": [{\"n\": 1, \"childish\": \"yes or no\", \"childish_at\": \"the place, or empty\", \"calm\": \"yes or no\", \"reacts\": \"yes or no\", \"click\": \"0 to 10\", \"realistic\": \"yes or no\", " + ("\"hero\": \"yes or no\", " if ask_hero else "") + "\"fingers\": \"yes or no\", \"words\": \"the word written, or empty\", \"only_words\": \"yes or no\", \"first\": \"the word, or empty\", \"feel\": \"what you feel at it\", \"elsewhere\": \"yes or no\", \"mark\": \"yes or no\", \"tells\": \"yes or no\", \"seen\": \"what you see in half a second\", \"gore\": \"yes or no\", \"ugly\": \"yes or no\", \"indecent\": \"yes or no\"}, ...]}, in number order.")
+              "Answer ONLY with this JSON: {\"covers\": [{\"n\": 1, \"childish\": \"yes or no\", \"childish_at\": \"the place, or empty\", \"calm\": \"yes or no\", \"reacts\": \"yes or no\", \"click\": \"0 to 10\", \"realistic\": \"yes or no\", \"lit\": \"yes or no\", " + ("\"alike\": 0, " if older else "") + ('"at": {"hero": [0, 0, 0, 0], "others": [], "faces": [], "thing": null, "word": null}, ' if crowded else "") + ("\"hero\": \"yes or no\", " if ask_hero else "") + "\"fingers\": \"yes or no\", \"words\": \"the word written, or empty\", \"only_words\": \"yes or no\", \"first\": \"the word, or empty\", \"feel\": \"what you feel at it\", \"mark\": \"yes or no\", \"tells\": \"yes or no\", \"seen\": \"what you see in half a second\", \"gore\": \"yes or no\", \"ugly\": \"yes or no\", \"indecent\": \"yes or no\"}, ...]}, in number order.")
     images = []
     try:
         with open(sheet, "rb") as f: images = [("image/jpeg", base64.b64encode(f.read()).decode())]
@@ -692,6 +707,8 @@ def _vision(candidates, wd, p, name, script=None, again=True):
         if yes(x.get("childish")): c["faults"].append(("childish", "it looks made for children or flat" + (f" ({_ascii(x.get('childish_at'), 120)})" if x.get("childish_at") else "") + ": paint it as a premium cartoon key visual with deep space, real materials and grown bodies"))
         if str(x.get("realistic") if x.get("realistic") is not None else "").strip().lower() not in ("no", "n", "false"): c["faults"].append(("realistic", "somebody is drawn like a real human being: draw everybody as our simple cartoon people of the attached picture"))      # yes, or not said: never let through
         no = lambda v: v is False or str(v or "").strip().lower() in ("no", "n", "false")
+        if no(x.get("lit")): c["faults"].append(("lit", "the hero is painted flat: coloured light runs along his head and his shoulder, and he is painted as richly as what stands beside him"))      # not said = no fault
+        if (twin := re.match(r"\W*(\d+)", str(x.get("alike") or ""))) and 0 < int(twin.group(1)) <= len(older): c["faults"].append(("alike", f"it looks like a cover we already had ({older[int(twin.group(1)) - 1]['moment'][:120]}): another place, another being, other colours"))
         if no(x.get("calm")): c["faults"].append(("calm", "the hero is neither calm nor truly moved"))
         if no(x.get("reacts")) and not idea.get("alone"): c["faults"].append(("reacts", "nobody reacts to the hero"))
         grade = re.match(r"\W*(\d+(?:\.\d+)?)", str(x.get("click")))      # K30: how strong it is at phone size; a plain yes gives no grade
@@ -703,14 +720,15 @@ def _vision(candidates, wd, p, name, script=None, again=True):
         second = idea.get("bubble") or idea.get("sign") or ""; want = _words(f"{idea.get('word') or ''} {second}"); got = _words(x.get("words"))
         if (sorted(got) != sorted(want)) if second else got != want: c["faults"].append(("words", f"it does not say exactly {' and '.join(q for q in (idea.get('word'), second) if q) or 'nothing'}"))
         if not yes(x.get("only_words")): c["faults"].append(("writing", "there is writing in it besides what was ordered"))
-        if idea.get("word") and (yes(x.get("elsewhere")) or (x.get("first") and _words(x["first"]) and not set(_words(x["first"])) & set(_words(_key(idea))))):
-            c["faults"].append(("accent", f"the word '{_key(idea)}' is not seen first: its colour stands elsewhere in the picture too, or it is too quiet: keep that colour for this word and the one thing it belongs to, and take it off everything else"))
+        if idea.get("word") and x.get("first") and _words(x["first"]) and not set(_words(x["first"])) & set(_words(_key(idea))):      # another word is read first; its colour standing twice alone is no fault (1 Jan 2027)
+            c["faults"].append(("accent", f"the word '{_key(idea)}' is not seen first: keep that colour for this word and the one thing it belongs to, and take it off everything else"))
         if yes(x.get("mark")): c["faults"].append(("mark", "a maker's mark shows in it"))
         if idea.get("lovers") and str(x.get("child") if x.get("child") is not None else "").strip().lower() not in ("no", "n", "false"): c["faults"].append(("child", TK.CHILD_FAULT))      # yes, or not said: never let through (it is not in NOTED), its second try shows one of the two alone
         if yes(x.get("indecent")): c["faults"].append(("indecent", "bare skin, a sexual pose or a body on show: people stay fully dressed and upright, no hand on a body below the shoulders, lovers clearly grown-ups, and the pull is in their faces"))
         if TK.of(p) == "THRONE" and not no(x.get("politics")): c["faults"].append(("politics", "somebody looks like a living politician, or a flag, party sign or uniform of today shows"))      # yes, or not said
         if yes(x.get("gore")) or yes(x.get("ugly")): c["faults"].append(("ugly", "no gore, and not ugly"))      # JOB K21: the film is for grown-ups: fear may click
         c.setdefault("facts", {})["seen"] = str(x.get("seen") or "")[:200]
+        if crowded and (at := CQ.places(x.get("at"))): c["facts"]["at"] = at
         if x.get("feel"): c["facts"]["feel"] = str(x["feel"])[:120]
         if not yes(x.get("tells")): c["faults"].append(("seen", f"in half a second one sees '{x.get('seen') or ''}', not the moment '{idea.get('moment') or ''}'"))
     if again and (bad := [why for c in candidates for code, why in c["faults"] if code not in ("seller", "lost", "look")]):
@@ -945,11 +963,15 @@ def make(p, script, wd, ref=None):
         else:
             money_stop = one(n, idea)
         look(candidates[before:], f"loud_sheet{n}.jpg")
-    retries, retry_wait, retry_order = 0, [], []
+    retries, retry_wait, retry_order, lit_again = 0, [], [], False
+    def seen_again(at, c, rc): look([rc], f"loud_sheet{c['n']}b.jpg"); candidates[at] = _better(c, rc)
     for at, c in enumerate(list(candidates)):
         if retries >= RETRY_MOST or money_stop or _two(candidates): break
         if CF.second_telling(p) and c["n"] >= 2: continue      # third to give way: the second thumbnail gets no extra try (both first pictures are bought)
-        if not c["faults"] or any(code in ("seller", "lost", "look") for code, _ in c["faults"]): continue      # an unseen picture has no fault to mend
+        if _clean(c) or any(code in ("seller", "lost", "look") for code, _ in c["faults"]): continue      # an unseen picture has no fault to mend
+        if all(code == "lit" or code in SOFT for code, _ in c["faults"]):      # light alone: one repaint a film, then a note
+            if lit_again: continue
+            lit_again = True
         retries += 1
         if any(code == "child" for code, _ in c["faults"]): c = dict(c, idea=dict(_bare(c["idea"]), alone=True, other="", situation="one of the two is alone and longs for the other", moment="one of the two is alone and longs for the other"))
         part, fname, path = f"loudcover{c['n']}b", f"loud{c['n']}b.jpg", os.path.join(wd, f"loud{c['n']}b.jpg")
@@ -958,19 +980,19 @@ def make(p, script, wd, ref=None):
         if os.path.isfile(path) and (part in rows or part in (p.get("loud_paid") or [])):
             faults, facts = measure(path, idea=c["idea"])
             rc = {"n": c["n"], "idea": c["idea"], "path": path, "part": part, "faults": faults, "facts": facts}
-            candidates[at] = rc; look([rc], f"loud_sheet{c['n']}b.jpg"); continue
+            seen_again(at, c, rc); continue
         if batch_SL is not None:
             ep_ = str(p.get("id") or "")
             if batch_SL.pic_known(f"{ep_}|loud|{part}"):
                 try: rc, money_stop = _buy_one(p, script, wd, ref, c["n"], c["idea"], part, fname, fault, skip_pays=True)
                 except batch_SL.PictureLater as x: retry_wait.append(x); continue
-                if rc is not None: candidates[at] = rc; look([rc], f"loud_sheet{c['n']}b.jpg")
+                if rc is not None: seen_again(at, c, rc)
             else:
                 retry_order.append((at, c, part, fname, fault))
             continue
         rc, money_stop = _buy_one(p, script, wd, ref, c["n"], c["idea"], part, fname, fault)
         if rc is None: break
-        candidates[at] = rc; look([rc], f"loud_sheet{c['n']}b.jpg")
+        seen_again(at, c, rc)
     if retry_order:
         try:
             CF._pays(p, f"{len(retry_order)} loud covers again", len(retry_order) * CF.picture_inr() * (0.5 if CF.half_picture_on(p) else 1.0), "check")
@@ -979,7 +1001,7 @@ def make(p, script, wd, ref=None):
         for at, c, part, fname, fault in retry_order:
             try: rc, _stop = _buy_one(p, script, wd, ref, c["n"], c["idea"], part, fname, fault, skip_pays=True)
             except batch_SL.PictureLater as x: retry_wait.append(x); continue
-            if rc is not None: candidates[at] = rc; look([rc], f"loud_sheet{c['n']}b.jpg")
+            if rc is not None: seen_again(at, c, rc)
     if retry_wait:
         raise batch_SL.PictureLater(f"{len(retry_wait)} loud cover orders out")
     if silent and not p.get("loud_look_waited"):      # JOB K21: pick() lets the film wait for this look, once, before it throws unseen pictures away
@@ -997,9 +1019,20 @@ def _colour_only(c):      # the phone-size colour fault and a busy stamp corner:
     return bool(c.get("faults")) and all(code in NOTED for code, _ in c["faults"])
 
 
+def _clean(c):
+    """Nothing is wrong with it, or only what is noted and buys nothing (SOFT)."""
+    return all(code in SOFT for code, _ in c.get("faults") or ())
+
+
+def _better(c, again):
+    """Of a picture and its second try the one that stays: the first where it only carries notes and the second may not go up."""
+    ok = lambda x: _clean(x) or _colour_only(x)
+    return c if ok(c) and not ok(again) else again
+
+
 def _two(candidates, noted=False):
     """Do two passing pictures that differ lie here already? Then nothing more is bought. noted: a colour fault alone counts as passing."""
-    ok = [c for c in candidates if (not c.get("faults") or (noted and _colour_only(c))) and os.path.isfile(str(c.get("path")))]
+    ok = [c for c in candidates if (_clean(c) or (noted and _colour_only(c))) and os.path.isfile(str(c.get("path")))]
     return any(_differ(a, b) > 0 for i, a in enumerate(ok) for b in ok[i + 1:])
 
 
@@ -1010,7 +1043,7 @@ def _vivid(c):
 
 
 def _strong(c):      # K30: a picture without a fault first, then the look's grade at phone size (none given = 5), brightness only between equals
-    g = (c.get("facts") or {}).get("pull"); return (not c.get("faults"), 5.0 if g is None else g, _vivid(c))
+    g = (c.get("facts") or {}).get("pull"); return (_clean(c), 5.0 if g is None else g, not c.get("faults"), _vivid(c))
 
 
 def _resize_under(path, out):
@@ -1043,9 +1076,9 @@ def pick(candidates, wd=None, fid=None, p=None):
     candidates = [c for c in (candidates or []) if isinstance(c, dict)]
     fid = fid or (p or {}).get("id") or next((c.get("fid") for c in candidates if c.get("fid")), None)
     wd = wd or (os.path.dirname(str(candidates[0].get("path") or "")) if candidates else ".")
-    passing = [c for c in candidates if not c.get("faults") and c.get("path") and os.path.isfile(str(c["path"]))]
+    passing = [c for c in candidates if _clean(c) and c.get("path") and os.path.isfile(str(c["path"]))]
     if len(passing) < 2:      # a colour fault left after its one more try is a note: such a picture may fill the empty place
-        passing += [c for c in candidates if _colour_only(c) and os.path.isfile(str(c.get("path") or ""))]
+        passing += [c for c in candidates if not _clean(c) and _colour_only(c) and os.path.isfile(str(c.get("path") or ""))]
     if not passing:
         if any(c.get("wait") for c in candidates):      # paid and unseen: the next job has them looked at
             from whatifs import models as M
@@ -1056,7 +1089,7 @@ def pick(candidates, wd=None, fid=None, p=None):
     first = max(early or middle or passing, key=_strong)      # the one that goes out
     def best_other(pool):
         fit = [c for c in pool if _differ(first, c) > 0]
-        return max(fit, key=lambda c: (not c.get("faults"), _differ(first, c), *_strong(c)[1:]), default=None)
+        return max(fit, key=lambda c: (_clean(c), _differ(first, c), *_strong(c)[1:]), default=None)
     others = [c for c in passing if c is not first]
     second = (best_other([c for c in others if _at_second(c) is not None and _at_second(c) <= 30.0 + 1e-6]) if early or middle else None) or best_other(others)
     chosen = [first] + ([second] if second else [])
@@ -1067,22 +1100,73 @@ def pick(candidates, wd=None, fid=None, p=None):
     sent = [c for c in passing if (c.get("idea") or {}).get("send")]
     if sent and not any((c.get("idea") or {}).get("send") for c in chosen):      # V1: one of the two thumbnails is built on the send-on moment
         chosen = chosen[:1] + [max(sent, key=_strong)]
-    if any(c.get("faults") for c in chosen): log(f"loud covers for {fid}: the background is not the opposite colour or the lower right corner is busy: noted, the picture goes", "WARN", fid)
+    if noted := sorted({code for c in chosen for code, _ in c.get("faults") or ()}): log(f"loud covers for {fid}: noted, the picture goes: {', '.join(noted)}", "WARN", fid)
     os.makedirs(wd, exist_ok=True)
     out = []
     for k, c in enumerate(chosen, 1):
-        f = os.path.join(wd, f"cover{k}.jpg"); _resize_under(c["path"], f); out.append(f)
+        f = os.path.join(wd, f"cover{k}.jpg"); _resize_under(c["path"], f); out.append(f); _quieter(c, f, wd)
+    spare = max((c for c in passing if all(c is not x for x in chosen)), key=_strong, default=None); f3 = os.path.join(wd, "cover3.jpg")      # a third that passed and fell out: day two may show it; none is bought for it
+    if spare: _resize_under(spare["path"], f3)
+    elif os.path.isfile(f3): os.replace(f3, os.path.join(wd, "cover3_before.jpg"))
     if fid:
         def feat(c):
             idea = c.get("idea") or {}; facts = c.get("facts") or {}
             out = {"n": c.get("n"), "moment": idea.get("moment"), "thing_giant": idea.get("thing_giant"), "word": idea.get("word") or "",
                    "from_line": idea.get("from_line"), "brightness": facts.get("brightness"), "saturation": facts.get("saturation")}
             if "at_s" in idea: out["at_s"] = idea.get("at_s")
+            if idea.get("word") and idea.get("colour"): out["colour"] = idea["colour"]
             return out
-        try: CK.note(fid, loud_covers=[feat(c) for c in chosen], loud_chosen=[c.get("n") for c in chosen],
+        try: CK.note(fid, cover3=feat(spare) if spare else {}, loud_covers=[feat(c) for c in chosen], loud_chosen=[c.get("n") for c in chosen],
                      loud_ideas=[c.get("idea") for c in candidates if isinstance(c.get("idea"), dict)])
         except Exception as e: log(f"loud covers for {fid}: their row was not noted ({scrub(e)[:120]})", "WARN", fid)
     return out
+
+
+def _slug(idea):
+    """The word that stands on a cover, for its file's name: two covers are never mixed up."""
+    i = idea or {}; return re.sub(r"[^a-z0-9]+", "-", str(i.get("word") or i.get("bubble") or i.get("sign") or "").lower()).strip("-")[:24] or "no-word"
+
+
+def _quieter(c, f, wd):
+    """Beside a chosen cover with too many small things its quieter version, made by our own code (coverquiet): quiet_<n>_<its word>.jpg, for the shelf to choose between the two. An old one is renamed."""
+    import glob
+    for old in glob.glob(os.path.join(wd, f"quiet_{c.get('n')}_*.jpg")):
+        if not old.endswith("_before.jpg"): os.replace(old, old[:-4] + "_before.jpg")
+    q = os.path.join(wd, f"quiet_{c.get('n')}_{_slug(c.get('idea'))}.jpg")
+    if any(code == "busy" for code, _ in c.get("faults") or ()):
+        from whatifs import coverquiet as CQ
+        i = c.get("idea") or {}; CQ.cover(f, (c.get("facts") or {}).get("at"), q, word=bool(i.get("word") or i.get("bubble") or i.get("sign")))
+
+
+def beside(wd):
+    """What is stored beside the two covers: the third for day two, and of a cover that was made quieter the version that did not go up."""
+    import glob
+    return third(wd) + [f for pat in ("quiet_*.jpg", "plain_*.jpg") for f in sorted(glob.glob(os.path.join(str(wd), pat))) if not f.endswith("_before.jpg")]
+
+
+def third(wd):
+    """The third cover kept for day two, as a list to put beside the two that are stored."""
+    f = os.path.join(str(wd), "cover3.jpg"); return [f] if os.path.isfile(f) else []
+
+
+# ------------------------------------------------------------------ what our own viewers clicked (1 Jan 2027)
+def our_covers(most, but=None):
+    """The covers our last public long films went up with, newest first: [{moment, word, colour, rate}]; the rate (0 to 1) counts only the days that cover stood there, and is None under LEARN_SHOWN showings. [] when nothing is there or it cannot be read."""
+    from whatifs import clickrules as CK
+    from whatifs.core import store
+    try:
+        films = sorted(((str(d.get("posted")), str(d.get("vid")), d) for i, d in CK._rows() if i != str(but or "") and d.get("vid") and d.get("posted") and (d.get("loud_covers") or [{}])[0].get("moment")), key=lambda x: x[0], reverse=True)[:most]
+        reach = store().rows("Reach") if films else []; out = []
+        for _at, vid, d in films:
+            c = d["loud_covers"][0]; until = min((str(x.get("at"))[:10] for x in d.get("changes") or [] if isinstance(x, dict) and x.get("at")), default="9999")
+            days = [(float(r.get("impressions") or 0), float(r.get("ctr") or 0)) for r in reach if str(r.get("video_id") or "") == vid and str(r.get("date") or "")[:10] < until]; shown = sum(n for n, _r in days)
+            out.append({"moment": _ascii(c["moment"], 200), "word": _ascii(c.get("word"), 40), "colour": _ascii(c.get("colour"), 60), "rate": sum(n * r for n, r in days) / shown if shown >= LEARN_SHOWN else None})
+        return out
+    except Exception as e: log(f"our last covers could not be read ({scrub(e)[:120]}): the new one is made without them", "WARN"); return []
+
+
+def _told(covers):
+    return "\n".join(f"{i}. {c['moment']}; word: {c['word'] or 'none'}" + (f" in {c['colour']}" if c["colour"] else "") + (f"; {c['rate'] * 100:.1f} of 100 clicked" if c["rate"] is not None else "") for i, c in enumerate(covers, 1))
 
 
 # ------------------------------------------------------------------ the shelf (1 Jan 2027): the better of the two goes up (besidehit.shelf)
@@ -1108,6 +1192,27 @@ def _put(covers, fid, files, feats, chosen, order=None):
     CK.note(fid, **({"loud_covers": feats, "loud_chosen": chosen} if feats else {}), **({"order": order} if order else {}))
     for f, data in zip(covers, held):
         with open(f, "wb") as h: h.write(data)
+
+
+def _quiet_ones(wd, covers, chosen):
+    """[(which of the two covers, its number, its quieter version)]: each cover that has one."""
+    import glob
+    out = []
+    for i, n in enumerate(chosen[:len(covers)]):
+        q = next((f for f in sorted(glob.glob(os.path.join(wd, f"quiet_{n}_*.jpg"))) if not f.endswith("_before.jpg")), "")
+        if q: out.append((i, n, q))
+    return out
+
+
+def _take_quiet(wd, covers, quiet, got):
+    """Of a plain and a quiet version the one that did better on the same board goes up, in doubt the plain one; the other is kept beside it (plain_<n>_<its word>.jpg). Changes got["said"]; {n: which one goes up}."""
+    from whatifs import besidehit as BH
+    out = {}
+    for (i, n, q), seen in zip(quiet, got["more"]):
+        out[n] = "plain"
+        if BH.shelf_score(seen) > BH.shelf_score(got["said"][i]): shutil.copyfile(covers[i], os.path.join(wd, "plain_" + os.path.basename(q)[len("quiet_"):])); os.replace(q, covers[i]); got["said"][i] = seen; out[n] = "quiet"
+    if out: got["best"] = 1 if BH.shelf_score(got["said"][1]) > BH.shelf_score(got["said"][0]) else 0
+    return out
 
 
 def _again_once(p, script, wd, numbers):
@@ -1138,13 +1243,13 @@ def _again_once(p, script, wd, numbers):
 
 
 def shelved(p, script, wd, covers):
-    """The film's two covers as they go up: looked at among eight real ones (besidehit.shelf), the better one first. Neither tapped = one new try told why, and it goes up only if it does better there. It never holds a film back: whatever fails, the covers stay as they were."""
-    from whatifs import besidehit as BH, clickrules as CK
+    """The film's two covers as they go up: looked at on one board among real ones of its own kind (besidehit.shelf), the better one first. Neither tapped = one new try told why, and it goes up only if it does better there. It never holds a film back: whatever fails, the covers stay as they were."""
+    from whatifs import besidehit as BH, clickrules as CK, storyrun as STR
     fid = p.get("id")
     try:
-        got = BH.shelf(p, covers)
+        row = CK.row(fid); two = _quiet_ones(wd, covers, list(row.get("loud_chosen") or [])); got = BH.shelf(p, covers, more=[q for _i, _n, q in two])
         if not got: return covers
-        row = CK.row(fid); said = got["said"]; best = got["best"] if got["best"] == 0 or _may_lead(row, said) else 0
+        quiet = _take_quiet(wd, covers, two, got); said = got["said"]; best = got["best"] if got["best"] == 0 or _may_lead(row, said) else 0
         feats, chosen, order = list(row.get("loud_covers") or []), list(row.get("loud_chosen") or []), row.get("order") or {}
         if best == 1:
             if len(feats) == 1: feats.append({})      # one loud picture and one that is not
@@ -1152,13 +1257,15 @@ def shelved(p, script, wd, covers):
             feats, chosen, said = feats[::-1], chosen[::-1], said[::-1]
         new = None
         if all(x["place"] is None for x in said) and (c := _again_once(p, script, wd, chosen)):
-            f = _resize_under(c["path"], os.path.join(wd, "cover_new.jpg")); seen = BH.shelf_look(p, f, got["others"])
-            if seen and BH.shelf_score(seen) > BH.shelf_score(said[0]):
+            f = _resize_under(c["path"], os.path.join(wd, "cover_new.jpg")); again = BH.shelf_look(p, [f, *covers], got["others"]) if BH._may_pay(p, "its new cover beside real ones", STR.look_inr()) else None      # the new one beside the old two on one board
+            if again and BH.shelf_score(again[0]) > max(map(BH.shelf_score, again[1:])):
+                seen, said = again[0], again[1:]
                 i = c["idea"]; new = {"n": c["n"], **{k: i.get(k) for k in ("moment", "thing_giant", "from_line")}, "word": i.get("word") or "", **({"at_s": i["at_s"]} if "at_s" in i else {})}
                 if _may_lead({"loud_covers": [(feats or [{}])[0], new]}, [said[0], seen]):
+                    if not third(wd) and len(feats) > 1 and feats[1].get("moment"): shutil.copyfile(covers[1], os.path.join(wd, "cover3.jpg")); CK.note(fid, cover3=feats[1])      # the one that gives way is kept for day two
                     _put(covers, fid, [f, covers[0]], [new, (feats or [{}])[0]], [c["n"], *chosen[:1]]); said = [seen, said[0]]
                 else: new = None
-        CK.note(fid, shelf={"swapped": best == 1, "new": bool(new), "said": said})
+        CK.note(fid, shelf={"swapped": best == 1, "new": bool(new), "said": said, **({"quiet": {str(n): v for n, v in quiet.items()}} if quiet else {})})
         log(f"comic film {fid}: on the shelf {'its new cover' if new else 'its second cover' if best else 'its first cover'} goes up ({'tapped' if said[0]['place'] is not None else 'not among the three tapped'})", "INFO", fid)
     except Exception as x: log(f"comic film {fid}: its covers were not looked at on the shelf ({scrub(x)[:160]}): the first goes up", "WARN", fid)
     return covers

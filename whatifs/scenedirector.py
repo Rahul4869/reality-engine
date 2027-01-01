@@ -26,6 +26,19 @@ def part_inr(strong, scenes):
     return CW.price(role() if strong else PP.PAINT_ROLE, (IN_TOKENS, PEOPLE_OUT + SCENE_OUT * scenes + THINK_USUAL[bool(strong)]))
 
 
+def prices(film=None):
+    """A film's direction by who asks: [(what, asks, usual rupees due at once, usual rupees directed ahead of its turn)]. Ahead, Claude's answers are ordered at half price (comicfilm.flow_order); Google's reading of all scenes stays as it is."""
+    from whatifs import comicwrite as CW, flowplan as FP, paintfilm as PF, paintplan as PP, supervisor as SUP
+    n = _scenes(film); sizes = _asks(n, FP.part_n()); k = strong_asks(n, FP.part_n()); own = CW.batch_disc() if CW.half_on() else 1.0; off = lambda r: own if CW.answers(r)[0] == "c" else 1.0
+    a, b = sum(part_inr(True, x) for x in sizes[:k]), sum(part_inr(False, x) for x in sizes[k:]); whole = len(sizes) * PF.ask_usual(PP.SHOTS_STEP); one = whole / (a + b) if a + b else 1.0      # shared out of what the sums hold for it
+    return [(f"the strong director, {FP.part_n()} scenes an ask", k, a * one, a * one * off(STRONG)), (f"the second reader, {FP.part_n()} scenes an ask", len(sizes) - k, b * one, b * one * off(PP.PAINT_ROLE)), ("all scenes read one after the other (Google)", 1, SUP.usual_inr(), SUP.usual_inr())]
+
+
+def ahead_share(film=None):
+    """What a film's direction costs directed ahead, as a share of its price at once (the reading of all scenes apart)."""
+    now, ahead = (sum(x[i] for x in prices(film)[:2]) for i in (2, 3)); return ahead / now if now else 1.0
+
+
 def _asks(n, most): return [min(most, n - a) for a in range(0, n, most)]
 
 
@@ -53,14 +66,14 @@ def _counts(film):
 
 def _scenes(film):
     from whatifs import comicfilm as CF, flowplan as FP
-    return math.ceil(float((film or {}).get("seconds") or CF.ORDER_S[1]) / FP.BEST_S)
+    return math.ceil(float((film or {}).get("seconds") or CF.ORDER_S[1]) / FP.best_s())
 
 
 def usual_more_inr(film=None):
     """What a film's direction costs above the second reader's, at usual."""
     if not _counts(film): return 0.0
     from whatifs import flowplan as FP
-    n = _scenes(film); return round(_more(_asks(n, FP.PART)[:strong_asks(n, FP.PART)]), 2)
+    n = _scenes(film); return round(_more(_asks(n, FP.part_n())[:strong_asks(n, FP.part_n())]), 2)
 
 
 def back_inr(film):
@@ -72,7 +85,7 @@ def most_more_inr(asks, film=None):
     """... and at most, of `asks` parts: the strong director's parts with their whole thinking room in place of the reader's."""
     if not _counts(film): return 0.0
     from whatifs import comicwrite as CW, flowplan as FP, models as M, paintplan as PP
-    n = _scenes(film); share = strong_asks(n, FP.PART) / max(1, len(_asks(n, FP.PART)))
+    n = _scenes(film); share = strong_asks(n, FP.part_n()) / max(1, len(_asks(n, FP.part_n())))
     system = PP.shots_system([]); room = CW.sized(PP.PAINT_ROLE, PP.SHOTS_INR, system, "")
     more = CW.price(role(), (IN_TOKENS, room + M.THINK_ROOM_BY_EFFORT[EFFORT])) - CW.price(PP.PAINT_ROLE, (IN_TOKENS, room + CW.think(PP.PAINT_ROLE)))
     return round(more * math.ceil(asks * share), 2)
@@ -97,17 +110,18 @@ def counting(money, scenes, ask):
     return asked
 
 
-def directed(money, scenes, go, gave_up=None, held=None):
+def directed(money, scenes, go, gave_up=None, held=None, out=False):
     """One ask over `scenes` scenes that the strong director should take: go(role) at high effort; where the money or the model does not carry it, go(None), the second reader as before.
     No money or no answer at all: the strong one is not asked again in this run. Nothing readable from it: gave_up() keeps that this part was paid, and the next part is still its own.
     held() = a first answer of the strong one is paid and can be read: it stands (the caller takes it) and nobody is asked for this part again.
-    money = the film's purse (its .film is the paper)."""
+    money = the film's purse (its .film is the paper). out = an order of the strong one over these scenes is out or answered: it is paid, so it is read before anything else is weighed."""
     from whatifs import comicwrite as CW, governor as G, models as M, paintplan as PP
-    who = role(); film = getattr(money, "film", None)
-    if money is None or who == PP.PAINT_ROLE or getattr(money, "director_off", False) or (film or {}).get("director_back"): return go(None)
+    who = STRONG if out else role(); film = getattr(money, "film", None)
+    if out: pass
+    elif money is None or who == PP.PAINT_ROLE or getattr(money, "director_off", False) or (film or {}).get("director_back"): return go(None)
     off = True
-    if float((film or {}).get("director_more") or 0) + part_inr(True, scenes) - part_inr(False, scenes) > MORE_MOST_INR: why = f"the film has had its Rs {MORE_MOST_INR:.0f} of it"
-    elif not G.opus_allowed(): why = "Claude's money does not carry it"
+    if not out and float((film or {}).get("director_more") or 0) + part_inr(True, scenes) - part_inr(False, scenes) > MORE_MOST_INR: why = f"the film has had its Rs {MORE_MOST_INR:.0f} of it"
+    elif not out and not G.opus_allowed(): why = "Claude's money does not carry it"
     else:
         was = list(M.STEP_EFFORT); M.STEP_EFFORT[:] = [EFFORT, who]
         try: return go(who)

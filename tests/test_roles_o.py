@@ -226,7 +226,7 @@ def test_o4_a_measure_without_a_number_says_so_never_0(setting):
 def test_o4_effect_and_efficiency_this_month_beside_last(setting):
     from whatifs import touches as TO
     _o4_rows(); m = TO.measures(T4); fx = core.S("USD_INR", float)
-    assert m["effect"]["text"] == ("To the Partner Programme: 3,000,000 of 10,000,000 Shorts views in 90 days (the nearer gate), at this pace about 17 weeks;"
+    assert m["effect"]["text"] == ("To the Partner Programme: 3,000,000 of 10,000,000 Shorts views in 90 days (the nearer gate), at this pace about 19 weeks;"      # the pace is read over a week at least (job 95 (1), scoreboard.PACE_DAYS 7, was 28): 1,000,000 in the 19 days since 30 November, 7,000,000 to go
                                    " this month down on last month. Views per Short (first 7 days) this month: 5,000, last month: 2,000, the channel's usual: 3,000."), m["effect"]
     dec, nov = 500 + 2 * fx, 900 + 3 * fx
     assert m["efficiency"]["text"] == (f"This month: {TO._rs(dec / 5)} per 1,000 views, {TO._rs(dec / 140)} per subscriber gained. "

@@ -2,8 +2,16 @@
 release tap for a Short is put to him ONLY for a Short whose every check ran and passed; a held Short's card says in plain words which check did
 not pass and asks nothing of him. Every rule is run through the real code path."""
 import json
+import re
+import pytest
 from whatifs import core, notify as NT, contract as CON
 from tests.test_v12_owner import _short8, _cards8, _sp_row, _gates8, _GATES8, _SC8, _later
+
+@pytest.fixture(autouse=True)
+def before_the_law(monkeypatch):
+    """These tests were written for each kind's roads of before (MESSAGES_FEW_ON FALSE) and the morning message (DAILY_BRIEF_ON TRUE). Since 1 Jan 2027 (item 1882) the law of few messages ships: tests/test_messages_1jan.py."""
+    for k, v in (("MESSAGES_FEW_ON", "FALSE"), ("DAILY_BRIEF_ON", "TRUE")): monkeypatch.setitem(core.DEFAULTS, k, (v, *core.DEFAULTS[k][1:]))
+
 
 
 # ------------------------------------------------------------------ item 619: no Approve for a Short whose checks did not all run and pass
@@ -107,10 +115,10 @@ def test_the_first_screen_says_what_went_out_how_it_did_what_waits_and_the_money
     assert "Nothing is public yet" in empty
     setting("NEEDS_LIST_ON", "TRUE")                                                                           # JOB 23: the new Home is the picture he approved -
     new = _render(dict(_full(monkeypatch, setting), videos=s["videos"], money=s["money"]), tmp_path, "job4_new")      # the one list first, the Videos tile,
-    assert new["home"].find('id="needs"') < new["home"].find('href="#videos"') and 'id="published"' not in new["home"]     # and what went out sits in Videos
+    assert -1 < new["home"].find('id="needs"') < new["home"].find('id="published"') < new["home"].find('id="hx-money"')      # 1 Jan 2027 (item 1882): what went out and the money stand on Home again, drawn from the field `home`; the Videos tab keeps the whole list
     rec = new["videos"][new["videos"].find('id="recent"'):]
     assert "Your Phone Weighs 400 Kilos" in rec and "1,840" in rec and "You wake up at noon" in rec and "Strong" in rec, rec[:600]
-    assert "6,500" in new["home"][new["home"].find('href="#money"'):]                                         # the month's money against the ceiling, on the Money tile
+    assert re.search(r'id="hx-money".*? of \S*[\d,]+ spent', new["home"], re.S)      # the month's money against the ceiling
 
 
 # ------------------------------------------------------------------ JOB 4 (c): his optional one-taps - the pipeline never waits for any of them

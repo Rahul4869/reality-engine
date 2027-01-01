@@ -45,7 +45,7 @@ def _alive(now):
     if any(r.get("state") == HG.WAITING and not old(parse_iso(r.get("uploaded")), 24) for r in st.rows("HD_Wait")): return "a video waits for its sharp picture"
     if SH2.due(now): return "a Short is due"
     from whatifs import comicfilm as CF, scenecut as SC
-    if S("COMIC_ON", bool) and CF.due(now): return "a comic film is due"
+    if S("COMIC_ON", bool) and (CF.due(now) or CF.line_due(now)): return "a comic film is due"
     if S("SCENE_ON", bool) and SC.due(now): return "a scene Short is due"
     return ""
 
@@ -59,7 +59,7 @@ def _ends(now, end):
     last = [parse_iso(r.get("ts")) for r in store().rows("Specials") if r.get("kind") == "short"]; last = [t for t in last if t]
     if last and S("SHORTS_TRACK_ON", bool): out.append(max(last) + dt.timedelta(hours=float(SH2.gap_h())))
     loc = now.astimezone(DGS.IST)
-    for k, used in (("SHORTS_START_HOUR_IST", S("SHORTS_TRACK_ON", bool)), ("DIGEST_DAILY_HOUR_IST", S("DIGEST_WA_ON", bool)), ("NEEDS_HOUR_IST", S("TWO_SCREENS_ON", bool))):
+    for k, used in (("SHORTS_START_HOUR_IST", S("SHORTS_TRACK_ON", bool)), ("DIGEST_DAILY_HOUR_IST", S("DIGEST_WA_ON", bool) and (S("DAILY_BRIEF_ON", bool) or str(S("DIGEST_WEEKLY_DAY") or "Sun")[:3] in {f"{loc + dt.timedelta(days=n):%a}" for n in (0, 1)})), ("NEEDS_HOUR_IST", S("TWO_SCREENS_ON", bool))):
         t = loc.replace(hour=max(0, min(23, S(k, int))), minute=0, second=0, microsecond=0)
         if used: out += [t, t + dt.timedelta(days=1)]
     return [t.astimezone(dt.timezone.utc) for t in out if t and now < t < end]

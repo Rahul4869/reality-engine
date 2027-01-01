@@ -211,6 +211,7 @@ def test_only_the_trial_passes_the_pause_that_stops_a_short_half_way(monkeypatch
 
 
 def test_the_money_door_the_judge_and_the_stills_proof_still_stop_it(topic, monkeypatch, setting):
+    setting("MESSAGES_FEW_ON", "FALSE")      # nothing is paid: under the law of few messages (1 Jan 2027, item 1882) the word that the judge is void is a WhatsApp message with a cost row of its own
     door = SH._budget_ok; monkeypatch.setattr(SH, "_budget_ok", lambda est, now=None: (False, "Rs 5 left after this")); assert SH.run(force=True, rehearse=True)["skipped"] == "budget"
     monkeypatch.setattr(SH, "_budget_ok", door)
     PD._put(PD.STILLS_EP, PD.STILLS_PROOF, "fail", {"version": "x"}); r = SH.run(force=True, rehearse=True); assert r["skipped"] == "judge_void" and "stills" in r["why"], r
@@ -359,7 +360,7 @@ def test_only_a_hand_start_of_special_yml_can_ask_for_it():
         assert out.stdout.strip() == "-m whatifs.cli " + want if want else out.stdout.startswith("::notice::") and "whatifs" not in out.stdout, (kind, re_, sw, out.stdout, out.stderr)      # "" = a retired reel: nothing is started
     files = [f for g in (".github/workflows/*.yml", ".github/actions/*/*.yml", "whatifs/**/*.py", "tools/**/*.py", "mission_control/*") for f in glob.glob(os.path.join(ROOT, *g.split("/")), recursive=True) if os.path.isfile(f)]
     names = {os.path.relpath(f, ROOT).replace(os.sep, "/") for f in files if "rehearse" in open(f, encoding="utf-8", errors="replace").read().lower()}
-    assert names <= {".github/workflows/special.yml", "whatifs/cli.py", "whatifs/judgejob.py", "whatifs/storyrun.py", "whatifs/shorts2.py", "whatifs/setfilm.py", "whatifs/stagejob.py", "whatifs/comicfilm.py", "tools/livesim.py"}, names      # setfilm: only the words that say what the hand start does (25 Dec 2026). No schedule, tick, repair, dashboard or message hands it on
+    assert names <= {".github/workflows/special.yml", "whatifs/cli.py", "whatifs/judgejob.py", "whatifs/storyrun.py", "whatifs/shorts2.py", "whatifs/setfilm.py", "whatifs/stagejob.py", "whatifs/comicfilm.py", "whatifs/ownshort.py", "tools/livesim.py"}, names      # setfilm: only the words that say what the hand start does (25 Dec 2026). No schedule, tick, repair, dashboard or message hands it on
     # G2 (22 Dec 2026): tools/livesim.py plays special.yml against a pretend world, so it reads the same input: its one sender is replaced, a raw socket is refused - and nothing that runs live starts it
     world = open(os.path.join(ROOT, "tools", "livesim_world.py"), encoding="utf-8").read(); assert "requests.sessions.Session.send = send" in world and "socket.socket.connect = refuse" in world
     assert not [f for f in files if "livesim" in open(f, encoding="utf-8", errors="replace").read() and os.sep + "tools" + os.sep not in f]

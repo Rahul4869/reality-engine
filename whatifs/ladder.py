@@ -473,7 +473,8 @@ def order_followup(key, yt_id, views, base, mark, now=None, kind="Short", line=N
         name = str((r or {}).get("title") or "") if short else next((str(e.get("title") or "") for e in st.rows("Episodes") if e.get("episode_id") == key), "")      # TOOLS PART B W6: its title, never its id
         from whatifs import scenecut as SC
         scene = SC.took_off(key, hours, now) if short else ""      # K45: a scene Short of a painted film is followed by its film's next scene
-        NT.send("breakout", f"{'Your Short' if short else 'Your long video'}{f' {chr(39)}{name}{chr(39)}' if name else ''} is taking off{where}: it is at {rel} after {age}. " + (f"{scene} https://youtu.be/{yt_id}" if scene else "ONE follow-up Short in the same format with a new subject is "
+        stands = f"{said}, in {age}" if said else f"it is at {rel} after {age}"      # what was said of a Reel is a sentence of its own
+        NT.send("breakout", f"{'Your Short' if short else 'Your long video'}{f' {chr(39)}{name}{chr(39)}' if name else ''} is taking off{where}: {stands}. " + (f"{scene} https://youtu.be/{yt_id}" if scene else "ONE follow-up Short in the same format with a new subject is "
                 + ("ordered, but no Short is made before a joined ten-second scene made you feel it (then the cell SCENE_FELT_OK on your Sheet is TRUE). " if shut else f"being made within {int(hours)} hours ({pays}){daily}. Nothing to do; ")
                 + f"Stop it {'on any day ends them' if short else 'means no follow-up is made'}. "
                 + ("Optional, ten seconds in the YouTube app: pin the channel's question under it. " if short and key in own_done() else "") + f"https://youtu.be/{yt_id}"), [("Stop it", f"BREAKOUT NO {key}")],
@@ -694,7 +695,7 @@ def own_text(r, link="", word="Full story: "):
         find = FIND.ask(r.get("id")); more = (chr(10) + find if find else "") + (chr(10) + INVITE if S("STORY_3D_ON", bool) and '"from_comment"' in ST.form() else "") + more + _thanks(r.get("id")); q = ST.question_of(r.get("id"))
         if q: return q + more
         said = " ".join(str(r.get("hook_line") or "").split()).replace('"', "'")
-        if said: return f'"{said}" What would you do here?' + more      # a scene Short's premise is its long film's title: two Shorts would get one comment
+        if said: return f'"{said}" {_film_question(r) or "What would you do here?"}' + more      # a scene Short's premise is its long film's title: two Shorts would get one comment
     p = " ".join(str(r.get("premise") or r.get("title") or "").split()).strip().rstrip("?.!").strip()
     if p.lower().startswith("what if "): p = p[8:].strip()
     if not p: return ""
@@ -714,6 +715,14 @@ def _long_link(r, st, now=None):
     if e and e.get("yt_id") and str(e.get("status") or "").upper() == "LIVE": return f"https://youtu.be/{e['yt_id']}", "Full story: "
     if longs and (film or r.get("hook") == "story"): return f"https://youtu.be/{longs[0][0]['yt_id']}", "A long one: "
     return "", ""
+
+def _named(r, link, word, now=None):
+    """(what stands in the comment under a Short, the words before it): the long film by its name, for YouTube makes no link of an address under a Short. A film whose name is not known: no line."""
+    if not link: return "", word
+    from whatifs import seo as SEO
+    vid = link.rsplit("/", 1)[-1]; title = next((str(e.get("title") or e.get("topic") or "") for e in store().rows("Episodes") if str(e.get("yt_id")) == vid), "")
+    words = "Full film" if word.startswith("Full") else "A long film"; line = SEO.long_named(vid, words, now) or SEO.named_line(title, words)
+    return (line.split(": ", 1)[1], line.split(": ", 1)[0] + ": ") if line else ("", word)
 
 def _coming(r, now=None):
     from whatifs import comicfilm as CF
@@ -771,6 +780,14 @@ def _deal(d):
     from whatifs import filmlaws as FL
     deal = FL.deal_of((d or {}).get("dare")); return FL.deal_words(deal) if FL.two_sided(deal) else ""
 
+def _film_question(r):
+    """1 Jan 2027: what the comment under a little story asks: its long film's own deal, as one question with its two answers; "" = no such film, or its paper has no deal."""
+    from whatifs import filmlaws as FL, scenecut as SC
+    try:
+        mine = r if SC.scene_of(r) else next((x for x in store().rows("Specials") if str(x.get("id")) == str(r.get("id"))), {}); deal = FL.deal_of(_rec_of(SC.scene_of(mine) or "-").get("dare"))
+        return FL.deal_question(deal) if deal.get("a") or FL.two_sided(deal) else ""
+    except Exception as e: log(f"ladder: the deal of the long film was not read ({scrub(e)[:80]})", "WARN"); return ""
+
 def _rec_of(fid):
     from whatifs import comicidea as CI
     return next((d for x, d in CI.newest(CI.REC) if str(x.get("id")) == str(fid)), None) or {}
@@ -806,15 +823,17 @@ def _long_question(r, nxt=None, turn=None, told=None):
     text = asked()
     return out("\n".join(x for x in (text, hidden) if x)) if text else out(last)
 
-def _older_tail(r, when, now):
-    """The tail of a new film's first comment (cell NEXT_FILM_ON): an older public film to watch next, the newest sharing this film's wish else the newest long one before it. "" when there is none."""
+def _older_tail(r, when, now, film=None, but=""):
+    """The tail of a new film's first comment (cell NEXT_FILM_ON): an older public film to watch next, the newest sharing this film's wish else the newest long one before it. but = the video the comment already leads to: never named twice. "" when there is none."""
     if not S("NEXT_FILM_ON", bool): return ""
     from whatifs import seo as SEO
-    target = {"id": str(r.get("id") or ""), "yt": str(r.get("yt_id") or ""), "when": when, "kind": "short",
+    target = {"id": str(r.get("id") or ""), "yt": str(r.get("yt_id") or ""), "when": when, "kind": "long" if r.get("kind") == "setfilm" else "short",
               "title": str(r.get("title") or ""), "premise": str(r.get("premise") or "")}
     try: inside = set(map(str, json.loads(r.get("line_map") or "{}").get("films") or []))      # a film joined of others never sends its viewer to one he has just seen in it
     except (TypeError, ValueError, AttributeError): inside = set()
-    best = SEO.best_next(target, [f for f in SEO.public_films(now) if f["when"] < when and f["id"] not in inside])
+    best = SEO.best_next(target, [f for f in SEO.public_films(now) if f["when"] < when and f["id"] not in inside and f["yt"] != but])
+    if film is None: film = r.get("kind") == "setfilm"
+    if best and not film: return f"\n\nWatch this one next, {SEO.at_channel()}: {best['title']}" if best.get("title") else ""      # under a Short an address is dead: by its name
     return f"\n\nWatch this one next: https://youtu.be/{best['yt']}" if best else ""
 
 def own_comment(now=None):
@@ -838,8 +857,8 @@ def own_comment(now=None):
         deal = film and _deal(_rec_of(sid)); nxt = _coming(r, now) if film and not deal else {}
         link, word = ("", "") if film else _long_link(r, st, now); told = []
         if film: turn = turn_of_film(sid); state = _own_state()      # settled where its words were made (with_wish_ask), else here
-        text = _long_question(r, nxt, turn, told) if film else own_text(r, link, word)
-        if text and not deal: text += _older_tail(r, t, now)          # (a deal ends on its question, so that the next line is a viewer's) 27 Dec 2026: the comment ends on an older film to watch next
+        text = _long_question(r, nxt, turn, told) if film else own_text(r, *_named(r, link, word, now))
+        if text and not deal: text += _older_tail(r, t, now, film, str(link or "").rsplit("/", 1)[-1])          # (a deal ends on its question, so that the next line is a viewer's) 27 Dec 2026: the comment ends on an older film to watch next
         if not text: continue
         if film and NM.on() and (nxt or NM._state(sid).get("asked")): NM._keep(sid, dict(NM._state(sid), asked=nxt), now)      # the judge reads the answers against what is asked here
         tr = next((a for a in state if str(a.get("short")) == sid and not a.get("cid")), None)

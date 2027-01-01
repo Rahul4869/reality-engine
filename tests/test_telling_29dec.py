@@ -203,7 +203,7 @@ def test_one_reader_who_knows_nothing_gets_the_telling_alone_and_one_named_place
     got = told(tmp_path, ask)
     assert ask.steps() == ["telling", "telling_reader", "telling_mend"] and "like a wall" in got and got == TELL.replace("It stood.", "It stood like a wall, and the lord stepped back.")
     reader = ask.log[1]
-    assert reader["prompt"] == TELL and "Where did you want to stop?" in reader["system"] and "What do you have to know now?" in reader["system"] and "TELLING" not in reader["system"] and "boy the water obeys" not in reader["system"]
+    assert reader["prompt"].startswith("ITS TITLE\n") and reader["prompt"].endswith("\n\nTHE STORY\n" + TELL) and "Where did you want to stop?" in reader["system"] and "What do you have to know now?" in reader["system"] and "TELLING" not in reader["system"] and "boy the water obeys" not in reader["system"]      # 1 Jan 2027: he hears it under its title, as the viewer does (tests/test_listener_1jan.py)
     assert "nothing happens" in ask.log[2]["prompt"] and "does he win" in ask.log[2]["prompt"]
 
 
@@ -236,8 +236,9 @@ def test_the_paper_holds_every_word_once_and_none_changed():
     assert TL.faults(TELL, fixed) == [] and [l["say"] for l in fixed] == good and fixed[0].get("goes_on") is True and not fixed[1].get("goes_on")
 
 
-def test_the_words_are_divided_not_written_and_nothing_after_rewrites_them(tmp_path):
+def test_the_words_are_divided_not_written_and_nothing_after_rewrites_them(tmp_path, setting):
     from whatifs import telling as TL
+    setting("LINECUT_ON", "FALSE")      # the older way, which stands behind the cut by code (test_linecut_1jan)
     part = lambda p: p.split("THE WORDS OF THIS ACT\n", 1)[1].split("\n\n")[0]
     class Divide(Ask):
         def __call__(self, role, prompt, **kw):
@@ -254,7 +255,7 @@ def test_the_words_are_divided_not_written_and_nothing_after_rewrites_them(tmp_p
 def test_the_writer_with_a_telling_asks_no_step_that_rewrites_words(tmp_path, monkeypatch):
     from tests.test_comicwrite import IDEA as I, Writer
     from whatifs import telling as TL
-    monkeypatch.setattr(TL, "tell", lambda idea, spine, purse, ask, book: TELL)
+    monkeypatch.setattr(TL, "tell", lambda idea, spine, purse, ask, book, **k: TELL)
     monkeypatch.setattr(TL, "paper", lambda text, spine, purse, ask, book: (TL.fit(text, [{"say": s, "who": "", "place": "river", "seen": "water"} for s in ("A mother had one night.", "It stood.")]), []))
     w = Writer(); got = CW.write(I, "E6", ask=w, spent=lambda ep: 0.0, work=str(tmp_path))
     spine, lines = got[0], got[1]

@@ -360,8 +360,9 @@ def _picture_piece(src, out, frames, fps=FPS, fade=0.0):
     """So many frames of a film or a new picture, in the one shape every piece of the joined film has."""
     from whatifs import comicshots as CS
     w, h = SIZE
-    _ff("-i", src, "-an", "-vf", f"scale={w}:{h}:force_original_aspect_ratio=decrease,pad={w}:{h}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps={fps},tpad=stop_mode=clone:stop_duration=10,"
-        + (f"fade=t=out:st={frames / fps - fade:.3f}:d={fade:.3f}," if fade else "") + "format=yuv420p", "-frames:v", str(frames), *CS._code(fps), out)
+    from whatifs import truecolour as TC
+    _ff("-i", src, "-an", "-vf", f"{TC.lead(src)},scale={w}:{h}:force_original_aspect_ratio=decrease,pad={w}:{h}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps={fps},tpad=stop_mode=clone:stop_duration=10,"
+        + (f"fade=t=out:st={frames / fps - fade:.3f}:d={fade:.3f}," if fade else "") + TC.CODED, "-frames:v", str(frames), *CS._code(fps), out)
 
 def _sound_piece(src, out, frames, fast=1.0, *, pad=False, fps=FPS, fade=0.0, night=False):
     """Its sound to the sample, at the loudness the films have (storysound.loud, then shortab.master); for the night film by _soft."""
@@ -502,14 +503,14 @@ def painting(f, wd, k):
     for name in names[:4]:
         pic = str(painted["fields"][name]["pic"])
         try:
-            if SK._fetch(os.path.basename(pic), out) and good(out): return out
+            if SK._fetch(os.path.basename(pic), out) and good(out): _keep_faces(out, painted["fields"][name]); return out
         except Exception as x: log(f"joined film: a painting of {fid} did not come from the store: {scrub(x)[:100]}", "WARN", fid)
         for sh in painted.get("sheets") or []:
             if not isinstance(sh, dict) or name not in [str(x.get("name")) for x in sh.get("fields") or [] if isinstance(x, dict)]: continue
             sub = os.path.join(wd, f"sheet{k}"); os.makedirs(sub, exist_ok=True)
             try: SF._back({"id": fid}, sub, f"paint-{sh.get('id')}")
             except Exception as x: log(f"joined film: a painted sheet of {fid} did not come down: {scrub(x)[:100]}", "WARN", fid); continue
-            if good(os.path.join(sub, pic)): return os.path.join(sub, pic)
+            if good(os.path.join(sub, pic)): _keep_faces(os.path.join(sub, pic), painted["fields"][name]); return os.path.join(sub, pic)
     at = 0.25 * f["cut"]
     if names:
         spans = PF.shot_times(rec, rec); shots = painted.get("shots") or []
@@ -531,23 +532,55 @@ def lettered(size, words, *, tall=0.46, wide=0.84, at=(0.5, 0.5), ink=(255, 244,
     """The words in the films' own lettering (drawn.font) on nothing: as large as they fit into the share `tall` and `wide` of the picture, in one to four lines round `at`, no letter taller than `most` of it."""
     from PIL import Image, ImageDraw
     from whatifs import drawn as DR
-    w, h = size; im = Image.new("RGBA", size, (0, 0, 0, 0)); d = ImageDraw.Draw(im); ws = words.split(); best = (0, [words])
+    w, h = size; im = Image.new("RGBA", size, (0, 0, 0, 0)); d = ImageDraw.Draw(im); ws = words.split(); best = (0, 0, [words])
     for n in range(1, min(4, len(ws)) + 1):
         for cuts in itertools.combinations(range(1, len(ws)), n - 1):
             ls = [" ".join(ws[a:b]) for a, b in zip((0, *cuts), (*cuts, len(ws)))]; f = DR.font(100); px = int(100 * min(wide * w / max(d.textlength(x, font=f) for x in ls), tall * h / (1.25 * 100 * n), most * h / 100))
-            if px > best[0]: best = (px, ls)
-    px, ls = best; f = DR.font(max(8, px)); step = 1.25 * px; x, y = at[0] * w, at[1] * h - step * (len(ls) - 1) / 2
+            if (px, even := -max(d.textlength(x, font=f) for x in ls)) > best[:2]: best = (px, even, ls)      # of two that are as large, the one whose lines are as long as each other
+    px, _even, ls = best; f = DR.font(max(8, px)); step = 1.25 * px; x, y = at[0] * w, at[1] * h - step * (len(ls) - 1) / 2
     for i, t in enumerate(ls): d.text((x, y + i * step), t, font=f, fill=(*ink, 255), anchor="mm", stroke_width=max(1, px // 14), stroke_fill=(23, 15, 28, 255))
     return im
+
+def _keep_faces(pic, field):
+    """The faces the first look named in a painting, kept beside its file for the card that writes on it."""
+    from whatifs import facewhole as FW
+    faces = [[float(v) for v in q[:3]] for q in field.get("eyes") or field.get("faces") or [field.get("face"), field.get("face2")] if isinstance(q, (list, tuple)) and len(q) >= 2]
+    with open(pic + FW.SEEN, "w", encoding="utf-8", newline="\n") as f: json.dump(faces, f)
+
+CARD_ROWS = ((0.46, 0.5), (0.36, 0.25), (0.36, 0.76), (0.24, 0.17), (0.24, 0.84), (0.15, 0.12), (0.15, 0.89))      # (share of the picture's height, the middle of the words): as large as ever in the middle, else the sky, else the ground, else smaller
+def _eyes_in(pic, size, zooms=(1.0,)):
+    """The boxes of everybody's brows and eyes in a painting laid out to this size, at each of these zooms: from the look, and by our people's own colour. Cannot be read = none."""
+    import numpy as np
+    from whatifs import facewhole as FW, shortread as RD
+    w, h = size; E = []
+    try:
+        im = np.asarray(_wide(pic, 960, round(960 * h / w)))[..., ::-1]; E = [(x, y, r) for x, y, r in FW.rounds(np.ascontiguousarray(im), 175)]
+        if os.path.exists(pic + FW.SEEN):
+            with open(pic + FW.SEEN, encoding="utf-8") as f: E = FW._both(E, json.load(f), h / w)
+    except Exception as x: log(f"a card's faces are not known ({scrub(x)[:100]}): its words stand where they always did", "WARN")
+    grow = lambda v, s: 0.5 + (v - 0.5) * s; B = [[(grow(x, s) - RD.EYE_X * r * s) * w, grow(y, s) * h - RD.EYE_UP * r * s * w, (grow(x, s) + RD.EYE_X * r * s) * w, grow(y, s) * h + RD.EYE_DOWN * r * s * w] for x, y, r in E for s in zooms]; return B
+
+def _over(im, B):
+    a = im.getbbox() or (0, 0, 0, 0); return sum(max(0, min(a[2], q[2]) - max(a[0], q[0])) * max(0, min(a[3], q[3]) - max(a[1], q[1])) for q in B)
+
+def off_the_eyes(pic, words, size):
+    """1 Jan 2027: a card's words where nobody's eyes are, over the whole slow movement of its painting. A painting of nobody, or one that cannot be read = the middle, as before."""
+    B = _eyes_in(pic, size, (1.0, 1.1)); best = None
+    for tall, y in CARD_ROWS:
+        im = lettered(size, words, tall=tall, at=(0.5, y)); over = _over(im, B)
+        if best is None or over < best[0]: best = (over, im)
+        if not over: break
+    return best[1]
 
 def _card(pic, words, out, frames, fps, light=1.0, close=False):
     """A painting in slow motion with the words on it, out of the dark and into the dark; close = the last one, going dark over its whole second half."""
     import cv2, numpy as np
     from whatifs import comicshots as CS
     w, h = SIZE; W, H_ = round(w * 1.2), round(h * 1.2); base = np.ascontiguousarray(np.asarray(_wide(pic, W, H_)))
-    let = np.asarray(lettered((w, h), words), np.float32); ink, a = let[..., :3], let[..., 3:] / 255
+    let = np.asarray(off_the_eyes(pic, words, (w, h)), np.float32); ink, a = let[..., :3], let[..., 3:] / 255
+    from whatifs import truecolour as TC
     err = open(out + ".log", "w+b")
-    pr = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{w}x{h}", "-r", str(fps), "-i", "-", *CS._code(fps), out], stdin=subprocess.PIPE, stderr=err)
+    pr = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{w}x{h}", "-r", str(fps), "-i", "-", "-vf", TC.CODED, *CS._code(fps), out], stdin=subprocess.PIPE, stderr=err)
     try:
         for n in range(frames):
             u = n / max(1, frames - 1); t, left = n / fps, (frames - 1 - n) / fps; s = (1.0 + 0.10 * u) / 1.2; cx, cy = W * (0.5 + 0.03 * (u - 0.5) * u), H_ / 2      # it begins with the whole painting and goes slowly in
@@ -569,6 +602,16 @@ def _card_sound(out, frames, fps, want, name):
     lu = AB.loudness(out)[0]; g = 10 ** ((want - CARD_UNDER - lu) / 20) if lu is not None and lu > -60 else 0.3
     sf.write(out, np.repeat((y * g).clip(-0.5, 0.5)[:, None], 2, 1).astype(np.float32), RATE)
 
+COVER_ROWS = ((0.42, 0.34, 0.25, 0.71), (0.30, 0.17, 0.20, 0.88), (0.30, 0.17, 0.16, 0.40), (0.30, 0.62, 0.20, 0.88), (0.22, 0.13, 0.14, 0.91), (0.22, 0.68, 0.14, 0.90), (0.22, 0.13, 0.12, 0.30))      # the length: its share of the height, its middle; the words under it: the same
+def _cover_letters(pic, size, a, b):
+    """The two lines of a joined film's cover off everybody's eyes: as ever, else sky and ground, else both in the sky or both low, smaller only at the end."""
+    B = _eyes_in(pic, size); best = None
+    for t1, y1, t2, y2 in COVER_ROWS:
+        one = lettered(size, a, tall=t1, wide=0.9, at=(0.5, y1), ink=(255, 210, 63), most=0.32); two = lettered(size, b, tall=t2, wide=0.8 if y2 < 0.8 else 0.68, at=(0.5, y2), most=0.2); over = _over(one, B) + _over(two, B)      # low in the picture the time stands on the right
+        if best is None or over < best[0]: best = (over, one, two)
+        if not over: break
+    return best[1:]
+
 def night_covers(p, pics, sec, wd, night=True):
     """The joined film's two covers: a painting of each of its two best films with the true length on it; for the night gone dark and blue."""
     import numpy as np
@@ -577,7 +620,7 @@ def night_covers(p, pics, sec, wd, night=True):
     for k, pic in enumerate(pics[:2], 1):
         im = np.asarray(_wide(pic, w, h), np.float32); grey = im.mean(2, keepdims=True); im = (0.6 * im + 0.4 * grey) * np.float32([0.42, 0.50, 0.72]) * edge if night else im * edge
         im = Image.fromarray(im.clip(0, 255).astype(np.uint8)).convert("RGBA")
-        im.alpha_composite(lettered((w, h), span(sec).upper(), tall=0.42, wide=0.9, at=(0.5, 0.34), ink=(255, 210, 63), most=0.32)); im.alpha_composite(lettered((w, h), "TO FALL ASLEEP" if night else "WHAT IF STORIES", tall=0.25, wide=0.8, at=(0.5, 0.71), most=0.2))
+        for let in _cover_letters(pic, (w, h), span(sec).upper(), "TO FALL ASLEEP" if night else "WHAT IF STORIES"): im.alpha_composite(let)
         out.append(os.path.join(wd, f"cover{k}.jpg")); im.convert("RGB").save(out[-1], quality=93)
     return out
 
@@ -706,6 +749,69 @@ def _chapters(films, starts, lengths, kind):
             out.append([round(t + s, 2), f"Part {k}: {name}" if not i else str(name)])
     return out
 
+JOIN_S, JOINS_MOST, SOFT_S, JOIN_OUT = 3.0, 9, 1.2, (400, 1200)      # so much of each side of a join is shown, so many joins; a join that hurts is made so soft; the look's answer and thinking in tokens
+JOIN_ASK = ("You see and hear the JOINS of one long film made of finished films that follow each other%s. Each join is shown with the last seconds of the one and the first seconds of the next. You are a viewer who is %s. "
+            "For each join say what would hurt you there: cut (a sentence is cut off), loud (the next one begins far too loud), sudden (picture or sound break off hard), lost (one does not understand that another %s begins), "
+            'or none. Most joins are none.\nAnswer ONLY with this JSON: {"joins": [{"n": <the join, from 1>, "fault": "none|cut|loud|sudden|lost"}]}')
+
+def joins_seen(p, seq, wd, fps, ask=None):
+    """A joined film's joins are looked at ONCE by a viewer, before the pieces are laid together: every film in it was judged, their joins by code alone. A join that is sudden or loud is made softer, once; a sentence cut off
+    or a join nobody understands is a note. {"joins": n, "faults": {join: fault}, "softer": [..]} or {"unjudged": why}. It holds nothing and raises nothing."""
+    from whatifs import governor as G, models as M
+    if not S("LAST_MENDS_ON", bool): return {}
+    try:
+        films = [i for i, x in enumerate(seq) if x["kind"] == "film"]; at = list(zip(films, films[1:]))[:JOINS_MOST]
+        if not at: return {}
+        if (was := p.get("joins")) is not None: return _mend_joins(was["faults"], at, seq, fps) if "faults" in was else {"unjudged": "a job was cut while they were looked at"}      # built anew by a later job: nothing is asked twice
+        parts, secs = [], 0.0
+        def small(x, k, head, tail):
+            """The first or last seconds of a piece, small, with its sound."""
+            nonlocal secs
+            n = x["frames"] / fps; a = 0.0 if head or not tail else max(0.0, n - JOIN_S); d = min(n, JOIN_S) if head or tail else n; out = os.path.join(wd, f"join{k}.mp4"); secs += d
+            _ff("-ss", f"{a:.3f}", "-i", x["video"], "-ss", f"{a:.3f}", "-i", x["sound"], "-t", f"{d:.3f}", "-map", "0:v", "-map", "1:a", "-vf", "scale=360:-2,fps=10,format=yuv420p", "-c:v", "libx264", "-preset", "veryfast", "-crf", "32", "-c:a", "aac", "-b:a", "48k", "-ac", "1", "-ar", "24000", out); parts.append(out)
+        rows = []
+        for j, (i, k) in enumerate(at, 1):
+            t = secs; small(seq[i], f"{j}a", False, True)
+            for q in range(i + 1, k): small(seq[q], f"{j}b{q}", False, False)
+            small(seq[k], f"{j}c", True, False); rows.append(f"join {j}: from {t:.0f} to {secs:.0f} s")
+        lst, whole = os.path.join(wd, "joins.txt"), os.path.join(wd, "joins.mp4")
+        with open(lst, "w", encoding="utf-8", newline="\n") as f: f.write("".join(f"file '{os.path.abspath(x)}'\n".replace("\\", "/") for x in parts))
+        _ff("-f", "concat", "-safe", "0", "-i", lst, "-c", "copy", whole)
+        for x in parts: os.remove(x)
+        inr = join_inr(secs); ok, why = G.extras_allowed(inr, kind="film", ref=p["id"])
+        if not ok: return {"unjudged": "no room in the month's money"}
+        p["joins"] = {}; _keep(p)      # written down before the money goes
+        night = p.get("kind") == NIGHT; system = JOIN_ASK % ((", to fall asleep to", "falling asleep in the dark", "story") if night else (": the parts of one story", "in the middle of the story", "part") if p.get("kind") == STORY else ("", "watching on", "story"))
+        got = (ask or (lambda s, t, f: M.ask_video(s, t, f, episode=p["id"], role="gem_flash", fake={"joins": []}, max_tokens=JOIN_OUT[0], think=JOIN_OUT[1], low=True)))(system, "\n".join(rows), whole); os.remove(whole)
+        if not isinstance(got, dict) or not isinstance(got.get("joins"), list): return {"unjudged": "no answer"}
+        p["joins"]["faults"] = faults = {str(x["n"]): str(x.get("fault")).strip().lower() for x in got["joins"] if isinstance(x, dict) and type(x.get("n")) is int and 1 <= x["n"] <= len(at) and str(x.get("fault")).strip().lower() in ("cut", "loud", "sudden", "lost")}; _keep(p)
+        return _mend_joins(faults, at, seq, fps)
+    except Exception as e: log(f"joined film {p.get('id')}: its joins were not looked at ({type(e).__name__}: {scrub(e)[:100]})", "WARN", p.get("id")); return {"unjudged": type(e).__name__}
+
+def _mend_joins(faults, at, seq, fps):
+    softer = []
+    for j, fault in sorted(faults.items()):
+        if fault not in ("loud", "sudden") or not 1 <= int(j) <= len(at): continue
+        i, k = at[int(j) - 1]
+        if fault == "sudden": _softer(seq[i], fps, True)
+        _softer(seq[k], fps, False); softer.append(int(j))
+    return {"joins": len(at), "faults": dict(faults), "softer": softer}
+
+def join_inr(secs):
+    """The most one look at the joins costs: small pictures and their sound in, a short answer and a little thinking out (the watcher's price cells)."""
+    from whatifs import models as M
+    i, o = M._flash_cells(); return round((secs * S("STRANGER_VIDEO_TOK_S", float) * i + sum(JOIN_OUT) * o) / 1e6 * S("USD_INR", float), 2)
+
+def _softer(x, fps, out):
+    """One side of a join made softer in place: the sound slides out at a film's end, or in at the next one's beginning; an end's picture goes to black with it. As long as it was."""
+    import numpy as np, soundfile as sf
+    a, r = sf.read(x["sound"], dtype="float32", always_2d=True); k = min(len(a) // 2, int(SOFT_S * r)); ramp = np.linspace(0.0, 1.0, k, dtype=np.float32)[:, None]
+    if out: a[len(a) - k:] *= ramp[::-1]
+    else: a[:k] *= 0.25 + 0.75 * ramp      # its first words stay to be heard
+    sf.write(x["sound"], a, r)
+    if out:
+        v = x["video"] + ".soft.mp4"; _picture_piece(x["video"], v, x["frames"], fps, min(SOFT_S, x["frames"] / fps / 2)); os.replace(v, x["video"])
+
 def _build_cards(p, wd, now):
     """A joined film out of what we have: no word is written, no voice and no picture bought. The films, each softly gone after its last word; between two of them the next one's widest painting with its title question
     (in a full story only a breath of dark); at the end of the night film a good night. Everything is made again by a job that comes after a killed one: it costs only minutes."""
@@ -732,6 +838,7 @@ def _build_cards(p, wd, now):
             if got: lines.append({"say": say}); marks.append({"first": len(words), "last": len(words) + len(got) - 1, "who": ""}); words.extend(got)
         seq.append({"kind": "film", "video": v, "sound": a, "frames": frames}); t += frames; os.remove(f["path"])      # this machine's copy only: nine films and their pieces fill its disk
     if night: card(n, pics[-1], "Good night", NIGHT_END_S, close=True)
+    seen = joins_seen(p, seq, wd, fps)
     fid = p["id"]; path = os.path.join(wd, f"{fid}.mp4"); join(seq, path, night=night); sec = float(_probe(path)); titles = [str(f["row"].get("title") or "") for f in films]; chapters = _chapters(films, starts, lengths, kind)
     had = [r.get("title") for r in store().rows("Specials") if r.get("format") == FORMAT and str(r.get("id")) != fid]
     name = night_title(sec, had) if night else story_title(titles[0], n) if kind == STORY else f"{span(sec)} of What If Stories"
@@ -741,7 +848,7 @@ def _build_cards(p, wd, now):
         json.dump({"id": fid, "title": name, "wish": "", "seconds": sec, "chapters": chapters, "lines": lines, "clock": {"words": words, "lines": marks}, "desc": describe(sec, chapters, films, kind), **({"tags": list(NIGHT_TAGS)} if night else {})}, h)
     SF._store(p, "rec", wd, ["comic.json"]); kept = SH._keep_master(fid, path, cv[0], now)
     if not kept.get("file"): raise Waits("Drive did not keep the finished film: the next job tries again")
-    rec = {"kind": kind, "fps": fps, "films": p["films"], "parts": [[x["kind"], x["frames"]] for x in seq], "chapters": chapters}
+    rec = {"kind": kind, "fps": fps, "films": p["films"], "parts": [[x["kind"], x["frames"]] for x in seq], "chapters": chapters, **({"joins": seen} if seen else {})}
     _row({"ts": iso(now), "id": fid, "kind": KIND, "format": FORMAT, "title": name, "status": DOOR.NO_VERDICT, "checks": "code: size, length, sound, chapters, title", "premise": "the parts of one story, joined" if kind == STORY else "our own long films, joined into one",
           "sec": round(sec, 1), "script": "\n".join(titles), "line_map": SPL._js(rec), "yt_id": "", **kept})
 

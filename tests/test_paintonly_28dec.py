@@ -102,9 +102,9 @@ def test_the_painted_film_that_cannot_go_back_keeps_its_first_waiting_day(settin
     assert p["away"]["painted"]
 
 
-def test_the_four_film_prices_with_batches_and_half_price_pictures_stay_under_450(setting):
+def test_the_four_film_prices_with_batches_and_half_price_pictures_stay_under_500(setting):
     _ship(setting)
     got = {(two, sec): round(sum(x["inr"] for x in CG.paid_steps("long", ahead=True, half=True, two_plots=two, seconds=sec)), 2) for two in (True, False) for sec in (480, 600)}
     full = {(two, sec): round(sum(x["inr"] for x in CG.paid_steps("long", ahead=True, two_plots=two, seconds=sec)), 2) for two in (True, False) for sec in (480, 600)}
     print("PRICES half", got, "full pictures", full)
-    assert all(v < 450 for v in got.values()), got
+    assert all(v < 500 for v in got.values()), got      # 450 until 1 Jan 2027: that was the stop of this road, a film's stop is higher since (comicfilm.cap_inr); a look counted at its measured price (storyrun.LOOK_TOK) brought the longest film to Rs 460

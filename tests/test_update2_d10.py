@@ -28,7 +28,7 @@ def _cards(): return [r for r in core.store().rows("Owner_Actions") if r.get("ki
 
 
 def test_the_scoreboard_says_his_kind_of_date(setting):
-    setting("STRATEGY_ON", "TRUE"); setting("YPP_FIRST_BARS", core.DEFAULTS["YPP_FIRST_BARS"][0])
+    setting("STRATEGY_ON", "TRUE"); setting("YPP_FIRST_BARS", core.DEFAULTS["YPP_FIRST_BARS"][0]); setting("SMALL_STEP_FROM", "")      # job 95 (3): no date for the 500 step here
     _plant({"date": "2026-10-19", "subs": 12, "hours": 4.5, "shorts_90": 60000}, {"date": "2026-11-16", "subs": 40, "hours": 12.5, "shorts_90": 200000})
     s = SB.line(NOW)
     assert "The bars rise on Mon 1 Feb 2027: 8,000 hours" in s and "01 Feb" not in s, s

@@ -654,6 +654,35 @@ def _fake_comic_wish(prompt):
         except ValueError: continue
     return json.dumps({"wish": "to be seen"})
 
+def _fake_piecemarks(prompt):
+    """Job 88: the offline writer marks the little stories of the lines in the prompt (scenecut.marks_of): runs of whole lines in one or two places, 25 to 45 s, never on a question, never the film's end, never sharing a line."""
+    rows = []
+    for m in re.finditer(r"^\[(\d+)\] \(([^,]*), ([0-9.]+)-([0-9.]+) s\) (.*)$", prompt, re.M):
+        rows.append((int(m.group(1)), m.group(2), float(m.group(3)), float(m.group(4)), m.group(5)))
+    joins = re.compile(r"(?i)^\W*(and|but|so|then|because|which|or|also|too|still|anyway)\b")
+    marks, k = [], 0
+    while k < len(rows) and len(marks) < 3:
+        a = rows[k]
+        if a[4].endswith("(THE FILM'S END)") or joins.match(a[4]) or (k and rows[k - 1][1] == a[1] and rows[k - 1][4].rstrip().endswith("?")): k += 1; continue
+        got = None; seen = set()
+        for e in range(k, len(rows)):
+            b = rows[e]; seen.add(b[1])
+            if len(seen) > 2 or b[4].endswith("(THE FILM'S END)"): break
+            if b[3] - a[2] > 45.0: break
+            if b[3] - a[2] >= 25.0 and not b[4].rstrip().endswith("?") and not (e + 1 < len(rows) and rows[e + 1][1] == b[1] and joins.match(rows[e + 1][4])): got = e
+        if got is None: k += 1; continue
+        marks.append({"first": a[0], "last": rows[got][0], "who": "the one it is about", "can": "what the wish lets him do", "deed": a[4][:80], "turn": rows[got][4][:80],
+                      "ends": rows[got][4][:80], "end_kind": "laugh"})
+        k = got + 1
+    return json.dumps({"marks": marks})
+
+def _fake_stranger(prompt):
+    """Job 88: the offline stranger says who, what and how it ends from the words alone; a piece that opens on "he" names nobody, one that ends on a question has no end he can name."""
+    said = [x.strip() for x in prompt.split("THE SHORT VIDEO'S WORDS:\n", 1)[-1].splitlines() if x.strip()]
+    if not said: return json.dumps({"who": "", "what": "", "ends": ""})
+    who = "" if re.match(r"(?i)^\W*(he|she|they|it|his|her|their)\b", said[0]) else " ".join(said[0].split()[:4])      # "he" names nobody to a stranger
+    return json.dumps({"who": who, "what": " ".join(said[len(said) // 2].split()[:8]), "ends": "" if said[-1].endswith("?") else " ".join(said[-1].split()[:8])})
+
 def _fake_hookwords(prompt):
     """27 Dec 2026: the scene Short's hook words and titles, built from the wish, the Short's lines and its first picture in the prompt, so the offline writer holds the law (scenecut.hook_words)."""
     wish = re.search(r"^THE FILM'S WISH \(one line\): (.*)$", prompt, re.M)
@@ -695,6 +724,33 @@ TYPED_WORDS = (
     "what if animals could send you letters",
     "what if one door in your house led anywhere",
 )
+
+WAVE_TITLES = ("What If You Could Stop Time For One Hour", "What If You Had One Extra Day Every Week", "What If You Were Invisible For A Day",
+               "What If Your Reflection Stopped Copying You", "What If Everyone Could Hear Your Thoughts")
+
+def wave_api(path, params, now):
+    """K66: the wave board's offline YouTube: each search finds three long films of three channels, all far over the line; nothing is for children."""
+    import datetime as dt
+    p = dict(params or {})
+    if path == "search":
+        starts = ("what if you", "what if you had", "what if you were", "what if your", "what if everyone"); k = starts.index(p["q"]) if p.get("q") in starts else 0
+        return {"items": [{"id": {"videoId": f"fkwave{k}{n}xx"}, "snippet": {"channelId": f"UCfakewave{n:012d}", "title": WAVE_TITLES[k]}} for n in range(3)]}
+    if path == "videos":
+        ids = [i for i in str(p.get("id") or "").split(",") if i]
+        return {"items": [{"id": i, "snippet": {"channelId": f"UCfakewave{int(i[7]):012d}", "title": WAVE_TITLES[int(i[6])], "publishedAt": (now - dt.timedelta(days=2)).strftime("%Y-%m-%dT%H:%M:%SZ")},
+                           "statistics": {"viewCount": str(120_000 + 1000 * int(i[7]))}, "contentDetails": {"duration": "PT9M30S"}, "status": {"madeForKids": False}} for i in ids]}
+    if path == "channels":
+        return {"items": [{"id": c, "status": {"madeForKids": False}} for c in str(p.get("id") or "").split(",") if c]}
+    return {}
+
+def next_door(yt_id, kind):
+    """K66: our film's offline neighbours: one film of the board sent it 25 viewers, search 12."""
+    return {"fkwave00xx": 25, "fkwave41xx": 3} if kind == "RELATED_VIDEO" else {"what if you could stop time": 12}
+
+def _fake_wave(prompt):
+    """K66: the offline look puts every title under one wish of our own and gives one title of ours that tells none of them again."""
+    n = len(re.findall(r"(?m)^\d+\. ", prompt))
+    return json.dumps({"groups": [{"wish": "to have one more quiet day", "title": "What If You Kept One Morning Forever", "n": list(range(1, n + 1))}]} if n else {"groups": []})
 
 def _fake_comic_ideas(prompt):
     """JOB 75: MAKE ideas of the closed words allowed now, each answering one of the wishes given, a different batch for another brief."""
@@ -764,17 +820,32 @@ def _fake_promise_pick(prompt):
     ns = [int(n) for n in re.findall(r"^(\d+)\.\s+\{", prompt, re.M)]
     return json.dumps({"picks": [{"n": n, "want": "yes", "pulse": 9} for n in ns]})
 
+def _fake_own_stories(prompt):
+    """31 Dec 2026: the offline writer of own Shorts: three mechanical stand-ins built from the prompt's topic words alone (no story, no name is typed here), each long enough and naming its power first."""
+    m = re.search(r"TOPIC: (.+)", prompt); topic = " ".join(re.findall(r"[A-Za-z]+", m.group(1) if m else "a power"))[:60] or "a power"
+    def one(k):
+        power = "the " + " ".join(topic.lower().split()[-3:]) + " power"; say = [f"Right now {power} works, line {n + 1}, and it changes everything." for n in range(6)]
+        return {"title": f"{topic} {k + 1}"[:60], "hook": "It works right now", "power": power, "want": "one wants it now", "risk": "it costs something real",
+                "people": [{"name": "Lead", "called": "the one in the red coat", "sex": "he"}], "lines": [{"who": "narrator", "say": s, "seen": "what is told", "place": "the hall", "hit": "now" if n == 3 else ""} for n, s in enumerate(say)]}
+    return json.dumps({"stories": [one(k) for k in range(3)]})
+
+
 def fake_reply(key, prompt):
     r = random.Random(len(prompt))
     if key == "comic_topics": return json.dumps({"top": ["danger_love", "known_disaster", "only_you"], "bottom": ["money_subject"], "new": [], "worlds_top": ["school", "crime"], "worlds_bottom": [], "new_worlds": []})      # JOB K14: a reading that says the start values; 27 Dec 2026: of the worlds too, the start ones
     if key == "comic_telling_kind": return json.dumps({"kind": "WISH"})
-    if key == "comic_paint_continuity": return json.dumps({"book": {}, "mends": []})      # K52: the offline script supervisor finds no fault
+    if key == "comic_own_story": return _fake_own_stories(prompt)
+    if key == "comic_own_pick": return json.dumps({"pick": 1, "why": "the first second carries it"})
+    if key == "comic_paint_continuity": return json.dumps({"mends": [], "seen": [1, max([int(n) for n in re.findall(r'^\{"n": (\d+)', prompt, re.M)] or [0])]})      # K52: the offline script supervisor finds no fault
     if key == "comic_more_titles": return json.dumps({"titles": ["What If You Paid For It With Your Own Sleep", "What If Your Friend Held The Other End"]})      # K40: two more for YouTube's own test
     if key == "comic_openings": return json.dumps({"openings": []})
     if key == "comic_openings_pick": return json.dumps({"stay": 1, "why": "it happens at once"})
     if key == "comic_ourkinds": return json.dumps({"best": ["only_you"], "worst": ["plain_love"]})
     if key == "comic_wish": return _fake_comic_wish(prompt)
+    if key == "comic_wave": return _fake_wave(prompt)
     if key == "comic_hookwords": return _fake_hookwords(prompt)
+    if key == "comic_piecemarks": return _fake_piecemarks(prompt)
+    if key == "sceneshort_stranger": return _fake_stranger(prompt)
     if key == "comic_ideas": return _fake_comic_ideas(prompt)
     if key == "comic_judge": return _fake_comic_judge(prompt)
     if key == "comic_promise": return _fake_promise(prompt)

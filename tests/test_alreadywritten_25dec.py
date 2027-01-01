@@ -15,7 +15,8 @@ def test_the_ceiling_leaves_a_written_story_what_its_writing_would_have_cost(set
     setting("STORY_FILM_MAX_INR", "0"); assert RUN.carried(True) is None and RUN.dear(40, 40, True) == 0
 
 def test_a_dearer_dollar_takes_no_picture_from_a_story_written_ahead(setting, monkeypatch):
-    monkeypatch.setattr(ST, "on", lambda: True); setting("USD_INR", "126"); less = ST.planned(); assert less != (ST.PICTURES, ST.most_clips()), "a story written and filmed on one day pays both"
+    monkeypatch.setattr(ST, "on", lambda: True); setting("USD_INR", "108");      # 126 until 1 Jan 2027: the looks are counted at their measured price since (storyrun.LOOK_TOK, 92be4deb), so a smaller step of the dollar bites
+    less = ST.planned(); assert less != (ST.PICTURES, ST.most_clips()), "a story written and filmed on one day pays both"
     seen = []; monkeypatch.setattr(ST, "write", lambda *a, **k: seen.append(ST.planned()) or (_ for _ in ()).throw(ST.Held("enough"))); from whatifs.org import finance as FIN
     monkeypatch.setattr(FIN, "wide_run", lambda what, est, job, now=None: ("ran", job())); monkeypatch.setattr(ST, "_room", lambda: 1); monkeypatch.setattr(ST, "open_idea", lambda: None)
     ST.write_ahead(); assert seen == [(ST.PICTURES, ST.most_clips())] * 2 and ST.planned() == less, "and the rule of the day stands again after the round"

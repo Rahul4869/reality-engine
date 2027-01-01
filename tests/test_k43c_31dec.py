@@ -12,7 +12,8 @@ def _film(marks, hit=1.4):
     units = [{"line": i, "who": "", "start": i * S, "end": i * S + 4.0, "words": [{"w": f"w{k}", "s": round(i * S + k * .6, 3), "e": round(i * S + k * .6 + .4, 3)} for k in range(6)]} for i in range(n)]
     shots = [{"n": i + 1, "lines": [i + 1], "t0": i * S, "t1": (i + 1) * S, "secs": S, "layers": [{"place": "p"}], "hits": [{"t": round(i * S + hit, 3), "what": "slap"}]} for i in range(n)]
     PA.lay(views, {"views": clips, "pics": {}}, shots=shots)
-    script = {"painted": {"shots": shots, "plans": views}, "rows": [{"line": i, "word": 0, "kind": "scene"} for i in range(n)], "paper": {},
+    script = {"painted": {"shots": shots, "plans": views, "fields": {f"f{k}": {"pic": f"p{k}.png", "faces": [[.5, .42, .12]]} for k in range(n)}},      # 1 Jan 2027: a deed is shown nearer only where every face of it is known (facewhole.may_near)
+              "rows": [{"line": i, "word": 0, "kind": "scene"} for i in range(n)], "paper": {},
               "lines": [{"say": "w0 w1 w2 w3 w4 w5", "who": "", **({m: True} if m else {})} for m in marks]}
     return script, {"clock": CF.clock_of(units), "seconds": n * S, "units": units}
 

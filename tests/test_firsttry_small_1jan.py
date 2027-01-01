@@ -39,7 +39,7 @@ def test_a_garment_that_vanishes_is_still_named(why, garment): assert f"The {gar
 def test_the_look_is_asked_for_a_deed_the_machine_can_show():
     deed = next(l for l in LF.ASK.split("\n") if l.startswith('"deed"'))
     for said in ("only bodies, things and lights that are painted", "whoever falls or sinks is still seen at its end", "nobody speaks and no clothes change hands", "take the grip or the pull just before it"): assert said in deed
-    assert "seconds" in deed and LF.most_inr(24) < 12.5
+    assert "seconds" in deed and LF.most_inr(LF.LOT) < 12.5
 
 
 def test_an_order_speaks_of_rich_colours_as_our_look_is():

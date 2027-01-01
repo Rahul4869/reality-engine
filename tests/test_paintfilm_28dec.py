@@ -358,6 +358,7 @@ def test_painted_film_through_make(road):
     assert all(f["pic"] and os.path.isfile(os.path.join(road.wd, f["pic"])) for f in painted["fields"].values())
     v = json.load(open(os.path.join(road.wd, "voice.json")))
     end_s = PF.shot_times(script, v)[-1][1]
+    end_s = PF.whole(script, v)["seconds"] if PF.tail_to(script) else end_s      # 1 Jan 2027: a long film lives on six seconds after its last word
     assert int(st["nb_read_frames"]) == round(end_s * 30) and abs(dur - end_s) < 0.2
     segs = PF.segments(script, v)
     assert sorted({s["shot"] for s in segs}) == list(range(len(painted["shots"])))     # every shot has its segment(s)

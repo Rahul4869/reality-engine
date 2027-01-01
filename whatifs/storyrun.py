@@ -3,7 +3,7 @@
 # winner's follow-up, the money door, the record, Drive, the ladder, his card, Publishing. New here: what a story costs, its plan and its film, and which of the old checks it is asked. Only a broken film is held.
 from __future__ import annotations
 import copy, datetime as dt, json, os, re, shutil, subprocess, tempfile
-from whatifs.core import DISK_FULL, S, WORK, disk_full, iso, log, now_utc, parse_iso, quiet, scrub, store
+from whatifs.core import cost_rows, DISK_FULL, S, WORK, disk_full, iso, log, now_utc, parse_iso, quiet, scrub, store
 from whatifs import direction as DIR, handback as HB, stagefilm as SF, storycover as COVER, storylift as LIFT, storyshort as ST, storysound as SS
 
 FORM = "D"                              # a story is a KIND of form D (its film judge is the proven one); its row says so in the column slate (storyshort.told)
@@ -15,7 +15,7 @@ WRITE_TOK, JUDGE_TOK, READ_TOK, RETELL_TOK, DRAW_TOK, VIEW_TOK, IDEA_TOK, SAME_T
 _D = DIR.tokens()      # V1: the direction at the head of each of these questions is paid too (two writer's calls)
 WRITE_TOK, JUDGE_TOK, READ_TOK, DRAW_TOK, IDEA_TOK = [(a + n * _D, b) for (a, b), n in ((WRITE_TOK, 2), (JUDGE_TOK, 1), (READ_TOK, 1), (DRAW_TOK, 1), (IDEA_TOK, 1))]
 SECOND_TOK, PICK_TOK = (SECOND_TOK[0] + _D, SECOND_TOK[1]), (PICK_TOK[0] + _D, PICK_TOK[1])
-LOOK_TOK = (6000, 300)                  # an ESTIMATE: one look at a picture, or at five frames of a clip, with the sheet: tokens in and out, at Flash's price of the day (look_inr)
+LOOK_TOK = (6010, 3540)                 # MEASURED on 33 looks of the first painted film (30 Dec 2026), their mean on the bill, the thinking with it (300 were counted until 1 Jan 2027, a third of the price); at Flash's price of the day (look_inr)
 STILL_MOST, STILL_GOOD = 25.0, 10.0     # per cent of the film in which nothing at all moves (filmjudge.still_time), its ordered stillness left out: over the first it is refused, over the second its row says so. MEASURED 23 and 25 Dec 2026: 40 films of the niche
 #                                         with a million views and more 0 to 8, one of 878,000 views 10, our own made by hand 0 to 8.5, our first one by this road 21.7. Films that failed read 0 to 9 too: standing still explains no failure below ten
 STANDS_MOST = 60.0                      # ... in which nothing moves by itself, whatever the camera does (storycam.stands): over it the film is a row of standing pictures. Our films 0 to 25, pictures that only come nearer 100
@@ -34,6 +34,11 @@ SLOT_AHEAD_H = 1.0                      # his card stands at least this long bef
 def look_inr():
     from whatifs import models as MDL
     i, o = MDL._flash_cells(); return round((LOOK_TOK[0] * i + LOOK_TOK[1] * o) / 1e6 * S("USD_INR", float), 2)
+
+def look_usual():
+    """The same look as a plan reckons it: some are answered at half price (models.look_share)."""
+    from whatifs import models as MDL
+    return look_inr() * MDL.look_share()
 
 def _new(shots): return sum(1 for s in shots if s["src"] == "picture" and "picture" not in s.get("had", ())), sum(1 for s in shots if s["type"] != "still" and "clip" not in s.get("had", ()))      # the pictures and the clips that are still to be bought
 
@@ -67,7 +72,7 @@ def lines(base, shots=None, seconds=None):
          ln("pictures", "the picture of each shot and the sheet of each new person, bought where the free machine's month does not reach", n_p, LK.plan_usd() * u, "visuals", "", "image", {"sell:pic_google": n_p}, most=most_p + round(loose * (1 + AGAIN))),
          ln("writing", "the story found and written, and one rewrite", 1, p(WRITE_TOK, w["in"], w["out"]), "ai_writing", "", None, {"text:story_writer": 2}),
          *([ln("story_director", "the written story is directed once more, movement alone", 1, p(SF.TOK if SF.on() else DIRECT_TOK, w["in"], w["out"]), "ai_writing", "", None, {"text:story_director": 1})] if S("STORY_DIRECT_ON", bool) else []),
-         *([ln("second_words", "a second version of the story's weakest lines, and a reader who picks old or new side by side", 1, p(SECOND_TOK, w["in"], w["out"]) + p(PICK_TOK, s["in"], s["out"]), "ai_writing", "", None, {"text:story_writer": 1, "text:story_words": 1})] if S("STORY_SECOND_WORDS_ON", bool) else []),
+         *([ln("second_words", "a second version of the story's weakest lines, and a reader who picks old or new side by side, the old ones he keeps once more the other way round", 1, p(SECOND_TOK, w["in"], w["out"]) + 2 * p(PICK_TOK, s["in"], s["out"]), "ai_writing", "", None, {"text:story_writer": 1, "text:story_words": 2})] if S("STORY_SECOND_WORDS_ON", bool) else []),
          *([ln("second_reader", "a second reader of another maker reads the rewrite before a picture is paid", 1, p(READ_TOK, s["in"], s["out"]), "ai_writing", "", None, {"text:story_reader": 1})] if S("STORY_SECOND_READER_ON", bool) else []),
          *([ln("story_draw", "can each new picture be drawn at the first try, and a simpler one where not", 1, p(DRAW_TOK, s["in"], s["out"]), "ai_writing", "", None, {"text:story_draw": 1})] if S("STORY_DRAW_ON", bool) else []),
          *([ln("story_view", "is the finished film understood: a stranger's answer set beside the story's own four lines", 1, p(VIEW_TOK, s["in"], s["out"]), "ai_writing", "", None, {"text:story_view": 1})] if S("STORY_VIEW_ON", bool) else []),
@@ -440,7 +445,7 @@ def past_inr(name, ep, taken=0.0):
     most = S("STORY_FILM_MAX_INR", float)
     if most <= 0: return 0.0
     tries, stopped = {str(r.get("short_id")) for r in ST.rows() if str(r.get("id")) == name} - {ep, ""}, stopped_tries(name, ep); inr = lambda r: float(r.get("inr") or 0)
-    rows = [r for r in store().rows("Cost_Log") if r.get("basis") != "summary" and G._film_of(r) in tries]
+    rows = [r for r in cost_rows(store().rows("Cost_Log")) if r.get("basis") != "summary" and G._film_of(r) in tries]
     seen = sum(inr(r) for r in rows if G._film_of(r) in stopped and CG.stage_of(r.get("item"), r.get("provider")) == "visuals")
     return round(max(min(float(taken), seen), sum(map(inr, rows)) - most, 0.0), 2)
 
@@ -536,7 +541,7 @@ def _run(force, publish, now, episode_id, skip_wait, rehearse, own=0.0):
         rec["stranger"] = STRG.record(rec.get("stranger"), "frame_zero", sc["frame_zero"])
         kept = lambda shelf=True: PICS.save(st, ep, wd, shelf=shelf)
         try:
-            from whatifs import storyvoice as SV; v = SV.speak(dict(st, least=ST.LEN_S[0]), ep, wd)      # T1: under the breath the shots take their length from the voice, the film not under this
+            from whatifs import storyvoice as SV; v = SV.speak(dict(st, least=ST.LEN_S[0], first=True), ep, wd)      # T1: under the breath the shots take their length from the voice, the film not under this
             if SV.keep(v, wd): kept(False)      # a job that is killed from here on leaves its first picture and its voice to the next try (25 Dec 2026; storyshort.cut_off)
         except ST.Held as e:      # its words do not fit the film: told as a fault of its story, one card for all such films
             kept(False); SH.step(ep, "stills", "h"); return _ends(ep, key, now, f"held: {scrub(e)[:200]}", rec, "HELD", {"held": True}, say("story"))
@@ -664,11 +669,16 @@ def _mended(st, sc, made, gf, v, pl, got, rec, ep, wd, notes, m=None):
     ST.reopened(two, ep, [*notes, m["said"]]); log(f"Short {ep}: {m['said']}; judged again: {'whole' if gf2['ok'] else 'still held'}", episode=ep)
     return two, dict(ST.script(two), story_notes=notes, frame_zero=sc.get("frame_zero")), film2, gf2
 
-def again(ep, why):
+def again(ep, why, ev=None):
     """THE FILM JUDGE SAID NO (publicdoor.sweep) to a made story film nobody can see yet: when it is for ONE thing that can be mended, that is made once more from the film's own archives (_mended), out of the film's own money, and the new file takes the
     place of the old one on its record. Its path, for the judge's second look, or "" - it is no such film, it was mended before, or it is not whole yet."""
     from whatifs import governor as G, ladder as LAD, release as REL, remake as RMK, shorts2 as SH, storypics as PICS
     no = re.findall(r"(\w+) is a no", str(why)); rec = next((dict(r) for r in store().rows("Specials") if r.get("id") == ep), None); step = LAD.row(ep) or {}
+    if rec and ST.told(rec) and RMK.on() and not SH.on_youtube(rec):
+        from whatifs import scenecut as SC
+        if SC.scene_of(rec):      # 1 Jan 2027: a Short out of a long film has no footage of its own: it is mended from its kept picture
+            from whatifs import scenemend as MEND
+            return MEND.again(rec, why, ev)
     if not rec or not ST.told(rec) or not RMK.on() or len(no) != 1 or no[0] not in ("look_ok", "ends_clean") or not step.get("footage") or SH.on_youtube(rec): return ""
     steps = {**RMK._steps(rec), **(SH._STEPS_SEEN.get(ep) or {})}
     if steps.get("remake"): log(f"Short {ep}: the film judge said no, and it was mended once already", "WARN", ep); return ""

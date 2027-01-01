@@ -34,14 +34,14 @@ def doors(jan, setting, monkeypatch):
         for j in jobs:
             one = CM.take_s({**j, "n": CM.grid(j["secs"])}) * CM.RATE
             if usd + one <= most + 1e-9: usd += one; out[j["key"]] = [j["first"]]
-        FM.book(ep, usd); return out
+        machine(usd, ep); return out
     w.take = take
     monkeypatch.setattr(SL, "buy", buy); monkeypatch.setattr(SF, "_store", lambda *a, **k: None); monkeypatch.setattr(PA, "picture", lambda x, folder, to: shutil.copyfile(folder + "/fields/a.png", to))
-    monkeypatch.setattr(PA, "read", lambda path, pics=8: ("", 6.0, 0.0, [None])); monkeypatch.setattr(PA, "look", lambda rows, ep, ask=None, good=None: {k: True for k, _p in rows}); monkeypatch.setattr(PA, "_large", lambda p: True)
+    monkeypatch.setattr(PA, "read", lambda path, pics=8: ("", 6.0, 0.0, [None])); monkeypatch.setattr(PA, "look", lambda rows, ep, ask=None, good=None: {r[0]: True for r in rows}); monkeypatch.setattr(PA, "_large", lambda p: True)
     return w
 
 
-def machine(usd, ep="OLD"): FM.book(ep, usd)
+def machine(usd, ep="OLD"): FM.book(ep, usd); core.refresh_spend()      # a job writes its costs at its end: unwritten and read again as well they counted twice here (1 Jan 2027)
 
 
 def one_film(doors, tmp, fid, had):
@@ -100,7 +100,7 @@ def test_a_month_through_the_real_doors(doors, monkeypatch, tmp_path, mon, days,
     """First pass, January: 7 films and Rs 6,000 left (or fewer films, each 12% short of the next)."""
     made, lost, shorts, wasted, left = month_of_films(doors, monkeypatch, tmp_path, mon, days)
     print(f"MONTH {mon}: films {made}, lost {lost}, Shorts {shorts}, clips wasted on Shorts {wasted}, left Rs {left}, machine USD {FM.used_usd():.1f}")
-    assert made >= films and not lost and not wasted and left >= 0 and FM.used_usd() <= 42.5
+    assert made >= films and not lost and not wasted and left >= 0 and FM.used_usd() <= 42.5      # a Short never costs a film: the films are nine, and the Shorts come from what is left
 
 
 # ------------------------------------------------------------------ 3. the film's Short
@@ -123,12 +123,15 @@ def test_the_last_minute_is_ordered_before_the_middle(tmp_path):
     assert got[:14] == list(range(14)) and got[14:28] == list(range(SCENES - 14, SCENES)) and got[28:] == list(range(14, SCENES - 14))[::2] + list(range(14, SCENES - 14))[1::2]      # the middle: every second one first
 
 
-# ------------------------------------------------------------------ 5. a second Short only of a film strangers watch
-def test_a_second_short_takes_the_months_machine_only_for_a_film_strangers_watch(jan, setting, monkeypatch):      # K38e: and only where machine is left once every film to come has its first Short
+# ------------------------------------------------------------------ 5. a second Short on its day (Job 88, 31 Dec 2026: no longer only of a film strangers watch)
+def test_a_second_short_comes_on_its_day_without_waiting_for_views_while_the_next_film_is_paid(jan, setting):      # K38e: only where machine is left once every film to come has its first Short (room)
     january_cells(setting); setting("FREE_MOTION_LIMIT_USD", "200"); setting("SCENE_ON", "TRUE"); now = jan[0] = T("2027-01-09 06:00"); lid = "SC20270102000001"
     core.store().append("Specials", [{"ts": core.iso(now - dt.timedelta(days=5)), "id": lid, "kind": "setfilm", "format": "comic", "title": "What if", "yt_id": "vidfilm0001", "status": "POSTED", "views_7d": "40"},
                                      {"ts": core.iso(now), "id": "SHa", "kind": "short", "yt_id": "vidshort111", "views_7d": "30", "status": "POSTED"}])
     SC._keep(lid, {"made": [{"ep": "SHa", "scene": 2}], "now": None, "no": ""}, now)
-    assert SC.room(now) == 2 and SC.due(now) == ""      # four days public and nobody watches: its dollars are the next film's
-    core.store().update("Specials", "id", lid, {"views_7d": "1600"}); assert SC.due(now) == lid
-    setting("PAINTED_ON", "FALSE"); core.store().update("Specials", "id", lid, {"views_7d": "40"}); assert SC.due(now) == lid      # no shared machine: the second Short after three days, as before
+    for k, v in (("MOVERS", "own"), ("OWN_MOVE_ON", "TRUE"), ("SCENE_SHORTS", "3")): setting(k, v)      # 1 Jan 2027, the owner (1913): no film and no Short asks a rented machine any more, so its dollars decide nothing here
+    used = FM.used_usd(); assert PA.own_only() and SC.room(now) == 3 and SC.carried(lid, now) and SC.due(now) == lid and used == FM.used_usd()      # four days public and nobody watches: its second Short comes all the same
+    core.store().update("Specials", "id", lid, {"ts": core.iso(now - dt.timedelta(days=1))}); assert SC.due(now) == ""      # not before its third day
+    core.store().update("Specials", "id", lid, {"views_7d": "1600"}); core.store().update("Specials", "id", "SHa", {"views_7d": "99999"}); assert SC.due(now) == lid      # or the first one is watched
+    with pytest.MonkeyPatch.context() as m: m.setattr(SC, "carried", lambda *a: False); assert SC.room(now) == 3 and SC.due(now) == ""      # every further Short goes by this one door, however many watch
+    book(G.film_room_inr(now=now) - 100.0, "SCJAN", "the month but for its reserve"); assert not SC.carried(lid, now) and SC.due(now) == ""      # and it is shut once the month's rupees are used

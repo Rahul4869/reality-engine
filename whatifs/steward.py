@@ -70,9 +70,9 @@ def what_stops(provider, names=False):
             from whatifs import governor as G, storyshort as STY
             if STY.on() and G.production_room_inr() > 150 and STY.ready_n() < STY.STOCK_LEAST:
                 first = " the stories that lie ready are filmed first, and" if S("STORY_3D_ON", bool) else ""
-                return f"Google's model writes the stories of the new films until it is topped up;{first} what Claude checks goes to Google's models, and the pipeline cannot repair itself."
-        if not S("STORY_3D_ON", bool): return "No new story is written until it is topped up, so no new long film is begun; Shorts are cut from the films already made, and what Claude checks goes to Google's models."
-        return "No new story is written until it is topped up; the stories that lie ready are filmed, and what Claude checks goes to Google's models."
+                return f"Google's model writes the stories of the new films until it is topped up;{first} what Claude checks goes to Google instead, and the pipeline cannot repair itself."
+        if not S("STORY_3D_ON", bool): return "No new story is written until it is topped up, so no new long film is begun; Shorts are cut from the films already made, and what Claude checks goes to Google instead."
+        return "No new story is written until it is topped up; the stories that lie ready are filmed, and what Claude checks goes to Google instead."
     if provider == "github": return "Nothing runs until it is topped up."
     return f"No new {got} can be bought until it is topped up, so no new film or Short is made." if got else ""
 
@@ -453,7 +453,8 @@ SCOUT_DAYS = 28                                                  # a model's pag
 def _fal_ids(page):
     """F9: every image-to-video endpoint on fal's listing - the link form (MODEL_RX; a model's /api, /playground and /requests links are no models) plus the bare-text form, deduplicated, sorted."""
     t = str(page or "")
-    return sorted({m.group(1) for m in MODEL_RX.finditer(t)} | {m.group(1) for m in MODEL_BARE_RX.finditer(t)})
+    ids = {m.group(1) for m in MODEL_RX.finditer(t)} | {m.group(1) for m in MODEL_BARE_RX.finditer(t)}
+    return sorted(i for i in ids if not any(j.endswith("/" + i) for j in ids))      # 1 Jan 2027: the listing prints a model's name without its maker beside its whole address: the half one has no page (5 of 5 looks a week were "404")
 
 def _fal_read(mid, fetch, now=None):
     """One candidate as (row, why): the row in the shape of a CLIP_MODELS row from fal's own page, schema and licence, or (None, the reason). R4: the free page first (WITH the id), then schema and licence."""

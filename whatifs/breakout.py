@@ -238,7 +238,8 @@ def reel_hit(n, others, sig=None):
 def _has_place(key, now):
     """May this Reel's Short have a follow-up INSIDE the month? Only a scene Short: its follow-up is its film's next scene and takes one of the month's places (scenecut.follow_due), never one on top; not in a full month nor past the month's money."""
     from whatifs import governor as G, scenecut as SC
-    if not SC.scene_of(SC._special(key)) or SC._month_made(now) >= S("SCENE_SHORTS_MONTH", int) or SC._machine_short(now): return False
+    lid = SC.scene_of(SC._special(key))
+    if not lid or SC._month_made(now) >= S("SCENE_SHORTS_MONTH", int) or not SC.carried(lid, now): return False
     return not G.costs_unread() and G.own_spend_inr() < G.cap_inr()
 
 def _about(key):
@@ -270,21 +271,26 @@ def _by_hand():
 
 def hand_reels(now, rs=None):
     """1 Jan 2027: the account's newest ten Reels, once a day, so that one a person posted counts: its plays stand in our middle, and one that is a hit (reel_hit) becomes a wish the next ideas are made of, told in one mail line. It orders nothing."""
-    from whatifs import comicidea as CI, publish as PUB, setplan as SPL
+    from whatifs import comicidea as CI, publish as PUB, reachhelps as RH, release as REL, setplan as SPL
     if not PUB.meta_ready(): return []
     st = store(); rs = st.rows("Release_Sheet") if rs is None else rs; row = next((r for r in st.rows("Stories") if r.get("kind") == HAND), None)
     if row and str(row.get("ts") or "")[:10] == iso(now)[:10]: return []
     ours = {str(r.get("native_id")) for r in rs} | {str(r.get("ig")) for r in st.rows("Specials") if r.get("ig")}; got = PUB.ig_newest(10)
     if got is None: return []
+    words = lambda v: " ".join(str(v or "").split())
+    helps = [r for r in RH._read() if r.get("feature") == "second|instagram" and r.get("status") in ("sending", "out")]      # our own second versions stand on the helps' tab alone
+    ours |= {str(RH._ev(r).get("id")) for r in helps if r.get("status") == "out"}; again = {str(r.get("episode_id")) for r in helps}
+    twice = {words(REL._js(r.get("sent"), {}).get("caption")) for r in rs if r.get("platform") == "instagram" and str(r.get("id")) in again} - {""}      # one closed late carries its container's id: its words tell it
     kept, told = _by_hand(), []
     for x in got:
         t = parse_iso(x.get("ts"))
-        if not t or x["id"] in ours or not 0 <= (now - t).days <= REELS_DAYS: continue
+        if not t or x["id"] in ours or words(x.get("caption")) in twice or not 0 <= (now - t).days <= REELS_DAYS: continue
         sig, _why = PUB.ig_signals(x["id"]); d = kept.get(x["id"]) or {"ts": iso(t)}; n = sig.get("views")
         if n is not None: d = _mark(d, int(n), (now - t).total_seconds() / 3600, now)
         kept[x["id"]] = d; others = [v for i, v in _middles(rs, now)["instagram"].items() if i != x["id"]]
         if d.get("told") or not reel_hit(n, others, sig)[0]: continue
         d["told"] = iso(now); told.append(x["id"]); wish = CI.wish_from_caption(x.get("caption")); CI.file_wishes([{"wish": wish, "own_reel": True}] if wish else [], now)
+        if (now - t).days > 7: continue      # an older one does not take off now: it counts and gives its wish, without a message
         try:
             from whatifs import notify as NT
             NT.send("breakout", f"A Reel that was posted by hand is taking off on Instagram{f': {int(n):,} plays' if n is not None else ''}. " + ("Its wish now stands among those the next long films are made of. " if wish else "Its text names no wish we could use, so it only counts in our figures. ") + "Nothing to do; nothing is ordered and no money is added.",
@@ -338,6 +344,8 @@ def reels(now):
         if LAD.order_followup(key, own[key], float(n or 0), mid, max(1, int(age)), now, line=line, where=f" on {REEL_NAMES[p]}", said=said): out.append(key); had.add(key)
     try: hand_reels(now)
     except Exception as e: log(f"the Reels posted by hand were not read: {type(e).__name__}: {scrub(str(e))[:160]}", "WARN")
+    try: from whatifs import release as REL65; REL65.fb_film_numbers(now)      # K65: the views and watch time of our page videos, kept on their release row, never in YouTube's learning numbers
+    except Exception as e: log(f"the Facebook film numbers were not read: {type(e).__name__}: {scrub(str(e))[:160]}", "WARN")
     try: from whatifs import scenecut as SC; SC.ig_line_watch(now)      # 28 Dec 2026: the Instagram search line's verdict, read here once a week at most, where Instagram's plays are read anyway
     except Exception as e: log(f"the Instagram search line was not judged: {type(e).__name__}: {scrub(str(e))[:160]}", "WARN")
     return out

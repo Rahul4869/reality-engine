@@ -1,7 +1,7 @@
 """The push to 31 Jan (ROLES B5, his item 639: "act more aggressively until jan end"): while he has tapped Start and until PUSH_UNTIL, the Shorts run at PUSH_SHORTS_PER_WEEK and the month's count follows; a Short that takes off gets one more Short a day on it while they pull, paid ONLY from the winner's part of the push's money; the push's money is set through the per-month cap override (MONTH_CAP_OVERRIDES). Every gate and the money door are unchanged. After the date or his Stop, the cells go back as before by themselves. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
 import json, math, calendar, datetime as dt
-from whatifs.core import S, log, store, iso, month_entries, now_utc, parse_iso, set_setting
+from whatifs.core import cost_rows, S, log, store, iso, month_entries, now_utc, parse_iso, set_setting
 
 EP_PREFIX = "PSH"        # a winner's daily Short of the push: every cost of it is charged to the winner's part (governor.extras_allowed kind "push")
 
@@ -55,7 +55,7 @@ def winner_part(now=None):
 def winner_spend(now=None):
     """This month's Cost_Log rupees of the push's winner Shorts (episode ids starting PSH)."""
     mk = _month(now); tot = 0.0
-    for r in store().rows("Cost_Log"):
+    for r in cost_rows(store().rows("Cost_Log")):
         if r.get("basis") == "summary" or not str(r.get("ts", "")).startswith(mk) or not str(r.get("episode_id") or "").startswith(EP_PREFIX): continue
         try: tot += float(r.get("inr") or 0)
         except Exception: pass
@@ -91,14 +91,15 @@ def month_shorts():
     """{YYYY-MM: the month's Shorts count he set by his word} from cell PUSH_MONTH_SHORTS; a bad cell or entry counts as none (the rate's figure)."""
     return _by_month("PUSH_MONTH_SHORTS")
 
-def _by_month(key):
-    """{YYYY-MM: a whole number above 0} from a JSON cell; a bad cell or entry counts as none."""
+def _by_month(key, last=None, zero=False):
+    """{YYYY-MM: a whole number above 0} from a JSON cell; a bad cell or entry counts as none. `last` = the latest month read (job 95 (7): the films' cell reads every month).
+    zero=True (job 104 (8), the films' cell only): a month set to 0 is kept as 0 = none that month."""
     try: m = json.loads(S(key) or "{}")
     except Exception: m = {}
     out = {}
     for k, v in (m.items() if isinstance(m, dict) else []):
         try:
-            if len(str(k)) == 7 and str(k) <= LAST_MONTH and int(v) > 0: out[str(k)] = int(v)
+            if len(str(k)) == 7 and str(k) <= (last or LAST_MONTH) and (int(v) > 0 or zero and int(v) == 0): out[str(k)] = int(v)      # LAST_MONTH read now, not when the module loaded
         except (TypeError, ValueError): pass
     return out
 

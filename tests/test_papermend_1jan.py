@@ -114,7 +114,7 @@ def test_a_drive_that_is_away_stops_no_film_and_the_row_waits(desk, monkeypatch)
     monkeypatch.setattr(PUB, "drive_upload", away); assert film(desk, monkeypatch) == script_of() and not rows()[0]["note"] and kept(desk.dir) == script_of()
     with open(os.path.join(desk.wd, "script.json"), encoding="utf-8") as f: assert json.load(f) == script_of()
     CF.write_ahead(NOW); assert not rows()[0]["note"]
-    monkeypatch.setattr(PUB, "drive_upload", up); CF.write_ahead(NOW); assert kept(desk.dir)["lines"][0]["seen"] == NEW and rows()[0]["note"].startswith("done")
+    monkeypatch.setattr(PUB, "drive_upload", up); film(desk, monkeypatch); assert kept(desk.dir)["lines"][0]["seen"] == NEW and rows()[0]["note"].startswith("done")      # its film has begun (its paper says "voice"): the film's own next job lays it, not the visit (papermend.visit)
 
 
 def test_whatever_breaks_inside_the_film_goes_on(desk, monkeypatch):
@@ -228,3 +228,32 @@ def test_a_person_gets_another_voice_and_the_old_one_stays_on_the_row(told, monk
 @pytest.mark.parametrize("people", [{"Swan": {"voice": "MAN2"}}, {"Goose": {"voice": "ROBOT"}}, {"Goose": {"name": "Duck"}}, ["Goose"]])
 def test_a_voice_nobody_has_refuses_the_whole_row(told, monkeypatch, people):
     lay(None, raw=json.dumps({"lines": {"3": {"who": ""}}, "people": people})); assert film(told, monkeypatch) == told_script() and rows()[0]["note"].startswith("refused 2027-01-01, nothing was changed")
+
+
+def test_a_person_gets_the_right_he_or_she_for_the_painter_and_for_the_voice(told, monkeypatch):
+    """1 Jan 2027: a speaker the writer never listed got "he" from the voice that was free; the director is told that and draws a man."""
+    s = told_script(); s["paper"]["people"][1].update(voice="MAN2", sex="he", child=False); json.dump(s, open(os.path.join(told.wd, "script.json"), "w", encoding="utf-8"))
+    lay(None, raw=json.dumps({"people": {"goose": {"sex": "She", "voice": "woman3"}}})); got = film(told, monkeypatch); q = got["paper"]["people"][1]
+    assert q == {"name": "Goose", "voice": "WOMAN3", "sex": "she", "child": False} and got["lines"] == s["lines"] and CF._cast(got["lines"], got["paper"]["people"], got["paper"])["Goose"] == "WOMAN3"
+    from whatifs import flowplan as FP
+    assert "- Goose: she" in FP.cast_head(CF.paper_people(got["paper"], got["lines"], "Darian"))
+    done = json.loads(rows()[0]["json"])["done"]["changed"]; assert done["sex of Goose"]["was"] == {"sex": "he"} and done["voice of Goose"]["was"] == {"voice": "MAN2"}
+
+
+def test_the_he_or_she_alone_takes_the_voice_along(told, monkeypatch):
+    s = told_script(); s["paper"]["people"][1].update(voice="MAN2", sex="he", child=False); json.dump(s, open(os.path.join(told.wd, "script.json"), "w", encoding="utf-8"))
+    lay(None, raw=json.dumps({"people": {"Goose": {"sex": "she"}}})); got = film(told, monkeypatch); assert CF.KINDS[CF._cast(got["lines"], got["paper"]["people"], got["paper"])["Goose"]] == "she"
+
+
+@pytest.mark.parametrize("people", [{"Swan": {"sex": "she"}}, {"Goose": {"sex": "woman"}}, {"Goose": {"sex": ""}}, {"Goose": {}}, {"Goose": {"sex": "she", "voice": "MAN2"}}, {"Baker": {"sex": "she"}}])
+def test_an_unknown_name_or_word_or_a_voice_that_does_not_fit_or_the_hero_refuses_the_row(told, monkeypatch, people):
+    lay(None, raw=json.dumps({"people": people})); assert film(told, monkeypatch) == told_script() and rows()[0]["note"].startswith("refused 2027-01-01, nothing was changed")
+
+
+def test_a_speaker_the_writer_never_listed_is_he_or_she_by_the_name_or_the_picture_of_the_own_line():
+    lines = [{"who": "", "say": "A day.", "seen": "He waits."}, {"who": "piper", "say": "Out!", "seen": "Her words fly over the square."}, {"who": "old woman", "say": "Listen.", "seen": "The crowd turns."},
+             {"who": "miller", "say": "No.", "seen": "He shakes his head."}, {"who": "piper", "say": "Please.", "seen": "She takes the Baker by the hand."}, {"who": "voice", "say": "So.", "seen": "He nods."}, {"who": "voice", "say": "Yes.", "seen": "She nods."}]
+    paper = {"people": [{"name": "Baker", "sex": "he", "voice": "HE", "child": False}]}; CF.settle_people(paper, lines, "Darian"); by = {q["name"]: q for q in paper["people"]}
+    assert {n: by[n]["sex"] for n in ("piper", "old woman", "miller")} == {"piper": "she", "old woman": "she", "miller": "he"} and by["voice"]["sex"] in ("he", "she")      # two answers are none: the free voice says it, as before
+    assert all(CF.KINDS[q["voice"]] == q["sex"] for q in paper["people"]) and [q["name"] for q in paper["people"]][0] == "Baker" and by["piper"]["child"] is False
+    was = json.dumps(paper); CF.settle_people(paper, lines, "Darian"); assert json.dumps(paper) == was
