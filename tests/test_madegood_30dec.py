@@ -33,7 +33,8 @@ class Eye:
             return {"weak": [{"n": n, "why": "not understood", "shows": f"the great wheel spinning alone, scene {n}"} for n in self.weak], "strongest": self.strongest}
         if "painted twice" in system:
             self.asked.append(("compare", prompt, len(images)))
-            return {"rows": [{"n": int(n), "better": self.better} for n in re.findall(r"^scene (\d+)", prompt, re.M)]}
+            better = self.better if isinstance(self.better, str) else self.better(len(self.of("compare")))
+            return {"rows": [{"n": int(n), "better": better} for n in re.findall(r"^scene (\d+)", prompt, re.M)]}
         return {"ok": True, "fault": "", "faces": [[[.5, .4]]] * 4, "wrong": [False] * 4}
     def of(self, kind): return [a for a in self.asked if a[0] == kind]
 
@@ -65,8 +66,39 @@ def test_a_weak_scenes_are_painted_again_before_any_movement_and_the_better_stay
 
 
 def test_a_the_first_painting_stays_where_it_is_the_better(tmp_path, monkeypatch, setting):
-    eye = Eye(weak=[2], better="A"); p, script, v, wd, bought = flowing(tmp_path, monkeypatch, setting, eye); was = paintings(script)
-    EL().step(p, script, v, wd); assert bought and paintings(script) == was
+    eye = Eye(weak=[2], better=lambda ask: "AB"[ask - 1]); p, script, v, wd, bought = flowing(tmp_path, monkeypatch, setting, eye); was = paintings(script)
+    EL().step(p, script, v, wd); assert len(bought) == 1 and paintings(script) == was and len(eye.of("compare")) == 2      # it won on the left and, the sides changed, on the right
+
+
+@pytest.mark.parametrize("side, asks", [("A", 2), ("B", 1)])
+def test_a_a_viewer_who_loves_one_side_keeps_no_weak_painting(tmp_path, monkeypatch, setting, side, asks):
+    """2 Jan 2027: the first painting stood on the left every time, so who loves the left kept every weak one."""
+    pairs = []; real = EL()._pic; monkeypatch.setattr(EL(), "_pic", lambda wd, painted, field, size: (size == EL().PAIR and pairs.append(field), real(wd, painted, field, size))[1])
+    eye = Eye(weak=[2, 4], better=side); p, script, v, wd, bought = flowing(tmp_path, monkeypatch, setting, eye); was = paintings(script)
+    EL().step(p, script, v, wd); now = paintings(script)
+    assert now[2] != was[2] and now[4] != was[4] and len(eye.of("compare")) == asks and len(bought) == 1 and script["painted"]["early"]["taken"] == [2, 4]      # no painting more is bought for it
+    assert pairs[:4] == [was[2], now[2], was[4], now[4]] and pairs[4:] == ([now[2], was[2], now[4], was[4]] if asks == 2 else [])
+
+
+@pytest.mark.parametrize("how", ["killed", "unreadable", "no money"])
+def test_a_without_a_second_answer_the_first_one_stands(tmp_path, monkeypatch, setting, how):
+    from whatifs import models as M
+    eye = Eye(weak=[1, 2]); p, script, v, wd, bought = flowing(tmp_path, monkeypatch, setting, eye); was = paintings(script); n = []; fits = CF._fits
+    def asked(system, prompt, images, episode=None, **k):
+        if "painted twice" not in system: return eye(system, prompt, images, episode, **k)
+        n.append(1)
+        if len(n) == 1:
+            if how == "no money": monkeypatch.setattr(CF, "_fits", lambda *a, **k: False)
+            return {"rows": [{"n": 1, "better": "B"}, {"n": 2, "better": "A"}]}
+        if how == "killed": raise Kill()
+        return {"verdict": "nice"}
+    monkeypatch.setattr(M, "ask_vision", asked)
+    if how == "killed":
+        with pytest.raises(Kill): EL().step(p, script, v, wd)
+        p.pop("out", None)
+        with open(os.path.join(wd, "script.json"), encoding="utf-8") as f: script = json.load(f)
+    EL().step(p, script, v, wd); now = paintings(script)
+    assert now[1] != was[1] and now[2] == was[2] and len(n) == (1 if how == "no money" else 2) and len(bought) == 1
 
 
 def test_a_never_more_than_six(tmp_path, monkeypatch, setting):

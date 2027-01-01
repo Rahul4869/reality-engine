@@ -32,17 +32,20 @@ def on():
     except Exception: return False
 
 
-def inr(system, prompt, pictures):
+AGAIN_THINK = 2000      # the room for thought of the second comparison, a quarter of the first's: a few pairs he has seen, and half the money held for it
+
+
+def inr(system, prompt, pictures, think=None):
     """The most one question with so many pictures can cost: its one road, the whole room out."""
     from whatifs import filmjudge as FJ, models as M
     role = M.VISION_ROLES[0]; pin, pout = M._gem_prices(role, M.model(role))[:2]
     tin = M._gem_in_most(system, prompt, images=[("image/jpeg", "")] * pictures)
-    return (tin * float(pin) + (4000 + FJ.THINK_TOK) * float(pout)) / 1e6 * S("USD_INR", float)
+    return (tin * float(pin) + (4000 + (think or FJ.THINK_TOK)) * float(pout)) / 1e6 * S("USD_INR", float)
 
 
-def _ask(p, system, prompt, images):
+def _ask(p, system, prompt, images, think=None):
     from whatifs import direction as DIR, filmjudge as FJ, models as M
-    return M.ask_vision(DIR.head(system), prompt, images, p["id"], roles=M.VISION_ROLES[:1], think=FJ.THINK_TOK)
+    return M.ask_vision(DIR.head(system), prompt, images, p["id"], roles=M.VISION_ROLES[:1], think=think or FJ.THINK_TOK)
 
 
 def _pic(wd, painted, field, size):
@@ -172,27 +175,43 @@ def _spares(painted, new):
 
 
 def _better(p, script, v, wd, painted, e, by, new):
-    """The new painting beside the first, one question: the scenes whose new painting tells the words better. No readable answer = the first stays."""
+    """The scenes whose new painting is taken. 2 Jan 2027: a viewer may love the left picture and not its painting, so the scenes whose FIRST painting won are shown once more with the sides changed, and it stays only when it wins
+    there too: it was called weak before. Never a third question. No readable first answer = the first paintings stay; no second one = the first answer stands."""
+    from whatifs import comicfilm as CF
+    if "took" not in e:
+        said = _side(p, script, v, wd, painted, e, by, new)
+        if said is None: return []
+        e["took"] = [n for n in new if said.get(n) == "B"]; CF._keep(p)      # kept before the second question: a job killed in it loses nothing
+    took = [n for n in e["took"] if n in new]; old = {n: f for n, f in new.items() if n not in took}
+    if not old or e.get("compared2"): return took
+    try: said = _side(p, script, v, wd, painted, e, by, old, changed=True)
+    except (CF.Waits, CF.Held) as x: log(f"comic film {p['id']}: the early look: its paintings are not compared the other way round ({scrub(x)[:100]})", "INFO", p["id"]); said = None; e["compared2"] = True
+    return took + [n for n in old if said and said.get(n) == "A"]
+
+
+def _side(p, script, v, wd, painted, e, by, new, changed=False):
+    """One question over the two paintings of each scene, the first on the left (A) and the new one on the right (B), changed = the other way round: {scene: A or B}. None = not asked or not read."""
     import cv2, numpy as np
     from whatifs import beside as BS, comicfilm as CF, models as M, tellkind as TK
     rows, told = [], []; w, h = PAIR; shows = {x["n"]: x["shows"] for x in e["weak"]}
     for n in [*(n for n in shows if n in new), *(n for n in new if n not in shows)]:
         shot = painted["shots"][by[n]]; row = np.full((h + BAR, 2 * w + 20, 3), 255, np.uint8)
-        row[:h, :w] = _pic(wd, painted, shot["layers"][0]["place"], PAIR); row[:h, w + 20:] = _pic(wd, painted, new[n], PAIR)
+        left, right = (shot["layers"][0]["place"], new[n])[::-1 if changed else 1]; row[:h, :w] = _pic(wd, painted, left, PAIR); row[:h, w + 20:] = _pic(wd, painted, right, PAIR)
         cv2.putText(row, f"{n}:  A (left)  |  B (right)", (8, h + 27), cv2.FONT_HERSHEY_SIMPLEX, 0.9, (0, 0, 0), 2, cv2.LINE_AA)
         rows.append(row); told.append(f"scene {n}: words: {_words(script, v, shot)}" + (f" | it should show: {shows[n]}" if shows.get(n) else ""))
-    places, pics = _places(wd, painted, [f for f in new.values() if f.startswith("early_")])
+    places, pics = ([], []) if changed else _places(wd, painted, [f for f in new.values() if f.startswith("early_")])      # the changed places are judged once
     prompt = COMPARE + "\nSCENES\n" + "\n".join(told) + (BS.ASK.format(k=len(places)) if places else ""); images = [_jpeg(np.vstack(rows[a:a + ROWS])) for a in range(0, len(rows), ROWS)] + pics
     system = TK.eyes(COMPARE_SYSTEM, prompt, script.get("paper"))
-    if not CF._fits(p, inr(system, prompt, len(images)), "pictures"): log(f"comic film {p['id']}: the early look: no room to compare: the first paintings stay", "INFO", p["id"]); return []
-    CF._pays(p, "the early look's comparison", inr(system, prompt, len(images)), "pictures")
-    e["compared"] = True; CF._sent(p, "eye-early2")      # marked only when it goes out: a wait at the money door leaves it for the next visit
-    try: a = _ask(p, system, prompt, images)
-    except M.BatchLater: e.pop("compared"); CF._back_in(p); raise
+    think = AGAIN_THINK if changed else None; need = inr(system, prompt, len(images), think)
+    if not CF._fits(p, need, "pictures"): log(f"comic film {p['id']}: the early look: no room to compare{' the other way round' if changed else ': the first paintings stay'}", "INFO", p["id"]); return None
+    CF._pays(p, "the early look's comparison", need, "pictures")
+    mark = "compared2" if changed else "compared"; e[mark] = True; CF._sent(p, "eye-early3" if changed else "eye-early2")      # marked only when it goes out: a wait at the money door leaves it for the next visit
+    try: a = _ask(p, system, prompt, images, think)
+    except M.BatchLater: e.pop(mark); CF._back_in(p); raise
     CF._back_in(p); _lay_back(p, wd, painted, places, a)
     got = a.get("rows") if isinstance(a, dict) else None
-    if not isinstance(got, list): log(f"comic film {p['id']}: the early look: the comparison cannot be read: the first paintings stay", "WARN", p["id"]); return []
-    return [n for n in new if any(isinstance(x, dict) and _n(x.get("n")) == n and str(x.get("better") or "").strip().upper() == "B" for x in got)]
+    if not isinstance(got, list): log(f"comic film {p['id']}: the early look: the comparison cannot be read: {'the first answer stands' if changed else 'the first paintings stay'}", "WARN", p["id"]); return None
+    return {_n(x.get("n")): str(x.get("better") or "").strip().upper() for x in reversed(got) if isinstance(x, dict) and _n(x.get("n")) in new}
 
 
 def _lay(p, script, v, wd, painted, e, by, new, take):
@@ -290,8 +309,8 @@ def _look(p, script, v, wd, painted):
     sure = [x["n"] for x in e["weak"] if x.get("fact") in ("people", "lent") and x["n"] in new and not painted["fields"][new[x["n"]]].get("unseen")]      # the first is wrong in fact and the new one was held beside the people's sheets: nothing to weigh
     _lay(p, script, v, wd, painted, e, by, new, [n for n in sure if painted["shots"][by[n]]["layers"][0]["place"] != new[n]])
     PF._dump(p, script, wd); rest = {**{n: f for n, f in new.items() if n not in sure}, **_spares(painted, new)}
-    take = _better(p, script, v, wd, painted, e, by, rest) if rest and not e.get("compared") else []
-    _lay(p, script, v, wd, painted, e, by, rest, take)
+    take = _better(p, script, v, wd, painted, e, by, rest) if rest and ("took" in e or not e.get("compared")) else []
+    _lay(p, script, v, wd, painted, e, by, rest, [n for n in take if painted["shots"][by[n]]["layers"][0]["place"] != rest[n]])      # laid by a job killed just after: not laid twice
     painted["early"]["taken"] = [n for n, f in {**rest, **{n: new[n] for n in sure}}.items() if n in [*take, *sure] and painted["shots"][by[n]]["layers"][0]["place"] == f]
     PF._dump(p, script, wd)
     log(f"comic film {p['id']}: the early look: {len(e['weak'])} weak scene(s), {len(people)} of them with other people than their scene, {len(painted['early']['taken'])} painted better, the strongest is scene {e['strongest']}", "INFO", p["id"])
