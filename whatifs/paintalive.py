@@ -1172,7 +1172,7 @@ def order(p, script, wd, take=None, ask=None, room=None, up=False, had=None, fil
         elif idle or not _room([x for x in jobs if not (x.get("great") or x.get("beyond"))] + [j], room):
             if next_ and theirs(row[2]) or (own_on and (idle or not short)): j["beyond"] = True      # the machine is not asked for it: it is the next maker's
             elif not short and next_: continue      # too long for the next maker, and the month's machine is not short: the other scenes of this Short are still his
-            elif not short or idle: break      # a machine that is passed over buys no Google scene in its place: the next maker's door opens again
+            elif not short or idle and (not next_ or theirs(row[2])): break      # a machine that is passed over buys no Google scene in its place: the next maker's door opens again. Not for a Short's scene too long for all of them: no later visit brings that one
             else: j["great"] = j["spill"] = True      # the month's machine does not reach this scene: it is bought instead, never left a still
         if row[0] == "pic": j.update(first=os.path.join(wd, row[1]), words=words([texts.get(row[1], ("", ""))[1]]))
         else:
