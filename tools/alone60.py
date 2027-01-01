@@ -1,4 +1,5 @@
 """Job 89: sixty days alone - the painted long films of tools/m7_months.py lived by tools/livesim.py from 2 January 2027 on the desk's January cells, nobody after Resume, then one trouble at a time. See docs/CURRENT/SYSTEM.md."""
+#   LIVESIM_WHOLE=1 python tools/alone60.py short <old folder> 3 (the older code), then python tools/alone60.py goon <folder> <days> <old folder> 3 : a Merge while films are half made; goon.json says which of them were finished
 #   python tools/alone60.py <play> <folder> [days]      plays: alone (60 days), short (14 days, the ordinary checks), or one trouble of TROUBLES by its key (python tools/alone60.py list)
 # Nothing new is played here: the clock, the wire, the jobs and the world are livesim's, the painted film's stand-ins are m7_months'. What is this job's own: the first day, the cells,
 # the viewers (strangers only, as the world counts them) and the troubles of job 89 that livesim had not got. Written to <folder>: world.pkl, life.log, sheet.md and alone.json (what came out by itself).
@@ -189,15 +190,36 @@ def came_out(life):
     return out
 
 
+def papers(w):
+    """{film: (its step, "" in the making / made / why it was given up)} by the long films' newest papers on the Sheet."""
+    out = {}
+    for r in w.rows("Stories"):
+        if r.get("kind") != "comicfilm": continue
+        try: d = json.loads(r.get("json") or "{}")
+        except ValueError: continue
+        if r.get("id"): out[str(r["id"])] = (str(d.get("step") or ""), str(r.get("short_id") or ""))
+    return out
+
+
+def go_on(life, folder):
+    """The world another life left, whole: its Sheet, its Drive, its videos and every order on its way."""
+    import pickle
+    L.go_on(life, folder); w = life.world
+    with open(os.path.join(folder, "world.pkl"), "rb") as f: old = pickle.load(f)
+    for k in ("videos", "vars", "paid", "looks", "posts", "asks"): setattr(w, k, old[k])
+    for k, v in (old.get("more") or {}).items(): setattr(w, k, v)
+    w.born = len(w.drive) + 1000; return papers(w)
+
+
 def main(argv):
     if not argv or argv[0] == "list":
         print("alone (60 days), short (14 days)"); [print(f"{t['key']}: {t['name']}") for t in TROUBLES]; return 0
-    play, keep = argv[0], os.path.abspath(argv[1]); days = int(argv[2]) if len(argv) > 2 else SHORT_DAYS if play == "short" else DAYS if play == "alone" else BY_KEY[play].get("play_days", 5)
-    if play not in ("alone", "short") and play not in BY_KEY: raise SystemExit(f"no play {play}: python tools/alone60.py list")
+    play, keep = argv[0], os.path.abspath(argv[1]); days = int(argv[2]) if len(argv) > 2 else SHORT_DAYS if play in ("short", "goon") else DAYS if play == "alone" else BY_KEY[play].get("play_days", 5)
+    if play not in ("alone", "short", "goon") and play not in BY_KEY: raise SystemExit(f"no play {play}: python tools/alone60.py list")
     if os.environ.get("PYTHONHASHSEED") != "0": os.environ["PYTHONHASHSEED"] = "0"; os.execv(sys.executable, [sys.executable, os.path.abspath(__file__)] + argv)
     L.LIVES["N"] = life_of(play, days)
     L.cells_of = lambda special: dict(special.get("cells", ()))       # what ships and the desk's January cells; nothing else helped along
-    L.begin_on(FIRST_DAY)
+    L.begin_on(FIRST_DAY if play != "goon" else L.day_of(L.at(f"{FIRST_DAY}T00:00") + int(argv[4]) * 86400))
     wd = os.path.join(keep, "base", "work"); os.makedirs(wd, exist_ok=True)
     t0 = L.REAL["time"](); L.load(L.ROOT, wd); M7.writer(); flowing(); M7.quick(); quicker()
     life = L.Life("N" + play, L.ROOT, days, "after", "", False, keep, "1"); life.code = "job89"
@@ -205,7 +227,10 @@ def main(argv):
     if tr.get("private"):
         life.world.private_from = L.START; life.world.gh_budget = 0.0
         if tr.get("used_min"): m = life.world.month(L.START); m["min"] += tr["used_min"]; m["usd"] = round(tr["used_min"] * 0.006, 4)      # what the pull requests' checks had used of the month (one check run: 681 minutes on 30 Dec 2026)
-    L.begin(life); M7.listed(life); watch_ticks(life); wire(life)
+    before = {}
+    if play == "goon": before = go_on(life, os.path.abspath(argv[3]))
+    else: L.begin(life)
+    M7.listed(life); watch_ticks(life); wire(life)
     life.run(); print(f"{play}: {L.REAL['time']() - t0:.0f} s real; {keep}", flush=True); life.save()
     from tools import livesim_sheet as O
     with open(os.path.join(keep, "sheet.md"), "w", encoding="ascii", errors="replace", newline="\n") as f: f.write(O.sheet(keep))
@@ -213,6 +238,11 @@ def main(argv):
     plain = lambda x: {str(k): plain(v) for k, v in x.items()} if isinstance(x, dict) else [plain(v) for v in x] if isinstance(x, (list, tuple, set)) else x
     with open(os.path.join(keep, "alone.json"), "w", encoding="ascii", newline="\n") as f: json.dump(plain(out), f, indent=1, default=str, ensure_ascii=True)
     L.show(life); M7.report(life)
+    if play == "goon":
+        now = papers(life.world); half = {k: v for k, v in before.items() if not v[1]}
+        got = {"at the change": before, "at the end": now, "half made at the change": sorted(half), "of them done": sorted(k for k in half if now.get(k, ("", ""))[1].startswith("made"))}
+        with open(os.path.join(keep, "goon.json"), "w", encoding="ascii", newline="\n") as f: json.dump(got, f, indent=1)
+        print("GOON", json.dumps(got))
     return 0
 
 
