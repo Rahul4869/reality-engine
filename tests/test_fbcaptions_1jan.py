@@ -88,7 +88,8 @@ def test_a_job_killed_inside_a_try_has_used_it(box):
 
 
 def test_a_film_a_person_put_up_gets_none(box):
-    assert REL._fb_film_found("LF1", NOW, [{"id": "HAND", "title": "A film"}], None, "A film")["found"] == "HAND"
+    row = core.store().rows("Specials")[0]      # job 124 (2): a title counts with the film's time and length
+    assert REL._fb_film_found("LF1", NOW, [{"id": "HAND", "title": "A film", "created_time": core.iso(NOW - H(1))}], None, "A film", row)["found"] == "HAND"
     REL.fb_film_captions(NOW)
     assert box["calls"] == []
 
