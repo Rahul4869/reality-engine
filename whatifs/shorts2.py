@@ -2216,7 +2216,7 @@ def _assemble(shots, clips, snd, ass, fd, out, total, grade="", lift=0.0, swell=
     AB.under_peak(out, snd, total, (*CLEAN, "-movflags", "+faststart"))      # 25 Dec 2026: the encoder's own peaks
     AB.level(out, (*CLEAN, "-movflags", "+faststart"))      # RULES 7: -14 LUFS plus or minus 1, on the file itself
     from whatifs import filefix as FIX      # K86: free mends of the finished file; its loop is closed, so its end is held to its start
-    FIX.finish(out, loops=True, what=f"Short {ep}")
+    FIX.finish(out, loops=True, what=f"Short {os.path.basename(str(out))}")
     return out
 
 # ------------------------------------------------------------------ PICTURE MEND 15 Dec (owner, 15 Dec: "making cheap things and trying to make them pass high QC"): each picture looked at as it is made
