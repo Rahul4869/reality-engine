@@ -457,7 +457,7 @@ def call(kind, text, start=None, refs=(), voice=None, http=None, seed=None, stab
         if not raw: return _out(kind, "unsettled", "the answer holds no file that could be fetched", model=mid)
         data = _png(raw) if k["ext"] == "png" else _wav(raw, 48000 if kind == "music_1min" else 24000) if k["ext"] == "wav" else raw
         extra = {"timestamps": j.get("timestamps") or next((d["timestamps"] for d in dicts(j) if d.get("timestamps")), None)} if kind in RATE else None
-        if mid != k["model"] or mid in NEXT.values():
+        if mid != k["model"] and kind != "voice_google" or mid in NEXT.values():      # the Google voice names a role, never a model: its own rates stand (_usd)
             known_u = None
             try:
                 from whatifs import newpainter as NP

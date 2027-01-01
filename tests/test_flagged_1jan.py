@@ -141,3 +141,14 @@ def test_a_figures_talk_is_told_anew_in_its_own_voice_with_what_is_said_around_i
     assert said(v) == [lines[0]["say"], "Did you bring the lantern?", lines[2]["say"], lines[3]["say"]] and v["timeline"]["eleven_voices"] == {k.upper(): x for k, x in cast.items()} and not core.S("SHORT_VOICE_OUT")
     prompt = writer.calls[0][1]; assert len(writer.calls) == 1 and "WHO SPEAKS: Bram" in prompt and "Ada: I left it outside." in prompt and "(your line 1)" in prompt and "NARRATOR: He came back at noon." in prompt
     bad = [a for a in seller.asked if "zorble" in a["text"]]; assert len(bad) == 1 and {a["voice"] for a in seller.asked} == {EL._voice_id(x) for x in cast.values()}
+
+def test_an_own_short_takes_the_same_road_inside_its_own_money_and_its_later_visit_says_the_same(seller, writer, tmp_path, monkeypatch):
+    from whatifs import ownshort as OWN
+    for n in ("_sent", "_back_in", "_away"): monkeypatch.setattr(CF, n, lambda *a, **k: None)
+    monkeypatch.setattr(CF.SF, "_clock", lambda *a, **k: None); monkeypatch.setattr(CF.SF, "_store", lambda *a, **k: None); monkeypatch.setattr(OWN, "_pays", lambda *a, **k: None)
+    room = []; monkeypatch.setattr(OWN, "fits", lambda ep, inr: room.append((ep, inr)) or True); monkeypatch.setattr(CF, "_fits", lambda *a: pytest.fail("the film's money was asked"))
+    p, kept = {"ep": "OSFLAG"}, []; fresh = lambda: {"lines": [{"say": x, "who": ""} for x in LINES], "rows": [], "paper": {"people": []}}; film = lambda: {"id": "OSFLAG", "title": "t", "flags": {}, "step": "own"}
+    one = fresh(); OWN._spoken(p, film(), one, str(tmp_path), None, lambda: kept.append(1))
+    want = ["The lantern stood in your kitchen."] + LINES[1:]; assert [l["say"] for l in one["lines"]] == want and p["retold"] and kept == [1] and room and {ep for ep, _n in room} == {"OSFLAG"}
+    n, calls = len(seller.asked), len(writer.calls); p = json.loads(json.dumps(p)); two = fresh(); OWN._spoken(p, film(), two, str(tmp_path), None, lambda: None)
+    assert [l["say"] for l in two["lines"]] == want and len(seller.asked) == n and len(writer.calls) == calls and not CF.papers()

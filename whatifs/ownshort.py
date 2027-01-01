@@ -645,7 +645,7 @@ def _make(st, p, now, ask, take, buy, look, vision):
     film = {"id": ep, "title": story["title"], "flags": {}, "step": "own"}
     how = mover()
     if how == "own": _home(ep, wd, "voice"); _home(ep, wd, "paintings")      # K92: a later visit has them; nothing is spoken or painted twice
-    v = CF.speak(film, lines, wd, people=paper["people"], now=now, paper=paper, pays=lambda _p, what, need, _after: _pays(ep, what, need))      # one voice in one take a speaker, the road of the films
+    v = _spoken(p, film, script, wd, now, keep)
     if not SECONDS[0] - 2 <= v["seconds"] <= SECONDS[1] + 2: raise RuntimeError(f"its voices are {v['seconds']:.1f} s")
     painted = script["painted"]
     painted["flow"] = p.get("flow") or scenes_of(ep, script, v, wd, ask); p["flow"] = painted["flow"]; keep()
@@ -692,6 +692,16 @@ def _make(st, p, now, ask, take, buy, look, vision):
         keep()
     shutil.rmtree(os.path.join(wd, "paint_frames"), ignore_errors=True)
     return _finish(st, p, now, script, v, wd, out, silent, said, total, made, eye, first, voices)
+
+
+def _spoken(p, film, script, wd, now, keep):
+    """One voice in one take a speaker, the road of the films. Words the seller would not say and that were told anew (flagged.py) stand on this Short's own paper, so that a later visit shows what its voice says."""
+    from whatifs import comicfilm as CF, flagged as FG
+    ep = p["ep"]
+    if p.get("retold"): film["retold"] = p["retold"]; FG.again(film, script)
+    v = CF.speak(film, script["lines"], wd, people=script["paper"]["people"], now=now, paper=script["paper"], pays=lambda _p, what, need, _after: _pays(ep, what, need), room=lambda inr: fits(ep, inr))
+    if film.get("retold"): p["retold"] = film["retold"]; keep()
+    return v
 
 
 def _standing(ep, ups):
