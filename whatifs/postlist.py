@@ -143,8 +143,11 @@ def youtube(row, vid, kind, send=True, now=None):
     if rc.get("description", [""])[1] == "empty; left as it is": rc["description"] = [DRIFT, "empty, and the code has no words for it"]
     if not str(row.get("script") or "").strip(): rc["captions"] = [NA, "nobody speaks in it"]
     got = PUB.yt_read(vid) or {}
-    rc["ai"] = [KEPT, "the AI answer is set"] if got.get("ai") is True else [WAITING, "YouTube did not say"] if got.get("ai") is None else [DRIFT, "YouTube shows no AI answer"]
-    if got.get("ai") is False and send:      # the one call that makes it today (release repairs it so once)
+    from whatifs import release as REL
+    wants = bool(REL.ai_answer(row))      # job 124 (4): the answer we give (a drawn film says no, on purpose) is what the label is held against, never a yes of its own
+    rc["ai"] = ([WAITING, "YouTube did not say"] if got.get("ai") is None else [KEPT, "the AI answer is set"] if got.get("ai") is True and wants
+                else [KEPT, "we answered no; YouTube shows a label of its own"] if got.get("ai") is True else [KEPT, "we answered no, as wanted"] if not wants else [DRIFT, "YouTube shows no AI answer"])
+    if got.get("ai") is False and wants and send:      # the one call that makes it today (release repairs it so once), only where our answer is yes
         rc["ai"] = [FIXED, "set and read back"] if PUB.yt_set_label(vid, True) and (PUB.yt_read(vid) or {}).get("ai") is True else [DRIFT, "set, but YouTube still shows no AI answer"]
     c = _comment(row); rc["first_comment"] = [KEPT, "the channel's first comment stands"] if c else [WAITING, "the channel's comment job may still send it"] if c is None else [DRIFT, "no first comment after its tries"]
     if kind == "yt_short":
