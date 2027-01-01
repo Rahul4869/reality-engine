@@ -64,10 +64,16 @@ def loose(pic, wd, name):
     if not out: raise ValueError("nobody stands in it")
     on = np.zeros((H, W), np.uint8); r = max(5, W // 90)
     for f, _b, (l, t) in out: on[t:t + f.shape[0], l:l + f.shape[1]] |= np.uint8(f[:, :, 3] > 8)
-    hole = cv2.dilate(on, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * r + 1,) * 2)); q = 4
-    small = cv2.inpaint(cv2.resize(g, (W // q, H // q), interpolation=cv2.INTER_AREA), cv2.resize(hole, (W // q, H // q), interpolation=cv2.INTER_NEAREST), 5, cv2.INPAINT_TELEA)
-    fill = cv2.GaussianBlur(cv2.resize(small, (W, H), interpolation=cv2.INTER_CUBIC), (0, 0), 3); s = cv2.GaussianBlur(hole.astype(np.float32), (0, 0), 3)[:, :, None]
-    place = np.uint8(g * (1 - s) + fill * s); out.sort(key=lambda f: f[1][3]); return place, out, [_held(g, place, a, on, f, l, t) for f, _b, (l, t) in out]
+    from whatifs import leftover as LO
+    q = 4; best = None
+    for wider in (1, 1.8, 2.6):      # the filled place is held against what lies round it: where a rest of the figure ran into it, the hole is cut wider; the best of three stays
+        k = round(r * wider); hole = cv2.dilate(on, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * k + 1,) * 2))
+        small = cv2.inpaint(cv2.resize(g, (W // q, H // q), interpolation=cv2.INTER_AREA), cv2.resize(hole, (W // q, H // q), interpolation=cv2.INTER_NEAREST), 5, cv2.INPAINT_TELEA)
+        fill = cv2.GaussianBlur(cv2.resize(small, (W, H), interpolation=cv2.INTER_CUBIC), (0, 0), 3); s = cv2.GaussianBlur(hole.astype(np.float32), (0, 0), 3)[:, :, None]
+        now = np.uint8(g * (1 - s) + fill * s); odd = LO.stands_out(small, cv2.resize(hole, (W // q, H // q), interpolation=cv2.INTER_NEAREST) > 0)
+        if best is None or odd < best[0]: best = odd, now
+        if best[0] <= LO.STRANGE_MOST: break
+    place = best[1]; out.sort(key=lambda f: f[1][3]); return place, out, [_held(g, place, a, on, f, l, t) for f, _b, (l, t) in out]
 
 def _held(g, place, a, on, f, l, t):
     """What hangs on one figure: (how much of the figure's own movement it takes, 1 at the figure's edge and less and less away from it, the place with that part as it was drawn, the dot at which both begin). It is what lies close under a lower edge (the

@@ -93,6 +93,8 @@ def k_of(w, t):
     if c=="pop": u=(t-w[1])/w[2]; return math.sin(math.pi*min(1,max(0,u))**.6) if 0<u<1 else 0
     if c=="swing": return math.sin(2*math.pi*w[1]*t+(w[2] if len(w)>2 else 0))
     if c=="talk": return sm1((t-w[1])/.08)*sm1((w[2]-t)/.08)*(.5+.5*math.sin(t*2*math.pi*4.3+math.sin(t*9.1)*1.4))
+    if c=="said":                                                                                   # the real voice, a digit for each 24th of a second: 1 = the mouth is shut, below 0 = it is wide open
+        d=w[3]; x=min(len(d)-1.001,max(0,(t-w[1])*24)); i=int(x); loud=(int(d[i])*(1-x+i)+int(d[min(len(d)-1,i+1)])*(x-i))/9; return sm1((t-w[1]+.04)/.06)*sm1((w[2]-t)/.08)*(1-1.35*loud)
     if c=="shake": return (sm1((t-w[1])/.1)*sm1((w[2]-t)/.25))*(.6*math.sin(61*t)+.4*math.sin(97*t+1))
     if c=="beat": return sum(math.sin(math.pi*min(1,max(0,(t-b)/w[2]))) for b in w[1])
     if c=="on": return 1.
@@ -177,7 +179,16 @@ class Drawing:
         q=4; L=np.zeros((H//q,W//q,3),np.float32); yy,xx=np.mgrid[0:H//q,0:W//q].astype(np.float32); K=W/1920; used=False
         for i,f in enumerate(fx):
             c=f.get("col",(255,214,120)); c=(c[2],c[1],c[0]); k=f["k"]; t0,t1=f.get("t0",-9),f.get("t1",99)
-            if k=="glow":
+            if k=="gloss":                                                                       # the painting's own bright parts glow and breathe, its colours are a little fuller, its rim a little deeper; a face never glows
+                s=cv2.resize(o,(W//q,H//q),interpolation=cv2.INTER_AREA).astype(np.float32); m=sm((s.max(2)-205)/45)
+                for hx,hy,hr in self.heads: x,y=seen(v,hx,hy); r=hr*v["z"]*W*1.15; m=m*(1-.97*np.exp(-(((xx*q-x)**2+(yy*q-y)**2)/(r*r))**2))
+                m=m*(.8+.3*noise(t*1.7,i))
+                for lx,ly,lr in f.get("lamps",[]): x,y=seen(v,lx,ly); r=max(lr,.04)*v["z"]*W*1.4; m=m*(1+(.9+.6*noise(t*3.1,lx*9))*np.exp(-((xx*q-x)**2+(yy*q-y)**2)/(r*r)))
+                b=s*m[...,None]; L+=(cv2.GaussianBlur(b,(0,0),16*K)*.8+cv2.GaussianBlur(b,(0,0),5*K)*.45)*f.get("a",.3); used=True
+                c2=f.get("full",.12); g3=np.float32([.114,.587,.299])*c2; o=cv2.transform(o,np.eye(3,dtype=np.float32)*(1+c2)-np.stack([g3]*3))
+                if not hasattr(self,"rim"): gx2,gy2=np.meshgrid(np.linspace(-.5,.5,W,dtype=np.float32),np.linspace(-.5,.5,H,dtype=np.float32)); self.rim=cv2.merge([np.uint8(255*(1-.26*sm((np.sqrt(gx2**2+(gy2*.9)**2)-.3)/.42)))]*3)
+                o=cv2.multiply(o,self.rim,scale=1/255)
+            elif k=="glow":
                 a=f.get("a",.6)*sm1((t-t0)/max(.01,f.get("in",.12)))*sm1((t1-t)/max(.01,f.get("out",.2)))*(1+f.get("fl",.12)*noise(t*4,i))
                 if a>0: x,y=seen(v,*f["at"]); r=f["r"]*v["z"]*W; L+=np.float32(c)*(a*np.exp(-((xx*q-x)**2+(yy*q-y)**2)/(2*(r*.6)**2)))[...,None]; used=True
             elif k=="ring":                                                                     # a ring of light that runs out from one place
@@ -185,7 +196,7 @@ class Drawing:
                     u=(t-b)/f.get("dur",.6)
                     if 0<=u<=1:
                         x,y=seen(v,*f["at"]); r=(f.get("r0",.01)+(f["r1"]-f.get("r0",.01))*(1-(1-u)**2))*v["z"]*W; th=max(2,int(f.get("th",14)*K*(1-u*.7))); l=np.zeros_like(o); d=f.get("go",(0,0)); x+=d[0]*u*v["z"]*W; y+=d[1]*u*v["z"]*W*A
-                        cv2.ellipse(l,(int(x),int(y)),(max(1,int(r*f.get("wide",1))),max(1,int(r*f.get("high",1)))),v["r"]+f.get("deg",0),0,360,c,th,cv2.LINE_AA); g=cv2.GaussianBlur(cv2.resize(l,(W//q,H//q),interpolation=cv2.INTER_AREA),(0,0),7*K); o=cv2.addWeighted(o,1,l,(1-u)*f.get("a",.95),0); L+=g.astype(np.float32)*2.2*(1-u); used=True
+                        cv2.ellipse(l,(int(x),int(y)),(max(1,int(r*f.get("wide",1))),max(1,int(r*f.get("high",1)))),v["r"]+f.get("deg",0),0,360,c,th,cv2.LINE_AA); g=cv2.GaussianBlur(cv2.resize(l,(W//q,H//q),interpolation=cv2.INTER_AREA),(0,0),7*K); o=cv2.addWeighted(o,1,l,(1-u)*f.get("a",.95),0); f.get("core") and cv2.ellipse(o,(int(x),int(y)),(max(1,int(r*f.get("wide",1))),max(1,int(r*f.get("high",1)))),v["r"]+f.get("deg",0),0,360,(245,252,255),max(1,int(th*.35*(1-u))),cv2.LINE_AA); L+=g.astype(np.float32)*2.2*(1-u); used=True
             elif k=="rain":
                 rs=random.Random(i+5); st=f.get("stop",1e9); tt=min(t,st); hang=t>st; an=f.get("ang",14); l=np.zeros((H,W),np.uint8)
                 if f.get("away") and t>f["away"]: hang=True
@@ -235,12 +246,13 @@ class Drawing:
                 u=(t-t0)/(t1-t0); o=(o*(1-min(.42,f.get("a",.6))*math.sin(math.pi*min(1,max(0,u)))**2)).astype(np.uint8)
             elif k=="flash":
                 u=(t-f["t"])/f.get("dur",.28)
-                if 0<=u<1: a=f.get("a",.6)*(1-u)**1.6; o=cv2.addWeighted(o,1-a,np.full_like(o,c),a,0)
+                if 0<=u<1 and f.get("screen"): a=f.get("a",.6)*(1-u)**1.6; o=cv2.add(cv2.convertScaleAbs(o,alpha=1+1.5*a),np.full_like(o,[int(z*a*.14) for z in c]))      # everything is lit harder, in its own colour: no grey veil
+                elif 0<=u<1: a=f.get("a",.6)*(1-u)**1.6; o=cv2.addWeighted(o,1-a,np.full_like(o,c),a,0)
             elif k=="lines":
                 if t0<=t<=t1:
-                    rs=random.Random(n//2*13); l=o.copy(); x,y=seen(v,*f["at"]) if f.get("at") else (W/2,H/2)
+                    rs=random.Random(n//2*13); l=o.copy(); tall=.72 if W>H else .8*H/W; A2=max(W,H)*1.5; x,y=seen(v,*f["at"]) if f.get("at") else (W/2,H/2)
                     for _ in range(f.get("n",54)):
-                        an=rs.random()*6.2832; w2=.004+rs.random()*.013; r0=(.34+.2*rs.random())*W; cv2.fillPoly(l,[np.int32([(x+math.cos(an)*r0,y+math.sin(an)*r0*.72),(x+math.cos(an-w2)*W*1.5,y+math.sin(an-w2)*W*1.5),(x+math.cos(an+w2)*W*1.5,y+math.sin(an+w2)*W*1.5)])],(255,255,255),cv2.LINE_AA)
+                        an=rs.random()*6.2832; w2=.004+rs.random()*.013; r0=(.34+.2*rs.random())*W; ca,sa=math.cos(an),math.sin(an)*tall; r0=max(r0,.72*min(((W if ca>0 else 0)-x)/ca if abs(ca)>1e-6 else 1e9,((H if sa>0 else 0)-y)/sa if abs(sa)>1e-6 else 1e9)); cv2.fillPoly(l,[np.int32([(x+math.cos(an)*r0,y+math.sin(an)*r0*tall),(x+math.cos(an-w2)*A2,y+math.sin(an-w2)*A2),(x+math.cos(an+w2)*A2,y+math.sin(an+w2)*A2)])],(255,255,255),cv2.LINE_AA)
                     o=cv2.addWeighted(l,f.get("a",.55),o,1-f.get("a",.55),0)
         return self.light(o,L if used else None)
     def frame(self,x,n,N):
@@ -250,10 +262,11 @@ class Drawing:
         s=dict(cam=keys,hits=o.get("hits",[]),rumble=o.get("rumble",[]),par=o.get("par",.055),drift=o.get("drift",.12))
         def at(tt):
             u=min(1,max(0,tt*FP/max(1,N-1))); v=view(s,u,tt,n,W/H); e=o.get("hand",1)*.0022/v["z"]**.5; v["cx"]+=e*noise(tt*.9,3); v["cy"]+=e*noise(tt*.9,8); v["r"]+=.12*o.get("hand",1)*noise(tt*.7,5); return v
-        v=at(t); w=at(t+.5/FP); w0=at(t-.5/FP); fast=max(abs(w["cx"]-w0["cx"])*v["z"]*W,abs(w["cy"]-w0["cy"])*v["z"]*W,abs(w["z"]/w0["z"]-1)*W/2); sub=1 if fast<5 else min(24,math.ceil(fast*.5/(2*W/1920)));  # as many copies as the speed needs: never two more than 2 pixels apart, or a viewer sees double lines
+        H_=[float(h[0]) for h in o.get("hits") or []]; lo,hi=max([h for h in H_ if h<=t+1e-6],default=-9),min([h for h in H_ if h>t+1e-6],default=1e9); within=lambda q:min(hi-1e-4,max(lo,q))      # a picture never mixes the moment before a blow with the moment after it: brows and mouth would stand double
+        v=at(t); w=at(within(t+.5/FP)); w0=at(within(t-.5/FP)); fast=max(abs(w["cx"]-w0["cx"])*v["z"]*W,abs(w["cy"]-w0["cy"])*v["z"]*W,abs(w["z"]/w0["z"]-1)*W/2); sub=1 if fast<5 else min(24,math.ceil(fast*.5/(2*W/1920)));  # as many copies as the speed needs: never two more than 2 pixels apart, or a viewer sees double lines
         acc=None; to=o.get("to")
         for i in range(sub):
-            tt=t+(i-(sub-1)/2)/sub*.5/FP; vv=at(tt) if sub>1 else v; gx,gy=grid(vv,d); bx,by=bend(gx,gy,o.get("acts",[]),tt,A,self.heads); up=lambda m,s:cv2.resize(m,(W,H),interpolation=cv2.INTER_LINEAR)*s
+            tt=within(t+(i-(sub-1)/2)/sub*.5/FP); vv=at(tt) if sub>1 else v; gx,gy=grid(vv,d); bx,by=bend(gx,gy,o.get("acts",[]),tt,A,self.heads); up=lambda m,s:cv2.resize(m,(W,H),interpolation=cv2.INTER_LINEAR)*s
             g=cv2.remap(im,up(bx,im.shape[1]),up(by,im.shape[1]),cv2.INTER_CUBIC,borderMode=cv2.BORDER_REFLECT)
             if to and tt>=to["t"]:                                                                    # the second painting of the same view comes: at once, or running out from one place, or from one side
                 u=(tt-to["t"])/to.get("dur",.5); L2,_=pic(to["pic"],lid); j=next((i for i in reversed(L2) if i.shape[1]>=W*z*.98),L2[0]); cx,cy=bend(gx,gy,to.get("acts",[]),tt,A,()); g2=cv2.remap(j,up(cx,j.shape[1]),up(cy,j.shape[1]),cv2.INTER_CUBIC,borderMode=cv2.BORDER_REFLECT)
