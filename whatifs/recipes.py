@@ -2782,6 +2782,23 @@ def _alive(shots, secs, places, asp, z_max, most, often, air, seed):
     return round(max(b - a for a, b in zip(T, T[1:])), 2)
 
 
+def _crown_room(shots, heads):
+    """Who rises takes the crown along: no higher than the picture, or the painting itself, holds it."""
+    for s in shots:
+        for h in heads:
+            if h.get("top") is None:
+                continue
+            k = s["cam"][-1]
+            edge = k[2] - 0.5 / k[3]
+            if edge > h["top"] + 0.02:      # a near view that does without it
+                continue
+            room = max(0.004, h["top"] - max(0.0, edge) - 0.01)
+            for a in s.get("acts") or []:
+                own = a.get("head")
+                if a.get("k") == "pull" and own and abs(own[0] - h["at"][0]) + abs(own[1] - h["at"][1]) < 0.01 and a["d"][1] < -room:
+                    a["d"] = [a["d"][0], round(-room, 5)]
+
+
 def _vary(shots, heads, asp, keep_first=False, before=()):
     """Never three cuts in a row with the camera going the same way: one of them goes the other way through the same two views. Not one in which something happens that needs its end."""
     n = len(shots)
@@ -3413,6 +3430,7 @@ def plan(scene, answer, last=(), last_dirs=()):
     _dims(shots, secs, places, _asp(tall))
     _reasons(shots, secs, places["heads"], lands)
     _says(shots, secs, places["heads"])
+    _crown_room(shots, places["heads"])
     _dressed(shots, secs, places, ans.get("air"), quiet, sid, _asp(tall))
 
     heads_out = [

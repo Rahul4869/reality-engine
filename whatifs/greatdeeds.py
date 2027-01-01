@@ -69,7 +69,7 @@ def run(o, f, v, t, seen, W, A):
     for behind in (True, False):
         l = np.zeros_like(o); hot = np.zeros_like(o)
         for a, b in zip(P, P[1:]):
-            if a[2] == behind:
+            if a[2] == behind and a[3] > .2:
                 p, q = seen(v, *a[:2]), seen(v, *b[:2]); p, q = tuple(int(z * 8) for z in p), tuple(int(z * 8) for z in q); cv2.line(l, p, q, c, max(2, int(th * a[3])), cv2.LINE_AA, 3); cv2.line(hot, p, q, (250, 255, 255), max(1, int(th * .36 * a[3])), cv2.LINE_AA, 3)
         if behind and f.get("at"):
             x, y, r = f["at"]
