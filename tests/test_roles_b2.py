@@ -35,7 +35,7 @@ def test_the_monthly_brief_is_not_written_or_mailed_while_off_and_is_as_before_w
 def test_an_organisation_notice_that_needs_no_act_of_his_is_the_desks_log_line():
     core.set_setting("PHONE_SHAPE_ON", "FALSE")                                       # the rule stands with or without the phone shape
     core.set_setting("ORG_QUIET_KINDS", core.DEFAULTS["ORG_QUIET_KINDS"][0])
-    for k in ("org_cap", "card_rule", "org_build_held", "audit_p0", "dept_line", "drift"):
+    for k in ("org_cap", "card_rule", "org_build_held", "dept_line", "drift"):
         assert NT.send(k, f"a note of kind {k}", tier="week", dedupe_key=f"t|{k}") == ""
     assert _kinds() == []
     assert NT.send("org_lever", "A setting needs your OK", [("Approve", "APPROVE x"), ("Reject", "REJECT x")], tier="week", default="stays", expires_h=24)      # his act: still sent

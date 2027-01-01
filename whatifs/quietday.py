@@ -59,7 +59,7 @@ def _ends(now, end):
     last = [parse_iso(r.get("ts")) for r in store().rows("Specials") if r.get("kind") == "short"]; last = [t for t in last if t]
     if last and S("SHORTS_TRACK_ON", bool): out.append(max(last) + dt.timedelta(hours=float(SH2.gap_h())))
     loc = now.astimezone(DGS.IST)
-    for k, used in (("SHORTS_START_HOUR_IST", S("SHORTS_TRACK_ON", bool)), ("DIGEST_DAILY_HOUR_IST", S("DIGEST_WA_ON", bool)), ("NEEDS_HOUR_IST", S("TWO_SCREENS_ON", bool))):
+    for k, used in (("SHORTS_START_HOUR_IST", S("SHORTS_TRACK_ON", bool)), ("DIGEST_DAILY_HOUR_IST", S("DIGEST_WA_ON", bool) and (S("DAILY_BRIEF_ON", bool) or str(S("DIGEST_WEEKLY_DAY") or "Sun")[:3] in {f"{loc + dt.timedelta(days=n):%a}" for n in (0, 1)})), ("NEEDS_HOUR_IST", S("TWO_SCREENS_ON", bool))):
         t = loc.replace(hour=max(0, min(23, S(k, int))), minute=0, second=0, microsecond=0)
         if used: out += [t, t + dt.timedelta(days=1)]
     return [t.astimezone(dt.timezone.utc) for t in out if t and now < t < end]

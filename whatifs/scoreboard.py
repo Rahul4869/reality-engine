@@ -73,7 +73,10 @@ def _num(v, cast):
     except Exception: return None
 
 def _rows():
-    return sorted((r for r in store().rows("Scoreboard") if str(r.get("date") or "")), key=lambda r: str(r["date"]))
+    """The readings of our present channel, oldest first: one of a channel that was replaced says nothing of this one (6 subscribers of the old read as "6 lost in 7 days" on the new: 1 Jan 2027)."""
+    from whatifs import face
+    c = face.channel_from(); first = c.date().isoformat() if c else ""
+    return sorted((r for r in store().rows("Scoreboard") if str(r.get("date") or "") >= (first or "0")), key=lambda r: str(r["date"]))
 
 def sub_pace(rows, now=None):
     """Subscribers a day at the NEWEST reading: (its subs - the subs of the newest row dated at least 28 days before it) / the days between; None
