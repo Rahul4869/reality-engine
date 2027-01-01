@@ -195,7 +195,7 @@ def short_usd(shorts=1):
     from whatifs import governor as G, movers as MV
     from whatifs.core import now_utc
     spare = spare_usd(); need = shorts * _price("SHORT_USD")
-    if spare >= need - 1e-9 or not by_machine() or not G.long_first() or MV.scene_inr() is None: return spare
+    if spare >= need - 1e-9 or not by_machine() or not G.long_first() or not MV.stands_now(): return spare
     try:
         n, all_ = G.long_kept(now_utc()), month_usd_left()[1]
         if all_ < need - 1e-9: return spare
@@ -496,6 +496,12 @@ def seen_of(why, n=0):
     if re.search(r"\bst(?:ands?|ood|anding) up\b", w, re.I): out.append("Whoever sits stays seated to the last picture.")
     if not out and re.search(r"melt|warp|deform|distort|broken", w, re.I): out.append("Every shape stays as it is painted.")
     return out[:2]
+
+
+def sent_up(why, deed):
+    """`why` a take was refused, without its word of somebody who stands up where the scene's own deed sends somebody up (takepick.UP, as the sorter asks): a king who shall rise is never told to stay seated."""
+    from whatifs import takepick as TP
+    return re.sub(r"\bst(?:ands?|ood|anding) up\b", "", str(why), flags=re.I) if why and TP.UP.search(str(deed)) else why
 
 
 def other_words(told, why):
@@ -1000,7 +1006,7 @@ def order(p, script, wd, take=None, ask=None, room=None, up=False, had=None, fil
         if key in own or (row[1] in dear if flowing else key not in closed and sum(x["key"] not in own and bool(x.get("great")) for x in jobs) < rich): j["great"] = True
         elif idle or not _room([x for x in jobs if not (x.get("great") or x.get("beyond"))] + [j], room):
             if next_ or (own_on and (idle or not short)): j["beyond"] = True      # the machine is not asked for it: it is the next maker's
-            elif not short: break
+            elif not short or idle: break      # a machine that is passed over buys no Google scene in its place: the next maker's door opens again
             else: j["great"] = j["spill"] = True      # the month's machine does not reach this scene: it is bought instead, never left a still
         if row[0] == "pic": j.update(first=os.path.join(wd, row[1]), words=words([texts.get(row[1], ("", ""))[1]]))
         else:
@@ -1040,6 +1046,7 @@ def order(p, script, wd, take=None, ask=None, room=None, up=False, had=None, fil
     ways = dict(w) if (w := (had or {}).get("ways") or {}).get("by") == LF.sign() else {"by": LF.sign()}      # {a scene: so many ways of telling it the look has refused}; written otherwise since then, all are open again
     way = lambda j: int(ways.get(j["key"], int(j["key"] in was)))
     def another(j, why, least=None):      # a refused scene is asked for in another way, never with the same words and another chance
+        why = sent_up(why, " ".join([str(g.get("does")) for g in ((painted["shots"][keep[j["key"]][3][0]].get("flow") or {}).get("goes") or [])] + [str((j.get("seen") or {}).get("deed") or "")]) if j.get("flow") else j.get("said") or j["words"])
         if j.get("flow"):
             i, _j, x = keep[j["key"]][3]; skip = float((x.get("trim") or {}).get("skip") or 0); secs_ = float(x.get("secs") or 0); told = FP.other_way(painted["shots"][i], why); kind = TKD.of(script.get("paper")); least = way(j) >= WAYS - 1 if least is None else least
             new = {"words": LF.words(j["seen"], painted["shots"][i], why or "again", least) if j.get("seen") else FP.words(LF.least(told) if least else told, skip, secs_, kind=kind), "buy": FP.words(told, skip, secs_, 5.0 if j["kind"].endswith("_5s") else 8.0, kind)}
