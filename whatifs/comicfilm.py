@@ -216,7 +216,8 @@ def begin(now, private=False):
     """A paid film that stopped for money comes first (_owed): nothing new is begun while it stands. Then the oldest paper written ahead is begun; else one that waits for an order (the film does not: make()
     writes it on at the full price); else the oldest waiting idea is taken: its paper is written first, then the idea says "taken". None = neither waits.
     private = a job that may send nothing public begins it: the paper says so from its first write (JOB K30 D: a job killed here leaves no film a later one would send public)."""
-    mark = {"private": True} if private else {}
+    from whatifs import governor as G
+    mark = {**({"private": True} if private else {}), **({"above": True} if begun(now) >= G.comic_month() > 0 else {})}      # above the month's number (room): written with the first line of its paper
     if w := _owed() or _again_due(now):      # K53: a film laid aside, its turn come again: taken before anything new is bought
         p = _revive(w, now)
         if not _first(p, now): return None
@@ -4858,6 +4859,10 @@ def _first_next(now):
         w = [x for x in ideas(now) if not x[1].get("laid")]; return bool(w and w[0][1].get("first"))
     except Exception as x: log(f"comic films: whether a hit's next part is next was not read: {scrub(x)[:120]}", "WARN"); return False
 
+def above(now):
+    """Job 98: 1 while a hit's next part was begun above this month's number and is alive or made: money is kept for it as for every other film."""
+    return int(any(d.get("above") and _alive(r) and (t := parse_iso(d.get("begun") or r.get("ts"))) and (t.year, t.month) == (now.year, now.month) for r, d in papers()))
+
 def room(now):
     """May one more film be begun: inside the month's count and the week's pace, and not while the money used is ahead of the days (facts.held). One given up frees its place in the week; two given up in a row do not: whatever refuses them may refuse every film, and each is paid."""
     from whatifs import facts as FCT, governor as G
@@ -4866,6 +4871,9 @@ def room(now):
     week = sum(1 for r, d in P if (_alive(r) or row and str(r.get("short_id") or "").startswith("none")) and (t := parse_iso(d.get("begun") or r.get("ts"))) and now - t < dt.timedelta(days=7))
     from whatifs import paintalive as PA
     if _brake_row(P, now) and any(d.get("step") not in AHEAD_STEPS and not str(r.get("short_id") or "").startswith(("refused", "gaveway", "anew", "broken")) and (t := parse_iso(d.get("begun") or r.get("ts"))) and now - t < dt.timedelta(days=7) for r, d in P): return False
+    if begun(now) >= G.comic_month() > 0:      # Job 98: in a full month ONE film more, a hit's next part, where the money carries it: the number is no ceiling for it, the money is
+        if _owed() or _again_due(now) or not _first_next(now) or any(d.get("above") and (t := parse_iso(d.get("begun") or r.get("ts"))) and (t.year, t.month) == (now.year, now.month) for r, d in P): return False
+        return week < week_most(now) and not FCT.held(now) and not _full_by_hand() and not _voice_rest(now) and (not S("PAINTED_ON", bool) or PA.affordable()) and G.one_more_film(now) and not _our_stop(now)
     if begun(now) == G.comic_month() - 1 and now.day < LAST_PLACE_DAY and not _first_next(now): return False      # Job 98: until the 25th the month's last place is kept for a hit's next part
     return begun(now) < G.comic_month() and week < week_most(now) and not FCT.held(now) and not _full_by_hand() and not _voice_rest(now) and (not S("PAINTED_ON", bool) or PA.affordable()) and (not G.long_first() or G.films_now(now) > 0) and not _our_stop(now)      # never one the money, fal's purse and the machine cannot carry whole
 

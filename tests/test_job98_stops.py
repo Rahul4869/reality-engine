@@ -94,8 +94,25 @@ def test_the_months_last_place_waits_for_a_hit_until_the_25th(month):
     _mark_first("idea-spoon"); assert CF.room(d20)            # a hit's next part takes it on the 20th
 
 
-def test_a_full_month_begins_nobody_not_even_a_hit(month):
-    _begun(6, dt.datetime(2026, 12, 2, 9, tzinfo=dt.timezone.utc)); _mark_first("idea-spoon"); assert not CF.room(dt.datetime(2026, 12, 28, 9, tzinfo=dt.timezone.utc))      # the month's number stands; the next month begins with it
+def test_a_full_month_begins_one_hit_above_the_number_with_money_and_never_two(month, monkeypatch):
+    from whatifs import governor as G
+    more = [True]; monkeypatch.setattr(G, "one_more_film", lambda now: more[0]); monkeypatch.setattr(CF, "old_paper", lambda p: "")
+    _begun(6, dt.datetime(2026, 12, 2, 9, tzinfo=dt.timezone.utc)); d = dt.datetime(2026, 12, 28, 9, tzinfo=dt.timezone.utc)
+    _paper_row("SCN"); assert not CF.room(d)                  # ordinary: the month is full
+    _paper_row("SCH", first=True); assert CF.room(d)          # a hit: one above the number
+    more[0] = False; assert not CF.room(d); more[0] = True    # the money does not carry it: none
+    p = CF.begin(d); assert p["id"] == "SCH" and p["above"] is True and CF.above(d) == 1 and not CF.above(dt.datetime(2027, 1, 2, tzinfo=dt.timezone.utc))
+    CF._close(dict(p), "made", d); _paper_row("SCH2", first=True); assert not CF.room(d) and CF.above(d) == 1      # never two
+
+
+def test_one_film_more_is_a_question_of_money_and_what_cannot_be_read_is_a_no(month, monkeypatch):
+    from whatifs import governor as G, paintalive as PA
+    monkeypatch.setattr(G, "long_kept", lambda now=None, **k: 1); monkeypatch.setattr(G, "purse_films", lambda now=None: None); room = [0.0]
+    monkeypatch.setattr(G, "long_price", lambda: 1000.0); monkeypatch.setattr(G, "film_short_inr", lambda: 0.0); monkeypatch.setattr(G, "_had_ahead", lambda: []); monkeypatch.setattr(G, "production_room_inr", lambda: room[0])
+    monkeypatch.setattr(PA, "month_inr", lambda n: 100.0 * n); monkeypatch.setattr(PA, "stop_holds", lambda n, price: True)
+    assert not G.one_more_film(NOW); room[0] = 1900.0; assert not G.one_more_film(NOW); room[0] = 3000.0; assert G.one_more_film(NOW)
+    monkeypatch.setattr(G, "purse_films", lambda now=None: 1); assert not G.one_more_film(NOW); monkeypatch.setattr(G, "purse_films", lambda now=None: None)
+    monkeypatch.setattr(PA, "month_inr", lambda n: 1 / 0); assert not G.one_more_film(NOW)
 
 
 def test_beside_the_line_ahead_it_is_the_film_really_begun_that_takes_the_last_place(month, monkeypatch):

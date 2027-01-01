@@ -732,7 +732,8 @@ def long_kept(now=None, left=None, pace=True):
     import calendar
     now = now or now_utc(); days_left = calendar.monthrange(now.year, now.month)[1] - now.day + 1
     if long_first():
-        n = max(0, min(max_long_videos() - long_videos_this_month(now), days_left, _pace_left(now, days_left) if pace else days_left))
+        from whatifs import comicfilm as CF
+        n = max(0, min(max_long_videos() + CF.above(now) - long_videos_this_month(now), days_left, _pace_left(now, days_left) if pace else days_left))
         from whatifs import paintalive as PA
         return films_carried(now, n) if pace and PA.by_machine() else n      # painted films that move: the money and the machine bound the count
     if left is None: left = max(0, min(episodes_left_this_month(), max_long_videos() - long_videos_this_month()))
@@ -751,7 +752,7 @@ def _usual_flow_inr():
     try: return FP.usual_inr() if FP.on() and S("PAINTED_ON", bool) else float("inf")
     except Exception as e: log(f"the usual price of a flowing film could not be told ({type(e).__name__}): its stop is kept", "WARN"); return float("inf")
 
-def films_carried(now, most):
+def films_carried(now, most, unread=None):
     """THE COUNT OF FILMS: the largest number up to `most` that the month's rupees carry at full quality - each film at its price, its Short, and what its machine
     takes (paintalive.month_inr: dollars past the free ones, and scenes bought where all the machine's dollars do not reach), each still under its own stop."""
     if most <= 0: return 0
@@ -763,7 +764,12 @@ def films_carried(now, most):
         had = _had_ahead(); room = production_room_inr() - max(0.0, S("MONTH_RESERVE_INR", float)) * (days - now.day + 1) / days
         return next((n for n in range(most, 0, -1) if n * one + PA.month_inr(n) <= room + sum(had[:n]) + 0.5 and PA.stop_holds(n, price)), 0)
     except Exception as e:
-        log(f"how many films the money carries was not read ({str(e)[:100]}) - money is kept for every one owed", "WARN"); return most
+        log(f"how many films the money carries was not read ({str(e)[:100]}) - money is kept for every one owed", "WARN"); return most if unread is None else unread
+
+def one_more_film(now):
+    """Job 98: do the month's rupees, the machine and fal's purse carry ONE film beside all those money is kept for? For a hit's next part in a month whose number is full; what cannot be read is a no."""
+    k = long_kept(now, pace=False); purse = purse_films(now)
+    return films_carried(now, k + 1, unread=0) > k and (purse is None or purse > k)
 
 def shorts_carried(now, films, money):
     """THE COUNT OF SHORTS, after the long films: one for each film first (its upright paintings are in the film's price), further ones only from what is left and only where the film's stop still holds
