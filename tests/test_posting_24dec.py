@@ -224,11 +224,11 @@ def test_beside_its_posting_hour_is_the_next_one_five_hours_away(day, setting):
     setting("PUBLIC_GAP_H", "20"); setting("STORY_SLOTS_ET", "9,13,18"); day("SHF", 9, follow_of="SHWIN", yt_id=""); core.store().append(LAD.TAB, [{"id": "SHDAY", "yt_id": "ySHDAY", "state": "POSTED", "posted": z(NOW - H)}])
     ny = lambda d, h: dt.datetime(2027, 1, d, h + 5, tzinfo=dt.timezone.utc); assert STR.slot(NOW, hit=True) == ny(20, 13) and STR.slot(NOW) == ny(21, 9)
 
-def test_beside_never_a_third_film_in_one_india_day(day, setting, monkeypatch):
-    """Made: one film of the day and one follow-up. Public: 20 hours between two films of the day still leave room for two of them in one India day, with a follow-up between them that would be three."""
+def test_beside_never_a_fourth_film_in_one_india_day(day, setting, monkeypatch):
+    """Made: one film of the day and one follow-up. Public: 20 hours between two films of the day still leave room for two of them in one India day. Since 2 Jan 2027 three may go out on one day (SHORTS_DAY_MOST): with two follow-ups between them it would be four."""
     monkeypatch.setattr(SH, "planned_today", lambda now=None: False); day("SHDAY", 5); day("SHF", 1, follow_of="SHWIN"); assert not SH.cadence(NOW)[0] and SH.extra_due(NOW) is None and not SH.hit_ahead(NOW)
-    setting("PUBLIC_GAP_H", "20"); day("SHNEW", 2, status="UPLOAD_WAITING", yt_id="")
-    for sid, hours in (("SHDAY", 17), ("SHF", 5)): core.store().append(LAD.TAB, [{"id": sid, "yt_id": "y" + sid, "state": "POSTED", "posted": z(NOW - hours * H)}])      # 00:30 and 12:30 in India
+    setting("PUBLIC_GAP_H", "20"); day("SHNEW", 2, status="UPLOAD_WAITING", yt_id=""); day("SHF2", 1, follow_of="SHWIN")
+    for sid, hours in (("SHDAY", 17), ("SHF2", 11), ("SHF", 5)): core.store().append(LAD.TAB, [{"id": sid, "yt_id": "y" + sid, "state": "POSTED", "posted": z(NOW - hours * H)}])      # 00:30, 06:30 and 12:30 in India
     assert not REL._near("SHNEW", NOW + 6 * H) and REL._same_day("SHNEW", NOW + 6 * H) and not REL._same_day("SHNEW", NOW + 7 * H)      # 23:30, and half past midnight
 
 @pytest.mark.parametrize("extra", [True, False])
