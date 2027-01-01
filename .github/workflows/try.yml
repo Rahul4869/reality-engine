@@ -1,0 +1,43 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        cmd:
+          - "bash -c 'mkdir -p out fonts; pip install -q -c constraints.txt numpy opencv-python-headless; export WI_FAKE=1 PYTHONUTF8=1; echo aW1wb3J0IGRhdGV0aW1lIGFzIGR0CmZyb20gd2hhdGlmcyBpbXBvcnQgY29taWNmaWxtIGFzIENGLCBjb3JlLCBmbG93cGxhbiBhcyBGUCwgZ292ZXJub3IgYXMgRywgc2NlbmVjdXQgYXMgU0MsIHNob3J0czIgYXMgU0gKZnJvbSB0ZXN0cy50ZXN0X293bm1vbmV5XzJqYW4gaW1wb3J0IG93bgpmcm9tIHRlc3RzLnRlc3RfZmlsbXNmaXJzdF8xamFuIGltcG9ydCBqYW4sIG1vbnRoCmZyb20gdGVzdHMudGVzdF9mYWN0cyBpbXBvcnQgcGF5LCBwYXBlcgpVID0gZHQudGltZXpvbmUudXRjCmRlZiB0ZXN0X3oob3duLCBzZXR0aW5nLCBtb25rZXlwYXRjaCk6CiAgICBmb3IgaywgdiBpbiAoKCJDT01JQ19GSUxNU19NT05USCIsICIyNSIpLCAoIkNPTUlDX1dFRUtfRklSU1QiLCAiNiIpLCAoIkNPTUlDX1dFRUtfVEhFTiIsICI3IiksICgiQ09NSUNfS0VFUF9JTlIiLCAiIiksICgiQ09NSUNfRklMTV9NQVhfSU5SIiwgIjE1MDAiKSwgKCJTQ0VORV9PTiIsICJUUlVFIikpOiBzZXR0aW5nKGssIHYpCiAgICBvdXQgPSBvcGVuKCJvdXQvbW9uZXkudHh0IiwgInciKTsgcmVhbCA9IEcucGFpZF9haGVhZF9pbnI7IHBheSgiIiwgMTAwMC4wLCBkdC5kYXRldGltZSgyMDI3LCAxLCAxLCB0emluZm89VSkpOyBubyA9IHsib2xkIjogMCwgIm5ldyI6IDAsICJkb2xkIjogMCwgImRuZXciOiAwfTsgYXNrcyA9IDAKICAgIGZvciBkYXkgaW4gcmFuZ2UoMiwgMzIpOgogICAgICAgIHQgPSBkdC5kYXRldGltZSgyMDI3LCAxLCBkYXksIDEsIHR6aW5mbz1VKTsgb3duWzBdID0gdDsgY29yZS5fYmFzZVsidiJdID0gTm9uZQogICAgICAgIGJlZ2luID0gRy5sb25nX2tlcHQodCkgPiAwCiAgICAgICAgZm9yIGhvdXIsIHBhcnQgaW4gKCg0LCAxMjAuMCksICgxMCwgMjMwLjApLCAoMTYsIDEzMC4wKSk6CiAgICAgICAgICAgIG5vdyA9IHQucmVwbGFjZShob3VyPWhvdXIpOyBvd25bMF0gPSBub3cKICAgICAgICAgICAgaWYgYmVnaW46CiAgICAgICAgICAgICAgICBpZiBob3VyID09IDQ6IHBhcGVyKGYiRntkYXk6MDJkfSIsIG5vdywgIiIpCiAgICAgICAgICAgICAgICBwYXkoZiJGe2RheTowMmR9IiwgcGFydCwgbm93KQogICAgICAgICAgICBmb3Igb3dlZCBpbiAoMSwgNCk6CiAgICAgICAgICAgICAgICBtb25rZXlwYXRjaC5zZXRhdHRyKFNDLCAiX2ZpcnN0X293ZWQiLCBsYW1iZGEgbjogb3dlZCk7IHIgPSB7fQogICAgICAgICAgICAgICAgZm9yIHRhZywgZiBpbiAoKCJvbGQiLCBsYW1iZGEgKmE6IDAuMCksICgibmV3IiwgcmVhbCkpOgogICAgICAgICAgICAgICAgICAgIG1vbmtleXBhdGNoLnNldGF0dHIoRywgInBhaWRfYWhlYWRfaW5yIiwgZik7IGNvcmUuX2Jhc2VbInYiXSA9IE5vbmU7IG92ZXIgPSBTQy5fYWZ0ZXJfZmlyc3RzKG5vdylbLTFdOyByW3RhZ10gPSBvdmVyOyBkID0gU0guX2J1ZGdldF9vayg2LjAsIG5vdywgZnJlZT1UcnVlKVswXTsgclsiZCIgKyB0YWddID0gZAogICAgICAgICAgICAgICAgICAgIG5vW3RhZ10gKz0gb3ZlciArIEZQLnNob3J0X2lucigpIDwgMDsgbm9bImQiICsgdGFnXSArPSBub3QgZAogICAgICAgICAgICAgICAgYXNrcyArPSAxOyBvdXQud3JpdGUoZiJ7bm93OiVkICViICVIfWggb3dlZCB7b3dlZH06IGZpbG1zIHtHLmxvbmdfa2VwdChub3cpfSBhdCBScyB7Ry5sb25nX3ByaWNlKCk6LjBmfSwgcm9vbSB7Ry5maWxtX3Jvb21faW5yKG5vdz1ub3cpOi4wZn0sIGluIHRoZSBtYWtpbmcgaGFzIHtHLl9iZWd1bl9jb21pY19oYWQoKTouMGZ9LCBjcmVkaXQge3JlYWwoRy5sb25nX2tlcHQobm93KSwgbm93KSAtIG1pbihHLmxvbmdfcHJpY2UoKSwgRy5fYmVndW5fY29taWNfaGFkKCkpOi4wZn0gfCBvdmVyIG9sZCB7clsnb2xkJ106LjBmfSBuZXcge3JbJ25ldyddOi4wZn0gfCBkb29yIG9sZCB7clsnZG9sZCddfSBuZXcge3JbJ2RuZXcnXX1cbiIpCiAgICAgICAgaWYgYmVnaW46IGNvcmUuc3RvcmUoKS51cGRhdGUoQ0YuUEFQRVIgaWYgRmFsc2UgZWxzZSBfX2ltcG9ydF9fKCJ3aGF0aWZzLnN0b3J5c2hvcnQiLCBmcm9tbGlzdD1bIlRBQiJdKS5UQUIsICJpZCIsIGYiRntkYXk6MDJkfSIsIHsic2hvcnRfaWQiOiBmIm1hZGU6IEZ7ZGF5OjAyZH0iLCAianNvbiI6ICd7ImlkIjogIkYlMDJkIiwgInRpdGxlIjogIngiLCAic3RlcCI6ICJjaGVjayIsICJjbG9zZWQiOiAiJXMifScgJSAoZGF5LCBjb3JlLmlzbyhub3cpKX0pCiAgICBvdXQud3JpdGUoZiJhc2tlZCB7YXNrc30gdGltZXM7IHNhaWQgbm86IHtub31cbiIpCg== | base64 -d > tests/test_zz_money.py; python -m pytest -q --tb=short tests/test_zz_money.py > out/t.txt 2>&1; tail -30 out/t.txt; rm tests/test_zz_money.py; python -m pytest -q --tb=short tests/test_ownmoney_2jan.py tests/test_secondshort_1jan.py tests/test_secondshort_month_1jan.py tests/test_freeshorts_1jan.py tests/test_filmsfirst_1jan.py tests/test_free_stories_1jan.py tests/test_steady_money_1jan.py tests/test_ahead_1jan.py tests/test_aheadnext_2jan.py tests/test_nextfilm_1jan.py tests/test_longmoney_26dec.py tests/test_longbegun_25dec.py tests/test_k23_month_money.py tests/test_k23_second_pass.py tests/test_k38e_money.py tests/test_job105_month.py tests/test_k2_losses.py tests/test_story_run.py tests/test_hunt_money_24dec.py tests/test_scenecut_26dec.py > out/rel.txt 2>&1; tail -30 out/rel.txt'"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/ffmpeg
+        with:
+          extra: mesa-vulkan-drivers
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"
+      - run: |
+          mkdir -p fonts; get() { curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o "$1" "https://github.com/google/fonts/raw/main/ofl/$2" || curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o "$1" "https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/$2"; }
+          get fonts/Anton-Regular.ttf anton/Anton-Regular.ttf; get fonts/Inter-Bold.ttf inter/Inter%5Bopsz,wght%5D.ttf
+          cd whatifs/stage && npm ci --ignore-scripts --no-audit --no-fund
+      - env:
+          CMD: ${{ matrix.cmd }}
+          LIVESIM_SHORT: "1"
+          FILMSIZE: "1"
+        run: |
+          rm .github/workflows/try.yml; mkdir -p out
+          bash -c "$CMD" 2>&1 | tee out/log.txt; exit ${PIPESTATUS[0]}
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: part-${{ strategy.job-index }}
+          path: out
+          retention-days: 2
