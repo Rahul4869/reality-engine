@@ -5611,13 +5611,13 @@ def _film(now, private, hours=None):
     began = time.monotonic(); p = p or (begin(now, private) if new and room(now) else None); private = private or any((p or {}).get(k) for k in ("private", "desk"))      # a paper of the desk goes up private, whichever job ends it: the desk makes it public
     if not p: return {"ok": False, "skipped": "no idea waits, or the week or the month began its films"}
     if private: p["private"] = True      # JOB K30 D: a film begun or gone on with by hand carries it; no later scheduled job sends it public
-    p["jobs"] = int(p.get("jobs") or 0) + 1; p.pop("after", None); p.pop("holds", None)
+    p["jobs"] = int(p.get("jobs") or 0) + 1; rested = parse_iso(p.pop("after", None)); p.pop("holds", None)
     if isinstance(p.get("aside"), str): p.pop("aside")      # an older paper's rest mark stands where money is laid aside now
     from whatifs import manage as MG
     if SF._BY_HAND and MG.paused(): p["hand"] = True; p.pop("no_practice", None)      # made by hand while everything is paused: its drawing machines may work, and they wake it as a practice (stagejob._practice)
     elif p.get("hand"): p["no_practice"] = True      # gone on with while not paused: no practice any more (a --rehearse start would be refused); the never-public mark stays
     if p.get("pic_since"):      # the hours this film waited for pictures, added up (sellers.PIC_WAIT_MOST_H)
-        p["pic_waited_h"] = round(float(p.get("pic_waited_h") or 0) + max(0.0, (now - parse_iso(p.pop("pic_since"))).total_seconds() / 3600.0), 2)
+        p["pic_waited_h"] = round(float(p.get("pic_waited_h") or 0) + max(0.0, ((min(now, rested + dt.timedelta(hours=SF.GAP_H)) if rested else now) - parse_iso(p.pop("pic_since"))).total_seconds() / 3600.0), 2)      # job 120: not the hours a younger film waited for its turn (K79)
     _keep(p, now)
     try:
         if p["jobs"] > JOBS_MOST: raise Stuck(f"{JOBS_MOST} jobs did not finish it")
