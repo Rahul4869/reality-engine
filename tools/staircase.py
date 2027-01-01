@@ -20,14 +20,15 @@ COMMON = [("as the cells stand, every story paid", {}, {}),
           ("... as many as the month films", {"COMIC_LINE_CREDIT": "16"}, {"line": 16}),
           ("six pictures a page from the second film on", {"PAINT_PAGE_SAID": "6 yes"}, {"first": 1})]
 GREAT = [("the great scene from the second maker", {"GREAT_MOVERS": "clip_mischief2_wide_5s"}, {})]
-OURS = [("one free Short a film, of its own moved scenes", {"FREE_SHORTS_FILM": "1"}, {}),
-        ("two free Shorts a film", {"FREE_SHORTS_FILM": "2"}, {}),
-        ("... and no film keeps paintings back for a Short", {}, {"unpainted": 1}),
-        ("the machine's true memory", {"PAINT_FILM_USD": f"{MACHINE * .93:.2f}"}, {}),
-        ("six films of February directed and voiced in January", {}, {"ahead": AHEAD}),
-        ("the month's top of films at 16", {"COMIC_FILMS_MONTH": "16"}, {})]
+def ours(new, name):
+    """The steps behind the films' own: what a Short costs that shows its film's moved scenes again and has `new` pictures painted and moved anew."""
+    return [(f"a Short with {new} new pictures, the rest its film's own scenes ({name})", {}, {"new": new}),
+            ("the machine's true memory", {"PAINT_FILM_USD": f"{MACHINE * .93:.2f}"}, {}),
+            ("six films of February directed and voiced in January", {}, {"ahead": AHEAD}),
+            ("the month's top of films at 16", {"COMIC_FILMS_MONTH": "16"}, {})]
 NEXT = ("the next maker behind the free credit", {"MOVERS": "clip_mischief480_wide_5s"}, {})
-LADDERS = {"the next maker passes": COMMON[:1] + [NEXT] + COMMON[1:] + GREAT + OURS, "the machine alone": COMMON + GREAT + OURS}
+LADDERS = {"(b) EXPECTED: the next maker passes, five new pictures a Short": COMMON[:1] + [NEXT] + COMMON[1:] + GREAT + ours(5, "expected"), "(a) what it can become: two new pictures a Short": COMMON[:1] + [NEXT] + COMMON[1:] + GREAT + ours(2, "at best"),
+           "(b) EXPECTED, the machine alone": COMMON + GREAT + ours(5, "expected")}
 
 
 def one(ladder, month, step):
@@ -49,9 +50,12 @@ def one(ladder, month, step):
     if x := hooks.get("looks"):
         for mod, name in ((CC, "watch_inr"), (VW, "look_inr"), (STR, "look_inr")): old = getattr(mod, name); setattr(mod, name, lambda *a, _o=old, **k: _o(*a, **k) * x)
     if hooks.get("stock") and month == 2: CF._ready = lambda: [{"id": f"w{i}"} for i in range(hooks["stock"] - hooks.get("ahead", 0))]
-    if hooks.get("unpainted"): cost = G.long_price; G.long_price = lambda *a, **k: cost(*a, **k) - FP.short_inr(True)      # its Shorts are made of its moved scenes: what was kept for their paintings is free
+    if k := hooks.get("new"):      # one start of the machine, k clips of five seconds with their second tries; the painted pages of four they stand on, and the look at them
+        from whatifs import cloud_motion as CM, paintbuy as PB
+        clip = CM.take_s({"n": CM.grid(5.0 + PA.BREATH_S), "w": PA.CLIP_H, "h": PA.CLIP_W, "sharp": True}); cells["PAINT_SHORT_USD"] = f"{(CM.takes_s([], False) + k * clip * (1 + PA.AGAIN_SHARE)) * CM.RATE:.3f}"
+        FP.short_inr = lambda usual=False: FP.math.ceil(k / 4) * 1.2 * (PB.sheet_inr() + float(STR.look_inr())) + PA.looks_inr(1, True, usual)
     price = G.long_price(); voice = next((x["ahead_usual_inr"] for x in CG.paid_steps("long") if x["key"] in ("voices", "voice")), 0.0); story = G.story_inr(); direct = FP.math.ceil(FP.math.ceil(CF.ORDER_S[1] / FP.BEST_S) / FP.PART) * PF.ask_usual(PP.SHOTS_STEP)
-    out = {"price": round(price, 1), "story": story, "direct": round(direct, 1), "room": round(G.production_room_inr()), "google_a_film": G._long_google(), "usd": PA.month_usd_left(), "film_usd": PA.FILM_USD}
+    out = {"price": round(price, 1), "story": story, "direct": round(direct, 1), "room": round(G.production_room_inr()), "google_a_film": G._long_google(), "usd": PA.month_usd_left(), "film_usd": PA.FILM_USD, "short_usd": PA.SHORT_USD, "short_paint": round(FP.short_inr(True), 1)}
     extra = 0.0
     if hooks.get("first"):      # the month's first film still paints four a page
         said, PG.said = PG.said, lambda n: False; extra = G.long_price() - price; PG.said = said; out["page_saves"] = round(extra, 1)
@@ -64,6 +68,7 @@ def one(ladder, month, step):
     if (k := hooks.get("ahead")) and month == 1: out["january_pays_for_february"] = round(k * voice, 1)
     m = CG.month_counted(now=now); n = G.long_kept(now); lacks = G.film_lacks(now, 17)
     out.update(films=m["n_long"], planner=n, shorts=m["n_short"], left=round(m["left_inr"]), lacks={i: lacks(i) for i in range(n + 1, 17)}, off=round(G.stories_off_inr(n, now)), google=G.google_room_inr(now, n), lines={x["key"]: x["usual_inr"] for x in m["lines"]})
+    out["costs"] = sorted(((round(x["ahead_usual_inr"], 1), x["key"]) for x in CG.paid_steps("long")), reverse=True)[:9]
     if step == 0: out["long"] = {x["key"]: [x["usual_inr"], x["ahead_usual_inr"]] for x in CG.paid_steps("long")}; out["held"] = {f: round(getattr(G, f)(), 1) for f in ("remaining_inr", "maint_inr", "earmark_left_inr", "specials_left_inr", "breakout_fund_left_inr", "quality_fund_left_inr", "org_left_inr", "_push_winner_left", "pilot_held_inr")}; out["pages"] = round(FP.pages_inr(FP.math.ceil(CF.ORDER_S[1] / FP.BEST_S), 1.0, True), 1); out["greats"] = FP.greats_inr(2, 2); out["short"] = round(FP.short_inr(True), 1); out["usual_usd"] = FP.usual_usd()
     return out
 

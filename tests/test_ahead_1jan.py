@@ -166,10 +166,10 @@ def test_the_writer_leaves_a_film_of_the_line_alone_and_the_stock_counts_it(quic
 
 # ------------------------------------------------------------------ 3. what is bought ahead counts for its own film
 def test_what_a_film_has_paid_ahead_is_not_asked_of_the_month_a_second_time(quick):
-    for k in range(2): paper(f"P{k}", when=NOW - 5 * D + k * H)
+    for k in range(2): paper(f"P{k}", when=NOW - 5 * D + k * H); pay(f"P{k}", min(700, G.story_inr()), NOW - 20 * D)      # each paper's story stands on its own books
     pay("", 13250 - 5 * 700 - 400 - G.film_short_inr() * 5, NOW); core._base["v"] = None; before, keep = G.films_carried(NOW, 9), G.long_keep_inr(5)
     line(); core._base["v"] = None; assert G.films_carried(NOW, 9) == before and G.long_keep_inr(5) == pytest.approx(keep - 2 * (VOICE + DIRECT))
-    assert G.long_keep_inr(1) == pytest.approx(700 - VOICE - DIRECT) and G.long_keep_inr(0) == 0
+    assert G.long_keep_inr(1) == pytest.approx(700 - VOICE - DIRECT - min(700, G.story_inr())) and G.long_keep_inr(0) == 0
 
 def test_its_voice_at_fal_counts_for_it_in_the_purse_too(quick, monkeypatch, setting):
     left = [10.0]; monkeypatch.setattr(G, "purse_left", lambda now=None: left[0]); monkeypatch.setattr(G, "fal_film_usd", lambda: (1.0, 0.5))
