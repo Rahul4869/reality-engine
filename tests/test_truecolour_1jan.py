@@ -61,9 +61,10 @@ def test_a_scene_kept_from_the_older_look_is_drawn_anew_and_never_mixed(monkeypa
     seg = {"plan": {"layers": [], "secs": 2.0}, "fps": 24, "frames": 48}; now = PF.segment_name(seg, 1); real = open; other = tmp_path / "truecolour.py"; other.write_text("# the older look"); monkeypatch.setattr("builtins.open", lambda f, *a, **k: real(str(other) if str(f).endswith("truecolour.py") else f, *a, **k)); assert PF.segment_name(seg, 1) != now
 
 
-def test_an_upright_painted_film_is_coded_so_as_well(bars, monkeypatch):
-    from whatifs import paintcut as PC
-    src = open(PC.__file__, encoding="utf-8").read(); assert src.count('"f%05d.jpg"), "-vf", TC.CODED, *TC.TAGS') == 1
+def test_an_upright_painted_film_is_coded_so_as_well(bars, setting):
+    from whatifs import paintcut as PC, paintshot as PS
+    setting("PAINT_FINISH_ON", "FALSE"); cv2.imwrite(str(bars / "up.png"), _bars(360, 640)); out = str(bars / "up.mp4")
+    PC.draw([{**PS.film([PS.place("up.png")], secs=.2, camera={"push": [1, 1]}, w=360, h=640, fps=30), "at": 0}], str(bars), str(bars / "up_f"), out); assert _tags(out) == WHOLE and _near(_seen(out), by=8), _seen(out)
     jpg = str(bars / "j.mp4"); subprocess.run(["ffmpeg", "-y", "-v", "error", "-loop", "1", "-t", "1", "-i", str(bars / "a.jpg"), "-c:v", "libx264", "-preset", "ultrafast", "-crf", "12", "-r", "24", jpg], check=True); out = str(bars / "w.mp4"); SF._norm(jpg, out, 12); assert _tags(out) == WHOLE and _near(_seen(out))      # one that lies there from before says what it is, and is brought over
 
 
