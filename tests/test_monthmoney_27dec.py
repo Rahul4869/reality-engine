@@ -3,7 +3,7 @@
 20 long films and 20 Shorts is counted against the month's top with what gives way first; and the free
 Claude credit ending on 10 January raises the shelf of written papers in time, changes what a film
 costs its owner, moves the count, is read once in plain words, and stops nothing."""
-import ast, datetime as dt, json, os, sys
+import ast, datetime as dt, json, os, re, sys
 import pytest
 from whatifs import core
 from whatifs.core import S
@@ -104,10 +104,10 @@ DOOR_MAP = {
     ("storyview", "seen"): "stranger", ("storyview", "where"): "story_view",
     ("stranger", "_ask"): "stranger", ("stranger", "first"): "first_same", ("stranger", "first_clip"): "first_clip",
     ("stranger", "frames"): "four_frames", ("stranger", "look"): "stranger",
-    ("topickinds", "monthly"): "topic_kinds",
+    ("topickinds", "monthly"): "topic_kinds", ("nextpaper", "study"): "told_lessons",
 }
 SCAN_MODULES = ["comicfilm", "comicwrite", "stagewrite", "skins", "clickrules", "comiccheck", "filmjudge", "storyrun",
-               "storyshort", "storyview", "stranger", "community", "lessons", "topickinds"]
+               "storyshort", "storyview", "stranger", "community", "lessons", "topickinds", "nextpaper"]
 
 
 def _paid_sites():
@@ -207,7 +207,7 @@ def test_the_table_in_docs_is_made_by_the_code(setting, monkeypatch):
     assert os.path.exists(path)
     text = open(path, encoding="utf-8").read()
     assert text == GEN.render_month_money()                                                         # stale by one rupee in code = red here
-    for must in ("14,750", "8 long films", "Shorts, each staged anew", "painted", "WhatsApp"):      # K38d: the page counts the plan that runs
+    for must in ("14,750", "9 long films", "Shorts, each staged anew", "painted", "WhatsApp"):      # K38d: the page counts the plan that runs
         assert must in text, must
 
 
@@ -257,7 +257,8 @@ def test_the_page_counts_the_shorts_that_really_run_on_the_start_day():
     text = GEN.render_month_money()
     assert "with the cells of the start day" in text
     assert "a Short that is a scene of a long film drawn again" in text
-    assert "At the top the plan stands with 8 long films and 8 Shorts" in text and "| left under the top | | -" not in text      # K38d: the planner's own count, never over the top
+    films, shorts = map(int, re.search(r"At the top the plan stands with (\d+) long films and (\d+) Shorts", text).groups())
+    assert films >= 9 and shorts >= 1 and "| left under the top | | -" not in text and f"Film {films + 1} is held back by " in text      # K38d: the planner's own count, never over the top; a Short never costs a film
 
 
 def test_no_line_of_a_three_d_short_is_on_the_page_then(setting):

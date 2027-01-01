@@ -809,7 +809,7 @@ def fake_reply(key, prompt):
     if key == "comic_telling_kind": return json.dumps({"kind": "WISH"})
     if key == "comic_own_story": return _fake_own_stories(prompt)
     if key == "comic_own_pick": return json.dumps({"pick": 1, "why": "the first second carries it"})
-    if key == "comic_paint_continuity": return json.dumps({"book": {}, "mends": []})      # K52: the offline script supervisor finds no fault
+    if key == "comic_paint_continuity": return json.dumps({"mends": [], "seen": [1, max([int(n) for n in re.findall(r'^\{"n": (\d+)', prompt, re.M)] or [0])]})      # K52: the offline script supervisor finds no fault
     if key == "comic_more_titles": return json.dumps({"titles": ["What If You Paid For It With Your Own Sleep", "What If Your Friend Held The Other End"]})      # K40: two more for YouTube's own test
     if key == "comic_openings": return json.dumps({"openings": []})
     if key == "comic_openings_pick": return json.dumps({"stay": 1, "why": "it happens at once"})

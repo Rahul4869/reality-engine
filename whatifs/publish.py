@@ -1147,12 +1147,15 @@ def yt_views(vid):
         return int(c)
     except Exception as e: log(f"view count failed for {vid}: {e}", "WARN"); return None
 
+TITLE_ANSWER = {"no": False}      # did YouTube itself refuse the words of the title asked for last (a 400)? A quota, a sign-in or a server that fails says nothing about the title
+
 @_hands_off(False)
 def yt_set_title(vid, title):
     """v8.5: change ONLY the title of a published video (the packaging rescue). The rest of the snippet is sent back exactly as YouTube returned it."""
+    TITLE_ANSWER["no"] = False
     if FAKE:                                                                    # JOB 24 part C: the stand-in sends what the real call sends and refuses as YouTube does
         t, _, _ = clean_meta(title, "", [])
-        why = _yt_refusal({"title": t, "description": ""})
+        why = _yt_refusal({"title": t, "description": ""}); TITLE_ANSWER["no"] = bool(why)
         if why: log(f"title change failed 400: {why} (offline stand-in)", "WARN"); return False
         return True
     r = requests.get(YT + f"videos?part=snippet&id={vid}", headers=gheaders(), timeout=30).json()
@@ -1164,7 +1167,7 @@ def yt_set_title(vid, title):
     _yt_count("main", "update")
     rr = requests.put(YT + "videos?part=snippet", headers=gheaders(), json=body, timeout=30)
     _yt_seen(rr)
-    if rr.status_code >= 400: log(f"title change failed {rr.status_code}: {rr.text[:300]}", "WARN"); return False
+    if rr.status_code >= 400: TITLE_ANSWER["no"] = rr.status_code == 400; log(f"title change failed {rr.status_code}: {rr.text[:300]}", "WARN"); return False
     return True
 
 def yt_stats(ids):

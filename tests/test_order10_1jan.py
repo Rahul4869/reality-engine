@@ -117,7 +117,7 @@ def test_the_one_look_over_the_film_names_scenes_that_look_alike_and_nothing_is_
 
 # ------------------------------------------------------------------ (6) what could be taken for something indecent
 @pytest.fixture
-def painted(setting): [setting(k, "TRUE") for k in ("PAINTED_ON", "TELLING_ON", "TELL_KINDS_ON", "FIRST_GO_ON", "WORLDS_ON", "POWER_LAW_ON")]
+def painted(setting): [setting(k, "TRUE") for k in ("PAINTED_ON", "TELLING_ON", "TELL_KINDS_ON", "FIRST_GO_ON", "WORLDS_ON", "POWER_LAW_ON")]; setting("PAINT_MEND_PAGE", "FALSE")      # these pin the page that is painted again whole; on the mending page: paintbuy.py, tests/test_paintpage_1jan.py
 
 
 ODD = {"shape": ["", "the fold of the coat stands like a naked limb", "none", ""]}
@@ -129,6 +129,14 @@ def test_an_accidental_shape_is_painted_once_more_and_never_costs_the_film_its_s
     rec, orders, asked, pictures = deed_run(tmp_path, monkeypatch, painted, [ODD, second], name=f"SHAPE{stays}{fields}{len(second)}")
     assert "Say in shape" in asked[0] and len(orders) == 2 and "picture 2 could be taken by accident for something indecent (the fold of the coat" in orders[1]
     assert rec["ready"] and open(rec["sheet_file"], "rb").read() == pictures[stays] and len(rec["fields"]) == fields, rec["fault"]
+
+
+def test_with_a_mending_page_only_that_picture_goes_there_and_its_painter_is_told_plainly(tmp_path, monkeypatch, painted, setting):
+    from tests.test_k30_faces import deed_run
+    setting("PAINT_MEND_PAGE", "TRUE"); rec, orders, _a, _p = deed_run(tmp_path, monkeypatch, painted, [ODD], name="SHAPEMEND")
+    (m,) = rec["mend"]; assert rec["ready"] and len(orders) == 1 and len(rec["fields"]) == 3 and m["lost"] and m["name"] not in [f["name"] for f in rec["fields"]]      # no page is painted twice for one picture
+    assert "outline can be misread" in m["why"] and not any(w in m["why"] for w in ("indecent", "naked", "limb stands"))      # a painter that refuses these words would refuse every picture of that page
+    rec, orders, _a, _p = deed_run(tmp_path, monkeypatch, painted, [{"shape": ["a limb"] * 4}], name="SHAPEMENDALL"); assert len(orders) == 1 and len(rec["fields"]) == 4 == len(rec["mend"]) and not any(m["lost"] for m in rec["mend"])
 
 
 def test_a_clean_sheet_or_an_answer_without_it_is_painted_once(tmp_path, monkeypatch, painted):

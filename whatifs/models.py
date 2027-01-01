@@ -14,6 +14,10 @@ CLAUDE_FAMILIES = ("opus", "sonnet", "haiku", "fable")
 GEM = "https://generativelanguage.googleapis.com/v1beta/"
 class Truncated(Exception):
     """The model stopped because it ran out of output room: the reply is cut and unusable as JSON. The caller retries ONCE with more room instead of re-asking blindly."""
+    def __init__(self, said="", text=""): super().__init__(said); self.text = text      # text: what had come before the cut, for a caller that can use a part (supervisor.part_of); never in the message, so never in a log
+class NotJson(ValueError):
+    """A whole answer that is no JSON, with its text beside it."""
+    def __init__(self, text): super().__init__(f"model did not return valid JSON (length {len(text or '')}; content not logged)"); self.text = text
 _VERSION_NEXT = [False]          # v12 DRIFT S6 step 17: the API refused ANTH_VERSION in this job - ANTH_VERSION_NEXT is sent for the rest of it
 def AH(): return {"x-api-key": env("ANTHROPIC_KEY"), "anthropic-version": (_VERSION_NEXT[0] and S("ANTH_VERSION_NEXT")) or S("ANTH_VERSION") or "2023-06-01", "content-type": "application/json"}      # v12 DRIFT S6: the header is typed in ONE place
 
@@ -729,7 +733,7 @@ def _claude(role, system, prompt, max_tokens, temperature, search, episode, effo
         content += j.get("content", [])
         body["messages"] = [m for m in body["messages"] if m.get("role") == "system"] + [{"role": "user", "content": prompt}, {"role": "assistant", "content": content}]; r = post()      # (content here = the paused turn's own blocks: a search, never a look of the floor)
     CACHE.note(info, _sig(mid, eff, search), started, time.time() - started)
-    if stop == "max_tokens": raise Truncated(f"Claude {role} reply was cut at {room} tokens")
+    if stop == "max_tokens": raise Truncated(f"Claude {role} reply was cut at {room} tokens", txt)
     if stop == "refusal": raise Declined(f"Claude {role} declined this request")
     if stop in ("pause_turn", "model_context_window_exceeded"): raise RuntimeError(f"Claude {role} stopped early ({stop})")
     _note_call("claude", role, mid, usd_all, *_claude_sources(blocks))
@@ -811,6 +815,10 @@ def _gem_in_most(system, prompt, images=None, video=None, parts=None):
 
 FLEX_WAIT_S = 20 * 60            # 20 minutes: past this without an answer, fall back once to a normal request
 FLEX_DISCOUNT = 0.5              # Google Gemini Flex pricing: 50% of standard rates (https://ai.google.dev/gemini-api/docs/flex-inference)
+FLEX_TAKES = 0.8                 # so many of the looks that may wait are reckoned to be answered at half price; the others are asked once more at the normal price (reckoned, until bills say it)
+def look_share():
+    """What a look usually costs as a share of its full price: for plans alone, never for a gate (a look may still be asked at the normal price)."""
+    return 1.0 - (1.0 - FLEX_DISCOUNT) * FLEX_TAKES if S("FLEX_LOOKS_ON", bool) else 1.0
 FLEX_SLOT_MIN_H = 2.0            # ask flex only when the film's posting slot is more than 2 hours away (or unset)
 FLEX_TASKS = frozenset(("critic", "jury", "jury_flash", "obs_watch"))
 EXAM_MARKS = ("advisor:film_judge", "advisor:topic_gate")
@@ -1052,7 +1060,7 @@ def _gemini(role, system, prompt, max_tokens, temperature, search, want_json, im
         log(f"Gemini cost row NOT written ({type(e).__name__}): {usd:.5f} USD of {mid} is missing from Cost_Log", "ERROR", episode); note_degraded("a Gemini cost row was not written")
     chunks = [x.get("web") or {} for x in ((c.get("groundingMetadata") or {}).get("groundingChunks") or []) if isinstance(x, dict)]
     _note_call("gemini", answered, mid, usd, (), [{"url": str(w.get("uri") or ""), "title": str(w.get("title") or "")[:200], "page_age": ""} for w in chunks if w.get("uri")])
-    if str(c.get("finishReason", "")).upper() == "MAX_TOKENS": raise Truncated(f"Gemini {role} reply was cut at {body['generationConfig']['maxOutputTokens']} tokens")          # FIX-V5c (CODEREVIEW_V5_2 4): noted first - a cut reply was charged above, and its caller spends that charge
+    if str(c.get("finishReason", "")).upper() == "MAX_TOKENS": raise Truncated(f"Gemini {role} reply was cut at {body['generationConfig']['maxOutputTokens']} tokens", "".join(x.get("text", "") for x in (c.get("content") or {}).get("parts", []) if isinstance(x, dict) and not x.get("thought")))          # FIX-V5c (CODEREVIEW_V5_2 4): noted first - a cut reply was charged above, and its caller spends that charge
     no = str((j.get("promptFeedback") or {}).get("blockReason") or "") or (str(c.get("finishReason") or "").upper() if str(c.get("finishReason") or "").upper() in GEM_REFUSES else "")
     if no: raise Declined(f"Gemini {role} declined this request ({no})")      # code 200 with no text or half of one: never an answer
     return "".join(p.get("text", "") for p in c.get("content", {}).get("parts", []))
@@ -1366,7 +1374,7 @@ def ask(role, system, prompt, want_json=True, max_tokens=6000, temperature=0.8, 
                     try: res = parse_json(txt)
                     except ValueError:
                         res = haiku_repair(txt, episode) if r != "haiku" and not most_inr else None       # v8.11: a cheap, verified syntax repair before paying for a re-ask
-                        if res is None: raise
+                        if res is None: raise NotJson(txt)
                 else: res = txt
                 if (prov, r) != first and chain_key in ("opus", "sonnet", "fable", "critic", "haiku"): note_degraded(f"{task} answered by backup model {r}")
                 _stand_notes(episode, task, ecls, prov, r, first, eff, tight, chosen=bool(effort))
@@ -1431,7 +1439,7 @@ def ask(role, system, prompt, want_json=True, max_tokens=6000, temperature=0.8, 
     if task in OPUS_ALONE and not wide and chain[0][0] == "c" and _held("c") and _ONE_WRITER.get(str(episode or "")) != "c" and UNW.standin():      # Claude itself said that its money is gone
         return ask(role, system, prompt, want_json, max_tokens, temperature, search, episode, fake_key, fanout, _direct)
     if wide: raise LaneClosed("no Claude model answered a credit-only call")        # v12 V4c (step 2): it never moves to another provider
-    raise RuntimeError(f"all models failed for {task}: {last}")
+    out = RuntimeError(f"all models failed for {task}: {last}"); out.text, out.cut = str(getattr(last, "text", "") or ""), isinstance(last, Truncated); raise out
 
 # ---------------------------------------------------------------- v9: Message Batches for non-urgent jobs (50 % price; bounded wait, then the normal path)
 WAITED = {"s": 0.0}            # the seconds this job has waited for half-price answers

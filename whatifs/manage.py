@@ -650,6 +650,9 @@ def tick():
         try:                                                    # BOARD row 17b (24 Dec 2026): the counted balance beside the seller's own, once a day
             from whatifs import unwatched as UNWB; UNWB.balances()
         except Exception as x: log(f"the seller's own balance was not compared: {scrub(x)}", "WARN")
+        try:                                                    # 1 Jan 2027: an answered order of fal's takes the sum on fal's own bill
+            from whatifs import falbill as FB; FB.settle()
+        except Exception as x: log(f"fal's own bill was not read: {scrub(x)}", "WARN")
         try:                                                    # v11 (K159): start a standalone Short when one is due (one dispatch per 50 min at most)
             from whatifs import shorts2 as SH2
             last = parse_iso(S("SHORTS_LAST_DISPATCH"))

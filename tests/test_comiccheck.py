@@ -229,8 +229,8 @@ def test_a_broken_still_fails_the_film_at_its_second_and_the_whole_film_is_not_b
     t = CC.still_s(5, SEC); assert s == "fail" and ev["faults"] == [f"at {t:.0f} s: still 5: an arm bent the wrong way (a look)"] and [x[0] for x in lk.asked] == ["see"], ev
 
 def test_the_whole_film_names_a_second(film, short, tmp_path, room):
-    lk = Looks(b={"broken": [{"second": 40, "what": "the voice breaks off"}, {"second": 999, "what": "outside the film"}, {"what": "no second"}]}); s, ev = judged("SC0202", film, tmp_path, lk)
-    assert s == "fail" and ev["faults"] == ["at 40 s: the voice breaks off (a look)"] and ev["mend"] == [CC.mend_of_row(rec()["rows"], 13)], ev
+    lk = Looks(b={"broken": [{"second": 40, "what": "the drawing breaks"}, {"second": 999, "what": "outside the film"}, {"what": "no second"}]}); s, ev = judged("SC0202", film, tmp_path, lk)
+    assert s == "fail" and ev["faults"] == ["at 40 s: the drawing breaks (a look)"] and ev["mend"] == [CC.mend_of_row(rec()["rows"], 13)], ev
 
 def test_an_answer_that_only_praises_adds_nothing_and_one_not_read_is_void(film, short, tmp_path, room):
     lk = Looks(a={"broken": [], "why": "a lovely film, the best yet"}, b={"broken": [], "score": 10}); s, ev = judged("SC0203", film, tmp_path, lk); assert s == "pass" and "lovely" not in json.dumps(ev)

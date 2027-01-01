@@ -911,14 +911,16 @@ LESSONS_A_MEND = 3
 SOFTENED = {"16. No machine phrase, no unsafe word in the voice or on a picture.": "16. No line over 14 words, no machine phrase, no unsafe word in the voice or on a picture."}      # T1: today's words -> the words before
 
 
-def _door(role, prompt, system="", max_tokens=6000, episode=None, step=""):
+def _door(role, prompt, system="", max_tokens=6000, episode=None, step="", most_inr=None):
     """The writer's ask when none is given: models.ask (it routes, falls back and writes the cost on the ledger)."""
     from whatifs import comicidea as CI, models as M
     with M.normal_looks():      # JOB 68: the writer's reads by Gemini Pro stay at the normal price
         if step:
             from whatifs.models import cost_as
             with cost_as(step):      # K40b: a step of CI.BOUNDS carries its highest price and its effort
-                return M.ask(DOOR.get(role, role), system, prompt, want_json=True, max_tokens=max_tokens, temperature=1.0 if role == "story_writer" else 0.2, episode=episode, fake_key=f"comic_{step}", **CI.BOUNDS.get(step, {}))
+                bound = dict(CI.BOUNDS.get(step, {}))
+                if most_inr is not None and bound.get("most_inr"): bound["most_inr"] = min(bound["most_inr"], most_inr)      # a share of the step's sum, never more than it
+                return M.ask(DOOR.get(role, role), system, prompt, want_json=True, max_tokens=max_tokens, temperature=1.0 if role == "story_writer" else 0.2, episode=episode, fake_key=f"comic_{step}", **bound)
         return M.ask(DOOR.get(role, role), system, prompt, want_json=True, max_tokens=max_tokens, temperature=1.0 if role == "story_writer" else 0.2, episode=episode, fake_key=f"comic_{step}")
 
 

@@ -1,7 +1,7 @@
 """WHO MOVES A PAINTED SCENE (cell MOVERS): when the film machine refuses, is empty or is shut, the next maker on the list takes the scene in the same visit, inside the film's own money. See docs/CURRENT/SYSTEM.md."""
 # The list is the cell's: "modal" = the month's film machine (freemotion.takes, asked by paintalive.order itself), "own" = our own movement (whatifs/ownmove.py, where it stands), and names of bought clip kinds
 # (samplekinds.KINDS). "own" gets what it has a tested movement for before anybody is asked, so that the machine's money goes to the scenes in which a body acts; every other scene goes to the machine first, then to the
-# bought makers in their order. MOVERS = modal, as it ships: nothing here is ever asked, and a film waits for its machine as before.
+# bought makers in their order. Where the first of them is cheaper than the machine's paid dollars (paintalive.paid_last), the machine has only the month's free credit before them and its paid part after them. MOVERS = modal, as it ships: nothing here is ever asked, and a film waits for its machine as before.
 import math, os, re
 
 from whatifs.core import S, log, scrub
@@ -77,8 +77,8 @@ def missed(painted, lines, jobs, keep):
 
 
 def maker_of(path, own=""):
-    """Who made this clip, for its record: our own movement, or the bought maker its file is named after; "" = the film machine or Google, as before."""
-    m = re.fullmatch(r"moved_(clip_[a-z0-9_]+?)_[pvo][0-9a-f]{10}_[0-9]+[.]mp4", os.path.basename(str(path))); return own or (m[1] if m else "")
+    """Who made this clip, for its record: our own movement, or the bought maker its file is named after (moved_: of MOVERS; great_: of GREAT_MOVERS); "" = the film machine or Google, as before."""
+    m = re.fullmatch(r"(?:moved|great)_(clip_[a-z0-9_]+?)_[pvo][0-9a-f]{10}_[0-9]+[.]mp4", os.path.basename(str(path))); return own or (m[1] if m else "")
 
 
 def own_stands(): return OWN in list_() and _own() is not None
@@ -98,10 +98,35 @@ def shape(name, up):
     return k if k in SK.KINDS else None
 
 
+GREAT_SIDE, FITS = {"clip_mischief1_wide_5s": 720, "clip_longcat_wide_5s": 720, "clip_longcat_tall_5s": 720, "clip_mischief2_wide_5s": 768, "clip_mischief2_tall_5s": 768}, 1.12      # the short side of each next maker's picture (a maker that is not here makes a smaller one: never for a great scene); and a great scene is played no slower than Google's are (paintalive.sold: 5.6 seconds of a clip of five)
+
+
+def great_named():
+    """The maker the cell GREAT_MOVERS names, gone or not; "" = Google, or a name that makes no great scene."""
+    try: name = str(S("GREAT_MOVERS") or "google").strip().lower()
+    except Exception: return ""
+    if name in ("", "google") or name in GREAT_SIDE: return name if name in GREAT_SIDE else ""
+    if name not in _said: _said.add(name); log(f"GREAT_MOVERS names {scrub(name)[:40]!r}, which makes no great scene (unknown, or smaller than 720 on its short side): Google makes them", "WARN")
+    return ""
+
+
+def great_kind(secs, up=False):
+    """The kind in which the maker named in the cell GREAT_MOVERS is bought for a great scene of so many seconds, wide or upright; None = Google makes it, as before."""
+    from whatifs import samplekinds as SK, sellers as SL
+    name = great_named(); kind = shape(name, up) if name else None
+    return kind if kind in GREAT_SIDE and SK.KINDS[kind]["model"] not in _gone() and float(secs) <= FITS * SL.SECONDS[kind] + 1e-9 else None
+
+
 def told(j):
     """The words the film machine is given for this scene, letter for letter (paintalive.order): the next maker gets the very same."""
     from whatifs import lookfirst as LF
     return LF.flat(j["words"]) if LF.on() and not j.get("seen") else j["words"]
+
+
+def long_enough(name, secs, up):
+    """Is this bought maker's clip long enough for so many seconds of a wide (up: an upright) scene, played as slowly as a scene may be?"""
+    from whatifs import paintalive as PA, sellers as SL
+    kind = shape(name, up); return bool(kind) and SL.SECONDS[kind] >= PA.SLOWEST * float(secs)
 
 
 def takes(name, j):
@@ -117,16 +142,17 @@ def takes(name, j):
 
 def make(name, jobs, p, wd, fits, sales=None, note=None, kept=None):
     """{scene key: [its clip]} of what this maker brought for these scenes, in their order. Never raises. p pays; fits = may so many rupees more be spent under the film's stop; sales, note, kept = the film's
-    record of what was handed to a seller, written before the seller is asked (paintalive.great)."""
+    record of what was handed to a seller, written before the seller is asked (paintalive.great). Whatever breaks on the way, a clip that came home is given back: it is paid."""
+    mine, home, old = [], lambda j: os.path.join(wd, "fields", j["file"]), set()
     try:
         jobs = [j for j in jobs if takes(name, j)]
         if name == MODAL or not jobs: return {}
         if name == OWN: got = _own().make(jobs, p, wd) or {}; return {j["key"]: list(got[j["key"]]) for j in jobs if got.get(j["key"])}
         from whatifs import paintalive as PA, shorts2 as SH
-        mine = [{**j, "kind": shape(name, j["h"] > j["w"]), "buy": told(j), "file": f"moved_{name}_{j['key']}_{len((sales or {}).get(j['key']) or ())}.mp4"} for j in jobs]
+        mine = [{**j, "kind": shape(name, j["h"] > j["w"]), "buy": told(j), "file": f"moved_{name}_{j['key']}_{len((sales or {}).get(j['key']) or ())}.mp4"} for j in jobs]; old = {j["file"] for j in mine if os.path.isfile(home(j))}
         time_ = lambda: SH.time_left_min() is None or SH.time_left_min() >= TIME_LEAST_MIN
         return {k: [f] for k, f in PA.great(p, mine, wd, fits, kept, sales, note, most=PA.FILM_MOST, bear=LOST_MOST, go=time_).items()}
-    except Exception as e: log(f"{name} moved no scene of {p.get('id')} ({type(e).__name__}: {scrub(e)[:100]})", "WARN", p.get("id")); return {}
+    except Exception as e: log(f"{name} moved no scene of {p.get('id')} ({type(e).__name__}: {scrub(e)[:100]})", "WARN", p.get("id")); return {j["key"]: [home(j)] for j in mine if j["file"] not in old and os.path.isfile(home(j))}
 
 
 def inr(name):

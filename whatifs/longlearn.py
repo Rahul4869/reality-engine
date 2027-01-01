@@ -544,6 +544,10 @@ def lines(n=8):
     No rows = []. Never raises, never pays."""
     out, now = [], now_utc()
     try:
+        from whatifs import nextpaper as NP
+        out += NP.teller_lines()      # 1 Jan 2027: at most three orders out of all our films' curves, before the single films
+    except Exception as e: log(f"long films: what our viewers taught was not read: {scrub(e)[:100]}", "WARN")
+    try:
         from whatifs import longcold as LC
         out += LC.writer_lines()      # JOB K15: the first shut door's lesson, word for word where the door is the opening or the middle
     except Exception as e: log(f"long films: the cold start's line was not read: {scrub(e)[:100]}", "WARN")

@@ -1,5 +1,5 @@
 """THE UPRIGHT SCENE: a Short, an Instagram reel and a Facebook reel are one scene of a public film of our stage, drawn again by an upright camera, never cut out of the wide picture. See docs/CURRENT/SYSTEM.md."""
-# Up to three scenes a public film (setting SCENE_SHORTS, 0 to 3, default 2; posted 1, 3 and 5 days after the film, never waiting for views; YouTube gets the best two, Instagram and Facebook all). Its words, voices and sound are the film's own; at most one small story look picks two of the best three
+# Up to three scenes a public film (setting SCENE_SHORTS, 0 to 3, default 3; posted 1, 3 and 5 days after the film, never waiting for views; YouTube gets the best two, Instagram and Facebook all). Its words, voices and sound are the film's own; at most one small story look picks two of the best three
 # (booked in the film's own stop; code picks alone if it fails or money is short). Its hook words and title are written per Short by one small call of the film's writer (hook_words, booked in the same stop), picked by code law, else the film's wish shortened by code.
 # The road of one scene, each step kept before the next: chosen (tab Stories, kind "scenecut") -> drawn (1080 x 1920, kept in Drive) -> sound + hook + captions -> Specials -> Publishing.
 from __future__ import annotations
@@ -67,12 +67,29 @@ def limit():
     except Exception: n = 2
     return max(0, min(MOST, n))
 
+def free_most():
+    """How many Shorts of a film may be made of its own scenes that already move (cell FREE_SHORTS_FILM, 0 to 3, never above limit()): nothing is painted or moved anew for them."""
+    from whatifs import paintalive as PA
+    try: n = S("FREE_SHORTS_FILM", int)
+    except Exception: n = 0
+    if PA.own_only(): n = max(n, limit() - 1)      # our own movement: the first Short gets upright paintings of its own, every further one is staged from those its film has; the cell at 3 stages the first one so too
+    return max(0, min(limit(), n))
+
+def free_short(p):
+    """Is this Short made of its film's own moved scenes alone? p["new"] names the pictures that must be painted or moved anew; an empty list = none. Nobody has said it = no."""
+    return bool(free_most() and isinstance(p, dict) and isinstance(p.get("new"), list) and not p["new"])
+
 def room(now, lid=""):
+    """How many Shorts a film may bring now: by the machine and the month's count (_room_new), and never fewer than may be made of its own moved scenes (free_most), which need neither."""
+    return max(free_most(), _room_new(now, lid))
+
+def _room_new(now, lid=""):
     """limit(), and one alone while five long films a week are made or once the month has SCENE_SHORTS_MONTH scene Shorts (K21, 29 Dec 2026: 20 films gave up to 40 Shorts, planned and paid for were 20). Every film keeps its first. lid = for this film: the machine's dollars do not hold its second where carried() says that it is paid otherwise."""
     n = limit()
     if n < 2: return n
     try:
-        from whatifs import comicfilm as CF
+        from whatifs import comicfilm as CF, paintalive as PA
+        if PA.own_only(): return 1 if _month_made(now) >= S("SCENE_SHORTS_MONTH", int) else n      # no machine is shared and the week's pace says nothing of money: the month's count alone
         if CF.week_most(now) >= S("COMIC_WEEK_THEN", int) > S("COMIC_WEEK_FIRST", int): return 1
         from whatifs import governor as G, paintalive as PA      # a second Short only from the machine left once every film to come has its own first Short
         if PA.by_machine() and G.long_first() and PA.spare_usd() < (n_ := 1 + G.long_kept(now)) * PA.SHORT_USD and not _bought_back(n_) and not (lid and carried(lid, now)): return 1
@@ -96,6 +113,11 @@ def short_eps():
     """The Shorts made or in the making (their records' ids): what they took of the month's machine is theirs, never the long films'."""
     try: return {str(x.get("ep")) for i in {str(r.get("id")) for r in ST.rows(KIND)} for st in [_state(i)] for x in st["made"] + [st.get("now") or {}] if x.get("ep")}
     except Exception as x: log(f"the Shorts of the month were not read ({type(x).__name__})", "WARN"); return set()
+
+def made_eps():
+    """The finished Shorts' records' ids, the oldest first."""
+    try: return [str(x.get("ep")) for i in dict.fromkeys(str(r.get("id")) for r in ST.rows(KIND)) for x in _state(i)["made"] if x.get("ep")]
+    except Exception as x: log(f"the finished Shorts were not read ({type(x).__name__})", "WARN"); return []
 
 def _free_up(lid, script, voice, p):
     """Can our own movement carry this chosen scene for nothing (paintalive.free_up, asked with the scene's own shots before a painting of it is ordered)? Where there is none, or it cannot be read: no."""
@@ -138,6 +160,10 @@ def carried(lid, now=None):
     from whatifs import comicfilm as CF, flowplan as FP, governor as G, paintalive as PA
     now = now or now_utc()
     try:
+        if G.long_first() and free_most() and PA.planned():      # a Short of its film's own paintings asks no dollar and no painting, only its few rupees (governor.SHORT_ASKS_INR): they must be over once every film still to come keeps its whole price, and those without one their first Short
+            *_x, over = _after_firsts(now)
+            if not G.costs_unread() and over + FP.short_inr() >= -1e-9 and CF._had(lid) + G.SHORT_ASKS_INR <= _film_stop(lid) + 1e-9: return True
+            if PA.own_only(): return False
         if not (PA.by_machine() and G.long_first()): return True
         left = calendar.monthrange(now.year, now.month)[1] - now.day + 1; n, firsts, moves, inr, over = _after_firsts(now); ways = []
         if 0 < n < min(G.long_kept(now, pace=False), G._pace_left(now, left)): return False      # the month still wants a film more than its money carries: what is over is that film's; once none can be paid (n = 0) it is second Shorts
@@ -1158,7 +1184,7 @@ def _code_pick(script, cands, n=2, long_title=""):
 def _film_stop(lid):
     """The film's own rupee stop (COMIC_FILM_MAX_INR, or comicfilm.stop when its paper is on record)."""
     from whatifs import comicfilm as CF
-    cap = S("COMIC_FILM_MAX_INR", float)
+    cap = CF.cap_inr()
     r = next((x for x in ST.rows(CF.PAPER) if str(x.get("id")) == str(lid)), None)
     if r:
         try: return min(cap, CF.stop(json.loads(r.get("json") or "{}")))
@@ -1677,6 +1703,7 @@ def _rests(st, now): return any((t := parse_iso(st.get(k))) and now < t for k in
 def _no_room(lid, st, p, now):
     """1 Jan 2027: a Short that the money or the machine has no room for now is no lost one: its days do not run, and for ROOM_REST_H hours the other films' Shorts are asked first."""
     p["since"] = iso(now); st["wait"] = iso(now + dt.timedelta(hours=ROOM_REST_H)); _keep(lid, st, now)
+NO_DOLLARS_H = 6
 
 def _ours(lid, now):
     """30 Dec 2026: a visit our own code broke is no try of the Short: it is given back, and the film rests a day, so that the others get theirs meanwhile."""
@@ -1863,7 +1890,7 @@ def follow_due(now):
     """The film whose next scene an order waits for, "" = none. A follow-up is one Short more: a full month (SCENE_SHORTS_MONTH) or a next
     long film that is not paid for (carried) holds it, as the pause and every door hold every Short."""
     q = follow_order(now)
-    if not q or _month_made(now) >= S("SCENE_SHORTS_MONTH", int): return ""
+    if not q or not free_most() and _month_made(now) >= S("SCENE_SHORTS_MONTH", int): return ""      # one made of the film's own moved scenes takes neither; whether it is one is asked before it begins (run)
     lid = scene_of(_special(q.get("video_key")))
     if not carried(lid, now): return ""
     return "" if _rests(_state(lid), now) else lid
@@ -1958,7 +1985,7 @@ def _load(path):
     with open(path, encoding="utf-8") as f: return json.load(f)
 
 def _run(lid, now):
-    from whatifs import publicdoor as DOOR, publish as PUB, shorts2 as SH, storyrun as STR
+    from whatifs import governor as G, publicdoor as DOOR, publish as PUB, shorts2 as SH, storyrun as STR
     st = _state(lid); p = st["now"]
     if p:      # a scene begun and not finished in WAIT_D days (its film taken away, a painting that never comes) is left out: it never holds the next one back
         since = parse_iso(p.get("since"))
@@ -1996,7 +2023,8 @@ def _run(lid, now):
         else:
             st["picks"] = int(st.get("picks") or 0) + 1; _keep(lid, st, now)      # counted before the choice: one that breaks here never holds the other films' Shorts up for ever
             c = None
-            queued = [x for x in st.get("plan") or [] if x.get("scene") not in taken]
+            from whatifs import onestart as ONE
+            queued = [x for x in ONE.still(script, voice, st.get("plan") or []) if x.get("scene") not in taken]
             if queued:
                 c = queued[0]; st["plan"] = queued[1:]
             else:
@@ -2022,7 +2050,9 @@ def _run(lid, now):
                     try: c["about"] = scene_about(script, voice, c)
                     except Exception: pass
                 if "yt" not in c: c["yt"] = len(good) < YT_PIECES      # Job 88: a piece chosen without the look's order: the film's first two go to YouTube too
+                from whatifs import paintalive as PA
                 p = st["now"] = dict(c, ep=f"SH{now:%Y%m%d%H%M%S}", tries=0, since=iso(now), **({"follow_up": owed["video_key"], "for_order": True} if owed else {}))
+                if PA.own_only() and len(good) >= limit() - free_most(): p["new"] = []      # the film's further Shorts are staged from the paintings the film has: nothing is painted for them (FREE_SHORTS_FILM)
         _keep(lid, st, now)
         if not p: log(f"scene of {lid}: no Short can be cut of this film: {st['no']}", "INFO", lid); return {"ok": False, "why": st["no"] or "no second scene can be cut of it", "id": lid}
     if owed and not p.get("follow_up"): p["follow_up"] = owed["video_key"]; _keep(lid, st, now)
@@ -2030,11 +2060,13 @@ def _run(lid, now):
     made_row = next((r for r in store().rows("Specials") if str(r.get("id")) == ep), None)
     if made_row and made_row.get("made"): return _closed(lid, st, p, now, {"ok": True, "id": ep, "did": "was made"}, wd=wd)      # its row stands: Publishing and shorts2.hand_again have it from here
     ok, why = DOOR.may_start("short", now, form=STR.FORM, scene=True)
-    if ok: ok, why = SH._budget_ok(0.0, now)      # a scene costs no rupee of its own; the month's room for a Short is asked as for every Short
-    if ok and not p.get("alive_asked"):      # fewer Shorts, never still ones: none is begun whose pictures the machine could not move
-        from whatifs import governor as G, paintalive as PA
+    own = free_short(p)
+    if ok: ok, why = SH._budget_ok(G.SHORT_ASKS_INR, now, free=True) if own else SH._budget_ok(0.0, now)      # a scene costs no rupee of its own; the month's room for a Short is asked as for every Short
+    if ok and not own and free_most() and not p.get("alive_asked") and (_month_made(now) >= S("SCENE_SHORTS_MONTH", int) if p.get("follow_up") else len(good) >= _room_new(now) + F7.extra(lid)): ok, why = False, "it needs new pictures, and the month has no place for one more Short of that kind"; _no_dollars(lid, st, now)      # a hit's next scene is one Short more than its film's own, but never one more than the month's (follow_due leaves that to this line while the cell stands)
+    if ok and not own and not p.get("alive_asked"):      # fewer Shorts, never still ones: none is begun whose pictures the machine could not move
+        from whatifs import governor as G, onestart as ONE, paintalive as PA
         beside = getattr(PA, "phone_beside", None)      # 1 Jan 2027: a bought maker that may be asked now moves this Short while the machine is shut or its dollars are the films'
-        if PA.by_machine() and G.long_first() and PA.short_usd() < PA.SHORT_USD - 1e-9 and not (beside and beside(lid)) and not _free_up(lid, script, voice, p): ok, why = False, "the month's machine money is the long films': no moving Short today"
+        if PA.by_machine() and G.long_first() and PA.short_usd() < PA.SHORT_USD - 1e-9 and not ONE.waiting(p) and not (beside and beside(lid)) and not _free_up(lid, script, voice, p): ok, why = False, "the month's machine money is the long films': no moving Short today"; _waits(lid, ep, long_); _no_dollars(lid, st, now)
     if ok and good and not p["tries"] and not carried(lid, now): ok, why = False, "the month's next long film is not paid for yet"
     if not ok: _no_room(lid, st, p, now); log(f"scene of {lid}: no room for a Short now: {scrub(why)[:200]}", "INFO", lid); return {"ok": False, "skipped": "no room", "why": str(why)[:200], "id": ep}
     if p["tries"] >= TRIES: return _closed(lid, st, p, now, {"ok": False, "id": ep, "why": f"{TRIES} tries did not finish it"}, failed=True, wd=wd)
@@ -2051,8 +2083,8 @@ def _run(lid, now):
     if _painted(script) and "silent" not in SF._rows({"id": ep}):      # composed and measured before a word is paid for or a frame is drawn
         ups, lost = _upright_views(lid, script, voice, p, src)
         from whatifs import comicfilm as CF, flowplan as FP
-        ups, lost = FP.short(lid, script, p, ups, src, lost, lambda: _keep(lid, st, now), lambda inr: CF._had(lid) + inr <= _film_stop(lid) + 1e-9 and SH._budget_ok(inr, now)[0])      # a flowing film's scenes are painted anew for the phone, never cut out of the wide picture
-        if lost and FP.on() and FP.of(script): return {"ok": False, "waits": "its upright paintings are not all there yet", "id": ep}      # no scene is put aside for a painting that could not be bought today: the next job asks again, TRIES times
+        if not own: ups, lost = FP.short(lid, script, p, ups, src, lost, lambda: _keep(lid, st, now), lambda inr: CF._had(lid) + inr <= _film_stop(lid) + 1e-9 and SH._budget_ok(inr, now)[0])      # a flowing film's scenes are painted anew for the phone, never cut out of the wide picture
+        if lost and not own and FP.on() and FP.of(script): return {"ok": False, "waits": "its upright paintings are not all there yet", "id": ep}      # no scene is put aside for a painting that could not be bought today: the next job asks again, TRIES times
         if lost:
             log(f"scene of {lid}: scene {p['scene']} is not drawn, somebody would be outside the phone picture: {'; '.join(lost[:3])}", "WARN", ep)
             st["made"].append({"ep": ep, "scene": p["scene"], "at": iso(now), "lid": lid, "failed": "upright: somebody would be outside the phone picture"}); st["now"] = None
@@ -2117,6 +2149,16 @@ def _refused(st):
         if not str(x.get("failed") or "").startswith("upright"): break
         n += 1
     return n
+
+def _no_dollars(lid, st, now):
+    """A Short that needs new pictures and finds no dollars rests NO_DOLLARS_H hours: one that is begun goes before every other, so it would hold up the other films' Shorts that need none. No try is counted."""
+    if free_most(): st["rest"] = iso(now + dt.timedelta(hours=NO_DOLLARS_H)); _keep(lid, st, now)
+
+def _waits(lid, ep, long_):
+    """The long films come first: this Short is not given up and no try is counted; it waits for machine dollars no film needs, and its owner sees that once."""
+    from whatifs import notify as NT
+    try: NT.send("slot_skipped", f"The Short of the film '{long_.get('title') or lid}' waits: this month's film machine is kept for the long films still to come. It is made by itself as soon as something is left, at the latest when the new month begins. Nothing to do.", dedupe_key=f"shortwaits|{ep}")
+    except Exception as e: log(f"that the Short of {lid} waits was not put on a card ({type(e).__name__})", "WARN", lid)
 
 def _no_upright(lid, st, long_, now):
     """Every scene tried would lose somebody: no Short, said in the log and on his card in plain words."""

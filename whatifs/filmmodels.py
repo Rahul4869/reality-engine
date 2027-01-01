@@ -26,9 +26,9 @@ def _makers():
 
 
 def movers():
-    """The paid makers the cell MOVERS names for a painted film's scenes, gone or not (movers.py)."""
+    """The paid makers the cells MOVERS and GREAT_MOVERS name for a painted film's scenes, gone or not (movers.py)."""
     from whatifs import movers as MV
-    return MV.named()
+    return MV.named() + [k for k in [MV.great_named()] if k and k not in MV.named()]
 
 
 def mover_of(kind):
@@ -85,6 +85,8 @@ def mover_ended(name, now=None):
     gone[name] = (now or now_utc()).strftime("%Y-%m-%d"); set_setting("CLIP_GONE", json.dumps(gone, sort_keys=True))
     log(f"clip maker {name} answered that its model is gone: no film asks it again until fal lists it again", "WARN")
     more = MV.paid()
+    if name not in MV.named():
+        NT.send("text_model_new", f"The clip maker {_name(name)}, which made your films' greatest scenes, stopped. Google's film maker makes them again, as before. Nothing for you to do.", default="Google makes them", dedupe_key=f"mover_gone|{name}|{gone[name]}"); return True
     NT.send("text_model_new", f"The clip maker {_name(name)}, which moves your films' scenes when the film machine cannot, stopped. " + (f"{_name(more[0])} takes its place. Nothing for you to do." if more else
             "No other one stands behind the film machine now, so a film waits on a day that machine is shut. Nothing for you to do."), default="the next maker on the list", dedupe_key=f"mover_gone|{name}|{gone[name]}")
     return True

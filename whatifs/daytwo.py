@@ -435,6 +435,7 @@ def _change(fid, vid, row_s, cc, rec, what, door, nums, days, now):
     """ONE change, the title or the cover: put on YouTube, then written down. (what was done, or None; the film's record)."""
     old_title = " ".join(str(row_s.get("title") or "").split()); ch = {"at": iso(now), "door": door, "what": what, "old_title": old_title, "new_title": old_title, "numbers": nums, "days": days}      # new_title on a cover change too: the code before this update reads it
     if what == "title":
+        from whatifs import publish as PUB
         if _in_two_parts(fid, vid): log(f"daytwo {fid}: it is a part of a story in two parts, its title stays", "INFO", fid); return None, rec
         was = rec.get("doing") or {}; again = str(was.get("new_title") or "") if old_title.lower() in {str(was.get(k) or "").lower() for k in ("old_title", "new_title")} else ""      # K69 1: a job killed after YouTube took it: the same title, the first one stays the old one
         if again: old_title = str(was.get("old_title") or old_title); ch["old_title"] = old_title
@@ -446,9 +447,10 @@ def _change(fid, vid, row_s, cc, rec, what, door, nums, days, now):
             rec = dict(rec, wrote=new, wrote_at=iso(now)); _save(fid, rec, now)      # paid once: a refusal of today finds it tomorrow, and a poor answer is not bought again each day
         if not new: log(f"daytwo {fid}: no replacement title available, nothing changed", "WARN", fid); return None, rec
         rec = dict(rec, doing={"old_title": old_title, "new_title": new, "src": src}); _save(fid, rec, now)      # K69 1: on record before YouTube is asked
+        PUB.TITLE_ANSWER["no"] = False
         if not _apply(fid, vid, title=new):
             log(f"daytwo {fid}: its new title was refused, everything stays as it was", "WARN", fid)
-            if _not_taken(vid, new): rec = {k: v for k, v in rec.items() if k != "doing"}; rec["refused"] = [*(rec.get("refused") or ()), new]; _save(fid, rec, now)      # the next read tries the next title, not this one for ever
+            if PUB.TITLE_ANSWER["no"] or _not_taken(vid, new): rec = {k: v for k, v in rec.items() if k != "doing"}; rec["refused"] = [*(rec.get("refused") or ()), new]; _save(fid, rec, now)      # the next read tries the next title, not this one for ever
             return None, rec
         store().update("Specials", "id", fid, {"title": new}); ch.update(new_title=new, title_source=src)
     else:

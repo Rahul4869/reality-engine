@@ -62,9 +62,11 @@ def machine_alone(film, monkeypatch, setting, tmp_path):
         said.append(json.dumps([[{**j, "first": os.path.basename(j["first"])} for j in lot] for lot in desk.lots] + [desk.made, desk.sold, known, p], sort_keys=True).replace(json.dumps(wd)[1:-1], ""))
         for f in os.listdir(os.path.join(wd, "fields")): os.remove(os.path.join(wd, "fields", f))
     if os.environ.get("GOLD_OUT"): open(os.environ["GOLD_OUT"], "w", newline="\n").write("\n".join(said))      # every letter of it, for a look beside another version of the code
-    said = [x.replace(LF.sign(), "SIGN") for x in said]; words = {}
+    said = [re.sub(r'"deed": "unjudged",? ?', "", x.replace(LF.sign(), "SIGN")) for x in said]; words = {}      # the clip sorter's note is nobody's order: since 1 Jan 2027 only the clips seen in large carry it
     for k, x in enumerate(said): said[k] = re.sub(r'("words": |v[0-9a-f]{10}: )"((?:[^"\\\\]|\\\\.)*)"', lambda m: m[1] + str(words.setdefault(m[2], len(words))), x)      # which scene got the same words as before and which got others; how they are worded is other tests' matter
-    return [hashlib.sha256(x.encode()).hexdigest()[:16] for x in said]
+    said = [hashlib.sha256(x.encode()).hexdigest()[:16] for x in said]
+    if os.environ.get("GOLD_OUT"): open(os.environ["GOLD_OUT"] + ".hash", "w", newline="\n").write(json.dumps(said))
+    return said
 
 
 BEFORE = ['f4e5e31f94971055', 'b230f476ecf6fe06', 'eb6e1acea2dfb268', '523c77c054715f25']      # the same four films, one start of the machine each (pull request 92). On 1 Jan 2027 every letter of them was compared on the code right before MOVERS (13b76f30) and right after it (af827349): the same; since then only the note "deed: unjudged" of the clip sorter came to each clip
@@ -215,12 +217,12 @@ def test_the_next_makers_are_looked_up_each_week_and_an_ended_one_gives_way(sett
 
 
 # ------------------------------------------------------------------ the plan's three prices, and a film with its Shorts as one sum
-def test_the_three_plan_prices_are_cells_that_may_only_lower(setting):
+def test_what_a_film_and_a_short_are_planned_at_are_cells_that_may_only_lower(setting):
     from whatifs import core
-    names = {"FILM_USD": ("PAINT_FILM_USD", 4.3), "SHORT_USD": ("PAINT_SHORT_USD", 0.8), "FILM_LEAST_USD": ("PAINT_FILM_LEAST_USD", 4.0)}
-    for n, (cell, now) in names.items():
+    names = {"FILM_USD": ("PAINT_FILM_USD", 4.3, 1.5), "SHORT_USD": ("PAINT_SHORT_USD", 0.9, .5)}
+    for n, (cell, now, less) in names.items():
         assert float(core.DEFAULTS[cell][0]) == now == getattr(PA, n)      # today's value
-        for said, is_ in (("0.5", .5), (str(now + 2), now), ("", now), ("0", now), ("-3", now), ("nan", now), ("inf", now), ("much", now)): setting(cell, said); assert getattr(PA, n) == is_, (cell, said)
+        for said, is_ in ((str(less), less), (str(now + 2), now), ("", now), ("0", now), ("-3", now), ("nan", now), ("inf", now), ("much", now)): setting(cell, said); assert getattr(PA, n) == is_, (cell, said)
     with pytest.raises(AttributeError): PA.NO_SUCH_USD
 
 
@@ -235,9 +237,9 @@ def month(film, monkeypatch, setting):
     from whatifs import scenecut as SC
     def make(movers=f"modal,{NEXT}", films=10, usd=30.0, inr=5000.0, stop=1e6):
         film(3, movers)
-        for m, k, v in ((PA, "by_machine", lambda: True), (G, "long_first", lambda: True), (G, "long_kept", lambda *a, **k: films), (PA, "month_usd_left", lambda: (0.0, usd)), (PA, "share_inr", lambda n: 0.0), (G, "_begun_comic_had", lambda: 0.0), (G, "long_price", lambda *a, **k: 700.0), (G, "film_short_inr", lambda: 40.0),
+        for m, k, v in ((PA, "by_machine", lambda: True), (G, "long_first", lambda: True), (G, "long_kept", lambda *a, **k: films), (PA, "month_usd_left", lambda: (0.0, usd)), (PA, "share_inr", lambda n: 0.0), (G, "_begun_comic_had", lambda: 0.0), (G, "long_price", lambda *a, **k: 700.0), (G, "film_short_inr", lambda: 40.0), (G, "unit_shorts", lambda n, now=None: 0), (G, "stories_off_inr", lambda n, now=None: 0.0),      # films and Shorts counted apart
                         (PA, "bare_film_inr", lambda: 600.0), (PA, "_stop_for_moving", lambda: stop), (SC, "limit", lambda: 2), (SC, "_month_made", lambda now: 0), (CF, "week_most", lambda now: 1)): monkeypatch.setattr(m, k, v)
-        monkeypatch.setattr(G, "production_room_inr", lambda *a, **k: films * 740.0 + PA.month_inr(films) + inr); return SC
+        monkeypatch.setattr(G, "production_room_inr", lambda *a, **k: films * 740.0 + PA.month_inr(films) + inr + G.reserve_left_inr(CF.now_utc())); return SC
     return make
 
 
@@ -345,3 +347,28 @@ def test_whoever_is_told_to_stand_up_is_never_told_to_stay_seated(film, setting)
             if r.get("why") == "somebody vanishes": r["why"] = "somebody stands up"
         return said
     PA.order(p, s, wd, desk.take, ask, room=9.0); last = {desk.of[j["key"]]: j["words"] for lot in desk.lots for j in lot}; assert desk.goes and seated in last[1] and seated not in last[2] and not any(seated in last[n] for n in range(3, 9))
+# ------------------------------------------------------------------ what a maker billed is on the books, and what is paid is not thrown away
+def test_what_a_maker_billed_and_never_brought_stands_beside_the_film(film):
+    p, s, wd, desk = film(20, brings=lambda n, go: False, fail="lost"); go(p, s, wd, desk); assert len(p["great_lost"]) == 6 and p["beside_inr"] == pytest.approx(6 * PA.great_inr(NEXT))
+
+
+def test_a_job_killed_in_the_middle_of_a_lot_has_counted_every_clip_that_was_home(film, monkeypatch):
+    class Killed(BaseException): pass
+    p, s, wd, desk = film(20, brings=lambda n, go: False); real, kept = PA.great, []
+    def great(pay, jobs, wd_, fits=None, kept_=None, *a, **k):
+        def once(got):
+            kept_(got); kept.append(len(got))
+            if len(got) == 4: raise Killed()
+        return real(pay, jobs, wd_, fits, once, *a, **k)
+    monkeypatch.setattr(PA, "great", great)
+    with pytest.raises(Killed): go(p, s, wd, desk)
+    assert kept[-1] == 4 and p["beside_inr"] == pytest.approx(4 * PA.great_inr(NEXT))
+
+
+@pytest.mark.parametrize("judge, shown", [(True, 20), (False, 19)])
+def test_a_paid_clip_that_code_refused_goes_before_the_judge_once_no_second_take_can_be_had(film, monkeypatch, judge, shown):
+    from whatifs import takepick as TP
+    p, s, wd, desk = film(20, brings=lambda n, go: False, bad=lambda n, kind: n == 3 and not judge)
+    monkeypatch.setattr(TP, "code", lambda path, order: {"ok": False, "why": ["letters"], "good_s": 1.0} if os.path.basename(path).startswith("moved_") and desk.of["v" + os.path.basename(path).split("_v")[1].split("_")[0]] == 3 else {"ok": True, "why": [], "good_s": 5.0})
+    known = go(p, s, wd, desk); sold = [n for n, _k, _t in desk.sold]
+    assert sold.count(3) == 2 and len(known["views"]) == shown      # two ways at most, never a third sale; then the better of the two before the judge

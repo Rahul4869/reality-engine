@@ -328,9 +328,22 @@ def ideas(state=None):
 
 
 def stock():
-    """Two weeks of the plan's films (cell COMIC_FILMS_MONTH): 6 while 3 a week, 10 while 5."""
+    """Two weeks of the plan's films (cell COMIC_FILMS_MONTH): 6 while 3 a week, 10 while 5; and while a free Claude credit is open, one for every paper its shelf still takes."""
     from whatifs.core import S
-    return 2 * max(1, round(S("COMIC_FILMS_MONTH", int) * 7 / 30.4))
+    return max(2 * max(1, round(S("COMIC_FILMS_MONTH", int) * 7 / 30.4)), shelf_wants())
+
+
+ROUNDS_CREDIT = 3               # rounds a day, in place of one, while a free credit's shelf of papers wants more ideas than wait: it lapses on its last day, and without an idea no paper is written on it
+def shelf_wants(now=None):
+    """So many more papers the free Claude credit's shelf takes (comicfilm.stock_most), 0 while none is open. Never raises."""
+    from whatifs.core import S, log, now_utc, scrub
+    try:
+        from whatifs import comicfilm as CF
+        from whatifs.org import finance as FIN
+        now = now or now_utc()
+        if not S("COMIC_PAPERS_ON", bool) or not FIN.wide_open(now, "story"): return 0
+        return max(0, CF.stock_most(now) - len(CF._ready()) - len(CF._ordered()))
+    except Exception as e: log(f"comic ideas: what the free credit's shelf still takes was not read ({scrub(e)[:80]})", "WARN"); return 0
 
 
 def ideas_on():
@@ -544,7 +557,7 @@ def retitle(later, ask, theirs=(), episode=None, beside=()):
 MORE_TITLES_N, MORE_TITLES_TOKENS = 2, 400      # the answer alone; the thought gets what the ceiling leaves (models.room_within)
 MORE_TITLES_INR = 8.0           # the one call usually: about 2,500 tokens in and a short answer with its thought (the cost model's line "more_titles")
 MORE_TITLES_CEILING_INR = 12.0      # K40b: and never more than this: one request, its room cut to that price, at medium thinking
-BOUNDS = {"more_titles": {"most_inr": MORE_TITLES_CEILING_INR, "effort": "medium"}, SUP.STEP: {"most_inr": SUP.MOST_INR, "letters": SUP.LETTERS}}      # the writer's door (comicwrite._door) asks these steps so
+BOUNDS = {"more_titles": {"most_inr": MORE_TITLES_CEILING_INR, "effort": "medium"}, SUP.STEP: {"most_inr": SUP.MOST_INR, "letters": SUP.LETTERS}, SUP.READ_STEP: {"most_inr": SUP.READ_INR, "letters": SUP.LETTERS}}      # the writer's door (comicwrite._door) asks these steps so
 STORY_LETTERS = 8000            # the most letters of the told story the call reads
 MORE_TITLES_SYSTEM = ('Our story film is finished. Write two more titles for it, for YouTube\'s own test of titles: each another way in than its title and than each other, by what it costs, by the one impossible detail or by another person\'s side. '
                       'Each is true to this story, begins "What If", says "You" or "Your", has at most 60 characters, is plain at once, names a thing one can picture and never tells the end. None says a word that stands on its covers. '
@@ -912,12 +925,12 @@ def _room():
 
 
 def _today(now):
-    """Was there a round today already? Job 104 (7): India's day, as round_day counts it."""
+    """How many rounds there were today. Job 104 (7): India's day, as round_day counts it."""
     from zoneinfo import ZoneInfo
     from whatifs.core import parse_iso
     day = lambda t: t.astimezone(ZoneInfo("Asia/Kolkata")).date()
     t = [parse_iso(str(r.get("ts") or "")) for r, _d in newest(ROUND)]
-    return any(x and day(x) == day(now) for x in t)
+    return sum(1 for x in t if x and day(x) == day(now))
 
 
 def _round(longs, now, purse, views):
@@ -960,11 +973,12 @@ def weekly(longs, now=None, ask=None, views=None, spent=None):
     if need:
         from whatifs import typed as TW
         if TW.on(): TW.week(now)
-    if _today(now) or not need: return None
+    ran = _today(now)
+    if not need or ran >= (ROUNDS_CREDIT if shelf_wants(now) > sum(1 for d in ideas("waiting") if not d.get("laid")) else 1): return None
     ok, why = G.extras_allowed(ROUND_INR, kind="extra")
     if not ok: log(f"comic ideas: no round today ({scrub(why)[:100]})"); return None
     from whatifs import demand as DM
-    ep = f"CIR-{now:%Y-%m-%d}"; purse = Purse(ask or CW._door, ep, spent); n = [0]
+    ep = f"CIR-{now:%Y-%m-%d}" + (f"-{ran + 1}" if ran else ""); purse = Purse(ask or CW._door, ep, spent); n = [0]
     def counted(q):
         n[0] += 1; return (views or DM._views_for)(q)
     try: wishes, kept = _round(longs, now, purse, counted)

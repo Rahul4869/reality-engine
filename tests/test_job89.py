@@ -113,7 +113,7 @@ def test_f_a_film_given_up_does_not_count_as_begun():
     assert CF.begun(NOW) == 1
 
 def test_f_three_a_week_and_five_only_after_three_films_that_passed_every_look(road):
-    assert core.DEFAULTS["COMIC_WEEK_FIRST"][0] == "3" and core.DEFAULTS["COMIC_WEEK_THEN"][0] == "5"
+    assert core.DEFAULTS["COMIC_WEEK_FIRST"][0] == "6" and core.DEFAULTS["COMIC_WEEK_THEN"][0] == "7"
     for n in range(3): _done(n, days=2)
     assert CF.week_most(NOW) == 5 and CF.due(NOW) == "film"
     _done(7, days=3, rounds=1); assert CF.week_most(NOW) == 3 and CF.due(NOW) == ""

@@ -34,14 +34,14 @@ def doors(jan, setting, monkeypatch):
         for j in jobs:
             one = CM.take_s({**j, "n": CM.grid(j["secs"])}) * CM.RATE
             if usd + one <= most + 1e-9: usd += one; out[j["key"]] = [j["first"]]
-        FM.book(ep, usd); return out
+        machine(usd, ep); return out
     w.take = take
     monkeypatch.setattr(SL, "buy", buy); monkeypatch.setattr(SF, "_store", lambda *a, **k: None); monkeypatch.setattr(PA, "picture", lambda x, folder, to: shutil.copyfile(folder + "/fields/a.png", to))
     monkeypatch.setattr(PA, "read", lambda path, pics=8: ("", 6.0, 0.0, [None])); monkeypatch.setattr(PA, "look", lambda rows, ep, ask=None, good=None: {r[0]: True for r in rows}); monkeypatch.setattr(PA, "_large", lambda p: True)
     return w
 
 
-def machine(usd, ep="OLD"): FM.book(ep, usd)
+def machine(usd, ep="OLD"): FM.book(ep, usd); core.refresh_spend()      # a job writes its costs at its end: unwritten and read again as well they counted twice here (1 Jan 2027)
 
 
 def one_film(doors, tmp, fid, had):
@@ -100,7 +100,7 @@ def test_a_month_through_the_real_doors(doors, monkeypatch, tmp_path, mon, days,
     """First pass, January: 7 films and Rs 6,000 left (or fewer films, each 12% short of the next)."""
     made, lost, shorts, wasted, left = month_of_films(doors, monkeypatch, tmp_path, mon, days)
     print(f"MONTH {mon}: films {made}, lost {lost}, Shorts {shorts}, clips wasted on Shorts {wasted}, left Rs {left}, machine USD {FM.used_usd():.1f}")
-    assert made >= films and not lost and not wasted and left >= 0 and FM.used_usd() <= 42.5
+    assert made >= films and not lost and not wasted and left >= 0 and FM.used_usd() <= 42.5      # a Short never costs a film: the films are nine, and the Shorts come from what is left
 
 
 # ------------------------------------------------------------------ 3. the film's Short

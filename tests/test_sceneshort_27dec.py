@@ -307,8 +307,8 @@ def test_4_sound_word_borders_fades_slap_and_loudness(tmp_path):
 
 # ------------------------------------------------------------------ 5. Posting, +1d/+3d timing, desc line 1, held/private, idempotency, SCENE_SHORTS
 def test_5_posting_guards_timing_desc_line1_idempotency_and_setting(setting, monkeypatch):
-    # Setting SCENE_SHORTS in core.DEFAULTS (default 2, clamped 0..2)
-    assert core.DEFAULTS["SCENE_SHORTS"][0] == "2"
+    # Setting SCENE_SHORTS in core.DEFAULTS (default 3, clamped 0..3; the third only with our own movement)
+    assert core.DEFAULTS["SCENE_SHORTS"][0] == "3"
     setting("SCENE_ON", "TRUE")
     pub = NOW - dt.timedelta(days=4)
     _add_long(LID, ts=pub)

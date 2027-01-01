@@ -738,7 +738,7 @@ def long_kept(now=None, left=None, pace=True):
         from whatifs import comicfilm as CF
         n = max(0, min(max_long_videos(now) + CF.above(now) - long_videos_this_month(now), days_left, _pace_left(now, days_left) if pace else days_left))
         from whatifs import paintalive as PA
-        return films_carried(now, n) if pace and PA.by_machine() else n      # painted films that move: the money and the machine bound the count
+        return films_carried(now, n) if pace and PA.planned() else n      # painted films that move: the money and the machine bound the count
     if left is None: left = max(0, min(episodes_left_this_month(), max_long_videos() - long_videos_this_month()))
     shut = _long_shut()
     if not shut and str(S("LONG_SHUT_MONTH") or "").strip() != now.strftime("%Y-%m"): return left
@@ -749,23 +749,79 @@ def long_kept(now=None, left=None, pace=True):
     keep = 0 if days_left <= S("LONG_RELEASE_DAYS", int) else max(0, S("LONG_KEPT_SHUT", int) - (0 if shut else long_videos_this_month(now)))
     return min(left, keep)
 
+def at_half():
+    """Are the month's films reckoned as written and directed ahead, Claude's answers at half price? While our own movement makes them (paintalive.own_only), the line ahead stands (COMIC_LINE) and the writer's switch is on: no film then waits for its story, so none is asked at the full price."""
+    from whatifs import comicwrite as CW, paintalive as PA
+    return bool(PA.own_only() and CW.half_on() and S("COMIC_LINE", int) > 0)
+
+def _had_of(fid):
+    """What this film has paid, in the plan's own prices: what a free credit paid directly, at the full price, counts as the half the plan reckons for it, or the film's other steps would seem paid too."""
+    had = road("comicfilm")._had(fid)
+    if not had or not at_half(): return had
+    from whatifs.org import finance as FIN
+    return had - (1.0 - S("PRICE_BATCH_DISCOUNT", float)) * FIN.on_credit_inr([fid])
+
 def _usual_flow_inr():
     """The usual price of a flowing film with its bought scenes (flowplan.usual_inr); where films do not flow, or it cannot be told, no lower than the stop."""
     from whatifs import flowplan as FP
-    try: return FP.usual_inr() if FP.on() and S("PAINTED_ON", bool) else float("inf")
+    try: return FP.usual_inr(ahead=at_half()) if FP.on() and S("PAINTED_ON", bool) else float("inf")
     except Exception as e: log(f"the usual price of a flowing film could not be told ({type(e).__name__}): its stop is kept", "WARN"); return float("inf")
 
+# ------------------------------------------------------------------ 1 Jan 2027: A STORY THAT COSTS NOTHING ANY MORE KEEPS NO MONEY. The films' price holds its writing; eight films were counted where the month carried nine
+def story_inr():
+    """What the writing of one long film's story usually costs (what a waiting paper has behind it, by the one price list): it stands inside long_price."""
+    from whatifs import costguard as CG
+    k = "ahead_usual_inr" if at_half() else "usual_inr"; return round(sum(float(x[k]) for x in CG.paid_steps("long") if x["key"].startswith("writing_") and x["key"] not in ("writing_shots", "writing_moments")), 2)
+
+def stories_free(n, now=None):
+    """So many of the n long films still to come have a story nobody pays any more: those written and waiting, and those an open free Claude credit still writes (as many as may wait, never more than its rest pays).
+    The film in the making and the films of the line are not among them: what they have paid is counted with them (_had_ahead). What cannot be read is counted as still to pay."""
+    if n <= 0 or not long_first(): return 0
+    try:
+        from whatifs.org import finance as FIN
+        CF = road("comicfilm"); now = now or now_utc(); have = len(CF._ready())
+        if FIN.wide_open(now, "story"):
+            have = max(have, min(CF.stock_most(now), have + int(max(0.0, FIN.credit(now)["left_inr"] - S("CREDIT_FLOOR_INR", float)) // max(1.0, story_inr() / (S("PRICE_BATCH_DISCOUNT", float) if at_half() else 1.0)))))
+        return max(0, min(n - bool(_begun_fid()) - len(_line_ids()), have))
+    except Exception as e: log(f"how many stories are written already was not read ({str(e)[:100]}): money is kept for every one", "WARN"); return 0
+
+def direct_inr():
+    """What the scene directing of one long film costs in the plan's own prices: it stands inside long_price, and it is Claude's."""
+    from whatifs import flowplan as FP, paintfilm as PF, paintplan as PP, scenedirector as SD
+    return round(FP.asks_n(FP.scenes_n()) * PF.ask_usual(PP.SHOTS_STEP) * (SD.ahead_share() if at_half() else 1.0), 2)
+
+def directed_free(n, now=None):
+    """So many of the n long films still to come are directed by an open free Claude credit before it lapses: as many as the line takes (comicfilm.line_most), and never more than the credit's rest pays once it has written the stories counted on it
+    (stories_free). Only while our own movement makes the films (at_half). The films of the line have theirs on their books. What cannot be read is counted as still to pay."""
+    if n <= 0 or not long_first() or not at_half(): return 0
+    try:
+        from whatifs.org import finance as FIN
+        CF = road("comicfilm"); now = now or now_utc()
+        if not FIN.wide_open(now, "story"): return 0
+        half = S("PRICE_BATCH_DISCOUNT", float) or 1.0; line = len(_line_ids()); free = stories_free(n, now)      # the credit is asked directly, at the full price
+        rest = FIN.credit(now)["left_inr"] - S("CREDIT_FLOOR_INR", float) - max(0, free - len(CF._ready())) * story_inr() / half
+        return max(0, min(free, CF.line_most(now) - line, int(max(0.0, rest) // max(1.0, direct_inr() / half))))
+    except Exception as e: log(f"how many films the free credit directs was not read ({str(e)[:100]}): money is kept for every one", "WARN"); return 0
+
+def stories_off_inr(n, now=None):
+    """The rupees n long films still to come need not keep, because their stories are written or a free credit writes them, and because it directs them too."""
+    k = stories_free(n, now); return round(k * min(story_inr(), long_price()) + directed_free(n, now) * direct_inr(), 2) if k else 0.0
+
+# ------------------------------------------------------------------ 1 Jan 2027: THE LONG FILM FIRST, ITS SHORT FROM WHAT NO LONG FILM CAN USE
+def unit_shorts(n, now=None):
+    """So many Shorts each of n painted, moving long films may bring although no dollar of the machine is left for them: 1 where our own movement stands ready for the phone's upright paintings (paintalive.free_up is
+    there and movers.own_up says so), else 0. It is counted only once the films are counted: no Short, its own or another's, ever lowers their number (films_carried)."""
+    from whatifs import flowplan as FP, movers as MV, paintalive as PA, scenecut as SC
+    if n <= 0 or not (S("SHORTS_TRACK_ON", bool) and SC.on() and FP.on() and PA.by_machine() and getattr(PA, "free_up", None)): return 0
+    try: return int(getattr(MV, "own_up", lambda: False)() is True)
+    except Exception as e: log(f"whether our own movement carries Shorts was not read ({type(e).__name__}): none is counted on it", "WARN"); return 0
+
 def films_carried(now, most, unread=None):
-    """THE COUNT OF FILMS: the largest number up to `most` that the month's rupees carry at full quality - each film at its price, its Short, and what its machine
+    """THE COUNT OF FILMS: the largest number up to `most` that the month's rupees carry at full quality - each film at its own price alone (no Short is asked about here), and what their machine
     takes (paintalive.month_inr: dollars past the free ones, and scenes bought where all the machine's dollars do not reach), each still under its own stop."""
     if most <= 0: return 0
-    from whatifs import paintalive as PA
     try:
-        price = long_price(); one = price + (film_short_inr() if S("SHORTS_TRACK_ON", bool) and shorts_plan(now) > 0 else 0.0)
-        import calendar
-        days = calendar.monthrange(now.year, now.month)[1]      # the month's reserve is kept free here as every other plan keeps it, so that the planner and the page count the same films
-        had = _had_ahead(); room = production_room_inr() - max(0.0, S("MONTH_RESERVE_INR", float)) * (days - now.day + 1) / days
-        return next((n for n in range(most, 0, -1) if n * one + PA.month_inr(n) <= room + sum(had[:n]) + 0.5 and PA.stop_holds(n, price)), 0)
+        lacks = film_lacks(now, most); return next((n for n in range(most, 0, -1) if (x := lacks(n))[0] <= 0.5 and x[2]), 0)
     except Exception as e:
         log(f"how many films the money carries was not read ({str(e)[:100]}) - money is kept for every one owed", "WARN"); return most if unread is None else unread
 
@@ -774,25 +830,62 @@ def one_more_film(now):
     k = long_kept(now, pace=False); purse = purse_films(now)
     return films_carried(now, k + 1, unread=0) > k and (purse is None or purse > k)
 
+def reserve_left_inr(now):
+    """The part of the month's reserve that belongs to the days left, as every plan keeps it free."""
+    import calendar
+    days = calendar.monthrange(now.year, now.month)[1]; return max(0.0, S("MONTH_RESERVE_INR", float)) * (days - now.day + 1) / days
+
+def line_free_inr(now=None):
+    """What the films still to come have on their books and a free Claude credit paid: their stories and their directing. The month page takes it off, for it counts those films at their whole price."""
+    from whatifs.org import finance as FIN
+    try: return round(FIN.on_credit_inr([_begun_fid(), *_line_ids()], now) * (S("PRICE_BATCH_DISCOUNT", float) if at_half() else 1.0), 2)
+    except Exception as e: log(f"what the free credit paid of the films in the line was not read ({str(e)[:100]}): nothing is taken off", "WARN"); return 0.0
+
+def film_lacks(now, most):
+    """What holds each long film of the month's plan back, as a function of n: (rupees the month lacks for n films, 0 or less = they are there; machine dollars it lacks for them, whose scenes are then bought elsewhere;
+    does each film's own stop hold?). The month is read once."""
+    from whatifs import paintalive as PA
+    price = long_price()      # the month's reserve is kept free here as every other plan keeps it, so that the planner and the page count the same films
+    had = _had_ahead(); room = production_room_inr() - reserve_left_inr(now)
+    free = stories_free(most, now); story = min(story_inr(), price) if free else 0.0; told = directed_free(most, now); direct = direct_inr() if told else 0.0      # a film that has paid already, the begun one or one of the line, counts with what it paid (had), its story in it; the free stories are those of the films behind them
+    usd = PA.month_usd_left()[1] if PA.by_machine() else float("inf"); credit = google_room_inr(now, most); each = credit and google_room_inr(now, 1); google = lambda n: min(credit, n * each)      # one film never holds the whole credit
+    return lambda n: (round(n * price - min(free, max(0, n - len(had))) * story - min(told, max(0, n - len(had))) * direct + PA.month_inr(n) - google(n) - room - sum(had[:n]), 2), round(max(0.0, n * PA.FILM_USD - usd), 2), PA.stop_holds(n, price))
+
+def free_shorts(films, now=None):
+    """So many Shorts the films of the month bring out of their own moved scenes (cell FREE_SHORTS_FILM): each asks only SHORT_ASKS_INR, no machine and no painting, so the month's count of Shorts does not bound them. 0 where that count is 0: then no Short is wanted."""
+    from whatifs import flowplan as FP, scenecut as SC
+    return max(0, films) * SC.free_most() if S("SHORTS_TRACK_ON", bool) and SC.on() and FP.on() and shorts_plan(now) > 0 else 0
+
 def shorts_carried(now, films, money):
-    """THE COUNT OF SHORTS, after the long films: one for each film first (its upright paintings are in the film's price), further ones only from what is left and only where the film's stop still holds
-    their own paintings. Every one is staged anew and moves by the machine (paintalive.SHORT_USD), so never more than the dollars no film needs can move. money = the rupees left once the films are counted.
+    """THE COUNT OF SHORTS, once the films are counted: only from what no long film can use. money = the rupees left then. Each film's own Short comes first: it moves by the machine where dollars are left that no film
+    needs (paintalive.shorts_move), else it is made without bought movement where that road is open (unit_shorts). A second Short of a film comes only where every one of them moves and its film's stop holds its own paintings.
+    Before them all stand the Shorts that need nothing new (free_shorts): f of them, for their few rupees alone. k counts the others.
     -> (Shorts, their own rupees, their machine's rupees)."""
     from whatifs import flowplan as FP, paintalive as PA, scenecut as SC
     if films <= 0: return 0, 0.0, 0.0
     most = min(shorts_plan(now), films * max(1, SC.limit())) if SC.on() else shorts_plan(now)
-    machine = lambda k: 0.0
+    f = min(free_shorts(films, now), max(0, int((money + 0.5) / SHORT_ASKS_INR))); most = max(0, most - f); money -= f * SHORT_ASKS_INR; still = max(0, films * unit_shorts(films, now) - f)
+    machine = lambda k: 0.0; move = most; still = most if PA.own_only() else still      # our own movement asks no machine dollar: the rupees alone count them
     if PA.by_machine():
-        free, all_ = PA.month_usd_left(); used = films * PA.FILM_USD; most = min(most, max(0, int((all_ - used) / PA.SHORT_USD + 1e-9)))
-        machine = lambda k: (max(0.0, min(all_, used + k * PA.SHORT_USD) - free) - max(0.0, min(all_, used) - free)) * S("USD_INR", float)
-        if S("COMIC_FILM_MAX_INR", float) - long_price() - PA.share_inr(films) < FP.short_inr(): most = min(most, films)      # a second Short's paintings do not fit its film's stop
-    own = lambda k: k * film_short_inr() + (max(0, k - films) * FP.short_inr() if PA.by_machine() else 0.0)
-    k = next((k for k in range(max(0, most), 0, -1) if own(k) + machine(k) <= money + 0.5), 0)
-    return k, round(own(k), 2), round(machine(k), 2)
+        move = min(most, PA.shorts_move(films)); most = max(move, min(most, still)); machine = lambda k: PA.month_inr(films, k) - PA.month_inr(films)
+        if road("comicfilm").cap_inr() - long_price() - PA.share_inr(films) < FP.short_inr(): most = min(most, max(0, films - f))      # a second Short's paintings do not fit its film's stop
+    own = lambda k: k * film_short_inr() + (min(k, max(0, f + k - films)) * FP.short_inr(True) if PA.by_machine() else 0.0)
+    least = lambda k: max(0, k - still) if f + k <= films else k      # so many of k Shorts must move by bought means
+    k = next((k for k in range(max(0, most), 0, -1) if least(k) <= move and own(k) + machine(least(k)) <= money + 0.5), 0)
+    moved = next((m for m in range(min(k, move), least(k), -1) if own(k) + machine(m) <= money + 0.5), least(k)) if k else 0
+    return f + k, round(f * SHORT_ASKS_INR + own(k), 2), round(machine(moved), 2)
+
+SHORT_ASKS_INR = 6.0      # what a flowing film's Short asks under its own name until one has been made: the reading of its scene and its opening words. Its paintings are its film's, its machine has a line of its own
+
+def shorts_keep_inr(films):
+    """What the films' Shorts ask under their own name, kept before a film may take more for itself: its first Short, or all that are made of its own moved scenes."""
+    return max(films * film_short_inr(), free_shorts(films) * SHORT_ASKS_INR)
 
 def film_short_inr():
-    """What the month counts for the Short of a long film."""
-    return redrawn_inr() if short_redrawn() else short_inr()
+    """What the month counts for the Short of a long film: of a flowing one only what the Short asks under its own name, for its paintings are counted with its film (the keep was Rs 60 a film counted twice)."""
+    from whatifs import flowplan as FP
+    if short_redrawn(): return min(redrawn_inr(), SHORT_ASKS_INR) if FP.on() and S("PAINTED_ON", bool) and not redrawn_shorts() else redrawn_inr()
+    return short_inr()
 
 def _begun_fid():
     """The long film in the making, else the one that stopped for money: it is finished first. "" = none."""
@@ -802,7 +895,7 @@ def _begun_fid():
 
 def _begun_comic_had():
     """What is spent or out for the long film in the making: it is one of the films counted at its whole price."""
-    fid = _begun_fid(); return road("comicfilm")._had(fid) if fid else 0.0
+    fid = _begun_fid(); return _had_of(fid) if fid else 0.0
 
 def _line_ids():
     """The films of the line ahead (comicfilm._line), in their order: a part of each is paid before its turn."""
@@ -810,7 +903,7 @@ def _line_ids():
 
 def _had_ahead():
     """What the films still to come have paid already, in their order, the begun one first: each is counted at its whole price, so this counts for it."""
-    CF = road("comicfilm"); return [_begun_comic_had()] * bool(_begun_fid()) + [CF._had(i) for i in _line_ids()]
+    return [_begun_comic_had()] * bool(_begun_fid()) + [_had_of(i) for i in _line_ids()]
 
 # ------------------------------------------------------------------ 1 Jan 2027: WHEN MONEY GETS SHORT. fal is the one shop a film pays from a purse filled by hand: where it carries fewer whole films than the month plans, fewer are begun
 PURSE_FRESH_D = 3      # so long our own books count on from fal's last figure; older, it is a balance nobody could read, and that changes nothing
@@ -897,13 +990,14 @@ def long_keep_inr(n):
         from whatifs import paintalive as PA
         try: extra = PA.month_inr(n)
         except Exception as e: log(f"what the machine costs the films still to come was not read: {str(e)[:100]}", "WARN")
-    price = long_price(); return n * price + extra - sum(min(price, road("comicfilm")._had(i)) for i in _line_ids()[:max(0, n - bool(_begun_fid()))])      # what a film of the line has paid is not kept for it a second time
+    price = long_price(); paid = sum(min(price, _had_of(i)) for i in _line_ids()[:max(0, n - bool(_begun_fid()))])      # what a film of the line has paid is not kept for it a second time
+    return n * price + extra - paid - stories_off_inr(n)
 
 def long_price(margin=False):
     """What one of long_kept's long films costs (long films first: COMIC_KEEP_INR, what the last ones really cost, never above COMIC_FILM_MAX_INR, its own stop): while the stories run the most a set's film may cost (its own stop, so no margin on top), else the old long video's estimate, with the safety margin when it is asked for."""
     from whatifs import storyshort as STY
     if long_first():
-        kept = _kept_inr("COMIC_KEEP_INR", min(S("COMIC_FILM_MAX_INR", float), _usual_flow_inr()))      # until three have ended: what such a film usually costs, not the stop, which would lock the month and leave no Short
+        kept = _kept_inr("COMIC_KEEP_INR", min(road("comicfilm").cap_inr(), _usual_flow_inr()))      # until three have ended: what such a film usually costs, not the stop, which would lock the month and leave no Short
         try:                                            # the month keeps a film at the one list's most, never above what is kept for it
             from whatifs import costguard as CG
             return min(kept, round(sum(x["inr"] for x in CG.paid_steps("long", most=True)), 2))
@@ -984,7 +1078,7 @@ def keeps_write():
     keep = lambda got, stop: str(round(min(max(got) * 1.1, stop), 2))
     films = dearest([r for r in store().rows("Specials") if r.get("kind") == "setfilm" and r.get("format") == "comic"], 3)
     shorts = dearest([r for r in redrawn_shorts() if SH._made(r)], 5)
-    want = {"COMIC_KEEP_INR": keep(films, S("COMIC_FILM_MAX_INR", float)) if len(films) == 3 else ""}
+    want = {"COMIC_KEEP_INR": keep(films, road("comicfilm").cap_inr()) if len(films) == 3 else ""}
     if shorts: want["SHORT_KEEP_INR"] = keep(shorts, _short_stop())
     moved = {k: v for k, v in want.items() if str(S(k) or "") != v}
     for k, v in moved.items(): set_setting(k, v)
@@ -1385,8 +1479,31 @@ def _long_google():
     """The Google rupees of one long film: the old long video's, or while the stories run the pictures a set's film buys (setplan.RECIPE)."""
     from whatifs import costguard as CG, looks as LK, setplan as SPL, storyrun as STR, storyshort as STY
     from whatifs.org import finance as FIN
-    if long_first(): return 0.0      # what of its price Google bills is not known: none of the credit is counted ahead for it
+    if long_first(): return _film_google()
     return SPL.RECIPE[0] * (1 + STR.AGAIN) * LK.plan_usd() * S("USD_INR", float) if STY.on() else FIN.google_line_inr(CG.lines("long"))
+
+def _film_google():
+    """The rupees of one painted, moving long film that Google surely bills: its bought great scenes and the pictures of its loud covers while Google is their maker, its own music, the looks at its clips and at the
+    finished film where a Google model gives them, at half price where the looks are asked so. A lower bound: what is not read is left out. Any other long film: 0, as before."""
+    import math
+    from whatifs import comicfilm as CF, costguard as CG, flowplan as FP, loudcover as LC, models as M, movers as MV, paintalive as PA, samplekinds as SK
+    if not (FP.on() and S("PAINTED_ON", bool)): return 0.0
+    try:
+        k = PA.great_most(); long = min(3, k); ours = lambda secs: SK.KINDS[PA.sold(secs)]["provider"] == "google"
+        great = FP.greats_inr(k, long) if k and not MV.great_named() and ours(FP.BEST_S) and ours(FP.LONG_BEST) else 0.0
+        sec = float(CF.ORDER_S[1]); looks = PA.looks_inr(math.ceil(FP.scenes_n(sec) / PA.LOT), True, True) + CF.look_inr(sec) + CF.door_inr(sec) if str(M.VISION_ROLES[0]).startswith("gem") else 0.0
+        by = {x["key"]: float(x["usual_inr"]) for x in CG.paid_steps("long")}; google = lambda kind: SK.KINDS[kind]["provider"] == "google"
+        made = (by.get("film_music", 0.0) if google("music_made") else 0.0) + (LC.FIRST * CF.picture_inr() if "loud_covers" in by and google(CF.SELLER) else 0.0)
+        return round(great + made + looks * (M.FLEX_DISCOUNT if S("FLEX_LOOKS_ON", bool) else 1.0), 2)
+    except Exception as e: log(f"what Google bills of a long film was not read ({str(e)[:100]}): none of its credit is counted ahead", "WARN"); return 0.0
+
+def google_room_inr(now=None, n=0):
+    """What his proven Google credit still pays of n long films to come: what is left of it this month, never more than Google's own bill for them. 0 until the month's proof stands (finance.google_credit_inr), so the
+    plan rises by itself on the day it does and falls back with the next month until that one's proof."""
+    from whatifs.org import finance as FIN
+    if n <= 0: return 0.0
+    try: left = FIN.google_credit_inr(now) - FIN.google_cover(now); return round(min(left, n * _long_google()), 2) if left > 0 and long_first() else 0.0
+    except Exception as e: log(f"the room of the Google credit was not read ({str(e)[:100]}): none is counted", "WARN"); return 0.0
 
 def push_shorts(n_short, now=None):
     """The tools join part B (h8, THE PUSH): the month's count of Shorts the plan prices while the push runs - the Shorts made this month and what

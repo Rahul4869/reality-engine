@@ -13,7 +13,7 @@ from whatifs import core, freemotion as FM, paintalive as PA
 @pytest.mark.parametrize("bad", [(), (3, 9), (3, 4), "nothing"])
 def test_a_killed_film_is_finished_by_our_own_movement(film, ours, clock, setting, monkeypatch, tmp_path, bad):      # noqa: F811
     f = tmp_path / "ownmove.py"; f.write_text("1"); ours.__file__ = str(f); setting("PAINT_ALIVE_USD", "2.0"); monkeypatch.setattr(core, "now_utc", lambda: T0); monkeypatch.setattr(FM, "_meter", lambda: 2.0)
-    nothing = bad == "nothing"; bad = () if nothing else bad; p, s, wd, desk = film(20, "modal", no=lambda n, go: n in bad); desk.now = []; ours.of, ours.desk, ours.can_ = desk.of, desk, set(range(1, 21)); put("dead", 1.9); core.store().update(FM.TAB, "run", "dead", {"why": FM.KILLED})
+    nothing = bad == "nothing"; bad = () if nothing else bad; p, s, wd, desk = film(20, "modal", no=lambda n, go: n in bad, left=money(0)); desk.now = []; ours.of, ours.desk, ours.can_ = desk.of, desk, set(range(1, 21)); put("dead", 1.9); core.store().update(FM.TAB, "run", "dead", {"why": FM.KILLED})
     at, said = visits(monkeypatch, p, s, wd, desk.take, desk.ask, 1, ends=False); assert p["alive_killed"] == {"own": "", "by": [], "lacks": 17} and not ours.got and not desk.lots and not p.get("still"), said      # not named in the cell: it is not asked
     setting("MOVERS", "own,modal"); assert PA.way_back(p, False); p.pop("alive_killed"); p.pop("alive_held"); looked = desk.judged
     if nothing:      # it stands and brings nothing: the film makes way at that visit, and is not taken up for the same again before a new month
