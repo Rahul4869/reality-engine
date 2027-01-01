@@ -235,7 +235,7 @@ def the_3d_road(monkeypatch):
     """The 3D story Shorts ship OFF (26 Dec 2026, test_no3d_26dec.py); the tests of that road, whose code stays, run it."""
     if "test_no3d_26dec.py" not in os.environ.get("PYTEST_CURRENT_TEST", ""): monkeypatch.setitem(core.DEFAULTS, "STORY_3D_ON", ("TRUE", *core.DEFAULTS["STORY_3D_ON"][1:]))
 
-OWN_MOVE_FILES = ("test_ownfilm_2jan.py", "test_wholemove_1jan.py", "test_recipes_1jan.py", "test_firstday_1jan.py")
+OWN_MOVE_FILES = ("test_ownfilm_2jan.py", "test_wholemove_1jan.py", "test_recipes_1jan.py", "test_firstday_1jan.py", "test_engine_home_2jan.py")
 
 @pytest.fixture(autouse=True)
 def the_machine_road(monkeypatch):
