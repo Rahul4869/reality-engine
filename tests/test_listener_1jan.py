@@ -47,14 +47,15 @@ def test_the_listener_hears_the_title_above_the_story_and_is_asked_the_three_new
 
 
 def test_the_openings_run_before_the_listener_and_he_hears_the_one_that_stands(tmp_path, setting):
+    """The openings are heard in both orders since 1 Jan 2027 (telling._both), here and below."""
     setting("OPENINGS_ON", "TRUE"); ask = Ask({}); got, _b = told(tmp_path, ask)
-    assert ask.steps() == ["telling", "openings", "openings_pick", "telling_reader"] and got.startswith("The kettle sang before") and "[1] The kettle sang before" in ask.of("telling_reader")["prompt"]
+    assert ask.steps() == ["telling", "openings", "openings_pick", "openings_pick", "telling_reader"] and got.startswith("The kettle sang before") and "[1] The kettle sang before" in ask.of("telling_reader")["prompt"]
 
 
 def test_a_story_whose_listener_has_heard_it_already_keeps_the_order_it_was_begun_in(tmp_path, setting):
     setting("OPENINGS_ON", "TRUE"); book = CW.Book("OLD", str(tmp_path / "OLD")); p = CW.Purse("OLD", lambda ep: 0.0, 0, 1e9)
     book.get("telling", p, lambda: STORY); book.get("telling_read", p, lambda: {"stop": "", "why": "", "know": "", "clear": True, "stay": True}); ask = Ask(); got, _b = told(tmp_path, ask, "OLD")
-    assert ask.steps() == ["openings", "openings_pick"] and got.startswith("The kettle sang before") and told(tmp_path, Ask(), "OLD")[0] == got
+    assert ask.steps() == ["openings", "openings_pick", "openings_pick"] and got.startswith("The kettle sang before") and told(tmp_path, Ask(), "OLD")[0] == got
 
 
 # ------------------------------------------------------------------ every answer is used
