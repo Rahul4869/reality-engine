@@ -8,7 +8,7 @@ import numpy as np
 DULL = r"boom|thud|bang|slam|crash|explosion|thunder|fall|gong|stamp|thump|door|table"      # job 117 lesson 1: a dull blow, which covers a word's first sound; a bright click (snap, tick, knock, clap, clink) stays where it is
 BRIGHT = r"click|snap|tick|clap|clink|knock|latch|switch|shutter|pencil|keys"
 DULL_ON_WORD_S, DULL_MOVE_MAX_S = 0.12, 0.2      # a dull blow whose onset falls within this long after a spoken word's start moves to the nearest free place, at most this much later
-QUIET_BEFORE_S, QUIET_LEAST_S = (0.5, 1.0), 0.25  # job 117 lesson 2: before a great blow everything else is quiet this long where no word is spoken (the time since the last word, within these bounds), at least QUIET_LEAST_S
+QUIET_BEFORE_S, QUIET_LEAST_S = (0.5, 1.0), 0.5  # job 117 lesson 2: before a great blow everything else is quiet this long where no word is spoken (the time since the last word, within these bounds), never under QUIET_LEAST_S
 
 HUSH_DB, FALL_S, BACK_S = 24.0, 0.33, 0.045      # the deep hush: everything around drops so far, so fast, and is back so fast; counted on 23 films, 27 Dec 2026
 BREATH_DB = 15.0                                 # counted on 23 films, 27 Dec 2026: every other big moment's hush is only this deep
@@ -621,7 +621,7 @@ DRUM = ((172, 1.0, .20), (254, .95, .19), (338, .9, .17), (437, .95, .15), (620,
 GREAT_ROOM_S, GREAT_ROOM_DB = 0.25, 6.0
 MOUTHS = r"breath|gasp|sigh|grunt|laugh|giggle|cry|scream|shriek|panic|pant|throat|cough|gulp|yawn|snor|sniff|roar|hum|mew|meow|bark|growl|whin|yap|jingle|drip|creak|squeak|scuff|rub|paper|switch|chime|steam|flap"      # what a mouth does, a drop, a creak is never a great blow: a thud is laid beside it
 GREAT_UNDER_DB, GREAT_APART_S, GREAT_NEAR_S = 4.0, 5.0, 0.4      # so little under the voice's peaks (it is so dense that it stands over the voice in a silence); never two within so long, or none is great; so near a sound of ours takes the strike
-BEFORE_S, BEFORE_DB, HELD_S, AFTER_S = 0.25, 14.0, 0.45, 0.5      # the short nothing before it: the music steps back so long, so far, leaves the blow alone, and returns in so long
+BEFORE_S, BEFORE_DB, UNDER_BLOW_DB, HELD_S, AFTER_S = 0.25, 60.0, 14.0, 0.45, 0.5      # the short nothing before it: every other sound goes so long, so far; with the blow it is back so far down (the picture's own sounds and the music's break are heard), and whole again in so long
 SMALL, SIZED = r"creak|squeak|scrape|rattle|snap|crack|rip|chain|latch|clang", -8.0
 def sized(blows, spans):
     """A creak, a rip or a snap of something huge is as deep as the thing is large. spans = [(from, to)] of the shots with something huge."""
@@ -677,7 +677,7 @@ def before(times, n, r, lens=None):
     t = np.arange(n) / r; g = np.zeros(n)
     for k, x in enumerate(times):
         b = BEFORE_S if lens is None else float(lens[k])
-        g = np.minimum(g, np.interp(t, [x - b - 0.06, x - b, x + HELD_S, x + HELD_S + AFTER_S], [0.0, -BEFORE_DB, -BEFORE_DB, 0.0]))
+        g = np.minimum(g, np.interp(t, [x - b - 0.06, x - b, x - 0.01, x, x + HELD_S, x + HELD_S + AFTER_S], [0.0, -BEFORE_DB, -BEFORE_DB, -UNDER_BLOW_DB, -UNDER_BLOW_DB, 0.0]))
     return 10 ** (g / 20)
 
 ALONE_LATE_S, ALONE_BACK_S, ALONE_OVER_DB, PHONE = 0.35, 0.3, 1.0, (150.0, 4000.0)      # K43d: a great blow waits so long for the word to end; the music is back so long after; it stands so much over the narrator, as a phone hears both

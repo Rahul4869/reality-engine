@@ -666,6 +666,9 @@ def _cut_heads_count(key, heads, asp):
     return bad
 
 
+TOUCH = 1.25
+
+
 def _child_adult_violation(key, heads, asp):
     """Law 10: a child head and a grown-up head never framed tightly together."""
     cx, cy, z = key[1], key[2], key[3]
@@ -680,10 +683,9 @@ def _child_adult_violation(key, heads, asp):
         for j in range(i + 1, len(seen)):
             c1, x1, y1, r1, ry1 = seen[i]
             c2, x2, y2, r2, ry2 = seen[j]
-            if c1 != c2:
-                dist = math.hypot(x1 - x2, (y1 - y2) / max(0.05, asp))
-                if dist < 2.2 * (r1 + r2):
-                    return True
+            dist = math.hypot(x1 - x2, (y1 - y2) / max(0.05, asp))
+            if dist < (2.2 if c1 != c2 else TOUCH) * (r1 + r2):      # two of a kind only where their heads nearly touch
+                return True
     return False
 
 
@@ -1104,8 +1106,8 @@ def _living_acts(places, r, include_heads=True):
     for i, hg in enumerate(places["hangs"][:2]):
         out.append(_act_wave(hg[:2], [hg[2], hg[2] * 1.3], amp=0.0065, f=0.62 + 0.08 * i, length=0.14, direction=1.25))
     for w in places["water"][:1]:
-        out.append(_act_wave(w[:2], w[2:4], amp=0.004, f=0.52, length=0.11, direction=0.0, core=0.68))
-        out.append(_act_wave(w[:2], w[2:4], amp=0.005, f=0.95, length=0.05, direction=1.5708, core=0.68))      # the path of light runs
+        out.append({**_act_wave(w[:2], w[2:4], amp=0.004, f=0.52, length=0.11, direction=0.0, core=0.68), "water": 1})
+        out.append({**_act_wave(w[:2], w[2:4], amp=0.005, f=0.95, length=0.05, direction=1.5708, core=0.68), "water": 1})      # the path of light runs
     for i, b in enumerate(places.get("floats") or ()):
         x, y, rr = b
         out.append({"k": "turn", "at": [x, y], "pin": [x, round(min(0.99, y + rr), 4)], "r": [round(rr * 1.9, 4), round(rr * 1.9, 4)], "core": 0.6, "deg": 5.0, "w": ["swing", 0.42, i * 1.3]})
@@ -1468,7 +1470,7 @@ def _r_splash(places, secs, lands, seed, tall, variant=None):
     r = _rng(seed, "splash")
     v = _v(seed, variant)
     wp = p["water"][0][:2] if p["water"] else [0.5, 0.68]
-    acts = _living_acts(p, r) + ([] if p["water"] else [_act_wave(wp, [0.48, 0.16], amp=0.004, f=0.62, length=0.11, direction=0.0)])
+    acts = _living_acts(p, r)      # no water named: nothing waves as water
     if v == 0:
         return [
             _shot(_near_cam(wp, 1.42, 1.66, 0.0, "in"), acts, [_fx_rain(60, 10, 0.42)], dir_hint="in"),
@@ -2249,16 +2251,22 @@ def _choose_recipe(ans, scene, last=(), seed=""):
     return _rng(seed, "recipe_pick").choice(pool)
 
 
-def _enforce_mouths(acts, heads, shot_t0, shot_t1):
+BIG_FACE = 1 / 3     # a head higher than this part of the picture keeps its painted mouth unbent: bent, it melts the chin and swims the eyes; it nods (lips drawn by _says stay)
+
+
+def _enforce_mouths(acts, heads, shot_t0, shot_t1, z=1.0, asp=16 / 9):
     """Law 6: remove any talk act that lacks a matching speaks interval; add valid ones."""
     out = [a for a in acts if a.get("k") != "flat" or not (isinstance(a.get("w"), list) and a["w"] and a["w"][0] == "talk")]
     for h in heads:
         mouth = h.get("mouth")
         if not mouth:
             continue
+        big = 2 * h["r"] * z * asp > BIG_FACE
         for sp in h.get("speaks") or ():
             a, b = max(shot_t0, float(sp[0])), min(shot_t1, float(sp[1]))
-            if b - a > 0.06:
+            if b - a > 0.06 and big:
+                if not any(q.get("k") == "turn" and (q.get("head") or [None, None])[:2] == h["at"][:2] for q in out): out.append(_act_nod(h, [a - shot_t0], deg=3.0))
+            elif b - a > 0.06:
                 said = str(h.get("voice") or "")[int(round(a * 24)):int(round(b * 24)) + 1]
                 out.append({**_act_talk(mouth, a - shot_t0, b - shot_t0), **({"s": 0.55, "w": ["said", round(a - shot_t0, 3), round(b - shot_t0, 3), said]} if len(said) > 2 else {})})      # by the loudness of the real voice, where it is at hand
     return out
@@ -2346,6 +2354,32 @@ def _hand_act(d, h, asp, w, share=1.0, both=()):
     return _act_pull([x, y], r * 2.1, want[0] * go, want[1] * go * asp, w)
 
 
+def _apart(a, b, asp):
+    return math.hypot(a[0] - b[0], (a[1] - b[1]) / asp)
+
+
+def _touched(d, places, asp):
+    """The acting hand lies on a head, or (a hand with a joint moves alone) on another hand: pulled, it would tear what it touches."""
+    q = d["hand"]
+    if any(_apart(q, h["at"], asp) < q[2] + h["r"] for h in places["heads"]):
+        return True
+    return bool(d.get("joint")) and any(0.02 < _apart(q, o, asp) < q[2] + o[2] for o in places["hands"])
+
+
+def _short_of(act, d, places, asp):
+    """The reach of a moving limb ends before the next outline."""
+    q = d["hand"]
+    if not isinstance(act.get("r"), (int, float, list, tuple)):
+        return act
+    rx, ry = act["r"] if isinstance(act["r"], (list, tuple)) else (act["r"], act["r"])
+    others = [o for o in [*places["hands"], *places["lights"], *(places.get("floats") or ())] if _apart(q, o, asp) >= q[2] + o[2]]
+    gap = min([_apart(act["at"], o, asp) - o[2] for o in others] or [9.0])
+    f = min(1.0, max(gap, q[2] * 1.1) / max(1e-6, rx))
+    if f >= 1:
+        return act
+    return {**act, "r": [round(rx * f, 4), round(ry * f, 4)] if isinstance(act["r"], (list, tuple)) else round(rx * f, 4)}
+
+
 def _body_acts(places, asp, t, dur, main, seed, z=1.7):
     """Somebody does something with the body: law of every scene (1 Jan 2027). `main` = this shot holds the deed, at t; else the same hand is only alive."""
     d, h = _actor(places)
@@ -2371,12 +2405,13 @@ def _body_acts(places, asp, t, dur, main, seed, z=1.7):
         else:
             lift = -0.26 if d["hand"] is None or d["how"] in ("raise", "push") else 0.2
             out.append({**_act_pull(at, r, 0.0, lift * far * h["r"] * asp, ["go", t - 0.12, t + 0.3, "back"]), **whole})
-    if d["hand"]:
+    if d["hand"] and not _touched(d, places, asp):
+        hand = lambda w, share: _short_of(_hand_act(d, h, asp, w, share, places["hands"]), d, places, asp)
         if main:
-            out.append(_hand_act(d, h, asp, ["pop", t - 0.42, 0.36], -0.35 * far, places["hands"]))      # it draws back first
-            out.append(_hand_act(d, h, asp, ["go", t - 0.08, t + 0.2, "back"], far, places["hands"]))
+            out.append(hand(["pop", t - 0.42, 0.36], -0.35 * far))      # it draws back first
+            out.append(hand(["go", t - 0.08, t + 0.2, "back"], far))
         else:
-            out.append(_hand_act(d, h, asp, ["swing", 0.55, 0.0], 0.35, places["hands"]))
+            out.append(hand(["swing", 0.55, 0.0], 0.35))
     elif h:
         b = _act_breathe(h, s=0.055 if main else 0.035, f=0.42)
         out.append(b)
@@ -3145,6 +3180,22 @@ def _split_long(pool, durs, heads, lands, land_idx):
         i += 2
 
 
+EYE_GLOW = 0.3
+FACE_LIGHT, WATER_LIGHT, SKY = 0.12, 0.28, 0.4     # light laid over a lit thing stays small: on a face or the moon (a light the reader named in the sky), and on water
+
+
+def _small_glow(f, places, asp):
+    x, y = f["at"][0], f["at"][1]
+    if any(math.hypot(x - h["at"][0], (y - h["at"][1]) / asp) < h["r"] * 1.3 for h in places["heads"]):
+        f["a"] = round(min(float(f.get("a", 0.4)) * FACE_GLOW, FACE_LIGHT), 3)
+        f["r"] = round(min(float(f["r"]), EYE_GLOW * min(h["r"] for h in places["heads"] if math.hypot(x - h["at"][0], (y - h["at"][1]) / asp) < h["r"] * 1.3)), 4)      # a glow in the eyes never lights the whole face
+    elif y < SKY and any(math.hypot(x - q[0], (y - q[1]) / asp) < q[2] for q in places["lights"]):
+        f["a"] = round(min(float(f.get("a", 0.4)), FACE_LIGHT), 3)
+    elif any(((x - w[0]) / w[2]) ** 2 + ((y - w[1]) / w[3]) ** 2 <= 1 for w in places["water"]):
+        f["a"] = round(min(float(f.get("a", 0.4)), WATER_LIGHT), 3)
+    return f
+
+
 def _finalize_shots(raw_shots, places, secs, lands, seed, tall=False, quiet=False, last_dirs=(), loud=False, even=None, fewest=2):
     """Apply all 10 laws to a recipe's draft shots and emit contract shots + marks."""
     asp = _asp(tall)
@@ -3306,14 +3357,13 @@ def _finalize_shots(raw_shots, places, secs, lands, seed, tall=False, quiet=Fals
         # Clamp/guard acts (Law 4 + Law 6)
         t_deed = _clamp(lands - st if lands is not None and i == land_idx else dur * 0.35, min(0.3, dur * 0.3), max(0.3, dur - 0.35))
         acts = _unstretched(_guard_acts([*_body_acts(places, asp, t_deed, dur, i == main, seed, safe_cam[-1][3] * (1.5 if by_hand else 1.0)), *(sh.get("acts") or [])], asp, dur, heads), asp)
-        acts = _paced(_enforce_mouths(acts, heads, st, st + dur), max(k[3] for k in safe_cam), dur)
+        acts = _paced(_enforce_mouths(acts, heads, st, st + dur, max(k[3] for k in safe_cam), asp), max(k[3] for k in safe_cam), dur)
 
         # Clamp fx times into shot
         fx = []
         for f in sh.get("fx") or ():
             fc = copy.deepcopy(f)
-            if fc.get("k") == "glow" and any(math.hypot(fc["at"][0] - h["at"][0], (fc["at"][1] - h["at"][1]) / asp) < h["r"] * 1.3 for h in heads):
-                fc["a"] = round(float(fc.get("a", 0.4)) * FACE_GLOW, 3)
+            if fc.get("k") == "glow": fc = _small_glow(fc, places, asp)
             if "t" in fc:
                 if isinstance(fc["t"], list):
                     fc["t"] = [_snap_t(_clamp(x, 0.0, max(0.0, dur - 0.04))) for x in fc["t"]]
@@ -3381,8 +3431,8 @@ def _finalize_shots(raw_shots, places, secs, lands, seed, tall=False, quiet=Fals
     if not seen_in(out_shots[main]):      # its own shot could not show the hand: the deed is done where it is seen
         j = next((j for j in [*range(1, n), 0] if seen_in(out_shots[j])), None)
         if j is not None:
-            out_shots[main]["acts"] = _enforce_mouths(idle[main], heads, starts[main], ends[main])
-            out_shots[j]["acts"] = _enforce_mouths(_unstretched(_guard_acts([*_body_acts(places, asp, durs[j] * 0.4, durs[j], True, seed, out_shots[j]["cam"][-1][3]), *(pool[j].get("acts") or [])], asp, durs[j], heads), asp), heads, starts[j], ends[j])
+            out_shots[main]["acts"] = _enforce_mouths(idle[main], heads, starts[main], ends[main], max(k[3] for k in out_shots[main]["cam"]), asp)
+            out_shots[j]["acts"] = _enforce_mouths(_unstretched(_guard_acts([*_body_acts(places, asp, durs[j] * 0.4, durs[j], True, seed, out_shots[j]["cam"][-1][3]), *(pool[j].get("acts") or [])], asp, durs[j], heads), asp), heads, starts[j], ends[j], max(k[3] for k in out_shots[j]["cam"]), asp)
 
     _cap_flashes(out_shots, starts)
     if not loud:

@@ -634,6 +634,9 @@ def ending(t):
     q = asks(t).upper(); then = str(t.get("then") or "") if t.get("line") is not None and not q else ""; end = t.get("end") or end_of(t)
     if end in POINTERS: return q or then, end
     word = last_row({"youtube"} if end == "sub" else {"instagram", "facebook"} if end == "follow" else {"youtube", "instagram"}, then)
+    if word and (joke := str(t.get("sub") or "")):      # the story's own ask in place of the bare word
+        from whatifs import scenecut as SC
+        joke = (joke if word == "SUBSCRIBE." else re.sub(r"(?i)\bsubscribe\b", "follow", joke)).upper(); word = SC._two_rows(joke) if len(joke) > ASK_ROW and " " in joke else joke
     return q or (f"{word}\\N{then}" if word else then), (end if word else "")
 
 
@@ -718,6 +721,8 @@ def plan(lid, st, p, long_, script, voice, src, total, keep=None, now=None, ask=
     pic = hears or choose_picture(lid, st, p, script, voice, src, L, film_s, fetch=fetch, moves=moves)
     if not pic: return no("no scene of the film that this Short did not show moves clearly")
     t = dict(t, **{k: v for k, v in pic.items() if k != "path"}, s=round(L, 3), at=round(total, 3), ptr=t.get("ptr") or pointer_turn())
+    from whatifs import comicwrite as CW
+    if joke := next((x for x in CW.sub_lines(script.get("paper")) if x), ""): t["sub"] = joke      # the paper's joke with Subscribe, else its ask
     t = dict(t, end=t.get("end") or end_of(t)); p["tease"] = t; keep and keep()
     if pic.get("path"): t = dict(t, path=pic["path"])
     return t

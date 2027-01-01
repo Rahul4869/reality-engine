@@ -658,9 +658,10 @@ def captions(timeline):
     """[[from, to, text]]: what is spoken in captions a person can read (CAP_LINE, CAP_LEAST_S, CAP_MOST_S), parted where the voice parts; "NAME: " where one of the story's people begins to speak, the narrator never named (a unit's "who")."""
     cues, was = [], ""
     for u in timeline["units"]:
-        who = " ".join(str(u.get("who") or "").split()); who = "" if who.lower() in _NOBODY else who; ws = _caption_words(u)
+        who = " ".join(str(u.get("who") or "").split()); hero = who.lower() in ("hero", "you"); who = "" if who.lower() in _NOBODY else who; ws = _caption_words(u)
+        if hero and was: who = "you"      # straight after another person the hero is named too
         if ws: cues += [[a, b, w] for a, b, w in _cut_unit(ws, f"{who.upper()}:" if who and who != was else "")]
-        was = who
+        was = "" if hero else who
     k = 0
     while k < len(cues):      # one that is over too soon: it stands into the quiet behind it, else shares a caption with its neighbour
         a, b, w = cues[k]; nxt = cues[k + 1][0] if k + 1 < len(cues) else 1e9

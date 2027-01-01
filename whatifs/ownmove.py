@@ -65,6 +65,14 @@ def sign(j):
     h.update(json.dumps([round(float(j["secs"]), 3), bool(j.get("tall")), j.get("scene"), bool(j.get("plainly")), *([j["again"]] if j.get("again") else [])], sort_keys=True, default=str).encode()); return h.hexdigest()[:14]
 
 
+def found_heads(path):
+    """Our people's heads found by code in a painting ({"who", "at", "r"}), for a look that names none: no view cuts them either."""
+    import cv2
+    from whatifs import facewhole as FW
+    try: im = cv2.imread(path); return [{"who": f"head {i}", "at": [q[0], q[1]], "r": q[2]} for i, q in enumerate(FW.rounds(im), 1)] if im is not None else []
+    except Exception as e: log(f"no heads were looked for in a painting ({type(e).__name__})", "WARN"); return []
+
+
 def loud(wave, rate, t0, secs):
     """The loudness of the voice over this stretch as a digit for each 24th of a second, 0 = silent, 9 = as loud as it gets: mouths open by it (recipes, clock "said")."""
     import numpy as np
@@ -96,6 +104,7 @@ def planned(jobs, folder, fid=""):
     for j in jobs:
         try:
             pic = _pic(j["first"], folder); sc = {**(j.get("scene") or {}), "scene": j["key"], "pic": pic, "secs": round(float(j["secs"]) + MORE_S, 3), "tall": bool(j.get("tall"))}; wide = _wide(os.path.join(folder, pic)); sc.update(pic_w=SHARPER * wide, image=os.path.join(folder, pic), dull=FT.dull(FT.scene_kind(sc), fid))
+            if not (j.get("eye") or {}).get("heads") and not sc.get("heads"): sc["heads"] = found_heads(sc["image"])
             try: plan = R.plan(sc, None if j.get("plainly") else j.get("eye"), last, ways)
             except Exception as e: log(f"a scene's telling could not be planned ({type(e).__name__}: {scrub(e)[:80]}): it gets the plain one", "WARN"); plan = R.plan(sc, None, last, ways)
             plan.update(pic=pic, pic2=plan.get("pic2") or None, secs=sc["secs"], tall=sc["tall"], scene=j["key"], **({"cut": True} if j.get("cut") else {})); unlit(plan, (j.get("eye") or {}).get("lights")); (j.get("eye") or {}).get("leftover") and kept_off(plan, j["eye"]["leftover"]); mended(plan, wide); _L = lines(os.path.join(folder, pic)); steady(plan, _L); from whatifs import moverules as MR; MR.apply_all(plan, j.get("eye"), _L); ways = [R.cam_direction(s["cam"]) for s in plan["shots"]][-2:]; last = (last + [plan.get("recipe") or ""])[-2:]
@@ -164,7 +173,12 @@ def steady(plan, L):
     """A wall beside a moving body stays straight: where an act's soft rim runs over a long straight edge in view, the act reaches less far and, if it must, is smaller. How many acts were held is in plan["steadied"]."""
     asp = H / W if plan.get("tall") else W / H; S_ = plan.get("shots") or []; held = 0; heads = plan.get("heads") or []
     L = [[(q[0] + (q[2] - q[0]) * i / 8, q[1] + (q[3] - q[1]) * i / 8) for i in range(9)] for q in L]; L = [q for q in L if not any(math.hypot(q[4][0] - h["at"][0], q[4][1] - h["at"][1] / asp) < h["r"] * 1.1 for h in heads)]
+    def edge(a):      # a thing the painting's own edge cuts is never bent or pulled
+        if a.get("head") or a.get("k") not in ("turn", "pull", "size") or not a.get("at") or not a.get("r"): return False
+        rx, ry = a["r"] if isinstance(a["r"], (list, tuple)) else (a["r"], a["r"]); c = a.get("core", .55); x, y = a["at"][0], a["at"][1] / asp
+        return x - rx * c < 0 or x + rx * c > 1 or y - ry * c < 0 or y + ry * c > 1 / asp
     for s in S_:
+        if s.get("acts"): s["acts"] = [a for a in s["acts"] if not edge(a)]
         z = max(float(c[3]) for c in s["cam"]); x, y = (s["cam"][0][1] + s["cam"][-1][1]) / 2, (s["cam"][0][2] + s["cam"][-1][2]) / 2 / asp; near = [q for q in L if abs(q[4][0] - x) < .6 / z and abs(q[4][1] - y) < .6 / z / asp]
         for a in s.get("acts") or []:
             if a.get("k") not in ("turn", "pull", "size") or not a.get("at") or not near: continue
@@ -421,11 +435,23 @@ def _bare(pic, secs, out, w, h, heads=()):
     """The telling that cannot fail: the whole painting, then nearer to its biggest face (its upper middle where nobody is known), the camera always on its way."""
     import cv2, numpy as np
     from whatifs import truecolour as TC
-    im = cv2.imread(pic); b, a = im.shape[:2]; n = max(2, math.ceil(secs * FPS)); cut = n // 2 if secs >= 1.6 else n; wide = min(a, b * w / h); big = max(heads or (), key=lambda q: q["r"], default=None); near = min(1.62, max(1.02, .8 * wide / max(1.0, 2.2 * big["r"] * a), .0)) if big else 1.62
+    im = cv2.imread(pic); b, a = im.shape[:2]; n = max(2, math.ceil(secs * FPS)); cut = n // 2 if secs >= 1.6 else n; wide = min(a, b * w / h); heads = heads or found_heads(pic); big = max(heads or (), key=lambda q: q["r"], default=None); near = min(1.62, max(1.02, .8 * wide / max(1.0, 2.2 * big["r"] * a), .0)) if big else 1.62
     q = subprocess.Popen(["ffmpeg", "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{w}x{h}", "-r", str(FPS), "-i", "-", "-vf", TC.CODED, "-c:v", "libx264", "-crf", "14", "-pix_fmt", "yuv420p", *TC.TAGS, out], stdin=subprocess.PIPE)
+    def box(z, u, close):
+        cw, ch = wide / z, wide / z * h / w
+        if big and close: return min(a - cw, max(0.0, big["at"][0] * a - cw * (.5 + .03 * (u - .5)))), min(b - ch, max(0.0, big["at"][1] * b - ch * .45)), cw, ch
+        return (a - cw) * (.5 + .05 * (u - .5)), (b - ch) * .42, cw, ch
+
+    def cuts(z, u, close):      # a head is neither whole in this view nor out of it
+        x, y, cw, ch = box(z, u, close)
+        for q in heads or ():
+            (hx, hy), r = q["at"], q["r"]; x0, x1, y0, y1 = max(0.0, (hx - r) * a), min(a, (hx + r) * a), max(0.0, hy * b - r * a), min(b, hy * b + r * a)
+            if not (x1 <= x or x0 >= x + cw or y1 <= y or y0 >= y + ch) and not (x0 >= x - 1 and x1 <= x + cw + 1 and y0 >= y - 1 and y1 <= y + ch + 1): return True
+        return False
+    if cut < n and (cuts(near, 0, True) or cuts(.9 * near, 1, True)): cut = n      # no nearer view through a face
+    go = 0.0 if cuts(1.16, 1, False) or cuts(1.16, 0, False) else .14
     for i in range(n):
-        u = i / max(1, cut - 1) if i < cut else (i - cut) / max(1, n - cut - 1); z = 1.02 + .14 * u if i < cut else near - .1 * near * u; cw, ch = wide / z, wide / z * h / w; x, y = (a - cw) * (.5 + .05 * (u - .5)), (b - ch) * .42
-        if big and i >= cut: x, y = min(a - cw, max(0.0, big["at"][0] * a - cw * (.5 + .03 * (u - .5)))), min(b - ch, max(0.0, big["at"][1] * b - ch * .45))
+        u = i / max(1, cut - 1) if i < cut else (i - cut) / max(1, n - cut - 1); z = 1.02 + go * u if i < cut else near - .1 * near * u; x, y, cw, ch = box(z, u, i >= cut)
         M = np.float32([[w / cw, 0, -x * w / cw], [0, h / ch, -y * h / ch]]); q.stdin.write(cv2.warpAffine(im, M, (w, h), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE).tobytes())
     q.stdin.close()
     if q.wait(): raise RuntimeError("the barest telling could not be written")

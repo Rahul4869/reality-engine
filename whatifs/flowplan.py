@@ -28,6 +28,7 @@ DEED = ("THE DEED COMES FIRST: what the field says somebody does, hangs from, fa
         "and what carries him is seen holding him. Then the danger: how high, how deep, how close it is.")      # part N, every scene sheet
 SPOTS = {"grid": ("top left", "top right", "bottom left", "bottom right"), "row": ("far left", "second from the left", "third from the left", "far right"),
          "row6": ("first from the left", "second from the left", "third from the left", "fourth from the left", "fifth from the left", "sixth from the left")}
+WIDE = re.compile(r"\b(wide|whole|far)\b", re.I)      # a view that says so itself is left
 SIZES = ("from very far, the whole place over them", "whole bodies, filling the height", "from the knees up, close")
 AFAR = re.compile(r"\b(very far|very wide|from far|far away|distant|wide shot|long shot|bird'?s[- ]eye)\b", re.I)
 SIDES = ("from the front", "from the left side", "from the right side", "from low down, looking up", "from high up, looking down", "half from the side")
@@ -46,12 +47,12 @@ Each scene:
 "under": what their feet stand on ("wet planks"); "" only where all swim.
 Whatever falls or flies through a picture is a thing known at one look.
 "view": how near, which side; nearer or farther than the scene before; in one place, a new side too. Faces are seen: nobody from behind; before a turn, half turned; whoever looks at what is behind them: the face from the side, brow and eye clear. Close when an eye or a hand decides; wide when the size is the news, with a person or a door beside it; the mighty from below.
-"first": the painting, in 3 or 4 sentences: where each stands, how large and which way turned, what each face shows and looks at, and each body just BEFORE the deed: arm drawn back, foot lifted, rock already tilting. But in Scene 1, where a stranger stays or leaves, and in a great moment (marked "height"), the first picture stands IN the deed as it breaks loose; a great moment's quiet run-up is the scene before. Nothing is held over a head. An ending where it began repaints the first picture, visibly changed.
-"goes": ONE deed: one step, or a second that is only what the first does to others (a scene marked "long": up to three). Each step {"on": the word it falls on, as spoken, "does": 1 or 2 sentences}; the first has "on": "" and starts from "first". It tells the words with the sound off: a whole body does something large and clear, with weight: who moves which part which way, how a face changes when the feeling does, and that feeling by its name, how whoever it happens to takes it in his own way, others keep standing, and what hair and cloth (a moment late), things and the ground do in answer. First a short pull the other way, the deed, a little too far, settled; what is heavy starts slowly and cannot stop; what is struck gives way at once. Nobody only stands, waits or looks. Yet the strongest is the quietest: one finger, a set jaw, the fear is in the others; a mighty foe, losing, loses that face step by step: smile, doubt, rage, fear, begging. And many never move as one: one sees it first, it runs through the rest; eyes lead, head follows, hands last. Light changes on the deed: a shadow over them, a blow lights every face. Name only what is seen: what you name is painted, even after "no", "not" or "like". Name people here as in "called", never by name. Clothes stay on and closed.
+"first": the painting, in 3 or 4 sentences: where each stands, how large and which way turned, what each face shows and looks at, and each body just BEFORE the deed: arm drawn back, foot lifted, rock already tilting. But in Scene 1, where a stranger stays or leaves, and in a great moment (marked "height"), the first picture stands IN the deed as it breaks loose; a great moment's quiet run-up is the scene before. Nothing is held over a head. An ending where it began repaints the first picture, visibly changed. Paint its first line: no later gift or turn. Who sat or lay still does.
+"goes": ONE deed: one step, or a second: what the first does to others (a scene marked "long": up to three). Each step {"on": the word it falls on, as spoken, "does": 1 or 2 sentences}; the first has "on": "" and starts from "first". It tells the words with the sound off: a whole body does something large and clear, with weight: who moves which part which way, how a face changes when the feeling does, and that feeling by its name, how whoever it happens to takes it in his own way, others keep standing, and what hair and cloth (a moment late), things and the ground do in answer. First a short pull the other way, the deed, a little too far, settled; what is heavy starts slowly and cannot stop; what is struck gives way at once. Nobody only stands, waits or looks. Yet the strongest is the quietest: one finger, a set jaw, the fear is in the others; a mighty foe, losing, loses that face step by step: smile, doubt, rage, fear, begging. And many never move as one: one sees it first, it runs through the rest; eyes lead, head follows, hands last. Light changes on the deed: a shadow over them, a blow lights every face. Name only what is seen: what you name is painted, even after "no", "not" or "like". Name people here as in "called", never by name. Clothes stay on and closed.
 "close": true where two touch, hand or take something; only if the story needs it.
 An ordinary scene counts as much: in it too a body fights, struggles or gives in.
 "hits": 1 to 3 loudest sounds, each {"on": the word it is heard on, "what": one of SOUNDS}.
-Show a thought, a feeling or a rule in a deed; where words hide one, the body betrays it. Scenes join mid-movement, same way and speed till something seen turns it, each on his own side. A seen hand, door or fall opens new places. No lettering.
+Show thought, feeling, rule in deeds; where words hide one, the body betrays it. Scenes join mid-movement, same way and speed till something seen turns it, each on his own side. A seen hand, door or fall opens new places. No lettering.
 %sAnswer: {"people": [...], "scenes": [{"n": 1, "place": "...", "now": "", "who": ["..."], "wears": {}, "changes": {}, "under": "", "view": "...", "first": "...", "goes": [{"on": "", "does": "..."}], "close": false, "hits": [{"on": "...", "what": "..."}]}]}, every scene below, in order."""
 
 OPENING = "the film's first picture: who sees it stays or swipes away"      # marked "height": painted inside its deed, not before it
@@ -97,7 +98,7 @@ OWN_ASKS = (      # what the director's order says otherwise where code makes th
     ("Each scene of the story is ONE painting that comes alive as ONE unbroken shot.",
      "Each scene of the story is ONE painting, shown in two to four quick shots: the whole, near who acts, then a face, a hand or what the deed does to the others."),
     ('each body just BEFORE the deed: arm drawn back, foot lifted, rock already tilting. But in Scene 1, where a stranger stays or leaves, and in a great moment (marked "height"), the first picture stands IN the deed as it breaks loose; a great moment\'s quiet run-up is the scene before.',
-     'each body IN the deed at its greatest second: arm at full swing, foot off the ground, rock already falling; what it does to the others in the same picture; who matters clear of the rest, face and hands whole. A great moment\'s quiet run-up is the scene before.'),
+     'each body IN the deed at its greatest second, arm at full swing; what it does to the others shows too; who matters clear of the rest, face and hands whole. A great moment\'s quiet run-up is the scene before.'),
 )
 
 
@@ -727,11 +728,18 @@ def turn_of(pid): return int(hashlib.md5(str(pid).encode()).hexdigest()[:4], 16)
 
 
 def sides(scenes, turn=0):
-    """Two scenes in a row in one place are never seen alike: the second takes another distance and another side."""
+    """Two scenes in a row in one place are never seen alike: the second takes another distance and another side. A place is first seen wide, never near, so that where each stands, sits or lies is known."""
+    from whatifs import scenerules as SR
+    there = set()
     for k, s in enumerate(scenes):
         was = scenes[k - 1] if k else None
         if not s.get("view") or (was and as_first(was["place"]).casefold() == as_first(s["place"]).casefold() and was["view"].casefold() == s["view"].casefold()):
             s["view"] = next(v for v in (f"{SIZES[(k + a) % 3]}, {SIDES[(k + a) % 6]}" for a in (b + turn for b in range(6))) if not was or v.casefold() != was["view"].casefold())
+        here = as_first(s["place"]).casefold()
+        if here not in there and SR.NEAR.search(s["view"]) and not WIDE.search(s["view"]):
+            side = next((x.strip() for x in s["view"].split(",")[1:] if x.strip() and not SR.NEAR.search(x)), "")
+            s["view"] = SIZES[1] + (f", {side}" if side else "")
+        there.add(here)
     return scenes
 
 
@@ -1085,11 +1093,12 @@ def sheets_room(p, want, first=0.0):
     return want
 
 
-def painted_ones(scenes, most):
+def painted_ones(scenes, most, rows=()):
     """The scenes that get a painting of their own when not all can: first a scene that goes on in the place of the one before it does without, every other one, from the film's end; never what opens the film, a great or a close one. A scene that is told by an earlier
-    one's painting needs none; one whose words name a deed gives its own up only after those that name none."""
-    keep = [k for k, s in enumerate(scenes) if not s.get("like")]; same = lambda k: k and as_first(scenes[k - 1]["place"]).casefold() == as_first(scenes[k]["place"]).casefold(); changed = lambda k: same(k) and scenes[k - 1]["place"].casefold() != scenes[k]["place"].casefold(); dear = lambda k: changed(k) or scenes[k]["t0"] < OPEN_S or scenes[k].get("close") or scenes[k].get("power") == "great" or scenes[k].get("own") == "great"; told = lambda k: bool(scenes[k].get("own"))      # own, like: scenerules
-    for may in (lambda k: same(k) and not dear(k) and not told(k), lambda k: not dear(k) and not told(k), lambda k: not dear(k), lambda k: scenes[k].get("own") != "great", lambda k: True):
+    one's painting needs none; one whose words name a deed gives its own up only after those that name none. The scene after a strike (rows = the paper) keeps its own: after a blow the picture changes."""
+    struck = {k + 1 for k, s in enumerate(scenes) if any(0 < i <= len(rows) and isinstance(rows[i - 1], dict) and rows[i - 1].get("strike") for i in s.get("lines") or ())}
+    keep = [k for k, s in enumerate(scenes) if not s.get("like")]; same = lambda k: k and as_first(scenes[k - 1]["place"]).casefold() == as_first(scenes[k]["place"]).casefold(); changed = lambda k: same(k) and scenes[k - 1]["place"].casefold() != scenes[k]["place"].casefold(); dear = lambda k: changed(k) or scenes[k]["t0"] < OPEN_S or scenes[k].get("close") or scenes[k].get("power") == "great" or scenes[k].get("own") == "great" or k in struck; told = lambda k: bool(scenes[k].get("own"))      # own, like: scenerules
+    for may in (lambda k: same(k) and not dear(k) and not told(k), lambda k: not dear(k) and not told(k), lambda k: not dear(k), lambda k: scenes[k].get("own") != "great" and k not in struck, lambda k: scenes[k].get("own") != "great", lambda k: True):
         for k in range(len(scenes) - 1, 0, -1):
             if len(keep) <= max(0, most): break
             if k in keep and k - 1 in keep and (k + 1 in keep or k + 1 == len(scenes)) and may(k): keep.remove(k)
@@ -1156,7 +1165,7 @@ def begin(p, script, v, wd, paper, ask=None):
         made = SR.checked(p, made, (painted.get("supervisor") or {}).get("facts"), paper, clock)      # the viewers' rules, by code, before a picture is ordered
         made, doubts = clothed(made)      # his mends read by the same check
         if doubts: log(f"comic film {p['id']}: clothes or things that nobody could settle: " + "; ".join(f"scene {n}: {d}" for n, d in doubts)[:300], "WARN", p["id"])
-        cast, buys = cast_with(felt(made["people"], paper, cast_of, script.get("paper")), made["scenes"], part1); most = room(len(made["scenes"]), buys); own = painted_ones(made["scenes"], each * (most - buys))
+        cast, buys = cast_with(felt(made["people"], paper, cast_of, script.get("paper")), made["scenes"], part1); most = room(len(made["scenes"]), buys); own = painted_ones(made["scenes"], each * (most - buys), paper)
         if part1: painted.setdefault("fields", {}).update({f["name"]: part1["fields"][f["name"]] for s in cast if s.get("part1") for f in s["fields"] if f["name"] in part1["fields"]})
         if len(own) < PAINTED_LEAST * len(made["scenes"]): raise CF.Held(f"money: {most} painter sheets, room for the first pictures of {len(own)} of its {len(made['scenes'])} scenes")
         if len(own) < len(made["scenes"]): log(f"comic film {p['id']}: {most} painter sheets at most: {len(made['scenes']) - len(own)} of its {len(made['scenes'])} scenes begin from the painting of a neighbour", "WARN", p["id"])

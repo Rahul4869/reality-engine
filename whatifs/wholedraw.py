@@ -111,7 +111,7 @@ def bend(gx, gy, acts, t, A, heads=()):
         x,y=a["at"][0],a["at"][1]*A; r=a["r"]; rx,ry=(r,r) if not isinstance(r,(tuple,list)) else r; q=np.sqrt(((gx-x)/rx)**2+((gy-y)/ry)**2); w=1-sm((q-a.get("core",.55))/(1-a.get("core",.55)))
         if not a.get("head") and a["k"] in("pull","turn","size","wave"):
             for hx,hy,hr in heads:                                                           # beside a head it stops; a whole body takes its head along
-                if math.hypot((hx-x)/rx,(hy*A-y)/ry)>.45 and math.hypot(hx-x,hy*A-y)<rx+ry+hr*2: w=w*sm((np.sqrt((gx-hx)**2+(gy-hy*A)**2)/hr-1.05)/.5)
+                if (a.get("water") or math.hypot((hx-x)/rx,(hy*A-y)/ry)>.45) and math.hypot(hx-x,hy*A-y)<rx+ry+hr*2: w=w*sm((np.sqrt((gx-hx)**2+(gy-hy*A)**2)/hr-1.05)/.5)
         if a["k"]=="pull": gx,gy=gx-a["d"][0]*k*w,gy-a["d"][1]*A*k*w
         elif a["k"]=="turn": an=-math.radians(a["deg"])*k*w; px,py=a["pin"][0],a["pin"][1]*A; X,Y=gx-px,gy-py; c,s=np.cos(an),np.sin(an); gx,gy=px+X*c-Y*s,py+X*s+Y*c
         elif a["k"]=="size": z=1+a["s"]*k*w; gx,gy=x+(gx-x)/z,y+(gy-y)/z
