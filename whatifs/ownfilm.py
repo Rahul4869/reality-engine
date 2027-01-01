@@ -193,7 +193,7 @@ def _joined(parts, got, wd, key):
     files = [(got.get(q["key"]) or [""])[0] for q in parts]
     if not all(files): return ""
     if len(files) == 1: return files[0]
-    out = os.path.join(wd, "own", f"joined_{key}.mp4"); cut = "".join(f"[{n}:v]trim=end_frame={round(q['secs'] * OM.FPS)},setpts=PTS-STARTPTS[v{n}];" if n < len(parts) - 1 else f"[{n}:v]setpts=PTS-STARTPTS[v{n}];" for n, q in enumerate(parts))
+    out = os.path.join(wd, "own", f"joined_{key}.mp4"); cut = "".join(f"[{n}:v]{TC.lead(files[n])},trim=end_frame={round(q['secs'] * OM.FPS)},setpts=PTS-STARTPTS[v{n}];" if n < len(parts) - 1 else f"[{n}:v]{TC.lead(files[n])},setpts=PTS-STARTPTS[v{n}];" for n, q in enumerate(parts))
     r = subprocess.run(["ffmpeg", "-y", "-v", "error", *[z for f in files for z in ("-i", f)], "-filter_complex", cut + "".join(f"[v{n}]" for n in range(len(parts))) + f"concat=n={len(parts)}:v=1[v]", "-map", "[v]", "-r", str(OM.FPS), "-c:v", "libx264", "-preset", "medium", "-crf", OM.CRF, "-pix_fmt", "yuv420p", *TC.TAGS, out], capture_output=True, text=True, timeout=600)
     if r.returncode: log(f"the looks of one scene could not be joined ({scrub(r.stderr)[:80]})", "WARN"); return ""
     return out
