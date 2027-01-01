@@ -1515,6 +1515,7 @@ def read_line(d):
     if isinstance(d.get("make"), dict): l["make"] = {k: d["make"][k] for k in ("what", "place", "people") if k in d["make"]}      # SAID IS SEEN: only where given, so an old line keeps its shape
     elif str(d.get("make") or "").strip(): l["make"] = " ".join(str(d["make"]).split())
     if str(d.get("goes_on") or "").lower() in ("true", "yes", "1"): l["goes_on"] = True      # T1: the line ends inside its sentence: spoken without a seam
+    if isinstance(d.get("piece"), int) and not isinstance(d.get("piece"), bool) and 1 <= d["piece"] <= PIECES_MOST: l["piece"] = d["piece"]      # Job 94 (c): only where given
     return l
 
 
@@ -1876,6 +1877,12 @@ def _shown_windows(lines, W, ks):
 DESC_ASK = "desc_hook: two sentences to open the text under the film, 60 to 150 letters each: the situation and what can be lost; never how it ends, never the title."      # 27 Dec 2026: beside the spine, not in SPINE (its letters are capped)
 SPINE_GOOD = " A spine stands when he gives up after the middle scene and no later scene holds the lost thing; the uses begin by scene 2, in 4 places or more, half of them seen by a crowd or a city, at most two seen by one, the widest audience again in the last third, no two wishes alike, never three scenes in a row without one; a stranger who reads only the scenes can tell the rule and the loss."
 DESC_ASK += SPINE_GOOD      # Q1: with DESC_ASK it reaches the spine's writer and its mender
+PIECES_ASK = ('\nIn the spine JSON also "pieces": the THREE little stories of the film, chosen NOW, before its scenes are ordered, each [{"scenes": [its first scene, its last scene], "who": "who it is about", "can": "what he can do",'
+              ' "deed": "what he does", "turn": "what turns", "ends": "how it ends", "end_kind": "laugh|shock|reversal", "last_line": "its last line, at most 16 words, as it will be said"}]: each of 25 to 45 seconds of the film,'
+              ' in the film\'s own scenes and order, none holding the film\'s end; no scene is added for them. And "hole": ONE way round the film\'s own rule that nobody in the film says, in one sentence.')      # Job 94 (c), (e)
+PIECE_WORDS = ('THE LITTLE STORIES: the spine names them in "pieces". On the FIRST line and on the LAST line of each put "piece": its number (1, 2 or 3); its last line says its "last_line". '
+               'They are lines of the film as it runs: nothing is added for them.')      # Job 94 (c)
+PIECES_MOST, PIECE_LAST_WORDS = 3, 16
 POWER_SPINE_ASK = '\nAlso "power": true if the wish is a power over people, things, time, nature or luck, else false.'      # 27 Dec 2026: asked only where the idea did not say it (an older row): the spine writer decides it then
 
 def child_speaks(idea, spine):
@@ -1909,7 +1916,7 @@ def spine_step(idea, purse, ask, book, lost=(), k=1, others=()):
             if _W.on(): said = True
         except Exception: pass
     film = _film_of(purse, idea)
-    step = SPINE + (POWER_SPINE_ASK if said is None and power_on() and not (painted_told() and TK.own_plot(film)) else "")
+    step = SPINE + (POWER_SPINE_ASK if said is None and power_on() and not (painted_told() and TK.own_plot(film)) else "") + PIECES_ASK
     promised = promise_text(promise_step(idea, purse, ask, book)) if promise_on() and not given else ""      # 27 Dec 2026: THE PROMISE, THEN WIDE, before any plot and in both plots' orders; off or skipped = this order unchanged
     card = ""
     try:
@@ -2134,6 +2141,7 @@ def words_step(spine, purse, ask, book, k=1):
         if not a and _click(book): step = _prompt(step, _click(book).OPENING_ASK)
         if a == 2: step = _prompt(step, END_ASK)
         if DIR.moment(spine): step = _prompt(step, SEND_WORDS)
+        if read_pieces(spine): step = _prompt(step, PIECE_WORDS)      # Job 94 (c): the lines of the spine's little stories are marked as they are written
         bt = _HIT_TEACH_BLOCK
         first = "THE SPINE\n" + json.dumps(spine) + ("\n\n" + bt if bt else "")
         step_text = step + "\n" + sounds_order()
@@ -2622,7 +2630,32 @@ def write(idea, ep, ask=None, spent=None, keep=None, stop=None, work=None, next_
     spine = dict(spine, moments=paper["moments"], find=(paper["find"] or [{}])[0], guessed=guessed, **({"dropped": gone} if gone else {}), **({"reading": found} if found else {}), **({"makes": mk} if mk else {}), **({"yardstick": yard} if yard else {}))      # K2 I: what the readers named, mended and cut; guessed (27 Dec 2026): the ending guesses and the answer, beside how many stayed
     lines = [dict({k: v for k, v in l.items() if k not in ("moment", "find", "dare")}, **({"big": True} if l.get("moment") else {})) for l in lines]
     lines = DIR.mark_send(lines, DIR.moment(spine))      # V1: the script carries the send-on moment to the shots, the Short and the thumbnail
+    spine = on_paper(spine, lines)      # Job 94 (c), (e): its three little stories and its hole stand on the paper before its scenes are ordered (shots_step)
     return spine, lines, chapters, book, purse
+
+
+def read_pieces(spine):
+    """Job 94 (c): the spine's little stories as they stand, [] = none or none lawful: at most three, each in scenes of the film and saying who, can, deed, turn, ends, its kind of end and its last line."""
+    n = len(spine.get("scenes") or []); out = []
+    for x in (spine.get("pieces") if isinstance(spine.get("pieces"), list) else [])[:PIECES_MOST]:
+        if not isinstance(x, dict): continue
+        sc = x.get("scenes"); t = {k: " ".join(str(x.get(k) or "").split()) for k in ("who", "can", "deed", "turn", "ends", "last_line")}
+        if not (isinstance(sc, list) and len(sc) == 2 and all(isinstance(v, int) and not isinstance(v, bool) for v in sc) and 1 <= sc[0] <= sc[1] <= n): continue
+        if not all(t.values()) or len(t["last_line"].split()) > PIECE_LAST_WORDS or str(x.get("end_kind") or "").strip().lower() not in ("laugh", "shock", "reversal"): continue
+        out.append(dict(t, scenes=list(sc), end_kind=str(x["end_kind"]).strip().lower()))
+    return out
+
+
+def on_paper(spine, lines):
+    """Job 94 (c), (e): the paper with "pieces" (each of the spine's little stories on the lines the words step marked: its first and last line, its turn and last line) and "hole", where the spine gave them.
+    A little story whose lines were not marked is left out (the film's own marks step marks it later, as before). No scene is added."""
+    got = []
+    for k, pc in enumerate(read_pieces(spine), 1):
+        at = [i for i, l in enumerate(lines) if l.get("piece") == k]
+        if at: got.append(dict(pc, first=min(at), last=max(at)))
+    hole = " ".join(str(spine.get("hole") or "").split())[:240]; plan = read_pieces(spine)
+    out = {k: v for k, v in spine.items() if k not in ("pieces", "hole")}      # the spine's own form of them never stands as marks of lines (scenecut._paper_marks reads "pieces")
+    return dict(out, **({"piece_plan": plan} if plan else {}), **({"pieces": got} if got else {}), **({"hole": hole} if hole else {}))
 
 
 
