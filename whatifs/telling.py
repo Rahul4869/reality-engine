@@ -379,11 +379,14 @@ def least_words():
     from whatifs import comicfilm as CF
     return int(min(CW.seconds()[0], CF.length_of({})[0]) * CW.WPS * LEAST_SHARE)
 
+def ceiling():
+    """The words of the film's full length: only past this is a long telling told again. Between the aim (MOST_SHARE) and this, comicfilm.LENGTH_OFF still holds a slow voice."""
+    return int(CW.seconds()[1] * CW.WPS)
+
 def _bad(telling):
     """What may ask the telling anew: a forbidden word of the platform, or more words than the film's length holds. "" = nothing."""
     out = [f"{kind}, {where}" for kind, where in WC.hard({"title": "", "beats": [{"line": x} for x in _sentences(telling)]})]
-    n, most = len(telling.split()), too_long_words()
-    if n > most: out.append(f"too long: tell it in {shortest_words()} to {most} words")
+    if len(telling.split()) > ceiling(): out.append(f"too long: tell it in {shortest_words()} to {too_long_words()} words")
     return "; ".join(out)
 
 def _mended(telling, got):
@@ -534,7 +537,7 @@ def tell(idea, spine, purse, ask, book, more="", second=None):
     if not text: return ""
     if guide: idea = dict(idea, tell_kind=book.get("told_kind", purse, lambda: kind.get("kind") or TK.of(film) or ("POWER" if power else "")))
     if TK.of(idea): purse.film = {"tell_kind": TK.of(idea)}
-    if (n := len(text.split())) < shortest_words() and (book.has("telling_long") or not book.has("told_act1")):      # words already divided stay; the telling they were divided FROM is taken again too, else act 2 came out of another story (30 Dec 2026)
+    if (n := len(text.split())) < least_words() and (book.has("telling_long") or not book.has("told_act1")):      # K83: short of the aim but long enough for a film is a note      # words already divided stay; the telling they were divided FROM is taken again too, else act 2 came out of another story (30 Dec 2026)
         why = f"too short: {n} words, and the film needs {shortest_words()} or more"; FT.refused("telling", why, purse.ep)
         try: again = book.get("telling_long", purse, lambda: _ask(purse, ask, "telling", system, f"{brief}\n\nYOUR TELLING WAS TOO SHORT. Tell the whole story again in {shortest_words()} to {too_long_words()} words, with more of its deeds.\n\nTHE TELLING\n{text}", _read_tell))
         except CW.Held as e: again, no_more = "", e; log(f"comic writing: no longer telling ({scrub(e)[:80]})", "WARN", purse.ep)
@@ -542,12 +545,8 @@ def tell(idea, spine, purse, ask, book, more="", second=None):
         if len(again.split()) > n: text = again
         if (n := len(text.split())) < least_words() and not book.has("told_act1"):      # 30 Dec 2026: its voice would be paid and the film held for its length
             FT.refused("telling", f"still too short: {n} words", purse.ep, "fallback"); raise no_more or CW.Held(f"the telling has {n} words after it was told again, and the shortest film needs {least_words()}: held before any voice is bought")
-        if least_words() <= n < int(CW.seconds()[0] * CW.WPS) and (book.has("telling_long2") or not book.has("told_act1")):      # RULINGS K17: under the full length after one retelling = told longer once more, before the voice; never a hold
-            try: again = book.get("telling_long2", purse, lambda: _ask(purse, ask, "telling", system, f"{brief}\n\nYOUR TELLING WAS TOO SHORT. Tell the whole story again in {shortest_words()} to {too_long_words()} words, with more of its deeds.\n\nTHE TELLING\n{text}", _read_tell))
-            except CW.Held as e: again = ""; log(f"comic writing: no longer telling ({scrub(e)[:80]})", "WARN", purse.ep)
-            if len(again.split()) > n: text, n = again, len(again.split())
-        if n < shortest_words(): log(f"comic writing: the telling is still short ({n} words): a note, the film goes on", "WARN", purse.ep)
-    if (n := len(text.split())) > too_long_words() and (book.has("telling_short") or not book.has("told_act1")):      # RULES 47: one place told anew cannot make a whole story shorter: it is told again, with whole deeds left out
+    if least_words() <= (n := len(text.split())) < shortest_words(): log(f"comic writing: the telling is short of the aim ({n} words): a note, the film goes on", "WARN", purse.ep)
+    if (n := len(text.split())) > ceiling() and (book.has("telling_short") or not book.has("told_act1")):      # RULES 47: one place told anew cannot make a whole story shorter: it is told again, with whole deeds left out
         FT.refused("telling", f"too long: {n} words, and the film's length holds {too_long_words()}", purse.ep)
         try: again = book.get("telling_short", purse, lambda: _ask(purse, ask, "telling", system, f"{brief}\n\nYOUR TELLING BELOW IS GOOD AND TOO LONG. Tell the whole story again in {shortest_words()} to {too_long_words()} words. Keep its voice, its best moments and its last lines; leave out one or two whole deeds, and what only leads to them, instead of squeezing every sentence.\n\nTHE TELLING\n{text}", _read_tell))
         except CW.Held as e: again = ""; log(f"comic writing: no shorter telling ({scrub(e)[:80]}): the long one goes on", "WARN", purse.ep)      # this call is an extra: it stops no film

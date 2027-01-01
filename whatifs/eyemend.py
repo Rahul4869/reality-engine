@@ -294,6 +294,8 @@ def _pictures(p, script, v, wd, faults):
     from whatifs import comiccheck as CC, comicfilm as CF, paintfilm as PF, paintplan as PP
     if PF.is_painted(script):
         times = PF.shot_times(script, v); shots = script["painted"].get("shots") or []; lines = []; chosen, taken, told = [], [], []
+        if faults and all(m.get("wrong") in CC.PETTY_WRONG for m in faults): p["eye"]["unmended"] = True; return      # K83: an opinion buys no new shot: the view beside it tells its words (free)
+        faults = [m for m in faults if m.get("wrong") not in CC.PETTY_WRONG]
         for m in faults:
             k = next((i for i, (a, b) in enumerate(times) if a <= m["second"] < b), len(times) - 1)
             if _flows(script):      # a flowing film: at most AGAIN_MOST scenes, in the order of the faults
@@ -303,7 +305,11 @@ def _pictures(p, script, v, wd, faults):
         faults = taken
         paint = {}      # a fault of the painting is painted again, then moved (mend 7)
         for m, k in zip(faults, told):
-            if _flows(script) and m["wrong"] in CC.PAINTING_WRONG: paint[k] = m["instead"] or f"no {m['wrong']}"
+            if _flows(script) and m["wrong"] in CC.PAINTING_WRONG:
+                paint[k] = m["instead"] or f"no {m['wrong']}"
+                from whatifs import firsttry as FT
+                place = (shots[k].get("layers") or [{}])[0].get("place")      # K83: counted with its painter, as a kind
+                if sid := next((str(s.get("id")) for s in script["painted"].get("sheets") or [] if any(isinstance(f, dict) and f.get("name") == place for f in s.get("fields") or ())), ""): FT.sheet(p["id"], sid, [m["wrong"]], kinded_only=True)
         words = [f"at {m['second']:g} s the picture {m['wrong']}" + (f", show instead: {m['instead']}" if m["instead"] else "") + "." for m in faults]
         if _flows(script):      # the director knows its scenes by number, not by second; the NO's one thing is what is wrong, never what to show
             words = [f"scene {shots[k]['n']}: {m['wrong']}" + (f"{': ' if m['wrong'] == NO_SECOND else ', show instead: '}{m['instead'].rstrip('.')}" if m["instead"] else "") + "." for m, k in zip(faults, told)]

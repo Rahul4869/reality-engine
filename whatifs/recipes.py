@@ -2139,10 +2139,11 @@ def _choose_recipe(ans, scene, last=(), seed=""):
     banned = {str(x) for x in (last or ())[-2:] if x}
     primary = _mend_recipe((ans or {}).get("recipe") or scene.get("recipe"), None)
     second = _mend_recipe((ans or {}).get("second") or scene.get("second"), None)
+    last_ = set(scene.get("dull") or ())      # K83: what earlier films' looks called still, dark or muddy for this kind of scene is chosen only when nothing else is left
     for cand in (primary, second):
-        if cand and cand in RECIPES and cand not in banned:
+        if cand and cand in RECIPES and cand not in banned and cand not in last_:
             return cand
-    pool = [name for name in RECIPE_FALLBACK_ORDER if name not in banned]
+    pool = [name for name in RECIPE_FALLBACK_ORDER if name not in banned and name not in last_] or [name for name in RECIPE_FALLBACK_ORDER if name not in banned]
     if not pool:
         pool = list(RECIPE_FALLBACK_ORDER)
     return _rng(seed, "recipe_pick").choice(pool)

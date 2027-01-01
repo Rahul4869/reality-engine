@@ -2578,7 +2578,8 @@ def _finish(lid, st, p, long_, script, voice, wd, src, silent, now, joined=False
     ep = p["ep"]
     if not joined: SF._back({"id": lid}, src, "film")
     from whatifs import scenemend as MEND
-    said = units(script, voice, p); said = MEND.captions_anew(said) if p.get("anew") else said; parts = pieces(voice, p); total = sum(n for _a, _b, n in parts)
+    from whatifs import firsttry as FT
+    said = units(script, voice, p); said = MEND.captions_anew(said) if p.get("anew") or FT.taught("captions") else said; parts = pieces(voice, p); total = sum(n for _a, _b, n in parts)
     mix = cut_sound(os.path.join(src, "film.mp4"), parts, os.path.join(wd, "mix.wav"), loud=True)
     voices = cut_sound(os.path.join(src, "voice.wav"), parts, os.path.join(wd, "voice.wav"))
     if (early := hush(mix)):      # JOB 119 (1): as a phone plays it; a hush at the front is cut before anything is timed on the file: the teaser, the captions and the cover stand on the shorter one

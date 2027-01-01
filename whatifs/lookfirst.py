@@ -298,7 +298,7 @@ def look(p, rows, people, wd, fits, ask=None, how="", up=False):
     except Exception as e:
         log(f"the paintings of {p['id']} were not looked at before they move ({type(e).__name__}): their orders stand as they were written", "WARN", p["id"]); return out
     for a in range(0, len(todo), LOT):
-        lot = todo[a:a + LOT]; asks = lambda rows, again=None: parse((ask or PA._ask_one)(TK.at_head(SYSTEM, craft="movement"), question(rows, people, how, again), PA.pages([r["pic"] for r in rows], TILE[::-1] if up else TILE, PER_SHEET), p["id"]), rows, people)
+        lot = todo[a:a + LOT]
         try:
             if not fits(most_inr(len(lot))):
                 log(f"the look at {len(todo) - a} paintings of {p['id']} before they move has no room under the film's stop: their orders stand as they were written", "WARN", p["id"]); break
@@ -306,9 +306,7 @@ def look(p, rows, people, wd, fits, ask=None, how="", up=False):
             kept = f"{p['id']}|paint|" + hashlib.sha256(json.dumps([(r["key"], marks[r["key"]]) for r in lot]).encode()).hexdigest()[:24]; answer = CF.look_kept(kept)      # the same paintings are looked at once, whatever job asks
             if not answer: answer = (ask or PA._ask_one)(TK.at_head(SYSTEM, craft="movement"), question(lot, people, how), PA.pages([r["pic"] for r in lot], TILE[::-1] if up else TILE, PER_SHEET), p["id"]); parse(answer, lot, people) and CF.keep_look(kept, answer)      # an answer without one scene in it is not kept: it would stand for good
             got = parse(answer, lot, people); bad = [r for r in lot if r["key"] in got and fault(got[r["key"]])]
-            if bad:      # once more, those alone, with what was wrong; what is wrong again only leans into it
-                try: got.update(asks(bad, [fault(got[r["key"]]) for r in bad]) if fits(most_inr(len(bad))) else {})
-                except Exception as e: log(f"{len(bad)} deeds of {p['id']} were not asked for anew ({type(e).__name__})", "WARN", p["id"])
+            if bad:      # K83: not asked a second time: what is wrong only leans into it (code, free)
                 for r in bad:
                     if why := fault(got[r["key"]]): got[r["key"]] = _mild(got[r["key"]]); log(f"scene {r['shot'].get('n')} of {p['id']} keeps a small movement: {'its deed is not the machine' + chr(39) + 's' if why.startswith('the deed') else 'its moving part is not seen'}", "INFO", p["id"])
             for r in lot:

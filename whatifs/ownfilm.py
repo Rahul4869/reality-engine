@@ -251,6 +251,8 @@ def order(p, script, wd, v=None, ask=None, fits=None, up=False, had=None, here=F
     more = {k: z for k, z in {"start": start, "draw": draw, "sleep": sleep, "without": without}.items() if z}; got = OM.make(jobs, p, wd, here=here, **more)
     if got and len(got) == len(jobs) and not up and not had and len(jobs) > 12 and not p.get("own_glanced"):      # the one look at the whole film, once: what is broken in it is told plainly
         p["own_glanced"] = True; bad = OM.glance({j["key"]: got[j["key"]][0] for j in jobs if j["key"] in got}, p, wd, ask)
+        for j in jobs:
+            if j["key"] in bad and (n := (OM._asked(p).get("of") or {}).get(j["key"])): OM._counted(p, os.path.join(wd, "own"), n[1], j, bad[j["key"]])      # K83: its recipe goes last next film
         if bad:
             log(f"{len(bad)} of {len(jobs)} scenes of {p['id']} are told plainly after the look at the whole film", "INFO", p["id"])
             for j in jobs: j["plainly"] = j["key"] in bad

@@ -343,7 +343,8 @@ def whole_run(path, said, need, see, k, ep):
         os.replace(path, path[:-4] + "_bought.mp4"); os.replace(part, path); log(f"Short {ep}: the clip of shot {k} is whole from {a:.1f} to {b:.1f} s, and its shot needs {need:.1f}: used without its fault ({said['faults'][0][0]}), nothing is bought again", "INFO", ep); return new
     except Exception as e: log(f"Short {ep}: whether a part of the clip of shot {k} is whole was not seen ({type(e).__name__}: {scrub(e)[:120]})", "WARN", ep); return said
 
-FIRST_AGAIN = HARD + ("sign", "swapped")                                                                                                                  # looked at a second time, and made again before every small one
+PETTY = ("sign", "text", "still")      # K83: a sign that is missing, stray letters, a clip that hardly moves: nothing is looked at or made a second time for these, they are a note
+FIRST_AGAIN = HARD + ("swapped",)                                                                                                                  # looked at a second time, and made again before every small one
 
 def _off(ep, ext, keys):
     """" (what it said)" when a provider's weather is why the bought maker brought one of these pieces last, else the maker's own code word for its refusal, else "": the film's row says whose fault it was (storyrun._run)."""
@@ -636,7 +637,7 @@ def _rounds(what, todo, by, bring, words, see, ep, tally, must=True, gone=None):
     faults stands after its second try. must: a shot without a file, or with a hard fault that stays, raises Held; else it is left out. gone: a dict that takes such shots instead, {shot: why}."""
     from whatifs import filmmodels as FMD, samplekinds as SK, storytries as TRY
     best, note, tried = {}, {k: said for (w, k), said in _count(ep).get("wrong", {}).items() if w == what}, {}; own, most = words, SK.text_most("pic_google" if what == "picture" else FMD.clip_maker()); words = lambda m, k: TRY.with_(what, own(m, k), _count(ep), most)      # and what films before this one taught about its maker
-    redone = []; stands = lambda k: k in best and not hard(best[k][1]) and (not best[k][1]["faults"] or tried[k] >= ROUNDS)
+    redone = []; stands = lambda k: k in best and not hard(best[k][1]) and (all(f[0] in PETTY for f in best[k][1]["faults"]) or tried[k] >= ROUNDS)
     for m in by:
         for _r in range(ROUNDS + (what == "clip" and 1 in todo and m is by[-1])):      # L70: the clip of the first shot is made a third time when two of them have a grave fault
             open_ = sorted((k for k in todo if not stands(k) and (_r < ROUNDS or k == 1 and k in best)), key=lambda k: k in best and not _early(best[k][1])); _count(ep)[what].update({k: best[k] for k in todo if stands(k)})

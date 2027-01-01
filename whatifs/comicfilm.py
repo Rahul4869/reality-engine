@@ -2346,10 +2346,25 @@ def _coverable(p, ev):
     n = int(p.get("cover_tried") or 0); faults = BAD.faults_of(ev)
     return BAD.on() and n < 2 and not BAD.sort(faults)[0] and not (n and any(BAD.DANGER.search(f) for f in faults))
 
-def _again(p, script, wd, ev):
-    """A no is mended, not the end: the shots it names are drawn again from the kept paper and voices (a no that names none: the whole film, once), and both looks are asked once more. False = no more."""
+def _which_seconds(p, script, v, wd, ev):
+    """A no that names no second and no mend: the look is asked ONCE a film where in it the faults are, and they carry those seconds from then on (ev["faults"]). Nothing is asked where the money has no room."""
+    from whatifs import comiccheck as CC, paintfilm as PF
+    film = os.path.join(wd, "film.mp4"); all_ = BAD.faults_of(ev)
+    bare = [f for f in all_ if not BAD.AT.search(f) and not BAD.WHOLE.search(f) and not BAD.NO_VOICE.search(f) and not BAD.CUT.search(f)]
+    if not bare or p.get("seconds_asked") or not os.path.isfile(film): return
+    p["seconds_asked"] = True; _keep(p); CC.SURE_ROOM = lambda inr: _had(p["id"]) + inr + rest_inr(p, "check") <= stop(p, "check") + 1e-9      # said first: a job killed in it never pays it twice
+    try: at = CC.covered_look(film, "; ".join(bare)[:400], p["id"], v["seconds"], painted=PF.is_painted(script), ask=CC.WHERE_Q)
+    finally: CC.SURE_ROOM = None
+    if at: ev["faults"] = [f for f in all_ if f not in bare] + [f"at {t:g} s: {'; '.join(bare)[:300]}" for t in sorted(set(at))[:8]]; _keep(p)
+
+
+def _again(p, script, wd, ev, v=None):
+    """A no is mended, not the end: the shots it names are drawn again from the kept paper and voices (a no that names none: BAD covers what it means, nothing is drawn again for a small thing; the whole film, once, only for a dangerous one nobody gives a second for), and both looks are asked once more. False = no more."""
     from whatifs import comicshots as CS, publicdoor as DOOR
     n = int(p.get("again") or 0); named = _named(ev)
+    if not named and v is not None and BAD.on():
+        _which_seconds(p, script, v, wd, ev)
+        if _coverable(p, ev): return False      # the cover rule (_covered): free, and never a whole film for a small thing
     if not _more(p, ev): return False
     if not named: p["anew"] = True; named = [{"scene": g[0]} for g in CS.scenes(script["rows"])]
     p.pop("verdict", None); p["again"], p["door"], p["filmed"] = n + 1, False, -1; _keep(p)
@@ -3654,7 +3669,7 @@ def make(p, wd, now, have=None):
         p.pop("verdict"); p["after"] = iso(now + dt.timedelta(hours=_void_rest(p, "void_looks"))); _keep(p); _away(p, "check", f"The comic film '{p['title']}' waits: it could not be checked yet. The finished film is kept and it goes on by itself.", now)
         raise Waits(f"its check gave no verdict ({scrub(ev.get('why') or '')[:120]}): the next job asks again")
     if status not in ("pass", DOOR.COVERED):
-        if _again(p, script, wd, ev): return make(p, wd, now, _notes(p))
+        if _again(p, script, wd, ev, v): return make(p, wd, now, _notes(p))
         word, got = "pass", None
         if only_advice(ev.get("faults")): log(f"comic film {p['id']}: only counts of its picture are left after its mends: the maker's word stands", "WARN", p["id"])      # JOB K17 C
         elif not (got := _covered(p, script, v, wd, ev)): raise Held(f"its check said no: {scrub(ev.get('why') or '')[:160]}")
@@ -3762,7 +3777,7 @@ def make(p, wd, now, have=None):
     if said == "void": p["door"] = False; p["after"] = iso(now + dt.timedelta(hours=_void_rest(p, "void_doors"))); _keep(p); raise Waits("the door's judge gave no verdict yet: the next job asks again")
     if said != "pass":
         no = DOOR._ev(DOOR._rows(p["id"], DOOR.VERDICT)[-1])
-        if _again(p, script, wd, no): return make(p, wd, now, _notes(p))
+        if _again(p, script, wd, no, v): return make(p, wd, now, _notes(p))
         got = _covered(p, script, v, wd, no)
         if got == "rejoin": DOOR.record(p["id"], "void", {"why": "it is joined again from its parts"}); p["mastered"], p["door"] = -1, False; _keep(p); return make(p, wd, now, _notes(p))
         if not got:

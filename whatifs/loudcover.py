@@ -10,8 +10,9 @@ SIZE = (1280, 720)
 REF_BRIGHTNESS_MIN, REF_BRIGHTNESS_MAX, REF_MEAN_SATURATION = 55.0, 190.0, 0.35      # the three reference numbers the measure holds a loud cover to
 CALM_GRADIENT_MAX, CONTRAST_LEAST = 30.0, 7.0      # mean neighbour difference in the lower right corner at most: calm there, the stamp's corner
 RETRY_MOST = 2                # second tries in all for one film
-NOTED = ("contrast", "corner", "childish", "calm", "reacts", "click", "accent", "lit", "busy", "dark", "alike")      # one more try with the fault named, then only a note; whoever is drawn realistic or could be a child is never one of these
 SOFT = ("busy", "dark", "alike")      # 1 Jan 2027: these alone buy no try and put no picture behind another: they are named in the one that is bought for something else
+PETTY = SOFT + ("contrast", "corner", "calm", "reacts", "accent", "lit", "mark", "shape", "brightness", "colour")      # K83: nobody laughs, is lost or leaves for one of these: no second picture is bought for them; code mends what it can (mend_by_code), the rest is a note
+NOTED = PETTY + ("childish", "click")      # with only these a picture may go up (a great one of them after its one more try); whoever is drawn realistic or could be a child is never one of these
 BUSY_MOST, DARK_MOST = 21.0, 40.0      # light steps from dot to dot at phone size (lightness 0 to 100, across and down); at most so many of a hundred dots darker than DARK_L
 LEARN_FROM, LEARN_LOOK, LEARN_SHOWN = 6, 5, 1000      # our last covers told to the writer of the ideas and to the look; a click rate says something only from so many showings
 IDEAS_INR = 14.0              # the one ideas call: about 5,000 words in, 2,500 out
@@ -775,7 +776,37 @@ def _kept(p, wd, n, idea, part, fname, path, fault=""):
     try: CF._back_in(p)
     except Exception: pass
     faults, facts = measure(path, idea=idea)
+    if mend_by_code(path, faults):
+        faults, facts = measure(path, idea=idea)
+        try: SF._store(p, part, wd, [fname], {"key": n, "idea": idea, "fault": fault})
+        except Exception as e: log(f"loud cover {n} for {p.get('id')}: its mended picture was not kept ({scrub(e)[:120]})", "WARN", p.get("id"))
     return {"n": n, "idea": idea, "path": path, "part": part, "faults": faults, "facts": facts}
+
+
+def mend_by_code(path, faults):
+    """K83: shape, brightness and colour are put right on the file itself, for nothing. True = the file was changed."""
+    codes = {code for code, _ in faults} & {"shape", "brightness", "colour"}
+    if not codes: return False
+    try:
+        import numpy as np
+        from PIL import Image, ImageEnhance
+        im = Image.open(path).convert("RGB")
+        if "shape" in codes:
+            w, h = im.size
+            if w * 9 > h * 16: nw = h * 16 // 9; im = im.crop(((w - nw) // 2, 0, (w - nw) // 2 + nw, h))
+            else: nh = w * 9 // 16; im = im.crop((0, (h - nh) // 2, w, (h - nh) // 2 + nh))
+        if "brightness" in codes:
+            mean = float(np.asarray(im.resize((160, 90)), float).mean()) / 255.0
+            to = (REF_BRIGHTNESS_MIN + 8 if mean * 255 < REF_BRIGHTNESS_MIN else REF_BRIGHTNESS_MAX - 8) / 255.0
+            if 0.0 < mean < 1.0:      # a gamma curve: black stays black and white stays white
+                g = float(np.clip(np.log(to) / np.log(mean), 0.4, 2.5)); im = im.point([round(255 * (i / 255.0) ** g) for i in range(256)] * 3)
+        if "colour" in codes:
+            sat = float(np.asarray(im.resize((160, 90)).convert("HSV"), float)[..., 1].mean()) / 255.0
+            if sat > 0.02: im = ImageEnhance.Color(im).enhance(min(2.5, (REF_MEAN_SATURATION + 0.05) / sat))
+        im.save(path, "JPEG", quality=92)
+        return True
+    except Exception as e:
+        log(f"a loud cover could not be mended by code ({scrub(e)[:100]})", "WARN"); return False
 
 
 def _buy_one(p, script, wd, ref, n, idea, part, fname, fault="", skip_pays=False, now=False):
@@ -963,15 +994,13 @@ def make(p, script, wd, ref=None):
         else:
             money_stop = one(n, idea)
         look(candidates[before:], f"loud_sheet{n}.jpg")
-    retries, retry_wait, retry_order, lit_again = 0, [], [], False
+    retries, retry_wait, retry_order = 0, [], []
     def seen_again(at, c, rc): look([rc], f"loud_sheet{c['n']}b.jpg"); candidates[at] = _better(c, rc)
     for at, c in enumerate(list(candidates)):
         if retries >= RETRY_MOST or money_stop or _two(candidates): break
         if CF.second_telling(p) and c["n"] >= 2: continue      # third to give way: the second thumbnail gets no extra try (both first pictures are bought)
         if _clean(c) or any(code in ("seller", "lost", "look") for code, _ in c["faults"]): continue      # an unseen picture has no fault to mend
-        if all(code == "lit" or code in SOFT for code, _ in c["faults"]):      # light alone: one repaint a film, then a note
-            if lit_again: continue
-            lit_again = True
+        if all(code in PETTY for code, _ in c["faults"]): continue      # K83: a petty fault is a note
         retries += 1
         if any(code == "child" for code, _ in c["faults"]): c = dict(c, idea=dict(_bare(c["idea"]), alone=True, other="", situation="one of the two is alone and longs for the other", moment="one of the two is alone and longs for the other"))
         part, fname, path = f"loudcover{c['n']}b", f"loud{c['n']}b.jpg", os.path.join(wd, f"loud{c['n']}b.jpg")

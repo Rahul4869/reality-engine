@@ -535,6 +535,8 @@ def _said_once(be, units, run, take, ep):
                 again = "; spoken once anew, the first one stays"
     if not found: return x, ws, at
     secs = sum(b - a for a, b, _s in gone); x, moved = cut_out(x, SR, gone)
+    from whatifs import firsttry as FT
+    if again: FT.learn("voice", "speech nobody wrote", ep)      # more than two places: it was asked a second time
     log(f"the voice of {ep}: speech nobody wrote in {found} places{again}; {secs:.1f} s cut out", "WARN", ep)
     return x, [(w, moved(s), moved(e)) for w, s, e in ws], [moved(t) for t in at]
 

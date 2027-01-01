@@ -177,7 +177,9 @@ def again(rec, why, ev=None):
         spots = where(silent, secs(voice, p), " ".join(map(str, ev.get("said") or [])) if "look_ok" in noes else "", ep, lambda inr: CF._had(lid) + inr <= SC._film_stop(lid) + 1e-9)
         if spots and other_view(lid, script, voice, q, src, wd, spots, silent): did.append("another view where its picture was not clean")
         elif "look_ok" in noes: return nothing("nobody could say where its picture is not clean" if not spots else "no other view can stand in for the one that is not clean")
-    if "captions_ok" in noes: q["anew"] = True; did.append("its captions written anew")
+    if "captions_ok" in noes:
+        from whatifs import firsttry as FT
+        FT.learn("captions", "captions", ep); q["anew"] = True; did.append("its captions written anew")      # K83: the next Short writes them so at once
     if "ends_clean" in noes: q = clean_end(script, voice, q, os.path.join(src, "voice.wav")); did.append("its end on its last whole word")
     opens = ev.get("opening") or []
     if len(opens) >= 2 and max(opens) <= 0 and (sooner := later(script, voice, q)): q = sooner; did.append("its beginning on a stronger line")

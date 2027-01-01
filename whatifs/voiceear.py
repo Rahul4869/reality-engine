@@ -13,6 +13,7 @@ WORST = 3                   # passages spoken again at most
 THINK, ANSWER = 4000, 2000   # the room of one hearing, in tokens
 THINK2, ANSWER2 = 1200, 300   # of the short comparison of two takes: with the room of the whole hearing a film over ten minutes had nothing left of its Rs 20 for a second take (1 Jan 2027)
 FAULTS = ("feeling", "flat", "machine", "stress", "word", "swallowed")
+PETTY = ("flat", "stress")      # K83: heard and written down, never spoken a second time
 FEELINGS = ("awed", "dread", "wonder", "amused", "urgent", "afraid", "stunned", "delighted", "triumphant", "troubled", "defiant")      # what a line's tone may ask of him (breath.FEELINGS, storyvoice.TOLD)
 FEEL = {**dict.fromkeys(("delighted", "amused", "triumphant"), 1), **dict.fromkeys(("dread", "afraid", "troubled"), -1)}      # glad or dark; the other feelings clash with nobody
 NEAR, FAR = 0.8, 0.5        # a word heard so like the written one is that word; one heard so unlike it is another
@@ -220,9 +221,13 @@ def mend(p, lines, units, wd, anew, people=(), ask=None, reader=None):
         if named is None: named = alone(unsure)
         sure = [{"n": n, "fault": "swallowed", "words": " ".join(ws)[:80], "should": "", "gap": True} for n, ws in sorted(gone.items())]; named = (sure + [x for x in named if x["n"] not in gone])[:WORST]      # what is measured needs nobody's opinion
         rec["named"] = named; CF._keep(p)
+        from whatifs import firsttry as FT
+        for x in named:
+            if x["fault"] not in PETTY: FT.learn("voice", x["fault"], ep)
         if not named: return end("", rec["status"])
         left = top - _paid(one, ask); pieces, pairs = {}, []
         for x in named:
+            if x["fault"] in PETTY: rec["kept"][T[x["n"] - 1]["take"]] = "first: a note"; continue
             t = T[x["n"] - 1]; cost = CF.letters_inr([lines[i] for i in t["lines"]], people); pair = hearing_inr(3 * (t["b"] - t["a"]), len(t["text"]), THINK2 + ANSWER2) if not pairs else 0.0
             if cost + pair > left: rec["kept"][t["take"]] = "no room for a second take"; continue
             left -= cost + pair; k, q = (int(v) for v in t["take"].split(".")); rec["kept"][t["take"]] = "asked"; CF._keep(p)
