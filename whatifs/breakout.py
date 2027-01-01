@@ -12,31 +12,31 @@ def promise_start(shots, units):
     return None
 
 # ------------------------------------------------------------------ 2. the still detector
-def _frames(path, fps=2, width=320, old_grey=False):
-    """Grey frames at `fps` (H x W uint8 arrays) via ffmpeg. old_grey = grey as the older coding (BT.601) weighs the colours, whatever the file says, from 16 to 235 as a file keeps it: what ALIVE_PIXEL_DELTA and ALIVE_PIXEL_SHARE were measured on."""
+def _frames(path, fps=2, width=320, both=False):
+    """Grey frames at `fps` (H x W uint8 arrays) via ffmpeg. both = (they, the same as the older coding BT.601 weighs the colours): a red or blue edge that BT.709 hardly shows in its grey is an edge there."""
     pr = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height", "-of", "csv=p=0", path],
                         capture_output=True, text=True, timeout=60)
     w0, h0 = [int(x) for x in pr.stdout.strip().split(",")[:2]]
     h = int(round(h0 * width / w0 / 2) * 2)
     from whatifs import truecolour as TC
-    if old_grey and not TC.old(path):      # a BT.709 file: its grey is moved to the older weights by its two colour planes, without a way through RGB, which cuts the brightest colours and with them the floating dust
+    if both and not TC.old(path):
         raw = subprocess.run(["ffmpeg", "-v", "error", "-i", path, "-vf", f"fps={fps},scale={width}:{h},format=yuv444p", "-f", "rawvideo", "-"], capture_output=True, timeout=1800).stdout
-        n = len(raw) // (width * h * 3); y, u, v = (np.frombuffer(raw[:n * width * h * 3], np.uint8).reshape(n, 3, h, width)[:, k].astype(np.float32) for k in range(3))
-        return np.clip(np.rint(y + 0.0993 * (u - 128.0) + 0.1917 * (v - 128.0)), 0, 255).astype(np.uint8)
+        n = len(raw) // (width * h * 3); y, u, v = (np.frombuffer(raw[:n * width * h * 3], np.uint8).reshape(n, 3, h, width)[:, k] for k in range(3))
+        return y.copy(), np.clip(np.rint(y + 0.0993 * (u.astype(np.float32) - 128.0) + 0.1917 * (v.astype(np.float32) - 128.0)), 0, 255).astype(np.uint8)
     raw = subprocess.run(["ffmpeg", "-v", "error", "-i", path, "-vf", f"fps={fps},scale={width}:{h},format=gray", "-f", "rawvideo", "-"],
                          capture_output=True, timeout=1800).stdout
-    n = len(raw) // (width * h)
-    return np.frombuffer(raw[:n * width * h], np.uint8).reshape(n, h, width)
+    n = len(raw) // (width * h); got = np.frombuffer(raw[:n * width * h], np.uint8).reshape(n, h, width)
+    return (got, got) if both else got
 
 def aliveness(path, fps=2, width=None):
     """{'alive_share', 'dead_stretches': [(start_s, end_s)], 'windows'} - residual motion after removing each frame pair's camera move."""
     import cv2
-    fr = _frames(path, fps, width or S("ALIVE_DETECT_WIDTH", int), old_grey=True)      # the encoders say BT.709 since job 117
+    fr, old = _frames(path, fps, width or S("ALIVE_DETECT_WIDTH", int), both=True)      # the encoders say BT.709 since job 117
     if len(fr) < 2: return {"alive_share": 1.0, "dead_stretches": [], "windows": 0}
     delta, share_min = S("ALIVE_PIXEL_DELTA", float), S("ALIVE_PIXEL_SHARE", float); alive = []
-    for a, b in zip(fr[:-1], fr[1:]):
+    for a, b, c in zip(fr[:-1], fr[1:], old[1:]):
         pa = cv2.goodFeaturesToTrack(a, 200, 0.01, 6)
-        edge = cv2.dilate(cv2.Canny(b, 60, 160), np.ones((5, 5), np.uint8)) > 0       # v11: interpolation noise of a camera move lives on sharp edges
+        edge = cv2.dilate(cv2.Canny(b, 60, 160) | cv2.Canny(c, 60, 160), np.ones((5, 5), np.uint8)) > 0       # v11: interpolation noise of a camera move lives on sharp edges
         res = float(((cv2.absdiff(a, b) > delta) & ~edge)[8:-8, 8:-8].mean())
         if pa is not None and len(pa) >= 8:
             pb, st, _ = cv2.calcOpticalFlowPyrLK(a, b, pa, None)
