@@ -80,8 +80,8 @@ def _mend_unread(rows, now):
         if not any(str(v or "").strip() for v in r.values()): continue
         day, no_sum = core.cost_month(r.get("ts", ""), now), core.rupees(core.plain_money(r.get("inr"))) is None
         if core.cost_note(r): _say_once(f"In your Sheet, tab Cost_Log, row {n} is no cost of the pipeline: it has no seller, no order number and no sum. It counts as nothing and holds nothing back. A note is safer in a tab of its own.", f"cost_note|{n}", "it counts as nothing")
-        elif no_sum and day in ("", mk): bad.append(r)
-        elif not day: _say_once(f"In your Sheet, tab Cost_Log, row {n}, the date cannot be read. Its Rs {core.rupees(core.plain_money(r.get('inr'))):,.0f} count as spent this month until a date stands there, for example {now:%Y-%m-%d}.", f"cost_day|{n}", "it counts as spent this month")
+        elif no_sum and (day or core.seen_month(r, mk)) == mk: bad.append(r)      # Job 125 (4): a row that cannot be dated counts in the month it was first seen alone
+        elif not day and core.seen_month(r, mk) == mk: _say_once(f"In your Sheet, tab Cost_Log, row {n}, the date cannot be read. Its Rs {core.rupees(core.plain_money(r.get('inr'))):,.0f} count as spent this month until a date stands there, for example {now:%Y-%m-%d}.", f"cost_day|{n}", "it counts as spent this month")
     known = {str(r["cid"]): {"inr": rows[str(r["cid"])][4]} for r in bad if r.get("cid") and str(r["cid"]) in rows}
     if known: store().update_many("Cost_Log", "cid", known); core.refresh_spend(); log(f"{len(known)} cost cell(s) that could not be read have their figure again", "WARN")
     left = [r for r in bad if str(r.get("cid") or "") not in known]
