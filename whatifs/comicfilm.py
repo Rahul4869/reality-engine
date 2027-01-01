@@ -103,6 +103,22 @@ def _brake_row(P=None, now=None):
     done = sorted(((parse_iso(d.get("closed")) or parse_iso(r.get("ts")) or now or now_utc(), _unmoved(str(r.get("short_id")), d)) for r, d in (papers() if P is None else P) if str(r.get("short_id") or "").split(":")[0] in ("made", "none")), key=lambda x: x[0])
     return [m for _t, m in done if m is not None][-2:] == [True, True]
 
+TORN_CARD = "pipeline_stop|torn_row"
+def _torn_row(but=""):
+    """Do two films stand whose scenes our own drawing did not make (ownfilm._whole)? Then it is no fault of theirs but of our program: every next film would be painted for the same end. No new one is begun and none ahead is painted; the two are drawn
+    again for nothing, each once a day, and the first that comes whole ends it. but = a film that is whole just now."""
+    return len({d.get("id") for r, d in papers() if d.get("own_torn") and d.get("id") != but and not str(r.get("short_id") or "").startswith(("made", "broken", "refused", "gaveway", "anew"))}) >= 2
+
+def _torn_told(but=""):
+    """The one card about it, which rings; it closes by itself."""
+    from whatifs import notify as NT
+    try:
+        if not _torn_row(but=but): NT.close_key(TORN_CARD, "a film was drawn whole again")
+        elif not any(r.get("dedupe_key") == TORN_CARD and not str(r.get("answer") or "").startswith("done:") for r in store().rows("Owner_Actions")):
+            NT.send("pipeline_stop", "Two films in a row came out as still pictures: it is the program that moves our paintings, not the films. So that no money goes into paintings that would not move, no new long film is begun. Both films are drawn again by themselves, once a day, for nothing, "
+                    "and the first one that moves ends this. Copy this message into a chat with a coding assistant.", tier="now", urgent=True, default="both films are drawn again once a day", dedupe_key=TORN_CARD)
+    except Exception as x: log(f"the card about our own drawing was not sent: {scrub(x)[:120]}", "WARN")
+
 ROW_CARD = "pipeline_stop|unmoved"
 def _row_told(p):
     """After a film has ended: the one card about such a row, which rings; it closes by itself."""
@@ -128,6 +144,7 @@ def _its_turn_again(d, now):
 
 def _again_due(now):
     """(row, its json) of the idea whose film was laid aside and whose turn has come again, the longest aside first; else None."""
+    if _torn_row(): return next(iter(sorted([(r, d) for r, d in ideas(now) if d.get("laid") and any(x.get("id") == d.get("kept") and x.get("own_torn") for _r, x in papers())], key=lambda x: x[1]["laid"])), None)      # our own drawing is broken: only what it broke is tried again
     P = papers(); have = {d.get("id") for _r, d in P}; lost = {d.get("id") for _r, d in P if d.get("alive_killed")}
     if first := sorted([(r, d) for r, d in ideas(now) if d.get("laid") and d.get("kept") in lost], key=lambda x: x[1]["laid"]): return first[0]      # a film a killed job stopped has its way back: before every other
     if _part2(_hit_next() or {}): return None      # job 113: the Part 2 of a film that runs stands ready: the viewers of its part 1 are here now, a film laid aside waits one film
@@ -276,6 +293,7 @@ def begin(now, private=False):
         if mark: p.update(mark); _keep(p, now)
         _take(w, now, p["id"]); return p
     if why := method_off(): log(f"comic films: no new film is begun: {why}", "WARN"); return None
+    if _torn_row(): log("comic films: no new film is begun: two films stand whose scenes our own drawing did not make", "WARN"); return None
     r = _hit_next() or _next_of(_line()) or _turn(_far_first(_ready()))
     if r: r.update(step="voice", begun=iso(now), **mark); r.pop("line_no", None); r.pop("month", None); _keep(r, now); return r
     r = _turn(_ordered())
@@ -405,7 +423,7 @@ def _line_next(now):
     """The film that gets its next part now, or None. Reading only. Never while a paid film waits for money, the money used is ahead of the days, or the month, fal's purse and the machine do not carry it beside every film before it (governor.films_now)."""
     from whatifs import comicwrite as CW, facts as FCT, flowplan as FP, governor as G, manage as MG
     if not (S("COMIC_ON", bool) and S("PAINTED_ON", bool) and FP.on()) or not (most := line_most(now)) or MG.paused() or S("CHANNEL_SHUT_AT") or method_off(): return None
-    if _owed() or _voice_rest(now) or _budget_blocked(now) or _brake_row(None, now) or FCT.held(now) or not G.long_first(): return None
+    if _owed() or _voice_rest(now) or _budget_blocked(now) or _brake_row(None, now) or _torn_row() or FCT.held(now) or not G.long_first(): return None
     L, goal = _line(), _line_goal(); theirs = [d for d in L if next_month(d, now)]; L = [d for d in L if not next_month(d, now)]; month = G.films_now(now) - len(open_films()); most = min(most, month)
     for d in L[:max(0, most)]:
         after = parse_iso(d.get("after"))
@@ -5494,6 +5512,7 @@ def _film_due(now):
     if _owed(): return "film" if room(now) else ""
     if _budget_blocked(now): return ""
     if S("PREFLIGHT_MAIL_DAY") == now.strftime("%Y-%m-%d"): return ""      # today's check before a film failed (_unsound): no machine is started for it again before tomorrow
+    if _torn_row(): return "film" if _again_due(now) else ""      # drawn again for nothing: it asks for no new place in the week
     return "film" if (_again_due(now) or _line() or _ready() or _ordered() or ([x for x in ideas(now) if not x[1].get("laid")] and not _refused_row(now))) and room(now) else ""
 
 def _alive(r):
