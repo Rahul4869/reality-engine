@@ -1,3 +1,7 @@
+# STOP. THIS LIST IS CLOSED (1 January 2027, 20:20 IST)
+Push what you have committed, then END THIS TASK NOW. Do not look at this list again, do not wait, start no further job, run no further test, open no new session. Everything still open below is cancelled.
+
+---
 # Rules of the day, 1 January (they stand above NIGHT_RULES.md and QUEUE_RULES.md where they differ)
 
 - Read DUET/NIGHT_RULES.md and DUET/QUEUE_RULES.md once: public repository (no key, no name, no address, no Sheet id, no story text of ours: every example is invented), LF and ASCII, nothing in proving/ or shim/, no push to main, no merge, no paid run, no workflow started by hand. MODEL Opus.
