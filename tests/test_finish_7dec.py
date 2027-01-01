@@ -143,11 +143,14 @@ def test_the_dashboard_balances_show_the_wide_lanes_line_with_its_source(tmp_pat
     if not shutil.which("node"): pytest.skip("node not installed")
     snap["balances"]["rows"] = snap["balances"].get("rows") or [{"id": "fal", "name": "fal", "what": "pictures and clips", "state": "OK", "v": 5.0, "inr": None,
                                                                  "until": "", "url": "https://fal.ai/dashboard/billing", "src": "Cost_Log"}]
-    p = tmp_path / "s.json"; p.write_text(json.dumps(snap), encoding="utf-8")
-    run = subprocess.run(["node", "mission_control/render_check.mjs", "mission_control/mission_control.html", str(p), "--dump"], cwd=ROOT, capture_output=True,
-                         text=True, encoding="utf-8", timeout=60)
-    lines = run.stdout.strip().splitlines(); assert lines and lines[0] == "ALL TABS RENDERED", run.stdout[-600:]
-    money = json.loads(lines[-1])["money"]
+    cr = snap["balances"]["credit"]; shut = cr["line"]; assert "Today they are closed" in shut; cr["line"] = shut.split(" Today they are closed")[0] + " Today they are open."
+    def shown():
+        p = tmp_path / "s.json"; p.write_text(json.dumps(snap), encoding="utf-8")
+        run = subprocess.run(["node", "mission_control/render_check.mjs", "mission_control/mission_control.html", str(p), "--dump"], cwd=ROOT, capture_output=True,
+                             text=True, encoding="utf-8", timeout=60)
+        lines = run.stdout.strip().splitlines(); assert lines and lines[0] == "ALL TABS RENDERED", run.stdout[-600:]
+        return json.loads(lines[-1])["money"]
+    money = shown(); cr["line"], was = shut, cr["line"]; assert "The wide lanes are paid" not in shown(); cr["line"] = was      # the page of 1 Jan 2027 says nothing of lanes that are closed
     import html
     esc = lambda s: html.escape(s).replace("&#x27;", "&#39;")                                         # the page's own esc()
     assert esc(cr["line"]) in money and "<small>your credit lines</small>" in money, money[-800:]   # JOB 23 Part 3: its source in plain words, never a cell name

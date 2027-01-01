@@ -37,8 +37,8 @@ def test_the_ask_is_drawn_over_the_last_seconds_of_the_long_film_alone(setting):
 def test_the_end_screen_card_names_the_subscribe_button():
     import inspect
     from whatifs import hdgate as HD
-    src = inspect.getsource(HD.film_cards) + inspect.getsource(HD)
-    assert src.count("Subscribe button") >= 3
+    src = inspect.getsource(HD.film_cards); said = next(l for l in src.splitlines() if "END_THREE =" in l)      # since 1 Jan 2027 the card names the three choices of the end screen in one place
+    assert "and Subscribe" in said and src.count("END_THREE") >= 2 and "Subscribe button" in inspect.getsource(HD.window)
 
 
 def test_a_short_never_asks_to_subscribe_and_its_last_two_seconds_lead_to_the_film(setting, monkeypatch):
