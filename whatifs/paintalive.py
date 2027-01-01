@@ -24,8 +24,8 @@ _CELLS = {
 
 
 def _n(name):
-    read, tried, least, most = _CELLS[name]
-    try: got = read()
+    cell, tried, least, most = _CELLS[name]
+    try: got = cell()
     except Exception: got = None
     got = got if isinstance(got, (int, float)) and least <= got <= most else tried
     if name in REAL and (real := _took(name)) is not None: got = min(max(real, REAL[name][0]), REAL[name][1] or max(got, film_usd()))

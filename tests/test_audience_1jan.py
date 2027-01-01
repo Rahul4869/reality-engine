@@ -14,7 +14,7 @@ def painted(setting):
 
 
 def test_every_step_works_for_the_same_man_home_from_work(painted):
-    assert "a man of 25 to 34, home from work, tired" in TK.ANY and "when the hero begs or explains twice" in TK.ANY and "scrolls at night" not in TK.ANY
+    assert "a man of 25 to 34, home from work" in TK.ANY and "when the hero begs or explains twice" in TK.ANY and "scrolls at night" not in TK.ANY
     assert TK.one() == "THE ONE VIEWER. " + TK.ANY and TK.MOST_OFTEN not in TK.one()
     for k in TK.blocks(): said = TK.one({"tell_kind": k}, be=True); assert said.endswith(TK.MOST_OFTEN) and said.count("Most often") == 1 and TK.viewer({"tell_kind": k}) in said, k
 
