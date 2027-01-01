@@ -3,6 +3,11 @@ on:
   schedule:
     - cron: "7,37 * * * *"
   workflow_dispatch:
+    inputs:
+      bell:
+        description: "Test bell: ring his phone once through GitHub and WhatsApp (at most once a day)"
+        type: boolean
+        default: false
   repository_dispatch:
     types: [tick]                       # v11: the Cloudflare watchdog's backup clock (GitHub cron can be hours late or dropped)
 permissions:
@@ -49,6 +54,7 @@ jobs:
       GH_MERGE_TOKEN: ${{ secrets.GH_MERGE_TOKEN }}
       GH_ACTIONS_TOKEN: ${{ github.token }}
       AA_API_KEY: ${{ secrets.AA_API_KEY }}
+      TEST_BELL: ${{ inputs.bell }}       # notify.test_bell: only a start by hand with the box ticked
     outputs:
       action: ${{ steps.t.outputs.action }}
       slot: ${{ steps.t.outputs.slot }}
