@@ -223,7 +223,7 @@ def _sift(v, still, j, drop, path, big=None, between=None):
     try:
         with open(path, "wb") as f: f.write(mp4)
         import takepick
-        r = takepick.code(path, j["kind"]); said = {"fault": "", "ok": bool(r["ok"]), "why": [str(x) for x in r["why"]], "mp4": mp4}
+        r = takepick.code(path, {"words": j.get("words") or "", **(j.get("kind") or {})}); said = {"fault": "", "ok": bool(r["ok"]), "why": [str(x) for x in r["why"]], "mp4": mp4}
     except Exception as e: said = {"fault": "", "ok": True, "why": [f"not sifted ({type(e).__name__})"], "mp4": mp4}
     if between:
         try: said["mp4"] = _mp4(between, "20", SMOOTH_FPS)

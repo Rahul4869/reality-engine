@@ -332,10 +332,10 @@ def _shape(path, what):
     cap.release(); return (w, h, n) if n else (0, 0, 0)
 
 def _bring(what, jobs, keys, came, d, to, name, home=None):
-    """The takes that lie in `d` as the machine sent them, looked at and moved to `to` as <name>__<key>_s<take>: ({key: [whole files, lowest seed first]}, ["key:fault"]). A faulty one is kept beside the
+    """The takes that lie in `d` as the machine sent them, looked at and moved to `to` as <name>__<key>_s<take>: ({key: [whole files, the lowest seed first, those the sift said no to last]}, ["key:fault"]). A faulty one is kept beside the
     others under its fault's name and not handed on. home = {(shot, take): (its file in `to` or "", fault)} of those already brought: each is brought once."""
     home = {} if home is None else home; got, bad, ext = {}, [], "mp4" if what == "clip" else "jpg"
-    for x in sorted(came, key=lambda x: (x["i"], x["take"])):
+    for x in sorted(came, key=lambda x: (x["i"], x.get("ok") is False, x["take"])):
         j, key, m = jobs[x["i"]], keys[x["i"]], (x["i"], x["take"])
         if m not in home:
             src = os.path.join(d, f"t{x['i']}_{x['take']}.{ext}"); fault, at = x["fault"], ""

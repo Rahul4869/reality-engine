@@ -56,12 +56,11 @@ def test_a_bubble_with_letters(tmp_path):
 
 def _vest(f, x=170, y=100): cv2.rectangle(f, (x, y), (x + 70, y + 34), (150, 200, 235), -1); cv2.rectangle(f, (x, y), (x + 70, y + 34), INK, 1)
 
-def test_something_painted_that_is_gone_though_nobody_sent_it_away(tmp_path):
+def test_something_painted_that_is_gone_is_told_to_whoever_looks_next_and_is_never_a_no(tmp_path):
     base = _place(); drawn = base.copy(); _vest(drawn)
     def gone(f, k): return None if k < 24 else np.where(np.all(f == drawn, 2, keepdims=True), base, f)
-    p = _clip(tmp_path, gone, place=drawn); r = TP.code(p, {"words": SITS}); assert r["ok"] is False and r["why"] == ["something painted is gone"] and 0.9 <= r["good_s"] <= 1.2
-    for w in ("The vest slips off and sinks.", "He takes off the vest."): r = TP.code(p, {"words": w}); assert r["ok"] is True and r["why"] == ["something painted is gone, the order may have sent it"], w
-    assert TP.code(p, {})["ok"] is True                                                  # no order, no verdict
+    p = _clip(tmp_path, gone, place=drawn); r = TP.code(p, {"words": SITS}); assert r["ok"] is True and len(r["why"]) == 1 and r["why"][0].startswith("something painted seems gone from 1.") and r["why"][0].endswith("(middle)")
+    for w in ("The vest slips off and sinks.", "He takes off the vest.", ""): assert TP.code(p, {"words": w}) == {"ok": True, "why": [], "good_s": 3.0}, w      # the order took it away, or nobody knows
 
 
 # ------------------------------------------------------------------ what it lets through
@@ -115,3 +114,11 @@ def test_it_needs_nothing_of_the_pipeline_and_its_lines_are_the_desks():
     from whatifs import paintalive as PA
     said = {(a.name if isinstance(n, ast.Import) else n.module) for n in ast.walk(ast.parse(open(TP.__file__, encoding="utf-8").read())) if isinstance(n, (ast.Import, ast.ImportFrom)) for a in n.names}
     assert said == {"re", "cv2", "numpy", "__future__"} and (TP.STILL, TP.CUT) == (PA.STILL, PA.CUT)
+
+
+def test_the_machine_hands_the_sorter_the_order_so_that_it_can_hold_the_take_against_it(tmp_path, monkeypatch):
+    from whatifs import cloud_motion as CM
+    import sys
+    monkeypatch.setitem(sys.modules, "takepick", TP); monkeypatch.setattr(CM, "fault", lambda *a: ""); mp4 = open(_stands(tmp_path), "rb").read(); monkeypatch.setattr(CM, "_mp4", lambda *a, **k: mp4)
+    sift = lambda words: CM._sift([1] * 9, None, {"n": 9, "kind": {}, "words": words}, 0, str(tmp_path / "t.mp4"))
+    assert sift(SITS)["ok"] is False and sift(SITS)["why"] == ["somebody stands up"] and sift("The girl stands up on her crate.")["ok"] is True
