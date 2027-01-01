@@ -488,6 +488,7 @@ def test_a_usual_film_on_the_real_road_gets_its_first_look_and_is_never_held(roa
 def test_what_a_real_hit_shows_is_mended_in_the_same_one_round_and_the_better_film_stays(eye, monkeypatch):
     """1 Jan 2027: the film itself stands beside a hit of its kind; the stranger had nothing to say, and the seconds in which ours holds less get the one mend round."""
     from whatifs import besidehit as BH
+    import tests.test_paintfilm_28dec as TP; row = TP._figure_row; monkeypatch.setattr(TP, "_figure_row", lambda d, x0, coat: row(d, x0, tuple(min(255, c + x0 // 10) for c in coat)))      # the stand-in painter draws all four poses alike: a mended shot gave the same bytes, and the same film is rightly not looked at twice
     other = "B" if BH.places(FID) == "A" else "A"; asked = []
     monkeypatch.setattr(BH, "hit", lambda *a, **k: {"video_id": "h1", "title": "t", "link": "https://www.youtube.com/watch?v=h1", "length_s": 400, "same": "kind"}); monkeypatch.setattr(BH, "_clip", lambda film, parts, out: film)
     monkeypatch.setattr(M, "_gemini", lambda *a, **k: asked.append(1) or json.dumps({"start": {"better": other, "weak_from": 2, "weak_to": 3, "loses_in": "who acts", "instead": "he runs at the gate"}, "highest": {"better": "even"}}))
