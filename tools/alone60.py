@@ -3,7 +3,7 @@
 #   python tools/alone60.py <play> <folder> [days]      plays: alone (60 days), short (14 days, the ordinary checks), or one trouble of TROUBLES by its key (python tools/alone60.py list)
 # Nothing new is played here: the clock, the wire, the jobs and the world are livesim's, the painted film's stand-ins are m7_months'. What is this job's own: the first day, the cells,
 # the viewers (strangers only, as the world counts them) and the troubles of job 89 that livesim had not got. Written to <folder>: world.pkl, life.log, sheet.md and alone.json (what came out by itself).
-import collections, json, os, re, sys
+import collections, datetime as dt, json, os, re, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.dirname(HERE))
 from tools import livesim as L
@@ -14,6 +14,7 @@ FIRST_DAY, DAYS, SHORT_DAYS = "2027-01-02", 60, 14
 CELLS = {"COMIC_ON": "TRUE", "SCENE_ON": "TRUE", "STORY_3D_ON": "FALSE", "PAINT_SHEET_KIND": "pic_gpt_wide", "COMIC_FILM_MAX_INR": "1500", "MONTH_CAP_OVERRIDES": "2027-01=14750",
          "FREE_MOTION_PAID_ON": "TRUE", "FREE_MOTION_USD_MONTH": "30", "FREE_MOTION_LIMIT_USD": "42.5", "USD_INR": "118.9", "PICTURE_HALF_PRICE_ON": "FALSE",
          "BUDGET_ALL_IN_INR": "13500", "GITHUB_MONTH_MOST_INR": "250", "BUDGET_FLOOR_INR": "13250", "BUDGET_CEILING_INR": "13250"}
+CELLS.update(dict(x.split("=", 1) for x in os.environ.get("ALONE_CELLS", "").split(";") if "=" in x))      # other cells for one play: ALONE_CELLS="POST_BY_HAND_ON=FALSE;COMIC_WEEK_FIRST=6"
 
 
 def strangers(life, w, v, t):
@@ -175,7 +176,7 @@ def came_out(life):
     for r in rows("Cost_Log"): month[str(r.get("ts"))[:7]] += float(r.get("inr") or 0)
     cids = collections.Counter(r.get("cid") for r in rows("Cost_Log") if r.get("cid"))
     stories = rows("Stories"); runs = w.runs
-    out = {"play": life.name, "gate": [[r.get(k) for k in ("vid", "kind", "uploaded", "state", "public_at", "note")] for r in rows("HD_Wait")], "channel": {k: [(v.get("status") or {}).get("privacyStatus"), v.get("at"), v.get("public_at")] for k, v in w.videos.items()}, "said": life.special["said"], "days": life.days, "first_day": FIRST_DAY,
+    out = {"play": life.name, "gate": [[r.get(k) for k in ("vid", "kind", "uploaded", "state", "public_at", "note")] for r in rows("HD_Wait")], "channel": {k: [(v.get("status") or {}).get("privacyStatus"), v.get("at"), v.get("public_at")] for k, v in w.videos.items()}, "films": film_shorts(w), "said": life.special["said"], "days": life.days, "first_day": FIRST_DAY,
            "ideas": collections.Counter(str(r.get("kind")) + ":" + str(r.get("state")) for r in stories),
            "long_made": len(longs), "long_public": sum(1 for v in longs if v.get("public_at")), "long_public_days": sorted(L.day_of(v["public_at"]) for v in longs if v.get("public_at")),
            "shorts_made": len(shorts), "shorts_public": sum(1 for v in shorts if v.get("public_at")), "posts": collections.Counter(p.get("where", "?") for p in getattr(w, "posts", []) if isinstance(p, dict)),
@@ -187,6 +188,20 @@ def came_out(life):
     bill = collections.defaultdict(float)
     for b in w.bill: bill[b["who"]] += b["usd"]
     out["bill_usd"] = {k: round(v, 2) for k, v in bill.items()}
+    return out
+
+
+def film_shorts(w):
+    """{film: when it went public, and of each of its Shorts when it was cut, when it went public and how many hours after the film}: what each film brought, read from the world."""
+    when = {str(v.get("film") or "").split(".")[0]: v for v in w.videos.values()}; sp = {str(r.get("id")): r for r in w.rows("Specials")}; say = lambda t: dt.datetime.fromtimestamp(t, dt.timezone.utc).strftime("%d %b %H:%M") if t else ""
+    def video(i): return w.videos.get(str((sp.get(i) or {}).get("yt_id") or "")) or when.get(i) or {}
+    out = {i: {"public": say(video(i).get("public_at")), "status": str(r.get("status"))[:60], "shorts": []} for i, r in sp.items() if r.get("kind") == "setfilm"}
+    for r in w.rows("Stories"):
+        if r.get("kind") != "scenecut" or str(r.get("id")) not in out: continue
+        try: d = json.loads(r.get("json") or "{}")
+        except ValueError: continue
+        x = out[str(r["id"])]; t0 = video(str(r["id"])).get("public_at"); x.update({k: d[k] for k in ("no", "wait", "rest", "now") if d.get(k)}); x["now"] = (x.get("now") or {}).get("ep", "") if isinstance(x.get("now"), dict) else ""
+        x["shorts"] = [{"ep": m.get("ep"), "cut": str(m.get("at"))[:16], "failed": m.get("failed") or "", "status": str((sp.get(str(m.get("ep"))) or {}).get("status"))[:60], "public": say(p := video(str(m.get("ep"))).get("public_at")), "hours": round((p - t0) / 3600, 1) if p and t0 else None} for m in d.get("made") or []]
     return out
 
 
