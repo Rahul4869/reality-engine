@@ -54,7 +54,27 @@ def test_a_bubble_with_letters(tmp_path):
     r = TP.code(_clip(tmp_path, lambda f, k: _field(f) if 30 <= k < 60 else None), {}); assert r["ok"] is False and r["why"] == ["letters"] and 1.1 <= r["good_s"] <= 1.5
 
 
+def _vest(f, x=170, y=100): cv2.rectangle(f, (x, y), (x + 70, y + 34), (150, 200, 235), -1); cv2.rectangle(f, (x, y), (x + 70, y + 34), INK, 1)
+
+def test_something_painted_that_is_gone_though_nobody_sent_it_away(tmp_path):
+    base = _place(); drawn = base.copy(); _vest(drawn)
+    def gone(f, k): return None if k < 24 else np.where(np.all(f == drawn, 2, keepdims=True), base, f)
+    p = _clip(tmp_path, gone, place=drawn); r = TP.code(p, {"words": SITS}); assert r["ok"] is False and r["why"] == ["something painted is gone"] and 0.9 <= r["good_s"] <= 1.2
+    for w in ("The vest slips off and sinks.", "He takes off the vest."): r = TP.code(p, {"words": w}); assert r["ok"] is True and r["why"] == ["something painted is gone, the order may have sent it"], w
+    assert TP.code(p, {})["ok"] is True                                                  # no order, no verdict
+
+
 # ------------------------------------------------------------------ what it lets through
+def test_what_is_hidden_for_a_moment_or_moves_a_little_is_not_gone(tmp_path):
+    def hidden(f, k): _vest(f); cv2.rectangle(f, (6 * k - 90, 90), (6 * k - 10, 150), (40, 90, 60), -1)
+    def moved(f, k): _vest(f, 170 + round(10 * _up(k)), 100 + round(4 * np.sin(k / 4)))
+    for d in (hidden, moved): assert TP.code(_clip(tmp_path, d), {"words": SITS}) == {"ok": True, "why": [], "good_s": 3.0}
+
+
+def test_a_hand_that_goes_up_is_nobody_standing_up(tmp_path):
+    hand = lambda f, k: (cv2.circle(f, (230, 100 - round(30 * _up(k))), 13, SKIN, -1), _man(f, 90, 80)); assert TP.code(_clip(tmp_path, hand), {"words": SITS})["ok"] is True
+
+
 def test_a_rise_that_was_ordered_or_that_nobody_can_judge_goes_through(tmp_path):
     p = _stands(tmp_path)
     for w in ("The girl stands up on her crate.", "She gets to her feet.", "He rises slowly.", "She climbs on the crate.", "He pushes himself up from the planks.", "The man straightens up to his full height."): assert TP.code(p, {"words": w})["ok"] is True, w
@@ -77,7 +97,7 @@ def test_light_and_a_flash_and_great_water_go_through(tmp_path):
         if 30 <= k < 44: cv2.line(f, (200, 0), (170, 120), (255, 240, 200), 16); return cv2.convertScaleAbs(f, alpha=1.0, beta=20)
     def wave(f, k): _man(f, 90, 80); cv2.ellipse(f, (240, 180), (70, round(150 * _up(k, 12, 50))), 0, 180, 360, (250, 235, 210), -1)
     def dusk(f, k): return cv2.convertScaleAbs(f, alpha=1 - 0.6 * _up(k, 10, 60))
-    for d in (bolt, wave, dusk): assert TP.code(_clip(tmp_path, d), {"words": SITS})["ok"] is True
+    for d, w in ((bolt, SITS), (dusk, SITS), (wave, "A great wave rushes up behind him.")): assert TP.code(_clip(tmp_path, d), {"words": w})["ok"] is True
 
 
 def test_an_empty_plate_a_passing_sign_and_a_sign_that_was_painted_go_through(tmp_path):
