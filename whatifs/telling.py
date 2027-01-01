@@ -567,6 +567,8 @@ def tell(idea, spine, purse, ask, book, more="", second=None):
         if len(again.split()) > n: text = again
         if (n := len(text.split())) < least_words() and not book.has("told_act1"):      # 30 Dec 2026: its voice would be paid and the film held for its length
             FT.refused("telling", f"still too short: {n} words", purse.ep, "fallback"); raise no_more or CW.Held(f"the telling has {n} words after it was told again, and the shortest film needs {least_words()}: held before any voice is bought")
+    for key in ("telling_long", "telling_long2"):      # job 120: a book begun on the version before, which told longer under shortest_words: the longer telling it paid for, and divided its words from, is taken again
+        if book.has(key) and len(str(was := book.get(key, purse, None) or "").split()) > len(text.split()): text = was
     if least_words() <= (n := len(text.split())) < shortest_words(): log(f"comic writing: the telling is short of the aim ({n} words): a note, the film goes on", "WARN", purse.ep)
     if (n := len(text.split())) > ceiling() and (book.has("telling_short") or not book.has("told_act1")):      # RULES 47: one place told anew cannot make a whole story shorter: it is told again, with whole deeds left out
         FT.refused("telling", f"too long: {n} words, and the film's length holds {too_long_words()}", purse.ep)
