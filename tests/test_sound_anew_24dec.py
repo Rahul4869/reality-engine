@@ -68,6 +68,8 @@ def test_the_hand_start_passes_the_films_name_to_it():
     assert 'python -m whatifs.cli remix "${SPECIAL_REHEARSE#sound }"' in step["run"]
 
 def test_a_real_film_put_together_twice_has_the_same_picture_and_another_sound(tmp_path, monkeypatch):
+    from whatifs import storycam as CAM
+    monkeypatch.setattr(CAM, "causes", lambda *a, **k: {})
     st = first(); v = spoken(st); pl = STR.plan(st, v); wd = tmp_path / "made"; wd.mkdir(); n = len(pl["shots"])
     x = np.concatenate([(np.sin(np.arange(int(VO.SR * 0.8)) / 20) * 0.3).astype(np.float32), np.zeros(int(VO.SR * (v["seconds"] - 0.8)), np.float32)]); v["wav"] = str(wd / "voice.wav"); VO._write_wav(v["wav"], x, VO.SR)
     clips = []
@@ -75,6 +77,7 @@ def test_a_real_film_put_together_twice_has_the_same_picture_and_another_sound(t
     a = STR.film(st, v, pl, {"clips": clips, "pictures": clips, "by_code": []}, ID, str(wd)); fid = LAD.keep(ID, str(wd), ST.script(st), pl, v["timeline"])
     row = {"ts": core.iso(), "id": ID, "kind": "short", "title": st["title"], "format": "D", "status": "HELD", "made": core.iso(), "file": "drive:old", "slate": "story:" + st["id"]}; core.store().append("Specials", [row]); LAD.enter(row, footage=fid)
     quiet = copy.deepcopy(st)
+    # (its camera is taken out of the comparison above: a jolt answers a hit, so a film without hits has none)
     for b in quiet["beats"]: b["sound"]["hits"] = []
     monkeypatch.setattr(ST, "first_list", lambda: [quiet]); r = STR.remix(ID, str(tmp_path / "again")); assert r["ok"], r
     md5 = lambda p, what: subprocess.run(["ffmpeg", "-v", "error", "-i", p, "-map", what, "-f", "md5", "-"], capture_output=True, text=True, timeout=120).stdout
