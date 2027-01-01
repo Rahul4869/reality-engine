@@ -47,8 +47,8 @@ def takes(units, lines):
         if not u.get("take") or not any(str(w.get("w") or "").strip() for w in u["words"]): continue
         l = lines[u["line"]]
         if out and out[-1]["take"] == u["take"]: t = out[-1]
-        else: t = {"take": u["take"], "lines": [], "a": u["start"], "text": "", "who": str(u.get("who") or ""), "asked": []}; out.append(t)
-        t["lines"].append(u["line"]); t["b"] = u["end"]; t["text"] = (t["text"] + " " + str(l.get("say") or "")).strip()
+        else: t = {"take": u["take"], "lines": [], "a": u["start"], "text": "", "who": str(u.get("who") or ""), "asked": [], "at": []}; out.append(t)
+        t["at"] += [(str(w["w"]), float(w["s"]), float(w["e"])) for w in u["words"] if str(w.get("w") or "").strip() and w.get("s") is not None and w.get("e") is not None]; t["lines"].append(u["line"]); t["b"] = u["end"]; t["text"] = (t["text"] + " " + str(l.get("say") or "")).strip()
         if (tone := str(l.get("tone") or "").strip()) and tone not in t["asked"]: t["asked"].append(tone)
     return out
 
@@ -83,6 +83,19 @@ def doubts(wav, T, reader=None):
         again = missed(t["text"], [x[2] for x in alone])
         if both := {w: max(v, again[w]) for w, v in first.items() if w in again}: out[n] = both
     return out
+
+GAP_S, GAP_PART, GAP_DB = .1, .6, -45      # a word is cut out of the sound where so long, and so much of its own time, lies so far under the voice
+def gaps(x, rate, T):
+    """{passage number: [words]}: the words in whose own time there is no sound at all (1 Jan 2027: a planted hole of 0.24 s was heard neither by the free reader nor by the ear; measured, it stands out: no spoken word of 156 had more than 0.27 s or, where it was over 0.1 s, 39 % of silence in it). Free, no model. A voice full of them is a wrong clock, not a broken voice: none."""
+    loud = x[np.abs(x) > 1e-3]; out = {}; step = max(1, int(.01 * rate))
+    if not len(loud): return out
+    least = float(np.sqrt(np.mean(np.square(loud, dtype=np.float64)))) * 10 ** (GAP_DB / 20)
+    for n, t in enumerate(T, 1):
+        for w, a, b in t.get("at") or ():
+            s = x[int(a * rate):int(b * rate)]; k = len(s) // step; q = np.sqrt(np.mean(np.square(s[:k * step].reshape(k, step), dtype=np.float64), axis=1)) < least if k else (); most = c = 0
+            for low in q: c = c + 1 if low else 0; most = max(most, c)
+            if most * .01 >= GAP_S and most * .01 >= GAP_PART * (b - a): out.setdefault(n, []).append(_norm(w))
+    return out if sum(map(len, out.values())) <= max(WORST, .05 * sum(len(t.get("at") or ()) for t in T)) else {}
 
 def _cut(wav, a, b, out):
     import soundfile as sf
@@ -183,7 +196,7 @@ def mend(p, lines, units, wd, anew, people=(), ask=None, reader=None):
         from whatifs import governor as G
         wav = os.path.join(wd, "voice.wav"); T = takes(units, lines)
         if not T: return end("its voice has no passages")
-        unsure = doubts(wav, T, reader); words = sheet(T, unsure); one = hearing_inr(T[-1]["b"], len(words)); top = most_inr(); named = None
+        unsure = doubts(wav, T, reader); gone = gaps(*sf.read(wav, dtype="float32"), T); words = sheet(T, unsure); one = hearing_inr(T[-1]["b"], len(words)); top = most_inr(); named = None
         if one <= top and CF._optional(p, "ear on the narrator", top, "voice") and G.extras_allowed(top, kind="film", ref=ep)[0]:
             CF._keep(p)      # written down before the money goes
             try: named = read((ask or _ask)(SYSTEM, words, wav, ep, {"passages": []}), T, unsure)
@@ -191,6 +204,7 @@ def mend(p, lines, units, wd, anew, people=(), ask=None, reader=None):
         else: return end("no room for it in the film's money")
         rec["status"] = "unjudged" if named is None else "heard"
         if named is None: named = alone(unsure)
+        sure = [{"n": n, "fault": "swallowed", "words": " ".join(ws)[:80], "should": "", "gap": True} for n, ws in sorted(gone.items())]; named = (sure + [x for x in named if x["n"] not in gone])[:WORST]      # what is measured needs nobody's opinion
         rec["named"] = named; CF._keep(p)
         if not named: return end("", rec["status"])
         left = top - one; pieces, pairs = {}, []
@@ -205,7 +219,7 @@ def mend(p, lines, units, wd, anew, people=(), ask=None, reader=None):
             new = v["timeline"]["units"]; got = put_in(x0, r, d["units"], q, y, yr, new)
             if got is None: rec["kept"][t["take"]] = "first: the second take did not fit"; continue
             mine = [u for u in d["units"] if u.get("passage") == q]; old = x0[int(mine[0]["start"] * r):int(mine[-1]["end"] * r)]; fresh = y[int(new[0]["start"] * r):int(new[-1]["end"] * r)]
-            pairs.append({"n": x["n"], "k": k, "q": q, "take": t["take"], "old": old, "new": fresh, "y": y, "units": new, "rate": r, "text": t["text"], "asked": x["should"] or ", ".join(t["asked"]), "fault": x["fault"]})
+            pairs.append({"n": x["n"], "k": k, "q": q, "take": t["take"], "old": old, "new": fresh, "y": y, "units": new, "rate": r, "text": t["text"], "asked": x["should"] or ", ".join(t["asked"]), "fault": x["fault"], "gap": x.get("gap")})
         if not pairs: return end("", rec["status"])
         try: liked = better([(x["n"], x["old"], x["new"], x["text"], x["asked"]) for x in pairs], pairs[0]["rate"], wd, ep, ask)
         except Exception as e: liked = {}; log(f"comic film {ep}: nobody said which take is better ({type(e).__name__}: {scrub(e)[:80]})", "WARN", ep)
@@ -213,6 +227,7 @@ def mend(p, lines, units, wd, anew, people=(), ask=None, reader=None):
         for x in pairs:
             lost = _lost(x, wd, reader); new = liked.get(x["n"])
             if lost is not None: new = new and lost[1] <= lost[0] if new is not None else lost[1] < lost[0]      # the free reader's word: a take that loses more words never stays, and where the ear was silent it alone decides
+            if x["gap"]: new = (lost is None or lost[1] <= lost[0]) and not gaps(x["y"], x["rate"], [{"at": [(w["w"], w["s"], w["e"]) for u in x["units"] for w in u["words"] if str(w.get("w") or "").strip()]}])      # a hole in the sound never stays because its feeling was liked
             rec["kept"][x["take"]] = ("new" if new else "first") + ("" if x["n"] in liked else ", unjudged")
             if not new: continue
             d, x0, r = pieces[x["k"]]; x1, units1 = put_in(x0, r, d["units"], x["q"], x["y"], r, x["units"]); pieces[x["k"]] = (dict(d, units=units1, seconds=round(d["seconds"] + (len(x1) - len(x0)) / r, 3)), x1, r); changed.add(x["k"])

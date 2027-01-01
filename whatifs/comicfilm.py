@@ -2021,8 +2021,8 @@ def _covers(p, script, wd):
         for j, (who_, face, x0) in enumerate(((hero, "laugh", 0.30), (other, "scared", 0.72))):
             arr, (ax, ay) = CF.draw(who_, "jump" if j == 0 else "stand", face, "open", 0.75, flip=bool(k) != bool(j)); fig = Image.fromarray(arr, "RGBA")
             x = int((1 - x0 if k else x0) * 1280 - ax); im.paste(fig, (x, low - ay), fig)
-        dr = ImageDraw.Draw(im); font = ImageFont.load_default(size=96); w = dr.textlength(words, font=font); x = 40 if not k else 1280 - 40 - w
-        dr.text((x, 40), words, font=font, fill=(255, 255, 255), stroke_width=6, stroke_fill=(0, 0, 0))
+        dr = ImageDraw.Draw(im); from whatifs import wordplace as WP; x, y, font = WP.on_cover(im, words, 96, 1200, bool(k), font_of=lambda n: ImageFont.load_default(size=n), edge=6, pad=(40, 40))
+        dr.text((x, y), words, font=font, fill=(255, 255, 255), stroke_width=6, stroke_fill=(0, 0, 0))
         f = os.path.join(wd, f"cover{k + 1}.jpg"); im.save(f, quality=92); out.append(f)
     return out
 
@@ -2125,14 +2125,13 @@ def cover_rows(rows):
 def stage_covers(p, script, wd):
     """COVERS covers out of the finished film: the middle frame of its two strongest near shots, a little more colour, its cover words (_cover_words: out of the story while CLICK_RULES_ON, else the title's number or whole words) in the film's own letters at the top."""
     from PIL import Image, ImageDraw, ImageEnhance
-    from whatifs import comicshots as CS, drawn as DR, growth as GR
+    from whatifs import comicshots as CS, growth as GR, wordplace as WP
     with open(os.path.join(wd, "voice.json"), encoding="utf-8") as f: sp = CS.spans(script["rows"], json.load(f)["clock"], FPS)
     num = re.search(r"\d[\d,]*", p["title"]); words = _cover_words(p, script, wd) or _title_words(p["title"], num); out = []; pick = cover_rows(script["rows"]) or [0]
     for k in range(COVERS):
         i = pick[min(k, len(pick) - 1)]; shot = os.path.join(wd, f"cover{k + 1}.png"); subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{(sp[i][0] + sp[i][1]) / 2 / FPS:.3f}", "-i", os.path.join(wd, "film.mp4"), "-frames:v", "1", shot], check=True, timeout=300)
-        im = ImageEnhance.Color(Image.open(shot).convert("RGB").resize((1280, 720), Image.LANCZOS)).enhance(1.15); dr = ImageDraw.Draw(im); font = DR.font(190)
-        while dr.textlength(words, font=font) > 1180 and font.size > 60: font = DR.font(int(font.size * 0.9))
-        dr.text((50 if not k else 1230 - dr.textlength(words, font=font), 30), words, font=font, fill=(255, 210, 63), stroke_width=12, stroke_fill=(23, 15, 28)); os.remove(shot)
+        im = ImageEnhance.Color(Image.open(shot).convert("RGB").resize((1280, 720), Image.LANCZOS)).enhance(1.15); dr = ImageDraw.Draw(im); x, y, font = WP.on_cover(im, words, 190, 1180, bool(k))
+        dr.text((x, y), words, font=font, fill=(255, 210, 63), stroke_width=12, stroke_fill=(23, 15, 28)); os.remove(shot)
         f = os.path.join(wd, f"cover{k + 1}.jpg"); im.save(f, quality=92); out.append(f)
     return out
 

@@ -110,3 +110,24 @@ def test_both_takes_lie_before_the_ear_at_one_level_and_without_a_name(tmp_path)
     def ask(system, prompt, wav, ep, fake): seen.append((prompt, sf.read(wav)[0])); return {"pairs": [{"n": 1, "better": "first"}]}
     got = {ep: VE.better([(4, a, b, "The water stood up.", "awed")], 24000, str(tmp_path), ep, ask)[4] for ep in "ABCDEFGH"}; x = seen[0][1]
     assert abs(np.abs(x[:24000]).mean() - np.abs(x[60000:84000]).mean()) < 1e-3 and not any(w in seen[0][0].lower() for w in ("new", "old take", "again")) and set(got.values()) == {True, False}      # the order is nobody's choice
+
+
+# ------------------------------------------------------------------ 1 Jan 2027: a word cut out of the sound (the paid proof missed it)
+def tone(words, rate=16000):
+    x = np.zeros(int((words[-1][2] + .3) * rate), np.float32)
+    for _w, a, b in words: t = np.arange(int((b - a) * rate)) / rate; x[int(a * rate):int(a * rate) + len(t)] = .2 * np.sin(2 * np.pi * 180 * t)
+    return x
+AT = [(f"word{k}", .5 * k, .5 * k + .4) for k in range(40)]
+
+def test_a_word_cut_out_of_the_sound_is_measured_and_a_pause_or_a_short_stop_in_a_word_is_none():
+    x = tone(AT); T = [{"at": AT[:20]}, {"at": AT[20:]}]; assert VE.gaps(x, 16000, T) == {} == VE.gaps(x * 0, 16000, T)
+    y = x.copy(); y[int(AT[25][1] * 16000):int(AT[25][2] * 16000)] = 0; y[int(AT[3][1] * 16000):int((AT[3][1] + .15) * 16000)] = 0; assert VE.gaps(y, 16000, T) == {2: ["word25"]}      # 0.15 s of 0.4 is a way of speaking
+    assert VE.gaps(x, 16000, [{"at": [(w, a + .41, b + .09) for w, a, b in AT]}]) == {} == VE.gaps(x, 16000, [{}])      # every word silent = the clock is wrong, not the voice
+
+@pytest.mark.parametrize("likes", ["first", None, "new"])
+def test_a_hole_is_spoken_again_though_the_ear_heard_nothing_and_never_stays_for_being_liked(film, monkeypatch, likes):
+    monkeypatch.setattr(VE, "gaps", lambda x, r, T: {3: ["brother"]} if len(T) > 1 else {}); p = paper(f"GAP{likes}"); film(p, {"passages": []}, likes)
+    assert p["voice_ear"]["named"] == [{"n": 3, "fault": "swallowed", "words": "brother", "should": "", "gap": True}] and "brother" in film.sent[3][0] and len(film.sent) == 4 and next(iter(p["voice_ear"]["kept"].values())).startswith("new")
+
+def test_a_second_take_with_a_hole_of_its_own_does_not_stay(film, monkeypatch):
+    monkeypatch.setattr(VE, "gaps", lambda x, r, T: {min(3, len(T)): ["brother"]}); p = paper("GAP4"); film(p, {"passages": []}, "new"); assert list(p["voice_ear"]["kept"].values()) == ["first"]

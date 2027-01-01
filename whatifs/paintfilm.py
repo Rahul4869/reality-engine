@@ -2425,10 +2425,16 @@ def _main_face_ref(script, wd):
     return None
 
 
+def _faces_of(script, i):
+    """The faces the first look named in the painting of shot i: [[x, y, r]], r in parts of its height."""
+    painted = script.get("painted") or {}; shots = painted.get("shots") or []; s = shots[i] if i < len(shots) and isinstance(shots[i], dict) else {}; fields = painted.get("fields") or {}
+    at = [fields.get(str(l.get("place"))) for l in s.get("layers") or [] if isinstance(l, dict) and l.get("place")]; return [[float(v) for v in q[:3]] for f in at if isinstance(f, dict) for q in f.get("eyes") or f.get("faces") or [f.get("face"), f.get("face2")] if isinstance(q, (list, tuple)) and len(q) >= 2]
+
+
 def covers(p, script, wd):
     """The covers of a painted film: BOUGHT loud through the road that stands (LOUD_COVER_ON, the story writer's COVER_IDEAS, inside the film's purse, with the main being's own face sheet as the reference picture). A still of a strongest shot at full size, never a stage drawing, is only the way back when the purse or the seller refuses - and the log says so."""
     from PIL import Image, ImageDraw, ImageEnhance
-    from whatifs import comicfilm as CF, drawn as DR, growth as GR, loudcover as LC, models as M
+    from whatifs import comicfilm as CF, growth as GR, loudcover as LC, models as M, wordplace as WP
     loud_one, why = None, ""
     if on() and LC.on():
         def loud():
@@ -2485,10 +2491,8 @@ def covers(p, script, wd):
         if im.size != (1920, 1080):
             im = im.resize((1920, 1080), Image.LANCZOS)
         dr = ImageDraw.Draw(im)
-        font = DR.font(190)
-        while dr.textlength(words, font=font) > 1780 and font.size > 60:
-            font = DR.font(int(font.size * 0.9))
-        dr.text((50 if not k else 1870 - dr.textlength(words, font=font), 30), words, font=font,
+        x, y, font = WP.on_cover(im, words, 190, 1780, bool(k), _faces_of(script, i))      # never on anybody's eyes
+        dr.text((x, y), words, font=font,
                 fill=(255, 210, 63), stroke_width=12, stroke_fill=(23, 15, 28))
         os.remove(shot)
         f = os.path.join(wd, f"cover{k + 1}.jpg")
