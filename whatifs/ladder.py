@@ -121,7 +121,7 @@ def drop_masters(now=None, st=None, limit=10):
     for r in st.rows("Release_Sheet"): recs.setdefault(r.get("id"), {})[r.get("platform")] = r.get("state")
     for r in st.rows("Specials"):
         if len(gone) >= limit: break
-        refs = [str(r.get(k) or "") for k in ("file", "cover")]; states = recs.get(r.get("id")) or {}
+        refs = [str(r.get(k) or "") for k in ("file", "cover")] + re.findall(r";meta_file=([^;]+)", str(r.get("turns") or "")); states = recs.get(r.get("id")) or {}
         if r.get("kind") != "short" or not r.get("yt_id") or not any(x.startswith("drive:") for x in refs): continue
         if states.get("youtube") != REL.DONE or any(v != REL.DONE for v in states.values()): continue
         t0 = parse_iso((row(r["id"]) or {}).get("posted"))            # the PUBLIC time - the cell `went_public` writes - never `made`

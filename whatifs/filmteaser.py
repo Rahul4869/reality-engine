@@ -156,6 +156,19 @@ def better_pointer(reading):
     return None if key(a) == key(b) else "p1" if key(a) > key(b) else "p2"
 
 
+def meta_reading(release=None, specials=None):
+    """K85: each place apart: per last row of Meta's own file (turns meta_end: full | rest, "" = the question alone) the middle count of plays at hour 48 on Instagram and on Facebook: {(place, end): (Shorts read, plays)}."""
+    import statistics
+    from whatifs.core import safe_rows
+    turn = {str(r.get("id")): str(r.get("turns") or "") for r in (specials if specials is not None else safe_rows("Specials"))}; got = {}
+    for r in release if release is not None else safe_rows("Release_Sheet"):
+        m = re.search(r";meta_end=(\w*)", turn.get(str(r.get("id")), "")); p = r.get("platform")
+        try: n = json.loads(r.get("plays") or "{}").get("48")
+        except (ValueError, TypeError, AttributeError): continue
+        if m and p in ("instagram", "facebook") and n is not None: got.setdefault((p, m[1]), []).append(float(n))
+    return {k: (len(v), statistics.median(v)) for k, v in got.items()}
+
+
 def went_line(rows):
     """The weekly mail: of 1,000 views of a Short how many went on to its film, with a question in letters on its teaser and without one; [] until LEAVE_N Shorts of each kind are read and somebody went.
     JOB 116: and per last row with LEARN_EACH read Shorts, how many went on and how many subscribed."""
@@ -164,6 +177,8 @@ def went_line(rows):
     for e, x in sorted(end_reading(rows, specials).items()):
         if e in END_WORDS and x["n"] >= LEARN_EACH:
             out.append(f"Of 1,000 views of a Short ending on '{END_WORDS[e]}' " + (f"{x['went']:.1f} went on to its film" if x["went"] is not None else "who went on is not read") + f" and {x['subs']:.1f} subscribed ({x['n']} Shorts)")
+    for (place, e), (n, plays) in sorted(meta_reading(specials=specials).items()):
+        if n >= LEARN_EACH: out.append(f"On {place.capitalize()} a Short ending on " + {"full": f"'{META_FULL}'", "rest": f"'{META_FOLLOW}'"}.get(e, "its question alone") + f" had {plays:,.0f} plays after two days ({n} Shorts)")
     turn = {str(r.get("id")): str(r.get("turns") or "") for r in specials}; got = {"1": [], "0": []}
     for r in rows:
         m = re.search(r"(?:^|;)tease_ask=([01])", turn.get(str(r.get("video_key")), ""))
@@ -517,11 +532,46 @@ def last_row(where, then):
 
 
 def end_of(t):
-    """JOB 116: which last row this Short carries, decided once with its teaser: a pointer (p1 | p2) only where it is true - its film public at the Short's hour (no teaser otherwise: plan), its Related video
-    sure to be set (cell RELATED_LINK_SURE: a person sets it in Studio) and its one file going to YouTube alone; else "sub" (YouTube alone), "follow" (Instagram and Facebook alone), "all" (one file for every place)."""
-    where = set(places())
-    if where == {"youtube"} and S("RELATED_LINK_SURE", bool): return t.get("ptr") or "p1"
-    return "sub" if where == {"youtube"} else "follow" if "youtube" not in where else "all"
+    """JOB 116: which last row this Short's file for YouTube carries, decided once with its teaser: a pointer (p1 | p2) only where it is true - its film public at the Short's hour (no teaser otherwise: plan), its Related video
+    sure to be set (cell RELATED_LINK_SURE: a person sets it in Studio); else "sub"; "follow" where it goes to Instagram and Facebook alone. K85: while Meta is connected those two get a file of their own (scenecut.for_meta),
+    so YouTube keeps its pointer; only where that file could not be made does one file go everywhere: "all", no word that is not true on each."""
+    if "youtube" not in places(): return "follow"
+    return (t.get("ptr") or "p1") if S("RELATED_LINK_SURE", bool) else "sub"
+
+
+META_FULL = "FULL FILM: LINK IN PROFILE"           # JOB K85: Meta's true row where IG_PROFILE_LINK_SURE says the link stands in the profile now
+META_FOLLOW = "FOLLOW: THE REST IS COMING"          # JOB K85: Meta's true row where IG_PROFILE_LINK_SURE is not true but more is sure to come (rest_coming)
+META_CUT = {META_FULL: "FULL FILM:\\NLINK IN PROFILE", META_FOLLOW: "FOLLOW:\\NTHE REST IS COMING"}
+
+
+def rest_coming():
+    """Is more sure to come? A hand says so (cell FOLLOW_REST_SURE), or a next long film is written, ordered or in the making on tab Stories."""
+    if S("FOLLOW_REST_SURE", bool): return True
+    try:
+        from whatifs import comicfilm as CF
+        return any(not str(r.get("short_id") or "").strip() for r, _d in CF.papers())
+    except Exception: return False
+
+
+def meta_row():
+    """JOB K85: Meta's one true row: FULL FILM: LINK IN PROFILE only where the cell IG_PROFILE_LINK_SURE says the link stands in the profile, else FOLLOW: THE REST IS COMING only where more is sure to come
+    (rest_coming), else "" (the question or the "then" stands alone). Never YouTube's own buttons (SUBSCRIBE, the Related pointer)."""
+    return META_FULL if S("IG_PROFILE_LINK_SURE", bool) else META_FOLLOW if rest_coming() else ""
+
+
+def needs_meta_file(p):
+    """JOB K85: True only where this Short's teaser must carry a second, Meta-only file: its teaser stands (`tease.way`) and its one master would otherwise go to YouTube, Instagram and Facebook together
+    (release.py sends the master, byte for byte, to every place that is connected). A Short with no teaser, or whose master goes to YouTube alone, keeps one file."""
+    t = (p or {}).get("tease") or {}
+    return bool(t.get("way")) and set(places()) == {"youtube", "instagram", "facebook"}
+
+
+def ending_for(place, t):
+    """JOB K85: the teaser's last words for one place: YouTube exactly as job 116 made it (`ending`); Meta (Instagram, Facebook, one shared file) carries the same question or "then" and, in the same
+    size and place, Meta's own true row (`meta_row`) instead of YouTube's pointer/SUBSCRIBE/FOLLOW - never one of those words, never a word asking for a comment, a tag or a like."""
+    if place != "meta": return ending(t)
+    q = asks(t).upper(); then = str(t.get("then") or "") if t.get("line") is not None and not q else ""; row = meta_row()
+    return q or then, ("full" if row == META_FULL else "rest" if row else "")
 
 
 def ending(t):
@@ -533,27 +583,37 @@ def ending(t):
     return q or (f"{word}\\N{then}" if word else then), (end if word else "")
 
 
-def words_line(t, total):
-    """The teaser's rows, from its first picture to its last: the large row (its question) and under it, smaller, the pointer with its drawn arrow; [] = nothing stands."""
-    a, b = total, total + float(t["s"]); big, end = ending(t); out, y = [], WORDS_Y
+def words_line(t, total, place="youtube"):
+    """The teaser's rows, from its first picture to its last, for one place (JOB K85: "youtube" | "meta"; default unchanged from job 116): the large row (its question, "then", or Meta's true row) and,
+    on YouTube only, under it, smaller, the pointer with its drawn arrow; [] = nothing stands."""
+    a, b = total, total + float(t["s"]); big, end = ending_for(place, t); out, y = [], WORDS_Y
     if end in POINTERS:
         row, h = _letters(POINTERS[end], a, b, y, PTR_PX, arrow=True, cut=POINTER_CUT[end]); out.append(row); y -= h + ROW_GAP
+    elif end in ("full", "rest"):      # Meta's true row, where YouTube's pointer stands
+        row = META_FULL if end == "full" else META_FOLLOW; row, h = _letters(row, a, b, y, PTR_PX, cut=META_CUT[row]); out.append(row); y -= h + ROW_GAP
     if big: out.insert(0, _letters(big, a, b, y)[0])
     return out
 
 
 def turns(p):
-    """What the row keeps of it in its turns: ;tease=a|b|c;tease_at=its start second;tease_line=the film's line used ('' = none);tease_ask=1 where a question of its own stands in letters, else 0;tease_end=its last row."""
+    """What the row keeps of it in its turns: ;tease=a|b|c;tease_at=its start second;tease_line=the film's line used ('' = none);tease_ask=1 where a question of its own stands in letters, else 0;tease_end=its last row;
+    JOB K85: and, only where a second Meta file was made, ;meta_file=its kept name;meta_sha=its checksum (both names, both checksums, on the one row)."""
     t = (p or {}).get("tease") or {}
     if not t.get("way"): return ""
-    return f";tease={t['way']};tease_at={t['at']:.2f};tease_line={'' if t.get('line') is None else t['line']};tease_ask={1 if asks(t) else 0};tease_end={ending(t)[1]}"
+    base = f";tease={t['way']};tease_at={t['at']:.2f};tease_line={'' if t.get('line') is None else t['line']};tease_ask={1 if asks(t) else 0};tease_end={ending(t)[1]}"
+    return base + (f";meta_file={t['meta_file']};meta_sha={t.get('meta_sha', '')};meta_end={ending_for('meta', t)[1]}" if t.get("meta_file") else "")
 
 
-def small(p):
-    """What stands in letters on the teaser, in the list scenecut.captions takes ([] = no teaser): its question, the pointer under it."""
+def turns_again(turns, p):
+    """The row's turns after a mend: what they said of the teaser and of Meta's file goes, what is true now stands."""
+    return re.sub(r";(?:tease\w*|meta_(?:file|sha|end))=[^;]*", "", str(turns or "")) + globals()["turns"](p)
+
+
+def small(p, place="youtube"):
+    """What stands in letters on the teaser, in the list scenecut.captions takes ([] = no teaser), for one place (JOB K85: "youtube" | "meta"; default unchanged from job 116)."""
     t = (p or {}).get("tease") or {}
     if not t.get("way"): return []
-    return words_line(t, float(t["at"]))
+    return words_line(t, float(t["at"]), place)
 
 
 def extra(p):

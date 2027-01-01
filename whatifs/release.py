@@ -596,6 +596,16 @@ def master(row, path=None):
     if not want or have != want: raise RuntimeError(f"the file at hand is not the master of {sid} (its hash is {have[:12]}, the record says {want[:12] or 'nothing'})")
     return p, have
 
+def master_for(row, place, path=None):
+    """JOB K85: the file sent to one place. Instagram and Facebook get the Short's own Meta file where one was made (its row's turns: meta_file, meta_sha), held to its checksum like the master; every other
+    place, and every Short without one, gets the master. Drive silent for a moment raises Unread: that place waits, for YouTube's file has last words that are not true there. A Meta file that is gone for good: the master goes."""
+    turns_ = str(row.get("turns") or ""); m = re.search(r"(?:^|;)meta_file=([^;]+)", turns_); s = re.search(r"(?:^|;)meta_sha=([^;]+)", turns_)
+    if place in ("instagram", "facebook") and m and s:
+        try: return master(dict(row, id=f"{row['id']}_meta", file=m[1], sha=s[1]), None)
+        except Unread: raise
+        except Exception as e: log(f"the Meta file of {row.get('id')} could not be used ({scrub(e)[:100]}): the shared file goes out", "WARN", row.get("id"))
+    return master(row, path)
+
 def cover(row, path=None):
     """The Short's cover on this machine, or '' (switched off, or none was kept: the platforms then pick a frame)."""
     if not S("SHORT_THUMB_ON", bool): return ""
@@ -872,7 +882,7 @@ def _instagram(row, path, digest, cov, tx, rec, now):
             for fid in opened:
                 try: PUB.drive_private(fid)                                      # every file opened for the platform is closed again - the recorded master too (RULING_B10D (5))
                 except Exception as e: log(f"release {row['id']}: Drive file {fid} could not be made private again - it may still be shared: {type(e).__name__} {scrub(e)[:160]}", "ERROR", row["id"], public=PRIVATE_LINE)
-                if f"drive:{fid}" in (str(row.get("file") or ""), str(row.get("cover") or "")): continue      # v12 B10 step 6.2: never delete the recorded master (fake ids are file names)
+                if f"drive:{fid}" in (str(row.get("file") or ""), str(row.get("cover") or "")) or f"=drive:{fid};" in str(row.get("turns") or ""): continue      # v12 B10 step 6.2: never delete the recorded master (fake ids are file names)
                 try: gone = PUB.drive_delete(fid)
                 except Exception as e: gone = False
                 if gone is False: log(f"release {row['id']}: the Drive copy {fid} was not deleted - it stays on Drive", "WARN", row["id"], public=PRIVATE_LINE)
@@ -954,7 +964,7 @@ def _facebook(row, path, digest, cov, tx, rec, now):
             for x in opened:
                 try: PUB.drive_private(x)                                        # every file opened for the platform is closed again - the recorded master too (RULING_B10D (5))
                 except Exception as e: log(f"release {row['id']}: Drive file {x} could not be made private again - it may still be shared: {type(e).__name__} {scrub(e)[:160]}", "ERROR", row["id"], public=PRIVATE_LINE)
-                if f"drive:{x}" in (str(row.get("file") or ""), str(row.get("cover") or "")): continue      # v12 B10 step 6.2: never delete the recorded master (fake ids are file names)
+                if f"drive:{x}" in (str(row.get("file") or ""), str(row.get("cover") or "")) or f"=drive:{x};" in str(row.get("turns") or ""): continue      # v12 B10 step 6.2: never delete the recorded master (fake ids are file names)
                 try: gone = PUB.drive_delete(x)
                 except Exception as e: gone = False
                 if gone is False: log(f"release {row['id']}: the Drive copy {x} was not deleted - it stays on Drive", "WARN", row["id"], public=PRIVATE_LINE)
@@ -1563,7 +1573,10 @@ def _release(sid, path, cov, now):
         if p in wait: _save(sid, p, now, state=RETRY, note=wait[p]); states[p] = RETRY; continue
         if p == "youtube" and not _out(rec) and (rec or {}).get("state") not in FINAL and (off := MON.off_youtube(row)):      # 1 Jan 2027: a film's second Short while YouTube shows ours to nobody
             _save(sid, p, now, state=SKIPPED, note=off); states[p] = SKIPPED; continue
-        states[p] = rec["state"] if rec and rec.get("state") in FINAL else _one(p, row, path, digest, cov, pr, tx, rec, now)
+        if rec and rec.get("state") in FINAL: states[p] = rec["state"]; continue
+        try: mp, md = (path, digest) if p == "youtube" else master_for(row, p, path)      # K85: Instagram and Facebook get their own file where one was made
+        except Unread as e: _save(sid, p, now, state=RETRY, note=f"waiting: {scrub(e)[:120]}"); states[p] = RETRY; continue
+        states[p] = _one(p, row, mp, md, cov, pr, tx, rec, now)
     recs = {r["platform"]: r for r in records(sid)}; yt = str((recs.get("youtube") or {}).get("native_id") or "")
     was = str(row.get("yt_id") or "")
     st.update("Specials", "id", sid, {"yt_id": yt, "ig": str((recs.get("instagram") or {}).get("native_id") or ""), "fb": str((recs.get("facebook") or {}).get("native_id") or ""),
