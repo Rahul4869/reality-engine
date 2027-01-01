@@ -2615,10 +2615,27 @@ def _finish(lid, st, p, long_, script, voice, wd, src, silent, now, joined=False
             got, box = stand_overlay(q, os.path.join(wd, "stand.png"))
             if got and eyes and (top := stand_top(box, eyes)) != STAND_TOP: got, box = stand_overlay(q, os.path.join(wd, "stand.png"), top)
             if got: stand_png = os.path.join(wd, "stand.png"); stood = [(HOOK_S + t / 2, box) for t in range(int(max(0.0, told - HOOK_S) * 2) + 1)]; break
-    ass = captions(said, os.path.join(wd, "captions.ass"), small=film_line or small_writing(script, ep, str(long_.get("title") or ""), silent, total, MEND.last_words(script, p, long_.get("title")), standing=bool(stand_png)), hero=hero_names(script), hook=p.get("hook") or "", eyes=eyes and eyes + stood, hook_box=hook_box)
-    joins = lambda: join(silent, mix, ass, os.path.join(wd, f"{ep}.mp4"), total, hook_png=hook_png, back=not p.get("loops"), stand_png=stand_png, stand_to=film_line[0][0] if film_line else None)
+    def letters(place="youtube"):      # K85: YouTube's file and Meta's (Instagram, Facebook) differ in the letters of the last seconds alone; Meta's true row is never the film's name instead
+        low = TEASE.small(p, place); low = low if low or place == "meta" else small_writing(script, ep, str(long_.get("title") or ""), silent, total, MEND.last_words(script, p, long_.get("title")), standing=bool(stand_png))
+        return captions(said, os.path.join(wd, "captions.ass" if place == "youtube" else "captions_meta.ass"), small=low, hero=hero_names(script), hook=p.get("hook") or "", eyes=eyes and eyes + stood, hook_box=hook_box)
+    ass = letters()
+    joins = lambda place="youtube": join(silent, mix, ass if place == "youtube" else letters(place), os.path.join(wd, f"{ep}.mp4" if place == "youtube" else f"{ep}_meta.mp4"), total, hook_png=hook_png, back=not p.get("loops"), stand_png=stand_png, stand_to=film_line[0][0] if film_line else None)
     out = joins()
+    def for_meta():
+        """K85: Instagram and Facebook get a file of their own, from the same picture and sound: no look, no money. Could it not be made, YouTube's file goes everywhere, so its last words are made true everywhere. True = that happened."""
+        q = p.get("tease") or {}; q.pop("meta_file", None); q.pop("meta_sha", None)
+        if not TEASE.needs_meta_file(p): return False
+        try:
+            other = joins("meta"); bad = STR.seen({"path": other}, "\n".join(u["text"] for u in said), ep)[0] or ("" if _shape(other) == f"{SIZE[0]},{SIZE[1]}" else "it is not upright")
+            if bad: raise ValueError(bad)
+            kept = SH._keep_master(f"{ep}_meta", other, "", now)
+            if not kept.get("file"): raise ValueError("Drive took no copy of it")
+            q.update(meta_file=kept["file"], meta_sha=kept["sha"]); return False
+        except Exception as x:
+            log(f"Short {ep}: the file for Instagram and Facebook was not made ({type(x).__name__}: {scrub(x)[:120]}): one file goes everywhere, its last words true on all", "WARN", ep)
+            q["end"] = "all"; return True
     if joined:
+        if for_meta(): ass = letters(); out = joins()
         text = "\n".join(u["text"] for u in said); lost = CF.missed(out, voices, said)
         return out, said, text, sorted({*lost, *(chk["bad_lines"] if chk and chk["fail"] else ())}), STR.seen({"path": out}, text, ep)[0]
     title = own_title(title_of(long_["title"], p), lid, ep); shot = os.path.join(wd, "cover.png")
@@ -2646,6 +2663,8 @@ def _finish(lid, st, p, long_, script, voice, wd, src, silent, now, joined=False
         out = joins(); bad, found = STR.seen({"path": out}, text, ep); size = _shape(out)
         wrong = bad or ("" if size == f"{SIZE[0]},{SIZE[1]}" else f"its picture is {size or 'not read'}, not upright")
         chk = VH.check_file(out, voices, said); lost = sorted(set(CF.missed(out, voices, said)) | set(chk["bad_lines"] if chk and chk["fail"] else ()))
+    if for_meta(): ass = letters(); out = joins()
+    rec["turns"] = turns_of(lid, p) + TEASE.turns(p)      # with the name and the checksum of Meta's own file
     quiet = hush(out) if out and os.path.isfile(str(out)) else None
     if quiet: log(f"Short {ep}: {quiet}: a note, no Short is held for it", "WARN", ep)
     gf = STR.gate(ep, "short_file", [("story_film", wrong, found, "an upright film of a story's length that moves and does not end in the dark"),

@@ -93,12 +93,13 @@ def test_no_sure_related_link_the_last_row_is_the_reason_to_subscribe(yt_only, s
     _t, p = said(); assert FT.small(p) == [] and end_of(p) == ""      # no then: no bare ask
 
 
-def test_one_file_for_every_app_takes_the_words_true_on_all_the_question_to_the_last_picture_and_no_pointer(yt_only, setting):
-    setting("META_ON", "TRUE")      # the one master file goes to Instagram and Facebook too (release.py): no Related video there
+def test_while_meta_is_connected_youtube_keeps_its_pointer_and_one_file_for_all_carries_only_what_is_true_on_each(yt_only, setting):
+    setting("META_ON", "TRUE")      # K85: Instagram and Facebook get a file of their own
     assert FT.places() == ("youtube", "instagram", "facebook")
-    t, p = go(); rows = FT.small(p)
+    t, p = go(); assert end_of(p) in ("p1", "p2") and len(FT.small(p)) == 2
+    p["tease"]["end"] = "all"; rows = FT.small(p)      # that file could not be made: one file goes everywhere (scenecut.for_meta)
     assert [words(r) for r in rows] == ["WHO PAYS FOR THE KETTLE'S TABLE?"] and rows[0][1] == pytest.approx(t["at"] + t["s"]) and end_of(p) == ""
-    _t, p = said(then="The cat pours tea."); assert [words(r) for r in FT.small(p)] == ["THE CAT POURS TEA."]      # no FOLLOW, no SUBSCRIBE: neither is true on all
+    _t, p = said(then="The cat pours tea."); p["tease"]["end"] = "all"; assert [words(r) for r in FT.small(p)] == ["THE CAT POURS TEA."]      # no FOLLOW, no SUBSCRIBE: neither is true on all
     assert FT.last_row({"youtube"}, "THE CAT POURS TEA.") == "SUBSCRIBE." and FT.last_row({"instagram", "facebook"}, "THE CAT POURS TEA.") == "FOLLOW." and FT.last_row({"youtube", "instagram"}, "X.") == ""
 
 
