@@ -171,8 +171,10 @@ def _moment(monkeypatch, tmp_path, looks):
     def buy_sheet(fid, sheet, wd=None, force=False, **k): return _png(os.path.join(wd, PB.sheet_name(fid, sheet)), 40 + 100 * bool(force))
     def cut(path, sheet, out_dir, **k):
         os.makedirs(out_dir, exist_ok=True)
-        with open(path, "rb") as f, open(os.path.join(out_dir, "f1.png"), "wb") as g: g.write(f.read())
-        return {"faults": [], "fields": [{"name": "f1", "file": os.path.join(out_dir, "f1.png"), "ok": True}], "ground_line": None}
+        names = [str(x["name"]) for x in sheet["fields"]]      # K96 2: a first painting comes back only with every one of its fields
+        for n in names:
+            with open(path, "rb") as f, open(os.path.join(out_dir, f"{n}.png"), "wb") as g: g.write(f.read())
+        return {"faults": [], "fields": [{"name": n, "file": os.path.join(out_dir, f"{n}.png"), "ok": True, "faults": []} for n in names], "ground_line": None}
     def check(files, sheet, look, ep):
         ok, why, missed = looks.pop(0); sheet["_deed"] = missed; return ok, why
     monkeypatch.setattr(PB, "buy_sheet", buy_sheet); monkeypatch.setattr(PB, "cut", cut); monkeypatch.setattr(PB, "_check_moment", check)

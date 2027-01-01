@@ -133,5 +133,5 @@ def test_6_the_call_for_six_counts_in_the_own_line_and_is_asked_once_a_day(tmp_p
     again = OWN.run(NOW, rehearse=True, ask=bad)
     assert asked == [OWN.WRITE_STEP] and not again["ok"] and "asked today" in again["why"]
     OWN.run(NOW + __import__("datetime").timedelta(days=1), rehearse=True, ask=bad); assert len(asked) == 2
-    setting("OWN_SHORTS_INR_MONTH", str(OWN.month_inr(NOW) + OWN.price_inr())); got = OWN.run(NOW + __import__("datetime").timedelta(days=2), rehearse=True, ask=bad)
+    setting("OWN_SHORTS_INR_MONTH", str(OWN.month_inr(NOW + __import__("datetime").timedelta(days=2)) + OWN.price_inr())); got = OWN.run(NOW + __import__("datetime").timedelta(days=2), rehearse=True, ask=bad)
     assert len(asked) == 2 and "do not fit" in got["why"]
