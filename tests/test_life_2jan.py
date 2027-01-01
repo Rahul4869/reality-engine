@@ -176,3 +176,17 @@ def test_no_second_head_stands_at_the_edge_of_the_painting():
     bx, by = WD.bend(gx, gy, [{**down[0], "d": [0, .01]}], 0, A, [head]); x, y = WD.inside(gx, gy, bx, by, A, [head]); assert abs(y - np.clip(by, 0, A)).max() < 1e-6      # a small movement is left as it is
     from pathlib import Path
     assert "BORDER_REFLECT" not in Path(WD.__file__).read_text(encoding="utf-8")
+
+
+def test_a_crown_the_painting_holds_is_not_cut_where_the_camera_rests():
+    for top, n in ((.1, 0), (0.0, 1)):
+        h = [{"who": "K", "at": [.5, .36 if not n else .24], "r": .09, "top": top, "mouth": None}]
+        for name in ("begging", "grief", "stare", "towering", "quiet_talk"):
+            p = R.plan(scene(secs=3.0), eye(heads=h, does=[], lights=[], recipe=name, second=name, speaks=[], land="")); S = p["shots"][-1]; k = S["cam"][-1]
+            assert k[2] - .5 / k[3] <= top + .002, (name, top, k)
+            if n: assert S["par"] < .02      # at the painting's own edge the depth takes nothing away above
+    assert "top" not in R._norm_head({"who": "K", "at": [.5, .3], "r": .09, "top": .6})
+
+
+def test_robes_without_faces_over_somebody_are_looked_under():
+    crowd = [.17, .19, .34, .13]; assert R._faceless([0, .34, .47, 2.9, 0, "io"], crowd) > 2 * R._faceless([0, .34, .56, 2.9, 0, "io"], crowd) > 0
