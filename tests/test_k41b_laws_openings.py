@@ -86,7 +86,7 @@ def test_two_hearings_that_differ_are_added_up_and_a_third_is_never_asked(tmp_pa
     taste = {"Zed": [1, 3], "My mother says": [3, 1], "You have never": [2, 2], "The river stood": [4, 5], "I am the boy": [5, 4]}; turn = []
     def says(row):
         turn.append(1); rank = sorted(range(len(row)), key=lambda k: next(v for w, v in taste.items() if row[k].startswith(w))[len(turn) - 1]); return {"stay": rank[0] + 1, "order": [k + 1 for k in rank], "why": "x"}
-    ask = Ask(pick=says); got = told(tmp_path, ask); assert len(heard(ask)) == 2 and _all(got) == _all(FOUR[1] + " " + REST)      # three of them are equal: the one the writer put first of these
+    ask = Ask(pick=says); got = told(tmp_path, ask); assert len(heard(ask)) == 2 and _all(got) == _all(FOUR[3] + " " + REST)      # three of them are equal: the one of these that keeps the rules of the first seconds, here a "you" at once (1 Jan 2027, openings_law)
     taste["You have never"] = [2, 1.5]; taste["My mother says"] = [4, 1.2]; taste["The river stood"] = [3, 5]; taste["Zed"] = [1, 5.5]; turn.clear()
     ask = Ask(pick=says); got = told(tmp_path, ask, "O5"); assert _all(got) == _all(FOUR[3] + " " + REST)      # second both times: better than one first and one last place
     turn.clear(); none = lambda row: dict(says(row), order=[]); assert _all(told(tmp_path, Ask(pick=none), "O6")) == _all(STORY)      # they differ and name no places: as it was told
@@ -103,7 +103,7 @@ def test_the_second_hearing_stays_under_the_same_eight_rupees_and_without_it_not
 
 def test_a_film_whose_beginning_was_picked_before_keeps_it(tmp_path):
     first = told(tmp_path, Ask(), "O8"); d = tmp_path / "O8"; old = Ask()
-    (d / "openings_first.json").rename(d / "openings_first.was"); (d / "openings_second.json").rename(d / "openings_second.was")
+    (d / "openings_first.json").rename(d / "openings_first.was"); (d / "openings_second.json").rename(d / "openings_second.was"); (d / "openings_law.json").rename(d / "openings_law.was")      # nor did it know the rules of the first seconds
     import hashlib; five = sorted([FIRST.strip()] + FOUR, key=lambda o: hashlib.sha1(f"{IDEA['title']}|{o}".encode()).hexdigest())
     (d / "openings_pick.json").write_text(json.dumps({"result": {"stay": five.index(FOUR[3]) + 1, "why": "x"}, "usual": 0, "most": 0})); (d / "told_act1.json").write_text("{}")
     assert _all(told(tmp_path, old, "O8")) == _all(FOUR[3] + " " + REST) and old.steps() == [] and _all(first) != _all(STORY)
@@ -137,7 +137,7 @@ def test_the_films_own_stop_leaves_them_out_and_holds_nothing(tmp_path):
         def __call__(self, role, prompt, system="", max_tokens=0, episode=None, step="", **kw):
             if step == "telling_reader": gone["rs"] = 10 ** 6
             return super().__call__(role, prompt, system, max_tokens, episode, step, **kw)
-    CW.Book("O3", str(tmp_path / "O3")).get("openings_first", CW.Purse("O3", lambda ep: 0.0, 0, 1e9), lambda: False)      # a story begun before 1 Jan 2027: its listener comes first
+    CW.Book("O3", str(tmp_path / "O3")).get("openings_early", CW.Purse("O3", lambda ep: 0.0, 0, 1e9), lambda: False)      # a story begun before 1 Jan 2027: its listener comes first
     ask = Spent(); got = told(tmp_path, ask, "O3", spent=lambda ep: gone["rs"], stop=1000)
     assert _all(got) == _all(STORY) and "openings" not in ask.steps() and any("openings" in x for x in ask.purse.left)
 
@@ -156,7 +156,7 @@ GIVEN = ("I am the girl who asked the kettle in our kitchen to wait, and it wait
 def test_a_telling_that_came_with_its_idea_stands_word_for_word_and_gets_no_other_openings(tmp_path):
     ask = Ask(); p = CW.Purse("G1", spent=lambda ep: 0.0, keep=0, stop=1e9)
     got = TL.first(dict(IDEA, told=GIVEN), [], p, ask, CW.Book("G1", str(tmp_path / "G1")))
-    assert got == GIVEN and ask.steps() == []
+    assert got == GIVEN and ask.steps() == ["telling_reader"]      # 1 Jan 2027 (telling.listen, given): a listener hears it too; he names no place here, so no letter is changed
 
 
 # ------------------------------------------------------------------ 1. the laws that never arrived

@@ -569,7 +569,7 @@ def listen(idea, spine, text, purse, ask, book, eid="", given=False):
     given: the story came ready. It keeps its own opening (a good writer chose it, the owner saw it), wins where he feels no difference, and no answer ever holds it."""
     who = TK.one(idea, be=True); title = " ".join(str(idea.get("title") or "").split())
     from whatifs import tellexample as EX
-    early = given or book.get("openings_first", purse, lambda: not book.has("telling_read"))      # a story whose listener has already heard it keeps the order it was begun in
+    early = given or book.get("openings_early", purse, lambda: not book.has("telling_read"))      # a story whose listener has already heard it keeps the order it was begun in (its key is its own: as "openings_first" it was read as the first hearing of the openings, and none was ever heard)
     if early and not given: text = openings(idea, spine, text, purse, ask, book, eid)
     best = EX.measure(eid) if who and early else ""
     def prompt(two=False):
@@ -685,11 +685,13 @@ def _stays(said, five):
     order = [int(x) for x in said["order"] if str(x).strip().isdigit()] if isinstance(said.get("order"), list) else []
     return five[int(n) - 1], {five[x - 1]: k for k, x in enumerate(order)} if sorted(order) == list(range(1, len(five) + 1)) and order[0] == int(n) else {}
 
-def _both(one, two, mine):
-    """Of two hearings of the same beginnings in opposite orders: the one he stays at both times; else the best of both places added up, a draw going to the one the writer put first (mine = his own order, the telling's first)."""
+def _both(one, two, mine, told):
+    """Of two hearings of the same beginnings in opposite orders: the one he stays at both times; else the best of both places added up, a draw going to the first of `mine`. On any doubt `told`, the telling's own: no second answer, no whole order,
+    or all of them equal (he loves a place in the list, not a beginning)."""
     (a, pa), (b, pb) = one, two
-    if a == b: return a or mine[0]
-    return min(mine, key=lambda o: pa[o] + pb[o]) if a and b and pa and pb else mine[0]
+    if a == b: return a or told
+    if not (a and b and pa and pb): return told
+    sums = {o: pa[o] + pb[o] for o in mine}; return min(mine, key=sums.get) if len(set(sums.values())) > 1 else told
 
 def _first_rules(opening, rest):
     """What of the rules of the first seconds (clickrules.first_faults) the words of this opening break: until now a note after the film was finished."""
@@ -739,7 +741,7 @@ def openings(idea, spine, text, purse, ask, book, eid=""):
             said[key] = book.get(key, purse, once); return _stays(said[key], row)
         one = hear("openings_first", five)
         if one[0] is None: return text
-        best = _both(one, hear("openings_second", five[::-1], True), sorted(dict.fromkeys([first] + others), key=lambda o: lawful and bool(_first_rules(o, rest))))      # a draw goes to one that keeps the rules of the first seconds
+        best = _both(one, hear("openings_second", five[::-1], True), sorted(dict.fromkeys([first] + others), key=lambda o: lawful and bool(_first_rules(o, rest))), first)      # a draw goes to one that keeps the rules of the first seconds
         if best == first: return text
         log(f"comic writing: another opening keeps the listener, heard in both orders ({' '.join(str(said['openings_first'].get('why') or '').split())[:120]})", "INFO", purse.ep)
         return f"{best} {rest}"

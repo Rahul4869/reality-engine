@@ -196,7 +196,7 @@ def test_the_writer_of_the_openings_hears_the_rules_and_the_lawful_ones_stand_fi
     setting("OPENINGS_ON", "TRUE"); ask = Ask({}); told(tmp_path, ask); order, pick = ask.of("openings")["prompt"], ask.of("openings_pick")["prompt"]
     assert "THE FIRST PASSAGE BREAKS THIS, yours never do:\n- no 'you' inside 5 s" in order
     assert "how our best told story begins (never one of the choices)\nShe rang the bell once" in pick and "WHAT FOLLOWS EACH OF THEM\n" in pick and pick.index("WHAT FOLLOWS") < pick.index("THE BEGINNINGS")
-    assert ask.steps() == ["telling", "openings", "openings_pick", "telling_reader"]
+    assert ask.steps() == ["telling", "openings", "openings_pick", "openings_pick", "telling_reader"]      # heard in both orders (1 Jan 2027, telling._both)
     rest = " ".join(parts()[1:]); assert TL._first_rules("You lift the kettle and it sings at you.", rest) == [] and TL._first_rules("He lifts the kettle and it sings.", rest)
 
 
