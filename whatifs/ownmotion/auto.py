@@ -7,6 +7,7 @@ import numpy as np, cv2, math; from puppet import *; import puppet, fx, find
 A_ = np.float64; VC = A_((VW / 2, VH / 2)); GW, GH = (428, 241) if VW > VH else (241, 428); FPS = 24; AMT = [1.]      # AMT: the self-check lessens the movement when a picture is not as beautiful as the painting
 FULL, NEAR, FACE, LONG = 2.0, 1.6, 2.0, 2.5      # the crop law: the whole painting for two seconds; then up to 1.6 times; up to 2.0 only for a face or a hand and 2.5 seconds at most
 # what a feeling does to a face, in shares of the head's half width: brow inside, outside, both (up +), lid, size of the eyes, corners of the mouth, a shut mouth opens, width and height of the mouth
+FLOOR = dict(face=.08, arm=.50, head=.20, turn=.12, body=.30)      # in radii of the head: under all of them a scene is not acted (Person.acted)
 MO = dict(angry=dict(bi=-.085, bo=.03, by=-.015, lid=.22, mc=-.05, mw=.95, mh=1.25), afraid=dict(bi=.09, bo=-.01, by=.05, big=1.12, mc=-.05, mo=.13, mw=.9, mh=1.25), amazed=dict(bi=.03, bo=.04, by=.10, big=1.15, mo=.17, mw=.84, mh=1.35), sad=dict(bi=.10, bo=-.05, by=.01, lid=.25, mc=-.08, mw=.9, mh=.85), happy=dict(by=.06, bo=.01, lid=.10, mc=.11, mw=1.2, mh=1.15), strain=dict(bi=-.09, by=-.03, lid=.34, mc=-.06, mw=1.15, mh=1.05), calm=dict(by=.05, mc=.04, big=1.04))
 MZ = dict(bi=0., bo=0., by=0., lid=0., big=1., mc=0., mo=0., mw=1., mh=1.); WIDE = ("swing",)
 def ease(t, at, dur, wind=.16, over=.07):
@@ -121,9 +122,9 @@ class Person:
         a, b = s.p.get("feels"), s.p.get("becomes") or s.p.get("feels"); a, b = a if a in MO else "calm", b if b in MO else "calm"; v = ease(t, s.b1, .26, .10, .18); w = (.68 * v + .34 * o["v2"]) * (1 if s.actor else .8) + .05 * o["breath"] + .18 * o["tr"] * noise(t, 6, 300 + s.i) * o["on"]; M = {}
         for q, z in MZ.items(): A, B = MO[a].get(q, z), MO[b].get(q, z); M[q] = z + ((B - z) - (.55 * (A - z) if a != b else 0)) * w
         return M
-    def face(s, st, t, P, o, g):
-        if not s.feat: return
-        e = s.mood(t, o); A, tt = s.f.headmat(P); r = s.r; ev = A_((.11 * np.clip(o["ex"], -1, 1), .07 * np.clip(o["ey"], -1, 1))) * r; L = blink(t, s.blinks, 0.); mid = np.mean([f["c"] for f in s.feat if f["kind"] == "eye"] or [s.c], 0); ne = sum(f["kind"] == "eye" for f in s.feat)
+    def parts(s, t, o, g):
+        """every painted part of the face at t: (part, how far from its painted place, width, height, angle, shut, bend, how far open)"""
+        e = s.mood(t, o); r = s.r; ev = A_((.11 * np.clip(o["ex"], -1, 1), .07 * np.clip(o["ey"], -1, 1))) * r; L = blink(t, s.blinks, 0.); mid = np.mean([f["c"] for f in s.feat if f["kind"] == "eye"] or [s.c], 0); ne = sum(f["kind"] == "eye" for f in s.feat)
         for f in sorted(s.feat, key=lambda f: ("mouth", "eye", "brow").index(f["kind"])):
             d = (f["c"] - s.c) / s.half; b = max(0., 1 - float(d @ d)) ** .8; off = b * g * 1.25; sx = sy = 1.; ang = bend = gap = 0.; line = False
             if f["kind"] == "eye":
@@ -140,8 +141,24 @@ class Person:
                     if say > .05: sy = mix(sy, (.42 + .8 * q) * max(1., sy), say); sx = mix(sx, (1.08 - .2 * q) * sx, say)
                     else: sy *= 1 + .07 * o["on"] * noise(t, 2.4, 500 + s.i)
                 else: sy = 1.; gap = r * max(e["mo"], .24 * q * say)
-            if gap > .035 * r: s.hole(st, f, A, tt, off, gap, sx)
+            yield f, off, sx, sy, ang, line, bend, gap
+    def face(s, st, t, P, o, g):
+        if not s.feat: return
+        A, tt = s.f.headmat(P)
+        for f, off, sx, sy, ang, line, bend, gap in s.parts(t, o, g):
+            if gap > .035 * s.r: s.hole(st, f, A, tt, off, gap, sx)
             else: s.stamp(st, f, A, tt, off, sx, sy, ang, line, bend)
+    def acted(s, T):
+        """how far this person acts, in radii of the head, measured on the person's own body: the camera, blinks, the eyes' wandering, breath and a sway of the whole figure do not count. face = the brow or mouth that goes farthest from its
+        painted form, arm = the wrist against its own trunk, head = the crown against the trunk, turn = how far the face goes round on the ball of the head, body = the head against the place on which the person stands"""
+        b = dict(face=0., arm=0., head=0., turn=0., body=0.); F0 = None
+        for i in range(int(T * 12) + 1):
+            t = i / 12; P, o = s.pose(t); F = [(f["w"], f["h"], off, sx, sy, ang, bend, gap) for f, off, sx, sy, ang, line, bend, gap in (s.parts(t, {**o, "ex": 0., "ey": 0.}, A_((0., 0.))) if s.feat else ()) if f["kind"] != "eye"]
+            up = P["neck"] - P["hip"]; w = math.atan2(up[1], up[0]); R = A_(((math.cos(w), math.sin(w)), (-math.sin(w), math.cos(w)))); q = dict(arm=[R @ (P["wr" + z["z"]] - P["neck"]) for z in s.arms if "wr" + z["z"] in P], head=[R @ (P["head"] - P["neck"])], turn=[np.broadcast_to(np.float64(s.verts(t, P, o)[1]), (2,))], body=[P["head"] - P["low"]])
+            if F0 is None: F0, q0 = F, q; continue
+            b["face"] = max([b["face"], *(float(np.hypot(*(x[2] - y[2])) + abs(x[3] - y[3]) * x[0] / 2 + abs(x[4] - y[4]) * x[1] / 2 + abs(math.sin(math.radians(x[5] - y[5]))) * x[0] / 2 + abs(x[6] - y[6]) + abs(x[7] - y[7])) / s.r for x, y in zip(F, F0))])
+            for k in q: b[k] = max([b[k], *(float(np.hypot(*(x - y))) / s.r for x, y in zip(q[k], q0[k]))])
+        return {k: round(v, 3) for k, v in b.items()}
     def hole(s, st, f, A, tt, off, gap, sx):
         """a shut mouth that opens: ink outline, dark inside, tongue"""
         c = f["c"] + off + (0, .30 * gap); w = float(np.clip(f["w"] * .8, .10 * s.r, .30 * s.r)) * sx; h = gap / 2; a = np.linspace(0, TAU, 41); q = np.stack([w * np.cos(a), h * np.sin(a) * np.where(np.sin(a) < 0, .8, 1.15)], 1); z = A_(st.to((c + q) @ A.T + tt, s.d)); tg = A_(st.to((c + A_((0, h * .95)) + np.stack([w * .62 * np.cos(a), h * .62 * np.sin(a)], 1)) @ A.T + tt, s.d)); th = .030 * s.r * st.k * st.cam.z; x0, y0 = np.maximum(0, np.floor(z.min(0) - th - 2)).astype(int); x1, y1 = np.ceil(z.max(0) + th + 3).astype(int); x1, y1 = min(st.W, x1), min(st.H, y1)
@@ -320,10 +337,14 @@ def main():
             if s.aim: m = cv2.resize(s.seen, OUT, interpolation=cv2.INTER_AREA)[..., None] > .5; im = np.where(m, im, ref)      # only what is seen in the glass went
             r = beauty.ratio(im, ref); B.append(dict(t=round(i / FPS, 2), **{q: round(v, 3) for q, v in r.items()}))
         return B, max(q.stretch(i / 12.) for q in s.P for i in range(0, int(s.T * 12), 2)) if s.P else 0.
+    def dull():
+        """acting in name only: nobody's face changes and nobody's head, arm or body goes anywhere. A thing that glides and the view in a glass are their own deed"""
+        rep["acted"] = [dict(who=q.p.get("who"), does=q.actor, **q.acted(s.T)) for q in s.P]; return bool(s.P) and s.act not in ("glide", "aim") and not any(q[k] >= v for q in rep["acted"] for k, v in FLOOR.items())
     for a in (1., .7, .45):
         AMT[0] = a; B, far = look(10); low = [b for b in B if min(b["detail"], b["light"], b["colour"]) < .90]; rep.setdefault("tries", []).append(dict(amount=a, low=len(low), of=len(B), stretch=round(far, 3)))
         if len(low) <= .04 * len(B) and far < .05: break
     else: rep["movement"], rep["refused"] = "", "the moved picture does not stay as beautiful as the painting" if low else "a body would be pulled out of its shape"; json.dump(rep, open(rp, "w"), indent=1); print(json.dumps(rep)); return
+    if dull(): rep["movement"], rep["refused"] = "", "nobody would act: only the camera and the breath would move"; json.dump(rep, open(rp, "w"), indent=1); print(json.dumps(rep)); return
     p = sp.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{OUT[0]}x{OUT[1]}", "-r", str(FPS), "-i", "-", "-vf", "scale=out_color_matrix=bt709:out_range=tv", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv", "-c:v", "libx264", "-crf", "13", "-preset", "medium", "-pix_fmt", "yuv420p", out], stdin=sp.PIPE); last, still, worst = None, 0, 0
     for i in range(N):
         im = s.frame(st, i / FPS); p.stdin.write(im.tobytes()); q = cv2.resize(im, (VW // 8, VH // 8), interpolation=cv2.INTER_AREA).astype(np.int16)
