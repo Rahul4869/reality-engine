@@ -79,3 +79,14 @@ def test_the_engine_draws_all_three_in_one_scene(tmp_path):
     S = p["shots"]
     for i, s in enumerate(S):
         n = round(((S[i + 1]["at"] if i + 1 < len(S) else 5.5) - s["at"]) * 12); assert D.frame(s, 0, n).shape == D.frame(s, n - 1, n).shape == (180, 320, 3)
+
+
+def test_the_thing_a_sentence_turns_on_is_ordered_into_its_painting():
+    from whatifs import flowplan as FP
+    said = lambda t: [(w, i * .3) for i, w in enumerate(t.split())]
+    got = FP.named_thing(said("It found your phone, and charged it to a hundred percent."), "He stands on the pier."); assert got[0] == "phone" and not got[2] and "screen" in got[1]
+    assert FP.named_thing(said("The clock stopped at midnight."), "A tall clock over the square.")[2]
+    for t in ("He took his phone.", "They watch ten birds.", "Nine men stood there."): assert FP.named_thing(said(t), "") is None, t      # named, but nothing on it changes; a watch that is no thing
+    from pathlib import Path
+    text = Path(FP.__file__).read_text(encoding="utf-8"); assert "named_thing(spoken, first)" in text
+    for _said, how in FP.THINGS.values(): assert not any(w in how.split() for w in ("no", "not", "without", "number", "letters"))      # the painter paints whatever is named
