@@ -326,4 +326,4 @@ def test_stagesound_takes_the_scored_music_and_the_rooms_stay_in_the_silence(mon
 def test_the_switch_ships_on_beside_comic_on():
     assert core.DEFAULTS["SCORE_ON"][0] == "TRUE"
     keys = list(core.DEFAULTS)
-    assert keys[keys.index("COMIC_ON") + 1:keys.index("COMIC_ON") + 5] == ["OWN_SCENES_ON", "WHOLE_LOOK_ON", "SAIDSEEN_ON", "SCORE_ON"]      # the switches of the same day, joined 27 Dec 2026
+    assert keys[keys.index("COMIC_ON") + 1:keys.index("COMIC_ON") + 6] == ["OWN_SCENES_ON", "WHOLE_LOOK_ON", "SAIDSEEN_ON", "PLAY_MUSIC_ON", "SCORE_ON"]      # the switches of the same day, joined 27 Dec 2026; PLAY_MUSIC_ON beside them since 1 Jan 2027
