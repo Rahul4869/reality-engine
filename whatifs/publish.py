@@ -1472,7 +1472,7 @@ def reel_there(platform, words, since):
             what = f"{S('IG_USER_ID')}/media" if platform == "instagram" else f"{S('FB_PAGE_ID')}/video_reels"
             j = requests.get(gv() + what, headers=MH(), params={"fields": f"id,{key}", "limit": 50, **({"since": int(since.timestamp()) - 3600} if since else {})}, timeout=30).json()
             from whatifs import meta_keys as MK
-            if MK.rejected(j): MK.mark_dead(MK.PAGE)      # the next tick waits for a new key instead of leaving the Reel out
+            if MK.rejected(j): MK.mark_dead(MK.PAGE, platform=platform)      # job 107 (2): that platform's call; the next tick waits for a new key instead of leaving the Reel out
             got = j["data"]
         mid = next((str(m["id"]) for m in got if any(w and _same(m.get(key), w) for w in words)), "")
         trial = platform == "instagram" and S("IG_TRIAL_REELS_ON", bool)

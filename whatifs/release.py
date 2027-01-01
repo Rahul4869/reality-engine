@@ -1028,7 +1028,7 @@ def _one(platform, row, path, digest, cov, pr, tx, rec, now):
         bad = fit(platform, pr)
         if bad and not (rec or {}).get("native_id"):                                 # the file does not fit this platform: it is not sent there, and never cut to fit
             _save(sid, platform, now, state=SKIPPED, note="; ".join(bad)[:300], receipts={"fit" if platform != "youtube" else "short": [SKIPPED, "; ".join(bad)[:200]]}); return SKIPPED
-        if platform != "youtube" and MK.dead(MK.PAGE, now):
+        if platform != "youtube" and MK.dead(MK.PAGE, now, platform):      # job 107 (2): the whole key, or this platform's own calls
             return _wait_for_meta(sid, platform, rec, now)
         if platform != "youtube": rec = _ask_reel(platform, sid, rec, now)            # ONEPOST: sent before and no answer kept - asked first
         if platform != "youtube" and not _out(rec):                                   # C2: the same file (its hash) already out there under another record: never sent twice on one platform
@@ -1044,7 +1044,7 @@ def _one(platform, row, path, digest, cov, pr, tx, rec, now):
         return stt
     except Exception as e:
         if platform != "youtube" and (isinstance(e, MK.Rejected) or re.search(r"['\"]code['\"]\s*:\s*190\b", str(e))):
-            MK.mark_dead(MK.PAGE)
+            MK.mark_dead(MK.PAGE, platform=platform)      # job 107 (2): only the platform whose call was refused waits
             return _wait_for_meta(sid, platform, rec, now)
         if type(e).__name__ == "Refused":        # T11 of job 26: the door to the public said no - not a try, nothing sent; asked again at the next pass
             _save(sid, platform, now, state=RETRY, tries=tries, note=f"held at the door: {scrub(e)[:200]}"); return RETRY
@@ -1310,7 +1310,7 @@ def _there(row, have, now):
     for p, key in (("instagram", "caption"), ("facebook", "description")):
         rec = have.get(p) or {}; t = _asked(rec)
         if not t or _out(rec) or rec.get("state") in FINAL: continue
-        if MK.dead(MK.PAGE, now):
+        if MK.dead(MK.PAGE, now, p):
             wait[p] = META_WAIT
             continue
         try:

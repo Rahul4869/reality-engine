@@ -49,10 +49,19 @@ def row_for(key):
     return next((r for r in store().rows("Expiry_Calendar") if r.get("item") == ITEMS[key]), {})
 
 
-def dead(key, now=None):
+PLATFORMS = ("instagram", "facebook")      # job 107 (2): a Page key refused on ONE platform's call waits on that platform alone (tag meta-dead:<platform>)
+
+
+def dead(key, now=None, platform=None):
+    """Is the key dead (marked, or past its end)? platform = is it dead for that platform's calls (job 107 (2)): the whole key, or that platform alone."""
     row = row_for(key)
     end = ends_at(row)
-    return DEAD in tags(row) or bool(end and end <= (now or now_utc()))
+    return DEAD in tags(row) or bool(end and end <= (now or now_utc())) or bool(platform) and f"{DEAD}:{platform}" in tags(row)
+
+
+def dead_on(row):
+    """Job 107 (2): the platforms whose own call was refused while the key itself is not marked dead."""
+    return [p for p in PLATFORMS if f"{DEAD}:{p}" in tags(row)]
 
 
 class Rejected(RuntimeError):
@@ -70,15 +79,17 @@ def check_reply(reply):
         raise Rejected("Meta refused the key")
 
 
-def mark_dead(key, row=None):
+def mark_dead(key, row=None, platform=None):
+    """The key is refused: on every call (platform None), or on one platform's call only (job 107 (2): Instagram's 190 stops Instagram, never Facebook)."""
     row = row or row_for(key)
     if not row:
         from whatifs import caretaker as CT
         CT.ensure_expiry_seed()
         row = row_for(key)
-    if DEAD not in tags(row):
+    mark = f"{DEAD}:{platform}" if platform else DEAD
+    if mark not in tags(row):
         store().update("Expiry_Calendar", "item", row["item"],
-                       {"reminded": ",".join([t for t in tags(row) if t] + [DEAD])})
+                       {"reminded": ",".join([t for t in tags(row) if t] + [mark])})
 
 
 ASKED = "meta-asked:"
@@ -97,18 +108,27 @@ def ask_again(key, row, now):
     answered: the key works. A refusal keeps it dead; anything else is unknown and asked again tomorrow."""
     end = ends_at(row)
     mark = f"{ASKED}{now:%Y-%m-%d}"
-    if not (DEAD in tags(row) or bool(end and end <= now)) or mark in tags(row) or not env(key) or (key == WA and not env("WA_PHONE_ID")):
+    whole = DEAD in tags(row) or bool(end and end <= now); parts = dead_on(row) if key == PAGE else []
+    if not (whole or parts) or mark in tags(row) or not env(key) or (key == WA and not env("WA_PHONE_ID")):
         return False
     from whatifs.core import S
     version, who = (S("META_GRAPH_VERSION"), "me") if key == PAGE else (S("WA_GRAPH_VERSION"), env("WA_PHONE_ID"))
     row = dict(row, reminded=",".join([t for t in tags(row) if t and not t.startswith(ASKED)] + [mark]))
     store().update("Expiry_Calendar", "item", row["item"], {"reminded": row["reminded"]})
-    try:
-        reply = _get(f"https://graph.facebook.com/{version}/{who}", env(key))
-        body = reply.json()
-        answered = reply.status_code == 200 and isinstance(body, dict) and bool(body.get("id"))
-    except Exception:
-        return False
+    def answers(what):
+        try:
+            reply = _get(f"https://graph.facebook.com/{version}/{what}", env(key)); body = reply.json()
+            return reply.status_code == 200 and isinstance(body, dict) and bool(body.get("id"))
+        except Exception:
+            return False
+    if parts and not whole:      # job 107 (2): the same KIND of call that was refused, a free reading one (the account's own id), never a post; /me answers for a key Instagram refuses
+        back = [p for p in parts if (acc := str(S("IG_USER_ID" if p == "instagram" else "FB_PAGE_ID") or "").strip()) and answers(acc)]
+        if not back: return False
+        row = dict(row, reminded=",".join(t for t in tags(row) if t not in {f"{DEAD}:{p}" for p in back}))
+        store().update("Expiry_Calendar", "item", row["item"], {"reminded": row["reminded"]})
+        if dead_on(row): return False      # the other platform still waits: its one alarm stays
+        observed(key, dict(row, reminded=row["reminded"] + "," + DEAD), None); return True
+    answered = answers(who)
     if answered:
         observed(key, row, None)
     return answered
@@ -140,7 +160,8 @@ def remind(key, row, now):
     """Keep one card per key and send one copy of each reminder by email."""
     from whatifs import notify as NT
     end = ends_at(row)
-    stopped = DEAD in tags(row) or bool(end and end <= now)
+    parts = dead_on(row) if key == PAGE else []
+    stopped = DEAD in tags(row) or bool(end and end <= now) or bool(parts)      # job 107 (2): one platform refused = ONE alarm too
     if not end and not stopped:
         return []
     left = (end.date() - now.date()).days if end else 0
@@ -150,7 +171,7 @@ def remind(key, row, now):
     mark = f"meta-{band}:{iso(end) if end else 'unknown'}"
     if mark in tags(row):
         return []
-    name = NAMES[key]
+    name = NAMES[key] if not parts or DEAD in tags(row) or (end and end <= now) else " and ".join(p.capitalize() for p in parts)
     if stopped:
         opening = (f"Your key for {name} has stopped working. Posts on {name} wait while YouTube carries on."
                    if key == PAGE else "Your WhatsApp key has stopped working. WhatsApp messages wait while YouTube carries on.")

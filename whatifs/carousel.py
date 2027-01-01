@@ -88,7 +88,7 @@ def post(ep, resuming=False):
     row = next((r for r in st.rows("Carousels")
                 if r.get("episode_id") == ep and r.get("status") == status), None)
     if not row: return None
-    if MK.dead(MK.PAGE):
+    if MK.dead(MK.PAGE, platform="instagram"):
         if row.get("status") != REL.CAROUSEL_WAIT:
             st.update("Carousels", "episode_id", ep, {"status": REL.CAROUSEL_WAIT})
         return None
@@ -121,7 +121,7 @@ def post(ep, resuming=False):
         mid = PUB._ig_finish(ig, p["id"])
         st.update("Carousels", "episode_id", ep, {"status": "POSTED", "ig_id": str(mid)}); return mid
     except MK.Rejected:
-        MK.mark_dead(MK.PAGE)
+        MK.mark_dead(MK.PAGE, platform="instagram")      # job 107 (2): a carousel is Instagram's call
         st.update("Carousels", "episode_id", ep, {"status": REL.CAROUSEL_WAIT})
         return None
     except Exception as e:

@@ -1,6 +1,6 @@
 """The money governor: hard monthly cap with a pre-flight gate, per-episode estimates, the extras guard and the breakout fund. See docs/CURRENT/SYSTEM.md."""
 import contextlib, datetime as dt, json, re, threading
-from whatifs.core import DEFAULTS, S, store, month_spend, unread_costs, lifetime_spend_usd, now_utc, set_setting, log, month_key, scrub
+from whatifs.core import cost_rows, DEFAULTS, S, store, month_spend, unread_costs, lifetime_spend_usd, now_utc, set_setting, log, month_key, scrub
 
 
 def money_num(s):
@@ -162,7 +162,7 @@ BREAKOUT_EP_PREFIX = "BRK"      # follow-ups produced for a breakout use episode
 
 def breakout_spend_inr():
     mk = now_utc().strftime("%Y-%m"); tot = 0.0; pre = _prefixes("BREAKOUT_ITEMS")
-    for r in store().rows("Cost_Log"):
+    for r in cost_rows(store().rows("Cost_Log")):
         if r.get("basis") == "summary" or not str(r.get("ts", "")).startswith(mk): continue
         key = f"{r.get('role') or ''} {r.get('item') or ''}".lower()
         if str(r.get("episode_id") or "").startswith(BREAKOUT_EP_PREFIX) or any(key.startswith(x) or f" {x}" in key for x in pre):
@@ -180,7 +180,7 @@ def quality_fund_inr():
 
 def quality_spend_inr():
     mk = now_utc().strftime("%Y-%m"); tot = 0.0; pre = _prefixes("QUALITY_ITEMS")
-    for r in store().rows("Cost_Log"):
+    for r in cost_rows(store().rows("Cost_Log")):
         if r.get("basis") == "summary" or not str(r.get("ts", "")).startswith(mk): continue
         key = f"{r.get('role') or ''} {r.get('item') or ''}".lower()
         if any(key.startswith(x) or f" {x}" in key for x in pre):
@@ -305,7 +305,7 @@ def _push_more_inr():
 def month_spend_of(prefixes, mk=None):
     """v9.4a: this month's spend (mk: another month's) on Cost_Log rows whose role or item starts with one of the prefixes (earmarked lines, growth extras)."""
     mk = mk or now_utc().strftime("%Y-%m"); tot = 0.0
-    for r in store().rows("Cost_Log"):
+    for r in cost_rows(store().rows("Cost_Log")):
         if r.get("basis") == "summary" or not str(r.get("ts", "")).startswith(mk): continue
         key = f"{r.get('role') or ''} {r.get('item') or ''}".lower()
         if any(key.startswith(p) or f" {p}" in key for p in prefixes):
@@ -327,7 +327,7 @@ def maint_inr():
     """The maintenance part: its users are the month's builds and the overhead roles with no cap of their own (costguard.UNCAPPED). Never under MAINT_FLOOR_INR (or its cell, where that is lower)."""
     def used():
         from whatifs import costguard as CG
-        mk = _last_month_key(); return sum(float(r.get("inr") or 0) for r in store().rows("Cost_Log") if r.get("basis") != "summary" and str(r.get("ts", "")).startswith(mk)
+        mk = _last_month_key(); return sum(float(r.get("inr") or 0) for r in cost_rows(store().rows("Cost_Log")) if r.get("basis") != "summary" and str(r.get("ts", "")).startswith(mk)
                                            and (str(r.get("item") or "") == BUILD_ITEM or str(r.get("role") or "") in CG.UNCAPPED))
     cell = max(0.0, S("BUDGET_MAINT_RESERVE_INR", float)); return max(min(cell, MAINT_FLOOR_INR), _pocket(cell, used))
 
@@ -337,7 +337,7 @@ def earmark_inr():
 
 def specials_inr():
     def used():
-        mk = _last_month_key(); return sum(float(r.get("inr") or 0) for r in store().rows("Cost_Log") if r.get("basis") != "summary" and str(r.get("ts", "")).startswith(mk)
+        mk = _last_month_key(); return sum(float(r.get("inr") or 0) for r in cost_rows(store().rows("Cost_Log")) if r.get("basis") != "summary" and str(r.get("ts", "")).startswith(mk)
                                            and (str(r.get("episode_id") or "").startswith("SP") or str(r.get("role") or "") == "special"))
     return _pocket(S("SPECIALS_EARMARK_INR", float), used)
 
@@ -637,7 +637,7 @@ def builds_spent_inr():
     """This month's build rows (Cost_Log item build_claude), in rupees. Its own reading (month_spend_of's rule, this item only): a reader of
     the growth or earmark lines is never asked for it."""
     mk = now_utc().strftime("%Y-%m"); tot = 0.0
-    for r in store().rows("Cost_Log"):
+    for r in cost_rows(store().rows("Cost_Log")):
         if r.get("basis") == "summary" or not str(r.get("ts", "")).startswith(mk) or str(r.get("item") or "") != BUILD_ITEM: continue
         try: tot += float(r.get("inr") or 0)
         except (TypeError, ValueError): pass
@@ -1042,14 +1042,14 @@ def trial_starts(own=0.0):
     has used trial_most() less TRIAL_END_INR - and the makers' door (pictures, clips, voice, sounds) sooner, by what the looks at the finished film may cost.
     What an earlier, broken trial cost counts too: the Cost_Log rows of the launch slate's Shorts. own = the rupees he said for the one film the pipeline invents itself: its own stop, its own tries."""
     st = store(); ids = {str(r.get("id")) for r in st.rows("Specials") if trial_row(r, bool(own))}
-    past = sum(float(r.get("inr") or 0) for r in st.rows("Cost_Log") if r.get("basis") != "summary" and _film_of(r) in ids)
+    past = sum(float(r.get("inr") or 0) for r in cost_rows(store().rows("Cost_Log")) if r.get("basis") != "summary" and _film_of(r) in ids)
     after = _after_inr(); _TRIAL.clear(); _TRIAL.update({"from": month_spend() - past, "after": after, **({"most": min(float(own), STORY_TRIAL_MOST_INR)} if own else {})})
     return trial_left_inr(making=True)
 
 def _film_of(r): return str(r.get("episode_id")).split("|")[0]      # a Short's voice is booked as "<its id>|short"
 def _paid_for(ids):
     from whatifs import outbook as OB
-    rows = [r for r in store().rows("Cost_Log") if r.get("basis") != "summary" and _film_of(r) in ids] if ids else []
+    rows = [r for r in cost_rows(store().rows("Cost_Log")) if r.get("basis") != "summary" and _film_of(r) in ids] if ids else []
     return sum(float(r.get("inr") or 0) for r in rows) + (OB.unbooked_inr(ids, {r.get("cid") for r in rows}) if ids else 0.0)
 
 def _film_tap(inr, *_a):
