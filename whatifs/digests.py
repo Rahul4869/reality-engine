@@ -235,6 +235,8 @@ def _send_new(kind="daily", now=None):
     replaces the morning message of its day (Sunday): both clocks are stamped."""
     from whatifs import wa as WA, publish as PUB, notify as NT
     now = now or now_utc(); top = head(kind, now); took = ""
+    gone = NT.away_text(now)      # job 107 (1): he is away: this message is the day's one, and it opens with the day's three lines
+    if gone: top = gone + "\n\n" + top
     try: took = WA.push("morning", now=now, text=top)
     except Exception as e: log(f"the {kind} message was not pushed: {scrub(e)[:120]}", "WARN")
     mailed = False
@@ -281,7 +283,7 @@ def needs_tick(now=None):
     now = now or now_utc(); loc = now.astimezone(IST)
     if loc.hour < S("NEEDS_HOUR_IST", int) or str(S("NEEDS_SENT") or "")[:10] == loc.date().isoformat(): return False
     rows = NT.waiting()
-    if not rows: return False
+    if not rows or NT.away(now): return False      # job 107 (1): while he is away the morning message names what waits: no second message
     go, said = _due_again(rows, now, loc.date()) if NT.cards_on() else (True, None)
     keep = lambda: said is not None and said != str(S("NEEDS_SAID") or "") and set_setting("NEEDS_SAID", said)
     if not go: keep(); return False

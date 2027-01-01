@@ -128,18 +128,21 @@ def test_three_days_without_an_answer_hold_every_card_but_the_alarms(monkeypatch
     assert [r["channel"] for r in core.store().rows("Owner_Actions") if r["kind"] == "pipeline_stop"] != [NT.AWAY_ROAD] and len(mails) == 1
 
 
-def test_one_plain_message_a_day_and_the_first_answer_brings_the_old_way_back(monkeypatch):
+def test_one_plain_message_a_day_and_the_first_answer_brings_the_old_way_back(monkeypatch, setting):
     import time_machine
-    from whatifs import notify as NT, publish as PUB
-    monkeypatch.setattr(PUB, "email", lambda *a, **k: True); monkeypatch.setattr(NT, "in_quiet_hours", lambda *a, **k: False)
+    from whatifs import digests as DG, notify as NT, publish as PUB, wa as WA
+    mails = []
+    monkeypatch.setattr(PUB, "email", lambda subject, body, *a, **k: mails.append((subject, body)) or True); monkeypatch.setattr(WA, "push", lambda *a, **k: "")
+    monkeypatch.setattr(NT, "in_quiet_hours", lambda *a, **k: False); setting("NEEDS_HOUR_IST", "0"); setting("NEEDS_SENT", "")
     core.store().append("Owner_Actions", [_ask("OLD1", NOW - dt.timedelta(days=4)), _ask("H1", NOW - dt.timedelta(hours=5), kind="short_posted", channel=NT.AWAY_ROAD, buttons="[]")])
     monkeypatch.setattr(NT, "group", lambda kind: "posted" if kind == "short_posted" else "needs")
-    with time_machine.travel(NOW, tick=False): assert NT.away_day(NOW) == "sent" and NT.away_day(NOW + dt.timedelta(hours=4)) == ""      # one a day
-    day, = [r for r in core.store().rows("Owner_Actions") if r["kind"] == NT.AWAY_KIND]
-    assert "Went up: Pick one." in day["text"] and "Waiting for you" in day["text"]
-    with time_machine.travel(NOW + dt.timedelta(days=1), tick=False): assert NT.away_day(NOW + dt.timedelta(days=1)) == "sent"
-    with time_machine.travel(NOW + dt.timedelta(days=1, minutes=30), tick=False): NT.answer(day["id"], "BACK")
-    assert not NT.away(NOW + dt.timedelta(days=1, hours=1)) and NT.away_day(NOW + dt.timedelta(days=2)) == ""              # back: the old way
+    with time_machine.travel(NOW, tick=False):
+        assert DG.needs_tick(NOW) is False and mails == []                                                              # no second message: "N decisions need you" waits
+        DG._send_new("daily", NOW)
+    (subject, body), = mails
+    assert "one message of the day" in body and "Went up: Pick one." in body and "Waiting for you: 1 question" in body
+    with time_machine.travel(NOW + dt.timedelta(minutes=30), tick=False): NT.answer("OLD1", "A")
+    assert not NT.away(NOW + dt.timedelta(hours=1)) and NT.away_text(NOW + dt.timedelta(hours=1)) == ""                  # his first answer: the old way back
 
 
 def test_three_days_without_an_answer_end_the_24_hours_of_post_by_hand(monkeypatch, setting):
