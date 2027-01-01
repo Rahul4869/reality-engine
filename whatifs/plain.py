@@ -151,6 +151,23 @@ def changes(row):
 def _fill(t, vals):
     return re.sub(r"\{(\w+)\}", lambda m: str(vals.get(m.group(1), "")), t)
 
+# 1 Jan 2027 (items 695 and 1882): what each answer does, in one short clause - read from the button's own verb. A card whose row of TABLE says only the names of its buttons says this in "Your tap"
+MEANS = (("APPROVE SHEET", "these pictures are used"), ("APPROVE", "it goes out"), ("FLOOR DROP", "it is never posted"), ("FLOOR", "it goes out as it is"), ("HOLDREVIEW", "nobody sees it"), ("REMAKE", "it is made once more"), ("REWRITE", "its story is written again"), ("FIX", "only the weak part is made again"),
+         ("REJECT", "it does not go in"), ("MERGE", "it goes in now"), ("UNPOST", "nobody sees it any more"), ("FACT DOWN", "nobody sees it any more"), ("DISCUSS", "a talk opens, nothing changes"), ("RESUME", "the pipeline starts again"), ("PAUSE", "nothing new is made or posted for a week"),
+         ("PREVIEW", "the pipeline works with it from now on"), ("USENEW", "the pipeline works with it from now on"), ("KEEPNEW", "the new one stays"), ("WAIT1ST", "nothing is paid before the 1st"), ("WAIT", "nothing changes for now"), ("REST END", "posting starts again at once"), ("BREAKOUT NO", "no follow-up is made"),
+         ("PART ON", "this part works and costs again"), ("TAKEBACK", "the change is taken out again"), ("STRATEGY UNDO", "the change is taken back"), ("DESK UNDO", "the change is taken back"), ("RISK MINE", "uploads stay open"), ("RISK CLOSE", "no film goes up until you open them again"), ("BUILD", "the pipeline writes this change"),
+         ("PARK", "nothing is built"), ("DROP", "it is closed for good"), ("KEEP", "it goes on as it is"), ("TEST", "it is tried once, paid from the month's money"), ("BUDGETSET KEEP", "the month's money stays as it is"))
+
+def means(row):
+    """What each tap of this card does, one clause a button: "Approve: it goes out. Remake: it is made once more."; "" when one of its buttons is not described (its text then stands whole on the card)."""
+    import json
+    try: btns = [(str(l), str(v).strip().upper()) for l, v in json.loads(row.get("buttons") or "[]")]
+    except (ValueError, TypeError): return ""
+    out = [(l, next((w for stem, w in sorted(MEANS, key=lambda m: -len(m[0])) if v == stem or v.startswith(stem + " ")), "")) for l, v in btns]
+    seen = [v in NOT_A_CHANGE or v in ("DONE", "RENEWED", "LINKED") for _l, v in btns]
+    if not out or any(not w and not k for (_l, w), k in zip(out, seen)) or all(seen): return ""
+    return " ".join(f"{l}: {w or 'nothing changes'}." for l, w in out)
+
 def words(row, now=None, **vals):
     """The row's plain words: {title, tap, cost, leave, rank}. `row` is a row of Owner_Actions (or a dashboard card with `kind`); `vals` add figures."""
     from whatifs import notify as NT
@@ -169,5 +186,6 @@ def words(row, now=None, **vals):
     out = {k: _fill(x, v).strip() for k, x in (("title", title), ("tap", tap), ("cost", cost), ("leave", leave))}
     out["title"] = out["title"][:1].upper() + out["title"][1:]
     out["leave"] = out["leave"] or WAITS
+    if tap == "{labels}" and not vals and (said := means(row)): out["means"] = said
     out["rank"] = rank
     return out
