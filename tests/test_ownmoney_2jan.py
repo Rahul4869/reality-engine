@@ -162,3 +162,13 @@ def test_a_short_that_is_carried_never_takes_a_film_from_the_month(own, setting)
         if yes and n: pay("TRY", 6.0, NOW); core._base["v"] = None; assert G.long_kept(NOW) == n; pay("TRY", -6.0, NOW)
         pay("", 190.0, NOW)
     assert seen == {True, False}
+
+
+def test_only_the_eldest_film_in_the_making_counts_and_only_among_films_to_come(own, setting):
+    """No film in the making: nothing is taken off. Two: the eldest alone, for long_keep_inr itself takes off what the younger one has paid. No film to come: nothing, whatever stands begun."""
+    from tests.test_facts import paper, pay
+    h = lambda n: NOW - dt.timedelta(hours=n); assert G.paid_ahead_inr(5, NOW) == 0.0
+    paper("ENDED", h(30), "made"); pay("ENDED", 500.0, h(29)); core._base["v"] = None; assert G.paid_ahead_inr(5, NOW) == 0.0; whole = G.long_keep_inr(5)
+    paper("ELDEST", h(20), ""); pay("ELDEST", 300.0, h(19)); paper("YOUNGER", h(10), ""); pay("YOUNGER", 170.0, h(9)); core._base["v"] = None
+    assert G._begun_fid() == "ELDEST" and G.paid_ahead_inr(5, NOW) == pytest.approx(300.0) and G.long_keep_inr(5) == pytest.approx(whole - 170.0, abs=0.05) and G.paid_ahead_inr(0, NOW) == 0.0
+    pay("ELDEST", 5000.0, h(8)); core._base["v"] = None; assert G.paid_ahead_inr(5, NOW) == pytest.approx(G.long_price(), abs=0.05)      # never more than the one film is kept at
