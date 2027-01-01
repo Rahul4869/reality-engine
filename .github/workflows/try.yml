@@ -1,0 +1,43 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        cmd:
+          - "bash -c 'mkdir -p out fonts; pip install -q -c constraints.txt numpy opencv-python-headless; export WI_FAKE=1 PYTHONUTF8=1; echo aW1wb3J0IHN1YnByb2Nlc3MsIG51bXB5IGFzIG5wLCBjdjIsIHN5cwpmcm9tIHdoYXRpZnMgaW1wb3J0IHJlbmRlciBhcyBSTiwgYnJlYWtvdXQgYXMgQlJLCkRFRiA9IE5vbmUKZGVmIHRlc3Rfeih0bXBfcGF0aCwgc2V0dGluZywgbW9ua2V5cGF0Y2gpOgogICAgbW9ua2V5cGF0Y2guc2V0YXR0cihSTiwgIndvcmtfc2l6ZSIsIGxhbWJkYTogKDE5MjAsIDEwODApKTsgbW9ua2V5cGF0Y2guc2V0YXR0cihSTiwgIm91dF9zaXplIiwgbGFtYmRhOiAoMTkyMCwgMTA4MCkpCiAgICBpbWcgPSBzdHIodG1wX3BhdGggLyAicy5wbmciKTsgc3VicHJvY2Vzcy5ydW4oWyJmZm1wZWciLCAiLXYiLCAiZXJyb3IiLCAiLXkiLCAiLWYiLCAibGF2ZmkiLCAiLWkiLCAidGVzdHNyYzI9c2l6ZT0xOTIweDEwODA6ZHVyYXRpb249MSIsICItZnJhbWVzOnYiLCAiMSIsIGltZ10sIGNoZWNrPVRydWUpCiAgICBzZXR0aW5nKCJMSUZFX0xBWUVSX09OIiwgIkZBTFNFIik7IHNldHRpbmcoIkNBTUVSQV9NT1RJT04iLCAiZHluYW1pYyIpOyBvID0gb3Blbigib3V0L2FsaXZlLnR4dCIsICJ3IikKICAgIG9uZXMgPSBucC5vbmVzKCg1LCA1KSwgbnAudWludDgpCiAgICBkZWYgcmVzKGZyLCBlZGdlcywgd2FycGVkX2VkZ2U9RmFsc2UpOgogICAgICAgIG91dCA9IFtdCiAgICAgICAgZm9yIGsgaW4gcmFuZ2UobGVuKGZyKSAtIDEpOgogICAgICAgICAgICBhLCBiID0gZnJba10sIGZyW2sgKyAxXTsgcGEgPSBjdjIuZ29vZEZlYXR1cmVzVG9UcmFjayhhLCAyMDAsIDAuMDEsIDYpOyBwYiwgc3QsIF8gPSBjdjIuY2FsY09wdGljYWxGbG93UHlyTEsoYSwgYiwgcGEsIE5vbmUpOyBnID0gc3QucmVzaGFwZSgtMSkgPT0gMQogICAgICAgICAgICBtLCBfID0gY3YyLmVzdGltYXRlQWZmaW5lUGFydGlhbDJEKHBhW2ddLCBwYltnXSk7IHcgPSBjdjIud2FycEFmZmluZShhLCBtLCAoYS5zaGFwZVsxXSwgYS5zaGFwZVswXSksIGJvcmRlck1vZGU9Y3YyLkJPUkRFUl9SRUZMRUNUKQogICAgICAgICAgICBlID0gY3YyLmRpbGF0ZShlZGdlcyhhLCBiLCBrLCBtKSwgb25lcykgPiAwOyBvdXQuYXBwZW5kKGZsb2F0KCgoY3YyLmFic2RpZmYodywgYikgPiAxMikgJiB+ZSlbODotOCwgODotOF0ubWVhbigpKSAqIDFlNCkKICAgICAgICByZXR1cm4gb3V0CiAgICBqb2JzID0gWyh0LCBvbiwgdykgZm9yIHQgaW4gKFRydWUsIEZhbHNlKSBmb3Igb24sIHcgaW4gKCgiRkFMU0UiLCAiY291cnQiKSwgKCJUUlVFIiwgImNvdXJ0IiksICgiVFJVRSIsICJsYWIiKSwgKCJUUlVFIiwgIm9mZmljZSIpLCAoIlRSVUUiLCAib3V0ZG9vciIpKV0KICAgIGNvZGVkLCB0YWdzID0gUk4uVEMuQ09ERUQsIFJOLlRDLlRBR1MKICAgIGZvciB0YWdnZWQsIG9uLCB3IGluIGpvYnM6CiAgICAgICAgUk4uVEMuQ09ERUQsIFJOLlRDLlRBR1MgPSAoY29kZWQsIHRhZ3MpIGlmIHRhZ2dlZCBlbHNlICgiZm9ybWF0PXl1djQyMHAiLCAoKSkKICAgICAgICBzZXR0aW5nKCJQQVJUSUNMRVNfT04iLCBvbik7IFJOLl9MQVNUWyJtb3ZlIl0gPSBOb25lOyBwID0gc3RyKHRtcF9wYXRoIC8gZiJ7dGFnZ2VkfXtvbn17d30ubXA0IikKICAgICAgICBSTi5wYXJhbGxheF9zZWdtZW50KGltZywgcCwgNCAqIFJOLmZwcygpLCBzZWVkPTcsIGRlcHRoPW5wLmZ1bGwoKDEwODAsIDE5MjApLCAwLjUsIG5wLmZsb2F0MzIpLCBtb3ZlPSJwdXNoX2luIiwgd29ybGQ9dykKICAgICAgICByYXcgPSBzdWJwcm9jZXNzLnJ1bihbImZmbXBlZyIsICItdiIsICJlcnJvciIsICItaSIsIHAsICItdmYiLCAiZnBzPTIsc2NhbGU9NDgwOjI3MCxmb3JtYXQ9eXV2NDQ0cCIsICItZiIsICJyYXd2aWRlbyIsICItIl0sIGNhcHR1cmVfb3V0cHV0PVRydWUpLnN0ZG91dAogICAgICAgIG4gPSBsZW4ocmF3KSAvLyAoNDgwICogMjcwICogMyk7IHEgPSBucC5mcm9tYnVmZmVyKHJhd1s6biAqIDQ4MCAqIDI3MCAqIDNdLCBucC51aW50OCkucmVzaGFwZShuLCAzLCAyNzAsIDQ4MCk7IHksIHUsIHYgPSAocVs6LCBrXS5jb3B5KCkgZm9yIGsgaW4gcmFuZ2UoMykpCiAgICAgICAgYyA9IG5wLmNsaXAobnAucmludCh5ICsgMC4wOTkzICogKHUuYXN0eXBlKG5wLmZsb2F0MzIpIC0gMTI4KSArIDAuMTkxNyAqICh2LmFzdHlwZShucC5mbG9hdDMyKSAtIDEyOCkpLCAwLCAyNTUpLmFzdHlwZShucC51aW50OCkKICAgICAgICBWID0geyJ5IDYwLzE2MCI6ICh5LCBsYW1iZGEgYSwgYiwgaywgbTogY3YyLkNhbm55KGIsIDYwLCAxNjApKSwgInkgNDAvMTEwIjogKHksIGxhbWJkYSBhLCBiLCBrLCBtOiBjdjIuQ2FubnkoYiwgNDAsIDExMCkpLCAieSAzMC84MCI6ICh5LCBsYW1iZGEgYSwgYiwgaywgbTogY3YyLkNhbm55KGIsIDMwLCA4MCkpLCAieSAyMC82MCI6ICh5LCBsYW1iZGEgYSwgYiwgaywgbTogY3YyLkNhbm55KGIsIDIwLCA2MCkpLAogICAgICAgICAgICAgInkgdXY2MCI6ICh5LCBsYW1iZGEgYSwgYiwgaywgbTogY3YyLkNhbm55KGIsIDYwLCAxNjApIHwgY3YyLkNhbm55KHVbayArIDFdLCA2MCwgMTYwKSB8IGN2Mi5DYW5ueSh2W2sgKyAxXSwgNjAsIDE2MCkpLAogICAgICAgICAgICAgInkgdXYzMCI6ICh5LCBsYW1iZGEgYSwgYiwgaywgbTogY3YyLkNhbm55KGIsIDYwLCAxNjApIHwgY3YyLkNhbm55KHVbayArIDFdLCAzMCwgODApIHwgY3YyLkNhbm55KHZbayArIDFdLCAzMCwgODApKSwKICAgICAgICAgICAgICJjIDYwLzE2MCI6IChjLCBsYW1iZGEgYSwgYiwgaywgbTogY3YyLkNhbm55KGIsIDYwLCAxNjApKSwgInkgdW5pb24gYyI6ICh5LCBsYW1iZGEgYSwgYiwgaywgbTogY3YyLkNhbm55KGIsIDYwLCAxNjApIHwgY3YyLkNhbm55KGNbayArIDFdLCA2MCwgMTYwKSl9CiAgICAgICAgZm9yIG5hbWUsIChmLCBlKSBpbiBWLml0ZW1zKCk6IG8ud3JpdGUoZiJ7dGFnZ2VkfSB7b259IHt3fSB8IHtuYW1lfTogIiArICIgIi5qb2luKGYie3g6LjFmfSIgZm9yIHggaW4gcmVzKGYsIGUpKSArICJcbiIpOyBvLmZsdXNoKCkK | base64 -d > tests/test_zz_alive6.py; python -m pytest -q --tb=short tests/test_zz_alive6.py > out/own.txt 2>&1; tail -5 out/own.txt; cat out/alive.txt'"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/ffmpeg
+        with:
+          extra: mesa-vulkan-drivers
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"
+      - run: |
+          mkdir -p fonts; get() { curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o "$1" "https://github.com/google/fonts/raw/main/ofl/$2" || curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o "$1" "https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/$2"; }
+          get fonts/Anton-Regular.ttf anton/Anton-Regular.ttf; get fonts/Inter-Bold.ttf inter/Inter%5Bopsz,wght%5D.ttf
+          cd whatifs/stage && npm ci --ignore-scripts --no-audit --no-fund
+      - env:
+          CMD: ${{ matrix.cmd }}
+          LIVESIM_SHORT: "1"
+          FILMSIZE: "1"
+        run: |
+          rm .github/workflows/try.yml; mkdir -p out
+          bash -c "$CMD" 2>&1 | tee out/log.txt; exit ${PIPESTATUS[0]}
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: part-${{ strategy.job-index }}
+          path: out
+          retention-days: 2
