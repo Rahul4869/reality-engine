@@ -254,3 +254,16 @@ def test_a_raw_picture_is_coded_by_bt709_not_only_said_so(tmp_path):
         cap = cv2.VideoCapture(out); ok, f = cap.read(); cap.release(); f = TC.seen(f) if TC.shifted(out) else f
         return float(np.abs(f[18, 32].astype(float) - red[0, 0]).max())
     assert off(TC.CODED) < 8 and off(TC.CODED) <= off("format=yuv420p")      # said BT.709 and coded by it: the painted colour (a new ffmpeg codes by the words alone, an old one does not)
+
+
+@pytest.mark.parametrize("name, rgb", [("red", (200, 40, 30)), ("blue", (30, 50, 200)), ("skin", (224, 172, 140))])
+def test_a_colour_comes_whole_through_grade_grain_and_coding(tmp_path, monkeypatch, setting, name, rgb):
+    """The whole chain of a segment with its real filters and a grade that changes nothing: read back as BT.709, as every player reads it, a patch is what was painted (the middle of the picture: the vignette darkens the rim)."""
+    from whatifs import render as RN
+    setting("GRAIN_LEVEL", "0"); setting("VIDEO_CRF", "16"); real = RN.GRADE; neutral = "eq=contrast=1.0:saturation=1.0:gamma=1.0,vignette=PI/5"; monkeypatch.setattr(RN, "GRADE", neutral)
+    assert [x.split("=")[0] for x in real.split(",")] == [x.split("=")[0] for x in neutral.split(",")]      # a new filter in the grade comes into this test too
+    out = str(tmp_path / f"{name}.mp4"); pic = np.zeros((360, 640, 3), np.uint8); pic[:] = rgb[::-1]
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", "640x360", "-r", "10", "-i", "-", *RN._enc_args(640, 360), out], input=pic.tobytes() * 5, check=True)
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", out, "-frames:v", "1", "-vf", "scale=in_color_matrix=bt709:in_range=tv:flags=bicubic+accurate_rnd+full_chroma_int,format=rgb24", "-f", "rawvideo", "-"], capture_output=True, check=True).stdout
+    got = np.frombuffer(raw, np.uint8).reshape(360, 640, 3)[176:184, 316:324].reshape(-1, 3).mean(0); print(f"PATCH {name} in {rgb} out {got.round(1).tolist()}")
+    assert np.abs(got - np.array(rgb)).max() <= 3, (name, rgb, got.round(1).tolist())
