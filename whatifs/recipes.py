@@ -666,9 +666,6 @@ def _cut_heads_count(key, heads, asp):
     return bad
 
 
-TOUCH = 1.25
-
-
 def _child_adult_violation(key, heads, asp):
     """Law 10: a child head and a grown-up head never framed tightly together."""
     cx, cy, z = key[1], key[2], key[3]
@@ -683,9 +680,10 @@ def _child_adult_violation(key, heads, asp):
         for j in range(i + 1, len(seen)):
             c1, x1, y1, r1, ry1 = seen[i]
             c2, x2, y2, r2, ry2 = seen[j]
-            dist = math.hypot(x1 - x2, (y1 - y2) / max(0.05, asp))
-            if dist < (2.2 if c1 != c2 else TOUCH) * (r1 + r2):      # two of a kind only where their heads nearly touch
-                return True
+            if c1 != c2:
+                dist = math.hypot(x1 - x2, (y1 - y2) / max(0.05, asp))
+                if dist < 2.2 * (r1 + r2):
+                    return True
     return False
 
 
