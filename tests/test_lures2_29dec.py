@@ -214,7 +214,7 @@ def test_opposite_colour_repeat_asks_once_only_with_room(tmp_path, monkeypatch):
             "word": "", "in_the_air": ["a", "b", "c", "d"], "from_line": 0, "box": [0.1, 0.1, 0.5, 0.85]}
     script = {"title": "T", "lines": [], "paper": {"people": [{"name": "hero", "looks": "a red coat"}]}}
 
-    def buy(kind, text, ep, path, refs=None):
+    def buy(kind, text, ep, path, refs=None, model=None):
         orders.append(text)
         bg = (240, 130, 20) if "the background must be the opposite colour:" in text else (30, 90, 210)
         _boxed_picture(path, bg, (40, 100, 220))

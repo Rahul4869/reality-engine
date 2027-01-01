@@ -97,7 +97,7 @@ def loud_image(path, mode="good"):
 
 
 def buy_stub(events, plan=()):
-    def buy(kind, text, ep, path, start=None, refs=(), voice=None, seed=None):
+    def buy(kind, text, ep, path, start=None, refs=(), voice=None, seed=None, model=None):
         refs = list(refs or ())
         events.append({"kind": kind, "text": text, "ep": ep, "path": path, "refs": refs,
                        "ref_exists": [os.path.isfile(r) if isinstance(r, str) else False for r in refs], "event": "buy"})

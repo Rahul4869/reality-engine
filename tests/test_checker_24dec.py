@@ -32,7 +32,7 @@ def shop(monkeypatch, tmp_path, looks, setting):
     monkeypatch.setattr(PUB, "drive_upload", up); monkeypatch.setattr(PUB, "drive_download", lambda fid, p: open(p, "wb").write(disk[fid]))      # go.gone = the shots whose first order brings nothing
     def go(st, day=1):
         go.clips, go.pics, go.disk, looks.st = [], [], disk, st; ep = f"SHC{day}"; wd = tmp_path / f"d{day}"; wd.mkdir()
-        def buy(kind, text, ep_, path, start=None, refs=(), voice=None, seed=None):
+        def buy(kind, text, ep_, path, start=None, refs=(), voice=None, seed=None, model=None):
             k = os.path.basename(path).split("_", 1)[1].rsplit("_", 1)[0]
             if path.endswith("png"): go.pics.append(k); return TP._pic(path, len(go.pics))
             go.clips.append(int(k))

@@ -12,7 +12,7 @@ def _png(path, shade=90):
 def _sellers(monkeypatch, fails):
     """Every buy noted; a kind in `fails` raises its error, any other writes its file."""
     calls = []
-    def buy(kind, text, ep, path, start=None, refs=(), voice=None, seed=None):
+    def buy(kind, text, ep, path, start=None, refs=(), voice=None, seed=None, model=None):
         calls.append(kind)
         if kind in fails: raise fails[kind]
         _png(path); return path

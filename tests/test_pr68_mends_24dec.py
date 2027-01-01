@@ -88,7 +88,7 @@ def half(monkeypatch, tmp_path, eye, setting):
     setting("STORY_ON", "TRUE"); setting("FREE_MOTION_PROOF", "x pass y"); monkeypatch.setattr(SP, "_FILM", {})
     monkeypatch.setattr(SP, "frames", lambda path, n=5: [TP.Image.new("RGB", (9, 16), (i, i, i)) for i in range(n)]); monkeypatch.setattr(SP, "moved", lambda img, out, secs, k, fps=30: open(out, "wb").write(b"code") and out)
     buys, asked = [], []
-    def buy(kind, text, ep, path, start=None, refs=(), voice=None, seed=None):
+    def buy(kind, text, ep, path, start=None, refs=(), voice=None, seed=None, model=None):
         buys.append(kind); n = len(buys)
         if path.endswith("png"): TP._pic(path, n)
         else: open(path, "wb").write(b"clip %d" % n)

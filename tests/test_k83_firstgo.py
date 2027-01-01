@@ -60,7 +60,7 @@ def test_a_bad_music_piece_teaches_the_next_order(monkeypatch, tmp_path, setting
     setting("FILM_MUSIC_MAX_USD", "5"); core.set_setting("FILM_MUSIC_MAX_USD", "5")
     monkeypatch.setattr(CF, "_keep", lambda p: None); monkeypatch.setattr(CF, "_fits", lambda *a: True); monkeypatch.setattr(G, "extras_allowed", lambda *a, **k: (True, ""))
     said = []
-    def buy(kind, words, fid, path, refs=()):
+    def buy(kind, words, fid, path, refs=(), model=None):
         said.append(words); open(path, "wb").write(b"x")
     monkeypatch.setattr(SL, "buy", buy)
     monkeypatch.setattr(MM, "mended", lambda *a: ("a voice in it", []))
@@ -142,7 +142,7 @@ def test_a_second_painting_for_a_missing_person_makes_the_next_films_first_order
     assert _missing() not in FP.order(_sheet())
     from whatifs import storyrun as STR
     answers = []
-    def buy(kind, text, ep, path, refs=()):
+    def buy(kind, text, ep, path, refs=(), model=None):
         open(path, "wb").write(b"x"); return path
     monkeypatch.setattr(PB, "cut", lambda path, sheet, out, **k: {"faults": [], "fields": [{"file": path, "ok": True, "name": f["name"]} for f in sheet["fields"]], "pic": path})
     monkeypatch.setattr(PB, "_check_moment", lambda files, sheet, look, ep: answers.pop(0))
@@ -229,7 +229,7 @@ def test_the_next_films_plans_are_made_with_the_dull_recipes_named(monkeypatch, 
 @pytest.mark.parametrize("answers, buys", [((True, "plain"), 1), ((False, "Mira is missing"), 2)])
 def test_a_plain_face_buys_no_second_page_and_a_missing_person_buys_one(tmp_path, monkeypatch, answers, buys):
     bought = []
-    def buy(kind, text, ep, path, refs=()):
+    def buy(kind, text, ep, path, refs=(), model=None):
         bought.append(text); open(path, "wb").write(b"x"); return path
     def look(files, sheet, look_, ep):
         if len(bought) > 1: return True, ""

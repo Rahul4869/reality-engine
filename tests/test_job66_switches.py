@@ -178,7 +178,7 @@ def sellers(monkeypatch, tmp_path):
     """The sellers' door as a stand-in: each clip kind answers as told (a file, or the words of its failure), and every order is recorded."""
     from whatifs import sellers as SL, storypics as PICS
     monkeypatch.setattr(SL, "FAKE", False); w = type("W", (), {})(); w.asked = []; w.said = {}
-    def buy(kind, text, ep, path, start=None, refs=(), voice=None, seed=None):
+    def buy(kind, text, ep, path, start=None, refs=(), voice=None, seed=None, model=None):
         w.asked.append((ep, kind)); why = w.said.get(kind)
         if why: raise RuntimeError(f"{kind}: {why} - nothing billed")
         open(path, "wb").write(b"clip"); return path
@@ -308,7 +308,7 @@ def _walk_picture(monkeypatch):
 def _walk_clips(monkeypatch):
     from whatifs import sellers as SL, storypics as PICS
     monkeypatch.setattr(SL, "FAKE", False); monkeypatch.setattr(PICS, "_FILM", {}); asked = []
-    def buy(kind, text, ep, path, start=None, refs=(), voice=None, seed=None):
+    def buy(kind, text, ep, path, start=None, refs=(), voice=None, seed=None, model=None):
         asked.append(kind)
         if kind == FIRST: raise RuntimeError(f"{kind}: fal refused the job (404) - nothing billed")
         open(path, "wb").write(b"clip"); return path

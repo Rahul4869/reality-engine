@@ -77,7 +77,7 @@ def _make(tmp_path, monkeypatch, setting, ep, sheet="made", eye=None):
     with FMT.short_using("D"):
         v = SH.voice(SC, ep, wd); pl = SEAT.shape(SH.plan(SC, v["timeline"], "D"), SC, "D")
     bought = []; real = getattr(SL.buy, "door", SL.buy); del CLIPS[:]      # the door itself, also when an earlier _make of the same test wrapped it
-    def buy(kind, text, ep_, path, start=None, refs=(), voice=None, seed=None):
+    def buy(kind, text, ep_, path, start=None, refs=(), voice=None, seed=None, model=None):
         (CLIPS if kind.startswith("clip_") else bought).append({"kind": kind, "text": text, "refs": list(refs), "seed": seed, "start": start, "i": int(os.path.basename(str(path))[1:-4])})
         return real(kind, text, ep_, path, start=start, refs=refs, voice=voice, seed=seed)
     buy.door = real; monkeypatch.setattr(SL, "buy", buy)
@@ -179,7 +179,7 @@ def test_a_shot_showing_the_figure_is_never_bought_plain(monkeypatch, tmp_path, 
 def test_the_plain_kind_cell_picks_the_maker_of_figure_free_shots(monkeypatch, setting):
     assert core.DEFAULTS["SHORT_PLAIN_KIND"][0] == "pic_google" and LK.PLAIN_KINDS == ("pic_google", "pic_plain") and LK.FIGURE_KIND == "pic_google"
     c = LK.card(); sent = []; setting("SHORT_PLAIN_BY_MONTH", "{}")      # the cell alone: in a month with its own entry (January 2027) the shipped value gives way to it (looks.plain_kind)
-    monkeypatch.setattr(SL, "buy", lambda kind, text, ep, path, start=None, refs=(), voice=None, seed=None: sent.append((kind, text, list(refs))) or path)
+    monkeypatch.setattr(SL, "buy", lambda kind, text, ep, path, start=None, refs=(), voice=None, seed=None, model=None: sent.append((kind, text, list(refs))) or path)
     free = {"picture": "a silver car on the shoulder of a highway, its driver's door open", "figure": False}; shown = {"picture": "the man beside a silver car"}
     for cell in ("pic_google", "pic_plain"):
         setting("SHORT_PLAIN_KIND", cell); del sent[:]; assert LK.plain_kind() == cell

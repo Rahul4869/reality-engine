@@ -116,7 +116,7 @@ def test_a_form_d_picture_written_anew_is_bought_with_its_new_words(tmp_path, mo
     where the new picture shows him."""
     from whatifs import looks as LK, sellers as SL, models as M
     sent = []; shot = {"i": 3, "picture": "a hand with nine fingers holding a glass", "figure": False}; img = str(tmp_path / "f3.png"); new = "the man standing beside a tall glass of water"
-    monkeypatch.setattr(SL, "buy", lambda kind, text, ep, path, start=None, refs=(), voice=None, seed=None: sent.append((kind, text, list(refs))) or path)
+    monkeypatch.setattr(SL, "buy", lambda kind, text, ep, path, start=None, refs=(), voice=None, seed=None, model=None: sent.append((kind, text, list(refs))) or path)
     monkeypatch.setattr(M, "ask", lambda *a, **k: {"picture": new}); monkeypatch.setattr(SH, "_budget_ok", lambda est, now=None: (True, "")); monkeypatch.setattr(SH, "_picture_eye", lambda *a, **k: {"ok": True})
     still = LK.buyer(shot, "sheet.png"); eye = {"open": True, "pic_inr": 5.0, "look_inr": 0.2}
     got = SH._picture_road({"beats": []}, shot, img, LK.words(shot), shot["picture"], "The glass sings.", "SHB2ANEW", 720, 1280, eye, still)

@@ -62,6 +62,10 @@ def today(now=None):
                            "slot": e.get("slot_et"), "src": "Episodes"} for e in making[-3:]]
     out["released_today"] = [{"episode": e.get("episode_id"), "title": e.get("title"), "yt": e.get("yt_id"), "src": "Episodes"}
                              for e in eps if e.get("yt_id") and _date(e.get("slot_et")) == _date(iso(now))]
+    try:
+        from whatifs import newpainter as NP
+        if (npl := NP.dashboard_line()): out["new_painter"] = npl
+    except Exception: pass
     return out
 
 def numbers(limit=8):
