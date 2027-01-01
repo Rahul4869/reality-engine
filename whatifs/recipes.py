@@ -2873,6 +2873,71 @@ def _crown_room(shots, heads):
                     a["d"] = [a["d"][0], round(-room, 5)]
 
 
+ASKS = ("begging", "tenderness")      # somebody holds out his hands to somebody: the last close view shows face and hands
+FACE_EDGE, FACE_AHEAD = 0.04, 0.10      # so much air a near face keeps at the edge, and so much on the side it looks to
+
+
+def _close_face(shots, places, asp, z_max, recipe=""):
+    """A near view drifts only as far as the whole face keeps its margin, the lean of the body counted, and the room is on the side the face looks to. Where somebody asks or gives, the last near view is as wide as face and hands (the main desk, 1 Jan 2027: a king's eye slid to the edge)."""
+    heads, near = places["heads"], []
+    for i, s in enumerate(shots):
+        k = s["cam"][-1]
+        h = max((h for h in heads if abs(h["at"][0] - k[1]) < 0.5 / k[3]), key=lambda h: h["r"], default=None)
+        if h and h["r"] * k[3] * max(1.0, asp) >= 0.3 and not s.get("whip") and not s.get("to"):
+            near.append((i, h))
+    cuts = lambda cam: [_cut_heads_count(k, heads, asp) for k in (cam[0], cam[-1])]
+    fits = lambda i, c: (i == 0 or _differs(shots[i - 1]["cam"][-1], c[0])) and (i + 1 == len(shots) or _differs(c[-1], shots[i + 1]["cam"][0]))
+    for i, h in near:
+        s, (x, y), r = shots[i], h["at"], h["r"]
+        was, lips = s["cam"], h.get("mouth") or h.get("lips")
+        side = 0 if not lips or abs(lips[0] - x) < 0.2 * r else 1 if lips[0] > x else -1
+        lean = [a["d"][0] for a in s.get("acts") or () if a.get("k") == "pull" and math.hypot((x - a["at"][0]) / a["r"][0], (y - a["at"][1]) / asp / a["r"][1]) < 1]
+        low, high = x - r + sum(min(0.0, v) for v in lean), x + r + sum(max(0.0, v) for v in lean)
+
+        def view(more):
+            a, b = min([low] + [q[0] - 0.8 * q[2] for q in more]), max([high] + [q[0] + 0.8 * q[2] for q in more])
+            ahead = [FACE_AHEAD if side == v and not more else FACE_EDGE for v in (-1, 1)]      # a hand held out is itself what lies ahead
+            most, out = (1 - sum(ahead)) / (b - a), []
+            for share in (0.0, 0.5, 1.0) if most >= 1 else ():      # the same way in; where the view before is too like it, a shorter way at the nearest size
+                cam, top = [], max(k[3] for k in was)
+                for k in was:
+                    z = max(1.0, min(1.0, most / top) * (k[3] + (top - k[3]) * share))
+                    cy = max([k[2]] + [q[1] + 0.8 * q[2] * asp - 0.5 / z for q in more])
+                    cam.append(_clamp_cam_key([k[0], min(max(k[1], b + ahead[1] / z - 0.5 / z), a - ahead[0] / z + 0.5 / z), cy, z, *k[4:]], asp, z_max))
+                out += [cam, [[c[0], *o[1:5], c[5]] for c, o in zip(cam, cam[::-1])]]
+            return [c for c in out if all(n <= m for n, m in zip(cuts(c), cuts(was)))]
+
+        hands = [d["hand"] for d in places.get("does") or () if d.get("hand") and d["who"].casefold() == h["who"].casefold()] if recipe in ASKS and i == near[-1][0] else []
+        good, face = next((c for c in view(hands) if fits(i, c)), None) if hands else None, view([])
+        before = shots[i - 1] if i else None
+        if good is None and hands and face and before and not before.get("whip") and not before.get("to") and all(_in_view(k, q, 0.8 * q[2], asp) for k in before["cam"] for q in hands):
+            pair = next((c for c in face if _differs(c[-1], before["cam"][0]) and (i < 2 or _differs(shots[i - 2]["cam"][-1], c[0])) and (i + 1 == len(shots) or _differs(before["cam"][-1], shots[i + 1]["cam"][0]))), None)
+            if pair:      # face and hands are as wide as the view before: then the face comes first and the hands are the end
+                good, before["cam"] = before["cam"], pair
+        good = good or next((c for c in face if fits(i, c)), None)
+        for go in (0.6, 0.3, 0.1) if good is None and face and before and len(before["cam"]) == 2 and not before.get("whip") and not before.get("to") else ():      # the view before comes less near, so that this one is still a new one
+            p, q = before["cam"]
+            less = [p, [q[0], *(round(p[j] + (q[j] - p[j]) * go, 4) for j in (1, 2, 3, 4)), q[5]]]
+            good = next((c for c in face if _differs(less[1], c[0]) and (i + 1 == len(shots) or _differs(c[-1], shots[i + 1]["cam"][0]))), None)
+            if good:
+                before["cam"] = less
+                break
+        s["cam"] = good or was
+
+
+def _throws(shots, places, asp):
+    """The light of a throw starts at the hand that throws, not at the head of the one who throws. A throw: the arm goes out to the side, it is not held up."""
+    for d in places.get("does") or ():
+        h = next((h for h in places["heads"] if h["who"].casefold() == d["who"].casefold()), None)
+        if h is None or not d.get("hand") or not d.get("joint") or d.get("how") not in ("push", "raise") or abs(d["hand"][0] - d["joint"][0]) < abs(d["hand"][1] - d["joint"][1]) / asp:
+            continue
+        for s in shots:
+            mine = [f for f in s["fx"] if f.get("k") in ("ring", "burst", "lines") and f.get("at") and math.hypot(f["at"][0] - h["at"][0], (f["at"][1] - h["at"][1]) / asp) < 1.2 * h["r"]]
+            if any(f["k"] == "ring" for f in mine) and _in_view(s["cam"][-1], d["hand"], 0, asp):
+                for f in mine:
+                    f["at"] = [round(v, 4) for v in d["hand"][:2]]
+
+
 def _vary(shots, heads, asp, keep_first=False, before=()):
     """Never three cuts in a row with the camera going the same way: one of them goes the other way through the same two views. Not one in which something happens that needs its end."""
     n = len(shots)
@@ -3506,6 +3571,8 @@ def plan(scene, answer, last=(), last_dirs=()):
     _reasons(shots, secs, places["heads"], lands)
     _says(shots, secs, places["heads"])
     _crown_room(shots, places["heads"])
+    _close_face(shots, places, _asp(tall), min(NEAR_MAX, _z_max(places, tall)), ans.get("recipe") or recipe_used)      # what is done, also where it is told as something else
+    _throws(shots, places, _asp(tall))
     _dressed(shots, secs, places, ans.get("air"), quiet, sid, _asp(tall))
 
     heads_out = [
