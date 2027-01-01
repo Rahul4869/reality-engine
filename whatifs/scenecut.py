@@ -1755,6 +1755,7 @@ def _run(lid, now):
         with CG.laid_own(script):      # the film's written own scenes, laid for this drawing and taken away after: an upright cut of a moment draws it as the film drew it
             draw(paper(script, voice, p), wd, silent)
         SF._store(one, "silent", wd, ["silent.mp4"])
+    if _painted(script): _clothes(lid, st, p, silent, wd, now, long_, sum(n for _a, _b, n in pieces(voice, p)))      # before the hook is laid on: its words are chosen with its picture
     return _finish(lid, st, p, long_, script, voice, wd, src, silent, now)
 
 def _worse(lid, what):
@@ -1840,6 +1841,9 @@ def _shape(path):
     r = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height", "-of", "csv=p=0", path], capture_output=True, text=True, timeout=60)
     return r.stdout.strip()
 
+CHOSEN = "cover_second.txt"      # beside the silent file: what _clothes chose, for cover_second
+
+
 def cover_seconds(silent, total, wd):
     """Up to three moments of a drawn file for its cover, each another picture: the strongest of its first two seconds, the next one there at least half a second away, and the strongest of its first two fifths after that (never later: a cover gives no end away)."""
     early = _strong_seconds(silent, total, wd, [0.1 + 0.25 * k for k in range(8)]); late = _strong_seconds(silent, total, wd, [2.5 + k * max(0.5, (0.4 * float(total) - 2.5) / 6) for k in range(6) if 2.5 + k * max(0.5, (0.4 * float(total) - 2.5) / 6) <= 0.4 * float(total)])
@@ -1847,7 +1851,10 @@ def cover_seconds(silent, total, wd):
 
 
 def cover_second(silent, total, wd):
-    """The strongest moment of the first two seconds of a drawn file: the frame with the most edges and colour. Always inside the file."""
+    """The second _clothes chose for this Short's cover, else the strongest moment of the first two seconds of a drawn file: the frame with the most edges and colour. Always inside the file."""
+    try:
+        with open(os.path.join(wd, CHOSEN), encoding="ascii") as f: return min(float(f.read()), max(0.0, float(total) - 0.1))
+    except (OSError, ValueError): pass
     return next(iter(_strong_seconds(silent, total, wd, [0.1 + 0.25 * k for k in range(8)])), 0.0)
 
 
@@ -1871,7 +1878,14 @@ def _still(silent, t, out):
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{t:.3f}", "-i", silent, "-frames:v", "1", out], check=True, timeout=300); return out
 
 
-def _clothes(lid, st, p, silent, total, wd, now, long_):
+def _clothes(lid, st, p, silent, wd, now, long_, total):
+    """_choose, and its second laid beside the file, where cover_second finds it. Never holds a Short."""
+    at = _choose(lid, st, p, silent, wd, now, long_, total)
+    with open(os.path.join(wd, CHOSEN), "w", encoding="ascii") as f: f.write(f"{at:.3f}")
+    return at
+
+
+def _choose(lid, st, p, silent, wd, now, long_, total):
     """The second of a painted Short's cover, and its hook: its best pictures, each in a lawful hook, looked at once among real Shorts (besidehit.short_of); the tapped pair goes up, in doubt the first picture with the first hook. Once a Short, kept."""
     from whatifs import besidehit as BH, comicfilm as CF, storyrun as STR
     if "cover_s" in p: return p["cover_s"]
@@ -1903,7 +1917,6 @@ def _finish(lid, st, p, long_, script, voice, wd, src, silent, now):
         chk = VH.check_file(mix, voices, said) or chk
     if chk: SH._STEPS_SEEN.setdefault(ep, {})["heard"] = chk["line"]
     SH._STEPS_SEEN.setdefault(ep, {})["song"] = song_words(script.get("lines") or [], p["i"], p["j"])
-    mid = _clothes(lid, st, p, silent, total, wd, now, long_) if _painted(script) else 0.0      # before the hook is laid on: its words are chosen with its picture
     hook_png = None
     if p.get("hook"):
         hook_png = os.path.join(wd, "hook.png")
@@ -1912,7 +1925,8 @@ def _finish(lid, st, p, long_, script, voice, wd, src, silent, now):
     out = join(silent, mix, ass, os.path.join(wd, f"{ep}.mp4"), total, hook_png=hook_png, back=not p.get("loops"))
     title = own_title(title_of(long_["title"], p), lid, ep); shot = os.path.join(wd, "cover.png")
     if not _painted(script): sheet = paper(script, voice, p); k = next((k for k, r in enumerate(sheet["shots"]) if r["row"] == p["s"]), 0); mid = (sheet["shots"][k]["from"] + sheet["shots"][k]["to"]) / 2 / FPS      # the middle of the strongest shot
-    _still(silent, mid, shot)      # the painted file is not timed by the stage paper: its second comes from _clothes
+    else: mid = cover_second(silent, total, wd)      # the painted file is not timed by the stage paper
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{mid:.3f}", "-i", silent, "-frames:v", "1", shot], check=True, timeout=300)
     cov = cover(shot, p.get("hook") or long_["title"], os.path.join(wd, "cover.jpg"))
     text = "\n".join(u["text"] for u in said)
     rec = {"ts": iso(now), "id": ep, "kind": "short", "title": title, "format": STR.FORM, "ask": "", "yt_id": "", "ig": "", "fb": "", "status": "MADE", "views_7d": "", "file": "", "premise": str(long_["title"])[:300], "hook": "story",

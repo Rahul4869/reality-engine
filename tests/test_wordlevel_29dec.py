@@ -161,11 +161,12 @@ def test_a_shorts_cover_and_hook_are_chosen_together_beside_real_shorts_once(tmp
     monkeypatch.setattr(SC, "_keep", lambda *a: None); monkeypatch.setattr(CF, "_had", lambda fid: 0.0); monkeypatch.setattr(SC, "_film_stop", lambda lid: 450.0)
     monkeypatch.setattr(SC, "cover", lambda still, hook, path: asked.append((still, hook)) or path); monkeypatch.setattr(BH, "short_of", lambda p, clothes, **k: 2)
     p = {"ep": "S1", "hook": "HE LET GO", "hooks": ["SHE SAW IT"]}
-    assert SC._clothes("L", {}, p, f, 10.0, str(tmp_path), None, {"title": "T"}) == at[2] and p["hook"] == "HE LET GO" and [h for _s, h in asked] == ["HE LET GO", "SHE SAW IT", "HE LET GO"]
-    assert SC._clothes("L", {}, p, f, 10.0, str(tmp_path), None, {"title": "T"}) == at[2] and len(asked) == 3      # asked once
+    assert SC._clothes("L", {}, p, f, str(tmp_path), None, {"title": "T"}, 10.0) == at[2] and p["hook"] == "HE LET GO" and [h for _s, h in asked] == ["HE LET GO", "SHE SAW IT", "HE LET GO"]
+    assert SC._clothes("L", {}, p, f, str(tmp_path), None, {"title": "T"}, 10.0) == at[2] and len(asked) == 3      # asked once
+    assert SC.cover_second(f, 10.0, str(tmp_path)) == round(at[2], 3)      # _finish takes the chosen picture, and not a line of it knows the look
     q = {"ep": "S2", "hook": "A", "hooks": ["B"]}; monkeypatch.setattr(BH, "short_of", lambda p, clothes, **k: 1)
-    assert SC._clothes("L", {}, q, f, 10.0, str(tmp_path), None, {"title": "T"}) == at[1] and q["hook"] == "B"
-    r = {"ep": "S3", "hook": "A"}; monkeypatch.setattr(CF, "_had", lambda fid: 449.5); assert SC._clothes("L", {}, r, f, 10.0, str(tmp_path), None, {"title": "T"}) == at[0] and r["hook"] == "A" and r["unjudged"]      # no money: as before, and it says so
+    assert SC._clothes("L", {}, q, f, str(tmp_path), None, {"title": "T"}, 10.0) == at[1] and q["hook"] == "B"
+    r = {"ep": "S3", "hook": "A"}; monkeypatch.setattr(CF, "_had", lambda fid: 449.5); assert SC._clothes("L", {}, r, f, str(tmp_path), None, {"title": "T"}, 10.0) == at[0] and r["hook"] == "A" and r["unjudged"]      # no money: as before, and it says so
 
 
 def test_deep_blow_moves_to_the_end_of_the_mark(tmp_path):
