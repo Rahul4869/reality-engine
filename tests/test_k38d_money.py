@@ -41,7 +41,7 @@ def test_films_never_leave_the_plan_in_pairs(jan, setting, monkeypatch, price):
 
 def test_a_short_asks_no_clip_of_its_own_while_a_long_film_needs_the_free_dollars(jan, setting, monkeypatch):
     january_cells(setting); setting("FREE_MOTION_USD_MONTH", "30")
-    n = G.long_kept(JAN1); assert n >= 6 and PA.SHORT_USD <= PA.spare_usd() < PA.month_usd_left()[1] / 3      # 1 Jan 2027: a film is counted with its own Shorts: their part of the dollars is theirs, never more
+    n = G.long_kept(JAN1); assert n >= 7 and PA.spare_usd() == pytest.approx(max(0.0, PA.month_usd_left()[1] - n * PA.FILM_USD))      # the films' dollars are the films'
     machine(0.0); monkeypatch.setattr(G, "long_kept", lambda now=None, **k: 2)
     assert PA.spare_usd() == pytest.approx(PA.month_usd_left()[1] - 2 * PA.FILM_USD)      # what no film of the month needs, paid dollars too (K38e: Shorts move by the machine)
 

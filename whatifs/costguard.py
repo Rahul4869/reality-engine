@@ -750,15 +750,15 @@ def month_plan(n_long=20, n_short=20, top=None, now=None):
 
 def month_counted(top=None, now=None):
     """The month the plan really runs, for the page: the count of long films is the planner's own (governor.long_kept) at its price of a painted, moving film (governor.long_price), their paid machine
-    as it sums it (paintalive.month_inr), the Shorts from the films' scenes, and the month's other lines. Never over the top. A film and its own Shorts are one (governor.unit_shorts): a film that fits only without them is not counted."""
+    as it sums it (paintalive.month_inr), the Shorts from the films' scenes, and the month's other lines. Never over the top: the Shorts give way first, then a film. A Short never costs a film."""
     import datetime as _dt
     from whatifs import governor as G, paintalive as PA, scenecut as SC
     now = (now or now_utc()).replace(day=1, hour=12, minute=0, second=0, microsecond=0); top = month_top(now) if top is None else int(top)
     n = G.long_kept(now); price = G.long_price()
     other = [x for x in month_plan(1, 1, top=top, now=now)["lines"] if x["key"] not in ("long_films", "shorts")]; rest = sum(x["usual_inr"] for x in other)
     films = lambda k: k * price + PA.month_inr(k) + rest - G.stories_off_inr(k, now)
-    planned_n = n; whole = lambda k: films(k) + G.units_inr(k, now) + PA.month_inr(k, k * G.unit_shorts(k, now)) - PA.month_inr(k)      # with their own Shorts
-    while n > 0 and whole(n) > top: n -= 1
+    planned_n = n
+    while n > 0 and films(n) > top: n -= 1
     want = min(G.shorts_plan(now), n * max(1, SC.limit()) if SC.on() else G.shorts_plan(now))
     shorts, own, moving = G.shorts_carried(now, n, top - films(n))
     cuts = (["shorts"] if shorts < want else []) + (["long films"] if n < planned_n else [])
@@ -768,7 +768,8 @@ def month_counted(top=None, now=None):
              _mline("shorts", f"{shorts} Shorts, each staged anew from a scene of a film", shorts, own),
              _mline("shorts_machine", "their moving pictures on the machine", shorts, moving)] + other
     planned = round(sum(x["usual_inr"] for x in lines), 2)
-    return {"lines": lines, "top_inr": top, "planned_inr": planned, "left_inr": round(top - planned, 2), "n_long": n, "n_short": shorts, "long_inr": round(price, 2), "short_inr": round(own / shorts, 2) if shorts else 0.0, "cuts": cuts}
+    lacks = G.film_lacks(now, n + 3) if G.long_first() and PA.by_machine() else None; held = [(k, *lacks(k)) for k in range(n + 1, n + 4)] if lacks else []      # what holds the next three films back
+    return {"held": held, "lines": lines, "top_inr": top, "planned_inr": planned, "left_inr": round(top - planned, 2), "n_long": n, "n_short": shorts, "long_inr": round(price, 2), "short_inr": round(own / shorts, 2) if shorts else 0.0, "cuts": cuts}
 
 def month_money_text(top=None, now=None):
     """The January table in docs/MONTH_MONEY.md, made by this code from the one list: one long film usual and at most,
@@ -835,7 +836,9 @@ def month_money_text(top=None, now=None):
     A("")
     A(f"At the top the plan stands with {plan['n_long']} long films and {plan['n_short']} Shorts"
       + (f"; what gave way: {', '.join(plan['cuts'])}." if plan["cuts"] else "; nothing had to give way."))
-    A("The long films have the month's money and the machine's free dollars first. Then one Short for each long film, staged anew with its own upright paintings and moved by the machine; further Shorts only from what is left, and never a still one.")
+    A("The long films have the month's money and the machine's free dollars first. Then one Short for each long film, staged anew with its own upright paintings, and moved by what no long film needs of the machine or by our own movement; further Shorts only from what is left, and never a still one. A Short never costs a film; where nothing is left that could move it, it waits.")
+    for k, inr, usd, stop in plan["held"]:
+        A(f"Film {k} is held back by " + (" and ".join(([f"Rs {inr:,.0f} the month lacks"] if inr > 0.5 else []) + ([f"{usd:.1f} dollars of the machine, whose scenes would be bought elsewhere (they stand in those rupees)"] if usd > 0 else []) + ([] if stop else ["its own stop, which would not hold"])) or "the count of films a month or a week") + ".")
     A("")
     A("## The tenth of January")
     A("")

@@ -65,7 +65,7 @@ def test_all_the_months_films_together_never_cost_more_than_their_count_times_th
 
 # ------------------------------------------------------------------ the Short
 def test_little_machine_money_gives_fewer_shorts_never_still_ones(jan, setting, monkeypatch):
-    january_cells(setting); setting("SCENE_ON", "TRUE"); setting("STORY_3D_ON", "FALSE"); setting("COMIC_FILM_MAX_INR", "1500"); monkeypatch.setattr(G, "unit_shorts", lambda n, now=None: 0)      # the Shorts past a film's own ones
+    january_cells(setting); setting("SCENE_ON", "TRUE"); setting("STORY_3D_ON", "FALSE"); setting("COMIC_FILM_MAX_INR", "1500")
     def carried(left_all):
         monkeypatch.setattr(PA, "month_usd_left", lambda: (0.0, 8 * PA.FILM_USD + left_all))
         k, _own, moving = G.shorts_carried(JAN1, 8, 100000.0)

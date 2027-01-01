@@ -1751,7 +1751,7 @@ def _run(lid, now):
     if ok: ok, why = SH._budget_ok(0.0, now)      # a scene costs no rupee of its own; the month's room for a Short is asked as for every Short
     if ok and not p.get("alive_asked"):      # fewer Shorts, never still ones: none is begun whose pictures the machine could not move
         from whatifs import governor as G, onestart as ONE, paintalive as PA
-        if PA.by_machine() and G.long_first() and PA.short_usd() < PA.SHORT_USD - 1e-9 and not ONE.waiting(p): ok, why = False, "the month's machine money is the long films': no moving Short today"
+        if PA.by_machine() and G.long_first() and PA.short_usd() < PA.SHORT_USD - 1e-9 and not ONE.waiting(p): ok, why = False, "the month's machine money is the long films': no moving Short today"; _waits(lid, ep, long_)
     if not ok: log(f"scene of {lid}: no room for a Short now: {scrub(why)[:200]}", "INFO", lid); return {"ok": False, "skipped": "no room", "why": str(why)[:200], "id": ep}
     if p["tries"] >= TRIES: return _closed(lid, st, p, now, {"ok": False, "id": ep, "why": f"{TRIES} tries did not finish it"}, failed=True, wd=wd)
     p["tries"] += 1; _keep(lid, st, now)
@@ -1825,6 +1825,12 @@ def _refused(st):
         if not str(x.get("failed") or "").startswith("upright"): break
         n += 1
     return n
+
+def _waits(lid, ep, long_):
+    """The long films come first: this Short is not given up and no try is counted; it waits for machine dollars no film needs, and its owner sees that once."""
+    from whatifs import notify as NT
+    try: NT.send("slot_skipped", f"The Short of the film '{long_.get('title') or lid}' waits: this month's film machine is kept for the long films still to come. It is made by itself as soon as something is left, at the latest when the new month begins. Nothing to do.", dedupe_key=f"shortwaits|{ep}")
+    except Exception as e: log(f"that the Short of {lid} waits was not put on a card ({type(e).__name__})", "WARN", lid)
 
 def _no_upright(lid, st, long_, now):
     """Every scene tried would lose somebody: no Short, said in the log and on his card in plain words."""
