@@ -124,3 +124,70 @@ def test_a_full_stock_is_no_longer_passed_once_the_part_2_is_public(month):
 def test_in_the_last_three_days_the_months_last_place_is_anybodys(month):
     paper("filler", iso(NOW - 6 * D)); runs(public=dt.datetime(2026, 12, 27, tzinfo=dt.timezone.utc)); p2_idea(dt.datetime(2026, 12, 28, tzinfo=dt.timezone.utc))
     d = dt.datetime(2026, 12, 29, 8, tzinfo=dt.timezone.utc); assert CF.room(d) and CF.begin(d)["id"] == "filler"      # Job 98's rule: from the 25th
+
+
+# ------------------------------------------------------------------ item 3: the practice run, day by day (the free practice world plays no comic long film: this steps a fake clock through the real functions)
+def play(monkeypatch, setting):
+    """A film public on 10 Dec at 08:00 has 25,000 views on its second day. The stock is full (three old papers), a film laid aside has its turn again when the film in the making is public (14 Dec), seven films of eight are begun. Every six hours one visit: longlearn's own
+    Part 2 tick, write_ahead (the writer stood in: a paper is ready one day after it is asked), begin when room() says so; a film is public 30 hours after it is begun. Returns [(what, which, when)]."""
+    import os
+    from whatifs import papermend as PMD
+    for k, v in (("PART2_VIEWS", "20000"), ("COMIC_ON", "TRUE")): setting(k, v)
+    t0 = dt.datetime(2026, 12, 10, 8, tzinfo=dt.timezone.utc); got = []; monkeypatch.setattr(G, "comic_month", lambda: 8)      # seven begun (five, the hit, the one in the making): one place left
+    monkeypatch.setattr(LL, "films", lambda: {"HIT": {"title": "What If The Door Opened Twice", "yt_id": "vHIT"}}); monkeypatch.setattr(LL, "_part1_short", lambda f: ("HOW PART 1 ENDED: the door closed.", ""))
+    import whatifs.reachhelps as RH, whatifs.notify as NT; monkeypatch.setattr(RH, "_took_down", lambda yt: False); monkeypatch.setattr(NT, "send", lambda *a, **k: None); monkeypatch.setattr(PMD, "visit", lambda now: None)
+    monkeypatch.setattr(CF, "method_off", lambda: ""); monkeypatch.setattr(CF, "_budget_blocked", lambda now: False); monkeypatch.setattr(CF, "_refused_row", lambda now: False)
+    clock = [t0]; monkeypatch.setattr(CF, "now_utc", lambda: clock[0])
+    def _paper(w, now, ahead=False):
+        r, d = LC.pick_idea(w, LC.now(begun=now)) or w[0]; got.append(("paper asked", r["id"], now))
+        return {"id": f"SC{now:%Y%m%d%H%M%S}1", "idea": r["id"], "title": d["title"], "step": "ordered", "jobs": 0, "rounds": 0, "due": iso(now + D), **({"first": True} if d.get("first") else {}), "plan": {k: d[k] for k in ("goes_on", "hit") if d.get(k)}}
+    def _go_on(p, now, credit, **k):
+        CF._keep(p, now)
+        if now >= dt.datetime.fromisoformat(p["due"].replace("Z", "+00:00")): p["step"] = "ready"; CF._keep(p, now); got.append(("paper read", p["idea"], now)); return "ready"
+        return "ordered"
+    monkeypatch.setattr(CF, "_paper", _paper); monkeypatch.setattr(CF, "_go_on", _go_on); monkeypatch.setattr(CF, "_picked_up", lambda: None)
+    made("HIT", t0 - 2 * D); store().update(ST.TAB, "id", "HIT", {"ts": iso(t0 - 2 * D)}); runs(public=t0, views=25000)
+    for i in range(3): paper(f"A{i}", iso(t0 - 20 * D))
+    store().append(ST.TAB, [{"ts": iso(t0 - 40 * D), "kind": CF.PAPER, "id": "LAID", "short_id": "none: laid", "json": SPL._js({"id": "LAID", "step": "voice"})}]); idea("L", t0 - 40 * D, laid=iso(t0 + D), kept="LAID")      # its turn comes with the next film made
+    monkeypatch.setattr(CF, "_revive", lambda w, now: {"id": "LAIDa", "idea": w[0]["id"], "title": "L", "step": "voice", "begun": iso(now), "plan": {}})
+    store().append(ST.TAB, [{"ts": iso(t0 - D), "kind": CF.PAPER, "id": "CUR", "json": SPL._js({"id": "CUR", "step": "pictures", "begun": iso(t0 - D), "plan": {}})}]); making = {"CUR": ("CUR", t0 + 3 * D)}      # the film in the making: public on 14 Dec at 14:00
+    while clock[0] < t0 + 12 * D:
+        now = clock[0]
+        LL._part2_due({"HIT": (25000 if now - t0 >= D else 9000, "vHIT")}, ["HIT"], {"HIT": iso(t0)}, now)
+        for r in ST.rows(CF.IDEA):
+            if CF._js(r).get("goes_on") and not any(x[1] == r["id"] for x in got if x[0] == "paper ordered"): got.append(("paper ordered", r["id"], now))
+        CF.write_ahead(now)
+        for fid, (p, at) in list(making.items()):
+            if now >= at + dt.timedelta(hours=30): CF._close(dict(next(d for r, d in CF.papers() if d["id"] == fid)), "made", now); got.append(("film public", p, now)); making.pop(fid)
+        if not making and CF.room(now) and (p := CF.begin(now)):
+            CF._keep(p, now); making[p["id"]] = (p.get("idea") or p["id"], now); got.append(("film begun", p.get("idea") or p["id"], now))
+        clock[0] = now + dt.timedelta(hours=6)
+    if os.environ.get("PLAY_SHOW"): print("\n".join(f"{w:<14} {i:<6} {t:%d %b %H:%M}" for w, i, t in got))
+    return got
+
+
+def test_the_practice_run_a_hit_at_25000_views_on_its_second_day(month, monkeypatch, setting):
+    import os
+    got = play(monkeypatch, setting); when = lambda w, i: next((t for x, j, t in got if x == w and j == i), None); p2 = next(j for x, j, _t in got if x == "paper ordered")
+    if os.environ.get("PLAY_SHOW"): return      # the same run on the base, shown and not judged
+    t0 = dt.datetime(2026, 12, 10, 8, tzinfo=dt.timezone.utc)
+    assert when("paper ordered", p2) == t0 + 3 * D and when("paper asked", p2) == t0 + 3 * D      # at longlearn's 72 hours, over the full stock at once
+    assert when("film begun", p2) < (when("film begun", "L") or t0 + 99 * D)      # before the film laid aside
+    assert sum(1 for x, j, _t in got if x == "film begun" and j == p2) == 1
+
+
+# ------------------------------------------------------------------ item 4: the Shorts and the words of the hit follow (only looked at: these doors stand in this tree already)
+def test_a_hit_that_runs_earns_one_more_short_a_good_day(setting):
+    from whatifs import follow7 as F7
+    setting("FOLLOW_SEVEN_ON", "TRUE"); F7._keep("HIT", {"began": "2026-12-10", "days": [["2026-12-10", 4000], ["2026-12-11", 25000], ["2026-12-12", 30000]]}, NOW); F7._day("HIT", 52000, dt.datetime(2026, 12, 13, 8, tzinfo=dt.timezone.utc))
+    assert F7.extra("HIT") == 2      # gains of 21,000, 5,000 and 22,000: each good day earns one Short beyond the limit (scenecut cuts them, one a day)
+
+
+def test_the_hits_description_names_its_part_2_once_it_is_public(setting, monkeypatch):
+    from tests import test_part2_1jan as P2
+    from whatifs import notify as NT, publish as PUB, seo as SEO
+    monkeypatch.setattr(NT, "in_quiet_hours", lambda now=None: False); monkeypatch.setattr(PUB, "email", lambda *a, **k: True)
+    for k, v in {"NEXT_FILM_ON": "TRUE", "PAUSED": "FALSE", "YT_QUOTA_ON": "TRUE"}.items(): setting(k, v)
+    P2.film("SF1", 12 * D, 6000); P2.film("SFB", 5 * D, 100, title="What If You Could Stop The Wind, Part 2", plan={"goes_on": "SF1"})
+    for f in ("SF1", "SFB"): PUB._fake_put("youtube", "yt_" + f, sent={"snippet": {"title": f, "description": f"The story of {f}.\n\n0:00 begin", "tags": [], "categoryId": "24"}, "status": {"privacyStatus": "public"}})
+    SEO.link_next(P2.NOW); assert "The next film: Part 2 of this story, https://www.youtube.com/watch?v=yt_SFB" in PUB.yt_read("yt_SF1")["description"].split("\n")
