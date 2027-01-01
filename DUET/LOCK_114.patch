@@ -1,0 +1,1889 @@
+diff --git a/.github/workflows/art_in.yml b/.github/workflows/art_in.yml
+index 8d15e9ec..59587ea3 100644
+--- a/.github/workflows/art_in.yml
++++ b/.github/workflows/art_in.yml
+@@ -25,6 +25,6 @@ jobs:
+       - uses: actions/setup-python@v6
+         with:
+           python-version: "3.11"
+-      - run: pip install -q "requests>=2.31,<3" "pillow>=10,<13"
++      - run: pip install -q "requests>=2.31,<3" "pillow>=10,<13" --constraint=constraints.txt || { echo "::warning::the exact versions did not install, the newest inside our bounds are taken"; pip install -q "requests>=2.31,<3" "pillow>=10,<13"; }
+       - name: The painted pictures into Drive
+         run: python tools/art_in.py
+diff --git a/.github/workflows/bakeoff.yml b/.github/workflows/bakeoff.yml
+index 143af4b6..df9ea773 100644
+--- a/.github/workflows/bakeoff.yml
++++ b/.github/workflows/bakeoff.yml
+@@ -35,7 +35,7 @@ jobs:
+         timeout-minutes: 30
+         uses: ./.github/actions/ffmpeg
+       - run: |
+-          pip install -q -r requirements.txt
++          pip install -q -r requirements.txt --constraint=constraints.txt || { echo "::warning::the exact versions did not install, the newest inside our bounds are taken"; pip install -q -r requirements.txt; }
+       - run: python -m whatifs.cli bakeoff
+         env:                              # finish-7dec 11: a card this step writes is on his dashboard in the same run (notify.show)
+           CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+diff --git a/.github/workflows/brief.yml b/.github/workflows/brief.yml
+index 5773d32b..44c926bb 100644
+--- a/.github/workflows/brief.yml
++++ b/.github/workflows/brief.yml
+@@ -55,6 +55,6 @@ jobs:
+           restore-keys: models-
+       - name: Python packages
+         run: |
+-          pip install -q "torch>=2.2,<=2.15.0" --index-url https://download.pytorch.org/whl/cpu
+-          pip install -q -r requirements.txt
++          pip install -q "torch>=2.2,<=2.15.0" --index-url https://download.pytorch.org/whl/cpu --constraint=constraints.txt || { echo "::warning::the exact versions did not install, the newest inside our bounds are taken"; pip install -q "torch>=2.2,<=2.15.0" --index-url https://download.pytorch.org/whl/cpu; }
++          pip install -q -r requirements.txt --constraint=constraints.txt || { echo "::warning::the exact versions did not install, the newest inside our bounds are taken"; pip install -q -r requirements.txt; }
+       - run: python -m whatifs.cli brief
+diff --git a/.github/workflows/calibrate.yml b/.github/workflows/calibrate.yml
+index 6974138f..56b07539 100644
+--- a/.github/workflows/calibrate.yml
++++ b/.github/workflows/calibrate.yml
+@@ -60,7 +60,7 @@ jobs:
+         with:
+           extra: fonts-dejavu-core
+       - name: Python packages (the judge's own list)
+-        run: pip install -q -r tools/judge_requirements.txt
++        run: pip install -q -r tools/judge_requirements.txt --constraint=constraints.txt || { echo "::warning::the exact versions did not install, the newest inside our bounds are taken"; pip install -q -r tools/judge_requirements.txt; }
+       - name: Prove the stills look (job 45, mode stills only - the known films read by their public address, nothing downloaded; our plants frame by frame)
+         if: inputs.mode == 'stills'
+         run: python -m whatifs.stillsproof calibrate
+diff --git a/.github/workflows/checks.yml b/.github/workflows/checks.yml
+index 6f4552bd..24ff6c79 100644
+--- a/.github/workflows/checks.yml
++++ b/.github/workflows/checks.yml
+@@ -73,12 +73,12 @@ jobs:
+         uses: ./.github/actions/ffmpeg          # the one bounded step, as the suite's job
+         with:
+           extra: mesa-vulkan-drivers          # the 3D stage draws on it; without it its tests fail with "Error creating WebGL context" (29 Dec 2026)
+-      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"          # time-machine: a test of the mends freezes the clock with it (tests/test_s1e_checks.py keeps this line equal to what the tests import)
++      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4" --constraint=constraints.txt || { echo "::warning::the exact versions did not install, the newest inside our bounds are taken"; pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"; }          # time-machine: a test of the mends freezes the clock with it (tests/test_s1e_checks.py keeps this line equal to what the tests import)
+       - name: The L1 trial's candidate renderer (a measurement - the pipeline does not need it)
+         continue-on-error: true
+         timeout-minutes: 5
+         run: |
+-          pip install -q --only-binary :all: "skia-python>=144,<145"
++          pip install -q --only-binary :all: "skia-python>=144,<145" --constraint=constraints.txt || { echo "::warning::the exact versions did not install, the newest inside our bounds are taken"; pip install -q --only-binary :all: "skia-python>=144,<145"; }
+       - name: Restore code from Word copies (this job only, nothing is committed)
+         run: |
+           python - <<'EOF'
+@@ -153,12 +153,12 @@ jobs:
+         uses: ./.github/actions/ffmpeg
+         with:
+           extra: mesa-vulkan-drivers          # the 3D stage draws on it; without it its tests fail with "Error creating WebGL context" (29 Dec 2026)
+-      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pytest-xdist pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"          # time-machine: a test of the mends freezes the clock with it (tests/test_s1e_checks.py keeps this line equal to what the tests import)
++      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pytest-xdist pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4" --constraint=constraints.txt || { echo "::warning::the exact versions did not install, the newest inside our bounds are taken"; pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pytest-xdist pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"; }          # time-machine: a test of the mends freezes the clock with it (tests/test_s1e_checks.py keeps this line equal to what the tests import)
+       - name: The L1 trial's candidate renderer (a measurement - the pipeline does not need it)
+         continue-on-error: true
+         timeout-minutes: 5
+         run: |
+-          pip install -q --only-binary :all: "skia-python>=144,<145"
++          pip install -q --only-binary :all: "skia-python>=144,<145" --constraint=constraints.txt || { echo "::warning::the exact versions did not install, the newest inside our bounds are taken"; pip install -q --only-binary :all: "skia-python>=144,<145"; }
+       - name: Restore code from Word copies (this job only, nothing is committed)
+         run: |
+           python - <<'EOF'
+@@ -222,10 +222,34 @@ jobs:
+           python -m whatifs.cli rehearsal 2>&1 | tee "$RUNNER_TEMP/rehearsal.log"; rc=${PIPESTATUS[0]}
+           python tools/ci_report.py rehearsal "$RUNNER_TEMP/rehearsal.log" "$rc"          # v12 B0b: the episode id + failed checks as annotations (the id reproduces the run: tools/sweep.py)
+           exit "$rc"
++  reader:
++    # 1 January 2027: a new release of a library that another one pulls in silenced the free speech reader, and every film went out unheard. Here the reader really listens to two seconds of speech,
++    # with the exact versions a film's machine installs. Not on a private repository: there only tools/lock.py changes them.
++    needs: already_green
++    if: ${{ !cancelled() && needs.already_green.outputs.seen != 'yes' && !github.event.repository.private }}
++    runs-on: ubuntu-latest
++    timeout-minutes: 15
++    steps:
++      - uses: actions/checkout@v6
++        with:
++          persist-credentials: false
++      - uses: actions/setup-python@v6
++        with:
++          python-version: "3.11"
++      - run: pip install -q "faster-whisper>=1.0,<2" "av>=11,<19" "numpy>=1.26,<2.1" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml --constraint=constraints.txt
++      - uses: actions/cache@v5
++        with:
++          path: ~/.cache/huggingface
++          key: reader-small-en-1
++      - name: The speech reader hears two seconds of speech
++        env:
++          READER_MUST: "1"
++        run: python -m pytest -q -p no:cacheprovider tests/test_lock_1jan.py
++
+   ready_mail:
+     # AF-L7d (audit M4): the change-ready mail runs on a second machine, only after every check above passed, from main's code - never from the
+     # pull request's tree - so a pull request's code never runs beside the Sheet, Google, WhatsApp and merge keys
+-    needs: [guard_and_rehearsal, bitten]
++    needs: [guard_and_rehearsal, bitten, reader]
+     if: ${{ !cancelled() && !failure() && github.event_name == 'pull_request' && (needs.guard_and_rehearsal.result == 'success' || needs.bitten.result == 'success') }}
+     runs-on: ubuntu-latest
+     timeout-minutes: 15
+@@ -237,7 +261,7 @@ jobs:
+       - uses: actions/setup-python@v6
+         with:
+           python-version: "3.11"
+-      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pyyaml "cryptography>=42,<46"
++      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pyyaml "cryptography>=42,<46" --constraint=constraints.txt || { echo "::warning::the exact versions did not install, the newest inside our bounds are taken"; pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pyyaml "cryptography>=42,<46"; }
+       - name: Change-ready email with a one-click merge link (pull requests only, after every check above passed)
+         if: github.event_name == 'pull_request' && success()
+         env:
+diff --git a/.github/workflows/claude-build.yml b/.github/workflows/claude-build.yml
+index a451d0de..a1e3db75 100644
+--- a/.github/workflows/claude-build.yml
++++ b/.github/workflows/claude-build.yml
+@@ -85,7 +85,7 @@ jobs:
+         with:
+           python-version: "3.11"
+       - name: What tools/gen_docs.py, Plan Guard and the builder's own tests import (desk I1 - the machine's own Python has none of it)
+-        run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml "cryptography>=42,<46"
++        run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml "cryptography>=42,<46" --constraint=constraints.txt || { echo "::warning::the exact versions did not install, the newest inside our bounds are taken"; pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml "cryptography>=42,<46"; }
+       - name: Branch
+         run: |
+           git config user.name "reality-engine-build"
+@@ -190,13 +190,13 @@ jobs:
+           CF_KV_NAMESPACE_ID: ${{ secrets.CF_KV_NAMESPACE_ID }}
+           CF_KV_TOKEN: ${{ secrets.CF_KV_TOKEN }}
+         run: |
+-          if [ -n "$MOVED" ]; then pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "pillow>=10,<13" && python tools/repair.py --main-moved "$MOVED" "$MOVED_AT"; echo "::error::code reached main during this build without his Merge ($MOVED $MOVED_AT)"; exit 1; fi
++          if [ -n "$MOVED" ]; then pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "pillow>=10,<13" --constraint=constraints.txt || { echo "::warning::the exact versions did not install, the newest inside our bounds are taken"; pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "pillow>=10,<13"; } && python tools/repair.py --main-moved "$MOVED" "$MOVED_AT"; echo "::error::code reached main during this build without his Merge ($MOVED $MOVED_AT)"; exit 1; fi
+           if [ -n "$GH_MERGE_TOKEN" ]; then export GH_TOKEN="$GH_MERGE_TOKEN"; fi
+           MIN=$(( ($(date +%s) - ${BUILD_T0:-$(date +%s)}) / 60 )); STOPPED=0
+           if [ "$BUILDER_OUTCOME" = "failure" ] || [ "$BUILDER_OUTCOME" = "cancelled" ] || [ "$MIN" -ge $(( ${BUILD_MAX_MINUTES:-90} - 1 )) ]; then STOPPED=1; fi
+           PR=$(gh pr list --repo "$GH_REPO" --head "$BUILD_BRANCH" --json number --jq '.[0].number')
+-          if [ -z "$PR" ]; then echo "no pull request was opened"; if [ "$BUILD_KIND" = "repair" ]; then pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "pillow>=10,<13" && RUN_ID="$GITHUB_RUN_ID" python tools/repair.py --failed "the builder ended without a change to offer; it is not tried again by itself" || true; fi; if [ -n "$BUILD_REQUEST" ]; then pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "pillow>=10,<13" && python -m whatifs.cli build_used "$BUILD_REQUEST" "$MIN" "$STOPPED" || true; fi; exit 1; fi
+-          pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "pillow>=10,<13" || true
++          if [ -z "$PR" ]; then echo "no pull request was opened"; if [ "$BUILD_KIND" = "repair" ]; then pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "pillow>=10,<13" --constraint=constraints.txt || { echo "::warning::the exact versions did not install, the newest inside our bounds are taken"; pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "pillow>=10,<13"; } && RUN_ID="$GITHUB_RUN_ID" python tools/repair.py --failed "the builder ended without a change to offer; it is not tried again by itself" || true; fi; if [ -n "$BUILD_REQUEST" ]; then pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "pillow>=10,<13" --constraint=constraints.txt || { echo "::warning::the exact versions did not install, the newest inside our bounds are taken"; pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "pillow>=10,<13"; } && python -m whatifs.cli build_used "$BUILD_REQUEST" "$MIN" "$STOPPED" || true; fi; exit 1; fi
++          pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "pillow>=10,<13" --constraint=constraints.txt || { echo "::warning::the exact versions did not install, the newest inside our bounds are taken"; pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "pillow>=10,<13"; } || true
+           ROAD=$(python -m whatifs.cli check_road | grep -x 'road=full' || true)          # M11: a private repository runs the whole suite only from money the month's posts do not need
+           gh workflow run checks.yml --repo "$GH_REPO" --ref "$BUILD_BRANCH" ${ROAD:+-f "$ROAD"} || true
+           python -m whatifs.cli build_ready "$PR" "$BUILD_KIND" "$BUILD_BRANCH" "$BUILD_REQUEST" "$MIN" "$STOPPED"
+diff --git a/.github/workflows/dash.yml b/.github/workflows/dash.yml
+index c6399f83..c16513f3 100644
+--- a/.github/workflows/dash.yml
++++ b/.github/workflows/dash.yml
+@@ -46,5 +46,5 @@ jobs:
+       - uses: actions/setup-python@v6
+         with:
+           python-version: "3.11"
+-      - run: pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "cryptography>=42,<46" "pillow>=10,<13"        # cv2: the dashboard snapshot each tap publishes (tests/test_job_imports.py)
++      - run: pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "cryptography>=42,<46" "pillow>=10,<13" --constraint=constraints.txt || { echo "::warning::the exact versions did not install, the newest inside our bounds are taken"; pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "cryptography>=42,<46" "pillow>=10,<13"; }        # cv2: the dashboard snapshot each tap publishes (tests/test_job_imports.py)
+       - run: python -m whatifs.cli dash_action
+diff --git a/.github/workflows/fix.yml b/.github/workflows/fix.yml
+index 1da03012..ec27299c 100644
+--- a/.github/workflows/fix.yml
++++ b/.github/workflows/fix.yml
+@@ -76,8 +76,8 @@ jobs:
+           restore-keys: models-
+       - name: Python packages
+         run: |
+-          pip install -q "torch>=2.2,<=2.15.0" --index-url https://download.pytorch.org/whl/cpu
+-          pip install -q -r requirements.txt
++          pip install -q "torch>=2.2,<=2.15.0" --index-url https://download.pytorch.org/whl/cpu --constraint=constraints.txt || { echo "::warning::the exact versions did not install, the newest inside our bounds are taken"; pip install -q "torch>=2.2,<=2.15.0" --index-url https://download.pytorch.org/whl/cpu; }
++          pip install -q -r requirements.txt --constraint=constraints.txt || { echo "::warning::the exact versions did not install, the newest inside our bounds are taken"; pip install -q -r requirements.txt; }
+       - name: Repair, re-check, schedule
+         env:                              # finish-7dec 11: a card this step writes is on his dashboard in the same run (notify.show)
+           CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+diff --git a/.github/workflows/floorkit.yml b/.github/workflows/floorkit.yml
+index c41b9f76..f23949e6 100644
+--- a/.github/workflows/floorkit.yml
++++ b/.github/workflows/floorkit.yml
+@@ -76,8 +76,8 @@ jobs:
+         uses: ./.github/actions/ffmpeg
+       - name: Python packages
+         run: |
+-          pip install -q "torch>=2.2,<=2.15.0" --index-url https://download.pytorch.org/whl/cpu
+-          pip install -q -r requirements.txt
++          pip install -q "torch>=2.2,<=2.15.0" --index-url https://download.pytorch.org/whl/cpu --constraint=constraints.txt || { echo "::warning::the exact versions did not install, the newest inside our bounds are taken"; pip install -q "torch>=2.2,<=2.15.0" --index-url https://download.pytorch.org/whl/cpu; }
++          pip install -q -r requirements.txt --constraint=constraints.txt || { echo "::warning::the exact versions did not install, the newest inside our bounds are taken"; pip install -q -r requirements.txt; }
+       - name: File the canary's kit
+         env:                              # finish-7dec 11: a card this step writes is on his dashboard in the same run (notify.show)
+           CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+@@ -133,8 +133,8 @@ jobs:
+           cache: pip
+       - name: Python packages
+         run: |
+-          pip install -q "torch>=2.2,<=2.15.0" --index-url https://download.pytorch.org/whl/cpu
+-          pip install -q -r requirements.txt
++          pip install -q "torch>=2.2,<=2.15.0" --index-url https://download.pytorch.org/whl/cpu --constraint=constraints.txt || { echo "::warning::the exact versions did not install, the newest inside our bounds are taken"; pip install -q "torch>=2.2,<=2.15.0" --index-url https://download.pytorch.org/whl/cpu; }
++          pip install -q -r requirements.txt --constraint=constraints.txt || { echo "::warning::the exact versions did not install, the newest inside our bounds are taken"; pip install -q -r requirements.txt; }
+       - name: "Run the one command (an unknown command or episode id is refused first)"
+         env:
+           CMD: ${{ inputs.task }}
+diff --git a/.github/workflows/free_motion.yml b/.github/workflows/free_motion.yml
+index 643a1d94..1a9e4930 100644
+--- a/.github/workflows/free_motion.yml
++++ b/.github/workflows/free_motion.yml
+@@ -24,9 +24,9 @@ jobs:
+         with:
+           python-version: "3.11"
+       - name: What the proof needs of ours
+-        run: pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "pillow>=10,<13" "opencv-python-headless>=4.13.0.92,<=4.13.0.92"
++        run: pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "pillow>=10,<13" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" --constraint=constraints.txt || { echo "::warning::the exact versions did not install, the newest inside our bounds are taken"; pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "pillow>=10,<13" "opencv-python-headless>=4.13.0.92,<=4.13.0.92"; }
+       - name: The free machine's client, in a folder of its own
+-        run: python -m venv "$HOME/modal-client" && "$HOME/modal-client/bin/pip" install -q "modal==1.7.1"
++        run: python -m venv "$HOME/modal-client" && "$HOME/modal-client/bin/pip" install -q "modal==1.7.1" --constraint=constraints.txt || { echo "::warning::the exact versions did not install, the newest inside our bounds are taken"; "$HOME/modal-client/bin/pip" install -q "modal==1.7.1"; }
+       - name: The proof (stops itself at USD 1.50, the felt one at USD 0.95)
+         env:
+           WHAT: ${{ inputs.what }}
+diff --git a/.github/workflows/google_signin.yml b/.github/workflows/google_signin.yml
+index 65d3e348..ac62ddc8 100644
+--- a/.github/workflows/google_signin.yml
++++ b/.github/workflows/google_signin.yml
+@@ -22,5 +22,5 @@ jobs:
+       - uses: actions/setup-python@v6
+         with:
+           python-version: "3.11"
+-      - run: pip install -q "requests>=2.31,<3"
++      - run: pip install -q "requests>=2.31,<3" --constraint=constraints.txt || { echo "::warning::the exact versions did not install, the newest inside our bounds are taken"; pip install -q "requests>=2.31,<3"; }
+       - run: python tools/google_signin.py "$(jq -r '.inputs.pasted_address // ""' "$GITHUB_EVENT_PATH")"
+diff --git a/.github/workflows/learn.yml b/.github/workflows/learn.yml
+index 2f83f4c4..2bb9f9cb 100644
+--- a/.github/workflows/learn.yml
++++ b/.github/workflows/learn.yml
+@@ -49,7 +49,7 @@ jobs:
+           mkdir -p fonts
+           [ -s fonts/Anton-Regular.ttf ] || { { curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o fonts/Anton-Regular.part https://github.com/google/fonts/raw/main/ofl/anton/Anton-Regular.ttf || curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o fonts/Anton-Regular.part https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/anton/Anton-Regular.ttf; } && mv fonts/Anton-Regular.part fonts/Anton-Regular.ttf; } || true
+           [ -s fonts/Inter-Bold.ttf ] || { { curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o fonts/Inter-Bold.part "https://github.com/google/fonts/raw/main/ofl/inter/Inter%5Bopsz,wght%5D.ttf" || curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o fonts/Inter-Bold.part "https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/inter/Inter%5Bopsz,wght%5D.ttf"; } && mv fonts/Inter-Bold.part fonts/Inter-Bold.ttf; } || true
+-      - run: pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "cryptography>=42,<46" "pillow>=10,<13" "soundfile>=0.12,<0.14"        # BATTLE A1: what this run imports (tests/test_job_imports.py) - no torch, no speech or depth model: 40 s of a paid machine every day for nothing
++      - run: pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "cryptography>=42,<46" "pillow>=10,<13" "soundfile>=0.12,<0.14" --constraint=constraints.txt || { echo "::warning::the exact versions did not install, the newest inside our bounds are taken"; pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "cryptography>=42,<46" "pillow>=10,<13" "soundfile>=0.12,<0.14"; }        # BATTLE A1: what this run imports (tests/test_job_imports.py) - no torch, no speech or depth model: 40 s of a paid machine every day for nothing
+       - run: python -m whatifs.cli learn
+         env:                              # finish-7dec 11: a card this step writes is on his dashboard in the same run (notify.show)
+           CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+diff --git a/.github/workflows/lookahead.yml b/.github/workflows/lookahead.yml
+index f9f86c7a..6ec92209 100644
+--- a/.github/workflows/lookahead.yml
++++ b/.github/workflows/lookahead.yml
+@@ -53,23 +53,36 @@ jobs:
+       - name: Install ffmpeg (bounded; when GitHub's regional Ubuntu mirror does not answer, the main archive is used)
+         timeout-minutes: 30
+         uses: ./.github/actions/ffmpeg
+-      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"          # as Checks'
++      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4" --constraint=constraints.txt || { echo "::warning::the exact versions did not install, the newest inside our bounds are taken"; pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"; }          # as Checks'
++        id: libs
+       - name: "Tools (the render job's retrying font step, for the rehearsal)"
+         run: |
+           mkdir -p fonts
+           [ -s fonts/Anton-Regular.ttf ] || { { curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o fonts/Anton-Regular.part https://github.com/google/fonts/raw/main/ofl/anton/Anton-Regular.ttf || curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o fonts/Anton-Regular.part https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/anton/Anton-Regular.ttf; } && mv fonts/Anton-Regular.part fonts/Anton-Regular.ttf; }
+           [ -s fonts/Inter-Bold.ttf ] || { { curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o fonts/Inter-Bold.part "https://github.com/google/fonts/raw/main/ofl/inter/Inter%5Bopsz,wght%5D.ttf" || curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o fonts/Inter-Bold.part "https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/inter/Inter%5Bopsz,wght%5D.ttf"; } && mv fonts/Inter-Bold.part fonts/Inter-Bold.ttf; }
++      - name: The exact versions can still be had      # constraints.txt (1 Jan 2027): one that its makers took back would quietly put every machine on the newest one instead
++        if: ${{ !cancelled() && steps.libs.outcome == 'success' }}
++        run: |
++          set +e
++          grep -v "^torch==" constraints.txt > "$RUNNER_TEMP/list.txt"
++          for k in 1 2 3; do
++            { pip install -q --dry-run --ignore-installed --no-deps -r "$RUNNER_TEMP/list.txt" && pip install -q --dry-run --ignore-installed --no-deps "$(grep "^torch==" constraints.txt)" --index-url https://download.pytorch.org/whl/cpu; } 2> "$RUNNER_TEMP/had.txt" && exit 0
++            sleep 60
++          done
++          cat "$RUNNER_TEMP/had.txt"; { echo "LOOK AHEAD $(date +%F)"; echo "FAILED a library of constraints.txt can no longer be had: $(grep -oE "No matching distribution found for [A-Za-z0-9_.=-]+" "$RUNNER_TEMP/had.txt" | head -n 1)"; } > last_error.txt; exit 1
+       - id: clock
++        if: ${{ !cancelled() && steps.libs.outcome == 'success' }}
+         uses: ./.github/actions/clock
+         with:
+           at: edge
+       - name: The tests on that day
++        if: ${{ !cancelled() && steps.clock.outputs.day }}
+         env:
+           DAY: ${{ steps.clock.outputs.day }}
+         run: |
+           set +e
+           python -m pytest $BITTEN -q 2>&1 | tee "$RUNNER_TEMP/unit.log"; rc=${PIPESTATUS[0]}
+-          [ "$rc" = 0 ] || { echo "LOOK AHEAD $DAY"; grep -oE "^(FAILED|ERROR) [^ ]+" "$RUNNER_TEMP/unit.log" || echo "ERROR the tests did not run"; } > last_error.txt
++          [ "$rc" = 0 ] || { grep -qs "^LOOK AHEAD " last_error.txt || echo "LOOK AHEAD $DAY"; grep -oE "^(FAILED|ERROR) [^ ]+" "$RUNNER_TEMP/unit.log" || echo "ERROR the tests did not run"; } >> last_error.txt
+           exit "$rc"
+       - name: The free rehearsal on that day
+         if: ${{ !cancelled() && steps.clock.outputs.day }}
+diff --git a/.github/workflows/pipeline.yml b/.github/workflows/pipeline.yml
+index 9576135a..65637a4c 100644
+--- a/.github/workflows/pipeline.yml
++++ b/.github/workflows/pipeline.yml
+@@ -64,7 +64,7 @@ jobs:
+       - uses: actions/setup-python@v6
+         with:
+           python-version: "3.11"
+-      - run: pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "pillow>=10,<13" "cryptography>=42,<46"        # v10.3: chart images for the WhatsApp briefs; cv2: the un-paused tick reaches costguard.lines -> scenes -> drawn (tests/test_job_imports.py); REVIEW1 B14: on every tick - on a hit the packages are found installed (a few seconds), and a newer Python 3.11 patch the runner may carry, with no packages, gets them
++      - run: pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "pillow>=10,<13" "cryptography>=42,<46" --constraint=constraints.txt || { echo "::warning::the exact versions did not install, the newest inside our bounds are taken"; pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "pillow>=10,<13" "cryptography>=42,<46"; }        # v10.3: chart images for the WhatsApp briefs; cv2: the un-paused tick reaches costguard.lines -> scenes -> drawn (tests/test_job_imports.py); REVIEW1 B14: on every tick - on a hit the packages are found installed (a few seconds), and a newer Python 3.11 patch the runner may carry, with no packages, gets them
+       - id: t
+         run: python -m whatifs.cli tick
+       - name: A check that crashed twice in a row before a Short's start, or days without a public film (row 24), makes this job red (group 2b, c - the tick itself goes on to its end; the Repair Bot hears only a red job)
+@@ -118,7 +118,7 @@ jobs:
+       - uses: actions/setup-python@v6
+         with:
+           python-version: "3.11"
+-      - run: pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "cryptography>=42,<46" "pillow>=10,<13"        # cv2: the dashboard snapshot each handled input publishes (tests/test_job_imports.py)
++      - run: pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "cryptography>=42,<46" "pillow>=10,<13" --constraint=constraints.txt || { echo "::warning::the exact versions did not install, the newest inside our bounds are taken"; pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "cryptography>=42,<46" "pillow>=10,<13"; }        # cv2: the dashboard snapshot each handled input publishes (tests/test_job_imports.py)
+       - run: python -m whatifs.cli dash_drain
+   produce:
+     needs: tick
+@@ -179,8 +179,8 @@ jobs:
+           restore-keys: models-
+       - name: Python packages
+         run: |
+-          pip install -q "torch>=2.2,<=2.15.0" --index-url https://download.pytorch.org/whl/cpu
+-          pip install -q -r requirements.txt
++          pip install -q "torch>=2.2,<=2.15.0" --index-url https://download.pytorch.org/whl/cpu --constraint=constraints.txt || { echo "::warning::the exact versions did not install, the newest inside our bounds are taken"; pip install -q "torch>=2.2,<=2.15.0" --index-url https://download.pytorch.org/whl/cpu; }
++          pip install -q -r requirements.txt --constraint=constraints.txt || { echo "::warning::the exact versions did not install, the newest inside our bounds are taken"; pip install -q -r requirements.txt; }
+           pip freeze | grep -iE "^(torch|kokoro|transformers|numpy|opencv-python-headless|soundfile|pillow)==" || true
+       - name: Produce the episode
+         env:
+@@ -232,7 +232,7 @@ jobs:
+         with:
+           python-version: "3.11"
+           cache: pip
+-      - run: pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "cryptography>=42,<46" "pillow>=10,<13"        # LONG L7 (G4): only what the release step runs - no ffmpeg, fonts, models or torch (tests/test_job_imports.py runs it under this line)
++      - run: pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "cryptography>=42,<46" "pillow>=10,<13" --constraint=constraints.txt || { echo "::warning::the exact versions did not install, the newest inside our bounds are taken"; pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "cryptography>=42,<46" "pillow>=10,<13"; }        # LONG L7 (G4): only what the release step runs - no ffmpeg, fonts, models or torch (tests/test_job_imports.py runs it under this line)
+       - name: Release the long video
+         env:
+           RELEASE_ACTION: ${{ needs.tick.outputs.action }}
+diff --git a/.github/workflows/preprod.yml b/.github/workflows/preprod.yml
+index 88a9910a..9c3ca0ac 100644
+--- a/.github/workflows/preprod.yml
++++ b/.github/workflows/preprod.yml
+@@ -39,7 +39,7 @@ jobs:
+       - name: Is anything due? (no AI call; the 1-core machine)
+         id: check
+         run: |
+-          pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "pillow>=10,<13"        # cv2, PIL: the look with the launch flagship armed prices Part 2 (salvo.part2_fits -> governor -> costguard.lines -> scenes -> drawn; tests/test_job_imports.py)
++          pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "pillow>=10,<13" --constraint=constraints.txt || { echo "::warning::the exact versions did not install, the newest inside our bounds are taken"; pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "pillow>=10,<13"; }        # cv2, PIL: the look with the launch flagship armed prices Part 2 (salvo.part2_fits -> governor -> costguard.lines -> scenes -> drawn; tests/test_job_imports.py)
+           set -o pipefail                                   # R7 (S2): a look that crashes fails the step (a $( ) inside echo hid its exit code)
+           d=$(python -m whatifs.cli preprod --check | tail -n 1)
+           echo "due=$d" >> "$GITHUB_OUTPUT"
+@@ -80,15 +80,15 @@ jobs:
+       - name: Is anything due? (no AI call)
+         id: check
+         run: |
+-          pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "pillow>=10,<13"        # cv2, PIL: the look with the launch flagship armed prices Part 2 (salvo.part2_fits -> governor -> costguard.lines -> scenes -> drawn; tests/test_job_imports.py)
++          pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "pillow>=10,<13" --constraint=constraints.txt || { echo "::warning::the exact versions did not install, the newest inside our bounds are taken"; pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "pillow>=10,<13"; }        # cv2, PIL: the look with the launch flagship armed prices Part 2 (salvo.part2_fits -> governor -> costguard.lines -> scenes -> drawn; tests/test_job_imports.py)
+           set -o pipefail                                   # R7 (S2): a look that crashes fails the step (a $( ) inside echo hid its exit code)
+           d=$(python -m whatifs.cli preprod --check | tail -n 1)
+           echo "due=$d" >> "$GITHUB_OUTPUT"
+       - name: Python packages
+         if: steps.check.outputs.due == 'yes'
+         run: |
+-          pip install -q "torch>=2.2,<=2.15.0" --index-url https://download.pytorch.org/whl/cpu
+-          pip install -q -r requirements.txt
++          pip install -q "torch>=2.2,<=2.15.0" --index-url https://download.pytorch.org/whl/cpu --constraint=constraints.txt || { echo "::warning::the exact versions did not install, the newest inside our bounds are taken"; pip install -q "torch>=2.2,<=2.15.0" --index-url https://download.pytorch.org/whl/cpu; }
++          pip install -q -r requirements.txt --constraint=constraints.txt || { echo "::warning::the exact versions did not install, the newest inside our bounds are taken"; pip install -q -r requirements.txt; }
+       - name: Write the next episode early (half price)
+         if: steps.check.outputs.due == 'yes'
+         run: python -m whatifs.cli preprod
+diff --git a/.github/workflows/preview.yml b/.github/workflows/preview.yml
+index 7f16a0a8..b903b7f5 100644
+--- a/.github/workflows/preview.yml
++++ b/.github/workflows/preview.yml
+@@ -47,8 +47,8 @@ jobs:
+           cache: pip
+       - name: Python packages
+         run: |
+-          pip install -q "torch>=2.2,<=2.15.0" --index-url https://download.pytorch.org/whl/cpu
+-          pip install -q -r requirements.txt
++          pip install -q "torch>=2.2,<=2.15.0" --index-url https://download.pytorch.org/whl/cpu --constraint=constraints.txt || { echo "::warning::the exact versions did not install, the newest inside our bounds are taken"; pip install -q "torch>=2.2,<=2.15.0" --index-url https://download.pytorch.org/whl/cpu; }
++          pip install -q -r requirements.txt --constraint=constraints.txt || { echo "::warning::the exact versions did not install, the newest inside our bounds are taken"; pip install -q -r requirements.txt; }
+       - name: Write the preview (no pictures, no voice, nothing published)
+         env:                              # finish-7dec 11: a card this step writes is on his dashboard in the same run (notify.show)
+           CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+@@ -88,7 +88,7 @@ jobs:
+       - uses: actions/setup-python@v6
+         with:
+           python-version: "3.11"
+-      - run: pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "pillow>=10,<13" "opencv-python-headless>=4.13.0.92,<=4.13.0.92"
++      - run: pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "pillow>=10,<13" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" --constraint=constraints.txt || { echo "::warning::the exact versions did not install, the newest inside our bounds are taken"; pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "pillow>=10,<13" "opencv-python-headless>=4.13.0.92,<=4.13.0.92"; }
+       - name: Record the decision
+         id: rec
+         env:                              # finish-7dec 11: a card this step writes is on his dashboard in the same run (notify.show)
+diff --git a/.github/workflows/repair.yml b/.github/workflows/repair.yml
+index 98180341..c141bc6c 100644
+--- a/.github/workflows/repair.yml
++++ b/.github/workflows/repair.yml
+@@ -48,7 +48,7 @@ jobs:
+       - name: Install ffmpeg (bounded; when GitHub's regional Ubuntu mirror does not answer, the main archive is used)
+         timeout-minutes: 30
+         uses: ./.github/actions/ffmpeg
+-      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml "cryptography>=42,<46"
++      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml "cryptography>=42,<46" --constraint=constraints.txt || { echo "::warning::the exact versions did not install, the newest inside our bounds are taken"; pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml "cryptography>=42,<46"; }
+       - name: Get the error
+         env:
+           REPO: ${{ github.repository }}
+@@ -68,5 +68,5 @@ jobs:
+       - name: He is told once when the repair job itself stopped (desk I1 - it is never repaired by itself)
+         if: failure()
+         run: |
+-          pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "pillow>=10,<13"
++          pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "pillow>=10,<13" --constraint=constraints.txt || { echo "::warning::the exact versions did not install, the newest inside our bounds are taken"; pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "pillow>=10,<13"; }
+           python tools/repair.py --failed "the repair job itself stopped before it could finish"
+diff --git a/.github/workflows/research.yml b/.github/workflows/research.yml
+index 271b986c..26251df8 100644
+--- a/.github/workflows/research.yml
++++ b/.github/workflows/research.yml
+@@ -35,7 +35,7 @@ jobs:
+       - uses: actions/setup-python@v6
+         with:
+           python-version: "3.11"
+-      - run: pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "pillow>=10,<13"          # numpy: the department runner reads whatifs/enforce.py; PIL: a 'not found' lists the models again and a new picture model's test reads its frame (drift._draw); cv2 and PIL: the dashboard snapshot a card publishes (finish-7dec 11) (tests/test_job_imports.py)
++      - run: pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "pillow>=10,<13" --constraint=constraints.txt || { echo "::warning::the exact versions did not install, the newest inside our bounds are taken"; pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "pillow>=10,<13"; }          # numpy: the department runner reads whatifs/enforce.py; PIL: a 'not found' lists the models again and a new picture model's test reads its frame (drift._draw); cv2 and PIL: the dashboard snapshot a card publishes (finish-7dec 11) (tests/test_job_imports.py)
+       - run: python -m whatifs.cli research
+         env:                              # finish-7dec 11: a card this step writes is on his dashboard in the same run (notify.show)
+           CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+diff --git a/.github/workflows/restore.yml b/.github/workflows/restore.yml
+index b4ac6d56..469cab24 100644
+--- a/.github/workflows/restore.yml
++++ b/.github/workflows/restore.yml
+@@ -17,7 +17,7 @@ jobs:
+       - uses: actions/setup-python@v6
+         with:
+           python-version: "3.11"
+-      - run: pip install -q python-docx
++      - run: pip install -q python-docx --constraint=constraints.txt || { echo "::warning::the exact versions did not install, the newest inside our bounds are taken"; pip install -q python-docx; }
+       - name: Turn every Word copy back into its code file (exact text, line by line)
+         run: |
+           python - <<'EOF'
+diff --git a/.github/workflows/sample.yml b/.github/workflows/sample.yml
+index d88fa671..824f1103 100644
+--- a/.github/workflows/sample.yml
++++ b/.github/workflows/sample.yml
+@@ -38,7 +38,7 @@ jobs:
+       - uses: actions/setup-python@v6
+         with:
+           python-version: "3.11"
+-      - run: pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "pillow>=10,<13"
++      - run: pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "pillow>=10,<13" --constraint=constraints.txt || { echo "::warning::the exact versions did not install, the newest inside our bounds are taken"; pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "pillow>=10,<13"; }
+       - name: The gate (main's code; the card, the past spend, the ceiling, BUY's copy of the card - no paid call)
+         id: gate
+         env:
+@@ -93,7 +93,7 @@ jobs:
+       - uses: actions/setup-python@v6
+         with:
+           python-version: "3.11"
+-      - run: pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "pillow>=10,<13"
++      - run: pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "pillow>=10,<13" --constraint=constraints.txt || { echo "::warning::the exact versions did not install, the newest inside our bounds are taken"; pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "pillow>=10,<13"; }
+       - name: This run's own key pair (a locked card; the private half stays on this machine, outside every uploaded path)
+         if: github.run_attempt == '1' && needs.gate.outputs.locked == 'true'
+         run: python -m whatifs.samples lock out
+@@ -154,7 +154,7 @@ jobs:
+       - uses: actions/setup-python@v6
+         with:
+           python-version: "3.11"
+-      - run: pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "pillow>=10,<13"
++      - run: pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "pillow>=10,<13" --constraint=constraints.txt || { echo "::warning::the exact versions did not install, the newest inside our bounds are taken"; pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "pillow>=10,<13"; }
+       - name: The books (cost rows only, each ledger key once; earlier unbooked ledgers first)
+         id: book
+         env:
+@@ -205,7 +205,7 @@ jobs:
+       - uses: actions/setup-python@v6
+         with:
+           python-version: "3.11"
+-      - run: pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "pillow>=10,<13"
++      - run: pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "pillow>=10,<13" --constraint=constraints.txt || { echo "::warning::the exact versions did not install, the newest inside our bounds are taken"; pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "pillow>=10,<13"; }
+       - name: The assembler (the branch's tools/sample_maker.py, no key - it cuts, joins and labels; without it the bought files go under their own names)
+         run: |
+           mkdir -p bought prev out/small out/full
+@@ -249,7 +249,7 @@ jobs:
+       - uses: actions/setup-python@v6
+         with:
+           python-version: "3.11"
+-      - run: pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "pillow>=10,<13"
++      - run: pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "pillow>=10,<13" --constraint=constraints.txt || { echo "::warning::the exact versions did not install, the newest inside our bounds are taken"; pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "pillow>=10,<13"; }
+       - name: His private copy (only the files for_owner.json names; nothing when it is missing; stage 1 of run 1 sends nothing, S3)
+         id: send
+         env:
+diff --git a/.github/workflows/setup.yml b/.github/workflows/setup.yml
+index d3a67568..76f91d85 100644
+--- a/.github/workflows/setup.yml
++++ b/.github/workflows/setup.yml
+@@ -50,6 +50,6 @@ jobs:
+           restore-keys: models-
+       - name: Python packages
+         run: |
+-          pip install -q "torch>=2.2,<=2.15.0" --index-url https://download.pytorch.org/whl/cpu
+-          pip install -q -r requirements.txt
++          pip install -q "torch>=2.2,<=2.15.0" --index-url https://download.pytorch.org/whl/cpu --constraint=constraints.txt || { echo "::warning::the exact versions did not install, the newest inside our bounds are taken"; pip install -q "torch>=2.2,<=2.15.0" --index-url https://download.pytorch.org/whl/cpu; }
++          pip install -q -r requirements.txt --constraint=constraints.txt || { echo "::warning::the exact versions did not install, the newest inside our bounds are taken"; pip install -q -r requirements.txt; }
+       - run: python -m whatifs.cli setup
+diff --git a/.github/workflows/sheets.yml b/.github/workflows/sheets.yml
+index 42448516..727ba937 100644
+--- a/.github/workflows/sheets.yml
++++ b/.github/workflows/sheets.yml
+@@ -35,7 +35,7 @@ jobs:
+       - uses: actions/setup-python@v6
+         with:
+           python-version: "3.11"
+-      - run: pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "pillow>=10,<13" "opencv-python-headless>=4.13.0.92,<=4.13.0.92"
++      - run: pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "pillow>=10,<13" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" --constraint=constraints.txt || { echo "::warning::the exact versions did not install, the newest inside our bounds are taken"; pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "pillow>=10,<13" "opencv-python-headless>=4.13.0.92,<=4.13.0.92"; }
+       - name: Make the missing sheet images (inside the lifetime cap)
+         env:                              # finish-7dec 11: a card this step writes is on his dashboard in the same run (notify.show)
+           CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+diff --git a/.github/workflows/special.yml b/.github/workflows/special.yml
+index 4d84f762..b7945104 100644
+--- a/.github/workflows/special.yml
++++ b/.github/workflows/special.yml
+@@ -87,8 +87,8 @@ jobs:
+           key: cutter-5600024376f5
+       - name: "Python packages (same as the render job in pipeline.yml)"
+         run: |
+-          pip install -q "torch>=2.2,<=2.15.0" --index-url https://download.pytorch.org/whl/cpu
+-          pip install -q -r requirements.txt
++          pip install -q "torch>=2.2,<=2.15.0" --index-url https://download.pytorch.org/whl/cpu --constraint=constraints.txt || { echo "::warning::the exact versions did not install, the newest inside our bounds are taken"; pip install -q "torch>=2.2,<=2.15.0" --index-url https://download.pytorch.org/whl/cpu; }
++          pip install -q -r requirements.txt --constraint=constraints.txt || { echo "::warning::the exact versions did not install, the newest inside our bounds are taken"; pip install -q -r requirements.txt; }
+       - name: What the drawing of a scene needs (three.js from its lock file; no script of a package runs)
+         if: env.SPECIAL_KIND == 'set'
+         run: cd whatifs/stage && npm ci --ignore-scripts --no-audit --no-fund
+@@ -96,7 +96,7 @@ jobs:
+         if: env.SPECIAL_KIND == 'short' || env.SPECIAL_KIND == 'set'
+         continue-on-error: true
+         timeout-minutes: 3
+-        run: python -m venv "$HOME/modal-client" && "$HOME/modal-client/bin/pip" install -q "modal==1.7.1"
++        run: python -m venv "$HOME/modal-client" && "$HOME/modal-client/bin/pip" install -q "modal==1.7.1" --constraint=constraints.txt || { echo "::warning::the exact versions did not install, the newest inside our bounds are taken"; "$HOME/modal-client/bin/pip" install -q "modal==1.7.1"; }
+       - name: The pen for a long film's covers (three.js from its lock file; no script of a package runs; without it the covers are frames of the film)
+         if: env.SPECIAL_KIND == 'set'
+         continue-on-error: true
+diff --git a/.github/workflows/stage.yml b/.github/workflows/stage.yml
+index 803777e0..a9049d79 100644
+--- a/.github/workflows/stage.yml
++++ b/.github/workflows/stage.yml
+@@ -48,9 +48,9 @@ jobs:
+           key: fonts-v1
+       - name: What the waiting needs, and the free machines' client in a folder of its own
+         run: |
+-          pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "pillow>=10,<13" "opencv-python-headless>=4.13.0.92,<=4.13.0.92"
++          pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "pillow>=10,<13" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" --constraint=constraints.txt || { echo "::warning::the exact versions did not install, the newest inside our bounds are taken"; pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "pillow>=10,<13" "opencv-python-headless>=4.13.0.92,<=4.13.0.92"; }
+           mkdir -p fonts; [ -s fonts/Anton-Regular.ttf ] || { { curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o fonts/Anton-Regular.part https://github.com/google/fonts/raw/main/ofl/anton/Anton-Regular.ttf || curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o fonts/Anton-Regular.part https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/anton/Anton-Regular.ttf; } && mv fonts/Anton-Regular.part fonts/Anton-Regular.ttf; }
+-          python -m venv "$HOME/modal-client" && "$HOME/modal-client/bin/pip" install -q "modal==1.7.1"
++          python -m venv "$HOME/modal-client" && "$HOME/modal-client/bin/pip" install -q "modal==1.7.1" --constraint=constraints.txt || { echo "::warning::the exact versions did not install, the newest inside our bounds are taken"; "$HOME/modal-client/bin/pip" install -q "modal==1.7.1"; }
+       - name: The scenes that are missing, on Modal's processors
+         env:
+           MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
+@@ -91,7 +91,7 @@ jobs:
+           key: fonts-v1
+       - name: What the drawing needs (three.js from its lock file; no script of a package runs)
+         run: |
+-          pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "pillow>=10,<13" "opencv-python-headless>=4.13.0.92,<=4.13.0.92"
++          pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "pillow>=10,<13" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" --constraint=constraints.txt || { echo "::warning::the exact versions did not install, the newest inside our bounds are taken"; pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "pillow>=10,<13" "opencv-python-headless>=4.13.0.92,<=4.13.0.92"; }
+           mkdir -p fonts; [ -s fonts/Anton-Regular.ttf ] || { { curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o fonts/Anton-Regular.part https://github.com/google/fonts/raw/main/ofl/anton/Anton-Regular.ttf || curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o fonts/Anton-Regular.part https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/anton/Anton-Regular.ttf; } && mv fonts/Anton-Regular.part fonts/Anton-Regular.ttf; }
+           cd whatifs/stage && npm ci --ignore-scripts --no-audit --no-fund
+       - name: This machine's scenes
+@@ -120,7 +120,7 @@ jobs:
+       - uses: actions/setup-python@v6
+         with:
+           python-version: "3.11"
+-      - run: pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "pillow>=10,<13" "opencv-python-headless>=4.13.0.92,<=4.13.0.92"
++      - run: pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "pillow>=10,<13" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" --constraint=constraints.txt || { echo "::warning::the exact versions did not install, the newest inside our bounds are taken"; pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "pillow>=10,<13" "opencv-python-headless>=4.13.0.92,<=4.13.0.92"; }
+       - name: All scenes there - the film goes on at once
+         run: python -m whatifs.cli stage "$FILM" done
+       - name: The error, where the Repair Bot fetches it
+diff --git a/.github/workflows/trends.yml b/.github/workflows/trends.yml
+index 0012d19e..d9ad0610 100644
+--- a/.github/workflows/trends.yml
++++ b/.github/workflows/trends.yml
+@@ -57,8 +57,8 @@ jobs:
+           restore-keys: models-
+       - name: Python packages
+         run: |
+-          pip install -q "torch>=2.2,<=2.15.0" --index-url https://download.pytorch.org/whl/cpu
+-          pip install -q -r requirements.txt
++          pip install -q "torch>=2.2,<=2.15.0" --index-url https://download.pytorch.org/whl/cpu --constraint=constraints.txt || { echo "::warning::the exact versions did not install, the newest inside our bounds are taken"; pip install -q "torch>=2.2,<=2.15.0" --index-url https://download.pytorch.org/whl/cpu; }
++          pip install -q -r requirements.txt --constraint=constraints.txt || { echo "::warning::the exact versions did not install, the newest inside our bounds are taken"; pip install -q -r requirements.txt; }
+       - run: python -m whatifs.cli trends
+         env:                              # finish-7dec 11: a card this step writes is on his dashboard in the same run (notify.show)
+           CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+diff --git a/.github/workflows/upload_check.yml b/.github/workflows/upload_check.yml
+index 3cadbdb5..0d4d29bd 100644
+--- a/.github/workflows/upload_check.yml
++++ b/.github/workflows/upload_check.yml
+@@ -34,7 +34,7 @@ jobs:
+         timeout-minutes: 30
+         uses: ./.github/actions/ffmpeg
+       - run: |
+-          pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "pillow>=10,<13"          # cv2 and PIL: the dashboard snapshot a card publishes (finish-7dec 11; tests/test_job_imports.py)
++          pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "pillow>=10,<13" --constraint=constraints.txt || { echo "::warning::the exact versions did not install, the newest inside our bounds are taken"; pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "pillow>=10,<13"; }          # cv2 and PIL: the dashboard snapshot a card publishes (finish-7dec 11; tests/test_job_imports.py)
+       - run: python -m whatifs.cli upload_check --force
+         env:                              # finish-7dec 11: a card this step writes is on his dashboard in the same run (notify.show)
+           CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+diff --git a/.github/workflows/voices.yml b/.github/workflows/voices.yml
+index cb3b53f6..ea230a28 100644
+--- a/.github/workflows/voices.yml
++++ b/.github/workflows/voices.yml
+@@ -54,8 +54,8 @@ jobs:
+           restore-keys: models-
+       - name: Python packages
+         run: |
+-          pip install -q "torch>=2.2,<=2.15.0" --index-url https://download.pytorch.org/whl/cpu
+-          pip install -q -r requirements.txt
++          pip install -q "torch>=2.2,<=2.15.0" --index-url https://download.pytorch.org/whl/cpu --constraint=constraints.txt || { echo "::warning::the exact versions did not install, the newest inside our bounds are taken"; pip install -q "torch>=2.2,<=2.15.0" --index-url https://download.pytorch.org/whl/cpu; }
++          pip install -q -r requirements.txt --constraint=constraints.txt || { echo "::warning::the exact versions did not install, the newest inside our bounds are taken"; pip install -q -r requirements.txt; }
+       - run: python -m whatifs.cli voices
+         env:                              # finish-7dec 11: a card this step writes is on his dashboard in the same run (notify.show)
+           CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+diff --git a/.github/workflows/wa_setup.yml b/.github/workflows/wa_setup.yml
+index d68f457c..bd8673ae 100644
+--- a/.github/workflows/wa_setup.yml
++++ b/.github/workflows/wa_setup.yml
+@@ -28,5 +28,5 @@ jobs:
+       - uses: actions/setup-python@v6
+         with:
+           python-version: "3.11"
+-      - run: pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1"
++      - run: pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" --constraint=constraints.txt || { echo "::warning::the exact versions did not install, the newest inside our bounds are taken"; pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1"; }
+       - run: python -m whatifs.cli wa_templates
+diff --git a/.github/workflows/whatsapp.yml b/.github/workflows/whatsapp.yml
+index 2eacbbed..d251291b 100644
+--- a/.github/workflows/whatsapp.yml
++++ b/.github/workflows/whatsapp.yml
+@@ -45,5 +45,5 @@ jobs:
+       - uses: actions/setup-python@v6
+         with:
+           python-version: "3.11"
+-      - run: pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "cryptography>=42,<46" "pillow>=10,<13"        # cv2: the snapshot his status word and his typed words read (tests/test_job_imports.py)
++      - run: pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "cryptography>=42,<46" "pillow>=10,<13" --constraint=constraints.txt || { echo "::warning::the exact versions did not install, the newest inside our bounds are taken"; pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "cryptography>=42,<46" "pillow>=10,<13"; }        # cv2: the snapshot his status word and his typed words read (tests/test_job_imports.py)
+       - run: python -m whatifs.cli wa_inbound
+diff --git a/constraints.txt b/constraints.txt
+new file mode 100644
+index 00000000..ba2c6c18
+--- /dev/null
++++ b/constraints.txt
+@@ -0,0 +1,130 @@
++# The exact version of everything our machines install, direct or pulled in (Python 3.11). Made by tools/lock.py make on a fresh machine; never by hand.
++addict==2.4.0
++aiohappyeyeballs==2.7.1
++aiohttp==3.14.5
++aiosignal==1.4.0
++annotated-doc==0.0.7
++annotated-types==0.9.0
++anyio==4.17.0
++attrs==26.2.0
++av==18.1.1
++babel==2.19.0
++blis==1.3.4
++catalogue==2.0.10
++cbor2==6.4.0
++certifi==2026.11.20
++cffi==2.1.1
++charset-normalizer==3.5.3
++click==8.5.1
++cloudpathlib==0.26.0
++cloudpickle==3.1.3
++confection==1.3.4
++cryptography==45.0.7
++csvw==5.0.0
++ctranslate2==4.9.5
++curated-tokenizers==0.0.10
++curated-transformers==0.1.1
++cymem==2.0.16
++dlinfo==2.0.0
++docopt==0.6.2
++espeakng-loader==0.2.4
++execnet==2.1.2
++faster-whisper==1.2.1
++filelock==4.6.1
++flatbuffers==26.12.11
++frozenlist==1.8.0
++fsspec==2026.9.0
++grpclib==0.4.9
++h11==0.16.0
++h2==4.4.1
++hf-xet==1.8.2
++hpack==4.2.0
++httpcore2==2.18.4
++httpx2==2.18.4
++huggingface-hub==0.36.2
++hyperframe==6.2.1
++idna==3.22
++iniconfig==2.3.1
++isodate==0.7.2
++jinja2==3.1.6
++joblib==1.6.0
++jsonschema==4.26.0
++jsonschema-specifications==2025.9.1
++kokoro==0.9.4
++language-tags==1.3.2
++loguru==0.8.0
++lxml==6.2.1
++markdown-it-py==4.4.0
++markupsafe==3.0.3
++mdurl==0.1.2
++misaki==0.9.4
++ml-dtypes==0.7.0
++modal==1.7.1
++mpmath==1.3.0
++multidict==7.3.0
++murmurhash==1.0.16
++networkx==3.6.1
++num2words==0.5.14
++numpy==2.0.2
++onnx==1.24.0
++onnxruntime==1.32.0
++opencv-python-headless==4.13.0.92
++packaging==26.4
++phonemizer-fork==3.3.2
++pillow==12.3.0
++pluggy==1.7.0
++preshed==3.0.16
++propcache==0.5.4
++protobuf==7.37.1
++pybind11==3.1.0
++pycparser==3.12
++pydantic==2.14.4
++pydantic-core==2.50.5
++pygments==2.21.1
++pyparsing==3.3.4
++pytest==9.2.0
++pytest-xdist==3.9.0
++python-dateutil==4.0.0
++python-docx==1.2.0
++pyyaml==6.0.5
++rdflib==7.6.0
++referencing==0.37.0
++regex==2026.12.32
++requests==2.34.2
++rfc3986==1.5.0
++rich==15.0.0
++rpds-py==2026.9.1
++safetensors==0.8.0
++segments==2.4.0
++setuptools==79.0.1
++shellingham==1.5.4
++skia-python==144.1
++smart-open==10.1.0
++soundfile==0.13.1
++spacy==3.8.21
++spacy-curated-transformers==0.3.1
++spacy-legacy==3.0.12
++spacy-loggers==1.0.5
++srsly==2.5.6
++sympy==1.14.0
++synchronicity==0.12.7
++termcolor==3.4.0
++thinc==10.0.0
++time-machine==3.6.0
++tokenizers==0.22.2
++torch==2.15.0
++tqdm==4.70.2
++transformers==4.57.6
++truststore==0.10.5
++typer==0.35.0
++types-certifi==2021.10.8.3
++typing-extensions==4.16.0
++typing-inspection==0.4.5
++tzdata==2026.6
++uritemplate==4.2.0
++urllib3==2.8.1
++wasabi==1.1.3
++watchfiles==1.3.0
++weasel==1.1.0
++wrapt==2.5.2
++yarl==1.25.1
+diff --git a/requirements.txt b/requirements.txt
+index 4345cbb4..84961f3d 100644
+--- a/requirements.txt
++++ b/requirements.txt
+@@ -8,3 +8,4 @@ transformers>=4.44,<=4.57.6
+ onnxruntime>=1.20,<=1.32.0
+ onnx>=1.17,<=1.24.0
+ faster-whisper>=1.0,<2
++av>=11,<19
+diff --git a/tests/data/spoken_2s.flac b/tests/data/spoken_2s.flac
+new file mode 100644
+index 0000000000000000000000000000000000000000..916efe53a4d5c5e23ee74537719d699a6bd321d8
+GIT binary patch
+literal 44172
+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
+
+literal 0
+HcmV?d00001
+
+diff --git a/tests/test_job_imports.py b/tests/test_job_imports.py
+index eb2fb53a..6476afd1 100644
+--- a/tests/test_job_imports.py
++++ b/tests/test_job_imports.py
+@@ -35,7 +35,8 @@ SCENARIOS = {("pipeline.yml", "tick"): ["paused", "nothing_to_start", "video_may
+              ("free_motion.yml", "proof"): ["free_proof"],      # FREE MOTION (22 Dec 2026): the hand-started proof over the stand-in of the free machine's client
+              **{("stage.yml", j): ["stage_film"] for j in ("cloud", "draw", "done")},      # THE STAGE (26 Dec 2026): the three jobs that draw a film, on a film of two scenes; only the browser is a stand-in
+              ("sample.yml", "buy"): ["buy"]}      # M0 v3 (T-D): BUY on main - GATE's copy of the test card bought through whatifs.samplekinds over a fake seller
+-NOT_RUN = {("checks.yml", "guard_and_rehearsal"): "it runs the unit suite and the rehearsal themselves under this line: every test it runs is its proof",
++NOT_RUN = {("checks.yml", "reader"): "it runs tests/test_lock_1jan.py, which imports and uses every library of its line: the run is the proof",
++           ("checks.yml", "guard_and_rehearsal"): "it runs the unit suite and the rehearsal themselves under this line: every test it runs is its proof",
+            ("checks.yml", "bitten"): "M11: the private road - it runs tests and the rehearsal themselves under this line",
+            ("lookahead.yml", "ahead"): "it runs the unit suite itself under this line, on a day still to come: every test it runs is its proof",
+            ("claude-build.yml", "build"): "Claude Code works there; whatifs runs only in the commands it types (gen_docs, Plan Guard, tests), under repair.yml's own list",
+diff --git a/tests/test_lock_1jan.py b/tests/test_lock_1jan.py
+new file mode 100644
+index 00000000..cc0cb8a5
+--- /dev/null
++++ b/tests/test_lock_1jan.py
+@@ -0,0 +1,89 @@
++"""EVERY MACHINE INSTALLS THE VERSIONS THAT WERE PROVEN (constraints.txt, tools/lock.py). 1 January 2027: a library nobody had named came out anew in the night and silenced the speech reader; no machine stopped, the films were only
++no longer listened to. No key; the reading at the end is real where the reader is installed (Checks, job reader)."""
++import builtins, importlib.metadata, json, os, re, sys
++
++import pytest, yaml
++from packaging.specifiers import SpecifierSet
++
++from tools import lock as L
++
++ROOT = L.ROOT; SPOKEN = os.path.join(ROOT, "tests", "data", "spoken_2s.flac")
++FLAG = "--constraint=" + L.FILE
++
++
++def wrong(pairs):
++    """The installs without the exact list. One without it is right only as the way out behind the same words with it."""
++    out = []
++    for k, (f, l) in enumerate(pairs):
++        if FLAG not in l and not (k and pairs[k - 1] == (f, f"{l} {FLAG}")): out.append(f"{f}: {l[:90]}")
++    return out
++
++
++def test_every_install_of_every_workflow_takes_the_exact_list():
++    pairs = L.lines(); assert len(pairs) > 100 and wrong(pairs) == []
++
++
++def test_an_install_without_it_is_named():
++    assert wrong([("a.yml", "-q requests")]) and wrong([("a.yml", "-q x " + FLAG), ("a.yml", "-q y")]) and not wrong([("a.yml", "-q x " + FLAG), ("a.yml", "-q x")])
++
++
++def test_the_program_lies_beside_every_install():
++    """The list is a file of the repository: a job that installs before it has it would always take the way out."""
++    bad = []
++    for f in sorted(os.listdir(os.path.join(ROOT, ".github", "workflows"))):
++        for name, j in yaml.safe_load(open(os.path.join(ROOT, ".github", "workflows", f), encoding="utf-8"))["jobs"].items():
++            here = False
++            for s in j.get("steps") or []:
++                here = here or "checkout" in str(s.get("uses")) and not (s.get("with") or {}).get("path")
++                if FLAG in str(s.get("run")) and not here: bad.append(f"{f}: {name}")
++    assert bad == []
++
++
++def test_the_list_holds_all_we_name_inside_our_bounds():
++    kept, named = L.kept(), L.named(); assert len(kept) > 60 and not [n for n in named if n not in kept]
++    assert not [f"{n}=={kept[n]} against {sorted(b)}" for n, b in named.items() if not SpecifierSet(",".join(b)).contains(kept[n], prereleases=True)]
++    assert {"av", "ctranslate2", "spacy", "misaki", "tokenizers", "huggingface-hub"} <= set(kept)      # what the reader and the voice are pulled in with
++
++
++def test_a_version_that_was_taken_back_is_told_once_a_month():
++    """Every install has a way out to the newest version; that it was taken is told by the monthly look, whose red one reaches him (tools/repair.py _ahead)."""
++    steps = yaml.safe_load(open(os.path.join(ROOT, ".github", "workflows", "lookahead.yml"), encoding="utf-8"))["jobs"]["ahead"]["steps"]; at = {s.get("name") or s.get("id"): k for k, s in enumerate(steps)}
++    k = at["The exact versions can still be had"]; run = steps[k]["run"]; assert k < at["clock"] and "--dry-run" in run and "constraints.txt" in run and "LOOK AHEAD $(date +%F)" in run and "FAILED a library" in run and "exit 1" in run
++    assert ">> last_error.txt" in steps[at["The tests on that day"]]["run"]      # what was found first is not written over
++
++
++def test_a_version_that_was_taken_back_is_said_in_its_own_words(monkeypatch):
++    from tools import repair as REP
++    said = []; monkeypatch.setenv("WF_NAME", "Look Ahead"); monkeypatch.setattr(REP, "main_failed", lambda what, key="": said.append(what))
++    REP._ahead("LOOK AHEAD 2027-02-03\nFAILED a library of constraints.txt can no longer be had: No matching distribution found for abc==1.0\n"); assert len(said) == 1 and "abc==1.0" in said[0] and "repairs would stop" not in said[0]
++    REP._ahead("LOOK AHEAD 2027-02-03\nFAILED a library of constraints.txt can no longer be had: abc\nFAILED tests/test_a.py::test_b\n"); assert len(said) == 3 and "repairs would stop" in said[2] and "test_b" in said[2]
++
++
++def test_on_a_machine_of_ours_nothing_else_is_installed():
++    """Read from the machine itself: a library that came in past the list is seen here, whatever a workflow says. A laptop, and a try run with its own line, have versions of their own."""
++    if os.environ.get("GITHUB_WORKFLOW") != "Checks": return
++    kept = L.kept(); got = {L.plain(d.metadata["Name"]): d.version.split("+")[0] for d in importlib.metadata.distributions()}
++    assert not {n: (v, kept.get(n)) for n, v in got.items() if n not in ("pip", "setuptools", "wheel") and kept.get(n) != v}
++
++
++def test_a_reader_that_cannot_start_is_told_and_a_machine_without_one_is_quiet(monkeypatch, capsys):
++    from whatifs import voiceheard as VH
++    real = builtins.__import__
++    def broken(err):
++        def go(name, *a, **k):
++            if name == "faster_whisper": raise err
++            return real(name, *a, **k)
++        monkeypatch.setattr(builtins, "__import__", go); got = VH._whisper_words("x.wav"); monkeypatch.setattr(builtins, "__import__", real); return got, capsys.readouterr().out
++    got, out = broken(AttributeError("module 'av' has no attribute 'error'")); assert got is None and "does not start" in out
++    got, out = broken(ModuleNotFoundError("No module named 'faster_whisper'", name="faster_whisper")); assert got is None and "does not start" not in out
++
++
++def test_the_speech_reader_hears_two_seconds_of_speech():
++    """A real reading with the pipeline's own call. Where no reader is installed, the job that has one must be there and must run this."""
++    try: import faster_whisper      # noqa: F401
++    except ModuleNotFoundError:
++        assert not os.environ.get("READER_MUST"), "this machine was to have the speech reader"
++        job = yaml.safe_load(open(os.path.join(ROOT, ".github", "workflows", "checks.yml"), encoding="utf-8"))["jobs"]["reader"]; assert any((s.get("env") or {}).get("READER_MUST") == "1" and "tests/test_lock_1jan.py" in s["run"] for s in job["steps"]); return
++    from whatifs import voiceheard as VH
++    words = [VH._norm(w) for _a, _b, w in VH._whisper_words(SPOKEN) or []]; want = [VH._norm(w) for w in L.SAID.split()]
++    assert sum(w in words for w in want) >= len(want) - 2, f"heard {words}"
+diff --git a/tests/test_m0_workflow.py b/tests/test_m0_workflow.py
+index 631e7968..848315fa 100644
+--- a/tests/test_m0_workflow.py
++++ b/tests/test_m0_workflow.py
+@@ -10,6 +10,7 @@ GATE_KEYS = {"SHEET_ID", "G_CLIENT_ID", "G_CLIENT_KEY", "G_REFRESH"}
+ BUY_KEYS = {"FAL_KEY", "GEMINI_KEY"}
+ SEND_KEYS = {"G_CLIENT_ID", "G_CLIENT_KEY", "G_REFRESH_DRIVE"}
+ PIP = 'pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "pillow>=10,<13"'
++PIP = PIP + ' --constraint=constraints.txt || { echo "::warning::the exact versions did not install, the newest inside our bounds are taken"; ' + PIP + "; }"      # 1 Jan 2027: the proven versions, and a way out when one of them is withdrawn (tests/test_lock_1jan.py)
+ SHA, ONE = "${{ github.sha }}", "github.run_attempt == '1'"
+ 
+ 
+diff --git a/tools/lock.py b/tools/lock.py
+new file mode 100644
+index 00000000..b28163eb
+--- /dev/null
++++ b/tools/lock.py
+@@ -0,0 +1,92 @@
++"""THE EXACT VERSIONS EVERY MACHINE INSTALLS (constraints.txt), made on a fresh machine and proven by listening there. See docs/CURRENT/SYSTEM.md.
++    python tools/lock.py make OUT        everything requirements.txt and the workflows name, and all it pulls in, as pip chooses it today: OUT/constraints.txt
++    python tools/lock.py hear WAV        what the pipeline's own speech reader hears in a file; exit 1 when it hears nothing
++    python tools/lock.py speak FLAC      two seconds of speech by the pipeline's own voice model (the spoken test file)
++It changes nothing in the repository by itself. Python's standard library only, so that it runs before anything is installed."""
++import glob, os, re, subprocess, sys
++
++ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); FILE = "constraints.txt"
++CPU = "https://download.pytorch.org/whl/cpu"
++CLIENT = "modal"      # lives in a folder of its own on the machines, under the same file
++SAID = "The old clock strikes seven in the morning."
++SPEC = re.compile(r'"([A-Za-z0-9_.\-]+)((?:[<>=!~]=?[^"]*)?)"')
++plain = lambda name: re.sub(r"[-_.]+", "-", name).lower()
++
++
++def lines():
++    """[(workflow, the words of one pip install)] of every workflow, comments left out."""
++    out = []
++    for f in sorted(glob.glob(os.path.join(ROOT, ".github", "workflows", "*.yml")) + glob.glob(os.path.join(ROOT, ".github", "actions", "*", "action.yml"))):
++        for l in open(f, encoding="utf-8").read().splitlines():
++            if l.lstrip().startswith("#"): continue
++            out += [(os.path.basename(f), m.strip()) for m in re.findall(r"""pip"?'? install\b((?:"[^"]*"|'[^']*'|[^&;|#"'])*)""", l)]
++    return out
++
++
++def named():
++    """{a library: the bounds we give it} from requirements.txt, tools/judge_requirements.txt and every quoted word of a workflow's pip line."""
++    got = {}
++    for f in ("requirements.txt", os.path.join("tools", "judge_requirements.txt")):
++        for l in open(os.path.join(ROOT, f), encoding="utf-8").read().splitlines():
++            m = re.match(r"([A-Za-z0-9_.\-]+)(.*)", l.split("#", 1)[0].strip())
++            if m: got.setdefault(plain(m[1]), set()).update(x.strip() for x in m[2].split(",") if x.strip())
++    for _f, l in lines():
++        for name, spec in SPEC.findall(l): got.setdefault(plain(name), set()).update(x.strip() for x in spec.split(",") if x.strip())
++        for w in re.sub(r'"[^"]*"|-r \S+|-c \S+|--\S+ (?:https?://\S+|:all:)', "", l).split():
++            if re.fullmatch(r"[A-Za-z][A-Za-z0-9_.\-]*", w): got.setdefault(plain(w), set())
++    return got
++
++
++def kept(text=None):
++    """{a library: its exact version} of constraints.txt."""
++    text = open(os.path.join(ROOT, FILE), encoding="utf-8").read() if text is None else text
++    return {plain(m[1]): m[2] for l in text.splitlines() if (m := re.match(r"([A-Za-z0-9_.\-]+)==(\S+)", l))}
++
++
++def _run(*a, **k): print("$", " ".join(a)[:300], flush=True); return subprocess.run(list(a), check=True, text=True, **k)
++
++
++def _room(at, python=sys.executable): _run(python, "-m", "venv", at); return os.path.join(at, "bin", "python")
++
++
++def _freeze(py):
++    got = {}
++    for l in _run(py, "-m", "pip", "freeze", "--all", stdout=subprocess.PIPE).stdout.splitlines():
++        if m := re.match(r"([A-Za-z0-9_.\-]+)==(\S+)", l): got[plain(m[1])] = m[2].split("+")[0]
++        else: print("not by its number:", l, flush=True)
++    got.pop("pip", None); return got
++
++
++def make(out):
++    """Installs as a film's machine does, in a room of its own, and writes down what came. The client of the rented machines goes into a second room under the same versions."""
++    os.makedirs(out, exist_ok=True); all_ = named(); spec = lambda n: n + ",".join(sorted(all_[n])); tmp = os.environ.get("RUNNER_TEMP") or out; py = _room(os.path.join(tmp, "film"))
++    _run(py, "-m", "pip", "install", "-q", spec("torch"), "--index-url", CPU)
++    _run(py, "-m", "pip", "install", "-q", "--prefer-binary", "-r", os.path.join(ROOT, "requirements.txt"), *[spec(n) for n in sorted(all_) if n not in ("torch", CLIENT)])
++    got = _freeze(py); first = os.path.join(out, "film_only.txt"); _write(first, got)
++    two = _room(os.path.join(tmp, "client")); _run(two, "-m", "pip", "install", "-q", spec(CLIENT), "-c", first); more = _freeze(two)
++    if bad := {n: (got[n], v) for n, v in more.items() if n in got and got[n] != v and n != "setuptools"}: sys.exit(f"the client wants other versions: {bad}")
++    got = {**more, **got}; _write(os.path.join(out, FILE), got)
++    print(f"{len(got)} libraries; {len([n for n in got if n not in all_])} of them nobody had named", flush=True); return py
++
++
++def _write(path, got):
++    with open(path, "w", encoding="utf-8", newline="\n") as f: f.write("# The exact version of everything our machines install, direct or pulled in (Python 3.11). Made by tools/lock.py make on a fresh machine; never by hand.\n" + "".join(f"{n}=={got[n]}\n" for n in sorted(got)))
++
++
++def hear(wav):
++    sys.path.insert(0, ROOT); from whatifs import voiceheard as VH
++    words = " ".join(w for _a, _b, w in VH._whisper_words(wav) or []); print("heard:", words or "NOTHING", flush=True); return 0 if words else 1
++
++
++def speak(wav):
++    import numpy as np, soundfile as sf; from kokoro import KPipeline
++    x = np.concatenate([np.asarray(a) for _g, _p, a in KPipeline(lang_code="a", repo_id="hexgrad/Kokoro-82M")(SAID, voice="am_michael")]); n = int(len(x) * 16000 / 24000)
++    sf.write(wav, np.interp(np.arange(n) * 1.5, np.arange(len(x)), x), 16000, subtype="PCM_16"); print("spoken:", round(n / 16000, 2), "s", flush=True)
++
++
++if __name__ == "__main__":
++    do, at = (sys.argv[1:] + ["", ""])[:2]
++    if do == "make": make(at)
++    elif do == "hear": sys.exit(hear(at))
++    elif do == "speak": speak(at)
++    else: sys.exit(__doc__)
+diff --git a/tools/repair.py b/tools/repair.py
+index 6edd25d5..d72f8767 100644
+--- a/tools/repair.py
++++ b/tools/repair.py
+@@ -271,6 +271,9 @@ def _ahead(err):
+     """THE CALENDAR (22 Dec 2026): the monthly look (lookahead.yml) found a day still to come on which our own checks fail. He is told, once for each day and
+     find, and nothing is bought: a repair is proven on today's clock, which does not show this fault. A look that could not be made is told the second time."""
+     job = os.environ.get("WF_NAME", ""); day = re.search(r"^LOOK AHEAD (\d{4})-(\d\d)-(\d\d)$", err, re.M); bad = re.findall(r"^(?:FAILED|ERROR) (.+)$", err, re.M)
++    if bad and (gone := [b for b in bad if b.startswith("a library of constraints.txt")]):      # 1 Jan 2027: nothing stands still, the machines take the newest one inside our bounds meanwhile
++        main_failed(f"{gone[0]}. The machines take the newest one in its place meanwhile, which nobody has proven. tools/lock.py make writes the list anew", key=f"ahead|{gone[0]}"); bad = [b for b in bad if b not in gone]
++        if not bad: return
+     if day and bad:
+         import calendar
+         main_failed(f"the pipeline tried its own checks on a day still to come, {int(day[3])} {calendar.month_name[int(day[2])]} {day[1]}, and {len(bad)} of them failed there (first: {bad[0]}). "
+diff --git a/whatifs/voiceheard.py b/whatifs/voiceheard.py
+index 9f96ce79..3de647b6 100644
+--- a/whatifs/voiceheard.py
++++ b/whatifs/voiceheard.py
+@@ -333,7 +333,9 @@ def _whisper_words(path):
+     """The words a small free reader on this machine hears in the file, or None when there is none here."""
+     global _MODEL
+     try: from faster_whisper import WhisperModel
+-    except Exception: return None
++    except Exception as e:
++        if getattr(e, "name", "") != "faster_whisper": log(f"the speech reader is here and does not start ({type(e).__name__}: {scrub(e)[:120]}): no film is listened to until its libraries fit again", "WARN")      # a machine without one is no fault
++        return None
+     try:
+         if _MODEL is None: _MODEL = WhisperModel(MODEL, device="cpu", compute_type="int8")
+         segs, _info = _MODEL.transcribe(str(path), word_timestamps=True)
