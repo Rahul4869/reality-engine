@@ -1694,13 +1694,14 @@ def _seen_again(x, blow, secs):
     for q in view["layers"][1:]:      # what is drawn over the blow comes with it
         for k in ("t0", "t1"):
             if isinstance(q.get(k), (int, float)): q[k] = round(max(0.0, (skip + q[k] * speed - begin) / PA.TAIL_SLOWEST), 3)
-    face = _face(x); view["cam"] = {"keys": [[0.0, *face, round(closer, 3), 0], [view["secs"], *face, round(min(1.6, closer * 1.03), 3), 0]]}
+    view["again"] = True; face = _face(x); view["cam"] = {"keys": [[0.0, *face, round(closer, 3), 0], [view["secs"], *face, round(min(1.6, closer * 1.03), 3), 0]]}
     return {**_goes_on(x, first), "replay": {"secs": view["secs"], "view": view}}
 
 
 def as_cut(script, v=None):
     """The plans as they are cut. Where a view still stands after its deed (paintalive._retime, "stands"): the two greatest heights with a blow see its end once more, from just before the blow and nearer
     ("replay"); in every other view the camera goes on to the face that reacts."""
+    from whatifs import facewhole as FW
     plans = list(((script or {}).get("painted") or {}).get("plans") or [])
     standing = [i for i, x in enumerate(plans) if isinstance(x, dict) and x.get("stands")]
     if not standing: return plans
@@ -1711,7 +1712,7 @@ def as_cut(script, v=None):
     for i in sorted(standing, key=lambda i: (*found[i][:2], -i) if i in found else (False, 0, -i), reverse=True):
         if i >= len(times): continue
         x = plans[i]; start = times[i][0] - float(x.get("lead") or 0); secs = times[i][1] - float(x.get("early") or 0) - start
-        got = _seen_again(x, found[i][4] - start, secs) if taken < AGAINS_MOST and i in found and found[i][5] and found[i][4] is not None else None
+        got = _seen_again(x, found[i][4] - start, secs) if taken < AGAINS_MOST and i in found and found[i][5] and found[i][4] is not None and FW.may_near(x, i, script) else None
         taken += bool(got); plans[i] = got or _goes_on(x, secs)
     return plans
 
@@ -2283,6 +2284,20 @@ def strikes(script, v=None):
             try: at += float(q.get("secs") or 0)
             except (TypeError, ValueError): pass
     return sorted(set(out))
+
+
+def landings(script, v, lands):
+    """The film's seconds at which a deed of our own movement lands: lands = {a clip's key: the second in the clip at its own speed}, counted here through the speed and the place at which its view plays it. Only a clip our own movement made."""
+    painted = (script or {}).get("painted") or {}; times = shot_times(script, v); made = {str(c.get("pic")): c.get("by") for c in ((painted.get("alive") or {}).get("views") or {}).values() if isinstance(c, dict)}; out = []
+    for x, (a, b) in zip(painted.get("plans") or [], times):
+        at = a - float((x.get("lead") or 0) if isinstance(x, dict) else 0)
+        for q in x if isinstance(x, list) else [x]:
+            f = next((l["film"] for l in (q or {}).get("layers") or [] if isinstance(l, dict) and isinstance(l.get("film"), dict)), None); m = f and re.fullmatch(r"alive_(.+)\.mp4", os.path.basename(str(f.get("pic") or "")))
+            if m and m[1] in lands and made.get(str(f["pic"])) == "own":
+                t = at + float(f.get("t0") or 0) + (float(lands[m[1]]) - float(f.get("skip") or 0)) / max(.05, float(f.get("speed") or 1))
+                if max(a, at) <= t < b: out.append(round(t, 3))
+            at += float((q or {}).get("secs") or 0)
+    return sorted(out)
 
 
 EDGE_S = 0.6      # a blow so near its shot belongs to it: it is laid on the shot's edge, not dropped
