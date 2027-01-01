@@ -13,6 +13,8 @@ FIELDS = ("against", "want", "place", "wrong", "turn", "price", "end", "kind", "
 SAID = {"against": "who stands against him", "want": "what he wants", "place": "where it plays", "wrong": "what goes wrong first", "turn": "the great turn",
         "price": "what it costs", "end": "how it ends", "kind": "the kind of story", "opening": "the form of its opening"}
 EXACT = ("kind", "opening")     # closed words; the rest are sentences
+SEVEN, SEVEN_MOST, SEVEN_SHARE = ("premise", "want", "turn", "end", "opening", "world", "colours"), 4, 0.34      # job 119: how a film looks from outside, beside how it runs: four of the seven the same = alike too; two texts are the same there when so many of the shorter one's telling words stand in the other
+SAID.update(premise="its promise", world="its world", colours="its main colours")
 ASK = ('\nAlso "run", how the film runs, at most 50 words in all, plain words and no names: {"against": "who stands against him", "place": "where most of it plays", '
        '"wrong": "what goes wrong first", "turn": "the great turn", "end": "how it ends"}.')
 ANEW = "Keep the promise of the title; another place, another turn, another end than in {}."
@@ -39,6 +41,7 @@ def shape(x):
            "kind": str(d.get("tell_kind") or "").upper(), "opening": str(d.get("opening") or "").lower()}
     out = {k: _plain(v) for k, v in out.items()}
     out["title"] = _plain(d.get("title"))
+    out.update(premise=_plain(f"{d.get('title') or ''} {d.get('wish') or ''}"), world=_plain(d.get("world")).lower(), colours=_plain(d.get("palette")).lower())
     if d.get("sister") and d.get("hit"): out["sister_of"] = str(d["hit"])
     if d.get("goes_on"): out["part_of"] = str(d["goes_on"])
     return out
@@ -51,18 +54,30 @@ def same(a, b):
     return [f for f in FIELDS if a.get(f) and b.get(f) and (a[f] == b[f] if f in EXACT else SS._share(a[f], b[f]) >= SHARE)]
 
 
+def seven(a, b):
+    """The fields of SEVEN in which two films are the same (job 119)."""
+    from whatifs import storyshort as SS
+    def one(f):
+        x, y = a.get(f), b.get(f)
+        if not x or not y: return False
+        if f in ("opening", "world", "colours"): return x == y
+        p, q = SS.own(x), SS.own(y); return bool(p and q) and len(p & q) / min(len(p), len(q)) >= SEVEN_SHARE - 1e-9
+    return [f for f in SEVEN if one(f)]
+
+
 def _tied(a, b, k): return bool(a.get(k) and a[k] == b.get("id") or b.get(k) and b[k] == a.get("id"))
 
 
 def too_like(a, b):
-    """The fields that make a alike b, [] = not alike. Alike = the ending and two more, or five in all. A sister on purpose shares the wish and the power, never the ending and the place;
+    """The fields that make a alike b, [] = not alike. Alike = the ending and two more, or five in all, or four of SEVEN. A sister on purpose shares the wish and the power, never the ending and the place;
     a Part 2 goes on in its part 1's world: only its ending has to be another one."""
     got = same(a, b)
     if _tied(a, b, "sister_of"):
         if {"end", "place"} & set(got): return got
         got = [f for f in got if f not in ("want", "kind")]
     elif _tied(a, b, "part_of"): return got if "end" in got else []
-    return got if "end" in got and len(got) >= 3 or len(got) >= 5 else []
+    if "end" in got and len(got) >= 3 or len(got) >= 5: return got
+    return near if not _tied(a, b, "sister_of") and len(near := seven(a, b)) >= SEVEN_MOST else []
 
 
 def _name(s): return f"'{s.get('title') or s.get('id') or 'an earlier film'}'"
@@ -194,7 +209,7 @@ def told_anew(idea, spine, told, purse, ask, book, lost=()):
     order = "" if TL.ready(idea) else line(idea, spine, purse, book)
     if not order: return told, spine
     try:
-        new = book.get("telling_anew", purse, lambda: TL.anew(idea, told, order, purse, ask))
+        new = book.get("same_telling", purse, lambda: TL.anew(idea, told, order, purse, ask))
         if not new: return told, spine
         plot = CW.spine_step(dict(idea, told_now=new), purse, ask, book, lost, "anew", ())
         return new, plot

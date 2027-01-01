@@ -579,7 +579,7 @@ def unjudged(book):
 def listen(idea, spine, text, purse, ask, book, eid="", given=False, second=None):
     """THE LISTENER'S ROAD (mend 1, 1 Jan 2027): the opening is chosen; he hears the whole story under its title with our best told story as the measure; what he names is told anew once; a second one hears it whole with both ways of each changed place and the better stays; what he names is mended once more and heard once more the same way. Nobody mends after that.
     given: the story came ready. It keeps its own opening (a good writer chose it, the owner saw it), wins where he feels no difference, and no answer ever holds it."""
-    who = TK.one(idea, be=True); title = " ".join(str(idea.get("title") or "").split())
+    who = TK.one(idea, be=True); title = " ".join(str(idea.get("title") or "").split()); stumbled = second      # below, second is what the second listener said
     from whatifs import tellexample as EX
     early = given or book.get("openings_early", purse, lambda: not book.has("telling_read"))      # a story whose listener has already heard it keeps the order it was begun in (its key is its own: as "openings_first" it was read as the first hearing of the openings, and none was ever heard)
     if early and not given: text = openings(idea, spine, text, purse, ask, book, eid)
@@ -610,7 +610,7 @@ def listen(idea, spine, text, purse, ask, book, eid="", given=False, second=None
     def anew(key, by, said, named, free):
         """One mend of the places the listener `by` named; the story as it was where nothing of the answer can stand."""
         wide = bool(named or free); past = _past(getattr(purse, "ep", "")) if S("SPOKEN_SLOP_ON", bool) and not book.has(key) else []; heard_ = [] if given else (_again(text, past) + _machine(text))[:MACHINE_MOST]      # K40: named to a mend that runs anyway; never a call of their own, never a refusal
-        if second and not (book.has("telling_anew") or book.has("telling_anew2")) and (noted := second()): said = [*said, STUMBLED, *(f"- {x}" for x in noted)]      # K84: into the first mend bought, no call of its own for the teller
+        if stumbled and not (book.has("telling_anew") or book.has("telling_anew2")) and (noted := stumbled()): said = [*said, STUMBLED, *(f"- {x}" for x in noted)]      # K84: into the first mend bought, no call of its own for the teller
         said = "\n".join(said) + f"\nBecause: {by['why']}\nWhat he has to know now: {by['know']}\n\n{_room(text)}" + ("\n\n" + "\n".join([MACHINE_SAID, *(f"- '{what}' in: {sentence}" for what, sentence in heard_)]) if heard_ else "") + _endings(past)
         book.get(key + "_heard", purse, lambda: [list(x) for x in heard_]); heard_ = [tuple(x) for x in book.get(key + "_heard", purse, None)]
         got = book.get(key, purse, lambda: _ask(purse, ask, "telling_mend", MEND + MEND_STRETCHES if wide else MEND, f"{said}\n\nTHE STORY\n{text}", _read_anew if wide else _read_mend))
