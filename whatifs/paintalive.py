@@ -1811,6 +1811,8 @@ def _open_again(p, painted, known):
 
 def shut_line(why, stand=False):
     """His one line about the shut film machine: the ended month's money opens by itself, a key only by his hand. stand = a bought maker of MOVERS carries the films meanwhile."""
+    from whatifs import movers as MV
+    if not MV.machine_needed(): return "Not all of this film's pictures could be made to move yet. It waits with all it has and is tried again by itself. Nothing for you to do."
     if stand: return "Modal, the machine that makes your films' pictures move, has no key that works. Another maker moves them until then, inside each film's own money. When you have a minute: make a new token on modal.com and save it on GitHub as the secrets MODAL_TOKEN_ID and MODAL_TOKEN_SECRET."
     if why == "credit": return "Modal's free money for this month is used up, so the machine that makes your films' pictures move is shut: no painted film is begun until the 1st. Nothing for you to do."
     return "Modal, the machine that makes your films' pictures move, has no key that works: make a new token on modal.com and save it on GitHub as the secrets MODAL_TOKEN_ID and MODAL_TOKEN_SECRET. No painted film is begun until it works."

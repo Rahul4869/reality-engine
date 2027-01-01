@@ -4920,7 +4920,7 @@ def run(now=None, hand=False):
 def _shut_card():
     """Nothing is due and the film machine takes nothing (paintalive._closed): no painted film is begun, and the only other card hangs on a film's own clip order. One card a month. Where a bought maker of MOVERS carries the films meanwhile, only a key is told: that is his alone to mend."""
     from whatifs import freemotion as FM, movers as MV, notify as NT, paintalive as PA
-    if not (S("COMIC_ON", bool) and S("PAINTED_ON", bool) and PA.on() and PA.ready()): return
+    if not (S("COMIC_ON", bool) and S("PAINTED_ON", bool) and PA.on() and PA.ready()) or not MV.machine_needed(): return
     key = f"comic_machine|{FM.month()}"
     if any(r.get("dedupe_key") == key for r in store().rows("Owner_Actions")) or not PA._closed(): return      # answered or not: said this month
     why = (FM._rows() or [{}])[-1].get("why"); stand = MV.carries()

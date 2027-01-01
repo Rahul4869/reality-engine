@@ -121,3 +121,13 @@ def test_changed_orders_get_their_own_brake_count(monkeypatch):
     p["alive_brake"] = braked()
     CF._lay_aside(p, "brake", now)
     assert CF._again_due(now + dt.timedelta(days=32))
+
+
+@pytest.mark.parametrize("cell,stands,told", [("modal", False, True), ("modal,own", True, False), ("own", False, False)])
+def test_the_film_machines_key_is_no_word_to_him_where_our_own_movement_moves_the_films(monkeypatch, setting, cell, stands, told):
+    from whatifs import movers as MV, notify as NT
+    setting("MOVERS", cell); setting("COMIC_ON", "TRUE"); setting("PAINTED_ON", "TRUE"); sent = []
+    monkeypatch.setattr(MV, "_own", lambda: object() if stands else None); monkeypatch.setattr(NT, "send", lambda kind, text, *a, **k: sent.append(text))
+    for name in ("on", "ready", "_closed"): monkeypatch.setattr(PA, name, lambda *a, **k: True)
+    CF._shut_card()
+    assert bool(sent) == told and all(("modal.com" in PA.shut_line(w)) == told for w in ("key", "refused"))

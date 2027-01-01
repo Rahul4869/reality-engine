@@ -44,6 +44,7 @@ def test_one_studio_card_a_week_same_weekday_one_line_never_two_never_paused(set
     c, = _rows("studio_week"); t = c["text"]
     assert "\n" not in t and "https://studio.youtube.com" in t and "warning" in t and "claim" in t and "message" in t and len(t) <= 220, t      # one line
     assert NT.asks_him(c) and "studio_week" in NT.KINDS and "studio_week" in PL.TABLE
+    assert c["default_action"] and core.parse_iso(c["expires_at"]) - core.parse_iso(c["created"]) == 7 * DAY and not _rows("card_rule"), "it says itself when it ends: no error, no fallback of three days"
     for d in range(1, 7):
         with _at(T0 + d * DAY): UNW.studio_week()
     assert len(_rows("studio_week")) == 1, "one a week"
