@@ -17,7 +17,7 @@ NONE = {"stop": "", "why": "", "know": "what next"}
 def _told(monkeypatch, setting):
     from whatifs import telling as TL
     setting("TELLING_ON", "TRUE"); setting("BUDGET_FLOOR_INR", "20000"); setting("BUDGET_CEILING_INR", "20000")
-    monkeypatch.setattr(TL, "shortest_words", lambda: 0); monkeypatch.setattr(TL, "first", lambda *a: "")      # the road that plots before it tells
+    monkeypatch.setattr(TL, "shortest_words", lambda: 0); monkeypatch.setattr(TL, "least_words", lambda: 0); monkeypatch.setattr(TL, "first", lambda *a: "")      # the road that plots before it tells
     monkeypatch.setattr(CW, "_in_cast", lambda name: None)      # the made-up plot's people are not our small stage's, which matters only while not painted
     monkeypatch.setattr(TL, "paper", lambda text, spine, purse, ask, book: (TL.fit(text, [{"say": text, "who": "", "place": "river", "seen": "water"}]), []))
 

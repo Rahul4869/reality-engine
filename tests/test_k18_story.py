@@ -8,7 +8,7 @@ from tests.test_telling_29dec import Ask, IDEA, SPINE, TELL, purse
 @pytest.fixture(autouse=True)
 def _on(monkeypatch, setting):
     for k in ("TELLING_ON", "TELL_KINDS_ON", "PAINTED_ON"): setting(k, "TRUE")
-    monkeypatch.setattr(TL, "shortest_words", lambda: 0)      # the made-up tellings are a few lines long
+    monkeypatch.setattr(TL, "shortest_words", lambda: 0); monkeypatch.setattr(TL, "least_words", lambda: 0)      # the made-up tellings are a few lines long
 
 
 def _book(tmp_path, name): return CW.Book(name, str(tmp_path / name))

@@ -29,7 +29,7 @@ def gone(credit, monkeypatch):
     monkeypatch.setattr(M, "FAKE", False); monkeypatch.setattr(M, "_REFUSED", {}); monkeypatch.setattr(M, "_ONE_WRITER", {}); monkeypatch.setattr(UNW, "STOOD", {}, raising=False)
     monkeypatch.setattr(M, "_claude", lambda r, *a, **k: (_ for _ in ()).throw(AssertionError("Claude has no money: it is not asked")))
     monkeypatch.setattr(M, "_gemini", google); monkeypatch.setattr("time.sleep", lambda s: None)
-    monkeypatch.setattr(GOV, "production_room_inr", lambda *a, **k: 5000.0); monkeypatch.setattr(TL, "shortest_words", lambda: 0); credit("TELLING_ON", "TRUE"); credit("COMIC_DRAWER", "cutout")
+    monkeypatch.setattr(GOV, "production_room_inr", lambda *a, **k: 5000.0); monkeypatch.setattr(TL, "shortest_words", lambda: 0); monkeypatch.setattr(TL, "least_words", lambda: 0); credit("TELLING_ON", "TRUE"); credit("COMIC_DRAWER", "cutout")
     with _at(NOW): yield asked
 
 
