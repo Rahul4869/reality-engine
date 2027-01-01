@@ -24,12 +24,15 @@ def gone(setting, monkeypatch):
     return st, api, mails
 
 
+def _told(st): return [r["text"] for r in st.rows("Owner_Actions") if r.get("kind") == "backup_bad"]      # the law of few messages (notify.road, 1 Jan 2027): what was mended already is a card on the dashboard, never a mail
+
+
 def test_a_new_empty_sheet_gets_every_page_back_and_he_is_told_once(gone):
     st, api, mails = gone; api.calls.clear()
     got = CTK.guard_settings(st=st, now=T0 + dt.timedelta(days=2), wait_s=0)
     assert got["whole"] and [r["yt_id"] for r in st.rows("Specials")] == ["vid1"] and len(st.rows("Stories")) == 1
     assert core.settings(refresh=True)["CHANNEL_NAME"] == "My Real Channel"
-    said = [m for m in mails if "Google Sheet was empty" in m[1]]; assert len(said) == 1 and len(mails) == 1 and "03 January" in said[0][1] and "second time" in said[0][1], mails
+    said = _told(st); assert len(said) == 1 and mails == [] and "Google Sheet was empty" in said[0] and "03 January" in said[0] and "second time" in said[0], (said, mails)
     assert sum(m == 'GET' for m, _ in api.calls) < 400      # at 50 reads and 50 writes a minute it fits a tick's quarter of an hour
     assert CTK.guard_settings(st=st, now=T0 + dt.timedelta(days=2), wait_s=0)["state"] == "ok"
 
@@ -49,7 +52,7 @@ def test_a_job_cut_off_on_the_way_finds_settings_still_lost_and_the_next_one_end
 def test_only_settings_lost_is_mended_as_before(setting, monkeypatch):
     st, api, mails = _fake_sheet_with_backup(setting, monkeypatch); setting("CHANNEL_NAME", "N"); st.replace("Specials", [FILM]); CTK.backup(T0); api.drop("Settings"); core._settings_cache = None
     monkeypatch.setattr(CTK, "restore", lambda *a, **k: 1 / 0); got = CTK.guard_settings(st=st, now=T0, wait_s=0)
-    assert got["restored"] and "whole" not in got and "lost the page Settings" in mails[-1][1]
+    assert got["restored"] and "whole" not in got and mails == [] and len(_told(st)) == 1 and "lost the page Settings" in _told(st)[0]
 
 
 def test_the_card_that_says_apply_points_to_the_steps():
