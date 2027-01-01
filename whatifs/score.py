@@ -416,7 +416,7 @@ def rests(script, clock, total, name, y, heard=(), rooms=None, back=()):
     if not places: return y, heard, rooms
     sr = SS._SR; y = np.array(y, dtype=np.float64); n = len(y); w = int(0.1 * sr)
     still = sum(w / sr for i in range(0, n - w, w) if not np.any(np.abs(y[i:i + w]) > 1e-6) and not any(a <= i / sr < b for a, b in places))      # what is silent already counts
-    dry, low = _dry_and_low(places, max(0.0, float(total) * DRY_SHARE - still))
+    dry, low = _dry_and_low(places, max(0.0, float(total) * DRY_SHARE - still - RETURN_S / 2 * len(places)))      # the music waits a moment for its stroke: that counts too
     def level(x, a, b, to, out_s, in_s):
         """`x` at `to` of itself from a to b, reached in out_s before, left in in_s after."""
         t = np.arange(max(0, int((a - out_s) * sr)), min(n, int((b + in_s) * sr) + 1)); x[t] = x[t] * np.interp(t / sr, [a - out_s, a, b, b + in_s], [1.0, to, to, 1.0])
@@ -426,8 +426,9 @@ def rests(script, clock, total, name, y, heard=(), rooms=None, back=()):
     for a, b in low:
         b2 = ends.get(b, b); i, j = int(a * sr), min(n, int(b2 * sr)); level(y, a, b2, 0.0, 0.02 if any(abs(a - e) < 1e-6 for _s, e in dry) else 0.5, 0.02)
         mood = "TENDER" if any(_tok(ld.get("felt")) == "warm" or _token_mood(_tok(ld.get("face"))) == "PLAYFUL" for s, e, ld in lines if s < b and e > a) else "MYSTERY"
-        x = SS.piece(mood, j - i, name); x = np.asarray(x if x is not None else SS.tune(mood, j - i, SS._rng(name, mood, "low")), dtype=np.float64)[:j - i]; x = np.pad(x, (0, j - i - len(x)))
-        k = np.arange(j - i) / sr; y[i:j] += x * 10 ** (-LOW_DB / 20) * np.minimum(1.0, np.minimum(k / 1.5, k[::-1] / 0.6))
+        m = j - i + 4 * sr; x = SS.piece(mood, m, name); x = np.asarray(x if x is not None else SS.tune(mood, m, SS._rng(name, mood, "low")), dtype=np.float64)
+        first = np.abs(x[:4 * sr]) > 0.25 * float(np.sqrt(np.mean(x ** 2)) + 1e-12); x = x[int(np.argmax(first)) if first.any() else 0:][:j - i]; x = np.pad(x, (0, j - i - len(x)))      # from its first tone: no more silence than is meant
+        k = np.arange(j - i) / sr; y[i:j] += x * 10 ** (-LOW_DB / 20) * np.minimum(1.0, np.minimum(k / 0.8, k[::-1] / 0.6))
     near = 10 ** (NEAR_DB / 20)
     if rooms is not None:
         rooms = np.array(rooms, dtype=np.float64); t = np.arange(len(rooms)) / sr; up = np.ones(len(rooms))

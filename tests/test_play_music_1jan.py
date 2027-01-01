@@ -3,16 +3,15 @@ a long one on a low bed, the music back on the next feeling, and never more than
 import numpy as np
 import pytest
 
-from whatifs import comicfilm as CF, core, musicmade as MM, score as SC, stagesound as SO, storysound as SS
+from whatifs import comicfilm as CF, musicmade as MM, score as SC, stagesound as SO, storysound as SS
 
 SR = SS._SR
 
 
 @pytest.fixture
-def cell(monkeypatch):
+def cell(setting):
     """Set the cell: cell("TRUE")."""
-    def put(v): monkeypatch.setitem(core.DEFAULTS, "PLAY_MUSIC_ON", (v,) + tuple(core.DEFAULTS["PLAY_MUSIC_ON"][1:]))
-    put("FALSE"); return put
+    put = lambda v: setting("PLAY_MUSIC_ON", v); put("FALSE"); return put
 
 
 def film(specs, line_s=4.0, painted=True):
@@ -53,26 +52,23 @@ def test_a_part_of_a_long_film_without_a_word_of_mood_is_a_low_mystery(cell):
 def test_a_funny_part_of_12_seconds_has_no_music_and_its_own_sound_stands_nearer(cell):
     s, c, t = film([{"danger": True}] * 10 + [{"joke": 2}] * 3 + [{"danger": True}] * 12)      # funny from 40 to 52
     assert SC.funny_places(s, c, t) == [(40.0, 52.0)]
-    y = np.random.default_rng(1).normal(0, 0.05, int(t * SR)); rooms = np.full(len(y), 0.01); hits = [{"t": 45.0, "name": "a", "gain": 1.0}, {"t": 70.0, "name": "b", "gain": 1.0}]
+    y = np.random.default_rng(1).normal(0, 0.1, int(t * SR)); rooms = np.full(len(y), 0.01); hits = [{"t": 45.0, "name": "a", "gain": 1.0}, {"t": 70.0, "name": "b", "gain": 1.0}]
     out, h, r = SC.rests(s, c, t, "f1", y, hits, rooms)
     assert np.max(np.abs(out[int(40.05 * SR):int(51.95 * SR)])) == 0 and np.array_equal(out[:int(39 * SR)], y[:int(39 * SR)]) and abs(level(out, 54, 60) - level(y, 54, 60)) < 0.1
     assert 1.0 <= 20 * np.log10(r[int(46 * SR)] / 0.01) <= 2.0 and r[int(80 * SR)] == 0.01 and h[0]["gain"] > 1.1 and h[1]["gain"] == 1.0
     cell("TRUE"); assert SC.rests(s, c, t, "f1", y, hits, rooms)[0] is y
 
 
-def test_a_funny_part_of_40_seconds_gets_a_low_bed_after_twenty(cell):
+def test_a_funny_part_of_40_seconds_gets_a_low_bed_after_twenty(cell, monkeypatch):
     s, c, t = film([{"danger": True}] * 15 + [{"joke": 2}] * 10 + [{"danger": True}] * 20)      # funny from 60 to 100
-    y = np.random.default_rng(2).normal(0, 0.05, int(t * SR)); out, _h, _r = SC.rests(s, c, t, "f2", y)
+    y = np.random.default_rng(2).normal(0, 0.1, int(t * SR)); out, _h, _r = SC.rests(s, c, t, "f2", y)
     assert 19 <= bare(out) <= 21.5 and bare(out[int(82 * SR):int(99 * SR)]) < 2 and level(out, 83, 98) < level(y, 83, 98) - 3
-    asked = []; real = SS.piece
-    SS_piece = lambda mood, n, name: asked.append(mood) or real(mood, n, name)
-    import unittest.mock as um
-    with um.patch.object(SS, "piece", SS_piece): SC.rests(s, c, t, "f2", y)
+    asked = []; real = SS.piece; monkeypatch.setattr(SS, "piece", lambda mood, n, name: asked.append(mood) or real(mood, n, name)); SC.rests(s, c, t, "f2", y)
     assert asked == ["MYSTERY"]
 
 
 def test_no_film_is_without_music_for_more_than_a_third_of_it(cell):
-    y = lambda t: np.random.default_rng(3).normal(0, 0.05, int(t * SR))
+    y = lambda t: np.random.default_rng(3).normal(0, 0.1, int(t * SR))
     for specs in ([{"joke": 1}] * 12, [{"joke": 1}] * 60, ([{"joke": 1}] * 2 + [{"danger": True}] * 2) * 20, ([{"joke": 1}] * 5 + [{"danger": True}]) * 10):
         s, c, t = film(specs); assert bare(SC.rests(s, c, t, "f3", y(t))[0]) <= t / 3 + 1.5, specs[:6]
 

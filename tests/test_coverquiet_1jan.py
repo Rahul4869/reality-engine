@@ -43,6 +43,13 @@ def test_the_light_behind_them_comes_down_and_every_line_every_face_and_the_word
     assert y.mean() < .9 * x.mean() and fine(y) > .9 * fine(x)      # darker, and not one line softer
 
 
+def test_no_box_is_seen_round_a_figure_the_cutter_could_not_take(no_cut, tmp_path, monkeypatch):
+    seen = []; real = CQ._lower; monkeypatch.setattr(CQ, "_lower", lambda g, kept: seen.append(np.array(kept, np.float32)) or real(g, kept))
+    assert CQ.cover(crowd(tmp_path / "a.jpg"), CQ.places(AT), str(tmp_path / "q.jpg")); k = seen[0]
+    assert k[500, 200] == 1 and k[90, 700] == 1 and k[640, 640] == 0      # the figure, the word, the town
+    assert np.abs(np.diff(k, axis=1)).max() < .1 and np.abs(np.diff(k, axis=0)).max() < .1      # never a step
+
+
 def test_a_blurred_ground_is_sent_back(no_cut, tmp_path, monkeypatch):
     def blur(g, kept): return np.where(kept[..., None] > 0, g, cv2.GaussianBlur(g, (0, 0), 7) // 2).astype(np.uint8)
     monkeypatch.setattr(CQ, "_lower", blur); assert CQ.cover(crowd(tmp_path / "a.jpg"), CQ.places(AT), str(tmp_path / "q.jpg")) == ""

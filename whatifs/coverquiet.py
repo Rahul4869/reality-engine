@@ -67,6 +67,13 @@ def _plain(shape, box):
     H, W = shape[:2]; m = np.zeros((H, W), np.uint8); m[int(box[1] * H):int(box[3] * H) + 1, int(box[0] * W):int(box[2] * W) + 1] = 1; return m
 
 
+def _melt(m, wide):
+    """A box or an oval kept whole, its edge melted outwards over `wide` of the longer side: no straight line of light round a figure or a word (seen on a cover of ours, 1 Jan 2027)."""
+    import cv2, numpy as np
+    s = max(1.0, wide * max(m.shape[:2])); k = 2 * int(2 * s) + 1
+    return np.where(m > 0, 1.0, cv2.GaussianBlur(cv2.dilate(m, np.ones((k, k), np.uint8)).astype(np.float32), (0, 0), s))
+
+
 # ------------------------------------------------------------------ the light
 def _lower(g, kept):
     """The picture with the broad light outside `kept` lower, most of all near it; its lines are laid back whole. What is kept lends the ground no light."""
@@ -132,8 +139,8 @@ def cover(path, at, out, word=True):
         if not at.get("hero") or not at.get("faces") or word and not at.get("word"): return ""
         g = cv2.imread(path); tmp = out + ".cut.png"; kept = []
         for box in [at["hero"], *at.get("others", ()), *([at["thing"]] if at.get("thing") else ())]:
-            m = _cut(path, g.shape, box, tmp); kept.append(_plain(g.shape, box) if m is None else m)      # no clean cut: the whole box stays as it is
-        faces = [*at["faces"], *_heads(g)]; rounds = [_oval(g.shape, b) for b in faces]; kept += [_oval(g.shape, b, 1.25) for b in faces] + ([_plain(g.shape, at["word"])] if at.get("word") else [])
+            m = _cut(path, g.shape, box, tmp); kept.append(_melt(_plain(g.shape, box), .03) if m is None else m)      # no clean cut: the whole box stays as it is, without an edge
+        faces = [*at["faces"], *_heads(g)]; rounds = [_oval(g.shape, b) for b in faces]; kept += [_melt(_oval(g.shape, b, 1.1), .015) for b in faces] + ([_melt(_plain(g.shape, at["word"]), .015)] if at.get("word") else [])
         return _made(g, np.maximum.reduce(kept), rounds, out)
     except Exception as e: log(f"a cover could not be made quieter ({scrub(e)[:160]}): it stays as it is", "WARN"); return ""
 
@@ -148,5 +155,5 @@ def frame(path, most):
         g = cv2.imread(path); out = os.path.splitext(path)[0] + "_quiet.jpg"; who = _cut(path, g.shape, None, out + ".cut.png")
         faces = _heads(g)
         if who is None or not faces or not SHARE[0] <= float(who.mean()) <= SHARE[1]: return path
-        return _made(g, np.maximum.reduce([who] + [_oval(g.shape, b, 1.25) for b in faces]), [_oval(g.shape, b) for b in faces], out) or path
+        return _made(g, np.maximum.reduce([who] + [_melt(_oval(g.shape, b, 1.1), .015) for b in faces]), [_oval(g.shape, b) for b in faces], out) or path
     except Exception as e: log(f"a Short's cover could not be made quieter ({scrub(e)[:160]}): it stays as it is", "WARN"); return path
