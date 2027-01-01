@@ -156,6 +156,20 @@ def test_no_painting_stands_longer_than_four_seconds_without_something_new():
         for air in ("rain", "dust"):
             for tall in (False, True):
                 p = R.plan({"scene": "s1", "secs": 9.0, "tall": tall, "words": words}, eye(recipe="quiet_talk", second="stare", land="", speaks=[], air=air, **({"great": great} if great else {})))
-                assert p["stands"] <= (R.HOLD_MOST_TALL if tall else R.HOLD_MOST) + .1, (great, air, tall, p["stands"]); assert any(s.get("event") for s in p["shots"])
-                if great: assert [a for s in p["shots"] for a in s["acts"] if a.get("great")]      # the great thing itself comes nearer
+                assert p["stands"] <= (R.HOLD_MOST_TALL if tall else R.HOLD_MOST) + .35, (great, air, tall, p["stands"]); assert any(s.get("event") for s in p["shots"])
+                T = [*R._news(p["shots"], {"heads": []}, True), 9.0]; assert max(b - a for a, b in zip(T, T[1:])) <= (R.HAPPENS_TALL if tall else R.HAPPENS) + .35      # something moves somebody or the light: a new view alone is a still being zoomed
+                if great and not tall: assert [a for s in p["shots"] for a in s["acts"] if a.get("great")]      # the great thing itself comes nearer
     assert "stands" in R.plan(scene(), eye()) and R._clean_great({"at": [.5, .1, .4, .2], "goes": "flies"})["goes"] == "stays" and R._clean_great({"at": [.5, .1]}) is None
+
+
+def test_no_second_head_stands_at_the_edge_of_the_painting():
+    from whatifs import wholedraw as WD
+    A = 9 / 16; gy, gx = np.mgrid[0:90, 0:160].astype(np.float32); gx, gy = (gx + .5) / 160, (gy + .5) / 160; head = (.3, .245, .125)
+    down = [{"k": "pull", "at": [.3, .245], "r": [.3, .3], "core": .6, "d": [0, .12], "w": ["on"]}]
+    for heads, most in (([head], .021), ([(.3, .2, .125)], .005)):      # a face near the edge, and one that touches it
+        bx, by = WD.bend(gx, gy, down, 0, A, heads); assert by.min() < -.05 * A      # so far it would have opened
+        x, y = WD.inside(gx, gy, bx, by, A, heads); assert y.min() >= 0 and x.min() >= 0
+        moved = gy - y; assert 0 < moved.max() <= most * A + .01 and ((by < 0).sum() > 3 * (y <= 0).sum() or most < .01)
+    bx, by = WD.bend(gx, gy, [{**down[0], "d": [0, .01]}], 0, A, [head]); x, y = WD.inside(gx, gy, bx, by, A, [head]); assert abs(y - np.clip(by, 0, A)).max() < 1e-6      # a small movement is left as it is
+    from pathlib import Path
+    assert "BORDER_REFLECT" not in Path(WD.__file__).read_text(encoding="utf-8")

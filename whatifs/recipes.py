@@ -2528,7 +2528,7 @@ def _faceless(k, crowd):
 
 
 def _stray(cam, places, asp):
-    """1 where a hand hangs in the picture for a good part of the shot while the face it belongs to is outside (1 Jan 2027: a man's loose hand beside the girl who was told). A view of the hand itself has nobody else in it, and a giant's hand is a threat, not a stray."""
+    """1 where a hand hangs in the picture for a good part of the shot while the face it belongs to is outside (1 Jan 2027: a man's loose hand beside the girl who was told). A view of the hand itself has nobody else in it, and a giant's whole hand is a threat, not a stray; the tip of it at the edge is one."""
     heads, owned = places["heads"], [(d["hand"], next((h for h in places["heads"] if h["who"].casefold() == d["who"].casefold()), None)) for d in places.get("does") or () if d.get("hand")]
     for q in places.get("hands") or ():
         near = min(heads, key=lambda h: math.hypot(h["at"][0] - q[0], (h["at"][1] - q[1]) / asp), default=None)
@@ -2537,25 +2537,26 @@ def _stray(cam, places, asp):
     worst = 0
     for q, h in owned:
         n = 0
-        for u in (0.0, 0.25, 0.5, 0.75, 1.0):
+        for u in (i / 8 for i in range(9)):
             x, y, z = (cam[0][j] + (cam[-1][j] - cam[0][j]) * u for j in (1, 2, 3))
             there = [p for p in heads if _head_state(x, y, z, p, asp)[0] == "whole"]
-            n += bool(h and there) and h["r"] < 1.5 * max(p["r"] for p in there) and abs(h["at"][0] - x) * z > 0.5 and abs(q[0] - x) < 0.5 / z + 0.8 * q[2] and abs(q[1] - y) < 0.5 / z + 0.8 * q[2] / asp
+            n += bool(h and there) and (h["r"] < 1.5 * max(p["r"] for p in there) or max(abs(q[0] - x), abs(q[1] - y)) > 0.5 / z) and abs(h["at"][0] - x) * z > 0.5 and abs(q[0] - x) < 0.5 / z + 0.8 * q[2] and abs(q[1] - y) < 0.5 / z + 0.8 * q[2] * asp
         worst = max(worst, n)
     return float(worst > 1)
 
 
+HAPPENS, HAPPENS_TALL = 3.0, 2.4      # and so long without anything that moves the bodies or the light: a new view of a held pose is "a still being zoomed" (a stranger, 1 Jan 2027)
 HOLD_MOST, HOLD_MOST_TALL = 4.0, 2.8      # so long a painting may stand without a deed, a thing not seen before, or an event of its own
 
 
-def _news(shots, places):
-    """The seconds at which this painting gives a viewer something new: somebody or something shown near for the first time, a blow, a second pose."""
+def _news(shots, places, deeds=False):
+    """The seconds at which this painting gives a viewer something new: somebody or something shown near for the first time, a blow, a second pose. deeds = only what moves somebody or the light."""
     things = [(h["who"], h["at"], h["r"]) for h in places["heads"]] + [(f"{g}{n}", q[:2], q[2]) for g in ("hands", "lights", "floats", "hangs") for n, q in enumerate(places.get(g) or [])]
     seen, out = {}, [0.0]
     for i, s in enumerate(shots):
         n = (shots[i + 1]["at"] if i + 1 < len(shots) else s["at"] + 1.5) - s["at"]
         for u, k in ((0.0, s["cam"][0]), (0.6, s["cam"][-1])):
-            for who, at, r in things:
+            for who, at, r in () if deeds else things:
                 big = r * k[3] if abs(at[0] - k[1]) < 0.4 / k[3] and abs(at[1] - k[2]) < 0.4 / k[3] else 0.0
                 if big >= 0.09 and big > 1.5 * seen.get(who, 0.0):
                     out.append(s["at"] + u * n)
@@ -2564,23 +2565,30 @@ def _news(shots, places):
     return sorted(out)
 
 
-def _alive(shots, secs, places, asp, z_max, most, air, seed):
+def _alive(shots, secs, places, asp, z_max, most, often, air, seed):
     """No painting stands longer than `most` without something happening in it: the great thing comes a good way nearer, lightning lights it, or a gust goes through all that hangs. Counted before a picture is drawn."""
     great, turn = places.get("great"), 0
-    for _ in range(6):
-        T = [*_news(shots, places), secs]
-        a, b = next(((a, b) for a, b in zip(T, T[1:]) if b - a > most + 0.02), (None, None))
+    for _ in range(12):
+        gaps = [(a, b, m) for m, d in ((most, False), (often, True)) for T in [[*_news(shots, places, d), secs]] for a, b in zip(T, T[1:]) if b - a > m + 0.32]
+        a, b, much = min(gaps, default=(None, None, 0))
         if a is None:
             break
-        room = [s["at"] + 0.35 for s in shots if a + 1.2 <= s["at"] + 0.35 <= a + most]
-        t = _snap_t(min(max(room) if room else a + 0.8 * most, b - 0.5))
+        room = [s["at"] + 0.35 for s in shots if a + 1.2 <= s["at"] + 0.35 <= a + much + 0.3]
+        there = lambda s: great and all(min(great["at"][1] + great["at"][3], k[2] + 0.5 / k[3]) - max(great["at"][1] - great["at"][3], k[2] - 0.5 / k[3]) > 0.15 / k[3] for k in (s["cam"][0], s["cam"][-1]))      # it is seen doing it
+        room = [t for t in room if there(next(s for s in reversed(shots) if s["at"] <= t))] or room
+        t = _snap_t(min(max(room) if room else a + 0.8 * much, b - 0.5))
         i = max(j for j, s in enumerate(shots) if s["at"] <= t + 1e-6)
         s = shots[i]
         at = round(t - s["at"], 4)
         n = (shots[i + 1]["at"] if i + 1 < len(shots) else secs) - s["at"]
         s.setdefault("event", []).append(at)
         turn += 1
-        if great and great["goes"] in ("presses", "stays", "falls") and turn <= 3:
+        who = _figure(_mid(s["cam"]), places["heads"], asp)
+        if who:      # whoever is looked at gives way to it with the whole body, and comes back
+            x, y, q = *who["at"], who["r"]
+            away = 1 if x > (great["at"][0] if great else 0.5) else -1
+            s["acts"].append(_act_pull((x, _clamp(y + 2.2 * q * asp, 0, 1)), (4.2 * q, 5.5 * q), 0.16 * q * away, 0.14 * q * asp, ["pop", round(at + 0.04, 3), 1.1], core=0.45))
+        if there(s) and great["goes"] in ("presses", "stays", "falls") and turn <= 3:
             x, y, rx, ry = great["at"]
             f = max(places["heads"], key=lambda h: h["r"], default={"at": [0.5, 0.6]})["at"]
             dx, dy = f[0] - x, (f[1] - y) / asp
@@ -2592,18 +2600,13 @@ def _alive(shots, secs, places, asp, z_max, most, air, seed):
                 later["acts"].append(act(["on"]))
             s["hits"] = sorted([*(s.get("hits") or []), [at, 0.3]])
             s["fx"].append(_fx_burst((_clamp(x + dx * 0.5, 0.05, 0.95), _clamp(y + ry * 0.9, 0.05, 0.95)), at, 46, 90, 150, 0.22, 0.6, 7, COL_SPRAY if air in ("rain", "spray", "snow") else COL_DUST, 0.9, wide=min(0.5, rx), seed=_seed_int(seed) % 900 + turn))
-            k = s["cam"][0]
-            if len(s["cam"]) == 2 and abs(y - k[2]) > 0.5 / k[3]:      # it is seen doing it
-                wide = [_clamp_cam_key([0.0, (x + f[0]) / 2, (y + f[1]) / 2, 1.2, 0.0, "io"], asp, z_max), _clamp_cam_key([1.0, (x + f[0]) / 2, (y + f[1]) / 2, 1.05, 0.0, "lin"], asp, z_max)]
-                if not any(_cut_heads_count(k, places["heads"], asp) for k in wide) and (not i or _differs(shots[i - 1]["cam"][-1], wide[0])) and (i + 1 >= len(shots) or _differs(wide[1], shots[i + 1]["cam"][0])):
-                    s["cam"] = wide
             continue
         if air == "rain":
             s["fx"].append({**_fx_flash(at, 0.4), "screen": 1})
         lamp = max(places["lights"], key=lambda q: q[2], default=[0.5, 0.06, 0.2])
         s["fx"].append(_fx_glow(lamp[:2], min(0.5, max(0.22, lamp[2] * 3)), COL_BLUE if air in ("rain", "snow") else COL_WARM, 0.5, at, round(min(n, at + 1.5), 3), 0.1, 0.6))
         for q in places["hangs"][:4]:
-            s["acts"].append(_act_turn(q[:2], (q[0], q[1] - q[2] / asp), (q[2] * 1.1, q[2] * 1.1), 6.0, ["shake", at, round(min(n, at + 1.3), 3)]))
+            s["acts"].append(_act_turn(q[:2], (q[0], q[1] - q[2] * asp), (q[2] * 1.1, q[2] * 1.1), 6.0, ["shake", at, round(min(n, at + 1.3), 3)]))
         s["fx"].append(_fx_fall(40, 6, 0.1, 0.55, "line", COL_SPRAY if air in ("rain", "spray", "snow") else COL_DUST, t0=at, seed=_seed_int(seed) % 900 + turn))
     T = [*_news(shots, places), secs]
     return round(max(b - a for a, b in zip(T, T[1:])), 2)
@@ -3210,7 +3213,7 @@ def plan(scene, answer, last=(), last_dirs=()):
             break
         shots, marks = final(raw_shots)
     _going(shots, secs, places, _asp(tall), min(NEAR_MAX, _z_max(places, tall)), quiet)
-    stands = _alive(shots, secs, places, _asp(tall), min(NEAR_MAX, _z_max(places, tall)), HOLD_MOST_TALL if tall else HOLD_MOST, ans.get("air") or "", sid)
+    stands = _alive(shots, secs, places, _asp(tall), min(NEAR_MAX, _z_max(places, tall)), HOLD_MOST_TALL if tall else HOLD_MOST, HAPPENS_TALL if tall else HAPPENS, ans.get("air") or "", sid)
     _dims(shots, secs, places, _asp(tall))
     _reasons(shots, secs, places["heads"], lands)
     _says(shots, secs, places["heads"])
