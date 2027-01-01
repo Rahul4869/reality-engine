@@ -676,10 +676,10 @@ def _vision(candidates, wd, p, name, script=None, again=True):
               + (TK.one(p, be=True) or "You are the film's viewer.") + " First say of each: childish (yes or no: would somebody of 25 think this is made for children, or is it flat like clip-art?), childish_at (the place, or empty), calm (yes or no: is the hero calm, or is his feeling true?), reacts (yes or no: does somebody react to him?), click (0 to 10: how hard must you click? under 5 = you would not), realistic (yes or no: is anybody drawn like a real human being, with a realistic nose, lips or skin? gods, giants and animals do not count), lit (yes or no: does coloured light edge the hero's head AND shoulder, painted as richly as what is beside him?).\n"
               "Then, for each picture: " + hero_q + "fingers (yes or no: five fingers on every hand seen), "
               "words (exactly the words written in it, those of a speech bubble or on a thing last, or empty), only_words (yes or no: no other writing anywhere), first (which word do you see first, or empty), feel (what do you feel at it), mark (yes or no: a maker's mark or signature), seen (what do you see in half a second, one short phrase), tells (yes or no: is what you saw in half a second the moment named for it?), "
-              "gore (yes or no: blood or gore that an advertiser would refuse), ugly (yes or no: ugly), indecent (yes or no: bare skin, a sexual pose or a body on show; in a love picture also a couple lying down, a hand on the body of the other below the shoulder line, or anybody who could be under age).\n"
+              "gore (yes or no: blood or gore that an advertiser would refuse), red (a list of [x, y, r], middle and radius in parts of this one picture's width and height, of each small red spot or smear on somebody's skin that could be taken for blood; [] if none), ugly (yes or no: ugly), indecent (yes or no: bare skin, a sexual pose or a body on show; in a love picture also a couple lying down, a hand on the body of the other below the shoulder line, or anybody who could be under age).\n"
               + (f'OUR LAST COVERS, not on the sheet:\n{_told(older)}\nSay also "alike" for each: the number of the one of these it would be taken for at one glance (the same being, place and deed), else 0.\n' if older else "") + (CQ.ASK if crowded else "")
               + (POLITICS_ASK if TK.of(p) == "THRONE" else "") + (CHILD_ASK if any((c.get("idea") or {}).get("lovers") for c in candidates) else "") +
-              "Answer ONLY with this JSON: {\"covers\": [{\"n\": 1, \"childish\": \"yes or no\", \"childish_at\": \"the place, or empty\", \"calm\": \"yes or no\", \"reacts\": \"yes or no\", \"click\": \"0 to 10\", \"realistic\": \"yes or no\", \"lit\": \"yes or no\", " + ("\"alike\": 0, " if older else "") + ('"at": {"hero": [0, 0, 0, 0], "others": [], "faces": [], "thing": null, "word": null}, ' if crowded else "") + ("\"hero\": \"yes or no\", " if ask_hero else "") + "\"fingers\": \"yes or no\", \"words\": \"the word written, or empty\", \"only_words\": \"yes or no\", \"first\": \"the word, or empty\", \"feel\": \"what you feel at it\", \"mark\": \"yes or no\", \"tells\": \"yes or no\", \"seen\": \"what you see in half a second\", \"gore\": \"yes or no\", \"ugly\": \"yes or no\", \"indecent\": \"yes or no\"}, ...]}, in number order.")
+              "Answer ONLY with this JSON: {\"covers\": [{\"n\": 1, \"childish\": \"yes or no\", \"childish_at\": \"the place, or empty\", \"calm\": \"yes or no\", \"reacts\": \"yes or no\", \"click\": \"0 to 10\", \"realistic\": \"yes or no\", \"lit\": \"yes or no\", " + ("\"alike\": 0, " if older else "") + ('"at": {"hero": [0, 0, 0, 0], "others": [], "faces": [], "thing": null, "word": null}, ' if crowded else "") + ("\"hero\": \"yes or no\", " if ask_hero else "") + "\"fingers\": \"yes or no\", \"words\": \"the word written, or empty\", \"only_words\": \"yes or no\", \"first\": \"the word, or empty\", \"feel\": \"what you feel at it\", \"mark\": \"yes or no\", \"tells\": \"yes or no\", \"seen\": \"what you see in half a second\", \"gore\": \"yes or no\", \"red\": [], \"ugly\": \"yes or no\", \"indecent\": \"yes or no\"}, ...]}, in number order.")
     images = []
     try:
         with open(sheet, "rb") as f: images = [("image/jpeg", base64.b64encode(f.read()).decode())]
@@ -727,7 +727,8 @@ def _vision(candidates, wd, p, name, script=None, again=True):
         if idea.get("lovers") and str(x.get("child") if x.get("child") is not None else "").strip().lower() not in ("no", "n", "false"): c["faults"].append(("child", TK.CHILD_FAULT))      # yes, or not said: never let through (it is not in NOTED), its second try shows one of the two alone
         if yes(x.get("indecent")): c["faults"].append(("indecent", "bare skin, a sexual pose or a body on show: people stay fully dressed and upright, no hand on a body below the shoulders, lovers clearly grown-ups, and the pull is in their faces"))
         if TK.of(p) == "THRONE" and not no(x.get("politics")): c["faults"].append(("politics", "somebody looks like a living politician, or a flag, party sign or uniform of today shows"))      # yes, or not said
-        if yes(x.get("gore")) or yes(x.get("ugly")): c["faults"].append(("ugly", "no gore, and not ugly"))      # JOB K21: the film is for grown-ups: fear may click
+        pale = yes(x.get("gore")) and _pale(c, x.get("red"), p, wd)      # a red spot on a cheek is made pale by our own program: no second cover is bought for it
+        if (yes(x.get("gore")) and not pale) or yes(x.get("ugly")): c["faults"].append(("ugly", "no gore, and not ugly"))      # JOB K21: the film is for grown-ups: fear may click
         c.setdefault("facts", {})["seen"] = str(x.get("seen") or "")[:200]
         if crowded and (at := CQ.places(x.get("at"))): c["facts"]["at"] = at
         if x.get("feel"): c["facts"]["feel"] = str(x["feel"])[:120]
@@ -736,6 +737,17 @@ def _vision(candidates, wd, p, name, script=None, again=True):
         from whatifs import firsttry as FT
         FT.refused("cover", bad[0], (p or {}).get("id"))
     return bool(by_n)
+
+
+def _pale(c, red, p, wd):
+    """The red spots the look named on this cover, made pale by our own program and the picture kept so. True = all of them are."""
+    from whatifs import paintletters as LT, setfilm as SF
+    there = LT.spots(red); ep = (p or {}).get("id") or ""
+    if not there or len(LT.clean([c["path"]], None, sheet=str(c.get("part") or "cover"), ep=ep, red=[red]).get(os.path.basename(c["path"]), ())) < len(there): return False
+    try:
+        if c.get("part") in _kept_rows(p): SF._store(p, c["part"], wd, [os.path.basename(c["path"])], {"key": c.get("n"), "idea": c.get("idea"), "fault": ""})
+    except Exception as e: log(f"loud cover {c.get('n')} for {ep}: made pale, but not kept so ({scrub(e)[:100]})", "WARN", ep)
+    return True
 
 
 def _kept_rows(p):
