@@ -152,7 +152,7 @@ def test_a_fault_of_the_painting_is_painted_again_once_and_the_deeds_stay(tmp_pa
 # ------------------------------------------------------------------ the supervisor's changes are seen by another maker's reader
 def test_a_change_that_drops_the_deed_is_put_back_and_the_good_ones_stay(tmp_path, monkeypatch, setting, capsys):
     lost = {"n": 2, "fault": "the strap", "first": "The broad man and the small girl look at each other in the quiet square.", "goes": [{"on": "", "does": "The broad man smiles at the small girl and nods his head."}]}
-    desk = TK.Desk({"book": TK.BOOK, "mends": [lost, *TK.MENDS]}); desk.keeps = lambda text: "nods his head" not in text
+    desk = TK.Desk({"book": TK.BOOK, "mends": [lost, *TK.MENDS], "seen": [1, 8]}); desk.keeps = lambda text: "nods his head" not in text
     p, got, S_, bought = TK.made(tmp_path, monkeypatch, setting, desk)
     assert desk.steps.count(SUP.READ_STEP) == 1 and desk.steps.index(SUP.READ_STEP) < desk.steps.index("picture")      # before any sheet is ordered
     assert S_[2]["first"] == TK.DIRECTED[1]["first"] and "book" not in S_[2] and "hangs from his hand" in S_[3]["first"] and S_[3]["book"] == TK.BOOK["3"] and "1 not called the better one" in capsys.readouterr().out

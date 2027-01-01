@@ -127,11 +127,11 @@ def test_the_supervisor_gives_the_facts_and_the_painter_gets_the_mended_scenes(t
     def ask(role, prompt, step="", system="", **k):
         if role != SUP.ROLE: return answer(prompt)
         asked.append(system); rows = [json.loads(x) for x in prompt.splitlines() if x.startswith('{"n"')]; w = rows[1]["words"].split()
-        return {"book": {}, "mends": [], "facts": {"2": {"deed": " ".join(w[:3]), "thing": "the brass bell", "seen": False}}, "greatest": [2]}
+        return {"greatest": [2], "deeds": [1, 2], "mends": [{"n": 2, "deed": " ".join(w[:3]), "thing": "the brass bell"}], "seen": [1, rows[-1]["n"]]}
     p, script, v, wd, bought = film(tmp_path, monkeypatch, setting, ask); painted = PF.prepare(p, script, v, wd)["painted"]
-    s = painted["flow"]["scenes"][1]; assert len(asked) == 1 and asked[0].startswith(SUP.ORDER) and '"facts"' in asked[0] and painted["flow"]["rules"] and s["own"] == "great" and s["first"].startswith("This picture tells exactly this: ")
+    s = painted["flow"]["scenes"][1]; assert len(asked) == 1 and asked[0].startswith(SUP.ORDER) and '"deed"' in asked[0] and painted["flow"]["rules"] and s["own"] == "great" and s["first"].startswith("This picture tells exactly this: ")
     pages = [b["text"] for b in bought if "_flow_0" in b["file"]]; assert sum("the brass bell is large and clear in it" in t for t in pages) == 1 and all(SR.APART.strip() in t for t in pages)
-    assert painted["supervisor"]["facts"]["greatest"] == [2]
+    assert painted["supervisor"]["facts"]["greatest"] == [2] and painted["supervisor"]["facts"]["told"] == [1, 2] and painted["flow"]["scenes"][0]["own"] is True and painted["supervisor"]["unread"] == []
 
 
 def test_a_film_begun_before_keeps_the_order_its_paintings_were_bought_by(setting):
@@ -182,6 +182,6 @@ def test_a_fault_of_our_own_in_the_rules_never_stops_a_film_and_no_word_of_the_s
     monkeypatch.setattr(SR, "settle", lambda *a: 1 / 0); assert SR.checked({"id": "F1"}, made, facts, rows, clock) == {**made, "rules": True}
 
 
-def test_the_facts_of_the_longest_film_fit_into_the_sum_the_reading_may_cost(setting):
-    [setting(k, "TRUE") for k in ("SCRIPT_SUPERVISOR_ON", "PAINTED_ON", "PAINT_FLOW_ON", "PAINT_ALIVE_ON")]; prompt = "x" * 150 * 600      # a hundred and fifty scenes of six hundred letters
-    assert SUP.answer_room(SUP.order(), prompt, 150) >= 1200 + 95 * 150 and SUP.usual_inr() <= 16.0 < SUP.most_inr() == 19.0      # with the reader of his changes (mend 7) and the prices of January 2027
+def test_the_findings_of_the_longest_film_fit_into_the_sum_the_reading_may_cost(setting):
+    [setting(k, "TRUE") for k in ("SCRIPT_SUPERVISOR_ON", "PAINTED_ON", "PAINT_FLOW_ON", "PAINT_ALIVE_ON")]; prompt = "x" * 150 * 600      # a hundred and fifty scenes of six hundred letters: room is asked for what is wrong in them, no longer for a line on each
+    assert SUP.answer_room(SUP.order(), prompt, 150) >= 4000 and SUP.usual_inr() <= 16.0 < SUP.most_inr() == 19.0      # with the reader of his changes (mend 7) and the prices of January 2027
