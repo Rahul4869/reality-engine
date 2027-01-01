@@ -439,6 +439,9 @@ def _apply(fid, vid, title="", cover=""):
         log(f"daytwo {fid}: its {'title' if title else 'cover'} was not changed ({scrub(e)[:120]})", "WARN", fid); return False
 
 
+TITLE_MISSES = 3      # READ3: so often YouTube may not take a title for a passing fault of its own before the next one is tried in its place (its refusal of the words themselves: at once)
+
+
 def _not_taken(vid, title):
     """Does YouTube itself say that this public film does not carry the title? What cannot be read says nothing: the title may have been taken before the answer was lost."""
     from whatifs import publish as PUB
@@ -472,7 +475,9 @@ def _change(fid, vid, row_s, cc, rec, what, door, nums, days, now):
         PUB.TITLE_ANSWER["no"] = False
         if not _apply(fid, vid, title=new):
             log(f"daytwo {fid}: its new title was refused, everything stays as it was", "WARN", fid)
-            if PUB.TITLE_ANSWER["no"] or _not_taken(vid, new): rec = {k: v for k, v in rec.items() if k != "doing"}; rec["refused"] = [*(rec.get("refused") or ()), new]; _save(fid, rec, now)      # the next read tries the next title, not this one for ever
+            missed = dict(rec.get("missed") or {}); missed[new] = int(missed.get(new) or 0) + (0 if PUB.TITLE_ANSWER["no"] else int(_not_taken(vid, new)))      # READ3: a passing fault of YouTube's burns no good title
+            if PUB.TITLE_ANSWER["no"] or missed[new] >= TITLE_MISSES: rec = {k: v for k, v in rec.items() if k not in ("doing", "missed")}; rec["refused"] = [*(rec.get("refused") or ()), new]; _save(fid, rec, now)      # the next read tries the next title, not this one for ever
+            elif missed[new]: rec = dict(rec, missed=missed); _save(fid, rec, now)
             return None, rec
         store().update("Specials", "id", fid, {"title": new}); ch.update(new_title=new, title_source=src)
     else:

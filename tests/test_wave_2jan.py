@@ -143,7 +143,7 @@ def test_worlds_take_picks_it_before_the_rotation_and_after_his_own_idea():
     assert W.take(CI.ideas("waiting"), [])["source"] == "owner"
     from whatifs import comicfilm as CF
     order = [d for _r, d in CF.ideas(NOW)]
-    assert order[0].get("wave") and order[1].get("source") == "owner"      # by the queue too: first, then his own, then the oldest
+    assert order[0].get("source") == "owner" and order[1].get("wave")      # READ3 10: by the queue too, as worlds.take: his own, then the season's, then the oldest
 
 
 def test_past_its_date_the_mark_goes_and_the_idea_stays():

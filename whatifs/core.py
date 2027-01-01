@@ -3086,8 +3086,9 @@ def cost_restate(cid, usd, **cells):
     it changes where it stands; written, it changes in the Sheet in place - never a second row. The month's count follows. False = the row is not found (a
     flush in the air): it stays as it was. Never raises."""
     inr = round(float(usd) * S("USD_INR", float), 2); usd = round(float(usd), 6); cells = dict({k: v for k, v in cells.items() if k in TABS["Cost_Log"]}, inr=inr, usd=usd)
-    def moved(row):      # both counts follow: the month's rupees and the seller's dollars (row_usd)
-        p = row.get("provider"); _session[p] = _session.get(p, 0) + inr - float(row.get("inr") or 0)
+    def moved(row):      # both counts follow: the month's rupees (only where the row is of this month) and the seller's dollars (row_usd)
+        p = row.get("provider"); m = (_base["v"] or {}).get("m") or now_utc().strftime("%Y-%m")
+        if cost_month(row.get("ts", "")) in ("", m): _session[p] = _session.get(p, 0) + inr - float(rupees(plain_money(row.get("inr"))) or 0)
         if _base["v"] is not None: su = _base["v"].setdefault("s_usd", {}); su[p] = su.get(p, 0) + usd - row_usd(row)
     def settled_note():    # the pipeline settled this row itself: the copy kept outside the Sheet takes the new figure too (unwatched.take_settled)
         for told in ON_SETTLED:
@@ -3100,7 +3101,8 @@ def cost_restate(cid, usd, **cells):
         row = next((r for r in store().rows("Cost_Log") if str(r.get("cid") or "") == str(cid)), None)
         if row is None or not store().update("Cost_Log", "cid", cid, cells): return False
     except Exception as e: log(f"a cost row could not take its true price ({scrub(e)[:100]}): it stays at its most", "WARN"); return False
-    with _clock: moved(row)
+    with _clock:
+        if _base["v"] is not None: moved(row)      # not read yet: the month is read from the Sheet, which holds the new figure already (READ3 1: counted once)
     settled_note()
     return True
 COSTS_STAND = []      # called when a job's cost rows stand in the Sheet (whatifs/outbook.py puts its own in): core imports no module of the makers, the repair job loads core alone
