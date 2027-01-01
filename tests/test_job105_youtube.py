@@ -100,3 +100,30 @@ def test_a_follow7_extra_goes_to_youtube(world):
     assert p["yt"] is True and SC.NO_YT not in SC.turns_of(LID, p)
     _end(p, NOW, failed=False)
     assert SC._yt_count(SC._state(LID)) == 2      # the extra is not one of the two
+
+
+# ------------------------------------------------------------------ 4. the same film never twice on one day: a piece with no YouTube turn counts
+T = dt.datetime(2027, 1, 20, 6, 0, tzinfo=dt.timezone.utc)      # 11:30 India time
+
+def _piece(sid, n, extra="", status="MADE"):
+    core.store().append("Specials", [{"ts": core.iso(T - dt.timedelta(days=6)), "id": sid, "kind": "short", "slate": f"{STS.MARK}{LID}.{n}",
+                                      "turns": f"story_scene_of={LID};story_scene={n}{extra}", "status": status, "made": core.iso(T - dt.timedelta(days=6))}])
+
+
+@pytest.fixture
+def days(setting):
+    setting("STORY_FILMS_AHEAD", "0"); setting("PUBLIC_GAP_H", "1")
+
+
+def test_a_piece_posted_today_on_youtube_holds_its_sibling_to_the_next_day(days):
+    _piece("SHK2", 2, status="POSTED"); _piece("SHK3", 3)
+    REL._save("SHK2", "youtube", T - dt.timedelta(hours=3), state=REL.DONE, native_id="ytSHK2")
+    core.store().append("Ladder", [{"id": "SHK2", "yt_id": "ytSHK2", "posted": core.iso(T - dt.timedelta(hours=3)), "state": "POSTED"}])
+    assert REL._same_day("SHK3", T) is True and REL._same_day("SHK3", T + dt.timedelta(days=1)) is False      # planned day 5, it goes on day 6
+
+
+def test_a_piece_with_no_youtube_turn_still_counts_as_a_post_of_its_film(days):
+    _piece("SHK3", 3, f";{SC.NO_YT}", status="POSTED"); _piece("SHK4", 4, ";follow_up=SHK1")
+    for p in ("instagram", "facebook"): REL._save("SHK3", p, T - dt.timedelta(hours=3), state=REL.DONE, native_id=f"N_{p}")
+    REL._save("SHK3", "youtube", T - dt.timedelta(hours=3), state=REL.SKIPPED)
+    assert REL._same_day("SHK4", T) is True and REL._same_day("SHK4", T + dt.timedelta(days=1)) is False

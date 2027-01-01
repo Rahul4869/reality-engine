@@ -1130,10 +1130,15 @@ def _same_day(sid, now):
             h = max(h, SH2.even_out(now, [t for i, t in all_ if i not in hits]))
         from whatifs.notify import IST
         from whatifs import scenecut as SC
+        no_yt = {str(r.get("id")) for r in SH2._rows() if SC.no_youtube(r)} - {str(sid)}      # Job 105: a piece with no YouTube turn has no yt_id and is still a post of ours
+        ig = {}
+        for r in (records() if no_yt else []):
+            if str(r.get("id")) in no_yt and r.get("platform") != "youtube" and _out(r) and (t := parse_iso(r.get("ts"))): ig[str(r["id"])] = min(ig.get(str(r["id"]), t), t)
+        day = all_ + [(i, t) for i, t in ig.items() if i not in {j for j, _t in all_}]      # one post a piece: the time of its first platform
         if lid := SC.scene_of(row):      # two scenes of one long film never go out on the same day
             same = {str(r.get("id")) for r in SH2._rows() if SC.scene_of(r) == lid}
-            if any(i in same and t.astimezone(IST).date() == now.astimezone(IST).date() for i, t in all_): return True
-        if sum(1 for _i, t in all_ if t.astimezone(IST).date() == now.astimezone(IST).date()) >= DAY_FILMS: return True      # the film of the day and a follow-up: never a third in one India day
+            if any(i in same and t.astimezone(IST).date() == now.astimezone(IST).date() for i, t in day): return True
+        if sum(1 for _i, t in day if t.astimezone(IST).date() == now.astimezone(IST).date()) >= DAY_FILMS: return True      # the film of the day and a follow-up: never a third in one India day
         return any(abs((now - t).total_seconds()) < h * 3600 for i, t in all_ if (i in hits) == SH2.tells(row))
     except Exception as e: log(f"release: {sid}: when our other Shorts went public was not read ({scrub(e)[:120]}): it is not held up", "WARN", sid); return False
 
