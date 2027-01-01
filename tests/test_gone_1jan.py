@@ -14,6 +14,7 @@ FILM = {"kind": "short", "id": "S1", "title": "A film", "yt_id": "vid1"}
 def gone(setting, monkeypatch):
     import time
     st, api, mails = _fake_sheet_with_backup(setting, monkeypatch); monkeypatch.setattr(time, "sleep", lambda s: None)
+    setting("MESSAGES_FEW_ON", "TRUE")      # as it ships
     setting("CHANNEL_NAME", "My Real Channel"); setting("PAUSED", "FALSE")
     st.replace("Specials", [FILM]); st.replace("Stories", [{c: "x" for c in core.TABS["Stories"]}])
     st.replace("Run_Log", [{"ts": "2027-01-03T09:00:00Z", "job": "learn", "level": "INFO", "message": "x"}])
@@ -50,7 +51,7 @@ def test_a_job_cut_off_on_the_way_finds_settings_still_lost_and_the_next_one_end
 
 
 def test_only_settings_lost_is_mended_as_before(setting, monkeypatch):
-    st, api, mails = _fake_sheet_with_backup(setting, monkeypatch); setting("CHANNEL_NAME", "N"); st.replace("Specials", [FILM]); CTK.backup(T0); api.drop("Settings"); core._settings_cache = None
+    st, api, mails = _fake_sheet_with_backup(setting, monkeypatch); setting("MESSAGES_FEW_ON", "TRUE"); setting("CHANNEL_NAME", "N"); st.replace("Specials", [FILM]); CTK.backup(T0); api.drop("Settings"); core._settings_cache = None
     monkeypatch.setattr(CTK, "restore", lambda *a, **k: 1 / 0); got = CTK.guard_settings(st=st, now=T0, wait_s=0)
     assert got["restored"] and "whole" not in got and mails == [] and len(_told(st)) == 1 and "lost the page Settings" in _told(st)[0]
 
