@@ -154,9 +154,9 @@ def test_what_the_film_in_the_making_has_paid_is_not_asked_of_a_short_again(own,
     assert over - SC._after_firsts(NOW)[-1] == pytest.approx(had, abs=0.05) and float(SH._budget_ok(6.0, NOW, free=True)[1].split(", Rs ")[1].split()[0]) - keep == pytest.approx(had, abs=1.0)
 
 
-def test_a_short_that_is_carried_never_takes_a_film_from_the_month(own, setting):
+def test_a_short_that_is_carried_never_takes_a_film_from_the_month(own, setting, monkeypatch):
     from tests.test_facts import paper, pay
-    setting("SCENE_ON", "TRUE"); paper("FILMX", NOW - dt.timedelta(hours=5), ""); pay("FILMX", 400.0, NOW - dt.timedelta(hours=4)); seen = set()
+    monkeypatch.setattr(CF, "week_most", lambda n: 7); setting("COMIC_FILMS_MONTH", "25"); setting("SCENE_ON", "TRUE"); paper("FILMX", NOW - dt.timedelta(hours=5), ""); pay("FILMX", 400.0, NOW - dt.timedelta(hours=4)); seen = set()
     for _ in range(110):      # Rs 190 a step, past the end of the month's money
         core._base["v"] = None; n = G.long_kept(NOW); yes = SC.carried(LID, NOW); seen.add(yes)
         if yes and n: pay("TRY", 6.0, NOW); core._base["v"] = None; assert G.long_kept(NOW) == n; pay("TRY", -6.0, NOW)
