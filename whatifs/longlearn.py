@@ -162,6 +162,8 @@ def part2(fid, yt, views, now=None):
     from whatifs import setplan as SPL, storyshort as ST
     now = now or now_utc(); fid = str(fid); row = films().get(fid) or {}; ideas = ST.rows(IDEA); iid = "CIP" + hashlib.sha1(fid.encode()).hexdigest()[:10]
     if not row or any(_load(r).get("goes_on") == fid for r in ideas): return None
+    from whatifs import reachhelps as RH
+    if RH._took_down(row.get("yt_id")): log(f"long film {fid}: the owner took it down: its story does not go on"); return None      # K69 4
     held = _in_hand(fid, now)
     said, kind = _part1_short(fid)
     if not said: log(f"long film {fid}: it is our best and gets no Part 2: its own story cannot be read", "WARN"); return None
