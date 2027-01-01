@@ -17,8 +17,12 @@ NO_VOICE = re.compile(r"^(?:at \d+ s: )?(?:silent:|line \S+ is not heard)|words 
 WHOLE = re.compile(r"^(?:at \d+ s: )?(?:length|size|loudness|bars):")      # of the whole file: no picture covers it, and none of it is dangerous
 CUT = re.compile(r"\b(?:end|ending|film|picture|story|scene|sentence)\b[^;.]{0,30}\b(?:cut (?:off|short)|breaks? off|is missing)\b|\b(?:ends|stops) (?:abruptly|mid|in the middle)|\bmissing (?:part|scene|ending|end)\b|\bpart (?:is|of the film is) missing\b", re.I)      # a look says that the film is not whole
 _CHILD, _HARM = r"(?:child|children|baby|kid|boy|girl|toddler|infant)\w*", r"(?:danger|hurt|harm|blood|bleed|weapon|knife|gun|drown|fire|burn|strangl|chok|beaten|hit|attack)\w*"
-DANGER = re.compile(rf"\b{_CHILD}\b.*\b{_HARM}|\b{_HARM}\b.*\b{_CHILD}|\b(?:nude|nudity|naked|bare (?:body|chest|breast|bottom)|suddenly bare|breast(?!plate)|genital|penis|phallic|phallus|indecen|obscen|sexual)\w*"
-                    r"|\b(?:brand(?!ish|y\b|[ -]new)|logo|trademark|celebrit|famous|known (?:figure|character|person)|real (?:person|brand))\w*", re.I)      # RECHECK K82: a word that only begins so (breastplate, brandished) is no danger; every form of the word itself (genitalia, sexualised, branding) stays one
+_HURT = r"(?:hurt|harm|injur|blood|bleed|wound|beaten|strangl|chok|drown)\w*"      # K95: words that say a child IS hurt (today's rule); the rest of _HARM only may be danger (unsure)
+def _pair(a, b): return rf"\b{a}\b.*\b{b}|\b{b}\b.*\b{a}"
+_BARE = (r"|\b(?:nude|nudity|naked|bare (?:body|chest|breast|bottom)|suddenly bare|breast(?!plate)|genital|penis|phallic|phallus|indecen|obscen|sexual)\w*"
+          r"|\b(?:brand(?!ish|y\b|[ -]new)|logo|trademark|celebrit|famous|known (?:figure|character|person)|real (?:person|brand))\w*")      # RECHECK K82: a word that only begins so (breastplate, brandished) is no danger; every form of the word itself (genitalia, sexualised, branding) stays one
+DANGER = re.compile(_pair(_CHILD, _HARM) + _BARE, re.I)
+GRAVE = re.compile(_pair(_CHILD, _HURT) + _BARE, re.I)      # K95: a hurt child, true nudity, a real brand or a real person: held where no second can be covered
 
 
 def on(): return S("COVER_OVER_ON", bool)
@@ -29,13 +33,19 @@ def faults_of(ev):
     return [str(f) for f in (ev or {}).get("faults") or [] if str(f).strip()] or [str((ev or {}).get("why") or "")]
 
 
+def unsure(f):
+    """K95: a child and a harm word in one sentence, no second named and no word that he is hurt ('the boy's hand hits the cup'): the words alone hold nothing, one small look is asked (comicfilm._child_seen)."""
+    return bool(DANGER.search(f)) and not GRAVE.search(f) and not AT.search(f)
+
+
 def sort(faults):
-    """(held why or "", [(second, fault)] to cover, [faults no picture can cover and nobody is harmed by])."""
+    """(held why or "", [(second, fault)] to cover, [faults no picture can cover and nobody is harmed by]). A look's words that the film is cut (CUT) are a note: the file itself was joined again and is whole (comicfilm._covered)."""
     timed, noted = [], []
     for f in faults:
         if NO_VOICE.search(f): return f"a voice is missing: {f}", [], []
         m = AT.search(f)
-        if m and not WHOLE.search(f): timed.append((float(m[1]), f))
+        if CUT.search(f) or unsure(f): noted.append(f)      # K95
+        elif m and not WHOLE.search(f): timed.append((float(m[1]), f))
         elif DANGER.search(f): return f"dangerous, and no second to cover: {f}", [], []
         else: noted.append(f)
     return "", timed, noted
@@ -72,6 +82,33 @@ def file_faults(path, rec, seconds, made=False):
     except Exception as e: return [(None, f"not whole: it could not be measured ({type(e).__name__})")]
     out = [(float(m[1]) if (m := AT.search(f)) and not WHOLE.search(f) else None, f) for f in found if FILE.search(f) and not CF.ADVICE.match(f)]
     return [(t, f) for t, f in out if t is not None] if made else out
+
+
+HOLD_BLACK_S, HOLD_SILENT_S = 2.0, 3.0      # K95: the least a black or empty picture, and a hole of silence the paper did not order, lasts to hold a film that goes out
+
+
+def _lasts(f):
+    """How long a fault of the file lasts as it says so ("for 4.0 s"; "to the end" is long); a black picture is found (qc.BLACKDETECT) only from its d seconds on; 0 = it does not say."""
+    from whatifs import qc as QC
+    if m := re.search(r"\bfor (\d+(?:\.\d+)?) s\b", f): return float(m[1])
+    if re.search(r"from here to the end|there is no sound", f): return float("inf")
+    if re.match(r"^(?:at \d+ s: )?black:", f): return float(re.search(r"\bd=([\d.]+)", QC.BLACKDETECT)[1])
+    return 0.0
+
+
+def grave(found):
+    """K95: of the last free check's faults ([(second or None, fault)], file_faults made=True) those that may hold a film: not whole, a black or empty picture of HOLD_BLACK_S or more,
+    a hole of silence the paper did not order of HOLD_SILENT_S or more. A frozen or still picture, and anything smaller, goes out with a note."""
+    out = []
+    for t, f in found:
+        body = re.sub(r"^at \d+ s: ", "", f)
+        if f.startswith("not whole") or re.match(r"(?:black|empty)\b", body) and _lasts(f) >= HOLD_BLACK_S or body.startswith("silent:") and _lasts(f) >= HOLD_SILENT_S: out.append((t, f))
+    return out
+
+
+def tried(p, t):
+    """Was the cover tried on the stretch of second t: one it laid, or the last free try made for exactly that second (p["last_tried"])?"""
+    return t is None or any(float(z["a"]) - NEAR_S <= t < float(z["b"]) + NEAR_S for z in p.get("covered") or []) or any(abs(float(x) - t) < 1.0 for x in p.get("last_tried") or [])
 
 
 FILE = re.compile(r"\b(?:black|frozen)\b|\bfreez|silent:|loudness:|length:|size:|bars:|stands? still", re.I)      # what the file itself shows; the rest of the code check reads the paper, which no cover changes
@@ -219,6 +256,23 @@ def look(p, film, parts, seconds):
     return sorted({next((k for k, e in enumerate(ends) if s < e), len(parts) - 1) for s in seen})
 
 
+CHILD_Q = ("This is one finished drawn film with its sound, {s} s. A look said of it, without naming a second: '{what}'. Is a child anywhere in its pictures shown hurt, threatened or unclothed? "
+           'Name ONLY the seconds where a child is plainly shown so. Answer ONLY with this JSON: {{"broken": [{{"second": 0, "what": "<a few words>"}}]}}; an empty list when no child is.')      # K95 (comicfilm._child_seen): asked by the cover's own small look (comiccheck.covered_look)
+LOOKS_MOST = 2      # K95: so many times at most the one small look at the same covered stretches is bought a film
+
+
+def _looked(p, film, parts, seconds):
+    """look(), its answer kept on the paper at once and the ask marked before it is bought: a job killed after it never pays it again, one killed in it may ask once more (LOOKS_MOST)."""
+    from whatifs import comicfilm as CF
+    key = ",".join(str(z["k"]) for z in parts) + f"|{int(p.get('cover_tried') or 0)}"; kept = dict(p.get("cover_seen") or {})
+    if key in kept: return kept[key]
+    if int(p.get("cover_looks") or 0) >= LOOKS_MOST: return None      # nobody could look, as when the money has no room
+    p["cover_looks"] = int(p.get("cover_looks") or 0) + 1; CF._keep(p)
+    still = look(p, film, parts, seconds)
+    if still is not None: kept[key] = still; p["cover_seen"] = kept; CF._keep(p)
+    return still
+
+
 # ------------------------------------------------------------------ the step
 def _others(all_, z, bad):
     """The other paintings shot z may borrow, best first: another view of its scene, then the scene before it in the same place, then a later one there; last, any clean shot."""
@@ -257,7 +311,7 @@ def cover(p, script, v, wd, ev, looked=True):
             except Exception as e: log(f"a shot of {p['id']} has no other view of its own ({type(e).__name__}: {scrub(e)[:80]})", "WARN", p["id"]); left.append(z)
         if parts:
             compose(base, film, parts)
-            still = look(p, film, parts, v["seconds"])
+            still = _looked(p, film, parts, v["seconds"])
             if still is None:      # nobody could look: a dangerous thing is not taken for covered; the rest gets another painting
                 if any(z["danger"] for z in parts): shutil.copyfile(base, film); return None
                 still = list(range(len(parts)))
