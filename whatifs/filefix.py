@@ -12,7 +12,7 @@ STRIP_MOST = 0.08             # a uniform run wider than this share of the pictu
 FLAT_STD, SAME_COLOUR = 3.0, 6.0
 EDGE_JUMP = 12.0              # a strip ends in a sharp edge; a plain sky runs on softly
 HARD, CALM, PLAIN = 25.0, 8.0, 6.0      # mean change of grey level: a cut / the same picture / a picture of one light (a blow's flash: never touched)
-LOOP_DB, LOOP_WIN_S, LOOP_RAMP_S, HOLE_DB, LOOP_MOST_DB = 1.0, 0.1, 0.4, 12.0, 6.0
+LOOP_DB, LOOP_WIN_S, LOOP_RAMP_S, HOLE_DB, LOOP_MOST_DB = 1.0, 0.1, 0.4, 12.0, 12.0
 RATE = 48000
 # the frame rate is no key: ffprobe guesses it from a piece of one or two pictures; a real difference stands in the headers' hash
 KEYS = ("codec_name", "profile", "level", "width", "height", "pix_fmt", "sample_aspect_ratio", "time_base", "color_range", "color_space",
@@ -58,10 +58,10 @@ def strips(path, samples=8):
         flat = head.std(axis=2).max(axis=2) <= FLAT_STD                     # picture x line
         mean = head.mean(axis=2)                                            # picture x line x colour
         same = (np.ptp(mean, axis=0).max(axis=1) <= SAME_COLOUR) & flat.all(axis=0)
-        k = int(np.argmin(same)) if not same.all() else 0
-        if k:
-            jump = np.abs(head[:, k] - head[:, k - 1]).mean(axis=(1, 2))
-            if (jump > EDGE_JUMP).sum() * 2 <= len(jump): k = 0
+        run = int(np.argmin(same)) if not same.all() else len(same)
+        k = 0
+        for i in range(1, min(run, most) + 1):      # the strip ends at its first sharp edge, also where a plain sky or wall follows it
+            if (np.abs(head[:, i] - head[:, i - 1]).mean(axis=(1, 2)) > EDGE_JUMP).sum() * 2 > len(head): k = i; break
         out.append(k)
     return tuple(out)
 
@@ -81,8 +81,9 @@ def mend_strips(path):
 def flashes(path, cuts):
     """[(first, pictures)] for each piece start (a picture's number) whose first one or two pictures are neither the piece before nor the piece itself: a hard change before and after them. A cut that merely comes a picture late is seen by nobody: left alone."""
     fps = _fps(stream(path)); out = []
-    for c in sorted({int(c) for c in cuts if int(c) > 0}):
-        got = _frames(path, 160, 90, "gray", start=max(0.0, (c - 1.5) / fps), count=5)      # pictures c-1 .. c+3
+    for c in sorted({int(c) for c in cuts if int(c) >= 0}):
+        got = _frames(path, 160, 90, "gray", start=max(0.0, (c - 1.5) / fps), count=5 if c else 4)      # pictures c-1 .. c+3
+        if not c and len(got): got = np.concatenate([np.where(got[:1] < 128, 255.0, 0.0), got])      # before the file's first picture nothing stands: anything else
         if len(got) < 4: continue
         d = [float(np.abs(got[i + 1] - got[i]).mean()) for i in range(len(got) - 1)]        # d[0] = c-1 -> c
         for k in (1, 2):
@@ -129,6 +130,9 @@ def join(paths, out, lst, sound=False):
         log(f"{len(odd)} pieces with other headers could not be coded again ({type(e).__name__}: {scrub(e)[:100]}): joined as before", "WARN"); copy(); return out
 
 
+AT_ONCE = 60      # so many pieces one run of ffmpeg opens
+
+
 def _again(paths, out, lst, odd, copy, sound):
     first = stream(max((p for i, p in enumerate(paths) if i not in odd), key=os.path.getsize)); w, h, rate = first["width"], first["height"], first["r_frame_rate"]
     log(f"{len(odd)} of {len(paths)} pieces have other stream headers: coded again before they are joined", "WARN")
@@ -139,11 +143,17 @@ def _again(paths, out, lst, odd, copy, sound):
         _run("-i", paths[i], "-vf", f"scale={w}:{h},setsar=1", *words, *(("-c:a", "copy") if sound else ("-an",)), again)
         os.replace(again, paths[i])
     if not odd_pieces(paths): copy(); return out
-    n = len(paths); inp = [x for p in paths for x in ("-i", p)]
-    if n > 60: raise ValueError(f"{n} pieces are too many to open at once")      # the machine's memory: joined as before
-    chain = "".join(f"[{i}:v]scale={w}:{h},setsar=1,fps={rate},format=yuv420p[v{i}];" for i in range(n))
-    chain += "".join(f"[v{i}]" + (f"[{i}:a]" if sound else "") for i in range(n)) + f"concat=n={n}:v=1:a={int(sound)}[v]" + ("[a]" if sound else "")
-    _run(*inp, "-filter_complex", chain, "-map", "[v]", *(("-map", "[a]", "-c:a", "aac", "-b:a", "192k") if sound else ("-an",)), *_video_words(), "-movflags", "+faststart", out)
+    def whole(some, to):
+        n = len(some); inp = [x for p in some for x in ("-i", p)]
+        chain = "".join(f"[{i}:v]scale={w}:{h},setsar=1,fps={rate},format=yuv420p[v{i}];" for i in range(n))
+        chain += "".join(f"[v{i}]" + (f"[{i}:a]" if sound else "") for i in range(n)) + f"concat=n={n}:v=1:a={int(sound)}[v]" + ("[a]" if sound else "")
+        _run(*inp, "-filter_complex", chain, "-map", "[v]", *(("-map", "[a]", "-c:a", "aac", "-b:a", "192k") if sound else ("-an",)), *_video_words(), "-movflags", "+faststart", to)
+    if len(paths) <= AT_ONCE: whole(paths, out); return out
+    parts = [f"{out}.part{k}.mp4" for k in range(0, len(paths), AT_ONCE)]      # too many to open at once (the machine's memory): stretches coded alike, and those copied
+    for part, k in zip(parts, range(0, len(paths), AT_ONCE)): whole(paths[k:k + AT_ONCE], part)
+    with open(out + ".parts.txt", "w", encoding="utf-8", newline="\n") as f: f.write("".join(f"file '{os.path.abspath(p)}'\n" for p in parts))
+    _run("-f", "concat", "-safe", "0", "-i", out + ".parts.txt", *(("-c", "copy") if sound else ("-c:v", "copy", "-an")), "-movflags", "+faststart", out)
+    for x in [*parts, out + ".parts.txt"]: os.remove(x)
     return out
 
 
@@ -168,7 +178,7 @@ def mend_loop(path):
     if len(y) < 2 * ramp: return False
     want = db(y[:n]); off = want - db(y[-n:])
     if want < -60 or abs(off) <= LOOP_DB or off > HOLE_DB: return False      # a start without sound is no measure
-    gain = 10 ** (max(-LOOP_MOST_DB, min(LOOP_MOST_DB, off)) / 20); curve = np.ones(len(y)); curve[-ramp:-n] = np.linspace(1.0, gain, ramp - n); curve[-n:] = gain
+    gain = 10 ** (max(-LOOP_MOST_DB, min(LOOP_MOST_DB, off)) / 20); gain = min(gain, max(1.0, 0.89 / (float(np.abs(y[-ramp:]).max()) + 1e-9))); curve = np.ones(len(y)); curve[-ramp:-n] = np.linspace(1.0, gain, ramp - n); curve[-n:] = gain
     out = str(path) + ".loop.mp4"; _put_sound(path, y * curve[:, None], out); os.replace(out, path)
     return True
 
@@ -182,6 +192,6 @@ def finish(path, cuts=(), loops=False, what=""):
             if got := fn(): done.append(name); log(f"{what or os.path.basename(str(path))}: {name} mended ({got})", "INFO")
         except Exception as e: log(f"{what or os.path.basename(str(path))}: {name} was not checked ({type(e).__name__}: {scrub(e)[:100]})", "WARN")
     step("edge strips", lambda: (lambda s: s if any(s) else None)(mend_strips(path)))
-    if cuts: step("a wrong picture at a cut", lambda: mend_flashes(path, [round(float(c) * _fps(stream(path))) for c in cuts]))
+    step("a wrong picture at a cut", lambda: mend_flashes(path, [0, *(round(float(c) * _fps(stream(path))) for c in cuts)]))      # 0: the file's own first picture
     if loops: step("the loop's end", lambda: mend_loop(path))
     return done

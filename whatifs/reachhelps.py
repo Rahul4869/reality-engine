@@ -369,7 +369,7 @@ def _make(sid, platform, kind, rec, now):
     _put(sid, feature, "try", now, mark=mark)
     cut = os.path.join(WORK, sid, f"{sid}_{kind}_{platform}.mp4")
     try:
-        path, _sha = REL.master(row); shape = REL.probe(path)
+        path, _sha = REL.master_for(row, platform); shape = REL.probe(path)      # K85: the place's own file: a second opening keeps the ending, and YouTube's pointer is not true here
         if kind == "story":
             end = story_end(row, shape["sec"])
             if end is None:

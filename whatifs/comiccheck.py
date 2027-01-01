@@ -279,7 +279,10 @@ def _announced_silence(a_s, units, script, clock):
             if en <= a_s + 0.25 and (prev is None or en > prev[0]):
                 txt = str((l or {}).get("say") or "") if isinstance(l, dict) else str(l or "")
                 prev = (en, txt)
-    return bool(prev and ANNOUNCE_SILENCE.search(prev[1]))
+    return bool(prev and a_s - prev[0] <= ANNOUNCE_S and ANNOUNCE_SILENCE.search(prev[1]))      # the line just before it, not one said long ago
+
+
+ANNOUNCE_S = 1.5      # so soon after "keep quiet" a silence is the story's own
 
 
 def _read_audio_mono(path):

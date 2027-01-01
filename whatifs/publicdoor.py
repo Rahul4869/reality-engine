@@ -330,10 +330,16 @@ def may_go_public(film_id, road, path=None, kind="short", now=None, vid=""):
         return (True, "the long video passed and is public") if _long_public(fid) else (False, f"{where}: the long video is not public")
     try: have = REL.sha(path) if path else sent_digest(fid, vid)
     except Exception as e: return False, f"{where}: the cut could not be read ({scrub(e)[:80]})"
-    if not digest or have != digest: return False, f"{where}: the pass is for another cut"
+    if not digest or have != digest and not (road in ("R2", "R3") and kind == "short" and _meta_of(fid, have, digest)): return False, f"{where}: the pass is for another cut"
     full = "" if kind == "fbfilm" else month_full(kind, fid, now)      # K65: a film already public on YouTube takes no place of the month's count on Facebook
     if full: return False, f"{where}: {full}"
     return True, "pass"
+
+
+def _meta_of(fid, have, digest):
+    """K85: is `have` the file for Instagram and Facebook of the very master the judge passed (`digest`)? Both stand on the Short's one row, written by the job that made them from one picture and one sound."""
+    r = next((x for x in store().rows("Specials") if str(x.get("id") or "") == fid), None) or {}
+    return bool(have) and str(r.get("sha") or "") == digest and f";meta_sha={have};" in f"{r.get('turns') or ''};"
 
 
 def ask(film_id, road, path=None, kind="short", now=None):

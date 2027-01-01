@@ -34,21 +34,21 @@ EYES = ("drawer", "acting", "motion", "camera", "light")      # the lessons that
 CLOSED = "all of it thick, closed and long, with long sleeves and long trousers"
 
 DIRECTOR = "You are the director of the most watched animated films. You see a story as a few great unbroken pictures in which every body tells it. Answer with JSON only."
-ORDER = """THE SCENES OF A FLOWING FILM. Each scene of the story is ONE painting that comes alive as ONE unbroken shot. Say what is painted and what happens as its words are spoken.
-PEOPLE. "people": all who are seen, each {"name": as the lines call them, "called": how a stranger points them out (the round-headed tall woman in the long blue coat), "look": age, build, skin tone, head, hair if any, what they carry, "clothes": of their first scene, neck to shoes, each with its colour, all closed, "child": true or false, "creature": true for an animal or being that is not round-headed}. A stranger tells any two of them apart at a glance by colour and shape. Whoever does the same work in another place is another person: the captain of a second ship, the guard of the next gate has his own name, face and clothes. A god, king, monster, legend or machine of wonder is made of and dressed in what its name promises, at its greatest: a storm king is cloud and lightning. Grown-ups look grown up, attractive, well dressed; in a love story one wants to look at both. A child is warmly dressed, long sleeves, long trousers.
+ORDER = """THE SCENES OF A FLOWING FILM. Each scene of the story is ONE painting that comes alive as ONE unbroken shot.
+PEOPLE. "people": all who are seen: {"name": as the lines call them, "called": how a stranger points them out (the round-headed tall woman in the blue coat), "look": age, build, skin tone, head, hair if any, what they carry, "clothes": of their first scene, neck to shoes, each with its colour, closed, "child": true or false, "creature": true for an animal or being that is not round-headed}. A stranger tells any two of them apart at a glance by colour and shape. Whoever does the same work in another place is another person: the captain of a second ship, the guard of the next gate has his own name, face and clothes. A god, king, monster, legend or machine of wonder is made of and dressed in what its name promises, at its greatest: a storm king is cloud and lightning. Grown-ups look grown up, attractive, well dressed; in a love story one wants to look at both. A child is warmly dressed, long sleeves, long trousers.
 Each scene:
 "place": where, hour, weather, its one light and colour (warm while all is well, cold in danger), and what is near and far; a place seen again keeps its words; each scene there puts in "now" its new light, what broke or was left. The greatest place these words can happen in, never a bare room where the story has a world.
 "who": all in it by name, at most four; a crowd belongs to the place.
-"wears": only where somebody first looks different (a coat torn, a helmet put on): {"name": all they wear and carry from now on}, same words later. What the story takes, gives or breaks stays changed.
-"changes": only where a thing is gone or lastingly changed in this scene (the moon, a hat, a wound, a light): {"the moon": "gone from the sky"}. It stays so in every later scene, in "first" too.
-"under": what is under the feet of whoever stands ("wet planks", "dry sand"); "" only where all swim or sink. Water that lies below them stays below their feet.
-Whatever falls or flies through a picture is a thing known at one look (a shoe, a plate, a fish), else leave it out.
+"wears": only where somebody first looks different (a coat torn): {"name": all they wear and carry from now on}, same words later. What the story takes, gives or breaks stays changed.
+"changes": only where a thing is gone or changed for good: {"the moon": "gone from the sky"}.
+"under": what their feet stand on ("wet planks"); "" only where all swim.
+Whatever falls or flies through a picture is a thing known at one look.
 "view": how near, which side; nearer or farther than the scene before; in one place, a new side too. Faces are seen: nobody from behind; before a turn, half turned; whoever looks at what is behind them: the face from the side, brow and eye clear. Close when an eye or a hand decides; wide when the size is the news, with a person or a door beside it; the mighty from below.
-"first": the painting, in 3 or 4 sentences: where each stands, how large and which way turned, what each face shows and looks at, and each body just BEFORE the deed: arm drawn back, foot lifted, rock already tilting. But in Scene 1, where a stranger stays or leaves, and in a great moment (marked "height"), the first picture stands IN the deed as it breaks loose; a great moment's quiet run-up is the scene before. Nothing is held over a head. All it needs is there already. An ending where it began repaints the first picture, visibly changed.
-"goes": ONE deed: one step, or a second that is only what the first does to others (a scene marked "long": up to three). A shout is one scene, the fall it causes the next. Each step {"on": the scene's word it falls on, exactly as spoken, "does": 1 or 2 sentences}; the first has "on": "" and starts from "first". It tells the words with the sound off: a whole body does something large and clear, with weight: who moves which part which way, how a face changes when the feeling does, and that feeling by its name, how whoever it happens to takes it in his own way, others keep standing, and what hair and cloth (a moment late), things and the ground do in answer. First a short pull the other way, the deed, a little too far, settled; what is heavy starts slowly and cannot stop; what is struck gives way at once. Nobody only stands, waits or looks. Yet the strongest is the quietest: one finger, a set jaw, the fear is in the others; a mighty foe, losing, loses that face step by step: smile, doubt, rage, fear, begging. And many never move as one: one sees it first, it runs through the rest; eyes lead, head follows, hands last. Light changes on the deed: a shadow over them, a blow lights every face. Name only what is seen: what you name is painted, even after "no", "not" or "like". It ends visibly changed. Name people here as in "called", never by name. Clothes stay on and closed.
-"close": true where two are so near they touch, hand or take something; only if the story needs it: else apart, or one after the other.
+"first": the painting, in 3 or 4 sentences: where each stands, how large and which way turned, what each face shows and looks at, and each body just BEFORE the deed: arm drawn back, foot lifted, rock already tilting. But in Scene 1, where a stranger stays or leaves, and in a great moment (marked "height"), the first picture stands IN the deed as it breaks loose; a great moment's quiet run-up is the scene before. Nothing is held over a head. An ending where it began repaints the first picture, visibly changed.
+"goes": ONE deed: one step, or a second that is only what the first does to others (a scene marked "long": up to three). Each step {"on": the word it falls on, as spoken, "does": 1 or 2 sentences}; the first has "on": "" and starts from "first". It tells the words with the sound off: a whole body does something large and clear, with weight: who moves which part which way, how a face changes when the feeling does, and that feeling by its name, how whoever it happens to takes it in his own way, others keep standing, and what hair and cloth (a moment late), things and the ground do in answer. First a short pull the other way, the deed, a little too far, settled; what is heavy starts slowly and cannot stop; what is struck gives way at once. Nobody only stands, waits or looks. Yet the strongest is the quietest: one finger, a set jaw, the fear is in the others; a mighty foe, losing, loses that face step by step: smile, doubt, rage, fear, begging. And many never move as one: one sees it first, it runs through the rest; eyes lead, head follows, hands last. Light changes on the deed: a shadow over them, a blow lights every face. Name only what is seen: what you name is painted, even after "no", "not" or "like". Name people here as in "called", never by name. Clothes stay on and closed.
+"close": true where two touch, hand or take something; only if the story needs it.
 An ordinary scene counts as much: in it too a body fights, struggles or gives in.
-"hits": the 1 to 3 loudest sounds, each {"on": the word it is heard on, "what": one of SOUNDS}.
+"hits": 1 to 3 loudest sounds, each {"on": the word it is heard on, "what": one of SOUNDS}.
 Show a thought, a feeling or a rule in a deed; where words hide one, the body betrays it. Scenes join mid-movement, same way and speed till something seen turns it, each on his own side. A seen hand, door or fall opens new places. No lettering.
 %sAnswer: {"people": [...], "scenes": [{"n": 1, "place": "...", "now": "", "who": ["..."], "wears": {}, "changes": {}, "under": "", "view": "...", "first": "...", "goes": [{"on": "", "does": "..."}], "close": false, "hits": [{"on": "...", "what": "..."}]}]}, every scene below, in order."""
 
@@ -92,8 +92,8 @@ def of_kind(sheets, paper):
 
 
 OWN_ASKS = (      # what the director's order says otherwise where code makes the film's shots out of its paintings: a deed that no machine plays on must stand in the painting itself, and the painting must bear being looked at from near
-    ("Each scene of the story is ONE painting that comes alive as ONE unbroken shot. Say what is painted and what happens as its words are spoken.",
-     "Each scene of the story is ONE painting, shown in two to four quick shots: the whole, near who acts, then a face, a hand or what the deed does to the others. Say what is painted and what happens as its words are spoken."),
+    ("Each scene of the story is ONE painting that comes alive as ONE unbroken shot.",
+     "Each scene of the story is ONE painting, shown in two to four quick shots: the whole, near who acts, then a face, a hand or what the deed does to the others."),
     ('each body just BEFORE the deed: arm drawn back, foot lifted, rock already tilting. But in Scene 1, where a stranger stays or leaves, and in a great moment (marked "height"), the first picture stands IN the deed as it breaks loose; a great moment\'s quiet run-up is the scene before.',
      'each body IN the deed at its greatest second: arm at full swing, foot off the ground, rock already falling; what it does to the others in the same picture; who matters clear of the rest, face and hands whole. A great moment\'s quiet run-up is the scene before.'),
 )
@@ -319,6 +319,9 @@ def dress(scenes, people):
     return follow(scenes)
 
 
+STATE_MOST = 420      # letters of what has changed that one picture's order carries
+
+
 def things(scenes):
     """K86: the small table of what has changed for good: [(thing, from scene, state)], in story order."""
     return [(k, s.get("n"), v) for s in scenes for k, v in (s.get("changes") or {}).items()]
@@ -328,9 +331,11 @@ def follow(scenes):
     """Each scene's "state": how the things changed in EARLIER scenes stand as its first picture is painted."""
     now = {}
     for s in scenes:
-        if now: s["state"] = "; ".join(f"{k}: {v}" for k, v in now.values())
+        said = [f"{k}: {v}" for k, v in now.values()]
+        while len(said) > 1 and len("; ".join(said)) > STATE_MOST: said.pop(0)      # the order has a length: the newest changes are said, the deed is never cut for old ones
+        if said: s["state"] = "; ".join(said)
         else: s.pop("state", None)
-        for k, v in (s.get("changes") or {}).items(): now[k.casefold()] = (k, v)
+        for k, v in (s.get("changes") or {}).items(): now.pop(k.casefold(), None); now[k.casefold()] = (k, v)
     return scenes
 
 
@@ -339,6 +344,8 @@ def _changes(raw):
 
 
 _WATERY = re.compile(r"\b(water\w*|sea|lake|river|pond|flood\w*|puddles?|waves?|harbou?r|pool)\b", re.I)
+_CARRIED = re.compile(r"\b(boats?|ships?|rafts?|canoes?|decks?|bridges?|piers?|jetty|dock|roofs?|ladders?)\b", re.I)      # whoever is near water there stands on that, not on ground
+_LIGHT_POOL = re.compile(r"\bpools? of (?:\w+ )?(?:light|shadow)\b|\bwaves? of (?:heat|light|sound)\b", re.I)
 _SWIMS = re.compile(r"\b(swim\w*|sink\w*|drown\w*|wad\w+|float\w*|div(?:es|ing)|underwater|in(?:to)? the (?:water|sea|lake|river|pond))\b", re.I)
 
 
@@ -347,32 +354,38 @@ def underfoot(s):
     if not s.get("who"): return ""
     on_ = _t(s.get("under"), 60).rstrip(". "); text = f"{s.get('place')} {s.get('first')}"
     if not on_:
-        if not _WATERY.search(text) or _SWIMS.search(text): return ""
+        if not _WATERY.search(_LIGHT_POOL.sub("", text)) or _SWIMS.search(text) or _CARRIED.search(text): return ""
         on_ = "dry firm ground, the water lower than that ground"
     return f"Underfoot: whoever stands, stands on {on_}; the feet are seen on it."
 
 
+_MANY = re.compile(r"\b(hundreds?|thousands?|dozens|army|packed with)\b", re.I)
+
+
 def how_many(s, people):
     """K86: the exact number of people (and animals) in this picture, said first; "" = only a crowd."""
-    by = {x["name"]: x for x in people}; all_ = list(s.get("who") or []); also = len(s.get("also") or [])
+    by = {x["name"]: x for x in people}; all_ = list(s.get("who") or []); more = list(s.get("also") or []); also = sum(1 for a in more if not CROWD.search(a))
     beasts = sum(bool((by.get(w) or {}).get("creature")) for w in all_); folk = len(all_) - beasts + also
-    crowd = bool(CROWD.search(f"{s.get('place')} {s.get('first')}"))
+    text = re.sub(r"\b(?:one|two|three|four|five|\d+) (?:\w+ )?people\b", "", f"{s.get('place')} {s.get('first')} {' '.join(more)}", flags=re.I)      # "the two people" are counted, no crowd
+    crowd = bool(CROWD.search(text) or _MANY.search(text))
     if not folk and not beasts: return "" if crowd else "Nobody is in this picture."
     said = " and ".join(x for x in (f"{folk} {'person' if folk == 1 else 'people'}" if folk else "", f"{beasts} {'animal' if beasts == 1 else 'animals'}" if beasts else "") if x)
     return f"Exactly {said} in this picture" + (", besides the crowd." if crowd else ".")
 
 
-def only_here(text, away):
+def only_here(text, away, keep_first=False):
     """K86: a general line without its parts that name somebody who is not in the picture. away = their names and how they are pointed out."""
     if not away or not text: return text
     names = re.compile(r"(?<![-\w])(?:" + "|".join(re.escape(a) for a in away if a) + r")(?![-\w])")
     parts = re.split(r"(?<=[.!?;,])\s+", str(text))
-    kept = [p for p in parts if not names.search(p)]
+    kept = [p for i, p in enumerate(parts) if (keep_first and not i) or not names.search(p)]
     return text if len(kept) == len(parts) else " ".join(kept).rstrip(",; ")
 
 
 def _away(here, people):
-    return [a for x in people if x["name"] not in here for a in (x["name"], x.get("called"), plainly(str(x.get("called") or ""))) if a]
+    here = set(here); labels = lambda x: [a for a in (x["name"], x.get("called"), plainly(str(x.get("called") or ""))) if a]
+    in_ = lambda x: bool(here & set(labels(x))); mine = " | ".join(a for x in people if in_(x) for a in labels(x))      # "also" holds how a fifth one is pointed out, not the name
+    return [a for x in people if not in_(x) for a in labels(x) if not re.search(rf"(?<![-\w]){re.escape(a)}(?![-\w])", mine)]
 
 
 def worn(scene, name):
@@ -864,8 +877,8 @@ def scene_sheets(scenes, people, pre="flow_", tall=False, power=None, pages=None
     for at, n in enumerate(pages):
         a = sum(pages[:at]); four = todo[a:a + n]; who = list(dict.fromkeys(w for s, _f in four for w in s["who"] if w in by))
         out.append({"id": f"{sheet_pre}{after + at + 1:02d}", "kind": "place", "moment": True, "flow": "tall" if tall else "wide", "of": as_first(four[0][0]["place"])[:60], "layout": "row" if tall else PG.SIZES[n], "ground": "none", "look": LOOK, "beings": who,
-                    "looks": {w: f"{by[w]['called']}; {by[w]['look']}; wears at first {by[w]['clothes']}" for w in who}, "people": [by[w] for w in who], **({"power_seen": power_seen(power)} if power and any(s.get("power") for s, _f in four) else {}), "away": _away(who, people),
-                    "fields": [{**({"worn": " ".join(worn(s, w) for w in s["worn"])} if s.get("worn") else {}), "name": name, "count": how_many(s, people), **({"state": s["state"]} if s.get("state") else {}), **({"under": u} if (u := underfoot(s)) else {}), "deed": s["first"], "in": " ".join(x for x in (f"In it: {', '.join(s['who'])}." if s["who"] else "", f"Also in it: {', '.join(s['also'])}." if s.get("also") else "") if x), "text": f"{only_here(s['place'], _away([*s['who'], *(s.get('also') or [])], people))}. Seen {seen_from(s)}. {s['first']}" + ({"great": " THE POWER is at work here, huge, filling the picture.", "small": " THE POWER is at work here, small and quiet.", "fails": " THE POWER fails here and is seen to fail."}.get(s.get("power") if power else "", ""))} for s, name in four]})
+                    "looks": {w: f"{by[w]['called']}; {by[w]['look']}; wears at first {by[w]['clothes']}" for w in who}, "people": [by[w] for w in who], **({"power_seen": power_seen(power)} if power and any(s.get("power") for s, _f in four) else {}), "away": _away([*who, *(a for s, _f in four for a in s.get("also") or [])], people),
+                    "fields": [{**({"worn": " ".join(worn(s, w) for w in s["worn"])} if s.get("worn") else {}), "name": name, "count": how_many(s, people), **({"state": st} if (st := "; ".join(e for e in (s.get("state") or "").split("; ") if e and only_here(e, _away([*s["who"], *(s.get("also") or [])], people)) == e)) else {}), **({"under": u} if (u := underfoot(s)) else {}), "deed": s["first"], "in": " ".join(x for x in (f"In it: {', '.join(s['who'])}." if s["who"] else "", f"Also in it: {', '.join(s['also'])}." if s.get("also") else "") if x), "text": f"{only_here(s['place'], _away([*s['who'], *(s.get('also') or [])], people), True)}. Seen {seen_from(s)}. {s['first']}" + ({"great": " THE POWER is at work here, huge, filling the picture.", "small": " THE POWER is at work here, small and quiet.", "fails": " THE POWER fails here and is seen to fail."}.get(s.get("power") if power else "", ""))} for s, name in four]})
     return out
 
 
