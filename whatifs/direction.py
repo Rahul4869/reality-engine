@@ -97,7 +97,11 @@ def not_his(s):
     elif s.get("others_from") is not None: said.insert(0, f"from second {s['others_from']} it was somebody else's story")
     return "; ".join(said)
 
-def note_next(fid, thing):
-    """A no that stands is a note for the next plan (tab Lessons, the writer's): it holds nothing."""
-    try: store().append("Lessons", [{"ts": iso(), "lesson": f"VIEWER: not viral-worthy beside the hit of its kind; the one thing that decides it: {thing}"[:400], "evidence": str(fid)[:80], "applies_to": "writer"}])
+def note_next(fid, thing, real=False):
+    """A no that stands is a note for the next plan (tab Lessons, the writer's): it holds nothing. 1 Jan 2027: while the one viewer is no better than chance (badrule.viewer_advises) his word is not handed on; the place real
+    viewers left (real) is."""
+    try:
+        from whatifs import badrule as BR
+        if not real and BR.viewer_advises(): return log("the one viewer is no better than chance now: his note does not go to the next plan", "INFO", fid)
+        store().append("Lessons", [{"ts": iso(), "lesson": f"VIEWER: not viral-worthy beside the hit of its kind; the one thing that decides it: {thing}"[:400], "evidence": str(fid)[:80], "applies_to": "writer"}])
     except Exception as e: log(f"the viewer's note for the next plan was not kept ({scrub(e)[:80]})", "WARN", fid)

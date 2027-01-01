@@ -193,6 +193,7 @@ def _stories_match(kind, snap, trace, film=None):
         if trace == "market_eye":
             if any(_truth(j.get(k)) for k in ("lines", "tried_in", "trial", "market", "answer", "done", "made")) or _truth(r.get("note")): return True
         if trace == "scene_cut":
+            if isinstance(j.get("plan"), list): j = {**j, "plan": [x for x in j["plan"] if not (isinstance(x, dict) and x.get("early"))]}      # 1 Jan 2027: chosen together with its film and not cut yet: no Short exists
             if any(_truth(j.get(k)) for k in ("made", "plan", "short_id", "film")) or "made:" in str(r.get("short_id") or "") or str(j.get("status") or "").lower() in ("made", "done"): return True
         if trace == "joined":
             if _truth(j) or "joined" in blob: return True
@@ -411,14 +412,17 @@ def _fault_text(items):
     for e, ans in items:
         lines.append(f"- {e.get('id')}: {e.get('said')} ({ans}) Look at {e.get('file')}::{e.get('function')}.")
     lines.append("Find out which it is: the switch is not wired, or the film record does not carry its mark. Mend the cause, never loosen the film.")
-    return "\n".join(lines) + "\n"
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__))).replace("\\", "/"); lines.append("Traceback (most recent call last):")      # the Repair Bot mends the file named last, and only where a file is named like this
+    lines += [f'  File "{root}/{e.get("file")}", line 1, in {e.get("function")}' for e, _ans in reversed(items) if e.get("file")]
+    return "\n".join([*lines, f"AssertionError: {items[0][0].get('id')} was decided and is {items[0][1]}"]) + "\n"
 
 
 def _fault(items, now):
     if not items: return 0
     from whatifs import badrule as BR
     try:
-        BR._case(_fault_text(items)); log(f"decided: {len(items)} decision(s) went to the Repair Bot as not there twice")
+        if not BR.heard() or not BR._case(_fault_text(items)): log(f"decided: {len(items)} decision(s) were not there twice, and this job has no free road to the repair: they are filed at the next check", "WARN"); return 0
+        log(f"decided: {len(items)} decision(s) went to the Repair Bot as not there twice")
         return len(items)
     except Exception as e:
         log(f"decided: the fault case was not written ({core.scrub(e)[:120]})", "WARN"); return 0
@@ -472,6 +476,7 @@ def weekly(now=None):
         done = f"put back {len(restored)} switch(es)" if restored else "nothing"
         return "decided check", NOT_READ, "too early; " + done
     faults_n = _fault(faults, now)
+    for e, _ans in faults if not faults_n else (): ids[str(e["id"])]["faulted"] = False      # nobody heard of it: said again next week
     counts = {a: sum(1 for v in out.values() if v == a) for a in (THERE, NOT_THERE, IN_NAME_ONLY, NOT_READ)}
     fact = ", ".join(f"{a}: {counts[a]}" for a in (THERE, NOT_THERE, IN_NAME_ONLY, NOT_READ)) + f" ({len(out)} decisions)"
     done = []
@@ -479,6 +484,18 @@ def weekly(now=None):
     if faults_n: done.append(f"{faults_n} to the Repair Bot")
     _put_state({"ids": ids, **({"film": state["film"]} if "film" in state else {})})
     return f"three answers a week: {len(load())} decisions (there, not there, in name only)", fact, "; ".join(done) or "nothing"
+
+
+def off_line(now=None):
+    """1 Jan 2027: once a month, in the first weekly mail (Indian time), the decided switches that stand on FALSE: one left off by a slip looks like one he wants off. Only said, nothing is switched. [] = none, or not that week."""
+    now = now or now_utc()
+    if (now + dt.timedelta(hours=5, minutes=30)).day > 7: return []
+    snap = _snapshot(); off = []
+    for e in load():
+        if str(e.get("kind") or "") != "switch": continue
+        cell = str(e.get("cell") or e["id"]); raw, present = _raw_cell(cell, snap); v = (raw if present and raw else str(DEFAULTS.get(cell, ("",))[0])).strip().upper()
+        if v in FALSE_V: off.append(f"{cell} ({str(e.get('said') or '').rstrip('.')})")
+    return [f"Decided, and switched off in the Settings: {'; '.join(off)}. Nothing for you to do if that is wanted."] if off else []
 
 
 def answers(now=None):

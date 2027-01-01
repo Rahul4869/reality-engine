@@ -800,6 +800,15 @@ def _left(curve, dur, lm):
     return got
 
 
+def _viewer_beside(key, got, dur):
+    """1 Jan 2027: what our one viewer said of this film (its paper's row) beside where real viewers left it, and how many came (badrule.viewer_met)."""
+    try:
+        from whatifs import badrule as BR, comicfilm as CF
+        p = next((d for _r, d in CF.papers() if str(d.get("id")) == key), {}); said = (p.get("viewer_said") or {}).get("said") or next((x for x in reversed(list(((p.get("eye") or {}).get("seen") or {}).values())) if x), None)
+        if said: BR.viewer_met(key, said, got.get("s15", got.get("s")), dur, got.get("views"), got.get("line15") or got.get("line") or "")
+    except Exception as x: log(f"long film {key}: its viewer was not laid beside the real ones: {scrub(x)[:120]}", "WARN")
+
+
 def long_curves(st=None, now=None):
     """The watching curve of every long film, pulled on its day 3 and its day 7 once YouTube has processed them (manage._analytics, HEAD's own request) and kept on its row (column stranger,
     "curve"); the day 7 curve is also taught against the row's line map, as a Short's is. Under lifetime.share_ok views no line is named. Returns the readings kept."""
@@ -832,6 +841,7 @@ def long_curves(st=None, now=None):
                 st.update("Specials", "id", key, {"stranger": json.dumps(rec, separators=(",", ":"), ensure_ascii=True)}); n += 1
                 if days == LONG_CURVE_DAYS[-1] and lm and "few" not in got: teach({"episode_id": key, "yt_id": y}, a.get("curve"), {"duration_sec": dur, "line_map": lm}, st, now)
                 if days == LONG_CURVE_DAYS[-1] and "few" not in got:
+                    _viewer_beside(key, got, dur)
                     try:
                         from whatifs import lessons as LS, marketeye as ME
                         LS.teach_ours(key, a.get("curve"), dur, views=a.get("views"), now=now, st=st)

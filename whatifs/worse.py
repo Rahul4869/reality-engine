@@ -4,7 +4,7 @@
 import datetime as dt
 import re
 
-from whatifs.core import S, log, scrub, iso, now_utc, parse_iso
+from whatifs.core import S, log, scrub, iso, now_utc, parse_iso, store
 
 CARD_DAYS = 7                 # the weekly card names the films of so many days
 NAMED_MOST = 6                # so many scenes are named one by one; more are counted
@@ -35,6 +35,7 @@ SAY = {
     "library_music": "no music of its own was made: the library's pieces serve",
     "sound": "{n} sound{s} missing",
     "unwatched": "nobody of ours looked at the finished film",
+    "unjudged": "nobody judged {what}: no answer came",
     "cover": "the thumbnail is a still of the film with words, not a painted cover",
     "upload": "its {what} did not upload to YouTube",
     "short": "its Short: {what}",
@@ -113,7 +114,42 @@ def of(p, script, sounds=()):
     add("sound", list(p.get("sounds_missing") or ()))
     if (p.get("flags") or {}).get("nosecond") or int(p.get("unread_looks") or 0) >= 2: add("unwatched", [1])
     if p.get("cover_stills"): add("cover", [1])
+    add("unjudged", [JUDGED[q] for q, got in judges(p, painted).items() if got is None and q in JUDGED] + _idea_unjudged(p))
     return out
+
+
+# 1 Jan 2027: no answer of a judge is never a yes. What each judge of this film said, read from what the film carries.
+JUDGED = {"film:scenes": "the scene plan", "film:early": "the painted scenes before they moved"}
+
+
+def judges(p, painted):
+    """{badrule's question: (True = it found something, what)}, None in place of the pair = it was to be asked and gave no answer. Only judges this film reached."""
+    from whatifs import earlylook as EL, supervisor as SV
+    out = {}; painted = painted if isinstance(painted, dict) else {}; flows = isinstance(painted.get("flow"), dict); few = lambda xs: f"{len(xs)} found"
+    if flows and SV.on() and isinstance(painted.get("supervisor"), dict):
+        a = (painted.get("supervisor") or {}).get("answer"); out["film:scenes"] = (bool(a.get("mends")), few(a.get("mends") or ())) if isinstance(a, dict) else None
+    if flows and EL.on() and p.get("early_done") and "early look" not in (p.get("left_out") or ()):
+        weak = (p.get("early") or {}).get("weak"); out["film:early"] = (bool(weak), few(weak)) if isinstance(weak, list) else None
+    if sheets := [s for s in painted.get("sheets") or () if isinstance(s, dict) and s.get("ready")]:
+        again = [s for s in sheets if s.get("fault")] or _again(p); out["film:paintings"] = None if all(s.get("unlooked") for s in sheets) else (bool(again), few(again))
+    known = painted.get("alive")
+    if isinstance(known, dict) and (clips := [c for g in ("pics", "views") for c in (known.get(g) or {}).values() if isinstance(c, dict)]): out["film:clips"] = (bool(part := [c for c in clips if c.get("part")]), few(part))
+    said = (p.get("viewer_said") or {}).get("said") or {}
+    if said.get("viral") is not None: out["film:viewer"] = (said["viral"] is False, str(said.get("thing") or "no"))
+    return out
+
+
+def _again(p):
+    from whatifs import firsttry as FT
+    try: return [r for r, _d in FT._sheet_again(str(p.get("id") or ""))]
+    except Exception: return []
+
+
+def _idea_unjudged(p):
+    """The idea's judge said nothing readable about it (comicidea.judge)."""
+    if not p.get("idea"): return []
+    from whatifs import comicfilm as CF
+    return ["its idea"] if any(r.get("id") == p["idea"] and CF._js(r).get("unjudged") for r in CF.ST.rows(CF.IDEA)) else []
 
 
 def _line(kind, items):
@@ -133,6 +169,8 @@ def mark(p, script, sounds=()):
     """The lines onto the paper (p["worse"]), [] takes them away. Never raises: a record that cannot be read is said, and the film goes on."""
     try:
         take(p); got = lines(p, script, sounds)
+        from whatifs import badrule as BR
+        if p.get("id") and isinstance(script, dict): BR.film_judged(p["id"], judges(p, script.get("painted")))
     except Exception as e:
         log(f"comic film {p.get('id')}: what it has from a worse way was not read ({scrub(e)[:120]})", "WARN", p.get("id")); got = ["what was made by a worse way could not be read"]
     if got: p["worse"] = got
@@ -165,12 +203,16 @@ def drop_from_film(fid, kind):
     except Exception as e: log(f"comic film {fid}: a line of its record was not taken away ({scrub(e)[:120]})", "WARN", fid)
 
 
+NOBODY = "what a stranger says of it"      # comiccheck.verdict's word in "checks" for a film its one viewer gave no answer about
+
+
 def films(now=None):
     """[(title, its lines)] of the films of the last CARD_DAYS days (made, given up, or in the making) that have something from a worse way, the newest first."""
     from whatifs import comicfilm as CF
-    now = now or now_utc(); out = []
+    now = now or now_utc(); out = []; unseen = {str(r.get("id")) for r in store().rows("Specials") if NOBODY in str(r.get("checks") or "")}      # the door says so on the film's own row
     for r, d in CF.papers():
         when = parse_iso(d.get("closed")) or parse_iso(d.get("begun")) or parse_iso(r.get("ts"))
+        if str(d.get("id")) in unseen: d = dict(d, worse=[*(d.get("worse") or ()), _line("unjudged", ["the finished film as a viewer"])])
         if not d.get("worse") or not when or not dt.timedelta(0) <= now - when + dt.timedelta(minutes=5) <= dt.timedelta(days=CARD_DAYS): continue
         out.append((when, str(d.get("title") or d.get("id")), [str(x) for x in d["worse"]]))
     return [(t, got) for _w, t, got in sorted(out, key=lambda x: x[0], reverse=True)]

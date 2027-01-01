@@ -2839,7 +2839,7 @@ def log(msg, level="INFO", episode=None, public=None):
     """public = a short, content-free text for the (public) Actions log. The full message still goes to the private Run_Log tab."""
     msg = scrub(msg)
     if SWALLOWED in msg: _swallowed()
-    if level == "WARN" and JOB["name"] in ("tick", "special") and len(FAULTS) < 20:
+    if level == "WARN" and JOB["name"] in ("tick", "special", "learn") and len(FAULTS) < 20:
         try: said = _code_fault()
         except Exception: said = ""
         if said: FAULTS.append((msg, said))
