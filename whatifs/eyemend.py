@@ -405,14 +405,14 @@ def _go_without(p, script, v, wd, bad):
 
 
 def _step(p, script, v, wd):
-    from whatifs import comicfilm as CF, paintfilm as PF, release as REL
+    from whatifs import comicfilm as CF, paintfilm as PF, release as REL, shotjump as SJ
     film = os.path.join(wd, "film.mp4"); e = p.setdefault("eye", {"seen": {}})
     if e.get("drop"): return _go_without(p, script, v, wd, e["drop"])
     if "first" not in e:
         first = _look(p, film, v["seconds"], "first", PF.is_painted(script))
         if not first: _done(p, script, v, []); return None
         e["first"], e["first_sha"] = first, REL.sha(film); CF._keep(p)
-    voice_note(p, e["first"].get("moments")); faults = _faults(e["first"], _flows(script))
+    voice_note(p, e["first"].get("moments")); faults = SJ.named(p, _faults(e["first"], _flows(script)))      # and the scenes whose colours left their painting, where no pull helped
     if not faults: _done(p, script, v, []); return None
     if not e.get("state"): _keep_first(p, script, wd)
     if e["state"] == "drawn": made = _made(wd)

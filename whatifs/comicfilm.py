@@ -3678,6 +3678,7 @@ def record(p, script, v, made):
     if p.get("mend_not_taken"): more["mend_not_taken"] = list(p["mend_not_taken"])
     if p.get("move_still"): more["move"] = {**(p.get("move") or {}), "still": p["move_still"]}      # the move law: what could not be made to move still stands in the film's record (27 Dec 2026)
     elif p.get("move"): more["move"] = p["move"]
+    if p.get("shot_jumps"): more["shot_jumps"] = p["shot_jumps"]      # whatifs/shotjump.py: each jump at a cut and what was done
     paper = script.get("paper") if isinstance(script.get("paper"), dict) else {}
     for k in ("promise", "world", "form", "new_world", "hit", "goes_on", "power", "lame", "tells", "yardstick", "viewer", "inside", "sound_worlds", "dead_seconds", "no_dead_second"):
         val = pl.get(k) or paper.get(k) or script.get(k) or p.get(k)

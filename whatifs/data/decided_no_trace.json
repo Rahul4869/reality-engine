@@ -20,6 +20,7 @@
  "TELL_KINDS_ON": "the kind stands on the film's paper (tell_kind) and in the narrator's mark (whatifs/tellkind.py); it is no law of the paper this check counts",
  "VOICE_BREATH_ON": "it is how the narrator's one take is laid (whatifs/breath.py), heard by the sound checks of every film; it is no law of the paper this check counts",
  "NARRATOR_UNEVEN_ON": "it is how the narrator's passages are marked and laid (whatifs/breath.py); the film's paper keeps which reading it has (uneven), and the sound checks of every film hear it; it is no law of the paper this check counts",
+ "SHOT_JUMPS_ON": "the film's own record holds every jump and what was done (shot_jumps), and the weekly card names those that stayed; most films have none, so no weekly mark is owed",
  "STRANGER_MENDS_ON": "the step keeps its answers on the film paper and record (stranger) and writes what stays wrong to the lesson book; it is no law of the paper this check counts",
  "OPENINGS_ON": "the step keeps both answers with the film's paid answers (openings, openings_pick) and says in the log when another opening stands (whatifs/telling.py); it is no law of the paper this check counts",
  "ACCOUNT_FAULT_ON": "existing TRUE cell outside the story, look, sound, thumbnail, learning and repair laws this check watches",

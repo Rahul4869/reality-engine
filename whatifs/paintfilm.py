@@ -2185,6 +2185,8 @@ def film(p, script, v, wd, share=None, store=True, kept=None):
         from whatifs import comicfilm as CF
         shot, reason = next(iter(safe_shots.items()))
         CF._away(p, "painted_safe", f"The long film '{p.get('title') or p['id']}' used a safe shot in place of {len(safe_shots)} planned painted shot(s). Shot {shot + 1}: {reason}.", at_once=True)
+    from whatifs import shotjump as SJ
+    SJ.joined(p, script, v, wd, out, segs, paths)      # 1 Jan 2027: no shot jumps out of its row; once a film, and it stops none
     return out
 
 

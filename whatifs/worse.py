@@ -38,6 +38,7 @@ SAY = {
     "unjudged": "nobody judged {what}: no answer came",
     "voice_fit": "a voice does not fit: {what}",
     "cover": "the thumbnail is a still of the film with words, not a painted cover",
+    "jump": "a jump of light or picture at a cut was found and not mended: {what}",
     "upload": "its {what} did not upload to YouTube",
     "short": "its Short: {what}",
 }
