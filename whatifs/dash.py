@@ -407,6 +407,7 @@ def _health():
     try:
         held = json.loads(S("FB_FILM_WAIT") or "{}")
         if S("FB_FILM_ON", bool) and held.get("why"): out["fb_wait"] = f"The whole film waits for our Facebook page since {_his_time(held.get('since'))}: {held['why']}. YouTube goes on as before."
+        if not out["fb_wait"] and S("FB_FILM_ON", bool): from whatifs import release as REL; out["fb_wait"] = REL.fb_film_lost(now_utc())
     except Exception as e: log(f"dashboard health: the Facebook wait could not be read ({type(e).__name__})", "WARN")
     return out
 
