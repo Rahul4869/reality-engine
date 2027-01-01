@@ -96,7 +96,7 @@ def test_wrong_pictures_are_painted_once_more_together_and_no_page_twice(made):
     p, painted, bought, _eye = made({("flow_02", 1): "wrong", ("flow_01", 3): "deed", ("flow_03", 0): "deed"}, said="6 yes SC1 2027-01-05")
     mend, = [s for s in painted["sheets"] if s.get("mends")]; files = [b["file"] for b in bought]; assert len(files) == len(set(files)) and files[-1] == "paint_flowfilm_mend_01.png" and mend["ready"] and mend["layout"] == "grid"      # three pictures: a page of four
     text = bought[-1]["text"]; assert text.count("In the last painting this was wrong") == 4 and "his feet stand on the deck" in text and "somebody else stands there" in text
-    made_ = {f["name"] for f in mend["fields"] if not f["name"].endswith("_b")}; assert len(made_) == 3 and all("mend_01" in painted["fields"][n]["pic"] for n in made_)      # and they stand in the film
+    made_ = {f["name"] for f in mend["fields"] if not f["name"].endswith(("_b", FP.THEN))}; assert len(made_) == 3 and all("mend_01" in painted["fields"][n]["pic"] for n in made_)      # and they stand in the film
     assert not p.get("painted_twice") and painted["mended"] == 3
 
 
@@ -157,7 +157,7 @@ def test_a_film_directed_before_the_trial_is_laid_by_its_answer_when_its_paintin
         return out
     monkeypatch.setattr(FP, "begin", begin); _p, painted, bought, _eye = made(lines=LINES * 4); P = pages(painted)
     assert P and P[0]["layout"] == layout and not any(s.get("trial") or s.get("waits") for s in P) and all(s.get("ready") for s in P) and core.S("PAINT_PAGE_SAID", str).split()[2] == "SC1"
-    names = [f["name"] for s in P for f in s["fields"] if not f["name"].endswith("_b")]; assert sorted(names) == sorted({FP.field(s["n"]) for s in painted["flow"]["scenes"]} & set(names)) and len(bought) == len({b["file"] for b in bought})
+    names = [f["name"] for s in P for f in s["fields"] if not f["name"].endswith(("_b", FP.THEN))]; assert sorted(names) == sorted({FP.field(s["n"]) for s in painted["flow"]["scenes"]} & set(names)) and len(bought) == len({b["file"] for b in bought})
 
 
 def test_one_bad_trial_page_does_not_take_back_a_yes(setting):

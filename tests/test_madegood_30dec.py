@@ -42,7 +42,7 @@ def flowing(tmp_path, monkeypatch, setting, eye, lines=MANY):
     from whatifs import models as M
     p, script, v, wd, bought = TF.film(tmp_path, monkeypatch, setting, lambda role, prompt, step="", **k: TF.answer(prompt), lines=lines)
     PF.prepare(p, script, v, wd); script["pictures"] = []
-    for f in [f for f in script["painted"]["fields"] if f.endswith("_b")]: del script["painted"]["fields"][f]      # no second painting lies idle: what one is used for is tested in test_beside_1jan
+    for f in [f for f in script["painted"]["fields"] if f.endswith(("_b", "_t"))]: del script["painted"]["fields"][f]      # no second painting lies idle: what one is used for is tested in test_beside_1jan
     PF._dump(p, script, wd)
     monkeypatch.setattr(M, "ask_vision", eye); del bought[:]
     return p, script, v, wd, bought
