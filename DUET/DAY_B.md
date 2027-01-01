@@ -1,4 +1,4 @@
 # Day list B, in order
 - DUET/JOB_105.md (last hour 06:00 UTC)
-- DUET/JOB_106.md (last hour 09:00 UTC; if duet/job104-mends-b is not finished at 06:15 UTC take duet/job101-openings for that side and say so). SECOND DELIVERY of this job: branch duet/job106-on-first = the same own commits brought one by one over origin/desk/all-1jan at its newest commit (the update that becomes main today). Clashes: keep both meanings; where that cannot be done the line of desk/all-1jan stays and the commit is named in the report. This second branch is the one the desk joins tonight, so it must be whole. It is the night line of the whole build (three Shorts a film, the hit's extra place, the alarm, openings that learn): it comes BEFORE everything else of this job.
+- DUET/JOB_112.md (new, 05:35 UTC, INSTEAD of job 106: the desk joins both lines itself; last hour 12:30 UTC)
 - DUET/JOB_108.md: START 15:30 UTC (not 16:45), LAST HOUR 22:00 UTC; every fault with file:line goes into the report the moment it is found (push the report to BRANCH-wip every hour), so that it is mended in the night
