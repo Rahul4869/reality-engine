@@ -1798,22 +1798,26 @@ def segments(script, v=None):
     return [{**g, "plan": P} for g, P in zip(out, FIN.first_light([g["plan"] for g in out], [g["from"] / fps for g in out], script))]
 
 
-SUB_ASK_S = 3.5                         # the seconds the one small ask stands over a long film's last picture
+SUB_ASK_S = 3.5                         # the seconds a line of small writing stands over a long film's last picture
 SUB_BOX = (0.27, 0.80, 0.73, 0.875)      # where, as parts of the picture: low in the middle, the corners left to the end screen
+NEXT_BOX = (0.14, 0.80, 0.86, 0.875)     # ... a film's whole title
 
 
 def _sub_ask(out, script):
-    """31 Dec 2026 (C1-1): the story writer's one small ask over the last picture, in the film's own lettering (paintlive.letters): light letters on a dark edge. No such line, or cell SMALL_WRITING_ON off: the plans as they are."""
+    """The small writing over the last picture, in the film's own lettering (paintlive.letters), light letters on a dark edge: the story writer's one small ask (31 Dec 2026, C1-1), then, to the end, the film to watch next
+    (paper "next_film", 1 Jan 2027: a film's end leads somewhere). Without such lines, or cell SMALL_WRITING_ON off: the plans as they are."""
     from whatifs import comicwrite as CW
-    words = CW.sub_ask_of(((script or {}).get("paper") or {}).get("sub_ask")) if out and S("SMALL_WRITING_ON", bool) else ""
-    if not words: return out
-    fps = out[-1]["fps"]; cut = out[-1]["to"] - int(round(SUB_ASK_S * fps)); x0, y0, x1, y1 = SUB_BOX
-    for i, seg in enumerate(out):
-        if seg["to"] <= cut: continue
-        t0 = round(max(0, cut - seg["shot_from"]) / fps - (seg["plan"].get("span") or [0])[0], 3)      # the drawer counts from where a plan's span begins
-        marks = [{"text": words, "quad": [[x0 + dx, y0 + dy], [x1 + dx, y0 + dy], [x1 + dx, y1 + dy], [x0 + dx, y1 + dy]], "ink": ink, "t0": t0, "t1": 1e9, "ask": 1}
-                 for dx, dy, ink in [(a, b, [20, 12, 16]) for a in (-.0022, .0022) for b in (-.004, .004)] + [(0, 0, [244, 244, 244])]]
-        out[i] = dict(seg, plan=dict(seg["plan"], letters=list(seg["plan"].get("letters") or []) + marks))
+    paper = (script or {}).get("paper") or {}; small = bool(out) and S("SMALL_WRITING_ON", bool); title = " ".join(str(paper.get("next_film") or "").split())
+    said = [(CW.sub_ask_of(paper.get("sub_ask")), SUB_BOX, {"ask": 1}), (f"Watch next: {title}" if title else "", NEXT_BOX, {"next": 1})] if small else []
+    said = [x for x in said if x[0]]
+    for n, (words, box, mark) in enumerate(said):
+        after = len(said) - 1 - n; fps = out[-1]["fps"]; stand = int(round(SUB_ASK_S * fps)); upto = out[-1]["to"] - after * stand; cut = upto - stand; x0, y0, x1, y1 = box
+        for i, seg in enumerate(out):
+            if seg["to"] <= cut or seg["from"] >= upto: continue
+            at = lambda frame: round(max(0, frame - seg["shot_from"]) / fps - (seg["plan"].get("span") or [0])[0], 3)      # the drawer counts from where a plan's span begins
+            marks = [{"text": words, "quad": [[x0 + dx, y0 + dy], [x1 + dx, y0 + dy], [x1 + dx, y1 + dy], [x0 + dx, y1 + dy]], "ink": ink, "t0": at(cut), "t1": at(upto) if after else 1e9, **mark}
+                     for dx, dy, ink in [(a, b, [20, 12, 16]) for a in (-.0022, .0022) for b in (-.004, .004)] + [(0, 0, [244, 244, 244])]]
+            out[i] = dict(seg, plan=dict(seg["plan"], letters=list(seg["plan"].get("letters") or []) + marks))
     return out
 
 
@@ -2281,6 +2285,9 @@ def strikes(script, v=None):
     return sorted(set(out))
 
 
+EDGE_S = 0.6      # a blow so near its shot belongs to it: it is laid on the shot's edge, not dropped
+def _at_edge(t, a, b): return a if a - EDGE_S <= t < a else max(a, b - 0.04) if b < t <= b + EDGE_S else t
+
 def hits(script, v=None):
     """The shots' hits in the film's seconds, [[seconds, sound]] sorted: a clock hit stands in the film's seconds under "t" with "what" and is never moved again; an older hit (a second, or "at" with "sound") stands in its shot. A hit outside its shot is dropped with a log line. Where a shot gives no hits, its first covered line's row sound lands on its hit frame (where the stage's deeds went)."""
     painted = (script or {}).get("painted") or {}
@@ -2305,6 +2312,7 @@ def hits(script, v=None):
                         continue
                     if not name:
                         continue
+                    t = _at_edge(t, a, b)
                     if not (a - 1e-9 <= t <= b + 1e-9):
                         log(f"a painted hit '{name}' at {t:g} s is outside its shot ({a:g} to {b:g} s): it is dropped", "WARN")
                         continue
@@ -2325,6 +2333,7 @@ def hits(script, v=None):
                         continue
                 if not name:
                     continue
+                t = _at_edge(t, a, b)
                 if not (a - 1e-9 <= t <= b + 1e-9):
                     log(f"a painted hit '{name}' at {t:g} s is outside its shot ({a:g} to {b:g} s): it is dropped", "WARN")
                     continue

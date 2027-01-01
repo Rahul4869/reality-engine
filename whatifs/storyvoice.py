@@ -494,9 +494,9 @@ def keep(v, wd):
         return True
     except Exception as e: log(f"the voice was not laid beside the film's pieces ({type(e).__name__}): a next try speaks it again", "WARN"); return False
 
-def speak(st, ep, wd):
+def speak(st, ep, wd, anew=0):
     """The story spoken: {"wav", "timeline", "seconds", "clock", "secs", "left_out", "pace"}, the timeline as voice.narrate writes it (one unit a line, a time for every word). Raises voice.NewVoiceOnce when the voice cannot
-    speak now: the Short keeps its story and is voiced again later; storyshort.Held when its words do not fit into the longest film allowed, before any picture is paid."""
+    speak now: the Short keeps its story and is voiced again later; storyshort.Held when its words do not fit into the longest film allowed, before any picture is paid. anew = another take of the same words (another seed)."""
     from whatifs import eleven as EL, looks as LK, voice as V, voiceq as VQ
     us = _units(st); units = [u for u, _s in us]; model = lambda k: (LK.VOICE_KINDS.get(k) or ("", "v4"))[1] or "v4"; kind = model(LK.voice_now()[0])
     with EL.forcing("eleven", kind):
@@ -505,7 +505,7 @@ def speak(st, ep, wd):
         if not LK._PIN and first != key and not _kept(wd, key) and _kept(wd, first): key = first      # a Short's voice paid for before its model ended: it is used, never bought twice
         if was := _kept(wd, key): log(f"Short {ep}: its voice was paid for by an earlier try and is used again", "INFO", ep); return _kept_written_only(was, st)
         if not EL.wanted(short=True): raise V.NewVoiceOnce("the Shorts' voice could not speak: no key, or the month's ElevenLabs money of its plan is used up")
-        try: be = EL.ElevenBackend(voices(st), episode=f"{ep}|short", take=True); be.figures = {f["id"] for f in st["figures"] if f["voice"] != ST.NARRATOR}; be.whole = True; be.prime(units)
+        try: be = EL.ElevenBackend(voices(st), episode=f"{ep}|short", take=True); be.figures = {f["id"] for f in st["figures"] if f["voice"] != ST.NARRATOR}; be.whole = True; be.seed += int(anew); be.prime(units)
         except Exception as e:
             from whatifs.core import scrub
             raise V.NewVoiceOnce(f"the Shorts' voice could not speak: {scrub(e)[:160]}") from e

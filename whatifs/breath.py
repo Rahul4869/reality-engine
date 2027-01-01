@@ -158,6 +158,33 @@ def tighten(x, sr, words, cuts, kind=""):
     moved = lambda t: t - sum(min(max(t - a, 0.0), b - a) for a, b in gone)
     return np.concatenate(parts + [x[at:]]), [(w, moved(s), moved(e)) for w, s, e in words], [moved(c) for c in cuts]
 
+SLOW_S, SLOW_OVER_S, SLOW_KEEP_S = 20.0, 0.45, 0.3      # a stretch of so many seconds is slow or not; there a pause over the second is brought to the third
+HELD = ("strike", "climax", "moment", "big", "pay", "answer", "hurt", "still", "send")
+def shorter(wave, units, lines, sr, kind=""):
+    """The joined voice where it is told slower than the films that win (comicwrite.pace says it is): (wave, units), the long pauses of its slow stretches brought to SLOW_KEEP_S, out of the middle of what is silent in them.
+    Never the silence before or after a deed (HELD), a silence the story wrote, a line with a second of its own, or a story whose kind lives in its pauses (ROOMY)."""
+    from whatifs import comicfilm as CF, comicwrite as CW
+    if kind in ROOMY or not CW.pace(CF.clock_of(units)): return wave, units
+    W = [(w["s"], w["e"], u["line"]) for u in units for w in u["words"] if str(w.get("w") or "").strip()]
+    if len(W) < 2: return wave, units
+    end = W[-1][1]; rate_at = lambda t: sum(t - SLOW_S / 2 <= s < t + SLOW_S / 2 for s, _e, _l in W) / max(1.0, min(end, t + SLOW_S / 2) - max(0.0, t - SLOW_S / 2))
+    written = [(u["start"], u["end"]) for u in units if not any(str(w.get("w") or "").strip() for w in u["words"])]; gone = []
+    for (_s, a, i), (b, _e, j) in zip(W, W[1:]):
+        if b - a <= SLOW_OVER_S or rate_at((a + b) / 2) >= CW.PACE_WPS or any(x < b and y > a for x, y in written): continue
+        if any(lines[k].get(m) for k in {i, j} for m in HELD) or CF.at_of(lines[j]) is not None or CF.in_of(lines[j]) is not None or lines[j].get("opens"): continue
+        step = max(1, int(0.01 * sr)); x = np.asarray(wave[int(a * sr):int(b * sr)], np.float64); n = len(x) // step; r = np.sqrt(np.mean(x[:n * step].reshape(n, step) ** 2, 1)); top = float(np.percentile(np.abs(wave), 99)) + 1e-9; best = run = 0; at = 0
+        for q, still in enumerate([*(r < top * 10 ** (-QUIET_DB / 20)), False]):      # the longest silence in it: a breath is sound and stays
+            if still: run += 1; continue
+            if run > best: best, at = run, q - run
+            run = 0
+        out = min(best * 0.01 - 0.06, b - a - SLOW_KEEP_S)
+        if out > 0.05: m = a + (at + best / 2) * 0.01; gone.append((m - out / 2, m + out / 2))
+    if not gone: return wave, units
+    parts, at = [], 0
+    for a, b in gone: parts.append(wave[at:int(round(a * sr))]); at = int(round(b * sr))
+    moved = lambda t: round(t - sum(min(max(t - a, 0.0), b - a) for a, b in gone), 3)
+    return np.concatenate(parts + [wave[at:]]), [dict(u, start=moved(u["start"]), end=moved(u["end"]), words=[dict(w, s=moved(w["s"]), e=moved(w["e"])) for w in u["words"]]) for u in units]
+
 def lay(st, rows, left_out=(), share=1.0):
     """THE CLOCK under the breath: ({line: its start}, [{beat, start, end} a shot], total), as storyvoice.lay. rows = [(passage, seconds)] in the lines' order. The lines of a passage follow each other without a
     gap, a shot with words lasts as long as they are spoken (the cut falls in their own pause), a shot without words keeps its planned time (share of it)."""

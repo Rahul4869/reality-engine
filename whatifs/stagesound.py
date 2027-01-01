@@ -64,6 +64,22 @@ def _eff_name(name):
     n = str(name or "").strip()
     return BREATH_SWAP.get(n.lower(), n)
 
+FAMILY = tuple((re.compile(rx), rec) for rx, rec in (      # what a missing recording is played by: the first that fits its name
+    (r"thunder|lightning|\bbolt", "thunder"), (r"explo|blast|boom|erupt|collaps|crumbl|quake|cannon|avalanche", "explosion_far"), (r"glass|window|mirror|shatter", "window_break"), (r"door|gate", "door_slam"),
+    (r"metal|iron|steel|sword|blade|armou?r|anvil|clang|chain|shield", "metal_clang"), (r"wood|plank|timber|tree|branch|mast|beam|bone", "wood_break"), (r"splash|water|wave|dive", "splash"), (r"cloth|cloak|cape|whoosh|swing|flag|sail", "cloth_flap"),
+    (r"gravel|rubble|rocks", "run_gravel"), (r"punch|kick|hit|slam|crash|blow|impact|strike|smash|thud|stomp|stone|rock|wall|fall|drop|body|slap|knock|ram", "thud"), (r"crowd", "crowd_gasp"), (r"step|walk|foot", "steps_gravel")))
+def nearest(name):
+    """The recording a placed sound is played by: its own; one of ours whose whole name stands in it; the nearest of its family; "" = none is near enough (a wrong sound is worse than none, and it is noted)."""
+    from whatifs import storysound as SS
+    from whatifs.core import S
+    n = re.sub(r"[^a-z0-9]+", "_", str(name or "").strip().lower()).strip("_"); there = lambda r: bool(r) and SS._rec(_eff_name(r)) is not None
+    if there(str(name or "").strip()): return str(name).strip()
+    if not n or not S("LAST_MENDS_ON", bool): return ""
+    mine = [r for r in SS.placed() if "_" in r and f"_{r}_" in f"_{n}_"]
+    for r in [*sorted(mine, key=len, reverse=True), *(rec for rx, rec in FAMILY if rx.search(n.replace("_", " ")))]:
+        if there(r): return r
+    return ""
+
 def classify_sound(name):
     """"hand" = made by a body or by what a hand touches, "world" = everything else in the table, and every new recording without a place in it."""
     n = str(name or "").strip().lower()
