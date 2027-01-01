@@ -25,7 +25,7 @@ def ours(new, name):
     return [(f"a Short with {new} new pictures, the rest its film's own scenes ({name})", {}, {"new": new}),
             ("the machine's true memory", {"PAINT_FILM_USD": f"{MACHINE * .93:.2f}"}, {}),
             ("six films of February directed and voiced in January", {}, {"ahead": AHEAD}),
-            ("the month's top of films at 16", {"COMIC_FILMS_MONTH": "16"}, {})]
+            ("the month's top of films at 18, as many as four a week can be", {"COMIC_FILMS_MONTH": "18"}, {})]
 NEXT = ("the next maker behind the free credit", {"MOVERS": "clip_mischief480_wide_5s"}, {})
 LADDERS = {"(b) EXPECTED: the next maker passes, five new pictures a Short": COMMON[:1] + [NEXT] + COMMON[1:] + GREAT + ours(5, "expected"), "(a) what it can become: two new pictures a Short": COMMON[:1] + [NEXT] + COMMON[1:] + GREAT + ours(2, "at best"),
            "(b) EXPECTED, the machine alone": COMMON + GREAT + ours(5, "expected")}
@@ -66,8 +66,8 @@ def one(ladder, month, step):
     if (k := hooks.get("ahead")) and month == 2:      # story and directing came on January's credit, the voice from what January had over
         had = [story + direct + voice] * k; G._had_ahead = lambda: had; G.line_free_inr = lambda now=None: sum(had); G._line_ids = lambda: ["l"] * k
     if (k := hooks.get("ahead")) and month == 1: out["january_pays_for_february"] = round(k * voice, 1)
-    m = CG.month_counted(now=now); n = G.long_kept(now); lacks = G.film_lacks(now, 17)
-    out.update(films=m["n_long"], planner=n, shorts=m["n_short"], left=round(m["left_inr"]), lacks={i: lacks(i) for i in range(n + 1, 17)}, off=round(G.stories_off_inr(n, now)), google=G.google_room_inr(now, n), lines={x["key"]: x["usual_inr"] for x in m["lines"]})
+    m = CG.month_counted(now=now); n = G.long_kept(now); lacks = G.film_lacks(now, 19)
+    out.update(films=m["n_long"], planner=n, shorts=m["n_short"], left=round(m["left_inr"]), lacks={i: lacks(i) for i in range(n + 1, 20)}, off=round(G.stories_off_inr(n, now)), google=G.google_room_inr(now, n), lines={x["key"]: x["usual_inr"] for x in m["lines"]})
     out["costs"] = sorted(((round(x["ahead_usual_inr"], 1), x["key"]) for x in CG.paid_steps("long")), reverse=True)[:9]
     if step == 0: out["long"] = {x["key"]: [x["usual_inr"], x["ahead_usual_inr"]] for x in CG.paid_steps("long")}; out["held"] = {f: round(getattr(G, f)(), 1) for f in ("remaining_inr", "maint_inr", "earmark_left_inr", "specials_left_inr", "breakout_fund_left_inr", "quality_fund_left_inr", "org_left_inr", "_push_winner_left", "pilot_held_inr")}; out["pages"] = round(FP.pages_inr(FP.math.ceil(CF.ORDER_S[1] / FP.BEST_S), 1.0, True), 1); out["greats"] = FP.greats_inr(2, 2); out["short"] = round(FP.short_inr(True), 1); out["usual_usd"] = FP.usual_usd()
     return out
