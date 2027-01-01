@@ -1,8 +1,9 @@
-"""THE EXACT VERSIONS EVERY MACHINE INSTALLS (constraints.txt), made on a fresh machine and proven by listening there. See docs/CURRENT/SYSTEM.md.
-    python tools/lock.py make OUT        everything requirements.txt and the workflows name, and all it pulls in, as pip chooses it today: OUT/constraints.txt
-    python tools/lock.py hear WAV        what the pipeline's own speech reader hears in a file; exit 1 when it hears nothing
-    python tools/lock.py speak FLAC      two seconds of speech by the pipeline's own voice model (the spoken test file)
-It changes nothing in the repository by itself. Python's standard library only, so that it runs before anything is installed."""
+"""THE EXACT VERSIONS EVERY MACHINE INSTALLS (constraints.txt), made on a fresh machine and proven by listening there. See docs/CURRENT/SYSTEM.md."""
+# See docs/CURRENT/SYSTEM.md.
+# python tools/lock.py make OUT        everything requirements.txt and the workflows name, and all it pulls in, as pip chooses it today: OUT/constraints.txt
+# python tools/lock.py hear WAV        what the pipeline's own speech reader hears in a file; exit 1 when it hears nothing
+# python tools/lock.py speak FLAC      two seconds of speech by the pipeline's own voice model (the spoken test file)
+# It changes nothing in the repository by itself. Python's standard library only, so that it runs before anything is installed.
 import glob, os, re, subprocess, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); FILE = "constraints.txt"

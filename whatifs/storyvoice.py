@@ -247,7 +247,7 @@ def voice_hz(x, sr):
 
 def lift_of(years, hz):
     """(throat, pitch) for somebody of so many years whose calm lines lie at hz (0 = not measured)."""
-    share = float(np.interp(years, *zip(*YOUNG))); t, p = (max(1.0, min(CHILD_PITCH_MOST, 1 + (S(k, float) - 1) * share)) for k in ("VOICE_CHILD_THROAT", "VOICE_CHILD_PITCH"))
+    share = float(np.interp(years, *zip(*YOUNG))); t, p = (max(1.0, min(CHILD_PITCH_MOST, 1 + (x - 1) * share)) for x in (S("VOICE_CHILD_THROAT", float), S("VOICE_CHILD_PITCH", float)))
     lo, hi = CHILD_BAND if years < 13 else (0.0, TEEN_MOST["he" if 0 < hz < LOW_VOICE_HZ else "she"])
     if hz > 0:
         if hz * p > hi: p = max(1.0, hi / hz)

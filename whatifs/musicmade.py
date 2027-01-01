@@ -427,13 +427,8 @@ def listen(path, want_s, reader=None, spans=()):
 
 
 # ------------------------------------------------------------------ cut so that the rise meets the moment
-def rise_s(x, sr, target):
-    """The second of the piece's great moment, wherever the maker put it: the quiet before (2 s), then the loudest rise (the next 3 s); no clear rise = `target`."""
-    return target if (t := _rise(x, sr, target)) is None else t
-
-
 def _rise(x, sr, target):
-    """... None = no clear rise."""
+    """The second of the piece's great moment, wherever the maker put it: the quiet before (2 s), then the loudest rise (the next 3 s); of equals the one nearest `target`. None = no clear rise."""
     hop = sr // 10; e = np.array([float(np.mean(np.square(x[i:i + hop], dtype=np.float64))) for i in range(0, len(x) - hop + 1, hop)])
     total = np.concatenate([[0.0], np.cumsum(e)]); t = np.arange(20, len(e) - 30 + 1)
     if not len(t): return None

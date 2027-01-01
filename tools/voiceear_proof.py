@@ -1,4 +1,5 @@
-"""The planted proof of the ear on the narrator (whatifs/voiceear.py), with the real seller and the real listener: python -m tools.voiceear_proof [go] [FOLDER]. Without "go" it only says what it would cost. FOLDER = an earlier run's own takes (true, glad, other, each with voice.wav and voice_timeline.json): nothing is spoken again, only the two hearings are paid."""
+"""The planted proof of the ear on the narrator (whatifs/voiceear.py), with the real seller and the real listener. See docs/CURRENT/SYSTEM.md."""
+# python -m tools.voiceear_proof [go] [FOLDER]. Without "go" it only says what it would cost. FOLDER = an earlier run's own takes (true, glad, other, each with voice.wav and voice_timeline.json): nothing is spoken again, only the two hearings are paid.
 # A made-up story of eight passages is spoken once as a film's voice is. Three faults are planted in the joined take: a death told with delight (that passage spoken again with the wrong feeling), one word cut out of the
 # sound, one word said as another (that passage spoken again with the other word). It passes when the ear names all three and at most one good passage beside them, and when the same take without the plants has at most one.
 import json, os, sys, tempfile

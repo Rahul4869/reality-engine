@@ -537,9 +537,6 @@ def _once(rows):
     return list(out.items())
 
 
-def shelf_ids(now=None, kind=""): return [v for v, _t in _shelf_rows(now, kind)]
-
-
 def _short_rows(now=None):
     """[(video id, title)] of other people's Shorts that stood out in their own channel, the strongest first."""
     now = now or now_utc(); rows = [r for r in safe_rows("Small_Watch") if str(r.get("video_id") or "") and not r.get("purged") and 0 < _num(r.get("length_s")) <= 180]

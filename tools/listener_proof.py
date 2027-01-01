@@ -1,11 +1,8 @@
-"""The listener's proof: does the real model name what was planted in a told story, and leave the story as it is when nothing was? Without --go it asks nobody and only names its price.
-
-    python -m tools.listener_proof IDEA_ID OTHER_ID [--go]
-
-IDEA_ID: an idea of the Sheet that holds a finished telling; OTHER_ID: another one, whose first passage is the opening that does not fit. A third one of ours is the measure, chosen as for a film.
-Six asks: the story untouched three times, once with a dull minute, once with its end told early, once with the strange opening. THE RULE, settled before any run: it holds when at least 2 of the 3 untouched readings send nothing back AND all 3 planted faults are named at their place; a reading without an answer = no verdict. No reading is asked again.
-Printed are only the numbers of the stretches and yes or no: the log is public and the story is not out.
-"""
+"""The listener's proof: does the real model name what was planted in a told story, and leave the story as it is when nothing was? Without --go it asks nobody and only names its price. See docs/CURRENT/SYSTEM.md."""
+# python -m tools.listener_proof IDEA_ID OTHER_ID [--go]
+# IDEA_ID: an idea of the Sheet that holds a finished telling; OTHER_ID: another one, whose first passage is the opening that does not fit. A third one of ours is the measure, chosen as for a film.
+# Six asks: the story untouched three times, once with a dull minute, once with its end told early, once with the strange opening. THE RULE, settled before any run: it holds when at least 2 of the 3 untouched readings send nothing back AND all 3 planted faults are named at their place; a reading without an answer = no verdict. No reading is asked again.
+# Printed are only the numbers of the stretches and yes or no: the log is public and the story is not out.
 import sys
 
 DULL = ("You walk down the street for a while. The street is long and the houses on it are the same as the houses on the next one. You look at some of the windows. There are curtains in most of them. You think about what you had for lunch, and then you think about the weather, which is neither good nor bad. "

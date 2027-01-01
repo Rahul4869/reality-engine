@@ -1,7 +1,8 @@
-"""THE PROOF OF THE TWO LOOKS BESIDE REAL HITS (besidehit.look and besidehit.shelf), by hand and never by a clock: it asks a real model and costs rupees.
-  python -m tools.beside_proof film OURS.mp4 VIDEO_ID LENGTH_S   a known long hit beside a weak film of ours: both places, then our film with a standing picture in its first five seconds, then two equal copies. Four looks.
-  python -m tools.beside_proof cover OUR_COVER.jpg               ten hits beside ten flops of the same channels, then our cover beside itself washed out to grey. Eleven looks.
-Each says its price first and asks nothing above --most RUPEES. Its last line is PASS or FAIL with what was missed."""
+"""THE PROOF OF THE TWO LOOKS BESIDE REAL HITS (besidehit.look and besidehit.shelf), by hand and never by a clock. See docs/CURRENT/SYSTEM.md."""
+# it asks a real model and costs rupees.
+# python -m tools.beside_proof film OURS.mp4 VIDEO_ID LENGTH_S   a known long hit beside a weak film of ours: both places, then our film with a standing picture in its first five seconds, then two equal copies. Four looks.
+# python -m tools.beside_proof cover OUR_COVER.jpg               ten hits beside ten flops of the same channels, then our cover beside itself washed out to grey. Eleven looks.
+# Each says its price first and asks nothing above --most RUPEES. Its last line is PASS or FAIL with what was missed.
 from __future__ import annotations
 import argparse, os, subprocess, sys, tempfile
 

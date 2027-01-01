@@ -1,4 +1,4 @@
-"""STAND-IN of wholemove.py for the trial of the recipes (never committed): film one's own engine, from the folder OWN_ENGINE."""
+"""STAND-IN of wholemove.py for the trial of the recipes (never committed): film one's own engine, from the folder OWN_ENGINE. See docs/CURRENT/SYSTEM.md."""
 import importlib.util as U, os, shutil, sys
 def draw(plan, folder, out, w=1920, h=1080, fps=24):
     import cv2

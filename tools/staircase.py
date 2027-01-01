@@ -1,5 +1,6 @@
-"""THE STAIRCASE: how many long films and Shorts a month carries, step upon step, asked of the planner itself (governor.long_kept, costguard.month_counted). python tools/staircase.py [OUT.md]; one walk alone: --one LADDER MONTH STEP.
-Every step lays cells, or what they will have done, over the start day's; nothing is bought, no key, no network. A reckoning for the desk: the running code never reads it."""
+"""THE STAIRCASE: how many long films and Shorts a month carries, step upon step, asked of the planner itself (governor.long_kept, costguard.month_counted). See docs/CURRENT/SYSTEM.md."""
+# python tools/staircase.py [OUT.md]; one walk alone: --one LADDER MONTH STEP.
+# Every step lays cells, or what they will have done, over the start day's; nothing is bought, no key, no network. A reckoning for the desk: the running code never reads it.
 from __future__ import annotations
 import concurrent.futures as cf, datetime as dt, json, os, subprocess, sys, tempfile
 

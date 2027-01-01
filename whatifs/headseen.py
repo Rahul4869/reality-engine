@@ -1,5 +1,6 @@
-"""headseen.py - where our own round-headed people have their faces in a painted moving picture. Code alone, Rs 0: the finders of OpenCV know photographs and saw houses and hands here (tried on ten clips, 1 Jan 2027).
-A head of ours is one round, even patch of warm skin that ends all round; a FACE is one with something dark inside it (eyes, a mouth). Where none is surely found nothing is said: the caller keeps the whole picture."""
+"""headseen.py - where our own round-headed people have their faces in a painted moving picture. See docs/CURRENT/SYSTEM.md."""
+# Code alone, Rs 0: the finders of OpenCV know photographs and saw houses and hands here (tried on ten clips, 1 Jan 2027).
+# A head of ours is one round, even patch of warm skin that ends all round; a FACE is one with something dark inside it (eyes, a mouth). Where none is surely found nothing is said: the caller keeps the whole picture.
 from __future__ import annotations
 
 import math

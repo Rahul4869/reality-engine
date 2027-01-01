@@ -74,7 +74,7 @@ def test_a_blow_just_beside_its_shot_falls_on_its_edge_and_a_far_one_does_not():
     assert PF._at_edge(1.7, 2.0, 5.0) == 2.0 and PF._at_edge(5.3, 2.0, 5.0) == pytest.approx(4.96) and PF._at_edge(3.0, 2.0, 5.0) == 3.0 and PF._at_edge(9.0, 2.0, 5.0) == 9.0
 
 def test_music_that_does_not_rise_rises_at_the_great_moment_and_one_that_does_is_left():
-    sr = 8000; t = np.arange(60 * sr) / sr; flat = (0.1 * np.sin(2 * np.pi * 220 * t)).astype(np.float32); assert MM._rise(flat, sr, 30.0) is None and MM.rise_s(flat, sr, 30.0) == 30.0
+    sr = 8000; t = np.arange(60 * sr) / sr; flat = (0.1 * np.sin(2 * np.pi * 220 * t)).astype(np.float32); assert MM._rise(flat, sr, 30.0) is None
     y = MM.lifted(flat, sr, 30.0); db = lambda a, b: 20 * np.log10(MM._rms(y[int(a * sr):int(b * sr)]) / MM._rms(y[int(b * sr):int((2 * b - a) * sr)])); assert db(28, 30) < -6 and abs(MM._rise(y, sr, 30.0) - 30.0) <= 0.3 and np.allclose(y[:20 * sr], flat[:20 * sr])
     up = flat * np.where(t < 30, 0.2, 1.0).astype(np.float32); assert abs(MM._rise(up, sr, 10.0) - 30.0) <= 0.2
 

@@ -20,6 +20,9 @@ def _covers(wd, one=RED, two=BLUE):
     return out
 
 
+def _ids(now=None, kind=""): return [v for v, _t in BH._shelf_rows(now, kind)]
+
+
 def _colour(path):
     with Image.open(path) as im: px = im.convert("RGB").getpixel((640, 60))
     return max(zip(px, ("red", "green", "blue")))[1]
@@ -157,10 +160,10 @@ def test_the_board_takes_the_waves_films_first_then_the_freshest_long_hits_and_n
     core.store().append("Specials", [{"id": "SFO", "kind": "setfilm", "yt_id": "ours", "status": "POSTED"}])
     row = lambda vid, d, views=900000, sec=600: {"ts": ago(d), "video_id": vid, "title": "t", "channel": f"c{vid}", "channel_id": f"c{vid}", "views": views, "published": ago(d), "length_s": sec}
     core.store().append("Small_Watch", [row("old", 9), row("new", 2), row("ours", 1), row("short", 1, sec=40), row("few", 1, views=300), row("ancient", 200)])
-    assert BH.wave_rows() == [] and BH.waves() == [] and BH.shelf_ids() == ["new", "old"]      # no wave board yet
+    assert BH.wave_rows() == [] and BH.waves() == [] and _ids() == ["new", "old"]      # no wave board yet
     monkeypatch.setitem(sys.modules, "whatifs.wave", types.SimpleNamespace(rows=lambda now: [{"video_id": "w1", "published": ago(4)}, {"video_id": "w2", "published": ago(1)}, {"video_id": ""}]))
     import whatifs; monkeypatch.setattr(whatifs, "wave", sys.modules["whatifs.wave"], raising=False)
-    assert BH.shelf_ids() == ["w2", "w1", "new", "old"]
+    assert _ids() == ["w2", "w1", "new", "old"]
 
 
 def test_four_real_covers_are_enough_and_fewer_are_no_shelf(monkeypatch):
@@ -173,7 +176,7 @@ def test_four_real_covers_are_enough_and_fewer_are_no_shelf(monkeypatch):
 def test_films_of_its_own_kind_stand_beside_it_first():
     ago = lambda d: core.iso(core.now_utc() - d * D)
     core.store().append("Small_Watch", [{"ts": ago(d), "video_id": v, "title": t, "channel": v, "channel_id": v, "views": 900000, "published": ago(d), "length_s": 600} for v, t, d in (("a", "A big fight", 1), ("b", "Her last kiss", 5), ("c", "The girlfriend from tomorrow", 3))])
-    assert BH.shelf_ids(None, "LOVE") == ["c", "b", "a"] and BH.shelf_ids() == ["a", "c", "b"]
+    assert _ids(None, "LOVE") == ["c", "b", "a"] and _ids() == ["a", "c", "b"]
     assert BH._once([{"video_id": v, "title": v} for v in "abcab"]) == [("a", "a"), ("b", "b"), ("c", "c")]      # seen twice = its best place
 
 

@@ -1,5 +1,6 @@
-"""THE MONTH'S WALK WITH OUR OWN MOVEMENT: how many long films and Shorts January (from the 2nd) and February carry, asked of the planner itself (governor.long_kept, costguard.month_counted), then laid on days. python tools/ownwalk.py [OUT.md]; one alone: --one ROW MONTH KIND.
-Nothing is bought, no key, no network. A reckoning for the desk: the running code never reads it. What the planner cannot know is an assumption, named below."""
+"""THE MONTH'S WALK WITH OUR OWN MOVEMENT. See docs/CURRENT/SYSTEM.md."""
+# how many long films and Shorts January (from the 2nd) and February carry, asked of the planner itself (governor.long_kept, costguard.month_counted), then laid on days. python tools/ownwalk.py [OUT.md]; one alone: --one ROW MONTH KIND.
+# Nothing is bought, no key, no network. A reckoning for the desk: the running code never reads it. What the planner cannot know is an assumption, named below.
 from __future__ import annotations
 import concurrent.futures as cf, datetime as dt, json, os, subprocess, sys, tempfile
 

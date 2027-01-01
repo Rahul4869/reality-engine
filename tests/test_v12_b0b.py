@@ -199,7 +199,7 @@ def _unpinned(lines, pins):
     bad = []
     for f, l in lines:
         for t in l.split("pip install", 1)[1].split():
-            bare = t.strip("\"'"); name = re.split(r"[<>=!~]", bare)[0].lower()
+            bare = t.strip("\"';"); name = re.split(r"[<>=!~]", bare)[0].lower()
             if name in pins and bare.lower() != name + pins[name]: bad.append(f"{f}: {bare} (production pins {name}{pins[name]})")
     return bad
 

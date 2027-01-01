@@ -1,4 +1,4 @@
-"""coverquiet.py - a crowded cover made quieter by our own code, Rs 0, by LIGHT and never by blur: everybody with a face, what he holds, the impossible thing and the word stay as they are; the light behind and round them comes down, every line stays."""
+"""coverquiet.py - a crowded cover made quieter by our own code, Rs 0, by LIGHT and never by blur: everybody with a face, what he holds, the impossible thing and the word stay as they are; the light behind and round them comes down, every line stays. See docs/CURRENT/SYSTEM.md."""
 # Decided on film one's two covers, 1 Jan 2027, looked at 168 points wide beside the originals. Softening the ground was tried first and thrown away: an army became brown fog, a lit town was gone, and the number for small things praised it.
 # So the unrest only says WHERE this is tried; what it must do is measured otherwise: the ground keeps LINES of its detail at phone size, and the faces stand out more than before. Colour stays whole: with less of it gold turned grey.
 from __future__ import annotations
