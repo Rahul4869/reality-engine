@@ -267,13 +267,14 @@ def narrate(mid, said, mood_of, wd):
     nature = BR.nature(dict(mood_of[0]), mood_of[1])      # how the narrator sounded in that film
     for part in todo:
         lines = said[part]
-        try: v = SV.speak(dict(CF._story([{"say": s, "who": ""} for s in lines]), power=nature), mid, os.path.join(wd, f"say_{part}"))
+        st = CF._story([{"say": s, "who": ""} for s in lines])
+        try: v = SV.speak(dict(st, power=nature), mid, os.path.join(wd, f"say_{part}"))
         except (V.NewVoiceOnce, ST.Held) as x: raise Missing(f"no voice: {scrub(x)[:120]}")
         units = v["timeline"]["units"]
         if len(units) != len(lines): raise Missing("the voice left a sentence out")
         shutil.copyfile(v["wav"], os.path.join(wd, f"voice_{part}.wav"))
         with open(os.path.join(wd, f"voice_{part}.json"), "w", encoding="utf-8", newline="\n") as f:
-            json.dump({"say": lines, "marks": [[u["start"], u["end"], s] for u, s in zip(units, lines)]}, f)
+            json.dump({"say": lines, "marks": [[u["start"], u["end"], b["lines"][0]["say"]] for u, b in zip(units, st["beats"])]}, f)
         _keep_voice(mid, part, wd)
     out = {}
     for part, lines in said.items():
