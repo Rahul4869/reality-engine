@@ -10,7 +10,7 @@ H = dt.timedelta(hours=1)
 
 
 def test_the_cells_keep_today_s_numbers(setting):
-    assert [core.DEFAULTS[k][0] for k in ("PUBLIC_GAP_H", "LONG_SHORT_GAP_H", "SHORT_DAY_H", "SHORTS_DAY_MOST", "SCENE_SHORTS", "SCENE_AFTER_D")] == ["20", "6", "20", "2", "3", "0,2,4"]
+    assert [core.DEFAULTS[k][0] for k in ("PUBLIC_GAP_H", "LONG_SHORT_GAP_H", "SHORT_DAY_H", "SHORTS_DAY_MOST", "SCENE_SHORTS", "SCENE_AFTER_D")] == ["20", "6", "20", "3", "3", "0,2,4"]
     assert (REL.day_h(), SC.limit(), [SC.after_d(n) for n in (1, 2, 3)]) == (20, 3, [0, 2, 4])
     setting("SCENE_SHORTS", "3"); setting("SCENE_AFTER_D", "1,2,4"); assert (SC.limit(), [SC.after_d(n) for n in (1, 2, 3)]) == (3, [1, 2, 4])
 

@@ -1893,7 +1893,7 @@ DEFAULTS = {
 "MIX_LONG": ("", "auto - 26 Dec 2026 (whatifs/facts.py): at most so many long films a month while the minutes watched for a rupee speak for the Shorts, never above COMIC_FILMS_MONTH; empty = that top"),
 "MIX_SHORT": ("", "auto - 26 Dec 2026 (whatifs/facts.py): at most so many Shorts a month while the minutes watched for a rupee speak for the long films, never above SHORTS_BESIDE_LONG; empty = that top"),
  "SHORT_DAY_H": ("20", "A story Short of which nothing is out yet waits while another Short of ours of its kind went public less than this many hours ago or will within them (release._same_day)"),
- "SHORTS_DAY_MOST": ("2", "The most Shorts that go public on one India day"),
+ "SHORTS_DAY_MOST": ("3", "The most Shorts that go public on one India day"),
  "SCENE_AFTER_D": ("0,2,4", "How many days after its long film the first, second and third scene Short of it may be cut and posted"),
  "LONG_SHORT_GAP_H": ("6", "How many hours lie between a long film and a Short going public; two Shorts keep PUBLIC_GAP_H between them (the desk's figure)"),
  "SET_LAST_DISPATCH": ("", "Old road, retired 26 December 2026: The sets: when the tick last started a job for them (written by the code)"),
