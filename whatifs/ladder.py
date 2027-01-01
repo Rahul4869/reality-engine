@@ -814,7 +814,7 @@ def _long_question(r, nxt=None, turn=None, told=None):
     text = asked()
     return out("\n".join(x for x in (text, hidden) if x)) if text else out(last)
 
-def _older_tail(r, when, now, film=False):
+def _older_tail(r, when, now, film=None):
     """The tail of a new film's first comment (cell NEXT_FILM_ON): an older public film to watch next, the newest sharing this film's wish else the newest long one before it. "" when there is none."""
     if not S("NEXT_FILM_ON", bool): return ""
     from whatifs import seo as SEO
@@ -823,6 +823,7 @@ def _older_tail(r, when, now, film=False):
     try: inside = set(map(str, json.loads(r.get("line_map") or "{}").get("films") or []))      # a film joined of others never sends its viewer to one he has just seen in it
     except (TypeError, ValueError, AttributeError): inside = set()
     best = SEO.best_next(target, [f for f in SEO.public_films(now) if f["when"] < when and f["id"] not in inside])
+    if film is None: film = r.get("kind") == "setfilm"
     if best and not film: return f"\n\nWatch this one next, {SEO.at_channel()}: {best['title']}" if best.get("title") else ""      # under a Short an address is dead: by its name
     return f"\n\nWatch this one next: https://youtu.be/{best['yt']}" if best else ""
 
