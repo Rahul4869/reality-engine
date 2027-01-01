@@ -10,7 +10,7 @@ from tests.test_k18_story import _book, _film, _first
 @pytest.fixture(autouse=True)
 def _on(monkeypatch, setting):
     for k in ("TELLING_ON", "TELL_KINDS_ON", "PAINTED_ON"): setting(k, "TRUE")
-    monkeypatch.setattr(TL, "shortest_words", lambda: 0)
+    monkeypatch.setattr(TL, "shortest_words", lambda: 0); monkeypatch.setattr(TL, "least_words", lambda: 0)
 
 
 # 1 -------------------------------------------------------------- a lesson this film is judged on reaches its writer
