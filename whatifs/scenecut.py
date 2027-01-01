@@ -1965,7 +1965,8 @@ def _run(lid, now):
     if ok: ok, why = SH._budget_ok(0.0, now)      # a scene costs no rupee of its own; the month's room for a Short is asked as for every Short
     if ok and not p.get("alive_asked"):      # fewer Shorts, never still ones: none is begun whose pictures the machine could not move
         from whatifs import governor as G, paintalive as PA
-        if PA.by_machine() and G.long_first() and PA.short_usd() < PA.SHORT_USD - 1e-9: ok, why = False, "the month's machine money is the long films': no moving Short today"
+        beside = getattr(PA, "phone_beside", None)      # 1 Jan 2027: a bought maker that may be asked now moves this Short while the machine is shut or its dollars are the films'
+        if PA.by_machine() and G.long_first() and PA.short_usd() < PA.SHORT_USD - 1e-9 and not (beside and beside(lid)): ok, why = False, "the month's machine money is the long films': no moving Short today"
     if not ok: log(f"scene of {lid}: no room for a Short now: {scrub(why)[:200]}", "INFO", lid); return {"ok": False, "skipped": "no room", "why": str(why)[:200], "id": ep}
     if p["tries"] >= TRIES: return _closed(lid, st, p, now, {"ok": False, "id": ep, "why": f"{TRIES} tries did not finish it"}, failed=True, wd=wd)
     p["tries"] += 1; _keep(lid, st, now)
