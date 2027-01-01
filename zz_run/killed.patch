@@ -1,0 +1,395 @@
+diff --git a/tests/test_killed_movers_1jan.py b/tests/test_killed_movers_1jan.py
+new file mode 100644
+index 00000000..c4e8e9be
+--- /dev/null
++++ b/tests/test_killed_movers_1jan.py
+@@ -0,0 +1,14 @@
++"""A film whose machine money went with a killed job, and a bought maker behind the machine (MOVERS): it goes on by that maker and is ended only when that one has nothing left to take. No key, no network; everybody here is invented."""
++from tests.test_alive_asks_1jan import moving      # noqa: F401 - a fixture
++from tests.test_k30_still import quiet      # noqa: F401 - a fixture
++from tests.test_lookfirst_31dec import flowing      # noqa: F401 - a fixture
++from tests.test_movers_1jan import BY, NEXT, film, go      # noqa: F401 - film is a fixture
++from whatifs import paintalive as PA
++
++
++def test_a_film_emptied_by_a_killed_job_is_ended_only_when_the_next_maker_has_nothing_left(film, setting, monkeypatch):      # noqa: F811
++    monkeypatch.setattr(PA, "_killed", lambda p: True); monkeypatch.setattr(PA, "_used_up", lambda p: True)
++    p, s, wd, desk = film(20); assert BY(go(p, s, wd, desk, 0.0)) == [NEXT] * 20 and not desk.made      # the same visit
++    for why in ("", "nobody answered in time for its first scenes", "no time"): assert PA._spent_out(p, {"why": why}, False) is False      # a visit without time or judge is no end
++    assert PA._spent_out(p, {"why": PA.NO_MONEY[0]}, False) is True
++    setting("MOVERS", "modal"); assert PA._spent_out(p, {"why": ""}, False) is True      # named alone: as the killed-job mend has it
+diff --git a/tests/test_killed_own_1jan.py b/tests/test_killed_own_1jan.py
+new file mode 100644
+index 00000000..00df61e9
+--- /dev/null
++++ b/tests/test_killed_own_1jan.py
+@@ -0,0 +1,27 @@
++"""THE SECOND WAY OF A KILLED FILM, WALKED WHOLE (1 Jan 2027): its machine money is gone, our own movement (whatifs/ownmove.py, asked by paintalive.order through whatifs/movers.py) makes its scenes, they pass the normal look.
++It is walked where the list of movers stands. No key, no network, no machine; everybody here is invented."""
++import pytest
++
++pytest.importorskip("whatifs.movers")      # noqa: E402 - the list of movers comes by a branch of its own
++from tests.test_alive_asks_1jan import T0, moving, visits      # noqa: E402,F401 - moving is a fixture
++from tests.test_k30_still import quiet      # noqa: E402,F401 - fixture
++from tests.test_lookfirst_31dec import flowing      # noqa: E402,F401 - fixture
++from tests.test_mend92_1jan import clock, put      # noqa: E402,F401 - clock is a fixture
++from tests.test_movers_1jan import BY, film, ours      # noqa: E402,F401 - fixtures
++from whatifs import core, freemotion as FM, paintalive as PA      # noqa: E402
++
++
++@pytest.mark.parametrize("bad", [(), (3, 9), (3, 4), "nothing"])
++def test_a_killed_film_is_finished_by_our_own_movement(film, ours, clock, setting, monkeypatch, tmp_path, bad):      # noqa: F811
++    f = tmp_path / "ownmove.py"; f.write_text("1"); ours.__file__ = str(f); setting("PAINT_ALIVE_USD", "2.0"); monkeypatch.setattr(core, "now_utc", lambda: T0); monkeypatch.setattr(FM, "_meter", lambda: 2.0)
++    nothing = bad == "nothing"; bad = () if nothing else bad; p, s, wd, desk = film(20, "modal", no=lambda n, go: n in bad); desk.now = []; ours.of, ours.desk, ours.can_ = desk.of, desk, set(range(1, 21)); put("dead", 1.9); core.store().update(FM.TAB, "run", "dead", {"why": FM.KILLED})
++    at, said = visits(monkeypatch, p, s, wd, desk.take, desk.ask, 1, ends=False); assert p["alive_killed"] == {"own": ""} and not ours.got and not desk.lots and not p.get("still"), said      # not named in the cell: it is not asked
++    setting("MOVERS", "own,modal"); assert PA.way_back(p, False); p.pop("alive_killed"); p.pop("alive_held"); looked = desk.judged
++    if nothing:      # it stands and brings nothing: the film makes way at that visit, and is not taken up for the same again before a new month
++        ours.make = lambda jobs, p_, wd_: 1 / 0; at, said = visits(monkeypatch, p, s, wd, desk.take, desk.ask, 1, ends=False)
++        assert p["alive_killed"] == {"own": PA.own_mark()} and "killed job" in said[0] and not p.get("still") and not desk.sold and not PA.way_back(p, False) and PA.way_back(p, True); return
++    at, said = visits(monkeypatch, p, s, wd, desk.take, desk.ask, 6, ends=bad != (3, 4))
++    if bad == (3, 4): assert p["alive_killed"]["own"] and "killed job" in said[-1] and not p.get("still"); return      # two that stand side by side are told by no neighbour: it waits, and is never locked
++    known = s["painted"]["alive"]
++    assert sorted(set(ours.got)) == list(range(1, 21)) and not desk.lots and not desk.sold and desk.judged > looked and BY(known) == ["own"] * (20 - len(bad)), (said, BY(known))      # every clip went before the normal look; nothing was paid to a machine or a seller
++    assert PA.share(s["painted"]["plans"], known) == 1 - len(bad) / 20 and not p.get("still") and FM.spent_usd("LOOKT") == 1.9
+diff --git a/tests/test_killed_ways_1jan.py b/tests/test_killed_ways_1jan.py
+new file mode 100644
+index 00000000..de0e22ca
+--- /dev/null
++++ b/tests/test_killed_ways_1jan.py
+@@ -0,0 +1,95 @@
++"""A FILM WHOSE MACHINE JOB WAS KILLED IS NEVER LOST (1 Jan 2027): its three ways on, and the row of a job killed on a month's last day. No limit is raised. No key, no network, no machine; everybody here is invented."""
++import datetime as dt, json, sys, types
++
++import pytest
++
++from tests.test_alive_asks_1jan import T0, Moved, moving      # noqa: F401 - moving is a fixture
++from tests.test_dead_ends_1jan import books      # noqa: F401 - fixture
++from tests.test_k30_still import quiet      # noqa: F401 - fixture
++from tests.test_lookfirst_31dec import flowing, shot      # noqa: F401 - flowing is a fixture
++from tests.test_mend92_1jan import clock, machine, put, tab      # noqa: F401 - clock is a fixture
++from whatifs import comicfilm as CF, core, freemotion as FM, paintalive as PA
++
++LAID = "2027-01-02T03:00:00Z"; NOW = T0 + dt.timedelta(days=3); FEB = dt.datetime(2027, 2, 2, 3, tzinfo=dt.timezone.utc)
++
++
++@pytest.fixture
++def own(monkeypatch, tmp_path):
++    """Our own movement as the list of movers names it (whatifs/movers.py): own.stands, and its file, whose bytes are its mark."""
++    import whatifs
++    m = types.ModuleType("whatifs.movers"); f = tmp_path / "ownmove.py"; f.write_text("1"); m.stands, m.file = False, f
++    m.own_stands = lambda: m.stands; m._own = lambda: types.SimpleNamespace(__file__=str(f)); monkeypatch.setitem(sys.modules, "whatifs.movers", m); monkeypatch.setattr(whatifs, "movers", m, raising=False); return m
++
++
++def paper(fid, n=0, **k): return {"id": fid, "short_id": "none: laid aside: x", "json": json.dumps({"id": fid, "title": fid, "closed": LAID, "begun": LAID, **k})}
++def idea(fid, laid=LAID): return {"id": "I" + fid, "short_id": "", "ts": LAID, "json": json.dumps({"title": fid, "state": "waiting", "kept": fid, "laid": laid})}
++def due(now): got = CF._again_due(now); return got and got[1]["kept"]
++
++
++# ------------------------------------------------------------------ way 1: the machine, inside the film's own cell and the month's stop
++def test_a_killed_film_with_room_in_its_cell_waits_for_the_new_month_in_its_own_place(moving, clock, quiet, setting, monkeypatch):      # noqa: F811
++    p, s, wd = moving([shot(n) for n in range(1, 31)]); desk = Moved(wd, s["painted"], lambda n, go: False); asked = []; setting("PAINT_ALIVE_USD", "5.5"); start = dt.datetime(2027, 1, 30, 3, tzinfo=dt.timezone.utc); now = [start]
++    monkeypatch.setattr(core, "now_utc", lambda: now[0]); monkeypatch.setattr(FM, "_meter", lambda: FM.free_usd() if now[0].month == 1 else 0.0); monkeypatch.setattr(FM, "credit_left", lambda: FM.stop_usd() - max(FM.used_usd(), FM._meter())); setting("FREE_MOTION_PAID_ON", "FALSE"); put("dead", 1.2, at=start); core.store().update(FM.TAB, "run", "dead", {"why": FM.KILLED})
++    for _n in range(12):
++        try: PA.step(p, s, {}, wd, take=machine(desk, asked), ask=desk.ask); break
++        except CF.Waits: assert "alive_killed" not in p and now[0].month == 1 and not asked; now[0] = core.parse_iso(p["after"])
++    assert now[0].month == 2 and asked and PA.share(s["painted"]["plans"], s["painted"]["alive"]) == 1.0 and not p.get("still") and FM.spent_usd("LOOKT") <= 5.5      # the month's stop was full: nothing was asked; the first visit of the new month made it whole
++
++
++def test_a_killed_film_comes_back_to_the_machine_only_where_its_cell_has_room(books, own, clock, setting, monkeypatch):      # noqa: F811
++    P, I, _c = books; P.append(paper("SC1", alive_killed={"own": ""})); I.append(idea("SC1")); setting("PAINT_ALIVE_USD", "5.5"); used = [5.4]; monkeypatch.setattr(FM, "spent_usd", lambda ep, rows=None: used[0])
++    monkeypatch.setattr(PA, "_open_row", lambda p: False); assert due(NOW) is None and due(FEB) is None      # what the killed job used counts: nothing goes past the cell, and a new month brings it nothing
++    used[0] = 1.0; assert due(NOW) == "SC1"
++    monkeypatch.setattr(FM, "spent_usd", lambda ep, rows=None: 1 / 0); assert due(NOW) is None      # nobody could read it
++    P[0] = paper("SC1", alive_killed=5.5); used[0] = 1.0; monkeypatch.setattr(FM, "spent_usd", lambda ep, rows=None: used[0]); assert due(NOW) == "SC1"      # a paper of the code before
++
++
++# ------------------------------------------------------------------ way 2: our own movement
++def test_our_own_movement_brings_a_killed_film_back_before_every_other(books, own, monkeypatch):      # noqa: F811
++    P, I, _c = books; monkeypatch.setattr(PA, "_cell_left", lambda p: False); monkeypatch.setattr(PA, "_open_row", lambda p: False)
++    P += [paper("SC0"), paper("SC1", alive_killed={"own": ""}), paper("SC2", laid_back="2027-01-03T00:00:00Z")]; I += [idea("SC0", "2027-01-01T04:00:00Z"), idea("SC1")]; monkeypatch.setattr(CF, "_ready", lambda: [{"id": "SC9"}])
++    assert due(NOW) is None and due(FEB) is None      # it does not stand yet
++    own.stands = True; mark = PA.own_mark(); assert mark and due(NOW) == "SC1"      # although another paper is ready and another film was laid aside longer
++    P[1] = paper("SC1", alive_killed={"own": mark}); assert due(NOW) is None      # it was not enough as it is written: no second try of the same ...
++    assert due(FEB) == "SC1"; own.file.write_text("2"); assert due(NOW) == "SC1"      # ... before a new month, or before it can do more
++    p = CF._revive((I[1], json.loads(I[1]["json"])), NOW); assert p["id"] == "SC1" and "alive_killed" not in p
++
++
++# ------------------------------------------------------------------ way 3: it waits with everything, in nobody's place
++def test_a_killed_film_whose_cell_is_used_up_makes_way_at_once_and_is_told_each_week(books, own, monkeypatch, setting):      # noqa: F811
++    from whatifs import facts as FCT, governor as G
++    P, I, cards = books; monkeypatch.setattr(CF, "_close", lambda q, why, t: P.append({"id": q["id"], "short_id": why, "json": json.dumps(dict(q, closed=core.iso(t)))})); monkeypatch.setattr(CF, "_voice_paid", lambda q: True)
++    setting("PAINTED_ON", "FALSE"); setting("COMIC_WEEK_FIRST", "1"); monkeypatch.setattr(G, "comic_month", lambda *a: 15); monkeypatch.setattr(G, "long_first", lambda *a: False); monkeypatch.setattr(FCT, "held", lambda now: False); monkeypatch.setattr(CF, "_full_by_hand", lambda: False); monkeypatch.setattr(CF, "_voice_rest", lambda now: False)
++    why = "its own machine money is used up"
++    for n in (1, 2):
++        p = {"id": f"SC{n}", "idea": "", "title": f"Film {n}", "begun": core.iso(T0), "alive_killed": {"own": ""}, "alive_held": {"why": why, "since": core.iso(T0)}}
++        assert CF._waited_out(p, f"only 10% of its views move ({why}): it waits with all it has", T0) and P[-1]["short_id"].startswith("none: laid aside")      # not a day later: one film is made at a time
++    assert CF.room(T0 + dt.timedelta(hours=1)) and CF.begun(T0) == 0      # two such films in a row are no two refused ones: the next film begins
++    assert len(cards) == 2 and all("Everything paid for it is kept" in t and "each new month" not in t for _k, t in cards)
++    from whatifs import digests as DG
++    week = [x for x in DG.own_lines(T0) if "in our own way" in x]; assert len(week) == 2 and "Film 1" in week[0] and all(json.loads(r["json"])["kept"] for r in I)
++    I.clear(); assert not [x for x in CF.lost_lines(T0)]
++
++
++def test_a_killed_film_for_which_nothing_more_comes_does_not_keep_its_place(monkeypatch):
++    left, killed, p = [False], [True], {"id": "SC1"}; monkeypatch.setattr(PA, "_cell_left", lambda q: left[0]); monkeypatch.setattr(PA, "_killed", lambda q: killed[0]); monkeypatch.setattr(PA, "_open_row", lambda q: False); no = {"why": "too many clips were refused"}
++    assert PA._spent_out(p, no, False) and not PA._spent_out(p, no, True) and not any(PA._spent_out(p, {"why": w}, False) for w in (PA.NO_MONEY[1], "no room for the one look at them"))      # a clip that came is an ask; where the look had no room it was not asked yet
++    left[0] = True; assert not PA._spent_out(p, no, False); left[0], killed[0] = False, False; assert not PA._spent_out(p, no, False) and PA._spent_out(p, {"why": PA.NO_MONEY[0]}, False)      # every other film as before
++
++
++def test_a_film_that_waits_for_another_reason_is_held_its_day_as_before(books, monkeypatch):      # noqa: F811
++    P, _I, _c = books; monkeypatch.setattr(CF, "_voice_paid", lambda q: True); monkeypatch.setattr(CF, "_dry", lambda q, n: False); p = {"id": "SC1", "title": "A", "alive_held": {"why": "the brake", "since": core.iso(T0)}}
++    assert CF._waited_out(p, "the brake", T0 + dt.timedelta(hours=23)) is None and not P
++
++
++# ------------------------------------------------------------------ a job killed on a month's last day
++def test_the_row_of_a_job_killed_on_the_months_last_day_is_closed_in_the_new_month(clock, setting, monkeypatch):      # noqa: F811
++    eve = dt.datetime(2027, 1, 31, 22, tzinfo=dt.timezone.utc); now, booked = [eve], []; monkeypatch.setattr(core, "now_utc", lambda: now[0]); setting("FREE_MOTION_PAID_ON", "TRUE"); monkeypatch.setattr(FM, "cost", lambda *a, **k: booked.append((round(a[3], 2), a[4])))
++    free = FM.free_usd(); put("old", free - 1.0, ep="A", at=eve); put("dead", 4.3, "open", at=eve); row_ = lambda run="dead": next(r for r in core.store().rows(FM.TAB) if r["run"] == run); monkeypatch.setattr(FM, "_meter", lambda: 0.4)
++    now[0] = eve + dt.timedelta(hours=6.9); FM.settle_dead(); assert row_()["state"] == "open"      # its job may still live, in the new month too
++    now[0] = eve + dt.timedelta(hours=7); assert FM.month() == "2027-02"; FM.settle_dead(); r = row_()
++    assert (r["state"], r["why"], r["month"], float(r["usd"])) == ("closed", FM.KILLED, "2027-01", 4.3) and booked == [(3.3, "LOOKT")]      # at its most: the new month's meter knows nothing of it. Booked is what January's free credit did not carry
++    assert FM.used_usd() == 0.0 and FM.spent_usd("LOOKT") == 4.3; FM.settle_dead(); assert len(booked) == 1
++    put("feb", 2.0, "open", at=now[0]); now[0] += dt.timedelta(hours=8); monkeypatch.setattr(FM, "_meter", lambda: None); FM.settle_dead(); assert row_("feb")["state"] == "open"
++    put("jan2", 1.0, "open", at=eve); core.store().update(FM.TAB, "run", "jan2", {"month": "2027-01"}); FM.settle_dead(); assert row_("jan2")["state"] == "closed" and row_("feb")["state"] == "open"      # a meter nobody can read keeps only the running month's rows
++    monkeypatch.setattr(FM, "_meter", lambda: 0.4); FM.settle_dead(); assert float(row_("feb")["usd"]) == 0.4
+diff --git a/tests/test_mend92_1jan.py b/tests/test_mend92_1jan.py
+index 38cd30e7..71610bc8 100644
+--- a/tests/test_mend92_1jan.py
++++ b/tests/test_mend92_1jan.py
+@@ -47,11 +47,9 @@ def test_a_film_whose_job_was_killed_at_the_machine_is_never_locked(moving, cloc
+     assert next(t for t in at if t >= FM.DEAD_H) < FM.DEAD_H + 2, at      # the next visit after its row can be settled, not twenty hours later: one film is made at a time
+     assert asked and at[-1] >= 7 and (r["state"], r["why"], float(r["usd"])) == ("closed", FM.KILLED, used) and not p.get("still"), (at, said, asked, r)      # its row stood at its most: the film was locked at its second visit, with no clip made
+     if whole: assert PA.share(s["painted"]["plans"], s["painted"]["alive"]) == 1.0 and "alive_held" not in p; return
+-    assert 0 < asked[-1][1] < 30 and p["alive_killed"] == 2.0 and p["alive_held"]["why"] in said[-1] and "killed job" in said[-1] and not quiet      # what the killed job used is truly gone: held with what it has, he is not told that it stays private
+-    done = []; monkeypatch.setattr(CF, "_voice_paid", lambda q: True); monkeypatch.setattr(CF, "_lay_aside", lambda q, why, t: done.append(why) or {"ok": False}); late = core.parse_iso(p["alive_held"]["since"]) + dt.timedelta(hours=PA.HELD_MOST_H)
+-    assert CF._waited_out(p, said[-1], late) and len(done) == 1
+-    back = {"kept": "LOOKT", "laid": core.iso(T0)}; monkeypatch.setattr(CF, "papers", lambda: [({"id": "LOOKT", "short_id": "none: laid aside"}, p), ({"id": "M", "short_id": "made: M"}, {"id": "M", "closed": core.iso(late)})])
+-    assert not CF._its_turn_again(back, late); setting("PAINT_ALIVE_USD", "3.0"); assert CF._its_turn_again(back, late); p.pop("alive_killed"); setting("PAINT_ALIVE_USD", "0"); assert CF._its_turn_again(back, late)      # it takes nobody's place for a day while nothing new can come of it
++    assert 0 < asked[-1][1] < 30 and p["alive_killed"] == {"own": ""} and p["alive_held"]["why"] in said[-1] and "killed job" in said[-1] and not quiet      # what the killed job used is truly gone: held with what it has, he is not told that it stays private
++    done = []; monkeypatch.setattr(CF, "_voice_paid", lambda q: True); monkeypatch.setattr(CF, "_lay_aside", lambda q, why, t: done.append(why) or {"ok": False}); late = core.parse_iso(p["alive_held"]["since"])
++    assert CF._waited_out(p, said[-1], late) and len(done) == 1      # at once: what comes of it is in tests/test_killed_ways_1jan.py
+ 
+ 
+ def test_a_killed_jobs_row_is_settled_by_the_meter_and_its_paid_part_is_booked(clock, setting, monkeypatch):
+diff --git a/whatifs/comicfilm.py b/whatifs/comicfilm.py
+index f3b56bc6..18cb122b 100644
+--- a/whatifs/comicfilm.py
++++ b/whatifs/comicfilm.py
+@@ -102,13 +102,15 @@ def _row_told(p):
+ def _its_turn_again(d, now):
+     """K53: may the idea of a film laid aside (_lay_aside) be taken again: a film was made since, or a new month began? Not one the brake stopped each time it came back: it would hold the one place for a day and ask nothing new."""
+     from whatifs import paintalive as PA
+-    if any(int(x.get("brake_again") or 0) >= BRAKE_AGAIN_MOST and _brake_stands(x) or x.get("alive_killed") and PA.film_usd() <= float(x["alive_killed"]) for _r, x in papers() if d.get("kept") and x.get("id") == d["kept"]): return False
+-    t = parse_iso(d.get("laid"))
+-    return not t or (now.year, now.month) > (t.year, t.month) or any(str(r.get("short_id") or "").startswith("made") and (parse_iso(x.get("closed")) or t) > t for r, x in papers())
++    old = next((x for _r, x in papers() if d.get("kept") and x.get("id") == d["kept"]), {}); t = parse_iso(d.get("laid")); later = not t or (now.year, now.month) > (t.year, t.month)
++    if old.get("alive_killed"): return PA.way_back(old, later)      # its machine money went with a killed job: no film made since and no new month alone brings it on
++    if int(old.get("brake_again") or 0) >= BRAKE_AGAIN_MOST and _brake_stands(old): return False
++    return later or any(str(r.get("short_id") or "").startswith("made") and (parse_iso(x.get("closed")) or t) > t for r, x in papers())
+ 
+ def _again_due(now):
+     """(row, its json) of the idea whose film was laid aside and whose turn has come again, the longest aside first; else None."""
+-    P = papers(); have = {d.get("id") for _r, d in P}
++    P = papers(); have = {d.get("id") for _r, d in P}; lost = {d.get("id") for _r, d in P if d.get("alive_killed")}
++    if first := sorted([(r, d) for r, d in ideas(now) if d.get("laid") and d.get("kept") in lost], key=lambda x: x[1]["laid"]): return first[0]      # a film a killed job stopped has its way back: before every other
+     back = max((t for _r, d in P if (t := parse_iso(d.get("laid_back")))), default=None)      # between two of them another film is made: a new month must not stand them all in a row
+     if back and (_ready() or _ordered() or _unwritten(now)) and not any(str(r.get("short_id") or "").startswith("made") and (parse_iso(d.get("closed")) or back) > back for r, d in P): return None
+     return next(iter(sorted([(r, d) for r, d in ideas(now) if d.get("laid") and d.get("kept") in have], key=lambda x: x[1]["laid"])), None)
+@@ -306,7 +308,7 @@ def _revive(w, now):
+     if d.pop("laid", None): old["laid_back"] = iso(now)
+     if old.pop("alive_brake", None): old["brake_again"] = int(old.get("brake_again") or 0) + 1      # its next go asks the ways that are left ("ways" in its archive); alive_days stays: by it the paid clips are read back
+     d.pop("kept")      # used up: the idea's row is written without it (_take), and only a new giving up for waiting names a paper again
+-    for k in ("closed", "stuck", "marks", "after", "ours", "pic_since", "pic_waited_h", "budget_sig", "idea_back", "owed", "over", "held_since", "alive_held", "alive_silent", "void_looks", "void_doors"): old.pop(k, None)
++    for k in ("closed", "stuck", "marks", "after", "ours", "pic_since", "pic_waited_h", "budget_sig", "idea_back", "owed", "over", "held_since", "alive_held", "alive_silent", "alive_killed", "void_looks", "void_doors"): old.pop(k, None)
+     if f"{old.get('out')}@{_of(old)}" in (old.get("asked_again") or ()): old.pop("out")      # a call two killed jobs lost is asked anew, inside the same stop
+     old.update(idea=row["id"], jobs=0, begun=iso(now), tries=int(old.get("tries") or 1) + 1)
+     if old.get("step") in AHEAD_STEPS: old.update(step="script", stock=True); old.pop("picked", None)      # a paper written ahead: the film writes it on, from what is kept
+@@ -4173,6 +4175,13 @@ def _months_money(why):
+     from whatifs import steward as STW
+     return why.startswith(("money", "no machine time")) or "money:" in why or STW.account_fault(why) == "money"
+ 
++def _lost_line(title): return f"The film '{title}' waits: a machine job that broke off used up its share of the film machine. Everything paid for it is kept, it takes no other film's place, and it goes on by itself as soon as its scenes can be moved in our own way. Nothing for you to do."
++
++def lost_lines(now=None):
++    """The weekly paper: each film that waits so, one line."""
++    wait = {d["kept"] for r in ST.rows(IDEA) if (d := _js(r)).get("state") == "waiting" and d.get("laid") and d.get("kept")}
++    return [_lost_line(d.get("title") or d["id"]) for _r, d in papers() if d.get("alive_killed") and d.get("id") in wait]
++
+ def _lay_aside(p, why, now, unseen=False):
+     """K53: a paid film that still waits WAIT_D days after it was held, not for the month's money: put aside with everything paid for kept - its idea keeps its paper ("kept", _revive) - so that the
+     next film begins. It is tried again after the next film is made and at each new month (_its_turn_again), and nothing of it is bought again. One plain card."""
+@@ -4188,9 +4197,9 @@ def _lay_aside(p, why, now, unseen=False):
+         p.pop("verdict", None); p["door"] = False
+         if str(next((r.get("status") for r in store().rows("Specials") if str(r.get("id")) == p["id"]), "")).startswith("FILE_HELD (no film verdict"): store().update("Specials", "id", p["id"], {"status": DOOR.NO_VERDICT})
+     _close(p, f"none: laid aside: {why}", now); log(f"comic film {p['id']}: laid aside, what is paid is kept, the last wait: {scrub(why)[:200]}", "WARN", p["id"])
+-    title = p.get("title") or p["id"]; brake = p["alive_brake"] if _brake_stands(p) else None; last = brake and int(p.get("brake_again") or 0) >= BRAKE_AGAIN_MOST
+-    key = f"comic_{'unseen' if unseen else 'brake_last' if last else 'brake' if brake else 'aside'}|{p['id']}"
+-    line = (f"Nobody could watch the film '{title}' yet, so it is not put up. It is asked again by itself." if unseen else
++    title = p.get("title") or p["id"]; lost = bool(p.get("alive_killed")); brake = p["alive_brake"] if not lost and _brake_stands(p) else None; last = brake and int(p.get("brake_again") or 0) >= BRAKE_AGAIN_MOST
++    key = f"comic_{'unseen' if unseen else 'lost' if lost else 'brake_last' if last else 'brake' if brake else 'aside'}|{p['id']}"
++    line = (f"Nobody could watch the film '{title}' yet, so it is not put up. It is asked again by itself." if unseen else _lost_line(title) if lost else
+             f"The film '{title}' is set aside: the machine that moves its pictures did not make them well enough ({brake.get('no')} of its first {brake.get('of')} scenes were refused). Everything paid for it is kept. The next film goes on by itself" + (", and this one waits until its pictures can be moved in another way." if last else ", and this one is tried again after that and at each new month.") if brake else
+             f"The film '{title}' is set aside for now: it could not go on. Everything paid for it is kept. The next film goes on by itself, and this one is tried again after that and at each new month. Nothing for you to do.")
+     try:
+@@ -4204,7 +4213,7 @@ def _waited_out(p, why, now, own=False):
+     """None = the film waits on; else it was given up (the run's record). own = the film's own stop stands in the way (Held), not the month's money."""
+     from whatifs import paintalive as PA
+     held = p.get("alive_held") if isinstance(p.get("alive_held"), dict) else {}
+-    if not own and str(held.get("why") or "-") in why and (since := parse_iso(held.get("since"))) and now - since >= dt.timedelta(hours=PA.HELD_MOST_H) and _voice_paid(p): return _lay_aside(p, why, now)      # it waits for a mend of its orders or its paintings, not for a day: the next film begins, this one keeps all it has
++    if not own and str(held.get("why") or "-") in why and (since := parse_iso(held.get("since"))) and now - since >= dt.timedelta(hours=0 if p.get("alive_killed") else PA.HELD_MOST_H) and _voice_paid(p): return _lay_aside(p, why, now)      # it waits for a mend of its orders or its paintings, not for a day: the next film begins, this one keeps all it has
+     if not _dry(p, now): return None
+     if not own and _voice_paid(p):      # held, with one plain card: it stays the film in the making, so it is finished first (over its own stop no money ever comes: K30's rule below)
+         from whatifs import flowplan as FP
+@@ -4615,7 +4624,8 @@ def week_most(now):
+ def room(now):
+     """May one more film be begun: inside the month's count and the week's pace, and not while the money used is ahead of the days (facts.held). One given up frees its place in the week; two given up in a row do not: whatever refuses them may refuse every film, and each is paid."""
+     from whatifs import facts as FCT, governor as G
+-    P = papers(); done = sorted(((parse_iso(d.get("closed")) or parse_iso(r.get("ts")) or now, str(r.get("short_id")).startswith("none")) for r, d in P if str(r.get("short_id") or "").split(":")[0] in ("made", "none")), key=lambda x: x[0])
++    P = [x for x in papers() if not (x[1].get("alive_killed") and str(x[0].get("short_id") or "").startswith("none"))]      # a film a killed job stopped holds nobody's place: it is no film that was refused
++    done = sorted(((parse_iso(d.get("closed")) or parse_iso(r.get("ts")) or now, str(r.get("short_id")).startswith("none")) for r, d in P if str(r.get("short_id") or "").split(":")[0] in ("made", "none")), key=lambda x: x[0])
+     row = len(done) > 1 and all(no for _t, no in done[-2:])
+     week = sum(1 for r, d in P if (_alive(r) or row and str(r.get("short_id") or "").startswith("none")) and (t := parse_iso(d.get("begun") or r.get("ts"))) and now - t < dt.timedelta(days=7))
+     from whatifs import paintalive as PA
+diff --git a/whatifs/digests.py b/whatifs/digests.py
+index 7a5a7f7c..5b568c06 100644
+--- a/whatifs/digests.py
++++ b/whatifs/digests.py
+@@ -222,9 +222,9 @@ def whole(now=None):
+ 
+ def own_lines(now=None):
+     """The open rows (23 Dec 2026): what the engine settled alone this week and he only reads - a line of the weekly mail, never a card. [] for nothing."""
+-    from whatifs import remake as RMK, topicroad as ROAD, makeup as MU, lifetime as LIFE, storycold as COLD, leavelook as LL, clickrules as CKR, longcold as LCOLD, marketeye as ME, worse as WS
++    from whatifs import remake as RMK, topicroad as ROAD, makeup as MU, lifetime as LIFE, storycold as COLD, leavelook as LL, clickrules as CKR, longcold as LCOLD, marketeye as ME, worse as WS, comicfilm as CF
+     out = []
+-    for name, fn in (("what was not at our best", WS.week_lines), ("the films refused twice", RMK.week), ("the things a viewer touches", ROAD.touch_line), ("what lapsed", MU.lapse_line), ("who stayed", LIFE.stayed_line), ("the ask", COLD.ask_said), ("where a stranger would leave", LL.week_line), ("the covers changed", CKR.week_lines), ("the long films' first shut door", LCOLD.week_lines), ("the market's new look", ME.week_line)):
++    for name, fn in (("what was not at our best", WS.week_lines), ("the films refused twice", RMK.week), ("the things a viewer touches", ROAD.touch_line), ("what lapsed", MU.lapse_line), ("who stayed", LIFE.stayed_line), ("the ask", COLD.ask_said), ("where a stranger would leave", LL.week_line), ("the covers changed", CKR.week_lines), ("the long films' first shut door", LCOLD.week_lines), ("the market's new look", ME.week_line), ("a film that waits for its movement", CF.lost_lines)):
+         try: out += fn(now)
+         except Exception as e: log(f"the weekly mail's line of {name} was not built: {scrub(e)[:120]}", "WARN")
+     return out
+diff --git a/whatifs/facts.py b/whatifs/facts.py
+index 24aec28b..0555f75c 100644
+--- a/whatifs/facts.py
++++ b/whatifs/facts.py
+@@ -108,7 +108,7 @@ def _films(now):
+     if not G.long_first(): return OFF
+     top, pace = G.comic_month(), CF.week_most(now); due, have = min(top, pace * now.day // 7), CF.begun(now); done = "nothing"
+     if now.day <= 7: have += sum(1 for r, d in CF.papers() if CF._alive(r) and (t := parse_iso(d.get("begun") or r.get("ts"))) and dt.timedelta(0) < now.replace(day=1, hour=0, minute=0, second=0, microsecond=0) - t <= dt.timedelta(days=7))      # 30 Dec 2026: films begun in the last week of the month before are this week's films; without them the first days of a month cried "behind"
+-    dropped = sum(1 for r, d in CF.papers() if str(r.get("short_id") or "").startswith("none") and (t := parse_iso(d.get("begun") or r.get("ts"))) and (t.year, t.month) == (now.year, now.month))
++    dropped = sum(1 for r, d in CF.papers() if str(r.get("short_id") or "").startswith("none") and not d.get("alive_killed") and (t := parse_iso(d.get("begun") or r.get("ts"))) and (t.year, t.month) == (now.year, now.month))
+     if due - have > 1:
+         done = _why_not(now) or _ask_door(now, "the next film")
+         extra = f"; {dropped} started and dropped this month" if dropped else ""
+diff --git a/whatifs/freemotion.py b/whatifs/freemotion.py
+index 48739798..7812d671 100644
+--- a/whatifs/freemotion.py
++++ b/whatifs/freemotion.py
+@@ -57,12 +57,16 @@ def booked_usd(but=""):
+ DEAD_H, KILLED = 7, "its job was killed"      # longer than any job lives (GitHub ends one after six hours): a row still open then is nobody's any more
+ def settle_dead():
+     """The rows of killed jobs, which nobody else ever closes: each stood at its order's most for good, and a film lost its machine money to it. It is closed at what the account's own meter has beyond the
+-    closed rows: never less than the run can have cost, never more than its most. Its paid part goes into the books. A meter nobody can read leaves them open."""
++    closed rows: never less than the run can have cost, never more than its most. Its paid part goes into the books. A meter nobody can read leaves them open. The meter knows the running month alone:
++    a row of a month before (a job killed on its last day) is closed at its most, and booked beside its own month's dollars."""
+     try:
+-        gone = [r for r in _rows() if r.get("state") == "open" and str(r.get("month")) == month() and (t := parse_iso(r.get("ts"))) and (now_utc() - t).total_seconds() >= DEAD_H * 3600]
+-        if not gone or (m := _meter()) is None: return
++        gone = [r for r in _rows() if r.get("state") == "open" and (t := parse_iso(r.get("ts"))) and (now_utc() - t).total_seconds() >= DEAD_H * 3600]
++        m = _meter() if any(str(r.get("month")) == month() for r in gone) else None
+         for r in gone:
+-            was = booked_usd(); usd = round(min(_n(r.get("usd"), CM.TAKES_USD_MOST), max(0.0, m - was)), 4)
++            mine = str(r.get("month")) == month(); was = booked_usd() if mine else sum(_n(x.get("usd"), CM.USD_RUN_MOST) for x in _rows() if str(x.get("month")) == str(r.get("month")) and x.get("state") != "open"); usd = _n(r.get("usd"), CM.TAKES_USD_MOST)
++            if mine and m is None: continue
++            if mine: usd = min(usd, max(0.0, m - was))
++            usd = round(usd, 4)
+             if store().update(TAB, "run", r["run"], {"state": "closed", "usd": usd, "why": KILLED, "closed": iso()}): _money(was, usd, r.get("ep"))
+     except Exception as e: log(f"the rows of killed machine jobs were not closed ({type(e).__name__}): they stay at their most", "WARN")
+ 
+diff --git a/whatifs/paintalive.py b/whatifs/paintalive.py
+index 3374c485..0c90a8cb 100644
+--- a/whatifs/paintalive.py
++++ b/whatifs/paintalive.py
+@@ -1551,6 +1551,7 @@ def _stopped(p):
+     return "" if MV.paid(p) else _braked(p)
+ 
+ 
++NO_LOOK = "no room for the one look at them"
+ NO_MONEY = ("no room in this month's machine money", "it had to wait after it had asked")      # order's and step's words for a purse that is empty now
+ def _rest_h(known, shut, silent=0):
+     """The hours until a film's next ask. Long only where waiting brings something: the machine is shut to us, brought nothing home so many visits in a row (silent), or the month's money for it has no room now. A refused clip is asked for again at the next visit."""
+@@ -1568,14 +1569,41 @@ def _open_row(p):
+     except Exception: return False
+ 
+ 
+-def _spent_out(p, known):
+-    """Is the film's OWN machine money used up (PAINT_ALIVE_USD, counted over every month), so that no day and no new month brings another clip?"""
++def _cell_left(p):
++    """Has the film's own machine money (PAINT_ALIVE_USD, counted over every month and with what a killed job used) still room for one start and one scene?"""
+     from whatifs import cloud_motion as CM, freemotion as FM
+-    if known.get("why") != NO_MONEY[0]: return False
++    return film_usd() - FM.spent_usd(p["id"]) >= scene_usd() + CM.takes_s([], False) * CM.RATE * 1.15
++
++
++def own_mark():
++    """Our own movement as it is written now (whatifs/ownmove.py, asked by paintalive.order through the list of movers), as a mark; "" = it does not stand, or the cell MOVERS does not name it."""
+     try:
+-        if _open_row(p): return False      # a killed job's row stands at its most until it is settled (freemotion.settle_dead)
+-        return film_usd() - FM.spent_usd(p["id"]) < scene_usd() + CM.takes_s([], False) * CM.RATE * 1.15
+-    except Exception: return False      # what it has used could not be read: it asks again
++        from whatifs import movers as MV
++        if not MV.own_stands(): return ""
++        with open(MV._own().__file__, "rb") as f: return hashlib.sha256(f.read()).hexdigest()[:12]
++    except Exception: return ""
++
++
++def way_back(p, new_month):
++    """Can a film whose machine money went with a killed job (_killed) go on? By the machine where its cell has room again; by our own movement, when that is new to it, or once a month where it was not enough before."""
++    was = p.get("alive_killed"); own = own_mark()
++    try: left = not _open_row(p) and _cell_left(p)
++    except Exception: left = False      # nobody could read what it has used: it stays where it is
++    return bool(left or own and (new_month or own != (was.get("own") if isinstance(was, dict) else "")))
++
++
++def _used_up(p):
++    """Is its own machine money used up, and no killed job's row still open (it stands at its most until it is settled, freemotion.settle_dead)? What could not be read is not used up: it asks again."""
++    try: return not _open_row(p) and not _cell_left(p)
++    except Exception: return False
++
++
++def _spent_out(p, known, real=True):
++    """Is the film's OWN machine money used up (PAINT_ALIVE_USD, counted over every month), so that no day and no new month brings another clip?
++    For a film a killed job emptied that holds too where its visit had another reason and no clip came to be judged (real): our own movement was asked for it and brought nothing."""
++    from whatifs import movers as MV
++    if known.get("why") != NO_MONEY[0] and (real or known.get("why") in (*NO_MONEY, NO_LOOK) or not _killed(p) or MV.paid(p)): return False      # a bought maker stands behind it: only order says when that one has nothing left to take either (NO_MONEY), not a visit without time or without a judge
++    return _used_up(p)
+ 
+ 
+ def _killed(p):
+@@ -1611,7 +1639,7 @@ def _enough(p, painted, known, lines=(), more=None):
+         h = _rest_h(known, shut, p["alive_silent"])
+         if h > ASK_REST_H and _open_row(p): h = ASK_REST_H      # a killed job's row is settled after some hours: the film is there when it is, for each rest holds every film
+         wait(f"{1 - s:.0%} of its views do not move yet ({why}): the rest is asked for again " + (f"in {h:.0f} hours, when the machine may be open again" if h > ASK_REST_H else "at the next visit") + (f", ask {asks} of {DAYS_MOST}" if real else f"; no clip came to be judged, {asks} asks were made"), h)
+-    if out_ := _spent_out(p, known): asks = p["alive_asks"] = max(asks, DAYS_MOST); why = known["why"] = "its own machine money is used up"      # this visit is its last: told by its neighbours where they can, else private with its card
++    if out_ := _spent_out(p, known, real): asks = p["alive_asks"] = max(asks, DAYS_MOST); why = known["why"] = "its own machine money is used up"      # this visit is its last: told by its neighbours where they can, else private with its card
+     late = more and not p.get("other_asked") and SH.time_left_min() is not None and SH.time_left_min() < MINUTES      # its last ask needs an hour of its own
+     if not out_ and (asks if s < MOVING_LEAST else p["alive_days"]) <= DAYS_MOST and (late or _left(painted, known)): p.pop("alive_held", None); again()      # a film that moves enough waits for no more real asks: a shut machine holds it only so many visits
+     if more and not shut and (not p.get("other_asked") or asks < DAYS_MOST):
+@@ -1626,8 +1654,8 @@ def _enough(p, painted, known, lines=(), more=None):
+         known.pop("cut")
+         if more and _left(painted, known, "o"): p.pop("alive_held", None); again()
+         _hold(p, why); wait(f"only {s:.0%} of its views move and nothing more can be asked for them ({why}): it waits for a mend")
+-    if out_ and _killed(p):      # its machine money went with a killed job, by no fault of its pictures: held with all it has, then laid aside, and not taken again until PAINT_ALIVE_USD is higher (comicfilm._its_turn_again); never locked
+-        known.pop("cut"); p["alive_killed"] = film_usd(); _hold(p, why); wait(f"only {s:.0%} of its views move and a killed job used its share ({why}): it waits with all it has")
++    if (out_ or _used_up(p)) and _killed(p):      # its machine money went with a killed job, by no fault of its pictures, and no month brings it back: laid aside at once with all it has (comicfilm._waited_out), in nobody's place, until there is a way to go on (way_back); never locked
++        known.pop("cut"); p["alive_killed"] = {"own": own_mark()}; _hold(p, why); wait(f"only {s:.0%} of its views move and a killed job used its share ({why}): it waits with all it has")
+     from whatifs import lookfirst as LF
+     p["still"], p["still_by"], p["still_sign"] = True, "clips", LF.sign(); p.pop("alive_held", None); CF._keep(p)      # still_sign: how its orders were written (comicfilm._unmoved)
+     try:
+@@ -1742,7 +1770,7 @@ def step(p, script, v, wd, take=None, ask=None):
+                 CF._pays(p, "the look at its moving pictures", looks_inr(_lots(painted, had), isinstance(painted.get("flow"), dict)), "pictures")
+                 PF.fetch_fields(script, wd, p); p["alive_asked"] = True; CF._keep(p)      # its own mark and not CF._sent: a call that went out is asked twice there and then holds its film, this one may do neither
+                 known = order(p, script, wd, take, ask, had=had)
+-            except CF.Held: known = {**(had or {}), "why": brake or "no room for the one look at them"}
++            except CF.Held: known = {**(had or {}), "why": brake or NO_LOOK}
+             except CF.Waits:
+                 if not p.get("alive_asked"): raise      # the month's own door, before anything was asked
+                 known = {**_paid(p, had), "why": "it had to wait after it had asked"}

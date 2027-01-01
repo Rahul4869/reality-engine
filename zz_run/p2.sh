@@ -1,0 +1,6 @@
+export WI_FAKE=1 PYTHONUTF8=1; T="python -m pytest -q -p no:cacheprovider --tb=short --show-capture=no"; R=$PWD; pip install -q pytest-xdist >/dev/null 2>&1
+git fetch -q --depth 1 "https://github.com/$GITHUB_REPOSITORY" d7f2bd83f5c3fa72c727fec158ccdec1d57a25b5 && git worktree add -q --detach ../base FETCH_HEAD && cp tests/test_movers_1jan.py ../base/tests/ && echo "BASE $(git -C ../base rev-parse --short HEAD)"
+echo "=== 4 the neighbours"
+N="tests/test_read4_31dec.py tests/test_motion_purse_1jan.py"; for w in alive lookfirst great_30 dead_ends k30_still mend92 k23_ k26_ k38 paintalive flowplan free_takes freemotion scenecut comicfilm unwatched m0_ s1d_ docs_current standards jobk22 job66 switch_on decided stage1 papermend oneorder smooth killed clip_ makers scout filmmodels; do N="$N $(ls tests/test_*$w*.py 2>/dev/null)"; done; N=$(echo $N | tr ' ' '\n' | sort -u); echo $N | wc -w
+timeout 2400 $T -n 4 --dist loadfile $N 2>&1 | grep -v "moov\|ERROR:0" > out/near.txt; grep -E "^(FAILED|ERROR)|passed|failed" out/near.txt | cut -c1-240
+echo "=== 5 the same failures on 92?"; F=$(grep -oE "^FAILED tests/[^ ]+" out/near.txt | cut -c8- | grep -v test_movers | head -40); [ -z "$F" ] || (cd ../base && $T $F 2>&1 | grep -E "^(FAILED|ERROR)|passed|failed" | cut -c1-200)
