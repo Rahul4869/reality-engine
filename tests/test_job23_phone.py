@@ -9,7 +9,7 @@ import subprocess
 import pytest
 
 PAGE = "mission_control/mission_control.html"
-TITLES = ("h1", "h2", "h3", "h4", ".top h1", ".sec-head h2", ".nd .sec-head h2", ".nd-info h2", ".nd-row h3", ".card h3", ".case h3", ".glance .gh",
+TITLES = ("h1", "h2", "h3", "h4", ".top h1", ".sec-head h2", ".nd .sec-head h2", ".hx-sec > h2", ".nd-row h3", ".card h3", ".case h3", ".glance .gh",
           "details.fold > summary", ".sub", ".option-title", ".nmain b", ".lrow .lt b", ".bal h4")
 TAPS = (".btn", "nav.tabs button", ".icon-btn", ".toggle", ".stepper button", ".thumb", ".mode", ".nmain", ".lrow", ".glance .gh", "details.fold > summary",
         "details.inline > summary", ".nd-more summary", ".nd-btns .btn", "select.choose", ".say input", ".say button")
@@ -59,9 +59,9 @@ def test_every_line_is_at_least_13_px_and_every_title_at_least_15():
     assert "13px" in _prop(css, "small", "font-size")                                                     # a <small> is never shrunk under 13 by the size it sits in
     short = {t: _prop(css, t, "font-size") for t in TITLES}
     assert all(all((_px(v) or 0) >= 15 for v in vs) for vs in short.values()), short
-    assert all(short[t] for t in (".sec-head h2", ".nd-info h2", ".nd .sec-head h2", ".nd-row h3", ".glance .gh", "details.fold > summary")), short
-    cut = html.replace(".nd-info h2 { font-size: 15px;", ".nd-info h2 { font-size: 13px;")                   # the rule reads the sheet: a smaller title is caught
-    assert cut != html and any((_px(v) or 0) < 15 for v in _prop(_css(cut), ".nd-info h2", "font-size"))
+    assert all(short[t] for t in (".sec-head h2", ".hx-sec > h2", ".nd .sec-head h2", ".nd-row h3", ".glance .gh", "details.fold > summary")), short
+    cut = html.replace(".hx-sec > h2 { margin: 0 0 10px; font-size: 17px;", ".hx-sec > h2 { margin: 0 0 10px; font-size: 13px;")                   # the rule reads the sheet: a smaller title is caught
+    assert cut != html and any((_px(v) or 0) < 15 for v in _prop(_css(cut), ".hx-sec > h2", "font-size"))
     cut = html.replace(".tag { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; padding: 2px 8px; border-radius: 8px; font-size: 13px;",
                        ".tag { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; padding: 2px 8px; border-radius: 8px; font-size: 11px;")
     assert cut != html and _small_fonts(cut) == [(".tag", "11px")]
@@ -91,8 +91,8 @@ def test_nothing_in_the_list_pushes_the_page_sideways():
     and are never wider than the row; nothing on the page is wider than a 320 px phone outside a wide-screen block."""
     css = _css()
     assert "normal" in _prop(css, ".nd-btns .btn", "white-space") and "100%" in _prop(css, ".nd-btns .btn", "max-width")
-    for sel in (".nd", ".nd-row", ".nd-info", ".nd-line span"): assert "0" in _prop(css, sel, "min-width"), sel
-    for sel in (".nd-row", ".nd-info", ".nd-line span"): assert "anywhere" in _prop(css, sel, "overflow-wrap"), sel
+    for sel in (".nd", ".nd-row", ".hx-sec", ".nd-line span"): assert "0" in _prop(css, sel, "min-width"), sel
+    for sel in (".nd-row", ".hx-list li", ".nd-line span"): assert "anywhere" in _prop(css, sel, "overflow-wrap"), sel
     from tests.test_v12_owner_face import _wide
     assert _wide(css) == []
 
