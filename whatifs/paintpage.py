@@ -150,15 +150,19 @@ def mend(p, script, great=()):
     big = [s for s in sheets if s.get("layout") in SPOTS and s.get("ready") and not s.get("mends")]; n = sum(len(s.get("fields") or ()) + sum(1 for m in s.get("mend") or () if m.get("lost")) for s in big); bad = sum(len(s.get("mend") or ()) for s in big)
     if n >= 12 and bad > BAD_MOST * n and said(want()):
         set_setting(SAID, f"{want()} no {p['id']} {iso(now_utc())}"); log(f"comic film {p['id']}: {bad} of the {n} pictures on its large pages were wrong: the next films stay with four", "WARN", p["id"])
-    by = {FP.field(s["n"]): s for s in painted["flow"].get("scenes") or []}; rows = {}
+    by = {FP.field(s["n"]): s for s in painted["flow"].get("scenes") or []}; rows = {}; seen = set()      # seen = what an eye found wrong; the rest were only cut off by their fields
     for s in sheets:
         for m in s.get("mend") or ():
             name = str(m.get("name"))
             if name.endswith(FP.THEN): continue      # a second pose that came out wrong is left out, its scene stays as it is
             name = name if name in by else name[:-2]      # a second choice is the scene's own picture
+            if name in by and not m.get("cut"): seen.add(name)
             if name in by and (m.get("lost") or name not in rows): rows[name] = {**m, "name": name, "great": s.get("id") in great}
     have = {str(f.get("name")) for s in sheets if s.get("ready") for f in s.get("fields") or ()}
     for m in rows.values(): m["lost"] = m["name"] not in have and m["name"] + "_b" not in have
+    rows = {n: m for n, m in rows.items() if n in seen or m["lost"]}      # K96 2: a cut picture whose scene has its other view takes that one
+    if rows and not set(rows) & seen:      # no page is ordered for cut pictures alone (they begin from the nearest painting, flowplan.shots); only the film's first picture is bought by itself
+        first = next(iter(by)); rows = {first: rows[first]} if first in rows else {}
     painted["mended"] = len(rows)
     if not rows: return False
     opens = lambda m: float(by[m["name"]].get("t0") or 0) < 60.0

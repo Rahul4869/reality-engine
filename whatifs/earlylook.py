@@ -313,15 +313,21 @@ def _petty(p, wd, painted, by, weak):
     return out
 
 
+LIFTED = "lifted"      # K96 5: a word in the painting's own file (a PNG text) once it was made lighter; it goes with the file through the store
+
+
 def _lift(p, wd, painted, name):
-    """A dark painting made lighter on its own file, and kept under its name (the newest of a name is the one fetched)."""
+    """A dark painting made lighter on its own file, once however many scenes show it, and kept under its name (the newest of a name is the one fetched)."""
     from whatifs import skins as SK
     pic = os.path.join(wd, str((painted["fields"].get(name) or {}).get("pic") or "?"))
     try:
         from PIL import Image
-        with Image.open(pic) as im: out = im.point([round(255 * (i / 255.0) ** 0.75) for i in range(256)] * (len(im.getbands()) if im.mode in ("RGB", "L") else 3) + ([*range(256)] if im.mode == "RGBA" else [])) if im.mode in ("RGB", "RGBA", "L") else None
+        from PIL.PngImagePlugin import PngInfo
+        with Image.open(pic) as im:
+            if im.info.get(LIFTED): return
+            out = im.point([round(255 * (i / 255.0) ** 0.75) for i in range(256)] * (len(im.getbands()) if im.mode in ("RGB", "L") else 3) + ([*range(256)] if im.mode == "RGBA" else [])) if im.mode in ("RGB", "RGBA", "L") else None
         if out is None: return
-        out.save(pic); SK._keep(os.path.basename(pic), pic)
+        mark = PngInfo(); mark.add_text(LIFTED, "1"); out.save(pic, pnginfo=mark); SK._keep(os.path.basename(pic), pic)
     except Exception as e: log(f"comic film {p['id']}: a dark painting was not lifted ({type(e).__name__}: {scrub(e)[:80]})", "WARN", p["id"])
 
 

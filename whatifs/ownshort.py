@@ -370,9 +370,11 @@ def paint(ep, script, wd, st, keep, buy=None, look=None):
     from whatifs import flowplan as FP, paintbuy as PB, sellers as SL
     flow = script["painted"]["flow"]; up = st.setdefault("flow_up", {"fields": {}, "tried": {}})
     cast = FP.cast_sheets(FP.felt(flow["people"], script["rows"], (), script.get("paper")))
-    sheets = cast + FP.scene_sheets(flow["scenes"], flow["people"], tall=True, power=flow.get("power_look")); FP.of_kind(sheets, script.get("paper"))
+    sheets = cast + FP.scene_sheets(flow["scenes"], flow["people"], tall=True, power=flow.get("power_look"))
+    first = FP.field(flow["scenes"][0]["n"]); alone = dict(FP.scene_sheets(flow["scenes"][:1], flow["people"], tall=True, power=flow.get("power_look"))[0], id="flow_first"); FP.of_kind(sheets + [alone], script.get("paper"))
     pay = buy or (lambda kind, text, _ep, path, refs=(): SL.buy(kind, text, ep, path, refs=refs))      # booked on its own id
-    for sh in sheets:
+    for sh in sheets + [alone]:      # K96 2: alone = only for the first picture, cut off by its field and with no other view of its scene
+        if sh is alone and not (first in up.get("cut", ()) and not {first, first + "_b"} & set(up["fields"])): continue
         if up["tried"].get(sh["id"], 0) >= 2 or all(f["name"] in up["fields"] for f in sh["fields"]): sh["ready"] = sh["id"] in up.get("ready", []); continue
         if not fits(ep, PB.sheet_inr()): log(f"own Short {ep}: no room for the sheet {sh['id']} under its stop", "WARN", ep); break
         up["tried"][sh["id"]] = up["tried"].get(sh["id"], 0) + 1; keep()
@@ -380,7 +382,7 @@ def paint(ep, script, wd, st, keep, buy=None, look=None):
         rec = PB.sheet_ready(ep, dict(sh, text=FP.order(sh, [c for c, _f in with_]), refs=[("", f) for _c, f in with_]), wd, buy=pay, pays=lambda need: fits(ep, need), look=look, tally=(up, keep))
         if rec.get("ready"):
             sh["ready"] = True; up.setdefault("ready", []).append(sh["id"]); up["tried"][sh["id"]] = 2
-            up["fields"].update({f["name"]: os.path.relpath(f["file"], wd).replace(os.sep, "/") for f in rec.get("fields") or [] if f.get("ok")}); keep()
+            up["fields"].update({f["name"]: os.path.relpath(f["file"], wd).replace(os.sep, "/") for f in rec.get("fields") or [] if f.get("ok")}); up.setdefault("cut", []).extend(rec.get("cut") or ()); keep()
         else: log(f"own Short {ep}: its sheet {sh['id']} is not usable: {rec.get('fault')}", "WARN", ep)
     script["painted"]["sheets"] = sheets
     return {k: {"pic": v} for k, v in up["fields"].items()}

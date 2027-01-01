@@ -17,6 +17,7 @@ SEVEN, SEVEN_MOST, SEVEN_SHARE = ("premise", "want", "turn", "end", "opening", "
 SAID.update(premise="its promise", world="its world", colours="its main colours")
 ASK = ('\nAlso "run", how the film runs, at most 50 words in all, plain words and no names: {"against": "who stands against him", "place": "where most of it plays", '
        '"wrong": "what goes wrong first", "turn": "the great turn", "end": "how it ends"}.')
+MEND_ASK = ASK + " Give it with every mend, written for the plot as mended."      # K96: the mend's order asks for it too, in its one answer
 ANEW = "Keep the promise of the title; another place, another turn, another end than in {}."
 WORDS = ("look", "look_no", "told_act1", "act1")      # the Book's keys of words already divided from a telling or written from a plot
 KEPT = ("premise", "opening", "world", "colours")      # job 120: of SEVEN, what a new telling keeps (ANEW keeps the promise; the idea's world, colours and opening stay): a likeness in these alone is no reason to tell anew
@@ -255,9 +256,14 @@ def openings(script, voice, picked, before=()):
     return out + late
 
 
+def free_whatif(script, before):
+    """True = no piece of `before` opens on "What if": the stranger's mend may lay the film's line before one more Short."""
+    return not on() or not any(_opens(script, c).startswith("what if ") for c in before if "i" in c)
+
+
 def kept_of(st):
-    """The pieces of a film's Shorts that stand: made (their kept paper) and queued."""
-    return [x["kept"] for x in st.get("made") or [] if x.get("kept")] + list(st.get("plan") or [])
+    """The pieces of a film's Shorts that stand: made (their kept paper, or where they began once that is cleared away) and queued."""
+    return [k for x in st.get("made") or [] if (k := x.get("kept") or x.get("opens"))] + list(st.get("plan") or [])
 
 
 # ------------------------------------------------------------------ 5. the record

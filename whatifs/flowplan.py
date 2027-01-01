@@ -1532,12 +1532,15 @@ def _short(lid, script, p, ups, src, lost, keep, fits, buy, look):
         if not fits(one): log(f"the upright scenes of {ep}: no room for the sheet {sh['id']} under the film's stop", "WARN", ep); return False
         up["tried"][sh["id"]] = up["tried"].get(sh["id"], 0) + 1; keep(); cast = refs(lid, src, sh, (script.get("painted") or {}).get("sheets"))
         rec = PB.sheet_ready(ep, dict(sh, text=order(sh, [c for c, _f in cast]), refs=[("", f) for _c, f in cast], beside=[wide(f) for f in sh["fields"]]), src, buy=pay, pays=lambda need: fits(need), look=look, tally=(up, keep))
-        if rec.get("ready"): up["fields"].update({f["name"]: os.path.relpath(f["file"], src).replace(os.sep, "/") for f in rec["fields"] if f.get("ok")}); up["tried"][sh["id"]] = 2; keep()      # taken, also with a field left out: never looked at or paid again
+        if rec.get("ready"): up["fields"].update({f["name"]: os.path.relpath(f["file"], src).replace(os.sep, "/") for f in rec["fields"] if f.get("ok")}); up.setdefault("cut", []).extend(rec.get("cut") or ()); up["tried"][sh["id"]] = 2; keep()      # taken, also with a field left out: never looked at or paid again
         else: log(f"the upright sheet {sh['id']} of {ep} is not usable: {rec.get('fault')}", "WARN", ep)
         return True
     for sh in sheets:
         if not paint(sh): break
-    gone = [s for s in scenes if not has(s["n"]) and any(up["tried"].get(sh["id"], 0) >= 2 and any(f["name"] in up["fields"] for f in sh["fields"]) for sh in sheets if any(f["name"] == field(s["n"], "up_") for f in sh["fields"]))][:4]
+    gone = [s for s in scenes if not has(s["n"]) and any(up["tried"].get(sh["id"], 0) >= 2 and any(f["name"] in up["fields"] for f in sh["fields"]) for sh in sheets if any(f["name"] == field(s["n"], "up_") for f in sh["fields"]))]
+    # K96 2: one only cut off by its field is not painted again for that: the wide film's painting of its scene serves. One whose wide view is borrowed joins the page ordered anyway; the Short's first picture alone may be bought by itself.
+    cut = [s for s in gone if field(s["n"], "up_") in up.get("cut", ())]; bare = [s for s in cut if begin_[s["n"]][1]["flow"].get("lent")]; gone = [s for s in gone if s not in cut]
+    gone = (gone + bare)[:4] if gone else [s for s in bare if s is scenes[0]]
     if gone:      # left out as wrong while its neighbours were right: painted once more, one sheet a Short; wrong again = the wide painting serves
         more = dict(scene_sheets(gone, flow["people"], pre="up_", tall=True, power=flow.get("power_look"))[0], id="up_again"); of_kind([more], script.get("paper"))
         if paint(more): up["tried"]["up_again"] = 2; keep()      # no room today is no try

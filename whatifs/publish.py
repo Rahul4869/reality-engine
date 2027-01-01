@@ -723,6 +723,8 @@ def iso_seconds(text):
 ROUND = {}                  # empty outside a round: every read then asks for its one video, as before
 LOOK_S = 11 * 60            # of the tick job's 15 minutes: after this, looking stops and what is left comes first next round
 REST_D, REST_H = 14, 24     # a settled video older than REST_D days is looked at once in REST_H hours
+NOT_OURS_H = 24             # an id YouTube refused as not ours is left out of the shared call for so long (cell LOOK_STATE, "bad")
+RECENT_S = 120              # the HD gate decides on a shared answer no older than this
 SHARED_PARTS = "snippet,status,processingDetails,contentDetails,paidProductPlacementDetails,localizations,statistics"      # yt_read's parts and yt_views' statistics
 _clock = time.monotonic
 
@@ -732,14 +734,15 @@ def round_start():
     try:
         was = json.loads(S("LOOK_STATE") or "{}"); day = dict(was.get("day") or {}); owed = list(was.get("owed") or [])
         day = {v: x for v, x in day.items() if (t := parse_iso(x[0])) and (now_utc() - t).total_seconds() < REST_H * 3600}      # a broken cell is an empty one: the round never stops on it
-    except Exception: day, owed = {}, []
-    ROUND.update(t0=_clock(), got={}, alone=set(), known=None, day=day, owed=owed)
+        bad = {v: x for v, x in dict(was.get("bad") or {}).items() if (t := parse_iso(x)) and (now_utc() - t).total_seconds() < NOT_OURS_H * 3600}
+    except Exception: day, owed, bad = {}, [], {}
+    ROUND.update(t0=_clock(), got={}, at={}, alone=set(), known=None, day=day, owed=owed, bad=bad, halved=False)
 
 def round_end():
     """The tick ends: what it had no time for and what rests is written down; nothing is shared past this line. Never raises."""
     if not ROUND: return
     try:
-        new = {k: v for k, v in (("day", ROUND["day"]), ("owed", ROUND["owed"][-200:])) if v}
+        new = {k: v for k, v in (("day", ROUND["day"]), ("owed", ROUND["owed"][-200:]), ("bad", dict(list(ROUND["bad"].items())[-300:]))) if v}
         new = json.dumps(new, separators=(",", ":"))
         if new != (S("LOOK_STATE") or "{}"): set_setting("LOOK_STATE", new)
     except Exception as e: log(f"what this round did not look at was not written down: {scrub(e)[:120]}", "WARN")
@@ -767,6 +770,11 @@ def fresh(vid):
     """From here to the round's end `vid` is asked for alone: we write to it, or the next write or publishing rests on the answer."""
     if ROUND: ROUND["alone"].add(str(vid)); ROUND["got"].pop(str(vid), None)
 
+def recent(vid):
+    """A shared answer on `vid` read more than RECENT_S seconds ago is not decided on: the video is asked for alone (1 quota unit, counted here)."""
+    v = str(vid)
+    if ROUND and v in ROUND["got"] and _clock() - ROUND["at"][v] > RECENT_S: _yt_units(1, "videos read"); fresh(v)
+
 def resting(vid, what):
     """True = the settled video was looked at for `what` within REST_H hours and there was nothing to do."""
     x = (ROUND.get("day") or {}).get(str(vid))
@@ -791,21 +799,38 @@ def _known():
         ROUND["known"] = [i for i in dict.fromkeys(ids) if i]
     return ROUND["known"]
 
+def _not_ours(r):
+    """YouTube's 403 "forbidden": the owner's parts were asked of a video that is not ours. A used-up quota is a 403 too, under its own reason."""
+    if r.status_code != 403: return False
+    try: return "forbidden" in {x.get("reason") for x in r.json()["error"]["errors"]}
+    except Exception: return False
+
+def _shared(ids, half=False):
+    """One videos.list of `ids` (1 quota unit) into the round's shared answer; what it does not answer is asked for alone. One video that is not ours makes
+    YouTube refuse the whole call: it is asked again in two halves, down to that one id (once a round), and the id is left out of the calls for NOT_OURS_H hours."""
+    try:
+        _yt_units(1, "videos read"); t = _clock()
+        r = requests.get(YT + f"videos?part={SHARED_PARTS}&id={','.join(ids)}", headers=gheaders(), timeout=30)
+        if r.status_code >= 300:
+            _yt_seen(r)
+            if _not_ours(r):
+                if len(ids) == 1: ROUND["bad"][ids[0]] = iso()
+                elif half or not ROUND["halved"]:
+                    ROUND["halved"] = True; m = len(ids) // 2
+                    _shared(ids[:m], True); _shared(ids[m:], True); return
+            raise RuntimeError(f"HTTP {r.status_code}")
+        got = {str(i["id"]): i for i in r.json()["items"]}
+        ROUND["got"].update({i: got.get(i) for i in ids}); ROUND["at"].update(dict.fromkeys(ids, t))
+    except Exception as e:
+        log(f"the shared look at {len(ids)} videos failed, each is asked for alone: {scrub(e)[:120]}", "WARN"); ROUND["alone"].update(ids)
+
 def _videos(vid, part):
     """videos.list of one video, as {"items": [...]}. In a round it comes from the answer shared with up to 49 others (1 quota unit a call);
-    outside one, after `fresh`, or when the shared call was not answered, the video is asked for alone."""
+    outside one, after `fresh`, for a video that is not ours, or when the shared call was not answered, the video is asked for alone."""
     v = str(vid)
-    if ROUND and v not in ROUND["alone"]:
+    if ROUND and v not in ROUND["alone"] and v not in ROUND["bad"]:
         if v not in ROUND["got"]:
-            ids = [v] + [i for i in _known() if i != v and i not in ROUND["got"] and i not in ROUND["alone"] and i not in ROUND["day"]][:49]
-            try:
-                _yt_units(1, "videos read")
-                r = requests.get(YT + f"videos?part={SHARED_PARTS}&id={','.join(ids)}", headers=gheaders(), timeout=30)
-                if r.status_code >= 300: _yt_seen(r); raise RuntimeError(f"HTTP {r.status_code}")      # one video that is not ours makes YouTube refuse the owner's parts (403)
-                got = {str(i["id"]): i for i in r.json()["items"]}
-                ROUND["got"].update({i: got.get(i) for i in ids})
-            except Exception as e:
-                log(f"the shared look at {len(ids)} videos failed, each is asked for alone: {scrub(e)[:120]}", "WARN"); ROUND["alone"].update(ids)
+            _shared([v] + [i for i in _known() if i != v and i not in ROUND["got"] and i not in ROUND["alone"] and i not in ROUND["day"] and i not in ROUND["bad"]][:49])
         if v in ROUND["got"]: return {"items": [x for x in (ROUND["got"][v],) if x]}
     return requests.get(YT + f"videos?part={part}&id={vid}", headers=gheaders(), timeout=30).json()
 
