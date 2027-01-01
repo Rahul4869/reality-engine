@@ -63,6 +63,32 @@ def test_the_lifted_mix_lays_a_dull_blow_after_the_words_beginning(tmp_path, mon
     from whatifs import storysound as SS
     monkeypatch.setattr(SS, "stroke", lambda name, x, pitch=0: 0.0)
     mix = _files(tmp_path); x = np.zeros(int(0.2 * SS._SR)); x[0] = 1.0
-    SO.LAST.update(blows=[{"t": 1.0, "name": "thud", "deep": False, "pitch": 0, "under": SO.LIFT_ROW_DB, "gain": 1.0, "x": x, "build": False}], hush=None)
+    SO.LAST.update(blows=[{"t": 1.0, "name": "thud", "deep": False, "pitch": 0, "under": SO.LIFT_ROW_DB, "gain": 1.0, "x": x, "build": False}], hush=None, quiet_before=[])
     out = SO.lift(mix)
     assert out and out[0][0] >= 1.0 + SO.DULL_ON_WORD_S - 0.03, out
+
+
+def test_the_quiet_before_a_great_blow_lasts_as_long_as_nobody_speaks():
+    assert SO.quiet_before(5.0, [(3.0, 6.0)]) == 1.0      # a long silence: a whole second
+    assert SO.quiet_before(5.0, [(4.3, 6.0)]) == pytest.approx(0.7)
+    assert SO.quiet_before(5.0, [(4.9, 6.0)]) == SO.QUIET_LEAST_S      # words up to just before: at least a quarter of a second
+    g = SO.before([2.0], 48000 * 3, 48000, [0.8])
+    assert g[int(1.3 * 48000)] < 0.25 and g[int(1.1 * 48000)] > 0.9      # quiet from 1.2 s, not only from 1.75 s
+
+
+def test_nothing_else_sounds_in_the_quiet_before_a_great_blow(tmp_path, monkeypatch):
+    from whatifs import storysound as SS
+    monkeypatch.setattr(SS, "stroke", lambda name, x, pitch=0: 0.0)
+    mix = _files(tmp_path, word_at=0.1); x = np.zeros(int(0.2 * SS._SR)); x[0] = 1.0
+    other = {"t": 1.6, "name": "cup_down", "deep": False, "pitch": 0, "under": SO.LIFT_ROW_DB, "gain": 1.0, "x": x, "build": False}
+    great = {"t": 2.0, "name": "crash", "deep": False, "great": True, "pitch": 0, "under": 4.0, "gain": 1.0, "x": x.copy(), "build": False}
+    SO.LAST.update(blows=[other, great], hush=None, quiet_before=[(2.0, SO.quiet_before(2.0, [(0.5, 3.0)]))])
+    out = SO.lift(mix)
+    assert [o[1] for o in out] == ["crash"], out
+
+
+def test_the_comic_film_keeps_its_music_and_air_quiet_before_a_great_blow():
+    import inspect
+    from whatifs import comicfilm as CF
+    src = inspect.getsource(CF.bed)
+    assert "SO.quiet_before(" in src and "room_wave = room_wave * quiet" in src and 'SO.LAST["quiet_before"]' in src

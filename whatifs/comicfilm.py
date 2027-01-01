@@ -1615,7 +1615,7 @@ def bed(script, clock, total, fid, path, rate):
             y, laid = SC.wave(script, clock, total, fid, blow=blow); y = np.asarray(y, dtype=np.float64)[:n]; y = np.pad(y, (0, max(0, n - len(y)))); laid = list(laid or [])
         else:
             y = np.array(music(mood, n, fid), dtype=np.float64)[:n]; y = np.pad(y, (0, n - len(y))); laid = []
-        SO.LAST.update(notes=[], plan=[], laid=[], left_out=[], blows=[], hush=None)
+        SO.LAST.update(notes=[], plan=[], laid=[], left_out=[], blows=[], hush=None, quiet_before=[])
         plan = []
         if strike:
             t, eff, k = strike
@@ -1637,11 +1637,15 @@ def bed(script, clock, total, fid, path, rate):
             plan.append({"t": round(t, 3), "name": eff, "whence": "hit", "gain": SOUND_PEAK * h["gain"]})
         SO.sized(SO.LAST["blows"], PF2.huge(script, {"clock": clock, "seconds": total}))
         great = SO.great_blows(PF2.strikes(script, {"clock": clock, "seconds": total}), SO.LAST["blows"], _voice_gaps(clock, total))      # RULES 73: the picture strikes, and the sound is as large as what is hit
-        if great: y = y * SO.before(great, len(y), SS._SR)
+        quiet = None
+        if great:      # job 117 lesson 2: before a great blow the music, the air and every other sound are quiet as long as nobody speaks, 0.5 to 1 s, at least 0.25 s
+            lens = [SO.quiet_before(x, _voice_gaps(clock, total, 0.0)) for x in great]; SO.LAST["quiet_before"] = [(x, q) for x, q in zip(great, lens)]
+            quiet = SO.before(great, len(y), SS._SR, lens); y = y * quiet
         try:      # K43d: the blow alone: the music is gone
             if windows := SO.alone(clock, SO.LAST["blows"]): y = y * SO.gone(windows, len(y), SS._SR)
         except Exception as e: log(f"comic film {fid}: no blow is left alone ({type(e).__name__}: {scrub(e)[:80]})", "WARN", fid)
         room_wave = np.array(room_wave, dtype=np.float64)[:n]
+        if quiet is not None: room_wave = room_wave * quiet[:len(room_wave)]      # job 117 lesson 2: the air too
         for a, b in holds:      # the sound holds with the picture: a breath's depth, the room's own sound less (stagesound.hush)
             i, j = max(0, int((a - 0.1) * SS._SR)), min(n, int((b + SO.BACK_S) * SS._SR) + 1); down = np.interp(np.arange(i, j) / SS._SR, [a - 0.1, a, b, b + SO.BACK_S], [0.0, 1.0, 1.0, 0.0])
             y[i:j] *= 10 ** (-SO.BREATH_DB * down / 20); room_wave[i:j] *= 10 ** (-(SO.BREATH_DB - SO.ROOM_UP_DB) * down[:len(room_wave[i:j])] / 20)

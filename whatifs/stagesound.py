@@ -8,6 +8,7 @@ import numpy as np
 DULL = r"boom|thud|bang|slam|crash|explosion|thunder|fall|gong|stamp|thump|door|table"      # job 117 lesson 1: a dull blow, which covers a word's first sound; a bright click (snap, tick, knock, clap, clink) stays where it is
 BRIGHT = r"click|snap|tick|clap|clink|knock|latch|switch|shutter|pencil|keys"
 DULL_ON_WORD_S, DULL_MOVE_MAX_S = 0.12, 0.2      # a dull blow whose onset falls within this long after a spoken word's start moves to the nearest free place, at most this much later
+QUIET_BEFORE_S, QUIET_LEAST_S = (0.5, 1.0), 0.25  # job 117 lesson 2: before a great blow everything else is quiet this long where no word is spoken (the time since the last word, within these bounds), at least QUIET_LEAST_S
 
 HUSH_DB, FALL_S, BACK_S = 24.0, 0.33, 0.045      # the deep hush: everything around drops so far, so fast, and is back so fast; counted on 23 films, 27 Dec 2026
 BREATH_DB = 15.0                                 # counted on 23 films, 27 Dec 2026: every other big moment's hush is only this deep
@@ -20,7 +21,7 @@ BLOWS = r"slap|bang|slam|door|thud|crash|knock|break|brake|stamp|hit|fall|crack|
 ROOM_G, STEP_S, STEP_DB = 0.45, 0.013, 1.5       # a room beside the music; sounds that repeat never fall alike
 OPENING_SAME_S = 1.0            # kept name for the hand-typed opening slap; the one list in bed now holds it within SAME_S like every other sound
 SAME_S, HUSH_BLOW_S = 1.2, 0.5  # the same sound within this long is laid once; a deed hit this long before its moment's blow (or inside its deep hush) is the blow
-LAST = {"notes": [], "plan": [], "laid": [], "left_out": [], "blows": [], "hush": None}      # what the last bed() did: one short note per mend, the one list of the sounds laid, the laid seconds returned, and the sounds left out (world sounds in a stopped world)
+LAST = {"notes": [], "plan": [], "laid": [], "left_out": [], "blows": [], "hush": None, "quiet_before": []}      # what the last bed() did: one short note per mend, the one list of the sounds laid, the laid seconds returned, and the sounds left out (world sounds in a stopped world)
 STILL_DB, STILL_FALL_S, STILL_RETURN_S = 34.0, 0.05, 0.08      # a stopped world: the room falls this far, this fast, and stays there; the world comes back this long after the hit (between 0.05 and 0.12 s)
 STILL_G = 10 ** (-STILL_DB / 20)
 STOP_S = 2.5                    # a big moment so short before the first still row is the blow that stops the world
@@ -577,10 +578,18 @@ def word_starts(word, r):
     return (np.flatnonzero(w[1:] & ~w[:-1]) + 1) / float(r)
 
 
-def before(times, n, r):
-    """The gain of the music around the great blows, sample by sample: a short nothing before each, back behind it."""
+def quiet_before(x, gaps):
+    """Job 117 lesson 2: how long everything else is quiet before a great blow at x seconds: the time since the voice stopped (gaps = [(from, to)] where nobody speaks), within QUIET_BEFORE_S, at least QUIET_LEAST_S."""
+    a = max((g0 for g0, g1 in gaps if g0 <= x <= g1 + 0.05), default=None)
+    return QUIET_LEAST_S if a is None else max(QUIET_LEAST_S, min(QUIET_BEFORE_S[1], x - a))
+
+
+def before(times, n, r, lens=None):
+    """The gain of the music around the great blows, sample by sample: a short nothing before each, back behind it. lens = how long before each it is quiet (job 117 lesson 2: quiet_before); none = BEFORE_S."""
     t = np.arange(n) / r; g = np.zeros(n)
-    for x in times: g = np.minimum(g, np.interp(t, [x - BEFORE_S - 0.06, x - BEFORE_S, x + HELD_S, x + HELD_S + AFTER_S], [0.0, -BEFORE_DB, -BEFORE_DB, 0.0]))
+    for k, x in enumerate(times):
+        b = BEFORE_S if lens is None else float(lens[k])
+        g = np.minimum(g, np.interp(t, [x - b - 0.06, x - b, x + HELD_S, x + HELD_S + AFTER_S], [0.0, -BEFORE_DB, -BEFORE_DB, 0.0]))
     return 10 ** (g / 20)
 
 ALONE_LATE_S, ALONE_BACK_S, ALONE_OVER_DB, PHONE = 0.35, 0.3, 1.0, (150.0, 4000.0)      # K43d: a great blow waits so long for the word to end; the music is back so long after; it stands so much over the narrator, as a phone hears both
@@ -679,6 +688,7 @@ def lift(path):
         pk, i = float(np.max(np.abs(z), initial=0.0)), int(round((e["t"] + (0.0 if e["build"] else PICTURE_LAG_S - lead)) * r))      # the stroke, not the file's start, one frame after the picture
         if pk <= 0 or i >= n: continue
         if not e["build"] and not e.get("alone") and is_dull(name): i = int(round(off_word(i / r, name, starts) * r))      # job 117 lesson 1: a dull blow never lies on a word's beginning
+        if not e.get("great") and not e["deep"] and not e.get("alone") and any(x - q <= i / r < x - 0.02 for x, q in LAST.get("quiet_before") or []): continue      # job 117 lesson 2: before a great blow nothing else sounds
         end = next((s1 for s0, s1 in spans if s0 <= i < s1), None)
         if end is not None and not e["build"]:      # inside a power sound: the greatest blow moves to its end, any other hit is left out
             if not e["deep"] or end >= n: continue
@@ -755,7 +765,7 @@ def bed(script, clock, total, fid, path, rate, music, plain=(), apart=False):
     import soundfile as sf
     from whatifs import comicshots as CS, storysound as SS
     from whatifs.comicfilm import FPS, SOUND_PEAK
-    LAST.update(notes=[], plan=[], laid=[], left_out=[], blows=[], hush=None)
+    LAST.update(notes=[], plan=[], laid=[], left_out=[], blows=[], hush=None, quiet_before=[])
     n = max(2, int(total * SS._SR)); rows = script["rows"]; sp = CS.spans(rows, clock, FPS); rng = SS._rng(fid, "stage")
     marks = _power_orders(script, clock) if _mark_on() else []
     pz = power_sound(SS._SR) if marks else None
