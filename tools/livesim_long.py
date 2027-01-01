@@ -251,8 +251,19 @@ def _local_scenes(p, script, v, wd, now=None):
     return out
 
 
+def own_drawn(d, names, env=None):
+    """What ownmove.drawn gives back, at once: each scene a real clip of its own length, size and rate, its painting slid across the picture, and its report."""
+    from whatifs import ownmove as OM, truecolour as TC
+    for n in names:
+        with open(os.path.join(d, n + ".json"), encoding="utf-8") as f: plan = json.load(f)
+        w, h = (OM.H, OM.W) if plan.get("tall") else (OM.W, OM.H); k = max(2, round(float(plan["secs"]) * OM.FPS)); big = f"scale={w + 192}:{h + 192}:force_original_aspect_ratio=increase:flags=fast_bilinear,crop={w}:{h}:x='96*n/{k}':y='48*n/{k}'"
+        subprocess.run(["ffmpeg", "-y", "-v", "error", "-loop", "1", "-framerate", str(OM.FPS), "-i", os.path.join(d, plan["pic"]), "-vf", big, "-frames:v", str(k), "-c:v", "libx264", "-preset", "ultrafast", "-crf", "30", "-pix_fmt", "yuv420p", *TC.TAGS, os.path.join(d, n + ".mp4")], check=True, timeout=300)
+        OM.strip(os.path.join(d, n + ".mp4"), os.path.join(d, n + ".jpg"), plan); yield n, {"marks": plan.get("marks") or [], "faces": [], "draw_s": 1.0}
+
+
 def install(life, job, clock):
-    from whatifs import core
+    from whatifs import core, ownmove as OM
+    OM.drawn, OM.missing = own_drawn, lambda *a, **k: []      # the drawing itself is proven elsewhere (tests/test_wholemove_1jan.py); here its road is lived: the dispatch, six machines, Drive, the film
     if not core.S("COMIC_ON", bool):
         return
     from whatifs import comicstage as CG, comicwrite as CW, stagejob as SJ
