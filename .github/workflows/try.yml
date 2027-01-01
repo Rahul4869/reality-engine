@@ -1,0 +1,39 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        cmd:
+          - "bash -c 'mkdir -p out; export WI_FAKE=1; pip install -q pytest-xdist; python tools/plan_guard.py > out/guard.txt 2>&1; echo guard exit $? >> out/sum.txt; python -c \"import time,cv2,numpy as np; from whatifs import takepick as T; r=np.random.default_rng(1); b=cv2.resize(r.integers(0,255,(36,64,3),np.uint8),(1920,1080)); w=cv2.VideoWriter(chr(111)+chr(117)+chr(116)+chr(47)+chr(99)+chr(46)+chr(109)+chr(112)+chr(52),cv2.VideoWriter_fourcc(*[chr(109),chr(112),chr(52),chr(118)]),24,(1920,1080)); [w.write(np.roll(b,2*k,1)) for k in range(120)]; w.release(); p=chr(111)+chr(117)+chr(116)+chr(47)+chr(99)+chr(46)+chr(109)+chr(112)+chr(52); s=[]; [s.append((lambda a:(T.code(p,dict(words=chr(97))),time.perf_counter()-a)[1])(time.perf_counter())) for _ in range(5)]; print(s)\" > out/ms.txt 2>&1; rm -f out/c.mp4; python -m pytest tests/test_deedlook_1jan.py tests/test_takepick_1jan.py tests/test_walk_30dec.py tests/test_job_imports.py tests/test_alive_asks_1jan.py tests/test_covers_24dec.py tests/test_free_film.py tests/test_rate_27dec.py tests/test_free_takes.py tests/test_k53_31dec.py tests/test_shoes_24dec.py tests/test_job63_repairs.py tests/test_stagecloud.py tests/test_k37_day.py tests/test_k23_second_pass.py tests/test_k44b_31dec.py tests/test_maker_gone.py tests/test_k20_picture.py tests/test_k43_flow_31dec.py tests/test_stage1_onemaker.py tests/test_k38e_money.py tests/test_great_30dec.py tests/test_whole_road_31dec.py tests/test_stage1_first.py tests/test_k32_nothing_stale.py tests/test_firsttry_small_1jan.py tests/test_k33_r1.py tests/test_picture_later_28dec.py tests/test_realwalk_28dec.py tests/test_onecount_29dec.py tests/test_k30_faces.py tests/test_moments_29dec.py tests/test_sham_29dec.py tests/test_last86_29dec.py tests/test_onedirection_29dec.py tests/test_masters_28dec.py tests/test_painted_audit_3.py tests/test_phonefill_30dec.py tests/test_gaps_29dec.py tests/test_k38_director.py tests/test_fits_28dec.py tests/test_k40b_31dec.py tests/test_k33_r2.py tests/test_rule38_29dec.py -q --tb=short -n 4 --durations=5 > out/tests.txt 2>&1; echo tests exit $? >> out/sum.txt; cat out/sum.txt; tail -25 out/tests.txt'"
+          - "bash -c 'mkdir -p out; export WI_FAKE=1; pip install -q pytest-xdist; python -m pytest tests/test_flowplan_30dec.py tests/test_paintalive_30dec.py tests/test_story_run.py tests/test_k52_31dec.py tests/test_freemotion.py tests/test_dead_ends_1jan.py tests/test_k35_faults.py tests/test_painted85_28dec.py tests/test_k26_years.py tests/test_steady_money_1jan.py tests/test_k23_month_money.py tests/test_k46_grave.py tests/test_k37_record.py tests/test_settwo_24dec.py tests/test_setone_file_24dec.py tests/test_k20_second.py tests/test_k44c_31dec.py tests/test_smooth_31dec.py tests/test_k38d_money.py tests/test_k43c_31dec.py tests/test_long_l7.py tests/test_order31_31dec.py tests/test_paintfilm_28dec.py tests/test_m14_stranger_mends.py tests/test_paintcut_28dec.py tests/test_k40_31dec.py tests/test_k47_makingof.py tests/test_fiveweak_29dec.py tests/test_painted_attack_28dec.py tests/test_papermend_1jan.py tests/test_moneygates_28dec.py tests/test_loudheld_29dec.py tests/test_safecount_29dec.py tests/test_guards_29dec.py tests/test_paidtwice_29dec.py tests/test_coldread_m5.py tests/test_k35b.py tests/test_paidonce_29dec.py tests/test_k19_voice_sound.py tests/test_small_writing_31dec.py tests/test_realprice_29dec.py tests/test_greatblow_30dec.py tests/test_k45_stage_repair.py tests/test_heardlong_30dec.py tests/test_plainpaper_30dec.py -q --tb=short -n 4 --durations=5 > out/tests.txt 2>&1; echo tests exit $? >> out/sum.txt; cat out/sum.txt; tail -25 out/tests.txt'"
+          - "bash -c 'mkdir -p out; export WI_FAKE=1; pip install -q pytest-xdist; python -m pytest tests/test_no_missing_module_1jan.py tests/test_madegood_30dec.py tests/test_story_pics.py tests/test_set_plan.py tests/test_paintfast_28dec.py tests/test_set_film.py tests/test_skinroad_27dec.py tests/test_lookfirst_31dec.py tests/test_k30_still.py tests/test_read4_31dec.py tests/test_v10_24dec.py tests/test_k30_machine.py tests/test_coldread_m5b.py tests/test_jobk22_years.py tests/test_mend92_1jan.py tests/test_k30_mends.py tests/test_k46_nothing_stands.py tests/test_k26_picture.py tests/test_k43b_31dec.py tests/test_settwo_file_24dec.py tests/test_k49_skills.py tests/test_k24b_second_30dec.py tests/test_row5b_24dec.py tests/test_job58_freemotion.py tests/test_stage1_five.py tests/test_k38_month.py tests/test_k58_31dec.py tests/test_getthrough_29dec.py tests/test_k31_flow.py tests/test_paintdeeds_28dec.py tests/test_paintmend_28dec.py tests/test_u1_phone_picture.py tests/test_part2_1jan.py tests/test_besidehit_28dec.py tests/test_paidlost_29dec.py tests/test_k26_sellers.py tests/test_painted_add_28dec.py tests/test_causeseen_29dec.py tests/test_k62_31dec.py tests/test_k33_private_paid.py tests/test_k33_deed.py tests/test_paintonly_28dec.py tests/test_k46_hidden.py tests/test_k44_31dec.py tests/test_nowait_painted_29dec.py -q --tb=short -n 4 --durations=5 > out/tests.txt 2>&1; echo tests exit $? >> out/sum.txt; cat out/sum.txt; tail -25 out/tests.txt'"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/ffmpeg
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"
+      - env:
+          CMD: ${{ matrix.cmd }}
+          LIVESIM_SHORT: "1"
+          FILMSIZE: "1"
+        run: |
+          rm .github/workflows/try.yml; mkdir -p out
+          bash -c "$CMD" 2>&1 | tee out/log.txt; exit ${PIPESTATUS[0]}
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: part-${{ strategy.job-index }}
+          path: out
+          retention-days: 2
