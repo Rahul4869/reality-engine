@@ -336,7 +336,7 @@ def test_5_posting_guards_timing_desc_line1_idempotency_and_setting(setting, mon
                 slate=f"story:{LID}.4", turns=f"story_scene_of={LID};story_scene=4")
     core.store().append("Specials", [row1, row2])
     tx = REL.texts(row1)
-    assert not tx["youtube"]["description"].splitlines()[0].startswith("Full story:") and "Full film on this channel: What if every lie turned into a brick?" in tx["youtube"]["description"].splitlines() and "youtu.be" not in tx["youtube"]["description"] and f"https://youtu.be/vid{LID[-8:]}" in tx["facebook"]["description"]
+    assert not tx["youtube"]["description"].splitlines()[0].startswith("Full story:") and "Full film on this channel: What if every lie turned into a brick?" in tx["youtube"]["description"].splitlines() and "youtu.be" not in tx["youtube"]["description"] and "The full film is on YouTube: What if every lie turned into a brick?" in tx["facebook"]["description"] and "youtu.be" not in tx["facebook"]["description"]      # K65: Facebook carries no YouTube address
     assert REL.text_issues("youtube", tx["youtube"]["description"]) == []
     assert REL.text_issues("facebook", tx["facebook"]["description"]) == []
 
