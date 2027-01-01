@@ -981,6 +981,17 @@ def great_sheets(sheets, scenes, rows):
     return [str(sh.get("id")) for sh in sheets if any((m := re.search(r"_s(\d+)$", str(f.get("name")))) and int(m[1]) in big for f in sh.get("fields") or ())]
 
 
+SHOWS = "EACH FIELD SHOWS ITS DEED AT ONE LOOK, in the middle of the movement:"      # 2 Jan 2027: the first order ends as the second one did, which got right what the first missed; paintbuy.order_key leaves this line out
+DEED_MOST = 110           # letters of one deed in it
+WAS = {}                  # a full order whose fields gave room to that line -> the order as it stood without it: its key (paintbuy.order_key) is made from that, so a page painted before is still the same page
+
+
+def deeds_line(fields, spots, most=DEED_MOST):
+    """What must be seen in each field, by its place: the first sentence of its deed, whole words."""
+    said = [(s, _t(re.split(r"(?<=[.!?])\s", _t(f.get("deed")), maxsplit=1)[0], most).rstrip(".,;: ")) for s, f in zip(spots, fields) if isinstance(f, dict) and _t(f.get("deed"))]
+    return f"{SHOWS} " + "; ".join(f"{s}: {d}" for s, d in said) + "." if said else ""
+
+
 def order(sheet, cast=()):
     """The whole order for one sheet in plain words: how it is drawn, who is in it and how they are dressed, and its four pictures. cast = the sheets of the people that go with it as pictures."""
     from whatifs import firsttry as FT, paintbuy as PB, paintpage as PG, scenerules as SR, tellkind as TK
@@ -1014,11 +1025,18 @@ def order(sheet, cast=()):
     hidden = lambda f: HIDE.format(f["hidden"]) if f.get("hidden") else ""
     first = lambda f: f"{f['count']} " if f.get("count") else ""
     after = lambda f: (f" Changed earlier and still so: {f['state']}." if f.get("state") else "") + (f" {f['under']}" if f.get("under") else "")
-    L += [f"field {k + 1} ({spots[k]}): {first(f)}{_t(f['text'], max(120, room - len(first(f)) - len(after(f)) - len(f.get('in') or '') - len(f.get('worn') or '') - len(hidden(f)) - len(f.get('again') or '') - 2))} {f.get('in') or ''}".rstrip() + after(f) + (f" {f['worn']}" if f.get("worn") else "") + hidden(f) + (f.get("again") or "") for k, f in enumerate(fields)]      # the names and what has changed are never what is shortened
+    rows = lambda room: [f"field {k + 1} ({spots[k]}): {first(f)}{_t(f['text'], max(120, room - len(first(f)) - len(after(f)) - len(f.get('in') or '') - len(f.get('worn') or '') - len(hidden(f)) - len(f.get('again') or '') - 2))} {f.get('in') or ''}".rstrip() + after(f) + (f" {f['worn']}" if f.get("worn") else "") + hidden(f) + (f.get("again") or "") for k, f in enumerate(fields)]      # the names and what has changed are never what is shortened
+    head, most = L, ORDER_MOST * max(4, len(fields)) // 4; L = head + rows(room); shows = "" if face else deeds_line(fields, spots); over = lambda: len("\n".join([*L, shows, NONE])) > most
+    if shows and over():      # a full order: the deeds are said shorter, then the longest fields end a little earlier
+        plain, shows = L, deeds_line(fields, spots, 80)
+        while over() and room > 300: room = min(room, max(map(len, L[len(head):]))) - 20; L = head + rows(room)
+        if over(): L, shows = plain, ""
+        elif L != plain: WAS["\n".join([*L, NONE])] = "\n".join([*plain, NONE])
     if said := FT.taught("sheets"):      # K83: what came back to the painter before; after the fields, so that no field's words are shortened for it
         see = f"{FT.SEE} {said}"
-        while len("\n".join(L)) + len(see) + len(NONE) + 2 > ORDER_MOST and ". " in see: see = see.rsplit(". ", 1)[0] + "."      # a long order takes fewer sentences, or none: the painter cuts what is over off the longest field
-        if len("\n".join(L)) + len(see) + len(NONE) + 2 <= ORDER_MOST: L.append(see)
+        while len("\n".join(L)) + len(see) + len(NONE) + 2 + len(shows) > ORDER_MOST and ". " in see: see = see.rsplit(". ", 1)[0] + "."      # a long order takes fewer sentences, or none: the painter cuts what is over off the longest field
+        if len("\n".join(L)) + len(see) + len(NONE) + 2 + len(shows) <= ORDER_MOST: L.append(see)
+    if shows: L.append(shows)
     return "\n".join(L) + "\n" + NONE
 
 
