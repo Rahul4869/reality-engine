@@ -2070,13 +2070,13 @@ def strangers_step(spine, purse, ask, book, key):
 
 def second_look(spine, purse, ask, book, ep):
     """K84: the strangers' second look on a told road whose teller is not given the plot's open questions: asked only as the telling's mend is bought, and what it noted is that mend's. [] = nothing, or a fault (it holds no film)."""
-    from whatifs import badrule as BR
+    from whatifs import badrule as BR, models as M
     from whatifs.core import log, scrub
     try:
         two = strangers_step(spine, purse, ask, book, "strangers2"); still = agree(spine, two)
         book.get("judged_strangers", purse, lambda: BR.judged("strangers:same", bool(still), f"{ep}: {still[:1]}") or True)
         return stumbled(spine, two) + [f"Two readers did not take the same thing from it: {x}" for x in still]
-    except Away: raise
+    except (Away, M.BatchLater): raise      # an order that is out is paid: the mend waits for its answer
     except Exception as e:
         log(f"comic writing: the strangers' second look gave nothing ({scrub(e)[:80]}): the mend goes on without it", "WARN", ep)
         return []
@@ -2574,7 +2574,7 @@ def write(idea, ep, ask=None, spent=None, keep=None, stop=None, work=None, next_
         FT.refused("spine", "two readers: " + str(notes[0]), ep); notes += counted + FL.side_note(_deal(spine), two) + ([other] if other else [])      # 1 Jan 2027: both on one side of the deal: the mend that runs anyway hears it too; it asks for no mend of its own and refuses nothing
         try:
             spine = mend_step(spine, notes, purse, ask, book, (lost + [""])[0], title=idea.get("title") or "")
-            if unread: two, later = [], (lambda: second_look(spine, purse, ask, book, ep))      # K84: asked by the telling's mend, if one is bought
+            if unread and not _power_film(spine): two, later = [], (lambda: second_look(spine, purse, ask, book, ep))      # K84: asked by the telling's mend, if one is bought; a power plot's pulses are read by its gate below
             else: two = strangers_step(spine, purse, ask, book, "strangers2")
         except Held as e:
             if not (painted_told() or STANDS and _unread(e)) or str(e).startswith("money:"): raise
