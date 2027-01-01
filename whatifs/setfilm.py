@@ -262,9 +262,9 @@ def speak(p, ep, wd, have=()):
         runs[-1].append(b); t += s
     clock, units, waves, at, n, rate = [], [], [], 0.0, 0, 0
     for i, run in enumerate(runs):
-        name, said = f"voice{i}", hashlib.sha256(json.dumps(run, sort_keys=True).encode()).hexdigest()[:16]; v = have[name] if name in have and have[name].get("said") == said else None
+        name, said = f"voice{i}", hashlib.sha256(json.dumps(run, sort_keys=True).encode()).hexdigest()[:16]; v = have[name] if name in have and said in (have[name].get("said"), have[name].get("now")) else None
         if not v:
-            got = SV.speak(dict(fs, beats=run), ep, os.path.join(wd, name)); v = {"said": said, "letters": _letters(dict(fs, beats=run)), "wav": os.path.relpath(got["wav"], wd).replace(os.sep, "/"), "seconds": got["seconds"], "clock": got["clock"], "units": got["timeline"]["units"]}; _store(p, name, wd, [v["wav"]], v)
+            got = SV.speak(dict(fs, beats=run), ep, os.path.join(wd, name)); v = {"said": said, "now": hashlib.sha256(json.dumps(run, sort_keys=True).encode()).hexdigest()[:16], "letters": _letters(dict(fs, beats=run)), "wav": os.path.relpath(got["wav"], wd).replace(os.sep, "/"), "seconds": got["seconds"], "clock": got["clock"], "units": got["timeline"]["units"]}; _store(p, name, wd, [v["wav"]], v)
         x, rate = sf.read(os.path.join(wd, v["wav"]), dtype="float32"); x = x if x.ndim == 1 else x.mean(1); size = int(round(v["seconds"] * rate)); waves.append(np.pad(x[:size], (0, max(0, size - len(x)))))
         clock += [{"beat": c["beat"] + n, "start": SS.frame(at + c["start"]), "end": SS.frame(at + c["end"])} for c in v["clock"]]
         for u in v["units"]: units.append(dict(u, i=len(units), beat=u["beat"] + n, start=round(u["start"] + at, 3), end=round(u["end"] + at, 3), words=[dict(w, s=round(w["s"] + at, 3), e=round(w["e"] + at, 3)) for w in u["words"]]))

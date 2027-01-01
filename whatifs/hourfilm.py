@@ -683,7 +683,7 @@ def _build_words(p, wd, now):
     for k, (v, wav) in enumerate(spoken):
         kind, lo, hi = ("end", 0.0, END_S) if k == n - 1 else ("bridge", *BRIDGE_S)
         frames, fast = _fit(v["seconds"], lo, hi); clock = _clock_of(v["units"], fast, frames / FPS)
-        new.append({"kind": kind, "frames": frames, "fast": fast, "wav": wav, "clock": clock, "lines": says[k], "video": _picture(p, k, films[k + 1]["thing"] if kind == "bridge" else "", clock, wd, have)})
+        new.append({"kind": kind, "frames": frames, "fast": fast, "wav": wav, "clock": clock, "lines": [u.get("text") or s for u, s in zip(v["units"], says[k])], "video": _picture(p, k, films[k + 1]["thing"] if kind == "bridge" else "", clock, wd, have)})
     SF._clock(MINUTES["join"]); black = _black(wd); seq, lines, words, marks, chapters, t = [], [], [], [], [], 0
 
     def heard(clock, says_, cut):

@@ -2779,7 +2779,7 @@ def learned(trial_ids=None, titles=False):
     except Exception: pass
     try:
         from whatifs.core import store
-        retell = [str(r.get("lesson") or "") for r in store().rows("Lessons") if str(r.get("evidence") or "").startswith("retell:")][-1:]      # the newest one only: it must not crowd the other lessons out
+        retell = [str(r.get("lesson") or "") for r in store().rows("Lessons") if str(r.get("evidence") or "").startswith("retell:")][-1:] + [str(r.get("lesson") or "") for r in store().rows("Lessons") if str(r.get("evidence") or "").startswith("refused:")][-1:]      # what the voice's seller would not say (flagged.learn), and the newest one only: it must not crowd the other lessons out
     except Exception as e:
         from whatifs.core import log, scrub
         log(f"comic writing: the retell lessons could not be read ({scrub(e)[:100]})", "WARN"); retell = []
