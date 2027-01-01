@@ -1,6 +1,6 @@
 """find.py: is this scene one for us, and where exactly are the painted eyes, brows and mouths? The answer of ask.py is never believed: numbers are checked against each other, features against the ink of the painting. Any doubt is a no, with its reason."""
 import re, math, numpy as np, cv2
-VW, VH = 1280, 720; ACTS = ("look", "lean_in", "lean_back", "rise", "sink", "raise_hand", "lower_hand", "hold", "talk", "still", "laugh", "sob", "nod", "shake_head", "plead", "chew", "draw_close", "swing", "glide"); FREE = ("still", "glide"); TOUCH = ("draw_close", "swing")
+VW, VH = 1280, 720; ACTS = ("look", "lean_in", "lean_back", "rise", "sink", "raise_hand", "lower_hand", "hold", "talk", "still", "laugh", "sob", "nod", "shake_head", "plead", "chew", "draw_close", "swing", "glide", "aim"); FREE = ("still", "glide", "aim"); TOUCH = ("draw_close", "swing")
 # whole words only, in the forms of a verb: a stem alone takes "huge" for a hug and "fallen" for a fall (1 Jan 2027: 13 good scenes of one paper were lost to it)
 NEVER = re.compile(r"\b(?:(?:throw|hurl|toss|sprint|walk|wade|strid|stride|march|climb|jump|leap|fall|collapse|collaps|tumbl|tumble|embrac|embrace|drag|wrestl|wrestle|punch|strik|strike|kick|catch|snatch|whirl|stagger|stumbl|stumble|crawl|swim|danc|dance|charge|charg|plung|plunge)(?:s|es|ing)?|runs?|running|drops?|dropping|hugs?|hugging|carry|carries|carrying|hits?|hitting|grabs?|grabbing|swimming|spins?|spinning|hands over|handing over|turn(?:s|ing)? (?:round|around|away)|sit(?:s|ting)? down|stand(?:s|ing)? up|push(?:es|ing)? (?:him|her|them|the (?:man|woman|boy|girl))|pull(?:s|ing)? (?:him|her|them|both|the (?:man|woman|boy|girl|child)))\b", re.I)
 PLAIN = re.compile(r"\b(?:like|as if|as though) (?:a|an|the|it|on|in|he|she|they)\b[^,.;]*|\b(?:mouths?|jaws?|lips) (?:falls?|drops?) open\b|\bjaws? drops?\b|\b(?:grins?|smiles?|faces?|voices?|shoulders|eyelids?) (?:falls?|drops?)\b|\bfalls? (?:silent|quiet|asleep)\b|\blets? (?:his|her|its|their|both|the) (?:\w+ )?(?:heads?|arms?|hands?|eyes) (?:fall|drop)\b|\b(?:throws?|throwing|kicks?|kicking) up\b|\b(?:breath|smoke|steam|mist|fog|sparks?|dust) (?:\w+ )?(?:climbs?|runs?|drops?|falls?|rolls?)\b|\b(?:snow|rain|light|leaves) (?:\w+ )?falls?\b", re.I)
@@ -45,6 +45,15 @@ def check(e, words):
         u = (min(b[0], to[0] - (b[2] - b[0]) / 2 * g), min(b[1], to[1] - (b[3] - b[1]) / 2 * g), max(b[2], to[0] + (b[2] - b[0]) / 2 * g), max(b[3], to[1] + (b[3] - b[1]) / 2 * g))
         for p in [p["box"] for p in P] + [q for q in e.get("alone") or [] if num(q, 4)]:
             if min(u[2], p[2]) - max(u[0], p[0]) > 4 and min(u[3], p[3]) - max(u[1], p[1]) > 4: return "", "somebody stands in the way of the thing that should glide"
+    elif k == "aim":
+        t = d.get("thing") or {}; b, to = t.get("box"), d.get("to")
+        if not (num(b, 4) and num(to, 2) and b[2] - b[0] > 200 and .84 < (b[2] - b[0]) / max(1, b[3] - b[1]) < 1.19): return "", "the round glass is not measured, or not seen whole"
+        r = (b[2] - b[0] + b[3] - b[1]) / 4; c = ((b[0] + b[2]) / 2, (b[1] + b[3]) / 2); far = math.hypot(to[0] - c[0], to[1] - c[1])
+        if min(b) < -4 or b[2] > VW + 4 or b[3] > VH + 4: return "", "a part of the round glass lies outside the picture"
+        if not .06 * r < far < .55 * r: return "", "what the glass should find is already in its middle, or too near to its edge"
+        for i, p in enumerate(P):
+            q = p["box"]; n = sum(math.hypot(x - c[0], y - c[1]) < r for x in (q[0], q[2]) for y in (q[1], q[3]))
+            if 0 < n < 4 and math.hypot((q[0] + q[2]) / 2 - c[0], (q[1] + q[3]) / 2 - c[1]) > .8 * r: return "", f"person {i} stands before the edge of the glass"
     elif k != "still":
         p = P[w]
         if p.get("touches") and k not in TOUCH: return "", "the one who acts touches another body: " + ", ".join(map(str, p["touches"]))[:80]
@@ -57,7 +66,7 @@ def check(e, words):
     c = e.get("crowd")
     if num(c, 4) and (c[3] - c[1]) * (c[2] - c[0]) > .50 * VW * VH: return "", "a crowd fills too much of the picture to stand still"
     for i, p in enumerate(P):      # two bodies that hold each other are one thing to us only while nobody of them acts
-        if p.get("touches") and k != "still" and (i != w or k == "glide"): p["quiet"] = True
+        if p.get("touches") and k != "still" and (i != w or k in FREE): p["quiet"] = True
     return k, ""
 # ------------------------------------------------------------------ the painted features by their ink
 def split(m, x, w, lo):
