@@ -277,6 +277,12 @@ def _judge_line():
 
 PASS_STEPS = (("text", "script checks"), ("gate", "short gate"), ("stills", "pictures"), ("file", "finished file"), ("judge", "film judge"))      # STAGE 1B J8: shorts2.STEP_NAMES in his words
 
+def _posts_line(now=None):
+    """JOB 110 (1 Jan 2027): are our newest posts whole on their platforms (postlist.board_line)? It stands where the film judge's line stood while Shorts were not stories."""
+    try:
+        from whatifs import postlist as PLI; return PLI.board_line(now)
+    except Exception as e: log(f"dashboard: the post list could not be read ({type(e).__name__})", "WARN"); return ""
+
 def _pass_line(now=None):
     """STAGE 1B J8 (F12 part 4; DUET/F12_JUDGE_SIDE_19DEC.md gap 8): the month's pass rate per step of the Shorts, so every mend can be shown to work -
     counted from what the rows say, never estimated: each Short's own steps (Specials column steps, written by shorts2.step: '1' first try, 'm' after a
@@ -1334,7 +1340,7 @@ def _videos():
     return {"month": {"long": {"done": made, "making": making, "plan": G.max_long_videos()}, "shorts": {"done": sp["made"], "plan": sp["plan"]},
                       "src": "Episodes, Specials; plan: the long videos of this spending mode and SHORTS_PER_MONTH; in the making: the money door's count of the month less the made ones"},
             "next": nxt, "recent": recent, "cost": {"long_inr": sp["long_inr"], "short_inr": sp["short_inr"], "src": "governor estimate"},
-            "judge": _judge_line(),      # STAGE 1 D11: the film judge's line, under the month's two counts
+            "judge": _judge_line() or _posts_line(now),      # STAGE 1 D11: the film judge's line, under the month's two counts
             "passes": _pass_line(now),   # STAGE 1B J8: the month's pass rate per step
             "figure": " ".join(x for x in (_felt_line(), _sheet_line(), FM.line()) if x)}     # why no Short is made: he has not felt a scene yet | JOB 30 E6: the figure's sheet, while it is not set - and why; the free machines' own trouble, one line a month, gone when it is over
 

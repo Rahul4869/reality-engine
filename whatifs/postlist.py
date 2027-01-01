@@ -13,6 +13,7 @@ from whatifs.release import DRIFT, FIXED, KEPT, REFUSED, WAITING
 STAGE, FEATURE = "post_list", "post_list"
 LOOKS_H = (2, 24, 72)          # hours after a post is public: each look once, a late run takes the newest that is due and never three at once
 TRIES = 3                      # an empty part is sent at most so often in all, then it is named
+AGE_MOST_D, TICK_MOST, LEFT_UNITS = 7, 3, 1200      # the first day it runs the channel's whole past would come due at once (one look may use 600 of YouTube's 10,000 free units a day): only posts of the last days, so many a tick, and never out of what the day's uploads need
 NA = "N/A"                     # a part this post does not have (an own story has no long film; nobody speaks, so no captions)
 LISTS = (                      # (kind, platform, its parts): the strict list of every kind of post
     ("yt_long", "youtube", ("title", "description", "cover", "captions", "playlist", "kids", "ai", "first_comment")),
@@ -150,8 +151,7 @@ def youtube(row, vid, kind, send=True, now=None):
         film = film_of(row)
         if not film: rc["film_link"] = [NA, "a story of its own: there is no long film"]
         else: rc["film_link"] = [KEPT, "in its description"] if film in str(got.get("description") or "") else [KEPT, "in the channel's first comment"] if c else [DRIFT, "the long film is named nowhere under it"]
-        from whatifs import core
-        if "SCENE_TEASER_ON" not in core.DEFAULTS or not film: rc["teaser"] = [NA, "no teaser is made for it"]
+        if not S("SCENE_TEASER_ON", bool) or not film: rc["teaser"] = [NA, "no teaser is made for it"]
         else: rc["teaser"] = [KEPT, "its file ends on the film's teaser"] if ";tease=" in str(row.get("turns") or "") else [DRIFT, "its file has no teaser; a posted file is never changed"]
     return {k: rc.get(k, [WAITING, "not read"]) for k in parts_of(kind)}
 
@@ -225,6 +225,23 @@ def board():
     return out
 
 
+SAYS = {"description": "its words", "caption": "its words", "captions": "its caption file", "playlist": "its playlist", "cover": "its own cover", "kids": "the answer about children", "ai": "the AI answer",
+        "film_link": "the way to its long film", "teaser": "its film's teaser", "first_comment": "the first comment", "title": "its title"}
+
+
+def board_line(now=None):
+    """The dashboard's one line (dash, under the month's counts): are the posts of the last AGE_MOST_D days whole, and if not, what lacks where. "" = nothing was looked at."""
+    if not on(): return ""
+    now = now or now_utc(); names = {str(r.get("id")): str(r.get("title") or "") for r in store().rows("Specials")}; of = {k: str(r.get("id")) for k, _kd, _p, r in posts()}; new = {}
+    for r in _ledger():
+        if (t := parse_iso(r.get("ts"))) and now - t <= dt.timedelta(days=AGE_MOST_D) and _ev(r).get("look") != "before": new[r.get("episode_id")] = r
+    if not new: return ""
+    bad = [(k, [p for p, v in (_ev(r).get("parts") or {}).items() if (v or [""])[0] not in (KEPT, FIXED, NA, WAITING)]) for k, r in new.items()]; bad = [(k, p) for k, p in bad if p]
+    if not bad: return f"Posts of the last {AGE_MOST_D} days: {len(new)} read back, each has all its parts."
+    k, p = bad[-1]; where = NAMES[platform_of(k.partition(":")[0])]
+    return f"Posts of the last {AGE_MOST_D} days: {len(new)} read back, {len(bad)} lack something; the newest: \"{names.get(of.get(k), '')[:60]}\" on {where} lacks {', '.join(SAYS.get(x, x) for x in p)}."
+
+
 # ------------------------------------------------------------------ before its hour, and after it is public
 def before(row, now=None):
     """When a Short is given its hour (it waits for Publishing): its list read from its own record, and what the code can still make made (its caption file). No hold: a post is never kept back by this."""
@@ -239,8 +256,7 @@ def before(row, now=None):
           "playlist": [KEPT, f"'{want['playlist']}'"] if want["playlist"] else [DRIFT, "no playlist"],
           "kids": [KEPT, "not made for kids (the upload says so)"], "ai": [KEPT, "the upload carries the AI answer"],
           "film_link": [NA, "a story of its own: there is no long film"] if not film else [KEPT, "its description names the long film"] if film in want["description"] else [DRIFT, "its description does not name the long film"]}
-    from whatifs import core
-    rc["teaser"] = [NA, "no teaser is made for it"] if "SCENE_TEASER_ON" not in core.DEFAULTS or not film else [KEPT, "its file ends on the teaser"] if ";tease=" in str(row.get("turns") or "") else [DRIFT, "its file has no teaser"]
+    rc["teaser"] = [NA, "no teaser is made for it"] if not S("SCENE_TEASER_ON", bool) or not film else [KEPT, "its file ends on the teaser"] if ";tease=" in str(row.get("turns") or "") else [DRIFT, "its file has no teaser"]
     try: text = LAD.own_text(row, f"https://youtu.be/{film}" if film else "")
     except Exception: text = ""
     rc["first_comment"] = [KEPT, "ready"] if text else [DRIFT, "no words for a first comment"]
@@ -260,14 +276,20 @@ def look(key, kind, pid, row, public_at, h, now=None, send=True):
     return _write(key, h, rc, sent, numbers(row, kind, pid, public_at, h), since, now)
 
 
+def _units_left(now):
+    """Is there room in YouTube's free day for one more look, beside what the day's uploads need (drift's own count)?"""
+    from whatifs import drift as DR
+    return not S("YT_QUOTA_ON", bool) or (DR.yt_allowed("main", now) and DR.yt_left("main", now) - S("YT_QUOTA_RESERVE", int) >= LEFT_UNITS)
+
+
 def tick(now=None):
     """Every tick that is not paused (manage): a Short waiting for its hour gets its list read once; a public post gets its due look. Never raises. Returns how many posts were looked at."""
     if not on(): return 0
     from whatifs.manage import paused
     if paused(): return 0
-    now = now or now_utc(); n = 0
+    now = now or now_utc(); n = seen = 0
     try:
-        from whatifs import release as REL, shown as SHOWN
+        from whatifs import publish as PUB, release as REL, shown as SHOWN
         rows = store().rows("Specials"); hours = SHOWN.public_hours([r for r in rows if r.get("status") == "POSTED"], now)
         for r in rows:
             if r.get("kind") == "short" and r.get("status") != "POSTED" and REL.records(str(r.get("id"))):
@@ -277,8 +299,11 @@ def tick(now=None):
         for key, kind, pid, r in posts(rows):
             t = hours.get(str(r.get("id")))
             if not t or t > now: continue
+            if now - t > dt.timedelta(days=AGE_MOST_D) or (platform_of(kind) == "youtube" and PUB.old_channel_film(r)): continue
             h = due(t, done_looks(key), now)
             if h is None: continue
+            if seen >= TICK_MOST or (platform_of(kind) == "youtube" and not _units_left(now)): continue      # the next tick takes it
+            seen += 1
             try: look(key, kind, pid, r, t, h, now); n += 1
             except Exception as x: log(f"post list: {key} was not looked at ({type(x).__name__}: {scrub(x)[:100]})", "WARN")
     except Exception as x: log(f"post list skipped: {scrub(x)[:160]}", "WARN")
