@@ -1,6 +1,5 @@
 """THE EXACT VERSIONS EVERY MACHINE INSTALLS (constraints.txt), made on a fresh machine and proven by listening there. See docs/CURRENT/SYSTEM.md.
     python tools/lock.py make OUT        everything requirements.txt and the workflows name, and all it pulls in, as pip chooses it today: OUT/constraints.txt
-    python tools/lock.py images OUT      do the rented machines' lists (whatifs/cloud_motion.py, cloud_pictures.py) still go together, and what is newer today
     python tools/lock.py hear WAV        what the pipeline's own speech reader hears in a file; exit 1 when it hears nothing
     python tools/lock.py speak FLAC      two seconds of speech by the pipeline's own voice model (the spoken test file)
 It changes nothing in the repository by itself. Python's standard library only, so that it runs before anything is installed."""
@@ -44,18 +43,6 @@ def kept(text=None):
     return {plain(m[1]): m[2] for l in text.splitlines() if (m := re.match(r"([A-Za-z0-9_.\-]+)==(\S+)", l))}
 
 
-# what we chose for each rented machine; the whole list with all that comes along stands in the code (cloud_motion GET and FILM, cloud_pictures SCENE)
-WISH = {"GET": ("3.12", "huggingface-hub==2.8.0"),
-        "FILM": ("3.12", "torch==2.11.0 torchvision==0.26.0 diffusers==0.43.0 transformers==5.27.1 accelerate==1.16.0 safetensors==0.8.0 imageio==2.39.0 imageio-ffmpeg==0.8.2 av"),
-        "SCENE": ("3.11", "torch==2.6.0 torchvision==0.21.0 transformers==4.57.1 diffusers==0.36.0 accelerate==1.13.0 safetensors==0.7.0 tokenizers==0.22.2 huggingface-hub==0.34.0 peft==0.17.0 numpy==1.23.5 pillow==10.4.0 requests==2.32.3 tqdm==4.67.1")}
-
-
-def images():
-    """{a rented machine's list: {a library: its number}} as the code has it."""
-    sys.path.insert(0, ROOT); from whatifs import cloud_motion as CM, cloud_pictures as CP
-    return {"GET": kept("\n".join(CM.GET)), "FILM": kept("\n".join(CM.FILM)), "SCENE": kept("\n".join(CP.SCENE))}
-
-
 def _run(*a, **k): print("$", " ".join(a)[:300], flush=True); return subprocess.run(list(a), check=True, text=True, **k)
 
 
@@ -82,22 +69,6 @@ def make(out):
     print(f"{len(got)} libraries; {len([n for n in got if n not in all_])} of them nobody had named", flush=True); return py
 
 
-def _images(out):
-    """Does each rented machine's list still go together, and is it whole (nothing would be pulled in beside it)? Also what pip would choose for it today: OUT/images.json. Nothing is downloaded for it but the descriptions."""
-    got, bad = {}, []
-    for name, have in images().items():
-        v, wish = WISH[name]; py = next((p for p in [*glob.glob(os.path.join(os.environ.get("RUNNER_TOOL_CACHE", "/none"), "Python", v + ".*", "x64", "bin", "python")), "/usr/bin/python" + v] if os.path.exists(p)), None)
-        if not py: bad.append(f"{name}: no Python {v} here"); continue
-        def ask(want, at=os.path.join(out, name + ".report")):
-            _run(py, "-m", "pip", "install", "-q", "--dry-run", "--ignore-installed", "--break-system-packages", "--only-binary", ":all:", "--report", at, *want)
-            got = {plain(x["metadata"]["name"]): x["metadata"]["version"] for x in json.load(open(at, encoding="utf-8"))["install"]}; os.remove(at); return got
-        now = ask([f"{a}=={b}" for a, b in have.items()]); got[name] = ask(wish.split())
-        if now != have: bad.append(f"{name}: pip adds or changes {sorted(set(now.items()) ^ set(have.items()))}")
-        print(f"{name}: {len(have)} libraries go together; newer today: {sorted(n for n, x in got[name].items() if have.get(n) != x)}", flush=True)
-    with open(os.path.join(out, "images.json"), "w", encoding="utf-8", newline="\n") as f: json.dump(got, f, indent=1, sort_keys=True)
-    if bad: sys.exit("; ".join(bad))
-
-
 def _write(path, got):
     with open(path, "w", encoding="utf-8", newline="\n") as f: f.write("# The exact version of everything our machines install, direct or pulled in (Python 3.11). Made by tools/lock.py make on a fresh machine; never by hand.\n" + "".join(f"{n}=={got[n]}\n" for n in sorted(got)))
 
@@ -116,7 +87,6 @@ def speak(wav):
 if __name__ == "__main__":
     do, at = (sys.argv[1:] + ["", ""])[:2]
     if do == "make": make(at)
-    elif do == "images": os.makedirs(at, exist_ok=True); _images(at)
     elif do == "hear": sys.exit(hear(at))
     elif do == "speak": speak(at)
     else: sys.exit(__doc__)

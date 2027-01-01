@@ -45,15 +45,6 @@ def test_the_list_holds_all_we_name_inside_our_bounds():
     assert {"av", "ctranslate2", "spacy", "misaki", "tokenizers", "huggingface-hub"} <= set(kept)      # what the reader and the voice are pulled in with
 
 
-def test_the_rented_machines_name_every_library_by_its_number():
-    from whatifs import cloud_motion as CM, cloud_pictures as CP
-    have = L.images(); assert set(have) == set(L.WISH) and [len(have[k]) for k in ("GET", "FILM", "SCENE")] == [len(x) for x in (CM.GET, CM.FILM, CP.SCENE)]      # each word is a library by its number
-    for name, (_python, wish) in L.WISH.items():
-        for w in wish.split(): n, _eq, v = w.partition("=="); assert n in have[name] and v in ("", have[name][n]), (name, w)
-    for f in ("cloud_motion", "cloud_pictures", "cloud_paint"):      # and no machine installs past its list
-        for m in re.findall(r"pip_install\(([^()]*)\)", open(os.path.join(ROOT, "whatifs", f + ".py"), encoding="utf-8").read()): assert m in ("*GET", "*FILM", "*SCENE", "*CM.FILM") or all("==" in s for s in re.findall(r'"([^"]+)"', m)) and '"' in m, (f, m)
-
-
 def test_a_version_that_was_taken_back_is_told_once_a_month():
     """Every install has a way out to the newest version; that it was taken is told by the monthly look, whose red one reaches him (tools/repair.py _ahead)."""
     steps = yaml.safe_load(open(os.path.join(ROOT, ".github", "workflows", "lookahead.yml"), encoding="utf-8"))["jobs"]["ahead"]["steps"]; at = {s.get("name") or s.get("id"): k for k, s in enumerate(steps)}
