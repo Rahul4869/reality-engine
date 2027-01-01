@@ -57,6 +57,7 @@ FLASH_GAP_S = 0.36
 MAX_ANSWER_TOKENS = 260
 
 MARK_KINDS = ("blow", "fall", "magic", "water", "door", "step")
+AIRS = ("none", "dust", "rain", "spray", "snow", "sparks", "leaves", "mist")
 EASE_WORDS = ("lin", "in", "out", "io", "snap", "back")
 RECIPE_FALLBACK_ORDER = (
     "arrival", "towering", "shock", "disbelief", "command", "begging",
@@ -98,20 +99,31 @@ ORDER = (
     "- id: painting id string.\n"
     "- ok: true if usable, else false with one fault word from FAULTS.\n"
     "- fault: \"\" or one of doubled, missing_person, wrong_clothes, bad_face, bad_hands, broken, off_scene, text_smear, dark, indecent.\n"
-    "- heads: [{\"who\":\"A\",\"at\":[x,y],\"r\":r,\"mouth\":[x,y,r]|null,\"child\":false}] (at most 6; main subject first; leave out a face that is only a shape under water or in the dark).\n"
+    "- heads: [{\"who\":\"A\",\"at\":[x,y],\"r\":r,\"top\":y,\"mouth\":[x,y,r]|null,\"lips\":[x,y,r]|null,\"child\":false}] (top: the highest point of hair, hat or crown; mouth: one that is painted open; lips: the line of one that is painted shut, r half its length; both null where it is hidden; at most 6; main subject first; leave out a face that is only a shape under water or in the dark).\n"
     "- hands: [[x,y,r]] (up to 4 moving hands).\n"
-    "- does: [{\"who\":\"A\",\"how\":\"raise\",\"hand\":[x,y,r],\"joint\":[x,y]}] (1 or 2, the main one first: the hand that acts at the land word and the elbow or shoulder it turns about; "
+    "- does: [{\"who\":\"A\",\"how\":\"raise\",\"hand\":[x,y,r],\"joint\":[x,y]}] (1 or 2, the main one first, then whoever else stretches out a hand: the hand that acts at the land word and the elbow or shoulder it turns about; "
     "how is one of raise, lower, close, push, pull, hold, step; hold = carries or withstands a weight, step = is thrown or steps back; nobody's hand in sight: hand null).\n"
     "- hangs: [[x,y,r]] (up to 4 hanging cloth, hair, cape, lamp or sign).\n"
     "- floats: [[x,y,r]] (up to 2 boats or things afloat).\n"
     "- water: [[x,y,rx,ry]] (up to 2 water areas).\n"
     "- lights: [[x,y,r]] (up to 3 lamps, fire, eyes, sun or glowing things).\n"
+    "- leftover: [x,y,r] or null (a ghost of something that was painted out: a half-erased wing or limb, a smear, a round thing that lost its shape; null where the painting is clean).\n"
+    "- air: what flies in the air of this painting or belongs to its place, one of dust, rain, spray, snow, sparks, leaves, mist, none.\n"
+    "- same: only for a painting whose scene says \"after\": true when it is the painting just before it one beat later (the same place, people, faces, clothes and side), else false.\n"
+    "- crowd: [x,y,w,h] round the faces of a crowd behind or over the main people, null when there is none (no picture may show its bodies without their faces).\n"
+    "- great: {\"at\":[x,y,rx,ry],\"goes\":\"presses\",\"word\":\"lifts\"} or null: the one huge thing over or behind the people (a fist, wave, beast, ship, moon) and what the words say it does here: presses, lifts, falls, sinks, rises or stays; word = the spoken word at which it does it, or \"\".\n"
+    "- shows: {\"what\":\"phone\",\"at\":[x,y,w,h,lean]|null,\"how\":\"count\",\"from\":0,\"to\":100,\"unit\":\"%\",\"word\":\"charged\",\"till\":\"hundred\"} or null: a thing the words turn on that changes (a screen, dial, gauge, clock): at = its screen or dial, lean in degrees, null when the painting does not hold it; how = count (its number runs), fill (its level rises) or turn (the hands of a clock, from and to in turns); from which spoken word till which.\n"
+    "- runs: {\"who\":\"A\",\"of\":\"lightning\",\"how\":\"round\",\"path\":[[x,y]],\"word\":\"around\"} or null: a force the words send round somebody (path empty) or along a way (path of 3 to 8 places); of = lightning, fire, water or light.\n"
     "- recipe: one name from RECIPES.\n"
     "- second: a different backup name from RECIPES.\n"
     "- land: the single spoken word where the deed lands, or \"\".\n"
+    "- about: [{\"word\":\"she\",\"who\":\"A\"}] (up to 3: from which spoken word on the words are about whom in this painting; empty when about the same one all the time).\n"
     "- speaks: [{\"who\":\"A\",\"at\":[[t0,t1]]}] (seconds from scene start; empty for narrator).\n"
     "RECIPES: " + ", ".join(RECIPE_FALLBACK_ORDER) + "."
 )
+
+FORCES = {"lightning": [255, 232, 120], "fire": [255, 138, 48], "water": [120, 200, 255], "light": [255, 226, 170]}
+GOES = ("presses", "lifts", "falls", "sinks", "rises", "stays")
 
 SCHEMA = {
     "type": "object",
@@ -127,6 +139,18 @@ SCHEMA = {
                 "properties": {
                     "id": {"type": "string"},
                     "ok": {"type": "boolean"},
+                    "same": {"type": "boolean"},
+                    "great": {"anyOf": [{"type": "null"}, {"type": "object", "additionalProperties": False, "required": ["at", "goes", "word"], "properties": {
+                        "at": {"type": "array", "items": {"type": "number"}, "minItems": 4, "maxItems": 4}, "goes": {"type": "string", "enum": list(GOES)}, "word": {"type": "string"}}}]},
+                    "shows": {"anyOf": [{"type": "null"}, {"type": "object", "required": ["what", "how", "word"], "properties": {
+                        "what": {"type": "string"}, "at": {"anyOf": [{"type": "null"}, {"type": "array", "items": {"type": "number"}, "minItems": 4, "maxItems": 5}]}, "how": {"type": "string", "enum": ["count", "fill", "turn"]},
+                        "from": {"type": "number"}, "to": {"type": "number"}, "unit": {"type": "string"}, "word": {"type": "string"}, "till": {"type": "string"}}}]},
+                    "runs": {"anyOf": [{"type": "null"}, {"type": "object", "required": ["who", "of", "how", "word"], "properties": {
+                        "who": {"type": "string"}, "of": {"type": "string", "enum": list(FORCES)}, "how": {"type": "string", "enum": ["round", "along"]}, "word": {"type": "string"},
+                        "path": {"type": "array", "maxItems": 8, "items": {"type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 2}}}}]},
+                    "crowd": {"anyOf": [{"type": "null"}, {"type": "array", "items": {"type": "number"}, "minItems": 4, "maxItems": 4}]},
+                    "air": {"type": "string", "enum": list(AIRS)},
+                    "leftover": {"anyOf": [{"type": "null"}, {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3}]},
                     "fault": {"type": "string", "enum": list(FAULTS)},
                     "heads": {
                         "type": "array",
@@ -144,6 +168,8 @@ SCHEMA = {
                                         {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3},
                                     ]
                                 },
+                                "top": {"type": "number"},
+                                "lips": {"anyOf": [{"type": "null"}, {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3}]},
                                 "child": {"type": "boolean"},
                             },
                         },
@@ -170,6 +196,7 @@ SCHEMA = {
                     "recipe": {"type": "string", "enum": list(RECIPE_FALLBACK_ORDER)},
                     "second": {"type": "string", "enum": list(RECIPE_FALLBACK_ORDER)},
                     "land": {"type": "string"},
+                    "about": {"type": "array", "maxItems": 3, "items": {"type": "object", "required": ["word", "who"], "properties": {"word": {"type": "string"}, "who": {"type": "string"}}}},
                     "speaks": {
                         "type": "array",
                         "items": {
@@ -354,7 +381,10 @@ def _norm_head(raw, idx=0):
     age = raw.get("age")
     child = bool(raw.get("child") or raw.get("minor")) or (_is_num(age) and float(age) < 18)
     who = str(raw.get("who") or f"P{idx + 1}").strip() or f"P{idx + 1}"
-    return {"who": who, "at": [round(x, 4), round(y, 4)], "r": r, "mouth": mouth, "speaks": speaks, "child": child}
+    top = float(raw["top"]) if _is_num(raw.get("top")) and -0.02 <= raw["top"] < y and y - raw["top"] < 6 * r * 16 / 9 else None
+    lips = None if mouth else _norm_circle(raw.get("lips"), default_r=max(0.004, r * 0.2), lo=0.002, hi=0.1)
+    lips = lips if lips and math.hypot(lips[0] - x, (lips[1] - y) / 1.3) < 1.3 * r else None      # a mouth is on its face
+    return {"who": who, "at": [round(x, 4), round(y, 4)], "r": r, "mouth": mouth, **({"lips": lips} if lips else {}), **({"top": round(top, 4)} if top is not None else {}), "speaks": speaks, "child": child}
 
 
 def _clean_does(raw):
@@ -755,6 +785,12 @@ def _speaker(heads, t0, t1):
     return best if best and sum(max(0.0, min(t1, b) - max(t0, a)) for a, b in best.get("speaks") or ()) > 0.15 else None
 
 
+def _told(heads, t0, t1):
+    """Whom the words are about at this time (the reader's "about"), or nobody."""
+    best = max(heads, key=lambda h: sum(max(0.0, min(t1, b) - max(t0, a)) for a, b in h.get("told") or ()), default=None)
+    return best if best and sum(max(0.0, min(t1, b) - max(t0, a)) for a, b in best.get("told") or ()) > 0.35 else None
+
+
 def _safe_key(target, heads, asp, z_max, prev_end=None, need_diff=False, focus_head=None):
     """Find a valid camera key nearest target that avoids cutting heads and obeys Law 1/2/3/10."""
     base = _clamp_cam_key(target, asp, z_max)
@@ -985,6 +1021,26 @@ def _unstretched(acts, asp):
 
 
 # ------------------------------------------------------------------ place selectors
+LEAP, STARTS = 0.013, {"back": 4.2, "snap": 7.0, "out": 3.0, "in": 3.0, "io": 1.5, "lin": 1.0}      # a body that fills the view goes at most so much of it from one picture to the next; how fast each ease is at its fastest
+
+
+def _paced(acts, z, dur):
+    """A great body near the camera gathers itself: thrown from one picture to the next it is a jump, not a deed (a giant who filled the phone, 1 Jan 2027). A small one may be as quick as it likes."""
+    out = []
+    for a in acts:
+        r, w = a.get("r"), a.get("w")
+        wide = max(r) if isinstance(r, (list, tuple)) else r
+        if a.get("k") == "pull" and isinstance(w, list) and w and w[0] == "go" and wide and 2 * wide * z > 0.7:
+            far, T = math.hypot(*a["d"]) * z, max(0.05, w[2] - w[1])
+            need = far * STARTS.get(w[3] if len(w) > 3 else "io", 1.5) / (LEAP * FPS)
+            if need > T:
+                end = min(max(w[2], dur - 0.05), w[1] + need)
+                share = min(1.0, (end - w[1]) / need)
+                a = {**a, "w": [w[0], w[1], round(end, 3), *w[3:]], "d": [round(v * share, 5) for v in a["d"]]}
+        out.append(a)
+    return out
+
+
 def _head_at(heads, i=0):
     if not heads:
         return None
@@ -1043,14 +1099,13 @@ def _living_acts(places, r, include_heads=True):
     out = []
     if include_heads:
         for i, h in enumerate(places["heads"][:4]):
-            out.append(_act_head(h, deg=2.2 if i == 0 else 1.6, f=0.28 + 0.06 * i, phase=i * 0.9))
-            if i == 0:
+            if i == 0:      # no head rocks to and fro by itself: it moves for a reason (_reasons) or stays
                 out.append(_act_breathe(h, s=0.022, f=0.26, phase=r.random() * 3.0))
     for i, hg in enumerate(places["hangs"][:2]):
-        out.append(_act_wave(hg[:2], [hg[2], hg[2] * 1.3], amp=0.004, f=0.52 + 0.08 * i, length=0.14, direction=1.25))
+        out.append(_act_wave(hg[:2], [hg[2], hg[2] * 1.3], amp=0.0065, f=0.62 + 0.08 * i, length=0.14, direction=1.25))
     for w in places["water"][:1]:
-        out.append(_act_wave(w[:2], w[2:4], amp=0.0028, f=0.48, length=0.11, direction=0.0, core=0.68))
-        out.append(_act_wave(w[:2], w[2:4], amp=0.0035, f=0.9, length=0.05, direction=1.5708, core=0.68))      # the path of light runs
+        out.append(_act_wave(w[:2], w[2:4], amp=0.004, f=0.52, length=0.11, direction=0.0, core=0.68))
+        out.append(_act_wave(w[:2], w[2:4], amp=0.005, f=0.95, length=0.05, direction=1.5708, core=0.68))      # the path of light runs
     for i, b in enumerate(places.get("floats") or ()):
         x, y, rr = b
         out.append({"k": "turn", "at": [x, y], "pin": [x, round(min(0.99, y + rr), 4)], "r": [round(rr * 1.9, 4), round(rr * 1.9, 4)], "core": 0.6, "deg": 5.0, "w": ["swing", 0.42, i * 1.3]})
@@ -1062,7 +1117,10 @@ def _place_lights(places, col=COL_WARM, a=0.32, fl=0.35):
     return [_fx_glow(l[:2], max(0.04, l[2]), col=col, a=a, fl=fl) for l in places["lights"][:2]]
 
 
-def _timing_plan(secs, weights, lands, quiet=False, deed=None):
+CALM_MIN_S = 1.15      # a calm scene is not chopped: its shots stand so long at least
+
+
+def _timing_plan(secs, weights, lands, quiet=False, deed=None, fewest=2):
     """Split secs into shot durations obeying Law 1 and aligning a cut/frame to lands (Law 7)."""
     secs = max(0.1, float(secs))
     if secs < 2.0 * SHOT_MIN_S:
@@ -1072,11 +1130,11 @@ def _timing_plan(secs, weights, lands, quiet=False, deed=None):
     n_min = 1
     while (n_min - 1) * SHOT_MAX_S + last_max < secs - 1e-6:
         n_min += 1
-    n_max = max(n_min, int(math.floor(secs / SHOT_MIN_S + 1e-6)))
-    want_n = max(2, min(4, len(weights)))
+    n_max = max(n_min, int(math.floor(secs / (CALM_MIN_S if quiet else SHOT_MIN_S) + 1e-6)))
+    want_n = max(fewest, min(4, len(weights)))
     n = max(n_min, min(n_max, want_n))
-    if n < 2 and n_max >= 2:
-        n = 2
+    if n < fewest and n_max >= fewest:
+        n = fewest
 
     ws = list(weights[:n])
     while len(ws) < n:
@@ -1978,6 +2036,38 @@ def _scene_id(scene, idx=0):
     return str(scene or f"s{idx + 1:03d}")
 
 
+def _clean_great(q):
+    """The huge thing of a painting: where it is and what it does, or None."""
+    at = q.get("at") if isinstance(q, dict) else None
+    if not (isinstance(at, (list, tuple)) and len(at) == 4 and all(_is_num(v) for v in at) and -0.3 <= at[0] <= 1.3 and -0.3 <= at[1] <= 1.3 and min(at[2:]) >= 0.05 and max(at[2:]) <= 1.0):
+        return None
+    goes = str(q.get("goes") or "").strip().lower()
+    return {"at": [round(float(v), 4) for v in at], "goes": goes if goes in GOES else "stays", "word": str(q.get("word") or "").strip()[:40]}
+
+
+def _clean_shows(q):
+    """The thing the words turn on and how it changes, or None."""
+    if not isinstance(q, dict) or q.get("how") not in ("count", "fill", "turn") or not str(q.get("word") or "").strip():
+        return None
+    at = q.get("at")
+    at = [round(float(v), 4) for v in at] if isinstance(at, (list, tuple)) and len(at) in (4, 5) and all(_is_num(v) for v in at) and 0 <= at[0] <= 1 and 0 <= at[1] <= 1 and all(0.01 <= v <= 0.8 for v in at[2:4]) else None
+    what = str(q.get("what") or "").strip().lower()[:30]
+    if at is None and "phone" not in what:      # only a phone of our own can be drawn where no painting holds the thing
+        return None
+    a, b = (float(q[k]) if _is_num(q.get(k)) else d for k, d in (("from", 0.0), ("to", 1.0 if q["how"] == "turn" else 100.0)))
+    return {"what": what, "at": at, "how": q["how"], "from": a, "to": b, "unit": re.sub(r"[^%A-Za-z ]", "", str(q.get("unit") or ""))[:4], "word": str(q["word"]).strip()[:40], "till": str(q.get("till") or "").strip()[:40]}
+
+
+def _clean_runs(q, known):
+    """A force that runs round somebody or along a way, or None."""
+    if not isinstance(q, dict) or q.get("of") not in FORCES or not str(q.get("word") or "").strip():
+        return None
+    path = [[round(_clamp(float(p[0]), -0.1, 1.1), 4), round(_clamp(float(p[1]), -0.1, 1.1), 4)] for p in q.get("path") or () if isinstance(p, (list, tuple)) and len(p) == 2 and all(_is_num(v) for v in p)][:8] if isinstance(q.get("path"), (list, tuple)) else []
+    if q.get("how") == "along" and len(path) < 2:
+        return None
+    return {"who": _mend_who(q.get("who"), known) or "", "of": q["of"], "how": "along" if q.get("how") == "along" else "round", "path": path if q.get("how") == "along" else [], "word": str(q["word"]).strip()[:40]}
+
+
 def _clean_item(raw, scene):
     if not isinstance(raw, dict):
         return None
@@ -2030,7 +2120,11 @@ def _clean_item(raw, scene):
     if second == recipe:
         second = None
     land = str(raw.get("land") or "").strip()[:40]
+    left = raw.get("leftover")
+    left = left[0] if isinstance(left, (list, tuple)) and len(left) == 1 and isinstance(left[0], (list, tuple)) else left
+    left = [round(float(v), 4) for v in left[:3]] if isinstance(left, (list, tuple)) and len(left) >= 3 and all(_is_num(v) for v in left[:3]) and 0 <= left[0] <= 1 and 0 <= left[1] <= 1 and 0.004 <= left[2] <= 0.25 else None
     return {
+        **({"leftover": left} if left else {}),
         "id": str(raw.get("id") or _scene_id(scene)),
         "ok": ok,
         "fault": fault,
@@ -2044,6 +2138,12 @@ def _clean_item(raw, scene):
         "recipe": recipe,
         "second": second,
         "land": land,
+        "same": raw.get("same") is True,
+        **({"crowd": [round(float(v), 4) for v in raw["crowd"]]} if isinstance(raw.get("crowd"), (list, tuple)) and len(raw["crowd"]) == 4 and all(_is_num(v) and 0 < v <= 1 for v in raw["crowd"]) else {}),
+        **{k: q for k, q in (("shows", _clean_shows(raw.get("shows"))), ("runs", _clean_runs(raw.get("runs"), known))) if q},
+        **({"great": great} if (great := _clean_great(raw.get("great"))) else {}),
+        "about": [{"word": str(q.get("word") or "")[:40], "who": _mend_who(q.get("who"), known)} for q in (raw.get("about") if isinstance(raw.get("about"), (list, tuple)) else []) if isinstance(q, dict)][:3],
+        "air": str(raw.get("air") or "").strip().lower() if str(raw.get("air") or "").strip().lower() in AIRS else "",
         "speaks": speaks_map,
         "plain": (not ok) or (recipe is None and not places["heads"]),
     }
@@ -2158,8 +2258,21 @@ def _enforce_mouths(acts, heads, shot_t0, shot_t1):
         for sp in h.get("speaks") or ():
             a, b = max(shot_t0, float(sp[0])), min(shot_t1, float(sp[1]))
             if b - a > 0.06:
-                out.append(_act_talk(mouth, a - shot_t0, b - shot_t0))
+                said = str(h.get("voice") or "")[int(round(a * 24)):int(round(b * 24)) + 1]
+                out.append({**_act_talk(mouth, a - shot_t0, b - shot_t0), **({"s": 0.55, "w": ["said", round(a - shot_t0, 3), round(b - shot_t0, 3), said]} if len(said) > 2 else {})})      # by the loudness of the real voice, where it is at hand
     return out
+
+
+def _says(shots, secs, heads):
+    """Somebody whose mouth is painted shut and who speaks opens it: drawn by the engine, as wide as the real voice is loud (by beats where no voice is at hand)."""
+    for i, s in enumerate(shots):
+        st, en = s["at"], shots[i + 1]["at"] if i + 1 < len(shots) else secs
+        for h in heads:
+            for sp in (h.get("speaks") or ()) if h.get("lips") else ():
+                a, b = max(st, float(sp[0])), min(en, float(sp[1]))
+                if b - a > 0.06:
+                    said = str(h.get("voice") or "")[int(round(a * 24)):int(round(b * 24)) + 1]
+                    s.setdefault("say", []).append({"at": h["lips"], "w": ["said", round(a - st, 3), round(b - st, 3), said] if len(said) > 2 else ["talk", round(a - st, 3), round(b - st, 3)]})
 
 
 def _cap_flashes(shots, starts):
@@ -2242,7 +2355,7 @@ def _body_acts(places, asp, t, dur, main, seed, z=1.7):
         at, r = _circle_of(h, asp)
         whole = {"head": [*h["at"], h["r"]], "core": 0.68}      # a whole body takes its head along
         if not main:
-            out.append({**_act_pull(at, r, 0.0, -0.10 * h["r"] * asp, ["swing", 0.34, _seed_int(seed) % 3]), **whole})
+            out.append(_act_breathe(h, s=0.045, f=0.4, phase=_seed_int(seed) % 3))      # it breathes; it does not bob
         elif d["how"] == "hold":
             out.append({**_act_pull(at, r, 0.0, 0.34 * far * h["r"] * asp, ["go", t - 0.02, t + 0.16, "back"]), **whole})
             if d["hand"] and d["hand"][1] < h["at"][1]:      # the weight above him comes down with the blow
@@ -2386,6 +2499,454 @@ def _again(cam, first):
     return min(_same_view(cam[0], k) for k in (first[0], first[-1])) > AGAIN or _same_view(cam[-1], first[-1]) > AGAIN or _same_view(cam[-1], first[0]) > AGAIN
 
 
+EVEN_SD, EVEN_MOST = 9.0, 0.45      # a place is even where its colours differ by less than this (Lab, summed, a 1/38 of the width about it); more of a view than this is empty. 1 Jan 2027, ten scenes: 0.40 at most in the good ones, 0.49 and more in the one with an empty dark sea
+TWICE_Z, TWICE_X = 1.6, 0.33        # a second look at the same figure is so many times nearer or farther, or has it so far (of the view) to the other side
+
+
+def _even(path):
+    """A measure for one painting: how much of a view (camera key) is even ground with nothing in it, 0 to 1. None where the painting cannot be read."""
+    try:
+        import cv2
+        import numpy as np
+        im = cv2.imread(path) if isinstance(path, str) else None
+        if im is None:
+            return None
+        h = max(8, round(480 * im.shape[0] / im.shape[1]))
+        L = cv2.cvtColor(cv2.resize(im, (480, h), interpolation=cv2.INTER_AREA), cv2.COLOR_BGR2LAB).astype(np.float32)
+        m = cv2.blur(L, (13, 13))
+        flat = (np.sqrt(np.maximum(0, cv2.blur(L * L, (13, 13)) - m * m)).sum(2) < EVEN_SD).astype(np.uint8)
+        T = cv2.integral(flat)
+    except Exception:
+        return None
+
+    def share(k):
+        a, b = (int(round(_clamp(k[1] + s * 0.5 / k[3], 0, 1) * 480)) for s in (-1, 1))
+        c, d = (int(round(_clamp(k[2] + s * 0.5 / k[3], 0, 1) * h)) for s in (-1, 1))
+        return float(T[d, b] - T[c, b] - T[d, a] + T[c, a]) / max(1, (b - a) * (d - c))
+    return share
+
+
+def _mid(cam):
+    return [0.5, *((cam[0][j] + cam[-1][j]) / 2 for j in (1, 2, 3)), 0.0, "io"]
+
+
+def _figure(k, heads, asp):
+    """Whom a view is about: the biggest head that is whole in it."""
+    return max((h for h in heads if _head_state(k[1], k[2], k[3], h, asp)[0] == "whole"), key=lambda h: h["r"], default=None)
+
+
+def _twice(cam, before, heads, asp):
+    """0 where this view is new in its scene, up to 1 where it is an earlier one over again."""
+    k, worst = _mid(cam), 0.0
+    f = _figure(k, heads, asp)
+    for b in before:
+        q = _mid(b)
+        g = _figure(q, heads, asp)
+        if (f or {}).get("who") != (g or {}).get("who"):
+            continue
+        size = (max(k[3] / q[3], q[3] / k[3]) - 1) / (TWICE_Z - 1)
+        at = f["at"][0] if f else 0.5
+        side = abs((at - k[1]) * k[3] - (at - q[1]) * q[3]) / TWICE_X if f else (1 - _same_view(k, q)) / 0.6
+        worst = max(worst, 1 - max(size, side))
+    return worst
+
+
+def _faceless(k, crowd):
+    """How much of this picture's width shows a crowd's bodies whose faces are cut away above it."""
+    if not crowd:
+        return 0.0
+    x, y, w, h = crowd
+    half = 0.5 / k[3]
+    top, across = k[2] - half, min(k[1] + half, x + w / 2) - max(k[1] - half, x - w / 2)
+    deep = min(1.0, (y + 2.2 * h - top) / (0.8 * half))      # a narrow strip of robes counts less than a third of the picture
+    return round(max(0.0, across) / (2 * half) * deep, 2) if y - 0.4 * h < top < y + 2.2 * h and across > 0.16 * half else 0.0
+
+
+def _stray(cam, places, asp):
+    """1 where a hand hangs in the picture for a good part of the shot while the face it belongs to is outside (1 Jan 2027: a man's loose hand beside the girl who was told). A view of the hand itself has nobody else in it, and a giant's whole hand is a threat, not a stray; the tip of it at the edge is one."""
+    heads, owned = places["heads"], [(d["hand"], next((h for h in places["heads"] if h["who"].casefold() == d["who"].casefold()), None)) for d in places.get("does") or () if d.get("hand")]
+    for q in places.get("hands") or ():
+        near = min(heads, key=lambda h: math.hypot(h["at"][0] - q[0], (h["at"][1] - q[1]) / asp), default=None)
+        if near and math.hypot(near["at"][0] - q[0], (near["at"][1] - q[1]) / asp) < 6 * near["r"] and all(math.hypot(o[0] - q[0], o[1] - q[1]) > 0.03 for o, _h in owned):
+            owned.append((q, near))
+    worst = 0
+    for q, h in owned:
+        n = 0
+        for u in (i / 8 for i in range(9)):
+            x, y, z = (cam[0][j] + (cam[-1][j] - cam[0][j]) * u for j in (1, 2, 3))
+            there = [p for p in heads if _head_state(x, y, z, p, asp)[0] == "whole"]
+            n += bool(h and there) and (h["r"] < 1.5 * max(p["r"] for p in there) or max(abs(q[0] - x), abs(q[1] - y)) > 0.5 / z) and abs(h["at"][0] - x) * z > 0.5 and abs(q[0] - x) < 0.5 / z + 0.8 * q[2] and abs(q[1] - y) < 0.5 / z + 0.8 * q[2] * asp
+        worst = max(worst, n)
+    return float(worst > 1)
+
+
+HAPPENS, HAPPENS_TALL = 3.0, 2.4      # and so long without anything that moves the bodies or the light: a new view of a held pose is "a still being zoomed" (a stranger, 1 Jan 2027)
+HOLD_MOST, HOLD_MOST_TALL = 4.0, 2.8      # so long a painting may stand without a deed, a thing not seen before, or an event of its own
+
+
+def _news(shots, places, deeds=False):
+    """The seconds at which this painting gives a viewer something new: somebody or something shown near for the first time, a blow, a second pose. deeds = only what moves somebody or the light."""
+    things = [(h["who"], h["at"], h["r"]) for h in places["heads"]] + [(f"{g}{n}", q[:2], q[2]) for g in ("hands", "lights", "floats", "hangs") for n, q in enumerate(places.get(g) or [])]
+    seen, out = {}, [0.0]
+    for i, s in enumerate(shots):
+        n = (shots[i + 1]["at"] if i + 1 < len(shots) else s["at"] + 1.5) - s["at"]
+        for u, k in ((0.0, s["cam"][0]), (0.6, s["cam"][-1])):
+            for who, at, r in () if deeds else things:
+                big = r * k[3] if abs(at[0] - k[1]) < 0.4 / k[3] and abs(at[1] - k[2]) < 0.4 / k[3] else 0.0
+                if big >= 0.09 and big > 1.5 * seen.get(who, 0.0):
+                    out.append(s["at"] + u * n)
+                seen[who] = max(big, seen.get(who, 0.0))
+        out += [s["at"] + h[0] for h in s.get("hits") or () if h[1] >= 0.3] + ([s["at"] + s["to"]["t"]] if s.get("to") else []) + [s["at"] + t for t in s.get("event") or ()]
+    return sorted(out)
+
+
+def _great_deeds(shots, secs, places, ans, words, asp, z_max, seed):
+    """What the words name as happening is drawn happening: the thing changes, the force runs, the great thing leaves or comes. Each in every shot it lasts through, by one clock, and where it happens the picture shows it."""
+    heads, great = places["heads"], places.get("great")
+    at_word = lambda w: _resolve_land_sec({"words": words}, {"land": w}, secs) if w else None
+    span = lambda i: (shots[i]["at"], shots[i + 1]["at"] if i + 1 < len(shots) else secs)
+    of = lambda t: max(i for i, s in enumerate(shots) if s["at"] <= t + 1e-6)
+    main = heads[0] if heads else None
+
+    def look(i, sees, tries):
+        """Shot i shows it: its own view where that does, else the first of these that cuts nobody and is another view than its neighbours."""
+        s = shots[i]
+        if sees(s["cam"][0]) and sees(s["cam"][-1]):
+            return True
+        clean = lambda k: not (_cut_heads_count(k, heads, asp) or _headless(k, heads, asp))
+        prev = shots[i - 1]["cam"] if i else None
+        ends = [None] + ([_clamp_cam_key([1.0, k[1], k[2], k[3] * m, 0.0, "lin"], asp, z_max) for k in [prev[-1]] for m in (1.3, 1.5, 0.75)] if prev else [])
+        def _after(i, last):      # where the cut after it would show the same view, that one begins elsewhere
+            if i + 1 >= len(shots) or _differs(last, shots[i + 1]["cam"][0]):
+                return True
+            nxt = shots[i + 1]["cam"]
+            for c in [_opposite_cam(nxt)] + [[_clamp_cam_key([nxt[0][0], nxt[0][1], nxt[0][2], nxt[0][3] * m, *nxt[0][4:]], asp, z_max), *nxt[1:]] for m in (0.7, 1.4)]:
+                if all(clean(k) for k in c) and _differs(last, c[0]) and (i + 2 >= len(shots) or _differs(c[-1], shots[i + 2]["cam"][0])):
+                    shots[i + 1]["cam"] = c
+                    return True
+            return False
+
+        for end in ends:      # where the cut before it would show the same size again, the shot before it ends nearer
+            for c in tries:
+                c = [_clamp_cam_key([float(n), *k, 0.0, "io" if not n else "lin"], asp, z_max) for n, k in enumerate(c)]
+                if all(sees(k) and clean(k) for k in c) and not _stray(c, places, asp) and (not i or _differs(end or prev[-1], c[0])) and (end is None or clean(end)) and _after(i, c[-1]):
+                    if end:
+                        prev[-1] = end
+                    s["cam"], s["whip"] = c, 0
+                    return True
+        return False
+
+    def lasts(t0, t1, add):
+        for i in range(len(shots)):
+            a, b = span(i)
+            if t0 < b and t1 > a:
+                add(shots[i], a)
+        k = of(t0)
+        shots[k].setdefault("event", []).append(round(t0 - shots[k]["at"], 4))
+
+    tw = at_word(great["word"]) if great and great["goes"] in ("lifts", "falls", "sinks", "rises") else None
+    if tw is not None:
+        x, y, rx, ry = great["at"]
+        t0, t1 = {"lifts": (tw, tw + 1.7), "falls": (tw - 0.6, tw + 0.3)}.get(great["goes"], (tw, tw + 2.2))
+        t0, t1 = max(0.0, min(t0, secs - 0.9)), min(t1, secs)
+        up = -1 if great["goes"] in ("lifts", "rises") else 1
+        hands = [d["hand"] for d in places.get("does") or () if d.get("hand")]
+        for s in shots:
+            r0, r1 = round(t0 - s["at"], 4), round(t1 - s["at"], 4)
+            s["leaves"] = {"at": great["at"], "goes": great["goes"], "t0": r0, "t1": r1, "hands": hands, "else": [_act_pull((x, y), (rx * 1.15, ry * 1.15 / asp), 0.0, 0.03 * up * asp, ["go", r0, r1, "io"], core=0.35)]}
+        places["great"] = {**great, "goes": "gone"}      # it does nothing else in this scene
+        i = of(min(secs - 0.05, t0 + 0.3))
+        sees = lambda k: min(y + ry, k[2] + 0.5 / k[3]) - max(y - ry, k[2] - 0.5 / k[3]) > 0.25 / k[3] and k[3] < 1.9
+        look(i, sees, [[(0.5, 0.5, 1.12), (0.5, 0.5, 1.0)], [(0.5, 0.45, 1.3), (0.5, 0.42, 1.12)], [(0.5, 0.5, 1.0), (0.5, 0.42, 1.18)]])
+        k = of(t0)
+        shots[k].setdefault("event", []).append(round(t0 - shots[k]["at"], 4))
+        end = t1 if great["goes"] == "falls" else t0 + 0.1
+        k = of(min(end, secs - 0.1))
+        h = round(min(end, secs - 0.1) - shots[k]["at"], 4)
+        shots[k]["hits"] = sorted([*(shots[k].get("hits") or []), [h, 0.5 if great["goes"] == "falls" else 0.3]])
+        shots[k]["fx"].append(_fx_burst((_clamp(x, 0.05, 0.95), _clamp(y + ry * 0.9, 0.05, 0.95)), h, 60, 90 if great["goes"] == "lifts" else -90, 150, 0.3, 0.6, 7, COL_SPRAY if ans.get("air") in ("rain", "spray", "snow") else COL_DUST, 1.0, wide=min(0.6, 1.4 * rx), seed=_seed_int(seed) % 900))
+    run = ans.get("runs")
+    tw = at_word(run["word"]) if run else None
+    who = next((h for h in heads if run and h["who"].casefold() == run["who"].casefold()), main)
+    if tw is not None and (run["path"] or who):
+        t0 = min(tw, secs - 1.0)
+        t1 = min(secs, t0 + 1.9)
+        f = {"k": "run", "col": FORCES[run["of"]], "th": 0.011, **({"path": run["path"]} if run["path"] else {"at": [*who["at"], who["r"]], "A": round(1 / asp, 5), "rounds": 2.2})}
+        if who and not run["path"]:
+            body = lambda k: _head_state(k[1], k[2], k[3], who, asp)[0] == "whole" and 0.5 / k[3] - abs(k[1] - who["at"][0]) > 1.6 * who["r"]
+            c = lambda z: (who["at"][0], who["at"][1] + 1.6 * who["r"] * asp, z)
+            look(of(min(secs - 0.05, t0 + 0.4)), body, [[c(m * 0.16 / who["r"]), c(m * 0.16 / who["r"] * 1.1)] for m in (1.0, 0.8, 1.25, 0.65)] + [[(0.5, 0.5, 1.1), (0.5, 0.5, 1.0)]])
+        lasts(t0, t1, lambda s, a: s["fx"].append({**f, "t0": round(t0 - a, 4), "t1": round(t1 - a, 4)}))
+    show = ans.get("shows")
+    tw = at_word(show["word"]) if show else None
+    if tw is not None:
+        named = at_word(show["what"].split()[-1]) if show["what"] else None
+        till = at_word(show["till"])
+        t0 = min(tw, secs - 0.9)
+        t1 = min(secs - 0.25, max(t0 + 0.7, till + 0.3 if till is not None else t0 + 1.4))
+        i = of(min(t1 - 0.05, t0 + 0.4))
+        f = {"k": "gauge", **{k: show[k] for k in ("how", "from", "to", "unit")}, "col": COL_GREEN if show["unit"] == "%" else COL_GOLD}
+        if show["at"]:
+            x, y, w, h = show["at"][:4]
+            sees = lambda k: w * k[3] >= 0.1 and abs(x - k[1]) + w / 2 < 0.48 / k[3] and abs(y - k[2]) + h / 2 < 0.48 / k[3]
+            z = min(z_max, NEAR_MAX, 0.22 / w, 0.7 / h)
+            near = min(heads, key=lambda q: abs(q["at"][0] - x), default=None)
+            mid = [((x + near["at"][0]) / 2, (y + near["at"][1]) / 2, zz) for zz in (z * 0.8, z * 0.65, z * 0.5, min(z, 0.105 / w))] if near else []
+            look(i, sees, [[p, (p[0], p[1], p[2] * 1.1)] for p in [*mid, (x, y, z), (x, y, z * 0.8)]])
+            lasts(t0, t1, lambda s, a: None)
+            for s in shots:      # it stands at its first number before, and at its last one after
+                s["fx"].append({**f, "at": show["at"], "t0": round(t0 - s["at"], 4), "t1": round(t1 - s["at"], 4)})
+        elif main:
+            side = 1 if main["at"][0] < 0.55 else -1
+            sees = lambda k: _head_state(k[1], k[2], k[3], main, asp)[0] == "whole" and (main["at"][0] - k[1]) * k[3] * side < -0.08
+            tries = [[(main["at"][0] + side * dx / z, main["at"][1] + dy / z, z), (main["at"][0] + side * dx / z, main["at"][1] + dy / z, z * 1.08)] for z in (1.6, 1.4, 1.9, 2.3, 1.2, 1.0) for dx in (0.18, 0.14, 0.22) for dy in (0.1, 0.0, 0.2)]
+            if look(i, sees, tries):
+                comes = named - 0.1 if named is not None and named < t0 else t0 - 0.35
+                comes = max(comes, span(i)[0])
+                t0 = max(t0, comes + 0.3)
+                k = _mid(shots[i]["cam"])
+                place = [round(k[1] + side * 0.24 / k[3], 4), round(k[2] + 0.04 / k[3], 4), round(0.15 / k[3], 4), round(0.15 * 1.75 * asp / k[3], 4), 8 * side]
+                shots[i]["fx"].append({**f, "drawn": 1, "at": place, "comes": round(comes - span(i)[0], 4), "t0": round(t0 - span(i)[0], 4), "t1": round(min(t1, span(i)[1] - 0.2) - span(i)[0], 4)})
+                shots[i].setdefault("event", []).append(round(max(0.0, t0 - span(i)[0]), 4))
+
+
+def _crowns(shots, secs, places, asp, z_max):
+    """Where the painting holds a whole crown, hat or head of hair, a camera at rest does not cut it: it looks a little higher, and in the last shot, the one people carry away, it goes back as far as that needs."""
+    heads = places["heads"]
+    for i, s in enumerate(shots):
+        last = i == len(shots) - 1
+        for n in ((-1,) if len(s["cam"]) == 2 and not last else range(len(s["cam"]))):
+            k = s["cam"][n]
+            h = max((h for h in heads if h.get("top") is not None and _head_state(k[1], k[2], k[3], h, asp)[0] == "whole"), key=lambda h: h["r"], default=None)
+            edge = k[2] - 0.5 / k[3]
+            if h is None or h["r"] * k[3] < 0.05 or (edge <= h["top"] - 0.012 and h["top"] > 0.03):
+                continue
+            low = h["at"][1] + 1.25 * h["r"] * asp      # his chin stays in
+            z = min(k[3], 1 / max(0.05, low - h["top"] + 0.03)) if last else k[3]
+            z = max(z, 1.06) if h["top"] <= 0.03 else max(z, Z_MIN)      # where it ends at the painting's own edge, what the depth takes away is taken below
+            y = min(k[2], max(0.5 / z, h["top"] - 0.015 + 0.5 / z))
+            c = _clamp_cam_key([k[0], k[1], y, z, *k[4:]], asp, z_max)
+            beside = (i and n in (0, -len(s["cam"])) and not _differs(shots[i - 1]["cam"][-1], c)) or (n in (-1, len(s["cam"]) - 1) and not last and not _differs(c, shots[i + 1]["cam"][0]))
+            if c[2] + 0.5 / c[3] >= low and not beside and not _cut_heads_count(c, heads, asp) and not _headless(c, heads, asp):
+                s["cam"][n] = c
+                if h["top"] <= 0.03:
+                    s["par"], s["drift"] = 0.012, 0.0
+
+
+def _alive(shots, secs, places, asp, z_max, most, often, air, seed):
+    """No painting stands longer than `most` without something happening in it: the great thing comes a good way nearer, lightning lights it, or a gust goes through all that hangs. Counted before a picture is drawn."""
+    great, turn = places.get("great"), 0
+    for _ in range(12):
+        gaps = [(a, b, m) for m, d in ((most, False), (often, True)) for T in [[*_news(shots, places, d), secs]] for a, b in zip(T, T[1:]) if b - a > m + 0.32]
+        a, b, much = min(gaps, default=(None, None, 0))
+        if a is None:
+            break
+        room = [s["at"] + 0.35 for s in shots if a + 1.2 <= s["at"] + 0.35 <= a + much + 0.3]
+        there = lambda s: great and all(min(great["at"][1] + great["at"][3], k[2] + 0.5 / k[3]) - max(great["at"][1] - great["at"][3], k[2] - 0.5 / k[3]) > 0.15 / k[3] for k in (s["cam"][0], s["cam"][-1]))      # it is seen doing it
+        room = [t for t in room if there(next(s for s in reversed(shots) if s["at"] <= t))] or room
+        t = _snap_t(min(max(room) if room else a + 0.8 * much, b - 0.5))
+        i = max(j for j, s in enumerate(shots) if s["at"] <= t + 1e-6)
+        s = shots[i]
+        at = round(t - s["at"], 4)
+        n = (shots[i + 1]["at"] if i + 1 < len(shots) else secs) - s["at"]
+        s.setdefault("event", []).append(at)
+        turn += 1
+        who = _figure(_mid(s["cam"]), places["heads"], asp)
+        if who:      # whoever is looked at gives way to it with the whole body, and comes back
+            x, y, q = *who["at"], who["r"]
+            away = 1 if x > (great["at"][0] if great else 0.5) else -1
+            s["acts"].append(_act_pull((x, _clamp(y + 2.2 * q * asp, 0, 1)), (4.2 * q, 5.5 * q), 0.16 * q * away, 0.14 * q * asp, ["pop", round(at + 0.04, 3), 1.1], core=0.45))
+        if there(s) and great["goes"] in ("presses", "stays", "falls") and turn <= 3:
+            x, y, rx, ry = great["at"]
+            f = max(places["heads"], key=lambda h: h["r"], default={"at": [0.5, 0.6]})["at"]
+            dx, dy = f[0] - x, (f[1] - y) / asp
+            far = math.hypot(dx, dy) or 1.0
+            step = 0.032 * 0.65 ** (turn - 1)      # each time a little less: under it nothing may fold
+            act = lambda w: {**_act_pull((x, y), (rx * 1.15, ry * 1.15 / asp), step * dx / far, step * dy / far * asp, w, core=0.35), "great": 1}
+            s["acts"].append(act(["go", at, round(at + 0.25, 3), "out"]))
+            for later in shots[i + 1:]:
+                later["acts"].append(act(["on"]))
+            s["hits"] = sorted([*(s.get("hits") or []), [at, 0.3]])
+            s["fx"].append(_fx_burst((_clamp(x + dx * 0.5, 0.05, 0.95), _clamp(y + ry * 0.9, 0.05, 0.95)), at, 46, 90, 150, 0.22, 0.6, 7, COL_SPRAY if air in ("rain", "spray", "snow") else COL_DUST, 0.9, wide=min(0.5, rx), seed=_seed_int(seed) % 900 + turn))
+            continue
+        if air == "rain":
+            s["fx"].append({**_fx_flash(at, 0.4), "screen": 1})
+        lamp = max(places["lights"], key=lambda q: q[2], default=[0.5, 0.06, 0.2])
+        wide = min(0.3, max(0.12, lamp[2] * 1.8))
+        if not any(math.hypot(h["at"][0] - lamp[0], (h["at"][1] - lamp[1]) / asp) < wide + h["r"] for h in places["heads"]):      # a light never lies over a face: a god was washed yellow (1 Jan 2027)
+            s["fx"].append(_fx_glow(lamp[:2], wide, COL_BLUE if air in ("rain", "snow", "spray") else COL_WARM, 0.12, at, round(min(n, at + 1.5), 3), 0.1, 0.6))
+        for q in places["hangs"][:4]:
+            s["acts"].append(_act_turn(q[:2], (q[0], q[1] - q[2] * asp), (q[2] * 1.1, q[2] * 1.1), 6.0, ["shake", at, round(min(n, at + 1.3), 3)]))
+        s["fx"].append(_fx_fall(26, 5, 0.34, 0.26, "line", COL_SPRAY if air in ("rain", "spray", "snow") else COL_DUST, t0=at, seed=_seed_int(seed) % 900 + turn))
+    T = [*_news(shots, places), secs]
+    return round(max(b - a for a, b in zip(T, T[1:])), 2)
+
+
+def reach(d, things, asp):
+    """What the acting hand reaches for: the nearest of these circles that lies the way the hand points, within four hands of it, else None."""
+    if not d.get("hand") or not d.get("joint"):
+        return None
+    x, y, r = d["hand"][:3]
+    dx, dy = x - d["joint"][0], (y - d["joint"][1]) / asp
+    far = math.hypot(dx, dy)
+    best = None
+    for q in things:
+        ax, ay = q[0] - x, (q[1] - y) / asp
+        n = math.hypot(ax, ay)
+        if far > 1e-4 and 0.5 * r < n < 4 * r + q[2] and (ax * dx + ay * dy) / (n * far) > 0.6 and (best is None or n < best[0]):
+            best = (n, q)
+    return best[1] if best else None
+
+
+def _hands_in(shots, places, asp, z_max, tall):
+    """The hand that acts is the deed. Where its owner's whole head is in view and the hand is cut, and upright also where it is left out, the view goes aside or wider until head and hand are both in it, and what the hand reaches for too where that fits. Faces come first: nobody's head is cut for it."""
+    heads = places["heads"]
+    whole = lambda k: {h["who"] for h in heads if _head_state(k[1], k[2], k[3], h, asp)[0] == "whole"}
+    cut = lambda k, q: not _in_view(k, q, 0.8 * q[2], asp) and abs(q[0] - k[1]) < 0.5 / k[3] + q[2] and abs(q[1] - k[2]) < 0.5 / k[3] + q[2] * asp
+    for d in places.get("does") or ():
+        h = next((h for h in heads if h["who"].casefold() == d["who"].casefold()), None)
+        if h is None or not d.get("hand") or abs(d["hand"][0] - h["at"][0]) + h["r"] + d["hand"][2] > 0.98:
+            continue
+        hand = d["hand"]
+        aim = reach(d, [[q["at"][0], q["at"][1], q["r"]] for q in heads if q is not h] + [q[:3] for q in places.get("lights") or ()], asp)
+        for i, s in enumerate(shots):
+            cam = s["cam"]
+            if s.get("whip") or any(f.get("k") == "gauge" for f in s.get("fx") or ()) or not all(h["who"] in whole(k) for k in (cam[0], cam[-1])):
+                continue
+            if not any(cut(k, hand) or (tall and h["r"] * k[3] < 0.2 and not _in_view(k, hand, 0.8 * hand[2], asp)) for k in (cam[0], cam[-1])):
+                continue
+            before, after = shots[i - 1]["cam"][-1] if i else None, shots[i + 1]["cam"][0] if i + 1 < len(shots) else None
+            for want in ([hand, aim], [hand]) if aim else ([hand],):
+                best = None
+                for m in (1.0, 0.93, 0.86, 0.8, 0.74, 0.68, 0.62, 0.56, 0.5):
+                    c = []
+                    for k in cam:
+                        z = max(1.0, k[3] * m)
+                        move = []
+                        for j, scale in ((1, 1.0), (2, asp)):      # as far aside as the hand needs, and no farther
+                            low = max(q[j - 1] + 0.85 * q[2] * scale for q in want) - 0.5 / z
+                            high = min(q[j - 1] - 0.85 * q[2] * scale for q in want) + 0.5 / z
+                            move.append(min(max(k[j], low), high) if low <= high else (low + high) / 2)
+                        c.append(_clamp_cam_key([k[0], move[0], move[1], z, *k[4:]], asp, z_max))
+                    if all(_in_view(k, q, 0.8 * q[2], asp) for k in c for q in want) and all(whole(b) >= whole(a) and not _cut_heads_count(b, heads, asp) for a, b in zip(cam, c)) and _differs(before, c[0]) and (after is None or _differs(c[-1], after)):
+                        best = c
+                        break
+                if best:
+                    s["cam"] = best
+                    break
+
+
+def _crown_room(shots, heads):
+    """Who rises takes the crown along: no higher than the picture, or the painting itself, holds it."""
+    for s in shots:
+        for h in heads:
+            if h.get("top") is None:
+                continue
+            k = s["cam"][-1]
+            edge = k[2] - 0.5 / k[3]
+            if edge > h["top"] + 0.02:      # a near view that does without it
+                continue
+            room = max(0.004, h["top"] - max(0.0, edge) - 0.01)
+            for a in s.get("acts") or []:
+                own = a.get("head")
+                if a.get("k") == "pull" and own and abs(own[0] - h["at"][0]) + abs(own[1] - h["at"][1]) < 0.01 and a["d"][1] < -room:
+                    a["d"] = [a["d"][0], round(-room, 5)]
+
+
+def _vary(shots, heads, asp, keep_first=False, before=()):
+    """Never three cuts in a row with the camera going the same way: one of them goes the other way through the same two views. Not one in which something happens that needs its end."""
+    n = len(shots)
+    for i in range(n):
+        way = ([*before][-2:] + [cam_direction(s["cam"]) for s in shots[:i + 1]])[-3:]      # the scene before it counts too
+        if len(way) < 3 or len(set(way)) > 1:
+            continue
+        free = [k for k in (i - 1, i, i - 2) if k >= 0 and len(shots[k]["cam"]) >= 2 and not (keep_first and k == 0) and not any(f.get("k") == "gauge" for f in shots[k].get("fx") or ())]
+        free.sort(key=lambda k: k == n - 1)      # the last one keeps its end as long as another can turn
+        fits = lambda k, c: (k == 0 or _differs(shots[k - 1]["cam"][-1], c[0])) and (k == n - 1 or _differs(c[-1], shots[k + 1]["cam"][0]))
+        turned = [(k, c) for k in free for c in [_opposite_cam(shots[k]["cam"])] if cam_direction(c) != way[0]]
+        best = next(((k, c) for k, c in turned if fits(k, c)), turned[0] if turned else None)
+        if best:
+            shots[best[0]]["cam"] = best[1]
+
+
+def _going(shots, secs, places, asp, z_max, quiet):
+    """The camera is always on its way, never so slow that the picture stands and never so fast that nobody can read it. A way that would cut a head, or show the cut before or after it as the same view, is not taken."""
+    heads, least = places["heads"], 0.6 if quiet else 1.0
+    pace = lambda a, b, n: math.hypot(math.log(b[3] / a[3]) / 0.13, math.hypot(b[1] - a[1], b[2] - a[2]) * math.sqrt(a[3] * b[3]) / 0.10) / n
+    whole = lambda k: {h["who"] for h in heads if _head_state(k[1], k[2], k[3], h, asp)[0] == "whole"}
+    for i, s in enumerate(shots):
+        cam, n = s["cam"], (shots[i + 1]["at"] if i + 1 < len(shots) else secs) - s["at"]
+        if len(cam) != 2 or n < 0.6 or s.get("whip"):
+            continue
+        a, b = cam
+        before, after = shots[i - 1]["cam"][-1] if i else None, shots[i + 1]["cam"][0] if i + 1 < len(shots) else None
+        ok = lambda p, q: not any(_cut_heads_count(k, heads, asp) or _headless(k, heads, asp) for k in (p, q)) and whole(q) >= whole(b) and whole(p) >= whole(a) and (before is None or _differs(before, p)) and (after is None or _differs(q, after)) and max(_faceless(p, places.get("crowd")), _faceless(q, places.get("crowd"))) <= max(_faceless(a, places.get("crowd")), _faceless(b, places.get("crowd"))) and _stray([p, q], places, asp) <= _stray(cam, places, asp)
+        now = pace(a, b, n)
+        if now < least:
+            far = math.exp(0.13 * least * n)
+            side = 0.10 * least * n / a[3]
+            sign = 1 if b[3] >= a[3] else -1
+            ways = [(a, [b[0], b[1], b[2], a[3] * far ** m, *b[4:]]) for m in (sign, -sign)] + [([a[0], a[1], a[2], b[3] / far ** sign, *a[4:]], b)] + [(a, [b[0], a[1] + d * side, a[2], *b[3:]]) for d in (1, -1)] + [(a, [b[0], a[1], a[2] + d * side, *b[3:]]) for d in (-1, 1)]
+            z, h0, h1 = a[3] * far, 0.5 / a[3], 0.5 / (a[3] * far)
+            ways += [(a, [b[0], a[1] + dx * (h0 - h1), a[2] + dy * (h0 - h1), z, *b[4:]]) for dx, dy in ((0, -1), (0, 1), (-1, 0), (1, 0), (-1, -1), (1, -1), (-1, 1), (1, 1))]      # nearer along an edge, where somebody stands there
+            ways = [[_clamp_cam_key(list(k), asp, z_max) for k in w] for w in ways]
+            best = max((w for w in ways if ok(*w)), key=lambda w: min(least, pace(*w, n)), default=None)
+            if best and pace(*best, n) > now + 0.1:
+                s["cam"] = best
+        elif now > 2.6:
+            f = 2.6 / now
+            p = _clamp_cam_key([a[0], *(b[j] + (a[j] - b[j]) * f for j in (1, 2)), b[3] * (a[3] / b[3]) ** f, *a[4:]], asp, z_max)
+            if ok(p, b):
+                s["cam"] = [p, b]
+
+
+def _fresh(cam, before, places, asp, z_max, prev, says=None, hand=None, last=False, even=None):
+    """A view more than half empty, or one the scene has had already, goes nearer, farther, aside or to somebody else, by as little as will do. What cannot be had stays as it is; nobody is cut, whoever speaks or acts stays in it."""
+    heads, things = places["heads"], [q for g in ("lights", "floats", "hands") for q in places.get(g) or []]
+    empty = lambda c: max(0.0, max(even(k) for k in (c[0], c[-1])) - EVEN_MOST) if even else 0.0
+    bad = lambda c: 1.5 * _stray(c, places, asp) + round(_twice(c, before, heads, asp), 2) + round(4 * empty(c), 2) + 2 * max(_faceless(k, places.get("crowd")) for k in (c[0], c[-1]))
+    was = bad(cam)
+    if was <= 0.02:
+        return cam
+    k0, top = _mid(cam), max(k[3] for k in cam)
+    whole = lambda c: [h["who"] for h in heads if all(_head_state(k[1], k[2], k[3], h, asp)[0] == "whole" for k in (c[0], c[-1]))]
+    had = whole(cam)
+    need = [says["who"]] if says and says["who"] in had else []
+    held = bool(hand) and all(_in_view(k, hand, 0.8 * hand[2], asp) for k in (cam[0], cam[-1]))
+    own = [q for q in things if _in_view(k0, q[:2], 0.0, asp)]
+    was_again = bool(before) and last and _again(cam, before[0])
+    zs = [k0[3] * m for m in (1.0, 1.15, 1.3, 1.5, 1.7, 2.0, 2.5, 0.85, 0.7, 0.6, 0.5)] + [_mid(b)[3] * m for b in before for m in (TWICE_Z + 0.02, 1 / (TWICE_Z + 0.02))]
+    spots = [(k0[1] + dx, k0[2] + dy, 0.0) for dx in (0, -0.06, 0.06, -0.13, 0.13, -0.22, 0.22, -0.34, 0.34) for dy in (0, -0.07, 0.07, -0.16, 0.16, -0.28, 0.28)]
+    if not need and not held:
+        spots += [(h["at"][0] + dx, h["at"][1] + dy, 0.3) for h in heads for dx in (0, -0.06, 0.06) for dy in (0, 0.06)] + [(q[0], q[1], 0.45 if heads else 0.1) for q in things]
+    def airy(k):      # hair, hat or crown of whoever it is about has room too
+        f = _figure(k, heads, asp)
+        return f is None or 0.5 / k[3] - abs(f["at"][0] - k[1]) >= 1.5 * f["r"]
+
+    best = (was - 0.1, 9.0, None)      # a change is made only where it helps
+    for z in zs:
+        z = _clamp(z, Z_MIN, min(z_max, NEAR_MAX))
+        for x, y, more in spots:
+            c = [_clamp_cam_key([k[0], x + (k[1] - k0[1]) * k0[3] / z, y + (k[2] - k0[2]) * k0[3] / z, _clamp(z * k[3] / k0[3], Z_MIN, min(z_max, NEAR_MAX)), *k[4:]], asp, z_max) for k in cam]
+            v = bad(c)
+            cost = more + math.hypot(c[0][1] - cam[0][1], c[0][2] - cam[0][2]) + 0.35 * abs(math.log(z / k0[3]))
+            if (v, cost) >= best[:2] or v > best[0]:
+                continue
+            if any(_cut_heads_count(k, heads, asp) or _headless(k, heads, asp) or _child_adult_violation(k, heads, asp) for k in c) or (prev is not None and not _differs(prev, c[0])):
+                continue
+            if not all(airy(k) for k in (c[0], c[-1])) and all(airy(k) for k in (cam[0], cam[-1])):
+                continue
+            seen = whole(c)
+            if (had and not seen) or any(w not in seen for w in need) or (last and heads and not seen) or (last and not was_again and before and _again(c, before[0])):
+                continue
+            if held and not all(_in_view(k, hand, 0.8 * hand[2], asp) for k in (c[0], c[-1])):
+                continue
+            if not seen and own and not any(_in_view(k, q[:2], 0.0, asp) for q in things for k in (c[-1],)):
+                continue
+            best = (v, cost, c)
+    return best[2] or cam
+
+
 def _other_end(first, focus, places, asp, z_max, prev, shown=(), deed=False):
     """A last shot that is not the first one over again: the other person, or nearer, or what changed, or the whole."""
     heads, (d, owner) = places["heads"], _actor(places)
@@ -2395,6 +2956,7 @@ def _other_end(first, focus, places, asp, z_max, prev, shown=(), deed=False):
     if deed and d and d["hand"]:      # the deed itself stands at the end: near enough for the hand and its owner's face
         c = _shows([_cam_key(0.0, *d["hand"][:2], NEAR_MAX), _cam_key(1.0, *d["hand"][:2], NEAR_MAX)], d, owner, asp, z_max)[0]
         tries.insert(0, (owner, [_clamp_cam_key([0.0, *c[0][1:3], c[0][3] * 0.92, 0.0, "io"], asp, z_max), c[1]]))
+        tries.insert(1, (owner, _wide_cam(1.15, 1.0)))      # or the whole of it: a face alone would leave out what the hands do
     if focus:
         z = min(z_max, max(k[3] for k in first) * 1.5)
         tries.append((focus, [_cam_key(0.0, *focus["at"], z * 0.94), _cam_key(1.0, *focus["at"], z)]))
@@ -2498,7 +3060,7 @@ def _split_long(pool, durs, heads, lands, land_idx):
         i += 2
 
 
-def _finalize_shots(raw_shots, places, secs, lands, seed, tall=False, quiet=False, last_dirs=(), loud=False):
+def _finalize_shots(raw_shots, places, secs, lands, seed, tall=False, quiet=False, last_dirs=(), loud=False, even=None, fewest=2):
     """Apply all 10 laws to a recipe's draft shots and emit contract shots + marks."""
     asp = _asp(tall)
     z_max = _z_max(places, tall)
@@ -2511,7 +3073,7 @@ def _finalize_shots(raw_shots, places, secs, lands, seed, tall=False, quiet=Fals
         d = sh.get("_dur_w")
         weights.append(float(d) if _is_num(d) else 1.0)
     marked = next((i for i, sh in enumerate(raw_shots) if sh.get("_mark_kind") in MARK_KINDS), None) if not quiet else None
-    durs, land_idx = _timing_plan(secs, weights, lands, quiet=quiet, deed=marked)
+    durs, land_idx = _timing_plan(secs, weights, lands, quiet=quiet, deed=marked, fewest=fewest)
 
     # Match shot list length to durs
     pool = [copy.deepcopy(x) for x in raw_shots] if raw_shots else [_shot(_wide_cam())]
@@ -2550,7 +3112,7 @@ def _finalize_shots(raw_shots, places, secs, lands, seed, tall=False, quiet=Fals
     for i, (sh, st, dur) in enumerate(zip(pool, starts, durs)):
         fhead = sh.get("_focus_head")
         cam = [list(k) for k in (sh.get("cam") or _wide_cam())]
-        says = _speaker(heads, st, st + dur)
+        says = _speaker(heads, st, st + dur) or (_told(heads, st, st + dur) if i != main or n == 1 else None)
         if says is not None and min(k[3] for k in cam) >= 1.35 and (fhead is None or fhead["who"] != says["who"]) and sh.get("_mark_kind") is None:
             fhead = says      # whoever speaks is looked at
             cam = [[k[0], says["at"][0], says["at"][1], *k[3:]] for k in cam]
@@ -2632,6 +3194,17 @@ def _finalize_shots(raw_shots, places, secs, lands, seed, tall=False, quiet=Fals
             if face:
                 fhead, safe_cam = face
                 by_hand = False
+        bare = lambda c: max(_faceless(k, places.get("crowd")) for k in (c[0], c[-1]))
+        if bare(safe_cam) > 0:      # a little lower, where whoever is in the picture stays whole: no robes without faces over him
+            state = lambda c: [_head_state(k[1], k[2], k[3], h, asp)[0] for k in (c[0], c[-1]) for h in heads]
+            lower = [[_clamp_cam_key([k[0], k[1], k[2] + d, *k[3:]], asp, z_max) for k in safe_cam] for d in (0.02, 0.04, 0.06, 0.08, 0.1, 0.13)]
+            lower = [c for c in lower if state(c) == state(safe_cam) and bare(c) < bare(safe_cam) - 0.02 and (prev_end is None or _differs(prev_end, c[0]))]
+            safe_cam = min(lower, key=bare, default=safe_cam)
+        if not by_hand:      # no half empty picture, and never the same look twice in one scene
+            new = _fresh(safe_cam, [q["cam"] for q in out_shots], places, asp, z_max, prev_end, says, doer["hand"] if doer and i == main else None, i == n - 1 and n > 1, even)
+            if new is not safe_cam:
+                safe_cam = _foreheads(new, heads, asp, z_max, bool(sh.get("hits")) or i == land_idx)
+                fhead = _figure(_mid(safe_cam), heads, asp) or fhead
         cur_dir = cam_direction(safe_cam)
         if len(dir_hist) >= 2 and dir_hist[-1] == dir_hist[-2] == cur_dir:      # never three the same way: the other way round, else held
             k = safe_cam[0]
@@ -2648,7 +3221,7 @@ def _finalize_shots(raw_shots, places, secs, lands, seed, tall=False, quiet=Fals
         # Clamp/guard acts (Law 4 + Law 6)
         t_deed = _clamp(lands - st if lands is not None and i == land_idx else dur * 0.35, min(0.3, dur * 0.3), max(0.3, dur - 0.35))
         acts = _unstretched(_guard_acts([*_body_acts(places, asp, t_deed, dur, i == main, seed, safe_cam[-1][3] * (1.5 if by_hand else 1.0)), *(sh.get("acts") or [])], asp, dur, heads), asp)
-        acts = _enforce_mouths(acts, heads, st, st + dur)
+        acts = _paced(_enforce_mouths(acts, heads, st, st + dur), max(k[3] for k in safe_cam), dur)
 
         # Clamp fx times into shot
         fx = []
@@ -2758,6 +3331,62 @@ def _dims(shots, secs, places, asp):
     for i, s in enumerate(shots):
         if not s["fx"] and not s["acts"] and not s["to"]:      # never only a slow zoom
             s["fx"].append(_fx_fall(18, 5, -0.025, col=COL_DUST, seed=i + 5))
+# ------------------------------------------------------------------ what every shot has: a reason for each head, air, gloss
+NOD_REST_S = 0.7      # between two words that move the speaker's head
+
+
+def _stresses(voice, a, b):
+    """The seconds of the loudest words between a and b."""
+    got = []
+    for i in sorted(range(int(a * 24), min(len(voice), int(b * 24))), key=lambda i: (-int(voice[i]), i)):
+        if int(voice[i]) < 5 or len(got) >= 3:
+            break
+        if all(abs(i / 24 - t) >= NOD_REST_S for t in got):
+            got.append(i / 24)
+    return sorted(got)
+
+
+def _reasons(shots, secs, heads, lands):
+    """A head moves because its owner speaks (on the loudest words) or because the blow lands; else it stays. Heads that rocked all the time were refused by the owner on 27 December 2026."""
+    for i, s in enumerate(shots):
+        st, en = s["at"], shots[i + 1]["at"] if i + 1 < len(shots) else secs
+        s["acts"] = [a for a in s["acts"] if not (a.get("head") and a.get("k") == "turn" and a.get("core") == 0.62 and a["w"][0] in ("swing", "beat"))]
+        struck = None
+        for h in heads[:4]:
+            spoken = [(max(st, x[0]), min(en, x[1])) for x in h["speaks"] if min(en, x[1]) - max(st, x[0]) > 0.15]
+            if spoken:
+                beats = [t for a, b in spoken for t in (_stresses(h.get("voice") or "", a, b) or [a + 0.05])][:3]
+                s["acts"].append(_act_nod(h, [max(0.0, t - st - 0.06) for t in beats], 3.0, 0.36))
+            elif struck is None and lands is not None and st <= lands < en - 0.25:      # the blow moves one head, never all of them together
+                struck = h
+                s["acts"].append(_act_nod(h, [lands - st + 0.05], -4.0, 0.42))
+
+
+def _dressed(shots, secs, places, air, quiet, seed, asp):
+    """Weather over the whole picture, the painting's own light that breathes, full colours, and a camera that never stands at either end of its way."""
+    lamps = [[*q[:3]] for q in places["lights"][:3]]
+    for i, s in enumerate(shots):
+        n = _seed_int(f"{seed}{i}") % 900
+        for f in s["fx"]:
+            if f["k"] in ("ring", "bolt"):
+                f["core"] = 1
+            if f["k"] == "ring":      # it opens round a face, never over it
+                f["r0"] = round(max([f.get("r0", 0.01)] + [1.15 * h["r"] for h in places["heads"] if math.hypot(h["at"][0] - f["at"][0], (h["at"][1] - f["at"][1]) / asp) < h["r"]]), 4)
+            if f["k"] == "flash":
+                f["screen"] = 1
+        k = 0.6 if quiet else 1.0
+        if not any(f["k"] == "rain" for f in s["fx"]):
+            s["fx"] += {"rain": [_fx_rain(int(110 * k), 12, 0.55 * k)],
+                        "spray": [_fx_fall(int(54 * k), 5, 0.62, -0.07, "line", COL_SPRAY, seed=n), _fx_fall(int(26 * k), 5, 0.30, -0.05, "dot", COL_SPRAY, seed=n + 1)],
+                        "snow": [_fx_fall(int(90 * k), 9, 0.16, 0.03, "dot", COL_WHITE, seed=n)],
+                        "sparks": [_fx_fall(int(44 * k), 6, -0.20, 0.03, "dot", COL_GOLD, seed=n)],
+                        "leaves": [_fx_fall(int(16 * k), 13, 0.20, 0.08, "petal", COL_GOLD, seed=n)],
+                        "mist": [_fx_fall(int(30 * k), 7, -0.05, 0.05, "dot", COL_WHITE, seed=n)],
+                        "none": []}.get(air or "dust", [_fx_fall(int(34 * k), 5, -0.06, 0.02, "dot", COL_DUST, seed=n)])
+        s["fx"].insert(0, {"k": "gloss", "a": 0.3, "full": 0.12, "lamps": lamps})
+        en = shots[i + 1]["at"] if i + 1 < len(shots) else secs
+        if len(s["cam"]) == 2 and en - s["at"] >= 0.8 and s["cam"][1][5] == "io":
+            s["cam"][1][5] = "lin"
 
 
 # ------------------------------------------------------------------ public API: plan()
@@ -2801,6 +3430,17 @@ def plan(scene, answer, last=(), last_dirs=()):
             if isinstance(sp, list):
                 h["speaks"] = sorted(h["speaks"] + [[round(float(a), 3), round(float(b), 3)] for a, b in sp if b > a])
 
+    for k in ("crowd", "great"):
+        if ans.get(k):
+            places[k] = ans[k]
+    if re.fullmatch(r"[0-9]{3,}", str(sc.get("voice") or "")):
+        for h in places["heads"]:
+            h["voice"] = sc["voice"]
+    turns = sorted((t, str(q["who"])) for q in ans.get("about") or () for t in [_resolve_land_sec({"words": sc.get("words")}, {"land": q["word"]}, secs)] if t is not None)
+    for k, (t, who) in enumerate(turns):
+        for h in places["heads"]:
+            if h["who"] == who:
+                h["told"] = [*(h.get("told") or []), [max(0.0, t - 0.2), turns[k + 1][0] - 0.2 if k + 1 < len(turns) else secs]]
     lands = _resolve_land_sec(sc, ans, secs)
     recipe_name = _choose_recipe(ans, sc, last=last, seed=sid)
     variant = _v(sid, sc.get("variant"))
@@ -2824,8 +3464,29 @@ def plan(scene, answer, last=(), last_dirs=()):
             s["fx"] = [f for f in s.get("fx") or [] if f.get("k") != "ring"]
 
     quiet = recipe_name in QUIET_RECIPES
-    shots, marks = _finalize_shots(raw_shots, places, secs, lands, sid, tall=tall, quiet=quiet, last_dirs=last_dirs, loud=recipe_used in LOUD)
+    even = _even(sc.get("image"))
+    final = lambda raw: _finalize_shots(raw, places, secs, lands, sid, tall=tall, quiet=quiet, last_dirs=last_dirs, loud=recipe_used in LOUD, even=even, fewest=min(2, len(raw)))
+    shots, marks = final(raw_shots)
+    while tall and len(shots) > 1 and secs <= SHOT_MAX_S * (len(shots) - 1):      # a narrow picture has few views: a cut that shows the same one again is no cut, the shot before it runs on
+        twin = next((i for i in range(1, len(shots)) if not _differs(shots[i - 1]["cam"][-1], shots[i]["cam"][0])), None)
+        if twin is None:
+            break
+        raw_shots = raw_shots[:len(shots)]
+        raw_shots.pop(twin - 1 if twin < len(raw_shots) and raw_shots[twin].get("_mark_kind") in MARK_KINDS else min(twin, len(raw_shots) - 1))
+        if not raw_shots:
+            break
+        shots, marks = final(raw_shots)
+    _great_deeds(shots, secs, places, ans, sc.get("words"), _asp(tall), min(NEAR_MAX, _z_max(places, tall)), sid)
+    _going(shots, secs, places, _asp(tall), min(NEAR_MAX, _z_max(places, tall)), quiet)
+    _crowns(shots, secs, places, _asp(tall), min(NEAR_MAX, _z_max(places, tall)))
+    _hands_in(shots, places, _asp(tall), min(NEAR_MAX, _z_max(places, tall)), tall)
+    stands = _alive(shots, secs, places, _asp(tall), min(NEAR_MAX, _z_max(places, tall)), HOLD_MOST_TALL if tall else HOLD_MOST, HAPPENS_TALL if tall else HAPPENS, ans.get("air") or "", sid)
+    _vary(shots, places["heads"], _asp(tall), before=last_dirs or ())
     _dims(shots, secs, places, _asp(tall))
+    _reasons(shots, secs, places["heads"], lands)
+    _says(shots, secs, places["heads"])
+    _crown_room(shots, places["heads"])
+    _dressed(shots, secs, places, ans.get("air"), quiet, sid, _asp(tall))
 
     heads_out = [
         {
@@ -2847,6 +3508,7 @@ def plan(scene, answer, last=(), last_dirs=()):
         "shots": shots,
         "marks": marks,
         "recipe": recipe_used,
+        "stands": stands,      # the longest time without anything new in it
         "variant": variant,
     }
 
