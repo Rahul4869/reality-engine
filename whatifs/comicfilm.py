@@ -1310,6 +1310,7 @@ def cast_voices(who, people=(), paper=None):
     for n in sorted(given + [w for w in who if key(w) not in known], key=lambda n: ([*CAST_VOICE, n.lower()]).index(n.lower())):      # the lasting cast takes its voices before anyone, also one the paper does not list; of two with one voice the first of the table keeps it
         v = (said or explicit.get(key(n)) or CAST_VOICE.get(n.lower(), "")) if key(n) == "hero" else CAST_VOICE.get(n.lower())
         v = v and fitting(v, n)
+        if v == "CHILD" and key(n) != next((k for k, q in record.items() if k and young(q)), key(n)): continue      # 1 Jan 2027: of two children the one the paper names first has the real child's voice, not "the girl" who passes by
         if v and key(n) not in by and pick(v) == v: by[key(n)] = v
     for q in people or ():
         if isinstance(q, dict) and str(q.get("name") or "").strip() and key(str(q["name"]).strip()) not in by:
