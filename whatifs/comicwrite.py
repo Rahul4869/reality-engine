@@ -1916,7 +1916,7 @@ def spine_step(idea, purse, ask, book, lost=(), k=1, others=()):
             if _W.on(): said = True
         except Exception: pass
     film = _film_of(purse, idea)
-    step = SPINE + (POWER_SPINE_ASK if said is None and power_on() and not (painted_told() and TK.own_plot(film)) else "") + PIECES_ASK
+    step = SPINE + (POWER_SPINE_ASK if said is None and power_on() and not (painted_told() and TK.own_plot(film)) else "")
     promised = promise_text(promise_step(idea, purse, ask, book)) if promise_on() and not given else ""      # 27 Dec 2026: THE PROMISE, THEN WIDE, before any plot and in both plots' orders; off or skipped = this order unchanged
     card = ""
     try:
@@ -1926,7 +1926,7 @@ def spine_step(idea, purse, ask, book, lost=(), k=1, others=()):
     same = bool(given or idea.get("goes_on"))      # a Part 2 keeps its hero: he is written down, no other one is asked for
     heroes = [] if same else _hero_history(getattr(purse, "ep", ""))
     hero_prompt = HERO_SHAPE if same else _hero_ask(heroes)      # a told story's hero is written down too: the next films must differ from him
-    base_prompt = _prompt(f"THE IDEA\ntitle: {idea['title']}\nwish: {idea['wish']}{more}", promised, learned(idea.get("trial_lessons")), desc_ask(film) if painted_told() else DESC_ASK, SUB_ASK, hero_prompt)
+    base_prompt = _prompt(f"THE IDEA\ntitle: {idea['title']}\nwish: {idea['wish']}{more}", promised, learned(idea.get("trial_lessons")), desc_ask(film) if painted_told() else DESC_ASK, SUB_ASK, hero_prompt, PIECES_ASK.strip())      # Job 94 (c), (e): beside the spine, as DESC_ASK, so its fixed order stays
     system = _plot_system(step, power=said, card=card, film=film)
     def read(d):
         has_hk = isinstance(d, dict) and "hero_kind" in d
