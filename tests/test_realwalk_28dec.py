@@ -9,7 +9,7 @@ import pytest
 import time_machine
 import soundfile as sf
 
-from whatifs import core
+from whatifs import comiccheck as REAL_CC, core
 from tests import test_paintfilm_28dec as PT
 from tests.test_paintfilm_28dec import road, clean_paint      # noqa: F401 (fixtures)
 
@@ -293,6 +293,11 @@ def _film_walk(road, setting, monkeypatch, sec, first=False, at_most=False, dear
         if rec.get("mended"): got["watched"] = False
         return "pass", got
     monkeypatch.setattr(cc, "verdict", verdict)
+    # 1 Jan 2027 (4a44e2f0): the beside-hit look is asked in the stranger's one mend round (eyemend._beside), so the stand-in check has a stranger who stays and finds nothing wrong
+    monkeypatch.setattr(cc, "viewer_inr", REAL_CC.viewer_inr, raising=False); monkeypatch.setattr(cc, "VOICE_NOTED", (), raising=False)
+    monkeypatch.setattr(cc, "stranger", lambda *a, **k: {"viral": True, "moments": [], "leave": [], "gone": None}, raising=False)
+    from whatifs import storyrun as STR      # this is the road before the flowing scenes (PAINT_FLOW_ON FALSE, it does not ship), reckoned at the look's size of its day: measured at 3,540 tokens out on 1 Jan 2027 (92be4deb) its 14 sheets no longer fit under Rs 450. What ships is walked in tests/test_walk_30dec.py
+    monkeypatch.setattr(STR, "LOOK_TOK", (6000, 300))
     lines = CG.paid_steps("long", seconds=sec, two_plots=True, ahead=True, half=True)
     writing = sum(x["inr"] for x in lines if x["key"].startswith("writing_") and x["key"] != "writing_moments" and x["key"][8:] not in CW.MASTER_STEPS)
     spent[0] = 0.0 if first else writing      # a paper of the stock is written under its own credit id: none of it is in the film's rupees
