@@ -232,7 +232,8 @@ def test_the_clip_is_ordered_by_the_scene_and_looked_at_in_eight_pictures(tmp_pa
         seen.append((prompt, images)); return {"rows": [{"row": k + 1, "ok": True} for k in range(60)]}
     monkeypatch.setattr(PA, "_large", lambda path: True); known = PA.order(p, script, wd, take, look, room=9.0); n = len(script["painted"]["shots"])
     assert len(jobs) == n and all("ONE unbroken" in j["words"] and "red felt coat" in j["words"] and "flow" not in j for j in jobs) and [f"scene {k + 1}." in j["words"] for k, j in enumerate(jobs)] == [True] * n
-    assert len(seen) == 2 and seen[0][0].startswith(PA.ASK_FLOW) and "eight pictures" in PA.ASK_FLOW and "come open or off" in PA.ASK_FLOW and [len(x[1]) for x in seen] == [PA.FIRST_LOT // 2, -(-(n - PA.FIRST_LOT) // 2)]      # nobody is asked how it moves; two clips a sheet, each under its painting and its end; the first twelve are judged alone (1 Jan 2027)
+    big = [len(q.split("THE DEEDS\n")[1].splitlines()) if "THE DEEDS" in q else 0 for q, _im in seen]; assert len(seen) == 2 and seen[0][0].startswith(PA.ASK_BOTH) and "eight pictures" in PA.ASK_FLOW and "come open or off" in PA.ASK_FLOW and sum(big) == 2      # nobody is asked how it moves; the first scene and the one great one are seen in large
+    assert [len(x[1]) for x in seen] == [-(-b // 2) + -(-(m - b) // 4) for b, m in zip(big, (PA.FIRST_LOT, n - PA.FIRST_LOT))]      # two large clips a sheet, four small ones; the first twelve are judged alone (1 Jan 2027)
     assert len(known["views"]) == n and all(c["head"] <= PA.BREATH_S and 1.4 < c["moves"] < 1.9 for c in known["views"].values()); assert PA.lay(script["painted"]["plans"], known) == n and PA.share(script["painted"]["plans"], known) == 1
 
 
