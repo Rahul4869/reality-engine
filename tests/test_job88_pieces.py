@@ -147,7 +147,7 @@ def test_the_marks_of_a_film_are_kept_so_its_writer_is_asked_once(setting, monke
         return {what: True}
     monkeypatch.setattr(SC.SF, "_back", back); monkeypatch.setattr(SC.SF, "_rows", lambda one: {}); monkeypatch.setattr(SC.SF, "_store", lambda *a, **k: None)
     monkeypatch.setattr(SC.SF, "clean", lambda ep: None); monkeypatch.setattr(SC, "WORK", str(tmp_path))
-    monkeypatch.setattr(PUB, "yt_status", lambda *_: "public"); monkeypatch.setattr(DOOR, "may_start", lambda *a, **k: (True, "")); monkeypatch.setattr(SH, "_budget_ok", lambda est, now=None: (True, ""))
+    monkeypatch.setattr(PUB, "yt_status", lambda *_: "public"); monkeypatch.setattr(DOOR, "may_start", lambda *a, **k: (True, "")); monkeypatch.setattr(SH, "_budget_ok", lambda est, now=None, **k: (True, ""))
     monkeypatch.setattr(CF, "_had", lambda lid: 0.0); monkeypatch.setattr(SC, "draw", lambda sheet, wd, out: None)
     monkeypatch.setattr(SC, "_finish", lambda lid, st, p, *a: SC._closed(lid, st, p, a[-1], {"ok": True, "id": p["ep"]}))
     asked, real = [], CW._door
@@ -212,7 +212,7 @@ def test_a_piece_the_stranger_cannot_tell_is_left_out_before_anything_is_drawn_a
         return {what: True}
     monkeypatch.setattr(SC.SF, "_back", back); monkeypatch.setattr(SC.SF, "_rows", lambda one: {}); monkeypatch.setattr(SC.SF, "_store", lambda *a, **k: None)
     monkeypatch.setattr(SC.SF, "clean", lambda ep: None); monkeypatch.setattr(SC, "WORK", str(tmp_path))
-    monkeypatch.setattr(PUB, "yt_status", lambda *_: "public"); monkeypatch.setattr(DOOR, "may_start", lambda *a, **k: (True, "")); monkeypatch.setattr(SH, "_budget_ok", lambda est, now=None: (True, ""))
+    monkeypatch.setattr(PUB, "yt_status", lambda *_: "public"); monkeypatch.setattr(DOOR, "may_start", lambda *a, **k: (True, "")); monkeypatch.setattr(SH, "_budget_ok", lambda est, now=None, **k: (True, ""))
     monkeypatch.setattr(CF, "_had", lambda lid: 0.0)
     drawn = []; monkeypatch.setattr(SC, "draw", lambda sheet, wd, out: drawn.append(sheet)); monkeypatch.setattr(SC, "_finish", lambda lid, st, p, *a: {"ok": True, "id": p["ep"], "i": p["i"]})
     monkeypatch.setattr(SC, "look_pick", lambda script, voice, cands, *a, **k: [dict(c, unjudged=True) for c in sorted(cands, key=lambda c: c["i"])])      # the look could not be had: code chose, so the stranger reads
