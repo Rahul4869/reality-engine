@@ -285,6 +285,12 @@ def test_a_bought_clip_nobody_judged_lies_ready_and_is_never_paid_twice(film):
     assert len(known["views"]) == 20 and "bought" not in known and len(later) == 8 and not set(later) & {m for m, _k, _t in desk.sold[:n]} and all(len(v) == 1 for v in p["great_sold"].values())
 
 
+def test_code_alone_throws_no_bought_clip_away_whoever_made_it(film, monkeypatch):
+    from whatifs import takepick as TP
+    monkeypatch.setattr(TP, "code", lambda path, kind: {"ok": False, "why": ["letters"], "good_s": 0.0}); p, s, wd, desk = film(6, brings=lambda n, go: False); known = go(p, s, wd, desk)
+    assert len(desk.sold) == 6 and all(len(v) == 1 for v in p["great_sold"].values()) and len(known["views"]) == 6      # each was shown to the judge, none was bought a second time
+
+
 def test_where_nobody_answers_at_the_machine_nothing_is_bought_in_its_place(film, monkeypatch):
     monkeypatch.setattr(PA, "LOOK_MOST_S", .2); p, s, wd, desk = film(20); known = PA.order(p, s, wd, desk.take, silent_for(desk, "machine"), room=9.0)
     assert desk.made == [list(range(1, 18))] and known["why"] == "nobody answered in time for its first scenes" and not desk.sold
