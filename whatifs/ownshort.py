@@ -494,10 +494,10 @@ def scenes_of(ep, script, v, wd, ask=None):
 
 
 def pages(flow, paper=None):
-    """K97 (1): one upright page of six, and a second page of four only for scenes over six."""
+    """K97 (1): one upright page of six, and further pages of four only for scenes over six (one of them held ten: with eleven scenes no page could be laid out)."""
     from whatifs import flowplan as FP
     n = len(flow["scenes"])
-    sheets = FP.scene_sheets(flow["scenes"], flow["people"], tall=True, power=flow.get("power_look"), pages=[PAGE] + [4] * (n > PAGE)); sheets[0]["layout"] = "row6"
+    sheets = FP.scene_sheets(flow["scenes"], flow["people"], tall=True, power=flow.get("power_look"), pages=[PAGE] + [4] * max(0, -((PAGE - n) // 4))); sheets[0]["layout"] = "row6"
     FP.of_kind(sheets, paper)
     return sheets
 
