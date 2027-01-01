@@ -321,7 +321,7 @@ def modalworld(monkeypatch, tmp_path, setting, assets):
     monkeypatch.setattr(BLD, "dispatch", lambda f, i, ref="main": W.sent.append((f, i)) or True)
     monkeypatch.setattr(MG, "paused", lambda: False); monkeypatch.setattr(SJ, "WORK", str(tmp_path / "work"))
     monkeypatch.setattr(SJ, "_keep", lambda p: None); monkeypatch.setattr(MT, "repo_public", lambda: W.public)
-    monkeypatch.setattr(CF, "current", lambda: W.p)
+    monkeypatch.setattr(CF, "current", lambda: W.p); monkeypatch.setattr(CF, "open_films", lambda: [y for y in [W.p] if y])
     for k, v in (("MODAL_TOKEN_ID", "ak-made-up-for-tests"), ("MODAL_TOKEN_SECRET", "as-made-up-for-tests")):
         monkeypatch.setenv(k, v)
     monkeypatch.setattr(FM, "_py", lambda: sys.executable); real_env = FM._env

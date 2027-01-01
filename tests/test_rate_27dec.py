@@ -137,7 +137,7 @@ def world(monkeypatch, tmp_path, setting):
     monkeypatch.setattr(MG, "paused", lambda: False); monkeypatch.setattr(SJ, "_keep", lambda p: None)
     monkeypatch.setattr(SJ, "WORK", str(tmp_path / "work"))
     from whatifs import comicfilm as CF
-    W.p = {"id": "SC1", "step": "scenes"}; monkeypatch.setattr(CF, "current", lambda: W.p)
+    W.p = {"id": "SC1", "step": "scenes"}; monkeypatch.setattr(CF, "current", lambda: W.p); monkeypatch.setattr(CF, "open_films", lambda: [y for y in [W.p] if y])
     W.tmp = tmp_path; W.setting = setting
     def keep(script):
         d = tmp_path / "seed"; d.mkdir(exist_ok=True); (d / "script.json").write_text(json.dumps(script)); store(W.p, "script", str(d), ["script.json"])
@@ -237,7 +237,7 @@ def cloudw(monkeypatch, tmp_path, setting):
     monkeypatch.setattr(G, "max_long_videos", lambda: W.planned)
     monkeypatch.setattr(G, "long_videos_this_month", lambda now=None: W.done)
     from whatifs import comicfilm as CF
-    W.p = {"id": "SC1", "step": "scenes"}; monkeypatch.setattr(CF, "current", lambda: W.p)
+    W.p = {"id": "SC1", "step": "scenes"}; monkeypatch.setattr(CF, "current", lambda: W.p); monkeypatch.setattr(CF, "open_films", lambda: [y for y in [W.p] if y])
     def keep(script):
         d = tmp_path / "seed"; d.mkdir(exist_ok=True); (d / "script.json").write_text(json.dumps(script)); store(W.p, "script", str(d), ["script.json"])
     W.keep_script = keep

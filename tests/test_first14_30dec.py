@@ -94,7 +94,7 @@ def test_f1b_too_dear_when_due_at_once_goes_on_at_half_price_without_losing_a_da
     _switch_resume(setting)
     p = {"id": "SC_F1B", "title": "Too Dear At Once", "step": "script", "jobs": 0, "rounds": 0, "flags": {}, "plan": {"title": "Too Dear At Once"}}
     said = []
-    monkeypatch.setattr(CF, "current", lambda *a, **k: p)
+    monkeypatch.setattr(CF, "current", lambda *a, **k: p); monkeypatch.setattr(CF, "open_films", lambda: [y for y in [p] if y])
     monkeypatch.setattr(CF, "_keep", lambda *a, **k: None)
     monkeypatch.setattr(CF, "_had", lambda *a, **k: 0.0)
     monkeypatch.setattr(CF, "_away", lambda *a, **k: said.append(a[1]))
@@ -175,7 +175,7 @@ def test_f7_comicfilm_claude_balance_empty_rests_24h_not_2h(setting, monkeypatch
     jan11 = dt.datetime(2027, 1, 11, 10, 0, tzinfo=UTC)
     p = {"id": "SC_F7", "title": "Credit Ended Film", "step": "script", "jobs": 0, "rounds": 0, "flags": {}, "plan": {}}
     CF._keep(p, jan11)
-    monkeypatch.setattr(CF, "current", lambda: p)
+    monkeypatch.setattr(CF, "current", lambda: p); monkeypatch.setattr(CF, "open_films", lambda: [y for y in [p] if y])
     monkeypatch.setattr(CF, "rest_inr", lambda _p, _a: 100.0)
     monkeypatch.setattr(CF, "make", lambda *a, **k: (_ for _ in ()).throw(CF.Waits("writing waits: Anthropic HTTP 400 credit balance is too low")))
     from whatifs import governor as G

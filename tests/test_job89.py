@@ -22,7 +22,7 @@ def test_c_nothing_is_begun_gone_on_with_or_sent_while_youtube_refuses(road, mon
     from whatifs import publicdoor as DOOR
     monkeypatch.setattr(DOOR, "youtube_refuses", lambda: "sign-in refused")
     assert CF.due(NOW) == "" and CF.run(NOW)["skipped"] == "nothing is due" and road.calls == [] and paper() == []
-    monkeypatch.setattr(CF, "current", lambda: {"id": "SC1"}); assert CF.due(NOW) == ""
+    monkeypatch.setattr(CF, "current", lambda: {"id": "SC1"}); monkeypatch.setattr(CF, "open_films", lambda: [y for y in [{"id": "SC1"}] if y]); assert CF.due(NOW) == ""
     monkeypatch.setattr(CF, "unsent", lambda *a: {"id": "SC1"}); assert CF.due(NOW) == ""
     monkeypatch.setattr(DOOR, "youtube_refuses", lambda: ""); assert CF.due(NOW) == "send"
 

@@ -346,7 +346,7 @@ def test_a_film_killed_while_writing_and_then_refused_for_money_gives_its_idea_b
     for out, back in (("write:0", "waiting"), (None, "taken")):
         idea = f"CI30{back}"; SPL._row(CI.IDEA, idea, now, json=SPL._js({"title": "What If The Kettle Sang", "wish": "a quiet cup", "state": "taken"}))
         p = {"id": f"SC30{back}", "title": "t", "plan": {}, "step": "writing", "idea": idea, **({"out": out} if out else {})}
-        monkeypatch.setattr(CF, "current", lambda: p)
+        monkeypatch.setattr(CF, "current", lambda: p); monkeypatch.setattr(CF, "open_films", lambda: [p])      # K79: a job asks the open films
         got = CF._film(now, True)
         row = next(r for r in ST.rows(CI.IDEA) if r.get("id") == idea)
         assert json.loads(row["json"])["state"] == back, (out, got, row["json"])

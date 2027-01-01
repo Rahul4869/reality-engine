@@ -74,7 +74,7 @@ def test_row4_a_question_that_offers_the_choice_is_not_asked_twice():
 
 
 def test_row6_a_name_is_not_lowercased_when_no_sentence_tells_of_it(monkeypatch):
-    monkeypatch.setattr(ST, "on", lambda: True); monkeypatch.setattr(CF, "current", lambda: None); monkeypatch.setattr(CF, "_ready", lambda: []); monkeypatch.setattr(CF.ST, "rows", lambda *a: [])
+    monkeypatch.setattr(ST, "on", lambda: True); monkeypatch.setattr(CF, "current", lambda: None); monkeypatch.setattr(CF, "open_films", lambda: [y for y in [None] if y]); monkeypatch.setattr(CF, "_ready", lambda: []); monkeypatch.setattr(CF.ST, "rows", lambda *a: [])
     monkeypatch.setattr(CF, "ideas", lambda now=None: [({}, {"title": "What If India Had No Night?"}), ({}, {"title": "What If Your Shadow Talked?", "wish": "to have a shadow that talks"})])
     assert DG.community_post().endswith("What would you do first if your shadow talked?")
 
