@@ -174,12 +174,12 @@ def test_the_paid_proof_plants_what_it_says(tmp_path):
     assert float(frames[50].std(axis=(0, 1)).max()) < 5 < float(frames[110].std(axis=(0, 1)).max())
 
 
-@pytest.mark.parametrize("way", ["phone_beside", "free_up"])
+@pytest.mark.parametrize("way", ["phone_beside", "_free_up"])
 def test_a_short_begins_while_the_machine_is_the_long_films_only_where_a_bought_maker_can_be_asked(road, tmp_path, monkeypatch, way):      # noqa: F811
     from whatifs import governor as G
     _long(); _kept(tmp_path, *film()); monkeypatch.setattr(PA, "by_machine", lambda: True); monkeypatch.setattr(G, "long_first", lambda: True); monkeypatch.setattr(PA, "spare_usd", lambda: 0.0); asked = []
-    monkeypatch.setattr(PA, way, lambda lid: asked.append(lid) or False, raising=False); assert SC.run(LID, NOW)["skipped"] == "no room" and set(asked) == {LID} and not road
-    monkeypatch.setattr(PA, way, lambda lid: True, raising=False); monkeypatch.setattr(SC, "_finish", lambda *a, **k: {"ok": True}); assert SC.run(LID, NOW)["ok"] and len(road) == 1
+    monkeypatch.setattr(PA if way == "phone_beside" else SC, way, lambda lid, *a: asked.append(lid) or False, raising=False); assert SC.run(LID, NOW)["skipped"] == "no room" and set(asked) == {LID} and not road
+    monkeypatch.setattr(PA if way == "phone_beside" else SC, way, lambda lid, *a: True, raising=False); monkeypatch.setattr(SC, "_finish", lambda *a, **k: {"ok": True}); assert SC.run(LID, NOW)["ok"] and len(road) == 1
 
 
 def test_a_scene_chosen_before_the_film_stands_is_read_with_the_boards_handed_in(money, tmp_path):
