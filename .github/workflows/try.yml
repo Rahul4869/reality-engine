@@ -1,0 +1,37 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        cmd:
+          - "mkdir -p out; export WI_FAKE=1 PYTHONUTF8=1; python tools/staircase.py out/staircase.md > out/stairs_log.txt 2>&1; echo \"walks exit $?\"; t() { python -m pytest -q --tb=short \"$@\" 2>&1 | tail -30 > out/t.txt; grep \"^FAILED\\|passed\\|failed\" out/t.txt | cut -c1-260; }; echo \"films first and free Shorts:\"; t tests/test_filmsfirst_1jan.py tests/test_freeshorts_1jan.py; echo \"the Short road:\"; t tests/test_scenecut_26dec.py tests/test_onecount_29dec.py; for w in \"free|whatifs/scenecut.py|isinstance(p.get(\\\"new\\\"), list) and not p\\[\\\"new\\\"\\]|True\" \"rest|whatifs/scenecut.py|if free_most(): st\\[\\\"rest\\\"\\]|if False: st[\\\"rest\\\"]\" \"few|whatifs/governor.py|money -= f \\* SHORT_ASKS_INR|money -= 0\"; do IFS=\"|\" read n f a b <<< \"$w\"; cp $f /tmp/keep.py; sed -i \"s/$a/$b/\" $f; cmp -s $f /tmp/keep.py && echo \"PLANT $n NOT LAID\"; echo \"planted $n (must fail):\"; t tests/test_freeshorts_1jan.py; cp /tmp/keep.py $f; done; echo \"longmoney alone:\"; t tests/test_longmoney_26dec.py; echo \"60 days alone:\"; t tests/test_ahead_60days_1jan.py; echo \"movers, jobs 96 and 98, uneven:\"; t tests/test_movers_1jan.py tests/test_job98_stops.py tests/test_job96_question.py tests/test_uneven_1jan.py; for f in test_filmsfirst_1jan test_k23_second_pass test_k23_month_money test_ahead_60days_1jan test_steady_money_1jan test_longbegun_25dec; do echo \"longmoney after $f:\"; t tests/$f.py tests/test_longmoney_26dec.py; done; true"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/ffmpeg
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"
+      - env:
+          CMD: ${{ matrix.cmd }}
+          LIVESIM_SHORT: "1"
+          FILMSIZE: "1"
+        run: |
+          rm .github/workflows/try.yml; mkdir -p out
+          bash -c "$CMD" 2>&1 | tee out/log.txt; exit ${PIPESTATUS[0]}
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: part-${{ strategy.job-index }}
+          path: out
+          retention-days: 2
