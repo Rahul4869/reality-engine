@@ -10,7 +10,7 @@ BOOK = ("DIRECTOR_BOOK.md", "9166308e656d202b088589a8caecc59bdc70f457e80b07b88b0
 EST_INR = 60.0                 # the allowance for one directed story on the credit (storyshort.write_ahead): two calls
 SAME = 0.25                    # the turn and the last beat share so many of their telling words with the story's own (directed by hand: 0.38 to 0.49; two different stories of ours: 0.21 at the most)
 FIXED = ("title", "power", "rule")
-NOT_SENT = ("id", "set", "idea", "openings", "opened", "screen", "followed", "shape", "retold", "dream", "second_words", "music_from", "direct", "directed")
+NOT_SENT = ("id", "set", "idea", "openings", "opened", "screen", "followed", "shape", "retold", "reworded", "dream", "second_words", "music_from", "direct", "directed")
 
 DIRECT = """You are the director of short vertical animated films. The story you get is written and judged; now you make it MOVE. You think in movement alone and invent no new story.
 

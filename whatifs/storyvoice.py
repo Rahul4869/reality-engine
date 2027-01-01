@@ -626,7 +626,7 @@ def keep(v, wd):
         return True
     except Exception as e: log(f"the voice was not laid beside the film's pieces ({type(e).__name__}): a next try speaks it again", "WARN"); return False
 
-def _retold(st, new):
+def _reworded(st, new):
     """Lines the seller would not say and that were told anew (flagged.py): the story itself says the words that are spoken, so its letters, captions and pictures follow them."""
     said = ST.spoken(st)
     for i, t in (new or {}).items(): said[int(i)]["say"] = t
@@ -640,13 +640,13 @@ def speak(st, ep, wd, anew=0):
         key = _said_of(st, kind)
         first = _said_of(st, model(LK.voice_pick()[0]))
         if not LK._PIN and first != key and not _kept(wd, key) and _kept(wd, first): key = first      # a Short's voice paid for before its model ended: it is used, never bought twice
-        if was := _kept(wd, key): log(f"Short {ep}: its voice was paid for by an earlier try and is used again", "INFO", ep); _retold(st, was.get("reworded")); return _kept_written_only(was, st)
+        if was := _kept(wd, key): log(f"Short {ep}: its voice was paid for by an earlier try and is used again", "INFO", ep); _reworded(st, was.get("reworded")); return _kept_written_only(was, st)
         if not EL.wanted(short=True): raise V.NewVoiceOnce("the Shorts' voice could not speak: no key, or the month's ElevenLabs money of its plan is used up")
         try: be = EL.ElevenBackend(voices(st), episode=f"{ep}|short", take=True); be.figures = {f["id"] for f in st["figures"] if f["voice"] != ST.NARRATOR}; be.whole = True; be.seed += int(anew); be.ear, be.opens, be.as_is, be.room = st.get("ear") or {}, bool(st.get("first")), bool(st.get("as_is")), st.get("room"); be.prime(units)
         except Exception as e:
             from whatifs.core import scrub
             raise V.NewVoiceOnce(f"the Shorts' voice could not speak: {scrub(e)[:160]}") from e
-        told = getattr(be, "retold", None) or {}; _retold(st, told)
+        told = getattr(be, "reworded", None) or {}; _reworded(st, told)
     breath = BR.on()
     if breath:
         runs, waves, heard, cuts = _passages(be, units, ep, st.get("power")); who = [units[r[0]].speaker for r in runs]
