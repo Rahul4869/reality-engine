@@ -1,0 +1,44 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        cmd:
+          - "bash -c 'mkdir -p out fonts; for k in \"anton/Anton-Regular.ttf Anton-Regular.ttf\" \"inter/Inter%5Bopsz,wght%5D.ttf Inter-Bold.ttf\"; do set -- $k; curl -sfL --retry 4 -o fonts/$2 \"https://github.com/google/fonts/raw/main/ofl/$1\"; done; pip install -q -c constraints.txt numpy opencv-python-headless pytest-xdist time-machine; export WI_FAKE=1 PYTHONUTF8=1; python tools/gen_docs.py > out/gen.txt 2>&1; git diff -- docs > out/docs.patch; python -m pytest -n 4 --dist loadfile -q --tb=short tests/test_ahead_1jan.py tests/test_aheadnext_2jan.py tests/test_alreadywritten_25dec.py tests/test_batch2_join_22dec.py tests/test_director_24dec.py tests/test_duet20_pins.py tests/test_evenjan_23dec.py tests/test_filmsfirst_1jan.py tests/test_flowplan_30dec.py tests/test_free_stories_1jan.py tests/test_freefirst_1jan.py tests/test_freeshorts_1jan.py tests/test_hourfilm.py tests/test_hunt_money_24dec.py tests/test_job104_mends_b.py tests/test_job118_overlap.py tests/test_job118_walk.py tests/test_job49_proof_prod.py tests/test_job61_doors.py tests/test_job98_stops.py tests/test_k23_month_money.py tests/test_k23_second_pass.py tests/test_k24b_second_30dec.py tests/test_k26_years.py tests/test_k2_losses.py tests/test_k36_families.py tests/test_k38d_money.py tests/test_k38e_money.py tests/test_locked_voices_28dec.py tests/test_longbegun_25dec.py tests/test_longfirst_25dec.py tests/test_longmoney_26dec.py tests/test_m_p1_owed.py tests/test_m_rc_lost_late.py tests/test_monthmoney_27dec.py tests/test_movers_1jan.py tests/test_nextfilm_1jan.py tests/test_onepr_g.py tests/test_ownmoney_2jan.py tests/test_p1_share.py tests/test_pr11_growth.py tests/test_private_minutes_29dec.py tests/test_roles_b3.py tests/test_rules_24dec.py tests/test_secondshort_1jan.py tests/test_secondshort_month_1jan.py tests/test_setjoin_25dec.py tests/test_stage1b_oldrests.py tests/test_steady_money_1jan.py tests/test_v11_stage_e.py tests/test_v12_learn_15.py tests/test_v12_v4c_1.py tests/test_v94a.py tests/test_words_1jan.py  > out/own.txt 2>&1; tail -25 out/own.txt'"
+          - "bash -c 'mkdir -p out fonts; pip install -q -c constraints.txt numpy opencv-python-headless; export WI_FAKE=1 PYTHONUTF8=1; python -m pytest -vv --tb=short tests/test_ahead_60days_1jan.py > out/own.txt 2>&1; grep -E \"^E  |passed|failed\" out/own.txt | cut -c1-6000'"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/ffmpeg
+        with:
+          extra: mesa-vulkan-drivers
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"
+      - run: |
+          mkdir -p fonts; get() { curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o "$1" "https://github.com/google/fonts/raw/main/ofl/$2" || curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o "$1" "https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/$2"; }
+          get fonts/Anton-Regular.ttf anton/Anton-Regular.ttf; get fonts/Inter-Bold.ttf inter/Inter%5Bopsz,wght%5D.ttf
+          cd whatifs/stage && npm ci --ignore-scripts --no-audit --no-fund
+      - env:
+          CMD: ${{ matrix.cmd }}
+          LIVESIM_SHORT: "1"
+          FILMSIZE: "1"
+        run: |
+          rm .github/workflows/try.yml; mkdir -p out
+          bash -c "$CMD" 2>&1 | tee out/log.txt; exit ${PIPESTATUS[0]}
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: part-${{ strategy.job-index }}
+          path: out
+          retention-days: 2
