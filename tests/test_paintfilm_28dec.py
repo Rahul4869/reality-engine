@@ -421,7 +421,7 @@ def test_killed_in_a_sheet_buy_is_not_bought_again(road, monkeypatch, tmp_path):
 
 # ------------------------------------------------------------------ the way back
 @pytest.mark.parametrize("bad", [{"ana"}, {"ana", "ben"}])
-def test_the_way_back_when_the_main_being_or_too_many_sheets_fail(road, monkeypatch, tmp_path, bad):
+def test_a_sheet_with_two_spoilt_pictures_carries_the_film_and_the_way_back_is_never_taken(road, monkeypatch, tmp_path, bad):
     from whatifs import comicfilm as CF, comicwrite as CW, models as M, paintfilm as PF, sellers as SL
     lines = lines9()
     script = script_of(lines)
@@ -429,8 +429,7 @@ def test_the_way_back_when_the_main_being_or_too_many_sheets_fail(road, monkeypa
     p = seed("SCPF" + "".join(sorted(bad)).upper(), wd, script)
     ask, seller = FakePaintAsk(), FakeSeller(bad=bad)
     monkeypatch.setattr(CW, "_door", ask); monkeypatch.setattr(SL, "buy", seller); monkeypatch.setattr(M, "ask_vision", fake_vision)
-    with pytest.raises(CF.Waits):
-        PF.prepare(p, script, _unit_v(lines), wd)
+    PF.prepare(p, script, _unit_v(lines), wd)       # K83: pictures that cannot be cut are left out, the others of that sheet carry the film: it waits for nothing
     assert p.get("painted_fallback") is None        # the way back is never taken while the painted road is on
     assert isinstance(script.get("painted"), dict)   # the partial painted plan stays, never the stage way
 

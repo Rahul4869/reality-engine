@@ -832,7 +832,7 @@ def _youtube(row, path, digest, cov, tx, rec, now):
     rc["file"] = [KEPT, f"sha256 {digest[:12]}: the master"]; rc["short"] = [KEPT, "upright, at most 180 s"]
     rc = _extras_youtube(vid, rc, row, cov, got, first, now, was_paid)
     if gated:                                                                       # R17 (1): the gate is the door's LAST act - the thumbnail and the playlist go first
-        try: state, m, note = HG.finish(vid, S("HD_SHORT_WAIT_S", float) if first and not FAKE else 0, now)
+        try: state, m, note = HG.finish(vid, max(0.0, S("HD_SHORT_WAIT_S", float) - _VISIT_WAITED[0]) if first and not FAKE else 0, now)      # 1 Jan 2027: what the cover waited counts: together they took 8 of the tick's 15 minutes, and the practice lives were cut by their clock
         except HG.Unread as e: gated = None; log(f"release: {vid}: {e} - the HD gate could not finish it: its privacy is not judged this pass", "WARN")
         else: rc["privacy"] = _gate_receipt(state, m, note)
     if gated is None: rc["privacy"] = [WAITING, "not judged this pass: tab HD_Wait could not be read"]      # CG-1 (R1-167 DQ2): the record stays OPEN, a later pass judges it - a lock is found late, never lost
