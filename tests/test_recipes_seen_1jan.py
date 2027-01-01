@@ -104,3 +104,15 @@ def test_no_hole_opens_behind_a_limb_and_nothing_beside_it_is_smeared():
                 far, fold = RC._stretch(s["acts"], RC.WIDE_ASP); assert far <= RC.STRETCH_MOST + .01 and fold >= .29 and not any(f["k"] == "piece" for f in s["fx"]), (r, v, how, far, fold)
     wild = [RC._act_pull([.4, .5], .08, .07, 0.0, ["go", 0, .3])]; assert RC._stretch(wild, RC.WIDE_ASP)[1] < .3; tame = RC._unstretched(wild, RC.WIDE_ASP)
     assert RC._stretch(tame, RC.WIDE_ASP)[0] <= RC.STRETCH_MOST and 0 < tame[0]["d"][0] < .07
+
+
+def test_one_head_turns_without_pressing_the_head_beside_it_flat():
+    heads = [{"who": "king", "at": [.315, .33], "r": .088}, {"who": "boy", "at": [.505, .375], "r": .045}]; asp = 16 / 9
+    for a in ({"k": "pull", "at": [.315, .4708], "r": [.2112, .26], "d": [0.0, -.0422], "core": .68, "head": [.315, .33, .088]}, {"k": "turn", "at": [.315, .33], "pin": [.315, .4972], "r": [.154, .154], "core": .62, "deg": 4.0, "head": [.315, .33, .088]}):
+        def pressed(b):      # how much longer or shorter the boy's head becomes, over its own size
+            x, y = b["at"][0], b["at"][1] / asp; out = []
+            for t in range(24):
+                px, py = .505 + .045 * RC.math.cos(t * RC.math.pi / 12), .375 / asp + .045 * RC.math.sin(t * RC.math.pi / 12); q = RC.math.hypot((px - x) / b["r"][0], (py - y) / b["r"][1]); e = min(1.0, max(0.0, (q - b["core"]) / (1 - b["core"]))); w = 1 - e * e * (3 - 2 * e); d = RC.math.hypot(b["d"][0], b["d"][1] / asp) if b["k"] == "pull" else RC.math.radians(b["deg"]) * RC.math.hypot(px - b["pin"][0], py - b["pin"][1] / asp); out.append(d * w)
+            return (max(out) - min(out)) / .09
+        b = RC._spared(a, heads, asp); assert (a["k"] == "turn" or pressed(a) > .08) and pressed(b) <= .065 and RC._spared(a, heads[:1], asp)["r"] == a["r"]
+    free = {"k": "turn", "at": [.5, .5], "pin": [.5, .6], "r": [.3, .3], "core": .6, "deg": 3}; assert RC._spared(free, heads, asp) == free      # an act of no head: the engine itself spares the faces
