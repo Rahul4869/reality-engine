@@ -31,7 +31,7 @@ on:
         default: "90"
         type: string
       model:
-        description: "the builder's model id, read from the models list (cell BUILD_MODEL); blank = Claude Code's alias sonnet"
+        description: "the builder's class of model, Claude Code's own short name (cell BUILD_MODEL: sonnet, opus, haiku, fable); blank = sonnet"
         required: false
         default: ""
         type: string
