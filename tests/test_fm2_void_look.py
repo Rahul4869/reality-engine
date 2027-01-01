@@ -3,7 +3,7 @@ clip was bought, and the Short waited at the film judge until it was lost - that
 Now the look is asked ONCE more before the clips, inside a money door of its own; still no answer = the Short stops there, as on a no. Offline, answers stubbed."""
 import datetime as dt
 import pytest
-from whatifs import core, judgejob as JJ, makeup as MU, publicdoor as PD, shorts2 as SH
+from whatifs import core, judgejob as JJ, makeup as MU, models as MDL, publicdoor as PD, shorts2 as SH
 from tests.test_b1b_second_look import NO, OK, _again, _kinds, _run, _turns
 from tests.test_stage1b import _kling, _own, _stills
 
@@ -13,7 +13,9 @@ MUTE = {"answers": {"figure": "perhaps"}}
 
 def _looks(ev): return _kinds(ev).count("look")
 def _clips(ev): return [e[1] for e in ev if e[0] == "clip"]
-def _one_look(pl): return (len(_own(pl)) * SH.S("PRICE_GEM_FLASH_IN", float) + SH.S("PRICE_GEM_FLASH_OUT", float)) * 4000 / 1e6 * SH.S("USD_INR", float)
+def _one_look(pl):
+    """At the price of the day, as the code counts it: Google's doubled from 1 January 2027 (models._flash_cells)."""
+    per_in, per_out = MDL._flash_cells(); return (len(_own(pl)) * per_in + per_out) * 4000 / 1e6 * SH.S("USD_INR", float)
 
 def _eye(monkeypatch, how, void):
     """The k-th look (from 1) is void when k is in `void`: no answer, an unreadable one, an error, or one slower than PICTURE_LOOK_S."""
