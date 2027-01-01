@@ -108,21 +108,6 @@ def _reach_pair(yt, pub, min_off=0, max_off=2):
     return total, sum(i * c for i, c in rows) / total
 
 
-def _any_row(yt):
-    """Job 91 (4): does YouTube report any day of this film at all (tab Reach)?"""
-    return any(str(r.get("video_id") or "") == yt for r in store().rows("Reach"))
-
-
-def _others_there(yt, pub):
-    """Job 104 (4): does the Reach reader hold rows of OTHER films for this film's own first days (day 0 to FIRST_DAYS)? Only then is its missing row a sign that nobody saw it."""
-    for r in store().rows("Reach"):
-        if str(r.get("video_id") or "") in ("", yt): continue
-        try: off = (dt.date.fromisoformat(str(r.get("date") or "")[:10]) - pub.date()).days
-        except ValueError: continue
-        if 0 <= off <= FIRST_DAYS: return True
-    return False
-
-
 def _days_there(yt, after_day):
     """How many days YouTube reports of this film after after_day (YYYY-MM-DD)."""
     return len({str(r.get("date") or "")[:10] for r in store().rows("Reach") if str(r.get("video_id") or "") == yt and str(r.get("date") or "")[:10] > after_day})
@@ -691,7 +676,7 @@ def read(now=None):
             if age_h < FULL_BY_H and not _days_there(vid, pub.strftime("%Y-%m-%d")):
                 continue
             nums = _numbers(row_s, pub)
-            nobody = nums["impressions"] == 0 or (nums["impressions"] is None and age_h >= FULL_BY_H and not _any_row(vid) and _others_there(vid, pub))      # job 91 (4): shown to nobody; job 104 (4): only while the reader holds other films' rows of those days
+            nobody = nums["impressions"] == 0      # job 91 (4): shown to nobody; a missing row means that only by _shown_to_nobody (job 104 (4); 1 Jan 2027: a second, looser rule stood here and a film with 700 views lost its title to a gap in the report)
             if nobody:
                 nums = dict(nums, impressions=0.0); door = "a"      # ... counts like "under 200": YouTube showed it to nobody, or reports no day of it after FULL_BY_H hours
             elif nums["impressions"] is None or nums["ctr"] is None and nums["impressions"] >= IMP_FLOOR:
