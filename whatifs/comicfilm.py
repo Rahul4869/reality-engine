@@ -7,7 +7,7 @@ import shutil
 import calendar, contextlib, datetime as dt, hashlib, json, math, os, re, subprocess, time
 
 from whatifs.core import GoogleSignInDead, S, WAIT_D, WORK, _swallowed, channel_name, disk_full, iso, log, now_utc, our_fault, parse_iso, quiet, scrub, store, whole_words
-from whatifs import breath as BR
+from whatifs import badsecond as BAD, breath as BR
 from whatifs import direction as DIR, setfilm as SF, setplan as SPL, storyshort as ST, whomoved as WM
 from whatifs import truecolour as TC      # job 117 lesson 7: every encoder says its colours are BT.709
 
@@ -2338,8 +2338,13 @@ def _named(ev): return [m for m in (ev or {}).get("mend") or [] if isinstance(m,
 def _more(p, ev): return int(p.get("again") or 0) < AGAINS and bool(_named(ev) or not p.get("anew"))
 
 def goes_on(fid, ev):
-    """Is this film drawn again after the no `ev`? Then nobody is told of the no."""
-    p = next((x for x in open_films() if x["id"] == fid), None); return bool(p) and _more(p, ev)
+    """Is this film drawn again or covered after the no `ev`? Then nobody is told of the no."""
+    p = next((x for x in open_films() if x["id"] == fid), None); return bool(p) and (_more(p, ev) or _coverable(p, ev))
+
+def _coverable(p, ev):
+    """May this no still be covered (badsecond)? The door's second no only where nothing it names is dangerous: no further look is asked there."""
+    n = int(p.get("cover_tried") or 0); faults = BAD.faults_of(ev)
+    return BAD.on() and n < 2 and not BAD.sort(faults)[0] and not (n and any(BAD.DANGER.search(f) for f in faults))
 
 def _again(p, script, wd, ev):
     """A no is mended, not the end: the shots it names are drawn again from the kept paper and voices (a no that names none: the whole film, once), and both looks are asked once more. False = no more."""
@@ -2352,6 +2357,22 @@ def _again(p, script, wd, ev):
     p["under"] = max(float(p.get("under") or 0), mend(p, script, {"mend": named}, wd)); _keep(p)
     if DOOR.verdict(p["id"])[0] != "void": DOOR.record(p["id"], "void", {"why": "drawn again: judged anew"})
     return True
+
+
+def _covered(p, script, v, wd, ev):
+    """The bad seconds of a no that stands are covered by our own program, once a film (badsecond): True = the film goes on. A second no, the door's, gets another painting for its seconds, with no further look."""
+    if not _coverable(p, ev): return False
+    if BAD.broken(os.path.join(wd, "film.mp4"), v["seconds"], BAD.faults_of(ev)):      # shorter than its voice, a part or its ending missing, it does not play to its end: joined again from its kept parts, once; still so = held
+        if p.get("whole_again"): return False
+        for n in ("film.mp4", "silent.mp4"):
+            if os.path.isfile(os.path.join(wd, n)): os.remove(os.path.join(wd, n))
+        p["whole_again"], p["filmed"] = True, -1; p.pop("verdict", None); _keep(p); log(f"comic film {p['id']}: it is not whole: joined again from its kept parts", "WARN", p["id"]); return "rejoin"
+    first = not p.get("cover_tried"); p["step"] = "scenes"; SF._clock(MINUTES["scenes"])
+    got = BAD.cover(p, script, v, wd, ev, looked=first)      # it may wait (a model file, no time left): then the try is not used up
+    p["cover_tried"] = int(p.get("cover_tried") or 0) + 1; _keep(p)
+    if got is None: return False
+    if not first: p["covered_judged"] = True; p["door_no"] = {"why": str(ev.get("why") or "")[:300], "faults": [str(f)[:160] for f in BAD.faults_of(ev)][:8]}      # the judge's no stays beside the word
+    _keep(p); return True
 
 
 # ------------------------------------------------------------------ the cover, the chapters, the words under it
@@ -3582,11 +3603,15 @@ def make(p, wd, now, have=None):
     if status == "void":
         p.pop("verdict"); p["after"] = iso(now + dt.timedelta(hours=_void_rest(p, "void_looks"))); _keep(p); _away(p, "check", f"The comic film '{p['title']}' waits: it could not be checked yet. The finished film is kept and it goes on by itself.", now)
         raise Waits(f"its check gave no verdict ({scrub(ev.get('why') or '')[:120]}): the next job asks again")
-    if status != "pass":
+    if status not in ("pass", DOOR.COVERED):
         if _again(p, script, wd, ev): return make(p, wd, now, _notes(p))
-        if not only_advice(ev.get("faults")): raise Held(f"its check said no: {scrub(ev.get('why') or '')[:160]}")
-        log(f"comic film {p['id']}: only counts of its picture are left after its mends: the maker's word stands", "WARN", p["id"])
-        status, ev = "pass", dict(ev, digest="")      # JOB K17 C; no digest: the door looks for itself
+        word, got = "pass", None
+        if only_advice(ev.get("faults")): log(f"comic film {p['id']}: only counts of its picture are left after its mends: the maker's word stands", "WARN", p["id"])      # JOB K17 C
+        elif not (got := _covered(p, script, v, wd, ev)): raise Held(f"its check said no: {scrub(ev.get('why') or '')[:160]}")
+        elif got == "rejoin": return make(p, wd, now, _notes(p))
+        else: word = DOOR.COVERED
+        status, ev = word, dict(ev, digest="")      # no digest: the door looks for itself
+        p["verdict"] = [status, ev]; _keep(p)
     _fits_note(p, script, ev, wd)
     if not os.path.exists(at("film.mp4")) or p.get("filmed") == -1:                                                             # no check of its own: the film is made here, once
         if "film" in have and p.get("filmed") == int(p.get("rounds") or 0) and (have["film"] or {}).get("of") == _of(p): pass
@@ -3607,6 +3632,7 @@ def make(p, wd, now, have=None):
     if _misfit_made is not None: made = _misfit_made
     if script.get("misfits") and rec.get("misfits") != script.get("misfits"):
         rec["misfits"] = script["misfits"]; dump("comic.json", rec)
+    BAD.again(p, wd)      # a step above may have joined the film anew: its cover is laid on again
     if script.get("misfits"):
         try: SF._store(p, "rec", wd, ["comic.json", "script.json"])
         except Exception: pass
@@ -3658,6 +3684,9 @@ def make(p, wd, now, have=None):
         kept = SH._keep_master(p["id"], at("film.mp4"), cv[0], now)
         if not kept.get("file"): _away(p, "drive", f"The comic film '{p['title']}' waits: Google Drive did not keep its finished file. It tries again by itself.", now); raise Waits("Drive did not keep the finished film: the next job tries again")
         store().update("Specials", "id", p["id"], {"status": DOOR.NO_VERDICT, "sec": round(v["seconds"], 1), **kept, **({"stranger": WM.stamp(row.get("stranger"), script, v, p)} if PFm2.is_painted(script) else {})}); p["mastered"] = int(p.get("again") or 0); _keep(p)
+    if p.get("door_covered") and DOOR.verdict(p["id"])[0] == "void" and p.get("covered_judged"):      # its second no was covered too, and no further look is asked (badsecond)
+        if left := BAD.file_faults(at("film.mp4"), rec, v["seconds"], made=True): raise DoorNo(f"the covered film is not whole: {'; '.join(f for _t, f in left)[:160]}")      # exactly the file that goes out
+        DOOR.record(p["id"], DOOR.COVERED, {"why": "the judge said no to small things: each is covered by another view or noted", "no": p.get("door_no") or {}}, REL.sha(at("film.mp4"))); p["door"] = True; _keep(p)
     if DOOR.verdict(p["id"])[0] == "void":                                                             # 9. THE DOOR'S JUDGE: only it writes a pass (publicdoor.sweep, for format comic setjudge's own branch)
         same = rec.get("looked") == REL.sha(at("film.mp4"))
         from whatifs import comiccheck as CC
@@ -3682,8 +3711,17 @@ def make(p, wd, now, have=None):
             if said == "unseen": raise Unseen(f"the door's judge gave no verdict {VOID_MOST} times")
     if said == "void": p["door"] = False; p["after"] = iso(now + dt.timedelta(hours=_void_rest(p, "void_doors"))); _keep(p); raise Waits("the door's judge gave no verdict yet: the next job asks again")
     if said != "pass":
-        if _again(p, script, wd, DOOR._ev(DOOR._rows(p["id"], DOOR.VERDICT)[-1])): return make(p, wd, now, _notes(p))
-        raise DoorNo("the door's judge said no")
+        no = DOOR._ev(DOOR._rows(p["id"], DOOR.VERDICT)[-1])
+        if _again(p, script, wd, no): return make(p, wd, now, _notes(p))
+        got = _covered(p, script, v, wd, no)
+        if got == "rejoin": DOOR.record(p["id"], "void", {"why": "it is joined again from its parts"}); p["mastered"], p["door"] = -1, False; _keep(p); return make(p, wd, now, _notes(p))
+        if not got:
+            if BAD.on():      # the sweep told nobody, for it might have been covered
+                from whatifs import notify as NT
+                try: NT.send("slot_skipped", f"The long film '{p['title']}' is finished and stays private: its check found a fault that could not be mended.", episode=p["id"], dedupe_key=f"setfilm|{p['id']}")
+                except Exception as x: log(f"the line about the film that stays private was not sent: {scrub(x)[:120]}", "WARN", p["id"])
+            raise DoorNo("the door's judge said no")
+        DOOR.record(p["id"], "void", {"why": "its bad seconds are covered"}); p["mastered"], p["door"], p["door_covered"] = -1, False, True; _keep(p); return make(p, wd, now, _notes(p))
     try:
         marks = {k: rec.get(k) for k in ("promise", "world", "form", "new_world", "hit", "goes_on", "power", "lame", "tells", "yardstick", "viewer", "viewer_done", "inside", "act_layer", "alive", "sound_worlds", "hit_teaches", "cover_painted", "captions", "thumbnails", "desc_chapters", "first_deed_s", "act_every_shot", "dead_seconds", "no_dead_second", "drawer", "painted", "early_look", "more_titles") if rec.get(k) not in (None, "", False, [], {})}
         if rec.get("click_s") is not None and not isinstance(rec.get("click_s"), bool): marks["click_s"] = rec["click_s"]
@@ -3691,6 +3729,7 @@ def make(p, wd, now, have=None):
     except Exception as x: log(f"comic film {p['id']}: its marks were not kept on its record row: {scrub(x)[:120]}", "WARN", p["id"])
     try:
         from whatifs import decided as DEC
+        if BAD.on(): DEC.mark("COVER_OVER_ON", p["id"])      # the step stood behind this film, whether it was needed or not
         DEC.after_film(p["id"], record=rec, now=now)
     except Exception as x: log(f"comic film {p['id']}: its decisions were not checked: {scrub(x)[:160]}", "WARN", p["id"])
     return next(r for r in store().rows("Specials") if str(r.get("id")) == p["id"])
@@ -5353,7 +5392,7 @@ def passed_since(fid):
     from whatifs import publicdoor as DOOR
     t = None
     for x in reversed(DOOR._rows(fid, DOOR.VERDICT)):
-        if str(x.get("status") or "").strip().lower() != "pass": break
+        if str(x.get("status") or "").strip().lower() not in ("pass", DOOR.COVERED): break
         t = parse_iso(x.get("ts")) or t
     return t
 

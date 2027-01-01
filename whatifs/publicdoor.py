@@ -7,6 +7,7 @@ STAGE = "public_door"                    # T11 of job 26: the door's rows on tab
 VERDICT, SENT, TAKEN, CALIBRATED, WAITED = "film_verdict", "sent", "taken_private", "judge_calibrated", "waited_h"
 STILLS = "stills_look"                   # JOB 45 item 1: a Short's stills answer (the same figure, one style), one row a make (shorts2._stills_record); the newest is read
 STILLS_PROOF, STILLS_EP = "stills_proof", "JUDGE-stills"      # JOB 45 item 3: the stills proof's row (whatifs/stillsproof.py) - one a run, for every form (the look is the same for every Short)
+COVERED = "covered"                      # K82, a film verdict's fourth word: the judge said no to small things, each is covered or noted, nobody looked again; the door opens for it as for a pass, and its row keeps the judge's no
 STATES = ("pass", "fail", "void")        # a film with no verdict row is "void": nothing defaults to pass
 SAMPLE = "SMP"                           # a sample film (samples.SAMPLE_EP): never public, whatever a row says
 REFUSALS = ("HELD_BY_OWNER", "KILLED")   # HIS refusals (and a Short whose status starts "HELD (his word"): refused for ever, a pass included
@@ -44,17 +45,23 @@ def _put(film_id, feature, status, ev):
 
 
 def verdict(film_id):
-    """(status, digest) of the newest film verdict of this film: "pass", "fail" or "void" (no row = "void"); the digest is the SHA-256 of the cut judged."""
+    """(status, digest) of the newest film verdict of this film, as the door acts on it: "pass", "fail" or "void" (no row = "void"); "covered" opens it too and is "pass" here (word() says which). The digest is the SHA-256 of the cut judged."""
     rs = _rows(film_id, VERDICT)
     if not rs: return "void", ""
     r = rs[-1]; s = str(r.get("status") or "").strip().lower()
-    return (s if s in STATES else "void"), str(_ev(r).get("digest") or "")
+    return ("pass" if s == COVERED else s if s in STATES else "void"), str(_ev(r).get("digest") or "")
+
+
+def word(film_id):
+    """The newest film verdict as it is written: "pass" = the judge's own yes, "covered" = its no to small things, each covered or noted (whatifs/badsecond.py), "fail", "void"."""
+    rs = _rows(film_id, VERDICT); s = str(rs[-1].get("status") or "").strip().lower() if rs else ""
+    return s if s in (*STATES, COVERED) else "void"
 
 
 def record(film_id, status, evidence=None, digest="", judge_version=""):
-    """The film judge's verdict on ONE cut of a film (its digest). Only "pass", "fail" or "void"; a pass without a digest passes no cut."""
+    """The film judge's verdict on ONE cut of a film (its digest). Only "pass", "fail", "void" or "covered" (never a pass the judge did not say); one that opens the door passes no cut without a digest."""
     s = str(status or "").strip().lower()
-    if s not in STATES: raise ValueError(f"a film verdict is pass, fail or void, not {status!r}")
+    if s not in (*STATES, COVERED): raise ValueError(f"a film verdict is pass, fail or void, not {status!r}")
     _put(film_id, VERDICT, s, dict(evidence or {}, digest=str(digest or ""), judge_version=str(judge_version or "")))
 
 

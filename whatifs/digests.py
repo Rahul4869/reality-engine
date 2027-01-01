@@ -153,6 +153,11 @@ def head(kind="daily", now=None):
             from whatifs import worse as WS
             if (wl := WS.week_line(now)): lines.append(wl)
         except Exception as e: log(f"the weekly line of what was not at our best was not built: {scrub(e)[:120]}", "WARN")
+    if kind == "weekly":                                                              # K82: what was covered most often is what the making must do better
+        try:
+            from whatifs import badsecond as BAD
+            if (bl := BAD.week_line(now)): lines.append(bl)
+        except Exception as e: log(f"the weekly line of what was covered was not built: {scrub(e)[:120]}", "WARN")
     try: sb = SB.line(now)
     except Exception as e: sb = ""; log(f"the morning head's scoreboard line was not built: {scrub(e)[:120]}", "WARN")
     if sb: lines.append(sb)

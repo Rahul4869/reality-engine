@@ -638,6 +638,8 @@ def send(row, now=None):
     now = now or now_utc()
     if row.get("status") == SENDING: return _send_unknown(row, now)
     wd = os.path.join(WORK, str(row["id"])); os.makedirs(wd, exist_ok=True); path, _sha = REL.master(row); desc, tags = upload_words(row)
+    from whatifs import badsecond as BAD
+    if BAD.on() and not SPL.OLD_NAME.findall(row["title"]): desc, tags = SPL.OLD_NAME.sub("", desc), [t for t in tags if not SPL.OLD_NAME.findall(t)]      # the old show's name leaves the words under it, not the film (cell COVER_OVER_ON)
     if bad := SPL.OLD_NAME.findall("\n".join([row["title"], desc, *tags])):      # NO OLD SHOW (Job 61): a long film whose texts name the old show is never sent; one plain card. Its other words are the planner's to keep out: a finished film is not lost for one (L64)
         store().update("Specials", "id", row["id"], {"status": "FILE_HELD (old show)"})
         try: NT.send("slot_skipped", f"The long film '{SPL.OLD_NAME.sub('...', row['title'])}' is finished and stays private: its words still name the old show. Nothing for you to do.", episode=row["id"], dedupe_key=f"set_old|{row['id']}")

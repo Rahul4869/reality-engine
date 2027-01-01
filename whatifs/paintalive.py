@@ -530,11 +530,37 @@ def _begun(clip, secs, lead=0.0):
     return {**clip, "head": round(landed[0] if landed else head, 3), "landed": landed}
 
 
+def brief(plans, still):
+    """A view that stands still is on screen as short as the words allow (ownfilm, cell COVER_OVER_ON): its seconds go to the moving view beside it in the same shot, which plays so much longer. The shot keeps its length."""
+    for q in plans or []:
+        L = [x for x in q if isinstance(x, dict) and not x.get("cuts")] if isinstance(q, list) else []
+        for j, x in enumerate(L):
+            if name_of(x) not in still: continue
+            near = next((L[i] for i in (j - 1, j + 1) if 0 <= i < len(L) and name_of(L[i]) not in still), None); spare = float(x.get("secs") or 0) - VIEW_LEAST_S
+            if near is None or spare <= 0: continue
+            for y in (x, near): y.setdefault("full_secs", y.get("secs"))
+            x["secs"] = VIEW_LEAST_S; near["secs"] = round(float(near["secs"]) + spare, 4)
+
+
+def _brief_cuts(plans, V, still):
+    """... and a still view that is a shot of its own: the next shot begins so much sooner, as far as its clip bears being played slower (_retime's own measure)."""
+    top = {id(q) for q in plans if isinstance(q, dict)}
+    for x, y in zip(V, V[1:]):
+        if name_of(x) not in still or name_of(y) in still or id(x) not in top or id(y) not in top or y.get("lead"): continue
+        secs = float(y.get("secs") or 0); early = round(max(0.0, min(EARLY_MOST, secs * (1 / TAIL_SLOWEST - 1), float(x.get("secs") or 0) - float(x.get("early") or 0) - VIEW_LEAST_S)), 3)
+        film = (y.get("layers") or [{}])[0].get("film") if y.get("was") else None
+        if not early or not film: continue
+        x["early"] = round(float(x.get("early") or 0) + early, 3); y["lead"] = early; film["speed"] = round(float(film.get("speed") or 1) * max(TAIL_SLOWEST, secs / (secs + early)), 3)
+
+
 def lay(plans, known, retime=True, shots=()):
     """Every clip this film has, in its places; how many views move. A view that is one picture takes its own clip; every other one the clip of the painting behind it. The same painting in two views
     in a row goes on where it was. Laid again it says the same."""
     from whatifs import flowplan as FP
     for h in (h for s in shots or () if isinstance(s, dict) for h in s.get("hits") or [] if isinstance(h, dict) and "told" in h): h["t"] = h.pop("told")      # a sound that was moved to its blow stands on its word again before it is laid anew
+    for _i, _j, x in views(plans):
+        if "full_secs" in x: x["secs"] = x.pop("full_secs")
+    if known.get("brief"): brief(plans, set(known["brief"]))
     pics, ones, moving, last = known.get("pics") or {}, known.get("views") or {}, 0, ("", 0.0); by_file = {_file(k): c for k, c in pics.items()}; owned = {}
     for k, (_i, _j, x) in enumerate(views(plans)):
         secs = float(x.get("secs") or 0)
@@ -564,7 +590,9 @@ def lay(plans, known, retime=True, shots=()):
         moving += hit
         if held and not hit: x["cam"] = framed(x, False)
         if not hit: last = ("", 0.0)
-    if retime: _retime(plans, [x for _i, _j, x in views(plans)], owned)
+    if retime:
+        _retime(plans, [x for _i, _j, x in views(plans)], owned)
+        if known.get("brief"): _brief_cuts(plans, [x for _i, _j, x in views(plans)], set(known["brief"]))
     return moving
 
 
