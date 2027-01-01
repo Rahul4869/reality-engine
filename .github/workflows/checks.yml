@@ -138,7 +138,7 @@ jobs:
       max-parallel: 14          # never all twenty machines at once: the live clock and a film's own job must get one (1 January 2027)
       fail-fast: false          # a red part never cancels the others: every part reports its own tests
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]          # the unit suite in 18 parts, one machine each (tests/_shard.py; 6 parts, a test at a time, took over 3 hours on 29 Dec 2026): as one process it reached 55% in 4 h on the 2-core machine
+        shard: [1, 8, 12, 11, 18, 5, 10, 4, 3, 6, 17, 13, 9, 16, 7, 15, 2, 14]          # the longest first (run 53071309603, 1 Jan 2027: 66 minutes down to 25), so that what waits for a machine is short; the unit suite in 18 parts, one machine each (tests/_shard.py; 6 parts, a test at a time, took over 3 hours on 29 Dec 2026): as one process it reached 55% in 4 h on the 2-core machine
     env:
       RE_SHARD: ${{ matrix.shard }}/18          # part i of 18, read by tests/conftest.py; tests/test_split_suite.py keeps this divisor equal to the matrix
     steps:
