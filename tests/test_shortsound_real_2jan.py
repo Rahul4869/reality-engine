@@ -23,8 +23,9 @@ def test_a_short_with_a_hole_and_a_ringing_end_is_filled_and_goes_softly_out_in_
     sf.write(at("in.wav"), x, R); _run("-f", "lavfi", "-i", "testsrc=s=270x480:r=25:d=8", "-i", at("in.wav"), "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", "-t", "8", at("film.mp4"))
     _run("-i", at("film.mp4"), "-an", "-vf", "scale=1080:1920", "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", at("silent.mp4"))
     mix = SC.cut_sound(at("film.mp4"), [(0.0, 8.0, 8.0)], at("mix.wav"))
-    said = [{"line": 0, "who": "hero", "text": "Wait here.", "start": 1.0, "end": 2.5, "words": [{"w": "Wait", "s": 1.0, "e": 1.6}, {"w": "here.", "s": 1.7, "e": 2.5}]}]
-    row = {"kind": "scene", "place": "forest", "set": ""}; script = {"rows": [row], "lines": [{"who": "hero", "say": "Wait here."}]}; voice = {"clock": {"words": [], "lines": []}, "units": said}; p = {"s": 0, "t0": 0.0, "t1": 8.0, "i": 0, "j": 0}
+    said = [{"line": 0, "who": "hero", "text": "Wait here.", "start": 1.0, "end": 2.5, "words": [{"w": "Wait", "s": 1.0, "e": 1.6}, {"w": "here.", "s": 1.7, "e": 2.5}]},
+            {"line": 1, "who": "hero", "text": "Now run.", "start": 5.0, "end": 6.0, "words": [{"w": "Now", "s": 5.0, "e": 5.4}, {"w": "run.", "s": 5.5, "e": 6.0}]}]      # the hole stands between two lines: after the last word end_bed lays the place anyway
+    row = {"kind": "scene", "place": "forest", "set": ""}; script = {"rows": [row], "lines": [{"who": "hero", "say": "Wait here."}, {"who": "hero", "say": "Now run."}]}; voice = {"clock": {"words": [], "lines": []}, "units": said}; p = {"s": 0, "t0": 0.0, "t1": 8.0, "i": 0, "j": 1}
     assert SC.end_fade(mix, said, script, voice, p) is True and SC.end_bed(mix, said, script, voice, p, "S1", faded=True) == ""
     filled = CC.fill_holes(mix, script, voice["clock"], rows=[row], spans=[(0, 200)], units=said, seed="S1", fps=25, least_s=CC.SHORT_HOLE_S)
     assert len(filled) == 1 and abs(filled[0][0] - 3.0) < 0.2, filled
