@@ -112,6 +112,8 @@ ORDER = (
     "- same: only for a painting whose scene says \"after\": true when it is the painting just before it one beat later (the same place, people, faces, clothes and side), else false.\n"
     "- crowd: [x,y,w,h] round the faces of a crowd behind or over the main people, null when there is none (no picture may show its bodies without their faces).\n"
     "- great: {\"at\":[x,y,rx,ry],\"goes\":\"presses\",\"word\":\"lifts\"} or null: the one huge thing over or behind the people (a fist, wave, beast, ship, moon) and what the words say it does here: presses, lifts, falls, sinks, rises or stays; word = the spoken word at which it does it, or \"\".\n"
+    "- shows: {\"what\":\"phone\",\"at\":[x,y,w,h,lean]|null,\"how\":\"count\",\"from\":0,\"to\":100,\"unit\":\"%\",\"word\":\"charged\",\"till\":\"hundred\"} or null: a thing the words turn on that changes (a screen, dial, gauge, clock): at = its screen or dial, lean in degrees, null when the painting does not hold it; how = count (its number runs), fill (its level rises) or turn (the hands of a clock, from and to in turns); from which spoken word till which.\n"
+    "- runs: {\"who\":\"A\",\"of\":\"lightning\",\"how\":\"round\",\"path\":[[x,y]],\"word\":\"around\"} or null: a force the words send round somebody (path empty) or along a way (path of 3 to 8 places); of = lightning, fire, water or light.\n"
     "- recipe: one name from RECIPES.\n"
     "- second: a different backup name from RECIPES.\n"
     "- land: the single spoken word where the deed lands, or \"\".\n"
@@ -120,6 +122,7 @@ ORDER = (
     "RECIPES: " + ", ".join(RECIPE_FALLBACK_ORDER) + "."
 )
 
+FORCES = {"lightning": [255, 232, 120], "fire": [255, 138, 48], "water": [120, 200, 255], "light": [255, 226, 170]}
 GOES = ("presses", "lifts", "falls", "sinks", "rises", "stays")
 
 SCHEMA = {
@@ -139,6 +142,12 @@ SCHEMA = {
                     "same": {"type": "boolean"},
                     "great": {"anyOf": [{"type": "null"}, {"type": "object", "additionalProperties": False, "required": ["at", "goes", "word"], "properties": {
                         "at": {"type": "array", "items": {"type": "number"}, "minItems": 4, "maxItems": 4}, "goes": {"type": "string", "enum": list(GOES)}, "word": {"type": "string"}}}]},
+                    "shows": {"anyOf": [{"type": "null"}, {"type": "object", "required": ["what", "how", "word"], "properties": {
+                        "what": {"type": "string"}, "at": {"anyOf": [{"type": "null"}, {"type": "array", "items": {"type": "number"}, "minItems": 4, "maxItems": 5}]}, "how": {"type": "string", "enum": ["count", "fill", "turn"]},
+                        "from": {"type": "number"}, "to": {"type": "number"}, "unit": {"type": "string"}, "word": {"type": "string"}, "till": {"type": "string"}}}]},
+                    "runs": {"anyOf": [{"type": "null"}, {"type": "object", "required": ["who", "of", "how", "word"], "properties": {
+                        "who": {"type": "string"}, "of": {"type": "string", "enum": list(FORCES)}, "how": {"type": "string", "enum": ["round", "along"]}, "word": {"type": "string"},
+                        "path": {"type": "array", "maxItems": 8, "items": {"type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 2}}}}]},
                     "crowd": {"anyOf": [{"type": "null"}, {"type": "array", "items": {"type": "number"}, "minItems": 4, "maxItems": 4}]},
                     "air": {"type": "string", "enum": list(AIRS)},
                     "leftover": {"anyOf": [{"type": "null"}, {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3}]},
@@ -2034,6 +2043,29 @@ def _clean_great(q):
     return {"at": [round(float(v), 4) for v in at], "goes": goes if goes in GOES else "stays", "word": str(q.get("word") or "").strip()[:40]}
 
 
+def _clean_shows(q):
+    """The thing the words turn on and how it changes, or None."""
+    if not isinstance(q, dict) or q.get("how") not in ("count", "fill", "turn") or not str(q.get("word") or "").strip():
+        return None
+    at = q.get("at")
+    at = [round(float(v), 4) for v in at] if isinstance(at, (list, tuple)) and len(at) in (4, 5) and all(_is_num(v) for v in at) and 0 <= at[0] <= 1 and 0 <= at[1] <= 1 and all(0.01 <= v <= 0.8 for v in at[2:4]) else None
+    what = str(q.get("what") or "").strip().lower()[:30]
+    if at is None and "phone" not in what:      # only a phone of our own can be drawn where no painting holds the thing
+        return None
+    a, b = (float(q[k]) if _is_num(q.get(k)) else d for k, d in (("from", 0.0), ("to", 1.0 if q["how"] == "turn" else 100.0)))
+    return {"what": what, "at": at, "how": q["how"], "from": a, "to": b, "unit": re.sub(r"[^%A-Za-z ]", "", str(q.get("unit") or ""))[:4], "word": str(q["word"]).strip()[:40], "till": str(q.get("till") or "").strip()[:40]}
+
+
+def _clean_runs(q, known):
+    """A force that runs round somebody or along a way, or None."""
+    if not isinstance(q, dict) or q.get("of") not in FORCES or not str(q.get("word") or "").strip():
+        return None
+    path = [[round(_clamp(float(p[0]), -0.1, 1.1), 4), round(_clamp(float(p[1]), -0.1, 1.1), 4)] for p in q.get("path") or () if isinstance(p, (list, tuple)) and len(p) == 2 and all(_is_num(v) for v in p)][:8] if isinstance(q.get("path"), (list, tuple)) else []
+    if q.get("how") == "along" and len(path) < 2:
+        return None
+    return {"who": _mend_who(q.get("who"), known) or "", "of": q["of"], "how": "along" if q.get("how") == "along" else "round", "path": path if q.get("how") == "along" else [], "word": str(q["word"]).strip()[:40]}
+
+
 def _clean_item(raw, scene):
     if not isinstance(raw, dict):
         return None
@@ -2106,6 +2138,7 @@ def _clean_item(raw, scene):
         "land": land,
         "same": raw.get("same") is True,
         **({"crowd": [round(float(v), 4) for v in raw["crowd"]]} if isinstance(raw.get("crowd"), (list, tuple)) and len(raw["crowd"]) == 4 and all(_is_num(v) and 0 < v <= 1 for v in raw["crowd"]) else {}),
+        **{k: q for k, q in (("shows", _clean_shows(raw.get("shows"))), ("runs", _clean_runs(raw.get("runs"), known))) if q},
         **({"great": great} if (great := _clean_great(raw.get("great"))) else {}),
         "about": [{"word": str(q.get("word") or "")[:40], "who": _mend_who(q.get("who"), known)} for q in (raw.get("about") if isinstance(raw.get("about"), (list, tuple)) else []) if isinstance(q, dict)][:3],
         "air": str(raw.get("air") or "").strip().lower() if str(raw.get("air") or "").strip().lower() in AIRS else "",
@@ -2563,6 +2596,106 @@ def _news(shots, places, deeds=False):
                 seen[who] = max(big, seen.get(who, 0.0))
         out += [s["at"] + h[0] for h in s.get("hits") or () if h[1] >= 0.3] + ([s["at"] + s["to"]["t"]] if s.get("to") else []) + [s["at"] + t for t in s.get("event") or ()]
     return sorted(out)
+
+
+def _great_deeds(shots, secs, places, ans, words, asp, z_max, seed):
+    """What the words name as happening is drawn happening: the thing changes, the force runs, the great thing leaves or comes. Each in every shot it lasts through, by one clock, and where it happens the picture shows it."""
+    heads, great = places["heads"], places.get("great")
+    at_word = lambda w: _resolve_land_sec({"words": words}, {"land": w}, secs) if w else None
+    span = lambda i: (shots[i]["at"], shots[i + 1]["at"] if i + 1 < len(shots) else secs)
+    of = lambda t: max(i for i, s in enumerate(shots) if s["at"] <= t + 1e-6)
+    main = heads[0] if heads else None
+
+    def look(i, sees, tries):
+        """Shot i shows it: its own view where that does, else the first of these that cuts nobody and is another view than its neighbours."""
+        s = shots[i]
+        if sees(s["cam"][0]) and sees(s["cam"][-1]):
+            return True
+        clean = lambda k: not (_cut_heads_count(k, heads, asp) or _headless(k, heads, asp))
+        prev = shots[i - 1]["cam"] if i else None
+        ends = [None] + ([_clamp_cam_key([1.0, k[1], k[2], k[3] * m, 0.0, "lin"], asp, z_max) for k in [prev[-1]] for m in (1.3, 1.5, 0.75)] if prev else [])
+        for end in ends:      # where the cut before it would show the same size again, the shot before it ends nearer
+            for c in tries:
+                c = [_clamp_cam_key([float(n), *k, 0.0, "io" if not n else "lin"], asp, z_max) for n, k in enumerate(c)]
+                if all(sees(k) and clean(k) for k in c) and not _stray(c, places, asp) and (not i or _differs(end or prev[-1], c[0])) and (end is None or clean(end)) and (i + 1 >= len(shots) or _differs(c[-1], shots[i + 1]["cam"][0])):
+                    if end:
+                        prev[-1] = end
+                    s["cam"], s["whip"] = c, 0
+                    return True
+        return False
+
+    def lasts(t0, t1, add):
+        for i in range(len(shots)):
+            a, b = span(i)
+            if t0 < b and t1 > a:
+                add(shots[i], a)
+        k = of(t0)
+        shots[k].setdefault("event", []).append(round(t0 - shots[k]["at"], 4))
+
+    tw = at_word(great["word"]) if great and great["goes"] in ("lifts", "falls", "sinks", "rises") else None
+    if tw is not None:
+        x, y, rx, ry = great["at"]
+        t0, t1 = {"lifts": (tw, tw + 1.7), "falls": (tw - 0.6, tw + 0.3)}.get(great["goes"], (tw, tw + 2.2))
+        t0, t1 = max(0.0, min(t0, secs - 0.9)), min(t1, secs)
+        up = -1 if great["goes"] in ("lifts", "rises") else 1
+        hands = [d["hand"] for d in places.get("does") or () if d.get("hand")]
+        for s in shots:
+            r0, r1 = round(t0 - s["at"], 4), round(t1 - s["at"], 4)
+            s["leaves"] = {"at": great["at"], "goes": great["goes"], "t0": r0, "t1": r1, "hands": hands, "else": [_act_pull((x, y), (rx * 1.15, ry * 1.15 / asp), 0.0, 0.03 * up * asp, ["go", r0, r1, "io"], core=0.35)]}
+        places["great"] = {**great, "goes": "gone"}      # it does nothing else in this scene
+        i = of(min(secs - 0.05, t0 + 0.3))
+        sees = lambda k: min(y + ry, k[2] + 0.5 / k[3]) - max(y - ry, k[2] - 0.5 / k[3]) > 0.25 / k[3] and k[3] < 1.9
+        look(i, sees, [[(0.5, 0.5, 1.12), (0.5, 0.5, 1.0)], [(0.5, 0.45, 1.3), (0.5, 0.42, 1.12)], [(0.5, 0.5, 1.0), (0.5, 0.42, 1.18)]])
+        k = of(t0)
+        shots[k].setdefault("event", []).append(round(t0 - shots[k]["at"], 4))
+        end = t1 if great["goes"] == "falls" else t0 + 0.1
+        k = of(min(end, secs - 0.1))
+        h = round(min(end, secs - 0.1) - shots[k]["at"], 4)
+        shots[k]["hits"] = sorted([*(shots[k].get("hits") or []), [h, 0.5 if great["goes"] == "falls" else 0.3]])
+        shots[k]["fx"].append(_fx_burst((_clamp(x, 0.05, 0.95), _clamp(y + ry * 0.9, 0.05, 0.95)), h, 60, 90 if great["goes"] == "lifts" else -90, 150, 0.3, 0.6, 7, COL_SPRAY if ans.get("air") in ("rain", "spray", "snow") else COL_DUST, 1.0, wide=min(0.6, 1.4 * rx), seed=_seed_int(seed) % 900))
+    run = ans.get("runs")
+    tw = at_word(run["word"]) if run else None
+    who = next((h for h in heads if run and h["who"].casefold() == run["who"].casefold()), main)
+    if tw is not None and (run["path"] or who):
+        t0 = min(tw, secs - 1.0)
+        t1 = min(secs, t0 + 1.9)
+        f = {"k": "run", "col": FORCES[run["of"]], "th": 0.011, **({"path": run["path"]} if run["path"] else {"at": [*who["at"], who["r"]], "A": round(1 / asp, 5), "rounds": 2.2})}
+        if who and not run["path"]:
+            body = lambda k: _head_state(k[1], k[2], k[3], who, asp)[0] == "whole" and 0.5 / k[3] - abs(k[1] - who["at"][0]) > 1.6 * who["r"]
+            c = lambda z: (who["at"][0], who["at"][1] + 1.6 * who["r"] * asp, z)
+            look(of(min(secs - 0.05, t0 + 0.4)), body, [[c(m * 0.16 / who["r"]), c(m * 0.16 / who["r"] * 1.1)] for m in (1.0, 0.8, 1.25, 0.65)] + [[(0.5, 0.5, 1.1), (0.5, 0.5, 1.0)]])
+        lasts(t0, t1, lambda s, a: s["fx"].append({**f, "t0": round(t0 - a, 4), "t1": round(t1 - a, 4)}))
+    show = ans.get("shows")
+    tw = at_word(show["word"]) if show else None
+    if tw is not None:
+        named = at_word(show["what"].split()[-1]) if show["what"] else None
+        till = at_word(show["till"])
+        t0 = min(tw, secs - 0.9)
+        t1 = min(secs - 0.25, max(t0 + 0.7, till + 0.3 if till is not None else t0 + 1.4))
+        i = of(min(t1 - 0.05, t0 + 0.4))
+        f = {"k": "gauge", **{k: show[k] for k in ("how", "from", "to", "unit")}, "col": COL_GREEN if show["unit"] == "%" else COL_GOLD}
+        if show["at"]:
+            x, y, w, h = show["at"][:4]
+            sees = lambda k: w * k[3] >= 0.1 and abs(x - k[1]) + w / 2 < 0.48 / k[3] and abs(y - k[2]) + h / 2 < 0.48 / k[3]
+            z = min(z_max, NEAR_MAX, 0.22 / w, 0.7 / h)
+            near = min(heads, key=lambda q: abs(q["at"][0] - x), default=None)
+            mid = [((x + near["at"][0]) / 2, (y + near["at"][1]) / 2, z * m) for m in (0.8, 0.65, 0.5)] if near else []
+            look(i, sees, [[p, (p[0], p[1], p[2] * 1.1)] for p in [*mid, (x, y, z), (x, y, z * 0.8)]])
+            lasts(t0, t1, lambda s, a: None)
+            for s in shots:      # it stands at its first number before, and at its last one after
+                s["fx"].append({**f, "at": show["at"], "t0": round(t0 - s["at"], 4), "t1": round(t1 - s["at"], 4)})
+        elif main:
+            side = 1 if main["at"][0] < 0.55 else -1
+            sees = lambda k: _head_state(k[1], k[2], k[3], main, asp)[0] == "whole" and (main["at"][0] - k[1]) * k[3] * side < -0.08
+            tries = [[(main["at"][0] + side * dx / z, main["at"][1] + dy / z, z), (main["at"][0] + side * dx / z, main["at"][1] + dy / z, z * 1.08)] for z in (1.6, 1.4, 1.9, 2.3, 1.2, 1.0) for dx in (0.18, 0.14, 0.22) for dy in (0.1, 0.0, 0.2)]
+            if look(i, sees, tries):
+                comes = named - 0.1 if named is not None and named < t0 else t0 - 0.35
+                comes = max(comes, span(i)[0])
+                t0 = max(t0, comes + 0.3)
+                k = _mid(shots[i]["cam"])
+                place = [round(k[1] + side * 0.24 / k[3], 4), round(k[2] + 0.04 / k[3], 4), round(0.15 / k[3], 4), round(0.15 * 1.75 * asp / k[3], 4), 8 * side]
+                shots[i]["fx"].append({**f, "drawn": 1, "at": place, "comes": round(comes - span(i)[0], 4), "t0": round(t0 - span(i)[0], 4), "t1": round(min(t1, span(i)[1] - 0.2) - span(i)[0], 4)})
+                shots[i].setdefault("event", []).append(round(max(0.0, t0 - span(i)[0]), 4))
 
 
 def _alive(shots, secs, places, asp, z_max, most, often, air, seed):
@@ -3212,6 +3345,7 @@ def plan(scene, answer, last=(), last_dirs=()):
         if not raw_shots:
             break
         shots, marks = final(raw_shots)
+    _great_deeds(shots, secs, places, ans, sc.get("words"), _asp(tall), min(NEAR_MAX, _z_max(places, tall)), sid)
     _going(shots, secs, places, _asp(tall), min(NEAR_MAX, _z_max(places, tall)), quiet)
     stands = _alive(shots, secs, places, _asp(tall), min(NEAR_MAX, _z_max(places, tall)), HOLD_MOST_TALL if tall else HOLD_MOST, HAPPENS_TALL if tall else HAPPENS, ans.get("air") or "", sid)
     _dims(shots, secs, places, _asp(tall))
