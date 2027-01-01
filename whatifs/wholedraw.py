@@ -118,6 +118,19 @@ def bend(gx, gy, acts, t, A, heads=()):
     return gx,gy
 
 
+EDGE_MOST = .02      # so much of the painting's height may lie open at its edge while a body moves away from it
+
+
+def inside(gx, gy, bx, by, A, heads=()):
+    """A body that moves away from the painting's edge opens a strip that was never painted. It stays narrow, narrower still where a face touches that edge, and it is filled from the painting's own last row, never mirrored: a second head stood there on 1 January 2027."""
+    share = 1.0
+    for far, side in ((-float(by.min()), lambda x, y, r: y - r), (float(by.max()) - A, lambda x, y, r: A - y - r), (-float(bx.min()), lambda x, y, r: x - r), (float(bx.max()) - 1, lambda x, y, r: 1 - x - r)):
+        most = A * (.004 if any(side(x, y * A, r) < .1 * r for x, y, r in heads) else EDGE_MOST)
+        if far > most: share = min(share, most / far)
+    if share < 1: bx, by = gx + (bx - gx) * share, gy + (by - gy) * share
+    return np.clip(bx, 0, 1), np.clip(by, 0, A)
+
+
 def birds(o, fx, seen, v, t, W, A):
     """A few birds fly across a light: dark, small, each with its own beat."""
     for f in fx:
@@ -290,10 +303,10 @@ class Drawing:
             tq=n//2*2/FP; wide=open_of(q["w"],tq)      # a drawn mouth changes every second picture
             if wide>.12: mouths.append(said_open(im,A,q["at"],wide))
         for i in range(sub):
-            tt=within(t+(i-(sub-1)/2)/sub*.5/FP); vv=at(tt) if sub>1 else v; gx,gy=grid(vv,d); bx,by=bend(gx,gy,o.get("acts",[]),tt,A,self.heads); up=lambda m,s:cv2.resize(m,(W,H),interpolation=cv2.INTER_LINEAR)*s
-            g=cv2.remap(im,up(bx,im.shape[1]),up(by,im.shape[1]),cv2.INTER_CUBIC,borderMode=cv2.BORDER_REFLECT)
+            tt=within(t+(i-(sub-1)/2)/sub*.5/FP); vv=at(tt) if sub>1 else v; gx,gy=grid(vv,d); bx,by=inside(gx,gy,*bend(gx,gy,o.get("acts",[]),tt,A,self.heads),A,self.heads); up=lambda m,s:cv2.resize(m,(W,H),interpolation=cv2.INTER_LINEAR)*s
+            g=cv2.remap(im,up(bx,im.shape[1]),up(by,im.shape[1]),cv2.INTER_CUBIC,borderMode=cv2.BORDER_REPLICATE)
             if to and tt>=to["t"]:                                                                    # the second painting of the same view comes: at once, or running out from one place, or from one side
-                u=(tt-to["t"])/to.get("dur",.5); L2,_=pic(to["pic"],lid); j=next((i for i in reversed(L2) if i.shape[1]>=W*z*.98),L2[0]); cx,cy=bend(gx,gy,to.get("acts",[]),tt,A,()); g2=cv2.remap(j,up(cx,j.shape[1]),up(cy,j.shape[1]),cv2.INTER_CUBIC,borderMode=cv2.BORDER_REFLECT)
+                u=(tt-to["t"])/to.get("dur",.5); L2,_=pic(to["pic"],lid); j=next((i for i in reversed(L2) if i.shape[1]>=W*z*.98),L2[0]); cx,cy=inside(gx,gy,*bend(gx,gy,to.get("acts",[]),tt,A,()),A); g2=cv2.remap(j,up(cx,j.shape[1]),up(cy,j.shape[1]),cv2.INTER_CUBIC,borderMode=cv2.BORDER_REPLICATE)
                 if u>=1 or to.get("how","ring")=="now": g=g2
                 else:
                     if to.get("how","ring")=="ring": e=np.hypot(gx-to["at"][0],gy-to["at"][1]*A)-to.get("r1",1.05)*sm1(u)**1.2
