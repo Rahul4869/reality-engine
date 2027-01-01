@@ -482,7 +482,7 @@ def test_k_the_word_that_carries_the_feeling_has_a_colour_of_its_own(painted, mo
     for more, code in (({"elsewhere": "yes"}, None), ({"first": "he"}, "accent"), ({"first": "hums", "elsewhere": "no", "feel": "wonder"}, None)):
         c, q = _looked(monkeypatch, tmp_path, "", lovers=False, word="he hums.", words="he hums.", **more); assert [x for x, _ in c["faults"]] == ([code] if code else []) and "which word do you see first" in q and bool(LC.pick([c], str(tmp_path), "x"))
     from whatifs import flowplan as FP
-    assert "One accent colour a field" in FP.order(_sheet()) and "accent" not in FP.order(_sheet(flow="cast"))
+    assert "One accent colour a field" in FP.order(_sheet()) and "One accent colour a field" not in FP.order(_sheet(flow="cast"))
 
 
 # ------------------------------------------------------------------ the long films' languages

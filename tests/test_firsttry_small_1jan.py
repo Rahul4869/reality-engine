@@ -42,8 +42,8 @@ def test_the_look_is_asked_for_a_deed_the_machine_can_show():
     assert "seconds" in deed and LF.most_inr(LF.LOT) < 12.5
 
 
-def test_an_order_speaks_of_rich_colours_as_our_look_is():
-    seen = LF.parse({"rows": [row(1, (NORA,))]}, [{"key": "a"}], PEOPLE)["a"]; said = LF.words(seen, shot(1)); assert "rich painted colours" in said and "flat colours" not in said
+def test_an_order_speaks_of_quiet_painted_colours_as_our_look_is():
+    seen = LF.parse({"rows": [row(1, (NORA,))]}, [{"key": "a"}], PEOPLE)["a"]; said = LF.words(seen, shot(1)); assert "quiet painted colours" in said and "flat colours" not in said
 
 
 # ------------------------------------------------------------------ (e) hands on a moment sheet
