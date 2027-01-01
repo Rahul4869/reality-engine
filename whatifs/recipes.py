@@ -110,6 +110,7 @@ ORDER = (
     "- leftover: [x,y,r] or null (a ghost of something that was painted out: a half-erased wing or limb, a smear, a round thing that lost its shape; null where the painting is clean).\n"
     "- air: what flies in the air of this painting or belongs to its place, one of dust, rain, spray, snow, sparks, leaves, mist, none.\n"
     "- same: only for a painting whose scene says \"after\": true when it is the painting just before it one beat later (the same place, people, faces, clothes and side), else false.\n"
+    "- crowd: [x,y,w,h] round the faces of a crowd behind or over the main people, null when there is none (no picture may show its bodies without their faces).\n"
     "- recipe: one name from RECIPES.\n"
     "- second: a different backup name from RECIPES.\n"
     "- land: the single spoken word where the deed lands, or \"\".\n"
@@ -133,6 +134,7 @@ SCHEMA = {
                     "id": {"type": "string"},
                     "ok": {"type": "boolean"},
                     "same": {"type": "boolean"},
+                    "crowd": {"anyOf": [{"type": "null"}, {"type": "array", "items": {"type": "number"}, "minItems": 4, "maxItems": 4}]},
                     "air": {"type": "string", "enum": list(AIRS)},
                     "leftover": {"anyOf": [{"type": "null"}, {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3}]},
                     "fault": {"type": "string", "enum": list(FAULTS)},
@@ -2086,6 +2088,7 @@ def _clean_item(raw, scene):
         "second": second,
         "land": land,
         "same": raw.get("same") is True,
+        **({"crowd": [round(float(v), 4) for v in raw["crowd"]]} if isinstance(raw.get("crowd"), (list, tuple)) and len(raw["crowd"]) == 4 and all(_is_num(v) and 0 < v <= 1 for v in raw["crowd"]) else {}),
         "about": [{"word": str(q.get("word") or "")[:40], "who": _mend_who(q.get("who"), known)} for q in (raw.get("about") if isinstance(raw.get("about"), (list, tuple)) else []) if isinstance(q, dict)][:3],
         "air": str(raw.get("air") or "").strip().lower() if str(raw.get("air") or "").strip().lower() in AIRS else "",
         "speaks": speaks_map,
@@ -2484,11 +2487,52 @@ def _twice(cam, before, heads, asp):
     return worst
 
 
+def _faceless(k, crowd):
+    """How much of this picture's width shows a crowd's bodies whose faces are cut away above it."""
+    if not crowd:
+        return 0.0
+    x, y, w, h = crowd
+    half = 0.5 / k[3]
+    top, across = k[2] - half, min(k[1] + half, x + w / 2) - max(k[1] - half, x - w / 2)
+    return round(max(0.0, across) / (2 * half), 2) if y - 0.4 * h < top < y + 2.2 * h and across > 0.16 * half else 0.0
+
+
+def _going(shots, secs, places, asp, z_max, quiet):
+    """The camera is always on its way, never so slow that the picture stands and never so fast that nobody can read it. A way that would cut a head, or show the cut before or after it as the same view, is not taken."""
+    heads, least = places["heads"], 0.6 if quiet else 1.0
+    pace = lambda a, b, n: math.hypot(math.log(b[3] / a[3]) / 0.13, math.hypot(b[1] - a[1], b[2] - a[2]) * math.sqrt(a[3] * b[3]) / 0.10) / n
+    whole = lambda k: {h["who"] for h in heads if _head_state(k[1], k[2], k[3], h, asp)[0] == "whole"}
+    for i, s in enumerate(shots):
+        cam, n = s["cam"], (shots[i + 1]["at"] if i + 1 < len(shots) else secs) - s["at"]
+        if len(cam) != 2 or n < 0.6 or s.get("whip"):
+            continue
+        a, b = cam
+        before, after = shots[i - 1]["cam"][-1] if i else None, shots[i + 1]["cam"][0] if i + 1 < len(shots) else None
+        ok = lambda p, q: not any(_cut_heads_count(k, heads, asp) or _headless(k, heads, asp) for k in (p, q)) and whole(q) >= whole(b) and whole(p) >= whole(a) and (before is None or _differs(before, p)) and (after is None or _differs(q, after)) and max(_faceless(p, places.get("crowd")), _faceless(q, places.get("crowd"))) <= max(_faceless(a, places.get("crowd")), _faceless(b, places.get("crowd")))
+        now = pace(a, b, n)
+        if now < least:
+            far = math.exp(0.13 * least * n)
+            side = 0.10 * least * n / a[3]
+            sign = 1 if b[3] >= a[3] else -1
+            ways = [(a, [b[0], b[1], b[2], a[3] * far ** m, *b[4:]]) for m in (sign, -sign)] + [([a[0], a[1], a[2], b[3] / far ** sign, *a[4:]], b)] + [(a, [b[0], a[1] + d * side, a[2], *b[3:]]) for d in (1, -1)] + [(a, [b[0], a[1], a[2] + d * side, *b[3:]]) for d in (-1, 1)]
+            z, h0, h1 = a[3] * far, 0.5 / a[3], 0.5 / (a[3] * far)
+            ways += [(a, [b[0], a[1] + dx * (h0 - h1), a[2] + dy * (h0 - h1), z, *b[4:]]) for dx, dy in ((0, -1), (0, 1), (-1, 0), (1, 0), (-1, -1), (1, -1), (-1, 1), (1, 1))]      # nearer along an edge, where somebody stands there
+            ways = [[_clamp_cam_key(list(k), asp, z_max) for k in w] for w in ways]
+            best = max((w for w in ways if ok(*w)), key=lambda w: min(least, pace(*w, n)), default=None)
+            if best and pace(*best, n) > now + 0.1:
+                s["cam"] = best
+        elif now > 2.6:
+            f = 2.6 / now
+            p = _clamp_cam_key([a[0], *(b[j] + (a[j] - b[j]) * f for j in (1, 2)), b[3] * (a[3] / b[3]) ** f, *a[4:]], asp, z_max)
+            if ok(p, b):
+                s["cam"] = [p, b]
+
+
 def _fresh(cam, before, places, asp, z_max, prev, says=None, hand=None, last=False, even=None):
     """A view more than half empty, or one the scene has had already, goes nearer, farther, aside or to somebody else, by as little as will do. What cannot be had stays as it is; nobody is cut, whoever speaks or acts stays in it."""
     heads, things = places["heads"], [q for g in ("lights", "floats", "hands") for q in places.get(g) or []]
     empty = lambda c: max(0.0, max(even(k) for k in (c[0], c[-1])) - EVEN_MOST) if even else 0.0
-    bad = lambda c: round(_twice(c, before, heads, asp), 2) + round(4 * empty(c), 2)
+    bad = lambda c: round(_twice(c, before, heads, asp), 2) + round(4 * empty(c), 2) + 2 * max(_faceless(k, places.get("crowd")) for k in (c[0], c[-1]))
     was = bad(cam)
     if was <= 0.02:
         return cam
@@ -3007,6 +3051,8 @@ def plan(scene, answer, last=(), last_dirs=()):
             if isinstance(sp, list):
                 h["speaks"] = sorted(h["speaks"] + [[round(float(a), 3), round(float(b), 3)] for a, b in sp if b > a])
 
+    if ans.get("crowd"):
+        places["crowd"] = ans["crowd"]
     if re.fullmatch(r"[0-9]{3,}", str(sc.get("voice") or "")):
         for h in places["heads"]:
             h["voice"] = sc["voice"]
@@ -3050,6 +3096,7 @@ def plan(scene, answer, last=(), last_dirs=()):
         if not raw_shots:
             break
         shots, marks = final(raw_shots)
+    _going(shots, secs, places, _asp(tall), min(NEAR_MAX, _z_max(places, tall)), quiet)
     _dims(shots, secs, places, _asp(tall))
     _reasons(shots, secs, places["heads"], lands)
     _dressed(shots, secs, places, ans.get("air"), quiet, sid, _asp(tall))
