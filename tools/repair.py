@@ -24,7 +24,7 @@ PROTECTED = ("whatifs/qc.py", "whatifs/reachhelps.py", "whatifs/storyclear.py", 
              "whatifs/meta_keys.py", "whatifs/enddates.py", "whatifs/samples.py", "whatifs/samplekinds.py", "whatifs/eleven.py", "whatifs/drift.py", "whatifs/judgenext.py", "whatifs/filmmodels.py", "whatifs/families.py",
              # Job 63 (24 Dec 2026): what tests/test_job63_repairs.py COMPUTES from the source (PAYS below): every file in whatifs/ that buys, holds a price or a ceiling,
              # writes to the public, deletes, judges a film or reads a key
-             "whatifs/anim.py", "whatifs/badrule.py", "whatifs/bakeoff.py", "whatifs/beat.py", "whatifs/breakout.py", "whatifs/caretaker.py", "whatifs/carousel.py", "whatifs/cli.py", "whatifs/clickrules.py", "whatifs/clipsound.py",
+             "whatifs/anim.py", "whatifs/badrule.py", "whatifs/bakeoff.py", "whatifs/beat.py", "whatifs/beside.py", "whatifs/breakout.py", "whatifs/caretaker.py", "whatifs/carousel.py", "whatifs/cli.py", "whatifs/clickrules.py", "whatifs/clipsound.py",
              "whatifs/cloud_motion.py", "whatifs/cloud_pictures.py", "whatifs/cloud_stage.py",
              # the long film of the stage (26 Dec 2026): who writes, draws, checks and sends it; every file of the drawer (whatifs/stage/) is one of them too: guards() below
              "whatifs/comiccheck.py", "whatifs/comicfig.py", "whatifs/comicfilm.py", "whatifs/hourfilm.py", "whatifs/ideaproof.py", "whatifs/makingof.py", "whatifs/comicidea.py", "whatifs/comicshots.py", "whatifs/comicstage.py", "whatifs/comicwrite.py", "whatifs/ownscene.py", "whatifs/storylife.py", "whatifs/stagejob.py", "whatifs/stagerows.py", "whatifs/stagewrite.py",

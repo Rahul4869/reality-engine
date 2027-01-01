@@ -2,7 +2,7 @@
 from __future__ import annotations
 import base64, hashlib, json, math, os, re, shutil, unicodedata
 
-from whatifs import paintletters as LT
+from whatifs import beside as BS, paintletters as LT
 from whatifs.core import S, WORK, log, scrub
 
 KIND = "pic_google_wide2k"               # the seller kind a sheet is bought with by default (cell PAINT_SHEET_KIND; sellers / samplekinds)
@@ -933,8 +933,10 @@ def cut(pic, sheet=None, out_dir=None, fid="", last=False):
                 line = round(standing[mid] if len(standing) % 2 else (standing[mid - 1] + standing[mid]) / 2, 4)
     records = []
     for (name, _box, raw, faults, info), enlarge in zip(staged, do):
+        final = os.path.join(folder, field_name(ep, sid, name))
+        if sheet.get("flow") in ("wide", "tall"): BS.keep(raw, final)      # as it was painted, before anything writes over it
         _enlarge(raw, ep, do=enlarge)
-        final = os.path.join(folder, field_name(ep, sid, name)); _keyed(raw, ground, kind, final, ep, name)
+        _keyed(raw, ground, kind, final, ep, name)
         if kind == "faces" and _faces_fill() and info.get("_ends"):
             tops = [e for e in info["_ends"] if e[0] == "y" and e[1] <= .02 and e[2] > 0]; info["_ends"] = [e for e in info["_ends"] if not any(e is t for t in tops)]
             try:
@@ -1276,6 +1278,62 @@ def _marks(sheet):
     return who, what
 
 
+def _beside(sheet, folder):
+    """The pictures a scene's fields are held against, and what is said of them: the sheets of its people, as the painter had them, and for an upright sheet the wide film's own paintings of the same scenes."""
+    if sheet.get("flow") not in ("wide", "tall"): return [], ""
+    cast = [str(x[1] if isinstance(x, (list, tuple)) else x) for x in sheet.get("refs") or ()]; pics, said = [], []
+    try:
+        cast = [x for x in cast if os.path.isfile(x)]; pics = _images([_small(x, folder, SHEET_REF_PX) for x in cast])
+        if pics: said.append(f"The first {len(pics)} picture(s) are no fields: they are the film's own SHEETS OF ITS PEOPLE. Hold every person beside them: another head, hair, beard, build or other clothes than there is SOMEBODY ELSE, also where the words would fit both"
+                             " (only what a field's own words say has changed may differ).")
+        if known := "; ".join(STILL[x] for x in cast if STILL.get(x)): said.append(f"KNOWN TO BE WRONG in these sheets themselves: {known}. There THE WORDS count and not the sheet: a field that copies that fault is wrong, one that has it right is not somebody else.")
+        wide = [x if x and os.path.isfile(x) else None for x in sheet.get("beside") or ()]
+        if any(wide): pics.append(BS.four(wide)); said.append(f"{'The next' if said else 'The first'} picture shows the WIDE film's paintings of the same scenes, top left, top right, bottom left, bottom right as the fields are counted (grey: none): the upright one is staged anew, its people, their clothes, the place and its light are the same; where they are not, it is wrong.")
+    except Exception as e: log(f"painted sheet {_sid(sheet)}: its people's sheets were not laid beside it ({scrub(e)[:100]})", "WARN"); return [], ""
+    return pics, (" ".join(said) + " " if said else "")
+
+
+STILL = {}      # {a people's sheet on this machine: what is still wrong in it}, filled where the sheet is taken along as a picture (flowplan.refs)
+PEOPLE_ASK = ("PEOPLE'S SHEETS A AND B. The first picture is sheet A, the second is sheet B: two paintings of the same people of one film, in four equal fields, painted from the same words. Every face of the film is painted after the one that is kept. "
+              "THE WORDS: {}. Which one is kept: where everybody is as the words say, with whole faces and hands, a round head without a nose and solid black, awake eyes, a grown-up one likes to look at, and where nobody is made for children? "
+              'Say also in wrong what is still plainly wrong in each, in a few words, or "" where nothing is. Answer with JSON only: {{"better": "A" or "B", "wrong": {{"A": "", "B": ""}}}}')
+
+
+def _better_people(sheet, first, second, folder, look, episode):
+    """Both paintings of a people's sheet side by side, once, without saying which came first: (the first is the better one: True or False, None = no answer; what is still wrong in the first; in the second)."""
+    swap = int(hashlib.sha256(str(sheet.get("order_key") or _sid(sheet)).encode()).hexdigest(), 16) % 2; pair = [second, first] if swap else [first, second]
+    try: ans = _parsed(_ask(look, POINTS_SYSTEM, PEOPLE_ASK.format(" | ".join(f"{k}: {v}" for k, v in (sheet.get("looks") or {}).items())), _images([_small(x, folder, SHEET_REF_PX) for x in pair]), episode))
+    except Exception as e: log(f"painted sheet {_sid(sheet)}: its two paintings were not compared ({type(e).__name__}: {scrub(e)[:80]})", "WARN", episode or ""); return None, "", ""
+    ans = ans if isinstance(ans, dict) else {}; said = ans.get("wrong") if isinstance(ans.get("wrong"), dict) else {}; side = str(ans.get("better") or "").strip().upper()
+    wrong = [" ".join(str(said.get(k) or "").encode("ascii", "ignore").decode().split())[:160] for k in ("BA" if swap else "AB")]
+    return ((side == "A") != bool(swap) if side in ("A", "B") else None), wrong[0], wrong[1]
+
+
+def _changed(sheet, files, ep, sid, look=None, pays=None):
+    """Each painting beside its source, once everything has written on it: the places that differ much are noted on its field for the early look, and only then is the source kept. An upright painting, which no early look sees, is judged here."""
+    named = {str(f.get("name")): f for f in sheet.get("fields") or [] if isinstance(f, dict)}
+    for x in files:
+        f, src = named.get(str(x.get("name"))), BS.source_name(x["file"])
+        if f is not None: f.pop("changed", None)
+        if f is None or not os.path.isfile(src): continue
+        at = BS.spots(x["file"], src, [q for q in (f.get("face"), f.get("face2")) if isinstance(q, (list, tuple)) and len(q) >= 2])
+        if at and sheet.get("flow") == "tall":
+            from whatifs import storyrun as STR
+            try:
+                no = BS.said_no(_parsed(_ask(look, "You compare places of one painting. Answer with JSON only.", BS.ASK.format(k=len(at)).strip(), [BS.picture(BS.piece(x["file"], src, q, k + 1)) for k, q in enumerate(at)], ep)), len(at)) if pays is None or _pays(ep, float(STR.look_inr()), pays) else None
+                if no is None: log(f"painted sheet {sid}: {x['name']}: its {len(at)} changed place(s) are UNJUDGED", "WARN", ep)
+                for n in sorted(no or ()): BS.back(x["file"], src, at[n - 1]); log(f"painted sheet {sid}: {x['name']}: what we had cleaned there was worse than the painting: the painting is back", "WARN", ep)
+            except Exception as e: log(f"painted sheet {sid}: {x['name']}: its {len(at)} changed place(s) are UNJUDGED ({scrub(e)[:80]})", "WARN", ep)
+        elif at:
+            from whatifs import skins as SK
+            f["changed"] = at
+            try: SK._keep(os.path.basename(src), src)
+            except Exception: pass
+            continue
+        try: os.remove(src)
+        except OSError: pass
+
+
 FACE_FAULT = "every head is round without nose and ears, every eye a solid black oval, wide awake"
 
 
@@ -1291,7 +1349,8 @@ def _check_moment(field_files, sheet, look, episode):
              + (" (the two who love may keep their lids)" if isinstance(sheet.get("grown"), list) else "") + "; true where no person's face shows.") if sheet.get("flow") else ""
     deed = (' Also answer "deed": one true or false for each picture, in order: is what it is meant to show really done in it, seen at one look, whole and unmistakable (whoever hangs has nothing under the feet and is seen '
             'to be held)? And "missing": for each picture "", or in a few plain words what of it is not seen.') if meant and sheet.get("flow") in ("wide", "tall") else ""      # part N, in the same paid look
-    prompt = (f"MOMENT SHEET CHECK. The {n} pictures are the fields of one painted moment sheet, in order. "
+    held, beside = _beside(sheet, os.path.dirname(os.path.abspath(str(field_files[0]))) if field_files else ".") if on() else ([], "")
+    prompt = (f"MOMENT SHEET CHECK. " + (f"{beside}THE FIELDS are the last {n} pictures; every list in your answer has one entry for each of these {n} and none for the pictures before them. " if beside else "") + f"The {n} {'fields' if beside else 'pictures'} are the fields of one painted moment sheet, in order. "
               f"The beings ARE painted in the place (do not ask that nobody is in it). "
               f"Check each field: are the named beings ({who}) present in their fields, with whole faces, and hands whole at a glance: four or five fingers are both right, six or a hand that melts is wrong? "
               "Say also for each picture where the middle of the face is that matters most in it, the one a viewer must see (no face in it: the thing it is about), and, only if a second one plays a part there, where that one is, "
@@ -1300,12 +1359,14 @@ def _check_moment(field_files, sheet, look, episode):
               "Say in wrong, one true or false for each picture, whether that picture cannot be used: whoever it is about is missing, a face or a hand in it is plainly broken, or a viewer would take a being in it for somebody else (a small difference of hair or cloth is not that). "
               'Answer with JSON only: {"ok": true or false, "fault": "short plain reason when false, else empty", "faces": [[[x, y]] or [[x, y], [x, y]], one entry for each picture], "wrong": [true or false, one for each picture]}.' + kids + drawn + deed + (TK.wanted(sheet) if cast else "") + grown + LT.ASK)
     try:
-        images = _images(field_files)
+        images = held + _images(field_files)
     except OSError:
         return None, "a moment field could not be read for its check."
     ans = _parsed(_ask(look, POINTS_SYSTEM, prompt, images, episode))
     if not isinstance(ans, dict) or not isinstance(ans.get("ok"), bool):
         return None, "the look gave no answer on the moment sheet check."
+    for f in sheet.get("fields") or []:
+        if isinstance(f, dict): f.pop("nose", None)      # of an earlier painting
     spots = ans.get("faces") if isinstance(ans.get("faces"), list) else []      # RULES 58: the upright picture is cut round this face, never round the densest detail
     for f, at in zip([x for x in sheet.get("fields") or [] if isinstance(x, dict)], spots):
         both = [_pt(q) for q in at[:2]] if isinstance(at, list) and at and isinstance(at[0], (list, dict)) else [_pt(at)]
@@ -1322,7 +1383,10 @@ def _check_moment(field_files, sheet, look, episode):
         sheet["_deed"] = [(i, " ".join(str(why[i] if i < len(why) else "").encode("ascii", "ignore").decode().split())[:160] or "the deed is not seen") for i, x in enumerate(ans["deed"]) if x is False]
     if drawn and isinstance(ans.get("drawn"), list) and any(x is False for x in ans["drawn"]):
         if cast: ans["ok"] = False; ans["fault"] = "; ".join(x for x in (str(ans.get("fault") or "").strip(), FACE_FAULT) if x)      # every scene copies this sheet: painted once more before any scene is bought
-        else: log(f"painted sheet {_sid(sheet)}: a head with a nose or eyes that are not solid black and awake, a note", "WARN", episode or "")
+        else:
+            log(f"painted sheet {_sid(sheet)}: a head with a nose or eyes that are not solid black and awake, a note", "WARN", episode or "")
+            for f, x in zip([x for x in sheet.get("fields") or [] if isinstance(x, dict)], ans["drawn"] if len(ans["drawn"]) == n else ()):      # the early look paints it once more
+                if x is False: f["nose"] = True
     if grown:      # a lover who could be a child is never used: that picture goes, or the whole sheet; an eye that did not say it has not looked
         young = ans.get("child")
         if not (isinstance(young, list) and len(young) == n and all(isinstance(x, bool) for x in young)): return None, TK.NOT_LOOKED
@@ -1490,7 +1554,7 @@ def sheet_ready(fid, sheet, wd=None, buy=None, pays=None, look=None, vision=None
         back["fields"] = [f for f in back["fields"] if str(f.get("name")) not in gone]; sheet["fields"][:] = [f for f in sheet["fields"] if str(f.get("name")) not in gone]
         log(f"painted sheet {sid}: the first painting is the better of the two and stays", "WARN", ep)
         from whatifs import skins as SK
-        used = [os.path.basename(f["file"]) for f in back["fields"]]
+        used = [os.path.basename(f["file"]) for f in back["fields"]]; _changed(sheet, back["fields"], ep, sid, look, pays)
         for f in back["fields"]:
             try: SK._keep(os.path.basename(f["file"]), f["file"])
             except Exception: pass
@@ -1501,6 +1565,25 @@ def sheet_ready(fid, sheet, wd=None, buy=None, pays=None, look=None, vision=None
         """The sheet's own picture without its letters too, kept under its name (the newest of a name is the one fetched)."""
         if not LT.clean_sheet(path, back, filled, sid, ep): return
         _keep_order(kept_name(ep, sid, key), path, key)
+
+    def people_kept(path, fault, filled):
+        """The second picture of the people is faulty too: both lie side by side once and the better one stays, with what is still wrong in it noted for the eye that checks the scenes. -> the letters filled in the one that is kept.
+        No first one, no room, no answer = the second, as it came. Where two love, the first is never brought back: it may be the one in which somebody was taken for a child."""
+        from whatifs import storyrun as STR
+        held = None if isinstance(sheet.get("grown"), list) else _first_look(folder, ep, f"{sid}_people", key); one = _first(folder, ep, sid, key) if held else None; first, was, now = None, "", ""
+        if one and _pays(fid, float(STR.look_inr()), pays): first, was, now = _better_people(dict(sheet, order_key=key), one, path, folder, look, ep)
+        if first:
+            fields_ = [dict(f) for f in held["fields"]]; back = cut(one, dict(sheet, fields=fields_), os.path.join(folder, "fields_first"), fid=ep, last=True)
+            if back["faults"]: first = False
+            else:
+                shutil.copy(one, path); _keep_order(kept_name(ep, sid, key), path, key); sheet["fields"][:] = fields_; last.clear(); last.update(cut(path, sheet, os.path.join(folder, "fields"), fid=ep, last=True)); filled = held.get("filled") or {}
+                for f in last["fields"]:
+                    try: LT.fill(f["file"], filled.get(os.path.basename(f["file"])))
+                    except Exception as e: log(f"painted sheet {sid}: its letters stay ({scrub(e)[:80]})", "WARN", ep)
+        still = (was or held["fault"]) if first else now or fault
+        for f in sheet["fields"]: f.pop("still", None)
+        if still and sheet["fields"]: sheet["fields"][0]["still"] = still
+        log(f"painted sheet {sid}: both pictures of the people have a fault: the {'first' if first else 'second'} is taken{'' if first is not None else ', nobody compared them'}, a note: {still[:160]}", "WARN", ep); return filled
 
     for attempt in range(2):
         filled = {}
@@ -1636,6 +1719,7 @@ def sheet_ready(fid, sheet, wd=None, buy=None, pays=None, look=None, vision=None
             if sheet.pop("_plain", False):
                 from whatifs import tellkind as TK
                 if ok_m and attempt == 0: ok_m, fault_m = False, TK.PLAIN_FAULT
+                elif ok_m and sheet.get("flow") == "cast": filled = people_kept(path, TK.PLAIN_FAULT, filled)
                 elif ok_m: log(f"painted sheet {sid}: {TK.PLAIN_FAULT}: the second painting is kept, a note", "WARN", ep)
             missed = sheet.pop("_deed", None) or []; bad_n = len({i for i, _w in missed} | set(gone_i))
             said = "; ".join(f"field {i + 1} ({('far left', 'second from the left', 'third from the left', 'far right') [i % 4] if sheet.get('flow') == 'tall' else ('top left', 'top right', 'bottom left', 'bottom right')[i % 4]}) does not show its deed: {w}" for i, w in missed)
@@ -1662,6 +1746,7 @@ def sheet_ready(fid, sheet, wd=None, buy=None, pays=None, look=None, vision=None
                 last.update(points=None, same=False)
                 if attempt == 0:
                     _first(folder, ep, sid, key, path)
+                    if sheet.get("flow") == "cast": _first_look(folder, ep, f"{sid}_people", key, {"fields": [dict(f) for f in sheet["fields"]], "filled": filled, "fault": str(fault)[:160]})
                     if use_batch:
                         try:
                             if os.path.exists(path): os.remove(path)
@@ -1674,9 +1759,10 @@ def sheet_ready(fid, sheet, wd=None, buy=None, pays=None, look=None, vision=None
                         return None
                     continue
                 if sheet.get("flow") != "cast" or isinstance(sheet.get("grown"), list) and "taken for a child" in fault: break
-                log(f"painted sheet {sid}: the second picture of the people is taken as it is, a note: {fault[:160]}", "WARN", ep)      # every other sheet needs it: it never costs the film its look
+                filled = people_kept(path, str(fault)[:160], filled)      # every other sheet needs it: it never costs the film its look
         from whatifs import skins as SK
         used = []
+        if _is_moment(sheet): _changed(sheet, last["fields"], ep, sid, look, pays)
         for f in last["fields"]:
             name = os.path.basename(f["file"]); used.append(name)
             try:

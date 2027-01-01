@@ -744,7 +744,7 @@ def refs(ep, wd, sheet, sheets, get=None):
     for c in [c for c in have if c in most]:
         name = PB.sheet_name(ep, c["id"]); path = os.path.join(wd, name)
         try:
-            if os.path.isfile(path) or (get or SK._fetch)(c.get("kept") or name, path): out.append((c, path))      # K30 M3: the store knows it by its order
+            if os.path.isfile(path) or (get or SK._fetch)(c.get("kept") or name, path): out.append((c, path)); PB.STILL[path] = next((str(f["still"]) for f in c.get("fields") or () if isinstance(f, dict) and f.get("still")), "")      # K30 M3: the store knows it by its order; what is still wrong in it goes along to the eye that checks the scene
         except Exception as e: log(f"the picture of the people did not come down ({scrub(e)[:80]})", "WARN", ep)
     return out
 
@@ -1196,13 +1196,31 @@ def _short(lid, script, p, ups, src, lost, keep, fits, buy, look):
     of_kind(sheets, script.get("paper"))
     pay = buy or (lambda kind, text, _ep, path, refs=(): SL.buy(kind, text, lid, path, refs=refs))      # booked on the film: its stop is the one that is asked
     PB.deed_share(up, sheets, great_sheets([sh for sh in sheets if not up["tried"].get(sh["id"])], flow["scenes"], PF.paper_shots(script)))      # K33 e: the Short's own third
-    for sh in sheets:
-        if all(f["name"] in up["fields"] for f in sh["fields"]) or up["tried"].get(sh["id"], 0) >= 2: continue
-        if not fits(one): log(f"the upright scenes of {ep}: no room for the sheet {sh['id']} under the film's stop", "WARN", ep); break
+    fields_ = (script.get("painted") or {}).get("fields") or {}; has = lambda n: any(f in up["fields"] for f in (field(n, "up_"), field(n, "up_") + "_b"))
+    def wide(f):
+        """The wide film's own painting of this field's scene, None where it borrows another's: the upright one is held beside it."""
+        s = begin_[int(re.search(r"_s(\d+)", f["name"])[1])][1]; pic = str((fields_.get(s["layers"][0]["place"]) or {}).get("pic") or "")
+        if s["flow"].get("lent") or not pic: return None
+        path = os.path.join(src, pic)
+        try:
+            if not os.path.isfile(path): os.makedirs(os.path.dirname(path), exist_ok=True); SK._fetch(os.path.basename(pic), path)
+        except Exception: pass
+        return path if os.path.isfile(path) else None
+    def paint(sh):
+        """One upright sheet: False = no room for it under the film's stop."""
+        if all(f["name"] in up["fields"] for f in sh["fields"]) or up["tried"].get(sh["id"], 0) >= 2: return True
+        if not fits(one): log(f"the upright scenes of {ep}: no room for the sheet {sh['id']} under the film's stop", "WARN", ep); return False
         up["tried"][sh["id"]] = up["tried"].get(sh["id"], 0) + 1; keep(); cast = refs(lid, src, sh, (script.get("painted") or {}).get("sheets"))
-        rec = PB.sheet_ready(ep, dict(sh, text=order(sh, [c for c, _f in cast]), refs=[("", f) for _c, f in cast]), src, buy=pay, pays=lambda need: fits(need), look=look, tally=(up, keep))
+        rec = PB.sheet_ready(ep, dict(sh, text=order(sh, [c for c, _f in cast]), refs=[("", f) for _c, f in cast], beside=[wide(f) for f in sh["fields"]]), src, buy=pay, pays=lambda need: fits(need), look=look, tally=(up, keep))
         if rec.get("ready"): up["fields"].update({f["name"]: os.path.relpath(f["file"], src).replace(os.sep, "/") for f in rec["fields"] if f.get("ok")}); up["tried"][sh["id"]] = 2; keep()      # taken, also with a field left out: never looked at or paid again
         else: log(f"the upright sheet {sh['id']} of {ep} is not usable: {rec.get('fault')}", "WARN", ep)
+        return True
+    for sh in sheets:
+        if not paint(sh): break
+    gone = [s for s in scenes if not has(s["n"]) and any(up["tried"].get(sh["id"], 0) >= 2 and any(f["name"] in up["fields"] for f in sh["fields"]) for sh in sheets if any(f["name"] == field(s["n"], "up_") for f in sh["fields"]))][:4]
+    if gone:      # left out as wrong while its neighbours were right: painted once more, one sheet a Short; wrong again = the wide painting serves
+        more = dict(scene_sheets(gone, flow["people"], pre="up_", tall=True, power=flow.get("power_look"))[0], id="up_again"); of_kind([more], script.get("paper"))
+        if paint(more): up["tried"]["up_again"] = 2; keep()      # no room today is no try
     done = set()
     for i, P, s in views:
         pic = next((up["fields"][f] for f in (field(s["n"], "up_"), field(s["n"], "up_") + "_b") if f in up["fields"]), None)

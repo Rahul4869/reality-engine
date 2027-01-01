@@ -99,6 +99,12 @@ def told(j):
     return LF.flat(j["words"]) if LF.on() and not j.get("seen") else j["words"]
 
 
+def long_enough(name, secs, up):
+    """Is this bought maker's clip long enough for so many seconds of a wide (up: an upright) scene, played as slowly as a scene may be?"""
+    from whatifs import paintalive as PA, sellers as SL
+    kind = shape(name, up); return bool(kind) and SL.SECONDS[kind] >= PA.SLOWEST * float(secs)
+
+
 def takes(name, j):
     """May this maker have this scene? For our own movement any doubt is a no: a throw, a fall, two bodies that touch or a crowd never go to it."""
     try:
