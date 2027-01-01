@@ -211,6 +211,26 @@ def with_yt(picked, good_n=0):
     out = [dict(c, yt=(good_n + k) < YT_PIECES) for k, c in enumerate(picked or [])]
     return sorted(out, key=lambda x: not x["yt"])
 
+def _yt_count(st):
+    """Job 105: how many good pieces of a film really went to YouTube as one of its best YT_PIECES; an ordered follow-up and a follow7 extra are not counted.
+    A record kept before 1 Jan 2027 is read from its piece's row."""
+    n = 0
+    for x in st["made"]:
+        if x.get("failed") or x.get("free"): continue
+        if "yt" in x: n += bool(x["yt"]); continue
+        row = next((r for r in store().rows("Specials") if str(r.get("id")) == str(x.get("ep"))), None) or {}
+        n += "follow_up=" not in str(row.get("turns") or "") and not no_youtube(row)
+    return n
+
+def _yt_turn(st, p, cap):
+    """Job 105: decided when a piece BEGINS, never when it was picked: an ordered follow-up and a follow7 extra (the film's own pieces all made) go to YouTube
+    and are not counted; any other piece goes there while fewer than YT_PIECES good pieces of the film did."""
+    free = bool(p.get("follow_up")) or sum(1 for x in st["made"] if not x.get("failed")) >= cap
+    p["yt"] = free or _yt_count(st) < YT_PIECES
+    if free: p["free"] = True
+    else: p.pop("free", None)
+    return p
+
 def long_of(row):
     """The video id of a scene Short's long film (its related video and its first comment lead there), "" = no scene, or the film is not on record."""
     lid = scene_of(row)
@@ -2020,7 +2040,7 @@ def _run(lid, now):
     if p and p.get("follow_up") and not any(o.get("video_key") == p["follow_up"] for o in LAD.open_orders()):      # his Stop, or its clock ran out
         if p.pop("for_order", None):      # begun for that order alone: left; the ordinary rules may cut it in their own time
             st["now"] = None; _keep(lid, st, now); return {"ok": False, "skipped": "its follow-up was stopped", "id": lid}
-        p.pop("follow_up"); _keep(lid, st, now)
+        p.pop("follow_up"); _yt_turn(st, p, cap); _keep(lid, st, now)      # Job 105: no longer a follow-up: its YouTube turn is decided again
     owed = follow_order(now, lid) if follow_due(now) == lid else None
     if not st["now"] and not owed and len(good) >= cap + F7.extra(lid): return {"ok": False, "skipped": "limit reached", "id": lid}
     film = {"id": lid}; wd = os.path.join(WORK, f"{lid}_scene"); src = os.path.join(wd, "film"); os.makedirs(src, exist_ok=True)
@@ -2065,13 +2085,12 @@ def _run(lid, now):
                 if not isinstance(c.get("about"), dict):
                     try: c["about"] = scene_about(script, voice, c)
                     except Exception: pass
-                if "yt" not in c: c["yt"] = len(good) < YT_PIECES      # Job 88: a piece chosen without the look's order: the film's first two go to YouTube too
                 from whatifs import paintalive as PA
-                p = st["now"] = dict(c, ep=f"SH{now:%Y%m%d%H%M%S}", tries=0, since=iso(now), **({"follow_up": owed["video_key"], "for_order": True} if owed else {}))
+                p = st["now"] = _yt_turn(st, dict(c, ep=f"SH{now:%Y%m%d%H%M%S}", tries=0, since=iso(now), **({"follow_up": owed["video_key"], "for_order": True} if owed else {})), cap)      # Job 105: YouTube or not is decided now, as the piece begins
                 if PA.own_only() and len(good) >= limit() - free_most(): p["new"] = []      # the film's further Shorts are staged from the paintings the film has: nothing is painted for them (FREE_SHORTS_FILM)
         _keep(lid, st, now)
         if not p: log(f"scene of {lid}: no Short can be cut of this film: {st['no']}", "INFO", lid); return {"ok": False, "why": st["no"] or "no second scene can be cut of it", "id": lid}
-    if owed and not p.get("follow_up"): p["follow_up"] = owed["video_key"]; _keep(lid, st, now)
+    if owed and not p.get("follow_up"): p["follow_up"] = owed["video_key"]; _yt_turn(st, p, cap); _keep(lid, st, now)      # Job 105: an ordered follow-up goes to YouTube
     ep = p["ep"]
     made_row = next((r for r in store().rows("Specials") if str(r.get("id")) == ep), None)
     if made_row and made_row.get("made"): return _closed(lid, st, p, now, {"ok": True, "id": ep, "did": "was made"}, wd=wd)      # its row stands: Publishing and shorts2.hand_again have it from here
@@ -2189,6 +2208,8 @@ def _closed(lid, st, p, now, out, failed=False, wd=None):
     if p.get("lean"): rec["lean"] = p["lean"]
     if len(p.get("scenes") or []) > 1: rec["scenes"] = list(p["scenes"])
     if not failed: rec["kept"] = {k: v for k, v in p.items() if k != "about"}      # until the film judge has spoken: what a mend of it is made from (scenemend)
+    if "yt" in p: rec["yt"] = bool(p["yt"])      # Job 105: whether it really had a YouTube turn, and whether it counts against the best two
+    if p.get("free"): rec["free"] = True
     st["made"].append({**rec, **({"failed": str(out.get("why"))[:120]} if failed else {})}); st["now"] = None; _keep(lid, st, now)
     try: SF.clean(p["ep"]) if failed else None
     except Exception as x: log(f"scene of {lid}: its steps stay on the Drive: {scrub(x)[:120]}", "WARN", p["ep"])
