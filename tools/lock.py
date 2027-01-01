@@ -2,6 +2,7 @@
     python tools/lock.py make OUT        everything requirements.txt and the workflows name, and all it pulls in, as pip chooses it today: OUT/constraints.txt
     python tools/lock.py hear WAV        what the pipeline's own speech reader hears in a file; exit 1 when it hears nothing
     python tools/lock.py speak FLAC      two seconds of speech by the pipeline's own voice model (the spoken test file)
+    python tools/lock.py gate            before a job's first install: the cell LOCK_ON FALSE empties the list on this machine (.github/actions/lock)
 It changes nothing in the repository by itself. Python's standard library only, so that it runs before anything is installed."""
 import glob, os, re, subprocess, sys
 
@@ -196,6 +197,31 @@ def unmet():
     return bad
 
 
+OFF = ("FALSE", "NO", "0", "OFF")
+
+
+def _cell():
+    """LOCK_ON as the Sheet holds it (whatifs.core reads it; requests is the one library that needs)."""
+    sys.path.insert(0, ROOT); from whatifs.core import S
+    return str(S("LOCK_ON") or "TRUE")
+
+
+def _pip(*a): _run(sys.executable, "-m", "pip", "install", "-q", *a)
+
+
+def gate(path=None):
+    """LOCK_ON (Job 114 item 3), before a job's first install: FALSE empties the list on this machine alone and takes the newest requests inside our bounds, so the machine
+    installs exactly as before 1 January 2027. TRUE, no Sheet here, or no answer: the list stands. Returns whether it stands."""
+    path = path or os.path.join(ROOT, FILE)
+    if not os.environ.get("SHEET_ID"): print("LOCK_ON is not read on this machine (no Sheet): the exact versions are installed", flush=True); return True
+    try: v = _cell()
+    except Exception as e: print(f"LOCK_ON could not be read ({type(e).__name__}): the exact versions are installed", flush=True); return True
+    if str(v).strip().upper() not in OFF: print("LOCK_ON: the exact versions are installed", flush=True); return True
+    head = open(path, encoding="utf-8").read().splitlines()[:1]
+    with open(path, "w", encoding="utf-8", newline="\n") as f: f.write("".join(l + "\n" for l in head))
+    _pip("--upgrade", "requests>=2.31,<3"); print("::notice::LOCK_ON is FALSE: this machine installs the newest version inside our bounds, as before 1 January 2027", flush=True); return False
+
+
 def _run(*a, **k): print("$", " ".join(a)[:300], flush=True); return subprocess.run(list(a), check=True, text=True, **k)
 
 
@@ -242,4 +268,5 @@ if __name__ == "__main__":
     if do == "make": make(at)
     elif do == "hear": sys.exit(hear(at))
     elif do == "speak": speak(at)
+    elif do == "gate": gate()
     else: sys.exit(__doc__)

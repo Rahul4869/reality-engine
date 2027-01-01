@@ -107,3 +107,35 @@ def test_what_a_job_needs_is_read_from_the_code(tmp_path):
     got = {n: (late, g) for n, late, g, _l in L._imports(src, "whatifs/x.py")}; assert got["cv2"] == (False, False) and got["torch"] == (True, False) and got["kokoro"][1] and "modal" not in got
     assert "faster_whisper" not in L.needs(["whatifs/voiceheard.py"], deep=True)      # its one import stands in a try: no reader is no fault
     assert {"PIL", "cv2"} <= set(L.needs(["tests/conftest.py"]))      # conftest loads every module of ours, one by one
+
+
+# JOB 114 item 3: the cell LOCK_ON ships TRUE; FALSE = exactly the install of before (the newest version inside our bounds)
+def test_the_cell_lock_on_ships_true_and_is_known():
+    from whatifs import cellmoves as CM, core, decided as DC
+    assert core.DEFAULTS["LOCK_ON"][0] == "TRUE" and "LOCK_ON" not in DC.NO_TRACE_NEEDED
+    book = json.load(open(os.path.join(ROOT, "tests", "data", "standards.json"), encoding="ascii"))["cells"]; assert book["LOCK_ON"][-1] == CM.sign("TRUE")
+    e = next(x for x in DC.load() if x["id"] == "LOCK_ON"); assert e["kind"] == "switch" and e["cell"] == "LOCK_ON" and callable(getattr(L, e["function"]))
+
+
+def test_every_install_asks_the_cell_first():
+    """The step that reads LOCK_ON stands after the checkout and before the first install of the list, in every job that installs it."""
+    bad = []
+    for wf, name, job in L.jobs():
+        steps = job.get("steps") or []; first = next((k for k, s in enumerate(steps) if FLAG in str(s.get("run"))), None)
+        if first is None: continue
+        gate = [k for k, s in enumerate(steps) if s.get("uses") == "./.github/actions/lock"]
+        ready = [k for k, s in enumerate(steps) if str(s.get("uses", "")).startswith(("actions/setup-python", "actions/checkout"))]
+        if not gate or gate[0] > first or len([k for k in ready if k < gate[0]]) < 2: bad.append(f"{wf} {name}")      # after the checkout and the Python it runs on
+    assert bad == []
+
+
+def test_false_is_the_install_of_before_and_true_or_no_answer_keeps_the_list(tmp_path, monkeypatch):
+    lst = tmp_path / "constraints.txt"; body = "# head\nabc==1.0\n"; ran = []
+    monkeypatch.setattr(L, "_pip", lambda *a: ran.append(a))
+    for cell, sheet, kept in (("FALSE", "x", False), ("TRUE", "x", True), (None, "x", True), ("FALSE", "", True)):
+        lst.write_text(body); ran.clear(); monkeypatch.setenv("SHEET_ID", sheet)
+        def read(c=cell):
+            if c is None: raise OSError("the Sheet did not answer")
+            return c
+        monkeypatch.setattr(L, "_cell", read); L.gate(str(lst))
+        assert (lst.read_text() == body) is kept and (ran == []) is kept, (cell, sheet)

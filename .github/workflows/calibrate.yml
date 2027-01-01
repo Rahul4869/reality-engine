@@ -59,6 +59,7 @@ jobs:
         uses: ./.github/actions/ffmpeg
         with:
           extra: fonts-dejavu-core
+      - uses: ./.github/actions/lock          # LOCK_ON (Job 114): FALSE = the install of before 1 January 2027; TRUE or no answer = the exact versions
       - name: Python packages (the judge's own list)
         run: pip install -q -r tools/judge_requirements.txt --constraint=constraints.txt || { echo "::warning::the exact versions did not install, the newest inside our bounds are taken"; pip install -q -r tools/judge_requirements.txt; }
       - name: Prove the stills look (job 45, mode stills only - the known films read by their public address, nothing downloaded; our plants frame by frame)

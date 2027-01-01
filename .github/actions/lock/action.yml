@@ -1,0 +1,9 @@
+name: "The exact versions, unless LOCK_ON is FALSE"
+description: "Job 114 (1 Jan 2027): reads the cell LOCK_ON before the first install of a job. TRUE, no Sheet on the machine or no answer: the versions of constraints.txt. FALSE: exactly the install before 1 January 2027, the newest version inside our bounds (tools/lock.py gate)."
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: |
+        pip install -q "requests>=2.31,<3" --constraint=constraints.txt || pip install -q "requests>=2.31,<3"
+        WI_WORK="$RUNNER_TEMP/lockgate" timeout 120 python tools/lock.py gate || echo "the exact versions are installed (LOCK_ON was not read)"

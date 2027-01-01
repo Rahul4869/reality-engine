@@ -55,6 +55,7 @@ jobs:
           path: ~/.cache/huggingface
           key: models-${{ hashFiles('.github/hf-models.txt') }}        # LONG L7 (G5): a new list of models is a new cache
           restore-keys: models-
+      - uses: ./.github/actions/lock          # LOCK_ON (Job 114): FALSE = the install of before 1 January 2027; TRUE or no answer = the exact versions
       - name: Python packages
         run: |
           pip install -q "torch>=2.2,<=2.15.0" --index-url https://download.pytorch.org/whl/cpu --constraint=constraints.txt || { echo "::warning::the exact versions did not install, the newest inside our bounds are taken"; pip install -q "torch>=2.2,<=2.15.0" --index-url https://download.pytorch.org/whl/cpu; }
