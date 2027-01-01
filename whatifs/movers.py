@@ -77,8 +77,8 @@ def missed(painted, lines, jobs, keep):
 
 
 def maker_of(path, own=""):
-    """Who made this clip, for its record: our own movement, or the bought maker its file is named after; "" = the film machine or Google, as before."""
-    m = re.fullmatch(r"moved_(clip_[a-z0-9_]+?)_[pvo][0-9a-f]{10}_[0-9]+[.]mp4", os.path.basename(str(path))); return own or (m[1] if m else "")
+    """Who made this clip, for its record: our own movement, or the bought maker its file is named after (moved_: of MOVERS; great_: of GREAT_MOVERS); "" = the film machine or Google, as before."""
+    m = re.fullmatch(r"(?:moved|great)_(clip_[a-z0-9_]+?)_[pvo][0-9a-f]{10}_[0-9]+[.]mp4", os.path.basename(str(path))); return own or (m[1] if m else "")
 
 
 def own_stands(): return OWN in list_() and _own() is not None
@@ -91,6 +91,25 @@ def shape(name, up):
     if name in ("clip_omni_720_3s", "clip_h3max_768_3s"): return name if up else None      # asked for upright by their bodies
     k = name.replace("_wide_", "_tall_") if up else name.replace("_tall_", "_wide_")
     return k if k in SK.KINDS else None
+
+
+GREAT_SIDE, FITS = {"clip_mischief1_wide_5s": 720, "clip_longcat_wide_5s": 720, "clip_longcat_tall_5s": 720, "clip_mischief2_wide_5s": 768, "clip_mischief2_tall_5s": 768}, 1.12      # the short side of each next maker's picture (a maker that is not here makes a smaller one: never for a great scene); and a great scene is played no slower than Google's are (paintalive.sold: 5.6 seconds of a clip of five)
+
+
+def great_named():
+    """The maker the cell GREAT_MOVERS names, gone or not; "" = Google, or a name that makes no great scene."""
+    try: name = str(S("GREAT_MOVERS") or "google").strip().lower()
+    except Exception: return ""
+    if name in ("", "google") or name in GREAT_SIDE: return name if name in GREAT_SIDE else ""
+    if name not in _said: _said.add(name); log(f"GREAT_MOVERS names {scrub(name)[:40]!r}, which makes no great scene (unknown, or smaller than 720 on its short side): Google makes them", "WARN")
+    return ""
+
+
+def great_kind(secs, up=False):
+    """The kind in which the maker named in the cell GREAT_MOVERS is bought for a great scene of so many seconds, wide or upright; None = Google makes it, as before."""
+    from whatifs import samplekinds as SK, sellers as SL
+    name = great_named(); kind = shape(name, up) if name else None
+    return kind if kind in GREAT_SIDE and SK.KINDS[kind]["model"] not in _gone() and float(secs) <= FITS * SL.SECONDS[kind] + 1e-9 else None
 
 
 def told(j):
