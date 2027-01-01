@@ -239,8 +239,8 @@ def test_switched_off_nothing_is_compared(setting):
 
 def test_a_story_of_three_months_ago_does_not_come_again_and_a_kind_or_a_place_of_then_may():
     """At 20 to 25 films a month the last 20 were under one month (1 Jan 2027)."""
-    me = SAME.shape(story(title="What If Your Boots Walked Alone", wish="boots that walk alone")); between = [own(i % 26) for i in range(70)]
-    told = SAME.shape(story(id="OLD", title="What If Your Boots Walked Alone", wish="boots that walk alone", place="a lighthouse", wrong="a storm", against="a tax man"))
+    me = story(premise="your boots walk alone through the town"); between = [own(i % 26) for i in range(70)]
+    told = story(id="OLD", premise="your boots walk alone through the town", place="a lighthouse", wrong="a storm at sea", against="a tax man", want="a quiet house", kind="WONDER", opening="person")
     assert SAME._alike(me, between + [dict(told, id="OLD")]) and not SAME._alike(me, between + [own(i % 26) for i in range(60)] + [dict(told, id="OLD")])      # 120 films, no further
-    other = dict(own(3), kind=me["kind"], opening=me["opening"], world=me.get("world"), colours=me.get("colours"), place=me["place"], id="OTHER")
-    assert not SAME._alike(me, between + [other])
+    other = dict(own(3), kind=me["kind"], opening=me["opening"], place=me["place"], premise=me["premise"], id="OTHER")
+    assert not SAME._alike(me, between + [other])      # the same promise with another turn and another end: after three months it may
