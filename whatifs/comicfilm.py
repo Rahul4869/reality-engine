@@ -1384,11 +1384,20 @@ def paper_people(paper, lines=(), narrator=""):
     if teller: teller.update(i=True, sex=teller["sex"] or her)
     return out
 
+def _seen_sex(name, lines):
+    """He or she of a speaker the writer never listed: his own name's word ("old woman"), else the word the pictures of his own lines begin with ("She takes ..."), where they all say the same; "" = nothing says it."""
+    from whatifs import flowplan as FP
+    said = [m.group(1)] if (m := FP._WHICH.search(name)) else [m.group(1) for l in lines or () if str(l.get("who") or "").strip().lower() == name.lower() and (m := FP._WHICH.match(str(l.get("seen") or "").strip()))]
+    return next(iter(got)) if len(got := {"she" if w.lower() in FP._SHE_WORDS else "he" for w in said}) == 1 else ""
+
 def settle_people(paper, lines=(), narrator=""):
     """The paper's own step, once the lines are final (K30): everybody stands in its people with he or she and child or grown, a speaker it lacks is added from the lines with the voice he gets. The voice and the picture read it there; what stands is not decided again."""
     if not isinstance(paper, dict): return
     if not isinstance(paper.get("people"), list): paper["people"] = []
     have = {" ".join(str(q.get("name") or "").split())[:60].lower(): q for q in paper["people"] if isinstance(q, dict)}
+    new = [{"name": w, "sex": s} for w in speakers(lines) if have and len(w) <= 60 and w.lower() not in have and w.lower() != "hero" and (s := _seen_sex(w, lines))]      # 1 Jan 2027: before, the voice that was free said it, and a woman was painted as a man
+    paper["people"] += new; have.update({q["name"].lower(): q for q in new}); by = cast_voices(speakers(lines), paper["people"], paper) if new else {}
+    for q in new: q["voice"] = by[q["name"]]
     cast = paper_people(paper, lines, narrator); given = cast_voices(speakers(lines), paper["people"], paper) if any(c["name"].lower() not in have for c in cast) else {}
     for c in cast:
         q = have.get(c["name"].lower())
