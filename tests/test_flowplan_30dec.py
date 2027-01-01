@@ -135,7 +135,7 @@ def test_a_film_with_a_power_and_no_look_of_it_is_asked_once_more():
         asked.append((prompt, system)); d = answer(prompt); d["scenes"][1]["power"] = "great"; d["scenes"][2]["power"] = "fails"
         return d if len(asked) == 1 else {**d, "power_look": look}
     made = FP.direct(rows, times_of(clock), clock, Purse(), ask, power=True); assert len(asked) == 2 and "power_look" in asked[1][0] and "THE POWER IS SEEN" in asked[0][1] and made["power_look"] == look
-    sheets = FP.scene_sheets(made["scenes"], made["people"], power=made["power_look"]); text = FP.order(sheets[0]); assert look["what"] in text and "bright violet" in text and "huge, filling the picture" in text and "seen to fail" in text
+    sheets = FP.scene_sheets(made["scenes"], made["people"], power=made["power_look"]); text = "\n".join(FP.order(s) for s in sheets); assert look["what"] in text and "bright violet" in text and "huge, filling the picture" in text and "seen to fail" in text
     fields = {FP.field(s["n"]): {"pic": f"{s['n']}.png"} for s in made["scenes"]}; got = FP.shots(made, fields); assert "bright violet" in FP.words(got[1]) and "bright violet" not in FP.words(got[0]) and PA.CLEAR not in FP.words(got[1])
     asked.clear(); FP.direct(rows, times_of(clock), clock, Purse(), lambda role, prompt, system="", **k: asked.append(system) or answer(prompt)); assert "THE POWER" not in asked[0]      # a film without one hears nothing of it
     with pytest.raises(CW.Held): FP.direct(rows, times_of(clock), clock, Purse(), lambda role, prompt, **k: answer(prompt), power=True)

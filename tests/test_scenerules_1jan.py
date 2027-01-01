@@ -166,7 +166,7 @@ def test_the_question_is_part_of_the_one_look_and_of_no_look_at_the_people(tmp_p
 
 
 def test_a_misread_picture_goes_to_the_films_one_mending_page(tmp_path, monkeypatch, setting):
-    setting("PAINT_MEND_PAGE", "TRUE")
+    setting("PAINT_MEND_PAGE", "TRUE"); monkeypatch.setattr(FP, "strongest", lambda scenes: [])      # no second pose among the fields: both faults fall on scenes of their own
     def eye(prompt):
         n = prompt.count("field_") or 4; import re
         n = int(m[1]) if (m := re.search(r"The (\d+) (?:pictures|fields) are the fields", prompt)) else 4; first = not eye.done; eye.done = eye.done or "misread" in prompt

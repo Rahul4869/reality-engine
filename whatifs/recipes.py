@@ -2725,7 +2725,7 @@ def _crowns(shots, secs, places, asp, z_max):
             z = min(k[3], 1 / max(0.05, low - h["top"] + 0.03)) if last else k[3]
             z = max(z, 1.06) if h["top"] <= 0.03 else max(z, Z_MIN)      # where it ends at the painting's own edge, what the depth takes away is taken below
             y = min(k[2], max(0.5 / z, h["top"] - 0.015 + 0.5 / z))
-            c = _clamp_cam_key([k[0], k[1], y, z, *k[4:]], asp, z_max)
+            c = _clamp_cam_key([k[0], k[1], y, z, 0.0 if h["top"] <= 0.03 else k[4], *k[5:]], asp, z_max)      # at the painting's own edge not even a tilt: its corners would push the view down
             beside = (i and n in (0, -len(s["cam"])) and not _differs(shots[i - 1]["cam"][-1], c)) or (n in (-1, len(s["cam"]) - 1) and not last and not _differs(c, shots[i + 1]["cam"][0]))
             if c[2] + 0.5 / c[3] >= low and not beside and not _cut_heads_count(c, heads, asp) and not _headless(c, heads, asp):
                 s["cam"][n] = c
@@ -3565,12 +3565,12 @@ def plan(scene, answer, last=(), last_dirs=()):
     _crowns(shots, secs, places, _asp(tall), min(NEAR_MAX, _z_max(places, tall)))
     _hands_in(shots, places, _asp(tall), min(NEAR_MAX, _z_max(places, tall)), tall)
     stands = _alive(shots, secs, places, _asp(tall), min(NEAR_MAX, _z_max(places, tall)), HOLD_MOST_TALL if tall else HOLD_MOST, HAPPENS_TALL if tall else HAPPENS, ans.get("air") or "", sid)
+    _close_face(shots, places, _asp(tall), min(NEAR_MAX, _z_max(places, tall)), ans.get("recipe") or recipe_used)      # what is done, also where it is told as something else
     _vary(shots, places["heads"], _asp(tall), before=last_dirs or ())
     _dims(shots, secs, places, _asp(tall))
     _reasons(shots, secs, places["heads"], lands)
     _says(shots, secs, places["heads"])
     _crown_room(shots, places["heads"])
-    _close_face(shots, places, _asp(tall), min(NEAR_MAX, _z_max(places, tall)), ans.get("recipe") or recipe_used)      # what is done, also where it is told as something else
     _throws(shots, places, _asp(tall))
     _dressed(shots, secs, places, ans.get("air"), quiet, sid, _asp(tall))
 
