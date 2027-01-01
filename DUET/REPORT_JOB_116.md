@@ -27,6 +27,7 @@ TESTS (this machine has no cv2, soundfile, time_machine, dill; nothing installed
 repeated with the real packages. tests/test_filmteaser_116.py 30 passed; tests/test_filmteaser_1jan.py 27 of 28 - test_the_whole_way_of_a_scene_short_... fails the SAME way on the base
 (its file "did not pass", a cv2 stub). Changed 1jan tests only where they pinned FULL FILM, ASK_TAKES or the old turns end, and set META_ON FALSE where they test the pointer.
 plan_guard: RED on ONE fault that is on the base too: filmteaser.went_line is used by no production code (the weekly mail never calls it; wiring it is outside this job's files).
+Side files (gen_docs' tests, docs_current, standards, decided, v111_enforce, job40_linkpack, k27_reach; 467 tests): 36 failed AFTER and the SAME 36 on the base (cv2 stub, the went_line fault); none new.
 gen_docs: docs/CURRENT unchanged (SYSTEM.md lists no cells); docs/MONTH_MONEY.md changed by itself on this machine (not ours, not committed).
 
 COST A FILM: no new call, no picture, clip or voice. The one cheap look already paid reads about 100 more input tokens and may write one more short field (same LOOK_TOKENS cap).
