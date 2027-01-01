@@ -137,11 +137,30 @@ def test_a_film_written_without_marks_gets_them_from_one_small_call_of_its_write
     assert SC.marks_of(script, voice, LID, ask=door) == [] and asked == []
 
 
-def test_the_marks_of_a_film_are_kept_so_its_writer_is_asked_once():
-    SC._keep(LID, {"made": [], "now": None, "no": "", "plan": [], "marks": []}, NOW)
-    assert SC._state(LID)["marks"] == []
-    SC._keep(LID, {"made": [], "now": None, "no": "", "plan": [], "marks": [_mk(2, 8)]}, NOW)
-    assert SC._state(LID)["marks"][0]["first"] == 2
+def test_the_marks_of_a_film_are_kept_so_its_writer_is_asked_once(setting, monkeypatch, tmp_path):
+    from whatifs import comicfilm as CF, comicwrite as CW, publicdoor as DOOR, shorts2 as SH
+    setting("SCENE_ON", "TRUE"); setting("SCENE_SHORTS", "3"); setting("PIECE_MARKS_ON", "TRUE"); setting("PIECE_LOOK_ON", "FALSE")
+    script, voice = _rich_film(); _add_long(NOW - dt.timedelta(days=2))      # no marks on its paper: its writer is asked
+    def back(film, src, what):
+        import os; os.makedirs(src, exist_ok=True)
+        with open(os.path.join(src, f"{what}.json"), "w", encoding="utf-8") as f: json.dump(script if what == "script" else voice, f)
+        return {what: True}
+    monkeypatch.setattr(SC.SF, "_back", back); monkeypatch.setattr(SC.SF, "_rows", lambda one: {}); monkeypatch.setattr(SC.SF, "_store", lambda *a, **k: None)
+    monkeypatch.setattr(SC.SF, "clean", lambda ep: None); monkeypatch.setattr(SC, "WORK", str(tmp_path))
+    monkeypatch.setattr(PUB, "yt_status", lambda *_: "public"); monkeypatch.setattr(DOOR, "may_start", lambda *a, **k: (True, "")); monkeypatch.setattr(SH, "_budget_ok", lambda est, now=None: (True, ""))
+    monkeypatch.setattr(CF, "_had", lambda lid: 0.0); monkeypatch.setattr(SC, "draw", lambda sheet, wd, out: None)
+    monkeypatch.setattr(SC, "_finish", lambda lid, st, p, *a: SC._closed(lid, st, p, a[-1], {"ok": True, "id": p["ep"]}))
+    asked, real = [], CW._door
+    def door(role, prompt, system="", **k):
+        if k.get("step") == SC.MARK_STEP: asked.append(role)
+        return real(role, prompt, system=system, **k)
+    monkeypatch.setattr(CW, "_door", door)
+    first = SC._run(LID, NOW)
+    assert first["ok"] and asked == ["story_writer"] and SC._state(LID)["marks"]
+    st = SC._state(LID); st["plan"] = []; SC._keep(LID, st, NOW)      # nothing queued: the next piece is chosen anew, at the gate
+    second = SC._run(LID, NOW + dt.timedelta(days=2, minutes=5))
+    assert second["ok"] and second["id"] != first["id"] and asked == ["story_writer"]      # the kept marks serve the next piece: the writer is not asked again
+    assert all(x.get("about", {}).get("piece") == "mark" for x in SC._state(LID)["made"])
 
 
 # ------------------------------------------------------------------ 7. LEARNING: the piece's row keeps its kind of opening, of ending and its length
