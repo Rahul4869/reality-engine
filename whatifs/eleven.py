@@ -302,7 +302,7 @@ def tags(u):
 def say(u):
     """The words of one line as they are sent: its tags, then its text with the stressed word in capitals (captions keep unit.text)."""
     from whatifs.tts_gemini import _clean
-    t = _clean(u.text); st = str(getattr(u, "stress", "") or "").strip()
+    t = _clean(getattr(u, "sent", None) or u.text); st = str(getattr(u, "stress", "") or "").strip()
     if st: t = re.sub(r"\b" + re.escape(st) + r"\b", lambda m: m.group(0).upper(), t, count=1, flags=re.IGNORECASE)
     return (" ".join(tags(u)) + " " + t).strip()
 

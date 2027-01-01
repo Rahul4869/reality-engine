@@ -536,7 +536,7 @@ def _run(force, publish, now, episode_id, skip_wait, rehearse, own=0.0):
         rec["stranger"] = STRG.record(rec.get("stranger"), "frame_zero", sc["frame_zero"])
         kept = lambda shelf=True: PICS.save(st, ep, wd, shelf=shelf)
         try:
-            from whatifs import storyvoice as SV; v = SV.speak(dict(st, least=ST.LEN_S[0]), ep, wd)      # T1: under the breath the shots take their length from the voice, the film not under this
+            from whatifs import storyvoice as SV; v = SV.speak(dict(st, least=ST.LEN_S[0], first=True), ep, wd)      # T1: under the breath the shots take their length from the voice, the film not under this
             if SV.keep(v, wd): kept(False)      # a job that is killed from here on leaves its first picture and its voice to the next try (25 Dec 2026; storyshort.cut_off)
         except ST.Held as e:      # its words do not fit the film: told as a fault of its story, one card for all such films
             kept(False); SH.step(ep, "stills", "h"); return _ends(ep, key, now, f"held: {scrub(e)[:200]}", rec, "HELD", {"held": True}, say("story"))
