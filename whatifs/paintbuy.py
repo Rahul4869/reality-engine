@@ -332,7 +332,7 @@ LARGE = {"page6": "_6", "page9": "_9", "row6": "_6"}      # the pages that only 
 
 def kind_of(sheet):
     """The kind this very sheet is bought with: a larger page, and a page of the finer level, have their own."""
-    base = _seller_kind(); s = sheet if isinstance(sheet, dict) else {}; large = LARGE.get(str(s.get("layout")), ""); fine_ = s.get("level") == "xhigh"
+    s = sheet if isinstance(sheet, dict) else {}; base = FINE_KIND if s.get("hand") == "fine" else _seller_kind(); large = LARGE.get(str(s.get("layout")), ""); fine_ = s.get("level") == "xhigh"
     if not large and not (fine_ and base == FINE_KIND): return base
     from whatifs import samplekinds as SK
     k = FINE_KIND + (large or "_4") + ("x" if fine_ else ""); return k if k in SK.KINDS else FINE_KIND + (large or "")
@@ -345,6 +345,12 @@ def sheet_inr(sheet=None):
         return float(SL.usd(kind_of(sheet))) * S("USD_INR", float)
     except Exception:
         return 0.0
+
+
+def part(sheet=None, half=1.0, usual=False):
+    """What share of its price THIS page is reckoned at, by the painter who paints it: half where his order really goes at half price, and for the month's plan alone (usual) what the finer painter's own bills say (falbill.share)."""
+    from whatifs import falbill as FB, samplekinds as SK, sellers as SL
+    k = kind_of(sheet); return (half if SL.goes_half(k) else 1.0) * (FB.share() if usual and SK.KINDS[k]["provider"] == "fal" else 1.0)
 
 
 def _of(sheet):
