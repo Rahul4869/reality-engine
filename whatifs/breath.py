@@ -405,7 +405,11 @@ def one_voice(wave, units, lines, sr):
 
 EVEN_DB, EVEN_MOST_DB, THIN_DB, LIFT_MOST_DB, WHOLE_DB = 1.0, 4.0, 6.0, 5.0, 1.0      # 1 Jan 2027: another speaker's calm lines lie so near the narrator's; a voice may lie so far under his over 350 Hz; its middle is lifted by so much at most, its whole level stays within so much
 def _over_350(x, sr): f = np.fft.rfftfreq(len(x), 1 / sr); p = np.abs(np.fft.rfft(x)) ** 2; return 10 * float(np.log10(p[f >= 350].sum() / max(1, len(x)) ** 2 * 2 + 1e-20))
-def other_voices(wave, units, lines, sr):
+def deep_voices(wave, units, lines, sr):
+    """While DEEP_VOICE_ON: a line which is thin on a phone gets its middle lifted and nothing else. The new mix (SOUND_NEW_ON) has done that already, and more."""
+    return other_voices(wave, units, lines, sr, even=False) if not new_sound() and S("DEEP_VOICE_ON", bool) else wave
+
+def other_voices(wave, units, lines, sr, even=True):
     """Every voice beside the narrator's as clear as his, on a phone too: each speaker by one gain, so that his calm lines are heard as loud as the narrator's (measured from 200 to 4,000 Hz); then a line which is thin over
     350 Hz beside the narrator's nearest one gets its middle (1 to 3 kHz) lifted until the gap is THIN_DB. No effect, no second voice, no word moved."""
     from whatifs import storyvoice as SV
@@ -422,7 +426,7 @@ def other_voices(wave, units, lines, sr):
     his = [d for u, q in level_of if not loud(u, q) and (d := db(q)) is not None] or [d for _u, q in mine if (d := db(q)) is not None]
     if not his: return wave
     level = float(np.median(his))
-    for sp in dict.fromkeys(str(u.get("who")) for u, _q in rest):
+    for sp in dict.fromkeys(str(u.get("who")) for u, _q in rest) if even else ():
         L = [(u, q) for u, q in rest if str(u.get("who")) == sp]; calm = [d for u, q in L if not loud(u, q) and (d := db(q)) is not None]
         if not calm: continue
         d = level - float(np.median(calm)); g = float(np.clip(np.sign(d) * max(0.0, abs(d) - EVEN_DB), -EVEN_MOST_DB, EVEN_MOST_DB))
