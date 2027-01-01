@@ -1,7 +1,7 @@
 """WHO MOVES A PAINTED SCENE (cell MOVERS): when the film machine refuses, is empty or is shut, the next maker on the list takes the scene in the same visit, inside the film's own money. See docs/CURRENT/SYSTEM.md."""
 # The list is the cell's: "modal" = the month's film machine (freemotion.takes, asked by paintalive.order itself), "own" = our own movement (whatifs/ownmove.py, where it stands), and names of bought clip kinds
 # (samplekinds.KINDS). "own" gets what it has a tested movement for before anybody is asked, so that the machine's money goes to the scenes in which a body acts; every other scene goes to the machine first, then to the
-# bought makers in their order. MOVERS = modal, as it ships: nothing here is ever asked, and a film waits for its machine as before.
+# bought makers in their order. Where the first of them is cheaper than the machine's paid dollars (paintalive.paid_last), the machine has only the month's free credit before them and its paid part after them. MOVERS = modal, as it ships: nothing here is ever asked, and a film waits for its machine as before.
 import math, os, re
 
 from whatifs.core import S, log, scrub
