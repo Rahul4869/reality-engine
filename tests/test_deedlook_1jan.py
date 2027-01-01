@@ -8,6 +8,14 @@ from tests.test_lookfirst_31dec import DEED, Desk, flowing, shot  # noqa: F401
 from tests.test_k46_nothing_stands import clip, drawn, known_for, view
 
 
+@pytest.fixture
+def told(flowing, monkeypatch):
+    """flowing, and the stand-in of read() says how much moves from picture to picture, as the real one does."""
+    real = PA.read
+    def read(path, pics=PA.PICS): PA.LAST.clear(); PA.LAST[path] = (np.full((PA.BIG[1], PA.BIG[0], 3), 200, np.uint8), [1.0] * 108, 24.0); return real(path, pics)
+    monkeypatch.setattr(PA, "read", read); return flowing
+
+
 class Judge(Desk):
     """The desk of test_lookfirst with a judge whose rows are given: say(question's number, row) -> the row's answer."""
     def __init__(self, wd, say): super().__init__(wd); self.say, self.questions, self.sheets = say, [], []
@@ -24,9 +32,9 @@ SHIPPED, HUNG = PA.DEED_BELIEVED, PA.hung_on
 def believed(monkeypatch): monkeypatch.setattr(PA, "hung_on", lambda painted, lines, want, up=False: [r[1] for r in want]); monkeypatch.setattr(PA, "DEED_BELIEVED", True)      # how it works once a proof says so; as it ships: the next test
 
 
-def test_as_it_ships_only_his_word_on_the_picture_counts(flowing, monkeypatch):
+def test_as_it_ships_only_his_word_on_the_picture_counts(told, monkeypatch):
     monkeypatch.setattr(PA, "DEED_BELIEVED", SHIPPED); assert SHIPPED is False      # a test that says True here needs a proof that says it first
-    p, script, wd = flowing(); d = Judge(wd, lambda q, r: {"ok": False, "good": 1, "why": "the lamp is gone"} if (q, r) == (1, 1) else {"deed": "no", "hit": 3, "goes_on": "none"}); known = PA.order(p, script, wd, d.take, d.ask, room=9.0)
+    p, script, wd = told(); d = Judge(wd, lambda q, r: {"ok": False, "good": 1, "why": "the lamp is gone"} if (q, r) == (1, 1) else {"deed": "no", "hit": 3, "goes_on": "none"}); known = PA.order(p, script, wd, d.take, d.ask, room=9.0)
     assert "THE DEEDS" in d.questions[0] and len(d.lots) == 2 and [j["key"] for j in d.lots[1]] == [d.lots[0][0]["key"]]      # the question is the proven one; what vanished is made again, a deed he calls undone is not
     assert len(known["views"]) == 8 and all(c["deed"] == "unjudged" and "hit" not in c and "goes_on" not in c for c in known["views"].values())
 
@@ -39,12 +47,12 @@ class Eye(Judge):
         self.questions.append(prompt); self.sheets.append([cv2.imdecode(np.frombuffer(base64.b64decode(b), np.uint8), 1) for _m, b in images]); return {"rows": [{"row": k + 1, "ok": k != 2 or len(self.questions) > 1, "good": 8, "why": "the lamp is gone"} for k in range(60)]}
 
 
-def seen(flowing, monkeypatch, n=8, up=False, strong=6, **more):
-    monkeypatch.setattr(PA, "hung_on", HUNG); p, script, wd = flowing([shot(k) for k in range(1, n + 1)]); script["painted"]["early"] = {"strongest": strong}; d = Eye(wd, None); known = PA.order(p, script, wd, d.take, d.ask, room=9.0, up=up, **more); return d, known
+def seen(told, monkeypatch, n=8, up=False, strong=6, **more):
+    monkeypatch.setattr(PA, "hung_on", HUNG); p, script, wd = told([shot(k) for k in range(1, n + 1)]); script["painted"]["early"] = {"strongest": strong}; d = Eye(wd, None); known = PA.order(p, script, wd, d.take, d.ask, room=9.0, up=up, **more); return d, known
 
 
-def test_a_film_shows_its_first_and_its_one_great_scene_in_large_and_all_others_small(flowing, monkeypatch):
-    d, known = seen(flowing, monkeypatch); q = d.questions[0]; lines = q.split("THE DEEDS\n")[1].splitlines(); high = PA.BIG[1] + 2 * PA.THUMB[1]
+def test_a_film_shows_its_first_and_its_one_great_scene_in_large_and_all_others_small(told, monkeypatch):
+    d, known = seen(told, monkeypatch); q = d.questions[0]; lines = q.split("THE DEEDS\n")[1].splitlines(); high = PA.BIG[1] + 2 * PA.THUMB[1]
     assert q.startswith(PA.ASK_BOTH) and [l.split(":")[0] for l in lines] == ["1", "6"] and [s.shape[0] for s in d.sheets[0]] == [2 * high, 8 * PA.THUMB[1], 4 * PA.THUMB[1]]      # two large on the first sheet, four and two small
     assert len(d.lots) == 2 and [j["key"] for j in d.lots[1]] == [d.lots[0][2]["key"]] and len(known["views"]) == 8      # the third is a small one: his no counts there as before, and only it is made again
     assert "THE DEEDS" not in d.questions[1] and d.questions[1] == PA.ASK_SMALL and len(d.sheets[1]) == 1
@@ -61,12 +69,12 @@ def test_without_an_early_look_the_great_one_is_the_strongest_hit_after_the_open
     assert HUNG({"shots": shots, "early": {"strongest": 4}}, [], want) == ["v0", "v3"] and HUNG({"shots": shots}, [], want, True) == [f"v{k}" for k in range(8)] and HUNG({"shots": shots}, [], []) == []
 
 
-def test_every_scene_of_a_short_is_seen_in_large_up_to_the_cell(flowing, monkeypatch, setting):
-    setting("PAINT_LARGE_LOOKS", "5"); d, _k = seen(flowing, monkeypatch, up=True, film=("LONGT", 0, lambda inr: True)); assert [l.split(":")[0] for l in d.questions[0].split("THE DEEDS\n")[1].splitlines()] == ["1", "2", "3", "4", "5"]
+def test_every_scene_of_a_short_is_seen_in_large_up_to_the_cell(told, monkeypatch, setting):
+    setting("PAINT_LARGE_LOOKS", "5"); d, _k = seen(told, monkeypatch, up=True, film=("LONGT", 0, lambda inr: True)); assert [l.split(":")[0] for l in d.questions[0].split("THE DEEDS\n")[1].splitlines()] == ["1", "2", "3", "4", "5"]
 
 
-def test_the_cell_at_0_is_the_way_it_was(flowing, monkeypatch, setting):
-    setting("PAINT_LARGE_LOOKS", "0"); d, _k = seen(flowing, monkeypatch); assert d.questions[0] == PA.ASK_SMALL and [s.shape[0] for s in d.sheets[0]] == [8 * PA.THUMB[1]] * 2
+def test_the_cell_at_0_is_the_way_it_was(told, monkeypatch, setting):
+    setting("PAINT_LARGE_LOOKS", "0"); d, _k = seen(told, monkeypatch); assert d.questions[0] == PA.ASK_SMALL and [s.shape[0] for s in d.sheets[0]] == [8 * PA.THUMB[1]] * 2
 
 
 def test_the_large_pictures_cost_a_film_with_its_short_less_than_eight_rupees(setting):
@@ -75,17 +83,8 @@ def test_the_large_pictures_cost_a_film_with_its_short_less_than_eight_rupees(se
     assert 0 < FP.usual_inr() - small < 8 and abs(PA.looks_inr(4, True) - PA.looks_inr(1, True) - 3 * one) < .01      # large ones are paid once a film, not once a question
 
 
-@pytest.fixture(autouse=True)
-def moves(monkeypatch, request):
-    """The stand-in of read() says how much moves from picture to picture, as the real one does."""
-    if "flowing" not in request.fixturenames: return
-    request.getfixturevalue("flowing"); real = PA.read
-    def read(path, pics=PA.PICS): PA.LAST.clear(); PA.LAST[path] = (np.full((PA.BIG[1], PA.BIG[0], 3), 200, np.uint8), [1.0] * 108, 24.0); return real(path, pics)
-    monkeypatch.setattr(PA, "read", read)
-
-
-def test_he_is_told_each_deed_and_sees_the_painting_and_the_end_in_double_size(flowing):
-    p, script, wd = flowing(); d = Judge(wd, lambda q, r: None); known = PA.order(p, script, wd, d.take, d.ask, room=9.0); q = d.questions[0]; lines = q.split("THE DEEDS\n")[1].splitlines()
+def test_he_is_told_each_deed_and_sees_the_painting_and_the_end_in_double_size(told):
+    p, script, wd = told(); d = Judge(wd, lambda q, r: None); known = PA.order(p, script, wd, d.take, d.ask, room=9.0); q = d.questions[0]; lines = q.split("THE DEEDS\n")[1].splitlines()
     assert q.startswith(PA.ASK_FLOW) and len(lines) == 8 and lines[1] == f"2: the tall woman {DEED} | words before: line 1 | words after: line 3"
     assert "Nora" not in q and "words before" not in lines[0] and "words after" not in lines[7]
     sheet = d.sheets[0][0]; high = PA.BIG[1] + 2 * PA.THUMB[1]; assert len(d.sheets[0]) == 4 and sheet.shape[0] == 2 * high and high == 2 * PA.BIG[1]
@@ -93,19 +92,19 @@ def test_he_is_told_each_deed_and_sees_the_painting_and_the_end_in_double_size(f
     c = next(iter(known["views"].values())); assert c["deed"] == "full" and c["goes_on"] == "both" and 0 < c["hit"] < 4.5
 
 
-def test_a_deed_nobody_answered_for_is_written_down_as_unjudged(flowing):
-    p, script, wd = flowing(); d = Judge(wd, lambda q, r: {"deed": None, "hit": None, "goes_on": None}); known = PA.order(p, script, wd, d.take, d.ask, room=9.0)
+def test_a_deed_nobody_answered_for_is_written_down_as_unjudged(told):
+    p, script, wd = told(); d = Judge(wd, lambda q, r: {"deed": None, "hit": None, "goes_on": None}); known = PA.order(p, script, wd, d.take, d.ask, room=9.0)
     assert len(known["views"]) == 8 and {c["deed"] for c in known["views"].values()} == {"unjudged"} and not any("hit" in c or "goes_on" in c for c in known["views"].values()) and len(d.lots) == 1
 
 
-def test_a_hardly_seen_deed_alone_opens_no_second_start_and_its_clip_stays(flowing):
-    p, script, wd = flowing(); d = Judge(wd, lambda q, r: {"deed": "no"} if r in (2, 3) else None); known = PA.order(p, script, wd, d.take, d.ask, room=9.0)
+def test_a_hardly_seen_deed_alone_opens_no_second_start_and_its_clip_stays(told):
+    p, script, wd = told(); d = Judge(wd, lambda q, r: {"deed": "no"} if r in (2, 3) else None); known = PA.order(p, script, wd, d.take, d.ask, room=9.0)
     assert len(d.lots) == 1 and len(known["views"]) == 8 and sorted(c["deed"] for c in known["views"].values()) == ["full"] * 6 + ["no"] * 2
 
 
 @pytest.mark.parametrize("second,stays", [({"deed": "full"}, "full"), ({"deed": "weak"}, "weak"), ({"ok": False, "why": "it melts"}, "weak")])
-def test_it_goes_along_once_when_a_broken_one_is_made_again_and_the_better_stays(flowing, second, stays):
-    p, script, wd = flowing(); weak = (2, 3, 4)
+def test_it_goes_along_once_when_a_broken_one_is_made_again_and_the_better_stays(told, second, stays):
+    p, script, wd = told(); weak = (2, 3, 4)
     def say(q, r): return ({"ok": False, "good": 1, "why": "a face melts"} if r == 1 else {"deed": "weak"} if r in weak else None) if q == 1 else (None if r == 1 else second)
     d = Judge(wd, say); known = PA.order(p, script, wd, d.take, d.ask, room=9.0)
     assert len(d.lots) == 2 and len(d.lots[1]) == 1 + PA.WEAK_MOST and len(known["views"]) == 8      # the broken one first, two of the three weak ones with it, once
@@ -113,14 +112,14 @@ def test_it_goes_along_once_when_a_broken_one_is_made_again_and_the_better_stays
     assert sorted(c["deed"] for c in known["views"].values()).count(stays) >= PA.WEAK_MOST and "refused" not in known
 
 
-def test_where_the_money_does_not_carry_both_only_the_broken_one_is_made_again(flowing, monkeypatch):
-    p, script, wd = flowing(); real = PA._room; monkeypatch.setattr(PA, "_room", lambda jobs, room: len(jobs) not in (2, 3) and real(jobs, room))
+def test_where_the_money_does_not_carry_both_only_the_broken_one_is_made_again(told, monkeypatch):
+    p, script, wd = told(); real = PA._room; monkeypatch.setattr(PA, "_room", lambda jobs, room: len(jobs) not in (2, 3) and real(jobs, room))
     d = Judge(wd, lambda q, r: ({"ok": False, "good": 1, "why": "a face melts"} if r == 1 else {"deed": "weak"} if r in (2, 3) else None) if q == 1 else None); PA.order(p, script, wd, d.take, d.ask, room=9.0)
     assert len(d.lots) == 2 and len(d.lots[1]) == 1
 
 
-def test_what_code_is_sure_of_never_reaches_him_and_what_it_doubts_is_pointed_out(flowing, monkeypatch):
-    p, script, wd = flowing(); seen = []
+def test_what_code_is_sure_of_never_reaches_him_and_what_it_doubts_is_pointed_out(told, monkeypatch):
+    p, script, wd = told(); seen = []
     def code(path, kind): seen.append(kind["words"]); return {"ok": len(seen) != 1, "why": ["letters"] if len(seen) == 1 else ["something painted seems gone from 0.8 s (left)"] if len(seen) == 2 else [], "good_s": 1.0}
     monkeypatch.setattr(TP, "code", code); d = Judge(wd, lambda q, r: None); known = PA.order(p, script, wd, d.take, d.ask, room=9.0); lines = d.questions[0].split("THE DEEDS\n")[1].splitlines()
     assert len(lines) == 7 and lines[0].endswith("| look at this: something painted seems gone from 0.8 s (left)") and "look at this" not in lines[1] and DEED in seen[0]
