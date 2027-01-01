@@ -647,9 +647,6 @@ def paid_steps(kind="long", most=False, now=None, two_plots=True, seconds=None, 
                             most_unit=CI.MORE_TITLES_CEILING_INR, claude=CW.answers(CI.IDEA_ROLE)[0] == "c", role=CI.IDEA_ROLE))
     if S("SHELF_ON", bool):      # besidehit.shelf, once a film when its covers stand; a new picture is one of the loud covers' second tries above
         L.append(_step_line("shelf", "the two covers beside eight real ones, one look each; a new try after them is looked at alone and once on the shelf", 2, look, "visuals", "models.ask_vision", most_n=4))
-    if S("TOLD_LESSONS_ON", bool):      # nextpaper.lesson: one small call before a told film's voices, only where our viewers taught something since it was written
-        from whatifs import nextpaper as NP
-        L.append(_step_line("told_lessons", "the mend of a told story by what our own viewers taught: one small call before its voices", 1, NP.USUAL_INR, "ai_writing", "models.ask", most_unit=NP.MOST_INR, claude=True, role="story_writer"))
     check_us, check_most, door = CF.look_inr(sec), CF.look_inr(sec, most=True), CF.door_inr(sec)
     door_top = CF.door_inr(sec, own=True)      # the most lines hold the door's whole room
     checks_n, doors_n = 1 + CF.ROUNDS + int(again or 0), 1 + int(again or 0)
@@ -699,7 +696,7 @@ def month_lines(n_long=20, n_short=20, now=None):
     """A month counted whole, as lines: the long films at their usual price (their painted places counted once, below,
     bought once and kept), the Shorts, WhatsApp at its cap, the market looks, the organisation's own questions and
     checks, one repair, and the reserve kept free. Every figure read from its own step."""
-    from whatifs import lessons as LS, topickinds as TK
+    from whatifs import lessons as LS, nextpaper as NP, topickinds as TK
     long_u, long_m = paid_steps("long"), paid_steps("long", most=True)
     skins_u = next((x["usual_inr"] for x in long_u if x["key"] == "skins"), 0.0)
     skins_m = next((x["most_inr"] for x in long_m if x["key"] == "skins"), 0.0)
@@ -724,6 +721,7 @@ def month_lines(n_long=20, n_short=20, now=None):
             _mline("skins", "new painted places this month, bought once and kept for ever", 1, skins_u, skins_m),
             _mline("whatsapp", "WhatsApp to him, at the most a month can cost", 1, S("WA_MONTHLY_CAP_INR", float)),
             _mline("topic_kinds", "the kinds of topic, read once a month", 1, TK.MONTH_INR),
+            *([_mline("told_lessons", "what our own viewers' figures teach the teller, asked once when a film's figures are new", 1, NP.MONTH_INR)] if NP.on() else []),
             _mline("market_pair", "one pair of the market watched a week", round(weeks, 2), weeks * pair_week, weeks * S("LESSON_PAIR_INR", float)),
             _mline("checks", "the organisation's own questions and checks", 1, checks),
             _mline("repairs", "one repair: a build and its second reading", 1, build_u + read_u, S("BUILD_MAX_USD", float) * rate + read_u),

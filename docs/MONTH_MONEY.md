@@ -68,6 +68,7 @@ A film directed ahead of its turn orders Claude's answers at half price too; on 
 | new painted places this month, bought once and kept for ever | 1 | 0.00 |
 | WhatsApp to him, at the most a month can cost | 1 | 100.00 |
 | the kinds of topic, read once a month | 1 | 6.00 |
+| what our own viewers' figures teach the teller, asked once when a film's figures are new | 1 | 8.00 |
 | one pair of the market watched a week | 4.29 | 216.86 |
 | the organisation's own questions and checks | 1 | 121.99 |
 | one repair: a build and its second reading | 1 | 235.03 |

@@ -803,7 +803,7 @@ def _left(curve, dur, lm):
 def long_curves(st=None, now=None):
     """The watching curve of every long film, pulled on its day 3 and its day 7 once YouTube has processed them (manage._analytics, HEAD's own request) and kept on its row (column stranger,
     "curve"); the day 7 curve is also taught against the row's line map, as a Short's is. Under lifetime.share_ok views no line is named. Returns the readings kept."""
-    from whatifs import brain as BR, leavelook as LK, lifetime as LIFE, longlearn as LL, manage as MG, publicdoor as DOOR
+    from whatifs import brain as BR, leavelook as LK, lifetime as LIFE, longlearn as LL, manage as MG, nextpaper as NP, publicdoor as DOOR
     st = st or store(); now = now or now_utc(); mine = LL.films(); n = 0
     for key, y, pub, kind in (LIFE._public() if mine else []):
         key = str(key); t = parse_iso(pub)
@@ -827,6 +827,7 @@ def long_curves(st=None, now=None):
                 else:
                     got = _left(a.get("curve"), dur, lm)
                     if got: got.update({k: int(_num(a.get(k), 0.0)) for k in ("views", "shares", "subs")})      # our own film's own counts: longlearn says which of ours was passed on
+                    if got and (mins := NP.minutes(a.get("curve"), dur, lm)): got["mins"] = mins      # the best and the weakest minute: nextpaper.facts
                 if not got: log(f"long film {key} not taught: its curve was not pulled", "WARN"); continue
                 rec.setdefault("curve", {})[str(days)] = dict(got, at=iso(now))
                 st.update("Specials", "id", key, {"stranger": json.dumps(rec, separators=(",", ":"), ensure_ascii=True)}); n += 1
@@ -839,6 +840,7 @@ def long_curves(st=None, now=None):
                         ME.review_trials(now=now)
                     except Exception as lx: log(f"long film {key}: lesson book update failed: {scrub(lx)[:100]}", "WARN")
             except Exception as x: log(f"long film {key}: where its viewers left was not read: {scrub(x)[:120]}", "WARN")
+    if mine: NP.study(now)      # what these figures teach the next stories' teller: one small call where they are new
     return n
 
 

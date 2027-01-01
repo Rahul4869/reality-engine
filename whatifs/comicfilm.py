@@ -2519,7 +2519,7 @@ def _relaw(p, wd, have, now, ep=None, ask=None, how=None):
 
 def _relaw_now(p, wd, have, now, ep, ask, how):
     from whatifs import comicwrite as CW, nextpaper as NP
-    if NP.told(p):      # 1 Jan 2027: no point of the law mends a told story (comicwrite.write), so none is marked as met; our viewers' lessons reach it right before its voices (nextpaper.lesson)
+    if NP.told(p):      # 1 Jan 2027: no point of the law mends a told story (comicwrite.write), so none is marked as met; what our viewers taught, its teller read before a word was told (nextpaper.teller_lines)
         if p.pop("mending", None): _keep(p, now)
         return
     mends, was = p.get("mending"), p.get("law")      # a mend whose order is out goes on as it was ordered
@@ -3166,7 +3166,7 @@ def make(p, wd, now, have=None):
         p["own_mend"] = True; _relaw(p, wd, have, now)
     from whatifs import papermend as PMD
     script = PMD.at_film(p, load("script.json"), wd, have, now)      # 1 Jan 2027: the picture orders the desk laid on tab Stories (kind papermend), before a voice is ordered; it never stops a film
-    script = NP.own_words(p, NP.lesson(p, script, wd, have, now), wd, have)      # ... then what our viewers taught, once, and the teller's own lines in his own voice; neither stops a film
+    script = NP.own_words(p, script, wd, have)      # ... then the teller's own lines in his own voice; it never stops a film
     if (name := NP.narrator_of(p, have)) and "voice" not in have: p["narrator"] = name      # settled with its first voice piece
     if "voice" not in have: _whole_look(p, script)                        # 27 Dec 2026: counted and logged before a voice or a picture is bought; a floor missed by over half is told here
     if fresh := "voice" not in have:                                      # 2. the voices, 3. the clock
