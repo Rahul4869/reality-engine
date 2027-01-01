@@ -2045,7 +2045,7 @@ def _shut(p, known):
     """"key", "refused" or "credit" = the film machine takes nothing from us (no key here, or its last answer for this film); "" = it works, or only its client did not install this time, or a bought maker of
     MOVERS stands behind it for this film: then nothing waits for the machine, and its key is told by comicfilm._shut_card."""
     from whatifs import freemotion as FM, movers as MV
-    if MV.paid(p): return ""
+    if MV.able(p): return ""      # one that is only named and cannot be asked now (no key, its door shut) hides nothing
     if known.get("why") == "the machine's key or its client is missing": return "" if all(os.environ.get(k) for k in FM.KEYS) else "key"
     try:
         last = [r for r in FM._rows() if str(r.get("ep")) == str(p.get("id"))]
@@ -2056,7 +2056,7 @@ def _shut(p, known):
 def _reach(p):
     """Can a maker of moving scenes be asked from here: the film machine, or a bought one of MOVERS?"""
     from whatifs import freemotion as FM, movers as MV
-    return bool((ready() and FM._py()) or (not FAKE and MV.paid(p)))
+    return bool((ready() and FM._py()) or (not FAKE and MV.able(p)))
 
 
 def told_again(p, script, v, wd):
@@ -2119,7 +2119,7 @@ def step(p, script, v, wd, take=None, ask=None):
             except ValueError: known = {"why": "its job was killed on the way"}
             except Exception as e: raise CF.Waits(f"what its killed job brought home could not be read ({type(e).__name__}): nothing is decided on it, the next run reads it")
         elif not on() or (take is None and FAKE): return False
-        elif take is None and not (all(os.environ.get(k) for k in FM.KEYS) and FM._py()) and not MV.paid(p): known = {"why": "the machine's key or its client is missing"}
+        elif take is None and not (all(os.environ.get(k) for k in FM.KEYS) and FM._py()) and not MV.able(p): known = {"why": "the machine's key or its client is missing"}
         elif any(k.startswith("pscene") for k in SF._rows(p)): known = {"why": "its pictures were being drawn already"}
         else:
             SF._clock(MINUTES); had = None

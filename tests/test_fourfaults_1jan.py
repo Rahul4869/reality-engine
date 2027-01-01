@@ -29,3 +29,9 @@ def test_neither_a_short_nor_a_clip_more_takes_the_months_reserve(month, monkeyp
     clip = PA.great_inr(MV.great_kind(5.0) or PA.sold(5.0)); month(inr=10 * clip + 1); monkeypatch.setattr(G, "_pace_left", lambda *a: 10); assert PA.extra_great(10) == 1
     left = G.reserve_left_inr(CF.now_utc()); assert left > 0
     for what, inr_ in ((lambda: PA.extra_great(10), 10 * clip + 1), (PA.short_usd, inr)): month(inr=inr_); room = G.production_room_inr; monkeypatch.setattr(G, "production_room_inr", lambda *a, **k: room() - left); assert what() == 0
+
+
+def test_where_nobody_else_can_be_asked_the_machines_missing_key_is_told(film, monkeypatch):      # noqa: F811
+    p, *_ = film(3); known = {"why": "the machine's key or its client is missing"}; [monkeypatch.delenv(k, raising=False) for k in FM.KEYS]; monkeypatch.setattr(PA, "FAKE", False); monkeypatch.setattr(PA, "ready", lambda: False)
+    assert MV.paid(p) == MV.able(p) == [NEXT] and PA._shut(p, known) == "" and PA._reach(p)      # another maker stands behind it, and can be asked
+    monkeypatch.setattr(SK, "_key", lambda pr: ""); assert MV.paid(p) and not MV.able(p) and PA._shut(p, known) == "key" and not PA._reach(p)
