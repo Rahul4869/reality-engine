@@ -277,10 +277,15 @@ def share_usd(n):
 
 def extra_great(n):
     """Money left over goes first into the films' openings and great moments: so many clips more for this film out of what is left once each of `n` films
-    and its Short keeps its money, the machine included."""
+    and its Short keeps its money, the machine included. While the month still wants more films than its money carries (the count and the days and the week's pace that are left), what is left over waits for the next film."""
+    import calendar
     from whatifs import governor as G
+    from whatifs.core import now_utc
     if n <= 0 or not G.long_first() or not great_most(): return 0
-    try: spare = (G.production_room_inr() + G._begun_comic_had() - n * G.long_price() - (G.units_inr(n) or n * G.film_short_inr()) + G.stories_off_inr(n) - month_inr(n, n * G.unit_shorts(n))) / n
+    try:
+        now = now_utc(); days = calendar.monthrange(now.year, now.month)[1] - now.day + 1
+        if n < min(G.long_kept(now, pace=False), G._pace_left(now, days)): return 0
+        spare = (G.production_room_inr() + G._begun_comic_had() - n * G.long_price() - (G.units_inr(n) or n * G.film_short_inr()) + G.stories_off_inr(n) - month_inr(n, n * G.unit_shorts(n))) / n
     except Exception as e: log(f"what the month has left over was not read ({type(e).__name__}): no clip more is bought", "WARN"); return 0
     return max(0, min(GREAT_TOP - great_most(), int(spare // great_inr(sold(5.0)))))
 
