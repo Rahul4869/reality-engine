@@ -28,7 +28,7 @@ _B = (  # id, what, hosts, guard, when, watch
     ("V5", "Gemini voice on the interactions endpoint and its reply shapes", ("generativelanguage.googleapis.com",), "fn:whatifs.tts_gemini.synth", "call", "step 26"),
     ("V6", "YouTube Data API v3", ("www.googleapis.com", "developers.google.com", "i.ytimg.com"), "fn:whatifs.publish.yt_read", "weekly", "guard"),
     ("V7", "YouTube Analytics v2 metrics and Reporting v1", ("youtubeanalytics.googleapis.com", "youtubereporting.googleapis.com"), "fn:whatifs.facts_watch.run", "weekly", "none"),
-    ("V8", "The Meta Graph version for Facebook and Instagram", ("graph.facebook.com", "rupload.facebook.com"), "fn:whatifs.publish.graph_version", "weekly", "S8"),
+    ("V8", "The Meta Graph version for Facebook and Instagram", ("graph.facebook.com", "rupload.facebook.com", "graph-video.facebook.com", "www.facebook.com"), "fn:whatifs.publish.graph_version", "weekly", "S8"),
     ("V9", "The Meta Graph version for WhatsApp", ("graph.facebook.com",), "fn:whatifs.preflight.run", "weekly", "S8"),
     ("V10", "Google Sheets v4, the whole store", ("sheets.googleapis.com",), "fn:whatifs.core.SheetStore._req", "daily", "S8"),
     ("V11", "Drive v3 and its download link form", ("www.googleapis.com", "drive.usercontent.google.com"), "fn:whatifs.preflight.run", "call", "none"),
@@ -42,6 +42,7 @@ _B = (  # id, what, hosts, guard, when, watch
     ("P5", "The fal clip request bodies", ("queue.fal.run", "fal.ai"), "fn:whatifs.clips.schema_issues", "weekly", "guard"),
     ("T1", "The Gemini voice names", ("generativelanguage.googleapis.com",), "fn:whatifs.tts_gemini.list_voices", "weekly", "S9"),
     ("T2", "The Kokoro voices and model weights", (), "fn:whatifs.preflight.run", "preflight", "S9"),
+    ("T3", "The two models our own movement draws with (ownmove.WEIGHTS: one from Hugging Face, one from GitHub), each one fixed address and sum, kept in our own store", ("huggingface.co",), "fn:whatifs.ownmove.missing", "call", "guard"),      # one that cannot be had makes the film wait, and after six hours a card names it (ownfilm._files)
     ("Q1", "The YouTube Data API daily quota", ("www.googleapis.com",), None, "call", "S7"),
     ("Q2", "Gemini voice requests a minute", ("generativelanguage.googleapis.com",), "fn:whatifs.tts_gemini.synth", "call", "guard"),
     ("Q3", "Sheets requests a minute", ("sheets.googleapis.com",), "fn:whatifs.core.SheetStore._req", "call", "guard"),
