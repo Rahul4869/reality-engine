@@ -1,8 +1,9 @@
-"""THE NEXT PAPER (1 Jan 2027, whatifs/nextpaper.py): which waiting story is filmed next, what our own viewers taught in a told story, the teller's own voice, one narrator for one film. Every story here is invented."""
-import json, os
+"""THE NEXT PAPER (1 Jan 2027, whatifs/nextpaper.py): which waiting story is filmed next, what our own viewers teach the next teller, the teller's own voice, one narrator for one film. Every story here is invented."""
+import datetime as dt, json, os, types
 import pytest
-from whatifs import comicfilm as CF, comicwrite as CW, eleven as EL, governor as G, looks as LK, models as M, nextpaper as NP, setfilm as SF, setplan as SPL, storyshort as ST, telling as TL
-from whatifs.core import store
+from whatifs import comicfilm as CF, comicwrite as CW, eleven as EL, governor as G, longlearn as LL, looks as LK, manage as MG, models as M, nextpaper as NP, setfilm as SF, setplan as SPL, storyshort as ST, telling as TL
+from whatifs.core import iso, store
+from whatifs.org import learning as LRN
 from tests.test_papermend_1jan import NOW, desk, film, kept, lay, told, told_script      # noqa: F401  (the baker and the goose)
 
 
@@ -53,47 +54,64 @@ def test_a_story_told_by_an_older_good_law_is_filmed(setting, monkeypatch):
 
 
 # ------------------------------------------------------------------ what our viewers taught
-LESSON = ("m1", "OUR LONG FILM lost its viewers on a line that only waits.")
+D = dt.timedelta(days=1); LM = [[60.0 * m, 60.0 * m + 59, m, "still", False, f"line {m} of the baker"] for m in range(10)]
+CURVE = [(k / 100, 1.0 - 0.003 * k - (0.1 if k >= 45 else 0.0) + (0.06 if 71 <= k < 74 else 0.0)) for k in range(1, 101)]      # a fall at 4:30, a part watched again at 7:06
+
+
+def posted(fid, days, now=NOW, **kw): store().append("Specials", [dict({"ts": iso(now - days * D), "id": fid, "kind": "setfilm", "title": f"What If {fid}?", "format": "comic", "status": "POSTED", "yt_id": "yt_" + fid, "premise": "p", "sec": 600, "line_map": json.dumps(LM)}, **kw)])
 
 
 @pytest.fixture
-def taught(told, setting, monkeypatch):
-    setting("TOLD_LESSONS_ON", "TRUE"); told.p.update(told_by=TL.mark(), law=["old"]); told.asked = []; told.answer = {"4": {"say": "it asks."}}; told.room = True
-    monkeypatch.setattr(CW, "_points", lambda: ([("lawpoint", "2. A law.")], [LESSON])); monkeypatch.setattr(CF, "_optional", lambda *a, **k: told.room); monkeypatch.setattr(G, "extras_allowed", lambda *a, **k: (True, ""))
-    def ask(role, system, prompt, **kw): told.asked.append((prompt, kw)); return {"lines": told.answer}
-    monkeypatch.setattr(M, "ask", ask); return told
+def viewers(setting, monkeypatch):
+    setting("TOLD_LESSONS_ON", "TRUE"); v = types.SimpleNamespace(asked=[], views=900, answer={"orders": [{"do": "Let somebody act before you explain why.", "films": [1, 2]}, {"do": "Bring one more danger in every minute.", "films": [3, 1]}]}, room=(True, ""), spent=0.0)
+    monkeypatch.setattr(MG, "_analytics", lambda *a, **k: {"views": v.views, "curve": CURVE, "sources": {}})
+    monkeypatch.setattr(G, "extras_allowed", lambda inr, kind="extra", **k: v.asked.append(("room", inr, kind)) or v.room); monkeypatch.setattr(G, "month_spend_of", lambda *a, **k: v.spent)
+    def ask(role, system, prompt, **kw):
+        v.asked.append((role, prompt, kw))
+        if isinstance(v.answer, Exception): raise v.answer
+        return v.answer
+    monkeypatch.setattr(M, "ask", ask); v.calls = lambda: [x for x in v.asked if x[0] != "room"]; return v
 
 
-def make(d, monkeypatch, **kw):
-    seen = []; real = CF._keep
-    monkeypatch.setattr(CF, "_keep", lambda p, *a, **k: (seen.append(json.loads(json.dumps(p))), real(p, *a, **k))[1]); got = film(d, monkeypatch, **kw); monkeypatch.setattr(CF, "_keep", real); return got, (seen or [d.p])[-1]
+def test_the_minutes_are_counted_by_code():
+    got = NP.minutes(CURVE, 600, LM); assert got["weak"][0] == 4 and got["weak"][1] > 10 and got["weak"][2] == "line 4 of the baker" and got["best"][1] < got["weak"][1] and NP.minutes(CURVE[:9], 600) == {} == NP.minutes(CURVE, 100) == NP.minutes(None, 600)
 
 
-def test_a_told_story_meets_the_lesson_once_before_its_voices(taught, monkeypatch):
-    got, p = make(taught, monkeypatch); assert got["lines"][4]["say"] == "it asks." and "it asks." in got["paper"]["telling"] and kept(taught.dir) == got
-    (prompt, kw), = taught.asked; assert LESSON[1] in prompt and "A law." not in prompt and kw["most_inr"] == NP.MOST_INR and p["law"] == ["old", "m1"] and p["lessons"]["how"] == "met" and p["lessons"]["lines"] == 1
-    taught.p.update(p); assert make(taught, monkeypatch)[0] == got and len(taught.asked) == 1
+def test_new_figures_are_asked_once_and_every_later_story_reads_the_orders(viewers):
+    for k, fid in enumerate("ABC"): posted(fid, 10 + k)
+    LRN.long_curves(now=NOW); (role, prompt, kw), = viewers.calls(); assert viewers.asked[0] == ("room", NP.MOST_INR, "extra") and kw["most_inr"] == NP.MOST_INR
+    assert prompt.count("FILM ") == 3 and "most left at" in prompt and "came back to" in prompt and "held best" in prompt and "held worst: from 4:00" in prompt and "line 4 of the baker" in prompt
+    got, = NP.teller_lines(); assert "(1) Let somebody act before you explain why. (2) Bring one more danger in every minute." in got and LL.HINT in got and got == LL.lines()[0] and got in CW.learned()
+    LRN.long_curves(now=NOW + 2 * D); NP.study(NOW + 3 * D); assert len(viewers.calls()) == 1      # no new figures, no call
 
 
-@pytest.mark.parametrize("answer, how", [({"0": {"say": "The old baker opens his door."}}, "refused"), ({"9": {"say": "no such."}}, "refused"), ({}, "met"), ("nonsense", "asked")])
-def test_an_answer_that_does_not_hold_leaves_the_paper_and_is_not_asked_again_that_day(taught, monkeypatch, answer, how):
-    taught.answer = answer; got, p = make(taught, monkeypatch); assert got == told_script() and p["lessons"]["how"] == how and (p["law"] == ["old"]) == (how != "met")
-    taught.p.update(p); assert make(taught, monkeypatch)[0] == told_script() and len(taught.asked) == 1
+def test_a_further_film_is_asked_again_but_never_twice_in_a_day(viewers):
+    for k, fid in enumerate("ABC"): posted(fid, 10 + k)
+    LRN.long_curves(now=NOW); posted("E", 10); viewers.answer = {"orders": []}; LRN.long_curves(now=NOW + D / 2); assert len(viewers.calls()) == 1
+    LRN.long_curves(now=NOW + 1.1 * D); assert len(viewers.calls()) == 2 and "FILM 4" in viewers.calls()[1][1] and NP.teller_lines() == []
 
 
-def test_one_bad_line_is_left_out_and_the_others_stand(taught, monkeypatch):
-    taught.answer = {"4": {"say": "it asks."}, "2": {"say": ""}}; assert make(taught, monkeypatch)[0]["lines"][4]["say"] == "it asks."
+@pytest.mark.parametrize("why", ["two films", "few views", "month", "room", "switch"])
+def test_nothing_is_asked_without_films_views_money_or_the_switch(viewers, setting, why):
+    for k, fid in enumerate("AB" if why == "two films" else "ABC"): posted(fid, 10 + k)
+    if why == "few views": viewers.views = 120
+    if why == "month": viewers.spent = NP.MONTH_INR - NP.MOST_INR + 0.1
+    if why == "room": viewers.room = (False, "full")
+    if why == "switch": setting("TOLD_LESSONS_ON", "FALSE")
+    LRN.long_curves(now=NOW); assert viewers.calls() == [] and NP.teller_lines() == []
 
 
-def test_a_line_the_desk_mended_is_never_changed_and_no_money_asks_nobody(taught, monkeypatch):
-    lay({"4": {"say": "it says so."}}); got, _p = make(taught, monkeypatch); assert got["lines"][4]["say"] == "it says so."
-    taught.asked.clear(); taught.room = False; taught.p.pop("lessons", None); _g, p = make(taught, monkeypatch); assert not taught.asked and p["lessons"]["how"] == "no money"
+def test_a_bad_answer_keeps_the_last_orders_and_a_guess_of_one_film_is_none(viewers):
+    for k, fid in enumerate("ABC"): posted(fid, 10 + k)
+    LRN.long_curves(now=NOW); was = NP.teller_lines(); posted("E", 9); viewers.answer = ["nonsense"]; LRN.long_curves(now=NOW + 2 * D); assert NP.teller_lines() == was and NP.study(NOW + 4 * D) is None and len(viewers.calls()) == 2
+    posted("F", 9); viewers.answer = RuntimeError("no answer"); LRN.long_curves(now=NOW + 5 * D); assert NP.teller_lines() == was; viewers.answer = {"orders": []}; assert NP.study(NOW + 5.5 * D) is None and NP.study(NOW + 7 * D) == []      # no answer came: asked again the next day
+    assert NP._orders({"orders": [{"do": "Only one film shows this.", "films": [2, 2]}, {"do": "No such films show this.", "films": [8, 9]}, {"do": "word " * 40, "films": [1, 2]}, "x"]}, 3) == []
 
 
-def test_a_film_whose_voices_are_begun_and_the_desks_film_are_left_alone(taught, monkeypatch):
-    s = told_script(); s["paper"]["people"][1]["i"] = True
-    for have, p in (({"script": {}, "voice0": {}}, taught.p), ({"script": {}}, dict(taught.p, desk="x"))): assert NP.own_words(p, NP.lesson(p, s, taught.wd, have, NOW), taught.wd, have) is s
-    assert not taught.asked
+def test_its_price_stands_in_the_month_and_not_in_the_film(setting):
+    from whatifs import costguard as CG
+    setting("TOLD_LESSONS_ON", "FALSE"); film, month = CG.paid_steps("long"), {x["key"] for x in CG.month_lines()}; setting("TOLD_LESSONS_ON", "TRUE")
+    assert CG.paid_steps("long") == film and "told_lessons" not in month and next(x for x in CG.month_lines() if x["key"] == "told_lessons")["usual_inr"] == NP.MONTH_INR and NP.MONTH_INR / 8 < 1.10
 
 
 def test_a_told_paper_is_never_marked_as_mended_by_the_law(monkeypatch, capsys):

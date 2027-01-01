@@ -104,10 +104,10 @@ DOOR_MAP = {
     ("storyview", "seen"): "stranger", ("storyview", "where"): "story_view",
     ("stranger", "_ask"): "stranger", ("stranger", "first"): "first_same", ("stranger", "first_clip"): "first_clip",
     ("stranger", "frames"): "four_frames", ("stranger", "look"): "stranger",
-    ("topickinds", "monthly"): "topic_kinds",
+    ("topickinds", "monthly"): "topic_kinds", ("nextpaper", "study"): "told_lessons",
 }
 SCAN_MODULES = ["comicfilm", "comicwrite", "stagewrite", "skins", "clickrules", "comiccheck", "filmjudge", "storyrun",
-               "storyshort", "storyview", "stranger", "community", "lessons", "topickinds"]
+               "storyshort", "storyview", "stranger", "community", "lessons", "topickinds", "nextpaper"]
 
 
 def _paid_sites():
