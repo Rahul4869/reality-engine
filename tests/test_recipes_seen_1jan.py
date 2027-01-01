@@ -22,7 +22,8 @@ def test_a_near_shot_is_as_near_as_its_own_head_asks():
 @pytest.mark.parametrize("variant", [0, 1])
 def test_nobody_stands_headless_where_a_shot_begins_or_ends_and_no_scene_opens_on_a_post(recipe, variant):
     S = told(recipe, variant, hands=[[.3, .62, .04]], lights=[[.9, .8, .05]])["shots"]; heads = [{**h, "child": False} for h in (MAN, GIRL)]
-    assert not any(RC._headless(k, heads, RC.WIDE_ASP) for s in S for k in (s["cam"][0], s["cam"][-1])) and any(sees(S[0], h, last) == "whole" for h in heads for last in (False, True))
+    hand = lambda k: k[3] >= 1.85 and RC._in_view(k, [.3, .62], .03, RC.WIDE_ASP)      # the acting hand itself from near is no headless man
+    assert not any(RC._headless(k, heads, RC.WIDE_ASP) and not hand(k) for s in S for k in (s["cam"][0], s["cam"][-1])) and any(sees(S[0], h, last) == "whole" for h in heads for last in (False, True))
 
 
 def test_whoever_speaks_is_looked_at():
@@ -44,3 +45,62 @@ def test_a_shot_that_stands_too_long_is_told_in_two():
 
 def test_a_light_laid_on_a_face_is_half_as_strong():
     f = [f for s in told("triumph")["shots"] for f in s["fx"] if f["k"] == "glow" and abs(f["at"][0] - .3) < .03 and abs(f["at"][1] - .35) < .05]; assert f and max(x["a"] for x in f) <= .25
+
+
+# The desk's own look at the ten scenes (1 Jan 2027): somebody acts with the body, the end is not the beginning again, no eye shuts in a blow, the view without anybody lives, no forehead is cut in the hit.
+ARM = [{"who": "Nora", "how": "raise", "hand": [.38, .5, .03], "joint": [.32, .58]}]
+RC_ALL = [(r, v) for r in sorted(RC.RECIPES) for v in (0, 1)]
+
+
+def gone(s): return [a for a in s["acts"] if a["k"] in ("pull", "turn", "size") and (a.get("w") or [""])[0] == "go"]
+
+
+def test_in_every_scene_somebody_does_something_with_the_body_and_it_is_seen():
+    for recipe, variant in RC_ALL:
+        S = told(recipe, variant, does=ARM, hands=[[.38, .5, .03]])["shots"]; D = [s for s in S if any(abs(a["at"][0] - .37) < .03 and abs(a["at"][1] - .485) < .04 for a in gone(s))]; assert len(D) == 1, (recipe, variant)
+        assert any(RC._in_view(k, [.38, .5], .01, RC.WIDE_ASP) for k in (D[0]["cam"][0], D[0]["cam"][-1]))
+        assert any(gone(s) for s in told(recipe, variant)["shots"])      # no hand in sight: shoulders and breath
+
+
+def test_the_reader_names_the_hand_that_acts_and_a_broken_word_never_fails_a_painting():
+    assert '"does"' not in RC.ORDER and "- does:" in RC.ORDER and RC.SCHEMA["properties"]["items"]["items"]["properties"]["does"]["maxItems"] == 2
+    a = RC.read({"items": [{"id": "s1", "ok": True, "heads": [MAN], "recipe": "blow", "second": "stare", "land": "", "speaks": [], "does": [{"who": "Nora", "how": "flies", "hand": "left"}, 7, {"who": "Nora", "how": "hold", "hand": [.3, .2, .04], "joint": [.3, .3]}]}]}, [{"scene": "s1", "secs": 4}])["s1"]
+    assert a["ok"] and [d["how"] for d in a["does"]] == ["pull", "hold"] and a["does"][0]["hand"] is None and a["does"][1]["joint"] == [.3, .3]
+
+
+def test_the_last_shot_is_never_the_first_one_again():
+    for recipe, variant in RC_ALL:
+        S = told(recipe, variant, does=ARM, hands=[[.38, .5, .03]], lights=[[.55, .7, .05]])["shots"]; assert len(S) == 1 or not RC._again(S[-1]["cam"], S[0]["cam"]), [s["cam"] for s in S]
+
+
+def test_no_eye_shuts_in_a_shouting_or_striking_face_nor_near_the_great_moment():
+    for r, v in RC_ALL:
+        p = told(r, v); great = [m["t"] for m in p["marks"]] + [s["at"] + h[0] for s in p["shots"] for h in s["hits"]]; B = [s["at"] + b for s in p["shots"] for b in s["blink"]]
+        assert not (r in RC.LOUD and B) and all(abs(b - g) >= .6 - 1e-6 for b in B for g in great), (r, v)
+
+
+def test_a_view_without_anybody_lives_and_is_short():
+    p = told("loneliness", heads=(), lights=[[.5, .25, .17]], water=[[.5, .6, .5, .1]], floats=[[.5, .46, .03]], secs=4.0); S = p["shots"]
+    assert all(any(f["k"] == "birds" for f in s["fx"]) and any(a["k"] == "turn" and abs(a["at"][1] - .46) < .01 for a in s["acts"]) and any(a["k"] == "wave" and a["dir"] > 1.5 for a in s["acts"]) for s in S)
+    assert max(b - a for a, b in zip([s["at"] for s in S], [*(s["at"] for s in S[1:]), 4.0])) <= 2.5
+    assert not any(f["k"] == "birds" for s in told("triumph", lights=[[.5, .25, .17]])["shots"] for f in s["fx"] if sees(s, MAN) == "whole")
+
+
+def test_no_forehead_is_cut_by_the_upper_edge_on_the_cameras_whole_way():
+    big = {**MAN, "at": [.3, .25], "r": .122}; low = big["at"][1] - big["r"] * RC.WIDE_ASP
+    for recipe, v in [(r, v) for r in ("power_grows", "blow", "storm", "fall", "magic_out") for v in (0, 1)]:
+        for s in told(recipe, v, heads=[big, {**GIRL, "at": [.9, .17], "r": .03}], hands=[[.57, .61, .06]], does=[{"who": "Nora", "how": "step", "hand": [.57, .61, .06]}])["shots"]:
+            for a, b in zip(s["cam"], s["cam"][1:]):
+                for i in range(7):
+                    x, y, z = (a[j] + (b[j] - a[j]) * i / 6 for j in (1, 2, 3)); top, eyes = (low - y) * z + .5, (.25 + .06 * RC.WIDE_ASP - y) * z + .5
+                    assert not (top < -.005 and eyes > 0 and 0 < (.3 - x) * z + .5 < 1), (recipe, v, s["cam"])
+
+
+def test_no_hole_opens_behind_a_limb_and_nothing_beside_it_is_smeared():
+    """The desk's law of 14:18: our movement bends the one painting, it cuts nothing out of it; how far it is drawn out is measured, and a limb that would smear what lies round it moves less far."""
+    for r, v in RC_ALL:
+        for how in RC.HOWS:
+            for s in told(r, v, does=[{**ARM[0], "how": how}], hands=[[.38, .5, .03]], hangs=[[.25, .55, .08]])["shots"]:
+                far, fold = RC._stretch(s["acts"], RC.WIDE_ASP); assert far <= RC.STRETCH_MOST + .01 and fold >= .29 and not any(f["k"] == "piece" for f in s["fx"]), (r, v, how, far, fold)
+    wild = [RC._act_pull([.4, .5], .08, .07, 0.0, ["go", 0, .3])]; assert RC._stretch(wild, RC.WIDE_ASP)[1] < .3; tame = RC._unstretched(wild, RC.WIDE_ASP)
+    assert RC._stretch(tame, RC.WIDE_ASP)[0] <= RC.STRETCH_MOST and 0 < tame[0]["d"][0] < .07

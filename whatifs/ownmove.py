@@ -105,7 +105,7 @@ def mended(plan, wide):
                 cap = HUGE_DEG if half > HUGE else BIG_DEG; fx, fy, r = *face["at"], face["r"]; keep = []
                 for a in s.get("acts") or []:
                     at = a.get("at") or a.get("head") or [9, 9]; on = math.hypot(at[0] - fx, (at[1] - fy) * .5625) < r
-                    if on and a.get("k") == "pull": continue
+                    if on and a.get("k") == "pull" and not a.get("head"): continue      # a whole body that takes its head along is no hand in a face
                     keep.append({**a, "deg": math.copysign(min(abs(float(a["deg"])), cap), float(a["deg"]))} if on and a.get("deg") is not None else a)
                 s["acts"] = keep
             if face and not any(a.get("k") in BODY for a in s.get("acts") or []):
