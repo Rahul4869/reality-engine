@@ -232,6 +232,8 @@ jobs:
     if: ${{ !cancelled() && needs.already_green.outputs.seen != 'yes' && !github.event.repository.private }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    env:
+      HF_HOME: /home/runner/.cache/reader
     steps:
       - uses: actions/checkout@v6
         with:
@@ -242,7 +244,7 @@ jobs:
       - run: pip install -q "faster-whisper>=1.0,<2" "av>=11,<19" "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml "cryptography>=42,<46" "time-machine>=2.13,<4" --constraint=constraints.txt
       - uses: actions/cache@v5
         with:
-          path: ~/.cache/huggingface
+          path: ~/.cache/reader          # a place of its own: the films' models have their own cache and key (.github/hf-models.txt)
           key: reader-small-en-1
       - name: The reader fetches its model and hears them once (a test of ours may not use the net)
         run: python tools/lock.py hear tests/data/spoken_2s.flac
