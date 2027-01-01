@@ -98,7 +98,7 @@ def anew(p, script, wd, known, ask=None):
         for r in (got.get("rows") if isinstance(got, dict) and isinstance(got.get("rows"), list) else []):
             if not isinstance(r, dict) or not str(r.get("n") or "").strip().isdigit() or not 0 < int(r["n"]) <= len(rows): continue
             q = rows[int(r["n"]) - 1]; one = LF.parse({"rows": [{**q["old"], "n": 1, "acts": r.get("acts"), "deed": r.get("deed")}]}, [q], (script["painted"].get("flow") or {}).get("people") or []).get(q["key"])
-            if one and one["deed"] != q["old"]["deed"] and not PKG.ad_risk(LF.words(one, q["shot"])): new[q["key"]] = one
+            if one and one["deed"] != q["old"]["deed"] and not LF.away(one) and not PKG.ad_risk(LF.words(one, q["shot"])): new[q["key"]] = one
         if not new: log(f"comic film {p['id']}: nothing usable came back for its {len(rows)} refused scenes", "WARN", p["id"]); return False
         seen = LF._known(wd)
         for k, one in new.items(): seen[k] = {**seen[k], "seen": one}

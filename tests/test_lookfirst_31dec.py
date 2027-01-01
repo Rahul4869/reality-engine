@@ -180,8 +180,8 @@ def test_a_short_moves_its_paintings_by_what_is_seen_in_them(flowing):
 # ------------------------------------------------------------------ the money and the books
 def test_a_films_looks_cost_a_few_rupees_a_question(monkeypatch, setting):
     from whatifs import lookfirst as LF
-    assert LF.most_inr(0) == 0 and LF.most_inr(24) < LF.most_inr(25) and LF.most_inr(119) < 5 * 12.5      # the most, at the price of 1 January 2027 too (twice today's)
-    a = {"key": "a", "pic": "x", "shot": shot(1), "skip": 0.0, "secs": 4.5}; assert len(LF.question([a] * 24, PEOPLE)) + len(LF.SYSTEM) <= len(LF.SYSTEM) + len(LF.ASK) + 2500 + 700 * 24
+    assert LF.most_inr(0) == 0 and LF.most_inr(LF.LOT) < LF.most_inr(LF.LOT + 1) and LF.most_inr(119) < 10 * 12.5      # the most, held a question at a time (twelve scenes each since what is worn and held is read off too), at the price of 1 January 2027 too (twice today's)
+    a = {"key": "a", "pic": "x", "shot": shot(1), "skip": 0.0, "secs": 4.5}; assert len(LF.question([a] * LF.LOT, PEOPLE)) + len(LF.SYSTEM) <= len(LF.SYSTEM) + len(LF.ASK) + 2500 + 700 * LF.LOT
 
 
 def test_the_switch_stands_in_the_decided_list_and_leaves_its_mark(flowing, monkeypatch):
