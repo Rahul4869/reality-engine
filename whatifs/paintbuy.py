@@ -96,7 +96,9 @@ def order_key(sheet, refs=()):
     named, or a refusal said in other words) is that order's."""
     if sheet.get("order_key"): return str(sheet["order_key"])
     from whatifs import firsttry as FT, flowplan as FP
-    said = re.sub(rf"\n(?:{re.escape(FT.SEE)}|{re.escape(FP.SHOWS)})[^\n]*", "", str(sheet.get("text") or "").split(AGAIN_SAY)[0]); h = hashlib.md5(FP.WAS.get(said, said).replace(FP.NONE, FP.NONE_KEY).strip().encode("utf-8"))
+    text = str(sheet.get("text") or "").split(AGAIN_SAY)[0]; said = re.sub(rf"\n(?:{re.escape(FT.SEE)}|{re.escape(FP.SHOWS)})[^\n]*", "", text)
+    if f"\n{FP.SHOWS}" in text: said = FP.unshortened(sheet, said)
+    h = hashlib.md5(said.replace(FP.NONE, FP.NONE_KEY).strip().encode("utf-8"))
     for v in (refs, sheet.get("ref"), sheet.get("reference"), sheet.get("refs")):
         for x in v if isinstance(v, (list, tuple)) else [v]:
             x = x[1] if isinstance(x, (list, tuple)) and len(x) == 2 else x

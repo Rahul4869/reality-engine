@@ -37,14 +37,32 @@ def test_a_page_painted_before_the_line_is_still_the_same_page(monkeypatch, n, t
     """A film half painted at the Merge buys nothing again: the line stands outside the key, and so do the few words a full order's fields give it."""
     sheet = _sheets(n, tall, first, pages)[1]; text = FP.order(sheet); most = FP.ORDER_MOST * max(4, n) // 4
     monkeypatch.setattr(FP, "deeds_line", lambda *a: ""); was = FP.order(sheet)
-    assert PB.order_key({"text": text}) == PB.order_key({"text": was}) and text != was
+    assert PB.order_key(dict(sheet, text=text)) == PB.order_key({"text": was}) and text != was
     assert len(text) <= most and _line(text) and all(f"field {k} (" in text for k in range(1, n + 1))
-    again = PB._again({"text": text}, "field 2 (top right) does not show its deed: nobody is thrown"); assert PB.order_key({"text": again}) == PB.order_key({"text": was})
+    again = PB._again({"text": text}, "field 2 (top right) does not show its deed: nobody is thrown"); assert PB.order_key(dict(sheet, text=again)) == PB.order_key({"text": was})
+
+
+LONG = "The tall woman in the blue coat hurls the short man over the rail while the bridge breaks " * 30 + "."
+
+
+def test_a_later_job_that_reads_a_full_order_from_the_paper_buys_nothing_again(monkeypatch, tmp_path):
+    """The key of a full order is made from the sheet itself, never from what a job remembers: a fresh process is handed the kept sheet as JSON and finds the page that was painted before the line existed."""
+    import os, subprocess, sys
+    sheet = _sheets(first=LONG)[1]; kept = json.loads(json.dumps(dict(sheet, text=FP.order(sheet))))
+    with monkeypatch.context() as m: m.setattr(FP, "deeds_line", lambda *a: ""); was = FP.order(sheet)
+    key = PB.order_key({"text": was}); rows = lambda t: [x for x in t.split("\n") if x.startswith("field ")]; assert rows(was) != rows(kept["text"])      # its fields did give room
+    (tmp_path / "s.json").write_text(json.dumps(kept), encoding="utf-8")
+    code = "import json, sys; from whatifs import paintbuy as PB; print('KEY', PB.order_key(json.load(open(sys.argv[1], encoding='utf-8'))))"
+    got = subprocess.run([sys.executable, "-c", code, str(tmp_path / "s.json")], cwd=os.path.dirname(os.path.dirname(os.path.abspath(__file__))), env={**os.environ, "WI_FAKE": "1"}, capture_output=True, text=True)
+    assert f"KEY {key}" in got.stdout, got.stderr[-500:]
+    from whatifs import skins as SK
+    monkeypatch.setattr(SK, "_fetch", lambda name, dest: name == PB.kept_name("F78", sheet, key) and bool(open(dest, "wb").write(b"png")))      # the store holds the old page under its old name
+    def never(*a, **k): raise AssertionError("a paid page was bought again")
+    assert PB.buy_sheet("F78", kept, str(tmp_path), buy=never, pays=never)
 
 
 def test_another_story_is_another_order():
-    long = "The tall woman in the blue coat hurls the short man over the rail while the bridge breaks " * 30
-    a, b = (PB.order_key({"text": FP.order(_sheets(first=x)[1])}) for x in (long + ".", "Rain. " + long + ".")); assert a != b
+    a, b = (PB.order_key(dict(s, text=FP.order(s))) for s in (_sheets(first=x)[1] for x in (LONG, "Rain. " + LONG))); assert a != b
 
 
 def test_a_page_painted_again_says_why(monkeypatch, tmp_path):

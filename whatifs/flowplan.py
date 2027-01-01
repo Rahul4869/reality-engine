@@ -983,13 +983,38 @@ def great_sheets(sheets, scenes, rows):
 
 SHOWS = "EACH FIELD SHOWS ITS DEED AT ONE LOOK, in the middle of the movement:"      # 2 Jan 2027: the first order ends as the second one did, which got right what the first missed; paintbuy.order_key leaves this line out
 DEED_MOST = 110           # letters of one deed in it
-WAS = {}                  # a full order whose fields gave room to that line -> the order as it stood without it: its key (paintbuy.order_key) is made from that, so a page painted before is still the same page
 
 
 def deeds_line(fields, spots, most=DEED_MOST):
     """What must be seen in each field, by its place: the first sentence of its deed, whole words."""
     said = [(s, _t(re.split(r"(?<=[.!?])\s", _t(f.get("deed")), maxsplit=1)[0], most).rstrip(".,;: ")) for s, f in zip(spots, fields) if isinstance(f, dict) and _t(f.get("deed"))]
     return f"{SHOWS} " + "; ".join(f"{s}: {d}" for s, d in said) + "." if said else ""
+
+
+def _spots(sheet):
+    from whatifs import paintpage as PG
+    return (SPOTS["row6"] if sheet.get("layout") == "row6" else SPOTS["row"]) if sheet.get("flow") == "tall" else PG.SPOTS.get(sheet.get("layout"), SPOTS["grid"])
+
+
+def _room(head, n):
+    """Letters for each of n fields behind a beginning of `head` letters: a long order shortens every picture alike, none of them is ever cut away."""
+    return max(300, (ORDER_MOST * max(4, n) // 4 - head) // max(1, n) - 40)
+
+
+def _rows(fields, spots, room):
+    """The fields of an order, one line each, none longer than `room`."""
+    hidden = lambda f: HIDE.format(f["hidden"]) if f.get("hidden") else ""
+    first = lambda f: f"{f['count']} " if f.get("count") else ""
+    after = lambda f: (f" Changed earlier and still so: {f['state']}." if f.get("state") else "") + (f" {f['under']}" if f.get("under") else "")
+    return [f"field {k + 1} ({spots[k]}): {first(f)}{_t(f['text'], max(120, room - len(first(f)) - len(after(f)) - len(f.get('in') or '') - len(f.get('worn') or '') - len(hidden(f)) - len(f.get('again') or '') - 2))} {f.get('in') or ''}".rstrip() + after(f) + (f" {f['worn']}" if f.get("worn") else "") + hidden(f) + (f.get("again") or "") for k, f in enumerate(fields)]      # the names and what has changed are never what is shortened
+
+
+def unshortened(sheet, said):
+    """An order (without its closing line) as it stood before its fields gave that line room, made again from the sheet itself: a later job, or an order read back from a paper, comes to the same key (paintbuy.order_key)."""
+    spots = _spots(sheet); fields = [f for f in sheet.get("fields") or [] if isinstance(f, dict) and f.get("text")][:len(spots)]; head, at, _rest = said.partition(f"\nfield 1 ({spots[0]}): ")
+    if not at or not said.endswith("\n" + NONE) or len(re.findall(r"\nfield \d+ \(", at + _rest)) != len(fields): return said
+    full = _rows(fields, spots, _room(len(head), len(fields)))
+    return "\n".join([head, *full, NONE]) if all("\n" + x[:60] in said for x in full) else said      # only where these are the fields it was made from
 
 
 def order(sheet, cast=()):
@@ -1002,7 +1027,7 @@ def order(sheet, cast=()):
     more = [x for x in (TK.grown("pictures"), "" if beasts else TK.people(sheet)) if x] + more
     if lit := only_here(sheet.get("film_light"), sheet.get("away")): more.append(f"THE LIGHT of this film: {lit}")
     six = sheet.get("layout") == "row6"      # K97: the own Short's upright page of six
-    spots = (SPOTS["row6"] if six else SPOTS["row"]) if sheet.get("flow") == "tall" else PG.SPOTS.get(sheet.get("layout"), SPOTS["grid"]); people = sheet.get("people") or []; face = sheet.get("flow") == "cast"      # the cast sheet says what each face shows; a scene's words say it for itself
+    spots = _spots(sheet); people = sheet.get("people") or []; face = sheet.get("flow") == "cast"      # the cast sheet says what each face shows; a scene's words say it for itself
     who = "\n".join(f"{x['name']}: {x['called']}. {x['look']}. Wears at first {x['clothes']}." + (f" Face: {x['feels']}." if face and x.get("feels") else "") for x in people)
     four = f"one picture of {'six' if six else 'four'} equal tall fields side by side" if sheet.get("flow") == "tall" else PG.SAYS.get(sheet.get("layout"), PG.SAYS["grid"])
     kin = sheet.get("series") or "animated action"
@@ -1021,17 +1046,12 @@ def order(sheet, cast=()):
         L += more
         if sheet.get("power_seen"): L.append(sheet["power_seen"] + " It is seen only in the fields that name it.")
     if how: L.insert(0, PB.FLOW_SENTENCE)
-    fields = [f for f in sheet.get("fields") or []][:len(spots)]; room = max(300, (ORDER_MOST * max(4, len(fields)) // 4 - len("\n".join(L))) // max(1, len(fields)) - 40)      # a long order shortens every picture alike: none of them is ever cut away
-    hidden = lambda f: HIDE.format(f["hidden"]) if f.get("hidden") else ""
-    first = lambda f: f"{f['count']} " if f.get("count") else ""
-    after = lambda f: (f" Changed earlier and still so: {f['state']}." if f.get("state") else "") + (f" {f['under']}" if f.get("under") else "")
-    rows = lambda room: [f"field {k + 1} ({spots[k]}): {first(f)}{_t(f['text'], max(120, room - len(first(f)) - len(after(f)) - len(f.get('in') or '') - len(f.get('worn') or '') - len(hidden(f)) - len(f.get('again') or '') - 2))} {f.get('in') or ''}".rstrip() + after(f) + (f" {f['worn']}" if f.get("worn") else "") + hidden(f) + (f.get("again") or "") for k, f in enumerate(fields)]      # the names and what has changed are never what is shortened
+    fields = [f for f in sheet.get("fields") or []][:len(spots)]; room = _room(len("\n".join(L)), len(fields)); rows = lambda room: _rows(fields, spots, room)
     head, most = L, ORDER_MOST * max(4, len(fields)) // 4; L = head + rows(room); shows = "" if face else deeds_line(fields, spots); over = lambda: len("\n".join([*L, shows, NONE])) > most
     if shows and over():      # a full order: the deeds are said shorter, then the longest fields end a little earlier
         plain, shows = L, deeds_line(fields, spots, 80)
         while over() and room > 300: room = min(room, max(map(len, L[len(head):]))) - 20; L = head + rows(room)
         if over(): L, shows = plain, ""
-        elif L != plain: WAS["\n".join([*L, NONE])] = "\n".join([*plain, NONE])
     if said := FT.taught("sheets"):      # K83: what came back to the painter before; after the fields, so that no field's words are shortened for it
         see = f"{FT.SEE} {said}"
         while len("\n".join(L)) + len(see) + len(NONE) + 2 + len(shows) > ORDER_MOST and ". " in see: see = see.rsplit(". ", 1)[0] + "."      # a long order takes fewer sentences, or none: the painter cuts what is over off the longest field
