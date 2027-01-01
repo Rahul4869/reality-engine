@@ -247,7 +247,8 @@ def test_what_he_answered_is_never_written_over_and_a_film_keeps_its_own_rows(on
 
 def _evening(d): return EVENING + dt.timedelta(days=d)
 
-def test_the_evening_list_goes_only_when_something_new_needs_him_or_a_deadline_is_near(on, sent):
+def test_the_evening_list_goes_only_when_something_new_needs_him_or_a_deadline_is_near(on, sent, monkeypatch):
+    monkeypatch.setattr(NT, "away", lambda now=None, rows=None: False)      # job 107 (1): he answers; a man away gets one message a day (tests/test_job107_quiet_alone.py)
     a = _card("budget", GO, hours=24 * 6 + 12)                                                      # a decision with six days to go
     said = [DG.needs_tick(now=_evening(d)) for d in range(3)]
     assert said == [True, False, False] and len(sent["mails"]) == 1                                 # said once, never daily
@@ -259,6 +260,7 @@ def test_the_evening_list_goes_only_when_something_new_needs_him_or_a_deadline_i
     assert _row(b)["status"] == "OPEN"
 
 def test_what_stops_the_videos_or_the_money_is_said_again_every_third_day_and_nothing_else_is(on, sent, monkeypatch):
+    monkeypatch.setattr(NT, "away", lambda now=None, rows=None: False)      # job 107 (1): he answers; away, it is a line of the one message a day
     _card("model_dead", [("Discuss", "DISCUSS x")], hours=None, text="The hero model stopped working. Videos continue with what still works; please choose a model (Discuss).")
     assert [DG.needs_tick(now=_evening(d)) for d in range(7)] == [True, False, False, True, False, False, True]
     for r in _rows(kind="model_dead"): core.store().update("Owner_Actions", "id", r["id"], {"status": "ANSWERED"})
@@ -490,6 +492,7 @@ def _replay(setting, monkeypatch, sent, rule):
     return len(asks), len(sent["mails"]) - n0, lines, max(week)
 
 def test_the_replay_of_his_six_weeks(on, sent, monkeypatch):
+    monkeypatch.setattr(NT, "away", lambda now=None, rows=None: False)      # job 107 (1): the card rules alone; away he gets fewer still
     old = _replay(on, monkeypatch, sent, "FALSE"); new = _replay(on, monkeypatch, sent, "TRUE")
     print("REPLAY old", old, "new", new, "a week", [round(x / (45 / 7), 1) for x in old[:3]], [round(x / (45 / 7), 1) for x in new[:3]])
     assert old[0] >= 40 and old[1] >= 40 and new[0] == 3 and new[3] <= 3 and new[1] <= 5 and new[2] <= 5      # his aim: at most three asks a week in a normal week
