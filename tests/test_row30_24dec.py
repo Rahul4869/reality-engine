@@ -84,7 +84,7 @@ def test_the_shelf_waits_while_the_last_films_were_left(road, monkeypatch):
     ST.write_ahead(NOW); n = len(road.log); monkeypatch.setattr(COLD, "plan", lambda order=None: dict(COLD.NONE, left=3)); ST.story("SH1", now=NOW); assert len(road.log) > n
 
 def test_the_hourly_job_starts_for_the_shelf_and_fills_it(road, monkeypatch):
-    monkeypatch.setattr(PP, "due", lambda now=None: None)
+    monkeypatch.setattr(PP, "due", lambda now=None: None); monkeypatch.setattr(ST, "now_utc", lambda: NOW)      # the credit of this test ends on 31 December 2026: the shelf reads the same day as the rest of it
     assert PP.run(check_only=True) == "yes" and PP.run()["ahead"]["written"] == 3 and PP.run(check_only=True) == "no"
 
 def test_the_memory_reaches_back_four_months(): assert ST.PAST_N >= 120
