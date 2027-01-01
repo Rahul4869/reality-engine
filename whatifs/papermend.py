@@ -5,7 +5,7 @@ from collections import Counter
 
 from whatifs.core import S, log, now_utc, parse_iso, quiet, scrub, store
 
-KIND = "papermend"      # tab Stories: id = the film's, json = {"lines": {"246": {"seen": "..."}}} (also "say", "who", "place", "tone", "felt"; beside "lines" also "people": {"Name": {"voice": "MAN2"}}), the lines counted from 0 as in the paper; an empty note = not done yet
+KIND = "papermend"      # tab Stories: id = the film's, json = {"lines": {"246": {"seen": "..."}}} (also "say", "who", "place", "tone", "felt"; beside "lines" also "people": {"Name": {"voice": "MAN2", "sex": "he"}}), the lines counted from 0 as in the paper; an empty note = not done yet
 SEEN_LETTERS = 200      # the director hears so many letters of an order (flowplan._facts): the rest would be lost without a word
 WORDS_LEAST = 4
 FIELDS = ("seen", "say", "who", "place", "tone", "felt")
@@ -122,9 +122,13 @@ def worded(script, asked, people_=None):
             except (ValueError, KeyError, TypeError) as e: no[k] = f"the paper's own form refuses it: {str(e)[:80]}"
     for name, x in (people_ if isinstance(people_, dict) else {"": None} if people_ else {}).items():
         from whatifs import comicfilm as CF
-        q = next((q for q in paper.get("people") or [] if isinstance(q, dict) and str(q.get("name") or "").strip().lower() == str(name).strip().lower() != ""), None); v = str(x.get("voice") or "").strip().upper() if isinstance(x, dict) and set(x) == {"voice"} else ""
-        if q is None or CF.KINDS.get(v) not in (({"he": ("he",), "she": ("she",)}.get(CF.said_sex(q.get("sex"))) or ("he", "she")) if q and not q.get("child") else ("child",)): no["voice of " + str(name)[:20]] = "nobody of this film has this name, or no such voice fits"; continue
-        if v != str(q.get("voice") or ""): changed["voice of " + q["name"]] = {"was": {"voice": str(q.get("voice") or "")}}; q["voice"] = v
+        q = next((q for q in paper.get("people") or [] if isinstance(q, dict) and str(q.get("name") or "").strip().lower() == str(name).strip().lower() != ""), None); x = x if isinstance(x, dict) and x and not set(x) - {"voice", "sex"} else None
+        if q is None or x is None: no["voice of " + str(name)[:20]] = "nobody of this film has this name, or only voice and sex of a person may change"; continue
+        sex, v = str(x.get("sex") or "").strip().lower(), str(x.get("voice") or "").strip().upper()
+        if "sex" in x and (sex not in ("he", "she") or q is next((y for y in paper["people"] if isinstance(y, dict)), None)): no["sex of " + str(name)[:20]] = "only he or she, and not of the film's first person: the paper says it in more places"; continue
+        if "voice" in x and CF.KINDS.get(v) not in (({"he": ("he",), "she": ("she",)}.get(sex or CF.said_sex(q.get("sex"))) or ("he", "she")) if not q.get("child") else ("child",)): no["voice of " + str(name)[:20]] = "no such voice fits"; continue
+        for f, n in (("sex", sex), ("voice", v)):      # the sex alone: the cast gives a voice that fits it (comicfilm.cast_voices)
+            if f in x and n != str(q.get(f) or ""): changed[f"{f} of {q['name']}"] = {"was": {f: str(q.get(f) or "")}}; q[f] = n
     if no: return script, {}, no
     if says:
         paper["telling"] = _retell(paper["telling"], old, says)
