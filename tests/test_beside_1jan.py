@@ -62,10 +62,11 @@ def test_a_borrowed_painting_and_a_nose_go_to_the_head_of_the_list_and_never_mor
 
 def test_a_paid_second_painting_that_tells_it_better_is_used(tmp_path, monkeypatch, setting):
     for better in "BA":
-        d = tmp_path / better; d.mkdir(); eye = Sees(better=better); p, script, v, wd, bought = film(d, monkeypatch, setting, eye); painted = script["painted"]; f = painted["fields"]
+        d = tmp_path / better; d.mkdir(); eye = Sees(better=better if better == "B" else lambda k: "A" if k == 1 else "B");      # 1 Jan 2027: a first painting that wins is shown once more with the sides changed, and wins there too
+        p, script, v, wd, bought = film(d, monkeypatch, setting, eye); painted = script["painted"]; f = painted["fields"]
         for x in [x for x in f if x.endswith("_b")]: f.pop(x)
         f["flow_s002_b"] = copy.deepcopy(f["flow_s003"]); EL.step(p, script, v, wd)
-        assert not bought and len(eye.of("compare")) == 1 and MG.paintings(script)[2] == ("flow_s002_b" if better == "B" else "flow_s002") and painted["early"]["taken"] == ([2] if better == "B" else [])
+        assert not bought and len(eye.of("compare")) == (1 if better == "B" else 2) and MG.paintings(script)[2] == ("flow_s002_b" if better == "B" else "flow_s002") and painted["early"]["taken"] == ([2] if better == "B" else [])
 
 
 def test_the_painters_eye_holds_every_field_beside_the_peoples_sheets_and_the_upright_one_beside_the_wide(tmp_path, setting):

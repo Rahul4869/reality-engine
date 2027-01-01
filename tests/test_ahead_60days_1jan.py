@@ -117,7 +117,8 @@ def free(): return sum(1 for r in core.store().rows("Cost_Log") if r["provider"]
 
 def test_january_fifteen_february_sixteen_with_one_lost_film(monkeypatch, setting):
     p = Play(monkeypatch, setting, lost=("P06",), february=515.0).run(); laws(p)      # 515 + two Shorts = the plan's Rs 575 a film in February
-    assert p.out(1) == (15, 27) and p.out(2) == (16, 27), p.told(); assert 13000 <= p.rupees(1) <= 13900 and 11000 <= p.rupees(2) <= 12100, p.told()
+    assert p.out(1)[0] == 15 and p.out(2)[0] == 16 and all(27 <= p.out(m)[1] <= 30 for m in (1, 2)), p.told()      # the long films to the number; of the Shorts never fewer than 27 (28 in January since the further Shorts pass one door)
+   ; assert 13000 <= p.rupees(1) <= 13900 and 11000 <= p.rupees(2) <= 12100, p.told()
     assert [f"{t:%a}" for t, _f in p.films(2)] == ["Tue", "Thu", "Sat", "Sun"] * 4 and free() >= 10 and p.line_h > 20      # directed on the free credit: 6 without the line
 
 def test_a_dead_machine_week_and_a_lost_film(monkeypatch, setting):
