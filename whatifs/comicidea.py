@@ -131,6 +131,27 @@ def wish_from_caption(text):
     return t
 
 
+HANDLE_MOST = 24      # Job 116: the longest handle a film names
+HANDLE = re.compile(r"[A-Za-z0-9._-]{1,%d}" % HANDLE_MOST)
+
+
+def viewer_name(by):
+    """Job 116: the viewer's public handle as a film may name it (capitals, no "@"): at most HANDLE_MOST letters, digits, dot, dash and underscore, with a letter in it, no run of five digits, nothing
+    community.unfit, unfit_name, BAD or LINK finds and nothing the PII check finds. "" = doubtful: the film says A VIEWER'S IDEA."""
+    from whatifs import community as COM
+    from whatifs.insights import PII
+    w = str(by or "").strip(); w = w[1:] if w.startswith("@") else w
+    if not HANDLE.fullmatch(w) or not re.search(r"[A-Za-z]", w) or re.search(r"\d{5}", w) or COM.unfit(w) or COM.unfit_name(w) or any(x.search(w) for x in (COM.BAD, COM.LINK, PII)): return ""
+    return w.upper()
+
+
+def idea_line(by, came=True):
+    """Job 116: the end card's and the description's words for a film made from a viewer's comment (came): "THIS ONE WAS <NAME>'S IDEA." and "What is yours?"; "" = it came from none."""
+    if not came: return ""
+    name = viewer_name(by)
+    return f"THIS ONE WAS {name + chr(39) + 'S' if name else 'A VIEWER' + chr(39) + 'S'} IDEA.\nWhat is yours?"
+
+
 def waiting_comment_wishes():
     """The viewer-comment wishes still waiting (at most COMMENT_WISHES_MAX)."""
     return [d for _r, d in newest(WISH) if isinstance(d.get("from_comment"), dict) and d.get("state") != "taken"][:COMMENT_WISHES_MAX]
@@ -457,6 +478,7 @@ def screen(got, theirs=(), recs=None, later=None, beside=()):
         elif on and form == "power": i["power"] = True
         hit = _hit(d.get("hit"))
         if d.get("viewer"): i["viewer"] = d["viewer"]
+        if d.get("viewer") and "asked_by" in d: i["asked_by"] = viewer_name(d["asked_by"])      # Job 116: put there by code from the wish (make: told), checked again; never a model's word
         if hit: i["hit"] = hit      # the film that proved this wish, put there by code in make() from the idea's "from"; never a gate
         if isinstance(d.get("typed"), str) and d["typed"].strip(): i["typed"] = " ".join(d["typed"].split())
         bad = next((f"{k} '{i[k]}' is not allowed now" for k in ok if i[k] not in ok[k]), "")
@@ -620,8 +642,8 @@ def make(wishes, ask, theirs=(), episode=None, why=""):
             try: n = int(raw) if not isinstance(raw, bool) and not (isinstance(raw, float) and raw != int(raw)) else 0
             except (TypeError, ValueError, OverflowError): n = 0
             if 1 <= n <= len(ws) and ws[n - 1].get("hit"): x["hit"] = ws[n - 1]["hit"]
-            x.pop("viewer", None)
-            if 1 <= n <= len(ws) and ws[n - 1].get("from_comment"): x["viewer"] = ws[n - 1]["wish"]
+            x.pop("viewer", None); x.pop("asked_by", None)
+            if 1 <= n <= len(ws) and ws[n - 1].get("from_comment"): x["viewer"] = ws[n - 1]["wish"]; x["asked_by"] = viewer_name(ws[n - 1]["from_comment"].get("by"))      # Job 116: who asked goes with the idea
             raw = x.pop("typed", None)
             try: n = int(raw) if not isinstance(raw, bool) and not (isinstance(raw, float) and raw != int(raw)) else 0
             except (TypeError, ValueError, OverflowError): n = 0
@@ -823,7 +845,7 @@ def owner_idea(text, now=None):
 def file_ideas(got, now=None):
     """Each idea as a row of kind IDEA, state "waiting"."""
     from whatifs import setplan as SPL
-    for i in got: SPL._row(IDEA, _id("CI", i["title"]), now, title=i["title"], json=json.dumps(dict({k: i[k] for k in KEYS + ("hit", "viewer", "own", "deepen") + CORE + ("pitch", "kind", "power", "promise", "world", "form", "new_world", "force", "price", "typed", "tell_kind", "kind_block", "standin") if k in i}, state="waiting")))
+    for i in got: SPL._row(IDEA, _id("CI", i["title"]), now, title=i["title"], json=json.dumps(dict({k: i[k] for k in KEYS + ("hit", "viewer", "asked_by", "own", "deepen") + CORE + ("pitch", "kind", "power", "promise", "world", "form", "new_world", "force", "price", "typed", "tell_kind", "kind_block", "standin") if k in i}, state="waiting")))
     for i in got: KIND.keep(i, now)
 
 

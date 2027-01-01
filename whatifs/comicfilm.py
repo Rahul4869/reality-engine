@@ -426,7 +426,7 @@ def _paper(w, now, ahead=False):
          **({"power_film": d["power"]} if "power" in d else {}),      # T1: what the idea step said, for the narrator's mark (breath.nature)
          **({"trial_lessons": trials} if trials else {}),
          **({"standin": ["idea"]} if d.get("standin") else {}),
-          "plan": {k: d.get(k) for k in ("title", "wish", "engine", "palette", "opening", "ending") + (("pitch",) if d.get("pitch") else ()) + (("promise",) if d.get("promise") else ()) + (("hit",) if d.get("hit") else ()) + tuple(k for k in ("goes_on", "sister") if d.get(k)) + tuple(k for k in ("own", "tell_kind", "deepen") if d.get(k)) + (("world", "form", "new_world") if d.get("world") else ()) + (("form",) if d.get("form") and not d.get("world") else ())}}
+          "plan": {**({"asked_by": d["asked_by"]} if d.get("viewer") and "asked_by" in d else {}), **{k: d.get(k) for k in ("title", "wish", "engine", "palette", "opening", "ending") + (("pitch",) if d.get("pitch") else ()) + (("promise",) if d.get("promise") else ()) + (("hit",) if d.get("hit") else ()) + tuple(k for k in ("goes_on", "sister") if d.get(k)) + tuple(k for k in ("own", "tell_kind", "deepen") if d.get(k)) + (("world", "form", "new_world") if d.get("world") else ()) + (("form",) if d.get("form") and not d.get("world") else ())}}}
 
 
 def _revive(w, now):
@@ -2348,6 +2348,8 @@ def describe(rec, nxt="", words=None):
     head, _, tail = (words or under_words(rec))["description"].partition("\n\n")
     hook = _hook_lines(rec); named = NM.name_line(NM.for_film(rec.get("id"), rec)); lead = [named, ""] if named else []
     link = [f"The next film: https://www.youtube.com/watch?v={nxt}", ""] if nxt else []; story = (hook or [head]) + [""]
+    from whatifs import comicidea as CI
+    if S("WHO_ASKED_ON", bool) and (asked := CI.idea_line(rec.get("asked_by"), "asked_by" in rec)): story += [asked.replace("\n", " "), ""]      # Job 116: the same sentence as on its end card
     if part1 := str((_films_yt().get(str(rec.get("goes_on"))) if rec.get("goes_on") else "") or ""): link = [f"Part 1, where this story began: https://www.youtube.com/watch?v={part1}", ""] + link
     top = story + link + lead if S("DESC_STORY_FIRST_ON", bool) else lead + link + story      # what is seen above "more" is the story
     return "\n".join(top + [f"{int(t // 60)}:{int(t % 60):02d} {n}" for t, n in rec["chapters"]] + (["", tail] if tail else []))
@@ -3474,7 +3476,7 @@ def record(p, script, v, made):
             "chapters": chapters(script, v["clock"]), "sounds": made["sounds"], "missed": made["missed"], "heard": made.get("heard", ""), **({"lame": script["lame"]} if script.get("lame") else {}), **({"tells": script["tells"]} if script.get("tells") else {}),
             **({"misfits": script["misfits"]} if script.get("misfits") else {}),
             **({"quiet": quiet_} if (quiet_ := quiet_windows(script, v["clock"])) else {}), **({"early_look": early} if (early := (script.get("painted") or {}).get("early")) else {}),
-            "desc_hook": (script.get("paper") or {}).get("desc_hook") or [], **_own_words(script, v["clock"])}
+            "desc_hook": (script.get("paper") or {}).get("desc_hook") or [], **({"asked_by": pl["asked_by"]} if "asked_by" in pl else {}), **_own_words(script, v["clock"])}
 
 
 def paper_of(fid):

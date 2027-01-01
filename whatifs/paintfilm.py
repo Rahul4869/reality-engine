@@ -1811,6 +1811,7 @@ SUB_ASK_S = 3.5                         # the seconds the one small ask stands o
 SUB_BOX = (0.27, 0.80, 0.73, 0.875)      # where, as parts of the picture: low in the middle, the corners left to the end screen
 SUB_JOKE_S, SUB_JOKE_FROM_S, SUB_JOKE_SHARE = 2.2, 20.0, (0.12, 0.40)      # Job 116: the hero's joke with Subscribe stands so long, never before this second, inside this share of the film
 SUB_JOKE_BOX = (0.04, 0.62, 0.96, 0.77)      # twice the last ask's box, higher up: the last ask's own place stays free
+IDEA_CARD_S, IDEA_BOX = 2.5, (0.12, 0.12, 0.88, 0.32)      # Job 116: whose idea it was stands so long, high in the middle, right before the last ask
 JOKE_MARKS, JOKE_BLOCKS = ("joke", "pay", "paid_from", "more"), ("climax", "moment", "calm", "story_end")      # the lines that carry a laugh or a payoff; the lines it never lies over
 
 
@@ -1848,7 +1849,7 @@ def _joke_at(out, script, v):
 def _sub_ask(out, script, v=None):
     """31 Dec 2026 (C1-1): the story writer's one small ask over the last picture, in the film's own lettering (paintlive.letters): light letters on a dark edge. No such line, or cell SMALL_WRITING_ON off: the plans as they are.
     Job 116: and the hero's joke with Subscribe (sub_joke), twice as large, for SUB_JOKE_S over the running picture at _joke_at (cell SUB_JOKE_ON); it costs the film no second."""
-    from whatifs import comicwrite as CW
+    from whatifs import comicidea as CI, comicwrite as CW
     joke, words = CW.sub_lines((script or {}).get("paper")) if out and S("SMALL_WRITING_ON", bool) else ("", "")
     at = _joke_at(out, script, v) if joke and S("SUB_JOKE_ON", bool) else None
     if at:
@@ -1857,6 +1858,13 @@ def _sub_ask(out, script, v=None):
             if seg["to"] <= at[0] * fps or seg["from"] >= at[1] * fps: continue
             off = seg["shot_from"] / fps + (seg["plan"].get("span") or [0])[0]      # the drawer counts from where a plan's span begins
             out[i] = dict(seg, plan=dict(seg["plan"], letters=list(seg["plan"].get("letters") or []) + _ask_marks(joke, SUB_JOKE_BOX, round(at[0] - off, 3), round(at[1] - off, 3), 2.0)))
+    plan = (script or {}).get("plan") if isinstance((script or {}).get("plan"), dict) else {}
+    if out and S("WHO_ASKED_ON", bool) and (asked := CI.idea_line(plan.get("asked_by"), "asked_by" in plan)):      # Job 116: a film made from a viewer's comment says whose idea it was, on its end card before the last ask
+        fps = out[-1]["fps"]; b = out[-1]["to"] / fps - SUB_ASK_S; a = max(0.0, b - IDEA_CARD_S)
+        for i, seg in enumerate(out):
+            if seg["to"] <= a * fps or seg["from"] >= b * fps: continue
+            off = seg["shot_from"] / fps + (seg["plan"].get("span") or [0])[0]
+            out[i] = dict(seg, plan=dict(seg["plan"], letters=list(seg["plan"].get("letters") or []) + _ask_marks(asked, IDEA_BOX, round(a - off, 3), round(b - off, 3), 2.0)))
     if not words: return out
     fps = out[-1]["fps"]; cut = out[-1]["to"] - int(round(SUB_ASK_S * fps))
     for i, seg in enumerate(out):

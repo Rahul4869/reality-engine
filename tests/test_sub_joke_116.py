@@ -72,3 +72,45 @@ def test_the_cells_switch_it_off_and_a_missing_joke_is_simply_not_written(settin
     setting("SUB_JOKE_ON", "FALSE"); got = PF.segments(long_film({2: {"joke": 2}})); assert jokes(got) == [] and any(x["text"] == ASK for g in got for x in g["plan"].get("letters") or [])
     setting("SUB_JOKE_ON", "TRUE"); s = long_film({2: {"joke": 2}}); s["paper"]["sub_joke"] = "Please like and subscribe"; assert jokes(PF.segments(s)) == []
     setting("SMALL_WRITING_ON", "FALSE"); assert not any(g["plan"].get("letters") for g in PF.segments(long_film({2: {"joke": 2}})))
+
+
+from whatifs import comicidea as CI
+
+
+@pytest.mark.parametrize("by, name", [("@pencil_fan", "PENCIL_FAN"), ("doodle.42", "DOODLE.42"), ("a-b_c.d", "A-B_C.D"), ("Some Person", ""), ("@" + "x" * 25, ""), ("x@y.com", ""), ("www.site", ""),
+                                      ("tel5550123456", ""), ("caf\u00e9", ""), ("", ""), (None, ""), ("@", "")])
+def test_only_a_clean_public_handle_is_named_else_a_viewer(by, name):
+    assert CI.viewer_name(by) == name
+    assert CI.idea_line(by) == (f"THIS ONE WAS {name}'S IDEA.\nWhat is yours?" if name else "THIS ONE WAS A VIEWER'S IDEA.\nWhat is yours?")
+    assert CI.idea_line(None, False) == ""
+
+
+def test_the_name_goes_from_the_wish_to_the_idea_row_and_the_paper_row_never_from_the_model():
+    from tests.test_provenwish_28dec import asker, idea
+    wishes = [{"wish": "what if the kettle hummed back", "from_comment": {"said": "what if the kettle hummed back", "by": "@pencil_fan"}, "state": "waiting"}, "to be heard by everyone"]
+    ask = asker({"ideas": [idea("What If You Hummed To Every Kettle For Years", "to notice the kettle", **{"from": 1, "asked_by": "MODEL"}), idea("What If You Waved At Every Bus For Years", "to notice the bus", **{"from": 2, "asked_by": "MODEL"})]})
+    stand, out = CI.make(wishes, ask)
+    by = {i["title"]: i for i in stand}
+    assert by["What If You Hummed To Every Kettle For Years"]["asked_by"] == "PENCIL_FAN" and "asked_by" not in by["What If You Waved At Every Bus For Years"], out
+    CI.file_ideas(stand)
+    rows = {r["title"]: __import__("json").loads(r["json"]) for r in __import__("whatifs.core", fromlist=["x"]).store().rows("Stories") if r.get("kind") == CI.IDEA}
+    assert rows["What If You Hummed To Every Kettle For Years"]["asked_by"] == "PENCIL_FAN"
+    from whatifs import comicfilm as CF
+    import datetime as dt
+    now = dt.datetime(2027, 1, 1, 9, tzinfo=dt.timezone.utc)
+    d = rows["What If You Hummed To Every Kettle For Years"]; p = CF._paper([({"id": "CI1"}, d)], now)
+    assert p["plan"]["asked_by"] == "PENCIL_FAN" and "asked_by" not in CF._paper([({"id": "CI2"}, rows["What If You Waved At Every Bus For Years"])], now)["plan"]
+
+
+def test_the_end_card_and_the_description_say_whose_idea_it_was(setting):
+    s = long_film(); s["plan"] = {"asked_by": "PENCIL_FAN"}; got = PF.segments(s); fps = got[0]["fps"]
+    card = [(g["shot_from"] / fps + (g["plan"].get("span") or [0])[0] + q["t0"], g["shot_from"] / fps + (g["plan"].get("span") or [0])[0] + q["t1"]) for g in got for q in g["plan"].get("letters") or [] if q["text"] == "THIS ONE WAS PENCIL_FAN'S IDEA.\nWhat is yours?" and q.get("ink") == [244, 244, 244]]
+    assert card and card[0][1] - card[0][0] == pytest.approx(PF.IDEA_CARD_S, abs=0.05) and PF.IDEA_CARD_S == 2.5 and card[0][1] <= 100 + 1e-6
+    s["plan"] = {"asked_by": ""}; assert any(q["text"].startswith("THIS ONE WAS A VIEWER'S IDEA.") for g in PF.segments(s) for q in g["plan"].get("letters") or [])
+    s.pop("plan"); assert not any("IDEA." in q["text"] for g in PF.segments(s) for q in g["plan"].get("letters") or [])
+    from whatifs import comicfilm as CF
+    words = {"description": "A story.\n\ntags", "tags": []}; rec = {"id": "CFX", "title": "T", "chapters": [(0, "begin")]}
+    assert "THIS ONE WAS PENCIL_FAN'S IDEA. What is yours?" in CF.describe(dict(rec, asked_by="PENCIL_FAN"), "", words)
+    assert "IDEA." not in CF.describe(rec, "", words)
+    setting("WHO_ASKED_ON", "FALSE"); assert "IDEA." not in CF.describe(dict(rec, asked_by="PENCIL_FAN"), "", words)
+    s["plan"] = {"asked_by": "PENCIL_FAN"}; assert not any("IDEA." in q["text"] for g in PF.segments(s) for q in g["plan"].get("letters") or [])
