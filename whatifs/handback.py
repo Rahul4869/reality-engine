@@ -1,7 +1,7 @@
 """The way back to uploading by program: while the cell POST_BY_HAND_ON is TRUE a person puts each film up; this finds out by itself, from YouTube's views from the Shorts feed, when the pipeline may upload them again; the long films' cell LONG_BY_HAND is read and given back by the same rule. See docs/CURRENT/SYSTEM.md."""
 # Job 67 part 5 (25 Dec 2026). Google gives a small channel's Shorts that a program uploads no first tries in the Shorts feed until the channel has earned trust (its issue tracker, 573208191), so a person puts them up.
 # This reads YouTube's own report by source (lifetime._sources: SHORTS, by Pacific day, as tab Lifetime keeps it). No call of its own, no money; its state is the one cell POST_BY_HAND_STATE.
-# The rule: (a) once TEN films a person put up have views from the Shorts feed, ONE film goes up by the program: the next one whose turn it is (never a hit's next film, never two at a time), with no card for a person;
+# The rule: (a) once TEN films a person put up have views from the Shorts feed, and the middle of the last five of them holds POST_BY_HAND_LEAST (2 Jan 2027: never against a middle of nothing), ONE film goes up by the program: the next one whose turn it is (never a hit's next film, never two at a time), with no card for a person;
 # a late upload by the pipeline itself (publicdoor.record_hand, own) that went public after those ten is that one, and none is spent. (b) WAIT_H hours after it went public, its feed views of its first two days against the
 # middle one of the last FIVE films a person put up, over their first two days: a third or more = every film goes up by the program from then on; less = by hand, and asked again after AGAIN_DAYS days; one line each.
 # (c) fewer than five to compare, no answer from YouTube, or less than 48 hours of figures: it waits and asks again the next day - no answer is never a yes and never a no. (d) once the program uploads for good, the middle
@@ -83,6 +83,20 @@ def _read(r):
     """Are its first two days read by source? YouTube answered (its sources stand on the row) and two whole days are processed. No answer or less than 48 hours of figures = no."""
     return bool(r) and bool(str(r.get("sources") or "").strip()) and _n(r.get("covered")) >= FIRST_DAYS
 
+def _floor(cell):
+    """The middle a person's films must hold before the program's one trial is opened or judged (2 Jan 2027): against a middle of nothing every film had "a third or more", and a channel nobody was shown gave the uploads back. Never under 1."""
+    return max(1.0, S(cell, float))
+
+def _five(hand, before=None):
+    """The last FIVE Shorts a person put up (before that hour) whose first two days are read, and their middle from the Shorts feed (-1 = fewer than five)."""
+    got = [r for r in hand if _read(r) and (before is None or parse_iso(r["published"]) < before)][-FIVE:]
+    return got, statistics.median(_feed(r, FIRST_DAYS) for r in got) if len(got) == FIVE else -1
+
+def _four(hand, before=None):
+    """The same for the last FOUR long films (`hand`: those with their first week of figures), by their views of that week."""
+    got = [r for r in hand if before is None or parse_iso(r["published"]) < before][-FOUR:]
+    return got, statistics.median(_week(r) for r in got) if len(got) == FOUR else -1
+
 def _tell(word, text, now):
     from whatifs import notify as NT
     log(f"uploads by program: {text}"); NT.send("plan_turn", text, tier="week", dedupe_key=f"plan_turn|handback|{word}|{iso(now)[:10]}")
@@ -143,20 +157,21 @@ def long_daily(now=None):
     if not long_word() or paused(): return ""
     now = now or now_utc(); st = long_state(); rows = _long_rows(); hand = [r for r, h in rows if h.get("by") == "person" and _n(r.get("covered")) >= LONG_DAYS]
     if st.get("mode") != "trial":
-        if (parse_iso(st.get("next")) and now < parse_iso(st["next"])) or len(hand) < FOUR: return ""
+        if (parse_iso(st.get("next")) and now < parse_iso(st["next"])) or _four(hand)[1] < _floor("LONG_BY_HAND_LEAST"): return ""
         st.update(mode="trial", open=iso(now), film=""); _keep_long(st)
         log(f"long films by program: {len(hand)} films a person put up have their first {LONG_DAYS} days of figures; the next one goes up by the pipeline itself, once")
     fid = str(st.get("film") or "")
     if fid and _dead(fid): log(f"long film {fid}: the trial film will not go public; the next one is the trial", "INFO", fid); st["film"] = fid = ""; _keep_long(st)
     if not fid:          # a late upload of the pipeline (nobody put it up in time) that went public since the trial was opened is that one: none is spent
-        since = parse_iso(st.get("open")); own = next((r for r, h in rows if h.get("by") == "program" and since and parse_iso(r["published"]) > since), None)
+        since = parse_iso(st.get("open")); own = next((r for r, h in rows if h.get("by") == "program" and since and parse_iso(r["published"]) > since and _four(hand, parse_iso(r["published"]))[1] >= _floor("LONG_BY_HAND_LEAST")), None)
         if not own: return "trial"
         fid = str(own["video_key"]); st.update(film=fid, trials=sorted(set(st.get("trials") or []) | {fid})); _keep_long(st)
     r = next((x for x, _h in rows if str(x.get("video_key")) == fid), None)
     if not r or _n(r.get("covered")) < LONG_DAYS: return "trial"
-    four = [x for x in hand if parse_iso(x["published"]) < parse_iso(r["published"])][-FOUR:]
+    four, base = _four(hand, parse_iso(r["published"])); v = _week(r)
     if len(four) < FOUR: return "wait"
-    base = statistics.median(_week(x) for x in four); v = _week(r)
+    if base < _floor("LONG_BY_HAND_LEAST"):      # a trial opened before the floor was there: nothing to hold it against, so no yes, no no, and no month lost
+        st.update(mode="hand", film=""); _keep_long(st); log(f"long films by program: the {FOUR} films a person put up before {fid} had {base:,.0f} views in the middle, too few to judge by: a person goes on putting them up", "INFO", fid); return "wait"
     seen = f"The long film the pipeline uploaded itself had {v:,} views in its first {LONG_DAYS} days; the {FOUR} you put up before it had {base:,.0f} in the middle"
     yes = SHARE * v >= base
     st.update(mode="hand", film="", base=base, decided=iso(now), next=iso(now + dt.timedelta(days=AGAIN_DAYS))); _keep_long(st)
@@ -197,7 +212,7 @@ def _hand_road(now):
     if mode == "hand":
         if st.get("back_at") or (parse_iso(st.get("next")) and now < parse_iso(st["next"])): return ""
         fed = [r for r in hand if _feed(r) > 0]
-        if len(fed) < TEN: return ""
+        if len(fed) < TEN or _five(hand)[1] < _floor("POST_BY_HAND_LEAST"): return ""
         st.update(mode="trial", open=iso(now), film="", after=fed[TEN - 1]["published"] if not st.get("decided") else iso(now)); _keep(st); mode = "trial"
         log(f"uploads by program: {len(fed)} films a person put up have views from the Shorts feed; the next film whose turn it is goes up by the pipeline itself, once")
     if mode == "trial": return _judge(st, rows, hand, now)
@@ -209,17 +224,19 @@ def _judge(st, rows, hand, now):
     fid = str(st.get("film") or "")
     if fid and _dead(fid): log(f"Short {fid}: the trial film will not go public; the next film whose turn it is is the trial", "INFO", fid); st["film"] = fid = ""; _keep(st)
     if not fid:
-        after = parse_iso(st.get("after")); own = next((r for r in rows if _own(r) and after and parse_iso(r["published"]) > after), None)
+        after = parse_iso(st.get("after")); own = next((r for r in rows if _own(r) and after and parse_iso(r["published"]) > after and _five(hand, parse_iso(r["published"]))[1] >= _floor("POST_BY_HAND_LEAST")), None)
         if not own: return "trial"
         fid = str(own["video_key"]); st.update(film=fid, trials=sorted(set(st.get("trials") or []) | {fid})); _keep(st)
         log(f"Short {fid}: the pipeline had put it up itself, as nobody did in time, after those ten: it is the trial, no other film is spent", "INFO", fid)
     r = next((x for x in rows if str(x.get("video_key")) == fid), None); t = parse_iso((r or {}).get("published"))
     if not t or now - t < dt.timedelta(hours=WAIT_H): return "trial"
-    five = [x for x in hand if parse_iso(x["published"]) < t and _read(x)][-FIVE:]
+    five, base = _five(hand, t)
     if not _read(r) or len(five) < FIVE:
         log(f"uploads by program: the trial film {fid} is not judged yet ({'its first two days are not read by source' if not _read(r) else f'only {len(five)} films a person put up have their first two days read'}); asked again tomorrow", "INFO", fid)
         return "wait"
-    base = statistics.median(_feed(x, FIRST_DAYS) for x in five); v = _feed(r, FIRST_DAYS)
+    v = _feed(r, FIRST_DAYS)
+    if base < _floor("POST_BY_HAND_LEAST"):      # as with the long films: opened before the floor was there
+        st.update(mode="hand", film=""); _keep(st); log(f"uploads by program: the {FIVE} films a person put up before {fid} had {base:,.0f} views from the Shorts feed in the middle, too few to judge by: a person goes on putting them up", "INFO", fid); return "wait"
     seen = f"The film the pipeline put up itself had {v:,} views from the Shorts feed in its first two days; the last {FIVE} films a person put up had {base:,.0f} in the middle"
     if SHARE * v >= base:
         st.update(mode="program", program_from=iso(now), base=base, film="", decided=iso(now)); _keep(st)
