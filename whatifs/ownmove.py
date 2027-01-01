@@ -272,6 +272,9 @@ def _here(p, wd, names, draw=None):
     """The film's own job draws what the machines did not bring."""
     from whatifs import shorts2 as SH
     d = os.path.join(wd, "own"); log(f"{len(names)} scenes of {p['id']} are drawn by its own job", "INFO", p["id"])
+    if draw is None:
+        try: weights()
+        except Exception as e: log(f"the files of the drawing did not come ({type(e).__name__}): it does without", "WARN", p["id"])
     for at in range(0, len(names), AT_ONCE):
         left = SH.time_left_min()
         if left is not None and left < KEEP_MIN: log(f"no time is left to draw {len(names) - at} scenes of {p['id']} here", "WARN", p["id"]); return
@@ -284,7 +287,7 @@ def _kept(p, wd, got):
     for n, rep in got:
         if not os.path.isfile(os.path.join(wd, "own", n + ".mp4")): continue
         strip = [f"own/{n}.jpg"] if os.path.isfile(os.path.join(wd, "own", n + ".jpg")) else []
-        SF._store(p, n, wd, [f"own/{n}.mp4", *strip], {"file": n + ".mp4", "s": rep.get("draw_s"), "marks": rep.get("marks") or [], **({"plain": rep["plain"][:80]} if rep.get("plain") else {})}); made += 1
+        SF._store(p, n, wd, [f"own/{n}.mp4", *strip], {"file": n + ".mp4", "s": rep.get("draw_s"), "marks": rep.get("marks") or [], **({"plain": rep["plain"][:80]} if rep.get("plain") else {}), **({"bare": True} if rep.get("bare") else {}), **({"without": rep["without"]} if rep.get("without") else {})}); made += 1
     return made
 
 
@@ -344,12 +347,12 @@ def one(d, n, barest=False, draw=None):
         except Exception as e: no = f"{type(e).__name__}: {str(e)[:80]}"; got = {}
         if not no: rep = {**got, **({"plain": why} if now is not plan else {})}; why = ""; break
         why = no; print(f"{n}: {no}", file=sys.stderr, flush=True)
-    if why: _bare(os.path.join(d, plan["pic"]), float(plan["secs"]), raw, w, h); rep = {"plain": why, "marks": []}
+    if why: _bare(os.path.join(d, plan["pic"]), float(plan["secs"]), raw, w, h); rep = {"plain": why, "marks": [], "bare": True}
     from whatifs import truecolour as TC
     out = os.path.join(d, n + ".mp4"); r = subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", raw, "-an", "-c:v", "libx264", "-preset", "medium", "-crf", CRF, "-pix_fmt", "yuv420p", *TC.TAGS, out], capture_output=True, text=True, timeout=900)
     if r.returncode or not os.path.isfile(out): shutil.copyfile(raw, out)
     strip(out, os.path.join(d, n + ".jpg"), plan); os.remove(raw)
-    rep = {"marks": rep.get("marks") or [], "faces": faces(plan), "stir": stir, "helped": helped, "left_out": rep.get("left_out") or [], "smaller": rep.get("smaller") or [], "plain": rep.get("plain") or "", "draw_s": round(time.time() - t0, 1)}
+    rep = {"marks": rep.get("marks") or [], "faces": faces(plan), "stir": stir, "helped": helped, "left_out": rep.get("left_out") or [], "smaller": rep.get("smaller") or [], "plain": rep.get("plain") or "", "bare": bool(rep.get("bare")), "without": rep.get("without") or [], "draw_s": round(time.time() - t0, 1)}
     with open(os.path.join(d, n + ".report.json"), "w", encoding="utf-8", newline="\n") as f: json.dump(rep, f)
     return rep
 
@@ -452,7 +455,9 @@ def glance(clips, p, wd, ask=None):
 
 
 # ------------------------------------------------------------------ the two files the drawing needs: our own store first, each checked
-WEIGHTS = [{"name": "own_esr.pth", "as": "realesr-animevideov3.pth", "from": "https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.5.0/realesr-animevideov3.pth", "sha256": "b8a8376811077954d82ca3fcf476f1ac3da3e8a68a4f4d71363008000a18b75d"}]      # the drawing sharpener (BSD-3)
+WEIGHTS = [{"name": "own_esr.pth", "as": "realesr-animevideov3.pth", "from": "https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.5.0/realesr-animevideov3.pth", "sha256": "b8a8376811077954d82ca3fcf476f1ac3da3e8a68a4f4d71363008000a18b75d"},      # the drawing sharpener (Real-ESRGAN, BSD-3)
+           {"name": "own_depth.onnx", "as": "depth_anything_v2_small.onnx", "from": "https://huggingface.co/onnx-community/depth-anything-v2-small/resolve/4472b7362082ad9968fee890ca0f1e5aca36b93d/onnx/model.onnx", "sha256": "afb6a5c28f3b6bf1618c6e43f02073ef9dfdc70e937502d51603e57b0a1df10c"}]      # how near each place of a painting is (Depth Anything V2 small, Apache-2.0), one fixed state of its page
+TRIES, TRY_REST_S = 3, 10
 
 
 def _home(): return os.path.join(os.path.abspath(WORK), "own_weights")
@@ -474,7 +479,7 @@ def _fetched(w, path):
             for c in r.iter_content(1 << 20): f.write(c)
 
 
-def weights(fetch=None):
+def weights(fetch=None, sleep=time.sleep):
     """The folder with the drawing's files: what lies here, else from our own store, else once from its maker's page and then into the store. A file with another sum is never used; one that cannot be had is done without."""
     from whatifs import publish as PUB, storymask as SM
     home = _home(); os.makedirs(home, exist_ok=True)
@@ -489,12 +494,17 @@ def weights(fetch=None):
             if _right(new, w): os.replace(new, p); break
             log(f"{w['name']} in the store has another sum: it is not used", "WARN")
         if _right(p, w): continue
+        for k in range(TRIES):
+            try:
+                (fetch or _fetched)(w, new)
+                if not _right(new, w): raise RuntimeError("another sum at its maker's page")
+                os.replace(new, p); break
+            except Exception as e:
+                log(f"{w['name']} could not be had, try {k + 1} of {TRIES} ({scrub(e)[:80]})" + (": the drawing does without" if k == TRIES - 1 else ""), "WARN")
+                if k < TRIES - 1: sleep(TRY_REST_S)
         try:
-            (fetch or _fetched)(w, new)
-            if not _right(new, w): raise RuntimeError("another sum at its maker's page")
-            os.replace(new, p)
-            if ids is not None and not ids: PUB.drive_upload(p, w["name"])
-        except Exception as e: log(f"{w['name']} could not be had or kept ({scrub(e)[:80]})" + ("" if _right(p, w) else ": the drawing does without"), "WARN")
+            if _right(p, w) and ids is not None and not ids: PUB.drive_upload(p, w["name"])
+        except Exception as e: log(f"{w['name']} was not kept in the store ({scrub(e)[:80]})", "WARN")
     return home
 
 
