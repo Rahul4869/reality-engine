@@ -246,7 +246,8 @@ NOBODY = {      # CARDS 3: jobs nobody does by itself today - said here and in t
 }
 REASONS.update({k: OWN for k in [*OWN_BY, *NOBODY]})
 ROW_REASONS = {      # CARDS 2: a kind sent for two matters - (what is looked for in the row's text, key and taps; the reason then; words that must stand in the sender's code)
-    "model_dead": ((r"please choose a model|no approved replacement fits", STOPPED, "no approved replacement fits the price rule"), (r"No Short or video is made until", STOPPED, "")),      # nobody picks one: the card stays. The second words: the proof of a new judge, joined later
+    "model_dead": ((r"please choose a model|no approved replacement fits", STOPPED, "no approved replacement fits the price rule"), (r"No Short or video is made until", STOPPED, ""), (r"No film goes out until|so the films wait for it|From that day no Short goes out|films are weaker or wait", STOPPED, "")),      # 1 Jan 2027: both clip makers gone stood under "the pipeline decides it itself"; nobody picks one: the card stays. The second words: the proof of a new judge, joined later
+    "model_preview_only": ((r"Long films stop until", STOPPED, ""),),      # 1 Jan 2027: without his tap no long film is finished
     "model_plan": ((r"please choose a model|no replacement is listed", STOPPED, "and no replacement is listed"), (r"no new Short can be made until", STOPPED, "")),
     "model_new": ((r"without your tap", ONLY_HE, "'Use the new one' switches it on probation"),),                    # a newer voice or picture model: only his tap switches it
     "api_drift": ((r"\|(label|paid)\||^(label|paid)\|", ONLY_HE, "In YouTube Studio open"), (r"drift\|move\|", ONLY_HE, "Build the move")),
@@ -306,12 +307,14 @@ def stops(row):
 # One matter goes by ONE road: WhatsApp, and by mail only when WhatsApp did not take it. Both roads only for what stops the films (TWICE).
 BOTH, ONE, BOARD = "both", "one", "board"
 SAID_DAYS = 7
-TWICE = ("pipeline_stop", "money_stop", "uploads_private", "policy", "risk_lock", "google_signin_dead", "recharge")      # the films stop, or the account they go to is in danger: a message lost on one road must reach him on the other
+TWICE = ("pipeline_stop", "money_stop", "uploads_private", "policy", "risk_lock", "google_signin_dead", "recharge", "model_dead", "model_preview_only", "judge_small")      # the films stop, or the account they go to is in danger: a message lost on one road must reach him on the other
 ON_BOARD = {      # kinds that are his by `reason` and still start no message: kind -> why the dashboard (and the Sunday line "waits for you") is enough
     "org_watchdog": "it runs again by itself", "duty": "dated work that waits without harm", "studio_week": "the same look every week", "hit_lead": "the hit itself is told", "api_audit_wait": "he wrote the answer himself", "wa_currency": "nothing stands still",
     "channel_text": "his own words are left as they are", "cover_swap": "silence keeps the first cover", "longcold_phone": "a test he may make or leave", "posting_rest": "posting goes on by itself", "scene_wait": "a note", "token_undated": "no key has ended",
-    "budget": "no raise is ever put to him", "budget_all": "no raise is ever put to him", "voice_budget": "no raise is ever put to him", "judge_small": "no raise is ever put to him", "push": "no raise is ever put to him", "budget_pct": "a figure of the month",
-    "google_credit": "the money tab holds it", "google_proof": "the money tab holds it", "credit_line": "a question about a credit", "advice": "a note about money", "monthly_fault": "a note"}
+    "budget": "no raise is ever put to him", "budget_all": "no raise is ever put to him", "voice_budget": "no raise is ever put to him", "push": "no raise is ever put to him", "budget_pct": "a figure of the month",
+    "google_credit": "the money tab holds it", "google_proof": "the money tab holds it", "credit_line": "a question about a credit", "advice": "a note about money", "monthly_fault": "a note",
+    "build_ready": "the pipeline runs on without it (64 of them in December); a repair that waits for his Merge is repair_waiting", "model_new": "today's model goes on", "api_drift": "the version in use goes on", "month_card": "Sunday's message names what waits",
+    "push_end": "silence has its answer"}
 
 def few_on():
     """The law of his messages (cell MESSAGES_FEW_ON); FALSE = each kind's roads as before."""

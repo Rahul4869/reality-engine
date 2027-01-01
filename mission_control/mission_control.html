@@ -413,6 +413,35 @@ nav.tabs button[aria-current="true"] svg { color: var(--accent); }
 .nd-info h2 { font-size: 15px; color: var(--muted); font-weight: 700; letter-spacing: .04em; text-transform: uppercase; margin: 0 0 4px; }
 .nd-info ul { padding: 0; margin: 0; }
 .nd-info li { font-size: 14px; margin: 6px 0 0 16px; }
+/* 1 Jan 2027 (his item 1882): the first screen answers in five seconds - is it running, does it need me, what went up and do people stay, what comes next, what did it cost, what did it learn */
+.hx { display: grid; gap: 16px; min-width: 0; } .hx > div { display: grid; gap: 16px; min-width: 0; align-content: start; }
+.hx-hero { padding: 16px; display: grid; gap: 12px; }
+.hx-state { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.hx-state > i { flex: none; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: var(--chip-ok, rgba(79,212,155,.18)); color: var(--vale); }
+.hx-state > i svg { width: 22px; height: 22px; } .hx-state.bad > i { background: rgba(255,120,110,.16); color: var(--grimm); } .hx-state.paused > i, .hx-state.none > i { background: rgba(242,184,75,.16); color: var(--brass); }
+.hx-state h2 { margin: 0; font-size: 20px; line-height: 1.2; letter-spacing: 0; text-transform: none; color: var(--chalk); font-weight: 750; } .hx-state p { margin: 2px 0 0; font-size: 14px; color: var(--muted); overflow-wrap: anywhere; }
+.hx-state .btn { flex: none; margin-left: auto; }
+.hx-facts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.hx-fact { text-align: left; min-height: 64px; padding: 10px 12px; border-radius: 14px; border: 1px solid var(--line); background: var(--panel-2); color: var(--chalk); min-width: 0; cursor: pointer; font: inherit; }
+.hx-fact small { display: block; font-size: 13px; color: var(--muted); } .hx-fact b { display: block; font-size: 19px; line-height: 1.25; font-weight: 750; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; } .hx-fact b small { display: inline; font-weight: 500; }
+.hx-fact.hot { border-color: var(--accent); }
+.hx-sec { padding: 14px 16px; min-width: 0; } .hx-sec > h2, .hx-h { margin: 0 0 10px; font-size: 17px; letter-spacing: 0; text-transform: none; color: var(--chalk); font-weight: 750; display: flex; align-items: baseline; gap: 8px; } .hx-sec > h2 small { margin-left: auto; font-size: 13px; font-weight: 500; color: var(--muted); text-align: right; }
+.hx .nd { padding: 14px 12px 12px; } .hx .nd .sec-head { padding: 0 4px; } .hx .nd-row { margin-top: 8px; } .hx .nd-row h3 { margin-bottom: 4px; }
+.hx .nd-line { display: inline; font-size: 13px; color: var(--muted); } .hx .nd-line b { font-weight: 500; } .hx .nd-line b::after { content: " "; } .hx .nd-line + .nd-line::before { content: " "; } .hx .nd-line span::after { content: "."; } .hx h3 + .nd-line { display: block; font-size: 15px; color: var(--chalk); margin: 0 0 4px; } .hx h3 + .nd-line b { color: var(--muted); } .hx h3 + .nd-line span::after { content: ""; }
+.hx .nd-more summary { margin: 0; font-size: 14px; } .hx .nd-btns { margin-top: 10px; }
+.hx-none { margin: 0; font-size: 15px; color: var(--muted); }
+.hx-film { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; padding: 10px 0; border-top: 1px solid var(--line); min-width: 0; } .hx-film:first-of-type { border-top: 0; padding-top: 0; }
+.hx-film b { font-size: 15px; font-weight: 650; overflow-wrap: anywhere; } .hx-film .v { text-align: right; font-size: 17px; font-weight: 750; font-variant-numeric: tabular-nums; } .hx-film small { font-size: 13px; color: var(--muted); } .hx-film .v small { display: block; font-weight: 500; }
+.hx-film p { grid-column: 1 / -1; margin: 2px 0 0; font-size: 14px; color: var(--chalk); }
+.hx-m { margin-top: 12px; } .hx-m:first-of-type { margin-top: 0; } .hx-m .row { font-size: 15px; } .hx-m .row > span:last-child { color: var(--muted); font-size: 13px; text-align: right; } .hx-m .row b { font-weight: 750; font-variant-numeric: tabular-nums; }
+.hx-bar { position: relative; height: 8px; margin: 6px 0 0; border-radius: 4px; background: var(--line); } .hx-bar > i { display: block; height: 8px; min-width: 4px; border-radius: 4px; background: var(--accent); } .hx-bar.good > i { background: var(--vale); } .hx-bar.over > i { background: var(--grimm); }
+.hx-bar > u { position: absolute; top: -3px; width: 2px; height: 14px; border-radius: 1px; background: var(--chalk); }
+.hx-money { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; } .hx-money b { font-size: 26px; font-weight: 780; line-height: 1.1; font-variant-numeric: tabular-nums; } .hx-money span { color: var(--muted); font-size: 14px; }
+.hx-pay { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; margin: 12px 0 0; font-size: 14px; } .hx-pay dt { min-width: 0; } .hx-pay dd { margin: 0; text-align: right; font-weight: 650; font-variant-numeric: tabular-nums; } .hx-pay .all { color: var(--muted); font-weight: 500; }
+.hx-list { margin: 0; padding: 0; list-style: none; } .hx-list li { font-size: 15px; padding: 8px 0 8px 20px; position: relative; border-top: 1px solid var(--line); overflow-wrap: anywhere; } .hx-list li:first-child { border-top: 0; padding-top: 0; } .hx-list li::before { content: ""; position: absolute; left: 2px; top: 16px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); } .hx-list li:first-child::before { top: 8px; }
+.hx-sub { margin: 12px 0 6px; font-size: 14px; font-weight: 700; color: var(--muted); }
+.hx-next { padding: 10px 0; border-top: 1px solid var(--line); } .hx-next:first-of-type { padding-top: 0; border-top: 0; } .hx-next small { font-size: 13px; color: var(--muted); } .hx-next b { display: block; font-size: 15px; font-weight: 650; overflow-wrap: anywhere; } .hx-next p { margin: 2px 0 0; font-size: 14px; }
+@media (min-width: 1100px) { #home.on:has(> .hx) { display: block; } .hx { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; align-items: start; } .hx > .hx-hero { grid-column: 1 / -1; } .hx > div { gap: 24px; } .hx-facts { grid-template-columns: repeat(4, 1fr); } }
 </style>
 </head>
 <body>
@@ -832,7 +861,7 @@ function planRow(n) {        // JOB 23: one row of "Needs you" - a plain title, 
   const whole = n.text && n.text !== n.title ? `<details class="nd-more"><summary>Read the whole card</summary><p>${esc(n.text)}</p></details>` : "";
   return `<article class="nd-row ${n.rank === 1 ? "urgent" : ""} ${r ? "done" : ""}" id="case-${esc(n.id)}">
     <h3>${esc(n.title)}</h3>
-    <p class="nd-line"><b>Your tap:</b><span>${esc(n.tap)}</span></p>
+    <p class="nd-line"><b>Your tap:</b><span>${esc(n.means || n.tap)}</span></p>
     <p class="nd-line"><b>It costs:</b><span>${esc(n.cost)}</span></p>
     <p class="nd-line"><b>If you leave it:</b><span>${esc(n.leave)}</span></p>
     ${r ? `<p class="done-note">${ICON.check} ${esc(r.label)}: ${esc(r.note)}</p>` : `<div class="nd-btns">${btns}</div>`}
@@ -951,8 +980,8 @@ function channelPart() {
   const se = c.series || {};
   return `<div class="blk" id="channel"><div class="sec-head"><h2>Channel</h2><span>${esc(c.name || "")}</span></div>
     ${tiles.length ? `<div class="tiles">${tiles.map(tile).join("")}</div>` : `<div class="card"><p class="empty">No channel numbers yet: they come with the first daily reading.</p></div>`}
-    ${vl ? `<div class="card"><div class="row"><span class="small muted">${esc(c.views_series.label || "Views, last 28 days")}</span><span class="small muted">${esc(c.views_series.src || "")}</span></div>${vl}</div>` : ""}
-    ${spark(se) ? `<div class="card"><div class="row"><span class="small muted">${esc(se.label)}</span><span class="small muted">${esc(se.src || "")}</span></div>${spark(se)}</div>` : ""}
+    ${vl ? `<div class="card"><div class="row"><span class="small muted">${esc(c.views_series.label || "Views, last 28 days")}</span><span class="small muted">read from YouTube</span></div>${vl}</div>` : ""}
+    ${spark(se) ? `<div class="card"><div class="row"><span class="small muted">${esc(se.label)}</span><span class="small muted">${/Scoreboard/.test(se.src || "") ? "read from YouTube" : esc(se.src || "")}</span></div>${spark(se)}</div>` : ""}
     ${kp ? fold("kpis", "How viewers respond", Object.keys(k).length + " numbers", `<div class="kpis">${kp}</div>`) : ""}</div>`;
 }
 function publishedTile(head) {   // JOB 4 (b): what went out and how it did - the newest three, each with its views and its word against his usual
@@ -971,7 +1000,73 @@ function homeHealth() {      // JOB 23: Home shows health only when it is NOT a 
     ${paused ? `<p class="fact">Paused: every film that is not public yet is held until you resume.</p>` : ""}
     <button class="lrow" data-go="settled" data-anchor="status"><span class="lt"><b>Health and controls</b><small>${paused ? "Resume is here" : "Which run, and what was read"}</small></span>${ICON.right}</button></div></div>`;
 }
+/* ---- 1 Jan 2027 (his item 1882): the first screen, drawn from the snapshot's field `home` (whatifs/face.py); the Sunday message says the same from the same functions */
+const HX = () => FIVE() && S.home && typeof S.home === "object" ? S.home : null;
+const hxRows = x => (x && Array.isArray(x.rows) ? x.rows : []).filter(Boolean);
+const hxNone = x => `<p class="hx-none">${esc((x && x.empty) || "This comes with the next reading.")}</p>`;
+function hxState() {         // ONE sentence: is everything running? What waits for him stands beside it, never in its place
+  const st = status(), hs = healthState(), ck = checkedLine();
+  if (st.k === "bad") return { k: "bad", icon: "alert", head: stands() ? "It stands still" : "Something is broken", line: st.line, more: true };
+  if (st.k === "paused") return { k: "paused", icon: "pause", head: "Paused", line: "Nothing new goes out until you tap Resume. " + (ck.warn ? ck.text : "Checked " + ago(S.generated_at) + ".") };
+  if (st.k === "none" || hs.k !== "ok") return { k: "none", icon: "dash", head: "Not sure yet", line: ck.warn ? ck.text : hs.line.replace(/^Health: /, "").replace(/^./, c => c.toUpperCase()) + ".", more: true };
+  return { k: "ok", icon: "check", head: "Everything is running", line: ck.text };
+}
+function hxHero(h) {
+  const st = hxState(), e = S.engine || {}, n = (S.needs || []).filter(x => !ruled[x.id]).length, m = h.money || {}, sb = ((S.goal || {}).bars || []).find(b => b && b.id === "subs") || {}, nx = hxRows(h.next)[0];
+  const fact = (view, anchor, k, v, hot) => `<button class="hx-fact ${hot ? "hot" : ""}" data-go="${view}" data-anchor="${anchor}"><small>${k}</small><b>${v}</b></button>`;
+  const soon = nx ? (nx.when ? when(nx.when) : (nx.steps || []).length ? "in the making" : "planned") : "being chosen";
+  return `<div class="card hx-hero"><div class="hx-state ${st.k}" role="status"><i aria-hidden="true">${ICON[st.icon]}</i><div><h2>${st.head}</h2><p>${esc(st.line)}</p></div>${st.more && e.status !== "paused" ? `<button class="btn ghost" data-go="settled" data-anchor="status">Look</button>` : ""}${e.status === "paused" ? `<button class="btn good" data-pause="RESUME">Resume</button>` : ""}</div>
+    <div class="hx-facts">${fact("home", "needs", "Needs you", n ? plural(n, "thing") : "nothing", n)}${fact("home", "hx-next", "Next film", esc(soon))}
+      ${fact("home", "hx-road", "Subscribers", known(sb.v) ? `${num(sb.v)}<small> of ${num(sb.of)}</small>` : "not read yet")}${fact("home", "hx-money", "Left this month", known(m.left) ? inr(m.left) : "not read yet")}</div></div>`;
+}
+function hxNeeds() {
+  const items = S.needs || [];
+  return items.length ? `<div class="blk b-needs nd" id="needs"><div class="sec-head"><h2>Needs you</h2><span class="nd-count">${items.length}</span><span class="nd-note">the most pressing first</span></div>${items.map(planRow).join("")}</div>`
+    : `<div class="card hx-sec" id="needs"><h2>Needs you</h2><p class="hx-none">Nothing. The pipeline decides by itself.</p></div>`;
+}
+function hxBar(v, of, mark, cls) { const w = x => Math.max(0, Math.min(100, x / of * 100)).toFixed(2); return `<div class="hx-bar ${cls || ""}"><i style="width:${w(v)}%"></i>${known(mark) && mark > 0 ? `<u style="left:${w(mark)}%"></u>` : ""}</div>`; }
+function hxWent(h) {         // what went up, and do people stay
+  const w = hxRows(h.went), st = hxRows(h.stay), vt = { Strong: "better than usual", Good: "good", Below: "below usual" };
+  const film = r => `<div class="hx-film"><span><b>${esc(r.title || "Untitled")}</b><br><small>${r.kind === "short" ? "Short" : "Long film"}${DOT}${esc(ago(r.at))}${vt[r.verdict] ? DOT + vt[r.verdict] : ""}</small></span><span class="v">${known(r.views) ? short(r.views) : "-"}<small>${known(r.views) ? "views" : "not read yet"}</small></span>
+    ${r.stay || r.subs > 0 ? `<p>${[r.stay ? esc(r.stay) : "", r.subs > 0 ? "+" + plural(r.subs, "subscriber") : ""].filter(Boolean).join(DOT)}</p>` : ""}</div>`;
+  const keep = r => `<div class="hx-m"><div class="row"><span>${esc(r.label)}: <b>${r.pct}%</b> watched</span><span>${r.aim ? "the line is our aim, " + r.aim + "%" : plural(r.films, "film")}</span></div>${hxBar(r.pct, 100, r.aim, r.aim && r.pct >= r.aim ? "good" : "")}</div>`;
+  return `<div class="card hx-sec" id="published"><h2>What went up ${w.length && w[0].read ? `<small>read ${esc(ago(w[0].read))}</small>` : ""}</h2>${w.length ? w.map(film).join("") : hxNone(h.went)}<p class="hx-sub">Do people stay?</p>${st.length ? st.map(keep).join("") : hxNone(h.stay)}</div>`;
+}
+function hxRoad() {          // the two bars of YouTube's partner programme, with the day they were read
+  const g = S.goal || {}, by = id => (g.bars || []).find(b => b && b.id === id), rows = [by("subs"), by("hours")].filter(b => b && known(b.of) && b.of > 0), sh = by("shorts"), day = String((S.channel || {}).read || "");
+  const row = b => `<div class="hx-m"><div class="row"><span><b>${known(b.v) ? num(Math.round(b.v)) : "-"}</b> of ${num(b.of)} ${b.id === "subs" ? "subscribers" : "watch hours"}</span><span>${known(b.change_7d) && b.change_7d ? (b.change_7d > 0 ? "+" : "") + num(Math.round(b.change_7d * 10) / 10) + " this week" : ""}</span></div>${hxBar(b.v || 0, b.of, null, b.v >= b.of ? "good" : "")}</div>`;
+  return `<div class="card hx-sec" id="hx-road"><h2>The road to income ${day ? `<small>read ${esc(dateWord(day))}</small>` : ""}</h2>${rows.length ? rows.map(row).join("") + `<p class="hx-none" style="margin-top:10px;font-size:13px">YouTube pays from both bars full${sh && known(sh.of) ? `; instead of the hours, ${short(sh.of)} Shorts views in 90 days count too (now ${known(sh.v) ? short(sh.v) : "-"})` : ""}.</p>` : `<p class="hx-none">It comes with the first daily reading.</p>`}</div>`;
+}
+function hxNext(h) {
+  const v = S.videos || {}, mo = v.month || {}, lg = mo.long || {}, sh = mo.shorts || {};
+  const steps = r => (r.steps || []).length ? `<div class="steps" role="list" aria-label="Its stage">${r.steps.map(s => `<div class="step ${esc(s.state || "")}" role="listitem"><i></i><span>${esc(s.name)}</span></div>`).join("")}</div>` : "";
+  const row = r => `<div class="hx-next"><small>${esc(r.what)}</small><b>${esc(r.title)}</b>${r.say ? `<p>${esc(r.say)}</p>` : ""}${steps(r)}</div>`;
+  return `<div class="card hx-sec" id="hx-next"><h2>What comes next ${known(lg.plan) ? `<small>${lg.done || 0} of ${lg.plan} films this month</small>` : ""}</h2>${hxRows(h.next).length ? hxRows(h.next).map(row).join("") : hxNone(h.next)}</div>`;
+}
+function hxMoney(h) {
+  const m = h.money || {}; if (!known(m.spent)) return `<div class="card hx-sec" id="hx-money"><h2>Rupees</h2>${hxNone(m)}</div>`;
+  const d = new Date(new Date(S.generated_at || Date.now()).getTime() + 5.5 * H), days = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate(), today = d.getUTCDate() / days * m.cap, rows = hxRows(m);
+  const most = rows.length > 7 ? 6 : 7, shown = rows.slice(0, most), rest = rows.slice(most).reduce((a, r) => a + r.inr, 0);
+  return `<div class="card hx-sec" id="hx-money"><h2>Rupees, ${esc(m.month)} <small>read ${esc(ago(m.read || S.generated_at))}</small></h2>
+    <div class="hx-money"><b>${inr(m.left)}</b><span>left. ${inr(m.spent)} of ${inr(m.cap)} spent.</span></div>${hxBar(m.spent, m.cap || 1, today, m.spent >= m.cap ? "over" : "")}<p class="hx-none" style="margin-top:6px;font-size:13px">The line is today: ${m.spent <= today ? "the spending is not ahead of the month." : "the spending is ahead of the month."}</p>
+    <dl class="hx-pay">${shown.map(r => `<dt>${esc(r.label)}</dt><dd>${inr(r.inr)}</dd>`).join("")}${rest ? `<dt>Other</dt><dd>${inr(rest)}</dd>` : ""}${m.free ? `<dt class="all">of it paid by free credits</dt><dd class="all">${inr(m.free)}</dd>` : ""}${(m.parts || []).map(p => `<dt class="all">${esc(p.label)}</dt><dd class="all">${esc(p.show)}</dd>`).join("")}</dl>
+    ${rows.length ? "" : `<p class="hx-none">Nothing was bought this month yet.</p>`}</div>`;
+}
+function hxLearned(h) {
+  const l = h.learned || {}, li = x => `<li>${esc(x)}</li>`, rows = hxRows(l), f = hxRows(h.found);
+  return `<div class="card hx-sec" id="hx-learned"><h2>Learned and changed by itself <small>7 days</small></h2>${rows.length ? `<ul class="hx-list">${rows.map(li).join("")}</ul>` : hxNone(l)}${f.length ? `<p class="hx-sub">What its own check of the numbers found</p><ul class="hx-list">${f.map(li).join("")}</ul>` : ""}</div>`;
+}
+function hxMore() {
+  const info = Array.isArray(S.info) ? S.info : [];
+  return (info.length ? fold("info", "Good to know", plural(info.length, "note") + ", no tap", `<ul class="hx-list">${info.map(i => `<li>${esc(i.text)}${linkButtons(i) ? `<div class="nd-btns">${linkButtons(i)}</div>` : ""}</li>`).join("")}</ul>`) : "")
+    + `<div class="blk b-lines"><button class="lrow" data-go="settled" data-anchor="box"><span class="lt"><b>Write to the pipeline</b><small>An idea, a wish, a worry</small></span>${ICON.right}</button></div>`;
+}
+function hxHome(h) {
+  const say = k => guard(k, { hero: () => hxHero(h), needs: hxNeeds, went: () => hxWent(h), road: hxRoad, next: () => hxNext(h), money: () => hxMoney(h), learned: () => hxLearned(h), more: hxMore }[k]);
+  return `<div class="hx">${say("hero")}<div>${["needs", "went", "road"].map(say).join("")}</div><div>${["next", "money", "learned", "more"].map(say).join("")}</div></div>`;
+}
 function partHome() {
+  const h = HX(); if (h) return hxHome(h);
   if (FIVE()) return (stands() ? `<div class="blk"><div class="card status"><div class="case-top"><span class="tag neg">${ICON.alert}Problem</span></div><p class="line">${esc(stands())}</p></div></div>` : "") + needsPart() + homeHealth() + tilesPart() + `<div class="blk b-lines"><button class="lrow" data-go="settled" data-anchor="box"><span class="lt"><b>Write to the pipeline</b><small>An idea, a wish, a worry: kept word for word</small></span>${ICON.right}</button></div>`;      // JOB 23: the list, the information lines, four tiles; writing one tap away (the status card, Pause with it, heads Health and controls in Settled: the picture's Home)
   return `<div class="blk b-status">${statusCard()}</div>` + alarmPart() + glancePart() + needsPart() + homeLines();
 }
@@ -1001,7 +1096,7 @@ function partVideos() {
     return `<div class="meter"><div class="row"><span>${label}</span><span><b>${done}</b> <span class="of">${mk} of ${x.plan}</span></span></div><div class="bar ${done >= x.plan ? "good" : ""}"><i style="width:${pct.toFixed(1)}%"></i></div></div>`;
   };
   const n = nx || (nr.slot_iso ? { title: nr.title, kind: "long", slot: nr.slot_iso, steps: [] } : null);
-  const steps = n && Array.isArray(n.steps) && n.steps.length ? `<div class="steps" role="list" aria-label="Its stage">${n.steps.map(s => `<div class="step ${esc(s.state || "")}" role="listitem"><i></i><span>${esc(s.name)}</span></div>`).join("")}</div>` : "";
+  const steps = n && Array.isArray(n.steps) && n.steps.length ? `<div class="steps" role="list" aria-label="Its stage">${n.steps.map(s => `<div class="step ${esc(s.state || "")}" role="listitem"><i></i><span>${esc({ Uploaded: "Upload", Scheduled: "Date" }[s.name] || s.name)}</span></div>`).join("")}</div>` : "";
   const slots = (P.slots || []).filter(s => s && s.at && (!n || s.at !== n.slot)).slice(0, 4);
   const thumb = r => `<div class="vthumb ${r.kind === "short" ? "short" : ""}">${r.kind === "short" ? "SHORT" : "VIDEO"}${r.thumb && /^api\/thumb\/[A-Z0-9]+\/[ABC]$/.test(r.thumb) ? `<img src="${esc(r.thumb)}" alt="" loading="lazy" data-thumb="1">` : ""}</div>`;
   const vtag = w => ({ Strong: "high", Good: "high", Usual: "", Below: "med", Waiting: "" }[w] ?? "");
@@ -1053,7 +1148,7 @@ function balancesBlock() {
       <div><h4>${esc(b.name)} ${stateTag(b.state)}</h4><div class="what">${esc(cap(b.what))}</div></div>
       <div class="left">${known(b.v) ? `<b>${known(b.inr) ? inr(b.inr) : usd(b.v)}</b><small>${known(b.inr) ? "with tax; " + usd(b.v) + " left" : b.id === "github" ? "left this month" : "left"}</small>` : `<b class="small">not counted</b>`}</div></div>
       <p class="small muted" style="margin:8px 0 0">${b.auto ? "Auto-reload is on: the provider tops it up. " : ""}${b.until ? `Enough until about ${esc(dateWord(b.until))}${known(b.videos) ? `, about ${plural(b.videos, "more video")}` : ""}. ` : known(b.videos) ? `About ${plural(b.videos, "more video")}. ` : ""}${esc(b.note || "")}</p>
-      <div class="actions" style="margin-top:8px">${rechargeLink(b)}<button class="btn" data-fund="${esc(b.id)}">${b.id === "github" ? "I raised it" : "I have recharged"}</button></div>
+      ${b.id === "github" && b.state !== "LOW" && b.state !== "EMPTY" ? "" : `<div class="actions" style="margin-top:8px">${rechargeLink(b)}<button class="btn" data-fund="${esc(b.id)}">${b.id === "github" ? "I raised it" : "I have recharged"}</button></div>`}
       ${funding === b.id ? fundBox(b) : ""}</div>`;
   return `<div class="card"><p class="sub" style="margin:0 0 16px">Balances</p><div>${rows.map(row).join("")}</div>
     <p class="small muted" style="margin:16px 0 0">${esc(B.final || "What the pipeline counts. The provider's own page is the final word.")}</p>

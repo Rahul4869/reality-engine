@@ -1253,7 +1253,7 @@ def _channel():
     pts = [[str(r["date"])[:10], SBD._num(r.get("subs"), int)] for r in rows if SBD._num(r.get("subs"), int) is not None
            and str(r["date"])[:10] >= (dt.date.fromisoformat(str(day0)[:10]) - dt.timedelta(days=27)).isoformat()] if day0 else []
     views, line = _views(SBD, rows, day0)
-    return {"name": channel_name(), "src": "Scoreboard, Analytics", **line,
+    return {"name": channel_name(), "src": "Scoreboard, Analytics", "read": str(day0)[:10], **line,
             "tiles": views + [{"id": "subs", "label": "Subscribers", "v": last["subs"], "change_7d": _change_7d(rows, "subs"), "unit": "", "empty": "Comes with the first daily reading", "src": "Scoreboard"},
                       {"id": "hours", "label": "Watch hours, 12 months", "v": last["hours"], "change_7d": _change_7d(rows, "hours"), "unit": " h", "empty": "Comes with the first daily reading", "src": "Scoreboard"},
                       {"id": "best", "label": "Best video this month", "v": best["views"] if best else None, "unit": " views", "title": best["title"] if best else "",

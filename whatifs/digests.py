@@ -235,7 +235,7 @@ def week_text(now=None):
     """THE ONE MESSAGE OF THE WEEK (1 Jan 2027, his item 1882), at most WEEK_LINES lines: what went up, whether people stayed, the road to 1,000 subscribers, what it learned, what comes next, rupees spent and left, what waits
     for him. Every figure comes from the same functions as his dashboard's first screen (whatifs/face.py). A line that could not be read is left out, never guessed."""
     from whatifs import dash as DS, face as FACE, notify as NT
-    now = now or now_utc(); lines = [f"Your week, {now.astimezone(IST):%a %d %b}"]
+    now = now or now_utc(); loc = now.astimezone(IST); lines = [f"Your week, {loc:%a} {loc.day} {loc:%b}"]
     def add(name, fn):
         try: lines.extend(x for x in [fn()] if x)
         except Exception as e: log(f"the week's line of {name} was not built: {scrub(e)[:120]}", "WARN")
