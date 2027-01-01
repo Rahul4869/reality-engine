@@ -153,7 +153,9 @@ def mend(p, script, great=()):
     by = {FP.field(s["n"]): s for s in painted["flow"].get("scenes") or []}; rows = {}
     for s in sheets:
         for m in s.get("mend") or ():
-            name = str(m.get("name")); name = name if name in by else name[:-2]      # a second choice is the scene's own picture
+            name = str(m.get("name"))
+            if name.endswith(FP.THEN): continue      # a second pose that came out wrong is left out, its scene stays as it is
+            name = name if name in by else name[:-2]      # a second choice is the scene's own picture
             if name in by and (m.get("lost") or name not in rows): rows[name] = {**m, "name": name, "great": s.get("id") in great}
     have = {str(f.get("name")) for s in sheets if s.get("ready") for f in s.get("fields") or ()}
     for m in rows.values(): m["lost"] = m["name"] not in have and m["name"] + "_b" not in have

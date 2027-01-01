@@ -252,3 +252,65 @@ def test_a_shot_in_which_nobody_acts_is_found_behind_rain_and_camera_and_helped(
 def test_the_camera_over_our_own_clip_stands():
     from whatifs import facewhole as FW
     plan = {"secs": 2.0, "cam": {"push": [1, 1]}, "layers": [{"film": {"own": True}}]}; assert FW.settle(plan, [None])["cam"] == {"push": [1, 1]}
+
+
+# ------------------------------------------------------------------ a film of still pictures is no finished film
+@pytest.fixture
+def cards(monkeypatch):
+    from whatifs import notify as NT
+    out = {}; monkeypatch.setattr(NT, "send", lambda kind, text, **k: out.__setitem__(k["dedupe_key"], text)); monkeypatch.setattr(NT, "close_key", lambda key, why: out.pop(key, None)); return out
+
+
+def _broken(desk, which):
+    """The machines' program breaks at these drawings (counted from 1): only the barest telling comes home."""
+    real = desk.how["draw"]; n = [0]
+    def draw(d, names):
+        for name, rep in real(d, names): n[0] += 1; yield name, {**rep, **({"bare": True, "plain": "it broke"} if which(n[0]) else {})}
+    def start():
+        desk.starts += 1; names = json.loads(desk.store.rows["own_ask"]["json"])["names"]; OM._kept({"id": "LOOKT"}, desk.wd, draw(os.path.join(desk.wd, "own"), [x for x in names if x not in desk.store.rows])); return True
+    return {**desk.how, "draw": draw, "start": start}
+
+
+def test_where_our_program_breaks_everywhere_the_film_is_held_told_and_tried_again_until_it_moves(film, cards):
+    p, s, wd, desk = film(12); how = _broken(desk, lambda n: n <= 24)
+    for k in (1, 2):
+        with pytest.raises(CF.Waits, match="could not be made of moving scenes: 12 of its 12"): OF.step(p, s, None, wd, **how)
+        assert p["after"] and p["own_torn"] == k and not isinstance(s["painted"].get("alive"), dict) and "could not be made of moving scenes: 12 of its 12" in cards["pipeline_stop|torn|LOOKT"] and len(desk.drawn) == 12 * k
+    assert OF.step(p, s, None, wd, **how) and len(s["painted"]["alive"]["views"]) == 12 and not cards and "own_torn" not in p and "own_again" not in p and len(desk.drawn) == 36
+
+
+def test_one_bare_scene_of_thirty_holds_no_film_and_two_of_twelve_do(film, cards):
+    p, s, wd, desk = film(30); assert OF.step(p, s, None, wd, **_broken(desk, lambda n: n == 7)) and not cards and sum(bool(c.get("bare")) for c in s["painted"]["alive"]["views"].values()) == 1
+    assert not OF._torn({"views": {"a": {"bare": True}}, "lacks": 0}, 10) and OF._torn({"views": {"a": {"bare": True}}, "lacks": 1}, 12) and OF._torn({"views": {}, "lacks": 4}, 30)      # a scene without any clip stands as still
+
+
+def test_only_the_broken_scenes_are_drawn_again(film, cards):
+    p, s, wd, desk = film(12); how = _broken(desk, lambda n: n in (2, 5, 9))
+    with pytest.raises(CF.Waits, match="3 of its 12"): OF.step(p, s, None, wd, **how)
+    assert OF.step(p, s, None, wd, **how) and len(desk.drawn) == 15
+
+
+def test_a_file_of_the_drawing_that_cannot_be_had_makes_the_film_wait_six_hours_then_it_goes_without(film, cards, monkeypatch):
+    import datetime as dt
+    p, s, wd, desk = film(4); gone = ["own_depth.onnx"]; asked = []; real = OM.make; monkeypatch.setattr(OM, "make", lambda *a, **k: asked.append(k.get("without")) or real(*a, **k))
+    for _ in range(2):
+        with pytest.raises(CF.Waits, match="own_depth.onnx .* nothing is drawn"): OF.step(p, s, None, wd, files=lambda: gone, **desk.how)
+        assert p["after"] and not desk.drawn and not cards and not asked
+    p["own_files_since"] = core.iso(core.now_utc() - dt.timedelta(hours=6, minutes=1)); assert OF.step(p, s, None, wd, files=lambda: gone, **desk.how) and len(desk.drawn) == 4 and asked == [gone]
+    assert "own_depth.onnx" in cards["pipeline_stop|files|LOOKT"] and "LOOKT" not in cards.get("pipeline_stop|torn|LOOKT", "") and json.loads(desk.store.rows["own_ask"]["json"])["without"] == gone
+    p, s, wd, desk = film(4); desk.store.rows.clear(); assert OF.step(p, s, None, wd, files=lambda: [], **desk.how) and "own_files_since" not in p
+
+
+def test_a_machine_without_a_file_draws_nothing_unless_the_film_may_go_without(film, monkeypatch):
+    from whatifs import stagejob as SJ
+    p, s, wd, desk = film(2); desk.machines = [0]; monkeypatch.setattr(OM, "HERE_MOST", 0)
+    with pytest.raises(CF.Waits): OF.step(p, s, None, wd, **desk.how)
+    monkeypatch.setattr(SJ, "_film", lambda f, n: (p, "")); monkeypatch.setattr(OM, "missing", lambda: ["own_esr.pth"]); monkeypatch.setattr(OM, "drawn", desk.how["draw"]); got = [OM.part("LOOKT", k) for k in range(2)]
+    assert [g["ok"] for g in got] == [False, False] and not desk.drawn
+    row = desk.store.rows["own_ask"]; row["json"] = json.dumps({**json.loads(row["json"]), "without": ["own_esr.pth"]}); assert all(OM.part("LOOKT", k)["ok"] for k in range(2)) and len(desk.drawn) == 2
+
+
+def test_a_short_of_still_pictures_waits_and_is_drawn_again(film, cards):
+    p, s, wd, desk = film(6); up = lambda: [{**PA.bare(s["painted"]["plans"][k]), "w": 1080, "h": 1920, "at": k} for k in (2, 3)]; sh = {"ep": "LOOKT", "tries": 1}; desk.store.rows.clear(); how = _broken(desk, lambda n: n <= 2)
+    assert OF.phone(sh, up(), s, wd, lambda: None, lambda inr: True, None, **how) < PA.MOVING_LEAST; sh["tries"] = 2; assert OF.phone(sh, up(), s, wd, lambda: None, lambda inr: True, None, **how) == 1.0 and len(desk.drawn) == 4
+    assert OF.phone({"ep": "LOOKT"}, up(), s, wd, lambda: None, lambda inr: True, None, files=lambda: ["own_depth.onnx"], **how) == 0.0 and len(desk.drawn) == 4
