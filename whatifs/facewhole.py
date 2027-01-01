@@ -12,10 +12,10 @@ K_MOST = 1.38      # nearer than this a film's picture gets soft
 OVER = (0.0, .03, .06, .1, .15, .2, .26, .33)
 
 
-def rounds(im):
+def rounds(im, most=140):
     """Our own people's heads in a painting by their colour, their round and the ink of eyes and brows in it, also those its own edge cuts: [(x, y, r)], x and r parts of its width, y of its height."""
     W = 480; H = max(2, int(round(im.shape[0] * W / im.shape[1]))); s = cv2.cvtColor(cv2.resize(np.clip(im, 0, 255).astype(np.uint8), (W, H), interpolation=cv2.INTER_AREA), cv2.COLOR_BGR2HSV)
-    m = ((s[..., 0] >= 5) & (s[..., 0] <= 24) & (s[..., 1] >= 30) & (s[..., 1] <= 140) & (s[..., 2] >= 170)).astype(np.uint8); n, lab, st, _c = cv2.connectedComponentsWithStats(cv2.morphologyEx(m, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))); out = []; gy, gx = np.mgrid[0:H, 0:W]; dark = cv2.morphologyEx((s[..., 2] < 75).astype(np.uint8), cv2.MORPH_OPEN, np.ones((3, 3), np.uint8)) > 0
+    m = ((s[..., 0] >= 5) & (s[..., 0] <= 24) & (s[..., 1] >= 30) & (s[..., 1] <= most) & (s[..., 2] >= 170)).astype(np.uint8); n, lab, st, _c = cv2.connectedComponentsWithStats(cv2.morphologyEx(m, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))); out = []; gy, gx = np.mgrid[0:H, 0:W]; dark = cv2.morphologyEx((s[..., 2] < 75).astype(np.uint8), cv2.MORPH_OPEN, np.ones((3, 3), np.uint8)) > 0
     for k, (x, y, a, b, area) in enumerate(st[1:n], 1):
         side, top = int(x <= 1) - int(x + a >= W - 1), int(y <= 1) - int(y + b >= H - 1); d = max(a, b)      # a head at the painting's rim: its round goes on beyond it
         if d < 2 * LEAST_R * W or d > .8 * W or area < .4 * a * b or not (.55 < a / b < 1.8 or (side and a < b and a > .15 * b) or (top and b < a and b > .15 * a)): continue
@@ -26,12 +26,17 @@ def rounds(im):
     return out
 
 
+def _both(own, faces, hw):
+    """The heads found by their colour and the faces the look named that are none of these: [(x, y, r)], r in parts of the width. hw = the painting's height by its width."""
+    named = [(float(q[0]), float(q[1]), float(q[2] if len(q) > 2 else .13) * hw) for q in faces or ()]; return [*own, *(q for q in named if not any(np.hypot(q[0] - o[0], (q[1] - o[1]) * hw) < max(q[2], o[2]) for o in own))]
+
+
 def _tracks(L, eyes, times):
     """[[(x, y, r) or None at each of the times]] of every head of a painting, or of its clip."""
-    h, w = L.h, L.w; film = getattr(L, "film", None); known = [(float(q[0]), float(q[1]), float(q[2] if len(q) > 2 else .13) * h / w) for q in eyes or ()]
+    h, w = L.h, L.w; film = getattr(L, "film", None); known = _both((), eyes, h / w)
     def heads(im): own = rounds(im); return own
     if not film:
-        own = heads(L.rgb); own += [q for q in known if not any(np.hypot(q[0] - o[0], (q[1] - o[1]) * h / w) < max(q[2], o[2]) for o in own)]; return [[q] * len(times) for q in own]
+        own = _both(heads(L.rgb), eyes, h / w); return [[q] * len(times) for q in own]
     v = film["v"]; at = [min(len(v) - 1, max(0, int((max(0.0, t - film["t0"]) + film["skip"]) * film["rate"]))) for t in times]; pics = {n: np.clip(v[n], 0, 255).astype(np.uint8).copy() for n in dict.fromkeys(at)}; out = []
     found = {n: heads(im) for n, im in pics.items()}
     for i, n in enumerate(at):
@@ -115,6 +120,86 @@ def framed(plan, L, eyes=(), w=1920, h=1080):
     return (cam(best), round(float(cut0), 2), round(float(got[1]), 2)) if best is not own and got[1] + got[2] <= .5 * (cut0 + close0) and got[3] <= .1 else None
 
 
+# ------------------------------------------------------------------ a nearer view cut out of a painting (1 Jan 2027: a king lost his head and crown in the cut, a flame was cut off)
+NEAR_MOST, LONE_MOST, LONE_S, WHOLE_S, FREE = 1.6, 2.0, 2.5, 2.0, 1.12      # so much nearer at most; a face or a hand alone, and so long; the whole painting stands so long once a scene; under this it is a slow push, no nearer view
+ON_HEAD = re.compile(r"\b(?:crown|tiara|diadem|hat|helmet|helm|hood|cap|bonnet|turban|headdress|headscarf|veil|wreath|plume|horns?|antlers?|topknot|bun|halo)s?\b", re.I)
+THING = re.compile(r"\b(?:flames?|fire|candles?|torch(?:es)?|lanterns?|lamps?|match|letters?|notes?|pages?|maps?|scrolls?|books?|keys?|rings?|coins?|seals?|photographs?|signs?|trays?|glasses|cups?|hooks?|knife|knives|swords?|hands?|fists?|fingers?|crowns?)\b", re.I)
+
+
+def head_box(q, asp, high=False, beard=False):
+    """[x0, y0, x1, y1] of a head with what tells who it is: hair, beard, and a crown or a hat where one is worn. q = (x, y, r), r in parts of the painting's width; asp = its width by its height. It ends at the painting's own rim."""
+    x, y, r = q; s = r * asp; return [max(0.0, x - 1.25 * r), max(0.0, y - (2.4 if high else 1.5) * s), min(1.0, x + 1.25 * r), min(1.0, y + (1.9 if beard else 1.3) * s)]
+
+
+def allowed(heads, thing, want, secs, others=(), lone=False):
+    """The frame a nearer view of a painting may show. All boxes are [x0, y0, x1, y1] in parts of the painting. heads = those the view is about (wholly inside); thing = the box of what the scene is about, None = it is about no thing, "?" = it
+    is, and nobody knows where it is; want = the frame asked for; others = heads that are wholly inside or wholly outside, and no body stands there without its head; lone = a face or a hand alone. Nothing known, or no room = the whole painting."""
+    w, h = want[2] - want[0], want[3] - want[1]; near = 1 / max(w, h); a, b = w * near, h * near; c = ((want[0] + want[2]) / 2, (want[1] + want[3]) / 2); must = [list(q) for q in heads] + ([list(thing)] if isinstance(thing, (list, tuple)) else [])
+    lay = lambda x, y, z: [x - a / z / 2, y - b / z / 2, x + a / z / 2, y + b / z / 2]; most = min(near, LONE_MOST if lone and secs <= LONE_S else NEAR_MOST)
+    if thing == "?" or not must: most = 1.0
+    e = 1e-6; got = None
+    def lost(f):
+        bad = sum(max(0.0, f[0] - q[0]) + max(0.0, f[1] - q[1]) + max(0.0, q[2] - f[2]) + max(0.0, q[3] - f[3]) for q in must)
+        for q in others:
+            part = max(0.0, min(f[2], q[2]) - max(f[0], q[0])) * max(0.0, min(f[3], q[3]) - max(f[1], q[1])); size = (q[2] - q[0]) * (q[3] - q[1]); tall = q[3] - q[1]
+            if e < part < size - e: bad += .05 + min(part, size - part)
+            elif part <= e and q[3] <= f[1] + e and f[1] - q[3] < 3 * tall and min(f[2], q[2]) - max(f[0], q[0]) > .3 * (q[2] - q[0]): bad += .05      # a body whose head stands above the frame
+        return bad
+    for z in [most / 1.03 ** k for k in range(int(np.log(most) / np.log(1.03)) + 1)] + [1.0]:
+        xs, ys = ([min(1 - s / z / 2, max(s / z / 2, m))] + list(np.linspace(s / z / 2, 1 - s / z / 2, 25)) for s, m in ((a, c[0]), (b, c[1]))); best = min(((lost(lay(x, y, z)), (x - c[0]) ** 2 + (y - c[1]) ** 2, x, y) for x in xs for y in ys), key=lambda q: (round(q[0], 6), q[1])); got = lay(*best[2:], z)
+        if best[0] <= e: break
+    return [round(float(v), 5) for v in got]
+
+
+def _views(plan, L, times, w, h):
+    """(the frames [x0, y0, x1, y1] of the painting that the camera shows at those times, a camera's place and zoom for such a frame)."""
+    own, screen, _cam = _way(plan, L, times, w, h); ux, vx, uy, vy = screen(own); f0 = max(w / L.w, h / L.h); A, B = L.w * f0 / w * float(L.L.get("size", 1)), L.h * f0 / h * float(L.L.get("size", 1)); sh = L.L.get("shift", [0, 0])
+    def key(f): z = min(1 / (A * (f[2] - f[0])), 1 / (B * (f[3] - f[1]))); return [round((f[0] + f[2]) / 2 * A + .5 - .5 * A + sh[0], 4), round((f[1] + f[3]) / 2 * B + .5 - .5 * B + sh[1] * w / h, 4), round(max(1.0, z), 4)]
+    return [[-ux[i] / vx[i], -uy[i] / vy[i], (1 - ux[i]) / vx[i], (1 - uy[i]) / vy[i]] for i in range(len(times))], key
+
+
+def nearer(plan, L, tracks, times, w, h):
+    """The camera of a view that stands nearer than its painting, by the law above, or None: it is no nearer view, or right as it is. A nearer view that is its scene's only one (plan["alone"]) ends on the whole painting."""
+    F, key = _views(plan, L, times, w, h); near = [1 / max(f[2] - f[0], f[3] - f[1]) for f in F]; asp = L.w / L.h; T0, secs = float(times[0]), float(plan["secs"])
+    if max(near) <= FREE: return None
+    boxes = []
+    for t in tracks:      # the whole way of a head that stands or only sways; whoever walks crosses the edge by right
+        q = [t[i] for i in range(len(t)) if t[i] and t[i][2] >= LEAST_R and any(0 <= j < len(t) and t[j] and np.hypot(t[i][0] - t[j][0], t[i][1] - t[j][1]) < STILL for j in (i - 1, i + 1))]
+        if q: b = [head_box(x, asp, plan.get("high"), plan.get("beard")) for x in q]; boxes.append([min(x[0] for x in b), min(x[1] for x in b), max(x[2] for x in b), max(x[3] for x in b)])
+    thing = plan.get("thing"); inside = lambda q, f: f[0] <= (q[0] + q[2]) / 2 <= f[2] and f[1] <= (q[1] + q[3]) / 2 <= f[3]; ends = (F[0], F[-1]); mine = [q for q in boxes if any(inside(q, f) for f in ends)]; rest = [q for q in boxes if q not in mine]
+    if not boxes and not thing and not plan.get("who"): thing = [.5, .5, .5, .5]; free = True      # a place without anybody: nothing can be cut, only the measure holds
+    else: free = False
+    if free: got = [f if n <= NEAR_MOST else allowed((), [(f[0] + f[2]) / 2, (f[1] + f[3]) / 2] * 2, f, secs) for f, n in zip(ends, (near[0], near[-1]))]
+    else: got = [f if n <= 1.02 else allowed(mine, thing, f, secs, rest) for f, n in zip(ends, (near[0], near[-1]))]
+    moved = max(abs(x - y) for f, g in zip(ends, got) for x, y in zip(f, g)) > .004; a, b = key(got[0]), key(got[1]); back = bool(plan.get("alone")) and secs >= WHOLE_S + 1.6 and min(1 / max(g[2] - g[0], g[3] - g[1]) for g in got) > 1.02
+    if not moved and not back: return None
+    if not getattr(L, "film", None) and a == b and a[2] <= 1.02: b = [*b[:2], 1.05]      # a still painting is never a frozen picture
+    at = lambda t: round(float(t), 3)
+    if back: return {"keys": [[0.0, *a, 0], [at(secs - WHOLE_S - 1.0), *b, 0, "io"], [at(secs - WHOLE_S), .5, .5, 1.0, 0], [at(secs), .5, .5, 1.0 if getattr(L, "film", None) else 1.03, 0]]}
+    return {"keys": [[0.0, *a, 0, "io"], [at(secs), *b, 0]]}
+
+
+SEEN = ".faces.json"      # beside a silent film of a Short: where every face stands in it, so that no letter is laid on its eyes
+def seen(plan, layers):
+    """[(seconds from the view's start, x, y, r)] of every face this view shows, as the finished camera shows it, x and r parts of the picture's width, y of its height; None = the view is not one painting alone: look at the drawn picture."""
+    from whatifs import paintlive as PL
+    pictures = [L for L in layers if not isinstance(L, dict)]
+    if plan.get("cuts") or len(pictures) != 1 or type(pictures[0]) is not PL.Layer or "path" in pictures[0].L or not plan.get("secs"): return None
+    L, w, h = pictures[0], int(plan.get("w") or 1920), int(plan.get("h") or 1080); T0 = float((plan.get("span") or [0])[0]); times = np.linspace(T0, T0 + float(plan["secs"]), STEPS); out = []
+    F = _views(plan, L, times, w, h)[0]; tracks = _tracks(L, plan.get("faces") or (), times)
+    for t in tracks: out += [(float(at - T0), float((q[0] - f[0]) / (f[2] - f[0])), float((q[1] - f[1]) / (f[3] - f[1])), float(q[2] / (f[2] - f[0]))) for at, f, q in zip(times, F, t) if q]
+    return [q for q in out if -.1 < q[1] < 1.1 and -.1 < q[2] < 1.1] if tracks else None
+
+
+def crop(im, near, at=(.5, .45), said="", faces=(), people=0):
+    """A picture cut nearer and back at its size, by the same law; said = what is known of who and what is in it; faces = every face the look named ([x, y, r], r in parts of its height), people = how many of ours are in it. Only the look can say that
+    nobody was missed (by colour alone a hand passes for a head, and a shaded head for none: 13 paintings of 1 Jan): fewer faces named than people, or a thing named whose place nobody knows = the whole picture."""
+    if len(faces) < max(1, int(people or 0)): return im
+    h, w = im.shape[:2]; x, y = (min(1 - .5 / near, max(.5 / near, float(v))) for v in at[:2]); want = [x - .5 / near, y - .5 / near, x + .5 / near, y + .5 / near]; boxes = [head_box(q, w / h, bool(ON_HEAD.search(said)), "beard" in said.lower()) for q in _both(rounds(im), faces, h / w)]
+    mine = [q for q in boxes if want[0] <= (q[0] + q[2]) / 2 <= want[2] and want[1] <= (q[1] + q[3]) / 2 <= want[3]]; f = allowed(mine, "?" if THING.search(said) else None, want, 9.0, [q for q in boxes if q not in mine]); x0, y0, x1, y1 = int(f[0] * w), int(f[1] * h), int(np.ceil(f[2] * w)), int(np.ceil(f[3] * h))
+    return im if f[2] - f[0] > .99 else cv2.resize(im[max(0, y0):y1, max(0, x0):x1], (w, h), interpolation=cv2.INTER_CUBIC)
+
+
 COMES = re.compile(r"\b(?:walk|step|run|come|rush|burst|fly|fall|crash|slide|swim|ride|lean|peek|look|climb|creep|jump|leap|roll|sail|float)(?:s|es|ing)?\s+(?:back\s+)?(?:in|into|out|past|through)\b|\b(?:enter|leave|vanish|throw|hurl|fling|toss|drag|push|pull|knock|sweep)(?:s|es|ing)?\b", re.I)
 
 
@@ -122,12 +207,19 @@ def known(plans, at, script):
     """The plans with what the film knows of their painting: "faces" (every face with eyes the look named) and "edge" (in this scene somebody comes in, goes or is thrown: there the picture's edge belongs to the deed). at = the shot of each plan."""
     painted = (script or {}).get("painted") or {}; shots = painted.get("shots") or []; by = {os.path.basename(str(f.get("pic"))): f for f in (painted.get("fields") or {}).values() if isinstance(f, dict) and f.get("pic")}; out = []
     for P, i in zip(plans, at):
-        L = next((l for l in (P or {}).get("layers") or [] if isinstance(l, dict) and l.get("pic")), None) if isinstance(P, dict) else None
+        L = next((l for l in P.get("was") or P.get("layers") or [] if isinstance(l, dict) and l.get("pic")), None) if isinstance(P, dict) else None      # under a clip too it is the painting that is known
         if L is None: out.append(P); continue
         f = by.get(os.path.basename(str(L["pic"]))) or {}; faces = [[float(v) for v in q[:3]] for q in (f.get("eyes") or f.get("faces") or [f.get("face"), f.get("face2")]) if isinstance(q, (list, tuple)) and len(q) >= 2]
         s = shots[i] if isinstance(i, int) and 0 <= i < len(shots) and isinstance(shots[i], dict) else {}; told = " ".join(str(g.get("does") or "") for g in (s.get("flow") or {}).get("goes") or [] if isinstance(g, dict))
-        out.append({**P, **({"faces": faces} if faces else {}), **({"edge": True} if COMES.search(told) else {})})
+        who = [x for x in (s.get("flow") or {}).get("who") or [] if isinstance(x, dict)]; looks = " ".join(str(x.get(k) or "") for x in who for k in ("called", "look", "clothes")) + " " + str((s.get("flow") or {}).get("worn") or "")
+        near = bool(L.get("closer")) or bool(P.get("again")); only = bool(L.get("closer")) and sum(j == i for j in at) == 1      # a borrowed painting looked at nearer, and its scene has no other view
+        out.append({**P, **({"faces": faces} if faces else {}), **({"edge": True} if COMES.search(told) else {}), **({k: v for k, v in (("who", bool(who)), ("high", bool(ON_HEAD.search(looks))), ("beard", "beard" in looks.lower()), ("thing", "?" if THING.search(told) else ""), ("alone", only)) if v} if near else {})})
     return out
+
+
+def may_near(x, i, script):
+    """May this scene's deed be shown once more, nearer: every head in it has a place the look named, and it is about no thing whose place nobody knows. Else the repeat would be the very same picture."""
+    q = known([{**x, "again": True}], [i], script)[0]; return bool(q.get("faces")) and not q.get("thing")
 
 
 def settle(plan, layers, ep=""):
@@ -136,8 +228,11 @@ def settle(plan, layers, ep=""):
     from whatifs import paintlive as PL
     try:
         pictures = [L for L in layers if not isinstance(L, dict)]
-        if plan.get("edge") or plan.get("cuts") or len(pictures) != 1 or type(pictures[0]) is not PL.Layer or "path" in pictures[0].L or not plan.get("secs"): return plan
-        got = framed(plan, pictures[0], plan.get("faces") or (), int(plan.get("w") or 1920), int(plan.get("h") or 1080))
-        if got: plan["cam"] = got[0]
+        if plan.get("cuts") or len(pictures) != 1 or type(pictures[0]) is not PL.Layer or "path" in pictures[0].L or not plan.get("secs"): return plan
+        L, w, h = pictures[0], int(plan.get("w") or 1920), int(plan.get("h") or 1080)
+        if not plan.get("edge") and (got := framed(plan, L, plan.get("faces") or (), w, h)): plan["cam"] = got[0]
+        if plan.get("who") or plan.get("thing") or plan.get("alone"):      # a nearer view of a scene of ours: last, for it only ever shows more
+            T0 = float((plan.get("span") or [0])[0]); times = np.linspace(T0, T0 + float(plan["secs"]), STEPS); cam = nearer(plan, L, _tracks(L, plan.get("faces") or (), times), times, w, h)
+            if cam: plan["cam"] = {**{k: v for k, v in (plan.get("cam") or {}).items() if k == "word"}, **cam}
     except Exception as e: print(f"[WARN] a view keeps its planned camera ({type(e).__name__}: {str(e)[:120]})", flush=True)
     return plan

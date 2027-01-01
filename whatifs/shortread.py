@@ -138,15 +138,57 @@ def without_hook(gs, hook, until):
     run = {k for _b, k in said[i:i + n]}; whole = {k for k in run if all(i <= x < i + n for x, (_b, q) in enumerate(said) if q == k)}; return [g for k, g in enumerate(gs) if k not in whole]
 
 
-def events(said, fits, size_of, base, hero=(), hook="", until=0.0, light=True):
-    """The caption lines of the .ass file. size_of(text, most) = the size at which it holds its one line."""
+# ------------------------------------------------------------------ no letter on a face's eyes (1 Jan 2027: a Short's last words stood over a god's eyes, where the joke was)
+EYE_X, EYE_UP, EYE_DOWN = .95, .7, .4      # brows and eyes of a head, in parts of its half width: so far to each side, over and under its middle
+TOP_ROW, LOW_ROW = 173, 1497      # no letter of ours over or under these rows of 1920: the top 9 % and the bottom 22 % belong to the apps
+LESS = (1.0, .8, .62)      # only where no row is free of eyes a line is set so much smaller
+def eyes(silent, secs):
+    """[(second, [x0, y0, x1, y1])]: the brows and eyes of every face of a Short, in its own pixels. From what its drawing wrote down (facewhole.seen); a silent film without it is looked at, by our people's own colour. Never raises: nothing known = no eyes."""
+    import json, os
+    from whatifs import facewhole as FW, scenecut as SC
+    W, H = SC.SIZE; got = []
+    try:
+        if not silent or not os.path.exists(silent): return []
+        if os.path.exists(silent + FW.SEEN):
+            with open(silent + FW.SEEN, encoding="utf-8") as f: got = json.load(f)
+        else: got = [(k / 2, *q) for k, im in enumerate(_frames(silent, 360, 640, 2, secs, "bgr24")) for q in FW.rounds(im, 175)]
+        return [(float(t), [x * W - EYE_X * r * W, y * H - EYE_UP * r * W, x * W + EYE_X * r * W, y * H + EYE_DOWN * r * W]) for t, x, y, r in got]
+    except Exception as e:
+        from whatifs.core import log, scrub
+        log(f"where the eyes of a Short stand is not known ({type(e).__name__}: {scrub(e)[:100]}): its letters keep their rows", "WARN"); return []
+
+
+def _meets(a, b): return a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3]
+def free_foot(E, wide, tall, foot, sky=False):
+    """The lower edge at which words of this size meet none of the boxes E: the wanted one, else the nearest to it (sky = the highest), or None."""
+    from whatifs import scenecut as SC
+    W = SC.SIZE[0]; rows = range(TOP_ROW + int(np.ceil(tall)), LOW_ROW + 1, 12); free = lambda f: not any(_meets([(W - wide) / 2, f - tall, (W + wide) / 2, f], q) for q in E)
+    return next((f for f in (*(() if sky else (foot,)), *sorted(rows, key=lambda f: f if sky else abs(f - foot))) if free(f)), None)
+
+
+def off_eyes(rows, E, wide_of, foot, taken=None, until=0.0):
+    """[(lower edge, size)] for the captions of one line of speech [(from, to, text, size)]: all in one row, so that nothing jumps; the wanted row where no eyes are in it, else the nearest free one, else each for itself, else smaller. taken = the hook's own box while it stands (until)."""
+    def one(rs, k):
+        B = [q for t, q in E if rs[0][0] - .3 <= t <= rs[-1][1] + .3] + ([taken] if taken and rs[0][0] < until else []); s = [int(r[3] * k) for r in rs]
+        f = free_foot(B, max(wide_of(r[2], z) for r, z in zip(rs, s)), max(s), foot); return None if f is None else [(f, z) for z in s]
+    for k in LESS:
+        if (got := one(rows, k)) or all(got := [one([r], k) for r in rows]): return got if isinstance(got[0], tuple) else [q[0] for q in got]
+    return [(foot, int(r[3] * LESS[-1])) for r in rows]
+
+
+def events(said, fits, size_of, base, hero=(), hook="", until=0.0, light=True, place=None):
+    """The caption lines of the .ass file. size_of(text, most) = the size at which it holds its one line; place(the captions of one line of speech) = [(the margin under each, 0 = the style's own; its size)] (off_eyes)."""
     from whatifs import shortab as AB
-    out = []
+    out, rows, laid = [], [], {}
     for g in without_hook(groups(said, fits, hero), hook, until):
-        ws = [AB._clean(t["w"]).upper() for t in g["tokens"]]; words = " ".join(ws); s = size_of(words, round(base * ALONE_PX / CAP_PX) if g["alone"] else base); rgb = g["rgb"]
+        words = " ".join(AB._clean(t["w"]).upper() for t in g["tokens"]); rows.append((g["unit"], (g["a"], g["e"], words, size_of(words, round(base * ALONE_PX / CAP_PX) if g["alone"] else base))))
+    for n in dict.fromkeys(u for u, _r in rows) if place else ():
+        mine = [r for u, r in rows if u == n]; laid.update({r[:3]: q for r, q in zip(mine, place(mine))})
+    for g in without_hook(groups(said, fits, hero), hook, until):
+        ws = [AB._clean(t["w"]).upper() for t in g["tokens"]]; words = " ".join(ws); s = size_of(words, round(base * ALONE_PX / CAP_PX) if g["alone"] else base); rgb = g["rgb"]; low, s = laid.get((g["a"], g["e"], words), (0, s))
         if light and g["lit"] is not None: ws[g["lit"]] = "{\\1c%s}%s{\\1c%s}" % (colour(GOLD), ws[g["lit"]], colour(WHITE))
         tint = "{\\1c%s}" % colour(rgb) if rgb != WHITE else ""      # apart: the machines' Python 3.11 reads no backslash inside an f-string
-        out.append(f"Dialogue: 1,{AB._ts(g['a'])},{AB._ts(g['e'])},Cap,,0,0,0,,{AB._fs(s, base)}{tint}{' '.join(ws)}")
+        out.append(f"Dialogue: 1,{AB._ts(g['a'])},{AB._ts(g['e'])},Cap,,0,0,{low},,{AB._fs(s, base)}{tint}{' '.join(ws)}")
     return out
 
 
@@ -172,13 +214,13 @@ def face_up_there(silent, until):
     return False
 
 
-def hook(text, path):
+def hook(text, path, box=None):
     """The hook in its rows, white, one word gold, no box behind it. (its words, [x0, y0, x1, y1])"""
     from PIL import Image, ImageDraw
     from whatifs import drawn as DR, scenecut as SC
     W, H = SC.SIZE; clean = SC._clean_hook(text, 6); im = Image.new("RGBA", SC.SIZE, (0, 0, 0, 0)); d = ImageDraw.Draw(im)
     if not clean: im.save(path); return "", [0.0] * 4
-    ws = [t["w"] for t in shown([{"w": w, "s": 0, "e": 0} for w in clean.split()])]; T = shown([{"w": w, "s": 0, "e": 0} for w in clean.split()]); gold = lit(T); top, foot = HOOK_BOX
+    ws = [t["w"] for t in shown([{"w": w, "s": 0, "e": 0} for w in clean.split()])]; T = shown([{"w": w, "s": 0, "e": 0} for w in clean.split()]); gold = lit(T); top, foot = box or HOOK_BOX
     splits = [[ws]] + [[ws[:k], ws[k:]] for k in range(1, len(ws))]; best = None
     for rows in splits:      # one line or two, whichever stands larger
         for size in range(190, 40, -4):

@@ -500,14 +500,14 @@ def painting(f, wd, k):
     for name in names[:4]:
         pic = str(painted["fields"][name]["pic"])
         try:
-            if SK._fetch(os.path.basename(pic), out) and good(out): return out
+            if SK._fetch(os.path.basename(pic), out) and good(out): _keep_faces(out, painted["fields"][name]); return out
         except Exception as x: log(f"joined film: a painting of {fid} did not come from the store: {scrub(x)[:100]}", "WARN", fid)
         for sh in painted.get("sheets") or []:
             if not isinstance(sh, dict) or name not in [str(x.get("name")) for x in sh.get("fields") or [] if isinstance(x, dict)]: continue
             sub = os.path.join(wd, f"sheet{k}"); os.makedirs(sub, exist_ok=True)
             try: SF._back({"id": fid}, sub, f"paint-{sh.get('id')}")
             except Exception as x: log(f"joined film: a painted sheet of {fid} did not come down: {scrub(x)[:100]}", "WARN", fid); continue
-            if good(os.path.join(sub, pic)): return os.path.join(sub, pic)
+            if good(os.path.join(sub, pic)): _keep_faces(os.path.join(sub, pic), painted["fields"][name]); return os.path.join(sub, pic)
     at = 0.25 * f["cut"]
     if names:
         spans = PF.shot_times(rec, rec); shots = painted.get("shots") or []
@@ -529,21 +529,52 @@ def lettered(size, words, *, tall=0.46, wide=0.84, at=(0.5, 0.5), ink=(255, 244,
     """The words in the films' own lettering (drawn.font) on nothing: as large as they fit into the share `tall` and `wide` of the picture, in one to four lines round `at`, no letter taller than `most` of it."""
     from PIL import Image, ImageDraw
     from whatifs import drawn as DR
-    w, h = size; im = Image.new("RGBA", size, (0, 0, 0, 0)); d = ImageDraw.Draw(im); ws = words.split(); best = (0, [words])
+    w, h = size; im = Image.new("RGBA", size, (0, 0, 0, 0)); d = ImageDraw.Draw(im); ws = words.split(); best = (0, 0, [words])
     for n in range(1, min(4, len(ws)) + 1):
         for cuts in itertools.combinations(range(1, len(ws)), n - 1):
             ls = [" ".join(ws[a:b]) for a, b in zip((0, *cuts), (*cuts, len(ws)))]; f = DR.font(100); px = int(100 * min(wide * w / max(d.textlength(x, font=f) for x in ls), tall * h / (1.25 * 100 * n), most * h / 100))
-            if px > best[0]: best = (px, ls)
-    px, ls = best; f = DR.font(max(8, px)); step = 1.25 * px; x, y = at[0] * w, at[1] * h - step * (len(ls) - 1) / 2
+            if (px, even := -max(d.textlength(x, font=f) for x in ls)) > best[:2]: best = (px, even, ls)      # of two that are as large, the one whose lines are as long as each other
+    px, _even, ls = best; f = DR.font(max(8, px)); step = 1.25 * px; x, y = at[0] * w, at[1] * h - step * (len(ls) - 1) / 2
     for i, t in enumerate(ls): d.text((x, y + i * step), t, font=f, fill=(*ink, 255), anchor="mm", stroke_width=max(1, px // 14), stroke_fill=(23, 15, 28, 255))
     return im
+
+def _keep_faces(pic, field):
+    """The faces the first look named in a painting, kept beside its file for the card that writes on it."""
+    from whatifs import facewhole as FW
+    faces = [[float(v) for v in q[:3]] for q in field.get("eyes") or field.get("faces") or [field.get("face"), field.get("face2")] if isinstance(q, (list, tuple)) and len(q) >= 2]
+    with open(pic + FW.SEEN, "w", encoding="utf-8", newline="\n") as f: json.dump(faces, f)
+
+CARD_ROWS = ((0.46, 0.5), (0.36, 0.25), (0.36, 0.76), (0.24, 0.17), (0.24, 0.84), (0.15, 0.12), (0.15, 0.89))      # (share of the picture's height, the middle of the words): as large as ever in the middle, else the sky, else the ground, else smaller
+def _eyes_in(pic, size, zooms=(1.0,)):
+    """The boxes of everybody's brows and eyes in a painting laid out to this size, at each of these zooms: from the look, and by our people's own colour. Cannot be read = none."""
+    import numpy as np
+    from whatifs import facewhole as FW, shortread as RD
+    w, h = size; E = []
+    try:
+        im = np.asarray(_wide(pic, 960, round(960 * h / w)))[..., ::-1]; E = [(x, y, r) for x, y, r in FW.rounds(np.ascontiguousarray(im), 175)]
+        if os.path.exists(pic + FW.SEEN):
+            with open(pic + FW.SEEN, encoding="utf-8") as f: E = FW._both(E, json.load(f), h / w)
+    except Exception as x: log(f"a card's faces are not known ({scrub(x)[:100]}): its words stand where they always did", "WARN")
+    grow = lambda v, s: 0.5 + (v - 0.5) * s; B = [[(grow(x, s) - RD.EYE_X * r * s) * w, grow(y, s) * h - RD.EYE_UP * r * s * w, (grow(x, s) + RD.EYE_X * r * s) * w, grow(y, s) * h + RD.EYE_DOWN * r * s * w] for x, y, r in E for s in zooms]; return B
+
+def _over(im, B):
+    a = im.getbbox() or (0, 0, 0, 0); return sum(max(0, min(a[2], q[2]) - max(a[0], q[0])) * max(0, min(a[3], q[3]) - max(a[1], q[1])) for q in B)
+
+def off_the_eyes(pic, words, size):
+    """1 Jan 2027: a card's words where nobody's eyes are, over the whole slow movement of its painting. A painting of nobody, or one that cannot be read = the middle, as before."""
+    B = _eyes_in(pic, size, (1.0, 1.1)); best = None
+    for tall, y in CARD_ROWS:
+        im = lettered(size, words, tall=tall, at=(0.5, y)); over = _over(im, B)
+        if best is None or over < best[0]: best = (over, im)
+        if not over: break
+    return best[1]
 
 def _card(pic, words, out, frames, fps, light=1.0, close=False):
     """A painting in slow motion with the words on it, out of the dark and into the dark; close = the last one, going dark over its whole second half."""
     import cv2, numpy as np
     from whatifs import comicshots as CS
     w, h = SIZE; W, H_ = round(w * 1.2), round(h * 1.2); base = np.ascontiguousarray(np.asarray(_wide(pic, W, H_)))
-    let = np.asarray(lettered((w, h), words), np.float32); ink, a = let[..., :3], let[..., 3:] / 255
+    let = np.asarray(off_the_eyes(pic, words, (w, h)), np.float32); ink, a = let[..., :3], let[..., 3:] / 255
     from whatifs import truecolour as TC
     err = open(out + ".log", "w+b")
     pr = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{w}x{h}", "-r", str(fps), "-i", "-", "-vf", TC.CODED, *CS._code(fps), out], stdin=subprocess.PIPE, stderr=err)
@@ -568,6 +599,16 @@ def _card_sound(out, frames, fps, want, name):
     lu = AB.loudness(out)[0]; g = 10 ** ((want - CARD_UNDER - lu) / 20) if lu is not None and lu > -60 else 0.3
     sf.write(out, np.repeat((y * g).clip(-0.5, 0.5)[:, None], 2, 1).astype(np.float32), RATE)
 
+COVER_ROWS = ((0.42, 0.34, 0.25, 0.71), (0.30, 0.17, 0.20, 0.88), (0.30, 0.17, 0.16, 0.40), (0.30, 0.62, 0.20, 0.88), (0.22, 0.13, 0.14, 0.91), (0.22, 0.68, 0.14, 0.90), (0.22, 0.13, 0.12, 0.30))      # the length: its share of the height, its middle; the words under it: the same
+def _cover_letters(pic, size, a, b):
+    """The two lines of a joined film's cover off everybody's eyes: as ever, else sky and ground, else both in the sky or both low, smaller only at the end."""
+    B = _eyes_in(pic, size); best = None
+    for t1, y1, t2, y2 in COVER_ROWS:
+        one = lettered(size, a, tall=t1, wide=0.9, at=(0.5, y1), ink=(255, 210, 63), most=0.32); two = lettered(size, b, tall=t2, wide=0.8 if y2 < 0.8 else 0.68, at=(0.5, y2), most=0.2); over = _over(one, B) + _over(two, B)      # low in the picture the time stands on the right
+        if best is None or over < best[0]: best = (over, one, two)
+        if not over: break
+    return best[1:]
+
 def night_covers(p, pics, sec, wd, night=True):
     """The joined film's two covers: a painting of each of its two best films with the true length on it; for the night gone dark and blue."""
     import numpy as np
@@ -576,7 +617,7 @@ def night_covers(p, pics, sec, wd, night=True):
     for k, pic in enumerate(pics[:2], 1):
         im = np.asarray(_wide(pic, w, h), np.float32); grey = im.mean(2, keepdims=True); im = (0.6 * im + 0.4 * grey) * np.float32([0.42, 0.50, 0.72]) * edge if night else im * edge
         im = Image.fromarray(im.clip(0, 255).astype(np.uint8)).convert("RGBA")
-        im.alpha_composite(lettered((w, h), span(sec).upper(), tall=0.42, wide=0.9, at=(0.5, 0.34), ink=(255, 210, 63), most=0.32)); im.alpha_composite(lettered((w, h), "TO FALL ASLEEP" if night else "WHAT IF STORIES", tall=0.25, wide=0.8, at=(0.5, 0.71), most=0.2))
+        for let in _cover_letters(pic, (w, h), span(sec).upper(), "TO FALL ASLEEP" if night else "WHAT IF STORIES"): im.alpha_composite(let)
         out.append(os.path.join(wd, f"cover{k}.jpg")); im.convert("RGB").save(out[-1], quality=93)
     return out
 

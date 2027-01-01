@@ -611,6 +611,16 @@ def sized(blows, spans):
     return blows
 
 
+LAND_S = 1.2      # a blow ordered so near the second at which the deed lands is that deed's own
+def on_landings(heard, lands):
+    """The ordered blows laid on the seconds at which the deeds land in the picture: each landing takes the nearest blow, once. Where none was ordered, great_blows lays one."""
+    free = [h for h in heard if re.search(BLOWS, str(h["name"])) and not re.search(MOUTHS, str(h["name"]))]
+    for t in lands:
+        h = min((h for h in free if abs(h["t"] - t) <= LAND_S), key=lambda h: abs(h["t"] - t), default=None)
+        if h: h["t"] = t; free.remove(h)
+    return heard
+
+
 def great_blows(times, blows, quiet=()):
     """The strikes of the picture (seconds) given to the blows laid there: the nearest one becomes great, or a thud is laid where the picture strikes and nothing sounds. A strike in a silence of the voice (quiet = [(from, to)]) goes before the ones
     around it: there alone it is heard whole. Returns the seconds of the great ones."""
