@@ -47,11 +47,9 @@ def test_a_film_whose_job_was_killed_at_the_machine_is_never_locked(moving, cloc
     assert next(t for t in at if t >= FM.DEAD_H) < FM.DEAD_H + 2, at      # the next visit after its row can be settled, not twenty hours later: one film is made at a time
     assert asked and at[-1] >= 7 and (r["state"], r["why"], float(r["usd"])) == ("closed", FM.KILLED, used) and not p.get("still"), (at, said, asked, r)      # its row stood at its most: the film was locked at its second visit, with no clip made
     if whole: assert PA.share(s["painted"]["plans"], s["painted"]["alive"]) == 1.0 and "alive_held" not in p; return
-    assert 0 < asked[-1][1] < 30 and p["alive_killed"] == 2.0 and p["alive_held"]["why"] in said[-1] and "killed job" in said[-1] and not quiet      # what the killed job used is truly gone: held with what it has, he is not told that it stays private
-    done = []; monkeypatch.setattr(CF, "_voice_paid", lambda q: True); monkeypatch.setattr(CF, "_lay_aside", lambda q, why, t: done.append(why) or {"ok": False}); late = core.parse_iso(p["alive_held"]["since"]) + dt.timedelta(hours=PA.HELD_MOST_H)
-    assert CF._waited_out(p, said[-1], late) and len(done) == 1
-    back = {"kept": "LOOKT", "laid": core.iso(T0)}; monkeypatch.setattr(CF, "papers", lambda: [({"id": "LOOKT", "short_id": "none: laid aside"}, p), ({"id": "M", "short_id": "made: M"}, {"id": "M", "closed": core.iso(late)})])
-    assert not CF._its_turn_again(back, late); setting("PAINT_ALIVE_USD", "3.0"); assert CF._its_turn_again(back, late); p.pop("alive_killed"); setting("PAINT_ALIVE_USD", "0"); assert CF._its_turn_again(back, late)      # it takes nobody's place for a day while nothing new can come of it
+    assert 0 < asked[-1][1] < 30 and p["alive_killed"]["own"] == "" and p["alive_killed"]["lacks"] > 0 and p["alive_held"]["why"] in said[-1] and "killed job" in said[-1] and not quiet      # what the killed job used is truly gone: held with what it has, he is not told that it stays private
+    done = []; monkeypatch.setattr(CF, "_voice_paid", lambda q: True); monkeypatch.setattr(CF, "_lay_aside", lambda q, why, t: done.append(why) or {"ok": False}); late = core.parse_iso(p["alive_held"]["since"])
+    assert CF._waited_out(p, said[-1], late) and len(done) == 1      # at once: what comes of it is in tests/test_killed_ways_1jan.py
 
 
 def test_a_killed_jobs_row_is_settled_by_the_meter_and_its_paid_part_is_booked(clock, setting, monkeypatch):

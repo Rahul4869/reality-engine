@@ -110,7 +110,7 @@ def _films(now):
     if not G.long_first(): return OFF
     top, pace = G.comic_month(), CF.week_most(now); due, have = min(top, pace * now.day // 7), CF.begun(now); done = "nothing"
     if now.day <= 7: have += sum(1 for r, d in CF.papers() if CF._alive(r) and (t := parse_iso(d.get("begun") or r.get("ts"))) and dt.timedelta(0) < now.replace(day=1, hour=0, minute=0, second=0, microsecond=0) - t <= dt.timedelta(days=7))      # 30 Dec 2026: films begun in the last week of the month before are this week's films; without them the first days of a month cried "behind"
-    dropped = sum(1 for r, d in CF.papers() if str(r.get("short_id") or "").startswith("none") and (t := parse_iso(d.get("begun") or r.get("ts"))) and (t.year, t.month) == (now.year, now.month))
+    dropped = sum(1 for r, d in CF.papers() if str(r.get("short_id") or "").startswith("none") and not d.get("alive_killed") and (t := parse_iso(d.get("begun") or r.get("ts"))) and (t.year, t.month) == (now.year, now.month))
     if due - have > 1:
         done = _why_not(now) or _ask_door(now, "the next film")
         extra = f"; {dropped} started and dropped this month" if dropped else ""

@@ -1680,7 +1680,8 @@ def _run(lid, now):
         else:
             st["picks"] = int(st.get("picks") or 0) + 1; _keep(lid, st, now)      # counted before the choice: one that breaks here never holds the other films' Shorts up for ever
             c = None
-            queued = [x for x in st.get("plan") or [] if x.get("scene") not in taken]
+            from whatifs import onestart as ONE
+            queued = [x for x in ONE.still(script, voice, st.get("plan") or []) if x.get("scene") not in taken]
             if queued:
                 c = queued[0]; st["plan"] = queued[1:]
             else:
@@ -1708,8 +1709,8 @@ def _run(lid, now):
     ok, why = DOOR.may_start("short", now, form=STR.FORM, scene=True)
     if ok: ok, why = SH._budget_ok(0.0, now)      # a scene costs no rupee of its own; the month's room for a Short is asked as for every Short
     if ok and not p.get("alive_asked"):      # fewer Shorts, never still ones: none is begun whose pictures the machine could not move
-        from whatifs import governor as G, paintalive as PA
-        if PA.by_machine() and G.long_first() and PA.short_usd() < PA.SHORT_USD - 1e-9: ok, why = False, "the month's machine money is the long films': no moving Short today"
+        from whatifs import governor as G, onestart as ONE, paintalive as PA
+        if PA.by_machine() and G.long_first() and PA.short_usd() < PA.SHORT_USD - 1e-9 and not ONE.waiting(p): ok, why = False, "the month's machine money is the long films': no moving Short today"
     if not ok: log(f"scene of {lid}: no room for a Short now: {scrub(why)[:200]}", "INFO", lid); return {"ok": False, "skipped": "no room", "why": str(why)[:200], "id": ep}
     if p["tries"] >= TRIES: return _closed(lid, st, p, now, {"ok": False, "id": ep, "why": f"{TRIES} tries did not finish it"}, failed=True, wd=wd)
     p["tries"] += 1; _keep(lid, st, now)

@@ -453,16 +453,18 @@ def _eye(prompt): return _named(LOOK_SYSTEM, "painted film" in str(prompt).split
 STILLS, GRID = 24, (6, 4)       # one page of so many stills, so many across and down, each at SIDE
 LOOK_SYSTEM = "You look for what is broken in a drawn comic film. Reply with the JSON only."
 STILLS_Q = ("These are 24 numbered stills of ONE drawn comic film, in its order. Name ONLY what is broken in a still: an arm or a leg that is broken or bent the wrong way, a face left empty, "
-            "a word on the picture that cannot be read. Name nothing else. Beside that, in a second list \"misfit\", name at most five moments where a face, a gesture, a movement or the light contradicts what is said or done at that moment; say what it should be in a few words. "
-            "Answer ONLY with this JSON: {\"broken\": [{\"still\": <its number>, \"what\": \"<a few words>\"}], \"misfit\": [{\"still\": <its number>, \"is\": \"<what contradicts>\", \"should\": \"<what it should be>\"}]}; empty lists when none.")
+            "a word on the picture that cannot be read. Name nothing else. Beside that, in a second list \"misfit\", name at most five moments where a face, a gesture, a movement or the light contradicts what is said or done at that moment; say what it should be in a few words. In \"in\" say where the fault lies: \"painting\" when somebody or something looks wrong from the first picture of its scene on, \"picture\" when it is the movement, the face or the light. "
+            "Answer ONLY with this JSON: {\"broken\": [{\"still\": <its number>, \"what\": \"<a few words>\", \"in\": \"<painting or picture>\"}], \"misfit\": [{\"still\": <its number>, \"is\": \"<what contradicts>\", \"should\": \"<what it should be>\", \"in\": \"<painting or picture>\"}]}; empty lists when none.")
 WATCH_Q = ("This is ONE drawn comic film with its sound, from its first second to its last. Say ONLY what is broken in it, and at which second: a drawing that breaks, a word on the picture that cannot be read, "
-           "a voice or a sound that breaks off or jumps. Name nothing else. Beside that, in a second list \"misfit\", name at most five moments where a face, a gesture, a movement, the light or a sound contradicts what is said or done at that moment: a sound of the wrong kind, a sound too early or too late; say what it should be in a few words. "
-           "Answer ONLY with this JSON: {\"broken\": [{\"second\": <the second>, \"what\": \"<a few words>\"}], \"misfit\": [{\"second\": <the second>, \"is\": \"<what contradicts>\", \"should\": \"<what it should be>\"}]}; empty lists when none.")
+           "a voice or a sound that breaks off or jumps. Name nothing else. Beside that, in a second list \"misfit\", name at most five moments where a face, a gesture, a movement, the light or a sound contradicts what is said or done at that moment: a sound of the wrong kind, a sound too early or too late; say what it should be in a few words. In \"in\" say where the fault lies: \"painting\" when somebody or something looks wrong from the first picture of its scene on, \"picture\" when it is the movement, the face or the light, \"sound\" when it is heard. "
+           "Answer ONLY with this JSON: {\"broken\": [{\"second\": <the second>, \"what\": \"<a few words>\", \"in\": \"<painting, picture or sound>\"}], \"misfit\": [{\"second\": <the second>, \"is\": \"<what contradicts>\", \"should\": \"<what it should be>\", \"in\": \"<painting, picture or sound>\"}]}; empty lists when none.")
 GRAVE_WRONG = ("extra head or arm", "wrong person", "adult as child", "suddenly bare", "torn face", "wrong letters", "deed not as told")      # orders 766 and 768: one laughs at it, is disgusted or does not know who is who; never posted
 PICTURE_WRONG = GRAVE_WRONG + ("slides like a cutout", "hangs in the air", "still picture", "looks cheap", "wrong face or gesture", "cannot tell what happens", "looks made for children")
-SOUND_WRONG = ("silent blow", "too quiet", "too loud", "wrong mood", "words not understood", "sound at the wrong moment", "sounds made for children")
-MOMENTS_MOST = 4
-STRANGER_Q = ("You are a stranger who found this video by chance; you watch it once, with its sound. Retell its story in one plain sentence. Then name at most four moments that would make you leave: "
+SOUND_WRONG = ("silent blow", "too quiet", "too loud", "wrong mood", "words not understood", "sound at the wrong moment", "sounds made for children", "voice breaks off", "voice without the feeling", "wrong word")
+VOICE_NOTED = ("voice without the feeling", "wrong word")      # mend 5, VOICE-V4: after the pictures nothing is spoken again, so these are noted for this film and the next: no picture, no softer music
+PAINTING_WRONG = ("extra head or arm", "wrong person", "adult as child", "torn face", "wrong letters", "looks cheap", "looks made for children")      # what a new movement of the same painting does not take out (mend 7)
+MOMENTS_MOST, SOUNDS_LEAST = 4, 2      # so many moments of one answer; so many places the sound has in it, whatever the pictures fill
+STRANGER_Q = ("You are a stranger who found this video by chance; you watch it once, with its sound. Retell its story in one plain sentence. Then name at most four moments that would make you leave, and at most two more for the sound or the voice alone: "
               "the second, what looks or sounds wrong, and what you should see or hear instead in a few words. For the picture say one of (the first seven before all others): " + ", ".join(PICTURE_WRONG) + ". For the sound say one of: "
               + ", ".join(SOUND_WRONG) + ". Then the second at which you would leave for good, null when you would watch to the end. Do not praise and do not rate it. Answer ONLY with this JSON: "
               "{\"about\": \"<one sentence>\", \"moments\": [{\"second\": <the second>, \"wrong\": \"<one of the words>\", \"instead\": \"<a few words>\"}], \"gone\": <the second or null>}")
@@ -579,7 +581,30 @@ def watch_inr(seconds, usual=False):
     from whatifs import realprice
     return realprice.usual("watch", need)
 
-def read_look(a, key, most):
+HEARD = re.compile(r"\b(?:sounds?|noises?|music|voices?|narrator|narration|hear[ds]?|audio|songs?|loud|louder|audible|inaudible|thuds?|speech)\b", re.I)
+def mark_of(given, text, still=False):
+    """Where a finding lies: "sound", "painting" or "picture" (mend 7). The look says it; where it does not, its words do. A page of stills has no sound."""
+    given = str(given or "").strip().lower()
+    if still: return "painting" if given == "painting" else "picture"
+    return given if given in ("sound", "painting", "picture") else "sound" if HEARD.search(text) else "picture"
+
+
+def sound_word(text):
+    """A look's own words for a wrong sound as one of the words the sound mend knows (SOUND_WRONG); "wrong sound" = another kind of sound than the moment needs."""
+    was = re.split(r" should be ", str(text), maxsplit=1)[0].lower(); has = lambda rx, s=was: re.search(rx, s)
+    if has(r"\b(?:voice|narrat|speech|sentence|speaker)") and has(r"break|broke|cut|jump|stop|skip|stutter|drop"): return "voice breaks off"
+    if has(r"wrong word|says? the wrong|mispronounc|misread"): return "wrong word"
+    if has(r"understood|unclear|mumbl|drown|cover"): return "words not understood"
+    if has(r"\b(?:early|late|before|after|moment|delay)"): return "sound at the wrong moment"
+    if has(r"\bloud"): return "too loud"
+    if has(r"\b(?:voice|narrat|speaker)") and has(r"flat|bored|dull|lifeless|feeling|calm|cheer|tone|emotion|cold|monoton"): return "voice without the feeling"
+    if has(r"\bno (?:sound|noise)|silent|without (?:a |any )?sound|missing"): return "silent blow"
+    if has(r"quiet|faint|inaudible|soft"): return "too quiet"
+    if has(r"music|mood|song|tune"): return "wrong mood"
+    return "voice breaks off" if has(r"breaks? off|cuts? off|\bjumps?\b") else "wrong sound"
+
+
+def read_look(a, key, most, marks=None):
     """[(number, what)] of what an answer names as broken; None = it cannot be read. Only "broken" is read: an answer that only praises adds nothing."""
     if isinstance(a, list) and len(a) == 1: a = a[0]
     if not isinstance(a, dict) or not isinstance(a.get("broken"), list): return None
@@ -593,10 +618,11 @@ def read_look(a, key, most):
             malformed = True
             continue
         out.append((n, what))
+        if marks is not None: marks.append(mark_of(x.get("in"), what, key == "still"))
     return None if malformed and not out else out
 
 
-def read_misfit(a, key, most):
+def read_misfit(a, key, most, marks=None):
     """[(number, "is ... should be ...")] of what an answer says does not fit the moment; None = it cannot be read. At most five rows are kept, and an answer without a "misfit" list is not read."""
     if isinstance(a, list) and len(a) == 1: a = a[0]
     if not isinstance(a, dict) or not isinstance(a.get("misfit"), list): return None
@@ -613,6 +639,7 @@ def read_misfit(a, key, most):
             malformed = True
             continue
         out.append((n, f"is {is_} should be {should}"))
+        if marks is not None: marks.append(mark_of(x.get("in"), is_ + " " + should, key == "still"))
     return None if malformed and not out else out[:5]
 
 
@@ -657,14 +684,19 @@ class _Looked(list):
         super().__init__(faults); self.misfits = list(misfits); self.watched = watched; self.stills = stills
 
 
-def _misfit_rows(rec, rows, clock, key, found, seconds):
+def _lies(m, of, what):
+    """A mend that says its fault lies in the painting, with the words of it."""
+    return dict(m, of=of, why=what) if of == "painting" and isinstance(m, dict) else m
+
+
+def _misfit_rows(rec, rows, clock, key, found, seconds, marks=()):
     """What the two looks named does not fit, each a row of the mend round with its "is ... should be ..." as why."""
     out = []
-    for k, why in found or []:
+    for z, (k, why) in enumerate(found or []):
         t = still_s(int(k), seconds) if key == "still" else float(k)
         m = _mend(rec, rows, _row_at(rows, clock, t))
         if m is not None:
-            m = dict(m, why=why, at=round(t, 1), **({key: int(k) if key == "still" else round(float(k), 1)}))
+            m = dict(m, why=why, at=round(t, 1), **({"of": marks[z]} if z < len(marks) and marks[z] != "picture" else {}), **({key: int(k) if key == "still" else round(float(k), 1)}))
             out.append(m)
     return out
 
@@ -682,10 +714,10 @@ def looks(p, rec, fid, seconds, see=None, watch=None, only=""):
         if only != "watch":
             room(stills_inr(first=only == "stills"), "the look at its stills")
             a = (see or (_see_other if OTHER else _see))(page(p, seconds, os.path.join(d, "page.jpg")), _still_prompt(rec, seconds), fid)
-            broken = read_look(a, "still", STILLS)
+            marks, lie = [], []; broken = read_look(a, "still", STILLS, marks)
             if broken is None: raise Void("the look at its stills could not be read")
-            for k, what in broken: t = still_s(int(k), seconds); out.append((_at(t, f"still {int(k)}: {what} (a look)"), _mend(rec, rows, _row_at(rows, clock, t))))
-            misfits += _misfit_rows(rec, rows, clock, "still", read_misfit(a, "still", STILLS) or [], seconds)
+            for (k, what), of in zip(broken, marks): t = still_s(int(k), seconds); out.append((_at(t, f"still {int(k)}: {what} (a look)"), _lies(_mend(rec, rows, _row_at(rows, clock, t)), of, what)))
+            misfits += _misfit_rows(rec, rows, clock, "still", read_misfit(a, "still", STILLS, lie) or [], seconds, lie)
         if out or only == "stills": return _Looked(out, misfits, watched=False)
         have = float(G.production_room_inr())
         need, call_room = look_room(have, seconds)
@@ -694,10 +726,12 @@ def looks(p, rec, fid, seconds, see=None, watch=None, only=""):
         small = SJ.copy_of([(str(p), 0.0, float(seconds))], os.path.join(d, "small.mp4"))
         kw = {"room": call_room} if call_room is not None and call_room != WHOLE_ROOM_TOK else {}
         a = (watch or _watch)(small, _named(WATCH_Q, _is_painted(rec)), seconds, fid, **kw)
-        broken = read_look(a, "second", seconds)
+        marks, lie = [], []; broken = read_look(a, "second", seconds, marks)
         if broken is None: raise Void("the look at the whole film could not be read")
-        for t, what in broken: out.append((_at(t, f"{what} (a look)"), _mend(rec, rows, _row_at(rows, clock, t))))
-        misfits += _misfit_rows(rec, rows, clock, "second", read_misfit(a, "second", seconds) or [], seconds)
+        loud = [x for x, of in zip(broken, marks) if of == "sound"]      # a voice or a sound that breaks off holds no film and buys no picture: it goes to the sound mend beside the misfits
+        for (t, what), of in zip(broken, marks):
+            if of != "sound": out.append((_at(t, f"{what} (a look)"), _lies(_mend(rec, rows, _row_at(rows, clock, t)), of, what)))
+        misfits += _misfit_rows(rec, rows, clock, "second", loud, seconds, ["sound"] * len(loud)) + _misfit_rows(rec, rows, clock, "second", read_misfit(a, "second", seconds, lie) or [], seconds, lie)
     return _Looked(out, misfits, stills=only != "watch")
 
 
@@ -709,7 +743,9 @@ def read_moments(rows, seconds):
         except (TypeError, KeyError, ValueError, AttributeError): continue
         kind = "picture" if wrong in PICTURE_WRONG else "sound" if wrong in SOUND_WRONG else ""
         if kind and 0 <= t <= seconds: out.append({"second": t, "kind": kind, "wrong": wrong, "instead": scrub(str(x.get("instead") or "")).strip()[:80]})
-    return sorted(out, key=lambda m: m["wrong"] not in GRAVE_WRONG)[:MOMENTS_MOST]      # a grave fault is never the one that falls off the end
+    out = sorted(out, key=lambda m: m["wrong"] not in GRAVE_WRONG)      # a grave fault is never the one that falls off the end
+    got, rest = out[:MOMENTS_MOST], [m for m in out[MOMENTS_MOST:] if m["kind"] == "sound"]
+    return got + rest[:max(0, SOUNDS_LEAST - sum(m["kind"] == "sound" for m in got))]
 
 
 def viewer_question(hit="", who=""):

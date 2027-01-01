@@ -21,6 +21,12 @@ Answer with JSON only: {"book": {"1": "...", "2": "..."}, "mends": [{"n": 2, "fa
 ALIKE = ('Beside your "mends" answer, only where it is so, with "alike": [[4, 5, 6]]: three or more scenes in a row that would look alike on the screen, the same place from the same distance with the same people doing much the same. You do not mend these.')      # order 10 of 1 Jan 2027: said with the scenes, his order stays short
 
 
+# Mend 7 (1 Jan 2027): his own changes were seen by nobody before they were painted. The scenes he changed go once, old beside new and without names, to a reader of another maker than his; what is not called the better one is not taken.
+READER, READ_STEP, READ_INR, READ_USUAL = "story_reader", "paint_better", 5.0, (3000, 700)      # the most one film pays for it, and a usual film's tokens (about five scenes; reckoned, not yet measured)
+BETTER = """Some scenes of an animated film are written twice, A and B, for the same words of the narrator. Say for each which one to paint: the one whose picture shows the very deed its words tell, with everybody in it who must be there, and that holds together with the scene before it. A version that loses the deed of its words is never the better one.
+Answer with JSON only: {"rows": [{"n": 3, "better": "A"}]}, every scene below once."""
+
+
 def on():
     from whatifs import flowplan as FP
     return bool(S("SCRIPT_SUPERVISOR_ON", bool)) and FP.on()
@@ -37,10 +43,11 @@ def usual_inr():
     if not on(): return 0.0
     from whatifs import comicwrite as CW, paintfilm as PF, scenerules as SR
     got = PF._paid_before(STEP)
-    return min(MOST_INR, got if got is not None else round(CW.price(ROLE, (IN_USUAL, OUT_USUAL + (FACTS_USUAL if SR.on() else 0))), 2))
+    read = PF._paid_before(READ_STEP)
+    return min(MOST_INR, got if got is not None else round(CW.price(ROLE, (IN_USUAL, OUT_USUAL + (FACTS_USUAL if SR.on() else 0))), 2)) + min(READ_INR, read if read is not None else round(CW.price(READER, READ_USUAL), 2))
 
 
-def most_inr(): return MOST_INR if on() else 0.0
+def most_inr(): return MOST_INR + READ_INR if on() else 0.0
 
 
 def answer_room(system, prompt, scenes):
@@ -55,7 +62,7 @@ def answer_room(system, prompt, scenes):
 def affords(p, sheets):
     """It never costs a film a painting: the film's stop holds as many sheets with its most asked first."""
     from whatifs import flowplan as FP
-    return FP.sheets_room(p, sheets, MOST_INR) >= FP.sheets_room(p, sheets, 0.0)
+    return FP.sheets_room(p, sheets, MOST_INR + READ_INR) >= FP.sheets_room(p, sheets, 0.0)
 
 
 def prompt_of(made, rows, clock):
@@ -124,6 +131,31 @@ def apply(made, answer, rows, clock, turn=0):
     return {**made, "scenes": FP.dress(FP.sides(scenes, turn), made["people"])}, done, refused
 
 
+def new_is_a(n): return bool(int(n) % 2)      # the two change places from scene to scene
+
+
+def better(p, made, got, done, answer, rows, clock, ask, kept, save):
+    """Which of his changed scenes are the better ones: asked once for a film, kept on its paper. No money, no answer, or a scene he says nothing of: the director's stays."""
+    from whatifs import comicwrite as CW, flowplan as FP, models as M
+    if "better" in kept: return [n for n in done if n in kept["better"]]
+    if kept.get("read"): return []      # a job was killed in it
+    old, new = ({s["n"]: s for s in x["scenes"]} for x in (made, got)); order = [s["n"] for s in made["scenes"]]; out = []
+    short = lambda s, keys: {k: ([g["does"] for g in s["goes"]] if k == "goes" else s.get(k) or ({} if k == "wears" else "")) for k in keys}
+    for n in done:
+        keys = [k for k in FIELDS if short(old[n], (k,)) != short(new[n], (k,))] or ["first"]; keys += [k for k in ("who", "first", "goes") if k not in keys]; i = order.index(n); pair = [short(new[n], keys), short(old[n], keys)]
+        if not new_is_a(n): pair.reverse()
+        out.append(json.dumps({"n": n, "words": " ".join(w for w, _t in FP.said(old[n], rows, clock)), **({"before": new[order[i - 1]]["first"], "true_before": answer["book"].get(str(order[i - 1]), "")} if i else {}), "A": pair[0], "B": pair[1]}))
+    prompt = "SCENES\n" + "\n".join(out); prov, r = M.chain_for(READER)[0]; room = min(6000, M.room_within(prov, r, BETTER, prompt, READ_INR, letters=LETTERS))
+    if room < 40 * len(done) + 300: return []
+    kept["read"] = True; save()
+    try: a = CW._json(ask(READER, prompt, system=BETTER, max_tokens=room, episode=p["id"], step=READ_STEP))
+    except GoogleSignInDead: raise
+    except Exception as e: log(f"comic film {p['id']}: the script supervisor's changes were compared by nobody ({type(e).__name__}: {scrub(e)[:100]})", "INFO", p["id"]); return []
+    said = {str(x.get("n")).strip(): str(x.get("better") or "").strip().upper() for x in (a.get("rows") if isinstance(a, dict) and isinstance(a.get("rows"), list) else []) if isinstance(x, dict)}
+    kept["better"] = [n for n in done if said.get(str(n)) in ("A", "B") and (said[str(n)] == "A") == new_is_a(n)]; kept["unjudged"] = [n for n in done if said.get(str(n)) not in ("A", "B")]; save()
+    return kept["better"]
+
+
 def supervise(p, script, wd, made, rows, clock, ask, turn=0):
     """The director's answer (flowplan.direct) read through once and mended. No answer, no money or an unreadable answer: it stands as it came, with one line in the log. Never asked twice for a film:
     that it was asked is written on the paper before the call leaves, and what was answered is kept there for a second job."""
@@ -143,9 +175,14 @@ def supervise(p, script, wd, made, rows, clock, ask, turn=0):
             DEC.mark(CELL, p["id"])
         if not kept.get("answer") or kept.get("told") != told:
             say("was asked before and left nothing for these scenes: not asked again, the director's scenes stand"); return made
-        got, done, refused = apply(made, kept["answer"], rows, clock, turn); done = list(dict.fromkeys(done))
+        got, done, refused = apply(made, kept["answer"], rows, clock, turn); done = list(dict.fromkeys(done)); back = []
+        if done:
+            take = better(p, made, got, done, kept["answer"], rows, clock, ask, kept, lambda: PF._dump(p, script, wd)); back = [n for n in done if n not in take]
+            if back:      # the director's scene stands, without the line of the book that was written for the changed one
+                got = apply(made, {"book": {k: x for k, x in kept["answer"]["book"].items() if k not in {str(n) for n in back}}, "mends": [m for m in kept["answer"]["mends"] if str(m.get("n") or "").strip() in {str(n) for n in take}]}, rows, clock, turn)[0]; done = take
         say(f"read {len(made['scenes'])} scenes: {len(done)} mended" + (f" (scenes {', '.join(map(str, done))})" if done else "")
-            + (f", {len(refused)} refused and left as they were (scenes {', '.join(map(str, refused))})" if refused else ""), "INFO")
+            + (f", {len(refused)} refused and left as they were (scenes {', '.join(map(str, refused))})" if refused else "")
+            + (f", {len(back)} not called the better one: the director's stay (scenes {', '.join(map(str, back))})" if back else ""), "INFO")
         at = {s["n"]: s.get("t0") for s in made["scenes"]}
         for run in kept["answer"].get("alike") or []:      # order 10 of 1 Jan 2027: a note, nothing is held or mended for it
             if all(n in at for n in run): say(f"finds {len(run)} scenes in a row that look alike: scenes {run[0]} to {run[-1]}" + (f", from second {float(at[run[0]]):.0f} on" if isinstance(at[run[0]], (int, float)) else ""))

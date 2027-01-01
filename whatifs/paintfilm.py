@@ -1425,7 +1425,7 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
     return script
 
 
-def replan(p, script, idxs, words=(), v=None, wd=None, ask=None, keep=0.0, only=None):
+def replan(p, script, idxs, words=(), v=None, wd=None, ask=None, keep=0.0, only=None, paint=None, whys=None):
     """New shots for the named lines (paintplan asked once more, with their words), planned again; only the changed lines come back. No room: nothing asked, nothing changed. Lines are named, shots are replaced: a shot covering a named line (one line, part of a long line, or two short ones) is asked again over the whole clock and replaced only where the new shot covers exactly its lines, so the film's times never move. Shots without clock times (the old way) are asked a line at a time as before."""
     if not is_painted(script) or not idxs:
         return []
@@ -1443,6 +1443,17 @@ def replan(p, script, idxs, words=(), v=None, wd=None, ask=None, keep=0.0, only=
     todo = sorted({int(i) for i in idxs if isinstance(i, int) and not isinstance(i, bool) and 0 <= i < len(paper_all)})
     if not todo:
         return []
+    flow, anew = isinstance(painted.get("flow"), dict), []
+    if flow:      # mend 7: the scenes as they stand are remembered (oldnew.settle compares), and a fault of the painting is painted again instead of told anew over the same painting
+        from whatifs import oldnew as ON
+        mine = lambda k: _shot_line_idxs(old_shots_[k], k, len(paper_all)); old_shots_ = painted.get("shots") or []
+        hit = [k for k in range(len(old_shots_)) if (only is None or k in only) and set(mine(k)) & set(todo)]
+        said = lambda k: next((str(w) for w in words or () if str(w).startswith(f"scene {old_shots_[k].get('n')}: ")), "") or "; ".join(dict.fromkeys(str((whys or {})[i]) for i in mine(k) if (whys or {}).get(i))) or " ".join(str(w) for w in words or ())
+        ON.remember(painted, {k: said(k) for k in hit})
+        if paint: anew = ON.repaint(p, script, v, wd, {k: paint[k] for k in hit if k in paint})
+        if anew: only = set(hit) - set(anew); todo_ = sorted({i for k in only for i in mine(k)} & set(todo))
+        if anew and not todo_:
+            ON.unchanged(painted); _dump(p, script, wd); return sorted({i for k in anew for i in mine(k)} & set(todo))
     try:
         CF._pays(p, "the painted shots again", _ask_most(PP.SHOTS_STEP, sheets), "check")
     except Exception as e:
@@ -1451,7 +1462,9 @@ def replan(p, script, idxs, words=(), v=None, wd=None, ask=None, keep=0.0, only=
     extra = " ".join(str(w or "").strip() for w in (words or ()) if str(w or "").strip())
     if isinstance(painted.get("flow"), dict):
         from whatifs import flowplan as FP
-        return FP.again(p, script, todo, extra, v, wd, ask, keep, only)
+        got = FP.again(p, script, todo, extra, v, wd, ask, keep, only); ON.unchanged(painted)
+        if wd and painted.get("told_was"): _dump(p, script, wd)
+        return sorted(set(got) | {i for k in anew for i in mine(k)} & set(todo))
     files = _files(painted.get("fields") or {}, painted.get("sheets") or (), wd)
     fps = _fps(script)
     old_shots = painted.get("shots") or []
@@ -1564,7 +1577,7 @@ def _only_shot(old_shots, new, si, want, n_lines):
 def mend(p, script, ev, wd, ask=None):
     """What the viewer or the check named, by scene, row, line, place or picture, as new shots for those lines. Returns how many dB further the bed lies (a line not heard, as today)."""
     under = 0.0
-    lines, words = set(), []
+    lines, words, paint, whys = set(), [], {}, {}
     rows = script.get("rows") or []
     def add_row(i):
         if isinstance(i, int) and not isinstance(i, bool) and 0 <= i < len(rows) and isinstance(rows[i], dict):
@@ -1577,6 +1590,7 @@ def mend(p, script, ev, wd, ask=None):
             continue
         if str(m.get("why") or "").strip():
             words.append(str(m["why"]).strip())
+        was = set(lines)
         if isinstance(m.get("scene"), int):
             add_row(m["scene"])
             if isinstance(m.get("row"), int):
@@ -1584,16 +1598,21 @@ def mend(p, script, ev, wd, ask=None):
         elif isinstance(m.get("row"), int):
             add_row(m["row"])
         elif isinstance(m.get("line"), int):
-            under = 3.0
-            lines.add(int(m["line"]))
+            under = 3.0      # a line not heard is mixed softer underneath; its pictures are not at fault (mend 7)
         elif "place" in m:
             for i, r in enumerate(rows):
                 if isinstance(r, dict) and (r.get("place") == m["place"] or r.get("set") == m["place"]):
                     add_row(i)
         elif isinstance(m.get("picture"), int):
             add_row(m["picture"])
+        for i in lines - was:
+            whys[i] = str(m.get("why") or "")
+            if m.get("of") == "painting": paint[i] = whys[i].split(" should be ", 1)[1] if " should be " in whys[i] else f"no {whys[i]}"
     if lines:
-        replan(p, script, sorted(lines), words, wd=wd, ask=ask)
+        at = {}
+        for k, s in enumerate((script.get("painted") or {}).get("shots") or []) if paint else ():
+            if (i := next((i for i in _shot_line_idxs(s, k, len(script.get("lines") or [])) if i in paint), None)) is not None: at[k] = paint[i]
+        replan(p, script, sorted(lines), words, wd=wd, ask=ask, paint=at, whys=whys)
     return under
 
 

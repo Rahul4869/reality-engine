@@ -41,7 +41,9 @@ class Eye:
 def flowing(tmp_path, monkeypatch, setting, eye, lines=MANY):
     from whatifs import models as M
     p, script, v, wd, bought = TF.film(tmp_path, monkeypatch, setting, lambda role, prompt, step="", **k: TF.answer(prompt), lines=lines)
-    PF.prepare(p, script, v, wd); script["pictures"] = []; PF._dump(p, script, wd)
+    PF.prepare(p, script, v, wd); script["pictures"] = []
+    for f in [f for f in script["painted"]["fields"] if f.endswith("_b")]: del script["painted"]["fields"][f]      # no second painting lies idle: what one is used for is tested in test_beside_1jan
+    PF._dump(p, script, wd)
     monkeypatch.setattr(M, "ask_vision", eye); del bought[:]
     return p, script, v, wd, bought
 
@@ -538,6 +540,8 @@ def test_e_a_scene_told_again_is_drawn_with_a_clip_of_its_own(tmp_path, monkeypa
     def order(p_, s, wd_, take=None, ask=None, room=None, up=False, had=None, film=None):
         new = {PA.name_of(x): {"pic": "fields/alive_new.mp4", "still": "fields/alive_new.png", "secs": 5.0, "head": 0.0} for _i, _j, x in PA.views(s["painted"]["plans"]) if PA.name_of(x) not in had["views"]}
         return {"pics": dict(had["pics"]), "views": {**had["views"], **new}, "great": 0}
+    from whatifs import oldnew as ON
+    monkeypatch.setattr(ON, "_ask", lambda p_, s, v_, wd_, known, todo, ask: {k: True for k in todo})      # mend 7: the new clips are the better ones here
     monkeypatch.setattr(PA, "order", order); monkeypatch.setattr(PA, "ready", lambda: True); monkeypatch.setattr(FM, "_py", lambda: True)
     tiny = os.path.join(wd, "tiny.mp4"); subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", "color=s=64x36:d=0.1", "-pix_fmt", "yuv420p", tiny], check=True)
     pics = []

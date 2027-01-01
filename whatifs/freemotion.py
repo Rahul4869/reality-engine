@@ -57,12 +57,16 @@ def booked_usd(but=""):
 DEAD_H, KILLED = 7, "its job was killed"      # longer than any job lives (GitHub ends one after six hours): a row still open then is nobody's any more
 def settle_dead():
     """The rows of killed jobs, which nobody else ever closes: each stood at its order's most for good, and a film lost its machine money to it. It is closed at what the account's own meter has beyond the
-    closed rows: never less than the run can have cost, never more than its most. Its paid part goes into the books. A meter nobody can read leaves them open."""
+    closed rows: never less than the run can have cost, never more than its most. Its paid part goes into the books. A meter nobody can read leaves them open. The meter knows the running month alone:
+    a row of a month before (a job killed on its last day) is closed at its most, and booked beside its own month's dollars."""
     try:
-        gone = [r for r in _rows() if r.get("state") == "open" and str(r.get("month")) == month() and (t := parse_iso(r.get("ts"))) and (now_utc() - t).total_seconds() >= DEAD_H * 3600]
-        if not gone or (m := _meter()) is None: return
+        gone = [r for r in _rows() if r.get("state") == "open" and (t := parse_iso(r.get("ts"))) and (now_utc() - t).total_seconds() >= DEAD_H * 3600]
+        m = _meter() if any(str(r.get("month")) == month() for r in gone) else None
         for r in gone:
-            was = booked_usd(); usd = round(min(_n(r.get("usd"), CM.TAKES_USD_MOST), max(0.0, m - was)), 4)
+            mine = str(r.get("month")) == month(); was = booked_usd() if mine else sum(_n(x.get("usd"), CM.USD_RUN_MOST) for x in _rows() if str(x.get("month")) == str(r.get("month")) and x.get("state") != "open"); usd = _n(r.get("usd"), CM.TAKES_USD_MOST)
+            if mine and m is None: continue
+            if mine: usd = min(usd, max(0.0, m - was))
+            usd = round(usd, 4)
             if store().update(TAB, "run", r["run"], {"state": "closed", "usd": usd, "why": KILLED, "closed": iso()}): _money(was, usd, r.get("ep"))
     except Exception as e: log(f"the rows of killed machine jobs were not closed ({type(e).__name__}): they stay at their most", "WARN")
 
@@ -390,7 +394,7 @@ def _takes_run(what, jobs, files, keys, ep, run, room, limit, top=None, watch=No
         except Exception: done = False
         if not done: log("free takes: the run's row was not closed; it stays at its most", "WARN", ep)
         n = sum(len(v) for v in got.values()); log(f"free takes: {n} {WHAT[what]} for {len(got)} of {len(jobs)} orders came home in {time.time() - t0:.0f} s, USD {usd:.2f} counted, the model in after {r.get('load_s', 0):.0f} s, "
-            f"{sum(x['s'] for x in came) / max(1, len(came)):.1f} s a take" + (f" ({why}{', ' + str(r.get('err')) if r.get('err') else ''})" if why else ""), "INFO", ep)
+            f"{sum(x['s'] for x in came) / max(1, len(came)):.1f} s a take" + "".join(f", at most {v} GiB of its {w}" for k, w in (("ram", "memory"), ("card", "card")) if (v := (r.get("mem") or {}).get(k)) is not None) + (f" ({why}{', ' + str(r.get('err')) if r.get('err') else ''})" if why else ""), "INFO", ep)
         rough = [str(x["err"]) for x in came if "smooth" in str(x.get("err"))]
         if rough: log(f"free takes: {len(rough)} of {len(came)} clips have no pictures between and go on at 24 a second: {rough[0]}", "WARN", ep)
         return got, why, row

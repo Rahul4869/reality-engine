@@ -235,7 +235,7 @@ def test_when_only_one_look_fits_the_second_is_dropped_never_the_first(eye, monk
     eye.eye.answers = [first]; del eye.eye.asked[:]
     p = paper(); script, v = disk(eye, "script.json"), disk(eye, "voice.json")
     assert EYE.step(p, script, v, eye.wd) is not None
-    assert len(eye.eye.asked) == 1 and p["eye"]["kept"] == "mended" and len(logged("second look is dropped")) == 1
+    assert len(eye.eye.asked) == 1 and p["eye"]["kept"] == "first" and p["eye"]["unjudged"] and len(logged("second look is dropped")) == 1      # mend 7: what nobody compared is not kept
 
 
 @pytest.mark.parametrize("answer", [None, "blah", [], {"about": ""}, {"about": "x", "moments": "junk", "gone": "soon"},
@@ -405,8 +405,8 @@ def test_a_dropped_second_look_is_not_asked_by_the_door_either(eye, monkeypatch)
     monkeypatch.setattr(EYE, "_room", lambda p, sec, need, what, look=False: False if what == "the stranger's look" and eye.eye.asked else real(p, sec, need, what, look))
     eye.eye.answers = [said(FOUR[2:3], gone=15)]
     make(eye)
-    assert len(eye.eye.asked) == 1 and paper()["eye"]["kept"] == "mended"
-    assert disk(eye, "comic.json")["stranger"] == {"digest": sha(eye), "said": {}}      # the door finds these bytes answered for: nothing more is paid
+    assert len(eye.eye.asked) == 1 and paper()["eye"]["kept"] == "first" and sha(eye) == eye.eye.first["sha"]      # mend 7: what nobody compared is not kept
+    assert disk(eye, "comic.json")["stranger"]["digest"] == sha(eye) and disk(eye, "comic.json")["stranger"]["said"]["about"]      # the door finds these bytes answered for: nothing more is paid
 
 
 def test_the_doors_money_is_kept_again_when_the_check_mends_the_film():

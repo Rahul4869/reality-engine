@@ -187,6 +187,15 @@ def shelve(p, j, x, ext):
         p["laid"] = p.get("laid", 0) + 1
     except OSError: pass
 
+def most_mem():
+    """The most memory this run has held, in GiB: "ram" of the machine (what memory= asks and the bill counts) and "card" of its card. What cannot be read is left out."""
+    out = {}
+    try: import resource; out["ram"] = round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 2 ** 20, 1)
+    except Exception: pass
+    try: import torch; out["card"] = round(torch.cuda.max_memory_reserved() / 2 ** 30, 1)
+    except Exception: pass
+    return {"mem": out} if out else {}
+
 def laid(p):
     """The shelf made fast before the machine says that it is done: how many takes lie there."""
     if not p.get("laid"): return {}
@@ -290,7 +299,7 @@ def takes(p):
         if not fits(take_s(j) * 1.3): break
         left -= 1; go = next(iter(stands(j["after"])), None) if j["after"] is not None else None; shoot(j, go); yield from home()
         if broke > 1: end = "crash"
-    yield from home(wait=True); yield {"end": end, **laid(p)}
+    yield from home(wait=True); yield {"end": end, **laid(p), **most_mem()}
 
 
 def fetch_sharp():
@@ -435,7 +444,7 @@ class Run:
                 if why: return why
             elif "i" in x: self.keep(x); self.save()
             elif "loaded" in x: self.r["load_s"] = x["loaded"]
-            elif "end" in x: self.r["laid"], end = x.get("laid", 0), x["end"]        # heard to its own end: a call that is let go of early is cancelled over there, and may take the machine with it
+            elif "end" in x: self.r["laid"], self.r["mem"], end = x.get("laid", 0), x.get("mem") or {}, x["end"]        # heard to its own end: a call that is let go of early is cancelled over there, and may take the machine with it
         return end
 
     def hi(self, x):
